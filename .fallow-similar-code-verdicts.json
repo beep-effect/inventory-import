@@ -15939,6 +15939,1212 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "holdingsOf already calls holdingsOfTasks: holdingsOfTasks lists the tasks the selected workspaces have a script for as holds of one partition; holdingsOf chooses the workspaces, tasks and shard part by the kind of the partition's work, and answers laws and journeys itself. One is the helper of the other, not a second implementation."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:49b082f568a6a9f4b2e3fc9c250ea5c2748545d511b5137df644be7e3cac4ff3",
+      "review_key": "similar-code:review:v1:202a29d749adc788f874745237d03fdcd5f4cd9b8cb7f2783bc1419da886e485",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "assertIdentityAnnotations checks that a schema's own annotations carry both an identifier and a description, while assertCheckAnnotations checks only a description on a reusable check, whose annotations need no identifier."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:3ad27487de6ce137abc641392440f57f83988a9f5338ce7856af4339949a1bf0",
+      "review_key": "similar-code:review:v1:608bb07be3cbbe84619e2e79e1ead97fe92b76d4e0b7840eb8055cba7e27e5e9",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "isolatedFlowColonStart adds a document start for a map or sequence root whose source has a flow collection with an isolated colon, while flowMapIndicatorKeyStart adds it only for a map root from flow source whose output begins with an explicit-key indicator; each emulates a different libyaml emitter case."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:7e8006d98be3703d18a23ef293f1559478a44e6684d322933b901ae3d8efcb4b",
+      "review_key": "similar-code:review:v1:b0da3ba881c713bb2c3e26e4f5c00e0980044ae4a6b40c9c021bcace78c70453",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "isBlockMapCstNode accepts only block mappings, used to tell an implicit key from a scalar, while isMapCstNode accepts block and flow mappings, used to choose the map walk at all."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:975050050481da3502d659286a6a207b5af3cbcc429ee691f54782c3a5805f74",
+      "review_key": "similar-code:review:v1:f450b7f1e4de76581f482715f64c208898396a5590cac76662c291f8305a3579",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "multiLineQuotedDrop strips the document start before a quoted root holding a line break, while singleQuotedDashesDrop strips it before a single-line single-quoted root that begins with three dashes; they are two separate libyaml canonical-emitter rules."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:97f00c27f802ad52d18142f2501478c59822134e39fd9c1838e323851d617027",
+      "review_key": "similar-code:review:v1:13fd143b6f7930e3cc6f2802246a71d6453665787abee686611c98ac9e223a07",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": true,
+      "refactor_safe": false,
+      "outcome": "intentional-duplication",
+      "rationale": "YamlDiagnostic.isFatal is the public predicate on the diagnostic class and already delegates to the internal isFatalCode, which internal modules call without importing the public schema; there is no second body to merge."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:bbc38662c36c38aa71181b36410041a513fb23cead1b80231303df1ef25f1dee",
+      "review_key": "similar-code:review:v1:bf10a730bbdfe0a62a8c00f73143843b1fd3482b87b1abcfff3b3579eba792f9",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "isSingleQuoteUnsafe in YamlFormat rejects every C0 control including tab plus DEL and the C1 range before an in-place requote, while hasSingleQuoteUnsafeChar in fold rejects carriage return and C0 controls other than tab and line feed for multi-line single-quoted output; the character sets differ."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:380ce2fd1e840fa14ba46057c26c6ed2e52ab4a5986ad3e69ce318a7509d9b63",
+      "review_key": "similar-code:review:v1:9e38f97326fbec99f16a134c7f2c357dead16ff75aff01bcc7d6df542533cc75",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "resetAllMeta clears both pending and outer metadata of a block-map scan, while commitSeqOuterIfNewlineSeen folds a sequence scan's pending metadata into its outer metadata only when a newline separated it."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:793374741540ce8597fe6efca6998fd39da059111b6c1dcc19c15d453fe78e5a",
+      "review_key": "similar-code:review:v1:5c4a5400ba31f83e10864596f29aacc764b17ae9a88554bc6d7e4b3c6519616e",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "assertTaggedEmptyValue checks that a flattened Node item reads as the empty string, while assertEmptyExplicitKey requires a Key item whose node reads as null."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:8a90b90599dcfd096627c9de034d7b94a680291d5e0546863fcfe75f30a8c768",
+      "review_key": "similar-code:review:v1:cacc982a7b1efd78debbf1147ebb3fb9049d150f9d5c4eeb00c09b08bf998f67",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "composeEmpty composes a synthetic childless Document CST leaf to cover empty-document paths, while direct parses real text into CST and composes its first document, falling back to composeFirstDocument when the text has no CST."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:6d3f4964a7fb1475a4c29b0391dbe35538d5278690fcb284472ac04592239529",
+      "review_key": "similar-code:review:v1:dafc598611ed3001125fb7a699c686b5decd7c2f3d30eac11be74f263215ebdd",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "uncommentedFields copies a node's tag, anchor and span without any comment fields for the stringifier, while collectionFieldsWithComments copies a collection's style and merges existing and incoming comment fields during comment attribution."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:9db0d005bf6c3a976075cc36a11ecd77821e6469e56b15b4bab7a29dc230cfac",
+      "review_key": "similar-code:review:v1:1e623a55e3faa1fcf22c359629dd52ba96d310b5d73ae82725e82b271b7ffbc5",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "nodeWalk builds a four-argument dual walker over one CST node with a flow flag, while childrenWalk builds a three-argument dual walker over a list of sibling nodes; the arities and signatures differ."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:9164a7910b45bee415ea0b4ef76dd622055eed138e09184da48b46826e9eb1e8",
+      "review_key": "similar-code:review:v1:28655d22e0ba2c9ae5adcc58b7e5cc92df988d52f525de8904ea765846056e5f",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "decodeSingleQuoted only undoubles quotes and folds lines, while decodeDoubleQuoted walks the body decoding backslash escapes and escaped line breaks; the two YAML quoting styles have different escape rules."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:ce3941e41712e8953816ab2df0629b1f6181a4efdb0cdf90cebd25b2cab1375d",
+      "review_key": "similar-code:review:v1:e3997448005441933be7015c98e5a833f6a7c14e3a8afac765c542d9d0a86cd6",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "isolatedFlowColonStart reacts to a flow collection with an isolated colon in the source, while explicitIndentBlockSeqStart reacts to a block sequence root under an explicit indentation indicator in a map value; each is a separate libyaml emitter rule."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:0c624d15cf2e0d5aef508fbfc13f7866c5266a9ee0b92ec39982b15085ed75ac",
+      "review_key": "similar-code:review:v1:ee31030f2d87be786774d27bb74350cca5dae70fef515d6304d53c67fc3246eb",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "retaggedFields normalises the tag through the document's tag map and keeps comment and spacing fields, while uncommentedFields copies the tag as written and drops every comment field."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:a293347df0e9b2b3387228f05bd7f8725cf2d15511a9e272286465a09365ecc9",
+      "review_key": "similar-code:review:v1:34baa02c82ba68ab6ca5208c23044684ffd0be6979ec0f47dc6f390d2b9e871c",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "checkAnchoredPlainValue checks an anchor on a plain map value after a colon, while checkAnchoredMultilineKey checks an anchor and folded value on a multi-line explicit key; they cover different block-map paths."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:dba895fd902e48330b91051bb9562066381b72c5862815c46d81d76be0c68f85",
+      "review_key": "similar-code:review:v1:9e2e1e78220420fc20ef5af31014facc37b8972f610b50860174f17e95caa9ae",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "consumeMeta clears pending and outer metadata after they are applied, while composeNewlineChild records that a newline followed pending metadata and advances the cursor."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:d91f99b82bafbb9a24772fbb488b065ccd2004d38b463590e0c54e35d0701916",
+      "review_key": "similar-code:review:v1:8f70a2cc407ec1f1dddbed3f501205bdc1953cdcf23b746d8ab2810dae678a07",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "applyMultiDocCanonical splits tagged document starts and closes a trailing empty document across a stream, while applySingleDocCanonical runs the per-document rewrite rules over one document's output."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:408b41e95f1603053b58167f755228b1c4734693ed09f07e37f3193751c14d96",
+      "review_key": "similar-code:review:v1:1d6e5c662cc081eb15459e88cbc9f50253d00dfca57d8a532100f426b958be2d",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "parse returns the plain value and promotes DuplicateKey warnings to failures when unique keys are required, while parseDocument returns the composed document and fails only on fatal-code errors."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:77b0e44c095abfe5d14129327c582a604b0e3ea37458a9543355c45c0c549539",
+      "review_key": "similar-code:review:v1:42b9dad7376c41d34b54f16a015eaada23fca55ec543938fcce6d336523860da",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "combinedPending returns a merged view of a block-map scan's outer and pending metadata without changing the scan, while mergeSeqOuterMeta overwrites a sequence scan's pending metadata with the merge."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:6dd097cf084efde2113eb24bd1d2892d397bfe3bcc170ccc93b9a55ca143ddc3",
+      "review_key": "similar-code:review:v1:4513ec005793946032235cb26d28a0a92bed6face351e2964bc2ec0e526099e7",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "retaggedFields normalises tags for the stringifier on scalars and collections, while collectionFieldsWithComments copies a collection's style and merges comment fields during attribution without touching the tag."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:19cd0a87629d672e1e59c4d09eb008da52b0b92ab0d5931e157b56b792c1f886",
+      "review_key": "similar-code:review:v1:53a6e6649bf19a0fadf8fd61b2864a3394be92e7264b29c90589e40a88a0251b",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "assertReadmeComments checks the comments a parser attaches to the README sample, while assertReadmeRoundtrip stringifies and reparses it and checks that value, comments and rendering survive the round trip."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:6be16001791c02b38968f3bb5fc68582f2e894c6e4a3bf705d36e17875612dcb",
+      "review_key": "similar-code:review:v1:61933b9f83ab88134aa1b91821ff03979ab54cd1001eb2b6ecabeed4f4f8d17a",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "explicitIndentBlockSeqStart prepends a document start for a block sequence root under an explicit indentation indicator, while foldedTrailingBlanksDrop removes the document start before a single-line folded scalar root followed by several trailing blank lines."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:fbd0002045ec4d4f4705a3753361de919e0b1479fc4a0d02205351c9f6ed152c",
+      "review_key": "similar-code:review:v1:0e5e34af1c3ebfff9a53ca902d7c76f4157d26e5087ba9728c957a9850609535",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "explicitIndentBlockSeqStart reacts to a block sequence root with an explicit indentation indicator, while flowMapIndicatorKeyStart reacts to a flow-sourced map root whose output begins with an explicit-key indicator; each is a separate libyaml emitter rule."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:a08c69c680718ea4e540ca0dabfd07e3bd25aba54b9e54625bd7cfdcdf1db9c0",
+      "review_key": "similar-code:review:v1:541cd4cff6d1122ed329c87e76de1c6ef44bc23a4ef2484b5f367e717736e3a5",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "parseAllDocuments composes every document of a stream and fails on stream-level InvalidDirective plus per-document fatals, while parseDocument composes only the first document and fails on its fatals."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:32ae4bcb19a6f570f1cc2d64e105d6444ff1dd0012e4b9fb88bc975e94b59bc6",
+      "review_key": "similar-code:review:v1:5e8512eff39b21cc5f2bd6ba60c2a602ec1cc9641e2d090f1faf35416b66b5e2",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "hasNewlineSpacesTab finds a line break followed by spaces and then a tab, while hasWhitespaceBeforeNewline finds a space or tab immediately before a line break; they look on opposite sides of the break."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:7476de11c91befa810b8478588388f876476da5ad634660dc39852420f659ad1",
+      "review_key": "similar-code:review:v1:dd1594f2dd54ad71043959abe7acf5142289cac27b4132771da581c0da27d59d",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "scalarFormFields copies a scalar's chomp, block indent and raw text, while uncommentedFields copies a node's tag, anchor, multi-line flag and span; the field sets do not overlap."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:24ae0c6dd56f01ebd746156b251bd4c7e93d4e62f0469f2c4b4370b254b4ac23",
+      "review_key": "similar-code:review:v1:178434a2b2def8cd298fba791254a91773b99509825a1100c852cc4aff54f94b",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "takeEscapedComments drains the composer's escaped comments into the document's trailing comment in offset order, while escapeRootTerminalComment moves a block-collection root's own trailing comment to the document."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:2f4df37b6cc8d42b595f69b53cfbadd206795324871f75d7d6efea056329af1e",
+      "review_key": "similar-code:review:v1:dd41f2e22b3fd4a7ba0b72bd3e377249a4d9298bb310ef25f9315c017bad5c3b",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "readSpacesOption reads the numeric spaces option, while readSequencesOption reads the boolean indentSequences option, each validated against its own field schema."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:2035a8213c19fc23f5cf63c43abe1e76a4e320400c41dff5130d3e5108c350bc",
+      "review_key": "similar-code:review:v1:c6348a570896a7216da8f3ceb8f6275786d04b74f05b1dd1811a7836889c9390",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "assertTaggedEmptyValue only checks that a Node item reads as the empty string when present, while assertEmptyTaggedNode requires a Node item and also checks its !!str tag."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:e24f593760baeb74849e6852375e86b303df4468ce57e1f33d85862013ecedd8",
+      "review_key": "similar-code:review:v1:d3004ad04f3c1c58f8d5a79afe8f387f58accdb2217c8cd0de6e1d1e9722f6b8",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "lineCol binary-searches cached line starts for an offset's line and column, adjusting for a byte-order mark, while lineIndentColumn scans back to the line start and counts its leading spaces and tabs."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:b2332b459b7ceba629aad9a391d99f84d994bd00127d1b00b4e7a63985a66a93",
+      "review_key": "similar-code:review:v1:d8d13eca979d983dbd2ec80131e24b6accef282845c500cd7fabea67bc43b0fb",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "renderSingleLineDoubleQuoted in the e2e support escapes every control character into a double-quoted string to emulate libyaml's canonical output, while the stringifier's renderSingleQuoted produces a single-quoted scalar by doubling quotes; different styles in test and source."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:74fc7b642465d794a178d4bf9e4b93d51902c9bc29409266de10b4cdd4e23653",
+      "review_key": "similar-code:review:v1:c8eea396ee0b2cb3476e827370fe062cd8cceee81b66aa117f2f8c8786300039",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "isEmptySourceScalar asks whether a scalar has no source width and an empty or null value, while rendersAsMetadataOnly asks whether its tag or a lone anchor already determines how it renders."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:fa38b54e4648c90dbc7c23b434c8f3dfbc5260c5dd6ca61ddc8c2bee7677d93a",
+      "review_key": "similar-code:review:v1:f7be079ca49219fa6400f0b798f2d10a555a7342f738af85eb564c16d369f88a",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "readCommentOptions reads the comments rule's minimum spaces before and required space after, while readColonLimits reads the colons rule's maximum spaces before and after with a floor of one after; each rule owns its option names and defaults."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:59dbbded8ba9903d9bbe60672b40eecbdd6ecb31e01a81e2a79dd0fb62da55b9",
+      "review_key": "similar-code:review:v1:a671aa90ce3da48ec243a17be6063c416a7be147bb0e0cae957cc47e7a35dba0",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "YamlDocument.schema is a string codec to a YamlDocument that keeps directives and comments, while Yaml.fromString is a string codec to a plain value that parses and stringifies values; both are public members with different targets."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:28dc8add9b45edd9c92fb319c94d06cb697502638ad3fba59157bcb534fc76fa",
+      "review_key": "similar-code:review:v1:7bd601ce62603dd85a76894484dd4a24b95b5002ed46e1e908bdcb7ec36ff9fd",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "collectionShell copies a collection's style and every comment field when YamlFormat rebuilds it, while uncommentedFields copies scalars' and collections' tag, anchor and span without comments for the stringifier."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:e110bbc51a04d6015af73f916014cb6a52c65b606ebac94dcb55a4eade7aa399",
+      "review_key": "similar-code:review:v1:3cb2b57eb467963a24b663777e87028ee0adac4a7fd5b3a2bf818dd464524023",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "isEmptySourceScalar checks for a widthless scalar with an empty value, while isCoercedFreshScalar11 checks for a widthless untagged plain string that YAML 1.1 would resolve to another type or a merge key."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:97be25c7ed687a254bbb8151611c48aa29a78ceca328e642527d97098ea987e4",
+      "review_key": "similar-code:review:v1:7ff0e9b820ec3df20325d594d605a2e010e0e6b4640cd2cdc9a8e9cc8664c995",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "assertAnchoredSeqValue checks an anchored multi-line sequence entry's anchor and folded value, while assertTrailingEmptyAnchor checks that an empty anchor before a newline yields an empty-named anchor."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:8b9a792ad46d6685a5205623393970567c8574ce2742516f75d0bc8ce1d52654",
+      "review_key": "similar-code:review:v1:4c660413c8accad7e95afce187ba88f265ec200a92a928a74842a6ca7587a877",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "isolatedFlowColonStart prepends a document start for a collection root from flow source with an isolated colon, while foldedTrailingBlanksDrop removes the document start before a folded scalar root with several trailing blanks."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:e1cdc74102314c3d835c5bd91dc8cf41fffedb7cfdae0827a15c9431c351e99e",
+      "review_key": "similar-code:review:v1:037c9071a7cbe76877b44fa3a88f1d1e00c4b7e99230f6f94f0677eadef38fe5",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "mergeSeqOuterMeta merges outer metadata into a sequence scan's pending metadata unconditionally, while commitSeqOuterIfNewlineSeen moves pending into outer only after a newline and resets the newline flag; the merge goes the opposite way."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:555ae10c00bdb094230ffd5b1e54c6b1109d4f8d2e1689c61610ff35ebc544d6",
+      "review_key": "similar-code:review:v1:5c9b4532f4b88d36ab78981e4c3bd78625988e9fb5b97e191a80db06190caa92",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "combinedPending merges a block-map scan's outer and pending metadata into one value, while seqImplicitMapMetas splits a sequence scan's metadata between an implicit map's key and the map itself depending on whether a newline intervened."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:dcf9f27ef99a8dc4e20723e095dc3266d240ce5ff52c36863469c060fe58eb64",
+      "review_key": "similar-code:review:v1:3a21e0094c32d0cc4798185ecbe27a8ebf75bd76cc0fe1e1dfd8b9399dd3279d",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "StringifyOptionsInput.fromOptions copies the ten stringify options, while ParseOptionsInput.fromOptions copies the three parse options; each public class constructor owns its own field list."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:b007bb8ed857c277a39e609f4767bb289852235990ed0d4203fc2089fcdcb1cf",
+      "review_key": "similar-code:review:v1:0270cc48e0271c9c9c2fcd688028e5be5f6d3578a517a57ecb9fc03db3171e8e",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "registerMetaAnchor already delegates to registerAnchor and only adds the check that the metadata carries a non-empty anchor, while registerAnchor records the anchor and warns on duplicates."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:21a563993d66d7847bcaa17cb0b2e12d777a85236cdcf7a8a6afe33ff5695513",
+      "review_key": "similar-code:review:v1:fe344e0d6eaffa31d338ecce41cbefabc517bb59677c2af5738a77e2445362c1",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "collectionShell copies a collection's style and fields as written when YamlFormat rebuilds it, while retaggedFields normalises the tag through the document's tag map for the stringifier and has no style."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:4856bbc29e67cd6fc5faaabcab8cab929741c4bf14a5d340c4e66af034244567",
+      "review_key": "similar-code:review:v1:5643221e00bd09a04666e750d02e441392cada2a607ea86aabdc1ddb7292dd3c",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "composeFlowSeqInner composes a flow sequence by splitting on commas and handling single-pair entries, while composeBlockSeqInner composes a block sequence by its entry indicators, indentation and comment attribution; the syntaxes differ."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:f4a1f202ec413a37148f861db9fff0acadb0100f213796e466ef057df523b328",
+      "review_key": "similar-code:review:v1:36590cd8848fb115d5b9549fed8f23d2a48d73f13f0242d8cff755292d216492",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "tokensOf is a test helper that calls YamlTokens.tokenize and asserts success to return the tokens, while YamlTokens.tokenize is the public API that returns a Result; the helper wraps rather than repeats it."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:b09e083748f9fab339595d04d562b4e972bd3c76a08998ee90c2e6cac014ddbf",
+      "review_key": "similar-code:review:v1:cf669b4f8f275ad7d54016fc1ac1429f56a24bf68861d7c5819dcf7981ef683d",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "resetAllMeta clears a block-map scan's metadata and newline flag, while mergeSeqOuterMeta merges a sequence scan's outer metadata into its pending metadata."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:bec41f6637906dbdfa4465e6f1fbac896000f1ba25ce9e70a6bb229d9743cb60",
+      "review_key": "similar-code:review:v1:7caf65a2aad459f257ec5541aa5f2929f037baba2f0a8ffe8bd0d8f42632af82",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "scalarDecorations gathers a scalar's tag, anchor, chomp, block indent and header comment, while flowCollectionProps gathers only a flow collection's tag, anchor and comment."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:110a43854ad0ad8f3eccc015ac9320aac3555250228869aaa2b5435d13180976",
+      "review_key": "similar-code:review:v1:ee6b85ae2c1e53b999d5c030af2efca30cc24cf9a81cdc6eda14cb95bae71634",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Yaml.allFromString is a codec for a multi-document stream that joins encoded documents with document starts, while Yaml.fromString is a codec for one document's value; both are public members."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:14bf58a5138ade5c76cf803b578eacd20fa034ea458949fd194dc255e61201e9",
+      "review_key": "similar-code:review:v1:26bbca673b331cae8966c5eb5e6dd0460202f797e956bd9a3b80c32f7c8a4603",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "lexAll runs the scanner into raw token records, while YamlTokens.tokenize calls lexAll and promotes the records into public YamlToken values wrapped in a Result."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:5c0f3e079cc14a335d106e423d1e39661f105aafced00c892032b360b24cd379",
+      "review_key": "similar-code:review:v1:5abe39260d01a30cc6a17ab67422b260ede340cae62d8a155ab4d5555cd1f2fc",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "getAnchorName reads the name after an ampersand anchor indicator, while getAliasName reads the name after an asterisk alias indicator; each falls back to the node source when its own indicator is absent."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:c9144c4a7f63b2fa3c3e8da44abd08367bc7bcd0b889a6a17d67546febdcb337",
+      "review_key": "similar-code:review:v1:88709e662461fe3e11c731935d6b352a899c4fa9125aec374f61dea9dd71af0b",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "flowMapIndicatorKeyStart prepends a document start for a flow-sourced map root whose output begins with an explicit-key indicator, while foldedTrailingBlanksDrop removes the document start before a folded scalar root with several trailing blanks."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:f692d3796c26fb9d921fc83dead48c52a9709846bee6458dbf32f0a0417cf6a7",
+      "review_key": "similar-code:review:v1:ec3fdf290a1c2b4f9210d6b129895b2a6232ee791880c8ce0dd992d32b3b7ef2",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "plainSafeDoubleQuotedUnquote rewrites a multi-line-source double-quoted root as a plain scalar when safe, while singleQuotedDashesDrop removes the document start before a single-quoted root beginning with three dashes."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:377c3b77030cb978efa32fce4d906f2d0fea0ba19b4da9121a1a80bab05d43ad",
+      "review_key": "similar-code:review:v1:1a16698917656a4e53c6f535f60bfbfa6fe23edb26436c2d6e025e0d0bf62146",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "collectionShell copies a collection's existing comment fields when YamlFormat rebuilds it, while collectionFieldsWithComments merges existing and incoming comment fields during composer comment attribution."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:2462e603b81afd12e87dedcf5bb45953d5a10e6260ef76117337ff9a7770554f",
+      "review_key": "similar-code:review:v1:6ad0462554eac5b9adf20f67180d77cf5e8aff8179cd5f2eff6f97117fab8c67",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "hyphenFloor builds the lower `>=` comparator of a hyphen range, keeping the lower bound's prerelease; hyphenCeiling builds the upper bound, `<=` when fully written and `<` the next major or minor (with a `-0` prerelease) when partial."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:9ea90bed65d2079304f912072af1e1a95d66e8c6917877b72e5c5d7181d01d44",
+      "review_key": "similar-code:review:v1:bc23d6540266de2b222d8015419267fae4827731be032b671e235d06908a2d96",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "SemVer.sort and SemVer.rsort are two public statics that sort by SemVer.Order ascending and by its flip descending; each is one call and they return opposite orders."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:c8841dad17d17fa4159771b1b8e93b989b8203e02bd9b0ba60d5e4da478d25ef",
+      "review_key": "similar-code:review:v1:37dfa55610dcc972a3f4a9350b23cd9318787a958ea9fb422c7eb697fd6b5d4c",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "isHyphenRange checks for the exact ` - ` separator at the cursor, while isOrSeparator skips any run of spaces and then checks for `||`; they recognise different range separators."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:7f6786090eee7c61fe210b1ea080cc28bb3602d6284d4a164b8e34b93ef9b8a4",
+      "review_key": "similar-code:review:v1:6b17fa1f117d5b197b4fa0075f4a2a82775a194ad0bad72e00cca4f25a7b61ba",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "SemVer.gt and SemVer.gte are public comparison methods over compare; gt is true only for 1, gte also for 0, so equal versions differ."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:9cd5de0663e997e1824a739b9f230334dfbcb0cf917891a0edca7629bdc6ede7",
+      "review_key": "similar-code:review:v1:23e5278bf00f4cbd35ba7d7954f033f0b3db18fc0ba311488399a554995967d5",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "skipSpaces advances past spaces only; consumeOrSeparator uses it on both sides of the two `||` characters it consumes, so it is a caller, not a copy."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:be5786de22ee0cebffeb55de4c18e2687f304328e329c6f0dd6a591d3eb10977",
+      "review_key": "similar-code:review:v1:25a70647a6f50b2c7888a15d17661578eacd58d4fd43298f9801129b312f26cd",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "SemVer.gte and SemVer.lte are public comparison methods over compare testing opposite directions (>= 0 versus <= 0)."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:220eab262137ec9e5b36d6499b414be6e4fc7b4b18caf8bf0e285ae68c2893a4",
+      "review_key": "similar-code:review:v1:9b664de1db7b678bb0bcd18d18c5014fbc3c256379d535904f4fe843284b9576",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "SemVer.lt and SemVer.lte are public comparison methods; lt is true only for -1 while lte also accepts 0."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:fd9bbecc05d480869aa1e4c96a74997c65f8882006cbf3e8d701132daefa1b54",
+      "review_key": "similar-code:review:v1:e7533c6d604af0ee519f9cb46f87d1d0f55e792729abe583fb5d502e00ec40bf",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "SemVer.gt and SemVer.lte are public comparison methods that are logical complements (compare === 1 versus compare <= 0)."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:d02b492d45450ae533ea8022472ad8d97df842b9b23a4e65d41995a7ae7e7bac",
+      "review_key": "similar-code:review:v1:c30dc895c002c82e21144e81fff4085d31e09e2be9fe35f7fc99ec5dc74b0d14",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "parseNumericIdentifier reads a run of digits and fails on a non-digit; parsePrereleaseIdentifier scans an alphanumeric identifier and keeps it as a string unless it is all digits."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:6f14997dc33dcd19fdbefebffff8571fa28a187f09601b65d3063a81d1b2b552",
+      "review_key": "similar-code:review:v1:63c3e6b74e1b04003a748d521fd07f7a82d233d08ccb2b347b6f163178f6c388",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "parseHyphenRange parses `lower - upper` and desugars it as a hyphen range; parseRangeComparators tries that first and otherwise reads a space-separated list of simple comparators."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:d4d99dbf37a0894f533e823e3d5656cb1e94e25abb2c2f1303b8f460da62f0d5",
+      "review_key": "similar-code:review:v1:d75b2400dc610a7237364c8175e3c208f365dd0509beaf4bac71a00f12e1f372",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "SemVer.lt and SemVer.gt are public comparison methods testing opposite outcomes of compare (-1 versus 1)."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:8531b1bb80e2576165ef24925ccbb269f12991331d166ce62310d6fbcf840b7b",
+      "review_key": "similar-code:review:v1:2f3a3738b72bfe2b92077dddf0c5cd7b6ca2661ddeb813e13b800e47b0bb1611",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "SemVerBump.major increments the major and zeroes minor and patch; SemVerBump.minor keeps the major, increments the minor and zeroes the patch; each reports its own overflow component."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:9f9c8b2a2b82edcd738bf979fb11cf00f53b049fd8f3084bd176eec41e788b59",
+      "review_key": "similar-code:review:v1:11affe42b6ba796ae1e66b44df055d5d9f7e58dcdef1357fb1da2f1a396e22d7",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "SemVer.max and SemVer.min already share the extremeBy helper and differ only in the predicate passed (gt versus lt); they return opposite extremes."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:80193559739048544328f777cd558fbee24abdd060c49a7ccfe13f558b899597",
+      "review_key": "similar-code:review:v1:b89d9712e5a7464874f8a194f2bff8c2201f2f517239dd66652b13463eb7936e",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "parsePrimitive parses an optional operator and a partial version into an X-range; parseSimple dispatches `~` and `^` to tilde and caret desugaring and falls back to parsePrimitive."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:f753fdbf4c10e43222f7f555329b7f8719e07950fc02ec9d4d194935f1796a8a",
+      "review_key": "similar-code:review:v1:ac464de9a520db7e9c9d632c7272dd4963901a1ce1528bc99fa5866d779d3b8f",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "parsePrimitive parses a partial X-range and desugars it into several comparators; parseComparatorCore requires a full version, rejects a repeated operator and builds one comparator defaulting to `=`."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:ae078e6692a2b774013430e14518b73d3f04b0515e3e87c6cc35158e6f866dfa",
+      "review_key": "similar-code:review:v1:b6b6c91d50117d882cd1732cdb02c9c420bd358f852bc2360e7ad60504a4abce",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "SemVer.equal and SemVer.neq are public methods that are logical complements (compare === 0 versus !== 0)."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:9962ad122010839a09b5c1ea03ad1d9f93cb74875dfc8eca7308c971e9a177c1",
+      "review_key": "similar-code:review:v1:c8e5c3a287fb6d9a3303baaaaf5fef40c84ea1251cb0d0324468660c9d92930d",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "unrelated",
+      "rationale": "Range.filter keeps the versions a range admits; dedupeSorted in VersionCache sorts versions and drops adjacent equal ones. Both call A.filter but filter on different conditions."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:b48de7868ff11ae11c6eb4633caae075c6d0d8ca28453817ce8a5af59e0d3035",
+      "review_key": "similar-code:review:v1:f81dce7a12251d97d054a54ce29cc0c6a70002dbf2f3d1fc62bcb29b95c43a29",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "SemVer.lt and SemVer.gte are public comparison methods that are logical complements (compare === -1 versus >= 0)."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:0c9acc08384f638f06988f7a2b46042bd36bc88059a9e30521aface1da3bec05",
+      "review_key": "similar-code:review:v1:145707ba7f3dcbe8e257a025c85082bb68a5981d22c1f5710765eeea90876208",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "expansionOf chooses the wildcard expansion function for the written operator (defaulting to `=`); desugarWildcardMajor returns the comparators for a fully wildcarded major, admitting no version for `<` or `>`."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:4a24929f22291f413ff68c116abc48cc2923c3f0a9d12e0c758e557f4156cf9d",
+      "review_key": "similar-code:review:v1:ebb3c397febaf4ffea06467c8f5a555ff4725a2e2ee1834ae24b9e25e55de28c",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "SemVer.equal and SemVer.gt are public comparison methods testing different outcomes of compare (0 versus 1)."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:ebf9a1a2cf8d5af342591e622210309c431e753fee48edc222dfd01e0e789d1f",
+      "review_key": "similar-code:review:v1:8aac48b29f876ba7a2943c9b36d82736464c64875368fb1809c1559e86c51ef0",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "parseOperator reads an optional relational operator; parseComparatorCore calls it and then parses a full version into a comparator, so it is a caller."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:1386d526516c6d0d026525c26ffb558ab0532e0f4ca105f10f116bf0d47adbdb",
+      "review_key": "similar-code:review:v1:04e8bf7dec7e4c915b23c472977c8aed0339251d8ff262a344c8cc02099557f0",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "SemVer.equal and SemVer.gte are public comparison methods; equal is true only for 0 while gte also accepts 1."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:be3bce05fa498eca2a8bec39fd5c1c54db3381c4dec2c6eac554a8fa7586a551",
+      "review_key": "similar-code:review:v1:6e64a7f5274ddf15aa3981edae0b1e627cc6719cf575328d2681a6806da8920d",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "parseXR accepts `x`, `X` or `*` as a wildcard (null) and otherwise delegates to parseNumericIdentifier, which reads a numeric component only."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:0f73b2847f92cb044e7c40f7e8055b3a94ce7d14d77ef1fc727d610f12834e54",
+      "review_key": "similar-code:review:v1:d6ecea2e83a5900b8c3c6e8aa4ffea12e92367b05bd11aa566448e1d46232d02",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "parsePrimitive parses one operator and partial version; parseRangeComparators parses a whole comparator set, trying a hyphen range first and then a space-separated list of simple comparators."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:2f4f0259c90ae223e0c37d290d79158e3ea15a3b24f4d3e81f51ecd472a445ef",
+      "review_key": "similar-code:review:v1:b46fea1069b7afd8b1eccb6e1d0ee269dc81cf30f848e2e61114db244b83fb60",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "SemVer.sort is the public ascending sort; dedupeSorted in VersionCache calls it and then removes adjacent duplicates for the cache's sorted store."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:b6cbde2b1f44fe05d22aff08d0f16ec60fec6d0206312ecacfb80afc00b83410",
+      "review_key": "similar-code:review:v1:77b548480a16577333470f6088a2fcb9f81431476425408570c9ec9cf4496d9c",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "afterFirstNewlineOrEnd scans forward for the first LF and returns the end when there is none; afterLastNewlineOrStart scans backward for the last LF and returns zero when there is none."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:a0613f98a43659f0d6bac696289b82c0bc26b9bbc1e6ae5e584098237521ba71",
+      "review_key": "similar-code:review:v1:5cf4b50b3b155d7f0c5925533400b09035b5d177c9ac0c492c3760dcfcbac93a",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "terminatedLine builds the expected LineSlice of a line ending in a newline (text without it, length one less, terminated true); unterminatedLine builds one with the full text and terminated false."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:82d9dca9c3ce61c1e1d3f8670b5325de97b2e6e92821c3e400a265373b2a57cf",
+      "review_key": "similar-code:review:v1:bf1f2cbad5a6a090c2c5ed06f9253ef7618fa319f671d82174c83ffaaf138926",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "errorRoundTrip checks a round-tripped error's message only; schemaErrorCarrierRoundTrip also checks that the carried SchemaError passes through by identity."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:89d097cb37dedf5a496ed0766a59a3e267c30b4113dc9b77b75c10e7f93d3b33",
+      "review_key": "similar-code:review:v1:6048d31d63ed8931b8c032e87191090b1e3f6f0cd741f61946fff67ee6a1de9e",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "deepArray builds a nested array fixture of the given depth; deepObject builds nested objects with property and key nodes, colon offsets and different offsets."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:53ff8d342854aa9d97cc85f5610cb56aad8b12d8f13a2a1cdfe87f573239d760",
+      "review_key": "similar-code:review:v1:a6d7497a83215d1f9f7f8b8d35ff84744d1c36f015e6a561f6cf47431e30de2d",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "newLinesAndIndent renders the kept line breaks plus the current indent; finalGap calls it when a break is kept and otherwise emits the final newline option, so it is a caller."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:27784f930cc0327eed3732219763231bf3768251aaa14d2b6a4f51bec9ae6d15",
+      "review_key": "similar-code:review:v1:1772906226c48e246dfe8af5916870e0f8cb4e51bf84641dae45ed5d2e638cb1",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "propertyKey reads a property's key segment from its first child; propertyEntry pairs that key with the property's value node and calls propertyKey."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:1d257856310aa2168a10b3c6cd5db3975eb0c9c3b5d713382526e531b24cb71e",
+      "review_key": "similar-code:review:v1:1d83d00723f396d5ae75c63f02dbb9c49b4b4184ff9f009b1389b9a2b3169a35",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "tokens collects every token of a scanner until EOF; single creates a scanner with default trivia handling and returns only its first token."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:2f36225f2944969c98adb4f188b0dd4e1fff02ef08bf1bd610131877a2d21ec3",
+      "review_key": "similar-code:review:v1:763210185372887a70e4e6bfa767ba4a7d6da508b865b523811a73d4b711391d",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "TomlLocalTime.toString writes only the time of day, while TomlLocalDateTime.toString writes the date, a T and the time; each is the TOML spelling of its own value kind and both already share formatDate and formatTime."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:01806303a9878fa287de56d0e5a9f2c2ebf1d6422d28520511b3ec00f0a43b87",
+      "review_key": "similar-code:review:v1:9ef29416621231b2ba60632b6854ffde3012926b2bb171b1dada13a7e5fa0f94",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "TomlLocalDateTime.toString joins date and time with a T, while TomlLocalDate.toString writes only the date; each is the TOML spelling of its own kind and the shared part is already the formatDate helper."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:69c82f95dbf66c53a2a1cc166aa073dcf48064927d1285bbcf5ebfdd8ec3bac9",
+      "review_key": "similar-code:review:v1:2af97bfabf30bfbf7711f7da0473083830276a1905f9e4c178f04415d5869d89",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "TomlOffsetDateTime.toString appends the UTC offset after the date and time, which TomlLocalDateTime.toString has no field for; the shared part is already formatDate and formatTime."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:a5233d05f3ba7bca6499006143a617a89d1652a6da388bf135998eb163d37664",
+      "review_key": "similar-code:review:v1:70a154fd5eb042a8ca06711fa74cb0b079b3bed3c2127faa8da336c5dcd27d85",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "TomlLocalTime.toString writes a time of day through formatTime and TomlLocalDate.toString writes a calendar date through formatDate; they spell different value kinds."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:1331e1317627553d34ff2d272b07565cbfaac7d2bcc9e83ed38283a3cad3683a",
+      "review_key": "similar-code:review:v1:ec779d4648940fc3154dc78663f0c341a67d472fc83bc8b709b5d566b34fcdb2",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "TomlOffsetDateTime.toString writes a full date, time and offset, while TomlLocalTime.toString writes only a time of day; they spell different value kinds over shared format helpers."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:9bfa780f1f6de86e2ea2c21173438b360b266622b02a972aff025411d004b5ec",
+      "review_key": "similar-code:review:v1:5bcbf6e7092fad705251f7c7743c74c288cfd42f6e3bb5194df467273892243c",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "TomlOffsetDateTime.toString writes date, time and offset, while TomlLocalDate.toString writes only the date; they spell different value kinds over shared format helpers."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:2c63a189ccb7a65be9da79612b65f3d407b345557f7823d282b0ff10e13bdff8",
+      "review_key": "similar-code:review:v1:7e3e1e9a1ea088be4777bc31f8dbf8d2098424cf27b1732c6be1271074f69437",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "assertBoolLeaf compares the value with the corpus spelling read as true or false, while assertStringLeaf compares the value with the corpus string as written; each checks its own toml-test leaf type."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:881982ed5ecfc11ea0d26ced31ef18d6e739eacd82185673680d87fdb4cab216",
+      "review_key": "similar-code:review:v1:5fe96e8af562ab1c76b1ff0eb2cbd5bee51f0aa0ec6e7f7194f9dfc644121212",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "enterArrayTable appends a new element to an array of tables and reports onArrayTableStart with its index, while enterTable opens or promotes a plain table and reports onTableStart with an optional header; only the scope and prefix lines are shared."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:be2bc4ae183e34ad6ff266d2a98b807b2713b0be80d300208fd188066e2fcdbb",
+      "review_key": "similar-code:review:v1:a01841b0e33e64b742a831d6d504f7326ef132318fbd12e100d86a50a00b4f94",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "collectTriviaComments scans one trivia block for comment events, and collectEvents is its caller that also gathers table, array-table and key-value events from the analyzer and orders everything by offset."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:a54323eb0746591092bb4b8a2f09c6bf9d2a5f03ed3f3e80faed856775f532b6",
+      "review_key": "similar-code:review:v1:34cb402bd8dfc9f12cfa1576a88366c614e5c1c7504a7d3ddaefa1cd34de1b3d",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "canonOracleDate classifies an oracle Date by which ISO pattern it matches (datetime, date, time) and delegates the datetime case to canonOracleDateTime, which builds the datetime record with its optional offset."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:6d2afb3b8e186ff8ef8d9c1e167abafd36bf34e16647cd02cf06bd6fed99fc62",
+      "review_key": "similar-code:review:v1:11b1674eff236d2d4806a08c41c40443af518952043fbb6df2a201c32cc889d1",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "qmarksTestNoExt rejects names starting with a dot, while qmarksTestNoExtDot accepts them and rejects only . and ..; they are the dot and no-dot fast paths minimatch keeps apart."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:b525a28eab5111203e660bcbc4a3ed66bca3cb70bb0eb9805df0d4e707196ecd",
+      "review_key": "similar-code:review:v1:f08398c3554fdee61c770b30c05ef724fb7a4539bcb8b78abdcbf3900f72a560",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "qmarksNocaseWith lower-cases the extension and the name before comparing, while qmarksCaseWith compares them as written; they are the case-insensitive and case-sensitive fast paths of minimatch."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:0869ddfe2c18135b46ba00936094c40eb717ecb0640847cc7ee1d7d0f214e5a5",
+      "review_key": "similar-code:review:v1:6c8cf2864798851518f838423bde56110e683da35a2d2ca38177288abaabebb7",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "escapeBraces replaces brace, comma, period and backslash escapes with placeholder tokens, and unescapeBraces turns those placeholders back into the literal characters; they are inverse passes."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:ad2311571907dccfa22a65f9214be011ec490fd89a191517df3818c0d995657d",
+      "review_key": "similar-code:review:v1:bf75821be419e4490f89554de1e53e2cde73bf424e94e03bea2e8f87e9ed4a7d",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "starDotExtTestNocase rejects dot-files before the case-insensitive extension check, while starDotExtTestNocaseDot accepts them; they are minimatch's dot and no-dot fast paths."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:cb39cd84c7ddb2c0c5a6c01126ff1770a911e02a3cea4911eff2cd3629880862",
+      "review_key": "similar-code:review:v1:580a937b00af49442ef1fccc150107f05a684aaeaf163edbbcf68bf63a233840",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "finishClass decides the whole result of a bracket class (poisoned, unterminated, empty or combined), and singleLiteralCharClassIsAnEscapeNotMagic handles only the one case of a single literal character, which finishClass calls."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:be07b07dfdc4698459351afded247f48e7596080efc226cc8635562c77f84f1b",
+      "review_key": "similar-code:review:v1:f3008f758098d8507b4b1c9aeb2e3885ebe3cfd3dc0f985b3ca133d7303e43a0",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "classStep handles one character of a bracket class and calls consumePosixClass, which only tries the POSIX [:name:] classes at the cursor; the second is one branch of the first."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:891be78b7d5eb1c4410af1ce16655050e0dd1f5be6857d1f9bea4f9bb3496c05",
+      "review_key": "similar-code:review:v1:1a636fb5ab647bf332144221c944bf96e091205e812d6955f38e7348a98d4c99",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "qmarksTestFor picks among the four ?-pattern testers and starDotExtTestFor among the four *.ext testers by the nocase and dot options; they choose between different matcher families."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:91d623b6db4adce0af8a0fa304a6cde167813bbe9b32276f559ecaaa4bd99bc6",
+      "review_key": "similar-code:review:v1:7e11f885e783671bbe3789a237ea2ffdfaf3e351f6d2816453237763dfc00c5c",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "globPieceBackslash either writes a literal escaped backslash at the end of the pattern or starts an escape, while globPieceStar writes the star source once per run and marks the pattern as magic."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:142439ca036d90e0c58d0a9d00d435b468654cdd2a894e4ef124fb724cce21d8",
+      "review_key": "similar-code:review:v1:71a50609ce66b5bb27f917bcbbe69345d4c3fa83ebd27829b793d7892c8fd26f",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "parseAbsoluteIriEnd reads scheme, hierarchical part and query (RFC 3987 absolute-IRI), while parseRelativeIriReferenceEnd reads a relative part, query and fragment with no scheme; each follows its own grammar production."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:307a69cb3a62a6722ea921003b997e2fad8e7d50b0600a12c178d9b97062d521",
+      "review_key": "similar-code:review:v1:959fc11d163a814cea1391acd8e8276d9aed7a3e59f2cbb962cffe464e0b9faa",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "parseRelativeIriReferenceEnd reads a relative reference without a scheme, while parseIriEnd reads an absolute IRI through parseAbsoluteIriEnd and then a fragment; they implement different RFC 3987 productions."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:7a2121974308770bbaa780b88cc628e330898dcff07aa997aae07e70ac41c65a",
+      "review_key": "similar-code:review:v1:c6b73e911b8672dc54db52f656e502cf7dc997868796674ea22a81e48c5f058f",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "parseIriEnd extends parseAbsoluteIriEnd with an optional fragment, which the absolute-IRI production forbids; one calls the other."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:a7fc6a7dfc4e68eeb9fadac6c044012aee8faee8cbe0a6b7a52b834016770773",
+      "review_key": "similar-code:review:v1:965fd3ff244dcca8ec97e75757369158d7f62d4e92e32b4420b3be672080a61e",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "isAsciiUnreserved accepts letters, digits and - . _ ~ while isHexDigit accepts digits and A-F or a-f; they are different character classes of the IRI grammar."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:108450bee433ecc59934410bf129d63f55f6b1c055fedbb045899ef1e7fcaf31",
+      "review_key": "similar-code:review:v1:ef3788ccc71cb896f96d722da528c94e99210eedfec71856e4c767ac6def7e19",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "isValidBracketedHostPort checks an IP literal inside brackets and an optional port, while isValidPlainHostPort splits on the last colon and checks an IPv4 address or registered name; they cover the two host forms."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:72cbd5b4c4f9d65a9917f178120a11c588ab548354c17c6a49a9888ebf597c0d",
+      "review_key": "similar-code:review:v1:5fdfd8644affad05473861508e219eac4f9d2bd36b8fcda53a4f7a8fb223926b",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "isValidH16 accepts one to four hex digits of an IPv6 piece, while isValidIPv4Octet accepts one to three decimal digits without a leading zero and at most 255."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:1dd8bc6554c8591da9c9741fe413a34d7f8be988c510e7e8f773768642365778",
+      "review_key": "similar-code:review:v1:1a0bfe355b8f9014158a7c4f4e32ea401ba363ad3e812adf0942618c9f31d4a2",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "isAsciiUnreserved is the ASCII unreserved set, while isIfragmentCodePoint accepts the full iunreserved set plus sub-delims and : @ / ?; they are different IRI character classes."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:174bba54f0db9984101825ff67fc42d94beba69178fd335b142f3bf82d0cd8a6",
+      "review_key": "similar-code:review:v1:f1826e06f78afbffa52e8c91dfa437ca73ab4eb1262abbf9c9888ff1c58d0db6",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "isValidIPv4Address checks four dotted octets, while isValidIPvFuture checks a v, hex digits, a dot and a tail of future-address characters; they validate different address forms."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:a7a77a71b0ac77aa4c7c6a4a0d94022443c37385b510f56198606d8bfc952598",
+      "review_key": "similar-code:review:v1:6f0d1db8342517f045caabb5e77d9fc1f939c12eb79c659ad45ef1333cd7715e",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "isValidH16 checks one to four hex digits, while isValidIPvFuture checks the whole vHEX.tail IP-future form; only the hex-digit idea is shared."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:210661e209c66832e038154bac314810c3d6e567e0a74870640aa9ed56aeaf07",
+      "review_key": "similar-code:review:v1:0c662068b3a934fe0c1983663f3f94408d1ccbaff20b8697dcb6099daadd541e",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "collectReferenceLists keeps each whole-line list and also harvests in-sentence lists from lines that are not whole lists, while parseReferenceLists keeps only whole-line lists; the harvest step is the difference."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:7f34b39224b2772cbf3897d8e3b9f9bceadf68f3918886a4903e3e5fb4d63d46",
+      "review_key": "similar-code:review:v1:2ff983e55cc4d1f1ee2673737d52a1707c1a25fc39b0c69b5d46185d9321673a",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "stringifyHarvest lays each harvested list out at its recorded span, while stringifyList writes one list as keyword, space and items; the shared issue spelling is now one issueItems helper and the harvest layout is the shared layoutHarvest."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:849a5ac76069014d042f6c14f99e45c5e27abe50e6a210b350416304b9bedc6c",
+      "review_key": "similar-code:review:v1:5051025e2f4b613824d12213d850cf68986830681a835351fffc5e5c0a770c37",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "parseBareLines keeps bare one-issue references line by line, while collectReferenceLists also harvests in-sentence reference lists and rebuilds them as ReferenceList; they read different reference shapes."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:e6d7504c0d862e350a87ca78ae046cc97a6c8852d1eb3bc595a118eda1087b6c",
+      "review_key": "similar-code:review:v1:baaef0154aa9881ea8e71497bc0d3c3b9a2c849129efdf5017e9a2ca0aee50e9",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "parseReferenceList reads any list keyword and its issues from one line, while parseClosingList keeps only the lists whose keyword closes an issue and narrows them to ClosingList; one is built on the other."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:8d6a182a8ecc542247d09d8e6b9e88edd322ca513b4f0bf7352a61600c6e7c88",
+      "review_key": "similar-code:review:v1:ae2387f9b03f9589392fa15860c0b720bda65823ac270e225456c445357de91b",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "objectsTagLiteral reads the tag literal from an Objects AST, while tagLiteral dispatches on the AST kind and also looks through a Declaration's first type parameter; it calls objectsTagLiteral and the file is vendored schema code."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:42b7e458230cd3025bbe24779d7068c8a55d326e4b5f984620df70556522c58d",
+      "review_key": "similar-code:review:v1:97ae8a281732db5208ad8493fa23c93fa70c33c642eda60d0cabf3061f41424d",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "guardContainerDepth raises the TOML package's GuardExceeded with an offset, while guardDepth raises the glob package's own GuardExceeded through fromReason; each package owns its error type and there is no shared dependency to host one helper."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:09a2b1b49f880aef0ffcfbbb6d2fbebcf850562e4c4eec918d409d8f79579126",
+      "review_key": "similar-code:review:v1:295a44259e4de13c92fbbbdc44744981908f50f5895154d60065ba61d55dfbd9",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "The glob makeBuffer also offers pop, which the yaml makeBuffer lacks, and each returns its own package's Buffer interface; the packages share no internal module to hold one buffer."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:6398e4b6c39459d872d1ca133205df3958385dc3dbe3e1e854b2806c6bce6d61",
+      "review_key": "similar-code:review:v1:5bc4a0d89e895ffaed7d024a4d5acf0a6e59c6c7dcf25f50f6d7a03b5762e6cf",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Jsonc.stripComments blanks JSON-with-comments comment spans through commentsRewritten, while Yaml.stripComments blanks YAML comment spans through stripCommentSpans; each is its package's public API over its own scanner."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:7c2ee5f698e3f8ea0a6baafb1835181f4eecce7e32286bb2c15232853a0770b7",
+      "review_key": "similar-code:review:v1:61ac99b4178885d1ef1b5df792c4d164b0f16657e90369c2d408839e28744224",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Jsonc.stringifyResult and Toml.stringifyResult are each package's public API, calling their own stringifier with their own default options and returning their own error type."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:d0c1b53721e6b760f320a56325b32e97ea0abb07cb166865790009c0ac6f3bf6",
+      "review_key": "similar-code:review:v1:d0a30b8ea44953163e4ac3027bb18cc6a5262cea4584905b1038d8940eb8fa10",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Yaml.bind and Toml.bind are each package's public API, building a bound codec over their own Yaml.schema or Toml.schema and returning their own bound-codec type."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:ed8d3c6c7b852d8ceb73aa9fc043188371be6332f076231a503152a9d0aa64cd",
+      "review_key": "similar-code:review:v1:150df63ec9fa053239c3835a8ef324f57152ff5b1eeaed31fe0b79ba4876acf8",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "LocalDate.toString returns the vendored schema date's ISO string, while TomlLocalDate.toString writes the TOML date through formatDate; they belong to different packages and value types."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:42d2a7692ad990f306894fd6eeed4dc1f416f83b955983acf4a32ceb012e5770",
+      "review_key": "similar-code:review:v1:90699dd7eafaeda894093470ba4eecc0b87b1744704accb5cc581156229a37b0",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Toml.stringifyResult and Yaml.stringifyResult are each package's public API, calling their own stringifier and options and failing with their own error type."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:ccf0427b1a618b0dfcc124a544c39650100bc959e03f1d5531ba0b14bb484c42",
+      "review_key": "similar-code:review:v1:83c79b64b8c2d9e7bba9338072a024a96e0deee7cd5eecf4744a089091aa0ae2",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "hasInspectableObjectShape checks that reflecting over an object's prototype and keys does not throw, while the JSONC isPlainObject checks that the prototype is Object.prototype or null; they answer different questions."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:35bf6c2a302f2d809bf33ef2beed2083a0cd1cfa0ebe0a383bfd51b95acf6b67",
+      "review_key": "similar-code:review:v1:bb52964af6c92178df9b2ed9a4075e5030ba5767c13f5f3a9c58a3f8236c7058",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "toFileInfo converts real Node stats into a File.Info, while the jsonl test infoOf fakes one from an in-memory node with fixed values; one is production code in utils and the other a test double."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:673c6a78d137510d8c0652d41a8845b82b5da08fef7eef25dc56457e4380525e",
+      "review_key": "similar-code:review:v1:703c276b97a9c857c4403c94822a8ff8e0ba1e77969fba19d6584e2d8de7a26e",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Jsonc.fromString decodes with its own error-collecting parser and parse options, while Toml.fromString decodes through Toml.parse; each is its package's public codec."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:52366582290d2cff781804e099b20086ec20fde70a310abc67005b70954367ce",
+      "review_key": "similar-code:review:v1:5b6db41eff8fbc8f42f4db421468d81fa30ffc49b8046180edeac91028a87e1c",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "hasInspectableObjectShape checks that reflection over an object does not throw, while the TOML isPlainObject checks for a non-array, non-function object with a plain prototype."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:26663120efb66eec5564121f43be774499c80ce12a762cd5d407321da57a9079",
+      "review_key": "similar-code:review:v1:efa919b366ac127311d6c9e9319e654cea3b598e227a5396102e12164ab953f2",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "The jsonl roundTrip returns an Effect that also checks that re-encoding reproduces the encoding and returns the decoded value, while the utils expectRoundTrip decodes synchronously and checks only equivalence."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:c0c2575c4e6d24660ad61407d6bff5a1610c00716c23aebf3aa27135b6054cc4",
+      "review_key": "similar-code:review:v1:b3dceaf9350641d9b9bd6c0eb41e40f106ca65e19d92f0ed06bd451912479321",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "LocalDate.toString returns a vendored schema date's ISO string, while TomlLocalDateTime.toString writes a TOML local date-time; different packages and value types."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:f207d149d6973f91147dd4acf2b4c9dbfe741ece3d6d2382d1a911a7beacabea",
+      "review_key": "similar-code:review:v1:03557ba900bacfdb1e220d5c5201d3d6f68e9a3968880a677d701d8878803014",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "YamlNodeBase.findAtOffset and JsoncNode.findAtOffset are each package's node API, delegating to their own tree walk over their own node type."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:e4a97db9f3df7c9ef678bee2cd3e07c50a506f1f2d1564f2df1abe02a27c1e79",
+      "review_key": "similar-code:review:v1:5db36b8b100c748ffcba82110a364482f36f63876ead986c591e1a5db061f837",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "The TOML isPlainObject takes unknown and rejects arrays and functions before the prototype check, while the JSONC one takes an object and checks only the prototype; they live in packages with no shared internal module."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:9e3f6562fff572815d4822b6e106773aac72600f5b316d894e2cc6a078b9e23c",
+      "review_key": "similar-code:review:v1:801739223e374ca896801cd8bc5c5018a6df51f259cdfa676e846802d23ac1ad",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "TomlDocument.schema encodes by plain stringify, while YamlDocument.schema takes parse options and its encode can fail; each is its package's public document codec."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:39eddee0a3e8292e716a25beac24f2a91043c336ae851850d3aa5164249753ac",
+      "review_key": "similar-code:review:v1:21c825175bf1868cbc7508bc291254e46e9d96a6454e94c41fda0e966afbc1a9",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Yaml.fromString takes parse options and encodes through stringifyOrFail, while Toml.fromString takes none and encodes through Toml.stringifyResult; each is its package's public codec."
     }
   ]
 }
