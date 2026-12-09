@@ -29,6 +29,7 @@ import {
   stripNodeComments,
   stripNodeCommentsResult
 } from "../src/internal/stringifier.ts"
+import { trimmed } from "../src/internal/text.ts"
 
 function document(contents: YamlNode): RawYamlDocument {
   return RawYamlDocument.make({
@@ -150,7 +151,7 @@ describe("stringifier data-first defaults", () => {
 describe("large-integer AST fidelity", () => {
   for (const spelling of ["9007199254740993", "-9007199254740993", "0x20000000000001", "0o400000000000000001"]) {
     for (const input of [`${spelling}\n`, `n: ${spelling}\n`, `[${spelling}]\n`]) {
-      it(`preserves the unquoted bigint value in ${Str.trim(input)}`, () => {
+      it(`preserves the unquoted bigint value in ${trimmed(input)}`, () => {
         const before = composeFirstDocument(input)
         assert.deepStrictEqual(before.errors, [])
         for (const forceDefaultStyles of [false, true]) {

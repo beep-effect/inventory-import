@@ -16,6 +16,7 @@ import { YamlDocument } from "@beep/yaml/YamlDocument"
 import { YamlFormat, YamlFormattingOptions } from "@beep/yaml/YamlFormat"
 import { YamlMap, YamlScalar } from "@beep/yaml/YamlNode"
 
+import { trimmedEnd } from "../src/internal/text.ts"
 import { deliberatelyInvalid } from "./deliberatelyInvalid.ts"
 import { fixtureText } from "./fixture-text.ts"
 
@@ -1199,7 +1200,7 @@ describe("Yaml", () => {
           `quotes and round-trips a scalar containing a ${label}`,
           Effect.fnUntraced(function* () {
             const text = yield* Yaml.stringify({ key: value })
-            const scalar = Str.trimEnd(Str.slice("key: ".length)(text))
+            const scalar = trimmedEnd(Str.slice("key: ".length)(text))
             assert.ok(
               Str.startsWith('"')(scalar) || Str.startsWith("'")(scalar),
               `expected a quoted scalar for ${label}, got plain: ${yield* S.encodeEffect(JsonString)(scalar)}; released 0.4.0 emitted CR and interior-tab scalars as PLAIN text because \`requiresQuoting\`'s control-char loop used \`isControlChar\` alone, which excludes TAB (0x09) and CR 0x0D`
@@ -1280,7 +1281,7 @@ describe("Yaml", () => {
         Effect.fnUntraced(function* () {
           const value = { text: long }
           const wrapped = yield* Yaml.stringifyWith(value, YamlStringifyOptions.make({ lineWidth: 30 }))
-          const lines = Str.split("\n")(Str.trimEnd(wrapped))
+          const lines = Str.split("\n")(trimmedEnd(wrapped))
           assert.isAbove(lines.length, 1, "folding fired: the scalar spans several physical lines")
           for (const line of lines)
             assert.isAtMost(
@@ -1306,7 +1307,7 @@ describe("Yaml", () => {
               value,
               YamlStringifyOptions.make({ lineWidth: 30, defaultScalarStyle })
             )
-            assert.isAbove(Str.split("\n")(Str.trimEnd(wrapped)).length, 1)
+            assert.isAbove(Str.split("\n")(trimmedEnd(wrapped)).length, 1)
             const parsed75 = yield* Yaml.parse(wrapped)
             assert.deepStrictEqual(parsed75, value)
           }
@@ -1317,12 +1318,12 @@ describe("Yaml", () => {
         "folds a scalar in a sequence item and at the document root",
         Effect.fnUntraced(function* () {
           const seq = yield* Yaml.stringifyWith([long], YamlStringifyOptions.make({ lineWidth: 30 }))
-          assert.isAbove(Str.split("\n")(Str.trimEnd(seq)).length, 1)
+          assert.isAbove(Str.split("\n")(trimmedEnd(seq)).length, 1)
           const parsed76 = yield* Yaml.parse(seq)
           assert.deepStrictEqual(parsed76, [long])
 
           const root = yield* Yaml.stringifyWith(long, YamlStringifyOptions.make({ lineWidth: 30 }))
-          assert.isAbove(Str.split("\n")(Str.trimEnd(root)).length, 1)
+          assert.isAbove(Str.split("\n")(trimmedEnd(root)).length, 1)
           const parsed77 = yield* Yaml.parse(root)
           assert.strictEqual(parsed77, long)
         })

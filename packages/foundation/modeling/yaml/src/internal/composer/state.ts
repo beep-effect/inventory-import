@@ -11,7 +11,6 @@ import * as MutableHashSet from "effect/MutableHashSet"
 import * as Num from "effect/Number"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
-import * as Str from "effect/String"
 
 import * as O from "@beep/utils/Option"
 
@@ -20,6 +19,7 @@ import type { CstNode } from "../cst.ts"
 import { RawDiagnostic } from "../diagnostics.ts"
 import { $I } from "../identity.ts"
 import type { ParseOptionsInput } from "../options.ts"
+import { trimmed } from "../text.ts"
 import type { CommentFields } from "./comments.ts"
 import { EscapedComment } from "./comments.ts"
 
@@ -351,7 +351,7 @@ export const reportUnexpectedContent: {
   state.errors.push(
     RawDiagnostic.make({
       code: "UnexpectedToken",
-      message: `Unexpected content: ${Str.trim(child.source) || "(empty)"}`,
+      message: `Unexpected content: ${trimmed(child.source) || "(empty)"}`,
       offset: child.offset,
       length: child.length
     })

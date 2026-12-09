@@ -16,6 +16,7 @@ import * as O from "@beep/utils/Option"
 import type { YamlNode } from "../../YamlNode.ts"
 import { YamlAlias, YamlMap, YamlScalar, YamlSeq } from "../../YamlNode.ts"
 import { $I } from "../identity.ts"
+import { isBlank } from "../text.ts"
 
 const isYamlAlias = S.is(YamlAlias)
 const isYamlMap = S.is(YamlMap)
@@ -340,7 +341,7 @@ export const blankLineAboveStart: {
   const prevEnd = text[lineBreak] === "\n" && text[lineBreak - 1] === "\r" ? lineBreak - 1 : lineBreak
   const prevBreak = prevEnd > 0 ? lineBreakBefore(text, prevEnd - 1) : -1
   const prevLine = Str.slice(prevBreak + 1, prevEnd)(text)
-  return Str.isEmpty(Str.trim(prevLine)) ? prevBreak + 1 : -1
+  return isBlank(prevLine) ? prevBreak + 1 : -1
 })
 
 function deepestTrailingScalar(node: YamlNode): YamlScalar | undefined {
@@ -438,7 +439,7 @@ export const hasBlankLineBelow: {
   const nextStart = lineEnd + (text[lineEnd] === "\r" && text[lineEnd + 1] === "\n" ? 2 : 1)
   let nextEnd = nextStart
   while (nextEnd < text.length && text[nextEnd] !== "\n" && text[nextEnd] !== "\r") nextEnd++
-  return nextEnd < text.length && Str.trim(Str.slice(nextStart, nextEnd)(text)) === ""
+  return nextEnd < text.length && isBlank(Str.slice(nextStart, nextEnd)(text))
 })
 
 /**

@@ -13,6 +13,7 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { trimmed } from "../../../src/internal/text.ts"
 import { entriesIn, readText } from "../../support/rawText.ts"
 
 const UnknownJson = S.fromJsonString(S.Unknown)
@@ -164,7 +165,7 @@ const valueEnd: {
 
 function parseMultiJson(text: string): ParsedJson {
   const values: unknown[] = []
-  const src = Str.trim(text)
+  const src = trimmed(text)
   let i = skipWhitespace(src, 0)
 
   while (i < src.length) {
@@ -195,7 +196,7 @@ const loadCase: {
   const parsed = O.map(caseFile(id, "in.json"), parseMultiJson)
   return {
     id,
-    name: O.match(caseFile(id, "==="), { onNone: () => id, onSome: Str.trim }),
+    name: O.match(caseFile(id, "==="), { onNone: () => id, onSome: trimmed }),
     yaml,
     events: O.getOrElse(caseFile(id, "test.event"), () => ""),
     json: parsed.pipe(

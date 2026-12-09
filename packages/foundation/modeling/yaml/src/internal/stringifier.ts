@@ -48,6 +48,7 @@ import { $I } from "./identity.ts"
 import type { StringifyOptionsInput } from "./options.ts"
 import { IndentWidth } from "./options.ts"
 import type { RawDirective, RawYamlDocument } from "./rawDocument.ts"
+import { capitals, trimmed } from "./text.ts"
 
 const isYamlScalar = S.is(YamlScalar)
 const isYamlMap = S.is(YamlMap)
@@ -459,8 +460,8 @@ function escapeDoubleQuotedChar(ch: string): string {
   if (isControlChar(code))
     return YAML_1_2_NAMED_C0_ESCAPES_BY_CODE[code] ?? `\\x${Str.padStart(2, "0")(code.toString(16))}`
   return ch.length === 2
-    ? `\\U${Str.padStart(8, "0")(Str.toUpperCase(pipe(ch, Str.codePointAt(0), O.getOrElse(constant(code))).toString(16)))}`
-    : `\\u${Str.padStart(4, "0")(Str.toUpperCase(code.toString(16)))}`
+    ? `\\U${Str.padStart(8, "0")(capitals(pipe(ch, Str.codePointAt(0), O.getOrElse(constant(code))).toString(16)))}`
+    : `\\u${Str.padStart(4, "0")(capitals(code.toString(16)))}`
 }
 
 /**
@@ -1945,7 +1946,7 @@ const explicitKeyContinuationPad: {
   (first: string, key: YamlNode): string
   (key: YamlNode): (first: string) => string
 } = dual(2, (first: string, key: YamlNode): string => {
-  const firstTokens = A.filter(Str.split(/\s+/)(Str.trim(first)), Boolean)
+  const firstTokens = A.filter(Str.split(/\s+/)(trimmed(first)), Boolean)
   const firstIsMetaOnly =
     firstTokens.length > 0 && A.every(firstTokens, (t) => Str.startsWith("&")(t) || Str.startsWith("!")(t))
   const keyIsBlockScalar = isYamlScalar(key) && isBlockStyle(key.style)

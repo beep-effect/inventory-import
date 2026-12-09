@@ -21,6 +21,7 @@ import { CstNode } from "../cst.ts"
 import type { YamlErrorCode } from "../diagnostics.ts"
 import { RawDiagnostic } from "../diagnostics.ts"
 import { $I } from "../identity.ts"
+import { isBlank, trimmed, trimmedEnd } from "../text.ts"
 import { checkAnchorOnAlias, getAnchorName, makeAlias, registerAnchor, registerMetaAnchor } from "./anchors.ts"
 import {
   CommentFields,
@@ -293,7 +294,7 @@ const blankLineStartBefore: {
   // with `prevEnd` 0 the empty prefix yields -1, so the line starts at 0, not 1.
   const prevLineStart = lineBreakBefore(Str.slice(0, prevEnd)(text), prevEnd - 1) + 1
   if (prevLineStart <= offset) return -1
-  return Str.trim(Str.slice(prevLineStart, prevEnd)(text)) === "" ? prevLineStart : -1
+  return isBlank(Str.slice(prevLineStart, prevEnd)(text)) ? prevLineStart : -1
 })
 
 const absorbBlankLinesAbove: {
@@ -540,7 +541,7 @@ const isPunctuationToken: {
 )
 
 const isBlankWhitespaceToken = (node: CstNode | undefined): boolean =>
-  node?.type === "whitespace" && Str.trim(node.source) === ""
+  node?.type === "whitespace" && isBlank(node.source)
 
 const isPlainFlowScalarNode = (node: CstNode): boolean =>
   node.type === "flow-scalar" && getScalarStyle(node) === "plain"
@@ -1885,7 +1886,7 @@ export const keyIdentity: {
     Match.when(P.isString, (value) => `s:${value}`),
     Match.when(P.isBigInt, (value) => `i:${value.toString()}`),
     Match.when(P.isNumber, (value) => {
-      const raw = Str.trim(Str.slice(key.offset, key.offset + key.length)(text))
+      const raw = trimmed(Str.slice(key.offset, key.offset + key.length)(text))
       const tag = key.tag ?? ""
       const tagKind = Str.includes("float")(tag)
         ? O.some("float" as const)
@@ -2278,7 +2279,7 @@ const precededByExplicitKeyMarker: {
 } = dual(2, (children: readonly CstNode[], idx: number): boolean => {
   const c = precedingNonTriviaChild(children, idx)
   if (P.isUndefined(c)) return false
-  return (c.type === "block-seq" && c.length === 0) || (c.type === "block-map" && Str.trimEnd(c.source) === "?")
+  return (c.type === "block-seq" && c.length === 0) || (c.type === "block-map" && trimmedEnd(c.source) === "?")
 })
 
 const precedingNonTriviaChild: {
@@ -2525,7 +2526,7 @@ const acceptSeqEntryIndicator: {
   (scan: BlockSeqScan, child: CstNode, state: ComposerState): void
   (child: CstNode, state: ComposerState): (scan: BlockSeqScan) => void
 } = dual(3, (scan: BlockSeqScan, child: CstNode, state: ComposerState): void => {
-  if (Str.trim(child.source) !== "-") return
+  if (trimmed(child.source) !== "-") return
   if (scan.sawEntry) {
     const emptyScalar = scalarWithMeta(null, scan.pendingMeta, state, child.offset, 0)
     scan.pendingMeta = NodeMeta.make({})

@@ -19,6 +19,7 @@ import type { YamlToken } from "../../YamlToken.ts"
 import { composeFirstDocument } from "../composer/document.ts"
 import { $I } from "../identity.ts"
 import { ParseOptionsInput } from "../options.ts"
+import { isBlank, trimmed } from "../text.ts"
 
 /**
  * **Example** (Decode document-end options)
@@ -74,7 +75,7 @@ const missingEndMarker: {
   (ctx: LintContext, tail: YamlToken | undefined): ReadonlyArray<YamlLintDiagnostic>
   (tail: YamlToken | undefined): (ctx: LintContext) => ReadonlyArray<YamlLintDiagnostic>
 } = dual(2, (ctx: LintContext, tail: YamlToken | undefined): ReadonlyArray<YamlLintDiagnostic> => {
-  if (tail?.kind === "document-end" || Str.trim(ctx.text) === "") return []
+  if (tail?.kind === "document-end" || isBlank(ctx.text)) return []
   const markerLineAfterTheNewlineEofNewlineOwns = Str.endsWith("\n")(ctx.text) ? "...\n" : "\n...\n"
   return [
     YamlLintDiagnostic.make({
@@ -115,7 +116,7 @@ const isRemovableEndMarker: {
     ParseOptionsInput.make({ uniqueKeys: false })
   )
   const preservesDocument = P.isNotNull(finalDocument.contents) || finalDocument.hasDocumentStart === true
-  return preservesDocument && Str.trim(lineText) === "..."
+  return preservesDocument && trimmed(lineText) === "..."
 })
 
 const forbiddenEndMarker: {
@@ -170,7 +171,7 @@ export const documentEnd = YamlRule.make({
     return tail?.kind === "document-end" ? [forbiddenEndMarker(ctx, tail)] : []
   }),
   infer: (ctx) => {
-    if (Str.trim(ctx.text) === "") return []
+    if (isBlank(ctx.text)) return []
     const tail = lastNonTriviaToken(ctx)
     if (P.isUndefined(tail)) return []
     const ended = tail.kind === "document-end"

@@ -11,6 +11,7 @@ import { Yaml, YamlParseError, YamlStringifyError, YamlStringifyOptions } from "
 import { YamlDirective, YamlDocument } from "@beep/yaml/YamlDocument"
 import { YamlAlias, YamlMap, YamlScalar, YamlSeq } from "@beep/yaml/YamlNode"
 
+import { trimmedEnd } from "../src/internal/text.ts"
 import { fcRuns } from "./support/fcRuns.ts"
 
 describe("YamlDocument", () => {
@@ -174,7 +175,7 @@ describe("YamlDocument", () => {
         )
 
         const viaValuePath = yield* Yaml.stringifyWith(doc.toValue(), YamlStringifyOptions.make({ lineWidth: 30 }))
-        const foldedLines = Str.split("\n")(Str.trimEnd(viaValuePath))
+        const foldedLines = Str.split("\n")(trimmedEnd(viaValuePath))
         assert.isAbove(foldedLines.length, 1, "the documented workaround folds: render the plain value instead")
         for (const line of foldedLines) assert.isAtMost(line.length, 40)
         const parsed1 = yield* Yaml.parse(viaValuePath)

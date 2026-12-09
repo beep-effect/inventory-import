@@ -19,6 +19,7 @@ import type { CstNodeType } from "../cst.ts"
 import { CstNode } from "../cst.ts"
 import { RawDiagnostic } from "../diagnostics.ts"
 import { $I } from "../identity.ts"
+import { isBlank } from "../text.ts"
 import { checkAnchorOnAlias, getAnchorName, makeAlias, registerMetaAnchor } from "./anchors.ts"
 import {
   SemanticItem,
@@ -60,8 +61,7 @@ const isPunctuation: {
   (node: CstNode | undefined, source: string): boolean => node?.type === "whitespace" && node.source === source
 )
 
-const isBlankWhitespace = (node: CstNode | undefined): boolean =>
-  node?.type === "whitespace" && Str.trim(node.source) === ""
+const isBlankWhitespace = (node: CstNode | undefined): boolean => node?.type === "whitespace" && isBlank(node.source)
 
 const isPlainFlowScalar = (node: CstNode): boolean => node.type === "flow-scalar" && getScalarStyle(node) === "plain"
 

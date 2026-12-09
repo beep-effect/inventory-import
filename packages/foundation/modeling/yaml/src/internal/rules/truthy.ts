@@ -16,6 +16,7 @@ import { YamlEdit } from "../../YamlEdit.schema.ts"
 import type { LintContext } from "../../YamlLintRule.schema.ts"
 import { YamlLintDiagnostic, YamlLintSeverity, YamlRule } from "../../YamlLintRule.schema.ts"
 import { $I } from "../identity.ts"
+import { smallLetters } from "../text.ts"
 import { positionAt, walkScalars } from "./util.ts"
 
 /**
@@ -134,7 +135,7 @@ export const truthy = YamlRule.make({
         if (!HashSet.has(YAML_1_1_BOOLEAN_FAMILY_SPELLINGS, raw) || HashSet.has(allowed, raw)) return
         const pos = positionAt(ctx.lines, scalar.offset)
         const isBool = P.isBoolean(scalar.value)
-        const truth = HashSet.has(TRUE_SET, Str.toLowerCase(raw))
+        const truth = HashSet.has(TRUE_SET, smallLetters(raw))
         const respell = truth ? "true" : "false"
         const fix = isBool
           ? HashSet.has(allowed, respell)

@@ -22,6 +22,7 @@ import { RawDiagnostic } from "../diagnostics.ts"
 import type { ParseOptionsInput } from "../options.ts"
 import type { RawDirective } from "../rawDocument.ts"
 import { RawYamlDocument } from "../rawDocument.ts"
+import { capitals, isBlank, trimmed, trimmedEnd } from "../text.ts"
 import { checkAnchorOnAlias, getAnchorName, makeAlias } from "./anchors.ts"
 import { composeBlockMap, composeBlockSeq, composeFlatBlockMap, validatePendingProperty } from "./block.ts"
 import type { EscapedComment } from "./comments.ts"
@@ -61,7 +62,7 @@ const isDocStartMarker = (c: CstNode): boolean => c.type === "whitespace" && c.s
 
 const isDocEndMarker = (c: CstNode): boolean => c.type === "whitespace" && c.source === "..."
 
-const isBlankWhitespace = (c: CstNode): boolean => c.type === "whitespace" && Str.trim(c.source) === ""
+const isBlankWhitespace = (c: CstNode): boolean => c.type === "whitespace" && isBlank(c.source)
 
 const isDirectiveChild = (c: CstNode): boolean => c.type === "directive"
 
@@ -236,7 +237,7 @@ const reportFirstControlCharacter: {
       state.errors.push(
         RawDiagnostic.make({
           code: "UnexpectedCharacter",
-          message: `Unescaped control character U+${Str.padStart(4, "0")(Str.toUpperCase(cc.toString(16)))}`,
+          message: `Unescaped control character U+${Str.padStart(4, "0")(capitals(cc.toString(16)))}`,
           offset: ci,
           length: 1
         })
@@ -828,7 +829,7 @@ const reportDuplicateYamlDirective: {
   (children: readonly CstNode[], state: ComposerState): (directives: readonly RawDirective[]) => void
 } = dual(3, (directives: readonly RawDirective[], children: readonly CstNode[], state: ComposerState): void => {
   if (A.filter(directives, (d) => d.name === "YAML").length <= 1) return
-  const yamlChildren = A.filter(children, (c) => isDirectiveChild(c) && Str.startsWith("%YAML")(Str.trim(c.source)))
+  const yamlChildren = A.filter(children, (c) => isDirectiveChild(c) && Str.startsWith("%YAML")(trimmed(c.source)))
   const second = yamlChildren[1]
   if (P.isNotUndefined(second)) pushInvalidDirective(state, second, "Duplicate %YAML directive")
 })
@@ -859,7 +860,7 @@ const validateDirectiveSyntax: {
   (child: CstNode, state: ComposerState): void
   (state: ComposerState): (child: CstNode) => void
 } = dual(2, (child: CstNode, state: ComposerState): void => {
-  const src = Str.trim(child.source)
+  const src = trimmed(child.source)
   const directiveName = /^\S*/.exec(src)?.[0]
   if (directiveName !== "%YAML" && directiveName !== "%TAG") return
   const hashIdx = directiveCommentIndex(directiveName, src)
@@ -867,7 +868,7 @@ const validateDirectiveSyntax: {
     pushInvalidDirective(state, child, "Comment in directive requires preceding whitespace")
     return
   }
-  const withoutComment = hashIdx > 0 ? Str.trimEnd(Str.slice(0, hashIdx)(src)) : src
+  const withoutComment = hashIdx > 0 ? trimmedEnd(Str.slice(0, hashIdx)(src)) : src
   const params = Str.split(/\s+/)(Str.slice(1)(withoutComment)).slice(1)
   const message = directiveParameterError(directiveName, params)
   if (P.isNotUndefined(message)) pushInvalidDirective(state, child, message)

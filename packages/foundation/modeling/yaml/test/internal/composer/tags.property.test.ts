@@ -13,6 +13,7 @@ import { composeFlowMap, composeFlowSeq } from "../../../src/internal/composer/f
 import { createState } from "../../../src/internal/composer/state.ts"
 import { parseDirective, resolveTagHandle } from "../../../src/internal/composer/tags.ts"
 import { RawDirective } from "../../../src/internal/rawDocument.ts"
+import { trimmed } from "../../../src/internal/text.ts"
 import { fcRuns } from "../../support/fcRuns.ts"
 
 const runs = { arbitrary: fcRuns(100) }
@@ -30,7 +31,7 @@ describe("tag parser properties", () => {
         const input = `%${source}`
         const parsed = O.getOrNull(parseDirective(input))
         if (P.isNull(parsed)) {
-          assertNone(parseDirective(Str.trim(input)))
+          assertNone(parseDirective(trimmed(input)))
         } else {
           const canonical = `%${A.join([parsed.name, ...parsed.parameters], " ")}`
           const reparsed = O.getOrNull(parseDirective(canonical))

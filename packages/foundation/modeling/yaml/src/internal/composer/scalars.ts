@@ -17,6 +17,7 @@ import { YamlScalar } from "../../YamlNode.ts"
 import { findKeyIndent, foldBlockLines, hasBlockContent } from "../blockScalar.ts"
 import type { CstNode } from "../cst.ts"
 import { RawDiagnostic } from "../diagnostics.ts"
+import { isBlank, trimmed, trimmedStart } from "../text.ts"
 import { registerAnchor, registerMetaAnchor } from "./anchors.ts"
 import { rawCommentText } from "./comments.ts"
 import type { ComposerState, NodeMeta } from "./state.ts"
@@ -68,7 +69,7 @@ const safeParseInt: {
  * @category parsing
  */
 export function classifyPlainNumeric(raw: string): O.Option<"int" | "float"> {
-  const t = Str.trim(raw)
+  const t = trimmed(raw)
   if (OCT_RE.test(t) || HEX_RE.test(t) || INT_RE.test(t)) return O.some("int")
   if (INF_RE.test(t) || NAN_RE.test(t) || FLOAT_RE.test(t)) return O.some("float")
   return O.none()
@@ -181,7 +182,7 @@ export const resolveScalar: {
  */
 export function getScalarStyle(node: CstNode): ScalarStyle {
   if (node.type === "block-scalar") {
-    const ch = Str.trimStart(node.source)[0]
+    const ch = trimmedStart(node.source)[0]
     return ch === ">" ? "block-folded" : "block-literal"
   }
   const first = node.source[0]
@@ -213,7 +214,7 @@ export function getScalarStyle(node: CstNode): ScalarStyle {
  */
 export function getBlockChomp(node: CstNode): O.Option<"strip" | "clip" | "keep"> {
   if (node.type !== "block-scalar") return O.none()
-  const headerIndicatorRun = O.getOrNull(Str.match(/^[|>]([0-9+-]*)/)(Str.trimStart(node.source)))?.[1] ?? ""
+  const headerIndicatorRun = O.getOrNull(Str.match(/^[|>]([0-9+-]*)/)(trimmedStart(node.source)))?.[1] ?? ""
   if (Str.includes("+")(headerIndicatorRun)) return O.some("keep")
   if (Str.includes("-")(headerIndicatorRun)) return O.some("strip")
   return O.some("clip")
@@ -244,12 +245,12 @@ export function getBlockChomp(node: CstNode): O.Option<"strip" | "clip" | "keep"
  */
 export function getBlockIndent(node: CstNode): O.Option<number> {
   if (node.type !== "block-scalar") return O.none()
-  const indicators = O.getOrNull(Str.match(/^[|>]([0-9+-]*)/)(Str.trimStart(node.source)))?.[1] ?? ""
+  const indicators = O.getOrNull(Str.match(/^[|>]([0-9+-]*)/)(trimmedStart(node.source)))?.[1] ?? ""
   return O.map(O.fromUndefinedOr(O.getOrNull(Str.match(/[1-9]/)(indicators))?.[0]), Number)
 }
 
 function blockScalarHeaderComment(cst: CstNode): string | undefined {
-  const src = Str.trimStart(cst.source)
+  const src = trimmedStart(cst.source)
   const nl = O.getOrElse(constant(-1))(Str.search(/[\r\n]/)(src))
   const header = nl < 0 ? src : Str.slice(0, nl)(src)
   const hash = O.getOrElse(constant(-1))(Str.indexOf("#")(header))
@@ -300,7 +301,7 @@ function decodePlainScalar(raw: string): string {
   return foldFlowLines(trimmed)
 }
 
-const plainSourceText = (raw: string): string => Str.replace(/\r\n?/g, "\n")(Str.trim(raw))
+const plainSourceText = (raw: string): string => Str.replace(/\r\n?/g, "\n")(trimmed(raw))
 
 function decodeSingleQuoted(raw: string): string {
   const inner = Str.slice(1, -1)(raw)
@@ -450,9 +451,9 @@ const foldContinuationLine: {
   (result: string, line: string, isClosingDelimiterLine: boolean): string
   (line: string, isClosingDelimiterLine: boolean): (result: string) => string
 } = dual(3, (result: string, line: string, isClosingDelimiterLine: boolean): string => {
-  const trimmed = isClosingDelimiterLine ? Str.trimStart(line) : Str.trim(line)
+  const content = isClosingDelimiterLine ? trimmedStart(line) : trimmed(line)
   const endsInEmptyLineBreak = result[result.length - 1] === "\n"
-  if (trimmed !== "") return (result.length > 0 && !endsInEmptyLineBreak ? `${result} ` : result) + trimmed
+  if (content !== "") return (result.length > 0 && !endsInEmptyLineBreak ? `${result} ` : result) + content
   if (!isClosingDelimiterLine) return `${result}\n`
   return endsInEmptyLineBreak ? result : `${result} `
 })
@@ -484,12 +485,12 @@ export const collectMultilineKey: {
 } = dual(2, (children: ReadonlyArray<CstNode>, startIdx: number): { value: string; nextIdx: number } => {
   const first = children[startIdx]
   if (first?.type !== "flow-scalar") {
-    return { value: Str.trim(first?.source ?? ""), nextIdx: startIdx + 1 }
+    return { value: trimmed(first?.source ?? ""), nextIdx: startIdx + 1 }
   }
 
   // decision: plain-continuation-lines
   const plain = isPlainFlowScalar(first)
-  const seed = plain ? plainSourceText(first.source) : Str.trim(first.source)
+  const seed = plain ? plainSourceText(first.source) : trimmed(first.source)
   const parts: string[] = [seed]
   const idx = collectKeyContinuation(children, startIdx + 1, parts)
   return { value: parts.length === 1 && !plain ? seed : foldFlowLines(A.join(parts, "\n")), nextIdx: idx }
@@ -497,8 +498,7 @@ export const collectMultilineKey: {
 
 const isPlainFlowScalar = (c: CstNode): boolean => c.type === "flow-scalar" && getScalarStyle(c) === "plain"
 
-const isBlankTrivia = (c: CstNode): boolean =>
-  c.type === "newline" || (c.type === "whitespace" && Str.trim(c.source) === "")
+const isBlankTrivia = (c: CstNode): boolean => c.type === "newline" || (c.type === "whitespace" && isBlank(c.source))
 
 const isSegmentBoundary = (c: CstNode): boolean => c.type === "whitespace" && (c.source === ":" || c.source === ",")
 
@@ -528,7 +528,7 @@ const extractLineContent: {
   while (lineEnd < text.length && text[lineEnd] !== "\n" && text[lineEnd] !== "\r") {
     lineEnd++
   }
-  return { lineText: Str.trim(Str.slice(lineStart, lineEnd)(text)), lineEndOffset: lineEnd }
+  return { lineText: trimmed(Str.slice(lineStart, lineEnd)(text)), lineEndOffset: lineEnd }
 })
 
 const skipChildrenOnLine: {
@@ -642,7 +642,7 @@ const singleScalarFragment: {
   ): { value: string; nextIdx: number; partsCount: number; endOffset: number } => {
     if (P.isUndefined(first)) return { value: "", nextIdx: startIdx + 1, partsCount: 1, endOffset: 0 }
     const endOffset = first.offset + first.length
-    const value = first.type === "flow-scalar" ? getScalarValue(first) : Str.trim(first.source)
+    const value = first.type === "flow-scalar" ? getScalarValue(first) : trimmed(first.source)
     return { value, nextIdx: startIdx + 1, partsCount: 1, endOffset }
   }
 )
@@ -819,7 +819,7 @@ export const findNextSignificantChild: {
 } = dual(
   (args) => A.isArray(args[0]),
   (children: ReadonlyArray<CstNode>, startIdx: number, stopAtDash?: boolean): number | null => {
-    const j = scanPastTrivia(children, startIdx, (c) => stopAtDash === true && Str.trim(c.source) === "-")
+    const j = scanPastTrivia(children, startIdx, (c) => stopAtDash === true && trimmed(c.source) === "-")
     return j < 0 || children[j]?.type === "whitespace" ? null : j
   }
 )
@@ -955,7 +955,7 @@ export function blockMapStartsWithValueSep(blockMap: CstNode): boolean {
   return first?.type === "whitespace" && first.source === ":"
 }
 
-const isNonBlankChild = (c: CstNode): boolean => Str.trim(c.source) !== ""
+const isNonBlankChild = (c: CstNode): boolean => !isBlank(c.source)
 
 /**
  * Detects a value separator beyond plain scalar continuation lines.
@@ -1064,7 +1064,7 @@ export const findNextContentInList: {
 export function findFirstContent(children: ReadonlyArray<CstNode>): O.Option<CstNode> {
   for (const c of children) {
     if (P.isUndefined(c)) continue
-    if (c.type === "whitespace" && Str.trim(c.source) === "") continue
+    if (c.type === "whitespace" && isBlank(c.source)) continue
     if (c.type === "newline") continue
     return O.some(c)
   }
@@ -1095,7 +1095,7 @@ export function findLastContent(children: ReadonlyArray<CstNode>): O.Option<CstN
   for (let i = children.length - 1; i >= 0; i--) {
     const c = children[i]
     if (P.isUndefined(c)) continue
-    if (c.type === "whitespace" && Str.trim(c.source) === "") continue
+    if (c.type === "whitespace" && isBlank(c.source)) continue
     if (c.type === "newline") continue
     return O.some(c)
   }
@@ -1498,7 +1498,7 @@ const decodeBlockScalar: {
   (fullText: string | undefined, nodeOffset: number): (raw: string) => string
   (raw: string, fullText: string | undefined, nodeOffset: number): string
 } = dual(3, (raw: string, fullText: string | undefined, nodeOffset: number): string => {
-  const isFolded = Str.trimStart(raw)[0] === ">"
+  const isFolded = trimmedStart(raw)[0] === ">"
   const indicatorAt = O.getOrElse(constant(-1))(Str.indexOf(isFolded ? ">" : "|")(raw))
   if (indicatorAt < 0) return ""
   const header = parseBlockHeader(raw, indicatorAt)

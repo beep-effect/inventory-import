@@ -30,6 +30,7 @@ import {
 import { parseCSTAll } from "../src/internal/cstParser.ts"
 import { ParseOptionsInput } from "../src/internal/options.ts"
 import { RawDirective } from "../src/internal/rawDocument.ts"
+import { trimmed } from "../src/internal/text.ts"
 
 function shapeOf(node: unknown): unknown {
   if (S.is(YamlMap)(node)) return { map: A.map(node.items, (pair) => [shapeOf(pair.key), shapeOf(pair.value)]) }
@@ -223,7 +224,7 @@ describe("g8 required composer regressions", () => {
     ["a: &a &b foo\n", 6, 2],
     ["a: !!str !!int 1\n", 9, 5]
   ] as const) {
-    it(`rejects duplicate node properties at ${offset}: ${Str.trim(source)}`, () => {
+    it(`rejects duplicate node properties at ${offset}: ${trimmed(source)}`, () => {
       const document = composeFirstDocument(source)
       assert.deepStrictEqual(
         A.map(document.errors, (error) => [error.code, error.offset, error.length]),

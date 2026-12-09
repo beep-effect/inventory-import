@@ -17,6 +17,7 @@ import type { CstNode } from "../cst.ts"
 import { parseCSTAll } from "../cstParser.ts"
 import { RawDiagnostic } from "../diagnostics.ts"
 import { RawDirective } from "../rawDocument.ts"
+import { trimmed } from "../text.ts"
 import type { ComposerState, NodeMeta } from "./state.ts"
 
 /**
@@ -218,9 +219,9 @@ const decodeTagSuffix: {
  * @category parsing
  */
 export function parseDirective(source: string): O.Option<RawDirective> {
-  const trimmed = Str.trim(source)
-  if (!Str.startsWith("%")(trimmed)) return O.none()
-  const parts = Str.split(/\s+/)(Str.slice(1)(trimmed))
+  const directive = trimmed(source)
+  if (!Str.startsWith("%")(directive)) return O.none()
+  const parts = Str.split(/\s+/)(Str.slice(1)(directive))
   const name = parts[0]
   if (!(P.isNotUndefined(name) && name !== "")) return O.none()
   const parametersBeforeComment: string[] = []
