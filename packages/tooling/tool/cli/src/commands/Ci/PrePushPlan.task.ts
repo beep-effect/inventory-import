@@ -321,11 +321,12 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
   }
   const remaining = A.filter(CheckTier.tierTasks("loop"), (task) => {
     if (task === "prove") return !selected.prove
-    return selected.documents || !A.contains(["check", "lint", "test"], task)
+    return selected.documents || !A.contains(["check", "lint", "test", "test:second"], task)
   })
   const rest = !selected.documents
   const web = selected.web
   const longestFilters = yield* filtersOf("rest-longest")
+  const cliSecondFilters = yield* filtersOf("cli-tests-second")
   const othersFilters = yield* filtersOf("rest-others")
   const webFilters = yield* filtersOf("web")
   const firstHalfFilters = yield* filtersOf("slow-app-first")
@@ -340,6 +341,12 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
         {
           name: "CI packages (CLI and catalog domain)",
           args: beep("check", "packages", "--", ...longestFilters, ...packageOptions),
+          ceilings: oneWorker,
+          draftable: true
+        },
+        {
+          name: "CI CLI tests (second set)",
+          args: checked(["test:second", ...cliSecondFilters, ...packageOptions]),
           ceilings: oneWorker,
           draftable: true
         },
@@ -394,17 +401,7 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
       ]
     ],
     [selected.prove, [{ name: "CI model proofs", args: checked(["prove", "--summarize"]), ceilings: twoTasks }]],
-    [
-      selected.verify,
-      [
-        {
-          name: "CI model search",
-          args: checked(["verify", "--summarize"]),
-          env: { PROPERTY_RUNS: "short" },
-          ceilings: twoTasks
-        }
-      ]
-    ],
+    [selected.verify, [{ name: "CI model search", args: checked(["verify", "--summarize"]), ceilings: twoTasks }]],
     [
       selected.fold,
       [

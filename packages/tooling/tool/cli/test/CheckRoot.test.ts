@@ -22,7 +22,7 @@ import { RootRun } from "../src/commands/Check/CheckTier.schema.ts"
 
 describe("rootRunTasks", () => {
   it("gives turbo the tasks each root line ran before it went through the runner", () => {
-    expect(RootRun.rootRunTasks("tests")).toEqual(["test", "prove", "verify", "test:slow", "test:live"])
+    expect(RootRun.rootRunTasks("tests")).toEqual(["test", "test:second", "prove", "verify", "test:slow", "test:live"])
     expect(RootRun.rootRunTasks("lint")).toEqual([
       "lint",
       "@beep/repo-cli#cycles:check",
