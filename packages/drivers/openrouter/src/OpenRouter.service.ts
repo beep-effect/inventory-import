@@ -35,7 +35,7 @@ import type { AnswerSchema, ModelAnswer, ModelPrompt, ModelStatus } from "./Open
 import { ModelAccess, modelAccessOf, modelStatusOf } from "./OpenRouter.schema.ts"
 import { $I } from "./internal/identity.ts"
 import { offService } from "./internal/offService.ts"
-import { ask } from "./internal/plan.ts"
+import { answeredAttributes, ask } from "./internal/plan.ts"
 
 type TokenCapped<A, E, R> = Effect.Effect<A, E, R> | Effect.Effect<A, E, Exclude<R, OpenRouterLanguageModel.Config>>
 
@@ -228,16 +228,7 @@ export class OpenRouter extends Context.Service<OpenRouter, OpenRouterShape>()($
           const answerSpan = <A, E, R>(effect: Effect.Effect<ModelAnswer<A>, E, R>) =>
             effect.pipe(
               Span.before({ "gen_ai.request.model": access.model }),
-              Span.after(({ answered }) => ({
-                "gen_ai.response.model": answered.model,
-                "app.ai.fallback": answered.fallback,
-                "gen_ai.usage.input_tokens": answered.usage.inputTokens,
-                "gen_ai.usage.output_tokens": answered.usage.outputTokens,
-                ...O.match(answered.usage.costMicroUsd, {
-                  onNone: () => ({}),
-                  onSome: (cost) => ({ "app.ai.cost_micro_usd": cost })
-                })
-              })),
+              Span.after(({ answered }) => answeredAttributes(answered)),
               Span.outcome()
             )
           const generateObject: OpenRouterShape["generateObject"] = dual(

@@ -24,27 +24,17 @@ import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
-
-import { parseSync } from "oxc-parser"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../../internal/identity.ts"
 import type { Budget, Stopped } from "./budget.ts"
-import {
-  Unread,
-  budgetOf,
-  maxDepth,
-  maxNesting,
-  parseFailure,
-  scanSpent,
-  scanStopped,
-  tagsStepsPerCharacter,
-  unreadable
-} from "./budget.ts"
+import { Unread, budgetOf, maxDepth, maxNesting, scanSpent, scanStopped, tagsStepsPerCharacter } from "./budget.ts"
+import { fileReading } from "./fileReading.ts"
 import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
 import {
@@ -55,19 +45,14 @@ import {
   isNode,
   nameOf,
   nodes,
+  readProgram,
   syntaxNodeTypes,
   typeIs
 } from "./tryCode.ts"
 
 /** The budget of the file being read: one file at a time, read from start to end without a pause. */
-const reading = MutableRef.make(budgetOf({ length: 0, perCharacter: tagsStepsPerCharacter }))
-/** `read()` as one read inside another of the file being read, at `node`. */
-const counted: {
-  <A>(fallback: A, read: () => A): (node: Node) => A
-  <A>(node: Node, fallback: A, read: () => A): A
-} = dual(3, <A>(node: Node, fallback: A, read: () => A): A => reading.current.within(node.start, fallback, read))
-/** Counts `count` steps of the file being read. */
-const tick = (options: { readonly count?: number; readonly at?: number }): boolean => reading.current.tick(options)
+const tagsReading = fileReading(tagsStepsPerCharacter)
+const { reading, tick, within: counted } = tagsReading
 
 /** The comparisons that tell one case from another, each by its operator. */
 // literal-case: JavaScript's equality operators, as the syntax tree's BinaryExpression gives them
@@ -163,15 +148,7 @@ const wrappers = [
 ]
 
 /** The value under the wrappers that do not change it: brackets, `?.`, a non-null mark, a type assertion. A step each. */
-const unwrapped = (node: Node): Node => {
-  let inner = node
-  while (A.contains(wrappers, inner.type) && tick({})) {
-    const next = child(inner, "expression")
-    if (O.isNone(next)) return inner
-    inner = next.value
-  }
-  return inner
-}
+const unwrapped = tagsReading.unwrapped(wrappers)
 
 /** True for `x._tag`, `x?._tag` and `x["_tag"]`, in brackets or not. */
 const isTagRead = (value: Node): boolean => {
@@ -438,28 +415,40 @@ const memberHeld: {
 )
 
 /**
+ * A judgement of a value, `asked`, made once a node and kept in `env`: what each name or place the value flows from
+ * says is judged first, then the value itself by `now`. A step at the value.
+ */
+const judgedOnce = ({
+  asked,
+  now
+}: {
+  readonly asked: "carries" | "names"
+  readonly now: (at: { readonly node: Node; readonly env: Env }) => boolean
+}): { (env: Env): (value: Node) => boolean; (value: Node, env: Env): boolean } => {
+  const judge: { (env: Env): (value: Node) => boolean; (value: Node, env: Env): boolean } = dual(
+    2,
+    (value: Node, env: Env): boolean =>
+      counted(value, false, () => {
+        const node = unwrapped(value)
+        const known = judgedOf(node, env)[asked]
+        if (known !== undefined) return known
+        for (const link of linksUnder(node, env, asked)) judge(link, env)
+        const fresh = now({ node, env })
+        env.judged.set(node, { ...judgedOf(node, env), [asked]: fresh })
+        return fresh
+      })
+  )
+  return judge
+}
+
+/**
  * True for a value a tag flows into: `x._tag`, a name it was read into, a place of a list or a record it was put in,
  * `x._tag ?? ""`, a choice or a template with it, a method of it (`x._tag.toLowerCase()`), what a function that hands
  * a tag back answers (`kindOf(x)`, `k.of(x)`, `Effect.map(e, (error) => error._tag)`), tags joined (`A.join([x._tag],
  * "")`, `[x._tag].join("")`: with no words between them a joined tag is the tag, with words it is still compared as
  * one), and what `yield*` or `await` takes out of any of these.
  */
-const carriesTag: {
-  (env: Env): (value: Node) => boolean
-  (value: Node, env: Env): boolean
-} = dual(2, (value: Node, env: Env): boolean =>
-  counted(value, false, () => {
-    const node = unwrapped(value)
-    const judged = judgedOf(node, env)
-    if (judged.carries === undefined) {
-      for (const link of linksUnder(node, env, "carries")) carriesTag(link, env)
-      const carries = carriesNow(node, env)
-      env.judged.set(node, { ...judgedOf(node, env), carries })
-      return carries
-    }
-    return judged.carries
-  })
-)
+const carriesTag = judgedOnce({ asked: "carries", now: ({ node, env }) => carriesNow(node, env) })
 
 const carriesIn: {
   (key: string, env: Env): (node: Node) => boolean
@@ -555,22 +544,7 @@ const joinedLists = (join: Node): ReadonlyArray<Node> =>
  * one was put in, and a choice of these. Handed on (a message, a key) it passes; compared, or handed to an
  * expectation, it tells a case. Tags joined are the tag itself (`carriesTag`).
  */
-const namesTag: {
-  (env: Env): (value: Node) => boolean
-  (value: Node, env: Env): boolean
-} = dual(2, (value: Node, env: Env): boolean =>
-  counted(value, false, () => {
-    const node = unwrapped(value)
-    const judged = judgedOf(node, env)
-    if (judged.names === undefined) {
-      for (const link of linksUnder(node, env, "names")) namesTag(link, env)
-      const names = namesNow(node, env)
-      env.judged.set(node, { ...judgedOf(node, env), names })
-      return names
-    }
-    return judged.names
-  })
-)
+const namesTag = judgedOnce({ asked: "names", now: ({ node, env }) => namesNow(node, env) })
 
 /** Whether the part of a node under a key names a tag. */
 const namesUnder = ({ node, env, key }: Reading & { readonly key: string }): boolean =>
@@ -1089,13 +1063,9 @@ export const readTags = (input: { readonly file: string; readonly source: string
       nestedMost: budget === undefined ? 0 : budget.nestedMost()
     })
   )
-  const refused = unreadable(input.source)
-  if (refused !== undefined) return unreadAt(refused, {})
-  const parsed = parseSync(input.file, input.source)
-  const failed = parseFailure(parsed.errors)
-  if (O.isSome(failed)) return unreadAt(failed.value, {})
-  const program: unknown = parsed.program
-  if (!isNode(program)) return unreadAt({ at: 0, unread: Unread.cases.Unparsed.make({ message: "no program" }) }, {})
+  const whole = readProgram(input)
+  if (Result.isFailure(whole)) return unreadAt(whole.failure, {})
+  const program = whole.success.program
   const budget = budgetOf({ length: input.source.length, perCharacter: tagsStepsPerCharacter })
   reading.current = budget
   const readers = new WeakSet<Node>()

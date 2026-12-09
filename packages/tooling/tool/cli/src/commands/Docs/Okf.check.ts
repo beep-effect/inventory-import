@@ -48,6 +48,7 @@ import type { RepoError } from "../../Cli.errors.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
+import { namesSaid } from "../../internal/reportFormatting.ts"
 import { CivilDay } from "../../internal/time.ts"
 import type { Document, DocumentGraph } from "./Corpus.schema.ts"
 import { CorpusFolder, FileLine, Frontmatter, RootPath } from "./Corpus.schema.ts"
@@ -357,7 +358,7 @@ export const OkfFinding = S.TaggedUnion({
         ),
       NoRootIndex: ({ folders }) =>
         fail(
-          `${said(A.map(folders, (folder) => `${folder}/`))} ${folders.length === 1 ? "has" : "have"} no index.md at the root declaring okf_version: each folder of\n` +
+          `${namesSaid(A.map(folders, (folder) => `${folder}/`))} ${folders.length === 1 ? "has" : "have"} no index.md at the root declaring okf_version: each folder of\n` +
             `    the corpus is a bundle whose root index.md says \`okf_version: "${okfVersion}"\`, a heading and a link to what the\n` +
             `    folder holds, and lists no packet ${cite("§8.1")}.`
         ),
@@ -678,10 +679,6 @@ const fail = (text: string): Line => err(`docs:check FAIL  ${text}`)
 
 /** Where a refusal's rule is written: the section of the format, and the law that holds it here. */
 const cite = (section: string): string => `(OKF 0.3, ${section}; docs/laws.md)`
-
-/** Names in a sentence: `a`, `a and b`, `a, b and c`. */
-const said = (names: A.NonEmptyReadonlyArray<string>): string =>
-  names.length === 1 ? A.headNonEmpty(names) : `${A.join(A.initNonEmpty(names), ", ")} and ${A.lastNonEmpty(names)}`
 
 /** The reserved name a document's file has, if any. */
 const reservedOf = (path: string): O.Option<ReservedName> =>

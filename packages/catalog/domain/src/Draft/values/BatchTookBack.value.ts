@@ -14,6 +14,22 @@ import { ImportKey } from "../../values/ImportKey.id.ts"
 import { InputPlace } from "./InputPlace.value.ts"
 
 /**
+ * Which take-back of an import, and who took it back: the change it was recorded at, the member's id, and their name
+ * as the member record holds it now. A take-back recorded and its items walked both carry these fields.
+ *
+ * @category models
+ */
+export const takenBackBy = () => ({
+  change: Change.pipe(S.annotateKey({ description: "The change of the import the take-back was recorded at" })),
+  by: S.String.pipe(S.annotateKey({ description: "The id of the member who took it back" })),
+  byName: S.String.check(S.isMinLength(1)).pipe(
+    S.annotateKey({
+      description: 'Their name, read from the member record now; "A former member" once there is none'
+    })
+  )
+})
+
+/**
  * A take-back recorded: who and when, with no count
  *
  * **Details**
@@ -28,13 +44,7 @@ export class BatchTookBack extends S.Opaque<BatchTookBack, { readonly brand: uni
     place: InputPlace,
     importId: ImportKey.pipe(S.annotateKey({ description: "The import taken back" })),
     takeBack: S.String.check(S.isMinLength(1)).pipe(S.annotateKey({ description: "The take-back's command id" })),
-    change: Change.pipe(S.annotateKey({ description: "The change of the import the take-back was recorded at" })),
-    by: S.String.pipe(S.annotateKey({ description: "The id of the member who took it back" })),
-    byName: S.String.check(S.isMinLength(1)).pipe(
-      S.annotateKey({
-        description: 'Their name, read from the member record now; "A former member" once there is none'
-      })
-    ),
+    ...takenBackBy(),
     at: S.DateTimeUtc.pipe(S.annotateKey({ description: "When the take-back was recorded" }))
   }).pipe($I.annotate("BatchTookBack", { description: "A take-back recorded: who and when, with no count" }))
 ) {}

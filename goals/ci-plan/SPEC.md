@@ -60,7 +60,9 @@ request, a merge group and a push, with the wait for a runner counted.
 - [ ] `bun run check` refuses a partition table that leaves a package or a CI task out, or names one twice.
 - [ ] The pre-push hook selects from the same table: one source, shown by the hook's receipt and the plan agreeing
       on one change.
-- [ ] No job's work is over 8 minutes at p95 in the census of the week after step 4.
+- [ ] No job's work is over 8 minutes at p95 in the census of the week after step 4, but the search of the catalog's
+      model, one search that cannot be divided
+      ([decision](../../explorations/ci-sharding/decisions/2026-12-09-the-search-of-the-model-stays-whole.md)).
 - [ ] The census of a week after step 3 in which `main` was green shows the required names answered within 15
       minutes at p95 on each event. If it does not, the overflow question is put to Benjamin with the census.
 - [ ] `docs/standards/engineering.md`, "The check on CI", says what the plan is and where the table lives.

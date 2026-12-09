@@ -1,6 +1,7 @@
 /**
  * The rules of every step of an import: what a command may make of the state before it. Each is written as it was
- * in the aggregate's file, with its type on its name: the lock keeps a rule's text, and this is that text.
+ * in the aggregate's file, with its type on its name: the lock keeps a rule's text, and this is that text. A family of
+ * rules that ask one thing of the same steps (a confirm that closes, a match) shares its guard, written once.
  *
  * @packageDocumentation
  */
@@ -11,7 +12,9 @@ import * as O from "effect/Option"
 
 import { CurrentActor } from "../Actor/Actor.context.ts"
 import * as ImportState from "./Import.state.ts"
+import type * as ConfirmImport from "./commands/ConfirmImport.command.ts"
 import { ImportCommand } from "./commands/ImportCommand.union.ts"
+import type * as MatchColumn from "./commands/MatchColumn.command.ts"
 import { ImportEvent } from "./events/ImportEvent.union.ts"
 
 /** One step of an import: the states around a command, and the events it recorded. */
@@ -25,6 +28,36 @@ type Transition = {
 type Rule = (transition: Transition) => boolean
 /** A rule of every step that asks who is acting. */
 type Asked = (transition: Transition) => Effect.Effect<boolean, never, CurrentActor>
+
+/**
+ * A rule of a confirm that closes an open import: `holds` reads the import before it and the confirm. Any other step
+ * keeps it.
+ */
+const ofAConfirmThatCloses =
+  (holds: (step: { readonly before: ImportState.Open; readonly command: ConfirmImport.Command }) => boolean): Rule =>
+  ({ before, after, command }) =>
+    !ImportCommand.guards.ConfirmImport(command)
+    || !ImportState.guards.Open(before)
+    || !ImportState.guards.Imported(after)
+    || holds({ before, command })
+
+/**
+ * A rule of a match on an open import that stays open: `holds` reads the import before it, the import after it, and
+ * the match. Any other step keeps it.
+ */
+const ofAMatch =
+  (
+    holds: (step: {
+      readonly before: ImportState.Open
+      readonly after: ImportState.Open
+      readonly command: MatchColumn.Command
+    }) => boolean
+  ): Rule =>
+  ({ before, after, command }) =>
+    !ImportCommand.guards.MatchColumn(command)
+    || !ImportState.guards.Open(before)
+    || !ImportState.guards.Open(after)
+    || holds({ before, after, command })
 
 /**
  * The status becomes Imported only by a confirm.
@@ -51,33 +84,25 @@ export const AConfirmLeavesAClosedImportsStatusAsItWas: Rule = ({ before, after,
  *
  * @category properties
  */
-export const AConfirmNamesEveryChange: Rule = ({ before, after, command }) =>
-  !ImportCommand.guards.ConfirmImport(command)
-  || !ImportState.guards.Open(before)
-  || !ImportState.guards.Imported(after)
-  || command.seen === before.changes
+export const AConfirmNamesEveryChange: Rule = ofAConfirmThatCloses(
+  ({ before, command }) => command.seen === before.changes
+)
 
 /**
  * A confirm's plan is of the import's last change: the handler built it from rows written up to that number.
  *
  * @category properties
  */
-export const APlanIsOfEveryChange: Rule = ({ before, after, command }) =>
-  !ImportCommand.guards.ConfirmImport(command)
-  || !ImportState.guards.Open(before)
-  || !ImportState.guards.Imported(after)
-  || command.planAt === before.changes
+export const APlanIsOfEveryChange: Rule = ofAConfirmThatCloses(
+  ({ before, command }) => command.planAt === before.changes
+)
 
 /**
  * A confirm's plan does what the screen said it would: its digest is the one the screen showed.
  *
  * @category properties
  */
-export const APlanDoesWhatWasShown: Rule = ({ before, after, command }) =>
-  !ImportCommand.guards.ConfirmImport(command)
-  || !ImportState.guards.Open(before)
-  || !ImportState.guards.Imported(after)
-  || command.plan === command.shown
+export const APlanDoesWhatWasShown: Rule = ofAConfirmThatCloses(({ command }) => command.plan === command.shown)
 
 /**
  * Nor is an import taken back, opened again or removed by someone who has not received its last change.
@@ -244,11 +269,7 @@ export const EveryEventSaysWhose: Asked = Effect.fn("Import.EveryEventSaysWhose"
  *
  * @category properties
  */
-export const AMatchIsOfThisOpening: Rule = ({ before, after, command }) =>
-  !ImportCommand.guards.MatchColumn(command)
-  || !ImportState.guards.Open(before)
-  || !ImportState.guards.Open(after)
-  || command.opening === before.confirms
+export const AMatchIsOfThisOpening: Rule = ofAMatch(({ before, command }) => command.opening === before.confirms)
 
 /**
  * A recorded suggestion writes nothing: an open import stays open, with its matching and its change number as
@@ -266,33 +287,21 @@ export const ASuggestionWritesNothing: Rule = ({ before, after, command }) =>
  *
  * @category properties
  */
-export const AMatchIsMadeOnTheLastOne: Rule = ({ before, after, command }) =>
-  !ImportCommand.guards.MatchColumn(command)
-  || !ImportState.guards.Open(before)
-  || !ImportState.guards.Open(after)
-  || command.saw === before.matching
+export const AMatchIsMadeOnTheLastOne: Rule = ofAMatch(({ before, command }) => command.saw === before.matching)
 
 /**
  * A match leaves the import holding the columns it says.
  *
  * @category properties
  */
-export const AMatchHoldsTheColumnsItSays: Rule = ({ before, after, command }) =>
-  !ImportCommand.guards.MatchColumn(command)
-  || !ImportState.guards.Open(before)
-  || !ImportState.guards.Open(after)
-  || after.columns === command.columns
+export const AMatchHoldsTheColumnsItSays: Rule = ofAMatch(({ after, command }) => after.columns === command.columns)
 
 /**
  * A match raises the import's matching by exactly one.
  *
  * @category properties
  */
-export const AMatchIsTheNextOne: Rule = ({ before, after, command }) =>
-  !ImportCommand.guards.MatchColumn(command)
-  || !ImportState.guards.Open(before)
-  || !ImportState.guards.Open(after)
-  || after.matching === before.matching + 1
+export const AMatchIsTheNextOne: Rule = ofAMatch(({ before, after }) => after.matching === before.matching + 1)
 
 /**
  * The matching moves only on an open import. It reads the matching alone: that no row or group act lands on a

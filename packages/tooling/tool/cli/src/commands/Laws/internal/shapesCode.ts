@@ -60,7 +60,7 @@ import * as Str from "effect/String"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type { Node } from "./tryCode.ts"
-import { children, isNode, syntaxNodeTypes } from "./tryCode.ts"
+import { children, isNode, keyedChildren, namespaceImports, syntaxNodeTypes } from "./tryCode.ts"
 
 /**
  * The names a helper's parameter takes when it is the value the helper acts on.
@@ -609,17 +609,6 @@ interface Step {
   readonly inTest: boolean
 }
 
-/** A node's children, each with the field of it they stand in. */
-const keyedChildren = (node: Node): ReadonlyArray<readonly [string, Node]> =>
-  A.flatMap(R.toEntries(node), ([key, value]) =>
-    key === "parent"
-      ? []
-      : A.map(
-          A.isArray(value) ? A.filter(value, isNode) : isNode(value) ? [value] : [],
-          (child) => [key, child] as const
-        )
-  )
-
 /**
  * Where a property is not `readonly`: a signature, an index signature, a class's field of any kind, a parameter
  * property, a mapped type's properties, or a mutable array or tuple type in a property's own type or a type alias;
@@ -669,18 +658,7 @@ export const mutableProperties = (program: Node): ReadonlyArray<number> => {
 }
 
 /** The names a file gives Effect's Schema module, imported whole from "effect/Schema". */
-const schemaModules = (all: ReadonlyArray<Node>): ReadonlyArray<string> =>
-  A.flatMap(all, (node) => {
-    if (node.type !== "ImportDeclaration" || !isNode(node["source"]) || node["source"]["value"] !== "effect/Schema")
-      return []
-    return A.flatMap(nodesIn(node["specifiers"]), (specifier) =>
-      specifier.type === "ImportNamespaceSpecifier" &&
-      isNode(specifier["local"]) &&
-      P.isString(specifier["local"]["name"])
-        ? [specifier["local"]["name"]]
-        : []
-    )
-  })
+const schemaModules = (all: ReadonlyArray<Node>): ReadonlyArray<string> => namespaceOf({ all, module: "effect/Schema" })
 
 const nameOf = (node: unknown): O.Option<string> =>
   isNode(node) && node.type === syntaxNodeTypes.Identifier && P.isString(node["name"]) ? O.some(node["name"]) : O.none()
@@ -1326,16 +1304,24 @@ export const generatorsNotDual = (program: Node): ReadonlyArray<number> => {
 /** A React hook's name, `use` and a capital: a data-last hook would be called from the function it returns. */
 const isHookName = (name: string): boolean => /^use[A-Z0-9]/.test(name)
 
-/** The declarations a module's own statement makes, through `export` and `export default`. */
-const declaredAt = (statement: Node): ReadonlyArray<Node> => {
+/** What a module's own statement declares: the declaration under `export` or `export default`, or the statement. */
+const ownDeclaration = (statement: Node): ReadonlyArray<Node> => {
   const declared =
     statement.type === "ExportNamedDeclaration" || statement.type === "ExportDefaultDeclaration"
       ? statement["declaration"]
       : statement
-  if (!isNode(declared)) return []
-  if (declared.type === "FunctionDeclaration") return [declared]
-  return declared.type === "VariableDeclaration" ? nodesIn(declared["declarations"]) : []
+  return isNode(declared) ? [declared] : []
 }
+
+/** The declarations a module's own statement makes, through `export` and `export default`. */
+const declaredAt = (statement: Node): ReadonlyArray<Node> =>
+  A.flatMap(ownDeclaration(statement), (declared) =>
+    declared.type === "FunctionDeclaration"
+      ? [declared]
+      : declared.type === "VariableDeclaration"
+        ? nodesIn(declared["declarations"])
+        : []
+  )
 
 /**
  * Where a plain function given a name at module scope takes two values or more and is not `dual`, whatever its values
@@ -1373,13 +1359,7 @@ export const plainHelpersNotDual = (program: Node): ReadonlyArray<number> => {
 const typedDeclarator = (node: Node): boolean => node.type === "VariableDeclarator" && hasOwnType(node)
 
 const namespaceOf = (input: { readonly all: ReadonlyArray<Node>; readonly module: string }): ReadonlyArray<string> =>
-  A.flatMap(input.all, (node) =>
-    node.type === "ImportDeclaration" && isNode(node["source"]) && node["source"]["value"] === input.module
-      ? A.flatMap(nodesIn(node["specifiers"]), (specifier) =>
-          specifier.type === "ImportNamespaceSpecifier" ? O.toArray(nameOf(specifier["local"])) : []
-        )
-      : []
-  )
+  namespaceImports(A.filter(input.all, (node) => isNode(node["source"]) && node["source"]["value"] === input.module))
 
 const qualifiedType = (annotation: unknown): ReadonlyArray<string> =>
   isNode(annotation) && isNode(annotation["typeAnnotation"]) && annotation["typeAnnotation"].type === "TSTypeReference"
@@ -1422,11 +1402,8 @@ export const htmlViewHelperOffsets = (program: Node): ReadonlyArray<number> => {
 
 /** The classes a module's own statement declares: `class X {}`, exported or not, and `const X = class {}`. */
 const classesAt = (statement: Node): ReadonlyArray<Node> => {
-  const declared =
-    statement.type === "ExportNamedDeclaration" || statement.type === "ExportDefaultDeclaration"
-      ? statement["declaration"]
-      : statement
-  if (!isNode(declared)) return []
+  const [declared] = ownDeclaration(statement)
+  if (declared === undefined) return []
   if (declared.type === "ClassDeclaration") return [declared]
   if (declared.type !== "VariableDeclaration") return []
   return A.flatMap(nodesIn(declared["declarations"]), (declarator: Node): ReadonlyArray<Node> => {
@@ -1580,13 +1557,6 @@ export const typesNotDual = (program: Node): ReadonlyArray<number> =>
     A.flatMap(O.toArray(R.get(typedNotDual, node.type)), (read) => read(node))
   )
 
-/** The values a function returns, its own `return`s and an arrow's expression, not a function's inside it. */
-const returnsOf = (fn: Node): ReadonlyArray<unknown> => {
-  const body = fn["body"]
-  if (!isNode(body)) return []
-  return body.type === "BlockStatement" ? A.map(returnStatements(body), (statement) => statement["argument"]) : [body]
-}
-
 /** What a value is under parentheses only: `satisfies` and `as` give it a type, so they are not looked through. */
 const bare = (node: unknown): unknown =>
   isNode(node) && node.type === "ParenthesizedExpression" ? bare(node["expression"]) : node
@@ -1622,7 +1592,7 @@ const ownObjects = (all: ReadonlyArray<Standing>): ReadonlyArray<Node> => {
   const roots = [
     ...A.flatMap(all, ({ node }) => (untypedConst(node) ? O.toArray(objectOf(node["init"])) : [])),
     ...A.flatMap(named, (fn) =>
-      isNode(fn["returnType"]) ? [] : A.flatMap(returnsOf(fn), (value) => O.toArray(objectOf(value)))
+      isNode(fn["returnType"]) ? [] : A.flatMap(ownReturns(fn), (value) => O.toArray(objectOf(value)))
     )
   ]
   return A.fromIterable(

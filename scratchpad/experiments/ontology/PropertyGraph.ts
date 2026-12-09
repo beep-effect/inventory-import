@@ -23,10 +23,10 @@ import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"
 
 import { evaluate } from "./Evaluate.ts"
-import type { ClassExpression, NamedClass, NamedProperty, PropertyExpression } from "./Expression.ts"
+import type { ClassExpression, NamedClass, NamedProperty } from "./Expression.ts"
 import { Characteristic, isDataProperty, isNamedClass } from "./Expression.ts"
 import type { Store as OntologyStore } from "./Store.ts"
-import { NotListable, StoreError, ofTerms } from "./Store.ts"
+import { StoreError, ofTerms, readsOver } from "./Store.ts"
 import type { Ontology, StoreKey } from "./Vocabulary.ts"
 import { $I } from "./internal/identity.ts"
 
@@ -306,23 +306,7 @@ export const Store = <Name extends string>(
             )
           })
         ),
-        members: (expression) =>
-          Effect.flatMap(facts, (evaluation) =>
-            evaluation.members(expression).pipe(
-              Effect.fromOption,
-              Effect.mapError(() => NotListable.make({}))
-            )
-          ),
-        has: dual(2, (expression: ClassExpression, individual: unknown) =>
-          Effect.map(facts, (evaluation) => evaluation.has(expression, individual))
-        ),
-        values: dual(2, (property: PropertyExpression, subject: unknown) =>
-          Effect.map(facts, (evaluation) => evaluation.values(property, subject))
-        ),
-        subjects: dual(2, (property: PropertyExpression, value: unknown) =>
-          Effect.map(facts, (evaluation) => evaluation.subjects(property, value))
-        ),
-        violations: Effect.map(facts, (evaluation) => evaluation.violations())
+        ...readsOver(facts)
       }
       return ofTerms(store)
     })
@@ -373,6 +357,24 @@ export interface Login<E, R> {
   readonly user: string
   readonly password: Secret<E, R>
 }
+
+/**
+ * A login with its password read: none for no login. A password given as an Effect (a `Config.Redacted`) is read here.
+ *
+ * @category getters
+ * @internal
+ */
+export const loginOf = <E, R>(
+  login: O.Option<Login<E, R>>
+): Effect.Effect<O.Option<{ readonly user: string; readonly password: string | Redacted.Redacted<string> }>, E, R> =>
+  login.pipe(
+    O.map(({ user, password }) =>
+      (Effect.isEffect(password) ? password : Effect.succeed(password)).pipe(
+        Effect.map((secret) => ({ user, password: secret }))
+      )
+    ),
+    Effect.transposeOption
+  )
 
 /**
  * Where a `PropertyGraph.Neo4j` runs its queries, and as whom: no login, for a server with no authentication.
@@ -435,14 +437,7 @@ export const Neo4j = <E = never, R = never>(
     Database,
     Effect.gen(function* () {
       const client = yield* HttpClient.HttpClient
-      const login = yield* options.login.pipe(
-        O.map(({ user, password }) =>
-          (Effect.isEffect(password) ? password : Effect.succeed(password)).pipe(
-            Effect.map((secret) => ({ user, password: secret }))
-          )
-        ),
-        Effect.transposeOption
-      )
+      const login = yield* loginOf(options.login)
       const endpoint = `${Str.replace(/\/+$/, "")(options.server.url)}/db/${options.server.database}/query/v2`
       const query: DatabaseShape["query"] = Effect.fn("PropertyGraph.Neo4j.query")(function* ({
         statement,
