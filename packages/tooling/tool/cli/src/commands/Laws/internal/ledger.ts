@@ -1510,7 +1510,6 @@ export const atBase: {
     path: string,
     listed: ReadonlyArray<string>
   ): Effect.fn.Return<AtBase, RepoError, Repo> {
-    const repo = yield* Repo
     const problem = (said: string) => AtBase.cases.Refused.make({ problem: said })
     const compared = yield* comparedBase(path)
     if (Result.isFailure(compared)) return problem(compared.failure)
