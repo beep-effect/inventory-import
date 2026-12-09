@@ -11,6 +11,8 @@ options:
 recommended: "\"Sign Up\""
 answer: "\"Sign Up\""
 decides: goals/better-auth-plugins#19
+governs:
+  - packages/access/host/src/DubLead.config.ts#DubLead
 ---
 
 # A Dub lead is named Sign Up

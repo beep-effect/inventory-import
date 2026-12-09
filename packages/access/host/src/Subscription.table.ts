@@ -7,8 +7,8 @@
 
 import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core"
 
-import { date } from "@beep/d1/DrizzleColumn"
-
+import { subscriptionFields } from "./internal/authColumns.ts"
+import { d1ColumnKinds } from "./internal/d1ColumnKinds.ts"
 import { oauthChecks } from "./internal/oauthChecks.ts"
 
 /**
@@ -18,26 +18,10 @@ import { oauthChecks } from "./internal/oauthChecks.ts"
  */
 export const subscription = sqliteTable(
   "subscription",
-  {
-    id: text("id").primaryKey(),
-    plan: text("plan").notNull(),
-    referenceId: text("referenceId").notNull(),
-    stripeCustomerId: text("stripeCustomerId"),
-    stripeSubscriptionId: text("stripeSubscriptionId"),
+  subscriptionFields({
+    kinds: d1ColumnKinds,
     status: text("status").notNull().default("incomplete"),
-    periodStart: date("periodStart"),
-    periodEnd: date("periodEnd"),
-    trialStart: date("trialStart"),
-    trialEnd: date("trialEnd"),
-    cancelAtPeriodEnd: integer("cancelAtPeriodEnd").notNull().default(0),
-    cancelAt: date("cancelAt"),
-    canceledAt: date("canceledAt"),
-    endedAt: date("endedAt"),
-    seats: integer("seats"),
-    billingInterval: text("billingInterval"),
-    stripeScheduleId: text("stripeScheduleId"),
-    createdAt: date("createdAt"),
-    updatedAt: date("updatedAt")
-  },
+    cancelAtPeriodEnd: integer("cancelAtPeriodEnd").notNull().default(0)
+  }),
   (table) => oauthChecks({ table: "subscription", columns: table })
 )

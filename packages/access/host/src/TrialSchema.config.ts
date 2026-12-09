@@ -21,6 +21,7 @@ import {
   oauthResourceFields,
   organizationRoleFields,
   sessionFields,
+  subscriptionFields,
   teamFields,
   teamMemberFields
 } from "./internal/authColumns.ts"
@@ -220,27 +221,14 @@ export const organization = pgTable(
  *
  * @category constants
  */
-export const subscription = pgTable("subscription", {
-  id: text("id").primaryKey(),
-  plan: text("plan").notNull(),
-  referenceId: text("referenceId").notNull(),
-  stripeCustomerId: text("stripeCustomerId"),
-  stripeSubscriptionId: text("stripeSubscriptionId"),
-  status: text("status").notNull().default("incomplete"),
-  periodStart: timestamp("periodStart"),
-  periodEnd: timestamp("periodEnd"),
-  trialStart: timestamp("trialStart"),
-  trialEnd: timestamp("trialEnd"),
-  cancelAtPeriodEnd: boolean("cancelAtPeriodEnd").notNull().default(false),
-  cancelAt: timestamp("cancelAt"),
-  canceledAt: timestamp("canceledAt"),
-  endedAt: timestamp("endedAt"),
-  seats: integer("seats"),
-  billingInterval: text("billingInterval"),
-  stripeScheduleId: text("stripeScheduleId"),
-  createdAt: timestamp("createdAt"),
-  updatedAt: timestamp("updatedAt")
-})
+export const subscription = pgTable(
+  "subscription",
+  subscriptionFields({
+    kinds: trialColumnKinds,
+    status: text("status").notNull().default("incomplete"),
+    cancelAtPeriodEnd: boolean("cancelAtPeriodEnd").notNull().default(false)
+  })
+)
 
 /**
  * The membership model expected by the pinned auth adapter. D1 owns product grants.

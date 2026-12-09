@@ -20,15 +20,11 @@ import { SignUpSetting } from "@inventory/access-domain/Session/values/SignUpSet
 import { DubTokenSetting } from "./DubLead.config.ts"
 import { StripeSecretSetting, WebhookSecretSetting } from "./OrganizationBilling.config.ts"
 import { testAccountPassword } from "./TestAccounts.config.ts"
+import { orBlank } from "./internal/blankSetting.ts"
 import { $I } from "./internal/identity.ts"
 
 const emptyUrl = ""
 
-/** The encoded side of a setting that may be left blank: the value it holds, or `blank` for none. */
-const orBlank =
-  <E>(blank: E) =>
-  (value: O.Option<E>): E =>
-    O.match(value, { onNone: () => blank, onSome: (held) => held })
 const OptionalPublicUrl = S.Union([S.Literal(emptyUrl), PublicUrl]).pipe(
   S.decodeTo(
     S.Option(PublicUrl),

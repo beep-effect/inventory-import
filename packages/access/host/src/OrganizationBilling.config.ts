@@ -11,7 +11,6 @@ import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
-import * as SchemaTransformation from "effect/SchemaTransformation"
 
 import type { GenericEndpointContext } from "@better-auth/core"
 import type { StripePlan } from "@better-auth/stripe"
@@ -24,24 +23,8 @@ import { withStatics } from "@beep/schema/SchemaUtils"
 
 import type { AuthPluginDeclaration } from "./AuthComposition.config.ts"
 import { PluginStores } from "./AuthComposition.config.ts"
+import { BlankSetting, absentWhenBlank } from "./internal/blankSetting.ts"
 import { $I } from "./internal/identity.ts"
-
-const BlankSetting = S.String.check(S.isPattern(/^\s*$/)).pipe(
-  $I.annotate("BlankSetting", { description: "An empty setting" }),
-  withStatics((schema) => ({ is: S.is(schema) }))
-)
-
-/** The encoded side of a secret that may be left blank: the secret it holds, or `blank` for none. */
-const orBlank =
-  (blank: string) =>
-  (value: O.Option<Redacted.Redacted<string>>): string =>
-    O.match(value, { onNone: () => blank, onSome: Redacted.value })
-
-const absentWhenBlank = SchemaTransformation.transform({
-  decode: (text: string): O.Option<Redacted.Redacted<string>> =>
-    BlankSetting.is(text) ? O.none() : O.some(Redacted.make(text)),
-  encode: orBlank("")
-})
 
 const liveKey = S.makeFilter((text: string) => !/^(?:sk|rk)_live_/.test(text), {
   title: "Live Stripe key",

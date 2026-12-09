@@ -14,32 +14,20 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
-import * as SchemaTransformation from "effect/SchemaTransformation"
 
 import type { GenericEndpointContext } from "@better-auth/core"
 import type { BetterAuthPlugin } from "better-auth"
 
 import { hook } from "@beep/better-auth/Hooks"
-import { withStatics } from "@beep/schema/SchemaUtils"
 
 import type { AuthPluginDeclaration } from "./AuthComposition.config.ts"
 import { PluginStores } from "./AuthComposition.config.ts"
+import { BlankSetting, absentWhenBlank } from "./internal/blankSetting.ts"
 import { $I } from "./internal/identity.ts"
-
-const BlankDubToken = S.String.check(S.isPattern(/^\s*$/)).pipe(
-  $I.annotate("BlankDubToken", { description: "An empty Dub token setting" }),
-  withStatics((schema) => ({ is: S.is(schema) }))
-)
 
 const DubTokenText = S.String.check(S.isPattern(/\S/)).pipe(
   $I.annotate("DubTokenText", { description: "A Dub API token" })
 )
-
-/** The encoded side of a token that may be left blank: the token it holds, or `blank` for none. */
-const orBlank =
-  (blank: string) =>
-  (value: O.Option<Redacted.Redacted<string>>): string =>
-    O.match(value, { onNone: () => blank, onSome: Redacted.value })
 
 /**
  * A Dub API token, or none when lead tracking is off
@@ -50,14 +38,8 @@ const orBlank =
  *
  * @category models
  */
-export const DubTokenSetting = S.Union([BlankDubToken, DubTokenText]).pipe(
-  S.decodeTo(
-    DubTokenText.pipe(S.Redacted, S.Option),
-    SchemaTransformation.transform({
-      decode: (text: string) => (BlankDubToken.is(text) ? O.none() : O.some(Redacted.make(text))),
-      encode: orBlank("")
-    })
-  ),
+export const DubTokenSetting = S.Union([BlankSetting, DubTokenText]).pipe(
+  S.decodeTo(DubTokenText.pipe(S.Redacted, S.Option), absentWhenBlank),
   $I.annotate("DubTokenSetting", { description: "A Dub API token, or none when lead tracking is off" })
 )
 export type DubTokenSetting = typeof DubTokenSetting.Type

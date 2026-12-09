@@ -30,7 +30,10 @@
     "apps/inventory/test/stack/Stack.slow.test.ts": [1, 0, 0, 0],
     "apps/inventory/test/web/Shell/session.test.ts": [1, 0, 0, 0],
     "apps/inventory/test/web/support/page.ts": [1, 0, 0, 0],
-    "packages/access/host/src/Auth.config.ts": [1, 0, 0, 0],
+    "packages/access/host/src/internal/blankSetting.ts": {
+      "held": [1, 0, 0, 0],
+      "from": ["packages/access/host/src/Auth.config.ts"]
+    },
     "packages/access/web/src/AuditEvents/AuditEvents.atoms.ts": {
       "held": [1, 0, 0, 0],
       "from": ["packages/access/web/src/AuditEvents.screen.tsx"]
