@@ -15950,6 +15950,51 @@
       "rationale": "Both fold an effect's exit inside a test. said, in the app-map debug test, turns any run into the words it ended with (the refusal's text or \"went on\") so the test can compare them. refused, in the rehearsal envelope test, fails the test when the effect succeeds and discards the failure: an assertion, not a reading. They answer different questions."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:442cb905e482b16850c0a9123b733b2e177d1dfcf501ee801f635d91ef57a98a",
+      "review_key": "similar-code:review:v1:8cdfbbad79867b8885ce5856e54ea6f341f8cd5254db221af06713b29956817a",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "planLines prints the whole plan as lines (a heading, each allocated partition with its runner facts, each left-out one); skippedFor joins into one sentence only the left-out partitions of one required name, or says nothing. Different selections and different output for different readers."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:960f0b3a4bb1a9eb529037822302b94d0995bd0ea720c43583c9123214a73f23",
+      "review_key": "similar-code:review:v1:66bff7e221f4488327ec291f4704c1803b3ef0da95ac29774cf2a86159e110e7",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "allocatedTo returns the partitions a plan gives one matrix job; jobsFor calls it for each MatrixJob and returns the jobs that get any. One is built on the other: a filter over partitions versus a filter over jobs."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:d814f61fc8602e89977a8413007684bd4e6905cfe80595748ba22ad8dd9ef3a9",
+      "review_key": "similar-code:review:v1:5944417a9515136ed3700a7d613dd038db5900aa247813cc34f2a89bdde6aa4b",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "lawsHeldBy already calls namedLaws: namedLaws lists the laws the other partitions of one half name; lawsHeldBy answers one partition's laws, filtering by its own names or, for the rest, removing what namedLaws returned. One is the helper of the other, not a second implementation."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:65503986d467354cc3f03374d987896f48559a5ee6e308030b4cca69bc3ccf75",
+      "review_key": "similar-code:review:v1:052d593dc48bf25369988ddf9d4e8ece2bb4b8c88516d775b56f647b7e4eb49f",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "allocatedFor already calls planFor: it turns a pull request read by the census into a ChangeRead (unread when its paths were not all read), asks planFor as a pull request is asked, and keeps the allocated partition ids. planFor is the plan of any event. One is an adapter over the other, not a second implementation."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:c63761ed799b6ce838ea744f08624d613054eb9bafde389553a49036c0dfd84a",
+      "review_key": "similar-code:review:v1:a3bf70d351dc02ec12531eba9081e600bffba8d3a795a55317b71ea61a7d9928",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "holdingsOf already calls holdingsOfTasks: holdingsOfTasks lists the tasks the selected workspaces have a script for as holds of one partition; holdingsOf chooses the workspaces, tasks and shard part by the kind of the partition's work, and answers laws and journeys itself. One is the helper of the other, not a second implementation."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:689e5a3605585eef9485ce0b0fb666ca298c60d31e3c38088b943c45fc3bc23f",
       "review_key": "similar-code:review:v1:05e578218702a5e9f7785122f67cd12221c19b3afad648d00317ba06376c7808",
       "candidate_worthy": true,
