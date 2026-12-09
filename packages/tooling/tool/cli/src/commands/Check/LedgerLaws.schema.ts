@@ -11,9 +11,12 @@
  */
 
 import * as S from "effect/Schema"
+import * as Rpc from "effect/rpc/Rpc"
+import * as RpcGroup from "effect/rpc/RpcGroup"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { Line } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
 
 /**
@@ -157,3 +160,48 @@ export declare namespace LawVerdict {
  * @category converting
  */
 export const ledgerLawTask = (law: LedgerLaw): string => `${law}:check`
+
+/**
+ * One law run on a worker thread
+ *
+ * **Details**
+ *
+ * What a worker thread answers for one law: whether it passed, how long it took there, and every line it printed, in
+ * order, held so that the run prints it whole under the law's name.
+ *
+ * @category models
+ */
+export class LawRun extends S.Class<LawRun, { readonly brand: unique symbol }>($I.id("LawRun"))(
+  {
+    outcome: LawOutcome.pipe(S.annotateKey({ description: "Whether it passed" })),
+    took: S.DurationFromMillis.pipe(S.annotateKey({ description: "How long it took on its thread" })),
+    lines: S.Array(Line).pipe(S.annotateKey({ description: "What it printed, in order" }))
+  },
+  { description: "One law run on a worker thread" }
+) {}
+
+export declare namespace LawRun {
+  /**
+   * `LawRun` as it is written.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly outcome: LawOutcome.Encoded
+    readonly took: number
+    readonly lines: ReadonlyArray<Line.Encoded>
+  }
+}
+
+/**
+ * What the run asks a worker thread (`LedgerLaws.main.ts`): run one law, by its command's name, and answer its
+ * `LawRun`.
+ *
+ * @category services
+ */
+export class LedgerLawRpcs extends RpcGroup.make(
+  Rpc.make("RunLaw", {
+    payload: { law: LedgerLaw.pipe(S.annotateKey({ description: "The law to run, by the name of its command" })) },
+    success: LawRun
+  })
+) {}

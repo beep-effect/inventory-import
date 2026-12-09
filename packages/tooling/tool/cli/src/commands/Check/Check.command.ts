@@ -208,8 +208,8 @@ export const checkLawsCommand = Command.make(
   example({ does: "Every law, as CI's laws job runs them" })
 )
 /**
- * Runs the laws that compare their ledger with main, one after another in this one process over one reading of the
- * tree, each printing under its own name.
+ * Runs the laws that compare their ledger with main on worker threads of this one process, each printing under its own
+ * name.
  *
  * @category programs
  */
@@ -223,7 +223,7 @@ export const checkLedgerLawsCommand = Command.make("ledger-laws", {}, () =>
     "Run the laws that compare their ledger with main in one process, each under its own name, and fail if any fails"
   ),
   Command.withDescription(
-    "Run the 25 laws that compare their ledger with main (`ledger-laws:check`) one after another in one process, over one reading of the tree: git's list of the files and each file's text are read once, and the CLI starts once. Each prints what it prints alone, then its verdict under its own task's name; the run fails when any law fails. Never cached: main is no file turbo can hash. Each law still runs alone by its own name (`bun run beep laws readonly`). The laws that read nothing from main are not among them: each is a task of its own that turbo replays while the files it reads are unchanged."
+    "Run the 25 laws that compare their ledger with main (`ledger-laws:check`) on worker threads of one process, as many as the workers the runner gives the task (`RAYON_NUM_THREADS`, else four), one law at a time on each, each thread reading git's list of the files and each file's text once, and the CLI starts once. Each prints what it prints alone, held and printed whole in the laws' order, then its verdict under its own task's name; the run fails when any law fails. Never cached: main is no file turbo can hash. Each law still runs alone by its own name (`bun run beep laws readonly`). The laws that read nothing from main are not among them: each is a task of its own that turbo replays while the files it reads are unchanged."
   ),
   example({ does: "Every law that compares its ledger with main, in one process" })
 )
