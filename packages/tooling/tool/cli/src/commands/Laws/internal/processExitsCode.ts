@@ -41,14 +41,26 @@ import * as HashMap from "effect/HashMap"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
-import * as P from "effect/Predicate"
 
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import { $I } from "../../../internal/identity.ts"
 import { bare } from "./idiomsCode.ts"
 import type { Node } from "./tryCode.ts"
-import { children, identifierName, isNode, nodes } from "./tryCode.ts"
+import { children, identifierName, isNode, nodes, syntaxNodeTypes, textOf, typeIs } from "./tryCode.ts"
 
-/** What a name stands for, as far as the law cares. */
-type Meaning = "Process" | "Exit" | "GlobalObject" | "Require" | "Other"
+/**
+ * What a name stands for, as far as the process exits law cares
+ *
+ * **Details**
+ *
+ * The process, its exit function, the global object, `require`, or anything else.
+ */
+const Meaning = LiteralKit(["Process", "Exit", "GlobalObject", "Require", "Other"]).pipe(
+  $I.annotate("ProcessExitMeaning", { description: "What a name stands for, as far as the process exits law cares" })
+)
+
+type Meaning = typeof Meaning.Type
 
 /** The names in reach at a place, each with what it stands for; a name not held is a global the law does not read. */
 type Scope = HashMap.HashMap<string, Meaning>
@@ -71,12 +83,7 @@ const globals: Scope = HashMap.make<ReadonlyArray<readonly [string, Meaning]>>(
 /** The text of a string literal or of a template literal with no expression. */
 const literalText = (value: unknown): O.Option<string> => {
   const node = bare(value)
-  if (!isNode(node)) return O.none()
-  if (node.type === "Literal" && P.isString(node["value"])) return O.some(node["value"])
-  if (node.type !== "TemplateLiteral" || A.isReadonlyArrayNonEmpty(nodes(node["expressions"]))) return O.none()
-  return O.flatMap(A.head(nodes(node["quasis"])), (quasi) =>
-    P.isObject(quasi["value"]) && P.isString(quasi["value"]["cooked"]) ? O.some(quasi["value"]["cooked"]) : O.none()
-  )
+  return isNode(node) ? textOf(node) : O.none()
 }
 
 /** The name a member reads: `a.b` and `a["b"]` read `b`; a member computed from anything else reads no name. */
@@ -107,13 +114,13 @@ const meaningOf = (input: { readonly value: unknown; readonly scope: Scope }): M
     Match.when("MemberExpression", (): Meaning => {
       const owner = meaningOf({ value: node["object"], scope: input.scope })
       const name = O.getOrElse(propertyName(node), () => "")
-      if (owner === "GlobalObject" && name === "process") return "Process"
-      if (owner === "Process" && name === "exit") return "Exit"
-      if (owner === "Process" && name === "default") return "Process"
+      if (Meaning.is.GlobalObject(owner) && name === "process") return "Process"
+      if (Meaning.is.Process(owner) && name === "exit") return "Exit"
+      if (Meaning.is.Process(owner) && name === "default") return "Process"
       return "Other"
     }),
     Match.when("CallExpression", (): Meaning =>
-      meaningOf({ value: node["callee"], scope: input.scope }) === "Require" &&
+      Meaning.is.Require(meaningOf({ value: node["callee"], scope: input.scope })) &&
       O.exists(A.head(nodes(node["arguments"])), isProcessModule)
         ? "Process"
         : "Other"
@@ -152,10 +159,10 @@ const exitProperties = (input: { readonly declarator: Node; readonly scope: Scop
   const id = bare(input.declarator["id"])
   return isNode(id) &&
     id.type === "ObjectPattern" &&
-    meaningOf({ value: input.declarator["init"], scope: input.scope }) === "Process"
+    Meaning.is.Process(meaningOf({ value: input.declarator["init"], scope: input.scope }))
     ? A.filter(
         nodes(id["properties"]),
-        (property) => property.type === "Property" && O.contains(keyName(property), "exit")
+        (property) => property.type === syntaxNodeTypes.Property && O.contains(keyName(property), "exit")
       )
     : []
 }
@@ -166,7 +173,7 @@ const declaratorMeanings = (input: {
   readonly scope: Scope
 }): ReadonlyArray<readonly [string, Meaning]> => {
   const id = bare(input.declarator["id"])
-  if (isNode(id) && id.type === "Identifier")
+  if (isNode(id) && id.type === syntaxNodeTypes.Identifier)
     return identifierName(id).pipe(
       A.fromOption,
       A.map((name) => [name, meaningOf({ value: input.declarator["init"], scope: input.scope })] as const)
@@ -193,25 +200,22 @@ const importMeanings = (declaration: Node): ReadonlyArray<readonly [string, Mean
   )
 }
 
+/** Whether a declaration binds its names in its block: a function, a class, an enum, a namespace, a `let` or `const`. */
+const isLexical = (declared: Node): boolean =>
+  typeIs(declared, ["FunctionDeclaration", "ClassDeclaration", "TSEnumDeclaration", "TSModuleDeclaration"]) ||
+  (declared.type === "VariableDeclaration" && declared["kind"] !== "var")
+
 /** The declarations a statement makes in its own block: `let`, `const`, a function, a class, an enum, a namespace. */
 const lexicalDeclarations = (statement: Node): ReadonlyArray<Node> => {
-  const declared =
-    statement.type === "ExportNamedDeclaration" || statement.type === "ExportDefaultDeclaration"
-      ? bare(statement["declaration"])
-      : statement
-  return isNode(declared) &&
-    (declared.type === "FunctionDeclaration" ||
-      declared.type === "ClassDeclaration" ||
-      declared.type === "TSEnumDeclaration" ||
-      declared.type === "TSModuleDeclaration" ||
-      (declared.type === "VariableDeclaration" && declared["kind"] !== "var"))
-    ? [declared]
-    : []
+  const declared = typeIs(statement, ["ExportNamedDeclaration", "ExportDefaultDeclaration"])
+    ? bare(statement["declaration"])
+    : statement
+  return isNode(declared) && isLexical(declared) ? [declared] : []
 }
 
 /** Whether a node opens a function's scope. */
 const isFunctionNode = (node: Node): boolean =>
-  node.type === "FunctionDeclaration" || node.type === "FunctionExpression" || node.type === "ArrowFunctionExpression"
+  typeIs(node, ["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"])
 
 /** Every `var` declaration under a node that belongs to its function: nested functions are not entered. */
 const hoistedVars = (node: Node): ReadonlyArray<Node> =>
@@ -300,7 +304,7 @@ const writtenMembers = (value: unknown): ReadonlyArray<Node> => {
 /** The members of `written` that are the process's `exitCode`, each said at its start. */
 const statusWrites = (input: { readonly written: ReadonlyArray<Node>; readonly scope: Scope }): ReadonlyArray<number> =>
   A.flatMap(input.written, (member) =>
-    meaningOf({ value: member["object"], scope: input.scope }) === "Process" &&
+    Meaning.is.Process(meaningOf({ value: member["object"], scope: input.scope })) &&
     O.contains(propertyName(member), "exitCode")
       ? [member.start]
       : []
@@ -309,14 +313,18 @@ const statusWrites = (input: { readonly written: ReadonlyArray<Node>; readonly s
 /** Whether a value is a name that stands for the exit function in `scope`. */
 const isExitName = (input: { readonly value: unknown; readonly scope: Scope }): boolean => {
   const node = bare(input.value)
-  return isNode(node) && node.type === "Identifier" && meaningOf({ value: node, scope: input.scope }) === "Exit"
+  return (
+    isNode(node) &&
+    node.type === syntaxNodeTypes.Identifier &&
+    Meaning.is.Exit(meaningOf({ value: node, scope: input.scope }))
+  )
 }
 
 /** The places one node makes in `scope`, not counting its children. */
 const placesAt = (input: { readonly node: Node; readonly scope: Scope }): ReadonlyArray<number> => {
   const { node, scope } = input
   return Match.value(node.type).pipe(
-    Match.when("MemberExpression", () => (meaningOf({ value: node, scope }) === "Exit" ? [node.start] : [])),
+    Match.when("MemberExpression", () => (Meaning.is.Exit(meaningOf({ value: node, scope })) ? [node.start] : [])),
     Match.whenOr("CallExpression", "NewExpression", () =>
       A.flatMap([node["callee"], ...nodes(node["arguments"])], (value) => {
         const named = bare(value)
@@ -333,7 +341,7 @@ const placesAt = (input: { readonly node: Node; readonly scope: Scope }): Readon
     ),
     Match.when("ImportDeclaration", () =>
       A.flatMap(importMeanings(node), ([name, meaning]) =>
-        meaning === "Exit"
+        Meaning.is.Exit(meaning)
           ? A.flatMap(nodes(node["specifiers"]), (specifier) =>
               O.contains(identifierName(specifier["local"]), name) ? [specifier.start] : []
             )

@@ -1,22 +1,18 @@
 /**
  * The process exits law refuses every place where first-party code ends the process itself or writes the status it
- * ends with: `process.exit` and a write to `process.exitCode`, through any binding of the process. An expected failure reaches its status through Effect: it carries
- * `[Runtime.errorExitCode]` and `runMain`'s default teardown applies it, and a custom teardown is for a status that
- * depends on the whole `Exit` (`docs/standards/no-throw.md`).
+ * ends with: `process.exit` and a write to `process.exitCode`, through any binding of the process. An expected failure
+ * reaches its status through Effect: it carries `[Runtime.errorExitCode]` and `runMain`'s default teardown applies it,
+ * and a custom teardown is for a status that depends on the whole `Exit` (the no-throw standard).
  *
  * **Details**
  *
  * It reads every code file git would commit, tests, fixtures and tooling included. It leaves out what an upstream owner
- * holds: the skill bundles copied or vendored under `.agents/skills/` (named one by one, so a first-party script beside
- * them is read), the kit files `vendor:check` holds by their hashes, and `vendor/`. How a file is read, and what that
- * reading cannot see, is in `internal/processExitsCode.ts`.
+ * holds: the skill bundles copied or vendored from upstream (named one by one in `upstreamSkillCode`, so a first-party
+ * script beside them is read), the kit files `vendor:check` holds by their hashes, and `vendor/`. How a file is read,
+ * and what that reading cannot see, is said at `processExitPlaces`.
  *
  * One file holds a place for good: the guard runner, whose supervisor handles stop signals itself and so cannot run
  * through `runMain`, which installs its own.
- *
- * decision: 2026-12-05-process-exits-scope
- *
- * decision: 2026-12-09-process-exits-guard-runner
  *
  * @packageDocumentation
  */
@@ -30,8 +26,8 @@ import { processExitPlaces } from "./internal/processExitsCode.ts"
 import type { Node } from "./internal/tryCode.ts"
 
 /**
- * The skill bundles under `.agents/skills/` whose code an upstream owner holds (`.agents/skills/README.md`), each with
- * its closing slash. A bundle added with code of its own is named here, or the law reads it.
+ * The skill bundles whose code an upstream owner holds (the skills README says which), each as its folder from the root
+ * with its closing slash. A bundle added with code of its own is named here, or the law reads it.
  *
  * @category constants
  */
