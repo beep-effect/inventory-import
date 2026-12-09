@@ -174,7 +174,7 @@ export declare namespace TurboRunCommand {
 }
 
 /**
- * Turbo's kept times of one run, as `--summarize` writes them to `.turbo/runs/<id>.json`
+ * Turbo's kept times of one run, as turbo's `--summarize` writes them, one file a run
  *
  * **Details**
  *

@@ -164,7 +164,7 @@ describe("the runs of a merged pull request", () => {
       runOf({ id: 4, made: "2026-12-01T12:00:05Z", event: "push", branch: "release/1" })
     ]
     expect(O.map(pushRunOf({ pull, runs, pulls: [pull] }), (run) => run.id)).toStrictEqual(O.some(2))
-    expect(pushRunOf({ pull, runs: [runs[0]!], pulls: [pull] })).toStrictEqual(O.none())
+    expect(pushRunOf({ pull, runs: A.take(runs, 1), pulls: [pull] })).toStrictEqual(O.none())
   })
 
   it("gives a push run to the latest merge before it, so two merges never count one push twice", () => {
