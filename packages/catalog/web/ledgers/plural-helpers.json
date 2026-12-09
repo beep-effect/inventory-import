@@ -1,18 +1,26 @@
 {
   "packages/catalog/web/src/Activity/PastImports.component.tsx": 1,
   "packages/catalog/web/src/Import/ImportWords.rules.ts": 3,
-  "packages/catalog/web/src/Items/ItemsPage.screen.tsx": {
-    "places": 2,
-    "from": ["packages/catalog/web/src/ItemsPage.screen.tsx"]
+  "packages/catalog/web/src/Items/ItemsPage.rules.ts": {
+    "places": 1,
+    "from": ["packages/catalog/web/src/Items/ItemsPage.screen.tsx"]
   },
   "packages/catalog/web/src/Match/MatchStep.screen.tsx": 1,
   "packages/catalog/web/src/Reading/Csv.rules.ts": 2,
   "packages/catalog/web/src/Reading/Xlsx.rules.ts": 4,
-  "packages/catalog/web/src/Result/ResultStep.rules.ts": {
-    "places": 1,
-    "from": ["packages/catalog/web/src/ResultStep.screen.tsx"]
+  "packages/catalog/web/src/Result/ResultNotices.component.tsx": {
+    "places": 3,
+    "from": ["packages/catalog/web/src/Result/ResultStep.screen.tsx"]
   },
-  "packages/catalog/web/src/Result/ResultStep.screen.tsx": 7,
+  "packages/catalog/web/src/Result/ResultStep.rules.ts": 1,
+  "packages/catalog/web/src/Result/ResultTakeBack.component.tsx": {
+    "places": 1,
+    "from": ["packages/catalog/web/src/Result/ResultStep.screen.tsx"]
+  },
+  "packages/catalog/web/src/Result/ResultWords.rules.ts": {
+    "places": 2,
+    "from": ["packages/catalog/web/src/Result/ResultStep.screen.tsx"]
+  },
   "packages/catalog/web/src/Upload/SheetChooser.component.tsx": {
     "places": 1,
     "from": ["packages/catalog/web/src/internal/SheetChooser.tsx"]
@@ -21,9 +29,9 @@
     "places": 1,
     "from": ["packages/catalog/web/src/UploadStep.screen.tsx"]
   },
-  "packages/catalog/web/src/Upload/UploadStep.screen.tsx": {
+  "packages/catalog/web/src/Upload/UploadStep.rules.ts": {
     "places": 3,
-    "from": ["packages/catalog/web/src/UploadStep.screen.tsx"]
+    "from": ["packages/catalog/web/src/Upload/UploadStep.screen.tsx"]
   },
   "packages/catalog/web/test/Reading/readerWarnings.test.ts": 2,
   "packages/catalog/web/test/Review/reviewParity.test.ts": 1

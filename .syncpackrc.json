@@ -53,7 +53,8 @@
         "@better-auth/mcp",
         "@better-auth/oauth-provider",
         "@better-auth/passkey",
-        "@better-auth/i18n"
+        "@better-auth/i18n",
+        "@better-auth/stripe"
       ],
       "isIgnored": true
     },
@@ -99,6 +100,7 @@
         "@better-auth/passkey",
         "@better-auth/scim",
         "@better-auth/sso",
+        "@better-auth/stripe",
         "@cloudflare/workers-types",
         "@dnd-kit/core",
         "@dnd-kit/modifiers",
@@ -131,6 +133,7 @@
         "cn",
         "drizzle-kit",
         "drizzle-orm",
+        "dub",
         "effect",
         "embedded-postgres",
         "embla-carousel-react",
@@ -151,6 +154,7 @@
         "react-resizable-panels",
         "recharts",
         "sonner",
+        "stripe",
         "tailwindcss",
         "traits",
         "tsrs",

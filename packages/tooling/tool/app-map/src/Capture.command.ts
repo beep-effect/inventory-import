@@ -26,6 +26,7 @@ import { captureSession } from "./CaptureSession.task.ts"
 import { installCaptureSocket } from "./CaptureSocket.task.ts"
 import { openOwnedBrowser } from "./OwnedBrowser.task.ts"
 import { makeRawFolder } from "./RawFolder.task.ts"
+import { installSocketGuard } from "./ReadGuard.task.ts"
 import type { RecordJournalError } from "./RecordJournal.service.ts"
 import { Target } from "./Target.schema.ts"
 
@@ -87,7 +88,14 @@ export const captureCommand = Command.make(
   {
     target: Flag.String("target").pipe(Flag.withDescription("Path to the target JSON file")),
     headless: Flag.Boolean("headless").pipe(
-      Flag.withDescription("Run a preconfigured fixture without a visible browser")
+      Flag.withDescription(
+        "Run a preconfigured fixture without a visible browser; without it, the browser opens only on the hidden X display APP_MAP_HIDDEN_DISPLAY names"
+      )
+    ),
+    signInOnScreen: Flag.Boolean("sign-in-on-screen").pipe(
+      Flag.withDescription(
+        "Open the sign-in browser on your own screen so you can sign in yourself; the recording browser stays on the hidden display"
+      )
     ),
     driverEndpoint: Flag.Boolean("driver-endpoint").pipe(
       Flag.withDescription(
@@ -98,6 +106,7 @@ export const captureCommand = Command.make(
   Effect.fn("Map.captureCommand")(function* ({
     target,
     headless,
+    signInOnScreen,
     driverEndpoint
   }): Effect.fn.Return<
     void,
@@ -113,8 +122,15 @@ export const captureCommand = Command.make(
       target: policy,
       targetDirectory: paths.dirname(paths.resolve(target)),
       headless,
+      signInOnScreen,
       driverEndpoint,
-      install: (input) => installCaptureHttp(input).pipe(Effect.andThen(installCaptureSocket(input))),
+      // Sockets first: the page guard refuses a socket kind no route can hold, and capture's own socket route, the later
+      // one, takes every WebSocket. Then the browser-wide hold, which installs only on a browser with no page yet.
+      install: (input) =>
+        installSocketGuard({
+          context: input.context,
+          onRefusal: (refused) => input.onRefusal({ key: "socket-upgrade", reason: refused.reason, url: refused.url })
+        }).pipe(Effect.andThen(installCaptureSocket(input)), Effect.andThen(installCaptureHttp(input))),
       finish: () =>
         Console.error("Recording the verified session. Press Enter or close standard input to finish.").pipe(
           Effect.andThen(stdio.stdin.pipe(Stream.decodeText(), Stream.splitLines, Stream.runHead, Effect.asVoid))

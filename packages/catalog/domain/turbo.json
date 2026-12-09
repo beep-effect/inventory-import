@@ -74,8 +74,8 @@
     // here reads, so this list cannot fall behind the model.
     "verify": {
       // Verify reads the first two: under CI it writes no lock and refuses a rule the lock does not list, and with
-      // UPDATE_VERIFY_LOCK=1 it locks every rule as written and passes. The test reads the third: `short` (a pull
-      // request) searches less (goals/ci-speed, step 17). All three are in the hash, so a run under one is never
+      // UPDATE_VERIFY_LOCK=1 it locks every rule as written and passes. The test reads the third: `short` searches
+      // less, and no step of CI sets it for the search. All three are in the hash, so a run under one is never
       // replayed as a run under another.
       "env": ["CI", "UPDATE_VERIFY_LOCK", "PROPERTY_RUNS"],
       "dependsOn": [

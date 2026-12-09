@@ -112,14 +112,14 @@ const lockedProved = Effect.fnUntraced(function* (): Effect.fn.Return<
 const DEPTH = 3
 
 /**
- * How many instances of one aggregate a sequence addresses: two, Verify's own default, where today's counts run (a
- * workstation, the push to main, the nightly), and one on a pull request's CI, which sets `PROPERTY_RUNS=short` for
- * this search alone. Measured on one core of a workstation: 682 to 709 s at two, 429 s at one, every rule still proved,
- * held and reached. Neither the depth nor the walks could be made smaller: a depth of two leaves five commands never
+ * How many instances of one aggregate a sequence addresses: two, Verify's own default, wherever today's counts run (a
+ * workstation and every event of CI, a pull request included), and one only where `PROPERTY_RUNS=short` is set, which
+ * no step of CI's search sets. Measured on one core of a workstation: 682 to 709 s at two, 429 s at one, every rule
+ * still proved, held and reached. Neither the depth nor the walks could be made smaller: a depth of two leaves five commands never
  * reached, no walks leave the take-back and the reopening never reached, and the history checks and the delivery faults
  * take almost no time. About 315 s does not move with the search's size (a search of 68 sequences took 316 s). One
  * instance drops the sequences that address two imports, two rows or two groups at once: the model's invariants over
- * every instance are searched across instances on main and every night, not on a pull request.
+ * every instance are searched across instances wherever two run.
  */
 const INSTANCES = { full: 2, short: 1 }[inject("propertyRuns")]
 

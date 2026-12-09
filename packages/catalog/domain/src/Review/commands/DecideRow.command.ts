@@ -12,11 +12,13 @@ import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
 
+import type { Actor } from "../../Actor/Actor.context.ts"
 import { CurrentActor } from "../../Actor/Actor.context.ts"
 import { Session } from "../../Actor/Session.middleware.ts"
 import { commandText } from "../../CommandText.rules.ts"
 import { Import } from "../../Import/Import.aggregate.ts"
 import { ConfirmedSince, ImportNotFound, MatchedSince, NotOpen, NotPermitted } from "../../Import/Import.rejection.ts"
+import type * as ImportState from "../../Import/Import.state.ts"
 import * as ActCounted from "../../Import/events/ActCounted.event.ts"
 import { Row } from "../../Row/Row.aggregate.ts"
 import * as RowState from "../../Row/Row.state.ts"
@@ -253,6 +255,99 @@ export type Decided = ReadonlyArray<
  */
 export type Refusal = RowReviewRefusal | DecidedSince | NoLongerThere | PutBackSince
 
+/** What one act on a row is checked against: the row as it is, the command, its sender and the open import. */
+type Act = {
+  readonly row: RowState.State
+  readonly cmd: Command
+  readonly actor: Actor
+  readonly life: { readonly state: ImportState.Open }
+}
+
+/** On a decided row, a covered act from a screen behind its decision: the same press again, or a refusal. */
+const coveredBehind = Effect.fnUntraced(function* (
+  act: Act & { readonly row: RowState.Decided }
+): Effect.fn.Return<boolean, Refusal> {
+  const { row, cmd, actor } = act
+  // The same press sent again: the row holds this very act already, and it is written once.
+  if (row.step === cmd.step && row.by === actor.memberId && row.flags === cmd.flags) {
+    return true
+  }
+  // What the sender saw was taken back and an older decision is there again, or someone decided since.
+  if (cmd.saw > row.change) {
+    return yield* PutBackSince.make({ by: row.by, change: row.change })
+  }
+  return yield* DecidedSince.make({ by: row.by, change: row.change })
+})
+
+/**
+ * A group in force covers the row: what it reads as is the sender's word, so the act is no change only from a screen
+ * that has seen the row's decision and the matching now. From one that is behind it is refused and held, not lost as
+ * "no change". True when the act is no change.
+ */
+const coveredAct = Effect.fnUntraced(function* (act: Act): Effect.fn.Return<boolean, Refusal> {
+  const { row, cmd, life } = act
+  if (RowState.guards.Decided(row)) {
+    if (cmd.saw !== row.change) return yield* coveredBehind({ ...act, row })
+  } else if (cmd.saw !== 0) {
+    return yield* NoLongerThere.make({})
+  }
+  if (cmd.madeOn !== life.state.matching) return yield* MatchedSince.make({ matching: life.state.matching })
+  return cmd.asItReads
+})
+
+/**
+ * An uncovered act made on an older matching than the import's. The same press sent again after a match landed: the
+ * row holds this very act already (this step, from this person, with this text on the matching it was made on). It is
+ * answered as the first time, with nothing new, not told it was made on an older matching.
+ */
+const olderMatching = Effect.fnUntraced(function* (act: Act): Effect.fn.Return<boolean, Refusal> {
+  const { row, cmd, actor, life } = act
+  if (
+    RowState.guards.Decided(row) &&
+    row.step === cmd.step &&
+    row.by === actor.memberId &&
+    RowState.onItsMatching(row) === RowState.onItsMatching(cmd)
+  ) {
+    return true
+  }
+  return yield* MatchedSince.make({ matching: life.state.matching })
+})
+
+/** On a decided row, an uncovered act from a screen behind its decision: no change, or a refusal. */
+const uncoveredBehind = Effect.fnUntraced(function* (
+  act: Act & { readonly row: RowState.Decided }
+): Effect.fn.Return<boolean, Refusal> {
+  const { row, cmd, life } = act
+  if (RowState.onItsMatching(row) === RowState.onItsMatching(cmd) && row.change > life.state.lastGroup) return true
+  if (cmd.saw > row.change) {
+    return yield* PutBackSince.make({ by: row.by, change: row.change })
+  }
+  return yield* DecidedSince.make({ by: row.by, change: row.change })
+})
+
+/**
+ * No group covers the row, by its sender's word: what the row's own instance says already, made on the same matching,
+ * is no change, whoever decided it. From a screen that has not seen what is there, that holds only while no group was
+ * made since: after one, the row may read through the group again (its later decision undone), and the press would
+ * put the row's own decision over the group. That one is refused and held. Whatever it decides, an act made on an
+ * older matching is refused, and first, so the check is made once for the prover's paths; the same text made on a
+ * newer matching than the row's is a change. `saw` is asked once in each case of the row. True when the act is no
+ * change.
+ */
+const uncoveredAct = Effect.fnUntraced(function* (act: Act): Effect.fn.Return<boolean, Refusal> {
+  const { row, cmd, life } = act
+  if (cmd.madeOn !== life.state.matching) return yield* olderMatching(act)
+  if (RowState.guards.Decided(row)) {
+    if (cmd.saw !== row.change) return yield* uncoveredBehind({ ...act, row })
+    return RowState.onItsMatching(row) === RowState.onItsMatching(cmd)
+  }
+  if (cmd.saw !== 0) {
+    if (cmd.flags === RowState.NO_DECISION && life.state.lastGroup === 0) return true
+    return yield* NoLongerThere.make({})
+  }
+  return cmd.flags === RowState.NO_DECISION
+})
+
 /**
  * What `Deciding` decides of `DecideRow`: the events to record on the import and on the row, or a refusal.
  *
@@ -357,70 +452,10 @@ export const decide: {
     // `covered` is asked once, and each side makes its own checks: the prover takes both sides of every question it
     // cannot settle, each time it is asked, and with `covered` asked again after the checks the relation of a row
     // to its import's organization is past 4,096 paths and no longer proved.
-    if (cmd.covered) {
-      // A group in force covers the row: what it reads as is the sender's word, so the act is no change only from a
-      // screen that has seen the row's decision and the matching now. From one that is behind it is refused and held,
-      // not lost as "no change".
-      if (RowState.guards.Decided(row.state)) {
-        if (cmd.saw !== row.state.change) {
-          // The same press sent again: the row holds this very act already, and it is written once.
-          if (row.state.step === cmd.step && row.state.by === actor.memberId && row.state.flags === cmd.flags) {
-            return []
-          }
-          // What the sender saw was taken back and an older decision is there again, or someone decided since.
-          if (cmd.saw > row.state.change) {
-            return yield* PutBackSince.make({ by: row.state.by, change: row.state.change })
-          }
-          return yield* DecidedSince.make({ by: row.state.by, change: row.state.change })
-        }
-      } else if (cmd.saw !== 0) {
-        return yield* NoLongerThere.make({})
-      }
-      if (cmd.madeOn !== life.state.matching) return yield* MatchedSince.make({ matching: life.state.matching })
-      if (cmd.asItReads) return []
-    } else {
-      // No group covers the row, by its sender's word: what the row's own instance says already, made on the same
-      // matching, is no change, whoever decided it. From a screen that has not seen what is there, that holds only
-      // while no group was made since: after one, the row may read through the group again (its later decision undone),
-      // and the press would put the row's own decision over the group. That one is refused and held. Whatever it
-      // decides, an act made on an older matching is refused, and first, so the check is made once for the prover's
-      // paths; the same text made on a newer matching than the row's is a change. `saw` is asked once in each case of
-      // the row.
-      if (cmd.madeOn !== life.state.matching) {
-        // The same press sent again after a match landed: the row holds this very act already (this step, from
-        // this person, with this text on the matching it was made on). It is answered as the first time, with
-        // nothing new, not told it was made on an older matching.
-        if (
-          RowState.guards.Decided(row.state) &&
-          row.state.step === cmd.step &&
-          row.state.by === actor.memberId &&
-          RowState.onItsMatching(row.state) === RowState.onItsMatching(cmd)
-        ) {
-          return []
-        }
-        return yield* MatchedSince.make({ matching: life.state.matching })
-      }
-      if (RowState.guards.Decided(row.state)) {
-        if (cmd.saw !== row.state.change) {
-          if (
-            RowState.onItsMatching(row.state) === RowState.onItsMatching(cmd) &&
-            row.state.change > life.state.lastGroup
-          )
-            return []
-          if (cmd.saw > row.state.change) {
-            return yield* PutBackSince.make({ by: row.state.by, change: row.state.change })
-          }
-          return yield* DecidedSince.make({ by: row.state.by, change: row.state.change })
-        }
-        if (RowState.onItsMatching(row.state) === RowState.onItsMatching(cmd)) return []
-      } else {
-        if (cmd.saw !== 0) {
-          if (cmd.flags === RowState.NO_DECISION && life.state.lastGroup === 0) return []
-          return yield* NoLongerThere.make({})
-        }
-        if (cmd.flags === RowState.NO_DECISION) return []
-      }
-    }
+    const noChange = cmd.covered
+      ? yield* coveredAct({ row: row.state, cmd, actor, life })
+      : yield* uncoveredAct({ row: row.state, cmd, actor, life })
+    if (noChange) return []
     // An undo landed on the row that the sender's screen has not received. After an undo the row holds exactly what
     // it held before the decision taken back, so a press drawn before it (a late copy of the very press that was
     // taken back, too) names what the row holds and would be written again. It is refused and held.

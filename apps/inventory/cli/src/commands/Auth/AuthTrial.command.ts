@@ -18,6 +18,8 @@ import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
+import * as SecureRandom from "effect/crypto/SecureRandom"
+import * as Base64 from "effect/encoding/Base64"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import type * as HttpClient from "effect/http/HttpClient"
 
@@ -50,10 +52,20 @@ const read =
   <A, E, R>(task: Effect.Effect<A, E, R>) =>
     Effect.mapError(task, () => failed(operation))
 
-const fixturePassword = Effect.fn("auth.fixturePassword")(function* (
-  variable: string
-): Effect.fn.Return<string, CommandFailed | Config.ConfigError> {
-  const secret = yield* Config.Redacted(variable)
+// The hosted run never signs in as the reviewer, so without a supplied password it gets 32 random bytes nobody sees.
+const reviewerSecret = Effect.gen(function* () {
+  const supplied = yield* Config.option(Config.Redacted("AUTH_INTEGRATION_REVIEWER_PASSWORD"))
+  if (O.isSome(supplied)) return supplied.value
+  const random = yield* SecureRandom.SecureRandom
+  const bytes = yield* random.randomBytes(32)
+  return Redacted.make(Base64.encode(bytes))
+})
+
+const fixturePassword = Effect.fn("auth.fixturePassword")(function* (input: {
+  readonly variable: string
+  readonly secret: Redacted.Redacted<string>
+}): Effect.fn.Return<string, CommandFailed> {
+  const { variable, secret } = input
   if (Redacted.value(secret).length < 20) return yield* failed(`Supply at least twenty characters for ${variable}.`)
   return yield* Effect.tryPromise({
     try: () => secret.pipe(Redacted.value, hashPassword),
@@ -67,10 +79,18 @@ const prepare = Effect.fn("auth.prepareTrial")(function* (input: {
   readonly connection: Redacted.Redacted<string>
   readonly accessOnly: boolean
   readonly mailbox: Redacted.Redacted<string>
-}): Effect.fn.Return<void, CommandFailed | Config.ConfigError, Scope.Scope | CfCredentials | HttpClient.HttpClient> {
-  const password = yield* fixturePassword("AUTH_INTEGRATION_REVIEWER_PASSWORD")
+}): Effect.fn.Return<
+  void,
+  CommandFailed | Config.ConfigError,
+  Scope.Scope | CfCredentials | HttpClient.HttpClient | SecureRandom.SecureRandom
+> {
+  const reviewerPassword = yield* reviewerSecret
+  const password = yield* fixturePassword({ variable: "AUTH_INTEGRATION_REVIEWER_PASSWORD", secret: reviewerPassword })
   const danaPassword = input.accessOnly
-    ? yield* Effect.asSome(fixturePassword("AUTH_INTEGRATION_DANA_PASSWORD"))
+    ? yield* Config.Redacted("AUTH_INTEGRATION_DANA_PASSWORD").pipe(
+        Effect.flatMap((secret) => fixturePassword({ variable: "AUTH_INTEGRATION_DANA_PASSWORD", secret })),
+        Effect.asSome
+      )
     : O.none<string>()
   const pool = yield* Effect.acquireRelease(
     Effect.sync(() => new Pool({ connectionString: Redacted.value(input.connection), max: 1 })),
@@ -443,7 +463,7 @@ const trial = Effect.fn("auth.trial")(function* ({
 }): Effect.fn.Return<
   void,
   CommandFailed | Config.ConfigError,
-  CfCredentials | NeonCredentials | HttpClient.HttpClient
+  CfCredentials | NeonCredentials | HttpClient.HttpClient | SecureRandom.SecureRandom
 > {
   const accountId = yield* Config.NonEmptyString("CLOUDFLARE_ACCOUNT_ID")
   const orgId = yield* Config.NonEmptyString("AUTH_INTEGRATION_NEON_ORG")
@@ -498,7 +518,9 @@ export const authTrialCommand = Command.make(
   },
   trial
 ).pipe(
-  Command.provide(Layer.mergeAll(cloudflareCredentials, neonCredentials, FetchHttpClient.layer)),
+  Command.provide(
+    Layer.mergeAll(cloudflareCredentials, neonCredentials, FetchHttpClient.layer, SecureRandom.layerWebCrypto)
+  ),
   Command.withDescription("Verify the deployed integration hostname, both Worker bindings and the trial branch."),
   example({ words: "--prepare", does: "Verifies the stage and prepares its synthetic accounts" })
 )

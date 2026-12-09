@@ -4,6 +4,7 @@ import { drizzle } from "drizzle-orm/d1"
 
 import { apikey } from "./Apikey.table.ts"
 import { authRelations, authTables } from "./Auth.relations.ts"
+import { deviceCode } from "./DeviceCode.table.ts"
 import { jwks } from "./Jwks.table.ts"
 import { oauthAccessToken } from "./OauthAccessToken.table.ts"
 import { oauthClient } from "./OauthClient.table.ts"
@@ -12,6 +13,7 @@ import { oauthClientResource } from "./OauthClientResource.table.ts"
 import { oauthConsent } from "./OauthConsent.table.ts"
 import { oauthRefreshToken } from "./OauthRefreshToken.table.ts"
 import { oauthResource } from "./OauthResource.table.ts"
+import { subscription } from "./Subscription.table.ts"
 
 /**
  * Better Auth looks tables up by model name and D1 executes each write without a transaction.
@@ -31,7 +33,9 @@ export const authAdapterOptions = {
     oauthAccessToken,
     oauthConsent,
     oauthClientAssertion,
-    apikey
+    apikey,
+    subscription,
+    deviceCode
   },
   transaction: false
 } as const

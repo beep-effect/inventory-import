@@ -20,6 +20,7 @@ import { loopbackIssuer } from "@beep/better-auth/BetterAuth"
 
 import type { AuthPluginDeclaration } from "./AuthComposition.config.ts"
 import { PluginStores } from "./AuthComposition.config.ts"
+import { deviceGrantPlugins } from "./DeviceGrant.config.ts"
 import { mcpRegistration } from "./McpRegistration.config.ts"
 import { $I } from "./internal/identity.ts"
 
@@ -96,7 +97,7 @@ export const oauthAndMcp = (issuer: string): AuthPluginDeclaration => {
   return {
     id: "mcp",
     stores: PluginStores.Enum.Both,
-    plugins: [signing, provider, mcpRegistration],
-    disabledPaths: ["/token"]
+    plugins: [signing, provider, mcpRegistration, ...deviceGrantPlugins({ scope: itemsReadScope, resource })],
+    disabledPaths: ["/token", "/device/token"]
   }
 }

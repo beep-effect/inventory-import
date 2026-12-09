@@ -104,10 +104,15 @@ const repositorySecrets: ReadonlyArray<string> = [
 ]
 
 /**
- * Required pull request checks cover the build, the model proofs and the merge hold. The ruleset matches these
- * names exactly. Renaming a job requires updating the deployed ruleset as well.
+ * Required pull request checks cover the build, the model proofs, the merge hold and the similar-code review. The
+ * ruleset matches these names exactly. Renaming a job requires updating the deployed ruleset as well.
  */
-const requiredChecks = ["Check, test and build", "Proofs and search of the model", "Not held"] as const
+const requiredChecks = [
+  "Check, test and build",
+  "Proofs and search of the model",
+  "Not held",
+  "Fallow similar code review"
+] as const
 
 /** GitHub's id of the repository role "admin", the one actor that may bypass the release rules. */
 const adminRole = 5

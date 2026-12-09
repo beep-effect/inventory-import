@@ -14,7 +14,6 @@ import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils"
-import { jsonCollection } from "@beep/schema/Wire"
 
 import { $I } from "../../internal/identity.ts"
 import { ProfileJob } from "./CheckProfile.schema.ts"
@@ -87,6 +86,7 @@ export declare namespace CheckRun {
  */
 export class CheckRunsPage extends S.Opaque<CheckRunsPage, { readonly brand: unique symbol }>()(
   S.Struct({
+    total_count: S.Int.pipe(S.annotateKey({ description: "How many checks the commit has, over every page" })),
     check_runs: S.Array(CheckRun).pipe(S.annotateKey({ description: "The checks of this page" }))
   }).pipe($I.annotate("CheckRunsPage", { description: "A page of a commit's checks" }))
 ) {
@@ -95,8 +95,6 @@ export class CheckRunsPage extends S.Opaque<CheckRunsPage, { readonly brand: uni
       decodeEffect: S.decodeEffect(codec)
     }))
   )
-
-  static readonly Collection = jsonCollection(CheckRunsPage)
 }
 
 export declare namespace CheckRunsPage {
@@ -106,6 +104,7 @@ export declare namespace CheckRunsPage {
    * @category models
    */
   export interface Encoded {
+    readonly total_count: number
     readonly check_runs: ReadonlyArray<CheckRun.Encoded>
   }
 }

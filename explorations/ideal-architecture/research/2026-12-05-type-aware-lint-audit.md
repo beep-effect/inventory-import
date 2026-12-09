@@ -10,6 +10,7 @@ This is the audit that
 [type-aware lint is audited before CI runs it](../decisions/2026-12-05-type-aware-lint-is-audited-before-ci-runs-it.md)
 asks for. It counts what each rule finds. It decides nothing and changes no config. Benjamin's answers, one
 decision per rule, are the files of `../decisions/` dated 2026-12-06 and 2026-12-08 whose titles name the rule.
+The seven answered "on" became errors CI runs in [`goals/type-aware-lint`](../../../goals/type-aware-lint/SPEC.md).
 
 ## The run
 

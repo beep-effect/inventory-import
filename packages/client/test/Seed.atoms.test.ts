@@ -13,7 +13,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import { assertDefined, assertSome } from "@effect/vitest/utils"
+import { assertDefined, assertNone, assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
@@ -261,7 +261,7 @@ describe("an answer given while the read is being asked again", () => {
     "a look without asking: what is held, an answer given and not yet taken, or nothing, and no request",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* world({})
-      expect(O.isNone(t.rows.peek(t.registry))).toBe(true)
+      assertNone(t.rows.peek(t.registry))
       t.registry.set(t.rows, "the staged view")
       expect(t.rows.peek(t.registry)).toEqual(O.some("the staged view"))
       yield* pass("30 millis")
@@ -396,7 +396,7 @@ describe("a read let go after the screen left it", () => {
       expect(
         A.filter(A.fromIterable(t.registry.getNodes().keys()), (key) => Atom.isAtom(key) && !key.keepAlive)
       ).toEqual([])
-      expect(O.isNone(t.rows.peek(t.registry))).toBe(true)
+      assertNone(t.rows.peek(t.registry))
       expect(t.reads()).toBe(1)
     })
   )

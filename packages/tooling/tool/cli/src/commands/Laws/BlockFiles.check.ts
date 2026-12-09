@@ -95,7 +95,7 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Filter from "effect/Filter"
-import { dual, identity, pipe } from "effect/Function"
+import { dual, pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
@@ -672,7 +672,7 @@ const stemOf = (file: string): string => A.headNonEmpty(Str.split(".")(baseOf(fi
 const extensionOf = (file: string): string =>
   Str.match(/\.((m|c)?tsx?)$/)(file).pipe(
     O.flatMap((found) => A.get(found, 1)),
-    O.match({ onNone: () => "ts", onSome: identity })
+    O.getOrElse(() => "ts")
   )
 
 const has: {
@@ -684,7 +684,7 @@ const has: {
 const declarerOf = (kind: string): string =>
   R.get(blocks, kind).pipe(
     O.orElse(() => R.get(unplaced, kind)),
-    O.match({ onNone: () => kind, onSome: identity })
+    O.getOrElse(() => kind)
   )
 
 /** The ending a kind's file takes: its own, when the registry has one for it, or none (an event, a relation). */
@@ -710,9 +710,7 @@ const keptBy: {
 const nameOf: {
   (block: BlockAt): (file: string) => string
   (file: string, block: BlockAt): string
-} = dual(2, (file: string, block: BlockAt): string =>
-  O.match(block.name, { onNone: () => stemOf(file), onSome: identity })
-)
+} = dual(2, (file: string, block: BlockAt): string => O.getOrElse(block.name, () => stemOf(file)))
 
 /**
  * The stem of the file a block moves to: its tag when its kind's file is named for one (an event's, a command's), and
@@ -1432,14 +1430,12 @@ const inModel: {
           onSome: (word) =>
             `rename the file to ${R.has(roles, word) ? stemFor(file, block) : stemOf(file)}.${word}.${extension}`,
           onNone: () =>
-            O.match(besideInModel(file, block, blocks, pkg), {
-              onSome: identity,
-              onNone: () =>
-                O.match(homeOf(block.kind), {
-                  onSome: (word) => `move it to ${placeFor(file, stemFor(file, block), word, extension)}`,
-                  onNone: () => "move it out"
-                })
-            })
+            O.getOrElse(besideInModel(file, block, blocks, pkg), () =>
+              O.match(homeOf(block.kind), {
+                onSome: (word) => `move it to ${placeFor(file, stemFor(file, block), word, extension)}`,
+                onNone: () => "move it out"
+              })
+            )
         })
       })
     })

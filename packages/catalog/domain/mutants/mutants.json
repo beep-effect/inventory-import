@@ -1880,38 +1880,38 @@
       "target": "DecideRow",
       "kind": "Check",
       "file": "src/Review/commands/DecideRow.command.ts",
-      "anchors": ["Effect.fn(\"Deciding.decide\")", "// No group covers the row"],
-      "old": "        if (RowState.onItsMatching(row.state) === RowState.onItsMatching(cmd)) return []\n",
-      "new": "",
+      "anchors": ["const uncoveredAct = Effect.fnUntraced"],
+      "old": "    return RowState.onItsMatching(row) === RowState.onItsMatching(cmd)\n",
+      "new": "    return false\n",
       "proof": "test/Deciding.prove.test.ts",
       "expect": "Rule",
       "trialRules": ["Violated AnActThatChangesNothingLeavesTheImport", "Violated AnActThatChangesNothingLeavesTheRow"],
       "trialStories": [
         "Review: a save that leaves the row as it is records nothing, seen or not: the answer says no change"
       ],
-      "until": "    const change = life.state.changes + 1"
+      "until": "\n})\n"
     },
     {
       "key": "row-same-untouched",
       "target": "DecideRow",
       "kind": "Check",
       "file": "src/Review/commands/DecideRow.command.ts",
-      "anchors": ["Effect.fn(\"Deciding.decide\")", "// No group covers the row"],
-      "old": "        if (cmd.flags === RowState.NO_DECISION) return []\n",
-      "new": "",
+      "anchors": ["const uncoveredAct = Effect.fnUntraced"],
+      "old": "  return cmd.flags === RowState.NO_DECISION",
+      "new": "  return false",
       "proof": "test/Deciding.prove.test.ts",
       "expect": "Rule",
       "trialRules": ["Violated AnActThatChangesNothingLeavesTheImport"],
       "trialStories": [],
-      "until": "    const change = life.state.changes + 1"
+      "until": "\n})\n"
     },
     {
       "key": "row-same-unseen",
       "target": "DecideRow",
       "kind": "Check",
       "file": "src/Review/commands/DecideRow.command.ts",
-      "anchors": ["Effect.fn(\"Deciding.decide\")", "// No group covers the row"],
-      "old": "          if (\n            RowState.onItsMatching(row.state) === RowState.onItsMatching(cmd) &&\n            row.state.change > life.state.lastGroup\n          )\n            return []\n",
+      "anchors": ["const uncoveredBehind = Effect.fnUntraced"],
+      "old": "  if (RowState.onItsMatching(row) === RowState.onItsMatching(cmd) && row.change > life.state.lastGroup) return true\n",
       "new": "",
       "proof": "test/Deciding.prove.test.ts",
       "expect": "Story",
@@ -1919,31 +1919,31 @@
       "trialStories": [
         "Review: a save that leaves the row as it is records nothing, seen or not: the answer says no change"
       ],
-      "until": "    const change = life.state.changes + 1"
+      "until": "\n})\n"
     },
     {
       "key": "row-same-behind",
       "target": "DecideRow",
       "kind": "Check",
       "file": "src/Review/commands/DecideRow.command.ts",
-      "anchors": ["Effect.fn(\"Deciding.decide\")", "// No group covers the row"],
-      "old": "          if (\n            RowState.onItsMatching(row.state) === RowState.onItsMatching(cmd) &&\n            row.state.change > life.state.lastGroup\n          )\n            return []\n",
-      "new": "          if (\n            RowState.onItsMatching(row.state) === RowState.onItsMatching(cmd) \n          )\n            return []\n",
+      "anchors": ["const uncoveredBehind = Effect.fnUntraced"],
+      "old": "  if (RowState.onItsMatching(row) === RowState.onItsMatching(cmd) && row.change > life.state.lastGroup) return true\n",
+      "new": "  if (RowState.onItsMatching(row) === RowState.onItsMatching(cmd)) return true\n",
       "proof": "test/Deciding.prove.test.ts",
       "expect": "Story",
       "trialRules": [],
       "trialStories": [
         "Group: a press that matches what the row holds is held when its screen is behind a group: Dana accepts row 14, Ana's group covers it, Dana types 8 and takes that back, and Carl, who has not received the undo, presses accept there"
       ],
-      "until": "    const change = life.state.changes + 1"
+      "until": "\n})\n"
     },
     {
       "key": "row-same-untouched-unseen",
       "target": "DecideRow",
       "kind": "Check",
       "file": "src/Review/commands/DecideRow.command.ts",
-      "anchors": ["Effect.fn(\"Deciding.decide\")", "// No group covers the row"],
-      "old": "          if (cmd.flags === RowState.NO_DECISION && life.state.lastGroup === 0) return []\n",
+      "anchors": ["const uncoveredAct = Effect.fnUntraced"],
+      "old": "    if (cmd.flags === RowState.NO_DECISION && life.state.lastGroup === 0) return true\n",
       "new": "",
       "proof": "test/Deciding.prove.test.ts",
       "expect": "Story",
@@ -1951,197 +1951,197 @@
       "trialStories": [
         "Review: a save that leaves the row as it is records nothing, seen or not: the answer says no change"
       ],
-      "until": "    const change = life.state.changes + 1"
+      "until": "\n})\n"
     },
     {
       "key": "row-same-untouched-behind",
       "target": "DecideRow",
       "kind": "Check",
       "file": "src/Review/commands/DecideRow.command.ts",
-      "anchors": ["Effect.fn(\"Deciding.decide\")", "// No group covers the row"],
-      "old": "          if (cmd.flags === RowState.NO_DECISION && life.state.lastGroup === 0) return []\n",
-      "new": "          if (cmd.flags === RowState.NO_DECISION ) return []\n",
+      "anchors": ["const uncoveredAct = Effect.fnUntraced"],
+      "old": "    if (cmd.flags === RowState.NO_DECISION && life.state.lastGroup === 0) return true\n",
+      "new": "    if (cmd.flags === RowState.NO_DECISION) return true\n",
       "proof": "test/Deciding.prove.test.ts",
       "expect": "Story",
       "trialRules": [],
       "trialStories": [
         "Group: the same on a row left with no decision: Ana's group covers row 14, Dana types 8 on it and takes that back, and Carl, who has not received the undo, clears the row"
       ],
-      "until": "    const change = life.state.changes + 1"
+      "until": "\n})\n"
     },
     {
       "key": "row-covered",
       "target": "DecideRow",
       "kind": "Check",
       "file": "src/Review/commands/DecideRow.command.ts",
-      "anchors": ["Effect.fn(\"Deciding.decide\")", "// A group in force covers the row"],
-      "old": "      if (cmd.asItReads) return []\n",
-      "new": "",
+      "anchors": ["const coveredAct = Effect.fnUntraced"],
+      "old": "  return cmd.asItReads",
+      "new": "  return false",
       "proof": "test/Deciding.prove.test.ts",
       "expect": "Rule",
       "trialRules": ["Violated AnActThatChangesNothingLeavesTheImport", "Violated AnActThatChangesNothingLeavesTheRow"],
       "trialStories": [],
-      "until": "    } else {\n      // No group covers the row"
+      "until": "\n})\n"
     },
     {
       "key": "row-covered-early",
       "target": "DecideRow",
       "kind": "Check",
       "file": "src/Review/commands/DecideRow.command.ts",
-      "anchors": ["Effect.fn(\"Deciding.decide\")", "// A group in force covers the row"],
-      "old": "      if (RowState.guards.Decided(row.state)) {\n",
-      "new": "      if (cmd.asItReads) return []\n      if (RowState.guards.Decided(row.state)) {\n",
+      "anchors": ["const coveredAct = Effect.fnUntraced"],
+      "old": "  if (RowState.guards.Decided(row)) {\n",
+      "new": "  if (cmd.asItReads) return true\n  if (RowState.guards.Decided(row)) {\n",
       "proof": "test/Deciding.prove.test.ts",
       "expect": "Story",
       "trialRules": [],
       "trialStories": [
         "Group: a press from a screen that is behind is held, not lost as no change: Ana's group leaves row 14 out, Dana types 8 on it, and Carl, who has not received her 8, presses leave out there"
       ],
-      "until": "    } else {\n      // No group covers the row"
+      "until": "\n})\n"
     },
     {
       "key": "row-covered-before-matching",
       "target": "DecideRow",
       "kind": "Check",
       "file": "src/Review/commands/DecideRow.command.ts",
-      "anchors": ["Effect.fn(\"Deciding.decide\")", "// A group in force covers the row"],
-      "old": "      if (cmd.madeOn !== life.state.matching) return yield* MatchedSince.make({ matching: life.state.matching })\n      if (cmd.asItReads) return []\n",
-      "new": "      if (cmd.asItReads) return []\n      if (cmd.madeOn !== life.state.matching) return yield* MatchedSince.make({ matching: life.state.matching })\n",
+      "anchors": ["const coveredAct = Effect.fnUntraced"],
+      "old": "  if (cmd.madeOn !== life.state.matching) return yield* MatchedSince.make({ matching: life.state.matching })\n  return cmd.asItReads",
+      "new": "  if (cmd.asItReads) return true\n  if (cmd.madeOn !== life.state.matching) return yield* MatchedSince.make({ matching: life.state.matching })\n  return false",
       "proof": "test/Deciding.prove.test.ts",
       "expect": "Story",
       "trialRules": [],
       "trialStories": [
         "Group: a covered press made on an older matching is held too: Ana's group leaves row 14 out, Dana matches a column, and Carl, who has not received the match, presses leave out there"
       ],
-      "until": "    } else {\n      // No group covers the row"
+      "until": "\n})\n"
     },
     {
       "key": "row-saw",
       "target": "DecideRow",
       "kind": "Check",
       "file": "src/Review/commands/DecideRow.command.ts",
-      "anchors": ["Effect.fn(\"Deciding.decide\")", "// No group covers the row"],
-      "old": "          return yield* DecidedSince.make({ by: row.state.by, change: row.state.change })\n",
-      "new": "",
+      "anchors": ["const uncoveredBehind = Effect.fnUntraced"],
+      "old": "  return yield* DecidedSince.make({ by: row.by, change: row.change })",
+      "new": "  return RowState.onItsMatching(row) === RowState.onItsMatching(cmd)",
       "proof": "test/Deciding.prove.test.ts",
       "expect": "Rule",
       "trialRules": ["Violated ADecisionIsReplacedOnlyByAnActThatSawIt"],
       "trialStories": [
         "Review: when someone else decided the row first, the act is refused with whose decision is there"
       ],
-      "until": "    const change = life.state.changes + 1"
+      "until": "\n})\n"
     },
     {
       "key": "row-saw-covered",
       "target": "DecideRow",
       "kind": "Check",
       "file": "src/Review/commands/DecideRow.command.ts",
-      "anchors": ["Effect.fn(\"Deciding.decide\")", "// A group in force covers the row"],
-      "old": "          return yield* DecidedSince.make({ by: row.state.by, change: row.state.change })\n",
-      "new": "",
+      "anchors": ["const coveredBehind = Effect.fnUntraced"],
+      "old": "  return yield* DecidedSince.make({ by: row.by, change: row.change })",
+      "new": "  if (cmd.madeOn !== act.life.state.matching) return yield* MatchedSince.make({ matching: act.life.state.matching })\n  return cmd.asItReads",
       "proof": "test/Deciding.prove.test.ts",
       "expect": "Rule",
       "trialRules": ["Violated ADecisionIsReplacedOnlyByAnActThatSawIt"],
       "trialStories": [],
-      "until": "    } else {\n      // No group covers the row"
+      "until": "\n})\n"
     },
     {
       "key": "row-nolonger",
       "target": "DecideRow",
       "kind": "Check",
       "file": "src/Review/commands/DecideRow.command.ts",
-      "anchors": ["Effect.fn(\"Deciding.decide\")", "// No group covers the row"],
-      "old": "          return yield* NoLongerThere.make({})\n",
-      "new": "",
+      "anchors": ["const uncoveredAct = Effect.fnUntraced"],
+      "old": "    return yield* NoLongerThere.make({})\n",
+      "new": "    return cmd.flags === RowState.NO_DECISION\n",
       "proof": "test/Deciding.prove.test.ts",
       "expect": "Rule",
       "trialRules": ["Violated ADecisionIsReplacedOnlyByAnActThatSawIt"],
       "trialStories": [
         "Review: a decision its sender saw that was taken back since is no longer there, and the act is refused"
       ],
-      "until": "    const change = life.state.changes + 1"
+      "until": "\n})\n"
     },
     {
       "key": "row-nolonger-covered",
       "target": "DecideRow",
       "kind": "Check",
       "file": "src/Review/commands/DecideRow.command.ts",
-      "anchors": ["Effect.fn(\"Deciding.decide\")", "// A group in force covers the row"],
-      "old": "      } else if (cmd.saw !== 0) {\n        return yield* NoLongerThere.make({})\n      }\n",
-      "new": "      } \n",
+      "anchors": ["const coveredAct = Effect.fnUntraced"],
+      "old": "  } else if (cmd.saw !== 0) {\n    return yield* NoLongerThere.make({})\n  }\n",
+      "new": "  }\n",
       "proof": "test/Deciding.prove.test.ts",
       "expect": "Rule",
       "trialRules": ["Violated ADecisionIsReplacedOnlyByAnActThatSawIt"],
       "trialStories": [],
-      "until": "    } else {\n      // No group covers the row"
+      "until": "\n})\n"
     },
     {
       "key": "row-madeon",
       "target": "DecideRow",
       "kind": "Check",
       "file": "src/Review/commands/DecideRow.command.ts",
-      "anchors": ["Effect.fn(\"Deciding.decide\")", "// No group covers the row"],
-      "old": "      if (cmd.madeOn !== life.state.matching) {\n        // The same press sent again after a match landed: the row holds this very act already (this step, from\n        // this person, with this text on the matching it was made on). It is answered as the first time, with\n        // nothing new, not told it was made on an older matching.\n        if (\n          RowState.guards.Decided(row.state) &&\n          row.state.step === cmd.step &&\n          row.state.by === actor.memberId &&\n          RowState.onItsMatching(row.state) === RowState.onItsMatching(cmd)\n        ) {\n          return []\n        }\n        return yield* MatchedSince.make({ matching: life.state.matching })\n      }\n",
+      "anchors": ["const uncoveredAct = Effect.fnUntraced"],
+      "old": "  if (cmd.madeOn !== life.state.matching) return yield* olderMatching(act)\n",
       "new": "",
       "proof": "test/Deciding.prove.test.ts",
       "expect": "Rule",
       "trialRules": ["Violated AnActIsMadeOnTheMatchingNow"],
       "trialStories": ["Review: an act made on an older matching is refused, whatever it decides"],
-      "until": "    const change = life.state.changes + 1"
+      "until": "\n})\n"
     },
     {
       "key": "row-madeon-covered",
       "target": "DecideRow",
       "kind": "Check",
       "file": "src/Review/commands/DecideRow.command.ts",
-      "anchors": ["Effect.fn(\"Deciding.decide\")", "// A group in force covers the row"],
-      "old": "      if (cmd.madeOn !== life.state.matching) return yield* MatchedSince.make({ matching: life.state.matching })\n",
+      "anchors": ["const coveredAct = Effect.fnUntraced"],
+      "old": "  if (cmd.madeOn !== life.state.matching) return yield* MatchedSince.make({ matching: life.state.matching })\n",
       "new": "",
       "proof": "test/Deciding.prove.test.ts",
       "expect": "Rule",
       "trialRules": ["Violated AnActIsMadeOnTheMatchingNow"],
       "trialStories": [],
-      "until": "    } else {\n      // No group covers the row"
+      "until": "\n})\n"
     },
     {
       "key": "row-same-matching",
       "target": "DecideRow",
       "kind": "Check",
       "file": "src/Review/commands/DecideRow.command.ts",
-      "anchors": ["Effect.fn(\"Deciding.decide\")", "// No group covers the row"],
-      "old": "        if (RowState.onItsMatching(row.state) === RowState.onItsMatching(cmd)) return []\n",
-      "new": "        if (row.state.flags === cmd.flags) return []\n",
+      "anchors": ["const uncoveredAct = Effect.fnUntraced"],
+      "old": "    return RowState.onItsMatching(row) === RowState.onItsMatching(cmd)\n",
+      "new": "    return row.flags === cmd.flags\n",
       "proof": "test/Deciding.prove.test.ts",
       "expect": "Story",
       "trialRules": [],
       "trialStories": [
         "Review: the same decision made again on a newer matching is a change, and made on the older one it is refused: Ana keeps row 12, Dana matches a column, and Ana keeps it again"
       ],
-      "until": "    const change = life.state.changes + 1"
+      "until": "\n})\n"
     },
     {
       "key": "row-same-unseen-matching",
       "target": "DecideRow",
       "kind": "Check",
       "file": "src/Review/commands/DecideRow.command.ts",
-      "anchors": ["Effect.fn(\"Deciding.decide\")", "// No group covers the row"],
-      "old": "          if (\n            RowState.onItsMatching(row.state) === RowState.onItsMatching(cmd) &&\n            row.state.change > life.state.lastGroup\n          )\n            return []\n",
-      "new": "          if (\n            row.state.flags === cmd.flags &&\n            row.state.change > life.state.lastGroup\n          )\n            return []\n",
+      "anchors": ["const uncoveredBehind = Effect.fnUntraced"],
+      "old": "RowState.onItsMatching(row) === RowState.onItsMatching(cmd) && row.change",
+      "new": "row.flags === cmd.flags && row.change",
       "proof": "test/Deciding.prove.test.ts",
       "expect": "Story",
       "trialRules": [],
       "trialStories": [
         "Review: the same decision made again on a newer matching is a change, and made on the older one it is refused: Ana keeps row 12, Dana matches a column, and Ana keeps it again"
       ],
-      "until": "    const change = life.state.changes + 1"
+      "until": "\n})\n"
     },
     {
       "key": "row-putback",
       "target": "DecideRow",
       "kind": "Check",
       "file": "src/Review/commands/DecideRow.command.ts",
-      "anchors": ["Effect.fn(\"Deciding.decide\")", "// No group covers the row"],
-      "old": "          if (cmd.saw > row.state.change) {\n            return yield* PutBackSince.make({ by: row.state.by, change: row.state.change })\n          }\n",
+      "anchors": ["const uncoveredBehind = Effect.fnUntraced"],
+      "old": "  if (cmd.saw > row.change) {\n    return yield* PutBackSince.make({ by: row.by, change: row.change })\n  }\n",
       "new": "",
       "proof": "test/Deciding.prove.test.ts",
       "expect": "Story",
@@ -2150,15 +2150,15 @@
         "Group: a press that matches what the row holds is held when its screen is behind a group: Dana accepts row 14, Ana's group covers it, Dana types 8 and takes that back, and Carl, who has not received the undo, presses accept there",
         "Review: when the decision its sender saw was taken back and an older one is there again, the refusal says so: Ana leaves row 12 out, Dana keeps it and takes that back, and the admin, who has not received the undo, types a name"
       ],
-      "until": "    const change = life.state.changes + 1"
+      "until": "\n})\n"
     },
     {
       "key": "row-putback-covered",
       "target": "DecideRow",
       "kind": "Check",
       "file": "src/Review/commands/DecideRow.command.ts",
-      "anchors": ["Effect.fn(\"Deciding.decide\")", "// A group in force covers the row"],
-      "old": "          if (cmd.saw > row.state.change) {\n            return yield* PutBackSince.make({ by: row.state.by, change: row.state.change })\n          }\n",
+      "anchors": ["const coveredBehind = Effect.fnUntraced"],
+      "old": "  if (cmd.saw > row.change) {\n    return yield* PutBackSince.make({ by: row.by, change: row.change })\n  }\n",
       "new": "",
       "proof": "test/Deciding.prove.test.ts",
       "expect": "Story",
@@ -2166,15 +2166,15 @@
       "trialStories": [
         "Group: a press that matches what the row holds is held when its screen is behind a group: Dana accepts row 14, Ana's group covers it, Dana types 8 and takes that back, and Carl, who has not received the undo, presses accept there"
       ],
-      "until": "    } else {\n      // No group covers the row"
+      "until": "\n})\n"
     },
     {
       "key": "row-resend-covered",
       "target": "DecideRow",
       "kind": "Check",
       "file": "src/Review/commands/DecideRow.command.ts",
-      "anchors": ["Effect.fn(\"Deciding.decide\")", "// A group in force covers the row"],
-      "old": "          if (row.state.step === cmd.step && row.state.by === actor.memberId && row.state.flags === cmd.flags) {\n            return []\n          }\n",
+      "anchors": ["const coveredBehind = Effect.fnUntraced"],
+      "old": "  if (row.step === cmd.step && row.by === actor.memberId && row.flags === cmd.flags) {\n    return true\n  }\n",
       "new": "",
       "proof": "test/Deciding.prove.test.ts",
       "expect": "Story",
@@ -2182,97 +2182,103 @@
       "trialStories": [
         "Group: a covered press sent twice is written once and answered the same: Ana's group leaves row 14 out, Dana types 8 on it, and her screen sends the press again"
       ],
-      "until": "    } else {\n      // No group covers the row"
+      "until": "\n})\n"
     },
     {
       "key": "row-resend-covered-step",
       "target": "DecideRow",
       "kind": "Check",
       "file": "src/Review/commands/DecideRow.command.ts",
-      "anchors": ["Effect.fn(\"Deciding.decide\")"],
-      "old": "if (row.state.step === cmd.step && row.state.by === actor.memberId && row.state.flags === cmd.flags) {",
-      "new": "if (row.state.by === actor.memberId && row.state.flags === cmd.flags) {",
+      "anchors": ["const coveredBehind = Effect.fnUntraced"],
+      "old": "if (row.step === cmd.step && row.by === actor.memberId && row.flags === cmd.flags) {",
+      "new": "if (row.by === actor.memberId && row.flags === cmd.flags) {",
       "proof": "test/Deciding.prove.test.ts",
       "expect": "Story",
       "trialRules": [],
       "trialStories": [
         "Group: a covered press sent twice is written once and answered the same: Ana's group leaves row 14 out, Dana types 8 on it, and her screen sends the press again"
-      ]
+      ],
+      "until": "\n})\n"
     },
     {
       "key": "row-resend-covered-by",
       "target": "DecideRow",
       "kind": "Check",
       "file": "src/Review/commands/DecideRow.command.ts",
-      "anchors": ["Effect.fn(\"Deciding.decide\")"],
-      "old": "if (row.state.step === cmd.step && row.state.by === actor.memberId && row.state.flags === cmd.flags) {",
-      "new": "if (row.state.step === cmd.step && row.state.flags === cmd.flags) {",
+      "anchors": ["const coveredBehind = Effect.fnUntraced"],
+      "old": "if (row.step === cmd.step && row.by === actor.memberId && row.flags === cmd.flags) {",
+      "new": "if (row.step === cmd.step && row.flags === cmd.flags) {",
       "proof": "test/Deciding.prove.test.ts",
       "expect": "Story",
       "trialRules": [],
       "trialStories": [
         "Group: a covered press sent twice is written once and answered the same: Ana's group leaves row 14 out, Dana types 8 on it, and her screen sends the press again"
-      ]
+      ],
+      "until": "\n})\n"
     },
     {
       "key": "row-resend-covered-text",
       "target": "DecideRow",
       "kind": "Check",
       "file": "src/Review/commands/DecideRow.command.ts",
-      "anchors": ["Effect.fn(\"Deciding.decide\")"],
-      "old": "if (row.state.step === cmd.step && row.state.by === actor.memberId && row.state.flags === cmd.flags) {",
-      "new": "if (row.state.step === cmd.step && row.state.by === actor.memberId ) {",
+      "anchors": ["const coveredBehind = Effect.fnUntraced"],
+      "old": "if (row.step === cmd.step && row.by === actor.memberId && row.flags === cmd.flags) {",
+      "new": "if (row.step === cmd.step && row.by === actor.memberId) {",
       "proof": "test/Deciding.prove.test.ts",
       "expect": "Story",
       "trialRules": [],
       "trialStories": [
         "Group: a covered press sent twice is written once and answered the same: Ana's group leaves row 14 out, Dana types 8 on it, and her screen sends the press again"
-      ]
+      ],
+      "until": "\n})\n"
     },
     {
       "key": "row-resend-matched",
       "target": "DecideRow",
       "kind": "Check",
       "file": "src/Review/commands/DecideRow.command.ts",
-      "anchors": ["Effect.fn(\"Deciding.decide\")"],
-      "old": "        // The same press sent again after a match landed: the row holds this very act already (this step, from\n        // this person, with this text on the matching it was made on). It is answered as the first time, with\n        // nothing new, not told it was made on an older matching.\n        if (\n          RowState.guards.Decided(row.state) &&\n          row.state.step === cmd.step &&\n          row.state.by === actor.memberId &&\n          RowState.onItsMatching(row.state) === RowState.onItsMatching(cmd)\n        ) {\n          return []\n        }\n",
+      "anchors": ["const olderMatching = Effect.fnUntraced"],
+      "old": "  if (\n    RowState.guards.Decided(row) &&\n    row.step === cmd.step &&\n    row.by === actor.memberId &&\n    RowState.onItsMatching(row) === RowState.onItsMatching(cmd)\n  ) {\n    return true\n  }\n",
       "new": "",
       "proof": "test/Deciding.prove.test.ts",
       "expect": "Story",
       "trialRules": [],
       "trialStories": [
         "Review: a press sent twice with a match landing between is answered as the first time: Dana keeps row 12, the admin matches a column, and her screen sends the keep again"
-      ]
+      ],
+      "until": "\n})\n"
     },
     {
       "key": "row-resend-matched-step",
       "target": "DecideRow",
       "kind": "Check",
       "file": "src/Review/commands/DecideRow.command.ts",
-      "anchors": ["Effect.fn(\"Deciding.decide\")"],
-      "old": "          row.state.step === cmd.step &&\n          row.state.by === actor.memberId &&\n          RowState.onItsMatching",
-      "new": "          row.state.by === actor.memberId &&\n          RowState.onItsMatching",
+      "anchors": ["const olderMatching = Effect.fnUntraced"],
+      "old": "    row.step === cmd.step &&\n    row.by === actor.memberId &&\n",
+      "new": "    row.by === actor.memberId &&\n",
       "proof": "test/Deciding.prove.test.ts",
       "expect": "Story",
       "trialRules": [],
       "trialStories": [
         "Review: a press sent twice with a match landing between is answered as the first time: Dana keeps row 12, the admin matches a column, and her screen sends the keep again"
-      ]
+      ],
+      "until": "\n})\n"
     },
     {
       "key": "row-resend-matched-by",
       "target": "DecideRow",
       "kind": "Check",
       "file": "src/Review/commands/DecideRow.command.ts",
-      "anchors": ["Effect.fn(\"Deciding.decide\")"],
-      "old": "          row.state.step === cmd.step &&\n          row.state.by === actor.memberId &&\n          RowState.onItsMatching",
-      "new": "          row.state.step === cmd.step &&\n          \n          RowState.onItsMatching",
+      "anchors": ["const olderMatching = Effect.fnUntraced"],
+      "old": "    row.step === cmd.step &&\n    row.by === actor.memberId &&\n",
+      "new": "    row.step === cmd.step &&\n",
       "proof": "test/Deciding.prove.test.ts",
       "expect": "Story",
       "trialRules": [],
       "trialStories": [
         "Review: a press sent twice with a match landing between is answered as the first time: Dana keeps row 12, the admin matches a column, and her screen sends the keep again"
-      ]
+      ],
+      "until": "\n})\n"
     },
     {
       "key": "row-resend-reopened",
@@ -2359,15 +2365,16 @@
       "target": "DecideRow",
       "kind": "Check",
       "file": "src/Review/commands/DecideRow.command.ts",
-      "anchors": ["Effect.fn(\"Deciding.decide\")"],
-      "old": "          row.state.by === actor.memberId &&\n          RowState.onItsMatching(row.state) === RowState.onItsMatching(cmd)\n        ) {",
-      "new": "          row.state.by === actor.memberId \n        ) {",
+      "anchors": ["const olderMatching = Effect.fnUntraced"],
+      "old": "    row.by === actor.memberId &&\n    RowState.onItsMatching(row) === RowState.onItsMatching(cmd)\n  ) {",
+      "new": "    row.by === actor.memberId\n  ) {",
       "proof": "test/Deciding.prove.test.ts",
       "expect": "Story",
       "trialRules": [],
       "trialStories": [
         "Review: a press sent twice with a match landing between is answered as the first time: Dana keeps row 12, the admin matches a column, and her screen sends the keep again"
-      ]
+      ],
+      "until": "\n})\n"
     },
     {
       "key": "row-undone",

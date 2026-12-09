@@ -9,7 +9,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import { assertNone, assertSome } from "@effect/vitest/utils"
+import { assertFalse, assertNone, assertSome, assertTrue } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -108,7 +108,7 @@ describe("every schema generates only valid values", () => {
       name,
       [Arbitrary.schema(schema)],
       ([value]) => {
-        expect(S.is(schema)(value)).toBe(true)
+        assertTrue(S.is(schema)(value))
       },
       runs
     )
@@ -459,7 +459,7 @@ describe("the table assistant request", () => {
 
   it("leaves the table's between operator out of the assistant vocabulary", () => {
     expect(FilterOperator.is("isBetween")).toBe(true)
-    expect(S.is(ViewOperator)("isBetween")).toBe(false)
+    assertFalse(S.is(ViewOperator)("isBetween"))
   })
 })
 

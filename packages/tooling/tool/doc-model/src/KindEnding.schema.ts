@@ -85,7 +85,8 @@ export const KindEnding = LiteralKit([
   "hook",
   "browser",
   "check",
-  "task"
+  "task",
+  "fixture"
 ]).pipe(
   $I.annotate("KindEnding", {
     description: "An ending the registry of kinds knows, one for each of its records"

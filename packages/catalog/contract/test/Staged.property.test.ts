@@ -7,6 +7,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import type * as Brand from "effect/Brand"
@@ -277,7 +278,7 @@ describe("the start of an upload", () => {
       const pieces = Math.ceil(start.rowCount / chunkRows)
       expect(UploadStart.is({ ...start, chunkCount: pieces })).toBe(true)
       const lastSeq = UploadChunk.fields.seq
-      expect(S.is(lastSeq)(start.chunkCount - 1)).toBe(true)
+      assertTrue(S.is(lastSeq)(start.chunkCount - 1))
       expect(S.is(lastSeq)(start.chunkCount)).toBe(start.chunkCount < maxStagedRows)
     },
     runs

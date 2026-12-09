@@ -8,10 +8,10 @@
 
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { describe, expect, it, layer } from "@effect/vitest"
+import { assertNone } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
-import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Digest from "effect/crypto/Digest"
 
@@ -209,7 +209,7 @@ export default Atom.make(1)
 export { Atom }
 `)
     ).toEqual([])
-    expect(O.isNone(faultOf({ name: "Atom", maker: "Other" }))).toBe(true)
+    assertNone(faultOf({ name: "Atom", maker: "Other" }))
   })
 
   it("gives the name to write: Atom dropped, Of or Scope added once", () => {
@@ -222,7 +222,7 @@ export { Atom }
     expect(faultOf({ name: "GridScopeAtom", maker: "Scoped" })).toEqual(
       expect.objectContaining({ value: { fault: "Scoped", instead: "GridScope" } })
     )
-    expect(O.isNone(faultOf({ name: "lockOf", maker: "Other" }))).toBe(true)
+    assertNone(faultOf({ name: "lockOf", maker: "Other" }))
   })
 
   it("reads an atoms file by its ending", () => {

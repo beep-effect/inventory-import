@@ -124,6 +124,10 @@ jobs:
           retention-days: 7
       - name: Verify the hosted password and email-code routes require a challenge
         run: bun run --silent beep app auth trial-challenge
+      - name: Prepare the synthetic roster and the Prairie directory binding
+        run: bun run --silent beep app auth trial --prepare
+      - name: Run the directory lifecycle and read the roster back (step 14)
+        run: bun run --silent beep app auth trial-directory
 
   remove-widget:
     name: Remove the dedicated stage and verify its resource IDs

@@ -27,6 +27,12 @@ export const modelRuntimeSource = "apps/model/src/ModelRuntime.host.ts"
 /** The wait a deploy of the model's Worker allows its new views, which each deploy job must outlast. */
 export const backfillWaitSource = "apps/model/src/BackfillWait.data.ts"
 
+/** The files the waits law excepts, each "waits on a real browser": the waits test counts their places. */
+export const exceptedWaitSources = [
+  "packages/tooling/tool/app-map/test/SignInBrowser.slow.test.ts",
+  "packages/tooling/tool/app-map/test/fixtures/WallClock.fixture.ts"
+] as const
+
 /** The workflows GitHub runs, which the deploy test reads by name. */
 export const workflowsFolder = ".github/workflows"
 
@@ -82,6 +88,8 @@ export const rootSources = [
   { path: modelWorkerSource, folder: false },
   { path: modelRuntimeSource, folder: false },
   { path: backfillWaitSource, folder: false },
+  { path: exceptedWaitSources[0], folder: false },
+  { path: exceptedWaitSources[1], folder: false },
   { path: pageHeaderSource, folder: false },
   { path: addPersonSource, folder: false },
   { path: reviewPropsSource, folder: false },

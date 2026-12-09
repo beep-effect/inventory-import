@@ -9,6 +9,7 @@
 
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { describe, expect, it, layer } from "@effect/vitest"
+import { assertNone } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
@@ -317,7 +318,7 @@ layer(here)("laws atom-builds, this repository's files", (it) => {
       ]) {
         const said = yield* read(path)
         expect(foundIn(said)).toEqual([])
-        expect(O.isNone(stoppedIn(said))).toBe(true)
+        assertNone(stoppedIn(said))
       }
     })
   )

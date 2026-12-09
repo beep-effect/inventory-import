@@ -22,24 +22,21 @@ import type { Pool } from "pg"
 
 import type { BetterAuthShape, ResolvedAuth } from "@beep/better-auth/BetterAuth"
 import { BetterAuth } from "@beep/better-auth/BetterAuth"
-import { BetterAuthSettings } from "@beep/better-auth/BetterAuthConfig"
 import { BetterAuthError, BetterAuthOperation } from "@beep/better-auth/BetterAuthError"
 import type { AuthSession } from "@beep/better-auth/BetterAuthSession"
 import { D1 } from "@beep/d1/D1"
 
 import type { SignInCodeDeliveryShape } from "@inventory/access-domain/Session/SignInCodeDelivery.port"
-import { UsernameDirectory } from "@inventory/access-domain/Username/UsernameDirectory.port"
 
 import { AccessAdaptersD1 } from "./Access.host.ts"
-import { accountRecovery, namedOperators } from "./AccountRecovery.config.ts"
-import { authSettings } from "./Auth.config.ts"
+import { accountRecovery } from "./AccountRecovery.config.ts"
 import type { AuthPluginDeclaration } from "./AuthComposition.config.ts"
 import { AuthStore, composeAuth } from "./AuthComposition.config.ts"
 import { authOptions } from "./AuthOptions.config.ts"
 import { authPlugins } from "./AuthPlugins.config.ts"
 import { applyDirectoryIntent, directoryPlugins } from "./DirectoryHandoff.adapter.ts"
-import { configuredProviders, googleOneTap } from "./SocialSignIn.config.ts"
 import { directoryAdapterOptions, trialBrowserDatabase, trialDatabase } from "./TrialPostgres.config.ts"
+import { authStartup } from "./internal/authStartup.ts"
 
 /** Browser operations used by the existing-account trial. Access owns the product roster. */
 const browserPaths = HashSet.fromIterable([
@@ -112,13 +109,7 @@ export const trialSignIn = (input: {
     BetterAuth,
     Effect.gen(function* () {
       const logContext = yield* Effect.context()
-      const registry = yield* Effect.serviceOption(UsernameDirectory)
-      const operators = yield* namedOperators
-      const settings = yield* authSettings({ production: input.production })
-      const providers = configuredProviders(settings)
-      const keys = BetterAuthSettings.make({
-        secret: settings.secret,
-        publicUrl: settings.publicUrl,
+      const { settings, operators, providers, usernames, oneTap, billing, dub, keys } = yield* authStartup({
         production: input.production
       })
       const authority = Layer.merge(AccessAdaptersD1, SecureRandom.layerWebCrypto).pipe(
@@ -151,11 +142,13 @@ export const trialSignIn = (input: {
               operators,
               passkeySite: O.filter(settings.publicUrl, (site: URL) => !directory && site.protocol === "https:"),
               challenge: directory ? O.none() : input.challenge,
-              usernames: directory ? O.none() : O.map(registry, ({ client }) => client),
+              usernames: directory ? O.none() : usernames,
               signInCodes: directory ? O.none() : input.delivery,
               directory: directory ? input.credential.pipe(directoryPlugins, O.some) : O.none(),
               issuer: resolved.issuer,
-              oneTap: googleOneTap(providers.google)
+              oneTap,
+              billing,
+              dub
             })
           })
         })

@@ -55,6 +55,13 @@ The packaged Chrome wrapper also reads this profile's `chrome-flags.conf`. It ke
 headless in older checkouts. The service uses the vendor executable on its own X server so a page can use that
 display's clipboard.
 
+### App-map browsers on this display
+
+`bun run beep map capture` and `bun run beep map record` open a headed browser only on the hidden X display that
+`APP_MAP_HIDDEN_DISPLAY` names, and refuse to launch without it. Start the display service and run them with
+`APP_MAP_HIDDEN_DISPLAY=:97`. Only `map capture --sign-in-on-screen` puts its sign-in browser on the person's own
+screen, for Benjamin to sign in himself; the recording browser stays hidden.
+
 ### Reuse the profile for one masked capture
 
 Use `bun run beep secrets paste --reuse-agent-profile --source https://example.com/ --vault Agent --title "Service token"`

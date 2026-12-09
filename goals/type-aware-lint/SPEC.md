@@ -2,7 +2,7 @@
 type: Goal
 title: "type-aware-lint"
 description: The seven oxlint rules Benjamin answered "on" after the type-aware lint audit become errors CI runs, each with every site it flags fixed; the three that read types run as a typed law, the four that do not in the lint CI already runs.
-status: active
+status: done
 from: explorations/ideal-architecture
 ---
 
@@ -84,17 +84,24 @@ The untyped four add nothing: they run in the lint CI already runs.
 
 ## Acceptance
 
-- [ ] Step 1's count of the seven rules on `main`, with the commit, is in this goal's `history/`.
-- [ ] The untyped four are `"error"` in all six configs (`no-unused-vars` with `_` allowed), and CI's lint passes on
-      `main`. A throwaway commit that adds one site of each fails CI's lint on all four, its run linked in history.
-- [ ] `bun run beep laws <name>` holds the typed three and runs in `bun run check` and in CI's root laws job. It
-      passes on `main` and fails a fixture of each rule in the CLI's tests.
-- [ ] The law refuses an `oxlint-disable` comment naming any of the three, and a profile that turns one off.
-- [ ] `Shapes.test.ts` is the one file the law leaves out, by name, and the law's passing line says so.
-- [ ] `ReasonMachine.test.ts` pins the stop reason's own text, not `"[object Object]"`.
-- [ ] The law's uncached time and peak memory on a CI runner are in history, against the estimate above.
-- [ ] `docs/laws.md` names the law and the four untyped rules, and the audit report links this goal.
-- [ ] `bun run beep goals done type-aware-lint` prints `goals/type-aware-lint: complete`.
+- [x] Step 1's count of the seven rules on `main`, with the commit, is in this goal's `history/`:
+      [count on main](history/2026-12-09-count-on-main.md).
+- [x] The untyped four are `"error"` in all six configs (`no-unused-vars` with `_` allowed), and CI's lint passes on
+      `main`. A throwaway commit that adds one site of each fails CI's lint on all four, its run linked in history:
+      [CI proof](history/2026-12-09-ci-proof-and-cost.md#the-untyped-four-fail-cis-lint).
+- [x] `bun run beep laws <name>` holds the typed three and runs in `bun run check` and in CI's root laws job. It
+      passes on `main` and fails a fixture of each rule in the CLI's tests:
+      `laws typed-lint`, [typed law](history/2026-12-09-typed-law.md), [two more rules](history/2026-12-09-typed-law-more.md).
+- [x] The law refuses an `oxlint-disable` comment naming any of the three, and a profile that turns one off.
+- [x] `Shapes.test.ts` is the one file the law leaves out, by name, and the law's passing line says so.
+- [x] `ReasonMachine.test.ts` pins the stop reason's own text, not `"[object Object]"`.
+- [x] The law's uncached time and peak memory on a CI runner are in history, against the estimate above:
+      58.2 s uncached on a runner. The peak memory was measured on tbk-worker, not on a runner: 1.6 to 1.8 GB against
+      the 1.7 GB estimate, since CI records memory per job only (13.6 GiB across 54 processes)
+      ([cost](history/2026-12-09-ci-proof-and-cost.md#the-typed-laws-cost-on-a-ci-runner);
+      [accepted so](../../explorations/ideal-architecture/decisions/2026-12-09-the-typed-laws-memory-is-measured-on-tbk-worker.md)).
+- [x] `docs/laws.md` names the law and the four untyped rules, and the audit report links this goal.
+- [x] `bun run beep goals done type-aware-lint` prints `goals/type-aware-lint: complete`.
 
 ## Decisions
 
@@ -110,3 +117,4 @@ The untyped four add nothing: they run in the lint CI already runs.
 Answered as the packet was scoped:
 
 - [The three typed lint rules run as one law](../../explorations/ideal-architecture/decisions/2026-12-09-the-three-typed-lint-rules-run-as-one-law.md)
+- [The typed law's peak memory is measured on tbk-worker](../../explorations/ideal-architecture/decisions/2026-12-09-the-typed-laws-memory-is-measured-on-tbk-worker.md)

@@ -21,6 +21,7 @@ import {
   oauthResourceFields,
   organizationRoleFields,
   sessionFields,
+  subscriptionFields,
   teamFields,
   teamMemberFields
 } from "./internal/authColumns.ts"
@@ -49,7 +50,8 @@ export const user = pgTable("user", {
   role: text("role"),
   banned: boolean("banned").default(false),
   banReason: text("banReason"),
-  banExpires: timestamp("banExpires")
+  banExpires: timestamp("banExpires"),
+  stripeCustomerId: text("stripeCustomerId")
 })
 
 /**
@@ -208,9 +210,24 @@ export const organization = pgTable(
     logo: text("logo"),
     createdAt: timestamp("createdAt").notNull(),
     metadata: text("metadata"),
-    defaultLanguage: text("defaultLanguage", { enum: Shipped.literals })
+    defaultLanguage: text("defaultLanguage", { enum: Shipped.literals }),
+    stripeCustomerId: text("stripeCustomerId")
   },
   (table) => [uniqueIndex("organization_slug_uidx").on(table.slug)]
+)
+
+/**
+ * The organization's subscription, recorded from Stripe's webhook.
+ *
+ * @category constants
+ */
+export const subscription = pgTable(
+  "subscription",
+  subscriptionFields({
+    kinds: trialColumnKinds,
+    status: text("status").notNull().default("incomplete"),
+    cancelAtPeriodEnd: boolean("cancelAtPeriodEnd").notNull().default(false)
+  })
 )
 
 /**
@@ -653,6 +670,34 @@ export const oauthClientAssertion = pgTable("oauthClientAssertion", {
 })
 
 /**
+ * Better Auth model `deviceCode`. The OAuth device grant adds `oauthClientId` and `resources` beside the code, the
+ * user code and the poll clock.
+ *
+ * @category constants
+ */
+export const deviceCode = pgTable(
+  "deviceCode",
+  {
+    id: text("id").primaryKey(),
+    deviceCode: text("deviceCode").notNull(),
+    userCode: text("userCode").notNull(),
+    userId: text("userId"),
+    expiresAt: timestamp("expiresAt").notNull(),
+    status: text("status").notNull(),
+    lastPolledAt: timestamp("lastPolledAt"),
+    pollingInterval: integer("pollingInterval"),
+    clientId: text("clientId"),
+    scope: text("scope"),
+    oauthClientId: text("oauthClientId"),
+    resources: jsonb("resources")
+  },
+  (table) => [
+    uniqueIndex("deviceCode_deviceCode_uidx").on(table.deviceCode),
+    uniqueIndex("deviceCode_userCode_uidx").on(table.userCode)
+  ]
+)
+
+/**
  * Relations used by the pinned adapter for PostgreSQL authentication and directory records.
  *
  * @category constants
@@ -687,7 +732,8 @@ export const authRelations = defineRelationsPart(
     oauthRefreshToken,
     oauthAccessToken,
     oauthConsent,
-    oauthClientAssertion
+    oauthClientAssertion,
+    deviceCode
   },
   (r) => ({
     user: {

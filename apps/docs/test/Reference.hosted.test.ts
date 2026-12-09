@@ -25,6 +25,7 @@ import { chromium } from "playwright-core"
 import { preview } from "vite"
 
 import { DocModel } from "@beep/doc-model/DocModel.schema"
+import { findSystemChrome } from "@beep/system-chrome/SystemChrome"
 
 const root = fileURLToPath(new URL("..", import.meta.url))
 const dist = fileURLToPath(new URL("../dist", import.meta.url))
@@ -91,8 +92,14 @@ layer(NodeFileSystem.layer)("Built reference", (it) => {
             server.httpServer.close(() => resume(Effect.void))
           })
       )
+      // The installed Chrome where there is one (CHROME_PATH, or the system's places), as the data grid finds it;
+      // Playwright's own browser where there is none.
+      const installed = yield* findSystemChrome((file) => fs.exists(file).pipe(Effect.orElseSucceed(() => false))).pipe(
+        Effect.option
+      )
+      const launchOptions = O.match(installed, { onNone: () => ({}), onSome: (executablePath) => ({ executablePath }) })
       const browser = yield* Effect.acquireRelease(
-        Effect.promise(() => chromium.launch()),
+        Effect.promise(() => chromium.launch(launchOptions)),
         (browser) => Effect.promise(() => browser.close())
       )
       const address = yield* O.fromNullishOr(server.httpServer.address()).pipe(

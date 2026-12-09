@@ -11,7 +11,7 @@
   "packages/tooling/tool/cli/src/commands/Laws/Sweep.check.ts": 1,
   "packages/tooling/tool/cli/src/commands/Laws/ToolLaws.command.ts": 1,
   "packages/tooling/tool/cli/src/commands/Laws/Try.check.ts": 1,
-  "packages/tooling/tool/cli/src/commands/Laws/Waits.check.ts": 2,
+  "packages/tooling/tool/cli/src/commands/Laws/Waits.check.ts": 1,
   "packages/tooling/tool/cli/src/commands/Laws/internal/atomBuildsCode.ts": 2,
   "packages/tooling/tool/cli/src/commands/Laws/internal/atomNamesCode.ts": 1,
   "packages/tooling/tool/cli/src/commands/Laws/internal/collectionsCode.ts": 1,

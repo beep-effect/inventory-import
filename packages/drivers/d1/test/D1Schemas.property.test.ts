@@ -5,6 +5,7 @@
  */
 
 import { describe, expect, expectTypeOf, it } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
@@ -30,7 +31,7 @@ const generatesOnlyValid: {
     name,
     [Arbitrary.schema(schema)],
     ([value]) => {
-      expect(S.is(schema)(value)).toBe(true)
+      assertTrue(S.is(schema)(value))
     },
     runs
   )

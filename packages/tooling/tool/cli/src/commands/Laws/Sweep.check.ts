@@ -224,7 +224,7 @@ export const ledgersLowered = Effect.fn("Sweep.ledgersLowered")(function* (
         A.map(read.success, ({ file, found }): [string, number] => [file, A.length(found) - exceptedIn(spec)(file)])
       )
       const rose = A.flatMap(R.toEntries(now), ([file, count]) => {
-        const held = O.match(R.get(ledger.success, file), { onNone: () => 0, onSome: (n) => n })
+        const held = O.getOrElse(R.get(ledger.success, file), () => 0)
         return count > held ? [SweepFinding.cases.Rose.make({ ledger: path, file, held, now: count })] : []
       })
       const kept = A.flatMap(R.toEntries(ledger.success), ([file, held]) =>
@@ -291,7 +291,7 @@ export const sweepFiles = Effect.fn("Sweep.files")(function* (
       const readable = A.filter(read, ({ file }) => !A.some(spec.leftOut, (path) => Str.startsWith(path)(file)))
       return A.flatMap(readable, ({ file, source }) => {
         const found = foundIn(readListed({ file, source }, spec.offsets))
-        const listed = O.match(R.get(ledger.success, file), { onNone: () => 0, onSome: (n) => n })
+        const listed = O.getOrElse(R.get(ledger.success, file), () => 0)
         const held = listed + exceptedIn(spec)(file)
         return A.length(found) > held
           ? [

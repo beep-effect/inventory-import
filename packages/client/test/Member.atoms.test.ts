@@ -10,6 +10,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import { assertNone } from "@effect/vitest/utils"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
@@ -71,7 +72,7 @@ describe("reads per member", () => {
       t.registry.set(t.signedIn, memberOf("org_northline"))
       // Not the previous organization's rows, waiting: nothing until the new answer.
       const switching = t.registry.get(t.rows)
-      expect(O.isNone(AsyncResult.value(switching))).toBe(true)
+      switching.pipe(AsyncResult.value, assertNone)
       yield* answered
       expect(t.seen()).toBe("rows of read 2")
     })

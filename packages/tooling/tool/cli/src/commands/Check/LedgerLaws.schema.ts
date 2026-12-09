@@ -11,10 +11,15 @@
  */
 
 import * as S from "effect/Schema"
+import * as Rpc from "effect/rpc/Rpc"
+import * as RpcGroup from "effect/rpc/RpcGroup"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
+import { Line } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
+import { LawRun } from "./LawsByFile.schema.ts"
 
 /**
  * A law whose ledger is compared with main's
@@ -123,8 +128,8 @@ export declare namespace LawOutcome {
  *
  * **Details**
  *
- * What one law of the run answered, under its own name: whether it passed and how long it took. What it found is
- * what it printed, as it prints alone; the verdict is the line said after it.
+ * What one law of the run answered, under its own name: whether it passed, how long it took, and whether it was run
+ * by file or whole. What it found is what it printed, as it prints alone; the verdict is the line said after it.
  *
  * @category models
  */
@@ -132,10 +137,20 @@ export class LawVerdict extends S.Class<LawVerdict, { readonly brand: unique sym
   {
     law: LedgerLaw.pipe(S.annotateKey({ description: "The law, by the name of its command" })),
     outcome: LawOutcome.pipe(S.annotateKey({ description: "Whether it passed" })),
-    took: S.DurationFromMillis.pipe(S.annotateKey({ description: "How long it took" }))
+    took: S.DurationFromMillis.pipe(S.annotateKey({ description: "How long it took" })),
+    ran: LawRun.pipe(S.annotateKey({ description: "Whether it was run by file or whole, and why" }))
   },
   { description: "One law's verdict in the run" }
-) {}
+) {
+  /** The verdicts of a run, and as the file `--verdicts-to` names holds them: JSON. */
+  static readonly Collection = S.Array(LawVerdict).pipe(
+    withStatics((collection) => ({
+      FromJson: S.fromJsonString(collection).pipe(
+        withStatics((codec) => ({ encodeEffect: S.encodeEffect(codec), decodeEffect: S.decodeEffect(codec) }))
+      )
+    }))
+  )
+}
 
 export declare namespace LawVerdict {
   /**
@@ -147,6 +162,7 @@ export declare namespace LawVerdict {
     readonly law: LedgerLaw.Encoded
     readonly outcome: LawOutcome.Encoded
     readonly took: number
+    readonly ran: LawRun.Encoded
   }
 }
 
@@ -157,3 +173,51 @@ export declare namespace LawVerdict {
  * @category converting
  */
 export const ledgerLawTask = (law: LedgerLaw): string => `${law}:check`
+
+/**
+ * One law run on a worker thread
+ *
+ * **Details**
+ *
+ * What a worker thread answers for one law: whether it passed, how long it took there, and every line it printed, in
+ * order, held so that the run prints it whole under the law's name.
+ *
+ * @category models
+ */
+export class LawAnswer extends S.Class<LawAnswer, { readonly brand: unique symbol }>($I.id("LawAnswer"))(
+  {
+    outcome: LawOutcome.pipe(S.annotateKey({ description: "Whether it passed" })),
+    took: S.DurationFromMillis.pipe(S.annotateKey({ description: "How long it took on its thread" })),
+    lines: S.Array(Line).pipe(S.annotateKey({ description: "What it printed, in order" }))
+  },
+  { description: "One law run on a worker thread" }
+) {}
+
+export declare namespace LawAnswer {
+  /**
+   * `LawAnswer` as it is written.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly outcome: LawOutcome.Encoded
+    readonly took: number
+    readonly lines: ReadonlyArray<Line.Encoded>
+  }
+}
+
+/**
+ * What the run asks a worker thread (`LedgerLaws.main.ts`): run one law, by its command's name, as its plan says
+ * (`LawRun`: by file or whole), and answer its `LawAnswer`.
+ *
+ * @category services
+ */
+export class LedgerLawRpcs extends RpcGroup.make(
+  Rpc.make("RunLaw", {
+    payload: {
+      law: LedgerLaw.pipe(S.annotateKey({ description: "The law to run, by the name of its command" })),
+      run: LawRun.pipe(S.annotateKey({ description: "Whether to run it by file or whole" }))
+    },
+    success: LawAnswer
+  })
+) {}

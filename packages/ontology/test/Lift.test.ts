@@ -28,7 +28,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import { assertFailure, assertSome } from "@effect/vitest/utils"
+import { assertFailure, assertSome, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
@@ -857,7 +857,7 @@ describe("the thread's graph", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | readonly Triple[]> {
       const context = yield* threadContext
       const badRow = yield* Effect.flip(graphOf(context, Member, [{ id: "test_x" }], threadHandWritten))
-      expect(S.isSchemaError(badRow)).toBe(true)
+      assertTrue(S.isSchemaError(badRow))
       const blank = yield* Effect.flip(graphOf(context, Member, threadRows, "[] a <https://example.org/x> ."))
       expect(blank).toHaveProperty("_tag", "TurtleRefused")
       const broken = yield* Effect.flip(graphOf(context, Member, threadRows, "<a> <b"))

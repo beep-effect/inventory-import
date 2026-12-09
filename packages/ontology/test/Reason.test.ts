@@ -440,7 +440,7 @@ layer(fakeMachine)("gate 9, the reasoner's checks", (it) => {
     "keeps the pin-decode error and fallback sentence together",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RobotLock> {
       const failure = yield* RobotLock.decodeUnknownEffect({ ...lock, javaMajor: "seventeen" }).pipe(Effect.flip)
-      expect(S.isSchemaError(failure)).toBe(true)
+      assertTrue(S.isSchemaError(failure))
       const { issues } = SchemaIssue.makeFormatterStandardSchemaV1()(failure.issue)
       expect(A.map(issues, (issue) => issue.path)).toStrictEqual([["javaMajor"]])
       const prefix = "robot.lock.json is not a pin, or the gate stopped for a reason of its own: "

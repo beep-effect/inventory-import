@@ -54,7 +54,8 @@ export class OrganizationRow extends S.Opaque<OrganizationRow, { readonly brand:
     logo: optionalText("The plugin's logo address, or none"),
     createdAt: D1Instant.pipe(S.annotateKey({ description: "When the organization was made" })),
     metadata: optionalText("The plugin's metadata as JSON text, or none"),
-    defaultLanguage: optionalText("The language its people read in when they have chosen none, or none")
+    defaultLanguage: optionalText("The language its people read in when they have chosen none, or none"),
+    stripeCustomerId: optionalText("The organization's Stripe customer, or none")
   }).pipe($I.annotate("OrganizationRow", { description: "One organization row as D1 stores it" }))
 ) {}
 
@@ -72,6 +73,7 @@ export declare namespace OrganizationRow {
     readonly createdAt: D1Instant.Encoded
     readonly metadata: string | null
     readonly defaultLanguage: string | null
+    readonly stripeCustomerId: string | null
   }
 }
 
@@ -144,7 +146,8 @@ export class UserRow extends S.Opaque<UserRow, { readonly brand: unique symbol }
     role: optionalText("Better Auth's account role. None: an ordinary account. An organization role never fills it"),
     banned: optionalBit("Whether a named operator has banned the account. None: not banned"),
     banReason: optionalText("Why the account was banned, or none"),
-    banExpires: optionalMoment("When a ban ends. None: the ban does not expire, or the account is not banned")
+    banExpires: optionalMoment("When a ban ends. None: the ban does not expire, or the account is not banned"),
+    stripeCustomerId: optionalText("A Stripe customer on the account, or none. The organization is the customer")
   }).pipe($I.annotate("UserRow", { description: "One user row as D1 stores it" }))
 ) {
   static readonly decodeEffect = S.decodeEffect(this)
@@ -171,6 +174,7 @@ export declare namespace UserRow {
     readonly banned: 0 | 1 | null
     readonly banReason: string | null
     readonly banExpires: D1Instant.Encoded | null
+    readonly stripeCustomerId: string | null
   }
 }
 

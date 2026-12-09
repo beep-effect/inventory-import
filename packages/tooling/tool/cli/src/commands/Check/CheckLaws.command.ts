@@ -23,13 +23,16 @@ import { checkRun, checkRunIn, memoryGate } from "./CheckRunner.task.ts"
 import type { CheckRunFailed } from "./CheckSummary.schema.ts"
 import type { CheckTier } from "./CheckTier.schema.ts"
 import { CheckTier as CheckTierSchema } from "./CheckTier.schema.ts"
+import type { PartitionId } from "./CiPartition.schema.ts"
+import { partitions } from "./CiPartitions.data.ts"
+import { lawsHeldBy, partitionOf } from "./CiPlan.rules.ts"
 import { HostBudget } from "./HostBudget.service.ts"
 import { LedgerLaw, ledgerLawTask } from "./LedgerLaws.schema.ts"
 
 /**
  * Every law of the check, each as turbo runs it: a root task of `turbo.json` (`//#name`), and a task the tooling
- * package's own `turbo.json` declares that no package shares (`@beep/repo-cli#name`; its `test` and `test:slow` extend
- * the root's and are not laws). Each check tier uses this same list.
+ * package's own `turbo.json` declares that no package shares (`@beep/repo-cli#name`; its `test`, `test:second` and
+ * `test:slow` extend the root's and are not laws). Each check tier uses this same list.
  *
  * @category programs
  */
@@ -80,25 +83,58 @@ export const longestLaws: ReadonlyArray<string> = [
 ]
 
 /**
- * Runs the root laws alone; the words after `--` go to each turbo run. The longest laws (`longestLaws`) start at once
- * in a run of their own, beside one of the rest, so the longest no longer starts last; the job fails if either does.
- * It is one check run among the host's: it waits for memory once (`memoryGate`), joins the host once, and its two turbo
- * runs split its part of the widths.
+ * The laws the partitions given run, by the partition table (`lawsHeldBy`), each once, in the order turbo is given
+ * them; every law where none is given. A partition that runs no laws is refused in words.
+ *
+ * @category programs
+ */
+export const lawsOfParts = Effect.fn("Check.lawsOfParts")(function* (input: {
+  readonly laws: ReadonlyArray<string>
+  readonly parts: ReadonlyArray<PartitionId>
+}): Effect.fn.Return<ReadonlyArray<string>, RepoError> {
+  if (!A.isReadonlyArrayNonEmpty(input.parts)) return input.laws
+  const heldByPart = Effect.fnUntraced(function* (
+    part: PartitionId
+  ): Effect.fn.Return<ReadonlyArray<string>, RepoError> {
+    const found = partitionOf({ table: partitions, partition: part }).pipe(
+      O.map((partition) => lawsHeldBy({ table: partitions, laws: input.laws, partition })),
+      O.filter(A.isReadonlyArrayNonEmpty)
+    )
+    if (O.isNone(found))
+      return yield* RepoError.make({
+        path: part,
+        message: "The partition table gives this partition no laws to run; name a partition of the root laws"
+      })
+    return found.value
+  })
+  const held = yield* Effect.forEach(input.parts, heldByPart, { concurrency: 1 })
+  return A.filter(input.laws, (law) => A.some(held, (one) => A.contains(one, law)))
+})
+
+/**
+ * Runs the root laws alone; the words after `--` go to each turbo run. With partitions given (`--part`), only the laws
+ * the partition table gives them (`lawsOfParts`), as CI's laws job runs one partition a runner. The longest laws
+ * (`longestLaws`) start at once in a run of their own, beside one of the rest, so the longest no longer starts last;
+ * the job fails if either does. It is one check run among the host's: it waits for memory once (`memoryGate`), joins
+ * the host once, and its two turbo runs split its part of the widths.
  *
  * @category programs
  */
 export const checkLaws = Effect.fn("Check.laws")(function* ({
   args,
-  shard
+  shard,
+  parts
 }: {
   readonly args: ReadonlyArray<string>
   readonly shard: "all" | "root" | "documentation"
+  readonly parts: ReadonlyArray<PartitionId>
 }): Effect.fn.Return<
   void,
   RepoError | CheckRunFailed | PlatformError.PlatformError,
   Repo | HostBudget | TurboCache | ChildProcessSpawner.ChildProcessSpawner | Scope.Scope
 > {
-  const all = yield* lawTasks()
+  const every = yield* lawTasks()
+  const all = yield* lawsOfParts({ laws: every, parts })
   const laws = shard === "all" ? all : A.filter(all, (law) => isDocLedgerTask(law) === (shard === "documentation"))
   const first = A.filter(laws, (law) => A.contains(longestLaws, law))
   const rest = A.filter(laws, (law) => !A.contains(longestLaws, law))

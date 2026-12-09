@@ -27,6 +27,7 @@
     "shiki": "^4.6.1"
   },
   "devDependencies": {
+    "@beep/system-chrome": "workspace:*",
     "@effect/platform-node": "catalog:",
     "@effect/vitest": "catalog:",
     "@tailwindcss/vite": "^4.3.5",

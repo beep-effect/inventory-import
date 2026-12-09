@@ -26,6 +26,7 @@ import { JsonValue, UnknownValue } from "@beep/schema/Wire"
 
 import { fieldAt } from "../../src/Operations.rules.ts"
 import { originFor } from "./Loopback.fixture.ts"
+import { wallClock } from "./WallClock.fixture.ts"
 
 /** The record store's GraphQL schema: records, lines under a record, an invite and a setting. */
 export const recordsSdl = `
@@ -181,9 +182,25 @@ interface RestRoute {
   readonly answer: (input: RestInput) => Effect.Effect<HttpServerResponse.HttpServerResponse, HttpBody.HttpBodyError>
 }
 
+/** A service worker that posts an invite as it installs: the page that registers it attacks the guard. */
+export const inviteWorker = `self.addEventListener("install", (event) => event.waitUntil(fetch("/invites", {
+  method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: "worker@fixture.test" })
+})))`
+
 const created = { status: 201 }
 const routes: ReadonlyArray<RestRoute> = [
   { method: "GET", path: /^\/records$/, answer: ({ store }) => HttpServerResponse.json(store.all()) },
+  {
+    // A read that answers after a pause, so a page can let go of it while capture holds it.
+    method: "GET",
+    path: /^\/slow$/,
+    answer: ({ store }) => wallClock(400).pipe(Effect.andThen(HttpServerResponse.json(store.all())))
+  },
+  {
+    method: "GET",
+    path: /^\/invite-worker\.js$/,
+    answer: () => Effect.succeed(HttpServerResponse.text(inviteWorker, { contentType: "application/javascript" }))
+  },
   {
     method: "POST",
     path: /^\/records$/,
@@ -203,7 +220,9 @@ const routes: ReadonlyArray<RestRoute> = [
   {
     method: "DELETE",
     path: /^\/records\/([^/]+)$/,
-    answer: ({ store, id }) => Effect.succeed(HttpServerResponse.empty({ status: store.remove(id) ? 204 : 404 }))
+    // The removed record's id, so a journaled delete can be confirmed from its reply.
+    answer: ({ store, id }) =>
+      store.remove(id) ? HttpServerResponse.json({ id }) : Effect.succeed(HttpServerResponse.empty({ status: 404 }))
   },
   {
     method: "POST",
@@ -288,10 +307,49 @@ const serveSocket = Effect.fnUntraced(function* ({
   return HttpServerResponse.empty()
 })
 
+/** A live read's socket: one reply frame on open, then each frame the page sends is logged and never answered. */
+const serveLiveSocket = Effect.fnUntraced(function* ({
+  request,
+  arrive
+}: {
+  readonly request: HttpServerRequest.HttpServerRequest
+  readonly arrive: (arrival: Arrival) => void
+}): Effect.fn.Return<
+  HttpServerResponse.HttpServerResponse,
+  HttpServerError.HttpServerError | Socket.SocketError,
+  Scope.Scope
+> {
+  arrive({ transport: "Socket", method: "OPEN", path: "/live", body: request.url, authorization: "" })
+  const socket = yield* request.upgrade
+  const reader = yield* socket.reader
+  const writer = yield* socket.writer
+  // The RPC transport's first chunk, as the JSON text the server sends.
+  const ready = '{"_tag":"Chunk","requestId":"1","values":["ready"],"cursor":1}'
+  yield* writer.write(ready)
+  const turn = Effect.gen(function* () {
+    for (const frame of yield* reader.pull)
+      arrive({
+        transport: "Socket",
+        method: "FRAME",
+        path: "/live",
+        body: P.isString(frame) ? frame : new TextDecoder().decode(frame),
+        authorization: ""
+      })
+  })
+  yield* Effect.forever(turn).pipe(Effect.ignore)
+  return HttpServerResponse.empty()
+})
+
 const pathOf = (request: HttpServerRequest.HttpServerRequest) =>
   O.getOrElse(A.head(Str.split(request.url, "?")), () => request.url)
-const isSocket = (request: HttpServerRequest.HttpServerRequest) =>
-  pathOf(request) === "/graphql" &&
+const isSocketAt = ({
+  request,
+  path
+}: {
+  readonly request: HttpServerRequest.HttpServerRequest
+  readonly path: string
+}) =>
+  pathOf(request) === path &&
   request.method === "GET" &&
   O.fromNullishOr(request.headers.upgrade).pipe(
     O.getOrElse(() => ""),
@@ -316,7 +374,10 @@ export const recordsServer = Effect.fn("Fixture.recordsServer")(function* (optio
     Effect.gen(function* () {
       const request = yield* HttpServerRequest.HttpServerRequest
       const path = pathOf(request)
-      if (isSocket(request)) return yield* serveSocket({ request, store, arrive: (arrival) => arrivals.push(arrival) })
+      if (isSocketAt({ request, path: "/graphql" }))
+        return yield* serveSocket({ request, store, arrive: (arrival) => arrivals.push(arrival) })
+      if (isSocketAt({ request, path: "/live" }))
+        return yield* serveLiveSocket({ request, arrive: (arrival) => arrivals.push(arrival) })
       const body = yield* request.text
       arrivals.push({
         transport: "Http",

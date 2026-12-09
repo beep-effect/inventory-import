@@ -477,3 +477,44 @@ export const apikeyFields = <Id, Text, Required, Int, Flag, Instant, RequiredIns
   permissions: input.kinds.text("permissions"),
   metadata: input.kinds.text("metadata")
 })
+
+/**
+ * The columns of `subscription`: one organization's plan state, as Stripe's webhook writes it.
+ *
+ * **Details**
+ *
+ * The status and the cancel flag carry defaults each database writes its own way, so the caller builds those two.
+ *
+ * @category constructors
+ */
+export const subscriptionFields = <Id, Text, Required, Int, Instant, Status, Cancelling>(input: {
+  readonly kinds: {
+    readonly id: Named<Id>
+    readonly text: Named<Text>
+    readonly required: Named<Required>
+    readonly int: Named<Int>
+    readonly instant: Named<Instant>
+  }
+  readonly status: Status
+  readonly cancelAtPeriodEnd: Cancelling
+}) => ({
+  id: input.kinds.id("id"),
+  plan: input.kinds.required("plan"),
+  referenceId: input.kinds.required("referenceId"),
+  stripeCustomerId: input.kinds.text("stripeCustomerId"),
+  stripeSubscriptionId: input.kinds.text("stripeSubscriptionId"),
+  status: input.status,
+  periodStart: input.kinds.instant("periodStart"),
+  periodEnd: input.kinds.instant("periodEnd"),
+  trialStart: input.kinds.instant("trialStart"),
+  trialEnd: input.kinds.instant("trialEnd"),
+  cancelAtPeriodEnd: input.cancelAtPeriodEnd,
+  cancelAt: input.kinds.instant("cancelAt"),
+  canceledAt: input.kinds.instant("canceledAt"),
+  endedAt: input.kinds.instant("endedAt"),
+  seats: input.kinds.int("seats"),
+  billingInterval: input.kinds.text("billingInterval"),
+  stripeScheduleId: input.kinds.text("stripeScheduleId"),
+  createdAt: input.kinds.instant("createdAt"),
+  updatedAt: input.kinds.instant("updatedAt")
+})

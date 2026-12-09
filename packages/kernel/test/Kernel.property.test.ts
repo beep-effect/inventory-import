@@ -6,7 +6,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import { assertSome, assertSuccess } from "@effect/vitest/utils"
+import { assertSome, assertSuccess, assertTrue } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import type { Brand } from "effect/Brand"
@@ -60,7 +60,7 @@ describe("every schema generates only valid values", () => {
       name,
       [Arbitrary.schema(schema)],
       ([value]) => {
-        expect(S.is(schema)(value)).toBe(true)
+        assertTrue(S.is(schema)(value))
       },
       runs
     )

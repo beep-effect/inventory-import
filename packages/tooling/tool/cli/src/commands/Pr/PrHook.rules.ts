@@ -41,7 +41,7 @@ const append: {
   (character: string): (word: O.Option<string>) => O.Option<string>
   (word: O.Option<string>, character: string): O.Option<string>
 } = dual(2, (word: O.Option<string>, character: string): O.Option<string> =>
-  O.some(`${O.match(word, { onNone: () => "", onSome: (text) => text })}${character}`)
+  O.some(`${O.getOrElse(word, () => "")}${character}`)
 )
 
 const endWord = (state: Lexing): Lexing =>
@@ -59,23 +59,42 @@ const endCommand = (state: Lexing): Lexing => {
 
 const separators = ";&|\n()"
 
-/** One character more of the command. */
-const step: {
-  (character: string): (state: Lexing) => Lexing
-  (state: Lexing, character: string): Lexing
-} = dual(2, (state: Lexing, character: string): Lexing => {
-  if (state.escaped) return { ...state, word: append(state.word, character), escaped: false }
-  if (O.isSome(state.quote)) {
-    if (character === state.quote.value) return { ...state, quote: O.none() }
-    if (character === "\\" && state.quote.value === '"') return { ...state, escaped: true }
-    return { ...state, word: append(state.word, character) }
-  }
+/** A character read: the state and the character. */
+interface Read {
+  readonly state: Lexing
+  readonly character: string
+}
+
+/** The character taken into the word as it is. */
+const taken = ({ character, state }: Read): Lexing => ({ ...state, word: append(state.word, character) })
+
+/** One character inside quotes: the closing quote ends them, a backslash in double quotes escapes. */
+const stepQuoted = ({ character, quote, state }: Read & { readonly quote: "'" | '"' }): Lexing => {
+  if (character === quote) return { ...state, quote: O.none() }
+  if (character === "\\" && quote === '"') return { ...state, escaped: true }
+  return taken({ state, character })
+}
+
+/** One character outside quotes: an escape, an opening quote, a separator, a blank or a word's character. */
+const stepBare = ({ character, state }: Read): Lexing => {
   if (character === "\\") return { ...state, escaped: true }
   if (character === "'" || character === '"')
     return { ...state, quote: O.some(character), word: append(state.word, "") }
   if (Str.includes(character)(separators)) return endCommand(state)
   if (character === " " || character === "\t") return endWord(state)
-  return { ...state, word: append(state.word, character) }
+  return taken({ state, character })
+}
+
+/** One character more of the command. */
+const step: {
+  (character: string): (state: Lexing) => Lexing
+  (state: Lexing, character: string): Lexing
+} = dual(2, (state: Lexing, character: string): Lexing => {
+  if (state.escaped) return { ...taken({ state, character }), escaped: false }
+  return O.match(state.quote, {
+    onNone: () => stepBare({ state, character }),
+    onSome: (quote) => stepQuoted({ state, character, quote })
+  })
 })
 
 /**
@@ -124,17 +143,17 @@ const flagValue: {
 )
 
 /** Whether the words carry a body: `--body`, `--body-file`, `-b`, `-F`, in any of their forms. */
-const hasBody = (words: Words): boolean =>
-  A.some(
-    words,
-    (word) =>
-      word === "--body" ||
-      word === "--body-file" ||
-      Str.startsWith("--body=")(word) ||
-      Str.startsWith("--body-file=")(word) ||
-      (Str.startsWith("-b")(word) && !Str.startsWith("--")(word)) ||
-      (Str.startsWith("-F")(word) && !Str.startsWith("--")(word))
-  )
+const bodyFlags = ["--body", "--body-file"]
+
+/** Whether a word is a short flag starting `-b` or `-F`, its value joined or not. */
+const isShortBodyFlag = (word: string): boolean =>
+  (Str.startsWith("-b")(word) || Str.startsWith("-F")(word)) && !Str.startsWith("--")(word)
+
+/** Whether a word is a body flag, long or short, with or without its value joined. */
+const isBodyFlag = (word: string): boolean =>
+  A.some(bodyFlags, (flag) => word === flag || Str.startsWith(`${flag}=`)(word)) || isShortBodyFlag(word)
+
+const hasBody = (words: Words): boolean => A.some(words, isBodyFlag)
 
 /** A word for the shell, in single quotes when it needs them. */
 const quoted = (word: string): string =>

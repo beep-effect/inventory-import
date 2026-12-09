@@ -10,7 +10,8 @@
   "type": "module",
   "sideEffects": [],
   "exports": {
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./playwright": "./src/Playwright.fixture.ts"
   },
   "scripts": {
     "check": "tsrs -p tsconfig.test.json",
@@ -33,9 +34,11 @@
     "@effect/platform-bun": "catalog:",
     "@effect/platform-node-shared": "catalog:",
     "@noble/hashes": "catalog:",
+    "@playwright/test": "1.65.2",
     "effect": "catalog:",
     "graphql": "17.1.0",
     "har-to-openapi": "3.0.1",
+    "oxc-parser": "0.162.0",
     "playwright-core": "catalog:",
     "quicktype-core": "26.0.0",
     "retire": "6.1.2",

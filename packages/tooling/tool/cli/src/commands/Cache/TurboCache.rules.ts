@@ -88,7 +88,7 @@ const isFlag =
 const modeUse = (mode: string): RemoteUse =>
   widest(
     A.flatMap(Str.split(",")(mode), (part) => {
-      const [where = "", access = ""] = Str.split(":")(Str.trim(part))
+      const [where, access = ""] = Str.split(":")(Str.trim(part))
       return where === "remote" ? [accessUse(access)] : []
     })
   )
