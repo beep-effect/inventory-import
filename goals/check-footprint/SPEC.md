@@ -71,7 +71,8 @@ When the goal is done:
 - **Anything run is a command** ([commands-only](../../docs/standards/commands-only.md)): the measuring, the
   reaping and the listing here are `effect/cli` commands of the repository's CLI, never a script.
 - **Another session's work is never removed.** A worktree, a folder or a process that may be in use is listed for
-  Benjamin; only what a dead process of this repository's own commands left is removed.
+  Benjamin; only what a dead process of this repository's own commands left is removed. An orphaned package folder of
+  build outputs is such a thing, and goes [without asking](../../explorations/ideal-architecture/decisions/2026-12-08-orphan-folders-an-orphan-of-build-outputs-only-is-removed-unasked.md).
 - The ruleset still requires "Check, test and build" and "Proofs and search of the model" by name.
 - What ci-speed's constraints say of the proofs and of [docs/verify.md](../../docs/verify.md) holds.
 
@@ -117,6 +118,9 @@ The numbers are proposed with the packet and are Benjamin's to change.
       [49.1% and 10.5 s](history/2026-12-05-merge-queue.md#the-runner-wait-resampled).
 - [x] `bun run beep` lists the hook's leftovers, the dev stacks and the worktrees that are merged and clean, and
       removes on request only what the constraint above allows.
+- [ ] A checkout or merge that takes a package away leaves no folder of it: `bun run beep leftovers folders` lists
+      none in that checkout afterwards, shown on a real branch switch, and a folder holding a local database is kept
+      and named.
 - [x] `docs/standards/engineering.md` says what a workstation check now carries and what bounds it.
 - [ ] `bun run check:full` passes at the goal's last commit.
 
@@ -138,6 +142,17 @@ Answered on 2026-12-04 as the steps were designed:
 - [A bare Vitest run starts four workers, and the budget file is not read for it](../../explorations/ideal-architecture/decisions/2026-12-04-check-footprint-a-bare-vitest-run-starts-four-workers.md)
 - [The packages' lint lines keep their threads until a lint task is measured](../../explorations/ideal-architecture/decisions/2026-12-04-check-footprint-the-package-lint-lines-keep-their-threads.md)
 - [The hook's old unmarked leftovers are removed on request](../../explorations/ideal-architecture/decisions/2026-12-04-check-footprint-the-hooks-old-unmarked-leftovers.md)
+
+Answered on 2026-12-08, for step 16, from his request that stale folders be cleaned up without anyone remembering:
+
+- [A stale folder is an orphaned package folder](../../explorations/ideal-architecture/decisions/2026-12-08-orphan-folders-a-stale-folder-is-an-orphaned-package-folder.md)
+- [Git's post-checkout and post-merge hooks run the clean-up](../../explorations/ideal-architecture/decisions/2026-12-08-orphan-folders-git-post-checkout-and-post-merge-run-the-clean-up.md)
+- [An orphan holding only build outputs is removed without asking](../../explorations/ideal-architecture/decisions/2026-12-08-orphan-folders-an-orphan-of-build-outputs-only-is-removed-unasked.md)
+- [Orphaned folders are a kind of `beep leftovers`](../../explorations/ideal-architecture/decisions/2026-12-08-orphan-folders-orphaned-folders-are-a-kind-of-beep-leftovers.md)
+- [Removed at once, unless a process works in it](../../explorations/ideal-architecture/decisions/2026-12-08-orphan-folders-no-wait-but-never-under-a-working-process.md)
+- [The hook cleans its own checkout, the command by hand every worktree](../../explorations/ideal-architecture/decisions/2026-12-08-orphan-folders-the-hook-cleans-its-checkout-and-the-command-every-worktree.md)
+- [A kept orphan is named on every checkout](../../explorations/ideal-architecture/decisions/2026-12-08-orphan-folders-a-kept-orphan-is-named-on-every-checkout.md)
+- [The clean-up is step 16 of this goal](../../explorations/ideal-architecture/decisions/2026-12-08-orphan-folders-the-build-is-a-step-of-check-footprint.md)
 
 Open, his, and asked when their step is reached:
 
