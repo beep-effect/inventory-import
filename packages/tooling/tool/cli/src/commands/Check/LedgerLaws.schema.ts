@@ -3,7 +3,9 @@
  * (`bun run beep check ledger-laws`). Main is no file turbo can hash, so none of them
  * is ever replayed; each used to be a process of its own that started the CLI, listed the tree and read every code
  * file again. Each is still a task of the tooling package's `turbo.json` and a script of its `package.json`, run by
- * hand by its own name; the check runs them through the one task `ledger-laws:check` instead.
+ * hand by its own name; the check runs them through the one task `ledger-laws:check` instead. A law that reads no
+ * ledger and nothing of main is not here: it is a task of its own whose inputs are the files it reads, and turbo
+ * replays it while none of them changes.
  *
  * @packageDocumentation
  */
@@ -25,47 +27,26 @@ import { $I } from "../../internal/identity.ts"
  *
  * @category models
  */
-// literal-case: the names of commands typed on the command line (`bun run beep laws dual`)
+// literal-case: the names of commands typed on the command line (`bun run beep laws readonly`)
 export const LedgerLaw = LiteralKit([
   "assertions",
   "atom-builds",
   "atom-names",
   "block-files",
-  "cause-string",
   "comment-paths",
   "component-names",
-  "decision-pointers",
   "defaults",
   "diagnostics",
-  "die",
-  "dual",
-  "empty-checks",
   "event-props",
   "fast-refresh",
-  "fn-return",
-  "hazards",
   "literal-aliases",
-  "loggers",
-  "metrics",
   "module-folders",
-  "module-headers",
-  "native-arrays",
-  "opaque-structs",
   "option-identity",
   "or-die",
   "pattern-keys",
   "props-types",
   "provenance",
   "readonly",
-  "reporting",
-  "runs",
-  "schema-types",
-  "scopes",
-  "scripts",
-  "service-shape",
-  "span-keys",
-  "squash",
-  "swallow",
   "test-asserts",
   "test-bodies",
   "unchecked",
@@ -88,41 +69,20 @@ export declare namespace LedgerLaw {
     | "atom-builds"
     | "atom-names"
     | "block-files"
-    | "cause-string"
     | "comment-paths"
     | "component-names"
-    | "decision-pointers"
     | "defaults"
     | "diagnostics"
-    | "die"
-    | "dual"
-    | "empty-checks"
     | "event-props"
     | "fast-refresh"
-    | "fn-return"
-    | "hazards"
     | "literal-aliases"
-    | "loggers"
-    | "metrics"
     | "module-folders"
-    | "module-headers"
-    | "native-arrays"
-    | "opaque-structs"
     | "option-identity"
     | "or-die"
     | "pattern-keys"
     | "props-types"
     | "provenance"
     | "readonly"
-    | "reporting"
-    | "runs"
-    | "schema-types"
-    | "scopes"
-    | "scripts"
-    | "service-shape"
-    | "span-keys"
-    | "squash"
-    | "swallow"
     | "test-asserts"
     | "test-bodies"
     | "unchecked"
@@ -192,7 +152,7 @@ export declare namespace LawVerdict {
 
 /**
  * The task a ledger law is in the tooling package's `turbo.json` and `package.json`: its name with `:check` after
- * it, so `dual` is `dual:check`.
+ * it, so `readonly` is `readonly:check`.
  *
  * @category converting
  */

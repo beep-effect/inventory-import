@@ -2080,7 +2080,10 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effec
                 if (intoScratchpad(file, specifier)) {
                   return O.some(BoundariesFinding.cases.IntoScratchpad.make({ where, specifier }))
                 }
-                if (!Str.startsWith(".")(specifier)) return O.none()
+                return Str.startsWith(".")(specifier) ? relativeFinding(specifier) : O.none()
+              }
+              /** What a relative path breaks: into an app from outside one, out of its package, or into the tests. */
+              const relativeFinding = (specifier: string): O.Option<BoundariesFinding> => {
                 if (!O.exists(kind, WorkspaceKind.guards.App) && Str.includes("apps/")(specifier)) {
                   return O.some(BoundariesFinding.cases.IntoApps.make({ where, specifier }))
                 }
