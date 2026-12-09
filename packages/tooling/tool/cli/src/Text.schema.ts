@@ -705,21 +705,37 @@ export const isCoveredBy =
  * The files a law reads and the exceptions that are stale: `files` with every file an exception's path covers taken
  * out, and each exception's path that covers none of them, so the law can say to take it off.
  *
- * **Example** (Leaving out an excepted folder)
- *
- * ```ts
- * import { splitByExceptions } from "./Text.schema.ts"
- *
- * splitByExceptions(["a/x.ts", "b.ts"], [{ path: "a/" }, { path: "c.ts" }])
- * // => { read: ["b.ts"], stale: ["c.ts"] }
- * ```
- *
  * @category getters
  */
 export const splitByExceptions: {
+  /**
+   * Data-last: the exceptions first, for a pipe over the files.
+   *
+   * **Example** (Leaving out an excepted folder in a pipe)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import { splitByExceptions } from "./Text.schema.ts"
+   *
+   * pipe(["a/x.ts", "b.ts"], splitByExceptions([{ path: "a/" }]))
+   * // => { read: ["b.ts"], stale: [] }
+   * ```
+   */
   (
     exceptions: ReadonlyArray<{ readonly path: string }>
   ): (files: ReadonlyArray<string>) => { readonly read: ReadonlyArray<string>; readonly stale: ReadonlyArray<string> }
+  /**
+   * Data-first: the files, then the exceptions.
+   *
+   * **Example** (Naming an exception that covers no file)
+   *
+   * ```ts
+   * import { splitByExceptions } from "./Text.schema.ts"
+   *
+   * splitByExceptions(["a/x.ts", "b.ts"], [{ path: "a/" }, { path: "c.ts" }])
+   * // => { read: ["b.ts"], stale: ["c.ts"] }
+   * ```
+   */
   (
     files: ReadonlyArray<string>,
     exceptions: ReadonlyArray<{ readonly path: string }>

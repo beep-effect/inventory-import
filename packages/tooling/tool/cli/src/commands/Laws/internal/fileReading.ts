@@ -25,12 +25,74 @@ export interface FileReading {
   readonly reading: MutableRef.MutableRef<Budget>
   /** `read()` as one read inside another of the file being read, at `node`. */
   readonly within: {
+    /**
+     * Data-last: the fallback and the read first, for a pipe over the node.
+     *
+     * **Example** (Reading at a node in a pipe)
+     *
+     * ```ts
+     * import { pipe } from "effect/Function"
+     * import type { FileReading } from "./fileReading.ts"
+     * import { fileReading } from "./fileReading.ts"
+     *
+     * const reading: FileReading = fileReading(10)
+     * const node = { type: "Identifier", name: "x", start: 0, end: 1 }
+     * pipe(node, reading.within("none", () => "read"))
+     * // => "read"
+     * ```
+     */
     <A>(fallback: A, read: () => A): (node: Node) => A
+    /**
+     * Data-first: the node, the fallback and the read.
+     *
+     * **Example** (Reading at a node)
+     *
+     * ```ts
+     * import type { FileReading } from "./fileReading.ts"
+     * import { fileReading } from "./fileReading.ts"
+     *
+     * const reading: FileReading = fileReading(10)
+     * const node = { type: "Identifier", name: "x", start: 0, end: 1 }
+     * reading.within(node, "none", () => "read")
+     * // => "read"
+     * ```
+     */
     <A>(node: Node, fallback: A, read: () => A): A
   }
   /** `judge()` as one judgement of the file being read that follows a name, at `node`. */
   readonly following: {
+    /**
+     * Data-last: the fallback and the judgement first, for a pipe over the node.
+     *
+     * **Example** (Judging at a node in a pipe)
+     *
+     * ```ts
+     * import { pipe } from "effect/Function"
+     * import type { FileReading } from "./fileReading.ts"
+     * import { fileReading } from "./fileReading.ts"
+     *
+     * const reading: FileReading = fileReading(10)
+     * const node = { type: "Identifier", name: "x", start: 0, end: 1 }
+     * pipe(node, reading.following("none", () => "judged"))
+     * // => "judged"
+     * ```
+     */
     <A>(fallback: A, judge: () => A): (node: Node) => A
+    /**
+     * Data-first: the node, the fallback and the judgement.
+     *
+     * **Example** (Judging at a node)
+     *
+     * ```ts
+     * import type { FileReading } from "./fileReading.ts"
+     * import { fileReading } from "./fileReading.ts"
+     *
+     * const reading: FileReading = fileReading(10)
+     * const node = { type: "Identifier", name: "x", start: 0, end: 1 }
+     * reading.following(node, "none", () => "judged")
+     * // => "judged"
+     * ```
+     */
     <A>(node: Node, fallback: A, judge: () => A): A
   }
   /** Counts `count` steps of the file being read, one when it says none. */

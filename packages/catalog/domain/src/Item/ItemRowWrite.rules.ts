@@ -28,10 +28,46 @@ import { isOfOrganization, itemOfWrite } from "./values/ItemRowWrite.value.ts"
 export const onlyOfOrganization: {
   /**
    * Data-last: the organization first, for a pipe.
+   *
+   * **Example** (Going on with a batch of the organization's own writes)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import { pipe } from "effect/Function"
+   * import { ItemRowWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
+   * import { WritePlace } from "@inventory/catalog-domain/Item/values/WritePlace.value"
+   * import { onlyOfOrganization } from "@inventory/catalog-domain/Item/ItemRowWrite.rules"
+   *
+   * const removal = ItemRowWrite.cases.Removed.make({
+   *   place: WritePlace.make({ stream: "Item/org-1/BOLT", seq: 2 }),
+   *   item: "org-1/BOLT"
+   * })
+   *
+   * await Effect.runPromise(pipe([removal], onlyOfOrganization("org-1")))
+   * // => undefined
+   * ```
    */
   (organizationId: string): (self: ReadonlyArray<ItemRowWrite>) => Effect.Effect<void>
   /**
    * Data-first: the writes and the organization they were handed under.
+   *
+   * **Example** (Dying on a write of another organization)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as Exit from "effect/Exit"
+   * import { ItemRowWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
+   * import { WritePlace } from "@inventory/catalog-domain/Item/values/WritePlace.value"
+   * import { onlyOfOrganization } from "@inventory/catalog-domain/Item/ItemRowWrite.rules"
+   *
+   * const removal = ItemRowWrite.cases.Removed.make({
+   *   place: WritePlace.make({ stream: "Item/org-1/BOLT", seq: 2 }),
+   *   item: "org-1/BOLT"
+   * })
+   *
+   * Exit.isFailure(await Effect.runPromiseExit(onlyOfOrganization([removal], "org-2")))
+   * // => true
+   * ```
    */
   (self: ReadonlyArray<ItemRowWrite>, organizationId: string): Effect.Effect<void>
 } = dual(2, (self: ReadonlyArray<ItemRowWrite>, organizationId: string): Effect.Effect<void> => {

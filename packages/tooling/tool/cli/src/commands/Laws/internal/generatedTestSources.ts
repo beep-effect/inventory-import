@@ -17,7 +17,11 @@ import { readEntries, readLine } from "../../../Text.schema.ts"
 import { shapesLeftOut } from "../Shapes.check.ts"
 import { hashedKitFiles } from "./kit.ts"
 
-/** The sources git sees, by package. */
+/**
+ * The sources git sees, by package.
+ *
+ * @category models
+ */
 export interface PackageSources {
   readonly tracked: ReadonlyArray<string>
   readonly everyPackage: ReadonlyArray<string>

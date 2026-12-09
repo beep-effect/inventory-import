@@ -816,23 +816,40 @@ export interface Answered<Finding> {
  * that breaks the rule, or a listed file whose number grew, makes the heading `Broken`; any other problem only means
  * the ledger, or what the law reads, does not hold, so the heading is `Unheld`.
  *
- * **Example** (Heading a place that breaks the rule)
- *
- * ```ts
- * import * as A from "effect/Array"
- * import { ListedFinding, answeredFindings } from "./listed.ts"
- *
- * const found = answeredFindings(
- *   { problems: [ListedFinding.cases.At.make({ place: "a.ts:3" })], clean: ListedFinding.cases.Clean.make({}) },
- *   ListedFinding
- * )
- * A.map(found, (finding) => finding._tag) // => ["Broken", "At"]
- * ```
- *
  * @category combinators
  */
 export const answeredFindings: {
+  /**
+   * Data-last: the law first, for a pipe over what it found.
+   *
+   * **Example** (Answering clean when nothing was found)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import { pipe } from "effect/Function"
+   * import { ListedFinding, answeredFindings } from "./listed.ts"
+   *
+   * const found = pipe({ problems: [], clean: ListedFinding.cases.Clean.make({}) }, answeredFindings(ListedFinding))
+   * A.map(found, (finding) => finding._tag) // => ["Clean"]
+   * ```
+   */
   <Finding>(law: AnsweredLaw<Finding>): (self: Answered<Finding>) => ReadonlyArray<Finding>
+  /**
+   * Data-first: what the law found, then the law.
+   *
+   * **Example** (Heading a place that breaks the rule)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import { ListedFinding, answeredFindings } from "./listed.ts"
+   *
+   * const found = answeredFindings(
+   *   { problems: [ListedFinding.cases.At.make({ place: "a.ts:3" })], clean: ListedFinding.cases.Clean.make({}) },
+   *   ListedFinding
+   * )
+   * A.map(found, (finding) => finding._tag) // => ["Broken", "At"]
+   * ```
+   */
   <Finding>(self: Answered<Finding>, law: AnsweredLaw<Finding>): ReadonlyArray<Finding>
 } = dual(2, <Finding>(self: Answered<Finding>, law: AnsweredLaw<Finding>): ReadonlyArray<Finding> =>
   A.isReadonlyArrayNonEmpty(self.problems)

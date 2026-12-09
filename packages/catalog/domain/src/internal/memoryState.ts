@@ -426,6 +426,31 @@ type ReadNow = {
 export const createdRowsOf: {
   /**
    * Data-last: the organization and the import first, for a pipe.
+   *
+   * **Example** (Finding no created rows for another organization)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import { CatalogState } from "@inventory/catalog-domain/Catalog.memory"
+   * import { MemOutcome } from "@inventory/catalog-domain/CatalogRows.memory"
+   * import { createdRowsOf } from "@inventory/catalog-domain/internal/memoryState"
+   * import { OrganizationId } from "@inventory/kernel/Ids"
+   *
+   * const organizationId = OrganizationId.make("org-1")
+   * const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
+   * const row = { organizationId, importId, part: 0, name: "Bolt", reason: "", decidedBy: DecidedBy.cases.Nobody.make({}) }
+   * const state = CatalogState.make({
+   *   outcomes: [
+   *     MemOutcome.make({ ...row, rowNumber: 2, sku: "BOLT-01", outcome: "Created" }),
+   *     MemOutcome.make({ ...row, rowNumber: 3, sku: "BOLT-02", outcome: "Already" })
+   *   ]
+   * })
+   *
+   * pipe(state, createdRowsOf(OrganizationId.make("org-2"), importId))
+   * // => []
+   * ```
    */
   (
     organizationId: OrganizationId,
@@ -433,6 +458,30 @@ export const createdRowsOf: {
   ): (state: CatalogState) => ReadonlyArray<{ readonly rowNumber: number; readonly part: number }>
   /**
    * Data-first: the state, then the organization and the import.
+   *
+   * **Example** (Listing the rows a confirm created an item for)
+   *
+   * ```ts
+   * import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import { CatalogState } from "@inventory/catalog-domain/Catalog.memory"
+   * import { MemOutcome } from "@inventory/catalog-domain/CatalogRows.memory"
+   * import { createdRowsOf } from "@inventory/catalog-domain/internal/memoryState"
+   * import { OrganizationId } from "@inventory/kernel/Ids"
+   *
+   * const organizationId = OrganizationId.make("org-1")
+   * const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
+   * const row = { organizationId, importId, part: 0, name: "Bolt", reason: "", decidedBy: DecidedBy.cases.Nobody.make({}) }
+   * const state = CatalogState.make({
+   *   outcomes: [
+   *     MemOutcome.make({ ...row, rowNumber: 2, sku: "BOLT-01", outcome: "Created" }),
+   *     MemOutcome.make({ ...row, rowNumber: 3, sku: "BOLT-02", outcome: "Already" })
+   *   ]
+   * })
+   *
+   * createdRowsOf(state, organizationId, importId)
+   * // => [{ rowNumber: 2, part: 0 }]
+   * ```
    */
   (
     state: CatalogState,
