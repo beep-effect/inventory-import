@@ -88,6 +88,9 @@ jobs:
           scim=$(openssl rand -hex 32)
           printf '::add-mask::%s\n' "$scim"
           printf 'AUTH_INTEGRATION_SCIM_TOKEN=%s\n' "$scim" >> "$GITHUB_ENV"
+          reviewer=$(openssl rand -hex 32)
+          printf '::add-mask::%s\n' "$reviewer"
+          printf 'AUTH_INTEGRATION_REVIEWER_PASSWORD=%s\n' "$reviewer" >> "$GITHUB_ENV"
           echo "started=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
       - name: Create the isolated stores and workers.dev site
         timeout-minutes: 40
@@ -124,6 +127,10 @@ jobs:
           retention-days: 7
       - name: Verify the hosted password and email-code routes require a challenge
         run: bun run --silent beep app auth trial-challenge
+      - name: Prepare the synthetic roster and the Prairie directory binding
+        run: bun run --silent beep app auth trial --prepare
+      - name: Run the directory lifecycle and read the roster back (step 14)
+        run: bun run --silent beep app auth trial-directory
 
   remove-widget:
     name: Remove the dedicated stage and verify its resource IDs
