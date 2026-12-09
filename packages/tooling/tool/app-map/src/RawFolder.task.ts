@@ -4,13 +4,12 @@
  * @packageDocumentation
  */
 
-import { homedir } from "node:os"
-
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
-import * as Str from "effect/String"
+
+import { expandHome } from "./RecordJournal.service.ts"
 
 /** Check that a capture location has no repository ancestor.
  * @category programs
@@ -44,8 +43,7 @@ export const rawRoot = Effect.fn("Map.rawRoot")(function* (input: {
   readonly targetDirectory: string
 }): Effect.fn.Return<string, PlatformError.PlatformError | string, FileSystem.FileSystem | Path.Path> {
   const paths = yield* Path.Path
-  const configured = Str.startsWith(input.raw, "~/") ? paths.join(homedir(), Str.slice(input.raw, 2)) : input.raw
-  const root = paths.resolve(input.targetDirectory, configured)
+  const root = paths.resolve(input.targetDirectory, expandHome(paths, input.raw))
   yield* outsideGit(root)
   return root
 })

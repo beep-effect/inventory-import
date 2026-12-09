@@ -2693,15 +2693,6 @@
       "rationale": "Review.story.test confirm makes a ConfirmImport command; markWritten makes a MarkItemsWritten command. Different commands."
     },
     {
-      "candidate_id": "similar-code:candidate:v1:27ac9d0231a202118fa9f0a4a8bc691501357cafa72a3c358b8c094229d969a0",
-      "review_key": "similar-code:review:v1:8f40d8702f4f7e56472c45371535ee101bdf9c6f2d29bf68fb593ea37b0c75ce",
-      "candidate_worthy": true,
-      "behaviorally_equivalent": true,
-      "refactor_safe": false,
-      "outcome": "intentional-duplication",
-      "rationale": "composeRefs in vendored sortable.tsx and composeRefs in vendored data-grid-cell.tsx are the same ref-merging helper with cleanup, shipped privately by two registry components; vendored, never edited."
-    },
-    {
       "candidate_id": "similar-code:candidate:v1:27db042151e5a26291928133b7eb9a9eee9db02fcbb97239274f0ab23d5750e7",
       "review_key": "similar-code:review:v1:51d9f9e96e5f1af6a86782a57d21242ed34a524bb8fdb3a744adb663fdf5be32",
       "candidate_worthy": true,
@@ -3438,15 +3429,6 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "TableHeader (table.tsx) renders `table-header` as <thead>; TableHead (table.tsx) renders `table-head` as <th> with \"h-9 border-l px-2 text-left\". Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
-    },
-    {
-      "candidate_id": "similar-code:candidate:v1:32c112bd3a90fc6140f83f80c30456ab350a990afb006b7ed5d85090e1325b48",
-      "review_key": "similar-code:review:v1:8f40d8702f4f7e56472c45371535ee101bdf9c6f2d29bf68fb593ea37b0c75ce",
-      "candidate_worthy": true,
-      "behaviorally_equivalent": true,
-      "refactor_safe": false,
-      "outcome": "intentional-duplication",
-      "rationale": "composeRefs in vendored faceted.tsx and composeRefs in vendored data-grid-cell.tsx are the same ref-merging helper with cleanup, shipped privately by two registry components; vendored, never edited."
     },
     {
       "candidate_id": "similar-code:candidate:v1:32e7bb0882ffc80a6b92d389b991e34995c7876670fbb91230c52de3a58473ef",
@@ -8039,15 +8021,6 @@
       "rationale": "checkWidths picks each width's source (caller flag, environment, host file, derived); ceilingWidths caps already chosen widths at the host's ceilings."
     },
     {
-      "candidate_id": "similar-code:candidate:v1:813d1b406a20a54126e6586b0441a411f0f794268586db939be586c92a24095a",
-      "review_key": "similar-code:review:v1:3045f49aabef67f96ee3bc7effe4daf3e73553b5722c43dd9f781c126367ae30",
-      "candidate_worthy": true,
-      "behaviorally_equivalent": true,
-      "refactor_safe": false,
-      "outcome": "intentional-duplication",
-      "rationale": "getHasKeys in vendored data-grid-row.tsx and getHasKeys in vendored data-grid-features.ts are the same own-key test, module-private in two registry files that are never edited."
-    },
-    {
       "candidate_id": "similar-code:candidate:v1:81458a95c6425fe7ee2d19f83a26d1657a8ce79dde7f0f935b3af5b5a3d2b956",
       "review_key": "similar-code:review:v1:893cc8b715227cb2ec8a75ad9867323a6abbbc76cb4f4edf07d634fabf4f2a45",
       "candidate_worthy": true,
@@ -8127,15 +8100,6 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "DecidingGroup.AGroupIsOneChange implies changes rise by one only when the import is open before and after (vacuously true when closed); Undoing.AnUndoDoesNotReachPastAConfirm requires a row's decided change to be after the import's confirmedAt. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
-    },
-    {
-      "candidate_id": "similar-code:candidate:v1:82b2f0fa13870bb740f57dcbd24d0e781c0e7674f5757077bd9507dbe453b194",
-      "review_key": "similar-code:review:v1:a5fac5b5c4f097d874954d30ffb6694a4a42a99065053bd6d35505ee56fcb7fc",
-      "candidate_worthy": true,
-      "behaviorally_equivalent": false,
-      "refactor_safe": false,
-      "outcome": "related-but-distinct",
-      "rationale": "TableView.test column makes a decoded CatalogColumn with CatalogColumn.make; ColumnCatalog.test column builds the encoded wire object without decoding, which that test then decodes."
     },
     {
       "candidate_id": "similar-code:candidate:v1:82bd2daf426f2f8635978a251a6baacb6ac0a7d11a9ed8b0dea6a7482ae8ce1a",
@@ -9117,15 +9081,6 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "Deciding.AndGetsTheNextNumber requires a recorded row act to raise the import's changes by one; Deciding.WithItsText requires the decided row's flags to be the command's flags. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
-    },
-    {
-      "candidate_id": "similar-code:candidate:v1:943d0b9128ed876aeaa533b50a0d56f675f21868c76b2193c55c246e6dc70369",
-      "review_key": "similar-code:review:v1:05e149efd1709b191c1dc28da9caea261325abb991d35a583ee4e5483c57eb6f",
-      "candidate_worthy": true,
-      "behaviorally_equivalent": false,
-      "refactor_safe": false,
-      "outcome": "related-but-distinct",
-      "rationale": "getIsEditableTarget in the scratchpad's MenuKeys.rules.ts also treats a key inside an open cell editor (closest CELL_EDITOR_SELECTOR) as typing; getIsEditableTarget in vendored data-grid-utils.ts tests only contentEditable and input, textarea, select."
     },
     {
       "candidate_id": "similar-code:candidate:v1:9461f7ffd00fe955af9aed3e7578a29c106096d916c199bc7b8ce0f219903673",
@@ -13250,15 +13205,6 @@
       "rationale": "Select (select.tsx) renders `select` as <SelectPrimitive.Root>; SelectGroup (select.tsx) renders `select-group` as <SelectPrimitive.Group>. Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
     },
     {
-      "candidate_id": "similar-code:candidate:v1:d81daa8845b83cca7fcdea57f9ede662d5eef411bf818ea24282b4a66a27da78",
-      "review_key": "similar-code:review:v1:3045f49aabef67f96ee3bc7effe4daf3e73553b5722c43dd9f781c126367ae30",
-      "candidate_worthy": true,
-      "behaviorally_equivalent": true,
-      "refactor_safe": false,
-      "outcome": "intentional-duplication",
-      "rationale": "getHasKeys in vendored data-grid-features.ts and getHasKeys in vendored data-grid-select-column.tsx are the same own-key test, module-private in two registry files that are never edited."
-    },
-    {
       "candidate_id": "similar-code:candidate:v1:d81f26a220b9f6d1ee83e92c00c0ba0f2866f22696b1cd66d6f7d38947042d3e",
       "review_key": "similar-code:review:v1:c9a58f71519b04bf437318d089eb22e065c39093ca1777c39817174cf747b0ca",
       "candidate_worthy": true,
@@ -16038,6 +15984,24 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "Both start from authStartup and compose the shared plugin set. signIn builds the D1 Better Auth layer for the ordinary site (rate limit, reference page in development); trialSignIn builds the trial PostgreSQL browser and directory drivers with the SCIM handoff to D1, the closed organization writes and the integration stage plugin routes. Their stores and handlers differ."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:abec63cfa0280956cef0197e254b1291465197d0339b790b61fc689f056e0545",
+      "review_key": "similar-code:review:v1:6fe06fed74f9278121bfa78d46d05b243e210dd96617bfd3f01571bbe818b933",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "followsRedirect decides whether a redirect may be followed (sign-in or read destinations); unsupportedReply composes it with the stream check to decide whether a reply is withheld. One is a part of the other, not a copy."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:cf9641e366a3fe166fb9ae4bc1efc262573dfdedef6f997f0beb010b21015cb5",
+      "review_key": "similar-code:review:v1:d5f9528afd595bf88997dedcb5628e7819e4a909c73a9ad504d86c2e6b533cc8",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "sessionRefusal judges the display number against the desktop session before any server is read; ownerRefusal judges the X server that holds the display's lock. Different inputs and different reasons; both return an optional refusal."
     }
   ]
 }
