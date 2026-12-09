@@ -12,6 +12,7 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
+import * as Struct from "effect/Struct"
 
 import { avg, exactDistinct, filled, max, median, min, sum } from "../core/Aggregation/Aggregation.behavior.ts"
 import type { Aggregation, PropertyMetricKind } from "../core/Aggregation/Aggregation.model.ts"
@@ -144,7 +145,7 @@ export const summarize: {
   (query: TableQuery, request: SummaryRequest): <Row>(held: Held<Row>) => Summed<TableSummary>
   <Row>(held: Held<Row>, query: TableQuery, request: SummaryRequest): Summed<TableSummary>
 } = dual(3, <Row>(held: Held<Row>, query: TableQuery, request: SummaryRequest): Summed<TableSummary> => {
-  const unsorted = TableQuery.make({ ...query, orderBy: [] })
+  const unsorted = TableQuery.make(Struct.assign(query, { orderBy: [] }))
   return Result.match(interpret(unsorted, held.rows, held.metadata, held.options), {
     onFailure: (refused) => Result.fail(refused.reasons),
     onSuccess: ({ rows }) => {

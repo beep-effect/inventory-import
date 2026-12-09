@@ -4,6 +4,8 @@
  * @packageDocumentation
  */
 
+import * as Struct from "effect/Struct"
+
 import * as Domain from "@alchemy.run/domain"
 
 import { evolveBy } from "../../internal/evolveBy.ts"
@@ -64,5 +66,7 @@ export class Event extends Domain.Event(
  * @category combinators
  */
 export const evolve = evolveBy((s: GroupState.State, e: Event): GroupState.State =>
-  GroupState.guards.Decided(s) ? GroupState.Decided.make({ ...s, standing: Undone.make({ at: e.change }) }) : s
+  GroupState.guards.Decided(s)
+    ? GroupState.Decided.make(Struct.assign(s, { standing: Undone.make({ at: e.change }) }))
+    : s
 )

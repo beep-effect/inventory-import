@@ -25,7 +25,8 @@ import { redirectOf } from "../RootScripts/RootScripts.rules.ts"
 import { CheckedOut } from "./CheckedOut.service.ts"
 import { refusalFor } from "./PrHook.rules.ts"
 import { PrHookInput } from "./PrHook.schema.ts"
-import { needsBranch, pushRefusal, pushesOf } from "./PushHook.rules.ts"
+import type { GitPush } from "./PushHook.rules.ts"
+import { needsBranch, pushRefusal, pushesOf, tagCandidates, withTags } from "./PushHook.rules.ts"
 
 /**
  * The refusal of a pull request body for one payload, or none.
@@ -36,8 +37,8 @@ export const prHookOutput = (stdin: string): O.Option<string> =>
   O.flatMap(PrHookInput.FromJson.decodeUnknownOption(stdin), (input) => refusalFor(input.tool_input.command))
 
 /**
- * The refusal of a push for one payload, or none: each push of its command read in its folder, the checked-out
- * branch asked for only when a push names no destination.
+ * The refusal of a push for one payload, or none: each push of its command read in its folder, its bare names
+ * asked for as tags there, and the checked-out branch asked for only when a push names no destination.
  *
  * @category programs
  */
@@ -53,7 +54,7 @@ export const pushHookOutput: {
    * import * as O from "effect/Option"
    * import { CheckedOut } from "./CheckedOut.service.ts"
    *
-   * const checkout = CheckedOut.of({ branchIn: Effect.fn("Example.branchIn")(() => Effect.succeedSome("feature")) })
+   * const checkout = CheckedOut.of({ branchIn: Effect.fn("Example.branchIn")(() => Effect.succeedSome("feature")), tagsIn: Effect.fn("Example.tagsIn")(() => Effect.succeed([])) })
    *
    * const result = await pushHookOutput(O.none())("{}").pipe(Effect.provideService(CheckedOut, checkout), Effect.runPromise)
    * O.isNone(result) // => true
@@ -71,7 +72,7 @@ export const pushHookOutput: {
    * import * as O from "effect/Option"
    * import { CheckedOut } from "./CheckedOut.service.ts"
    *
-   * const checkout = CheckedOut.of({ branchIn: Effect.fn("Example.branchIn")(() => Effect.succeedSome("feature")) })
+   * const checkout = CheckedOut.of({ branchIn: Effect.fn("Example.branchIn")(() => Effect.succeedSome("feature")), tagsIn: Effect.fn("Example.tagsIn")(() => Effect.succeed([])) })
    *
    * const result = await pushHookOutput('{"tool_name":"Bash","session_id":"example","cwd":"/work","tool_input":{"command":"git status"}}', O.none()).pipe(Effect.provideService(CheckedOut, checkout), Effect.runPromise)
    * O.isNone(result) // => true
@@ -90,15 +91,21 @@ export const pushHookOutput: {
     const pushes = pushesOf(input.value.tool_input.command, { cwd: input.value.cwd, home })
     const refusals = yield* Effect.forEach(
       pushes,
-      (push) =>
-        push.directory.pipe(
+      Effect.fnUntraced(function* (read: GitPush): Effect.fn.Return<O.Option<string>> {
+        const push = yield* O.match(read.directory, {
+          onNone: () => Effect.succeed(read),
+          onSome: (directory) =>
+            Effect.map(checkedOut.tagsIn({ directory, names: tagCandidates(read) }), (tags) => withTags(read, tags))
+        })
+        return yield* push.directory.pipe(
           O.filter(() => needsBranch(push)),
           O.match({
             onNone: () => Effect.succeed(pushRefusal(push, O.none())),
             onSome: (directory) =>
               checkedOut.branchIn(directory).pipe(Effect.map((branch) => pushRefusal(push, branch)))
           })
-        ),
+        )
+      }),
       { concurrency: 1 }
     )
     return A.head(A.getSomes(refusals))

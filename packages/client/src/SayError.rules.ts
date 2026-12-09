@@ -20,6 +20,7 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as HttpApiError from "effect/http-api/HttpApiError"
 import * as Headers from "effect/http/Headers"
 import * as HttpClientError from "effect/http/HttpClientError"
@@ -497,7 +498,7 @@ const rejectedRequest = ({
 }): Said => {
   const sayFailure = reader.say(failures)
   const moreRequestIssues = additionalIssues(reader)
-  const problems = A.map(rejected.errors, (issue) => locatedIssueFor(reader)({ ...issue, fields }))
+  const problems = A.map(rejected.errors, (issue) => locatedIssueFor(reader)(Struct.assign(issue, { fields })))
   const title = sayFailure(FailureText.cases.RequestTitle.make({}))
   if (!A.isReadonlyArrayNonEmpty(problems))
     return said(title, rejected.more ? moreRequestIssues : sayFailure(FailureText.cases.ReloadRequest.make({})))

@@ -22,6 +22,7 @@ import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
+import * as Struct from "effect/Struct"
 
 import * as English from "@beep/locale/English"
 import { LiteralKit } from "@beep/schema/LiteralKit"
@@ -285,15 +286,17 @@ const decide: {
             onNone: () => ReviewDecision.make({ accepted: [fix.column] }),
             onSome: (decision) =>
               wasApplied
-                ? ReviewDecision.make({
-                    ...decision,
-                    reverted: A.difference(decision.reverted, [fix.column]),
-                    accepted: [...A.difference(decision.accepted, [fix.column]), fix.column]
-                  })
-                : ReviewDecision.make({
-                    ...decision,
-                    accepted: [...A.difference(decision.accepted, [fix.column]), fix.column]
-                  })
+                ? ReviewDecision.make(
+                    Struct.assign(decision, {
+                      reverted: A.difference(decision.reverted, [fix.column]),
+                      accepted: [...A.difference(decision.accepted, [fix.column]), fix.column]
+                    })
+                  )
+                : ReviewDecision.make(
+                    Struct.assign(decision, {
+                      accepted: [...A.difference(decision.accepted, [fix.column]), fix.column]
+                    })
+                  )
           }),
           patch: Patch.cases.Accept.make({ kind: "Accept", column: fix.column, lift: wasApplied })
         }
@@ -340,11 +343,12 @@ const reverting: {
   O.match(decision, {
     onNone: () => ReviewDecision.make({ reverted: [column] }),
     onSome: (decision) =>
-      ReviewDecision.make({
-        ...decision,
-        reverted: [...A.difference(decision.reverted, [column]), column],
-        accepted: A.difference(decision.accepted, [column])
-      })
+      ReviewDecision.make(
+        Struct.assign(decision, {
+          reverted: [...A.difference(decision.reverted, [column]), column],
+          accepted: A.difference(decision.accepted, [column])
+        })
+      )
   })
 )
 
@@ -384,7 +388,8 @@ const editWrite = (input: {
     row: rowId,
     decision: O.match(deciding.decisionOf(rowId), {
       onNone: () => ReviewDecision.make({ edits: { [column]: value } }),
-      onSome: (decision) => ReviewDecision.make({ ...decision, edits: R.set(decision.edits, column, value) })
+      onSome: (decision) =>
+        ReviewDecision.make(Struct.assign(decision, { edits: R.set(decision.edits, column, value) }))
     }),
     patch: Patch.cases.Edit.make({ kind: "Edit", column, value })
   }
@@ -433,7 +438,7 @@ export function act(input: ActInput): Outcome {
               row: rowId,
               decision: O.match(d.decisionOf(rowId), {
                 onNone: () => ReviewDecision.make({ place: kept }),
-                onSome: (decision) => ReviewDecision.make({ ...decision, place: kept })
+                onSome: (decision) => ReviewDecision.make(Struct.assign(decision, { place: kept }))
               }),
               patch: keeping()
             }
@@ -479,7 +484,7 @@ export function act(input: ActInput): Outcome {
           writes: [
             {
               row: rowId,
-              decision: ReviewDecision.make({ ...decision.value, place: putBack(decision.value.place) }),
+              decision: ReviewDecision.make(Struct.assign(decision.value, { place: putBack(decision.value.place) })),
               patch: Patch.cases.PutBack.make({ kind: "PutBack" })
             }
           ],

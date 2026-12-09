@@ -24,6 +24,7 @@ import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import { beforeEach, vi } from "vitest"
 
@@ -2362,7 +2363,7 @@ workstationTests("infra setup: the dry run says what a run would", (it) => {
         const real = O.getOrElse((yield* run(world(), given, { env, mine: file })).stopped, () => "")
         expect(real).toContain(words)
         const dry = world({ terminal: false })
-        yield* run(dry, { ...given, dryRun: true }, { env, mine: file })
+        yield* run(dry, Struct.assign(given, { dryRun: true }), { env, mine: file })
         expect(A.filter(dry.current.log, Str.includes("As things are"))).toEqual([
           `say: As things are, a run stops before step 1: ${real}`
         ])

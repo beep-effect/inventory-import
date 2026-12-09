@@ -17,6 +17,7 @@ import * as Result from "effect/Result"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
@@ -594,10 +595,11 @@ it.effect(
 it.effect(
   "a row from a stale review is retried only if the group's recorded rows leave it untouched",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
-    const twoRows = StagedTable.make({
-      ...table,
-      rows: [...table.rows, { rowNumber: 3, cells: [StagedCell.make({ text: "HB-9", shown: O.none() })] }]
-    })
+    const twoRows = StagedTable.make(
+      Struct.assign(table, {
+        rows: [...table.rows, { rowNumber: 3, cells: [StagedCell.make({ text: "HB-9", shown: O.none() })] }]
+      })
+    )
     const world = yield* modelWorld({ importId, table: twoRows, owner: ana, members: [ana, dana] })
     const client = yield* world.memberAs(ana)
     const other = yield* world.memberAs(dana)
@@ -743,10 +745,11 @@ it("a receipt advances only the waiting press linked to it, even after restoring
     commandId: RequestId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c62"),
     command: DecideRow.Command.make({ ...press, step: "put-back", flags: "{}" })
   })
-  const independent = QueuedReviewAct.make({
-    ...later,
-    commandId: RequestId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c63")
-  })
+  const independent = QueuedReviewAct.make(
+    Struct.assign(later, {
+      commandId: RequestId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c63")
+    })
+  )
   const sending = [ActSent.make({ act: original })]
   const restored = resumeActs([...sending, waitingReviewPress(sending, later), ActWaiting.make({ act: independent })])
   const claimed = O.getOrThrow(sendNextAct(restored))

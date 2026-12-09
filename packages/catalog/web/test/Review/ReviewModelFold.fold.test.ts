@@ -21,6 +21,7 @@ import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import type { StoryFailure } from "@alchemy.run/domain/Story"
 
@@ -182,7 +183,9 @@ it.effect(
     )
     const split = partsOf(unit)
     expect(split.length).toBe(2)
-    const one: ReadonlyArray<Part> = A.map(A.take(split, 1), (part) => ({ ...part, rows: A.map(unit, (w) => w.row) }))
+    const one: ReadonlyArray<Part> = A.map(A.take(split, 1), (part) =>
+      Struct.assign(part, { rows: A.map(unit, (w) => w.row) })
+    )
     const splitByPatch = yield* regionTexts(fold({ own: {}, groups: [groupOf(1, split, 0)] }))
     const onePatch = yield* regionTexts(fold({ own: {}, groups: [groupOf(1, one, 0)] }))
     expect(splitByPatch).toEqual(acted)

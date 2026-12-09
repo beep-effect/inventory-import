@@ -19,6 +19,7 @@ import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as Base64Url from "effect/encoding/Base64Url"
 
 import { getSomesStruct } from "@beep/utils/Option"
@@ -931,18 +932,19 @@ const orderFromPins: {
 } = dual(2, (view: TableView, base: TableView): ReadonlyArray<string> =>
   namesIn(
     groupByPin(
-      TableView.make({
-        ...base,
-        columns: A.map(base.columns, (column) =>
-          O.match(
-            A.findFirst(view.columns, (found) => found.property === column.property),
-            {
-              onNone: () => column,
-              onSome: ({ pin }) => ColumnView.make({ ...column, pin })
-            }
+      TableView.make(
+        Struct.assign(base, {
+          columns: A.map(base.columns, (column) =>
+            O.match(
+              A.findFirst(view.columns, (found) => found.property === column.property),
+              {
+                onNone: () => column,
+                onSome: ({ pin }) => ColumnView.make(Struct.assign(column, { pin }))
+              }
+            )
           )
-        )
-      })
+        })
+      )
     ).columns
   )
 )
@@ -1258,17 +1260,18 @@ export const readView: {
   const sized = O.map(sizes, A.getSuccesses)
   const layOut = (columns: A.NonEmptyReadonlyArray<ColumnView>): A.NonEmptyReadonlyArray<ColumnView> =>
     A.map(columns, (column) =>
-      ColumnView.make({
-        ...column,
-        width: O.match(sized, {
-          onNone: () => column.width,
-          onSome: (found) =>
-            A.findFirst(found, ([name]) => name === column.property).pipe(
-              O.map(([, pixels]) => pixels),
-              O.orElse(() => column.width)
-            )
+      ColumnView.make(
+        Struct.assign(column, {
+          width: O.match(sized, {
+            onNone: () => column.width,
+            onSome: (found) =>
+              A.findFirst(found, ([name]) => name === column.property).pipe(
+                O.map(([, pixels]) => pixels),
+                O.orElse(() => column.width)
+              )
+          })
         })
-      })
+      )
     )
   const laidOut = O.match(ordered, {
     onNone: () => layOut(options.base.columns),
@@ -1280,43 +1283,44 @@ export const readView: {
     value: groupByPin(
       TableView.make({
         columns: A.map(laidOut, (column) =>
-          ColumnView.make({
-            ...column,
-            hidden: O.match(hidden, {
-              onNone: () => column.hidden,
-              onSome: (names) => A.contains(names, column.property)
-            }),
-            // A column the definition holds at the end stays there, whatever the `pin` key names.
-            pin: O.match(pinned, {
-              onNone: () => column.pin,
-              onSome: (found) =>
-                ColumnPin.is.End(column.pin)
-                  ? column.pin
-                  : O.match(
-                      A.findFirst(found, ([name]) => name === column.property),
-                      {
-                        onNone: () => ColumnPin.Enum.None,
-                        onSome: ([, pin]) => pin
-                      }
-                    )
-            }),
-            format: O.match(formatted, {
-              onNone: () => column.format,
-              onSome: (found) =>
-                O.map(
-                  A.findFirst(found, ([name]) => name === column.property),
-                  ([, id]) => id
-                )
-            }),
-            total: O.match(totalled, {
-              onNone: () => column.total,
-              onSome: (found) =>
-                O.map(
-                  A.findFirst(found, ([name]) => name === column.property),
-                  ([, calculation]) => calculation
-                )
+          ColumnView.make(
+            Struct.assign(column, {
+              hidden: O.match(hidden, {
+                onNone: () => column.hidden,
+                onSome: (names) => A.contains(names, column.property)
+              }),
+              // A column the definition holds at the end stays there, whatever the `pin` key names.
+              pin: O.match(pinned, {
+                onNone: () => column.pin,
+                onSome: (found) =>
+                  ColumnPin.is.End(column.pin)
+                    ? column.pin
+                    : O.match(
+                        A.findFirst(found, ([name]) => name === column.property),
+                        {
+                          onNone: () => ColumnPin.Enum.None,
+                          onSome: ([, pin]) => pin
+                        }
+                      )
+              }),
+              format: O.match(formatted, {
+                onNone: () => column.format,
+                onSome: (found) =>
+                  O.map(
+                    A.findFirst(found, ([name]) => name === column.property),
+                    ([, id]) => id
+                  )
+              }),
+              total: O.match(totalled, {
+                onNone: () => column.total,
+                onSome: (found) =>
+                  O.map(
+                    A.findFirst(found, ([name]) => name === column.property),
+                    ([, calculation]) => calculation
+                  )
+              })
             })
-          })
+          )
         ),
         coverage: options.base.coverage,
         typeIcons: options.base.typeIcons,

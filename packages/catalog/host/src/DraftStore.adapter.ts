@@ -13,6 +13,7 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
+import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as SqlSchema from "effect/sql/SqlSchema"
 
@@ -438,12 +439,12 @@ export const DraftStoreD1 = Layer.effect(
       readonly scope: Scope
       readonly by: string
     }): Effect.fn.Return<O.Option<StagedTable>, D1Error> {
-      const asked = UploadAsked.make({ ...input.scope, by: input.by })
+      const asked = UploadAsked.make(Struct.assign(input.scope, { by: input.by }))
       const [uploads, chunks] = yield* batch([upload(asked), uploadPieces(asked)])
       const pending = A.head(uploads)
       if (O.isNone(pending)) return O.none()
       return O.some(
-        StagedTable.make({ ...pending.value.headJson, rows: A.flatMap(chunks, ({ rowsJson }) => rowsJson) })
+        StagedTable.make(Struct.assign(pending.value.headJson, { rows: A.flatMap(chunks, ({ rowsJson }) => rowsJson) }))
       )
     })
 
@@ -964,7 +965,7 @@ export const DraftStoreD1 = Layer.effect(
         ...A.map(input.history, (payload, position) =>
           journal({ at, position, entry: { kind: JournalKind.Enum.Act, payload } })
         ),
-        ...A.map(input.decisions, (row) => writeDecision({ ...row, at, now })),
+        ...A.map(input.decisions, (row) => writeDecision(Struct.assign(row, { at, now }))),
         ...A.map(input.cleared, (row) => clearDecision({ at, row })),
         ...A.map(input.takenBack, (payload) => insertPart({ at, payload })),
         eraseHistory(at),

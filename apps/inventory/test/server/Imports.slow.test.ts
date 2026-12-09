@@ -15,6 +15,7 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import type * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import type { BadRequestProblem, InternalServerErrorProblem } from "effect/http-api/HttpApiError"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
 import type { HttpClientError } from "effect/http/HttpClientError"
@@ -163,7 +164,7 @@ layer(TypedApp)("an import of items", (it) => {
       const vendorOption = A.get(crate.vendors, 1)
       assertTrue(O.isSome(vendorOption), "expected vendor to be present")
       const vendor = vendorOption.value
-      expect({ ...vendor, unitCost: digits(vendor.unitCost) }).toEqual({
+      expect(Struct.assign(vendor, { unitCost: digits(vendor.unitCost) })).toEqual({
         vendorName: "Tidewater Fasteners",
         vendorSku: O.none(),
         unitCost: "3.87",

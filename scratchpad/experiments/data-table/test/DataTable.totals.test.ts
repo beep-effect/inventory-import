@@ -16,6 +16,7 @@ import * as Result from "effect/Result"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import type * as RpcClientError from "effect/rpc/RpcClientError"
 
 import type { Internals } from "@alchemy.run/domain/Model"
@@ -369,7 +370,7 @@ layer(scratchItemsLayer)("the totals against the oracle", (it) => {
     > {
       const rows = yield* messyRows
       const source = TableSource.held(rows, metadata, options)
-      const view = TableView.make({ ...everyColumnWith("Count"), coverage: true })
+      const view = TableView.make(Struct.assign(everyColumnWith("Count"), { coverage: true }))
       const summary = yield* source.summary(TableQuery.make({}), summaryRequestOf(view, table.columns))
       const coverage = R.fromEntries(
         A.map(summary.coverage, (found) => [found.property, `${found.filled} of 155`] as const)

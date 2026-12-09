@@ -509,7 +509,7 @@ export const ImportBatchStoreD1: Layer.Layer<ImportBatchStore, never, D1Client.D
       }): ReadonlyArray<Effect.Effect<D1Query<NoRows>, D1Error>> =>
         input.line.pipe(
           A.fromOption,
-          A.map((line) => lineInsert({ marked: input.at, line: { ...line, ...auditColumns(line) } }))
+          A.map((line) => lineInsert({ marked: input.at, line: Struct.assign(line, auditColumns(line)) }))
         )
 
       const fileInsert = yield* Drizzle.statement({
@@ -690,7 +690,7 @@ export const ImportBatchStoreD1: Layer.Layer<ImportBatchStore, never, D1Client.D
               made: [
                 ...outcomes,
                 ...changes,
-                countsUpdate({ ...counts, marked: at, plan: plan.id }),
+                countsUpdate(Struct.assign(counts, { marked: at, plan: plan.id })),
                 ...lineRow({ at, line })
               ]
             })
@@ -747,7 +747,7 @@ export const ImportBatchStoreD1: Layer.Layer<ImportBatchStore, never, D1Client.D
               organizationId,
               by: write.by,
               byName: write.byName,
-              ...takenBackLine({ ...counts, fileName: file.value.fileName }),
+              ...takenBackLine(Struct.assign(counts, { fileName: file.value.fileName })),
               at: write.at
             })
           )
@@ -755,7 +755,11 @@ export const ImportBatchStoreD1: Layer.Layer<ImportBatchStore, never, D1Client.D
           yield* batch(
             marked({
               at,
-              made: [walkUpdate({ ...counts, marked: at, change: write.change }), ...outcomes, ...lineRow({ at, line })]
+              made: [
+                walkUpdate(Struct.assign(counts, { marked: at, change: write.change })),
+                ...outcomes,
+                ...lineRow({ at, line })
+              ]
             })
           )
         },

@@ -6,6 +6,7 @@
 
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 
 import * as Domain from "@alchemy.run/domain"
 
@@ -118,5 +119,5 @@ export declare namespace Event {
  * @category combinators
  */
 export const evolve = ImportState.whileOpen((s, e: Event): ImportState.State =>
-  ImportState.Open.make({ ...s, changes: e.change })
+  ImportState.Open.make(Struct.assign(s, { changes: e.change }))
 )

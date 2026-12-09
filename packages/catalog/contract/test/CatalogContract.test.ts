@@ -555,19 +555,22 @@ describe("the Items address", () => {
   )
 
   it.effect("reads an address with no search, as a client older than the search box writes it, as no search", () =>
-    params.decoding().succeedEffect(Struct.omit(address, ["search"]), ItemQueryParams.make({ ...asked, search: "" }))
+    params
+      .decoding()
+      .succeedEffect(Struct.omit(address, ["search"]), ItemQueryParams.make(Struct.assign(asked, { search: "" })))
   )
 
   it.effect("is written as the same address", () => params.encoding().succeedEffect(asked, address))
 
   it.effect("writes a filter with no name of its own without one", () =>
     params.encoding().succeedEffect(
-      ItemQueryParams.make({
-        ...asked,
-        filters: [
-          { id: "category", value: ["components"], variant: "select", operator: "inArray", filterId: undefined }
-        ]
-      }),
+      ItemQueryParams.make(
+        Struct.assign(asked, {
+          filters: [
+            { id: "category", value: ["components"], variant: "select", operator: "inArray", filterId: undefined }
+          ]
+        } as const)
+      ),
       { ...address, filters: '[{"id":"category","value":["components"],"variant":"select","operator":"inArray"}]' }
     )
   )

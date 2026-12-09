@@ -105,7 +105,7 @@ const retarget: {
   <Row>(metadata: Metadata<Row>, filter: ObjectFilter): ObjectFilter
 } = dual(2, <Row>(metadata: Metadata<Row>, filter: ObjectFilter): ObjectFilter =>
   foldFilter<ObjectFilter>(filter, {
-    property: (leaf) => ({ ...leaf, property: named(metadata, leaf.property) }),
+    property: (leaf) => Object.assign({}, leaf, { property: named(metadata, leaf.property) }),
     and: (filters) => And.make({ filters }),
     or: (filters) => Or.make({ filters }),
     not: (inner) => Not.make({ filter: inner })

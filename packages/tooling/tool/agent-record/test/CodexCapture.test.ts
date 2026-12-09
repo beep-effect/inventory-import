@@ -15,6 +15,7 @@ import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import * as Struct from "effect/Struct"
 import * as Digest from "effect/crypto/Digest"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
@@ -188,11 +189,15 @@ layer(services)("Codex capture", (it) => {
       const sessions = yield* repositorySessions({ repository, tables: path.join(data, "tables") })
       expect(sessions).toHaveLength(1)
       expect(sessions[0]?.evidence).toHaveLength(4)
-      const old = WitnessSession.make({
-        ...O.getOrThrow(A.head(sessions)),
-        session: SessionKey.make({ harness: "Codex", sessionId: "old" }),
-        briefingReads: O.none()
-      })
+      const old = WitnessSession.make(
+        A.head(sessions).pipe(
+          O.getOrThrow,
+          Struct.assign({
+            session: SessionKey.make({ harness: "Codex", sessionId: "old" }),
+            briefingReads: O.none()
+          })
+        )
+      )
       const json = yield* WitnessSession.Collection.FromJson.encodeEffect([old])
       const connection = yield* openParquet()
       yield* writePartition({

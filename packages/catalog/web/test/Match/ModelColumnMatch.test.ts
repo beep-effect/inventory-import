@@ -16,6 +16,7 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
+import * as Struct from "effect/Struct"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
@@ -78,7 +79,7 @@ describe("a model column match", () => {
           { field: "name", examples: ["Chair"] }
         ])
       )
-      assertNone(modelColumnMapping({ state: Open.make({ ...state, columns: "{" }), head, table }))
+      assertNone(modelColumnMapping({ state: Open.make(Struct.assign(state, { columns: "{" })), head, table }))
     })
   )
 

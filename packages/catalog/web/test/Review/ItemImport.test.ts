@@ -16,6 +16,7 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import { englishEvidence } from "@inventory/catalog-contract/Import/ProposalEvidence.catalog"
 import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
@@ -152,12 +153,11 @@ describe("items_messy.csv", () => {
       const proposalOf = (n: number) => {
         const expectedSome4 = O.flatMap(A.head(rowOf(result, n).problems), (p) => p.proposal)
         assertTrue(O.isSome(expectedSome4), "expected O.flatMap(A.head(rowOf(result, n).problems), (p) => p.proposal)")
-        return {
-          ...expectedSome4.value,
+        return Struct.assign(expectedSome4.value, {
           ...proposalTraits(expectedSome4.value.reading),
           group: proposalGroupKey(expectedSome4.value.group),
           labels: A.map(proposalTraits(expectedSome4.value.reading).labels, englishEvidence)
-        }
+        })
       }
       expect(head(49)).toMatchObject({ kind: "Missing", field: O.some("sku"), tone: "Blocker", proposal: O.none() })
       expect(head(25)?.reason).toEqual(RowReason.cases.NegativeCost.make({ cell: "-2.44" }))
@@ -203,7 +203,7 @@ describe("items_messy.csv", () => {
       ).toBe(true)
       expect(
         A.map(rowOf(result, 18).changes, (change) =>
-          change.how === "Typed" ? change : { ...change, basis: englishEvidence(change.basis) }
+          change.how === "Typed" ? change : Struct.assign(change, { basis: englishEvidence(change.basis) })
         )
       ).toEqual([
         {
@@ -287,12 +287,11 @@ describe("a row discontinued yet active", () => {
         const expectedSome13 = O.flatMap(A.head(about), (p) => p.proposal)
         assertTrue(O.isSome(expectedSome13), "expected O.flatMap(A.head(about), (p) => p.proposal)")
         expect(
-          {
-            ...expectedSome13.value,
+          Struct.assign(expectedSome13.value, {
             ...proposalTraits(expectedSome13.value.reading),
             group: proposalGroupKey(expectedSome13.value.group),
             labels: A.map(proposalTraits(expectedSome13.value.reading).labels, englishEvidence)
-          },
+          }),
           `row ${line}`
         ).toMatchObject({
           field: "isActive",
@@ -344,7 +343,7 @@ describe("a second import", () => {
       expect([again.counts.already, again.counts.ready, again.counts.needs]).toEqual([25, 0, 0])
       // The stored SHH-9574 has another name and cost than the file's row 2: the row waits, and says where.
       const other = A.map(stored, (item) =>
-        item.sku === "SHH-9574" ? { ...item, name: "Oak Insert", unitCost: cost("11") } : item
+        item.sku === "SHH-9574" ? Struct.assign(item, { name: "Oak Insert", unitCost: cost("11") }) : item
       )
       const asked = reviewOf(table, {}, other)
       expect([asked.counts.already, asked.counts.decision]).toEqual([24, 1])

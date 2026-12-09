@@ -16,6 +16,7 @@ import * as Formatter from "effect/Formatter"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as Argument from "effect/cli/Argument"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
@@ -179,10 +180,11 @@ export const checkBaseline = Effect.fn("Check.baseline")(function* (input: {
   const { request } = input
   const repo = yield* Repo
   const path = yield* Path.Path
-  const resolved = BaselineRequest.make({
-    ...request,
-    worktrees: A.map(request.worktrees, (folder) => path.resolve(repo.root, folder))
-  })
+  const resolved = BaselineRequest.make(
+    Struct.assign(request, {
+      worktrees: A.map(request.worktrees, (folder) => path.resolve(repo.root, folder))
+    })
+  )
   const isPush = resolved.case === "push-code" || resolved.case === "push-document"
   const facts = isPush
     ? { dirty: A.empty<string>(), offMain: A.empty<string>() }

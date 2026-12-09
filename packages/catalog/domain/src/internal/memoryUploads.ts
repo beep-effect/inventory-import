@@ -14,6 +14,7 @@ import * as Order from "effect/Order"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import type { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
@@ -101,7 +102,7 @@ export const memoryUploads = ({
           (upload) =>
             upload.organizationId === actor.organizationId && upload.actorId === actor.id && upload.key === key
         )
-        if (O.isSome(same)) return [same.value.id, { ...state, uploads: kept }]
+        if (O.isSome(same)) return [same.value.id, Struct.assign(state, { uploads: kept })]
         const upload = MemUpload.make({
           organizationId: actor.organizationId,
           actorId: actor.id,
@@ -115,7 +116,7 @@ export const memoryUploads = ({
           createdAt: now,
           chunks: []
         })
-        return [upload.id, { ...state, uploads: A.append(kept, upload) }]
+        return [upload.id, Struct.assign(state, { uploads: A.append(kept, upload) })]
       })
       const answer: Result.Result<ImportId, FileProblem> = Result.succeed(id)
       return answer
@@ -142,18 +143,19 @@ export const memoryUploads = ({
       seq: number,
       rows: ReadonlyArray<StagedRow>
     ): Effect.fn.Return<Result.Result<void, FileProblem>> {
-      yield* Ref.update(ref, (state) => ({
-        ...state,
-        uploads: A.map(state.uploads, (entry) =>
-          entry.organizationId === actor.organizationId &&
-          entry.actorId === actor.id &&
-          entry.id === upload.id &&
-          // The first copy of a piece stays.
-          !A.some(entry.chunks, (chunk) => chunk.seq === seq)
-            ? { ...entry, chunks: A.append(entry.chunks, { seq, rows }) }
-            : entry
-        )
-      }))
+      yield* Ref.update(ref, (state) =>
+        Struct.assign(state, {
+          uploads: A.map(state.uploads, (entry) =>
+            entry.organizationId === actor.organizationId &&
+            entry.actorId === actor.id &&
+            entry.id === upload.id &&
+            // The first copy of a piece stays.
+            !A.some(entry.chunks, (chunk) => chunk.seq === seq)
+              ? Struct.assign(entry, { chunks: A.append(entry.chunks, { seq, rows }) })
+              : entry
+          )
+        })
+      )
       const answer: Result.Result<void, FileProblem> = Result.succeed(undefined)
       return answer
     })
@@ -201,8 +203,7 @@ export const memoryUploads = ({
         })
         return [
           true,
-          {
-            ...state,
+          Struct.assign(state, {
             uploads: A.filter(state.uploads, (entry) => entry !== staged),
             drafts: A.append(state.drafts, draft),
             activity: A.append(
@@ -216,7 +217,7 @@ export const memoryUploads = ({
                 at
               })
             )
-          }
+          })
         ]
       })
     })
@@ -291,7 +292,10 @@ export const memoryUploads = ({
         return yield* Ref.modify(ref, (state): readonly [boolean, CatalogState] =>
           O.match(uploadOf(state, actor, id), {
             onNone: () => [false, state],
-            onSome: (found) => [true, { ...state, uploads: A.filter(state.uploads, (entry) => entry !== found) }]
+            onSome: (found) => [
+              true,
+              Struct.assign(state, { uploads: A.filter(state.uploads, (entry) => entry !== found) })
+            ]
           })
         )
       })

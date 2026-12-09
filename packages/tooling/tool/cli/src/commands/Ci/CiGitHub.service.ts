@@ -1,7 +1,8 @@
 /**
  * What the `ci` steps ask GitHub, through `gh`: the last passing push of CI on a branch, a pull request's comments and
  * the writing of one, the open issues with a label and the opening of one, and, for the census, the checkout's
- * repository, the completed runs of `ci.yml` made in a window and a run's jobs. Every call a `ci` step makes to GitHub goes
+ * repository, the completed runs of `ci.yml` made in a window, a run's jobs (an attempt's through the census's cache) and
+ * the account's core quota. Every call a `ci` step makes to GitHub goes
  * through this one service, so a test stands in for it and no test writes to GitHub.
  *
  * **Details**
@@ -15,11 +16,16 @@
 
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import type * as FileSystem from "effect/FileSystem"
+import { pipe } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import type * as Path from "effect/Path"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
+import * as Str from "effect/String"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
 import { jsonCollection } from "@beep/schema/Wire"
@@ -31,6 +37,9 @@ import { $I } from "../../internal/identity.ts"
 import { spanQuery } from "./Census.rules.ts"
 import type { WorkflowJob } from "./Census.schema.ts"
 import { CensusSpan, JobsPage, RunsPage, SpanListing } from "./Census.schema.ts"
+import type { AttemptRef } from "./CensusCache.service.ts"
+import { CensusCache, CensusCacheLive } from "./CensusCache.service.ts"
+import { CoreQuota } from "./CensusQuota.schema.ts"
 import { IssueComment, OpenIssue } from "./Ci.schema.ts"
 import { PullRequestLabels } from "./Hold.schema.ts"
 
@@ -254,8 +263,15 @@ export interface CiGitHubShape {
   readonly repository: Effect.Effect<string, RepoError>
   /** The completed runs of `ci.yml` made in a window, every page, with the count GitHub gives for the query. */
   readonly runsIn: (query: RunsQuery) => Effect.Effect<SpanListing, RepoError>
-  /** A run's jobs, every page of a hundred, for its latest attempt. */
+  /** A run's jobs, every page of a hundred, for its latest attempt, always read fresh. */
   readonly jobsOf: (run: RunRef) => Effect.Effect<ReadonlyArray<WorkflowJob>, RepoError>
+  /**
+   * An attempt's jobs, every page of a hundred, through the census's cache: the kept ones when there are, else read
+   * and kept once every job has ended.
+   */
+  readonly attemptJobs: (attempt: AttemptRef) => Effect.Effect<ReadonlyArray<WorkflowJob>, RepoError>
+  /** The account's core quota, from `gh api rate_limit`, which costs no call of it. */
+  readonly coreQuota: Effect.Effect<CoreQuota, RepoError>
 }
 
 /**
@@ -313,6 +329,32 @@ class RepositoryName extends S.Opaque<RepositoryName, { readonly brand: unique s
   )
 }
 
+/** The core quota as `gh api rate_limit` gives it: `reset` in seconds since the epoch. */
+class CoreOnWire extends S.Opaque<CoreOnWire, { readonly brand: unique symbol }>()(
+  S.Struct({
+    limit: S.Int.pipe(S.annotateKey({ description: "The calls the account may make in the hour" })),
+    remaining: S.Int.pipe(S.annotateKey({ description: "The calls left until the reset" })),
+    reset: S.Int.pipe(S.annotateKey({ description: "When the count starts again, in seconds since the epoch" }))
+  }).pipe($I.annotate("CoreOnWire", { description: "The core quota as gh api rate_limit gives it" }))
+) {}
+
+/** The part of `gh api rate_limit`'s document the census reads. */
+class RateLimitOnWire extends S.Opaque<RateLimitOnWire, { readonly brand: unique symbol }>()(
+  S.Struct({
+    resources: S.Struct({ core: CoreOnWire }).pipe(S.annotateKey({ description: "The quota of each API" }))
+  }).pipe($I.annotate("RateLimitOnWire", { description: "The document gh api rate_limit prints" }))
+) {
+  static readonly FromJson = S.fromJsonString(RateLimitOnWire).pipe(
+    withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec) }))
+  )
+}
+
+/**
+ * The lines `gh api --paginate --jq tojson` prints, one page of JSON each. Pages are read so, not with `--slurp`,
+ * since an older `gh` (2.46 on one of the machines) does not have it.
+ */
+const pageLines = (said: string): ReadonlyArray<string> => pipe(said, Str.split("\n"), A.filter(Str.isNonEmpty))
+
 /** The document that sets a comment's body. */
 class CommentDocument extends S.Opaque<CommentDocument, { readonly brand: unique symbol }>()(
   S.Struct({ body }).pipe($I.annotate("CommentDocument", { description: "The JSON a comment is written with" }))
@@ -339,17 +381,32 @@ class IssueDocument extends S.Opaque<IssueDocument, { readonly brand: unique sym
   )
 }
 
-/**
- * The real GitHub: `gh` started from the repository's root, with the token the step's `GH_TOKEN` gives it.
- *
- * @category layers
- */
-export const CiGitHubLive: Layer.Layer<CiGitHub, never, Repo> = Layer.effect(
+/** The real GitHub over a cache of attempts' jobs given to it. */
+const CiGitHubOverCache: Layer.Layer<CiGitHub, never, Repo | CensusCache> = Layer.effect(
   CiGitHub,
   Effect.gen(function* () {
     const repo = yield* Repo
+    const cache = yield* CensusCache
 
     const gh = ghOf(repo)
+
+    /** A run's or an attempt's jobs, every page of a hundred, read one page a line. */
+    const jobPages = Effect.fn("CiGitHub.jobPages")(function* (read: {
+      readonly step: string
+      readonly path: string
+    }): Effect.fn.Return<ReadonlyArray<WorkflowJob>, RepoError> {
+      const said = yield* gh({
+        step: read.step,
+        args: ["api", "-X", "GET", read.path, "-f", "per_page=100", "--paginate", "--jq", "tojson"],
+        stdin: ""
+      })
+      const pages = yield* Effect.forEach(
+        pageLines(said),
+        (line) => JobsPage.FromJson.decodeEffect(line).pipe(Effect.mapError(RepoError.fromGhCodecError(read.step))),
+        { concurrency: 1 }
+      )
+      return A.flatMap(pages, (page) => page.jobs)
+    })
 
     /** Sends a JSON document to a path of GitHub's API. */
     const send = Effect.fn("CiGitHub.send")(function* (call: {
@@ -509,12 +566,15 @@ export const CiGitHubLive: Layer.Layer<CiGitHub, never, Repo> = Layer.effect(
           "-f",
           "per_page=100",
           "--paginate",
-          "--slurp"
+          "--jq",
+          "tojson"
         ],
         stdin: ""
       })
-      const pages = yield* RunsPage.Collection.FromJson.decodeEffect(said).pipe(
-        Effect.mapError(RepoError.fromGhCodecError(step))
+      const pages = yield* Effect.forEach(
+        pageLines(said),
+        (line) => RunsPage.FromJson.decodeEffect(line).pipe(Effect.mapError(RepoError.fromGhCodecError(step))),
+        { concurrency: 1 }
       )
       return SpanListing.make({
         span: query.span,
@@ -526,26 +586,35 @@ export const CiGitHubLive: Layer.Layer<CiGitHub, never, Repo> = Layer.effect(
     const jobsOf: CiGitHubShape["jobsOf"] = Effect.fn("CiGitHub.jobsOf")(function* (
       run: RunRef
     ): Effect.fn.Return<ReadonlyArray<WorkflowJob>, RepoError> {
-      const step = `Reading the jobs of run ${run.id}`
-      const said = yield* gh({
-        step,
-        args: [
-          "api",
-          "-X",
-          "GET",
-          `repos/${run.repository}/actions/runs/${run.id}/jobs`,
-          "-f",
-          "per_page=100",
-          "--paginate",
-          "--slurp"
-        ],
-        stdin: ""
+      return yield* jobPages({
+        step: `Reading the jobs of run ${run.id}`,
+        path: `repos/${run.repository}/actions/runs/${run.id}/jobs`
       })
-      const pages = yield* JobsPage.Collection.FromJson.decodeEffect(said).pipe(
+    })
+
+    const attemptJobs: CiGitHubShape["attemptJobs"] = Effect.fn("CiGitHub.attemptJobs")(function* (
+      attempt: AttemptRef
+    ): Effect.fn.Return<ReadonlyArray<WorkflowJob>, RepoError> {
+      const fresh = jobPages({
+        step: `Reading the jobs of run ${attempt.id}, attempt ${attempt.attempt}`,
+        path: `repos/${attempt.repository}/actions/runs/${attempt.id}/attempts/${attempt.attempt}/jobs`
+      })
+      return yield* cache.through({ attempt, fresh })
+    })
+
+    const coreQuota: CiGitHubShape["coreQuota"] = Effect.gen(function* () {
+      const step = "Reading the account's core quota"
+      const said = yield* gh({ step, args: ["api", "rate_limit"], stdin: "" })
+      const limits = yield* RateLimitOnWire.FromJson.decodeEffect(said).pipe(
         Effect.mapError(RepoError.fromGhCodecError(step))
       )
-      return A.flatMap(pages, (page) => page.jobs)
-    })
+      const core = limits.resources.core
+      return CoreQuota.make({
+        limit: core.limit,
+        remaining: core.remaining,
+        resetsAt: DateTime.makeUnsafe(core.reset * 1000)
+      })
+    }).pipe(Effect.withSpan("CiGitHub.coreQuota"))
 
     return CiGitHub.of({
       passingPushHeads,
@@ -557,7 +626,18 @@ export const CiGitHubLive: Layer.Layer<CiGitHub, never, Repo> = Layer.effect(
       openIssue,
       repository,
       runsIn,
-      jobsOf
+      jobsOf,
+      attemptJobs,
+      coreQuota
     })
   })
 )
+
+/**
+ * The real GitHub: `gh` started from the repository's root, with the token the step's `GH_TOKEN` gives it, and the
+ * census's cache on disk beside it.
+ *
+ * @category layers
+ */
+export const CiGitHubLive: Layer.Layer<CiGitHub | CensusCache, never, Repo | FileSystem.FileSystem | Path.Path> =
+  CiGitHubOverCache.pipe(Layer.provideMerge(CensusCacheLive))

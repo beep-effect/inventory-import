@@ -28,6 +28,7 @@ import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as Command from "effect/cli/Command"
 import * as TestClock from "effect/testing/TestClock"
 
@@ -253,7 +254,9 @@ describe("the check recorder", () => {
       {},
       Effect.gen(function* () {
         const { recorder, file } = yield* recorderIn({})
-        const many = TurboNote.make({ ...note, words: A.makeBy(12, (n) => `task-${n}-${Str.repeat(60)("x")}`) })
+        const many = TurboNote.make(
+          Struct.assign(note, { words: A.makeBy(12, (n) => `task-${n}-${Str.repeat(60)("x")}`) })
+        )
         yield* Effect.forEach(
           A.makeBy(20, (n) => n),
           (n) =>

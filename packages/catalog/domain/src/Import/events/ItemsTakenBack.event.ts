@@ -5,6 +5,7 @@
  */
 
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 
 import * as Domain from "@alchemy.run/domain"
 
@@ -115,16 +116,19 @@ export declare namespace Event {
  */
 export const evolve = evolveBy((s: ImportState.State, e: Event): ImportState.State =>
   ImportState.guards.TakenBack(s)
-    ? ImportState.TakenBack.make({
-        ...s,
-        walkedAt: e.takeBack,
-        removed: e.removed,
-        kept: e.kept,
-        inForce: e.kept
-      })
+    ? ImportState.TakenBack.make(
+        Struct.assign(s, {
+          walkedAt: e.takeBack,
+          removed: e.removed,
+          kept: e.kept,
+          inForce: e.kept
+        })
+      )
     : ImportState.guards.Open(s)
-      ? ImportState.Open.make({ ...s, walkedAt: e.takeBack, inForce: s.confirmedAt === 0 ? e.kept : s.inForce })
+      ? ImportState.Open.make(
+          Struct.assign(s, { walkedAt: e.takeBack, inForce: s.confirmedAt === 0 ? e.kept : s.inForce })
+        )
       : ImportState.guards.Imported(s)
-        ? ImportState.Imported.make({ ...s, walkedAt: e.takeBack })
+        ? ImportState.Imported.make(Struct.assign(s, { walkedAt: e.takeBack }))
         : s
 )
