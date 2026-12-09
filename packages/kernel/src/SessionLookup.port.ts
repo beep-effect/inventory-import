@@ -13,12 +13,12 @@
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
-import type * as Effect from "effect/Effect"
+import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import type * as Headers from "effect/http/Headers"
 
-import type { NotSignedIn } from "./AccessError.errors.ts"
+import { AccessReason, NotSignedIn } from "./AccessError.errors.ts"
 import { Member } from "./Member.schema.ts"
 import type { StorageUnavailable } from "./Storage.errors.ts"
 import { DisplayName } from "./Text.schema.ts"
@@ -168,3 +168,19 @@ export interface SessionLookupShape {
  * @category services
  */
 export class SessionLookup extends Context.Service<SessionLookup, SessionLookupShape>()($I.id("SessionLookup")) {}
+
+/**
+ * A `verdictOf` that finds no session on any request: every call is refused `NotSignedIn`, asked to sign in.
+ *
+ * **When to use**
+ *
+ * In a lookup made for a story, a proof or a test whose session names who acts by another way, so that no request is
+ * ever given a member from headers.
+ *
+ * @category predicates
+ */
+export const noVerdict: SessionLookupShape["verdictOf"] = Effect.fn("SessionLookup.verdictOf")(
+  function* (): Effect.fn.Return<never, NotSignedIn> {
+    return yield* NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) })
+  }
+)

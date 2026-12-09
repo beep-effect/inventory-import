@@ -37,18 +37,19 @@ import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
-import { isCoveredBy } from "../../Text.schema.ts"
+import { splitByExceptions } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { LawRead, Unread } from "./internal/budget.ts"
 import { hashedKitFiles } from "./internal/kit.ts"
-import { Standing, ledgerAgainst, ledgerFiles, ledgerShard, readLedger } from "./internal/ledger.ts"
+import { ledgerAgainst, ledgerFiles, ledgerShard, readLedger } from "./internal/ledger.ts"
+import type { LedgerLawEncoded } from "./internal/listed.ts"
 import {
+  answeredFindings,
   codeFiles,
   heldFindings,
-  ledgerLawCases,
+  ledgerLawFindingCases,
   listedPlaces,
-  standingFindingFields,
-  unreadFindingCase
+  placeAtCase
 } from "./internal/listed.ts"
 import { WaitKind, readWaits } from "./internal/waitsCode.ts"
 
@@ -90,12 +91,6 @@ export const waitsExceptions: ReadonlyArray<WaitsException> = [
   { path: "packages/tooling/tool/app-map/test/fixtures/WallClock.fixture.ts", why: "waits on a real browser" }
 ]
 
-/** Whether a path from the root is under an exception. */
-const isExcepted =
-  (exceptions: ReadonlyArray<WaitsException>) =>
-  (file: string): boolean =>
-    A.some(exceptions, ({ path }) => isCoveredBy(path)(file))
-
 /**
  * No test waits in real time and no source reads the wall clock, or a refusal and each place
  *
@@ -108,13 +103,11 @@ const isExcepted =
  */
 export const WaitsFinding = S.TaggedUnion({
   Clean: listedPlaces,
-  ...ledgerLawCases,
   At: {
-    place: S.String.pipe(S.annotateKey({ description: "The file and line, as file:line" })),
+    ...placeAtCase(),
     kind: WaitKind.pipe(S.annotateKey({ description: "What kind of place waits in real time or reads the wall clock" }))
   },
-  Standing: standingFindingFields(),
-  Unread: unreadFindingCase()
+  ...ledgerLawFindingCases()
 }).pipe(
   $I.annotate("WaitsFinding", {
     description: "No test waits in real time and no source reads the wall clock, or a refusal and each place"
@@ -130,14 +123,9 @@ export declare namespace WaitsFinding {
    * @category models
    */
   export type Encoded =
+    | LedgerLawEncoded
     | { readonly _tag: "Clean"; readonly listed: number }
-    | { readonly _tag: "Broken" }
-    | { readonly _tag: "Unheld" }
-    | { readonly _tag: "Unlisted"; readonly why: string }
     | { readonly _tag: "At"; readonly place: string; readonly kind: WaitKind.Encoded }
-    | { readonly _tag: "Standing"; readonly file: string; readonly standing: Standing.Encoded; readonly words: string }
-    | { readonly _tag: "Ledger"; readonly said: string }
-    | { readonly _tag: "Unread"; readonly place: string; readonly why: string }
 }
 
 /** What each kind of place is, and what to write instead. */
@@ -187,25 +175,6 @@ export const waitsSentence = (exceptions: ReadonlyArray<WaitsException>): ((find
     Unread: ({ place, why }) => err(`${place}  ${why}`)
   })
 
-/** A refusal and its problems, or a clean answer, with how many files the ledger lists, when there are none. */
-const answered = (input: {
-  readonly problems: ReadonlyArray<WaitsFinding>
-  readonly listed: number
-}): ReadonlyArray<WaitsFinding> =>
-  A.isReadonlyArrayNonEmpty(input.problems)
-    ? A.prepend(
-        input.problems,
-        A.some(
-          input.problems,
-          (problem) =>
-            WaitsFinding.guards.At(problem) ||
-            (WaitsFinding.guards.Standing(problem) && Standing.guards.Grew(problem.standing))
-        )
-          ? WaitsFinding.cases.Broken.make({})
-          : WaitsFinding.cases.Unheld.make({})
-      )
-    : A.of(WaitsFinding.cases.Clean.make({ listed: input.listed }))
-
 /** The places in one file, each as a finding at its line, or why it was not read. */
 const placesIn = Effect.fn("Waits.placesIn")(function* (
   file: string
@@ -242,19 +211,14 @@ export const waits = Effect.fn("Waits.waits")(function* (
   if (Result.isFailure(listed)) {
     return A.make(WaitsFinding.cases.Unheld.make({}), WaitsFinding.cases.Unlisted.make({ why: listed.failure }))
   }
-  const files = listed.success
-  const excepted = isExcepted(exceptions)
-  const stale = A.filterMap(exceptions, ({ path }) =>
-    A.some(files, (file) => isExcepted([{ path, why: "" }])(file))
-      ? Result.failVoid
-      : Result.succeed(
-          WaitsFinding.cases.Unread.make({
-            place: path,
-            why: "is an exception of the law, but no file it reads is there: take it off"
-          })
-        )
+  const split = splitByExceptions(listed.success, exceptions)
+  const read = split.read
+  const stale = A.map(split.stale, (place) =>
+    WaitsFinding.cases.Unread.make({
+      place,
+      why: "is an exception of the law, but no file it reads is there: take it off"
+    })
   )
-  const read = A.filter(files, (file) => !excepted(file))
   const held = yield* heldFindings({
     files: read,
     ledger: ledger.success,
@@ -264,14 +228,17 @@ export const waits = Effect.fn("Waits.waits")(function* (
     report: (at) => WaitsFinding.cases.Standing.make(at)
   })
   const against = yield* ledgerAgainst({ path: waitsLedger, now: ledger.success, files: read })
-  return answered({
-    problems: A.appendAll(
-      A.appendAll(
-        stale,
-        A.map(against, (said) => WaitsFinding.cases.Ledger.make({ said }))
+  return answeredFindings(
+    {
+      problems: A.appendAll(
+        A.appendAll(
+          stale,
+          A.map(against, (said) => WaitsFinding.cases.Ledger.make({ said }))
+        ),
+        held
       ),
-      held
-    ),
-    listed: A.length(ledgerFiles(ledger.success))
-  })
+      clean: WaitsFinding.cases.Clean.make({ listed: A.length(ledgerFiles(ledger.success)) })
+    },
+    WaitsFinding
+  )
 })

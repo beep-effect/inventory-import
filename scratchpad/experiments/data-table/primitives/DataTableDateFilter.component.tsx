@@ -19,11 +19,12 @@ import type { DateRange } from "react-day-picker"
 
 import { Button } from "@inventory/ui/components/button"
 import { Calendar } from "@inventory/ui/components/calendar"
+import { formatFilterDate } from "@inventory/ui/components/data-table/data-table-utils"
 import { useDirection } from "@inventory/ui/components/direction"
 import { Popover, PopoverContent, PopoverTrigger } from "@inventory/ui/components/popover"
 import { Separator } from "@inventory/ui/components/separator"
 
-import { dateOfDay, dayOfDate, daysLabel } from "./RangeFilter.rules.ts"
+import { dateOfDay, daysLabel } from "./RangeFilter.rules.ts"
 import { readerLocale } from "./ReaderLocale.atoms.ts"
 
 /**
@@ -89,12 +90,12 @@ export const DataTableDateFilter = ({ title, multiple, value, onChange, quick }:
       const range = O.all([O.orElse(start, () => end), O.orElse(end, () => start)])
       onChange(
         O.map(range, ([first, last]) => ({
-          from: dayOfDate(first),
-          to: first.toDateString() === last.toDateString() ? O.none() : O.some(dayOfDate(last))
+          from: formatFilterDate(first),
+          to: first.toDateString() === last.toDateString() ? O.none() : O.some(formatFilterDate(last))
         }))
       )
     } else if (!multiple && "getTime" in date) {
-      onChange(O.some({ from: dayOfDate(date), to: O.none() }))
+      onChange(O.some({ from: formatFilterDate(date), to: O.none() }))
     }
   }
 

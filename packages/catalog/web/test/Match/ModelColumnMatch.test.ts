@@ -47,9 +47,10 @@ import { makeApi } from "@inventory/client/Call.runtime"
 import { settle } from "@inventory/client/TestWorld"
 
 import { catalogClientWith } from "../support/catalog.ts"
-import { stage, textFile } from "../support/files.ts"
+import { textFile } from "../support/files.ts"
 import { modelWorld } from "../support/modelWorld.ts"
 import { memberOf, memberStart } from "../support/session.ts"
+import { stage } from "../support/stage.ts"
 
 const importId = ImportId.make("00000000-0000-4000-8000-000000000024")
 

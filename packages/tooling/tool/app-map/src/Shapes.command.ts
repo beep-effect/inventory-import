@@ -8,7 +8,7 @@
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
-import * as Path from "effect/Path"
+import type * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as S from "effect/Schema"
 import * as Command from "effect/cli/Command"
@@ -20,7 +20,7 @@ import type { ShapeInference } from "./ShapeInference.service.ts"
 import type { ShapeInferenceFailed, ShapeRefused } from "./Shapes.schema.ts"
 import { ShapesReport } from "./Shapes.schema.ts"
 import { writeShapes } from "./Shapes.task.ts"
-import { Target } from "./Target.schema.ts"
+import { readTarget } from "./TargetFile.task.ts"
 
 const { example } = examplesAt("bun run beep map")
 
@@ -46,13 +46,11 @@ export const shapesCommand = Command.make(
     ShapeInference | FileSystem.FileSystem | Path.Path
   > {
     const fs = yield* FileSystem.FileSystem
-    const paths = yield* Path.Path
-    const file = yield* fs.readFileString(target)
-    const policy = yield* Target.FromJson.decodeEffect(file).pipe(Effect.mapError(() => "Invalid target file"))
+    const { target: policy, targetDirectory } = yield* readTarget(target)
     const text = yield* fs.readFileString(capture)
     const report = yield* writeShapes({
       target: policy,
-      targetDirectory: paths.dirname(paths.resolve(target)),
+      targetDirectory,
       capture: text
     })
     const encoded = yield* ShapesReport.FromJson.encodeEffect(report)

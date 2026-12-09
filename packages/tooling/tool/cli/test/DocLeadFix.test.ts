@@ -10,11 +10,11 @@ import { expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
-import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 import * as Command from "effect/cli/Command"
 
+import { given } from "../src/Groups.command.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { DocExtractorLive } from "../src/commands/Docs/DocExtract.service.ts"
 import { docsFixCommand } from "../src/commands/Docs/DocMaintenance.command.ts"
@@ -29,11 +29,6 @@ const config = {
   [`${pkgDir}/tsconfig.json`]: json({ include: ["src"] })
 }
 const fix = (write: boolean) => fixDocRecords({ kind: "leads", asked: O.some("@fixture/sample"), write })
-const withExtractor = <Value, Error, Services>(test: Effect.Effect<Value, Error, Services>) =>
-  DocExtractorLive.pipe(
-    Layer.build,
-    Effect.flatMap((extractor) => Effect.provideContext(test, extractor))
-  )
 const reading = ({ doc, lead }: { readonly doc: string; readonly lead: string }) =>
   A.join(
     [
@@ -69,7 +64,7 @@ it.effect(
         const repeatedSource = yield* repo.text(path)
         expect(repeated[0]?.text).toContain("0 places changed")
         expect(repeatedSource).toBe(repaired)
-      }).pipe(withExtractor),
+      }).pipe(given(DocExtractorLive)),
       pkgDir
     )
   },
@@ -132,7 +127,7 @@ it.effect(
         expect(appliedSource).toBe(expected)
         const repeated = yield* fix(true)
         expect(repeated[0]?.text).toContain("0 places changed")
-      }).pipe(withExtractor),
+      }).pipe(given(DocExtractorLive)),
       pkgDir
     )
   },
@@ -216,7 +211,7 @@ it.effect(
         const repeatedSource = yield* repo.text(path)
         expect(repeated[0]?.text).toContain("0 places changed")
         expect(repeatedSource).toBe(expected)
-      }).pipe(withExtractor),
+      }).pipe(given(DocExtractorLive)),
       pkgDir
     )
   },
@@ -324,7 +319,7 @@ it.effect(
         expect(error.message).toContain("would require another pass")
         expect(firstSource).toBe(original)
         expect(secondSource).toBe(unsafe)
-      }).pipe(withExtractor),
+      }).pipe(given(DocExtractorLive)),
       pkgDir
     )
   },
@@ -348,7 +343,7 @@ it.effect(
         expect(error.message).toContain("cannot be written verbatim as a JSDoc paragraph")
         expect(firstSource).toBe(original)
         expect(secondSource).toBe(refused)
-      }).pipe(withExtractor),
+      }).pipe(given(DocExtractorLive)),
       pkgDir
     )
   },
