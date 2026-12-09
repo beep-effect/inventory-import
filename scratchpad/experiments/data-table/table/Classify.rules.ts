@@ -77,10 +77,7 @@ const refuse: {
 
 /** The identifiers that mean a calendar day: the repository's `CalendarDay`, and the port's `DateValue`. */
 const dayIdentifiers: ReadonlyArray<string> = A.filter(
-  [
-    SchemaAST.resolveIdentifier(CalendarDay.ast),
-    SchemaAST.resolveIdentifier(DateValue.ast)
-  ],
+  [SchemaAST.resolveIdentifier(CalendarDay.ast), SchemaAST.resolveIdentifier(DateValue.ast)],
   P.isString
 )
 

@@ -11,6 +11,7 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 import { readerTags } from "@beep/locale/LocaleTag"
+import { CalendarDay } from "@beep/schema/LocalDate"
 import {
   DateType,
   DecimalType,
@@ -20,7 +21,6 @@ import {
   LongType,
   StringType
 } from "@beep/table-schema/DataType"
-import { CalendarDay } from "@beep/schema/LocalDate"
 import { StructFieldApiName } from "@beep/table-schema/Identifier"
 import type { PropertyType } from "@beep/table-schema/Property"
 import { ArrayType, StructFieldType, StructType } from "@beep/table-schema/Property"
