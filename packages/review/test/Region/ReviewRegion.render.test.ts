@@ -19,7 +19,6 @@ import { ColumnMatch } from "@inventory/review/Region/values/ColumnMatch.value"
 import { ReviewColumn } from "@inventory/review/Region/values/ReviewColumn.value"
 import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
 import { windowWidth } from "@inventory/ui/ContentWidth.atoms"
-import { TooltipProvider } from "@inventory/ui/components/tooltip"
 
 vi.hoisted(() => {
   vi.stubGlobal(
@@ -31,7 +30,22 @@ vi.hoisted(() => {
     Object.assign(new EventTarget(), { cookie: "", createElement: () => ({ getContext: () => null }) })
   )
 })
-vi.mock("sonner", () => ({ toast: vi.fn() }))
+vi.mock("@inventory/ui/components/toast", () => ({
+  toast: Object.assign(
+    vi.fn(() => "1"),
+    {
+      success: vi.fn(() => "1"),
+      info: vi.fn(() => "1"),
+      warning: vi.fn(() => "1"),
+      error: vi.fn(() => "1"),
+      loading: vi.fn(() => "1"),
+      promise: vi.fn(() => "1"),
+      update: vi.fn(() => true),
+      dismiss: vi.fn()
+    }
+  ),
+  Toaster: () => null
+}))
 afterAll(() => vi.unstubAllGlobals())
 
 const h = React.createElement
@@ -67,9 +81,7 @@ const drawAt = ({ width, columns, ...options }: RenderInput & { readonly width: 
     mode: RegionMode.Embedded(),
     ...options
   })
-  return ReactDOMServer.renderToStaticMarkup(
-    h(RegistryContext.Provider, { value: registry }, h(TooltipProvider, null, region))
-  )
+  return ReactDOMServer.renderToStaticMarkup(h(RegistryContext.Provider, { value: registry }, region))
 }
 
 const draw = (input: RenderInput) => drawAt({ ...input, width: 1600 })
