@@ -15,7 +15,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * **Details**
  *
- * A tier of the check: `loop` (`bun run check`, before every push), `ci` (`bun run beep check run --tier ci`, CI's `rest` job) or
+ * A tier of the check: `loop` (`bun run check`, before every push), `ci` (`bun run beep check run --tier ci`, CI's package checks) or
  * `full` (`bun run check:full`, before a release).
  *
  * @category models

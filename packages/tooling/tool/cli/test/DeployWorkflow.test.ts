@@ -703,13 +703,13 @@ layer(here)("the deploy workflow", (it) => {
   )
 
   it.effect(
-    "a pull request's run names the main it tested in a step of rest, in the words the merge gate reads",
+    "a pull request's run names the main it tested in a step of the plan job, in the words the merge gate reads",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError, Repo> {
       const source = yield* text("ci.yml")
       const ci = yield* S.decodeUnknownEffect(
         S.Struct({
           jobs: S.Struct({
-            rest: S.Struct({
+            plan: S.Struct({
               steps: S.Array(
                 S.Struct({
                   name: S.optionalKey(S.String),
@@ -721,7 +721,7 @@ layer(here)("the deploy workflow", (it) => {
           })
         })
       )(parse(source))
-      const steps = ci.jobs.rest.steps
+      const steps = ci.jobs.plan.steps
       const asked = A.findFirstIndex(steps, (step) => step.id === "tested")
       expect(O.map(asked, (index) => steps[index]?.run)).toEqual(O.some("bun run beep ci tested-main"))
       expect(O.flatMap(asked, (index) => O.fromUndefinedOr(steps[index + 1]?.name))).toEqual(

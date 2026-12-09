@@ -1,8 +1,8 @@
 /**
  * The partition table: each job of CI's check as the workflow runs it, with the required name it answers to, what it
- * runs, its runner's settings, the profile rule that says which change reaches it and its weight. The workflow does
- * not read it yet: it projects the jobs as they are, unpacked and uncut, so the workflow can be moved onto it without
- * changing what runs.
+ * runs, its runner's settings, the profile rule that says which change reaches it and its weight. The workflow's plan
+ * job allocates its matrices from it (`ci plan --github`), and the pre-push hook selects its steps from the same
+ * plan.
  *
  * @packageDocumentation
  */
@@ -66,10 +66,13 @@ const modelPart = ({
     times: O.some(times)
   })
 
-/** The root laws' runner: the laws' own width, one test worker, and the workflow runs the ledgers' base is read from. */
+/**
+ * The root laws' runner: the laws' own width, one test worker, and the workflow runs the ledgers' base is read from.
+ * Thirty minutes: a merge group forces, so the root laws run uncached in every group, about fourteen minutes.
+ */
 const laws = ({ concurrency, times }: { readonly concurrency: number; readonly times: string }) =>
   RunnerSettings.make({
-    timeoutMinutes: 15,
+    timeoutMinutes: 30,
     concurrency: O.some(concurrency),
     vitestWorkers: O.some(1),
     forced: true,
@@ -93,6 +96,14 @@ const plain = (timeoutMinutes: number) =>
     readsRuns: false,
     times: O.none()
   })
+
+/**
+ * The most work, in seconds, that short partitions are packed onto one runner up to: eight minutes, the ceiling past
+ * which a job is cut.
+ *
+ * @category constants
+ */
+export const packingCeiling = 480
 
 const longest = ["@beep/repo-cli", "@inventory/catalog-domain"]
 const screens = "@inventory/catalog-web"

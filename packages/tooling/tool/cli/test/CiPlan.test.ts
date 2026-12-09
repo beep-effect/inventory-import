@@ -10,19 +10,31 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
+import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 
 import { ChangeRead, ProfilePackage } from "../src/commands/Check/CheckProfile.schema.ts"
 import type { PartitionId } from "../src/commands/Check/CiPartition.schema.ts"
 import {
+  CiJob,
   CiPlan,
   LeftOutReason,
   PackageSelection,
   Partition,
   PartitionWork
 } from "../src/commands/Check/CiPartition.schema.ts"
-import { partitions } from "../src/commands/Check/CiPartitions.data.ts"
-import { leftOut, matrixRows, packByWeight, planFor, planLines } from "../src/commands/Check/CiPlan.rules.ts"
+import { packingCeiling, partitions } from "../src/commands/Check/CiPartitions.data.ts"
+import {
+  jobOf,
+  jobsFor,
+  leftOut,
+  matrixFor,
+  packByWeight,
+  packageFilters,
+  planFor,
+  planLines,
+  skippedFor
+} from "../src/commands/Check/CiPlan.rules.ts"
 import type { CiEvent } from "../src/commands/Ci/Census.schema.ts"
 import { CiPartitionsFinding, partitionFindings } from "../src/commands/Laws/CiPartitions.check.ts"
 
@@ -98,6 +110,7 @@ const ids = (plan: CiPlan): ReadonlyArray<PartitionId> => A.map(plan.allocated, 
 const leftIds = (plan: CiPlan): ReadonlyArray<PartitionId> => A.map(plan.leftOut, (entry) => entry.partition)
 const everyId = A.map(partitions, (partition) => partition.id)
 const events: ReadonlyArray<CiEvent> = ["merge_group", "push"]
+const jobs = CiJob.literals
 
 describe("the partition table", () => {
   it("holds the 13 jobs of the check, each id once", () => {
@@ -204,12 +217,104 @@ describe("the plan of a run", () => {
     }
   })
 
-  it("prints one line a partition under a heading, and a matrix row for each it allocates", () => {
+  it("prints one line a partition under a heading, and every partition it allocates in one job's matrix", () => {
     const plan = planFor({ event: "merge_group", change: changeOf(["docs/ci.md"]), table: partitions })
     const lines = planLines({ plan, table: partitions })
     expect(A.head(lines)).toEqual(O.some("ci plan (merge_group): 13 of 13 partitions allocated"))
     expect(lines).toHaveLength(14)
-    expect(A.map(matrixRows({ plan, table: partitions }), (row) => row.partition)).toEqual(everyId)
+    const rows = A.flatMap(jobs, (job) => matrixFor({ plan, table: partitions, job, ceiling: packingCeiling }))
+    expect(
+      A.sort(
+        A.flatMap(rows, (row) => row.partitions),
+        Str.Order
+      )
+    ).toEqual(A.sort(everyId, Str.Order))
+  })
+})
+
+describe("the jobs of the workflow", () => {
+  const all = planFor({ event: "merge_group", change: changeOf(["docs/ci.md"]), table: partitions })
+  const rowsOf = (plan: CiPlan, job: CiJob) => matrixFor({ plan, table: partitions, job, ceiling: packingCeiling })
+
+  it("gives the laws' halves to `laws`, and every other partition to the job of its required name", () => {
+    const byJob = A.map(jobs, (job) => [
+      job,
+      A.map(
+        A.filter(partitions, (partition) => jobOf(partition) === job),
+        (partition) => partition.id
+      )
+    ])
+    expect(byJob).toEqual([
+      ["laws", ["laws-root", "laws-documentation"]],
+      ["parts", ["rest-longest", "rest-others", "web", "slow-grid", "slow-app-first", "two-reviewers"]],
+      ["model", ["prove", "verify", "fold", "mutants"]],
+      ["reason", ["reason"]]
+    ])
+  })
+
+  it("packs short work within a job by weight: the two reviewers with the screens, the proofs with the search", () => {
+    expect(A.map(rowsOf(all, "parts"), (row) => row.partitions)).toEqual([
+      ["rest-longest"],
+      ["rest-others"],
+      ["slow-grid"],
+      ["two-reviewers", "web"],
+      ["slow-app-first"]
+    ])
+    expect(A.map(rowsOf(all, "model"), (row) => row.partitions)).toEqual([["verify", "prove"], ["fold"], ["mutants"]])
+    expect(A.map(rowsOf(all, "laws"), (row) => row.partitions)).toEqual([["laws-root"], ["laws-documentation"]])
+    const runners = A.flatMap(jobs, (job) => rowsOf(all, job))
+    // Eleven runners for thirteen partitions: two fewer than a job a partition.
+    expect(runners).toHaveLength(11)
+  })
+
+  it("keeps a lone partition's name, timeout and artifact, and names, adds and joins a packed row's", () => {
+    const [root] = rowsOf(all, "laws")
+    expect(root).toEqual(
+      expect.objectContaining({ name: "The root laws", timeoutMinutes: 30, times: "turbo-runs-laws" })
+    )
+    const packed = A.findFirst(rowsOf(all, "parts"), (row) => row.partitions.length > 1)
+    expect(packed).toEqual(
+      O.some(
+        expect.objectContaining({
+          name: "Two reviewers on one draft + Check and test the catalog's screens",
+          timeoutMinutes: 30,
+          // Only the screens keep turbo's times, so the row keeps their artifact.
+          times: "turbo-runs-web"
+        })
+      )
+    )
+    const proofs = A.head(rowsOf(all, "model"))
+    expect(proofs).toEqual(
+      O.some(
+        expect.objectContaining({
+          name: "The search of the model + The model's proofs",
+          timeoutMinutes: 120,
+          times: "turbo-runs-verify-prove"
+        })
+      )
+    )
+  })
+
+  it("gives a documents-only pull request's work to `laws` alone and says what it left out of each required name", () => {
+    const plan = planFor({ event: "pull_request", change: changeOf(["docs/ci.md"]), table: partitions })
+    expect(jobsFor({ plan, table: partitions })).toEqual(["laws"])
+    expect(rowsOf(plan, "parts")).toEqual([])
+    expect(skippedFor({ plan, table: partitions, required: "Proofs" })).toContain("The model's proofs (documents only")
+    expect(skippedFor({ plan: all, table: partitions, required: "Check" })).toBe("nothing")
+  })
+
+  it("gives a merge group work in every job", () => {
+    expect(jobsFor({ plan: all, table: partitions })).toEqual(["laws", "parts", "model", "reason"])
+  })
+
+  it("writes a selection as turbo's filters", () => {
+    expect(packageFilters(PackageSelection.cases.All.make({}))).toEqual([])
+    expect(packageFilters(PackageSelection.cases.Named.make({ packages: ["@inventory/app"] }))).toEqual([
+      "--filter=@inventory/app"
+    ])
+    expect(packageFilters(PackageSelection.cases.AllBut.make({ packages: ["@beep/repo-cli"] }))).toEqual([
+      "--filter=!@beep/repo-cli"
+    ])
   })
 })
 

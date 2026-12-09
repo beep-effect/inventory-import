@@ -923,19 +923,68 @@ export declare namespace PartitionBin {
 }
 
 /**
- * One row of a run's matrix: the partition a job runs, its name in the checks list and the required name it answers to
+ * The job of `ci.yml` whose matrix holds a partition
+ *
+ * **Details**
+ *
+ * `laws` runs the root laws' halves and alone may read the workflow runs; `parts` runs every other partition the
+ * required name "Check, test and build" waits for; `model` runs those "Proofs and search of the model" waits for;
+ * `reason` runs the partitions no required name waits for. Partitions are packed onto runners within one job only, so
+ * a job's result is never shared by two required names.
+ *
+ * @category models
+ */
+// literal-case: the job ids of `ci.yml`, which its expressions name
+export const CiJob = LiteralKit(["laws", "parts", "model", "reason"]).pipe(
+  $I.annotate("CiJob", { description: "The job of ci.yml whose matrix holds a partition" }),
+  withStatics((schema) => ({
+    /**
+     * A list of jobs, and its JSON text, as the plan job publishes the jobs it allocates.
+     */
+    Collection: S.Array(schema).pipe(
+      withStatics((collection) => ({
+        FromJson: S.fromJsonString(collection).pipe(withStatics((codec) => ({ encodeEffect: S.encodeEffect(codec) })))
+      }))
+    )
+  }))
+)
+
+export type CiJob = typeof CiJob.Type
+
+export declare namespace CiJob {
+  /**
+   * `CiJob` as it is written.
+   *
+   * @category models
+   */
+  export type Encoded = "laws" | "parts" | "model" | "reason"
+}
+
+/**
+ * One row of a job's matrix: the partitions one runner runs, one after another, its name in the checks list, its
+ * timeout and the artifact its turbo times are kept under
+ *
+ * **Details**
+ *
+ * A row of one partition carries that partition's name, timeout and artifact, as the job had them before the plan; a
+ * row of several, packed by weight, names them all, joined by " + ", and adds their timeouts.
  *
  * @category models
  */
 export class MatrixRow extends S.Opaque<MatrixRow, { readonly brand: unique symbol }>()(
   S.Struct({
-    partition: PartitionId,
+    partitions: S.Array(PartitionId).pipe(
+      S.annotateKey({ description: "The partitions the runner runs, one after another" })
+    ),
     name: S.NonEmptyString.pipe(S.annotateKey({ description: "The job's name in the checks list" })),
-    required: RequiredName
+    timeoutMinutes: S.Int.check(S.isGreaterThanOrEqualTo(1)).pipe(
+      S.annotateKey({ description: "The job's timeout, in minutes: its partitions' timeouts added" })
+    ),
+    times: S.NonEmptyString.pipe(S.annotateKey({ description: "The artifact its turbo times are kept under" }))
   }).pipe(
     $I.annotate("MatrixRow", {
       description:
-        "One row of a run's matrix: the partition a job runs, its name in the checks list and the required name it answers to"
+        "One row of a job's matrix: the partitions one runner runs, its name in the checks list, its timeout and the artifact its turbo times are kept under"
     })
   )
 ) {
@@ -953,8 +1002,9 @@ export declare namespace MatrixRow {
    * @category models
    */
   export interface Encoded {
-    readonly partition: PartitionId.Encoded
+    readonly partitions: ReadonlyArray<PartitionId.Encoded>
     readonly name: string
-    readonly required: RequiredName.Encoded
+    readonly timeoutMinutes: number
+    readonly times: string
   }
 }

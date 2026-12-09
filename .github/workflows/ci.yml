@@ -31,39 +31,27 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'merge_group' }}
 
 jobs:
-  # The check is jobs that start at once, so a run lasts as long as its longest part and not as long as their sum on
-  # one runner's four cores: the two longest tasks each have a runner (`web`, `slow`), the root laws a third (`laws`)
-  # and every other package task shares a fourth (`rest`). The job named "Check, test and build" below waits for them
-  # and is the name the rule on main requires (packages/infra/src/GitHub.stack.ts).
-  #
-  # `rest` is two halves, a runner each: the CLI and the catalog's domain, whose tests (`@beep/repo-cli#test`, 190 to
-  # 330 s, and `@inventory/catalog-domain#test`, 240 to 260 s cold) are the two longest of the job, and every other
-  # package. On one runner the job's tasks added up to about 1,000 s on a cold run, two at a time, and turbo took
-  # 523 s. A package added later lands in the second half, which names the ones it leaves out.
-  rest:
-    name: ${{ matrix.name }}
+  # The plan of the run: which partitions of the check it gives a runner, read from the partition table in the
+  # repository's CLI (packages/tooling/tool/cli/src/commands/Check/CiPartitions.data.ts; goals/ci-plan, step 3). A pull
+  # request allocates each partition its change reaches, by the profile rule the partition names (`check profile`'s);
+  # the root laws run on every change, documents included; a merge group and a push allocate every partition. Within
+  # one job, short partitions are packed onto one runner by weight up to eight minutes of work, and a partition with a
+  # recorded reason to run alone keeps a runner of its own. Each job below takes its matrix from this job's outputs and
+  # derives the plan again before its work (`ci plan --verify`), so a plan that left out a partition with work fails the
+  # run. A job the plan gives no work is skipped, and the required name that waits for it says so.
+  plan:
+    name: The plan of this run
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    strategy:
-      # One half failing does not stop the other: a red run says everything that is wrong.
-      fail-fast: false
-      matrix:
-        include:
-          - half: longest
-            name: Check, test and build of the CLI and the catalog's domain
-            filter: --filter=@beep/repo-cli --filter=@inventory/catalog-domain
-            artifact: turbo-runs-rest-longest
-          - half: others
-            name: Check, test and build (all but the two longest)
-            filter: --filter='!@inventory/catalog-web' --filter='!@beep/repo-cli' --filter='!@inventory/catalog-domain'
-            artifact: turbo-runs-rest
-    # A merge group writes the shared cache, through the environment that alone holds the write token and that only
-    # main and the queue's own branches (`gh-readonly-queue/main/*`) may use; so does a push to main the queue did not
-    # make (its pusher is not `github-merge-queue[bot]`), which no group passed. Every other run only reads it, the
-    # queue's own push to main among them: it replays what its group wrote. A pusher that is missing or named otherwise
-    # writes, as the safe side. Named only once the repository's stack wrote the cache's settings, so no run makes the
-    # environment before the stack does (packages/infra/src/TurboCache.rules.ts).
-    environment: ${{ (github.event_name == 'merge_group' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && vars.TURBO_CACHE_API != '' && 'turbo-cache-write' || null }}
+    timeout-minutes: 10
+    outputs:
+      jobs: ${{ steps.plan.outputs.jobs }}
+      laws: ${{ steps.plan.outputs.laws }}
+      parts: ${{ steps.plan.outputs.parts }}
+      model: ${{ steps.plan.outputs.model }}
+      reason: ${{ steps.plan.outputs.reason }}
+      check_skipped: ${{ steps.plan.outputs.check_skipped }}
+      proofs_skipped: ${{ steps.plan.outputs.proofs_skipped }}
+      plan: ${{ steps.plan.outputs.plan }}
     steps:
       # The whole history, so the change can be compared with the commit it started from.
       - uses: actions/checkout@v7
@@ -89,121 +77,32 @@ jobs:
         env:
           MAIN: ${{ steps.tested.outputs.main }}
         run: echo "$MAIN"
-      # What the change is, for this job (goals/change-classification): `documents=true` when a pull request changes
-      # documents only, on the last line but one. A push or a merge queue's group is never asked, so main, a release
-      # branch and a group run everything; so does a change that cannot be read. If the command itself fails, the job
-      # fails. The base is `HEAD^1`, in
-      # every job and workflow that asks: a pull request's run checks out GitHub's merge of the branch into main, and
-      # that merge's first parent is the main it was made on. The event's `base.sha` can be a main one or two merges
-      # older (#220: 263 of main's files counted as a documents-only pull request's own, so everything ran).
-      - name: What the change is
-        id: profile
-        if: github.event_name == 'pull_request'
+      # The change is read against `HEAD^1`, in every job and workflow that asks: a pull request's run checks out
+      # GitHub's merge of the branch into main, and that merge's first parent is the main it was made on. The event's
+      # `base.sha` can be a main one or two merges older (#220: 263 of main's files counted as a documents-only pull
+      # request's own, so everything ran). A merge group and a push read no change. If the command fails, the run does.
+      - name: The plan
+        id: plan
         env:
           BASE: HEAD^1
-        run: |
-          bun run --silent beep check profile rest "$BASE" > "$RUNNER_TEMP/profile.txt"
-          cat "$RUNNER_TEMP/profile.txt"
-          tail -n 2 "$RUNNER_TEMP/profile.txt" >> "$GITHUB_OUTPUT"
-      # The shared turbo cache (goals/ci-speed, step 9): beep-effect's Worker, team `inventory`. A merge group, and a
-      # push to main the queue did not make, read and write; a pull request, the queue's push to main and a release
-      # branch only read; a fork's run is given no token and keeps turbo's local cache, as every run does until the
-      # repository's stack has written the settings.
-      - name: The shared cache
-        env:
-          API: ${{ vars.TURBO_CACHE_API }}
-          TEAM: ${{ vars.TURBO_CACHE_TEAM }}
-          TOKEN: ${{ (github.event_name == 'merge_group' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && secrets.TURBO_CACHE_WRITE_TOKEN || secrets.TURBO_CACHE_READ_TOKEN }}
-          MODE: ${{ (github.event_name == 'merge_group' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && 'local:rw,remote:rw' || 'local:rw,remote:r' }}
-        run: bun run beep ci shared-cache
-      # Through turbo: type-check, lint, the fast tests and the production build: the package tasks of `check:ci`
-      # (`check packages`), without the package the `web` job checks. The root laws are the `laws` job's, the slow
-      # tests the `slow` job's, and the review model's proofs, its search and its other long tests the `model` jobs'.
-      # The runner has four cores. Turbo would start ten tasks at once and each test run a worker per core, which
-      # made tests several times slower than they are and failed them on their limits; two tasks at a time with one
-      # test worker each is what four cores carry (measured: docs/standards/engineering.md, "The check on CI").
-      # `--continue` runs every task even after one fails, so a red run lists everything that is wrong.
-      # A merge group runs every task again with `--force`, whatever the shared cache holds, and writes its results
-      # over what was there: a result a pull request replayed from a workstation is made again on CI before the queue
-      # merges it, so a difference between the two keeps the pull request out of main. The queue pushes to main the
-      # commit its group passed, so that push replays every task; a push to main the queue did not make forces and
-      # writes as a group does.
-      # The longest properties run fewer times on a pull request (vitest.shared.ts; Benjamin's decision of
-      # 2026-11-26), and only while no cache is shared. A merge group and a push leave the variable unset, as a
-      # workstation does: turbo hashes unset apart from any value, and the group, a push the queue did not make and the
-      # workstation are the cache's only writers, so a pull request that set it could replay no test, and the queue's
-      # push replays its group's results only because both leave it unset. Once the cache exists a pull request leaves
-      # it unset too, and pays today's counts on the tests it changed (Benjamin's decision of 2026-11-26, the second).
-      - name: Fewer property runs on a pull request, while no cache is shared
-        if: ${{ github.event_name == 'pull_request' && vars.TURBO_CACHE_API == '' }}
-        run: echo "PROPERTY_RUNS=short" >> "$GITHUB_ENV"
-      - name: Install ripgrep for the CLI's published search test
-        if: ${{ matrix.half == 'longest' && steps.profile.outputs.documents != 'true' }}
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends ripgrep
-      # A change to documents only runs none of this: the `laws` job reads documents.
-      - name: Check, test and build
-        if: ${{ steps.profile.outputs.documents != 'true' }}
-        run: bun run beep check packages -- ${{ matrix.filter }} --summarize --continue --concurrency=2 ${{ (github.event_name == 'merge_group' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
-        env:
-          VITEST_MAX_WORKERS: 1
-      - name: Install Chromium for the static reference
-        if: ${{ !cancelled() && matrix.half == 'others' && steps.profile.outputs.documents != 'true' }}
-        run: bun run --cwd apps/docs browser:install
-      - name: Read the static reference and load its graphs
-        if: ${{ !cancelled() && matrix.half == 'others' && steps.profile.outputs.documents != 'true' }}
-        run: bun run --cwd apps/docs test:reference
-      - name: Keep the static reference screenshots
-        if: ${{ !cancelled() && matrix.half == 'others' && steps.profile.outputs.documents != 'true' }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: docs-reference-screenshots
-          path: apps/docs/.scratch/reference-*.png
-          include-hidden-files: true
-          if-no-files-found: warn
-      - name: Record Website startup CPU
-        if: ${{ !cancelled() && matrix.half == 'others' && steps.profile.outputs.documents != 'true' }}
-        continue-on-error: true
-        timeout-minutes: 2
-        run: bun run beep app build startup
-      # Turbo's own time for each task of this job (`--summarize` writes it), kept with the run: what a change to
-      # the jobs is measured against (goals/ci-speed). The folder's name starts with a dot, which the action leaves
-      # out unless told.
-      - name: Keep turbo's times
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: ${{ matrix.artifact }}
-          path: .turbo/runs/*.json
-          include-hidden-files: true
-          if-no-files-found: warn
+        run: bun run beep ci plan --github "$BASE"
 
   # Every root law of `bun run check` (`check laws`), on every change, documents included:
   # nothing a document can fail is left out (the format check, the documents' own check, the key scan, the private
-  # paths and the rest read them). Most laws read every code file on one core, and in `rest` they took a third of its
-  # task time two at a time (goals/ci-speed, step 12). They run ten at once. The documentation shard runs two
-  # package tasks at a time on a separate runner so its compilers do not compete with the root laws.
-  # The shared cache as `rest` has it (goals/ci-cache, step 5): `rest` ran these laws before, so without it a
-  # documents-only pull request would replay nothing here. The laws with a ledger are never replayed; the rest are.
+  # paths and the rest read them). Most laws read every code file on one core (goals/ci-speed, step 12). The root laws
+  # run ten at once; the documentation laws run two package tasks at a time on a runner of their own, so their compilers
+  # do not compete with the root laws. The laws with a ledger are never replayed from the shared cache; the rest are.
   laws:
+    needs: plan
+    if: ${{ contains(fromJSON(needs.plan.outputs.jobs), 'laws') }}
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - shard: root
-            name: The root laws
-            width: 10
-            artifact: turbo-runs-laws
-          - shard: documentation
-            name: The documentation laws
-            width: 2
-            artifact: turbo-runs-documentation
+      matrix: ${{ fromJSON(needs.plan.outputs.laws) }}
     name: ${{ matrix.name }}
     runs-on: ubuntu-latest
-    # A merge group forces, so the root laws run uncached in every group: about fourteen minutes, which the room
-    # here has to cover or no group ever passes.
-    timeout-minutes: 30
+    # Thirty minutes, the table's: a merge group forces, so the root laws run uncached in every group, about fourteen
+    # minutes, which the room here has to cover or no group ever passes.
+    timeout-minutes: ${{ matrix.timeoutMinutes }}
     # A job's permissions replace the workflow's: the bans' ledgers are compared, on a push, with the last commit of the
     # branch whose run passed, so this job alone reads the runs.
     permissions:
@@ -229,8 +128,16 @@ jobs:
         with:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
+      # The plan derived again from the same event and change: the job fails when the plan it was given does not hold
+      # a partition this runner runs, or leaves out a partition with work.
+      - name: The plan holds this job's work
+        id: verified
+        env:
+          BASE: HEAD^1
+          PLAN: ${{ needs.plan.outputs.plan }}
+        run: bun run beep ci plan --verify ${{ join(matrix.partitions, ' --verify ') }} "$BASE"
       - name: Install scratchpad dependencies
-        if: ${{ matrix.shard == 'root' && hashFiles('scratchpad/bun.lock') != '' }}
+        if: ${{ contains(matrix.partitions, 'laws-root') && hashFiles('scratchpad/bun.lock') != '' }}
         working-directory: scratchpad
         run: bun install --frozen-lockfile
       # On a push, compare the ledgers with an earlier passing push so an increase in a failed or skipped run is
@@ -252,9 +159,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           BEFORE: ${{ github.event.before }}
         run: bun run beep ci ledger-base
-      # The shared turbo cache, as in `rest` above: a merge group, and a push to main the queue did not make, read and
-      # write; a pull request, the queue's push to main and a release branch only read; and a fork's run, or any run
-      # before the repository's stack wrote the settings, keeps turbo's local cache.
+      # The shared turbo cache (goals/ci-speed, step 9; goals/ci-cache, step 5): beep-effect's Worker, team
+      # `inventory`. A merge group, and a push to main the queue did not make, read and write; a pull request, the
+      # queue's push to main and a release branch only read; and a fork's run, or any run before the repository's stack
+      # wrote the settings, keeps turbo's local cache.
       - name: The shared cache
         env:
           API: ${{ vars.TURBO_CACHE_API }}
@@ -262,25 +170,31 @@ jobs:
           TOKEN: ${{ (github.event_name == 'merge_group' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && secrets.TURBO_CACHE_WRITE_TOKEN || secrets.TURBO_CACHE_READ_TOKEN }}
           MODE: ${{ (github.event_name == 'merge_group' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && 'local:rw,remote:rw' || 'local:rw,remote:r' }}
         run: bun run beep ci shared-cache
-      # A merge group runs every law again with `--force`, as `rest` does its tasks, and the queue's push to main
-      # replays them. Ten at once is turbo's own default, named so the check's host budget, which bounds a run that names
-      # no width, leaves it as it was. The one law that starts vitest (`patches:prove`) runs one test file at a time, so
-      # one worker is what it always used.
-      - name: Run the selected laws
-        run: bun run beep check laws --shard ${{ matrix.shard }} -- --concurrency=${{ matrix.width }} ${{ (github.event_name == 'merge_group' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
+      # A merge group runs every law again with `--force`, and the queue's push to main replays them. Ten at once is
+      # turbo's own default, named so the check's host budget, which bounds a run that names no width, leaves it as it
+      # was. The one law that starts vitest (`patches:prove`) runs one test file at a time, so one worker is what it
+      # always used. A step runs when the runner holds its partition, and after another partition's failure too.
+      - name: The root laws
+        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'laws-root') }}
+        run: bun run beep check laws --shard root -- --concurrency=10 ${{ (github.event_name == 'merge_group' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
+        env:
+          VITEST_MAX_WORKERS: 1
+      - name: The documentation laws
+        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'laws-documentation') }}
+        run: bun run beep check laws --shard documentation -- --concurrency=2 ${{ (github.event_name == 'merge_group' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
         env:
           VITEST_MAX_WORKERS: 1
       # The laws with a ledger that this step names, again, against the base the step above named: in the check above they compared
       # with their own default (where this commit left main; on main, the commit before), which misses a number raised
       # in an earlier push whose run did not pass. They take seconds. LEDGER_BASE is given to this step alone.
       - name: The bans' ledgers against the last passing push
-        if: ${{ !cancelled() && matrix.shard == 'root' && steps.base.outputs.ledger_base != '' }}
+        if: ${{ !cancelled() && contains(matrix.partitions, 'laws-root') && steps.base.outputs.ledger_base != '' }}
         run: bunx turbo run @beep/repo-cli#promises:check @beep/repo-cli#diagnostics:check @beep/repo-cli#assertions:check @beep/repo-cli#atom-builds:check @beep/repo-cli#atom-names:check @beep/repo-cli#block-files:check @beep/repo-cli#component-names:check @beep/repo-cli#dual:check @beep/repo-cli#event-props:check @beep/repo-cli#readonly:check @beep/repo-cli#fast-refresh:check @beep/repo-cli#module-folders:check @beep/repo-cli#pattern-keys:check @beep/repo-cli#props-types:check @beep/repo-cli#defaults:check @beep/repo-cli#unchecked:check @beep/repo-cli#or-die:check @beep/repo-cli#silenced:check @beep/repo-cli#unions:check @beep/repo-cli#waits:check @beep/repo-cli#words:check @beep/repo-cli#provenance:check @beep/repo-cli#comment-paths:check @beep/repo-cli#decision-pointers:check @beep/repo-cli#hazards:check @beep/repo-cli#unrun-examples:check --continue --concurrency=2
         env:
           LEDGER_BASE: ${{ steps.base.outputs.ledger_base }}
       # Package findings already exist on this runner. Compare them against the push base without repeating extraction.
       - name: The documentation ledgers against the last passing push
-        if: ${{ success() && matrix.shard == 'documentation' && steps.base.outputs.ledger_base != '' }}
+        if: ${{ success() && contains(matrix.partitions, 'laws-documentation') && steps.base.outputs.ledger_base != '' }}
         run: bun run beep laws doc-ledgers
         env:
           LEDGER_BASE: ${{ steps.base.outputs.ledger_base }}
@@ -289,17 +203,47 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: ${{ matrix.artifact }}
+          name: ${{ matrix.times }}
           path: .turbo/runs/*.json
           include-hidden-files: true
           if-no-files-found: warn
 
-  # The catalog's screens: their fast tests are the longest task of the check (the import's draft held against a
-  # model of it, over thousands of orderings), so the package has a runner to itself, with its type-check and lint.
-  web:
-    name: Check and test the catalog's screens
+  # Every other partition "Check, test and build" waits for, a runner a row of the plan's matrix, each partition a step
+  # (or a few) that runs when the runner holds it, after another partition's failure too, so a red run says everything
+  # that is wrong. The partitions, as the table has them:
+  # - The CLI and the catalog's domain, whose tests (`@beep/repo-cli#test`, 190 to 330 s, and
+  #   `@inventory/catalog-domain#test`, 240 to 260 s cold) are the two longest of the package checks, and every other
+  #   package but the catalog's screens: type-check, lint, the fast tests and the production build, the package tasks
+  #   of `check:ci` (`check packages`). A package added later lands in the second, which names the ones it leaves out.
+  # - The catalog's screens: their fast tests are a long task of the check (the import's draft held against a model of
+  #   it, over thousands of orderings), with their type-check and lint.
+  # - The slow tests (workerd, a real D1 database, sign-in), which turbo replays until what they read changes; the one
+  #   test that calls a real service (`test:live`), which it never replays; and the data grid typed on in a real
+  #   browser. The app's slow tests are two halves (`SLOW_SHARD`, which the app's `slowShard` reads): the first, with
+  #   WriteLimits (255 to 368 s on cold runs), has the runner alone; the second shares its runner with the other suites
+  #   and the browser grid.
+  # - Two reviewers on one draft, in a real browser (the app CLI's `journey two-reviewers`; goals/repository-acceptance,
+  #   step 4): Dana accepts a group, Marcus changes one of its rows, Dana undoes the group, and both screens are read
+  #   after a reload, then the other journeys. It runs when the change reaches what those journeys go through
+  #   (Benjamin, 2026-11-29: "On relevant pull requests"); `--expect chosen` holds the review on the model, played on
+  #   the local two-Worker stack (`bun run beep infra dev`).
+  # Turbo would start ten tasks at once and each test run a worker per core, which made tests several times slower
+  # than they are on four cores; two tasks at a time with one test worker each (two for the slow tests) is what four
+  # cores carry (docs/standards/engineering.md, "The check on CI"). `--continue` runs every task even after one fails.
+  # A merge group runs every task again with `--force`, whatever the shared cache holds, and writes its results over
+  # what was there: a result a pull request replayed from a workstation is made again on CI before the queue merges
+  # it. The queue pushes to main the commit its group passed, so that push replays every task; a push to main the queue
+  # did not make forces and writes as a group does.
+  parts:
+    needs: plan
+    if: ${{ contains(fromJSON(needs.plan.outputs.jobs), 'parts') }}
+    name: ${{ matrix.name }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: ${{ matrix.timeoutMinutes }}
+    strategy:
+      # One runner failing does not stop the others: a red run says everything that is wrong.
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.parts) }}
     # A merge group writes the shared cache, through the environment that alone holds the write token and that only
     # main and the queue's own branches (`gh-readonly-queue/main/*`) may use; so does a push to main the queue did not
     # make (its pusher is not `github-merge-queue[bot]`), which no group passed. Every other run only reads it, the
@@ -319,21 +263,14 @@ jobs:
         with:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
-      # What the change is, for this job, as in `rest` above: `run=false`, the last line, when the change is documents
-      # only or reaches nothing this job runs. Its work below is then skipped, and the job still passes.
-      - name: What the change is
-        id: profile
-        if: github.event_name == 'pull_request'
+      # The plan derived again from the same event and change, as in `laws` above.
+      - name: The plan holds this job's work
+        id: verified
         env:
           BASE: HEAD^1
-        run: |
-          bun run --silent beep check profile web "$BASE" > "$RUNNER_TEMP/profile.txt"
-          cat "$RUNNER_TEMP/profile.txt"
-          tail -n 2 "$RUNNER_TEMP/profile.txt" >> "$GITHUB_OUTPUT"
-      # The shared turbo cache (goals/ci-speed, step 9): beep-effect's Worker, team `inventory`. A merge group, and a
-      # push to main the queue did not make, read and write; a pull request, the queue's push to main and a release
-      # branch only read; a fork's run is given no token and keeps turbo's local cache, as every run does until the
-      # repository's stack has written the settings.
+          PLAN: ${{ needs.plan.outputs.plan }}
+        run: bun run beep ci plan --verify ${{ join(matrix.partitions, ' --verify ') }} "$BASE"
+      # The shared turbo cache, as in `laws` above.
       - name: The shared cache
         env:
           API: ${{ vars.TURBO_CACHE_API }}
@@ -341,229 +278,161 @@ jobs:
           TOKEN: ${{ (github.event_name == 'merge_group' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && secrets.TURBO_CACHE_WRITE_TOKEN || secrets.TURBO_CACHE_READ_TOKEN }}
           MODE: ${{ (github.event_name == 'merge_group' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && 'local:rw,remote:rw' || 'local:rw,remote:r' }}
         run: bun run beep ci shared-cache
-      # The longest properties run fewer times on a pull request (vitest.shared.ts; Benjamin's decision of
-      # 2026-11-26), and only while no cache is shared. A merge group and a push leave the variable unset, as a
-      # workstation does: turbo hashes unset apart from any value, and the group, a push the queue did not make and the
-      # workstation are the cache's only writers, so a pull request that set it could replay no test, and the queue's
-      # push replays its group's results only because both leave it unset. Once the cache exists a pull request leaves
-      # it unset too, and pays today's counts on the tests it changed (Benjamin's decision of 2026-11-26, the second).
-      - name: Fewer property runs on a pull request, while no cache is shared
-        if: ${{ github.event_name == 'pull_request' && vars.TURBO_CACHE_API == '' }}
-        run: echo "PROPERTY_RUNS=short" >> "$GITHUB_ENV"
-      - name: Check, lint and test
-        if: ${{ steps.profile.outputs.run != 'false' }}
-        run: bunx turbo run check lint test --filter=@inventory/catalog-web --summarize --continue --concurrency=2 ${{ (github.event_name == 'merge_group' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
-        env:
-          VITEST_MAX_WORKERS: 1
-      # Turbo's own time for each task of this job (`--summarize` writes it), kept with the run: what a change to
-      # the jobs is measured against (goals/ci-speed). The folder's name starts with a dot, which the action leaves
-      # out unless told.
-      - name: Keep turbo's times
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: turbo-runs-web
-          path: .turbo/runs/*.json
-          include-hidden-files: true
-          if-no-files-found: warn
-
-  # The slow tests (workerd, a real D1 database, sign-in), which turbo replays until what they read changes; the one
-  # test that calls a real service (`test:live`), which it never replays; and the data grid typed on in a real browser.
-  # The app's slow tests are two halves, a runner each (`SLOW_SHARD`, which the app's `slowShard` reads): on one
-  # runner they took 451 to 606 s of a job of 541 to 745 s, the longest of the run. WriteLimits in the first half takes 255 to 368 s on cold runs. Give it
-  # the runner alone; the shorter second half shares its runner with the other suites and the browser grid.
-  slow:
-    name: ${{ matrix.name }}
-    runs-on: ubuntu-latest
-    strategy:
-      # One half failing does not stop the other: a red run says everything that is wrong.
-      fail-fast: false
-      matrix:
-        include:
-          - half: "2/2"
-            name: Slow tests and the data grid
-            tasks: test:slow test:live
-            filter: ""
-            artifact: turbo-runs-slow
-            grid: true
-          - half: "1/2"
-            name: The app's slow tests, the first half
-            tasks: test:slow
-            filter: --filter=@inventory/app
-            artifact: turbo-runs-slow-2
-            grid: false
-    # The app's slow tests alone took 14 min 47 s on 2026-12-01, so 15 cancelled the job after they passed and before
-    # the data grid ran (Benjamin chose 25).
-    timeout-minutes: 25
-    # A merge group writes the shared cache, through the environment that alone holds the write token and that only
-    # main and the queue's own branches (`gh-readonly-queue/main/*`) may use; so does a push to main the queue did not
-    # make (its pusher is not `github-merge-queue[bot]`), which no group passed. Every other run only reads it, the
-    # queue's own push to main among them: it replays what its group wrote. A pusher that is missing or named otherwise
-    # writes, as the safe side. Named only once the repository's stack wrote the cache's settings, so no run makes the
-    # environment before the stack does (packages/infra/src/TurboCache.rules.ts).
-    environment: ${{ (github.event_name == 'merge_group' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && vars.TURBO_CACHE_API != '' && 'turbo-cache-write' || null }}
-    steps:
-      # The whole history, as these tests had it when they ran in the one check job.
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .tool-versions
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version-file: .bun-version
-      - run: bun install --frozen-lockfile
-      # What the change is, for this job, as in `rest` above: `run=false`, the last line, when the change is documents
-      # only or reaches nothing this job runs. Its work below is then skipped, and the job still passes.
-      - name: What the change is
-        id: profile
-        if: github.event_name == 'pull_request'
-        env:
-          BASE: HEAD^1
-        run: |
-          bun run --silent beep check profile slow "$BASE" > "$RUNNER_TEMP/profile.txt"
-          cat "$RUNNER_TEMP/profile.txt"
-          tail -n 2 "$RUNNER_TEMP/profile.txt" >> "$GITHUB_OUTPUT"
-      # The shared turbo cache (goals/ci-speed, step 9): beep-effect's Worker, team `inventory`. A merge group, and a
-      # push to main the queue did not make, read and write; a pull request, the queue's push to main and a release
-      # branch only read; a fork's run is given no token and keeps turbo's local cache, as every run does until the
-      # repository's stack has written the settings.
-      - name: The shared cache
-        env:
-          API: ${{ vars.TURBO_CACHE_API }}
-          TEAM: ${{ vars.TURBO_CACHE_TEAM }}
-          TOKEN: ${{ (github.event_name == 'merge_group' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && secrets.TURBO_CACHE_WRITE_TOKEN || secrets.TURBO_CACHE_READ_TOKEN }}
-          MODE: ${{ (github.event_name == 'merge_group' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && 'local:rw,remote:rw' || 'local:rw,remote:r' }}
-        run: bun run beep ci shared-cache
-      # Two test workers, not one: the app's slow files ran one after another, 602 s of tests in a 676 s task with
-      # three of the four cores idle once the CLI's slow tests ended (run 47050687871). Two tasks with two workers
-      # each is the four cores (goals/ci-speed, step 15).
+      # The slow tests come before the step below that may shorten the property runs, which they never are: two test
+      # workers each, not one, as the app's slow files ran one after another with three of the four cores idle
+      # (run 47050687871; goals/ci-speed, step 15).
       - name: The slow tests and the live one
-        if: ${{ steps.profile.outputs.run != 'false' }}
-        run: bunx turbo run ${{ matrix.tasks }} ${{ matrix.filter }} --summarize --continue --concurrency=2 ${{ (github.event_name == 'merge_group' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
+        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'slow-grid') }}
+        run: bunx turbo run test:slow test:live --summarize --continue --concurrency=2 ${{ (github.event_name == 'merge_group' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
         env:
           VITEST_MAX_WORKERS: 2
-          SLOW_SHARD: ${{ matrix.half }}
+          SLOW_SHARD: 2/2
       # The data grid's typing, in a real browser: what is typed on a cell is what is stored. The runner image has
-      # Chrome at this path (CHROME_BIN in actions/runner-images; the runs are on Ubuntu 26.04, whose image lists
-      # Google Chrome as 24.04's does). The browser says its version first,
-      # so a path that is wrong fails on that line with the path in it.
-      # It runs when the slow tests failed as well, so a red run says whether the grid still stores what is typed; the
-      # job still fails on their failure. Not on a cancelled run, and on the second half only.
+      # Chrome at this path (CHROME_BIN in actions/runner-images). The browser says its version first, so a path that
+      # is wrong fails on that line with the path in it. It runs when the slow tests failed as well, so a red run says
+      # whether the grid still stores what is typed.
       - name: Type on the data grid
-        if: ${{ !cancelled() && matrix.grid && steps.profile.outputs.run != 'false' }}
+        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'slow-grid') }}
         run: |
           "$CHROME_PATH" --version
           bun run --cwd apps/inventory grid:keys
         env:
           CHROME_PATH: /usr/bin/google-chrome
-      # Turbo's own time for each task of this job (`--summarize` writes it), kept with the run: what a change to
-      # the jobs is measured against (goals/ci-speed). The folder's name starts with a dot, which the action leaves
-      # out unless told.
-      - name: Keep turbo's times
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: ${{ matrix.artifact }}
-          path: .turbo/runs/*.json
-          include-hidden-files: true
-          if-no-files-found: warn
-
-  # Two reviewers on one draft, in a real browser (the app CLI's `journey two-reviewers`; goals/repository-acceptance,
-  # step 4): Dana accepts a group, Marcus changes one of its rows, Dana undoes the group, and both screens are read after
-  # a reload. It runs when the change reaches what that journey goes through, the review, where a draft is kept and
-  # sign-in, or anything they depend on (Benjamin, 2026-11-29: "On relevant pull requests"); `check profile` says which,
-  # from its table of jobs, and names the first file that decided it. A push is never asked, so it always runs there.
-  # `--expect chosen` holds the review on the model ("Row 14 stays whole", and Dana's screen saying so once the undo has
-  # landed), played on the local two-Worker stack (`bun run beep infra dev`).
-  two-reviewers:
-    name: Two reviewers on one draft
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .tool-versions
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version-file: .bun-version
-      - run: bun install --frozen-lockfile
-      - name: What the change is
-        id: profile
-        if: github.event_name == 'pull_request'
+      - name: The app's slow tests, the first half
+        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'slow-app-first') }}
+        run: bunx turbo run test:slow --filter=@inventory/app --summarize --continue --concurrency=2 ${{ (github.event_name == 'merge_group' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
         env:
-          BASE: HEAD^1
-        run: |
-          bun run --silent beep check profile two-reviewers "$BASE" > "$RUNNER_TEMP/profile.txt"
-          cat "$RUNNER_TEMP/profile.txt"
-          tail -n 2 "$RUNNER_TEMP/profile.txt" >> "$GITHUB_OUTPUT"
+          VITEST_MAX_WORKERS: 2
+          SLOW_SHARD: 1/2
       - name: Two reviewers, one draft
-        if: ${{ steps.profile.outputs.run != 'false' }}
+        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'two-reviewers') }}
         run: |
           "$CHROME_PATH" --version
           bun run --cwd apps/inventory two-reviewers -- --expect chosen
         env:
           CHROME_PATH: /usr/bin/google-chrome
       - name: Send a read from each development API reference document
-        if: ${{ steps.profile.outputs.run != 'false' }}
+        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'two-reviewers') }}
         run: bun run beep app journey api-reference
         env:
           CHROME_PATH: /usr/bin/google-chrome
-
       - name: Switch and sign out two accounts on one browser
-        if: ${{ steps.profile.outputs.run != 'false' }}
+        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'two-reviewers') }}
         run: bun run beep app journey browser-accounts
         env:
           CHROME_PATH: /usr/bin/google-chrome
-
       - name: Change a sign-in username and verify both sign-in methods
-        if: ${{ steps.profile.outputs.run != 'false' }}
+        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'two-reviewers') }}
         run: bun run beep app journey username
         env:
           CHROME_PATH: /usr/bin/google-chrome
-
       - name: Redeem a browser handoff and refuse its reuse
-        if: ${{ steps.profile.outputs.run != 'false' }}
+        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'two-reviewers') }}
         run: bun run beep app journey browser-handoff
         env:
           CHROME_PATH: /usr/bin/google-chrome
+      # The longest properties run fewer times on a pull request (vitest.shared.ts; Benjamin's decision of
+      # 2026-11-26), and only while no cache is shared, in the package checks and the catalog's screens, whose steps
+      # come after this one. A merge group and a push leave the variable unset, as a workstation does: turbo hashes
+      # unset apart from any value, and the group, a push the queue did not make and the workstation are the cache's
+      # only writers, so a pull request that set it could replay no test, and the queue's push replays its group's
+      # results only because both leave it unset. Once the cache exists a pull request leaves it unset too, and pays
+      # today's counts on the tests it changed (Benjamin's decision of 2026-11-26, the second).
+      - name: Fewer property runs on a pull request, while no cache is shared
+        if: ${{ github.event_name == 'pull_request' && vars.TURBO_CACHE_API == '' && (contains(matrix.partitions, 'rest-longest') || contains(matrix.partitions, 'rest-others') || contains(matrix.partitions, 'web')) }}
+        run: echo "PROPERTY_RUNS=short" >> "$GITHUB_ENV"
+      - name: Install ripgrep for the CLI's published search test
+        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'rest-longest') }}
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ripgrep
+      - name: Check, test and build of the CLI and the catalog's domain
+        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'rest-longest') }}
+        run: bun run beep check packages -- --filter=@beep/repo-cli --filter=@inventory/catalog-domain --summarize --continue --concurrency=2 ${{ (github.event_name == 'merge_group' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
+        env:
+          VITEST_MAX_WORKERS: 1
+      - name: Check, test and build (all but the two longest)
+        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'rest-others') }}
+        run: bun run beep check packages -- --filter='!@inventory/catalog-web' --filter='!@beep/repo-cli' --filter='!@inventory/catalog-domain' --summarize --continue --concurrency=2 ${{ (github.event_name == 'merge_group' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
+        env:
+          VITEST_MAX_WORKERS: 1
+      - name: Install Chromium for the static reference
+        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'rest-others') }}
+        run: bun run --cwd apps/docs browser:install
+      - name: Read the static reference and load its graphs
+        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'rest-others') }}
+        run: bun run --cwd apps/docs test:reference
+      - name: Keep the static reference screenshots
+        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'rest-others') }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: docs-reference-screenshots
+          path: apps/docs/.scratch/reference-*.png
+          include-hidden-files: true
+          if-no-files-found: warn
+      - name: Record Website startup CPU
+        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'rest-others') }}
+        continue-on-error: true
+        timeout-minutes: 2
+        run: bun run beep app build startup
+      - name: Check, lint and test the catalog's screens
+        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'web') }}
+        run: bunx turbo run check lint test --filter=@inventory/catalog-web --summarize --continue --concurrency=2 ${{ (github.event_name == 'merge_group' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
+        env:
+          VITEST_MAX_WORKERS: 1
+      # Turbo's own time for each task of this runner (`--summarize` writes it), kept with the run: what a change to
+      # the jobs is measured against (goals/ci-speed). The folder's name starts with a dot, which the action leaves
+      # out unless told.
+      - name: Keep turbo's times
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.times }}
+          path: .turbo/runs/*.json
+          include-hidden-files: true
+          if-no-files-found: warn
 
-  # The name the rule on main requires. It runs whatever became of the five, and is red unless each passed: a job
-  # that is skipped counts as passed for a required check, so this one is never skipped.
+  # The name the rule on main requires. It runs whatever became of the plan and the jobs it waits for, and is red
+  # unless the plan passed and each job passed or was skipped by the plan, which it says in words: a job that is skipped
+  # counts as passed for a required check, so this one is never skipped, and a job skipped for any other reason (its
+  # plan failed) is red here.
   check:
     name: Check, test and build
     if: ${{ always() }}
-    needs: [rest, laws, web, slow, two-reviewers]
+    needs: [plan, laws, parts]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Every part passed
+      - name: Every part passed or was skipped by the plan
         env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
+          PLAN: ${{ needs.plan.result }}
+          LAWS: ${{ needs.plan.result == 'success' && needs.laws.result == 'skipped' && !contains(fromJSON(needs.plan.outputs.jobs || '[]'), 'laws') && 'skipped by the plan' || needs.laws.result }}
+          PARTS: ${{ needs.plan.result == 'success' && needs.parts.result == 'skipped' && !contains(fromJSON(needs.plan.outputs.jobs || '[]'), 'parts') && 'skipped by the plan' || needs.parts.result }}
+          SKIPPED: ${{ needs.plan.outputs.check_skipped }}
         run: |
-          echo "rest, laws, web, slow, two-reviewers: $RESULTS"
-          for result in $RESULTS; do [ "$result" = success ] || exit 1; done
+          echo "The plan: $PLAN. The laws: $LAWS. The other parts: $PARTS."
+          echo "Left out by the plan: ${SKIPPED:-not known, the plan did not finish}."
+          for result in "$PLAN" "$LAWS" "$PARTS"; do case "$result" in success | "skipped by the plan") ;; *) exit 1 ;; esac; done
 
-  # The models, apart from the jobs above: the review's model and the usage model each with its proofs, its search
-  # and a sample of its mutants (`mutants:sample` in packages/catalog/domain and packages/usage/domain), and the property
-  # that holds the review's model against the review region (`fold`). Each is a turbo task that names what it reads: the
-  # proofs, the search and the mutants rerun when the model's files, its stories or proofs, the mutants, the kernel,
-  # the pinned library or a version the lockfile resolves for the package change; the fold reruns on any change to
-  # the web package or what it imports. The four start at once, a runner each: the proofs, the search, the
-  # fold and the mutants. Their results are in the shared cache with everything else, written by merge groups (and a
-  # push to main the queue did not make) and the workstation, so a pull request that leaves those files alone, or whose
-  # commit passed them locally, replays them in seconds. The search is the exception: its hash holds `CI` (under CI it
-  # writes no lock), so it replays what a merge group wrote and never a workstation's run without `CI=true`. No run of
-  # this workflow forces them, the group included: every night they run again with nothing replayed and every mutant
-  # (proofs-nightly.yml).
+  # The models: the review's model and the usage model each with its proofs, its search and a sample of its mutants
+  # (`mutants:sample` in packages/catalog/domain and packages/usage/domain), and the property that holds the review's
+  # model against the review region (`fold`). Each is a turbo task that names what it reads: the proofs, the search and
+  # the mutants rerun when the model's files, its stories or proofs, the mutants, the kernel, the pinned library or a
+  # version the lockfile resolves for the package change; the fold reruns on any change to the web package or what it
+  # imports. The fold and the sample of mutants each keep a runner of their own: on one runner, a cold fold beside the
+  # catalog's sample loaded four cores 12 to 14 deep, and on a slow runner two of its properties passed their 600 s
+  # limit. The proofs and the search are packed by weight. Their results are in the shared cache with everything else,
+  # written by merge groups (and a push to main the queue did not make) and the workstation, so a pull request that
+  # leaves those files alone, or whose commit passed them locally, replays them in seconds. The search is the
+  # exception: its hash holds `CI` (under CI it writes no lock), so it replays what a merge group wrote and never a
+  # workstation's run without `CI=true`. No run of this workflow forces them, the group included: every night they run
+  # again with nothing replayed and every mutant (proofs-nightly.yml).
   model:
+    needs: plan
+    if: ${{ contains(fromJSON(needs.plan.outputs.jobs), 'model') }}
     name: ${{ matrix.name }}
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: ${{ matrix.timeoutMinutes }}
     # A merge group writes the shared cache, through the environment that alone holds the write token and that only
     # main and the queue's own branches (`gh-readonly-queue/main/*`) may use; so does a push to main the queue did not
     # make (its pusher is not `github-merge-queue[bot]`), which no group passed. Every other run only reads it, the
@@ -572,30 +441,9 @@ jobs:
     # environment before the stack does (packages/infra/src/TurboCache.rules.ts).
     environment: ${{ (github.event_name == 'merge_group' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && vars.TURBO_CACHE_API != '' && 'turbo-cache-write' || null }}
     strategy:
-      # One part failing does not stop the others: a red run says everything that is wrong.
+      # One runner failing does not stop the others: a red run says everything that is wrong.
       fail-fast: false
-      matrix:
-        include:
-          - part: prove
-            name: The model's proofs
-            tasks: prove
-            profile: prove
-          - part: verify
-            name: The search of the model
-            tasks: verify
-            profile: verify
-          # The fold and the sample of mutants each on a runner of their own: on one runner, a cold fold beside the
-          # catalog's sample loaded four cores 12 to 14 deep, and on a slow runner two of its properties passed their
-          # 600 s limit. Both parts ask `check profile fold`, which names the two tasks, so each runs on the same
-          # changes as before.
-          - part: fold
-            name: The model against the review region
-            tasks: fold
-            profile: fold
-          - part: mutants
-            name: A sample of the models' mutants
-            tasks: mutants:sample
-            profile: fold
+      matrix: ${{ fromJSON(needs.plan.outputs.model) }}
     steps:
       # The whole history, so the change can be compared with the commit it started from.
       - uses: actions/checkout@v7
@@ -608,21 +456,14 @@ jobs:
         with:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
-      # What the change is, for this job, as in `rest` above: `run=false`, the last line, when the change is documents
-      # only or reaches nothing this job runs. Its work below is then skipped, and the job still passes.
-      - name: What the change is
-        id: profile
-        if: github.event_name == 'pull_request'
+      # The plan derived again from the same event and change, as in `laws` above.
+      - name: The plan holds this job's work
+        id: verified
         env:
           BASE: HEAD^1
-        run: |
-          bun run --silent beep check profile ${{ matrix.profile }} "$BASE" > "$RUNNER_TEMP/profile.txt"
-          cat "$RUNNER_TEMP/profile.txt"
-          tail -n 2 "$RUNNER_TEMP/profile.txt" >> "$GITHUB_OUTPUT"
-      # The shared turbo cache (goals/ci-speed, step 9): beep-effect's Worker, team `inventory`. A merge group, and a
-      # push to main the queue did not make, read and write; a pull request, the queue's push to main and a release
-      # branch only read; a fork's run is given no token and keeps turbo's local cache, as every run does until the
-      # repository's stack has written the settings.
+          PLAN: ${{ needs.plan.outputs.plan }}
+        run: bun run beep ci plan --verify ${{ join(matrix.partitions, ' --verify ') }} "$BASE"
+      # The shared turbo cache, as in `laws` above.
       - name: The shared cache
         env:
           API: ${{ vars.TURBO_CACHE_API }}
@@ -630,55 +471,72 @@ jobs:
           TOKEN: ${{ (github.event_name == 'merge_group' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && secrets.TURBO_CACHE_WRITE_TOKEN || secrets.TURBO_CACHE_READ_TOKEN }}
           MODE: ${{ (github.event_name == 'merge_group' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && 'local:rw,remote:rw' || 'local:rw,remote:r' }}
         run: bun run beep ci shared-cache
+      # Two tasks at a time and no more: the runner has four cores and each proof file starts its own solver.
+      - name: The model's proofs
+        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'prove') }}
+        run: bunx turbo run prove --concurrency=2 --summarize
+      - name: The model against the review region
+        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'fold') }}
+        run: bunx turbo run fold --concurrency=2 --summarize
+      - name: A sample of the models' mutants
+        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'mutants') }}
+        run: bunx turbo run mutants:sample --concurrency=2 --summarize
       # The search of the catalog's model walks less on a pull request (`PROPERTY_RUNS=short`, read by its test,
       # packages/catalog/domain/test/Catalog.verify.test.ts); a merge group, a push and the nightly leave the variable
-      # unset and search everything (Benjamin, 2026-12-03: goals/ci-speed, step 17). Only this part sets it, so the
-      # proofs' and the fold's hashes stay those the merge group writes, and the search's own hash holds it (its `env`
-      # in turbo.json).
+      # unset and search everything (Benjamin, 2026-12-03: goals/ci-speed, step 17). It is set for the search alone,
+      # whose step is the last, so the proofs' and the fold's hashes stay those the merge group writes, and the
+      # search's own hash holds it (its `env` in turbo.json).
       - name: A smaller search on a pull request
-        if: ${{ github.event_name == 'pull_request' && matrix.part == 'verify' }}
+        if: ${{ github.event_name == 'pull_request' && contains(matrix.partitions, 'verify') }}
         run: echo "PROPERTY_RUNS=short" >> "$GITHUB_ENV"
-      # Two tasks at a time and no more: the runner has four cores and each proof file starts its own solver.
-      - name: Run this part
-        if: ${{ steps.profile.outputs.run != 'false' }}
-        run: bunx turbo run ${{ matrix.tasks }} --concurrency=2 --summarize
-      # Turbo's own time for each task of this job (`--summarize` writes it), kept with the run: what a change to
+      - name: The search of the model
+        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'verify') }}
+        run: bunx turbo run verify --concurrency=2 --summarize
+      # Turbo's own time for each task of this runner (`--summarize` writes it), kept with the run: what a change to
       # the jobs is measured against (goals/ci-speed). The folder's name starts with a dot, which the action leaves
       # out unless told.
       - name: Keep turbo's times
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: turbo-runs-${{ matrix.part }}
+          name: ${{ matrix.times }}
           path: .turbo/runs/*.json
           include-hidden-files: true
           if-no-files-found: warn
 
-  # The name the rule on main requires, as `check` above is for its three.
+  # The name the rule on main requires, as `check` above is for its jobs.
   proofs:
     name: Proofs and search of the model
     if: ${{ always() }}
-    needs: [model]
+    needs: [plan, model]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Every part passed
+      - name: Every part passed or was skipped by the plan
         env:
-          RESULT: ${{ needs.model.result }}
+          PLAN: ${{ needs.plan.result }}
+          MODEL: ${{ needs.plan.result == 'success' && needs.model.result == 'skipped' && !contains(fromJSON(needs.plan.outputs.jobs || '[]'), 'model') && 'skipped by the plan' || needs.model.result }}
+          SKIPPED: ${{ needs.plan.outputs.proofs_skipped }}
         run: |
-          echo "prove, verify, fold, mutants: $RESULT"
-          [ "$RESULT" = success ]
+          echo "The plan: $PLAN. The proofs, the search, the fold and the mutants: $MODEL."
+          echo "Left out by the plan: ${SKIPPED:-not known, the plan did not finish}."
+          for result in "$PLAN" "$MODEL"; do case "$result" in success | "skipped by the plan") ;; *) exit 1 ;; esac; done
 
   # Gate 9 of the ERP vocabulary, apart from the jobs above (explorations/erp-ontology/DECISIONS.md, decision 114): a
   # reasoner reads the generated ontology with the thread's data and with each refused case, so a change that lets a
   # person be a tenant, or an audit entry be who it is about, fails its pull request. `check:ci` does not run it: it
-  # needs Java and a jar no install brings. The pin of both is one file, packages/ontology/robot.lock.json, and every
-  # value below is read from it. What is cached is the jar, never a result: the script starts on every run, and the
-  # `reason` task is never replayed by turbo (packages/ontology/turbo.json).
+  # needs Java and a jar no install brings, so the reasoner keeps a runner of its own. The pin of both is one file,
+  # packages/ontology/robot.lock.json, and every value below is read from it. What is cached is the jar, never a
+  # result: the script starts on every run, and the `reason` task is never replayed by turbo
+  # (packages/ontology/turbo.json).
   reason:
-    name: The reasoner on the vocabulary
+    needs: plan
+    if: ${{ contains(fromJSON(needs.plan.outputs.jobs), 'reason') }}
+    name: ${{ matrix.name }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: ${{ matrix.timeoutMinutes }}
+    strategy:
+      matrix: ${{ fromJSON(needs.plan.outputs.reason) }}
     steps:
       # The whole history, so the change can be compared with the commit it started from.
       - uses: actions/checkout@v7
@@ -691,27 +549,20 @@ jobs:
         with:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
-      # What the change is, for this job, as in `rest` above: `run=false`, the last line, when the change is documents
-      # only or reaches nothing this job runs. Its work below is then skipped, and the job still passes.
-      - name: What the change is
-        id: profile
-        if: github.event_name == 'pull_request'
+      # The plan derived again from the same event and change, as in `laws` above.
+      - name: The plan holds this job's work
         env:
           BASE: HEAD^1
-        run: |
-          bun run --silent beep check profile reason "$BASE" > "$RUNNER_TEMP/profile.txt"
-          cat "$RUNNER_TEMP/profile.txt"
-          tail -n 2 "$RUNNER_TEMP/profile.txt" >> "$GITHUB_OUTPUT"
+          PLAN: ${{ needs.plan.outputs.plan }}
+        run: bun run beep ci plan --verify ${{ join(matrix.partitions, ' --verify ') }} "$BASE"
       # The reasoner's script keeps the jar under $XDG_CACHE_HOME/inventory-import/robot/<release>/, so the folder is
       # named here once, for the script and for the cache alike. `bun run beep ci robot-pin` reads the pin with a schema
       # of its own, refuses a field that is not plain letters, digits and dots, and sets XDG_CACHE_HOME for the job.
       - name: Read the pin
         id: pin
-        if: ${{ steps.profile.outputs.run != 'false' }}
         run: bun run beep ci robot-pin
       # The script takes the Java at JAVA_HOME first, and refuses one whose major version is not the pin's.
       - uses: actions/setup-java@v6
-        if: ${{ steps.profile.outputs.run != 'false' }}
         with:
           distribution: temurin
           java-version: ${{ steps.pin.outputs.java }}
@@ -719,7 +570,6 @@ jobs:
       # address itself.
       - name: Bring back the jar
         id: jar
-        if: ${{ steps.profile.outputs.run != 'false' }}
         uses: actions/cache/restore@v6
         with:
           path: ${{ steps.pin.outputs.folder }}
@@ -727,11 +577,10 @@ jobs:
       # The script hashes the jar on every run, fetched or brought back, and refuses one that is not the pin's; then
       # the two runs that must be consistent and the three that must not. One task: nothing else of the check runs.
       - name: Gate 9, the reasoner
-        if: ${{ steps.profile.outputs.run != 'false' }}
         run: bunx turbo run reason --filter=@inventory/ontology
       # Only after the gate passed, so only a jar the script hashed to the pin is ever kept.
       - name: Keep the jar for later runs
-        if: ${{ steps.profile.outputs.run != 'false' && steps.jar.outputs.cache-hit != 'true' }}
+        if: ${{ steps.jar.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@v6
         with:
           path: ${{ steps.pin.outputs.folder }}

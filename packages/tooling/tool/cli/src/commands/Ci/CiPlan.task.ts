@@ -1,7 +1,7 @@
 /**
  * `ci plan`: the partitions a run of CI allocates from the partition table for its event and change, printed for a
- * person and, for a workflow, written as the matrix and the lists each required name waits for; with `--verify`, the
- * check an allocated job runs on the plan it was given.
+ * person and, for a workflow, written as each job's matrix, packed by weight, and the lists each required name waits
+ * for; with `--verify`, the check an allocated job runs on the plan it was given.
  *
  * @packageDocumentation
  */
@@ -17,9 +17,9 @@ import { CheckFailed, RepoError } from "../../Cli.errors.ts"
 import type { Repo } from "../../Repo.service.ts"
 import { readChange } from "../Check/CheckProfile.command.ts"
 import { ChangeRead } from "../Check/CheckProfile.schema.ts"
-import { CiPlan, MatrixRow, PartitionId, PlanGap } from "../Check/CiPartition.schema.ts"
-import { partitions } from "../Check/CiPartitions.data.ts"
-import { allocatedFor, leftOut, matrixRows, planFor, planLines } from "../Check/CiPlan.rules.ts"
+import { CiJob, CiPlan, MatrixRow, PartitionId, PlanGap } from "../Check/CiPartition.schema.ts"
+import { packingCeiling, partitions } from "../Check/CiPartitions.data.ts"
+import { allocatedFor, jobsFor, leftOut, matrixFor, planFor, planLines, skippedFor } from "../Check/CiPlan.rules.ts"
 import { CiEvent } from "./Census.schema.ts"
 import { RunnerLine } from "./Ci.schema.ts"
 import { Runner } from "./Runner.service.ts"
@@ -48,12 +48,27 @@ const changeOf = Effect.fn("Ci.plan.change")(function* (input: {
   return yield* readChange(input.base)
 })
 
-/** Writes the matrix, each required name's list and the plan itself to the step's outputs. */
+/** One job's matrix, as `strategy.matrix` takes it: its rows under `include`. */
+const matrixOutput = Effect.fn("Ci.plan.matrix")(function* (input: {
+  readonly plan: CiPlan
+  readonly job: CiJob
+}): Effect.fn.Return<RunnerLine, RepoError> {
+  const rows = yield* MatrixRow.Collection.FromJson.encodeEffect(
+    matrixFor({ plan: input.plan, table: partitions, job: input.job, ceiling: packingCeiling })
+  ).pipe(Effect.mapError(unwritten))
+  return RunnerLine.cases.Plain.make({ name: input.job, value: `{"include":${rows}}` })
+})
+
+/**
+ * Writes the jobs the plan gives work, each job's matrix, the partitions each required name waits for, what the plan
+ * left out of each in words, and the plan itself to the step's outputs.
+ */
 const writeOutputs = Effect.fn("Ci.plan.outputs")(function* (plan: CiPlan): Effect.fn.Return<void, RepoError, Runner> {
   const runner = yield* Runner
-  const matrix = yield* MatrixRow.Collection.FromJson.encodeEffect(matrixRows({ plan, table: partitions })).pipe(
+  const jobs = yield* CiJob.Collection.FromJson.encodeEffect(jobsFor({ plan, table: partitions })).pipe(
     Effect.mapError(unwritten)
   )
+  const matrices = yield* Effect.forEach(CiJob.literals, (job) => matrixOutput({ plan, job }), { concurrency: 1 })
   const check = yield* PartitionId.Collection.FromJson.encodeEffect(
     allocatedFor({ plan, table: partitions, required: "Check" })
   ).pipe(Effect.mapError(unwritten))
@@ -62,50 +77,75 @@ const writeOutputs = Effect.fn("Ci.plan.outputs")(function* (plan: CiPlan): Effe
   ).pipe(Effect.mapError(unwritten))
   const whole = yield* CiPlan.FromJson.encodeEffect(plan).pipe(Effect.mapError(unwritten))
   yield* runner.output([
-    RunnerLine.cases.Plain.make({ name: "matrix", value: `{"include":${matrix}}` }),
+    RunnerLine.cases.Plain.make({ name: "jobs", value: jobs }),
+    ...matrices,
     RunnerLine.cases.Plain.make({ name: "check", value: check }),
     RunnerLine.cases.Plain.make({ name: "proofs", value: proofs }),
+    RunnerLine.cases.Plain.make({
+      name: "check_skipped",
+      value: skippedFor({ plan, table: partitions, required: "Check" })
+    }),
+    RunnerLine.cases.Plain.make({
+      name: "proofs_skipped",
+      value: skippedFor({ plan, table: partitions, required: "Proofs" })
+    }),
     RunnerLine.cases.Plain.make({ name: "plan", value: whole })
   ])
 })
 
-/** The check of one partition's job: fails with each gap's sentence when the plan it was given leaves work out. */
+/** The gaps the plan a job was given has for one of its partitions, each printed with its sentence. */
+const gapsOf = Effect.fn("Ci.plan.gaps")(function* (input: {
+  readonly plan: CiPlan
+  readonly partition: PartitionId
+  readonly change: ChangeRead
+}): Effect.fn.Return<ReadonlyArray<PlanGap>> {
+  const gaps = leftOut({ plan: input.plan, partition: input.partition, change: input.change, table: partitions })
+  yield* Effect.forEach(
+    gaps,
+    (gap) => Console.error(`ci plan --verify ${input.partition}: ${PlanGap.gapSentence(gap)}`),
+    { concurrency: 1, discard: true }
+  )
+  if (!A.isReadonlyArrayNonEmpty(gaps))
+    yield* Console.log(
+      `ci plan --verify ${input.partition}: the plan holds this partition and leaves out no partition with work`
+    )
+  return gaps
+})
+
+/**
+ * The check of one job: for each partition its runner runs, fails with each gap's sentence when the plan it was given
+ * does not hold the partition or leaves out work.
+ */
 const verifyPlan = Effect.fn("Ci.plan.verify")(function* (input: {
   readonly derived: CiPlan
-  readonly partition: PartitionId
+  readonly partitions: ReadonlyArray<PartitionId>
   readonly change: ChangeRead
 }): Effect.fn.Return<void, RepoError | CheckFailed> {
   const published = yield* publishedPlan.pipe(Effect.mapError(unreadSetting))
   const plan = O.getOrElse(published, () => input.derived)
-  const gaps = leftOut({ plan, partition: input.partition, change: input.change, table: partitions })
-  if (A.isReadonlyArrayNonEmpty(gaps)) {
-    yield* Effect.forEach(
-      gaps,
-      (gap) => Console.error(`ci plan --verify ${input.partition}: ${PlanGap.gapSentence(gap)}`),
-      {
-        concurrency: 1,
-        discard: true
-      }
-    )
-    return yield* CheckFailed.make({})
-  }
-  yield* Console.log(
-    `ci plan --verify ${input.partition}: the plan holds this partition and leaves out no partition with work`
+  const gaps = yield* Effect.forEach(
+    input.partitions,
+    (partition) => gapsOf({ plan, partition, change: input.change }),
+    {
+      concurrency: 1
+    }
   )
+  if (A.some(gaps, A.isReadonlyArrayNonEmpty)) return yield* CheckFailed.make({})
 })
 
 /**
  * `ci plan <base>`: the plan of this run's event (`GITHUB_EVENT_NAME`, a pull request where none is named) and its
- * change since `base`, printed; with `github`, the matrix, the partitions each required name waits for and the plan
- * written to the step's outputs; with `verify`, the plan given in `PLAN` (or the plan derived here, where none is)
- * checked for the named partition, failing with a sentence for each gap.
+ * change since `base`, printed; with `github`, the jobs it gives work, each job's matrix, the partitions each required
+ * name waits for, what it left out of each and the plan written to the step's outputs; with `verify`, the plan given
+ * in `PLAN` (or the plan derived here, where none is) checked for each named partition, failing with a sentence for
+ * each gap.
  *
  * @category programs
  */
 export const ciPlanStep = Effect.fn("Ci.plan")(function* (options: {
   readonly base: string
   readonly github: boolean
-  readonly verify: O.Option<PartitionId>
+  readonly verify: ReadonlyArray<PartitionId>
 }): Effect.fn.Return<void, RepoError | CheckFailed, Repo | Runner> {
   const event = yield* eventOfRun.pipe(Effect.mapError(unreadSetting))
   const change = yield* changeOf({ event, base: options.base })
@@ -115,5 +155,6 @@ export const ciPlanStep = Effect.fn("Ci.plan")(function* (options: {
     discard: true
   })
   if (options.github) yield* writeOutputs(plan)
-  if (O.isSome(options.verify)) yield* verifyPlan({ derived: plan, partition: options.verify.value, change })
+  if (A.isReadonlyArrayNonEmpty(options.verify))
+    yield* verifyPlan({ derived: plan, partitions: options.verify, change })
 })

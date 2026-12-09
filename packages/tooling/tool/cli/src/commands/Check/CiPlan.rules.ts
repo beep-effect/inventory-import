@@ -1,6 +1,6 @@
 /**
  * The plan a run of CI allocates from the partition table, the check each allocated job runs again on it, the packing
- * of short partitions by weight, and the plan's lines for a person and for the workflow.
+ * of short partitions by weight into each job's matrix, and the plan's lines for a person and for the workflow.
  *
  * @packageDocumentation
  */
@@ -16,12 +16,15 @@ import { ChangeKind, profileOfRead, skipsWork } from "./CheckProfile.schema.ts"
 import type { Partition, PartitionId, RequiredName } from "./CiPartition.schema.ts"
 import {
   Allocation,
+  CiJob,
   CiPlan,
   LeftOut,
   LeftOutReason,
   MatrixRow,
+  PackageSelection,
   PartitionBin,
   PartitionReach,
+  PartitionWork,
   PlanGap
 } from "./CiPartition.schema.ts"
 
@@ -188,21 +191,163 @@ export const allocatedFor = (input: {
     O.exists(partitionIn(input.table)(id), (partition) => partition.required === input.required)
   )
 
+/** The job each required name's partitions run in, the root laws' halves apart. */
+const jobOfRequired: { readonly [Name in RequiredName]: CiJob } = { Check: "parts", Proofs: "model", Neither: "reason" }
+
 /**
- * The rows of a run's matrix, one for each partition the plan allocates, in the table's order: what a workflow's
- * `strategy.matrix.include` takes.
+ * The job of `ci.yml` whose matrix holds a partition: the root laws' halves in `laws`, which alone reads the workflow
+ * runs; every other partition by the required name it answers to, "Check, test and build" in `parts`, "Proofs and
+ * search of the model" in `model`, neither in `reason`.
  *
  * @category getters
  */
-export const matrixRows = (input: {
+export const jobOf = (partition: Partition): CiJob =>
+  PartitionWork.guards.Laws(partition.work) ? "laws" : jobOfRequired[partition.required]
+
+/** The partitions of the table a plan allocates to one job, in the table's order. */
+const allocatedTo = (input: {
   readonly plan: CiPlan
   readonly table: ReadonlyArray<Partition>
-}): ReadonlyArray<MatrixRow> =>
+  readonly job: CiJob
+}): ReadonlyArray<Partition> =>
   A.flatMap(held(input.plan), (id) =>
     partitionIn(input.table)(id).pipe(
-      O.map((partition) =>
-        MatrixRow.make({ partition: partition.id, name: partition.name, required: partition.required })
-      ),
+      O.filter((partition) => jobOf(partition) === input.job),
       O.toArray
     )
+  )
+
+/** The longest a job may be given, in minutes: GitHub's own limit for a hosted runner. */
+const longestTimeout = 360
+
+/** The artifact a bin's turbo times are kept under: its one partition's that keeps times, or one named by them all. */
+const timesOf = (bin: ReadonlyArray<Partition>): string => {
+  const kept = A.flatMap(bin, (partition) => O.toArray(partition.runner.times))
+  return kept.length === 1 && A.isReadonlyArrayNonEmpty(kept)
+    ? A.headNonEmpty(kept)
+    : `turbo-runs-${A.join(
+        A.map(bin, (partition) => partition.id),
+        "-"
+      )}`
+}
+
+/**
+ * The rows of one job's matrix: the partitions the plan allocates to it, packed onto runners by weight up to the
+ * ceiling (`packByWeight`), a row a runner. A row of one partition carries its name, timeout and artifact as the job
+ * had them; a row of several names them all, joined by " + ", and adds their timeouts.
+ *
+ * @category getters
+ */
+export const matrixFor = (input: {
+  readonly plan: CiPlan
+  readonly table: ReadonlyArray<Partition>
+  readonly job: CiJob
+  readonly ceiling: number
+}): ReadonlyArray<MatrixRow> => {
+  const bins = packByWeight({ partitions: allocatedTo(input), ceiling: input.ceiling })
+  return A.map(bins, (bin) => {
+    const members = A.flatMap(bin.partitions, (id) => O.toArray(partitionIn(input.table)(id)))
+    return MatrixRow.make({
+      partitions: bin.partitions,
+      name: A.join(
+        A.map(members, (partition) => partition.name),
+        " + "
+      ),
+      timeoutMinutes: Math.min(
+        longestTimeout,
+        A.reduce(members, 0, (total, partition) => total + partition.runner.timeoutMinutes)
+      ),
+      times: timesOf(members)
+    })
+  })
+}
+
+/**
+ * The jobs of `ci.yml` a plan gives work, in the order `CiJob` lists them: a job it gives none is skipped by the
+ * plan, and the required name that waits for it passes that skip.
+ *
+ * @category getters
+ */
+export const jobsFor = (input: {
+  readonly plan: CiPlan
+  readonly table: ReadonlyArray<Partition>
+}): ReadonlyArray<CiJob> =>
+  A.filter(CiJob.literals, (job) =>
+    A.isReadonlyArrayNonEmpty(allocatedTo({ plan: input.plan, table: input.table, job }))
+  )
+
+/**
+ * What the plan left out of one required name's work, in words: each partition's name and the reason, or "nothing"
+ * where it left out none. The required name's job prints it beside the results it waited for.
+ *
+ * @category formatting
+ */
+export const skippedFor = (input: {
+  readonly plan: CiPlan
+  readonly table: ReadonlyArray<Partition>
+  readonly required: RequiredName
+}): string => {
+  const skipped = A.filter(input.plan.leftOut, (entry) =>
+    O.exists(partitionIn(input.table)(entry.partition), (partition) => partition.required === input.required)
+  )
+  return A.isReadonlyArrayNonEmpty(skipped)
+    ? A.join(
+        A.map(
+          skipped,
+          (entry) => `${nameIn(input.table)(entry.partition)} (${LeftOutReason.leftOutSentence(entry.reason)})`
+        ),
+        "; "
+      )
+    : "nothing"
+}
+
+/**
+ * The turbo filters of a selection of workspaces: none for every workspace, `--filter=<name>` for each named one and
+ * `--filter=!<name>` for each left out, as words handed to turbo with no shell between.
+ *
+ * @category getters
+ */
+export const packageFilters: (selection: PackageSelection) => ReadonlyArray<string> = PackageSelection.match({
+  All: (): ReadonlyArray<string> => [],
+  Named: ({ packages }): ReadonlyArray<string> => A.map(packages, (name) => `--filter=${name}`),
+  AllBut: ({ packages }): ReadonlyArray<string> => A.map(packages, (name) => `--filter=!${name}`)
+})
+
+/**
+ * The partition of the table by id, none where the table does not hold it.
+ *
+ * @category getters
+ */
+export const partitionOf = (input: {
+  readonly table: ReadonlyArray<Partition>
+  readonly partition: PartitionId
+}): O.Option<Partition> => partitionIn(input.table)(input.partition)
+
+/**
+ * The workspaces a partition's turbo run takes, none where its work is not a turbo run (the laws, the journeys).
+ *
+ * @category getters
+ */
+export const selectionOf = (partition: Partition): O.Option<PackageSelection> =>
+  PartitionWork.guards.Packages(partition.work) || PartitionWork.guards.Turbo(partition.work)
+    ? O.some(partition.work.selection)
+    : O.none()
+
+/**
+ * Whether a plan allocates a partition.
+ *
+ * @category predicates
+ */
+export const allocates = (input: { readonly plan: CiPlan; readonly partition: PartitionId }): boolean =>
+  A.contains(held(input.plan), input.partition)
+
+/**
+ * Whether a plan left a partition out because the change is documents only.
+ *
+ * @category predicates
+ */
+export const documentsOnlyFor = (input: { readonly plan: CiPlan; readonly partition: PartitionId }): boolean =>
+  A.some(
+    input.plan.leftOut,
+    (entry) => entry.partition === input.partition && LeftOutReason.guards.DocumentsOnly(entry.reason)
   )
