@@ -35,18 +35,24 @@ const registerBlockScalarContentCases = (): void => {
   }
 }
 
+const boundaryKind = (marker: string): string => (marker === "---" ? "DocumentStart" : "DocumentEnd")
+
+const assertQuotedScalarsEndAt = (boundary: string): void => {
+  for (const quote of ["'", '"']) assert.strictEqual(lexAll(`${quote}a\n${boundary}`)[0]?.kind, "Error")
+}
+
 const registerDocumentBoundaryCases = (): void => {
   for (const marker of ["---", "..."]) {
     for (const suffix of ["", " ", "\t", "\n", "\r"]) {
       it.effect(`document boundary ${marker} with separation ${suffix} terminates quoted and block scalars`, () =>
         Effect.sync(() => {
-          for (const quote of ["'", '"']) assert.strictEqual(lexAll(`${quote}a\n${marker}${suffix}`)[0]?.kind, "Error")
+          assertQuotedScalarsEndAt(`${marker}${suffix}`)
           const tokens = lexAll(`|\n${marker}${suffix}`)
           assert.strictEqual(tokens[0]?.value, "")
-          assert.strictEqual(tokens[1]?.kind, marker === "---" ? "DocumentStart" : "DocumentEnd")
+          assert.strictEqual(tokens[1]?.kind, boundaryKind(marker))
           const content = lexAll(`|\n  a\n${marker}${suffix}`)
           assert.strictEqual(content[0]?.value, "a\n")
-          assert.strictEqual(content[1]?.kind, marker === "---" ? "DocumentStart" : "DocumentEnd")
+          assert.strictEqual(content[1]?.kind, boundaryKind(marker))
         })
       )
     }

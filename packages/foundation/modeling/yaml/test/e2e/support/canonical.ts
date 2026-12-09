@@ -59,10 +59,11 @@ const isNonEmpty = (value: string | undefined): boolean => P.isNotUndefined(valu
 const isBlockScalarStyle = (style: YamlScalar["style"]): boolean =>
   style === "block-literal" || style === "block-folded"
 
+const isBareScalar = (root: SingleDocContext["root"]): boolean =>
+  isYamlScalar(root) && !isNonEmpty(root.tag) && !isNonEmpty(root.anchor)
+
 const reservedDirectiveOwnLineStart: SingleDocRule = ({ doc, output, root, source }) =>
-  isYamlScalar(root) &&
-  !isNonEmpty(root.tag) &&
-  !isNonEmpty(root.anchor) &&
+  isBareScalar(root) &&
   doc.hasDocumentStart &&
   hasReservedDirective(doc) &&
   hadDocStartOnOwnLine(source) &&
@@ -202,45 +203,48 @@ export function applyMultiDocCanonical(
       ...args: [output: string, docs: ReadonlyArray<RawYamlDocument>] | [docs: ReadonlyArray<RawYamlDocument>]
     ) => string | ((output: string) => string),
     (output: string, docs: ReadonlyArray<RawYamlDocument>) => string
-  >(2, function applyMultiDocCanonical(output: string, docs: ReadonlyArray<RawYamlDocument>): string {
-    let result = output
-
-    // decision: canonical-normalizer-emulates-libyaml
-    if (
-      docs.length >= 2 &&
-      A.every(docs, (d) => d.hasDocumentStart) &&
-      A.some(docs, (d) => A.some(d.directives, (dir) => dir.name === "TAG" && dir.parameters[0] === "!"))
-    ) {
-      const segments = splitMultiDocOutput(result, docs)
-      if (P.isNotNull(segments)) {
-        result = A.join(
-          A.map(segments, (segment, idx) => {
-            const doc = docs[idx]
-            if (P.isUndefined(doc) || P.isNull(doc.contents)) return segment
-            return splitDocStartFromTaggedScalar(segment)
-          }),
-          ""
-        )
-      }
-    }
-
-    if (docs.length >= 2) {
-      const last = docs[docs.length - 1]
-      if (
-        P.isNotUndefined(last) &&
-        P.isNull(last.contents) &&
-        last.hasDocumentStart &&
-        !last.hasDocumentEnd &&
-        A.some(A.dropRight(docs, 1), (d) => P.isNotNull(d.contents)) &&
-        Str.endsWith("---\n")(result)
-      ) {
-        result = `${result}...\n`
-      }
-    }
-
-    return result
-  })(...args)
+  >(2, (output: string, docs: ReadonlyArray<RawYamlDocument>): string =>
+    closeTrailingEmptyDocument(splitTaggedDocumentStarts(output, docs), docs)
+  )(...args)
 }
+
+const hasLocalTagDirective = (doc: RawYamlDocument): boolean =>
+  A.some(doc.directives, (dir) => dir.name === "TAG" && dir.parameters[0] === "!")
+
+// decision: canonical-normalizer-emulates-libyaml
+const needsTaggedStartSplit = (docs: ReadonlyArray<RawYamlDocument>): boolean =>
+  docs.length >= 2 && A.every(docs, (d) => d.hasDocumentStart) && A.some(docs, hasLocalTagDirective)
+
+const splitSegment =
+  (docs: ReadonlyArray<RawYamlDocument>) =>
+  (segment: string, idx: number): string => {
+    const doc = docs[idx]
+    return P.isUndefined(doc) || P.isNull(doc.contents) ? segment : splitDocStartFromTaggedScalar(segment)
+  }
+
+const splitTaggedDocumentStarts: {
+  (output: string, docs: ReadonlyArray<RawYamlDocument>): string
+  (docs: ReadonlyArray<RawYamlDocument>): (output: string) => string
+} = dual(2, (output: string, docs: ReadonlyArray<RawYamlDocument>): string => {
+  if (!needsTaggedStartSplit(docs)) return output
+  const segments = splitMultiDocOutput(output, docs)
+  return P.isNull(segments) ? output : A.join(A.map(segments, splitSegment(docs)), "")
+})
+
+const isOpenEmptyDocument = (doc: RawYamlDocument | undefined): boolean =>
+  P.isNotUndefined(doc) && P.isNull(doc.contents) && doc.hasDocumentStart && !doc.hasDocumentEnd
+
+const closeTrailingEmptyDocument: {
+  (output: string, docs: ReadonlyArray<RawYamlDocument>): string
+  (docs: ReadonlyArray<RawYamlDocument>): (output: string) => string
+} = dual(2, (output: string, docs: ReadonlyArray<RawYamlDocument>): string =>
+  docs.length >= 2 &&
+  isOpenEmptyDocument(docs[docs.length - 1]) &&
+  A.some(A.dropRight(docs, 1), (d) => P.isNotNull(d.contents)) &&
+  Str.endsWith("---\n")(output)
+    ? `${output}...\n`
+    : output
+)
 
 const splitMultiDocOutput: {
   (output: string, docs: ReadonlyArray<RawYamlDocument>): string[] | null
@@ -359,19 +363,25 @@ const stepFlowColonScan: {
     appendFlowText(scan, ch)
     return false
   }
-  if (ch === '"' || ch === "'") {
+  if (isQuoteChar(ch)) {
     MutableRef.set(scan.inString, true)
     MutableRef.set(scan.stringCh, ch)
     appendFlowText(scan, ch)
     return false
   }
-  if (ch === "{" || ch === "[") {
+  if (isFlowOpen(ch)) {
     MutableRef.increment(scan.depth)
     MutableRef.set(scan.inFlow, true)
   }
   appendFlowText(scan, ch)
-  return (ch === "}" || ch === "]") && closeFlowCollection(scan)
+  return isFlowClose(ch) && closeFlowCollection(scan)
 })
+
+const isQuoteChar = (ch: string): boolean => ch === '"' || ch === "'"
+
+const isFlowOpen = (ch: string): boolean => ch === "{" || ch === "["
+
+const isFlowClose = (ch: string): boolean => ch === "}" || ch === "]"
 
 const stepQuotedFlowChar: {
   (scan: FlowColonScan, ch: string): void

@@ -193,6 +193,90 @@ const assertLeadingSeqComment = () => {
   assert.strictEqual(first?.spaceBefore, undefined)
 }
 
+const assertPropertyOnlyEntry = (suffix: readonly [CstNodeType, string]): void => {
+  const { text, children } = tokens([
+    ["Anchor", "&one "],
+    ["Newline", "\n"],
+    ["Tag", "!!str"],
+    ["Newline", "\n"],
+    ["Anchor", "&two "],
+    suffix
+  ])
+  const state = createState(text, flow, ParseOptionsInput.make({}))
+  const items = flattenBlockMapChildren(children, state)
+  assert.strictEqual(items[0]?.kind, "Node")
+  if (items[0]?.kind === "Node" && !YamlNode.guards.YamlAlias(items[0].node))
+    assert.strictEqual(items[0].node.anchor, "two")
+}
+
+const assertEmptyFlowEntry = (suffix: "FlowMap" | "FlowSeq"): void => {
+  const { text, children } = tokens([[suffix, suffix === "FlowMap" ? "{}" : "[]"]])
+  const state = createState(text, flow, ParseOptionsInput.make({}))
+  assert.strictEqual(flattenBlockMapChildren(children, state)[0]?.kind, "Node")
+  assert.deepStrictEqual(state.errors.items(), [])
+}
+
+const checkAnchoredMultilineKey = (): void => {
+  const { text, children } = tokens([
+    ["Anchor", "&a "],
+    ["Whitespace", "?"],
+    ["Whitespace", " "],
+    ["FlowScalar", "x"],
+    ["Newline", "\n"],
+    ["Whitespace", "       "],
+    ["FlowScalar", "y"],
+    ["Newline", "\n"],
+    ["Whitespace", ":"]
+  ])
+  const items = flattenBlockMapChildren(children, createState(text, flow, ParseOptionsInput.make({})))
+  const key = items[0]
+  assert.strictEqual(key?.kind, "Node")
+  if (key?.kind === "Node" && YamlNode.guards.YamlScalar(key.node)) {
+    assert.strictEqual(key.node.value, "x y")
+    assert.strictEqual(key.node.anchor, "a")
+  }
+}
+
+const checkNestedValueSepKey = (): void => {
+  const nested: CstNode = CstNode.make({
+    type: "BlockMap",
+    source: ":v",
+    offset: 3,
+    length: 2,
+    children: [
+      CstNode.make({ type: "Whitespace", source: ":", offset: 3, length: 1 }),
+      CstNode.make({ type: "FlowScalar", source: "v", offset: 4, length: 1 })
+    ]
+  })
+  const state = createState("? x:v", flow, ParseOptionsInput.make({}))
+  flattenBlockMapChildren(
+    [
+      CstNode.make({ type: "Whitespace", source: "?", offset: 0, length: 1 }),
+      CstNode.make({ type: "FlowScalar", source: "x", offset: 2, length: 1 }),
+      nested
+    ],
+    state,
+    0,
+    0
+  )
+  assert.deepStrictEqual(state.errors.items(), [])
+}
+
+const checkAnchoredPlainValue = (): void => {
+  const anchored = tokens([
+    ["Whitespace", ":"],
+    ["Anchor", "&a "],
+    ["FlowScalar", "plain"]
+  ])
+  const anchoredItems = flattenBlockMapChildren(
+    anchored.children,
+    createState(anchored.text, flow, ParseOptionsInput.make({}))
+  )
+  const value = anchoredItems[1]
+  assert.strictEqual(value?.kind, "Node")
+  if (value?.kind === "Node" && YamlNode.guards.YamlScalar(value.node)) assert.strictEqual(value.node.anchor, "a")
+}
+
 describe("block composer edge coverage", () => {
   it.effect("key identities distinguish scalar types and explicit numeric tags", () =>
     Effect.sync(() => {
@@ -592,27 +676,9 @@ describe("block composer edge coverage", () => {
         ["FlowSeq", "[]"],
         ["FlowMap", "{}"],
         ["Alias", "*missing"]
-      ] as const) {
-        const { text, children } = tokens([
-          ["Anchor", "&one "],
-          ["Newline", "\n"],
-          ["Tag", "!!str"],
-          ["Newline", "\n"],
-          ["Anchor", "&two "],
-          suffix
-        ])
-        const state = createState(text, flow, ParseOptionsInput.make({}))
-        const items = flattenBlockMapChildren(children, state)
-        assert.strictEqual(items[0]?.kind, "Node")
-        if (items[0]?.kind === "Node" && !YamlNode.guards.YamlAlias(items[0].node))
-          assert.strictEqual(items[0].node.anchor, "two")
-      }
-      for (const suffix of ["FlowMap", "FlowSeq"] as const) {
-        const { text, children } = tokens([[suffix, suffix === "FlowMap" ? "{}" : "[]"]])
-        const state = createState(text, flow, ParseOptionsInput.make({}))
-        assert.strictEqual(flattenBlockMapChildren(children, state)[0]?.kind, "Node")
-        assert.deepStrictEqual(state.errors.items(), [])
-      }
+      ] as const)
+        assertPropertyOnlyEntry(suffix)
+      for (const suffix of ["FlowMap", "FlowSeq"] as const) assertEmptyFlowEntry(suffix)
     })
   )
 
@@ -786,58 +852,9 @@ describe("block composer edge coverage", () => {
 
   it.effect("anchored multiline explicit keys use the question-mark column", () =>
     Effect.sync(() => {
-      const { text, children } = tokens([
-        ["Anchor", "&a "],
-        ["Whitespace", "?"],
-        ["Whitespace", " "],
-        ["FlowScalar", "x"],
-        ["Newline", "\n"],
-        ["Whitespace", "       "],
-        ["FlowScalar", "y"],
-        ["Newline", "\n"],
-        ["Whitespace", ":"]
-      ])
-      const items = flattenBlockMapChildren(children, createState(text, flow, ParseOptionsInput.make({})))
-      const key = items[0]
-      assert.strictEqual(key?.kind, "Node")
-      if (key?.kind === "Node" && YamlNode.guards.YamlScalar(key.node)) {
-        assert.strictEqual(key.node.value, "x y")
-        assert.strictEqual(key.node.anchor, "a")
-      }
-      const nested: CstNode = CstNode.make({
-        type: "BlockMap",
-        source: ":v",
-        offset: 3,
-        length: 2,
-        children: [
-          CstNode.make({ type: "Whitespace", source: ":", offset: 3, length: 1 }),
-          CstNode.make({ type: "FlowScalar", source: "v", offset: 4, length: 1 })
-        ]
-      })
-      const state = createState("? x:v", flow, ParseOptionsInput.make({}))
-      flattenBlockMapChildren(
-        [
-          CstNode.make({ type: "Whitespace", source: "?", offset: 0, length: 1 }),
-          CstNode.make({ type: "FlowScalar", source: "x", offset: 2, length: 1 }),
-          nested
-        ],
-        state,
-        0,
-        0
-      )
-      assert.deepStrictEqual(state.errors.items(), [])
-      const anchored = tokens([
-        ["Whitespace", ":"],
-        ["Anchor", "&a "],
-        ["FlowScalar", "plain"]
-      ])
-      const anchoredItems = flattenBlockMapChildren(
-        anchored.children,
-        createState(anchored.text, flow, ParseOptionsInput.make({}))
-      )
-      const value = anchoredItems[1]
-      assert.strictEqual(value?.kind, "Node")
-      if (value?.kind === "Node" && YamlNode.guards.YamlScalar(value.node)) assert.strictEqual(value.node.anchor, "a")
+      checkAnchoredMultilineKey()
+      checkNestedValueSepKey()
+      checkAnchoredPlainValue()
     })
   )
 

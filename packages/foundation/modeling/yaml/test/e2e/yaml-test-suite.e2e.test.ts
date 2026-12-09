@@ -14,12 +14,12 @@ import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
-import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
 
 import { ParseOptionsInput, StringifyOptionsInput } from "../../src/internal/options.ts"
 import { applyMultiDocCanonical, applySingleDocCanonical } from "./support/canonical.ts"
+import { deepEqualWithNaN } from "./support/deepEqual.ts"
 import type { RawParseFailure } from "./support/engine.ts"
 import {
   buildAnchorMap,
@@ -40,32 +40,6 @@ const shouldSkipAssertion: {
   (id: string, assertion: string): boolean
   (assertion: string): (id: string) => boolean
 } = dual(2, (id: string, assertion: string): boolean => O.exists(R.get(SKIP_ASSERTIONS, id), A.contains(assertion)))
-
-const deepEqualWithNaN: {
-  (a: unknown, b: unknown): boolean
-  (b: unknown): (a: unknown) => boolean
-} = dual(2, (a: unknown, b: unknown): boolean => {
-  if (Object.is(a, b)) return true
-  if (A.isArray(a) || A.isArray(b)) return A.isArray(a) && A.isArray(b) && arraysEqual(a, b)
-  return P.isObject(a) && P.isObject(b) && recordsEqual(a, b)
-})
-
-const arraysEqual: {
-  (a: ReadonlyArray<unknown>, b: ReadonlyArray<unknown>): boolean
-  (b: ReadonlyArray<unknown>): (a: ReadonlyArray<unknown>) => boolean
-} = dual(
-  2,
-  (a: ReadonlyArray<unknown>, b: ReadonlyArray<unknown>): boolean =>
-    a.length === b.length && A.every(a, (v, i) => deepEqualWithNaN(v, b[i]))
-)
-
-const recordsEqual: {
-  (a: { readonly [x: PropertyKey]: unknown }, b: { readonly [x: PropertyKey]: unknown }): boolean
-  (b: { readonly [x: PropertyKey]: unknown }): (a: { readonly [x: PropertyKey]: unknown }) => boolean
-} = dual(2, (a: { readonly [x: PropertyKey]: unknown }, b: { readonly [x: PropertyKey]: unknown }): boolean => {
-  const keysA = R.keys(a)
-  return keysA.length === R.keys(b).length && A.every(keysA, (k) => deepEqualWithNaN(a[k], b[k]))
-})
 
 const parseOptions = () => ParseOptionsInput.make({ uniqueKeys: false })
 

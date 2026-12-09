@@ -13,6 +13,10 @@ import {
   renderSingleQuotedMultiline
 } from "../../src/internal/fold.ts"
 
+const isLayoutWhitespace = (code: number): boolean => code === 9 || code === 10 || code === 13
+
+const expectedControl = (code: number): boolean => code >= 0 && code < 32 && !isLayoutWhitespace(code)
+
 describe("scalar folding boundaries", () => {
   it.effect("folds only safe interior spaces and handles disabled or exhausted budgets", () =>
     Effect.sync(() => {
@@ -43,7 +47,7 @@ describe("scalar folding boundaries", () => {
   it.effect("classifies control and mixed/trailing whitespace precisely", () =>
     Effect.sync(() => {
       for (let code = -1; code <= 33; code++) {
-        assert.strictEqual(isControlChar(code), code >= 0 && code < 32 && code !== 9 && code !== 10 && code !== 13)
+        assert.strictEqual(isControlChar(code), expectedControl(code))
       }
       for (const [value, expected] of [
         ["", false],
