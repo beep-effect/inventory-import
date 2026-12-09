@@ -27,6 +27,7 @@ import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 
 import { alignedRows, groupedCount } from "../../internal/reportFormatting.ts"
+import { normalizedPath } from "../../Specifier.schema.ts"
 import type { ProfilePackage, TaskRead } from "../Check/CheckProfile.schema.ts"
 import { ChangeRead } from "../Check/CheckProfile.schema.ts"
 import type { Partition, PartitionId } from "../Check/CiPartition.schema.ts"
@@ -281,14 +282,7 @@ export const pathsWhole = (pull: PullRequestRead): boolean => O.contains(pull.fi
  * @category getters
  */
 export const fromRoot = (input: { readonly directory: string; readonly path: string }): string =>
-  A.join(
-    A.reduce(
-      A.filter(Str.split("/")(`${input.directory}/${input.path}`), (part) => Str.isNonEmpty(part) && part !== "."),
-      A.empty<string>(),
-      (parts, part) => (part === ".." ? A.dropRight(parts, 1) : A.append(parts, part))
-    ),
-    "/"
-  )
+  normalizedPath(`${input.directory}/${input.path}`)
 
 /**
  * The facts of every task of one turbo run for a change: the changed paths among its own inputs and among what every
