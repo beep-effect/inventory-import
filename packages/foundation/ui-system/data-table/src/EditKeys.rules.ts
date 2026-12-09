@@ -15,6 +15,7 @@
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 
 import { gridIntent, gridKeyOf, settle } from "./GridMove.rules.ts"
 import { isKeyAmong } from "./Text.rules.ts"
@@ -38,6 +39,25 @@ export interface KeyPress {
 }
 
 const plain = (event: KeyPress): boolean => !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey
+
+// Ctrl+Z or Cmd+Z, with neither Alt nor Shift.
+const isUndoPress = (event: KeyPress): boolean =>
+  isKeyAmong(event.key, ["z"]) && event.ctrlKey !== event.metaKey && !event.altKey && !event.shiftKey
+
+// Ctrl, Cmd or Alt held: the press is the browser's or the box's, never the editor's.
+const modified = (event: KeyPress): boolean => event.ctrlKey || event.metaKey || event.altKey
+
+// Tab leaves a choice as it is and confirms any other box; with Shift it goes back.
+const tabKeyOf = (kind: EditorKind, event: KeyPress): EditorKey => {
+  const leave = event.shiftKey ? "Previous" : "Next"
+  return EditorKind.is.Choice(kind) ? EditorKey.cases.Keep.make({ leave }) : EditorKey.cases.Confirm.make({ leave })
+}
+
+// The keys an editor reads besides Tab, each pressed with no modifier.
+const plainEditorKeys: { readonly [key: string]: EditorKey } = {
+  Enter: EditorKey.cases.Confirm.make({ leave: "Stay" }),
+  Escape: EditorKey.cases.Abandon.make({})
+}
 
 /**
  * The grid's key for a press while no editor is open: Ctrl+Z or Cmd+Z with no other modifier is `Undo`, a plain F2 is
@@ -79,8 +99,7 @@ export const editKeyOf: {
   (event: KeyPress, inEditor: boolean): O.Option<EditKey>
 } = dual(2, (event: KeyPress, inEditor: boolean): O.Option<EditKey> => {
   if (inEditor) return O.none()
-  if (isKeyAmong(event.key, ["z"]) && event.ctrlKey !== event.metaKey && !event.altKey && !event.shiftKey)
-    return O.some(EditKey.cases.Undo.make({}))
+  if (isUndoPress(event)) return O.some(EditKey.cases.Undo.make({}))
   if (event.key === "F2" && plain(event)) return O.some(EditKey.cases.F2.make({}))
   return O.map(gridKeyOf(event), (key) => EditKey.cases.Grid.make({ key }))
 })
@@ -206,17 +225,10 @@ export const editorKeyOf: {
    */
   (kind: EditorKind, event: KeyPress): O.Option<EditorKey>
 } = dual(2, (kind: EditorKind, event: KeyPress): O.Option<EditorKey> => {
-  if (event.ctrlKey || event.metaKey || event.altKey) return O.none()
-  if (event.key === "Tab") {
-    const leave = event.shiftKey ? "Previous" : "Next"
-    return O.some(
-      EditorKind.is.Choice(kind) ? EditorKey.cases.Keep.make({ leave }) : EditorKey.cases.Confirm.make({ leave })
-    )
-  }
+  if (modified(event)) return O.none()
+  if (event.key === "Tab") return O.some(tabKeyOf(kind, event))
   if (event.shiftKey) return O.none()
-  if (event.key === "Enter") return O.some(EditorKey.cases.Confirm.make({ leave: "Stay" }))
-  if (event.key === "Escape") return O.some(EditorKey.cases.Abandon.make({}))
-  return O.none()
+  return R.get(plainEditorKeys, event.key)
 })
 
 /**
