@@ -52,15 +52,17 @@ export function ResultTakeBack(props: ResultTakeBackProps) {
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>Take back this import?</AlertDialogTitle>
-          <AlertDialogDescription render={<div />} className="flex flex-col gap-2">
-            <p>
-              This {undoesSentence(props.view)}.
-              {changedCount === 0
-                ? null
-                : ` It keeps the ${changedCount === 1 ? "item" : `${changedCount} items`} someone changed since:`}
-            </p>
-            {changedCount === 0 ? null : <ChangedList items={changed} count={changedCount} />}
-            <p>Your decisions in the review are kept, so you can review the file again and confirm it.</p>
+          <AlertDialogDescription render={<div />}>
+            <div className="flex flex-col gap-2">
+              <p>
+                This {undoesSentence(props.view)}.
+                {changedCount === 0
+                  ? null
+                  : ` It keeps the ${changedCount === 1 ? "item" : `${changedCount} items`} someone changed since:`}
+              </p>
+              {changedCount === 0 ? null : <ChangedList items={changed} count={changedCount} />}
+              <p>Your decisions in the review are kept, so you can review the file again and confirm it.</p>
+            </div>
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

@@ -54,15 +54,11 @@ function CutBody(props: CutTextProps) {
   return (
     <HoverCard delay={350} closeDelay={100} open={open && cut} onOpenChange={setOpen}>
       <HoverCardTrigger
+        variant="text"
         render={
           <span
             ref={scope.measured}
-            className={cn(
-              "block truncate",
-              cut &&
-                "cursor-default rounded-xs focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-              props.className
-            )}
+            className={cn("block", cut && "cursor-default", props.className)}
             {...(cut ? { tabIndex: 0, onClick: () => setOpen((before) => !before) } : {})}
           />
         }

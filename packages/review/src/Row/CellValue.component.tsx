@@ -90,13 +90,16 @@ export function CellValue(props: CellValueProps) {
       if (isCellMarkProposed(mark) && ((Str.isEmpty(mark.from) && props.stated === true) || alone)) {
         return (
           <Tooltip type="description">
-            <TooltipTrigger render={<ins className="inline-flex max-w-full min-w-0 no-underline" />}>
-              <span className="sr-only">{`${say(alone ? c.SpacesProposed.make({}) : c.EmptyProposed.make({}))} `}</span>
-              <ProposedValueChip>
-                {mark.to}
-                <FixMark by={mark.by} />
-              </ProposedValueChip>
-            </TooltipTrigger>
+            {/* The insertion mark wraps the trigger, which owns no type style: the underline comes off here. */}
+            <ins className="inline-flex max-w-full min-w-0 no-underline">
+              <TooltipTrigger render={<span className="inline-flex max-w-full min-w-0" />}>
+                <span className="sr-only">{`${say(alone ? c.SpacesProposed.make({}) : c.EmptyProposed.make({}))} `}</span>
+                <ProposedValueChip>
+                  {mark.to}
+                  <FixMark by={mark.by} />
+                </ProposedValueChip>
+              </TooltipTrigger>
+            </ins>
             <TooltipContent>
               {alone ? say(c.SpacesTrimmed.make({ value: spellingOf(mark.from) })) : say(c.WasEmpty.make({}))}
             </TooltipContent>
