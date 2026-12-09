@@ -57,6 +57,7 @@ A trial is done when it has been seen to fail on a broken variant of the code it
 | Report | What it holds |
 | --- | --- |
 | [01 The ladder, rung by rung and checked](research/01-the-ladder-rung-by-rung-and-checked.md) | What the repository holds on each rung, the best tool for each gap, the ranked gaps, the three trials, a draft of the rule evals and the census of stray Markdown. Three lanes; 95 of 307 claims read by sceptics: 89 confirmed, 5 corrected, 1 refuted. |
+| [02 Trial 1: a Quint model replayed on the writer](research/02-trial-1-a-quint-model-replayed-on-the-writer.md) | The confirm writer and the take-back walk modelled in Quint and checked with TLC (229 states, four rules, each seen failing on a planted break), and 80 of its traces replayed on the real sagas: a deleted wait on `ItemRows` in the writer fails 39 of them, in the walk 19, and the code as it is passes. Not worth a goal yet. |
 
 ## Decisions
 
@@ -84,3 +85,6 @@ its research [starts now on three lanes](../ideal-architecture/decisions/2026-12
   a solver. The table says so now, and the first trial's question was put to Benjamin with that in front of him.
 - 2026-12-09 — The first report: the census of every rung, from three research lanes, with 95 of 307 claims read
   by sceptics. Benjamin answered its six questions by dialog; six decisions recorded.
+- 2026-12-09 — Trial 1 run: a Quint model of the writer and the walk, checked with TLC and replayed on the real
+  sagas, caught a planted break in each and passed the code as it is
+  ([report 02](research/02-trial-1-a-quint-model-replayed-on-the-writer.md)).

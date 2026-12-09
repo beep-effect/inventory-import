@@ -54,6 +54,7 @@ import * as TakeBackImport from "@inventory/catalog-domain/Import/commands/TakeB
 import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
 import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
 import { Item } from "@inventory/catalog-domain/Item/Item.aggregate"
+import * as ItemState from "@inventory/catalog-domain/Item/Item.state"
 import { ItemRowsMemory, itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.port"
 import * as CreateItem from "@inventory/catalog-domain/Item/commands/CreateItem.command"
@@ -63,6 +64,7 @@ import { columnLetter } from "@inventory/catalog-domain/Reading/SheetLayout.rule
 import { itemsOfRow, review } from "@inventory/catalog-domain/Review/Review.rules"
 import type { PlannedReady } from "@inventory/catalog-domain/values/PlannedRow.value"
 import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
+import { Invariant } from "@inventory/kernel/Invariant"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { EveryoneStillIn } from "./EveryoneStillIn.ts"
@@ -88,6 +90,12 @@ export const stepsOf = (trace: TraceFile): ReadonlyArray<Step> =>
   }))
 
 // ---- the real model ------------------------------------------------------------------------------------------
+
+/** A failure a run of the driver cannot meet unless the code broke, made a defect that says what broke. */
+const broken =
+  (message: string) =>
+  <A, E, R>(self: Effect.Effect<A, E, R>): Effect.Effect<A, never, R> =>
+    self.pipe(Effect.catch(() => Effect.die(Invariant.make({ message }))))
 
 const organizationId = "org_replay"
 const by = "ana"
@@ -147,7 +155,7 @@ const fieldsOf = Effect.fn("ProtocolReplay.fieldsOf")(function* (change: {
   return yield* S.encodeEffect(itemText)(
     ItemFields.make(Struct.assign(change.row.item, { name: change.name, sku: change.sku }))
   )
-}, Effect.orDie)
+}, broken("A planned row's record does not encode"))
 
 /** A saga's client: started under a key, read by its key. */
 type Client = Saga.Client<string, unknown, unknown, unknown>
@@ -218,7 +226,7 @@ const fresh = Effect.fn("ProtocolReplay.fresh")(function* (): Effect.fn.Return<
       Layer.provideMerge(Layer.provideMerge(HeldItemsMemory, gatedRows)),
       Layer.provide(draftRowsMemory)
     )
-  ).pipe(Effect.orDie)
+  ).pipe(broken("The catalog's model did not build on the memory host"))
   const hosted: Hosted = {
     imports: Context.get(model, Import),
     items: Context.get(model, Item),
@@ -246,9 +254,9 @@ const fresh = Effect.fn("ProtocolReplay.fresh")(function* (): Effect.fn.Return<
       [ImportStaged.Event.make({ organizationId, fileName: table.fileName, rows: 2, columns: "by heading", by })],
       { commandId: "stage-replay" }
     )
-    .pipe(Effect.orDie)
+    .pipe(broken("The import was not staged"))
   // The nudge item: of the same organization, written by no import of the model, its row stored with the gate open.
-  const first = yield* Effect.fromOption(A.head(readyRows)).pipe(Effect.orDie)
+  const first = yield* Effect.fromOption(A.head(readyRows)).pipe(broken("The plan has no ready row"))
   const nudgeFields = yield* fieldsOf({ row: first, name: "Nudge 0", sku: nudgeSku })
   yield* hosted.items
     .send(
@@ -263,7 +271,7 @@ const fresh = Effect.fn("ProtocolReplay.fresh")(function* (): Effect.fn.Return<
         part: 0
       })
     )
-    .pipe(Effect.provideService(CurrentActor, owner), Effect.orDie)
+    .pipe(Effect.provideService(CurrentActor, owner), broken("The nudge item refused a write"))
   yield* hosted.drain
   yield* Ref.set(open, false)
   return hosted
@@ -297,7 +305,7 @@ const storedNow = Effect.fn("ProtocolReplay.storedNow")(function* (hosted: Hoste
     ([name, sku]) =>
       Effect.map(hosted.items.get(Item.ref(`${organizationId}/${sku}`)), (state) => ({
         name,
-        status: state.status === "Stored" ? (state.version === "edited" ? "Edited" : "Stored") : state.status,
+        status: ItemState.guards.Stored(state) ? (state.version === "edited" ? "Edited" : "Stored") : state.status,
         held: HashMap.has(rows, `${organizationId}/${sku}`)
       })),
     { concurrency: 1 }
@@ -357,8 +365,8 @@ const play = Effect.fn("ProtocolReplay.play")(function* ({
     yield* Ref.set(hosted.open, true)
     const nudges = yield* Ref.updateAndGet(again, Num.increment)
     const nudged = yield* items.get(Item.ref(`${organizationId}/${nudgeSku}`))
-    const first = yield* Effect.fromOption(A.head(readyRows)).pipe(Effect.orDie)
-    if (nudged.status === "Stored") {
+    const first = yield* Effect.fromOption(A.head(readyRows)).pipe(broken("The plan has no ready row"))
+    if (ItemState.guards.Stored(nudged)) {
       const fields = yield* fieldsOf({ row: first, name: `Nudge ${nudges}`, sku: nudgeSku })
       yield* items
         .send(
@@ -372,7 +380,7 @@ const play = Effect.fn("ProtocolReplay.play")(function* ({
             confirm: "nudge"
           })
         )
-        .pipe(Effect.provideService(CurrentActor, owner), Effect.orDie)
+        .pipe(Effect.provideService(CurrentActor, owner), broken("The nudge item refused a write"))
     }
     yield* hosted.drain
     yield* Ref.set(hosted.open, false)
@@ -384,7 +392,7 @@ const play = Effect.fn("ProtocolReplay.play")(function* ({
     const row = A.findFirst(readyRows, (planned) => O.contains(sku, planned.sku))
     if (O.isSome(row)) {
       const stored = yield* items.get(Item.ref(`${organizationId}/${row.value.sku}`))
-      if (stored.status === "Stored") {
+      if (ItemState.guards.Stored(stored)) {
         const fields = yield* fieldsOf({ row: row.value, name: "Edited by Dana", sku: row.value.sku })
         yield* items
           .send(
@@ -398,7 +406,7 @@ const play = Effect.fn("ProtocolReplay.play")(function* ({
               confirm: "edit"
             })
           )
-          .pipe(Effect.provideService(CurrentActor, editor), Effect.orDie)
+          .pipe(Effect.provideService(CurrentActor, editor), broken("A stored item refused an edit on its own version"))
       }
     }
   } else if (step.action === "takeBack") {

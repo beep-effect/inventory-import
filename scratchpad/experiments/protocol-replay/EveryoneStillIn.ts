@@ -1,6 +1,6 @@
 /**
- * The kernel's `SessionLookup` as the catalog's own tests give it (`packages/catalog/domain/test/session.ts`, which a
- * package does not export): every member asked about is still in their organization, and `verdictOf` refuses every
+ * The kernel's `SessionLookup` as the catalog's own tests give it (their `EveryoneStillIn`, which the domain package
+ * does not export): every member asked about is still in their organization, and `verdictOf` refuses every
  * call, since the driver names who acts.
  *
  * @packageDocumentation

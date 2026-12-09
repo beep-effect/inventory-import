@@ -1,10 +1,7 @@
 /**
  * Replays every trace Quint wrote of `model/confirmWalk.qnt` on the catalog's real model (the registered writer and
- * walk on the memory host), comparing what is stored with the model's state after each step. The traces are files
- * of `traces/`, written by:
- *
- * quint run --main=asCoded --mbt --max-samples=80 --n-traces=80 --max-steps=12 --seed=0x7472696131
- * --invariant=allRules --out-itf='traces/trace{seq}.itf.json' model/confirmWalk.qnt
+ * walk on the memory host), comparing what is stored with the model's state after each step. The traces are the
+ * experiment's own files, written by `quint run --mbt` with the command line its note gives.
  *
  * @packageDocumentation
  */
