@@ -118,6 +118,7 @@ import {
 } from "./ToolLaws.command.ts"
 import { TrackedIgnoredFinding, trackedIgnored } from "./TrackedIgnored.check.ts"
 import { TryFinding, tryStatements } from "./Try.check.ts"
+import { TypedLintFinding, typedLint } from "./TypedLint.check.ts"
 import { UncheckedFinding, unchecked } from "./Unchecked.check.ts"
 import { UnionsFinding, unions } from "./Unions.check.ts"
 import { unrunExamples } from "./UnrunExamples.check.ts"
@@ -773,6 +774,24 @@ export const misusedSpreadCommand = Command.make("misused-spread", {}, () =>
     "No class instance, iterable or string is spread where the spread loses what it copies, in any code file git would commit outside .agents, the scratchpad included, read from every file's types: a class instance is copied with Struct.assign (`docs/standards/misused-spread.md`)"
   ),
   example({ does: "Checks that no committed code file spreads a class instance, an iterable or a string" })
+)
+
+/**
+ * `laws typed-lint`: the type-aware oxlint rules of its profile find nothing, in any code file git would commit outside
+ * `.agents`, in one type-aware run.
+ *
+ * @category programs
+ */
+export const typedLintCommand = Command.make("typed-lint", {}, () =>
+  Effect.flatMap(typedLint(), emit(TypedLintFinding.typedLintSentence))
+).pipe(
+  Command.withShortDescription(
+    "The typed lint rules find nothing, in any code file git would commit outside .agents, in one typed run"
+  ),
+  Command.withDescription(
+    "The type-aware oxlint rules of .oxlintrc.typed-lint.jsonc (typescript/no-base-to-string: no value is written as [object Object]) find nothing, in any code file git would commit outside .agents, the scratchpad included, read from every file's types in one run, with no rule turned off"
+  ),
+  example({ does: "Checks that no committed code file breaks a typed lint rule" })
 )
 
 /**
@@ -1878,6 +1897,7 @@ export const lawsCommand = Command.make("laws").pipe(
     throwCommand.pipe(withReach("offered to beep-effect")),
     trackedIgnoredCommand.pipe(withReach("offered to the kit")),
     tryCommand.pipe(withReach("offered to beep-effect")),
+    typedLintCommand.pipe(withReach("offered to beep-effect")),
     typeImportsCommand.pipe(withReach("offered to beep-effect")),
     uncheckedCommand.pipe(withReach("offered to beep-effect")),
     unionsCommand.pipe(withReach("offered to beep-effect")),

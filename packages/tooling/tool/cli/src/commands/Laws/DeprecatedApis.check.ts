@@ -394,7 +394,7 @@ export const deprecatedApis = Effect.fn("DeprecatedApis.deprecatedApis")(functio
 > {
   const repo = yield* Repo
   // The profile first: one that leaves a file out or turns the rule off answers nothing about the files.
-  const loosened = yield* loosenedProfile({ profile, rule: "typescript/no-deprecated" })
+  const loosened = yield* loosenedProfile({ profile, rules: ["typescript/no-deprecated"] })
   if (O.isSome(loosened)) {
     return A.of<DeprecatedApisFinding>(DeprecatedApisFinding.cases.Loosened.make({ why: loosened.value }))
   }
@@ -445,7 +445,7 @@ export const deprecatedApis = Effect.fn("DeprecatedApis.deprecatedApis")(functio
       : A.of<DeprecatedApisFinding>(
           DeprecatedApisFinding.cases.Unread.make({ listed: A.length(files), read: report.read })
         )
-  const uses = A.map(report.uses, (use) => DeprecatedApisFinding.cases.At.make(use))
+  const uses = A.map(report.uses, (use) => DeprecatedApisFinding.cases.At.make({ place: use.place, note: use.note }))
   const problems = A.flatten<ReadonlyArray<ReadonlyArray<DeprecatedApisFinding>>>([
     unread,
     A.map(comments, (comment) => DeprecatedApisFinding.cases.Silenced.make(comment)),
