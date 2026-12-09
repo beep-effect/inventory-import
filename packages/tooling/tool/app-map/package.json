@@ -37,7 +37,7 @@
     "effect": "catalog:",
     "graphql": "17.1.0",
     "har-to-openapi": "3.0.1",
-    "oxc-parser": "0.161.0",
+    "oxc-parser": "0.162.0",
     "playwright-core": "catalog:",
     "quicktype-core": "26.0.0",
     "retire": "6.1.2",
