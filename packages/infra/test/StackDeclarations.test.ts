@@ -798,7 +798,11 @@ layer(
       AUTH_INTEGRATION_MAILBOX: "controlled@example.test",
       AUTH_INTEGRATION_RESEND_SEND_KEY: "synthetic-sender-key",
       AUTH_INTEGRATION_SCIM_TOKEN: "synthetic-directory-credential",
-      AUTH_INTEGRATION_NEON_ORG: "org-synthetic"
+      AUTH_INTEGRATION_NEON_ORG: "org-synthetic",
+      GOOGLE_CLIENT_ID: "google-client.example.test",
+      GOOGLE_CLIENT_SECRET: "synthetic-google-secret",
+      MICROSOFT_CLIENT_ID: "microsoft-client-id",
+      MICROSOFT_CLIENT_SECRET: "synthetic-microsoft-secret"
     }
   })
 )("inbox trial with an existing Resend domain", (it) => {
@@ -822,6 +826,24 @@ layer(
       for (const name of ["AUTH_RESEND_KEY", "AUTH_RESEND_TO", "AUTH_EMAIL_FROM"]) {
         expect(resourceProps(stack, "ModelWorker")).not.toHaveProperty("env." + name)
       }
+    })
+  )
+  it.effect(
+    "binds the Google and Microsoft clients to the trial's site Worker",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Effect.Error<typeof inventoryForStage>,
+      Effect.Services<typeof inventoryForStage> | Alchemy.Stack
+    > {
+      yield* inventoryForStage
+      const stack = yield* Alchemy.Stack
+      const bindings = websiteEnv(stack)
+      expect(bindings).toMatchObject({
+        GOOGLE_CLIENT_ID: "google-client.example.test",
+        MICROSOFT_CLIENT_ID: "microsoft-client-id"
+      })
+      assertTrue(Redacted.isRedacted(bindings.GOOGLE_CLIENT_SECRET))
+      assertTrue(Redacted.isRedacted(bindings.MICROSOFT_CLIENT_SECRET))
     })
   )
 })

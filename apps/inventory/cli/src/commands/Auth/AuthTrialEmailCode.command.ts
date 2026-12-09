@@ -1,7 +1,8 @@
 /**
  * On the deployed integration stage: Dana's sign-in code goes out through the stage's Resend sender to
  * `delivered@resend.dev`, a Resend test recipient, and is read back through Resend's API (`GET /emails/{id}`) with
- * the stage's key. The command redeems it once, refuses it a second time, refuses an expired one and a code for an
+ * a read key only this command's step holds (`RESEND_READ_API_KEY`): Resend refuses reading mail with the stage's
+ * sending-only key. The command redeems it once, refuses it a second time, refuses an expired one and a code for an
  * unknown address, and checks Have I Been Pwned on the reset by code.
  *
  * @packageDocumentation
@@ -59,8 +60,7 @@ const deliveredCode = Effect.fn("TrialEmailCode.deliveredCode")(function* (input
   readonly mailbox: string
   readonly since: DateTime.Utc
 }): Effect.fn.Return<Redacted.Redacted<string>, CommandFailed, Resend.ResendOpContext> {
-  const unread = () =>
-    failed("Resend could not read the stage's sent mail with its key (it may be restricted to sending).")
+  const unread = () => failed("Resend could not read the stage's sent mail with the read key (RESEND_READ_API_KEY).")
   const newest = Resend.listEmails({ limit: 20 }).pipe(
     Effect.mapError(unread),
     Effect.flatMap(({ data }) =>
@@ -181,7 +181,8 @@ const journey = Effect.fn("TrialEmailCode.journey")(
   Effect.provideService(FetchHttpClient.RequestInit, { redirect: "manual" })
 )
 
-const stageKey = Config.Redacted("AUTH_INTEGRATION_RESEND_SEND_KEY").pipe(
+/** The full-access key this command alone is given; the Worker keeps its sending key. */
+const readKey = Config.Redacted("RESEND_READ_API_KEY").pipe(
   Effect.map((apiKey) => Resend.fromApiKey({ apiKey })),
   Layer.unwrap
 )
@@ -201,7 +202,7 @@ export const authTrialEmailCodeCommand = Command.make(
   },
   journey
 ).pipe(
-  Command.provide(Layer.merge(stageKey, FetchHttpClient.layer)),
+  Command.provide(Layer.merge(readKey, FetchHttpClient.layer)),
   Command.withDescription("Check step 7's email-code rows on the integration stage, reading mail back through Resend"),
   example({ does: "Delivers Dana's code through Resend, reads it back, and redeems and refuses it" })
 )

@@ -79,6 +79,68 @@ const fixturePassword = Effect.fn("auth.fixturePassword")(function* (input: {
   })
 })
 
+/**
+ * The people who sign in by hand for a provider's proof: a verified viewer of Prairie each, with no password, so the
+ * provider is the only way in. Their addresses are personal: never printed, and no failure names one.
+ */
+const handMembers = [
+  { variable: "AUTH_INTEGRATION_GOOGLE_MEMBER", id: "google_member", name: "Google member" },
+  { variable: "AUTH_INTEGRATION_ENTRA_MEMBER", id: "entra_member", name: "Entra member" }
+] as const
+
+/** Seed one hand-signed member when its variable is set; nothing, and a line saying so, when it is not. */
+const handMember = Effect.fn("auth.handMember")(function* (input: {
+  readonly accountId: string
+  readonly databaseId: string
+  readonly pool: Pool
+  readonly fixtures: ReadonlyArray<string>
+  readonly member: (typeof handMembers)[number]
+}): Effect.fn.Return<void, CommandFailed | Config.ConfigError, CfCredentials | HttpClient.HttpClient> {
+  const { variable, id, name } = input.member
+  const configured = yield* Config.schema(Email, variable).pipe(Config.option)
+  if (O.isNone(configured)) return yield* Console.log(`No ${name} is configured (${variable}); its proof is skipped.`)
+  const email = Redacted.value(configured.value)
+  if (A.contains(input.fixtures, email)) return yield* failed(`The ${name} must differ from the other accounts.`)
+  const userId = `usr_${id}`
+  const roster = yield* D1.queryDatabase({
+    accountId: input.accountId,
+    databaseId: input.databaseId,
+    batch: [
+      {
+        sql: `INSERT INTO "user"(id,name,email,emailVerified,createdAt,updatedAt) VALUES (?,?,?,1,strftime('%Y-%m-%dT%H:%M:%fZ','now'),strftime('%Y-%m-%dT%H:%M:%fZ','now')) ON CONFLICT(id) DO NOTHING`,
+        params: [userId, name, email]
+      },
+      {
+        sql: `INSERT INTO member(id,organizationId,userId,name,role,createdAt) VALUES (?,'org_prairie',?,?,'viewer','2026-01-01T00:00:00.000Z')
+        ON CONFLICT(id) DO NOTHING`,
+        params: [`mem_${id}`, userId, name]
+      },
+      { sql: 'SELECT 1 AS present FROM "user" WHERE id=? AND email=?', params: [userId, email] }
+    ]
+  }).pipe(read(`The ${name} could not be added to the roster.`))
+  if (roster.result[2]?.results?.length !== 1 || !A.every(roster.result, (result) => result.success === true))
+    return yield* failed(`D1 did not acknowledge the ${name}.`)
+  yield* Effect.tryPromise({
+    try: () =>
+      input.pool.query(
+        `INSERT INTO "user"(id,name,email,"emailVerified","createdAt","updatedAt")
+        VALUES ($1,$2,$3,true,now(),now()) ON CONFLICT(id) DO NOTHING`,
+        [userId, name, email]
+      ),
+    catch: () => failed(`PostgreSQL could not add the ${name}.`)
+  })
+  const stored = yield* Effect.tryPromise({
+    try: () => input.pool.query('SELECT id FROM "user" WHERE id=$1 AND email=$2 AND "emailVerified"', [userId, email]),
+    catch: () => failed(`The ${name} could not be read back.`)
+  })
+  if (stored.rowCount !== 1) return yield* failed(`A different ${name} is already stored on this stage.`)
+  yield* Console.log(`Added the configured ${name} to Prairie as a verified viewer, with no password.`)
+})
+
+/** Seed every hand-signed member whose variable is set, one after another. */
+const seedHandMembers = (input: Omit<Parameters<typeof handMember>[0], "member">) =>
+  Effect.forEach(handMembers, (member) => handMember({ ...input, member }), { concurrency: 1, discard: true })
+
 const prepare = Effect.fn("auth.prepareTrial")(function* (input: {
   readonly accountId: string
   readonly databaseId: string
@@ -191,6 +253,7 @@ const prepare = Effect.fn("auth.prepareTrial")(function* (input: {
     catch: () => failed("The trial identities could not be read back.")
   })
   if (existing.rowCount !== 3) return yield* failed("The existing trial identities differ from the requested fixture.")
+  yield* seedHandMembers({ ...input, pool, fixtures: [mailbox, reviewer, operatorEmail] })
   yield* Console.log("Prepared the three synthetic identities and the Prairie directory binding.")
 }, Effect.scoped)
 

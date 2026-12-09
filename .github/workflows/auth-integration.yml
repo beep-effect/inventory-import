@@ -60,6 +60,11 @@ jobs:
       AUTH_INTEGRATION_RESEND_FROM: ${{ secrets.AUTH_INTEGRATION_RESEND_FROM }}
       AUTH_INTEGRATION_MAILBOX: ${{ secrets.AUTH_INTEGRATION_MAILBOX }}
       AUTH_INTEGRATION_RESEND_SEND_KEY: ${{ secrets.AUTH_INTEGRATION_RESEND_SEND_KEY }}
+      # The deploy binds the Google and Microsoft clients to the trial's site Worker, as it does on every stage.
+      GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+      GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+      MICROSOFT_CLIENT_ID: ${{ secrets.MICROSOFT_CLIENT_ID }}
+      MICROSOFT_CLIENT_SECRET: ${{ secrets.MICROSOFT_CLIENT_SECRET }}
       # The stage's one named operator, a seeded account; the deploy binds it as AUTH_OPERATOR_EMAILS.
       AUTH_INTEGRATION_OPERATOR_EMAILS: operator@inventory-trial.invalid
       NO_COLOR: "1"
@@ -120,8 +125,11 @@ jobs:
           retention-days: 7
       - name: Verify the hosted password and email-code routes require a challenge
         run: bun run --silent beep app auth trial-challenge
-      - name: Prepare the synthetic roster and the Prairie directory binding
+      - name: Prepare the synthetic roster, the hand-signed members and the Prairie directory binding
         run: bun run --silent beep app auth trial --prepare
+        env:
+          AUTH_INTEGRATION_GOOGLE_MEMBER: ${{ secrets.AUTH_INTEGRATION_GOOGLE_MEMBER }}
+          AUTH_INTEGRATION_ENTRA_MEMBER: ${{ secrets.AUTH_INTEGRATION_ENTRA_MEMBER }}
       - name: Run the directory lifecycle and read the roster back (step 14)
         run: bun run --silent beep app auth trial-directory
       - name: Read the reference documents, the refusal languages and the last login mark (step 2)
@@ -139,6 +147,9 @@ jobs:
       - name: Redeem, reuse and expire email codes read back from Resend (step 7)
         timeout-minutes: 15
         run: bun run --silent beep app auth trial-email-code
+        env:
+          # Full access, held by this step alone: the Worker keeps its sending key.
+          RESEND_READ_API_KEY: ${{ secrets.RESEND_READ_API_KEY }}
 
   remove-stage:
     name: Remove the dedicated stage and verify its resource IDs

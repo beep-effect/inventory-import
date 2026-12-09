@@ -26,6 +26,26 @@ const neonKey = "NEON_API_KEY"
 const repository = { owner: "beep-effect", repository: "inventory-import" }
 
 /**
+ * The environment's optional secrets beside the sending key: the Google and Microsoft clients the deploy binds to the
+ * trial's site Worker, the full-access Resend key only the email-code step holds, and the Entra tenant, OIDC client
+ * and SAML metadata address the single sign-on registration of Prairie reads, with the Entra proof's member and the
+ * domain Prairie verifies on this stage alone.
+ */
+const optionalSecrets = [
+  { resource: "GoogleClientId", name: "GOOGLE_CLIENT_ID" },
+  { resource: "GoogleClientSecret", name: "GOOGLE_CLIENT_SECRET" },
+  { resource: "MicrosoftClientId", name: "MICROSOFT_CLIENT_ID" },
+  { resource: "MicrosoftClientSecret", name: "MICROSOFT_CLIENT_SECRET" },
+  { resource: "TrialResendReadKey", name: "RESEND_READ_API_KEY" },
+  { resource: "EntraTenantId", name: "AUTH_INTEGRATION_ENTRA_TENANT_ID" },
+  { resource: "EntraOidcClientId", name: "AUTH_INTEGRATION_ENTRA_OIDC_CLIENT_ID" },
+  { resource: "EntraOidcClientSecret", name: "AUTH_INTEGRATION_ENTRA_OIDC_CLIENT_SECRET" },
+  { resource: "EntraSamlMetadataUrl", name: "AUTH_INTEGRATION_ENTRA_SAML_METADATA_URL" },
+  { resource: "EntraMember", name: "AUTH_INTEGRATION_ENTRA_MEMBER" },
+  { resource: "EntraDomain", name: "AUTH_INTEGRATION_ENTRA_DOMAIN" }
+] as const
+
+/**
  * Configure the dedicated auth-integration environment from the preview profile.
  *
  * @category programs
@@ -67,6 +87,21 @@ export default Alchemy.Stack(
       yield* GitHub.Secret("TrialMailbox", { ...target, name: mailboxName, value: mailbox })
       yield* GitHub.Secret("TrialSendingKey", { ...target, name: sendKeyName, value: sendKey.value })
     }
+    // Set in this environment from 1Password: an apply that is given them keeps them, one without them retires them.
+    yield* Effect.forEach(
+      optionalSecrets,
+      ({ resource, name }) =>
+        Config.Redacted(name).pipe(
+          Config.option,
+          Effect.flatMap(
+            O.match({
+              onNone: () => Effect.void,
+              onSome: (value) => GitHub.Secret(resource, { ...target, name, value }).pipe(Effect.asVoid)
+            })
+          )
+        ),
+      { concurrency: 1 }
+    )
     return { environment: "auth-integration" }
   })
 )

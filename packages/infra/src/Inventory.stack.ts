@@ -200,6 +200,26 @@ const trialResources = Effect.gen(function* () {
   return { resend, switches, email, accessOnly, trial }
 })
 
+/**
+ * What the integration stage's own switches add to the site: its pinned Worker name, its bindings and its output.
+ * Every other stage gets nothing.
+ */
+const integrationSite = (switches: boolean) =>
+  switches
+    ? {
+        pinnedName: O.some(integrationSiteWorker),
+        bindings: integrationSwitches,
+        outputs: { authTurnstileSiteKey: integrationSwitches.AUTH_TURNSTILE_SITE_KEY }
+      }
+    : { pinnedName: O.none<string>(), bindings: {}, outputs: {} }
+
+/** Refuse a stage other than the integration stage whose site bindings carry its switches. */
+const refuseSwitches = (input: Parameters<typeof integrationSwitchRefusal>[0]) =>
+  O.match(integrationSwitchRefusal(input), {
+    onNone: () => Effect.void,
+    onSome: (message) => Effect.fail(new Config.ConfigError(new ConfigProvider.SourceError({ message })))
+  })
+
 const workerSignInSecret = Effect.gen(function* () {
   const plan = yield* InfraStage
   // Decision I3: minted once and kept in Alchemy's state. Losing the state signs every person out. A personal stage
@@ -283,6 +303,7 @@ export const inventory = Effect.gen(function* () {
   const app = path.resolve(import.meta.dirname, "../../../apps/inventory")
 
   const { resend, switches, email, accessOnly, trial } = yield* trialResources
+  const integration = integrationSite(switches)
 
   const database = yield* Cloudflare.D1.Database("Database", {
     migrations: path.join(app, "migrations"),
@@ -414,7 +435,7 @@ export const inventory = Effect.gen(function* () {
   )
 
   // decision: 2026-12-09-pin-the-integration-worker-name
-  const websiteName = switches ? O.some(integrationSiteWorker) : named("website")
+  const websiteName = O.orElse(integration.pinnedName, () => named("website"))
   const websiteProps = {
     ...O.match(websiteName, { onNone: () => ({}), onSome: (name) => ({ name }) }),
     // Written out: `enable_request_signal` exposes client disconnects through `Request.signal`. Better Auth's password hashing needs `nodejs_compat`, and Alchemy does not add it for this date.
@@ -479,7 +500,7 @@ export const inventory = Effect.gen(function* () {
         onSome: ({ from, mailbox, key }) => ({ AUTH_EMAIL_FROM: from, AUTH_RESEND_TO: mailbox, AUTH_RESEND_KEY: key })
       }),
       // decision: 2026-12-09-integration-stage-test-keys-and-routes
-      ...(switches ? integrationSwitches : {}),
+      ...integration.bindings,
       BETTER_AUTH_SECRET: signInSecret,
       ...googleEnv,
       ...microsoftEnv,
@@ -504,12 +525,7 @@ export const inventory = Effect.gen(function* () {
       ...localSettings
     }
   }
-  const refused = integrationSwitchRefusal({
-    integration: StagePlan.guards.AuthIntegration(plan),
-    bindings: websiteProps.env
-  })
-  if (O.isSome(refused))
-    return yield* Effect.fail(new Config.ConfigError(new ConfigProvider.SourceError({ message: refused.value })))
+  yield* refuseSwitches({ integration: StagePlan.guards.AuthIntegration(plan), bindings: websiteProps.env })
   const assets = { notFoundHandling: "single-page-application" as const, runWorkerFirst: ["/api/*"] }
   const website = yield* previewBuild
     ? Cloudflare.Worker("Website", {
@@ -554,7 +570,7 @@ export const inventory = Effect.gen(function* () {
     stage: plan.stage,
     url: website.url,
     ...O.match(docs, { onNone: () => ({}), onSome: ({ url }) => ({ docs: url }) }),
-    ...(switches ? { authTurnstileSiteKey: integrationSwitches.AUTH_TURNSTILE_SITE_KEY } : {}),
+    ...integration.outputs,
     ...O.match(trial, {
       onNone: () => ({}),
       onSome: ({ branch, project, connection }) => ({
