@@ -35,6 +35,8 @@ The [specification](SPEC.md) lists the acceptance checks.
 - 2026-12-09. Step 4, seen on DankStation: the instance `credits_pm` (driver `acpRegistry`, `source: local`, command
   `grokc`, arguments `pm agent stdio`) was added to `settings.json`, and `t3 thread start --provider credits_pm
   --model claude-haiku-5-5 --wait` on the message "Reply with the single word ok" completed with the reply "ok".
+- 2026-12-09. Benjamin chose to be called when each batch of sign-ins is ready: the four Claude plan tokens once
+  the token command is merged, the ten ChatGPT connections once the machines are enrolled.
 
 ## Account changes
 
