@@ -409,3 +409,245 @@ export declare namespace Advances {
    */
   export type Encoded = string
 }
+
+/**
+ * The type a conventional header may declare
+ *
+ * @category models
+ */
+// literal-case: the types of a conventional commit header, written in lowercase as every commit message writes them
+export const CommitType = LiteralKit([
+  "feat",
+  "fix",
+  "docs",
+  "style",
+  "refactor",
+  "perf",
+  "test",
+  "build",
+  "ci",
+  "chore",
+  "revert"
+]).pipe($I.annotate("CommitType", { description: "The type a conventional header may declare" }))
+
+export type CommitType = typeof CommitType.Type
+
+export declare namespace CommitType {
+  /**
+   * `CommitType` encodes as one of its eleven names.
+   *
+   * @category models
+   */
+  export type Encoded =
+    | "feat"
+    | "fix"
+    | "docs"
+    | "style"
+    | "refactor"
+    | "perf"
+    | "test"
+    | "build"
+    | "ci"
+    | "chore"
+    | "revert"
+}
+
+/**
+ * The header of a commit's message as commitlint's parser reads it: its type, its scope, its subject
+ *
+ * @category models
+ */
+export class CommitHeader extends S.Class<CommitHeader, { readonly brand: unique symbol }>($I.id("CommitHeader"))(
+  {
+    type: S.Option(S.String).pipe(S.annotateKey({ description: "The declared type, none for a header with no type" })),
+    scope: S.Option(S.String).pipe(S.annotateKey({ description: "The declared scope, none when none is written" })),
+    subject: S.String.pipe(S.annotateKey({ description: "The first line of the message" }))
+  },
+  { description: "The header of a commit's message as commitlint's parser reads it: its type, its scope, its subject" }
+) {}
+
+export declare namespace CommitHeader {
+  /**
+   * The encoded form accepted by the `CommitHeader` schema, with `type`, `scope` and `subject`.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly type: O.Option<string>
+    readonly scope: O.Option<string>
+    readonly subject: string
+  }
+}
+
+/**
+ * A commit the check reads: its message, its two trailers' values as written, and the paths it changed
+ *
+ * @category models
+ */
+export class MessagedCommit extends S.Class<MessagedCommit, { readonly brand: unique symbol }>($I.id("MessagedCommit"))(
+  {
+    commit: S.String.pipe(S.annotateKey({ description: "The commit" })),
+    message: S.String.pipe(S.annotateKey({ description: "Its whole message" })),
+    changeClass: S.Option(S.String).pipe(
+      S.annotateKey({ description: "Its Change-Class trailer's value, none when it has none" })
+    ),
+    advances: S.Option(S.String).pipe(
+      S.annotateKey({ description: "Its Advances trailer's value, none when it has none" })
+    ),
+    paths: S.Array(S.String).pipe(S.annotateKey({ description: "Each path it changed, from the repository's root" }))
+  },
+  {
+    description: "A commit the check reads: its message, its two trailers' values as written, and the paths it changed"
+  }
+) {}
+
+export declare namespace MessagedCommit {
+  /**
+   * The encoded form accepted by the `MessagedCommit` schema.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly commit: string
+    readonly message: string
+    readonly changeClass: O.Option<string>
+    readonly advances: O.Option<string>
+    readonly paths: ReadonlyArray<string>
+  }
+}
+
+/** The separator between the fields of one commit's record. */
+const fieldSeparator = "\u001f"
+
+/** A trailer's value as git wrote it: none when the commit has no such trailer. */
+const trailerOf = (field: string): O.Option<string> => O.filter(O.some(Str.trim(field)), Str.isNonEmpty)
+
+/** One record of the log: the commit, its message, the two trailers, then the paths on the lines after them. */
+const messagedOf = (record: string): O.Option<MessagedCommit.Encoded> => {
+  const [commit = "", message = "", changeClass = "", advances = "", paths = ""] = Str.split(fieldSeparator)(record)
+  return Str.isEmpty(commit)
+    ? O.none()
+    : O.some({
+        commit,
+        message: Str.trim(message),
+        changeClass: trailerOf(changeClass),
+        advances: trailerOf(advances),
+        paths: A.filter(Str.split("\n")(paths), Str.isNonEmpty)
+      })
+}
+
+/**
+ * The format `git log --name-only` writes `MessagedCommits` in: the commit, its message and its two trailers' values,
+ * each field ended by the unit separator.
+ *
+ * @category constants
+ */
+export const messagedFormat =
+  "--format=%x1e%H%x1f%B%x1f%(trailers:key=Change-Class,valueonly,separator=%x2C)%x1f%(trailers:key=Advances,valueonly,separator=%x2C)%x1f"
+
+/**
+ * The commits of a log written in `messagedFormat`, each with its message, its trailers and the paths it changed
+ *
+ * @category models
+ */
+export const MessagedCommits = S.String.pipe(
+  S.decodeTo(S.Array(MessagedCommit), {
+    decode: SchemaGetter.transform((text: string) => A.getSomes(A.map(Str.split(separator)(text), messagedOf))),
+    encode: SchemaGetter.transform((commits: ReadonlyArray<MessagedCommit.Encoded>) =>
+      A.join(
+        A.map(
+          commits,
+          ({ commit, message, changeClass, advances, paths }) =>
+            `${separator}${A.join(
+              [commit, message, O.getOrElse(changeClass, () => ""), O.getOrElse(advances, () => "")],
+              fieldSeparator
+            )}${fieldSeparator}\n\n${A.join(
+              A.map(paths, (path) => `${path}\n`),
+              ""
+            )}`
+        ),
+        ""
+      )
+    )
+  }),
+  $I.annotate("MessagedCommits", {
+    description: "The commits of a log, each with its message, its trailers and the paths it changed"
+  })
+)
+
+export type MessagedCommits = typeof MessagedCommits.Type
+
+export declare namespace MessagedCommits {
+  /**
+   * The encoded value of `MessagedCommits`, the log as git wrote it.
+   *
+   * @category models
+   */
+  export type Encoded = string
+}
+
+/**
+ * Reads a log written in `messagedFormat` through `MessagedCommits`.
+ *
+ * @category converting
+ */
+export const readMessagedCommits = readerOf({ codec: MessagedCommits, name: "MessagedCommits" })
+
+/**
+ * A goal and the steps its plan numbers
+ *
+ * @category models
+ */
+export class GoalPlan extends S.Class<GoalPlan, { readonly brand: unique symbol }>($I.id("GoalPlan"))(
+  {
+    slug: S.String.pipe(S.annotateKey({ description: "The goal's slug, its folder's name" })),
+    steps: S.Array(S.String).pipe(S.annotateKey({ description: "The steps its plan's table numbers, in order" }))
+  },
+  { description: "A goal and the steps its plan numbers" }
+) {}
+
+export declare namespace GoalPlan {
+  /**
+   * The encoded form accepted by the `GoalPlan` schema, with `slug` and `steps`.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly slug: string
+    readonly steps: ReadonlyArray<string>
+  }
+}
+
+/**
+ * What a scope may name and what an `Advances` trailer may point at
+ *
+ * **Details**
+ *
+ * The places (each workspace by its short name, `scratch` and `repo`), the explorations' slugs, and each goal with
+ * the steps its plan numbers.
+ *
+ * @category models
+ */
+export class CheckPlaces extends S.Class<CheckPlaces, { readonly brand: unique symbol }>($I.id("CheckPlaces"))(
+  {
+    places: S.Array(S.String).pipe(
+      S.annotateKey({ description: "Each workspace by its short name, scratch and repo" })
+    ),
+    explorations: S.Array(S.String).pipe(S.annotateKey({ description: "Each exploration's slug" })),
+    goals: S.Array(GoalPlan).pipe(S.annotateKey({ description: "Each goal, with the steps its plan numbers" }))
+  },
+  { description: "What a scope may name and what an `Advances` trailer may point at" }
+) {}
+
+export declare namespace CheckPlaces {
+  /**
+   * The encoded form accepted by the `CheckPlaces` schema.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly places: ReadonlyArray<string>
+    readonly explorations: ReadonlyArray<string>
+    readonly goals: ReadonlyArray<GoalPlan.Encoded>
+  }
+}
