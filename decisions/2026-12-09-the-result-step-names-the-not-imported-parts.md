@@ -23,5 +23,11 @@ follow-up pull request shows the left-out rows in their named parts, as `docs/st
 asks. Each number is read back from what is stored, and the parts add up to the rows in the file. It is looked at
 on screen before it is called done.
 
+**What the build needs first.** A confirmed import does not store which unsettled rows needed a decision and which
+could not be imported. Confirm stores each unsettled row's outcome first, in the reason JSON
+([where it lives](../explorations/ideal-architecture/decisions/2026-12-09-an-unsettled-rows-outcome-is-stored-in-its-reason.md)),
+and the Result step's parts follow. Imports confirmed before that show their unsettled rows under one label with a
+note saying why.
+
 **Rationale.** The standard says never one lump. The person can then compare each part with what the review told
 them before Confirm.
