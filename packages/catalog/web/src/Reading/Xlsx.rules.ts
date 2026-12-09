@@ -37,6 +37,7 @@ import { dateText, describeSheets, numberText } from "@inventory/catalog-domain/
 import { maxFileBytes, maxWorkbookInflatedBytes } from "@inventory/catalog-domain/Reading/Spreadsheet.rules"
 import { Cell } from "@inventory/catalog-domain/Reading/values/Cell.value"
 import { Note } from "@inventory/catalog-domain/Reading/values/Note.value"
+import { plural } from "@inventory/catalog-domain/Words.rules"
 import type { SpreadsheetTable } from "@inventory/catalog-domain/values/SpreadsheetTable.value"
 import { Invariant } from "@inventory/kernel/Invariant"
 
@@ -124,10 +125,6 @@ export const containerOf = (bytes: Uint8Array): XlsxContainer => Xlsx.container(
 /** Rows between two progress reports while a sheet's grid is built. */
 const reportEvery = 2000
 
-const plural: {
-  (one: string, many: string): (n: number) => string
-  (n: number, one: string, many: string): string
-} = dual(3, (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`)
 const listed: {
   (limit: number): (items: ReadonlyArray<string>) => string
   (items: ReadonlyArray<string>, limit: number): string
