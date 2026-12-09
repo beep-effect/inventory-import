@@ -173,6 +173,9 @@ describe("what a job is to a change", () => {
   it("allocates the laws alone for documents, and everything when the paths were not all read", () => {
     const facts = { packages: [], taskReads: [], table: partitions }
     expect(allocatedFor({ pull: mergedPullOf({ number: 1, paths: ["docs/a.md"] }), ...facts })).toStrictEqual([
+      "laws-ledgers",
+      "laws-scratch",
+      "laws-heavy",
       "laws-root",
       "laws-documentation"
     ])
