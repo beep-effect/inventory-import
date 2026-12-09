@@ -261,16 +261,18 @@ describe("the jobs of the workflow", () => {
     ])
   })
 
-  it("packs short work within a job by weight: the two reviewers with the screens, the proofs with the search", () => {
+  it("packs within a job by weight, heaviest first: at the table's weights no two of a job fit under the ceiling", () => {
     expect(A.map(rowsOf({ plan: all, job: "parts" }), (row) => row.partitions)).toEqual([
+      ["slow-grid"],
       ["rest-longest"],
       ["rest-others"],
-      ["slow-grid"],
-      ["two-reviewers", "web"],
+      ["web"],
+      ["two-reviewers"],
       ["slow-app-first"]
     ])
     expect(A.map(rowsOf({ plan: all, job: "model" }), (row) => row.partitions)).toEqual([
-      ["verify", "prove"],
+      ["verify"],
+      ["prove"],
       ["fold"],
       ["mutants"]
     ])
@@ -279,8 +281,8 @@ describe("the jobs of the workflow", () => {
       ["laws-documentation"]
     ])
     const runners = A.flatMap(jobs, (job) => rowsOf({ plan: all, job: job }))
-    // Eleven runners for thirteen partitions: two fewer than a job a partition.
-    expect(runners).toHaveLength(11)
+    // Thirteen runners for thirteen partitions: a runner a partition.
+    expect(runners).toHaveLength(13)
   })
 
   it("keeps a lone partition's name, timeout and artifact, and names, adds and joins a packed row's", () => {
@@ -288,18 +290,21 @@ describe("the jobs of the workflow", () => {
     expect(root).toEqual(
       expect.objectContaining({ name: "The root laws", timeoutMinutes: 30, times: "turbo-runs-laws" })
     )
-    const packed = A.findFirst(rowsOf({ plan: all, job: "parts" }), (row) => row.partitions.length > 1)
+    // A ceiling with room for the screens and the two reviewers, 322 s and 207 s, packs them.
+    const roomy = matrixFor({ plan: all, table: partitions, job: "parts", ceiling: 529 })
+    const packed = A.findFirst(roomy, (row) => row.partitions.length > 1)
     expect(packed).toEqual(
       O.some(
         expect.objectContaining({
-          name: "Two reviewers on one draft + Check and test the catalog's screens",
+          name: "Check and test the catalog's screens + Two reviewers on one draft",
           timeoutMinutes: 30,
           // Only the screens keep turbo's times, so the row keeps their artifact.
           times: "turbo-runs-web"
         })
       )
     )
-    const proofs = A.head(rowsOf({ plan: all, job: "model" }))
+    // And one with room for the search and the proofs, 692 s and 342 s, packs those.
+    const proofs = A.head(matrixFor({ plan: all, table: partitions, job: "model", ceiling: 1034 }))
     expect(proofs).toEqual(
       O.some(
         expect.objectContaining({
@@ -374,10 +379,12 @@ describe("packing by weight", () => {
     expect(A.flatMap(bins, (bin) => bin.partitions)).toHaveLength(13)
   })
 
-  it("packs short work together: the screens, the two reviewers and the proofs share a runner under eight minutes", () => {
-    const short = A.filter(partitions, (partition) => A.contains(["web", "two-reviewers", "prove"], partition.id))
-    const bins = packByWeight({ partitions: short, ceiling: 480 })
-    expect(A.map(bins, (bin) => bin.partitions)).toEqual([["two-reviewers", "web", "prove"]])
-    expect(A.map(bins, (bin) => bin.weight)).toEqual([264])
+  it("packs short work together up to the ceiling, and apart past it", () => {
+    const short = A.filter(partitions, (partition) => A.contains(["web", "two-reviewers"], partition.id))
+    const together = packByWeight({ partitions: short, ceiling: 529 })
+    expect(A.map(together, (bin) => bin.partitions)).toEqual([["web", "two-reviewers"]])
+    expect(A.map(together, (bin) => bin.weight)).toEqual([529])
+    const apart = packByWeight({ partitions: short, ceiling: 480 })
+    expect(A.map(apart, (bin) => bin.partitions)).toEqual([["web"], ["two-reviewers"]])
   })
 })

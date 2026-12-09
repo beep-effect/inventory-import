@@ -241,7 +241,7 @@ export const checkPackagesCommand = Command.make(
   Command.withDescription(
     "Run the package tasks of `bun run beep check run --tier ci` through turbo, and no root law: what CI's two package-check partitions run, without the catalog's screens. With `check laws` it is the whole of `check:ci` (`test/CheckPackages.test.ts`)."
   ),
-  example({ does: "The package tasks, as CI's rest job runs them" })
+  example({ does: "The CI tier's package tasks in every workspace, without the laws or the partition filters" })
 )
 /**
  * Sets today's profile beside how each job ended on every merged pull request.

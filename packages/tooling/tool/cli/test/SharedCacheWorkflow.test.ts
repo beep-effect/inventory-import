@@ -72,6 +72,12 @@ const forced = ["laws", "parts"] as const
  */
 const localOnly = ["reason"] as const
 
+/**
+ * The turbo steps of a forcing job that do not force: the ledgers' laws, run again against the last passing push,
+ * replay what the root laws above them wrote.
+ */
+const unforcedSteps: ReadonlyArray<string> = ["The bans' ledgers against the last passing push"]
+
 /** The runs that write the shared cache: a merge group, and a push to main the merge queue did not make. */
 const writes =
   "(github.event_name == 'merge_group' || github.event_name == 'push' && github.ref == 'refs/heads/main' && " +
@@ -291,11 +297,17 @@ layer(here)("the shared cache in ci.yml", (it) => {
       const forcing = R.keys(R.filter(jobs, (job) => O.isSome(forceOf(job))))
       expect(A.sort(forcing, byName)).toEqual(A.sort([...forced], byName))
       for (const name of forced) {
-        // Every turbo step of a forcing job, one a partition, forces by the same expression.
-        const each = O.map(R.get(jobs, name), forcesOf)
-        expect(O.map(each, A.isReadonlyArrayNonEmpty), name).toEqual(O.some(true))
+        // Every turbo step of a forcing job but the ledgers' replay forces, each by the same expression: a step that
+        // lost its expression is named here, though the job's other steps still force.
+        const job = R.get(jobs, name)
+        const steps = A.filter(
+          O.match(job, { onNone: () => A.empty<Step>(), onSome: (found) => found.steps ?? [] }),
+          (step) => runsTurbo(step) && !A.contains(unforcedSteps, step.name ?? "")
+        )
+        expect(A.isReadonlyArrayNonEmpty(steps), name).toBe(true)
+        for (const step of steps) expect(expressionsIn(step.run ?? ""), step.name ?? name).toContain(force)
         expect(
-          O.map(each, (all) => A.every(all, (one) => one === force)),
+          O.map(job, (found) => A.every(forcesOf(found), (one) => one === force)),
           name
         ).toEqual(O.some(true))
       }

@@ -339,7 +339,7 @@ jobs:
       # results only because both leave it unset. Once the cache exists a pull request leaves it unset too, and pays
       # today's counts on the tests it changed (Benjamin's decision of 2026-11-26, the second).
       - name: Fewer property runs on a pull request, while no cache is shared
-        if: ${{ github.event_name == 'pull_request' && vars.TURBO_CACHE_API == '' && (contains(matrix.partitions, 'rest-longest') || contains(matrix.partitions, 'rest-others') || contains(matrix.partitions, 'web')) }}
+        if: ${{ !cancelled() && steps.verified.outcome == 'success' && github.event_name == 'pull_request' && vars.TURBO_CACHE_API == '' && (contains(matrix.partitions, 'rest-longest') || contains(matrix.partitions, 'rest-others') || contains(matrix.partitions, 'web')) }}
         run: echo "PROPERTY_RUNS=short" >> "$GITHUB_ENV"
       - name: Install ripgrep for the CLI's published search test
         if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'rest-longest') }}
@@ -487,7 +487,7 @@ jobs:
       # whose step is the last, so the proofs' and the fold's hashes stay those the merge group writes, and the
       # search's own hash holds it (its `env` in turbo.json).
       - name: A smaller search on a pull request
-        if: ${{ github.event_name == 'pull_request' && contains(matrix.partitions, 'verify') }}
+        if: ${{ !cancelled() && steps.verified.outcome == 'success' && github.event_name == 'pull_request' && contains(matrix.partitions, 'verify') }}
         run: echo "PROPERTY_RUNS=short" >> "$GITHUB_ENV"
       - name: The search of the model
         if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'verify') }}
