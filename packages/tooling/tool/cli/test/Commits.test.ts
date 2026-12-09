@@ -6,6 +6,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
@@ -114,27 +115,34 @@ describe("placeOf", () => {
 
 describe("ChangeClasses", () => {
   it("reads a trailer's names apart by commas and writes them back", () => {
-    expect(S.decodeUnknownSync(ChangeClasses)(" logic,build , ")).toEqual(["logic", "build"])
-    expect(S.encodeSync(ChangeClasses)(["schema", "test"])).toBe("schema, test")
+    assertSome(S.decodeOption(ChangeClasses)(" logic,build , "), ["logic", "build"])
+    assertSome(S.encodeOption(ChangeClasses)(["schema", "test"]), "schema, test")
   })
 
   it("refuses a name that is not a change class", () => {
-    expect(O.isNone(S.decodeUnknownOption(ChangeClasses)("logic, feature"))).toBe(true)
+    assertNone(S.decodeOption(ChangeClasses)("logic, feature"))
   })
 })
 
 describe("Advances", () => {
   it("reads a goal and its step, or the goal alone, and writes them back", () => {
-    const step = S.decodeUnknownSync(Advances)("goals/commit-record#3b")
-    expect(step.goal).toBe("commit-record")
-    expect(step.step).toEqual(O.some("3b"))
-    expect(S.decodeUnknownSync(Advances)("goals/drizzle").step).toEqual(O.none())
-    expect(S.encodeSync(Advances)(step)).toBe("goals/commit-record#3b")
+    assertSome(
+      O.map(S.decodeOption(Advances)("goals/commit-record#3b"), ({ goal, step }) => [goal, step] as const),
+      ["commit-record", O.some("3b")]
+    )
+    assertSome(
+      O.map(S.decodeOption(Advances)("goals/drizzle"), ({ step }) => step),
+      O.none()
+    )
+    assertSome(
+      O.flatMap(S.decodeOption(Advances)("goals/commit-record#3b"), S.encodeOption(Advances)),
+      "goals/commit-record#3b"
+    )
   })
 
   it("refuses a value that does not name a goal in that form", () => {
-    expect(O.isNone(S.decodeUnknownOption(Advances)("drizzle"))).toBe(true)
-    expect(O.isNone(S.decodeUnknownOption(Advances)("goals/Drizzle#1"))).toBe(true)
-    expect(O.isNone(S.decodeUnknownOption(Advances)("goals/drizzle#step-one"))).toBe(true)
+    assertNone(S.decodeOption(Advances)("drizzle"))
+    assertNone(S.decodeOption(Advances)("goals/Drizzle#1"))
+    assertNone(S.decodeOption(Advances)("goals/drizzle#step-one"))
   })
 })

@@ -297,10 +297,11 @@ export const readLoggedCommits = readerOf({ codec: LoggedCommits, name: "LoggedC
  * **Example** (A trailer's value read into its classes)
  *
  * ```ts
+ * import * as O from "effect/Option"
  * import * as S from "effect/Schema"
  * import { ChangeClasses } from "./Commits.schema.ts"
  *
- * S.decodeUnknownSync(ChangeClasses)("logic, build") // => ["logic", "build"]
+ * S.decodeOption(ChangeClasses)("logic, build") // => O.some(["logic", "build"])
  * ```
  *
  * @category models
@@ -358,7 +359,7 @@ export declare namespace GoalStep {
   }
 }
 
-/** The goal and step `goals/<slug>#<step>` or `goals/<slug>` names; for any other, an empty goal no slug fits. */
+/** The goal a trailer's value names, and the step after its `#`; for any other form, an empty goal no slug fits. */
 const goalStepOf = (text: string): GoalStep.Encoded =>
   O.match(Str.match(/^goals\/([^/#]+)(?:#(.+))?$/)(Str.trim(text)), {
     onNone: () => ({ goal: "", step: O.none() }),
@@ -370,16 +371,17 @@ const goalStepOf = (text: string): GoalStep.Encoded =>
  *
  * **Details**
  *
- * Written as a decision's `decides:` is, `goals/<slug>#<step>` or `goals/<slug>`. Whether the goal and the step exist
- * is the commit check's to ask; this reads only the form.
+ * Written as a decision's `decides:` is: the folder `goals` and the goal's slug, then `#` and the step when one is
+ * named. Whether the goal and the step exist is the commit check's to ask; this reads only the form.
  *
  * **Example** (A trailer's value read into its goal and step)
  *
  * ```ts
+ * import * as O from "effect/Option"
  * import * as S from "effect/Schema"
  * import { Advances } from "./Commits.schema.ts"
  *
- * S.decodeUnknownSync(Advances)("goals/commit-record#1").goal // => "commit-record"
+ * O.map(S.decodeOption(Advances)("goals/commit-record#1"), (one) => one.goal) // => O.some("commit-record")
  * ```
  *
  * @category models

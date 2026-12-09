@@ -120,9 +120,10 @@ export const classOf = (path: string): PathClass => {
  * **Example** (The type and scope of a header)
  *
  * ```ts
+ * import * as O from "effect/Option"
  * import { headerOf } from "./Commits.rules.ts"
  *
- * headerOf("fix(catalog-domain): a rule") // => Option.some(["fix", Option.some("catalog-domain")])
+ * headerOf("fix(catalog-domain): a rule") // => O.some(["fix", O.some("catalog-domain")])
  * ```
  *
  * @category getters
