@@ -72,7 +72,7 @@ import { CreateItems, CreateItemsLive } from "../src/Item/CreateItems.saga.ts"
 import { ItemRows, ItemRowsLive } from "../src/Item/ItemRows.projection.ts"
 import { WriteOnConfirm, WriteOnConfirmLive } from "../src/Item/WriteOnConfirm.policy.ts"
 import { confirmStock, confirmTable, reviewForConfirm, unstocked } from "./confirmFixture.ts"
-import { as, marcus, stage, stagedTableOf } from "./support.ts"
+import { as, heldItemRows, marcus, nudgeOf, stage, stagedTableOf } from "./support.ts"
 
 class CreateItemsModel extends Domain.Model("CreateItemsModel", {
   aggregates: [Import, Item],
@@ -340,6 +340,99 @@ const manyTable = stagedTableOf({
   }))
 })
 
+const manyImport = ImportId.make("00000000-0000-4000-8000-000000000028")
+const manyConfirm = ConfirmId.make("00000000-0000-4000-8000-000000000029")
+
+/** Seventy items confirmed and their writer started, on `rows`: what a test of the writer reads. */
+type ManyConfirmed = {
+  readonly imports: Context.Service.Shape<typeof Import>
+  readonly items: Context.Service.Shape<typeof Item>
+  readonly rows: Context.Service.Shape<typeof ItemRowsMemory>
+  /** The writer's status, read when it is run. */
+  readonly status: Effect.Effect<unknown, StorageUnavailable, Scope.Scope>
+  /** The first ready row's item, to make a nudge from. */
+  readonly first: ItemFields
+}
+
+/**
+ * Builds the writer's model on `memory` over `rows`, stages and confirms the seventy items of `manyTable` and starts
+ * `CreateItems` for the confirm. Nothing is delivered yet: the caller drains.
+ */
+const manyConfirmed = Effect.fnUntraced(function* (input: {
+  readonly memory: ReturnType<typeof InMemory.make>
+  readonly rows: Layer.Layer<ItemRowStore | ItemRowsMemory>
+}): Effect.fn.Return<ManyConfirmed, StorageUnavailable, Scope.Scope> {
+  const model = yield* Layer.build(
+    CreateItemsModel.layer(Layer.mergeAll(CreateItemsLive, ItemRowsLive, WriteOnConfirmLive)).pipe(
+      Layer.provide(input.memory.layer),
+      Layer.provideMerge(Layer.merge(ConfirmPlanStoreMemory, input.rows))
+    )
+  ).pipe(Effect.orDie)
+  const imports = Context.get(model, Import)
+  const organizationId = "org_prairie"
+  const by = "ana"
+  const plan = confirmPlan({
+    draft: manyImport,
+    review: review({
+      formatters: englishReviewFormatters,
+      table: manyTable,
+      itemsOf: itemsOfRow,
+      choices: [],
+      createdIds: [],
+      suggestions: [],
+      decisions: {},
+      storedItems: []
+    }),
+    authors: {}
+  })
+  const ready = A.filter(plan.rows, PlannedRow.guards.Ready)
+  expect(ready).toHaveLength(70)
+  const first = yield* Effect.fromOption(A.head(ready)).pipe(Effect.orDie)
+  yield* Context.get(model, ConfirmPlanStore).stage({
+    organizationId,
+    plan: StagedConfirmPlan.make({
+      commandId: manyConfirm,
+      seen: 0,
+      planAt: 0,
+      shown: "the plan",
+      digest: "the plan",
+      plan,
+      replacements: []
+    })
+  })
+  yield* imports
+    .import(
+      Import.ref(manyImport),
+      [
+        ImportStaged.Event.make({ organizationId, fileName: "many.csv", rows: 70, columns: "by heading", by }),
+        ImportConfirmed.Event.make({
+          change: 1,
+          plan: manyConfirm,
+          by,
+          created: 70,
+          updated: 0,
+          already: 0,
+          notImported: 0
+        })
+      ],
+      { commandId: "prepare-many" }
+    )
+    .pipe(Effect.orDie)
+  const run = yield* Context.get(model, CreateItems).start(`${organizationId}/${manyConfirm}`, {
+    importId: manyImport,
+    organizationId,
+    confirmId: manyConfirm,
+    by
+  })
+  return {
+    imports,
+    items: Context.get(model, Item),
+    rows: Context.get(model, ItemRowsMemory),
+    status: run.status,
+    first: first.item
+  }
+})
+
 it.effect(
   "writes a piece's items side by side and waits for their stored rows once a piece, not once an item",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, Scope.Scope> {
@@ -366,80 +459,58 @@ it.effect(
       Layer.effect(ItemRowStore),
       Layer.provideMerge(itemRowsMemory)
     )
-    const model = yield* Layer.build(
-      CreateItemsModel.layer(Layer.mergeAll(CreateItemsLive, ItemRowsLive, WriteOnConfirmLive)).pipe(
-        Layer.provide(memory.layer),
-        Layer.provideMerge(Layer.merge(ConfirmPlanStoreMemory, countedRows))
-      )
-    ).pipe(Effect.orDie)
-    const imports = Context.get(model, Import)
-    const sagas = Context.get(model, CreateItems)
-    const plans = Context.get(model, ConfirmPlanStore)
-    const importId = ImportId.make("00000000-0000-4000-8000-000000000028")
-    const confirmId = ConfirmId.make("00000000-0000-4000-8000-000000000029")
-    const organizationId = "org_prairie"
-    const by = "ana"
-    const plan = confirmPlan({
-      draft: importId,
-      review: review({
-        formatters: englishReviewFormatters,
-        table: manyTable,
-        itemsOf: itemsOfRow,
-        choices: [],
-        createdIds: [],
-        suggestions: [],
-        decisions: {},
-        storedItems: []
-      }),
-      authors: {}
-    })
-    expect(A.filter(plan.rows, PlannedRow.guards.Ready)).toHaveLength(70)
-    yield* plans.stage({
-      organizationId,
-      plan: StagedConfirmPlan.make({
-        commandId: confirmId,
-        seen: 0,
-        planAt: 0,
-        shown: "the plan",
-        digest: "the plan",
-        plan,
-        replacements: []
-      })
-    })
-    yield* imports
-      .import(
-        Import.ref(importId),
-        [
-          ImportStaged.Event.make({ organizationId, fileName: "many.csv", rows: 70, columns: "by heading", by }),
-          ImportConfirmed.Event.make({
-            change: 1,
-            plan: confirmId,
-            by,
-            created: 70,
-            updated: 0,
-            already: 0,
-            notImported: 0
-          })
-        ],
-        { commandId: "prepare-many" }
-      )
-      .pipe(Effect.orDie)
-    const run = yield* sagas.start(`${organizationId}/${confirmId}`, { importId, organizationId, confirmId, by })
+    const many = yield* manyConfirmed({ memory, rows: countedRows })
     // Each round delivers what was sent to `ItemRows` and lets the waits look again.
     const round = memory.control.drain.pipe(Effect.andThen(TestClock.adjust("100 millis")))
     yield* Effect.repeat(round, { times: 6 })
-    const status = yield* run.status
+    const status = yield* many.status
     expect(status).toMatchObject({
       result: { created: 70, updated: 0, already: 0, notImported: 0, skipped: [] }
     })
-    const stored = yield* Ref.get(Context.get(model, ItemRowsMemory).ref)
+    const stored = yield* Ref.get(many.rows.ref)
     expect(HashMap.size(stored.rows)).toBe(70)
-    const written = yield* imports.get(Import.ref(importId))
+    const written = yield* many.imports.get(Import.ref(manyImport))
     expect(written).toMatchObject({ writtenAt: 1, created: 70 })
     // The first row is written once the whole first piece is sent: an item does not wait for the one before it.
     const seen = yield* Ref.get(commitsAtWrite)
     expect(seen).toHaveLength(70)
     expect(A.head(seen)).toEqual(O.some(64))
+  }, Effect.scoped)
+)
+
+it.effect(
+  "an import is not marked written before ItemRows has the rows of the items written",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, Scope.Scope> {
+    const memory = InMemory.make({ manual: true })
+    const held = yield* heldItemRows()
+    yield* held.hold
+    const many = yield* manyConfirmed({ memory, rows: held.layer })
+    const owner = Actor.make({
+      organizationId: "org_prairie",
+      memberId: "ana",
+      name: "Ana",
+      role: "editor",
+      agent: O.none()
+    })
+    // Six rounds of a tenth of a second: far inside the writer's minute of patience for a piece's rows.
+    const round = memory.control.drain.pipe(Effect.andThen(TestClock.adjust("100 millis")))
+    yield* Effect.repeat(round, { times: 6 })
+    // Every item of the first piece is stored, but `ItemRows` has none of their rows: the writer still waits.
+    const waiting = yield* many.imports.get(Import.ref(manyImport))
+    expect(waiting).toMatchObject({ confirmedAt: 1, writtenAt: 0 })
+    const early = yield* many.imports
+      .send(ReopenImport.Command.make({ importId: manyImport, seen: 1 }))
+      .pipe(Effect.provideService(CurrentActor, owner), Effect.result)
+    expect(early).toEqual(Result.fail(TakeBackImport.ItemsStillBeingWritten.make({})))
+    // `ItemRows` let through: the organization's next item event hands it the refused batch again.
+    yield* held.letThrough
+    const nudge = yield* nudgeOf({ organizationId: "org_prairie", item: many.first })
+    yield* many.items.send(nudge).pipe(Effect.provideService(CurrentActor, owner), Effect.orDie)
+    yield* Effect.repeat(round, { times: 6 })
+    const written = yield* many.imports.get(Import.ref(manyImport))
+    expect(written).toMatchObject({ writtenAt: 1, created: 70 })
+    const stored = yield* Ref.get(many.rows.ref)
+    expect(HashMap.size(stored.rows)).toBe(71)
   }, Effect.scoped)
 )
 
