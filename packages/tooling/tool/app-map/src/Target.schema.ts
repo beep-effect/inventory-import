@@ -5,6 +5,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
@@ -16,6 +17,7 @@ const path = text.check(S.isPattern(/^\/(?!\/)/))
 const field = text.check(S.isPattern(/^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*$/))
 const positive = S.Int.check(S.isGreaterThan(0))
 const hash = text.check(S.isPattern(/^[a-f0-9]{64}$/))
+const attribute = text.check(S.isPattern(/^[a-z][a-z0-9-]*$/))
 const requestHeader = text.check(
   S.isPattern(
     /^(?!.*(?:forward|override|original|rewrite|method|real-ip|host|proxy|upgrade|transfer|trailer|keep-alive|connection|expect|cookie))(?!(?:te|via)$)[a-z0-9]+(?:-[a-z0-9]+)*$/
@@ -252,7 +254,18 @@ export class Target extends S.Opaque<Target, { readonly brand: unique symbol }>(
     components: S.Array(
       S.Struct({
         pattern: text.pipe(S.annotateKey({ description: "Selector identifying a component" })),
-        name: text.pipe(S.annotateKey({ description: "Name recorded for the component" }))
+        name: text.pipe(S.annotateKey({ description: "Name recorded for the component" })),
+        nameFrom: attribute.pipe(
+          S.annotateKey({
+            description: "Attribute whose value names each component the rule finds; absent, the rule's name is used"
+          }),
+          S.OptionFromOptionalKey
+        ),
+        // One entry per value set of these attributes: the variants a target's components declare in their markup.
+        variants: S.Array(attribute).pipe(
+          S.annotateKey({ description: "Attributes whose values tell one variant of the component from another" }),
+          S.withDecodingDefaultTypeKey(Effect.succeed<ReadonlyArray<string>>([]))
+        )
       })
     ).pipe(S.annotateKey({ description: "Target component identification rules" })),
     secrets: S.Array(text.check(S.isPattern(/^op:\/\/[^/\s]+\/[^/\s]+\/[^/\s]+$/))).pipe(
@@ -483,7 +496,12 @@ export declare namespace Target {
       readonly denyDialogs: ReadonlyArray<string>
       readonly maskFields: ReadonlyArray<string>
     }
-    readonly components: ReadonlyArray<{ readonly pattern: string; readonly name: string }>
+    readonly components: ReadonlyArray<{
+      readonly pattern: string
+      readonly name: string
+      readonly nameFrom?: string
+      readonly variants?: ReadonlyArray<string>
+    }>
     readonly secrets: ReadonlyArray<string>
     readonly folders: { readonly raw: string; readonly records?: string; readonly lock: string; readonly map: string }
   }
