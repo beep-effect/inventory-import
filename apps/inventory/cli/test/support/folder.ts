@@ -19,6 +19,7 @@ import * as R from "effect/Record"
 import type * as Result from "effect/Result"
 import type * as Scope from "effect/Scope"
 import * as Command from "effect/cli/Command"
+import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as TestConsole from "effect/testing/TestConsole"
 
 import type { AppShape } from "../../src/App.service.ts"
@@ -80,6 +81,28 @@ export const printed = Effect.gen(function* () {
 export const cliOf = <const Name extends string, Input, ContextInput, E, Requires>(
   group: Command.Command<Name, Input, ContextInput, E, Requires>
 ) => Command.runWith(Command.make("inventory").pipe(Command.withSubcommands([group])), { version: "0.0.0" })
+
+/**
+ * Runs one command of a hosted check, typed as `words` after `inventory`, on an empty folder: `env` is the whole
+ * environment and `fetch` answers every request it sends, to the deployed site and to a provider alike.
+ */
+export const ranAgainst = <
+  const Name extends string,
+  Input,
+  ContextInput,
+  E,
+  Requires extends App | NodeServices.NodeServices
+>(input: {
+  readonly command: Command.Command<Name, Input, ContextInput, E, Requires>
+  readonly words: ReadonlyArray<string>
+  readonly env: Readonly<Record<string, string>>
+  readonly fetch: typeof globalThis.fetch
+}) =>
+  ranIn({
+    tree: {},
+    env: input.env,
+    run: cliOf(input.command)(input.words).pipe(Effect.provideService(FetchHttpClient.Fetch, input.fetch))
+  })
 
 /** The app on `root`, with the tools a test stands in for in place of its own. */
 const appWith = (input: { readonly root: string; readonly tools: Partial<AppShape> }) =>

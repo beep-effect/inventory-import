@@ -142,6 +142,7 @@ layer(NodeFileSystem.layer)("each table file", (it) => {
         "OrganizationRole.table.ts",
         "RateLimit.table.ts",
         "Session.table.ts",
+        "Subscription.table.ts",
         "Team.table.ts",
         "TeamMember.table.ts",
         "User.table.ts",
