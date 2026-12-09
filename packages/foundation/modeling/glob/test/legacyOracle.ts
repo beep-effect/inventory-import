@@ -21,6 +21,7 @@ class LegacyOracle extends S.Opaque<LegacyOracle, { readonly brand: unique symbo
     fragments: S.Array(S.Tuple([S.String, EngineOptions, S.Boolean, S.String, S.String])),
     matches: S.Array(
       S.Tuple([
+        // literal-case: the oracle fixture's own group names, read as written from its file
         S.Literals(["compliance", "engine-repetition", "repeated-segments"]),
         S.String,
         S.String,
@@ -30,6 +31,7 @@ class LegacyOracle extends S.Opaque<LegacyOracle, { readonly brand: unique symbo
     ),
     samples: S.Array(
       S.Tuple([
+        // literal-case: the oracle fixture's own group names, read as written from its file
         S.Literals(["compliance-default", "compliance-options", "minimatch-property", "public-facade"]),
         S.String,
         S.String,

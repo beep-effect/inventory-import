@@ -5,16 +5,18 @@ import * as Effect from "effect/Effect"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 
-import { AST, ASTError, ExtglobType } from "../../src/internal/ast.ts"
+import { AST, AstError, ExtglobType } from "../../src/internal/ast.ts"
 import { legacyFragment, legacyOracle } from "../legacyOracle.ts"
 import { fcRuns } from "../support/fcRuns.ts"
 
 const runs = { arbitrary: fcRuns(100) }
 const atoms = Arbitrary.schema(
+  // literal-case: glob syntax fragments the engine reads as written
   S.Literals(["a", "b", ".", "*", "?", "[ab]", "[[:alpha:]]", "\\*", "\\@", "\\", "[", "]"])
 )
 const pattern = Arbitrary.schema(ExtglobType).pipe(
   Arbitrary.flatMap((op) =>
+    // literal-case: glob syntax fragments the engine reads as written
     S.Literals(["a", "b", "*", "?", "[ab]", "."]).pipe(
       S.Array,
       Arbitrary.schema,
@@ -38,12 +40,12 @@ describe("AST property floor", () => {
     runs
   )
   it.effect.prop(
-    "ASTError encode/decode identity",
-    [Arbitrary.schema(ASTError)],
+    "AstError encode/decode identity",
+    [Arbitrary.schema(AstError)],
     Effect.fnUntraced(function* ([value]): Effect.fn.Return<void, S.SchemaError> {
-      const encoded = yield* ASTError.encodeEffect(value)
-      const decoded = yield* ASTError.decodeEffect(encoded)
-      assert.isTrue(ASTError.equivalence(decoded, value))
+      const encoded = yield* AstError.encodeEffect(value)
+      const decoded = yield* AstError.decodeEffect(encoded)
+      assert.isTrue(AstError.equivalence(decoded, value))
     }),
     runs
   )
@@ -65,6 +67,7 @@ describe("AST property floor", () => {
     "independent legacy fragment corpus agrees for fresh arbitrary candidates",
     [
       Arbitrary.schema(S.Literals(legacyOracle.patterns)),
+      // literal-case: glob syntax fragments the engine reads as written
       S.Array(S.Literals(["a", "b", "c", "."]))
         .check(S.isBetweenLength(0, 12))
         .pipe(Arbitrary.schema),

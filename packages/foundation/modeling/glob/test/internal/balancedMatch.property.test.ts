@@ -8,6 +8,7 @@ import { balanced, range } from "../../src/internal/balancedMatch.ts"
 import { fcRuns } from "../support/fcRuns.ts"
 
 const runs = { arbitrary: fcRuns(100) }
+// literal-case: glob syntax fragments the engine reads as written
 const text = Arbitrary.schema(S.Literals(["a", "b", " ", "é", "{nested}"])).pipe(
   Arbitrary.flatMap((atom) => Arbitrary.schema(S.Int).pipe(Arbitrary.map((n) => Str.repeat(Math.abs(n % 10))(atom))))
 )

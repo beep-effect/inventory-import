@@ -38,6 +38,7 @@ import { $I } from "./identity.ts"
  *
  * @category models
  */
+// literal-case: the platform names Node's process.platform reports, read as written
 export const Platform = LiteralKit([
   "posix",
   "aix",

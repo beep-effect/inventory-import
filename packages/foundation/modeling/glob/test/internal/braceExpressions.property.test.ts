@@ -29,6 +29,7 @@ const roundTrips: {
   )
 })
 const classes = Arbitrary.schema(
+  // literal-case: glob syntax fragments the engine reads as written
   S.Literals([
     "[a-c]",
     "[!a]",
@@ -62,6 +63,7 @@ describe("character class property floor", () => {
   )
   it.effect.prop(
     "compiled character classes preserve minimatch matching fidelity",
+    // literal-case: glob syntax fragments the engine reads as written
     [classes, Arbitrary.schema(S.Literals(["a", "b", "z", "7", "é", " ", "]", "[", "-", "\\"]))],
     ([text, candidate]) =>
       Effect.sync(() => {

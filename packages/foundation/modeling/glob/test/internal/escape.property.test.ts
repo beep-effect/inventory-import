@@ -11,6 +11,7 @@ import { unescape } from "../../src/internal/unescape.ts"
 import { fcRuns } from "../support/fcRuns.ts"
 
 const runs = { arbitrary: fcRuns(100) }
+// literal-case: glob syntax fragments the engine reads as written
 const text = S.Literals(["a", "é", "#", "?", "*", "(", ")", "[", "]", "{", "}", ",", "+", "@", "!"]).pipe(
   S.Array,
   Arbitrary.schema,

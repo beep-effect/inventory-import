@@ -55,16 +55,16 @@ import { unescape as unescapePattern } from "./unescape.ts"
  * **Example** (Inspect an invariant violation)
  *
  * ```ts
- * import { ASTError } from "./ast.ts"
+ * import { AstError } from "./ast.ts"
  *
- * const error = ASTError.make({ message: "Invalid extglob child" })
+ * const error = AstError.make({ message: "Invalid extglob child" })
  * error.message // => "Invalid extglob child"
  * ```
  *
  * @category errors
  */
-export class ASTError extends S.TaggedError<ASTError, { readonly brand: unique symbol }>($I.id("ASTError"))(
-  "ASTError",
+export class AstError extends S.TaggedError<AstError, { readonly brand: unique symbol }>($I.id("AstError"))(
+  "AstError",
   {
     message: S.String.pipe(S.annotateKey({ description: "The violated invariant in the extglob syntax tree." }))
   },
@@ -77,14 +77,14 @@ export class ASTError extends S.TaggedError<ASTError, { readonly brand: unique s
   static readonly equivalence = S.toEquivalence(this)
 }
 
-export declare namespace ASTError {
+export declare namespace AstError {
   /**
-   * `ASTError` as it is encoded.
+   * `AstError` as it is encoded.
    *
    * @category models
    */
   export interface Encoded {
-    readonly _tag: "ASTError"
+    readonly _tag: "AstError"
     readonly message: string
   }
 }
@@ -109,6 +109,7 @@ export declare namespace ASTError {
  *
  * @category models
  */
+// literal-case: the extglob operators of glob syntax, read as written
 export const ExtglobType = LiteralKit(["!", "?", "+", "*", "@"]).pipe(
   $I.annotate("ExtglobType", {
     description: "The negation, optional, one-or-more, zero-or-more and exactly-one extglob operators."
@@ -928,7 +929,7 @@ export class AST {
    *
    * **Details**
    *
-   * Only the root may perform this step; calling it on a child throws ASTError.
+   * Only the root may perform this step; calling it on a child throws AstError.
    * Completion is performed once, after caching the original pattern string.
    *
    * **Example** (Preserve a suffix after negation)
@@ -969,7 +970,7 @@ export class AST {
     for (const source of sources) {
       for (const part of this.#parts) {
         if (P.isString(part)) {
-          return defect(ASTError.make({ message: "string part in extglob AST??" }))
+          return defect(AstError.make({ message: "string part in extglob AST??" }))
         }
         AST.copyIn(part, source, { depth: 0 })
       }
@@ -981,7 +982,7 @@ export class AST {
    *
    * **Gotchas**
    *
-   * An AST child must have this node as its parent; otherwise an ASTError is thrown.
+   * An AST child must have this node as its parent; otherwise an AstError is thrown.
    * Appending does not clear an already cached string representation, so append
    * before calling toString.
    *
@@ -1001,7 +1002,7 @@ export class AST {
     for (const p of parts) {
       if (P.isString(p) && Str.isEmpty(p)) continue
       if (!P.isString(p) && !(p instanceof AST && p.#parent === this)) {
-        return defect(ASTError.make({ message: `invalid part: ${p}` }))
+        return defect(AstError.make({ message: `invalid part: ${p}` }))
       }
       this.#parts.push(p)
     }
@@ -1033,7 +1034,7 @@ export class AST {
         : [
             this.type,
             ...A.map(this.#parts, (p) => {
-              if (P.isString(p)) return defect(ASTError.make({ message: "p.toJSON is not a function" }))
+              if (P.isString(p)) return defect(AstError.make({ message: "p.toJSON is not a function" }))
               return p.toJSON()
             })
           ]
@@ -2246,7 +2247,7 @@ export class AST {
    *
    * **Details**
    *
-   * Alternatives must be AST nodes; a string alternative throws ASTError.
+   * Alternatives must be AST nodes; a string alternative throws AstError.
    * Empty alternatives are filtered when this node spans the entire pattern.
    *
    * **Example** (Match an extglob alternative)
@@ -2268,7 +2269,7 @@ export class AST {
       self.#parts,
       A.map((p) => {
         if (P.isString(p)) {
-          return defect(ASTError.make({ message: "string type in extglob ast??" }))
+          return defect(AstError.make({ message: "string type in extglob ast??" }))
         }
         const [re, _, _alwaysMagicAsAnExtglob, uflag] = p.toRegExpSource({ allowDot: dot, depth: depth + 1 })
         self.#uflag = self.#uflag || uflag

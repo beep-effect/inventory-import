@@ -10,6 +10,7 @@ import { expand } from "../../src/internal/braceExpansion.ts"
 import { fcRuns } from "../support/fcRuns.ts"
 
 const runs = { arbitrary: fcRuns(100) }
+// literal-case: glob syntax fragments the engine reads as written
 const alternatives = S.Literals(["a", "b", "é", "txt", "js"]).pipe(
   S.Array,
   Arbitrary.schema,

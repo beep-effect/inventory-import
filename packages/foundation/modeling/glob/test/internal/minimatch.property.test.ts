@@ -14,12 +14,15 @@ import { legacySamples } from "../legacyOracle.ts"
 import { fcRuns } from "../support/fcRuns.ts"
 
 const runs = { arbitrary: fcRuns(100) }
+// literal-case: glob syntax fragments the engine reads as written
 const segment = Arbitrary.schema(S.Literals(["a", "b", "*", "**", "?", "[ab]", ".a", "..", ".", ""]))
+// literal-case: glob syntax fragments the engine reads as written
 const paths = S.Literals(["a", "b", "c", ".a", ".", "..", ""]).pipe(
   S.Array,
   Arbitrary.schema,
   Arbitrary.map(A.join("/"))
 )
+// literal-case: glob syntax fragments the engine reads as written
 const patterns = S.Literals(["a", "b", "*", "**", "?", "[ab]", ".a", ""]).pipe(
   S.Array,
   Arbitrary.schema,
@@ -106,6 +109,7 @@ describe("minimatch property floor", () => {
   )
   it.effect.prop(
     "brace expansion is idempotent and serializing its alternatives preserves matching",
+    // literal-case: glob syntax fragments the engine reads as written
     [Arbitrary.schema(S.Literals(["a", "b", "c"]))],
     ([literal]) =>
       Effect.sync(() => {

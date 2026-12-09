@@ -211,6 +211,7 @@ const printableAsciiMinusSlashAndBackslashSpelledAsTheFourSpansAroundThemArb = A
   S.String.check(S.isPattern(/^[ -.0-9:-@A-Z[\]-~]{1,30}$/))
 )
 const braceSegArb = Arbitrary.schema(
+  // literal-case: glob syntax fragments the engine reads as written
   S.Array(S.Literals(["a", "{b,c}", "{1..4}", "x{y,z}w", "{a,{b,c}}", "plain"])).check(S.isBetweenLength(1, 4))
 ).pipe(Arbitrary.map((xs) => A.join(xs, "/")))
 

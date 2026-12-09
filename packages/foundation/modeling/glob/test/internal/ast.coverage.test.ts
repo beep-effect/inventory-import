@@ -6,7 +6,7 @@ import { dual } from "effect/Function"
 import * as P from "effect/Predicate"
 import * as Str from "effect/String"
 
-import { AST, ASTError, ExtglobType } from "../../src/internal/ast.ts"
+import { AST, AstError, ExtglobType } from "../../src/internal/ast.ts"
 import { MAX_NESTING_DEPTH } from "../../src/internal/limits.ts"
 import { legacyFragment, legacyOracle } from "../legacyOracle.ts"
 
@@ -149,14 +149,14 @@ describe("AST coverage", () => {
       child.toRegExpSource()
       unknown.push(child)
       assert.isTrue(unknown.hasMagic)
-      assert.throws(() => root.push(new AST(null)), ASTError)
+      assert.throws(() => root.push(new AST(null)), AstError)
       assert.throws(() => AST.clone(root, copy, { depth: MAX_NESTING_DEPTH + 1 }))
       assert.throws(() => AST.copyIn(root, "x", { depth: MAX_NESTING_DEPTH + 1 }))
       assert.throws(() => root.toRegExpSource({ allowDot: false, depth: MAX_NESTING_DEPTH + 1 }))
       const invalid = new AST("@")
       invalid.push("bad")
-      assert.throws(() => invalid.toJSON(), ASTError)
-      assert.throws(() => invalid.toRegExpSource(), ASTError)
+      assert.throws(() => invalid.toJSON(), AstError)
+      assert.throws(() => invalid.toRegExpSource(), AstError)
       for (const [outer, inner] of [
         ["+", "@"],
         ["?", "+"]
@@ -169,7 +169,7 @@ describe("AST coverage", () => {
         const nested = new AST(inner, sequence)
         sequence.push(nested)
         nested.push("invalid")
-        assert.throws(() => root.toRegExpSource(), ASTError)
+        assert.throws(() => root.toRegExpSource(), AstError)
       }
       const cached = AST.fromGlob("a@(b|c)")
       assert.deepStrictEqual(cached.toRegExpSource(), cached.toRegExpSource())
@@ -177,7 +177,7 @@ describe("AST coverage", () => {
       const neg = new AST("!", negRoot)
       neg.push("bad")
       negRoot.push(neg, "tail")
-      assert.throws(() => negRoot.toRegExpSource(), ASTError)
+      assert.throws(() => negRoot.toRegExpSource(), AstError)
       const mutatedRoot = new AST(null)
       const mutatedNeg = new AST("!", mutatedRoot)
       mutatedNeg.type = null

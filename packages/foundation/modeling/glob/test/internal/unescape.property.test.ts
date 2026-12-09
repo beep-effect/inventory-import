@@ -12,6 +12,7 @@ import { fcRuns } from "../support/fcRuns.ts"
 
 const runs = { arbitrary: fcRuns(100) }
 const options = Arbitrary.schema(S.Struct({ windowsPathsNoEscape: S.Boolean, magicalBraces: S.Boolean }))
+// literal-case: glob syntax fragments the engine reads as written
 const literalNormalFormsExcludingBackslashAndBracketsWhichRevealAnotherEscapeLayerOnALaterPass = S.Literals([
   "a",
   "é",
