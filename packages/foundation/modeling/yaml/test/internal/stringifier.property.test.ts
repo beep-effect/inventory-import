@@ -35,9 +35,9 @@ describe("stringifier property floor", () => {
     "StringifyFailure encoding decodes successfully and preserves both diagnostic fields",
     [Arbitrary.schema(StringifyFailure)],
     Effect.fnUntraced(function* ([value]): Effect.fn.Return<void, S.SchemaError> {
-      const encoded = yield* S.encodeEffect(StringifyFailure)(value)
-      const decoded = yield* S.decodeEffect(StringifyFailure)(encoded)
-      assert.isTrue(S.toEquivalence(StringifyFailure)(value, decoded))
+      const encoded = yield* StringifyFailure.encodeEffect(value)
+      const decoded = yield* StringifyFailure.decodeEffect(encoded)
+      assert.isTrue(StringifyFailure.equivalence(value, decoded))
     }),
     runs
   )
@@ -45,9 +45,9 @@ describe("stringifier property floor", () => {
     "StringifyDepthExceeded encoding decodes successfully and preserves the diagnostic",
     [Arbitrary.schema(StringifyDepthExceeded)],
     Effect.fnUntraced(function* ([value]): Effect.fn.Return<void, S.SchemaError> {
-      const encoded = yield* S.encodeEffect(StringifyDepthExceeded)(value)
-      const decoded = yield* S.decodeEffect(StringifyDepthExceeded)(encoded)
-      assert.isTrue(S.toEquivalence(StringifyDepthExceeded)(value, decoded))
+      const encoded = yield* StringifyDepthExceeded.encodeEffect(value)
+      const decoded = yield* StringifyDepthExceeded.decodeEffect(encoded)
+      assert.isTrue(StringifyDepthExceeded.equivalence(value, decoded))
     }),
     runs
   )

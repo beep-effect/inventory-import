@@ -3,6 +3,8 @@ import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { deepEqual } from "../../src/internal/equal.ts"
 import { fcRuns } from "../support/fcRuns.ts"
 
@@ -23,10 +25,11 @@ it.effect.prop(
   "independently decoded values and reordered nested mappings compare equal",
   [Arbitrary.schema(S.Json)],
   Effect.fnUntraced(function* ([value]): Effect.fn.Return<void, S.SchemaError> {
-    const codec = S.fromJsonString(S.Json)
-    const argument = S.decodeEffect(codec)
-    const value1 = yield* S.encodeEffect(codec)(value)
-    const copy = yield* argument(value1)
+    const codec = S.fromJsonString(S.Json).pipe(
+      withStatics((schema) => ({ decodeEffect: S.decodeEffect(schema), encodeEffect: S.encodeEffect(schema) }))
+    )
+    const value1 = yield* codec.encodeEffect(value)
+    const copy = yield* codec.decodeEffect(value1)
     assert.isTrue(deepEqual(copy, value))
     assert.isTrue(deepEqual({ first: value, second: { nested: copy } }, { second: { nested: value }, first: copy }))
     assert.isFalse(deepEqual({ first: value }, { second: copy }))

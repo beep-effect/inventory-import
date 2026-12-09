@@ -8,6 +8,7 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { UnknownValue } from "@beep/schema/Wire"
 import type { YamlParseError, YamlStringifyError } from "@beep/yaml/Yaml"
 import { Yaml, YamlStringifyOptions } from "@beep/yaml/Yaml"
 import { YamlEdit, YamlRange } from "@beep/yaml/YamlEdit"
@@ -17,8 +18,6 @@ import { composeAllDocuments } from "../src/internal/composer/document.ts"
 import { ParseOptionsInput } from "../src/internal/options.ts"
 import { deliberatelyInvalid } from "./deliberatelyInvalid.ts"
 import { fixtureText } from "./fixture-text.ts"
-
-const UnknownJson = S.fromJsonString(S.Unknown)
 
 const apply: {
   (edits: ReadonlyArray<YamlEdit>): (text: string) => string
@@ -184,12 +183,12 @@ describe("YamlFormat", () => {
         assert.isAtLeast(
           documents.length,
           2,
-          `expected a multi-document stream: ${Result.getOrThrowWith(S.encodeUnknownResult(UnknownJson)(text), identity)}`
+          `expected a multi-document stream: ${Result.getOrThrowWith(UnknownValue.FromJson.encodeUnknownResult(text), identity)}`
         )
         for (let i = 1; i < documents.length; i++) {
           assert.isTrue(
             documents[i]?.hasDocumentStart === true || documents[i - 1]?.hasDocumentEnd === true,
-            `document ${i} of ${Result.getOrThrowWith(S.encodeUnknownResult(UnknownJson)(text), identity)} has neither its own --- nor a predecessor ...; the stream path REFUSES such a document (it could not be re-emitted with faithful framing), so a composer change breaking this guarantee fails here instead of silently activating that otherwise unreachable refusal`
+            `document ${i} of ${Result.getOrThrowWith(UnknownValue.FromJson.encodeUnknownResult(text), identity)} has neither its own --- nor a predecessor ...; the stream path REFUSES such a document (it could not be re-emitted with faithful framing), so a composer change breaking this guarantee fails here instead of silently activating that otherwise unreachable refusal`
           )
         }
       }

@@ -274,6 +274,7 @@ export class YamlModificationError extends S.TaggedError<YamlModificationError, 
       "Raised when `YamlFormat.modify` cannot navigate the requested path against the composed AST (a structural mismatch), the source fails to parse, the source is a multi-document stream (`MultiDocumentStream` — a path names no particular document of a stream, so modify refuses rather than guessing), or the document's directives end in a `---` line that carries content (`DirectiveCarryingDocument` — modify keeps the `%YAML`/`%TAG` prologue verbatim only up to a bare or commented `---` marker, and dropping a `%TAG` would orphan the shorthand tags that depend on it). Carries structured YamlDiagnostic entries — never a collapsed `reason` string (the structure-preserving-errors house rule). The error itself has no `code` field: read the code from the diagnostics — `error.diagnostics[0].code` is the primary failure."
   }
 ) {
+  static readonly is = S.is(this)
   /**
    * Summarizes the requested path and all diagnostic messages for display.
    *

@@ -1032,6 +1032,9 @@ export class AliasExpansionBudgetExceeded extends S.TaggedError<
     description: "Value extraction exceeded its alias-expanded output-node budget."
   }
 ) {
+  static readonly is = S.is(this)
+  static readonly decodeEffect = S.decodeEffect(this)
+  static readonly encodeEffect = S.encodeEffect(this)
   /**
    * Identifies an alias-expansion budget failure in error reports.
    *

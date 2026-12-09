@@ -7,12 +7,12 @@ import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
 import type { YamlParseError } from "@beep/yaml/Yaml"
 import { Yaml, YamlParseOptions } from "@beep/yaml/Yaml"
 import { YamlVisitor, YamlVisitorEvent } from "@beep/yaml/YamlVisitor"
 
-const Path = S.Array(S.Union([S.String, S.Finite]))
-const isPath = S.is(Path)
+const Path = S.Array(S.Union([S.String, S.Finite])).pipe(withStatics((schema) => ({ is: S.is(schema) })))
 
 describe("YamlVisitor", () => {
   describe("visit", () => {
@@ -89,7 +89,7 @@ describe("YamlVisitor", () => {
             [["outer", 42], 42]
           ]
         )
-        assert.isTrue(A.every(events, (event) => isPath(event.path)))
+        assert.isTrue(A.every(events, (event) => Path.is(event.path)))
         assert.deepStrictEqual(A.filter(events, YamlVisitorEvent.$is("Error")), [])
       })
     )

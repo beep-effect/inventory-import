@@ -46,8 +46,6 @@ function document(contents: YamlNode): RawYamlDocument {
 const failureOf = <E>(result: Result.Result<unknown, E>): E =>
   Result.match(result, { onFailure: identity, onSuccess: () => assert.fail("Expected the stringifier to fail") })
 
-const isDepthFailure = S.is(StringifyDepthExceeded)
-const isStringifyFailure = S.is(StringifyFailure)
 const scalar = YamlScalar.make({ value: "leaf", style: "plain", offset: 0, length: 4, comment: "remove me" })
 
 type ScalarStyle = YamlScalar["style"]
@@ -201,7 +199,7 @@ describe("canonical preprocessing nesting limit", () => {
       YamlMap.make({ items: [YamlPair.make({ key: scalar, value: scalar })], style: "block", offset: 0, length: 0 })
     ]) {
       const error = failureOf(stripNodeCommentsResult(node, MAX_NESTING_DEPTH))
-      assert.isTrue(isDepthFailure(error))
+      assert.isTrue(StringifyDepthExceeded.is(error))
     }
     const valueSequence = YamlSeq.make({ items: [scalar], style: "block", offset: 0, length: 0 })
     const map = YamlMap.make({
@@ -210,7 +208,7 @@ describe("canonical preprocessing nesting limit", () => {
       offset: 0,
       length: 0
     })
-    assert.isTrue(stripNodeCommentsResult(map, MAX_NESTING_DEPTH - 1).pipe(failureOf, isDepthFailure))
+    assert.isTrue(stripNodeCommentsResult(map, MAX_NESTING_DEPTH - 1).pipe(failureOf, StringifyDepthExceeded.is))
   })
   it("throws the same typed error for a 50,000-deep AST in normal and canonical modes", () => {
     let node: YamlNode = scalar
@@ -222,10 +220,10 @@ describe("canonical preprocessing nesting limit", () => {
         stringifyDocumentResult(document(node), StringifyOptionsInput.make({ forceDefaultStyles }))
       )
       assert.isTrue(
-        isDepthFailure(error),
+        StringifyDepthExceeded.is(error),
         "each node is well-shaped, so the deliberately excessive tree skips recursive validation and the stringifier owns the limit check"
       )
-      if (isDepthFailure(error)) {
+      if (StringifyDepthExceeded.is(error)) {
         assert.strictEqual(error.name, "StringifyDepthExceeded")
         assert.strictEqual(error.message, `Nesting depth exceeded maximum of ${MAX_NESTING_DEPTH}`)
       }
@@ -249,8 +247,8 @@ describe("ancestor identity and tagged errors", () => {
     array.push(array)
     for (const value of [object, array, { child: { back: object } }]) {
       const error = failureOf(stringifyValueResult(value, StringifyOptionsInput.make({})))
-      assert.isTrue(isStringifyFailure(error))
-      if (isStringifyFailure(error)) {
+      assert.isTrue(StringifyFailure.is(error))
+      if (StringifyFailure.is(error)) {
         assert.strictEqual(error.reason, "Circular reference detected")
         assert.strictEqual(error.message, error.reason)
         assert.strictEqual(error.name, "StringifyFailure")
@@ -262,12 +260,12 @@ describe("ancestor identity and tagged errors", () => {
   it("exposes schema errors and lawful construction helpers", () => {
     assert.isTrue(S.isSchema(StringifyFailure))
     assert.isTrue(S.isSchema(StringifyDepthExceeded))
-    assert.isTrue(isStringifyFailure(StringifyFailure.new("test reason")))
-    assert.isTrue(isDepthFailure(StringifyDepthExceeded.new()))
+    assert.isTrue(StringifyFailure.is(StringifyFailure.new("test reason")))
+    assert.isTrue(StringifyDepthExceeded.is(StringifyDepthExceeded.new()))
     const decoded = Result.getOrThrow(
-      S.decodeResult(StringifyFailure)({ _tag: "StringifyFailure", message: "decoded", reason: "decoded" })
+      StringifyFailure.decodeResult({ _tag: "StringifyFailure", message: "decoded", reason: "decoded" })
     )
-    assert.isTrue(isStringifyFailure(decoded))
+    assert.isTrue(StringifyFailure.is(decoded))
     assert.strictEqual(decoded.name, "StringifyFailure")
     assert.strictEqual(decoded.reason, "decoded")
   })

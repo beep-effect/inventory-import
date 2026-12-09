@@ -31,6 +31,7 @@ import * as SchemaIssue from "effect/SchemaIssue"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
 import type { TextDecodeTo } from "@beep/utils/Schema"
 import { makeTextDecodeTo } from "@beep/utils/Schema"
 
@@ -1100,7 +1101,13 @@ export class Yaml {
    *
    * @category schemas
    */
-  static readonly YamlFromString: S.Codec<unknown, string> = Yaml.fromString()
+  static readonly YamlFromString = Yaml.fromString().pipe(
+    withStatics((schema) => ({
+      decodeEffect: S.decodeEffect(schema),
+      decodeUnknownEffect: S.decodeUnknownEffect(schema),
+      encodeUnknownEffect: S.encodeUnknownEffect(schema)
+    }))
+  )
 
   /**
    * A `Schema<ReadonlyArray<unknown>, string>` decoding a multi-document

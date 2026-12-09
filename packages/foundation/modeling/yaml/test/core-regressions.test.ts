@@ -58,7 +58,6 @@ import { ParseOptionsInput } from "../src/internal/options.ts"
 import { fcRuns } from "./support/fcRuns.ts"
 
 const flow = { composeFlowMap, composeFlowSeq }
-const isBudgetExceeded = S.is(AliasExpansionBudgetExceeded)
 const duplicateAnchors = "first: &x 1\nbefore: *x\nsecond: &x 2\nafter: *x\n"
 const duplicateValues = { first: 1, before: 1, second: 2, after: 2 }
 
@@ -135,13 +134,13 @@ describe("g1 core regressions", () => {
     "keeps alias budget errors schema-backed, named, catchable and codec-stable",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const error = AliasExpansionBudgetExceeded.make({ message: "Alias expansion exceeded budget of 0 nodes" })
-      assert.isTrue(isBudgetExceeded(error))
+      assert.isTrue(AliasExpansionBudgetExceeded.is(error))
       assert.strictEqual(error.name, "AliasExpansionBudgetExceeded")
       assert.strictEqual(error._tag, "AliasExpansionBudgetExceeded")
       const caught = yield* Effect.fail(error).pipe(Effect.catchTag("AliasExpansionBudgetExceeded", Effect.succeed))
       assert.strictEqual(caught, error)
-      const encoded = yield* S.encodeEffect(AliasExpansionBudgetExceeded)(error)
-      const decoded = yield* S.decodeEffect(AliasExpansionBudgetExceeded)(encoded)
+      const encoded = yield* AliasExpansionBudgetExceeded.encodeEffect(error)
+      const decoded = yield* AliasExpansionBudgetExceeded.decodeEffect(encoded)
       assert.strictEqual(decoded.name, error.name)
       assert.strictEqual(decoded.message, error.message)
     })
@@ -157,7 +156,7 @@ describe("g1 core regressions", () => {
     Result.match(thrown, {
       onSuccess: () => assert.fail("alias expansion must exhaust the zero-node budget"),
       onFailure: (defect) => {
-        assert.ok(isBudgetExceeded(defect))
+        assert.ok(AliasExpansionBudgetExceeded.is(defect))
         assert.instanceOf(defect, AliasExpansionBudgetExceeded)
         assert.strictEqual(defect.message, message)
       }

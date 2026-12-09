@@ -3,10 +3,11 @@ import { assertNone, assertSome } from "@effect/vitest/utils"
 import { identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { parse } from "yaml"
+
+import { UnknownValue } from "@beep/schema/Wire"
 
 import { RawEdit, computeEdits } from "../src/internal/diff.ts"
 import { deepEqual } from "../src/internal/equal.ts"
@@ -19,8 +20,6 @@ import {
   renderSingleQuotedMultiline
 } from "../src/internal/fold.ts"
 import { RequoteScalarInput, requoteScalarText } from "../src/internal/requote.ts"
-
-const UnknownJson = S.fromJsonString(S.Unknown)
 
 const blockRenders: ReadonlyArray<(s: string, layout: BlockFoldedLayout) => O.Option<string>> = [
   renderBlockLiteral,
@@ -63,7 +62,7 @@ describe("plain data-first rendering helpers", () => {
 
 describe("folded scalar more-indented transitions", () => {
   for (const value of [" a\nb", "\ta\nb", "a\n b\nc", " a\n\nb", "a\nb", "a\n\nb", " a\nb\n", " a\nb\n\n"]) {
-    it(`round-trips ${Result.getOrThrowWith(S.encodeUnknownResult(UnknownJson)(value), identity)} through an independent parser`, () => {
+    it(`round-trips ${Result.getOrThrowWith(UnknownValue.FromJson.encodeUnknownResult(value), identity)} through an independent parser`, () => {
       const rendered = O.getOrThrow(renderBlockFolded(value, { indent: "  " }))
       assert.strictEqual(parse(`${rendered}\n`), value)
     })

@@ -11,6 +11,7 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
 import { Yaml, YamlParseError, YamlParseOptions, YamlStringifyError, YamlStringifyOptions } from "@beep/yaml/Yaml"
 import { YamlDocument } from "@beep/yaml/YamlDocument"
 import { YamlFormat, YamlFormattingOptions } from "@beep/yaml/YamlFormat"
@@ -20,7 +21,7 @@ import { trimmedEnd } from "../src/internal/text.ts"
 import { deliberatelyInvalid } from "./deliberatelyInvalid.ts"
 import { fixtureText } from "./fixture-text.ts"
 
-const JsonString = S.fromJsonString(S.String)
+const JsonString = S.fromJsonString(S.String).pipe(withStatics((schema) => ({ encodeEffect: S.encodeEffect(schema) })))
 
 describe("Yaml", () => {
   describe("parse", () => {
@@ -1193,7 +1194,7 @@ describe("Yaml", () => {
             const scalar = trimmedEnd(Str.slice("key: ".length)(text))
             assert.ok(
               Str.startsWith('"')(scalar) || Str.startsWith("'")(scalar),
-              `expected a quoted scalar for ${label}, got plain: ${yield* S.encodeEffect(JsonString)(scalar)}; released 0.4.0 emitted CR and interior-tab scalars as PLAIN text because \`requiresQuoting\`'s control-char loop used \`isControlChar\` alone, which excludes TAB (0x09) and CR 0x0D`
+              `expected a quoted scalar for ${label}, got plain: ${yield* JsonString.encodeEffect(scalar)}; released 0.4.0 emitted CR and interior-tab scalars as PLAIN text because \`requiresQuoting\`'s control-char loop used \`isControlChar\` alone, which excludes TAB (0x09) and CR 0x0D`
             )
             const parsed66 = yield* Yaml.parse(text)
             assert.deepStrictEqual(
@@ -1212,7 +1213,7 @@ describe("Yaml", () => {
           const text = yield* Yaml.stringify(value)
           assert.ok(
             Str.includes("|")(text),
-            `expected a block scalar, got: ${yield* S.encodeEffect(JsonString)(text)}; the fix's scope: TAB is quoted only on the single-line plain path, and block scalars can carry tabs and must keep doing so`
+            `expected a block scalar, got: ${yield* JsonString.encodeEffect(text)}; the fix's scope: TAB is quoted only on the single-line plain path, and block scalars can carry tabs and must keep doing so`
           )
           const parsed67 = yield* Yaml.parse(text)
           assert.deepStrictEqual(parsed67, value)
@@ -1650,7 +1651,7 @@ describe("Yaml", () => {
     it.effect(
       "YamlFromString decodes YAML to unknown",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-        const value = yield* S.decodeEffect(Yaml.YamlFromString)("host: localhost\nport: 3000")
+        const value = yield* Yaml.YamlFromString.decodeEffect("host: localhost\nport: 3000")
         assert.deepStrictEqual(value, { host: "localhost", port: 3000 })
       })
     )
@@ -1667,7 +1668,7 @@ describe("Yaml", () => {
     it.effect(
       "encodes a value back to YAML text",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-        const encoded = yield* S.encodeUnknownEffect(Yaml.YamlFromString)({ a: 1 })
+        const encoded = yield* Yaml.YamlFromString.encodeUnknownEffect({ a: 1 })
         assert.strictEqual(encoded, "a: 1\n")
       })
     )
@@ -1712,7 +1713,7 @@ describe("Yaml", () => {
     it.effect(
       "schema decode surfaces a SchemaError carrying the aggregate parse message",
       Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-        const error = yield* Effect.matchEffect(S.decodeEffect(Yaml.YamlFromString)("a: *missing"), {
+        const error = yield* Effect.matchEffect(Yaml.YamlFromString.decodeEffect("a: *missing"), {
           onFailure: Effect.succeed,
           onSuccess: Effect.die
         })

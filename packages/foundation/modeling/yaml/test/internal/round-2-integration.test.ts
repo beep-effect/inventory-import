@@ -5,6 +5,7 @@ import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
 import type { YamlParseError } from "@beep/yaml/Yaml"
 import { Yaml } from "@beep/yaml/Yaml"
 
@@ -18,7 +19,7 @@ import { ParseOptionsInput, StringifyOptionsInput } from "../../src/internal/opt
 import { RawDirective, RawYamlDocument } from "../../src/internal/rawDocument.ts"
 import { stringifyValue } from "../../src/internal/stringifier.ts"
 
-const CstNodes = S.Array(CstNode)
+const CstNodes = S.Array(CstNode).pipe(withStatics((schema) => ({ is: S.is(schema) })))
 const node: {
   (type: CstNode["type"], source: string): CstNode
   (source: string): (type: CstNode["type"]) => CstNode
@@ -28,7 +29,7 @@ describe("round 2 integration seams", () => {
   it.effect("runtime structural codecs validate recursive nodes and engine inputs", () =>
     Effect.sync(() => {
       const docs = parseCSTAll("a: [1, 2]\n")
-      assert.isTrue(S.is(CstNodes)(docs))
+      assert.isTrue(CstNodes.is(docs))
       assert.isFalse(S.is(CstNode)({ type: "unknown", source: "", offset: 0, length: 0 }))
       assert.isTrue(S.is(ParseOptionsInput)({ strict: false, maxAliasCount: 4, uniqueKeys: true }))
       assert.isFalse(S.is(ParseOptionsInput)({ strict: "false" }))

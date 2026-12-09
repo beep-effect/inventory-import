@@ -84,6 +84,11 @@ export class StringifyFailure extends S.TaggedError<StringifyFailure, { readonly
   },
   { description: "A value that cannot be rendered as YAML." }
 ) {
+  static readonly is = S.is(this)
+  static readonly decodeEffect = S.decodeEffect(this)
+  static readonly encodeEffect = S.encodeEffect(this)
+  static readonly decodeResult = S.decodeResult(this)
+  static readonly equivalence = S.toEquivalence(this)
   /**
    * Identifies this failure by its stable error name.
    *
@@ -151,6 +156,11 @@ export class StringifyDepthExceeded extends S.TaggedError<StringifyDepthExceeded
     description: "YAML rendering exceeded its nesting-depth limit."
   }
 ) {
+  static readonly is = S.is(this)
+  static readonly decodeEffect = S.decodeEffect(this)
+  static readonly encodeEffect = S.encodeEffect(this)
+  static readonly decodeResult = S.decodeResult(this)
+  static readonly equivalence = S.toEquivalence(this)
   /**
    * Identifies this failure by its stable error name.
    *

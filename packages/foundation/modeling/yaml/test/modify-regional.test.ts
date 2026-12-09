@@ -4,7 +4,6 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import type { YamlParseError } from "@beep/yaml/Yaml"
@@ -434,7 +433,7 @@ describe("YamlFormat.modify region-confined scalar replacement (#659)", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlEdit[]> {
       const text = "a: 1\n"
       const error = yield* Effect.flip(YamlFormat.modify(text, ["missing", "deeper"], "v"))
-      assert.ok(S.is(YamlModificationError)(error))
+      assert.ok(YamlModificationError.is(error))
       assert.deepStrictEqual(error.path, ["missing", "deeper"])
     })
   )

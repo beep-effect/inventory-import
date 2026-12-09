@@ -2,18 +2,16 @@ import { assert, describe, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import { identity, pipe } from "effect/Function"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import * as YAML from "yaml"
 
+import { UnknownValue } from "@beep/schema/Wire"
 import { YamlLint, YamlLintConfig } from "@beep/yaml/YamlLint"
 import { YamlMap, YamlPair, YamlScalar, YamlSeq } from "@beep/yaml/YamlNode"
 
 import { walkScalars } from "../../src/internal/rules/util.ts"
 import { builtin, testRule, testRuleInference } from "./harness.ts"
-
-const UnknownJson = S.fromJsonString(S.Unknown)
 
 describe("composed scalar blank-line fidelity", () => {
   for (const blankCount of [1, 3]) {
@@ -231,7 +229,7 @@ testRuleInference(builtin("indentation"), [
 
 describe("YAML indentation alphabet", () => {
   for (const prefix of ["\u00A0", "\u2003", "\uFEFF\uFEFF"]) {
-    it(`${Result.getOrThrowWith(S.encodeUnknownResult(UnknownJson)(prefix), identity)} is scalar content rather than an indentation vote`, () => {
+    it(`${Result.getOrThrowWith(UnknownValue.FromJson.encodeUnknownResult(prefix), identity)} is scalar content rather than an indentation vote`, () => {
       const input = `${prefix}hello\n`
       const rule = builtin("indentation")
       assert.deepStrictEqual(

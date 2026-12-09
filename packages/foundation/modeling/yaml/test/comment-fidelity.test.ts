@@ -7,6 +7,8 @@ import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+import { UnknownValue } from "@beep/schema/Wire"
 import type { YamlParseError, YamlStringifyError } from "@beep/yaml/Yaml"
 import { Yaml, YamlStringifyOptions } from "@beep/yaml/Yaml"
 import { YamlDocument } from "@beep/yaml/YamlDocument"
@@ -16,15 +18,13 @@ import { YamlVisitor } from "@beep/yaml/YamlVisitor"
 
 import { fixtureText } from "./fixture-text.ts"
 
-const UnknownJson = S.fromJsonString(S.Unknown)
-
 const firstMap = (doc: YamlDocument): YamlMap => {
   assert.instanceOf(doc.contents, YamlMap)
   assert.ok(S.is(YamlMap)(doc.contents))
   return doc.contents
 }
 
-const JsonString = S.fromJsonString(S.String)
+const JsonString = S.fromJsonString(S.String).pipe(withStatics((schema) => ({ encodeEffect: S.encodeEffect(schema) })))
 
 describe("invalid block-scalar header comments", () => {
   it("strips separated comments while preserving header bytes and line endings", () => {
@@ -152,7 +152,7 @@ describe("comment fidelity (#127)", () => {
         assert.strictEqual(
           Str.split("#")(out).length - 1,
           2,
-          `a comment was dropped (an emitter that returns the key's comment and stops drops the value's silently): ${yield* S.encodeEffect(JsonString)(out)}`
+          `a comment was dropped (an emitter that returns the key's comment and stops drops the value's silently): ${yield* JsonString.encodeEffect(out)}`
         )
         assert.strictEqual(YamlFormat.formatToString(out), out)
       })
@@ -1247,7 +1247,7 @@ describe("comment fidelity (#127)", () => {
     }
 
     for (const input of inlineInputs) {
-      it(`idempotence + meaning preservation — ${Result.getOrThrowWith(S.encodeUnknownResult(UnknownJson)(input), identity)}`, () => {
+      it(`idempotence + meaning preservation — ${Result.getOrThrowWith(UnknownValue.FromJson.encodeUnknownResult(input), identity)}`, () => {
         const once = YamlFormat.formatToString(input)
         assert.strictEqual(
           YamlFormat.formatToString(once),
