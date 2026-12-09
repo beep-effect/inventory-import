@@ -19,7 +19,6 @@ import { defaultReviewWords } from "@inventory/review/Region/ReviewWords.data"
 import { Problem } from "@inventory/review/Region/values/Problem.value"
 import { ReviewColumn } from "@inventory/review/Region/values/ReviewColumn.value"
 import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
-import { TooltipProvider } from "@inventory/ui/components/tooltip"
 
 vi.hoisted(() => {
   vi.stubGlobal("document", { cookie: "" })
@@ -98,7 +97,7 @@ const draw = (input: { readonly row: ReviewRow; readonly props?: Partial<GridRow
     h(
       RegistryContext.Provider,
       { value: registry },
-      h(ReaderScope.Provider, null, h(TooltipProvider, null, h("table", null, h("tbody", null, element))))
+      h(ReaderScope.Provider, null, h("table", null, h("tbody", null, element)))
     )
   )
 }

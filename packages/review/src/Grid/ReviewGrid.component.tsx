@@ -9,6 +9,7 @@ import { useAtomSubscribe, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
 
@@ -18,7 +19,7 @@ import * as React from "react"
 
 import { DataTableColumnHeader } from "@inventory/ui/components/data-table/data-table-column-header"
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
-import { NativeSelect, NativeSelectOption } from "@inventory/ui/components/native-select"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@inventory/ui/components/select"
 import { Skeleton } from "@inventory/ui/components/skeleton"
 import {
   StickyTable,
@@ -67,27 +68,39 @@ function MatchSelect(props: {
     O.filter(isColumnMatchUnmatched),
     O.match({
       onNone: () => null,
-      onSome: (match) => (
-        <NativeSelect
-          size="sm"
-          id={`review-match-${props.column.id}`}
-          aria-label={say(c.FileColumnFor.make({ field: props.column.label }))}
-          defaultValue=""
-          className="w-full"
-          onChange={(event) => {
-            if (Str.isNonEmpty(event.target.value)) props.onMatch(props.column.id, event.target.value)
-          }}
-        >
-          <NativeSelectOption value="" disabled>
-            {say(c.MatchColumn.make({ field: props.column.label }))}
-          </NativeSelectOption>
-          {A.map(match.candidates, (candidate) => (
-            <NativeSelectOption key={candidate.source} value={candidate.source}>
-              {candidate.source} ({A.join(candidate.samples, ", ")})
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
-      )
+      onSome: (match) => {
+        // The choices are given to the root too, so the trigger can show the chosen label before the list opens.
+        const items = A.map(match.candidates, (candidate) => ({
+          value: candidate.source,
+          label: `${candidate.source} (${A.join(candidate.samples, ", ")})`
+        }))
+        return (
+          <Select
+            items={items}
+            defaultValue={null}
+            placeholder={say(c.MatchColumn.make({ field: props.column.label }))}
+            onValueChange={(next) => {
+              if (P.isString(next) && Str.isNonEmpty(next)) props.onMatch(props.column.id, next)
+            }}
+          >
+            <SelectTrigger
+              size="sm"
+              id={`review-match-${props.column.id}`}
+              aria-label={say(c.FileColumnFor.make({ field: props.column.label }))}
+              className="w-full"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {A.map(items, (item) => (
+                <SelectItem key={item.value} value={item.value}>
+                  {item.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )
+      }
     })
   )
 }
