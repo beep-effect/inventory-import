@@ -15,12 +15,12 @@ import { withStatics } from "@beep/schema/SchemaUtils"
 import { $I } from "./identity.ts"
 
 /**
- * An empty setting: no text, or only spaces.
+ * An empty setting: no text, or only spaces
  *
  * @category models
  */
 export const BlankSetting = S.String.check(S.isPattern(/^\s*$/)).pipe(
-  $I.annotate("BlankSetting", { description: "An empty setting" }),
+  $I.annotate("BlankSetting", { description: "An empty setting: no text, or only spaces" }),
   withStatics((schema) => ({ is: S.is(schema) }))
 )
 export type BlankSetting = typeof BlankSetting.Type

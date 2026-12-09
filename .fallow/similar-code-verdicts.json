@@ -11000,6 +11000,15 @@
       "rationale": "collectionsCode isGlobalRead matches reads of listed values on global objects, while wordsCode holdsConstants says whether a value is a literal tree holding no functions."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:b193bba8c7c66907f9e75a5a64ba4f4cad2ace19a21bcd2370cd2d75e395415b",
+      "review_key": "similar-code:review:v1:c393508d0ac42c896db6f35d66aae46d5768845a9511c1a2fcd421fcb87b7969",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "apikeyFields and subscriptionFields share only the column-builder pattern of authColumns.ts: they build two different Better Auth tables (apikey's key, refill and rate-limit columns against subscription's Stripe plan state), and subscription takes its status and cancel flag from the caller because each database defaults them its own way."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:b1eaf7ad501a380b4e492849a08a5ffaea53147fb2d10d5200d3cc2551d21782",
       "review_key": "similar-code:review:v1:66d3eb5eb36920033d4d6e90eed4f1c81f6cac75640ea32813271312d8f86c6b",
       "candidate_worthy": true,
@@ -15471,6 +15480,15 @@
       "refactor_safe": false,
       "outcome": "unrelated",
       "rationale": "DialogHeader (dialog.tsx) renders `dialog-header` as <div> with \"flex flex-col gap-2 text-center\"; AlertTitle (alert.tsx) renders `alert-title` as <div> with \"col-start-2 line-clamp-1 min-h-4 font-medium\". Different parts that only share a thin wrapper shape; vendored, never edited."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:fa24406a4ec311047e3382fabcb0db5f3a95b7ac883a11dd93df1fac02e221f0",
+      "review_key": "similar-code:review:v1:a4524cbdb0f59f1210893a35f1e95b95b0f3597d4678e920801298a30f730c80",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Their shared startup (settings, operators, providers, usernames, One Tap, billing, Dub, keys) is already one function, authStartup. What remains differs: signIn builds one Better Auth on D1 with sign-up, the stage password and background tasks; trialSignIn builds on PostgreSQL per request, splits browser and SCIM directory handlers, adds account recovery and passkeys, and refuses sign-up."
     },
     {
       "candidate_id": "similar-code:candidate:v1:fa2f9a2be7bec3f364babb0b67c3a4b4a349245947001734367d822ef1b4b2d9",

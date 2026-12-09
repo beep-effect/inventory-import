@@ -38,8 +38,8 @@ import { AuthStore, composeAuth } from "./AuthComposition.config.ts"
 import { authAdapterOptions, authDatabase } from "./AuthDatabase.config.ts"
 import { authOptions } from "./AuthOptions.config.ts"
 import { authPlugins } from "./AuthPlugins.config.ts"
-import { authStartup } from "./AuthStartup.config.ts"
 import { testAccountPassword } from "./TestAccounts.config.ts"
+import { authStartup } from "./internal/authStartup.ts"
 
 /**
  * Better Auth for this Worker, on the D1 binding, from the sign-in settings. In production a missing or short

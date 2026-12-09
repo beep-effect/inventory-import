@@ -15,14 +15,14 @@ import type { UsernameClient } from "@inventory/access-domain/Username/UsernameD
 import { UsernameDirectory } from "@inventory/access-domain/Username/UsernameDirectory.port"
 import { Invariant } from "@inventory/kernel/Invariant"
 
-import { namedOperators } from "./AccountRecovery.config.ts"
-import type { AuthSettings } from "./Auth.config.ts"
-import { authSettings } from "./Auth.config.ts"
-import type { AuthPluginDeclaration } from "./AuthComposition.config.ts"
-import { configuredDub } from "./DubLead.config.ts"
-import { configuredBilling } from "./OrganizationBilling.config.ts"
-import type { SocialProviders } from "./SocialSignIn.config.ts"
-import { configuredProviders, googleOneTap } from "./SocialSignIn.config.ts"
+import { namedOperators } from "../AccountRecovery.config.ts"
+import type { AuthSettings } from "../Auth.config.ts"
+import { authSettings } from "../Auth.config.ts"
+import type { AuthPluginDeclaration } from "../AuthComposition.config.ts"
+import { configuredDub } from "../DubLead.config.ts"
+import { configuredBilling } from "../OrganizationBilling.config.ts"
+import type { SocialProviders } from "../SocialSignIn.config.ts"
+import { configuredProviders, googleOneTap } from "../SocialSignIn.config.ts"
 
 /**
  * What a sign-in Worker starts Better Auth with.

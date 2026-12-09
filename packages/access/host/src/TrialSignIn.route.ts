@@ -34,9 +34,9 @@ import type { AuthPluginDeclaration } from "./AuthComposition.config.ts"
 import { AuthStore, composeAuth } from "./AuthComposition.config.ts"
 import { authOptions } from "./AuthOptions.config.ts"
 import { authPlugins } from "./AuthPlugins.config.ts"
-import { authStartup } from "./AuthStartup.config.ts"
 import { applyDirectoryIntent, directoryPlugins } from "./DirectoryHandoff.adapter.ts"
 import { directoryAdapterOptions, trialBrowserDatabase, trialDatabase } from "./TrialPostgres.config.ts"
+import { authStartup } from "./internal/authStartup.ts"
 
 /** Browser operations used by the existing-account trial. Access owns the product roster. */
 const browserPaths = HashSet.fromIterable([
