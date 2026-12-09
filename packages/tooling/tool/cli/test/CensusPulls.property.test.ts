@@ -16,7 +16,6 @@ import * as TestSchema from "effect/testing/TestSchema"
 import { WorkflowJob } from "../src/commands/Ci/Census.schema.ts"
 import { billedMinutes } from "../src/commands/Ci/CensusPulls.rules.ts"
 import {
-  ChangeClass,
   ChangedFile,
   ClassGates,
   EventCost,
@@ -25,6 +24,7 @@ import {
   GateTimes,
   PageInfo,
   PerMerged,
+  PullChangeClass,
   PullRequestNode,
   PullRequestRead,
   PullsAnswer,
@@ -36,7 +36,7 @@ import {
 
 describe("the pull request census's schemas", () => {
   it("generate only valid values", () => {
-    new TestSchema.Asserts(ChangeClass).arbitrary().verifyGeneration()
+    new TestSchema.Asserts(PullChangeClass).arbitrary().verifyGeneration()
     new TestSchema.Asserts(PullsQuery).arbitrary().verifyGeneration()
     new TestSchema.Asserts(PullRequestRead).arbitrary().verifyGeneration()
     new TestSchema.Asserts(PageInfo).arbitrary().verifyGeneration()

@@ -20,7 +20,7 @@ authorized the browser and local server work required by this goal. Routine vali
 | 3 | The guard as a pure function, with the hostile corpus | 1a | 2 | done [proof](history/2026-12-05-system-browser.md) |
 | 4 | `map scrub` and its by-value check | 1a | 1, 2 | done [proof](history/2026-12-05-system-browser.md) |
 | 5 | The Chrome lookup moves to a foundation package; playwright-core moves to the root catalog | 1b | the compute limit | done [proof](history/2026-12-05-system-browser.md) |
-| 6 | `map capture`: the guarded browser, its watchdog and lock, refusals, the record list written before and after each write | 1b | 3, 5 | done [own-app capture](history/2026-12-05-own-app-capture.md) |
+| 6 | `map capture`: the guarded browser, its watchdog and lock, refusals, the record list written before and after each write | 1b | 3, 5 | done [proofs](history/2026-12-08-status-notes.md#step-6) |
 | 7 | The capture itself: HAR and streams, recording only after sign-in | 1b | 6 | done [own-app capture](history/2026-12-05-own-app-capture.md#the-passing-run) |
 | 8 | `map cleanup` | 1b | 6 | done [own-app cleanup](history/2026-12-05-cleanup-inspection.md#own-app-cleanup-command) |
 | 9 | Trial 4: the streaming fixture | 1b | 7 | done [trial 4](history/trial-4-streams.md#result) |
@@ -32,9 +32,9 @@ authorized the browser and local server work required by this goal. Routine vali
 | 15 | Playwright MCP 0.0.86 in its four places | 2 | 11 | done [trial 2](history/trial-2-bunx.md) |
 | 16 | `map components`; trial 5 | 3 | PR 2 merged | doing [trial 5](history/trial-5-fibers.md#result) |
 | 17 | Clips; design tokens | 3 | 12, 16 | done [clips](history/trial-5-fibers.md#clips) |
-| 18 | The record fixture, as GraphQL and as REST | 4 | PR 1b merged | done [#1338](https://github.com/beep-effect/inventory-import/pull/1338) |
-| 19 | `map introspect` | 4 | 18 | done [#1338](https://github.com/beep-effect/inventory-import/pull/1338) |
-| 20 | `map operations` | 4 | 19 | done [#1338](https://github.com/beep-effect/inventory-import/pull/1338) |
+| 18 | The record fixture, as GraphQL and as REST | 4 | PR 1b merged | done [#1338](history/2026-12-08-status-notes.md#steps-18-to-20) |
+| 19 | `map introspect` | 4 | 18 | done [#1338](history/2026-12-08-status-notes.md#steps-18-to-20) |
+| 20 | `map operations` | 4 | 19 | done [#1338](history/2026-12-08-status-notes.md#steps-18-to-20) |
 | 21 | `map shapes` and the printer to Effect v4 Schema | 4 | 18 | done |
 | 22 | `map stack` and the `stack-evidence` skill | 5 | PR 1b merged | done [own-app run](history/2026-12-08-own-app-stack.md#result) |
 | 23 | `map test` and `map record`; the planner, generator and healer ported into skills | 5 | PR 2 merged | todo |

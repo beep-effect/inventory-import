@@ -27,11 +27,11 @@ import type { CensusSpan, Conclusion, RunRead, WorkflowJob, WorkflowRun } from "
 import { CiEvent } from "./Census.schema.ts"
 import type { FilesPage, PullRequestNode } from "./CensusPulls.schema.ts"
 import {
-  ChangeClass,
   ClassGates,
   EventCost,
   GateTimes,
   PerMerged,
+  PullChangeClass,
   PullRequestRead,
   PullsCensus,
   RunCost,
@@ -76,12 +76,12 @@ const runMinutes = (read: RunRead): number => Num.sumAll(A.map(read.jobs, billed
  *
  * @category getters
  */
-export const classOf = (pull: PullRequestRead): ChangeClass =>
+export const classOf = (pull: PullRequestRead): PullChangeClass =>
   !A.every(pull.paths, isDocument)
-    ? ChangeClass.Enum.Code
+    ? PullChangeClass.Enum.Code
     : O.contains(pull.fileCount, pull.paths.length)
-      ? ChangeClass.Enum.Documents
-      : ChangeClass.Enum.Unread
+      ? PullChangeClass.Enum.Documents
+      : PullChangeClass.Enum.Unread
 
 /** Whether an instant falls in a pull request's life, from its opening to its closing, open-ended while open. */
 const inLife = (input: { readonly pull: PullRequestRead; readonly at: DateTime.Utc }): boolean =>
@@ -116,7 +116,7 @@ export const pullRequestOf = (input: {
 export const runClass = (input: {
   readonly run: WorkflowRun
   readonly pulls: ReadonlyArray<PullRequestRead>
-}): ChangeClass => O.match(pullRequestOf(input), { onNone: () => ChangeClass.Enum.Unread, onSome: classOf })
+}): PullChangeClass => O.match(pullRequestOf(input), { onNone: () => PullChangeClass.Enum.Unread, onSome: classOf })
 
 /**
  * Some runs' count, cancellations and billed job-minutes, and each over the pull requests merged.
@@ -235,7 +235,7 @@ export const pullsCensusOf = (input: {
   const readsOf = (event: CiEvent) => A.filter(reads, (read) => O.contains(eventOf(read.run), event))
   const pullRuns = readsOf("pull_request")
   const firstPullRuns = A.filter(pullRuns, (read) => read.run.run_attempt === 1)
-  const ofClass = (changeClass: ChangeClass) =>
+  const ofClass = (changeClass: PullChangeClass) =>
     A.filter(firstPullRuns, (read) => runClass({ run: read.run, pulls: input.pulls }) === changeClass)
   return PullsCensus.make({
     span: input.span,
@@ -249,7 +249,7 @@ export const pullsCensusOf = (input: {
     otherEvents: runCostOf({ reads: A.filter(reads, (read) => O.isNone(eventOf(read.run))), merged }),
     total: runCostOf({ reads, merged }),
     gateRerunsLeftOut: pullRuns.length - firstPullRuns.length,
-    gates: A.map(ChangeClass.literals, (changeClass) =>
+    gates: A.map(PullChangeClass.literals, (changeClass) =>
       ClassGates.make({ changeClass, gates: gateTimesOf(ofClass(changeClass)) })
     ),
     allGates: gateTimesOf(firstPullRuns)
@@ -345,7 +345,7 @@ const gateRow = ({ label, gates }: { readonly label: string; readonly gates: Gat
 ]
 
 /** A class of change as the table names it. */
-const classWord = ChangeClass.match({ Code: () => "code", Documents: () => "documents", Unread: () => "unread" })
+const classWord = PullChangeClass.match({ Code: () => "code", Documents: () => "documents", Unread: () => "unread" })
 
 /** The sentence on the merged pull requests, which says what the ratios divide by. */
 const mergedLine = (census: PullsCensus): string =>

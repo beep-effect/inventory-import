@@ -24,7 +24,7 @@
     "@beep/doc-model": "workspace:*",
     "@inventory/ui": "workspace:*",
     "effect": "catalog:",
-    "shiki": "^3.22.0"
+    "shiki": "^4.6.1"
   },
   "devDependencies": {
     "@effect/platform-node": "catalog:",
@@ -33,7 +33,7 @@
     "@types/node": "catalog:",
     "oxigraph": "^0.5.13",
     "playwright-core": "catalog:",
-    "vite": "^8.4.1",
+    "vite": "^8.4.2",
     "vitest": "catalog:"
   }
 }

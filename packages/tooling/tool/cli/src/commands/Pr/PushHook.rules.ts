@@ -233,7 +233,7 @@ const bareName = (source: string): boolean =>
   Str.isNonEmpty(source) &&
   !isHead(source) &&
   !Str.startsWith("refs/")(source) &&
-  O.isNone(Str.match(/[*^~:?\[\\]/)(source))
+  O.isNone(Str.match(/[*^~:?[\\]/)(source))
 
 /**
  * The bare names of a push's refspecs, which the hook asks git about: each that is a tag in the push's folder is

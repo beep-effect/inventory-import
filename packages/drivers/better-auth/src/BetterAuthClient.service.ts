@@ -17,7 +17,7 @@ import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 
-import type { Credentials, NewAccount, NewOrganization } from "./BetterAuthClient.schema.ts"
+import type { Credentials, NewAccount, NewOrganization, SocialProviderName } from "./BetterAuthClient.schema.ts"
 import {
   BetterAuthClientNotLoaded,
   BetterAuthRefused,
@@ -394,17 +394,17 @@ class PasskeyListAnswer extends S.Opaque<PasskeyListAnswer, { readonly brand: un
   static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
 }
 
-const socialProvider = S.Literal("google", "microsoft")
-
 /**
  * Start Google or Microsoft sign-in in the browser. The server decides whether that provider is configured.
  *
  * @category programs
  */
-export const signInSocial = (provider: typeof socialProvider.Type) =>
+export const signInSocial = (provider: SocialProviderName) =>
   browserModule.pipe(
     Effect.flatMap(({ socialSignIn }) =>
-      asked(() => socialSignIn.start(provider)).pipe(Effect.withSpan("BetterAuthClient.signInSocial"))
+      asked(() => socialSignIn.start({ provider, callbackURL: "/", errorCallbackURL: "/" })).pipe(
+        Effect.withSpan("BetterAuthClient.signInSocial")
+      )
     )
   )
 
@@ -415,9 +415,18 @@ export const signInSocial = (provider: typeof socialProvider.Type) =>
  */
 export const promptOneTap = (clientId: string) =>
   browserModule.pipe(
-    Effect.flatMap(({ promptGoogle }) =>
-      Effect.tryPromise({ try: () => promptGoogle(clientId), catch: unanswered }).pipe(Effect.ignore)
-    )
+    Effect.flatMap(({ googleOneTapClient }) =>
+      Effect.tryPromise({
+        try: () =>
+          googleOneTapClient(clientId).oneTap({
+            callbackURL: "/",
+            cancelOnTapOutside: true,
+            onPromptNotification: () => undefined
+          }),
+        catch: BetterAuthRefused.unanswered
+      })
+    ),
+    Effect.ignore({ log: "Debug", message: "Google One Tap did not prompt; the sign-in form stays" })
   )
 
 /**
