@@ -15957,6 +15957,15 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "Both start from authStartup and compose the shared plugin set. signIn builds the D1 Better Auth layer for the ordinary site (rate limit, reference page in development); trialSignIn builds the trial's PostgreSQL browser and directory drivers with the SCIM handoff to D1, the closed organization writes and the integration stage's plugin routes. Their stores and handlers differ."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:5dcef2ea956c54cf1cacdac9f9f29885a25af7ec78cb20221ca0592e2c60693a",
+      "review_key": "similar-code:review:v1:a534af3f348429adb21bac28c289159cd18fc7d62862edaa17ea316d0d95197a",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Both fold an effect's exit inside a test. said, in the app-map debug test, turns any run into the words it ended with (the refusal's text or \"went on\") so the test can compare them. refused, in the rehearsal envelope test, fails the test when the effect succeeds and discards the failure: an assertion, not a reading. They answer different questions."
     }
   ]
 }
