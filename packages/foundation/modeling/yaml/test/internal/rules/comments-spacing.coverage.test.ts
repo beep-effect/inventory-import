@@ -1,0 +1,30 @@
+import { assert, it } from "@effect/vitest"
+import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
+
+import { YamlLint, YamlLintConfig } from "@beep/yaml/YamlLint"
+import type { LintContext, YamlLintDiagnostic } from "@beep/yaml/YamlLintRule"
+import { YamlRule } from "@beep/yaml/YamlLintRule"
+
+import { commentsSpacing } from "../../../src/internal/rules/commentsSpacing.ts"
+
+const direct = (text: string, options: unknown, omitLines = false) =>
+  YamlLint.run(
+    text,
+    [
+      YamlRule.make({
+        id: commentsSpacing.id,
+        check: dual(2, (ctx: LintContext, _options: unknown): Iterable<YamlLintDiagnostic> =>
+          commentsSpacing.check(omitLines ? { ...ctx, lines: [] } : ctx, options)
+        )
+      })
+    ],
+    YamlLintConfig.make({ rules: { [commentsSpacing.id]: "error" } })
+  )
+
+it.effect("comments-spacing edge cases retain diagnostics and safe fix boundaries", () =>
+  Effect.sync(() => {
+    assert.deepStrictEqual(YamlLint.observe("#!/bin/yaml\n#\na: 1\n", [commentsSpacing]).votes, [])
+    assert.deepStrictEqual(direct("#\n", null), [])
+  })
+)

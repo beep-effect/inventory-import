@@ -72,6 +72,7 @@
     "packages/catalog/web/test/fixtures/xlsx-expected/**",
     "packages/foundation/modeling/glob/test/fixtures/**",
     "packages/foundation/modeling/toml/test/fixtures/**",
+    "packages/foundation/modeling/yaml/test/fixtures/**",
     "packages/foundation/primitive/types/**",
     "packages/foundation/modeling/schema/**",
     "packages/foundation/modeling/utils/**",
