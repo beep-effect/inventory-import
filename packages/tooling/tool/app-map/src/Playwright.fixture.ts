@@ -8,14 +8,12 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 
 import { test as base, expect } from "@playwright/test"
 
-import { withStatics } from "@beep/schema/SchemaUtils"
-
 import type { WorkerGuard } from "./GuardLock.task.ts"
 import { GuardBypassRefused, isLockedClient, workerGuard } from "./GuardLock.task.ts"
+import { GuardRefusal } from "./GuardRefusal.schema.ts"
 
 /**
  * Playwright Test's `test`, every browser context of the worker guarded by the run's target before it is handed out
@@ -36,12 +34,7 @@ import { GuardBypassRefused, isLockedClient, workerGuard } from "./GuardLock.tas
  *
  * @category programs
  */
-// The refusals attached to a test, as the report shows them.
-const RefusalsReport = S.fromJsonString(S.Array(S.Struct({ method: S.String, url: S.String, reason: S.String })), {
-  space: 2
-}).pipe(withStatics((codec) => ({ encodeEffect: S.encodeEffect(codec) })))
-
-const test = base.extend<{ readonly _guardRefusals: void }, { readonly _mapGuard: WorkerGuard }>({
+export const test = base.extend<{ readonly _guardRefusals: void }, { readonly _mapGuard: WorkerGuard }>({
   _mapGuard: [
     ({ playwright }, use) => {
       const guard = workerGuard()
@@ -70,9 +63,9 @@ const test = base.extend<{ readonly _guardRefusals: void }, { readonly _mapGuard
         const refusals = A.drop(_mapGuard.refused(), from)
         if (!A.isReadonlyArrayNonEmpty(refusals)) return
         testInfo.annotations.push({ type: "guard", description: refusals.length + " requests refused by the guard" })
-        return Effect.runPromise(RefusalsReport.encodeEffect(refusals)).then((body) =>
-          testInfo.attach("guard-refusals.json", { body, contentType: "application/json" })
-        )
+        return Effect.runPromise(
+          GuardRefusal.ListJson.encodeEffect(A.map(refusals, (refused) => GuardRefusal.make(refused)))
+        ).then((body) => testInfo.attach("guard-refusals.json", { body, contentType: "application/json" }))
       })
     },
     { auto: true }
@@ -84,4 +77,4 @@ const test = base.extend<{ readonly _guardRefusals: void }, { readonly _mapGuard
  *
  * @category programs
  */
-export { expect, test }
+export { expect }

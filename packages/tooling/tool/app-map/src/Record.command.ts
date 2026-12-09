@@ -22,6 +22,7 @@ import { examplesAt } from "@beep/cli-help/Mount"
 
 import { Decision } from "./Guard.rules.ts"
 import { GuardRequest } from "./Guard.schema.ts"
+import { GuardRefusal } from "./GuardRefusal.schema.ts"
 import { openOwnedBrowser, pinDisplay, recordSettings } from "./OwnedBrowser.task.ts"
 import { makeRawFolder } from "./RawFolder.task.ts"
 import type { Refused } from "./ReadGuard.task.ts"
@@ -29,33 +30,8 @@ import { installReadGuard } from "./ReadGuard.task.ts"
 import { guard } from "./RequestGuard.rules.ts"
 import { RecordList } from "./Target.schema.ts"
 import { readTarget } from "./TargetFile.task.ts"
-import { $I } from "./internal/identity.ts"
 
 const { example } = examplesAt("bun run beep map")
-
-/**
- * One request the guard refused during a recording
- *
- * @category models
- */
-class RecordedRefusal extends S.Opaque<RecordedRefusal, { readonly brand: unique symbol }>()(
-  S.Struct({ method: S.String, url: S.String, reason: S.String }).pipe(
-    $I.annotate("RecordedRefusal", { description: "One request the guard refused during a recording" })
-  )
-) {}
-declare namespace RecordedRefusal {
-  export interface Encoded {
-    readonly method: string
-    readonly url: string
-    readonly reason: string
-  }
-}
-
-const refusalsJson = RecordedRefusal.pipe(
-  S.Array,
-  S.annotate({ description: "The requests the guard refused during a recording" }),
-  S.fromJsonString
-)
 
 /**
  * Open the guarded browser headed at a start address and pause it in Playwright's inspector.
@@ -138,7 +114,9 @@ export const recordFlow = Effect.fn("Map.recordFlow")(function* (input: {
     try: () => context.tracing.stop({ path: trace }),
     catch: () => "The trace was lost with the browser"
   }).pipe(Effect.ignore({ log: "Warn", message: "The trace was not saved: the browser closed before it stopped" }))
-  const refusalsText = yield* S.encodeEffect(refusalsJson)(A.map(refusals, (refused) => RecordedRefusal.make(refused)))
+  const refusalsText = yield* GuardRefusal.ListJson.encodeEffect(
+    A.map(refusals, (refused) => GuardRefusal.make(refused))
+  )
   yield* fs.writeFileString(paths.join(raw, "refusals.json"), refusalsText, { mode: 0o600 })
   yield* Console.error(
     A.isReadonlyArrayNonEmpty(refusals)
