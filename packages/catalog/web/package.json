@@ -49,8 +49,7 @@
     "@inventory/ui": "workspace:*",
     "@tanstack/react-table": "catalog:",
     "effect": "catalog:",
-    "lucide-react": "catalog:",
-    "sonner": "catalog:"
+    "lucide-react": "catalog:"
   },
   "devDependencies": {
     "@alchemy.run/domain": "2.0.0-beta.88-bd9d55b",

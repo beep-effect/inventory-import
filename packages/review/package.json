@@ -44,9 +44,7 @@
     "@ui-sdk/react": "catalog:",
     "cn": "catalog:",
     "effect": "catalog:",
-    "lucide-react": "catalog:",
-    "radix-ui": "catalog:",
-    "sonner": "catalog:"
+    "lucide-react": "catalog:"
   },
   "devDependencies": {
     "@beep/test-throw": "workspace:*",

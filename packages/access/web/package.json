@@ -39,8 +39,7 @@
     "@inventory/form": "workspace:*",
     "@inventory/kernel": "workspace:*",
     "@inventory/ui": "workspace:*",
-    "effect": "catalog:",
-    "sonner": "catalog:"
+    "effect": "catalog:"
   },
   "devDependencies": {
     "@effect/vitest": "catalog:",

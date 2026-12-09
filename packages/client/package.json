@@ -33,8 +33,7 @@
     "@beep/schema": "workspace:*",
     "@inventory/kernel": "workspace:*",
     "@ui-sdk/react": "catalog:",
-    "effect": "catalog:",
-    "sonner": "catalog:"
+    "effect": "catalog:"
   },
   "devDependencies": {
     "@alchemy.run/domain": "2.0.0-beta.88-bd9d55b",
