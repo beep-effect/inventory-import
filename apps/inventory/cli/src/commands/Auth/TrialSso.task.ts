@@ -158,13 +158,19 @@ export const samlEntityId = (origin: string) =>
 export const samlAcs = (origin: string) => `${origin}/api/auth/sso/saml2/sp/acs/${entraProviders.saml}`
 
 /**
- * The `/sso/register` body for `entra-oidc`: Entra's v2.0 issuer, its discovery document, the client from the
+ * The `/sso/register` body for `entra-oidc`: Entra's v2.0 issuer and its published endpoints, the client from the
  * settings, and Prairie's domain. The plugin derives the callback, `/api/auth/sso/callback/entra-oidc`.
+ *
+ * **Details**
+ *
+ * The endpoints are given and discovery is skipped: the plugin fetches a discovery document only from a trusted
+ * origin, and the site trusts its own address alone. Each endpoint still passes the plugin's public-host check.
  *
  * @category constructors
  */
 export const oidcRegistration = (settings: EntraSso) => {
   const issuer = issuerOf(settings)
+  const tenant = `https://${microsoftLogin}/${Redacted.value(settings.tenantId)}`
   return {
     providerId: entraProviders.oidc,
     issuer,
@@ -173,7 +179,11 @@ export const oidcRegistration = (settings: EntraSso) => {
     oidcConfig: {
       clientId: Redacted.value(settings.clientId),
       clientSecret: Redacted.value(settings.clientSecret),
-      discoveryEndpoint: `${issuer}/.well-known/openid-configuration`,
+      skipDiscovery: true,
+      authorizationEndpoint: `${tenant}/oauth2/v2.0/authorize`,
+      tokenEndpoint: `${tenant}/oauth2/v2.0/token`,
+      jwksEndpoint: `${tenant}/discovery/v2.0/keys`,
+      userInfoEndpoint: "https://graph.microsoft.com/oidc/userinfo",
       pkce: true
     }
   }
@@ -262,7 +272,10 @@ const samlMetadata = Effect.fn("TrialSso.samlMetadata")(function* (
     Effect.mapError(unreadable)
   )
   const text = yield* response.text.pipe(Effect.mapError(unreadable))
-  yield* holds({ ok: Str.includes("EntityDescriptor")(text), message: "The Entra SAML metadata is not a SAML document." })
+  yield* holds({
+    ok: Str.includes("EntityDescriptor")(text),
+    message: "The Entra SAML metadata is not a SAML document."
+  })
   yield* holds({
     ok: new TextEncoder().encode(text).length <= metadataLimit,
     message: `The Entra SAML metadata is larger than the ${metadataLimit} bytes the SSO plugin accepts.`

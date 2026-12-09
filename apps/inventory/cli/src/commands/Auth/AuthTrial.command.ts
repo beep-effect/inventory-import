@@ -90,7 +90,10 @@ const handMembers = [
   { variable: "AUTH_INTEGRATION_ENTRA_MEMBER", id: "entra_member", name: "Entra member" }
 ] as const
 
-/** Seed one hand-signed member when its variable is set; nothing, and a line saying so, when it is not. */
+/**
+ * Seed one hand-signed member when its variable is set; nothing, and a line saying so, when it is not. The variable
+ * is the member's address: a second run with another address moves the member to it.
+ */
 const handMember = Effect.fn("auth.handMember")(function* (input: {
   readonly accountId: string
   readonly databaseId: string
@@ -109,7 +112,7 @@ const handMember = Effect.fn("auth.handMember")(function* (input: {
     databaseId: input.databaseId,
     batch: [
       {
-        sql: `INSERT INTO "user"(id,name,email,emailVerified,createdAt,updatedAt) VALUES (?,?,?,1,strftime('%Y-%m-%dT%H:%M:%fZ','now'),strftime('%Y-%m-%dT%H:%M:%fZ','now')) ON CONFLICT(id) DO NOTHING`,
+        sql: `INSERT INTO "user"(id,name,email,emailVerified,createdAt,updatedAt) VALUES (?,?,?,1,strftime('%Y-%m-%dT%H:%M:%fZ','now'),strftime('%Y-%m-%dT%H:%M:%fZ','now')) ON CONFLICT(id) DO UPDATE SET email=excluded.email`,
         params: [userId, name, email]
       },
       {
@@ -126,7 +129,7 @@ const handMember = Effect.fn("auth.handMember")(function* (input: {
     try: () =>
       input.pool.query(
         `INSERT INTO "user"(id,name,email,"emailVerified","createdAt","updatedAt")
-        VALUES ($1,$2,$3,true,now(),now()) ON CONFLICT(id) DO NOTHING`,
+        VALUES ($1,$2,$3,true,now(),now()) ON CONFLICT(id) DO UPDATE SET email=excluded.email`,
         [userId, name, email]
       ),
     catch: () => failed(`PostgreSQL could not add the ${name}.`)
