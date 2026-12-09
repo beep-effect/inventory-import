@@ -9,11 +9,10 @@ import { assertDefined, assertFailure, assertSuccess } from "@effect/vitest/util
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 
-import { vi } from "vitest"
-
 import { CommandFailed } from "../src/Cli.errors.ts"
 import { authTrialDirectoryCommand } from "../src/commands/Auth/AuthTrialDirectory.command.ts"
 import { ranAgainst } from "./support/folder.ts"
+import { answering } from "./support/trialSite.ts"
 
 const host = "inventory-website-auth-integration.account.workers.dev"
 const env = {
@@ -43,30 +42,24 @@ const roster = (rows: ReadonlyArray<Row>) =>
   })
 
 /** The deployed site and D1 as the lifecycle expects them, with one answer replaceable by its step's index. */
-const hosted = (overrides: Readonly<Record<number, () => Response>> = {}) => {
-  const answers: ReadonlyArray<() => Response> = [
-    () => new Response(null, { status: 401 }),
-    () => Response.json({ id: "person" }, { status: 201 }),
-    () => Response.json({ id: "group" }, { status: 201 }),
-    () => roster([viewer, northline]),
-    () => Response.json({ id: "group", displayName: "Prairie viewers" }),
-    () => Response.json({ id: "group" }),
-    () => Response.json({ id: "group" }),
-    () => new Response(null, { status: 204 }),
-    () => Response.json({ id: "person", active: false }),
-    () => roster([removed, northline]),
-    () => Response.json({ id: "person", active: true }),
-    () => Response.json({ id: "person", active: true }),
-    () => new Response(null, { status: 204 }),
-    () => new Response(null, { status: 404 }),
-    () => roster([removed, northline])
-  ]
-  const fetch = vi.fn<typeof globalThis.fetch>()
-  A.forEach(answers, (answer, index) => {
-    fetch.mockResolvedValueOnce((overrides[index] ?? answer)())
-  })
-  return fetch
-}
+const answers: ReadonlyArray<() => Response> = [
+  () => new Response(null, { status: 401 }),
+  () => Response.json({ id: "person" }, { status: 201 }),
+  () => Response.json({ id: "group" }, { status: 201 }),
+  () => roster([viewer, northline]),
+  () => Response.json({ id: "group", displayName: "Prairie viewers" }),
+  () => Response.json({ id: "group" }),
+  () => Response.json({ id: "group" }),
+  () => new Response(null, { status: 204 }),
+  () => Response.json({ id: "person", active: false }),
+  () => roster([removed, northline]),
+  () => Response.json({ id: "person", active: true }),
+  () => Response.json({ id: "person", active: true }),
+  () => new Response(null, { status: 204 }),
+  () => new Response(null, { status: 404 }),
+  () => roster([removed, northline])
+]
+const hosted = (overrides: Readonly<Record<number, () => Response>> = {}) => answering({ answers, overrides })
 
 const exercise = (fetch: typeof globalThis.fetch) =>
   ranAgainst({ command: authTrialDirectoryCommand, words: ["trial-directory"], env: env, fetch })

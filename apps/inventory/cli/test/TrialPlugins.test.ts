@@ -10,8 +10,6 @@ import { assertFailure, assertSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 
-import { vi } from "vitest"
-
 import { organizationKeyConfigId } from "@inventory/access-host/OrganizationKeys"
 
 import { CommandFailed } from "../src/Cli.errors.ts"
@@ -20,6 +18,7 @@ import { authTrialOperatorsCommand } from "../src/commands/Auth/AuthTrialOperato
 import { authTrialReferenceCommand } from "../src/commands/Auth/AuthTrialReference.command.ts"
 import { authTrialTokensCommand } from "../src/commands/Auth/AuthTrialTokens.command.ts"
 import { ranAgainst } from "./support/folder.ts"
+import { answering, session } from "./support/trialSite.ts"
 
 const host = "inventory-website-auth-integration.account.workers.dev"
 const origin = `https://${host}`
@@ -27,31 +26,6 @@ const env = {
   AUTH_INTEGRATION_TURNSTILE_HOST: host,
   AUTH_INTEGRATION_REVIEWER_PASSWORD: "reviewer-password-for-tests",
   AUTH_INTEGRATION_OPERATOR_PASSWORD: "operator-password-for-tests"
-}
-
-/** A signed-in answer: the session cookie and, as Better Auth's last-login-method plugin sets it, the method used. */
-const session =
-  (token = "signed") =>
-  () =>
-    new Response("{}", {
-      status: 200,
-      headers: new Headers([
-        ["set-cookie", `__Secure-inventory.session_token=${token}; Path=/; HttpOnly; Secure`],
-        ["set-cookie", "inventory.last_login_method=email; Path=/"]
-      ])
-    })
-
-/** The deployed site answering in order, with one answer replaceable by its step's index. */
-const answering = (input: {
-  readonly answers: ReadonlyArray<() => Response>
-  readonly overrides?: Readonly<Record<number, () => Response>>
-}) => {
-  const fetch = vi.fn<typeof globalThis.fetch>()
-  const overrides = input.overrides ?? {}
-  A.forEach(input.answers, (answer, index) => {
-    fetch.mockResolvedValueOnce((overrides[index] ?? answer)())
-  })
-  return fetch
 }
 
 /** Each request's path and the session cookie it carried, after checking it came from the stage's own origin. */

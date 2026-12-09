@@ -15813,6 +15813,15 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "headerLineSentence is the grey line under the title, from the last TakenBack event only while the import stands taken back, else who imported it; tookBackSentence is the toast after a take-back, from the newest history event, with kept items and a nothing-left sentence. Different events, words and fallbacks."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:5e5198d275df9aa0d41e429ffb90f0ce5b5f88ee2232aa8da3a25c4596934439",
+      "review_key": "similar-code:review:v1:05ceab3c7d11ef0267f6a6741cf37923b75326c1406276d4c20272b7c44203ae",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "signIn builds the D1 Better Auth layer for the ordinary site (rate limit, reference page in development); trialSignIn builds the trial's PostgreSQL layer with SCIM handoff to D1, the directory session view, the challenge and the integration stage's plugin routes. Both compose the shared plugin set; their stores and handlers differ."
     }
   ]
 }

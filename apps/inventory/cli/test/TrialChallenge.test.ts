@@ -9,11 +9,10 @@ import { assertFailure, assertSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 
-import { vi } from "vitest"
-
 import { CommandFailed } from "../src/Cli.errors.ts"
 import { authTrialChallengeCommand } from "../src/commands/Auth/AuthTrialChallenge.command.ts"
 import { ranAgainst } from "./support/folder.ts"
+import { answering, session } from "./support/trialSite.ts"
 
 const host = "inventory-website-auth-integration.account.workers.dev"
 const exercise = (fetch: typeof globalThis.fetch) =>
@@ -24,29 +23,17 @@ const exercise = (fetch: typeof globalThis.fetch) =>
     fetch
   })
 
-const session = () =>
-  new Response("{}", {
-    status: 200,
-    headers: { "set-cookie": "__Secure-inventory.session_token=signed; Path=/; HttpOnly; Secure" }
-  })
-
 /** The deployed site as the check expects it, with one answer replaceable by its step's index. */
-const hosted = (overrides: Readonly<Record<number, () => Response>> = {}) => {
-  const answers: ReadonlyArray<() => Response> = [
-    ...A.replicate(() => Response.json({ code: "MISSING_RESPONSE", message: "Missing" }, { status: 400 }), 4),
-    () => Response.json({ code: "INVALID_EMAIL_OR_PASSWORD", message: "Invalid" }, { status: 401 }),
-    () => new Response(null, { status: 404 }),
-    () => new Response(null, { status: 404 }),
-    session,
-    () => Response.json({ code: "PASSWORD_COMPROMISED", message: "Compromised" }, { status: 400 }),
-    session
-  ]
-  const fetch = vi.fn<typeof globalThis.fetch>()
-  A.forEach(answers, (answer, index) => {
-    fetch.mockResolvedValueOnce((overrides[index] ?? answer)())
-  })
-  return fetch
-}
+const answers: ReadonlyArray<() => Response> = [
+  ...A.replicate(() => Response.json({ code: "MISSING_RESPONSE", message: "Missing" }, { status: 400 }), 4),
+  () => Response.json({ code: "INVALID_EMAIL_OR_PASSWORD", message: "Invalid" }, { status: 401 }),
+  () => new Response(null, { status: 404 }),
+  () => new Response(null, { status: 404 }),
+  session(),
+  () => Response.json({ code: "PASSWORD_COMPROMISED", message: "Compromised" }, { status: 400 }),
+  session()
+]
+const hosted = (overrides: Readonly<Record<number, () => Response>> = {}) => answering({ answers, overrides })
 
 it.effect(
   "checks the challenge, the closed routes and HIBP on the pinned origin",
@@ -61,7 +48,7 @@ it.effect(
       return [new URL(request.url).pathname, request.headers.get("x-captcha-response"), request.headers.get("cookie")]
     })
     const token = "XXXX.DUMMY.TOKEN.XXXX"
-    const cookie = "__Secure-inventory.session_token=signed"
+    const cookie = "__Secure-inventory.session_token=signed; inventory.last_login_method=email"
     expect(calls).toEqual([
       ["/api/auth/sign-in/email", null, null],
       ["/api/auth/sign-in/username", null, null],
