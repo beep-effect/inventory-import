@@ -77,8 +77,9 @@ Pull request 1b:
 
 Pull request 2:
 
-- [ ] `history/` holds trial 1's record (the driver, with tool calls counted per driver and harness), trial 2's
+- [x] `history/` holds trial 1's record (the driver, with tool calls counted per driver and harness), trial 2's
       (each MCP server under bunx) and trial 6's (every tool, and whether it asked for a `.map` file).
+      [Trial 1](history/trial-1-driver.md), [trial 2](history/trial-2-bunx.md), [trial 6](history/trial-6-source-maps.md#result).
 - [x] The `explorer` skill, walked on the own app from Claude Code, writes a state graph that
       `bun run beep map validate` accepts. [Accepted on December 8](history/2026-12-05-explorer-walk.md#map-validate-on-the-graph).
 - [ ] `@playwright/mcp` reads 0.0.86 in `.mcp.json`, `.codex/config.toml`, `.claude/agents/qa.md` and
@@ -110,8 +111,10 @@ Pull request 5:
       refused before it reaches the server, and the record list matches what the server logged.
 - [ ] `bun run beep map test --target <own-app target>` replays the flow the test skills wrote, with one worker and
       a trace.
-- [ ] `bun run beep map stack` on a saved capture of the own app names its stack with the evidence for each
+- [x] `bun run beep map stack` on a saved capture of the own app names its stack with the evidence for each
       finding, and sends no request but the one DNS query per apex.
+      [The own-app run](history/2026-12-08-own-app-stack.md#result): React 19.3.1, React DOM 19.3.1, Radix UI,
+      Cloudflare and HSTS, run with no network; the own app's one host has no apex.
 
 Pull request 6:
 

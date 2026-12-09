@@ -17,8 +17,8 @@ component. So, as the brief says, the target's component rules stay the only key
 second one. Whether a target's own build keeps its names is still learned in its first session; the report's
 `fibers` block says so for each run.
 
-The brief also asked for agent-browser's react tree. It was not run: agent-browser is not installed on this machine,
-and it would open a browser of its own outside the guard. That half waits on trial 1's driver choice (step 10).
+The brief also asked for agent-browser's react tree. It was not run: trial 1 chose the Playwright CLI as the driver,
+so agent-browser is not installed, and the brief keeps no second driver "in case". The probe's answer stands alone.
 
 ## What ran
 
@@ -141,20 +141,41 @@ stopped; ports 4173 and 4174 were free.
 
 ## Clips
 
-`bun run beep map clip` was run on a video made from three of `run-eCme6H`'s screenshots (the `button` at rest,
+First, on December 5, `bun run beep map clip` was run on a video made from three of `run-eCme6H`'s screenshots (the `button` at rest,
 hovered and focused, one second each, assembled with ffmpeg in the raw folder), not on a driver's recording:
 `--from 0.5 --to 2.5 --fps 4 --width 334` wrote `button-states-0_5s-2_5s.gif` beside the video, 8 frames at 334 by 36,
 and printed its path with a SHA-256 that `sha256sum` matched. The same command again was refused by ffmpeg ("already
 exists"), and a copy of the video outside the raw folder was refused before ffmpeg ran ("The video must be inside the
 target's raw folder").
 
+**A driver's recording, December 8.** During trial 6 (run `run-55kwku`, [its record](trial-6-source-maps.md)) the
+Playwright CLI 0.1.25, attached to the browser `bun run beep map capture --headless --driver-endpoint` opened on the
+local preview, filmed an interaction inside that browser: `video-start <raw>/clips-2026-12-08/handoff-and-theme.webm`,
+`video-show-actions`, `click` on "Use a handoff code", `click` on "Switch to dark theme", `hover` on "Sign in",
+`video-stop`. The video is 9.4 seconds of VP9 at 800 by 600. Read frame by frame at one a second: the Sign in card;
+the pointer on "Use a handoff code" under the callout "Click locator('aria-ref=f1e37')"; the field "Code from your
+signed-in browser" open below it; the page in the dark theme; "Sign in" in a lighter green under the pointer. The
+capture's refusals receipt was empty and the session was not stopped.
+
+`bun run beep map clip --target targets/inventory-preview.json --video <that video> --from 0.5 --to 3 --fps 6
+--width 480` wrote `handoff-and-theme-0_5s-3s.gif` beside it, 15 frames at 480 by 360, and printed a SHA-256
+(`6179ed3f6402baab6b0376136df5f0d57eaba0e58b3198d56cedb43df7569948`) that `sha256sum` matched. Its frames show the
+card, the pointer reaching the button with the callout, and the code field open. The video's SHA-256 is
+`6bba739e4e6c2764123668bceacc58f5715795510ab1925a4ac6ae5bd87153fe`. Both stay in the preview target's raw folder,
+outside every repository.
+
+**Design tokens stay from computed styles.** The brief takes dembrandt 0.44.0 only if it asks for no source map and
+works inside the browser `map capture` owns. Trial 6 found the first true and the second not wholly: connected over
+CDP its page went through the guard, but it fetches `robots.txt` from Node, outside the browser, on every run. So the
+tokens are the ones `map components` reads from computed styles, and dembrandt is left for public pages.
+
 ## Not checked
 
 - `map components` on the review, its tabs and dialog, and the Result screen: this branch's guard refuses the review's
   NDJSON read, so they were seen by eye in a plain browser, not shot.
 - The hover check in `map components` (a hovered shot that shows nothing of the hover) was written after the walk.
-- agent-browser's react tree.
-- A clip of a real interaction from a driver: that waits on trial 1's choice.
+- agent-browser's react tree: not run, since trial 1 chose the Playwright CLI.
+- A clip of a signed-in screen: the driver's recording was on the signed-out first screen.
 - `test/Components.test.ts` and the package's type-check ran once on this workstation (7 passed, no type error),
   before that night's rule against local test runs and before the hover check and its test case were added;
   `test/Clip.test.ts`, written after, has not run.

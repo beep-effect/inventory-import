@@ -89,6 +89,7 @@
       "policy": "catalog",
       "dependencies": [
         "@base-ui/react",
+        "@better-auth/api-key",
         "@better-auth/core",
         "@better-auth/drizzle-adapter",
         "@better-auth/i18n",

@@ -156,8 +156,8 @@ receipts stay in the workstation's external data folder.
    against 13).
 4. Tie-break, filming in the same browser: not reached.
 
-The rule is stated over both harnesses, and the Codex half is missing. On Claude Code alone the Playwright CLI leads.
-No winner is recorded until the Codex runs; PLAN row 10 stays open.
+The rule is stated over both harnesses. Benjamin dropped the Codex half on December 8, so the rule is read on Claude
+Code alone, where the Playwright CLI leads: it is the driver.
 
 ## Evidence
 
@@ -182,7 +182,7 @@ Under `~/data-home/app-map/trials/trial-1/`, outside every repository. SHA-256:
 
 ## Not checked
 
-- The Codex runs, both drivers.
+- The Codex runs, both drivers: dropped on December 8.
 - Filming (video) in the same browser, since the tie-break was not reached.
-- Whether either driver asks for a `.map` file on its own: trial 6.
+- Whether either driver asks for a `.map` file on its own: neither did in [trial 6](trial-6-source-maps.md).
 - Repeat runs: each row is one run, so the tool-call gap of 8 against 13 is one sample each.

@@ -26,17 +26,17 @@ authorized the browser and local server work required by this goal. Routine vali
 | 9 | Trial 4: the streaming fixture | 1b | 7 | done [trial 4](history/trial-4-streams.md#result) |
 | 10 | Trial 1: the driver | 2 | PR 1b merged | done [trial 1](history/trial-1-driver.md#result) |
 | 11 | Trial 2: the MCP servers under bunx | 2 | PR 1b merged | done [trial 2](history/trial-2-bunx.md) |
-| 12 | Trial 6: who asks for a source map, Firecrawl against a preview deploy among them | 2 | 10, 11 | todo |
+| 12 | Trial 6: who asks for a source map, Firecrawl against a preview deploy among them | 2 | 10, 11 | done [trial 6](history/trial-6-source-maps.md#result) |
 | 13 | The `explorer` skill and `map routes` | 2 | 10 | done [map validate](history/2026-12-05-explorer-walk.md#map-validate-on-the-graph) |
-| 14 | Firecrawl's MCP server pinned; the skill's public-site section | 2 | 12 | todo |
+| 14 | Firecrawl's MCP server pinned; the skill's public-site section | 2 | 12 | done [pinned](history/2026-12-08-firecrawl-pinned.md#step-14) |
 | 15 | Playwright MCP 0.0.86 in its four places | 2 | 11 | done [trial 2](history/trial-2-bunx.md) |
 | 16 | `map components`; trial 5 | 3 | PR 2 merged | doing [trial 5](history/trial-5-fibers.md#result) |
-| 17 | Clips; design tokens | 3 | 12, 16 | doing [clips](history/trial-5-fibers.md#clips) |
+| 17 | Clips; design tokens | 3 | 12, 16 | done [clips](history/trial-5-fibers.md#clips) |
 | 18 | The record fixture, as GraphQL and as REST | 4 | PR 1b merged | done [#1338](https://github.com/beep-effect/inventory-import/pull/1338) |
 | 19 | `map introspect` | 4 | 18 | done [#1338](https://github.com/beep-effect/inventory-import/pull/1338) |
 | 20 | `map operations` | 4 | 19 | done [#1338](https://github.com/beep-effect/inventory-import/pull/1338) |
 | 21 | `map shapes` and the printer to Effect v4 Schema | 4 | 18 | done |
-| 22 | `map stack` and the `stack-evidence` skill | 5 | PR 1b merged | doing |
+| 22 | `map stack` and the `stack-evidence` skill | 5 | PR 1b merged | done [own-app run](history/2026-12-08-own-app-stack.md#result) |
 | 23 | `map test` and `map record`; the planner, generator and healer ported into skills | 5 | PR 2 merged | todo |
 | 24 | Trial 7: the attack on the guard | 5 | 18, 23 | todo [review decision](history/2026-12-05-trial-7-review.md) |
 | 25 | Trial 8: the store's layout | 6 | 13, 16, 20, 21 | done [trial 8](history/trial-8-store-layout.md#result) |
