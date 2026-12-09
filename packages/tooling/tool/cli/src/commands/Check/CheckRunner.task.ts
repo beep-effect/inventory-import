@@ -569,7 +569,8 @@ export const checkRunIn = Effect.fn("Check.run")(function* (
           path: command.value,
           message: `${command.value} ended without an exit code, stopped by a signal: ${cause.message}`
         })
-      )
+      ),
+      Effect.tapError(() => noteTurbo({ command: command.value, args, placed, fresh: O.none(), stopped: true }))
     )
   }).pipe(Effect.onInterrupt(() => noteTurbo({ command: command.value, args, placed, fresh: O.none(), stopped: true })))
   const after = yield* checkRuns().pipe(

@@ -306,6 +306,6 @@ export const localLines = (input: {
     "",
     `Judged: ${apartText(totals.judged)}; not reached: ${minutesCell(totals.irrelevantMinutes)} min, ${percentCell(totals.share)} (no line is set). Whole tree: ${minutesCell(totals.wholeTree)} min.`,
     `Apart, not judged: paths not all kept ${apartText(totals.notAllKept)}; paths not recorded ${apartText(totals.notRecorded)} (written before records kept paths, or ended before reading them); runs of the whole tree recorded before they kept the branch's paths ${apartText(totals.wholeTreeRuns)}.`,
-    `Turbo times not found: ${groupedCount(totals.timesNotFound)} runs, their task time a floor (the worktree or its summaries removed, or a push's step run in a clone since removed); ${groupedCount(totals.stoppedUntimed)} of them stopped while turbo ran, with no summary kept. Pushes: ${groupedCount(totals.pushes)}, their turbo runs counted in their steps. Not ended: ${groupedCount(totals.notEnded)}.`
+    `Turbo times not found: ${groupedCount(totals.timesNotFound)} runs, their task time a floor (the worktree or its summaries removed, or a push's step run in a clone since removed); ${groupedCount(totals.stoppedUntimed)} of them stopped while turbo ran, with incomplete summaries. Pushes: ${groupedCount(totals.pushes)}, their turbo runs counted in their steps. Not ended: ${groupedCount(totals.notEnded)}.`
   ]
 }

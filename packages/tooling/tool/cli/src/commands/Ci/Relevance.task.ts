@@ -103,6 +103,8 @@ const localRelevance = Effect.fnUntraced(function* (
   const finished = A.filter(ended, ownWork)
   // A push's step takes its push's paths; the push is looked for among every run, as it may start before the window.
   const pushes = A.filter(all, HistoryRun.guards.Finished)
+  // Resolve summary ownership across all finished workstation runs before window filtering.
+  const allOwnFinished = A.filter(pushes, (run) => !run.started.ci && ownWork(run))
   const coveredOf = (id: string): CheckRecordLine.Ended["covered"] =>
     pipe(
       A.findFirst(pushes, (run) => run.started.id === id),
@@ -116,7 +118,7 @@ const localRelevance = Effect.fnUntraced(function* (
   )
   const listed = yield* Effect.forEach(worktrees, timesService.summaries, { concurrency: 1 })
   const kept = A.flatten(listed)
-  const byRun = summariesByRun({ runs: finished, kept })
+  const byRun = summariesByRun({ runs: allOwnFinished, kept })
   const runs = yield* Effect.forEach(
     finished,
     Effect.fnUntraced(function* (run: HistoryRun.Finished): Effect.fn.Return<LocalRunRelevance, never, RelevanceTimes> {
