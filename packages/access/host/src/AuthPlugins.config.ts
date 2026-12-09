@@ -22,8 +22,10 @@ import type { AuthPluginDeclaration } from "./AuthComposition.config.ts"
 import { signInCodes } from "./AuthOptions.config.ts"
 import { authenticator } from "./Authenticator.config.ts"
 import { browserHandoff } from "./BrowserHandoff.config.ts"
+import { keyRuleDeclaration } from "./KeyRules.config.ts"
 import { mcpIssuer, oauthAndMcp } from "./McpIssuer.config.ts"
 import { accountOperators } from "./Operators.config.ts"
+import { organizationKeys } from "./OrganizationKeys.config.ts"
 import { stagePasskeys } from "./Passkey.config.ts"
 import { memberUsernames } from "./Username.config.ts"
 import { browserAccounts } from "./internal/browserAccounts.ts"
@@ -55,6 +57,8 @@ export const authPlugins = (input: {
   readonly oneTap?: O.Option<AuthPluginDeclaration>
 }): ReadonlyArray<AuthPluginDeclaration> => [
   oauthAndMcp(O.fromUndefinedOr(input.issuer).pipe(mcpIssuer)),
+  organizationKeys,
+  keyRuleDeclaration,
   ...O.toArray(input.challenge),
   authenticator,
   accountOperators({ operators: O.fromUndefinedOr(input.operators).pipe(O.toArray, A.flatten) }),
