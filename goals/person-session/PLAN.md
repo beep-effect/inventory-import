@@ -27,6 +27,10 @@ session, read them again first.
 **To do.** Benjamin runs it: one operations person with a spreadsheet they really use, on `bun run dev` on his
 machine, him beside them. The record goes below this line.
 
+**Blocker.** After the customer map's signed-in walk
+([decision](decisions/2026-12-09-the-operations-session-follows-the-sutton-walk.md)). The goal stays parked until
+that walk is recorded.
+
 ## 2. What it found
 
 **To do.** One line per problem in the record, each "a fix" (its pull request) or "a question for Benjamin" (put by

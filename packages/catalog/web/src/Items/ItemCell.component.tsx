@@ -220,6 +220,22 @@ const dayOrNotSet = (day: O.Option<DateTime.Utc>) =>
     onSome: (day) => <span className="tabular-nums">{DateTime.formatIsoDateUtc(day)}</span>
   })
 /**
+ * The inventory row supplying the aisle label cell.
+ *
+ * @category models
+ */
+export type ItemCellAisleLabelProps = ItemCellRow
+/**
+ * Show where on the floor the item is kept, or mark it as unset.
+ *
+ * @category constructors
+ */
+export const ItemCellAisleLabel = ({ row }: ItemCellAisleLabelProps) =>
+  O.match(row.original.aisleLabel, {
+    onNone: () => <NotSet />,
+    onSome: (label) => <span className="truncate">{label}</span>
+  })
+/**
  * The inventory row supplying the first receipt date cell.
  *
  * @category models
