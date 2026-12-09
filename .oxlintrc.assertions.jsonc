@@ -75,11 +75,7 @@
         "packages/foundation/ui-system/ui/src/components/data-table/data-table-toolbar.tsx",
         "packages/foundation/ui-system/ui/src/components/data-table/data-table.tsx",
         "packages/foundation/ui-system/ui/src/components/data-table/data-table-utils.ts",
-        "packages/foundation/ui-system/ui/src/components/faceted.tsx",
-        "packages/foundation/ui-system/ui/src/components/input-group.tsx",
         "packages/foundation/ui-system/ui/src/components/sidebar.tsx",
-        "packages/foundation/ui-system/ui/src/components/sortable.tsx",
-        "packages/foundation/ui-system/ui/src/components/stepper.tsx",
         "packages/foundation/ui-system/ui/src/components/sticky-table.tsx",
         "packages/foundation/ui-system/ui/src/hooks/use-data-table.ts"
       ],
