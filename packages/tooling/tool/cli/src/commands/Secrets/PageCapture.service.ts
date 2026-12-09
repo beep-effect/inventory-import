@@ -120,9 +120,7 @@ export const concealInPage = `(selector, value) => {
 const PageAnswer = S.Union([
   S.Struct({
     kind: S.tag("One"),
-    value: S.RedactedFromValue(
-      S.String.check(S.isPattern(/^[^\u0000-\u001f\u007f]+$/u), S.isMinLength(5), S.isMaxLength(4096))
-    )
+    value: S.RedactedFromValue(S.String.check(S.isPattern(/^\P{Cc}+$/u), S.isMinLength(5), S.isMaxLength(4096)))
   }),
   S.Struct({ kind: S.tag("None") }),
   S.Struct({ kind: S.tag("Many") }),

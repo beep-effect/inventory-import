@@ -10,14 +10,13 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
-import * as Str from "effect/String"
 
 import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
-import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 
 import { TooManyRequests } from "@inventory/kernel/AccessError"
 
+import worker from "../../cloudflare.config.ts"
 import { openApiPath } from "../../src/api/v1/Api.contract.ts"
 import type { AddressLimitShape } from "../../src/server/AddressLimit.service.ts"
 import {
@@ -27,17 +26,9 @@ import {
   addressWindow,
   counted
 } from "../../src/server/AddressLimit.service.ts"
-import wrangler from "../../wrangler.jsonc?raw"
 import { TestFetch, inMemoryAppLimited, noNetwork, send, testSettings } from "./support/app.ts"
 import { dana } from "./support/members.ts"
 import { viewRequest } from "./support/view.ts"
-
-/** The rate-limit bindings wrangler.jsonc declares, as this test reads them. */
-const WranglerLimits = S.fromJsonString(
-  S.Struct({
-    ratelimits: S.Array(S.Struct({ simple: S.Struct({ limit: S.Int, period: S.Int }) }))
-  })
-).pipe(withStatics((schema) => ({ decodeEffect: S.decodeEffect(schema) })))
 
 // The coarse limit in front of sign-in, sign-up and the model's endpoints, through the
 // Worker's own fetch on in-memory storage. The counter here is a stand-in that lets two requests of a key through
@@ -113,16 +104,12 @@ describe("which requests count", () => {
     expect(A.filter(others, (path) => counted({ method: "POST", path }))).toEqual([])
   })
 
-  it.effect(
-    "the numbers the binding is declared with",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      // wrangler.jsonc is JSON with whole-line comments: those lines are dropped before it is read.
-      const declared = yield* WranglerLimits.decodeEffect(Str.replace(/^\s*\/\/.*$/gm, "")(wrangler))
-      expect(A.map(declared.ratelimits, (binding) => binding.simple)).toEqual([
-        { limit: addressLimit, period: Duration.toSeconds(addressWindow) }
-      ])
+  it("the numbers the binding is declared with", () => {
+    expect(worker.worker.env.ABUSE_LIMIT.simple).toEqual({
+      limit: addressLimit,
+      period: Duration.toSeconds(addressWindow)
     })
-  )
+  })
 })
 
 layer(App)("the limit through the Worker's own fetch", (it) => {

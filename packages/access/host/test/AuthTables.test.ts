@@ -125,6 +125,7 @@ layer(NodeFileSystem.layer)("each table file", (it) => {
       expect(A.map(files, ({ file }) => file)).toEqual([
         "Account.table.ts",
         "Activity.table.ts",
+        "Apikey.table.ts",
         "Invitation.table.ts",
         "Jwks.table.ts",
         "Member.table.ts",

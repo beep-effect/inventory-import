@@ -35,7 +35,7 @@
     "@noble/hashes": "catalog:",
     "@playwright/test": "1.65.2",
     "effect": "catalog:",
-    "graphql": "16.11.0",
+    "graphql": "17.1.0",
     "har-to-openapi": "3.0.1",
     "oxc-parser": "0.161.0",
     "playwright-core": "catalog:",

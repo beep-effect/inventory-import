@@ -1117,6 +1117,7 @@ layer(providers, { excludeTestServices: true })("the pinned Cloudflare storage p
         deletions: {},
         actionDeletions: {},
         cycleMembers: empty.cycleMembers,
+        cycles: empty.cycles,
         output: undefined
       } satisfies Plan.Plan
       const peerGet = `GET ${scriptPath}/${peerName}/settings`

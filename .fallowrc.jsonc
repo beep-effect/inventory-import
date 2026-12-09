@@ -25,6 +25,8 @@
     "traits.ts",
     // `lint:fix` hands this to oxfmt by path (`-c`) for the scratchpad's files.
     "oxfmt.scratchpad.config.ts",
+    // The app's cloudflare.config.ts names the Worker's entry by path, which fallow's Wrangler plugin does not read.
+    "apps/inventory/src/server/worker.main.ts",
     // Wrangler loads these four files by path only for the isolated-staging rehearsal.
     "apps/model/src/internal/rehearsalSource.ts",
     "apps/model/src/internal/rehearsalDestination.ts",
