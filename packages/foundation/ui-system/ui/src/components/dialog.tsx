@@ -48,8 +48,9 @@ function DialogContent({
   children,
   showCloseButton = true,
   ...props
-}: Omit<React.ComponentProps<typeof DialogContentPart>, "className"> & {
+}: Omit<React.ComponentProps<typeof DialogContentPart>, "className" | "children"> & {
   readonly className?: string
+  readonly children?: React.ReactNode
   readonly showCloseButton?: boolean
 }) {
   return (

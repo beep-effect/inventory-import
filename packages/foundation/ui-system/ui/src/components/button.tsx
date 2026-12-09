@@ -49,16 +49,18 @@ const buttonVariants = cva(
   }
 )
 
-type ButtonProps = Omit<React.ComponentProps<typeof ButtonPart>, "className"> &
+type ButtonProps = Omit<React.ComponentProps<typeof ButtonPart>, "className" | "disabled"> &
   VariantProps<typeof buttonVariants> & {
     readonly className?: string
+    readonly disabled?: boolean | undefined
   }
 
 // ui-sdk's Button: a native `button`, or the element `render` gives (a link), that stays pending while a returned
 // Promise runs. `data-slot="button"` is the part's own; `data-variant` and `data-size` are ours.
-function Button({ className, variant = "default", size = "default", ...props }: ButtonProps) {
+function Button({ className, variant = "default", size = "default", disabled = false, ...props }: ButtonProps) {
   return (
     <ButtonPart
+      disabled={disabled}
       data-variant={variant}
       data-size={size}
       className={cn(buttonVariants({ variant, size, className }))}
