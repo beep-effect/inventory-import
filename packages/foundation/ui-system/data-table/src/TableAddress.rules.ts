@@ -308,24 +308,24 @@ const listStart: ListRead = { items: Chunk.empty(), item: "", quoted: false, was
 const itemOf = (at: ListRead): Chunk.Chunk<string> =>
   Chunk.fromIterable(at.wasQuoted ? [at.item] : O.toArray(readTrimmed(at.item)))
 
+// A quote read: inside a quoted item, a quote followed by another is one quote of the item (the second is skipped);
+// any other quote opens or closes the quoted item.
+const quoteRead = (at: ListRead, nextIsQuote: boolean): ListRead =>
+  at.quoted && nextIsQuote ? { ...at, item: `${at.item}"`, skip: true } : { ...at, quoted: !at.quoted, wasQuoted: true }
+
+// One character of a list read: the second of two quotes is skipped, a quote is read as `quoteRead` says, a comma
+// outside quotes ends the item, and any other character is part of it.
+const unitRead = (units: ReadonlyArray<string>) => (at: ListRead, unit: string, index: number): ListRead => {
+  if (at.skip) return { ...at, skip: false }
+  if (unit === '"') return quoteRead(at, units[index + 1] === '"')
+  if (unit === "," && !at.quoted)
+    return { ...at, items: Chunk.appendAll(at.items, itemOf(at)), item: "", wasQuoted: false }
+  return { ...at, item: `${at.item}${unit}` }
+}
+
 const readList = (text: string): ReadonlyArray<string> => {
   const units = Str.split(text, "")
-  const end = A.reduce(units, listStart, (at: ListRead, unit, index): ListRead =>
-    at.skip
-      ? { ...at, skip: false }
-      : unit === '"'
-        ? at.quoted && units[index + 1] === '"'
-          ? { ...at, item: `${at.item}"`, skip: true }
-          : { ...at, quoted: !at.quoted, wasQuoted: true }
-        : unit === "," && !at.quoted
-          ? {
-              ...at,
-              items: Chunk.appendAll(at.items, itemOf(at)),
-              item: "",
-              wasQuoted: false
-            }
-          : { ...at, item: `${at.item}${unit}` }
-  )
+  const end = A.reduce(units, listStart, unitRead(units))
   return Str.isEmpty(text) ? [] : end.items.pipe(Chunk.appendAll(itemOf(end)), Chunk.toReadonlyArray)
 }
 
