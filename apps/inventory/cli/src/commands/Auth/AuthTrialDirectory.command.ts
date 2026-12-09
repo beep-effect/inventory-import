@@ -67,48 +67,70 @@ const Json = S.fromJsonString(S.Unknown)
 
 type Method = "GET" | "POST" | "PATCH" | "DELETE"
 
-const lifecycle = Effect.gen(function* () {
+type Scim = (input: {
+  readonly method: Method
+  readonly path: string
+  readonly status: number
+  readonly body: O.Option<unknown>
+  readonly credential?: string
+  readonly what: string
+}) => Effect.Effect<HttpClientResponse.HttpClientResponse, CommandFailed, HttpClient.HttpClient>
+
+type Held = { readonly prairie: Membership; readonly northline: Membership }
+
+type Trial = {
+  readonly scim: Scim
+  readonly roster: Effect.Effect<Held, CommandFailed, CfCredentials | HttpClient.HttpClient>
+}
+
+const prairieViewer = ({ prairie }: Held) =>
+  prairie.role === "viewer" && prairie.userId === "usr_dana" && prairie.removedAt === null
+const prairieRemoved = ({ prairie }: Held) => prairie.userId === null && prairie.removedAt !== null
+const northlineKept = ({ northline }: Held) => northline.userId === "usr_dana" && northline.removedAt === null
+
+/** Succeed when the observation holds, otherwise stop with what was expected. */
+const holds = (input: { readonly ok: boolean; readonly message: string }) =>
+  input.ok ? Effect.void : Effect.fail(failed(input.message))
+
+const decoded = <A>(input: {
+  readonly response: HttpClientResponse.HttpClientResponse
+  readonly schema: S.Codec<A>
+  readonly what: string
+}) =>
+  HttpClientResponse.schemaBodyJson(input.schema)(input.response).pipe(
+    Effect.mapError(() => failed(`${input.what} returned an unexpected body.`))
+  )
+
+/** The deployed site's SCIM routes and Dana's two memberships on its D1 roster, from the run's settings. */
+const trial = Effect.gen(function* () {
   const host = yield* Config.schema(trialHost, "AUTH_INTEGRATION_TURNSTILE_HOST")
   const token = yield* Config.Redacted("AUTH_INTEGRATION_SCIM_TOKEN")
   const accountId = yield* Config.NonEmptyString("CLOUDFLARE_ACCOUNT_ID")
   const databaseId = yield* Config.NonEmptyString("AUTH_INTEGRATION_ROSTER_ID")
   const site = `https://${host}`
-
-  const scim = (input: {
-    readonly method: Method
-    readonly path: string
-    readonly status: number
-    readonly body: O.Option<unknown>
-    readonly credential?: string
-    readonly what: string
-  }) =>
-    Effect.gen(function* () {
-      const request = HttpClientRequest.make(input.method)(`${site}/api/auth/scim/v2/${input.path}`, {
-        headers: {
-          authorization: `Bearer ${input.credential ?? Redacted.value(token)}`,
-          accept: "application/scim+json"
-        }
-      })
-      const body = yield* O.map(input.body, S.encodeEffect(Json)).pipe(Effect.transposeOption)
-      const sent = O.match(body, {
-        onNone: () => request,
-        onSome: (text) => HttpClientRequest.bodyText(request, text, "application/scim+json")
-      })
-      return yield* HttpClient.execute(sent).pipe(
-        Effect.flatMap(HttpClientResponse.filterStatus((status) => status === input.status)),
-        Effect.timeout("30 seconds")
-      )
-    }).pipe(Effect.mapError(() => failed(`${input.what} did not return HTTP ${input.status}.`)))
-
-  const decoded = <A>(input: {
-    readonly response: HttpClientResponse.HttpClientResponse
-    readonly schema: S.Codec<A>
-    readonly what: string
-  }) =>
-    HttpClientResponse.schemaBodyJson(input.schema)(input.response).pipe(
-      Effect.mapError(() => failed(`${input.what} returned an unexpected body.`))
+  const scim: Scim = Effect.fn("TrialDirectory.scim")(function* (input): Effect.fn.Return<
+    HttpClientResponse.HttpClientResponse,
+    CommandFailed,
+    HttpClient.HttpClient
+  > {
+    const refused = () => failed(`${input.what} did not return HTTP ${input.status}.`)
+    const request = HttpClientRequest.make(input.method)(`${site}/api/auth/scim/v2/${input.path}`, {
+      headers: {
+        authorization: `Bearer ${input.credential ?? Redacted.value(token)}`,
+        accept: "application/scim+json"
+      }
+    })
+    const body = yield* O.map(input.body, S.encodeEffect(Json)).pipe(Effect.transposeOption, Effect.mapError(refused))
+    const sent = O.match(body, {
+      onNone: () => request,
+      onSome: (text) => HttpClientRequest.bodyText(request, text, "application/scim+json")
+    })
+    return yield* HttpClient.execute(sent).pipe(
+      Effect.flatMap(HttpClientResponse.filterStatus((status) => status === input.status)),
+      Effect.timeout("30 seconds"),
+      Effect.mapError(refused)
     )
-
+  })
   const roster = D1.queryDatabase({
     accountId,
     databaseId,
@@ -118,23 +140,25 @@ const lifecycle = Effect.gen(function* () {
     Effect.map((answer) => answer.result[0]?.results ?? []),
     Effect.flatMap(S.decodeUnknownEffect(Memberships)),
     Effect.mapError(() => failed("Could not read Dana's memberships from the deployed D1 roster.")),
-    Effect.flatMap((rows) => {
-      const held = O.all({
-        prairie: A.findFirst(rows, (row) => row.id === "mem_dana"),
-        northline: A.findFirst(rows, (row) => row.id === "mem_dana_northline")
-      })
-      return Effect.fromOption(held).pipe(
+    Effect.flatMap((rows) =>
+      Effect.fromOption(
+        O.all({
+          prairie: A.findFirst(rows, (row) => row.id === "mem_dana"),
+          northline: A.findFirst(rows, (row) => row.id === "mem_dana_northline")
+        })
+      ).pipe(
         Effect.mapError(() => failed("The deployed roster has no prepared Prairie and Northline memberships for Dana."))
       )
-    })
+    )
   )
+  const made: Trial = { scim, roster }
+  return made
+})
 
-  const northlineKept = (northline: Membership) =>
-    northline.userId === "usr_dana" && northline.removedAt === null
-      ? Effect.void
-      : Effect.fail(failed("Dana's Northline membership changed with the Prairie directory."))
-
-  // A credential of no configured directory.
+/** Refuse a foreign credential, then create the linked person. */
+const enrol = Effect.fn("TrialDirectory.enrol")(function* ({
+  scim
+}: Trial): Effect.fn.Return<string, CommandFailed, HttpClient.HttpClient> {
   yield* scim({
     method: "GET",
     path: "Users",
@@ -144,7 +168,7 @@ const lifecycle = Effect.gen(function* () {
     what: "A request with another directory's credential"
   })
   yield* Console.log("A credential of no configured directory was refused (HTTP 401).")
-
+  const what = "Creating the linked directory person"
   const person = yield* scim({
     method: "POST",
     path: "Users",
@@ -155,13 +179,19 @@ const lifecycle = Effect.gen(function* () {
       userName: "directory-user@example.test",
       emails: [{ value: "directory-user@example.test", primary: true }]
     }),
-    what: "Creating the linked directory person"
-  }).pipe(
-    Effect.flatMap((response) => decoded({ response, schema: Resource, what: "Creating the linked directory person" }))
-  )
-  const userPath = `Users/${person.id}`
+    what
+  }).pipe(Effect.flatMap((response) => decoded({ response, schema: Resource, what })))
   yield* Console.log("Created the linked directory person (HTTP 201).")
+  return person.id
+})
 
+/** Grant through a group, rename it, move the member out and back, then delete it. */
+const groups = Effect.fn("TrialDirectory.groups")(function* (input: {
+  readonly trial: Trial
+  readonly person: string
+}): Effect.fn.Return<void, CommandFailed, CfCredentials | HttpClient.HttpClient> {
+  const { scim, roster } = input.trial
+  const created = "Creating the viewers group"
   const group = yield* scim({
     method: "POST",
     path: "Groups",
@@ -170,16 +200,15 @@ const lifecycle = Effect.gen(function* () {
       schemas: [coreGroup],
       externalId: "inventory-viewers",
       displayName: "Inventory viewers",
-      members: [{ value: person.id }]
+      members: [{ value: input.person }]
     }),
-    what: "Creating the viewers group"
-  }).pipe(Effect.flatMap((response) => decoded({ response, schema: Resource, what: "Creating the viewers group" })))
+    what: created
+  }).pipe(Effect.flatMap((response) => decoded({ response, schema: Resource, what: created })))
   const groupPath = `Groups/${group.id}`
   const granted = yield* roster
-  if (granted.prairie.role !== "viewer" || granted.prairie.userId !== "usr_dana" || granted.prairie.removedAt !== null)
-    return yield* failed("The viewers group did not make Dana a Prairie viewer in D1.")
+  yield* holds({ ok: prairieViewer(granted), message: "The viewers group did not make Dana a Prairie viewer in D1." })
   yield* Console.log("Created the viewers group (HTTP 201); D1 holds Dana as a Prairie viewer.")
-
+  const renaming = "Renaming the group"
   const renamed = yield* scim({
     method: "PATCH",
     path: groupPath,
@@ -188,25 +217,41 @@ const lifecycle = Effect.gen(function* () {
       schemas: [patchOp],
       Operations: [{ op: "replace", path: "displayName", value: "Prairie viewers" }]
     }),
-    what: "Renaming the group"
-  }).pipe(Effect.flatMap((response) => decoded({ response, schema: NamedGroup, what: "Renaming the group" })))
-  if (renamed.displayName !== "Prairie viewers") return yield* failed("The group did not take its new name.")
+    what: renaming
+  }).pipe(Effect.flatMap((response) => decoded({ response, schema: NamedGroup, what: renaming })))
+  yield* holds({ ok: renamed.displayName === "Prairie viewers", message: "The group did not take its new name." })
   yield* Console.log("Renamed the group (HTTP 200).")
-
   for (const op of ["remove", "add"] as const) {
     yield* scim({
       method: "PATCH",
       path: groupPath,
       status: 200,
-      body: O.some({ schemas: [patchOp], Operations: [{ op, path: "members", value: [{ value: person.id }] }] }),
+      body: O.some({ schemas: [patchOp], Operations: [{ op, path: "members", value: [{ value: input.person }] }] }),
       what: `The group member ${op}`
     })
     yield* Console.log(`The group member ${op} was accepted (HTTP 200).`)
   }
-
   yield* scim({ method: "DELETE", path: groupPath, status: 204, body: O.none(), what: "Deleting the group" })
   yield* Console.log("Deleted the group (HTTP 204).")
+})
 
+/** Read the roster and require Prairie removed and Northline kept. */
+const removedFromPrairie = Effect.fn("TrialDirectory.removedFromPrairie")(function* (input: {
+  readonly trial: Trial
+  readonly message: string
+}): Effect.fn.Return<void, CommandFailed, CfCredentials | HttpClient.HttpClient> {
+  const held = yield* input.trial.roster
+  yield* holds({ ok: prairieRemoved(held), message: input.message })
+  yield* holds({ ok: northlineKept(held), message: "Dana's Northline membership changed with the Prairie directory." })
+})
+
+/** Deactivate, reactivate and delete the person, reading the roster after each change that moves it. */
+const lifetime = Effect.fn("TrialDirectory.lifetime")(function* (input: {
+  readonly trial: Trial
+  readonly person: string
+}): Effect.fn.Return<void, CommandFailed, CfCredentials | HttpClient.HttpClient> {
+  const { scim } = input.trial
+  const userPath = `Users/${input.person}`
   const active = (value: boolean) =>
     scim({
       method: "PATCH",
@@ -215,32 +260,30 @@ const lifecycle = Effect.gen(function* () {
       body: O.some({ schemas: [patchOp], Operations: [{ op: "replace", path: "active", value }] }),
       what: value ? "Reactivating the person" : "Deactivating the person"
     })
-
   yield* active(false)
-  const deactivated = yield* roster
-  if (deactivated.prairie.userId !== null || deactivated.prairie.removedAt === null)
-    return yield* failed("Deactivation did not remove Dana's Prairie membership in D1.")
-  yield* northlineKept(deactivated.northline)
+  yield* removedFromPrairie({
+    trial: input.trial,
+    message: "Deactivation did not remove Dana's Prairie membership in D1."
+  })
   yield* Console.log("Deactivated the person (HTTP 200); D1 removed Prairie and kept Northline.")
-
   yield* active(true)
-  const reactivated = yield* scim({
-    method: "GET",
-    path: userPath,
-    status: 200,
-    body: O.none(),
-    what: "Reading the reactivated person"
-  }).pipe(Effect.flatMap((response) => decoded({ response, schema: Person, what: "Reading the reactivated person" })))
-  if (!reactivated.active) return yield* failed("The directory still reads the person as inactive.")
+  const reading = "Reading the reactivated person"
+  const reactivated = yield* scim({ method: "GET", path: userPath, status: 200, body: O.none(), what: reading }).pipe(
+    Effect.flatMap((response) => decoded({ response, schema: Person, what: reading }))
+  )
+  yield* holds({ ok: reactivated.active, message: "The directory still reads the person as inactive." })
   yield* Console.log("Reactivated the person (HTTP 200); the directory reads them as active.")
-
   yield* scim({ method: "DELETE", path: userPath, status: 204, body: O.none(), what: "Deleting the person" })
   yield* scim({ method: "GET", path: userPath, status: 404, body: O.none(), what: "Reading the deleted person" })
-  const deleted = yield* roster
-  if (deleted.prairie.userId !== null || deleted.prairie.removedAt === null)
-    return yield* failed("Deletion left Dana a Prairie member in D1.")
-  yield* northlineKept(deleted.northline)
+  yield* removedFromPrairie({ trial: input.trial, message: "Deletion left Dana a Prairie member in D1." })
   yield* Console.log("Deleted the person (HTTP 204, then 404); D1 holds Prairie removed and Northline kept.")
+})
+
+const lifecycle = Effect.gen(function* () {
+  const made = yield* trial
+  const person = yield* enrol(made)
+  yield* groups({ trial: made, person })
+  yield* lifetime({ trial: made, person })
 }).pipe(Effect.provideService(FetchHttpClient.RequestInit, { redirect: "manual" }))
 
 const run: Effect.Effect<void, CommandFailed | Config.ConfigError, CfCredentials | HttpClient.HttpClient> = lifecycle
