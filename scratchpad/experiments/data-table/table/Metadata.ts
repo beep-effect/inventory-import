@@ -15,6 +15,7 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SchemaAST from "effect/SchemaAST"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import type { SharedValueKind } from "../core/DataType/DataType.values.ts"
 import { ObjectTypeApiName, PropertyApiName } from "../core/Identifier/Identifier.model.ts"
@@ -455,10 +456,11 @@ export class Metadata<Row> {
         )
       )
       return Metadata.fromProperties<Row & RowOf<Properties>>({
-        objectType: ObjectType.make({
-          ...metadata.objectType,
-          properties: { ...metadata.objectType.properties, ...added }
-        }),
+        objectType: ObjectType.make(
+          Struct.assign(metadata.objectType, {
+            properties: { ...metadata.objectType.properties, ...added }
+          })
+        ),
         valueTypes: metadata.valueTypes,
         derived: A.appendAll(metadata.derived, derived.entries),
         held: {

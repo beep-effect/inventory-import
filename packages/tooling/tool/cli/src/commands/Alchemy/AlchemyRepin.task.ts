@@ -40,6 +40,7 @@ import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import type * as Digest from "effect/crypto/Digest"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
@@ -218,7 +219,7 @@ const fetchPin = Effect.fn("AlchemyRepin.fetchPin")(function* ({
       const body = encoder.encode(edit.raw)
       const rewritten = A.map(entry.members, (member) =>
         member.name === "package/package.json"
-          ? TarMember.make({ ...member, size: body.length, content: O.some(body) })
+          ? TarMember.make(Struct.assign(member, { size: body.length, content: O.some(body) }))
           : member
       )
       const raw = edit.rewritten === 0 ? new Uint8Array(0) : tarArchive(rewritten)

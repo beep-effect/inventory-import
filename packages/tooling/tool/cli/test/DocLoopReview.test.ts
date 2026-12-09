@@ -13,6 +13,7 @@ import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import type { RepoError } from "../src/Cli.errors.ts"
@@ -88,7 +89,7 @@ describe("documentation loop findings", () => {
   it.effect(
     "refuses instructions outside the proposed excerpt",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const unrelated = { ...finding, suggestion: "Remove the whole Gotchas section." }
+      const unrelated = Struct.assign(finding, { suggestion: "Remove the whole Gotchas section." })
       const result = yield* Effect.result(validateDocFindings({ targets: [block], payload: { findings: [unrelated] } }))
       assertFailure(
         Result.mapError(result, (error) =>
@@ -102,9 +103,9 @@ describe("documentation loop findings", () => {
   it.effect(
     "refuses marked hazards, Gotchas, and proposals spanning a warning",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const warning = { ...finding, evidence: "A fractional quantity in Each is refused." }
-      const removeBlock = { ...finding, evidence: block.text }
-      const removeHazard = { ...finding, targetId: hazard.id, evidence: hazard.text }
+      const warning = Struct.assign(finding, { evidence: "A fractional quantity in Each is refused." })
+      const removeBlock = Struct.assign(finding, { evidence: block.text })
+      const removeHazard = Struct.assign(finding, { targetId: hazard.id, evidence: hazard.text })
       const results = yield* Effect.forEach(
         [warning, removeBlock, removeHazard],
         (proposal) =>
@@ -166,10 +167,10 @@ describe("documentation loop findings", () => {
   it.effect(
     "refuses invented, missing, repeated, and overlapping evidence",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const unknown = { ...finding, targetId: "invented" }
-      const missing = { ...finding, evidence: "changed without rounding" }
-      const overlapping = { ...finding, id: "overlap", evidence: "Rounds the quantity" }
-      const repeated = { ...finding, id: "repeated", evidence: "quantity" }
+      const unknown = Struct.assign(finding, { targetId: "invented" })
+      const missing = Struct.assign(finding, { evidence: "changed without rounding" })
+      const overlapping = Struct.assign(finding, { id: "overlap", evidence: "Rounds the quantity" })
+      const repeated = Struct.assign(finding, { id: "repeated", evidence: "quantity" })
       const results = yield* Effect.forEach(
         [[unknown], [missing], [finding, finding], [finding, overlapping], [repeated]],
         (findings) => Effect.result(validateDocFindings({ targets: [block], payload: { findings } })),

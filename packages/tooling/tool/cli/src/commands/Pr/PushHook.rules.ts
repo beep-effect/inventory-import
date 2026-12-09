@@ -16,7 +16,10 @@
  * Not caught, and said so: what the gh hook cannot see (`bash -c`, `eval`, `ssh`, backticks, aliases, functions,
  * scripts, `xargs`, variables), a `cd` into a variable or `-`, a subshell's `cd` that the lexer reads as lasting, a
  * remote's `push` refspecs or `push.default=matching` in git's configuration, and a tag whose name does not start
- * with `v` and a digit. A push that names no destination and whose branch the hook cannot name (a folder it cannot
+ * with `v` and a digit in a folder the hook cannot name. A bare name that is a tag in the push's folder is read as
+ * that tag (`git push origin nightly` sends `refs/tags/nightly`, as git does), so it is refused whatever its name. The
+ * pre-push step refuses the same kept refs from the refs git sends, whatever harness ran the push
+ * (`keptRowsRefusal`). A push that names no destination and whose branch the hook cannot name (a folder it cannot
  * read, a detached head, a folder that is not a checkout) is refused, and the refusal asks for the branch by name.
  *
  * @packageDocumentation
@@ -216,6 +219,108 @@ const destination = (refspec: string): O.Option<string> => {
 /** The refspecs of a push: its positionals after the remote. */
 const refspecsOf = (push: GitPush): Words => A.drop(parts(push.args).positionals, 1)
 
+/** A refspec's source and its destination when it names one: `src:dst` split, `+` taken off. */
+const sides = (refspec: string): { readonly source: string; readonly target: O.Option<string> } => {
+  const plain = Str.startsWith("+")(refspec) ? Str.slice(1)(refspec) : refspec
+  return O.match(Str.indexOf(":")(plain), {
+    onNone: () => ({ source: plain, target: O.none() }),
+    onSome: (at) => ({ source: Str.slice(0, at)(plain), target: O.some(Str.slice(at + 1)(plain)) })
+  })
+}
+
+/** Whether a refspec's source is a bare name git could read as a tag: not HEAD, not `refs/…`, not a pattern. */
+const bareName = (source: string): boolean =>
+  Str.isNonEmpty(source) &&
+  !isHead(source) &&
+  !Str.startsWith("refs/")(source) &&
+  O.isNone(Str.match(/[*^~:?\[\\]/)(source))
+
+/**
+ * The bare names of a push's refspecs, which the hook asks git about: each that is a tag in the push's folder is
+ * sent as that tag.
+ *
+ * **Example** (Naming the bare refspec sources of a push)
+ *
+ * ```ts
+ * import { tagCandidates } from "./PushHook.rules.ts"
+ * import * as O from "effect/Option"
+ *
+ * tagCandidates({ directory: O.none(), args: ["origin", "nightly", "HEAD:feat/x", "refs/heads/y"] }) // => ["nightly"]
+ * ```
+ *
+ * @category getters
+ */
+export const tagCandidates = (push: GitPush): ReadonlyArray<string> =>
+  A.dedupe(
+    A.filter(
+      A.map(refspecsOf(push), (refspec) => sides(refspec).source),
+      bareName
+    )
+  )
+
+/** A refspec with its source read as the tag `refs/tags/<source>`, its destination as a tag when it names it bare. */
+const asTag = (refspec: string): string => {
+  const plus = Str.startsWith("+")(refspec) ? "+" : ""
+  const { source, target } = sides(refspec)
+  return O.match(target, {
+    onNone: () => `${plus}refs/tags/${source}`,
+    onSome: (to) => `${plus}${source}:${Str.startsWith("refs/")(to) ? to : `refs/tags/${to}`}`
+  })
+}
+
+/**
+ * The push as git sends it when `tags` are tags in its folder: each refspec whose bare source is one of them names
+ * the tag, `refs/tags/<name>`, so the kept-ref rule sees it.
+ *
+ * @category combinators
+ */
+export const withTags: {
+  /**
+   * Data-last. Reading a bare tag name as the tag.
+   *
+   * **Example** (Reading a bare tag name as the tag)
+   *
+   * ```ts
+   * import { withTags } from "./PushHook.rules.ts"
+   * import * as O from "effect/Option"
+   *
+   * withTags(["nightly"])({ directory: O.none(), args: ["origin", "nightly"] }).args // => ["origin", "refs/tags/nightly"]
+   * ```
+   */
+  (tags: ReadonlyArray<string>): (push: GitPush) => GitPush
+  /**
+   * Data-first. Leaving a branch name alone.
+   *
+   * **Example** (Leaving a branch name alone)
+   *
+   * ```ts
+   * import { withTags } from "./PushHook.rules.ts"
+   * import * as O from "effect/Option"
+   *
+   * withTags({ directory: O.none(), args: ["origin", "feat/x"] }, ["nightly"]).args // => ["origin", "feat/x"]
+   * ```
+   */
+  (push: GitPush, tags: ReadonlyArray<string>): GitPush
+} = dual(2, (push: GitPush, tags: ReadonlyArray<string>): GitPush => {
+  const { words } = A.reduce(
+    push.args,
+    { words: Chunk.empty<string>(), skip: false, ended: false, seen: 0 },
+    (state, word) => {
+      if (state.skip) return { ...state, words: Chunk.append(state.words, word), skip: false }
+      if (!state.ended && Str.startsWith("-")(word))
+        return {
+          ...state,
+          words: Chunk.append(state.words, word),
+          ended: word === "--",
+          skip: A.contains(valued, word)
+        }
+      const refspec = state.seen >= 1 && A.contains(tags, sides(word).source)
+      return { ...state, words: Chunk.append(state.words, refspec ? asTag(word) : word), seen: state.seen + 1 }
+    }
+  )
+  return { directory: push.directory, args: Chunk.toReadonlyArray(words) }
+})
+
 /**
  * Whether the push sends the branch checked out in its folder, so the hook must ask git for that branch's name.
  *
@@ -292,3 +397,41 @@ export const pushRefusal: {
   ])
   return O.map(said, (what) => `Refused: ${what}. ${why}\n${instead}`)
 })
+
+/**
+ * One ref of a push as git hands it to the pre-push hook: the object it sends (all zeros for a deletion) and the
+ * full name of the ref it updates on the remote.
+ *
+ * @category models
+ */
+export interface PushedRef {
+  readonly head: string
+  readonly destination: string
+}
+
+/**
+ * The refusal of a pre-push for the refs git sends, when one of them is kept for the repository owner: `main`, a
+ * `release/*` branch or any tag (`refs/tags/…`), sent or deleted. It reads the full ref names git gives the hook, so
+ * a tag pushed by its bare name is caught whatever its name and whatever harness ran the push. The owner's own kept
+ * push (a release's `git push --atomic`) sets `BEEP_KEPT_PUSH=1`, which the caller reads.
+ *
+ * **Example** (Refusing a tag the pre-push step is handed)
+ *
+ * ```ts
+ * import { keptRowsRefusal } from "./PushHook.rules.ts"
+ * import * as O from "effect/Option"
+ *
+ * O.isSome(keptRowsRefusal([{ head: "1111111111111111111111111111111111111111", destination: "refs/tags/nightly" }])) // => true
+ * ```
+ *
+ * @category getters
+ */
+export const keptRowsRefusal = (rows: ReadonlyArray<PushedRef>): O.Option<string> =>
+  O.map(
+    A.findFirst(rows, (row) =>
+      O.map(keptPushTarget(row.destination), (what) =>
+        O.isSome(Str.match(/^0+$/)(row.head)) ? `a deletion of ${what}` : `a push to ${what}`
+      )
+    ),
+    (what) => `Refused: ${what}. ${why} When Benjamin runs a kept push himself, he sets BEEP_KEPT_PUSH=1 for that push.`
+  )

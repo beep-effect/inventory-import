@@ -31,6 +31,7 @@ import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as TestConsole from "effect/testing/TestConsole"
 import * as TestSchema from "effect/testing/TestSchema"
 
@@ -250,7 +251,7 @@ describe("gate 1, byte-compare", () => {
         },
         { onExcessProperty: "error", errors: "all" }
       )
-      const varied = ProjectContext.make({ ...context, vocabulary: variant })
+      const varied = ProjectContext.make(Struct.assign(context, { vocabulary: variant }))
       const owl = yield* writeTurtle(owlProjection(context, source))
       const skos = yield* writeTurtle(skosProjection(context, source))
       const variedOwl = yield* writeTurtle(owlProjection(varied, source))
@@ -329,11 +330,12 @@ describe("gate 2, re-parse", () => {
         onNone: () => Effect.die(Invariant.make({ message: "the vocabulary has no Person" })),
         onSome: Effect.succeed
       })
-      const variant = Vocabulary.make({
-        ...context.vocabulary,
-        classes: { ...context.vocabulary.classes, Person: ClassTerm.make({ ...person, definition }) }
-      })
-      const projection = owlProjection(ProjectContext.make({ ...context, vocabulary: variant }), source)
+      const variant = Vocabulary.make(
+        Struct.assign(context.vocabulary, {
+          classes: { ...context.vocabulary.classes, Person: ClassTerm.make(Struct.assign(person, { definition })) }
+        })
+      )
+      const projection = owlProjection(ProjectContext.make(Struct.assign(context, { vocabulary: variant })), source)
       const text = yield* writeTurtle(projection)
       const readBack = yield* readTurtle(variant.base, text)
       const result = reparse(Projection.triplesOf(projection), readBack)
@@ -368,7 +370,7 @@ describe("gate 2, re-parse", () => {
       const projection = owlProjection(context, source)
       const extra = link(`${vocabulary.namespace}Synthetic`, term("rdf", "type"), term("owl", "Class"))
       const written = yield* writeTurtle(
-        Projection.make({ ...projection, sections: [...projection.sections, [extra]] })
+        Projection.make(Struct.assign(projection, { sections: [...projection.sections, [extra]] }))
       )
       const readBack = yield* readTurtle(vocabulary.base, written)
       const result = reparse(Projection.triplesOf(projection), readBack)
@@ -402,13 +404,12 @@ describe("gate 2, re-parse", () => {
         `${RdfVocab.rdfs.iri}subClassOf`,
         `${context.vocabulary.namespace}Organization`
       )
-      const less = {
-        ...projection,
+      const less = Struct.assign(projection, {
         sections: A.map(
           projection.sections,
           A.filter((triple) => Triple.lineOf(triple) !== Triple.lineOf(dropped))
         )
-      }
+      })
       expect(Projection.triplesOf(less)).toHaveLength(given.length - 1)
       const text = yield* writeTurtle(less)
       const readBack = yield* readTurtle(context.vocabulary.base, text)
@@ -622,7 +623,7 @@ describe("the writer", () => {
         `${context.vocabulary.namespace}Organization`
       )
       const refusal = yield* Effect.flip(
-        writeTurtle(Projection.make({ ...projection, sections: [...projection.sections, [stray]] }))
+        writeTurtle(Projection.make(Struct.assign(projection, { sections: [...projection.sections, [stray]] })))
       )
       expect(refusal.reason).toContain("is not a predicate this file writes")
     })
@@ -635,10 +636,10 @@ describe("the writer", () => {
       const projection = owlProjection(context, source)
       const stated = "<https://example.org/s> <https://example.org/p> <https://example.org/o> ."
       const feed = yield* Effect.flip(
-        writeTurtle(Projection.make({ ...projection, header: ["GENERATED", `x\n${stated}`] }))
+        writeTurtle(Projection.make(Struct.assign(projection, { header: ["GENERATED", `x\n${stated}`] } as const)))
       )
       const carriage = yield* Effect.flip(
-        writeTurtle(Projection.make({ ...projection, header: ["GENERATED", `x\r${stated}`] }))
+        writeTurtle(Projection.make(Struct.assign(projection, { header: ["GENERATED", `x\r${stated}`] } as const)))
       )
       expect([feed.reason, carriage.reason]).toStrictEqual([
         "a header line holds a line break",
@@ -654,7 +655,9 @@ describe("the writer", () => {
       const projection = owlProjection(context, source)
       const refusal = yield* Effect.flip(
         writeTurtle(
-          Projection.make({ ...projection, prefixes: { ...projection.prefixes, _: context.vocabulary.namespace } })
+          Projection.make(
+            Struct.assign(projection, { prefixes: { ...projection.prefixes, _: context.vocabulary.namespace } })
+          )
         )
       )
       expect(refusal.reason).toContain("is no prefix Turtle reads")
@@ -716,7 +719,7 @@ describe("the writer", () => {
         predicates: [predicate]
       })
       const written = yield* writeTurtle(projection)
-      const unique = yield* writeTurtle(Projection.make({ ...projection, sections: [stated] }))
+      const unique = yield* writeTurtle(Projection.make(Struct.assign(projection, { sections: [stated] })))
       const triples = yield* readTurtle("https://example.org", written)
       expect(written).toBe(unique)
       expect(triples).toHaveLength(2)
@@ -751,7 +754,7 @@ describe("the writer", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | WriteRefused> {
       const context = yield* Effect.map(threadContext, ProjectContext.make)
       const projection = owlProjection(context, source)
-      const reversed = { ...projection, sections: A.map(projection.sections, A.reverse) }
+      const reversed = Struct.assign(projection, { sections: A.map(projection.sections, A.reverse) })
       const straight = yield* writeTurtle(projection)
       const turned = yield* writeTurtle(reversed)
       expect(turned).toBe(straight)
@@ -830,7 +833,7 @@ describe("the projector, for the party slice's constructs", () => {
         },
         strict
       )
-      const after = ProjectContext.make({ ...before, vocabulary: withMetadata })
+      const after = ProjectContext.make(Struct.assign(before, { vocabulary: withMetadata }))
       const core = yield* writeTurtle(owlProjection(before, source))
       const withVersionMetadata = yield* writeTurtle(owlProjection(after, source))
       expect(withVersionMetadata).toBe(core)
@@ -1002,7 +1005,7 @@ describe("the projector, for the party slice's constructs", () => {
         },
         strict
       )
-      const retiredScheme = ProjectContext.make({ ...thread, vocabulary: schemeOnly })
+      const retiredScheme = ProjectContext.make(Struct.assign(thread, { vocabulary: schemeOnly }))
       expect(declared(Projection.triplesOf(owlProjection(retiredScheme, source)))).toStrictEqual([])
       expect(
         A.filter(
@@ -1164,15 +1167,17 @@ describe("the projector, for the party slice's constructs", () => {
       const prefixes = { ...projection.prefixes, _: context.vocabulary.namespace, "Z-": context.vocabulary.namespace }
       const refuse = (input: Projection) => Effect.flip(writeTurtle(input)).pipe(Effect.orDie)
 
-      const header = yield* refuse(Projection.make({ ...projection, header: ["one\n", "two\r"], prefixes }))
+      const header = yield* refuse(
+        Projection.make(Struct.assign(projection, { header: ["one\n", "two\r"], prefixes } as const))
+      )
       expect(header.reason).toBe("a header line holds a line break")
-      const prefix = yield* refuse(Projection.make({ ...projection, prefixes }))
+      const prefix = yield* refuse(Projection.make(Struct.assign(projection, { prefixes })))
       expect(prefix.reason).toBe("_ is no prefix Turtle reads: a letter, then letters and digits")
-      const unknown = yield* refuse(Projection.make({ ...projection, predicates: [] }))
+      const unknown = yield* refuse(Projection.make(Struct.assign(projection, { predicates: [] })))
       expect(unknown.reason).toBe(`${predicate} is not a predicate this file writes`)
       const nfc = yield* refuse(projection)
       expect(nfc.reason).toBe(`a value of ${subject} is not NFC`)
-      const lexical = yield* refuse(Projection.make({ ...projection, sections: [[badWord], [malformed]] }))
+      const lexical = yield* refuse(Projection.make(Struct.assign(projection, { sections: [[badWord], [malformed]] })))
       expect(lexical.reason).toBe(`a value of ${subject} is no boolean the files write: "1" is neither true nor false`)
     })
   )
@@ -1355,7 +1360,7 @@ describe("ParsedTriple subjects on the wire", () => {
     "accepts a named subject and a blank subject",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const named = ParsedTriple.make({ subject: object, predicate, object })
-      const blank = ParsedTriple.make({ ...named, subject: BlankNode.make({ id: "b1" }) })
+      const blank = ParsedTriple.make(Struct.assign(named, { subject: BlankNode.make({ id: "b1" }) }))
       yield* asserts.decoding().succeedEffect(named)
       yield* asserts.decoding().succeedEffect(blank)
     })
