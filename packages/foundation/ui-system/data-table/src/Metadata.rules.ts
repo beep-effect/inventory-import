@@ -519,22 +519,20 @@ export class Metadata<Row> {
      * import { pipe } from "effect/Function"
      * import * as Result from "effect/Result"
      * import * as S from "effect/Schema"
+     * import type { Derived } from "@inventory/data-table/Derived.rules"
      * import { Metadata } from "@inventory/data-table/Metadata.rules"
      * import { ValueTypes } from "@inventory/data-table/ValueType.rules"
      *
      * const Item = S.Struct({ sku: S.String, name: S.String, quantity: S.Finite })
      * const metadata = Metadata.fromSchema(Item, ValueTypes.empty, { primaryKey: "sku", titleProperty: "name" })
-     * const withStock = Result.map(metadata, (found) =>
-     *   pipe(
-     *     found,
-     *     Metadata.withDerived({
-     *       properties: { inStock: { dataType: "Boolean", presence: "Required" } },
-     *       entries: [],
-     *       reads: ["quantity"],
-     *       row: <Row extends { readonly quantity: number }>(source: Row) => ({ ...source, inStock: source.quantity > 0 })
-     *     })
-     *   )
-     * )
+     * const properties = { inStock: { dataType: "Boolean", presence: "Required" } } as const
+     * const inStock: Derived<{ readonly quantity: number }, typeof properties> = {
+     *   properties,
+     *   entries: [],
+     *   reads: ["quantity"],
+     *   row: (source) => ({ ...source, inStock: source.quantity > 0 })
+     * }
+     * const withStock = Result.map(metadata, (found) => pipe(found, Metadata.withDerived(inStock)))
      * Result.map(withStock, (found) => found.ordered.length) // => Result.succeed(4)
      * ```
      */
@@ -555,22 +553,23 @@ export class Metadata<Row> {
      * import * as O from "effect/Option"
      * import * as Result from "effect/Result"
      * import * as S from "effect/Schema"
+     * import type { Derived } from "@inventory/data-table/Derived.rules"
      * import { Metadata } from "@inventory/data-table/Metadata.rules"
      * import { ValueTypes } from "@inventory/data-table/ValueType.rules"
      *
      * const Item = S.Struct({ sku: S.String, name: S.String, quantity: S.Finite })
      * const metadata = Metadata.fromSchema(Item, ValueTypes.empty, { primaryKey: "sku", titleProperty: "name" })
+     * const properties = { inStock: { dataType: "Boolean", presence: "Required" } } as const
+     * const inStock: Derived<{ readonly quantity: number }, typeof properties> = {
+     *   properties,
+     *   entries: [],
+     *   reads: ["quantity"],
+     *   row: (source) => ({ ...source, inStock: source.quantity > 0 })
+     * }
      * pipe(
      *   metadata,
      *   Result.getSuccess,
-     *   O.map((found) =>
-     *     Metadata.withDerived(found, {
-     *       properties: { inStock: { dataType: "Boolean", presence: "Required" } },
-     *       entries: [],
-     *       reads: ["quantity"],
-     *       row: <Row extends { readonly quantity: number }>(source: Row) => ({ ...source, inStock: source.quantity > 0 })
-     *     })
-     *   ),
+     *   O.map((found) => Metadata.withDerived(found, inStock)),
      *   O.flatMap((found) => A.last(found.ordered)),
      *   O.map((reader) => reader.name)
      * ) // => O.some("inStock")
