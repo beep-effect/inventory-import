@@ -177,7 +177,7 @@ export const trialSignIn = (input: {
           const pending = yield* Effect.promise(() =>
             pool.query<{ readonly id: string }>(
               `SELECT id FROM "directoryLink" WHERE "connectionId"=$1 AND "organizationId"=$2
-                  AND applied <> revision AND (NOT active OR "desiredRole"='viewer') ORDER BY id`,
+                  AND applied <> revision ORDER BY id`,
               ["prairie-directory", "org_prairie"]
             )
           )
