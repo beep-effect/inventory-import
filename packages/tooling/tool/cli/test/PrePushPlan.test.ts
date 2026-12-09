@@ -134,7 +134,7 @@ const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
   const packageOptions = ["--summarize", "--continue", "--concurrency=2"]
   const slowOptions = [...packageOptions, "--", "--no-cache"]
   const remaining = A.filter(CheckTier.tierTasks("loop"), (task) =>
-    task === "prove" ? false : documents || !A.contains(["check", "lint", "test"], task)
+    task === "prove" ? false : documents || !A.contains(["check", "lint", "test", "test:second"], task)
   )
   return [
     {
@@ -160,6 +160,11 @@ const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
               "--filter=@inventory/catalog-domain",
               ...packageOptions
             ),
+            env: { VITEST_MAX_WORKERS: "1" }
+          },
+          {
+            name: "CI CLI tests (second set)",
+            args: turbo(["test:second", "--filter=@beep/repo-cli", ...packageOptions]),
             env: { VITEST_MAX_WORKERS: "1" }
           },
           {
@@ -248,6 +253,7 @@ const todaysWidths: Readonly<Record<string, readonly [number, number | undefined
   "CI documentation laws": [2, 1],
   "CI root laws": [10, 1],
   "CI packages (CLI and catalog domain)": [2, 1],
+  "CI CLI tests (second set)": [2, 1],
   "CI packages (other workspaces)": [2, 1],
   "CI catalog web": [2, 1],
   "CI slow tests (1/2)": [2, 2],
@@ -833,6 +839,7 @@ describe("the draft path", () => {
         "CI documentation laws",
         "CI root laws",
         "CI packages (CLI and catalog domain)",
+        "CI CLI tests (second set)",
         "CI packages (other workspaces)"
       ])
     })
@@ -969,6 +976,7 @@ describe("the push's widths on this host's budget", () => {
         // Each of its two turbo runs: 10x1 each before, whatever ran beside it.
         ["CI root laws", "3x1", "2x1"],
         ["CI packages (CLI and catalog domain)", "2x1", "2x1"],
+        ["CI CLI tests (second set)", "2x1", "2x1"],
         ["CI packages (other workspaces)", "2x1", "2x1"],
         ["CI static reference", "no turbo", "no turbo"],
         ["CI catalog web", "2x1", "2x1"],

@@ -31,8 +31,8 @@ import { LedgerLaw, ledgerLawTask } from "./LedgerLaws.schema.ts"
 
 /**
  * Every law of the check, each as turbo runs it: a root task of `turbo.json` (`//#name`), and a task the tooling
- * package's own `turbo.json` declares that no package shares (`@beep/repo-cli#name`; its `test` and `test:slow` extend
- * the root's and are not laws). Each check tier uses this same list.
+ * package's own `turbo.json` declares that no package shares (`@beep/repo-cli#name`; its `test`, `test:second` and
+ * `test:slow` extend the root's and are not laws). Each check tier uses this same list.
  *
  * @category programs
  */

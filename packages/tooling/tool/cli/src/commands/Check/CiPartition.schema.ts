@@ -33,6 +33,7 @@ const jsonListOf = <Item extends S.Constraint>(item: Item) =>
 // literal-case: typed on the command line (`beep ci plan --verify <partition>`) and read in the workflow's matrix
 export const PartitionId = LiteralKit([
   "rest-longest",
+  "cli-tests-second",
   "rest-others",
   "laws-ledgers",
   "laws-scratch",
@@ -68,6 +69,7 @@ export declare namespace PartitionId {
    */
   export type Encoded =
     | "rest-longest"
+    | "cli-tests-second"
     | "rest-others"
     | "laws-ledgers"
     | "laws-scratch"

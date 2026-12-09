@@ -62,7 +62,7 @@ const packages: ReadonlyArray<ProfilePackage> = [
   pkg({
     name: "@beep/repo-cli",
     dir: "packages/tooling/tool/cli",
-    scripts: [...checks, "test:slow"],
+    scripts: [...checks, "test:second", "test:slow"],
     dependencies: ["@beep/schema"]
   }),
   pkg({ name: "@inventory/docs", dir: "apps/docs", scripts: [...checks, "build"], dependencies: [] }),
@@ -128,9 +128,9 @@ const events: ReadonlyArray<CiEvent> = ["merge_group", "push"]
 const jobs = MatrixJob.literals
 
 describe("the partition table", () => {
-  it("holds the 16 jobs of the check, each id once", () => {
-    expect(everyId).toHaveLength(16)
-    expect(A.dedupe(everyId)).toHaveLength(16)
+  it("holds the 17 jobs of the check, each id once", () => {
+    expect(everyId).toHaveLength(17)
+    expect(A.dedupe(everyId)).toHaveLength(17)
   })
 
   it("holds each unit of work of the fixture repository once", () => {
@@ -261,7 +261,7 @@ describe("the plan of a run", () => {
     })
     expect(ids(plan)).toEqual(["laws-ledgers", "laws-scratch", "laws-heavy", "laws-root", "laws-documentation"])
     expect(A.every(plan.leftOut, (entry) => LeftOutReason.guards.DocumentsOnly(entry.reason))).toBe(true)
-    expect(A.appendAll(ids(plan), leftIds(plan))).toHaveLength(16)
+    expect(A.appendAll(ids(plan), leftIds(plan))).toHaveLength(17)
   })
 
   it("a pull request changing one package allocates only what that package reaches", () => {
@@ -272,6 +272,7 @@ describe("the plan of a run", () => {
     })
     expect(ids(plan)).toEqual([
       "rest-longest",
+      "cli-tests-second",
       "rest-others",
       "laws-ledgers",
       "laws-scratch",
@@ -296,8 +297,8 @@ describe("the plan of a run", () => {
   it("prints one line a partition under a heading, and every partition it allocates in one job's matrix", () => {
     const plan = planFor({ event: "merge_group", change: changeOf(["docs/ci.md"]), table: partitions })
     const lines = planLines({ plan, table: partitions })
-    expect(A.head(lines)).toEqual(O.some("ci plan (merge_group): 16 of 16 partitions allocated"))
-    expect(lines).toHaveLength(17)
+    expect(A.head(lines)).toEqual(O.some("ci plan (merge_group): 17 of 17 partitions allocated"))
+    expect(lines).toHaveLength(18)
     const rows = A.flatMap(jobs, (job) => matrixFor({ plan, table: partitions, job, ceiling: packingCeiling }))
     expect(
       A.sort(
@@ -329,19 +330,23 @@ describe("the jobs of the workflow", () => {
     ])
     expect(byJob).toEqual([
       ["laws", ["laws-ledgers", "laws-scratch", "laws-heavy", "laws-root", "laws-documentation"]],
-      ["parts", ["rest-longest", "rest-others", "web", "slow-grid", "slow-app-first", "two-reviewers"]],
+      [
+        "parts",
+        ["rest-longest", "cli-tests-second", "rest-others", "web", "slow-grid", "slow-app-first", "two-reviewers"]
+      ],
       ["model", ["prove", "verify", "fold", "mutants"]],
       ["reason", ["reason"]]
     ])
   })
 
-  it("packs within a job by weight, heaviest first: at the table's weights no two of a job fit under the ceiling", () => {
+  it("packs within a job by weight, heaviest first: only the CLI's second set and the reviewers share", () => {
+    // 265 s and 207 s, 472 s together: under the ceiling, so the two share a runner.
     expect(A.map(rowsOf({ plan: all, job: "parts" }), (row) => row.partitions)).toEqual([
       ["slow-grid"],
-      ["rest-longest"],
       ["rest-others"],
       ["web"],
-      ["two-reviewers"],
+      ["rest-longest"],
+      ["cli-tests-second", "two-reviewers"],
       ["slow-app-first"]
     ])
     expect(A.map(rowsOf({ plan: all, job: "model" }), (row) => row.partitions)).toEqual([
@@ -359,7 +364,7 @@ describe("the jobs of the workflow", () => {
       ["laws-documentation"]
     ])
     const runners = A.flatMap(jobs, (job) => rowsOf({ plan: all, job: job }))
-    // Sixteen runners for sixteen partitions: a runner a partition.
+    // Sixteen runners for seventeen partitions: one runner holds two.
     expect(runners).toHaveLength(16)
   })
 
@@ -454,7 +459,7 @@ describe("packing by weight", () => {
         partition.id
       ).toEqual([expect.objectContaining({ partitions: [partition.id] })])
     }
-    expect(A.flatMap(bins, (bin) => bin.partitions)).toHaveLength(16)
+    expect(A.flatMap(bins, (bin) => bin.partitions)).toHaveLength(17)
   })
 
   it("packs short work together up to the ceiling, and apart past it", () => {

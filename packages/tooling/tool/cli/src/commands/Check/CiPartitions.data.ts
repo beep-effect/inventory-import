@@ -117,7 +117,10 @@ const namedRootLaws = (names: ReadonlyArray<string>) =>
 
 /**
  * Every partition of CI's check, in the order the workflow lists its jobs. Each weight is the job's work in seconds at
- * p95 on a pull request in the census of the baseline week, the run's own work without the runner's setup. The root
+ * p95 on a pull request in the census of the baseline week, the run's own work without the runner's setup. The CLI's
+ * tests are cut in two by their files (its vitest.config.ts): each half's weight is its files' share of the CLI's test
+ * task in a forced merge group, and the first half's partition keeps the catalog's domain and the CLI's type-check
+ * beside it. The root
  * laws' four parts are cut from one job by their turbo times in a forced merge group, where they shared four cores:
  * each weight is its longest task's time there over the run's ratio of its tasks' times to its CPU seconds (about
  * 2.45), which is the part's forced work once it has a runner of its own.
@@ -131,11 +134,26 @@ export const partitions: ReadonlyArray<Partition> = [
     required: "Check",
     work: PartitionWork.cases.Packages.make({
       selection: PackageSelection.cases.Named.make({ packages: longest }),
-      extras: ["Ripgrep"]
+      extras: []
     }),
     runner: packageChecks("turbo-runs-rest-longest"),
     reach: profiled("rest"),
-    weight: 554,
+    weight: 300,
+    alone: O.none()
+  }),
+  Partition.make({
+    id: "cli-tests-second",
+    name: "The CLI's tests, the second set",
+    required: "Check",
+    work: PartitionWork.cases.Turbo.make({
+      tasks: ["test:second"],
+      selection: PackageSelection.cases.Named.make({ packages: ["@beep/repo-cli"] }),
+      slowShard: O.none(),
+      extras: ["Ripgrep"]
+    }),
+    runner: packageChecks("turbo-runs-cli-tests-second"),
+    reach: profiled("rest"),
+    weight: 265,
     alone: O.none()
   }),
   Partition.make({

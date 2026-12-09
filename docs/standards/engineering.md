@@ -117,7 +117,9 @@ My engineering rules are in `CLAUDE.md` and [patterns](../patterns.md). This pag
   another on one core of four (`goals/ci-speed`, step 15). It is jobs that start at once under that same rule, each
   runner a row of a matrix the plan job publishes: the root laws (`laws`, `bun run beep check laws`, on every change,
   documents included), every other partition "Check, test and build" waits for (`parts`: the package checks in two
-  halves, `bun run beep check packages`, the catalog's screens, the slow tests with the live one and the data grid,
+  halves, `bun run beep check packages`, the CLI's second set of fast tests (`test:second`: its tests are two sets of
+  files, named by globs in its `vitest.config.ts`, and `test/TestSets.test.ts` holds each file in exactly one), the
+  catalog's screens, the slow tests with the live one and the data grid,
   and the browser journeys), the model's four (`model`) and the reasoner (`reason`); the jobs the rule on main
   requires wait for them, and each runner keeps turbo's own time for every task with the run (`goals/ci-speed`). The
   laws matrix gives the five documentation ledgers a runner of their own.
@@ -129,7 +131,8 @@ My engineering rules are in `CLAUDE.md` and [patterns](../patterns.md). This pag
   most read every code file on one core, and turbo's own ten at once keeps the four cores busy (109 to 169 s for
   all of them on CI, from the documents-only runs that ran them alone). On a pull request, while no cache is shared, the longest properties run fewer times (`PROPERTY_RUNS=short`, read in
   `vitest.shared.ts` and hashed by the `test` task); a merge group, a push and the nightly leave it unset and run
-  today's counts. Every job reads turbo's results from beep-effect's cache Worker, team `inventory`, once the repository's
+  today's counts. The search of the catalog's model (`verify`) runs today's counts on every event, a pull request
+  included. Every job reads turbo's results from beep-effect's cache Worker, team `inventory`, once the repository's
   stack has written its settings (`packages/infra/src/TurboCache.rules.ts`): a pull request only reads; a merge group runs the
   check's tasks again with `--force` and writes, through an environment only main and the merge queue's branches
   (`gh-readonly-queue/main/*`) may use, so a result a pull request replayed from a workstation is made again on CI

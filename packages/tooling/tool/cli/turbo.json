@@ -1552,7 +1552,8 @@
       ],
       "outputs": []
     },
-    // This package's fast tests read the compiler and lint profiles, manifests and sources below besides its own files.
+    // This package's fast tests, the first of their two sets (vitest.config.ts): they read the compiler and lint
+    // profiles, manifests and sources below besides its own files.
     "test": {
       "inputs": [
         "$TURBO_EXTENDS$",
@@ -1618,6 +1619,33 @@
         "src/**"
       ],
       "outputs": []
+    },
+    // The second set of this package's fast tests (vitest.config.ts), over the same inputs as the first.
+    "test:second": {
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "$TURBO_ROOT$/tsconfig.base.json",
+        "$TURBO_ROOT$/.oxlintrc.fast-refresh.jsonc",
+        "$TURBO_ROOT$/.oxlintrc.promises.jsonc",
+        "$TURBO_ROOT$/.oxlintrc.sort-imports.jsonc",
+        "$TURBO_ROOT$/.oxlintrc.atoms.jsonc",
+        "$TURBO_ROOT$/packages/foundation/ui-system/form/.oxlintrc.json",
+        "$TURBO_ROOT$/packages/review/.oxlintrc.json",
+        "$TURBO_ROOT$/apps/**/package.json",
+        "$TURBO_ROOT$/packages/**/package.json",
+        "$TURBO_ROOT$/apps/**/vitest*.config.ts",
+        "$TURBO_ROOT$/packages/**/vitest*.config.ts",
+        "$TURBO_ROOT$/.claude/settings.json",
+        "$TURBO_ROOT$/packages/foundation/ui-system/ui/src/PageHeader.component.tsx",
+        "$TURBO_ROOT$/packages/access/web/src/People/AddPerson.component.tsx",
+        "$TURBO_ROOT$/packages/review/src/Region/ReviewRegion.component.tsx",
+        "$TURBO_ROOT$/packages/foundation/ui-system/ui/src/Views.component.tsx",
+        "$TURBO_ROOT$/packages/catalog/web/src/Notices/**",
+        "$TURBO_ROOT$/packages/catalog/web/src/Upload/Upload.atoms.ts",
+        "$TURBO_ROOT$/packages/catalog/web/src/Upload/UploadStep.screen.tsx",
+        "$TURBO_ROOT$/packages/catalog/web/src/Items/ItemEditor.atoms.ts",
+        "$TURBO_ROOT$/.agents/skills/schema-first-development/references/schema-index/**"
+      ]
     },
     // Its slow tests, which also read the root's base tsconfig.
     "test:slow": {

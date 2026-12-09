@@ -342,16 +342,23 @@ jobs:
       # results only because both leave it unset. Once the cache exists a pull request leaves it unset too, and pays
       # today's counts on the tests it changed (Benjamin's decision of 2026-11-26, the second).
       - name: Fewer property runs on a pull request, while no cache is shared
-        if: ${{ !cancelled() && steps.verified.outcome == 'success' && github.event_name == 'pull_request' && vars.TURBO_CACHE_API == '' && (contains(matrix.partitions, 'rest-longest') || contains(matrix.partitions, 'rest-others') || contains(matrix.partitions, 'web')) }}
+        if: ${{ !cancelled() && steps.verified.outcome == 'success' && github.event_name == 'pull_request' && vars.TURBO_CACHE_API == '' && (contains(matrix.partitions, 'rest-longest') || contains(matrix.partitions, 'cli-tests-second') || contains(matrix.partitions, 'rest-others') || contains(matrix.partitions, 'web')) }}
         run: echo "PROPERTY_RUNS=short" >> "$GITHUB_ENV"
       - name: Install ripgrep for the CLI's published search test
-        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'rest-longest') }}
+        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'cli-tests-second') }}
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends ripgrep
       - name: Check, test and build of the CLI and the catalog's domain
         if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'rest-longest') }}
         run: bun run beep check packages -- --filter=@beep/repo-cli --filter=@inventory/catalog-domain --summarize --continue --concurrency=2 ${{ (github.event_name == 'merge_group' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
+        env:
+          VITEST_MAX_WORKERS: 1
+      # The CLI's fast tests are two sets of files (its vitest.config.ts): `test`, the first, runs in the step above
+      # with the rest of the CLI's checks, and `test:second` here, on a runner of its own when the plan gives it one.
+      - name: The CLI's tests, the second set
+        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'cli-tests-second') }}
+        run: bunx turbo run test:second --filter=@beep/repo-cli --summarize --continue --concurrency=2 ${{ (github.event_name == 'merge_group' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
         env:
           VITEST_MAX_WORKERS: 1
       - name: Check, test and build (all but the two longest)
