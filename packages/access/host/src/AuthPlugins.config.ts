@@ -51,6 +51,8 @@ export const authPlugins = (input: {
   readonly issuer?: string
   /** Accounts named as operators. None means the stage named nobody. */
   readonly operators?: ReadonlyArray<string>
+  /** Google One Tap, present only when the Google client is configured. */
+  readonly oneTap?: O.Option<AuthPluginDeclaration>
 }): ReadonlyArray<AuthPluginDeclaration> => [
   oauthAndMcp(O.fromUndefinedOr(input.issuer).pipe(mcpIssuer)),
   ...O.toArray(input.challenge),
@@ -62,5 +64,6 @@ export const authPlugins = (input: {
   browserAccounts,
   browserHandoff,
   ...input.signInCodes.pipe(O.map(signInCodes), O.toArray),
-  ...O.toArray(input.directory)
+  ...O.toArray(input.directory),
+  ...O.toArray(O.flatten(O.fromUndefinedOr(input.oneTap)))
 ]
