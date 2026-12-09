@@ -1,19 +1,23 @@
 /**
- * The census's cache of run attempts' jobs: the jobs of an attempt that has ended never change, so they are kept on
- * disk, one file an attempt, and a census over a window it read before makes only its listing calls.
+ * The census's cache of run attempts' jobs: the jobs of an attempt of a completed run never change, so they are kept
+ * on disk, one file an attempt, and a census over a window it read before makes only its listing calls.
  *
  * **Details**
  *
  * The files are under the cache home, `XDG_CACHE_HOME` when it names a folder, `$HOME/.cache` when not, at
  * `beep/ci-census/<owner>/<name>/<run id>-<attempt>.json`, each a page of jobs encoded with the census's own schema and
- * decoded with it on read. A file that does not decode is a miss, and is written over. An attempt with a job not yet
- * ended, or with no jobs, is read fresh each time and never kept. Where neither variable names a folder, nothing is
- * kept and every read is fresh.
+ * decoded with it on read. A file that does not decode is a miss, and is written over. Where neither variable names a
+ * folder, nothing is kept and every read is fresh.
+ *
+ * **Gotchas**
+ *
+ * The cache is asked only for an attempt of a run the listing gave as completed, and keeps whatever GitHub says of
+ * it: no jobs, or a job with no time of completion, as well. A completed run cancelled before a job started says
+ * that for good, so refusing to keep it made every census read it again.
  *
  * @packageDocumentation
  */
 
-import * as A from "effect/Array"
 import * as Config from "effect/Config"
 import * as Console from "effect/Console"
 import * as Context from "effect/Context"
@@ -74,8 +78,8 @@ export interface CensusCacheShape {
   /** The jobs kept for an attempt; none when none are kept, or the file cannot be read or decoded. */
   readonly kept: (attempt: AttemptRef) => Effect.Effect<O.Option<ReadonlyArray<WorkflowJob>>>
   /**
-   * The jobs of an attempt: the kept ones when there are, else the fresh read, kept when every job has ended. A file
-   * that cannot be written costs the next census a call, and is said on standard error.
+   * The jobs of an attempt of a completed run: the kept ones when there are, else the fresh read, which is kept. A
+   * file that cannot be written costs the next census a call, and is said on standard error.
    */
   readonly through: (read: ThroughCache) => Effect.Effect<ReadonlyArray<WorkflowJob>, RepoError>
 }
@@ -149,10 +153,6 @@ export const attemptStoreOf = Effect.fn("CensusCache.attemptStoreOf")(function* 
   return { fileOf, read }
 })
 
-/** Whether an attempt's jobs never change again: it has jobs, and each has ended. */
-const ended = (jobs: ReadonlyArray<WorkflowJob>): boolean =>
-  A.isReadonlyArrayNonEmpty(jobs) && A.every(jobs, (job) => O.isSome(job.completed_at))
-
 /**
  * The cache on disk, under the cache home the environment names, made over a file system and paths.
  *
@@ -184,7 +184,7 @@ export const makeCensusCache: Effect.Effect<CensusCacheShape, never, FileSystem.
       if (O.isSome(before)) return before.value
       const jobs = yield* read.fresh
       const file = fileOf(read.attempt)
-      if (O.isSome(file) && ended(jobs)) {
+      if (O.isSome(file)) {
         yield* keep({ file: file.value, jobs }).pipe(
           Effect.catch((cause) =>
             Console.error(

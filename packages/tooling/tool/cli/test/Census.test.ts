@@ -69,6 +69,10 @@ const standIn = (given: Partial<CiGitHubShape>) => {
     unexpected("repository")()
   )
   const runsIn: CiGitHubShape["runsIn"] = O.getOrElse(O.fromUndefinedOr(given.runsIn), () => unexpected("runsIn"))
+  const runsCount: CiGitHubShape["runsCount"] = O.getOrElse(
+    O.fromUndefinedOr(given.runsCount),
+    () => () => Effect.succeed(0)
+  )
   const jobsOf: CiGitHubShape["jobsOf"] = O.getOrElse(O.fromUndefinedOr(given.jobsOf), () => unexpected("jobsOf"))
   const attemptJobs: CiGitHubShape["attemptJobs"] = O.getOrElse(O.fromUndefinedOr(given.attemptJobs), () =>
     unexpected("attemptJobs")
@@ -86,6 +90,7 @@ const standIn = (given: Partial<CiGitHubShape>) => {
     openIssue,
     repository,
     runsIn,
+    runsCount,
     jobsOf,
     attemptJobs,
     coreQuota
@@ -364,7 +369,7 @@ describe("the census program, against a stand-in GitHub", () => {
       ])
       expect(O.map(found.census, (census) => census.runsRead)).toEqual(O.some(2))
       expect(O.map(found.census, (census) => census.otherEventsLeftOut)).toEqual(O.some(2))
-      expect(found.read.made).toBe(12)
+      expect(found.read.made).toBe(13)
     })
   )
 
@@ -426,9 +431,9 @@ describe("the census program, against a stand-in GitHub", () => {
         Effect.provideService(CensusCache, emptyCache)
       )
       const readIds = yield* Ref.get(read)
-      expect(A.sort(readIds, Order.Number)).toEqual([10, 20])
-      expect(found.plan.reads).toBe(2)
-      expect(found.plan.left).toBe(3)
+      expect(A.sort(readIds, Order.Number)).toEqual([10])
+      expect(found.plan.reads).toBe(1)
+      expect(found.plan.left).toBe(4)
       expect(found.made).toBe(3)
       const take = yield* censusIn({
         query: RunsQuery.make({ repository: "owner/name", span }),
@@ -438,6 +443,26 @@ describe("the census program, against a stand-in GitHub", () => {
         Effect.provideService(CensusCache, emptyCache)
       )
       assertNone(take.census)
+    })
+  )
+
+  it.effect(
+    "refuses, in words and before listing, a window whose listing alone would take more than half of what remains",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, CensusTake> {
+      const runsCount: CiGitHubShape["runsCount"] = () => Effect.succeed(4285)
+      const coreQuota: CiGitHubShape["coreQuota"] = Effect.succeed(
+        CoreQuota.make({ limit: 5000, remaining: 60, resetsAt: at("2026-12-02T01:00:00Z") })
+      )
+      const refused = yield* censusIn({
+        query: RunsQuery.make({ repository: "owner/name", span }),
+        budget: O.none()
+      }).pipe(
+        Effect.provideService(CiGitHub, standIn({ runsCount, coreQuota })),
+        Effect.provideService(CensusCache, emptyCache),
+        Effect.flip
+      )
+      expect(refused.message).toContain("Listing the window's 4,285 completed runs needs 44 calls to GitHub")
+      expect(refused.message).toContain("No run was listed")
     })
   )
 
@@ -458,7 +483,7 @@ describe("the census program, against a stand-in GitHub", () => {
         Effect.provideService(CensusCache, emptyCache),
         Effect.flip
       )
-      expect(refused.message).toContain("The census needs 6 calls to GitHub")
+      expect(refused.message).toContain("The census needs 7 calls to GitHub")
       expect(refused.message).toContain("4 of 5,000 remain until 2026-12-02T01:00:00Z")
       expect(refused.message).toContain("0 runs are already in the cache")
     })

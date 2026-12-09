@@ -45,7 +45,12 @@ export const unrunExamplesSpec = (mode: Exclude<FenceMode, "Run">): ListedSpec =
   exceptions: []
 })
 
-const specs = [unrunExamplesSpec("Check"), unrunExamplesSpec("Broken")]
+/**
+ * The law's two specs: a `ts check` fence held to its ledger, and a `ts broken` one with none.
+ *
+ * @category constants
+ */
+export const unrunExamplesSpecs = A.make(unrunExamplesSpec("Check"), unrunExamplesSpec("Broken"))
 
 /**
  * The lines for both marks, each rendered with its own rule and remedy.
@@ -53,6 +58,8 @@ const specs = [unrunExamplesSpec("Check"), unrunExamplesSpec("Broken")]
  * @category programs
  */
 export const unrunExamples = Effect.map(
-  Effect.forEach(specs, (spec) => Effect.map(listedLaw(spec), A.map(listedSentence(spec))), { concurrency: 1 }),
+  Effect.forEach(unrunExamplesSpecs, (spec) => Effect.map(listedLaw(spec), A.map(listedSentence(spec))), {
+    concurrency: 1
+  }),
   A.flatten
 )

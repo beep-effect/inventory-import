@@ -48,6 +48,8 @@ interface Context {
   readonly method: string
   readonly socket: boolean
   readonly allowRecordWrite?: boolean | undefined
+  readonly writesHeld?: boolean | undefined
+  readonly signingIn?: boolean | undefined
 }
 
 /** The fields supported in a GraphQL request envelope. */
@@ -120,7 +122,9 @@ const mutation = ({
     rule,
     args,
     schemaIds: ids,
-    allowRecordWrite: ctx.allowRecordWrite
+    allowRecordWrite: ctx.allowRecordWrite,
+    writesHeld: ctx.writesHeld,
+    signingIn: ctx.signingIn
   })
 }
 

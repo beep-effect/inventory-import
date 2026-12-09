@@ -111,6 +111,7 @@ const ciStandIn = (given: Partial<CiGitHubShape>) => {
   const openIssue: CiGitHubShape["openIssue"] = unexpected("openIssue")
   const repository: CiGitHubShape["repository"] = unexpected("repository")()
   const runsIn: CiGitHubShape["runsIn"] = O.getOrElse(O.fromUndefinedOr(given.runsIn), () => unexpected("runsIn"))
+  const runsCount: CiGitHubShape["runsCount"] = () => Effect.succeed(0)
   const jobsOf: CiGitHubShape["jobsOf"] = unexpected("jobsOf")
   const attemptJobs: CiGitHubShape["attemptJobs"] = O.getOrElse(O.fromUndefinedOr(given.attemptJobs), () =>
     unexpected("attemptJobs")
@@ -126,6 +127,7 @@ const ciStandIn = (given: Partial<CiGitHubShape>) => {
     openIssue,
     repository,
     runsIn,
+    runsCount,
     jobsOf,
     attemptJobs,
     coreQuota
@@ -461,7 +463,7 @@ describe("the census program, against stand-in GitHubs", () => {
       expect(
         O.map(take.census, (found) => [found.runsRead, found.earlierAttemptsUnread, found.otherEvents.runs])
       ).toEqual(O.some([10, 1, 5]))
-      expect([take.read.made, take.read.plan.left]).toEqual([11, 0])
+      expect([take.read.made, take.read.plan.left]).toEqual([12, 0])
     })
   )
 
@@ -485,8 +487,8 @@ describe("the census program, against stand-in GitHubs", () => {
       const readIds = yield* Ref.get(read)
       const asked = yield* Ref.get(askedSince)
       assertNone(take.census)
-      expect(readIds.length).toBe(2)
-      expect([take.read.plan.reads, take.read.plan.left]).toEqual([2, 8])
+      expect(readIds.length).toBe(1)
+      expect([take.read.plan.reads, take.read.plan.left]).toEqual([1, 9])
       expect(asked).toBe(0)
     })
   )
