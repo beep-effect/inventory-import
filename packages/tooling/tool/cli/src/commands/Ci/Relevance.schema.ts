@@ -1,0 +1,632 @@
+/**
+ * What `ci relevance` reads and finds, as schemas: turbo's kept times as `--summarize` writes them, the facts of each
+ * timed task kept for one run, a job's and a task's verdict, and each merged pull request's billed minutes with the
+ * part spent on work its change could not fail, by event and by cause, and the window's totals against the lines.
+ *
+ * **Details**
+ *
+ * Minutes here are billed minutes: a job's length rounded up to a whole minute, as `ci census-pulls` counts them, and
+ * a task's share of its job's. A share is a fraction of a minute, so a sum of shares is finite and not whole.
+ *
+ * @packageDocumentation
+ */
+
+import * as Effect from "effect/Effect"
+import * as S from "effect/Schema"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
+
+import { $I } from "../../internal/identity.ts"
+import { CensusSpan, CiEvent, count } from "./Census.schema.ts"
+import { PullChangeClass } from "./CensusPulls.schema.ts"
+
+/** Billed minutes or a share of them: finite and not negative. */
+const minutes = (description: string) =>
+  S.Finite.check(S.isGreaterThanOrEqualTo(0)).pipe(S.annotateKey({ description }))
+
+/** A point of a run's time: whole milliseconds since 1970, as turbo writes one. */
+const instant = (description: string) => S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(S.annotateKey({ description }))
+
+/**
+ * How one task of turbo's kept run ended in time
+ *
+ * @category models
+ */
+export class TurboTaskSpan extends S.Opaque<TurboTaskSpan, { readonly brand: unique symbol }>()(
+  S.Struct({
+    startTime: instant("When the task started"),
+    endTime: instant("When the task ended")
+  }).pipe($I.annotate("TurboTaskSpan", { description: "How one task of turbo's kept run ended in time" }))
+) {}
+
+export declare namespace TurboTaskSpan {
+  /**
+   * `TurboTaskSpan` on the wire.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly startTime: number
+    readonly endTime: number
+  }
+}
+
+/**
+ * Whether turbo replayed a task or ran it
+ *
+ * @category models
+ */
+export class TurboTaskCache extends S.Opaque<TurboTaskCache, { readonly brand: unique symbol }>()(
+  S.Struct({
+    status: S.String.pipe(S.annotateKey({ description: "`HIT` when turbo replayed the task, `MISS` when it ran it" }))
+  }).pipe($I.annotate("TurboTaskCache", { description: "Whether turbo replayed a task or ran it" }))
+) {}
+
+export declare namespace TurboTaskCache {
+  /**
+   * `TurboTaskCache` on the wire.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly status: string
+  }
+}
+
+/**
+ * One task of turbo's kept run, with what it hashed
+ *
+ * **Details**
+ *
+ * `inputs` are the files turbo hashed for the task, each path relative to the task's `directory`, which is relative to
+ * the repository's root and empty for a root task. `dependencies` are the tasks it waits for, by turbo's id.
+ *
+ * @category models
+ */
+export class TurboTimedTask extends S.Opaque<TurboTimedTask, { readonly brand: unique symbol }>()(
+  S.Struct({
+    taskId: S.String.pipe(S.annotateKey({ description: "Turbo's id: `<package>#<task>`, or `//#<task>`" })),
+    task: S.String.pipe(S.annotateKey({ description: "The task's name, as its turbo.json keys it" })),
+    directory: S.String.pipe(S.annotateKey({ description: "The package's folder from the root; empty for the root" })),
+    inputs: S.Record(S.String, S.String).pipe(
+      S.annotateKey({ description: "The files turbo hashed, each by its path from the task's folder" }),
+      S.withDecodingDefault(Effect.succeed({}))
+    ),
+    dependencies: S.Array(S.String).pipe(
+      S.annotateKey({ description: "The tasks this one waits for, by turbo's id" }),
+      S.withDecodingDefault(Effect.succeed([]))
+    ),
+    cache: TurboTaskCache,
+    execution: S.OptionFromOptionalKey(TurboTaskSpan).pipe(
+      S.annotateKey({ description: "When it started and ended; none when turbo never started it" })
+    )
+  }).pipe($I.annotate("TurboTimedTask", { description: "One task of turbo's kept run, with what it hashed" }))
+) {}
+
+export declare namespace TurboTimedTask {
+  /**
+   * `TurboTimedTask` on the wire.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly taskId: string
+    readonly task: string
+    readonly directory: string
+    readonly inputs?: { readonly [path: string]: string }
+    readonly dependencies?: ReadonlyArray<string>
+    readonly cache: TurboTaskCache.Encoded
+    readonly execution?: TurboTaskSpan.Encoded
+  }
+}
+
+/**
+ * What every task of a turbo run hashed besides its own inputs
+ *
+ * @category models
+ */
+export class TurboGlobalInputs extends S.Opaque<TurboGlobalInputs, { readonly brand: unique symbol }>()(
+  S.Struct({
+    files: S.Record(S.String, S.String).pipe(
+      S.annotateKey({ description: "The files every task hashed, by their path from the root" }),
+      S.withDecodingDefault(Effect.succeed({}))
+    )
+  }).pipe(
+    $I.annotate("TurboGlobalInputs", { description: "What every task of a turbo run hashed besides its own inputs" })
+  )
+) {}
+
+export declare namespace TurboGlobalInputs {
+  /**
+   * `TurboGlobalInputs` on the wire.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly files?: { readonly [path: string]: string }
+  }
+}
+
+/**
+ * The command a turbo run was given
+ *
+ * @category models
+ */
+export class TurboRunCommand extends S.Opaque<TurboRunCommand, { readonly brand: unique symbol }>()(
+  S.Struct({
+    command: S.String.pipe(
+      S.annotateKey({ description: "The command as turbo writes it back; `--force` in it forced every task" }),
+      S.withDecodingDefault(Effect.succeed(""))
+    )
+  }).pipe($I.annotate("TurboRunCommand", { description: "The command a turbo run was given" }))
+) {}
+
+export declare namespace TurboRunCommand {
+  /**
+   * `TurboRunCommand` on the wire.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly command?: string
+  }
+}
+
+/**
+ * Turbo's kept times of one run, as `--summarize` writes them to `.turbo/runs/<id>.json`
+ *
+ * **Details**
+ *
+ * Only what `ci relevance` reads of the file: the command, the files every task hashed, and each task's inputs,
+ * dependencies, cache result and times.
+ *
+ * @category models
+ */
+export class TurboRunTimes extends S.Opaque<TurboRunTimes, { readonly brand: unique symbol }>()(
+  S.Struct({
+    execution: TurboRunCommand,
+    globalCacheInputs: TurboGlobalInputs.pipe(
+      S.annotateKey({ description: "What every task hashed besides its own inputs" }),
+      S.withDecodingDefault(Effect.succeed({}))
+    ),
+    tasks: S.Array(TurboTimedTask).pipe(S.annotateKey({ description: "Every task of the run" }))
+  }).pipe(
+    $I.annotate("TurboRunTimes", {
+      description: "Turbo's kept times of one run, as `--summarize` writes them to `.turbo/runs/<id>.json`"
+    })
+  )
+) {
+  static readonly FromJson = S.fromJsonString(TurboRunTimes).pipe(
+    withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec) }))
+  )
+}
+
+export declare namespace TurboRunTimes {
+  /**
+   * `TurboRunTimes` on the wire.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly execution: TurboRunCommand.Encoded
+    readonly globalCacheInputs?: TurboGlobalInputs.Encoded
+    readonly tasks: ReadonlyArray<TurboTimedTask.Encoded>
+  }
+}
+
+/**
+ * One timed task of a job, with the changed paths among its inputs
+ *
+ * **Details**
+ *
+ * What a run's kept times say of one task for the pull request the run belongs to: its id and name, the changed paths
+ * turbo hashed for it (from the root), the tasks it waits for, whether turbo replayed it, whether its turbo run was
+ * forced, and when it ran. The paths kept are only those the pull request changed, so the record stays small.
+ *
+ * @category models
+ */
+export class TaskFacts extends S.Opaque<TaskFacts, { readonly brand: unique symbol }>()(
+  S.Struct({
+    taskId: S.String.pipe(S.annotateKey({ description: "Turbo's id: `<package>#<task>`, or `//#<task>`" })),
+    task: S.String.pipe(S.annotateKey({ description: "The task's name" })),
+    touched: S.Array(S.String).pipe(
+      S.annotateKey({ description: "The changed paths among the task's own inputs, from the root" })
+    ),
+    globalTouched: S.Array(S.String).pipe(
+      S.annotateKey({ description: "The changed paths among what every task of its run hashed, from the root" })
+    ),
+    dependencies: S.Array(S.String).pipe(S.annotateKey({ description: "The tasks it waits for, by turbo's id" })),
+    replayed: S.Boolean.pipe(S.annotateKey({ description: "Whether turbo replayed it from a cache" })),
+    forced: S.Boolean.pipe(S.annotateKey({ description: "Whether its turbo run was given `--force`" })),
+    span: S.OptionFromNullOr(TurboTaskSpan).pipe(
+      S.annotateKey({ description: "When it started and ended; null when it never started" })
+    )
+  }).pipe($I.annotate("TaskFacts", { description: "One timed task of a job, with the changed paths among its inputs" }))
+) {}
+
+export declare namespace TaskFacts {
+  /**
+   * `TaskFacts` on the wire.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly taskId: string
+    readonly task: string
+    readonly touched: ReadonlyArray<string>
+    readonly globalTouched: ReadonlyArray<string>
+    readonly dependencies: ReadonlyArray<string>
+    readonly replayed: boolean
+    readonly forced: boolean
+    readonly span: TurboTaskSpan.Encoded | null
+  }
+}
+
+/**
+ * The timed tasks of one job, read from the artifact its times are kept under
+ *
+ * @category models
+ */
+export class JobTimes extends S.Opaque<JobTimes, { readonly brand: unique symbol }>()(
+  S.Struct({
+    artifact: S.String.pipe(S.annotateKey({ description: "The artifact the job's turbo times are kept under" })),
+    tasks: S.Array(TaskFacts).pipe(S.annotateKey({ description: "Every task of every turbo run of the job" }))
+  }).pipe(
+    $I.annotate("JobTimes", {
+      description: "The timed tasks of one job, read from the artifact its times are kept under"
+    })
+  )
+) {}
+
+export declare namespace JobTimes {
+  /**
+   * `JobTimes` on the wire.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly artifact: string
+    readonly tasks: ReadonlyArray<TaskFacts.Encoded>
+  }
+}
+
+/**
+ * The kept times read for one run attempt, as the cache keeps them
+ *
+ * **Details**
+ *
+ * One entry for each artifact asked for and found; an artifact asked for and not found (expired, or never uploaded)
+ * is named in `missing`.
+ *
+ * @category models
+ */
+export class RunTimes extends S.Opaque<RunTimes, { readonly brand: unique symbol }>()(
+  S.Struct({
+    jobs: S.Array(JobTimes).pipe(S.annotateKey({ description: "The jobs whose times were found" })),
+    missing: S.Array(S.String).pipe(S.annotateKey({ description: "The artifacts asked for and not found" }))
+  }).pipe($I.annotate("RunTimes", { description: "The kept times read for one run attempt, as the cache keeps them" }))
+) {
+  static readonly FromJson = S.fromJsonString(RunTimes).pipe(
+    withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec), encodeEffect: S.encodeEffect(codec) }))
+  )
+}
+
+export declare namespace RunTimes {
+  /**
+   * `RunTimes` on the wire.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly jobs: ReadonlyArray<JobTimes.Encoded>
+    readonly missing: ReadonlyArray<string>
+  }
+}
+
+/**
+ * What a job of `ci.yml` is to a change
+ *
+ * **Details**
+ *
+ * `Planning` is the plan's own job, never counted; `Gate` a required name that waits for the others; `Reached` a job
+ * one of whose partitions the plan allocates for the change; `NotReached` one whose partitions it leaves out;
+ * `Unmapped` a job whose name the partition table does not hold, counted as reached and named.
+ *
+ * @category models
+ */
+export const JobVerdict = LiteralKit(["Planning", "Gate", "Reached", "NotReached", "Unmapped"]).pipe(
+  $I.annotate("JobVerdict", { description: "What a job of ci.yml is to a change" })
+)
+
+export type JobVerdict = typeof JobVerdict.Type
+
+export declare namespace JobVerdict {
+  /**
+   * `JobVerdict` on the wire.
+   *
+   * @category models
+   */
+  export type Encoded = "Planning" | "Gate" | "Reached" | "NotReached" | "Unmapped"
+}
+
+/**
+ * Why a task the change did not reach still ran
+ *
+ * **Details**
+ *
+ * `ForcedRun`: its turbo run was given `--force`. `WiderInputs`: the change reached it only through what every task of
+ * the run hashes (turbo's global inputs, or the lockfile), not through its own inputs. `NoCacheResult`: no input of
+ * it changed, and still no result was there to replay.
+ *
+ * @category models
+ */
+export const TaskCause = LiteralKit(["ForcedRun", "WiderInputs", "NoCacheResult"]).pipe(
+  $I.annotate("TaskCause", { description: "Why a task the change did not reach still ran" })
+)
+
+export type TaskCause = typeof TaskCause.Type
+
+export declare namespace TaskCause {
+  /**
+   * `TaskCause` on the wire.
+   *
+   * @category models
+   */
+  export type Encoded = "ForcedRun" | "WiderInputs" | "NoCacheResult"
+}
+
+/**
+ * What a timed task is to a change
+ *
+ * **Details**
+ *
+ * `Reached`: a changed path is among its own inputs, or a task it waits for is reached. `WholeTree`: a law listed by
+ * name as reading the whole tree, reached by every change and shown apart. `Replayed`: not reached, and turbo replayed
+ * it, which is the cache doing its work. `Irrelevant`: not reached, and run all the same, with the cause.
+ *
+ * @category models
+ */
+export const TaskVerdict = S.TaggedUnion({
+  Reached: {},
+  WholeTree: {},
+  Replayed: {},
+  Irrelevant: { cause: TaskCause.pipe(S.annotateKey({ description: "Why it ran" })) }
+}).pipe($I.annotate("TaskVerdict", { description: "What a timed task is to a change" }))
+
+export type TaskVerdict = typeof TaskVerdict.Type
+
+export declare namespace TaskVerdict {
+  /**
+   * `TaskVerdict` on the wire.
+   *
+   * @category models
+   */
+  export type Encoded =
+    | { readonly _tag: "Reached" }
+    | { readonly _tag: "WholeTree" }
+    | { readonly _tag: "Replayed" }
+    | { readonly _tag: "Irrelevant"; readonly cause: TaskCause.Encoded }
+}
+
+/**
+ * The billed minutes the change could not fail, by cause
+ *
+ * **Details**
+ *
+ * `jobNotReached` is whole jobs the plan leaves out for the change; the other three are tasks inside a reached job.
+ *
+ * @category models
+ */
+export class Causes extends S.Opaque<Causes, { readonly brand: unique symbol }>()(
+  S.Struct({
+    jobNotReached: minutes("Minutes in jobs the plan leaves out for the change"),
+    forcedRun: minutes("Minutes in tasks not reached that ran because their turbo run was forced"),
+    widerInputs: minutes("Minutes in tasks reached only through what every task hashes"),
+    noCacheResult: minutes("Minutes in tasks not reached that found no result to replay")
+  }).pipe($I.annotate("Causes", { description: "The billed minutes the change could not fail, by cause" }))
+) {
+  static readonly none = Causes.make({ jobNotReached: 0, forcedRun: 0, widerInputs: 0, noCacheResult: 0 })
+}
+
+export declare namespace Causes {
+  /**
+   * `Causes` on the wire.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly jobNotReached: number
+    readonly forcedRun: number
+    readonly widerInputs: number
+    readonly noCacheResult: number
+  }
+}
+
+/**
+ * One event's runs and billed minutes for a pull request, and what of them the change could not fail
+ *
+ * @category models
+ */
+export class EventRelevance extends S.Opaque<EventRelevance, { readonly brand: unique symbol }>()(
+  S.Struct({
+    event: CiEvent.pipe(S.annotateKey({ description: "The event" })),
+    runs: count("The runs of the event that belong to the pull request"),
+    billedMinutes: minutes("Their jobs' billed minutes, the planning job left out"),
+    cancelledMinutes: minutes("Of those, the minutes inside cancelled runs"),
+    planningMinutes: minutes("The planning job's billed minutes, counted nowhere else"),
+    wholeTree: minutes("Minutes in tasks listed by name as reading the whole tree, counted as reached"),
+    causes: Causes
+  }).pipe(
+    $I.annotate("EventRelevance", {
+      description: "One event's runs and billed minutes for a pull request, and what of them the change could not fail"
+    })
+  )
+) {}
+
+export declare namespace EventRelevance {
+  /**
+   * `EventRelevance` on the wire.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly event: CiEvent.Encoded
+    readonly runs: number
+    readonly billedMinutes: number
+    readonly cancelledMinutes: number
+    readonly planningMinutes: number
+    readonly wholeTree: number
+    readonly causes: Causes.Encoded
+  }
+}
+
+/**
+ * One merged pull request's billed minutes and the part its change could not fail
+ *
+ * **Details**
+ *
+ * `pathsWhole` is false when GitHub gave fewer paths than the pull request changes, and then the plan runs every job,
+ * as it does for a change it cannot read. `jobsUnmapped` names the jobs the partition table does not hold, counted as
+ * reached; `timesUnread` the reached jobs whose kept times were not found, whose minutes count as reached.
+ *
+ * @category models
+ */
+export class PullRelevance extends S.Opaque<PullRelevance, { readonly brand: unique symbol }>()(
+  S.Struct({
+    number: S.Int.check(S.isGreaterThanOrEqualTo(1)).pipe(S.annotateKey({ description: "The pull request's number" })),
+    changeClass: PullChangeClass.pipe(S.annotateKey({ description: "What its paths make it" })),
+    files: count("The paths read for it"),
+    pathsWhole: S.Boolean.pipe(S.annotateKey({ description: "Whether every changed path was read" })),
+    events: S.Array(EventRelevance).pipe(S.annotateKey({ description: "Each event's runs and minutes" })),
+    jobsUnmapped: S.Array(S.String).pipe(
+      S.annotateKey({ description: "Job names the partition table does not hold, counted as reached" })
+    ),
+    timesUnread: count("Reached jobs whose kept times were not found, counted as reached")
+  }).pipe(
+    $I.annotate("PullRelevance", {
+      description: "One merged pull request's billed minutes and the part its change could not fail"
+    })
+  )
+) {}
+
+export declare namespace PullRelevance {
+  /**
+   * `PullRelevance` on the wire.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly number: number
+    readonly changeClass: PullChangeClass.Encoded
+    readonly files: number
+    readonly pathsWhole: boolean
+    readonly events: ReadonlyArray<EventRelevance.Encoded>
+    readonly jobsUnmapped: ReadonlyArray<string>
+    readonly timesUnread: number
+  }
+}
+
+/**
+ * A window's billed minutes and the share its changes could not fail, against the 10% line
+ *
+ * @category models
+ */
+export class RelevanceTotals extends S.Opaque<RelevanceTotals, { readonly brand: unique symbol }>()(
+  S.Struct({
+    billedMinutes: minutes("Every merged pull request's billed minutes, the planning job left out"),
+    irrelevantMinutes: minutes("Of those, the minutes its change could not fail"),
+    share: S.OptionFromNullOr(S.Finite.check(S.isBetween({ minimum: 0, maximum: 1 }))).pipe(
+      S.annotateKey({ description: "Irrelevant over billed; null when nothing was billed" })
+    ),
+    wholeTree: minutes("Minutes in tasks listed as reading the whole tree, counted as reached"),
+    planningMinutes: minutes("The planning job's minutes, counted nowhere else"),
+    causes: Causes
+  }).pipe(
+    $I.annotate("RelevanceTotals", {
+      description: "A window's billed minutes and the share its changes could not fail, against the 10% line"
+    })
+  )
+) {}
+
+export declare namespace RelevanceTotals {
+  /**
+   * `RelevanceTotals` on the wire.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly billedMinutes: number
+    readonly irrelevantMinutes: number
+    readonly share: number | null
+    readonly wholeTree: number
+    readonly planningMinutes: number
+    readonly causes: Causes.Encoded
+  }
+}
+
+/**
+ * The documents-only changes' billed minutes at the median and p90, against the 5-minute line
+ *
+ * @category models
+ */
+export class DocumentsCost extends S.Opaque<DocumentsCost, { readonly brand: unique symbol }>()(
+  S.Struct({
+    pulls: count("The documents-only pull requests merged in the window"),
+    p50: S.OptionFromNullOr(minutes("The median, nearest rank")).pipe(
+      S.annotateKey({ description: "The median of their billed minutes, nearest rank; null when none merged" })
+    ),
+    p90: S.OptionFromNullOr(minutes("The 90th percentile, nearest rank")).pipe(
+      S.annotateKey({ description: "The 90th percentile of their billed minutes; null when none merged" })
+    )
+  }).pipe(
+    $I.annotate("DocumentsCost", {
+      description: "The documents-only changes' billed minutes at the median and p90, against the 5-minute line"
+    })
+  )
+) {}
+
+export declare namespace DocumentsCost {
+  /**
+   * `DocumentsCost` on the wire.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly pulls: number
+    readonly p50: number | null
+    readonly p90: number | null
+  }
+}
+
+/**
+ * The relevance of a window's merged pull requests
+ *
+ * @category models
+ */
+export class RelevanceReport extends S.Opaque<RelevanceReport, { readonly brand: unique symbol }>()(
+  S.Struct({
+    span: CensusSpan,
+    pulls: S.Array(PullRelevance).pipe(S.annotateKey({ description: "Each pull request merged in the window" })),
+    totals: RelevanceTotals,
+    documents: DocumentsCost
+  }).pipe($I.annotate("RelevanceReport", { description: "The relevance of a window's merged pull requests" }))
+) {
+  static readonly FromJson = S.fromJsonString(RelevanceReport).pipe(
+    withStatics((codec) => ({ encodeEffect: S.encodeEffect(codec) }))
+  )
+}
+
+export declare namespace RelevanceReport {
+  /**
+   * `RelevanceReport` on the wire, as `--json` prints it.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly span: CensusSpan.Encoded
+    readonly pulls: ReadonlyArray<PullRelevance.Encoded>
+    readonly totals: RelevanceTotals.Encoded
+    readonly documents: DocumentsCost.Encoded
+  }
+}
