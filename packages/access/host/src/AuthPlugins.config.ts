@@ -69,5 +69,5 @@ export const authPlugins = (input: {
   browserHandoff,
   ...input.signInCodes.pipe(O.map(signInCodes), O.toArray),
   ...O.toArray(input.directory),
-  ...O.toArray(O.flatten(O.fromUndefinedOr(input.oneTap)))
+  ...O.fromUndefinedOr(input.oneTap).pipe(O.flatten, O.toArray)
 ]

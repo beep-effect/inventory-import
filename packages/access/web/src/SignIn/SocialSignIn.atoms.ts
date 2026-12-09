@@ -39,10 +39,8 @@ export const signInWithSocial = Atom.fn((provider: SocialProvider) => withPageCo
  *
  * @category constants
  */
-export const socialReturn = Atom.make(
-  Effect.sync(() =>
-    O.flatMap(O.fromNullishOr(globalThis.location), (location) =>
-      O.fromNullishOr(new URLSearchParams(location.search).get("error"))
-    )
+export const socialReturn = Atom.make(() =>
+  O.flatMap(O.fromNullishOr(globalThis.location), (location) =>
+    O.fromNullishOr(new URLSearchParams(location.search).get("error"))
   )
 )
