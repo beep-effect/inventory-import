@@ -27,6 +27,7 @@ import { mcpIssuer, oauthAndMcp } from "./McpIssuer.config.ts"
 import { accountOperators } from "./Operators.config.ts"
 import { organizationKeys } from "./OrganizationKeys.config.ts"
 import { stagePasskeys } from "./Passkey.config.ts"
+import { organizationSso } from "./Sso.config.ts"
 import { memberUsernames } from "./Username.config.ts"
 import { browserAccounts } from "./internal/browserAccounts.ts"
 
@@ -69,5 +70,6 @@ export const authPlugins = (input: {
   browserHandoff,
   ...input.signInCodes.pipe(O.map(signInCodes), O.toArray),
   ...O.toArray(input.directory),
+  organizationSso,
   ...O.fromUndefinedOr(input.oneTap).pipe(O.flatten, O.toArray)
 ]
