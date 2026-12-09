@@ -19,6 +19,8 @@ import { examplesAt, helpTreeCommand } from "@beep/cli-help/Mount"
 
 import { captureCommand } from "./Capture.command.ts"
 import { cleanupCommand } from "./Cleanup.command.ts"
+import { clipCommand } from "./Clip.command.ts"
+import { componentsCommand } from "./Components.command.ts"
 import { introspectCommand } from "./Introspect.command.ts"
 import { readManifestInput } from "./ManifestInput.task.ts"
 import { operationsCommand } from "./Operations.command.ts"
@@ -85,6 +87,8 @@ export const mapCommand = Command.make("map").pipe(
   Command.withSubcommands([
     captureCommand,
     cleanupCommand,
+    clipCommand,
+    componentsCommand,
     introspectCommand,
     operationsCommand,
     scrubCommand,
