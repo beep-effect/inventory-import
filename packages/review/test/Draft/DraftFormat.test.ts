@@ -110,10 +110,10 @@ it.effect(
     const flags = toFlags(decision)
     expect(flags).toEqual({ accepted: [""] })
     const failure = yield* Effect.flip(ReviewDecisionFromFlags.decodeEffect(flags))
-    expect(S.isSchemaError(failure)).toBe(true)
+    assertTrue(S.isSchemaError(failure))
     const invalid = ReviewDecision.make(decision, { disableChecks: true })
     const encodingFailure = yield* Effect.flip(ReviewDecisionFromFlags.encodeEffect(invalid))
-    expect(S.isSchemaError(encodingFailure)).toBe(true)
+    assertTrue(S.isSchemaError(encodingFailure))
   })
 )
 

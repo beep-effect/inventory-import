@@ -1,4 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
 import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import { dual } from "effect/Function"
@@ -81,7 +82,7 @@ const members: {
           const [finding, printed] = row
           // The row's key is the member's own case, told by the union's guard for it.
           expect(O.exists(R.get(schema.guards, tag), (is) => is(finding))).toBe(true)
-          expect(S.is(schema)(finding)).toBe(true)
+          assertTrue(S.is(schema)(finding))
           const said = sentence(finding)
           expect(P.isString(said) ? said : `${streamWord(said.to)}: ${said.text}`).toBe(printed)
         })

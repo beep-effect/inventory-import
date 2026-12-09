@@ -7436,6 +7436,15 @@
       "rationale": "Import.AnImportIsOpenedAgainOnlyByReopen requires a closed import to become open only by ReopenImport from Imported or TakenBack; UndoingGroup.OnlyTheLastGroupInForceIsTakenBack requires the undone group to be the import's topGroup. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:77c59aeea4d9c37b7cc4b4ae9c09d37d18a11772f386d59a3f79ebdcbb38b171",
+      "review_key": "similar-code:review:v1:df7c7b22ca3277ffaaa9dca23200fb7b69ab7bc0669718e331e6257e21ea9861",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "account grants a deploy job's account-level permission groups (Workers, D1, Secrets Store) on the account resource; zones grants production's zone-level groups (routes, DNS, Page Rules) on every zone under the account, a nested resource map. Two Cloudflare token policies with different groups and resource shapes."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:77f5712b73c31b5a4f5809af3b13f324ac5651a9f10f2f31ceaa724b9f81ae09",
       "review_key": "similar-code:review:v1:33c405f66719effc03e517b07a296805ecd7bb16ebb5bd0b315e66f404dd9652",
       "candidate_worthy": true,
@@ -15498,6 +15507,15 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "Import.OnlyAnImportWithNothingInForceIsRemoved requires a removal only from an open import with inForce and standing at 0; Import.TheMatchingMovesOnlyOnAnOpenImport requires matching unchanged on any step from a non-open staged import. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:fab0a522273322f3be51294202c3b83bed0f7625f13545aee0983f73a8150e4a",
+      "review_key": "similar-code:review:v1:d70c7da94a5cf4fc83e80ad2e7456ecfb18840064c64fc91e3ae95121609c4b6",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "startedLine builds a check record's `Started` line (pid, host, subject, worktree, commit) and endedLine its `Ended` line (outcome, cpu, memory, turbo notes, covered paths) in CheckHistory.test.ts. Two cases of one union with no field in common but v, id and at; they share only the shape of a fixture builder."
     },
     {
       "candidate_id": "similar-code:candidate:v1:fabb531e2dfd9f039e80b404f735bc3957a452e593c2af9c8677f7825e1c6793",
