@@ -19,13 +19,14 @@ import {
 } from "../../../src/internal/composer/anchors.ts"
 import { composeFlowMap, composeFlowSeq } from "../../../src/internal/composer/flow.ts"
 import { NodeMeta, createState } from "../../../src/internal/composer/state.ts"
+import { CstNode } from "../../../src/internal/cst.ts"
 import { RawDiagnostic } from "../../../src/internal/diagnostics.ts"
 import { ParseOptionsInput } from "../../../src/internal/options.ts"
 
 describe("anchor machinery boundary behavior", () => {
   it.effect("uses the CST source when the expected sigil is absent", () =>
     Effect.sync(() => {
-      const cst = { type: "alias", source: "fallback", offset: 0, length: 1 } as const
+      const cst = CstNode.make({ type: "alias", source: "fallback", offset: 0, length: 1 })
       assert.strictEqual(getAnchorName(cst, "x"), "fallback")
       assert.strictEqual(getAliasName(cst, ""), "fallback")
       for (const delimiter of [" ", "\t", "\n", "\r", "{", "}", "[", "]", ","]) {
@@ -43,7 +44,7 @@ describe("anchor machinery boundary behavior", () => {
         { composeFlowMap, composeFlowSeq },
         ParseOptionsInput.make({ maxAliasCount: 1 })
       )
-      const cst = { type: "alias", source: "*name", offset: 0, length: 5 } as const
+      const cst = CstNode.make({ type: "alias", source: "*name", offset: 0, length: 5 })
       checkAnchorOnAlias(NodeMeta.make({}), cst, state)
       assert.deepStrictEqual(state.errors.items(), [])
       checkAnchorOnAlias(NodeMeta.make({ anchor: "other" }), cst, state)
@@ -107,7 +108,11 @@ describe("anchor machinery boundary behavior", () => {
 it.effect("positions a tag-on-alias error at the alias when no tag span is supplied", () =>
   Effect.sync(() => {
     const state = createState("*name", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
-    checkAnchorOnAlias(NodeMeta.make({ tag: "!!str" }), { type: "alias", source: "*name", offset: 0, length: 5 }, state)
+    checkAnchorOnAlias(
+      NodeMeta.make({ tag: "!!str" }),
+      CstNode.make({ type: "alias", source: "*name", offset: 0, length: 5 }),
+      state
+    )
     assert.deepStrictEqual(state.errors.items(), [
       RawDiagnostic.make({
         code: "UnexpectedToken",

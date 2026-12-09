@@ -21,7 +21,7 @@ import {
 } from "../../../src/internal/composer/block.ts"
 import { composeFlowMap, composeFlowSeq } from "../../../src/internal/composer/flow.ts"
 import { createState } from "../../../src/internal/composer/state.ts"
-import type { CstNode } from "../../../src/internal/cst.ts"
+import { CstNode } from "../../../src/internal/cst.ts"
 import { ParseOptionsInput } from "../../../src/internal/options.ts"
 import { fcRuns } from "../../support/fcRuns.ts"
 
@@ -54,26 +54,28 @@ const sampleCst: {
     const text = `${prefix}${sample.value} # ${sample.comment}\n`
     const children: CstNode[] = sequence
       ? [
-          { type: "whitespace", source: "-", offset: 0, length: 1 },
-          { type: "flow-scalar", source: `${sample.value}`, offset: 2, length: `${sample.value}`.length }
+          CstNode.make({ type: "whitespace", source: "-", offset: 0, length: 1 }),
+          CstNode.make({ type: "flow-scalar", source: `${sample.value}`, offset: 2, length: `${sample.value}`.length })
         ]
       : [
-          { type: "whitespace", source: ":", offset: 3, length: 1 },
-          { type: "flow-scalar", source: `${sample.value}`, offset: 5, length: `${sample.value}`.length }
+          CstNode.make({ type: "whitespace", source: ":", offset: 3, length: 1 }),
+          CstNode.make({ type: "flow-scalar", source: `${sample.value}`, offset: 5, length: `${sample.value}`.length })
         ]
-    children.push({
-      type: "comment",
-      source: `# ${sample.comment}`,
-      offset: prefix.length + `${sample.value}`.length + 1,
-      length: sample.comment.length + 2
-    })
-    const cst: CstNode = {
+    children.push(
+      CstNode.make({
+        type: "comment",
+        source: `# ${sample.comment}`,
+        offset: prefix.length + `${sample.value}`.length + 1,
+        length: sample.comment.length + 2
+      })
+    )
+    const cst: CstNode = CstNode.make({
       type: sequence ? "block-seq" : "block-map",
       source: text,
       offset: 0,
       length: text.length,
       children
-    }
+    })
     return { text, children, cst }
   }
 )

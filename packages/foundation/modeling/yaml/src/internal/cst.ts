@@ -78,7 +78,7 @@ export declare namespace CstNodeType {
     | "error"
 }
 
-const CstNodeFields = S.Struct({
+const cstNodeFields = {
   type: CstNodeType.pipe(S.annotateKey({ description: "Syntactic category of the raw node." })),
   source: S.String.pipe(
     S.annotateKey({
@@ -87,11 +87,6 @@ const CstNodeFields = S.Struct({
   ),
   offset: S.Finite.pipe(S.annotateKey({ description: "Zero-based UTF-16 offset in the input source." })),
   length: S.Finite.pipe(S.annotateKey({ description: "Length of the source slice in UTF-16 code units." }))
-}).pipe($I.annotate("CstNodeFields", { description: "Non-recursive fields of a concrete syntax node." }))
-type CstNodeFields = typeof CstNodeFields.Type
-
-interface RecursiveCstNode extends CstNodeFields {
-  readonly children?: ReadonlyArray<RecursiveCstNode>
 }
 
 /**
@@ -102,28 +97,22 @@ interface RecursiveCstNode extends CstNodeFields {
  * ```ts
  * import * as S from "effect/Schema"
  * import { CstNode } from "./cst.ts"
- * console.log(S.is(CstNode)({ type: "document", source: "", offset: 0, length: 0, children: [] })) // true
+ * console.log(S.is(CstNode)(CstNode.make({ type: "document", source: "", offset: 0, length: 0, children: [] }))) // true
  * ```
  *
  * @category schemas
  */
-export const CstNode = S.Struct({
-  ...CstNodeFields.fields,
-  children: S.suspend((): S.Codec<RecursiveCstNode, CstNode.Encoded> => CstNode).pipe(
-    S.Array,
-    S.optionalKey,
-    S.annotateKey({ description: "Ordered raw children of a container; absent on leaf nodes." })
-  )
-}).pipe($I.annotate("CstNode", { description: "Recursive concrete syntax tree preserving every raw source span." }))
-
-/**
- * A single YAML CST node: its type, raw source slice, span, and optional
- * recursive children. No interpretation occurs at the CST level — `true` is
- * still the string `"true"`.
- *
- * @category type-level
- */
-export type CstNode = typeof CstNode.Type
+export class CstNode extends S.Class<CstNode, { readonly brand: unique symbol }>($I.id("CstNode"))(
+  {
+    ...cstNodeFields,
+    children: S.suspend((): S.Codec<CstNode, CstNode.Encoded> => CstNode).pipe(
+      S.Array,
+      S.optionalKey,
+      S.annotateKey({ description: "Ordered raw children of a container; absent on leaf nodes." })
+    )
+  },
+  { description: "Recursive concrete syntax tree preserving every raw source span." }
+) {}
 
 export declare namespace CstNode {
   /**

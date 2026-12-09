@@ -12,7 +12,7 @@ import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import type { CstNode } from "./cst.ts"
+import { CstNode, childrenOf } from "./cst.ts"
 import { CstNodeType } from "./cst.ts"
 import { $I } from "./identity.ts"
 import { lexAll } from "./lexer.ts"
@@ -43,12 +43,12 @@ const MAX_CST_DEPTH = 256 + 8
 
 function depthErrorNode(state: ParserState): CstNode {
   const token = advance(state)
-  return {
+  return CstNode.make({
     type: "error",
     source: token.value,
     offset: token.offset,
     length: token.length
-  }
+  })
 }
 
 const nested: {
@@ -88,32 +88,32 @@ function isDocumentBoundary(token: YamlToken.Data): boolean {
   return YamlTokenKind.is["document-start"](token.kind) || YamlTokenKind.is["document-end"](token.kind)
 }
 
-type ContainerNode = CstNode & { readonly children: ReadonlyArray<CstNode> }
-
 const makeContainerNode: {
-  (type: CstNodeType, children: CstNode[], text: string): ContainerNode
-  (children: CstNode[], text: string): (type: CstNodeType) => ContainerNode
-} = dual(3, (type: CstNodeType, children: CstNode[], text: string): ContainerNode => {
+  (type: CstNodeType, children: CstNode[], text: string): CstNode
+  (children: CstNode[], text: string): (type: CstNodeType) => CstNode
+} = dual(3, (type: CstNodeType, children: CstNode[], text: string): CstNode => {
   if (A.isReadonlyArrayEmpty(children)) {
-    return { type, source: "", offset: 0, length: 0, children }
+    return CstNode.make({ type, source: "", offset: 0, length: 0, children })
   }
   const first = A.getUnsafe(children, 0)
   const last = A.getUnsafe(children, children.length - 1)
   const offset = first.offset
   const end = last.offset + last.length
   const source = Str.slice(offset, end)(text)
-  return { type, source, offset, length: end - offset, children }
+  return CstNode.make({ type, source, offset, length: end - offset, children })
 })
 
 const makeLeafNode: {
   (type: CstNodeType, token: YamlToken.Data, text: string): CstNode
   (token: YamlToken.Data, text: string): (type: CstNodeType) => CstNode
-} = dual(3, (type: CstNodeType, token: YamlToken.Data, text: string): CstNode => ({
-  type,
-  source: Str.slice(token.offset, token.offset + token.length)(text),
-  offset: token.offset,
-  length: token.length
-}))
+} = dual(3, (type: CstNodeType, token: YamlToken.Data, text: string): CstNode =>
+  CstNode.make({
+    type,
+    source: Str.slice(token.offset, token.offset + token.length)(text),
+    offset: token.offset,
+    length: token.length
+  })
+)
 
 function consumeTrivia(state: ParserState): CstNode[] {
   const nodes: CstNode[] = []
@@ -738,7 +738,7 @@ const parseDocumentEnd: {
   }
 })
 
-function parseDocument(state: ParserState): ContainerNode {
+function parseDocument(state: ParserState): CstNode {
   const children: CstNode[] = []
   parseDocumentPrologue(state, children)
 
@@ -771,13 +771,13 @@ const parseDocuments: {
   const documents: CstNode[] = []
 
   if (atEnd(state)) {
-    return [{ type: "document", source: "", offset: 0, length: 0, children: [] }]
+    return [CstNode.make({ type: "document", source: "", offset: 0, length: 0, children: [] })]
   }
 
   while (!atEnd(state)) {
     const doc = parseDocument(state)
 
-    const docChildren = doc.children
+    const docChildren = childrenOf(doc)
     const hasDocStart = A.some(docChildren, (c) => CstNodeType.is.whitespace(c.type) && c.source === "---")
     const hasContent = A.some(
       docChildren,

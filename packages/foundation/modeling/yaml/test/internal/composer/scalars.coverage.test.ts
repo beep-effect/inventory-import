@@ -5,29 +5,32 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import { composeFlowMap, composeFlowSeq } from "../../../src/internal/composer/flow.ts"
 import * as C from "../../../src/internal/composer/scalars.ts"
 import { createState } from "../../../src/internal/composer/state.ts"
-import type { CstNode, CstNodeType } from "../../../src/internal/cst.ts"
+import type { CstNodeType } from "../../../src/internal/cst.ts"
+import { CstNode } from "../../../src/internal/cst.ts"
 import { ParseOptionsInput } from "../../../src/internal/options.ts"
 
 const leaf: {
   (source: string, offset: number): (type: CstNodeType) => CstNode
   (type: CstNodeType, source: string, offset: number): CstNode
-} = dual(3, (type: CstNodeType, source: string, offset: number): CstNode => ({
-  type,
-  source,
-  offset,
-  length: source.length
-}))
+} = dual(3, (type: CstNodeType, source: string, offset: number): CstNode =>
+  CstNode.make({
+    type,
+    source,
+    offset,
+    length: source.length
+  })
+)
 const node: {
   (source: string, offset: number, children: ReadonlyArray<CstNode>): (type: CstNodeType) => CstNode
   (type: CstNodeType, source: string, offset: number, children: ReadonlyArray<CstNode>): CstNode
-} = dual(4, (type: CstNodeType, source: string, offset: number, children: ReadonlyArray<CstNode>): CstNode => ({
-  ...leaf(type, source, offset),
-  children
-}))
+} = dual(4, (type: CstNodeType, source: string, offset: number, children: ReadonlyArray<CstNode>): CstNode =>
+  CstNode.make(Struct.assign(leaf(type, source, offset), { children }))
+)
 const scalar = (source: string) => C.getScalarValue(leaf("flow-scalar", source, 0))
 const block: {
   (text: string | undefined, offset: number): (source: string) => string
@@ -140,10 +143,11 @@ describe("scalar seam coverage", () => {
       assertSome(C.findFirstContent([colon]), colon)
       assertSome(C.findLastContent([colon]), colon)
       expect(C.indexOfChild([], content)).toBe(-1)
+      const solidTrivia = [nl, comment, blank]
       for (const [children, expected] of [
         [undefined, false],
-        [trivia, false],
-        [[...trivia, colon], true],
+        [solidTrivia, false],
+        [[...solidTrivia, colon], true],
         [[blank, leaf("whitespace", "?", 0)], false],
         [[content], false]
       ] as const) {

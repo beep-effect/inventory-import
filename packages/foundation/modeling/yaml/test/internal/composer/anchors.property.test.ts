@@ -4,6 +4,7 @@ import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
 import { getAliasName, getAnchorName, scanName } from "../../../src/internal/composer/anchors.ts"
+import { CstNode } from "../../../src/internal/cst.ts"
 import { fcRuns } from "../../support/fcRuns.ts"
 
 const runs = { arbitrary: fcRuns(100) }
@@ -15,8 +16,8 @@ describe("anchor-name parser properties", () => {
       Effect.sync(() => {
         const name = scanName(input, 0)
         assert.strictEqual(scanName(name, 0), name)
-        const anchor = { type: "anchor", source: `&${name}`, offset: 0, length: name.length + 1 } as const
-        const alias = { type: "alias", source: `*${name}`, offset: 0, length: name.length + 1 } as const
+        const anchor = CstNode.make({ type: "anchor", source: `&${name}`, offset: 0, length: name.length + 1 })
+        const alias = CstNode.make({ type: "alias", source: `*${name}`, offset: 0, length: name.length + 1 })
         assert.strictEqual(getAnchorName(anchor, anchor.source), name)
         assert.strictEqual(getAliasName(alias, alias.source), name)
         const parsedAnchor = getAnchorName(anchor, `&${input}`)

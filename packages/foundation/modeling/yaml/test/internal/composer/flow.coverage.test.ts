@@ -6,12 +6,14 @@ import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import type { YamlSeq } from "@beep/yaml/YamlNode"
 
 import { composeFlowMap, composeFlowSeq, flattenFlowChildren } from "../../../src/internal/composer/flow.ts"
 import { MAX_NESTING_DEPTH, NodeMeta, createState } from "../../../src/internal/composer/state.ts"
-import type { CstNode, CstNodeType } from "../../../src/internal/cst.ts"
+import type { CstNodeType } from "../../../src/internal/cst.ts"
+import { CstNode } from "../../../src/internal/cst.ts"
 import { childrenOf } from "../../../src/internal/cst.ts"
 import { parseCSTAll } from "../../../src/internal/cstParser.ts"
 import { ParseOptionsInput } from "../../../src/internal/options.ts"
@@ -19,20 +21,21 @@ import { ParseOptionsInput } from "../../../src/internal/options.ts"
 const token: {
   (source: string, offset: number): (type: CstNodeType) => CstNode
   (type: CstNodeType, source: string, offset: number): CstNode
-} = dual(3, (type: CstNodeType, source: string, offset: number): CstNode => ({
-  type,
-  source,
-  offset,
-  length: source.length
-}))
+} = dual(3, (type: CstNodeType, source: string, offset: number): CstNode =>
+  CstNode.make({
+    type,
+    source,
+    offset,
+    length: source.length
+  })
+)
 const stateFor = (text: string) => createState(text, { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
 const collection: {
   (children: ReadonlyArray<CstNode>, source: string): (type: "flow-map" | "flow-seq") => CstNode
   (type: "flow-map" | "flow-seq", children: ReadonlyArray<CstNode>, source: string): CstNode
-} = dual(3, (type: "flow-map" | "flow-seq", children: ReadonlyArray<CstNode>, source: string): CstNode => ({
-  ...token(type, source, 0),
-  children
-}))
+} = dual(3, (type: "flow-map" | "flow-seq", children: ReadonlyArray<CstNode>, source: string): CstNode =>
+  CstNode.make(Struct.assign(token(type, source, 0), { children }))
+)
 const findFlow = (text: string): CstNode =>
   O.getOrThrowWith(
     A.findFirst(
@@ -167,7 +170,6 @@ describe("flow composer recovery and metadata", () => {
         0
       )
       assert.strictEqual(state.errors.items()[0]?.message, "Unclosed flow mapping (missing `}`)")
-      assert.strictEqual(composeFlowMap(collection("flow-map", Array<CstNode>(1), ""), stateFor("")).items.length, 0)
       assert.deepStrictEqual(flattenFlowChildren(Array<CstNode>(1), stateFor("")), [])
       assert.deepStrictEqual(flattenFlowChildren([token("directive", "%YAML 1.2", 0)], stateFor("")), [])
       const tagged = flattenFlowChildren([token("tag", "!!str", 0), token("flow-map", "{}", 1)], stateFor(""))

@@ -4,6 +4,7 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
 import type { YamlParseError } from "@beep/yaml/Yaml"
@@ -23,7 +24,9 @@ const CstNodes = S.Array(CstNode).pipe(withStatics((schema) => ({ is: S.is(schem
 const node: {
   (type: CstNode["type"], source: string): CstNode
   (source: string): (type: CstNode["type"]) => CstNode
-} = dual(2, (type: CstNode["type"], source: string): CstNode => ({ type, source, offset: 0, length: source.length }))
+} = dual(2, (type: CstNode["type"], source: string): CstNode =>
+  CstNode.make({ type, source, offset: 0, length: source.length })
+)
 
 describe("round 2 integration seams", () => {
   it.effect("runtime structural codecs validate recursive nodes and engine inputs", () =>
@@ -104,7 +107,10 @@ describe("round 2 integration seams", () => {
       for (const prefix of ['"a\\"b": ', "'a''b': ", "# comment\n", "  # comment\n"]) {
         const source = "|2\n  x\n"
         assert.strictEqual(
-          getScalarValue({ ...node("block-scalar", source), offset: prefix.length }, prefix + source),
+          getScalarValue(
+            CstNode.make(Struct.assign(node("block-scalar", source), { offset: prefix.length })),
+            prefix + source
+          ),
           "x\n"
         )
       }

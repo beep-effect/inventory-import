@@ -56,7 +56,7 @@ import {
   sameLine
 } from "../src/internal/composer/state.ts"
 import { resolveTagHandle, validateTagHandlesInDocument } from "../src/internal/composer/tags.ts"
-import type { CstNode } from "../src/internal/cst.ts"
+import { CstNode } from "../src/internal/cst.ts"
 import { ParseOptionsInput } from "../src/internal/options.ts"
 import { fcRuns } from "./support/fcRuns.ts"
 
@@ -207,8 +207,8 @@ describe("g1 core regressions", () => {
 
   it("calls restored composer helpers directly with upstream optional defaults", () => {
     const state = createState("&x *x", flow, ParseOptionsInput.make({}))
-    const anchor: CstNode = { type: "anchor", offset: 0, length: 2, source: "&x" }
-    const alias: CstNode = { type: "alias", offset: 3, length: 2, source: "*x" }
+    const anchor: CstNode = CstNode.make({ type: "anchor", offset: 0, length: 2, source: "&x" })
+    const alias: CstNode = CstNode.make({ type: "alias", offset: 3, length: 2, source: "*x" })
     const scalar = YamlScalar.make({ value: 1, style: "plain", offset: 0, length: 1 })
     assert.strictEqual(state.options.maxAliasCount, 100)
     assert.strictEqual(createState("", flow, ParseOptionsInput.make({ maxAliasCount: 3 })).options.maxAliasCount, 3)
@@ -261,16 +261,16 @@ describe("g1 core regressions", () => {
   it("positions repeated malformed collection tags through the document CST validator", () => {
     const source = "a: !!% [1]\nb: !!% [2]\n"
     const state = createState(source, flow, ParseOptionsInput.make({}))
-    const cst: CstNode = {
+    const cst: CstNode = CstNode.make({
       type: "document",
       offset: 0,
       length: source.length,
       source,
       children: [
-        { type: "tag", offset: 3, length: 3, source: "!!%" },
-        { type: "tag", offset: 14, length: 3, source: "!!%" }
+        CstNode.make({ type: "tag", offset: 3, length: 3, source: "!!%" }),
+        CstNode.make({ type: "tag", offset: 14, length: 3, source: "!!%" })
       ]
-    }
+    })
     validateTagHandlesInDocument(cst, state, "all")
     assert.strictEqual(state.errors.items().length, 2)
     for (const offset of [3, 14]) {
@@ -332,11 +332,11 @@ describe("g8 tag diagnostic provenance", () => {
     const source = "!missing!bad%GG value"
     const state = createState(source, flow, ParseOptionsInput.make({}))
     MutableHashMap.set(state.tagMap, "!missing!", "urn:")
-    const tag: CstNode = { type: "tag", source: "!missing!bad%GG", offset: 0, length: 14 }
+    const tag: CstNode = CstNode.make({ type: "tag", source: "!missing!bad%GG", offset: 0, length: 14 })
     assert.strictEqual(resolveTagHandle(tag.source, state, tag), "urn:bad%GG")
     assert.strictEqual(resolveTagHandle(tag.source, state, tag), "urn:bad%GG")
     validateTagHandlesInDocument(
-      { type: "document", source, offset: 0, length: source.length, children: [tag] },
+      CstNode.make({ type: "document", source, offset: 0, length: source.length, children: [tag] }),
       state,
       "all"
     )

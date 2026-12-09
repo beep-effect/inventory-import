@@ -6,6 +6,7 @@ import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import { YamlParseOptions } from "@beep/yaml/Yaml"
 import { Yaml } from "@beep/yaml/Yaml"
@@ -27,7 +28,7 @@ import {
   lineIndentColumn,
   sameLine
 } from "../src/internal/composer/state.ts"
-import { childrenOf } from "../src/internal/cst.ts"
+import { CstNode, childrenOf } from "../src/internal/cst.ts"
 import { parseCSTAll } from "../src/internal/cstParser.ts"
 import { ParseOptionsInput } from "../src/internal/options.ts"
 import { RawDirective } from "../src/internal/rawDocument.ts"
@@ -112,7 +113,7 @@ describe("composer review regressions", () => {
   })
 
   it("dispatches CST helpers with omitted and supplied optional arguments", () => {
-    const scalar = { type: "flow-scalar", source: "123", offset: 0, length: 3 } as const
+    const scalar = CstNode.make({ type: "flow-scalar", source: "123", offset: 0, length: 3 })
     assert.strictEqual(getScalarValue(scalar), "123")
     assert.strictEqual(pipe(scalar, getScalarValue()), "123")
     assert.strictEqual(pipe(scalar, getScalarValue("123")), "123")
@@ -359,15 +360,20 @@ describe("g8 required composer regressions", () => {
       )
       assert.ok(cst)
       let reads = 0
-      const children = A.map(childrenOf(cst), (child) => ({
-        ...child,
-        get source() {
-          reads++
-          return child.source
-        }
-      }))
+      const children = A.map(
+        childrenOf(cst),
+        (child) =>
+          new Proxy(child, {
+            get: (target, key, receiver) => {
+              if (key === "source") reads++
+              return Reflect.get(target, key, receiver)
+            }
+          })
+      )
       const state = createState(text, { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({ uniqueKeys: false }))
-      composeFlowMap({ ...cst, children }, state)
+      const readsBefore = reads
+      composeFlowMap(CstNode.make(Struct.assign(cst, { children })), state)
+      assert.ok(reads > readsBefore)
       assert.strictEqual(
         A.filter(state.errors.items(), (error) => error.code === "MalformedFlowCollection").length,
         count * 2 - 1

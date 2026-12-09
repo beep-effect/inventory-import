@@ -19,6 +19,7 @@ import {
   hasMeta,
   lineCol
 } from "../../../src/internal/composer/state.ts"
+import { CstNode } from "../../../src/internal/cst.ts"
 import { RawDiagnostic } from "../../../src/internal/diagnostics.ts"
 import { ParseOptionsInput } from "../../../src/internal/options.ts"
 
@@ -68,7 +69,7 @@ describe("composer state coverage", () => {
         { composeFlowMap, composeFlowSeq },
         ParseOptionsInput.make({ strict: false, uniqueKeys: false, maxAliasCount: 0 })
       )
-      const cst = { type: "flow-seq", source: "[]", offset: 7, length: 2 } as const
+      const cst = CstNode.make({ type: "flow-seq", source: "[]", offset: 7, length: 2 })
       assert.deepStrictEqual(state.options, { strict: false, uniqueKeys: false, maxAliasCount: 0 })
       assert.strictEqual(enterNesting(state, cst), true)
       exitNesting(state)

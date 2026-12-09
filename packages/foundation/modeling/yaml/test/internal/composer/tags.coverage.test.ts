@@ -5,11 +5,13 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as P from "effect/Predicate"
+import * as Struct from "effect/Struct"
 
 import { composeFlowMap, composeFlowSeq } from "../../../src/internal/composer/flow.ts"
 import { createState } from "../../../src/internal/composer/state.ts"
 import { parseDirective, resolveTagHandle, validateTagHandlesInDocument } from "../../../src/internal/composer/tags.ts"
-import type { CstNode, CstNodeType } from "../../../src/internal/cst.ts"
+import type { CstNodeType } from "../../../src/internal/cst.ts"
+import { CstNode } from "../../../src/internal/cst.ts"
 import { RawDiagnostic } from "../../../src/internal/diagnostics.ts"
 import { ParseOptionsInput } from "../../../src/internal/options.ts"
 import { RawDirective } from "../../../src/internal/rawDocument.ts"
@@ -18,12 +20,14 @@ const stateFor = (text: string) => createState(text, { composeFlowMap, composeFl
 const token: {
   (source: string, offset: number): (type: CstNodeType) => CstNode
   (type: CstNodeType, source: string, offset: number): CstNode
-} = dual(3, (type: CstNodeType, source: string, offset: number): CstNode => ({
-  type,
-  source,
-  offset,
-  length: source.length
-}))
+} = dual(3, (type: CstNodeType, source: string, offset: number): CstNode =>
+  CstNode.make({
+    type,
+    source,
+    offset,
+    length: source.length
+  })
+)
 
 describe("tag composer coverage", () => {
   it.effect("tag handles resolve defaults, custom prefixes, empty prefixes and verbatim URIs", () =>
@@ -96,7 +100,7 @@ describe("tag composer coverage", () => {
           (source, index) => token("tag", source, index * 20)
         )
       ]
-      validateTagHandlesInDocument({ ...token("document", "", 0), children }, state, "all")
+      validateTagHandlesInDocument(CstNode.make(Struct.assign(token("document", "", 0), { children })), state, "all")
       assert.deepStrictEqual(
         A.map(state.errors.items(), (error) => [error.code, error.offset]),
         [
@@ -107,13 +111,17 @@ describe("tag composer coverage", () => {
       )
       const second = stateFor("")
       validateTagHandlesInDocument(
-        { ...token("document", "", 0), children: [token("tag", "!app!x", 0)] },
+        CstNode.make(Struct.assign(token("document", "", 0), { children: [token("tag", "!app!x", 0)] })),
         second,
         "all"
       )
       assert.strictEqual(second.errors.items()[0]?.message, "Tag handle !app! is not declared in this document")
       validateTagHandlesInDocument(
-        { ...token("document", "", 0), children: [{ ...token("flow-seq", "", 0), children: Array<CstNode>(1) }] },
+        CstNode.make(
+          Struct.assign(token("document", "", 0), {
+            children: [CstNode.make(Struct.assign(token("flow-seq", "", 0), { children: [] }))]
+          })
+        ),
         second,
         "all"
       )

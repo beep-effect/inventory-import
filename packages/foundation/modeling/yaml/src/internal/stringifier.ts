@@ -13,6 +13,7 @@ import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { defect } from "@beep/utils/Defect"
@@ -961,7 +962,7 @@ const stringifyArrayLines: {
     }
 
     if (ctx.defaultCollectionStyle === "flow") {
-      const flowCtx: StringifyContext = { ...ctx, inFlow: true }
+      const flowCtx: StringifyContext = StringifyContext.make(Struct.assign(ctx, { inFlow: true }))
       const items: string[] = []
       for (const item of arr) {
         items.push(A.join(yield* stringifyUnindentedLines(item, flowCtx, depth + 1, false), " "))
@@ -1046,7 +1047,7 @@ const renderFlowObject: {
     depth: number
   ): Result.Result<string, StringifyError> =>
     Result.gen(function* () {
-      const flowCtx: StringifyContext = { ...ctx, inFlow: true }
+      const flowCtx: StringifyContext = StringifyContext.make(Struct.assign(ctx, { inFlow: true }))
       const pairs: string[] = []
       for (const k of keys) {
         const keyStr = renderPlainKey(k, ctx, true)
@@ -1737,7 +1738,7 @@ const stringifyMapNodeLines: {
       return [withMetadataPrefix("{}", node)]
     }
     if (collectionStyleOf(node, ctx) === "flow") {
-      const flowCtx: StringifyContext = { ...ctx, inFlow: true }
+      const flowCtx: StringifyContext = StringifyContext.make(Struct.assign(ctx, { inFlow: true }))
       const entries: FlowEntry[] = []
       for (const pair of items) entries.push(yield* mapFlowEntry(pair, flowCtx, depth, !ctx.forceDefaultStyles))
       return renderFlowCollectionLines(node, entries, ctx, "{", "}")
@@ -2124,7 +2125,9 @@ const pushBlockMapValue: {
     depth: number,
     pad: string
   ): Result.Result<void, StringifyError> => {
-    const valCtx: StringifyContext = { ...ctx, parentPosition: "block-map-value" }
+    const valCtx: StringifyContext = StringifyContext.make(
+      Struct.assign(ctx, { parentPosition: "block-map-value" as const })
+    )
     return Result.map(stringifyNodeLines(valNode, valCtx, depth + 1), (valLines) => {
       const v: MapValueEmit = {
         head,
@@ -2314,7 +2317,7 @@ const stringifySeqNodeLines: {
       return [withMetadataPrefix("[]", node)]
     }
     if (collectionStyleOf(node, ctx) === "flow") {
-      const flowCtx: StringifyContext = { ...ctx, inFlow: true }
+      const flowCtx: StringifyContext = StringifyContext.make(Struct.assign(ctx, { inFlow: true }))
       const emitComments = !ctx.forceDefaultStyles
       const entries: FlowEntry[] = []
       for (const item of items) {
@@ -2324,7 +2327,9 @@ const stringifySeqNodeLines: {
     }
     const pad = Str.repeat(ctx.indent)(" ")
     const lines: string[] = []
-    const itemCtx: StringifyContext = { ...ctx, parentPosition: "block-seq-item" }
+    const itemCtx: StringifyContext = StringifyContext.make(
+      Struct.assign(ctx, { parentPosition: "block-seq-item" as const })
+    )
     for (const item of items) {
       yield* pushBlockSeqNodeItem(lines, item, itemCtx, depth, pad)
     }

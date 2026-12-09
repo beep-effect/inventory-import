@@ -4,6 +4,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 
 import { YamlMap, YamlScalar, YamlSeq } from "@beep/yaml/YamlNode"
 
@@ -15,26 +16,28 @@ import {
 } from "../../../src/internal/composer/document.ts"
 import { composeFlowMap, composeFlowSeq } from "../../../src/internal/composer/flow.ts"
 import { createState } from "../../../src/internal/composer/state.ts"
-import type { CstNode, CstNodeType } from "../../../src/internal/cst.ts"
+import type { CstNodeType } from "../../../src/internal/cst.ts"
+import { CstNode } from "../../../src/internal/cst.ts"
 import { ParseOptionsInput } from "../../../src/internal/options.ts"
 import type { RawYamlDocument } from "../../../src/internal/rawDocument.ts"
 
 const leaf: {
   (source: string, offset: number): (type: CstNodeType) => CstNode
   (type: CstNodeType, source: string, offset: number): CstNode
-} = dual(3, (type: CstNodeType, source: string, offset: number): CstNode => ({
-  type,
-  source,
-  offset,
-  length: source.length
-}))
+} = dual(3, (type: CstNodeType, source: string, offset: number): CstNode =>
+  CstNode.make({
+    type,
+    source,
+    offset,
+    length: source.length
+  })
+)
 const node: {
   (source: string, offset: number, children: ReadonlyArray<CstNode>): (type: CstNodeType) => CstNode
   (type: CstNodeType, source: string, offset: number, children: ReadonlyArray<CstNode>): CstNode
-} = dual(4, (type: CstNodeType, source: string, offset: number, children: ReadonlyArray<CstNode>): CstNode => ({
-  ...leaf(type, source, offset),
-  children
-}))
+} = dual(4, (type: CstNodeType, source: string, offset: number, children: ReadonlyArray<CstNode>): CstNode =>
+  CstNode.make(Struct.assign(leaf(type, source, offset), { children }))
+)
 const composeEmpty = (text: string): RawYamlDocument =>
   composeDocument(
     leaf("document", text, 0),

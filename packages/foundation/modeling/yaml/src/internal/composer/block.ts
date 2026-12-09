@@ -6,7 +6,7 @@
 
 import * as A from "effect/Array"
 import * as Data from "effect/Data"
-import { dual } from "effect/Function"
+import { dual, pipe } from "effect/Function"
 import * as Match from "effect/Match"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as P from "effect/Predicate"
@@ -746,20 +746,17 @@ const diagnoseOuterPropertyCollision: {
 } = dual(3, (scan: BlockMapScan, nextProperty: CstNode, state: ComposerState): void => {
   if (P.isNotUndefined(scan.pendingMeta.anchor))
     validatePendingProperty(
-      {
-        ...nextProperty,
-        type: "anchor"
-      },
+      CstNode.make(Struct.assign(nextProperty, { type: "anchor" as const })),
       scan.outerMeta,
       state
     )
   if (P.isNotUndefined(scan.pendingMeta.tag))
     validatePendingProperty(
-      {
-        ...nextProperty,
-        type: "tag",
-        ...scan.pendingMeta.tagSpan
-      },
+      CstNode.make(
+        pipe(Struct.assign(nextProperty, { type: "tag" as const }), (tag) =>
+          P.isNotUndefined(scan.pendingMeta.tagSpan) ? Struct.assign(tag, scan.pendingMeta.tagSpan) : tag
+        )
+      ),
       scan.outerMeta,
       state
     )

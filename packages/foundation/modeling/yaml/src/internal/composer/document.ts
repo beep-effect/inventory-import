@@ -5,7 +5,7 @@
  */
 
 import * as A from "effect/Array"
-import { dual } from "effect/Function"
+import { dual, pipe } from "effect/Function"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as MutableRef from "effect/MutableRef"
 import * as Num from "effect/Number"
@@ -20,7 +20,7 @@ import * as O from "@beep/utils/Option"
 
 import type { YamlNode } from "../../YamlNode.ts"
 import { YamlAlias, YamlMap, YamlPair, YamlScalar, YamlSeq } from "../../YamlNode.ts"
-import type { CstNode } from "../cst.ts"
+import { CstNode } from "../cst.ts"
 import { childrenOf, hasWidth } from "../cst.ts"
 import { CstNodeType } from "../cst.ts"
 import { parseCSTAll } from "../cstParser.ts"
@@ -317,8 +317,18 @@ const validateMetaMerge: {
   const { state } = walk
   const meta = MutableRef.get(walk.meta)
   const outerMeta = MutableRef.get(walk.outerMeta)
-  if (P.isNotUndefined(meta.anchor)) validatePendingProperty({ ...child, type: "anchor" }, outerMeta, state)
-  if (P.isNotUndefined(meta.tag)) validatePendingProperty({ ...child, type: "tag", ...meta.tagSpan }, outerMeta, state)
+  if (P.isNotUndefined(meta.anchor))
+    validatePendingProperty(CstNode.make(Struct.assign(child, { type: "anchor" as const })), outerMeta, state)
+  if (P.isNotUndefined(meta.tag))
+    validatePendingProperty(
+      CstNode.make(
+        pipe(Struct.assign(child, { type: "tag" as const }), (tag) =>
+          P.isNotUndefined(meta.tagSpan) ? Struct.assign(tag, meta.tagSpan) : tag
+        )
+      ),
+      outerMeta,
+      state
+    )
 })
 
 const copyPendingProperties: {
