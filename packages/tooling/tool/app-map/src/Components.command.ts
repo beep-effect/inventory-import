@@ -23,6 +23,7 @@ import { installCaptureHttp } from "./CaptureHttp.task.ts"
 import { captureSession } from "./CaptureSession.task.ts"
 import { installCaptureSocket } from "./CaptureSocket.task.ts"
 import { ComponentPage } from "./ComponentPage.service.ts"
+import { walkRoutes } from "./Components.rules.ts"
 import type { ComponentsError } from "./Components.schema.ts"
 import { ComponentsReport } from "./Components.schema.ts"
 import { readComponents } from "./Components.task.ts"
@@ -85,7 +86,7 @@ export const componentsCommand = Command.make(
     const session = policy.capture.session
     if (session === undefined) return yield* Effect.fail("Configure the target's capture.session landing check.")
     const landing = new URL(session.landingUrl)
-    const walk = A.isReadonlyArrayNonEmpty(routes) ? routes : [landing.pathname]
+    const walk = walkRoutes({ routes, landing })
     const targetDirectory = paths.dirname(paths.resolve(target))
     const map = yield* externalDirectory({ raw: policy.folders.map, targetDirectory })
     yield* captureSession({
@@ -109,7 +110,7 @@ export const componentsCommand = Command.make(
         }).pipe(
           Effect.provideService(
             ComponentPage,
-            ComponentPage.make({ page, pace, target: policy, origin: landing.origin })
+            ComponentPage.make({ browser: ComponentPage.fromPage(page), pace, target: policy, origin: landing.origin })
           )
         )
         const run = paths.basename(directory)

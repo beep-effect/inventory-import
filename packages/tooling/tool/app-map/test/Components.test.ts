@@ -19,6 +19,7 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import { sha256 } from "@noble/hashes/sha2.js"
@@ -26,9 +27,17 @@ import { bytesToHex } from "@noble/hashes/utils.js"
 
 import { UnknownValue } from "@beep/schema/Wire"
 
-import type { ComponentPageShape } from "../src/ComponentPage.service.ts"
+import type { ComponentBrowser, ComponentPageShape, PageElement } from "../src/ComponentPage.service.ts"
 import { ComponentPage } from "../src/ComponentPage.service.ts"
-import { chooseElements, deniedRoute, hoverUnseen, readFibers, readableName } from "../src/Components.rules.ts"
+import {
+  chooseElements,
+  deniedRoute,
+  hoverUnseen,
+  readFibers,
+  readableName,
+  shotMasks,
+  walkRoutes
+} from "../src/Components.rules.ts"
 import {
   ComponentEntry,
   ComponentShot,
@@ -37,8 +46,9 @@ import {
   FoundElement
 } from "../src/Components.schema.ts"
 import { readComponents } from "../src/Components.task.ts"
+import { makeSessionPace } from "../src/SessionPace.task.ts"
 import { Target } from "../src/Target.schema.ts"
-import { parseColor, readTokens } from "../src/Tokens.rules.ts"
+import { parseColor, parseFamilies, readTokens } from "../src/Tokens.rules.ts"
 
 const styles = (overrides: Partial<ComponentStyles.Encoded> = {}) =>
   ComponentStyles.make({
@@ -128,16 +138,34 @@ describe("component rules", () => {
     expect(deniedRoute("/", target)).toEqual(O.none())
   })
 
+  it("walks the landing screen with its query and fragment when no route is given", () => {
+    const landing = new URL("https://app.test/?import=123&step=review#rows")
+    expect(walkRoutes({ routes: [], landing })).toEqual(["/?import=123&step=review#rows"])
+    expect(walkRoutes({ routes: ["/items"], landing })).toEqual(["/items"])
+  })
+
+  it("compares the path the browser opens, not the route as written", () => {
+    const kept = O.some("The target keeps /settings/ off film")
+    expect(deniedRoute("/settings?tab=people", target)).toEqual(kept)
+    expect(deniedRoute("/settings#people", target)).toEqual(kept)
+    expect(deniedRoute("/./settings", target)).toEqual(kept)
+    expect(deniedRoute("/items/../settings/people", target)).toEqual(kept)
+    expect(deniedRoute("/%73ettings", target)).toEqual(kept)
+    expect(deniedRoute("/items?next=/settings", target)).toEqual(O.none())
+    expect(deniedRoute("/settingsx?tab=people", target)).toEqual(O.none())
+  })
+
   it("counts what the fibers gave", () => {
     const reading = readFibers([
       element({ index: 0, fiber: "BZ" }),
       element({ index: 1, fiber: "Button" }),
       element({ index: 2, fiber: "BZ" }),
-      element({ index: 3, fiber: null })
+      element({ index: 3, fiber: null }),
+      element({ index: 4, fiber: "" })
     ])
     expect([reading.elements, reading.withFiber, reading.readable, reading.names, reading.unreadable]).toEqual([
+      5,
       4,
-      3,
       1,
       ["Button"],
       ["BZ"]
@@ -169,6 +197,59 @@ describe("component rules", () => {
   })
 })
 
+/** A browser that writes down each move made on it, in order, and answers every style probe alike. */
+const browser = (log: Array<string>): ComponentBrowser => {
+  const write = (line: string) =>
+    Effect.sync(() => {
+      log.push(line)
+    })
+  const named = ({ pattern, index }: PageElement) => `${pattern} #${index}`
+  return {
+    open: (url) => write(`open ${url}`),
+    quiet: Effect.void,
+    evaluate: (expression) =>
+      Str.includes("blur()")(expression) ? write("focus off") : write("read styles").pipe(Effect.as(styles())),
+    hover: (element) => write(`hover ${named(element)}`),
+    focus: (element) => write(`focus ${named(element)}`),
+    pointerOff: write("pointer off"),
+    screenshot: ({ element, masks }) =>
+      write(`shoot ${named(element)} masking ${A.join(masks, " ")}`).pipe(Effect.as(new Uint8Array([137, 80, 78, 71])))
+  }
+}
+
+describe("the component page", () => {
+  it.live(
+    "masks the denied dialogs as well as the fields, and shoots a component at rest with no pointer or focus on the page",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ComponentsError> {
+      const log: Array<string> = []
+      const masked = Target.make(
+        Struct.assign(target, {
+          capture: { denyRoutes: [], denyDialogs: ['[role="dialog"][aria-label="Delete"]'], maskFields: ["input"] }
+        })
+      )
+      expect(shotMasks(masked.capture)).toEqual(["input", '[role="dialog"][aria-label="Delete"]'])
+      const pace = yield* makeSessionPace(masked)
+      const page = ComponentPage.make({ browser: browser(log), pace, target: masked, origin: "http://localhost:4173" })
+      yield* page.shoot({ pattern: "[data-slot]", index: 0, state: "Rest" })
+      expect(log).toEqual([
+        "pointer off",
+        "focus off",
+        "read styles",
+        'shoot [data-slot] #0 masking input [role="dialog"][aria-label="Delete"]'
+      ])
+      log.length = 0
+      yield* page.shoot({ pattern: "[data-slot]", index: 0, state: "Hover" })
+      expect(log).toEqual([
+        "hover [data-slot] #0",
+        "read styles",
+        'shoot [data-slot] #0 masking input [role="dialog"][aria-label="Delete"]',
+        "pointer off",
+        "focus off"
+      ])
+    })
+  )
+})
+
 describe("component schemas", () => {
   it("ComponentsError generates only valid values", () => {
     new TestSchema.Asserts(ComponentsError).arbitrary().verifyGeneration()
@@ -187,6 +268,42 @@ describe("design tokens", () => {
     )
     expect(parseColor("rgba(0, 0, 0, 0)")).toEqual(O.none())
     expect(parseColor("color(display-p3 1 0 0)")).toEqual(O.none())
+  })
+
+  it("keeps a quoted family whole, commas and all, through to its token", () => {
+    expect(parseFamilies('"ACME, Sans", serif')).toEqual(["ACME, Sans", "serif"])
+    expect(parseFamilies("'IBM Plex Sans', ui-sans-serif , sans-serif")).toEqual([
+      "IBM Plex Sans",
+      "ui-sans-serif",
+      "sans-serif"
+    ])
+    const entry = ComponentEntry.make({
+      component: "button",
+      rule: "[data-slot]",
+      variant: {},
+      state: "Rest",
+      route: "/",
+      fiber: O.none(),
+      styles: styles({ fontFamily: '"ACME, Sans", serif' }),
+      shot: ComponentShot.make({ path: "/raw/shot.png", sha256: Str.repeat("a", 64) })
+    })
+    expect(readTokens([entry]).fontFamily["fontFamily-1"]?.$value).toEqual(["ACME, Sans", "serif"])
+  })
+
+  it("counts an entry once for a colour it holds in several properties", () => {
+    const entry = (component: string) =>
+      ComponentEntry.make({
+        component,
+        rule: "[data-slot]",
+        variant: {},
+        state: "Rest",
+        route: "/",
+        fiber: O.none(),
+        styles: styles({ color: "rgb(1, 2, 3)", backgroundColor: "rgb(1, 2, 3)", borderColor: "rgb(1, 2, 3)" }),
+        shot: ComponentShot.make({ path: "/raw/shot.png", sha256: Str.repeat("a", 64) })
+      })
+    const use = readTokens([entry("button"), entry("badge")]).color["color-1"]?.$extensions["app-map"]
+    expect([use?.uses, use?.properties]).toEqual([2, ["backgroundColor", "borderColor", "color"]])
   })
 })
 

@@ -7,6 +7,7 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import * as Formatter from "effect/Formatter"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -44,6 +45,9 @@ const unanswered = (entry: S.JsonObject): boolean => {
   const status = P.isObject(response) ? Reflect.get(response, "status") : undefined
   return !P.isNumber(status) || status <= 0
 }
+
+/** An entry's start as the sort compares it: its ISO time as written, anything else written out. */
+const startedText = (started: unknown): string => (P.isString(started) ? started : Formatter.format(started))
 
 interface ArchiveRun<A, E, R> {
   readonly path: string
@@ -115,7 +119,7 @@ const capture = Effect.fn("Map.captureArtifacts")(function* <E, R>(input: {
       ...transport.log.entries
     ],
     Order.make((left: S.JsonObject, right: S.JsonObject) =>
-      Str.localeCompare(String(left.startedDateTime), String(right.startedDateTime))
+      Str.localeCompare(startedText(left.startedDateTime), startedText(right.startedDateTime))
     )
   )
   const joined = paths.join(runFolder, "incomplete-network.har")
