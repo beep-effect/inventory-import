@@ -6,8 +6,9 @@ description: "Four goals, in order, for the runtime under an app builder: a cust
 
 # Brief
 
-Written from the twelve decisions in [decisions/](decisions/) and from [report 01](research/01-the-runtime-lane-by-lane-and-checked.md).
-Each rule below cites the decision that holds it. Benjamin has not yet said this brief matches.
+Written from the decisions in [decisions/](decisions/) and from [report 01](research/01-the-runtime-lane-by-lane-and-checked.md).
+Each rule below cites the decision that holds it. Benjamin said on 2026-12-09 that this brief matches
+([decision](decisions/2026-12-09-the-brief-matches-and-the-goal-workflow-table-is-seeded.md)).
 
 ## Problem
 

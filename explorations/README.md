@@ -156,10 +156,10 @@ A decision reaching outside its own packet may name a goal, a numbered step or a
   sceptics, and ten decisions; three trials named: a Quint model of what Verify leaves out, Bombadil on the
   import's screens, and a generated verify skill.
 
-- [builder-runtime](builder-runtime/README.md): what an app builder runs on (actors on `effect/cluster` or Durable
-  Objects, durable workflows, sandboxes, git, state machines, one screen kit drawn by two renderers), read before
-  any domain is designed. Opened on 2026-12-08. One report, checked by sceptics, and ten decisions; its brief is
-  next.
+- [builder-runtime](builder-runtime/README.md) (graduated): what an app builder runs on (actors on `effect/cluster`
+  or Durable Objects, durable workflows, sandboxes, git, state machines, one screen kit drawn by two renderers),
+  read before any domain is designed. One report, checked by sceptics, a brief and thirteen decisions. Graduated to
+  the goal `workflow-table` (2026-12-09), not yet begun; its brief orders three more.
 
 - [ui-sdk-migration](ui-sdk-migration/README.md): every shadcn component moved to ui-sdk in one pull request. Three
   reports (the web's documentation, strategies and articles; ui-sdk's API and a map of each component; a census of

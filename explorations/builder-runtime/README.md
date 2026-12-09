@@ -2,9 +2,9 @@
 type: Exploration
 title: Builder runtime
 description: What an app builder runs on (actors, durable workflows, sandboxes, git, state machines, a screen kit drawn by two renderers), read from Effect, Alchemy and Cloudflare before any domain is designed.
-status: active
-stage: research
-next: Benjamin says whether the brief matches. Its Map orders four goals; none launches until an active goal has closed.
+status: graduated
+stage: graduated
+next: "the goal workflow-table is seeded, not yet started; it starts when an active goal has closed. The other three goals of the brief are seeded when their turn comes."
 ---
 
 # Builder runtime
@@ -63,6 +63,7 @@ exists.
 - [The description and React first, and effect/ui when stable](decisions/2026-12-09-the-description-and-react-first-and-effect-ui-when-stable.md)
 - [A running workflow finishes on the version it started on](decisions/2026-12-09-a-running-workflow-finishes-on-the-version-it-started-on.md)
 - [The app's history is built before the sandbox](decisions/2026-12-09-the-apps-history-is-built-before-the-sandbox.md)
+- [The brief matches, and the goal workflow-table is seeded](decisions/2026-12-09-the-brief-matches-and-the-goal-workflow-table-is-seeded.md)
 
 Two decisions of the [architecture log](../ideal-architecture/README.md) bound this packet: new goals enter
 [one in, one out](../ideal-architecture/decisions/2026-12-08-packets-open-now-and-goals-go-one-in-one-out.md), and
@@ -80,3 +81,5 @@ its research [starts now on three lanes](../ideal-architecture/decisions/2026-12
 - 2026-12-09 — The [brief](BRIEF.md) written: four goals in order (`workflow-table`, `app-history`, `app-sandbox`,
   `kit-description`), the domain left to another packet's brief. Benjamin answered two questions it raised: a
   running workflow finishes on the version it started on, and the app's history is built before the sandbox.
+- 2026-12-09 — Benjamin said the brief matches. The packet graduated; the goal
+  [workflow-table](../../goals/workflow-table/SPEC.md) is seeded from it and not begun.
