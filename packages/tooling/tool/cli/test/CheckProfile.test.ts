@@ -511,7 +511,8 @@ layer(here)("on this repository", (it) => {
         expect(answer.sentence, index).toContain("@beep/repo-cli")
       }
       for (const path of ["decisions/2026-12-09-a-choice.md", ".agents/skills/shadcn/SKILL.md"]) {
-        expect(documentsOnly(yield* decide("rest", [path])), path).toBe(true)
+        const answer = yield* decide("rest", [path])
+        expect(documentsOnly(answer), path).toBe(true)
       }
     })
   )

@@ -8,7 +8,7 @@
  */
 
 import * as NodeServices from "@effect/platform-node/NodeServices"
-import { describe, expect, layer } from "@effect/vitest"
+import { describe, expect, it, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
@@ -70,7 +70,8 @@ describe("the rule files", () => {
             O.map(alwaysRunMatch(file), (entry) => entry.kind),
             file
           ).toEqual(O.some("Rules"))
-          expect(yield* repo.exists(repo.join(repo.root, file)), file).toBe(true)
+          const found = yield* repo.exists(repo.join(repo.root, file))
+          expect(found, file).toBe(true)
         }
       })
     )

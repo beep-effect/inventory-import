@@ -93,16 +93,13 @@ export const checkReplay = Effect.fn("Check.replay")(function* (options: {
       const base = yield* readLine(merge)
       const diff = yield* git(["diff", "--name-only", "-z", base, commit, "--"])
       const changedFiles = yield* readEntries(diff)
-      const packages = unionPackages(
-        yield* packagesAt({ rev: commit, blobText }).pipe(Effect.provideService(Repo, repo)),
-        yield* packagesAt({ rev: base, blobText }).pipe(Effect.provideService(Repo, repo))
-      )
-      const lock = A.contains(changedFiles, lockfile)
-        ? lockReach({
-            before: yield* lockAt(base).pipe(Effect.provideService(Repo, repo)),
-            after: yield* lockAt(commit).pipe(Effect.provideService(Repo, repo))
-          })
-        : LockReach.cases.NotRead.make({})
+      const atCommit = yield* packagesAt({ rev: commit, blobText }).pipe(Effect.provideService(Repo, repo))
+      const atBase = yield* packagesAt({ rev: base, blobText }).pipe(Effect.provideService(Repo, repo))
+      const packages = unionPackages(atCommit, atBase)
+      const lockChanged = A.contains(changedFiles, lockfile)
+      const before = lockChanged ? yield* lockAt(base).pipe(Effect.provideService(Repo, repo)) : O.none()
+      const after = lockChanged ? yield* lockAt(commit).pipe(Effect.provideService(Repo, repo)) : O.none()
+      const lock = lockChanged ? lockReach({ before, after }) : LockReach.cases.NotRead.make({})
       return A.map(ProfileJob.literals, (job) => {
         const profile = changeProfile(ProfileInput.make({ job, base, packages, taskReads, changedFiles, lock }))
         return ReplayRow.make({

@@ -196,7 +196,8 @@ export const readChange = Effect.fn("Check.profile.readChange")(function* (
       why: `${facts.failure.path} could not be read (${facts.failure.message})`
     })
   // The base's workspaces too: a branch is judged by `main`'s graph as well as its own, never by its own alone.
-  const based = yield* packagesAt({ rev: from.value, blobText: gitBlob }).pipe(Effect.result)
+  const blobText = (blob: string) => gitBlob(blob).pipe(Effect.provideService(Repo, repo))
+  const based = yield* packagesAt({ rev: from.value, blobText }).pipe(Effect.result)
   if (Result.isFailure(based))
     return ChangeRead.cases.Unread.make({
       why: `the workspaces of ${Str.slice(0, 8)(from.value)} could not be read (${based.failure.message})`

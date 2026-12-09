@@ -9,6 +9,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as S from "effect/Schema"
 
 import type { ChangeProfile, ProfileJob } from "../src/commands/Check/CheckProfile.schema.ts"
 import {
@@ -21,15 +22,18 @@ import {
 } from "../src/commands/Check/CheckProfile.schema.ts"
 import { lockReach } from "../src/commands/Check/LockReach.rules.ts"
 
+/** A value written as JSON. */
+const json = (value: unknown): string => O.getOrElse(S.encodeOption(S.fromJsonString(S.Unknown))(value), () => "")
+
 /** A lock as bun writes it, trailing commas and all, from its workspaces, packages and catalog. */
 const lock = (options: {
   readonly workspaces: Readonly<Record<string, unknown>>
   readonly packages: Readonly<Record<string, unknown>>
   readonly catalog?: Readonly<Record<string, string>>
 }): string =>
-  `{\n  "lockfileVersion": 2,\n  "workspaces": ${JSON.stringify(options.workspaces)},\n  "catalog": ${JSON.stringify(
+  `{\n  "lockfileVersion": 2,\n  "workspaces": ${json(options.workspaces)},\n  "catalog": ${json(
     options.catalog ?? { effect: "4.2.0" }
-  )},\n  "packages": ${JSON.stringify(options.packages)},\n}\n`
+  )},\n  "packages": ${json(options.packages)},\n}\n`
 
 const workspaces = {
   "": { name: "inventory-import", devDependencies: { typescript: "6.0.0" } },

@@ -76,7 +76,10 @@ interface Asked {
 /** The package name a value of the lock gives, when it is a map that names one. */
 const nameIn = (value: unknown): O.Option<string> =>
   O.flatMap(decodeKeyed(value), (keyed) =>
-    O.filter(O.filter(R.get(keyed, "name"), P.isString), (name): name is string => Str.isNonEmpty(name))
+    R.get(keyed, "name").pipe(
+      O.filter(P.isString),
+      O.filter((name) => Str.isNonEmpty(name))
+    )
   )
 
 /**
@@ -96,12 +99,15 @@ const meets =
       readonly frontier: ReadonlyArray<Asked>
       readonly seen: HashSet.HashSet<string>
     }): boolean => {
-      const keys = A.dedupe(
-        A.filter(A.flatMap(frontier, candidates), (key) => R.has(side.packages, key) && !HashSet.has(seen, key))
+      const keys: ReadonlyArray<string> = A.dedupe(
+        A.filter(
+          A.flatMap(frontier, (asked) => candidates(asked)),
+          (key: string) => R.has(side.packages, key) && !HashSet.has(seen, key)
+        )
       )
       if (!A.isReadonlyArrayNonEmpty(keys)) return false
       if (A.some(keys, (key) => HashSet.has(changed, key))) return true
-      const next = A.flatMap(keys, (key) => {
+      const next = A.flatMap(keys, (key: string): ReadonlyArray<Asked> => {
         const tuple = O.getOrUndefined(R.get(side.packages, key))
         return A.isArray(tuple) && !isWorkspaceEntry(tuple)
           ? A.map(A.flatMap(tuple, namesIn), (name): Asked => ({ parent: key, name }))
@@ -123,8 +129,8 @@ const sideOf = (text: string): O.Option<{ readonly sections: Keyed; readonly sid
   O.flatMap(decodeLock(text), (sections) =>
     O.map(
       O.all([
-        decodeKeyed(O.getOrElse(R.get(sections, "workspaces"), () => ({}))),
-        decodeKeyed(O.getOrElse(R.get(sections, "packages"), () => ({})))
+        decodeKeyed(R.get(sections, "workspaces").pipe(O.getOrElse(() => ({})))),
+        decodeKeyed(R.get(sections, "packages").pipe(O.getOrElse(() => ({}))))
       ]),
       ([workspaces, packages]) => ({ sections, side: { workspaces, packages } })
     )
@@ -171,7 +177,7 @@ export const lockReach = (options: {
   if (A.contains(reached, root)) return everything("it reaches the root workspace, whose tools every task runs")
   const named = A.map(reached, (folder) => ({
     folder,
-    names: A.dedupe(A.flatMap(sides, (side) => O.toArray(O.flatMap(R.get(side.workspaces, folder), nameIn))))
+    names: A.dedupe(A.flatMap(sides, (side) => R.get(side.workspaces, folder).pipe(O.flatMap(nameIn), O.toArray)))
   }))
   const unnamed = A.findFirst(named, ({ names }) => !A.isReadonlyArrayNonEmpty(names))
   if (O.isSome(unnamed)) return everything(`it reaches ${unnamed.value.folder}, whose entry names no package`)

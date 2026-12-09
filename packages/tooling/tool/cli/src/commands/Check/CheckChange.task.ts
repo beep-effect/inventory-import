@@ -133,7 +133,8 @@ export const packagesAt = Effect.fn("Check.packagesAt")(function* (options: {
       path: options.rev,
       message: `Cannot list the tree of ${options.rev}: ${listed.stderr}`
     })
-  const entries = A.filterMap(yield* readEntries(listed.stdout), Filter.fromPredicateOption(treeEntryOf))
+  const tracked = yield* readEntries(listed.stdout)
+  const entries = A.filterMap(tracked, Filter.fromPredicateOption(treeEntryOf))
   const dirs = workspaceDirs(A.map(entries, (entry) => entry.path))
   const manifests = A.filter(entries, (entry) => A.some(dirs, (dir) => entry.path === `${dir}/package.json`))
   const read = yield* Effect.forEach(
