@@ -10,6 +10,7 @@ import type * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
 import type * as Path from "effect/Path"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 
@@ -19,6 +20,7 @@ import { RoutesReport } from "./Routes.schema.ts"
 import { StateGraphError, StateId, StateReceipt } from "./StateGraph.schema.ts"
 import { graphFile, readRoutes, recordSnapshot } from "./StateGraph.task.ts"
 import { StateGraphStore } from "./StateGraphStore.service.ts"
+import type { Target } from "./Target.schema.ts"
 import { readTarget } from "./TargetFile.task.ts"
 
 const { example } = examplesAt("bun run beep map")
@@ -36,6 +38,23 @@ const paired = <A, B>(input: { readonly left: O.Option<A>; readonly right: O.Opt
   O.isSome(input.left) === O.isSome(input.right)
     ? Effect.succeed(input.left.pipe(O.zipWith(input.right, (a, b) => [a, b] as const)))
     : Effect.fail(StateGraphError.make({ message: `${input.what} go together` }))
+
+// What both commands need: the state graph's store, the file system and paths.
+type CommandNeeds = StateGraphStore | FileSystem.FileSystem | Path.Path
+
+// Both commands read the target, then find the state graph's file from it.
+const targetAndGraph = Effect.fn("Map.targetAndGraph")(function* (input: {
+  readonly target: string
+  readonly graph: O.Option<string>
+}): Effect.fn.Return<
+  { readonly read: { readonly target: Target; readonly targetDirectory: string }; readonly graph: string },
+  StateGraphError,
+  FileSystem.FileSystem | Path.Path
+> {
+  const read = yield* target(input.target)
+  const graph = yield* graphFile(Struct.assign(read, { graph: input.graph }))
+  return { read, graph }
+})
 
 /**
  * Record the screen a driver's snapshot shows as a state of the walk's graph.
@@ -71,10 +90,9 @@ export const stateCommand = Command.make(
   Effect.fn("Map.stateCommand")(function* (input): Effect.fn.Return<
     void,
     StateGraphError | S.SchemaError,
-    StateGraphStore | FileSystem.FileSystem | Path.Path
+    CommandNeeds
   > {
-    const read = yield* target(input.target)
-    const graph = yield* graphFile({ ...read, graph: input.graph })
+    const { read, graph } = yield* targetAndGraph(input)
     const fromAndAction = yield* paired({ left: input.from, right: input.action, what: "--from and --action" })
     const step = yield* O.match(fromAndAction, {
       onNone: () => Effect.succeedNone,
@@ -128,10 +146,9 @@ export const routesCommand = Command.make(
   Effect.fn("Map.routesCommand")(function* (input): Effect.fn.Return<
     void,
     StateGraphError | S.SchemaError,
-    StateGraphStore | FileSystem.FileSystem | Path.Path
+    CommandNeeds
   > {
-    const read = yield* target(input.target)
-    const graph = yield* graphFile({ ...read, graph: input.graph })
+    const { read, graph } = yield* targetAndGraph(input)
     const report = yield* readRoutes({ target: read.target, graph, bundles: input.bundles })
     const encoded = yield* S.encodeEffect(S.fromJsonString(RoutesReport))(report)
     yield* Console.log(encoded)

@@ -8,9 +8,9 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
-import * as Order from "effect/Order"
 import * as Path from "effect/Path"
 
+import { readBundleFiles } from "./BundleFiles.task.ts"
 import {
   apexes,
   classifyHosts,
@@ -29,7 +29,6 @@ import { bundleMarkers } from "./StackMarkers.data.ts"
 import { StackSources } from "./StackSources.service.ts"
 import type { Target } from "./Target.schema.ts"
 
-const bundleFile = /\.[mc]?js$/
 const hostList = "third-party-web@0.30.0"
 
 /**
@@ -49,7 +48,6 @@ export const readStack = Effect.fn("Map.readStack")(function* (input: {
   readonly bundles: O.Option<string>
 }): Effect.fn.Return<StackReport, StackError, StackSources | StackDns | FileSystem.FileSystem | Path.Path> {
   const fs = yield* FileSystem.FileSystem
-  const paths = yield* Path.Path
   const unreadable = (what: string) => () => StackError.make({ message: `Could not read ${what}` })
   const capture = yield* fs
     .readFileString(input.capture)
@@ -57,31 +55,8 @@ export const readStack = Effect.fn("Map.readStack")(function* (input: {
       Effect.flatMap(SavedCapture.FromJson.decodeEffect),
       Effect.mapError(unreadable("the saved capture as an HTTP archive"))
     )
-  const bundleNames = yield* O.match(input.bundles, {
-    onNone: () => Effect.succeed<ReadonlyArray<string>>([]),
-    onSome: (folder) =>
-      fs.readDirectory(folder, { recursive: true }).pipe(
-        Effect.mapBoth({
-          onSuccess: (names) =>
-            A.map(
-              A.filter(names, (name) => bundleFile.test(name)),
-              (name) => paths.join(folder, name)
-            ),
-          onFailure: unreadable("the bundles folder")
-        })
-      )
-  })
-  const bundles = yield* Effect.forEach(
-    A.sort(bundleNames, Order.String),
-    (file) =>
-      fs.readFileString(file).pipe(
-        Effect.mapBoth({
-          onSuccess: (value) => readBundle({ file, value }),
-          onFailure: unreadable(`the bundle ${file}`)
-        })
-      ),
-    { concurrency: 1 }
-  )
+  const read = yield* readBundleFiles({ folder: input.bundles, unreadable })
+  const bundles = A.map(read, ({ file, text }) => readBundle({ file, value: text }))
   const sources = yield* StackSources
   const rules = yield* sources.technologies
   const signatures = yield* sources.signatures
