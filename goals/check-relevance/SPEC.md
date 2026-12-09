@@ -104,3 +104,5 @@ Answered by Benjamin by dialog on 2026-12-09, in
 10. [The SPEC matches](../../explorations/check-selection/decisions/2026-12-09-the-check-relevance-spec-matches.md).
 11. [A job's minutes are shared equally among the tasks running](../../explorations/check-selection/decisions/2026-12-09-a-jobs-minutes-are-shared-equally-among-the-tasks-running.md).
 12. [The planning job is billed and never irrelevant](../../explorations/check-selection/decisions/2026-12-09-the-planning-job-is-billed-and-never-irrelevant.md).
+13. [The "before" reading is three whole days](../../explorations/check-selection/decisions/2026-12-09-the-before-reading-is-three-whole-days.md):
+    2, 6 and 9 December 2026, and the "after" reading the same weekdays a week or more later.
