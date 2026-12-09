@@ -22,6 +22,7 @@ import {
   allocatedFor,
   billedShares,
   causesTotal,
+  forcedJob,
   fromRoot,
   jobPart,
   jobVerdict,
@@ -270,7 +271,7 @@ describe("what a task is to a change", () => {
       taskOf({ id: "e#test", globalTouched: ["bun.lock"] }),
       taskOf({ id: "f#test" })
     ]
-    expect(A.map(taskVerdicts(tasks), tagOf)).toStrictEqual([
+    expect(A.map(taskVerdicts({ tasks, forced: false }), tagOf)).toStrictEqual([
       "Reached",
       "Reached",
       "WholeTree",
@@ -281,13 +282,21 @@ describe("what a task is to a change", () => {
     ])
   })
 
+  it("counts every task not reached in a forced job as a forced run", () => {
+    const tasks = [taskOf({ id: "a#test", touched: ["packages/a/x.ts"] }), taskOf({ id: "b#test" })]
+    expect(A.map(taskVerdicts({ tasks, forced: true }), tagOf)).toStrictEqual(["Reached", "Irrelevant:ForcedRun"])
+    expect(forcedJob({ name: "The root laws", event: "merge_group", table: partitions })).toBe(true)
+    expect(forcedJob({ name: "The root laws", event: "pull_request", table: partitions })).toBe(false)
+    expect(forcedJob({ name: "The search of the model", event: "merge_group", table: partitions })).toBe(false)
+  })
+
   it("follows a reach through a chain of tasks waited for", () => {
     const tasks = [
       taskOf({ id: "c#test", dependencies: ["b#build"] }),
       taskOf({ id: "b#build", dependencies: ["a#build"] }),
       taskOf({ id: "a#build", touched: ["packages/a/x.ts"] })
     ]
-    expect(A.map(taskVerdicts(tasks), tagOf)).toStrictEqual(["Reached", "Reached", "Reached"])
+    expect(A.map(taskVerdicts({ tasks, forced: false }), tagOf)).toStrictEqual(["Reached", "Reached", "Reached"])
   })
 })
 
@@ -307,14 +316,15 @@ describe("the sharing of a job's billed minutes", () => {
 
   it("counts a job the plan leaves out whole, and the planning job nowhere", () => {
     const job = jobOf({ name: "The search of the model", seconds: 150 })
-    const left = jobPart({ job, verdict: "NotReached", times: O.none(), timesWanted: true })
+    const left = jobPart({ job, verdict: "NotReached", times: O.none(), timesWanted: true, forced: false })
     expect(left.billed).toBe(3)
     expect(left.causes.jobNotReached).toBe(3)
     const plan = jobPart({
       job: jobOf({ name: "The plan of this run", seconds: 30 }),
       verdict: "Planning",
       times: O.none(),
-      timesWanted: false
+      timesWanted: false,
+      forced: false
     })
     expect(plan.billed).toBe(0)
     expect(plan.planning).toBe(1)
@@ -333,7 +343,8 @@ describe("the sharing of a job's billed minutes", () => {
       job: jobOf({ name: "The root laws", seconds: 220 }),
       verdict: "Reached",
       times: O.some(times),
-      timesWanted: true
+      timesWanted: true,
+      forced: false
     })
     expect(part.billed).toBe(4)
     expect(part.wholeTree).toBe(1)
@@ -346,7 +357,8 @@ describe("the sharing of a job's billed minutes", () => {
       job: jobOf({ name: "The root laws", seconds: 60 }),
       verdict: "Reached",
       times: O.none(),
-      timesWanted: true
+      timesWanted: true,
+      forced: false
     })
     expect(causesTotal(part.causes)).toBe(0)
     expect(part.timesUnread).toBe(1)

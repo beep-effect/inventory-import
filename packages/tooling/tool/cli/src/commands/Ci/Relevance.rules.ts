@@ -228,6 +228,20 @@ export const timesArtifactOf = (input: {
 }
 
 /**
+ * Whether a job ran every task again whatever the cache held: a merge group's job whose partition's runner forces, as
+ * the workflow gives a merge group `--force` (a runner may pass it on without turbo writing it back in its command).
+ *
+ * @category predicates
+ */
+export const forcedJob = (input: {
+  readonly name: string
+  readonly event: string
+  readonly table: ReadonlyArray<Partition>
+}): boolean =>
+  input.event === CiEvent.Enum.merge_group &&
+  A.some(A.getSomes(partitionsNamed(input)), (partition) => partition.runner.forced)
+
+/**
  * The partitions the plan allocates for a pull request's change, asked as a pull request is, over the workspaces and
  * task inputs given. A change whose paths were not all read is unread, and the plan runs everything for it.
  *
@@ -339,18 +353,22 @@ const reachedIds = (tasks: ReadonlyArray<TaskFacts>): HashSet.HashSet<string> =>
  *
  * A law listed as reading the whole tree is `WholeTree`; a task with a changed path among its own inputs, or that waits
  * for such a task at any depth, is `Reached`; a task turbo replayed is `Replayed`. Any other task ran though the change
- * did not reach it: `ForcedRun` when its run was forced, `WiderInputs` when the change reached it only through what
+ * did not reach it: `ForcedRun` when its turbo run or its whole job was forced, `WiderInputs` when the change reached it only through what
  * every task hashes, and `NoCacheResult` otherwise.
  *
  * @category getters
  */
-export const taskVerdicts = (tasks: ReadonlyArray<TaskFacts>): ReadonlyArray<TaskVerdict> => {
+export const taskVerdicts = (input: {
+  readonly tasks: ReadonlyArray<TaskFacts>
+  readonly forced: boolean
+}): ReadonlyArray<TaskVerdict> => {
+  const tasks = input.tasks
   const reached = reachedIds(tasks)
   return A.map(tasks, (task): TaskVerdict => {
     if (WholeTreeLaw.is(task.task)) return TaskVerdict.cases.WholeTree.make({})
     if (HashSet.has(reached, task.taskId)) return TaskVerdict.cases.Reached.make({})
     if (task.replayed) return TaskVerdict.cases.Replayed.make({})
-    if (task.forced) return TaskVerdict.cases.Irrelevant.make({ cause: "ForcedRun" })
+    if (task.forced || input.forced) return TaskVerdict.cases.Irrelevant.make({ cause: "ForcedRun" })
     if (A.isReadonlyArrayNonEmpty(task.globalTouched))
       return TaskVerdict.cases.Irrelevant.make({ cause: "WiderInputs" })
     return TaskVerdict.cases.Irrelevant.make({ cause: "NoCacheResult" })
@@ -372,19 +390,22 @@ export const overlapShares = (tasks: ReadonlyArray<TaskFacts>): ReadonlyArray<nu
       Order.Number
     )
   )
-  const pieces = A.zip(points, A.drop(points, 1))
+  const pieces = A.map(A.zip(points, A.drop(points, 1)), ([from, to]) => ({
+    from,
+    to,
+    running: A.length(
+      A.filter(tasks, (task) => O.exists(task.span, (span) => span.startTime <= from && span.endTime >= to))
+    )
+  }))
   return A.map(tasks, (task) =>
     O.match(task.span, {
       onNone: () => 0,
       onSome: (own) =>
         Num.sumAll(
-          A.map(pieces, ([from, to]) => {
-            if (own.startTime > from || own.endTime < to) return 0
-            const running = A.length(
-              A.filter(tasks, (other) => O.exists(other.span, (span) => span.startTime <= from && span.endTime >= to))
-            )
-            return O.getOrElse(Num.divide(to - from, running), () => 0)
-          })
+          A.map(
+            A.filter(pieces, (piece) => own.startTime <= piece.from && own.endTime >= piece.to),
+            (piece) => O.getOrElse(Num.divide(piece.to - piece.from, piece.running), () => 0)
+          )
         )
     })
   )
@@ -450,6 +471,7 @@ export const jobPart = (input: {
   readonly verdict: JobVerdict
   readonly times: O.Option<JobTimes>
   readonly timesWanted: boolean
+  readonly forced: boolean
 }): JobPart => {
   const billed = billedMinutes(input.job)
   const part = (fields: Partial<JobPart>): JobPart => ({
@@ -470,7 +492,7 @@ export const jobPart = (input: {
       O.match(input.times, {
         onNone: () => part({ timesUnread: input.timesWanted && billed > 0 ? 1 : 0 }),
         onSome: (times) => {
-          const verdicts = taskVerdicts(times.tasks)
+          const verdicts = taskVerdicts({ tasks: times.tasks, forced: input.forced })
           const shares = billedShares({ billed, tasks: times.tasks })
           const of = (keep: (verdict: TaskVerdict) => boolean) =>
             Num.sumAll(A.map(A.zip(verdicts, shares), ([verdict, share]) => (keep(verdict) ? share : 0)))
@@ -535,7 +557,8 @@ export const pullRelevanceOf = (input: {
         job,
         verdict,
         times: timesOfJob({ name: job.name, times: one.times, table: input.table }),
-        timesWanted: O.isSome(timesArtifactOf({ name: job.name, table: input.table }))
+        timesWanted: O.isSome(timesArtifactOf({ name: job.name, table: input.table })),
+        forced: forcedJob({ name: job.name, event: one.read.run.event, table: input.table })
       })
     })
     return { run: one.read.run, parts }
