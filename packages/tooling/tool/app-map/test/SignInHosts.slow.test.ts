@@ -69,6 +69,7 @@ layer(NodeServices.layer)("sign-in hosts", (it) => {
                 headers: { "set-cookie": "app_session=ready; Path=/; HttpOnly" }
               })
             if (request.url === "/bounce") return HttpServerResponse.redirect("/home")
+            if (request.url === "/away") return HttpServerResponse.redirect("https://elsewhere.invalid/home")
             return cookie(request.headers.cookie, "app_session=ready")
               ? HttpServerResponse.html("<main>Fixture home</main>")
               : HttpServerResponse.html("<p>Signed out</p>")
@@ -153,9 +154,10 @@ layer(NodeServices.layer)("sign-in hosts", (it) => {
         stop: () => undefined
       })
       // The refused attempt has a page of its own: its error page may still be loading and would interrupt a later visit.
+      // Outside sign-in a read follows a redirect only to one of the target's hosts: one off the target is refused.
       const refusedPage = yield* Effect.promise(() => context.newPage())
       const early = yield* Effect.tryPromise({
-        try: () => refusedPage.goto(app + "/start"),
+        try: () => refusedPage.goto(app + "/away"),
         catch: () => "refused"
       }).pipe(
         Effect.as("opened"),
@@ -209,10 +211,12 @@ layer(NodeServices.layer)("sign-in hosts", (it) => {
           )
           expect(calls).toEqual([200, "refused"])
           yield* Effect.promise(() => page.goto(app + "/home"))
-          const bounce = yield* Effect.promise(() =>
-            page.evaluate<string>(`fetch("/bounce").then(() => "followed", () => "refused")`)
+          // After landing a read follows a redirect to one of the target's hosts, and no other.
+          const bounces = yield* Effect.promise(() =>
+            page.evaluate(`Promise.all(["/bounce", "/away"].map((route) =>
+              fetch(route).then(() => "followed", () => "refused")))`)
           )
-          expect(bounce).toBe("refused")
+          expect(bounces).toEqual(["followed", "refused"])
         })
       })
 

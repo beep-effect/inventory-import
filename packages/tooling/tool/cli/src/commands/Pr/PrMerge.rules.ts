@@ -1,7 +1,8 @@
 /**
  * What the merge gate decides, with no GitHub and no git: a job's state from what GitHub says of it, the `main` a run
- * names in its step, the jobs a body says it mends, what a pull request's standing in the merge queue settles, which
- * attempt of `main`'s runs speaks for it, and the gate's answer for one pull request at one moment.
+ * names in its step, the jobs a body says it mends, what a pull request's standing in the merge queue settles, what the
+ * checks the base requires hold back, which attempt of `main`'s runs speaks for it, and the gate's answer for one pull
+ * request at one moment.
  *
  * **Details**
  *
@@ -20,7 +21,8 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../../internal/identity.ts"
 import type { CiJob, JobState, MergeInput, MergeTarget, QueueStanding, RunAttempt } from "./PrMerge.schema.ts"
-import { MainLanding, MainRun, MergeSubmission, MergeVerdict, PrRun } from "./PrMerge.schema.ts"
+import { MainLanding, MainRun, MergeSubmission, MergeVerdict, PrRun, RequiredHold } from "./PrMerge.schema.ts"
+import type { PrNumber } from "./Provenance.schema.ts"
 
 /**
  * The name of the step of `ci.yml`'s `plan` job that names the `main` a pull request's run tested, before the commit.
@@ -58,6 +60,27 @@ export const isCompleted = (status: string): boolean => CompletedJobStatus.is.co
  */
 export const jobStateOf = (job: { readonly status: string; readonly conclusion: string }): JobState =>
   !isCompleted(job.status) ? "Running" : A.contains(PASSING, job.conclusion) ? "Passed" : "Red"
+
+/** The buckets of `gh pr checks` that count as passed: a pass, or a skip (the change does not reach it). */
+const REQUIRED_PASSING = ["pass", "skipping"]
+
+/**
+ * A required check's state from the bucket `gh pr checks --json bucket` puts it in: running while it is pending,
+ * passed on a pass or a skip, and red on a fail, a cancel or any bucket gh adds later.
+ *
+ * **Example** (Reading the buckets gh gives)
+ *
+ * ```ts
+ * import { requiredStateOf } from "./PrMerge.rules.ts"
+ *
+ * requiredStateOf("pending") // => "Running"
+ * requiredStateOf("cancel") // => "Red"
+ * ```
+ *
+ * @category getters
+ */
+export const requiredStateOf = (bucket: string): JobState =>
+  bucket === "pending" ? "Running" : A.contains(REQUIRED_PASSING, bucket) ? "Passed" : "Red"
 
 /**
  * The `main` a run names, read from its steps' names: the step `TESTED_MAIN_STEP` followed by a full commit.
@@ -271,4 +294,35 @@ export const mergeVerdict = (input: MergeInput): MergeVerdict => {
       })
     }
   })
+}
+
+/**
+ * What the checks `main` requires say of the head before the gate submits it: red refuses, running waits, and every
+ * one passed (or none reported) holds nothing back. GitHub turns an enqueue into an auto-merge request while one of them
+ * has not passed, and that request queues the pull request later without the gate, so the gate submits only once all
+ * have passed.
+ *
+ * @category getters
+ */
+export const requiredHold = (input: {
+  readonly number: PrNumber
+  readonly head: string
+  readonly checks: ReadonlyArray<CiJob>
+}): O.Option<RequiredHold> => {
+  const { number, head, checks } = input
+  const red = inState("Red")(checks)
+  if (A.isReadonlyArrayNonEmpty(red))
+    return O.some(
+      RequiredHold.cases.Red.make({
+        sentence: `#${number}'s required check ${named(red)} on ${short(head)} is red: GitHub would not queue it, and would keep the request to queue it later. Fix it or run it again, then run this again.`
+      })
+    )
+  const running = inState("Running")(checks)
+  if (A.isReadonlyArrayNonEmpty(running))
+    return O.some(
+      RequiredHold.cases.Running.make({
+        sentence: `#${number}'s required check ${named(running)} on ${short(head)} is still running: an enqueue now would leave GitHub's request to queue it later, without the gate. Pass --wait to wait for it, or run this again when it has finished.`
+      })
+    )
+  return O.none()
 }

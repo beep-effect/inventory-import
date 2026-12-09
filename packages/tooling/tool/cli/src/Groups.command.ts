@@ -278,6 +278,11 @@ const groups = {
       Effect.flatMap(({ configSyncCommand }) => alone(configSyncCommand)(call)),
       withRepo
     ),
+  commits: (call: Call) =>
+    Effect.promise(() => import("./commands/Commits/Commits.command.ts")).pipe(
+      Effect.flatMap(({ commitsCommand }) => alone(commitsCommand)(call)),
+      withRepo
+    ),
   conflicts: (call: Call) =>
     Effect.promise(() => import("./commands/Conflicts/Conflicts.command.ts")).pipe(
       Effect.flatMap(({ conflictsCommand }) => alone(conflictsCommand)(call)),

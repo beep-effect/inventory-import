@@ -11,6 +11,9 @@ options:
   - "Print usage"
 recommended: "Preserve silence"
 answer: "Preserve silence"
+governs:
+  - packages/tooling/tool/cli/test/support/docLoopCrash.ts
+  - packages/tooling/tool/cli/test/DocLoopCrash.test.ts
 ---
 
 What should the crash fixture write for invalid arguments?
