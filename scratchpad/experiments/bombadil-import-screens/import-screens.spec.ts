@@ -128,7 +128,12 @@ export const noApiServerErrors = always(() => serverErrors.current.length === 0)
  */
 const place = extract((state) => {
   const document = state.document
-  if (document.querySelector('input[type="password"]') !== null) return "sign-in"
+  const password = document.querySelector('input[type="password"]')
+  if (password !== null) {
+    // A sign-in already sent keeps its button disabled until the answer comes: wait for it, never send it again.
+    const submit = password.closest("form")?.querySelector('button[type="submit"]')
+    return submit instanceof state.window.HTMLButtonElement && submit.disabled ? "reading" : "sign-in"
+  }
   const panel = document.querySelector('[role="tabpanel"]')
   if (panel === null) return "other"
   // A finished upload keeps its bar; only its words say a file is still being read or prepared.
@@ -171,7 +176,6 @@ const useSample = registerCustomAction("useSample", async (document) => {
   if (sample === undefined) throw new Error("No sample button on the page")
   sample.click()
 })
-
 
 /** Press "Continue" on a draft the upload step lists: the way back into a review already started. */
 const continueDraft = registerCustomAction("continueDraft", async (document) => {
