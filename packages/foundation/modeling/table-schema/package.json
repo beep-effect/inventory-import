@@ -33,6 +33,7 @@
     "./QueryRefused": "./src/QueryRefused.ts",
     "./RecursionHint": "./src/RecursionHint.ts",
     "./RelativeRange": "./src/RelativeRange.ts",
+    "./SchemaAnnotations": "./src/SchemaAnnotations.d.ts",
     "./TableAddress": "./src/TableAddress.ts",
     "./TableAnnotations": "./src/TableAnnotations.ts",
     "./TableDefinition": "./src/TableDefinition.ts",
