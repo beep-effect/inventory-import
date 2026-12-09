@@ -307,12 +307,14 @@ export declare namespace DocumentsTable {
 
 /**
  * The documents table, the only one. Markdown alone: the folders also hold data the ontology's tasks read (`.yaml`,
- * `.ttl`, `.rq`, `.json`), which is code.
+ * `.ttl`, `.rq`, `.json`), which is code, and `.agents/` holds the skills' scripts and settings. The root's
+ * `decisions/` and the agents' guidance under `.agents/` are read by laws and by agents, and by no package task but
+ * the two idiom indexes the CLI's tests name as inputs, which a task read makes code before this table is asked.
  *
  * @category constants
  */
 export const documents: DocumentsTable = DocumentsTable.make({
-  folders: ["docs/", "goals/", "explorations/"],
+  folders: ["docs/", "goals/", "explorations/", "decisions/", ".agents/"],
   extensions: [".md"]
 })
 
