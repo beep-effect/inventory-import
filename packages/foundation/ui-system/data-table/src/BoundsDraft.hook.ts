@@ -33,9 +33,16 @@ export interface BoundsBoxes {
      * **Example** (Settling both boxes)
      *
      * ```ts
+     * import { dual } from "effect/Function"
      * import { RangeBoxText } from "@inventory/data-table/values/BoundsDraft.value"
      *
-     * declare const boxes: { readonly setBoxes: (end: RangeBoxText) => (start: RangeBoxText) => void }
+     * // A stand-in for the hook's boxes, which only a mounted filter holds.
+     * const boxes: {
+     *   readonly setBoxes: {
+     *     (end: RangeBoxText): (start: RangeBoxText) => void
+     *     (start: RangeBoxText, end: RangeBoxText): void
+     *   }
+     * } = { setBoxes: dual(2, (_start: RangeBoxText, _end: RangeBoxText): void => undefined) }
      * boxes.setBoxes(RangeBoxText.cases.Settled.make({}))(RangeBoxText.cases.Settled.make({}))
      * ```
      */
@@ -46,9 +53,16 @@ export interface BoundsBoxes {
      * **Example** (Settling both boxes)
      *
      * ```ts
+     * import { dual } from "effect/Function"
      * import { RangeBoxText } from "@inventory/data-table/values/BoundsDraft.value"
      *
-     * declare const boxes: { readonly setBoxes: (start: RangeBoxText, end: RangeBoxText) => void }
+     * // A stand-in for the hook's boxes, which only a mounted filter holds.
+     * const boxes: {
+     *   readonly setBoxes: {
+     *     (end: RangeBoxText): (start: RangeBoxText) => void
+     *     (start: RangeBoxText, end: RangeBoxText): void
+     *   }
+     * } = { setBoxes: dual(2, (_start: RangeBoxText, _end: RangeBoxText): void => undefined) }
      * boxes.setBoxes(RangeBoxText.cases.Settled.make({}), RangeBoxText.cases.Settled.make({}))
      * ```
      */

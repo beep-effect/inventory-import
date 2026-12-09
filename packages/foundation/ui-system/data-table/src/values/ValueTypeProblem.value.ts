@@ -16,7 +16,7 @@ import { $I } from "../internal/identity.ts"
  *
  * **Details**
  *
- * What {@link ValueTypes} or a kit could not take. A table of value types, and every kit, is tested to have none.
+ * What the table of value types (`ValueTypes`) or a kit could not take. A table of value types, and every kit, is tested to have none.
  *
  * @category models
  */

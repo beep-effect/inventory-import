@@ -133,16 +133,17 @@ describe("a key press over any grid", () => {
       if (GridIntent.guards.Open(intent) || GridIntent.guards.Close(intent))
         expect(GridLine.guards.Group(A.getUnsafe(outline.lines, lineIndex(outline, intent.line)))).toBe(true)
       // The stop over a table that lost lines and columns since it was taken.
-      const fewer: GridOutline = GridOutline.make(
-        Struct.assign(outline, {
-          lines: [
-            A.getUnsafe(outline.lines, 0),
-            ...A.filter(A.dropRight(A.drop(outline.lines, 1), 1), (_, index) => index % 2 === 0),
-            A.getUnsafe(outline.lines, outline.lines.length - 1)
-          ],
-          columns: [A.getUnsafe(outline.columns, outline.columns.length - 1)]
-        })
-      )
+      const fewer: GridOutline = GridOutline.make({
+        page: outline.page,
+        lines: A.append(
+          A.prepend(
+            A.filter(A.dropRight(A.drop(outline.lines, 1), 1), (_, index) => index % 2 === 0),
+            A.getUnsafe(outline.lines, 0)
+          ),
+          A.getUnsafe(outline.lines, outline.lines.length - 1)
+        ),
+        columns: A.of(A.getUnsafe(outline.columns, outline.columns.length - 1))
+      })
       expect(exists(fewer, settle(fewer, O.some(at.focus)).cell)).toBe(true)
     },
     { arbitrary: { runs: 150 } }

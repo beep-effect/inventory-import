@@ -93,7 +93,8 @@ describe("the totals row and the coverage line in the frame", () => {
   it("draws the coverage line as a second heading row, its figures at the column's end", () => {
     expect(Str.split(html, "<tr").length - 1).toBe(4)
     expect(html).toContain("110 of 155")
-    expect(html).toContain("h-6 py-0 text-xs tabular-nums text-end")
+    expect(html).toContain("h-6 py-0 text-xs tabular-nums")
+    expect(html).toMatch(/<th[^>]*class="[^"]*text-end[^"]*"[^>]*>110 of 155/)
   })
 
   it("names the calculation on its own line above its result, and offers Calculate only on hover when nothing is chosen", () => {
