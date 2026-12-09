@@ -174,6 +174,7 @@ const fixtureFor = Effect.fn("fixtureFor")(function* (
   const member = yield* create({ name: "Trial Member", email: memberEmail })
   const other = yield* create({ name: "Other Member", email: "other@example.test" })
   const layer = trialSignIn({
+    pluginRoutes: false,
     connection: Effect.succeed(pool),
     d1,
     production: false,
