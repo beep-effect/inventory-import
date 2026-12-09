@@ -18,6 +18,8 @@ import * as Str from "effect/String"
 import { $I } from "./identity.ts"
 
 /**
+ * The first balanced delimiter section of a string, with the text around and inside it.
+ *
  * **Details**
  *
  * Delimiter offsets identify the opening and closing delimiters; `pre`, `body`,

@@ -34,6 +34,8 @@ import type { EngineOptionsInput, ParseReturnFiltered } from "./internal/types.t
 import { Platform } from "./internal/types.ts"
 
 /**
+ * Typed failure raised when a glob pattern trips a compile-time guard: over-length, brace-expansion budget exhaustion, or nesting past the depth cap. Malformed input is never a defect — this is the only failure the package's fallible boundaries (GlobPattern.compile and `GlobSet.compile`) can produce.
+ *
  * **Details**
  *
  * Malformed input is never a defect — this is the only failure the
@@ -133,6 +135,8 @@ export declare namespace GlobPatternError {
 }
 
 /**
+ * Matching options for a glob pattern: the full minimatch options surface, schema-validated. Invalid options are a developer wiring error and throw at `make` — a defect at construction; the typed channel stays reserved for malformed patterns.
+ *
  * **Details**
  *
  * `platform` is explicit and defaults to `"posix"`: the engine never reads
@@ -156,7 +160,7 @@ export declare namespace GlobPatternError {
  * pattern.matches(".env") // => true
  * ```
  *
- * @category schemas
+ * @category models
  */
 export class GlobPatternOptions extends S.Opaque<GlobPatternOptions, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -405,6 +409,8 @@ const compilesUnderDefaultsElseGuardMessageAsValidationMessageNotBareFalse = (so
   )
 
 /**
+ * A compiled glob pattern with a total `matches(candidate)` predicate, plus the metadata a directory walker needs.
+ *
  * **Details**
  *
  * The schema IS the domain class. One encoded field, `source`; the compiled

@@ -23,7 +23,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { $I } from "./identity.ts"
 
 /**
- * Defines the platforms the engine distinguishes; only "win32" changes behavior.
+ * The twelve accepted glob platforms; only win32 changes matching behavior, and posix is the default.
  *
  * **Example** (Validate target platforms)
  *
@@ -36,7 +36,7 @@ import { $I } from "./identity.ts"
  * S.is(Platform)("unknown") // => false
  * ```
  *
- * @category schemas
+ * @category models
  */
 export const Platform = LiteralKit([
   "posix",
@@ -89,6 +89,8 @@ const optionalPositiveIntCapLikeAssertCap = (description: string) =>
   S.optionalKey(S.Finite.check(S.isInt(), S.isGreaterThan(0))).pipe(S.annotateKey({ description }))
 
 /**
+ * The engine option bag: upstream MinimatchOptions minus the dropped fields, caps as positive integers.
+ *
  * **Details**
  *
  * The schema states the option domain. Engine entry points take the plain
@@ -108,7 +110,7 @@ const optionalPositiveIntCapLikeAssertCap = (description: string) =>
  * options.partial // => true
  * ```
  *
- * @category configuration
+ * @category models
  */
 export class EngineOptions extends S.Opaque<EngineOptions, { readonly brand: unique symbol }>()(
   S.Struct({

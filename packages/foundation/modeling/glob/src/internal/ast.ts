@@ -50,7 +50,7 @@ import type { EngineOptionsInput, MMRegExp } from "./types.ts"
 import { unescape as unescapePattern } from "./unescape.ts"
 
 /**
- * An invariant violation in the internal extglob syntax tree.
+ * An internal syntax-tree operation encountered an invalid extglob structure.
  *
  * **Example** (Inspect an invariant violation)
  *
@@ -90,7 +90,7 @@ export declare namespace ASTError {
 }
 
 /**
- * The five operators that introduce an extended glob expression.
+ * The negation, optional, one-or-more, zero-or-more and exactly-one extglob operators.
  *
  * **Details**
  *
@@ -107,7 +107,7 @@ export declare namespace ASTError {
  * S.is(ExtglobType)("x") // => false
  * ```
  *
- * @category schemas
+ * @category models
  */
 export const ExtglobType = LiteralKit(["!", "?", "+", "*", "@"]).pipe(
   $I.annotate("ExtglobType", {

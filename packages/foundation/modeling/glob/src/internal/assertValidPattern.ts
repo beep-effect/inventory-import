@@ -23,7 +23,7 @@ import { $I } from "./identity.ts"
 import { GuardExceeded, MAX_PATTERN_LENGTH } from "./limits.ts"
 
 /**
- * Programmer error raised by this internal glob boundary.
+ * An internal glob boundary received a non-string pattern, indicating a programmer error.
  *
  * **Example** (Inspect an invalid-pattern error)
  *

@@ -25,7 +25,7 @@ import { defect } from "@beep/utils/Defect"
 import { $I } from "./identity.ts"
 
 /**
- * Reports a programmer error raised by this internal glob boundary.
+ * Programmer error raised when the character-class parser is invoked at a position that does not begin a brace expression.
  *
  * **Details**
  *

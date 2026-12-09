@@ -54,10 +54,18 @@ import { GLOBSTAR } from "./types.ts"
 export { escape } from "./escape.ts"
 export { unescape } from "./unescape.ts"
 export { GLOBSTAR }
-export type { EngineOptionsInput, MMRegExp, ParseReturn, ParseReturnFiltered, Platform } from "./types.ts"
+export type {
+  EngineOptionsInput,
+  MMRegExp,
+  ParseReturn,
+  ParseReturnFiltered /** The twelve accepted glob platforms; only win32 changes matching behavior, and posix is the default.
+   *
+   * @category models */,
+  Platform
+} from "./types.ts"
 
 /**
- * An invariant violation in the internal minimatch engine.
+ * Programmer error raised when the internal matcher reaches an impossible state while matching a path against a compiled pattern.
  *
  * **Example** (Describe an engine invariant violation)
  *

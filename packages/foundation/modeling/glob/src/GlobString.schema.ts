@@ -62,10 +62,7 @@ const GlobStringChecks = S.makeFilterGroup(
 )
 
 /**
- * Branded schema for portable, compilable glob pattern strings. Use it where
- * a pattern travels as plain data (a manifest field, a contract record) and
- * is compiled later; reach for `GlobPattern.FromString` when the decoded
- * value should be the compiled matcher itself.
+ * A portable non-empty glob pattern string that compiles under default options.
  *
  * **Details**
  *
@@ -87,7 +84,7 @@ const GlobStringChecks = S.makeFilterGroup(
  * S.is(GlobString)("src\\*.ts") // => false
  * ```
  *
- * @category schemas
+ * @category models
  */
 export const GlobString = S.String.check(GlobStringChecks).pipe(
   S.brand("GlobString"),

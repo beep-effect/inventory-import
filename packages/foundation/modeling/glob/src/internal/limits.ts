@@ -16,7 +16,7 @@ import * as N from "@beep/utils/Number"
 import { $I } from "./identity.ts"
 
 /**
- * Programmer error raised by this internal glob boundary.
+ * A programmer-supplied glob cap is not a positive safe integer.
  *
  * **Example** (Describe an invalid internal cap)
  *
@@ -164,7 +164,7 @@ export const MAX_EXTGLOB_RECURSION = 2
 export const MAX_NESTING_DEPTH = 256
 
 /**
- * The shared reasons a compile-time glob guard can trip.
+ * Identifies a pattern-length, brace-expansion-budget or nesting-depth guard failure.
  *
  * **Example** (Recognize a pattern length guard reason)
  *
@@ -175,16 +175,13 @@ export const MAX_NESTING_DEPTH = 256
  * S.is(GuardReason)("PatternTooLong") // => true
  * ```
  *
- * @category schemas
+ * @category models
  */
 export const GuardReason = LiteralKit(["PatternTooLong", "ExpansionBudgetExceeded", "NestingDepthExceeded"]).pipe(
   $I.annotate("GuardReason", {
     description: "Identifies a pattern-length, brace-expansion-budget or nesting-depth guard failure."
   })
 )
-/**
- * @category type-level
- */
 export type GuardReason = typeof GuardReason.Type
 
 export declare namespace GuardReason {
@@ -197,6 +194,8 @@ export declare namespace GuardReason {
 }
 
 /**
+ * A finite guard measurement or positive infinity when an expansion count overflows.
+ *
  * **Example** (Recognizing an overflow measurement)
  *
  * ```ts
@@ -206,7 +205,7 @@ export declare namespace GuardReason {
  * S.is(GuardMeasurement)(Infinity) // => true
  * ```
  *
- * @category schemas
+ * @category models
  */
 export const GuardMeasurement = S.Union([
   S.Finite,
@@ -224,9 +223,6 @@ export const GuardMeasurement = S.Union([
     description: "A finite guard measurement or positive infinity when an expansion count overflows."
   })
 )
-/**
- * @category type-level
- */
 export type GuardMeasurement = typeof GuardMeasurement.Type
 
 export declare namespace GuardMeasurement {
@@ -239,7 +235,7 @@ export declare namespace GuardMeasurement {
 }
 
 /**
- * Raw compile-time guard-trip signal.
+ * The internal compile-time guard signal converted by the facades into GlobPatternError.
  *
  * **Details**
  *

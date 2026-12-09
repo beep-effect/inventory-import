@@ -133,6 +133,8 @@ const classifyPattern: {
 })
 
 /**
+ * A compiled multi-pattern include/exclude set: `matches(candidate)` is true when some include accepts it and no exclude does. One encoded field, `patterns` — the source text of every member, preserved verbatim; the classified indexes live in a private field the schema never encodes.
+ *
  * **Details**
  *
  * One encoded field, `patterns` — the source text of every member, preserved

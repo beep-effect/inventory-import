@@ -109,6 +109,8 @@ const parseCommaParts: {
 })
 
 /**
+ * Configures the maximum number of alternatives produced by brace expansion.
+ *
  * **Gotchas**
  *
  * An invalid `max` raises a `TypeError`; exhausting a valid budget raises
@@ -125,7 +127,7 @@ const parseCommaParts: {
  * expand("{a,b}", options) // => ["a", "b"]
  * ```
  *
- * @category configuration
+ * @category models
  */
 export class BraceExpansionOptions extends S.Opaque<BraceExpansionOptions, { readonly brand: unique symbol }>()(
   S.Struct({
