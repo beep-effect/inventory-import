@@ -33,7 +33,7 @@ const countIn = (text: string): number | null => {
  * is sent into the page as its own source, so it calls nothing defined outside it.
  */
 const shownCounts = extract((state) => {
-  const group = state.document.querySelector('[role="group"][aria-label="Show"]')
+  const group = state.document.querySelector('[data-slot="toggle-group"][aria-label="Show"]')
   if (group === null) return null
   const tabs: Record<string, number> = {}
   for (const tab of Array.from(group.querySelectorAll("button"))) {
