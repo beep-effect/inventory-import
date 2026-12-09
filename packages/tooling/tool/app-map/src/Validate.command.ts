@@ -8,6 +8,7 @@ import * as A from "effect/Array"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import type * as FileSystem from "effect/FileSystem"
+import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import * as Command from "effect/cli/Command"
@@ -69,7 +70,7 @@ export const validateCommand = Command.make(
     words: "--target packages/tooling/tool/app-map/targets/inventory.json",
     does: "Checks the own app's map store and rebuilds its tables and manifest"
   }),
-  Command.provide([MapStore.layer, SecretReader.layerOp])
+  Command.provide(Layer.mergeAll(MapStore.layer, SecretReader.layerOp))
 )
 
 /**

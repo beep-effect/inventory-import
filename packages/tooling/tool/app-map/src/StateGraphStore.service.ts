@@ -12,6 +12,8 @@ import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { StateGraph, StateGraphError } from "./StateGraph.schema.ts"
 import { $I } from "./internal/identity.ts"
 
@@ -27,7 +29,9 @@ export interface StateGraphStoreShape {
   readonly write: (input: { readonly file: string; readonly graph: StateGraph }) => Effect.Effect<void, StateGraphError>
 }
 
-const codec = S.fromJsonString(StateGraph)
+const codec = S.fromJsonString(StateGraph).pipe(
+  withStatics((json) => ({ decodeEffect: S.decodeEffect(json), encodeEffect: S.encodeEffect(json) }))
+)
 
 /**
  * The state graph file of a walk
@@ -57,9 +61,9 @@ export class StateGraphStore extends Context.Service<StateGraphStore, StateGraph
         const text = yield* fs
           .readFileString(file)
           .pipe(Effect.mapError(() => StateGraphError.make({ message: `Could not read the state graph ${file}` })))
-        const graph = yield* S.decodeEffect(codec)(text).pipe(
-          Effect.mapError(() => StateGraphError.make({ message: `The state graph ${file} does not decode` }))
-        )
+        const graph = yield* codec
+          .decodeEffect(text)
+          .pipe(Effect.mapError(() => StateGraphError.make({ message: `The state graph ${file} does not decode` })))
         return O.some(graph)
       })
       const write: StateGraphStoreShape["write"] = Effect.fn("StateGraphStore.write")(function* ({
@@ -67,7 +71,7 @@ export class StateGraphStore extends Context.Service<StateGraphStore, StateGraph
         graph
       }): Effect.fn.Return<void, StateGraphError> {
         const failed = () => StateGraphError.make({ message: `Could not write the state graph ${file}` })
-        const text = yield* S.encodeEffect(codec)(graph).pipe(Effect.mapError(failed))
+        const text = yield* codec.encodeEffect(graph).pipe(Effect.mapError(failed))
         const beside = paths.join(paths.dirname(file), `.${paths.basename(file)}.writing`)
         yield* fs.writeFileString(beside, `${text}\n`, { mode: 0o600 }).pipe(Effect.mapError(failed))
         yield* fs.rename(beside, file).pipe(Effect.mapError(failed))

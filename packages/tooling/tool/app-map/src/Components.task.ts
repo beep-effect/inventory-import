@@ -19,10 +19,11 @@ import { bytesToHex } from "@noble/hashes/utils.js"
 
 import { ComponentPage } from "./ComponentPage.service.ts"
 import { chooseElements, deniedRoute, hoverUnseen, readFibers, readableName } from "./Components.rules.ts"
-import type { ComponentState, FoundElement } from "./Components.schema.ts"
+import type { FoundElement } from "./Components.schema.ts"
 import {
   ComponentEntry,
   ComponentShot,
+  ComponentState,
   ComponentsError,
   ComponentsReport,
   MissedShot,
@@ -49,20 +50,21 @@ const unseenHover =
 
 // A hovered shot whose bytes are the rest shot's, while its styles changed, is listed as missed, not as an entry.
 const seenHovers = (shots: ReadonlyArray<StateShot>): ReadonlyArray<StateShot> => {
-  const rest = A.findFirst(A.getSomes(A.map(shots, ({ entry }) => entry)), (entry) => entry.state === "Rest")
+  const rest = A.findFirst(A.getSomes(A.map(shots, ({ entry }) => entry)), (entry) =>
+    ComponentState.is.Rest(entry.state)
+  )
   return A.map(shots, (shot) =>
-    O.match(
+    shot.entry.pipe(
       O.filter(
-        shot.entry,
-        (entry) => entry.state === "Hover" && O.exists(rest, (atRest) => hoverUnseen(entry, atRest))
+        (entry) => ComponentState.is.Hover(entry.state) && O.exists(rest, (atRest) => hoverUnseen(entry, atRest))
       ),
-      {
+      O.match({
         onNone: () => shot,
         onSome: ({ component, variant, state, route }) => ({
           entry: O.none(),
           missed: O.some(MissedShot.make({ component, variant, state, route, reason: unseenHover }))
         })
-      }
+      })
     )
   )
 }

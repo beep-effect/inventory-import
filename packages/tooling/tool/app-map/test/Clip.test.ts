@@ -28,7 +28,7 @@ import { ClipError, ClipRequest } from "../src/Clip.schema.ts"
 import { cutClip } from "../src/Clip.task.ts"
 import type { FfmpegShape } from "../src/Ffmpeg.service.ts"
 import { Ffmpeg } from "../src/Ffmpeg.service.ts"
-import { Target } from "../src/Target.schema.ts"
+import { CaptureManifest, Target } from "../src/Target.schema.ts"
 
 const request = (video: string) => ClipRequest.make({ video, from: 1.5, to: 4, fps: 10, width: 800 })
 
@@ -67,7 +67,7 @@ layer(NodeServices.layer)("cutClip", (it) => {
     "writes the GIF beside its video in the raw folder and returns its path and hash",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      ClipError | PlatformError.PlatformError,
+      CaptureManifest | ClipError | PlatformError.PlatformError,
       FileSystem.FileSystem | Path.Path | Scope.Scope
     > {
       const fs = yield* FileSystem.FileSystem

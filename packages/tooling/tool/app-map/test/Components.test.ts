@@ -18,9 +18,12 @@ import type * as PlatformError from "effect/PlatformError"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import * as Str from "effect/String"
 
 import { sha256 } from "@noble/hashes/sha2.js"
 import { bytesToHex } from "@noble/hashes/utils.js"
+
+import { UnknownValue } from "@beep/schema/Wire"
 
 import type { ComponentPageShape } from "../src/ComponentPage.service.ts"
 import { ComponentPage } from "../src/ComponentPage.service.ts"
@@ -152,16 +155,16 @@ describe("component rules", () => {
         styles: styles({ backgroundColor: input.background }),
         shot: ComponentShot.make({ path: "/raw/shot.png", sha256: input.sha256 })
       })
-    const rest = entry({ state: "Rest", sha256: "a".repeat(64), background: "rgb(33, 78, 33)" })
-    expect(hoverUnseen(entry({ state: "Hover", sha256: "a".repeat(64), background: "rgb(40, 90, 40)" }), rest)).toBe(
-      true
-    )
-    expect(hoverUnseen(entry({ state: "Hover", sha256: "b".repeat(64), background: "rgb(40, 90, 40)" }), rest)).toBe(
-      false
-    )
-    expect(hoverUnseen(entry({ state: "Hover", sha256: "a".repeat(64), background: "rgb(33, 78, 33)" }), rest)).toBe(
-      false
-    )
+    const rest = entry({ state: "Rest", sha256: Str.repeat("a", 64), background: "rgb(33, 78, 33)" })
+    expect(
+      hoverUnseen(entry({ state: "Hover", sha256: Str.repeat("a", 64), background: "rgb(40, 90, 40)" }), rest)
+    ).toBe(true)
+    expect(
+      hoverUnseen(entry({ state: "Hover", sha256: Str.repeat("b", 64), background: "rgb(40, 90, 40)" }), rest)
+    ).toBe(false)
+    expect(
+      hoverUnseen(entry({ state: "Hover", sha256: Str.repeat("a", 64), background: "rgb(33, 78, 33)" }), rest)
+    ).toBe(false)
   })
 })
 
@@ -269,7 +272,7 @@ layer(NodeServices.layer)("readComponents", (it) => {
         expect(A.map(decoded.components, ({ nameFrom }) => nameFrom)).toEqual([O.some("data-slot")])
       }
       const encoded = yield* S.encodeEffect(Target)(target)
-      const older = yield* S.encodeEffect(S.fromJsonString(S.Unknown))({
+      const older = yield* UnknownValue.FromJson.encodeEffect({
         ...encoded,
         components: [{ pattern: ".card", name: "Card" }]
       })

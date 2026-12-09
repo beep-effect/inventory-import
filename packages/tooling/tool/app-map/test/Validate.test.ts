@@ -16,12 +16,16 @@ import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as Redacted from "effect/Redacted"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
+import * as Str from "effect/String"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import * as TestSchema from "effect/testing/TestSchema"
+
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { MapStore } from "../src/MapStore.service.ts"
 import type { SecretReaderShape } from "../src/SecretReader.service.ts"
@@ -59,7 +63,18 @@ const ownApp = (input: { readonly store: string; readonly raw: string }) =>
     rules: []
   })
 
-const hash = (digit: string) => digit.repeat(64)
+const hash = (digit: string) => Str.repeat(digit, 64)
+
+const ActionJson = S.String.pipe(
+  S.fromJsonString,
+  withStatics((codec) => ({ encodeResult: S.encodeResult(codec) }))
+)
+
+const StatesTable = StateRow.pipe(
+  S.Array,
+  S.fromJsonString,
+  withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec) }))
+)
 
 const graphText = (input: { readonly snapshots: string; readonly action: string }) => `{
   "target": "own-app-fixture",
@@ -86,7 +101,7 @@ const graphText = (input: { readonly snapshots: string; readonly action: string 
       "seenAt": "2026-12-06T03:01:31.000Z"
     }
   ],
-  "transitions": [{ "from": "597a507f1f4cef95", "to": "1d853df4936e6c86", "action": ${JSON.stringify(input.action)} }]
+  "transitions": [{ "from": "597a507f1f4cef95", "to": "1d853df4936e6c86", "action": ${ActionJson.encodeResult(input.action).pipe(Result.getOrThrow)} }]
 }`
 
 const plain = 'click button "Add a person"'
@@ -142,7 +157,7 @@ const setUp = Effect.fnUntraced(function* (input: { readonly tracked: ReadonlyAr
       fs
         .makeDirectory(paths.dirname(paths.join(repository, file)), { recursive: true })
         .pipe(Effect.andThen(fs.writeFileString(paths.join(repository, file), "planted\n"))),
-    { discard: true }
+    { concurrency: 1, discard: true }
   )
   yield* git({ cwd: repository, args: ["add", "--all"] })
   const save = ({ file, text }: { readonly file: string; readonly text: string }) =>
@@ -279,7 +294,7 @@ layer(services)("map validate", (it) => {
       expect(report.rows).toBe(3)
       expect(report.raw).toBe(2)
       const states = yield* fs.readFileString(paths.join(saved.store, "tables", "states.json"))
-      const rows = yield* S.decodeEffect(S.fromJsonString(S.Array(StateRow)))(states)
+      const rows = yield* StatesTable.decodeEffect(states)
       expect(A.map(rows, (row) => [row.route, O.getOrNull(row.overlayName)])).toEqual([
         ["/people", null],
         ["/people", "Add a person"]
@@ -312,8 +327,10 @@ layer(services)("map validate", (it) => {
         const report = yield* run(saved)
         expect(rawFindings(report)).toEqual([[file, kind, "Store"]])
         expect(report.written).toBe(false)
-        expect(yield* fs.exists(paths.join(saved.store, "tables", "states.json"))).toBe(false)
-        expect(yield* fs.exists(paths.join(saved.store, "manifest.json"))).toBe(false)
+        const tableWritten = yield* fs.exists(paths.join(saved.store, "tables", "states.json"))
+        expect(tableWritten).toBe(false)
+        const manifestWritten = yield* fs.exists(paths.join(saved.store, "manifest.json"))
+        expect(manifestWritten).toBe(false)
       })
     )
   }

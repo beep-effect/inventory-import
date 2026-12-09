@@ -71,10 +71,9 @@ export class MapStore extends Context.Service<MapStore, MapStoreShape>()($I.id("
         const regular = yield* Effect.filter(
           entries,
           (entry) =>
-            fs.stat(paths.join(folder, entry)).pipe(
-              Effect.map((info) => info.type === "File"),
-              Effect.mapError(unreadable)
-            ),
+            fs
+              .stat(paths.join(folder, entry))
+              .pipe(Effect.mapBoth({ onSuccess: (info) => info.type === "File", onFailure: unreadable })),
           { concurrency: 8 }
         )
         return A.sort(
@@ -117,7 +116,9 @@ export class MapStore extends Context.Service<MapStore, MapStoreShape>()($I.id("
           Effect.as(false),
           Effect.catch((error) =>
             P.isString(error) ? Effect.succeed(true) : Effect.fail(failure(`Could not look above ${path}`)())
-          )
+          ),
+          Effect.provideService(FileSystem.FileSystem, fs),
+          Effect.provideService(Path.Path, paths)
         )
       return MapStore.of({ files, read, replace, tracked, inRepository })
     })

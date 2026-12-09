@@ -95,12 +95,12 @@ export const trackedFindings = (tracked: ReadonlyArray<string>): ReadonlyArray<S
   A.flatMap(tracked, (file) =>
     inFixtureFolder(file)
       ? []
-      : O.match(
-          O.filter(rawKindOf(file), (kind) => HashSet.has(trackedRawKinds, kind)),
-          {
+      : rawKindOf(file).pipe(
+          O.filter((kind) => HashSet.has(trackedRawKinds, kind)),
+          O.match({
             onNone: () => [],
             onSome: (kind) => [StoreFinding.cases.RawFile.make({ file, kind, place: "Repository" })]
-          }
+          })
         )
   )
 

@@ -11,6 +11,7 @@ import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import { sha256 } from "@noble/hashes/sha2.js"
 import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils.js"
@@ -296,5 +297,5 @@ export const recordState = (input: {
         : A.append(input.graph.transitions, transition)
     }
   })
-  return { graph: StateGraph.make({ ...input.graph, states, transitions }), state, added: O.isNone(held) }
+  return { graph: StateGraph.make(Struct.assign(input.graph, { states, transitions })), state, added: O.isNone(held) }
 }

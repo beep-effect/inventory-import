@@ -17,6 +17,7 @@ import * as Flag from "effect/cli/Flag"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { examplesAt } from "@beep/cli-help/Mount"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { installCaptureHttp } from "./CaptureHttp.task.ts"
 import { captureSession } from "./CaptureSession.task.ts"
@@ -42,7 +43,7 @@ const receipt = S.fromJsonString(
     skipped: S.Int,
     fibers: S.Struct({ elements: S.Int, withFiber: S.Int, readable: S.Int })
   })
-)
+).pipe(withStatics((codec) => ({ encodeEffect: S.encodeEffect(codec) })))
 
 /** Shoot a target app's components, variants and states inside a guarded, recorded session.
  * @category programs
@@ -118,7 +119,7 @@ export const componentsCommand = Command.make(
         const tokensText = yield* S.encodeEffect(S.fromJsonString(DesignTokens))(readTokens(report.entries))
         yield* fs.writeFileString(reportFile, reportText, { flag: "wx", mode: 0o600 })
         yield* fs.writeFileString(tokensFile, tokensText, { flag: "wx", mode: 0o600 })
-        const printed = yield* S.encodeEffect(receipt)({
+        const printed = yield* receipt.encodeEffect({
           components: reportFile,
           tokens: tokensFile,
           entries: report.entries.length,

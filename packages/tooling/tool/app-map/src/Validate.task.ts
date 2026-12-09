@@ -70,19 +70,29 @@ const JsonSchemaJson = S.fromJsonString(S.JsonObject).pipe(
   withStatics((codec) => ({ decodeOption: S.decodeOption(codec) }))
 )
 
-const StatesJson = S.fromJsonString(S.Array(StateRow)).pipe(
+const StatesJson = StateRow.pipe(
+  S.Array,
+  S.fromJsonString,
   withStatics((codec) => ({ encodeEffect: S.encodeEffect(codec) }))
 )
-const TransitionsJson = S.fromJsonString(S.Array(TransitionRow)).pipe(
+const TransitionsJson = TransitionRow.pipe(
+  S.Array,
+  S.fromJsonString,
   withStatics((codec) => ({ encodeEffect: S.encodeEffect(codec) }))
 )
-const ComponentsTableJson = S.fromJsonString(S.Array(ComponentRow)).pipe(
+const ComponentsTableJson = ComponentRow.pipe(
+  S.Array,
+  S.fromJsonString,
   withStatics((codec) => ({ encodeEffect: S.encodeEffect(codec) }))
 )
-const OperationsJson = S.fromJsonString(S.Array(OperationRow)).pipe(
+const OperationsJson = OperationRow.pipe(
+  S.Array,
+  S.fromJsonString,
   withStatics((codec) => ({ encodeEffect: S.encodeEffect(codec) }))
 )
-const ShapesTableJson = S.fromJsonString(S.Array(ShapeRow)).pipe(
+const ShapesTableJson = ShapeRow.pipe(
+  S.Array,
+  S.fromJsonString,
   withStatics((codec) => ({ encodeEffect: S.encodeEffect(codec) }))
 )
 
@@ -111,7 +121,12 @@ const decodedAs = <A>(input: {
   readonly decode: (text: string) => O.Option<A>
 }): ReadonlyArray<{ readonly file: string; readonly value: A }> =>
   A.flatMap(input.read, ({ file, part, text }) =>
-    input.is(part) ? A.map(A.fromOption(input.decode(text)), (value) => ({ file, value })) : []
+    input.is(part)
+      ? input.decode(text).pipe(
+          A.fromOption,
+          A.map((value) => ({ file, value }))
+        )
+      : []
   )
 
 /**
@@ -177,11 +192,16 @@ export const validateStore = Effect.fn("Map.validateStore")(function* (input: {
   const shapeReports = decodedAs({ read, is: StorePart.is.Shapes, decode: ShapesJson.decodeOption })
   const documents = decodedAs({ read, is: StorePart.is.OpenApi, decode: OpenApiJson.decodeOption })
 
-  const secrets = yield* Effect.forEach(input.target.secrets, (reference) =>
-    reader.read(reference).pipe(
-      Effect.map(Redacted.value),
-      Effect.mapError(() => StoreError.make({ message: `Could not read the target's secret ${reference}` }))
-    )
+  const secrets = yield* Effect.forEach(
+    input.target.secrets,
+    (reference) =>
+      reader.read(reference).pipe(
+        Effect.mapBoth({
+          onSuccess: Redacted.value,
+          onFailure: () => StoreError.make({ message: `Could not read the target's secret ${reference}` })
+        })
+      ),
+    { concurrency: 1 }
   )
   const check = valueCheck(secrets)
   const leaked = A.flatMap(read, ({ file, text }) => {
@@ -210,7 +230,7 @@ export const validateStore = Effect.fn("Map.validateStore")(function* (input: {
     components: A.flatMap(components, componentRows),
     operations: A.flatMap(documents, ({ file, value }) => operationRows({ file, document: value })),
     shapes: A.flatMap(shapeReports, ({ value }) =>
-      shapeRows({ report: value, jsonSchemaText: (file) => O.map(HashMap.get(texts, file), Str.trim) })
+      shapeRows({ report: value, jsonSchemaText: (file) => texts.pipe(HashMap.get(file), O.map(Str.trim)) })
     )
   })
   const findings = [...raw, ...unknown, ...undecodable, ...leaked, ...inRepository, ...badReferences]
