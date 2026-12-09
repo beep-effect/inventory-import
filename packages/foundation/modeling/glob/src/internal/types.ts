@@ -31,9 +31,9 @@ import { $I } from "./identity.ts"
  * import { Platform } from "./types.ts"
  * import * as S from "effect/Schema"
  *
- * console.log(S.is(Platform)("posix")) // true
- * console.log(S.is(Platform)("win32")) // true
- * console.log(S.is(Platform)("unknown")) // false
+ * S.is(Platform)("posix") // => true
+ * S.is(Platform)("win32") // => true
+ * S.is(Platform)("unknown") // => false
  * ```
  *
  * @category schemas
@@ -104,8 +104,8 @@ const optionalPositiveIntCapLikeAssertCap = (description: string) =>
  * import { EngineOptions } from "./types.ts"
  *
  * const options = EngineOptions.make({ platform: "posix", partial: true })
- * console.log(options.platform) // posix
- * console.log(options.partial) // true
+ * options.platform // => "posix"
+ * options.partial // => true
  * ```
  *
  * @category configuration
@@ -196,7 +196,7 @@ export declare namespace EngineOptions {
  * import type { EngineOptionsInput } from "./types.ts"
  *
  * const input: EngineOptionsInput = { dot: true }
- * console.log(input.dot) // true
+ * input.dot // => true
  * ```
  *
  * @see {@link EngineOptions} for the schema that owns these fields.
@@ -224,8 +224,8 @@ export type MMRegExp = RegExp & {
  * ```ts
  * import { GLOBSTAR } from "./types.ts"
  *
- * console.log(typeof GLOBSTAR) // symbol
- * console.log(GLOBSTAR.description) // globstar **
+ * typeof GLOBSTAR // => "symbol"
+ * GLOBSTAR.description // => "globstar **"
  * ```
  *
  * @category symbols

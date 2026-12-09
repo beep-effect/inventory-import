@@ -31,7 +31,7 @@ import { GuardExceeded, MAX_PATTERN_LENGTH } from "./limits.ts"
  * import { InvalidPattern } from "./assertValidPattern.ts";
  *
  * const error = InvalidPattern.make({ message: "invalid pattern" });
- * console.log(error.message); // invalid pattern
+ * error.message // => "invalid pattern"
  * ```
  *
  * @category errors
@@ -77,7 +77,7 @@ export declare namespace InvalidPattern {
  * ```ts
  * import { assertValidPattern } from "./assertValidPattern.ts";
  *
- * console.log(assertValidPattern("packages/*")); // undefined
+ * assertValidPattern("packages/*") // => undefined
  * ```
  *
  * @category assertions

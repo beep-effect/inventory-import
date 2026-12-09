@@ -59,9 +59,9 @@ const bracketMode = {
  * ```ts
  * import { escape } from "./escape.ts"
  *
- * console.log(escape("*.ts")) // \*.ts
- * console.log(escape("*.ts", { windowsPathsNoEscape: true })) // [*].ts
- * console.log(escape("{a,b}", { magicalBraces: true, windowsPathsNoEscape: true })) // [{]a,b[}]
+ * escape("*.ts") // => "\\*.ts"
+ * escape("*.ts", { windowsPathsNoEscape: true }) // => "[*].ts"
+ * escape("{a,b}", { magicalBraces: true, windowsPathsNoEscape: true }) // => "[{]a,b[}]"
  * ```
  *
  * @category encoding

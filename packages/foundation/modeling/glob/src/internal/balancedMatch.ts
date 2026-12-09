@@ -29,7 +29,7 @@ import { $I } from "./identity.ts"
  * import { BalancedResult } from "./balancedMatch.ts"
  *
  * const section = BalancedResult.make({ start: 3, end: 9, pre: "pre", body: "a{b}c", post: "post" })
- * console.log(section.body) // a{b}c
+ * section.body // => "a{b}c"
  * ```
  *
  * @category models
@@ -89,8 +89,8 @@ const maybeMatch: {
  * import { balanced } from "./balancedMatch.ts"
  *
  * const result = balanced("{", "}", "pre{a{b}c}post")
- * console.log(result === false ? false : result.body) // a{b}c
- * console.log(balanced("{", "}", "plain")) // false
+ * result === false ? false : result.body // => "a{b}c"
+ * balanced("{", "}", "plain") // => false
  * ```
  *
  * @category parsing
@@ -127,8 +127,8 @@ export const balanced: {
  * ```ts
  * import { range } from "./balancedMatch.ts"
  *
- * console.log(range("{", "}", "a{b}c")?.join(",")) // 1,3
- * console.log(range("{", "}", "plain")) // undefined
+ * range("{", "}", "a{b}c") // => [1, 3]
+ * range("{", "}", "plain") // => undefined
  * ```
  *
  * @category parsing

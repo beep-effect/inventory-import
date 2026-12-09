@@ -79,12 +79,12 @@ const GlobStringChecks = S.makeFilterGroup(
  *
  * ```ts
  * import { GlobString } from "@beep/glob/GlobString";
+ * import * as Effect from "effect/Effect";
  * import * as S from "effect/Schema";
  *
- * const decoded = S.decodeUnknownSync(GlobString)("src/**");
- * const made = GlobString.make(".changeset/*.md");
- * console.log(decoded, made) // src/** .changeset/*.md
- * console.log(S.is(GlobString)("src\\*.ts")) // false
+ * Effect.runSync(S.decodeEffect(GlobString)("src/**")) // => "src/**"
+ * GlobString.make(".changeset/*.md") // => ".changeset/*.md"
+ * S.is(GlobString)("src\\*.ts") // => false
  * ```
  *
  * @category schemas
@@ -103,7 +103,7 @@ export const GlobString = S.String.check(GlobStringChecks).pipe(
  * import { GlobString } from "@beep/glob/GlobString";
  *
  * const pattern: GlobString = GlobString.make("packages/*");
- * console.log(pattern) // packages/*
+ * pattern // => "packages/*"
  * ```
  *
  * @category models

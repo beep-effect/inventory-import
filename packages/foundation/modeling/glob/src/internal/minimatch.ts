@@ -65,7 +65,7 @@ export type { EngineOptionsInput, MMRegExp, ParseReturn, ParseReturnFiltered, Pl
  * import { MinimatchError } from "./minimatch.ts"
  *
  * const error = MinimatchError.make({ message: "Unexpected matching state" })
- * console.log(error.message) // Unexpected matching state
+ * error.message // => "Unexpected matching state"
  * ```
  *
  * @category errors
@@ -198,7 +198,7 @@ const escapeBracketedBraces = Str.replace(/\[([{}])\]/g, "[\\$1]")
  * ```ts
  * import { braceExpand } from "./minimatch.ts"
  *
- * console.log(braceExpand("file.{ts,js}").join(",")) // file.ts,file.js
+ * braceExpand("file.{ts,js}") // => ["file.ts", "file.js"]
  * ```
  *
  * @category parsing
@@ -687,10 +687,11 @@ type MatchedOrFalseToKeepWalkingOrNullToGiveUp = boolean | null
  * **Example** (Match a nested TypeScript path)
  *
  * ```ts
+ * import * as A from "effect/Array"
  * import { Minimatch } from "./minimatch.ts"
  *
- * const matcher = new Minimatch(["src", "**", "*.ts"].join("/"))
- * console.log(matcher.match("src/internal/parser.ts")) // true
+ * const matcher = new Minimatch(A.join(["src", "**", "*.ts"], "/"))
+ * matcher.match("src/internal/parser.ts") // => true
  * ```
  *
  * @category models
@@ -705,7 +706,7 @@ export class Minimatch {
    * import { Minimatch } from "./minimatch.ts"
    *
    * const matcher = new Minimatch("*.ts", { dot: true })
-   * console.log(matcher.options.dot) // true
+   * matcher.options.dot // => true
    * ```
    *
    * @category configuration
@@ -720,7 +721,7 @@ export class Minimatch {
    * import { Minimatch } from "./minimatch.ts"
    *
    * const matcher = new Minimatch("*.ts", {})
-   * console.log(matcher.set.length) // 1
+   * matcher.set.length // => 1
    * ```
    *
    * @category models
@@ -735,7 +736,7 @@ export class Minimatch {
    * import { Minimatch } from "./minimatch.ts"
    *
    * const matcher = new Minimatch("!file.ts", {})
-   * console.log(matcher.pattern) // file.ts
+   * matcher.pattern // => "file.ts"
    * ```
    *
    * @category models
@@ -751,7 +752,7 @@ export class Minimatch {
    * import { Minimatch } from "./minimatch.ts"
    *
    * const matcher = new Minimatch("file.ts", { windowsPathsNoEscape: true })
-   * console.log(matcher.windowsPathsNoEscape) // true
+   * matcher.windowsPathsNoEscape // => true
    * ```
    *
    * @category configuration
@@ -766,7 +767,7 @@ export class Minimatch {
    * import { Minimatch } from "./minimatch.ts"
    *
    * const matcher = new Minimatch("file.ts", { nonegate: true })
-   * console.log(matcher.nonegate) // true
+   * matcher.nonegate // => true
    * ```
    *
    * @category configuration
@@ -781,7 +782,7 @@ export class Minimatch {
    * import { Minimatch } from "./minimatch.ts"
    *
    * const matcher = new Minimatch("!file.ts", {})
-   * console.log(matcher.negate) // true
+   * matcher.negate // => true
    * ```
    *
    * @category models
@@ -796,7 +797,7 @@ export class Minimatch {
    * import { Minimatch } from "./minimatch.ts"
    *
    * const matcher = new Minimatch("#comment", {})
-   * console.log(matcher.comment) // true
+   * matcher.comment // => true
    * ```
    *
    * @category models
@@ -811,7 +812,7 @@ export class Minimatch {
    * import { Minimatch } from "./minimatch.ts"
    *
    * const matcher = new Minimatch("", {})
-   * console.log(matcher.empty) // true
+   * matcher.empty // => true
    * ```
    *
    * @category models
@@ -826,7 +827,7 @@ export class Minimatch {
    * import { Minimatch } from "./minimatch.ts"
    *
    * const matcher = new Minimatch("file.ts", { preserveMultipleSlashes: true })
-   * console.log(matcher.preserveMultipleSlashes) // true
+   * matcher.preserveMultipleSlashes // => true
    * ```
    *
    * @category configuration
@@ -841,7 +842,7 @@ export class Minimatch {
    * import { Minimatch } from "./minimatch.ts"
    *
    * const matcher = new Minimatch("file.ts", { partial: true })
-   * console.log(matcher.partial) // true
+   * matcher.partial // => true
    * ```
    *
    * @category configuration
@@ -856,7 +857,7 @@ export class Minimatch {
    * import { Minimatch } from "./minimatch.ts"
    *
    * const matcher = new Minimatch("file.{ts,js}", {})
-   * console.log(matcher.globSet.join(",")) // file.ts,file.js
+   * matcher.globSet // => ["file.ts", "file.js"]
    * ```
    *
    * @category models
@@ -871,7 +872,7 @@ export class Minimatch {
    * import { Minimatch } from "./minimatch.ts"
    *
    * const matcher = new Minimatch("src/file.ts", {})
-   * console.log(matcher.globParts[0]?.join("/")) // src/file.ts
+   * matcher.globParts[0] // => ["src", "file.ts"]
    * ```
    *
    * @category models
@@ -886,7 +887,7 @@ export class Minimatch {
    * import { Minimatch } from "./minimatch.ts"
    *
    * const matcher = new Minimatch("file.ts", { nocase: true })
-   * console.log(matcher.nocase) // true
+   * matcher.nocase // => true
    * ```
    *
    * @category configuration
@@ -902,7 +903,7 @@ export class Minimatch {
    * import { Minimatch } from "./minimatch.ts"
    *
    * const matcher = new Minimatch("file.ts", { platform: "win32" })
-   * console.log(matcher.isWindows) // true
+   * matcher.isWindows // => true
    * ```
    *
    * @category configuration
@@ -917,7 +918,7 @@ export class Minimatch {
    * import { Minimatch } from "./minimatch.ts"
    *
    * const matcher = new Minimatch("file.ts", {})
-   * console.log(matcher.platform) // posix
+   * matcher.platform // => "posix"
    * ```
    *
    * @category configuration
@@ -932,7 +933,7 @@ export class Minimatch {
    * import { Minimatch } from "./minimatch.ts"
    *
    * const matcher = new Minimatch("file.ts", { platform: "win32", nocase: true })
-   * console.log(matcher.windowsNoMagicRoot) // true
+   * matcher.windowsNoMagicRoot // => true
    * ```
    *
    * @category configuration
@@ -947,7 +948,7 @@ export class Minimatch {
    * import { Minimatch } from "./minimatch.ts"
    *
    * const matcher = new Minimatch("file.ts", { maxGlobstarRecursion: 5 })
-   * console.log(matcher.maxGlobstarRecursion) // 5
+   * matcher.maxGlobstarRecursion // => 5
    * ```
    *
    * @category configuration
@@ -963,7 +964,7 @@ export class Minimatch {
    * import { Minimatch } from "./minimatch.ts"
    *
    * const matcher = new Minimatch("file.ts", {})
-   * console.log(matcher.regexp) // null
+   * matcher.regexp // => null
    * ```
    *
    * @category models
@@ -978,7 +979,7 @@ export class Minimatch {
    * import { Minimatch } from "./minimatch.ts"
    *
    * const matcher = new Minimatch("*.TS", { nocase: true })
-   * console.log(matcher.match("file.ts")) // true
+   * matcher.match("file.ts") // => true
    * ```
    *
    * @category constructors
@@ -1028,8 +1029,8 @@ export class Minimatch {
    * ```ts
    * import { Minimatch } from "./minimatch.ts"
    *
-   * console.log(new Minimatch("file.ts").hasMagic()) // false
-   * console.log(new Minimatch("*.ts").hasMagic()) // true
+   * new Minimatch("file.ts").hasMagic() // => false
+   * new Minimatch("*.ts").hasMagic() // => true
    * ```
    *
    * @category predicates
@@ -1059,7 +1060,7 @@ export class Minimatch {
    * import { Minimatch } from "./minimatch.ts"
    *
    * const matcher = new Minimatch("*.ts")
-   * console.log(matcher.debug("inspection")) // undefined
+   * matcher.debug("inspection") // => undefined
    * ```
    *
    * @category diagnostics
@@ -1080,7 +1081,7 @@ export class Minimatch {
    * const matcher = new Minimatch("*.ts")
    * matcher.pattern = "*.js"
    * matcher.make()
-   * console.log(matcher.match("file.js")) // true
+   * matcher.match("file.js") // => true
    * ```
    *
    * @category parsing
@@ -1162,7 +1163,7 @@ export class Minimatch {
    *
    * const matcher = new Minimatch("*", { optimizationLevel: 0 })
    * const parts = matcher.preprocess([["src", "**", "**", "file.ts"]])
-   * console.log(JSON.stringify(parts[0])) // ["src","**","file.ts"]
+   * parts[0] // => ["src","**","file.ts"]
    * ```
    *
    * @category normalization
@@ -1197,7 +1198,7 @@ export class Minimatch {
    *
    * const matcher = new Minimatch("*")
    * const parts = matcher.adjascentGlobstarOptimize([["**", "**", "file.ts"]])
-   * console.log(JSON.stringify(parts[0])) // ["**","file.ts"]
+   * parts[0] // => ["**","file.ts"]
    * ```
    *
    * @category normalization
@@ -1229,7 +1230,7 @@ export class Minimatch {
    *
    * const matcher = new Minimatch("*")
    * const parts = matcher.levelOneOptimize([["src", "internal", "..", "file.ts"]])
-   * console.log(parts[0]?.join("/")) // src/file.ts
+   * parts[0] // => ["src", "file.ts"]
    * ```
    *
    * @category normalization
@@ -1268,7 +1269,7 @@ export class Minimatch {
    * import { Minimatch } from "./minimatch.ts"
    *
    * const matcher = new Minimatch("*")
-   * console.log(matcher.levelTwoFileOptimize("src/./internal/../file.ts").join("/")) // src/file.ts
+   * matcher.levelTwoFileOptimize("src/./internal/../file.ts") // => ["src", "file.ts"]
    * ```
    *
    * @category normalization
@@ -1305,7 +1306,7 @@ export class Minimatch {
    *
    * const matcher = new Minimatch("*")
    * const parts = matcher.firstPhasePreProcess([["src", ".", "file.ts"]])
-   * console.log(parts[0]?.join("/")) // src/file.ts
+   * parts[0] // => ["src", "file.ts"]
    * ```
    *
    * @category normalization
@@ -1375,7 +1376,7 @@ export class Minimatch {
    *
    * const matcher = new Minimatch("*")
    * const parts = matcher.secondPhasePreProcess([["src", "file.ts"], ["src", "file.ts"]])
-   * console.log(parts.length) // 1
+   * parts.length // => 1
    * ```
    *
    * @category normalization
@@ -1417,8 +1418,7 @@ export class Minimatch {
    * import { Minimatch } from "./minimatch.ts"
    *
    * const matcher = new Minimatch("*")
-   * const parts = matcher.partsMatch(["src", "*"], ["src", "file.ts"])
-   * console.log(parts === false ? "incompatible" : parts.join("/")) // src/*
+   * Minimatch.partsMatch(matcher, ["src", "*"], ["src", "file.ts"], { emptyGSMatch: false }) // => ["src", "*"]
    * ```
    *
    * @category normalization
@@ -1495,7 +1495,7 @@ export class Minimatch {
    * const matcher = new Minimatch("file.ts")
    * matcher.pattern = "!file.js"
    * matcher.parseNegate()
-   * console.log(matcher.negate) // true
+   * matcher.negate // => true
    * ```
    *
    * @category parsing
@@ -1530,7 +1530,7 @@ export class Minimatch {
    * import { Minimatch } from "./minimatch.ts"
    *
    * const matcher = new Minimatch("src/file.ts")
-   * console.log(matcher.matchOne(["src", "file.ts"], ["src", "file.ts"])) // true
+   * Minimatch.matchOne(matcher, ["src", "file.ts"], ["src", "file.ts"], { partial: false }) // => true
    * ```
    *
    * @category predicates
@@ -1563,10 +1563,11 @@ export class Minimatch {
    * **Example** (Match a globstar between literal segments)
    *
    * ```ts
+   * import * as A from "effect/Array"
    * import { Minimatch } from "./minimatch.ts"
    *
-   * const matcher = new Minimatch(["src", "**", "file.ts"].join("/"))
-   * console.log(matcher.match("src/internal/file.ts")) // true
+   * const matcher = new Minimatch(A.join(["src", "**", "file.ts"], "/"))
+   * matcher.match("src/internal/file.ts") // => true
    * ```
    *
    * @category predicates
@@ -1713,10 +1714,11 @@ export class Minimatch {
    * **Example** (Match multiple globstar body sections)
    *
    * ```ts
+   * import * as A from "effect/Array"
    * import { Minimatch } from "./minimatch.ts"
    *
-   * const matcher = new Minimatch(["src", "**", "lib", "**", "file.ts"].join("/"))
-   * console.log(matcher.match("src/internal/lib/nested/file.ts")) // true
+   * const matcher = new Minimatch(A.join(["src", "**", "lib", "**", "file.ts"], "/"))
+   * matcher.match("src/internal/lib/nested/file.ts") // => true
    * ```
    *
    * @category predicates
@@ -1825,8 +1827,8 @@ export class Minimatch {
    * ```ts
    * import { Minimatch } from "./minimatch.ts"
    *
-   * const matcher = new Minimatch(["src", "file.ts"].join("/"))
-   * console.log(matcher.match("src/file.ts")) // true
+   * const matcher = new Minimatch("src/file.ts")
+   * matcher.match("src/file.ts") // => true
    * ```
    *
    * @category predicates
@@ -1904,7 +1906,7 @@ export class Minimatch {
    * import { Minimatch } from "./minimatch.ts"
    *
    * const matcher = new Minimatch("file.{ts,js}")
-   * console.log(matcher.braceExpand().join(",")) // file.ts,file.js
+   * matcher.braceExpand() // => ["file.ts", "file.js"]
    * ```
    *
    * @category parsing
@@ -1927,7 +1929,7 @@ export class Minimatch {
    * import { GLOBSTAR, Minimatch } from "./minimatch.ts"
    *
    * const matcher = new Minimatch("*")
-   * console.log(matcher.parse("**") === GLOBSTAR) // true
+   * matcher.parse("**") === GLOBSTAR // => true
    * ```
    *
    * @category parsing
@@ -1965,7 +1967,7 @@ export class Minimatch {
    *
    * const matcher = new Minimatch("*.ts")
    * const regexp = matcher.makeRe()
-   * console.log(regexp === false ? false : regexp.test("file.ts")) // true
+   * regexp === false ? false : regexp.test("file.ts") // => true
    * ```
    *
    * @category parsing
@@ -2071,7 +2073,7 @@ export class Minimatch {
    * import { Minimatch } from "./minimatch.ts"
    *
    * const matcher = new Minimatch("*")
-   * console.log(matcher.slashSplit("src//file.ts").join("/")) // src/file.ts
+   * matcher.slashSplit("src//file.ts") // => ["src", "file.ts"]
    * ```
    *
    * @category parsing
@@ -2103,8 +2105,8 @@ export class Minimatch {
    * import { Minimatch } from "./minimatch.ts"
    *
    * const matcher = new Minimatch("*.ts")
-   * console.log(matcher.match("file.ts")) // true
-   * console.log(matcher.match("file.js")) // false
+   * matcher.match("file.ts") // => true
+   * matcher.match("file.js") // => false
    * ```
    *
    * @category predicates

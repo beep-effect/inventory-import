@@ -156,10 +156,8 @@ const classifyPattern: {
  * import * as Result from "effect/Result";
  *
  * const compiled = GlobSet.compileResult(["packages/*", "!packages/legacy"]);
- * if (Result.isSuccess(compiled)) {
- * 	console.log(compiled.success.matches("packages/app")); // true
- * 	console.log(compiled.success.matches("packages/legacy")); // false
- * }
+ * Result.isSuccess(compiled) && compiled.success.matches("packages/app") // => true
+ * Result.isSuccess(compiled) && compiled.success.matches("packages/legacy") // => false
  * ```
  *
  * @category models
@@ -195,7 +193,7 @@ export class GlobSet extends S.Class<GlobSet, { readonly brand: unique symbol }>
    * import { GlobSet } from "@beep/glob/GlobSet";
    *
    * const set = GlobSet.make({ patterns: ["tools/cli", "packages/*"] });
-   * console.log(set.literals === set.literals); // true
+   * set.literals === set.literals // => true
    * ```
    */
   #classified: O.Option<Classified> = O.none()
@@ -209,8 +207,8 @@ export class GlobSet extends S.Class<GlobSet, { readonly brand: unique symbol }>
    * import { GlobSet } from "@beep/glob/GlobSet";
    *
    * const set = GlobSet.make({ patterns: ["{tools/cli,packages/*}"] });
-   * console.log(set.literals[0]); // tools/cli
-   * console.log(set.wildcards.length); // 1
+   * set.literals[0] // => "tools/cli"
+   * set.wildcards.length // => 1
    * ```
    */
   #classify(): Classified {
@@ -235,7 +233,7 @@ export class GlobSet extends S.Class<GlobSet, { readonly brand: unique symbol }>
    * import { GlobSet } from "@beep/glob/GlobSet";
    *
    * const set = GlobSet.make({ patterns: ["tools/cli"] });
-   * console.log(set.matches("tools/cli")); // true
+   * set.matches("tools/cli") // => true
    * ```
    */
   #literals(): MutableHashSet.MutableHashSet<string> {
@@ -268,7 +266,7 @@ export class GlobSet extends S.Class<GlobSet, { readonly brand: unique symbol }>
    * import * as Result from "effect/Result";
    *
    * const compiled = GlobSet.compileResult(["packages/*", "!packages/legacy"]);
-   * console.log(Result.isSuccess(compiled)); // true
+   * Result.isSuccess(compiled) // => true
    * ```
    *
    * @category constructors
@@ -305,7 +303,7 @@ export class GlobSet extends S.Class<GlobSet, { readonly brand: unique symbol }>
    * import * as Effect from "effect/Effect";
    *
    * const set = Effect.runSync(GlobSet.compile(["packages/*"]));
-   * console.log(set.matches("packages/app")); // true
+   * set.matches("packages/app") // => true
    * ```
    *
    * @category constructors
@@ -326,8 +324,8 @@ export class GlobSet extends S.Class<GlobSet, { readonly brand: unique symbol }>
    * import { GlobSet } from "@beep/glob/GlobSet";
    *
    * const set = GlobSet.make({ patterns: ["packages/*", "!packages/legacy"] });
-   * console.log(set.matches("packages/app")); // true
-   * console.log(set.matches("packages/legacy")); // false
+   * set.matches("packages/app") // => true
+   * set.matches("packages/legacy") // => false
    * ```
    *
    * @category predicates
@@ -348,7 +346,7 @@ export class GlobSet extends S.Class<GlobSet, { readonly brand: unique symbol }>
    * import { GlobSet } from "@beep/glob/GlobSet";
    *
    * const set = GlobSet.make({ patterns: ["!packages/legacy"] });
-   * console.log(set.isExcluded("packages/legacy")); // true
+   * set.isExcluded("packages/legacy") // => true
    * ```
    *
    * @category predicates
@@ -366,8 +364,8 @@ export class GlobSet extends S.Class<GlobSet, { readonly brand: unique symbol }>
    * import { GlobSet } from "@beep/glob/GlobSet";
    *
    * const set = GlobSet.make({ patterns: ["tools/cli", "tools/cli", "packages/*"] });
-   * console.log(set.literals.length); // 1
-   * console.log(set.literals[0]); // tools/cli
+   * set.literals.length // => 1
+   * set.literals[0] // => "tools/cli"
    * ```
    *
    * @category getters
@@ -387,8 +385,8 @@ export class GlobSet extends S.Class<GlobSet, { readonly brand: unique symbol }>
    * import { GlobSet } from "@beep/glob/GlobSet";
    *
    * const set = GlobSet.make({ patterns: ["{tools/cli,packages/*}"] });
-   * console.log(set.wildcards.length); // 1
-   * console.log(set.wildcards[0]?.matches("packages/app")); // true
+   * set.wildcards.length // => 1
+   * set.wildcards[0]?.matches("packages/app") // => true
    * ```
    *
    * @category getters
@@ -406,8 +404,8 @@ export class GlobSet extends S.Class<GlobSet, { readonly brand: unique symbol }>
    * import { GlobSet } from "@beep/glob/GlobSet";
    *
    * const set = GlobSet.make({ patterns: ["packages/*", "!packages/legacy"] });
-   * console.log(set.excludes.length); // 1
-   * console.log(set.excludes[0]?.source); // packages/legacy
+   * set.excludes.length // => 1
+   * set.excludes[0]?.source // => "packages/legacy"
    * ```
    *
    * @category getters

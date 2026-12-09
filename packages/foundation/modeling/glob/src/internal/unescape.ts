@@ -67,9 +67,9 @@ const removeEscapes: {
  * ```ts
  * import { unescape } from "./unescape.ts"
  *
- * console.log(unescape("[*]")) // *
- * console.log(unescape("\\*")) // *
- * console.log(unescape({ magicalBraces: false })("[{]")) // [{]
+ * unescape("[*]") // => "*"
+ * unescape("\\*") // => "*"
+ * unescape({ magicalBraces: false })("[{]") // => "[{]"
  * ```
  *
  * **Example** (Preserve Windows path separators)
@@ -77,8 +77,8 @@ const removeEscapes: {
  * ```ts
  * import { unescape } from "./unescape.ts"
  *
- * console.log(unescape("[*]", { windowsPathsNoEscape: true })) // *
- * console.log(unescape("\\*", { windowsPathsNoEscape: true })) // \*
+ * unescape("[*]", { windowsPathsNoEscape: true }) // => "*"
+ * unescape("\\*", { windowsPathsNoEscape: true }) // => "\\*"
  * ```
  *
  * @category formatting

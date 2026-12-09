@@ -38,7 +38,7 @@ import { $I } from "./identity.ts"
  * import { BraceExpressionError } from "./braceExpressions.ts"
  *
  * const error = BraceExpressionError.make({ message: "not in a brace expression" })
- * console.log(error.message) // not in a brace expression
+ * error.message // => "not in a brace expression"
  * ```
  *
  * @category errors
@@ -127,9 +127,7 @@ export type ParseClassResult = [src: string, uFlag: boolean, consumed: number, h
  * ```ts
  * import { parseClass } from "./braceExpressions.ts"
  *
- * const [source, unicode, consumed, hasMagic] = parseClass("[a-c]", 0)
- * console.log(source) // [a-c]
- * console.log([unicode, consumed, hasMagic].join(",")) // false,5,true
+ * parseClass("[a-c]", 0) // => ["[a-c]", false, 5, true]
  * ```
  *
  * @category parsing

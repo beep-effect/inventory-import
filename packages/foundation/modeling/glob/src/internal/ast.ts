@@ -58,7 +58,7 @@ import { unescape as unescapePattern } from "./unescape.ts"
  * import { ASTError } from "./ast.ts"
  *
  * const error = ASTError.make({ message: "Invalid extglob child" })
- * console.log(error.message) // Invalid extglob child
+ * error.message // => "Invalid extglob child"
  * ```
  *
  * @category errors
@@ -103,8 +103,8 @@ export declare namespace ASTError {
  * import { ExtglobType } from "./ast.ts"
  * import * as S from "effect/Schema"
  *
- * console.log(S.is(ExtglobType)("@")) // true
- * console.log(S.is(ExtglobType)("x")) // false
+ * S.is(ExtglobType)("@") // => true
+ * S.is(ExtglobType)("x") // => false
  * ```
  *
  * @category schemas
@@ -566,7 +566,7 @@ let ID = 0
  *
  * const tree = AST.fromGlob("@(cat|dog)")
  * const pattern = tree.toMMPattern()
- * console.log(pattern instanceof RegExp && pattern.test("cat")) // true
+ * pattern instanceof RegExp && pattern.test("cat") // => true
  * ```
  *
  * @category models
@@ -580,7 +580,7 @@ export class AST {
    * ```ts
    * import { AST } from "./ast.ts"
    *
-   * console.log(AST.fromGlob("cat").type) // null
+   * AST.fromGlob("cat").type // => null
    * ```
    *
    * @category models
@@ -596,7 +596,7 @@ export class AST {
    *
    * const root = new AST(null, undefined, { dot: true })
    * const child = new AST("@", root)
-   * console.log(child.options === root.options) // true
+   * child.options === root.options // => true
    * ```
    *
    * @category models
@@ -613,7 +613,7 @@ export class AST {
    *
    * const tree = AST.fromGlob("*")
    * tree.toRegExpSource()
-   * console.log(tree.hasMagic) // true
+   * tree.hasMagic // => true
    * ```
    *
    * @category models
@@ -627,7 +627,7 @@ export class AST {
    * ```ts
    * import { AST } from "./ast.ts"
    *
-   * console.log(AST.fromGlob("cat").toRegExpSource()[3]) // false
+   * AST.fromGlob("cat").toRegExpSource()[3] // => false
    * ```
    *
    * @category models
@@ -643,7 +643,7 @@ export class AST {
    *
    * const tree = new AST(null)
    * tree.push("cat")
-   * console.log(tree.toString()) // cat
+   * tree.toString() // => "cat"
    * ```
    *
    * @category models
@@ -658,7 +658,7 @@ export class AST {
    * import { AST } from "./ast.ts"
    *
    * const root = new AST(null)
-   * console.log(new AST("@", root).depth) // 1
+   * new AST("@", root).depth // => 1
    * ```
    *
    * @category models
@@ -675,7 +675,7 @@ export class AST {
    * const root = new AST(null)
    * const child = new AST("@", root)
    * root.push(child)
-   * console.log(child.isStart()) // true
+   * child.isStart() // => true
    * ```
    *
    * @category models
@@ -690,7 +690,7 @@ export class AST {
    * import { AST } from "./ast.ts"
    *
    * const pattern = AST.fromGlob("!(cat)").toMMPattern()
-   * console.log(pattern instanceof RegExp && pattern.test("dog")) // true
+   * pattern instanceof RegExp && pattern.test("dog") // => true
    * ```
    *
    * @category models
@@ -706,7 +706,7 @@ export class AST {
    *
    * const tree = AST.fromGlob("!(cat)")
    * const first = tree.toRegExpSource()[0]
-   * console.log(tree.toRegExpSource()[0] === first) // true
+   * tree.toRegExpSource()[0] === first // => true
    * ```
    *
    * @category models
@@ -720,7 +720,7 @@ export class AST {
    * ```ts
    * import { AST } from "./ast.ts"
    *
-   * console.log(AST.fromGlob("*", { dot: true }).options.dot) // true
+   * AST.fromGlob("*", { dot: true }).options.dot // => true
    * ```
    *
    * @category configuration
@@ -735,7 +735,7 @@ export class AST {
    * import { AST } from "./ast.ts"
    *
    * const tree = AST.fromGlob("@(cat|dog)")
-   * console.log(tree.toString() === tree.toString()) // true
+   * tree.toString() === tree.toString() // => true
    * ```
    *
    * @category models
@@ -750,7 +750,7 @@ export class AST {
    * import { AST } from "./ast.ts"
    *
    * const pattern = AST.fromGlob("!()").toMMPattern()
-   * console.log(pattern instanceof RegExp && pattern.test("x")) // true
+   * pattern instanceof RegExp && pattern.test("x") // => true
    * ```
    *
    * @category models
@@ -770,7 +770,7 @@ export class AST {
    *
    * const first = new AST(null)
    * const second = new AST(null)
-   * console.log(second.id > first.id) // true
+   * second.id > first.id // => true
    * ```
    *
    * @category identifiers
@@ -791,7 +791,7 @@ export class AST {
    *
    * const root = new AST(null)
    * const child = new AST("@", root)
-   * console.log(child.depth) // 1
+   * child.depth // => 1
    * ```
    *
    * @category getters
@@ -808,9 +808,10 @@ export class AST {
    * ```ts
    * import { AST } from "./ast.ts"
    * import { inspect } from "node:util"
+   * import * as Str from "effect/String"
    *
    * const rendered = inspect(AST.fromGlob("cat"))
-   * console.log(rendered.includes("partsLength: 1")) // true
+   * Str.includes("partsLength: 1")(rendered) // => true
    * ```
    *
    * @category diagnostics
@@ -843,7 +844,7 @@ export class AST {
    *
    * const root = new AST(null, undefined, { dot: true })
    * const child = new AST("@", root)
-   * console.log(child.options.dot) // true
+   * child.options.dot // => true
    * ```
    *
    * @category constructors
@@ -873,9 +874,9 @@ export class AST {
    * import { AST } from "./ast.ts"
    *
    * const tree = AST.fromGlob("*")
-   * console.log(tree.hasMagic) // undefined
+   * tree.hasMagic // => undefined
    * tree.toRegExpSource()
-   * console.log(tree.hasMagic) // true
+   * tree.hasMagic // => true
    * ```
    *
    * @category getters
@@ -905,7 +906,7 @@ export class AST {
    * ```ts
    * import { AST } from "./ast.ts"
    *
-   * console.log(AST.fromGlob("@(cat|dog)").toString()) // @(cat|dog)
+   * AST.fromGlob("@(cat|dog)").toString() // => "@(cat|dog)"
    * ```
    *
    * @category formatting
@@ -942,7 +943,7 @@ export class AST {
    * import { AST } from "./ast.ts"
    *
    * const pattern = AST.fromGlob("!(cat)z").toMMPattern()
-   * console.log(pattern instanceof RegExp && pattern.test("dogz")) // true
+   * pattern instanceof RegExp && pattern.test("dogz") // => true
    * ```
    *
    * @category utilities
@@ -997,7 +998,7 @@ export class AST {
    *
    * const tree = new AST(null)
    * tree.push("cat", "")
-   * console.log(tree.toString()) // cat
+   * tree.toString() // => "cat"
    * ```
    *
    * @category utilities
@@ -1026,7 +1027,7 @@ export class AST {
    * ```ts
    * import { AST } from "./ast.ts"
    *
-   * console.log(JSON.stringify(AST.fromGlob("cat").toJSON())) // [[],"cat",{}]
+   * AST.fromGlob("cat").toJSON() // => [[],"cat",{}]
    * ```
    *
    * @category serialization
@@ -1062,7 +1063,7 @@ export class AST {
    * ```ts
    * import { AST } from "./ast.ts"
    *
-   * console.log(AST.fromGlob("cat").isStart()) // true
+   * AST.fromGlob("cat").isStart() // => true
    * ```
    *
    * @category predicates
@@ -1094,7 +1095,7 @@ export class AST {
    * ```ts
    * import { AST } from "./ast.ts"
    *
-   * console.log(AST.fromGlob("cat").isEnd()) // true
+   * AST.fromGlob("cat").isEnd() // => true
    * ```
    *
    * @category predicates
@@ -1122,8 +1123,8 @@ export class AST {
    * import { AST } from "./ast.ts"
    *
    * const target = new AST(null)
-   * target.copyIn(AST.fromGlob("cat"))
-   * console.log(target.toString()) // cat
+   * AST.copyIn(target, AST.fromGlob("cat"), { depth: 0 })
+   * target.toString() // => "cat"
    * ```
    *
    * @category utilities
@@ -1151,9 +1152,9 @@ export class AST {
    * import { AST } from "./ast.ts"
    *
    * const parent = new AST(null)
-   * const cloned = AST.fromGlob("cat").clone(parent)
+   * const cloned = AST.clone(AST.fromGlob("cat"), parent, { depth: 0 })
    * parent.push(cloned)
-   * console.log(parent.toString()) // cat
+   * parent.toString() // => "cat"
    * ```
    *
    * @category constructors
@@ -1178,7 +1179,7 @@ export class AST {
    * ```ts
    * import { AST } from "./ast.ts"
    *
-   * console.log(AST.fromGlob("@(cat|@(dog|fox))").toString()) // @(cat|@(dog|fox))
+   * AST.fromGlob("@(cat|@(dog|fox))").toString() // => "@(cat|@(dog|fox))"
    * ```
    *
    * @category parsing
@@ -1300,7 +1301,7 @@ export class AST {
    * import { AST } from "./ast.ts"
    *
    * const pattern = AST.fromGlob("+(?(cat))").toMMPattern()
-   * console.log(pattern instanceof RegExp && pattern.test("cat")) // true
+   * pattern instanceof RegExp && pattern.test("cat") // => true
    * ```
    *
    * @category predicates
@@ -1318,7 +1319,7 @@ export class AST {
    * import { AST } from "./ast.ts"
    *
    * const pattern = AST.fromGlob("+(+(cat|dog))").toMMPattern()
-   * console.log(pattern instanceof RegExp && pattern.test("catdog")) // true
+   * pattern instanceof RegExp && pattern.test("catdog") // => true
    * ```
    *
    * @category predicates
@@ -1360,7 +1361,7 @@ export class AST {
    * import { AST } from "./ast.ts"
    *
    * const pattern = AST.fromGlob("+(@(cat|dog))").toMMPattern()
-   * console.log(pattern instanceof RegExp && pattern.test("catdog")) // true
+   * pattern instanceof RegExp && pattern.test("catdog") // => true
    * ```
    *
    * @category predicates
@@ -1385,7 +1386,7 @@ export class AST {
    * import { AST } from "./ast.ts"
    *
    * const pattern = AST.fromGlob("@(?(cat)|dog)").toMMPattern()
-   * console.log(pattern instanceof RegExp && pattern.test("dog")) // true
+   * pattern instanceof RegExp && pattern.test("dog") // => true
    * ```
    *
    * @category utilities
@@ -1414,7 +1415,7 @@ export class AST {
    *
    * const tree = AST.fromGlob("+(+(cat|dog)|fox)")
    * tree.toRegExpSource()
-   * console.log(tree.toString()) // +(cat|dog|fox)
+   * tree.toString() // => "+(cat|dog|fox)"
    * ```
    *
    * @category utilities
@@ -1439,7 +1440,7 @@ export class AST {
    * import { AST } from "./ast.ts"
    *
    * const pattern = AST.fromGlob("?(+(cat))").toMMPattern()
-   * console.log(pattern instanceof RegExp && pattern.test("catcat")) // true
+   * pattern instanceof RegExp && pattern.test("catcat") // => true
    * ```
    *
    * @category predicates
@@ -1460,7 +1461,7 @@ export class AST {
    * import { AST } from "./ast.ts"
    *
    * const pattern = AST.fromGlob("@(*(cat))").toMMPattern()
-   * console.log(pattern instanceof RegExp && pattern.test("catcat")) // true
+   * pattern instanceof RegExp && pattern.test("catcat") // => true
    * ```
    *
    * @category predicates
@@ -1487,7 +1488,7 @@ export class AST {
    *
    * const tree = AST.fromGlob("?(+(cat))")
    * tree.toRegExpSource()
-   * console.log(tree.toString()) // *(cat)
+   * tree.toString() // => "*(cat)"
    * ```
    *
    * @category utilities
@@ -1527,7 +1528,7 @@ export class AST {
    * ```ts
    * import { AST } from "./ast.ts"
    *
-   * console.log(AST.fromGlob("@(cat|dog)").toString()) // @(cat|dog)
+   * AST.fromGlob("@(cat|dog)").toString() // => "@(cat|dog)"
    * ```
    *
    * @category parsing
@@ -1562,9 +1563,9 @@ export class AST {
    * ```ts
    * import { AST } from "./ast.ts"
    *
-   * console.log(AST.fromGlob("cat").toMMPattern()) // cat
+   * AST.fromGlob("cat").toMMPattern() // => "cat"
    * const pattern = AST.fromGlob("c*").toMMPattern()
-   * console.log(pattern instanceof RegExp && pattern.test("cat")) // true
+   * pattern instanceof RegExp && pattern.test("cat") // => true
    * ```
    *
    * @category parsing
@@ -1613,7 +1614,7 @@ export class AST {
    * import { AST } from "./ast.ts"
    *
    * const pattern = AST.fromGlob("a*(b|bb)c").toMMPattern()
-   * console.log(pattern instanceof RegExp) // true
+   * pattern instanceof RegExp // => true
    * ```
    *
    * @category predicates
@@ -1639,8 +1640,8 @@ export class AST {
    * import { Minimatch } from "./minimatch.ts"
    *
    * const pattern = new Minimatch("*(a|aa)b")
-   * console.log(pattern.match("aaaab")) // true
-   * console.log(pattern.match("aaaac")) // false
+   * pattern.match("aaaab") // => true
+   * pattern.match("aaaac") // => false
    * ```
    *
    * @category parsing
@@ -1891,7 +1892,7 @@ export class AST {
    * import { AST } from "./ast.ts"
    *
    * const tree = AST.fromGlob("*", { dot: true })
-   * console.log(tree.options.dot) // true
+   * tree.options.dot // => true
    * ```
    *
    * @category getters
@@ -1921,8 +1922,7 @@ export class AST {
    * ```ts
    * import { AST } from "./ast.ts"
    *
-   * const [source, body, hasMagic, unicode] = AST.fromGlob("cat").toRegExpSource()
-   * console.log(JSON.stringify([source, body, hasMagic, unicode])) // ["cat","cat",false,false]
+   * AST.fromGlob("cat").toRegExpSource() // => ["cat", "cat", false, false]
    * ```
    *
    * @category parsing
@@ -2109,7 +2109,7 @@ export class AST {
    *
    * const tree = AST.fromGlob("@(cat|@(dog|fox))")
    * tree.toRegExpSource()
-   * console.log(tree.toString()) // @(cat|dog|fox)
+   * tree.toString() // => "@(cat|dog|fox)"
    * ```
    *
    * @category utilities
@@ -2183,7 +2183,7 @@ export class AST {
    * import { AST } from "./ast.ts"
    *
    * const pattern = AST.fromGlob("@(cat|dog)").toMMPattern()
-   * console.log(pattern instanceof RegExp && pattern.test("dog")) // true
+   * pattern instanceof RegExp && pattern.test("dog") // => true
    * ```
    *
    * @category parsing
@@ -2222,7 +2222,7 @@ export class AST {
    * import { AST } from "./ast.ts"
    *
    * const pattern = AST.fromGlob("c?t").toMMPattern()
-   * console.log(pattern instanceof RegExp && pattern.test("cat")) // true
+   * pattern instanceof RegExp && pattern.test("cat") // => true
    * ```
    *
    * @category parsing

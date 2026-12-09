@@ -48,7 +48,7 @@ import { Platform } from "./internal/types.ts"
  * const error = GlobPatternError.make({
  *   pattern: "abc", reason: "PatternTooLong", limit: 2, actual: 3,
  * });
- * console.log(error.reason) // PatternTooLong
+ * error.reason // => "PatternTooLong"
  * ```
  *
  * @category errors
@@ -106,7 +106,7 @@ export class GlobPatternError extends S.TaggedError<GlobPatternError, { readonly
    * const error = GlobPatternError.make({
    *   pattern: "abc", reason: "PatternTooLong", limit: 2, actual: 3,
    * });
-   * console.log(error.message) // glob pattern "abc" rejected: PatternTooLong (limit 2, actual 3)
+   * error.message // => "glob pattern \"abc\" rejected: PatternTooLong (limit 2, actual 3)"
    * ```
    *
    * @category getters
@@ -153,7 +153,7 @@ export declare namespace GlobPatternError {
  *
  * const options = GlobPatternOptions.make({ dot: true });
  * const pattern = Effect.runSync(GlobPattern.compile("*", options));
- * console.log(pattern.matches(".env")) // true
+ * pattern.matches(".env") // => true
  * ```
  *
  * @category schemas
@@ -422,7 +422,7 @@ const compilesUnderDefaultsElseGuardMessageAsValidationMessageNotBareFalse = (so
  * import { GlobPattern } from "@beep/glob/GlobPattern";
  *
  * const pattern = GlobPattern.make({ source: "src/*.ts" });
- * console.log(pattern.matches("src/index.ts")) // true
+ * pattern.matches("src/index.ts") // => true
  * ```
  *
  * @category models
@@ -452,8 +452,8 @@ export class GlobPattern extends S.Class<GlobPattern, { readonly brand: unique s
    * ```ts
    * import { GlobPattern } from "@beep/glob/GlobPattern";
    * const pattern = GlobPattern.make({ source: "src/*.ts" });
-   * console.log(pattern.matches("src/index.ts")) // true
-   * console.log(pattern.matches("src/api.ts")) // true
+   * pattern.matches("src/index.ts") // => true
+   * pattern.matches("src/api.ts") // => true
    * ```
    *
    * @category models
@@ -471,7 +471,7 @@ export class GlobPattern extends S.Class<GlobPattern, { readonly brand: unique s
    *
    * const options = GlobPatternOptions.make({ dot: true });
    * const pattern = Effect.runSync(GlobPattern.compile("*", options));
-   * console.log(pattern.matches(".env")) // true
+   * pattern.matches(".env") // => true
    * ```
    *
    * @category configuration
@@ -486,7 +486,7 @@ export class GlobPattern extends S.Class<GlobPattern, { readonly brand: unique s
    * ```ts
    * import { GlobPattern } from "@beep/glob/GlobPattern";
    * const pattern = GlobPattern.make({ source: "src/*.ts" });
-   * console.log(pattern.matches("src/index.ts")) // true
+   * pattern.matches("src/index.ts") // => true
    * ```
    *
    * @category utilities
@@ -530,9 +530,7 @@ export class GlobPattern extends S.Class<GlobPattern, { readonly brand: unique s
    * import * as Result from "effect/Result";
    *
    * const compiled = GlobPattern.compileResult("src/*.ts");
-   * if (Result.isSuccess(compiled)) {
-   *   console.log(compiled.success.matches("src/index.ts")) // true
-   * }
+   * Result.isSuccess(compiled) && compiled.success.matches("src/index.ts") // => true
    * ```
    *
    * @category constructors
@@ -583,7 +581,7 @@ export class GlobPattern extends S.Class<GlobPattern, { readonly brand: unique s
    * import * as Effect from "effect/Effect";
    *
    * const pattern = Effect.runSync(GlobPattern.compile("src/*.ts"));
-   * console.log(pattern.matches("src/index.ts")) // true
+   * pattern.matches("src/index.ts") // => true
    * ```
    *
    * @category constructors
@@ -612,8 +610,8 @@ export class GlobPattern extends S.Class<GlobPattern, { readonly brand: unique s
    * import { GlobPattern } from "@beep/glob/GlobPattern";
    *
    * const pattern = GlobPattern.make({ source: "src/**" });
-   * console.log(pattern.matches("src/lib/index.ts")) // true
-   * console.log(pattern.matches("test/index.ts")) // false
+   * pattern.matches("src/lib/index.ts") // => true
+   * pattern.matches("test/index.ts") // => false
    * ```
    *
    * @category predicates
@@ -641,8 +639,8 @@ export class GlobPattern extends S.Class<GlobPattern, { readonly brand: unique s
    * import { GlobPattern } from "@beep/glob/GlobPattern";
    *
    * const pattern = GlobPattern.make({ source: "packages/glob/test/**" });
-   * console.log(pattern.mayMatchBelow("packages/glob")) // true
-   * console.log(pattern.mayMatchBelow("packages/walker")) // false
+   * pattern.mayMatchBelow("packages/glob") // => true
+   * pattern.mayMatchBelow("packages/walker") // => false
    * ```
    *
    * @category predicates
@@ -661,8 +659,8 @@ export class GlobPattern extends S.Class<GlobPattern, { readonly brand: unique s
    * ```ts
    * import { GlobPattern } from "@beep/glob/GlobPattern";
    *
-   * console.log(GlobPattern.make({ source: "src/*.ts" }).hasMagic) // true
-   * console.log(GlobPattern.make({ source: "src/index.ts" }).hasMagic) // false
+   * GlobPattern.make({ source: "src/*.ts" }).hasMagic // => true
+   * GlobPattern.make({ source: "src/index.ts" }).hasMagic // => false
    * ```
    *
    * @category getters
@@ -679,8 +677,8 @@ export class GlobPattern extends S.Class<GlobPattern, { readonly brand: unique s
    * ```ts
    * import { GlobPattern } from "@beep/glob/GlobPattern";
    *
-   * console.log(GlobPattern.make({ source: "!src/**" }).negated) // true
-   * console.log(GlobPattern.make({ source: "src/**" }).negated) // false
+   * GlobPattern.make({ source: "!src/**" }).negated // => true
+   * GlobPattern.make({ source: "src/**" }).negated // => false
    * ```
    *
    * @category getters
@@ -708,8 +706,8 @@ export class GlobPattern extends S.Class<GlobPattern, { readonly brand: unique s
    * import { GlobPattern } from "@beep/glob/GlobPattern";
    * import * as O from "effect/Option";
    *
-   * console.log(O.getOrNull(GlobPattern.make({ source: "src/index.ts" }).literalPath)) // src/index.ts
-   * console.log(O.isNone(GlobPattern.make({ source: "src/{a,b}.ts" }).literalPath)) // true
+   * O.getOrNull(GlobPattern.make({ source: "src/index.ts" }).literalPath) // => "src/index.ts"
+   * O.isNone(GlobPattern.make({ source: "src/{a,b}.ts" }).literalPath) // => true
    * ```
    *
    * @category getters
@@ -748,7 +746,7 @@ export class GlobPattern extends S.Class<GlobPattern, { readonly brand: unique s
    * import { GlobPattern } from "@beep/glob/GlobPattern";
    *
    * const pattern = GlobPattern.make({ source: "src/{api,lib}/*.ts" });
-   * console.log(pattern.enumerationPrefix) // src/
+   * pattern.enumerationPrefix // => "src/"
    * ```
    *
    * @category getters
@@ -787,8 +785,8 @@ export class GlobPattern extends S.Class<GlobPattern, { readonly brand: unique s
    * ```ts
    * import { GlobPattern } from "@beep/glob/GlobPattern";
    *
-   * console.log(GlobPattern.make({ source: "src/**" }).crossesSegments) // true
-   * console.log(GlobPattern.make({ source: "src/*.ts" }).crossesSegments) // false
+   * GlobPattern.make({ source: "src/**" }).crossesSegments // => true
+   * GlobPattern.make({ source: "src/*.ts" }).crossesSegments // => false
    * ```
    *
    * @category getters
@@ -810,8 +808,8 @@ export class GlobPattern extends S.Class<GlobPattern, { readonly brand: unique s
    *
    * const source = GlobPattern.escape("file*.ts");
    * const pattern = GlobPattern.make({ source });
-   * console.log(pattern.matches("file*.ts")) // true
-   * console.log(pattern.matches("file1.ts")) // false
+   * pattern.matches("file*.ts") // => true
+   * pattern.matches("file1.ts") // => false
    * ```
    *
    * @category encoding
@@ -833,7 +831,7 @@ export class GlobPattern extends S.Class<GlobPattern, { readonly brand: unique s
    * import { GlobPattern } from "@beep/glob/GlobPattern";
    *
    * const escaped = GlobPattern.escape("file*.ts");
-   * console.log(GlobPattern.unescape(escaped)) // file*.ts
+   * GlobPattern.unescape(escaped) // => "file*.ts"
    * ```
    *
    * @category decoding
@@ -857,11 +855,11 @@ export class GlobPattern extends S.Class<GlobPattern, { readonly brand: unique s
    *
    * ```ts
    * import { GlobPattern } from "@beep/glob/GlobPattern";
-   * import * as S from "effect/Schema";
+   * import * as Effect from "effect/Effect";
    *
-   * const pattern = S.decodeUnknownSync(GlobPattern.FromString)("src/*.ts");
-   * console.log(pattern.matches("src/index.ts")) // true
-   * console.log(S.encodeSync(GlobPattern.FromString)(pattern)) // src/*.ts
+   * const pattern = Effect.runSync(GlobPattern.FromString.decodeEffect("src/*.ts"));
+   * pattern.matches("src/index.ts") // => true
+   * Effect.runSync(GlobPattern.FromString.encodeEffect(pattern)) // => "src/*.ts"
    * ```
    *
    * @category codecs

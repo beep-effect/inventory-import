@@ -122,7 +122,7 @@ const parseCommaParts: {
  * import { BraceExpansionOptions, expand } from "./braceExpansion.ts"
  *
  * const options = BraceExpansionOptions.make({ max: 2 })
- * console.log(expand("{a,b}", options).join(",")) // a,b
+ * expand("{a,b}", options) // => ["a", "b"]
  * ```
  *
  * @category configuration
@@ -166,8 +166,8 @@ export declare namespace BraceExpansionOptions {
  * ```ts
  * import { expand } from "./braceExpansion.ts"
  *
- * console.log(expand("file.{ts,js}").join(",")) // file.ts,file.js
- * console.log(expand("part{01..03}").join(",")) // part01,part02,part03
+ * expand("file.{ts,js}") // => ["file.ts", "file.js"]
+ * expand("part{01..03}") // => ["part01", "part02", "part03"]
  * ```
  *
  * @category parsing

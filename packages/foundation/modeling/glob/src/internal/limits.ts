@@ -25,7 +25,7 @@ import { $I } from "./identity.ts"
  *
  * const error = InvalidCap.make({ message: "The expansion cap must be a positive safe integer." });
  *
- * console.log(error.message); // The expansion cap must be a positive safe integer.
+ * error.message // => "The expansion cap must be a positive safe integer."
  * ```
  *
  * @category errors
@@ -64,7 +64,7 @@ export declare namespace InvalidCap {
  * ```ts
  * import { MAX_PATTERN_LENGTH } from "./limits.ts";
  *
- * console.log(MAX_PATTERN_LENGTH); // 65536
+ * MAX_PATTERN_LENGTH // => 65536
  * ```
  *
  * @category constants
@@ -83,7 +83,7 @@ export const MAX_PATTERN_LENGTH = 1024 * 64
  * ```ts
  * import { EXPANSION_MAX } from "./limits.ts";
  *
- * console.log(EXPANSION_MAX); // 100000
+ * EXPANSION_MAX // => 100000
  * ```
  *
  * @category constants
@@ -102,7 +102,7 @@ export const EXPANSION_MAX = 100_000
  * ```ts
  * import { MAX_GLOBSTAR_RECURSION } from "./limits.ts";
  *
- * console.log(MAX_GLOBSTAR_RECURSION); // 200
+ * MAX_GLOBSTAR_RECURSION // => 200
  * ```
  *
  * @category constants
@@ -122,7 +122,7 @@ export const MAX_GLOBSTAR_RECURSION = 200
  * ```ts
  * import { MAX_SPLIT_CELLS } from "./limits.ts";
  *
- * console.log(MAX_SPLIT_CELLS); // 1000000
+ * MAX_SPLIT_CELLS // => 1000000
  * ```
  *
  * @category constants
@@ -141,7 +141,7 @@ export const MAX_SPLIT_CELLS = 1_000_000
  * ```ts
  * import { MAX_EXTGLOB_RECURSION } from "./limits.ts";
  *
- * console.log(MAX_EXTGLOB_RECURSION); // 2
+ * MAX_EXTGLOB_RECURSION // => 2
  * ```
  *
  * @category constants
@@ -156,7 +156,7 @@ export const MAX_EXTGLOB_RECURSION = 2
  * ```ts
  * import { MAX_NESTING_DEPTH } from "./limits.ts";
  *
- * console.log(MAX_NESTING_DEPTH); // 256
+ * MAX_NESTING_DEPTH // => 256
  * ```
  *
  * @category constants
@@ -172,7 +172,7 @@ export const MAX_NESTING_DEPTH = 256
  * import { GuardReason } from "./limits.ts";
  * import * as S from "effect/Schema";
  *
- * console.log(S.is(GuardReason)("PatternTooLong")); // true
+ * S.is(GuardReason)("PatternTooLong") // => true
  * ```
  *
  * @category schemas
@@ -203,7 +203,7 @@ export declare namespace GuardReason {
  * import * as S from "effect/Schema";
  * import { GuardMeasurement } from "./limits.ts";
  *
- * console.log(S.is(GuardMeasurement)(Infinity)); // true
+ * S.is(GuardMeasurement)(Infinity) // => true
  * ```
  *
  * @category schemas
@@ -259,7 +259,7 @@ export declare namespace GuardMeasurement {
  *
  * const error = GuardExceeded.fromReason("ExpansionBudgetExceeded", 100_000, Infinity);
  *
- * console.log(error.message); // ExpansionBudgetExceeded: limit 100000, actual Infinity
+ * error.message // => "ExpansionBudgetExceeded: limit 100000, actual Infinity"
  * ```
  *
  * @category errors
@@ -315,7 +315,7 @@ export class GuardExceeded extends S.TaggedError<GuardExceeded, { readonly brand
    *
    * const error = GuardExceeded.fromReason("PatternTooLong", 65_536, 65_537);
    *
-   * console.log(error.name); // Error
+   * error.name // => "Error"
    * ```
    *
    * @category constants
@@ -332,7 +332,7 @@ export class GuardExceeded extends S.TaggedError<GuardExceeded, { readonly brand
    *
    * const error = GuardExceeded.fromReason("PatternTooLong", 65_536, 65_537);
    *
-   * console.log(error.message); // PatternTooLong: limit 65536, actual 65537
+   * error.message // => "PatternTooLong: limit 65536, actual 65537"
    * ```
    *
    * @category constructors
@@ -370,7 +370,7 @@ export declare namespace GuardExceeded {
  *
  * const error = GuardExceeded.fromReason("NestingDepthExceeded", 256, 257);
  *
- * console.log(isGuardExceeded(error)); // true
+ * isGuardExceeded(error) // => true
  * ```
  *
  * @category predicates
@@ -395,7 +395,7 @@ export const isGuardExceeded: (u: unknown) => u is GuardExceeded = (u) => GuardE
  * ```ts
  * import { assertCap } from "./limits.ts";
  *
- * console.log(assertCap("expansion", 100_000)); // 100000
+ * assertCap("expansion", 100_000) // => 100000
  * ```
  *
  * @category assertions
