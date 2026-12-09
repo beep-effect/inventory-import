@@ -8,13 +8,12 @@ import { expect, it } from "@effect/vitest"
 import { assertFailure, assertSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as FetchHttpClient from "effect/http/FetchHttpClient"
 
 import { vi } from "vitest"
 
 import { CommandFailed } from "../src/Cli.errors.ts"
 import { authTrialDirectoryCommand } from "../src/commands/Auth/AuthTrialDirectory.command.ts"
-import { cliOf, ranIn } from "./support/folder.ts"
+import { ranAgainst } from "./support/folder.ts"
 
 const host = "inventory-website-auth-integration-proof.account.workers.dev"
 const env = {
@@ -70,11 +69,7 @@ const hosted = (overrides: Readonly<Record<number, () => Response>> = {}) => {
 }
 
 const exercise = (fetch: typeof globalThis.fetch) =>
-  ranIn({
-    tree: {},
-    env,
-    run: cliOf(authTrialDirectoryCommand)(["trial-directory"]).pipe(Effect.provideService(FetchHttpClient.Fetch, fetch))
-  })
+  ranAgainst({ command: authTrialDirectoryCommand, words: ["trial-directory"], env: env, fetch })
 
 it.effect(
   "runs the lifecycle on the trial origin and reads the roster after the grant, deactivation and deletion",
