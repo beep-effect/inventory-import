@@ -369,6 +369,25 @@ layer(services)("map validate", (it) => {
     })
   )
 
+  it.effect(
+    "lists the whole repository's tracked files from a folder inside it, and finds a repository behind a link",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, StoreError | PlatformError.PlatformError, Needs> {
+      const fs = yield* FileSystem.FileSystem
+      const paths = yield* Path.Path
+      const store = yield* MapStore
+      const saved = yield* setUp({ tracked: ["packages/x/a.har", "docs/b.md"] })
+      const fromInside = yield* store.tracked(paths.join(saved.repository, "packages"))
+      expect(fromInside).toEqual(["README.md", "docs/b.md", "packages/x/a.har"])
+      // A link to a folder inside the repository: no folder above the link's own path is one.
+      const linked = paths.join(paths.dirname(saved.store), "linked")
+      yield* fs.symlink(paths.join(saved.repository, "packages", "x"), linked)
+      const behindLink = yield* store.inRepository(paths.join(linked, "shots", "not-yet.png"))
+      expect(behindLink).toBe(true)
+      const outside = yield* store.inRepository(paths.join(saved.raw, "not-yet", "s001.md"))
+      expect(outside).toBe(false)
+    })
+  )
+
   const planted: ReadonlyArray<readonly [string, RawKind]> = [
     ["requests.har", "Har"],
     ["trace.zip", "Trace"],

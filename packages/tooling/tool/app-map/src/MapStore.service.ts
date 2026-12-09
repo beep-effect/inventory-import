@@ -33,9 +33,12 @@ export interface MapStoreShape {
   readonly read: (file: string) => Effect.Effect<string, StoreError>
   /** Replace the file: its folder made if missing, written beside it first, then renamed over it, owner-only. */
   readonly replace: (input: { readonly file: string; readonly text: string }) => Effect.Effect<void, StoreError>
-  /** The repository's tracked files, relative to its root, from `git ls-files` run there. */
+  /** The tracked files of the repository the folder is in, all of them, relative to its root, from `git ls-files`. */
   readonly tracked: (repository: string) => Effect.Effect<ReadonlyArray<string>, StoreError>
-  /** True when the path, or a folder above it, is a Git repository. The path need not exist. */
+  /**
+   * True when the path, or a folder above it, is a Git repository, as written or where its links lead. The path need
+   * not exist.
+   */
   readonly inRepository: (path: string) => Effect.Effect<boolean, StoreError>
 }
 
@@ -101,7 +104,12 @@ export class MapStore extends Context.Service<MapStore, MapStoreShape>()($I.id("
         const listed = yield* Effect.scoped(
           Effect.gen(function* () {
             const handle = yield* spawner.spawn(
-              ChildProcess.make("git", ["ls-files", "-z"], { cwd: repository, stdout: "pipe", stderr: "ignore" })
+              // `:/` and --full-name list the whole repository from the root, from any folder inside it.
+              ChildProcess.make("git", ["ls-files", "-z", "--full-name", "--", ":/"], {
+                cwd: repository,
+                stdout: "pipe",
+                stderr: "ignore"
+              })
             )
             const out = yield* handle.stdout.pipe(Stream.decodeText(), Stream.mkString)
             const code = yield* handle.exitCode
@@ -111,8 +119,20 @@ export class MapStore extends Context.Service<MapStore, MapStoreShape>()($I.id("
         if (listed.code !== 0) return yield* unlisted()
         return A.filter(Str.split(listed.out, "\u0000"), Str.isNonEmpty)
       })
-      const inRepository: MapStoreShape["inRepository"] = (path) =>
-        outsideGit(paths.dirname(paths.resolve(path))).pipe(
+      // The folder as written, and where it really is: its nearest existing folder with every link resolved, and the
+      // rest of the path, which does not exist yet, below that.
+      const physical = Effect.fnUntraced(function* (folder: string) {
+        let existing = folder
+        while (!(yield* fs.exists(existing))) existing = paths.dirname(existing)
+        const real = yield* fs.realPath(existing)
+        return paths.resolve(real, paths.relative(existing, folder))
+      })
+      const inRepository: MapStoreShape["inRepository"] = (path) => {
+        const folder = paths.dirname(paths.resolve(path))
+        return physical(folder).pipe(
+          Effect.flatMap((real) =>
+            Effect.forEach(A.dedupe([folder, real]), outsideGit, { concurrency: 1, discard: true })
+          ),
           Effect.as(false),
           Effect.catch((error) =>
             P.isString(error) ? Effect.succeed(true) : Effect.fail(failure(`Could not look above ${path}`)())
@@ -120,6 +140,7 @@ export class MapStore extends Context.Service<MapStore, MapStoreShape>()($I.id("
           Effect.provideService(FileSystem.FileSystem, fs),
           Effect.provideService(Path.Path, paths)
         )
+      }
       return MapStore.of({ files, read, replace, tracked, inRepository })
     })
   )
