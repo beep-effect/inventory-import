@@ -150,11 +150,9 @@ export const composeBlockMap: {
         length: blockMapCst.length
       })
     }
-    try {
-      return composeBlockMapInner(blockMapCst, state, externalFirstKey, meta)
-    } finally {
-      exitNesting(state)
-    }
+    const parsed = composeBlockMapInner(blockMapCst, state, externalFirstKey, meta)
+    exitNesting(state)
+    return parsed
   }
 )
 
@@ -2116,11 +2114,9 @@ export const composeBlockSeq: {
         length: cst.length
       })
     }
-    try {
-      return composeBlockSeqInner(cst, state, meta)
-    } finally {
-      exitNesting(state)
-    }
+    const parsed = composeBlockSeqInner(cst, state, meta)
+    exitNesting(state)
+    return parsed
   }
 )
 

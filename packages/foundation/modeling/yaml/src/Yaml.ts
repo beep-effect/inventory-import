@@ -36,14 +36,7 @@ import { makeTextDecodeTo } from "@beep/utils/Schema"
 
 import { YamlDiagnostic } from "./YamlDiagnostic.schema.ts"
 import type { YamlNode } from "./YamlNode.ts"
-import {
-  AliasExpansionBudgetExceeded,
-  CollectionStyle,
-  QuoteCompat,
-  QuoteStyle,
-  ScalarStyle,
-  nodeToJsValue
-} from "./YamlNode.ts"
+import { CollectionStyle, QuoteCompat, QuoteStyle, ScalarStyle, nodeToJsValueResult } from "./YamlNode.ts"
 import { composeAllDocuments, composeFirstDocument } from "./internal/composer/document.ts"
 import type { RawDiagnostic } from "./internal/diagnostics.ts"
 import { isFatalCode } from "./internal/diagnostics.ts"
@@ -52,12 +45,7 @@ import { $I } from "./internal/identity.ts"
 import { lexAll } from "./internal/lexer.ts"
 import { IndentWidth, ParseOptionsInput, StringifyOptionsInput } from "./internal/options.ts"
 import type { RawYamlDocument } from "./internal/rawDocument.ts"
-import { StringifyDepthExceeded, StringifyFailure, stringifyValue } from "./internal/stringifier.ts"
-
-const isAliasExpansionBudgetExceeded = S.is(AliasExpansionBudgetExceeded)
-
-const isStringifyFailure = S.is(StringifyFailure)
-const isStringifyDepthExceeded = S.is(StringifyDepthExceeded)
+import { stringifyErrorDiagnostic, stringifyValueResult } from "./internal/stringifier.ts"
 
 /**
  * **Details**
@@ -452,43 +440,6 @@ const aliasCountExceededError: {
   })
 )
 
-const stringifyDefectToError: {
-  (defect: unknown, value: unknown): YamlStringifyError | undefined
-  (value: unknown): (defect: unknown) => YamlStringifyError | undefined
-} = dual(2, (defect: unknown, value: unknown): YamlStringifyError | undefined => {
-  if (isStringifyFailure(defect)) {
-    return YamlStringifyError.make({
-      diagnostics: [
-        YamlDiagnostic.make({
-          code: "CircularReference",
-          message: defect.reason,
-          offset: 0,
-          length: 0,
-          line: 0,
-          character: 0
-        })
-      ],
-      value
-    })
-  }
-  if (isStringifyDepthExceeded(defect)) {
-    return YamlStringifyError.make({
-      diagnostics: [
-        YamlDiagnostic.make({
-          code: "NestingDepthExceeded",
-          message: defect.message,
-          offset: 0,
-          length: 0,
-          line: 0,
-          character: 0
-        })
-      ],
-      value
-    })
-  }
-  return undefined
-})
-
 const parseResultImpl: {
   (options?: YamlParseOptions): (text: string) => Result.Result<unknown, YamlParseError>
   (text: string, options?: YamlParseOptions): Result.Result<unknown, YamlParseError>
@@ -501,15 +452,9 @@ const parseResultImpl: {
       return Result.fail(YamlParseError.make({ diagnostics: toDiagnostics(text, failures), input: text }))
     }
     const anchors = MutableHashMap.empty<string, YamlNode>()
-    return Result.try({
-      try: () => nodeToJsValue(doc.contents, anchors, options?.maxAliasCount ?? 100),
-      catch: (defect) => {
-        if (isAliasExpansionBudgetExceeded(defect)) {
-          return aliasCountExceededError(defect.message, text)
-        }
-        throw defect
-      }
-    })
+    return Result.mapError(nodeToJsValueResult(doc.contents, anchors, options?.maxAliasCount ?? 100), (exceeded) =>
+      aliasCountExceededError(exceeded.message, text)
+    )
   }
 )
 
@@ -532,15 +477,9 @@ const parseAllResultImpl: {
     const values: Array<unknown> = []
     for (const d of documents) {
       const anchors = MutableHashMap.empty<string, YamlNode>()
-      const value = Result.try({
-        try: () => nodeToJsValue(d.contents, anchors, maxAliasCount),
-        catch: (defect) => {
-          if (isAliasExpansionBudgetExceeded(defect)) {
-            return aliasCountExceededError(defect.message, text)
-          }
-          throw defect
-        }
-      })
+      const value = Result.mapError(nodeToJsValueResult(d.contents, anchors, maxAliasCount), (exceeded) =>
+        aliasCountExceededError(exceeded.message, text)
+      )
       if (Result.isFailure(value)) return Result.fail(value.failure)
       values.push(value.success)
     }
@@ -552,14 +491,9 @@ const stringifyResultImpl = (
   value: unknown,
   options?: YamlStringifyOptions
 ): Result.Result<string, YamlStringifyError> =>
-  Result.try({
-    try: () => stringifyValue(value, StringifyOptionsInput.fromOptions(options)),
-    catch: (defect) => {
-      const error = stringifyDefectToError(defect, value)
-      if (error !== undefined) return error
-      throw defect
-    }
-  })
+  Result.mapError(stringifyValueResult(value, StringifyOptionsInput.fromOptions(options)), (error) =>
+    YamlStringifyError.make({ diagnostics: [stringifyErrorDiagnostic(error)], value })
+  )
 
 const failureRecords: {
   (doc: RawYamlDocument, uniqueKeys: boolean): ReadonlyArray<RawDiagnostic>
@@ -571,14 +505,7 @@ const failureRecords: {
 })
 
 const stringifyOrFail = (value: unknown, options?: YamlStringifyOptions): Effect.Effect<string, YamlStringifyError> =>
-  Effect.try({
-    try: () => stringifyValue(value, StringifyOptionsInput.fromOptions(options)),
-    catch: (defect) => {
-      const error = stringifyDefectToError(defect, value)
-      if (error !== undefined) return error
-      throw defect
-    }
-  })
+  Effect.suspend(() => Effect.fromResult(stringifyResultImpl(value, options)))
 
 /**
  * A domain codec pre-bound to its two directions, returned by
@@ -1203,13 +1130,8 @@ function parseForEquality(text: string): { readonly malformed: boolean; readonly
     return { malformed: true, value: undefined }
   }
   const anchors = MutableHashMap.empty<string, YamlNode>()
-  return Result.getOrElse(
-    Result.try(() => ({ malformed: false, value: nodeToJsValue(doc.contents, anchors, 100) })),
-    (err) => {
-      if (isAliasExpansionBudgetExceeded(err)) {
-        return { malformed: true, value: undefined }
-      }
-      throw err
-    }
-  )
+  return Result.match(nodeToJsValueResult(doc.contents, anchors, 100), {
+    onFailure: () => ({ malformed: true, value: undefined }),
+    onSuccess: (value) => ({ malformed: false, value })
+  })
 }

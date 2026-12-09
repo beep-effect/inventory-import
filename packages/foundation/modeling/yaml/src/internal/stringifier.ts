@@ -5,18 +5,21 @@
  */
 
 import * as A from "effect/Array"
-import { constant, dual, pipe } from "effect/Function"
+import { constant, dual, identity, pipe } from "effect/Function"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { defect } from "@beep/utils/Defect"
 import * as O from "@beep/utils/Option"
 import { replaceWith } from "@beep/utils/Str"
 
+import { YamlDiagnostic } from "../YamlDiagnostic.schema.ts"
 import type { YamlNode } from "../YamlNode.ts"
 import {
   CollectionStyle,
@@ -174,6 +177,80 @@ export class StringifyDepthExceeded extends S.TaggedError<StringifyDepthExceeded
     return StringifyDepthExceeded.make({ message: `Nesting depth exceeded maximum of ${MAX_NESTING_DEPTH}` })
   }
 }
+
+/**
+ * Either failure the stringifier returns: a circular reference or a nesting depth past the limit.
+ *
+ * **Example** (Tell a stringify failure by its tag)
+ *
+ * ```ts
+ * import { StringifyDepthExceeded, StringifyError } from "./stringifier.ts"
+ *
+ * StringifyError.guards.StringifyDepthExceeded(StringifyDepthExceeded.new()) // => true
+ * ```
+ *
+ * @category errors
+ */
+export const StringifyError = S.Union([StringifyFailure, StringifyDepthExceeded]).pipe(
+  S.toTaggedUnion("_tag"),
+  $I.annotate("StringifyError", {
+    description: "A failure the stringifier returns: a circular reference or a nesting depth past the limit."
+  })
+)
+
+/**
+ * The failure type of {@link StringifyError}.
+ *
+ * @category errors
+ */
+export type StringifyError = typeof StringifyError.Type
+
+export declare namespace StringifyError {
+  /**
+   * `StringifyError` as it is encoded.
+   *
+   * @category models
+   */
+  export type Encoded = typeof StringifyFailure.Encoded | typeof StringifyDepthExceeded.Encoded
+}
+
+/**
+ * The public diagnostic for a stringify failure: `CircularReference` with the failure's reason, or
+ * `NestingDepthExceeded` with its message, both without a source span.
+ *
+ * **Example** (Read the diagnostic of a depth failure)
+ *
+ * ```ts
+ * import { StringifyDepthExceeded, stringifyErrorDiagnostic } from "./stringifier.ts"
+ *
+ * stringifyErrorDiagnostic(StringifyDepthExceeded.new()).code // => "NestingDepthExceeded"
+ * ```
+ *
+ * @category errors
+ */
+export const stringifyErrorDiagnostic = (error: StringifyError): YamlDiagnostic =>
+  StringifyError.match(error, {
+    StringifyFailure: (failure) =>
+      YamlDiagnostic.make({
+        code: "CircularReference",
+        message: failure.reason,
+        offset: 0,
+        length: 0,
+        line: 0,
+        character: 0
+      }),
+    StringifyDepthExceeded: (exceeded) =>
+      YamlDiagnostic.make({
+        code: "NestingDepthExceeded",
+        message: exceeded.message,
+        offset: 0,
+        length: 0,
+        line: 0,
+        character: 0
+      })
+  })
+
+type Rendered = Result.Result<string[], StringifyError>
 
 // decision: explicit-key-spill
 const IMPLICIT_KEY_MAX_LENGTH = 1024
@@ -625,13 +702,15 @@ function renderNumber(n: number): string {
 }
 
 const detectCircular: {
-  (value: object, seen: object[]): void
-  (seen: object[]): (value: object) => void
-} = dual(2, (value: object, seen: object[]): void => {
-  if (A.some(seen, (ancestor) => ancestor === value)) {
-    throw StringifyFailure.make({ message: "Circular reference detected", reason: "Circular reference detected" })
-  }
-})
+  (value: object, seen: object[]): Result.Result<void, StringifyFailure>
+  (seen: object[]): (value: object) => Result.Result<void, StringifyFailure>
+} = dual(2, (value: object, seen: object[]): Result.Result<void, StringifyFailure> =>
+  A.some(seen, (ancestor) => ancestor === value)
+    ? Result.fail(
+        StringifyFailure.make({ message: "Circular reference detected", reason: "Circular reference detected" })
+      )
+    : Result.void
+)
 
 const StringifyContext = S.Struct({
   indent: IndentWidth.pipe(S.annotateKey({ description: "The number of spaces per indentation level." })),
@@ -708,17 +787,16 @@ function createContext(options?: StringifyOptionsInput): StringifyContext {
 const orDefault = <A>(value: A | undefined, fallback: A): A => value ?? fallback
 
 const stringifyUnindentedLines: {
-  (ctx: StringifyContext, depth: number, allowFold?: boolean): (value: unknown) => string[]
-  (value: unknown, ctx: StringifyContext, depth: number, allowFold?: boolean): string[]
+  (ctx: StringifyContext, depth: number, allowFold?: boolean): (value: unknown) => Rendered
+  (value: unknown, ctx: StringifyContext, depth: number, allowFold?: boolean): Rendered
 } = dual(
   (args) => P.isObjectKeyword(args[1]),
-  (value: unknown, ctx: StringifyContext, depth: number, allowFold?: boolean): string[] => {
-    if (depth > MAX_NESTING_DEPTH)
-      throw StringifyDepthExceeded.make({ message: `Nesting depth exceeded maximum of ${MAX_NESTING_DEPTH}` })
-    if (P.isString(value)) return stringifyStringLines(value, ctx, depth, allowFold !== false)
+  (value: unknown, ctx: StringifyContext, depth: number, allowFold?: boolean): Rendered => {
+    if (depth > MAX_NESTING_DEPTH) return Result.fail(StringifyDepthExceeded.new())
+    if (P.isString(value)) return Result.succeed(stringifyStringLines(value, ctx, depth, allowFold !== false))
     if (A.isArray(value)) return withAncestor(value, ctx, () => stringifyArrayLines(value, ctx, depth))
     if (P.isObject(value)) return withAncestor(value, ctx, () => stringifyObjectLines(value, ctx, depth))
-    return [renderPrimitiveValue(value)]
+    return Result.succeed([renderPrimitiveValue(value)])
   }
 )
 
@@ -753,40 +831,44 @@ function stringifyStringLines(value: string, ctx: StringifyContext, depth: numbe
   return Str.split("\n")(folded)
 }
 
-function withAncestor(value: object, ctx: StringifyContext, render: () => string[]): string[] {
-  detectCircular(value, ctx.seen)
-  ctx.seen.push(value)
-  try {
-    return render()
-  } finally {
+function withAncestor(value: object, ctx: StringifyContext, render: () => Rendered): Rendered {
+  return Result.flatMap(detectCircular(value, ctx.seen), () => {
+    ctx.seen.push(value)
+    const rendered = render()
     ctx.seen.pop()
-  }
+    return rendered
+  })
 }
 
 const continuationLinesAlreadyIndented = (first: string, value: unknown): boolean =>
   Str.startsWith("|")(first) || Str.startsWith(">")(first) || P.isString(value)
 
 const stringifyArrayLines: {
-  (arr: unknown[], ctx: StringifyContext, depth: number): string[]
-  (ctx: StringifyContext, depth: number): (arr: unknown[]) => string[]
-} = dual(3, (arr: unknown[], ctx: StringifyContext, depth: number): string[] => {
-  if (arr.length === 0) {
-    return ["[]"]
-  }
+  (arr: unknown[], ctx: StringifyContext, depth: number): Rendered
+  (ctx: StringifyContext, depth: number): (arr: unknown[]) => Rendered
+} = dual(3, (arr: unknown[], ctx: StringifyContext, depth: number): Rendered =>
+  Result.gen(function* () {
+    if (arr.length === 0) {
+      return ["[]"]
+    }
 
-  if (ctx.defaultCollectionStyle === "flow") {
-    const flowCtx: StringifyContext = { ...ctx, inFlow: true }
-    const items = A.map(arr, (item) => A.join(stringifyUnindentedLines(item, flowCtx, depth + 1, false), " "))
-    return [`[${A.join(items, ", ")}]`]
-  }
+    if (ctx.defaultCollectionStyle === "flow") {
+      const flowCtx: StringifyContext = { ...ctx, inFlow: true }
+      const items: string[] = []
+      for (const item of arr) {
+        items.push(A.join(yield* stringifyUnindentedLines(item, flowCtx, depth + 1, false), " "))
+      }
+      return [`[${A.join(items, ", ")}]`]
+    }
 
-  const pad = Str.repeat(ctx.indent)(" ")
-  const lines: string[] = []
-  for (const item of arr) {
-    pushBlockSeqItem(lines, item, stringifyUnindentedLines(item, ctx, depth + 1), pad)
-  }
-  return lines
-})
+    const pad = Str.repeat(ctx.indent)(" ")
+    const lines: string[] = []
+    for (const item of arr) {
+      pushBlockSeqItem(lines, item, yield* stringifyUnindentedLines(item, ctx, depth + 1), pad)
+    }
+    return lines
+  })
+)
 
 function pushBlockSeqItem(lines: string[], item: unknown, itemLines: ReadonlyArray<string>, pad: string): void {
   const first = A.getUnsafe(itemLines, 0)
@@ -805,21 +887,23 @@ function mustStartBelowKeyColon(value: unknown): boolean {
 }
 
 const stringifyObjectLines: {
-  (obj: Record<string, unknown>, ctx: StringifyContext, depth: number): string[]
-  (ctx: StringifyContext, depth: number): (obj: Record<string, unknown>) => string[]
-} = dual(3, (obj: Record<string, unknown>, ctx: StringifyContext, depth: number): string[] => {
-  const keys = ctx.sortKeys ? A.sort(R.keys(obj), Order.String) : R.keys(obj)
-  if (keys.length === 0) {
-    return ["{}"]
-  }
-  if (ctx.defaultCollectionStyle === "flow") return [renderFlowObject(obj, keys, ctx, depth)]
-  const pad = Str.repeat(ctx.indent)(" ")
-  const lines: string[] = []
-  for (const k of keys) {
-    pushBlockObjectEntry(lines, k, obj[k], ctx, depth, pad)
-  }
-  return lines
-})
+  (obj: Record<string, unknown>, ctx: StringifyContext, depth: number): Rendered
+  (ctx: StringifyContext, depth: number): (obj: Record<string, unknown>) => Rendered
+} = dual(3, (obj: Record<string, unknown>, ctx: StringifyContext, depth: number): Rendered =>
+  Result.gen(function* () {
+    const keys = ctx.sortKeys ? A.sort(R.keys(obj), Order.String) : R.keys(obj)
+    if (keys.length === 0) {
+      return ["{}"]
+    }
+    if (ctx.defaultCollectionStyle === "flow") return [yield* renderFlowObject(obj, keys, ctx, depth)]
+    const pad = Str.repeat(ctx.indent)(" ")
+    const lines: string[] = []
+    for (const k of keys) {
+      yield* pushBlockObjectEntry(lines, k, obj[k], ctx, depth, pad)
+    }
+    return lines
+  })
+)
 
 // decision: quote-fallback-defaults
 const renderPlainKey = (k: string, ctx: StringifyContext, inFlow: boolean): string =>
@@ -830,15 +914,18 @@ function renderFlowObject(
   keys: ReadonlyArray<string>,
   ctx: StringifyContext,
   depth: number
-): string {
-  const flowCtx: StringifyContext = { ...ctx, inFlow: true }
-  const pairs = A.map(keys, (k) => {
-    const keyStr = renderPlainKey(k, ctx, true)
-    const valStr = A.join(stringifyUnindentedLines(obj[k], flowCtx, depth + 1, false), " ")
-    return `${keyStr}: ${valStr}`
+): Result.Result<string, StringifyError> {
+  return Result.gen(function* () {
+    const flowCtx: StringifyContext = { ...ctx, inFlow: true }
+    const pairs: string[] = []
+    for (const k of keys) {
+      const keyStr = renderPlainKey(k, ctx, true)
+      const valStr = A.join(yield* stringifyUnindentedLines(obj[k], flowCtx, depth + 1, false), " ")
+      pairs.push(`${keyStr}: ${valStr}`)
+    }
+    // biome-ignore lint/plugin/no-hand-rolled-canonical-json: census E11, renderer: YAML flow mapping, not JSON
+    return `{${A.join(pairs, ", ")}}`
   })
-  // biome-ignore lint/plugin/no-hand-rolled-canonical-json: census E11, renderer: YAML flow mapping, not JSON
-  return `{${A.join(pairs, ", ")}}`
 }
 
 const renderSingleLineBlockKey = (k: string, ctx: StringifyContext): string =>
@@ -851,16 +938,17 @@ function pushBlockObjectEntry(
   ctx: StringifyContext,
   depth: number,
   pad: string
-): void {
+): Result.Result<void, StringifyError> {
   const keyStr = renderSingleLineBlockKey(k, ctx)
-  const valLines = stringifyUnindentedLines(val, ctx, depth + 1)
-  if (keyStr.length > IMPLICIT_KEY_MAX_LENGTH) {
-    pushExplicitObjectEntry(lines, keyStr, val, valLines)
-  } else if (valLines.length === 1 && !mustStartBelowKeyColon(val)) {
-    lines.push(`${keyStr}: ${valLines[0]}`)
-  } else {
-    pushBlockObjectValue(lines, keyStr, val, valLines, ctx, pad)
-  }
+  return Result.map(stringifyUnindentedLines(val, ctx, depth + 1), (valLines) => {
+    if (keyStr.length > IMPLICIT_KEY_MAX_LENGTH) {
+      pushExplicitObjectEntry(lines, keyStr, val, valLines)
+    } else if (valLines.length === 1 && !mustStartBelowKeyColon(val)) {
+      lines.push(`${keyStr}: ${valLines[0]}`)
+    } else {
+      pushBlockObjectValue(lines, keyStr, val, valLines, ctx, pad)
+    }
+  })
 }
 
 function pushExplicitObjectEntry(lines: string[], keyStr: string, val: unknown, valLines: ReadonlyArray<string>): void {
@@ -1032,47 +1120,65 @@ const normalizeNodeTags: {
  * @category formatting
  */
 export function stripNodeComments(node: YamlNode, ...[depth = 0]: [depth?: number]): YamlNode {
-  if (depth > MAX_NESTING_DEPTH)
-    throw StringifyDepthExceeded.make({ message: `Nesting depth exceeded maximum of ${MAX_NESTING_DEPTH}` })
-  if (isYamlScalar(node)) {
-    return YamlScalar.make({
-      value: node.value,
-      style: node.style,
-      ...uncommentedFields(node),
-      ...scalarFormFields(node)
-    })
-  }
-  if (isYamlMap(node)) {
-    return YamlMap.make({
-      items: A.map(node.items, (pair) =>
-        YamlPair.make({
-          key: stripNodeComments(pair.key, depth + 1),
-          value: pair.value !== null ? stripNodeComments(pair.value, depth + 1) : null
-        })
-      ),
-      style: node.style,
-      ...uncommentedFields(node)
-    })
-  }
-  if (isYamlSeq(node)) {
-    return YamlSeq.make({
-      items: A.map(node.items, (item) => stripNodeComments(item, depth + 1)),
-      style: node.style,
-      ...uncommentedFields(node)
-    })
-  }
-  return node
+  return Result.match(stripNodeCommentsResult(node, depth), { onFailure: defect, onSuccess: identity })
 }
 
+/**
+ * Removes comments from a YAML AST, returning a depth failure instead of throwing it.
+ *
+ * **Example** (Strip a trailing scalar comment)
+ *
+ * ```ts
+ * import * as Result from "effect/Result"
+ * import { stripNodeCommentsResult } from "./stringifier.ts"
+ * import { YamlScalar } from "@beep/yaml/YamlNode"
+ *
+ * const node = YamlScalar.make({ value: "leaf", style: "plain", comment: " note", offset: 0, length: 4 })
+ * Result.isSuccess(stripNodeCommentsResult(node, 0)) // => true
+ * ```
+ *
+ * @category formatting
+ */
+export const stripNodeCommentsResult: {
+  (node: YamlNode, depth: number): Result.Result<YamlNode, StringifyDepthExceeded>
+  (depth: number): (node: YamlNode) => Result.Result<YamlNode, StringifyDepthExceeded>
+} = dual(2, (node: YamlNode, depth: number): Result.Result<YamlNode, StringifyDepthExceeded> =>
+  Result.gen(function* () {
+    if (depth > MAX_NESTING_DEPTH) return yield* Result.fail(StringifyDepthExceeded.new())
+    if (isYamlScalar(node)) {
+      return YamlScalar.make({
+        value: node.value,
+        style: node.style,
+        ...uncommentedFields(node),
+        ...scalarFormFields(node)
+      })
+    }
+    if (isYamlMap(node)) {
+      const items: YamlPair[] = []
+      for (const pair of node.items) {
+        const key = yield* stripNodeCommentsResult(pair.key, depth + 1)
+        const value = pair.value !== null ? yield* stripNodeCommentsResult(pair.value, depth + 1) : null
+        items.push(YamlPair.make({ key, value }))
+      }
+      return YamlMap.make({ items, style: node.style, ...uncommentedFields(node) })
+    }
+    if (isYamlSeq(node)) {
+      const items: YamlNode[] = []
+      for (const item of node.items) items.push(yield* stripNodeCommentsResult(item, depth + 1))
+      return YamlSeq.make({ items, style: node.style, ...uncommentedFields(node) })
+    }
+    return node
+  })
+)
+
 const stringifyNodeLines: {
-  (node: YamlNode, ctx: StringifyContext, depth: number): string[]
-  (ctx: StringifyContext, depth: number): (node: YamlNode) => string[]
-} = dual(3, (node: YamlNode, ctx: StringifyContext, depth: number): string[] => {
-  if (depth > MAX_NESTING_DEPTH)
-    throw StringifyDepthExceeded.make({ message: `Nesting depth exceeded maximum of ${MAX_NESTING_DEPTH}` })
+  (node: YamlNode, ctx: StringifyContext, depth: number): Rendered
+  (ctx: StringifyContext, depth: number): (node: YamlNode) => Rendered
+} = dual(3, (node: YamlNode, ctx: StringifyContext, depth: number): Rendered => {
+  if (depth > MAX_NESTING_DEPTH) return Result.fail(StringifyDepthExceeded.new())
 
   if (isYamlScalar(node)) {
-    return stringifyScalarNodeLines(node, ctx, depth)
+    return Result.succeed(stringifyScalarNodeLines(node, ctx, depth))
   }
   if (isYamlMap(node)) {
     return stringifyMapNodeLines(node, ctx, depth)
@@ -1080,7 +1186,7 @@ const stringifyNodeLines: {
   if (isYamlSeq(node)) {
     return stringifySeqNodeLines(node, ctx, depth)
   }
-  return [`*${node.name}`]
+  return Result.succeed([`*${node.name}`])
 })
 
 const stringifyScalarNodeLines: {
@@ -1168,10 +1274,10 @@ function isPlainMergeKey(node: YamlNode | null | undefined): boolean {
 }
 
 const stringifyMappingKeyLines: {
-  (node: YamlNode, ctx: StringifyContext, depth: number): string[]
-  (ctx: StringifyContext, depth: number): (node: YamlNode) => string[]
-} = dual(3, (node: YamlNode, ctx: StringifyContext, depth: number): string[] => {
-  if (isPlainMergeKey(node)) return [MERGE_KEY]
+  (node: YamlNode, ctx: StringifyContext, depth: number): Rendered
+  (ctx: StringifyContext, depth: number): (node: YamlNode) => Rendered
+} = dual(3, (node: YamlNode, ctx: StringifyContext, depth: number): Rendered => {
+  if (isPlainMergeKey(node)) return Result.succeed([MERGE_KEY])
   return stringifyNodeLines(node, ctx, depth)
 })
 
@@ -1242,26 +1348,47 @@ function renderTrailingComment(comment: string): string {
 
 // decision: explicit-key-spill
 const pushExplicitKeyValueLines: {
-  (lines: string[], valNode: YamlNode | null, ctx: StringifyContext, depth: number, pad: string): number
-  (valNode: YamlNode | null, ctx: StringifyContext, depth: number, pad: string): (lines: string[]) => number
-} = dual(5, (lines: string[], valNode: YamlNode | null, ctx: StringifyContext, depth: number, pad: string): number => {
-  if (valNode === null) {
-    lines.push(":")
-    return lines.length - 1
+  (
+    lines: string[],
+    valNode: YamlNode | null,
+    ctx: StringifyContext,
+    depth: number,
+    pad: string
+  ): Result.Result<number, StringifyError>
+  (
+    valNode: YamlNode | null,
+    ctx: StringifyContext,
+    depth: number,
+    pad: string
+  ): (lines: string[]) => Result.Result<number, StringifyError>
+} = dual(
+  5,
+  (
+    lines: string[],
+    valNode: YamlNode | null,
+    ctx: StringifyContext,
+    depth: number,
+    pad: string
+  ): Result.Result<number, StringifyError> => {
+    if (valNode === null) {
+      lines.push(":")
+      return Result.succeed(lines.length - 1)
+    }
+    return Result.map(stringifyNodeLines(valNode, ctx, depth + 1), (valLines) => {
+      const valueLeading = !ctx.forceDefaultStyles ? valNode.commentBefore : undefined
+      if (valueLeading !== undefined) {
+        const colonIdx = lines.length
+        lines.push(":")
+        pushPadded(lines, commentBlockLines(valueLeading), pad)
+        pushPadded(lines, valLines, pad)
+        return colonIdx
+      }
+      return valLines.length === 1
+        ? pushExplicitSingleLineValue(lines, valNode, A.getUnsafe(valLines, 0), ctx, pad)
+        : pushExplicitMultiLineValue(lines, valNode, valLines, ctx, pad)
+    })
   }
-  const valLines = stringifyNodeLines(valNode, ctx, depth + 1)
-  const valueLeading = !ctx.forceDefaultStyles ? valNode.commentBefore : undefined
-  if (valueLeading !== undefined) {
-    const colonIdx = lines.length
-    lines.push(":")
-    pushPadded(lines, commentBlockLines(valueLeading), pad)
-    pushPadded(lines, valLines, pad)
-    return colonIdx
-  }
-  return valLines.length === 1
-    ? pushExplicitSingleLineValue(lines, valNode, A.getUnsafe(valLines, 0), ctx, pad)
-    : pushExplicitMultiLineValue(lines, valNode, valLines, ctx, pad)
-})
+)
 
 const collectionStyleOf = (node: YamlMap | YamlSeq, ctx: StringifyContext): CollectionStyle =>
   ctx.forceDefaultStyles ? ctx.defaultCollectionStyle : node.style
@@ -1379,20 +1506,23 @@ const pairKeyOrder = Order.mapInput(Order.String, (pair: YamlPair) =>
 )
 
 const stringifyMapNodeLines: {
-  (node: YamlMap, ctx: StringifyContext, depth: number): string[]
-  (ctx: StringifyContext, depth: number): (node: YamlMap) => string[]
-} = dual(3, (node: YamlMap, ctx: StringifyContext, depth: number): string[] => {
-  const items = ctx.sortKeys ? A.sort(node.items, pairKeyOrder) : node.items
-  if (items.length === 0) {
-    return [withMetadataPrefix("{}", node)]
-  }
-  if (collectionStyleOf(node, ctx) === "flow") {
-    const flowCtx: StringifyContext = { ...ctx, inFlow: true }
-    const entries = A.map(items, (pair) => mapFlowEntry(pair, flowCtx, depth, !ctx.forceDefaultStyles))
-    return renderFlowCollectionLines(node, entries, ctx, "{", "}")
-  }
-  return stringifyBlockMapLines(node, items, ctx, depth)
-})
+  (node: YamlMap, ctx: StringifyContext, depth: number): Rendered
+  (ctx: StringifyContext, depth: number): (node: YamlMap) => Rendered
+} = dual(3, (node: YamlMap, ctx: StringifyContext, depth: number): Rendered =>
+  Result.gen(function* () {
+    const items = ctx.sortKeys ? A.sort(node.items, pairKeyOrder) : node.items
+    if (items.length === 0) {
+      return [withMetadataPrefix("{}", node)]
+    }
+    if (collectionStyleOf(node, ctx) === "flow") {
+      const flowCtx: StringifyContext = { ...ctx, inFlow: true }
+      const entries: FlowEntry[] = []
+      for (const pair of items) entries.push(yield* mapFlowEntry(pair, flowCtx, depth, !ctx.forceDefaultStyles))
+      return renderFlowCollectionLines(node, entries, ctx, "{", "}")
+    }
+    return yield* stringifyBlockMapLines(node, items, ctx, depth)
+  })
+)
 
 type FlowEntry = {
   readonly lines: ReadonlyArray<string>
@@ -1402,17 +1532,24 @@ type FlowEntry = {
   readonly commented: boolean
 }
 
-function mapFlowEntry(pair: YamlPair, flowCtx: StringifyContext, depth: number, emitComments: boolean): FlowEntry {
-  const keyLines = stringifyMappingKeyLines(pair.key, flowCtx, depth + 1)
-  const valLines = pair.value !== null ? stringifyNodeLines(pair.value, flowCtx, depth + 1) : ["null"]
-  const sep = pairKeySeparator(pair.key)
-  return {
-    lines: Str.split(`${A.join(keyLines, "\n")}${sep} ${A.join(valLines, "\n")}`, "\n"),
-    leading: emitComments ? pairLeading(pair) : undefined,
-    trailing: emitComments ? (pair.key.comment ?? pairTrailing(pair)) : undefined,
-    spaceBefore: emitComments && pairSpaceBefore(pair) === true,
-    commented: pairLeading(pair) !== undefined || pairTrailing(pair) !== undefined || pairSpaceBefore(pair) === true
-  }
+function mapFlowEntry(
+  pair: YamlPair,
+  flowCtx: StringifyContext,
+  depth: number,
+  emitComments: boolean
+): Result.Result<FlowEntry, StringifyError> {
+  return Result.gen(function* () {
+    const keyLines = yield* stringifyMappingKeyLines(pair.key, flowCtx, depth + 1)
+    const valLines = pair.value !== null ? yield* stringifyNodeLines(pair.value, flowCtx, depth + 1) : ["null"]
+    const sep = pairKeySeparator(pair.key)
+    return {
+      lines: Str.split(`${A.join(keyLines, "\n")}${sep} ${A.join(valLines, "\n")}`, "\n"),
+      leading: emitComments ? pairLeading(pair) : undefined,
+      trailing: emitComments ? (pair.key.comment ?? pairTrailing(pair)) : undefined,
+      spaceBefore: emitComments && pairSpaceBefore(pair) === true,
+      commented: pairLeading(pair) !== undefined || pairTrailing(pair) !== undefined || pairSpaceBefore(pair) === true
+    }
+  })
 }
 
 const seqFlowEntry = (item: YamlNode, lines: ReadonlyArray<string>, emitComments: boolean): FlowEntry => ({
@@ -1478,13 +1615,15 @@ function stringifyBlockMapLines(
   items: ReadonlyArray<YamlPair>,
   ctx: StringifyContext,
   depth: number
-): string[] {
-  const pad = Str.repeat(ctx.indent)(" ")
-  const lines: string[] = []
-  for (const pair of items) {
-    pushBlockMapPair(lines, pair, node, ctx, depth, pad)
-  }
-  return finishBlockCollectionLines(lines, node, !ctx.forceDefaultStyles)
+): Rendered {
+  return Result.gen(function* () {
+    const pad = Str.repeat(ctx.indent)(" ")
+    const lines: string[] = []
+    for (const pair of items) {
+      yield* pushBlockMapPair(lines, pair, node, ctx, depth, pad)
+    }
+    return finishBlockCollectionLines(lines, node, !ctx.forceDefaultStyles)
+  })
 }
 
 function pushBlockMapPair(
@@ -1494,26 +1633,26 @@ function pushBlockMapPair(
   ctx: StringifyContext,
   depth: number,
   pad: string
-): void {
-  const emitComments = !ctx.forceDefaultStyles
-  if (emitComments && pairSpaceBefore(pair) === true) lines.push("")
-  const leading = emitComments ? pairLeading(pair) : undefined
-  if (leading !== undefined) pushAll(lines, commentBlockLines(leading))
-  if (isComplexKey(pair.key)) {
-    pushComplexKeyPair(lines, pair, ctx, depth, pad)
-    return
-  }
-  const keyStr = resolveBlockKeyText(pair.key, node, ctx, depth)
-  if (keyStr.length > IMPLICIT_KEY_MAX_LENGTH) {
-    pushSpilledKeyPair(lines, keyStr, pair, ctx, depth, pad)
-    return
-  }
-  const head = `${keyStr}${pairKeySeparator(pair.key)}`
-  if (pair.value === null) {
-    pushNullValuePair(lines, head, pair, node, ctx)
-    return
-  }
-  pushBlockMapValue(lines, head, pair, pair.value, ctx, depth, pad)
+): Result.Result<void, StringifyError> {
+  return Result.gen(function* () {
+    const emitComments = !ctx.forceDefaultStyles
+    if (emitComments && pairSpaceBefore(pair) === true) lines.push("")
+    const leading = emitComments ? pairLeading(pair) : undefined
+    if (leading !== undefined) pushAll(lines, commentBlockLines(leading))
+    if (isComplexKey(pair.key)) {
+      return yield* pushComplexKeyPair(lines, pair, ctx, depth, pad)
+    }
+    const keyStr = yield* resolveBlockKeyText(pair.key, node, ctx, depth)
+    if (keyStr.length > IMPLICIT_KEY_MAX_LENGTH) {
+      return yield* pushSpilledKeyPair(lines, keyStr, pair, ctx, depth, pad)
+    }
+    const head = `${keyStr}${pairKeySeparator(pair.key)}`
+    if (pair.value === null) {
+      pushNullValuePair(lines, head, pair, node, ctx)
+      return
+    }
+    return yield* pushBlockMapValue(lines, head, pair, pair.value, ctx, depth, pad)
+  })
 }
 
 function isComplexKey(key: YamlNode): boolean {
@@ -1521,18 +1660,26 @@ function isComplexKey(key: YamlNode): boolean {
   return isYamlScalar(key) && ((P.isString(key.value) && Str.includes("\n")(key.value)) || isBlockStyle(key.style))
 }
 
-function pushComplexKeyPair(lines: string[], pair: YamlPair, ctx: StringifyContext, depth: number, pad: string): void {
-  const keyLines = stringifyNodeLines(pair.key, ctx, depth + 1)
-  const first = A.getUnsafe(keyLines, 0)
-  lines.push(`? ${first}`)
-  const explicitKeyLineIdx = lines.length - 1
-  const contPad = explicitKeyContinuationPad(first, pair.key)
-  for (let k = 1; k < keyLines.length; k++) {
-    lines.push(`${contPad}${keyLines[k]}`)
-  }
-  const inlineIdx = pushExplicitKeyValueLines(lines, pair.value, ctx, depth, pad)
-  const keyIdx = keyLines.length === 1 ? explicitKeyLineIdx : -1
-  appendTrailingComment(lines, ctx, inlineIdx >= 0 ? inlineIdx : keyIdx, entryTrailing(pair, ctx))
+function pushComplexKeyPair(
+  lines: string[],
+  pair: YamlPair,
+  ctx: StringifyContext,
+  depth: number,
+  pad: string
+): Result.Result<void, StringifyError> {
+  return Result.gen(function* () {
+    const keyLines = yield* stringifyNodeLines(pair.key, ctx, depth + 1)
+    const first = A.getUnsafe(keyLines, 0)
+    lines.push(`? ${first}`)
+    const explicitKeyLineIdx = lines.length - 1
+    const contPad = explicitKeyContinuationPad(first, pair.key)
+    for (let k = 1; k < keyLines.length; k++) {
+      lines.push(`${contPad}${keyLines[k]}`)
+    }
+    const inlineIdx = yield* pushExplicitKeyValueLines(lines, pair.value, ctx, depth, pad)
+    const keyIdx = keyLines.length === 1 ? explicitKeyLineIdx : -1
+    appendTrailingComment(lines, ctx, inlineIdx >= 0 ? inlineIdx : keyIdx, entryTrailing(pair, ctx))
+  })
 }
 
 function explicitKeyContinuationPad(first: string, key: YamlNode): string {
@@ -1544,8 +1691,16 @@ function explicitKeyContinuationPad(first: string, key: YamlNode): string {
 }
 
 // decision: canonical-mode-libyaml-scalars
-function resolveBlockKeyText(key: YamlNode, node: YamlMap, ctx: StringifyContext, depth: number): string {
-  return canonicalUnquotedKey(key, node, ctx) ?? A.join(stringifyMappingKeyLines(key, ctx, depth + 1), " ")
+function resolveBlockKeyText(
+  key: YamlNode,
+  node: YamlMap,
+  ctx: StringifyContext,
+  depth: number
+): Result.Result<string, StringifyError> {
+  const canonical = canonicalUnquotedKey(key, node, ctx)
+  return canonical !== undefined
+    ? Result.succeed(canonical)
+    : Result.map(stringifyMappingKeyLines(key, ctx, depth + 1), (keyLines) => A.join(keyLines, " "))
 }
 
 function canonicalUnquotedKey(key: YamlNode, node: YamlMap, ctx: StringifyContext): string | undefined {
@@ -1563,11 +1718,12 @@ function pushSpilledKeyPair(
   ctx: StringifyContext,
   depth: number,
   pad: string
-): void {
+): Result.Result<void, StringifyError> {
   lines.push(`? ${keyStr}`)
   const spillKeyLineIdx = lines.length - 1
-  const inlineIdx = pushExplicitKeyValueLines(lines, pair.value, ctx, depth, pad)
-  appendTrailingComment(lines, ctx, inlineIdx >= 0 ? inlineIdx : spillKeyLineIdx, entryTrailing(pair, ctx))
+  return Result.map(pushExplicitKeyValueLines(lines, pair.value, ctx, depth, pad), (inlineIdx) =>
+    appendTrailingComment(lines, ctx, inlineIdx >= 0 ? inlineIdx : spillKeyLineIdx, entryTrailing(pair, ctx))
+  )
 }
 
 function pushNullValuePair(lines: string[], head: string, pair: YamlPair, node: YamlMap, ctx: StringifyContext): void {
@@ -1599,31 +1755,33 @@ function pushBlockMapValue(
   ctx: StringifyContext,
   depth: number,
   pad: string
-): void {
+): Result.Result<void, StringifyError> {
   const valCtx: StringifyContext = { ...ctx, parentPosition: "block-map-value" }
-  const v: MapValueEmit = {
-    lines,
-    head,
-    pair,
-    valNode,
-    valLines: stringifyNodeLines(valNode, valCtx, depth + 1),
-    valLeading: ctx.forceDefaultStyles ? undefined : valNode.commentBefore,
-    ctx,
-    pad
-  }
-  if (isYamlSeq(valNode) && isBlockCollectionNode(valNode, ctx)) {
-    pushBlockSeqMapValue(v, valNode)
-    return
-  }
-  if (isYamlMap(valNode) && isBlockCollectionNode(valNode, ctx)) {
-    pushNestedBlockMapValue(v, valNode)
-    return
-  }
-  if (v.valLines.length === 1) {
-    pushSingleLineMapValue(v, A.getUnsafe(v.valLines, 0))
-    return
-  }
-  pushMultiLineMapValue(v)
+  return Result.map(stringifyNodeLines(valNode, valCtx, depth + 1), (valLines) => {
+    const v: MapValueEmit = {
+      lines,
+      head,
+      pair,
+      valNode,
+      valLines,
+      valLeading: ctx.forceDefaultStyles ? undefined : valNode.commentBefore,
+      ctx,
+      pad
+    }
+    if (isYamlSeq(valNode) && isBlockCollectionNode(valNode, ctx)) {
+      pushBlockSeqMapValue(v, valNode)
+      return
+    }
+    if (isYamlMap(valNode) && isBlockCollectionNode(valNode, ctx)) {
+      pushNestedBlockMapValue(v, valNode)
+      return
+    }
+    if (v.valLines.length === 1) {
+      pushSingleLineMapValue(v, A.getUnsafe(v.valLines, 0))
+      return
+    }
+    pushMultiLineMapValue(v)
+  })
 }
 
 function pushCollectionValueHead(v: MapValueEmit, valNode: YamlMap | YamlSeq): number {
@@ -1753,29 +1911,32 @@ function skipBlank(line: string, j: number): number {
 }
 
 const stringifySeqNodeLines: {
-  (node: YamlSeq, ctx: StringifyContext, depth: number): string[]
-  (ctx: StringifyContext, depth: number): (node: YamlSeq) => string[]
-} = dual(3, (node: YamlSeq, ctx: StringifyContext, depth: number): string[] => {
-  const items = [...node.items]
-  if (items.length === 0) {
-    return [withMetadataPrefix("[]", node)]
-  }
-  if (collectionStyleOf(node, ctx) === "flow") {
-    const flowCtx: StringifyContext = { ...ctx, inFlow: true }
-    const emitComments = !ctx.forceDefaultStyles
-    const entries = A.map(items, (item) =>
-      seqFlowEntry(item, stringifyNodeLines(item, flowCtx, depth + 1), emitComments)
-    )
-    return renderFlowCollectionLines(node, entries, ctx, "[", "]")
-  }
-  const pad = Str.repeat(ctx.indent)(" ")
-  const lines: string[] = []
-  const itemCtx: StringifyContext = { ...ctx, parentPosition: "block-seq-item" }
-  for (const item of items) {
-    pushBlockSeqNodeItem(lines, item, itemCtx, depth, pad)
-  }
-  return finishBlockCollectionLines(lines, node, !ctx.forceDefaultStyles)
-})
+  (node: YamlSeq, ctx: StringifyContext, depth: number): Rendered
+  (ctx: StringifyContext, depth: number): (node: YamlSeq) => Rendered
+} = dual(3, (node: YamlSeq, ctx: StringifyContext, depth: number): Rendered =>
+  Result.gen(function* () {
+    const items = [...node.items]
+    if (items.length === 0) {
+      return [withMetadataPrefix("[]", node)]
+    }
+    if (collectionStyleOf(node, ctx) === "flow") {
+      const flowCtx: StringifyContext = { ...ctx, inFlow: true }
+      const emitComments = !ctx.forceDefaultStyles
+      const entries: FlowEntry[] = []
+      for (const item of items) {
+        entries.push(seqFlowEntry(item, yield* stringifyNodeLines(item, flowCtx, depth + 1), emitComments))
+      }
+      return renderFlowCollectionLines(node, entries, ctx, "[", "]")
+    }
+    const pad = Str.repeat(ctx.indent)(" ")
+    const lines: string[] = []
+    const itemCtx: StringifyContext = { ...ctx, parentPosition: "block-seq-item" }
+    for (const item of items) {
+      yield* pushBlockSeqNodeItem(lines, item, itemCtx, depth, pad)
+    }
+    return finishBlockCollectionLines(lines, node, !ctx.forceDefaultStyles)
+  })
+)
 
 function pushBlockSeqNodeItem(
   lines: string[],
@@ -1783,12 +1944,13 @@ function pushBlockSeqNodeItem(
   itemCtx: StringifyContext,
   depth: number,
   pad: string
-): void {
+): Result.Result<void, StringifyError> {
   const emitComments = !itemCtx.forceDefaultStyles
   if (emitComments && item.spaceBefore === true) lines.push("")
   if (emitComments && item.commentBefore !== undefined) pushAll(lines, commentBlockLines(item.commentBefore))
-  const itemLines = stringifyNodeLines(item, itemCtx, depth + 1)
-  appendTrailingComment(lines, itemCtx, pushSeqItemLines(lines, item, itemLines, pad), item.comment)
+  return Result.map(stringifyNodeLines(item, itemCtx, depth + 1), (itemLines) =>
+    appendTrailingComment(lines, itemCtx, pushSeqItemLines(lines, item, itemLines, pad), item.comment)
+  )
 }
 
 const dashLine = (first: string): string => (first === "" ? "-" : `- ${first}`)
@@ -1834,10 +1996,33 @@ function pushSeqItemLines(lines: string[], item: YamlNode, itemLines: ReadonlyAr
  * @category formatting
  */
 export function stringifyValue(value: unknown, ...[options]: [options?: StringifyOptionsInput]): string {
-  const ctx = createContext(options)
-  const result = A.join(stringifyUnindentedLines(value, ctx, 0), "\n")
-  return (options?.finalNewline ?? true) ? `${result}\n` : result
+  return Result.match(stringifyValueResult(value, options), { onFailure: defect, onSuccess: identity })
 }
+
+/**
+ * Converts a JavaScript value into YAML text, returning a circular reference or a nesting depth past the limit as a
+ * failure instead of throwing it.
+ *
+ * **Example** (Render a scalar as a Result)
+ *
+ * ```ts
+ * import * as Result from "effect/Result"
+ * import { stringifyValueResult } from "./stringifier.ts"
+ *
+ * Result.getOrThrow(stringifyValueResult(42, undefined)) // => "42\n"
+ * ```
+ *
+ * @category formatting
+ */
+export const stringifyValueResult: {
+  (value: unknown, options: StringifyOptionsInput | undefined): Result.Result<string, StringifyError>
+  (options: StringifyOptionsInput | undefined): (value: unknown) => Result.Result<string, StringifyError>
+} = dual(2, (value: unknown, options: StringifyOptionsInput | undefined): Result.Result<string, StringifyError> =>
+  Result.map(stringifyUnindentedLines(value, createContext(options), 0), (lines) => {
+    const result = A.join(lines, "\n")
+    return (options?.finalNewline ?? true) ? `${result}\n` : result
+  })
+)
 
 /**
  * Converts a composed YAML document AST into a YAML text string, preserving
@@ -1871,16 +2056,46 @@ export function stringifyValue(value: unknown, ...[options]: [options?: Stringif
  * @category formatting
  */
 export function stringifyDocument(doc: RawYamlDocument, ...[options]: [options?: StringifyOptionsInput]): string {
-  const ctx = createContext(options)
-  const finalNewline = options?.finalNewline ?? true
-  const docComment = ctx.forceDefaultStyles ? undefined : commentBlockText(doc.commentBefore)
-  const contents =
-    ctx.forceDefaultStyles && doc.contents !== null
-      ? normalizeNodeTags(stripNodeComments(doc.contents), buildTagMap(doc.directives))
-      : doc.contents
-  if (contents === null) return stringifyEmptyDocument(doc, ctx, docComment, finalNewline)
-  return prependDocComment(docComment, stringifyDocumentBody(doc, contents, ctx, finalNewline))
+  return Result.match(stringifyDocumentResult(doc, options), { onFailure: defect, onSuccess: identity })
 }
+
+/**
+ * Converts a composed YAML document AST into YAML text, returning a nesting depth past the limit as a failure instead
+ * of throwing it.
+ *
+ * **Example** (Render an empty document as a Result)
+ *
+ * ```ts
+ * import * as Result from "effect/Result"
+ * import { RawYamlDocument } from "./rawDocument.ts"
+ * import { stringifyDocumentResult } from "./stringifier.ts"
+ *
+ * const doc = RawYamlDocument.make({
+ *   contents: null,
+ *   errors: [], warnings: [], directives: [],
+ *   hasDocumentStart: false, hasDocumentEnd: false, hasDocumentStartTab: false
+ * })
+ * Result.getOrThrow(stringifyDocumentResult(doc, undefined)) // => "null\n"
+ * ```
+ *
+ * @category formatting
+ */
+export const stringifyDocumentResult: {
+  (doc: RawYamlDocument, options: StringifyOptionsInput | undefined): Result.Result<string, StringifyError>
+  (options: StringifyOptionsInput | undefined): (doc: RawYamlDocument) => Result.Result<string, StringifyError>
+} = dual(2, (doc: RawYamlDocument, options: StringifyOptionsInput | undefined): Result.Result<string, StringifyError> =>
+  Result.gen(function* () {
+    const ctx = createContext(options)
+    const finalNewline = options?.finalNewline ?? true
+    const docComment = ctx.forceDefaultStyles ? undefined : commentBlockText(doc.commentBefore)
+    const contents =
+      ctx.forceDefaultStyles && doc.contents !== null
+        ? normalizeNodeTags(yield* stripNodeCommentsResult(doc.contents, 0), buildTagMap(doc.directives))
+        : doc.contents
+    if (contents === null) return stringifyEmptyDocument(doc, ctx, docComment, finalNewline)
+    return prependDocComment(docComment, yield* stringifyDocumentBody(doc, contents, ctx, finalNewline))
+  })
+)
 
 const commentBlockText = (comment: string | undefined): string | undefined =>
   comment !== undefined ? A.join(commentBlockLines(comment), "\n") : undefined
@@ -1928,8 +2143,19 @@ function stringifyDocumentBody(
   contents: YamlNode,
   ctx: StringifyContext,
   finalNewline: boolean
+): Result.Result<string, StringifyError> {
+  return Result.map(stringifyNodeLines(contents, ctx, 0), (lines) =>
+    renderDocumentBody(doc, contents, ctx, finalNewline, A.join(lines, "\n"))
+  )
+}
+
+function renderDocumentBody(
+  doc: RawYamlDocument,
+  contents: YamlNode,
+  ctx: StringifyContext,
+  finalNewline: boolean,
+  result: string
 ): string {
-  const result = A.join(stringifyNodeLines(contents, ctx, 0), "\n")
   const rendered = withRootHeaderComment(result, contents, ctx)
   const docEndFull = documentEndText(doc, contents, ctx, result)
   const bodyKeepsNewlineBeforeMarkerOrTrailer = finalNewline || docEndFull !== ""

@@ -8,6 +8,7 @@ import * as S from "effect/Schema"
 import { Yaml } from "@beep/yaml/Yaml"
 import { YamlDocument } from "@beep/yaml/YamlDocument"
 import { YamlFormat } from "@beep/yaml/YamlFormat"
+import type { YamlNode, YamlPair } from "@beep/yaml/YamlNode"
 
 import { composeFlowMap, composeFlowSeq, flattenFlowChildren } from "../../../src/internal/composer/flow.ts"
 import { createState } from "../../../src/internal/composer/state.ts"
@@ -30,10 +31,13 @@ const sourceOf = (sample: typeof Sample.Type): string =>
         ", "
       )}]`
 const compose = (text: string) => {
-  const cst = O.getOrUndefined(
-    A.findFirst(parseCSTAll(text)[0]?.children ?? [], (child) => child.type === "flow-map" || child.type === "flow-seq")
+  const cst = O.getOrThrowWith(
+    A.findFirst(
+      parseCSTAll(text)[0]?.children ?? [],
+      (child) => child.type === "flow-map" || child.type === "flow-seq"
+    ),
+    () => Error("Expected flow collection")
   )
-  if (cst === undefined) throw new Error("Expected flow collection")
   const state = createState(text, { composeFlowMap, composeFlowSeq })
   return { cst, state, node: cst.type === "flow-map" ? composeFlowMap(cst, state) : composeFlowSeq(cst, state) }
 }
@@ -91,8 +95,10 @@ describe("flow composer properties", () => {
       Effect.gen(function* () {
         const text = `[\n# before\n${value}, # after\n]`
         const { node } = compose(text)
-        const item = node.items[0]
-        if (item === undefined || !("commentBefore" in item)) throw new Error("Expected commented sequence item")
+        const item = A.head<YamlPair | YamlNode>(node.items).pipe(
+          O.filter((first): first is YamlNode => "commentBefore" in first),
+          O.getOrThrowWith(() => Error("Expected commented sequence item"))
+        )
         assert.strictEqual(item.commentBefore, " before")
         assert.strictEqual(item.comment, " after")
         const document = yield* YamlDocument.parse(text)

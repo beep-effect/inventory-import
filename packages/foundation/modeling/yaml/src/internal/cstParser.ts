@@ -164,25 +164,23 @@ function parseFlowCollection(
   const guarded = guardDepth(state)
   if (guarded !== null) return guarded
   state.depth++
-  try {
-    const children: CstNode[] = []
-    const open = advance(state)
-    children.push(makeLeafNode("whitespace", open, state.text))
+  const children: CstNode[] = []
+  const open = advance(state)
+  children.push(makeLeafNode("whitespace", open, state.text))
 
-    while (!atEnd(state)) {
-      const token = peek(state)
-      if (token.kind === endKind) {
-        const close = advance(state)
-        children.push(makeLeafNode("whitespace", close, state.text))
-        break
-      }
-      children.push(parseFlowOrLeaf(state, token.kind))
+  while (!atEnd(state)) {
+    const token = peek(state)
+    if (token.kind === endKind) {
+      const close = advance(state)
+      children.push(makeLeafNode("whitespace", close, state.text))
+      break
     }
-
-    return makeContainerNode(type, children, state.text)
-  } finally {
-    state.depth--
+    children.push(parseFlowOrLeaf(state, token.kind))
   }
+
+  const parsed = makeContainerNode(type, children, state.text)
+  state.depth--
+  return parsed
 }
 
 function parseFlowOrLeaf(state: ParserState, ...[kind]: [kind: YamlTokenKind]): CstNode {
@@ -303,11 +301,9 @@ const parseBlockMapping: {
   const guarded = guardDepth(state)
   if (guarded !== null) return guarded
   state.depth++
-  try {
-    return parseBlockMappingInner(state, indent)
-  } finally {
-    state.depth--
-  }
+  const parsed = parseBlockMappingInner(state, indent)
+  state.depth--
+  return parsed
 })
 
 // decision: column-decided-block-ends
@@ -473,11 +469,9 @@ const parseBlockSequence: {
   const guarded = guardDepth(state)
   if (guarded !== null) return guarded
   state.depth++
-  try {
-    return parseBlockSequenceInner(state, indent)
-  } finally {
-    state.depth--
-  }
+  const parsed = parseBlockSequenceInner(state, indent)
+  state.depth--
+  return parsed
 })
 
 // decision: block-collection-scopes
@@ -565,11 +559,9 @@ const parseImplicitBlockMapping: {
   const guarded = guardDepth(state)
   if (guarded !== null) return guarded
   state.depth++
-  try {
-    return parseImplicitBlockMappingInner(state, seqIndent)
-  } finally {
-    state.depth--
-  }
+  const parsed = parseImplicitBlockMappingInner(state, seqIndent)
+  state.depth--
+  return parsed
 })
 
 // decision: column-decided-block-ends

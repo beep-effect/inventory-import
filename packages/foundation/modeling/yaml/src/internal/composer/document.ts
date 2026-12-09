@@ -624,12 +624,12 @@ const finishDocument = (walk: DocumentWalk): RawYamlDocument => {
  * import { YamlScalar } from "@beep/yaml/YamlNode"
  * import * as S from "effect/Schema"
  * import { parseCSTAll } from "../cstParser.ts"
+ * import * as O from "effect/Option"
  * import { createState } from "./state.ts"
  * import { composeFlowMap, composeFlowSeq } from "./flow.ts"
  *
  * const text = "hello"
- * const cst = parseCSTAll(text)[0]
- * if (cst === undefined) throw new Error("Expected a document")
+ * const cst = O.getOrThrow(O.fromUndefinedOr(parseCSTAll(text)[0]))
  * const state = createState(text, { composeFlowMap, composeFlowSeq })
  * const document = composeDocument(cst, state)
  * console.log(S.is(YamlScalar)(document.contents)) // true

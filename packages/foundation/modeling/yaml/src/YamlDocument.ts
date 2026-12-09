@@ -17,6 +17,7 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as P from "effect/Predicate"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SchemaIssue from "effect/SchemaIssue"
 import * as SchemaTransformation from "effect/SchemaTransformation"
@@ -33,10 +34,7 @@ import { isFatalCode } from "./internal/diagnostics.ts"
 import { $I } from "./internal/identity.ts"
 import { ParseOptionsInput, StringifyOptionsInput } from "./internal/options.ts"
 import { RawDirective, RawYamlDocument } from "./internal/rawDocument.ts"
-import { StringifyDepthExceeded, StringifyFailure, stringifyDocument } from "./internal/stringifier.ts"
-
-const isStringifyFailure = S.is(StringifyFailure)
-const isStringifyDepthExceeded = S.is(StringifyDepthExceeded)
+import { stringifyDocumentResult, stringifyErrorDiagnostic } from "./internal/stringifier.ts"
 
 /**
  * **Example** (Construct a YAML version directive)
@@ -317,42 +315,14 @@ export class YamlDocument extends S.Class<YamlDocument, { readonly brand: unique
    * @category serialization
    */
   stringify(options?: YamlStringifyOptions): Effect.Effect<string, YamlStringifyError> {
-    return Effect.try({
-      try: () => stringifyDocument(toRawDocument(this), StringifyOptionsInput.fromOptions(options)),
-      catch: (defect) => {
-        if (isStringifyFailure(defect)) {
-          return YamlStringifyError.make({
-            diagnostics: [
-              YamlDiagnostic.make({
-                code: "CircularReference",
-                message: defect.reason,
-                offset: 0,
-                length: 0,
-                line: 0,
-                character: 0
-              })
-            ],
-            value: this
-          })
-        }
-        if (isStringifyDepthExceeded(defect)) {
-          return YamlStringifyError.make({
-            diagnostics: [
-              YamlDiagnostic.make({
-                code: "NestingDepthExceeded",
-                message: defect.message,
-                offset: 0,
-                length: 0,
-                line: 0,
-                character: 0
-              })
-            ],
-            value: this
-          })
-        }
-        throw defect
-      }
-    })
+    return Effect.suspend(() =>
+      stringifyDocumentResult(toRawDocument(this), StringifyOptionsInput.fromOptions(options)).pipe(
+        Result.mapError((error) =>
+          YamlStringifyError.make({ diagnostics: [stringifyErrorDiagnostic(error)], value: this })
+        ),
+        Effect.fromResult
+      )
+    )
   }
 
   /**

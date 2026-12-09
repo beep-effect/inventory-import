@@ -23,11 +23,10 @@ const collection = (type: "flow-map" | "flow-seq", children?: readonly CstNode[]
   children === undefined ? token(type, source) : { ...token(type, source), children }
 const findFlow = (text: string): CstNode => {
   const root = parseCSTAll(text)[0]
-  const flow = O.getOrUndefined(
-    A.findFirst(root?.children ?? [], (child) => child.type === "flow-map" || child.type === "flow-seq")
+  return O.getOrThrowWith(
+    A.findFirst(root?.children ?? [], (child) => child.type === "flow-map" || child.type === "flow-seq"),
+    () => Error(`Missing flow CST: ${text}`)
   )
-  if (flow === undefined) throw new Error(`Missing flow CST: ${text}`)
-  return flow
 }
 
 type FlowItem = ReturnType<typeof flattenFlowChildren>[number]

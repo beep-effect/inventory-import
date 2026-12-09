@@ -45,11 +45,10 @@ export interface RuleFixture {
  * test that uses it instead of surfacing as a module-collection error.
  */
 export function builtin(id: string): YamlRule {
-  const rule = O.getOrUndefined(A.findFirst(YamlLint.builtins, (r) => r.id === id))
-  if (rule === undefined) {
-    throw new Error(`builtin rule "${id}" is not in YamlLint.builtins`)
-  }
-  return rule
+  return O.getOrThrowWith(
+    A.findFirst(YamlLint.builtins, (r) => r.id === id),
+    () => Error(`builtin rule "${id}" is not in YamlLint.builtins`)
+  )
 }
 
 const configFor = (rule: YamlRule, setting?: YamlLintRuleSetting): YamlLintConfig =>

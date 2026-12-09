@@ -3,6 +3,7 @@ import { assertFailure, assertSome, assertSuccess } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { identity } from "effect/Function"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
@@ -148,13 +149,18 @@ describe("g1 core regressions", () => {
   it("throws the schema-backed budget error at the extraction boundary", () => {
     const message = "Alias expansion exceeded budget of 0 nodes"
     assert.throws(() => nodeToJsValue(budgetTree(), MutableHashMap.empty(), -1), message)
-    try {
-      nodeToJsValue(budgetTree(), MutableHashMap.empty(), -1)
-      assert.fail("alias expansion must exhaust the zero-node budget")
-    } catch (defect) {
-      assert.ok(isBudgetExceeded(defect))
-      assert.strictEqual(defect.message, message)
-    }
+    const thrown = Result.try({
+      try: () => nodeToJsValue(budgetTree(), MutableHashMap.empty(), -1),
+      catch: identity
+    })
+    Result.match(thrown, {
+      onSuccess: () => assert.fail("alias expansion must exhaust the zero-node budget"),
+      onFailure: (defect) => {
+        assert.ok(isBudgetExceeded(defect))
+        assert.instanceOf(defect, AliasExpansionBudgetExceeded)
+        assert.strictEqual(defect.message, message)
+      }
+    })
   })
 
   it("maps alias expansion failures to facade diagnostics and malformed equality", () => {

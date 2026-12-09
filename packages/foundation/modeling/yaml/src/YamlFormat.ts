@@ -27,10 +27,12 @@ import { dual, identity, pipe } from "effect/Function"
 import * as Match from "effect/Match"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { defect } from "@beep/utils/Defect"
 import * as O from "@beep/utils/Option"
 
 import { YamlStringifyOptions } from "./Yaml.ts"
@@ -50,11 +52,11 @@ import type { RawDirective } from "./internal/rawDocument.ts"
 import { RawYamlDocument } from "./internal/rawDocument.ts"
 import { requoteScalarText } from "./internal/requote.ts"
 import {
-  StringifyDepthExceeded,
   fallbackQuoteStyle,
   renderDoubleQuoted,
   renderSingleQuoted,
   stringifyDocument,
+  stringifyDocumentResult,
   stringifyValue,
   stripNodeComments,
   wouldBeResolved11
@@ -64,7 +66,6 @@ const isYamlScalar = S.is(YamlScalar)
 const isYamlMap = S.is(YamlMap)
 const isYamlSeq = S.is(YamlSeq)
 const isFiniteIndex = S.is(S.Finite)
-const isStringifyDepthExceeded = S.is(StringifyDepthExceeded)
 
 class YamlFormatInvariantFailure extends S.TaggedError<YamlFormatInvariantFailure, { readonly brand: unique symbol }>(
   $I.id("YamlFormatInvariantFailure")
@@ -307,8 +308,6 @@ class ModifyFailure extends S.TaggedError<ModifyFailure, { readonly brand: uniqu
   }
 ) {}
 
-const isModifyFailure = S.is(ModifyFailure)
-
 const resolveRange: {
   (
     positional: YamlRangeLike | undefined,
@@ -472,106 +471,126 @@ const formatStream: {
   }
 )
 
+type Modified<A> = Result.Result<A, ModifyFailure>
+
 const jsValueToNode: {
-  (value: unknown, ancestors: Array<object>, depth: number): LoweredNode
-  (ancestors: Array<object>, depth: number): (value: unknown) => LoweredNode
-} = dual(3, (value: unknown, ancestors: Array<object>, depth: number): LoweredNode => {
-  if (depth > MAX_NESTING_DEPTH) {
-    throw ModifyFailure.make({
-      code: "NestingDepthExceeded",
-      message: `Replacement value nests deeper than the maximum of ${MAX_NESTING_DEPTH}`,
-      offset: 0,
-      length: 0
-    })
-  }
-  if (A.isArray(value) || P.isObject(value)) {
-    if (A.some(ancestors, (ancestor) => ancestor === value)) {
-      throw ModifyFailure.make({
-        code: "CircularReference",
-        message: "Replacement value contains a circular reference",
-        offset: 0,
-        length: 0
-      })
-    }
-    ancestors.push(value)
-    try {
-      if (A.isArray(value)) {
-        return YamlSeq.make({
-          items: A.map(value, jsValueToNode(ancestors, depth + 1)),
-          style: "block",
+  (value: unknown, ancestors: Array<object>, depth: number): Modified<LoweredNode>
+  (ancestors: Array<object>, depth: number): (value: unknown) => Modified<LoweredNode>
+} = dual(3, (value: unknown, ancestors: Array<object>, depth: number): Modified<LoweredNode> =>
+  Result.gen(function* () {
+    if (depth > MAX_NESTING_DEPTH) {
+      return yield* Result.fail(
+        ModifyFailure.make({
+          code: "NestingDepthExceeded",
+          message: `Replacement value nests deeper than the maximum of ${MAX_NESTING_DEPTH}`,
           offset: 0,
           length: 0
         })
-      }
-      return YamlMap.make({
-        items: A.map(R.keys(value), (key) =>
-          YamlPair.make({
-            key: YamlScalar.make({ value: key, style: "plain", offset: 0, length: 0 }),
-            value: jsValueToNode(value[key], ancestors, depth + 1)
-          })
-        ),
-        style: "block",
-        offset: 0,
-        length: 0
-      })
-    } finally {
-      ancestors.pop()
+      )
     }
-  }
-  return YamlScalar.make({ value, style: "plain", offset: 0, length: 0 })
-})
+    if (!A.isArray(value) && !P.isObject(value)) {
+      return YamlScalar.make({ value, style: "plain", offset: 0, length: 0 })
+    }
+    if (A.some(ancestors, (ancestor) => ancestor === value)) {
+      return yield* Result.fail(
+        ModifyFailure.make({
+          code: "CircularReference",
+          message: "Replacement value contains a circular reference",
+          offset: 0,
+          length: 0
+        })
+      )
+    }
+    ancestors.push(value)
+    const lowered = A.isArray(value)
+      ? yield* lowerSeq(value, ancestors, depth)
+      : yield* lowerMap(value, ancestors, depth)
+    ancestors.pop()
+    return lowered
+  })
+)
+
+const lowerSeq = (value: ReadonlyArray<unknown>, ancestors: Array<object>, depth: number): Modified<LoweredNode> =>
+  Result.gen(function* () {
+    const items: Array<YamlNode> = []
+    for (const item of value) items.push(yield* jsValueToNode(item, ancestors, depth + 1))
+    return YamlSeq.make({ items, style: "block", offset: 0, length: 0 })
+  })
+
+const lowerMap = (
+  value: { readonly [key: string]: unknown },
+  ancestors: Array<object>,
+  depth: number
+): Modified<LoweredNode> =>
+  Result.gen(function* () {
+    const pairs: Array<YamlPair> = []
+    for (const [key, entry] of R.toEntries(value)) {
+      pairs.push(
+        YamlPair.make({
+          key: YamlScalar.make({ value: key, style: "plain", offset: 0, length: 0 }),
+          value: yield* jsValueToNode(entry, ancestors, depth + 1)
+        })
+      )
+    }
+    return YamlMap.make({ items: pairs, style: "block", offset: 0, length: 0 })
+  })
 
 type LoweredNode = YamlScalar | YamlSeq | YamlMap
 
-function lowerValue(value: unknown): LoweredNode {
+function lowerValue(value: unknown): Modified<LoweredNode> {
   return jsValueToNode(value, [], 0)
 }
 
-function lowerReplacementKeepingAnchor(previous: YamlNode | null, value: unknown): YamlNode {
-  const lowered = lowerValue(value)
+function lowerReplacementKeepingAnchor(previous: YamlNode | null, value: unknown): Modified<YamlNode> {
   const anchor = previous === null || previous._tag === "YamlAlias" ? undefined : previous.anchor
-  return anchor === undefined
-    ? lowered
-    : Match.valueTags(lowered, {
-        YamlScalar: (node) =>
-          YamlScalar.make({ value: node.value, style: node.style, anchor, offset: node.offset, length: node.length }),
-        YamlSeq: (node) =>
-          YamlSeq.make({ items: node.items, style: node.style, anchor, offset: node.offset, length: node.length }),
-        YamlMap: (node) =>
-          YamlMap.make({ items: node.items, style: node.style, anchor, offset: node.offset, length: node.length })
-      })
+  return Result.map(lowerValue(value), (lowered) =>
+    anchor === undefined
+      ? lowered
+      : Match.valueTags(lowered, {
+          YamlScalar: (node) =>
+            YamlScalar.make({ value: node.value, style: node.style, anchor, offset: node.offset, length: node.length }),
+          YamlSeq: (node) =>
+            YamlSeq.make({ items: node.items, style: node.style, anchor, offset: node.offset, length: node.length }),
+          YamlMap: (node) =>
+            YamlMap.make({ items: node.items, style: node.style, anchor, offset: node.offset, length: node.length })
+        })
+  )
 }
 
 const modifyDocument: {
-  (doc: RawYamlDocument, path: YamlPath, value: unknown): YamlNode | null
-  (path: YamlPath, value: unknown): (doc: RawYamlDocument) => YamlNode | null
-} = dual(3, (doc: RawYamlDocument, path: YamlPath, value: unknown): YamlNode | null => {
+  (doc: RawYamlDocument, path: YamlPath, value: unknown): Modified<YamlNode | null>
+  (path: YamlPath, value: unknown): (doc: RawYamlDocument) => Modified<YamlNode | null>
+} = dual(3, (doc: RawYamlDocument, path: YamlPath, value: unknown): Modified<YamlNode | null> => {
   if (path.length === 0) {
-    return value === undefined ? null : lowerValue(value)
+    return value === undefined ? Result.succeed(null) : lowerValue(value)
   }
   if (doc.contents === null) {
-    throw ModifyFailure.make({
-      code: "EmptyDocument",
-      message: "Cannot navigate path in empty document",
-      offset: 0,
-      length: 0
-    })
+    return Result.fail(
+      ModifyFailure.make({
+        code: "EmptyDocument",
+        message: "Cannot navigate path in empty document",
+        offset: 0,
+        length: 0
+      })
+    )
   }
   return modifyNode(doc.contents, path, 0, value)
 })
 
 const modifyNode: {
-  (node: YamlNode, path: YamlPath, depth: number, value: unknown): YamlNode
-  (path: YamlPath, depth: number, value: unknown): (node: YamlNode) => YamlNode
-} = dual(4, (node: YamlNode, path: YamlPath, depth: number, value: unknown): YamlNode => {
+  (node: YamlNode, path: YamlPath, depth: number, value: unknown): Modified<YamlNode>
+  (path: YamlPath, depth: number, value: unknown): (node: YamlNode) => Modified<YamlNode>
+} = dual(4, (node: YamlNode, path: YamlPath, depth: number, value: unknown): Modified<YamlNode> => {
   if (isYamlMap(node)) return modifyMapNode(node, path, depth, value)
   if (isYamlSeq(node)) return modifySeqNode(node, path, depth, value)
-  throw ModifyFailure.make({
-    code: "NotNavigable",
-    message: `Cannot navigate through ${node._tag} at segment "${String(path[depth])}"`,
-    offset: node.offset,
-    length: node.length
-  })
+  return Result.fail(
+    ModifyFailure.make({
+      code: "NotNavigable",
+      message: `Cannot navigate through ${node._tag} at segment "${String(path[depth])}"`,
+      offset: node.offset,
+      length: node.length
+    })
+  )
 })
 
 function replaceAt<T>(items: ReadonlyArray<T>, index: number, item: T): Array<T> {
@@ -586,7 +605,7 @@ function removeAt<T>(items: ReadonlyArray<T>, index: number): Array<T> {
   return next
 }
 
-function modifyMapNode(node: YamlMap, path: YamlPath, depth: number, value: unknown): YamlMap {
+function modifyMapNode(node: YamlMap, path: YamlPath, depth: number, value: unknown): Modified<YamlMap> {
   const segment = path[depth]
   const pairIndex = A.findFirstIndex(node.items, (pair) => isYamlScalar(pair.key) && pair.key.value === segment)
   return depth === path.length - 1
@@ -599,23 +618,20 @@ function setMapEntry(
   segment: YamlPath[number] | undefined,
   pairIndex: O.Option<number>,
   value: unknown
-): YamlMap {
+): Modified<YamlMap> {
   if (value === undefined) {
-    return O.isNone(pairIndex) ? node : rebuildMap(node, removeAt(node.items, pairIndex.value))
+    return Result.succeed(O.isNone(pairIndex) ? node : rebuildMap(node, removeAt(node.items, pairIndex.value)))
   }
   if (O.isSome(pairIndex)) {
     const oldPair = A.getUnsafe(node.items, pairIndex.value)
-    return rebuildMap(
-      node,
-      replaceAt(
-        node.items,
-        pairIndex.value,
-        YamlPair.make({ key: oldPair.key, value: lowerReplacementKeepingAnchor(oldPair.value, value) })
-      )
+    return Result.map(lowerReplacementKeepingAnchor(oldPair.value, value), (replacement) =>
+      rebuildMap(node, replaceAt(node.items, pairIndex.value, YamlPair.make({ key: oldPair.key, value: replacement })))
     )
   }
   const keyNode = YamlScalar.make({ value: String(segment), style: "plain", offset: 0, length: 0 })
-  return rebuildMap(node, [...node.items, YamlPair.make({ key: keyNode, value: lowerValue(value) })])
+  return Result.map(lowerValue(value), (lowered) =>
+    rebuildMap(node, [...node.items, YamlPair.make({ key: keyNode, value: lowered })])
+  )
 }
 
 function descendMapEntry(
@@ -624,68 +640,80 @@ function descendMapEntry(
   path: YamlPath,
   depth: number,
   value: unknown
-): YamlMap {
+): Modified<YamlMap> {
   const segment = path[depth]
   if (O.isNone(pairIndex)) {
-    throw ModifyFailure.make({
-      code: "PathNotFound",
-      message: `Key "${String(segment)}" not found in mapping`,
-      offset: node.offset,
-      length: node.length
-    })
+    return Result.fail(
+      ModifyFailure.make({
+        code: "PathNotFound",
+        message: `Key "${String(segment)}" not found in mapping`,
+        offset: node.offset,
+        length: node.length
+      })
+    )
   }
   const pair = A.getUnsafe(node.items, pairIndex.value)
   if (pair.value === null) {
-    throw ModifyFailure.make({
-      code: "PathNotFound",
-      message: `Value at key "${String(segment)}" is null`,
-      offset: node.offset,
-      length: node.length
-    })
+    return Result.fail(
+      ModifyFailure.make({
+        code: "PathNotFound",
+        message: `Value at key "${String(segment)}" is null`,
+        offset: node.offset,
+        length: node.length
+      })
+    )
   }
-  const newValue = modifyNode(pair.value, path, depth + 1, value)
-  return rebuildMap(node, replaceAt(node.items, pairIndex.value, YamlPair.make({ key: pair.key, value: newValue })))
+  return Result.map(modifyNode(pair.value, path, depth + 1, value), (newValue) =>
+    rebuildMap(node, replaceAt(node.items, pairIndex.value, YamlPair.make({ key: pair.key, value: newValue })))
+  )
 }
 
-function modifySeqNode(node: YamlSeq, path: YamlPath, depth: number, value: unknown): YamlSeq {
+function modifySeqNode(node: YamlSeq, path: YamlPath, depth: number, value: unknown): Modified<YamlSeq> {
   const segment = path[depth]
   const idx = P.isNumber(segment) ? segment : Number(segment)
   if (Number.isNaN(idx) || idx < 0) {
-    throw ModifyFailure.make({
-      code: "InvalidIndex",
-      message: `Invalid sequence index: ${String(segment)}`,
-      offset: node.offset,
-      length: node.length
-    })
+    return Result.fail(
+      ModifyFailure.make({
+        code: "InvalidIndex",
+        message: `Invalid sequence index: ${String(segment)}`,
+        offset: node.offset,
+        length: node.length
+      })
+    )
   }
   return depth === path.length - 1 ? setSeqItem(node, idx, value) : descendSeqItem(node, idx, path, depth, value)
 }
 
-function setSeqItem(node: YamlSeq, idx: number, value: unknown): YamlSeq {
-  if (idx >= node.items.length) {
-    return rebuildSeq(node, value === undefined ? [...node.items] : [...node.items, lowerValue(value)])
+function setSeqItem(node: YamlSeq, idx: number, value: unknown): Modified<YamlSeq> {
+  if (value === undefined) {
+    return Result.succeed(rebuildSeq(node, idx >= node.items.length ? [...node.items] : removeAt(node.items, idx)))
   }
-  return rebuildSeq(
-    node,
-    value === undefined
-      ? removeAt(node.items, idx)
-      : replaceAt(node.items, idx, lowerReplacementKeepingAnchor(A.getUnsafe(node.items, idx), value))
+  if (idx >= node.items.length) {
+    return Result.map(lowerValue(value), (lowered) => rebuildSeq(node, [...node.items, lowered]))
+  }
+  return Result.map(lowerReplacementKeepingAnchor(A.getUnsafe(node.items, idx), value), (replacement) =>
+    rebuildSeq(node, replaceAt(node.items, idx, replacement))
   )
 }
 
-function descendSeqItem(node: YamlSeq, idx: number, path: YamlPath, depth: number, value: unknown): YamlSeq {
+function descendSeqItem(node: YamlSeq, idx: number, path: YamlPath, depth: number, value: unknown): Modified<YamlSeq> {
   if (idx >= node.items.length) {
-    throw ModifyFailure.make({
-      code: "InvalidIndex",
-      message: `Index ${idx} out of bounds`,
-      offset: node.offset,
-      length: node.length
-    })
+    return Result.fail(
+      ModifyFailure.make({
+        code: "InvalidIndex",
+        message: `Index ${idx} out of bounds`,
+        offset: node.offset,
+        length: node.length
+      })
+    )
   }
   const child = node.items[idx]
-  if (child === undefined)
-    throw YamlFormatInvariantFailure.make({ message: "Cannot read properties of undefined (reading '_tag')" })
-  return rebuildSeq(node, replaceAt(node.items, idx, modifyNode(child, path, depth + 1, value)))
+  if (child === undefined) {
+    return defect(YamlFormatInvariantFailure.make({ message: "Cannot read properties of undefined (reading '_tag')" }))
+  }
+  return Result.map(modifyNode(child, path, depth + 1, value), (modified) =>
+    rebuildSeq(node, replaceAt(node.items, idx, modified))
+  )
 }
 
 const collectionShell = (node: YamlMap | YamlSeq) => ({
@@ -980,42 +1008,41 @@ const rewriteWholeDocument = Effect.fnUntraced(function* ({
     )
   }
 
-  const newContents = yield* Effect.try({
-    try: () => modifyDocument(doc, path, value),
-    catch: (err) => {
-      if (!isModifyFailure(err)) throw err
-      return YamlModificationError.make({
+  const newContents = yield* modifyDocument(doc, path, value).pipe(
+    Result.mapError((failure) =>
+      YamlModificationError.make({
         path: echoErrorPath(path),
         diagnostics: [
           YamlDiagnostic.fromRaw(
-            { code: err.code, message: err.message, offset: err.offset, length: err.length },
+            { code: failure.code, message: failure.message, offset: failure.offset, length: failure.length },
             text,
             index
           )
         ]
       })
-    }
-  })
+    ),
+    Effect.fromResult
+  )
 
   const contents =
     yaml11 && newContents !== null ? quoteFreshYaml11(newContents, options?.quoteStyle ?? "single") : newContents
   const outputDoc = prologue === "" ? { ...doc, contents } : bodyAfterPrologue(doc, contents)
-  const formatted = yield* Effect.try({
-    try: () => `${prologue}${stringifyDocument(outputDoc, StringifyOptionsInput.fromOptions(options))}`,
-    catch: (defect) => {
-      if (!isStringifyDepthExceeded(defect)) throw defect
-      return YamlModificationError.make({
+  const body = yield* stringifyDocumentResult(outputDoc, StringifyOptionsInput.fromOptions(options)).pipe(
+    Result.mapError((error) =>
+      YamlModificationError.make({
         path: echoErrorPath(path),
         diagnostics: [
           YamlDiagnostic.fromRaw(
-            { code: "NestingDepthExceeded", message: defect.message, offset: 0, length: 0 },
+            { code: "NestingDepthExceeded", message: error.message, offset: 0, length: 0 },
             text,
             index
           )
         ]
       })
-    }
-  })
+    ),
+    Effect.fromResult
+  )
+  const formatted = `${prologue}${body}`
   return A.map(computeEdits(text, withSourceBom(text, formatted)), (e) => YamlEdit.make(e))
 })
 

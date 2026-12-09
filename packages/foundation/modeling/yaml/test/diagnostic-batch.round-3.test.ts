@@ -13,33 +13,36 @@ import { YamlVisitor, YamlVisitorEvent } from "@beep/yaml/YamlVisitor"
 import { RawDiagnostic } from "../src/internal/diagnostics.ts"
 
 describe("indexed diagnostic batches", () => {
-  it.effect("scans source only once for thousands of duplicate-key positions", () =>
-    Effect.sync(() => {
+  it.effect(
+    "scans source only once for thousands of duplicate-key positions",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const count = 4096
       const text = Str.repeat(count)("a: 1\n")
       const records = A.makeBy(count - 1, (i) =>
         RawDiagnostic.make({ code: "DuplicateKey", message: "Repeated key", offset: (i + 1) * 5, length: 1 })
       )
-      const reads = vi.spyOn(RegExp.prototype, "exec")
-      try {
-        const index = YamlDiagnostic.positionIndex(text)
-        assert.strictEqual(
-          reads.mock.calls.length,
-          count + 1,
-          "the index scans with one global line-break RegExp: one exec per break plus the final miss"
-        )
-        const diagnostics = YamlDiagnostic.fromRawBatch(records, text, index)
-        assert.strictEqual(diagnostics.length, count - 1)
-        assert.deepStrictEqual(
-          A.map(diagnostics, (d) => [d.offset, d.line, d.character]),
-          A.map(records, (raw, i) => [raw.offset, i + 1, 0])
-        )
-        assert.strictEqual(reads.mock.calls.length, count + 1)
-        YamlDiagnostic.fromRawBatch(records, text, index)
-        assert.strictEqual(reads.mock.calls.length, count + 1)
-      } finally {
-        reads.mockRestore()
-      }
+      yield* Effect.acquireUseRelease(
+        Effect.sync(() => vi.spyOn(RegExp.prototype, "exec")),
+        (reads) =>
+          Effect.sync(() => {
+            const index = YamlDiagnostic.positionIndex(text)
+            assert.strictEqual(
+              reads.mock.calls.length,
+              count + 1,
+              "the index scans with one global line-break RegExp: one exec per break plus the final miss"
+            )
+            const diagnostics = YamlDiagnostic.fromRawBatch(records, text, index)
+            assert.strictEqual(diagnostics.length, count - 1)
+            assert.deepStrictEqual(
+              A.map(diagnostics, (d) => [d.offset, d.line, d.character]),
+              A.map(records, (raw, i) => [raw.offset, i + 1, 0])
+            )
+            assert.strictEqual(reads.mock.calls.length, count + 1)
+            YamlDiagnostic.fromRawBatch(records, text, index)
+            assert.strictEqual(reads.mock.calls.length, count + 1)
+          }),
+        (reads) => Effect.sync(() => reads.mockRestore())
+      )
     })
   )
 
@@ -47,43 +50,47 @@ describe("indexed diagnostic batches", () => {
     "shares one index across each parser, document stream, visitor and modification operation",
     Effect.fnUntraced(function* () {
       const text = Str.repeat(128)("a: 1\n")
-      const indexes = vi.spyOn(YamlDiagnostic, "positionIndex")
-      try {
-        const error = yield* Effect.matchEffect(Yaml.parse(text), { onFailure: Effect.succeed, onSuccess: Effect.die })
-        assert.strictEqual(error.diagnostics.length, 127)
-        assert.strictEqual(indexes.mock.calls.length, 1)
-        indexes.mockClear()
-        const streamError = yield* Effect.matchEffect(Yaml.parseAll(`${text}---\n${text}`), {
-          onFailure: Effect.succeed,
-          onSuccess: Effect.die
-        })
-        assert.strictEqual(streamError.diagnostics.length, 254)
-        assert.strictEqual(indexes.mock.calls.length, 1)
-        indexes.mockClear()
-        const document = yield* YamlDocument.parse(text)
-        assert.strictEqual(document.warnings.length, 127)
-        assert.strictEqual(indexes.mock.calls.length, 1)
-        indexes.mockClear()
-        const documents = yield* YamlDocument.parseAll(`${text}---\n${text}`)
-        assert.deepStrictEqual(
-          A.map(documents, (doc) => doc.warnings.length),
-          [127, 127]
-        )
-        assert.strictEqual(indexes.mock.calls.length, 1)
-        indexes.mockClear()
-        const stream = YamlVisitor.visit(text)
-        assert.strictEqual(indexes.mock.calls.length, 0)
-        const events = yield* Stream.runCollect(stream)
-        assert.strictEqual(A.filter(events, YamlVisitorEvent.$is("Error")).length, 127)
-        assert.strictEqual(indexes.mock.calls.length, 1)
-        indexes.mockClear()
-        const malformed = Str.repeat(128)("a: *missing\n")
-        const modification = yield* Effect.flip(YamlFormat.modify(malformed, ["a"], 2))
-        assert.isAbove(modification.diagnostics.length, 1)
-        assert.strictEqual(indexes.mock.calls.length, 1)
-      } finally {
-        indexes.mockRestore()
-      }
+      yield* Effect.acquireUseRelease(
+        Effect.sync(() => vi.spyOn(YamlDiagnostic, "positionIndex")),
+        Effect.fnUntraced(function* (indexes) {
+          const error = yield* Effect.matchEffect(Yaml.parse(text), {
+            onFailure: Effect.succeed,
+            onSuccess: Effect.die
+          })
+          assert.strictEqual(error.diagnostics.length, 127)
+          assert.strictEqual(indexes.mock.calls.length, 1)
+          indexes.mockClear()
+          const streamError = yield* Effect.matchEffect(Yaml.parseAll(`${text}---\n${text}`), {
+            onFailure: Effect.succeed,
+            onSuccess: Effect.die
+          })
+          assert.strictEqual(streamError.diagnostics.length, 254)
+          assert.strictEqual(indexes.mock.calls.length, 1)
+          indexes.mockClear()
+          const document = yield* YamlDocument.parse(text)
+          assert.strictEqual(document.warnings.length, 127)
+          assert.strictEqual(indexes.mock.calls.length, 1)
+          indexes.mockClear()
+          const documents = yield* YamlDocument.parseAll(`${text}---\n${text}`)
+          assert.deepStrictEqual(
+            A.map(documents, (doc) => doc.warnings.length),
+            [127, 127]
+          )
+          assert.strictEqual(indexes.mock.calls.length, 1)
+          indexes.mockClear()
+          const stream = YamlVisitor.visit(text)
+          assert.strictEqual(indexes.mock.calls.length, 0)
+          const events = yield* Stream.runCollect(stream)
+          assert.strictEqual(A.filter(events, YamlVisitorEvent.$is("Error")).length, 127)
+          assert.strictEqual(indexes.mock.calls.length, 1)
+          indexes.mockClear()
+          const malformed = Str.repeat(128)("a: *missing\n")
+          const modification = yield* Effect.flip(YamlFormat.modify(malformed, ["a"], 2))
+          assert.isAbove(modification.diagnostics.length, 1)
+          assert.strictEqual(indexes.mock.calls.length, 1)
+        }),
+        (indexes) => Effect.sync(() => indexes.mockRestore())
+      )
     })
   )
 

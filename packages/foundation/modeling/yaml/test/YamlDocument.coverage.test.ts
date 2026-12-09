@@ -7,23 +7,19 @@ import * as S from "effect/Schema"
 
 import { YamlParseError, YamlStringifyError } from "@beep/yaml/Yaml"
 import { YamlDocument, documentFromRaw } from "@beep/yaml/YamlDocument"
-import { YamlScalar } from "@beep/yaml/YamlNode"
+import type { YamlNode } from "@beep/yaml/YamlNode"
+import { YamlScalar, YamlSeq } from "@beep/yaml/YamlNode"
 
-import { RawDiagnostic } from "../src/internal/diagnostics.ts"
+import { MAX_NESTING_DEPTH } from "../src/internal/composer/state.ts"
+import { RawDiagnostic, rethrowForeign } from "../src/internal/diagnostics.ts"
 import { RawDirective, RawYamlDocument } from "../src/internal/rawDocument.ts"
-import { StringifyFailure } from "../src/internal/stringifier.ts"
 
-const scalarFailure = YamlScalar.make({
-  value: {
-    toString() {
-      throw StringifyFailure.new("Circular reference detected")
-    }
-  },
-  style: "plain",
-  offset: 0,
-  length: 1
-})
-const cyclic = YamlDocument.make({ contents: scalarFailure, errors: [], warnings: [], directives: [] })
+const tooDeep = A.reduce(
+  A.range(0, MAX_NESTING_DEPTH + 1),
+  YamlScalar.make({ value: "leaf", style: "plain", offset: 0, length: 4 }),
+  (inner: YamlNode): YamlNode => YamlSeq.make({ items: [inner], style: "flow", offset: 0, length: 1 })
+)
+const nestedTooDeep = YamlDocument.make({ contents: tooDeep, errors: [], warnings: [], directives: [] })
 describe("document uncovered contracts", () => {
   it.effect(
     "stream fatal diagnostics aggregate from directives and documents",
@@ -57,15 +53,18 @@ describe("document uncovered contracts", () => {
     })
   )
   it.effect(
-    "scalar conversion failures become typed document and codec failures",
+    "nesting past the limit becomes typed document and codec failures",
     Effect.fnUntraced(function* () {
-      const error = yield* Effect.flip(cyclic.stringify())
+      const error = yield* Effect.flip(nestedTooDeep.stringify())
       assert.instanceOf(error, YamlStringifyError)
       assert.deepStrictEqual(
         A.map(error.diagnostics, (d) => d.code),
-        ["CircularReference"]
+        ["NestingDepthExceeded"]
       )
-      assert.include((yield* Effect.flip(S.encodeEffect(YamlDocument.schema())(cyclic))).message, "Circular")
+      assert.include(
+        (yield* Effect.flip(S.encodeEffect(YamlDocument.schema())(nestedTooDeep))).message,
+        "Nesting depth"
+      )
     })
   )
   it.effect(
@@ -74,9 +73,7 @@ describe("document uncovered contracts", () => {
       const defect = YamlStringifyError.make({ diagnostics: [], value: "getter" })
       const scalar = YamlScalar.make({ value: "x", style: "plain", offset: 0, length: 1 })
       const node = Object.defineProperty(scalar, "value", {
-        get: () => {
-          throw defect
-        }
+        get: () => rethrowForeign(defect)
       })
       const doc = YamlDocument.make({ contents: node, errors: [], warnings: [], directives: [] })
       const exit = yield* Effect.exit(doc.stringify())

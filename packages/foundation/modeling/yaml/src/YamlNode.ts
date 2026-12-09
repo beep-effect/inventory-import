@@ -14,15 +14,17 @@
  */
 
 import * as A from "effect/Array"
-import { dual } from "effect/Function"
+import { dual, identity } from "effect/Function"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import type { Mutable } from "effect/Struct"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { defect } from "@beep/utils/Defect"
 
 import type { YamlPath } from "./YamlEdit.schema.ts"
 import { $I } from "./internal/identity.ts"
@@ -267,7 +269,7 @@ export class YamlNodeBase extends S.Class<YamlNodeBase, { readonly yamlNode: uni
    * @category decoding
    */
   toValue(this: YamlNode, anchors?: MutableHashMap.MutableHashMap<string, YamlNode>): unknown {
-    return nodeToValue(this, anchors, defaultBudget())
+    return Result.match(nodeToValue(this, anchors, defaultBudget()), { onFailure: defect, onSuccess: identity })
   }
 }
 
@@ -1094,8 +1096,47 @@ export const nodeToJsValue: {
 } = dual(
   3,
   (node: YamlNode | null, anchors: MutableHashMap.MutableHashMap<string, YamlNode>, maxAliasCount: number): unknown =>
+    Result.match(nodeToJsValueResult(node, anchors, maxAliasCount), { onFailure: defect, onSuccess: identity })
+)
+
+/**
+ * Value extraction with an explicit alias-expansion budget, returning {@link AliasExpansionBudgetExceeded} as a
+ * failure instead of throwing it.
+ *
+ * **Example** (Extract a scalar as a Result)
+ *
+ * ```ts
+ * import * as MutableHashMap from "effect/MutableHashMap"
+ * import * as Result from "effect/Result"
+ * import { nodeToJsValueResult, YamlNode, YamlScalar } from "@beep/yaml/YamlNode"
+ *
+ * const scalar = YamlScalar.make({ value: "hello", style: "plain", offset: 0, length: 5 })
+ * Result.getOrThrow(nodeToJsValueResult(scalar, MutableHashMap.empty<string, YamlNode>(), 100)) // => "hello"
+ * ```
+ *
+ * @category decoding
+ */
+export const nodeToJsValueResult: {
+  (
+    node: YamlNode | null,
+    anchors: MutableHashMap.MutableHashMap<string, YamlNode>,
+    maxAliasCount: number
+  ): Result.Result<unknown, AliasExpansionBudgetExceeded>
+  (
+    anchors: MutableHashMap.MutableHashMap<string, YamlNode>,
+    maxAliasCount: number
+  ): (node: YamlNode | null) => Result.Result<unknown, AliasExpansionBudgetExceeded>
+} = dual(
+  3,
+  (
+    node: YamlNode | null,
+    anchors: MutableHashMap.MutableHashMap<string, YamlNode>,
+    maxAliasCount: number
+  ): Result.Result<unknown, AliasExpansionBudgetExceeded> =>
     nodeToValue(node, anchors, { count: 0, limit: aliasExpansionLimit(maxAliasCount) })
 )
+
+type Walked = Result.Result<unknown, AliasExpansionBudgetExceeded>
 
 const nodeToValue: {
   (
@@ -1103,14 +1144,14 @@ const nodeToValue: {
     budget?: ExpansionBudget,
     counting?: boolean,
     ancestors?: ReadonlyArray<YamlNode>
-  ): (node: YamlNode | null) => unknown
+  ): (node: YamlNode | null) => Walked
   (
     node: YamlNode | null,
     anchors?: MutableHashMap.MutableHashMap<string, YamlNode>,
     budget?: ExpansionBudget,
     counting?: boolean,
     ancestors?: ReadonlyArray<YamlNode>
-  ): unknown
+  ): Walked
 } = dual(
   (args) => args[0] === null || P.hasProperty(args[0], "_tag"),
   (
@@ -1119,8 +1160,10 @@ const nodeToValue: {
     budget: ExpansionBudget = defaultBudget(),
     counting?: boolean,
     ancestors: ReadonlyArray<YamlNode> = []
-  ): unknown =>
-    node === null ? null : walkTypedNode(node, { anchors, budget, counting: counting === true, ancestors })
+  ): Walked =>
+    node === null
+      ? Result.succeed(null)
+      : walkTypedNode(node, { anchors, budget, counting: counting === true, ancestors })
 )
 
 type ValueWalk = {
@@ -1130,13 +1173,15 @@ type ValueWalk = {
   readonly ancestors: ReadonlyArray<YamlNode>
 }
 
-const tickBudget = (budget: ExpansionBudget): void => {
+const tickBudget = (budget: ExpansionBudget): Result.Result<void, AliasExpansionBudgetExceeded> => {
   budget.count++
-  if (budget.count > budget.limit) {
-    throw AliasExpansionBudgetExceeded.make({
-      message: `Alias expansion exceeded budget of ${budget.limit} nodes`
-    })
-  }
+  return budget.count > budget.limit
+    ? Result.fail(
+        AliasExpansionBudgetExceeded.make({
+          message: `Alias expansion exceeded budget of ${budget.limit} nodes`
+        })
+      )
+    : Result.void
 }
 
 const registerLiveAnchor = (walk: ValueWalk, node: YamlNode): void => {
@@ -1145,44 +1190,67 @@ const registerLiveAnchor = (walk: ValueWalk, node: YamlNode): void => {
 }
 
 // decision: value-walk-dispatches-on-node-tag
-const walkTypedNode = (node: YamlNode, walk: ValueWalk): unknown => {
-  if (walk.counting) tickBudget(walk.budget)
-  registerLiveAnchor(walk, node)
-  if (node._tag === "YamlScalar") return node.value
-  if (node._tag === "YamlMap") return mapToValue(node, walk)
-  if (node._tag === "YamlSeq")
-    return A.map(node.items, nodeToValue(walk.anchors, walk.budget, walk.counting, walk.ancestors))
-  return aliasToValue(node, walk)
-}
+const walkTypedNode = (node: YamlNode, walk: ValueWalk): Walked =>
+  Result.gen(function* () {
+    if (walk.counting) yield* tickBudget(walk.budget)
+    registerLiveAnchor(walk, node)
+    if (node._tag === "YamlScalar") return node.value
+    if (node._tag === "YamlMap") return yield* mapToValue(node, walk)
+    if (node._tag === "YamlSeq") {
+      const items: Array<unknown> = []
+      for (const item of node.items) {
+        items.push(yield* nodeToValue(item, walk.anchors, walk.budget, walk.counting, walk.ancestors))
+      }
+      return items
+    }
+    return yield* aliasToValue(node, walk)
+  })
 
-const pairKeyRegisteringAnchor = (key: YamlNode, walk: ValueWalk): string => {
+const pairKeyRegisteringAnchor = (
+  key: YamlNode,
+  walk: ValueWalk
+): Result.Result<string, AliasExpansionBudgetExceeded> => {
   if (key._tag === "YamlScalar") {
     if (!walk.counting && walk.anchors !== undefined && key.anchor !== undefined) {
       MutableHashMap.set(walk.anchors, key.anchor, key)
     }
-    return String(key.value ?? "")
+    return Result.succeed(String(key.value ?? ""))
   }
-  if (key._tag === "YamlAlias") return String(nodeToValue(key, walk.anchors, walk.budget, false, walk.ancestors) ?? "")
-  return ""
+  if (key._tag === "YamlAlias") {
+    return Result.map(nodeToValue(key, walk.anchors, walk.budget, false, walk.ancestors), (value) =>
+      String(value ?? "")
+    )
+  }
+  return Result.succeed("")
 }
 
-const mapToValue = (node: YamlMap, walk: ValueWalk): Record<string, unknown> => {
-  const result: Record<string, unknown> = {}
-  for (const pair of node.items) {
-    const key = pairKeyRegisteringAnchor(pair.key, walk)
-    setOwnProperty(result, key, nodeToValue(pair.value, walk.anchors, walk.budget, walk.counting, walk.ancestors))
-  }
-  return result
-}
+const mapToValue = (
+  node: YamlMap,
+  walk: ValueWalk
+): Result.Result<Record<string, unknown>, AliasExpansionBudgetExceeded> =>
+  Result.gen(function* () {
+    const result: Record<string, unknown> = {}
+    for (const pair of node.items) {
+      const key = yield* pairKeyRegisteringAnchor(pair.key, walk)
+      setOwnProperty(
+        result,
+        key,
+        yield* nodeToValue(pair.value, walk.anchors, walk.budget, walk.counting, walk.ancestors)
+      )
+    }
+    return result
+  })
 
-const aliasToValue = (node: YamlAlias, walk: ValueWalk): unknown => {
+const aliasToValue = (node: YamlAlias, walk: ValueWalk): Walked => {
   const resolved = node.resolveTarget(walk.anchors, walk.budget)
-  if (resolved === undefined) return null
+  if (resolved === undefined) return Result.succeed(null)
   const isIdentityCycle = A.some(walk.ancestors, (ancestor) => ancestor === resolved)
   if (isIdentityCycle) {
-    throw AliasExpansionBudgetExceeded.make({
-      message: `Alias expansion exceeded budget of ${walk.budget.limit} nodes (cyclic alias)`
-    })
+    return Result.fail(
+      AliasExpansionBudgetExceeded.make({
+        message: `Alias expansion exceeded budget of ${walk.budget.limit} nodes (cyclic alias)`
+      })
+    )
   }
   return nodeToValue(resolved, walk.anchors, walk.budget, true, [...walk.ancestors, resolved])
 }

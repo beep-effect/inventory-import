@@ -1,6 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as Eq from "effect/Equal"
+import { identity } from "effect/Function"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -21,8 +22,11 @@ import {
   StringifyFailure,
   renderDoubleQuoted,
   stringifyDocument,
+  stringifyDocumentResult,
   stringifyValue,
-  stripNodeComments
+  stringifyValueResult,
+  stripNodeComments,
+  stripNodeCommentsResult
 } from "../src/internal/stringifier.ts"
 
 function document(contents: YamlNode): RawYamlDocument {
@@ -37,14 +41,8 @@ function document(contents: YamlNode): RawYamlDocument {
   })
 }
 
-function captureFailure(run: () => unknown): unknown {
-  try {
-    run()
-  } catch (error) {
-    return error
-  }
-  assert.fail("Expected the stringifier to throw")
-}
+const failureOf = <E>(result: Result.Result<unknown, E>): E =>
+  Result.match(result, { onFailure: identity, onSuccess: () => assert.fail("Expected the stringifier to fail") })
 
 const isDepthFailure = S.is(StringifyDepthExceeded)
 const isStringifyFailure = S.is(StringifyFailure)
@@ -176,7 +174,7 @@ describe("canonical preprocessing nesting limit", () => {
       YamlMap.make({ items: [YamlPair.make({ key: scalar, value: null })], style: "block", offset: 0, length: 0 }),
       YamlMap.make({ items: [YamlPair.make({ key: scalar, value: scalar })], style: "block", offset: 0, length: 0 })
     ]) {
-      const error = captureFailure(() => stripNodeComments(node, MAX_NESTING_DEPTH))
+      const error = failureOf(stripNodeCommentsResult(node, MAX_NESTING_DEPTH))
       assert.isTrue(isDepthFailure(error))
     }
     const valueSequence = YamlSeq.make({ items: [scalar], style: "block", offset: 0, length: 0 })
@@ -186,7 +184,7 @@ describe("canonical preprocessing nesting limit", () => {
       offset: 0,
       length: 0
     })
-    assert.isTrue(isDepthFailure(captureFailure(() => stripNodeComments(map, MAX_NESTING_DEPTH - 1))))
+    assert.isTrue(stripNodeCommentsResult(map, MAX_NESTING_DEPTH - 1).pipe(failureOf, isDepthFailure))
   })
   it("throws the same typed error for a 50,000-deep AST in normal and canonical modes", () => {
     let node: YamlNode = scalar
@@ -194,8 +192,8 @@ describe("canonical preprocessing nesting limit", () => {
       node = YamlSeq.make({ items: [node], style: "block", offset: 0, length: 0 }, { disableChecks: true })
     }
     for (const forceDefaultStyles of [false, true]) {
-      const error = captureFailure(() =>
-        stringifyDocument(document(node), StringifyOptionsInput.make({ forceDefaultStyles }))
+      const error = failureOf(
+        stringifyDocumentResult(document(node), StringifyOptionsInput.make({ forceDefaultStyles }))
       )
       assert.isTrue(
         isDepthFailure(error),
@@ -224,7 +222,7 @@ describe("ancestor identity and tagged errors", () => {
     const array: unknown[] = []
     array.push(array)
     for (const value of [object, array, { child: { back: object } }]) {
-      const error = captureFailure(() => stringifyValue(value))
+      const error = failureOf(stringifyValueResult(value, undefined))
       assert.isTrue(isStringifyFailure(error))
       if (isStringifyFailure(error)) {
         assert.strictEqual(error.reason, "Circular reference detected")

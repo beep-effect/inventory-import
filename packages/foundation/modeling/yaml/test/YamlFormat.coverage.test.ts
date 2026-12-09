@@ -15,6 +15,7 @@ import { Yaml } from "@beep/yaml/Yaml"
 import { YamlFormattingOptions } from "@beep/yaml/YamlFormat"
 import { YamlFormat } from "@beep/yaml/YamlFormat"
 
+import { rethrowForeign } from "../src/internal/diagnostics.ts"
 import * as Stringifier from "../src/internal/stringifier.ts"
 import { fcRuns } from "./support/fcRuns.ts"
 
@@ -101,7 +102,7 @@ describe("formatting navigation and regional fallbacks", () => {
       const defect = new Error("replacement getter")
       const value = {
         get key(): unknown {
-          throw defect
+          return rethrowForeign(defect)
         }
       }
       const exit = yield* Effect.exit(YamlFormat.modify("a: old\n", ["a"], value))
@@ -124,28 +125,25 @@ describe("formatting navigation and regional fallbacks", () => {
     "unexpected document serialization failures retain their defect",
     Effect.fnUntraced(function* () {
       const defect = new Error("document serialization defect")
-      const serializer = vi.spyOn(Stringifier, "stringifyDocument").mockImplementation(() => {
-        throw defect
-      })
-      try {
-        const exit = yield* Effect.exit(
-          YamlFormat.modify("a: old\n", ["a"], "new", YamlStringifyOptions.make({ indent: 2 }))
-        )
-        assertSome(
-          Exit.getCause(exit).pipe(
-            O.flatMap(
-              flow(
-                Cause.findDie,
-                Result.map((d) => d.defect),
-                Result.getSuccess
-              )
+      const exit = yield* Effect.acquireUseRelease(
+        Effect.sync(() =>
+          vi.spyOn(Stringifier, "stringifyDocumentResult").mockImplementation(() => rethrowForeign(defect))
+        ),
+        () => Effect.exit(YamlFormat.modify("a: old\n", ["a"], "new", YamlStringifyOptions.make({ indent: 2 }))),
+        (serializer) => Effect.sync(() => serializer.mockRestore())
+      )
+      assertSome(
+        Exit.getCause(exit).pipe(
+          O.flatMap(
+            flow(
+              Cause.findDie,
+              Result.map((d) => d.defect),
+              Result.getSuccess
             )
-          ),
-          defect
-        )
-      } finally {
-        serializer.mockRestore()
-      }
+          )
+        ),
+        defect
+      )
     })
   )
 

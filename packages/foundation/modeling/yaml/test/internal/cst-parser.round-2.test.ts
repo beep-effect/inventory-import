@@ -1,6 +1,7 @@
 import { assert, describe, it, vi } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 
 import { Yaml } from "@beep/yaml/Yaml"
 
@@ -8,33 +9,38 @@ import { parseCSTAll } from "../../src/internal/cstParser.ts"
 import * as Lexer from "../../src/internal/lexer.ts"
 
 describe("CST explicit mapping indentation regressions", () => {
-  it.effect("a repeated same-indent scope marker is consumed without nesting", () =>
-    Effect.sync(() => {
+  it.effect(
+    "a repeated same-indent scope marker is consumed without nesting",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const source = "a: 1\nb: 2\n"
       const tokens = Lexer.lexAll(source)
       const marker = A.findFirst(tokens, (token) => token.kind === "block-map-start")
-      if (marker._tag === "None") throw new Error("Missing mapping scope marker")
       const bIndex = A.findFirstIndex(tokens, (token) => token.value === "b")
-      if (bIndex._tag === "None") throw new Error("Missing second key")
-      const lexer = vi
-        .spyOn(Lexer, "lexAll")
-        .mockReturnValue([
-          ...A.take(tokens, bIndex.value),
-          { ...marker.value, offset: 5, line: 1 },
-          ...A.drop(tokens, bIndex.value)
-        ])
-      try {
-        const document = A.getUnsafe(parseCSTAll(source), 0)
-        const maps = A.filter(document.children ?? [], (node) => node.type === "block-map")
-        assert.strictEqual(maps.length, 1)
-        assert.deepStrictEqual(
-          A.filter(A.getUnsafe(maps, 0).children ?? [], (node) => node.type === "block-map"),
-          []
-        )
-        assert.include(A.getUnsafe(maps, 0).source, "b: 2")
-      } finally {
-        lexer.mockRestore()
-      }
+      const markerToken = O.getOrThrow(marker)
+      const second = O.getOrThrow(bIndex)
+      yield* Effect.acquireUseRelease(
+        Effect.sync(() =>
+          vi
+            .spyOn(Lexer, "lexAll")
+            .mockReturnValue([
+              ...A.take(tokens, second),
+              { ...markerToken, offset: 5, line: 1 },
+              ...A.drop(tokens, second)
+            ])
+        ),
+        () =>
+          Effect.sync(() => {
+            const document = A.getUnsafe(parseCSTAll(source), 0)
+            const maps = A.filter(document.children ?? [], (node) => node.type === "block-map")
+            assert.strictEqual(maps.length, 1)
+            assert.deepStrictEqual(
+              A.filter(A.getUnsafe(maps, 0).children ?? [], (node) => node.type === "block-map"),
+              []
+            )
+            assert.include(A.getUnsafe(maps, 0).source, "b: 2")
+          }),
+        (lexer) => Effect.sync(() => lexer.mockRestore())
+      )
     })
   )
 

@@ -23,6 +23,8 @@ import * as Order from "effect/Order"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { defect } from "@beep/utils/Defect"
+
 import { $I } from "./internal/identity.ts"
 
 class YamlEditFailure extends S.TaggedError<YamlEditFailure, { readonly brand: unique symbol }>(
@@ -170,9 +172,11 @@ export class YamlEdit extends S.Opaque<YamlEdit, { readonly brand: unique symbol
     const sorted = A.sort(edits, Order.flip(Order.mapInput(Order.Number, (edit: YamlEdit) => edit.offset)))
     for (const [upper, lower] of A.zip(sorted, A.drop(sorted, 1))) {
       if (lower.offset + lower.length > upper.offset) {
-        throw YamlEditFailure.make({
-          message: `YamlEdit.applyAll received overlapping edits at offsets ${lower.offset} and ${upper.offset} — overlapping edits are a programmer error`
-        })
+        return defect(
+          YamlEditFailure.make({
+            message: `YamlEdit.applyAll received overlapping edits at offsets ${lower.offset} and ${upper.offset} — overlapping edits are a programmer error`
+          })
+        )
       }
     }
     let result = text

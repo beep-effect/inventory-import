@@ -4,7 +4,9 @@
  * @packageDocumentation
  */
 
+import { identity } from "effect/Function"
 import * as HashSet from "effect/HashSet"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
@@ -292,3 +294,21 @@ export const FATAL_CODES: HashSet.HashSet<YamlErrorCode> = HashSet.fromIterable(
 export function isFatalCode(code: YamlErrorCode): boolean {
   return HashSet.has(FATAL_CODES, code)
 }
+
+/**
+ * Throws a value the engine does not own back out unchanged: a defect that is not one of the engine's own failures is
+ * a genuine bug, so a public entry point lets it escape as it was thrown instead of typing it.
+ *
+ * **Example** (Let a foreign defect escape unchanged)
+ *
+ * ```ts
+ * import * as Result from "effect/Result"
+ * import { rethrowForeign } from "./diagnostics.ts"
+ *
+ * const result = Result.try({ try: () => rethrowForeign("boom"), catch: (thrown) => thrown })
+ * Result.isFailure(result) && result.failure // => "boom"
+ * ```
+ *
+ * @category constructors
+ */
+export const rethrowForeign = (thrown: unknown): never => Result.getOrThrowWith(Result.fail(thrown), identity)

@@ -313,11 +313,11 @@ const isClosersOnly: {
  * ```ts
  * import { composeFlowMap, composeFlowSeq } from "./flow.ts"
  * import { parseCSTAll } from "../cstParser.ts"
+ * import * as O from "effect/Option"
  * import { createState } from "./state.ts"
  *
  * const text = "{answer: 42}"
- * const cst = parseCSTAll(text)[0]?.children?.find(child => child.type === "flow-map")
- * if (cst === undefined) throw new Error("Expected a flow collection")
+ * const cst = O.getOrThrow(O.fromUndefinedOr(parseCSTAll(text)[0]?.children?.find(child => child.type === "flow-map")))
  * const state = createState(text, { composeFlowMap, composeFlowSeq })
  * const collection = composeFlowMap(cst, state)
  * console.log(collection.items.length) // 1
@@ -334,11 +334,9 @@ export const composeFlowMap: {
     if (!enterNesting(state, cst)) {
       return YamlMap.make({ items: [], style: "flow", offset: cst.offset, length: cst.length })
     }
-    try {
-      return composeFlowMapInner(cst, state, meta, parentBlockColumn)
-    } finally {
-      exitNesting(state)
-    }
+    const parsed = composeFlowMapInner(cst, state, meta, parentBlockColumn)
+    exitNesting(state)
+    return parsed
   }
 )
 
@@ -602,11 +600,11 @@ const FLATTEN_HANDLERS: Partial<Record<CstNodeType, FlattenHandler>> = {
  * ```ts
  * import { composeFlowMap, composeFlowSeq, flattenFlowChildren } from "./flow.ts"
  * import { parseCSTAll } from "../cstParser.ts"
+ * import * as O from "effect/Option"
  * import { createState } from "./state.ts"
  *
  * const text = "{answer: 42}"
- * const cst = parseCSTAll(text)[0]?.children?.find(child => child.type === "flow-map")
- * if (cst === undefined) throw new Error("Expected a flow mapping")
+ * const cst = O.getOrThrow(O.fromUndefinedOr(parseCSTAll(text)[0]?.children?.find(child => child.type === "flow-map")))
  * const state = createState(text, { composeFlowMap, composeFlowSeq })
  * const items = flattenFlowChildren(cst.children ?? [], state)
  * console.log(items.map(item => item.kind).join(",")) // node,value-sep,node
@@ -643,11 +641,11 @@ export const flattenFlowChildren: {
  * ```ts
  * import { composeFlowMap, composeFlowSeq } from "./flow.ts"
  * import { parseCSTAll } from "../cstParser.ts"
+ * import * as O from "effect/Option"
  * import { createState } from "./state.ts"
  *
  * const text = "[1, 2]"
- * const cst = parseCSTAll(text)[0]?.children?.find(child => child.type === "flow-seq")
- * if (cst === undefined) throw new Error("Expected a flow collection")
+ * const cst = O.getOrThrow(O.fromUndefinedOr(parseCSTAll(text)[0]?.children?.find(child => child.type === "flow-seq")))
  * const state = createState(text, { composeFlowMap, composeFlowSeq })
  * const collection = composeFlowSeq(cst, state)
  * console.log(collection.items.length) // 2
@@ -664,11 +662,9 @@ export const composeFlowSeq: {
     if (!enterNesting(state, cst)) {
       return YamlSeq.make({ items: [], style: "flow", offset: cst.offset, length: cst.length })
     }
-    try {
-      return composeFlowSeqInner(cst, state, meta, parentBlockColumn)
-    } finally {
-      exitNesting(state)
-    }
+    const parsed = composeFlowSeqInner(cst, state, meta, parentBlockColumn)
+    exitNesting(state)
+    return parsed
   }
 )
 

@@ -188,9 +188,9 @@ export function loadAllTestCases(): TestCase[] {
     A.filter(R.toEntries(caseFilesWithoutSymlinkIndexes), ([path]) => Str.endsWith("/in.yaml")(path)),
     ([path, text]) => loadCase(Str.slice(SUITE_PREFIX.length, -"/in.yaml".length)(path), text)
   )
-  if (A.isReadonlyArrayEmpty(cases)) {
-    throw new Error(`yaml-test-suite not found under ${SUITE_PREFIX}.`)
-  }
+  const found = O.getOrThrowWith(O.liftPredicate(cases, A.isReadonlyArrayNonEmpty), () =>
+    Error(`yaml-test-suite not found under ${SUITE_PREFIX}.`)
+  )
 
-  return cases.sort((a, b) => Str.localeCompare(b.id)(a.id))
+  return found.sort((a, b) => Str.localeCompare(b.id)(a.id))
 }

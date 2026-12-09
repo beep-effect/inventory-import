@@ -16,6 +16,7 @@ import { YamlDiagnostic } from "@beep/yaml/YamlDiagnostic"
 import { YamlDocument } from "@beep/yaml/YamlDocument"
 import * as Node from "@beep/yaml/YamlNode"
 
+import { rethrowForeign } from "../src/internal/diagnostics.ts"
 import { fcRuns } from "./support/fcRuns.ts"
 
 const circular: Array<unknown> = []
@@ -142,7 +143,7 @@ describe("facade uncovered contracts", () => {
       const defect = YamlStringifyError.make({ diagnostics: [], value: "getter" })
       const value = {
         get key(): unknown {
-          throw defect
+          return rethrowForeign(defect)
         }
       }
       assert.throws(() => Yaml.stringifyResult(value), defect)
@@ -161,19 +162,20 @@ describe("facade uncovered contracts", () => {
       )
     })
   )
-  it.effect("unexpected evaluator defects are preserved by single, stream and equality boundaries", () =>
-    Effect.sync(() => {
+  it.effect(
+    "unexpected evaluator defects are preserved by single, stream and equality boundaries",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const defect = YamlParseError.make({ diagnostics: [], input: "evaluator" })
-      const evaluator = vi.spyOn(Node, "nodeToJsValue").mockImplementation(() => {
-        throw defect
-      })
-      try {
-        assert.throws(() => Yaml.parseResult("a: 1"), defect)
-        assert.throws(() => Yaml.parseAllResult("a: 1"), defect)
-        assert.throws(() => Yaml.equalsValue("a: 1", {}), defect)
-      } finally {
-        evaluator.mockRestore()
-      }
+      yield* Effect.acquireUseRelease(
+        Effect.sync(() => vi.spyOn(Node, "nodeToJsValueResult").mockImplementation(() => rethrowForeign(defect))),
+        () =>
+          Effect.sync(() => {
+            assert.throws(() => Yaml.parseResult("a: 1"), defect)
+            assert.throws(() => Yaml.parseAllResult("a: 1"), defect)
+            assert.throws(() => Yaml.equalsValue("a: 1", {}), defect)
+          }),
+        (evaluator) => Effect.sync(() => evaluator.mockRestore())
+      )
     })
   )
 })
