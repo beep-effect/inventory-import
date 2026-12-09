@@ -16,6 +16,7 @@
     "./Email": "./src/Email.ts",
     "./LiteralKit": "./src/LiteralKit/index.ts",
     "./LocalDate": "./src/LocalDate/index.ts",
+    "./OpenApiDocument": "./test/support/openApiDocument.ts",
     "./SchemaUtils": "./src/SchemaUtils/index.ts",
     "./SchemaUtils/collectAnnotationsAt": "./src/SchemaUtils/collectAnnotationsAt.ts",
     "./SchemaUtils/defectDiagnostics": "./src/SchemaUtils/defectDiagnostics.ts",
