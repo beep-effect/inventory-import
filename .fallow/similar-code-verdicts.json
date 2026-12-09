@@ -13175,7 +13175,7 @@
       "behaviorally_equivalent": false,
       "refactor_safe": false,
       "outcome": "related-but-distinct",
-      "rationale": "sourceAndConfidence (ProposalSource.rules.ts) writes the Why card tag 'source \u00b7 confidence'; sourceLead writes the Why sentence's lead with special cases (a Rule only names low confidence, a Person reads 'You')."
+      "rationale": "sourceAndConfidence (ProposalSource.rules.ts) writes the Why card tag 'source · confidence'; sourceLead writes the Why sentence's lead with special cases (a Rule only names low confidence, a Person reads 'You')."
     },
     {
       "candidate_id": "similar-code:candidate:v1:e8cf0d0fa58b99a7c5cd6e059be42498f8889f354345504bc869810de999ca0c",
@@ -14418,6 +14418,15 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "DataTableFacetedFilter is the toolbar's faceted filter; SelectFilterValue is a filter row's value picker. Different controls."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:f91d435330372cda97919b6152e09a928872903252d9fed900e5074a8d4883ac",
+      "review_key": "similar-code:review:v1:df072159b1797a35b4b5342abcc781dc5476be13895b3f06c92463b75b8d3c17",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Two Better Auth tables of authColumns.ts: teamFields declares team's name, memberCount and a required createdAt; organizationRoleFields declares organizationRole's role, permission and base, with createdAt given by the caller so each database writes its own default. Only id, organizationId and updatedAt are shared, and those are already the shared column kinds."
     }
   ]
 }
