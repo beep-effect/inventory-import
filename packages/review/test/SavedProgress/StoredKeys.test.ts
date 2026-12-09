@@ -8,7 +8,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import { assertDefined } from "@effect/vitest/utils"
+import { assertDefined, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as ByteSize from "effect/ByteSize"
 import * as DateTime from "effect/DateTime"
@@ -19,6 +19,7 @@ import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import * as TestSchema from "effect/testing/TestSchema"
@@ -333,18 +334,17 @@ describe("the localStorage key of saved progress", () => {
     )
   })
 
-  it.effect("is where a write lands, as the stored text", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const { page, settle } = testPages()
-        yield* fresh
-        const here = yield* page
-        here.set(progressOf(O.some(dana)), O.some(full))
-        yield* settle
-        expect(browser.items).toEqual({ "progress:v1:org_prairie:mem_dana:import": fullText })
-        expect((yield* page).get(progressOf(O.some(dana)))).toEqual(O.some(full))
-      })
-    )
+  it.effect(
+    "is where a write lands, as the stored text",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const { page, settle } = testPages()
+      yield* fresh
+      const here = yield* page
+      here.set(progressOf(O.some(dana)), O.some(full))
+      yield* settle
+      expect(browser.items).toEqual({ "progress:v1:org_prairie:mem_dana:import": fullText })
+      expect((yield* page).get(progressOf(O.some(dana)))).toEqual(O.some(full))
+    }, Effect.scoped)
   )
 })
 
@@ -371,21 +371,20 @@ describe("the stored text of saved progress", () => {
     ["version 2", Str.replace('"version":1', '"version":2')(fullText)],
     ["text that is not JSON", "not json"]
   ] as const)
-    it.effect(`reads ${name} as none, and the next write replaces it`, () =>
-      Effect.scoped(
-        Effect.gen(function* () {
-          const { page, settle } = testPages()
-          yield* fresh
-          browser.items["progress:v1:org_prairie:mem_dana:import"] = stale
-          const here = yield* page
-          expect(here.get(progressOf(O.some(dana)))).toEqual(O.none())
-          yield* settle
-          expect(browser.items).toEqual({ "progress:v1:org_prairie:mem_dana:import": stale })
-          here.set(progressOf(O.some(dana)), O.some(first))
-          yield* settle
-          expect(browser.items).toEqual({ "progress:v1:org_prairie:mem_dana:import": firstText })
-        })
-      )
+    it.effect(
+      `reads ${name} as none, and the next write replaces it`,
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+        const { page, settle } = testPages()
+        yield* fresh
+        browser.items["progress:v1:org_prairie:mem_dana:import"] = stale
+        const here = yield* page
+        expect(here.get(progressOf(O.some(dana)))).toEqual(O.none())
+        yield* settle
+        expect(browser.items).toEqual({ "progress:v1:org_prairie:mem_dana:import": stale })
+        here.set(progressOf(O.some(dana)), O.some(first))
+        yield* settle
+        expect(browser.items).toEqual({ "progress:v1:org_prairie:mem_dana:import": firstText })
+      }, Effect.scoped)
     )
 })
 
@@ -488,49 +487,45 @@ describe("the chosen file kept in IndexedDB", () => {
 })
 
 describe("a value kept by another screen", () => {
-  it.effect("is under the key its caller gives, as is, and none is no entry", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const { page, settle } = testPages()
-        yield* fresh
-        const waiting = kept({
-          key: "progress:v1:org_prairie:mem_dana:items",
-          schema: S.OptionFromNullOr(S.String),
-          defaultValue: () => O.none<string>()
-        })
-        const here = yield* page
-        here.set(waiting, O.some("row-2"))
-        yield* settle
-        expect(browser.items).toEqual({ "progress:v1:org_prairie:mem_dana:items": '"row-2"' })
-        here.set(waiting, O.none())
-        yield* settle
-        expect(browser.items).toEqual({})
+  it.effect(
+    "is under the key its caller gives, as is, and none is no entry",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const { page, settle } = testPages()
+      yield* fresh
+      const waiting = kept({
+        key: "progress:v1:org_prairie:mem_dana:items",
+        schema: S.OptionFromNullOr(S.String),
+        defaultValue: () => O.none<string>()
       })
-    )
+      const here = yield* page
+      here.set(waiting, O.some("row-2"))
+      yield* settle
+      expect(browser.items).toEqual({ "progress:v1:org_prairie:mem_dana:items": '"row-2"' })
+      here.set(waiting, O.none())
+      yield* settle
+      expect(browser.items).toEqual({})
+    }, Effect.scoped)
   )
 })
 
 describe("the row height kept in this browser", () => {
   it.effect(
     "is under review-density, as a JSON string of Compact or Comfortable, and reads the lower-case words kept before",
-    () =>
-      Effect.scoped(
-        Effect.gen(function* () {
-          const { page, settle } = testPages()
-          yield* fresh
-          const here = yield* page
-          here.set(density, "Comfortable")
-          yield* settle
-          expect(browser.items).toEqual({ "review-density": '"Comfortable"' })
-          here.set(density, "Compact")
-          yield* settle
-          expect(browser.items).toEqual({ "review-density": '"Compact"' })
-          browser.items["review-density"] = '"comfortable"'
-          expect((yield* page).get(density)).toBe("Comfortable")
-          browser.items["review-density"] = '"Comfortable"'
-          expect((yield* page).get(density)).toBe("Comfortable")
-        })
-      )
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const { page, settle } = testPages()
+      yield* fresh
+      const here = yield* page
+      here.set(density, "Comfortable")
+      yield* settle
+      expect(browser.items).toEqual({ "review-density": '"Comfortable"' })
+      here.set(density, "Compact")
+      yield* settle
+      expect(browser.items).toEqual({ "review-density": '"Compact"' })
+      browser.items["review-density"] = '"comfortable"'
+      expect((yield* page).get(density)).toBe("Comfortable")
+      browser.items["review-density"] = '"Comfortable"'
+      expect((yield* page).get(density)).toBe("Comfortable")
+    }, Effect.scoped)
   )
 
   it.effect(
@@ -540,7 +535,7 @@ describe("the row height kept in this browser", () => {
       yield* words.decoding().succeedEffect("Compact")
       yield* words.decoding().succeedEffect("Comfortable")
       const refused = yield* Effect.flip(Density.decodeUnknownEffect("tall"))
-      expect(S.isSchemaError(refused)).toBe(true)
+      assertTrue(S.isSchemaError(refused))
     })
   )
 
@@ -550,16 +545,15 @@ describe("the row height kept in this browser", () => {
     ["a number", "42"],
     ["text that is not JSON", "not json"]
   ] as const)
-    it.effect(`reads ${name} as Compact and leaves it as it is`, () =>
-      Effect.scoped(
-        Effect.gen(function* () {
-          const { page, settle } = testPages()
-          yield* fresh
-          browser.items["review-density"] = stale
-          expect((yield* page).get(density)).toBe("Compact")
-          yield* settle
-          expect(browser.items).toEqual({ "review-density": stale })
-        })
-      )
+    it.effect(
+      `reads ${name} as Compact and leaves it as it is`,
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+        const { page, settle } = testPages()
+        yield* fresh
+        browser.items["review-density"] = stale
+        expect((yield* page).get(density)).toBe("Compact")
+        yield* settle
+        expect(browser.items).toEqual({ "review-density": stale })
+      }, Effect.scoped)
     )
 })

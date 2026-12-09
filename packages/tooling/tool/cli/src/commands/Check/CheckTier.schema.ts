@@ -31,12 +31,13 @@ export const CheckTier = LiteralKit(["loop", "ci", "full"]).pipe(
      * @example CheckTier.tierTasks("ci") // ["check", "lint", "test", "build"]
      */
     tierTasks: schema.match({
-      loop: (): ReadonlyArray<string> => ["check", "lint", "test", "prove"],
+      loop: (): ReadonlyArray<string> => ["check", "lint", "test", "test:second", "prove"],
       ci: (): ReadonlyArray<string> => ["check", "lint", "test", "build"],
       full: (): ReadonlyArray<string> => [
         "check",
         "lint",
         "test",
+        "test:second",
         "prove",
         "verify",
         "fold",
@@ -88,7 +89,7 @@ export const RootRun = LiteralKit(["tests", "lint", "build"]).pipe(
      * @category getters
      */
     rootRunTasks: schema.match({
-      tests: (): ReadonlyArray<string> => ["test", "prove", "verify", "test:slow", "test:live"],
+      tests: (): ReadonlyArray<string> => ["test", "test:second", "prove", "verify", "test:slow", "test:live"],
       lint: (): ReadonlyArray<string> => ["lint", "@beep/repo-cli#cycles:check", "@beep/repo-cli#scratch-lint:check"],
       build: (): ReadonlyArray<string> => ["build"]
     })
