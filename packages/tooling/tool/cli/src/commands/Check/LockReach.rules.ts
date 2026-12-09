@@ -7,10 +7,12 @@
 
 import * as A from "effect/Array"
 import * as Equal from "effect/Equal"
+import { identity } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -150,25 +152,50 @@ const sideOf = (text: string): O.Option<{ readonly sections: Keyed; readonly sid
 export const lockReach = (options: {
   readonly before: O.Option<string>
   readonly after: O.Option<string>
-}): LockReach => {
-  const everything = (why: string) => LockReach.cases.Everything.make({ why })
-  if (O.isNone(options.before) || O.isNone(options.after))
-    return everything(`it is ${O.isNone(options.before) ? "new" : "gone"}, so no two sides can be compared`)
-  const before = sideOf(options.before.value)
-  const after = sideOf(options.after.value)
-  if (O.isNone(before) || O.isNone(after))
-    return everything(`its ${O.isNone(before) ? "base" : "new"} text does not read as a lockfile`)
-  const sections = A.filter(
-    changedKeys({ before: before.value.sections, after: after.value.sections }),
+}): LockReach => Result.match(compared(options), { onFailure: identity, onSuccess: reachOf })
+
+const everything = (why: string): LockReach => LockReach.cases.Everything.make({ why })
+
+/** Why the two sides cannot be compared: one is absent, or one does not read. */
+const unreadWhy = (options: { readonly before: O.Option<string>; readonly after: O.Option<string> }): string =>
+  O.isNone(options.before)
+    ? "it is new, so no two sides can be compared"
+    : O.isNone(options.after)
+      ? "it is gone, so no two sides can be compared"
+      : "a side of it does not read as a lockfile"
+
+/** The sections other than `workspaces` and `packages` that differ between two sides. */
+const rootSections = (sides: {
+  readonly before: { readonly sections: Keyed }
+  readonly after: { readonly sections: Keyed }
+}): ReadonlyArray<string> =>
+  A.filter(
+    changedKeys({ before: sides.before.sections, after: sides.after.sections }),
     (key) => key !== "workspaces" && key !== "packages"
   )
-  if (A.isReadonlyArrayNonEmpty(sections))
-    return everything(`its ${A.join(sections, ", ")} changed, which the root manifest writes for every workspace`)
-  const sides = [before.value.side, after.value.side]
-  const ownChanged = changedKeys({ before: before.value.side.workspaces, after: after.value.side.workspaces })
-  const changed = HashSet.fromIterable(
-    changedKeys({ before: before.value.side.packages, after: after.value.side.packages })
-  )
+
+/** Both sides of the lock, when both read and only `workspaces` and `packages` differ; why not, otherwise. */
+const compared = (options: {
+  readonly before: O.Option<string>
+  readonly after: O.Option<string>
+}): Result.Result<ReadonlyArray<Side>, LockReach> =>
+  O.match(O.all({ before: O.flatMap(options.before, sideOf), after: O.flatMap(options.after, sideOf) }), {
+    onNone: () => Result.fail(everything(unreadWhy(options))),
+    onSome: (sides) => {
+      const sections = rootSections(sides)
+      return A.isReadonlyArrayNonEmpty(sections)
+        ? Result.fail(
+            everything(`its ${A.join(sections, ", ")} changed, which the root manifest writes for every workspace`)
+          )
+        : Result.succeed([sides.before.side, sides.after.side])
+    }
+  })
+
+/** The workspaces a change between two readable sides reaches, by the names their entries give on either side. */
+const reachOf = (sides: ReadonlyArray<Side>): LockReach => {
+  const [before = noSide, after = noSide] = sides
+  const ownChanged = changedKeys({ before: before.workspaces, after: after.workspaces })
+  const changed = HashSet.fromIterable(changedKeys({ before: before.packages, after: after.packages }))
   const folders = A.dedupe(A.flatMap(sides, (side) => R.keys(side.workspaces)))
   const reached = A.dedupe([
     ...ownChanged,
@@ -179,7 +206,14 @@ export const lockReach = (options: {
     folder,
     names: A.dedupe(A.flatMap(sides, (side) => R.get(side.workspaces, folder).pipe(O.flatMap(nameIn), O.toArray)))
   }))
-  const unnamed = A.findFirst(named, ({ names }) => !A.isReadonlyArrayNonEmpty(names))
-  if (O.isSome(unnamed)) return everything(`it reaches ${unnamed.value.folder}, whose entry names no package`)
-  return LockReach.cases.Workspaces.make({ names: A.dedupe(A.flatMap(named, ({ names }) => names)) })
+  return O.match(
+    A.findFirst(named, ({ names }) => !A.isReadonlyArrayNonEmpty(names)),
+    {
+      onSome: ({ folder }) => everything(`it reaches ${folder}, whose entry names no package`),
+      onNone: () => LockReach.cases.Workspaces.make({ names: A.dedupe(A.flatMap(named, ({ names }) => names)) })
+    }
+  )
 }
+
+/** A side with nothing in it. */
+const noSide: Side = { workspaces: {}, packages: {} }

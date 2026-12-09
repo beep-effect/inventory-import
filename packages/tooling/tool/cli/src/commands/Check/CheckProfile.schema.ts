@@ -967,18 +967,25 @@ export const jobs: Readonly<Record<ProfileJob, JobRule>> = {
  *
  * @category models
  */
+/** A change as the profile reads it: the fields a job's input and a change read once share. */
+const changeFields = {
+  base: S.NonEmptyString.pipe(S.annotateKey({ description: "The commit the change is compared with" })),
+  packages: S.Array(ProfilePackage).pipe(
+    S.annotateKey({ description: "Every workspace of the change and of the base, as one graph" })
+  ),
+  taskReads: S.Array(TaskRead).pipe(
+    S.annotateKey({ description: "Every input a task reads from outside its workspace" })
+  ),
+  changedFiles: S.Array(S.String).pipe(
+    S.annotateKey({ description: "Paths changed since the base, from the repository's root" })
+  ),
+  lock: lockField
+}
+
 export class ProfileInput extends S.Opaque<ProfileInput, { readonly brand: unique symbol }>()(
   S.Struct({
     job: ProfileJob.pipe(S.annotateKey({ description: "The job that asks" })),
-    base: S.NonEmptyString.pipe(S.annotateKey({ description: "The commit the change is compared with" })),
-    packages: S.Array(ProfilePackage).pipe(S.annotateKey({ description: "Every workspace" })),
-    taskReads: S.Array(TaskRead).pipe(
-      S.annotateKey({ description: "Every input a task reads from outside its workspace" })
-    ),
-    changedFiles: S.Array(S.String).pipe(
-      S.annotateKey({ description: "Paths changed since the base, from the repository's root" })
-    ),
-    lock: lockField
+    ...changeFields
   }).pipe($I.annotate("ProfileInput", { description: "A change and the job that asks about it" }))
 ) {}
 
@@ -1122,6 +1129,25 @@ const lockfileRuns = (input: ProfileInput): O.Option<string> => {
   })
 }
 
+/**
+ * The first changed path on the always-run list, or else the lockfile when what it reaches cannot be told, with why
+ * that runs every job.
+ */
+const runsEverything = (input: ProfileInput): O.Option<{ readonly rule: ChangeKind.Rules; readonly why: string }> =>
+  O.orElse(
+    A.findFirst(input.changedFiles, (path) =>
+      O.map(alwaysRunMatch(path), (entry) => ({
+        rule: ChangeKind.cases.Rules.make({ file: path, entry: AlwaysRunPath.alwaysRunLabel(entry), kind: entry.kind }),
+        why: alwaysRunWhy(entry)
+      }))
+    ),
+    () =>
+      O.map(lockfileRuns(input), (why) => ({
+        rule: ChangeKind.cases.Rules.make({ file: lockfile, entry: lockfile, kind: "Install" }),
+        why
+      }))
+  )
+
 /** "1 changed file", "2 changed files". */
 const changed = (count: number): string => `${count} changed file${count === 1 ? "" : "s"}`
 
@@ -1147,23 +1173,11 @@ export const changeProfile = (input: ProfileInput): ChangeProfile => {
       true,
       `runs: no file changed ${since}, which cannot be told from a change that was not read.`
     )
-  const listed = A.findFirst(input.changedFiles, (path) => O.map(alwaysRunMatch(path), (entry) => ({ path, entry })))
+  const listed = runsEverything(input)
   if (O.isSome(listed)) {
-    const { path, entry } = listed.value
-    const label = AlwaysRunPath.alwaysRunLabel(entry)
-    return answer(
-      ChangeKind.cases.Rules.make({ file: path, entry: label, kind: entry.kind }),
-      true,
-      `runs: ${path} changed ${since}, and ${alwaysRunWhy(entry)}.`
-    )
+    const { rule, why } = listed.value
+    return answer(rule, true, `runs: ${rule.file} changed ${since}, and ${why}.`)
   }
-  const lockSaid = lockfileRuns(input)
-  if (O.isSome(lockSaid))
-    return answer(
-      ChangeKind.cases.Rules.make({ file: lockfile, entry: lockfile, kind: "Install" }),
-      true,
-      `runs: ${lockfile} changed ${since}, and ${lockSaid.value}.`
-    )
   const placed = A.map(input.changedFiles, place(input))
   const unknown = A.findFirst(placed, Placed.guards.Unknown)
   if (O.isSome(unknown))
@@ -1266,19 +1280,7 @@ export const skipsWork = (profile: ChangeProfile): boolean =>
  * @category models
  */
 export const ChangeRead = S.TaggedUnion({
-  Read: {
-    base: S.NonEmptyString.pipe(S.annotateKey({ description: "The commit the change is compared with" })),
-    packages: S.Array(ProfilePackage).pipe(
-      S.annotateKey({ description: "Every workspace of the change and of the base, as one graph" })
-    ),
-    taskReads: S.Array(TaskRead).pipe(
-      S.annotateKey({ description: "Every input a task reads from outside its workspace" })
-    ),
-    changedFiles: S.Array(S.String).pipe(
-      S.annotateKey({ description: "Paths changed since the base, from the repository's root" })
-    ),
-    lock: lockField
-  },
+  Read: changeFields,
   Unread: {
     why: S.NonEmptyString.pipe(S.annotateKey({ description: "What could not be read, in words" }))
   }
