@@ -16,6 +16,7 @@ import { $I } from "./internal/identity.ts"
  *
  * @category models
  */
+// literal-case: Chrome DevTools Protocol target types, compared as Chrome writes them
 export const WorkerTargetType = LiteralKit(["worker", "shared_worker", "service_worker"]).pipe(
   $I.annotate("WorkerTargetType", { description: "A target whose script runs in a worker's global scope" })
 )
@@ -34,6 +35,7 @@ export declare namespace WorkerTargetType {
  *
  * @category models
  */
+// literal-case: Chrome DevTools Protocol target types, compared as Chrome writes them
 export const DocumentTargetType = LiteralKit(["page", "iframe"]).pipe(
   $I.annotate("DocumentTargetType", { description: "A target that loads a document of a page or a frame" })
 )

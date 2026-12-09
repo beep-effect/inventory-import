@@ -272,7 +272,13 @@ const refuseEveryRealm = Effect.fnUntraced(function* ({
       { discard: true, concurrency: 1 }
     )
     yield* Effect.tryPromise({ try: () => session.send("Runtime.disable"), catch: () => refused })
-  }).pipe(Effect.ensuring(Effect.promise(() => session.detach().catch(() => undefined))))
+  }).pipe(
+    Effect.ensuring(
+      Effect.tryPromise({ try: () => session.detach(), catch: () => "The session did not detach" }).pipe(
+        Effect.ignore({ log: "Debug", message: "The browser session was already detached" })
+      )
+    )
+  )
 })
 
 /**
@@ -298,7 +304,13 @@ export const nameLaunchedOffline = Effect.fn("Map.nameLaunchedOffline")(function
   const { targetInfos } = yield* Effect.tryPromise({
     try: () => session.send("Target.getTargets"),
     catch: () => "Could not list the owned browser's pages."
-  }).pipe(Effect.ensuring(Effect.promise(() => session.detach().catch(() => undefined))))
+  }).pipe(
+    Effect.ensuring(
+      Effect.tryPromise({ try: () => session.detach(), catch: () => "The session did not detach" }).pipe(
+        Effect.ignore({ log: "Debug", message: "The browser session was already detached" })
+      )
+    )
+  )
   const blank = A.filter(targetInfos, (target) => isPage(target.type) && target.url === "about:blank")
   const pages = context.pages()
   if (

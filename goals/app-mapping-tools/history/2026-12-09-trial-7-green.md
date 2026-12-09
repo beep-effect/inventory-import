@@ -35,6 +35,17 @@ Review read: the eighth review, commit `22e24915e` on the branch `app-mapping-to
    non-null assertion, and its `inPage` takes one object. Comments no longer say who chose or name pull request
    numbers.
 
+5. **Main's newer laws on the package's lines.** A second `check:changed` reached laws the first did not:
+   literal case, tags, throw, try, schema operations, swallows and narrowing by hand. Names that Chrome, Playwright or
+   JavaScript define (target types, the spec check's allowed names) keep their spelling with a `literal-case:` note.
+   A tag is read through each union's `match` and `guards`. The RPC frames the tests send are written as the exact
+   JSON text they encoded to, so every byte sent is unchanged. The guard's synchronous refusals are written as
+   `Result.getOrThrow` of a failure, and its launch flag as `Result.try`. Both throw what the statements threw. Codecs
+   carry their own decode and encode, and the closes and detaches that may fail log at Warn or Debug. Each of these
+   laws was then run alone and names no line of the package: tags, throw, try, schema operations, literal case,
+   identity, imports, sort imports, type imports. The full `check:changed` run stopped at its 25-minute limit, with
+   9.8 GiB in use.
+
 ## What did not run
 
 - **The slow tests.** This machine has no runnable Chrome. The attack, sign-in, browser and driver-endpoint tests did
@@ -49,6 +60,9 @@ Review read: the eighth review, commit `22e24915e` on the branch `app-mapping-to
   the package's `./playwright` export, or add a kind to the registry. Both are design choices, handed back.
 - **`map capture` under `PWDEBUG`.** Review 8 also found that the inspector can open from the process environment
   when `PWDEBUG` is set during a capture. That is not fixed here.
+- **Three real waits in the slow tests**: `SignInBrowser.slow.test.ts` (two) and the `WallClock` fixture. They wait
+  on a real Chrome, so a test clock cannot stand in. The waits law has an exception list, which only the owner fills.
+  Handed back.
 - **Main's own law failures** outside the package. `check:changed` reports them in cycles, identity, imports,
   internals, native arrays, opaque structs, props types, provenance, defaults, dual, empty checks, literal aliases,
   component names and block files, all in files this branch does not touch. They were left as they are.

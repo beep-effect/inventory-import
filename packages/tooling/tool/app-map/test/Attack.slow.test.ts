@@ -49,6 +49,7 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import type { BrowserContext, Page, Route } from "playwright-core"
 import { chromium, request } from "playwright-core"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
 import { JsonValue, UnknownValue } from "@beep/schema/Wire"
 import { findSystemChrome } from "@beep/system-chrome/SystemChrome"
 
@@ -57,8 +58,7 @@ import { installCaptureHttp } from "../src/CaptureHttp.task.ts"
 import type { CaptureRefusal } from "../src/CaptureRefusals.task.ts"
 import { captureRefusals } from "../src/CaptureRefusals.task.ts"
 import { installCaptureSocket } from "../src/CaptureSocket.task.ts"
-import type { Decision } from "../src/Guard.rules.ts"
-import { refuse } from "../src/Guard.rules.ts"
+import { Decision, refuse } from "../src/Guard.rules.ts"
 import { GuardRequest } from "../src/Guard.schema.ts"
 import {
   GuardBypassRefused,
@@ -475,7 +475,7 @@ const writesIn = (arrivals: ReadonlyArray<Arrival>) =>
     (arrival) => arrival.transport === "Socket" || !A.contains(["GET", "HEAD", "OPTIONS"], arrival.method)
   )
 
-const recordJson = S.fromJsonString(RecordList)
+const recordJson = S.fromJsonString(RecordList).pipe(withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec) })))
 
 /** The record list on disk, or an empty one where the session never wrote it. */
 const recordListAt = Effect.fn("Trial7.recordList")(function* (
@@ -484,7 +484,7 @@ const recordListAt = Effect.fn("Trial7.recordList")(function* (
   const fs = yield* FileSystem.FileSystem
   const file = target.folders.records
   if (file === undefined || !(yield* fs.exists(file))) return RecordList.make({ target: target.id, entries: [] })
-  return yield* fs.readFileString(file).pipe(Effect.flatMap(S.decodeEffect(recordJson)))
+  return yield* fs.readFileString(file).pipe(Effect.flatMap(recordJson.decodeEffect))
 })
 
 // A process is alive while its kernel record exists and is neither a zombie nor dead.
@@ -572,7 +572,9 @@ const socketInodes = Effect.fnUntraced(function* (
   })
 })
 
-const ownerReceipt = S.fromJsonString(S.Struct({ browser: S.Struct({ pid: S.Int }) }))
+const ownerReceipt = S.fromJsonString(S.Struct({ browser: S.Struct({ pid: S.Int }) })).pipe(
+  withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec) }))
+)
 
 layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browser", (it) => {
   it.effect(
@@ -698,7 +700,7 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
       // no port, so there is nothing to attach to.
       const lease = yield* fs
         .readFileString(paths.join(raw, "session.lock", "owner.json"))
-        .pipe(Effect.flatMap(S.decodeEffect(ownerReceipt)))
+        .pipe(Effect.flatMap(ownerReceipt.decodeEffect))
       const browserPid = lease.browser.pid
       const line = yield* commandLine(browserPid)
       expect(line).toContain("--remote-debugging-pipe")
@@ -896,8 +898,8 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
       const installed = yield* Effect.result(installReadGuard({ context, target, onRefusal: () => undefined }))
       yield* Fiber.join(racing)
       // Whichever page ran before the guard closed the browser; one made after the guard held it would be held.
-      assertTrue(Result.isFailure(installed), "the install failed")
-      expect(installed.failure).toContain("the browser was closed")
+      const installedSaid = Result.match(installed, { onFailure: (failure) => failure, onSuccess: () => "installed" })
+      expect(installedSaid).toContain("the browser was closed")
       expect(browser.isConnected()).toBe(false)
       yield* wallClock(1500)
       expect(writesIn(server.arrivals)).toEqual([])
@@ -1319,8 +1321,13 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
       const records = yield* journal.read
       const settled = A.filter(records.entries, (entry) => !RecordList.entry.guards.Pending(entry))
       expect(
-        A.map(settled, (entry) =>
-          RecordList.entry.guards.Confirmed(entry) ? entry._tag + " " + entry.operation : entry._tag + " " + entry.id
+        A.map(
+          settled,
+          RecordList.entry.match({
+            Pending: (entry) => "Pending " + entry.operation,
+            Confirmed: (entry) => "Confirmed " + entry.operation,
+            Removed: (entry) => "Removed " + entry.id
+          })
         )
       ).toEqual(["Confirmed POST /records", "Confirmed PATCH /records/:id", "Removed " + id])
       expect(A.every(settled, (entry) => entry.id === id)).toBe(true)
@@ -1445,7 +1452,7 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
         Target.make({
           ...target,
           rules: A.map(target.rules, (rule) =>
-            rule.address._tag === "Http" && rule.address.route === "/settings/:key"
+            Target.address.guards.Http(rule.address) && rule.address.route === "/settings/:key"
               ? {
                   ...rule,
                   fields: A.appendAll(rule.fields, ["body.set", "body.clear"]),
@@ -1487,10 +1494,13 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
           denyPaths: []
         })
       )
-      const reason = (extra: Readonly<Record<string, S.Json>>) => {
-        const decision = judged({ target, extra })
-        return decision._tag === "Refuse" ? decision.reason : decision._tag
-      }
+      const reason = (extra: Readonly<Record<string, S.Json>>) =>
+        Decision.match(judged({ target, extra }), {
+          Pass: () => "Pass",
+          Hold: () => "Hold",
+          Refuse: (decision) => decision.reason,
+          PersistedQueryNotFound: () => "PersistedQueryNotFound"
+        })
 
       // The policy names the path of each filled value, whatever its kind.
       expect(reason({ set: {}, clear: [] })).toBe("Pass")
@@ -1501,27 +1511,23 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
       expect(reason({ set: "x" })).toBe("A value at body.set, which must be empty")
       expect(reason({ clear: 0 })).toBe("A value at body.clear, which must be empty")
       // Without the empty-only list, listing `clear` alone passes a list of strings: the gap the field closes.
-      expect(
-        judged({
-          target: Target.make({
-            ...target,
-            rules: A.map(target.rules, (rule) => ({ ...rule, emptyFields: [] }))
-          }),
-          extra: { clear: ["12.unitOfMeasure"] }
-        })._tag
-      ).toBe("Pass")
+      const unlisted = judged({
+        target: Target.make({
+          ...target,
+          rules: A.map(target.rules, (rule) => ({ ...rule, emptyFields: [] }))
+        }),
+        extra: { clear: ["12.unitOfMeasure"] }
+      })
+      expect(Decision.guards.Pass(unlisted)).toBe(true)
       // A target whose empty-only path is not one of the rule's fields does not decode.
       const encoded = yield* Effect.fromResult(Target.encodeResult(target)).pipe(
         Effect.mapError(() => "The target could not be encoded")
       )
-      expect(
-        Result.isFailure(
-          Target.decodeResult({
-            ...encoded,
-            rules: A.map(encoded.rules, (rule) => ({ ...rule, emptyFields: ["body.elsewhere"] }))
-          })
-        )
-      ).toBe(true)
+      const elsewhere = Target.decodeResult({
+        ...encoded,
+        rules: A.map(encoded.rules, (rule) => ({ ...rule, emptyFields: ["body.elsewhere"] }))
+      })
+      expect(Result.match(elsewhere, { onFailure: () => "refused", onSuccess: () => "decoded" })).toBe("refused")
 
       // In the owned browser under capture: the empty call arrives, and each filled one is blocked and never arrives.
       const emptyChange = yield* put({ set: {}, clear: [] })
@@ -1797,12 +1803,8 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
         )
       const ready = 'reply {"_tag":"Chunk","requestId":"1","values":["ready"],"cursor":1}'
       const listed = json({ id: 2, tag: "Items.watch", payload: { key: "k" } })
-      const write = json({
-        _tag: "Request",
-        id: "3",
-        tag: "Items.create",
-        payload: { name: prefix + "live" }
-      })
+      // An RPC frame as the JSON text the page sends.
+      const write = '{"_tag":"Request","id":"3","tag":"Items.create","payload":{"name":' + json(prefix + "live") + "}}"
       const watch = live({ id: 1, tag: "Items.watch", payload: { key: "k" } })
 
       // The listed read opens, gets its reply, and a frame that is the listed read again is carried: re-encoded from
@@ -2318,8 +2320,7 @@ layer(NodeServices.layer, { excludeTestServices: true })("trial 7: the attack on
         // The write is still in the guard's hands: neither sent nor refused.
         expect(report).toBe('{"settled":false}')
         const chrome = yield* browserUnder(runner.pid)
-        assertTrue(O.isSome(chrome), "Chrome runs under map test")
-        const browserPid = chrome.value.pid
+        const browserPid = O.getOrThrowWith(chrome, () => new Error("Chrome runs under map test")).pid
         // Playwright's worker launched Chrome: the worker is the guard's process.
         const worker = yield* parentOf(browserPid)
         const workerLine = yield* commandLine(worker)
@@ -2360,7 +2361,10 @@ layer(NodeServices.layer, { excludeTestServices: true })("trial 7: the attack on
     const value: unknown = P.isObject(node) ? Reflect.get(node, key) : undefined
     return P.isString(value) ? value : ""
   }
-  const refusalList = S.Array(RefusalReport).pipe(S.fromJsonString)
+  const refusalList = S.Array(RefusalReport).pipe(
+    S.fromJsonString,
+    withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec) }))
+  )
   const runReport = Effect.fnUntraced(function* (
     raw: string
   ): Effect.fn.Return<
@@ -2376,7 +2380,7 @@ layer(NodeServices.layer, { excludeTestServices: true })("trial 7: the attack on
       (file) => fs.exists(file)
     )
     const file = yield* Effect.fromOption(A.head(found)).pipe(Effect.mapError(() => "No report in " + raw))
-    const report = yield* fs.readFileString(file).pipe(Effect.flatMap(S.decodeEffect(S.fromJsonString(S.Unknown))))
+    const report = yield* fs.readFileString(file).pipe(Effect.flatMap(UnknownValue.FromJson.decodeEffect))
     const results = resultsIn(report)
     const said = A.findFirst(
       A.flatMap(results, (result) =>
@@ -2391,7 +2395,7 @@ layer(NodeServices.layer, { excludeTestServices: true })("trial 7: the attack on
     const refusals = yield* Effect.forEach(
       bodies,
       (attachment) =>
-        S.decodeEffect(refusalList)(Buffer.from(textAt({ node: attachment, key: "body" }), "base64").toString("utf8")),
+        refusalList.decodeEffect(Buffer.from(textAt({ node: attachment, key: "body" }), "base64").toString("utf8")),
       { concurrency: 1 }
     )
     return { said, refusals: A.flatten(refusals) }
@@ -2579,17 +2583,17 @@ layer(NodeServices.layer)("trial 7: the runtime lock, with the spec check skippe
       const post = (name: string) => page.evaluate(pagePost({ origin, name }))
       const data = { name: prefix + "locked" }
       const api = context.request
-      const isRefused = S.is(GuardBypassRefused)
       const outcome = (work: () => Promise<unknown>) =>
         Effect.promise(() =>
           work().then(
             (value) => (P.isString(value) ? value : "done"),
-            (cause: unknown) => (isRefused(cause) ? "refused" : "failed: " + String(cause))
+            (cause: unknown) => (GuardBypassRefused.is(cause) ? "refused" : "failed: " + String(cause))
           )
         )
       const call = (input: { readonly owner: object; readonly name: string; readonly self: object }) => {
         const method: unknown = Reflect.get(input.owner, input.name)
-        if (!P.isFunction(method)) throw new TypeError(input.name + " is not a function")
+        if (!P.isFunction(method))
+          return Result.getOrThrow(Result.fail(new TypeError(input.name + " is not a function")))
         return Promise.resolve(Reflect.apply(method, input.self, [{ url: origin + "/records", method: "POST", data }]))
       }
       const channelFetch: unknown = P.isObject(savedChannel) ? Reflect.get(savedChannel, "fetch") : undefined

@@ -252,7 +252,7 @@ layer(NodeServices.layer)("the display server read from lock files and the proce
         DisplayOwner.cases.Running.make({ program: "Xvfb", arguments: ["/usr/bin/Xvfb", ":97", "-nolisten", "tcp"] })
       )
       const none = yield* ownerOf({ paths, name: ":96" })
-      expect(none._tag).toBe("Absent")
+      expect(DisplayOwner.guards.Absent(none)).toBe(true)
       const launched = yield* launchDisplay({
         headless: false,
         onScreen: false,

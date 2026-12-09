@@ -356,11 +356,9 @@ export const holdServerLaunch = (input: { readonly connection: object; readonly 
           wrap: (original) =>
             function (this: unknown, ...args: ReadonlyArray<unknown>): unknown {
               dispatchingLaunch = true
-              try {
-                return Reflect.apply(original, this, args)
-              } finally {
-                dispatchingLaunch = false
-              }
+              const result = Result.try(() => Reflect.apply(original, this, args))
+              dispatchingLaunch = false
+              return Result.getOrThrow(result)
             }
         })
       )

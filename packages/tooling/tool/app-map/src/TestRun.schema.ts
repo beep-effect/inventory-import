@@ -61,6 +61,20 @@ export declare namespace TestRun {
 export const TestRunJson = S.fromJsonString(TestRun).pipe(
   $I.annotate("TestRunJson", { description: "The guarded test run as the JSON text of the APP_MAP_TEST_RUN variable" })
 )
+/**
+ * The decoded run.
+ *
+ * @category models
+ */
+export type TestRunJson = typeof TestRunJson.Type
+export declare namespace TestRunJson {
+  /**
+   * The JSON text of the variable.
+   *
+   * @category models
+   */
+  export type Encoded = string
+}
 
 /**
  * The variable `map test` sets for the runner and its worker.

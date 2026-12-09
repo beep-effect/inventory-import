@@ -56,6 +56,7 @@ export declare namespace SpecFinding {
  *
  * @category models
  */
+// literal-case: names a spec imports from the fixture, matched against its source
 export const SpecImport = LiteralKit(["test", "expect"]).pipe(
   $I.annotate("SpecImport", {
     description: "The names a spec may import from the fixture, @beep/app-map/playwright: its test and its assertions"
@@ -77,6 +78,7 @@ export declare namespace SpecImport {
  *
  * @category models
  */
+// literal-case: a Playwright Test fixture name, matched against the spec source
 export const SpecFixture = LiteralKit(["page"]).pipe(
   $I.annotate("SpecFixture", {
     description:
@@ -98,6 +100,7 @@ export declare namespace SpecFixture {
  *
  * @category models
  */
+// literal-case: JavaScript global names, matched against the spec source
 export const SpecGlobal = LiteralKit(["console", "JSON", "undefined"]).pipe(
   $I.annotate("SpecGlobal", {
     description: "The global names a spec may use: printing a line and reading or writing JSON send nothing"
@@ -129,6 +132,7 @@ export declare namespace SpecGlobal {
  *
  * @category models
  */
+// literal-case: Playwright, JavaScript and expect member names, matched against the spec source
 export const SpecMember = LiteralKit([
   // test
   "describe",
@@ -289,6 +293,7 @@ export declare namespace SpecMember {
  *
  * @category models
  */
+// literal-case: JavaScript declaration keywords, matched against the spec source
 export const SpecBinding = LiteralKit(["const", "let"]).pipe(
   $I.annotate("SpecBinding", {
     description: "The declarations a spec may bind a name with: var is hoisted out of its block"

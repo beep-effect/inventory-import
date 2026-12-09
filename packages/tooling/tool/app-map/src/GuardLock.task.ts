@@ -16,6 +16,7 @@ import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
 import type { Browser, BrowserContext } from "playwright-core"
@@ -37,7 +38,10 @@ export class GuardBypassRefused extends S.TaggedError<GuardBypassRefused, { read
   "GuardBypassRefused",
   { message: S.NonEmptyString.pipe(S.annotateKey({ description: "What was refused and what to do instead" })) },
   { description: "A Playwright call that would pass the mapping guard, refused before it did anything" }
-) {}
+) {
+  /** Whether a value is this refusal. */
+  static readonly is = S.is(GuardBypassRefused)
+}
 export declare namespace GuardBypassRefused {
   /**
    * Fields carried by the encoded representation.
@@ -266,9 +270,9 @@ const lockConnection = (connection: object): Effect.Effect<void, string> => {
         P.isString(method) &&
         isRefusedMessage({ type: known.value.type, method, object: known.value.object })
       )
-        throw refusal(
+        return refusal(
           "The mapping guard refuses " + known.value.type + "." + method + ": it would send past the guard."
-        )
+        ).pipe(Result.fail, Result.getOrThrow)
       return Reflect.apply(send, this, [message])
     },
     writable: false,
@@ -284,9 +288,7 @@ const refuseNode = (input: { readonly owner: object; readonly names: ReadonlyArr
   for (const name of input.names)
     if (Object.getOwnPropertyDescriptor(input.owner, name)?.configurable === true)
       Object.defineProperty(input.owner, name, {
-        value: () => {
-          throw nodeRefused
-        },
+        value: () => nodeRefused.pipe(Result.fail, Result.getOrThrow),
         writable: false,
         configurable: false
       })
@@ -440,11 +442,15 @@ export const guardBrowser = Effect.fn("Map.guardBrowser")(function* (input: {
 }): Effect.fn.Return<() => Effect.Effect<void>, string> {
   const { browser, target, onRefusal } = input
   if (!A.some(lockedBrowsers, (entry) => entry === browser)) {
-    yield* Effect.promise(() => browser.close().catch(() => undefined))
+    yield* Effect.tryPromise({ try: () => browser.close(), catch: () => "The refused browser did not close" }).pipe(
+      Effect.ignore({ log: "Warn", message: "The refused browser did not close" })
+    )
     return yield* Effect.fail(unlockedBrowser)
   }
   if (!A.isReadonlyArrayNonEmpty(browser.contexts())) {
-    yield* Effect.promise(() => browser.close().catch(() => undefined))
+    yield* Effect.tryPromise({ try: () => browser.close(), catch: () => "The refused browser did not close" }).pipe(
+      Effect.ignore({ log: "Warn", message: "The refused browser did not close" })
+    )
     return yield* Effect.fail(noOfflineContext)
   }
   const stop = yield* guardClient({ client: browser, target, onRefusal })

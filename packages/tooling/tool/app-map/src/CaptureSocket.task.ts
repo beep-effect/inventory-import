@@ -63,9 +63,11 @@ class LiveRead extends S.Opaque<LiveRead, { readonly brand: unique symbol }>()(
   }).pipe($I.annotate("LiveRead", { description: "A live read named in its socket's address" }))
 ) {}
 
-const liveReadJson = S.fromJsonString(LiveRead)
-const decodeLiveRead = S.decodeOption(liveReadJson, { onExcessProperty: "error" })
-const encodeLiveRead = S.encodeOption(liveReadJson)
+const liveReadJson = S.fromJsonString(LiveRead).pipe(
+  withStatics((codec) => ({ decodeOption: S.decodeOption(codec), encodeOption: S.encodeOption(codec) }))
+)
+const decodeLiveRead = (text: string): O.Option<LiveRead> =>
+  liveReadJson.decodeOption(text, { onExcessProperty: "error" })
 // The query parameter in which the model transport names a socket's live read.
 const liveReadParam = "read"
 const isScalar = S.is(S.Union([S.String, S.Finite, S.Boolean, S.Null]))
@@ -110,7 +112,7 @@ const liveReadFrame = (input: {
         O.exists(payloadShape(input.named.payload), (named) => named === shape)
       )
     ),
-    O.flatMap(encodeLiveRead)
+    O.flatMap(liveReadJson.encodeOption)
   )
 
 const decode = S.decodeOption(GraphqlFrame.FromJson, { onExcessProperty: "error" })

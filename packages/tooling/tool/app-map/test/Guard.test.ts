@@ -538,7 +538,8 @@ const ownApp = Target.make({
 })
 const held = (changes: Partial<GuardRequest>) =>
   reasonOf(run({ policy: ownApp, list: RecordList.make({ target: ownApp.id, entries: [] }), changes }))
-const memberRead = json({ _tag: "Request", id: "1", tag: "ImportStatus.get", payload: { input: { importId: "i" } } })
+// Frames of the model's RPC transport, written as the JSON text the page sends.
+const memberRead = '{"_tag":"Request","id":"1","tag":"ImportStatus.get","payload":{"input":{"importId":"i"}}}'
 
 describe("a browser that is not recording", () => {
   it("sends a read call, and a sign-in call only while the person signs in", () => {
@@ -568,7 +569,8 @@ describe("a browser that is not recording", () => {
 
 // The member route carries the Api's queries and its commands alike, told apart by `tag`. Each shipped own-app target
 // lists the queries only, so a command whose other fields are all listed is still refused, before recording or during.
-const memberLine = (line: S.Json) => json(line) + "\n"
+// A frame of the model's RPC transport as the JSON text the page sends, one a line.
+const memberLine = (frame: string): string => frame + "\n"
 const ownTargets = ["inventory-preview.json", "inventory-dev-import.json"]
 layer(NodeServices.layer)("a read rule that lists the operations it allows", (it) => {
   const member = Effect.fnUntraced(function* (
@@ -604,13 +606,9 @@ layer(NodeServices.layer)("a read rule that lists the operations it allows", (it
       ownTargets,
       (file) =>
         Effect.map(member(file), (send) => {
-          const query = memberLine({
-            _tag: "Request",
-            id: 0,
-            tag: "ImportReview",
-            payload: { input: { importId: "i" }, atLeast: [] },
-            headers: []
-          })
+          const query = memberLine(
+            '{"_tag":"Request","id":0,"tag":"ImportReview","payload":{"input":{"importId":"i"},"atLeast":[]},"headers":[]}'
+          )
           expect([file, send(query, signInBrowser), send(query, recording)]).toEqual([file, "Pass", "Pass"])
         }),
       { concurrency: 1 }
@@ -621,13 +619,9 @@ layer(NodeServices.layer)("a read rule that lists the operations it allows", (it
       ownTargets,
       (file) =>
         Effect.map(member(file), (send) => {
-          const command = memberLine({
-            _tag: "Request",
-            id: 1,
-            tag: "ReopenImport",
-            payload: { input: { importId: "i" } },
-            headers: []
-          })
+          const command = memberLine(
+            '{"_tag":"Request","id":1,"tag":"ReopenImport","payload":{"input":{"importId":"i"}},"headers":[]}'
+          )
           const reason = 'The value "ReopenImport" at body.tag, which the rule does not allow'
           expect([file, send(command, signInBrowser), send(command, recording)]).toEqual([file, reason, reason])
         }),
@@ -639,8 +633,8 @@ layer(NodeServices.layer)("a read rule that lists the operations it allows", (it
       ownTargets,
       (file) =>
         Effect.map(member(file), (send) => {
-          const untagged = memberLine({ _tag: "Request", id: 2, payload: { input: { importId: "i" } }, headers: [] })
-          const listed = memberLine({ _tag: "Request", id: 3, tag: ["ImportReview"], headers: [] })
+          const untagged = memberLine('{"_tag":"Request","id":2,"payload":{"input":{"importId":"i"}},"headers":[]}')
+          const listed = memberLine('{"_tag":"Request","id":3,"tag":["ImportReview"],"headers":[]}')
           expect([file, send(untagged, recording), send(listed, signInBrowser)]).toEqual([
             file,
             "No value at body.tag, which must name an allowed operation",

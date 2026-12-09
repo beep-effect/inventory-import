@@ -326,12 +326,8 @@ const serveLiveSocket = Effect.fnUntraced(function* ({
   const socket = yield* request.upgrade
   const reader = yield* socket.reader
   const writer = yield* socket.writer
-  const ready = yield* JsonValue.FromJson.encodeEffect({
-    _tag: "Chunk",
-    requestId: "1",
-    values: ["ready"],
-    cursor: 1
-  }).pipe(Effect.orDie)
+  // The RPC transport's first chunk, as the JSON text the server sends.
+  const ready = '{"_tag":"Chunk","requestId":"1","values":["ready"],"cursor":1}'
   yield* writer.write(ready)
   const turn = Effect.gen(function* () {
     for (const frame of yield* reader.pull)
