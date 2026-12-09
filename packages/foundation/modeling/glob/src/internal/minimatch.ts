@@ -69,29 +69,11 @@ export { GLOBSTAR }
  */
 export type { EngineOptionsInput } from "./types.ts"
 /**
- * A regular expression compiled from a glob, carrying the source glob and its parts.
- *
- * @category models
- */
-export type { MMRegExp } from "./types.ts"
-/**
  * One parsed segment of a pattern: a literal, the globstar marker or a compiled expression.
  *
  * @category models
  */
 export type { ParseReturn } from "./types.ts"
-/**
- * One parsed segment of a pattern once the empty results are filtered out.
- *
- * @category models
- */
-export type { ParseReturnFiltered } from "./types.ts"
-/**
- * The twelve accepted glob platforms; only win32 changes matching behavior, and posix is the default.
- *
- * @category models
- */
-export type { Platform } from "../Platform.schema.ts"
 
 /**
  * Programmer error raised when the internal matcher reaches an impossible state while matching a path against a compiled pattern.
@@ -188,26 +170,6 @@ const starRE = /^\*+$/
 const starTest = (f: string) => Str.isNonEmpty(f) && !Str.startsWith(".")(f)
 const starTestDot = (f: string) => Str.isNonEmpty(f) && f !== "." && f !== ".."
 const qmarksRE = /^\?+([^+@!?*[(]*)?$/
-const qmarksTestNocase = ([$0, ext = ""]: RegExpMatchArray) => {
-  const noext = qmarksTestNoExt([$0])
-  if (Str.isEmpty(ext)) return noext
-  const lower = Str.toLowerCase(ext)
-  return (f: string) => noext(f) && Str.endsWith(lower)(Str.toLowerCase(f))
-}
-const qmarksTestNocaseDot = ([$0, ext = ""]: RegExpMatchArray) => {
-  const noext = qmarksTestNoExtDot([$0])
-  if (Str.isEmpty(ext)) return noext
-  const lower = Str.toLowerCase(ext)
-  return (f: string) => noext(f) && Str.endsWith(lower)(Str.toLowerCase(f))
-}
-const qmarksTestDot = ([$0, ext = ""]: RegExpMatchArray) => {
-  const noext = qmarksTestNoExtDot([$0])
-  return Str.isEmpty(ext) ? noext : (f: string) => noext(f) && Str.endsWith(ext)(f)
-}
-const qmarksTest = ([$0, ext = ""]: RegExpMatchArray) => {
-  const noext = qmarksTestNoExt([$0])
-  return Str.isEmpty(ext) ? noext : (f: string) => noext(f) && Str.endsWith(ext)(f)
-}
 const qmarksTestNoExt = ([$0]: [string]) => {
   const len = $0.length
   return (f: string) => f.length === len && !Str.startsWith(".")(f)
@@ -216,6 +178,24 @@ const qmarksTestNoExtDot = ([$0]: [string]) => {
   const len = $0.length
   return (f: string) => f.length === len && f !== "." && f !== ".."
 }
+const qmarksNocaseWith =
+  (noextFor: (m: [string]) => (f: string) => boolean) =>
+  ([$0, ext = ""]: RegExpMatchArray) => {
+    const noext = noextFor([$0])
+    if (Str.isEmpty(ext)) return noext
+    const lower = Str.toLowerCase(ext)
+    return (f: string) => noext(f) && Str.endsWith(lower)(Str.toLowerCase(f))
+  }
+const qmarksCaseWith =
+  (noextFor: (m: [string]) => (f: string) => boolean) =>
+  ([$0, ext = ""]: RegExpMatchArray) => {
+    const noext = noextFor([$0])
+    return Str.isEmpty(ext) ? noext : (f: string) => noext(f) && Str.endsWith(ext)(f)
+  }
+const qmarksTestNocase = qmarksNocaseWith(qmarksTestNoExt)
+const qmarksTestNocaseDot = qmarksNocaseWith(qmarksTestNoExtDot)
+const qmarksTestDot = qmarksCaseWith(qmarksTestNoExtDot)
+const qmarksTest = qmarksCaseWith(qmarksTestNoExt)
 
 const anyCharButSlashUnescapedSinceNewRegExpTakesSlashLiterally = "[^/]"
 
@@ -410,14 +390,14 @@ const isUncDriveSetWithLiteralQuestionHost: {
     isDriveLetter(p[3])
 )
 
+const collapsesIntoParent = (prev: string | undefined): boolean =>
+  prev !== undefined && Str.isNonEmpty(prev) && prev !== ".." && prev !== "." && prev !== "**"
+
+const isEmptyTextPart = (part: ParseReturn | undefined): boolean => P.isString(part) && Str.isEmpty(part)
+
 const driveLetterIndexOfPlainOrUncDrivePath = (parts: ReadonlyArray<ParseReturn>): number | undefined => {
   if (isDriveLetter(parts[0])) return 0
-  return P.isString(parts[0]) &&
-    Str.isEmpty(parts[0]) &&
-    P.isString(parts[1]) &&
-    Str.isEmpty(parts[1]) &&
-    parts[2] === "?" &&
-    isDriveLetter(parts[3])
+  return isEmptyTextPart(parts[0]) && isEmptyTextPart(parts[1]) && parts[2] === "?" && isDriveLetter(parts[3])
     ? 3
     : undefined
 }
@@ -1896,11 +1876,9 @@ export class Minimatch {
         if (part === "**" && prev === "**") {
           return set
         }
-        if (part === "..") {
-          if (prev !== undefined && Str.isNonEmpty(prev) && prev !== ".." && prev !== "." && prev !== "**") {
-            set.pop()
-            return set
-          }
+        if (part === ".." && collapsesIntoParent(prev)) {
+          set.pop()
+          return set
         }
         set.push(part)
         return set
@@ -2114,11 +2092,15 @@ export class Minimatch {
       if (av === undefined || bv === undefined) return false
       if (av === bv) return claimEqual(merge, av, bv)
       if (emptyGSMatch && skipEmptyGlobstar(merge, a, b, av, bv)) return true
-      if (Minimatch.#starCovers(self, av, bv)) return claimStar(merge, "a", av)
-      if (Minimatch.#starCovers(self, bv, av)) return claimStar(merge, "b", bv)
-      return false
+      return self.#claimCoveringStar(merge, av, bv)
     }
   )
+
+  #claimCoveringStar(merge: PartsMatchMergeCursor, av: string, bv: string): boolean {
+    if (Minimatch.#starCovers(this, av, bv)) return claimStar(merge, "a", av)
+    if (Minimatch.#starCovers(this, bv, av)) return claimStar(merge, "b", bv)
+    return false
+  }
 
   static readonly #starCovers: {
     (self: Minimatch, star: string, other: string): boolean

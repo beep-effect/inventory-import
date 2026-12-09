@@ -20,6 +20,8 @@ import * as Str from "effect/String"
 
 import type { EngineOptions } from "./types.ts"
 
+type EscapeOptions = Pick<EngineOptions, "windowsPathsNoEscape" | "magicalBraces">
+
 const backslashMode = {
   withBraces: /[?*()[\]\\{}]/g,
   withoutBraces: /[?*()[\]\\]/g,
@@ -68,7 +70,7 @@ export const escape: {
    * escape({ magicalBraces: true, windowsPathsNoEscape: true })("{a,b}") // => "[{]a,b[}]"
    * ```
    */
-  (options?: Pick<EngineOptions, "windowsPathsNoEscape" | "magicalBraces">): (s: string) => string
+  (options?: EscapeOptions): (s: string) => string
   /**
    * Data-first: the glob, then the options.
    *
@@ -80,10 +82,10 @@ export const escape: {
    * escape("*.ts", { windowsPathsNoEscape: false }) // => "\\*.ts"
    * ```
    */
-  (s: string, options?: Pick<EngineOptions, "windowsPathsNoEscape" | "magicalBraces">): string
+  (s: string, options?: EscapeOptions): string
 } = dual(
   (args) => P.isString(args[0]),
-  (s: string, options?: Pick<EngineOptions, "windowsPathsNoEscape" | "magicalBraces">): string => {
+  (s: string, options?: EscapeOptions): string => {
     const given = O.fromUndefinedOr(options)
     const windowsPathsNoEscape = O.exists(given, (o) => o.windowsPathsNoEscape === true)
     const magicalBraces = O.exists(given, (o) => o.magicalBraces === true)

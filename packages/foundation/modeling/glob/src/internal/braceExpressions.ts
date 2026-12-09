@@ -222,12 +222,12 @@ const classControlStep: {
 } = dual(2, (scan: ClassScan, c: string): boolean | undefined => {
   const i = MutableRef.get(scan.i)
   const escaping = MutableRef.get(scan.escaping)
-  if ((c === "!" || c === "^") && i === scan.pos + 1) {
+  if (opensClassNegation(c)(scan)) {
     MutableRef.set(scan.negate, true)
     MutableRef.increment(scan.i)
     return true
   }
-  if (c === "]" && MutableRef.get(scan.sawStart) && !escaping) {
+  if (closesClass(c)(scan)) {
     MutableRef.set(scan.endPos, i + 1)
     return false
   }
@@ -239,6 +239,16 @@ const classControlStep: {
   }
   return undefined
 })
+
+const opensClassNegation =
+  (c: string) =>
+  (scan: ClassScan): boolean =>
+    (c === "!" || c === "^") && MutableRef.get(scan.i) === scan.pos + 1
+
+const closesClass =
+  (c: string) =>
+  (scan: ClassScan): boolean =>
+    c === "]" && MutableRef.get(scan.sawStart) && !MutableRef.get(scan.escaping)
 
 const consumePosixClass = (scan: ClassScan): boolean | undefined => {
   for (const { entry, regexp } of posixClassEntries) {

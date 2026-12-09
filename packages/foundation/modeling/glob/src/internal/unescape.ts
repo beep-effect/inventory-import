@@ -20,6 +20,8 @@ import * as Str from "effect/String"
 
 import type { EngineOptions } from "./types.ts"
 
+type UnescapeOptions = Pick<EngineOptions, "windowsPathsNoEscape" | "magicalBraces">
+
 const leadingNegations = /^(?:@\(!\))+/
 
 const removeEscapes: {
@@ -76,7 +78,7 @@ export const unescape: {
    * unescape({ magicalBraces: false })("[{]") // => "[{]"
    * ```
    */
-  (options?: Pick<EngineOptions, "windowsPathsNoEscape" | "magicalBraces">): (s: string) => string
+  (options?: UnescapeOptions): (s: string) => string
   /**
    * Data-first: the escaped glob, then the options.
    *
@@ -88,13 +90,13 @@ export const unescape: {
    * unescape("[*]", { windowsPathsNoEscape: true }) // => "*"
    * ```
    */
-  (s: string, options?: Pick<EngineOptions, "windowsPathsNoEscape" | "magicalBraces">): string
+  (s: string, options?: UnescapeOptions): string
 } = dual(
   (args) => P.isString(args[0]),
-  (s: string, options?: Pick<EngineOptions, "windowsPathsNoEscape" | "magicalBraces">): string => {
+  (s: string, options?: UnescapeOptions): string => {
     const given = O.fromUndefinedOr(options)
-    const windowsPathsNoEscape = O.exists(given, (o) => o.windowsPathsNoEscape === true)
     const magicalBraces = !O.exists(given, (o) => o.magicalBraces === false)
+    const windowsPathsNoEscape = O.exists(given, (o) => o.windowsPathsNoEscape === true)
     const prefixLength = windowsPathsNoEscape
       ? O.match(Str.match(leadingNegations)(s), { onNone: () => 0, onSome: (found) => found[0].length })
       : 0
