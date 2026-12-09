@@ -6,6 +6,7 @@
 
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import { SourceHash } from "@beep/locale/Entry"
@@ -34,13 +35,21 @@ export const saveReviewCsv = apiRuntime.fn<{
   return Effect.promise(() => crypto.subtle.digest("SHA-256", new TextEncoder().encode(file.csv))).pipe(
     Effect.flatMap((digest) => S.encodeEffect(S.Uint8ArrayFromHex)(new Uint8Array(digest))),
     Effect.flatMap((hex) => {
-      const payload = ReviewDownloadRequest.make({
-        commandId,
-        revision: view.revision,
-        ...stamp,
-        csvHash: SourceHash.make(hex),
-        rows: file.rows
-      })
+      const payload = ReviewDownloadRequest.make(
+        Struct.assign(
+          Struct.assign(
+            {
+              commandId,
+              revision: view.revision
+            },
+            stamp
+          ),
+          {
+            csvHash: SourceHash.make(hex),
+            rows: file.rows
+          }
+        )
+      )
       return catalogApi.send((api) => api.imports.recordReviewDownload({ params: { id: view.id }, payload }))
     }),
     Effect.as(file.csv),

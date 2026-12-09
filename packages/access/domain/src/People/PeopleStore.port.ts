@@ -15,6 +15,7 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 
 import { Person } from "@inventory/access-contract/People/values/Person.value"
 import type { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
@@ -379,11 +380,12 @@ export class PeopleStore extends Context.Service<PeopleStore, PeopleStoreShape>(
             link: MembershipLink.cases.Linked.make({ userId: write.account.userId }),
             joinedAt: O.some(write.audit.createdAt)
           })
-          const next = AccessMemoryState.make({
-            ...state,
-            memberships: A.append(state.memberships, row),
-            lines: A.append(state.lines, write.audit)
-          })
+          const next = AccessMemoryState.make(
+            Struct.assign(state, {
+              memberships: A.append(state.memberships, row),
+              lines: A.append(state.lines, write.audit)
+            })
+          )
           return [AddWrite.cases.Added.make({ person: personOf(next, row) }), next]
         })
       })
@@ -400,16 +402,17 @@ export class PeopleStore extends Context.Service<PeopleStore, PeopleStoreShape>(
             })
             if (!allowed) return [RoleWrite.cases.LastAdmin.make({}), state]
             const changed = MemoryMembership.withRole(row.value, write.role)
-            const next = AccessMemoryState.make({
-              ...state,
-              memberships: A.map(state.memberships, (each) => (each === row.value ? changed : each)),
-              // Decided from the role stored now, not the one the handler read: asked for the role they have,
-              // nothing changed, so nothing is recorded.
-              lines: O.match(lineFor(write, row.value.member.role), {
-                onNone: () => state.lines,
-                onSome: (line) => A.append(state.lines, line)
+            const next = AccessMemoryState.make(
+              Struct.assign(state, {
+                memberships: A.map(state.memberships, (each) => (each === row.value ? changed : each)),
+                // Decided from the role stored now, not the one the handler read: asked for the role they have,
+                // nothing changed, so nothing is recorded.
+                lines: O.match(lineFor(write, row.value.member.role), {
+                  onNone: () => state.lines,
+                  onSome: (line) => A.append(state.lines, line)
+                })
               })
-            })
+            )
             return [RoleWrite.cases.Changed.make({ person: personOf(next, changed) }), next]
           })
         }
@@ -429,11 +432,12 @@ export class PeopleStore extends Context.Service<PeopleStore, PeopleStoreShape>(
             const gone = MemoryMembership.retire(row.value)
             return [
               RemoveWrite.cases.Removed.make({}),
-              AccessMemoryState.make({
-                ...state,
-                memberships: A.map(state.memberships, (each) => (each === row.value ? gone : each)),
-                lines: A.append(state.lines, write.audit)
-              })
+              AccessMemoryState.make(
+                Struct.assign(state, {
+                  memberships: A.map(state.memberships, (each) => (each === row.value ? gone : each)),
+                  lines: A.append(state.lines, write.audit)
+                })
+              )
             ]
           })
         }

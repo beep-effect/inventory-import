@@ -12,6 +12,7 @@ import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 
 import { mergeVerdict } from "../src/commands/Pr/PrMerge.rules.ts"
 import {
@@ -114,8 +115,8 @@ prop(
   "a merge queue changes only the check here into the queue's: every other answer is the same either way",
   [Arbitrary.schema(MergeInput)],
   ([input]) => {
-    const queued = mergeVerdict(MergeInput.make({ ...input, landing: "Queue" }))
-    const direct = mergeVerdict(MergeInput.make({ ...input, landing: "Direct" }))
+    const queued = mergeVerdict(MergeInput.make(Struct.assign(input, { landing: "Queue" } as const)))
+    const direct = mergeVerdict(MergeInput.make(Struct.assign(input, { landing: "Direct" } as const)))
     expect(MergeVerdict.guards.Queue(queued)).toBe(MergeVerdict.guards.Recheck(direct))
     if (MergeVerdict.guards.Queue(queued) && MergeVerdict.guards.Recheck(direct)) {
       expect([queued.from, queued.to]).toEqual([direct.from, direct.to])

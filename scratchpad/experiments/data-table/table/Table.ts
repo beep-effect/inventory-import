@@ -12,6 +12,7 @@ import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 
 import type { ObjectType } from "../core/ObjectType/ObjectType.model.ts"
 import type { PropertyOrdering } from "../core/Ordering/Ordering.model.ts"
@@ -238,16 +239,24 @@ const definitionBuilder: {
                   })
               }),
               // Each parameter left out takes its schema's starting value.
-              parameters: FormatParameters.make({ ...options.parameters }),
-              without: { ...defaultRemovals, ...options.without },
-              opening: { ...defaultOpening, ...options.opening }
+              parameters: O.match(O.fromUndefinedOr(options.parameters), {
+                onNone: () => FormatParameters.make({}),
+                onSome: (given) => FormatParameters.make(Struct.assign(given, {}))
+              }),
+              without: O.match(O.fromUndefinedOr(options.without), {
+                onNone: () => Struct.assign(defaultRemovals, {}),
+                onSome: (given) => Struct.assign(defaultRemovals, given)
+              }),
+              opening: O.match(O.fromUndefinedOr(options.opening), {
+                onNone: () => Struct.assign(defaultOpening, {}),
+                onSome: (given) => Struct.assign(defaultOpening, given)
+              })
             }
           }
           // A column the options do not name is drawn as one given no options.
           return columns.pipe(HashMap.get(property), O.match({ onNone: () => inputOf({}), onSome: inputOf }))
         }),
-        opening: {
-          ...TableOpening.make({}),
+        opening: Struct.assign(TableOpening.make({}), {
           ...opening,
           order: O.match(O.fromNullishOr(opening.order), {
             onNone: A.empty,
@@ -257,7 +266,7 @@ const definitionBuilder: {
                 direction: O.fromUndefinedOr(direction)
               }))
           })
-        }
+        })
       }
       return decodeBuilder(input).pipe(
         Result.mapError((error) => A.of(DefinitionProblem.cases.NotADefinition.make({ issue: error.message }))),
