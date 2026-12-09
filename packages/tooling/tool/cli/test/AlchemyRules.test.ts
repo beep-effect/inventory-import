@@ -15,7 +15,7 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
+import type * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
 
@@ -304,13 +304,12 @@ layer(Layer.empty)("vendor alchemy, sources.json", (it) => {
   it.effect(
     "writes a pull request only when the pin has one, and reads each back",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const read = S.decodeEffect(Pin.FromJson)
       const onMain = yield* Pin.FromJson.encodeEffect(pin)
       expect(Str.includes('"pullRequest"')(onMain)).toBe(false)
-      expect((yield* read(onMain)).pullRequest).toEqual(O.none())
+      expect((yield* Pin.FromJson.decodeEffect(onMain)).pullRequest).toEqual(O.none())
       const fromPull = yield* Pin.FromJson.encodeEffect(Pin.make({ ...pinFields, pullRequest: O.some(3873) }))
       expect(Str.includes('"pullRequest":3873')(fromPull)).toBe(true)
-      expect((yield* read(fromPull)).pullRequest).toEqual(O.some(3873))
+      expect((yield* Pin.FromJson.decodeEffect(fromPull)).pullRequest).toEqual(O.some(3873))
     })
   )
 })

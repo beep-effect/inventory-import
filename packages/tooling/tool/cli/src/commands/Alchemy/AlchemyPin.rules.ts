@@ -138,7 +138,7 @@ export const pinTarget = (asked: string): Result.Result<PinTarget, string> => {
   if (CommitSha.is(asked)) return Result.succeed(PinTarget.Commit({ commit: asked }))
   const found = pullRequestTarget.exec(asked)
   if (found === null) return refused
-  return O.match(S.decodeUnknownOption(PullRequestNumber)(Number(found[1])), {
+  return O.match(PullRequestNumber.decodeOption(Number(found[1])), {
     onNone: () => refused,
     onSome: (number) =>
       Result.succeed(PinTarget.PullRequest({ number, commit: O.filter(O.fromUndefinedOr(found[2]), CommitSha.is) }))

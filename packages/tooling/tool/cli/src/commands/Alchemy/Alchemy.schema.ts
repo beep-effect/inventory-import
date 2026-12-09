@@ -79,7 +79,10 @@ export declare namespace PinnedPackage {
  * @category models
  */
 export const PullRequestNumber = S.Int.check(S.isGreaterThan(0)).pipe(
-  $I.annotate("PullRequestNumber", { description: "The number of one of the library's pull requests" })
+  $I.annotate("PullRequestNumber", { description: "The number of one of the library's pull requests" }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
 )
 
 export type PullRequestNumber = typeof PullRequestNumber.Type
@@ -119,6 +122,7 @@ export class Pin extends S.Class<Pin, { readonly brand: unique symbol }>($I.id("
   static readonly encodeEffect = S.encodeEffect(Pin)
   static readonly FromJson = S.fromJsonString(Pin).pipe(
     withStatics((codec) => ({
+      decodeEffect: S.decodeEffect(codec),
       encodeEffect: S.encodeEffect(codec)
     }))
   )
