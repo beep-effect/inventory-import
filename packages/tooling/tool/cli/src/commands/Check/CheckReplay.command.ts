@@ -1,28 +1,35 @@
 /**
- * `bun run beep check replay`: every commit of every pull request merged into main, classified by today's profile
- * and set beside how each job ended on it. Reads git for the changed files and GitHub for the checks; writes nothing.
+ * `bun run beep check replay`: every commit of the pull requests merged into main, the latest ones with `--last`,
+ * classified by the profile of the code it runs from, with each commit's own workspaces, and set beside how each job
+ * ended on it. Reads git for the changed files and the manifests and GitHub for the checks; writes nothing.
  *
  * @packageDocumentation
  */
 
 import * as A from "effect/Array"
+import * as Cache from "effect/Cache"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 
 import { RepoError } from "../../Cli.errors.ts"
 import { readPullMerges } from "../../GitAnswer.schema.ts"
 import { Repo } from "../../Repo.service.ts"
 import { readEntries, readLine, readLines } from "../../Text.schema.ts"
+import { gitBlob, packagesAt } from "./CheckChange.task.ts"
 import { profileFacts } from "./CheckProfile.command.ts"
 import { ProfileInput, ProfileJob, changeProfile, skipsWork } from "./CheckProfile.schema.ts"
 import { CheckRunsPage, ReplayRow, lastConclusion, replayLines, replaySentence } from "./CheckReplay.schema.ts"
 
 /**
- * Classifies each merged pull request and prints one line a job, then the pull requests to look at.
+ * Classifies each merged pull request, or the latest `last` of them, and prints one line a job, then the pull
+ * requests to look at.
  *
  * @category programs
  */
-export const checkReplay = Effect.fn("Check.replay")(function* (): Effect.fn.Return<void, RepoError, Repo> {
+export const checkReplay = Effect.fn("Check.replay")(function* (options: {
+  readonly last: O.Option<number>
+}): Effect.fn.Return<void, RepoError, Repo> {
   const repo = yield* Repo
   const git = Effect.fnUntraced(function* (args: ReadonlyArray<string>): Effect.fn.Return<string, RepoError> {
     const answer = yield* repo.run("git", args)
@@ -30,8 +37,15 @@ export const checkReplay = Effect.fn("Check.replay")(function* (): Effect.fn.Ret
     return answer.stdout
   })
   const log = yield* git(["log", "origin/main", "--first-parent", "--merges", "--format=%H %P %s"])
-  const merges = yield* readPullMerges(log)
-  const facts = yield* profileFacts()
+  const every = yield* readPullMerges(log)
+  const merges = O.match(options.last, { onNone: () => every, onSome: (count) => A.take(every, count) })
+  const { taskReads } = yield* profileFacts()
+  // A manifest's blob is read once however many commits hold it: most commits share every manifest with the last.
+  const blobs = yield* Cache.make({
+    lookup: (blob: string) => gitBlob(blob).pipe(Effect.provideService(Repo, repo)),
+    capacity: Number.POSITIVE_INFINITY
+  })
+  const blobText = (blob: string) => Cache.get(blobs, blob)
   // Every commit a pull request brought: each was a head CI ran on, and the red ones are among the earlier ones.
   const perPull = yield* Effect.forEach(
     merges,
@@ -69,8 +83,9 @@ export const checkReplay = Effect.fn("Check.replay")(function* (): Effect.fn.Ret
       const base = yield* readLine(merge)
       const diff = yield* git(["diff", "--name-only", "-z", base, commit, "--"])
       const changedFiles = yield* readEntries(diff)
+      const packages = yield* packagesAt({ rev: commit, blobText }).pipe(Effect.provideService(Repo, repo))
       return A.map(ProfileJob.literals, (job) => {
-        const profile = changeProfile(ProfileInput.make({ job, base, ...facts, changedFiles }))
+        const profile = changeProfile(ProfileInput.make({ job, base, packages, taskReads, changedFiles }))
         return ReplayRow.make({
           pull,
           commit,
@@ -84,8 +99,12 @@ export const checkReplay = Effect.fn("Check.replay")(function* (): Effect.fn.Ret
   )
   const rows = A.flatten(perCommit)
   const lines = replayLines(rows)
+  const span = O.match(O.all([A.last(merges), A.head(merges)]), {
+    onNone: () => "",
+    onSome: ([first, latest]) => ` (#${first.pull} to #${latest.pull})`
+  })
   yield* Console.log(
-    `check:replay: ${merges.length} merged pull requests, ${commits.length} commits, ${A.dedupe(A.map(rows, (row) => row.commit)).length} with checks; classified with today's workspaces and turbo inputs.`
+    `check:replay: ${merges.length} merged pull requests${span}, ${commits.length} commits, ${A.dedupe(A.map(rows, (row) => row.commit)).length} with checks; classified with each commit's workspaces and today's turbo inputs.`
   )
   yield* Effect.forEach(lines, (line) => Console.log(`  ${replaySentence(line)}`), { concurrency: 1 })
   const misses = A.dedupe(A.flatMap(lines, (line) => line.skippedRed))
