@@ -19,6 +19,9 @@ import { YamlTokenKind } from "../token.ts"
 import { nonNegativeIntegerOption } from "./util.ts"
 
 /**
+ * Options for `comments-spacing`: `minSpacesBefore` between content and a trailing `#` (default 1 — the kit's
+ * own emission spelling) and `requireSpaceAfter` the `#` (default `true`).
+ *
  * **Example** (Decode comments-spacing options)
  *
  * ```ts

@@ -20,6 +20,8 @@ import { $I } from "../identity.ts"
 import { YamlTokenKind } from "../token.ts"
 
 /**
+ * Options for `document-start`: require (`true`, default) or forbid the marker.
+ *
  * **Example** (Decode document-start options)
  *
  * ```ts

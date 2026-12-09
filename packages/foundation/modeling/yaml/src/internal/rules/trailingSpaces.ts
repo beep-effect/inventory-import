@@ -15,9 +15,11 @@ import { $I } from "../identity.ts"
 import { insideScalarSpan } from "./util.ts"
 
 /**
- * Validates the reporting severity for trailing-whitespace findings.
+ * Options for `trailing-spaces` (severity only — nothing to tune).
  *
  * **Details**
+ *
+ * Validates the reporting severity for trailing-whitespace findings.
  *
  * Options for `trailing-spaces` contain severity only — nothing to tune.
  *

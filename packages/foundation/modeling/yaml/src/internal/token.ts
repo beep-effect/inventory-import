@@ -52,9 +52,6 @@ export const YamlTokenKind = LiteralKit([
   "ByteOrderMark",
   "Error"
 ]).pipe($I.annotate("YamlTokenKind", { description: "Lexical categories shared by raw and public YAML tokens." }))
-/**
- * @category type-level
- */
 export type YamlTokenKind = typeof YamlTokenKind.Type
 
 export declare namespace YamlTokenKind {
@@ -89,9 +86,13 @@ export declare namespace YamlTokenKind {
 }
 
 /**
- * A lexer payload with a processed value and zero-based source coordinates.
+ * The plain record shape of a lexer token, read on the lexer's hot path.
+ *
+ * Raw lexer token payload, constructed without per-token decoding.
  *
  * **Details**
+ *
+ * A lexer payload with a processed value and zero-based source coordinates.
  *
  * Quoted scalar values omit their quotes and decode escapes. Offsets and lengths
  * count UTF-16 code units. CR, LF and CRLF each end one line; synthetic start
@@ -147,6 +148,8 @@ export declare namespace YamlToken {
 }
 
 /**
+ * The plain record shape of a lexer token, read on the lexer's hot path.
+ *
  * **Example** (Type a lexer token)
  *
  * ```ts

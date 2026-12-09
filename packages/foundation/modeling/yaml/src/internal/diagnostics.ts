@@ -194,6 +194,8 @@ export type YamlStringifyStageErrorCode = (typeof YAML_STRINGIFY_ERROR_CODES)[nu
 export type YamlModifyStageErrorCode = (typeof YAML_MODIFY_ERROR_CODES)[number]
 
 /**
+ * All raw diagnostic codes emitted by YAML pipeline stages.
+ *
  * **Example** (Validate a pipeline error code)
  *
  * ```ts
@@ -213,9 +215,6 @@ export const YamlErrorCode = LiteralKit([
   ...YAML_MODIFY_ERROR_CODES
 ]).pipe($I.annotate("RawYamlErrorCode", { description: "All raw diagnostic codes emitted by YAML pipeline stages." }))
 
-/**
- * @category type-level
- */
 export type YamlErrorCode = typeof YamlErrorCode.Type
 
 export declare namespace YamlErrorCode {

@@ -22,9 +22,12 @@ import { YamlTokenKind } from "../token.ts"
 import { positiveIntegerOption } from "./util.ts"
 
 /**
- * Limit spaces after the block-sequence hyphen indicator.
+ * Options for `hyphen-spacing`: `maxSpacesAfter` (default 1) after the `-`. At least one separation space must
+ * follow the indicator — `0` would make the fix emit `-item`, a plain scalar, not a sequence entry.
  *
  * **Details**
+ *
+ * Limit spaces after the block-sequence hyphen indicator.
  *
  * Options for `hyphen-spacing`: `maxSpacesAfter` (default 1) after the `-`.
  *

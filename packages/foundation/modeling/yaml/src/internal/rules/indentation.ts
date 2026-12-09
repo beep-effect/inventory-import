@@ -22,9 +22,12 @@ import { YamlTokenKind } from "../token.ts"
 import { coveringToken, isScalarContinuationLine, nonNegativeIntegerOption, walkScalars } from "./util.ts"
 
 /**
- * Configure the indentation unit and placement of sequences beneath mapping keys.
+ * Options for `indentation`: `spaces` per level (number or "consistent", default "consistent") and
+ * `indentSequences` (boolean or "consistent", default "consistent").
  *
  * **Details**
+ *
+ * Configure the indentation unit and placement of sequences beneath mapping keys.
  *
  * Options for `indentation`: `spaces` per level (number or "consistent",
  * default "consistent") and `indentSequences` (boolean or "consistent",

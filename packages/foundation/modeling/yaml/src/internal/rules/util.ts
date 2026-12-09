@@ -23,9 +23,11 @@ const isMap = S.is(YamlMap)
 const isSeq = S.is(YamlSeq)
 
 /**
- * Validates non-negative integer options used by numeric lint rules.
+ * A finite integral rule option greater than or equal to zero.
  *
  * **Details**
+ *
+ * Validates non-negative integer options used by numeric lint rules.
  *
  * A non-negative integer is the shape every numeric rule option takes.
  * Rejects NaN, negatives and fractions with a message naming the constraint;
@@ -76,6 +78,10 @@ export declare namespace nonNegativeIntegerOption {
 }
 
 /**
+ * A finite integral rule option greater than or equal to one.
+ *
+ * **Details**
+ *
  * Validates positive integer options that preserve separation after YAML indicators.
  *
  * **Gotchas**

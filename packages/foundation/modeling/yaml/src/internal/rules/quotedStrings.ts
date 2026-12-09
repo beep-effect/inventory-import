@@ -20,9 +20,12 @@ import { requoteScalarText } from "../requote.ts"
 import { positionAt, walkScalars } from "./util.ts"
 
 /**
- * Validates quote-style preferences and whether plain string scalars require quotes.
+ * Options for `quoted-strings`: the preferred `quoteType` (default `"double"`) and whether plain string scalars
+ * are `required` to be quoted at all (default `false` — only already-quoted scalars are policed).
  *
  * **Details**
+ *
+ * Validates quote-style preferences and whether plain string scalars require quotes.
  *
  * Options for `quoted-strings`: the preferred `quoteType` (default
  * `"double"`) and whether plain string scalars are `required` to be quoted

@@ -86,6 +86,10 @@ export declare namespace YamlDirective {
 }
 
 /**
+ * A parsed YAML document: the root (YamlNode:type) (or `null` when empty), recovered `errors` and `warnings` as
+ * YamlDiagnostic data, the YamlDirective list, the optional document-level comments and the `---`/`...` framing
+ * flags (absent flags read as `false`).
+ *
  * **Details**
  *
  * `commentBefore` is a header block sitting AHEAD of a `---` marker; `comment`

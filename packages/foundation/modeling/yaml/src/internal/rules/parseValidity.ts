@@ -13,9 +13,12 @@ import { YamlLintDiagnostic, YamlRule } from "../../YamlLintRule.schema.ts"
 import { $I } from "../identity.ts"
 
 /**
- * Validates the empty options object for the always-on parse-validity rule.
+ * parse-validity accepts no options; the config layer additionally rejects any attempt to set a severity or
+ * `"off"` on this rule.
  *
  * **Details**
+ *
+ * Validates the empty options object for the always-on parse-validity rule.
  *
  * parse-validity accepts no options; the config layer additionally rejects
  * every attempt to set a severity or `"off"` on this rule.

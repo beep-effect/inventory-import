@@ -14,9 +14,12 @@ import { $I } from "../identity.ts"
 import { nonNegativeIntegerOption } from "./util.ts"
 
 /**
- * Configure the maximum permitted line width.
+ * Options for `line-length`. `max` defaults to 120 — the kit-native line width (the yamllint id is recognizable;
+ * the option surface and defaults are ours).
  *
  * **Details**
+ *
+ * Configure the maximum permitted line width.
  *
  * Options for `line-length`. `max` defaults to 120 — the kit-native line
  * width (the yamllint id is recognizable; the option surface and defaults

@@ -18,9 +18,12 @@ import { $I } from "../identity.ts"
 import { insideScalarSpan, nonNegativeIntegerOption, walkScalars } from "./util.ts"
 
 /**
- * Limit consecutive blank lines in the body and at document boundaries.
+ * Options for `empty-lines`: `max` consecutive blank lines in the body (default 2), `maxStart` at the document
+ * start and `maxEnd` at the end (both default 0).
  *
  * **Details**
+ *
+ * Limit consecutive blank lines in the body and at document boundaries.
  *
  * Options for `empty-lines`: `max` consecutive blank lines in the body
  * (default 2), `maxStart` at the document start and `maxEnd` at the end

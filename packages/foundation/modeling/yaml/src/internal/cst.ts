@@ -49,9 +49,6 @@ export const CstNodeType = LiteralKit([
   "Error"
 ]).pipe($I.annotate("CstNodeType", { description: "The fifteen categories produced by the YAML CST parser." }))
 
-/**
- * @category type-level
- */
 export type CstNodeType = typeof CstNodeType.Type
 
 export declare namespace CstNodeType {
@@ -90,6 +87,10 @@ const cstNodeFields = {
 }
 
 /**
+ * Recursive concrete syntax tree preserving every raw source span.
+ *
+ * **Details**
+ *
  * Recursive raw syntax node codec, retaining child source spans.
  *
  * **Example** (Validate a nested raw node)

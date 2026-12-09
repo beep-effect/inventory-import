@@ -23,6 +23,8 @@ import { isBlank, trimmed } from "../text.ts"
 import { YamlTokenKind } from "../token.ts"
 
 /**
+ * Options for `document-end`: require (`true`, default) or forbid the marker.
+ *
  * **Example** (Decode document-end options)
  *
  * ```ts

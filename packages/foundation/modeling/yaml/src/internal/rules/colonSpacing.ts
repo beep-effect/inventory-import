@@ -17,6 +17,10 @@ import { YamlTokenKind } from "../token.ts"
 import { nonNegativeIntegerOption, positiveIntegerOption } from "./util.ts"
 
 /**
+ * Options for `colon-spacing`: `maxSpacesBefore` (default 0) and `maxSpacesAfter` (default 1) around the `:`
+ * indicator. `maxSpacesBefore: 0` is legal (`key:` needs no space before the colon), but at least one separation
+ * space must FOLLOW it — `0` would make the fix emit `a:val`, a plain scalar, not a mapping entry.
+ *
  * **Gotchas**
  *
  * `maxSpacesBefore: 0` is legal (`key:` needs no space before the colon),

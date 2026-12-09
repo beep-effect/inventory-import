@@ -20,9 +20,11 @@ import { $I } from "../identity.ts"
 import { walkScalars } from "./util.ts"
 
 /**
- * Configure the reporting severity for a missing final newline.
+ * Options for `eof-newline` (severity only — nothing to tune).
  *
  * **Details**
+ *
+ * Configure the reporting severity for a missing final newline.
  *
  * Options for `eof-newline` (severity only — nothing to tune).
  *

@@ -22,9 +22,11 @@ const isScalar = S.is(YamlScalar)
 const isSeq = S.is(YamlSeq)
 
 /**
- * Configure the reporting severity for duplicate mapping keys.
+ * Options for `key-duplicates` (severity only — duplicates are duplicates).
  *
  * **Details**
+ *
+ * Configure the reporting severity for duplicate mapping keys.
  *
  * Options for `key-duplicates` (severity only — duplicates are duplicates).
  *

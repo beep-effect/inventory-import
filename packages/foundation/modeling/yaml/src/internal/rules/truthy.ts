@@ -20,6 +20,9 @@ import { smallLetters } from "../text.ts"
 import { positionAt, walkScalars } from "./util.ts"
 
 /**
+ * Options for `truthy`: the `allowed` boolean spellings (default `["true", "false"]`) and whether mapping keys
+ * are checked (`checkKeys`, default `true` — the workflow `on:` key is the point).
+ *
  * **Details**
  *
  * Options for `truthy`: the `allowed` boolean spellings (default

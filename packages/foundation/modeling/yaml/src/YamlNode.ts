@@ -213,6 +213,10 @@ export declare namespace ScalarChomp {
 }
 
 /**
+ * Shared navigation and value-extraction surface of the four YAML AST value node classes.
+ *
+ * **Details**
+ *
  * The navigation and extraction surface every YAML AST value node shares —
  * {@link YamlScalar}, {@link YamlAlias}, {@link YamlMap} and
  * {@link YamlSeq} all extend it.
@@ -341,6 +345,8 @@ export declare namespace YamlNodeBase {
 }
 
 /**
+ * A YAML scalar AST node, representing a leaf value such as a string, number, boolean, or null.
+ *
  * **Details**
  *
  * - `value` — the resolved JavaScript value (null, boolean, number, bigint or
@@ -456,6 +462,8 @@ export class YamlScalar extends YamlNodeBase.extend<YamlScalar, {}, { readonly b
 ) {}
 
 /**
+ * A YAML alias AST node, referencing a previously defined anchor by name (without the leading `*`).
+ *
  * **Details**
  *
  * Carries the same comment triple as every other node class — see
@@ -467,7 +475,7 @@ export class YamlScalar extends YamlNodeBase.extend<YamlScalar, {}, { readonly b
  * ```ts
  * import { YamlAlias, YamlScalar, YamlNode } from "@beep/yaml/YamlNode"
  * import * as MutableHashMap from "effect/MutableHashMap"
-import * as MutableRef from "effect/MutableRef"
+ * import * as MutableRef from "effect/MutableRef"
  *
  * const anchors = MutableHashMap.empty<string, YamlNode>()
  * MutableHashMap.set(anchors, "greeting", YamlScalar.make({ value: "hello", style: "plain", offset: 0, length: 5 }))
@@ -666,6 +674,8 @@ export declare namespace YamlPair {
 }
 
 /**
+ * A YAML mapping AST node, representing a collection of YamlPair entries.
+ *
  * **Details**
  *
  * - `style` — the presentation style: `"block"` or `"flow"`.
@@ -746,6 +756,8 @@ export class YamlMap extends YamlNodeBase.extend<YamlMap, {}, { readonly brand: 
 ) {}
 
 /**
+ * A YAML sequence AST node, representing an ordered list of (YamlNode:type) values.
+ *
  * **Details**
  *
  * - `commentBefore` — own-line comment text directly above the sequence.
