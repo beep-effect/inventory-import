@@ -155,15 +155,16 @@ const pickHeaders = ({
   readonly url: URL
   // An identity provider's own pages send headers of their own; their names pass, their framing is still checked.
   readonly anyName: boolean
-}): O.Option<Record<string, string>> => {
+  // The headers, or the name of the first one refused: a name is never a secret, and it says what to list.
+}): Result.Result<Record<string, string>, string> => {
   const headers: Record<string, string> = {}
   for (const { name, value } of pairs) {
     const key = Str.toLowerCase(name)
     if (!(anyName || allowedHeader({ target, key })) || R.has(headers, key) || unframedValue({ key, value, url }))
-      return O.none()
+      return Result.fail(key)
     headers[key] = value
   }
-  return O.some(headers)
+  return Result.succeed(headers)
 }
 
 const incompleteBody = ({ raw, length }: { readonly raw: Buffer | null; readonly length: string | undefined }) =>
@@ -246,8 +247,9 @@ const captureRequest = Effect.fn("Map.captureHttpRequest")(function* ({
   const pairs = A.map(R.toEntries(request.headers), ([name, value]) => ({ name, value }))
   const identity = identityHostAt({ target, req: { signingIn }, url })
   const picked = pickHeaders({ pairs, target, url, anyName: identity })
-  if (O.isNone(picked)) return yield* Effect.fail("Unsupported HTTP routing or framing header")
-  const headers = picked.value
+  if (Result.isFailure(picked))
+    return yield* Effect.fail("Unsupported HTTP routing or framing header: " + picked.failure)
+  const headers = picked.success
 
   const raw = request.body === undefined ? null : Buffer.from(request.body)
   yield* checkBody({ raw, method, headers })
