@@ -178,7 +178,7 @@ export const expandHome: {
    * import * as Os from "node:os"
    * import { expandHome } from "./RecordJournal.service.ts"
    *
-   * const paths = Effect.runSync(Effect.provide(Effect.service(Path.Path), Path.layer))
+   * const paths = Path.Path.pipe(Effect.service, Effect.provide(Path.layer), Effect.runSync)
    * pipe(paths, expandHome("~/data/records.json")) === paths.join(Os.homedir(), "data/records.json")
    * // => true
    * ```
@@ -194,7 +194,7 @@ export const expandHome: {
    * import * as Path from "effect/Path"
    * import { expandHome } from "./RecordJournal.service.ts"
    *
-   * const paths = Effect.runSync(Effect.provide(Effect.service(Path.Path), Path.layer))
+   * const paths = Path.Path.pipe(Effect.service, Effect.provide(Path.layer), Effect.runSync)
    * expandHome(paths, "data/records.json")
    * // => "data/records.json"
    * ```

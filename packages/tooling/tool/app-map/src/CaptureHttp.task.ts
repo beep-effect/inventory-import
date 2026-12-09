@@ -387,6 +387,19 @@ const unsupportedReply = (input: {
   (redirect(input.response.status()) && !followsRedirect(input)) ||
   (streaming(input.response.headers()) && !ndjsonReply({ req: input.req, headers: input.response.headers() }))
 
+// A read passed on its shape alone is said with its origin and path, never its query, headers or body.
+const sayUnchecked = (input: {
+  readonly say: ((line: string) => void) | undefined
+  readonly url: string
+  readonly unchecked: ReadonlyArray<string> | undefined
+}): void => {
+  if (input.say === undefined || input.unchecked === undefined) return
+  const at = URL.parse(input.url)
+  input.say(
+    `Passed a read on its shape alone at ${at === null ? input.url : at.origin + at.pathname}: ${A.join(input.unchecked, "; ")}`
+  )
+}
+
 // A transport started before `released` is aborted, and none starts after it: a request the browser held is never
 // carried to its server once the handler may release nothing more.
 const fetchReply = <A, E>({
@@ -689,12 +702,7 @@ export const installCaptureHttp = Effect.fn("Map.installCaptureHttp")(function* 
         })
       if (!Decision.guards.Pass(decision)) return yield* withheld(decision.reason)
       if (halted()) return yield* withheld("Capture session stopped")
-      if (decision.unchecked !== undefined) {
-        const at = URL.parse(req.url)
-        owner.say?.(
-          `Passed a read on its shape alone at ${at === null ? req.url : at.origin + at.pathname}: ${A.join(decision.unchecked, "; ")}`
-        )
-      }
+      sayUnchecked({ say: owner.say, url: req.url, unchecked: decision.unchecked })
       return yield* fetchReply({
         context,
         req,
