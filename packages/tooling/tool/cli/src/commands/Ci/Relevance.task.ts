@@ -150,6 +150,19 @@ const localRelevance = Effect.fnUntraced(function* (
   })
 })
 
+/** The local half alone: the host's record and its worktrees' summaries, with no call to GitHub. */
+const localAlone = Effect.fn("Relevance.localAlone")(function* (
+  options: RelevanceOptions
+): Effect.fn.Return<void, RepoError, RelevanceTimes | CheckRecorder> {
+  const span = yield* windowSpan({ command: "ci relevance", options })
+  const local = yield* localRelevance(span)
+  if (!options.json) return yield* Console.log(A.join(localLines({ span, local }), "\n"))
+  const text = yield* LocalReport.FromJson.encodeEffect(LocalReport.make({ span, local })).pipe(
+    Effect.mapError((cause) => RepoError.make({ path: "ci relevance", message: cause.message }))
+  )
+  return yield* Console.log(text)
+})
+
 /**
  * `ci relevance`: the window from the options (the last seven days by default), the repository from `--repo` or the
  * checkout, the report printed as a table, or as one JSON document with `--json`, then the line on its calls (on
@@ -164,16 +177,7 @@ export const relevance = Effect.fn("Relevance.relevance")(function* (
   RepoError,
   CiGitHub | CensusCache | CensusPullsGitHub | RelevanceTimes | CheckRecorder | Repo
 > {
-  if (options.local) {
-    // The local half alone: the host's record and its worktrees' summaries, and no call to GitHub.
-    const span = yield* windowSpan({ command: "ci relevance", options })
-    const local = yield* localRelevance(span)
-    if (!options.json) return yield* Console.log(A.join(localLines({ span, local }), "\n"))
-    const text = yield* LocalReport.FromJson.encodeEffect(LocalReport.make({ span, local })).pipe(
-      Effect.mapError((cause) => RepoError.make({ path: "ci relevance", message: cause.message }))
-    )
-    return yield* Console.log(text)
-  }
+  if (options.local) return yield* localAlone(options)
   const github = yield* CiGitHub
   const pullsGitHub = yield* CensusPullsGitHub
   const timesService = yield* RelevanceTimes
