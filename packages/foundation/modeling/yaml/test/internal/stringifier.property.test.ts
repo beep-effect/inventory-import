@@ -6,9 +6,10 @@ import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
 
+import { RawYamlDocument } from "@beep/yaml/YamlRawDocument"
+
 import { composeFirstDocument } from "../../src/internal/composer/document.ts"
 import { ParseOptionsInput, StringifyOptionsInput } from "../../src/internal/options.ts"
-import { RawYamlDocument } from "../../src/internal/rawDocument.ts"
 import {
   StringifyDepthExceeded,
   StringifyFailure,

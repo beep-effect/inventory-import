@@ -10,9 +10,8 @@ import { YamlDiagnostic } from "@beep/yaml/YamlDiagnostic"
 import { YamlDocument } from "@beep/yaml/YamlDocument"
 import type { YamlEdit } from "@beep/yaml/YamlEdit"
 import { YamlFormat } from "@beep/yaml/YamlFormat"
+import { RawDiagnostic } from "@beep/yaml/YamlRawDocument"
 import { YamlVisitor, YamlVisitorEvent } from "@beep/yaml/YamlVisitor"
-
-import { RawDiagnostic } from "../src/internal/diagnostics.ts"
 
 describe("indexed diagnostic batches", () => {
   it.effect(

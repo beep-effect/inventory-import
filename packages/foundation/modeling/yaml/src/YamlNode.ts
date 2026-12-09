@@ -519,7 +519,6 @@ export class YamlAlias extends YamlNodeBase.extend<YamlAlias, {}, { readonly bra
    * console.log(alias.toValue()) // null
    * ```
    *
-   * @internal
    * @category decoding
    */
   readonly #extractionBinding = MutableRef.make<
@@ -536,7 +535,6 @@ export class YamlAlias extends YamlNodeBase.extend<YamlAlias, {}, { readonly bra
    * console.log(YamlAlias.make({ name: "missing", offset: 0, length: 8 }).toValue()) // null
    * ```
    *
-   * @internal
    * @category decoding
    */
   resolveTarget({

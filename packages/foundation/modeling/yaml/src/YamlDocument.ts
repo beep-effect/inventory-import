@@ -29,11 +29,11 @@ import { YamlParseError, YamlStringifyError } from "./Yaml.ts"
 import { YamlDiagnostic } from "./YamlDiagnostic.schema.ts"
 import type { YamlNode as YamlNodeType } from "./YamlNode.ts"
 import { YamlNode } from "./YamlNode.ts"
+import { RawDirective, RawYamlDocument } from "./YamlRawDocument.schema.ts"
 import { composeAllDocuments, composeFirstDocument } from "./internal/composer/document.ts"
 import { isFatalCode } from "./internal/diagnostics.ts"
 import { $I } from "./internal/identity.ts"
 import { ParseOptionsInput, StringifyOptionsInput } from "./internal/options.ts"
-import { RawDirective, RawYamlDocument } from "./internal/rawDocument.ts"
 import { stringifyDocumentResult, stringifyErrorDiagnostic } from "./internal/stringifier.ts"
 
 /**
@@ -406,7 +406,6 @@ export declare namespace YamlDocument {
  * console.log(document.contents) // null
  * ```
  *
- * @internal
  * @category constructors
  */
 export const documentFromRaw: {

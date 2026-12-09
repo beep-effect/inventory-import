@@ -14,11 +14,11 @@ import { YamlStringifyOptions } from "@beep/yaml/Yaml"
 import { Yaml } from "@beep/yaml/Yaml"
 import type { YamlNode } from "@beep/yaml/YamlNode"
 import { YamlMap, YamlPair, YamlScalar, YamlSeq } from "@beep/yaml/YamlNode"
+import { RawYamlDocument } from "@beep/yaml/YamlRawDocument"
 
 import { composeFirstDocument } from "../src/internal/composer/document.ts"
 import { MAX_NESTING_DEPTH } from "../src/internal/composer/state.ts"
 import { ParseOptionsInput, StringifyOptionsInput } from "../src/internal/options.ts"
-import { RawYamlDocument } from "../src/internal/rawDocument.ts"
 import {
   StringifyDepthExceeded,
   StringifyFailure,

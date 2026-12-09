@@ -261,50 +261,6 @@ export declare namespace YamlErrorCode {
 }
 
 /**
- * **Details**
- *
- * Position is offset-based only; the facade computes `line`/`character`
- * when materializing the public `YamlDiagnostic`.
- *
- * **Example** (Validate an offset-based diagnostic)
- *
- * ```ts
- * import * as S from "effect/Schema"
- * import { RawDiagnostic } from "./diagnostics.ts"
- *
- * console.log(S.is(RawDiagnostic)({ code: "UnexpectedToken", message: "Unexpected token", offset: 0, length: 1 })) // true
- * ```
- *
- * @category models
- */
-export class RawDiagnostic extends S.Opaque<RawDiagnostic, { readonly brand: unique symbol }>()(
-  S.Struct({
-    code: YamlErrorCode.pipe(S.annotateKey({ description: "The pipeline error or warning code." })),
-    message: S.String.pipe(S.annotateKey({ description: "The human-readable diagnostic message." })),
-    offset: S.Finite.pipe(S.annotateKey({ description: "The source offset at which the diagnostic starts." })),
-    length: S.Finite.pipe(S.annotateKey({ description: "The length of the diagnostic's source span." }))
-  }).pipe(
-    $I.annotate("RawDiagnostic", {
-      description: "A plain, offset-based diagnostic emitted by the engine before facade materialization."
-    })
-  )
-) {}
-
-export declare namespace RawDiagnostic {
-  /**
-   * `RawDiagnostic` as it is encoded.
-   *
-   * @category models
-   */
-  export interface Encoded {
-    readonly code: YamlErrorCode.Encoded
-    readonly message: string
-    readonly offset: number
-    readonly length: number
-  }
-}
-
-/**
  * The single source of truth for which diagnostic codes are fatal to a parse
  * (vs. recoverable warnings-as-data): fatality is a property of the code, declared once.
  *

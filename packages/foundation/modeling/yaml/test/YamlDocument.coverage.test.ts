@@ -9,10 +9,10 @@ import { YamlParseError, YamlStringifyError } from "@beep/yaml/Yaml"
 import { YamlDocument, documentFromRaw } from "@beep/yaml/YamlDocument"
 import type { YamlNode } from "@beep/yaml/YamlNode"
 import { YamlScalar, YamlSeq } from "@beep/yaml/YamlNode"
+import { RawDiagnostic, RawDirective, RawYamlDocument } from "@beep/yaml/YamlRawDocument"
 
 import { MAX_NESTING_DEPTH } from "../src/internal/composer/state.ts"
-import { RawDiagnostic, rethrowForeign } from "../src/internal/diagnostics.ts"
-import { RawDirective, RawYamlDocument } from "../src/internal/rawDocument.ts"
+import { rethrowForeign } from "../src/internal/diagnostics.ts"
 
 const tooDeep = A.reduce(
   A.range(0, MAX_NESTING_DEPTH + 1),

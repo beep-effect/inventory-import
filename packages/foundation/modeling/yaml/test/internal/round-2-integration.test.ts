@@ -9,6 +9,7 @@ import * as Struct from "effect/Struct"
 import { withStatics } from "@beep/schema/SchemaUtils"
 import type { YamlParseError } from "@beep/yaml/Yaml"
 import { Yaml } from "@beep/yaml/Yaml"
+import { RawDirective, RawYamlDocument } from "@beep/yaml/YamlRawDocument"
 
 import { composeFlowMap, composeFlowSeq, flattenFlowChildren } from "../../src/internal/composer/flow.ts"
 import { getScalarValue } from "../../src/internal/composer/scalars.ts"
@@ -17,7 +18,6 @@ import { CstNode } from "../../src/internal/cst.ts"
 import { parseCSTAll } from "../../src/internal/cstParser.ts"
 import { CstVisitorEvent, cstEvents } from "../../src/internal/cstVisitor.ts"
 import { ParseOptionsInput, StringifyOptionsInput } from "../../src/internal/options.ts"
-import { RawDirective, RawYamlDocument } from "../../src/internal/rawDocument.ts"
 import { stringifyValue } from "../../src/internal/stringifier.ts"
 
 const CstNodes = S.Array(CstNode).pipe(withStatics((schema) => ({ is: S.is(schema) })))

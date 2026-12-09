@@ -11,6 +11,7 @@ import * as Struct from "effect/Struct"
 import { YamlParseOptions } from "@beep/yaml/Yaml"
 import { Yaml } from "@beep/yaml/Yaml"
 import { YamlMap, YamlScalar, YamlSeq } from "@beep/yaml/YamlNode"
+import { RawDirective } from "@beep/yaml/YamlRawDocument"
 
 import { SemanticItem } from "../src/internal/composer/block.ts"
 import {
@@ -31,7 +32,6 @@ import {
 import { CstNode, childrenOf } from "../src/internal/cst.ts"
 import { parseCSTAll } from "../src/internal/cstParser.ts"
 import { ParseOptionsInput } from "../src/internal/options.ts"
-import { RawDirective } from "../src/internal/rawDocument.ts"
 import { trimmed } from "../src/internal/text.ts"
 
 function shapeOf(node: unknown): unknown {

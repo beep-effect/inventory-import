@@ -10,10 +10,10 @@ import { parse } from "yaml"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import type { YamlNode } from "@beep/yaml/YamlNode"
 import { YamlMap, YamlPair, YamlScalar, YamlSeq } from "@beep/yaml/YamlNode"
+import { RawDirective, RawYamlDocument } from "@beep/yaml/YamlRawDocument"
 
 import { composeFirstDocument } from "../../src/internal/composer/document.ts"
 import { ParseOptionsInput, StringifyOptionsInput } from "../../src/internal/options.ts"
-import { RawDirective, RawYamlDocument } from "../../src/internal/rawDocument.ts"
 import { renderDoubleQuoted, stringifyDocument, stringifyValue } from "../../src/internal/stringifier.ts"
 
 const scalar: {

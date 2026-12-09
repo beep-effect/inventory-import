@@ -9,6 +9,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { YamlMap } from "@beep/yaml/YamlNode"
+import type { RawYamlDocument } from "@beep/yaml/YamlRawDocument"
 
 import {
   composeAllDocuments,
@@ -20,7 +21,6 @@ import { composeFlowMap, composeFlowSeq } from "../../../src/internal/composer/f
 import { createState } from "../../../src/internal/composer/state.ts"
 import { parseCSTAll } from "../../../src/internal/cstParser.ts"
 import { ParseOptionsInput, StringifyOptionsInput } from "../../../src/internal/options.ts"
-import type { RawYamlDocument } from "../../../src/internal/rawDocument.ts"
 import { stringifyDocument, stringifyValue } from "../../../src/internal/stringifier.ts"
 import { fcRuns } from "../../support/fcRuns.ts"
 

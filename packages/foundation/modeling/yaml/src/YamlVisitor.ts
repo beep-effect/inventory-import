@@ -29,10 +29,10 @@ import { YamlDiagnostic } from "./YamlDiagnostic.schema.ts"
 import type { YamlPath } from "./YamlEdit.schema.ts"
 import type { YamlNode, YamlPair, YamlSeq } from "./YamlNode.ts"
 import { CollectionStyle, ScalarStyle, YamlAlias, YamlMap, YamlScalar } from "./YamlNode.ts"
+import type { RawYamlDocument } from "./YamlRawDocument.schema.ts"
 import { composeAllDocuments } from "./internal/composer/document.ts"
 import { $I } from "./internal/identity.ts"
 import { ParseOptionsInput } from "./internal/options.ts"
-import type { RawYamlDocument } from "./internal/rawDocument.ts"
 
 const isScalar = S.is(YamlScalar)
 const isAlias = S.is(YamlAlias)

@@ -16,6 +16,7 @@
     "./YamlLint": "./src/YamlLint.ts",
     "./YamlLintRule": "./src/YamlLintRule.schema.ts",
     "./YamlNode": "./src/YamlNode.ts",
+    "./YamlRawDocument": "./src/YamlRawDocument.schema.ts",
     "./YamlToken": "./src/YamlToken.ts",
     "./YamlVisitor": "./src/YamlVisitor.ts"
   },

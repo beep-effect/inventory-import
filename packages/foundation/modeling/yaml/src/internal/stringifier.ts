@@ -35,6 +35,8 @@ import {
   YamlSeq
 } from "../YamlNode.ts"
 import { IndentWidth } from "../YamlNode.ts"
+import type { RawDirective } from "../YamlRawDocument.schema.ts"
+import { RawYamlDocument } from "../YamlRawDocument.schema.ts"
 import { MAX_NESTING_DEPTH } from "./composer/state.ts"
 import { isPrimaryHandleTag, splitNamedHandle, tagPrefixFor } from "./composer/tags.ts"
 import { hasWidth } from "./cst.ts"
@@ -52,7 +54,6 @@ import {
 } from "./fold.ts"
 import { $I } from "./identity.ts"
 import type { StringifyOptionsInput } from "./options.ts"
-import type { RawDirective, RawYamlDocument } from "./rawDocument.ts"
 import { capitals, trimmed } from "./text.ts"
 
 const isYamlScalar = S.is(YamlScalar)
@@ -2461,8 +2462,7 @@ export const stringifyValueResult: {
  *
  * ```ts
  * import { StringifyOptionsInput } from "./options.ts"
- * import { RawYamlDocument } from "./rawDocument.ts"
- * import { stringifyDocument } from "./stringifier.ts"
+ *  * import { stringifyDocument } from "./stringifier.ts"
  * import { YamlScalar, YamlSeq } from "@beep/yaml/YamlNode"
  *
  * const doc = RawYamlDocument.make({
@@ -2493,8 +2493,7 @@ export const stringifyDocument: {
  *
  * ```ts
  * import * as Result from "effect/Result"
- * import { RawYamlDocument } from "./rawDocument.ts"
- * import { StringifyOptionsInput } from "./options.ts"
+ *  * import { StringifyOptionsInput } from "./options.ts"
  * import { stringifyDocumentResult } from "./stringifier.ts"
  *
  * const doc = RawYamlDocument.make({

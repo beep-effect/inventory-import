@@ -7,14 +7,14 @@ import * as MutableHashMap from "effect/MutableHashMap"
 import * as P from "effect/Predicate"
 import * as Struct from "effect/Struct"
 
+import { RawDiagnostic, RawDirective } from "@beep/yaml/YamlRawDocument"
+
 import { composeFlowMap, composeFlowSeq } from "../../../src/internal/composer/flow.ts"
 import { createState } from "../../../src/internal/composer/state.ts"
 import { parseDirective, resolveTagHandle, validateTagHandlesInDocument } from "../../../src/internal/composer/tags.ts"
 import type { CstNodeType } from "../../../src/internal/cst.ts"
 import { CstNode } from "../../../src/internal/cst.ts"
-import { RawDiagnostic } from "../../../src/internal/diagnostics.ts"
 import { ParseOptionsInput } from "../../../src/internal/options.ts"
-import { RawDirective } from "../../../src/internal/rawDocument.ts"
 
 const stateFor = (text: string) => createState(text, { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
 const token: {

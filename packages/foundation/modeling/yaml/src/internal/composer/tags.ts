@@ -14,12 +14,11 @@ import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
+import { RawDiagnostic, RawDirective } from "../../YamlRawDocument.schema.ts"
 import type { CstNode } from "../cst.ts"
 import { childrenOf } from "../cst.ts"
 import { CstNodeType } from "../cst.ts"
 import { parseCSTAll } from "../cstParser.ts"
-import { RawDiagnostic } from "../diagnostics.ts"
-import { RawDirective } from "../rawDocument.ts"
 import { trimmed } from "../text.ts"
 import type { ComposerState, NodeMeta } from "./state.ts"
 

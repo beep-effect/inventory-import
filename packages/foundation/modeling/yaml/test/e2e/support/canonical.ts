@@ -16,8 +16,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { YamlMap, YamlScalar, YamlSeq } from "@beep/yaml/YamlNode"
-
-import type { RawYamlDocument } from "../../../src/internal/rawDocument.ts"
+import type { RawYamlDocument } from "@beep/yaml/YamlRawDocument"
 
 const DQ_SHORT_ESCAPES: Readonly<Record<string, string>> = {
   "\\": "\\\\",

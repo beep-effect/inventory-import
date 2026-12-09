@@ -5,14 +5,13 @@ import * as MutableHashMap from "effect/MutableHashMap"
 import * as P from "effect/Predicate"
 
 import type { YamlNode } from "@beep/yaml/YamlNode"
+import type { RawDiagnostic, RawYamlDocument } from "@beep/yaml/YamlRawDocument"
 
 import { buildAnchorMap, getNodeValue } from "../../../src/internal/composer/anchors.ts"
 import { composeAllDocuments, composeFirstDocument } from "../../../src/internal/composer/document.ts"
-import type { RawDiagnostic } from "../../../src/internal/diagnostics.ts"
 import { isFatalCode } from "../../../src/internal/diagnostics.ts"
 import { ParseOptionsInput } from "../../../src/internal/options.ts"
 import { StringifyOptionsInput } from "../../../src/internal/options.ts"
-import type { RawYamlDocument } from "../../../src/internal/rawDocument.ts"
 import { stringifyDocument as stringifyRawDocument, stringifyValue } from "../../../src/internal/stringifier.ts"
 
 export { buildAnchorMap, getNodeValue }

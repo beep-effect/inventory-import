@@ -7,6 +7,7 @@ import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
 
 import { YamlMap, YamlScalar, YamlSeq } from "@beep/yaml/YamlNode"
+import type { RawYamlDocument } from "@beep/yaml/YamlRawDocument"
 
 import {
   composeAllDocuments,
@@ -19,7 +20,6 @@ import { createState } from "../../../src/internal/composer/state.ts"
 import type { CstNodeType } from "../../../src/internal/cst.ts"
 import { CstNode } from "../../../src/internal/cst.ts"
 import { ParseOptionsInput } from "../../../src/internal/options.ts"
-import type { RawYamlDocument } from "../../../src/internal/rawDocument.ts"
 
 const leaf: {
   (source: string, offset: number): (type: CstNodeType) => CstNode

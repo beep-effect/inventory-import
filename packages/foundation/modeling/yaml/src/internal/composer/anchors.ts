@@ -13,8 +13,8 @@ import * as Str from "effect/String"
 
 import type { YamlNode } from "../../YamlNode.ts"
 import { YamlAlias, YamlMap, YamlScalar, YamlSeq } from "../../YamlNode.ts"
+import { RawDiagnostic } from "../../YamlRawDocument.schema.ts"
 import type { CstNode } from "../cst.ts"
-import { RawDiagnostic } from "../diagnostics.ts"
 import type { ComposerState, NodeMeta } from "./state.ts"
 
 const isScalar = S.is(YamlScalar)

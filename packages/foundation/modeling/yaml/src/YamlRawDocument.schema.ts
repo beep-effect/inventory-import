@@ -1,20 +1,68 @@
 /**
- * The raw document the composer returns before the public document wraps it. It carries every diagnostic the composer found, in source order.
+ * The raw document the composer returns before the public document wraps it, with its offset-based diagnostics and
+ * its directives. It carries every diagnostic the composer found, in source order.
  *
  * @packageDocumentation
  */
 
 import * as S from "effect/Schema"
 
-import { YamlNode } from "../YamlNode.ts"
-import { RawDiagnostic } from "./diagnostics.ts"
-import { $I } from "./identity.ts"
+import { YamlErrorCode } from "./YamlDiagnostic.schema.ts"
+import { YamlNode } from "./YamlNode.ts"
+import { $I } from "./internal/identity.ts"
+
+/**
+ * A diagnostic as the engine reports it, by offset and length, before the public `YamlDiagnostic` adds its line and
+ * character.
+ *
+ * **Details**
+ *
+ * Position is offset-based only; the facade computes `line`/`character`
+ * when materializing the public `YamlDiagnostic`.
+ *
+ * **Example** (Validate an offset-based diagnostic)
+ *
+ * ```ts
+ * import * as S from "effect/Schema"
+ * import { RawDiagnostic } from "@beep/yaml/YamlRawDocument"
+ *
+ * console.log(S.is(RawDiagnostic)({ code: "UnexpectedToken", message: "Unexpected token", offset: 0, length: 1 })) // true
+ * ```
+ *
+ * @category models
+ */
+export class RawDiagnostic extends S.Opaque<RawDiagnostic, { readonly brand: unique symbol }>()(
+  S.Struct({
+    code: YamlErrorCode.pipe(S.annotateKey({ description: "The pipeline error or warning code." })),
+    message: S.String.pipe(S.annotateKey({ description: "The human-readable diagnostic message." })),
+    offset: S.Finite.pipe(S.annotateKey({ description: "The source offset at which the diagnostic starts." })),
+    length: S.Finite.pipe(S.annotateKey({ description: "The length of the diagnostic's source span." }))
+  }).pipe(
+    $I.annotate("RawDiagnostic", {
+      description: "A plain, offset-based diagnostic emitted by the engine before facade materialization."
+    })
+  )
+) {}
+
+export declare namespace RawDiagnostic {
+  /**
+   * `RawDiagnostic` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly code: YamlErrorCode.Encoded
+    readonly message: string
+    readonly offset: number
+    readonly length: number
+  }
+}
 
 /**
  * **Example** (Represent a version directive)
  *
  * ```ts
- * import { RawDirective } from "./rawDocument.ts"
+ * import { RawDirective } from "@beep/yaml/YamlRawDocument"
  * const directive = RawDirective.make({ name: "YAML", parameters: ["1.2"] })
  * console.log(directive.parameters[0]) // 1.2
  * ```
@@ -50,7 +98,7 @@ export declare namespace RawDirective {
  * **Example** (Represent an empty document)
  *
  * ```ts
- * import { RawYamlDocument } from "./rawDocument.ts"
+ * import { RawYamlDocument } from "@beep/yaml/YamlRawDocument"
  * const document = RawYamlDocument.make({
  *   contents: null, errors: [], warnings: [], directives: [],
  *   hasDocumentStart: false, hasDocumentEnd: false, hasDocumentStartTab: false

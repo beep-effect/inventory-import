@@ -6,6 +6,7 @@ import * as MutableHashMap from "effect/MutableHashMap"
 import * as MutableRef from "effect/MutableRef"
 
 import { YamlAlias, YamlMap, YamlPair, YamlScalar, YamlSeq } from "@beep/yaml/YamlNode"
+import { RawDiagnostic } from "@beep/yaml/YamlRawDocument"
 
 import {
   buildAnchorMap,
@@ -20,7 +21,6 @@ import {
 import { composeFlowMap, composeFlowSeq } from "../../../src/internal/composer/flow.ts"
 import { NodeMeta, createState } from "../../../src/internal/composer/state.ts"
 import { CstNode } from "../../../src/internal/cst.ts"
-import { RawDiagnostic } from "../../../src/internal/diagnostics.ts"
 import { ParseOptionsInput } from "../../../src/internal/options.ts"
 
 describe("anchor machinery boundary behavior", () => {

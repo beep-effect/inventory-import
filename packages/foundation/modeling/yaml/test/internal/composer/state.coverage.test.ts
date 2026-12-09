@@ -5,6 +5,8 @@ import * as MutableRef from "effect/MutableRef"
 import * as P from "effect/Predicate"
 import * as Struct from "effect/Struct"
 
+import { RawDiagnostic } from "@beep/yaml/YamlRawDocument"
+
 import { composeFlowMap, composeFlowSeq } from "../../../src/internal/composer/flow.ts"
 import {
   LineColumn,
@@ -20,7 +22,6 @@ import {
   lineCol
 } from "../../../src/internal/composer/state.ts"
 import { CstNode } from "../../../src/internal/cst.ts"
-import { RawDiagnostic } from "../../../src/internal/diagnostics.ts"
 import { ParseOptionsInput } from "../../../src/internal/options.ts"
 
 describe("composer state coverage", () => {
