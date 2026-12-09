@@ -11009,6 +11009,15 @@
       "rationale": "collectionsCode isGlobalRead matches reads of listed values on global objects, while wordsCode holdsConstants says whether a value is a literal tree holding no functions."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:b193bba8c7c66907f9e75a5a64ba4f4cad2ace19a21bcd2370cd2d75e395415b",
+      "review_key": "similar-code:review:v1:c393508d0ac42c896db6f35d66aae46d5768845a9511c1a2fcd421fcb87b7969",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "apikeyFields and subscriptionFields share only the column-builder pattern of authColumns.ts: they build two different Better Auth tables (apikey's key, refill and rate-limit columns against subscription's Stripe plan state), and subscription takes its status and cancel flag from the caller because each database defaults them its own way."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:b1eaf7ad501a380b4e492849a08a5ffaea53147fb2d10d5200d3cc2551d21782",
       "review_key": "similar-code:review:v1:66d3eb5eb36920033d4d6e90eed4f1c81f6cac75640ea32813271312d8f86c6b",
       "candidate_worthy": true,
@@ -15482,6 +15491,15 @@
       "rationale": "DialogHeader (dialog.tsx) renders `dialog-header` as <div> with \"flex flex-col gap-2 text-center\"; AlertTitle (alert.tsx) renders `alert-title` as <div> with \"col-start-2 line-clamp-1 min-h-4 font-medium\". Different parts that only share a thin wrapper shape; vendored, never edited."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:fa24406a4ec311047e3382fabcb0db5f3a95b7ac883a11dd93df1fac02e221f0",
+      "review_key": "similar-code:review:v1:a4524cbdb0f59f1210893a35f1e95b95b0f3597d4678e920801298a30f730c80",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Their shared startup (settings, operators, providers, usernames, One Tap, billing, Dub, keys) is already one function, authStartup. What remains differs: signIn builds one Better Auth on D1 with sign-up, the stage password and background tasks; trialSignIn builds on PostgreSQL per request, splits browser and SCIM directory handlers, adds account recovery and passkeys, and refuses sign-up."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:fa2f9a2be7bec3f364babb0b67c3a4b4a349245947001734367d822ef1b4b2d9",
       "review_key": "similar-code:review:v1:c35c3f6c16891a8524728a46707d3b0830a10e5304db275d118d11fcf91225d4",
       "candidate_worthy": true,
@@ -15822,6 +15840,51 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "signIn builds the D1 Better Auth layer for the ordinary site (rate limit, reference page in development); trialSignIn builds the trial's PostgreSQL layer with SCIM handoff to D1, the directory session view, the challenge and the integration stage's plugin routes. Both compose the shared plugin set; their stores and handlers differ."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:454eae0c63cb8e7325ecbb9d74308f76cfd18d7afeaec6ff2a5f7a01048a3d51",
+      "review_key": "similar-code:review:v1:8715f6a46c9745b2ff6c2b180a825b459e3556a7e87e520c8434b26162222a2a",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "pullOf (test support) already calls pullRequestRead: it fills a PullRequestNode from a test's few fields and defaults (branch, opened, paths, file count) and hands it to the census's constructor. One is a fixture builder over the other, not a second implementation."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:530c67124aaee9de8cc2607d9e27e495501608e33127c897f05788b4a47e093e",
+      "review_key": "similar-code:review:v1:7863161290a4018d486beaada6a354de8aa05890913ec63a9d2dccee5063a9e5",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Census.test fixture builds seven runs (pull requests, a rerun, pushes to main and a release, a dispatch) with their jobs for the census of run outcomes; CensusPulls.test fixture builds four pull requests (code, documents, open, merged before the window) and eight runs with their jobs for the census by pull request. Different data for different programs; the record builders they share (runOf, jobOf, pullOf) are already one."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:ea14a12b6e2922e73d1d761dc56cbc6a623c593b3e90dac7676c7033fcd77f23",
+      "review_key": "similar-code:review:v1:9642f198bb5774436e76d7dfe29455d543153c9e6970cc2de7156904ddbe8176",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "runOf makes a WorkflowRun (id, event, branch, attempt, made); jobOf makes a WorkflowJob (name, made, started, completed). Two different records with different fields and defaults; they share only the success default for a conclusion."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:076444f4e356bfed06526647ea80f8202f94d2a1c2d609a11ad96e269cbb7e5b",
+      "review_key": "similar-code:review:v1:e6296d7611fefb458f9aa975d6ca0c4762ab37581f97d1ded354fc4e5ebc2434",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "mergedPullOf already calls pullOf: it fixes the branch to topic-<number>, the opening instant and closed = merged, and passes the rest on. One is a narrower fixture builder over the other, not a second implementation."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:ff61a3905c3af5e4e66f9a3f0fd9f052be891cf1d0076f071b557f044794dc5f",
+      "review_key": "similar-code:review:v1:fa2c672169f7c508b5c558126ee0ca0e4ca419de0dcc3a17beef957ba76f0d84",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "mergedPullOf makes the census's PullRequestRead (branch, instants, paths, file count) through pullOf; GoalDone.test's pull makes an OpenPullRequest (title, url, body, head) for the goal's done check. Two different records for two different programs; they share only a pull request's number."
     }
   ]
 }

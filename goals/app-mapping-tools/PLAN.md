@@ -40,11 +40,42 @@ authorized the browser and local server work required by this goal. Routine vali
 | 23 | `map test` and `map record`; the planner, generator and healer ported into skills | 5 | PR 2 merged | done [trial 7](history/2026-12-09-trial-7-green.md) |
 | 24 | Trial 7: the attack on the guard | 5 | 18, 23 | done [trial 7](history/2026-12-09-trial-7-green.md) |
 | 25 | Trial 8: the store's layout | 6 | 13, 16, 20, 21 | done [trial 8](history/trial-8-store-layout.md#result) |
-| 26 | `map validate`, the `map-keeper` skill, the commands' rows in the docs | 6 | 25 | doing |
-| 27 | Close the goal: the SPEC's status, the Acceptance boxes, a closing note | closing | PR 6 merged | todo |
+| 26 | `map validate`, the `map-keeper` skill, the commands' rows in the docs | 6 | 25 | done [Validate.test.ts](https://github.com/beep-effect/inventory-import/actions/runs/48302576693) |
+| 27 | Close the goal: the SPEC's status, the Acceptance boxes, a closing note | closing | PR 6 merged | done [closing note](#closing-note) |
 
 Benjamin's: starting the goal; lifting the compute limit, or excepting this goal from it, before step 5; and, if a
 trial's attack gets past the guard and cannot be closed in the browser, whether the guard becomes a local proxy
 (the brief's "What a route handler cannot close").
 
 Each trial leaves a record in `history/` named for it, which the SPEC's Acceptance cites.
+
+## Closing note
+
+**What stands.** `@beep/app-map` and its `bun run beep map` commands: `capture` behind one guarded browser (a pace,
+a host list, no source map, no write but a tagged record on its own list, refusals counted and the session stopped
+on a repeat), `state` and `routes` with the `explorer` skill, `components` and `clip` with design tokens, `introspect`,
+`operations` and `shapes` (Effect v4 Schemas from captured bodies), `stack` with the `stack-evidence` skill, `test` and
+`record` with the planner, generator and healer skills behind the guarded Playwright `test` (`@beep/app-map/playwright`),
+and `validate` and `query` with the `map-keeper` skill over a DuckDB store that refuses raw captures and secrets. The
+eight trials each left a record in `history/`, and every Acceptance box cites one, a hosted run or both.
+
+**What was learned.**
+
+1. The Playwright CLI is the driver: it took fewer tool calls than the MCP route in trial 1, and the guard belongs on
+   the browser Playwright hands out, not on the agent's tools.
+2. A route handler can hold the guard (trial 7's attacks, 37 hosted tests, refused before any reached a server) once
+   the browser starts offline, is sealed until the guard holds it, and refuses a debug or inspector mode at launch.
+3. Production React builds give no readable component names (trial 5): components are known by their rules and
+   their pictures, not by fibers.
+4. Compute decides where a run can go: the last components run needed a hidden display on a machine with a browser
+   and spare load, which took two delegated decisions to place.
+
+**What is left, as follow-ups outside this goal.**
+
+1. A request that answers after capture's 15 s wait stops the session (seen once on a 17 s confirm in step 16).
+2. `map query` can read tables from two rebuilds, and the component report is written inside the capture session's
+   finish step (CodeRabbit's review of #1417; each needs a design of its own).
+3. `map components` walks routes only, so a sheet or dialog with no address is reported missed (the review's
+   "Why flagged?" sheet in step 16).
+4. The first walk of a real target runs from its own private repository, with its owner signed in, under the guard
+   this goal built.

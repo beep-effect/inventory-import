@@ -29,6 +29,7 @@ import { checkRun } from "./CheckRunner.task.ts"
 import { checkSentence, checkSummary } from "./CheckSummary.task.ts"
 import type { RootRun } from "./CheckTier.schema.ts"
 import { CheckTier, RootRun as RootRunSchema, proofsTasks } from "./CheckTier.schema.ts"
+import { PartitionId } from "./CiPartition.schema.ts"
 import { LedgerLawsMode } from "./LawsByFile.schema.ts"
 import { LedgerLaw } from "./LedgerLaws.schema.ts"
 
@@ -177,7 +178,7 @@ export const checkProfileCommand = Command.make(
     "Say whether the change since a commit is documents only and whether it reaches what a CI job runs"
   ),
   Command.withDescription(
-    "Say whether the change since a commit is documents only and whether it reaches what a CI job runs: what CI asks before a job's work on a pull request (`goals/change-classification`). The jobs are `rest`, `web`, `slow`, `prove`, `verify`, `fold`, `reason`, `two-reviewers`, `preview` and `fallow`. It prints one sentence naming the first file that decided it, then `documents=true` or `false`, then `run=true` or `false`. A change it cannot read, a change to the install, to a workflow or to its own rules, and a file it does not know all run the job."
+    "Say whether the change since a commit is documents only and whether it reaches what a CI job runs: what CI asks before a job's work on a pull request (`goals/change-classification`). The jobs are `rest`, `web`, `slow`, `prove`, `verify`, `fold`, `reason`, `two-reviewers`, `preview` and `fallow`. It prints one sentence naming the first file that decided it, then `documents=true` or `false`, then `run=true` or `false`. A change it cannot read, a change to the install, to a workflow or to its own rule files, and a file it does not know all run the job. Every workspace's manifest runs every job, and `bun.lock` is a change to the workspaces whose resolved packages it changed, or to every job when that cannot be told."
   ),
   example({
     words: "web origin/main",
@@ -196,22 +197,34 @@ export const checkLawsCommand = Command.make(
       Flag.withDescription("Select all laws, the documentation ledgers, or the remaining root laws"),
       Flag.withDefault("all")
     ),
+    part: Flag.Literals("part", PartitionId.literals).pipe(
+      Flag.withDescription(
+        "Run only the laws the partition table gives this partition of CI's laws job. Repeat for each partition a packed runner runs"
+      ),
+      Flag.atLeast(1),
+      Flag.optional
+    ),
     args: Argument.String("args").pipe(Argument.withDescription("Turbo's flags, after --"), Argument.variadic())
   },
   (flags) =>
-    checkLaws(flags).pipe(
-      recordedAs(startOf({ subject: RunSubject.cases.Laws.make({ shard: flags.shard }), args: flags.args }))
-    )
+    checkLaws({
+      args: flags.args,
+      shard: flags.shard,
+      parts: O.getOrElse(flags.part, A.empty<PartitionId>)
+    }).pipe(recordedAs(startOf({ subject: RunSubject.cases.Laws.make({ shard: flags.shard }), args: flags.args })))
 ).pipe(
   Command.withShortDescription("Run every law of bun run check through turbo, and no package task"),
   Command.withDescription(
-    "Run every law of bun run check through turbo, and no package task: what CI's `laws` job runs on every change, documents included."
+    "Run every law of bun run check through turbo, and no package task: what CI's `laws` job runs on every change, documents included. With --shard, one half of them; with --part <partition>, repeated, only the laws the partition table gives those partitions, as one runner of CI's laws job runs them."
   ),
-  example({ does: "Every law, as CI's laws job runs them" })
+  examples([
+    { does: "Every law, as CI's laws job runs them" },
+    { words: "--shard root --part laws-ledgers", does: "The three longest root laws, as their runner on CI runs them" }
+  ])
 )
 /**
- * Runs the laws that compare their ledger with main, one after another in this one process over one reading of the
- * tree, each printing under its own name.
+ * Runs the laws that compare their ledger with main on worker threads of this one process, each printing under its own
+ * name.
  *
  * @category programs
  */
@@ -244,7 +257,7 @@ export const checkLedgerLawsCommand = Command.make(
     "Run the laws that compare their ledger with main in one process, each by file or whole, and fail if any fails"
   ),
   Command.withDescription(
-    "Run the 25 laws that compare their ledger with main (`ledger-laws:check`) one after another in one process, over one reading of the tree: git's list of the files and each file's text are read once, and the CLI starts once. A law proven by file (`ByFileLaw`) judges only the files changed since main, against main's ledger, unless the change touches something else it reads (its ledger, the CLI's code or a workspace it imports, a manifest, an ignore file, a kit's manifest, `bun.lock`), or no base with main can be read; then it runs whole, and so does every other law. Each prints what it prints alone, then its verdict under its own task's name and how it was run; the run fails when any law fails. Never cached: main is no file turbo can hash. Each law still runs alone by its own name (`bun run beep laws readonly`). The laws that read nothing from main are not among them: each is a task of its own that turbo replays while the files it reads are unchanged."
+    "Run the 25 laws that compare their ledger with main (`ledger-laws:check`) on worker threads of one process, as many as the workers the runner gives the task (`RAYON_NUM_THREADS`, else four), one law at a time on each, each thread reading git's list of the files and each file's text once, and the CLI starts once. A law proven by file (`ByFileLaw`) judges only the files changed since main, against main's ledger, unless the change touches something else it reads (its ledger, the CLI's code or a workspace it imports, a manifest, an ignore file, a kit's manifest, `bun.lock`), or no base with main can be read; then it runs whole, and so does every other law. Each prints what it prints alone, then its verdict under its own task's name and how it was run; the run fails when any law fails. Never cached: main is no file turbo can hash. Each law still runs alone by its own name (`bun run beep laws readonly`). The laws that read nothing from main are not among them: each is a task of its own that turbo replays while the files it reads are unchanged."
   ),
   examples([
     { does: "Every law that compares its ledger with main, in one process" },
@@ -306,14 +319,26 @@ export const checkPackagesCommand = Command.make(
  *
  * @category programs
  */
-export const checkReplayCommand = Command.make("replay", {}, () => checkReplay()).pipe(
+export const checkReplayCommand = Command.make(
+  "replay",
+  {
+    last: Flag.Int("last").pipe(
+      Flag.withDescription("Only the latest merged pull requests, this many; every one without it"),
+      Flag.optional
+    )
+  },
+  ({ last }) => checkReplay({ last })
+).pipe(
   Command.withShortDescription(
-    "Set today's change profile beside how each CI job ended on every merged pull request, and count what it would skip"
+    "Set today's change profile beside how each CI job ended on merged pull requests, and count what it would skip"
   ),
   Command.withDescription(
-    "Classify every commit of every merged pull request with today's change profile and set it beside how each CI job ended on it: for each job, how many runs the profile would have skipped and which of those were red. About 2,000 requests to GitHub; run it before a rule that skips is changed."
+    "Classify every commit of the merged pull requests (the latest ones with --last) with the change profile of the code it runs from, and set it beside how each CI job ended on it: for each job, how many runs the profile would have skipped and which of those were red. Each commit is placed with the workspaces it and its base held, read from git as one graph, and today's turbo inputs. One request to GitHub for each commit, about nine for each pull request, against the 5,000 an hour the tools share; run it from the branch that holds a rule before that rule skips anything."
   ),
-  example({ does: "Replays every merged pull request; about 2,000 requests to GitHub" })
+  examples([
+    { words: "--last 100", does: "Replays the latest 100 merged pull requests; about 900 requests to GitHub" },
+    { does: "Replays every merged pull request; more requests than an hour allows" }
+  ])
 )
 /**
  * Type-checks every package through turbo (`check` in each); accepts turbo's flags after `--`.

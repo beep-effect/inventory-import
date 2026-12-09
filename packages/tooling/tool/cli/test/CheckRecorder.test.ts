@@ -582,7 +582,7 @@ describe("the check recorder", () => {
           const words = Str.split("\n")(Str.trim(written))
           expect(words).toHaveLength(3)
           expect(words[0]).toMatch(
-            /^run test prove verify test:slow test:live --filter=@x\/a --continue --summarize --concurrency=/
+            /^run test test:second prove verify test:slow test:live --filter=@x\/a --continue --summarize --concurrency=/
           )
           expect(words[1]).toMatch(
             /^run lint @beep\/repo-cli#cycles:check @beep\/repo-cli#scratch-lint:check --filter=@x\/a --continue --summarize --concurrency=/

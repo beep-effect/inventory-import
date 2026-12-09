@@ -24,26 +24,22 @@ import type { D1Database } from "@cloudflare/workers-types"
 import type { BetterAuthOptions } from "better-auth"
 
 import { BetterAuth } from "@beep/better-auth/BetterAuth"
-import { BetterAuthSettings } from "@beep/better-auth/BetterAuthConfig"
 import type { AuthBackgroundTasks } from "@beep/better-auth/Hooks"
 import * as Span from "@beep/observability/Span"
 
 import type { SignInCodeDeliveryShape } from "@inventory/access-domain/Session/SignInCodeDelivery.port"
 import { mayCreateAccount } from "@inventory/access-domain/Session/SignUp.rules"
 import { passwordToVerify } from "@inventory/access-domain/Session/StagePassword.rules"
-import { UsernameDirectory } from "@inventory/access-domain/Username/UsernameDirectory.port"
 import { CrossSiteRequest } from "@inventory/kernel/AccessError"
 import { Invariant } from "@inventory/kernel/Invariant"
 import { RequestSource } from "@inventory/kernel/SameOrigin"
 
-import { namedOperators } from "./AccountRecovery.config.ts"
-import { authSettings } from "./Auth.config.ts"
 import { AuthStore, composeAuth } from "./AuthComposition.config.ts"
 import { authAdapterOptions, authDatabase } from "./AuthDatabase.config.ts"
 import { authOptions } from "./AuthOptions.config.ts"
 import { authPlugins } from "./AuthPlugins.config.ts"
-import { configuredProviders, googleOneTap } from "./SocialSignIn.config.ts"
 import { testAccountPassword } from "./TestAccounts.config.ts"
+import { authStartup } from "./internal/authStartup.ts"
 
 /**
  * Better Auth for this Worker, on the D1 binding, from the sign-in settings. In production a missing or short
@@ -73,59 +69,53 @@ export const signIn = (options: {
 }) =>
   Layer.unwrap(
     Effect.gen(function* () {
-      const registry = yield* Effect.serviceOption(UsernameDirectory)
-      const operators = yield* namedOperators
-      const settings = yield* authSettings({ production: options.production })
-      const providers = configuredProviders(settings)
+      const { settings, operators, providers, usernames, oneTap, billing, dub, keys } = yield* authStartup({
+        production: options.production
+      })
       const context = yield* Effect.context()
-      return BetterAuth.layer(
-        BetterAuthSettings.make({
-          secret: settings.secret,
-          publicUrl: settings.publicUrl,
-          production: options.production
-        }),
-        (resolved) => {
-          const built = authOptions({
-            database: drizzleAdapter(authDatabase(options.database), authAdapterOptions),
-            secret: resolved.secret,
-            baseURL: resolved.baseURL,
-            // Secure cookies in a production build, unless the configured address is plain http (a private network
-            // without TLS: a browser drops a Secure cookie there, and nobody could sign in); and under
-            // `bun run dev:https` once BETTER_AUTH_URL names its https address.
-            secureCookies: resolved.secureCookies,
-            pwnedPasswordCheck: settings.pwnedPasswordCheck,
-            mayCreateAccount: O.some((email) => mayCreateAccount(settings.signUp, email)),
-            passwordToVerify: O.some((typed) =>
-              passwordToVerify({
-                stage: O.map(settings.testAccountPassword, Redacted.value),
-                repository: testAccountPassword,
-                typed
-              })
-            ),
-            backgroundTasks: options.backgroundTasks,
-            rateLimit: options.rateLimit,
-            outbound: options.signInCodes,
-            logContext: context,
-            providers
-          })
-          // The plugins declared to run on both stores; one that needs PostgreSQL is left out here.
-          const composed = composeAuth({
-            rules: built,
-            store: AuthStore.Enum.D1,
-            declared: authPlugins({
-              passkeySite: O.none(),
-              challenge: O.none(),
-              usernames: O.map(registry, ({ client }) => client),
-              signInCodes: options.signInCodes,
-              directory: O.none(),
-              issuer: resolved.issuer,
-              operators,
-              oneTap: googleOneTap(providers.google)
+      return BetterAuth.layer(keys, (resolved) => {
+        const built = authOptions({
+          database: drizzleAdapter(authDatabase(options.database), authAdapterOptions),
+          secret: resolved.secret,
+          baseURL: resolved.baseURL,
+          // Secure cookies in a production build, unless the configured address is plain http (a private network
+          // without TLS: a browser drops a Secure cookie there, and nobody could sign in); and under
+          // `bun run dev:https` once BETTER_AUTH_URL names its https address.
+          secureCookies: resolved.secureCookies,
+          pwnedPasswordCheck: settings.pwnedPasswordCheck,
+          mayCreateAccount: O.some((email) => mayCreateAccount(settings.signUp, email)),
+          passwordToVerify: O.some((typed) =>
+            passwordToVerify({
+              stage: O.map(settings.testAccountPassword, Redacted.value),
+              repository: testAccountPassword,
+              typed
             })
+          ),
+          backgroundTasks: options.backgroundTasks,
+          rateLimit: options.rateLimit,
+          outbound: options.signInCodes,
+          logContext: context,
+          providers
+        })
+        // The plugins declared to run on both stores; one that needs PostgreSQL is left out here.
+        const composed = composeAuth({
+          rules: built,
+          store: AuthStore.Enum.D1,
+          declared: authPlugins({
+            passkeySite: O.none(),
+            challenge: O.none(),
+            usernames,
+            signInCodes: options.signInCodes,
+            directory: O.none(),
+            issuer: resolved.issuer,
+            operators,
+            oneTap,
+            billing,
+            dub
           })
-          return options.configureReference(composed)
-        }
-      )
+        })
+        return options.configureReference(composed)
+      })
     })
   )
 

@@ -17,16 +17,14 @@ import { PublicUrl } from "@beep/better-auth/BetterAuthConfig"
 import { SignUpInvited, SignUpOpen } from "@inventory/access-domain/Session/values/SignUpRule.value"
 import { SignUpSetting } from "@inventory/access-domain/Session/values/SignUpSetting.value"
 
+import { DubTokenSetting } from "./DubLead.config.ts"
+import { StripeSecretSetting, WebhookSecretSetting } from "./OrganizationBilling.config.ts"
 import { testAccountPassword } from "./TestAccounts.config.ts"
+import { orBlank } from "./internal/blankSetting.ts"
 import { $I } from "./internal/identity.ts"
 
 const emptyUrl = ""
 
-/** The encoded side of a setting that may be left blank: the value it holds, or `blank` for none. */
-const orBlank =
-  <E>(blank: E) =>
-  (value: O.Option<E>): E =>
-    O.match(value, { onNone: () => blank, onSome: (held) => held })
 const OptionalPublicUrl = S.Union([S.Literal(emptyUrl), PublicUrl]).pipe(
   S.decodeTo(
     S.Option(PublicUrl),
@@ -148,6 +146,13 @@ export const authSettingCodecs = { OptionalPublicUrl, SigningSecret, OptionalSta
  *   and One Tap are on. Either missing, both stay off. The secret is redacted. The id is public.
  * - `MICROSOFT_CLIENT_ID` and `MICROSOFT_CLIENT_SECRET`: the Entra application's id and secret. Both set, Microsoft
  *   sign-in is on. Either missing, it stays off.
+ * - `STRIPE_SECRET_KEY`: secret. A Stripe test key (`sk_test_` or `rk_test_`), supplied from an `op://` reference.
+ *   Empty leaves billing off. A live key (`sk_live_` or `rk_live_`) refuses to start. Set it only together with
+ *   `STRIPE_WEBHOOK_SECRET`.
+ * - `STRIPE_WEBHOOK_SECRET`: secret. The `whsec_` value Stripe signs webhooks with, supplied from an `op://` reference.
+ *   Empty leaves billing off.
+ * - `DUB_API_KEY`: secret. A Dub token, supplied from an `op://` reference. Empty sends no lead. A lead is Dub's click
+ *   id and the new account's id, and only for an email sign-up the admission rule allows.
  *
  * @category constructors
  */
@@ -166,7 +171,12 @@ export const authSettings = (build: { readonly production: boolean }) =>
     googleClientId: Config.schema(OptionalClientId, "GOOGLE_CLIENT_ID").pipe(Config.withDefault(O.none())),
     googleClientSecret: Config.schema(SigningSecret, "GOOGLE_CLIENT_SECRET").pipe(Config.withDefault(O.none())),
     microsoftClientId: Config.schema(OptionalClientId, "MICROSOFT_CLIENT_ID").pipe(Config.withDefault(O.none())),
-    microsoftClientSecret: Config.schema(SigningSecret, "MICROSOFT_CLIENT_SECRET").pipe(Config.withDefault(O.none()))
+    microsoftClientSecret: Config.schema(SigningSecret, "MICROSOFT_CLIENT_SECRET").pipe(Config.withDefault(O.none())),
+    stripeSecretKey: Config.schema(StripeSecretSetting, "STRIPE_SECRET_KEY").pipe(Config.withDefault(O.none())),
+    stripeWebhookSecret: Config.schema(WebhookSecretSetting, "STRIPE_WEBHOOK_SECRET").pipe(
+      Config.withDefault(O.none())
+    ),
+    dubToken: Config.schema(DubTokenSetting, "DUB_API_KEY").pipe(Config.withDefault(O.none()))
   })
 
 /**

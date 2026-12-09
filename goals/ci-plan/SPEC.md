@@ -45,19 +45,30 @@ request, a merge group and a push, with the wait for a runner counted.
 
 ## Acceptance
 
-- [ ] `bun run beep ci census` prints, for a window of `ci.yml` runs, each event's and each job's runs, wait for a
+- [x] `bun run beep ci census` prints, for a window of `ci.yml` runs, each event's and each job's runs, wait for a
       runner and work at p50 and p95, and the time to each required name's answer; [PLAN](PLAN.md) holds the
       baseline of the week before step 2.
-- [ ] One merged pull request shows its merge group's jobs ran every task forced and wrote the cache, and its push
+      Met: the command is in `main`, and [PLAN](PLAN.md), "Baseline", holds the week before step 2.
+- [x] One merged pull request shows its merge group's jobs ran every task forced and wrote the cache, and its push
       to `main` replayed every task: read from both runs' kept turbo times.
-- [ ] A push to a release branch reads the cache and neither forces nor writes, as before: held by the test of the
+      Met on #1390: its merge group (run 47611530144) forced and wrote, its push (run 47613314222) replayed, by job
+      durations; a queue's push is read task by task in [report 02](../../explorations/ci-sharding/research/02-what-does-not-replay.md).
+- [x] A push to a release branch reads the cache and neither forces nor writes, as before: held by the test of the
       workflow's expressions.
-- [ ] A push of a branch named `gh-readonly-queue/main/x` by a person with write access is refused: shown once, with
+      Met: `test/SharedCacheWorkflow.test.ts`, the case "a push to a release branch".
+- [x] A push of a branch named `gh-readonly-queue/main/x` by a person with write access is refused: shown once, with
       the ruleset's readback beside it.
-- [ ] A pull request that changes one package allocates only the partitions that package reaches: its run's list of
+      Met 2026-12-05: a push of `gh-readonly-queue/main/probe-764a94aeb` was refused ("Cannot create ref due to
+      creations being restricted"), ruleset 28833065 read back; in [PLAN](PLAN.md)'s log.
+- [x] A pull request that changes one package allocates only the partitions that package reaches: its run's list of
       jobs, beside what `bun run beep ci plan` printed for it.
-- [ ] A plan with a partition removed fails the job that derives it again: held by a test.
-- [ ] `bun run check` refuses a partition table that leaves a package or a CI task out, or names one twice.
+      Met on #1476, one file of `@beep/app-map` changed: run 48319823372's plan job printed "6 of 13 partitions
+      allocated" and named the seven left out, and the run's jobs are those six partitions' and no other.
+- [x] A plan with a partition removed fails the job that derives it again: held by a test.
+      Met: `test/CiPlan.test.ts`, "fails a plan with a partition removed, naming it".
+- [x] `bun run check` refuses a partition table that leaves a package or a CI task out, or names one twice.
+      Met: the law `ci-partitions:check`, and `test/CiPlan.test.ts`, "refuses a table with a package's partition
+      removed, naming its tasks".
 - [ ] The pre-push hook selects from the same table: one source, shown by the hook's receipt and the plan agreeing
       on one change.
 - [ ] No job's work is over 8 minutes at p95 in the census of the week after step 4, but the search of the catalog's
@@ -65,7 +76,8 @@ request, a merge group and a push, with the wait for a runner counted.
       ([decision](../../explorations/ci-sharding/decisions/2026-12-09-the-search-of-the-model-stays-whole.md)).
 - [ ] The census of a week after step 3 in which `main` was green shows the required names answered within 15
       minutes at p95 on each event. If it does not, the overflow question is put to Benjamin with the census.
-- [ ] `docs/standards/engineering.md`, "The check on CI", says what the plan is and where the table lives.
+- [x] `docs/standards/engineering.md`, "The check on CI", says what the plan is and where the table lives.
+      Met: its paragraph "The plan".
 
 ## Decisions
 

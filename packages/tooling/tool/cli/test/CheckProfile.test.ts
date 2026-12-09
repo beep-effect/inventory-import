@@ -39,6 +39,7 @@ import {
   isDocument,
   isDocumentIn,
   jobs,
+  unionPackages,
   unreadableProfile
 } from "../src/commands/Check/CheckProfile.schema.ts"
 import { LeftOutReason, MatrixJob } from "../src/commands/Check/CiPartition.schema.ts"
@@ -61,7 +62,7 @@ describe("the always-run list", () => {
     expect(label("packages/catalog/domain/package.json")).toBe("a package.json")
     expect(label(".github/workflows/fallow.yml")).toBe(".github/workflows/")
     expect(label("packages/tooling/tool/cli/src/commands/Check/CheckProfile.schema.ts")).toBe(
-      "packages/tooling/tool/cli/src/commands/Check/"
+      "packages/tooling/tool/cli/src/commands/Check/CheckProfile.schema.ts"
     )
   })
   it("holds nothing that only looks alike", () => {
@@ -103,13 +104,28 @@ describe("what check changed takes as a change to every package", () => {
 })
 
 describe("what a document is", () => {
-  it("is markdown under docs/, goals/ or explorations/, or at the root", () => {
-    for (const path of ["docs/ui.md", "goals/ci-speed/PLAN.md", "explorations/README.md", "CLAUDE.md", "README.md"]) {
+  it("is markdown under docs/, goals/, explorations/, the root's decisions/ or .agents/, or at the root", () => {
+    for (const path of [
+      "docs/ui.md",
+      "goals/ci-speed/PLAN.md",
+      "explorations/README.md",
+      "CLAUDE.md",
+      "README.md",
+      "decisions/2026-12-09-a-choice.md",
+      ".agents/skills/shadcn/SKILL.md",
+      ".agents/traits/no-spread.md"
+    ]) {
       expect(isDocument(path), path).toBe(true)
     }
   })
   it("is not markdown inside a package or an app, nor any other folder", () => {
-    for (const path of ["packages/review/README.md", "apps/inventory/README.md", ".claude/agents/qa.md"]) {
+    for (const path of [
+      "packages/review/README.md",
+      "apps/inventory/README.md",
+      ".claude/agents/qa.md",
+      "packages/review/decisions/a.md",
+      "packages/x/.agents/a.md"
+    ]) {
       expect(isDocument(path), path).toBe(false)
     }
   })
@@ -229,6 +245,46 @@ describe("the profile of a change", () => {
     for (const job of every) expect(profile(job, []).run, job).toBe(true)
     expect(ChangeKind.guards.Unreadable(profile("web", []).change)).toBe(true)
   })
+  it("a workspace's manifest still runs every job, and the root's as what every install reads", () => {
+    for (const job of every) {
+      expect(profile(job, ["packages/review/package.json"]).change, job).toEqual(
+        ChangeKind.cases.Rules.make({ file: "packages/review/package.json", entry: "a package.json", kind: "Rules" })
+      )
+      expect(profile(job, ["package.json"]).change, job).toEqual(
+        ChangeKind.cases.Rules.make({ file: "package.json", entry: "package.json", kind: "Install" })
+      )
+    }
+  })
+  it("a new decision or an agent's guidance is a documents run", () => {
+    for (const path of ["decisions/2026-12-09-a-choice.md", ".agents/skills/shadcn/SKILL.md"]) {
+      for (const job of every) {
+        const answer = profile(job, [path])
+        expect(answer.run, `${job} ${path}`).toBe(job === "rest")
+        expect(documentsOnly(answer), `${job} ${path}`).toBe(true)
+      }
+    }
+  })
+  it("an index of an agent's skill a test reads is code of the workspace whose test reads it", () => {
+    const index = ".agents/skills/effect-first-development/references/module-index/array.md"
+    const read = [
+      ...reads,
+      TaskRead.cases.One.make({
+        reader: "@beep/repo-cli",
+        glob: ".agents/skills/effect-first-development/references/module-index/**"
+      })
+    ]
+    const answer = changeProfile(
+      ProfileInput.make({
+        job: "slow",
+        base: "1234567890abcdef",
+        packages: graph,
+        taskReads: read,
+        changedFiles: [index]
+      })
+    )
+    expect(answer.change).toEqual(ChangeKind.cases.Code.make({ files: 1 }))
+    expect(answer.run).toBe(true)
+  })
   it("on documents only, runs rest for the root laws and skips every other job", () => {
     const files = ["docs/ui.md", "goals/ci-speed/PLAN.md", "CLAUDE.md"]
     for (const job of every) {
@@ -293,6 +349,70 @@ describe("the profile of a change", () => {
     const answer = unreadableProfile({ job: "fold", why: "HEAD has no merge base with main" })
     expect(answer.run).toBe(true)
     expect(answer.sentence).toBe("runs: HEAD has no merge base with main, so the change could not be read.")
+  })
+})
+
+describe("the union of the base's graph and the change's", () => {
+  const head = [
+    pkg("@beep/types", "packages/types", {}),
+    pkg("@inventory/review", "packages/review", { dependencies: [], scripts: ["test"] }),
+    pkg("@inventory/catalog-domain", "packages/catalog/domain", { dependencies: ["@beep/types"], scripts: ["test"] })
+  ]
+  const base = [
+    pkg("@beep/types", "packages/types", {}),
+    pkg("@inventory/review", "packages/review", { dependencies: ["@beep/types"], scripts: ["test"] }),
+    pkg("@inventory/catalog-domain", "packages/catalog/domain", {
+      dependencies: ["@beep/types"],
+      scripts: ["test", "prove"]
+    }),
+    pkg("@inventory/gone", "packages/gone", { dependencies: [], scripts: ["prove"] })
+  ]
+  const union = unionPackages(head, base)
+  const decided: {
+    (changedFiles: ReadonlyArray<string>): (job: ProfileJob) => ChangeProfile
+    (job: ProfileJob, changedFiles: ReadonlyArray<string>): ChangeProfile
+  } = dual(2, (job: ProfileJob, changedFiles: ReadonlyArray<string>) =>
+    changeProfile(ProfileInput.make({ job, base: "1234567890abcdef", packages: union, taskReads: [], changedFiles }))
+  )
+  it("keeps an edge and a script the branch removed, and a workspace it deleted", () => {
+    expect(A.map(union, (each) => each.name)).toEqual([
+      "@beep/types",
+      "@inventory/review",
+      "@inventory/catalog-domain",
+      "@inventory/gone"
+    ])
+    expect(
+      A.findFirst(union, (each) => each.name === "@inventory/review").pipe(O.map((each) => each.dependencies))
+    ).toEqual(O.some(["@beep/types"]))
+    expect(
+      A.findFirst(union, (each) => each.name === "@inventory/catalog-domain").pipe(O.map((each) => each.scripts))
+    ).toEqual(O.some(["test", "prove"]))
+  })
+  it("so a branch that drops a script is still judged by the job it ran in main", () => {
+    expect(decided("prove", ["packages/catalog/domain/src/A.ts"]).run).toBe(true)
+  })
+  it("and a deleted workspace's files are its change, not a path nobody knows", () => {
+    const answer = decided("prove", ["packages/gone/src/A.ts"])
+    expect(answer.change).toEqual(ChangeKind.cases.Code.make({ files: 1 }))
+    expect(answer.run).toBe(true)
+    expect(decided("web", ["packages/gone/src/A.ts"]).run).toBe(true)
+  })
+  it("a workspace moved or renamed is kept as each side has it, and a file in its folder touches both names", () => {
+    const moved = unionPackages(
+      [pkg("@inventory/renamed", "packages/review", {})],
+      [pkg("@inventory/review", "packages/review", {})]
+    )
+    expect(A.map(moved, (each) => each.name)).toEqual(["@inventory/renamed", "@inventory/review"])
+    const answer = changeProfile(
+      ProfileInput.make({
+        job: "web",
+        base: "1234567890abcdef",
+        packages: [...moved, ...A.filter(graph, (each) => each.name !== "@inventory/review")],
+        taskReads: [],
+        changedFiles: ["packages/review/src/A.ts"]
+      })
+    )
+    expect(answer.sentence).toContain("@inventory/renamed, @inventory/review")
   })
 })
 
@@ -368,6 +488,23 @@ layer(here)("on this repository", (it) => {
             `${job}: ${script}`
           ).toBe(true)
         }
+      }
+    })
+  )
+  it.effect(
+    "an idiom index a test of the CLI reads is code of the CLI; a decision and a skill's guide are documents",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
+      for (const index of [
+        ".agents/skills/effect-first-development/references/module-index/array.md",
+        ".agents/skills/schema-first-development/references/schema-index/README.md"
+      ]) {
+        const answer = yield* decide("slow", [index])
+        expect(answer.change, index).toEqual(ChangeKind.cases.Code.make({ files: 1 }))
+        expect(answer.sentence, index).toContain("@beep/repo-cli")
+      }
+      for (const path of ["decisions/2026-12-09-a-choice.md", ".agents/skills/shadcn/SKILL.md"]) {
+        const answer = yield* decide("rest", [path])
+        expect(documentsOnly(answer), path).toBe(true)
       }
     })
   )
@@ -538,11 +675,21 @@ layer(here)("on this repository", (it) => {
 const fakePlan = (documents: boolean) =>
   documents
     ? planLine({
-        allocated: ["laws-root", "laws-documentation"],
+        allocated: ["laws-ledgers", "laws-scratch", "laws-heavy", "laws-root", "laws-documentation"],
         reason: LeftOutReason.cases.DocumentsOnly.make({ files: 1 })
       })
     : planLine({
-        allocated: ["rest-longest", "rest-others", "laws-root", "laws-documentation"],
+        allocated: [
+          "rest-longest",
+          "rest-others",
+          "rest-docs",
+          "rest-app",
+          "laws-ledgers",
+          "laws-scratch",
+          "laws-heavy",
+          "laws-root",
+          "laws-documentation"
+        ],
         reason: LeftOutReason.cases.NotReached.make({ sentence: "not reached" })
       })
 

@@ -266,6 +266,13 @@ export class Manifest extends S.Class<Manifest, { readonly brand: unique symbol 
   },
   { description: "The parts of a package.json the repository's rules read" }
 ) {
+  /** A `package.json`'s text read as its manifest. */
+  static readonly FromJson = S.fromJsonString(Manifest).pipe(
+    withStatics((codec) => ({
+      decodeEffect: S.decodeEffect(codec)
+    }))
+  )
+
   /** Dependency names in runtime, development, and peer order, including repeats. */
   static readonly dependencyNames = (manifest: Manifest): ReadonlyArray<string> =>
     A.flatMap([manifest.dependencies, manifest.devDependencies, manifest.peerDependencies], R.keys)

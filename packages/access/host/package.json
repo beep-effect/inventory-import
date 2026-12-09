@@ -57,6 +57,7 @@
     "./RateLimit.table": "./src/RateLimit.table.ts",
     "./OrganizationRole.table": "./src/OrganizationRole.table.ts",
     "./Session.table": "./src/Session.table.ts",
+    "./Subscription.table": "./src/Subscription.table.ts",
     "./Team.table": "./src/Team.table.ts",
     "./TeamMember.table": "./src/TeamMember.table.ts",
     "./User.table": "./src/User.table.ts",
@@ -74,7 +75,9 @@
     "./Passkey": "./src/Passkey.config.ts",
     "./SocialSignIn": "./src/SocialSignIn.config.ts",
     "./Sso": "./src/Sso.config.ts",
-    "./SsoSession": "./src/SsoSession.config.ts"
+    "./SsoSession": "./src/SsoSession.config.ts",
+    "./DubLead": "./src/DubLead.config.ts",
+    "./OrganizationBilling": "./src/OrganizationBilling.config.ts"
   },
   "scripts": {
     "check": "tsrs -p tsconfig.test.json",
@@ -103,6 +106,7 @@
     "@better-auth/passkey": "catalog:",
     "@better-auth/scim": "catalog:",
     "@better-auth/sso": "catalog:",
+    "@better-auth/stripe": "catalog:",
     "@cloudflare/workers-types": "catalog:",
     "@effect/sql-d1": "catalog:",
     "@inventory/access-contract": "workspace:*",
@@ -110,8 +114,10 @@
     "@inventory/kernel": "workspace:*",
     "better-auth": "catalog:",
     "drizzle-orm": "catalog:",
+    "dub": "catalog:",
     "effect": "catalog:",
-    "pg": "catalog:"
+    "pg": "catalog:",
+    "stripe": "catalog:"
   },
   "devDependencies": {
     "@better-auth/utils": "0.5.3",
