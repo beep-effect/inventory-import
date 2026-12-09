@@ -16,6 +16,7 @@ import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import { Repo } from "../../Repo.service.ts"
 import { onCi } from "../../internal/ci.ts"
@@ -218,11 +219,11 @@ export class TurboCache extends Context.Service<TurboCache, TurboCacheShape>()($
     readonly reading: TokenReading
   }): TurboCacheShape => {
     const read: TurboCacheShape["read"] = (args) => {
-      const inputs = CacheInputs.make({ ...input.inputs, args })
+      const inputs = CacheInputs.make(Struct.assign(input.inputs, { args }))
       return Effect.succeed({ inputs, plan: cachePlanOf(inputs) })
     }
     const readKnowing: TurboCacheShape["readKnowing"] = ({ args, reading }) => {
-      const inputs = CacheInputs.make({ ...input.inputs, args, reading })
+      const inputs = CacheInputs.make(Struct.assign(input.inputs, { args, reading }))
       return Effect.succeed({ inputs, plan: cachePlanOf(inputs) })
     }
     const readToken: TurboCacheShape["readToken"] = () => Effect.succeed(input.reading)

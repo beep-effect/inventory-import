@@ -24,6 +24,7 @@ import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import * as Struct from "effect/Struct"
 import * as HttpBody from "effect/http/HttpBody"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientError from "effect/http/HttpClientError"
@@ -353,10 +354,11 @@ describe("cache probe", () => {
     inTree(
       {},
       Effect.gen(function* () {
-        const offPins = CacheInputs.make({
-          ...inputsOf({ machine: enrolledAt("/h/f.json"), home: "/h" }),
-          pins: [RuntimePin.make({ runtime: "Bun", pinned: O.some("1.4.4"), found: O.some("1.4.2") })]
-        })
+        const offPins = CacheInputs.make(
+          Struct.assign(inputsOf({ machine: enrolledAt("/h/f.json"), home: "/h" }), {
+            pins: [RuntimePin.make({ runtime: "Bun", pinned: O.some("1.4.4"), found: O.some("1.4.2") })]
+          })
+        )
         const run = yield* probed({ inputs: offPins, readOnly: true })
         assertSuccess(run.result, undefined)
         expect(run.lines[1]).toBe("Write: skipped, this run publishes nothing (Bun 1.4.2 is not the pinned 1.4.4).")
@@ -371,10 +373,11 @@ describe("cache probe", () => {
       {},
       Effect.gen(function* () {
         const base = inputsOf({ machine: enrolledAt("/h/f.json"), home: "/h" })
-        const callerReads = CacheInputs.make({
-          ...base,
-          environment: CacheEnvironment.make({ ...base.environment, turboCache: O.some("local:rw,remote:r") })
-        })
+        const callerReads = CacheInputs.make(
+          Struct.assign(base, {
+            environment: CacheEnvironment.make({ ...base.environment, turboCache: O.some("local:rw,remote:r") })
+          })
+        )
         const run = yield* probed({ inputs: callerReads, readOnly: false })
         assertSuccess(run.result, undefined)
         expect(run.lines[1]).toBe("Write: skipped, this run publishes nothing (TURBO_CACHE=local:rw,remote:r).")
