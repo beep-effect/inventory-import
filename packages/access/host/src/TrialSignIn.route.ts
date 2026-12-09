@@ -24,8 +24,11 @@ import type { BetterAuthShape, ResolvedAuth } from "@beep/better-auth/BetterAuth
 import { BetterAuth } from "@beep/better-auth/BetterAuth"
 import { BetterAuthError, BetterAuthOperation } from "@beep/better-auth/BetterAuthError"
 import type { AuthSession } from "@beep/better-auth/BetterAuthSession"
+import type { D1Binding } from "@beep/d1/D1"
 import { D1 } from "@beep/d1/D1"
 
+import type { PeopleStore } from "@inventory/access-domain/People/PeopleStore.port"
+import type { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
 import type { SignInCodeDeliveryShape } from "@inventory/access-domain/Session/SignInCodeDelivery.port"
 
 import { AccessAdaptersD1 } from "./Access.host.ts"
@@ -236,7 +239,13 @@ export const trialSignIn = (input: {
       }, Effect.scoped)
       /** Apply the directory's pending writes through D1 Access; `true` when every one was applied. */
       const directoryApplied = Effect.fn("Trial.directoryApplied")(
-        function* (pool: Pool) {
+        function* (
+          pool: Pool
+        ): Effect.fn.Return<
+          boolean,
+          never,
+          D1Binding | MemberDirectory | PeopleStore | SecureRandom.SecureRandom | Scope.Scope
+        > {
           const pending = yield* Effect.promise(() =>
             pool.query<{ readonly id: string }>(
               `SELECT id FROM "directoryLink" WHERE "connectionId"=$1 AND "organizationId"=$2
