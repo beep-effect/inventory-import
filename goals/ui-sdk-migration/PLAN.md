@@ -77,3 +77,10 @@ Each lane owns the files in its row and no other; two lanes never touch one file
   `data-selected` (diffed against main). Benjamin chose by dialog to keep the upload's new refusal words and the match
   picker's "None" item (root `decisions/`). Step 18 begun: the replaced libraries are out of every `package.json`, the
   catalog and `bun.lock`, and `animate-caret-blink` is the theme's own.
+- 2026-12-09. Benjamin chose by dialog to count the shadcn search's remaining hits as covered
+  ([decision](../../explorations/ui-sdk-migration/decisions/2026-12-09-the-shadcn-search-counts-the-lint-and-the-generator-line-as-covered.md)):
+  the `lint:shadcn` script, kept by [@shadcn/lint stays](../../explorations/ui-sdk-migration/decisions/2026-12-09-shadcn-lint-stays.md),
+  and the create-beep-app skill's line on its template, which waits for that tool's template to move. ui-sdk's 166
+  open issues re-read against the contract the same day: 18 touch a part we wrap, named with their workarounds in the
+  pull request body. Not hit, as we use neither the prop, mode nor part: #2131, #2106, #2109, #2091, #1988, #1433,
+  #483, #2006, #1186, #1282.
