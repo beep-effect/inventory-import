@@ -384,6 +384,7 @@ const storedItemProperties = [
   "firstReceivedOn",
   "dimensions",
   "vendors",
+  "countryOfOrigin",
   "createdAt",
   "createdBy",
   "revision"

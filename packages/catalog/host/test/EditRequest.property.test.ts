@@ -74,14 +74,10 @@ it.effect.each([
       {
         ...request,
         at,
-        edit: { revision: 3, columns: {
-          ...columns,
-          countryOfOrigin: null,
-          isActive: activeBit,
-          lotTracked: lotBit,
-          discontinuedOn: date
+        edit: {
+          revision: 3,
+          columns: { ...columns, countryOfOrigin: null, isActive: activeBit, lotTracked: lotBit, discontinuedOn: date }
         }
-      }
       }
     )
 )
