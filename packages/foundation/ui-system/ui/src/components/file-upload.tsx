@@ -38,11 +38,11 @@ import type {
   FileRejection
 } from "@ui-sdk/react/file-input"
 import {
-  FileInput as FileInputPart,
   FileInputDropzone as FileInputDropzonePart,
   FileInputItem as FileInputItemPart,
   FileInputItemRemove as FileInputItemRemovePart,
   FileInputList as FileInputListPart,
+  FileInput as FileInputPart,
   FileInputTrigger as FileInputTriggerPart,
   createFileInputController,
   formatFileSize

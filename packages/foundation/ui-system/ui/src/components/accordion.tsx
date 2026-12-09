@@ -1,8 +1,8 @@
 import {
-  Accordion as AccordionPart,
   AccordionHeader as AccordionHeaderPart,
   AccordionItem as AccordionItemPart,
   AccordionPanel as AccordionPanelPart,
+  Accordion as AccordionPart,
   AccordionTrigger as AccordionTriggerPart
 } from "@ui-sdk/react/accordion"
 import { cn } from "cn"

@@ -1,21 +1,21 @@
 "use client"
 
 import {
-  Menu as MenuPart,
   MenuCheckboxItem as MenuCheckboxItemPart,
   MenuContent as MenuContentPart,
   MenuContextTrigger as MenuContextTriggerPart,
-  MenuGroup as MenuGroupPart,
   MenuGroupLabel as MenuGroupLabelPart,
-  MenuItem as MenuItemPart,
+  MenuGroup as MenuGroupPart,
   MenuItemIcon as MenuItemIconPart,
   MenuItemIndicator as MenuItemIndicatorPart,
+  MenuItem as MenuItemPart,
+  Menu as MenuPart,
   MenuRadioGroup as MenuRadioGroupPart,
   MenuRadioItem as MenuRadioItemPart,
   MenuSeparator as MenuSeparatorPart,
   MenuShortcut as MenuShortcutPart,
-  MenuSub as MenuSubPart,
   MenuSubContent as MenuSubContentPart,
+  MenuSub as MenuSubPart,
   MenuSubTrigger as MenuSubTriggerPart,
   MenuTrigger as MenuTriggerPart
 } from "@ui-sdk/react/menu"

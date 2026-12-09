@@ -8,10 +8,10 @@
 "use client"
 
 import {
-  Carousel as CarouselPart,
   CarouselContent as CarouselContentPart,
   CarouselItem as CarouselItemPart,
   CarouselNext as CarouselNextPart,
+  Carousel as CarouselPart,
   CarouselPrevious as CarouselPreviousPart,
   CarouselViewport as CarouselViewportPart,
   createCarouselController

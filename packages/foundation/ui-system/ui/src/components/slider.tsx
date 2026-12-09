@@ -8,9 +8,9 @@
 import * as A from "effect/Array"
 
 import {
-  Slider as SliderPart,
   SliderControl as SliderControlPart,
   SliderIndicator as SliderIndicatorPart,
+  Slider as SliderPart,
   SliderThumb as SliderThumbPart,
   SliderTrack as SliderTrackPart,
   SliderValue as SliderValuePart

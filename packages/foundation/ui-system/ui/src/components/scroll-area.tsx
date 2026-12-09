@@ -1,7 +1,7 @@
 import {
-  ScrollArea as ScrollAreaPart,
   ScrollAreaContent as ScrollAreaContentPart,
   ScrollAreaCorner as ScrollAreaCornerPart,
+  ScrollArea as ScrollAreaPart,
   ScrollAreaScrollbar as ScrollAreaScrollbarPart,
   ScrollAreaThumb as ScrollAreaThumbPart,
   ScrollAreaViewport as ScrollAreaViewportPart

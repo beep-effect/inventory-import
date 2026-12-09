@@ -1,7 +1,7 @@
 import {
-  Tooltip as TooltipPart,
   TooltipArrow as TooltipArrowPart,
   TooltipContent as TooltipContentPart,
+  Tooltip as TooltipPart,
   TooltipTrigger as TooltipTriggerPart
 } from "@ui-sdk/react/tooltip"
 import { cn } from "cn"

@@ -1,5 +1,4 @@
 import {
-  Pagination as PaginationPart,
   PaginationEllipsis as PaginationEllipsisPart,
   PaginationFirst as PaginationFirstPart,
   PaginationItem as PaginationItemPart,
@@ -7,6 +6,7 @@ import {
   PaginationLink as PaginationLinkPart,
   PaginationList as PaginationListPart,
   PaginationNext as PaginationNextPart,
+  Pagination as PaginationPart,
   PaginationPrevious as PaginationPreviousPart
 } from "@ui-sdk/react/pagination"
 import { cn } from "cn"

@@ -1,9 +1,11 @@
 import {
-  HoverCard as HoverCardPart,
   HoverCardArrow as HoverCardArrowPart,
   HoverCardContent as HoverCardContentPart,
+  HoverCard as HoverCardPart,
   HoverCardTrigger as HoverCardTriggerPart
 } from "@ui-sdk/react/hover-card"
+import type { VariantProps } from "class-variance-authority"
+import { cva } from "class-variance-authority"
 import { cn } from "cn"
 
 // ui-sdk's Hover Card: a preview that opens when the pointer rests on its trigger or keyboard focus stays on it
@@ -15,8 +17,27 @@ function HoverCard({ ...props }: React.ComponentProps<typeof HoverCardPart>) {
   return <HoverCardPart {...props} />
 }
 
-function HoverCardTrigger({ ...props }: React.ComponentProps<typeof HoverCardTriggerPart>) {
-  return <HoverCardTriggerPart {...props} />
+// A trigger drawn as text (`variant="text"`) is cut to one line, with the ring a keyboard user sees once the text is
+// made focusable (a `tabIndex` on the element `render` gives).
+const hoverCardTriggerVariants = cva("", {
+  variants: {
+    variant: {
+      default: "",
+      text: "truncate rounded-xs focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+    }
+  },
+  defaultVariants: {
+    variant: "default"
+  }
+})
+
+function HoverCardTrigger({
+  className,
+  variant,
+  ...props
+}: Omit<React.ComponentProps<typeof HoverCardTriggerPart>, "className"> &
+  VariantProps<typeof hoverCardTriggerVariants> & { readonly className?: string }) {
+  return <HoverCardTriggerPart className={cn(hoverCardTriggerVariants({ variant }), className)} {...props} />
 }
 
 function HoverCardContent({

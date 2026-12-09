@@ -2,30 +2,30 @@
 
 import * as P from "effect/Predicate"
 
+import type { SelectProps as SelectPartProps } from "@ui-sdk/react/select"
 import {
-  Select as SelectPart,
   SelectArrow as SelectArrowPart,
   SelectClear as SelectClearPart,
   SelectContent as SelectContentPart,
   SelectEmpty as SelectEmptyPart,
-  SelectGroup as SelectGroupPart,
   SelectGroupLabel as SelectGroupLabelPart,
+  SelectGroup as SelectGroupPart,
   SelectInput as SelectInputPart,
-  SelectItem as SelectItemPart,
   SelectItemIcon as SelectItemIconPart,
   SelectItemIndicator as SelectItemIndicatorPart,
+  SelectItem as SelectItemPart,
   SelectItemText as SelectItemTextPart,
   SelectLabel as SelectLabelPart,
   SelectList as SelectListPart,
-  type SelectProps as SelectPartProps,
+  Select as SelectPart,
   SelectScrollDownArrow as SelectScrollDownArrowPart,
   SelectScrollUpArrow as SelectScrollUpArrowPart,
   SelectSelectAll as SelectSelectAllPart,
   SelectSeparator as SelectSeparatorPart,
   SelectStatus as SelectStatusPart,
   SelectTrigger as SelectTriggerPart,
-  SelectValue as SelectValuePart,
-  SelectValueIcon as SelectValueIconPart
+  SelectValueIcon as SelectValueIconPart,
+  SelectValue as SelectValuePart
 } from "@ui-sdk/react/select"
 import { cn } from "cn"
 import { CheckIcon, ChevronDownIcon, ChevronUpIcon, XIcon } from "lucide-react"

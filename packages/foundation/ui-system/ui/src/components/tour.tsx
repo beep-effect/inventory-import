@@ -26,11 +26,11 @@ import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import type { ChangeDetails } from "@ui-sdk/core"
 import type { PopoverController, PopoverOpenChangeReason } from "@ui-sdk/react/popover"
 import {
-  Popover as PopoverPart,
   PopoverArrow as PopoverArrowPart,
   PopoverClose as PopoverClosePart,
   PopoverContent as PopoverContentPart,
   PopoverDescription as PopoverDescriptionPart,
+  Popover as PopoverPart,
   PopoverTitle as PopoverTitlePart,
   createPopoverController
 } from "@ui-sdk/react/popover"

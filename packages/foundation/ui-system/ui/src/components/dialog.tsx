@@ -1,9 +1,9 @@
 import {
-  Dialog as DialogPart,
   DialogBackdrop as DialogBackdropPart,
   DialogClose as DialogClosePart,
   DialogContent as DialogContentPart,
   DialogDescription as DialogDescriptionPart,
+  Dialog as DialogPart,
   DialogTitle as DialogTitlePart,
   DialogTrigger as DialogTriggerPart
 } from "@ui-sdk/react/dialog"

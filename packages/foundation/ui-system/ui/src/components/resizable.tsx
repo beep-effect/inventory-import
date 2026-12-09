@@ -1,9 +1,9 @@
 "use client"
 
 import {
-  Resizable as ResizablePart,
   ResizableHandle as ResizableHandlePart,
-  ResizablePanel as ResizablePanelPart
+  ResizablePanel as ResizablePanelPart,
+  Resizable as ResizablePart
 } from "@ui-sdk/react/resizable"
 import { cn } from "cn"
 import { GripVerticalIcon } from "lucide-react"

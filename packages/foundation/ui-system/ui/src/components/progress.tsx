@@ -1,6 +1,6 @@
 import {
-  Progress as ProgressPart,
   ProgressIndicator as ProgressIndicatorPart,
+  Progress as ProgressPart,
   ProgressTrack as ProgressTrackPart
 } from "@ui-sdk/react/progress"
 import { cn } from "cn"

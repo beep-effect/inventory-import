@@ -9,12 +9,12 @@
 import * as A from "effect/Array"
 
 import {
-  Calendar as CalendarPart,
   CalendarDay as CalendarDayPart,
   CalendarGrid as CalendarGridPart,
   CalendarHeading as CalendarHeadingPart,
   CalendarMonthSelect as CalendarMonthSelectPart,
   CalendarNext as CalendarNextPart,
+  Calendar as CalendarPart,
   CalendarPrevious as CalendarPreviousPart,
   CalendarWeekday as CalendarWeekdayPart,
   CalendarWeekdays as CalendarWeekdaysPart,

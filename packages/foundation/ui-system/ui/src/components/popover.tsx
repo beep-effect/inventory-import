@@ -1,9 +1,9 @@
 import {
-  Popover as PopoverPart,
   PopoverArrow as PopoverArrowPart,
   PopoverClose as PopoverClosePart,
   PopoverContent as PopoverContentPart,
   PopoverDescription as PopoverDescriptionPart,
+  Popover as PopoverPart,
   PopoverTitle as PopoverTitlePart,
   PopoverTrigger as PopoverTriggerPart
 } from "@ui-sdk/react/popover"

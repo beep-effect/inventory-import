@@ -18,9 +18,9 @@ import * as O from "effect/Option"
 import * as Atom from "effect/reactivity/Atom"
 
 import {
-  Toolbar as ToolbarPart,
   ToolbarButton as ToolbarButtonPart,
   ToolbarGroup as ToolbarGroupPart,
+  Toolbar as ToolbarPart,
   ToolbarSeparator as ToolbarSeparatorPart
 } from "@ui-sdk/react/toolbar"
 import { cn } from "cn"

@@ -1,11 +1,11 @@
 "use client"
 
 import {
-  AlertDialog as AlertDialogPart,
   AlertDialogBackdrop as AlertDialogBackdropPart,
   AlertDialogClose as AlertDialogClosePart,
   AlertDialogContent as AlertDialogContentPart,
   AlertDialogDescription as AlertDialogDescriptionPart,
+  AlertDialog as AlertDialogPart,
   AlertDialogTitle as AlertDialogTitlePart,
   AlertDialogTrigger as AlertDialogTriggerPart
 } from "@ui-sdk/react/alert-dialog"

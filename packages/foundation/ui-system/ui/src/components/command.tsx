@@ -1,15 +1,15 @@
 "use client"
 
 import {
-  Command as CommandPart,
   CommandEmpty as CommandEmptyPart,
-  CommandGroup as CommandGroupPart,
   CommandGroupLabel as CommandGroupLabelPart,
+  CommandGroup as CommandGroupPart,
   CommandInput as CommandInputPart,
-  CommandItem as CommandItemPart,
   CommandItemIcon as CommandItemIconPart,
+  CommandItem as CommandItemPart,
   CommandItemText as CommandItemTextPart,
   CommandList as CommandListPart,
+  Command as CommandPart,
   CommandSeparator as CommandSeparatorPart,
   CommandShortcut as CommandShortcutPart,
   CommandStatus as CommandStatusPart

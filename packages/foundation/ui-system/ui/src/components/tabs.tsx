@@ -1,7 +1,7 @@
 import {
-  Tabs as TabsPart,
   TabsList as TabsListPart,
   TabsPanel as TabsPanelPart,
+  Tabs as TabsPart,
   TabsTab as TabsTabPart
 } from "@ui-sdk/react/tabs"
 import type { VariantProps } from "class-variance-authority"

@@ -29,9 +29,9 @@ import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import type { ChangeDetails } from "@ui-sdk/core"
 import type { TabsController, TabsValueChangeReason } from "@ui-sdk/react/tabs"
 import {
-  Tabs as TabsPart,
   TabsList as TabsListPart,
   TabsPanel as TabsPanelPart,
+  Tabs as TabsPart,
   TabsTab as TabsTabPart,
   createTabsController
 } from "@ui-sdk/react/tabs"

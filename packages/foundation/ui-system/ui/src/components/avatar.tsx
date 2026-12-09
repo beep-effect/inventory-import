@@ -1,7 +1,7 @@
 import {
-  Avatar as AvatarPart,
   AvatarFallback as AvatarFallbackPart,
-  AvatarImage as AvatarImagePart
+  AvatarImage as AvatarImagePart,
+  Avatar as AvatarPart
 } from "@ui-sdk/react/avatar"
 import { cn } from "cn"
 

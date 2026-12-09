@@ -17,16 +17,16 @@ import * as A from "effect/Array"
 import type { RenderProp } from "@ui-sdk/react/primitive"
 import { renderElement } from "@ui-sdk/react/primitive"
 import {
-  Select as SelectPart,
   SelectClear as SelectClearPart,
   SelectContent as SelectContentPart,
   SelectEmpty as SelectEmptyPart,
-  SelectGroup as SelectGroupPart,
   SelectGroupLabel as SelectGroupLabelPart,
+  SelectGroup as SelectGroupPart,
   SelectInput as SelectInputPart,
-  SelectItem as SelectItemPart,
   SelectItemIndicator as SelectItemIndicatorPart,
+  SelectItem as SelectItemPart,
   SelectList as SelectListPart,
+  Select as SelectPart,
   SelectSeparator as SelectSeparatorPart,
   SelectStatus as SelectStatusPart,
   SelectTrigger as SelectTriggerPart,

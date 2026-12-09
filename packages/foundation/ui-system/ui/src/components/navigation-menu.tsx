@@ -1,13 +1,13 @@
 "use client"
 
 import {
-  NavigationMenu as NavigationMenuPart,
   NavigationMenuContent as NavigationMenuContentPart,
   NavigationMenuIndicator as NavigationMenuIndicatorPart,
   NavigationMenuItem as NavigationMenuItemPart,
-  NavigationMenuLink as NavigationMenuLinkPart,
   NavigationMenuLinkIcon as NavigationMenuLinkIconPart,
+  NavigationMenuLink as NavigationMenuLinkPart,
   NavigationMenuList as NavigationMenuListPart,
+  NavigationMenu as NavigationMenuPart,
   NavigationMenuTrigger as NavigationMenuTriggerPart,
   NavigationMenuViewport as NavigationMenuViewportPart
 } from "@ui-sdk/react/navigation-menu"

@@ -1,12 +1,12 @@
 "use client"
 
 import {
-  Drawer as DrawerPart,
   DrawerBackdrop as DrawerBackdropPart,
   DrawerClose as DrawerClosePart,
   DrawerContent as DrawerContentPart,
   DrawerDescription as DrawerDescriptionPart,
   DrawerHandle as DrawerHandlePart,
+  Drawer as DrawerPart,
   DrawerTitle as DrawerTitlePart,
   DrawerTrigger as DrawerTriggerPart
 } from "@ui-sdk/react/drawer"

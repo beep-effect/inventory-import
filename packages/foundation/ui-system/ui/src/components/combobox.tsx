@@ -1,30 +1,30 @@
 "use client"
 
 import {
-  Combobox as ComboboxPart,
   ComboboxArrow as ComboboxArrowPart,
   ComboboxChip as ComboboxChipPart,
   ComboboxChipRemove as ComboboxChipRemovePart,
-  ComboboxChips as ComboboxChipsPart,
   ComboboxChipsOverflow as ComboboxChipsOverflowPart,
+  ComboboxChips as ComboboxChipsPart,
   ComboboxClear as ComboboxClearPart,
   ComboboxContent as ComboboxContentPart,
   ComboboxEmpty as ComboboxEmptyPart,
-  ComboboxGroup as ComboboxGroupPart,
   ComboboxGroupLabel as ComboboxGroupLabelPart,
+  ComboboxGroup as ComboboxGroupPart,
   ComboboxInput as ComboboxInputPart,
-  ComboboxItem as ComboboxItemPart,
   ComboboxItemIcon as ComboboxItemIconPart,
   ComboboxItemIndicator as ComboboxItemIndicatorPart,
-  ComboboxItems as ComboboxItemsPart,
+  ComboboxItem as ComboboxItemPart,
   ComboboxItemText as ComboboxItemTextPart,
+  ComboboxItems as ComboboxItemsPart,
   ComboboxLabel as ComboboxLabelPart,
   ComboboxList as ComboboxListPart,
+  Combobox as ComboboxPart,
   ComboboxSeparator as ComboboxSeparatorPart,
   ComboboxStatus as ComboboxStatusPart,
   ComboboxTrigger as ComboboxTriggerPart,
-  ComboboxValue as ComboboxValuePart,
-  ComboboxValueIcon as ComboboxValueIconPart
+  ComboboxValueIcon as ComboboxValueIconPart,
+  ComboboxValue as ComboboxValuePart
 } from "@ui-sdk/react/combobox"
 import { cn } from "cn"
 import { CheckIcon, ChevronDownIcon, XIcon } from "lucide-react"

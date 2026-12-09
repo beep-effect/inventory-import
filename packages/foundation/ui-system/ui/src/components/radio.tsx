@@ -1,7 +1,7 @@
 import {
-  Radio as RadioPart,
   RadioGroup as RadioGroupPart,
-  RadioIndicator as RadioIndicatorPart
+  RadioIndicator as RadioIndicatorPart,
+  Radio as RadioPart
 } from "@ui-sdk/react/radio"
 import { cn } from "cn"
 import { CircleIcon } from "lucide-react"

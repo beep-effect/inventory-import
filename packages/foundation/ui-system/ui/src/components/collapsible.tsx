@@ -1,6 +1,6 @@
 import {
-  Collapsible as CollapsiblePart,
   CollapsiblePanel as CollapsiblePanelPart,
+  Collapsible as CollapsiblePart,
   CollapsibleTrigger as CollapsibleTriggerPart
 } from "@ui-sdk/react/collapsible"
 

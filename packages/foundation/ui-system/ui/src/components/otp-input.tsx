@@ -8,8 +8,8 @@
 "use client"
 
 import {
-  OTPInput as OTPInputPart,
   OTPInputGroup as OTPInputGroupPart,
+  OTPInput as OTPInputPart,
   OTPInputSeparator as OTPInputSeparatorPart,
   OTPInputSlot as OTPInputSlotPart
 } from "@ui-sdk/react/otp-input"

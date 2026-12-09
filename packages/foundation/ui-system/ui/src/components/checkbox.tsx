@@ -1,9 +1,9 @@
 "use client"
 
 import {
-  Checkbox as CheckboxPart,
   CheckboxGroup as CheckboxGroupPart,
-  CheckboxIndicator as CheckboxIndicatorPart
+  CheckboxIndicator as CheckboxIndicatorPart,
+  Checkbox as CheckboxPart
 } from "@ui-sdk/react/checkbox"
 import { cn } from "cn"
 import { CheckIcon, MinusIcon } from "lucide-react"

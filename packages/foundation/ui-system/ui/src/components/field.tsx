@@ -9,12 +9,12 @@ import * as A from "effect/Array"
 import * as P from "effect/Predicate"
 
 import {
-  Field as FieldPart,
   FieldDescription as FieldDescriptionPart,
   FieldError as FieldErrorPart,
   FieldGroup as FieldGroupPart,
   FieldLabel as FieldLabelPart,
   FieldLegend as FieldLegendPart,
+  Field as FieldPart,
   FieldSet as FieldSetPart
 } from "@ui-sdk/react/field"
 import type { VariantProps } from "class-variance-authority"
