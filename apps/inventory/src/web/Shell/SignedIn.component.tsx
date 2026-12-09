@@ -124,7 +124,7 @@ export function SignedIn(props: SignedInProps) {
             <div className="flex gap-2">
               {/* A piece of the page's code that did not load comes back only with a reload: asking again cannot. */}
               {ChunkNotLoaded.is(error.value) ? (
-                <Button variant="outline" size="sm" onClick={reloadAction.onClick}>
+                <Button variant="outline" size="sm" onClick={reloadAction.onAction}>
                   {reloadAction.label}
                 </Button>
               ) : (

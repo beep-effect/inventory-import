@@ -10,14 +10,14 @@ import { RegistryContext } from "@effect/atom-react"
 
 import { ThemeProvider } from "@inventory/ui/Theme.component"
 import { Toaster } from "@inventory/ui/components/toast"
-import { TooltipProvider } from "@inventory/ui/components/tooltip"
 
 import { pageRegistry } from "@/Runtime/Inventory.runtime"
 
 import App from "./App.component.tsx"
 
 /**
- * The whole page: the app, its theme, its tooltips and its toasts, in the page's registry.
+ * The whole page: the app, its theme and its toasts, in the page's registry. Tooltips need no provider: each opens
+ * at once by default.
  *
  * @category constructors
  */
@@ -25,12 +25,10 @@ export function Root() {
   return (
     <RegistryContext value={pageRegistry}>
       <ThemeProvider>
-        <TooltipProvider delayDuration={300}>
-          <App />
-          {/* Top centre, under the bar: between a page's title and its buttons, so a message never covers the table's
-              page controls or a confirm button. */}
-          <Toaster />
-        </TooltipProvider>
+        <App />
+        {/* Top centre, under the bar: between a page's title and its buttons, so a message never covers the table's
+            page controls or a confirm button. */}
+        <Toaster />
       </ThemeProvider>
     </RegistryContext>
   )
