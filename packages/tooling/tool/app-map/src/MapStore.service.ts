@@ -11,6 +11,7 @@ import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as Order from "effect/Order"
 import * as Path from "effect/Path"
+import type * as PlatformError from "effect/PlatformError"
 import * as P from "effect/Predicate"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
@@ -121,7 +122,9 @@ export class MapStore extends Context.Service<MapStore, MapStoreShape>()($I.id("
       })
       // The folder as written, and where it really is: its nearest existing folder with every link resolved, and the
       // rest of the path, which does not exist yet, below that.
-      const physical = Effect.fnUntraced(function* (folder: string) {
+      const physical = Effect.fnUntraced(function* (
+        folder: string
+      ): Effect.fn.Return<string, PlatformError.PlatformError> {
         let existing = folder
         while (!(yield* fs.exists(existing))) existing = paths.dirname(existing)
         const real = yield* fs.realPath(existing)

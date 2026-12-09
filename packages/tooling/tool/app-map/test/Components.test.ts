@@ -27,7 +27,7 @@ import { bytesToHex } from "@noble/hashes/utils.js"
 
 import { UnknownValue } from "@beep/schema/Wire"
 
-import type { ComponentBrowserPage, ComponentElement, ComponentPageShape } from "../src/ComponentPage.service.ts"
+import type { ComponentBrowser, ComponentPageShape, PageElement } from "../src/ComponentPage.service.ts"
 import { ComponentPage } from "../src/ComponentPage.service.ts"
 import {
   chooseElements,
@@ -197,35 +197,23 @@ describe("component rules", () => {
   })
 })
 
-interface FakeElement extends ComponentElement<FakeElement> {
-  readonly selector: string
-}
-
-/** A browser page that writes down each move made on it, in order, and answers every style probe alike. */
-const browserPage = (log: Array<string>): ComponentBrowserPage<FakeElement> => {
-  const fake = (selector: string): FakeElement => ({
-    selector,
-    hover: () => Promise.resolve(void log.push(`hover ${selector}`)),
-    focus: () => Promise.resolve(void log.push(`focus ${selector}`)),
-    screenshot: ({ mask }) =>
-      Promise.resolve(
-        log.push(
-          `shoot ${selector} masking ${A.join(
-            A.map(mask, (m) => m.selector),
-            " "
-          )}`
-        )
-      ).then(() => new Uint8Array([137, 80, 78, 71]))
-  })
+/** A browser that writes down each move made on it, in order, and answers every style probe alike. */
+const browser = (log: Array<string>): ComponentBrowser => {
+  const write = (line: string) =>
+    Effect.sync(() => {
+      log.push(line)
+    })
+  const named = ({ pattern, index }: PageElement) => `${pattern} #${index}`
   return {
-    goto: (url) => Promise.resolve(log.push(`open ${url}`)).then(() => null),
-    waitForLoadState: () => Promise.resolve(),
+    open: (url) => write(`open ${url}`),
+    quiet: Effect.void,
     evaluate: (expression) =>
-      Str.includes("blur()")(expression)
-        ? Promise.resolve(log.push("focus off"))
-        : Promise.resolve(log.push("read styles")).then(() => styles()),
-    locator: (selector) => ({ ...fake(selector), nth: (index) => fake(`${selector} #${index}`) }),
-    mouse: { move: () => Promise.resolve(void log.push("pointer off")) }
+      Str.includes("blur()")(expression) ? write("focus off") : write("read styles").pipe(Effect.as(styles())),
+    hover: (element) => write(`hover ${named(element)}`),
+    focus: (element) => write(`focus ${named(element)}`),
+    pointerOff: write("pointer off"),
+    screenshot: ({ element, masks }) =>
+      write(`shoot ${named(element)} masking ${A.join(masks, " ")}`).pipe(Effect.as(new Uint8Array([137, 80, 78, 71])))
   }
 }
 
@@ -241,7 +229,7 @@ describe("the component page", () => {
       )
       expect(shotMasks(masked.capture)).toEqual(["input", '[role="dialog"][aria-label="Delete"]'])
       const pace = yield* makeSessionPace(masked)
-      const page = ComponentPage.make({ page: browserPage(log), pace, target: masked, origin: "http://localhost:4173" })
+      const page = ComponentPage.make({ browser: browser(log), pace, target: masked, origin: "http://localhost:4173" })
       yield* page.shoot({ pattern: "[data-slot]", index: 0, state: "Rest" })
       expect(log).toEqual([
         "pointer off",

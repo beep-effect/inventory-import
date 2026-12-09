@@ -110,7 +110,7 @@ export const componentsCommand = Command.make(
         }).pipe(
           Effect.provideService(
             ComponentPage,
-            ComponentPage.make({ page, pace, target: policy, origin: landing.origin })
+            ComponentPage.make({ browser: ComponentPage.fromPage(page), pace, target: policy, origin: landing.origin })
           )
         )
         const run = paths.basename(directory)

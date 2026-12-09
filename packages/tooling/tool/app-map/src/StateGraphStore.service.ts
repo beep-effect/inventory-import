@@ -127,7 +127,16 @@ export class StateGraphStore extends Context.Service<StateGraphStore, StateGraph
         yield* fs.writeFileString(beside, `${text}\n`, { flag: "wx", mode: 0o600 }).pipe(Effect.mapError(failed))
         yield* fs.rename(beside, file).pipe(
           Effect.mapError(failed),
-          Effect.onError(() => fs.remove(beside).pipe(Effect.ignore))
+          Effect.onError(() =>
+            fs
+              .remove(beside)
+              .pipe(
+                Effect.ignore({
+                  log: "Warn",
+                  message: "A graph write that could not be renamed was left beside the graph"
+                })
+              )
+          )
         )
       })
       const update: StateGraphStoreShape["update"] = ({ file, change }) =>
