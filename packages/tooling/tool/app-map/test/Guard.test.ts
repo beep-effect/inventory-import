@@ -391,6 +391,10 @@ describe("request policy", () => {
     ).toBe(true)
     expect(Decision.guards.Pass(run({ changes: { body: '[{"query":"{items}"},{"query":"{items}"}]' } }))).toBe(true)
   })
+  it("passes a browser's bodiless preflight to the GraphQL endpoint and refuses an OPTIONS that carries a body", () => {
+    expect(Decision.guards.Pass(run({ changes: { method: "OPTIONS", headers: {} } }))).toBe(true)
+    expect(Decision.guards.Refuse(run({ changes: { method: "OPTIONS", body: json({ query: "{items}" }) } }))).toBe(true)
+  })
   it("accepts socket subscriptions and refuses socket writes", () => {
     const socket = (query: string) =>
       run({
