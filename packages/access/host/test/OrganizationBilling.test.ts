@@ -20,6 +20,7 @@ import {
   organizationBilling,
   stripeClient
 } from "@inventory/access-host/OrganizationBilling"
+import { Invariant } from "@inventory/kernel/Invariant"
 
 const absent = { secretKey: O.none(), webhookSecret: O.none() }
 
@@ -63,7 +64,8 @@ it("refuses a live key and accepts a test key", () => {
 it.effect(
   "builds the plugin only when both secrets are present",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, BillingSecretsIncomplete> {
-    const client = () => Effect.die("The Stripe client is built only when both secrets are present.")
+    const client = () =>
+      Effect.die(Invariant.make({ message: "The Stripe client is built only when both secrets are present." }))
     const off = yield* organizationBilling({ ...absent, client })
     assertNone(off)
     const testKey = O.some(Redacted.make("sk_test_configured"))

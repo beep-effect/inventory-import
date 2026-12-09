@@ -29,6 +29,7 @@ import { D1 } from "@beep/d1/D1"
 
 import type { SignInCodeDeliveryShape } from "@inventory/access-domain/Session/SignInCodeDelivery.port"
 import { UsernameDirectory } from "@inventory/access-domain/Username/UsernameDirectory.port"
+import { Invariant } from "@inventory/kernel/Invariant"
 
 import { AccessAdaptersD1 } from "./Access.host.ts"
 import { accountRecovery, namedOperators } from "./AccountRecovery.config.ts"
@@ -121,7 +122,12 @@ export const trialSignIn = (input: {
       const organizationBillingPlugin = yield* configuredBilling({
         secretKey: settings.stripeSecretKey,
         webhookSecret: settings.stripeWebhookSecret
-      }).pipe(Effect.orDie)
+      }).pipe(
+        // A half-configured billing is a setting refused at start: the Worker does not serve without it.
+        Effect.catchTag("BillingSecretsIncomplete", (failure) =>
+          Effect.die(Invariant.make({ message: failure.message }))
+        )
+      )
       const dub = configuredDub(settings.dubToken)
       const keys = BetterAuthSettings.make({
         secret: settings.secret,

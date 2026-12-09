@@ -79,7 +79,8 @@ export class DubLead extends S.Opaque<DubLead, { readonly brand: unique symbol }
   S.Struct({
     clickId: S.NonEmptyString.pipe(S.annotateKey({ description: "Dub's click id from the dub_id cookie" })),
     customerExternalId: S.NonEmptyString.pipe(S.annotateKey({ description: "The id of the account that signed up" })),
-    // literal-case: Dub's lead event name, recorded as the decision names it (2026-12-05-a-dub-lead-is-named-sign-up)
+    // decision: 2026-12-05-a-dub-lead-is-named-sign-up
+    // literal-case: Dub's lead event name, recorded as the decision names it
     eventName: S.Literal("Sign Up").pipe(S.annotateKey({ description: "The lead event recorded for an email sign-up" }))
   }).pipe($I.annotate("DubLead", { description: "The lead Dub receives: its click id and the user id" }))
 ) {}

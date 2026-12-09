@@ -82,7 +82,12 @@ export const signIn = (options: {
       const organizationBillingPlugin = yield* configuredBilling({
         secretKey: settings.stripeSecretKey,
         webhookSecret: settings.stripeWebhookSecret
-      }).pipe(Effect.orDie)
+      }).pipe(
+        // A half-configured billing is a setting refused at start: the Worker does not serve without it.
+        Effect.catchTag("BillingSecretsIncomplete", (failure) =>
+          Effect.die(Invariant.make({ message: failure.message }))
+        )
+      )
       const context = yield* Effect.context()
       return BetterAuth.layer(
         BetterAuthSettings.make({
