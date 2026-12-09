@@ -17,14 +17,14 @@ integration branch after step 2, follows [LANE.md](LANE.md), commits and hands b
 | --- | --- | --- | --- | --- |
 | 0 | Spike on the integration branch: `@ui-sdk/react` and `@ui-sdk/core` installed at one exact version; `button`, `dialog` and a toast rewritten and used on one consumer screen. Writes down, in a history file: whether a wrapper's `data-slot` survives the part's; `layer.css` above Tailwind 4 in `theme.css`; `className` as a function; an open dialog against our `createPortal` pieces (tour, action bar, drag overlay); the jsdom stubs ui-sdk's testing page lists; where `goals/data-table` stands | the history file answers all six; the screen seen at 1440 by 900 with the dialog open, Escape pressed, focus back on its trigger | — | done |
 | 1 | `CONTRACT.md` (type Reference): one row per kit file (67 components, `data-table/`, `data-grid/`, `src/hooks/`, the toast helper), each with its new file name, its ui-sdk entry or "plain markup", its exported parts, its props (ui-sdk's, plus our variants), its `data-slot` values; the selector map from report 02, 1.3; the consumer rewrite table (`asChild` to `render`, `onOpenChange(open)` to `onOpenChange(open, details)`, `DropdownMenu*` to `Menu*`, `toast()` to the helper); the QA gates' new selectors. File names follow ui-sdk's (`dropdown-menu` to `menu`, `context-menu` into `menu`, `sheet` and `drawer` to `drawer`, `sonner` to `toast`, `radio-group` to `radio`, `input-otp` to `otp-input`; [decision](../../explorations/ui-sdk-migration/decisions/2026-12-09-kit-file-names-follow-ui-sdk.md)) | `bun run beep docs check` passes; every file in `ui/src/components/` has a row (`ls` against the table) | 0 | done |
-| 2 | L0 foundation on the integration branch: the pinned packages in the root catalog and `ui/package.json`, `bun.lock`; `@import "@ui-sdk/core/layer.css"` above Tailwind in `theme.css`; `tw-animate-css` kept until LZ; the test setup file with ui-sdk's jsdom stubs in `ui/vitest.config.ts`; `AGENTS.md` lines pointing lanes at `node_modules/@ui-sdk/react/docs/llms.txt` and `node_modules/@ui-sdk/core/skills/ui-sdk/SKILL.md` | `bun install --frozen-lockfile` and the kit's type-check pass on a worker or CI | 1 | doing |
-| 3 | L1 overlays | as [LANE.md](LANE.md), "Done" | 2 | todo |
-| 4 | L2 menus and pickers | as LANE.md | 2 | todo |
-| 5 | L3 choice controls | as LANE.md | 2 | todo |
-| 6 | L4 leaves and display | as LANE.md | 2 | todo |
+| 2 | L0 foundation on the integration branch: the pinned packages in the root catalog and `ui/package.json`, `bun.lock`; `@import "@ui-sdk/core/layer.css"` above Tailwind in `theme.css`; `tw-animate-css` kept until LZ; the test setup file with ui-sdk's jsdom stubs in `ui/vitest.config.ts`; `AGENTS.md` lines pointing lanes at `node_modules/@ui-sdk/react/docs/llms.txt` and `node_modules/@ui-sdk/core/skills/ui-sdk/SKILL.md` | `bun install --frozen-lockfile` and the kit's type-check pass on a worker or CI | 1 | done |
+| 3 | L1 overlays | as [LANE.md](LANE.md), "Done" | 2 | doing |
+| 4 | L2 menus and pickers | as LANE.md | 2 | doing |
+| 5 | L3 choice controls | as LANE.md | 2 | doing |
+| 6 | L4 leaves and display | as LANE.md | 2 | doing |
 | 7 | L5a Dice UI compounds | as LANE.md | 2 | todo |
 | 8 | L5b frame and third-party | as LANE.md | 2 | todo |
-| 9 | L6 plain files and tablecn | as LANE.md | 2 | todo |
+| 9 | L6 plain files and tablecn | as LANE.md | 2 | doing |
 | 10 | C1 consumers: `packages/catalog/web` | as LANE.md | 2 | todo |
 | 11 | C2 consumers: `packages/access/web` | as LANE.md | 2 | todo |
 | 12 | C3 consumers: `packages/review` | as LANE.md | 2 | todo |
@@ -69,5 +69,5 @@ Each lane owns the files in its row and no other; two lanes never touch one file
   browser. The jsdom stubs are `test/support/TopLayer.twin.ts`, not a setup file. Step 1 done: [CONTRACT.md](CONTRACT.md),
   drafted by four Opus 5.5 children after headless Codex declined the job, with the orchestrator's rulings on top.
   Step 2: the catalog pin, `layer.css`, the `side-*` variants and `@ui-sdk/react` for client and review are at
-  ae20fc7945; its proof, `bun install --frozen-lockfile` on beep-worker, is queued. Lanes edit on DankStation (at most
+  ae20fc7945. On beep-worker at 2c40461888, `bun install --frozen-lockfile` exited 0. The kit's type-check is red only in files the lanes rewrite (action-bar, alert-dialog, calendar, combobox, sidebar, tour) and on two points of the Button wrapper's API, which go to L4. Wave 1 (L1, L2, L3, L4, L6) started. Lanes edit on DankStation (at most
   five at once, no installs) and are checked on beep-worker (LANE.md, "Machines and worktrees").
