@@ -12,8 +12,7 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
-import type { Locator, Page } from "playwright-core"
-
+import { shotMasks } from "./Components.rules.ts"
 import type { ComponentState } from "./Components.schema.ts"
 import { ComponentStyles, ComponentsError, FoundElement } from "./Components.schema.ts"
 import type { SessionPace } from "./SessionPace.task.ts"
@@ -28,6 +27,34 @@ import { $I } from "./internal/identity.ts"
 export interface Shot {
   readonly styles: ComponentStyles
   readonly png: Uint8Array
+}
+
+/**
+ * What `map components` uses of one element of a Playwright page, `E` being the page's own element type (a `Locator`)
+ *
+ * @category models
+ */
+export interface ComponentElement<E> {
+  hover(options: { readonly timeout: number }): Promise<void>
+  focus(options: { readonly timeout: number }): Promise<void>
+  screenshot(options: {
+    readonly mask: Array<E>
+    readonly animations: "disabled"
+    readonly timeout: number
+  }): Promise<Uint8Array>
+}
+
+/**
+ * What `map components` uses of a Playwright page: a `Page` is one, and a test gives its own
+ *
+ * @category models
+ */
+export interface ComponentBrowserPage<E extends ComponentElement<E>> {
+  goto(url: string, options: { readonly waitUntil: "load"; readonly timeout: number }): Promise<unknown>
+  waitForLoadState(state: "networkidle", options: { readonly timeout: number }): Promise<void>
+  evaluate(expression: string): Promise<unknown>
+  locator(selector: string): E & { nth(index: number): E }
+  readonly mouse: { move(x: number, y: number): Promise<void> }
 }
 
 /**
@@ -48,12 +75,13 @@ export interface ComponentPageShape {
   }) => Effect.Effect<Shot, ComponentsError>
 }
 
-// Runs in the page. Reads each match's attributes, whether it is on screen and outside a denied dialog, whether it
-// takes focus, and the display name of the nearest function or class component above it from its React fiber.
+// Runs in the page. Reads each match's attributes, whether it is on screen (a box, and not hidden by its style) and
+// outside a denied dialog, whether it takes focus, and the display name of the nearest function or class component above it from its React fiber.
 const findSource = `(elements, denied) => elements.map((element, index) => {
   const attributes = {};
   for (const attribute of Array.from(element.attributes)) attributes[attribute.name] = attribute.value;
   const box = element.getBoundingClientRect();
+  const style = getComputedStyle(element);
   const inDenied = denied.some((selector) => element.closest(selector) !== null);
   const key = Object.keys(element).find((name) => name.startsWith("__reactFiber$"));
   let fiber = null;
@@ -74,11 +102,16 @@ const findSource = `(elements, denied) => elements.map((element, index) => {
     attributes,
     fiber,
     focusable: element.tabIndex >= 0 && !element.hasAttribute("disabled"),
-    shown: box.width > 0 && box.height > 0 && !inDenied
+    shown: box.width > 0 && box.height > 0 && style.visibility === "visible" && !inDenied
   };
 })`
 
+// Runs in the page. Ends the element's transitions and animations first, as the screenshot's `animations: "disabled"`
+// does (a finite one jumps to its end, an endless one is cancelled), so the styles and the screenshot show one state.
 const stylesSource = `(element) => {
+  for (const animation of element.getAnimations()) {
+    try { animation.finish(); } catch { animation.cancel(); }
+  }
   const style = getComputedStyle(element);
   return {
     color: style.color,
@@ -122,8 +155,8 @@ const failed = (message: string) => () => ComponentsError.make({ message })
  */
 export class ComponentPage extends Context.Service<ComponentPage, ComponentPageShape>()($I.id("ComponentPage")) {
   /** Read a page of the guarded browser, on the target's landing origin, with its pace and masks. */
-  static readonly make = (input: {
-    readonly page: Page
+  static readonly make = <E extends ComponentElement<E>>(input: {
+    readonly page: ComponentBrowserPage<E>
     readonly pace: SessionPace
     readonly target: Target
     readonly origin: string
@@ -159,7 +192,22 @@ export class ComponentPage extends Context.Service<ComponentPage, ComponentPageS
           )
         )
       )
-    const settle = ({ state, element }: { readonly state: ComponentState; readonly element: Locator }) =>
+    const release = pace.action(
+      Effect.tryPromise({
+        try: () => page.mouse.move(0, 0),
+        catch: failed("The pointer could not be moved off a component")
+      }).pipe(
+        Effect.andThen(
+          Effect.tryPromise({
+            try: () => page.evaluate("document.activeElement instanceof HTMLElement && document.activeElement.blur()"),
+            catch: failed("The focus could not be moved off a component")
+          })
+        )
+      )
+    )
+    // A shot at rest starts from no pointer over the page and no focus in it, so a field the page focused on load is
+    // not shot as at rest. Hover and Focus are then put on the element alone, and taken off again after their shot.
+    const settle = ({ state, element }: { readonly state: ComponentState; readonly element: E }) =>
       state === "Hover"
         ? pace.action(
             Effect.tryPromise({
@@ -174,23 +222,10 @@ export class ComponentPage extends Context.Service<ComponentPage, ComponentPageS
                 catch: failed("A component took no focus")
               })
             )
-          : Effect.void
-    const release = pace.action(
-      Effect.tryPromise({
-        try: () => page.mouse.move(0, 0),
-        catch: failed("The pointer could not be moved off a component")
-      }).pipe(
-        Effect.andThen(
-          Effect.tryPromise({
-            try: () => page.evaluate("document.activeElement instanceof HTMLElement && document.activeElement.blur()"),
-            catch: failed("The focus could not be moved off a component")
-          })
-        )
-      )
-    )
+          : release
     const shoot: ComponentPageShape["shoot"] = ({ pattern, index, state }) => {
       const element = page.locator(pattern).nth(index)
-      const masks = A.map(target.capture.maskFields, (selector) => page.locator(selector))
+      const masks = A.map(shotMasks(target.capture), (selector) => page.locator(selector))
       return settle({ state, element }).pipe(
         Effect.andThen(
           call({ source: stylesSource, pattern, index: O.some(index), extra: [] }).pipe(
@@ -209,7 +244,7 @@ export class ComponentPage extends Context.Service<ComponentPage, ComponentPageS
         ),
         Effect.zipWith(
           Effect.tryPromise({
-            try: () => element.screenshot({ mask: masks, animations: "disabled", timeout: 10000 }),
+            try: () => element.screenshot({ mask: [...masks], animations: "disabled", timeout: 10000 }),
             catch: failed("A component could not be shot")
           }),
           (styles, png): Shot => ({ styles, png: new Uint8Array(png) })

@@ -26,9 +26,16 @@ import { bytesToHex } from "@noble/hashes/utils.js"
 
 import { UnknownValue } from "@beep/schema/Wire"
 
-import type { ComponentPageShape } from "../src/ComponentPage.service.ts"
+import type { ComponentBrowserPage, ComponentElement, ComponentPageShape } from "../src/ComponentPage.service.ts"
 import { ComponentPage } from "../src/ComponentPage.service.ts"
-import { chooseElements, deniedRoute, hoverUnseen, readFibers, readableName } from "../src/Components.rules.ts"
+import {
+  chooseElements,
+  deniedRoute,
+  hoverUnseen,
+  readFibers,
+  readableName,
+  shotMasks
+} from "../src/Components.rules.ts"
 import {
   ComponentEntry,
   ComponentShot,
@@ -37,6 +44,7 @@ import {
   FoundElement
 } from "../src/Components.schema.ts"
 import { readComponents } from "../src/Components.task.ts"
+import { makeSessionPace } from "../src/SessionPace.task.ts"
 import { Target } from "../src/Target.schema.ts"
 import { parseColor, readTokens } from "../src/Tokens.rules.ts"
 
@@ -179,6 +187,70 @@ describe("component rules", () => {
       hoverUnseen(entry({ state: "Hover", sha256: Str.repeat("a", 64), background: "rgb(33, 78, 33)" }), rest)
     ).toBe(false)
   })
+})
+
+interface FakeElement extends ComponentElement<FakeElement> {
+  readonly selector: string
+}
+
+/** A browser page that writes down each move made on it, in order, and answers every style probe alike. */
+const browserPage = (log: Array<string>): ComponentBrowserPage<FakeElement> => {
+  const fake = (selector: string): FakeElement => ({
+    selector,
+    hover: () => Promise.resolve(void log.push(`hover ${selector}`)),
+    focus: () => Promise.resolve(void log.push(`focus ${selector}`)),
+    screenshot: ({ mask }) =>
+      Promise.resolve(
+        log.push(
+          `shoot ${selector} masking ${A.join(
+            A.map(mask, (m) => m.selector),
+            " "
+          )}`
+        )
+      ).then(() => new Uint8Array([137, 80, 78, 71]))
+  })
+  return {
+    goto: (url) => Promise.resolve(log.push(`open ${url}`)),
+    waitForLoadState: () => Promise.resolve(),
+    evaluate: (expression) =>
+      Str.includes("blur()")(expression)
+        ? Promise.resolve(log.push("focus off"))
+        : Promise.resolve(log.push("read styles")).then(() => styles()),
+    locator: (selector) => ({ ...fake(selector), nth: (index) => fake(`${selector} #${index}`) }),
+    mouse: { move: () => Promise.resolve(void log.push("pointer off")) }
+  }
+}
+
+describe("the component page", () => {
+  it.live(
+    "masks the denied dialogs as well as the fields, and shoots a component at rest with no pointer or focus on the page",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ComponentsError> {
+      const log: Array<string> = []
+      const masked = Target.make({
+        ...target,
+        capture: { denyRoutes: [], denyDialogs: ['[role="dialog"][aria-label="Delete"]'], maskFields: ["input"] }
+      })
+      expect(shotMasks(masked.capture)).toEqual(["input", '[role="dialog"][aria-label="Delete"]'])
+      const pace = yield* makeSessionPace(masked)
+      const page = ComponentPage.make({ page: browserPage(log), pace, target: masked, origin: "http://localhost:4173" })
+      yield* page.shoot({ pattern: "[data-slot]", index: 0, state: "Rest" })
+      expect(log).toEqual([
+        "pointer off",
+        "focus off",
+        "read styles",
+        'shoot [data-slot] #0 masking input [role="dialog"][aria-label="Delete"]'
+      ])
+      log.length = 0
+      yield* page.shoot({ pattern: "[data-slot]", index: 0, state: "Hover" })
+      expect(log).toEqual([
+        "hover [data-slot] #0",
+        "read styles",
+        'shoot [data-slot] #0 masking input [role="dialog"][aria-label="Delete"]',
+        "pointer off",
+        "focus off"
+      ])
+    })
+  )
 })
 
 describe("component schemas", () => {

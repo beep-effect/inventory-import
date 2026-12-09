@@ -362,6 +362,19 @@ const openedPaths = (route: string): ReadonlyArray<string> =>
   })
 
 /**
+ * The selectors a component's screenshot covers: the target's masked fields and its denied dialogs
+ *
+ * **Details**
+ *
+ * A dialog the target denies is left out of the elements chosen, but a component around it still shows its pixels,
+ * so it is masked as a field is.
+ *
+ * @category getters
+ */
+export const shotMasks = (capture: Pick<Target["capture"], "maskFields" | "denyDialogs">): ReadonlyArray<string> =>
+  A.dedupe([...capture.maskFields, ...capture.denyDialogs])
+
+/**
  * The reason a route is kept off film, when the target's capture deny list or deny paths name it
  *
  * @category getters
