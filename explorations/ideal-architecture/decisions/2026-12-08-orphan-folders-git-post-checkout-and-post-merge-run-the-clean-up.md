@@ -2,7 +2,7 @@
 type: Decision
 title: "Git's post-checkout and post-merge hooks run the orphaned-folder clean-up"
 date: 2026-12-08
-state: answered
+state: superseded
 chose: benjamin
 asked: dialog
 options:
@@ -13,6 +13,8 @@ options:
 recommended: "Git post-checkout and post-merge"
 answer: "Git post-checkout and post-merge"
 decides: goals/check-footprint#16
+superseded_by:
+  - "explorations/ideal-architecture/decisions/2026-12-08-orphan-folders-gits-configured-hooks-run-the-clean-up"
 ---
 
 I chose what runs the clean-up of

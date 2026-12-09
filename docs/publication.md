@@ -6,7 +6,7 @@ description: How to check the proposed merge before publishing, read the result,
 
 # Publishing and diagnosing CI
 
-Run `bun install --frozen-lockfile` in each checkout. Bun's prepare step applies the compiler patches, registers the documentation hooks, and installs the pinned Lefthook pre-push and pre-commit adapters. Use the Bun and Node versions in `.bun-version` and `.tool-versions`. Install ripgrep, Chromium or Chrome, and the Java version in the ontology's ROBOT lock for the checks that need them.
+Run `bun install --frozen-lockfile` in each checkout. Bun's prepare step applies the compiler patches, registers the documentation hooks and the two that remove [orphaned package folders](commands.md#bun-run-beep-leftovers) after a checkout or a merge, and installs the pinned Lefthook pre-push and pre-commit adapters. Use the Bun and Node versions in `.bun-version` and `.tool-versions`. Install ripgrep, Chromium or Chrome, and the Java version in the ontology's ROBOT lock for the checks that need them.
 
 Run `bun run check:changed` before a commit. Checks need no slot.
 

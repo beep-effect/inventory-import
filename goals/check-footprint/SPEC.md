@@ -118,9 +118,9 @@ The numbers are proposed with the packet and are Benjamin's to change.
       [49.1% and 10.5 s](history/2026-12-05-merge-queue.md#the-runner-wait-resampled).
 - [x] `bun run beep` lists the hook's leftovers, the dev stacks and the worktrees that are merged and clean, and
       removes on request only what the constraint above allows.
-- [ ] A checkout or merge that takes a package away leaves no folder of it: `bun run beep leftovers folders` lists
+- [x] A checkout or merge that takes a package away leaves no folder of it: `bun run beep leftovers folders` lists
       none in that checkout afterwards, shown on a real branch switch, and a folder holding a local database is kept
-      and named.
+      and named: [what was run](history/2026-12-08-orphaned-package-folders.md#what-was-run).
 - [x] `docs/standards/engineering.md` says what a workstation check now carries and what bounds it.
 - [ ] `bun run check:full` passes at the goal's last commit.
 
@@ -146,7 +146,7 @@ Answered on 2026-12-04 as the steps were designed:
 Answered on 2026-12-08, for step 16, from his request that stale folders be cleaned up without anyone remembering:
 
 - [A stale folder is an orphaned package folder](../../explorations/ideal-architecture/decisions/2026-12-08-orphan-folders-a-stale-folder-is-an-orphaned-package-folder.md)
-- [Git's post-checkout and post-merge hooks run the clean-up](../../explorations/ideal-architecture/decisions/2026-12-08-orphan-folders-git-post-checkout-and-post-merge-run-the-clean-up.md)
+- [Git's configured post-checkout and post-merge hooks run the clean-up, not Lefthook](../../explorations/ideal-architecture/decisions/2026-12-08-orphan-folders-gits-configured-hooks-run-the-clean-up.md)
 - [An orphan holding only build outputs is removed without asking](../../explorations/ideal-architecture/decisions/2026-12-08-orphan-folders-an-orphan-of-build-outputs-only-is-removed-unasked.md)
 - [Orphaned folders are a kind of `beep leftovers`](../../explorations/ideal-architecture/decisions/2026-12-08-orphan-folders-orphaned-folders-are-a-kind-of-beep-leftovers.md)
 - [Removed at once, unless a process works in it](../../explorations/ideal-architecture/decisions/2026-12-08-orphan-folders-no-wait-but-never-under-a-working-process.md)
