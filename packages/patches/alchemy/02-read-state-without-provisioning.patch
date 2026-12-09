@@ -1,5 +1,5 @@
 Package: alchemy
-Applies-to: vendor/alchemy/alchemy-480c28e.tgz
+Applies-to: vendor/alchemy/alchemy-bd9d55b.tgz
 Upstream: not yet reported
 Why: The library's `state list` and `state read` open the store read-only and refuse to deploy a missing one, but
  still converge or upgrade an existing store outside CI, and no longer take `--read-only`, which the database export

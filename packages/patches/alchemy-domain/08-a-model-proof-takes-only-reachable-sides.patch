@@ -1,5 +1,5 @@
 Package: @alchemy.run/domain
-Applies-to: vendor/alchemy/alchemy.run-domain-480c28e.tgz
+Applies-to: vendor/alchemy/alchemy.run-domain-bd9d55b.tgz
 Upstream: https://github.com/alchemy-run/alchemy/issues/4019
 Why: `Verify.report` of a model proves each decision's rules inside its search, on an interpreter made without the
   solver's `feasible`, so every test takes both sides there, as `Prove` never does. A schema's `make` in an `evolve`

@@ -42,7 +42,7 @@
     "typecheck:tsc": "effect-tsgo tsc -b"
   },
   "dependencies": {
-    "@alchemy.run/domain": "2.0.0-beta.88-480c28e",
+    "@alchemy.run/domain": "2.0.0-beta.88-bd9d55b",
     "@base-ui/react": "catalog:",
     "@beep/better-auth": "workspace:*",
     "@beep/browser": "workspace:*",
@@ -84,7 +84,7 @@
     "@shadcn/react": "catalog:",
     "@tanstack/react-table": "catalog:",
     "@tanstack/react-virtual": "catalog:",
-    "alchemy": "2.0.0-beta.88-480c28e",
+    "alchemy": "2.0.0-beta.88-bd9d55b",
     "better-auth": "catalog:",
     "class-variance-authority": "catalog:",
     "cmdk": "catalog:",
@@ -105,9 +105,9 @@
     "vaul": "catalog:"
   },
   "devDependencies": {
-    "@alchemy.run/better-auth": "2.0.0-beta.88-480c28e",
-    "@alchemy.run/cloudflare": "2.0.0-beta.88-480c28e",
-    "@alchemy.run/sql": "2.0.0-beta.88-480c28e",
+    "@alchemy.run/better-auth": "2.0.0-beta.88-bd9d55b",
+    "@alchemy.run/cloudflare": "2.0.0-beta.88-bd9d55b",
+    "@alchemy.run/sql": "2.0.0-beta.88-bd9d55b",
     "@alchemy.run/test": "2.0.0-beta.88",
     "@beep/infra": "workspace:*",
     "@beep/locale": "workspace:*",
@@ -116,8 +116,8 @@
     "@better-auth/drizzle-adapter": "catalog:",
     "@better-auth/scim": "catalog:",
     "@cloudflare/vite-plugin": "^2.0.1",
-    "@distilled.cloud/cloudflare": "1.0.0-rc.23-480c28e",
-    "@distilled.cloud/neon": "1.0.0-rc.23-480c28e",
+    "@distilled.cloud/cloudflare": "1.0.0-rc.23-bd9d55b",
+    "@distilled.cloud/neon": "1.0.0-rc.23-bd9d55b",
     "@effect/platform-bun": "catalog:",
     "@effect/platform-node": "catalog:",
     "@effect/tsgo": "catalog:",
