@@ -1,5 +1,5 @@
 {
   "packages/foundation/modeling/xlsx/test/Xlsx.property.test.ts": 3,
-  "packages/foundation/modeling/xlsx/test/Xlsx.read.test.ts": 3,
-  "packages/foundation/modeling/xlsx/test/XlsxSchemas.property.test.ts": 3
+  "packages/foundation/modeling/xlsx/test/Xlsx.read.test.ts": 1,
+  "packages/foundation/modeling/xlsx/test/XlsxSchemas.property.test.ts": 1
 }

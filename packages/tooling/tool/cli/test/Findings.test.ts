@@ -1,4 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
 import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import { dual } from "effect/Function"
@@ -81,7 +82,7 @@ const members: {
           const [finding, printed] = row
           // The row's key is the member's own case, told by the union's guard for it.
           expect(O.exists(R.get(schema.guards, tag), (is) => is(finding))).toBe(true)
-          expect(S.is(schema)(finding)).toBe(true)
+          assertTrue(S.is(schema)(finding))
           const said = sentence(finding)
           expect(P.isString(said) ? said : `${streamWord(said.to)}: ${said.text}`).toBe(printed)
         })
@@ -450,11 +451,11 @@ members<MisusedSpreadFinding>("laws misused-spread", MisusedSpreadFinding, Misus
 members<TypedLintFinding>("laws typed-lint", TypedLintFinding, TypedLintFinding.typedLintSentence, {
   Clean: [
     TypedLintFinding.cases.Clean.make({}),
-    "out: typed-lint:check OK  typescript/no-base-to-string found nothing (.agents/ is not read)"
+    "out: typed-lint:check OK  typescript/no-base-to-string, typescript/no-useless-default-assignment, typescript/no-implied-eval found nothing (.agents/ is not read; packages/tooling/tool/app-map/test/Shapes.test.ts is not read for typescript/no-implied-eval)"
   ],
   Refused: [
     TypedLintFinding.cases.Refused.make({}),
-    "err: typed-lint:check FAIL  a typed lint rule found a site. Fix the code, never turn the rule off: a value is written by its own text, a field of it or JSON.stringify, never as [object Object]:"
+    "err: typed-lint:check FAIL  a typed lint rule found a site. Fix the code, never turn the rule off: a value is written by its own text, a field of it or JSON.stringify, never as [object Object]; a default is given only where a value can be missing; no code is run from text:"
   ],
   At: [
     TypedLintFinding.cases.At.make({

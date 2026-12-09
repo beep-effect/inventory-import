@@ -233,121 +233,129 @@ const outcome: {
 )
 
 describe("a model command's predicted change", () => {
-  it.effect("reads as pending at once, and settles only when the view delivers the entry carrying its command id", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const { control, host } = yield* heldBack
-        const registry = yield* danasPage(host)
-        const counter = CounterIds.predicted
-        registry.mount(bump)
-        registry.mount(totals.shown(counter))
-        registry.mount(totals.pending(counter))
-        yield* shows(registry, { counter, total: 0, pending: 0 })
-        registry.set(bump, { counterId: counter, by: 4 })
-        // At once, before any answer: the model's own prediction.
-        expect(showing(registry, counter)).toEqual(O.some({ total: 4, pending: 1, waiting: true }))
-        const [pressed] = registry.get(totals.pending(counter))
-        const answer = yield* outcome(registry, bump)
-        expect(Exit.isSuccess(answer)).toBe(true)
-        // Answered, but the view has not delivered its entry (nothing is delivered until the test drains): still shown.
-        expect(showing(registry, counter)).toEqual(O.some({ total: 4, pending: 1, waiting: true }))
-        yield* control.drain
-        yield* shows(registry, { counter, total: 4, pending: 0 })
-        // The entry that settled it carries the press's command id.
-        const listing = yield* elsewhere(host, (api) => api.CounterTotal.list(counter, { atLeast: [] })).pipe(
-          Effect.forkChild
-        )
-        yield* settle
-        yield* TestClock.adjust("5 millis")
-        const entries = yield* Fiber.join(listing)
-        expect(A.map(entries.entries, (entry) => entry.envelope.commandId)).toEqual([pressed])
-      })
-    )
+  it.effect(
+    "reads as pending at once, and settles only when the view delivers the entry carrying its command id",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Cause.NoSuchElementError | Effect.Error<ReturnType<CountingClient["CounterTotal"]["list"]>>,
+      Scope.Scope
+    > {
+      const { control, host } = yield* heldBack
+      const registry = yield* danasPage(host)
+      const counter = CounterIds.predicted
+      registry.mount(bump)
+      registry.mount(totals.shown(counter))
+      registry.mount(totals.pending(counter))
+      yield* shows(registry, { counter, total: 0, pending: 0 })
+      registry.set(bump, { counterId: counter, by: 4 })
+      // At once, before any answer: the model's own prediction.
+      expect(showing(registry, counter)).toEqual(O.some({ total: 4, pending: 1, waiting: true }))
+      const [pressed] = registry.get(totals.pending(counter))
+      const answer = yield* outcome(registry, bump)
+      expect(Exit.isSuccess(answer)).toBe(true)
+      // Answered, but the view has not delivered its entry (nothing is delivered until the test drains): still shown.
+      expect(showing(registry, counter)).toEqual(O.some({ total: 4, pending: 1, waiting: true }))
+      yield* control.drain
+      yield* shows(registry, { counter, total: 4, pending: 0 })
+      // The entry that settled it carries the press's command id.
+      const listing = yield* elsewhere(host, (api) => api.CounterTotal.list(counter, { atLeast: [] })).pipe(
+        Effect.forkChild
+      )
+      yield* settle
+      yield* TestClock.adjust("5 millis")
+      const entries = yield* Fiber.join(listing)
+      expect(A.map(entries.entries, (entry) => entry.envelope.commandId)).toEqual([pressed])
+    }, Effect.scoped)
   )
 
-  it.effect("taken with nothing recorded, leaves once the view has applied the stream's version it answered with", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const { control, host } = yield* heldBack
-        const registry = yield* danasPage(host)
-        const counter = CounterIds.nothing
-        registry.mount(bump)
-        registry.mount(totals.shown(counter))
-        registry.mount(totals.pending(counter))
-        registry.set(bump, { counterId: counter, by: 2 })
-        yield* outcome(registry, bump)
-        yield* control.drain
-        yield* shows(registry, { counter, total: 2, pending: 0 })
-        // A bump by nothing: the server records nothing, so no entry will carry its id.
-        registry.set(bump, { counterId: counter, by: 0 })
-        expect(showing(registry, counter)).toEqual(O.some({ total: 2, pending: 1, waiting: true }))
-        const answer = yield* outcome(registry, bump)
-        assertTrue(Exit.isSuccess(answer))
-        expect(answer.value.version).toBe(1)
-        // The view already applied version 1 of the counter's stream: settled, with nothing drained.
-        yield* shows(registry, { counter, total: 2, pending: 0 })
-      })
-    )
+  it.effect(
+    "taken with nothing recorded, leaves once the view has applied the stream's version it answered with",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Cause.NoSuchElementError, Scope.Scope> {
+      const { control, host } = yield* heldBack
+      const registry = yield* danasPage(host)
+      const counter = CounterIds.nothing
+      registry.mount(bump)
+      registry.mount(totals.shown(counter))
+      registry.mount(totals.pending(counter))
+      registry.set(bump, { counterId: counter, by: 2 })
+      yield* outcome(registry, bump)
+      yield* control.drain
+      yield* shows(registry, { counter, total: 2, pending: 0 })
+      // A bump by nothing: the server records nothing, so no entry will carry its id.
+      registry.set(bump, { counterId: counter, by: 0 })
+      expect(showing(registry, counter)).toEqual(O.some({ total: 2, pending: 1, waiting: true }))
+      const answer = yield* outcome(registry, bump)
+      assertTrue(Exit.isSuccess(answer))
+      expect(answer.value.version).toBe(1)
+      // The view already applied version 1 of the counter's stream: settled, with nothing drained.
+      yield* shows(registry, { counter, total: 2, pending: 0 })
+    }, Effect.scoped)
   )
 
-  it.effect("refused, leaves at once, while another press still on its way keeps showing", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const { control, host } = yield* heldBack
-        const registry = yield* danasPage(host)
-        const counter = CounterIds.refusedBeside
-        registry.mount(bump)
-        registry.mount(take)
-        registry.mount(totals.shown(counter))
-        registry.mount(totals.pending(counter))
-        registry.set(bump, { counterId: counter, by: 6 })
-        yield* outcome(registry, bump)
-        yield* control.drain
-        yield* shows(registry, { counter, total: 6, pending: 0 })
-        // Someone else takes the six; Dana's screen has not heard of it yet.
-        yield* elsewhere(host, (api) => api.Take({ counterId: counter, by: 6 }))
-        registry.set(bump, { counterId: counter, by: 1 })
-        yield* outcome(registry, bump)
-        const [stillOnItsWay] = registry.get(totals.pending(counter))
-        // Predicted on the 7 the screen shows: taken, and shown at once. The server holds 1: refused.
-        registry.set(take, { counterId: counter, by: 5 })
-        expect(showing(registry, counter)).toEqual(O.some({ total: 2, pending: 2, waiting: true }))
-        const refused = yield* outcome(registry, take)
-        assertTrue(Exit.isFailure(refused))
-        expect(O.exists(Cause.findErrorOption(refused.cause), BelowZero.is)).toBe(true)
-        // At once: the refused one is off, the bump still on its way still shows.
-        expect([showing(registry, counter), registry.get(totals.pending(counter))]).toEqual([
-          O.some({ total: 7, pending: 1, waiting: true }),
-          [stillOnItsWay]
-        ])
-        yield* control.drain
-        yield* shows(registry, { counter, total: 1, pending: 0 })
-      })
-    )
+  it.effect(
+    "refused, leaves at once, while another press still on its way keeps showing",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Cause.NoSuchElementError | Effect.Error<ReturnType<CountingClient["Take"]>>,
+      Scope.Scope
+    > {
+      const { control, host } = yield* heldBack
+      const registry = yield* danasPage(host)
+      const counter = CounterIds.refusedBeside
+      registry.mount(bump)
+      registry.mount(take)
+      registry.mount(totals.shown(counter))
+      registry.mount(totals.pending(counter))
+      registry.set(bump, { counterId: counter, by: 6 })
+      yield* outcome(registry, bump)
+      yield* control.drain
+      yield* shows(registry, { counter, total: 6, pending: 0 })
+      // Someone else takes the six; Dana's screen has not heard of it yet.
+      yield* elsewhere(host, (api) => api.Take({ counterId: counter, by: 6 }))
+      registry.set(bump, { counterId: counter, by: 1 })
+      yield* outcome(registry, bump)
+      const [stillOnItsWay] = registry.get(totals.pending(counter))
+      // Predicted on the 7 the screen shows: taken, and shown at once. The server holds 1: refused.
+      registry.set(take, { counterId: counter, by: 5 })
+      expect(showing(registry, counter)).toEqual(O.some({ total: 2, pending: 2, waiting: true }))
+      const refused = yield* outcome(registry, take)
+      assertTrue(Exit.isFailure(refused))
+      expect(O.exists(Cause.findErrorOption(refused.cause), BelowZero.is)).toBe(true)
+      // At once: the refused one is off, the bump still on its way still shows.
+      expect([showing(registry, counter), registry.get(totals.pending(counter))]).toEqual([
+        O.some({ total: 7, pending: 1, waiting: true }),
+        [stillOnItsWay]
+      ])
+      yield* control.drain
+      yield* shows(registry, { counter, total: 1, pending: 0 })
+    }, Effect.scoped)
   )
 
-  it.effect("refused by the prediction, shows nothing and is still sent: the server decides", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const { control, host } = yield* heldBack
-        const registry = yield* danasPage(host)
-        const counter = CounterIds.predictedRefused
-        registry.mount(take)
-        registry.mount(totals.shown(counter))
-        registry.mount(totals.pending(counter))
-        yield* shows(registry, { counter, total: 0, pending: 0 })
-        // Someone else adds ten; Dana's screen still shows nothing in the counter.
-        yield* elsewhere(host, (api) => api.Bump({ counterId: counter, by: 10 }))
-        registry.set(take, { counterId: counter, by: 3 })
-        // The prediction, on the 0 the screen shows, refuses: nothing is shown.
-        expect(showing(registry, counter)).toEqual(O.some({ total: 0, pending: 0, waiting: true }))
-        const taken = yield* outcome(registry, take)
-        assertTrue(Exit.isSuccess(taken))
-        expect(taken.value.version).toBe(2)
-        yield* control.drain
-        yield* shows(registry, { counter, total: 7, pending: 0 })
-      })
-    )
+  it.effect(
+    "refused by the prediction, shows nothing and is still sent: the server decides",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Cause.NoSuchElementError | Effect.Error<ReturnType<CountingClient["Bump"]>>,
+      Scope.Scope
+    > {
+      const { control, host } = yield* heldBack
+      const registry = yield* danasPage(host)
+      const counter = CounterIds.predictedRefused
+      registry.mount(take)
+      registry.mount(totals.shown(counter))
+      registry.mount(totals.pending(counter))
+      yield* shows(registry, { counter, total: 0, pending: 0 })
+      // Someone else adds ten; Dana's screen still shows nothing in the counter.
+      yield* elsewhere(host, (api) => api.Bump({ counterId: counter, by: 10 }))
+      registry.set(take, { counterId: counter, by: 3 })
+      // The prediction, on the 0 the screen shows, refuses: nothing is shown.
+      expect(showing(registry, counter)).toEqual(O.some({ total: 0, pending: 0, waiting: true }))
+      const taken = yield* outcome(registry, take)
+      assertTrue(Exit.isSuccess(taken))
+      expect(taken.value.version).toBe(2)
+      yield* control.drain
+      yield* shows(registry, { counter, total: 7, pending: 0 })
+    }, Effect.scoped)
   )
 })
 
