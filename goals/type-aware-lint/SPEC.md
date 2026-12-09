@@ -39,7 +39,8 @@ When the goal is done:
    on them, at no added cost.
 2. **The typed three run as a law** in `bun run check` and CI's root laws job, the way `laws deprecated-apis` and
    `laws misused-spread` hold their rules (`packages/tooling/tool/cli/src/commands/Laws/internal/typedRule.ts`): one
-   profile, each rule an error, a comment that turns a rule off refused. Its shape is Benjamin's (Open, below).
+   profile, each rule an error, a comment that turns a rule off refused. One law holds the three, in one typed run
+   (Benjamin, 2026-12-09, below).
 3. **Every site is fixed**, not silenced, except `Shapes.test.ts` for `no-implied-eval`, which the law leaves out by
    name and says so each time it passes, as `deprecated-apis` does for `.agents/`.
 
@@ -55,11 +56,11 @@ at `--concurrency=10`). Turbo replays each when its inputs are unchanged: both w
 log has no start time. Step 1 measures it.
 
 The estimate for this goal, until step 1 measures it, is about 30 s and 1.7 GB per added typed run, paid only on a
-run whose inputs changed:
+run whose inputs changed. Benjamin chose the first shape:
 
 | Shape | Added typed runs | Added wall time, uncached | Peak memory if they run at once |
 | --- | --- | --- | --- |
-| One law holding the three rules | 1 | about 30 s | about 1.7 GB |
+| **One law holding the three rules (chosen)** | 1 | about 30 s | about 1.7 GB |
 | One law per rule | 3 | about 90 s of task time | about 5 GB |
 | One law for every typed rule (the three, plus `no-deprecated` and `no-misused-spread`) | 1, and 2 removed | about 30 s less than today | about 1.7 GB |
 
@@ -95,19 +96,6 @@ The untyped four add nothing: they run in the lint CI already runs.
 - [ ] `docs/laws.md` names the law and the four untyped rules, and the audit report links this goal.
 - [ ] `bun run beep goals done type-aware-lint` prints `goals/type-aware-lint: complete`.
 
-## Open, Benjamin's
-
-**How the typed three run.** Options:
-
-- **One law holding the three (recommended):** one more typed run, about 30 s uncached, and one profile beside the
-  two that exist.
-- **One law per rule:** as `deprecated-apis` and `misused-spread` are today. Three more runs, about 90 s of task time
-  uncached, and up to about 5 GB at once.
-- **One law for every typed rule:** fold the two existing laws in too. It costs the least, but it changes two laws
-  and their standards that he already shaped.
-
-Steps 2 and 5 do not depend on the answer; steps 3 and 4 wait for it.
-
 ## Decisions
 
 - [Type-aware lint is audited before CI runs it](../../explorations/ideal-architecture/decisions/2026-12-05-type-aware-lint-is-audited-before-ci-runs-it.md)
@@ -118,3 +106,7 @@ Steps 2 and 5 do not depend on the answer; steps 3 and 4 wait for it.
 - [`no-useless-escape` is a CI law](../../explorations/ideal-architecture/decisions/2026-12-08-no-useless-escape-is-a-ci-law.md)
 - [`no-loss-of-precision` is a CI law](../../explorations/ideal-architecture/decisions/2026-12-08-no-loss-of-precision-is-a-ci-law.md)
 - [`no-extra-boolean-cast` is a CI law](../../explorations/ideal-architecture/decisions/2026-12-08-no-extra-boolean-cast-is-a-ci-law.md)
+
+Answered as the packet was scoped:
+
+- [The three typed lint rules run as one law](../../explorations/ideal-architecture/decisions/2026-12-09-the-three-typed-lint-rules-run-as-one-law.md)
