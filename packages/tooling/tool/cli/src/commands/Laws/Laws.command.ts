@@ -735,7 +735,7 @@ export const loggingPrivacyCommand = Command.make("logging-privacy", { files }, 
  * @category programs
  */
 export const lowerCommand = Command.make("lower", {}, () =>
-  Effect.flatMap(sweepLower(), emit(SweepFinding.sweepSentence))
+  Effect.flatMap(sweepLower, emit(SweepFinding.sweepSentence))
 ).pipe(
   Command.withDescription(
     "Lower any ledger of a dual or shape-rules law to what the tree holds; since the sweep there is none"
