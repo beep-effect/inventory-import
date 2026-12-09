@@ -23,6 +23,7 @@ import { examplesAt } from "@beep/cli-help/Mount"
 import { UnknownValue } from "@beep/schema/Wire"
 import { findSystemChrome } from "@beep/system-chrome/SystemChrome"
 
+import { refuseDebugMode } from "./OwnedBrowser.task.ts"
 import { makeRawFolder, outsideGit } from "./RawFolder.task.ts"
 import { sessionLock } from "./SessionLock.task.ts"
 import { checkSpecFolder } from "./SpecCheck.task.ts"
@@ -78,6 +79,7 @@ export const guardedRun = Effect.fn("Map.guardedRun")(function* (input: {
   string | ReadonlyArray<string> | PlatformError.PlatformError | S.SchemaError,
   FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner | Scope.Scope
 > {
+  yield* refuseDebugMode()
   const fs = yield* FileSystem.FileSystem
   const paths = yield* Path.Path
   const { target, targetDirectory } = yield* readTarget(input.target)

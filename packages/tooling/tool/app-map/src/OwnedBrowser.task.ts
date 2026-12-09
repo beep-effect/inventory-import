@@ -205,6 +205,33 @@ export const inspectorSettings = Effect.fn("Map.inspectorSettings")(function* (i
   )
 })
 
+// The values of `PWDEBUG` with which Playwright opens nothing: unset, empty, "0" or "false".
+const debugOff = ["", "0", "false"]
+
+/**
+ * Refuse a run while `PWDEBUG` asks Playwright for a debug mode
+ *
+ * **Details**
+ *
+ * Playwright reads `PWDEBUG` once, as it loads. Any value but empty, `0` or `false` makes every launch headed and opens
+ * its inspector on the person's own display when the context starts; `console` instead puts a `playwright` object in
+ * every page. Both act past the guard, and removing the variable at launch is too late, so a guarded launch and the
+ * runner `map test` starts are refused while it is set, before anything starts.
+ *
+ * @category programs
+ */
+export const refuseDebugMode = Effect.fn("Map.refuseDebugMode")(function* (): Effect.fn.Return<void, string> {
+  const debug = yield* Config.option(Config.String("PWDEBUG")).pipe(
+    Effect.mapError(() => "Could not read the PWDEBUG setting")
+  )
+  if (O.isSome(debug) && !A.contains(debugOff, Str.trim(debug.value)))
+    return yield* Effect.fail(
+      "PWDEBUG is set to " +
+        debug.value +
+        ": Playwright would open its inspector on your screen, or its console API in the page, past the mapping guard. Unset PWDEBUG and run again."
+    )
+})
+
 // Set one variable of an environment, or remove it: a process environment would keep `undefined` as text.
 const setVariable = (input: {
   readonly env: Record<string, string | undefined>
@@ -222,8 +249,8 @@ const setVariable = (input: {
  * **Details**
  *
  * Only {@link displayVariables} move; a variable `to` lacks is removed. `map record` pins this process to
- * `inspectorSettings` before the owned browser launches, so the inspector `page.pause()` opens, and one a `PWDEBUG`
- * setting opens as the context starts, both read the pinned display.
+ * `inspectorSettings` before the owned browser launches, so the inspector `page.pause()` opens reads the pinned display.
+ * A `PWDEBUG` setting never reaches a launch: `refuseDebugMode` stops the run first.
  *
  * @category programs
  */
@@ -361,6 +388,7 @@ export const openOwnedBrowser = Effect.fn("Map.openOwnedBrowser")(function* (inp
   string | ReadonlyArray<string> | PlatformError.PlatformError,
   FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner | Scope.Scope
 > {
+  yield* refuseDebugMode()
   const fs = yield* FileSystem.FileSystem
   const paths = yield* Path.Path
   const executablePath = yield* findSystemChrome((file) => fs.exists(file).pipe(Effect.orElseSucceed(() => false)))

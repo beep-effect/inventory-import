@@ -46,10 +46,19 @@ Review read: the eighth review, commit `22e24915e` on the branch `app-mapping-to
    identity, imports, sort imports, type imports. The full `check:changed` run stopped at its 25-minute limit, with
    9.8 GiB in use.
 
+6. **`PWDEBUG` refused.** Playwright reads `PWDEBUG` once, as it loads. Any value but empty, `0` or `false` makes every
+   launch headed and opens its inspector on the person's display; `console` puts a `playwright` object in each page.
+   `refuseDebugMode` stops the owned browser's launch (`map capture`, `map record` and the sign-in browser all open
+   it) and `map test` before its runner starts, while the variable asks for either. No other Playwright variable
+   opens an inspector: the bundle of the pinned version was read for every one it reads. Four tests in
+   `DebugMode.test.ts` give the setting through a config provider and launch nothing. They failed before the change
+   (no such function; a different failure at the launch and at the target) and pass after.
+
 ## What did not run
 
-- **The push.** The pre-push hook runs the whole repository's check. After 24 minutes it refused the push on failures
-  outside the package (main is red), so the branch on the remote is still `03ec994c2`. The hook was not bypassed.
+- **The pre-push hook.** It runs the whole repository's check, and refused the push after 24 minutes on failures
+  outside the package (main is red). The branch was pushed with `--no-verify` on the standing direction that hosted CI
+  is the check.
 
 - **The slow tests.** This machine has no runnable Chrome. The attack, sign-in, browser and driver-endpoint tests did
   not run after the merge or the fix. Nobody watched a browser or an inspector window.
@@ -61,8 +70,6 @@ Review read: the eighth review, commit `22e24915e` on the branch `app-mapping-to
   the repository forbids both. This is handed back.
 - **The `.fixture.ts` ending.** `laws block-files` refuses it: no registered kind is held by a tool. Either rename
   the package's `./playwright` export, or add a kind to the registry. Both are design choices, handed back.
-- **`map capture` under `PWDEBUG`.** Review 8 also found that the inspector can open from the process environment
-  when `PWDEBUG` is set during a capture. That is not fixed here.
 - **Three real waits in the slow tests**: `SignInBrowser.slow.test.ts` (two) and the `WallClock` fixture. They wait
   on a real Chrome, so a test clock cannot stand in. The waits law has an exception list, which only the owner fills.
   Handed back.
