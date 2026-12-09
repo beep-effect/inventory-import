@@ -48,6 +48,8 @@ exists.
 - [Runtime research now and the domain after the brief](decisions/2026-12-08-runtime-research-now-and-the-domain-after-the-brief.md)
 - [One kit, two renderers](decisions/2026-12-08-one-kit-two-renderers.md)
 - [The agent slice is an agent inside the product](decisions/2026-12-08-the-agent-slice-is-an-agent-inside-the-product.md)
+- [A customer's workflow is a schema transition table](decisions/2026-12-09-a-customers-workflow-is-a-schema-transition-table.md)
+- [An app's history is kept in Cloudflare Artifacts](decisions/2026-12-09-an-apps-history-is-kept-in-cloudflare-artifacts.md)
 
 Two decisions of the [architecture log](../ideal-architecture/README.md) bound this packet: new goals enter
 [one in, one out](../ideal-architecture/decisions/2026-12-08-packets-open-now-and-goals-go-one-in-one-out.md), and
@@ -56,3 +58,6 @@ its research [starts now on three lanes](../ideal-architecture/decisions/2026-12
 ## Trail
 
 - 2026-12-08 — Opened from Benjamin's answers by dialog. Three decisions recorded. Research lanes started.
+- 2026-12-09 — Three lanes reported 288 distinct claims; sceptics read 85 of them against primary sources. Benjamin
+  answered two questions the lanes raised: a customer's workflow is a schema transition table, and an app's history
+  is kept in Cloudflare Artifacts.
