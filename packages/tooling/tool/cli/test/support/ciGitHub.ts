@@ -54,6 +54,7 @@ export const ciGitHubStandIn = (input: {
       onSome: (keep) => (asked: Asked) => keep(said.line(asked))
     })
   const passingPushHeads: CiGitHubShape["passingPushHeads"] = answer("passingPushHeads")(dies("passingPushHeads"))
+  const greenNightHead: CiGitHubShape["greenNightHead"] = answer("greenNightHead")(dies("greenNightHead"))
   const pullRequestLabels: CiGitHubShape["pullRequestLabels"] = answer("pullRequestLabels")(dies("pullRequestLabels"))
   const comments: CiGitHubShape["comments"] = answer("comments")(dies("comments"))
   const editComment: CiGitHubShape["editComment"] = answer("editComment")(
@@ -80,6 +81,7 @@ export const ciGitHubStandIn = (input: {
   const coreQuota: CiGitHubShape["coreQuota"] = answer("coreQuota")(Effect.succeed(plentyLeft))
   return {
     passingPushHeads,
+    greenNightHead,
     pullRequestLabels,
     comments,
     editComment,
