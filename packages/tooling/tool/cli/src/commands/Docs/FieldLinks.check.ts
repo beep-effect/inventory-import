@@ -42,6 +42,22 @@ const nonGoalDestinations = (input: {
   )
 }
 
+/** Whether another report says this finding: every `decides`, and a `confirms` the confirmations report names. */
+const reportedElsewhere = (input: {
+  readonly edge: Edge.Field
+  readonly confirmationsReported: ReadonlyArray<string>
+}): boolean =>
+  input.edge.field === "decides" ||
+  (input.edge.field === "confirms" && A.contains(input.confirmationsReported, input.edge.from))
+
+/** Whether a finding fails the check: neither a `from` awaiting its inherited migration nor kept legacy prose. */
+const failsCheck = (input: { readonly edge: Edge.Field; readonly inherited: HashSet.HashSet<string> }): boolean => {
+  const { edge, inherited } = input
+  const awaiting =
+    edge.field === "from" && HashSet.has(inherited, edge.from) && FieldTarget.guards.WrongKind(edge.target)
+  return !awaiting && !FieldTarget.guards.Legacy(edge.target)
+}
+
 /**
  * Render the same edge findings in the graph and in the documents check.
  *
@@ -67,16 +83,11 @@ export const fieldReport = Effect.fn("Docs.fieldReport")(function* ({
         `field links  ${field.name}: ${A.length(values)} ${values.length === 1 ? "value" : "values"}, ${A.length(values) - A.length(findings)} resolved`
       ),
       ...(!check && field.name === "from" ? nonGoalDestinations({ graph, values }) : []),
-      ...A.flatMap(findings, (edge) => {
-        if (field.name === "decides" || (field.name === "confirms" && A.contains(confirmationsReported, edge.from)))
-          return []
-        const awaiting =
-          field.name === "from" && HashSet.has(inherited, edge.from) && FieldTarget.guards.WrongKind(edge.target)
-        return fieldIssue(edge).pipe(
-          A.fromOption,
-          A.map(check && !awaiting && !FieldTarget.guards.Legacy(edge.target) ? err : out)
-        )
-      })
+      ...A.flatMap(findings, (edge) =>
+        reportedElsewhere({ edge, confirmationsReported })
+          ? []
+          : fieldIssue(edge).pipe(A.fromOption, A.map(check && failsCheck({ edge, inherited }) ? err : out))
+      )
     ]
   })
   return yield* emit(identity<Line>)(lines)
