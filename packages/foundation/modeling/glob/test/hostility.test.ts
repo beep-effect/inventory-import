@@ -6,36 +6,24 @@ import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as Path from "effect/Path"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as ChildProcess from "effect/process/ChildProcess"
 
 import { expand } from "../src/internal/braceExpansion.ts"
 import { GuardExceeded, InvalidCap } from "../src/internal/limits.ts"
 import { Minimatch, braceExpand } from "../src/internal/minimatch.ts"
-
-const reasonOf = (fn: () => unknown): string => {
-  try {
-    fn()
-  } catch (e) {
-    if (S.is(GuardExceeded)(e)) return e.reason
-    throw e
-  }
-  throw new Error("expected a GuardExceeded throw")
-}
+import { reasonOf, thrownBy } from "./support/thrown.ts"
 
 describe("hostility: pattern length", () => {
   it("rejects a pattern past 64KB typed, with limit and actual populated", () => {
-    try {
+    const e = thrownBy(() => {
       new Minimatch(Str.repeat(65_537)("a"))
-      assert.fail("expected a GuardExceeded throw")
-    } catch (e) {
-      assertInstanceOf(e, GuardExceeded)
-      const g = e
-      assert.strictEqual(g.reason, "PatternTooLong")
-      assert.strictEqual(g.limit, 65_536)
-      assert.strictEqual(g.actual, 65_537)
-    }
+    })
+    assertInstanceOf(e, GuardExceeded)
+    const g = e
+    assert.strictEqual(g.reason, "PatternTooLong")
+    assert.strictEqual(g.limit, 65_536)
+    assert.strictEqual(g.actual, 65_537)
   })
 
   it("compiles a pattern of exactly 64KB", () => {
@@ -74,15 +62,13 @@ describe("hostility: brace expansion", () => {
       `{-${finite}..${finite}}`,
       `{-${finite}..${finite}..${huge}}`
     ]) {
-      try {
+      const error = thrownBy(() => {
         new Minimatch(source)
-        assert.fail("expected a GuardExceeded throw")
-      } catch (error) {
-        assertInstanceOf(error, GuardExceeded)
-        assert.strictEqual(error.reason, "ExpansionBudgetExceeded")
-        assert.strictEqual(error.limit, 100_000)
-        assert.strictEqual(error.actual, Number.POSITIVE_INFINITY)
-      }
+      })
+      assertInstanceOf(error, GuardExceeded)
+      assert.strictEqual(error.reason, "ExpansionBudgetExceeded")
+      assert.strictEqual(error.limit, 100_000)
+      assert.strictEqual(error.actual, Number.POSITIVE_INFINITY)
     }
   })
 
@@ -172,15 +158,13 @@ describe("hostility: globstar backtracking", () => {
 
 describe("hostility: optimizer expansion", () => {
   it("rejects the first optimizer-generated alternative above the shared expansion cap", () => {
-    try {
+    const error = thrownBy(() => {
       new Minimatch("a/**/../b/c", { optimizationLevel: 2, braceExpandMax: 1 })
-      assert.fail("expected a GuardExceeded throw")
-    } catch (error) {
-      assertInstanceOf(error, GuardExceeded)
-      assert.strictEqual(error.reason, "ExpansionBudgetExceeded")
-      assert.strictEqual(error.limit, 1)
-      assert.strictEqual(error.actual, 2)
-    }
+    })
+    assertInstanceOf(error, GuardExceeded)
+    assert.strictEqual(error.reason, "ExpansionBudgetExceeded")
+    assert.strictEqual(error.limit, 1)
+    assert.strictEqual(error.actual, 2)
     const matcher = new Minimatch("a/**/../b/c", { optimizationLevel: 2, braceExpandMax: 2 })
     assert.strictEqual(matcher.globParts.length, 2)
     assert.isTrue(matcher.match("a/b/c"))

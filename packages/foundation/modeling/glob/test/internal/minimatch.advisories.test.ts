@@ -1,11 +1,13 @@
 import { assert, describe, it } from "@effect/vitest"
+import { assertInstanceOf } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
 import * as Str from "effect/String"
 
 import { escape } from "../../src/internal/escape.ts"
-import { MAX_SPLIT_CELLS, isGuardExceeded } from "../../src/internal/limits.ts"
+import { GuardExceeded, MAX_SPLIT_CELLS } from "../../src/internal/limits.ts"
 import type { EngineOptionsInput } from "../../src/internal/minimatch.ts"
 import { Minimatch, braceExpand } from "../../src/internal/minimatch.ts"
+import { thrownBy } from "../support/thrown.ts"
 
 const matches = (pattern: string, path: string, options: EngineOptionsInput = {}): boolean =>
   new Minimatch(pattern, options).match(path)
@@ -61,18 +63,11 @@ describe("minimatch 11.0.8 advisory parity", () => {
   it.effect("caps the cells copied by globstar-parent splitting before the row budget is reached", () =>
     Effect.sync(() => {
       const pattern = `a/${Str.repeat(20)("**/../b/c/")}d`
-      let thrown: unknown
-      try {
-        new Minimatch(pattern, { optimizationLevel: 2 })
-      } catch (error) {
-        thrown = error
-      }
-      assert.isTrue(isGuardExceeded(thrown))
-      if (isGuardExceeded(thrown)) {
-        assert.strictEqual(thrown.reason, "ExpansionBudgetExceeded")
-        assert.strictEqual(thrown.limit, MAX_SPLIT_CELLS)
-        assert.isAbove(thrown.actual, MAX_SPLIT_CELLS)
-      }
+      const thrown = thrownBy(() => new Minimatch(pattern, { optimizationLevel: 2 }))
+      assertInstanceOf(thrown, GuardExceeded)
+      assert.strictEqual(thrown.reason, "ExpansionBudgetExceeded")
+      assert.strictEqual(thrown.limit, MAX_SPLIT_CELLS)
+      assert.isAbove(thrown.actual, MAX_SPLIT_CELLS)
     })
   )
 })

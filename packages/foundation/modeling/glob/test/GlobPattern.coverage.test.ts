@@ -6,6 +6,7 @@ import * as Effect from "effect/Effect"
 import { GlobPattern, GlobPatternError, GlobPatternOptions } from "@beep/glob/GlobPattern"
 
 import { InvalidPattern } from "../src/internal/assertValidPattern.ts"
+import { rethrowForeign } from "../src/internal/limits.ts"
 import { Minimatch } from "../src/internal/minimatch.ts"
 
 describe("GlobPattern remaining branches", () => {
@@ -67,18 +68,14 @@ describe("GlobPattern remaining branches", () => {
     "schema construction propagates an unexpected engine programmer defect",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const defect = InvalidPattern.make({ message: "engine wiring defect" })
-      const spy = vi.spyOn(Minimatch.prototype, "make").mockImplementationOnce(() => {
-        throw defect
-      })
-      try {
-        const exit1 = yield* Effect.exit(Effect.sync(() => GlobPattern.make({ source: "valid" })))
-        assertExitFailure(
-          exit1,
-          Cause.die(new Error("Constructor adapter can only throw schema issues", { cause: Cause.die(defect) }))
-        )
-      } finally {
-        spy.mockRestore()
-      }
+      const spy = vi.spyOn(Minimatch.prototype, "make").mockImplementationOnce(() => rethrowForeign(defect))
+      const exit1 = yield* Effect.exit(Effect.sync(() => GlobPattern.make({ source: "valid" }))).pipe(
+        Effect.ensuring(Effect.sync(() => spy.mockRestore()))
+      )
+      assertExitFailure(
+        exit1,
+        Cause.die(new Error("Constructor adapter can only throw schema issues", { cause: Cause.die(defect) }))
+      )
     })
   )
 
@@ -86,15 +83,11 @@ describe("GlobPattern remaining branches", () => {
     "compileResult propagates programmer defects rather than labelling them guard failures",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const defect = InvalidPattern.make({ message: "engine wiring defect" })
-      const spy = vi.spyOn(Minimatch.prototype, "make").mockImplementationOnce(() => {
-        throw defect
-      })
-      try {
-        const exit2 = yield* Effect.exit(Effect.sync(() => GlobPattern.compileResult("valid")))
-        assertExitFailure(exit2, Cause.die(defect))
-      } finally {
-        spy.mockRestore()
-      }
+      const spy = vi.spyOn(Minimatch.prototype, "make").mockImplementationOnce(() => rethrowForeign(defect))
+      const exit2 = yield* Effect.exit(Effect.sync(() => GlobPattern.compileResult("valid"))).pipe(
+        Effect.ensuring(Effect.sync(() => spy.mockRestore()))
+      )
+      assertExitFailure(exit2, Cause.die(defect))
     })
   )
 })

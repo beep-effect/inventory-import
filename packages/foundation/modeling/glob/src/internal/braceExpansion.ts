@@ -215,7 +215,7 @@ const closesEarlyLikeACloseCommaB = /,(?!,).*}/
 const classifyBrace = (current: string): BraceStep => {
   const m = balanced("{", "}", current)
   if (m === false) return LITERAL_STEP
-  if (m.pre.endsWith("$")) return { _tag: "Dollar", m }
+  if (Str.endsWith("$")(m.pre)) return { _tag: "Dollar", m }
   const kind = braceKind(m.body)
   if (kind !== undefined) return { _tag: "Expand", m, kind }
   if (closesEarlyLikeACloseCommaB.test(m.post))

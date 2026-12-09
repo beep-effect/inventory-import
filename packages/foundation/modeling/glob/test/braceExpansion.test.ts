@@ -1,6 +1,8 @@
 import { assert, describe, it } from "@effect/vitest"
 import { assertInstanceOf } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import { identity } from "effect/Function"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -9,16 +11,7 @@ import { braceExpand as oracleExpand } from "minimatch"
 import { BalancedResult, balanced } from "../src/internal/balancedMatch.ts"
 import { expand } from "../src/internal/braceExpansion.ts"
 import { GuardExceeded, InvalidCap } from "../src/internal/limits.ts"
-
-const reasonOf = (fn: () => unknown): string => {
-  try {
-    fn()
-  } catch (e) {
-    if (S.is(GuardExceeded)(e)) return e.reason
-    throw e
-  }
-  throw new Error("expected a GuardExceeded throw")
-}
+import { reasonOf, thrownBy } from "./support/thrown.ts"
 
 describe("balancedMatch port (pure sync engine, no Effect)", () => {
   it("finds the first balanced pair", () => {
@@ -204,15 +197,13 @@ describe("braceExpansion hardening", () => {
       `{-${finite}..${finite}}`,
       `{-${finite}..${finite}..${huge}}`
     ]) {
-      try {
+      const error = thrownBy(() => {
         expand(source, { max: 1 })
-        assert.fail("expected a GuardExceeded throw")
-      } catch (error) {
-        assertInstanceOf(error, GuardExceeded)
-        assert.strictEqual(error.reason, "ExpansionBudgetExceeded")
-        assert.strictEqual(error.limit, 1)
-        assert.strictEqual(error.actual, Number.POSITIVE_INFINITY)
-      }
+      })
+      assertInstanceOf(error, GuardExceeded)
+      assert.strictEqual(error.reason, "ExpansionBudgetExceeded")
+      assert.strictEqual(error.limit, 1)
+      assert.strictEqual(error.actual, Number.POSITIVE_INFINITY)
     }
   })
 
@@ -311,15 +302,13 @@ describe("braceExpansion round-3 regressions", () => {
     ]
     assert.deepStrictEqual(expand(source), expected)
     assert.deepStrictEqual(expand(source, { max: 6 }), oracleExpand(source))
-    try {
+    const error = thrownBy(() => {
       expand(source, { max: 5 })
-      assert.fail("expected a budget failure")
-    } catch (error) {
-      assertInstanceOf(error, GuardExceeded)
-      assert.strictEqual(error.reason, "ExpansionBudgetExceeded")
-      assert.strictEqual(error.limit, 5)
-      assert.strictEqual(error.actual, 6)
-    }
+    })
+    assertInstanceOf(error, GuardExceeded)
+    assert.strictEqual(error.reason, "ExpansionBudgetExceeded")
+    assert.strictEqual(error.limit, 5)
+    assert.strictEqual(error.actual, 6)
   })
 
   it("rejects siblings without materializing their full member arrays", () => {
@@ -333,14 +322,9 @@ describe("braceExpansion round-3 regressions", () => {
       members += A.countBy(items, (item) => S.is(S.String)(item) && /^\d+$/.test(item))
       return size
     }
-    let failure: unknown
-    try {
-      expand(source, { max: 1000 })
-    } catch (error) {
-      failure = error
-    } finally {
-      Array.prototype.push = push
-    }
+    const outcome = Result.try({ try: () => expand(source, { max: 1000 }), catch: identity })
+    Array.prototype.push = push
+    const failure = thrownBy(() => Result.getOrThrowWith(outcome, identity))
     assertInstanceOf(failure, GuardExceeded)
     assert.strictEqual(failure.reason, "ExpansionBudgetExceeded")
     assert.strictEqual(failure.limit, 1000)

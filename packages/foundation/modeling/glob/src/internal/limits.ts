@@ -5,7 +5,8 @@
  */
 
 import * as Equivalence from "effect/Equivalence"
-import { dual } from "effect/Function"
+import { dual, identity } from "effect/Function"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 
@@ -256,6 +257,21 @@ export class GuardExceeded extends S.TaggedError<GuardExceeded, { readonly brand
   }
 ) {
   /**
+   * Tells whether a value is the compile-time guard signal.
+   *
+   * **Example** (Recognize a guard signal)
+   *
+   * ```ts
+   * import { GuardExceeded } from "./limits.ts"
+   *
+   * GuardExceeded.is(GuardExceeded.fromReason("NestingDepthExceeded", 256, 257)) // => true
+   * ```
+   *
+   * @category predicates
+   */
+  static readonly is = S.is(this)
+
+  /**
    * Identifies the raw guard signal with the standard error name.
    *
    * **Example** (Inspect the raw signal name)
@@ -296,7 +312,7 @@ export class GuardExceeded extends S.TaggedError<GuardExceeded, { readonly brand
 }
 
 /**
- * Recognizes the internal compile-time guard signal.
+ * Recognizes the internal compile-time guard signal, as `GuardExceeded.is` does.
  *
  * **Example** (Recognize a guard signal)
  *
@@ -310,7 +326,7 @@ export class GuardExceeded extends S.TaggedError<GuardExceeded, { readonly brand
  *
  * @category predicates
  */
-export const isGuardExceeded = S.is(GuardExceeded)
+export const isGuardExceeded: (u: unknown) => u is GuardExceeded = (u) => GuardExceeded.is(u)
 
 /**
  * Validates programmer-supplied internal caps as positive safe integers.
@@ -336,3 +352,21 @@ export const isGuardExceeded = S.is(GuardExceeded)
  * @category assertions
  */
 export const assertCap: N.CapAssertion = N.makeCapAssertion("@beep/glob", (message) => InvalidCap.make({ message }))
+
+/**
+ * Raises again a value thrown by code outside the engine, unchanged.
+ *
+ * **Example** (Raise a foreign value again)
+ *
+ * ```ts
+ * import * as Result from "effect/Result"
+ *
+ * import { rethrowForeign } from "./limits.ts"
+ *
+ * const result = Result.try({ try: () => rethrowForeign("boom"), catch: (thrown) => thrown })
+ * Result.isFailure(result) && result.failure // => "boom"
+ * ```
+ *
+ * @category constructors
+ */
+export const rethrowForeign = (thrown: unknown): never => Result.getOrThrowWith(Result.fail(thrown), identity)

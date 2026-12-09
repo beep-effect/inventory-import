@@ -15,16 +15,7 @@ import { Minimatch, braceExpand } from "../src/internal/minimatch.ts"
 import { unescape as unescapePattern } from "../src/internal/unescape.ts"
 import { legacyOracle } from "./legacyOracle.ts"
 import { fcRuns } from "./support/fcRuns.ts"
-
-const reasonOf = (fn: () => unknown): string => {
-  try {
-    fn()
-  } catch (e) {
-    if (S.is(GuardExceeded)(e)) return e.reason
-    throw e
-  }
-  throw new Error("expected a GuardExceeded throw")
-}
+import { reasonOf, thrownBy } from "./support/thrown.ts"
 
 describe("optional-options pipeable APIs", () => {
   it("preserves omitted and explicit options in both call forms", () => {
@@ -122,19 +113,17 @@ describe("GuardExceeded schema and factory", () => {
   })
 
   it("throws the schema-backed guard with the engine's overflowing measurement", () => {
-    try {
+    const error = thrownBy(() => {
       new Minimatch(`{1..${Str.repeat(310)("9")}}`)
-      assert.fail("expected an overflowing expansion to throw GuardExceeded")
-    } catch (error) {
-      assert.instanceOf(error, GuardExceeded)
-      assert.isTrue(isGuardExceeded(error))
-      if (!isGuardExceeded(error)) return
-      assert.strictEqual(error._tag, "GuardExceeded")
-      assert.strictEqual(error.name, "Error")
-      assert.strictEqual(error.reason, "ExpansionBudgetExceeded")
-      assert.strictEqual(error.limit, 100_000)
-      assert.strictEqual(error.actual, Number.POSITIVE_INFINITY)
-    }
+    })
+    assert.instanceOf(error, GuardExceeded)
+    assert.isTrue(isGuardExceeded(error))
+    if (!isGuardExceeded(error)) return
+    assert.strictEqual(error._tag, "GuardExceeded")
+    assert.strictEqual(error.name, "Error")
+    assert.strictEqual(error.reason, "ExpansionBudgetExceeded")
+    assert.strictEqual(error.limit, 100_000)
+    assert.strictEqual(error.actual, Number.POSITIVE_INFINITY)
   })
 })
 
