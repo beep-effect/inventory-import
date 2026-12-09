@@ -28,7 +28,14 @@ import { $I } from "./internal/identity.ts"
  * @category models
  */
 export const Decision = S.TaggedUnion({
-  Pass: {},
+  Pass: {
+    unchecked: S.optionalKey(
+      S.String.pipe(
+        S.Array,
+        S.annotateKey({ description: "What the saved schema could not check in a read that passed on its shape alone" })
+      )
+    )
+  },
   Hold: { reason: S.String.pipe(S.annotateKey({ description: "Reason for holding or refusing the request" })) },
   Refuse: { reason: S.String.pipe(S.annotateKey({ description: "Reason for holding or refusing the request" })) },
   PersistedQueryNotFound: {}
@@ -274,6 +281,7 @@ export declare namespace Decision {
      */
     export interface Encoded {
       readonly _tag: "Pass"
+      readonly unchecked?: ReadonlyArray<string>
     }
   }
   /**
