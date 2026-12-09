@@ -413,7 +413,7 @@ describe("the census program, against a stand-in GitHub", () => {
         query: RunsQuery.make({ repository: "owner/name", span }),
         budget: O.none()
       }).pipe(
-        Effect.provideService(CiGitHub, standIn({ runsCount, coreQuota })),
+        Effect.provideService(CiGitHub, ciGitHubStandIn({ given: { runsCount, coreQuota }, kept: O.none() })),
         Effect.provideService(CensusCache, emptyCache),
         Effect.flip
       )
