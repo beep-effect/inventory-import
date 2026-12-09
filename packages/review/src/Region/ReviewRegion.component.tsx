@@ -272,7 +272,7 @@ export function ReviewRegion(props: ReviewRegionProps) {
   )
 }
 
-/** One table instance: sorting, hidden columns, faceted filters and search come from the data-table parts. */
+/** One table instance: sorting, hidden columns, faceted filters and search come from the data table's parts. */
 function RegionWithTable(props: ReviewRegionProps) {
   const region = useAtomValue(RegionScope.use())
   const reader = ReaderScope.use()
