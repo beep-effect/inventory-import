@@ -759,7 +759,7 @@ jobs:
         run: bun run beep ci security "$BASE" "$PR"
 
   # Similar functions, moved from fallow.yml (decision 2026-12-05-fallow-gate-clones-and-similar-code): every candidate
-  # of a pair with a function the change touched must have a verdict in .fallow/similar-code-verdicts.json, or the job
+  # of a pair with a function the change touched must have a verdict in .fallow-similar-code-verdicts.json, or the job
   # fails; a discovery fallow left partial at the run limits it fixes is a warning. `--changed-since` keeps every pair
   # with one function in a changed file, the other anywhere. It is a required check on main (decision
   # 2026-12-08-fallow-similar-code-review-is-required), so it runs on a pull request and in the merge queue's groups,
