@@ -109,6 +109,20 @@ const asked = Effect.fnUntraced(function* (call: ClientCall): Effect.fn.Return<v
   if (O.isSome(error)) return yield* error.value
 })
 
+/** A one-time code sent to an address, to sign in with or to verify the address, through the client `load` fetches. */
+const sentCode = <NotLoaded>(input: {
+  readonly load: Effect.Effect<BrowserClient, NotLoaded>
+  readonly email: Redacted.Redacted<string>
+  readonly type: Parameters<BrowserClient["emailOtp"]["sendVerificationOtp"]>[0]["type"]
+}): Effect.Effect<void, BetterAuthRefused | NotLoaded> =>
+  Effect.all([input.load, challengeOptions], { concurrency: 1 }).pipe(
+    Effect.flatMap(([client, options]) =>
+      asked(() =>
+        client.emailOtp.sendVerificationOtp({ email: Redacted.value(input.email), type: input.type, ...options })
+      )
+    )
+  )
+
 /**
  * What a screen can ask of Better Auth. A refusal carries the SDK's code when it gives one. The app asks its own
  * session endpoint to learn who is signed in afterwards. `NotLoaded` is how fetching the client fails: the page's
@@ -257,16 +271,7 @@ export const makeBetterAuthClient = <NotLoaded>(
       })
     )
   }),
-  requestCode: Effect.fn("BetterAuthClient.requestCode")(function* (email): Effect.fn.Return<
-    void,
-    BetterAuthRefused | NotLoaded
-  > {
-    const client = yield* load
-    const options = yield* challengeOptions
-    return yield* asked(() =>
-      client.emailOtp.sendVerificationOtp({ email: Redacted.value(email), type: "sign-in", ...options })
-    )
-  }),
+  requestCode: Effect.fn("BetterAuthClient.requestCode")((email) => sentCode({ load, email, type: "sign-in" })),
   redeemCode: Effect.fn("BetterAuthClient.redeemCode")(function* ({
     email,
     code
@@ -277,16 +282,9 @@ export const makeBetterAuthClient = <NotLoaded>(
       client.signIn.emailOtp({ email: Redacted.value(email), otp: Redacted.value(code), ...options })
     )
   }),
-  requestVerification: Effect.fn("BetterAuthClient.requestVerification")(function* (email): Effect.fn.Return<
-    void,
-    BetterAuthRefused | NotLoaded
-  > {
-    const client = yield* load
-    const options = yield* challengeOptions
-    return yield* asked(() =>
-      client.emailOtp.sendVerificationOtp({ email: Redacted.value(email), type: "email-verification", ...options })
-    )
-  }),
+  requestVerification: Effect.fn("BetterAuthClient.requestVerification")((email) =>
+    sentCode({ load, email, type: "email-verification" })
+  ),
   verifyEmail: Effect.fn("BetterAuthClient.verifyEmail")(function* ({
     email,
     code

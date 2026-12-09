@@ -6,7 +6,6 @@
  */
 
 import { expect, prop } from "@effect/vitest"
-import { assertTrue } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
@@ -27,11 +26,7 @@ import {
   StagingFacts,
   StagingTurn
 } from "../src/commands/Ci/Ci.schema.ts"
-
-const generates = (named: { readonly name: string; readonly schema: S.Constraint }) =>
-  prop(`${named.name} generates only valid values`, [Arbitrary.schema(named.schema)], ([value]) => {
-    assertTrue(S.is(named.schema)(value))
-  })
+import { generates } from "./support/properties.ts"
 
 generates({ name: "RunnerLine", schema: RunnerLine })
 generates({ name: "BaseCandidate", schema: BaseCandidate })

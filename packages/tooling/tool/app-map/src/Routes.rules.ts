@@ -13,7 +13,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { KnownRoute, RouteEvidence, RouteStatus } from "./Routes.schema.ts"
-import { routeTemplate } from "./StateGraph.rules.ts"
+import { isIdSegment, routeTemplate } from "./StateGraph.rules.ts"
 import type { RouteTemplate, StateGraph } from "./StateGraph.schema.ts"
 import type { Target } from "./Target.schema.ts"
 
@@ -95,12 +95,26 @@ export const bundlePaths = (input: { readonly text: string; readonly target: Tar
   return A.dedupeWith(found, (left, right) => left.route === right.route)
 }
 
+// A bundle's path joins a walked template only where its own segment, at each of the template's parameters, is a
+// parameter or an id: /imports/123 is the walked /imports/:id, while /imports/new is a page of its own.
+const walkedRoute = (input: {
+  readonly route: RouteTemplate
+  readonly walked: ReadonlyArray<RouteTemplate>
+}): RouteTemplate => {
+  const template = routeTemplate({ path: input.route, templates: input.walked })
+  const ownWord = A.some(
+    A.zip(Str.split(template, "/"), Str.split(input.route, "/")),
+    ([part, segment]) => Str.startsWith(part, ":") && !Str.startsWith(segment, ":") && !isIdSegment(segment)
+  )
+  return ownWord ? input.route : template
+}
+
 /**
- * Whether the target refuses a route or never records it
+ * Whether the target refuses a route or never records it: a template, or a page's own path
  *
  * @category programs
  */
-export const isDenied = (input: { readonly route: RouteTemplate; readonly target: Target }): boolean =>
+export const isDenied = (input: { readonly route: RouteTemplate | string; readonly target: Target }): boolean =>
   A.some([...input.target.denyPaths, ...input.target.capture.denyRoutes], (prefix) => under(input.route, prefix))
 
 /**
@@ -110,7 +124,8 @@ export const isDenied = (input: { readonly route: RouteTemplate; readonly target
  *
  * A state's route is Reached. A route that a state links to or a bundle names, and that no state is on, is
  * Unreached, or Denied when the target's deny paths or deny routes cover it. Bundle paths are matched to the
- * templates the walk already knows first, so a page the walk reached by an id is not listed again by its literal.
+ * templates the walk already knows first, so a page the walk reached by an id is not listed again by its literal; a
+ * word where the template has a parameter (`/imports/new` beside `/imports/:id`) stays a route of its own.
  *
  * @category programs
  */
@@ -129,7 +144,7 @@ export const knownRoutes = (input: {
   )
   const named = A.flatMap(input.bundles, (bundle) =>
     A.map(bundlePaths({ text: bundle.text, target: input.target }), (found) => ({
-      route: routeTemplate({ path: found.route, templates: walked }),
+      route: walkedRoute({ route: found.route, walked }),
       evidence: RouteEvidence.cases.Bundle.make({ file: bundle.file, matched: found.matched })
     }))
   )

@@ -41,7 +41,7 @@ const append: {
   (character: string): (word: O.Option<string>) => O.Option<string>
   (word: O.Option<string>, character: string): O.Option<string>
 } = dual(2, (word: O.Option<string>, character: string): O.Option<string> =>
-  O.some(`${O.getOrElse(word, () => "")}${character}`)
+  O.some(`${O.match(word, { onNone: () => "", onSome: (text) => text })}${character}`)
 )
 
 const endWord = (state: Lexing): Lexing =>
@@ -143,13 +143,24 @@ const quoted = (word: string): string =>
 const why =
   "Refused: a pull request's body is written with the repository's command, which ends it with the provenance footer naming the session that owns it (CLAUDE.md, \"Finished work becomes a pull request\")."
 
-/** The refusal of `gh pr create …`, with the line that does the same through `pr open`. */
-const createRefusal = (args: Words): string => {
-  const title = O.match(flagValue(args, "--title", "-t"), { onNone: () => "'<title>'", onSome: quoted })
-  const bodyFile = O.match(flagValue(args, "--body-file", "-F"), {
+/** The body file the command names, quoted for a shell: a placeholder when it names none or reads standard input. */
+const bodyFileOf = (args: Words): string =>
+  O.match(flagValue(args, "--body-file", "-F"), {
     onNone: () => "<file.md>",
     onSome: (file) => (file === "-" ? "<file.md>" : quoted(file))
   })
+
+/** The pull request number the command names: a placeholder when it names none. */
+const targetOf = (args: Words): string =>
+  O.getOrElse(
+    A.findFirst(args, (word) => O.isSome(Str.match(/^\d+$/)(word))),
+    () => "<number>"
+  )
+
+/** The refusal of `gh pr create …`, with the line that does the same through `pr open`. */
+const createRefusal = (args: Words): string => {
+  const title = O.match(flagValue(args, "--title", "-t"), { onNone: () => "'<title>'", onSome: quoted })
+  const bodyFile = bodyFileOf(args)
   const base = O.match(flagValue(args, "--base", "-B"), {
     onNone: () => "",
     onSome: (name) => ` --base ${quoted(name)}`
@@ -163,14 +174,8 @@ const createRefusal = (args: Words): string => {
 
 /** The refusal of `gh pr edit … --body…`, with the line that does the same through `pr body`. */
 const editRefusal = (args: Words): string => {
-  const target = O.getOrElse(
-    A.findFirst(args, (word) => O.isSome(Str.match(/^\d+$/)(word))),
-    () => "<number>"
-  )
-  const bodyFile = O.match(flagValue(args, "--body-file", "-F"), {
-    onNone: () => "<file.md>",
-    onSome: (file) => (file === "-" ? "<file.md>" : quoted(file))
-  })
+  const target = targetOf(args)
+  const bodyFile = bodyFileOf(args)
   return `${why}\nWrite instead:\n  bun run beep pr body ${target} --body-file ${bodyFile}\nA title or a label is still changed with gh pr edit, without a body flag.`
 }
 
@@ -179,10 +184,7 @@ const editRefusal = (args: Words): string => {
  * through the gate instead.
  */
 const mergeRefusal = (args: Words): string => {
-  const target = O.getOrElse(
-    A.findFirst(args, (word) => O.isSome(Str.match(/^\d+$/)(word))),
-    () => "<number>"
-  )
+  const target = targetOf(args)
   const auto = A.contains(args, "--auto")
     ? "\n--auto is gone for gated merges: it merges later, on a main nobody checked. --wait waits for the run instead."
     : ""

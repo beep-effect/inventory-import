@@ -10,7 +10,22 @@ import { bigint, boolean, index, integer, jsonb, pgTable, text, timestamp, uniqu
 
 import { Shipped } from "@beep/locale/LocaleTag"
 
+import {
+  accountFields,
+  apikeyFields,
+  invitationFields,
+  oauthAccessTokenFields,
+  oauthClientResourceFields,
+  oauthConsentFields,
+  oauthRefreshTokenFields,
+  oauthResourceFields,
+  organizationRoleFields,
+  sessionFields,
+  teamFields,
+  teamMemberFields
+} from "./internal/authColumns.ts"
 import { operatorActivityFields } from "./internal/operatorActivityColumns.ts"
+import { trialColumnKinds } from "./internal/trialColumnKinds.ts"
 
 /**
  * One existing sign-in account and its verification state.
@@ -71,19 +86,7 @@ export const operatorActivity = pgTable(
  * @category constructors
  */
 export const sessionColumns = () => ({
-  id: text("id").primaryKey(),
-  expiresAt: timestamp("expiresAt").notNull(),
-  token: text("token").notNull().unique(),
-  createdAt: timestamp("createdAt").notNull(),
-  updatedAt: timestamp("updatedAt")
-    .$onUpdate(() => sql`CURRENT_TIMESTAMP`)
-    .notNull(),
-  ipAddress: text("ipAddress"),
-  userAgent: text("userAgent"),
-  userId: text("userId")
-    .notNull()
-    .references(() => user.id, { onDelete: "cascade" }),
-  activeOrganizationId: text("activeOrganizationId"),
+  ...sessionFields({ kinds: trialColumnKinds, user }),
   activeTeamId: text("activeTeamId"),
   impersonatedBy: text("impersonatedBy"),
   impersonatorName: text("impersonatorName")
@@ -101,29 +104,9 @@ export const session = pgTable("session", sessionColumns(), (table) => [index("s
  *
  * @category constants
  */
-export const account = pgTable(
-  "account",
-  {
-    id: text("id").primaryKey(),
-    accountId: text("accountId").notNull(),
-    providerId: text("providerId").notNull(),
-    userId: text("userId")
-      .notNull()
-      .references(() => user.id, { onDelete: "cascade" }),
-    accessToken: text("accessToken"),
-    refreshToken: text("refreshToken"),
-    idToken: text("idToken"),
-    accessTokenExpiresAt: timestamp("accessTokenExpiresAt"),
-    refreshTokenExpiresAt: timestamp("refreshTokenExpiresAt"),
-    scope: text("scope"),
-    password: text("password"),
-    createdAt: timestamp("createdAt").notNull(),
-    updatedAt: timestamp("updatedAt")
-      .$onUpdate(() => sql`CURRENT_TIMESTAMP`)
-      .notNull()
-  },
-  (table) => [index("account_userId_idx").on(table.userId)]
-)
+export const account = pgTable("account", accountFields({ kinds: trialColumnKinds, user }), (table) => [
+  index("account_userId_idx").on(table.userId)
+])
 
 /**
  * A member’s encrypted authenticator secret, recovery codes and verification state.
@@ -260,21 +243,12 @@ export const member = pgTable(
  */
 export const invitation = pgTable(
   "invitation",
-  {
-    id: text("id").primaryKey(),
-    organizationId: text("organizationId")
-      .notNull()
-      .references(() => organization.id, { onDelete: "cascade" }),
-    email: text("email").notNull(),
-    role: text("role"),
+  invitationFields({
+    kinds: trialColumnKinds,
     status: text("status").default("pending").notNull(),
-    expiresAt: timestamp("expiresAt").notNull(),
-    createdAt: timestamp("createdAt").notNull(),
-    inviterId: text("inviterId")
-      .notNull()
-      .references(() => user.id, { onDelete: "cascade" }),
-    teamId: text("teamId")
-  },
+    organization,
+    user
+  }),
   (table) => [
     index("invitation_organizationId_idx").on(table.organizationId),
     index("invitation_email_idx").on(table.email)
@@ -286,41 +260,19 @@ export const invitation = pgTable(
  *
  * @category constants
  */
-export const team = pgTable(
-  "team",
-  {
-    id: text("id").primaryKey(),
-    name: text("name").notNull(),
-    memberCount: integer("memberCount").notNull().default(0),
-    organizationId: text("organizationId")
-      .notNull()
-      .references(() => organization.id, { onDelete: "cascade" }),
-    createdAt: timestamp("createdAt").notNull(),
-    updatedAt: timestamp("updatedAt")
-  },
-  (table) => [index("team_organizationId_idx").on(table.organizationId)]
-)
+export const team = pgTable("team", teamFields({ kinds: trialColumnKinds, organization }), (table) => [
+  index("team_organizationId_idx").on(table.organizationId)
+])
 
 /**
  * One sign-in account in one team.
  *
  * @category constants
  */
-export const teamMember = pgTable(
-  "teamMember",
-  {
-    id: text("id").primaryKey(),
-    teamId: text("teamId")
-      .notNull()
-      .references(() => team.id, { onDelete: "cascade" }),
-    userId: text("userId")
-      .notNull()
-      .references(() => user.id, { onDelete: "cascade" }),
-    membershipKey: text("membershipKey").unique(),
-    createdAt: timestamp("createdAt").notNull()
-  },
-  (table) => [index("teamMember_teamId_idx").on(table.teamId), index("teamMember_userId_idx").on(table.userId)]
-)
+export const teamMember = pgTable("teamMember", teamMemberFields({ kinds: trialColumnKinds, team, user }), (table) => [
+  index("teamMember_teamId_idx").on(table.teamId),
+  index("teamMember_userId_idx").on(table.userId)
+])
 
 /**
  * An admin-defined role. `base` is admin, editor or viewer. `permission` is the plugin permissions it keeps.
@@ -329,17 +281,11 @@ export const teamMember = pgTable(
  */
 export const organizationRole = pgTable(
   "organizationRole",
-  {
-    id: text("id").primaryKey(),
-    organizationId: text("organizationId")
-      .notNull()
-      .references(() => organization.id, { onDelete: "cascade" }),
-    role: text("role").notNull(),
-    permission: text("permission").notNull(),
-    base: text("base").notNull(),
+  organizationRoleFields({
+    kinds: trialColumnKinds,
     createdAt: timestamp("createdAt").notNull().defaultNow(),
-    updatedAt: timestamp("updatedAt")
-  },
+    organization
+  }),
   (table) => [
     index("organizationRole_organizationId_idx").on(table.organizationId),
     index("organizationRole_role_idx").on(table.role)
@@ -561,38 +507,11 @@ export const rateLimit = pgTable("rateLimit", {
  *
  * @category constants
  */
-export const apikey = pgTable(
-  "apikey",
-  {
-    id: text("id").primaryKey(),
-    configId: text("configId").notNull(),
-    name: text("name"),
-    start: text("start"),
-    referenceId: text("referenceId").notNull(),
-    prefix: text("prefix"),
-    key: text("key").notNull(),
-    refillInterval: integer("refillInterval"),
-    refillAmount: integer("refillAmount"),
-    lastRefillAt: timestamp("lastRefillAt"),
-    enabled: boolean("enabled"),
-    rateLimitEnabled: boolean("rateLimitEnabled"),
-    rateLimitTimeWindow: integer("rateLimitTimeWindow"),
-    rateLimitMax: integer("rateLimitMax"),
-    requestCount: integer("requestCount"),
-    remaining: integer("remaining"),
-    lastRequest: timestamp("lastRequest"),
-    expiresAt: timestamp("expiresAt"),
-    createdAt: timestamp("createdAt").notNull(),
-    updatedAt: timestamp("updatedAt").notNull(),
-    permissions: text("permissions"),
-    metadata: text("metadata")
-  },
-  (table) => [
-    index("apikey_configId_idx").on(table.configId),
-    index("apikey_referenceId_idx").on(table.referenceId),
-    index("apikey_key_idx").on(table.key)
-  ]
-)
+export const apikey = pgTable("apikey", apikeyFields({ kinds: trialColumnKinds }), (table) => [
+  index("apikey_configId_idx").on(table.configId),
+  index("apikey_referenceId_idx").on(table.referenceId),
+  index("apikey_key_idx").on(table.key)
+])
 
 /**
  * Better Auth model `jwks`.
@@ -662,23 +581,7 @@ export const oauthClient = pgTable(
  *
  * @category constants
  */
-export const oauthResource = pgTable("oauthResource", {
-  id: text("id").primaryKey(),
-  identifier: text("identifier").notNull().unique(),
-  name: text("name").notNull(),
-  accessTokenTtl: integer("accessTokenTtl"),
-  refreshTokenTtl: integer("refreshTokenTtl"),
-  signingAlgorithm: text("signingAlgorithm"),
-  signingKeyId: text("signingKeyId"),
-  allowedScopes: jsonb("allowedScopes"),
-  customClaims: jsonb("customClaims"),
-  dpopBoundAccessTokensRequired: boolean("dpopBoundAccessTokensRequired"),
-  disabled: boolean("disabled"),
-  createdAt: timestamp("createdAt"),
-  updatedAt: timestamp("updatedAt"),
-  policyVersion: integer("policyVersion"),
-  metadata: jsonb("metadata")
-})
+export const oauthResource = pgTable("oauthResource", oauthResourceFields({ kinds: trialColumnKinds }))
 
 /**
  * Better Auth model `oauthClientResource`.
@@ -687,17 +590,7 @@ export const oauthResource = pgTable("oauthResource", {
  */
 export const oauthClientResource = pgTable(
   "oauthClientResource",
-  {
-    id: text("id").primaryKey(),
-    clientId: text("clientId")
-      .notNull()
-      .references(() => oauthClient.clientId, { onDelete: "cascade" }),
-    resourceId: text("resourceId")
-      .notNull()
-      .references(() => oauthResource.identifier, { onDelete: "cascade" }),
-    metadata: jsonb("metadata"),
-    createdAt: timestamp("createdAt")
-  },
+  oauthClientResourceFields({ kinds: trialColumnKinds, oauthClient, oauthResource }),
   (table) => [
     index("oauthClientResource_clientId_idx").on(table.clientId),
     index("oauthClientResource_resourceId_idx").on(table.resourceId),
@@ -712,30 +605,7 @@ export const oauthClientResource = pgTable(
  */
 export const oauthRefreshToken = pgTable(
   "oauthRefreshToken",
-  {
-    id: text("id").primaryKey(),
-    token: text("token").notNull().unique(),
-    clientId: text("clientId")
-      .notNull()
-      .references(() => oauthClient.clientId, { onDelete: "cascade" }),
-    sessionId: text("sessionId").references(() => session.id, { onDelete: "set null" }),
-    userId: text("userId")
-      .notNull()
-      .references(() => user.id, { onDelete: "cascade" }),
-    referenceId: text("referenceId"),
-    authorizationCodeId: text("authorizationCodeId"),
-    resources: jsonb("resources"),
-    requestedUserInfoClaims: jsonb("requestedUserInfoClaims"),
-    expiresAt: timestamp("expiresAt").notNull(),
-    createdAt: timestamp("createdAt").notNull(),
-    revoked: timestamp("revoked"),
-    rotatedAt: timestamp("rotatedAt"),
-    rotationReplayResponse: text("rotationReplayResponse"),
-    rotationReplayExpiresAt: timestamp("rotationReplayExpiresAt"),
-    authTime: timestamp("authTime"),
-    confirmation: jsonb("confirmation"),
-    scopes: jsonb("scopes").notNull()
-  },
+  oauthRefreshTokenFields({ kinds: trialColumnKinds, oauthClient, session, user }),
   (table) => [
     index("oauthRefreshToken_clientId_idx").on(table.clientId),
     index("oauthRefreshToken_sessionId_idx").on(table.sessionId),
@@ -751,25 +621,7 @@ export const oauthRefreshToken = pgTable(
  */
 export const oauthAccessToken = pgTable(
   "oauthAccessToken",
-  {
-    id: text("id").primaryKey(),
-    token: text("token").notNull().unique(),
-    clientId: text("clientId")
-      .notNull()
-      .references(() => oauthClient.clientId, { onDelete: "cascade" }),
-    sessionId: text("sessionId").references(() => session.id, { onDelete: "set null" }),
-    userId: text("userId").references(() => user.id, { onDelete: "cascade" }),
-    referenceId: text("referenceId"),
-    authorizationCodeId: text("authorizationCodeId"),
-    resources: jsonb("resources"),
-    requestedUserInfoClaims: jsonb("requestedUserInfoClaims"),
-    refreshId: text("refreshId").references(() => oauthRefreshToken.id, { onDelete: "cascade" }),
-    expiresAt: timestamp("expiresAt").notNull(),
-    createdAt: timestamp("createdAt").notNull(),
-    revoked: timestamp("revoked"),
-    confirmation: jsonb("confirmation"),
-    scopes: jsonb("scopes").notNull()
-  },
+  oauthAccessTokenFields({ kinds: trialColumnKinds, oauthClient, session, user, oauthRefreshToken }),
   (table) => [
     index("oauthAccessToken_clientId_idx").on(table.clientId),
     index("oauthAccessToken_sessionId_idx").on(table.sessionId),
@@ -786,19 +638,7 @@ export const oauthAccessToken = pgTable(
  */
 export const oauthConsent = pgTable(
   "oauthConsent",
-  {
-    id: text("id").primaryKey(),
-    clientId: text("clientId")
-      .notNull()
-      .references(() => oauthClient.clientId, { onDelete: "cascade" }),
-    userId: text("userId").references(() => user.id, { onDelete: "cascade" }),
-    referenceId: text("referenceId"),
-    resources: jsonb("resources"),
-    requestedUserInfoClaims: jsonb("requestedUserInfoClaims"),
-    scopes: jsonb("scopes").notNull(),
-    createdAt: timestamp("createdAt").notNull(),
-    updatedAt: timestamp("updatedAt").notNull()
-  },
+  oauthConsentFields({ kinds: trialColumnKinds, oauthClient, user }),
   (table) => [index("oauthConsent_clientId_idx").on(table.clientId), index("oauthConsent_userId_idx").on(table.userId)]
 )
 

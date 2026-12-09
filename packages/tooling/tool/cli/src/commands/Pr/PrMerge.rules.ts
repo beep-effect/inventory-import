@@ -23,7 +23,7 @@ import type { CiJob, JobState, MergeInput, MergeTarget, QueueStanding } from "./
 import { MainLanding, MainRun, MergeSubmission, MergeVerdict, PrRun } from "./PrMerge.schema.ts"
 
 /**
- * The name of the step of `ci.yml`'s `rest` that names the `main` a pull request's run tested, before the commit.
+ * The name of the step of `ci.yml`'s `plan` job that names the `main` a pull request's run tested, before the commit.
  *
  * @category constants
  */

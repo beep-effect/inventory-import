@@ -12,6 +12,7 @@ import type * as Types from "effect/Types"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
+import { evolveBy } from "../internal/evolveBy.ts"
 import { $I } from "../internal/identity.ts"
 import { Change } from "../values/Change.value.ts"
 import { Columns } from "./values/Columns.value.ts"
@@ -400,6 +401,17 @@ export declare namespace State {
  * @category predicates
  */
 export const guards = State.guards
+
+/**
+ * An event's `evolve` that changes only an open import: `f` gives the state after the event from the open import
+ * before it, and any other state is left as it was.
+ *
+ * @category constructors
+ */
+export const whileOpen = <Event>(
+  f: (s: Open, e: Event) => State
+): { (e: Event): (s: State) => State; (s: State, e: Event): State } =>
+  evolveBy((s: State, e: Event): State => (guards.Open(s) ? f(s, e) : s))
 /**
  * The schemas of `State`'s cases, by status.
  *

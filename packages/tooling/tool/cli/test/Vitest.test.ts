@@ -29,6 +29,7 @@ import * as TestClock from "effect/testing/TestClock"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
+import { within } from "../src/commands/Hook/Hook.task.ts"
 import { Vitest } from "../src/commands/Mutants/Vitest.service.ts"
 import { inTree, repoRunLayer } from "./support/tree.ts"
 
@@ -71,11 +72,6 @@ const tree = {
 }
 
 /** Gives `effect` the real service, built on the repository it runs in and let go when it ends. */
-const withVitest = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-  Layer.build(Vitest.layer).pipe(
-    Effect.flatMap((context) => Effect.provideContext(effect, context)),
-    Effect.scoped
-  )
 
 const ProcessIds = S.Tuple([S.Int, S.Int])
 
@@ -121,7 +117,7 @@ describe("the mutants' Vitest service", () => {
         expect(Str.trim(answer.tail)).toBe("ran test/a.test.ts")
         const log = yield* repo.text(repo.join(copy, "vitest.log"))
         expect(Str.trim(log)).toBe("ran test/a.test.ts")
-      }).pipe(withVitest)
+      }).pipe(within(Vitest.layer))
     )
   )
 
@@ -137,7 +133,7 @@ describe("the mutants' Vitest service", () => {
         )
         expect(Vitest.Answer.guards.Completed(answer) && answer.exit === 1).toBe(true)
         expect(O.map(answer.report, (report) => report.testResults.length)).toEqual(O.some(1))
-      }).pipe(withVitest)
+      }).pipe(within(Vitest.layer))
     )
   )
 
@@ -212,7 +208,7 @@ describe("the mutants' Vitest service", () => {
         expect(Str.includes("still proving the rule")(log)).toBe(true)
         const checks = yield* Effect.forEach(pids, (pid) => repo.run("kill", ["-0", String(pid)]), { concurrency: 1 })
         expect(A.map(checks, ({ code }) => code === 0)).toEqual([false, false])
-      }).pipe(withVitest)
+      }).pipe(within(Vitest.layer))
     )
   })
   it.effect("stops a run at its limit with its descendant, and keeps what it printed before", stopsAtItsLimit)

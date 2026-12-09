@@ -30,7 +30,7 @@ import { withStatics } from "@beep/schema/SchemaUtils"
 import { MapStore } from "../src/MapStore.service.ts"
 import type { SecretReaderShape } from "../src/SecretReader.service.ts"
 import { SecretReader } from "../src/SecretReader.service.ts"
-import { inFixtureFolder, rawKindOf, storePartOf, trackedFindings } from "../src/Store.rules.ts"
+import { inFixtureFolder, isWorkingFile, rawKindOf, storePartOf, trackedFindings } from "../src/Store.rules.ts"
 import type { RawKind } from "../src/Store.schema.ts"
 import {
   ComponentRow,
@@ -266,6 +266,36 @@ describe("map validate, pure parts", () => {
     ])
   })
 
+  it("tells a graph's lock and a write cut off from a file no command writes", () => {
+    const uuid = "3f2a9c1e-7b4d-4e8a-9c0d-1a2b3c4d5e6f"
+    expect(
+      A.filter(
+        [
+          ".states.json.lock",
+          ".walk-2.states.json.lock",
+          `.states.json.${uuid}.writing`,
+          ".states.json.writing",
+          ".manifest.json.writing",
+          "tables/.states.json.writing",
+          ".notes.txt.writing",
+          ".manifest.json.lock",
+          "tables/.states.json.lock",
+          "tables/.other.json.writing",
+          "deep/.states.json.writing",
+          "states.json"
+        ],
+        isWorkingFile
+      )
+    ).toEqual([
+      ".states.json.lock",
+      ".walk-2.states.json.lock",
+      `.states.json.${uuid}.writing`,
+      ".states.json.writing",
+      ".manifest.json.writing",
+      "tables/.states.json.writing"
+    ])
+  })
+
   it("the rows, the findings and the report generate only valid values", () => {
     new TestSchema.Asserts(StateRow).arbitrary().verifyGeneration()
     new TestSchema.Asserts(TransitionRow).arbitrary().verifyGeneration()
@@ -309,6 +339,52 @@ layer(services)("map validate", (it) => {
       const manifest = yield* fs.readFileString(paths.join(saved.store, "manifest.json"))
       const decoded = yield* CaptureManifest.FromJson.decodeEffect(manifest)
       expect(A.map(decoded.files, (file) => paths.basename(file.path))).toEqual(["s001.md", "s002.md"])
+    })
+  )
+
+  it.effect(
+    "passes a store with a graph's lock and writes cut off, looks through them for secrets, and rebuilds over them",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, StoreError | PlatformError.PlatformError, Needs> {
+      const fs = yield* FileSystem.FileSystem
+      const paths = yield* Path.Path
+      const saved = yield* setUp({ tracked: [] })
+      yield* saved.save({ file: "states.json", text: graphText({ snapshots: saved.raw, action: plain }) })
+      yield* saved.save({ file: ".states.json.lock", text: "" })
+      yield* saved.save({ file: "tables/.states.json.writing", text: "[" })
+      yield* saved.save({ file: ".manifest.json.writing", text: "{" })
+      const clean = yield* run(saved)
+      expect(clean.findings).toEqual([])
+      expect(clean.written).toBe(true)
+      const leftover = yield* fs.exists(paths.join(saved.store, "tables", ".states.json.writing"))
+      expect(leftover).toBe(false)
+
+      yield* saved.save({
+        file: ".states.json.3f2a9c1e-7b4d-4e8a-9c0d-1a2b3c4d5e6f.writing",
+        text: graphText({ snapshots: saved.raw, action: `type "${secret}" in Password` })
+      })
+      const leaked = yield* run(saved)
+      expect(A.map(leaked.findings, (finding) => [finding._tag, finding.file])).toEqual([
+        ["SecretValue", ".states.json.3f2a9c1e-7b4d-4e8a-9c0d-1a2b3c4d5e6f.writing"]
+      ])
+    })
+  )
+
+  it.effect(
+    "lists the whole repository's tracked files from a folder inside it, and finds a repository behind a link",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, StoreError | PlatformError.PlatformError, Needs> {
+      const fs = yield* FileSystem.FileSystem
+      const paths = yield* Path.Path
+      const store = yield* MapStore
+      const saved = yield* setUp({ tracked: ["packages/x/a.har", "docs/b.md"] })
+      const fromInside = yield* store.tracked(paths.join(saved.repository, "packages"))
+      expect(fromInside).toEqual(["README.md", "docs/b.md", "packages/x/a.har"])
+      // A link to a folder inside the repository: no folder above the link's own path is one.
+      const linked = paths.join(paths.dirname(saved.store), "linked")
+      yield* fs.symlink(paths.join(saved.repository, "packages", "x"), linked)
+      const behindLink = yield* store.inRepository(paths.join(linked, "shots", "not-yet.png"))
+      expect(behindLink).toBe(true)
+      const outside = yield* store.inRepository(paths.join(saved.raw, "not-yet", "s001.md"))
+      expect(outside).toBe(false)
     })
   )
 

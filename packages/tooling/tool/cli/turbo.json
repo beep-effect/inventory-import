@@ -175,6 +175,24 @@
       ],
       "outputs": []
     },
+    // fallow dupes finds no clone group (`beep laws clones`): it reads every source file fallow does, under the
+    // folders and ignore lists of .fallowrc.jsonc, with the fallow the lockfile pins.
+    "clones:check": {
+      "dependsOn": ["transit"],
+      "inputs": [
+        "$TURBO_ROOT$/.fallowrc.jsonc",
+        "$TURBO_ROOT$/**/.gitignore",
+        "$TURBO_ROOT$/bun.lock",
+        "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,vue,svelte,astro,mdx}",
+        "$TURBO_ROOT$/**/package.json",
+        "!$TURBO_ROOT$/**/{node_modules,dist,.wrangler,.turbo,.scratch,.alchemy,.mutants}/**",
+        "!$TURBO_ROOT$/scratchpad/**",
+        "!$TURBO_ROOT$/.claude/worktrees/**",
+        "$TURBO_ROOT$/turbo.json",
+        "src/**"
+      ],
+      "outputs": []
+    },
     // Every collection is Effect's, never the native Map or Set, as a value or a type (`beep laws collections`).
     "collections:check": {
       "inputs": [
@@ -1685,6 +1703,36 @@
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
         "$TURBO_ROOT$/package.json",
         "$TURBO_ROOT$/turbo.json"
+      ],
+      "outputs": []
+    },
+    // The typed lint rules find nothing (`beep laws typed-lint`), read from every file's types in one run: a type
+    // changed in one file, in a tsconfig's reach or in an installed package changes the answer for a file that did not
+    // change. So its inputs are `misused-spread:check`'s, for the same reason. Left out by name: what git ignores and
+    // the law does not read (`.agents`, and `.claude`, which in the main checkout holds every other checkout).
+    "typed-lint:check": {
+      "passThroughEnv": ["RAYON_NUM_THREADS"],
+      "dependsOn": ["@inventory/patches#patches:installed"],
+      "inputs": [
+        "$TURBO_ROOT$/.oxlintrc.typed-lint.jsonc",
+        "$TURBO_ROOT$/.gitignore",
+        "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "$TURBO_ROOT$/**/tsconfig*.json",
+        "$TURBO_ROOT$/package.json",
+        "$TURBO_ROOT$/apps/**/package.json",
+        "$TURBO_ROOT$/packages/**/package.json",
+        "$TURBO_ROOT$/scratchpad/package.json",
+        "!$TURBO_ROOT$/node_modules/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "!$TURBO_ROOT$/node_modules/**/tsconfig*.json",
+        "!$TURBO_ROOT$/apps/**/{node_modules,dist,.wrangler,.turbo}/**",
+        "!$TURBO_ROOT$/packages/**/{node_modules,dist,.turbo}/**",
+        "!$TURBO_ROOT$/scratchpad/**/{node_modules,dist,.turbo}/**",
+        "!$TURBO_ROOT$/{.claude,.codex,.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
+        "$TURBO_ROOT$/bun.lock",
+        "$TURBO_ROOT$/node_modules/*/package.json",
+        "$TURBO_ROOT$/node_modules/@*/*/package.json",
+        "$TURBO_ROOT$/turbo.json",
+        "!$TURBO_ROOT$/.claude/worktrees/**"
       ],
       "outputs": []
     },

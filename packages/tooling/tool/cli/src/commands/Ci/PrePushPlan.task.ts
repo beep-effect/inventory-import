@@ -1,6 +1,8 @@
 /**
- * The local execution of the PR workflow jobs. Every conditional check asks the same profile command as Actions.
- * Workflow fingerprints make a change in the hosted plan an explicit review of this projection.
+ * The local execution of the PR workflow jobs. The partitions of CI's check are selected by the same plan as Actions
+ * (`ci plan`, from the partition table), and their filters and halves are read from that table; the workflows outside
+ * the check ask the same profile command as Actions. Workflow fingerprints make a change in the hosted plan an
+ * explicit review of this projection.
  * @packageDocumentation
  */
 
@@ -24,6 +26,10 @@ import type { ProfileJob } from "../Check/CheckProfile.schema.ts"
 import { recordVariable, recordedByVariable } from "../Check/CheckRecord.schema.ts"
 import { CurrentRecording } from "../Check/CheckRecorder.service.ts"
 import { CheckTier } from "../Check/CheckTier.schema.ts"
+import type { PartitionId } from "../Check/CiPartition.schema.ts"
+import { CiPlan, PartitionWork } from "../Check/CiPartition.schema.ts"
+import { partitions } from "../Check/CiPartitions.data.ts"
+import { allocates, documentsOnlyFor, packageFilters, partitionOf, selectionOf } from "../Check/CiPlan.rules.ts"
 import { Ceilings, PushHost, ceilingsEnv, ceilingsWords, hostRunEnv } from "../Check/HostBudget.schema.ts"
 import { HostBudget } from "../Check/HostBudget.service.ts"
 import { workflowDrift } from "../Laws/WorkflowFingerprints.check.ts"
@@ -223,6 +229,34 @@ export const prePushStepLine = (input: { readonly step: PrePushStep; readonly pu
   )
 }
 
+/** The line `ci plan --github` prints the whole plan on, where no runner's file is named. */
+const planOutput = "plan="
+
+/** The turbo filters of a partition of the table, as CI's job hands them to turbo. */
+const filtersOf = Effect.fn("PrePush.filters")(function* (
+  partition: PartitionId
+): Effect.fn.Return<ReadonlyArray<string>, RepoError> {
+  const selection = partitionOf({ table: partitions, partition }).pipe(O.flatMap(selectionOf))
+  if (O.isNone(selection))
+    return yield* RepoError.make({
+      path: partition,
+      message: "The partition table holds no turbo run of this partition for the hook to select its workspaces from"
+    })
+  return packageFilters(selection.value)
+})
+
+/** A partition's `SLOW_SHARD`, `<index>/<count>`, as the table gives it to CI's job. */
+const slowShardOf = Effect.fn("PrePush.slowShard")(function* (
+  partition: PartitionId
+): Effect.fn.Return<string, RepoError> {
+  const shard = partitionOf({ table: partitions, partition }).pipe(
+    O.flatMap((found) => (PartitionWork.guards.Turbo(found.work) ? found.work.slowShard : O.none()))
+  )
+  if (O.isNone(shard))
+    return yield* RepoError.make({ path: partition, message: "The partition table gives this partition no SLOW_SHARD" })
+  return `${shard.value.index}/${shard.value.count}`
+})
+
 /**
  * Selects the actual PR jobs from the merge checkout. Its turbo steps read the workstation's shared cache and write
  * nothing to it (`prePushCache`).
@@ -254,27 +288,50 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
       return yield* RepoError.make({ path: job, message: "The CI profile did not return a selection" })
     return { run: !A.contains(lines, "run=false"), documents: A.contains(lines, "documents=true") }
   })
-  const selected = yield* Effect.all(
-    {
-      rest: profile("rest"),
-      web: profile("web"),
-      slow: profile("slow"),
-      reviewers: profile("two-reviewers"),
-      prove: profile("prove"),
-      verify: profile("verify"),
-      fold: profile("fold"),
-      reason: profile("reason"),
-      fallow: profile("fallow"),
-      preview: profile("preview")
-    },
-    { concurrency: 1 }
-  )
-  const remaining = A.filter(CheckTier.tierTasks("loop"), (task) => {
-    if (task === "prove") return !selected.prove.run
-    return selected.rest.documents || !A.contains(["check", "lint", "test"], task)
+  // CI's plan of this change, from the partition table: the one source the workflow's jobs are allocated from.
+  const planned = Effect.fn("PrePush.ciPlan")(function* (): Effect.fn.Return<
+    CiPlan,
+    RepoError | Config.ConfigError,
+    ChildProcessSpawner.ChildProcessSpawner
+  > {
+    const result = yield* mustPrePushProcess({ cwd, command: "bun", args: beep("ci", "plan", "--github", base) })
+    yield* Console.log(result)
+    const line = A.findFirst(Str.split("\n")(result), Str.startsWith(planOutput))
+    if (O.isNone(line)) return yield* RepoError.make({ path: "ci plan", message: "The CI plan did not print the plan" })
+    return yield* CiPlan.FromJson.decodeEffect(Str.slice(planOutput.length)(line.value)).pipe(
+      Effect.mapError((cause) =>
+        RepoError.make({ path: "ci plan", message: `The CI plan could not be read: ${cause.message}` })
+      )
+    )
   })
-  const rest = !selected.rest.documents
-  const web = selected.web.run
+  const plan = yield* planned()
+  const runs = (partition: PartitionId) => allocates({ plan, partition })
+  const outside = yield* Effect.all({ fallow: profile("fallow"), preview: profile("preview") }, { concurrency: 1 })
+  const selected = {
+    documents: documentsOnlyFor({ plan, partition: "rest-longest" }),
+    web: runs("web"),
+    slow: A.some(["slow-grid", "slow-app-first"] as const, runs),
+    reviewers: runs("two-reviewers"),
+    prove: runs("prove"),
+    verify: runs("verify"),
+    fold: A.some(["fold", "mutants"] as const, runs),
+    reason: runs("reason"),
+    fallow: outside.fallow.run,
+    preview: outside.preview.run
+  }
+  const remaining = A.filter(CheckTier.tierTasks("loop"), (task) => {
+    if (task === "prove") return !selected.prove
+    return selected.documents || !A.contains(["check", "lint", "test"], task)
+  })
+  const rest = !selected.documents
+  const web = selected.web
+  const longestFilters = yield* filtersOf("rest-longest")
+  const othersFilters = yield* filtersOf("rest-others")
+  const webFilters = yield* filtersOf("web")
+  const firstHalfFilters = yield* filtersOf("slow-app-first")
+  const secondHalfFilters = yield* filtersOf("slow-grid")
+  const firstHalf = yield* slowShardOf("slow-app-first")
+  const secondHalf = yield* slowShardOf("slow-grid")
   const groups: ReadonlyArray<readonly [boolean, ReadonlyArray<PrePushStep>]> = [
     [true, [documentation, root]],
     [
@@ -282,28 +339,13 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
       [
         {
           name: "CI packages (CLI and catalog domain)",
-          args: beep(
-            "check",
-            "packages",
-            "--",
-            "--filter=@beep/repo-cli",
-            "--filter=@inventory/catalog-domain",
-            ...packageOptions
-          ),
+          args: beep("check", "packages", "--", ...longestFilters, ...packageOptions),
           ceilings: oneWorker,
           draftable: true
         },
         {
           name: "CI packages (other workspaces)",
-          args: beep(
-            "check",
-            "packages",
-            "--",
-            "--filter=!@inventory/catalog-web",
-            "--filter=!@beep/repo-cli",
-            "--filter=!@inventory/catalog-domain",
-            ...packageOptions
-          ),
+          args: beep("check", "packages", "--", ...othersFilters, ...packageOptions),
           ceilings: oneWorker,
           draftable: true
         },
@@ -315,31 +357,31 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
       [
         {
           name: web ? "CI catalog web" : "Workstation check for catalog web",
-          args: checked(["check", "lint", "test", "--filter=@inventory/catalog-web", ...packageOptions]),
+          args: checked(["check", "lint", "test", ...webFilters, ...packageOptions]),
           ceilings: oneWorker
         }
       ]
     ],
     [
-      selected.slow.run,
+      selected.slow,
       [
         {
-          name: "CI slow tests (1/2)",
-          args: checked(["test:slow", "--filter=@inventory/app", ...slowOptions]),
-          env: { SLOW_SHARD: "1/2" },
+          name: `CI slow tests (${firstHalf})`,
+          args: checked(["test:slow", ...firstHalfFilters, ...slowOptions]),
+          env: { SLOW_SHARD: firstHalf },
           ceilings: twoWorkers
         },
         {
-          name: "CI slow tests (2/2)",
-          args: checked(["test:slow", ...slowOptions]),
-          env: { SLOW_SHARD: "2/2" },
+          name: `CI slow tests (${secondHalf})`,
+          args: checked(["test:slow", ...secondHalfFilters, ...slowOptions]),
+          env: { SLOW_SHARD: secondHalf },
           ceilings: twoWorkers
         },
         { name: "CI data grid", args: ["run", "--cwd", "apps/inventory", "grid:keys"] }
       ]
     ],
     [
-      selected.reviewers.run,
+      selected.reviewers,
       [
         {
           name: "CI two reviewers",
@@ -351,9 +393,9 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
         { name: "CI browser handoff", args: ["run", "beep", "app", "journey", "browser-handoff"] }
       ]
     ],
-    [selected.prove.run, [{ name: "CI model proofs", args: checked(["prove", "--summarize"]), ceilings: twoTasks }]],
+    [selected.prove, [{ name: "CI model proofs", args: checked(["prove", "--summarize"]), ceilings: twoTasks }]],
     [
-      selected.verify.run,
+      selected.verify,
       [
         {
           name: "CI model search",
@@ -364,18 +406,15 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
       ]
     ],
     [
-      selected.fold.run,
+      selected.fold,
       [
         { name: "CI model fold", args: checked(["fold", "--summarize"]), ceilings: twoTasks },
         { name: "CI model mutants", args: checked(["mutants:sample", "--summarize"]), ceilings: twoTasks }
       ]
     ],
+    [selected.reason, [{ name: "CI vocabulary reasoner", args: checked(["reason", "--filter=@inventory/ontology"]) }]],
     [
-      selected.reason.run,
-      [{ name: "CI vocabulary reasoner", args: checked(["reason", "--filter=@inventory/ontology"]) }]
-    ],
-    [
-      selected.fallow.run,
+      selected.fallow,
       [
         {
           name: "Fallow audit",
@@ -399,7 +438,7 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
       ]
     ],
     [
-      selected.preview.run,
+      selected.preview,
       [
         {
           name: "Preview production bundle",
@@ -425,14 +464,26 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
       ]
     ]
   ]
-  yield* Console.log("HOSTED ONLY: Actions runner image, check aggregation, artifacts, and remote cache replay")
-  yield* Console.log("HOSTED ONLY: Not held reads the live labels of the pull request or merge queue entry")
-  if (selected.slow.run) yield* Console.log("HOSTED ONLY: live Have I Been Pwned request in test:live")
-  if (selected.fallow.run) yield* Console.log("HOSTED ONLY: Fallow annotations and PR comments")
-  if (selected.preview.run)
-    yield* Console.log(
-      "HOSTED ONLY: Actions email masking, Cloudflare credentials, state-backed Alchemy plan, database guard, deployment and preview access"
-    )
+  // What only the hosted run does, each said when the steps it belongs to are selected.
+  const hostedOnly: ReadonlyArray<readonly [boolean, string]> = [
+    [true, "Actions runner image, check aggregation, artifacts, and remote cache replay"],
+    [true, "Not held reads the live labels of the pull request or merge queue entry"],
+    [selected.slow, "live Have I Been Pwned request in test:live"],
+    [selected.fallow, "Fallow annotations and PR comments"],
+    // A discovery runs the local model over every function it has no cached vector for, up to fallow's fixed bound of
+    // fifteen minutes, and needs the model installed: the pull request's job runs it, and before a push
+    // `bun run beep ci similar-code <discovery.json>` checks a discovery made by hand.
+    [selected.fallow, "Fallow similar-code discovery and its verdict review"],
+    [
+      selected.preview,
+      "Actions email masking, Cloudflare credentials, state-backed Alchemy plan, database guard, deployment and preview access"
+    ]
+  ]
+  yield* Effect.forEach(
+    A.filter(hostedOnly, ([shown]) => shown),
+    ([, said]) => Console.log(`HOSTED ONLY: ${said}`),
+    { concurrency: 1, discard: true }
+  )
   return A.flatMap(groups, ([selected, steps]) => (selected ? steps : []))
 })
 

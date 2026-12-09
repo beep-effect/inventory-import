@@ -13,6 +13,7 @@
 
 import * as Os from "node:os"
 
+import * as A from "effect/Array"
 import * as Config from "effect/Config"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
@@ -127,6 +128,15 @@ export const slowTests = ["test/**/*.slow.test.ts"] as const
 /**
  * Defines separate fast and slow projects. The fast project excludes the slow suite so each test runs once.
  * Packages that need additional projects can compose their own configuration.
+ *
+ * **Gotchas**
+ *
+ * A config with `projects` sets `fsModuleCachePath` on its own `test` as well, to the package's own cache folder.
+ * Vitest keeps the lockfile hash that empties the module cache in the root config's folder, or else in one folder for
+ * the whole workspace. That shared hash is updated by the first package to run after an install, and that package
+ * empties only its own folders, so every other package keeps modules transformed against the old dependencies. After
+ * graphql 16 became 17, app-map's cached tests built their schema with one graphql build while its re-transformed
+ * guard checked it with the other, and every GraphQL request was refused.
  */
 export const fastAndSlow: ReadonlyArray<TestProjectInlineConfiguration> = [
   {
@@ -140,3 +150,30 @@ export const fastAndSlow: ReadonlyArray<TestProjectInlineConfiguration> = [
   },
   { extends: true, test: { name: "slow", include: [...slowTests], ...slowLimits } }
 ]
+
+/**
+ * The projects of a model's package: "fast", which `test` runs, and one project for each kind of model test named
+ * in `kinds` (`prove` holds `*.prove.test.ts`, `verify` holds `*.verify.test.ts`), which "fast" leaves out.
+ *
+ * **Details**
+ *
+ * Each project keeps its own module cache: turbo starts the fast tests, the proofs and the search side by side, and a
+ * shared cache would let one project empty another's folder. The configuration that holds them keeps only what Vitest
+ * knows of the lockfile, in the install's own Vitest cache folder.
+ */
+export const modelProjects = (kinds: ReadonlyArray<string>): ReadonlyArray<TestProjectInlineConfiguration> => {
+  const files = (kind: string) => [`test/**/*.${kind}.test.ts`]
+  const cache = (name: string) => ({ fsModuleCachePath: `node_modules/.vitest-cache/${name}` })
+  return [
+    {
+      extends: true,
+      test: {
+        name: "fast",
+        include: ["test/**/*.test.ts"],
+        exclude: [...configDefaults.exclude, ...A.flatMap(kinds, files)],
+        ...cache("fast")
+      }
+    },
+    ...A.map(kinds, (kind) => ({ extends: true, test: { name: kind, include: files(kind), ...cache(kind) } }))
+  ]
+}

@@ -24,7 +24,7 @@ import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memo
 import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
-import { SessionLookup } from "@inventory/kernel/SessionLookup"
+import { SessionLookup, noVerdict } from "@inventory/kernel/SessionLookup"
 
 /**
  * What a session given outright says of itself in its log lines. It is a string the Layer carries when it runs, so
@@ -49,11 +49,6 @@ export const noSession: Layer.Layer<Session> = Layer.succeed(Session, () =>
  * about is still in their organization. Its `verdictOf` refuses every call: the test's session names who acts.
  */
 export const EveryoneStillIn = Layer.sync(SessionLookup, () => {
-  const verdictOf: SessionLookupShape["verdictOf"] = Effect.fn("SessionLookup.verdictOf")(
-    function* (): Effect.fn.Return<never, NotSignedIn> {
-      return yield* NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) })
-    }
-  )
   const memberNow: SessionLookupShape["memberNow"] = Effect.fn("SessionLookup.memberNow")(function* (
     asked: Pick<Member, "id" | "organizationId">
   ): Effect.fn.Return<O.Option<Member>> {
@@ -67,6 +62,7 @@ export const EveryoneStillIn = Layer.sync(SessionLookup, () => {
       })
     )
   })
+  const verdictOf: SessionLookupShape["verdictOf"] = noVerdict
   return SessionLookup.of({ verdictOf, memberNow })
 })
 

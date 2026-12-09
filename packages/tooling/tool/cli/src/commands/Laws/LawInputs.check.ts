@@ -15,10 +15,10 @@ import * as S from "effect/Schema"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
 import type { RepoError } from "../../Cli.errors.ts"
-import { Repo } from "../../Repo.service.ts"
+import type { Repo } from "../../Repo.service.ts"
 import { err, out } from "../../Report.schema.ts"
-import { decodeJsonc } from "../../Text.schema.ts"
 import { isDocLedgerTask, lawPackageDir, lawsOf, rootTaskOf, taskNameOf } from "../../Turbo.schema.ts"
+import { turboFiles } from "../../Turbo.task.ts"
 import { $I } from "../../internal/identity.ts"
 import { WholeTreeLaw, wholeTreeReasons } from "../Check/WholeTreeLaws.schema.ts"
 
@@ -322,15 +322,12 @@ export const lawInputs = Effect.fn("LawInputs.lawInputs")(function* (): Effect.f
   RepoError,
   Repo
 > {
-  const repo = yield* Repo
-  const read = Effect.fnUntraced(function* (file: string): Effect.fn.Return<TaskInputsFile, RepoError> {
-    const text = yield* repo.text(repo.join(repo.root, file))
-    return yield* decodeJsonc(TaskInputsFile)(file, text)
+  const { root, own } = yield* turboFiles(TaskInputsFile)
+  return lawInputsOf({
+    root: { file: "turbo.json", tasks: root.tasks },
+    own: {
+      file: `${lawPackageDir}/turbo.json`,
+      tasks: O.match(own, { onNone: () => ({}), onSome: (file) => file.tasks })
+    }
   })
-  const root = yield* read("turbo.json")
-  const ownFile = `${lawPackageDir}/turbo.json`
-  // A repository built by a test may have no tooling package: it then has the root's laws alone.
-  const ownThere = yield* repo.exists(repo.join(repo.root, ownFile))
-  const own = ownThere ? (yield* read(ownFile)).tasks : {}
-  return lawInputsOf({ root: { file: "turbo.json", tasks: root.tasks }, own: { file: ownFile, tasks: own } })
 })

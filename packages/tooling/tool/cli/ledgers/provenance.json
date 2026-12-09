@@ -29,7 +29,6 @@
   "packages/tooling/tool/cli/src/commands/Laws/internal/propsTypesCode.ts": 1,
   "packages/tooling/tool/cli/src/commands/Laws/internal/shapesCode.ts": 6,
   "packages/tooling/tool/cli/src/commands/Laws/internal/stateFilesCode.ts": 4,
-  "packages/tooling/tool/cli/src/commands/Laws/internal/tryCode.ts": 1,
   "packages/tooling/tool/cli/src/commands/Laws/internal/uiComponentsCode.ts": 5,
   "packages/tooling/tool/cli/src/commands/Laws/internal/uiHoldsCode.ts": 7,
   "packages/tooling/tool/cli/src/commands/Laws/internal/uiPackages.ts": 6,
