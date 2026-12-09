@@ -57,7 +57,38 @@ type Variant = { readonly [attribute: string]: string }
  * @category getters
  */
 export const componentName: {
+  /**
+   * Data-last: the rule first, for a pipe over one element's attributes.
+   *
+   * **Example** (Naming an element by its slot in a pipe)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   *
+   * import { componentName } from "./Components.rules.ts"
+   *
+   * const rule = { pattern: "[data-slot]", name: "Slot", nameFrom: O.some("data-slot"), variants: ["data-variant"] }
+   * pipe({ "data-slot": "button" }, componentName(rule))
+   * // => O.some("button")
+   * ```
+   */
   (rule: ComponentRule): (attributes: Attributes) => O.Option<string>
+  /**
+   * Data-first: the element's attributes and the rule.
+   *
+   * **Example** (An element without the naming attribute has no name)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   *
+   * import { componentName } from "./Components.rules.ts"
+   *
+   * const rule = { pattern: "[data-slot]", name: "Slot", nameFrom: O.some("data-slot"), variants: ["data-variant"] }
+   * componentName({ class: "card" }, rule)
+   * // => O.none()
+   * ```
+   */
   (attributes: Attributes, rule: ComponentRule): O.Option<string>
 } = dual(2, (attributes: Attributes, rule: ComponentRule): O.Option<string> =>
   O.match(rule.nameFrom, {
@@ -72,7 +103,38 @@ export const componentName: {
  * @category getters
  */
 export const variantOf: {
+  /**
+   * Data-last: the rule first, for a pipe over one element's attributes.
+   *
+   * **Example** (Reading a button's variant in a pipe)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   *
+   * import { variantOf } from "./Components.rules.ts"
+   *
+   * const rule = { pattern: "[data-slot]", name: "Slot", nameFrom: O.some("data-slot"), variants: ["data-variant"] }
+   * pipe({ "data-slot": "button", "data-variant": "outline" }, variantOf(rule))
+   * // => { "data-variant": "outline" }
+   * ```
+   */
   (rule: ComponentRule): (attributes: Attributes) => Variant
+  /**
+   * Data-first: the element's attributes and the rule.
+   *
+   * **Example** (An absent variant attribute is left out)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   *
+   * import { variantOf } from "./Components.rules.ts"
+   *
+   * const rule = { pattern: "[data-slot]", name: "Slot", nameFrom: O.some("data-slot"), variants: ["data-variant"] }
+   * variantOf({ "data-slot": "button" }, rule)
+   * // => {}
+   * ```
+   */
   (attributes: Attributes, rule: ComponentRule): Variant
 } = dual(2, (attributes: Attributes, rule: ComponentRule): Variant =>
   R.fromEntries(
@@ -98,7 +160,57 @@ const variantKey = (input: { readonly component: string; readonly variant: Varia
  * @category getters
  */
 export const chooseElements: {
+  /**
+   * Data-last: the rule first, for a pipe over the elements it found.
+   *
+   * **Example** (Choosing one button of each variant in a pipe)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   *
+   * import { chooseElements } from "./Components.rules.ts"
+   * import { FoundElement } from "./Components.schema.ts"
+   *
+   * const rule = { pattern: "[data-slot]", name: "Slot", nameFrom: O.some("data-slot"), variants: ["data-variant"] }
+   * const button = (index: number, variant: string) =>
+   *   FoundElement.make({
+   *     index,
+   *     attributes: { "data-slot": "button", "data-variant": variant },
+   *     fiber: O.none(),
+   *     focusable: true,
+   *     shown: true
+   *   })
+   * const chosen = pipe([button(0, "outline"), button(1, "outline"), button(2, "ghost")], chooseElements(rule))
+   * A.map(chosen, ({ element }) => element.index)
+   * // => [0, 2]
+   * ```
+   */
   (rule: ComponentRule): (found: ReadonlyArray<FoundElement>) => ReadonlyArray<ChosenElement>
+  /**
+   * Data-first: the elements the rule found and the rule.
+   *
+   * **Example** (An element off screen is never chosen)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   *
+   * import { chooseElements } from "./Components.rules.ts"
+   * import { FoundElement } from "./Components.schema.ts"
+   *
+   * const rule = { pattern: "[data-slot]", name: "Slot", nameFrom: O.some("data-slot"), variants: ["data-variant"] }
+   * const hidden = FoundElement.make({
+   *   index: 0,
+   *   attributes: { "data-slot": "button" },
+   *   fiber: O.none(),
+   *   focusable: true,
+   *   shown: false
+   * })
+   * chooseElements([hidden], rule)
+   * // => []
+   * ```
+   */
   (found: ReadonlyArray<FoundElement>, rule: ComponentRule): ReadonlyArray<ChosenElement>
 } = dual(
   2,
@@ -152,7 +264,86 @@ const sameStyles = S.toEquivalence(ComponentStyles)
  * @category predicates
  */
 export const hoverUnseen: {
+  /**
+   * Data-last: the shot at rest first, for a pipe over the hovered shot.
+   *
+   * **Example** (A hover the screenshot missed, in a pipe)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   * import * as Str from "effect/String"
+   *
+   * import { hoverUnseen } from "./Components.rules.ts"
+   * import { ComponentEntry, ComponentShot, ComponentStyles } from "./Components.schema.ts"
+   *
+   * const styles = (backgroundColor: string) =>
+   *   ComponentStyles.make({
+   *     color: "rgb(255, 255, 255)",
+   *     backgroundColor,
+   *     borderColor: "rgb(0, 0, 0)",
+   *     borderRadius: "4px",
+   *     fontFamily: "Inter",
+   *     fontSize: "14px",
+   *     fontWeight: "500",
+   *     padding: "8px",
+   *     boxShadow: "none"
+   *   })
+   * const shot = (state: "Rest" | "Hover", backgroundColor: string) =>
+   *   ComponentEntry.make({
+   *     component: "button",
+   *     rule: "[data-slot]",
+   *     variant: {},
+   *     state,
+   *     route: "/",
+   *     fiber: O.none(),
+   *     styles: styles(backgroundColor),
+   *     shot: ComponentShot.make({ path: "/raw/shot.png", sha256: Str.repeat("a", 64) })
+   *   })
+   * pipe(shot("Hover", "rgb(40, 90, 40)"), hoverUnseen(shot("Rest", "rgb(33, 78, 33)")))
+   * // => true
+   * ```
+   */
   (rest: ComponentEntry): (hover: ComponentEntry) => boolean
+  /**
+   * Data-first: the hovered shot and the shot at rest.
+   *
+   * **Example** (A hover that changed no style is not missed)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import * as Str from "effect/String"
+   *
+   * import { hoverUnseen } from "./Components.rules.ts"
+   * import { ComponentEntry, ComponentShot, ComponentStyles } from "./Components.schema.ts"
+   *
+   * const styles = (backgroundColor: string) =>
+   *   ComponentStyles.make({
+   *     color: "rgb(255, 255, 255)",
+   *     backgroundColor,
+   *     borderColor: "rgb(0, 0, 0)",
+   *     borderRadius: "4px",
+   *     fontFamily: "Inter",
+   *     fontSize: "14px",
+   *     fontWeight: "500",
+   *     padding: "8px",
+   *     boxShadow: "none"
+   *   })
+   * const shot = (state: "Rest" | "Hover") =>
+   *   ComponentEntry.make({
+   *     component: "button",
+   *     rule: "[data-slot]",
+   *     variant: {},
+   *     state,
+   *     route: "/",
+   *     fiber: O.none(),
+   *     styles: styles("rgb(33, 78, 33)"),
+   *     shot: ComponentShot.make({ path: "/raw/shot.png", sha256: Str.repeat("a", 64) })
+   *   })
+   * hoverUnseen(shot("Hover"), shot("Rest"))
+   * // => false
+   * ```
+   */
   (hover: ComponentEntry, rest: ComponentEntry): boolean
 } = dual(
   2,
@@ -166,7 +357,38 @@ export const hoverUnseen: {
  * @category getters
  */
 export const deniedRoute: {
+  /**
+   * Data-last: the target first, for a pipe over routes.
+   *
+   * **Example** (A route under a denied path, in a pipe)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   *
+   * import { deniedRoute } from "./Components.rules.ts"
+   *
+   * const target = { denyPaths: ["/admin"], capture: { denyRoutes: ["/sign-in"], denyDialogs: [], maskFields: [] } }
+   * pipe("/admin/users", deniedRoute(target))
+   * // => O.some("The target keeps /admin off film")
+   * ```
+   */
   (target: Pick<Target, "denyPaths" | "capture">): (route: string) => O.Option<string>
+  /**
+   * Data-first: the route and the target.
+   *
+   * **Example** (A route the target allows)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   *
+   * import { deniedRoute } from "./Components.rules.ts"
+   *
+   * const target = { denyPaths: ["/admin"], capture: { denyRoutes: ["/sign-in"], denyDialogs: [], maskFields: [] } }
+   * deniedRoute("/items", target)
+   * // => O.none()
+   * ```
+   */
   (route: string, target: Pick<Target, "denyPaths" | "capture">): O.Option<string>
 } = dual(2, (route: string, target: Pick<Target, "denyPaths" | "capture">): O.Option<string> =>
   O.map(

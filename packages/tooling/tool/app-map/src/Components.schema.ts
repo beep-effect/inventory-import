@@ -40,7 +40,7 @@ export declare namespace ComponentState {
 }
 
 /**
- * A screenshot kept outside the repository, named by its path and hash
+ * A screenshot kept outside the repository
  *
  * @category models
  */
@@ -104,7 +104,7 @@ export declare namespace ComponentStyles {
 }
 
 /**
- * An element a component rule found on a page, as the page reported it
+ * An element a component rule found on a page
  *
  * @category models
  */
@@ -215,7 +215,7 @@ export declare namespace FiberReading {
 }
 
 /**
- * A route `map components` did not shoot, and why
+ * A route map components did not shoot, and why
  *
  * @category models
  */
@@ -267,7 +267,7 @@ export declare namespace MissedShot {
 }
 
 /**
- * Every component, variant and state `map components` shot on a target app
+ * Every component, variant and state map components shot on a target app
  *
  * @category models
  */
@@ -304,7 +304,7 @@ export declare namespace ComponentsReport {
 }
 
 /**
- * Why `map components` stopped
+ * `map components` could not walk, read or shoot the target's components
  *
  * @category errors
  */

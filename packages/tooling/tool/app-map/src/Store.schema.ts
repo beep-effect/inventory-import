@@ -97,8 +97,8 @@ export declare namespace StorePart {
 }
 
 /**
- * What `map validate` found wrong: a part that does not decode, a file no command writes, a raw file in the store or
- * the repository, a secret's value, or a raw reference inside a repository
+ * What map validate found wrong: a part that does not decode, a file no command writes, a raw file in the store or the
+ * repository, a secret's value, or a raw reference inside a repository
  *
  * @category models
  */
@@ -262,7 +262,7 @@ export declare namespace StoreFinding {
 }
 
 /**
- * One state of a walk, as a row of the `states` table
+ * One state of a walk, as a row of the states table
  *
  * @category models
  */
@@ -305,7 +305,7 @@ export declare namespace StateRow {
 }
 
 /**
- * One action of a walk, as a row of the `transitions` table
+ * One action of a walk, as a row of the transitions table
  *
  * @category models
  */
@@ -332,7 +332,7 @@ export declare namespace TransitionRow {
 }
 
 /**
- * One component, in one variant and one state, on one route, as a row of the `components` table
+ * One component, in one variant and one state, on one route, as a row of the components table
  *
  * @category models
  */
@@ -377,7 +377,7 @@ export declare namespace ComponentRow {
 }
 
 /**
- * One HTTP operation of an OpenAPI document, as a row of the `operations` table
+ * One HTTP operation of an OpenAPI document, as a row of the operations table
  *
  * @category models
  */
@@ -410,7 +410,7 @@ export declare namespace OperationRow {
 }
 
 /**
- * The shape of one body of one operation, as a row of the `shapes` table
+ * The shape of one body of one operation, as a row of the shapes table
  *
  * @category models
  */
@@ -445,7 +445,7 @@ export declare namespace ShapeRow {
 }
 
 /**
- * The five tables `map validate` rebuilds from the store and `map query` loads into DuckDB
+ * The five tables map validate rebuilds from the store and map query loads into DuckDB
  *
  * @category models
  */
@@ -478,7 +478,7 @@ export declare namespace StoreTables {
 }
 
 /**
- * An OpenAPI document as `map shapes` writes it: the paths are read, every other field is kept as written
+ * An OpenAPI document as map shapes writes it: the paths are read, every other field is kept
  *
  * @category models
  */
@@ -511,8 +511,8 @@ export declare namespace OpenApiDocument {
 }
 
 /**
- * What `map validate` printed: the store, how many files it read, where it wrote the tables and the manifest, and
- * every finding
+ * What map validate printed: the store, how many files it read, where it wrote the tables and the manifest, and every
+ * finding
  *
  * @category models
  */
@@ -585,7 +585,11 @@ export declare namespace StoreError {
 }
 
 /**
- * `map validate` found something wrong with the store; the report printed before it lists each finding
+ * map validate found something wrong with the store
+ *
+ * **Details**
+ *
+ * The report printed before it lists each finding.
  *
  * @category errors
  */

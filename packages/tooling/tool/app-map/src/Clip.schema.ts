@@ -55,7 +55,7 @@ export declare namespace ClipRequest {
 }
 
 /**
- * Why `map clip` stopped
+ * `map clip` could not cut the clip or keep it beside its video
  *
  * @category errors
  */

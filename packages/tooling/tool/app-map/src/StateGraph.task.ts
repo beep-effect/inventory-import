@@ -10,12 +10,12 @@ import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
-import * as Order from "effect/Order"
 import * as Path from "effect/Path"
 
 import { sha256 } from "@noble/hashes/sha2.js"
 import { bytesToHex } from "@noble/hashes/utils.js"
 
+import { readBundleFiles } from "./BundleFiles.task.ts"
 import { externalDirectory, outsideGit } from "./RawFolder.task.ts"
 import { isDenied, knownRoutes } from "./Routes.rules.ts"
 import { RoutesReport } from "./Routes.schema.ts"
@@ -24,8 +24,6 @@ import type { StateId, StateReceipt as StateReceiptType } from "./StateGraph.sch
 import { SnapshotFile, StateGraph, StateGraphError, StateReceipt } from "./StateGraph.schema.ts"
 import { StateGraphStore } from "./StateGraphStore.service.ts"
 import type { Target } from "./Target.schema.ts"
-
-const bundleFile = /\.[mc]?js$/
 
 /**
  * The graph file: the one given, or `states.json` in the target's map folder; either way outside every repository
@@ -148,8 +146,6 @@ export const readRoutes = Effect.fn("Map.readRoutes")(function* (input: {
   readonly graph: string
   readonly bundles: O.Option<string>
 }): Effect.fn.Return<RoutesReport, StateGraphError, StateGraphStore | FileSystem.FileSystem | Path.Path> {
-  const fs = yield* FileSystem.FileSystem
-  const paths = yield* Path.Path
   const store = yield* StateGraphStore
   const graph = yield* store.read(input.graph).pipe(
     Effect.flatMap(
@@ -160,28 +156,7 @@ export const readRoutes = Effect.fn("Map.readRoutes")(function* (input: {
     )
   )
   const unreadable = (what: string) => () => StateGraphError.make({ message: `Could not read ${what}` })
-  const names = yield* O.match(input.bundles, {
-    onNone: () => Effect.succeed<ReadonlyArray<string>>([]),
-    onSome: (folder) =>
-      fs.readDirectory(folder, { recursive: true }).pipe(
-        Effect.mapBoth({
-          onSuccess: (found) =>
-            A.map(
-              A.filter(found, (name) => bundleFile.test(name)),
-              (name) => paths.join(folder, name)
-            ),
-          onFailure: unreadable("the bundles folder")
-        })
-      )
-  })
-  const bundles = yield* Effect.forEach(
-    A.sort(names, Order.String),
-    (file) =>
-      fs
-        .readFileString(file)
-        .pipe(Effect.mapBoth({ onSuccess: (text) => ({ file, text }), onFailure: unreadable(`the bundle ${file}`) })),
-    { concurrency: 1 }
-  )
+  const bundles = yield* readBundleFiles({ folder: input.bundles, unreadable })
   return RoutesReport.make({
     target: input.target.id,
     graph: input.graph,

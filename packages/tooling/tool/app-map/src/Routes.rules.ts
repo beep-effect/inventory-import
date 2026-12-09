@@ -42,6 +42,36 @@ interface BundlePath {
   readonly matched: string
 }
 
+const withoutTrailingSlash = (literal: string): string =>
+  literal.length > 1 && Str.endsWith(literal, "/") ? Str.slice(literal, 0, -1) : literal
+
+const isPagePath = (input: {
+  readonly trimmed: string
+  readonly segments: ReadonlyArray<string>
+  readonly apiPaths: ReadonlyArray<string>
+}): boolean =>
+  input.segments.length <= maxSegments &&
+  A.every(input.segments, Str.isNonEmpty) &&
+  !fileEnding.test(input.trimmed) &&
+  !A.some(input.apiPaths, (prefix) => under(input.trimmed, prefix))
+
+const templateOf = (segments: ReadonlyArray<string>): RouteTemplate =>
+  `/${A.join(
+    A.map(segments, (segment) => (Str.startsWith(segment, "$") ? `:${Str.slice(segment, 1)}` : segment)),
+    "/"
+  )}`
+
+const bundlePath = (input: {
+  readonly literal: string
+  readonly apiPaths: ReadonlyArray<string>
+}): O.Option<BundlePath> => {
+  const trimmed = withoutTrailingSlash(input.literal)
+  const segments = Str.split(Str.slice(trimmed, 1), "/")
+  return isPagePath({ trimmed, segments, apiPaths: input.apiPaths })
+    ? O.some({ route: templateOf(segments), matched: input.literal })
+    : O.none()
+}
+
 /**
  * The page paths one saved bundle names, as route templates, with the literal each came from
  *
@@ -58,23 +88,9 @@ interface BundlePath {
 export const bundlePaths = (input: { readonly text: string; readonly target: Target }): ReadonlyArray<BundlePath> => {
   const apiPaths = O.getOrElse(O.fromNullishOr(input.target.apiPaths), (): ReadonlyArray<string> => [])
   const found = A.getSomes(
-    A.map(A.fromIterable(Str.matchAll(input.text, routedPath)), ([, , asValue, , asKey]): O.Option<BundlePath> => {
-      const literal = asValue ?? asKey
-      if (literal === undefined) return O.none()
-      const trimmed = literal.length > 1 && Str.endsWith(literal, "/") ? Str.slice(literal, 0, -1) : literal
-      const segments = Str.split(Str.slice(trimmed, 1), "/")
-      const plain =
-        segments.length <= maxSegments &&
-        A.every(segments, Str.isNonEmpty) &&
-        !fileEnding.test(trimmed) &&
-        !A.some(apiPaths, (prefix) => under(trimmed, prefix))
-      if (!plain) return O.none()
-      const route = `/${A.join(
-        A.map(segments, (segment) => (Str.startsWith(segment, "$") ? `:${Str.slice(segment, 1)}` : segment)),
-        "/"
-      )}`
-      return O.some({ route, matched: literal })
-    })
+    A.map(A.fromIterable(Str.matchAll(input.text, routedPath)), ([, , asValue, , asKey]) =>
+      O.flatMap(O.fromNullishOr(asValue ?? asKey), (literal) => bundlePath({ literal, apiPaths }))
+    )
   )
   return A.dedupeWith(found, (left, right) => left.route === right.route)
 }

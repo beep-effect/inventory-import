@@ -19,6 +19,7 @@ import type * as PlatformError from "effect/PlatformError"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import * as TestSchema from "effect/testing/TestSchema"
 
 import { sha256 } from "@noble/hashes/sha2.js"
 import { bytesToHex } from "@noble/hashes/utils.js"
@@ -28,7 +29,7 @@ import { ClipError, ClipRequest } from "../src/Clip.schema.ts"
 import { cutClip } from "../src/Clip.task.ts"
 import type { FfmpegShape } from "../src/Ffmpeg.service.ts"
 import { Ffmpeg } from "../src/Ffmpeg.service.ts"
-import { Target } from "../src/Target.schema.ts"
+import { CaptureManifest, Target } from "../src/Target.schema.ts"
 
 const request = (video: string) => ClipRequest.make({ video, from: 1.5, to: 4, fps: 10, width: 800 })
 
@@ -49,6 +50,10 @@ describe("clip rules", () => {
     assertFalse(S.is(ClipRequest)({ video: "/raw/walk.webm", from: 4, to: 1.5, fps: 10, width: 800 }))
     assertTrue(S.is(ClipRequest)({ video: "/raw/walk.webm", from: 1.5, to: 4, fps: 10, width: 800 }))
   })
+
+  it("ClipError generates only valid values", () => {
+    new TestSchema.Asserts(ClipError).arbitrary().verifyGeneration()
+  })
 })
 
 /** An ffmpeg that writes a few bytes to the output it is given, its last argument. */
@@ -67,7 +72,7 @@ layer(NodeServices.layer)("cutClip", (it) => {
     "writes the GIF beside its video in the raw folder and returns its path and hash",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      ClipError | PlatformError.PlatformError,
+      CaptureManifest | ClipError | PlatformError.PlatformError,
       FileSystem.FileSystem | Path.Path | Scope.Scope
     > {
       const fs = yield* FileSystem.FileSystem

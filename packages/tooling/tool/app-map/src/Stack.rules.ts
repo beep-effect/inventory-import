@@ -7,6 +7,7 @@
  */
 
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
@@ -469,8 +470,13 @@ export const scanLibraries = (input: {
   )
 }
 
-const firstMatch = (source: string, value: string): O.Option<RegExpMatchArray> =>
+// The first match of a marker's pattern in a text; none when the pattern does not compile or does not match.
+const firstMatch: {
+  (source: string): (value: string) => O.Option<RegExpMatchArray>
+  (value: string, source: string): O.Option<RegExpMatchArray>
+} = dual(2, (value: string, source: string): O.Option<RegExpMatchArray> =>
   O.flatMap(O.liftThrowable(() => new RegExp(source))(), (regex) => O.fromNullishOr(regex.exec(value)))
+)
 
 /**
  * Name the UI frameworks whose own markers a saved script carries (`Symbol.for` keys, expando prefixes, the version
@@ -490,7 +496,7 @@ export const scanMarkers = (input: {
         const present = A.head(
           A.getSomes(
             A.map(marker.present, (source, index) =>
-              O.map(firstMatch(source, text.value), (match) => ({ index, matched: match[0] }))
+              O.map(firstMatch(text.value, source), (match) => ({ index, matched: match[0] }))
             )
           )
         )
@@ -499,7 +505,7 @@ export const scanMarkers = (input: {
           onSome: ({ index, matched }) => {
             const versions = A.getSomes(
               A.map(marker.version, (pattern, at) =>
-                O.flatMap(firstMatch(pattern, text.value), (match) =>
+                O.flatMap(firstMatch(text.value, pattern), (match) =>
                   O.map(O.fromNullishOr(match[1]), (version) => ({ version, at, matched: match[0] }))
                 )
               )

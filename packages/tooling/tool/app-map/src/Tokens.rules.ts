@@ -46,6 +46,15 @@ const numberIn = (value: string): O.Option<number> => {
 
 const colorFunction = /^(rgba?|oklch|oklab)\(\s*([^)]*)\)$/
 
+// Three or four numbers, every part of the body read as one; anything else is no colour.
+const colorNumbers = (body: string): O.Option<ReadonlyArray<number>> => {
+  const parts = A.filter(Str.split(/[\s,/]+/)(Str.trim(body)), Str.isNonEmpty)
+  const numbers = A.getSomes(A.map(parts, numberIn))
+  return numbers.length === parts.length && numbers.length >= 3 && numbers.length <= 4 ? O.some(numbers) : O.none()
+}
+
+const srgbPart = (channel: number): number => Num.round(channel / 255, 4)
+
 /**
  * Read `rgb()`, `rgba()`, `oklch()` and `oklab()` as the browser serialises them; anything else, and a colour with
  * no opacity, is no token
@@ -53,20 +62,20 @@ const colorFunction = /^(rgba?|oklch|oklab)\(\s*([^)]*)\)$/
  * @category getters
  */
 export const parseColor = (value: string): O.Option<ParsedColor> =>
-  O.flatMap(O.fromNullishOr(colorFunction.exec(Str.trim(value))), ([, name = "", body = ""]) => {
-    const parts = A.filter(Str.split(/[\s,/]+/)(Str.trim(body)), Str.isNonEmpty)
-    const numbers = A.getSomes(A.map(parts, numberIn))
-    if (numbers.length !== parts.length || numbers.length < 3 || numbers.length > 4) return O.none()
-    const [first = 0, second = 0, third = 0, alpha = 1] = numbers
-    if (alpha <= 0 || alpha > 1) return O.none()
-    const srgb = Str.startsWith("rgb")(name)
-    const round = Num.round(4)
-    return O.some({
-      colorSpace: srgb ? "srgb" : name === "oklch" ? "oklch" : "oklab",
-      components: srgb ? [round(first / 255), round(second / 255), round(third / 255)] : [first, second, third],
-      alpha
-    })
-  })
+  O.flatMap(O.fromNullishOr(colorFunction.exec(Str.trim(value))), ([, name = "", body = ""]) =>
+    colorNumbers(body).pipe(
+      O.filter(([, , , alpha = 1]) => alpha > 0 && alpha <= 1),
+      O.map(([first = 0, second = 0, third = 0, alpha = 1]) =>
+        Str.startsWith("rgb")(name)
+          ? { colorSpace: "srgb" as const, components: [srgbPart(first), srgbPart(second), srgbPart(third)], alpha }
+          : {
+              colorSpace: name === "oklch" ? ("oklch" as const) : ("oklab" as const),
+              components: [first, second, third],
+              alpha
+            }
+      )
+    )
+  )
 
 /**
  * A computed length in pixels, other than zero

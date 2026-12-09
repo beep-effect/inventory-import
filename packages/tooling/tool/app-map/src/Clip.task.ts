@@ -9,6 +9,7 @@ import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Path from "effect/Path"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import { sha256 } from "@noble/hashes/sha2.js"
 import { bytesToHex } from "@noble/hashes/utils.js"
@@ -49,7 +50,7 @@ export const cutClip = Effect.fn("Map.cutClip")(function* (input: {
   if (!Str.startsWith(root + paths.sep)(video)) return yield* outside()
   const output = paths.join(paths.dirname(video), clipName(input.request))
   const ffmpeg = yield* Ffmpeg
-  yield* ffmpeg.run(gifArguments({ request: { ...input.request, video }, output }))
+  yield* ffmpeg.run(gifArguments({ request: Struct.assign(input.request, { video }), output }))
   const bytes = yield* fs
     .readFile(output)
     .pipe(Effect.mapError(() => ClipError.make({ message: "ffmpeg wrote no clip" })))

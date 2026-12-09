@@ -16,7 +16,7 @@ const count = S.Int.check(S.isGreaterThan(0))
 const unit = S.Finite.check(S.isBetween({ minimum: 0, maximum: 1 }))
 
 /**
- * Where a token was seen: how many entries used it and which components
+ * Where a token was seen
  *
  * @category models
  */
@@ -41,7 +41,7 @@ export declare namespace TokenUse {
 }
 
 /**
- * The token's extension: what `map components` adds beside the value
+ * What map components adds beside a token's value
  *
  * @category models
  */
@@ -83,7 +83,7 @@ export declare namespace ColorSpace {
 }
 
 /**
- * A colour token: its space, its three components and its alpha
+ * A colour token
  *
  * @category models
  */
@@ -119,7 +119,11 @@ export declare namespace ColorToken {
 }
 
 /**
- * A length token, in pixels as the browser computed it
+ * A length token, in pixels
+ *
+ * **Details**
+ *
+ * The length is as the browser computed it.
  *
  * @category models
  */
@@ -149,7 +153,7 @@ export declare namespace DimensionToken {
 }
 
 /**
- * A font family token: the family list, first choice first
+ * A font family token
  *
  * @category models
  */
@@ -175,7 +179,11 @@ export declare namespace FontFamilyToken {
 }
 
 /**
- * A font weight token, from 1 to 1000
+ * A font weight token
+ *
+ * **Details**
+ *
+ * The weight is a number from 1 to 1000.
  *
  * @category models
  */
@@ -201,7 +209,7 @@ export declare namespace FontWeightToken {
 }
 
 /**
- * The design tokens read from one `map components` run, in four groups, each token named by its rank of use
+ * The design tokens read from one map components run, in four groups, each named by its rank of use
  *
  * @category models
  */

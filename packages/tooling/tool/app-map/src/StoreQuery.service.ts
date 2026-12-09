@@ -62,15 +62,18 @@ export const tableColumns = {
 const quoted = (value: string) => `'${Str.replaceAll(value, "'", "''")}'`
 
 const loadTable = (input: { readonly table: keyof typeof tableColumns; readonly folder: string }): string => {
+  const types: R.ReadonlyRecord<string, string> = tableColumns[input.table]
   const columns = A.join(
-    A.map(R.toEntries(tableColumns[input.table]), ([name, type]) => `"${name}": ${quoted(type)}`),
+    A.map(R.toEntries(types), ([name, type]) => `"${name}": ${quoted(type)}`),
     ", "
   )
   const file = quoted(`${input.folder}/${input.table}.json`)
   return `CREATE TABLE ${input.table} AS SELECT * FROM read_json(${file}, format = 'array', columns = {${columns}})`
 }
 
-const Rows = S.fromJsonString(S.Array(S.Record(S.String, S.Json))).pipe(
+const Rows = S.Record(S.String, S.Json).pipe(
+  S.Array,
+  S.fromJsonString,
   withStatics((codec) => ({ encodeEffect: S.encodeEffect(codec) }))
 )
 
