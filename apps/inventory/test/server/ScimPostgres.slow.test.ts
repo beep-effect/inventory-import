@@ -119,22 +119,24 @@ layer(NodeFileSystem.layer)("PostgreSQL SCIM on the site Worker", (it) => {
         "organization.stripeCustomerId",
         ...A.map(R.keys(getTableColumns(schema.subscription)), (column) => "subscription." + column)
       ])
-      const stored = HashSet.union(
-        HashSet.union(expected, billing),
-        HashSet.make(
-          "user.username",
-          "accountRecovery.id",
-          "accountRecovery.memberId",
-          "accountRecovery.operatorId",
-          "accountRecovery.operatorName",
-          "accountRecovery.createdAt",
-          "operatorActivity.id",
-          "operatorActivity.operatorId",
-          "operatorActivity.operatorName",
-          "operatorActivity.memberId",
-          "operatorActivity.memberName",
-          "operatorActivity.action",
-          "operatorActivity.createdAt"
+      const stored = expected.pipe(
+        HashSet.union(billing),
+        HashSet.union(
+          HashSet.make(
+            "user.username",
+            "accountRecovery.id",
+            "accountRecovery.memberId",
+            "accountRecovery.operatorId",
+            "accountRecovery.operatorName",
+            "accountRecovery.createdAt",
+            "operatorActivity.id",
+            "operatorActivity.operatorId",
+            "operatorActivity.operatorName",
+            "operatorActivity.memberId",
+            "operatorActivity.memberName",
+            "operatorActivity.action",
+            "operatorActivity.createdAt"
+          )
         )
       )
       expect(Eq.equals(actual, stored)).toBe(true)
