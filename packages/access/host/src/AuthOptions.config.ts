@@ -67,6 +67,7 @@ import { PluginStores, withDeclared } from "./AuthComposition.config.ts"
 import { definedRoleLimits } from "./DefinedRole.config.ts"
 import type { SocialProviders } from "./SocialSignIn.config.ts"
 import { socialAuthOptions } from "./SocialSignIn.config.ts"
+import { ssoSession } from "./SsoSession.config.ts"
 import { isHandoffSession } from "./internal/handoffSession.ts"
 import { $I } from "./internal/identity.ts"
 
@@ -348,6 +349,68 @@ export const refusalTranslations = {
   }
 } satisfies Record<Shipped, Record<string, string>>
 
+/**
+ * A password or provider session opens in the person's earliest organisation. An SSO callback does not use this: it
+ * names the provider's organization or it is refused.
+ */
+const earliestOrganizationSession = <Session extends { readonly token: string; readonly userId: string }>(input: {
+  readonly session: Session
+  readonly adapter: GenericEndpointContext["context"]["adapter"]
+}): Effect.Effect<{ readonly data: Session & { readonly activeOrganizationId: string } } | undefined> =>
+  isHandoffSession(input.session.token)
+    ? Effect.undefined
+    : authCall({
+        call: "BetterAuth.earliestMembership",
+        run: () =>
+          input.adapter.findMany<unknown>({
+            model: "member",
+            where: [{ field: "userId", value: input.session.userId }],
+            sortBy: { field: "createdAt", direction: "asc" },
+            limit: 1
+          })
+      }).pipe(
+        Effect.flatMap(earliestOrganization),
+        // Nobody's member yet, or their earliest membership did not decode: Better Auth wants undefined back when
+        // there is nothing to change, and the session opens in no organization.
+        Effect.flatMap(
+          O.match({
+            onNone: () => Effect.undefined,
+            onSome: (organizationId) =>
+              Effect.succeed({ data: { ...input.session, activeOrganizationId: organizationId } })
+          })
+        )
+      )
+
+/**
+ * The organization a new session opens in: an SSO callback's provider organization, or else the person's earliest.
+ * A failed read of a stored row is a defect that names the call.
+ */
+const openingSession = <Session extends { readonly token: string; readonly userId: string }>(input: {
+  readonly session: Session
+  readonly context: GenericEndpointContext | null
+}): Effect.Effect<{ readonly data: Session & { readonly activeOrganizationId: string } } | undefined, HookRefused> =>
+  O.match(O.fromNullishOr(input.context), {
+    // No request behind it (Better Auth's own bookkeeping): the session is left as it is.
+    onNone: () => Effect.undefined,
+    onSome: (endpoint) =>
+      ssoSession({
+        session: input.session,
+        context: endpoint,
+        findOne: (query) =>
+          authCall({
+            call: "BetterAuth.ssoSessionRow",
+            run: () => endpoint.context.adapter.findOne<unknown>({ model: query.model, where: [...query.where] })
+          })
+      }).pipe(
+        Effect.flatMap(
+          O.match({
+            onNone: () => earliestOrganizationSession({ session: input.session, adapter: endpoint.context.adapter }),
+            onSome: Effect.succeed
+          })
+        )
+      )
+  })
+
 /** Seven days, then sign in again; the expiry moves forward once a day while the person keeps using the app. */
 const sessionExpiry = Duration.days(7)
 const sessionRenewalAge = Duration.days(1)
@@ -576,39 +639,9 @@ export const authRules = (input: AuthRulesInput) => {
       },
       session: {
         create: {
-          // A new session opens in the person's earliest organisation, so the app has a tenant from the first
-          // request. They switch with the plugin's `set-active`, which checks membership on the server.
-          before: (session, context) =>
-            hook(
-              isHandoffSession(session.token)
-                ? Effect.undefined
-                : O.match(O.fromNullishOr(context), {
-                    // No request behind it (Better Auth's own bookkeeping): the session is left as it is.
-                    onNone: () => Effect.undefined,
-                    onSome: ({ context: { adapter } }) =>
-                      authCall({
-                        call: "BetterAuth.earliestMembership",
-                        run: () =>
-                          adapter.findMany<unknown>({
-                            model: "member",
-                            where: [{ field: "userId", value: session.userId }],
-                            sortBy: { field: "createdAt", direction: "asc" },
-                            limit: 1
-                          })
-                      }).pipe(
-                        Effect.flatMap(earliestOrganization),
-                        // Nobody's member yet, or their earliest membership did not decode: Better Auth wants undefined
-                        // back when there is nothing to change, and the session opens in no organization.
-                        Effect.flatMap(
-                          O.match({
-                            onNone: () => Effect.undefined,
-                            onSome: (organizationId) =>
-                              Effect.succeed({ data: { ...session, activeOrganizationId: organizationId } })
-                          })
-                        )
-                      )
-                  })
-            )
+          // An SSO callback opens the provider's organization. Every other new session opens in the earliest
+          // organisation. They switch with the plugin's `set-active`, which checks membership on the server.
+          before: (session, context) => hook(openingSession({ session, context }))
         }
       }
     },

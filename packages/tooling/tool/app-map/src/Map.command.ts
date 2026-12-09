@@ -19,6 +19,8 @@ import { examplesAt, helpTreeCommand } from "@beep/cli-help/Mount"
 
 import { captureCommand } from "./Capture.command.ts"
 import { cleanupCommand } from "./Cleanup.command.ts"
+import { clipCommand } from "./Clip.command.ts"
+import { componentsCommand } from "./Components.command.ts"
 import { introspectCommand } from "./Introspect.command.ts"
 import { readManifestInput } from "./ManifestInput.task.ts"
 import { operationsCommand } from "./Operations.command.ts"
@@ -27,7 +29,9 @@ import { CaptureInput } from "./Scrub.schema.ts"
 import { scrub } from "./Scrub.task.ts"
 import { shapesCommand } from "./Shapes.command.ts"
 import { stackCommand } from "./Stack.command.ts"
+import { routesCommand, stateCommand } from "./State.command.ts"
 import { readTarget } from "./TargetFile.task.ts"
+import { queryCommand, validateCommand } from "./Validate.command.ts"
 
 const door = "bun run beep map"
 const { example } = examplesAt(door)
@@ -82,11 +86,17 @@ export const mapCommand = Command.make("map").pipe(
   Command.withSubcommands([
     captureCommand,
     cleanupCommand,
+    clipCommand,
+    componentsCommand,
     introspectCommand,
     operationsCommand,
+    queryCommand,
+    routesCommand,
     scrubCommand,
     shapesCommand,
     stackCommand,
+    stateCommand,
+    validateCommand,
     helpTreeCommand({ root: (): Command.Command.Any => mapCommand, door })
   ])
 )
