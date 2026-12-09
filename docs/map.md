@@ -93,6 +93,7 @@ Each law of `bun run beep laws`, what it checks and its reach: what another proj
 | `block-files` | Every block of a model is in a file of its own ending, and .command.ts and .external.ts hold only their block | offered to beep-effect |
 | `boundaries` | Every workspace imports only what it declares and what its family and layer allow | offered to beep-effect |
 | `cause-string` | No String(cause) or ${cause} outside a test: a cause is made text by Formatter.format | offered to beep-effect |
+| `ci-partitions` | Every workspace's task of the full tier and each half of the root laws is held exactly once by the partition table (CiPartitions.data.ts), whole or in every part, and every name and profile rule a partition gives exists | own |
 | `collections` | Every collection is HashMap, HashSet, MutableHashMap or MutableHashSet, never the native Map or Set | offered to beep-effect |
 | `comment-paths` | No comment names a repository path: code is named in backticks or linked with {@link} | offered to beep-effect |
 | `component-names` | A .screen.tsx declares one component named for its stem; every component a .component.tsx exports starts with its stem | own |
@@ -129,6 +130,7 @@ Each law of `bun run beep laws`, what it checks and its reach: what another proj
 | `imports` | Every Effect import comes from its module's own path under its one name | offered to beep-effect |
 | `internals` | Each place a workspace breaks a rule of the public-surface standard, by rule, package, file and line. Owned breaks fail the check | offered to beep-effect |
 | `keys` | No key-shaped string is in any file git would commit | offered to the kit |
+| `law-inputs` | Every law task names its inputs or is listed as reading the whole tree | own |
 | `literal-aliases` | Every named set of words is a LiteralKit, never a type alias that is a union of string literals, but in the files listed | offered to beep-effect |
 | `literal-case` | Every literal member and tag is PascalCase, or its call carries the mark literal-case with why it keeps its spelling | offered to beep-effect |
 | `locale-format` | Reader formatting goes through @beep/locale and catalogs are checked against their cases | own |

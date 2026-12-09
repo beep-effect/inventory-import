@@ -24,6 +24,8 @@
  *   for a runner and their work.
  * - `ci census-pulls [--since <instant>] [--until <instant>] [--json]`: runs and billed job-minutes for each merged pull
  *   request, and the time from a push to both required gates by class of change.
+ * - `ci plan [--github] [--verify <partition>] <base>`: the partitions a run allocates from the partition table, and
+ *   the check an allocated job runs on the plan it was given.
  *
  * @packageDocumentation
  */
@@ -55,6 +57,7 @@ import {
   testedMainStep
 } from "./Ci.task.ts"
 import { CiGitHubLive } from "./CiGitHub.service.ts"
+import { ciPlanCommand } from "./CiPlan.command.ts"
 import { fallowTestsStep } from "./FallowTests.task.ts"
 import { ciNotHeldCommand } from "./Hold.command.ts"
 import { prePush, preflight } from "./PrePush.task.ts"
@@ -352,7 +355,8 @@ export const ciSteps = A.make(
   ciPreflightCommand,
   ciLeftoversCommand,
   ciCensusCommand,
-  ciCensusPullsCommand
+  ciCensusPullsCommand,
+  ciPlanCommand
 )
 
 /**

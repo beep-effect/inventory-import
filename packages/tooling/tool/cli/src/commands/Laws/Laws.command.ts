@@ -17,6 +17,7 @@ import { runTool } from "../../Tool.task.ts"
 import { tools } from "../../Tools.data.ts"
 import { diagnosticDirective } from "../Scratch/ScratchTemplates.data.ts"
 import { AtomNamesFinding, atomNames } from "./AtomNames.check.ts"
+import { CiPartitionsFinding, ciPartitions } from "./CiPartitions.check.ts"
 import { collections, collectionsSentence } from "./Collections.check.ts"
 import {
   LedgerWritten,
@@ -655,6 +656,24 @@ export const internalsCommand = Command.make(
 export const keysCommand = Command.make("keys", {}, () => Effect.flatMap(keys(), emit(KeysFinding.keysSentence))).pipe(
   Command.withDescription("No key-shaped string is in any file git would commit"),
   example({ does: "Checks that no committed file holds a key-shaped string" })
+)
+
+/**
+ * `laws law-inputs`: every law task names its inputs in its turbo.json or is listed as reading the whole tree.
+ *
+ * @category programs
+ */
+export const lawInputsCommand = Command.make("law-inputs", {}, () =>
+  Effect.flatMap(
+    Effect.promise(() => import("./LawInputs.check.ts")),
+    ({ lawInputs, LawInputsFinding }) => Effect.flatMap(lawInputs(), emit(LawInputsFinding.lawInputsSentence))
+  )
+).pipe(
+  Command.withShortDescription("Every law task names its inputs or is listed as reading the whole tree"),
+  Command.withDescription(
+    "Every law task names the files it reads as its turbo.json inputs, or is listed by name as reading the whole tree (WholeTreeLaw)"
+  ),
+  example({ does: "Checks that every law task names its inputs or is listed as reading the whole tree" })
 )
 
 /**
@@ -1624,6 +1643,21 @@ export const wordsCommand = Command.make("words", {}, () =>
 )
 
 /**
+ * `laws ci-partitions`: every package task CI runs is held once by the partition table, and every partition's names
+ * and profile rule exist.
+ *
+ * @category programs
+ */
+export const ciPartitionsCommand = Command.make("ci-partitions", {}, () =>
+  Effect.flatMap(ciPartitions(), emit(CiPartitionsFinding.ciPartitionsSentence))
+).pipe(
+  Command.withDescription(
+    "Every workspace's task of the full tier and each half of the root laws is held exactly once by the partition table (CiPartitions.data.ts), whole or in every part, and every name and profile rule a partition gives exists"
+  ),
+  example({ does: "Checks that the partition table holds each of CI's units of work once" })
+)
+
+/**
  * `laws workflow-fingerprints`: every workflow file has the fingerprint the pre-push plan was reviewed against.
  *
  * @category programs
@@ -1756,6 +1790,7 @@ export const lawsCommand = Command.make("laws").pipe(
     blockFilesCommand.pipe(withReach("offered to beep-effect")),
     boundariesCommand.pipe(withReach("offered to beep-effect")),
     causeStringCommand.pipe(withReach("offered to beep-effect")),
+    ciPartitionsCommand.pipe(withReach("own")),
     collectionsCommand.pipe(withReach("offered to beep-effect")),
     commentPathsCommand.pipe(withReach("offered to beep-effect")),
     componentNamesCommand.pipe(withReach("own")),
@@ -1792,6 +1827,7 @@ export const lawsCommand = Command.make("laws").pipe(
     importsCommand.pipe(withReach("offered to beep-effect")),
     internalsCommand.pipe(withReach("offered to beep-effect")),
     keysCommand.pipe(withReach("offered to the kit")),
+    lawInputsCommand.pipe(withReach("own")),
     literalAliasesCommand.pipe(withReach("offered to beep-effect")),
     literalCaseCommand.pipe(withReach("offered to beep-effect")),
     formatLawCommand.pipe(withReach("own")),
