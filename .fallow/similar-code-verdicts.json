@@ -272,6 +272,15 @@
       "rationale": "RecordsTable (data-table-records.tsx) is a read-only records table without search or toolbar; ListBody (ListTable.component.tsx) adds the search box, quick filters, sort menu on a phone and the 'Nothing matches ... Show all' row."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:046d1af94c47e5dd59d7164e0966e3a7650a3a19d958ba81372cbd2550a7afcc",
+      "review_key": "similar-code:review:v1:857f9d090a11fd942f9cfc4d9844a55ff564d718818a2e3d0622c80d77f8af02",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "authColumns organizationRoleFields and sessionFields each write the columns of a different Better Auth table over the database's own column kinds; the shared kinds are already written once, and each table's fields differ."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:047b25f3cc298cabca2cceb99b3095ee097791901cd11c8978faf51860e7a361",
       "review_key": "similar-code:review:v1:7f288e25ab45f6ab567441bbec574bb042fa240e17361c9b2cab3e1485cc4225",
       "candidate_worthy": true,
@@ -1019,6 +1028,15 @@
       "rationale": "Import.NothingReopensOrConfirmsWhileItemsAreTakenBack requires tookBackAt === walkedAt before a reopen or confirm; Import.EveryChangeHasItsOwnNumber requires changes to rise by one, or by zero for four bookkeeping commands. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:111d3027a8948aa1cdbb5935f496225ae5f34d1f9ea9529ef2a8e335bed81fab",
+      "review_key": "similar-code:review:v1:c19a95884af5b8eaf76e3524d60d7ca05e3b2742413d6918835eeb36ab786ba9",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "authColumns invitationFields and accountFields each write the columns of a different Better Auth table over the database's own column kinds; the shared kinds are already written once, and each table's fields differ."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:1136ee71e10ee056091a5394ed7ba982028f65a355114a637eec5c9eebaf677f",
       "review_key": "similar-code:review:v1:cc89798dd106eb3eb10a515b7f1d46d8816a8cc8a1a26d764dd53c8109577f63",
       "candidate_worthy": true,
@@ -1118,6 +1136,24 @@
       "rationale": "AlertDialog (alert-dialog.tsx) renders `alert-dialog` as <AlertDialogPrimitive.Root>; AlertDialogPortal (alert-dialog.tsx) renders `alert-dialog-portal` as <AlertDialogPrimitive.Portal>. Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:12898d15e38d59d85b61d8c4ed3f4d72fce49eb5ad42cdecfc7289d738669c2b",
+      "review_key": "similar-code:review:v1:af572e762b34d150b814802373ae84cbdec6fc101d5cd8af903e714b632152f6",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "authColumns accountFields and oauthGrantFields each write the columns of a different Better Auth table over the database's own column kinds; the shared kinds are already written once, and each table's fields differ."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:128c762d8dbae1fee4a7cdf42d14bbc0c5098eef087e5c2eb6604110971e2a50",
+      "review_key": "similar-code:review:v1:eace317b7cc9b91a7f98b64f4f3de74d2474c25e886c8cae7ef9031f3797e52d",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "authColumns invitationFields and oauthConsentFields each write the columns of a different Better Auth table over the database's own column kinds; the shared kinds are already written once, and each table's fields differ."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:129195bcc13e71032def4b6dfb767678e40fec131c2903ba1d97781202aac89b",
       "review_key": "similar-code:review:v1:7e7a2c35f6a6d46978bda66eedc06921ec4ac9a5d3935ce7f6d2979b8e656525",
       "candidate_worthy": true,
@@ -1161,6 +1197,15 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "SidebarGroupContent (sidebar.tsx) renders `sidebar-group-content` as <div> with \"w-full text-sm\"; SidebarContent (sidebar.tsx) renders `sidebar-content` as <div> with \"flex min-h-0 flex-1 flex-col\". Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:13e8befb46d254c5b0d7b432db6da0a4773e5c64e4a44d4f3c13e4aa4e61b814",
+      "review_key": "similar-code:review:v1:60ddbb25f3ea094850fe270ed43c8631fae433f42631110de445bd800df9e3c7",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "defaultsCode literalFallback combines emptyLiteral with undefined, empty collections and signed numbers; emptyLiteral is one of its parts. A caller and its helper."
     },
     {
       "candidate_id": "similar-code:candidate:v1:140e338271e7439a86e99f05437f9285eff86bd625964d720e5a204a1ab8b4ae",
@@ -1460,6 +1505,15 @@
       "rationale": "startOfYear sets January 1; endOfMonth sets the month's last day. Both sides are vendored from beep-effect (listed in the package's vendor.json, never edited here)."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:19f44e1cdb3f27d7b95d739ebbea62ef16ea5d60b38e9bd021194fc5c68bc074",
+      "review_key": "similar-code:review:v1:6a340e9d8a507176d09f332ad7f6244d0da64c9d4a065a4ea5ca9e5feb96a30c",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "authColumns oauthConsentFields and oauthResourceFields each write the columns of a different Better Auth table over the database's own column kinds; the shared kinds are already written once, and each table's fields differ."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:19f4af9b9b04e80c5da593629f8137acb02cdf577c4e528bd2bdce4dad893438",
       "review_key": "similar-code:review:v1:2b633996156ed5572b08ec8cc1e36df75c4193fb9430881876955c60f2cf1bba",
       "candidate_worthy": true,
@@ -1575,6 +1629,15 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "ItemTitle (item.tsx) renders `item-title` as <div> with \"flex w-fit items-center gap-2\"; ItemActions (item.tsx) renders `item-actions` as <div> with \"flex items-center gap-2\". Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:1b2ad6f73d6cee84da32d7266815693508f49faeb45aed47ca35c5647c61f106",
+      "review_key": "similar-code:review:v1:8dfbecd9a240c32ca616546356c53266551e5c9fb72142d519dfeddd7cdc983d",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "PluginPermission teamActionAllowed asks whether a role, with its defined permissions, may take one team action; permissionsFitBase asks whether a whole set of permissions fits within its base role. Different questions over the same rule."
     },
     {
       "candidate_id": "similar-code:candidate:v1:1b623616f2879e9681a4fd55c076078760fd05b2c29bc85e05655e1bb2e9e5cc",
@@ -1991,6 +2054,15 @@
       "rationale": "internalsCode rootOf walks qualified names and member chains to their root identifier, while blocksCode identifierOf reads only a node that is itself an identifier after unwrapping."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:207b33f4d548603a1f0baa9c7a4eb1dcf0a13a979166067f474be80d74e96142",
+      "review_key": "similar-code:review:v1:d73b9e13fa16f1e996833806954ff42adb94acd4dcfd489a39923bf722b01ad2",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "unrelated",
+      "rationale": "uiComponentsCode withStatement pairs each declaration found with its statement; shapesCode declaredAt lists the functions and variable declarators a statement declares. Only a walk over a statement is alike."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:209c8aaba4f8c006e56e588bf080f924bc546588582f06b6999bf028c8360bcf",
       "review_key": "similar-code:review:v1:e06cd2d6ac3ad34e549059d9b26912dd4b4e740cbd45703b2c7c5ca8431ab62e",
       "candidate_worthy": true,
@@ -2178,6 +2250,15 @@
       "refactor_safe": false,
       "outcome": "intentional-duplication",
       "rationale": "ContextMenuTrigger (context-menu.tsx) renders `context-menu-trigger` as <ContextMenuPrimitive.Trigger>; DialogTrigger (dialog.tsx) renders `dialog-trigger` as <DialogPrimitive.Trigger>. The same Trigger wrapper over two different primitives (ContextMenuPrimitive.Trigger, DialogPrimitive.Trigger), kept as shadcn ships them."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:23490c8f0fc1140612760d71b68bcc601fc2814f0726b2148556f5452a468087",
+      "review_key": "similar-code:review:v1:3d2bd9119ac9bc876aa99df9bec80b1c188bdef581b6a471fe26787cb94d7dc8",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "authColumns teamMemberFields and sessionFields each write the columns of a different Better Auth table over the database's own column kinds; the shared kinds are already written once, and each table's fields differ."
     },
     {
       "candidate_id": "similar-code:candidate:v1:236271a23e691c5f311abf20069584a0868fb30a7e77398f3e8335b74cfdf192",
@@ -2459,6 +2540,24 @@
       "rationale": "Vendored FilterOperatorSelector writes a TanStack filter's operator by filterId; the scratchpad's FilterOperatorSelector offers the query's operators in today's words and writes the row's draft keyed by filterKey."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:277090b5cc5c609b2de5582eb53b55c654e44dcf200314170f3dbbfa598fd476",
+      "review_key": "similar-code:review:v1:9f707766988bd8918e260a00ea89b1a50697c83544db49ae888d22e26b822f0c",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "authColumns oauthClientResourceFields and sessionFields each write the columns of a different Better Auth table over the database's own column kinds; the shared kinds are already written once, and each table's fields differ."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:2785de904721da35ccaa8ac389b195f04ba01910f8c391a2331a4db7f7f347a0",
+      "review_key": "similar-code:review:v1:3696b7c21608a3a79efa2ffd9f2db71cd27ecc8450c34bc30559321e7bf10b8e",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "authColumns oauthGrantFields and teamMemberFields each write the columns of a different Better Auth table over the database's own column kinds; the shared kinds are already written once, and each table's fields differ."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:2785f5e8e72f7ead576045bc1b3e8a874ca35889b4e6ba1d47106fc81bda7f96",
       "review_key": "similar-code:review:v1:5e6ecefc386054e3026e4757e44b4a048c153a10e8fd1daf4dcc8894a15cb5bf",
       "candidate_worthy": true,
@@ -2711,6 +2810,15 @@
       "rationale": "sharedColumns confirmedColumns declares the import and who-confirmed columns; itemValueColumns declares an item's value columns. Different columns."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:2a840af7cad63d06d13b8763095986ee05c1f815fd198e7881f0c9060447e793",
+      "review_key": "similar-code:review:v1:769dc8e54ca6789449d06d167d43c9d233861d517da4fc575ba751a093cfe46c",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "authColumns oauthGrantFields and sessionFields each write the columns of a different Better Auth table over the database's own column kinds; the shared kinds are already written once, and each table's fields differ."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:2a8f810681eae7a9bd5f3649fa4b9ffba675e407cbab04f5441ee7a72c7e8f0f",
       "review_key": "similar-code:review:v1:143f9a7547eb990398631ec422ae3e9054341aa39494d73f1afb7dccdc3721d5",
       "candidate_worthy": true,
@@ -2810,6 +2918,15 @@
       "rationale": "ContextMenuPortal (context-menu.tsx) renders `context-menu-portal` as <ContextMenuPrimitive.Portal>; MenubarPortal (menubar.tsx) renders `menubar-portal` as <MenubarPrimitive.Portal>. The same Portal wrapper over two different primitives (ContextMenuPrimitive.Portal, MenubarPrimitive.Portal), kept as shadcn ships them."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:2bdccee697435c810c4ffb36a8adbb4694e36474c4a455a44d41b783a5104620",
+      "review_key": "similar-code:review:v1:ead48849d4f6476d0d1791017970d915e0e7db37aff151e55fda91f71db8cdb1",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "authColumns invitationFields and oauthGrantFields each write the columns of a different Better Auth table over the database's own column kinds; the shared kinds are already written once, and each table's fields differ."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:2bdd17c3578016642d552662059f674f74f911452fc8d4fbb408d1b807f0f99b",
       "review_key": "similar-code:review:v1:feca2234a594e42e7b9520b0f4cce66a63828acddf399e031d783ac19146e3ec",
       "candidate_worthy": true,
@@ -2817,6 +2934,15 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "stringifyFilterDate (vendored data-table-utils.ts) writes a parsed date as a local day string or ''; stringifyFilterValue writes any value (ISO for a Date, JSON for objects)."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:2bdd29f37feb6a1e42b3cdbea0854db0db89a8c637724b888a71295e1e8583af",
+      "review_key": "similar-code:review:v1:fa5e6e3d617bf216010ccedaed70f40b125807c064c9018d51fea68a7f8fca0f",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "authColumns oauthClientResourceFields and oauthGrantFields each write the columns of a different Better Auth table over the database's own column kinds; the shared kinds are already written once, and each table's fields differ."
     },
     {
       "candidate_id": "similar-code:candidate:v1:2c4157b7bef1d05a4ee35232f95ffbf02754be40fc22e722310725cf7a42c09a",
@@ -2981,6 +3107,15 @@
       "rationale": "Review recheckRow builds a context once and rechecks one edited row's problem; review runs the whole review of a table. recheckRow is the per-row path of the same rules, not a copy."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:2e2bf6be32e51278b94b2b61c0e38d899097f3b46fcac8ddfc88744a7af34647",
+      "review_key": "similar-code:review:v1:df85702bdd0003430c965b022f9c8c7831f5053b40222b3a27f08b1def10503a",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "authColumns invitationFields and organizationRoleFields each write the columns of a different Better Auth table over the database's own column kinds; the shared kinds are already written once, and each table's fields differ."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:2e492b9bedec29f7fcb81de618f97a2e09372868a74c89f37482780f0f11c5e0",
       "review_key": "similar-code:review:v1:cbff21f32fdc52eb47fd6e29add70ace5e4c37cb1117919056ebb7990fcdd8a6",
       "candidate_worthy": true,
@@ -3033,6 +3168,15 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "SelectCell (vendored data-grid-cell-variants.tsx) picks one option and stops editing; MultiSelectCell keeps a draft array with a search box and badges with overflow. Single versus multi select editors."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:2fc55009d52be5d779dd0ae6a6b48ebf36642b4e77bd6e3f5c9d352db024d05f",
+      "review_key": "similar-code:review:v1:7095932fb8c786cfa01505c19f57b3025299753c6105171787f1a51254e45656",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "literalCaseCode keyOf returns a property key with its position and none when computed; eventPropsCode memberName returns a member's name as text, the empty string when computed or missing. Different results and failure answers."
     },
     {
       "candidate_id": "similar-code:candidate:v1:300399094dbf7acc9ae22ce0d547c51a7158722e52f2547fc70948865265596e",
@@ -3384,6 +3528,15 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "CardContent (card.tsx) renders `card-content` as <div> with \"px-6\"; CardFooter (card.tsx) renders `card-footer` as <div> with \"flex items-center px-6 [.border-t]:pt-6\". Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:35523f38219c720dbc19d0c86e158ddcff06664eb813210426a2c62bb0e18269",
+      "review_key": "similar-code:review:v1:a64756e4b57a8336665f77069be6635d5cc77c6f525c06e33e100da3214066c1",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "authColumns accountFields and oauthRefreshTokenFields each write the columns of a different Better Auth table over the database's own column kinds; the shared kinds are already written once, and each table's fields differ."
     },
     {
       "candidate_id": "similar-code:candidate:v1:35e592df734d7d95afb68a111e3c2a491520a43340652c9050a6a6ce19f35012",
@@ -4340,6 +4493,15 @@
       "rationale": "DraftRows.test counted names the step from the change, lets holds, actor, label and madeOn vary and sets no actorName; Group.story.test counted always holds its change, names the actor and pins madeOn 0."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:48166b4a7bfa6b295be515a3ab5a73ddacf7e872f09ec7c2156e0b192027fc9b",
+      "review_key": "similar-code:review:v1:434927b627bec6e8009541afc6b5e07b15f68dd06155ec8ba25ba0cbe42485e9",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "authColumns oauthClientResourceFields and oauthConsentFields each write the columns of a different Better Auth table over the database's own column kinds; the shared kinds are already written once, and each table's fields differ."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:481f6e1976828e5852f20be1a70bf516dfeafecd6993cff52c774bcc46304934",
       "review_key": "similar-code:review:v1:e202e1cec9dc6b49451afc7b0a3cf4fa5ccca784221f8af55d5b8cb051a5dc87",
       "candidate_worthy": true,
@@ -4419,6 +4581,15 @@
       "refactor_safe": false,
       "outcome": "unrelated",
       "rationale": "lastNewline in CaptureFile.task finds the last newline byte walking back; firstInvalidUtf8 in csv encoding validates UTF-8 sequence widths walking forward. Only the byte-loop shape is alike."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:492e1f976a2845ef21ea7dcba0e44e30270434d98423aa65c2e309f5938ce6ae",
+      "review_key": "similar-code:review:v1:f7f752fb2e1cbcc8c75e8ed9f63dcef0c2a6acfc5d33b886250c6bb256954e1d",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "unionsCode memberOf reads a member expression as its owner and name; literalCaseCode keyOf reads a property key, named or quoted, with where it starts. Different nodes read."
     },
     {
       "candidate_id": "similar-code:candidate:v1:4930ae07b1dd1262c0a6c660776c8544c9c792aef7aa80df0c36f2f405354848",
@@ -4799,6 +4970,15 @@
       "rationale": "importPathsCode specifierNodes collects the string source literal of every import/export/dynamic import anywhere in a program, while effectImportsCode boundNames lists top-level bound identifiers."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:4fb57ca682e7f1bd0b2d198d92b7292235155e51016e5649d1065b6974b13a5a",
+      "review_key": "similar-code:review:v1:8c1a6addbcdf7d3bea90ff8e23ce52052db841ac38b46d69e869bcce22f8936a",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "authColumns invitationFields and teamFields each write the columns of a different Better Auth table over the database's own column kinds; the shared kinds are already written once, and each table's fields differ."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:4fd83d588fa43b1b3d6ccd0c5899437e0c50c1c5501115d4a6a48e5dc47eafe8",
       "review_key": "similar-code:review:v1:eb9c934b212bb65cb225b234de2c4b7b6c0b8b9735c376b74b27113d7475b2cd",
       "candidate_worthy": true,
@@ -5105,6 +5285,15 @@
       "rationale": "ImportStatus.api.test told maps ImportNotFound and NotSignedIn; CatalogApi.api.test told adds NotPermitted and ItemNotFound. Each test's own expected refusals."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:55ac9ef46e68549f8ad80a36d58ac1309c135c98aadfe883078d341b085e842d",
+      "review_key": "similar-code:review:v1:976047411288a32a7d23e9104af27bd1a1278ca1185b0d40fbfcc948af4cf83c",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "authColumns oauthGrantFields and organizationRoleFields each write the columns of a different Better Auth table over the database's own column kinds; the shared kinds are already written once, and each table's fields differ."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:55afe00832d9ee20b82fa341ed6ca5f6e90af58a15a9521abf8012260fa3caf5",
       "review_key": "similar-code:review:v1:f483c5e486c71b3020f23b48e0642d06c8c2efb376f821fe441150ab13c2fdfb",
       "candidate_worthy": true,
@@ -5121,6 +5310,15 @@
       "refactor_safe": false,
       "outcome": "intentional-duplication",
       "rationale": "CardHeader (card.tsx) renders `card-header` as <div> with \"@container/card-header grid auto-rows-min grid-rows-[auto_auto]\"; PopoverHeader (popover.tsx) renders `popover-header` as <div> with \"flex flex-col gap-1 text-sm\". The same Header part in two vendored components with different primitives or classes, kept as shadcn ships them."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:56138b0c25cd81a6b628c0577acf75464ccea7133f42553adc83afd0f07a245c",
+      "review_key": "similar-code:review:v1:aa2fc812e76f9e53bc9d8d287e5f6066146c40cc7a16b918678c50a32ec4fff3",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "authColumns teamFields and teamMemberFields each write the columns of a different Better Auth table over the database's own column kinds; the shared kinds are already written once, and each table's fields differ."
     },
     {
       "candidate_id": "similar-code:candidate:v1:561c2a3a4bb6b51db2b62798d253aeb2a4ecdca20ca946281c8ae32c02d44119",
@@ -5193,6 +5391,15 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "stepsFor builds the ordered setup Step cases for the chosen sizes, while sizesSaid returns the human description of each chosen size flag; steps versus prose."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:5795e36a2fb10b73c6d4e7fa1b9fb8480ddd489f87c8a788266aa708f05324a0",
+      "review_key": "similar-code:review:v1:fcb45b9f4e3816d5d55e81714b79d2833194f82dfc59b9bafbdae3d756b74545",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "uncheckedCode readUnchecked and literalCaseCode readLiteralCase are two laws' readers over the shared lawReadOf; one finds disableChecks outside a decode, the other literal members that are not PascalCase."
     },
     {
       "candidate_id": "similar-code:candidate:v1:57f79656c47f2d044426f4d15ba48a9e1fa1d014891a7af1cf5195e6813bc3d2",
@@ -5501,6 +5708,15 @@
       "rationale": "Endpoints.test request builds a ViewRequest over the test's `columns`; wideRequest builds one over `wideColumns`. The column catalog under test is the difference."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:5e65d6dacd830d17be55081f31b2d44e6e5815b19b4bdc829da58031c16a3133",
+      "review_key": "similar-code:review:v1:099865d2a79d745280af0a53d767c5f7831193276558d05bde069085c30b08f1",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "idiomsCode asComment narrows any comment with its type and end; literalCaseCode lineComment narrows only a line comment to its value and start. Different admitted comments and different shapes returned."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:5e8f7833a669df120889805bb6a93be6b01a2994357d99776bb7498a721a818e",
       "review_key": "similar-code:review:v1:e795db967fd07e107e722aede20bd44fe02ffc5cf1a508a8fefbdbd66b03a277",
       "candidate_worthy": true,
@@ -5724,6 +5940,15 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "failuresCode doesNothing recognises an empty or undefined-returning callback, while wordsCode holdsConstants recognises object or array literals holding no functions; different value predicates."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:6383adf37ff0d46d2f6ceb71da40d71acdd2271626f7a5de216ea0b16718ee9d",
+      "review_key": "similar-code:review:v1:0313f41579fac91bf29569067416c85a2caeab9e8ce5f04ad20ff1bcc815c817",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "authColumns oauthClientResourceFields and invitationFields each write the columns of a different Better Auth table over the database's own column kinds; the shared kinds are already written once, and each table's fields differ."
     },
     {
       "candidate_id": "similar-code:candidate:v1:63897ccb8e606f216503e015eac6916b7f7c540bd5f0df3a34dcb9a67a5446a5",
@@ -6104,6 +6329,15 @@
       "rationale": "access-host readRefused and catalog-host storageRefused both map SqlError/D1Error/SchemaError to StorageUnavailable or an Invariant defect, but they differ. readRefused is always during Read and names an Encode/Decode defect by the driver's own failure.message. storageRefused takes during (Read or Write), names Encode and Decode with fixed sentences, and also dies on NoSuchElementError (a count with no row); its error type is catalog's StorageFailure union. There is also no shared home: the kernel, which owns StorageUnavailable and storageUnreachable, may depend only on foundation, so it cannot import @beep/d1's D1Stage and D1Error, and a drivers package may not import the kernel."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:69557776b9db9c968de207f31676262b196e2603ca57a5c37b9f59451bef6f8f",
+      "review_key": "similar-code:review:v1:f17168c9187bcfa9af5fb870793864b53709bacb6c1cd2aa137dd1ebdbeeaac2",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "intentional-duplication",
+      "rationale": "reviewModelFold patchesFor is the test oracle's own reading of a press; review Act.rules act is the production rule it checks. The oracle must not share the rule it checks."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:6979daa87a8b23d89efce6e1f37e89359b5ff114dba64cd5cb3c5301bd018264",
       "review_key": "similar-code:review:v1:7ad3d80265e425437f7a5628e360f3a99eb2d96515060547aab4556675286eff",
       "candidate_worthy": false,
@@ -6293,6 +6527,15 @@
       "rationale": "StepperIndicator (stepper.tsx) renders `stepper-indicator` as <IndicatorPrimitive> with \"flex size-7 shrink-0 items-center\"; Stepper (stepper.tsx) renders `stepper` as <ScopeContext.Provider> with \"flex gap-6\". Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:6cf95f5d482ea490312d77634a696859096b37cb021ffdc5a5260ce02b50c144",
+      "review_key": "similar-code:review:v1:d3dd6663af378c9276b19915dc85f04ed8cad75b7c0b6c68d575802ec909f716",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "DraftHolds noneLive marks the unsent sides not live; noneLiveSince calls it and also marks the sides in flight. A caller that widens the other."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:6d26a9c8718bd903009709445abb356eef3568e85eef1c2b48b1ccb178d5b6eb",
       "review_key": "similar-code:review:v1:ae821186f4ac5c4932af59be9b3fa63fbdaa327bb9d423bd4ddf5000444ccfbf",
       "candidate_worthy": true,
@@ -6320,6 +6563,15 @@
       "rationale": "builderAt recognises an atom builder name or member directly, while buildOf finds a builder through calls and pipe chains by recursing and falling back to builderAt."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:6d738a460ef0b01a7ec6fb0b5eaf38a015be5871cfac59902e9b66234cd180b2",
+      "review_key": "similar-code:review:v1:c351469faf86aa3f8856d34591723f803d0471dc861feab278d33f61f36bc15a",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "literalCaseCode listed reads the strings of an array handed first (S.Literals, LiteralKit); keyed reads the keys of an object handed first (S.TaggedUnion). Sibling readers of two call shapes."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:6d89d0cd10c6a852d68244fbe2dc45825425c489aacc0fed3b929669567af597",
       "review_key": "similar-code:review:v1:32238fbba6cbcc0257bd300fd1481400dc990ebe16d29767609663fde743328d",
       "candidate_worthy": true,
@@ -6327,6 +6579,15 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "RowBelowSize.property.test decided pins its own import, organization, step and madeOn 1 for the property; Group.story.test decided uses the story's import and takes step and flags as input."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:6d8fddc94dc26729ec32a327f0f82d7caa13f1665e8e1e77f23c2881ce40a8c3",
+      "review_key": "similar-code:review:v1:7f96cc5a495c9c5bdbea5afb3903a5cb8607f276eacaf0a034fd66fa9b295f0e",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "authColumns teamMemberFields and organizationRoleFields each write the columns of a different Better Auth table over the database's own column kinds; the shared kinds are already written once, and each table's fields differ."
     },
     {
       "candidate_id": "similar-code:candidate:v1:6d96c6ed53e15efa880583da43f3cf61ad22e8891460e325561ff51a767fe5b0",
@@ -6761,6 +7022,15 @@
       "rationale": "review HeldCsv heldCsv stringifies held lines as CSV; DraftWords heldLines builds those lines. One calls the other."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:7708475d629da21b4ba4469d8f1da1ded57920b5425839cb613aac0d9798e13c",
+      "review_key": "similar-code:review:v1:3124c26a2154514b7e65d7c40d2468c1daadf7fd527d66eb66291b92c1f5e0e4",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "authColumns accountFields and oauthConsentFields each write the columns of a different Better Auth table over the database's own column kinds; the shared kinds are already written once, and each table's fields differ."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:7739396add4878e2b6196b28c8a2b59cbaabb74be3dada2205efcd089190cf51",
       "review_key": "similar-code:review:v1:dfe1a017e461ea9f06249b8e31daee1f9137a9229d54a7eba4842ba7f37c961e",
       "candidate_worthy": true,
@@ -6876,6 +7146,15 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "Import.NothingIsWrittenBeforeConfirm requires the Imported status to be reached only by ConfirmImport; Import.OnlyAConfirmWithItemsWrittenIsTakenBack requires writtenAt === confirmedAt before a TakeBackImport. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:79e40e5a5a0196da2a6da1883728f701658e1681cb0a2fdfc0ca7db40ba44215",
+      "review_key": "similar-code:review:v1:88d1bde8f04f5c49124f66d2bcd60c0de5a4817c950ee855ecb1aee1b72854b0",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "authColumns invitationFields and teamMemberFields each write the columns of a different Better Auth table over the database's own column kinds; the shared kinds are already written once, and each table's fields differ."
     },
     {
       "candidate_id": "similar-code:candidate:v1:79eeec04cfadba2633bafe9b90921f2fbc8680950ff7ea1e11f74fd61e86acc4",
@@ -6995,6 +7274,15 @@
       "rationale": "DialogTitle (dialog.tsx) renders `dialog-title` as <DialogPrimitive.Title> with \"text-lg leading-none font-semibold\"; DialogHeader (dialog.tsx) renders `dialog-header` as <div> with \"flex flex-col gap-2 text-center\". Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:7a8352b7ff5a488cb27598e7ee9e5f94cfa0446f3631d28e690a4edfa1c072a2",
+      "review_key": "similar-code:review:v1:807fd534c7584351fc99fe48bd2b7542651bcc49b55cd2281925d09b69590369",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "idiomsCode asComment narrows any comment with type and end; tryCode docComment admits only a block comment starting with '*' (a doc block) and returns value and start. Different admitted comments."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:7a9e4b2457d1d2da94d15a100d2edcc072babb0f1ec46d0674d3fdf358e8be77",
       "review_key": "similar-code:review:v1:7d491565030d0ded757d9ae9c088f1762a8f3ee332ea564bf98322d3496ae68c",
       "candidate_worthy": true,
@@ -7076,6 +7364,15 @@
       "rationale": "ItemContent (item.tsx) renders `item-content` as <div> with \"flex flex-1 flex-col gap-1\"; ItemActions (item.tsx) renders `item-actions` as <div> with \"flex items-center gap-2\". Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:7bb0f69d04d72d5e81efd852d8be13b3d301788d47034061a65fbd9b00f88c39",
+      "review_key": "similar-code:review:v1:d43e9441dbefbaddb6200ec31dc6c2fd9ac5d474bcfaed58fb5c255031f4849b",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "authColumns teamFields and sessionFields each write the columns of a different Better Auth table over the database's own column kinds; the shared kinds are already written once, and each table's fields differ."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:7c1bbbe402d4b26d2c1b4486633f9d64f636a31d7436d288d706575f1be70817",
       "review_key": "similar-code:review:v1:e444adf1349c03295d8818c694e4cc1f99d9c81c5046d9c2d6b9cc32f85ef729",
       "candidate_worthy": true,
@@ -7083,6 +7380,15 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "UsageRehearsalTarget.restoreRehearsal and CatalogRehearsalTarget.restoreRehearsal each restore their own Durable Object model (Usage vs Catalog) through the shared restoreObject; the class methods are the per-class entrypoints Cloudflare calls."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:7c6abca7e95b7f589aff3d98530d7f12b7f5b9300e43147744f2c4f8a41b4af0",
+      "review_key": "similar-code:review:v1:b36c94f797bfa473cc82c70134942e8cd3452c0222b45efd299fe6d44d96d161",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "propsTypesFix touching asks whether a comment starts its line (only blanks before it on that line); idiomsCode followedByBlank asks whether a blank line or the end follows a place. Opposite sides of a comment, different tests."
     },
     {
       "candidate_id": "similar-code:candidate:v1:7cba7ae6ee45223e8c9781e3bd04565531b136c67627733885830f08e9eca2c8",
@@ -7137,6 +7443,15 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "Import.OnlyAnImportWithAConfirmStandingIsTakenBack requires standing >= 1 before a TakeBackImport; Import.NothingIsWrittenBeforeConfirm requires the Imported status to be reached only by ConfirmImport. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:7dc307313f21ec4c989bd33b40ab378f9438eb1b8351ff7432be595e31c559fe",
+      "review_key": "similar-code:review:v1:4141b6a0ad6f8ad272f44d5d094eda585727e33a90a832d89d6844e6bdbd1c80",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "authColumns oauthClientResourceFields and accountFields each write the columns of a different Better Auth table over the database's own column kinds; the shared kinds are already written once, and each table's fields differ."
     },
     {
       "candidate_id": "similar-code:candidate:v1:7de20b725ef2a92fc1d58c8a93ffcc64ff9e565d0f7ee1e573c447a6a7f91b7b",
@@ -7769,6 +8084,15 @@
       "rationale": "presentRedacted filters a given Config by NonEmptyString; secretOf reads a named variable and filters by NonBlankSecret. Different inputs and rule."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:89920d62cb0341a4f9d13fbbadfeee7fff08c311f36a0d1b6fb8df5a3d6b1daf",
+      "review_key": "similar-code:review:v1:37ff444b75ba9ba3f9bdac9a59990a6312deca8cdf6b3583f1fa13024adf84d7",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "authColumns oauthConsentFields and teamMemberFields each write the columns of a different Better Auth table over the database's own column kinds; the shared kinds are already written once, and each table's fields differ."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:899e1d7571a1d7d0f9a927a5bc3b6839ccc226e37c47b860914e35803bfbf42d",
       "review_key": "similar-code:review:v1:880c7dd6e47681d726f6bbe257d532b6227af370e70506acdada586bd22116c9",
       "candidate_worthy": true,
@@ -8190,6 +8514,15 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "SchemaIndexExtract statementExportNames reads exported names through ts-morph nodes, while blocksCode exportedBy reads the ESTree program and also counts local `export { a }` specifiers; different parsers and coverage."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:9274b300db1aa55829fa327026368b10534e1f78a526ca50dc438e5e64385dc7",
+      "review_key": "similar-code:review:v1:16422e1203ce9ea6d427c7f4112e1c0ba3c0b24d76df7bee982aadffca19143b",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "defaultsCode pipesIn asks whether a node is an argument a pipe call hands on, past pipe's first argument, over the laws' ESTree nodes; SchemaIdiomHints isPipeCall only asks whether a typed oxc call is a pipe call. Different questions over different syntax trees."
     },
     {
       "candidate_id": "similar-code:candidate:v1:929049d40dc9e5c625cf76dec3763de3790738fd2158029ef90545b364934dd4",
@@ -8858,6 +9191,15 @@
       "rationale": "atomNamesCode boundBy returns the identifier nodes a pattern binds, while wordsCode boundIn returns name and start records and accepts non-node input; different result shapes for their callers."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:9e370ce70bc7eb77a69b431ea461b68d1a3af778a3f02fcb718e8b0620a3acbe",
+      "review_key": "similar-code:review:v1:869b18975d4f252e0f05c48f35e427b1cf2492125cb53b4234c964b4e2cf6238",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "authColumns oauthRefreshTokenFields and oauthAccessTokenFields each write the columns of a different Better Auth table over the database's own column kinds; the shared kinds are already written once, and each table's fields differ."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:9e3eb39dbc4193f7ac8e2bc53fccad9f0a2e67e1b239b3f5bd6bca0b0d3cda47",
       "review_key": "similar-code:review:v1:2fe06e5e111f638433d7210744fa2b5429a0116a4c16f0f2c09949d43c982df5",
       "candidate_worthy": true,
@@ -9027,6 +9369,15 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "RepoError.make (tool cli) shortens both path and message against a root for a repository failure; CommandFailed.make (inventory cli) shortens only the message against an optional file. Different error classes with different fields."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:9fce8e1c509314ce10cac67699df77deee77fca56f7ca3f642cd8f003673824a",
+      "review_key": "similar-code:review:v1:f6ae4789a0eaf02cc42a23c8b8d9ed0c20effc674216459186f9a9269e62ac59",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "authColumns oauthClientResourceFields and organizationRoleFields each write the columns of a different Better Auth table over the database's own column kinds; the shared kinds are already written once, and each table's fields differ."
     },
     {
       "candidate_id": "similar-code:candidate:v1:9fd9fd8b9fe2083fe87b6883d91bdb496356ce8ff5ab265e5626e017bbdaee72",
@@ -9245,6 +9596,15 @@
       "rationale": "valueSaid in DocumentTypes.check describes a parsed frontmatter value, quoting text; keySaid in Corpus.rules describes a YAML key node (scalar, alias, sequence, map) that is not text."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:a3fecc6f13a4ac413e3c3be04de8874b43a451ccd9f7b0358652801cd0243e95",
+      "review_key": "similar-code:review:v1:02106d8e544e7a9586e3631c22743fc0a408184b367ec322a38999543fa977e6",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Pointers literalsOf reads a union of string literals as their strings; the ontology experiment's literalsOf (scratchpad) reads any primitive literals and a single literal as a one-element list. Different inputs admitted and different results."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:a42a65764d61aa311b06cf68f3413639252ff3caf13ac881d165c5ba2a674cde",
       "review_key": "similar-code:review:v1:c20f22ba0fe67f190b92ad74cfae995b09bc4da8324b70f0422881a13e02db64",
       "candidate_worthy": true,
@@ -9369,6 +9729,15 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "knownAsRecord plants a knownAs property; partyGrantRecord plants a party-grant path. Different planted records."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:a5e6e6ba8edb045541fa1eb754cca0bbd30e12779f18730c61e9e7a2e2b0c228",
+      "review_key": "similar-code:review:v1:044fc140484b52b2219c36780970522eb06a8f69149e34ef72337e89659a2e43",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "authColumns teamFields and oauthResourceFields each write the columns of a different Better Auth table over the database's own column kinds; the shared kinds are already written once, and each table's fields differ."
     },
     {
       "candidate_id": "similar-code:candidate:v1:a683aec323607bff99c48e8a78c3a4189e3d2e787dbbaa120da9be6df85debe4",
@@ -9686,6 +10055,15 @@
       "rationale": "identitySyntax chainRoot recurses through calls and wrappers to an identifier-owned member, while loopLawsCode memberNames reads one non-computed member's owner and name without recursion."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:abd27989d17ded3c4c8cf72fd9505b9fbc6556bf5ba46f702745b7a80fccb75e",
+      "review_key": "similar-code:review:v1:ee3a7659797bcf0785cc59279a8e5751e1f13f9a05d42b5b3a7f961b21d3b2a4",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "authColumns oauthClientResourceFields and oauthResourceFields each write the columns of a different Better Auth table over the database's own column kinds; the shared kinds are already written once, and each table's fields differ."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:ac4eb620c811b7a42f46355a039f3aee5b0756b741c1f935a375b31099276b82",
       "review_key": "similar-code:review:v1:1635f0c32eefe82cf561befaaed2240c9822699c2387474dacdca3a7c9b95d1d",
       "candidate_worthy": true,
@@ -9756,6 +10134,15 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "Uploads.slow.test rowsAt builds a row of the long cells then the last; euroRows builds 20 euro-text cells then the last. Different cell sets for two size limits."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:acfee300579cefd8da8105ec4c65c3329591f045e18a9da120ff394ff4fc1c3a",
+      "review_key": "similar-code:review:v1:23184694d067e4ec3088d083ce578aba6b8afdf4ce943ff7988d6e6e6cd3c1fc",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "authColumns oauthConsentFields and teamFields each write the columns of a different Better Auth table over the database's own column kinds; the shared kinds are already written once, and each table's fields differ."
     },
     {
       "candidate_id": "similar-code:candidate:v1:ad5160651abbae2a61b9ac04566ad07100d38a4cedeb77b6f07371a525510feb",
@@ -10100,6 +10487,15 @@
       "rationale": "tradeEntries parses the glossary markdown into entries (sections, duplicate slugs), while glossaryPage renders entries back into the glossary page; parse versus render."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:b28775999f821672ca4e61a99ec7d4fb6d8596460b98e63b6142d7f92f5f9d92",
+      "review_key": "similar-code:review:v1:79b5b5215742c0a22e89aff74261db51b4b163c8cdb20c38ad5743ac1e48df05",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "authColumns accountFields and teamMemberFields each write the columns of a different Better Auth table over the database's own column kinds; the shared kinds are already written once, and each table's fields differ."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:b2da034fb1d0fdef1fe87c5c6c01f70efb5baafe2abf621f42386627cf61d346",
       "review_key": "similar-code:review:v1:688a16e0ff75abf096f52620174372014c72cf2bb5ec7e997dc5dc1e0f78d8d2",
       "candidate_worthy": true,
@@ -10260,6 +10656,15 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "promiseCode specifierName reads a string-literal or identifier import specifier name; tagsCode literalKey reads an integer numeric literal as a key or falls back to stringOf, so it accepts numbers and different string forms."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:b6415249a292603fe977c0c39cc54d63690911b27f394fa00174721507a954bf",
+      "review_key": "similar-code:review:v1:2fbb90282ce665439b47995a9cf3110772383d118181d4e9c63fd4f65a19580d",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "DerivedTable is the data table's component and calls useSlots; useSlots computes the held and shown column slots it draws. A caller and the hook it uses, not two copies."
     },
     {
       "candidate_id": "similar-code:candidate:v1:b673333b24e7653d990017a7f537e1c602fd1ab833ce6c7a2460f9239c0e3dc6",
@@ -10424,6 +10829,15 @@
       "rationale": "effectImportsCode boundNames returns non-Effect import locals and top-level declared names, while promiseCode importedNames returns every import's local names only."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:b8a522ef4d15e395e08738154286dde9312eaa606ed66dae611cd284e99f85cd",
+      "review_key": "similar-code:review:v1:cae1548af137fd76b450d5a6790a2761e5fb3c29d33f8523409389f8e2e63143",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "authColumns oauthConsentFields and organizationRoleFields each write the columns of a different Better Auth table over the database's own column kinds; the shared kinds are already written once, and each table's fields differ."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:b8deabe36ecb5737abccaa46476c8aadcfbd6d42dbddde83d5dc8584752930c8",
       "review_key": "similar-code:review:v1:9e153053905aa9baa3c149732a8334db3991e459208dc791211969a87403617a",
       "candidate_worthy": true,
@@ -10530,6 +10944,15 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "Import.NothingReopensOrConfirmsWhileItemsAreTakenBack requires tookBackAt === walkedAt before a reopen or confirm; Import.TheMatchingMovesOnlyOnAnOpenImport requires matching unchanged on any step from a non-open staged import. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:bcd5312d5f6762e0e2bcaa0fa8b362b834c88f8769e2b625385ce51cbdce86cb",
+      "review_key": "similar-code:review:v1:5f4c25a951caead9cbd4bb9c52a9ecae82e7eea893a19b06443b088ac773e640",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "authColumns accountFields and sessionFields each write the columns of a different Better Auth table over the database's own column kinds; the shared kinds are already written once, and each table's fields differ."
     },
     {
       "candidate_id": "similar-code:candidate:v1:bcf3e8c98faff067a1340466de1ff5a1a5656a7b0ebbc9f057225897c0a3ed02",
@@ -10964,6 +11387,15 @@
       "rationale": "SidebarFooter (sidebar.tsx) renders `sidebar-footer` as <div> with \"flex flex-col gap-2 p-2\"; SidebarContent (sidebar.tsx) renders `sidebar-content` as <div> with \"flex min-h-0 flex-1 flex-col\". Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:c32305eddf89c9ca643d9bf356e789b54f5d55d6acd6fb1d43fc655150999362",
+      "review_key": "similar-code:review:v1:5f3a488910dc25e9daecb893c8f25d2297707d1b16045f046891a0118ee64ca3",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "authColumns invitationFields and oauthResourceFields each write the columns of a different Better Auth table over the database's own column kinds; the shared kinds are already written once, and each table's fields differ."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:c33a16a94b7cfc618e2f0af363fd8e07f043adc06961ddc5be7ad4727ab0a599",
       "review_key": "similar-code:review:v1:a63ff714f47522abeec969e430c31c85c42cfd827b752f148f9f3ffd745a3392",
       "candidate_worthy": true,
@@ -11315,6 +11747,15 @@
       "rationale": "failuresCode isText accepts any string literal or template literal, while idiomsCode isEmptyText accepts only the empty string literal; different value tests."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:c9d508f4c68b1bb5a7980d1b5a548303a12ee773ef22a422ebed6d20198350ea",
+      "review_key": "similar-code:review:v1:76e63490fef3f3ba4fd8097f30bec1c0368906c01df3c92c930ed0257b4aa318",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "eventPropsCode readEventProps and propsTypesCode readPropsTypes are two laws' readers over the shared lawReadOf; each reads its own findings (event props on Props types, Props types of UI components)."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:ca060798a865318f563764f9b99904eb3af358a64d95324bbb67ad1d4210c0cf",
       "review_key": "similar-code:review:v1:5b0e9e72c7e5eacc03d26fc3d00fb6f87eaa683320332e77a78b0f6d540d9102",
       "candidate_worthy": true,
@@ -11439,6 +11880,15 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "Boundaries.check resolveExport and DocSource.rules exportEntry both match a package exports key, but resolveExport requires the subpath to be strictly longer than prefix plus suffix, ranks only by prefix length and substitutes every '*' in a string target, while exportEntry accepts an empty capture, requires a key starting with '.', ranks by prefix plus suffix specificity and returns the raw entry with its capture."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:ccb0f9e04035017f486e1a5810c2a5deef08de6edd6ffe1360f2f43a2653f4c3",
+      "review_key": "similar-code:review:v1:047903f195f2451db8adc1376e285d429b326f17f336ad9fffb34282091a7fa9",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "authColumns oauthGrantFields and oauthResourceFields each write the columns of a different Better Auth table over the database's own column kinds; the shared kinds are already written once, and each table's fields differ."
     },
     {
       "candidate_id": "similar-code:candidate:v1:ccb0ffd66690a258a174650f40ea9b7765aff669d47477abf4f05e7a7f083da5",
@@ -11585,6 +12035,15 @@
       "rationale": "CardHeader (card.tsx) renders `card-header` as <div> with \"@container/card-header grid auto-rows-min grid-rows-[auto_auto]\"; Card (card.tsx) renders `card` as <div> with \"flex flex-col gap-6 rounded-lg\". Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:ce7347797330b883713d8c1d861494787406b3baa7ee816822a3a820271f62f6",
+      "review_key": "similar-code:review:v1:26b5ea0ea4aa0af85f12ab800cbe29210f1c14432893274604164e3c4fd4d2e7",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "authColumns oauthConsentFields and oauthGrantFields each write the columns of a different Better Auth table over the database's own column kinds; the shared kinds are already written once, and each table's fields differ."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:ce87c0a2c34108e9b01c9d1c7d9949695105c8ad0bd12f81a0909e1c9e7bfeda",
       "review_key": "similar-code:review:v1:9b1602a403fd5b97c56c5350cf5e273ee92bd8ec719a78139a63e84f6585cfaa",
       "candidate_worthy": true,
@@ -11601,6 +12060,15 @@
       "refactor_safe": false,
       "outcome": "intentional-duplication",
       "rationale": "EmptyHeader (empty.tsx) renders `empty-header` as <div> with \"flex max-w-sm flex-col items-center\"; DialogHeader (dialog.tsx) renders `dialog-header` as <div> with \"flex flex-col gap-2 text-center\". The same Header part in two vendored components with different primitives or classes, kept as shadcn ships them."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:ced7edcc60ae1f9df3d98d52fa2d2ce0daf009e713f28eaca1b4091f356d52f9",
+      "review_key": "similar-code:review:v1:74a1008374b1f05917d4670c81282390a7d83fc2efc81da92604c671b6a7b4e1",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "authColumns oauthClientResourceFields and teamFields each write the columns of a different Better Auth table over the database's own column kinds; the shared kinds are already written once, and each table's fields differ."
     },
     {
       "candidate_id": "similar-code:candidate:v1:cf0c700912a12ea02c9d3828226d14638f99ee0685d7bec51fc66d360dd5caed",
@@ -11801,6 +12269,15 @@
       "rationale": "ScrollArea (scroll-area.tsx) renders `scroll-area` as <ScrollAreaPrimitive.Root> with \"size-full rounded-[inherit] transition-[color,box-shadow] outline-none\"; ScrollBar (scroll-area.tsx) renders `scroll-area-scrollbar` as <ScrollAreaPrimitive.ScrollAreaScrollbar> with \"flex touch-none p-px transition-colors\". Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:d2caa66c6742be0c3f5e7442bf14c8c50177d924977f8abb7334b338441ec871",
+      "review_key": "similar-code:review:v1:d15439960ffa5605c2cee634f6bc4348621d15caf78e82fcba79a2f8a9b30ad0",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "authColumns oauthGrantFields and teamFields each write the columns of a different Better Auth table over the database's own column kinds; the shared kinds are already written once, and each table's fields differ."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:d2d20c536e312028c78cfde9bc9e6b5cbf7974c239a52ceae939a2c3492161e4",
       "review_key": "similar-code:review:v1:d7cf709e60bd81f3c3fa1af99a82127ad24469ee74548019b9b0830c73c00efd",
       "candidate_worthy": true,
@@ -11954,6 +12431,15 @@
       "rationale": "RadioGroupItem (vendored radio-group.tsx) wraps Radix RadioGroup.Item with an indicator icon; RadioItem (vendored data-grid-paste-dialog.tsx) is a native input type=radio drawn with a ::before dot for the paste dialog."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:d51a918e754914fcc08b4a7f0bc90091c7285209ae87674d720b6c7bb6890ca2",
+      "review_key": "similar-code:review:v1:8ff8fd56f82b1defe0fc60fa21e718f9485feef8d53deb450495514a00f85115",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "authColumns accountFields and oauthResourceFields each write the columns of a different Better Auth table over the database's own column kinds; the shared kinds are already written once, and each table's fields differ."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:d56a41d22ceaf5438308655da23ee31c64d1a12f2ffe38976ce1a0aa3dc67108",
       "review_key": "similar-code:review:v1:ec5e6cd42e5c298c1e4f98985a2f8e6438e87c63bc2b00494f34f8b910eecf46",
       "candidate_worthy": false,
@@ -12015,6 +12501,15 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "lawRows builds a LawRow per law command from a laws command, and lawRowsOf finds the 'laws' subcommand in the root and delegates to lawRows; the second is a lookup wrapper over the first, not a copy."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:d66bcd532aa4c2479f94706285ce1b7105b36e6eccb67fd5cb9d0ee7aa7d701d",
+      "review_key": "similar-code:review:v1:112843a1acb3a77d26af5bca5e3a14c4ec98c10858db622d3df2a8a60c2be572",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "authColumns oauthClientResourceFields and teamMemberFields each write the columns of a different Better Auth table over the database's own column kinds; the shared kinds are already written once, and each table's fields differ."
     },
     {
       "candidate_id": "similar-code:candidate:v1:d68d43a4f87753fa19d16eaed51d2327812f5eff9e42c652fff95112ba178a39",
@@ -12267,6 +12762,15 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "Review.story.test written makes the ItemsWritten event; markWritten makes the MarkItemsWritten command. Event vs command for one plan."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:dab6d1efc7c764843d932e90146835cc2b4f8e1107852eb60140fcdc0ea4dfbc",
+      "review_key": "similar-code:review:v1:45abb1dd08896b8c32ddf793c19d462d6b5a9b5e7d7d10af20a6f075f77bbfbf",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "intentional-duplication",
+      "rationale": "review Act.rules partsOf groups a press's written rows by patch in first-written order; reviewModelFold partsOf (the test oracle) computes the same grouping with its own fold. The oracle must not share the rule it checks."
     },
     {
       "candidate_id": "similar-code:candidate:v1:dad93e09414e3c6aa7734be35c558c98095a7d690e10b5b0ab59783e46e681cd",
@@ -12872,6 +13376,15 @@
       "rationale": "Bubble (bubble.tsx) renders `bubble` as <div>; BubbleReactions (bubble.tsx) renders `bubble-reactions` as <div>. Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:e3a0b002e0fb005bc8c9027fa84cbafab7bbcbe081ea853e9107a74fade72b86",
+      "review_key": "similar-code:review:v1:14a6255260c55e3b06aa68d6cf00142a7a39026e82df7460d4823fc7b64e429e",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "authColumns invitationFields and sessionFields each write the columns of a different Better Auth table over the database's own column kinds; the shared kinds are already written once, and each table's fields differ."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:e3f57f1043862d777a066fcdbaef959e0e4a59cf4cfdc9726874c702d9df35c9",
       "review_key": "similar-code:review:v1:59cf2913152fb0a064c76b94d477f6a7024ac7aebc6d3e43ed4d4faea367bbc5",
       "candidate_worthy": true,
@@ -12908,6 +13421,15 @@
       "rationale": "shapesCode chainCalls collects every call along a member/call chain, while idiomsCode memberCallees returns at most the one non-computed member callee of a call."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:e48658f75e426452dad88743083538053d813ffd33345ee222437010820633a9",
+      "review_key": "similar-code:review:v1:c70e9812276ac2ecc7ea35994bdd852bf09903660b58a728ef80e4c6f7d9ea12",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "app.ts inMemoryAppLimited builds the whole app's routes with a chosen address limit, docs, network and settings; inMemoryHandlers builds only the guarded handlers. Two test layers of different reach over the same in-memory services."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:e495923b9a6b90a6180b97a716171c0c098ae044fdb803a60805e4de6aaa3f5d",
       "review_key": "similar-code:review:v1:f1b19e8a9d91b25116e984c7d0ebde2e3d2555d757749af1864fa36a8d912936",
       "candidate_worthy": true,
@@ -12933,6 +13455,15 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "shapesCode plainHelpersNotDual reads top-level declared helpers; staticsNotDual reads static methods of top-level classes. Two declaration forms of the same dual law."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:e562e31c3d30630f05929400a88b6c99f4d1a3a47aa9adea15d2a1b6751132e1",
+      "review_key": "similar-code:review:v1:a81ea1ee2a90248083a5b36f1f180742d204b988e549dbb04a7387cf9a5bef22",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "authColumns oauthConsentFields and sessionFields each write the columns of a different Better Auth table over the database's own column kinds; the shared kinds are already written once, and each table's fields differ."
     },
     {
       "candidate_id": "similar-code:candidate:v1:e56edc5115909f05de2178e5db56d83e47db22b4e4e3c33dc1126160cd8ace12",
@@ -13052,6 +13583,15 @@
       "rationale": "GridRow usePrimaryAnswer picks the grid row's primary answer; ReviewQueue RowCard draws a whole row card in the queue layout."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:e6c87af425698227dcce9677874bf480ad91ed615c6d30f7c7930cd9c14c125d",
+      "review_key": "similar-code:review:v1:cce98fabd2a26837ea68bd0d4d66b366938c2186d73ba50f20c187a0a81854c0",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "authColumns organizationRoleFields and oauthResourceFields each write the columns of a different Better Auth table over the database's own column kinds; the shared kinds are already written once, and each table's fields differ."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:e6d3dfaf8c2b11b8aec525c28e3b6c50ab99df2f883297e669f8ba2de0ff9f7e",
       "review_key": "similar-code:review:v1:bc9ba14cf81cd0f586a7ee74be9c74f1855c11cbb1d7832afa31b69525d0d86d",
       "candidate_worthy": true,
@@ -13077,6 +13617,15 @@
       "refactor_safe": false,
       "outcome": "intentional-duplication",
       "rationale": "CardDescription (card.tsx) renders `card-description` as <div> with \"text-sm text-muted-foreground\"; PopoverDescription (popover.tsx) renders `popover-description` as <p>. The same Description part in two vendored components with different primitives or classes, kept as shadcn ships them."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:e74f17f1e060f4dac64e01aa9e7952d9886b796fa9f0082e2de51b9f6f220d8e",
+      "review_key": "similar-code:review:v1:438ed51fa914c8365d0ba28aab831993791ccc18dafd574b69745e4b08910b89",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "defaultsCode climbOptional decides one step up from a node and calls argumentStep for the argument case; argumentStep decides the call-argument case alone. A caller and its helper."
     },
     {
       "candidate_id": "similar-code:candidate:v1:e7a5b46d421e88525ec1cceeeffd0432c6d8b7e91f34adf525304b147d9994f0",
@@ -13196,6 +13745,15 @@
       "rationale": "CardTitle (card.tsx) renders `card-title` as <div> with \"leading-none font-semibold\"; CardAction (card.tsx) renders `card-action` as <div> with \"col-start-2 row-span-2 row-start-1 self-start\". Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:e9ac6f4f41681f0d3492b3a0e5f47122cb360e989d3e3d3bc63a07fb7dc85c28",
+      "review_key": "similar-code:review:v1:81890c63d7d061315412dbe9a556af2cf9bcdb1d57ea95eac40e3aa6265953b1",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "literalCaseCode callMembers reads the members a schema or Data call declares; taggedEnumMembers reads the cases of a Data.TaggedEnum type. Sibling readers of two syntaxes, split out of one function."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:ea26c9cb4963220aa9a75baab79b24d20f283c1f73511f03be10a7b059a53b02",
       "review_key": "similar-code:review:v1:9d7b7ce50de32f3cacb6a70e7c6bd45df38a42cdba2a3715ab1885cc8f88b735",
       "candidate_worthy": true,
@@ -13257,6 +13815,15 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "optionalDefectMessage is an optional NonEmptyString as Option; pinValue in Ci.schema is an optional union of text or finite number with a description naming the pin's key."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:eab22fef73901fb799fc042b0d12f7b185f8669b05f35ab537aebb84c74a7003",
+      "review_key": "similar-code:review:v1:9f3c8b076b56c4c701e6a46720ebf6e43de4e8eeb2982ede8926f77033a2b3ca",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "authColumns accountFields and organizationRoleFields each write the columns of a different Better Auth table over the database's own column kinds; the shared kinds are already written once, and each table's fields differ."
     },
     {
       "candidate_id": "similar-code:candidate:v1:eb2a806f77590e02c9560c06604f19d04008490b29e0d92833c9b53462642632",
@@ -13385,6 +13952,15 @@
       "rationale": "Review.story.test decided makes a RowDecided event; Group.story.test groupDecided makes a GroupDecided event from groupDecidedStart. Different events."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:ed9be3e88ad55fd79afd5184dc928197c71f4211623e864a3e141f6a8b941786",
+      "review_key": "similar-code:review:v1:7a08ad074587c0b59cd0d7b078f357ec3dd72219d1d4143e620184d8cee77be6",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Boundaries moduleDeclarations collects every TSModuleDeclaration under a node; reportingFix ambientStarts collects the starts of the nodes inside declared ambient modules. Different results from different walks."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:edb330c2d2dc6d6701716f450b7c366da1e2187c291706e4a7aa46159c992412",
       "review_key": "similar-code:review:v1:7729978ad2451ed2f1631eb316cd703def9d440a74c32257b1739bfafc3025ac",
       "candidate_worthy": true,
@@ -13464,6 +14040,15 @@
       "refactor_safe": false,
       "outcome": "intentional-duplication",
       "rationale": "CardContent (card.tsx) renders `card-content` as <div> with \"px-6\"; ItemContent (item.tsx) renders `item-content` as <div> with \"flex flex-1 flex-col gap-1\". The same Content part in two vendored components with different primitives or classes, kept as shadcn ships them."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:ee9cef407d171b2015984def0768f6b65d8c9bff227bfb47ae53e925c2175d34",
+      "review_key": "similar-code:review:v1:237fba5b7ff5084aeb4ca661f1a02b2ecafaa5a56b107f290076267bb5c04653",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "TemporalIdioms numericLiteral reads a typed oxc expression, admits bigints and any depth of signs; defaultsCode signedNumber reads one signed number literal on the laws' ESTree nodes. Different trees and admitted values."
     },
     {
       "candidate_id": "similar-code:candidate:v1:eec01aa195e15e3257c9ba9bc6b56622c57c6387f33baf3184d291e65b04e089",
@@ -13682,6 +14267,24 @@
       "rationale": "Unions againstLedger keeps all findings with a Standing line prepended when the file grew, while ModuleFolders againstLedger counts one optional finding and always replaces it with the Standing line."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:f2463af884a065431367b397119e991ff3ede301cb90aec4a0c05af45252f09a",
+      "review_key": "similar-code:review:v1:5f4975064e3428b90573b31f6c17432cb11e438a859151a2af528220eaf1f675",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "defaultsCode emptyLiteral counts any number, the empty string and null as an empty fallback; idiomsCode isEmptyText asks only whether a bare literal is the empty string. Different sets of values."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:f2565dc1e6a8b327e4ba2f1af2db1d6869ac8de15890df0af976eef1d9bcd157",
+      "review_key": "similar-code:review:v1:ac7344c1ce1070a56bc65dd92d8886474dff9004278c5f769e8bcc3b32d75066",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "tryCode memberProperty reads a member expression's property, computed or named; literalCaseCode keyOf reads a property key, refusing a computed one, with where it starts. Different nodes and rules for computed names."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:f26403b8745d51ea9993eee7db0b8d6b749abbf64b400351a35617a55ce90393",
       "review_key": "similar-code:review:v1:ca1ac5d5321c5f369cd0f812b126edaf15d0dce092a48cfbc43f520ef92ba687",
       "candidate_worthy": true,
@@ -13763,6 +14366,15 @@
       "rationale": "CellReading compared writes a value in curly quotes and says 'empty' for an empty one; said writes straight quotes and has no empty case."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:f2f1a7d6118cfcd3ac926ed2ec7261f57d8ac06a4b4b08b6b9e00bd8e446604b",
+      "review_key": "similar-code:review:v1:3a9141d0130cfe979f8327d6541314641479022dd36ecceb852992c9b03eec86",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "authColumns sessionFields and oauthResourceFields each write the columns of a different Better Auth table over the database's own column kinds; the shared kinds are already written once, and each table's fields differ."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:f319b9163a4417243ccaa109babbe99feda06842ff0642da2ae6cedd05127281",
       "review_key": "similar-code:review:v1:0c94a4048d3b18fd21e6e8ee644103c38dcbd5c491cc0ac8d33eeffb4abefef7",
       "candidate_worthy": true,
@@ -13806,6 +14418,15 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "Review.story.test undo makes an UndoRowStep with opening, next and below from its undoStart; Group.story.test undo pins opening 0, next noLevel and below empty. Each story's own defaults."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:f3fa2d71480b6aa05523a289b83a9de0faf7ebc600b132835fc970980ed199ff",
+      "review_key": "similar-code:review:v1:6d785df362e565de641fcf984ee53baf36b62f900b629249c784bc53e113bae2",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "authColumns accountFields and teamFields each write the columns of a different Better Auth table over the database's own column kinds; the shared kinds are already written once, and each table's fields differ."
     },
     {
       "candidate_id": "similar-code:candidate:v1:f405e5ad02c245473ee98e5ab01f946b3e18a1e2b4d5a5596d3da0ffa942e1b1",
@@ -14067,6 +14688,15 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "packetPaths collects one goal's files, cited frozen logs and deciding decisions, while productCitations finds root decisions that cite goal folders; different inputs (one goal vs whole graph) and outputs."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:f91d435330372cda97919b6152e09a928872903252d9fed900e5074a8d4883ac",
+      "review_key": "similar-code:review:v1:df072159b1797a35b4b5342abcc781dc5476be13895b3f06c92463b75b8d3c17",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Two Better Auth tables of authColumns.ts: teamFields declares team's name, memberCount and a required createdAt; organizationRoleFields declares organizationRole's role, permission and base, with createdAt given by the caller so each database writes its own default. Only id, organizationId and updatedAt are shared, and those are already the shared column kinds."
     },
     {
       "candidate_id": "similar-code:candidate:v1:f96d3acf3beeebf3d8c3d898ab94926e4cfd695f237fc3f30355e5224a2195e0",
@@ -14418,15 +15048,6 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "DataTableFacetedFilter is the toolbar's faceted filter; SelectFilterValue is a filter row's value picker. Different controls."
-    },
-    {
-      "candidate_id": "similar-code:candidate:v1:f91d435330372cda97919b6152e09a928872903252d9fed900e5074a8d4883ac",
-      "review_key": "similar-code:review:v1:df072159b1797a35b4b5342abcc781dc5476be13895b3f06c92463b75b8d3c17",
-      "candidate_worthy": true,
-      "behaviorally_equivalent": false,
-      "refactor_safe": false,
-      "outcome": "related-but-distinct",
-      "rationale": "Two Better Auth tables of authColumns.ts: teamFields declares team's name, memberCount and a required createdAt; organizationRoleFields declares organizationRole's role, permission and base, with createdAt given by the caller so each database writes its own default. Only id, organizationId and updatedAt are shared, and those are already the shared column kinds."
     }
   ]
 }
