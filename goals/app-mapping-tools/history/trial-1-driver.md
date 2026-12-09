@@ -1,7 +1,7 @@
 ---
 type: History
 title: Trial 1, the driver
-description: Both drivers acted inside the browser map capture opened and recorded all ten states from Claude Code; the Codex half did not run (usage limit until December 12), so the brief's rule has no winner yet and the trial stays open.
+description: Both drivers acted inside the browser map capture opened and recorded all ten states from Claude Code; the Codex runs were dropped on December 8, and the Playwright CLI is the driver by the brief's rule.
 ---
 
 # Trial 1, the driver
@@ -12,7 +12,12 @@ Open, December 5. From Claude Code, the Playwright CLI 0.1.25 and agent-browser 
 `map capture` opened, walked the same ten states at 1440×1000 and left the capture complete, with no refusal and the
 session intact. The Playwright CLI did it in 8 tool calls, agent-browser in 13. The Codex runs did not happen: Codex
 answered "You've hit your usage limit … try again at Dec 12th, 2026 12:22 AM" before its first step. The brief's rule
-weighs each driver from both harnesses, so it gives no winner yet and PLAN row 10 stays open.
+weighs each driver from both harnesses, so it gave no winner on December 5.
+
+Decided, December 8. Benjamin [dropped the Codex runs](../../../explorations/app-mapping-tools/decisions/2026-12-08-trial-1-drops-its-codex-runs.md).
+On the Claude Code runs both drivers record all ten states with the guard's log and the capture complete, and the
+Playwright CLI does it in fewer tool calls (8 against 13), so it is the driver. agent-browser is not installed (the
+brief's "A second driver").
 
 ## How a driver reaches the guarded browser
 
@@ -151,8 +156,8 @@ receipts stay in the workstation's external data folder.
    against 13).
 4. Tie-break, filming in the same browser: not reached.
 
-The rule is stated over both harnesses, and the Codex half is missing. On Claude Code alone the Playwright CLI leads.
-No winner is recorded until the Codex runs; PLAN row 10 stays open.
+The rule is stated over both harnesses. Benjamin dropped the Codex half on December 8, so the rule is read on Claude
+Code alone, where the Playwright CLI leads: it is the driver.
 
 ## Evidence
 
@@ -177,7 +182,7 @@ Under `~/data-home/app-map/trials/trial-1/`, outside every repository. SHA-256:
 
 ## Not checked
 
-- The Codex runs, both drivers.
+- The Codex runs, both drivers: dropped on December 8.
 - Filming (video) in the same browser, since the tie-break was not reached.
-- Whether either driver asks for a `.map` file on its own: trial 6.
+- Whether either driver asks for a `.map` file on its own: neither did in [trial 6](trial-6-source-maps.md).
 - Repeat runs: each row is one run, so the tool-call gap of 8 against 13 is one sample each.
