@@ -30,6 +30,8 @@ import { Repo } from "../src/Repo.service.ts"
 import { AlchemyRegistry } from "../src/commands/Alchemy/AlchemyRegistry.service.ts"
 import { Deflate } from "../src/commands/Alchemy/Deflate.service.ts"
 import { RefusingProxy } from "../src/commands/Alchemy/RefusingProxy.service.ts"
+import { CacheWorker } from "../src/commands/Cache/CacheWorker.service.ts"
+import { TurboCache } from "../src/commands/Cache/TurboCache.service.ts"
 import { CheckRecorder } from "../src/commands/Check/CheckRecorder.service.ts"
 import { HostBudget } from "../src/commands/Check/HostBudget.service.ts"
 import { ProcessMeter } from "../src/commands/Check/ProcessMeter.service.ts"
@@ -73,7 +75,10 @@ const services = Layer.mergeAll(
   // What `guard` signals its run through.
   ProcessSignals.layer,
   // What `leftovers` reads the host through, over its own process table.
-  LeftoverHost.layer.pipe(Layer.provide(ProcessTable.layer))
+  LeftoverHost.layer.pipe(Layer.provide(ProcessTable.layer)),
+  // What a turbo run's cache plan reads, and the cache Worker `cache` asks: none is asked for help.
+  TurboCache.layer,
+  CacheWorker.layer.pipe(Layer.provide(FetchHttpClient.layer))
 ).pipe(
   Layer.provideMerge(Repo.layer()),
   Layer.provideMerge(NodeServices.layer),
@@ -84,6 +89,7 @@ const services = Layer.mergeAll(
 const mounted = [
   "agents",
   "app",
+  "cache",
   "changes",
   "check",
   "ci",
@@ -150,6 +156,7 @@ layer(services)("beep, the root command", (it) => {
       void,
       never,
       | AlchemyRegistry
+      | CacheWorker
       | CheckRecorder
       | ChildProcessSpawner.ChildProcessSpawner
       | Deflate
@@ -173,6 +180,7 @@ layer(services)("beep, the root command", (it) => {
       | Stdio.Stdio
       | Terminal.Terminal
       | Vitest
+      | TurboCache
       | Workstation
     > {
       const { out, err } = yield* printedBy(["--help"])
@@ -188,6 +196,7 @@ layer(services)("beep, the root command", (it) => {
       void,
       never,
       | AlchemyRegistry
+      | CacheWorker
       | CheckRecorder
       | ChildProcessSpawner.ChildProcessSpawner
       | Deflate
@@ -211,6 +220,7 @@ layer(services)("beep, the root command", (it) => {
       | Stdio.Stdio
       | Terminal.Terminal
       | Vitest
+      | TurboCache
       | Workstation
     > {
       const { err } = yield* printedBy(["laws", "--nope"])
