@@ -38,20 +38,23 @@ export function ToolButton({
   ...rest
 }: ToolButtonProps) {
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button
-          variant={variant}
-          size={narrow ? "icon-touch" : "icon-sm"}
-          aria-label={label}
-          aria-disabled={disabled === true ? true : undefined}
-          onClick={(event) => {
-            if (disabled !== true) onClick?.(event)
-          }}
-          {...rest}
-        >
-          {children}
-        </Button>
+    // A tip that repeats the button's name names it; one that says more describes it.
+    <Tooltip type={tip === label ? "label" : "description"}>
+      <TooltipTrigger
+        render={
+          <Button
+            variant={variant}
+            size={narrow ? "icon-touch" : "icon-sm"}
+            aria-label={label}
+            aria-disabled={disabled === true ? true : undefined}
+            onClick={(event) => {
+              if (disabled !== true) onClick?.(event)
+            }}
+            {...rest}
+          />
+        }
+      >
+        {children}
       </TooltipTrigger>
       <TooltipContent>{tip}</TooltipContent>
     </Tooltip>

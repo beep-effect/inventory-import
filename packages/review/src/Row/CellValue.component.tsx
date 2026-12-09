@@ -89,15 +89,13 @@ export function CellValue(props: CellValueProps) {
       const alone = spacesOnly && mark.to.length > longValue
       if (isCellMarkProposed(mark) && ((Str.isEmpty(mark.from) && props.stated === true) || alone)) {
         return (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <ins className="inline-flex max-w-full min-w-0 no-underline">
-                <span className="sr-only">{`${say(alone ? c.SpacesProposed.make({}) : c.EmptyProposed.make({}))} `}</span>
-                <ProposedValueChip>
-                  {mark.to}
-                  <FixMark by={mark.by} />
-                </ProposedValueChip>
-              </ins>
+          <Tooltip type="description">
+            <TooltipTrigger render={<ins className="inline-flex max-w-full min-w-0 no-underline" />}>
+              <span className="sr-only">{`${say(alone ? c.SpacesProposed.make({}) : c.EmptyProposed.make({}))} `}</span>
+              <ProposedValueChip>
+                {mark.to}
+                <FixMark by={mark.by} />
+              </ProposedValueChip>
             </TooltipTrigger>
             <TooltipContent>
               {alone ? say(c.SpacesTrimmed.make({ value: spellingOf(mark.from) })) : say(c.WasEmpty.make({}))}
