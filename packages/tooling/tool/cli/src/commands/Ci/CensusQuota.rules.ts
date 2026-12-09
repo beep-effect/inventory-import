@@ -133,7 +133,7 @@ export const listingRefusal = (asked: {
   const most = O.isSome(asked.budget) ? "its budget" : "half of what remains"
   return need > allowed
     ? O.some(
-        `Listing the window's ${groupedCount(asked.runs)} completed runs needs ${groupedCount(need)} calls to GitHub (one to count them, one for each hundred listed), and ${quotaText(asked.quota)}; the census makes at most ${most} (${groupedCount(allowed)}). No run was listed. Run it again after ${instantText(asked.quota.resetsAt)}, or give a shorter asked with --since and --until.`
+        `Listing the window's ${groupedCount(asked.runs)} completed runs needs ${groupedCount(need)} calls to GitHub (one to count them, one for each hundred listed), and ${quotaText(asked.quota)}; the census makes at most ${most} (${groupedCount(allowed)}). No run was listed. Run it again after ${instantText(asked.quota.resetsAt)}, or give a shorter window with --since and --until.`
       )
     : O.none()
 }

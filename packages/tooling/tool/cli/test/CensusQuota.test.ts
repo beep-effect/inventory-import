@@ -116,10 +116,13 @@ describe("what a census says about its calls", () => {
   })
 
   it("refuses a listing that would take more than the budget, and counts a window with no runs as two calls", () => {
-    expect(O.isSome(listingRefusal({ runs: 4285, quota: quotaOf(4000), budget: O.some(43) }))).toBe(true)
-    assertNone(listingRefusal({ runs: 4285, quota: quotaOf(4000), budget: O.some(44) }))
-    assertNone(listingRefusal({ runs: 0, quota: quotaOf(4), budget: O.none() }))
-    expect(O.isSome(listingRefusal({ runs: 0, quota: quotaOf(3), budget: O.none() }))).toBe(true)
+    const said = O.match({ onNone: () => "listed", onSome: () => "refused" })
+    expect([
+      said(listingRefusal({ runs: 4285, quota: quotaOf(4000), budget: O.some(43) })),
+      said(listingRefusal({ runs: 4285, quota: quotaOf(4000), budget: O.some(44) })),
+      said(listingRefusal({ runs: 0, quota: quotaOf(4), budget: O.none() })),
+      said(listingRefusal({ runs: 0, quota: quotaOf(3), budget: O.none() }))
+    ]).toEqual(["refused", "listed", "listed", "refused"])
   })
 
   it("ends with the calls made, the runs read from the cache and the quota left", () => {
