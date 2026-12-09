@@ -16,6 +16,7 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import { UnknownValue } from "@beep/schema/Wire"
 
@@ -234,7 +235,9 @@ export const vendorsDraft = (text: string): ReadonlyArray<VendorDraft> => {
     3
   )
   const preferred = A.findFirstIndex(vendors, (vendor) => vendor.preferred)
-  return A.map(vendors, (vendor, index) => VendorDraft.make({ ...vendor, preferred: O.contains(preferred, index) }))
+  return A.map(vendors, (vendor, index) =>
+    VendorDraft.make(Struct.assign(vendor, { preferred: O.contains(preferred, index) }))
+  )
 }
 
 /**

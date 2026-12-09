@@ -104,7 +104,8 @@ const fixture = () => {
           deliver: (message) =>
             Effect.sync(() => {
               code = Redacted.value(message.code)
-            })
+            }),
+          deliverInvitation: () => Effect.void
         })
       })
     })

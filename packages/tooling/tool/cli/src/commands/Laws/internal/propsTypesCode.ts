@@ -43,8 +43,8 @@ import { LawRead } from "./budget.ts"
 import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
 import { child, nameOf, nodes, readProgram } from "./tryCode.ts"
-import type { UiComponent } from "./uiComponentsCode.ts"
-import { PropsType, uiComponentsOf } from "./uiComponentsCode.ts"
+import type { UiComponent, UiComponentWithProps } from "./uiComponentsCode.ts"
+import { PropsType, uiComponentsWithPropsOf } from "./uiComponentsCode.ts"
 
 /**
  * What is wrong with an exported component's props type
@@ -193,6 +193,56 @@ export const faultOf = ({
 }
 
 /**
+ * One exported component whose props type breaks the rule: the place, and what the finder read of the component in
+ * the tree (`UiComponentWithProps`), which a fix rewrites from.
+ *
+ * @category models
+ */
+export interface PropsTypesFound {
+  readonly at: PropsTypesAt
+  readonly read: UiComponentWithProps
+}
+
+/**
+ * Every exported component of a parsed module whose props type breaks the rule, in the order they are declared: the
+ * one reading the law's run and its fix share.
+ *
+ * **Example** (Reading the place and the type node of inline props)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+ * import * as O from "effect/Option"
+ * import { propsTypesIn } from "./propsTypesCode.ts"
+ * import { parsedAs } from "./tryCode.ts"
+ *
+ * const source = "export const A = (p: { a: number }) => <b />"
+ * const program = O.getOrThrow(parsedAs({ file: "sample.tsx", source }).program)
+ * A.map(propsTypesIn({ program, source }), (found) => [found.at.component, found.at.fault]) // => [["A", "Inline"]]
+ * ```
+ *
+ * @category getters
+ */
+export const propsTypesIn = ({
+  program,
+  source
+}: {
+  readonly program: Node
+  readonly source: string
+}): ReadonlyArray<PropsTypesFound> => {
+  const declared = typesDeclaredIn(program)
+  return A.filterMap(uiComponentsWithPropsOf({ program, source }), (read) =>
+    O.match(faultOf({ component: read.component, declared }), {
+      onNone: () => Result.failVoid,
+      onSome: ({ fault, written }): Result.Result<PropsTypesFound, void> =>
+        Result.succeed({
+          at: { line: read.component.line, component: read.component.name, fault, written },
+          read
+        })
+    })
+  )
+}
+
+/**
  * Every exported component in `source` whose props type breaks the rule, or where and why the file was not read.
  *
  * **Example** (Finding an anonymous props type on a named component)
@@ -215,14 +265,6 @@ export const readPropsTypes = (input: { readonly file: string; readonly source: 
     LawRead.Stopped({ line: lineAt(stopped.at), unread: stopped.unread })
   const whole = readProgram({ file, source })
   if (Result.isFailure(whole)) return unreadAt(whole.failure)
-  const program = whole.success.program
-  const declared = typesDeclaredIn(program)
-  const found = A.filterMap(uiComponentsOf({ program, source }), (component) =>
-    O.match(faultOf({ component, declared }), {
-      onNone: () => Result.failVoid,
-      onSome: ({ fault, written }): Result.Result<PropsTypesAt, void> =>
-        Result.succeed({ line: component.line, component: component.name, fault, written })
-    })
-  )
+  const found = A.map(propsTypesIn({ program: whole.success.program, source }), (one) => one.at)
   return LawRead.Read({ found })
 }

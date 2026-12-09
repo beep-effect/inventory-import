@@ -334,7 +334,7 @@ export const checkTestsCommand = Command.make("tests", rootRunArgs, rootRunOf("t
     "Every test through the check's runner, bounded by the host's budget: fast, the proofs, the search, slow and live"
   ),
   Command.withDescription(
-    "Every test through turbo and the check's runner (`bun run test`): each package's fast tests, the models' proofs (`prove`), Verify's search (`verify`), the slow tests (`test:slow`) and the live test (`test:live`), as the root's line ran them. The runner gives turbo the host's widths (`--concurrency`, and `VITEST_MAX_WORKERS` for each task) and counts the run among the host's check runs. With the runner's `--continue`, a failing task no longer stops the rest: every task runs, and the failures are named at the end with their logs. A `TURBO_TOKEN` that is an `op://` reference is read through 1Password first, as for every runner command, and the run stops if that read fails. The fold and the mutants are `check proofs`."
+    "Every test through turbo and the check's runner (`bun run test`): each package's fast tests, the models' proofs (`prove`), Verify's search (`verify`), the slow tests (`test:slow`) and the live test (`test:live`), as the root's line ran them. The runner gives turbo the host's widths (`--concurrency`, and `VITEST_MAX_WORKERS` for each task) and counts the run among the host's check runs. With the runner's `--continue`, a failing task no longer stops the rest: every task runs, and the failures are named at the end with their logs. The run's cache is the machine's (`bun run beep cache status` says what it does and why), and a cache token that cannot be read gives a run on the local cache, never a failure. The fold and the mutants are `check proofs`."
   ),
   examples([
     { does: "Every test, bounded by the host's budget" },
@@ -352,7 +352,7 @@ export const checkLintCommand = Command.make("lint", rootRunArgs, rootRunOf("lin
     "Every package's lint and the module-cycles law through the check's runner, bounded by the host's budget"
   ),
   Command.withDescription(
-    "Every package's lint (oxlint) and the module-cycles law through turbo and the check's runner (`bun run lint`), as the root's line ran them. The runner gives turbo the host's widths and counts the run among the host's check runs. With the runner's `--continue`, a failing task no longer stops the rest: every task runs, and the failures are named at the end with their logs. A `TURBO_TOKEN` that is an `op://` reference is read through 1Password first, as for every runner command, and the run stops if that read fails."
+    "Every package's lint (oxlint) and the module-cycles law through turbo and the check's runner (`bun run lint`), as the root's line ran them. The runner gives turbo the host's widths and counts the run among the host's check runs. With the runner's `--continue`, a failing task no longer stops the rest: every task runs, and the failures are named at the end with their logs. The run's cache is the machine's (`bun run beep cache status` says what it does and why), and a cache token that cannot be read gives a run on the local cache, never a failure."
   ),
   example({ does: "Every package's lint and the cycles law, bounded by the host's budget" })
 )
@@ -367,7 +367,7 @@ export const checkBuildCommand = Command.make("build", rootRunArgs, rootRunOf("b
     "The production build of every package through the check's runner, bounded by the host's budget"
   ),
   Command.withDescription(
-    "The production build (`build` in every package) through turbo and the check's runner (`bun run build`), as the root's line ran it. The runner gives turbo the host's widths and counts the run among the host's check runs. With the runner's `--continue`, a failing build no longer stops the rest: every task runs, and the failures are named at the end with their logs. A `TURBO_TOKEN` that is an `op://` reference is read through 1Password first, as for every runner command, and the run stops if that read fails."
+    "The production build (`build` in every package) through turbo and the check's runner (`bun run build`), as the root's line ran it. The runner gives turbo the host's widths and counts the run among the host's check runs. With the runner's `--continue`, a failing build no longer stops the rest: every task runs, and the failures are named at the end with their logs. The run's cache is the machine's (`bun run beep cache status` says what it does and why), and a cache token that cannot be read gives a run on the local cache, never a failure."
   ),
   example({ does: "The production build, bounded by the host's budget" })
 )

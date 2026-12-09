@@ -89,10 +89,11 @@ import type { Member } from "@inventory/kernel/Member"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { CatalogStoresD1 } from "@inventory/model-app/CatalogHost"
 
+import worker from "../../../cloudflare.config.ts"
 import type { Api } from "../../../src/api/v1/Api.contract.ts"
 import { AddressLimit } from "../../../src/server/AddressLimit.service.ts"
 import { Handlers } from "../../../src/server/App.handlers.ts"
-import { McpItemSourceLive, makeApp, makeRoutes, servicesWith, toServe } from "../../../src/server/App.layer.ts"
+import { McpItemsFromImports, makeApp, makeRoutes, servicesWith, toServe } from "../../../src/server/App.layer.ts"
 import { ImportCommandsOverCatalog, ModelAllowanceOverUsage, Models } from "../../../src/server/Models.service.ts"
 import * as Observability from "../../../src/server/Observability.layer.ts"
 import { SameOriginLive } from "../../../src/server/SameOrigin.layer.ts"
@@ -103,9 +104,9 @@ const migrations = new URL("../../../migrations/", import.meta.url)
 // The two test organizations and their people: a seed, not a migration, so a production database starts empty.
 const organizations = new URL("../../../seeds/organizations.sql", import.meta.url)
 
-/** Settings as the tests see them: no AI key, the model id wrangler.jsonc sets, a sign-in secret, and quiet logs. */
+/** Settings as the tests see them: no AI key, the model id cloudflare.config.ts sets, a sign-in secret, and quiet logs. */
 export const testSettings = {
-  AI_MODEL: "anthropic/claude-haiku-5.5",
+  AI_MODEL: worker.worker.env.AI_MODEL.value,
   LOG_LEVEL: "Warn",
   BETTER_AUTH_SECRET: "a-test-secret-that-is-at-least-32-characters"
 } as const
@@ -284,6 +285,7 @@ const InMemoryStores = Layer.mergeAll(
  */
 const InMemoryStorage = Layer.mergeAll(
   InMemoryStores,
+  McpItemsFromImports.pipe(Layer.provide(InMemoryStores)),
   ImportCommandsOverCatalog.pipe(Layer.provide(Layer.merge(InMemoryStores, CatalogTwins))),
   AnswererOpenRouter,
   ModelAllowanceViaUsage
@@ -316,7 +318,6 @@ export const inMemoryAppLimited = <E, R>({
   const models = InMemoryModels.pipe(Layer.provide(access))
   return makeRoutes({ development: false, docs, identity: HeaderIdentity, limit }).pipe(
     Layer.provide(http),
-    Layer.provide(McpItemSourceLive.pipe(Layer.provide(InMemoryStores))),
     Layer.provide(InMemoryStorage.pipe(Layer.provide(Layer.mergeAll(access, ai, models)))),
     Layer.provide(models),
     Layer.provide(access),

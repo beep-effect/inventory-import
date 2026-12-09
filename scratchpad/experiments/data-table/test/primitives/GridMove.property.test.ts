@@ -10,6 +10,7 @@ import { dual, pipe } from "effect/Function"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import { $I } from "../../internal/identity.ts"
@@ -125,15 +126,16 @@ describe("a key press over any grid", () => {
           true
         )
       // The stop over a table that lost lines and columns since it was taken.
-      const fewer: GridOutline = GridOutline.make({
-        ...outline,
-        lines: [
-          A.get(outline.lines, 0).pipe(O.getOrThrow),
-          ...A.filter(pipe(outline.lines, A.drop(1), A.dropRight(1)), (_, index) => index % 2 === 0),
-          A.last(outline.lines).pipe(O.getOrThrow)
-        ],
-        columns: [A.last(outline.columns).pipe(O.getOrThrow)]
-      })
+      const fewer: GridOutline = GridOutline.make(
+        Struct.assign(outline, {
+          lines: [
+            A.get(outline.lines, 0).pipe(O.getOrThrow),
+            ...A.filter(pipe(outline.lines, A.drop(1), A.dropRight(1)), (_, index) => index % 2 === 0),
+            A.last(outline.lines).pipe(O.getOrThrow)
+          ],
+          columns: [A.last(outline.columns).pipe(O.getOrThrow)]
+        } as const)
+      )
       expect(exists(fewer, settle(fewer, O.some(at.focus)).cell)).toBe(true)
     },
     { arbitrary: { runs: 150 } }
@@ -144,7 +146,7 @@ describe("a key press over any grid", () => {
     [Shape],
     ([shape]) => {
       const outline = outlineOf(Shape.make(shape))
-      const at = GridAt.make({ ...atOf(outline, Shape.make(shape)), handle: false })
+      const at = GridAt.make(Struct.assign(atOf(outline, Shape.make(shape)), { handle: false }))
       const back: {
         (backward: "Up" | "Left"): (forward: "Down" | "Right") => void
         (forward: "Down" | "Right", backward: "Up" | "Left"): void
@@ -172,7 +174,7 @@ describe("a key press over any grid", () => {
     [Shape],
     ([shape]) => {
       const outline = outlineOf(Shape.make(shape))
-      const at = GridAt.make({ ...atOf(outline, Shape.make(shape)), handle: false })
+      const at = GridAt.make(Struct.assign(atOf(outline, Shape.make(shape)), { handle: false }))
       const first = A.findFirstIndex(outline.lines, isBody)
       const last = A.findLastIndex(outline.lines, isBody)
       A.forEach(["PageUp", "PageDown"] as const, (key) => {

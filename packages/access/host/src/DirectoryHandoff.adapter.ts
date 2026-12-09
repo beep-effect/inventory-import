@@ -289,8 +289,86 @@ const memberAlreadyRemoved = Effect.fn("Access.memberAlreadyRemoved")(function* 
   )
   if (P.isNull(member)) return yield* Effect.fail(notBound())
   if (P.isNull(member.removedAt) && member.userId === row.userId) return false
-  if (!row.active && !P.isNull(member.removedAt) && P.isNull(member.userId)) return true
+  // The row is the retained tombstone. Deactivation skips a second removal; reactivation links it again.
+  if (!P.isNull(member.removedAt) && P.isNull(member.userId)) return true
   return yield* Effect.fail(notBound())
+})
+
+/**
+ * Link the retained membership back to its account. The role column stays as it was when the directory removed them.
+ *
+ * @category programs
+ */
+const relinkRemoved = Effect.fn("Access.relinkRemoved")(function* (
+  row: Link
+): Effect.fn.Return<void, APIError, D1Binding> {
+  const source = yield* D1Binding
+  const written = yield* Effect.tryPromise({
+    try: () =>
+      source
+        .prepare(
+          `UPDATE member SET userId=?, removedAt=NULL
+          WHERE organizationId=? AND id=? AND userId IS NULL AND removedAt IS NOT NULL`
+        )
+        .bind(row.userId, row.organizationId, row.memberId)
+        .run(),
+    catch: () => notBound()
+  })
+  if (written.meta.changes !== 1) return yield* Effect.fail(notBound())
+})
+
+/** The directory connection, as a current member of the organization the intent names. */
+const directoryActor = Effect.fn("Access.directoryActor")(function* (
+  row: Link
+): Effect.fn.Return<Member, APIError | StorageUnavailable, MemberDirectory> {
+  const directory = yield* MemberDirectory
+  return yield* directory
+    .stillIn({
+      id: MemberId.make(row.actorId),
+      organizationId: OrganizationId.make(row.organizationId)
+    })
+    .pipe(
+      Effect.flatMap(Effect.fromOption),
+      Effect.catchTag("NoSuchElementError", () => Effect.fail(notBound()))
+    )
+})
+
+/** End the membership when the directory has deactivated or deleted the person. */
+const closeMembership = Effect.fn("Access.closeMembership")(function* (input: {
+  readonly row: Link
+  readonly actor: Member
+  readonly removed: boolean
+}): Effect.fn.Return<
+  void,
+  APIError | StorageUnavailable | Forbidden | PersonNotFound | LastAdmin,
+  PeopleStore | SecureRandom.SecureRandom
+> {
+  if (input.removed) return
+  const member = MemberId.make(input.row.memberId)
+  yield* accessHandlers.removePerson(member).pipe(Effect.provideService(CurrentActor, input.actor))
+})
+
+/**
+ * A directory that marks the person active again links the same membership. The viewer grant, when the directory
+ * still asserts it, is the ordinary role change. No grant leaves the stored role and withholds access until one arrives.
+ */
+const openMembership = Effect.fn("Access.openMembership")(function* (input: {
+  readonly row: Link
+  readonly actor: Member
+  readonly removed: boolean
+}): Effect.fn.Return<
+  void,
+  APIError | StorageUnavailable | Forbidden | PersonNotFound | LastAdmin,
+  D1Binding | PeopleStore | SecureRandom.SecureRandom
+> {
+  if (input.removed) yield* relinkRemoved(input.row)
+  const desiredRole = O.fromNullOr(input.row.desiredRole)
+  if (O.isNone(desiredRole)) return
+  if (desiredRole.value !== "viewer") return yield* Effect.fail(notBound())
+  const member = MemberId.make(input.row.memberId)
+  yield* accessHandlers
+    .changeRole({ member, command: ChangeRole.make({ role: "viewer" }) })
+    .pipe(Effect.provideService(CurrentActor, input.actor))
 })
 
 /**
@@ -306,7 +384,6 @@ export const applyDirectoryIntent = Effect.fn("Access.applyDirectoryIntent")(fun
   APIError | StorageUnavailable | Forbidden | PersonNotFound | LastAdmin,
   D1Binding | MemberDirectory | PeopleStore | SecureRandom.SecureRandom | Scope.Scope
 > {
-  const directory = yield* MemberDirectory
   const client = yield* Effect.acquireRelease(
     Effect.promise(() => input.pool.connect()),
     (connection) => Effect.sync(() => connection.release())
@@ -316,7 +393,7 @@ export const applyDirectoryIntent = Effect.fn("Access.applyDirectoryIntent")(fun
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       APIError | StorageUnavailable | Forbidden | PersonNotFound | LastAdmin,
-      D1Binding | PeopleStore | SecureRandom.SecureRandom
+      D1Binding | MemberDirectory | PeopleStore | SecureRandom.SecureRandom
     > {
       const read = yield* Effect.promise(() =>
         client.query<Link>('SELECT * FROM "directoryLink" WHERE id=$1 FOR UPDATE', [input.bindingId])
@@ -327,24 +404,9 @@ export const applyDirectoryIntent = Effect.fn("Access.applyDirectoryIntent")(fun
         return
       }
       const removed = yield* memberAlreadyRemoved(row)
-      const actor = yield* directory
-        .stillIn({
-          id: MemberId.make(row.actorId),
-          organizationId: OrganizationId.make(row.organizationId)
-        })
-        .pipe(
-          Effect.flatMap(Effect.fromOption),
-          Effect.catchTag("NoSuchElementError", () => Effect.fail(notBound()))
-        )
-      const member = MemberId.make(row.memberId)
-      if (!row.active) {
-        if (!removed) yield* accessHandlers.removePerson(member).pipe(Effect.provideService(CurrentActor, actor))
-      } else {
-        if (row.desiredRole !== "viewer") return yield* Effect.fail(notBound())
-        yield* accessHandlers
-          .changeRole({ member, command: ChangeRole.make({ role: row.desiredRole }) })
-          .pipe(Effect.provideService(CurrentActor, actor))
-      }
+      const actor = yield* directoryActor(row)
+      if (row.active) yield* openMembership({ row, actor, removed })
+      else yield* closeMembership({ row, actor, removed })
       yield* Effect.promise(() => client.query('UPDATE "directoryLink" SET applied=revision WHERE id=$1', [row.id]))
       yield* Effect.promise(() => client.query("COMMIT"))
     }),

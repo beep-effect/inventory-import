@@ -13,6 +13,7 @@ import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import type { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
 import type { ColumnCatalog } from "@inventory/catalog-contract/Assistant/values/ColumnCatalog.value"
@@ -134,7 +135,7 @@ export const applyChange = (input: {
     (shown: boolean): (column: string) => { readonly state: ViewState; readonly patch: Patch }
     (column: string, shown: boolean): { readonly state: ViewState; readonly patch: Patch }
   } = dual(2, (column: string, shown: boolean): { readonly state: ViewState; readonly patch: Patch } => ({
-    state: ViewState.make({ ...state, visibility: { ...state.visibility, [column]: shown } }),
+    state: ViewState.make(Struct.assign(state, { visibility: { ...state.visibility, [column]: shown } })),
     patch: Patch.make({
       visibility: O.some({
         [column]: O.match(R.get(state.visibility, column), { onNone: () => true, onSome: (shown) => shown })
@@ -143,10 +144,11 @@ export const applyChange = (input: {
   }))
   return ViewChange.match(input.change, {
     Sort: (change) => ({
-      state: ViewState.make({
-        ...state,
-        sorting: [Sort.make({ id: change.column, desc: change.direction === "Desc" })]
-      }),
+      state: ViewState.make(
+        Struct.assign(state, {
+          sorting: [Sort.make({ id: change.column, desc: change.direction === "Desc" })]
+        })
+      ),
       patch: Patch.make({ sorting: O.some(state.sorting) })
     }),
     Filter: (change) => {
@@ -154,17 +156,17 @@ export const applyChange = (input: {
       const initial = ViewFilter.make({ id: change.column, operator: change.operator, filterId: `${change.column}-0` })
       const typed = O.match(column, {
         onNone: () => initial,
-        onSome: (column) => ViewFilter.make({ ...initial, variant: tableFilterVariant[column.type] })
+        onSome: (column) => ViewFilter.make(Struct.assign(initial, { variant: tableFilterVariant[column.type] }))
       })
       const filter = O.exists(column, (column) => ColumnType.is.Select(column.type))
-        ? ViewFilter.make({ ...typed, value: change.values })
+        ? ViewFilter.make(Struct.assign(typed, { value: change.values }))
         : O.match(A.head(change.values), {
             onNone: () => typed,
-            onSome: (value) => ViewFilter.make({ ...typed, value })
+            onSome: (value) => ViewFilter.make(Struct.assign(typed, { value }))
           })
       const others = A.filter(state.filters, (f) => f.id !== change.column)
       return {
-        state: ViewState.make({ ...state, filters: [...others, filter] }),
+        state: ViewState.make(Struct.assign(state, { filters: [...others, filter] })),
         patch: Patch.make({
           filterRestore: FilterRestore.cases.Column.make({
             column: change.column,
@@ -174,7 +176,7 @@ export const applyChange = (input: {
       }
     },
     Search: (change) => ({
-      state: ViewState.make({ ...state, search: change.text }),
+      state: ViewState.make(Struct.assign(state, { search: change.text })),
       patch: Patch.make({ search: O.some(state.search) })
     }),
     Hide: (change) => visible(change.column, false),

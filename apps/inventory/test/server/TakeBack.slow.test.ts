@@ -15,6 +15,7 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import type { SchemaError } from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import type { BadRequestProblem, InternalServerErrorProblem } from "effect/http-api/HttpApiError"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
 import type { HttpClientError } from "effect/http/HttpClientError"
@@ -446,7 +447,7 @@ layer(TypedApp)("take-back counts from D1", (it) => {
       yield* client.items
         .edit({
           params: { id: insert.id },
-          payload: ItemEdit.make({ ...insert, name: "Oak Foam Insert XL, edited" })
+          payload: ItemEdit.make(Struct.assign(insert, { name: "Oak Foam Insert XL, edited" }))
         })
         .pipe(marcus)
       const replacementOnly = yield* store.takeBackCounts(second.id, org)
@@ -455,7 +456,7 @@ layer(TypedApp)("take-back counts from D1", (it) => {
       yield* client.items
         .edit({
           params: { id: created.value.id },
-          payload: ItemEdit.make({ ...created.value, name: "Poly Label Roll, edited" })
+          payload: ItemEdit.make(Struct.assign(created.value, { name: "Poly Label Roll, edited" }))
         })
         .pipe(marcus)
       const bothEdited = yield* store.takeBackCounts(second.id, org)
@@ -487,13 +488,13 @@ layer(TakeBackPreviewStoreD1.pipe(Layer.provideMerge(TypedApp)))(
         yield* client.items
           .edit({
             params: { id: insert.id },
-            payload: ItemEdit.make({ ...insert, name: "Oak Foam Insert XL, edited" })
+            payload: ItemEdit.make(Struct.assign(insert, { name: "Oak Foam Insert XL, edited" }))
           })
           .pipe(marcus)
         yield* client.items
           .edit({
             params: { id: created.value.id },
-            payload: ItemEdit.make({ ...created.value, name: "Poly Label Roll, edited" })
+            payload: ItemEdit.make(Struct.assign(created.value, { name: "Poly Label Roll, edited" }))
           })
           .pipe(marcus)
         const after = yield* previewOf
@@ -573,7 +574,10 @@ layer(TypedApp)("a take-back sent to the catalog's model (host-18)", (it) => {
       assertTrue(O.isSome(firstOption), "expected a stored item")
       const first = firstOption.value
       yield* client.items
-        .edit({ params: { id: first.id }, payload: ItemEdit.make({ ...first, name: `${first.name}, edited` }) })
+        .edit({
+          params: { id: first.id },
+          payload: ItemEdit.make(Struct.assign(first, { name: `${first.name}, edited` }))
+        })
         .pipe(marcus)
 
       const shown = yield* client.imports.get({ query: { row: [] }, params: { id: staged.id } }).pipe(marcus)
@@ -734,7 +738,10 @@ layer(TypedApp)("an item edited on the Items page, then a take-back walked by th
       const first = firstOption.value
       // An edit on the Items page reaches only D1 until EditItem (catalog-31, move 4).
       yield* client.items
-        .edit({ params: { id: first.id }, payload: ItemEdit.make({ ...first, name: `${first.name}, edited` }) })
+        .edit({
+          params: { id: first.id },
+          payload: ItemEdit.make(Struct.assign(first, { name: `${first.name}, edited` }))
+        })
         .pipe(marcus)
       const mark = yield* logMark
       const back = yield* client.imports.takeBack({ params, payload: takeBackOf(confirmed) }).pipe(marcus)

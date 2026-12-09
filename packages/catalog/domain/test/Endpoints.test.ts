@@ -20,6 +20,7 @@ import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as TestSchema from "effect/testing/TestSchema"
 
@@ -124,30 +125,30 @@ const landed = Effect.fnUntraced(function* (input: {
   readonly decision: RowDecision
 }): Effect.fn.Return<void> {
   const json = yield* FlagsText.encodeEffect(input.decision).pipe(Effect.orDie)
-  yield* Ref.update(input.memory, (state) => ({
-    ...state,
-    drafts: A.map(state.drafts, (entry) => {
-      if (entry.draft.id !== input.id) return entry
-      const revision = entry.draft.revision + 1
-      return {
-        ...entry,
-        draft: Draft.make({ ...entry.draft, revision }),
-        decisions: A.append(
-          A.filter(entry.decisions, (old) => old.rowId !== input.row),
-          MemDecision.make({
-            rowId: input.row,
-            json,
-            decision: input.decision,
-            author: dana.name,
-            authorId: dana.id,
-            savedAt: revision,
-            lastSavedBy: dana.id,
-            lastSavedOn: entry.draft.revision
-          })
-        )
-      }
+  yield* Ref.update(input.memory, (state) =>
+    Struct.assign(state, {
+      drafts: A.map(state.drafts, (entry) => {
+        if (entry.draft.id !== input.id) return entry
+        const revision = entry.draft.revision + 1
+        return Struct.assign(entry, {
+          draft: Draft.make(Struct.assign(entry.draft, { revision })),
+          decisions: A.append(
+            A.filter(entry.decisions, (old) => old.rowId !== input.row),
+            MemDecision.make({
+              rowId: input.row,
+              json,
+              decision: input.decision,
+              author: dana.name,
+              authorId: dana.id,
+              savedAt: revision,
+              lastSavedBy: dana.id,
+              lastSavedOn: entry.draft.revision
+            })
+          )
+        })
+      })
     })
-  }))
+  )
 })
 
 layer(App)("confirmed import history", (it) => {
@@ -324,7 +325,10 @@ describe("an import, over the twins", () => {
         expect(same.revision).toBe(2)
         yield* refusedAs(
           items
-            .edit({ params: { id: crate.id }, payload: ItemEdit.make({ ...edit, name: "Oak Crate, small" }) })
+            .edit({
+              params: { id: crate.id },
+              payload: ItemEdit.make(Struct.assign(edit, { name: "Oak Crate, small" }))
+            })
             .pipe(as(dana)),
           ItemChanged
         )
@@ -442,7 +446,7 @@ describe("an import, over the twins", () => {
         yield* items
           .edit({
             params: { id: replaced.value.id },
-            payload: ItemEdit.make({ ...replaced.value, name: "Oak Crate XL, edited" })
+            payload: ItemEdit.make(Struct.assign(replaced.value, { name: "Oak Crate XL, edited" }))
           })
           .pipe(as(dana))
         const replacementOnly = yield* store.takeBackCounts(second.id, marcus.organizationId)
@@ -450,7 +454,7 @@ describe("an import, over the twins", () => {
         yield* items
           .edit({
             params: { id: created.value.id },
-            payload: ItemEdit.make({ ...created.value, name: "Pine Crate, edited" })
+            payload: ItemEdit.make(Struct.assign(created.value, { name: "Pine Crate, edited" }))
           })
           .pipe(as(dana))
         const bothEdited = yield* pipe(second.id, store.takeBackCounts(marcus.organizationId))
@@ -517,14 +521,15 @@ describe("an import, over the twins", () => {
         expect(staged.press).toEqual(O.none())
         expect(staged.legacyReview).toBe(true)
         const memory = yield* CatalogMemoryRef
-        yield* Ref.update(memory, (state) => ({
-          ...state,
-          drafts: A.map(state.drafts, (entry) =>
-            entry.draft.id === staged.id
-              ? { ...entry, draft: Draft.make({ ...entry.draft, modelStaged: true }) }
-              : entry
-          )
-        }))
+        yield* Ref.update(memory, (state) =>
+          Struct.assign(state, {
+            drafts: A.map(state.drafts, (entry) =>
+              entry.draft.id === staged.id
+                ? Struct.assign(entry, { draft: Draft.make(Struct.assign(entry.draft, { modelStaged: true })) })
+                : entry
+            )
+          })
+        )
         const read = yield* imports.get({ params: { id: staged.id }, query: { row: [] } }).pipe(as(marcus))
         expect(read.press).toEqual(O.none())
         expect(read.legacyReview).toBe(false)
@@ -816,13 +821,13 @@ layer(App)("stock-only edits", (it) => {
       const read = Effect.map(stored, (all) => O.getOrThrow(A.findFirst(all, (item) => item.id === crate.id)))
       const params = { id: crate.id }
       const sameCost = BigDecimal.fromStringUnsafe("12.5000")
-      yield* items.edit({ params, payload: ItemEdit.make({ ...crate, unitCost: sameCost }) }).pipe(as(dana))
+      yield* items.edit({ params, payload: ItemEdit.make(Struct.assign(crate, { unitCost: sameCost })) }).pipe(as(dana))
       expect((yield* read).revision).toBe(crate.revision)
       const unitCost = BigDecimal.fromStringUnsafe("12.75")
-      yield* items.edit({ params, payload: ItemEdit.make({ ...crate, unitCost }) }).pipe(as(dana))
+      yield* items.edit({ params, payload: ItemEdit.make(Struct.assign(crate, { unitCost })) }).pipe(as(dana))
       const cost = yield* read
       expect([BigDecimal.format(cost.unitCost), cost.revision]).toEqual(["12.75", crate.revision + 1])
-      const payload = ItemEdit.make({ ...cost, quantityOnHand: cost.quantityOnHand + 1 })
+      const payload = ItemEdit.make(Struct.assign(cost, { quantityOnHand: cost.quantityOnHand + 1 }))
       yield* items.edit({ params, payload }).pipe(as(dana))
       const quantity = yield* read
       expect([quantity.quantityOnHand, quantity.revision]).toEqual([cost.quantityOnHand + 1, cost.revision + 1])
@@ -968,7 +973,7 @@ layer(Layer.fresh(App))("item facets", (it) => {
       ])
       expect(facets.quantityOnHand).toEqual({ min: O.some(10), max: O.some(200) })
       expect(facets.unitCost).toEqual({ min: O.some(3), max: O.some(12.5) })
-      const empty = Member.make({ ...marcus, organizationId: OrganizationId.make("org_empty") })
+      const empty = Member.make(Struct.assign(marcus, { organizationId: OrganizationId.make("org_empty") }))
       const emptyFacets = yield* items.facets().pipe(as(empty))
       expect(emptyFacets).toEqual({
         total: 0,
@@ -1037,7 +1042,7 @@ layer(Layer.fresh(App))("decision history after take-back", (it) => {
       yield* items
         .edit({
           params: { id: kept.id },
-          payload: ItemEdit.make({ ...kept, name: "Oak Crate, edited" })
+          payload: ItemEdit.make(Struct.assign(kept, { name: "Oak Crate, edited" }))
         })
         .pipe(as(marcus))
       yield* imports.takeBack({ params, payload: takeBackPress() }).pipe(as(marcus))

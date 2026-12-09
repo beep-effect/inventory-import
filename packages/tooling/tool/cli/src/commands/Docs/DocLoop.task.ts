@@ -257,7 +257,7 @@ const pullRequestBody = (input: {
             "",
             "## Checks",
             "",
-            "- \`bun run check:changed\` passed before commit. The publication hook ran on push.",
+            "- `bun run check:changed` passed before commit. The publication hook ran on push.",
             ""
           ])
     ],

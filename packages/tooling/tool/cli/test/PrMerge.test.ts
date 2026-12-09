@@ -17,6 +17,7 @@ import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import { RepoError } from "../src/Cli.errors.ts"
 import { MergeCheck } from "../src/commands/Pr/MergeCheck.service.ts"
@@ -432,17 +433,17 @@ describe("the merge gate", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const world = { mains: [MAIN_A], mainRun: greenMain, runs: [passedOn(MAIN_A)], recheck: passed }
       const draft = yield* gate({
-        world: { ...world, target: MergeTarget.make({ ...target(), draft: true }) },
+        world: { ...world, target: MergeTarget.make(Struct.assign(target(), { draft: true })) },
         wait: false,
         head: O.none()
       })
       const closed = yield* gate({
-        world: { ...world, target: MergeTarget.make({ ...target(), open: false }) },
+        world: { ...world, target: MergeTarget.make(Struct.assign(target(), { open: false })) },
         wait: false,
         head: O.none()
       })
       const release = yield* gate({
-        world: { ...world, target: MergeTarget.make({ ...target(), base: "release/0.7" }) },
+        world: { ...world, target: MergeTarget.make(Struct.assign(target(), { base: "release/0.7" })) },
         wait: false,
         head: O.none()
       })

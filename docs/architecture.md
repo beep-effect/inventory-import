@@ -333,7 +333,7 @@ table and the stored rows agree.
 ## Layout
 
 ```
-apps/inventory/         The app: the Worker and the SPA, one Vite build. Its own package.json, tsconfigs, wrangler.jsonc.
+apps/inventory/         The app: the Worker and the SPA, one Vite build. Its own package.json, tsconfigs, cloudflare.config.ts.
   src/api/v1/           The assembled HTTP contract (Effect HttpApi), served at /api/v1: the contexts' groups, the
                         system group, the OpenAPI document. Shared by server and browser.
   src/server/           Cloudflare Worker: the composition (App.layer.ts), the group Layers (App.handlers.ts), settings, the model

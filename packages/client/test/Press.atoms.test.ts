@@ -156,7 +156,7 @@ describe("press", () => {
   it.effect(
     "hands the follow-up the write's typed failure",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const write = Atom.fn((_: void) => Effect.fail(Refused.make({})))
+      const write = Atom.fn(() => Effect.fail(Refused.make({})))
       const registry = AtomRegistry.make()
       const told = yield* Deferred.make<O.Option<Refused>>()
       press({

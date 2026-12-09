@@ -19,6 +19,7 @@ import * as S from "effect/Schema"
 import type * as SchemaAST from "effect/SchemaAST"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as SchemaTransformation from "effect/SchemaTransformation"
+import * as Struct from "effect/Struct"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils"
@@ -184,7 +185,7 @@ export class MemoryMembership extends S.Opaque<MemoryMembership, { readonly bran
 ) {
   /** Retains the historical row while ending the account's access. */
   static readonly retire = (row: MemoryMembership): MemoryMembership =>
-    MemoryMembership.make({ ...row, link: MembershipLink.cases.Removed.make({}) })
+    MemoryMembership.make(Struct.assign(row, { link: MembershipLink.cases.Removed.make({}) }))
 
   /** The account the membership signs in as, if it is linked to one. */
   static readonly userOf = (row: MemoryMembership): O.Option<UserId> =>
@@ -353,7 +354,7 @@ export class MemoryMembership extends S.Opaque<MemoryMembership, { readonly bran
      */
     (role: Role): (row: MemoryMembership) => MemoryMembership
   } = dual(2, (row: MemoryMembership, role: Role): MemoryMembership =>
-    MemoryMembership.make({ ...row, member: Member.make({ ...row.member, role }) })
+    MemoryMembership.make(Struct.assign(row, { member: Member.make(Struct.assign(row.member, { role })) }))
   )
 
   /** Whether the membership has a link to this account. */

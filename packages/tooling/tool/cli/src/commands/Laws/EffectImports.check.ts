@@ -29,7 +29,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import { dual } from "effect/Function"
+import { dual, pipe } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as PathFilter from "effect/PathFilter"
@@ -40,6 +40,8 @@ import type { RepoError } from "../../Cli.errors.ts"
 import { scratchpadFolder } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
 import { readLines } from "../../Text.schema.ts"
+import type { ImportRepair } from "../Fix/Fix.schema.ts"
+import { ImportsRepaired } from "../Fix/Fix.schema.ts"
 import { EffectImportsFinding } from "./EffectImports.schema.ts"
 import { judgeCode, repairCode } from "./internal/effectImportsCode.ts"
 import type { Installed } from "./internal/effectImportsJudge.ts"
@@ -71,6 +73,196 @@ const web = "apps/inventory/src/web"
 const aliased = vendoredFolders
 // literal-case: file extensions
 const extensions = ["ts", "tsx", "mts", "mjs"] as const
+
+/** The files git would commit (its index and the files it does not ignore) that match `patterns` and are there. */
+const trackedFiles = Effect.fn("EffectImports.trackedFiles")(function* (
+  patterns: ReadonlyArray<string>
+): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
+  const repo = yield* Repo
+  const answer = yield* repo.run("git", ["ls-files", "--cached", "--others", "--exclude-standard", "--", ...patterns])
+  const files = yield* readLines(answer.stdout)
+  return yield* Effect.filter(files, (file) => repo.exists(repo.join(repo.root, file)), {
+    concurrency: 1
+  })
+})
+
+/** What the installed Effect packages hold: the nearest copy of each, the root's first. */
+const installedEffect = Effect.fn("EffectImports.installedEffect")(function* (): Effect.fn.Return<
+  Installed,
+  RepoError,
+  Repo
+> {
+  const repo = yield* Repo
+  const manifests = yield* repo.run("git", ["ls-files", "*/package.json"])
+  const manifestFiles = yield* readLines(manifests.stdout)
+  const holders = A.prepend(
+    A.map(manifestFiles, (file) => repo.join(repo.root, repo.dirname(file), "node_modules")),
+    repo.join(repo.root, "node_modules")
+  )
+  const namesIn = Effect.fn("EffectImports.namesIn")(function* (
+    holder: string
+  ): Effect.fn.Return<ReadonlyArray<string>, RepoError> {
+    const scoped = yield* repo.entries(repo.join(holder, "@effect"))
+    const plain = yield* repo.exists(repo.join(holder, "effect", "package.json"))
+    return A.appendAll(
+      plain ? ["effect"] : [],
+      A.map(scoped, (entry) => `@effect/${entry.name}`)
+    )
+  })
+  const perHolder = yield* Effect.forEach(holders, namesIn, { concurrency: 1 })
+  const packageNames = A.dedupe(A.flatten(perHolder))
+  const dirOf = Effect.fn("EffectImports.dirOf")(function* (
+    name: string
+  ): Effect.fn.Return<O.Option<string>, RepoError> {
+    return yield* Effect.findFirst(
+      A.map(holders, (holder) => repo.join(holder, name)),
+      (dir) => repo.exists(repo.join(dir, "package.json"))
+    )
+  })
+  const distEntries = yield* Effect.forEach(
+    packageNames,
+    Effect.fnUntraced(function* (name): Effect.fn.Return<
+      ReadonlyArray<readonly [string, HashSet.HashSet<string>]>,
+      RepoError
+    > {
+      const dir = yield* dirOf(name)
+      if (O.isNone(dir)) return A.empty<readonly [string, HashSet.HashSet<string>]>()
+      const files = yield* repo.tree(repo.join(dir.value, "dist"))
+      return A.of([name, HashSet.fromIterable(files)] as const)
+    }),
+    { concurrency: 1 }
+  )
+  const effectDir = yield* dirOf("effect")
+  const functionText = yield* O.match(effectDir, {
+    onNone: () => Effect.succeed(""),
+    onSome: (dir) => repo.text(repo.join(dir, "dist", "Function.d.ts"))
+  })
+  return {
+    dist: R.fromEntries(A.flatten(distEntries)),
+    functionNames: A.map(
+      A.fromIterable(Str.matchAll(/^export (?:declare )?(?:const|function) (\w+)/gm)(functionText)),
+      (match) => match[1] ?? ""
+    )
+  }
+})
+
+/**
+ * What the imports law reads of a checkout: its installed Effect packages, its packages and files for the paths the
+ * imports standard sets, and the code files it reads.
+ *
+ * @category models
+ */
+export interface ImportsReading {
+  /** What the installed Effect packages hold. */
+  readonly installed: Installed
+  /** The packages, the files there are and the app's folders, for the paths. */
+  readonly layout: Layout
+  /** The code files the law reads, from the root: under its folders, of its endings, none vendored. */
+  readonly codeFiles: ReadonlyArray<string>
+}
+
+/**
+ * What the imports law reads of the checkout the repository is in: its installed Effect packages, the files git would
+ * commit under `apps`, `packages`, `scratchpad`, `scripts` and `test` (`.ts`, `.tsx`, `.mts`, `.mjs`) but the vendored ones, the
+ * root's scripts, and its workspaces. It is read once for a run of the law, and once for a call of the edit hook.
+ *
+ * @category programs
+ */
+export const importsReading = Effect.fn("EffectImports.importsReading")(function* (): Effect.fn.Return<
+  ImportsReading,
+  RepoError,
+  Repo
+> {
+  const repo = yield* Repo
+  const installed = yield* installedEffect()
+  const vendorRecords = yield* trackedFiles(["*vendor.json"])
+  const vendored = A.map(vendorRecords, (file) => `${repo.dirname(file)}/`)
+  const isVendored = (file: string) =>
+    A.some(vendored, (dir) => Str.startsWith(dir)(file)) || Str.includes("/dist/")(file)
+  const inRoots = yield* trackedFiles(
+    A.flatMap(codeRoots, (root) => A.map(extensions, (extension) => `${root}/**/*.${extension}`))
+  )
+  const inScripts = yield* trackedFiles(["scripts/*.mjs", "scripts/*.ts"])
+  // The packages and the files there are, for the paths of imports.md.
+  const workspaces = yield* repo.workspaces
+  return {
+    installed,
+    layout: {
+      packages: A.flatMap(workspaces, (workspace) =>
+        asOwner({ dir: repo.relative(workspace.dir, repo.root), manifest: workspace.manifest })
+      ),
+      files: HashSet.fromIterable(inRoots),
+      web,
+      aliased
+    },
+    codeFiles: pipe(
+      inRoots,
+      A.appendAll(inScripts),
+      A.dedupe,
+      A.filter((file) => !isVendored(file))
+    )
+  }
+})
+
+/**
+ * Whether the imports law could read a file, from its path from the root alone: under `apps`, `packages`,
+ * `scratchpad`, `scripts` or `test`, with an ending it reads. A file that passes may still be left out, as vendored or not known to git.
+ *
+ * **Example** (Reading a file of a package, and not a document)
+ *
+ * ```ts
+ * import { importsMayRead } from "./EffectImports.check.ts"
+ *
+ * importsMayRead("packages/x/src/a.ts") // => true
+ * importsMayRead("docs/a.md") // => false
+ * ```
+ *
+ * @category predicates
+ */
+export const importsMayRead = (file: string): boolean =>
+  A.some(codeRoots, (root) => Str.startsWith(`${root}/`)(file)) &&
+  A.some(extensions, (extension) => Str.endsWith(`.${extension}`)(file))
+
+/**
+ * The imports law's Effect-import repair of one file's text, as `bun run beep laws imports --write` makes it: every
+ * Effect import made whole from its module's own path under its one name. A file the law does not read comes back
+ * unchanged.
+ *
+ * **Details**
+ *
+ * The law's path repair (`repairPaths`: IM-4, IM-5, IM-7 and IM-8) is left out. It can point an import at another
+ * module: a test's relative path into its package's source, written as the package's name, resolves through that
+ * package's `exports`, and an `@/`
+ * path without its extension resolves by the bundler's order of extensions. The Effect repair only names, through its
+ * own path, the module the barrel already gave.
+ *
+ * **Example** (Leaving a file the law does not read)
+ *
+ * ```ts
+ * import * as HashSet from "effect/HashSet"
+ * import { importsRepaired } from "./EffectImports.check.ts"
+ *
+ * const reading = {
+ *   installed: { dist: {}, functionNames: [] },
+ *   layout: { packages: [], files: HashSet.empty<string>(), web: "apps/inventory/src/web", aliased: [] },
+ *   codeFiles: []
+ * }
+ * // The Effect package, written apart so the imports law does not read this text as an import of its own.
+ * const barrel = "effect"
+ * const source = `import { Option } from "${barrel}"\n`
+ * importsRepaired(reading)({ file: "docs/a.ts", source }).repaired // => []
+ * ```
+ *
+ * @category converting
+ */
+export const importsRepaired =
+  (reading: ImportsReading) =>
+  (at: { readonly file: string; readonly source: string }): ImportsRepaired => {
+    if (!A.contains(reading.codeFiles, at.file)) return ImportsRepaired.make({ text: at.source, repaired: [] })
+    const text = repairCode(reading.installed)(at.file, at.source).text
+    const repaired = text === at.source ? A.empty<ImportRepair>() : A.of<ImportRepair>("Effect")
+    return ImportsRepaired.make({ text, repaired })
+  }
 
 /**
  * Checks every file, or only `only` (paths from the folder the command was started in); `write` repairs code first.
@@ -127,99 +319,12 @@ export const effectImports: {
   ): Effect.fn.Return<ReadonlyArray<EffectImportsFinding>, RepoError, Repo> {
     const repo = yield* Repo
     const named = A.map(only, (file) => repo.relative(repo.resolve(file), repo.root))
-    const tracked = Effect.fn("EffectImports.tracked")(function* (
-      patterns: ReadonlyArray<string>
-    ): Effect.fn.Return<ReadonlyArray<string>, RepoError> {
-      const answer = yield* repo.run("git", [
-        "ls-files",
-        "--cached",
-        "--others",
-        "--exclude-standard",
-        "--",
-        ...patterns
-      ])
-      const files = yield* readLines(answer.stdout)
-      return yield* Effect.filter(files, (file) => repo.exists(repo.join(repo.root, file)), {
-        concurrency: 1
-      })
-    })
-
-    // What the installed Effect packages hold: the nearest copy of each, the root's first.
-    const manifests = yield* repo.run("git", ["ls-files", "*/package.json"])
-    const manifestFiles = yield* readLines(manifests.stdout)
-    const holders = A.prepend(
-      A.map(manifestFiles, (file) => repo.join(repo.root, repo.dirname(file), "node_modules")),
-      repo.join(repo.root, "node_modules")
-    )
-    const namesIn = Effect.fn("EffectImports.namesIn")(function* (
-      holder: string
-    ): Effect.fn.Return<ReadonlyArray<string>, RepoError> {
-      const scoped = yield* repo.entries(repo.join(holder, "@effect"))
-      const plain = yield* repo.exists(repo.join(holder, "effect", "package.json"))
-      return A.appendAll(
-        plain ? ["effect"] : [],
-        A.map(scoped, (entry) => `@effect/${entry.name}`)
-      )
-    })
-    const perHolder = yield* Effect.forEach(holders, namesIn, { concurrency: 1 })
-    const packageNames = A.dedupe(A.flatten(perHolder))
-    const dirOf = Effect.fn("EffectImports.dirOf")(function* (
-      name: string
-    ): Effect.fn.Return<O.Option<string>, RepoError> {
-      return yield* Effect.findFirst(
-        A.map(holders, (holder) => repo.join(holder, name)),
-        (dir) => repo.exists(repo.join(dir, "package.json"))
-      )
-    })
-    const distEntries = yield* Effect.forEach(
-      packageNames,
-      Effect.fnUntraced(function* (name): Effect.fn.Return<
-        ReadonlyArray<readonly [string, HashSet.HashSet<string>]>,
-        RepoError
-      > {
-        const dir = yield* dirOf(name)
-        if (O.isNone(dir)) return A.empty<readonly [string, HashSet.HashSet<string>]>()
-        const files = yield* repo.tree(repo.join(dir.value, "dist"))
-        return A.of([name, HashSet.fromIterable(files)] as const)
-      }),
-      { concurrency: 1 }
-    )
-    const effectDir = yield* dirOf("effect")
-    const functionText = yield* O.match(effectDir, {
-      onNone: () => Effect.succeed(""),
-      onSome: (dir) => repo.text(repo.join(dir, "dist", "Function.d.ts"))
-    })
-    const installed: Installed = {
-      dist: R.fromEntries(A.flatten(distEntries)),
-      functionNames: A.map(
-        A.fromIterable(Str.matchAll(/^export (?:declare )?(?:const|function) (\w+)/gm)(functionText)),
-        (match) => match[1] ?? ""
-      )
-    }
-
-    // Which files.
-    const vendorRecords = yield* tracked(["*vendor.json"])
-    const vendored = A.map(vendorRecords, (file) => `${repo.dirname(file)}/`)
-    const isVendored = (file: string) =>
-      A.some(vendored, (dir) => Str.startsWith(dir)(file)) || Str.includes("/dist/")(file)
-    const inRoots = yield* tracked(
-      A.flatMap(codeRoots, (root) => A.map(extensions, (extension) => `${root}/**/*.${extension}`))
-    )
-    const inScripts = yield* tracked(["scripts/*.mjs", "scripts/*.ts"])
+    const reading = yield* importsReading()
+    const { installed, layout } = reading
     const wanted = (file: string) => A.isReadonlyArrayEmpty(named) || A.contains(named, file)
-    const codeFiles = A.filter(A.dedupe(A.appendAll(inRoots, inScripts)), (file) => !isVendored(file) && wanted(file))
-    // The packages and the files there are, for the paths of imports.md.
-    const workspaces = yield* repo.workspaces
-    const layout: Layout = {
-      packages: A.flatMap(workspaces, (workspace) =>
-        asOwner({ dir: repo.relative(workspace.dir, repo.root), manifest: workspace.manifest })
-      ),
-      files: HashSet.fromIterable(inRoots),
-      web,
-      aliased
-    }
+    const codeFiles = A.filter(reading.codeFiles, wanted)
     // Read current guidance. Session records, QA evidence, research and vendored skills are outside this check.
-    const documents = yield* tracked(["*.md", "docs/**/*.md", ".claude/agents/*.md"])
+    const documents = yield* trackedFiles(["*.md", "docs/**/*.md", ".claude/agents/*.md"])
     const textFiles = A.filter(documents, (file) => !PathFilter.excludes(standingDocuments, file) && wanted(file))
 
     const perCode = yield* Effect.forEach(

@@ -30,13 +30,16 @@ import type * as HttpClientError from "effect/http/HttpClientError"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
+import * as Socket from "effect/socket/Socket"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { RepoError } from "../../Cli.errors.ts"
 import { $I } from "../../internal/identity.ts"
+import { devToolsLive, pageSecretSourceLive } from "./PageCapture.service.ts"
 import { receiptOf, secretFailure } from "./SecretCapture.rules.ts"
 import type { GitHubMint, PasswordDestination, SecretReceipt } from "./SecretCapture.schema.ts"
+import { GitHubPermissions } from "./SecretCapture.schema.ts"
 /**
  * Mints a GitHub installation token with access to one repository.
  *
@@ -109,10 +112,7 @@ const JwtClaims = S.fromJsonString(S.Struct({ iss: S.String, iat: S.Int, exp: S.
 const MintBody = S.fromJsonString(
   S.Struct({
     repositories: S.Tuple([S.String]),
-    permissions: S.Struct({
-      // literal-case: GitHub spells this permission level read.
-      metadata: S.tag("read")
-    })
+    permissions: GitHubPermissions
   })
 ).pipe(
   withStatics((schema) => ({
@@ -157,7 +157,7 @@ const TotpItem = S.fromJsonString(
   }))
 )
 const PastedSecret = S.RedactedFromValue(
-  S.String.check(S.isPattern(/^[^\u0000-\u001f\u007f]+$/u), S.isMinLength(5), S.isMaxLength(4096))
+  S.String.check(S.isPattern(/^[ -~\u0080-\u{10FFFF}]+$/u), S.isMinLength(5), S.isMaxLength(4096))
 ).pipe(
   withStatics((schema) => ({
     decodeEffect: S.decodeEffect(schema)
@@ -203,6 +203,13 @@ const runSecretProcess = Effect.fnUntraced(
   Effect.scoped,
   Effect.timeout("30 seconds")
 )
+
+/**
+ * The shell arguments that run `op` with its standard input on a real pipe; the `op` arguments follow.
+ *
+ * @category constants
+ */
+export const pipedOp = ["-c", 'cat | exec op "$@"', "sh"] as const
 
 const referenceOfCreated = (field: "password" | "otp") => (answer: string) =>
   CreatedItem.decodeEffect(answer).pipe(Effect.map((item) => `op://${item.vault.id}/${item.id}/${field}`))
@@ -306,10 +313,12 @@ export const secretVaultLive = Layer.effect(
           : PasswordItem.encodeEffect({
               fields: [{ id: "password", type: "CONCEALED", purpose: "PASSWORD", value }]
             })
+        // op reads a template only from a real pipe, so a shell's cat hands it the stream.
         const answer = yield* runSecretProcess(
           ChildProcess.make(
-            "op",
+            "sh",
             [
+              ...pipedOp,
               "item",
               "create",
               "-",
@@ -330,12 +339,16 @@ export const secretVaultLive = Layer.effect(
           )
         ).pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner))
         const reference = yield* referenceOfCreated(field)(answer)
-        const code = yield* spawner
-          .exitCode(
-            ChildProcess.make("op", ["read", reference], { stdin: "ignore", stdout: "ignore", stderr: "ignore" })
-          )
-          .pipe(Effect.timeout("30 seconds"))
-        if (code !== 0) return yield* RepoError.make({ path: "op", message: "The suppressed vault read failed." })
+        const stored = yield* runSecretProcess(
+          ChildProcess.make("op", ["read", reference, "--no-newline"], {
+            stdin: "ignore",
+            stdout: "pipe",
+            stderr: "ignore"
+          })
+        ).pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner))
+        // A TOTP field reads back as its current code, so the seed is checked by the code it yields.
+        const held = field === "otp" ? /^[0-9]{6,8}$/u.test(stored) : stored === Redacted.value(value)
+        if (!held) return yield* RepoError.make({ path: "op", message: "The vault did not hold the value written." })
         return reference
       },
       secretFailure({
@@ -433,7 +446,7 @@ export const gitHubSecretProvider = Layer.effect(
         const jwt = Redacted.make(`${unsigned}.${Base64Url.encode(signed)}`)
         const body = yield* MintBody.encodeEffect({
           repositories: [request.repository],
-          permissions: { metadata: "read" }
+          permissions: request.permissions
         })
         const response = yield* client.execute(
           HttpClientRequest.post(
@@ -474,12 +487,21 @@ export const gitHubSecretProvider = Layer.effect(
 )
 
 /**
- * The live transports of the mint command, with redirects disabled for the authenticated requests.
+ * The live transports of the secret commands, with redirects disabled for the authenticated requests.
  *
  * @category layers
  */
-export const secretCaptureLive = Layer.merge(
+export const secretCaptureLive = Layer.mergeAll(
   secretVaultLive,
+  pageSecretSourceLive.pipe(
+    Layer.provide(devToolsLive),
+    Layer.provide(
+      Layer.merge(
+        FetchHttpClient.layer.pipe(Layer.provide(Layer.succeed(FetchHttpClient.RequestInit, { redirect: "error" }))),
+        Socket.layerWebSocketConstructorGlobal
+      )
+    )
+  ),
   gitHubSecretProvider.pipe(
     Layer.provide(
       Layer.merge(
