@@ -86,8 +86,11 @@ export const DataTableFacetedFilter = (props: DataTableFacetedFilterProps) => {
   const dir = useDirection()
   const { labels = englishLabels(props.title) } = props
   const hasSelection = A.isReadonlyArrayNonEmpty(props.selected)
-  const onValueChange = (value: string | string[] | undefined) =>
-    props.onChange(A.isArray(value) ? value : P.isString(value) && Str.isNonEmpty(value) ? [value] : [])
+  // A list with `multiple`; an empty one clears the filter.
+  const onValueChange = (value: unknown) =>
+    props.onChange(
+      A.isArray(value) ? A.filter(value, P.isString) : P.isString(value) && Str.isNonEmpty(value) ? [value] : []
+    )
   const onReset = (event: React.MouseEvent) => {
     event.stopPropagation()
     props.onChange([])
@@ -99,43 +102,44 @@ export const DataTableFacetedFilter = (props: DataTableFacetedFilterProps) => {
       items={A.map(props.options, (option) => ({ label: option.label, value: option.value }))}
       multiple
     >
-      <FacetedTrigger asChild>
-        <Button variant="outline" className="max-w-full shrink">
-          {hasSelection ? (
-            <span
-              aria-hidden="true"
-              className="rounded-sm opacity-70 transition-opacity hover:opacity-100"
-              onClick={onReset}
-            >
-              <XCircle />
-            </span>
-          ) : (
-            <PlusCircle />
-          )}
-          <bdi className="truncate">{props.title}</bdi>
-          {hasSelection && (
-            <>
-              <Separator orientation="vertical" className="mx-0.5 data-vertical:h-4 data-vertical:self-center" />
-              <FacetedValue>
-                {(selected) => (
-                  <FacetedBadgeList className="min-w-0 flex-nowrap">
-                    {selected.length > 2 ? (
-                      <FacetedBadge>
-                        <bdi>{labels.selected(selected.length)}</bdi>
+      <FacetedTrigger render={<Button variant="outline" className="max-w-full shrink" />}>
+        {hasSelection ? (
+          <span
+            aria-hidden="true"
+            className="rounded-sm opacity-70 transition-opacity hover:opacity-100"
+            onClick={onReset}
+          >
+            <XCircle />
+          </span>
+        ) : (
+          <PlusCircle />
+        )}
+        <bdi className="truncate">{props.title}</bdi>
+        {hasSelection && (
+          <>
+            <Separator
+              orientation="vertical"
+              className="mx-0.5 data-[orientation=vertical]:h-4 data-[orientation=vertical]:self-center"
+            />
+            <FacetedValue>
+              {(selected) => (
+                <FacetedBadgeList className="min-w-0 flex-nowrap">
+                  {selected.labels.length > 2 ? (
+                    <FacetedBadge>
+                      <bdi>{labels.selected(selected.labels.length)}</bdi>
+                    </FacetedBadge>
+                  ) : (
+                    A.map(selected.labels, (label) => (
+                      <FacetedBadge key={label} className="max-w-40" title={label}>
+                        <bdi className="truncate">{label}</bdi>
                       </FacetedBadge>
-                    ) : (
-                      A.map(selected, (item) => (
-                        <FacetedBadge key={item.value} className="max-w-40" title={item.label}>
-                          <bdi className="truncate">{item.label}</bdi>
-                        </FacetedBadge>
-                      ))
-                    )}
-                  </FacetedBadgeList>
-                )}
-              </FacetedValue>
-            </>
-          )}
-        </Button>
+                    ))
+                  )}
+                </FacetedBadgeList>
+              )}
+            </FacetedValue>
+          </>
+        )}
       </FacetedTrigger>
       <FacetedContent aria-label={labels.dialog} dir={dir} className="w-auto max-w-80 min-w-50">
         <FacetedInput placeholder={props.title} />

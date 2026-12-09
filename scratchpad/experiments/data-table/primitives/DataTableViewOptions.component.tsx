@@ -39,13 +39,7 @@ import {
   FacetedSeparator,
   FacetedTrigger
 } from "@inventory/ui/components/faceted"
-import {
-  Sortable,
-  SortableContent,
-  SortableItem,
-  SortableItemHandle,
-  SortableOverlay
-} from "@inventory/ui/components/sortable"
+import { Sortable, SortableContent, SortableItem, SortableItemHandle } from "@inventory/ui/components/sortable"
 
 import { stepInList } from "../table/TableView.rules.ts"
 import type { ColumnRun } from "../table/TableView.ts"
@@ -116,10 +110,9 @@ const coverageValue = "\u0000coverage"
 const typeIconsValue = "\u0000typeIcons"
 const resetValue = "\u0000reset"
 
-// The keys a grip keeps from the list around it: the list would otherwise move its highlight or tick its item. While
-// a column is lifted they are marked handled, so the list leaves them and the drag (listening on the window) takes
-// them; before, Space and Enter stop at the grip, since the drag starts only on a key nobody handled yet. A grip is no
-// Tab stop, but a click focuses it, and Space then lifts its column.
+// The keys a grip keeps from the list around it: the list would otherwise move its highlight or tick its item. The
+// grip's own reorder hears them on the grip itself, so they stop there and are never marked handled (the reorder
+// would leave a handled key alone). A grip is no Tab stop, but a click focuses it, and Space then lifts its column.
 const gripKeys: ReadonlyArray<string> = [
   " ",
   "Enter",
@@ -133,16 +126,12 @@ const gripKeys: ReadonlyArray<string> = [
 ]
 
 const keepFromList = (event: React.KeyboardEvent<HTMLButtonElement>) => {
-  const lifted = event.currentTarget.hasAttribute("data-dragging")
-  if (!A.contains(gripKeys, event.key)) return
-  if (lifted || !(event.key === " " || event.key === "Enter")) event.preventDefault()
-  else event.stopPropagation()
+  if (A.contains(gripKeys, event.key)) event.stopPropagation()
 }
 
 // Escape on a lifted column puts it back and leaves the list open: only the drag hears it.
-const keepListOpen = (event: KeyboardEvent) => {
-  if (event.target instanceof HTMLElement && event.target.hasAttribute("data-dragging")) event.preventDefault()
-}
+const liftedOn = (event: Event | undefined): boolean =>
+  P.isNotUndefined(event) && event.target instanceof HTMLElement && event.target.hasAttribute("data-dragging")
 
 // A column's label and its place among the listed columns, by its id.
 interface ColumnPlace {
@@ -160,112 +149,77 @@ const placeOf: {
   )
 )
 
-const sayOf: {
-  (id: string, step: "lifted" | "over" | "dropped" | "putBack"): (columns: ReadonlyArray<ViewColumn>) => string
-  (columns: ReadonlyArray<ViewColumn>, id: string, step: "lifted" | "over" | "dropped" | "putBack"): string
-} = dual(3, (columns: ReadonlyArray<ViewColumn>, id: string, step: "lifted" | "over" | "dropped" | "putBack"): string =>
-  // A column the list no longer holds is said nothing of: dnd-kit says nothing for an empty sentence.
-  O.match(placeOf(columns, id), { onNone: () => "", onSome: (at) => movingSentence({ ...at, step }) })
-)
-
-// The drag's words by the columns' labels and places in the whole list: dnd-kit's own say a column's id and count
-// only the columns of the drag's own run.
-const announcementsOf = (columns: ReadonlyArray<ViewColumn>) => ({
-  onDragStart: ({ active }: { readonly active: { readonly id: string | number } }) =>
-    sayOf(columns, String(active.id), "lifted"),
-  // Over its own place (as a drag begins, right after it is picked up) nothing is said, so the pick-up's words stand.
-  onDragOver: ({
-    active,
-    over
-  }: {
-    readonly active: { readonly id: string | number }
-    readonly over: { readonly id: string | number } | null
-  }) => {
-    if (P.isNull(over) || over.id === active.id) return undefined
-    const placed = O.all([placeOf(columns, String(active.id)), placeOf(columns, String(over.id))])
-    if (O.isNone(placed)) return undefined
-    const [moving, at] = placed.value
-    return movingSentence({ label: moving.label, step: "over", place: at.place, of: at.of })
-  },
-  onDragEnd: ({
-    active,
-    over
-  }: {
-    readonly active: { readonly id: string | number }
-    readonly over: { readonly id: string | number } | null
-  }) => {
-    if (P.isNull(over)) return sayOf(columns, String(active.id), "putBack")
-    const placed = O.all([placeOf(columns, String(active.id)), placeOf(columns, String(over.id))])
-    if (O.isNone(placed)) return undefined
-    const [moving, at] = placed.value
-    return movingSentence({ label: moving.label, step: "dropped", place: at.place, of: at.of })
-  },
-  onDragCancel: ({ active }: { readonly active: { readonly id: string | number } }) =>
-    sayOf(columns, String(active.id), "putBack")
-})
+// The whole list's order once one run is drawn in its new order: the run's columns sit together in the list, so its
+// places are refilled with the run as it now reads and every other column keeps its place.
+const reorderedBy = (
+  columns: ReadonlyArray<ViewColumn>,
+  run: ReadonlyArray<ViewColumn>,
+  next: ReadonlyArray<ViewColumn>
+): ReadonlyArray<string> => {
+  const start = O.getOrElse(
+    O.flatMap(A.head(run), (first) => A.findFirstIndex(columns, (column) => column.id === first.id)),
+    () => 0
+  )
+  return A.map(columns, (column, index) =>
+    O.getOrElse(
+      O.map(A.get(next, index - start), (moved) => moved.id),
+      () => column.id
+    )
+  )
+}
 
 // The listed columns cut into their runs, in order: each run is its own sortable, so a drag never leaves its run.
 const runsOf = (columns: ReadonlyArray<ViewColumn>): ReadonlyArray<A.NonEmptyReadonlyArray<ViewColumn>> =>
   A.fromIterable(Iterable.groupWith(columns, (first, next) => first.run === next.run && next.run !== "Held"))
 
 // One run of columns with a grip each: dragged, or lifted with Space and moved with the arrows, a column moves in the
-// run and the list's new order is handed up; the grip is beside its item, so a click on it ticks nothing.
+// run and the list's new order is handed up once it lands; the grip is beside its item, so a click on it ticks nothing.
+// The reorder says each step itself, by the column's label and its place in the run (the list's own words, with the
+// place in the whole list, wait on the sortable taking a message of its own).
 const ReorderedRun = (props: {
   readonly run: ReadonlyArray<ViewColumn>
   readonly columns: ReadonlyArray<ViewColumn>
-  readonly onToggle: (id: string) => void
   readonly onReorder: (order: ReadonlyArray<string>) => void
 }) => (
   <Sortable<ViewColumn>
     value={A.fromIterable(props.run)}
     getItemValue={(column: ViewColumn) => column.id}
-    accessibility={{ announcements: announcementsOf(props.columns) }}
-    // The move is read from the drop itself: the list's own hand-over skips a drag begun from the keyboard (the key
-    // that lifts a column is marked handled by the drag, and the list reads that as a drag it must leave alone).
-    onDragEnd={(event) => {
-      const ids = A.map(props.columns, (column) => column.id)
-      const from = A.findFirstIndex(ids, (id) => id === String(event.active.id))
-      const to = A.findFirstIndex(ids, (id) => P.isNotNull(event.over) && id === String(event.over.id))
-      const moved = O.flatMap(O.all([from, to]), ([start, end]) =>
-        start === end ? O.none() : O.flatMap(A.get(ids, start), (id) => A.insertAt(A.remove(ids, start), end, id))
-      )
-      O.map(moved, props.onReorder)
-    }}
+    onValueChange={(next) => props.onReorder(reorderedBy(props.columns, props.run, next))}
   >
-    <SortableContent withoutSlot>
+    {/* A group of the list's options: the run sits in a listbox, where a list of list items would be out of place. */}
+    <SortableContent render={<div role="group" />}>
       {A.map(props.run, (column) => (
         // The grip sits beside the item, not in it: the item takes the pointer for its list, and an option holds
         // no button. The item is today's, so the list reads as today's.
         <SortableItem key={column.id} value={column.id} className="group/reorder relative">
-          <FacetedItem value={column.id} data-column={column.id} onSelect={() => props.onToggle(column.id)}>
+          <FacetedItem value={column.id} label={column.label} data-column={column.id}>
             <bdi className="truncate">{column.label}</bdi>
             <FacetedItemIndicator />
           </FacetedItem>
           {column.run === "Held" ? null : (
-            <SortableItemHandle aria-label={reorderSentence(column.label)} asChild>
-              <Button
-                variant="ghost"
-                size="icon-xs"
-                tabIndex={-1}
-                className="absolute end-7 top-1/2 -translate-y-1/2 opacity-0 group-hover/reorder:opacity-100 focus-visible:opacity-100 data-dragging:opacity-100"
-                onKeyDown={keepFromList}
-              >
-                <GripVertical />
-              </Button>
+            <SortableItemHandle
+              aria-label={reorderSentence(column.label)}
+              render={
+                <Button
+                  variant="ghost"
+                  size="icon-xs"
+                  tabIndex={-1}
+                  className="absolute end-7 top-1/2 -translate-y-1/2 opacity-0 group-hover/reorder:opacity-100 focus-visible:opacity-100 data-dragging:opacity-100"
+                  onKeyDown={keepFromList}
+                />
+              }
+            >
+              <GripVertical />
             </SortableItemHandle>
           )}
         </SortableItem>
       ))}
     </SortableContent>
-    <SortableOverlay>
-      <div className="h-7 w-40 rounded-md bg-primary/10" />
-    </SortableOverlay>
   </Sortable>
 )
 
 const ReorderedColumns = (props: {
   readonly columns: ReadonlyArray<ViewColumn>
-  readonly onToggle: (id: string) => void
   readonly onReorder: (order: ReadonlyArray<string>) => void
 }) => (
   <FacetedGroup>
@@ -274,7 +228,6 @@ const ReorderedColumns = (props: {
         key={A.headNonEmpty(run).id}
         run={run}
         columns={props.columns}
-        onToggle={props.onToggle}
         onReorder={props.onReorder}
       />
     ))}
@@ -303,7 +256,9 @@ const stepKey = ({
   const step = R.get(reorderSteps, event.key)
   if (!isCtrlAlone(event) || O.isNone(step)) return
   event.preventDefault()
-  const highlighted = event.currentTarget.closest("[cmdk-root]")?.querySelector('[cmdk-item][aria-selected="true"]')
+  const highlighted = event.currentTarget
+    .closest("[data-slot=select-content]")
+    ?.querySelector("[data-slot=select-item][data-highlighted]")
   // The list highlights by an option's words; the option carries its column's id.
   const id = O.fromNullishOr(highlighted?.getAttribute("data-column"))
   const by = step.value
@@ -350,21 +305,20 @@ const tickedOf = (props: DataTableViewOptionsProps) =>
 // The columns, ticked while shown: today's list, or with a grip each when the columns can be reordered.
 const DataTableViewOptionsColumns = (props: {
   readonly columns: ReadonlyArray<ViewColumn>
-  readonly onToggle: (id: string) => void
   readonly onReorder: O.Option<(order: ReadonlyArray<string>) => void>
 }) =>
   O.match(props.onReorder, {
     onNone: () => (
       <FacetedGroup>
         {A.map(props.columns, (column) => (
-          <FacetedItem key={column.id} value={column.id} onSelect={() => props.onToggle(column.id)}>
+          <FacetedItem key={column.id} value={column.id} label={column.label}>
             <bdi className="truncate">{column.label}</bdi>
             <FacetedItemIndicator />
           </FacetedItem>
         ))}
       </FacetedGroup>
     ),
-    onSome: (onReorder) => <ReorderedColumns columns={props.columns} onToggle={props.onToggle} onReorder={onReorder} />
+    onSome: (onReorder) => <ReorderedColumns columns={props.columns} onReorder={onReorder} />
   })
 
 // One switch of the list, ticked while on, where it is offered.
@@ -375,7 +329,7 @@ const DataTableViewOptionsSwitch = (props: {
   O.match(props.toggle, {
     onNone: () => null,
     onSome: (found) => (
-      <FacetedItem value={props.value} keywords={[found.label]} onSelect={found.onSwitch}>
+      <FacetedItem value={props.value} label={found.label}>
         {found.label}
         <FacetedItemIndicator />
       </FacetedItem>
@@ -398,36 +352,44 @@ const DataTableViewOptionsSwitches = (props: {
   )
 
 // "Reset columns", where something was moved, pinned or sized: the list's footer action, composed as `FacetedClear`
-// draws Clear filters: apart, centred, and an action, so it says no ticked state.
-const DataTableViewOptionsReset = (props: { readonly onReset: O.Option<() => void>; readonly label: string }) => {
-  const say = useAtomSet(viewListSaid)
-  const setSearch = useAtomSet(viewListSearch)
-  return O.match(props.onReset, {
-    onNone: () => null,
-    onSome: (onReset) => (
-      <>
-        <FacetedSeparator />
-        <FacetedGroup>
-          <FacetedItem
-            value={resetValue}
-            keywords={[props.label]}
-            // The entry leaves the list once the columns are back: the search is emptied, so the list shows every
-            // column with the first highlighted, and the live region says what happened.
-            onSelect={() => {
-              setSearch("")
-              say(columnWords.reset)
-              onReset()
-            }}
-            aria-checked={undefined}
-            className="justify-center text-center"
-          >
-            {props.label}
-          </FacetedItem>
-        </FacetedGroup>
-      </>
-    )
-  })
-}
+// draws Clear filters: apart and centred. It is never ticked: the list's choice runs it (`chooseIn`).
+const DataTableViewOptionsReset = (props: { readonly onReset: O.Option<() => void>; readonly label: string }) =>
+  O.isNone(props.onReset) ? null : (
+    <>
+      <FacetedSeparator />
+      <FacetedGroup>
+        <FacetedItem value={resetValue} label={props.label} className="justify-center text-center">
+          {props.label}
+        </FacetedItem>
+      </FacetedGroup>
+    </>
+  )
+
+// What a tick or an untick in the list does: each value the list asks for or lets go of, against what it ticks, is a
+// column shown or hidden, a switch turned, or the reset run. The reset empties the search, so the list it leaves shows
+// every column with the first highlighted, and the live region says what happened.
+const chooseIn =
+  (
+    props: DataTableViewOptionsProps,
+    said: { readonly say: (text: string) => void; readonly setSearch: (text: string) => void }
+  ) =>
+  (next: unknown) => {
+    if (!A.isArray(next)) return
+    const ticked = tickedOf(props)
+    const asked = A.filter(next, P.isString)
+    const changed = A.appendAll(A.difference(asked, ticked), A.difference(ticked, asked))
+    A.forEach(changed, (value) => {
+      if (value === coverageValue) O.map(props.coverage, (found) => found.onSwitch())
+      else if (value === typeIconsValue) O.map(props.typeIcons, (found) => found.onSwitch())
+      else if (value === resetValue)
+        O.map(props.onReset, (onReset) => {
+          said.setSearch("")
+          said.say(columnWords.reset)
+          onReset()
+        })
+      else props.onToggle(value)
+    })
+  }
 
 /**
  * The View button and its list of columns.
@@ -444,20 +406,25 @@ export const DataTableViewOptions = ({ labels: words = english, ...props }: Data
     <Faceted
       multiple
       value={tickedOf(props)}
-      // Each opening starts with an empty search box, as the list did when it held its own.
-      onOpenChange={() => setSearch("")}
+      onValueChange={chooseIn(props, { say, setSearch })}
+      query={search}
+      onQueryChange={(text) => setSearch(text)}
+      onOpenChange={(open, details) => {
+        if (!open && details.reason === "escape-key" && liftedOn(details.event)) {
+          details.cancel()
+          return
+        }
+        // Each opening starts with an empty search box, as the list did when it held its own.
+        setSearch("")
+      }}
     >
-      <FacetedTrigger asChild>
-        <Button aria-label={words.trigger} variant="outline" className="ms-auto">
-          <Settings2 className="text-muted-foreground" />
-          {words.view}
-        </Button>
+      <FacetedTrigger aria-label={words.trigger} render={<Button variant="outline" className="ms-auto" />}>
+        <Settings2 className="text-muted-foreground" />
+        {words.view}
       </FacetedTrigger>
-      <FacetedContent aria-label={words.dialog} dir={dir} align="end" className="w-44" onEscapeKeyDown={keepListOpen}>
+      <FacetedContent aria-label={words.dialog} dir={dir} align="end" className="w-44">
         <FacetedInput
           placeholder={words.search}
-          value={search}
-          onValueChange={setSearch}
           onKeyDown={(event) =>
             O.match(props.onReorder, {
               onNone: () => undefined,
@@ -469,7 +436,7 @@ export const DataTableViewOptions = ({ labels: words = english, ...props }: Data
           afresh then, in the table's order, and the option next to a column is the one Ctrl+Up or Ctrl+Down steps past. */}
         <FacetedList key={rankedBySearch(search) ? "ranked" : "in-order"}>
           <FacetedEmpty>{words.empty}</FacetedEmpty>
-          <DataTableViewOptionsColumns columns={props.columns} onToggle={props.onToggle} onReorder={props.onReorder} />
+          <DataTableViewOptionsColumns columns={props.columns} onReorder={props.onReorder} />
           <DataTableViewOptionsSwitches coverage={props.coverage} typeIcons={props.typeIcons} />
           <DataTableViewOptionsReset onReset={props.onReset} label={words.reset} />
         </FacetedList>

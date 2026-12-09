@@ -15,16 +15,9 @@ import * as P from "effect/Predicate"
 import { cn } from "cn"
 import type * as React from "react"
 
-import {
-  DropdownMenu,
-  DropdownMenuCheckboxItem,
-  DropdownMenuContent,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger
-} from "@inventory/ui/components/dropdown-menu"
+import { Menu, MenuCheckboxItem, MenuContent, MenuSeparator, MenuTrigger } from "@inventory/ui/components/menu"
 
 import type { Calculation } from "../table/Totals.ts"
-import { returnFocusInPlace } from "./FocusAfterDraw.runtime.ts"
 import { totalsWords } from "./TotalsWords.data.ts"
 
 /**
@@ -53,8 +46,8 @@ export interface DataTableTotalProps {
  * @category components
  */
 export const DataTableTotal = (props: DataTableTotalProps) => (
-  <DropdownMenu>
-    <DropdownMenuTrigger
+  <Menu>
+    <MenuTrigger
       // The grid's keys reach it (the table is one tab stop): never a Tab stop of its own.
       tabIndex={-1}
       data-grid-target=""
@@ -69,7 +62,7 @@ export const DataTableTotal = (props: DataTableTotalProps) => (
       })}
       data-lines={props.twoLines ? "two" : "one"}
       className={cn(
-        "group/total flex h-full w-full min-w-0 flex-col justify-end px-2 py-2 tabular-nums hover:bg-accent focus-visible:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset data-[state=open]:bg-accent",
+        "group/total flex h-full w-full min-w-0 flex-col justify-end px-2 py-2 tabular-nums hover:bg-accent focus-visible:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset data-open:bg-accent",
         props.twoLines ? "min-h-13" : "min-h-9",
         props.end ? "items-end text-end" : "items-start text-start"
       )}
@@ -77,7 +70,7 @@ export const DataTableTotal = (props: DataTableTotalProps) => (
       {O.match(props.chosen, {
         onNone: () =>
           P.isNull(props.result) ? (
-            <span className="text-muted-foreground opacity-0 group-hover/total:opacity-100 group-focus-visible/total:opacity-100 group-data-[state=open]/total:opacity-100">
+            <span className="text-muted-foreground opacity-0 group-hover/total:opacity-100 group-focus-visible/total:opacity-100 group-data-open/total:opacity-100">
               {totalsWords.calculate}
             </span>
           ) : (
@@ -93,26 +86,29 @@ export const DataTableTotal = (props: DataTableTotalProps) => (
           </>
         )
       })}
-    </DropdownMenuTrigger>
-    <DropdownMenuContent
-      align={props.end ? "end" : "start"}
-      side="top"
-      className="w-40"
-      onCloseAutoFocus={returnFocusInPlace}
-    >
-      <DropdownMenuCheckboxItem checked={O.isNone(props.chosen)} onClick={() => props.onChoose(O.none())}>
+    </MenuTrigger>
+    {/* ui-sdk gives focus back to the cell without scrolling, and only when focus was in the menu (or lost). */}
+    <MenuContent align={props.end ? "end" : "start"} side="top" className="w-40">
+      <MenuCheckboxItem
+        value="none"
+        closeOnSelect
+        checked={O.isNone(props.chosen)}
+        onCheckedChange={() => props.onChoose(O.none())}
+      >
         {totalsWords.none}
-      </DropdownMenuCheckboxItem>
-      <DropdownMenuSeparator />
+      </MenuCheckboxItem>
+      <MenuSeparator />
       {A.map(props.offered, (calculation) => (
-        <DropdownMenuCheckboxItem
+        <MenuCheckboxItem
           key={calculation}
+          value={calculation}
+          closeOnSelect
           checked={O.contains(props.chosen, calculation)}
-          onClick={() => props.onChoose(O.some(calculation))}
+          onCheckedChange={() => props.onChoose(O.some(calculation))}
         >
           {totalsWords.calculations[calculation]}
-        </DropdownMenuCheckboxItem>
+        </MenuCheckboxItem>
       ))}
-    </DropdownMenuContent>
-  </DropdownMenu>
+    </MenuContent>
+  </Menu>
 )

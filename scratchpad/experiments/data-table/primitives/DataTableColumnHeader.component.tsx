@@ -33,19 +33,18 @@ import {
 import type * as React from "react"
 
 import {
-  DropdownMenu,
-  DropdownMenuCheckboxItem,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
-  DropdownMenuTrigger
-} from "@inventory/ui/components/dropdown-menu"
+  Menu,
+  MenuCheckboxItem,
+  MenuContent,
+  MenuItem,
+  MenuSub,
+  MenuSubContent,
+  MenuSubTrigger,
+  MenuTrigger
+} from "@inventory/ui/components/menu"
 
 import type { SortDirection } from "../core/Ordering/Ordering.model.ts"
 import { columnWords } from "./ColumnWords.data.ts"
-import { returnFocusInPlace } from "./FocusAfterDraw.runtime.ts"
 import { formatWords } from "./FormatWords.data.ts"
 import { groupWords } from "./GroupWords.data.ts"
 import type { HeadingEntry } from "./HeadingMenu.rules.ts"
@@ -140,29 +139,35 @@ const OptionText = (props: { readonly words: string; readonly preview: O.Option<
 
 // The Format submenu: Default first, ticked when nothing is chosen, then each choice, ticked when chosen.
 const FormatMenu = (props: { readonly formats: HeadingFormats }) => (
-  <DropdownMenuSub>
-    <DropdownMenuSubTrigger className={menuItem}>
+  <MenuSub>
+    <MenuSubTrigger className={menuItem}>
       <Type />
       {formatWords.menu}
-    </DropdownMenuSubTrigger>
-    <DropdownMenuSubContent className="max-h-(--radix-dropdown-menu-content-available-height) w-max max-w-[min(36rem,calc(100vw-2rem))] min-w-56 overflow-y-auto">
-      <DropdownMenuCheckboxItem
+    </MenuSubTrigger>
+    <MenuSubContent className="max-h-(--available-height) w-max max-w-[min(36rem,calc(100vw-2rem))] min-w-56 overflow-y-auto">
+      <MenuCheckboxItem
+        value="format-default"
+        label={formatWords.default}
+        closeOnSelect
         checked={O.isNone(props.formats.chosen)}
-        onClick={() => props.formats.onChoose(O.none())}
+        onCheckedChange={() => props.formats.onChoose(O.none())}
       >
         <OptionText words={formatWords.default} preview={props.formats.defaultPreview} />
-      </DropdownMenuCheckboxItem>
+      </MenuCheckboxItem>
       {A.map(props.formats.options, (option) => (
-        <DropdownMenuCheckboxItem
+        <MenuCheckboxItem
           key={option.id}
+          value={`format-${option.id}`}
+          label={option.words}
+          closeOnSelect
           checked={O.contains(props.formats.chosen, option.id)}
-          onClick={() => props.formats.onChoose(O.some(option.id))}
+          onCheckedChange={() => props.formats.onChoose(O.some(option.id))}
         >
           <OptionText words={option.words} preview={option.preview} />
-        </DropdownMenuCheckboxItem>
+        </MenuCheckboxItem>
       ))}
-    </DropdownMenuSubContent>
-  </DropdownMenuSub>
+    </MenuSubContent>
+  </MenuSub>
 )
 
 // An entry that does something once, as a heading's Move or Pin: an item, not a tick, with its icon and words.
@@ -174,10 +179,10 @@ const ActionItem = (props: {
   O.match(props.action, {
     onNone: () => null,
     onSome: (act) => (
-      <DropdownMenuItem onSelect={act}>
+      <MenuItem onSelect={() => act()}>
         {props.icon}
         {props.words}
-      </DropdownMenuItem>
+      </MenuItem>
     )
   })
 
@@ -209,12 +214,12 @@ const DataTableColumnHeaderTrigger = (props: {
 }) => {
   const Mark = marks[props.heading.sorted]
   return (
-    <DropdownMenuTrigger
+    <MenuTrigger
       // The grid's keys reach it (the table is one tab stop): never a Tab stop of its own.
       tabIndex={-1}
       data-grid-target=""
       className={cn(
-        "flex h-full min-h-9 w-full min-w-0 items-center justify-between gap-1.5 px-2 hover:bg-accent focus-visible:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset data-[state=open]:bg-accent rtl:flex-row-reverse [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground",
+        "flex h-full min-h-9 w-full min-w-0 items-center justify-between gap-1.5 px-2 hover:bg-accent focus-visible:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset data-open:bg-accent rtl:flex-row-reverse [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground",
         props.heading.className
       )}
     >
@@ -230,7 +235,7 @@ const DataTableColumnHeaderTrigger = (props: {
       {/* A plain heading with a menu carries the same mark as the others: the direction when the Sort menu sorts by
         its column, else both arrows. */}
       {props.sorts || props.heading.plain === true ? <Mark /> : null}
-    </DropdownMenuTrigger>
+    </MenuTrigger>
   )
 }
 
@@ -240,22 +245,26 @@ const DataTableColumnHeaderSort = (props: {
   readonly labels: { readonly ascending: string; readonly descending: string }
 }) => (
   <>
-    <DropdownMenuCheckboxItem
+    <MenuCheckboxItem
+      value="Asc"
       className={menuItem}
+      closeOnSelect
       checked={props.heading.sorted === "Asc"}
-      onClick={() => props.heading.onSort("Asc")}
+      onCheckedChange={() => props.heading.onSort("Asc")}
     >
       <ChevronUp />
       {props.labels.ascending}
-    </DropdownMenuCheckboxItem>
-    <DropdownMenuCheckboxItem
+    </MenuCheckboxItem>
+    <MenuCheckboxItem
+      value="Desc"
       className={menuItem}
+      closeOnSelect
       checked={props.heading.sorted === "Desc"}
-      onClick={() => props.heading.onSort("Desc")}
+      onCheckedChange={() => props.heading.onSort("Desc")}
     >
       <ChevronDown />
       {props.labels.descending}
-    </DropdownMenuCheckboxItem>
+    </MenuCheckboxItem>
   </>
 )
 
@@ -278,10 +287,16 @@ const DataTableColumnHeaderGroupBy = (props: {
     O.match({
       onNone: () => null,
       onSome: (grouping) => (
-        <DropdownMenuCheckboxItem className={menuItem} checked={grouping.grouped} onClick={grouping.onToggle}>
+        <MenuCheckboxItem
+          value="GroupBy"
+          className={menuItem}
+          closeOnSelect
+          checked={grouping.grouped}
+          onCheckedChange={() => grouping.onToggle()}
+        >
           <ListTree />
           {groupWords.groupBy}
-        </DropdownMenuCheckboxItem>
+        </MenuCheckboxItem>
       )
     })
   )
@@ -336,23 +351,26 @@ const DataTableColumnHeaderEntries = (props: {
   readonly entries: ReadonlyArray<HeadingEntry>
   readonly labels: { readonly ascending: string; readonly descending: string; readonly hide: string }
 }) => (
-  <DropdownMenuContent
-    align="start"
-    sideOffset={0}
-    className="w-36 min-w-(--radix-dropdown-menu-trigger-width) data-closed:fill-mode-forwards"
-    onCloseAutoFocus={returnFocusInPlace}
-  >
+  // ui-sdk gives focus back to the button without scrolling, and only when focus was in the menu (or lost), so the
+  // heading needs no return of its own.
+  <MenuContent align="start" sideOffset={0} className="w-36 min-w-(--anchor-width)">
     {A.contains(props.entries, "Sort") && <DataTableColumnHeaderSort heading={props.heading} labels={props.labels} />}
     {A.contains(props.entries, "Hide") && (
-      <DropdownMenuCheckboxItem className={menuItem} checked={false} onClick={props.heading.onHide}>
+      <MenuCheckboxItem
+        value="Hide"
+        className={menuItem}
+        closeOnSelect
+        checked={false}
+        onCheckedChange={() => props.heading.onHide()}
+      >
         <EyeOff />
         {props.labels.hide}
-      </DropdownMenuCheckboxItem>
+      </MenuCheckboxItem>
     )}
     <DataTableColumnHeaderFormat heading={props.heading} entries={props.entries} />
     <DataTableColumnHeaderGroupBy heading={props.heading} entries={props.entries} />
     <DataTableColumnHeaderMoves heading={props.heading} entries={props.entries} />
-  </DropdownMenuContent>
+  </MenuContent>
 )
 
 /**
@@ -364,10 +382,10 @@ const DataTableColumnHeaderEntries = (props: {
 export const DataTableColumnHeader = ({ labels = english, ...props }: DataTableColumnHeaderProps) => {
   const entries = headingEntries(headingFactsOf(props))
   return A.isReadonlyArrayNonEmpty(entries) ? (
-    <DropdownMenu>
+    <Menu>
       <DataTableColumnHeaderTrigger heading={props} sorts={A.contains(entries, "Sort")} />
       <DataTableColumnHeaderEntries heading={props} entries={entries} labels={labels} />
-    </DropdownMenu>
+    </Menu>
   ) : (
     <DataTableColumnHeaderPlain heading={props} />
   )
