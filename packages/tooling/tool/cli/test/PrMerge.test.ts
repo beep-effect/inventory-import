@@ -4,14 +4,16 @@
  * checks the head merged with a `main` that moved (#451 and #452, which met on one line), and checks again when
  * `main` moves under it. Where `main` has a merge queue, the gate adds the head to it with GitHub's enqueue and never
  * merges it itself, a `main` that moved is the queue's to check, not the workstation's, a pull request already in the
- * queue is left there, and one pushed since is refused naming both heads. GitHub and the workstation are stand-ins, so
- * nothing is merged.
+ * queue is left there, and one pushed since is refused naming both heads. The gate submits nothing while a check the
+ * base requires is running or red, and an enqueue that does not end in the queue (refused, or interrupted) takes back
+ * GitHub's auto-merge request and the queue entry. GitHub and the workstation are stand-ins, so nothing is merged.
  *
  * @packageDocumentation
  */
 
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
@@ -27,6 +29,7 @@ import {
   jobStateOf,
   mendsOf,
   mergeVerdict,
+  requiredStateOf,
   settledByStanding,
   testedMainOf
 } from "../src/commands/Pr/PrMerge.rules.ts"
@@ -67,7 +70,9 @@ const greenMain = MainRun.cases.Found.make({ runId: 1, head: MAIN_A, jobs: requi
  * directly unless `landing` says it has a merge queue, and GitHub merges at `MERGE_COMMIT` unless `submissions` says
  * otherwise. Where it has a queue, the pull request stands at its head out of the queue unless `standings` says
  * otherwise, and GitHub enqueues it at place 2 unless `enqueueRefusal` gives the words it refuses with. Reading where
- * it stands fails from the read `standingFailsFrom` names (0 being the first) on, when it names one.
+ * it stands fails from the read `standingFailsFrom` names (0 being the first) on, when it names one. The checks the
+ * base requires are answered from `required` in order (none reported unless it says), and the enqueue is interrupted
+ * after GitHub took it when `enqueueInterrupts` says so.
  */
 interface World {
   readonly target: MergeTarget
@@ -80,6 +85,8 @@ interface World {
   readonly standings?: ReadonlyArray<QueueStanding>
   readonly enqueueRefusal?: string
   readonly standingFailsFrom?: number
+  readonly required?: ReadonlyArray<ReadonlyArray<CiJob>>
+  readonly enqueueInterrupts?: boolean
 }
 
 const merged = MergeSubmission.cases.Merged.make({ commit: MERGE_COMMIT })
@@ -87,6 +94,11 @@ const queued = MergeSubmission.cases.Queued.make({})
 
 const outOfQueue = (head: string) => QueueStanding.make({ head, position: O.none() })
 const inQueueAt = (position: number) => QueueStanding.make({ head: HEAD, position: O.some(position) })
+/** Out of the queue, with the auto-merge request GitHub makes of an enqueue while a required check has not passed. */
+const autoMerged = QueueStanding.make({ head: HEAD, position: O.none(), autoMerge: true })
+
+const SIMILAR_CODE = "Fallow similar code review"
+const INTERRUPTED = "interrupted"
 
 const ENQUEUE_REFUSAL = "Adding #452 to the merge queue at dddddddd failed (gh exited 1): the merge queue is paused"
 const STANDING_FAILURE = "Reading where #452 stands failed (gh exited 1): the connection was reset"
@@ -96,8 +108,8 @@ const IN_QUEUE_AT_TWO =
 const passed = RecheckOutcome.cases.Passed.make({})
 
 /**
- * What the gate did in a world: what it answered or refused, what it merged directly, what it asked the merge queue to
- * take, and what it checked and waited for.
+ * What the gate did in a world: what it answered or refused (`INTERRUPTED` when it was interrupted), what it merged
+ * directly, what it asked the merge queue to take, what it took back after, and what it checked and waited for.
  */
 interface Seen {
   readonly accepted: boolean
@@ -106,6 +118,8 @@ interface Seen {
   readonly enqueues: ReadonlyArray<string>
   readonly rechecks: ReadonlyArray<string>
   readonly watches: number
+  readonly takenBack: ReadonlyArray<string>
+  readonly requiredWatches: number
 }
 
 const gate = Effect.fn("gate")(function* (run: {
@@ -122,6 +136,9 @@ const gate = Effect.fn("gate")(function* (run: {
   const enqueues = yield* Ref.make(A.empty<string>())
   const checked = yield* Ref.make(A.empty<string>())
   const watched = yield* Ref.make(0)
+  const requiredReads = yield* Ref.make(0)
+  const requiredWatched = yield* Ref.make(0)
+  const tookBack = yield* Ref.make(A.empty<string>())
   const nth = <T>(answers: { readonly list: ReadonlyArray<T>; readonly counter: Ref.Ref<number> }) =>
     Ref.getAndUpdate(answers.counter, Num.increment).pipe(
       Effect.map((n) =>
@@ -134,6 +151,9 @@ const gate = Effect.fn("gate")(function* (run: {
   const answer = yield* mergeThroughGate({ number: world.target.number, wait, head: run.head }).pipe(
     Effect.map((said) => ({ accepted: true, said })),
     Effect.catchTag("RepoError", (error) => Effect.succeed({ accepted: false, said: error.message })),
+    Effect.catchCause((cause) =>
+      Effect.succeed({ accepted: false, said: Cause.hasInterrupts(cause) ? INTERRUPTED : Cause.pretty(cause) })
+    ),
     Effect.provideService(
       MergeGitHub,
       MergeGitHub.of({
@@ -161,14 +181,27 @@ const gate = Effect.fn("gate")(function* (run: {
             )
           )
         ),
+        required: Effect.fn("required")(() =>
+          nth({
+            list: O.getOrElse(O.fromUndefinedOr(world.required), (): ReadonlyArray<ReadonlyArray<CiJob>> => [[]]),
+            counter: requiredReads
+          })
+        ),
+        watchRequired: Effect.fn("watchRequired")(() => Ref.update(requiredWatched, Num.increment)),
+        disableAutoMerge: Effect.fn("disableAutoMerge")((id: string) =>
+          Ref.update(tookBack, A.append(`the auto-merge request of ${id}`))
+        ),
+        dequeue: Effect.fn("dequeue")((id: string) => Ref.update(tookBack, A.append(`the queue entry of ${id}`))),
         enqueue: Effect.fn("enqueue")(({ number, id, head }) =>
           Ref.update(enqueues, A.append(`#${number} at ${head} as ${id}`)).pipe(
             Effect.andThen(
-              O.match(O.fromUndefinedOr(world.enqueueRefusal), {
-                onNone: (): Effect.Effect<number, RepoError> => Effect.succeed(2),
-                onSome: (message): Effect.Effect<number, RepoError> =>
-                  Effect.fail(RepoError.make({ path: "gh", message }))
-              })
+              O.contains(O.fromUndefinedOr(world.enqueueInterrupts), true)
+                ? Effect.interrupt
+                : O.match(O.fromUndefinedOr(world.enqueueRefusal), {
+                    onNone: (): Effect.Effect<number, RepoError> => Effect.succeed(2),
+                    onSome: (message): Effect.Effect<number, RepoError> =>
+                      Effect.fail(RepoError.make({ path: "gh", message }))
+                  })
             )
           )
         ),
@@ -199,7 +232,9 @@ const gate = Effect.fn("gate")(function* (run: {
     merges: yield* Ref.get(merges),
     enqueues: yield* Ref.get(enqueues),
     rechecks: yield* Ref.get(checked),
-    watches: yield* Ref.get(watched)
+    watches: yield* Ref.get(watched),
+    takenBack: yield* Ref.get(tookBack),
+    requiredWatches: yield* Ref.get(requiredWatched)
   }
 })
 
@@ -477,6 +512,7 @@ describe("the merge gate, where main has a merge queue", () => {
       expect(seen.merges).toEqual([])
       expect(seen.enqueues).toEqual([`#452 at ${HEAD} as ${NODE_ID}`])
       expect(seen.said).toBe(IN_QUEUE_AT_TWO)
+      expect(seen.takenBack).toEqual([])
     })
   )
 
@@ -646,6 +682,128 @@ describe("the merge gate, where main has a merge queue", () => {
   )
 
   it.effect(
+    "takes back the auto-merge request GitHub made of a refused enqueue, and says GitHub's words",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const seen = yield* gate({
+        world: {
+          target: target(),
+          mains: [MAIN_A],
+          mainRun: greenMain,
+          runs: [passedOn(MAIN_A)],
+          recheck: passed,
+          landing: "Queue",
+          standings: [outOfQueue(HEAD), autoMerged],
+          enqueueRefusal: ENQUEUE_REFUSAL
+        },
+        wait: true,
+        head: O.some(HEAD)
+      })
+      expect(seen.accepted).toBe(false)
+      expect(seen.said).toBe(ENQUEUE_REFUSAL)
+      expect(seen.enqueues).toEqual([`#452 at ${HEAD} as ${NODE_ID}`])
+      expect(seen.takenBack).toEqual([`the auto-merge request of ${NODE_ID}`])
+    })
+  )
+
+  it.effect(
+    "takes the pull request out of the queue and back its auto-merge request when the gate is interrupted during the enqueue",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const seen = yield* gate({
+        world: {
+          target: target(),
+          mains: [MAIN_A],
+          mainRun: greenMain,
+          runs: [passedOn(MAIN_A)],
+          recheck: passed,
+          landing: "Queue",
+          standings: [outOfQueue(HEAD), QueueStanding.make({ head: HEAD, position: O.some(1), autoMerge: true })],
+          enqueueInterrupts: true
+        },
+        wait: true,
+        head: O.some(HEAD)
+      })
+      expect(seen.accepted).toBe(false)
+      expect(seen.said).toBe(INTERRUPTED)
+      expect(seen.enqueues).toEqual([`#452 at ${HEAD} as ${NODE_ID}`])
+      expect(seen.takenBack).toEqual([`the auto-merge request of ${NODE_ID}`, `the queue entry of ${NODE_ID}`])
+    })
+  )
+
+  it.effect(
+    "takes nothing back after a refused enqueue that left nothing, and nothing from a pull request queued before it asked",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const world = {
+        target: target(),
+        mains: [MAIN_A],
+        mainRun: greenMain,
+        runs: [passedOn(MAIN_A)],
+        recheck: passed,
+        landing: "Queue" as const
+      }
+      const refusedClean = yield* gate({
+        world: { ...world, enqueueRefusal: ENQUEUE_REFUSAL },
+        wait: false,
+        head: O.none()
+      })
+      const queuedBefore = yield* gate({ world: { ...world, standings: [inQueueAt(1)] }, wait: false, head: O.none() })
+      expect(refusedClean.accepted).toBe(false)
+      expect(refusedClean.takenBack).toEqual([])
+      expect(queuedBefore.accepted).toBe(true)
+      expect(queuedBefore.enqueues).toEqual([])
+      expect(queuedBefore.takenBack).toEqual([])
+    })
+  )
+
+  it.effect(
+    "submits nothing while a check the base requires is still running, and with --wait waits for it, then enqueues",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const world = {
+        target: target(),
+        mains: [MAIN_A],
+        mainRun: greenMain,
+        runs: [passedOn(MAIN_A)],
+        recheck: passed,
+        landing: "Queue" as const,
+        required: [[running(SIMILAR_CODE)], [passing(SIMILAR_CODE)]]
+      }
+      const refusedNow = yield* gate({ world, wait: false, head: O.none() })
+      const waited = yield* gate({ world, wait: true, head: O.none() })
+      expect(refusedNow.accepted).toBe(false)
+      expect(refusedNow.said).toContain(`required check "${SIMILAR_CODE}" on dddddddd is still running`)
+      expect(refusedNow.enqueues).toEqual([])
+      expect(refusedNow.requiredWatches).toBe(0)
+      expect(waited.accepted).toBe(true)
+      expect(waited.requiredWatches).toBe(1)
+      expect(waited.enqueues).toEqual([`#452 at ${HEAD} as ${NODE_ID}`])
+      expect(waited.said).toBe(IN_QUEUE_AT_TWO)
+    })
+  )
+
+  it.effect(
+    "refuses, with or without --wait, a check the base requires that is red, and submits nothing",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const seen = yield* gate({
+        world: {
+          target: target(),
+          mains: [MAIN_A],
+          mainRun: greenMain,
+          runs: [passedOn(MAIN_A)],
+          recheck: passed,
+          landing: "Queue",
+          required: [[passing("Check, test and build"), red(SIMILAR_CODE)]]
+        },
+        wait: true,
+        head: O.none()
+      })
+      expect(seen.accepted).toBe(false)
+      expect(seen.said).toContain(`required check "${SIMILAR_CODE}" on dddddddd is red`)
+      expect(seen.enqueues).toEqual([])
+      expect(seen.requiredWatches).toBe(0)
+      expect(seen.takenBack).toEqual([])
+    })
+  )
+
+  it.effect(
     "still refuses a red main, a red run, a run still running and a head other than the one named",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const world = {
@@ -750,6 +908,16 @@ describe("what the gate reads", () => {
         jobStateOf
       )
     ).toEqual(["Passed", "Passed", "Passed", "Red", "Red", "Running", "Running"])
+  })
+
+  it("reads a required check's bucket: pending is running, a pass or a skip passed, and any other end red", () => {
+    expect(A.map(["pending", "pass", "skipping", "fail", "cancel"], requiredStateOf)).toEqual([
+      "Running",
+      "Passed",
+      "Passed",
+      "Red",
+      "Red"
+    ])
   })
 
   it("reads the main a run tested from its step's name, and only a full commit", () => {
