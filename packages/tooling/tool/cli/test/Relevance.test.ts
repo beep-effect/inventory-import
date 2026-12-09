@@ -20,6 +20,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 
+import { RepoError } from "../src/Cli.errors.ts"
 import {
   HistoryRun,
   RecordId,
@@ -663,7 +664,9 @@ describe("ci relevance --local", () => {
         // Each read of GitHub, of the census cache or of CI's kept times dies, so one call fails the test.
         const asked = (name: string) =>
           Effect.fn(name)(function* (): Effect.fn.Return<never> {
-            return yield* Effect.die(`${name} was asked`)
+            return yield* Effect.die(
+              RepoError.make({ path: name, message: "A local read asked GitHub or a cache of CI" })
+            )
           })
         const github = ciGitHubStandIn({
           given: { coreQuota: asked("coreQuota")(), runsCount: asked("runsCount") },

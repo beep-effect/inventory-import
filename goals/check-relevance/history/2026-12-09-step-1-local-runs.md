@@ -55,7 +55,7 @@ stays `doing` until a week of local runs is printed from `main`.
 (13 merged pull requests, 509 calls of the core quota, none from the cache):
 
 ```text
-Local check runs on this host started from 2026-12-05T00:00:00Z to 2026-12-05T01:00:00Z: 19 finished, 10 of them with a turbo run noted (/home/worker/.cache/beep/check-records/tbk-worker.ndjson); a run stopped before its turbo run ended notes none, and its task time cannot be told
+Local check runs on this host started from 2026-12-05T00:00:00Z to 2026-12-05T01:00:00Z: 19 finished, 10 of them with a turbo run noted (~/.cache/beep/check-records/tbk-worker.ndjson); a run stopped before its turbo run ended notes none, and its task time cannot be told
 
 Run              Kind      Worktree          Started               Paths         Wall min  Task min  Whole tree  Not reached  Share  Notes
 mx9nkbl1-dcmx1z  Changed   website-lazy-app  2026-12-05T00:06:42Z  not recorded  7.5       0         -           -            -      0 of 1 turbo runs' times found
@@ -109,7 +109,7 @@ prints the judged run and reads nothing else.
 `bun run beep ci relevance --local` on this host, 2026-12-09, the last seven days (no GitHub call; 114 rows, cut):
 
 ```text
-Local check runs on this host started from 2026-12-02T19:54:54Z to 2026-12-09T19:54:54Z: 220 finished, 114 of them with a turbo run noted (/home/worker/.cache/beep/check-records/tbk-worker.ndjson); a run stopped while turbo ran notes that turbo run with its counts unknown, and a line written before it did notes none
+Local check runs on this host started from 2026-12-02T19:54:54Z to 2026-12-09T19:54:54Z: 220 finished, 114 of them with a turbo run noted (~/.cache/beep/check-records/tbk-worker.ndjson); a run stopped while turbo ran notes that turbo run with its counts unknown, and a line written before it did notes none
 Task time: the minutes a run's turbo tasks ran, the tasks running at one moment sharing it equally, from the summaries its worktree kept in .turbo/runs written while it ran; time outside turbo's tasks is not counted. A task is judged as in CI, only when the record kept every path of the change. No line is set for local runs yet.
 
 Run              Kind      Worktree                      Started               Paths         Wall min  Task min  Whole tree  Not reached  Share  Notes
