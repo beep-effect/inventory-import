@@ -26,7 +26,6 @@ import { maxAisleLabelLength } from "@inventory/catalog-contract/Item/values/Ais
 import { Count } from "@inventory/catalog-contract/Item/values/Count.value"
 import { IsoDate } from "@inventory/catalog-contract/Item/values/IsoDate.value"
 import { maxNameLength } from "@inventory/catalog-contract/Item/values/ItemFields.value"
-import type { Stocking } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import { discontinuedOn, isActive, stockingOf } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { UnitCost, costDigits } from "@inventory/catalog-contract/Item/values/UnitCost.value"
@@ -285,19 +284,7 @@ export declare namespace EditedItem {
    *
    * @category models
    */
-  export interface Encoded {
-    readonly name: string
-    readonly description: string | null
-    readonly category: Category.Encoded
-    readonly uom: Uom.Encoded
-    readonly unitCost: string
-    readonly quantityOnHand: number
-    readonly reorderPoint: number | null
-    readonly stocking: Stocking.Encoded
-    readonly lotTracked: boolean
-    readonly firstReceivedOn: string | null
-    readonly aisleLabel: string | null
-  }
+  export type Encoded = Omit<ItemEdit.Encoded, "revision">
 }
 
 /**
