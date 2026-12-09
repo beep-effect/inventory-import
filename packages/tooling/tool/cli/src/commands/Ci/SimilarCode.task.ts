@@ -31,9 +31,14 @@ import { $I } from "../../internal/identity.ts"
 /**
  * The committed verdicts file, from the root.
  *
+ * **Details**
+ *
+ * It sits beside `.fallowrc.jsonc`, not in `.fallow/`: fallow writes `.fallow/.gitignore` as `*` on every run, which
+ * ignores everything in that folder, and a committed file there is then one `.gitignore` names.
+ *
  * @category constants
  */
-export const verdictsFile = ".fallow/similar-code-verdicts.json"
+export const verdictsFile = ".fallow-similar-code-verdicts.json"
 
 class PhaseCompletion extends S.Opaque<PhaseCompletion, { readonly brand: unique symbol }>()(
   S.Struct({

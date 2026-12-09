@@ -15939,6 +15939,15 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "decide routes any request to its judge by where it goes (an identity host, a sign-in host, off the target, a denied path, an endpoint). signInHostAtOnce is one judge's first step: it settles a sign-in host's request before its type is read. Both are early returns over a request; they decide different things."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:5dcef2ea956c54cf1cacdac9f9f29885a25af7ec78cb20221ca0592e2c60693a",
+      "review_key": "similar-code:review:v1:a534af3f348429adb21bac28c289159cd18fc7d62862edaa17ea316d0d95197a",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Both fold an effect's exit inside a test. said, in the app-map debug test, turns any run into the words it ended with (the refusal's text or \"went on\") so the test can compare them. refused, in the rehearsal envelope test, fails the test when the effect succeeds and discards the failure: an assertion, not a reading. They answer different questions."
     }
   ]
 }

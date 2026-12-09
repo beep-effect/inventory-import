@@ -20,7 +20,7 @@ At 12:54:58 UTC on December 5, the operator finished reading back the isolated r
 | Rows too large for a single SQL text statement | All 16 were reassembled and matched |
 | Foreign key violations | 0 |
 | Existing Acceptance import | One matching batch, 155 distinct stored item IDs and 155 corresponding projected rows |
-| Result | All 200 outcomes matched, comprising 155 created and 45 excluded |
+| Result | All 200 row outcomes matched: 155 imported and 45 not imported. The original receipt's review read Ready 155, Needs a decision 24 and Cannot import 21 |
 
 The content comparison included schema definitions, seed and account rows, upload and import chunks, and D1 projection markers. It excluded provider internals and SQLite's physical search-index backing tables. The [original acceptance receipt](../../repository-acceptance/history/2026-12-05-step-7-after-wait-and-explain.md) identifies the import and its independent SKU and name reconciliation. The operator retains the detailed aggregate receipt privately.
 
