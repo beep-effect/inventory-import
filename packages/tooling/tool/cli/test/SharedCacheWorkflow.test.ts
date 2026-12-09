@@ -362,7 +362,8 @@ layer(here)("the shared cache in ci.yml", (it) => {
       const others = R.filter(jobs, (_, name) => !A.contains(shared, name))
       expect(R.keys(others).length).toBeGreaterThan(0)
       for (const [name, job] of R.toEntries(others)) {
-        expect(job.environment, name).toBeUndefined()
+        // The preview deploys in its own environment, whose secrets are the preview account's, never the cache's.
+        expect(job.environment, name).toEqual(name === "preview" ? "preview" : undefined)
         expect(A.some(job.steps ?? [], isSharedCache), name).toBe(false)
       }
     })

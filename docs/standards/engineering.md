@@ -104,8 +104,9 @@ My engineering rules are in `CLAUDE.md` and [patterns](../patterns.md). This pag
   is held in processor time (`packages/tooling/tool/cli/test/Startup.test.ts`).
 - **A pull request runs what its change can fail** (`goals/change-classification`). CI's plan job allocates each
   partition by its profile rule (`bun run beep check profile <job>`'s) and leaves out, with a stated skip, one whose
-  change is documents only or reaches nothing it runs; a job outside CI's check (the preview, the fallow audit) asks
-  the profile itself and skips its work, green: Markdown under `docs/`, `goals/`, `explorations/`, the root's
+  change is documents only or reaches nothing it runs; the jobs of their own a pull request starts beside the check
+  (the preview, the Fallow audit, the Fallow similar code review) are jobs of `ci.yml` the plan lists in `started`,
+  and one it leaves out takes no runner: Markdown under `docs/`, `goals/`, `explorations/`, the root's
   `decisions/`, `.agents/` or at the root is a document, unless a package's task names it as an input; any file the
   command does not know is code. On documents only no package task runs and no preview is deployed; the root laws
   run on every change, in the `laws` job. A change to the install, a workflow or the rule files themselves

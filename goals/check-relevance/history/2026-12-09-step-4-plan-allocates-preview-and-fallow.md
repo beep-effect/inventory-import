@@ -1,15 +1,17 @@
 ---
 type: History
 title: "check-relevance step 4, the plan allocates the preview and the Fallow jobs"
-description: "How the preview and the two Fallow jobs start today, what a documents-only pull request starts, the three rows the plan now allocates and prints, the replay of their rules, and the two questions that hold the workflows."
+description: "How the preview and the two Fallow jobs started, what a documents-only pull request started, the three rows the plan allocates, the jobs moved into ci.yml and started by the plan, the replay of their rules, and what a real pull request has to show."
 ---
 
 # Step 4: the preview and the Fallow audit allocated by the plan
 
 Built on 2026-12-09 on the branch `check-relevance/step-4-plan-allocates-preview-and-fallow`, from `origin/main`
-`eeff4916c`. The step stays `doing`: the plan allocates and prints the three jobs, and no workflow reads it yet. How
-a job of another workflow is started by the plan, and whether the required similar code review may be skipped, are
-Benjamin's (below).
+`eeff4916c`, with `main` merged in at `70f722919` (#1495, the similar-code verdicts moved to
+`.fallow-similar-code-verdicts.json`). The step stays `doing` until a real documents-only pull request and its merge
+group are read. Two decisions of Benjamin's settle the wiring:
+[the jobs move into ci.yml](../../../explorations/check-selection/decisions/2026-12-09-the-preview-and-the-fallow-jobs-move-into-ci.md)
+and [a documents-only change skips the similar code review with no runner](../../../explorations/check-selection/decisions/2026-12-09-a-documents-only-change-skips-the-similar-code-review-with-no-runner.md).
 
 ## What was found
 
@@ -63,22 +65,53 @@ code review" asks the same rule and was not replayed by name.
   Their weights are the longest of six runs on code pull requests (81, 80 and 972 s), not a census.
 - **Rules** (`CiPlan.rules.ts`): `planFor` leaves a pull-request-only row out of a merge group and a push; `jobOf`
   is none for a started job, so no matrix holds one; `startedFor` lists the started jobs a plan allocates.
-- **Command** (`CiPlan.task.ts`): `ci plan --github` writes them as the output `started`, beside `jobs`. `ci.yml`'s
-  plan job does not expose it yet, and `ci plan --verify <id>` checks a started row as any other.
+- **Command** (`CiPlan.task.ts`): `ci plan --github` writes them as the output `started`, beside `jobs`, and
+  `ci plan --verify <id>` checks a started row as any other.
 - **The table's law** counts the three rows and holds no unit of work for them (`ci-partitions:check`: "the 23
   partitions of CiPartitions.data.ts hold each of the 241 units of CI's work once").
 
-The similar code review's reach is the one line that sets either answer to the question below: `profiled("fallow")`
-skips it by the plan, `PartitionReach.cases.Every.make({})` runs it on every change.
+The similar code review's reach is `profiled("fallow")`, which skips it by the plan;
+`PartitionReach.cases.Every.make({})` would run it on every change.
 
-## Not built, and why
+## The workflows
 
-- **No workflow reads the plan's `started` output.** A workflow file starts a runner for every job it decides on,
-  so `deploy.yml` and `fallow.yml` cannot read `ci.yml`'s plan without one: the job has to move into `ci.yml`, or
-  be called from it, which renames its check. Which is Benjamin's (below). Until then each job keeps its own
-  profile step and its runner.
-- **The preview's removal** stays on every closed pull request. Whether it can know no preview was made is for the
-  wiring's answer.
+- **`ci.yml`**: the plan job exposes `started`. Three jobs follow the reasoner, each `needs: plan`, named as before
+  and deriving the plan again (`ci plan --verify <row>`) before its work:
+  - "Preview" (`preview`): moved from `deploy.yml` with its environment, secrets, concurrency group, 45 minutes, the
+    plan it shows and the database check before the deploy; it starts when `started` lists `preview` and the plan
+    job succeeded. Its own profile step is gone: the plan replaced it.
+  - "Fallow audit" (`audit`) and "Fallow similar code review" (`similar-code-review`): moved from `fallow.yml` with
+    their permissions, steps and the two fallow settings; each starts when `started` lists it, or when the plan job
+    failed or was cancelled on its own (`!cancelled()` and `needs.plan.result != 'success'`). The review runs on a
+    pull request and a merge group. Its steps read `REVIEW`, the same condition, so the short-runner fallback is
+    its `if` losing the allocation and nothing else.
+- **`deploy.yml`** starts on a pull request's close (`types: [closed]`) and on CI's completed run: the removal,
+  staging and production, unchanged. The deploy jobs' 45-minute note moved to staging's job.
+- **`fallow.yml`** starts on a push to `main`, the schedule and by hand: the badge and the nightly jobs.
+- The pre-push plan's fingerprints of the three files are written again (`PrePushWorkflows.data.ts`), read against
+  the hook's plan, which still runs the audit and the review by the same profile rules.
+
+## When the plan job fails
+
+- **Preview**: not started. It needs the plan to succeed, and "Check, test and build" fails on that plan, so nothing
+  merges.
+- **Fallow audit**: started in full, its plan check skipped, as a change the plan cannot read runs everything.
+- **Fallow similar code review**: started in full the same way, so a review a broken plan left out cannot pass the
+  required check unrun. When the whole run is cancelled by a newer push, none of the three starts, as before.
+
+## What is new for a merge group and a closed pull request
+
+- **The similar code review in a merge group.** The plan reads no change on a merge group and allocates every row,
+  so the review now runs in full in every group. Before, its own profile step skipped a documents-only group: in
+  the last ten groups, the review took 30 to 43 s on eight and 951 and 952 s on two. A documents-only group now
+  pays the review's whole run, about 16 minutes. Kept on the safe side and handed to Benjamin.
+- **A preview deploy in flight is cancelled by a newer push**, since `ci.yml` cancels a pull request's run in
+  progress and `deploy.yml` did not. Alchemy's stage lease, which a killed deploy stops refreshing, expires after
+  60 s (`LEASE_TTL_MS` in `alchemy/lib/State/BucketState.js`); a deploy that comes sooner fails at once and is run
+  again. Handed to Benjamin.
+- **"Remove the preview"** still starts on every closed pull request. A closed pull request's run cannot read the
+  plan without a runner, and asking whether the stage exists takes the same install the removal does (33 s on
+  #1487), so nothing cheaper was found. A documents-only pull request's close therefore still bills one minute.
 
 ## What was checked
 
@@ -86,12 +119,15 @@ skips it by the plan, `PartitionReach.cases.Every.make({})` runs it on every cha
 - `test/CiPlan.test.ts` (24 cases, 2 new): a documents-only pull request starts none of the three; a change to one
   package of the CLI starts the audit and the similar code review and not the preview; a change to the app starts
   all three; a merge group and a push start the similar code review alone and say why the other two are left out.
-  `test/CheckProfile.test.ts`, `test/CheckReplay.test.ts`, `test/DeployWorkflow.test.ts`: pass.
+  `test/DeployWorkflow.test.ts` reads the preview from `ci.yml` beside `deploy.yml`'s jobs and holds every pin it
+  held, with the preview's condition, its `needs` and its plan check new. `test/CheckProfile.test.ts` holds that the
+  three jobs start from `started`, derive the plan again, and that `deploy.yml` and `fallow.yml` ask no profile and
+  start on no opened pull request or merge group. `test/CheckReplay.test.ts`: passes.
 - `bun run beep ci plan origin/main` on this branch: 23 of 23 allocated, a change to the plan's own files running
   every row.
 
 ## Not checked
 
-- The plan's `started` output in a real run of `ci.yml`: seen only after a push.
-- The documents-only count after the wiring, and the required name reporting when the plan leaves it out: both wait
-  for the wiring and a real pull request.
+- Any of it in a real run: the `started` output, the three jobs' conditions, the documents-only count, and the
+  required "Fallow similar code review" reported as skipped on a pull request and taken by the merge queue. Each is
+  read on a real pull request after the push.

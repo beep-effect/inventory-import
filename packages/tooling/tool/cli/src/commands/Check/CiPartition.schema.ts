@@ -417,8 +417,8 @@ const extras = S.Array(PartitionExtra).pipe(S.annotateKey({ description: "The st
  *
  * **Details**
  *
- * `preview` is the pull request's preview deploy (`deploy.yml`), `audit` the Fallow audit and `similar-code-review`
- * the Fallow similar code review (`fallow.yml`). The plan lists the ones it allocates; each runs its own steps.
+ * `preview` is the pull request's preview deploy, `audit` the Fallow audit and `similar-code-review` the Fallow similar
+ * code review, each a job of `ci.yml` that starts when the plan lists it. Each runs its own steps.
  *
  * @category models
  */
