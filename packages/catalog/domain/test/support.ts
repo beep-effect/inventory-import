@@ -10,9 +10,12 @@ import type * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import * as Layer from "effect/Layer"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as Ref from "effect/Ref"
+import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import * as English from "@beep/locale/English"
@@ -21,15 +24,22 @@ import { ReaderLocale } from "@beep/locale/ReaderLocale"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import type { UploadNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import { TakeBackRequest } from "@inventory/catalog-contract/Import/Press.payload"
+import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { UploadChunk } from "@inventory/catalog-contract/Staging/Upload.payload"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
 import { UploadHead } from "@inventory/catalog-contract/Staging/values/UploadHead.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
+import type { ItemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+import { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.port"
+import * as CreateItem from "@inventory/catalog-domain/Item/commands/CreateItem.command"
+import type { ItemRowWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
 import { columnLetter } from "@inventory/catalog-domain/Reading/SheetLayout.rules"
 import { emptyText } from "@inventory/catalog-domain/Review/CellReading.rules"
 import type { Forbidden } from "@inventory/kernel/AccessError"
@@ -37,7 +47,7 @@ import { CurrentActor } from "@inventory/kernel/Actor"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import type { Role } from "@inventory/kernel/Role"
-import type { StorageUnavailable } from "@inventory/kernel/Storage"
+import { StorageUnavailable } from "@inventory/kernel/Storage"
 
 const member: {
   (name: string, role: Role, organization: string): (id: string) => Member
@@ -191,3 +201,64 @@ export const confirmPress = () => ({ commandId: ConfirmId.make(SecureRandom.uuid
 /** A new press of Take back, over the twins. */
 export const takeBackPress = (): TakeBackRequest =>
   TakeBackRequest.make({ commandId: SecureRandom.uuidV4Unsafe(), seen: 0 })
+
+/** `ItemRows`' store behind a gate, and the two moves of the gate. */
+export type HeldItemRows = {
+  /** The store and its records, as `itemRowsMemory` gives them, behind the gate. */
+  readonly layer: Layer.Layer<ItemRowStore | ItemRowsMemory>
+  /** Shuts the gate: each write of `ItemRows` is refused as storage unavailable, so the projection does not advance. */
+  readonly hold: Effect.Effect<void>
+  /** Opens the gate: the next write goes through. */
+  readonly letThrough: Effect.Effect<void>
+}
+
+/**
+ * `ItemRows` held back on demand, for a test of what waits for it. A refused batch is handed again only when the
+ * organization's next item event reaches the projection: after `letThrough`, send `nudgeOf` the organization.
+ */
+export const heldItemRows = Effect.fnUntraced(function* (): Effect.fn.Return<HeldItemRows> {
+  const open = yield* Ref.make(true)
+  const layer = ItemRowStore.pipe(
+    Effect.service,
+    Effect.map((inner) => {
+      const write: Context.Service.Shape<typeof ItemRowStore>["write"] = dual(
+        2,
+        (writes: ReadonlyArray<ItemRowWrite>, organization: string): Effect.Effect<void, StorageUnavailable> =>
+          open.pipe(
+            Ref.get,
+            Effect.flatMap((through) =>
+              through ? inner.write(writes, organization) : Effect.fail(StorageUnavailable.make({ during: "Write" }))
+            )
+          )
+      )
+      return ItemRowStore.of({ ...inner, write })
+    }),
+    Layer.effect(ItemRowStore),
+    Layer.provideMerge(itemRowsMemory)
+  )
+  return { layer, hold: Ref.set(open, false), letThrough: Ref.set(open, true) }
+})
+
+/**
+ * The creation of an item of the organization no import wrote, made from `item` under its own SKU: its event reaches
+ * `ItemRows` under the organization's key, so a batch the gate refused is handed again.
+ */
+export const nudgeOf = Effect.fnUntraced(function* (input: {
+  readonly organizationId: string
+  readonly item: ItemFields
+}): Effect.fn.Return<CreateItem.Command> {
+  const sku = "ZZZ-0001"
+  const fields = yield* ItemFields.FromJson.encodeEffect(ItemFields.make(Struct.assign(input.item, { sku }))).pipe(
+    Effect.orDie
+  )
+  return CreateItem.Command.make({
+    organizationId: input.organizationId,
+    sku,
+    fields,
+    version: "nudge",
+    importId: ImportId.make("00000000-0000-4000-8000-0000000000ff"),
+    confirm: "nudge",
+    row: 1,
+    part: 0
+  })
+})
