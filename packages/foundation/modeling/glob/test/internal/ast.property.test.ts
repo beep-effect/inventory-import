@@ -41,9 +41,9 @@ describe("AST property floor", () => {
     "ASTError encode/decode identity",
     [Arbitrary.schema(ASTError)],
     Effect.fnUntraced(function* ([value]): Effect.fn.Return<void, S.SchemaError> {
-      const encoded = yield* S.encodeEffect(ASTError)(value)
-      const decoded = yield* S.decodeEffect(ASTError)(encoded)
-      assert.isTrue(S.toEquivalence(ASTError)(decoded, value))
+      const encoded = yield* ASTError.encodeEffect(value)
+      const decoded = yield* ASTError.decodeEffect(encoded)
+      assert.isTrue(ASTError.equivalence(decoded, value))
     }),
     runs
   )

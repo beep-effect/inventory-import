@@ -243,11 +243,11 @@ describe("GlobPattern construction and schema", () => {
   it.effect(
     "class decode produces a working instance and encode emits only source",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const p = yield* S.decodeEffect(GlobPattern)({ source: "@scope/*" })
+      const p = yield* GlobPattern.decodeEffect({ source: "@scope/*" })
       assert.instanceOf(p, GlobPattern)
       assert.isFalse(p.matches("somepkg"))
       assert.isTrue(p.matches("@scope/x"))
-      const encoded = yield* S.encodeEffect(GlobPattern)(p)
+      const encoded = yield* GlobPattern.encodeEffect(p)
       assert.deepStrictEqual(encoded, { source: "@scope/*" })
     })
   )
@@ -255,7 +255,7 @@ describe("GlobPattern construction and schema", () => {
   it.effect(
     "class decode rejects an uncompilable pattern as SchemaError",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, GlobPattern> {
-      const e = yield* Effect.flip(S.decodeEffect(GlobPattern)({ source: Str.repeat(17)("{a,b}") }))
+      const e = yield* Effect.flip(GlobPattern.decodeEffect({ source: Str.repeat(17)("{a,b}") }))
       assert.strictEqual(e._tag, "SchemaError")
       const guardMessages = SchemaIssue.makeFormatterStandardSchemaV1({
         checkHook: (filter) =>
@@ -272,10 +272,10 @@ describe("GlobPattern construction and schema", () => {
   it.effect(
     "FromString decodes a bare string into a working instance and encodes back to source",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const p = yield* S.decodeEffect(GlobPattern.FromString)("@scope/*")
+      const p = yield* GlobPattern.FromString.decodeEffect("@scope/*")
       assert.instanceOf(p, GlobPattern)
       assert.isFalse(p.matches("somepkg"))
-      const value1 = yield* S.encodeEffect(GlobPattern.FromString)(p)
+      const value1 = yield* GlobPattern.FromString.encodeEffect(p)
       assert.strictEqual(value1, "@scope/*")
     })
   )
@@ -283,7 +283,7 @@ describe("GlobPattern construction and schema", () => {
   it.effect(
     "FromString surfaces uncompilable input as SchemaError",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, GlobPattern> {
-      const e = yield* Effect.flip(S.decodeEffect(GlobPattern.FromString)(Str.repeat(17)("{a,b}")))
+      const e = yield* Effect.flip(GlobPattern.FromString.decodeEffect(Str.repeat(17)("{a,b}")))
       assert.strictEqual(e._tag, "SchemaError")
     })
   )

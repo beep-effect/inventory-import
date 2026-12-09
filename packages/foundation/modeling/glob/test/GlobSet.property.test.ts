@@ -14,10 +14,10 @@ it.effect.prop(
   "GlobSet encoding and recompilation preserve ordered patterns, matching and exclusions",
   [Arbitrary.schema(GlobSet), Arbitrary.schema(S.String)],
   Effect.fnUntraced(function* ([value, candidate]): Effect.fn.Return<void, GlobPatternError | S.SchemaError> {
-    const encoded = yield* S.encodeEffect(GlobSet)(value)
-    const decoded = yield* S.decodeEffect(GlobSet)(encoded)
+    const encoded = yield* GlobSet.encodeEffect(value)
+    const decoded = yield* GlobSet.decodeEffect(encoded)
     assert.deepStrictEqual(decoded, value)
-    const value1 = yield* S.encodeEffect(GlobSet)(decoded)
+    const value1 = yield* GlobSet.encodeEffect(decoded)
     assert.deepStrictEqual(value1, encoded)
     const recompiled = yield* GlobSet.compile(decoded.patterns)
     assert.deepStrictEqual(recompiled.patterns, value.patterns)

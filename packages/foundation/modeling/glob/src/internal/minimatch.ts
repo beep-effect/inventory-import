@@ -85,7 +85,11 @@ export class MinimatchError extends S.TaggedError<MinimatchError, { readonly bra
     description:
       "Programmer error raised when the internal matcher reaches an impossible state while matching a path against a compiled pattern."
   }
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(this)
+  static readonly encodeEffect = S.encodeEffect(this)
+  static readonly equivalence = S.toEquivalence(this)
+}
 
 const starDotExtRE = /^\*+([^+@!?*[(]*)$/
 const starDotExtTest = (ext: string) => (f: string) => !Str.startsWith(".")(f) && Str.endsWith(ext)(f)

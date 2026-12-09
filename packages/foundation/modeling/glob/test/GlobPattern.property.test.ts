@@ -27,9 +27,9 @@ describe("GlobPattern schema and compilation laws", () => {
     "guard errors encode/decode preserves diagnostic fields",
     [Arbitrary.schema(GlobPatternError)],
     Effect.fnUntraced(function* ([value]): Effect.fn.Return<void, S.SchemaError> {
-      const encoded = yield* S.encodeEffect(GlobPatternError)(value)
-      const decoded = yield* S.decodeEffect(GlobPatternError)(encoded)
-      const value1 = yield* S.encodeEffect(GlobPatternError)(decoded)
+      const encoded = yield* GlobPatternError.encodeEffect(value)
+      const decoded = yield* GlobPatternError.decodeEffect(encoded)
+      const value1 = yield* GlobPatternError.encodeEffect(decoded)
       assert.deepStrictEqual(value1, encoded)
       assert.strictEqual(decoded.message, value.message)
     }),
@@ -40,8 +40,8 @@ describe("GlobPattern schema and compilation laws", () => {
     "pattern schema round trips retain source and matching",
     [Arbitrary.schema(GlobPattern), Arbitrary.schema(S.String)],
     Effect.fnUntraced(function* ([value, candidate]): Effect.fn.Return<void, S.SchemaError> {
-      const encoded = yield* S.encodeEffect(GlobPattern)(value)
-      const decoded = yield* S.decodeEffect(GlobPattern)(encoded)
+      const encoded = yield* GlobPattern.encodeEffect(value)
+      const decoded = yield* GlobPattern.decodeEffect(encoded)
       assert.deepStrictEqual(decoded, value)
       assert.strictEqual(decoded.matches(candidate), value.matches(candidate))
     }),
@@ -52,12 +52,12 @@ describe("GlobPattern schema and compilation laws", () => {
     "FromString preserves source, parse/stringify fidelity and compilation idempotence",
     [Arbitrary.schema(GlobPattern.FromString), Arbitrary.schema(S.String)],
     Effect.fnUntraced(function* ([value, candidate]): Effect.fn.Return<void, GlobPatternError | S.SchemaError> {
-      const text = yield* S.encodeEffect(GlobPattern.FromString)(value)
-      const decoded = yield* S.decodeEffect(GlobPattern.FromString)(text)
+      const text = yield* GlobPattern.FromString.encodeEffect(value)
+      const decoded = yield* GlobPattern.FromString.decodeEffect(text)
       assert.deepStrictEqual(decoded, value)
-      const formatted = yield* S.encodeEffect(GlobPattern.FromString)(decoded)
+      const formatted = yield* GlobPattern.FromString.encodeEffect(decoded)
       assert.strictEqual(formatted, text)
-      const reparsed = yield* S.decodeEffect(GlobPattern.FromString)(formatted)
+      const reparsed = yield* GlobPattern.FromString.decodeEffect(formatted)
       assert.deepStrictEqual(reparsed, decoded)
       const recompiled = yield* GlobPattern.compile(reparsed.source)
       assert.strictEqual(recompiled.matches(candidate), decoded.matches(candidate))

@@ -46,7 +46,10 @@ export class InvalidPattern extends S.TaggedError<InvalidPattern, { readonly bra
   {
     description: "An internal glob boundary received a non-string pattern, indicating a programmer error."
   }
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(this)
+  static readonly encodeEffect = S.encodeEffect(this)
+}
 
 /**
  * Rejects non-string patterns and strings that exceed the glob engine's length cap.

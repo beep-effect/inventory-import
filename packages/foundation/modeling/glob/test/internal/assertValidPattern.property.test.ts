@@ -12,9 +12,9 @@ it.effect.prop(
   "InvalidPattern round trips preserve the error tag and message",
   [Arbitrary.schema(InvalidPattern)],
   Effect.fnUntraced(function* ([value]): Effect.fn.Return<void, S.SchemaError> {
-    const encoded = yield* S.encodeEffect(InvalidPattern)(value)
-    const decoded = yield* S.decodeEffect(InvalidPattern)(encoded)
-    const value1 = yield* S.encodeEffect(InvalidPattern)(decoded)
+    const encoded = yield* InvalidPattern.encodeEffect(value)
+    const decoded = yield* InvalidPattern.decodeEffect(encoded)
+    const value1 = yield* InvalidPattern.encodeEffect(decoded)
     assert.deepStrictEqual(value1, encoded)
     assert.strictEqual(decoded.message, value.message)
     assert.strictEqual(decoded._tag, value._tag)

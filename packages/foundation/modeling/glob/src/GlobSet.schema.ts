@@ -26,13 +26,13 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { UnknownValue } from "@beep/schema/Wire"
+
 import { GlobPattern, GlobPatternError } from "./GlobPattern.schema.ts"
 import { $I } from "./internal/identity.ts"
 import type { GuardExceeded } from "./internal/limits.ts"
 import { isGuardExceeded, rethrowForeign } from "./internal/limits.ts"
 import { Minimatch, braceExpand } from "./internal/minimatch.ts"
-
-const UnknownJson = S.fromJsonString(S.Unknown)
 
 const stripExactlyOneSetExclusionBang = (pattern: string): string | undefined =>
   Str.startsWith("!")(pattern) ? Str.slice(1)(pattern) : undefined
@@ -63,7 +63,7 @@ const allCompileUnderDefaultsElseGuardMessageAsValidationMessage = (patterns: Re
     firstGuardTrip(
       patterns,
       (pattern, guard) =>
-        `pattern ${Result.getOrThrowWith(S.encodeUnknownResult(UnknownJson)(Str.slice(0, 64)(pattern)), identity)}: ${guard.message}`
+        `pattern ${Result.getOrThrowWith(UnknownValue.FromJson.encodeUnknownResult(Str.slice(0, 64)(pattern)), identity)}: ${guard.message}`
     ),
     (): true | string => true
   )
@@ -175,6 +175,9 @@ export class GlobSet extends S.Class<GlobSet, { readonly brand: unique symbol }>
       "A compiled multi-pattern include/exclude set: `matches(candidate)` is true when some include accepts it and no exclude does. One encoded field, `patterns` — the source text of every member, preserved verbatim; the classified indexes live in a private field the schema never encodes."
   }
 ) {
+  static readonly decodeEffect = S.decodeEffect(this)
+  static readonly encodeEffect = S.encodeEffect(this)
+
   /**
    * Caches the classified include and exclusion indexes after their first use.
    *

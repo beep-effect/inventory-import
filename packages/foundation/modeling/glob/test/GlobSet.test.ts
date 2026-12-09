@@ -10,10 +10,9 @@ import * as Str from "effect/String"
 
 import { GlobPattern, GlobPatternError } from "@beep/glob/GlobPattern"
 import { GlobSet } from "@beep/glob/GlobSet"
+import { JsonValue } from "@beep/schema/Wire"
 
 import { fcRuns } from "./support/fcRuns.ts"
-
-const JsonString = S.fromJsonString(S.String)
 
 const overlappingRepetitionCases = [
   ["b", true],
@@ -261,7 +260,7 @@ describe("GlobSet: construction and failure", () => {
     "encode round-trips the patterns array",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, GlobPatternError | S.SchemaError> {
       const set = yield* GlobSet.compile(["a/*", "!a/x"])
-      const encoded = yield* S.encodeEffect(GlobSet)(set)
+      const encoded = yield* GlobSet.encodeEffect(set)
       assert.deepStrictEqual(encoded, { patterns: ["a/*", "!a/x"] })
     })
   )
@@ -269,7 +268,7 @@ describe("GlobSet: construction and failure", () => {
   it.effect(
     "class decode produces a working instance",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const set = yield* S.decodeEffect(GlobSet)({ patterns: ["x/*"] })
+      const set = yield* GlobSet.decodeEffect({ patterns: ["x/*"] })
       assert.instanceOf(set, GlobSet)
       assert.isTrue(set.matches("x/y"))
     })
@@ -327,7 +326,7 @@ describe("GlobSet: literals key on the effective unescaped path", () => {
         assert.strictEqual(
           set.matches(candidate),
           A.some(members, (m) => m.matches(candidate)),
-          `candidate ${yield* S.encodeEffect(JsonString)(candidate)}`
+          `candidate ${yield* JsonValue.FromJson.encodeEffect(candidate)}`
         )
       }
     })
@@ -531,9 +530,9 @@ describe("GlobSet: the encoded form is exactly the ordered patterns array", () =
     "encode yields { patterns } and decode restores the same members",
     [Arbitrary.schema(GlobSet)],
     Effect.fnUntraced(function* ([set]): Effect.fn.Return<void, S.SchemaError> {
-      const encoded = yield* S.encodeEffect(GlobSet)(set)
+      const encoded = yield* GlobSet.encodeEffect(set)
       assert.deepStrictEqual(encoded, { patterns: [...set.patterns] })
-      const decoded = yield* S.decodeEffect(GlobSet)(encoded)
+      const decoded = yield* GlobSet.decodeEffect(encoded)
       assert.instanceOf(decoded, GlobSet)
       assert.deepStrictEqual(decoded.patterns, set.patterns)
     }),

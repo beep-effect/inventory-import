@@ -23,13 +23,14 @@ import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+import { UnknownValue } from "@beep/schema/Wire"
+
 import { $I } from "./internal/identity.ts"
 import { EXPANSION_MAX, GuardMeasurement, GuardReason, isGuardExceeded, rethrowForeign } from "./internal/limits.ts"
 import { GLOBSTAR, Minimatch, escape as engineEscape, unescape as engineUnescape } from "./internal/minimatch.ts"
 import type { EngineOptionsInput, ParseReturnFiltered } from "./internal/types.ts"
 import { Platform } from "./internal/types.ts"
-
-const UnknownJson = S.fromJsonString(S.Unknown)
 
 /**
  * **Details**
@@ -86,6 +87,9 @@ export class GlobPatternError extends S.TaggedError<GlobPatternError, { readonly
       "Typed failure raised when a glob pattern trips a compile-time guard: over-length, brace-expansion budget exhaustion, or nesting past the depth cap. Malformed input is never a defect — this is the only failure the package's fallible boundaries (GlobPattern.compile and `GlobSet.compile`) can produce."
   }
 ) {
+  static readonly decodeEffect = S.decodeEffect(this)
+  static readonly encodeEffect = S.encodeEffect(this)
+
   /**
    * Reports the rejected pattern, guard reason, cap and measurement in a diagnostic message.
    *
@@ -108,7 +112,7 @@ export class GlobPatternError extends S.TaggedError<GlobPatternError, { readonly
    */
   override get message(): string {
     const shown = this.pattern.length > 64 ? `${Str.slice(0, 64)(this.pattern)}…` : this.pattern
-    return `glob pattern ${Result.getOrThrowWith(S.encodeUnknownResult(UnknownJson)(shown), identity)} rejected: ${this.reason} (limit ${this.limit}, actual ${this.actual})`
+    return `glob pattern ${Result.getOrThrowWith(UnknownValue.FromJson.encodeUnknownResult(shown), identity)} rejected: ${this.reason} (limit ${this.limit}, actual ${this.actual})`
   }
 }
 
@@ -414,6 +418,9 @@ export class GlobPattern extends S.Class<GlobPattern, { readonly brand: unique s
       "A compiled glob pattern with a total `matches(candidate)` predicate, plus the metadata a directory walker needs."
   }
 ) {
+  static readonly decodeEffect = S.decodeEffect(this)
+  static readonly encodeEffect = S.encodeEffect(this)
+
   /**
    * Caches the compiled matcher after the first use or explicit compilation.
    *
@@ -829,13 +836,20 @@ export class GlobPattern extends S.Class<GlobPattern, { readonly brand: unique s
    *
    * @category codecs
    */
-  static readonly FromString: S.Codec<GlobPattern, string> = S.String.pipe(
+  static readonly FromString: S.Codec<GlobPattern, string> & {
+    readonly decodeEffect: (input: string) => Effect.Effect<GlobPattern, S.SchemaError>
+    readonly encodeEffect: (input: GlobPattern) => Effect.Effect<string, S.SchemaError>
+  } = S.String.pipe(
     S.decodeTo(
       GlobPattern,
       SchemaTransformation.transform({
         decode: (input: string) => ({ source: input }),
         encode: (encoded: { readonly source: string }) => encoded.source
       })
-    )
+    ),
+    withStatics((schema) => ({
+      decodeEffect: S.decodeEffect(schema),
+      encodeEffect: S.encodeEffect(schema)
+    }))
   )
 }

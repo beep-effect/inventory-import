@@ -256,6 +256,10 @@ export class GuardExceeded extends S.TaggedError<GuardExceeded, { readonly brand
     description: "The internal compile-time guard signal converted by the facades into GlobPatternError."
   }
 ) {
+  static readonly decodeEffect = S.decodeEffect(this)
+  static readonly encodeEffect = S.encodeEffect(this)
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
+
   /**
    * Tells whether a value is the compile-time guard signal.
    *

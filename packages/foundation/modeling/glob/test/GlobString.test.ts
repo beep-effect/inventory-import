@@ -14,8 +14,12 @@ import { fcRuns } from "./support/fcRuns.ts"
 
 const decodeGlobString = S.decodeUnknownEffect(GlobString)
 const isGlobString = S.is(GlobString)
-const GlobStringPayload = S.Struct({ glob: GlobString })
-const decodeGlobStringPayload = S.decodeUnknownEffect(GlobStringPayload)
+class GlobStringPayload extends S.Opaque<GlobStringPayload, { readonly brand: unique symbol }>()(
+  S.Struct({ glob: GlobString })
+) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
+}
+const decodeGlobStringPayload = GlobStringPayload.decodeUnknownEffect
 const decodeGlobStringArray = S.decodeUnknownEffect(S.Array(GlobString))
 
 const failureMessage = Effect.fnUntraced(function* (input: unknown) {

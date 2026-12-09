@@ -71,7 +71,11 @@ export class ASTError extends S.TaggedError<ASTError, { readonly brand: unique s
   {
     description: "An internal syntax-tree operation encountered an invalid extglob structure."
   }
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(this)
+  static readonly encodeEffect = S.encodeEffect(this)
+  static readonly equivalence = S.toEquivalence(this)
+}
 
 /**
  * The five operators that introduce an extended glob expression.

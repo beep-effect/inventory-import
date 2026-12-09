@@ -8,12 +8,11 @@ import * as S from "effect/Schema"
 import type { MinimatchOptions } from "minimatch"
 import { Minimatch as OracleMinimatch, minimatch as oracle } from "minimatch"
 
+import { JsonValue, UnknownValue } from "@beep/schema/Wire"
+
 import type { EngineOptionsInput } from "../src/internal/minimatch.ts"
 import { Minimatch, escape as escapePattern } from "../src/internal/minimatch.ts"
 import { legacyOracle, legacySamples } from "./legacyOracle.ts"
-
-const JsonOptions = S.fromJsonString(S.Unknown)
-const JsonString = S.fromJsonString(S.String)
 
 type Row = readonly [pattern: string, candidate: string, expected: boolean, options?: EngineOptionsInput]
 
@@ -198,7 +197,7 @@ describe("engine compliance: behavioral table", () => {
       assert.strictEqual(
         new Minimatch(pattern, opts).hasMagic(),
         new OracleMinimatch(pattern, oracleOpts(opts)).hasMagic(),
-        `hasMagic: ${pattern} (${Result.getOrThrow(S.encodeResult(JsonOptions)(opts))})`
+        `hasMagic: ${pattern} (${Result.getOrThrow(UnknownValue.FromJson.encodeResult(opts))})`
       )
     }
   })
@@ -231,7 +230,7 @@ describe("engine compliance: oracle properties", () => {
         assert.strictEqual(
           new Minimatch(pattern, opts).match(candidate),
           expected,
-          `${pattern} vs ${candidate} (${Result.getOrThrow(S.encodeResult(JsonOptions)(opts))})`
+          `${pattern} vs ${candidate} (${Result.getOrThrow(UnknownValue.FromJson.encodeResult(opts))})`
         )
       }),
     { arbitrary: { runs: 500 } }
@@ -254,7 +253,7 @@ describe("engine compliance: oracle properties", () => {
         )
         assert.isTrue(
           m.match(s),
-          `escape(${Result.getOrThrow(S.encodeResult(JsonString)(s))}) must match its own literal`
+          `escape(${Result.getOrThrow(JsonValue.FromJson.encodeResult(s))}) must match its own literal`
         )
         assert.strictEqual(
           m.match(s),

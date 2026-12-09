@@ -38,10 +38,10 @@ describe("minimatch property floor", () => {
     "MinimatchError decoding an encoded error never fails and preserves its fields",
     [Arbitrary.schema(MinimatchError)],
     Effect.fnUntraced(function* ([value]): Effect.fn.Return<void, S.SchemaError> {
-      const encoded = yield* S.encodeEffect(MinimatchError)(value)
-      const decoded = yield* S.decodeEffect(MinimatchError)(encoded)
-      assert.isTrue(S.toEquivalence(MinimatchError)(decoded, value))
-      const value1 = yield* S.encodeEffect(MinimatchError)(decoded)
+      const encoded = yield* MinimatchError.encodeEffect(value)
+      const decoded = yield* MinimatchError.decodeEffect(encoded)
+      assert.isTrue(MinimatchError.equivalence(decoded, value))
+      const value1 = yield* MinimatchError.encodeEffect(decoded)
       assert.deepStrictEqual(value1, encoded)
     }),
     runs
