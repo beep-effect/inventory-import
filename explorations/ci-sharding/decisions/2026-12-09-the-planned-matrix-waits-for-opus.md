@@ -21,3 +21,7 @@ Cursor's Opus until 2026-12-11.
 Benjamin chose to wait. `ci.yml` gates every merge, and a weaker build risks stalling the queue as step 2's did.
 Step 3b starts on 2026-12-12; the week of runs the goal's last step reads starts later by the same days. The
 research for step 4 and the census baseline go on meanwhile.
+
+The same morning `bun run beep accounts` showed the signed-in Claude subscription with weekly room left, so Opus
+was not out after all: the dialog's premise was wrong, and the builder Benjamin chose was available. Step 3b was
+started on Opus that day.
