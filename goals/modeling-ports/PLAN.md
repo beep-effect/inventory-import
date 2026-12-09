@@ -14,7 +14,7 @@ commits. Upstream is beep-effect at `aeeca4c8146`.
 
 | # | Step | Status |
 | --- | --- | --- |
-| 1 | The packet: SPEC, PLAN and the four decisions; its pull request merged | doing |
+| 1 | The packet: SPEC, PLAN and the four decisions; its pull request merged | done |
 | 2 | Census: every source and test file of the nineteen with its ported path and role suffix, the kit modules to vendor, the test-helper rewrites, as `history/<date>-census.md` | done |
 | 3 | The kit: the new `@beep/schema`, `@beep/utils` and `@beep/types` entries in `VendorSubset.data.ts`, `bun run beep vendor sync` with identity patches, `vendor check` green | done |
 | 4 | The shells: `bun run beep create-package <name> --family foundation --kind modeling` for the nineteen | done |
@@ -38,12 +38,10 @@ packet's decisions do not cover, are asked with the ask tool, and the step waits
 
 ## Current blocker
 
-None. `main` turned green on 2026-12-06 (#1368, `bda63a045`); the packet's pull request is open. The port continues on
-`modeling-ports/port` and opens its pull request when every law passes.
-
-Benjamin answered the defaults and plural-helpers questions on 2026-12-05 (Choices made). semver, github-commands and
-github-references pass every law that reads them, and so does `@beep/iri` (ported 2026-12-06); the laws that still fail on this branch fail in files `main` brought
-(`packages/access`, `packages/drivers/better-auth`, `packages/infra`), not in this goal's.
+None. The packet merged as #1373, so `modeling-ports/port` now stacks on `main`; it was merged with `main` at
+`b5aa5a2ab` (#1412) on 2026-12-09. Laws that `main` widened since the jsonc lane (`tags` in every test,
+`schema-operations`, `readonly`, `unchecked`) are met in jsonc and jsonl by rewriting; their full re-check is the
+next step. toml is being ported.
 
 ## Choices made
 
@@ -73,3 +71,8 @@ github-references pass every law that reads them, and so does `@beep/iri` (porte
   module-level `Effect.fn` from a plain arrow, since the doc model counts an `Effect.fn`'s rest parameter as one and
   then reads both overloads as data-first. A test that shows a native `Map` or `Set` is refused shows it with
   `HashMap` or `HashSet`, which the collections law allows.
+- 2026-12-09: from the laws `main` added, three more rewrites. A named schema owns each codec, guard and equivalence
+  its callers use (`static readonly decodeResult = S.decodeResult(this)`, or `withStatics` on a schema value), and
+  arbitrary JSON is `UnknownValue.FromJson` from `@beep/schema/Wire`. A value that must change is a `MutableRef` or
+  sits behind a function, never a mutable property. No node is built with `disableChecks`: jsonc's `makeNodeUnsafe`
+  keeps its name and its upstream test and builds with its checks on.
