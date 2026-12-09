@@ -56,6 +56,12 @@ const browserPaths = HashSet.fromIterable([
   "/api/auth/username/claim",
   "/api/auth/username/current",
   "/api/auth/email-otp/send-verification-otp",
+  "/api/auth/email-otp/verify-email",
+  "/api/auth/email-otp/request-password-reset",
+  "/api/auth/email-otp/reset-password",
+  "/api/auth/email-otp/request-email-change",
+  "/api/auth/email-otp/change-email",
+  "/api/auth/organization/invite-member",
   "/api/auth/sign-in/email-otp",
   "/api/auth/passkey/generate-register-options",
   "/api/auth/passkey/verify-registration",
@@ -133,6 +139,7 @@ export const trialSignIn = (input: {
             mayCreateAccount: O.some(() => false),
             passwordToVerify: O.none(),
             backgroundTasks: O.none(),
+            outbound: directory ? O.none() : input.delivery,
             logContext,
             providers
           })
@@ -175,7 +182,8 @@ export const trialSignIn = (input: {
       ): Effect.fn.Return<Response, BetterAuthError, Scope.Scope> {
         const path = new URL(request.url).pathname
         const directory = Str.startsWith("/api/auth/scim/v2/")(path)
-        if (!directory && !HashSet.has(browserPaths, path)) return new Response(null, { status: 404 })
+        const sso = path === "/api/auth/sign-in/sso" || Str.startsWith("/api/auth/sso/")(path)
+        if (!directory && !sso && !HashSet.has(browserPaths, path)) return new Response(null, { status: 404 })
         const pool = yield* input.connection
         const auth = yield* authFor({ pool, directory })
         const response = yield* auth.handle(request)

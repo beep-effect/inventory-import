@@ -38,6 +38,8 @@ one you can run yourself, to put open decisions to him as questions.
 | Turborepo tasks, caching, `turbo.json` | `turborepo` | Reads the docs bundled in the installed `turbo` package. The shared cache a run uses is the machine's: [turbo-cache.md](turbo-cache.md) |
 | OAuth callbacks on named local dev URLs | `oauth` | Provider-specific callback setup for Portless. Follow the origin rules in [auth.md](auth.md). |
 | Named local dev URLs | [portless](../.agents/skills/portless/SKILL.md) | Use the normal dev command and open its checkout-specific HTTPS URL. The [local development guide](local-development.md) covers workstation trust, route discovery and private telemetry. |
+| Mapping a target app's screens inside the guarded browser, or reading its public pages | `explorer`, with the `firecrawl` MCP server for public pages | Attach the Playwright CLI to the endpoint `bun run beep map capture --driver-endpoint` printed, walk without writing, record each screen with `bun run beep map state` and list what the walk missed with `bun run beep map routes`. Public pages only through Firecrawl, on the hosts the target file lists and never a `.map` address (the skill's "Public sites"). The graph, snapshots and pages stay in the target's folders outside the repository |
+| Keeping a target app's map store whole and questioning it | `map-keeper` | Run `bun run beep map validate` after every map command wrote to the store (schemas, raw captures, secrets by value; it rebuilds the DuckDB tables and the capture manifest), then answer with one `bun run beep map query --sql` statement; the store stays outside the repository |
 | Naming a target app's stack from a saved capture | `stack-evidence` | Run `bun run beep map stack` on the saved capture, then the checklist of public records (headers, DNS, job posts, status pages); every finding cites its evidence and says Observed or Inferred, and lives in the target's map folder outside the repository |
 | Ontology work (classes, mappings, SPARQL) | the `ontology-*` skills, `sparql-expert` | For `explorations/erp-ontology` only, not the app. Each reads `.agents/skills/_shared/project-profile.md` first: it holds this repository's ontology decisions and wins over skill text |
 | Cutting filler from prose | `unslop` | On documents and messages, never on code |
@@ -48,6 +50,14 @@ one you can run yourself, to put open decisions to him as questions.
 | Closing a goal | `/quality-review-fix-loop` | Read-only reviewers in parallel, then fixes by file ownership. Product findings come to Benjamin, not to a fixer |
 | Adding or changing anything under `docs/`, `explorations/`, `goals/` or the root `decisions/` | `okf-open-knowledge-format` | Frontmatter with `type`, `title`, `description`; list a `docs/` file in its folder's `index.md`, then `bun run beep docs check`, which holds the files to OKF 0.3 by the repository's own check (the skill describes 0.2, and its `scripts/validate.sh` is not run). Links inside `docs/` are relative (`../kit.md`), never `/`-rooted |
 | Starting a new repository, or adding a starter module | `create-beep-app` | Benjamin's starter tool; `beep.json` records which modules this repository was made with |
+
+After every Edit, Write and MultiEdit, Claude Code runs `bun run beep hook edit` (`.claude/settings.json`): in a code
+file it applies the safe fixes and repairs the Effect imports, formats the file with oxfmt, writes it once, and refuses
+with exit 2 what the defaults, shapes and idioms laws refuse in it ([laws](laws.md)). When it wrote more than
+formatting it says so ("The hook changed this file after your edit: …"), after any refusal and before the idioms
+hint: read the file again before the next edit, since an edit built on what you wrote will not match. Each call adds
+one line of counts, with no path or code, to `beep/edit-hook.ndjson` in the git common dir; `jq -c . "$(git rev-parse
+--git-common-dir)/beep/edit-hook.ndjson"` reads it, and [laws](laws.md) has more queries.
 
 ## Query local telemetry from an agent
 

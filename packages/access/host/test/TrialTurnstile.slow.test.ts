@@ -14,6 +14,7 @@ import * as Result from "effect/Result"
 import { betterAuth } from "better-auth"
 import { memoryAdapter } from "better-auth/adapters/memory"
 
+import { quietDelivery } from "@inventory/access-domain/Session/SignInCodeDelivery.port"
 import { AuthStore, composeAuth } from "@inventory/access-host/AuthComposition"
 import { authOptions } from "@inventory/access-host/AuthOptions"
 import { authPlugins } from "@inventory/access-host/AuthPlugins"
@@ -61,7 +62,7 @@ it.effect(
             Invariant.make({ message: "A missing challenge must stop username lookup." }).pipe(Effect.die)
           ),
           challenge,
-          signInCodes: O.some({ deliver: () => Effect.void }),
+          signInCodes: O.some(quietDelivery),
           directory: O.none()
         })
       })

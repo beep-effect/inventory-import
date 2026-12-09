@@ -189,8 +189,15 @@ const isTable = (input: { readonly value: unknown; readonly namespaces: Readonly
   if (!isNode(node)) return false
   if (node.type === "ObjectExpression" || node.type === "ArrayExpression") return holdsConstants(node)
   if (node.type !== "CallExpression") return false
-  const callee = bare(node["callee"])
-  const args = nodes(node["arguments"])
+  return (
+    schemaMake({ callee: bare(node["callee"]), namespaces: input.namespaces }) &&
+    givenOneTable(nodes(node["arguments"]))
+  )
+}
+
+/** Whether a callee is a named value's `make`, never a namespace's (`Atom.make`). */
+const schemaMake = (input: { readonly callee: unknown; readonly namespaces: ReadonlyArray<string> }): boolean => {
+  const callee = input.callee
   return (
     isNode(callee) &&
     callee.type === "MemberExpression" &&
@@ -198,14 +205,17 @@ const isTable = (input: { readonly value: unknown; readonly namespaces: Readonly
     O.exists(O.liftPredicate(bare(callee["object"]), isNode), (made) => {
       const name = made.type === syntaxNodeTypes.Identifier ? nameOf(made) : ""
       return Str.isNonEmpty(name) && !A.contains(input.namespaces, name)
-    }) &&
-    A.length(args) === 1 &&
-    A.every(args, (arg) => {
-      const given = bare(arg)
-      return isNode(given) && given.type === "ObjectExpression" && holdsConstants(given)
     })
   )
 }
+
+/** Whether a call is given one object literal that holds constants alone. */
+const givenOneTable = (args: ReadonlyArray<Node>): boolean =>
+  A.length(args) === 1 &&
+  A.every(args, (arg) => {
+    const given = bare(arg)
+    return isNode(given) && given.type === "ObjectExpression" && holdsConstants(given)
+  })
 
 /** The names a destructuring binds, each with where its name starts. */
 const boundIn = (pattern: unknown): ReadonlyArray<{ readonly name: string; readonly start: number }> => {

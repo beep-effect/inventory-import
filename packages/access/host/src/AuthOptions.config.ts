@@ -35,6 +35,7 @@ import { verifyPassword } from "better-auth/crypto"
 import { lastLoginMethod } from "better-auth/plugins"
 import { emailOTP } from "better-auth/plugins/email-otp"
 import { haveIBeenPwned } from "better-auth/plugins/haveibeenpwned"
+import type { OrganizationOptions } from "better-auth/plugins/organization"
 import { organization } from "better-auth/plugins/organization"
 import { memberAc, ownerAc } from "better-auth/plugins/organization/access"
 
@@ -53,7 +54,9 @@ import { authRefusalBook } from "@inventory/access-contract/Session/AuthRefusal.
 import { AuthRefusalCode } from "@inventory/access-contract/Session/values/AuthRefusalCode.value"
 import { ReaderSettings, ZoneName } from "@inventory/access-contract/Session/values/ReaderSettings.value"
 import type { SignInCodeDeliveryShape } from "@inventory/access-domain/Session/SignInCodeDelivery.port"
+import { SignInCodeUndelivered } from "@inventory/access-domain/Session/SignInCodeDelivery.port"
 import { signUpClosedMessage } from "@inventory/access-domain/Session/SignUp.rules"
+import { InvitationMessage } from "@inventory/access-domain/Session/values/InvitationMessage.value"
 import { SignInCodeMessage } from "@inventory/access-domain/Session/values/SignInCode.value"
 import { SignUpEmail } from "@inventory/access-domain/Session/values/SignUpEmail.value"
 import { OrganizationId } from "@inventory/kernel/Ids"
@@ -62,7 +65,9 @@ import { Role } from "@inventory/kernel/Role"
 import type { AuthPluginDeclaration } from "./AuthComposition.config.ts"
 import { PluginStores, withDeclared } from "./AuthComposition.config.ts"
 import { definedRoleLimits } from "./DefinedRole.config.ts"
-import { type SocialProviders, socialAuthOptions } from "./SocialSignIn.config.ts"
+import type { SocialProviders } from "./SocialSignIn.config.ts"
+import { socialAuthOptions } from "./SocialSignIn.config.ts"
+import { ssoSession } from "./SsoSession.config.ts"
 import { isHandoffSession } from "./internal/handoffSession.ts"
 import { $I } from "./internal/identity.ts"
 
@@ -344,6 +349,68 @@ export const refusalTranslations = {
   }
 } satisfies Record<Shipped, Record<string, string>>
 
+/**
+ * A password or provider session opens in the person's earliest organisation. An SSO callback does not use this: it
+ * names the provider's organization or it is refused.
+ */
+const earliestOrganizationSession = <Session extends { readonly token: string; readonly userId: string }>(input: {
+  readonly session: Session
+  readonly adapter: GenericEndpointContext["context"]["adapter"]
+}): Effect.Effect<{ readonly data: Session & { readonly activeOrganizationId: string } } | undefined> =>
+  isHandoffSession(input.session.token)
+    ? Effect.undefined
+    : authCall({
+        call: "BetterAuth.earliestMembership",
+        run: () =>
+          input.adapter.findMany<unknown>({
+            model: "member",
+            where: [{ field: "userId", value: input.session.userId }],
+            sortBy: { field: "createdAt", direction: "asc" },
+            limit: 1
+          })
+      }).pipe(
+        Effect.flatMap(earliestOrganization),
+        // Nobody's member yet, or their earliest membership did not decode: Better Auth wants undefined back when
+        // there is nothing to change, and the session opens in no organization.
+        Effect.flatMap(
+          O.match({
+            onNone: () => Effect.undefined,
+            onSome: (organizationId) =>
+              Effect.succeed({ data: { ...input.session, activeOrganizationId: organizationId } })
+          })
+        )
+      )
+
+/**
+ * The organization a new session opens in: an SSO callback's provider organization, or else the person's earliest.
+ * A failed read of a stored row is a defect that names the call.
+ */
+const openingSession = <Session extends { readonly token: string; readonly userId: string }>(input: {
+  readonly session: Session
+  readonly context: GenericEndpointContext | null
+}): Effect.Effect<{ readonly data: Session & { readonly activeOrganizationId: string } } | undefined, HookRefused> =>
+  O.match(O.fromNullishOr(input.context), {
+    // No request behind it (Better Auth's own bookkeeping): the session is left as it is.
+    onNone: () => Effect.undefined,
+    onSome: (endpoint) =>
+      ssoSession({
+        session: input.session,
+        context: endpoint,
+        findOne: (query) =>
+          authCall({
+            call: "BetterAuth.ssoSessionRow",
+            run: () => endpoint.context.adapter.findOne<unknown>({ model: query.model, where: [...query.where] })
+          })
+      }).pipe(
+        Effect.flatMap(
+          O.match({
+            onNone: () => earliestOrganizationSession({ session: input.session, adapter: endpoint.context.adapter }),
+            onSome: Effect.succeed
+          })
+        )
+      )
+  })
+
 /** Seven days, then sign in again; the expiry moves forward once a day while the person keeps using the app. */
 const sessionExpiry = Duration.days(7)
 const sessionRenewalAge = Duration.days(1)
@@ -388,6 +455,8 @@ type AuthOptionsInput = {
   readonly backgroundTasks: O.Option<AuthBackgroundTasks>
   /** Off only in tests that sign in many times from one address. On in `bun run dev` and in production. */
   readonly rateLimit: boolean
+  /** Where email codes and organization invitations go. None sends neither. */
+  readonly outbound?: O.Option<SignInCodeDeliveryShape> | undefined
   /** The host runtime for the SDK’s bounded diagnostics. */
   readonly logContext: Context.Context<never>
   /**
@@ -444,10 +513,6 @@ export const authRules = (input: AuthRulesInput) => {
     backgroundTasks: O.map(settings.backgroundTasks, (handler) => ({ handler }))
   })
   const window = Duration.toSeconds(sharedRateLimit.window)
-  const providers = O.match(O.fromUndefinedOr(settings.providers), {
-    onNone: () => ({ google: O.none(), microsoft: O.none() }),
-    onSome: (configured) => configured
-  })
   return {
     appName: "Inventory",
     // SDK messages can embed an email, and their arguments can hold raw driver errors.
@@ -509,13 +574,13 @@ export const authRules = (input: AuthRulesInput) => {
     // OpenTelemetry instrumentation does nothing inside a Worker (the `workerd` build of @better-auth/core has no
     // tracer), so the spans the telemetry sees around sign-in are the app's own (`BetterAuth.handle`, `BetterAuth.session`).
     telemetry: { enabled: false },
-    ...socialAuthOptions(providers),
+    ...socialAuthOptions(O.fromUndefinedOr(settings.providers)),
     emailAndPassword: {
       enabled: true,
       autoSignIn: true,
       minPasswordLength: 12,
       maxPasswordLength: 128,
-      // The app sends no email, so there is no verification or reset link to click.
+      // Address verification, a password reset and an address change go by code, not by a link.
       requireEmailVerification: false,
       revokeSessionsOnPasswordReset: true,
       ...passwordOptions
@@ -574,39 +639,9 @@ export const authRules = (input: AuthRulesInput) => {
       },
       session: {
         create: {
-          // A new session opens in the person's earliest organisation, so the app has a tenant from the first
-          // request. They switch with the plugin's `set-active`, which checks membership on the server.
-          before: (session, context) =>
-            hook(
-              isHandoffSession(session.token)
-                ? Effect.undefined
-                : O.match(O.fromNullishOr(context), {
-                    // No request behind it (Better Auth's own bookkeeping): the session is left as it is.
-                    onNone: () => Effect.undefined,
-                    onSome: ({ context: { adapter } }) =>
-                      authCall({
-                        call: "BetterAuth.earliestMembership",
-                        run: () =>
-                          adapter.findMany<unknown>({
-                            model: "member",
-                            where: [{ field: "userId", value: session.userId }],
-                            sortBy: { field: "createdAt", direction: "asc" },
-                            limit: 1
-                          })
-                      }).pipe(
-                        Effect.flatMap(earliestOrganization),
-                        // Nobody's member yet, or their earliest membership did not decode: Better Auth wants undefined
-                        // back when there is nothing to change, and the session opens in no organization.
-                        Effect.flatMap(
-                          O.match({
-                            onNone: () => Effect.undefined,
-                            onSome: (organizationId) =>
-                              Effect.succeed({ data: { ...session, activeOrganizationId: organizationId } })
-                          })
-                        )
-                      )
-                  })
-            )
+          // An SSO callback opens the provider's organization. Every other new session opens in the earliest
+          // organisation. They switch with the plugin's `set-active`, which checks membership on the server.
+          before: (session, context) => hook(openingSession({ session, context }))
         }
       }
     },
@@ -654,7 +689,8 @@ export const authRules = (input: AuthRulesInput) => {
         },
         organizationHooks: {
           beforeAddMember: ({ member, user }) => hook(Effect.succeed({ data: { ...member, name: user.name } }))
-        }
+        },
+        ...invitationSender(O.fromUndefinedOr(settings.outbound).pipe(O.flatten))
       }),
       definedRoleLimits,
       // The way a person last signed in, in a cookie the sign-in page reads: written only by a request that opened a
@@ -684,21 +720,13 @@ const signInCodeLifetime = Duration.minutes(5)
 const signInCodeAttempts = 3
 
 /**
- * The email-code plugin's routes this app does not serve: verifying an address, resetting a password and changing
- * an email by code, and checking a code without signing in (which would spend attempts outside the sign-in). Only
- * asking for a sign-in code and signing in with it are left.
+ * Email-code routes this app does not serve. Checking a code on its own would spend attempts outside a flow, and the
+ * deprecated reset request duplicates `/email-otp/request-password-reset`. Verifying an address, resetting a password
+ * and changing an address stay open.
  *
  * @category constants
  */
-export const signInCodeClosedPaths = [
-  "/email-otp/check-verification-otp",
-  "/email-otp/verify-email",
-  "/email-otp/request-password-reset",
-  "/forget-password/email-otp",
-  "/email-otp/reset-password",
-  "/email-otp/request-email-change",
-  "/email-otp/change-email"
-] as const
+export const signInCodeClosedPaths = ["/email-otp/check-verification-otp", "/forget-password/email-otp"] as const
 
 /** The account lookup Better Auth's request context offers. */
 type AccountLookup = Pick<GenericEndpointContext["context"]["internalAdapter"], "findUserByEmail">
@@ -719,16 +747,103 @@ const verifiedAccount = ({
   )
 
 /**
- * Hands Better Auth's code to `delivery`, decoded into the `Redacted` message first. Only a sign-in code for an
- * account whose address is verified is sent (decision "Verified accounts only"): the other kinds the plugin can make
- * are never redeemable here (their routes are closed), and an unverified account is sent nothing, so none leaves the
- * Worker. Without a request to look the account up in, nothing is sent. A message that does not decode, or a provider
- * that refuses it, is logged naming neither the address nor the code. Better Auth keeps its answer the same as for any
- * address, so neither a refusal nor an unverified account says whether an account exists.
+ * Hands Better Auth's code to `delivery`, decoded into the `Redacted` message first. A sign-in code and a password-reset
+ * code are sent only for an account whose address is verified. A verification or address-change code is sent whenever
+ * the plugin asks: it already withholds a code for an unknown address, and for an address another account already
+ * uses. Without a request to look the account up in, nothing is sent. A message that does not decode, or a provider
+ * that refuses it, is logged naming neither the address nor the code.
  */
 /** The kinds of code Better Auth's email OTP plugin makes, as it names them. */
 // literal-case: Better Auth's email OTP types, which it sends and reads as written
 const CodeKind = LiteralKit(["sign-in", "email-verification", "forget-password", "change-email"])
+
+const dieUndelivered = <A, E, R>(effect: Effect.Effect<A, E | SignInCodeUndelivered, R>) =>
+  effect.pipe(
+    Effect.catchTag("SignInCodeUndelivered", (refused) =>
+      Effect.logError("SignInCodeUndelivered").pipe(Effect.andThen(Effect.die(refused)))
+    )
+  )
+
+const undecoded = (call: string) =>
+  Effect.logError("A message's address or digits did not decode; nothing was sent").pipe(
+    Effect.andThen(Effect.die(AuthCallRejected.make({ call })))
+  )
+
+const handedCode = ({
+  delivery,
+  data
+}: {
+  readonly delivery: SignInCodeDeliveryShape
+  readonly data: { readonly email: string; readonly otp: string }
+}) =>
+  dieUndelivered(
+    S.decodeEffect(SignInCodeMessage)({ to: data.email, code: data.otp }).pipe(
+      Effect.catchTag("SchemaError", () => undecoded("SignInCode.decode")),
+      Effect.flatMap(delivery.deliver)
+    )
+  )
+
+/** The invitation Better Auth asks this app to send. */
+type InvitationMail = {
+  readonly id: string
+  readonly email: string
+  readonly organization: { readonly name: string }
+}
+
+const invitationMail = ({
+  delivery,
+  data
+}: {
+  readonly delivery: SignInCodeDeliveryShape
+  readonly data: InvitationMail
+}) =>
+  dieUndelivered(
+    S.decodeEffect(InvitationMessage)({
+      to: data.email,
+      organization: data.organization.name,
+      invitationId: data.id
+    }).pipe(
+      Effect.catchTag("SchemaError", () => undecoded("Invitation.decode")),
+      Effect.flatMap(delivery.deliverInvitation)
+    )
+  )
+
+/** `sendInvitationEmail` when a delivery is configured, and nothing when this construction sends no mail. */
+const sendInvitation =
+  (delivery: SignInCodeDeliveryShape): NonNullable<OrganizationOptions["sendInvitationEmail"]> =>
+  (data) =>
+    hook(invitationMail({ delivery, data }))
+
+const invitationSender = (
+  outbound: O.Option<SignInCodeDeliveryShape>
+): Pick<OrganizationOptions, "sendInvitationEmail"> =>
+  R.getSomes({ sendInvitationEmail: O.map(outbound, sendInvitation) })
+
+const whenVerified = ({
+  delivery,
+  data,
+  accounts,
+  withheld
+}: {
+  readonly delivery: SignInCodeDeliveryShape
+  readonly data: { readonly email: string; readonly otp: string }
+  readonly accounts: O.Option<AccountLookup>
+  readonly withheld: Effect.Effect<void>
+}) =>
+  O.match(accounts, {
+    onNone: () => Effect.logWarning("A code was asked for outside a request; nothing was sent"),
+    onSome: (lookup) =>
+      verifiedAccount({ accounts: lookup, email: data.email }).pipe(
+        Effect.flatMap((verified) => (verified ? handedCode({ delivery, data }) : withheld))
+      )
+  })
+
+const signInWithheld = Effect.logInfo(
+  "A sign-in code was asked for an account whose address is not verified; nothing was sent"
+)
+const resetWithheld = Effect.logInfo(
+  "A reset code was asked for an account whose address is not verified; nothing was sent"
+)
 
 const signInCodeSent = ({
   delivery,
@@ -738,32 +853,14 @@ const signInCodeSent = ({
   readonly delivery: SignInCodeDeliveryShape
   readonly data: { readonly email: string; readonly otp: string; readonly type: string }
   readonly accounts: O.Option<AccountLookup>
-}): Effect.Effect<void> =>
-  !CodeKind.is["sign-in"](data.type)
-    ? Effect.void
-    : O.match(accounts, {
-        onNone: () => Effect.logWarning("A sign-in code was asked for outside a request; nothing was sent"),
-        onSome: (lookup) =>
-          verifiedAccount({ accounts: lookup, email: data.email }).pipe(
-            Effect.flatMap((verified) =>
-              verified
-                ? SignInCodeMessage.decodeEffect({ to: data.email, code: data.otp }).pipe(
-                    Effect.catchTag("SchemaError", () =>
-                      Effect.logError("A sign-in code's address or digits did not decode; nothing was sent").pipe(
-                        Effect.andThen(Effect.die(AuthCallRejected.make({ call: "SignInCode.decode" })))
-                      )
-                    ),
-                    Effect.flatMap(delivery.deliver),
-                    Effect.catchTag("SignInCodeUndelivered", (refused) =>
-                      Effect.logError("SignInCodeUndelivered").pipe(Effect.andThen(Effect.die(refused)))
-                    )
-                  )
-                : Effect.logInfo(
-                    "A sign-in code was asked for an account whose address is not verified; nothing was sent"
-                  )
-            )
-          )
-      })
+}): Effect.Effect<void> => {
+  if (CodeKind.is["sign-in"](data.type)) return whenVerified({ delivery, data, accounts, withheld: signInWithheld })
+  if (CodeKind.is["forget-password"](data.type))
+    return whenVerified({ delivery, data, accounts, withheld: resetWithheld })
+  if (CodeKind.is["email-verification"](data.type) || CodeKind.is["change-email"](data.type))
+    return handedCode({ delivery, data })
+  return Effect.void
+}
 
 /** The address a sign-in by code names, as the request carries it. */
 class CodeSignInBody extends S.Opaque<CodeSignInBody, { readonly brand: unique symbol }>()(
@@ -782,9 +879,9 @@ declare namespace CodeSignInBody {
 }
 
 /**
- * Refuses a sign-in by code for an account whose address is not verified, with the answer an unknown address gets
- * (`INVALID_OTP`), before Better Auth would verify the code: a guessed code then never reaches Better Auth's own rule,
- * which would delete that account's password and end its sessions. A body without an address is left to the route.
+ * Refuses a sign-in or a password reset by code for an account whose address is not verified, with the answer an
+ * unknown address gets (`INVALID_OTP`), before Better Auth would verify the code. A guessed reset code then cannot
+ * replace the password or mark the address verified. A body without an address is left to the route.
  */
 const signInByCodeAllowed = ({
   body,
@@ -805,13 +902,17 @@ const signInByCodeAllowed = ({
       )
   })
 
-/** Better Auth's hook that holds sign-in by code to verified accounts (`signInByCodeAllowed`). */
+/** A sign-in or a password reset by code, the two routes held to a verified address. */
+const verifiedCodeRoute = (path: string | undefined) =>
+  path === "/sign-in/email-otp" || path === "/email-otp/reset-password"
+
+/** Better Auth's hook that holds sign-in and password reset by code to verified accounts (`signInByCodeAllowed`). */
 const verifiedAccountsOnly = {
   id: "sign-in-code-verified-accounts",
   hooks: {
     before: [
       {
-        matcher: (context: { readonly path?: string | undefined }) => context.path === "/sign-in/email-otp",
+        matcher: (context: { readonly path?: string | undefined }) => verifiedCodeRoute(context.path),
         handler: createAuthMiddleware((context) =>
           hook(signInByCodeAllowed({ body: context.body, accounts: context.context.internalAdapter }))
         )
@@ -824,9 +925,9 @@ const verifiedAccountsOnly = {
 type AuthRules = ReturnType<typeof authRules>
 
 /**
- * Sign-in by emailed code, delivered through `delivery`, as one declaration: the email-code plugin, the hook that holds
- * it to verified accounts, and the plugin's routes this app does not serve. No tables of its own (codes are
- * `verification` rows), so it runs on both stores.
+ * Email codes, delivered through `delivery`, as one declaration: the email-code plugin, the hook that holds sign-in
+ * and password reset to verified accounts, and the two routes this app does not serve. Verifying an address, resetting
+ * a password and changing an address are open. No tables of its own (codes are `verification` rows), so it runs on both stores.
  *
  * @category constructors
  */
@@ -849,8 +950,8 @@ export const signInCodes = (delivery: SignInCodeDeliveryShape): AuthPluginDeclar
       storeOTP: "hashed",
       disableSignUp: true,
       sendVerificationOnSignUp: false,
-      overrideDefaultEmailVerification: false,
-      changeEmail: { enabled: false }
+      overrideDefaultEmailVerification: true,
+      changeEmail: { enabled: true, verifyCurrentEmail: true }
     }),
     verifiedAccountsOnly
   ],
@@ -887,7 +988,7 @@ export const withSignInCodes: {
    * import * as Effect from "effect/Effect"
    * import { withSignInCodes } from "./AuthOptions.config.ts"
    *
-   * const enableCodes = withSignInCodes({ deliver: () => Effect.void })
+   * const enableCodes = withSignInCodes({ deliver: () => Effect.void, deliverInvitation: () => Effect.void })
    * typeof enableCodes
    * // => "function"
    * ```
@@ -909,7 +1010,7 @@ export const withSignInCodes: {
    *   baseURL: O.none(), secureCookies: true, pwnedPasswordCheck: false,
    *   mayCreateAccount: O.none(), passwordToVerify: O.none(), backgroundTasks: O.none(), rateLimit: true, logContext: Context.empty()
    * })
-   * const configured = withSignInCodes(rules, { deliver: () => Effect.void })
+   * const configured = withSignInCodes(rules, { deliver: () => Effect.void, deliverInvitation: () => Effect.void })
    * A.some(configured.plugins, (plugin) => plugin.id === "email-otp")
    * // => true
    * ```

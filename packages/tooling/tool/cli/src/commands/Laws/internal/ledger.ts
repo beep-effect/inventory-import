@@ -1426,6 +1426,27 @@ type AtBase = typeof AtBase.Type
  */
 export type { AtBase }
 
+/** The ledger's text in a commit's tree: none when it was not there, and the step that failed when git could not say. */
+const ledgerTextAt = Effect.fnUntraced(function* ({
+  path,
+  commit
+}: {
+  readonly path: string
+  readonly commit: string
+}): Effect.fn.Return<
+  Result.Result<O.Option<string>, { readonly step: string; readonly said: string }>,
+  RepoError,
+  Repo
+> {
+  const repo = yield* Repo
+  const there = yield* repo.run("git", ["ls-tree", "-z", "--name-only", commit, "--", path])
+  if (there.code !== 0) return Result.fail({ step: `git ls-tree ${commit} -- ${path}`, said: there.stderr })
+  if (Str.isEmpty(there.stdout)) return Result.succeed(O.none<string>())
+  const shown = yield* repo.run("git", ["show", `${commit}:${path}`])
+  if (shown.code !== 0) return Result.fail({ step: `git show ${commit}:${path}`, said: shown.stderr })
+  return Result.succeed(O.some(shown.stdout))
+})
+
 /**
  * Identifies each comparison outcome.
  *
@@ -1509,14 +1530,9 @@ export const atBase: {
         `${path} could not be compared with main: ${failed.step} failed (${said}). Repair the checkout (git fsck names what is missing), so a number that rose is seen`
       )
     })
-    const there = yield* repo.run("git", ["ls-tree", "-z", "--name-only", base.value, "--", path])
-    if (there.code !== 0) return yield* unread({ step: `git ls-tree ${base.value} -- ${path}`, said: there.stderr })
-    let text = O.none<string>()
-    if (Str.isNonEmpty(there.stdout)) {
-      const shown = yield* repo.run("git", ["show", `${base.value}:${path}`])
-      if (shown.code !== 0) return yield* unread({ step: `git show ${base.value}:${path}`, said: shown.stderr })
-      text = O.some(shown.stdout)
-    }
+    const read = yield* ledgerTextAt({ path, commit: base.value })
+    if (Result.isFailure(read)) return yield* unread(read.failure)
+    const text = read.success
     // A move lends its old name's number only while nothing is at the old name: a file there (new, or the old one kept)
     // keeps that number, so the moved file does not borrow it too. git's answer differs by tree (a move with a new file
     // at the old name is a rename while the new file is untracked, and a change of the old file once both are
@@ -1660,6 +1676,18 @@ const readsStandingOf = Effect.fn("ledger.readsStandingOf")(function* (at: {
   return readsAgainst({ path: at.path, rules: at.rules, now, bases })
 })
 
+/** What a law's standing against its marker says, and the rules its ledger rises for. */
+const readsParts = (
+  reads: ReadsStanding
+): { readonly said: ReadonlyArray<string>; readonly rising: ReadonlyArray<string> } => ({
+  said: ReadsStanding.guards.Refused(reads) ? reads.said : [],
+  rising: ReadsStanding.guards.Rises(reads) ? reads.rules : []
+})
+
+/** The files git saw move since the base, new name to old: none when no base was found. */
+const renamesOf = (base: AtBase): ReadonlyArray<[string, string]> =>
+  atBaseIs.Found(base) ? R.toEntries(base.renamed) : []
+
 /**
  * What the ledger `path` (`ledgerShard`), as it is now (`now`), says against the files there are and against the
  * same ledger at the branch's base, each as one sentence naming the part a file is listed in: an entry for a file
@@ -1732,9 +1760,8 @@ export const ledgerAgainst = Effect.fn("ledger.ledgerAgainst")(function* (input:
         })
       })
   })
-  const readsSaid: ReadonlyArray<string> = ReadsStanding.guards.Refused(reads) ? reads.said : []
   // The rules the ledger rises for, and the places they find in a file now: all that may join it while it rises.
-  const rising: ReadonlyArray<string> = ReadsStanding.guards.Rises(reads) ? reads.rules : []
+  const { said: readsSaid, rising } = readsParts(reads)
   const placesOf = O.match(O.fromUndefinedOr(input.rules), {
     onNone: (): Readonly<Record<string, Readonly<Record<string, number>>>> => ({}),
     onSome: (rules) => rules.places
@@ -1753,7 +1780,7 @@ export const ledgerAgainst = Effect.fn("ledger.ledgerAgainst")(function* (input:
   const law = lawOf(input.path)
   // A line whose file git sees moved to one the law reads goes with it: the moved file is held to it by its old name.
   const movedTo = R.fromEntries(
-    A.filterMap(atBaseIs.Found(base) ? R.toEntries(base.renamed) : [], ([to, from]) =>
+    A.filterMap(renamesOf(base), ([to, from]) =>
       A.contains(input.files, to) ? Result.succeed([from, to] as const) : Result.failVoid
     )
   )

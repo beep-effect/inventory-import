@@ -90,6 +90,11 @@ export interface ListedSpec {
   readonly leavesHashedKit: boolean
   /** A narrower source scope, such as the UI packages discovered from their manifests. */
   readonly readsFile?: (file: string) => boolean
+  /**
+   * The narrower scope of a law whose files the UI packages decide, given their source roots (`uiPackages`): whoever
+   * runs its fix reads the roots once and takes this in place of `readsFile` (`scopedToUi`).
+   */
+  readonly readsUi?: (sources: ReadonlyArray<string>) => (file: string) => boolean
   /** The offsets in a file's tree that break the rule, given the file's path, text and comments beside it. */
   readonly offsets: {
     /**
@@ -152,6 +157,7 @@ export interface ListedSpec {
      * import * as O from "effect/Option"
      * import * as Str from "effect/String"
      * import { RewriteDraft, SpanEdit } from "../../Fix/Fix.schema.ts"
+     * import { emptyChecksSpec } from "../IdiomRules.check.ts"
      * import type { ListedSource, ListedSpec } from "./listed.ts"
      * import type { Node } from "./tryCode.ts"
      * import { parsedAs } from "./tryCode.ts"
@@ -168,7 +174,8 @@ export interface ListedSpec {
      * const parsed = parsedAs({ file, source })
      * const program = O.getOrThrow(parsed.program)
      * const read = { file, source, comments: parsed.comments }
-     * const drafts = lets(read)(program)
+     * const spec: ListedSpec = { ...emptyChecksSpec, fix: lets }
+     * const drafts = spec.fix?.(read)(program) ?? []
      * A.length(drafts) // => 1
      * ```
      */
@@ -184,6 +191,7 @@ export interface ListedSpec {
      * import * as O from "effect/Option"
      * import * as Str from "effect/String"
      * import { RewriteDraft, SpanEdit } from "../../Fix/Fix.schema.ts"
+     * import { emptyChecksSpec } from "../IdiomRules.check.ts"
      * import type { ListedSource, ListedSpec } from "./listed.ts"
      * import type { Node } from "./tryCode.ts"
      * import { parsedAs } from "./tryCode.ts"
@@ -200,7 +208,8 @@ export interface ListedSpec {
      * const parsed = parsedAs({ file, source })
      * const program = O.getOrThrow(parsed.program)
      * const read = { file, source, comments: parsed.comments }
-     * const drafts = lets(program, read)
+     * const spec: ListedSpec = { ...emptyChecksSpec, fix: lets }
+     * const drafts = spec.fix?.(program, read) ?? []
      * A.length(drafts) // => 0
      * ```
      */
@@ -562,6 +571,44 @@ export const readsFileOf: {
 )
 
 /**
+ * A law with its scope narrowed to the UI packages whose source roots are `sources`, when the UI packages decide its
+ * files: its `readsUi` given the roots, in place of `readsFile`. Any other law is given back as it is.
+ *
+ * @category combinators
+ */
+export const scopedToUi: {
+  /**
+   * Data-last. Reading a component file of a UI package.
+   *
+   * **Example** (Reading a component file of a UI package)
+   *
+   * ```ts
+   * import { propsTypesSpec } from "../PropsTypes.check.ts"
+   * import { readsFileOf, scopedToUi } from "./listed.ts"
+   *
+   * const file = "packages/review/src/Region/Panel.component.tsx"
+   * readsFileOf(scopedToUi(["packages/review/src/"])(propsTypesSpec), { file, hashedKit: [] }) // => true
+   * ```
+   */
+  (sources: ReadonlyArray<string>): (spec: ListedSpec) => ListedSpec
+  /**
+   * Data-first. Giving back a law the UI packages do not scope.
+   *
+   * **Example** (Giving back a law the UI packages do not scope)
+   *
+   * ```ts
+   * import { emptyChecksSpec } from "../IdiomRules.check.ts"
+   * import { scopedToUi } from "./listed.ts"
+   *
+   * scopedToUi(emptyChecksSpec, ["packages/review/src/"]) === emptyChecksSpec // => true
+   * ```
+   */
+  (spec: ListedSpec, sources: ReadonlyArray<string>): ListedSpec
+} = dual(2, (spec: ListedSpec, sources: ReadonlyArray<string>): ListedSpec =>
+  spec.readsUi === undefined ? spec : { ...spec, readsFile: spec.readsUi(sources) }
+)
+
+/**
  * The lines of one file that break the rule `offsets` reads, or where and why it was not read.
  *
  * @category getters
@@ -901,6 +948,16 @@ export const listedFiles = Effect.fn("listed.listedFiles")(function* (
   return yield* committedFiles((file) => readsFileOf(spec, { file, hashedKit: hashed }))
 })
 
+/** The files a run reads: the ones named, when the caller named any, else every file listed. */
+const namedIn = ({
+  asked,
+  listed
+}: {
+  readonly asked: ReadonlyArray<string>
+  readonly listed: ReadonlyArray<string>
+}): ReadonlyArray<string> =>
+  A.isReadonlyArrayNonEmpty(asked) ? A.filter(listed, (file) => A.contains(asked, file)) : listed
+
 /**
  * Runs `law.spec`'s law over the code files git would commit that `law.only` names (paths from the working directory or
  * absolute), or over every one when it names none, from the repository's root. Given files, it is how an edit is
@@ -959,10 +1016,11 @@ const listedRun = Effect.fn("listed.listedLawOf")(function* (law: {
   const asked = O.getOrElse(changed, () =>
     A.map(only, (file) => repo.relative(repo.resolve(repo.cwd, file), repo.root))
   )
-  // Named on the command line: what an edit is answered with at once. By file: as the whole run holds each file.
+  // Named on the command line: what an edit is answered with at once. By file: as the whole run holds each file, and
+  // a change that names no file the law reads reads none.
   const named = !byFile && A.isReadonlyArrayNonEmpty(asked)
   const isAsked = (file: string) => A.contains(asked, file)
-  const files = named || byFile ? A.filter(listed.success, isAsked) : listed.success
+  const files = byFile ? A.filter(listed.success, isAsked) : namedIn({ asked, listed: listed.success })
   const found = yield* Effect.forEach(
     files,
     (file) =>
