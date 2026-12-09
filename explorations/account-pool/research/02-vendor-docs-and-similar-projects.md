@@ -65,6 +65,26 @@ Whether `claude -p` with an API key spends them: not verified.
 - OpenAI, [terms of use](https://openai.com/policies/terms-of-use/): no sharing of credentials, and no
   circumventing "any rate limits or restrictions". Nothing explicit on several accounts.
 
+## Added 2026-12-09: OpenAI's device limit and API credits
+
+Benjamin pasted another model's reading of OpenAI's terms; its two facts were checked against OpenAI's pages.
+
+- **A limit on paid accounts a device.** "ChatGPT also limits how many paid accounts you can use on one device. If
+  you see Device limit reached, you can't use that paid account on this device"
+  ([card and device limits](https://help.openai.com/en/articles/20001559-understanding-card-and-device-limits-in-chatgpt)).
+  Go, Plus and every Pro tier count; Business, Enterprise and Edu do not. OpenAI publishes no number, the block can
+  come after a later check, and signing out does not free a slot. Two paid accounts is what OpenAI's own account
+  switcher holds. Whether a T3 Code managed connection counts as a device is not known.
+- **API credits with a Pro plan.** Up to $500 a month for the $500 tier, for one linked API organization, not for
+  Codex through an API key and not an increase of ChatGPT or signed-in Codex limits
+  ([API credits for ChatGPT subscribers](https://developers.openai.com/api/docs/guides/chatgpt-api-credits)). A
+  third pool of the same kind as the Console credits, reachable through a harness that is not Codex. Not claimed
+  or linked yet, as far as this packet knows.
+- **The terms.** The clause is the one quoted above: no circumventing "any rate limits or restrictions". OpenAI has
+  not said whether a second paid plan used when the first is spent counts. Each account here stays inside its own
+  allowance; the reading that moving between two paid plans circumvents a limit is an interpretation, and so is the
+  reading that it does not.
+
 ## How others do it
 
 | Tool | Mechanism | Knows an account is spent by |
