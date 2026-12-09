@@ -8,7 +8,7 @@ description: Benjamin's words opening the federated knowledge exploration, verba
 
 Benjamin, 2026-12-09, with twelve documents in `~/Downloads/Research/`:
 
-> In `/home/elpresidank/Downloads/Research/` I've assembled several documents for a proposed slice & app I want to
+> In `~/Downloads/Research/` I've assembled several documents for a proposed slice & app I want to
 > build here. I want you to open a new exploration packet. Make sure you copy all of these files into the packet as
 > capture documents. Then I want you to unleash a comprehensive workflow using:
 >

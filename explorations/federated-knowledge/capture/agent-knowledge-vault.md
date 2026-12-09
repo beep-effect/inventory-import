@@ -1394,7 +1394,7 @@ Which of these documents would you like me to create first, what format do you p
 
 ---
 
-*User prompt: Actually first could you tell me all of the beep-effect packages I could bring over & vendor in inventory-import so I can get ahead of some of the work? here is the list i have going: \- \[@beep/exiftool\](/home/elpresidank/YeeBois/projects/beep-effect/packages/drivers/exiftool) \- \[@beep/github\](/home/elpresidank/YeeBois/projects/beep-effect/packages/drivers/github) \- \[@beep/github-actions\](/home/elpresidank/YeeBois/projects/beep-effect/packages/drivers/github-actions) \- \[@beep/libpff\](/home/elpresidank/YeeBois/projects/beep-effect/packages/drivers/libpff) \- \[@beep/n3\](/home/elpresidank/YeeBois/projects/beep-effect/packages/drivers/n3) \- \[@beep/nlp-mcp\](/home/elpresidank/YeeBois/projects/beep-effect/packages/drivers/nlp-mcp)*
+*User prompt: Actually first could you tell me all of the beep-effect packages I could bring over & vendor in inventory-import so I can get ahead of some of the work? here is the list i have going: \- \[@beep/exiftool\](~/YeeBois/projects/beep-effect/packages/drivers/exiftool) \- \[@beep/github\](~/YeeBois/projects/beep-effect/packages/drivers/github) \- \[@beep/github-actions\](~/YeeBois/projects/beep-effect/packages/drivers/github-actions) \- \[@beep/libpff\](~/YeeBois/projects/beep-effect/packages/drivers/libpff) \- \[@beep/n3\](~/YeeBois/projects/beep-effect/packages/drivers/n3) \- \[@beep/nlp-mcp\](~/YeeBois/projects/beep-effect/packages/drivers/nlp-mcp)*
 
 Response: To get ahead of the work cleanly in beep-effect/inventory-import, the best strategy is to vendor in **dependency closure order**—starting with the modeling and capability packages that your six-item driver list depends on—rather than pulling every driver at once.
 
@@ -1469,7 +1469,7 @@ Want to start by **generating the PRD or ARD** now that the vendor/driver map is
 
 Response: \# Goal Packet Prompt: Vendor Foundation & Driver Packages Into \`beep-effect/inventory-import\`
 
-You are working in a feature branch/worktree of \*\*\`beep-effect/inventory-import\`\*\* (\`https\://github.com/beep-effect/inventory-import\`), with local reference access to \*\*\`beep-effect\`\*\* (\`https\://github.com/beep-effect/beep-effect\`, e.g. \`/home/elpresidank/YeeBois/projects/beep-effect\` or \`.repos/beep-effect\` if provisioned).
+You are working in a feature branch/worktree of \*\*\`beep-effect/inventory-import\`\*\* (\`https\://github.com/beep-effect/inventory-import\`), with local reference access to \*\*\`beep-effect\`\*\* (\`https\://github.com/beep-effect/beep-effect\`, e.g. \`~/YeeBois/projects/beep-effect\` or \`.repos/beep-effect\` if provisioned).
 
 Your mission is to \*\*create a new Goal Packet\*\* in \`inventory-import\` and \*\*bring over / vendor the foundation packages and drivers\*\* from \`beep-effect\` needed to support the provenance-grounded, bitemporal, offline-first agent memory, ontology, ingestion, and dreaming architecture—starting with Benjamin's six-driver list plus its dependency closure—while adhering strictly to \`inventory-import\`'s repository laws (\`CLAUDE.md\`, \`AGENTS.md\`, \`goals/README.md\`, \`docs/standards/schema-first.md\`, \`docs/standards/effect-imports.md\`, \`docs/standards/commands-only.md\`, \`docs/standards/new-packages.md\`, and \`docs/standards/after-confirm.md\`).
 
