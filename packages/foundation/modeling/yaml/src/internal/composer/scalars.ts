@@ -55,7 +55,7 @@ const safeParseInt: {
  * `1` is an `!!int` and `1.0` an `!!float` even though both resolve to the JS number `1`,
  * so they are distinct mapping keys; `1` and `0x1` are both `!!int 1` and so
  * are the same key. Returns `None` for non-numeric plain text. Uses the same
- * regexes as {@link resolvePlainScalar} so the classification always agrees
+ * regexes as `resolvePlainScalar` so the classification always agrees
  * with how the value was resolved.
  *
  * **Example** (Distinguish integer and floating keys)

@@ -58,7 +58,7 @@ export type YamlTokenKind = typeof YamlTokenKind.Type
  *
  * **Details**
  *
- * - `kind` — the {@link (YamlTokenKind:type)}.
+ * - `kind` — the {@link YamlTokenKind}.
  * - `text` — the raw source slice the token covers; the position-fidelity
  *   invariant is `source.slice(offset, offset + length) === text`.
  * - `offset` / `length` — the token's span in UTF-16 code units.

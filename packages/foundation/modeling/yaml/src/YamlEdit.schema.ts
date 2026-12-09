@@ -52,7 +52,7 @@ class YamlEditFailure extends S.TaggedError<YamlEditFailure, { readonly brand: u
 export type YamlSegment = string | number
 
 /**
- * An ordered sequence of {@link (YamlSegment:type)} values describing a
+ * An ordered sequence of {@link YamlSegment} values describing a
  * location within a YAML document tree.
  *
  * @category type-level
