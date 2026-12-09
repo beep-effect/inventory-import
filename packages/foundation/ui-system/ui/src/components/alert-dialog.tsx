@@ -1,28 +1,39 @@
 "use client"
 
+import {
+  AlertDialog as AlertDialogPart,
+  AlertDialogBackdrop as AlertDialogBackdropPart,
+  AlertDialogClose as AlertDialogClosePart,
+  AlertDialogContent as AlertDialogContentPart,
+  AlertDialogDescription as AlertDialogDescriptionPart,
+  AlertDialogTitle as AlertDialogTitlePart,
+  AlertDialogTrigger as AlertDialogTriggerPart
+} from "@ui-sdk/react/alert-dialog"
 import { cn } from "cn"
-import { AlertDialog as AlertDialogPrimitive } from "radix-ui"
 
 import { Button } from "@inventory/ui/components/button"
 
-function AlertDialog({ ...props }: React.ComponentProps<typeof AlertDialogPrimitive.Root>) {
-  return <AlertDialogPrimitive.Root data-slot="alert-dialog" {...props} />
+// ui-sdk's Alert Dialog: always modal, never closed by an outside press, shown in the browser's top layer in place in
+// the tree (no portal) and centred by the popover box itself. Each answer is an `AlertDialogClose` whose `value` is
+// reported to `onOpenChange` as `details.returnValue`; an `action` that returns a Promise keeps the dialog open and the
+// button pending until it settles. Focus moves to the first Close part on open, so the safe answer (Cancel) goes first.
+
+function AlertDialog({ ...props }: React.ComponentProps<typeof AlertDialogPart>) {
+  return <AlertDialogPart {...props} />
 }
 
-function AlertDialogTrigger({ ...props }: React.ComponentProps<typeof AlertDialogPrimitive.Trigger>) {
-  return <AlertDialogPrimitive.Trigger data-slot="alert-dialog-trigger" {...props} />
+function AlertDialogTrigger({ ...props }: React.ComponentProps<typeof AlertDialogTriggerPart>) {
+  return <AlertDialogTriggerPart {...props} />
 }
 
-function AlertDialogPortal({ ...props }: React.ComponentProps<typeof AlertDialogPrimitive.Portal>) {
-  return <AlertDialogPrimitive.Portal data-slot="alert-dialog-portal" {...props} />
-}
-
-function AlertDialogOverlay({ className, ...props }: React.ComponentProps<typeof AlertDialogPrimitive.Overlay>) {
+function AlertDialogBackdrop({
+  className,
+  ...props
+}: Omit<React.ComponentProps<typeof AlertDialogBackdropPart>, "className"> & { readonly className?: string }) {
   return (
-    <AlertDialogPrimitive.Overlay
-      data-slot="alert-dialog-overlay"
+    <AlertDialogBackdropPart
       className={cn(
-        "fixed inset-0 z-50 bg-black/50 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0",
+        "fixed inset-0 bg-black/50 transition-opacity duration-200 data-ending-style:opacity-0 data-starting-style:opacity-0 motion-reduce:transition-none",
         className
       )}
       {...props}
@@ -34,22 +45,22 @@ function AlertDialogContent({
   className,
   size = "default",
   ...props
-}: React.ComponentProps<typeof AlertDialogPrimitive.Content> & {
-  size?: "default" | "sm"
+}: Omit<React.ComponentProps<typeof AlertDialogContentPart>, "className"> & {
+  readonly className?: string
+  readonly size?: "default" | "sm"
 }) {
   return (
-    <AlertDialogPortal>
-      <AlertDialogOverlay />
-      <AlertDialogPrimitive.Content
-        data-slot="alert-dialog-content"
+    <>
+      <AlertDialogBackdrop />
+      <AlertDialogContentPart
         data-size={size}
         className={cn(
-          "group/alert-dialog-content fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 rounded-lg border bg-background p-6 shadow-lg duration-200 data-[size=sm]:max-w-xs data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[size=default]:sm:max-w-lg",
+          "group/alert-dialog-content grid w-full max-w-[calc(100%-2rem)] gap-4 rounded-lg border bg-background p-6 text-foreground shadow-lg outline-none transition-[opacity,scale] duration-200 data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0 data-[size=sm]:max-w-xs motion-reduce:transition-none data-[size=default]:sm:max-w-lg",
           className
         )}
         {...props}
       />
-    </AlertDialogPortal>
+    </>
   )
 }
 
@@ -79,10 +90,12 @@ function AlertDialogFooter({ className, ...props }: React.ComponentProps<"div">)
   )
 }
 
-function AlertDialogTitle({ className, ...props }: React.ComponentProps<typeof AlertDialogPrimitive.Title>) {
+function AlertDialogTitle({
+  className,
+  ...props
+}: Omit<React.ComponentProps<typeof AlertDialogTitlePart>, "className"> & { readonly className?: string }) {
   return (
-    <AlertDialogPrimitive.Title
-      data-slot="alert-dialog-title"
+    <AlertDialogTitlePart
       className={cn(
         "text-lg font-semibold sm:group-data-[size=default]/alert-dialog-content:group-has-data-[slot=alert-dialog-media]/alert-dialog-content:col-start-2",
         className
@@ -95,14 +108,8 @@ function AlertDialogTitle({ className, ...props }: React.ComponentProps<typeof A
 function AlertDialogDescription({
   className,
   ...props
-}: React.ComponentProps<typeof AlertDialogPrimitive.Description>) {
-  return (
-    <AlertDialogPrimitive.Description
-      data-slot="alert-dialog-description"
-      className={cn("text-sm text-muted-foreground", className)}
-      {...props}
-    />
-  )
+}: Omit<React.ComponentProps<typeof AlertDialogDescriptionPart>, "className"> & { readonly className?: string }) {
+  return <AlertDialogDescriptionPart className={cn("text-sm text-muted-foreground", className)} {...props} />
 }
 
 function AlertDialogMedia({ className, ...props }: React.ComponentProps<"div">) {
@@ -118,31 +125,22 @@ function AlertDialogMedia({ className, ...props }: React.ComponentProps<"div">) 
   )
 }
 
-function AlertDialogAction({
+// One part for every answer: `value="confirm"` is the agreeing one and looks like the primary button unless a variant
+// is given; any other answer (Cancel) is an outline button.
+function AlertDialogClose({
   className,
-  variant = "default",
+  value,
+  variant = value === "confirm" ? "default" : "outline",
   size = "default",
   ...props
-}: React.ComponentProps<typeof AlertDialogPrimitive.Action> &
-  Pick<React.ComponentProps<typeof Button>, "variant" | "size">) {
+}: Omit<React.ComponentProps<typeof AlertDialogClosePart>, "className"> &
+  Pick<React.ComponentProps<typeof Button>, "variant" | "size"> & { readonly className?: string }) {
   return (
-    <Button variant={variant} size={size} asChild>
-      <AlertDialogPrimitive.Action data-slot="alert-dialog-action" className={cn(className)} {...props} />
-    </Button>
-  )
-}
-
-function AlertDialogCancel({
-  className,
-  variant = "outline",
-  size = "default",
-  ...props
-}: React.ComponentProps<typeof AlertDialogPrimitive.Cancel> &
-  Pick<React.ComponentProps<typeof Button>, "variant" | "size">) {
-  return (
-    <Button variant={variant} size={size} asChild>
-      <AlertDialogPrimitive.Cancel data-slot="alert-dialog-cancel" className={cn(className)} {...props} />
-    </Button>
+    <AlertDialogClosePart
+      value={value}
+      render={<Button variant={variant} size={size} className={className} />}
+      {...props}
+    />
   )
 }
 
@@ -154,17 +152,17 @@ export {
    */
   AlertDialog,
   /**
-   * Confirm the requested action and close the prompt.
+   * Dim the page behind the open confirmation dialog; `AlertDialogContent` already draws one.
    *
    * @category constructors
    */
-  AlertDialogAction,
+  AlertDialogBackdrop,
   /**
-   * Dismiss the confirmation prompt without accepting the action.
+   * Answer the confirmation prompt and close it: `value="confirm"` agrees, any other value declines.
    *
    * @category constructors
    */
-  AlertDialogCancel,
+  AlertDialogClose,
   /**
    * Place the information and controls for the task inside the confirmation dialog.
    *
@@ -195,18 +193,6 @@ export {
    * @category constructors
    */
   AlertDialogMedia,
-  /**
-   * Visually separate the open confirmation dialog from the underlying page.
-   *
-   * @category constructors
-   */
-  AlertDialogOverlay,
-  /**
-   * Mount the confirmation dialog outside the layout container of its trigger.
-   *
-   * @category constructors
-   */
-  AlertDialogPortal,
   /**
    * Identify the purpose of the confirmation dialog from its accessible title.
    *
