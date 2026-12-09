@@ -62,9 +62,8 @@ import { describe } from "./Manchester.ts"
 import * as PropertyGraph from "./PropertyGraph.ts"
 import { StoreError } from "./Store.ts"
 import type { Terms } from "./Vocabulary.ts"
-import { OntologyDefect } from "./internal/defect.ts"
 import { $I } from "./internal/identity.ts"
-import { CatalogName, JsonText } from "./internal/text.ts"
+import { GlossaryDescription, JsonText, namespaceOf } from "./internal/text.ts"
 
 /** What Neptune answers an openCypher query with: its rows, none when it leaves them out. */
 class NeptuneResults extends S.Opaque<NeptuneResults, { readonly brand: unique symbol }>()(
@@ -263,11 +262,7 @@ export const Writer = <E = never, R = never>(
  */
 export class GlossaryOptions extends S.Opaque<GlossaryOptions, { readonly brand: unique symbol }>()(
   S.Struct({
-    description: S.String.pipe(
-      S.annotateKey({ description: "What the glossary covers" }),
-      S.OptionFromOptionalKey,
-      S.withConstructorDefault(Effect.succeedNone)
-    )
+    description: GlossaryDescription
   }).pipe($I.annotate("AwsGlossaryOptions", { description: "How an ontology is published to a business glossary." }))
 ) {}
 
@@ -280,6 +275,18 @@ export declare namespace GlossaryOptions {
   export interface Encoded {
     readonly description?: string
   }
+}
+
+/** Each class and property of an ontology published as a term, one after another. */
+const eachTerm = <E, R>(input: {
+  readonly ontology: Terms
+  readonly publish: (term: NamedClass | NamedProperty) => Effect.Effect<unknown, E, R>
+}): Effect.Effect<void, E, R> => {
+  const { classes, properties } = termOf(input.ontology)
+  return Effect.forEach(A.appendAll(R.values(classes), R.values(properties)), input.publish, {
+    discard: true,
+    concurrency: 1
+  })
 }
 
 /**
@@ -319,16 +326,15 @@ export const Glossary: {
     ontology: Terms,
     options: GlossaryOptions
   ): Effect.fn.Return<GlueGlossary, never, Providers> {
-    const { name, classes, properties } = termOf(ontology)
+    const { name } = termOf(ontology)
     const glossary = yield* GlueGlossary(`${name}Glossary`, {
       name,
       ...getSomesStruct({ description: options.description })
     })
-    yield* Effect.forEach(
-      A.appendAll(R.values(classes), R.values(properties)),
-      (term) => GlossaryTerm(`${name}-${term.name}`, { glossary: glossary.glossaryId, ...entryOf(term) }),
-      { discard: true, concurrency: 1 }
-    )
+    yield* eachTerm({
+      ontology,
+      publish: (term) => GlossaryTerm(`${name}-${term.name}`, { glossary: glossary.glossaryId, ...entryOf(term) })
+    })
     return glossary
   })
 )
@@ -384,23 +390,22 @@ export const DataZoneGlossary: {
     project: DataZoneProject,
     options: GlossaryOptions
   ): Effect.fn.Return<ZoneGlossary, never, Provider<ZoneGlossary> | Provider<ZoneGlossaryTerm>> {
-    const { name, classes, properties } = termOf(ontology)
+    const { name } = termOf(ontology)
     const glossary = yield* ZoneGlossary(`${name}DataZoneGlossary`, {
       domainId: project.domainId,
       projectId: project.projectId,
       name,
       ...getSomesStruct({ description: options.description })
     })
-    yield* Effect.forEach(
-      A.appendAll(R.values(classes), R.values(properties)),
-      (term) =>
+    yield* eachTerm({
+      ontology,
+      publish: (term) =>
         ZoneGlossaryTerm(`${name}-DataZone-${term.name}`, {
           domainId: project.domainId,
           glossaryId: glossary.glossaryId,
           ...entryOf(term)
-        }),
-      { discard: true, concurrency: 1 }
-    )
+        })
+    })
     return glossary
   })
 )
@@ -462,11 +467,7 @@ export const DataLake = Effect.fn("OntologyAWS.DataLake")(function* (
   ontology: Terms
 ): Effect.fn.Return<DataLake, never, Providers> {
   const { name } = termOf(ontology)
-  const namespaceName = yield* S.decodeEffect(CatalogName)(name).pipe(
-    Effect.catchTag("SchemaError", (cause) =>
-      Effect.die(OntologyDefect.make({ message: `No namespace was made of ${name}.`, cause: O.some(cause) }))
-    )
-  )
+  const namespaceName = yield* namespaceOf(name)
   yield* CatalogIntegration(`${name}Catalog`)
   const bucket = yield* TableBucket(`${name}Lake`, {})
   const namespace = yield* Namespace(`${name}Namespace`, {

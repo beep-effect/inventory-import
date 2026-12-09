@@ -7,6 +7,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -21,7 +22,6 @@ import type { LockAsked } from "@inventory/client/Locks.browser"
 import { thisTab } from "@inventory/client/Tab.atoms"
 import { lockOf, takingOf } from "@inventory/client/Tab.rules"
 
-import { storageOf } from "./Storage.fixture"
 import { settle } from "./TestWorld.fixture"
 
 // The names of the locks asked for, in order: every one is granted.
@@ -37,6 +37,22 @@ vi.mock("@inventory/client/Locks.browser", () => ({
       asked.names.push(lock.name)
     })
 }))
+
+/** A storage that keeps what it is given in `kept`, as the browser's does. */
+const storageOf = (kept: Record<string, string>): Storage => ({
+  getItem: (key: string) => O.match(R.get(kept, key), { onNone: () => null, onSome: (value) => value }),
+  setItem: (key: string, value: string) => {
+    kept[key] = value
+  },
+  removeItem: (key: string) => {
+    delete kept[key]
+  },
+  key: (index: number) => O.match(A.get(R.keys(kept), index), { onNone: () => null, onSome: (key) => key }),
+  get length() {
+    return R.size(kept)
+  },
+  clear: () => undefined
+})
 
 /** A tab whose own storage keeps `tab`, with locks or without. */
 const openTab = (opened: { readonly tab: Record<string, string>; readonly locks: boolean }) => {

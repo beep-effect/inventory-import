@@ -48,6 +48,7 @@ import { compile, render } from "./SqlCompile.ts"
 import { StoreError } from "./Store.ts"
 import type { Ontology, StoreKey, Terms } from "./Vocabulary.ts"
 import { $I } from "./internal/identity.ts"
+import { GlossaryDescription } from "./internal/text.ts"
 
 /**
  * The columns of a lake's table, as a BigQuery table's schema: one per field of `Lake.Row`.
@@ -452,11 +453,7 @@ export const SpannerStore: {
  */
 export class GlossaryOptions extends S.Opaque<GlossaryOptions, { readonly brand: unique symbol }>()(
   S.Struct({
-    description: S.String.pipe(
-      S.annotateKey({ description: "What the glossary covers" }),
-      S.OptionFromOptionalKey,
-      S.withConstructorDefault(Effect.succeedNone)
-    ),
+    description: GlossaryDescription,
     location: S.String.pipe(
       S.annotateKey({ description: "The region the glossary is kept in; the stack's GCP region when absent" }),
       S.OptionFromOptionalKey,

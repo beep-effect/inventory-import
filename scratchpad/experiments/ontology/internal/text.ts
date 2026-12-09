@@ -5,10 +5,13 @@
  * @packageDocumentation
  */
 
+import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as Str from "effect/String"
 
+import { OntologyDefect } from "./defect.ts"
 import { $I } from "./identity.ts"
 
 /**
@@ -69,3 +72,27 @@ export declare namespace CatalogName {
    */
   export type Encoded = string
 }
+
+/**
+ * The namespace a data catalog keeps an ontology's tables in: its name as a `CatalogName`. Every name decodes, so a
+ * failure is a defect.
+ *
+ * @category constructors
+ */
+export const namespaceOf = (name: string): Effect.Effect<CatalogName> =>
+  S.decodeEffect(CatalogName)(name).pipe(
+    Effect.catchTag("SchemaError", (cause) =>
+      Effect.die(OntologyDefect.make({ message: `No namespace was made of ${name}.`, cause: O.some(cause) }))
+    )
+  )
+
+/**
+ * The description a business glossary is published with, the resource's own default when left out.
+ *
+ * @category schemas
+ */
+export const GlossaryDescription = S.String.pipe(
+  S.annotateKey({ description: "What the glossary covers" }),
+  S.OptionFromOptionalKey,
+  S.withConstructorDefault(Effect.succeedNone)
+)

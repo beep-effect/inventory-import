@@ -21,7 +21,7 @@ export interface BoundsDrafts extends BoundsDraft {
   /** Clears both drafts, so each box shows the filter's value again. */
   readonly clearDrafts: () => void
   /** Puts the text typed into one box, and gives both boxes' drafts as they are now. */
-  readonly changeDraft: (...typed: [index: 0 | 1, value: string]) => readonly [string | null, string | null]
+  readonly changeDraft: (...typed: readonly [index: 0 | 1, value: string]) => readonly [string | null, string | null]
   /** Shows the ring of a box that cannot be read after a delay, or hides it at once when the boxes read again. */
   readonly onInvalidChange: (isInvalid: boolean) => void
 }

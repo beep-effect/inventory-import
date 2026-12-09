@@ -18,8 +18,6 @@ import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 
-import type * as React from "react"
-
 import { skeletonColumns } from "@inventory/catalog-web/Items/ItemColumnLayout.data"
 import {
   PageHeader,
@@ -32,36 +30,18 @@ import { TableSkeleton } from "@inventory/ui/TableSkeleton.component"
 import { ThemeToggle } from "@inventory/ui/ThemeToggle.component"
 import { Button } from "@inventory/ui/components/button"
 
+import { BoundTable } from "./BoundTable.component.tsx"
 import { sampleRows, selectedSample, shownRows } from "./DataTable.atoms.ts"
 import { leftOut, sampleFileNames } from "./DataTable.data.tsx"
-import { DataTableResult, DataTableResultCount, DataTableResultHarness } from "./DataTableResult.component.tsx"
+import { DataTableResultCount, DataTableResultHarness } from "./DataTableResult.component.tsx"
 import { tabWords } from "./DataTableTab.data.ts"
-import type { TableBinding } from "./DerivedTable.binding.ts"
 import { everyTypeBinding, itemsBinding } from "./DerivedTables.bindings.tsx"
 import { countSentence, itemsNoun } from "./primitives/QueryWords.rules.ts"
-import { UntypedNote, UntypedNoteLeftOut } from "./primitives/UntypedNote.component.tsx"
+import { UntypedNoteLeftOut } from "./primitives/UntypedNote.component.tsx"
 import { TodaysMenus } from "./reference/TodaysMenus.component.tsx"
 import { TableTab, shownTab } from "./reference/TodaysTable.atoms.ts"
 import { TodaysTable } from "./reference/TodaysTable.component.tsx"
 import { ItemSample } from "./source/ScratchItems.query.ts"
-import { BuildFailure } from "./table/Table.ts"
-
-// A derived table drawn from its binding, keyed by it, or why the binding could not be built: a row that could not be
-// typed says its refusal, never a guess at a table.
-const BoundTable = <Row,>(
-  props: Omit<React.ComponentProps<typeof DataTableResult<Row>>, "binding"> & {
-    readonly binding: Result.Result<TableBinding<Row>, BuildFailure>
-  }
-) =>
-  Result.match(props.binding, {
-    onFailure: (failure) =>
-      BuildFailure.$is("Untyped")(failure) ? (
-        <UntypedNote fields={failure.fields} />
-      ) : (
-        <p role="alert">Could not read the table definition.</p>
-      ),
-    onSuccess: (binding) => <DataTableResult key={binding.id} {...props} binding={binding} />
-  })
 
 export const DataTableScreen = () => {
   const sample = useAtomValue(selectedSample)
