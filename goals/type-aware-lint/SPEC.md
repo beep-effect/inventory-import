@@ -117,3 +117,4 @@ The untyped four add nothing: they run in the lint CI already runs.
 Answered as the packet was scoped:
 
 - [The three typed lint rules run as one law](../../explorations/ideal-architecture/decisions/2026-12-09-the-three-typed-lint-rules-run-as-one-law.md)
+- [The typed law's peak memory is measured on tbk-worker](../../explorations/ideal-architecture/decisions/2026-12-09-the-typed-laws-memory-is-measured-on-tbk-worker.md)
