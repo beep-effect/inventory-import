@@ -92,8 +92,9 @@ Check: `bun run beep laws imports`
 ## IM-5. Inside a package, a relative path
 
 A file of a package's `src` reaches another file of the same package by a relative path, never by the package's own
-name; the name is for its consumers and its tests. The shadcn registry components of `@inventory/ui`
-(`src/components/`, `src/hooks/`) keep the aliases `components.json` writes. `bun run beep laws imports --write` writes the path.
+name; the name is for its consumers and its tests. The kit's components and hooks of `@inventory/ui`
+(`src/components/`, `src/hooks/`) keep reaching each other by the package's name
+(`@inventory/ui/components/button`), which the law lets them do. `bun run beep laws imports --write` writes the path.
 
 Check: `bun run beep laws imports`
 
@@ -117,7 +118,7 @@ import * as ReactDOMServer from "react-dom/server"
 import * as ReactDOMStatic from "react-dom/static"
 ```
 
-written `React.lazy`, `React.ReactNode`, `ReactDOMClient.createRoot`: one module, one name, as EI-1 holds for Effect and as the shadcn components
+written `React.lazy`, `React.ReactNode`, `ReactDOMClient.createRoot`: one module, one name, as EI-1 holds for Effect and as the kit's components
 write it. `bun run beep laws imports --write` writes each use through the module's name. The hooks the
 atoms rule refuses are refused where they are used, `React.useEffect` and a hook taken out of `React` by
 destructuring, by `no-restricted-properties` in `.oxlintrc.atoms.jsonc` (round seven); an exception says why on the
@@ -127,8 +128,8 @@ Check: `bun run beep laws imports`
 
 ## IM-8. In the app, `@/` when an import leaves its folder
 
-In the app's web code (`apps/inventory/src/web`), an import that leaves its own folder is written from `@/`, as shadcn
-writes it (`apps/inventory/components.json`), with no extension, as a package path is written (`@/Runtime/Api.runtime`);
+In the app's web code (`apps/inventory/src/web`), an import that leaves its own folder is written from `@/` (the
+app's `tsconfig.json` path), with no extension, as a package path is written (`@/Runtime/Api.runtime`);
 a file beside it is `./`, with its extension. A path below its folder may be written either way.
 `bun run beep laws imports --write` writes the path.
 
