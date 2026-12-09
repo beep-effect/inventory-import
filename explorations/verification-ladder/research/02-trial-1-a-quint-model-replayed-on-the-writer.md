@@ -95,7 +95,11 @@ import's phase, each item's state and the rows `ItemRows` holds with the model's
 Effect Schema and passes the scratch check (the type-checker with the Effect diagnostics) and the laws the editor
 hooks run. `bun run check:changed` was run once and stopped at this lane's 20-minute limit; before it stopped it
 failed three laws on the driver (`or-die`, `comment-paths`, `unions`), which were fixed and each then run alone and
-passed. The rest of that check did not finish, so it is not verified. `@firfi/quint-connect` is not used.
+passed. The rest of that check did not finish, so it is not verified. `@firfi/quint-connect` is not used. After the last
+replay run the driver was changed for two Fallow findings on the pull request, `fallow/code-duplication` (the copy of
+the tests' session layer, `EveryoneStillIn.ts`, now a few lines in `ProtocolReplay.ts` built from the kernel's
+`SessionLookup`) and `fallow/high-crap-score` (`play`, now one function per action under a `Match` dispatch); the
+changed driver was not run locally, and the pull request's CI is its check.
 
 ## What was seen
 

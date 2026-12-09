@@ -20,6 +20,7 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
+import * as Match from "effect/Match"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -65,9 +66,10 @@ import { itemsOfRow, review } from "@inventory/catalog-domain/Review/Review.rule
 import type { PlannedReady } from "@inventory/catalog-domain/values/PlannedRow.value"
 import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
 import { Invariant } from "@inventory/kernel/Invariant"
+import { Member } from "@inventory/kernel/Member"
+import { SessionLookup, noVerdict } from "@inventory/kernel/SessionLookup"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 
-import { EveryoneStillIn } from "./EveryoneStillIn.ts"
 import type { Expected, TraceFile } from "./Trace.schema.ts"
 
 // ---- the traces ------------------------------------------------------------------------------------------------
@@ -189,6 +191,27 @@ interface Hosted {
   readonly drain: Effect.Effect<void>
 }
 
+/**
+ * The member record the model asks: whoever the driver names acts, so each member asked about is still in, as a viewer
+ * (only the guarded read asks, and it reads membership, not role), and no verdict is given.
+ */
+const stillIn = Layer.succeed(
+  SessionLookup,
+  SessionLookup.of({
+    verdictOf: noVerdict,
+    memberNow: Effect.fn("ProtocolReplay.memberNow")((asked) =>
+      Effect.succeedSome(
+        Member.make({
+          ...Struct.pick(asked, ["id", "organizationId"]),
+          name: "Driver",
+          role: "viewer",
+          organizationName: "Driver's"
+        })
+      )
+    )
+  })
+)
+
 /** A fresh real model on the memory host, with `ItemRows` held behind a gate, the import staged, the nudge item stored. */
 const fresh = Effect.fn("ProtocolReplay.fresh")(function* (): Effect.fn.Return<
   Hosted,
@@ -221,7 +244,7 @@ const fresh = Effect.fn("ProtocolReplay.fresh")(function* (): Effect.fn.Return<
   const model = yield* Layer.build(
     Catalog.layer(CatalogHandlers).pipe(
       Layer.provide(memory.layer),
-      Layer.provide(EveryoneStillIn),
+      Layer.provide(stillIn),
       Layer.provideMerge(Layer.provideMerge(importResultsMemory, ConfirmPlanStoreMemory)),
       Layer.provideMerge(Layer.provideMerge(HeldItemsMemory, gatedRows)),
       Layer.provide(draftRowsMemory)
@@ -330,107 +353,136 @@ export interface Mismatch {
   readonly got: Stored
 }
 
-/** Plays one action of the model on the real model. */
-const play = Effect.fn("ProtocolReplay.play")(function* ({
-  hosted,
-  step,
-  again
-}: {
+/** What one action of the model is played with: the real model, the step and the count of retries and nudges. */
+interface Playing {
   readonly hosted: Hosted
   readonly step: Step
   readonly again: Ref.Ref<number>
-}): Effect.fn.Return<void, StorageUnavailable> {
-  const { imports, items } = hosted
-  if (step.action === "press") {
-    yield* imports
-      .send(
-        ConfirmImport.Command.make({
-          importId,
-          planId: confirmId,
-          seen: 0,
-          planAt: 0,
-          shown: "reviewed",
-          plan: "reviewed",
-          created: 2,
-          updated: 0,
-          already: 0,
-          notImported: 0
-        }),
-        { commandId: confirmId }
-      )
-      .pipe(Effect.provideService(CurrentActor, owner), Effect.exit)
-  } else if (step.action === "settle") {
-    yield* hosted.drain
-  } else if (step.action === "project") {
-    yield* Ref.set(hosted.open, true)
-    const nudges = yield* Ref.updateAndGet(again, Num.increment)
-    const nudged = yield* items.get(Item.ref(`${organizationId}/${nudgeSku}`))
-    const first = yield* Effect.fromOption(A.head(readyRows)).pipe(broken("The plan has no ready row"))
-    if (ItemState.guards.Stored(nudged)) {
-      const fields = yield* fieldsOf({ row: first, name: `Nudge ${nudges}`, sku: nudgeSku })
-      yield* items
-        .send(
-          ReplaceItem.Command.make({
-            organizationId,
-            sku: nudgeSku,
-            expect: nudged.version,
-            fields,
-            version: `nudge-${nudges}`,
-            importId: otherImport,
-            confirm: "nudge"
-          })
-        )
-        .pipe(Effect.provideService(CurrentActor, owner), broken("The nudge item refused a write"))
-    }
-    yield* hosted.drain
-    yield* Ref.set(hosted.open, false)
-  } else if (step.action === "edit") {
-    const sku = step.picked.pipe(
-      O.flatMap((name) => A.findFirst(names, ([named]) => named === name)),
-      O.map(([, s]) => s)
+}
+
+/** `press`: the owner presses Confirm under the confirm's own command id. */
+const press = Effect.fn("ProtocolReplay.press")(function* ({ hosted }: Playing): Effect.fn.Return<void> {
+  yield* hosted.imports
+    .send(
+      ConfirmImport.Command.make({
+        importId,
+        planId: confirmId,
+        seen: 0,
+        planAt: 0,
+        shown: "reviewed",
+        plan: "reviewed",
+        created: 2,
+        updated: 0,
+        already: 0,
+        notImported: 0
+      }),
+      { commandId: confirmId }
     )
-    const row = A.findFirst(readyRows, (planned) => O.contains(sku, planned.sku))
-    if (O.isSome(row)) {
-      const stored = yield* items.get(Item.ref(`${organizationId}/${row.value.sku}`))
-      if (ItemState.guards.Stored(stored)) {
-        const fields = yield* fieldsOf({ row: row.value, name: "Edited by Dana", sku: row.value.sku })
-        yield* items
-          .send(
-            ReplaceItem.Command.make({
-              organizationId,
-              sku: row.value.sku,
-              expect: stored.version,
-              fields,
-              version: "edited",
-              importId: otherImport,
-              confirm: "edit"
-            })
-          )
-          .pipe(Effect.provideService(CurrentActor, editor), broken("A stored item refused an edit on its own version"))
-      }
-    }
-  } else if (step.action === "takeBack") {
-    const life = yield* imports.get(Import.ref(importId))
-    const seen = ImportState.guards.Imported(life) ? life.changes : 0
-    yield* imports
-      .send(TakeBackImport.Command.make({ importId, seen, kept: 0, keptReplaced: 0 }))
-      .pipe(Effect.provideService(CurrentActor, owner), Effect.exit)
-  } else if (step.action === "retryWriter") {
-    const n = yield* Ref.updateAndGet(again, Num.increment)
-    yield* hosted.writer.start(`${organizationId}/${confirmId}#again${n}`, { importId, organizationId, confirmId, by })
-  } else if (step.action === "retryWalk") {
-    const n = yield* Ref.updateAndGet(again, Num.increment)
-    const life = yield* imports.get(Import.ref(importId))
-    const change = ImportState.guards.TakenBack(life) ? life.tookBackAt : 0
-    yield* hosted.walker.start(`takeback:${importId}:${change}#again${n}`, {
-      importId,
-      organizationId,
-      change,
-      since: 0,
-      by
-    })
-  }
+    .pipe(Effect.provideService(CurrentActor, owner), Effect.exit)
 })
+
+/** `settle`: the host runs what is due. */
+const settle = ({ hosted }: Playing): Effect.Effect<void> => hosted.drain
+
+/** `project`: `ItemRows` is let through for one drain, after an edit of the nudge item that reaches it. */
+const project = Effect.fn("ProtocolReplay.project")(function* ({
+  hosted,
+  again
+}: Playing): Effect.fn.Return<void, StorageUnavailable> {
+  yield* Ref.set(hosted.open, true)
+  const nudges = yield* Ref.updateAndGet(again, Num.increment)
+  const nudged = yield* hosted.items.get(Item.ref(`${organizationId}/${nudgeSku}`))
+  const first = yield* Effect.fromOption(A.head(readyRows)).pipe(broken("The plan has no ready row"))
+  if (ItemState.guards.Stored(nudged)) {
+    const fields = yield* fieldsOf({ row: first, name: `Nudge ${nudges}`, sku: nudgeSku })
+    yield* hosted.items
+      .send(
+        ReplaceItem.Command.make({
+          organizationId,
+          sku: nudgeSku,
+          expect: nudged.version,
+          fields,
+          version: `nudge-${nudges}`,
+          importId: otherImport,
+          confirm: "nudge"
+        })
+      )
+      .pipe(Effect.provideService(CurrentActor, owner), broken("The nudge item refused a write"))
+  }
+  yield* hosted.drain
+  yield* Ref.set(hosted.open, false)
+})
+
+/** `edit`: another member edits the picked item, if it is stored. */
+const edit = Effect.fn("ProtocolReplay.edit")(function* ({ hosted, step }: Playing): Effect.fn.Return<void> {
+  const sku = step.picked.pipe(
+    O.flatMap((name) => A.findFirst(names, ([named]) => named === name)),
+    O.map(([, s]) => s)
+  )
+  const row = A.findFirst(readyRows, (planned) => O.contains(sku, planned.sku))
+  if (O.isNone(row)) return
+  const stored = yield* hosted.items.get(Item.ref(`${organizationId}/${row.value.sku}`))
+  if (!ItemState.guards.Stored(stored)) return
+  const fields = yield* fieldsOf({ row: row.value, name: "Edited by Dana", sku: row.value.sku })
+  yield* hosted.items
+    .send(
+      ReplaceItem.Command.make({
+        organizationId,
+        sku: row.value.sku,
+        expect: stored.version,
+        fields,
+        version: "edited",
+        importId: otherImport,
+        confirm: "edit"
+      })
+    )
+    .pipe(Effect.provideService(CurrentActor, editor), broken("A stored item refused an edit on its own version"))
+})
+
+/** `takeBack`: the owner takes the import back, on the change it last showed. */
+const takeBack = Effect.fn("ProtocolReplay.takeBack")(function* ({ hosted }: Playing): Effect.fn.Return<void> {
+  const life = yield* hosted.imports.get(Import.ref(importId))
+  const seen = ImportState.guards.Imported(life) ? life.changes : 0
+  yield* hosted.imports
+    .send(TakeBackImport.Command.make({ importId, seen, kept: 0, keptReplaced: 0 }))
+    .pipe(Effect.provideService(CurrentActor, owner), Effect.exit)
+})
+
+/** `retryWriter`: the writer started again under a fresh key, as after a stop. */
+const retryWriter = Effect.fn("ProtocolReplay.retryWriter")(function* ({
+  hosted,
+  again
+}: Playing): Effect.fn.Return<void> {
+  const n = yield* Ref.updateAndGet(again, Num.increment)
+  yield* hosted.writer.start(`${organizationId}/${confirmId}#again${n}`, { importId, organizationId, confirmId, by })
+})
+
+/** `retryWalk`: the take-back's walk started again under a fresh key, as after a stop. */
+const retryWalk = Effect.fn("ProtocolReplay.retryWalk")(function* ({ hosted, again }: Playing): Effect.fn.Return<void> {
+  const n = yield* Ref.updateAndGet(again, Num.increment)
+  const life = yield* hosted.imports.get(Import.ref(importId))
+  const change = ImportState.guards.TakenBack(life) ? life.tookBackAt : 0
+  yield* hosted.walker.start(`takeback:${importId}:${change}#again${n}`, {
+    importId,
+    organizationId,
+    change,
+    since: 0,
+    by
+  })
+})
+
+/** Plays one action of the model on the real model; `init` and any other name play nothing. */
+const play = (playing: Playing): Effect.Effect<void, StorageUnavailable> =>
+  Match.value(playing.step.action).pipe(
+    Match.when("press", () => press(playing)),
+    Match.when("settle", () => settle(playing)),
+    Match.when("project", () => project(playing)),
+    Match.when("edit", () => edit(playing)),
+    Match.when("takeBack", () => takeBack(playing)),
+    Match.when("retryWriter", () => retryWriter(playing)),
+    Match.when("retryWalk", () => retryWalk(playing)),
+    Match.orElse(() => Effect.void)
+  )
 
 /** Replays one trace on a fresh real model; the first step where what is stored differs from the model, if any. */
 export const replay = Effect.fn("ProtocolReplay.replay")(function* (
