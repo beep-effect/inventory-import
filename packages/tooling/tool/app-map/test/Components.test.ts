@@ -46,7 +46,7 @@ import {
 import { readComponents } from "../src/Components.task.ts"
 import { makeSessionPace } from "../src/SessionPace.task.ts"
 import { Target } from "../src/Target.schema.ts"
-import { parseColor, readTokens } from "../src/Tokens.rules.ts"
+import { parseColor, parseFamilies, readTokens } from "../src/Tokens.rules.ts"
 
 const styles = (overrides: Partial<ComponentStyles.Encoded> = {}) =>
   ComponentStyles.make({
@@ -271,6 +271,42 @@ describe("design tokens", () => {
     )
     expect(parseColor("rgba(0, 0, 0, 0)")).toEqual(O.none())
     expect(parseColor("color(display-p3 1 0 0)")).toEqual(O.none())
+  })
+
+  it("keeps a quoted family whole, commas and all, through to its token", () => {
+    expect(parseFamilies('"ACME, Sans", serif')).toEqual(["ACME, Sans", "serif"])
+    expect(parseFamilies("'IBM Plex Sans', ui-sans-serif , sans-serif")).toEqual([
+      "IBM Plex Sans",
+      "ui-sans-serif",
+      "sans-serif"
+    ])
+    const entry = ComponentEntry.make({
+      component: "button",
+      rule: "[data-slot]",
+      variant: {},
+      state: "Rest",
+      route: "/",
+      fiber: O.none(),
+      styles: styles({ fontFamily: '"ACME, Sans", serif' }),
+      shot: ComponentShot.make({ path: "/raw/shot.png", sha256: Str.repeat("a", 64) })
+    })
+    expect(readTokens([entry]).fontFamily["fontFamily-1"]?.$value).toEqual(["ACME, Sans", "serif"])
+  })
+
+  it("counts an entry once for a colour it holds in several properties", () => {
+    const entry = (component: string) =>
+      ComponentEntry.make({
+        component,
+        rule: "[data-slot]",
+        variant: {},
+        state: "Rest",
+        route: "/",
+        fiber: O.none(),
+        styles: styles({ color: "rgb(1, 2, 3)", backgroundColor: "rgb(1, 2, 3)", borderColor: "rgb(1, 2, 3)" }),
+        shot: ComponentShot.make({ path: "/raw/shot.png", sha256: Str.repeat("a", 64) })
+      })
+    const use = readTokens([entry("button"), entry("badge")]).color["color-1"]?.$extensions["app-map"]
+    expect([use?.uses, use?.properties]).toEqual([2, ["backgroundColor", "borderColor", "color"]])
   })
 })
 
