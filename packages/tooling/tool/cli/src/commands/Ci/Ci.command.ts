@@ -43,6 +43,7 @@ import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 
 import { example } from "../../Door.data.ts"
+import { LocalStage } from "../Check/CheckChanged.schema.ts"
 import { ProcessTable } from "../Check/ProcessTable.service.ts"
 import { ciCensusCommand } from "./Census.command.ts"
 import { ciCensusPullsCommand } from "./CensusPulls.command.ts"
@@ -320,14 +321,20 @@ const ciPreflightCommand = Command.make(
   "preflight",
   {
     head: Argument.String("head").pipe(Argument.withDescription("The commit or ref to check")),
-    remote: Flag.String("remote").pipe(Flag.withDescription("Where to fetch main"), Flag.withDefault("origin"))
+    remote: Flag.String("remote").pipe(Flag.withDescription("Where to fetch main"), Flag.withDefault("origin")),
+    stage: Flag.Literals("stage", LocalStage.literals).pipe(
+      Flag.withDescription(
+        "reached: every step CI selects for the change, CI's heavy jobs' included; first: the plan's first stage alone, the laws, as the pre-push hook runs it"
+      ),
+      Flag.withDefault("reached")
+    )
   },
-  ({ head, remote }) => preflight({ ref: head, remote })
+  ({ head, remote, stage }) => preflight({ ref: head, remote, stage })
 ).pipe(
   Command.provide(leasesLive),
   Command.withShortDescription("Check a commit merged with freshly fetched main using the publication checks"),
   Command.withDescription(
-    "Run the same offline checks as the pre-push hook in a clone in its lease folder on disk. Prints the leases it removed, its lease, the tested commit, base, tree, job selections, steps that require Actions or Cloudflare, how many tasks each step and the whole check replayed from the workstation's shared turbo cache, which it reads and never writes, and how many minutes it took."
+    "Run the offline checks CI selects for the change in a clone in its lease folder on disk, to diagnose a failed run; with `--stage first`, only the plan's first stage, the laws, which is what the pre-push hook runs. Prints the leases it removed, its lease, the tested commit, base, tree, job selections, steps that require Actions or Cloudflare, how many tasks each step and the whole check replayed from the workstation's shared turbo cache, which it reads and never writes, and how many minutes it took."
   ),
   example({ words: "HEAD", does: "Checks the checked-out commit against freshly fetched origin/main" })
 )

@@ -302,6 +302,8 @@ describe("the baseline's cases", () => {
       "beep",
       "ci",
       "preflight",
+      "--stage",
+      "first",
       "abc123"
     ])
     expect(baselineWords({ case: "tests", ref: O.none() })).toEqual([

@@ -176,7 +176,7 @@ export const readyAfterPreflight = Effect.fn("Pr.readyAfterPreflight")(function*
     command: "git",
     args: ["fetch", "--no-tags", "--no-write-fetch-head", "origin", `refs/pull/${number}/head`]
   })
-  yield* preflight({ ref: draft.head, remote: "origin" })
+  yield* preflight({ ref: draft.head, remote: "origin", stage: "reached" })
   const current = yield* requireDraft(number)
   if (current.head !== draft.head)
     return yield* RepoError.make({

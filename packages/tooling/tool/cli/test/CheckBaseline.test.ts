@@ -135,7 +135,7 @@ describe("check baseline's rounds", () => {
       [["run", "check:changed"], O.some("// baseline 2")]
     ])
     const push = A.flatten(baselineRounds({ request: request({ case: "push-code", ref: "abc" }), here: "/here" }))
-    expect(A.map(push, (child) => child.words)).toEqual([["run", "beep", "ci", "preflight", "abc"]])
+    expect(A.map(push, (child) => child.words)).toEqual([["run", "beep", "ci", "preflight", "--stage", "first", "abc"]])
   })
 })
 

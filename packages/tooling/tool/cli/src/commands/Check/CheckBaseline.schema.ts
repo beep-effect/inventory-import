@@ -89,8 +89,8 @@ const recordedTask = (words: ReadonlyArray<string>): ReadonlyArray<string> => [
 ]
 
 /**
- * The words under `bun` that run a case. A push case is `ci preflight <ref>`: the hook's own work with no push; with
- * no ref it is the words without one, which the command refuses before it runs anything.
+ * The words under `bun` that run a case. A push case is `ci preflight --stage first <ref>`: the hook's own work with
+ * no push; with no ref it is the words without one, which the command refuses before it runs anything.
  *
  * @category getters
  */
@@ -98,7 +98,15 @@ export const baselineWords = (input: {
   readonly case: BaselineCase
   readonly ref: O.Option<string>
 }): ReadonlyArray<string> => {
-  const preflight = (): ReadonlyArray<string> => ["run", "beep", "ci", "preflight", ...O.toArray(input.ref)]
+  const preflight = (): ReadonlyArray<string> => [
+    "run",
+    "beep",
+    "ci",
+    "preflight",
+    "--stage",
+    "first",
+    ...O.toArray(input.ref)
+  ]
   return BaselineCase.match(input.case, {
     warm: () => ["run", "check"],
     "changed-one-file": () => ["run", "check:changed"],

@@ -598,8 +598,8 @@ interface CheckoutUnderTest {
   readonly lease: HeldLease
   readonly remote: string
   readonly started: number
-  /** The hook checks the first stage; `ci preflight`, asked by hand, every step CI selects. */
-  readonly via: PushVia
+  /** How much of the change it checks: the hook its first stage; `ci preflight` what it is asked. */
+  readonly stage: LocalStage
 }
 
 /**
@@ -620,9 +620,6 @@ const coverPush = Effect.fnUntraced(function* (input: {
   yield* coverRecording(changed)
 })
 
-/** How much of the change a push checks: the hook its first stage, `ci preflight` every step CI selects. */
-const stageOf = (via: PushVia): LocalStage => (via === "Hook" ? "first" : "reached")
-
 /** The checks of a prospective merge once it is checked out: the workflows, the install, the plan and its steps. */
 const checkCheckout = Effect.fn("PrePush.checkout")(function* (
   checkout: CheckoutUnderTest
@@ -632,7 +629,7 @@ const checkCheckout = Effect.fn("PrePush.checkout")(function* (
   yield* coverPush({ cwd, base })
   yield* verifyPrePushWorkflows(cwd)
   yield* installCheckout({ cwd, lease })
-  const steps = yield* prePushPlan({ cwd, base, stage: stageOf(checkout.via) })
+  const steps = yield* prePushPlan({ cwd, base, stage: checkout.stage })
   if (O.isSome(draft)) {
     const receipts = yield* checkDraftSteps({ cwd, root, head, base, steps, draft: draft.value, lease })
     yield* fs.writeFileString(
@@ -670,6 +667,7 @@ const checkHead = Effect.fn("PrePush.head")(function* ({
   lease,
   remote,
   started,
+  stage,
   draft = O.none()
 }: {
   readonly root: string
@@ -677,6 +675,7 @@ const checkHead = Effect.fn("PrePush.head")(function* ({
   readonly head: string
   readonly destination: string
   readonly via: PushVia
+  readonly stage: LocalStage
   readonly lease: HeldLease
   readonly remote: string
   readonly started: number
@@ -709,7 +708,7 @@ const checkHead = Effect.fn("PrePush.head")(function* ({
   yield* gitAt(cwd)(["checkout", "--quiet", "--detach", commit])
   yield* Console.log(`PREFLIGHT ${destination}: head=${head} base=${base} tree=${tree}`)
   // The push is one recorded run from here (the hook's own process is its tree's root), each step a part of it.
-  yield* checkCheckout({ cwd, root, base, head, tree, destination, draft, lease, remote, started, via }).pipe(
+  yield* checkCheckout({ cwd, root, base, head, tree, destination, draft, lease, remote, started, stage }).pipe(
     recordedWhenGiven(
       RunStart.make({
         subject: RunSubject.cases.Push.make({ via, destination, head, base }),
@@ -759,7 +758,18 @@ export const prePush = Effect.fn("PrePush.hook")(function* ({
         unique,
         ({ head, destination }) =>
           Effect.scoped(
-            checkHead({ root: repo.root, base, head, destination, via: "Hook", lease, remote, started, draft })
+            checkHead({
+              root: repo.root,
+              base,
+              head,
+              destination,
+              via: "Hook",
+              stage: "first",
+              lease,
+              remote,
+              started,
+              draft
+            })
           ),
         { concurrency: 1, discard: true }
       )
@@ -777,16 +787,19 @@ export const prePush = Effect.fn("PrePush.hook")(function* ({
 })
 
 /**
- * Runs the same check explicitly for a commit resolved in this checkout.
+ * Runs the check explicitly for a commit resolved in this checkout: the hook's own first stage, or every step CI
+ * selects for the change (`reached`), to diagnose a failed run.
  *
  * @category programs
  */
 export const preflight = Effect.fn("PrePush.preflight")(function* ({
   ref,
-  remote
+  remote,
+  stage
 }: {
   readonly ref: string
   readonly remote: string
+  readonly stage: LocalStage
 }): Effect.fn.Return<void, PrePushError, PrePushServices> {
   const repo = yield* Repo
   yield* Effect.scoped(
@@ -795,7 +808,17 @@ export const preflight = Effect.fn("PrePush.preflight")(function* ({
       const started = yield* Clock.currentTimeMillis
       const lease = yield* leased()
       const base = yield* prePushBase({ cwd: repo.root, remote, ref: lease.ref })
-      yield* checkHead({ root: repo.root, base, head, destination: ref, via: "Preflight", lease, remote, started })
+      yield* checkHead({
+        root: repo.root,
+        base,
+        head,
+        destination: ref,
+        via: "Preflight",
+        stage,
+        lease,
+        remote,
+        started
+      })
     }).pipe(asPush)
   )
 })
