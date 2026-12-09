@@ -15,6 +15,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Data from "effect/Data"
 import * as DateTime from "effect/DateTime"
 import { dual } from "effect/Function"
 import * as Num from "effect/Number"
@@ -30,10 +31,10 @@ import { UnknownValue } from "@beep/schema/Wire"
 
 import { PatchKey } from "../Patches/Patches.schema.ts"
 import type { Pin, PinnedPackage } from "./Alchemy.schema.ts"
-import { PinnedSpec, RegistryAddress } from "./Alchemy.schema.ts"
+import { CommitSha, PinnedSpec, PullRequestNumber, RegistryAddress } from "./Alchemy.schema.ts"
 
 /**
- * The registry the library builds every commit of its `main` to.
+ * The registry the library builds every commit of its `main` and of its pull requests to.
  *
  * @category constants
  */
@@ -47,7 +48,7 @@ export const registry = "https://pkg.alchemy.run"
 export const registryHost = "pkg.alchemy.run"
 
 /**
- * The library, whose `main` a move reads.
+ * The library, whose `main` or pull request a move reads.
  *
  * @category constants
  */
@@ -66,7 +67,8 @@ export const roots: ReadonlyArray<string> = [
   "@alchemy.run/github",
   "@alchemy.run/1password",
   "@alchemy.run/better-auth",
-  "@alchemy.run/neon"
+  "@alchemy.run/neon",
+  "@alchemy.run/ontology"
 ]
 
 /**
@@ -87,6 +89,61 @@ export const dependencyKeys: ReadonlyArray<string> = [
  * @category constants
  */
 export const vendorFolder = "vendor/alchemy"
+
+/**
+ * What a move is asked to pin, read from its argument: the head of `main`, a commit, or a pull request's commit (its
+ * head, or the commit named after it). The registry's own spelling names a pull request: `pr:3873`, `pr:3873:62821d8`.
+ *
+ * @category models
+ */
+export type PinTarget = Data.TaggedEnum<{
+  readonly Main: {}
+  readonly Commit: { readonly commit: CommitSha }
+  readonly PullRequest: { readonly number: PullRequestNumber; readonly commit: O.Option<CommitSha> }
+}>
+
+/**
+ * The constructors and matchers of `PinTarget`.
+ *
+ * @category constructors
+ */
+export const PinTarget = Data.taggedEnum<PinTarget>()
+
+const pullRequestTarget = /^pr:(\d+)(?::([0-9a-f]{7,40}))?$/
+
+/**
+ * What a move's argument asks for, or the sentence that says why it asks for nothing.
+ *
+ * **Example** (Reading a move's argument)
+ *
+ * ```ts
+ * import * as Result from "effect/Result"
+ * import { pinTarget } from "./AlchemyPin.rules.ts"
+ *
+ * Result.isSuccess(pinTarget("main")) // => true
+ * Result.isSuccess(pinTarget("62821d8")) // => true
+ * Result.isSuccess(pinTarget("pr:3873")) // => true
+ * Result.isSuccess(pinTarget("pr:3873:62821d8")) // => true
+ * Result.isFailure(pinTarget("pr:0")) // => true
+ * Result.isFailure(pinTarget("62821")) // => true
+ * ```
+ *
+ * @category converting
+ */
+export const pinTarget = (asked: string): Result.Result<PinTarget, string> => {
+  const refused = Result.fail(
+    `${pythonRepr(asked)} is not a commit: give at least its first seven characters, "main", or a pull request as pr:<number> or pr:<number>:<commit>`
+  )
+  if (asked === "main") return Result.succeed(PinTarget.Main())
+  if (CommitSha.is(asked)) return Result.succeed(PinTarget.Commit({ commit: asked }))
+  const found = pullRequestTarget.exec(asked)
+  if (found === null) return refused
+  return O.match(S.decodeUnknownOption(PullRequestNumber)(Number(found[1])), {
+    onNone: () => refused,
+    onSome: (number) =>
+      Result.succeed(PinTarget.PullRequest({ number, commit: O.filter(O.fromUndefinedOr(found[2]), CommitSha.is) }))
+  })
+}
 
 /** JSON text, read into whatever it holds. */
 
@@ -648,7 +705,10 @@ import { Pin, PinnedPackage } from "./Alchemy.schema.ts"
 export const section = (pin: Pin): string =>
   `${A.join(
     [
-      `The commit is \`${pin.commit}\` of the library's \`main\`, pinned on ${DateTime.formatIsoDateUtc(pin.pinnedOn)}: ${pin.packages.length} packages, ${size(A.reduce(pin.packages, 0, (sum, p) => sum + p.bytes))} as files.`,
+      `The commit is \`${pin.commit}\` of the library's ${O.match(pin.pullRequest, {
+        onNone: () => "`main`",
+        onSome: (number) => `pull request [#${number}](${library}/pull/${number})`
+      })}, pinned on ${DateTime.formatIsoDateUtc(pin.pinnedOn)}: ${pin.packages.length} packages, ${size(A.reduce(pin.packages, 0, (sum, p) => sum + p.bytes))} as files.`,
       "",
       "| Package | Version | Licence | Size | Sibling addresses replaced |",
       "| --- | --- | --- | ---: | ---: |",

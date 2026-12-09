@@ -70,17 +70,47 @@ export declare namespace PinnedPackage {
 }
 
 /**
+ * The number of one of the library's pull requests
+ *
+ * **Details**
+ *
+ * A positive whole number, as GitHub numbers a pull request (`3873` of `alchemy-run/alchemy#3873`).
+ *
+ * @category models
+ */
+export const PullRequestNumber = S.Int.check(S.isGreaterThan(0)).pipe(
+  $I.annotate("PullRequestNumber", { description: "The number of one of the library's pull requests" })
+)
+
+export type PullRequestNumber = typeof PullRequestNumber.Type
+
+export declare namespace PullRequestNumber {
+  /**
+   * The encoded value of `PullRequestNumber`, written out.
+   *
+   * @category models
+   */
+  export type Encoded = number
+}
+
+/**
  * The commit the Alchemy packages are pinned to, and every file kept
  *
  * **Details**
  *
- * The pinned source manifest records the commit of the library's `main`, the day it was pinned, and every file kept.
+ * The pinned source manifest records the library's commit, the pull request it is the head of when it is not a commit
+ * of `main` (left out of the file otherwise), the day it was pinned, and every file kept.
  *
  * @category models
  */
 export class Pin extends S.Class<Pin, { readonly brand: unique symbol }>($I.id("Pin"))(
   {
     commit: text("The library's commit, its first seven characters"),
+    pullRequest: PullRequestNumber.pipe(
+      S.annotateKey({ description: "The library's pull request the commit was taken from, when it is not on main" }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
     pinnedOn: CivilDay.pipe(S.annotateKey({ description: "The local calendar day of the move" })),
     packages: S.Array(PinnedPackage).pipe(S.annotateKey({ description: "Every file kept, by package name" }))
   },
@@ -102,6 +132,7 @@ export declare namespace Pin {
    */
   export interface Encoded {
     readonly commit: string
+    readonly pullRequest?: number
     readonly pinnedOn: string
     readonly packages: ReadonlyArray<PinnedPackage.Encoded>
   }
