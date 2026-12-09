@@ -32,8 +32,9 @@ import type { EffectDrizzleQueryError } from "drizzle-orm/effect-core"
 import * as SQLiteD1Drizzle from "drizzle-orm/effect-d1"
 
 import { D1BoundValuesLimit, D1Error, D1TooManyValues, DrizzleAnswerRefused } from "./D1.errors.ts"
-import type { D1Query, Pending } from "./D1.service.ts"
+import type { Pending } from "./D1.service.ts"
 import { $I } from "./internal/identity.ts"
+import { pendingStatement } from "./internal/pending.ts"
 
 /** effect-d1's database with no relations, as `make` gives it. Never handed out whole. */
 type Database = SQLiteD1Drizzle.EffectSQLiteD1Database
@@ -225,17 +226,10 @@ export class Drizzle extends Context.Service<Drizzle, DrizzleShape>()($I.id("Dri
     Drizzle
   > {
     const drizzle = yield* Drizzle
-    const decode = S.decodeUnknownEffect(options.Result)
-    return Effect.fnUntraced(function* (
-      request: Req["Type"]
-    ): Effect.fn.Return<D1Query<Res["Type"]>, D1Error, Req["EncodingServices"] | Res["DecodingServices"]> {
-      const encoded = yield* S.encodeEffect(options.Request)(request).pipe(Effect.mapError(D1Error.during("Encode", 0)))
-      const statement = yield* drizzle.prepare((db) => options.build({ request: encoded, db }))
-      const services = yield* Effect.context<Res["DecodingServices"]>()
-      return {
-        statement,
-        decode: (rows: ReadonlyArray<unknown>) => decode(rows).pipe(Effect.provideContext(services))
-      }
+    return pendingStatement({
+      Request: options.Request,
+      Result: options.Result,
+      prepare: (encoded) => drizzle.prepare((db) => options.build({ request: encoded, db }))
     })
   })
 
@@ -258,3 +252,19 @@ export class Drizzle extends Context.Service<Drizzle, DrizzleShape>()($I.id("Dri
     return yield* query.pipe(Effect.mapError(D1Error.atExecution))
   })
 }
+
+/**
+ * The read runner of the `Drizzle` in context, resolved once: a select built from the read builders, run as an Effect
+ * that asks for no service, for `SqlSchema`'s `execute`.
+ *
+ * **When to use**
+ *
+ * Where a store's Layer is built, so a method of its port reads through `Drizzle.query` without asking for `Drizzle`.
+ *
+ * @category programs
+ */
+export const drizzleReads = Effect.gen(function* () {
+  const drizzle = yield* Drizzle
+  return <A>(build: (db: DrizzleReads) => Effect.Effect<A, EffectDrizzleQueryError>) =>
+    Drizzle.query(build).pipe(Effect.provideService(Drizzle, drizzle))
+})

@@ -642,26 +642,59 @@ export const decodeKeys = (texts: ReadonlyArray<SavedText>): ReadonlyArray<Stack
   return found
 }
 
+const mergeSame = (same: A.NonEmptyReadonlyArray<StackFinding>): StackFinding => {
+  const [first] = same
+  return StackFinding.make(
+    Struct.assign(first, {
+      kind: A.some(same, (finding) => FindingKind.is.Observed(finding.kind))
+        ? FindingKind.Enum.Observed
+        : FindingKind.Enum.Inferred,
+      version: O.firstSomeOf(A.map(same, (finding) => finding.version)),
+      vulnerabilities: A.dedupe(A.flatMap(same, (finding) => finding.vulnerabilities)),
+      evidence: A.flatMap(same, (finding) => finding.evidence)
+    })
+  )
+}
+
+// The findings of one name and source, split by version when they give two or more: each version keeps its own
+// evidence, and the evidence that gives none stays a finding of its own beside them.
+const byVersion = (
+  same: A.NonEmptyReadonlyArray<StackFinding>
+): ReadonlyArray<A.NonEmptyReadonlyArray<StackFinding>> => {
+  const versions = A.dedupe(A.getSomes(A.map(same, (finding) => finding.version)))
+  return versions.length < 2
+    ? [same]
+    : A.getSomes(
+        A.map([...A.map(versions, O.some), O.none<string>()], (version) =>
+          A.match(
+            A.filter(same, (finding) =>
+              O.match(version, {
+                onNone: () => O.isNone(finding.version),
+                onSome: (wanted) => O.contains(finding.version, wanted)
+              })
+            ),
+            { onEmpty: () => O.none(), onNonEmpty: O.some }
+          )
+        )
+      )
+}
+
 /**
- * Merge the findings of one name and source into one, and order them by name.
+ * Merge the findings of one name, source and version into one, and order them by name
+ *
+ * **Details**
+ *
+ * Findings that give no version join the one version the others give. Two versions of one name stay two findings,
+ * each with its own evidence: a disagreement is written down, not settled.
  *
  * @category programs
  */
 export const mergeFindings = (findings: ReadonlyArray<StackFinding>): ReadonlyArray<StackFinding> =>
   A.sortWith(
-    A.map(R.values(A.groupBy(findings, (finding) => `${finding.source}\u0000${finding.name}`)), (same) => {
-      const [first] = same
-      return StackFinding.make(
-        Struct.assign(first, {
-          kind: A.some(same, (finding) => FindingKind.is.Observed(finding.kind))
-            ? FindingKind.Enum.Observed
-            : FindingKind.Enum.Inferred,
-          version: O.firstSomeOf(A.map(same, (finding) => finding.version)),
-          vulnerabilities: A.dedupe(A.flatMap(same, (finding) => finding.vulnerabilities)),
-          evidence: A.flatMap(same, (finding) => finding.evidence)
-        })
-      )
-    }),
+    A.map(
+      A.flatMap(R.values(A.groupBy(findings, (finding) => `${finding.source}\u0000${finding.name}`)), byVersion),
+      mergeSame
+    ),
     (finding) => finding.name,
     Order.String
   )

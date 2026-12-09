@@ -4,7 +4,7 @@ title: Turbo's remote cache for every agent, worktree and machine
 description: How every worktree on every T3 Code machine reads and writes this repository's team on the shared turbo cache, set up through the repository's CLI.
 status: graduated
 stage: graduated
-next: Enroll tom-pc-1-wsl and grok-bot-vm, the goal turbo-cache-more-machines; the goal turbo-remote-cache is done.
+next: Nothing; the goals turbo-remote-cache and turbo-cache-more-machines are done.
 ---
 
 # Turbo's remote cache for every agent, worktree and machine
@@ -26,3 +26,4 @@ List the goals and their status with `bun run beep docs links explorations/turbo
 - 2026-12-05 — Benjamin chose the pin guard, the agent for the beep-effect side, each token's vault and the shared local folder.
 - 2026-12-05 — Benjamin approved the brief. Graduated to the turbo-remote-cache goal.
 - 2026-12-09 — The turbo-remote-cache goal closed. Benjamin asked for tom-pc-1-wsl and grok-bot-vm next and chose how each joins. Opened the turbo-cache-more-machines goal.
+- 2026-12-09 — tom-pc-1-wsl and grok-bot-vm enrolled and probed. The turbo-cache-more-machines goal closed.

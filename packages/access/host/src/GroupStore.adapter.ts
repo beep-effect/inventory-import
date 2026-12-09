@@ -17,7 +17,7 @@ import * as SqlSchema from "effect/sql/SqlSchema"
 import { and, eq, isNull, sql } from "drizzle-orm"
 
 import { D1 } from "@beep/d1/D1"
-import { Drizzle } from "@beep/d1/Drizzle"
+import { Drizzle, drizzleReads } from "@beep/d1/Drizzle"
 
 import {
   DefinedRoleRefused,
@@ -29,7 +29,7 @@ import { DefinedRoleName, PluginPermissions } from "@inventory/access-contract/P
 import { Team, TeamId } from "@inventory/access-contract/People/values/Team.value"
 import type { GroupStoreShape } from "@inventory/access-domain/People/GroupStore.port"
 import { GroupStore } from "@inventory/access-domain/People/GroupStore.port"
-import { grantBeforeBase, permissionsFitBase } from "@inventory/access-domain/People/PluginPermission.rules"
+import { grantBeforeBase, roleWithinBase } from "@inventory/access-domain/People/PluginPermission.rules"
 import { Activity } from "@inventory/kernel/Activity"
 import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
 import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
@@ -44,7 +44,6 @@ import { organizationRole } from "./OrganizationRole.table.ts"
 import { team } from "./Team.table.ts"
 import { teamMember } from "./TeamMember.table.ts"
 import { $I } from "./internal/identity.ts"
-import { drizzleReads } from "./internal/reads.ts"
 import { readRefused, writeRefused } from "./internal/storage.ts"
 
 const missing = (reason: string) => GroupNotFound.make({ reason: Sentence.make(reason) })
@@ -397,11 +396,7 @@ export const GroupStoreD1: Layer.Layer<GroupStore, never, D1 | D1Client.D1Client
     const defineRole: GroupStoreShape["defineRole"] = Effect.fn("GroupStore.defineRole")(function* (
       input: Parameters<GroupStoreShape["defineRole"]>[0]
     ): Effect.fn.Return<DefinedRole, DefinedRoleRefused | StorageUnavailable> {
-      if (!permissionsFitBase({ base: input.role.base, permissions: input.role.permissions })) {
-        return yield* refused(
-          `A ${input.role.base} role can only keep permissions that ${input.role.base} already has.`
-        )
-      }
+      yield* roleWithinBase(input.role)
       const at = yield* DateTime.now
       const permission = yield* PluginPermissions.FromJson.encodeEffect(
         PluginPermissions.make(input.role.permissions)
