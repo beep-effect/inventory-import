@@ -17,6 +17,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import type * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
@@ -89,6 +90,14 @@ const schemaIdiomHook = Effect.fn("Hook.schemaIdiom")(function* (): Effect.fn.Re
   const payload = yield* hookPayload
   const edit = yield* Effect.promise(() => import("./EditHook.task.ts"))
   yield* edit.schemaIdiomHookSaid(payload)
+})
+
+/** `hook redact`'s program: the patterns are loaded when it runs, and it never fails a tool call. */
+const redactHook = Effect.fn("Hook.redact")(function* (): Effect.fn.Return<void, never, Stdio.Stdio> {
+  const payload = yield* hookPayload
+  const { redactedAnswer } = yield* Effect.promise(() => import("./Redact.rules.ts"))
+  const answer = yield* redactedAnswer(payload)
+  if (O.isSome(answer)) yield* Console.log(answer.value)
 })
 
 /**
@@ -209,6 +218,24 @@ export const hookSchemaIdiomCommand = Command.make("schema-idiom", {}, () => sch
 )
 
 /**
+ * `hook redact`.
+ *
+ * @category programs
+ */
+export const hookRedactCommand = Command.make("redact", {}, () => redactHook()).pipe(
+  Command.withShortDescription(
+    "After any tool: replace secret-shaped values in Claude Code's tool output before the model reads it. Says nothing when there are none"
+  ),
+  Command.withDescription(
+    "After any tool: read a Claude Code PostToolUse payload on standard input and, when its tool output holds a value of a known secret shape (a private key block, a GitHub, 1Password, OpenAI or Anthropic, Stripe, AWS, Slack or Google token, a JWT or an otpauth enrollment URI), print an answer whose updatedToolOutput is the same output with each such value replaced by [redacted <shape>]. A receipt's reference, length, prefix and hash pass unchanged. It prints nothing when nothing matches or the payload cannot be read, and always exits 0. A failed tool call is not covered: Claude Code sends it to PostToolUseFailure, whose answer cannot replace output, so a command that exits non-zero shows its output unredacted. A hygiene backstop, not a boundary"
+  ),
+  example({
+    words: "< payload.json",
+    does: "Prints the redacted output of a saved payload whose tool output holds a token, and nothing otherwise"
+  })
+)
+
+/**
  * The `hook` group.
  *
  * @category programs
@@ -224,7 +251,8 @@ export const hookCommand = Command.make("hook").pipe(
       hookDefaultsCommand,
       hookShapesCommand,
       hookIdiomsCommand,
-      hookSchemaIdiomCommand
+      hookSchemaIdiomCommand,
+      hookRedactCommand
     )
   )
 )

@@ -32,6 +32,7 @@ import { parse } from "yaml"
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { lawPackageDir } from "../src/Turbo.schema.ts"
+import { TurboCache } from "../src/commands/Cache/TurboCache.service.ts"
 import { checkLaws } from "../src/commands/Check/CheckLaws.command.ts"
 import { checkRun, turboWords } from "../src/commands/Check/CheckRunner.task.ts"
 import type { CheckRunFailed } from "../src/commands/Check/CheckSummary.schema.ts"
@@ -681,16 +682,21 @@ const dispatched = (input: {
   readonly args: ReadonlyArray<string>
   readonly host: HostReadings
   readonly token?: string
+  readonly turboCache?: string
   readonly pool?: string
   readonly runs?: number
+  /** Plans the run's cache with the real service over the test's tree, as a workstation with no enrollment. */
+  readonly liveCache?: boolean
 }) =>
   inTree(
     {
-      "bin/op": '#!/bin/sh\n[ "$1/$2/$3" = "read/--no-newline/op://test/cache/token" ] || exit 1\nprintf resolved',
+      "bin/op":
+        '#!/bin/sh\nprintf x >> "$(dirname "$0")/../op-calls"\n[ "$1/$2/$3" = "read/--no-newline/op://test/cache/token" ] || exit 1\nprintf resolved',
       "bin/turbo": A.join(
         [
           "#!/bin/sh",
-          "printf '%s' \"$TURBO_TOKEN\" > token.txt",
+          "printf '%s' \"${TURBO_TOKEN-unset}\" > token.txt",
+          "printf '%s' \"${TURBO_CACHE-unset}\" > mode.txt",
           "printf '%s\\n' \"$@\" > words.txt",
           "printf '%s' \"${VITEST_MAX_WORKERS-unset}\" > workers.txt",
           "printf '%s' \"${RAYON_NUM_THREADS-unset}\" > pool.txt"
@@ -703,9 +709,11 @@ const dispatched = (input: {
       const bin = repo.join(repo.root, "bin")
       expect((yield* repo.run("chmod", ["+x", repo.join(bin, "turbo"), repo.join(bin, "op")])).code).toBe(0)
       const oldPath = yield* Config.String("PATH")
+      const cache = yield* Layer.build(TurboCache.layer)
       yield* Effect.acquireUseRelease(
         Effect.sync(() => {
           vi.stubEnv("TURBO_TOKEN", input.token)
+          vi.stubEnv("TURBO_CACHE", input.turboCache)
           vi.stubEnv("RAYON_NUM_THREADS", input.pool)
           vi.stubEnv("PATH", `${bin}:${oldPath}`)
           vi.stubEnv(
@@ -715,9 +723,17 @@ const dispatched = (input: {
         }),
         () =>
           checkRun(["turbo", ...input.args]).pipe(
+            (run) => (input.liveCache === true ? Effect.provideContext(run, cache) : run),
             Effect.provideService(
               ConfigProvider.ConfigProvider,
-              ConfigProvider.fromUnknown({ TURBO_TOKEN: input.token, RAYON_NUM_THREADS: input.pool })
+              ConfigProvider.fromUnknown({
+                TURBO_TOKEN: input.token,
+                TURBO_CACHE: input.turboCache,
+                RAYON_NUM_THREADS: input.pool,
+                ...(input.liveCache === true
+                  ? { TURBO_API: "https://cache.test", TURBO_TEAM: "inventory", HOME: repo.root }
+                  : {})
+              })
             ),
             Effect.provideService(
               HostBudget,
@@ -739,19 +755,53 @@ const dispatched = (input: {
       const workers = yield* repo.text(repo.join(repo.root, "workers.txt"))
       const token = yield* repo.text(repo.join(repo.root, "token.txt"))
       const pool = yield* repo.text(repo.join(repo.root, "pool.txt"))
-      return { words, workers, token, pool }
+      const mode = yield* repo.text(repo.join(repo.root, "mode.txt"))
+      const opCalls = yield* repo.text(repo.join(repo.root, "op-calls")).pipe(Effect.orElseSucceed(() => ""))
+      return { words, workers, token, pool, mode, root: repo.root, opCalls: opCalls.length }
     })
   )
 
 describe("the check runner's cache token", () => {
   it.effect(
-    "resolves the workstation reference and passes a supplied CI token straight through",
+    "resolves the checkout's reference, passes a token value straight through, and runs local when it cannot be read",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | CheckRunFailed | Config.ConfigError> {
-      const run = { args: ["run", "check"], host: twelve }
-      expect((yield* dispatched({ ...run, token: "op://test/cache/token" })).token).toBe("resolved")
+      const run = { args: ["run", "check"], host: twelve, liveCache: true }
+      const resolved = yield* dispatched({ ...run, token: "op://test/cache/token" })
+      expect(resolved.token).toBe("resolved")
+      // The test's tree pins no runtime, so the run reads the remote cache and publishes nothing.
+      expect(resolved.mode).toBe("local:rw,remote:r")
+      expect(resolved.words).toContain(`--cache-dir=${resolved.root}/.cache/beep/turbo`)
       expect((yield* dispatched({ ...run, token: "supplied" })).token).toBe("supplied")
-      const refused = yield* Effect.flip(dispatched({ ...run, token: "op://test/cache/missing" })).pipe(Effect.orDie)
-      expect(refused).toMatchObject({ path: "TURBO_TOKEN" })
+      // A reference that cannot be read never stops the run: turbo is given no token and the local cache only.
+      const local = yield* dispatched({ ...run, token: "op://test/cache/missing" })
+      expect(local.token).toBe("unset")
+      expect(local.mode).toBe("local:rw")
+    })
+  )
+})
+
+describe("the check runner's cache on a run its caller made local", () => {
+  it.effect(
+    "asks 1Password nothing, and keeps an inherited TURBO_TOKEN from turbo",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | CheckRunFailed | Config.ConfigError> {
+      const local = yield* dispatched({
+        args: ["run", "check"],
+        host: twelve,
+        liveCache: true,
+        token: "op://test/cache/token",
+        turboCache: "local:r"
+      })
+      expect(local.opCalls).toBe(0)
+      expect(local.token).toBe("unset")
+      expect(local.mode).toBe("local:r")
+      const inherited = yield* dispatched({
+        args: ["run", "check"],
+        host: twelve,
+        liveCache: true,
+        token: "inherited-value",
+        turboCache: "local:rw"
+      })
+      expect(inherited.token).toBe("unset")
     })
   )
 })
@@ -849,12 +899,29 @@ describe("the check runner's widths", () => {
   )
 
   it("builds turbo's words with nothing after them when the caller gave no --", () => {
-    expect(turboWords({ args: ["run", "check", "--continue"], widthArgs: ["--concurrency=2"], logArgs: [] })).toEqual([
+    expect(
+      turboWords({ args: ["run", "check", "--continue"], widthArgs: ["--concurrency=2"], cacheArgs: [], logArgs: [] })
+    ).toEqual(["run", "check", "--continue", "--summarize", "--concurrency=2"])
+  })
+
+  it("puts the cache folder among the runner's own words, before turbo's --", () => {
+    expect(
+      turboWords({
+        args: ["run", "test", "--", "--no-cache"],
+        widthArgs: ["--concurrency=2"],
+        cacheArgs: ["--cache-dir=/h/.cache/beep/turbo"],
+        logArgs: ["--log-file=own.json"]
+      })
+    ).toEqual([
       "run",
-      "check",
+      "test",
       "--continue",
       "--summarize",
-      "--concurrency=2"
+      "--concurrency=2",
+      "--cache-dir=/h/.cache/beep/turbo",
+      "--log-file=own.json",
+      "--",
+      "--no-cache"
     ])
   })
 

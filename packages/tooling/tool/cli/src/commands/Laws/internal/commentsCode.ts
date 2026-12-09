@@ -306,7 +306,7 @@ export const topFolders: ReadonlyArray<string> = [
 ]
 
 /** A token with a slash: maybe `./` or `../` first, then segments a path is made of. */
-const pathToken = /(?<![\w@$.\/<>*{}-])(?:\.{1,2}\/)*[\w$.<>*{}-]+(?:\/[\w$.<>*{}-]+)+/g
+const pathToken = /(?<![\w@$./<>*{}-])(?:\.{1,2}\/)*[\w$.<>*{}-]+(?:\/[\w$.<>*{}-]+)+/g
 
 /** Whether a token with a slash names a file of the repository or one of its folders. */
 const isPath = (token: string): boolean => {

@@ -355,6 +355,15 @@ copied tests included, with no override.
   - `bun run beep laws unrun-examples` checks each file's `ts check` and `ts broken` fences separately. A file's
     `ts check` count is held by `ledgers/unrun-examples-check.json`, which can only fall against main. The
     doc-migration goal took the broken count to zero, so `ts broken` has no ledger: the law refuses every such fence.
+- **Every package task CI runs is held once by the partition table** (`ci-partitions:check`,
+  `bun run beep laws ci-partitions`; goals/ci-plan, step 3): the law reads the workspaces, never the workflow. Each
+  workspace's task of the full tier (`check`, `lint`, `test`, `build`, `prove`, `verify`, `fold`, `mutants:sample`,
+  `test:slow`, `test:live`, `reason`) that it has a script for, and each half of the root laws, is held by exactly one
+  partition of `packages/tooling/tool/cli/src/commands/Check/CiPartitions.data.ts`: whole, or by partitions that run
+  every part of it (`SLOW_SHARD`), each part once. It refuses a unit no partition holds, a unit held twice, a partition
+  that names a workspace the repository does not have, a profile rule that does not exist or names one, and an id two
+  partitions share. A package added to the repository lands in the partition that takes every package the others
+  leave. Its tests are `packages/tooling/tool/cli/test/CiPlan.test.ts`.
 - **Every law task names the files it reads, or is listed as reading the whole tree** (`law-inputs:check`,
   `bun run beep laws law-inputs`; [check-selection](../goals/check-selection/SPEC.md), step 3): a law runs when a
   change touches what it reads only if its task says what that is. The law reads the root's `turbo.json` and the
