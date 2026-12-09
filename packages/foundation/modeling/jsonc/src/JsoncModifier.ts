@@ -33,6 +33,7 @@ import { $I } from "./internal/identity.ts"
 import { lineSpan } from "./internal/lines.ts"
 import { NavigateResult, navigate } from "./internal/navigate.ts"
 import { ParseFlags, parseTree } from "./internal/parser.ts"
+import { valueOfProperty } from "./internal/property.ts"
 
 /**
  * A path could not be navigated because a value was not the required container kind.
@@ -349,12 +350,6 @@ const compactJson = JsoncStringifyOptions.make({ tabSize: 0 })
 const serializeCompact = (value: unknown): Result.Result<string, JsoncStringifyError> =>
   Jsonc.stringifyResultWith(value, compactJson)
 const upstreamDefaultTreeFlagsWithErrorsIgnored = ParseFlags.make({ allowTrailingComma: false })
-
-const valueOfProperty = (property: JsoncNode): O.Option<JsoncNode> =>
-  O.fromUndefinedOr(property.children).pipe(
-    O.filter((pair) => pair.length === 2),
-    O.flatMap(A.get(1))
-  )
 
 const hasKey: {
   (property: JsoncNode, key: string): boolean

@@ -1,10 +1,11 @@
 import { assert, describe, it } from "@effect/vitest"
 import { assertFailure } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
-import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 
 import { Comparator, InvalidComparatorError } from "@beep/semver/Comparator"
+
+import { inspect } from "./support/inspect.ts"
 
 describe("Comparator coverage boundaries", () => {
   it.effect(
@@ -20,9 +21,3 @@ describe("Comparator coverage boundaries", () => {
     })
   )
 })
-
-const inspect = (value: unknown): unknown => {
-  const key = Symbol.for("nodejs.util.inspect.custom")
-  if (P.hasProperty(value, key) && P.isFunction(value[key])) return value[key].call(value)
-  return assert.fail("Expected a custom inspection method")
-}

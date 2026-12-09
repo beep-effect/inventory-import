@@ -1,9 +1,10 @@
 import { assert, describe, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as Eq from "effect/Equal"
-import * as P from "effect/Predicate"
 
 import { InvalidVersionError, SemVer } from "@beep/semver/SemVer"
+
+import { inspect } from "./support/inspect.ts"
 
 describe("SemVer coverage boundaries", () => {
   it.effect("exposes dual predicates and inspection without losing identifiers", () =>
@@ -20,9 +21,3 @@ describe("SemVer coverage boundaries", () => {
     })
   )
 })
-
-const inspect = (value: unknown): unknown => {
-  const key = Symbol.for("nodejs.util.inspect.custom")
-  if (P.hasProperty(value, key) && P.isFunction(value[key])) return value[key].call(value)
-  return assert.fail("Expected a custom inspection method")
-}

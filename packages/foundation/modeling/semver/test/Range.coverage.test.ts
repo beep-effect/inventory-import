@@ -1,12 +1,13 @@
 import { assert, describe, it } from "@effect/vitest"
 import { assertFailure, assertNone, assertSome } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
-import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 
 import { Comparator } from "@beep/semver/Comparator"
 import { InvalidRangeError, Range, UnsatisfiableConstraintError } from "@beep/semver/Range"
 import { SemVer } from "@beep/semver/SemVer"
+
+import { inspect } from "./support/inspect.ts"
 
 describe("Range coverage boundaries", () => {
   it.effect(
@@ -99,9 +100,3 @@ describe("Range coverage boundaries", () => {
     })
   )
 })
-
-const inspect = (value: unknown): unknown => {
-  const key = Symbol.for("nodejs.util.inspect.custom")
-  if (P.hasProperty(value, key) && P.isFunction(value[key])) return value[key].call(value)
-  return assert.fail("Expected a custom inspection method")
-}

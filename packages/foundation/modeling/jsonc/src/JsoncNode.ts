@@ -24,6 +24,7 @@ import { thunkNull, thunkUndefined } from "@beep/utils/thunk"
 
 import { $I } from "./internal/identity.ts"
 import { MAX_NESTING_DEPTH } from "./internal/limits.ts"
+import { valueOfProperty } from "./internal/property.ts"
 
 /**
  * One step of a JSONC path: an object key or a non-negative array index.
@@ -451,13 +452,7 @@ const pathThroughFirstCoveringChild: Readonly<
 }
 
 const propertyEntry = (prop: JsoncNode): O.Option<readonly [JsoncSegment, JsoncNode]> =>
-  O.all([
-    propertyKey(prop),
-    O.fromUndefinedOr(prop.children).pipe(
-      O.filter((pair) => pair.length === 2),
-      O.flatMap(A.get(1))
-    )
-  ])
+  O.all([propertyKey(prop), valueOfProperty(prop)])
 
 const objectOf: {
   (props: ReadonlyArray<JsoncNode>, depth: number): Record<string, unknown>

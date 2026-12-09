@@ -3,7 +3,6 @@ import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
-import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
@@ -12,6 +11,7 @@ import { InvalidRangeError, Range, UnsatisfiableConstraintError } from "@beep/se
 import { SemVer } from "@beep/semver/SemVer"
 
 import { fcRuns } from "./support/fcRuns.ts"
+import { inspect } from "./support/inspect.ts"
 
 const runs = { arbitrary: fcRuns(100) }
 const roundTrips: {
@@ -88,9 +88,3 @@ describe("Range property floor", () => {
     runs
   )
 })
-
-const inspect = (value: unknown): unknown => {
-  const key = Symbol.for("nodejs.util.inspect.custom")
-  if (P.hasProperty(value, key) && P.isFunction(value[key])) return value[key].call(value)
-  return assert.fail("Expected a custom inspection method")
-}

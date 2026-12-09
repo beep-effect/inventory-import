@@ -225,6 +225,17 @@ const extremeBy: {
   )
 )
 
+const latestBy: {
+  <K>(keyOf: (version: SemVer) => K): (versions: ReadonlyArray<SemVer>) => ReadonlyArray<SemVer>
+  <K>(versions: ReadonlyArray<SemVer>, keyOf: (version: SemVer) => K): ReadonlyArray<SemVer>
+} = F.dual(2, <K>(versions: ReadonlyArray<SemVer>, keyOf: (version: SemVer) => K): ReadonlyArray<SemVer> => {
+  const latest = MutableHashMap.empty<K, SemVer>()
+  for (const version of F.pipe(versions, SemVer.sort)) {
+    MutableHashMap.set(latest, keyOf(version), version)
+  }
+  return latest.pipe(MutableHashMap.values, A.fromIterable)
+})
+
 /**
  * A parsed SemVer 2.0.0 version: an Effect `Schema.Class` whose fields are validated in-schema (non-negative integer components, well-formed identifiers), so `SemVer.make` only produces valid versions.
  *
@@ -1015,11 +1026,7 @@ export class SemVer extends S.Class<SemVer, { readonly brand: unique symbol }>($
    * @category combinators
    */
   static latestByMajor(versions: ReadonlyArray<SemVer>): ReadonlyArray<SemVer> {
-    const latest = MutableHashMap.empty<number, SemVer>()
-    for (const version of F.pipe(versions, SemVer.sort)) {
-      MutableHashMap.set(latest, version.major, version)
-    }
-    return latest.pipe(MutableHashMap.values, A.fromIterable)
+    return latestBy(versions, (version) => version.major)
   }
 
   /**
@@ -1039,11 +1046,7 @@ export class SemVer extends S.Class<SemVer, { readonly brand: unique symbol }>($
    * @category combinators
    */
   static latestByMinor(versions: ReadonlyArray<SemVer>): ReadonlyArray<SemVer> {
-    const latest = MutableHashMap.empty<string, SemVer>()
-    for (const version of F.pipe(versions, SemVer.sort)) {
-      MutableHashMap.set(latest, `${version.major}.${version.minor}`, version)
-    }
-    return latest.pipe(MutableHashMap.values, A.fromIterable)
+    return latestBy(versions, (version) => `${version.major}.${version.minor}`)
   }
 
   /**
