@@ -130,9 +130,9 @@ export const slowTests = ["test/**/*.slow.test.ts"] as const
  *
  * **Gotchas**
  *
- * A config with `projects` sets `fsModuleCachePath` on its own `test` as well, to the package's own cache folder. Vitest
- * keeps the lockfile hash that empties the module cache in the root config's folder, or else in one folder for the
- * whole workspace. That shared hash is updated by the first package to run after an install, and that package
+ * A config with `projects` sets `fsModuleCachePath` on its own `test` as well, to the package's own cache folder.
+ * Vitest keeps the lockfile hash that empties the module cache in the root config's folder, or else in one folder for
+ * the whole workspace. That shared hash is updated by the first package to run after an install, and that package
  * empties only its own folders, so every other package keeps modules transformed against the old dependencies. After
  * graphql 16 became 17, app-map's cached tests built their schema with one graphql build while its re-transformed
  * guard checked it with the other, and every GraphQL request was refused.
