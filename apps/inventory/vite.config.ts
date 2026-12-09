@@ -1,20 +1,26 @@
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
+import type * as PlatformError from "effect/PlatformError"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
 
 // Build configuration, run by Node. Its settings come from the environment through Vite's own `loadEnv`, only the
 // names below; it reads no file and imports no Node module.
+import { bindings } from "@cloudflare/config/public"
+import type { CloudflareConfig } from "@cloudflare/vite-plugin"
 import { cloudflare } from "@cloudflare/vite-plugin"
 import tailwindcss from "@tailwindcss/vite"
 import react from "@vitejs/plugin-react"
 import compression from "compression"
 import { visualizer } from "rollup-plugin-visualizer"
-import type { Plugin, PluginOption } from "vite"
+import type { Plugin, PluginOption, UserConfig } from "vite"
 import { defineConfig, loadEnv } from "vite"
 
+import { devVarsNames } from "./src/build/LocalSettings.rules.ts"
 import { ReachableSources, Walk } from "./src/build/ReachableSources.service.ts"
 
 // Vite serves the React app and the Cloudflare plugin runs the API Worker in workerd.
@@ -112,6 +118,48 @@ const screenPackages = {
 // following it put 19 kB of its classes into every page's stylesheet (143,797 bytes against 124,636).
 const developmentPages = [`${web}/Gallery/GridGallery.screen.tsx`]
 
+/**
+ * The names the app's local settings file sets, none when there is none: each is handed to the Worker from that file
+ * (`devVarsNames`). The file is the one the Cloudflare plugin reads, the first there of `.dev.vars.<mode>` and
+ * `.dev.vars`, never both. A build is given none: it is the bundle Cloudflare runs, with the stack's settings.
+ */
+const localSettingNames = Effect.fnUntraced(function* ({
+  command,
+  mode
+}: {
+  readonly command: "build" | "serve"
+  readonly mode: string
+}): Effect.fn.Return<ReadonlyArray<string>, PlatformError.PlatformError, FileSystem.FileSystem> {
+  if (command === "build") return []
+  const fs = yield* FileSystem.FileSystem
+  const candidates = A.map([`.dev.vars.${mode}`, ".dev.vars"], (name) => fileURLToPath(new URL(name, import.meta.url)))
+  const file = yield* Effect.findFirst(candidates, (candidate) => fs.exists(candidate))
+  if (O.isNone(file)) return []
+  const text = yield* fs.readFileString(file.value)
+  return devVarsNames(text)
+})
+
+/**
+ * The Worker's config with each name `.dev.vars` sets declared a secret, over the config's own binding of that name:
+ * the plugin hands the Worker only declared names. A name the file does not set keeps the config's default, and is not
+ * declared, since the plugin warns of every declared secret it finds no value for.
+ */
+const withLocalSettings =
+  (names: ReadonlyArray<string>) =>
+  (config: CloudflareConfig): CloudflareConfig =>
+    O.fromUndefinedOr(config.worker).pipe(
+      O.match({
+        onNone: () => config,
+        onSome: (worker) => ({
+          ...config,
+          worker: {
+            ...worker,
+            env: { ...worker.env, ...R.fromEntries(A.map(names, (name) => [name, bindings.secret()] as const)) }
+          }
+        })
+      })
+    )
+
 /** The walk over the machine's own files, which the build runs on. */
 const walkOnDisk = ReachableSources.layer.pipe(Layer.provide(NodeServices.layer))
 
@@ -172,12 +220,41 @@ const usedSourcesOnly = (): Plugin => ({
   }
 })
 
-export default defineConfig(({ mode }) => {
+/** The dev server's HTTPS options, when the certificate and its key are both set. */
+const httpsOptions = (settings: BuildSettings): { readonly https?: { readonly cert: string; readonly key: string } } =>
+  settings.httpsCertificate !== undefined && settings.httpsKey !== undefined
+    ? { https: { cert: settings.httpsCertificate, key: settings.httpsKey } }
+    : {}
+
+/** The preview server's proxy, when the preview forwards to a deployed origin. */
+const previewProxy = (settings: BuildSettings): Pick<NonNullable<UserConfig["preview"]>, "proxy"> =>
+  settings.previewOrigin === undefined ? {} : { proxy: { "/": { target: settings.previewOrigin, ws: true } } }
+
+/**
+ * The Cloudflare plugin that runs the Worker, unless Alchemy injects its own or the preview forwards elsewhere.
+ * The Worker is the app's Cloudflare config, typed by the app's own `Env`, so the plugin writes no types. Its local
+ * database is the one `bun run db migrate` writes, in the folder `wrangler d1` keeps it.
+ */
+const workerPlugins = ({
+  settings,
+  local
+}: {
+  readonly settings: BuildSettings
+  readonly local: ReadonlyArray<string>
+}): ReadonlyArray<PluginOption> =>
+  settings.servedByAlchemy || settings.previewOrigin !== undefined
+    ? []
+    : [
+        cloudflare({
+          types: { generate: false },
+          config: withLocalSettings(local),
+          persistState: { path: settings.localState ?? ".wrangler/state" }
+        })
+      ]
+
+/** The configuration for one run of Vite, given the names `.dev.vars` sets. */
+const configFor = ({ mode, local }: { readonly mode: string; readonly local: ReadonlyArray<string> }): UserConfig => {
   const settings = buildSettings(mode)
-  const https =
-    settings.httpsCertificate !== undefined && settings.httpsKey !== undefined
-      ? { cert: settings.httpsCertificate, key: settings.httpsKey }
-      : undefined
   return {
     plugins: [
       ...bundleReport(settings),
@@ -186,9 +263,7 @@ export default defineConfig(({ mode }) => {
       compressPreview(settings),
       react(),
       tailwindcss(),
-      ...(settings.servedByAlchemy || settings.previewOrigin !== undefined
-        ? []
-        : [cloudflare(settings.localState === undefined ? {} : { persistState: { path: settings.localState } })])
+      ...workerPlugins({ settings, local })
     ],
     resolve: {
       alias: { "@": fileURLToPath(new URL("./src/web", import.meta.url)) }
@@ -196,11 +271,8 @@ export default defineConfig(({ mode }) => {
     // `cors: false`: Vite's dev and preview servers otherwise answer any localhost origin with
     // Access-Control-Allow-Origin, so another app on this machine could read this API's answers. The Worker grants no
     // origin access, and neither do the servers in front of it.
-    server: { port: 5173, strictPort: false, cors: false, ...(https === undefined ? {} : { https }) },
-    preview: {
-      cors: false,
-      ...(settings.previewOrigin === undefined ? {} : { proxy: { "/": { target: settings.previewOrigin, ws: true } } })
-    },
+    server: { port: 5173, strictPort: false, cors: false, ...httpsOptions(settings) },
+    preview: { cors: false, ...previewProxy(settings) },
     // The file reader's worker is reached only through `new URL(..., import.meta.url)`, which Vite's scan of the page
     // does not follow, so its modules were found on the first file, optimised and the page reloaded: the first file
     // on a cold dev server stopped before it was saved. The worker is a scan entry beside the page, so whatever it
@@ -213,4 +285,14 @@ export default defineConfig(({ mode }) => {
     // the one a file needs.
     worker: { format: "es" }
   }
-})
+}
+
+// Vite takes a configuration it waits for: the `.dev.vars` names are read first, then the configuration is built.
+export default defineConfig(({ command, mode }) =>
+  Effect.runPromise(
+    localSettingNames({ command, mode }).pipe(
+      Effect.map((local) => configFor({ mode, local })),
+      Effect.provide(NodeServices.layer)
+    )
+  )
+)

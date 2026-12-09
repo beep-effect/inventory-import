@@ -898,6 +898,18 @@ const writesInto = [
 ]
 
 /**
+ * One thing a walk of a file finds a function do to its top level: a name assigned again, a value assigned to a
+ * top-level name, a write into a place under one, or a call that may write into its first argument.
+ */
+type Finding = Data.TaggedEnum<{
+  readonly Reassigned: { readonly name: string }
+  readonly Assigned: TopAssigned
+  readonly Write: { readonly target: Node; readonly scopes: ReadonlyArray<Scope> }
+  readonly Call: { readonly call: Node; readonly scopes: ReadonlyArray<Scope> }
+}>
+const Finding = Data.taggedEnum<Finding>()
+
+/**
  * What the functions of a file do to its top level's names: assign one again (`current = next`, `count++`), or write
  * into what one holds (`refs[id] = …`, `refs[id] ??= …`, `refs.count++`, `delete refs[id]`,
  * `Object.assign(refs, { [id]: fn })`, under any name for `Object.assign`: `Object["assign"]`, `const { assign } =
@@ -907,11 +919,6 @@ const writtenInFunctions: {
   (top: Scope): (program: Node) => Written
   (program: Node, top: Scope): Written
 } = dual(2, (program: Node, top: Scope): Written => {
-  type Finding =
-    | { readonly kind: "reassigned"; readonly name: string }
-    | ({ readonly kind: "assigned" } & TopAssigned)
-    | { readonly kind: "write"; readonly target: Node; readonly scopes: ReadonlyArray<Scope> }
-    | { readonly kind: "call"; readonly call: Node; readonly scopes: ReadonlyArray<Scope> }
   const nameWrites = function* (input: {
     readonly node: Node
     readonly target: Node
@@ -920,10 +927,10 @@ const writtenInFunctions: {
     const { node, target, scopes } = input
     for (const { name } of namesIn(unwrapped(target))) {
       if (!O.exists(lookUpAt(scopes, name), (bound) => bound.at === 0)) continue
-      if (scopes.length > 1) yield { kind: "reassigned", name }
+      if (scopes.length > 1) yield Finding.Reassigned({ name })
       // `r = refs`, wherever it is written, makes `r` another name for `refs`.
       if (unwrapped(target).type !== syntaxNodeTypes.Identifier) continue
-      for (const value of O.toArray(child(node, "right"))) yield { kind: "assigned", name, value, scopes }
+      for (const value of O.toArray(child(node, "right"))) yield Finding.Assigned({ name, value, scopes })
     }
   }
   const modifies = (node: Node): boolean =>
@@ -938,7 +945,7 @@ const writtenInFunctions: {
     const target = child(node, node.type === "AssignmentExpression" ? "left" : "argument")
     if (O.isNone(target)) return
     if (unwrapped(target.value).type === "MemberExpression") {
-      if (scopes.length > 1) yield { kind: "write", target: target.value, scopes }
+      if (scopes.length > 1) yield Finding.Write({ target: target.value, scopes })
       return
     }
     yield* nameWrites({ node, target: target.value, scopes })
@@ -952,21 +959,18 @@ const writtenInFunctions: {
       const { node, scopes } = at
       const here = isFunction(node) ? A.append(scopes, scopeOf(node, {})) : scopes
       yield* writesAt({ node, scopes: here })
-      if (here.length > 1 && node.type === "CallExpression") yield { kind: "call", call: node, scopes: here }
+      if (here.length > 1 && node.type === "CallExpression") yield Finding.Call({ call: node, scopes: here })
       for (const next of A.reverse(children(node))) pending.push({ node: next, scopes: here })
     }
   }
   const findings = A.fromIterable(walk())
-  const reassigned = A.map(
-    A.filter(findings, (finding) => finding.kind === "reassigned"),
-    ({ name }) => name
-  )
-  const topAssigned = A.filter(findings, (finding) => finding.kind === "assigned")
+  const reassigned = A.map(A.filter(findings, Finding.$is("Reassigned")), ({ name }) => name)
+  const topAssigned = A.filter(findings, Finding.$is("Assigned"))
   const writes: ReadonlyArray<{ readonly target: Node; readonly scopes: ReadonlyArray<Scope> }> = A.filter(
     findings,
-    (finding) => finding.kind === "write"
+    Finding.$is("Write")
   )
-  const calls = A.filter(findings, (finding) => finding.kind === "call")
+  const calls = A.filter(findings, Finding.$is("Call"))
   const placesIn: {
     (scopes: ReadonlyArray<Scope>): (value: Node) => ReadonlyArray<Place>
     (value: Node, scopes: ReadonlyArray<Scope>): ReadonlyArray<Place>

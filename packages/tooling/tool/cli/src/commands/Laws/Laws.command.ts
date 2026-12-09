@@ -17,6 +17,7 @@ import { runTool } from "../../Tool.task.ts"
 import { tools } from "../../Tools.data.ts"
 import { diagnosticDirective } from "../Scratch/ScratchTemplates.data.ts"
 import { AtomNamesFinding, atomNames } from "./AtomNames.check.ts"
+import { CiPartitionsFinding, ciPartitions } from "./CiPartitions.check.ts"
 import { collections, collectionsSentence } from "./Collections.check.ts"
 import {
   LedgerWritten,
@@ -553,14 +554,15 @@ export const fnReturnCommand = Command.make("fn-return", {}, () =>
 )
 
 /**
- * `laws format-hook`: Claude Code's `PostToolUse` hook on `Edit`, `Write` and `MultiEdit`. Reads the payload from
- * standard input and formats the file it names with its checkout's oxfmt (imports.md, IM-1); never refuses.
+ * `laws format-hook`: the formatter of Claude Code's `PostToolUse` hook on `Edit`, `Write` and `MultiEdit` before
+ * `hook edit` took its place. Reads the payload from standard input and formats the file it names with its checkout's
+ * oxfmt (imports.md, IM-1); never refuses. It stays for a checkout whose settings still call it.
  *
  * @category programs
  */
 export const formatHookCommand = Command.make("format-hook", {}, () => formatHookMain()).pipe(
   Command.withDescription(
-    "The edit hook after Edit, Write and MultiEdit: formats the file Claude Code's payload names with its checkout's oxfmt"
+    "Formats the file Claude Code's payload names with its checkout's oxfmt, for a checkout whose settings still call it; the edit hook is now hook edit, which formats the file and runs the laws"
   ),
   example({
     words: "< payload.json",
@@ -1660,6 +1662,21 @@ export const wordsCommand = Command.make("words", {}, () =>
 )
 
 /**
+ * `laws ci-partitions`: every package task CI runs is held once by the partition table, and every partition's names
+ * and profile rule exist.
+ *
+ * @category programs
+ */
+export const ciPartitionsCommand = Command.make("ci-partitions", {}, () =>
+  Effect.flatMap(ciPartitions(), emit(CiPartitionsFinding.ciPartitionsSentence))
+).pipe(
+  Command.withDescription(
+    "Every workspace's task of the full tier and each half of the root laws is held exactly once by the partition table (CiPartitions.data.ts), whole or in every part, and every name and profile rule a partition gives exists"
+  ),
+  example({ does: "Checks that the partition table holds each of CI's units of work once" })
+)
+
+/**
  * `laws workflow-fingerprints`: every workflow file has the fingerprint the pre-push plan was reviewed against.
  *
  * @category programs
@@ -1725,7 +1742,7 @@ export const optionIdentityCommand = Command.make("option-identity", {}, () =>
     "Where the defaults law does not read, an Option with a fallback is O.getOrElse, never O.match with an identity onSome, but in the files listed"
   ),
   Command.withDescription(
-    "Where the defaults law (`defaults:check`) does not read (packages/tooling, the kit's vendored folders, `apps/inventory/cli`), an Option with a fallback is O.getOrElse, never O.match with an identity onSome (one whose `onSome` gives its value back), but in the files its ledger lists (`docs/laws.md`)"
+    "Where the defaults law (`defaults:check`) does not read (packages/tooling, `apps/inventory/cli`; never the kit's vendored components), an Option with a fallback is O.getOrElse, never O.match with an identity onSome (one whose `onSome` gives its value back), but in the files its ledger lists (`docs/laws.md`)"
   ),
   example({ does: "Checks that an Option with a fallback is O.getOrElse, never O.match with an identity" })
 )
@@ -1792,6 +1809,7 @@ export const lawsCommand = Command.make("laws").pipe(
     blockFilesCommand.pipe(withReach("offered to beep-effect")),
     boundariesCommand.pipe(withReach("offered to beep-effect")),
     causeStringCommand.pipe(withReach("offered to beep-effect")),
+    ciPartitionsCommand.pipe(withReach("own")),
     clonesCommand.pipe(withReach("own")),
     collectionsCommand.pipe(withReach("offered to beep-effect")),
     commentPathsCommand.pipe(withReach("offered to beep-effect")),

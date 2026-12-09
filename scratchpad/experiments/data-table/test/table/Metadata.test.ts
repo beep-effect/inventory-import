@@ -5,6 +5,7 @@ import * as BigDecimal from "effect/BigDecimal"
 import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
@@ -363,6 +364,27 @@ describe("the adapter's refusals", () => {
 
 const storedItemOptions = { primaryKey: "id", titleProperty: "name", omit: ["stocking"] } as const
 
+// Every field of StoredItem but the one the options leave out. A new field of StoredItem is added here by name.
+const storedItemProperties = [
+  "id",
+  "sku",
+  "name",
+  "description",
+  "category",
+  "uom",
+  "unitCost",
+  "quantityOnHand",
+  "reorderPoint",
+  "lotTracked",
+  "tags",
+  "firstReceivedOn",
+  "dimensions",
+  "vendors",
+  "createdAt",
+  "createdBy",
+  "revision"
+]
+
 describe("the catalog's StoredItem", () => {
   it("is refused in four places with no value types and nothing left out", () => {
     const result = Metadata.fromSchema(StoredItem, ValueTypes.empty, { primaryKey: "id", titleProperty: "name" })
@@ -393,8 +415,12 @@ describe("the catalog's StoredItem", () => {
   const property = (name: string) => definitionOf(metadata, name)
   const isoDateIdentity = SchemaAST.resolveIdentifier(SchemaAST.toType(IsoDate.ast))
 
-  it("derives seventeen properties with the catalog's value types and stocking left out", () => {
-    expect(R.size(metadata.objectType.properties)).toBe(17)
+  it("derives the properties listed here with the catalog's value types and stocking left out", () => {
+    expect(
+      A.sort(R.keys(metadata.objectType.properties), Order.String),
+      "StoredItem's derived properties differ from storedItemProperties in this test: add the name of each new " +
+        "StoredItem field to that list, or remove the name of a field taken away"
+    ).toEqual(A.sort(storedItemProperties, Order.String))
     expect(metadata.objectType.apiName).toBe("@inventory/catalog-contract/StoredItem")
     expect(metadata.objectType.displayName).toBe("Stored item")
   })

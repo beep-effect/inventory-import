@@ -47,6 +47,7 @@ import * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 
 import { Repo } from "../../Repo.service.ts"
+import { onCi } from "../../internal/ci.ts"
 import { $I } from "../../internal/identity.ts"
 import type { RunStart, TurboNote } from "./CheckRecord.schema.ts"
 import {
@@ -320,7 +321,7 @@ const recorderAt = Effect.fnUntraced(function* (input: {
       pid: O.match(own, { onNone: () => Process.pid, onSome: (stat) => stat.pid }),
       startTicks: O.map(own, (stat) => stat.startTicks),
       host: input.host,
-      ci: O.contains(env.ci, "true"),
+      ci: onCi(env.ci),
       label,
       subject: start.subject,
       worktree: where.worktree,

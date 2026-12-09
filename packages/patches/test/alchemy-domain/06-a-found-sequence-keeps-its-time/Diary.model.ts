@@ -29,13 +29,8 @@ export class Diary extends Domain.Aggregate("Diary", {
   commands: [WriteEntry],
   keyOf: () => "diary",
   decide: {
-    WriteEntry: Effect.fn("Diary.WriteEntry")(function* (
-      _s,
-      _cmd,
-      { now }
-    ): Effect.fn.Return<ReadonlyArray<EntryWritten>> {
-      return [EntryWritten.make({ day: Math.floor(DateTime.toEpochMillis(now) / dayMs) })]
-    })
+    WriteEntry: (_s, _cmd, { now }): Effect.Effect<ReadonlyArray<EntryWritten>> =>
+      Effect.succeed([EntryWritten.make({ day: Math.floor(DateTime.toEpochMillis(now) / dayMs) })])
   },
   evolve: {
     EntryWritten: (_s, e) => ({ day: e.day })

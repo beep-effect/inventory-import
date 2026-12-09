@@ -46,6 +46,7 @@ import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 
+import { onCi } from "../../internal/ci.ts"
 import { $I } from "../../internal/identity.ts"
 import {
   CeilingText,
@@ -220,7 +221,7 @@ export class HostBudget extends Context.Service<HostBudget, HostBudgetShape>()($
           vitestCeiling,
           budgetPath: where,
           memoryFloor,
-          ci: O.contains(ciVariable, "true"),
+          ci: onCi(ciVariable),
           pushStep: O.isSome(pushRun)
         })
       }).pipe(Effect.withSpan("HostBudget.readings"))

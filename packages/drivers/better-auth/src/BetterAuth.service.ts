@@ -98,14 +98,24 @@ const handleOutcome = <E, R>(self: Effect.Effect<Response, E, R>): Effect.Effect
   )
 
 /**
+ * The issuer used when no public origin is configured. Loopback HTTP is the only non-HTTPS resource the MCP plugin
+ * accepts, and it is the audience the development tokens carry.
+ *
+ * @category constants
+ */
+export const loopbackIssuer = "http://127.0.0.1"
+
+/**
  * What the driver resolved from the settings, handed to the host's options: the secret to sign with, the public
- * origin (none: each request's own), and whether cookies are Secure (a production build, or an `https:` address).
+ * origin (none: each request's own), the origin that signs MCP tokens (the public origin, or the loopback issuer
+ * without one), and whether cookies are Secure (a production build, or an `https:` address).
  *
  * @category models
  */
 export interface ResolvedAuth {
   readonly secret: Redacted.Redacted<string>
   readonly baseURL: O.Option<string>
+  readonly issuer: string
   readonly secureCookies: boolean
 }
 
@@ -483,6 +493,8 @@ export interface BetterAuthShape {
    * instance. Absent on a test double that only reads sessions.
    */
   readonly mcpBearer?: {
+    /** The origin that signs MCP tokens: the public origin, or the loopback issuer without one. */
+    readonly issuer: string
     readonly verify: {
       (options: BearerAudience): (request: Request) => Effect.Effect<McpBearerVerdict, BetterAuthError>
       (request: Request, options: BearerAudience): Effect.Effect<McpBearerVerdict, BetterAuthError>
@@ -583,10 +595,13 @@ export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($
             Ephemeral: ephemeralSecret
           })
           const publicOrigin: BetterAuthShape["publicOrigin"] = O.map(settings.publicUrl, (url) => url.origin)
+          // Settled once, where the settings enter: every MCP token is signed and checked against this origin.
+          const issuer = O.match(settings.publicUrl, { onNone: () => loopbackIssuer, onSome: (url) => url.origin })
           const auth = betterAuth(
             options({
               secret,
               baseURL: publicOrigin,
+              issuer,
               secureCookies: O.match(settings.publicUrl, {
                 onNone: () => settings.production,
                 onSome: (url) => url.protocol === "https:"
@@ -667,6 +682,7 @@ export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($
             return found
           }, Span.outcome())
           const mcpBearer: BetterAuthShape["mcpBearer"] = {
+            issuer,
             verify: dual(2, (request: Request, options: BearerAudience) =>
               O.match(bearerToken(request), {
                 onNone: () => Effect.succeed(rejected(401)),

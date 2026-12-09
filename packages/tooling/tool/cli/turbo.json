@@ -157,6 +157,20 @@
       ],
       "outputs": []
     },
+    // Every package task CI runs is held once by the partition table (`beep laws ci-partitions`). It reads the
+    // workspaces' manifests and the CLI's own source, and no git, so its result is replayed while these hold.
+    "ci-partitions:check": {
+      "dependsOn": ["transit"],
+      "inputs": [
+        "$TURBO_ROOT$/package.json",
+        "$TURBO_ROOT$/apps/**/package.json",
+        "$TURBO_ROOT$/packages/**/package.json",
+        "$TURBO_ROOT$/scratchpad/package.json",
+        "src/**",
+        "!$TURBO_ROOT$/**/node_modules/**"
+      ],
+      "outputs": []
+    },
     // fallow dupes finds no clone group (`beep laws clones`): it reads every source file fallow does, under the
     // folders and ignore lists of .fallowrc.jsonc, with the fallow the lockfile pins.
     "clones:check": {

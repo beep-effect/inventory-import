@@ -29,12 +29,16 @@
     "./DefinedRole": "./src/DefinedRole.config.ts",
     "./Operators": "./src/Operators.config.ts",
     "./McpIssuer": "./src/McpIssuer.config.ts",
+    "./OrganizationKeys": "./src/OrganizationKeys.config.ts",
+    "./KeyRules": "./src/KeyRules.config.ts",
+    "./ApiKeyItems": "./src/ApiKeyItems.adapter.ts",
     "./McpRegistration": "./src/McpRegistration.config.ts",
     "./McpItems": "./src/McpItems.http.ts",
     "./AuthReference": "./src/AuthReference.config.ts",
     "./TestAccounts": "./src/TestAccounts.config.ts",
     "./Account.table": "./src/Account.table.ts",
     "./Activity.table": "./src/Activity.table.ts",
+    "./Apikey.table": "./src/Apikey.table.ts",
     "./Invitation.table": "./src/Invitation.table.ts",
     "./Jwks.table": "./src/Jwks.table.ts",
     "./Member.table": "./src/Member.table.ts",
@@ -64,7 +68,8 @@
     "./Username": "./src/Username.config.ts",
     "./AccountRecovery": "./src/AccountRecovery.config.ts",
     "./Authenticator": "./src/Authenticator.config.ts",
-    "./Passkey": "./src/Passkey.config.ts"
+    "./Passkey": "./src/Passkey.config.ts",
+    "./SocialSignIn": "./src/SocialSignIn.config.ts"
   },
   "scripts": {
     "check": "tsrs -p tsconfig.test.json",
@@ -84,6 +89,7 @@
     "@beep/locale": "workspace:*",
     "@beep/observability": "workspace:*",
     "@beep/schema": "workspace:*",
+    "@better-auth/api-key": "catalog:",
     "@better-auth/core": "catalog:",
     "@better-auth/drizzle-adapter": "catalog:",
     "@better-auth/i18n": "catalog:",
@@ -102,7 +108,7 @@
     "pg": "catalog:"
   },
   "devDependencies": {
-    "@better-auth/utils": "0.5.1",
+    "@better-auth/utils": "0.5.3",
     "@effect/vitest": "catalog:",
     "@types/node": "catalog:",
     "@types/pg": "catalog:",

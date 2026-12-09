@@ -366,7 +366,7 @@ layer(here)("the deploy workflow", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError, Repo> {
       const { jobs } = yield* deploy
       const checkout = (job: Job) =>
-        A.flatMap(job.steps, (step) => (step.uses === "actions/checkout@v4" ? [step.with ?? {}] : []))
+        A.flatMap(job.steps, (step) => (step.uses === "actions/checkout@v7" ? [step.with ?? {}] : []))
       expect(each(jobs, checkout)).toEqual({
         // The whole history: the preview's profile compares the pull request with its base.
         preview: [{ "fetch-depth": 0 }],
@@ -393,8 +393,8 @@ layer(here)("the deploy workflow", (it) => {
         A.map(R.get(jobs, "cleanup").pipe(O.getOrThrow).steps, (step) => step.name ?? step.uses ?? step.run)
       ).toEqual([
         "Refuse any stage but a preview",
-        "actions/checkout@v4",
-        "actions/setup-node@v4",
+        "actions/checkout@v7",
+        "actions/setup-node@v7",
         "oven-sh/setup-bun@v2",
         install,
         "Destroy the preview"
@@ -403,8 +403,8 @@ layer(here)("the deploy workflow", (it) => {
       // setup and the install before it always run.
       const staging = R.get(jobs, "staging").pipe(O.getOrThrow).steps
       expect(A.map(staging, (step) => `${step.name ?? step.uses ?? step.run}: ${step.if ?? "always"}`)).toEqual([
-        "actions/checkout@v4: always",
-        "actions/setup-node@v4: always",
+        "actions/checkout@v7: always",
+        "actions/setup-node@v7: always",
         "oven-sh/setup-bun@v2: always",
         `${install}: always`,
         `${maskEmails}: always`,
@@ -464,9 +464,9 @@ layer(here)("the deploy workflow", (it) => {
         told: {},
         when
       }))
-      const checkout = (given: Record<string, unknown>) => uses("actions/checkout@v4", given, {})
+      const checkout = (given: Record<string, unknown>) => uses("actions/checkout@v7", given, {})
       const node = (when = "always") =>
-        uses("actions/setup-node@v4", { "node-version-file": ".tool-versions" }, { when })
+        uses("actions/setup-node@v7", { "node-version-file": ".tool-versions" }, { when })
       const bun = (when = "always") => uses("oven-sh/setup-bun@v2", { "bun-version-file": ".bun-version" }, { when })
       // What a step is told is part of what it does: a guard given another commit to compare checks nothing.
       const runs: {

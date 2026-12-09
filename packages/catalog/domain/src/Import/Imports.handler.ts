@@ -508,7 +508,7 @@ export const importsEndpoints = Effect.gen(function* () {
       asked: Asked,
       table: StagedTable
     ): Effect.fn.Return<Compared, StorageUnavailable> {
-      const typed = A.map(asked.questions, (question) => question.then)
+      const typed = A.map(asked.questions, (question) => question.asMade)
       const { keys, found } = yield* storedAmongFile(actor, table, asked.choices, typed)
       const created = yield* imports.createdRows(draft.id, actor.organizationId)
       const suggestions = yield* suggestionStore.list(draft.id, actor.organizationId)
