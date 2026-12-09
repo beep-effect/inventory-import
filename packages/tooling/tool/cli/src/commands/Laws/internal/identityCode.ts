@@ -18,9 +18,9 @@ import * as Str from "effect/String"
 
 import { parseSync } from "oxc-parser"
 
+import { normalizedPath } from "../../../Specifier.schema.ts"
 import type { Chain, Context, Slot, Step } from "./identityChains.ts"
 import {
-  blockMakers,
   chainOf,
   checkMaker,
   checkRecordIndex,
@@ -30,6 +30,7 @@ import {
   describedIn,
   domainModules,
   folderOf,
+  isBlockCall as isBlockCallOf,
   isComposer,
   isIdentityFileImport,
   isIdentityModule,
@@ -41,7 +42,6 @@ import {
   nameArgumentOf,
   namedApplication,
   namedIn,
-  normalised,
   preservesName,
   recordArgumentOf,
   relativePath,
@@ -57,20 +57,17 @@ import {
   bare,
   bareAt,
   bindingsOf,
-  identifierOf,
   importsOf,
-  linesOf,
   list,
   localNamedExports,
   memberNames,
   ordinaryReceiver,
   propertyIn,
-  propertyOf,
-  textOf,
   wrappers
 } from "./identitySyntax.ts"
+import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
-import { children, child as field, isNode, syntaxNodeTypes } from "./tryCode.ts"
+import { children, child as field, identifierName, isNode, memberProperty, syntaxNodeTypes, textOf } from "./tryCode.ts"
 
 /**
  * Surround a name with double quotes for use in a suggested source edit.
@@ -155,12 +152,64 @@ const exportedNames = (program: Node): HashSet.HashSet<string> =>
     A.flatMap(list(program, "body"), (statement): ReadonlyArray<string> => {
       if (statement.type === "ExportDefaultDeclaration")
         return bareAt(statement, "declaration").pipe(
-          O.flatMap(identifierOf),
+          O.flatMap(identifierName),
           O.match({ onNone: () => [], onSome: A.of })
         )
       return localNamedExports({ statement, includeTypeSpecifiers: false })
     })
   )
+
+/** A class's heritage as the rules of its maker read it. */
+interface ClassRead {
+  readonly node: Node
+  readonly heritage: Node
+  readonly first: Node
+  readonly object: string
+  readonly property: string
+  readonly name: O.Option<string>
+  readonly base: {
+    readonly name: O.Option<string>
+    readonly exported: boolean
+    readonly inFunction: boolean
+    readonly covered: true
+  }
+}
+
+/** A schema class's maker: the kind it declares and where its record is. */
+interface ClassMaker {
+  readonly kind: DeclarationKind
+  readonly record: number
+}
+
+/** A const as its readers read it: the initialiser, its name, whether it is reachable, and the call it is. */
+interface ConstRead {
+  readonly init: Node
+  readonly name: string
+  readonly isExported: boolean
+  readonly base: {
+    readonly name: O.Option<string>
+    readonly exported: boolean
+    readonly inFunction: boolean
+    readonly line: number
+  }
+  readonly call: O.Option<Node>
+  readonly callee: O.Option<Node>
+  readonly member: O.Option<{ readonly object: string; readonly property: string }>
+}
+
+/** A node the walk is at: the node, its scope and its parent. */
+interface WalkAt {
+  readonly node: Node
+  readonly scope: Scope
+  readonly parent: O.Option<Node>
+}
+
+/** A step of the walk below a node: where it is, what it saw there, and the scope of children that bind nothing. */
+interface WalkStep {
+  readonly at: WalkAt
+  readonly own: ReadonlyArray<Seen>
+  readonly inner: Scope
+}
 
 /** One thing a walk of the file found. */
 type Seen = Data.TaggedEnum<{
@@ -191,7 +240,7 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
     }
   const imports = importsOf(program)
   const resolvedImport = (module: string) =>
-    Str.replace(/\.ts$/, "")(Str.startsWith(".")(module) ? normalised(`${folderOf(file)}/${module}`) : module)
+    Str.replace(/\.ts$/, "")(Str.startsWith(".")(module) ? normalizedPath(`${folderOf(file)}/${module}`) : module)
   const ownImport = (module: string) => resolvedImport(module) === `${input.package.root}/src/internal/identity`
   const composerImport = imports.pipe(
     HashMap.toEntries,
@@ -213,7 +262,7 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
     const seen = HashSet.add(at.seen, object)
     if (object.type === "MemberExpression") {
       const inner = O.flatMap(bareAt(object, "object"), (base) =>
-        O.flatMap(propertyOf(object), (key) => memberValue({ object: base, key, seen }))
+        O.flatMap(memberProperty(object), (key) => memberValue({ object: base, key, seen }))
       )
       return O.flatMap(inner, (base) => memberValue({ object: base, key: at.key, seen }))
     }
@@ -225,7 +274,7 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
         if (O.isSome(value)) return value
       } else if (
         O.exists(field(property, "key"), (k) =>
-          identifierOf(k).pipe(
+          identifierName(k).pipe(
             O.orElse(() => textOf(k)),
             O.contains(at.key)
           )
@@ -245,7 +294,7 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
     const next = HashMap.set(reachable, value, at.name)
     if (value.type === "MemberExpression") {
       const member = O.flatMap(bareAt(value, "object"), (object) =>
-        O.flatMap(propertyOf(value), (key) => memberValue({ object, key, seen: HashSet.empty() }))
+        O.flatMap(memberProperty(value), (key) => memberValue({ object, key, seen: HashSet.empty() }))
       )
       return O.match(member, { onNone: () => next, onSome: (node) => expose(next, { node, name: at.name }) })
     }
@@ -259,7 +308,7 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
     if (value.type === "ObjectExpression")
       return A.reduce(list(value, "properties"), next, (seen, prop) => {
         const entry = bareAt(prop, prop.type === "SpreadElement" ? "argument" : "value")
-        const key = O.flatMap(field(prop, "key"), (k) => O.orElse(identifierOf(k), () => textOf(k)))
+        const key = O.flatMap(field(prop, "key"), (k) => O.orElse(identifierName(k), () => textOf(k)))
         return O.isSome(entry) ? expose(seen, { node: entry.value, name: O.getOrElse(key, () => "") }) : seen
       })
     return next
@@ -273,7 +322,7 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
       const decl = O.getOrElse(bareAt(statement, "declaration"), () => statement)
       const top = statement.type === "ExportDefaultDeclaration" ? expose(seen, { node: decl, name: "" }) : seen
       const bound = A.reduce(list(decl, "declarations"), top, (seen, binding) => {
-        const name = O.flatMap(field(binding, "id"), identifierOf)
+        const name = O.flatMap(field(binding, "id"), identifierName)
         const init = bareAt(binding, "init")
         return O.isSome(name) && HashSet.has(names, name.value) && O.isSome(init)
           ? expose(seen, { node: init.value, name: name.value })
@@ -282,7 +331,7 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
       if (
         decl.type === "TSModuleDeclaration" &&
         field(decl, "id").pipe(
-          O.flatMap(identifierOf),
+          O.flatMap(identifierName),
           O.exists((n) => HashSet.has(names, n))
         )
       )
@@ -539,7 +588,7 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
   const classSeen = (at: { readonly node: Node; readonly scope: Scope }): ReadonlyArray<Seen> => {
     const { node, scope } = at
     const name = field(node, "id").pipe(
-      O.flatMap(identifierOf),
+      O.flatMap(identifierName),
       O.orElse(() => scope.binding)
     )
     const isExported = scope.top && O.exists(name, (n) => HashSet.has(exported, n))
@@ -556,162 +605,217 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
             )
             return O.match(maker, {
               onNone: () => [],
-              onSome: ({ object, property }) => {
-                const base = { name, exported: isExported, inFunction: scope.inFunction, covered: true }
-                // S.Class, S.TaggedClass, S.TaggedError, Model.Class, X.extend: the identifier in the first call.
-                const schemaMaker =
-                  isModule(object, [schemaModule], context) && R.has(classMakers, property)
-                    ? R.get(classMakers, property)
-                    : isModule(object, [modelModule], context) && property === "Class"
-                      ? R.get(classMakers, "Class")
-                      : property === "extend" && !isModule(object, [schemaModule], context)
-                        ? R.get(classMakers, "Class")
-                        : O.none()
-                if (O.isSome(schemaMaker)) {
-                  const idSlot = O.match(argumentAt(first, 0), { onNone: () => unnamed, onSome: slotOf(context) })
-                  const recordNode = argumentAt(heritage, schemaMaker.value.record)
-                  markRecord(recordNode)
-                  const recordSlotRead = O.match(recordNode, { onNone: () => unnamed, onSome: slotOf(context) })
-                  const slot =
-                    idSlot.naming !== "None" || recordSlotRead.naming === "Composer" ? idSlot : recordSlotRead
-                  const described = O.match(recordNode, {
-                    onNone: (): "Missing" => "Missing",
-                    onSome: (record) =>
-                      recordSlotRead.naming === "OldComposer" ? recordSlotRead.described : describedIn(O.some(record))
-                  })
-                  const declaration: Declaration = {
-                    ...base,
-                    kind: schemaMaker.value.kind,
-                    given: slot.given,
-                    naming:
-                      slot.naming === "None" && recordSlotRead.naming !== "None" ? recordSlotRead.naming : slot.naming,
-                    described,
-                    line: placed(node.start).line
-                  }
-                  const tag = schemaMaker.value.record === 2 ? argumentAt(heritage, 0) : O.none()
-                  const findings = A.appendAll(
-                    judged({ declaration, slot, node: heritage, verb: "id", tag }),
-                    recordFindings({ declaration, record: recordNode, recordSlot: recordSlotRead, heritage })
-                  )
-                  return [Seen.Declared({ declaration, findings })]
-                }
-                // S.Opaque<X>()(schema): the schema's chain names it.
-                if (isModule(object, [schemaModule], context) && property === "Opaque") {
-                  const chain = O.map(argumentAt(heritage, 0), chainOf(context))
-                  const read = O.match(chain, { onNone: () => ({ slot: unnamed, after: [] }), onSome: namedIn })
-                  const declaration: Declaration = {
-                    ...base,
-                    kind: "Opaque",
-                    given: read.slot.given,
-                    naming: read.slot.naming,
-                    described: read.slot.naming === "None" ? read.slot.described : read.slot.described,
-                    line: placed(node.start).line
-                  }
-                  return [
-                    Seen.Declared({
-                      declaration,
-                      findings: A.appendAll(
-                        judged({ declaration, slot: read.slot, node: heritage, verb: "annotate", tag: O.none() }),
-                        lastFindings({ chain, after: read.after, slot: read.slot })
-                      )
-                    })
-                  ]
-                }
-                // Context.Service<X, S>()(key), a middleware's Service<X>()(key, options).
-                // A request context is a service key too: `Domain.RequestContext<X>()(key, schema)`.
-                if (isModule(object, domainModules, context) && property === "RequestContext") {
-                  const key = O.flatMap(argumentAt(heritage, 0), textOf)
-                  const parts = O.map(key, (literal) =>
-                    Str.split(Str.slice(input.package.name.length + 1)(literal), "/")
-                  )
-                  const valid =
-                    O.exists(key, Str.startsWith(input.package.name + "/")) &&
-                    O.exists(
-                      parts,
-                      (segments) =>
-                        segments.length === 2 &&
-                        O.exists(A.head(segments), Str.isNonEmpty) &&
-                        O.contains(name, segments[1] ?? "")
-                    )
-                  return [
-                    Seen.Declared({
-                      declaration: {
-                        ...base,
-                        kind: "RequestContext",
-                        given: key,
-                        naming: O.isSome(key) ? "Literal" : "None",
-                        persistedKey: valid,
-                        described: "Missing",
-                        line: placed(node.start).line
-                      },
-                      findings: valid
-                        ? []
-                        : [
-                            finding({
-                              node: heritage,
-                              rule: "R5",
-                              message: "a request context keeps its three-part literal key",
-                              replace: O.none(),
-                              instead: `Choose the persisted segment: ⟪quoted ${input.package.name}/SEGMENT/${O.getOrElse(name, () => "CLASS")} key⟫`,
-                              mechanical: false
-                            })
-                          ]
-                    })
-                  ]
-                }
-                const service = isModule(object, [contextModule], context) && property === "Service"
-                const middleware = isModule(object, middlewareModules, context) && property === "Service"
-                if (service || middleware) {
-                  const slot = O.match(argumentAt(heritage, 0), { onNone: () => unnamed, onSome: slotOf(context) })
-                  const declaration: Declaration = {
-                    ...base,
-                    kind: service ? "Service" : "Middleware",
-                    given: slot.given,
-                    naming: slot.naming,
-                    described: "Missing",
-                    line: placed(node.start).line
-                  }
-                  return [
-                    Seen.Declared({
-                      declaration,
-                      findings: A.appendAll(
-                        judged({ declaration, slot, node: heritage, verb: "id", tag: O.none() }),
-                        middleware &&
-                          !field(first, "typeArguments").pipe(
-                            O.flatMap((args) => A.head(list(args, "params"))),
-                            O.exists((self) => O.contains(name, selfName(self)))
-                          )
-                          ? [
-                              finding({
-                                node: first,
-                                rule: "R8",
-                                message: "a middleware Service takes its own class as its first type argument",
-                                replace: O.some({
-                                  node: first,
-                                  with:
-                                    bareAt(first, "callee").pipe(
-                                      O.map(sourceOf),
-                                      O.getOrElse(() => object + ".Service")
-                                    ) +
-                                    "<" +
-                                    O.getOrElse(name, () => "⟪own class⟫") +
-                                    ">()"
-                                }),
-                                mechanical: false
-                              })
-                            ]
-                          : []
-                      )
-                    })
-                  ]
-                }
-                return []
-              }
+              onSome: ({ object, property }) =>
+                makerSeen({
+                  node,
+                  heritage,
+                  first,
+                  object,
+                  property,
+                  name,
+                  base: { name, exported: isExported, inFunction: scope.inFunction, covered: true }
+                })
             })
           }
         })
       }
     })
+  }
+
+  /** The class maker of a schema class: S.Class, S.TaggedClass, S.TaggedError, Model.Class or X.extend. */
+  const schemaMakerOf = ({ object, property }: ClassRead): O.Option<ClassMaker> => {
+    const schema = isModule(object, [schemaModule], context)
+    if (schema && R.has(classMakers, property)) return R.get(classMakers, property)
+    const classLike =
+      (isModule(object, [modelModule], context) && property === "Class") || (property === "extend" && !schema)
+    return classLike ? R.get(classMakers, "Class") : O.none()
+  }
+
+  /** A schema class: the identifier in the first call, its record in the heritage call. */
+  const schemaClassSeen = ({ read, maker }: { readonly read: ClassRead; readonly maker: ClassMaker }): Seen => {
+    const { node, heritage, first, base } = read
+    const idSlot = O.match(argumentAt(first, 0), { onNone: () => unnamed, onSome: slotOf(context) })
+    const recordNode = argumentAt(heritage, maker.record)
+    markRecord(recordNode)
+    const recordSlotRead = O.match(recordNode, { onNone: () => unnamed, onSome: slotOf(context) })
+    const slot = idSlot.naming !== "None" || recordSlotRead.naming === "Composer" ? idSlot : recordSlotRead
+    const described = O.match(recordNode, {
+      onNone: (): "Missing" => "Missing",
+      onSome: (record) =>
+        recordSlotRead.naming === "OldComposer" ? recordSlotRead.described : describedIn(O.some(record))
+    })
+    const declaration: Declaration = {
+      ...base,
+      kind: maker.kind,
+      given: slot.given,
+      naming: slot.naming === "None" && recordSlotRead.naming !== "None" ? recordSlotRead.naming : slot.naming,
+      described,
+      line: placed(node.start).line
+    }
+    const tag = maker.record === 2 ? argumentAt(heritage, 0) : O.none()
+    const findings = A.appendAll(
+      judged({ declaration, slot, node: heritage, verb: "id", tag }),
+      recordFindings({ declaration, record: recordNode, recordSlot: recordSlotRead, heritage })
+    )
+    return Seen.Declared({ declaration, findings })
+  }
+
+  /** S.Opaque<X>()(schema): the schema's chain names it. */
+  const opaqueSeen = ({ node, heritage, base }: ClassRead): Seen => {
+    const chain = O.map(argumentAt(heritage, 0), chainOf(context))
+    const read = O.match(chain, { onNone: () => ({ slot: unnamed, after: [] }), onSome: namedIn })
+    const declaration: Declaration = {
+      ...base,
+      kind: "Opaque",
+      given: read.slot.given,
+      naming: read.slot.naming,
+      described: read.slot.naming === "None" ? read.slot.described : read.slot.described,
+      line: placed(node.start).line
+    }
+    return Seen.Declared({
+      declaration,
+      findings: A.appendAll(
+        judged({ declaration, slot: read.slot, node: heritage, verb: "annotate", tag: O.none() }),
+        lastFindings({ chain, after: read.after, slot: read.slot })
+      )
+    })
+  }
+
+  /** Whether a request context's key is this package's, a segment and the class's own name. */
+  const holdsPersistedKey = ({
+    key,
+    name
+  }: {
+    readonly key: O.Option<string>
+    readonly name: O.Option<string>
+  }): boolean => {
+    const parts = O.map(key, (literal) => Str.split(Str.slice(input.package.name.length + 1)(literal), "/"))
+    return (
+      O.exists(key, Str.startsWith(input.package.name + "/")) &&
+      O.exists(
+        parts,
+        (segments) =>
+          segments.length === 2 && O.exists(A.head(segments), Str.isNonEmpty) && O.contains(name, segments[1] ?? "")
+      )
+    )
+  }
+
+  /**
+   * A request context is a service key too: `Domain.RequestContext<X>()(key, schema)`, its key the persisted
+   * three-part literal.
+   */
+  const requestContextSeen = ({ node, heritage, base, name }: ClassRead): Seen => {
+    const key = O.flatMap(argumentAt(heritage, 0), textOf)
+    const valid = holdsPersistedKey({ key, name })
+    return Seen.Declared({
+      declaration: {
+        ...base,
+        kind: "RequestContext",
+        given: key,
+        naming: O.isSome(key) ? "Literal" : "None",
+        persistedKey: valid,
+        described: "Missing",
+        line: placed(node.start).line
+      },
+      findings: valid
+        ? []
+        : [
+            finding({
+              node: heritage,
+              rule: "R5",
+              message: "a request context keeps its three-part literal key",
+              replace: O.none(),
+              instead: `Choose the persisted segment: ⟪quoted ${input.package.name}/SEGMENT/${O.getOrElse(name, () => "CLASS")} key⟫`,
+              mechanical: false
+            })
+          ]
+    })
+  }
+
+  /** R8: a middleware Service that does not take its own class as its first type argument. */
+  const middlewareFindings = ({ first, object, name }: ClassRead): ReadonlyArray<IdentityFinding> =>
+    !field(first, "typeArguments").pipe(
+      O.flatMap((args) => A.head(list(args, "params"))),
+      O.exists((self) => O.contains(name, selfName(self)))
+    )
+      ? [
+          finding({
+            node: first,
+            rule: "R8",
+            message: "a middleware Service takes its own class as its first type argument",
+            replace: O.some({
+              node: first,
+              with:
+                bareAt(first, "callee").pipe(
+                  O.map(sourceOf),
+                  O.getOrElse(() => object + ".Service")
+                ) +
+                "<" +
+                O.getOrElse(name, () => "⟪own class⟫") +
+                ">()"
+            }),
+            mechanical: false
+          })
+        ]
+      : []
+
+  /** Context.Service<X, S>()(key), a middleware's Service<X>()(key, options). */
+  const serviceSeen = ({
+    read,
+    service,
+    middleware
+  }: {
+    readonly read: ClassRead
+    readonly service: boolean
+    readonly middleware: boolean
+  }): Seen => {
+    const { node, heritage, base } = read
+    const slot = O.match(argumentAt(heritage, 0), { onNone: () => unnamed, onSome: slotOf(context) })
+    const declaration: Declaration = {
+      ...base,
+      kind: service ? "Service" : "Middleware",
+      given: slot.given,
+      naming: slot.naming,
+      described: "Missing",
+      line: placed(node.start).line
+    }
+    return Seen.Declared({
+      declaration,
+      findings: A.appendAll(
+        judged({ declaration, slot, node: heritage, verb: "id", tag: O.none() }),
+        middleware ? middlewareFindings(read) : []
+      )
+    })
+  }
+
+  /** A service or a middleware's Service, when the maker is one. */
+  const serviceRule = (read: ClassRead): O.Option<Seen> => {
+    const service = isModule(read.object, [contextModule], context) && read.property === "Service"
+    const middleware = isModule(read.object, middlewareModules, context) && read.property === "Service"
+    return service || middleware ? O.some(serviceSeen({ read, service, middleware })) : O.none()
+  }
+
+  /** The kinds of class a heritage makes, in the order they are tried. */
+  const classRules: ReadonlyArray<(read: ClassRead) => O.Option<Seen>> = [
+    (read) => O.map(schemaMakerOf(read), (maker) => schemaClassSeen({ read, maker })),
+    (read) =>
+      isModule(read.object, [schemaModule], context) && read.property === "Opaque"
+        ? O.some(opaqueSeen(read))
+        : O.none(),
+    (read) =>
+      isModule(read.object, domainModules, context) && read.property === "RequestContext"
+        ? O.some(requestContextSeen(read))
+        : O.none(),
+    serviceRule
+  ]
+
+  /** A class's maker, read by the first of the rules that knows it; nothing when none does. */
+  const makerSeen = (read: ClassRead): ReadonlyArray<Seen> => {
+    for (const rule of classRules) {
+      const seen = rule(read)
+      if (O.isSome(seen)) return [seen.value]
+    }
+    return []
   }
 
   /** R6 on a class's record: plain, with a literal description. */
@@ -849,12 +953,8 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
     )
   }
 
-  /** A const's initialiser, read as a declaration: a schema, a reference, a check or a factory. */
-  const constSeen = (at: {
-    readonly init: Node
-    readonly scope: Scope
-    readonly name: string
-  }): ReadonlyArray<Seen> => {
+  /** What a const's readers share: its initialiser, its name, whether it is reachable, and the call it is. */
+  const constRead = (at: { readonly init: Node; readonly scope: Scope; readonly name: string }): ConstRead => {
     const { init, scope, name } = at
     const isExported = scope.exported || HashMap.has(reachable, init)
     const base = {
@@ -866,89 +966,105 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
     const call = init.type === "CallExpression" ? O.some(init) : O.none()
     const callee = O.flatMap(call, bareAt("callee"))
     const member = O.flatMap(callee, memberNames)
-    // Context.Reference<T>(key, options)
-    if (
-      O.exists(
-        member,
-        ({ object, property }) =>
-          isModule(object, [contextModule], context) && (property === "Reference" || property === "Service")
-      )
-    ) {
-      const slot = call.pipe(O.flatMap(argumentAt(0)), O.match({ onNone: () => unnamed, onSome: slotOf(context) }))
-      const declaration: Declaration = {
-        ...base,
-        kind: O.exists(member, (maker) => maker.property === "Reference") ? "Reference" : "Service",
-        given: slot.given,
-        naming: slot.naming,
-        described: "Missing",
-        covered: true
-      }
-      return [
-        Seen.Declared({ declaration, findings: judged({ declaration, slot, node: init, verb: "id", tag: O.none() }) })
-      ]
+    return { init, name, isExported, base, call, callee, member }
+  }
+
+  /** Context.Reference<T>(key, options) or Context.Service<T>(key). */
+  const isReferenceMaker = (member: ConstRead["member"]): boolean =>
+    O.exists(
+      member,
+      ({ object, property }) =>
+        isModule(object, [contextModule], context) && (property === "Reference" || property === "Service")
+    )
+
+  /** A reference or a service key, named in its first argument. */
+  const referenceSeen = ({ init, base, call, member }: ConstRead): Seen => {
+    const slot = call.pipe(O.flatMap(argumentAt(0)), O.match({ onNone: () => unnamed, onSome: slotOf(context) }))
+    const declaration: Declaration = {
+      ...base,
+      kind: O.exists(member, (maker) => maker.property === "Reference") ? "Reference" : "Service",
+      given: slot.given,
+      naming: slot.naming,
+      described: "Missing",
+      covered: true
     }
-    // A check: S.makeFilter(f, record), S.isPattern(re, record).
-    if (O.exists(member, ({ object, property }) => isModule(object, [schemaModule], context) && checkMaker(property))) {
-      const record = O.flatMap(member, ({ property }) => argumentAt(init, checkRecordIndex(property)))
-      const slot = O.match(record, { onNone: () => unnamed, onSome: slotOf(context) })
-      const declaration: Declaration = {
-        ...base,
-        name: O.some(checkName(name)),
-        kind: "Check",
-        given: slot.given,
-        naming: slot.naming,
-        described: slot.described,
-        covered: false
-      }
-      return [Seen.Declared({ declaration, findings: [] })]
+    return Seen.Declared({
+      declaration,
+      findings: judged({ declaration, slot, node: init, verb: "id", tag: O.none() })
+    })
+  }
+
+  /** A check: S.makeFilter(f, record), S.isPattern(re, record). */
+  const isCheck = (member: ConstRead["member"]): boolean =>
+    O.exists(member, ({ object, property }) => isModule(object, [schemaModule], context) && checkMaker(property))
+
+  /** A check, named in its record. */
+  const checkSeen = ({ init, name, base, member }: ConstRead): Seen => {
+    const record = O.flatMap(member, ({ property }) => argumentAt(init, checkRecordIndex(property)))
+    const slot = O.match(record, { onNone: () => unnamed, onSome: slotOf(context) })
+    const declaration: Declaration = {
+      ...base,
+      name: O.some(checkName(name)),
+      kind: "Check",
+      given: slot.given,
+      naming: slot.naming,
+      described: slot.described,
+      covered: false
     }
-    // A factory handed the composer: factory($I, "X", ...).
-    if (
-      call.pipe(
-        O.flatMap(argumentAt(0)),
-        O.exists((first) => O.exists(identifierOf(first), isComposer(context)))
-      )
-    ) {
-      const nameNode = O.flatMap(call, argumentAt(1))
-      const slot: Slot = {
-        naming: "Composer",
-        given: O.flatMap(nameNode, textOf),
-        node: call,
-        nameNode,
-        described: "Literal"
-      }
-      const declaration: Declaration = {
-        ...base,
-        kind: "Factory",
-        given: slot.given,
-        naming: "Composer",
-        described: "Literal",
-        covered: false
-      }
-      return [
-        Seen.Declared({
-          declaration,
-          findings: judged({ declaration, slot, node: init, verb: "annotate", tag: O.none() })
-        })
-      ]
+    return Seen.Declared({ declaration, findings: [] })
+  }
+
+  /** A factory handed the composer: factory($I, "X", ...). */
+  const handsComposer = (call: O.Option<Node>): boolean =>
+    call.pipe(
+      O.flatMap(argumentAt(0)),
+      O.exists((first) => O.exists(identifierName(first), isComposer(context)))
+    )
+
+  /** A factory, named in its second argument. */
+  const factorySeen = ({ init, base, call }: ConstRead): Seen => {
+    const nameNode = O.flatMap(call, argumentAt(1))
+    const slot: Slot = {
+      naming: "Composer",
+      given: O.flatMap(nameNode, textOf),
+      node: call,
+      nameNode,
+      described: "Literal"
     }
-    if (!isSchemaValue(init, context)) {
-      const helper = O.map(callee, resolve)
-      if (!isExported || !O.exists(helper, (node) => A.contains(functionTypes, node.type))) return []
-      const body = O.flatMap(helper, bareAt("body"))
-      const returnsSchema = (node: Node): boolean => {
-        if (A.contains(functionTypes, node.type)) return false
-        if (node.type === "ReturnStatement")
-          return bareAt(node, "argument").pipe(O.map(resolve), O.exists(isSchemaValue(context)))
-        return A.some(children(node), returnsSchema)
-      }
-      if (
-        !O.exists(body, (node) =>
-          node.type === "BlockStatement" ? returnsSchema(node) : isSchemaValue(resolve(node), context)
-        )
-      )
-        return []
+    const declaration: Declaration = {
+      ...base,
+      kind: "Factory",
+      given: slot.given,
+      naming: "Composer",
+      described: "Literal",
+      covered: false
     }
+    return Seen.Declared({
+      declaration,
+      findings: judged({ declaration, slot, node: init, verb: "annotate", tag: O.none() })
+    })
+  }
+
+  /** Whether a function's body returns a schema, not counting the functions inside it. */
+  const returnsSchema = (node: Node): boolean => {
+    if (A.contains(functionTypes, node.type)) return false
+    if (node.type === "ReturnStatement")
+      return bareAt(node, "argument").pipe(O.map(resolve), O.exists(isSchemaValue(context)))
+    return A.some(children(node), returnsSchema)
+  }
+
+  /** Whether an exported const is the call of a helper that returns a schema. */
+  const fromSchemaHelper = ({ isExported, callee }: ConstRead): boolean => {
+    const helper = O.map(callee, resolve)
+    if (!isExported || !O.exists(helper, (node) => A.contains(functionTypes, node.type))) return false
+    const body = O.flatMap(helper, bareAt("body"))
+    return O.exists(body, (node) =>
+      node.type === "BlockStatement" ? returnsSchema(node) : isSchemaValue(resolve(node), context)
+    )
+  }
+
+  /** A schema, named in its chain. */
+  const schemaSeen = ({ init, base, isExported }: ConstRead): Seen => {
     const chain = chainOf(init, context)
     const read = namedIn(chain)
     const declaration: Declaration = {
@@ -959,45 +1075,41 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
       described: read.slot.described,
       covered: isExported
     }
-    return [
-      Seen.Declared({
-        declaration,
-        findings: A.appendAll(
-          judged({ declaration, slot: read.slot, node: init, verb: "annotate", tag: O.none() }),
-          lastFindings({ chain: O.some(chain), after: read.after, slot: read.slot })
-        )
-      })
-    ]
+    return Seen.Declared({
+      declaration,
+      findings: A.appendAll(
+        judged({ declaration, slot: read.slot, node: init, verb: "annotate", tag: O.none() }),
+        lastFindings({ chain: O.some(chain), after: read.after, slot: read.slot })
+      )
+    })
+  }
+
+  /** A const's initialiser, read as a declaration: a schema, a reference, a check or a factory. */
+  const constSeen = (at: {
+    readonly init: Node
+    readonly scope: Scope
+    readonly name: string
+  }): ReadonlyArray<Seen> => {
+    const read = constRead(at)
+    if (isReferenceMaker(read.member)) return [referenceSeen(read)]
+    if (isCheck(read.member)) return [checkSeen(read)]
+    if (handsComposer(read.call)) return [factorySeen(read)]
+    if (!isSchemaValue(read.init, context) && !fromSchemaHelper(read)) return []
+    return [schemaSeen(read)]
   }
 
   /** A block of @alchemy.run/domain: its maker, under a namespace, a picked name or its own module. */
   const isBlockCall = (call: Node): boolean =>
-    // `RequestContext<X>()` is the first call of a service key, read with the class (classSeen).
-    !A.isReadonlyArrayEmpty(argumentsOf(call)) &&
-    O.exists(bareAt(call, "callee"), (callee) => {
-      const picked = O.flatMap(identifierOf(callee), (name) => HashMap.get(imports, name))
-      if (
-        O.exists(
-          picked,
-          (imported) =>
-            A.contains(domainModules, imported.module) && O.exists(imported.imported, (n) => A.contains(blockMakers, n))
-        )
-      )
-        return true
-      return O.exists(
-        memberNames(callee),
-        ({ object, property }) =>
-          (isModule(object, domainModules, context) && A.contains(blockMakers, property)) ||
-          (property === "make" &&
-            O.exists(moduleOf(object, context), (module) =>
-              A.some(blockMakers, (maker) => module === `@alchemy.run/domain/${maker}`)
-            ))
-      )
+    isBlockCallOf({
+      call,
+      imports,
+      isDomain: (name) => isModule(name, domainModules, context),
+      moduleOf: (name) => moduleOf(name, context)
     })
 
-  const blockSeen = (at: { readonly call: Node; readonly scope: Scope }): ReadonlyArray<Seen> => {
-    const { call, scope } = at
-    const decision = O.exists(
+  /** Whether a block's maker is a Decision's: under a namespace, from its own module, or picked by name. */
+  const isDecisionCall = (call: Node): boolean =>
+    O.exists(
       bareAt(call, "callee"),
       (callee) =>
         O.exists(
@@ -1006,20 +1118,53 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
             property === "Decision" ||
             (property === "make" && O.contains(moduleOf(object, context), "@alchemy.run/domain/Decision"))
         ) ||
-        identifierOf(callee).pipe(
+        identifierName(callee).pipe(
           O.flatMap((n) => HashMap.get(imports, n)),
           O.exists((entry) => O.contains(entry.imported, "Decision"))
         )
     )
+
+  /** R3 on a block that is not a Decision and has no literal name. */
+  const blockNameFindings = (at: {
+    readonly call: Node
+    readonly naming: ReadonlyArray<IdentityFinding>
+    readonly unnamed: boolean
+  }): ReadonlyArray<IdentityFinding> =>
+    at.unnamed
+      ? A.append(
+          at.naming,
+          finding({
+            node: at.call,
+            rule: "R3",
+            message: "a block takes its name from its literal first argument",
+            replace: O.none(),
+            instead: "⟪block constructor⟫(⟪persisted name in quotes⟫, ⟪fields⟫, ⟪named record⟫)",
+            mechanical: false
+          })
+        )
+      : at.naming
+
+  /** A block's record: its last argument, when it has three or more. */
+  const blockRecord = (call: Node): O.Option<Node> =>
+    A.length(argumentsOf(call)) >= 3 ? A.last(argumentsOf(call)) : O.none()
+
+  /** Whether a block's record is there and names it by no composer: nothing, or a literal. */
+  const isBareRecord = ({ record, slot }: { readonly record: O.Option<Node>; readonly slot: Slot }): boolean =>
+    O.isSome(record) && (slot.naming === "None" || slot.naming === "Literal")
+
+  /** A block of @alchemy.run/domain, read as a declaration named by its literal, or a Decision by its binding. */
+  const blockSeen = (at: { readonly call: Node; readonly scope: Scope }): ReadonlyArray<Seen> => {
+    const { call, scope } = at
+    const decision = isDecisionCall(call)
     const literal = argumentAt(call, 0)
     const own = O.flatMap(literal, textOf)
-    const record = A.length(argumentsOf(call)) >= 3 ? A.last(argumentsOf(call)) : O.none()
+    const record = blockRecord(call)
     const slot = O.match(record, { onNone: () => unnamed, onSome: slotOf(context) })
     markRecord(record)
     const name = decision ? scope.binding : own
     const declaration: Declaration = {
       kind: "Block",
-      bareRecord: O.isSome(record) && (slot.naming === "None" || slot.naming === "Literal"),
+      bareRecord: isBareRecord({ record, slot }),
       name,
       given: slot.given,
       naming: slot.naming,
@@ -1032,20 +1177,7 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
     // The block's own literal is its name: the library forces it, and a block file declares its class under the
     // block's kind (`class Event extends Domain.Event("GroupDecided", ...)`), so the class name is not compared.
     const naming = judged({ declaration, slot, node: call, verb: "named", tag: O.none() })
-    const findings =
-      !decision && O.isNone(own)
-        ? A.append(
-            naming,
-            finding({
-              node: call,
-              rule: "R3",
-              message: "a block takes its name from its literal first argument",
-              replace: O.none(),
-              instead: "⟪block constructor⟫(⟪persisted name in quotes⟫, ⟪fields⟫, ⟪named record⟫)",
-              mechanical: false
-            })
-          )
-        : naming
+    const findings = blockNameFindings({ call, naming, unnamed: !decision && O.isNone(own) })
     return [Seen.Declared({ declaration, findings })]
   }
 
@@ -1057,11 +1189,11 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
     const specifiers = list(node, "specifiers")
     if (
       !isIdentityFileImport(resolvedImport(module)) &&
-      !A.some(specifiers, (specifier) => field(specifier, "imported").pipe(O.flatMap(identifierOf), O.contains("$I")))
+      !A.some(specifiers, (specifier) => field(specifier, "imported").pipe(O.flatMap(identifierName), O.contains("$I")))
     )
       return
     const own = `${input.package.root}/src/internal/identity`
-    const resolved = Str.startsWith(".")(module) ? normalised(`${folderOf(file)}/${module}`) : module
+    const resolved = Str.startsWith(".")(module) ? normalizedPath(`${folderOf(file)}/${module}`) : module
     if (Str.replace(/\.ts$/, "")(resolved) !== own)
       yield Seen.Finding({
         finding: finding({
@@ -1075,8 +1207,8 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
       })
 
     const misnamed = A.filter(specifiers, (specifier) => {
-      const local = O.flatMap(field(specifier, "local"), identifierOf)
-      const imported = O.flatMap(field(specifier, "imported"), identifierOf)
+      const local = O.flatMap(field(specifier, "local"), identifierName)
+      const imported = O.flatMap(field(specifier, "imported"), identifierName)
       return specifier.type !== "ImportSpecifier" || !O.contains(imported, "$I") || !O.contains(local, "$I")
     })
     yield* Iterable.map(misnamed, (specifier) =>
@@ -1101,7 +1233,7 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
   // A hand-written identifier, wherever it is written: the declarations' own records are taken off later.
   const rememberAnnotation = (node: Node): void => {
     const callee = bareAt(node, "callee")
-    const verb = O.flatMap(callee, propertyOf)
+    const verb = O.flatMap(callee, memberProperty)
     if (!O.exists(verb, (key) => A.contains(["annotate", "annotateEncoded", "annotateKey"], key))) return
     const receiver = callee.pipe(O.flatMap(bareAt("object")), O.map(resolve))
     if (!O.exists(receiver, ordinaryReceiver)) markRecord(A.last(argumentsOf(node)))
@@ -1128,14 +1260,14 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
         return refuse("R1", message, "export { ⟪public declaration names⟫ } from ⟪declaring module⟫")
       if (
         node.type === "ExportSpecifier" &&
-        O.exists(field(node, "local"), (local) => O.contains(identifierOf(local), "$I"))
+        O.exists(field(node, "local"), (local) => O.contains(identifierName(local), "$I"))
       )
         return refuse("R1", message, composerImportLine)
       return undefined
     }
     const uncalledComposerVerb = (): Seen | undefined => {
       if (node.type !== "MemberExpression") return undefined
-      const object = O.flatMap(bareAt(node, "object"), identifierOf)
+      const object = O.flatMap(bareAt(node, "object"), identifierName)
       if (!O.exists(object, isComposer(context))) return undefined
       const call = O.filter(parent, (above) => above.type === "CallExpression")
       if (
@@ -1290,13 +1422,13 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
     function* factoryName(): IterableIterator<Seen> {
       // A factory handed the composer gives a name too.
       const isPipe = bareAt(node, "callee").pipe(
-        O.flatMap(identifierOf),
+        O.flatMap(identifierName),
         O.exists((name) => name === "pipe")
       )
       if (
         node.type === "CallExpression" &&
         !isPipe &&
-        O.exists(argumentAt(node, 0), (first) => O.exists(identifierOf(first), isComposer(context)))
+        O.exists(argumentAt(node, 0), (first) => O.exists(identifierName(first), isComposer(context)))
       ) {
         const second = argumentAt(node, 1)
         const name = O.flatMap(second, textOf)
@@ -1359,18 +1491,18 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
       // The composer's own name used anywhere but a verb's object or a factory's first argument.
       if (
         node.type === syntaxNodeTypes.Identifier &&
-        O.exists(identifierOf(node), (name) => name === "$I" && isComposer(name, context))
+        O.exists(identifierName(node), (name) => name === "$I" && isComposer(name, context))
       ) {
         const allowed = O.exists(parent, (above) => {
           if (above.type === "MemberExpression")
             return (
               above["computed"] !== true &&
-              O.exists(propertyOf(above), (p) => A.contains(["id", "annotate", "named"], p))
+              O.exists(memberProperty(above), (p) => A.contains(["id", "annotate", "named"], p))
             )
           if (above.type === "CallExpression")
             return (
               O.exists(argumentAt(above, 0), (first) => first.start === node.start) &&
-              !O.exists(bareAt(above, "callee"), (c) => O.exists(identifierOf(c), (n) => n === "pipe"))
+              !O.exists(bareAt(above, "callee"), (c) => O.exists(identifierName(c), (n) => n === "pipe"))
             )
           return above.type === "ImportSpecifier"
         })
@@ -1411,116 +1543,166 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
     if (node.type === "CallExpression") rememberAnnotation(node)
   }
 
-  const walk = (at: {
+  /** R3 on a composer called inside a function for no declaration of its own, added to what the walk saw. */
+  const helperNaming = (at: {
     readonly node: Node
     readonly scope: Scope
-    readonly parent: O.Option<Node>
+    readonly general: ReadonlyArray<Seen>
   }): ReadonlyArray<Seen> => {
-    const { node, scope } = at
-    const general = A.fromIterable(generalSeen({ node, parent: at.parent }))
-    const local =
-      scope.inFunction &&
+    const { node, scope, general } = at
+    return scope.inFunction &&
       O.isSome(composerVerb(node, context)) &&
       !HashMap.has(declarationNames, node.start) &&
       !HashSet.has(sharedWireNames, node.start)
-        ? A.append(
-            general,
-            Seen.Finding({
-              finding: finding({
-                node,
-                rule: "R3",
-                message: "a helper cannot give each caller the same name; name the schema in its declaration",
-                replace: O.none(),
-                instead:
-                  "const ⟪caller name⟫ = ⟪unnamed schema⟫.pipe($I.annotate(⟪caller name in quotes⟫, { description: ⟪quoted description⟫ }))",
-                mechanical: false
-              })
+      ? A.append(
+          general,
+          Seen.Finding({
+            finding: finding({
+              node,
+              rule: "R3",
+              message: "a helper cannot give each caller the same name; name the schema in its declaration",
+              replace: O.none(),
+              instead:
+                "const ⟪caller name⟫ = ⟪unnamed schema⟫.pipe($I.annotate(⟪caller name in quotes⟫, { description: ⟪quoted description⟫ }))",
+              mechanical: false
             })
-          )
-        : general
-    const inner: Scope = {
-      binding: O.none(),
-      exported: false,
-      // A static field initializer runs once for its class. A function inside it can still run per caller.
-      inFunction:
-        scope.inFunction ||
-        (A.contains(functionTypes, node.type) && !(node.type === "PropertyDefinition" && node["static"] === true)),
-      top: false
-    }
-    const visitIn = (childScope: Scope) => (child: Node) =>
-      walk({ node: child, scope: childScope, parent: O.some(node) })
-    if (node.type === "Program") return A.flatMap(children(node), visitIn({ ...scope, top: true }))
+          })
+        )
+      : general
+  }
+
+  /** The scope of a node's children that bind nothing: inside a function when the node is one. */
+  const innerScope = ({ node, scope }: WalkAt): Scope => ({
+    binding: O.none(),
+    exported: false,
+    // A static field initializer runs once for its class. A function inside it can still run per caller.
+    inFunction:
+      scope.inFunction ||
+      (A.contains(functionTypes, node.type) && !(node.type === "PropertyDefinition" && node["static"] === true)),
+    top: false
+  })
+
+  /** Every child of `node`, walked in `scope`. */
+  const walkChildren = ({ node, scope }: { readonly node: Node; readonly scope: Scope }): ReadonlyArray<Seen> =>
+    A.flatMap(children(node), (child) => walk({ node: child, scope, parent: O.some(node) }))
+
+  /** A schema value that a public name reaches, read where it stands, added to what the walk saw. */
+  const publicSeen = ({
+    at,
+    local
+  }: {
+    readonly at: WalkAt
+    readonly local: ReadonlyArray<Seen>
+  }): ReadonlyArray<Seen> => {
+    const { node, scope } = at
     const publicName = HashMap.get(reachable, bare(node))
-    const own =
-      O.isSome(publicName) &&
+    return O.isSome(publicName) &&
       O.exists(at.parent, (parent) => parent.type !== "VariableDeclarator" && !A.contains(wrappers, parent.type)) &&
       isSchemaValue(bare(node), context)
-        ? A.appendAll(
-            local,
-            constSeen({ init: bare(node), scope: { ...scope, exported: true }, name: publicName.value })
-          )
-        : local
-    if (node.type === "ExportNamedDeclaration")
-      return A.appendAll(own, A.flatMap(children(node), visitIn({ ...scope, exported: scope.top })))
-    if (node.type === "TSModuleDeclaration") {
-      const reachable =
-        scope.exported ||
-        (scope.top &&
-          field(node, "id").pipe(
-            O.flatMap(identifierOf),
-            O.exists((name) => HashSet.has(exported, name))
-          ))
-      return A.appendAll(own, A.flatMap(children(node), visitIn({ ...inner, exported: reachable })))
+      ? A.appendAll(local, constSeen({ init: bare(node), scope: { ...scope, exported: true }, name: publicName.value }))
+      : local
+  }
+
+  /** A namespace: its body is reachable when the namespace is exported. */
+  const moduleWalk = ({ at, own, inner }: WalkStep): ReadonlyArray<Seen> => {
+    const { node, scope } = at
+    const reachable =
+      scope.exported ||
+      (scope.top &&
+        field(node, "id").pipe(
+          O.flatMap(identifierName),
+          O.exists((name) => HashSet.has(exported, name))
+        ))
+    return A.appendAll(own, walkChildren({ node, scope: { ...inner, exported: reachable } }))
+  }
+
+  /** A const's declarator: its initialiser read as a declaration, then walked with the const's binding. */
+  const declaratorWalk = ({ at, own, inner }: WalkStep): ReadonlyArray<Seen> => {
+    const { node, scope } = at
+    const name = O.flatMap(field(node, "id"), identifierName)
+    const init = bareAt(node, "init")
+    const declared = O.match(O.all({ name, init }), {
+      onNone: () => [],
+      onSome: ({ init: value, name: bound }) =>
+        value.type === "ClassExpression" || (value.type === "CallExpression" && isBlockCall(value))
+          ? []
+          : constSeen({ init: value, scope, name: bound })
+    })
+    const bound: Scope = {
+      ...inner,
+      binding: name,
+      top: scope.top,
+      exported: scope.exported || (scope.top && O.exists(name, (n) => HashSet.has(exported, n))),
+      inFunction: scope.inFunction
     }
-    if (node.type === "TSModuleBlock")
-      return A.appendAll(own, A.flatMap(children(node), visitIn({ ...inner, top: scope.exported })))
-    if (node.type === "VariableDeclaration") return A.appendAll(own, A.flatMap(children(node), visitIn(scope)))
-    if (node.type === "VariableDeclarator") {
-      const name = O.flatMap(field(node, "id"), identifierOf)
-      const init = bareAt(node, "init")
-      const declared = O.match(O.all({ name, init }), {
-        onNone: () => [],
-        onSome: ({ init: value, name: bound }) =>
-          value.type === "ClassExpression" || (value.type === "CallExpression" && isBlockCall(value))
-            ? []
-            : constSeen({ init: value, scope, name: bound })
-      })
-      const bound: Scope = {
-        ...inner,
-        binding: name,
-        top: scope.top,
-        exported: scope.exported || (scope.top && O.exists(name, (n) => HashSet.has(exported, n))),
-        inFunction: scope.inFunction
-      }
-      return A.appendAll(
-        A.appendAll(own, declared),
-        A.flatMap(children(node), (child) =>
-          visitIn(O.exists(init, (i) => i.start === bare(child).start) ? bound : inner)(child)
-        )
+    return A.appendAll(
+      A.appendAll(own, declared),
+      A.flatMap(children(node), (child) =>
+        walk({
+          node: child,
+          scope: O.exists(init, (i) => i.start === bare(child).start) ? bound : inner,
+          parent: O.some(node)
+        })
       )
-    }
-    if (node.type === "ClassDeclaration" || node.type === "ClassExpression") {
-      const named = field(node, "id").pipe(
-        O.flatMap(identifierOf),
-        O.orElse(() => scope.binding)
+    )
+  }
+
+  /** A class: its heritage read as a declaration, then walked with the class's name. */
+  const classWalk = ({ at, own, inner }: WalkStep): ReadonlyArray<Seen> => {
+    const { node, scope } = at
+    const named = field(node, "id").pipe(
+      O.flatMap(identifierName),
+      O.orElse(() => scope.binding)
+    )
+    const classScope: Scope = { ...scope, binding: named }
+    return A.appendAll(
+      A.appendAll(own, classSeen({ node, scope: classScope })),
+      A.flatMap(children(node), (child) =>
+        walk({
+          node: child,
+          scope: O.exists(bareAt(node, "superClass"), (s) => s.start === bare(child).start)
+            ? { ...inner, binding: named, inFunction: scope.inFunction }
+            : inner,
+          parent: O.some(node)
+        })
       )
-      const classScope: Scope = { ...scope, binding: named }
-      return A.appendAll(
-        A.appendAll(own, classSeen({ node, scope: classScope })),
-        A.flatMap(children(node), (child) =>
-          visitIn(
-            O.exists(bareAt(node, "superClass"), (s) => s.start === bare(child).start)
-              ? { ...inner, binding: named, inFunction: scope.inFunction }
-              : inner
-          )(child)
-        )
-      )
-    }
+    )
+  }
+
+  /** How the walk goes on below a node, by the node's type. */
+  const walkByType: Readonly<Record<string, (step: WalkStep) => ReadonlyArray<Seen>>> = {
+    ExportNamedDeclaration: ({ at, own }) =>
+      A.appendAll(own, walkChildren({ node: at.node, scope: { ...at.scope, exported: at.scope.top } })),
+    TSModuleDeclaration: moduleWalk,
+    TSModuleBlock: ({ at, own, inner }) =>
+      A.appendAll(own, walkChildren({ node: at.node, scope: { ...inner, top: at.scope.exported } })),
+    VariableDeclaration: ({ at, own }) => A.appendAll(own, walkChildren(at)),
+    VariableDeclarator: declaratorWalk,
+    ClassDeclaration: classWalk,
+    ClassExpression: classWalk
+  }
+
+  /** Below any other node: a block call read as a declaration, a wrapper keeping its binding, else a new scope. */
+  const otherWalk = ({ at, own, inner }: WalkStep): ReadonlyArray<Seen> => {
+    const { node, scope } = at
     if (node.type === "CallExpression" && isBlockCall(node))
-      return A.appendAll(A.appendAll(own, blockSeen({ call: node, scope })), A.flatMap(children(node), visitIn(inner)))
+      return A.appendAll(A.appendAll(own, blockSeen({ call: node, scope })), walkChildren({ node, scope: inner }))
     // What only wraps an expression keeps its binding.
-    if (A.contains(wrappers, node.type)) return A.appendAll(own, A.flatMap(children(node), visitIn(scope)))
-    return A.appendAll(own, A.flatMap(children(node), visitIn(inner)))
+    if (A.contains(wrappers, node.type)) return A.appendAll(own, walkChildren(at))
+    return A.appendAll(own, walkChildren({ node, scope: inner }))
+  }
+
+  const walk = (at: WalkAt): ReadonlyArray<Seen> => {
+    const { node, scope } = at
+    const general = A.fromIterable(generalSeen({ node, parent: at.parent }))
+    const local = helperNaming({ node, scope, general })
+    const inner = innerScope(at)
+    if (node.type === "Program") return walkChildren({ node, scope: { ...scope, top: true } })
+    const step: WalkStep = { at, own: publicSeen({ at, local }), inner }
+    return O.match(R.get(walkByType, node.type), {
+      onNone: () => otherWalk(step),
+      onSome: (next) => next(step)
+    })
   }
 
   const seen = walk({
@@ -1543,9 +1725,9 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
           bareAt(identifier.value, "value"),
           (value) =>
             value.type === "CallExpression" &&
-            bareAt(value, "callee").pipe(O.flatMap(identifierOf), O.contains("id")) &&
+            bareAt(value, "callee").pipe(O.flatMap(identifierName), O.contains("id")) &&
             A.length(argumentsOf(value)) === 1 &&
-            argumentAt(value, 0).pipe(O.flatMap(identifierOf), O.contains("name"))
+            argumentAt(value, 0).pipe(O.flatMap(identifierName), O.contains("name"))
         )
       return generated
         ? O.none()
@@ -1642,7 +1824,7 @@ export const readIdentityFile = (input: {
             memberNames(callee),
             ({ object, property }) => property === "make" && HashMap.has(identityImports, object)
           ) ||
-          O.exists(identifierOf(callee), (name) =>
+          O.exists(identifierName(callee), (name) =>
             identityImports.pipe(
               HashMap.get(name),
               O.exists((i) => O.contains(i.imported, "make"))
@@ -1652,7 +1834,7 @@ export const readIdentityFile = (input: {
     )
     const named$I = declarator.pipe(
       O.flatMap(field("id")),
-      O.exists((id) => O.contains(identifierOf(id), "$I"))
+      O.exists((id) => O.contains(identifierName(id), "$I"))
     )
     const oneArgument = call.pipe(O.match({ onNone: () => [], onSome: argumentsOf }), A.length) === 1
     if (statement.type !== "ExportNamedDeclaration" || !named$I || !isMake || !oneArgument)
@@ -1680,7 +1862,7 @@ export const readIdentityFile = (input: {
         list(statement, "specifiers"),
         (specifier) =>
           specifier.type === "ImportNamespaceSpecifier" &&
-          field(specifier, "local").pipe(O.flatMap(identifierOf), O.contains("Identity"))
+          field(specifier, "local").pipe(O.flatMap(identifierName), O.contains("Identity"))
       )
   )
   if (!canonical || list(program, "body").length !== 2 || A.length(statements) !== 1)
@@ -1712,7 +1894,7 @@ const makerIn = (at: {
   const namespace = (node: Node) => O.exists(imported(node), (entry) => entry.namespace)
   return (node: Node): boolean => {
     if (node.type === "MemberExpression")
-      return O.contains(propertyOf(node), "make") && O.exists(bareAt(node, "object"), namespace)
+      return O.contains(memberProperty(node), "make") && O.exists(bareAt(node, "object"), namespace)
     if (node.type === "VariableDeclarator") {
       const id = field(node, "id")
       return (

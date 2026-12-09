@@ -235,13 +235,14 @@
     "policy-violation": "off",
     // Decision 9: off until its warnings are triaged.
     "private-type-leaks": "off",
-    // The Fallow burndown gates newly introduced functions above either per-function limit.
-    // CRAP needs measured coverage, and clone groups need a review of their shared behavior.
+    // The Fallow burndown gates newly introduced functions above either per-function limit, and a clone group a pull
+    // request introduces fails its audit, as `laws clones` fails any clone group in the repository. CRAP stays
+    // advisory: it needs measured coverage.
     "complexity-cyclomatic": "error",
     "complexity-cognitive": "error",
     "complexity-crap": "warn",
     "complexity-file-lines": "warn",
-    "introduced-clone-group": "warn"
+    "introduced-clone-group": "error"
   },
   // The four kit packages are vendored from beep-effect whole file by file (vendor.json; never edited here but by a
   // recorded patch), so a class's members are beep-effect's API, used there: LocalDate's toString and toDateTime have
@@ -265,6 +266,64 @@
   ],
   // The patch tests' prover fixtures repeat on purpose: each aggregate under packages/patches/test/ stands alone as
   // one case the patch must be shown to handle (docs/patches.md), so two cases alike in part are not a clone to share.
-  "duplicates": { "ignore": ["packages/foundation/ui-system/ui/src/components/**", "packages/patches/test/**"] },
+  // Every other clone group is consolidated: `bun run beep laws clones` fails on any group fallow reports. The groups
+  // below were each traced and must stay apart (explorations/fallow/decisions, zero clone groups with traced
+  // exceptions; goals/fallow-burndown/history, zero duplication). Each is named by fingerprint and instance count, so
+  // a change to its text or a new copy reports it again.
+  "duplicates": {
+    "ignore": ["packages/foundation/ui-system/ui/src/components/**", "packages/patches/test/**"],
+    "ignoredClones": [
+      // Vendored from beep-effect and byte-identical to upstream (modeling/utils/vendor.json): each pair is the
+      // declaration and the assertion of one overloaded function, typing its call forms over one implementation.
+      "dup:51e46bcb:2", // Struct.ts, dotGet
+      "dup:0d0e42ce:2", // Struct.ts, dotGetOption
+      "dup:09b3f423:2", // Struct.ts, mapPath
+      "dup:1a3be64a:2", // Struct.ts, mapPathLazy
+      "dup:6cb08d2f:2", // Option.ts, propFromNullishOr
+      "dup:8204fc76:2", // Predicate.ts, the eight-step refinement chain
+      "dup:8955b48f:2", // Predicate.ts, the nine-step refinement chain
+      "dup:b380b84c:2", // Predicate.ts, the ten-step refinement chain
+      "dup:d394b90e:2", // Str.ts, replaceWith and replaceAllWith, whose bodies pick different search flags
+      // The review test oracle (catalog/web reviewModelFold.ts) classifies a group act on its own: if it called the
+      // production rule (review Act.rules.ts, isGroupAct), one classification error would move both sides of the
+      // comparison together.
+      "dup:481d317a:2",
+      // theme.css: the Latin unicode-range of the IBM Plex Sans and JetBrains Mono @font-face rules. A descriptor of
+      // @font-face takes no var(), and one rule names one family, so plain CSS cannot share it.
+      "dup:42db39ba:2",
+      // AuthRefusalCode: the schema's literals and its Encoded companion, which `laws schema-types` requires written
+      // out (never `typeof X.Encoded`), held together by the generated encoded test.
+      "dup:69802d86:2",
+      // The action notices' cases: ActionNotice.Encoded in catalog-domain, which stores them, and the same cases in
+      // review's message catalog, which says them. Neither package depends on the other, and each Encoded companion
+      // is checked by its own generated encoded test.
+      "dup:70c57eac:2",
+      // DecideRow: the refusal of a press behind the row, once with a group covering the row and once without. Each
+      // branch has its own mutants (row-saw, row-putback and their -covered twins in catalog-domain's mutants.json),
+      // which a shared helper would merge, and the prover's paths are counted per branch.
+      "dup:10aeffd2:2",
+      // The count-with-noun helper in catalog-domain Words.rules.ts and review DraftWords.rules.ts. Neither package
+      // depends on the other, and `laws plural-helpers` refuses a new plural helper anywhere: both stay listed debt
+      // until plural words come from the message catalog.
+      "dup:6fbe5e8e:2",
+      // The Better Auth relations, D1's `defineRelations` in access-host Auth.relations.ts and the PostgreSQL trial's
+      // `defineRelationsPart` in TrialSchema.config.ts, over different table sets. A builder generic over both schemas
+      // erases drizzle's relation types (`r.member.userId` stops existing), which is why main took the shared
+      // groupRelations helper out (b925964ce); each dialect keeps its own typed relations.
+      "dup:aeb3dd3f:2", // the user's relations
+      "dup:b2a2a00d:2", // the session, account, organization, team, role, member and invitation relations
+      // The Better Auth column kinds of each database, d1ColumnKinds (sqlite-core's text and integer) and
+      // trialColumnKinds (pg-core's), which the shared table columns in access-host internal/authColumns.ts are built
+      // from. The chains read alike but call each dialect's own builder: PgColumnBuilder does not extend drizzle's
+      // ColumnBuilder, so a kind generic over both builders types its column from the constraint and erases it, the
+      // failure b925964ce took the earlier shared team columns out for.
+      "dup:eecf31fe:2", // the text, integer and count kinds
+      "dup:9fc4136c:2", // the reference kinds: owned by, optionally owned by, cleared with
+      // ImportStore's members, named one by one in the memory layer (Catalog.memory.ts) and in the test layer that
+      // swaps two of them (catalog-domain test/instrumentedImports.ts). `laws service-shape` requires every layer to
+      // give each member as a shorthand const, never a spread of another store, so each whole layer lists all 28.
+      "dup:f2ed8fe1:2"
+    ]
+  },
   "health": { "maxCyclomatic": 7, "maxCognitive": 10, "ignore": ["packages/foundation/ui-system/ui/src/components/**"] }
 }

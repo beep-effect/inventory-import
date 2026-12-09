@@ -6,7 +6,6 @@
 
 import * as A from "effect/Array"
 import * as Data from "effect/Data"
-import * as Match from "effect/Match"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
@@ -17,7 +16,7 @@ import { Visitor } from "oxc-parser"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { parseIdiomSource } from "../IdiomHook/IdiomHook.rules.ts"
+import { bindingNames, parseIdiomSource } from "../IdiomHook/IdiomHook.rules.ts"
 import { linesOf } from "../Laws/internal/lines.ts"
 import { syntaxNodeTypes } from "../Laws/internal/tryCode.ts"
 
@@ -37,24 +36,6 @@ interface Scope {
   readonly bindings: MutableHashMap.MutableHashMap<string, Binding>
   readonly ownsVar: boolean
 }
-
-const bindingNames = (node: BindingPattern | BindingRestElement | ParamPattern | null): ReadonlyArray<string> =>
-  P.isNull(node)
-    ? []
-    : Match.value(node).pipe(
-        Match.discriminators("type")({
-          Identifier: (binding) => [binding.name],
-          ArrayPattern: (binding) => A.flatMap(binding.elements, bindingNames),
-          ObjectPattern: (binding) =>
-            A.flatMap(binding.properties, (property) =>
-              bindingNames(property.type === "RestElement" ? property.argument : property.value)
-            ),
-          AssignmentPattern: (binding) => bindingNames(binding.left),
-          RestElement: (binding) => bindingNames(binding.argument),
-          TSParameterProperty: (binding) => bindingNames(binding.parameter)
-        }),
-        Match.exhaustive
-      )
 
 const findBinding = ({ name, scope }: { readonly name: string; readonly scope: Scope }): O.Option<Binding> =>
   scope.bindings.pipe(

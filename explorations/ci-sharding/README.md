@@ -14,10 +14,12 @@ Benjamin asked for CI to be sharded as beep-effect's is, because runs take long 
 | Report | Headline |
 | --- | --- |
 | [01 Where the time goes](research/01-where-the-time-goes.md) | A quiet run answers in nine to ten minutes, bounded by two jobs. A run in a burst took 86 to 91 minutes with at most ten of work: the rest was the wait for one of the organization's 60 hosted runners. A shard shortens the first and lengthens the second. |
+| [02 What does not replay](research/02-what-does-not-replay.md) | After a merge group has forced the cache, the push replays every task whose cache is on. The minutes that remain are laws with the cache off, a second ledger pass, and the docs site's build. |
 
 ## Decisions
 
-Twelve, all answered by Benjamin, each as recommended.
+Sixteen, all answered: fourteen by Benjamin, each as recommended, and two by the orchestrating session on his
+delegation, each as recommended.
 
 - [Both waits, queue time counted](decisions/2026-12-05-the-wait-is-both-work-and-queue.md)
 - [15 minutes at p95](decisions/2026-12-05-fifteen-minutes-at-p95.md)
@@ -31,6 +33,10 @@ Twelve, all answered by Benjamin, each as recommended.
 - [Only the merge queue creates its branches](decisions/2026-12-05-only-the-merge-queue-creates-its-branches.md)
 - [A release push keeps reading](decisions/2026-12-05-a-release-push-keeps-reading.md)
 - [The root laws' timeout lands by bypass](decisions/2026-12-06-the-root-laws-timeout-lands-by-bypass.md)
+- [The laws mend rides the main-fix pull request](decisions/2026-12-09-the-laws-mend-rides-the-main-fix.md)
+- [A task over the ceiling is split by sets of files](decisions/2026-12-09-a-task-over-the-ceiling-is-split-by-sets-of-files.md)
+- [A pull request runs the full search](decisions/2026-12-09-a-pull-request-runs-the-full-search-of-the-model.md)
+- [The search of the model stays whole](decisions/2026-12-09-the-search-of-the-model-stays-whole.md)
 
 ## Goal
 

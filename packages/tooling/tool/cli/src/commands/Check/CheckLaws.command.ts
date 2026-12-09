@@ -14,9 +14,9 @@ import type * as Scope from "effect/Scope"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { RepoError } from "../../Cli.errors.ts"
-import { Repo } from "../../Repo.service.ts"
-import { decodeJsonc } from "../../Text.schema.ts"
-import { isDocLedgerTask, lawPackage, lawPackageDir, lawsOf, rootTaskOf } from "../../Turbo.schema.ts"
+import type { Repo } from "../../Repo.service.ts"
+import { isDocLedgerTask, lawPackage, lawsOf, rootTaskOf } from "../../Turbo.schema.ts"
+import { turboFiles } from "../../Turbo.task.ts"
 import type { TurboCache } from "../Cache/TurboCache.service.ts"
 import { TurboFile } from "../ConfigSync/ConfigSync.task.ts"
 import { checkRun, checkRunIn, memoryGate } from "./CheckRunner.task.ts"
@@ -38,16 +38,8 @@ export const rootLaws = Effect.fn("Check.rootLaws")(function* (): Effect.fn.Retu
   RepoError,
   Repo
 > {
-  const repo = yield* Repo
-  const read = Effect.fnUntraced(function* (file: string): Effect.fn.Return<TurboFile, RepoError> {
-    const text = yield* repo.text(repo.join(repo.root, file))
-    return yield* decodeJsonc(TurboFile)(file, text)
-  })
-  const root = yield* read("turbo.json")
-  const ownFile = `${lawPackageDir}/turbo.json`
-  // A repository built by a test may have no such file: it then has no law of the package.
-  const ownThere = yield* repo.exists(repo.join(repo.root, ownFile))
-  const ownTasks = ownThere ? R.keys((yield* read(ownFile)).tasks) : A.empty<string>()
+  const { root, own } = yield* turboFiles(TurboFile)
+  const ownTasks = O.match(own, { onNone: A.empty<string>, onSome: (file) => R.keys(file.tasks) })
   const atRoot = A.filter(R.keys(root.tasks), (key) => O.isSome(rootTaskOf(key)))
   const inPackage = A.map(lawsOf({ root: R.keys(root.tasks), own: ownTasks }), (task) => `${lawPackage}#${task}`)
   return [...atRoot, ...inPackage]
@@ -83,7 +75,8 @@ export const lawTasks = Effect.fn("Check.lawTasks")(function* (): Effect.fn.Retu
  */
 export const longestLaws: ReadonlyArray<string> = [
   `${lawPackage}#promises:check`, // 182 to 192 s
-  `${lawPackage}#ledger-laws:check` // the 46 ledger laws, one after another; dual alone took 105 to 164 s
+  `${lawPackage}#ledger-laws:check`, // the 25 ledger laws, one after another
+  `${lawPackage}#dual:check` // 105 to 164 s inside ledger-laws:check before it became a task of its own
 ]
 
 /**

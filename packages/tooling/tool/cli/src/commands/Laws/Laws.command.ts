@@ -118,6 +118,7 @@ import {
 } from "./ToolLaws.command.ts"
 import { TrackedIgnoredFinding, trackedIgnored } from "./TrackedIgnored.check.ts"
 import { TryFinding, tryStatements } from "./Try.check.ts"
+import { TypedLintFinding, typedLint } from "./TypedLint.check.ts"
 import { UncheckedFinding, unchecked } from "./Unchecked.check.ts"
 import { UnionsFinding, unions } from "./Unions.check.ts"
 import { unrunExamples } from "./UnrunExamples.check.ts"
@@ -494,6 +495,24 @@ export const exportsCommand = Command.make("exports", {}, () =>
 )
 
 /**
+ * `laws clones`: `fallow dupes` finds no clone group in the repository.
+ *
+ * @category programs
+ */
+export const clonesCommand = Command.make("clones", {}, () =>
+  Effect.flatMap(
+    Effect.promise(() => import("./Clones.check.ts")),
+    ({ clones, clonesSentence }) => Effect.flatMap(clones(), emit(clonesSentence))
+  )
+).pipe(
+  Command.withShortDescription("fallow dupes finds no clone group in the repository"),
+  Command.withDescription(
+    "fallow dupes finds no clone group in the repository: each group is consolidated into one shared implementation, or, where a trace shows the copies must stay apart, given a reasoned duplicates.ignore entry in .fallowrc.jsonc"
+  ),
+  example({ does: "Checks that fallow dupes finds no clone group" })
+)
+
+/**
  * `laws fallow-projects`: every TypeScript project that compiles files is named for fallow's type-aware pass.
  *
  * @category programs
@@ -717,7 +736,7 @@ export const loggingPrivacyCommand = Command.make("logging-privacy", { files }, 
  * @category programs
  */
 export const lowerCommand = Command.make("lower", {}, () =>
-  Effect.flatMap(sweepLower(), emit(SweepFinding.sweepSentence))
+  Effect.flatMap(sweepLower, emit(SweepFinding.sweepSentence))
 ).pipe(
   Command.withDescription(
     "Lower any ledger of a dual or shape-rules law to what the tree holds; since the sweep there is none"
@@ -773,6 +792,24 @@ export const misusedSpreadCommand = Command.make("misused-spread", {}, () =>
     "No class instance, iterable or string is spread where the spread loses what it copies, in any code file git would commit outside .agents, the scratchpad included, read from every file's types: a class instance is copied with Struct.assign (`docs/standards/misused-spread.md`)"
   ),
   example({ does: "Checks that no committed code file spreads a class instance, an iterable or a string" })
+)
+
+/**
+ * `laws typed-lint`: the type-aware oxlint rules of its profile find nothing, in any code file git would commit outside
+ * `.agents`, in one type-aware run.
+ *
+ * @category programs
+ */
+export const typedLintCommand = Command.make("typed-lint", {}, () =>
+  Effect.flatMap(typedLint(), emit(TypedLintFinding.typedLintSentence))
+).pipe(
+  Command.withShortDescription(
+    "The typed lint rules find nothing, in any code file git would commit outside .agents, in one typed run"
+  ),
+  Command.withDescription(
+    "The type-aware oxlint rules of .oxlintrc.typed-lint.jsonc (typescript/no-base-to-string: no value is written as [object Object]) find nothing, in any code file git would commit outside .agents, the scratchpad included, read from every file's types in one run, with no rule turned off"
+  ),
+  example({ does: "Checks that no committed code file breaks a typed lint rule" })
 )
 
 /**
@@ -1792,6 +1829,7 @@ export const lawsCommand = Command.make("laws").pipe(
     boundariesCommand.pipe(withReach("offered to beep-effect")),
     causeStringCommand.pipe(withReach("offered to beep-effect")),
     ciPartitionsCommand.pipe(withReach("own")),
+    clonesCommand.pipe(withReach("own")),
     collectionsCommand.pipe(withReach("offered to beep-effect")),
     commentPathsCommand.pipe(withReach("offered to beep-effect")),
     componentNamesCommand.pipe(withReach("own")),
@@ -1879,6 +1917,7 @@ export const lawsCommand = Command.make("laws").pipe(
     trackedIgnoredCommand.pipe(withReach("offered to the kit")),
     tryCommand.pipe(withReach("offered to beep-effect")),
     typeImportsCommand.pipe(withReach("offered to beep-effect")),
+    typedLintCommand.pipe(withReach("offered to beep-effect")),
     uncheckedCommand.pipe(withReach("offered to beep-effect")),
     unionsCommand.pipe(withReach("offered to beep-effect")),
     unrunExamplesCommand.pipe(withReach("offered to beep-effect")),

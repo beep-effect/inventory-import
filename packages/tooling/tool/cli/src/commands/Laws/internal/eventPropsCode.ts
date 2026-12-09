@@ -52,7 +52,6 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
-import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -61,11 +60,9 @@ import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { collapsedLine } from "../../../Text.schema.ts"
 import { $I } from "../../../internal/identity.ts"
-import type { Stopped } from "./budget.ts"
 import { LawRead } from "./budget.ts"
-import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
-import { child, nameOf, nodes, readProgram, syntaxNodeTypes } from "./tryCode.ts"
+import { child, childString, lawReadOf, nameOf, nodes, syntaxNodeTypes } from "./tryCode.ts"
 import { uiComponentsWithPropsOf } from "./uiComponentsCode.ts"
 
 /**
@@ -93,6 +90,17 @@ export declare namespace EventPropKind {
 }
 
 /**
+ * The fields of a prop named `on<X>` that is not a function: its name, what it is, and its type as written.
+ *
+ * @category constructors
+ */
+export const eventPropFields = () => ({
+  prop: S.String.pipe(S.annotateKey({ description: "The prop's name, as written" })),
+  kind: EventPropKind.pipe(S.annotateKey({ description: "What it is: an atom, or another type" })),
+  written: S.String.pipe(S.annotateKey({ description: "Its declared type, as written, on one line" }))
+})
+
+/**
  * One prop named on<X> that is not a function
  *
  * **Details**
@@ -104,9 +112,7 @@ export declare namespace EventPropKind {
 export class EventPropAt extends S.Opaque<EventPropAt, { readonly brand: unique symbol }>()(
   S.Struct({
     line: S.Int.pipe(S.annotateKey({ description: "The line the prop is declared on, from one" })),
-    prop: S.String.pipe(S.annotateKey({ description: "The prop's name, as written" })),
-    kind: EventPropKind.pipe(S.annotateKey({ description: "What it is: an atom, or another type" })),
-    written: S.String.pipe(S.annotateKey({ description: "Its declared type, as written, on one line" }))
+    ...eventPropFields()
   }).pipe($I.annotate("EventPropAt", { description: "One prop named on<X> that is not a function" }))
 ) {}
 
@@ -234,32 +240,27 @@ const atomNamesOf = (body: ReadonlyArray<Node>): AtomNames => {
     O.flatMap(child(statement, "source"), (source) =>
       A.findFirst(atomTypes, (types) => P.isString(source["value"]) && source["value"] === types.module)
     )
+  const typed = A.flatMap(imports, (statement) =>
+    O.toArray(of(statement).pipe(O.map((types) => ({ types, specifiers: nodes(statement["specifiers"]) }))))
+  )
   return {
-    namespaces: A.flatMap(imports, (statement) =>
-      O.match(of(statement), {
-        onNone: () => [],
-        onSome: (types) =>
-          A.flatMap(nodes(statement["specifiers"]), (specifier) =>
-            specifier.type === "ImportNamespaceSpecifier"
-              ? O.match(child(specifier, "local"), {
-                  onNone: () => [],
-                  onSome: (local) => [{ local: nameOf(local), names: types.names }]
-                })
-              : []
-          )
-      })
+    namespaces: A.flatMap(typed, ({ specifiers, types }) =>
+      A.flatMap(
+        A.filter(specifiers, (specifier: Node) => specifier.type === "ImportNamespaceSpecifier"),
+        (specifier: Node) =>
+          O.toArray(childString(specifier, "local", "name").pipe(O.map((local) => ({ local, names: types.names }))))
+      )
     ),
-    picked: A.flatMap(imports, (statement) =>
-      O.match(of(statement), {
-        onNone: () => [],
-        onSome: (types) =>
-          A.flatMap(nodes(statement["specifiers"]), (specifier) =>
+    picked: A.flatMap(typed, ({ specifiers, types }) =>
+      A.flatMap(
+        A.filter(
+          specifiers,
+          (specifier: Node) =>
             specifier.type === "ImportSpecifier" &&
             O.exists(child(specifier, "imported"), (imported) => A.contains(types.names, nameOf(imported)))
-              ? O.match(child(specifier, "local"), { onNone: () => [], onSome: (local) => [nameOf(local)] })
-              : []
-          )
-      })
+        ),
+        (specifier: Node) => O.toArray(childString(specifier, "local", "name"))
+      )
     )
   }
 }
@@ -514,40 +515,45 @@ const byLine: Order.Order<EventPropAt> = Order.mapInput(Order.Number, (found: Ev
  */
 export const readEventProps = (input: { readonly file: string; readonly source: string }): EventPropsRead => {
   const { file, source } = input
-  const lineAt = linesOf(source)
-  const unreadAt = (stopped: Stopped): EventPropsRead =>
-    LawRead.Stopped({ line: lineAt(stopped.at), unread: stopped.unread })
-  const whole = readProgram({ file, source })
-  if (Result.isFailure(whole)) return unreadAt(whole.failure)
-  const program = whole.success.program
-  const body = nodes(program["body"])
-  const declared = declaredTypesOf(body)
-  const { judge, propsMembers } = judgeIn({ declared, atoms: atomNamesOf(body) })
-  const propsTypes: ReadonlyArray<Declared> = A.filter(declared, (one: Declared) => isPropsName(one.name))
-  const named: ReadonlyArray<Node> = A.flatMap(propsTypes, (one: Declared) => propsMembers(one.node, followSteps))
-  const taken: ReadonlyArray<Node> = A.flatMap(uiComponentsWithPropsOf({ program, source, depth: "Any" }), (found) =>
-    O.match(found.propsNode, { onNone: () => [], onSome: (node) => propsMembers(node, followSteps) })
-  )
-  const members = A.dedupeWith(
-    A.filter(
-      A.appendAll(named, taken),
-      (member) => member.type === "TSPropertySignature" && EventPropName.is(memberName(member))
-    ),
-    (one: Node, other: Node) => one.start === other.start
-  )
-  const found = A.flatMap(members, (member): ReadonlyArray<EventPropAt> => {
-    const type = memberType(member)
-    const verdict: Verdict = O.match(type, { onNone: () => "NotFunction", onSome: (node) => judge(node, followSteps) })
-    return verdict === "Atom" || verdict === "NotFunction"
-      ? [
-          EventPropAt.make({
-            line: lineAt(member.start),
-            prop: memberName(member),
-            kind: verdict,
-            written: O.match(type, { onNone: () => "no type", onSome: (node) => writtenOf({ source, type: node }) })
-          })
-        ]
-      : []
+  return lawReadOf({
+    file,
+    source,
+    stopped: (at): EventPropsRead => LawRead.Stopped(at),
+    read: ({ program, lineAt }): EventPropsRead => {
+      const body = nodes(program["body"])
+      const declared = declaredTypesOf(body)
+      const { judge, propsMembers } = judgeIn({ declared, atoms: atomNamesOf(body) })
+      const propsTypes: ReadonlyArray<Declared> = A.filter(declared, (one: Declared) => isPropsName(one.name))
+      const named: ReadonlyArray<Node> = A.flatMap(propsTypes, (one: Declared) => propsMembers(one.node, followSteps))
+      const taken: ReadonlyArray<Node> = A.flatMap(
+        uiComponentsWithPropsOf({ program, source, depth: "Any" }),
+        (found) => O.match(found.propsNode, { onNone: () => [], onSome: (node) => propsMembers(node, followSteps) })
+      )
+      const members = A.dedupeWith(
+        A.filter(
+          A.appendAll(named, taken),
+          (member) => member.type === "TSPropertySignature" && EventPropName.is(memberName(member))
+        ),
+        (one: Node, other: Node) => one.start === other.start
+      )
+      const found = A.flatMap(members, (member): ReadonlyArray<EventPropAt> => {
+        const type = memberType(member)
+        const verdict: Verdict = O.match(type, {
+          onNone: () => "NotFunction",
+          onSome: (node) => judge(node, followSteps)
+        })
+        return verdict === "Atom" || verdict === "NotFunction"
+          ? [
+              EventPropAt.make({
+                line: lineAt(member.start),
+                prop: memberName(member),
+                kind: verdict,
+                written: O.match(type, { onNone: () => "no type", onSome: (node) => writtenOf({ source, type: node }) })
+              })
+            ]
+          : []
+      })
+      return LawRead.Read({ found: A.sort(found, byLine) })
+    }
   })
-  return LawRead.Read({ found: A.sort(found, byLine) })
 }

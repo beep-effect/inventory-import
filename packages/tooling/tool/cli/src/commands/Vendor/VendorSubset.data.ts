@@ -583,6 +583,21 @@ ${statement} * as GlobalValue from "./GlobalValue.ts";`,
     from: 'Failure.make({ operation: "write", ...defectDiagnostics(new Error("boom")) })',
     to: 'Failure.make(Struct.assign({ operation: "write" }, defectDiagnostics(new Error("boom"))))',
     reason: "As the patch above."
+  },
+  {
+    pkg: "@beep/utils",
+    file: "test/Struct.test.ts",
+    from: `${statement} { identity, pipe } from "effect/Function";`,
+    to: `${statement} * as Formatter from "effect/Formatter";\n${statement} { identity, pipe } from "effect/Function";`,
+    reason:
+      "This repository's typed-lint law reads every committed code file, the vendored kit included: a value that is not text is never written as its default string, which for an object is [object Object]. Unnecessary once beep-effect's test does."
+  },
+  {
+    pkg: "@beep/utils",
+    file: "test/Struct.test.ts",
+    from: '(value === undefined ? "anonymous" : String(value))',
+    to: '(value === undefined ? "anonymous" : P.isString(value) ? value : Formatter.format(value))',
+    reason: "As the patch above."
   }
 ]
 

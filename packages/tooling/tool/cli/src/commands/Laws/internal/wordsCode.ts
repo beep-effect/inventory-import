@@ -36,18 +36,16 @@ import * as Filter from "effect/Filter"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
-import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../../../internal/identity.ts"
-import type { Stopped } from "./budget.ts"
 import { LawRead } from "./budget.ts"
 import { bare, isNamed } from "./idiomsCode.ts"
 import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
-import { child, isNode, nameOf, nodes, readProgram, syntaxNodeTypes } from "./tryCode.ts"
+import { child, declarationOf, isNode, lawReadOf, nameOf, namespaceImports, nodes, syntaxNodeTypes } from "./tryCode.ts"
 
 /**
  * What a name ending Words or Sentence breaks
@@ -168,18 +166,6 @@ const holdsConstants = (value: unknown): boolean => {
   return true
 }
 
-/** The names a module imports whole (`import * as Atom from …`): a `make` of one of them is no schema's. */
-const namespacesOf = (body: ReadonlyArray<Node>): ReadonlyArray<string> =>
-  A.flatMap(body, (statement) =>
-    statement.type === "ImportDeclaration"
-      ? A.flatMap(nodes(statement["specifiers"]), (specifier) =>
-          specifier.type === "ImportNamespaceSpecifier"
-            ? O.match(child(specifier, "local"), { onNone: () => [], onSome: (local) => [nameOf(local)] })
-            : []
-        )
-      : []
-  )
-
 /**
  * Whether a value is a table of constants: an object or an array literal with no function in it, or a schema's `make`
  * given one object literal; never a namespace's `make` (`Atom.make`).
@@ -189,8 +175,15 @@ const isTable = (input: { readonly value: unknown; readonly namespaces: Readonly
   if (!isNode(node)) return false
   if (node.type === "ObjectExpression" || node.type === "ArrayExpression") return holdsConstants(node)
   if (node.type !== "CallExpression") return false
-  const callee = bare(node["callee"])
-  const args = nodes(node["arguments"])
+  return (
+    schemaMake({ callee: bare(node["callee"]), namespaces: input.namespaces }) &&
+    givenOneTable(nodes(node["arguments"]))
+  )
+}
+
+/** Whether a callee is a named value's `make`, never a namespace's (`Atom.make`). */
+const schemaMake = (input: { readonly callee: unknown; readonly namespaces: ReadonlyArray<string> }): boolean => {
+  const callee = input.callee
   return (
     isNode(callee) &&
     callee.type === "MemberExpression" &&
@@ -198,14 +191,17 @@ const isTable = (input: { readonly value: unknown; readonly namespaces: Readonly
     O.exists(O.liftPredicate(bare(callee["object"]), isNode), (made) => {
       const name = made.type === syntaxNodeTypes.Identifier ? nameOf(made) : ""
       return Str.isNonEmpty(name) && !A.contains(input.namespaces, name)
-    }) &&
-    A.length(args) === 1 &&
-    A.every(args, (arg) => {
-      const given = bare(arg)
-      return isNode(given) && given.type === "ObjectExpression" && holdsConstants(given)
     })
   )
 }
+
+/** Whether a call is given one object literal that holds constants alone. */
+const givenOneTable = (args: ReadonlyArray<Node>): boolean =>
+  A.length(args) === 1 &&
+  A.every(args, (arg) => {
+    const given = bare(arg)
+    return isNode(given) && given.type === "ObjectExpression" && holdsConstants(given)
+  })
 
 /** The names a destructuring binds, each with where its name starts. */
 const boundIn = (pattern: unknown): ReadonlyArray<{ readonly name: string; readonly start: number }> => {
@@ -245,12 +241,6 @@ const kindOf = (input: {
     ? O.some(WordsKind.Enum.SentenceOutsideRules)
     : O.none()
 }
-
-/** The declaration a top-level statement holds: an export's declaration, or the statement itself. */
-const heldBy = (statement: Node): O.Option<Node> =>
-  statement.type === "ExportNamedDeclaration" || statement.type === "ExportDefaultDeclaration"
-    ? child(statement, "declaration")
-    : O.some(statement)
 
 /** A place before its line is known: where its name starts, the name and its kind. */
 interface Placed {
@@ -327,8 +317,8 @@ export const wordsOf = (input: {
   const body = nodes(input.program["body"])
   const lineAt = linesOf(input.source)
   const places = A.flatMap(
-    A.filterMap(body, Filter.fromPredicateOption(heldBy)),
-    placesOf({ file: input.file, namespaces: namespacesOf(body) })
+    A.filterMap(body, Filter.fromPredicateOption(declarationOf)),
+    placesOf({ file: input.file, namespaces: namespaceImports(body) })
   )
   return A.sort(
     A.map(places, ({ kind, name, start }) => ({ line: lineAt(start), name, kind })),
@@ -352,12 +342,10 @@ export const wordsOf = (input: {
  *
  * @category converting
  */
-export const readWords = (input: { readonly file: string; readonly source: string }): WordsRead => {
-  const { file, source } = input
-  const lineAt = linesOf(source)
-  const unreadAt = (stopped: Stopped): WordsRead =>
-    LawRead.Stopped({ line: lineAt(stopped.at), unread: stopped.unread })
-  const whole = readProgram({ file, source })
-  if (Result.isFailure(whole)) return unreadAt(whole.failure)
-  return LawRead.Read({ found: wordsOf({ file, program: whole.success.program, source }) })
-}
+export const readWords = (input: { readonly file: string; readonly source: string }): WordsRead =>
+  lawReadOf({
+    ...input,
+    stopped: (at): WordsRead => LawRead.Stopped(at),
+    read: ({ program }): WordsRead =>
+      LawRead.Read({ found: wordsOf({ file: input.file, program, source: input.source }) })
+  })

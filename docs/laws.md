@@ -13,8 +13,13 @@ whose row for a law is written beside the law's command (`docs/standards/command
 take of each law and each standard, its reach, is a column of [the map](map.md#laws).
 
 The Fallow pull-request audit fails newly introduced functions above 7 cyclomatic or 10 cognitive complexity.
-The limit applies to each function, including individual tagged-union handlers. Clones and CRAP scores remain
-review findings. The [Fallow goal](../goals/fallow-burndown/SPEC.md) records the thresholds and exceptions.
+The limit applies to each function, including individual tagged-union handlers. A clone group the pull request
+introduces fails the same audit, and `bun run beep laws clones` (part of `bun run check` and of CI's laws) fails on any
+clone group `fallow dupes` finds in the repository: consolidate it, or, where a trace shows the copies must stay apart,
+give it a reasoned `duplicates.ignore` entry in `.fallowrc.jsonc`. The pull request's similar-code job fails on any
+candidate with no verdict in `.fallow/similar-code-verdicts.json` (`bun run beep ci similar-code`); a discovery fallow
+left partial at its fixed run limits is reported as a warning. CRAP scores remain review findings. The
+[Fallow goal](../goals/fallow-burndown/SPEC.md) records the thresholds and exceptions.
 
 ## What the type-check enforces
 
@@ -362,10 +367,24 @@ copied tests included, with no override.
   ledgers' task the root declares for it), and refuses a law task with no `inputs` (or an empty list) that is not
   listed by name in `WholeTreeLaw` (`packages/tooling/tool/cli/src/commands/Check/WholeTreeLaws.schema.ts`), a listed
   task that names inputs, and a listed name that is no law task. Each listed law carries its reason there: a
-  type-aware program (`configs`, `scratch`), the names of every file (`scripts`), git's index against the ignore rules
-  (`tracked-ignored`), any text file (`private-paths`), what is installed (`patches:check`), or a container
-  (`ledger-laws:check`). Whether a law's inputs are the files it really reads is not held: that is the review of its
-  task. It reads nothing else, so turbo replays it. Its tests are `packages/tooling/tool/cli/test/LawInputs.test.ts`.
+  type-aware program (`configs`, `scratch`), git's index against the ignore rules (`tracked-ignored`), any text file
+  (`private-paths`), what is installed (`patches:check`), or a container (`ledger-laws:check`). Whether a law's inputs
+  are the files it really reads is not held: that is the review of its task. It reads nothing else, so turbo replays
+  it. Its tests are `packages/tooling/tool/cli/test/LawInputs.test.ts`.
+- **Every ledger law that reads nothing of main is replayed, and the rest run together**
+  ([check-selection](../goals/check-selection/SPEC.md), step 3b; Benjamin, 2026-12-06,
+  explorations/check-selection/decisions/2026-12-06-ledger-laws-that-read-nothing-from-main-become-cached-tasks.md):
+  the 25 laws whose ledger is held against main's (`LedgerLaw`,
+  `packages/tooling/tool/cli/src/commands/Check/LedgerLaws.schema.ts`) run one after another in one process,
+  `ledger-laws:check`, which turbo never replays. The 21 that read no ledger and nothing of main are each a task of
+  their own that names what it reads, and turbo replays it while none of that changed: `cause-string`, `die`, `dual`,
+  `empty-checks`, `fn-return`, `hazards`, `loggers`, `metrics`, `module-headers`, `native-arrays`, `opaque-structs`,
+  `reporting`, `runs`, `schema-types`, `scopes`, `service-shape`, `span-keys`, `squash` and `swallow` read the code git
+  would commit, the kit's manifests, every `.gitignore` and `bun.lock`; `scripts` (a file's name) and
+  `decision-pointers` (a `governs:` entry names a file that must be there) read every file. Each names the CLI's
+  source and waits for its `transit`, which brings in the libraries the CLI imports. `dual`, the longest, starts first
+  beside `promises` and `ledger-laws`. `packages/tooling/tool/cli/test/TurboCache.test.ts` holds each to its inputs
+  and its cache.
 - **Every package task CI runs is held once by the partition table** (`ci-partitions:check`,
   `bun run beep laws ci-partitions`; goals/ci-plan, step 3): the law reads the workspaces, never the workflow. Each
   workspace's task of the full tier (`check`, `lint`, `test`, `build`, `prove`, `verify`, `fold`, `mutants:sample`,
