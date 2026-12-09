@@ -170,7 +170,7 @@ export class ObjectType extends S.Class<ObjectType, { readonly brand: unique sym
      *     displayName: "Office",
      *     primaryKey: "officeId",
      *     titleProperty: "officeId",
-     *     properties: { officeId: { dataType: { type: "String" } } }
+     *     properties: { officeId: { dataType: { type: "String" }, presence: "Required" } }
      *   })
      * )
      * pipe(office, ObjectType.property(PropertyApiName.make("officeId")), O.isSome) // => true
@@ -195,7 +195,7 @@ export class ObjectType extends S.Class<ObjectType, { readonly brand: unique sym
      *     displayName: "Office",
      *     primaryKey: "officeId",
      *     titleProperty: "officeId",
-     *     properties: { officeId: { dataType: { type: "String" } } },
+     *     properties: { officeId: { dataType: { type: "String" }, presence: "Required" } },
      *   })
      * )
      * const found = [
@@ -232,8 +232,8 @@ export class ObjectType extends S.Class<ObjectType, { readonly brand: unique sym
    *     primaryKey: "employeeId",
    *     titleProperty: "fullName",
    *     properties: {
-   *       employeeId: { dataType: { type: "Integer" } },
-   *       fullName: { dataType: { type: "String" } },
+   *       employeeId: { dataType: { type: "Integer" }, presence: "Required" },
+   *       fullName: { dataType: { type: "String" }, presence: "Required" },
    *     },
    *   })
    * )
@@ -272,8 +272,8 @@ export class ObjectType extends S.Class<ObjectType, { readonly brand: unique sym
    *     primaryKey: "employeeId",
    *     titleProperty: "fullName",
    *     properties: {
-   *       employeeId: { dataType: { type: "Integer" } },
-   *       fullName: { dataType: { type: "String" } },
+   *       employeeId: { dataType: { type: "Integer" }, presence: "Required" },
+   *       fullName: { dataType: { type: "String" }, presence: "Required" },
    *     },
    *   })
    * )
