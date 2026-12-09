@@ -329,8 +329,8 @@ export declare namespace RunTimes {
  *
  * **Details**
  *
- * `Planning` is the plan's own job, never counted; `Gate` a required name that waits for the others; `Reached` a job
- * one of whose partitions the plan allocates for the change; `NotReached` one whose partitions it leaves out;
+ * `Planning` is the plan's own job, never irrelevant; `Gate` a required name that waits for the others; `Reached` a
+ * job one of whose partitions the plan allocates for the change; `NotReached` one whose partitions it leaves out;
  * `Unmapped` a job whose name the partition table does not hold, counted as reached and named.
  *
  * @category models
@@ -452,9 +452,9 @@ export class EventRelevance extends S.Opaque<EventRelevance, { readonly brand: u
   S.Struct({
     event: CiEvent.pipe(S.annotateKey({ description: "The event" })),
     runs: count("The runs of the event that belong to the pull request"),
-    billedMinutes: minutes("Their jobs' billed minutes, the planning job left out"),
+    billedMinutes: minutes("Their jobs' billed minutes, the planning job's among them"),
     cancelledMinutes: minutes("Of those, the minutes inside cancelled runs"),
-    planningMinutes: minutes("The planning job's billed minutes, counted nowhere else"),
+    planningMinutes: minutes("The planning job's billed minutes, billed and never irrelevant"),
     wholeTree: minutes("Minutes in tasks listed by name as reading the whole tree, counted as reached"),
     causes: Causes
   }).pipe(
@@ -534,14 +534,14 @@ export declare namespace PullRelevance {
  */
 export class RelevanceTotals extends S.Opaque<RelevanceTotals, { readonly brand: unique symbol }>()(
   S.Struct({
-    billedMinutes: minutes("Every merged pull request's billed minutes, the planning job left out"),
+    billedMinutes: minutes("Every merged pull request's billed minutes, the planning job's among them"),
     irrelevantMinutes: minutes("Of those, the minutes its change could not fail"),
     share: S.OptionFromNullOr(S.Finite.check(S.isBetween({ minimum: 0, maximum: 1 }))).pipe(
       S.annotateKey({ description: "Irrelevant over billed; null when nothing was billed" })
     ),
     cancelledMinutes: minutes("Of the billed minutes, those inside cancelled runs"),
     wholeTree: minutes("Minutes in tasks listed as reading the whole tree, counted as reached"),
-    planningMinutes: minutes("The planning job's minutes, counted nowhere else"),
+    planningMinutes: minutes("The planning job's minutes, billed and never irrelevant"),
     causes: Causes
   }).pipe(
     $I.annotate("RelevanceTotals", {

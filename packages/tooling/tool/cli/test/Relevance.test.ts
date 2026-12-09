@@ -314,7 +314,7 @@ describe("the sharing of a job's billed minutes", () => {
     expect(billedShares({ billed: 8, tasks: [taskOf({ id: "a" })] })).toStrictEqual([0])
   })
 
-  it("counts a job the plan leaves out whole, and the planning job nowhere", () => {
+  it("counts a job the plan leaves out whole, and the planning job as billed, never irrelevant", () => {
     const job = jobOf({ name: "The search of the model", seconds: 150 })
     const left = jobPart({ job, verdict: "NotReached", times: O.none(), timesWanted: true, forced: false })
     expect(left.billed).toBe(3)
@@ -326,8 +326,9 @@ describe("the sharing of a job's billed minutes", () => {
       timesWanted: false,
       forced: false
     })
-    expect(plan.billed).toBe(0)
+    expect(plan.billed).toBe(1)
     expect(plan.planning).toBe(1)
+    expect(causesTotal(plan.causes)).toBe(0)
   })
 
   it("shares a reached job among its tasks by cause, and counts a whole-tree law apart", () => {
@@ -416,15 +417,15 @@ describe("a pull request's relevance and the window's totals", () => {
     ]
   })
 
-  it("adds each event's billed minutes and the causes, the planning job left out", () => {
+  it("adds each event's billed minutes and the causes, the planning job's minute among them", () => {
     const byEvent = A.map(relevance.events, (event) => [event.event, event.billedMinutes, event.runs] as const)
     expect(byEvent).toStrictEqual([
-      ["pull_request", 5, 1],
+      ["pull_request", 6, 1],
       ["merge_group", 22, 1],
       ["push", 0, 0]
     ])
     expect(relevance.changeClass).toBe("Documents")
-    expect(pullBilled(relevance)).toBe(27)
+    expect(pullBilled(relevance)).toBe(28)
     // The pull request run: 2 of the root laws' 4 minutes in a law no changed path reaches; the group's search, 12.
     expect(pullIrrelevant(relevance)).toBe(14)
     expect(A.map(relevance.events, (event) => event.planningMinutes)).toStrictEqual([1, 0, 0])
@@ -446,17 +447,17 @@ describe("a pull request's relevance and the window's totals", () => {
       ]
     })
     const report = relevanceReportOf({ span, pulls: [relevance, codeRelevance] })
-    expect(report.totals.billedMinutes).toBe(86)
+    expect(report.totals.billedMinutes).toBe(87)
     expect(report.totals.irrelevantMinutes).toBe(14)
-    expect(O.map(report.totals.share, (share) => Num.round(share, 3))).toStrictEqual(O.some(0.163))
+    expect(O.map(report.totals.share, (share) => Num.round(share, 3))).toStrictEqual(O.some(0.161))
     expect(report.totals.causes.jobNotReached).toBe(12)
     expect(report.totals.causes.noCacheResult).toBe(2)
     expect(report.totals.planningMinutes).toBe(1)
     expect(report.totals.cancelledMinutes).toBe(22)
     expect(report.documents.pulls).toBe(1)
-    expect(report.documents.p50).toStrictEqual(O.some(27))
+    expect(report.documents.p50).toStrictEqual(O.some(28))
     const lines = relevanceLines(report)
-    expect(A.some(lines, (line) => Str.includes("16.3% against the 10% line (over the line)")(line))).toBe(true)
+    expect(A.some(lines, (line) => Str.includes("16.1% against the 10% line (over the line)")(line))).toBe(true)
   })
 
   it("reads a percentile by nearest rank", () => {

@@ -52,7 +52,7 @@ import {
 } from "./Relevance.schema.ts"
 
 /**
- * The planning job's name in `ci.yml`: its minutes are never counted.
+ * The planning job's name in `ci.yml`: its minutes are billed and never irrelevant.
  *
  * @category constants
  */
@@ -461,8 +461,9 @@ interface JobPart {
  *
  * **Details**
  *
- * The planning job's minutes are counted apart and nowhere else. A job the plan leaves out is irrelevant whole. A
- * reached job with kept times shares its minutes among its tasks; one whose times were not found counts as reached.
+ * The planning job's minutes are billed, never irrelevant, and shown apart too. A job the plan leaves out is
+ * irrelevant whole. A reached job with kept times shares its minutes among its tasks; one whose times were not found
+ * counts as reached.
  *
  * @category getters
  */
@@ -484,7 +485,7 @@ export const jobPart = (input: {
     ...fields
   })
   return JobVerdict.match(input.verdict, {
-    Planning: () => part({ billed: 0, planning: billed }),
+    Planning: () => part({ planning: billed }),
     Gate: () => part({}),
     Unmapped: () => part({ unmapped: O.some(input.job.name) }),
     NotReached: () => part({ causes: Causes.make({ ...Causes.none, jobNotReached: billed }) }),
@@ -593,7 +594,7 @@ export const pullRelevanceOf = (input: {
 }
 
 /**
- * A pull request's billed minutes over every event, the planning job left out.
+ * A pull request's billed minutes over every event, the planning job's among them.
  *
  * @category getters
  */
@@ -742,7 +743,7 @@ export const relevanceLines = (report: RelevanceReport): ReadonlyArray<string> =
   )
   return [
     `Pull requests merged from ${secondText(report.span.since)} to ${secondText(report.span.until)}: ${groupedCount(report.pulls.length)}`,
-    "Billed minutes: each job's length rounded up to a whole minute, the planning job left out; a task's share of its job's minutes is its share of the time its job's tasks ran.",
+    "Billed minutes: each job's length rounded up to a whole minute, the planning job's among them; a task's share of its job's minutes is its share of the time its job's tasks ran.",
     "Not reached: a job the plan leaves out for the change; inside a reached job, a task no changed path reaches through its own inputs or a task it waits for, which ran (was not replayed). Whole tree: laws listed as reading everything, counted as reached.",
     "",
     ...alignedRows([
@@ -766,7 +767,7 @@ export const relevanceLines = (report: RelevanceReport): ReadonlyArray<string> =
     "Irrelevant minutes by cause",
     ...alignedRows(A.map(causes, ([name, value]) => [name, minutesCell(value)])),
     "",
-    `Billed: ${groupedCount(totals.billedMinutes)} min, ${groupedCount(totals.cancelledMinutes)} of them in cancelled runs; irrelevant: ${minutesCell(totals.irrelevantMinutes)} min, ${percentCell(totals.share)} against the ${irrelevantLine * 100}% line (${againstLine({ value: totals.share, line: irrelevantLine })}). Whole tree: ${minutesCell(totals.wholeTree)} min. Planning job: ${groupedCount(totals.planningMinutes)} min, not counted.`,
+    `Billed: ${groupedCount(totals.billedMinutes)} min, ${groupedCount(totals.cancelledMinutes)} of them in cancelled runs; irrelevant: ${minutesCell(totals.irrelevantMinutes)} min, ${percentCell(totals.share)} against the ${irrelevantLine * 100}% line (${againstLine({ value: totals.share, line: irrelevantLine })}). Whole tree: ${minutesCell(totals.wholeTree)} min. Planning job: ${groupedCount(totals.planningMinutes)} min of the billed, never irrelevant.`,
     `Documents-only changes: ${groupedCount(report.documents.pulls)}; billed minutes from the first push to main at the median ${O.match(report.documents.p50, { onNone: () => "-", onSome: minutesCell })} and p90 ${O.match(report.documents.p90, { onNone: () => "-", onSome: minutesCell })}, against the ${documentsLine}-minute line at the median (${againstLine({ value: report.documents.p50, line: documentsLine })}).`
   ]
 }

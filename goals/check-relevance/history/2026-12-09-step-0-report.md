@@ -148,3 +148,12 @@ Calls to GitHub: 9 made; runs read from the cache: 203; core quota: 4,807 of 5,0
 - Not read: the preview (`deploy.yml`) and the Fallow audit (`fallow.yml`). The census lists `ci.yml` only, and its
   GitHub service is ci-plan's.
 - The before week was not read; it is read once the command is in `main`.
+
+## After Benjamin's answers
+
+Benjamin settled the two open items by dialog on 2026-12-09:
+[a job's minutes are shared equally among the tasks running](../../../explorations/check-selection/decisions/2026-12-09-a-jobs-minutes-are-shared-equally-among-the-tasks-running.md),
+as built, and
+[the planning job is billed and never irrelevant](../../../explorations/check-selection/decisions/2026-12-09-the-planning-job-is-billed-and-never-irrelevant.md).
+The output above was printed before the second: with it, the day's 8 planning minutes join the billed total (12,238
+minutes), and the share stays 46.4%. A cancelled run's minutes count and are shown apart, as the census counts them.
