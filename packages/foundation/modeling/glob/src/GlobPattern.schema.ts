@@ -755,7 +755,7 @@ export class GlobPattern extends S.Class<GlobPattern, { readonly brand: unique s
    * brace alternative, and every segment of that alternative is literal. The
    * path is the compiled alternative, not the source text: escapes are
    * resolved, so `GlobPattern.escape("a*b.ts")` names `a*b.ts`. A brace
-   * pattern such as `src/{a,b}.ts` is not literal even though `hasMagic` is
+   * pattern such as `{a,b}.ts` is not literal even though `hasMagic` is
    * false, because it names two paths.
    *
    * **Example** (Find the one path a literal pattern names)

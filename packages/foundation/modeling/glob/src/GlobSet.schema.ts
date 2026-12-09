@@ -10,7 +10,7 @@
  *
  * GlobSet pins default options internally and takes no options surface of its
  * own, so a set means the same thing everywhere. Braced patterns classify per
- * expanded alternative, so `{tools/cli,packages/*}` contributes a literal and
+ * expanded alternative, so `{fonts/main,images/*}` contributes a literal and
  * a wildcard.
  *
  * @packageDocumentation
