@@ -327,7 +327,7 @@ export class YamlDiagnostic extends S.Opaque<YamlDiagnostic, { readonly brand: u
    * @returns A lookup preserving standalone diagnostic position semantics.
    * @category constructors
    */
-  static positionIndex(text: string): (offset: number) => { line: number; character: number } {
+  static positionIndex(text: string): (offset: number) => { readonly line: number; readonly character: number } {
     return Text.lineCharacterIndex(text, standaloneLineGrammar)
   }
 

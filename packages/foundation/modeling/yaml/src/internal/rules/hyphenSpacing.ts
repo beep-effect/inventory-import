@@ -6,6 +6,8 @@
 
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
+import * as MutableHashSet from "effect/MutableHashSet"
+import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
@@ -80,11 +82,15 @@ const isLayoutToken = (kind: YamlToken["kind"]): boolean =>
   kind === "whitespace" || kind === "newline" || kind === "comment"
 
 type SameLineStructureByTokenIndex = {
-  readonly compactEntries: Array<boolean>
-  readonly explicitScalarParents: Array<boolean>
+  readonly compactEntries: MutableHashSet.MutableHashSet<number>
+  readonly explicitScalarParents: MutableHashSet.MutableHashSet<number>
 }
 
-type ForwardScanResetPerLine = { line: number; flowDepth: number; previousContentIndex: number }
+type ForwardScanResetPerLine = {
+  readonly line: MutableRef.MutableRef<number>
+  readonly flowDepth: MutableRef.MutableRef<number>
+  readonly previousContentIndex: MutableRef.MutableRef<number>
+}
 
 const hasExplicitScalarChild: {
   (tokens: ReadonlyArray<YamlToken>, token: YamlToken, previousContentIndex: number): boolean
@@ -105,11 +111,11 @@ const markCompactEntry: {
   4,
   (scan: ForwardScanResetPerLine, structure: SameLineStructureByTokenIndex, token: YamlToken, index: number): void => {
     if (isFlowStart(token.kind)) {
-      scan.flowDepth++
+      MutableRef.increment(scan.flowDepth)
     } else if (isFlowEnd(token.kind)) {
-      scan.flowDepth--
-    } else if (scan.flowDepth === 0 && isBlockIndicator(token.kind)) {
-      structure.compactEntries[index] = true
+      MutableRef.decrement(scan.flowDepth)
+    } else if (MutableRef.get(scan.flowDepth) === 0 && isBlockIndicator(token.kind)) {
+      MutableHashSet.add(structure.compactEntries, index)
     }
   }
 )
@@ -135,35 +141,39 @@ const stepForward: {
     index: number
   ): void => {
     const token = A.getUnsafe(tokens, index)
-    if (token.line !== scan.line) {
-      scan.line = token.line
-      scan.flowDepth = 0
-      scan.previousContentIndex = -1
+    if (token.line !== MutableRef.get(scan.line)) {
+      MutableRef.set(scan.line, token.line)
+      MutableRef.set(scan.flowDepth, 0)
+      MutableRef.set(scan.previousContentIndex, -1)
     }
     if (isTransparentToken(token.kind)) return
-    if (hasExplicitScalarChild(tokens, token, scan.previousContentIndex))
-      structure.explicitScalarParents[scan.previousContentIndex] = true
+    if (hasExplicitScalarChild(tokens, token, MutableRef.get(scan.previousContentIndex)))
+      MutableHashSet.add(structure.explicitScalarParents, MutableRef.get(scan.previousContentIndex))
     markCompactEntry(scan, structure, token, index)
-    scan.previousContentIndex = index
+    MutableRef.set(scan.previousContentIndex, index)
   }
 )
 
 const indexSameLineStructureByTokenIndex = (tokens: ReadonlyArray<YamlToken>): SameLineStructureByTokenIndex => {
   const structure: SameLineStructureByTokenIndex = {
-    compactEntries: A.makeBy(tokens.length, () => false),
-    explicitScalarParents: A.makeBy(tokens.length, () => false)
+    compactEntries: MutableHashSet.empty(),
+    explicitScalarParents: MutableHashSet.empty()
   }
-  const scan: ForwardScanResetPerLine = { line: -1, flowDepth: 0, previousContentIndex: -1 }
+  const scan: ForwardScanResetPerLine = {
+    line: MutableRef.make(-1),
+    flowDepth: MutableRef.make(0),
+    previousContentIndex: MutableRef.make(-1)
+  }
   for (let index = 0; index < tokens.length; index++) stepForward(tokens, scan, structure, index)
   return structure
 }
 
 type BackwardSuffixSummary = {
-  line: number
-  nextContentCharacter: number
-  nextLineCharacter: number
-  compact: boolean
-  movesScalarParent: boolean
+  readonly line: MutableRef.MutableRef<number>
+  readonly nextContentCharacter: MutableRef.MutableRef<number>
+  readonly nextLineCharacter: MutableRef.MutableRef<number>
+  readonly compact: MutableRef.MutableRef<boolean>
+  readonly movesScalarParent: MutableRef.MutableRef<boolean>
 }
 
 const stepBackward: {
@@ -172,17 +182,21 @@ const stepBackward: {
 } = dual(
   4,
   (scan: BackwardSuffixSummary, structure: SameLineStructureByTokenIndex, token: YamlToken, index: number): boolean => {
-    if (token.line !== scan.line) {
-      scan.line = token.line
-      scan.nextLineCharacter = scan.nextContentCharacter
-      scan.compact = false
-      scan.movesScalarParent = false
+    if (token.line !== MutableRef.get(scan.line)) {
+      MutableRef.set(scan.line, token.line)
+      MutableRef.set(scan.nextLineCharacter, MutableRef.get(scan.nextContentCharacter))
+      MutableRef.set(scan.compact, false)
+      MutableRef.set(scan.movesScalarParent, false)
     }
     const hyphenWouldRelocateCollection =
-      scan.movesScalarParent || (scan.compact && scan.nextLineCharacter > token.character)
-    scan.compact = scan.compact || A.getUnsafe(structure.compactEntries, index)
-    scan.movesScalarParent = scan.movesScalarParent || A.getUnsafe(structure.explicitScalarParents, index)
-    if (!isLayoutToken(token.kind)) scan.nextContentCharacter = token.character
+      MutableRef.get(scan.movesScalarParent) ||
+      (MutableRef.get(scan.compact) && MutableRef.get(scan.nextLineCharacter) > token.character)
+    MutableRef.set(scan.compact, MutableRef.get(scan.compact) || MutableHashSet.has(structure.compactEntries, index))
+    MutableRef.set(
+      scan.movesScalarParent,
+      MutableRef.get(scan.movesScalarParent) || MutableHashSet.has(structure.explicitScalarParents, index)
+    )
+    if (!isLayoutToken(token.kind)) MutableRef.set(scan.nextContentCharacter, token.character)
     return hyphenWouldRelocateCollection
   }
 )
@@ -193,11 +207,11 @@ const relocationSuffixSummary: {
 } = dual(2, (tokens: ReadonlyArray<YamlToken>, structure: SameLineStructureByTokenIndex): ReadonlyArray<boolean> => {
   const relocatesCollections = A.makeBy(tokens.length, () => false)
   const scan: BackwardSuffixSummary = {
-    line: -1,
-    nextContentCharacter: -1,
-    nextLineCharacter: -1,
-    compact: false,
-    movesScalarParent: false
+    line: MutableRef.make(-1),
+    nextContentCharacter: MutableRef.make(-1),
+    nextLineCharacter: MutableRef.make(-1),
+    compact: MutableRef.make(false),
+    movesScalarParent: MutableRef.make(false)
   }
   for (let index = tokens.length - 1; index >= 0; index--) {
     relocatesCollections[index] = stepBackward(scan, structure, A.getUnsafe(tokens, index), index)

@@ -41,9 +41,11 @@ function shapeOf(node: unknown): unknown {
 
 describe("explicit keys holding a compact collection", () => {
   const entry: {
-    (value: unknown): (key: unknown) => { map: unknown[][] }
-    (key: unknown, value: unknown): { map: unknown[][] }
-  } = dual(2, (key: unknown, value: unknown): { map: unknown[][] } => ({ map: [[key, value]] }))
+    (value: unknown): (key: unknown) => { readonly map: ReadonlyArray<ReadonlyArray<unknown>> }
+    (key: unknown, value: unknown): { readonly map: ReadonlyArray<ReadonlyArray<unknown>> }
+  } = dual(2, (key: unknown, value: unknown): { readonly map: ReadonlyArray<ReadonlyArray<unknown>> } => ({
+    map: [[key, value]]
+  }))
   const kv = entry("k", "v")
   const cases: ReadonlyArray<readonly [name: string, input: string, expected: unknown]> = [
     ["a compact mapping key in a sequence item", "- ? k: v\n", [entry(kv, null)]],

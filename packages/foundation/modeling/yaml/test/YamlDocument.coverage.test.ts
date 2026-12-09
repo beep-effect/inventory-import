@@ -23,7 +23,7 @@ const nestedTooDeep = YamlDocument.make({ contents: tooDeep, errors: [], warning
 describe("document uncovered contracts", () => {
   it.effect(
     "stream fatal diagnostics aggregate from directives and documents",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError | YamlDocument[]> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError | ReadonlyArray<YamlDocument>> {
       const documents = yield* YamlDocument.parseAll("---\na: 1\n---\nb: 2\n")
       assert.deepStrictEqual(
         A.map(documents, (doc) => doc.toValue()),

@@ -265,7 +265,7 @@ export const stringifyErrorDiagnostic = (error: StringifyError): YamlDiagnostic 
       })
   })
 
-type Rendered = Result.Result<string[], StringifyError>
+type Rendered = Result.Result<ReadonlyArray<string>, StringifyError>
 
 // decision: explicit-key-spill
 const IMPLICIT_KEY_MAX_LENGTH = 1024
@@ -2056,7 +2056,6 @@ const needsExplicitNull: {
 })
 
 type MapValueEmit = {
-  readonly lines: string[]
   readonly head: string
   readonly pair: YamlPair
   readonly valNode: YamlNode
@@ -2098,7 +2097,6 @@ const pushBlockMapValue: {
     const valCtx: StringifyContext = { ...ctx, parentPosition: "block-map-value" }
     return Result.map(stringifyNodeLines(valNode, valCtx, depth + 1), (valLines) => {
       const v: MapValueEmit = {
-        lines,
         head,
         pair,
         valNode,
@@ -2108,123 +2106,121 @@ const pushBlockMapValue: {
         pad
       }
       if (isYamlSeq(valNode) && isBlockCollectionNode(valNode, ctx)) {
-        pushBlockSeqMapValue(v, valNode)
+        pushBlockSeqMapValue(lines, v, valNode)
         return
       }
       if (isYamlMap(valNode) && isBlockCollectionNode(valNode, ctx)) {
-        pushNestedBlockMapValue(v, valNode)
+        pushNestedBlockMapValue(lines, v, valNode)
         return
       }
       if (v.valLines.length === 1) {
-        pushSingleLineMapValue(v, A.getUnsafe(v.valLines, 0))
+        pushSingleLineMapValue(lines, v, A.getUnsafe(v.valLines, 0))
         return
       }
-      pushMultiLineMapValue(v)
+      pushMultiLineMapValue(lines, v)
     })
   }
 )
 
 const pushCollectionValueHead: {
-  (v: MapValueEmit, valNode: YamlMap | YamlSeq): number
-  (valNode: YamlMap | YamlSeq): (v: MapValueEmit) => number
-} = dual(2, (v: MapValueEmit, valNode: YamlMap | YamlSeq): number => {
+  (lines: Array<string>, v: MapValueEmit, valNode: YamlMap | YamlSeq): number
+  (v: MapValueEmit, valNode: YamlMap | YamlSeq): (lines: Array<string>) => number
+} = dual(3, (lines: Array<string>, v: MapValueEmit, valNode: YamlMap | YamlSeq): number => {
   const meta = buildMetadataPrefix(valNode.tag, valNode.anchor)
   const hasMeta = isNonEmptyText(meta)
-  v.lines.push(hasMeta ? `${v.head} ${meta}` : v.head)
-  appendTrailingComment(v.lines, v.ctx, v.lines.length - 1, entryTrailing(v.pair, v.ctx))
+  lines.push(hasMeta ? `${v.head} ${meta}` : v.head)
+  appendTrailingComment(lines, v.ctx, lines.length - 1, entryTrailing(v.pair, v.ctx))
   const leadingValueLinesConsumedByMetadata = hasMeta ? 1 : 0
   return leadingValueLinesConsumedByMetadata
 })
 
 const pushBlockSeqMapValue: {
-  (v: MapValueEmit, valNode: YamlSeq): void
-  (valNode: YamlSeq): (v: MapValueEmit) => void
-} = dual(2, (v: MapValueEmit, valNode: YamlSeq): void => {
-  const startIdx = pushCollectionValueHead(v, valNode)
+  (lines: Array<string>, v: MapValueEmit, valNode: YamlSeq): void
+  (v: MapValueEmit, valNode: YamlSeq): (lines: Array<string>) => void
+} = dual(3, (lines: Array<string>, v: MapValueEmit, valNode: YamlSeq): void => {
+  const startIdx = pushCollectionValueHead(lines, v, valNode)
   const compactUnlessIndentSequencesItemPad = v.ctx.indentSequences ? v.pad : ""
   if (P.isNotUndefined(v.valLeading)) {
-    for (const cl of commentBlockLines(v.valLeading)) v.lines.push(`${compactUnlessIndentSequencesItemPad}${cl}`)
+    for (const cl of commentBlockLines(v.valLeading)) lines.push(`${compactUnlessIndentSequencesItemPad}${cl}`)
   }
-  pushPadded(v.lines, A.drop(v.valLines, startIdx), compactUnlessIndentSequencesItemPad)
+  pushPadded(lines, A.drop(v.valLines, startIdx), compactUnlessIndentSequencesItemPad)
 })
 
 const pushNestedBlockMapValue: {
-  (v: MapValueEmit, valNode: YamlMap): void
-  (valNode: YamlMap): (v: MapValueEmit) => void
-} = dual(2, (v: MapValueEmit, valNode: YamlMap): void => {
-  const startIdx = pushCollectionValueHead(v, valNode)
-  pushLeadingCommentsPaddingEveryLine(v.lines, v.valLeading, v.pad)
-  pushPadded(v.lines, A.drop(v.valLines, startIdx), v.pad)
+  (lines: Array<string>, v: MapValueEmit, valNode: YamlMap): void
+  (v: MapValueEmit, valNode: YamlMap): (lines: Array<string>) => void
+} = dual(3, (lines: Array<string>, v: MapValueEmit, valNode: YamlMap): void => {
+  const startIdx = pushCollectionValueHead(lines, v, valNode)
+  pushLeadingCommentsPaddingEveryLine(lines, v.valLeading, v.pad)
+  pushPadded(lines, A.drop(v.valLines, startIdx), v.pad)
 })
 
 // decision: comments-on-nodes
 const pushSingleLineMapValue: {
-  (v: MapValueEmit, only: string): void
-  (only: string): (v: MapValueEmit) => void
-} = dual(2, (v: MapValueEmit, only: string): void => {
+  (lines: Array<string>, v: MapValueEmit, only: string): void
+  (v: MapValueEmit, only: string): (lines: Array<string>) => void
+} = dual(3, (lines: Array<string>, v: MapValueEmit, only: string): void => {
   const keyOwnComment = v.ctx.forceDefaultStyles ? undefined : v.pair.key.comment
   if (P.isUndefined(v.valLeading) && P.isUndefined(keyOwnComment)) {
-    v.lines.push(Str.isEmpty(only) ? v.head : `${v.head} ${only}`)
-    appendTrailingComment(v.lines, v.ctx, v.lines.length - 1, entryTrailing(v.pair, v.ctx))
+    lines.push(Str.isEmpty(only) ? v.head : `${v.head} ${only}`)
+    appendTrailingComment(lines, v.ctx, lines.length - 1, entryTrailing(v.pair, v.ctx))
     return
   }
-  v.lines.push(v.head)
-  appendTrailingComment(v.lines, v.ctx, v.lines.length - 1, keyOwnComment)
-  pushLeadingCommentsPaddingEveryLine(v.lines, v.valLeading, v.pad)
-  v.lines.push(Str.isEmpty(only) ? "" : `${v.pad}${only}`)
-  appendTrailingComment(v.lines, v.ctx, v.lines.length - 1, v.valNode.comment)
+  lines.push(v.head)
+  appendTrailingComment(lines, v.ctx, lines.length - 1, keyOwnComment)
+  pushLeadingCommentsPaddingEveryLine(lines, v.valLeading, v.pad)
+  lines.push(Str.isEmpty(only) ? "" : `${v.pad}${only}`)
+  appendTrailingComment(lines, v.ctx, lines.length - 1, v.valNode.comment)
 })
 
-function pushMultiLineMapValue(v: MapValueEmit): void {
+const pushMultiLineMapValue: {
+  (lines: Array<string>, v: MapValueEmit): void
+  (v: MapValueEmit): (lines: Array<string>) => void
+} = dual(2, (lines: Array<string>, v: MapValueEmit): void => {
   const first = A.getUnsafe(v.valLines, 0)
   const { isBlockScalarHeader, isInlineQuoted } = inlineScalarShape(first, v.valNode)
   if (isBlockScalarHeader || isInlineQuoted) {
-    pushInlineScalarMapValue(v, first, isBlockScalarHeader)
+    pushInlineScalarMapValue(lines, v, first, isBlockScalarHeader)
     return
   }
-  v.lines.push(v.head)
-  appendTrailingComment(v.lines, v.ctx, v.lines.length - 1, entryTrailing(v.pair, v.ctx))
-  pushLeadingCommentsPaddingEveryLine(v.lines, v.valLeading, v.pad)
-  pushPadded(v.lines, v.valLines, v.pad)
-}
+  lines.push(v.head)
+  appendTrailingComment(lines, v.ctx, lines.length - 1, entryTrailing(v.pair, v.ctx))
+  pushLeadingCommentsPaddingEveryLine(lines, v.valLeading, v.pad)
+  pushPadded(lines, v.valLines, v.pad)
+})
 
 const pushInlineScalarMapValue: {
-  (v: MapValueEmit, first: string, isBlockScalarHeader: boolean): void
-  (first: string, isBlockScalarHeader: boolean): (v: MapValueEmit) => void
-} = dual(3, (v: MapValueEmit, first: string, isBlockScalarHeader: boolean): void => {
+  (lines: Array<string>, v: MapValueEmit, first: string, isBlockScalarHeader: boolean): void
+  (v: MapValueEmit, first: string, isBlockScalarHeader: boolean): (lines: Array<string>) => void
+} = dual(4, (lines: Array<string>, v: MapValueEmit, first: string, isBlockScalarHeader: boolean): void => {
   if (P.isNotUndefined(v.valLeading)) {
-    v.lines.push(v.head)
-    pushPadded(v.lines, commentBlockLines(v.valLeading), v.pad)
-    pushSpilledScalarValue(v, first, entryTrailing(v.pair, v.ctx))
+    lines.push(v.head)
+    pushPadded(lines, commentBlockLines(v.valLeading), v.pad)
+    pushSpilledScalarValue(lines, v, first, entryTrailing(v.pair, v.ctx))
     return
   }
   const keyComment = v.ctx.forceDefaultStyles ? undefined : v.pair.key.comment
   const scalarComment = isBlockScalarHeader && isYamlScalar(v.valNode) ? v.valNode.comment : undefined
   if (P.isNotUndefined(keyComment) && P.isNotUndefined(scalarComment)) {
-    v.lines.push(v.head)
-    appendTrailingComment(v.lines, v.ctx, v.lines.length - 1, keyComment)
-    pushSpilledScalarValue(v, first, scalarComment)
+    lines.push(v.head)
+    appendTrailingComment(lines, v.ctx, lines.length - 1, keyComment)
+    pushSpilledScalarValue(lines, v, first, scalarComment)
     return
   }
-  const headerIdx = v.lines.length
-  v.lines.push(`${v.head} ${first}`)
-  pushAll(v.lines, A.drop(v.valLines, 1))
-  appendTrailingComment(
-    v.lines,
-    v.ctx,
-    isBlockScalarHeader ? headerIdx : v.lines.length - 1,
-    entryTrailing(v.pair, v.ctx)
-  )
+  const headerIdx = lines.length
+  lines.push(`${v.head} ${first}`)
+  pushAll(lines, A.drop(v.valLines, 1))
+  appendTrailingComment(lines, v.ctx, isBlockScalarHeader ? headerIdx : lines.length - 1, entryTrailing(v.pair, v.ctx))
 })
 
 const pushSpilledScalarValue: {
-  (v: MapValueEmit, first: string, comment: string | undefined): void
-  (first: string, comment: string | undefined): (v: MapValueEmit) => void
-} = dual(3, (v: MapValueEmit, first: string, comment: string | undefined): void => {
-  const spilledIdx = v.lines.length
-  v.lines.push(`${v.pad}${first}`)
-  pushAll(v.lines, A.drop(v.valLines, 1))
-  appendTrailingComment(v.lines, v.ctx, spilledIdx, comment)
+  (lines: Array<string>, v: MapValueEmit, first: string, comment: string | undefined): void
+  (v: MapValueEmit, first: string, comment: string | undefined): (lines: Array<string>) => void
+} = dual(4, (lines: Array<string>, v: MapValueEmit, first: string, comment: string | undefined): void => {
+  const spilledIdx = lines.length
+  lines.push(`${v.pad}${first}`)
+  pushAll(lines, A.drop(v.valLines, 1))
+  appendTrailingComment(lines, v.ctx, spilledIdx, comment)
 })
 
 const buildMetadataPrefix: {

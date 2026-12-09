@@ -33,9 +33,9 @@ const rootMap = (doc: YamlDocument): YamlMap => {
 }
 
 const pairComments: {
-  (index: number): (doc: YamlDocument) => { key: Comments; value: Comments }
-  (doc: YamlDocument, index: number): { key: Comments; value: Comments }
-} = dual(2, (doc: YamlDocument, index: number): { key: Comments; value: Comments } => {
+  (index: number): (doc: YamlDocument) => { readonly key: Comments; readonly value: Comments }
+  (doc: YamlDocument, index: number): { readonly key: Comments; readonly value: Comments }
+} = dual(2, (doc: YamlDocument, index: number): { readonly key: Comments; readonly value: Comments } => {
   const pair = rootMap(doc).items[index]
   assert.isDefined(pair)
   return { key: commentsOf(pair.key), value: commentsOf(pair.value) }

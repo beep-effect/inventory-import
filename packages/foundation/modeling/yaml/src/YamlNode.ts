@@ -16,6 +16,7 @@
 import * as A from "effect/Array"
 import { dual, identity } from "effect/Function"
 import * as MutableHashMap from "effect/MutableHashMap"
+import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
@@ -404,6 +405,7 @@ export class YamlScalar extends YamlNodeBase.extend<YamlScalar, {}, { readonly b
  * ```ts
  * import { YamlAlias, YamlScalar, YamlNode } from "@beep/yaml/YamlNode"
  * import * as MutableHashMap from "effect/MutableHashMap"
+import * as MutableRef from "effect/MutableRef"
  *
  * const anchors = MutableHashMap.empty<string, YamlNode>()
  * MutableHashMap.set(anchors, "greeting", YamlScalar.make({ value: "hello", style: "plain", offset: 0, length: 5 }))
@@ -464,7 +466,9 @@ export class YamlAlias extends YamlNodeBase.extend<YamlAlias, {}, { readonly bra
    * @internal
    * @category decoding
    */
-  #extractionBinding?: { readonly scope: ExpansionBudget; readonly target: O.Option<YamlNode> }
+  readonly #extractionBinding = MutableRef.make<
+    O.Option<{ readonly scope: ExpansionBudget; readonly target: O.Option<YamlNode> }>
+  >(O.none())
 
   /**
    * Resolve once within an extraction, retaining the source-order target.
@@ -486,13 +490,18 @@ export class YamlAlias extends YamlNodeBase.extend<YamlAlias, {}, { readonly bra
     readonly anchors: MutableHashMap.MutableHashMap<string, YamlNode> | undefined
     readonly budget: ExpansionBudget
   }): O.Option<YamlNode> {
-    if (this.#extractionBinding?.scope !== scope) {
-      this.#extractionBinding = {
-        scope,
-        target: P.isUndefined(anchors) ? O.none() : MutableHashMap.get(anchors, this.name)
-      }
-    }
-    return this.#extractionBinding.target
+    return this.#extractionBinding.pipe(
+      MutableRef.get,
+      O.filter((bound) => bound.scope === scope),
+      O.match({
+        onSome: (bound) => bound.target,
+        onNone: () => {
+          const target = P.isUndefined(anchors) ? O.none<YamlNode>() : MutableHashMap.get(anchors, this.name)
+          MutableRef.set(this.#extractionBinding, O.some({ scope, target }))
+          return target
+        }
+      })
+    )
   }
 }
 
@@ -1107,6 +1116,7 @@ function defaultBudget(): ExpansionBudget {
  * ```ts
  * import { nodeToJsValue, YamlScalar, YamlNode } from "@beep/yaml/YamlNode"
  * import * as MutableHashMap from "effect/MutableHashMap"
+import * as MutableRef from "effect/MutableRef"
  *
  * const anchors = MutableHashMap.empty<string, YamlNode>()
  * const scalar = YamlScalar.make({ value: "hello", style: "plain", offset: 0, length: 5 })
@@ -1131,6 +1141,7 @@ export const nodeToJsValue: {
  *
  * ```ts
  * import * as MutableHashMap from "effect/MutableHashMap"
+import * as MutableRef from "effect/MutableRef"
  * import * as Result from "effect/Result"
  * import { nodeToJsValueResult, YamlNode, YamlScalar } from "@beep/yaml/YamlNode"
  *

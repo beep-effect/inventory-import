@@ -225,7 +225,7 @@ describe("YamlFormat.modify under %YAML 1.1", () => {
 
   it.effect(
     "refuses any other declared version with UnsupportedYamlVersion",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlEdit[]> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ReadonlyArray<YamlEdit>> {
       const error = yield* Effect.flip(YamlFormat.modify("%YAML 1.3\n---\na: 1\n", ["b"], "on"))
       strictEqual(error.diagnostics[0]?.code, "UnsupportedYamlVersion")
     })

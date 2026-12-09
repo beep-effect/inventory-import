@@ -216,14 +216,14 @@ export class YamlDocument extends S.Class<YamlDocument, { readonly brand: unique
    * @category parsing
    */
   static readonly parseAll: {
-    (options?: YamlParseOptions): (text: string) => Effect.Effect<Array<YamlDocument>, YamlParseError>
-    (text: string, options?: YamlParseOptions): Effect.Effect<Array<YamlDocument>, YamlParseError>
+    (options?: YamlParseOptions): (text: string) => Effect.Effect<ReadonlyArray<YamlDocument>, YamlParseError>
+    (text: string, options?: YamlParseOptions): Effect.Effect<ReadonlyArray<YamlDocument>, YamlParseError>
   } = dual(
     (args) => P.isString(args[0]),
     Effect.fn("YamlDocument.parseAll")(function* (
       text: string,
       options?: YamlParseOptions
-    ): Effect.fn.Return<YamlDocument[], YamlParseError> {
+    ): Effect.fn.Return<ReadonlyArray<YamlDocument>, YamlParseError> {
       const index = YamlDiagnostic.positionIndex(text)
       const { documents, streamErrors } = composeAllDocuments(text, ParseOptionsInput.fromOptions(options))
       const fatal = [

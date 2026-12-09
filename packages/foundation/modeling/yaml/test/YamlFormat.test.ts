@@ -225,7 +225,7 @@ describe("YamlFormat", () => {
 
     it.effect(
       "modify stays single-document: fails typed with MultiDocumentStream, never a guess",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlEdit[]> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, ReadonlyArray<YamlEdit>> {
         const error = yield* Effect.flip(YamlFormat.modify("a: 1\n---\nb: 2\n", ["a"], 2))
         assert.instanceOf(error, YamlModificationError)
         assert.strictEqual(
@@ -332,7 +332,7 @@ describe("YamlFormat", () => {
 
     it.effect(
       "modify fails typed with DirectiveCarryingDocument when the --- line carries content",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlEdit[]> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, ReadonlyArray<YamlEdit>> {
         const error = yield* Effect.flip(YamlFormat.modify("%YAML 1.2\n--- !!map\na: 1\n", ["b"], 2))
         assert.instanceOf(error, YamlModificationError)
         assert.strictEqual(error.diagnostics[0]?.code, "DirectiveCarryingDocument")
@@ -342,7 +342,7 @@ describe("YamlFormat", () => {
 
     it.effect(
       "modify reads a long CRLF prologue in linear time, refused or kept",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlModificationError | YamlEdit[]> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlModificationError | ReadonlyArray<YamlEdit>> {
         const prologue = `%YAML 1.2\r\n${Str.repeat(40)("# note\r\n\r\n  \r\n")}`
         const error = yield* Effect.flip(YamlFormat.modify(`${prologue}--- !!map\r\na: 1\r\n`, ["b"], 2))
         assert.strictEqual(
@@ -872,8 +872,11 @@ describe("YamlFormat", () => {
     it.effect(
       "catches an indirect object-array replacement cycle by reference",
       Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-        const cyclic: { children: Array<unknown> } = { children: [] }
-        cyclic.children.push(cyclic)
+        const cyclic: { readonly children: ReadonlyArray<unknown> } = {
+          get children(): ReadonlyArray<unknown> {
+            return [cyclic]
+          }
+        }
         const code = yield* YamlFormat.modify("old: 1\n", [], cyclic).pipe(
           Effect.catchTag("YamlModificationError", (error) => Effect.succeed(error.diagnostics[0]?.code))
         )
@@ -883,9 +886,13 @@ describe("YamlFormat", () => {
 
     it.effect(
       "fails typed on a circular replacement value rather than hanging",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlEdit[]> {
-        const cyclic: { a: number; self?: unknown } = { a: 1 }
-        cyclic.self = cyclic
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, ReadonlyArray<YamlEdit>> {
+        const cyclic: { readonly a: number; readonly self: unknown } = {
+          a: 1,
+          get self(): unknown {
+            return cyclic
+          }
+        }
         const error = yield* Effect.flip(YamlFormat.modify("a: 1\n", ["m"], cyclic))
         assert.instanceOf(error, YamlModificationError)
         assert.strictEqual(error.diagnostics[0]?.code, "CircularReference")
@@ -894,7 +901,7 @@ describe("YamlFormat", () => {
 
     it.effect(
       "fails typed on a replacement value nested past the depth cap",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlEdit[]> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, ReadonlyArray<YamlEdit>> {
         let deep: unknown = "leaf"
         for (let i = 0; i < 300; i++) deep = { n: deep }
         const error = yield* Effect.flip(YamlFormat.modify("a: 1\n", ["m"], deep))
@@ -905,7 +912,10 @@ describe("YamlFormat", () => {
 
     it.effect(
       "fails typed when document and replacement exceed the depth cap together",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError | YamlModificationError | YamlEdit[]> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        YamlParseError | YamlModificationError | ReadonlyArray<YamlEdit>
+      > {
         const text = `${Str.repeat(160)("[")}0${Str.repeat(160)("]")}\n`
         const path: number[] = []
         let replacement: unknown = "x"
@@ -962,7 +972,7 @@ describe("YamlFormat", () => {
   describe("modify — failure carries diagnostics, never a reason string", () => {
     it.effect(
       "fails on malformed source with a fatal-diagnostic aggregate",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlEdit[]> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, ReadonlyArray<YamlEdit>> {
         const error = yield* Effect.flip(YamlFormat.modify("a: *undefined_alias\n", ["a"], 1))
         assert.instanceOf(error, YamlModificationError)
         assert.strictEqual(error._tag, "YamlModificationError")
@@ -973,7 +983,7 @@ describe("YamlFormat", () => {
 
     it.effect(
       "fails navigating a missing intermediate key",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlEdit[]> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, ReadonlyArray<YamlEdit>> {
         const error = yield* Effect.flip(YamlFormat.modify("a: 1\n", ["missing", "deep"], 2))
         assert.instanceOf(error, YamlModificationError)
         assert.isAbove(error.diagnostics.length, 0)
@@ -983,7 +993,7 @@ describe("YamlFormat", () => {
 
     it.effect(
       "fails navigating through a scalar",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlEdit[]> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, ReadonlyArray<YamlEdit>> {
         const error = yield* Effect.flip(YamlFormat.modify("a: 1\n", ["a", "deep"], 2))
         assert.instanceOf(error, YamlModificationError)
         assert.strictEqual(error.diagnostics[0]?.code, "NotNavigable")
@@ -992,7 +1002,7 @@ describe("YamlFormat", () => {
 
     it.effect(
       "fails with an out-of-bounds negative sequence index",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlEdit[]> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, ReadonlyArray<YamlEdit>> {
         const error = yield* Effect.flip(YamlFormat.modify("xs:\n  - 1\n", ["xs", -1], 2))
         assert.instanceOf(error, YamlModificationError)
         assert.strictEqual(error.diagnostics[0]?.code, "InvalidIndex")
@@ -1001,7 +1011,7 @@ describe("YamlFormat", () => {
 
     it.effect(
       "fails navigating deeper past the end of a sequence",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlEdit[]> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, ReadonlyArray<YamlEdit>> {
         const error = yield* Effect.flip(YamlFormat.modify("xs:\n  - 1\n", ["xs", 5, "k"], 2))
         assert.instanceOf(error, YamlModificationError)
         assert.strictEqual(error.diagnostics[0]?.code, "InvalidIndex")
@@ -1021,7 +1031,7 @@ describe("YamlFormat", () => {
       ] as const) {
         it.effect(
           `echoes ${spelling} as a tagged index and catches ${code}`,
-          Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlEdit[]> {
+          Effect.fnUntraced(function* (): Effect.fn.Return<void, ReadonlyArray<YamlEdit>> {
             const path = ["xs", index, "k"]
             const operation = YamlFormat.modify(source, path, 2)
             const error = yield* Effect.flip(operation)
@@ -1054,7 +1064,7 @@ describe("YamlFormat", () => {
 
     it.effect(
       "fails navigating an empty document",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlEdit[]> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, ReadonlyArray<YamlEdit>> {
         const error = yield* Effect.flip(YamlFormat.modify("", ["a"], 1))
         assert.instanceOf(error, YamlModificationError)
         assert.strictEqual(error.diagnostics[0]?.code, "EmptyDocument")

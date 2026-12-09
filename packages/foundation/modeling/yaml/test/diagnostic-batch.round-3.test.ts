@@ -50,11 +50,11 @@ describe("indexed diagnostic batches", () => {
 
   it.effect(
     "shares one index across each parser, document stream, visitor and modification operation",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError | YamlEdit[]> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError | ReadonlyArray<YamlEdit>> {
       const text = Str.repeat(128)("a: 1\n")
       yield* Effect.acquireUseRelease(
         Effect.sync(() => vi.spyOn(YamlDiagnostic, "positionIndex")),
-        Effect.fnUntraced(function* (indexes): Effect.fn.Return<void, YamlParseError | YamlEdit[]> {
+        Effect.fnUntraced(function* (indexes): Effect.fn.Return<void, YamlParseError | ReadonlyArray<YamlEdit>> {
           const error = yield* Effect.matchEffect(Yaml.parse(text), {
             onFailure: Effect.succeed,
             onSuccess: Effect.die

@@ -430,7 +430,7 @@ describe("YamlFormat.modify region-confined scalar replacement (#659)", () => {
 
   it.effect(
     "keeps typed navigation errors unchanged",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlEdit[]> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ReadonlyArray<YamlEdit>> {
       const text = "a: 1\n"
       const error = yield* Effect.flip(YamlFormat.modify(text, ["missing", "deeper"], "v"))
       assert.ok(YamlModificationError.is(error))

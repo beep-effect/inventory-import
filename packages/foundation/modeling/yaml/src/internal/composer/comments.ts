@@ -637,18 +637,26 @@ const mergedCommentFields: {
   (
     existing: CommentFieldsView,
     incoming: CommentFields
-  ): { commentBefore: O.Option<string>; comment: O.Option<string>; spaceBefore: O.Option<boolean> }
+  ): {
+    readonly commentBefore: O.Option<string>
+    readonly comment: O.Option<string>
+    readonly spaceBefore: O.Option<boolean>
+  }
   (incoming: CommentFields): (existing: CommentFieldsView) => {
-    commentBefore: O.Option<string>
-    comment: O.Option<string>
-    spaceBefore: O.Option<boolean>
+    readonly commentBefore: O.Option<string>
+    readonly comment: O.Option<string>
+    readonly spaceBefore: O.Option<boolean>
   }
 } = dual(
   2,
   (
     existing: CommentFieldsView,
     incoming: CommentFields
-  ): { commentBefore: O.Option<string>; comment: O.Option<string>; spaceBefore: O.Option<boolean> } => {
+  ): {
+    readonly commentBefore: O.Option<string>
+    readonly comment: O.Option<string>
+    readonly spaceBefore: O.Option<boolean>
+  } => {
     const commentBefore = P.isNotUndefined(incoming.commentBefore)
       ? P.isNotUndefined(existing.commentBefore)
         ? `${existing.commentBefore}\n${incoming.commentBefore}`

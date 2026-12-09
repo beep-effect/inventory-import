@@ -7,6 +7,7 @@
 
 import * as A from "effect/Array"
 import { dual, identity } from "effect/Function"
+import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
@@ -46,32 +47,32 @@ const caseFilesWithoutSymlinkIndexes: Record<string, string> = R.fromEntries(
 /** A single yaml-test-suite test case. */
 export interface TestCase {
   /** Expected parse event stream from `test.event`, when the case has one. */
-  events: O.Option<string>
+  readonly events: O.Option<string>
   /** 4-character test ID (e.g., "229Q"). */
-  id: string
+  readonly id: string
   /** True if the `error` file is present (YAML should be rejected). */
-  isError: boolean
+  readonly isError: boolean
   /** True if `in.json` contains multiple top-level JSON values (multi-document stream). */
-  isMultiDocument: boolean
+  readonly isMultiDocument: boolean
   /** Parsed expected JSON output, when `in.json` exists. */
-  json: O.Option<unknown>
+  readonly json: O.Option<unknown>
   /** Human-readable test name from the `===` file. */
-  name: string
+  readonly name: string
   /** Expected re-serialized YAML, when `out.yaml` exists. */
-  outYaml: O.Option<string>
+  readonly outYaml: O.Option<string>
   /** Raw YAML input from `in.yaml`. */
-  yaml: string
+  readonly yaml: string
 }
 
 interface ParsedJson {
-  isMultiDocument: boolean
-  value: unknown
+  readonly isMultiDocument: boolean
+  readonly value: unknown
 }
 
 interface CompositeScan {
-  depth: number
-  inString: boolean
-  isEscaped: boolean
+  readonly depth: MutableRef.MutableRef<number>
+  readonly inString: MutableRef.MutableRef<boolean>
+  readonly isEscaped: MutableRef.MutableRef<boolean>
 }
 
 const isWhitespace: {
@@ -92,9 +93,9 @@ const stepInString: {
   (state: CompositeScan, c: string | undefined): void
   (c: string | undefined): (state: CompositeScan) => void
 } = dual(2, (state: CompositeScan, c: string | undefined): void => {
-  if (state.isEscaped) state.isEscaped = false
-  else if (c === "\\") state.isEscaped = true
-  else if (c === '"') state.inString = false
+  if (MutableRef.get(state.isEscaped)) MutableRef.set(state.isEscaped, false)
+  else if (c === "\\") MutableRef.set(state.isEscaped, true)
+  else if (c === '"') MutableRef.set(state.inString, false)
 })
 
 const stepOutsideString: {
@@ -102,26 +103,30 @@ const stepOutsideString: {
   (c: string | undefined): (state: CompositeScan) => boolean
 } = dual(2, (state: CompositeScan, c: string | undefined): boolean => {
   if (c === '"') {
-    state.inString = true
+    MutableRef.set(state.inString, true)
     return false
   }
   if (c === "{" || c === "[") {
-    state.depth++
+    MutableRef.increment(state.depth)
     return false
   }
   if (c !== "}" && c !== "]") return false
-  state.depth--
-  return state.depth === 0
+  MutableRef.decrement(state.depth)
+  return MutableRef.get(state.depth) === 0
 })
 
 const compositeEnd: {
   (src: string, start: number): number
   (start: number): (src: string) => number
 } = dual(2, (src: string, start: number): number => {
-  const state: CompositeScan = { depth: 0, inString: false, isEscaped: false }
+  const state: CompositeScan = {
+    depth: MutableRef.make(0),
+    inString: MutableRef.make(false),
+    isEscaped: MutableRef.make(false)
+  }
   for (let i = start; i < src.length; i++) {
     const c = src[i]
-    if (state.inString) stepInString(state, c)
+    if (MutableRef.get(state.inString)) stepInString(state, c)
     else if (stepOutsideString(state, c)) return i + 1
   }
   return -1

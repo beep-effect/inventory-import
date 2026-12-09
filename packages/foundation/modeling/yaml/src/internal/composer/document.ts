@@ -7,6 +7,7 @@
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as MutableHashMap from "effect/MutableHashMap"
+import * as MutableRef from "effect/MutableRef"
 import * as Num from "effect/Number"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
@@ -253,103 +254,60 @@ const reportFirstControlCharacter: {
   }
 })
 
+/**
+ * One document's walk over its CST children: what it has read so far and where it stands.
+ *
+ * @category models
+ */
+interface DocumentWalk {
+  readonly cst: CstNode
+  readonly state: ComposerState
+  readonly children: ReadonlyArray<CstNode>
+  readonly hasDocStartAnywhere: boolean
+  readonly directives: MutableRef.MutableRef<ReadonlyArray<RawDirective>>
+  readonly meta: NodeMeta
+  readonly outerMeta: NodeMeta
+  readonly i: MutableRef.MutableRef<number>
+  readonly done: MutableRef.MutableRef<boolean>
+  readonly contents: MutableRef.MutableRef<YamlNode | null>
+  readonly sawNewlineSinceMeta: MutableRef.MutableRef<boolean>
+  readonly sawDocStartMarker: MutableRef.MutableRef<boolean>
+  readonly sawDocEndMarker: MutableRef.MutableRef<boolean>
+  readonly documentComment: MutableRef.MutableRef<string | undefined>
+  readonly afterMarkerComment: MutableRef.MutableRef<string | undefined>
+  readonly documentCommentAfter: MutableRef.MutableRef<string | undefined>
+  readonly firstCommentAfterOffset: MutableRef.MutableRef<number>
+  readonly lastLeadingCommentOffset: MutableRef.MutableRef<number>
+  readonly lastAfterMarkerCommentOffset: MutableRef.MutableRef<number>
+}
+
 const makeDocumentWalk: {
-  (state: ComposerState): (cst: CstNode) => {
-    readonly cst: CstNode
-    readonly state: ComposerState
-    readonly children: ReadonlyArray<CstNode>
-    readonly hasDocStartAnywhere: boolean
-    readonly directives: RawDirective[]
-    readonly meta: NodeMeta
-    readonly outerMeta: NodeMeta
-    i: number
-    done: boolean
-    contents: YamlNode | null
-    sawNewlineSinceMeta: boolean
-    sawDocStartMarker: boolean
-    sawDocEndMarker: boolean
-    documentComment: string | undefined
-    afterMarkerComment: string | undefined
-    documentCommentAfter: string | undefined
-    firstCommentAfterOffset: number
-    lastLeadingCommentOffset: number
-    lastAfterMarkerCommentOffset: number
+  (state: ComposerState): (cst: CstNode) => DocumentWalk
+  (cst: CstNode, state: ComposerState): DocumentWalk
+} = dual(2, (cst: CstNode, state: ComposerState): DocumentWalk => {
+  const children = childrenOf(cst)
+  return {
+    cst,
+    state,
+    children,
+    hasDocStartAnywhere: A.some(children, isDocStartMarker),
+    directives: MutableRef.make([]),
+    meta: NodeMeta.make({}),
+    outerMeta: NodeMeta.make({}),
+    i: MutableRef.make(0),
+    done: MutableRef.make(false),
+    contents: MutableRef.make(null),
+    sawNewlineSinceMeta: MutableRef.make(false),
+    sawDocStartMarker: MutableRef.make(false),
+    sawDocEndMarker: MutableRef.make(false),
+    documentComment: MutableRef.make(undefined),
+    afterMarkerComment: MutableRef.make(undefined),
+    documentCommentAfter: MutableRef.make(undefined),
+    firstCommentAfterOffset: MutableRef.make(-1),
+    lastLeadingCommentOffset: MutableRef.make(-1),
+    lastAfterMarkerCommentOffset: MutableRef.make(-1)
   }
-  (
-    cst: CstNode,
-    state: ComposerState
-  ): {
-    readonly cst: CstNode
-    readonly state: ComposerState
-    readonly children: ReadonlyArray<CstNode>
-    readonly hasDocStartAnywhere: boolean
-    readonly directives: RawDirective[]
-    readonly meta: NodeMeta
-    readonly outerMeta: NodeMeta
-    i: number
-    done: boolean
-    contents: YamlNode | null
-    sawNewlineSinceMeta: boolean
-    sawDocStartMarker: boolean
-    sawDocEndMarker: boolean
-    documentComment: string | undefined
-    afterMarkerComment: string | undefined
-    documentCommentAfter: string | undefined
-    firstCommentAfterOffset: number
-    lastLeadingCommentOffset: number
-    lastAfterMarkerCommentOffset: number
-  }
-} = dual(
-  2,
-  (
-    cst: CstNode,
-    state: ComposerState
-  ): {
-    readonly cst: CstNode
-    readonly state: ComposerState
-    readonly children: ReadonlyArray<CstNode>
-    readonly hasDocStartAnywhere: boolean
-    readonly directives: RawDirective[]
-    readonly meta: NodeMeta
-    readonly outerMeta: NodeMeta
-    i: number
-    done: boolean
-    contents: YamlNode | null
-    sawNewlineSinceMeta: boolean
-    sawDocStartMarker: boolean
-    sawDocEndMarker: boolean
-    documentComment: string | undefined
-    afterMarkerComment: string | undefined
-    documentCommentAfter: string | undefined
-    firstCommentAfterOffset: number
-    lastLeadingCommentOffset: number
-    lastAfterMarkerCommentOffset: number
-  } => {
-    const children = childrenOf(cst)
-    return {
-      cst,
-      state,
-      children,
-      hasDocStartAnywhere: A.some(children, isDocStartMarker),
-      directives: [],
-      meta: NodeMeta.make({}),
-      outerMeta: NodeMeta.make({}),
-      i: 0,
-      done: false,
-      contents: null,
-      sawNewlineSinceMeta: false,
-      sawDocStartMarker: false,
-      sawDocEndMarker: false,
-      documentComment: undefined,
-      afterMarkerComment: undefined,
-      documentCommentAfter: undefined,
-      firstCommentAfterOffset: -1,
-      lastLeadingCommentOffset: -1,
-      lastAfterMarkerCommentOffset: -1
-    }
-  }
-)
-type DocumentWalk = ReturnType<typeof makeDocumentWalk>
+})
 
 const validateMetaMerge: {
   (walk: DocumentWalk, child: CstNode): void
@@ -374,18 +332,18 @@ const commitMetaAcrossNewline: {
   (walk: DocumentWalk, child: CstNode): void
   (child: CstNode): (walk: DocumentWalk) => void
 } = dual(2, (walk: DocumentWalk, child: CstNode): void => {
-  if (walk.sawNewlineSinceMeta && hasMeta(walk.meta)) {
+  if (MutableRef.get(walk.sawNewlineSinceMeta) && hasMeta(walk.meta)) {
     validateMetaMerge(walk, child)
     copyPendingProperties(walk.meta, walk.outerMeta)
     clearMeta(walk.meta)
   }
-  walk.sawNewlineSinceMeta = false
+  MutableRef.set(walk.sawNewlineSinceMeta, false)
 })
 
 const consumeMeta = (walk: DocumentWalk): void => {
   clearMeta(walk.meta)
   clearMeta(walk.outerMeta)
-  walk.sawNewlineSinceMeta = false
+  MutableRef.set(walk.sawNewlineSinceMeta, false)
 }
 
 const combinedMeta = (walk: DocumentWalk): NodeMeta => {
@@ -436,17 +394,17 @@ const composeDirectiveChild: {
   const parsed = parseDirective(child.source)
   if (O.isSome(parsed)) {
     const directive = parsed.value
-    walk.directives.push(directive)
+    MutableRef.update(walk.directives, A.append(directive))
     if (directive.name === "TAG" && directive.parameters.length === 2) {
       MutableHashMap.set(walk.state.tagMap, A.getUnsafe(directive.parameters, 0), A.getUnsafe(directive.parameters, 1))
     }
   }
-  walk.i++
+  MutableRef.increment(walk.i)
 })
 
 const composeNewlineChild = (walk: DocumentWalk): void => {
-  if (hasMeta(walk.meta)) walk.sawNewlineSinceMeta = true
-  walk.i++
+  if (hasMeta(walk.meta)) MutableRef.set(walk.sawNewlineSinceMeta, true)
+  MutableRef.increment(walk.i)
 }
 
 const composeWhitespaceChild: {
@@ -454,8 +412,8 @@ const composeWhitespaceChild: {
   (child: CstNode): (walk: DocumentWalk) => void
 } = dual(2, (walk: DocumentWalk, child: CstNode): void => {
   const src = child.source
-  if (src === "...") walk.sawDocEndMarker = true
-  if (src === "---") walk.sawDocStartMarker = true
+  if (src === "...") MutableRef.set(walk.sawDocEndMarker, true)
+  if (src === "---") MutableRef.set(walk.sawDocStartMarker, true)
   if (src === "]" || src === "}") {
     walk.state.errors.push(
       RawDiagnostic.make({
@@ -466,7 +424,7 @@ const composeWhitespaceChild: {
       })
     )
   }
-  walk.i++
+  MutableRef.increment(walk.i)
 })
 
 // decision: document-comment-scopes
@@ -476,17 +434,18 @@ const composeCommentChild: {
 } = dual(2, (walk: DocumentWalk, child: CstNode): void => {
   const text = rawCommentText(child.source)
   const source = walk.state.text
-  if (P.isNotNull(walk.contents) || walk.sawDocEndMarker) {
-    if (P.isUndefined(walk.documentCommentAfter)) walk.firstCommentAfterOffset = child.offset
-    walk.documentCommentAfter = appendCommentLine(walk.documentCommentAfter, text, source, child.offset)
-  } else if (walk.sawDocStartMarker) {
-    walk.afterMarkerComment = appendCommentLine(walk.afterMarkerComment, text, source, child.offset)
-    walk.lastAfterMarkerCommentOffset = child.offset
+  if (walk.contents.pipe(MutableRef.get, P.isNotNull) || MutableRef.get(walk.sawDocEndMarker)) {
+    if (walk.documentCommentAfter.pipe(MutableRef.get, P.isUndefined))
+      MutableRef.set(walk.firstCommentAfterOffset, child.offset)
+    MutableRef.update(walk.documentCommentAfter, appendCommentLine(text, source, child.offset))
+  } else if (MutableRef.get(walk.sawDocStartMarker)) {
+    MutableRef.update(walk.afterMarkerComment, appendCommentLine(text, source, child.offset))
+    MutableRef.set(walk.lastAfterMarkerCommentOffset, child.offset)
   } else {
-    walk.documentComment = appendCommentLine(walk.documentComment, text, source, child.offset)
-    walk.lastLeadingCommentOffset = child.offset
+    MutableRef.update(walk.documentComment, appendCommentLine(text, source, child.offset))
+    MutableRef.set(walk.lastLeadingCommentOffset, child.offset)
   }
-  walk.i++
+  MutableRef.increment(walk.i)
 })
 
 const composeErrorChild: {
@@ -494,19 +453,19 @@ const composeErrorChild: {
   (child: CstNode): (walk: DocumentWalk) => void
 } = dual(2, (walk: DocumentWalk, child: CstNode): void => {
   reportUnexpectedContent(walk.state, child)
-  walk.i++
+  MutableRef.increment(walk.i)
 })
 
 const composePropertyChild: {
   (walk: DocumentWalk, child: CstNode): void
   (child: CstNode): (walk: DocumentWalk) => void
 } = dual(2, (walk: DocumentWalk, child: CstNode): void => {
-  validateAnchorTagNotFollowedBySeqDashOnSameLine(child, walk.children, walk.i, walk.state)
+  validateAnchorTagNotFollowedBySeqDashOnSameLine(child, walk.children, MutableRef.get(walk.i), walk.state)
   commitMetaAcrossNewline(walk, child)
   validatePendingProperty(child, walk.meta, walk.state)
   if (CstNodeType.is.anchor(child.type)) walk.meta.anchor = getAnchorName(child, walk.state.text)
   else recordPendingTag(walk.meta, child, walk.state)
-  walk.i++
+  MutableRef.increment(walk.i)
 })
 
 const reportMappingOnDocStartLine: {
@@ -528,8 +487,8 @@ const composeScalarKeyedBlockMap: {
   const { mapMeta, keyMeta } = splitKeyMeta(walk)
   const key = makeScalar(child, walk.state, keyMeta)
   consumeMeta(walk)
-  walk.contents = composeBlockMap(blockMap, walk.state, key, mapMeta)
-  walk.i = indexOfChild(walk.children, blockMap) + 1
+  MutableRef.set(walk.contents, composeBlockMap(blockMap, walk.state, key, mapMeta))
+  MutableRef.set(walk.i, indexOfChild(walk.children, blockMap) + 1)
 })
 
 const composeScalarKeyedFlatMap: {
@@ -539,8 +498,11 @@ const composeScalarKeyedFlatMap: {
   const { mapMeta, keyMeta } = splitKeyMeta(walk)
   const key = makeScalar(child, walk.state, keyMeta)
   consumeMeta(walk)
-  walk.contents = composeFlatBlockMap(walk.children, walk.i + 1, walk.cst, walk.state, key, mapMeta)
-  walk.done = true
+  MutableRef.set(
+    walk.contents,
+    composeFlatBlockMap(walk.children, MutableRef.get(walk.i) + 1, walk.cst, walk.state, key, mapMeta)
+  )
+  MutableRef.set(walk.done, true)
 })
 
 const isTrailingMapping: {
@@ -558,9 +520,14 @@ const composeRootPlainScalar: {
   (child: CstNode): (walk: DocumentWalk) => void
 } = dual(2, (walk: DocumentWalk, child: CstNode): void => {
   const { children, state } = walk
-  const { value, nextIdx, partsCount, endOffset } = collectMultilinePlainScalar(children, walk.i, undefined, state.text)
+  const { value, nextIdx, partsCount, endOffset } = collectMultilinePlainScalar(
+    children,
+    MutableRef.get(walk.i),
+    undefined,
+    state.text
+  )
   const scalarLength = partsCount > 1 ? endOffset - child.offset : child.length
-  walk.contents = plainScalarWithMeta(value, combinedMeta(walk), state, child.offset, scalarLength)
+  MutableRef.set(walk.contents, plainScalarWithMeta(value, combinedMeta(walk), state, child.offset, scalarLength))
   consumeMeta(walk)
   if (partsCount > 1) {
     const next = findNextContentChild(children, nextIdx)
@@ -570,19 +537,19 @@ const composeRootPlainScalar: {
   } else {
     checkTrailingContentAfterDocValue(children, nextIdx, state, false)
   }
-  walk.i = nextIdx
+  MutableRef.set(walk.i, nextIdx)
 })
 
 const composeScalarChild: {
   (walk: DocumentWalk, child: CstNode): void
   (child: CstNode): (walk: DocumentWalk) => void
 } = dual(2, (walk: DocumentWalk, child: CstNode): void => {
-  const nextContent = findNextContentChild(walk.children, walk.i + 1)
+  const nextContent = findNextContentChild(walk.children, MutableRef.get(walk.i) + 1)
   if (P.isNotNull(nextContent) && CstNodeType.is["block-map"](nextContent.type)) {
     composeScalarKeyedBlockMap(walk, child, nextContent)
     return
   }
-  if (hasValueSepAfter(walk.children, walk.i + 1)) {
+  if (hasValueSepAfter(walk.children, MutableRef.get(walk.i) + 1)) {
     composeScalarKeyedFlatMap(walk, child)
     return
   }
@@ -591,9 +558,9 @@ const composeScalarChild: {
     composeRootPlainScalar(walk, child)
     return
   }
-  walk.contents = makeScalar(child, walk.state, metaIfPresent(combinedMeta(walk)))
+  MutableRef.set(walk.contents, makeScalar(child, walk.state, metaIfPresent(combinedMeta(walk))))
   consumeMeta(walk)
-  walk.i++
+  MutableRef.increment(walk.i)
 })
 
 const composeBlockMapChild: {
@@ -601,9 +568,9 @@ const composeBlockMapChild: {
   (child: CstNode): (walk: DocumentWalk) => void
 } = dual(2, (walk: DocumentWalk, child: CstNode): void => {
   validateMetaMerge(walk, child)
-  walk.contents = composeBlockMap(child, walk.state, undefined, metaIfPresent(combinedMeta(walk)))
+  MutableRef.set(walk.contents, composeBlockMap(child, walk.state, undefined, metaIfPresent(combinedMeta(walk))))
   consumeMeta(walk)
-  walk.i++
+  MutableRef.increment(walk.i)
 })
 
 const composeBlockSeqChild: {
@@ -611,29 +578,29 @@ const composeBlockSeqChild: {
   (child: CstNode): (walk: DocumentWalk) => void
 } = dual(2, (walk: DocumentWalk, child: CstNode): void => {
   validateMetaMerge(walk, child)
-  const isRootSeq = P.isNull(walk.contents)
-  walk.contents = composeBlockSeq(child, walk.state, metaIfPresent(combinedMeta(walk)))
+  const isRootSeq = walk.contents.pipe(MutableRef.get, P.isNull)
+  MutableRef.set(walk.contents, composeBlockSeq(child, walk.state, metaIfPresent(combinedMeta(walk))))
   consumeMeta(walk)
-  walk.i++
-  if (isRootSeq) checkTrailingContentAfterDocValue(walk.children, walk.i, walk.state, false)
+  MutableRef.increment(walk.i)
+  if (isRootSeq) checkTrailingContentAfterDocValue(walk.children, MutableRef.get(walk.i), walk.state, false)
 })
 
 const composeFlowCollectionChild =
   (compose: (cst: CstNode, state: ComposerState, meta: NodeMeta | undefined) => YamlNode) =>
   (walk: DocumentWalk, child: CstNode): void => {
-    const next = findNextContentChild(walk.children, walk.i + 1)
+    const next = findNextContentChild(walk.children, MutableRef.get(walk.i) + 1)
     const keyedMap = P.isNotNull(next) && CstNodeType.is["block-map"](next.type) ? next : null
     const { flowMeta, mapMeta } = splitFlowMeta(walk, child, P.isNotNull(keyedMap))
     const flow = compose(child, walk.state, flowMeta)
     consumeMeta(walk)
-    walk.i++
+    MutableRef.increment(walk.i)
     if (P.isNull(keyedMap)) {
-      walk.contents = flow
-      checkTrailingContentAfterDocValue(walk.children, walk.i, walk.state)
+      MutableRef.set(walk.contents, flow)
+      checkTrailingContentAfterDocValue(walk.children, MutableRef.get(walk.i), walk.state)
       return
     }
-    walk.contents = composeBlockMap(keyedMap, walk.state, flow, mapMeta)
-    walk.i = indexOfChild(walk.children, keyedMap) + 1
+    MutableRef.set(walk.contents, composeBlockMap(keyedMap, walk.state, flow, mapMeta))
+    MutableRef.set(walk.i, indexOfChild(walk.children, keyedMap) + 1)
   }
 
 const DOCUMENT_CHILD_COMPOSERS: {
@@ -659,8 +626,8 @@ const composeAliasChild: {
   (child: CstNode): (walk: DocumentWalk) => void
 } = dual(2, (walk: DocumentWalk, child: CstNode): void => {
   checkAnchorOnAlias(walk.meta, child, walk.state)
-  walk.contents = makeAlias(child, walk.state)
-  walk.i++
+  MutableRef.set(walk.contents, makeAlias(child, walk.state))
+  MutableRef.increment(walk.i)
 })
 
 const hasDocStartTab: {
@@ -674,7 +641,9 @@ const withBlankLineBelow: {
   (walk: DocumentWalk, comment: string | undefined, lastOffset: number): string | undefined
   (comment: string | undefined, lastOffset: number): (walk: DocumentWalk) => string | undefined
 } = dual(3, (walk: DocumentWalk, comment: string | undefined, lastOffset: number): string | undefined =>
-  P.isNotUndefined(comment) && P.isNotNull(walk.contents) && hasBlankLineBelow(walk.state.text, lastOffset)
+  P.isNotUndefined(comment) &&
+  walk.contents.pipe(MutableRef.get, P.isNotNull) &&
+  hasBlankLineBelow(walk.state.text, lastOffset)
     ? `${comment}\n`
     : comment
 )
@@ -684,11 +653,16 @@ const isBlockCollection = (node: YamlNode): node is YamlMap | YamlSeq =>
 
 // decision: document-comment-scopes
 const escapeRootTerminalComment = (walk: DocumentWalk): void => {
-  const contents = walk.contents
-  if (P.isNotUndefined(walk.documentCommentAfter) || P.isNull(contents) || P.isUndefined(contents.comment)) return
+  const contents = MutableRef.get(walk.contents)
+  if (
+    walk.documentCommentAfter.pipe(MutableRef.get, P.isNotUndefined) ||
+    P.isNull(contents) ||
+    P.isUndefined(contents.comment)
+  )
+    return
   if (!isBlockCollection(contents)) return
-  walk.documentCommentAfter = contents.comment
-  walk.contents = stripOwnComment(contents)
+  MutableRef.set(walk.documentCommentAfter, contents.comment)
+  MutableRef.set(walk.contents, stripOwnComment(contents))
 }
 
 const byEscapedOffset = Order.mapInput(Order.Number, (ec: EscapedComment) => ec.offset)
@@ -701,16 +675,20 @@ const takeEscapedComments = (walk: DocumentWalk): void => {
   const block = A.reduce(A.tailNonEmpty(escaped), A.headNonEmpty(escaped).text, (acc, ec) =>
     appendCommentLine(acc, ec.text, state.text, ec.offset)
   )
-  const after = walk.documentCommentAfter
-  walk.documentCommentAfter = P.isUndefined(after)
-    ? block
-    : appendCommentLine(block, after, state.text, walk.firstCommentAfterOffset)
+  const after = MutableRef.get(walk.documentCommentAfter)
+  MutableRef.set(
+    walk.documentCommentAfter,
+    P.isUndefined(after)
+      ? block
+      : appendCommentLine(block, after, state.text, MutableRef.get(walk.firstCommentAfterOffset))
+  )
 }
 
 const placeLeadingHeader = (
   walk: DocumentWalk
 ): { readonly header: string | undefined; readonly contents: YamlNode | null } => {
-  const { documentComment, contents } = walk
+  const documentComment = MutableRef.get(walk.documentComment)
+  const contents = MutableRef.get(walk.contents)
   if (P.isUndefined(documentComment)) return { header: undefined, contents }
   if (walk.hasDocStartAnywhere || P.isNull(contents)) return { header: documentComment, contents }
   return { header: undefined, contents: attachHeaderToFirstEntry(contents, documentComment) }
@@ -731,7 +709,7 @@ const placeAfterMarkerComment: {
     walk: DocumentWalk,
     placed: { readonly header: string | undefined; readonly contents: YamlNode | null }
   ): { readonly header: string | undefined; readonly contents: YamlNode | null } => {
-    const after = walk.afterMarkerComment
+    const after = MutableRef.get(walk.afterMarkerComment)
     if (P.isUndefined(after)) return placed
     if (P.isNotNull(placed.contents)) {
       return {
@@ -747,8 +725,14 @@ const finishDocument = (walk: DocumentWalk): RawYamlDocument => {
   const { children, state } = walk
   const hasDocEnd = A.some(children, isDocEndMarker)
   const docStartTab = hasDocStartTab(children, state.text)
-  walk.documentComment = withBlankLineBelow(walk, walk.documentComment, walk.lastLeadingCommentOffset)
-  walk.afterMarkerComment = withBlankLineBelow(walk, walk.afterMarkerComment, walk.lastAfterMarkerCommentOffset)
+  MutableRef.set(
+    walk.documentComment,
+    withBlankLineBelow(walk, MutableRef.get(walk.documentComment), MutableRef.get(walk.lastLeadingCommentOffset))
+  )
+  MutableRef.set(
+    walk.afterMarkerComment,
+    withBlankLineBelow(walk, MutableRef.get(walk.afterMarkerComment), MutableRef.get(walk.lastAfterMarkerCommentOffset))
+  )
   takeEscapedComments(walk)
   escapeRootTerminalComment(walk)
   const { header, contents } = placeAfterMarkerComment(walk, placeLeadingHeader(walk))
@@ -757,13 +741,13 @@ const finishDocument = (walk: DocumentWalk): RawYamlDocument => {
     contents,
     errors: [...state.errors],
     warnings: [...state.warnings],
-    directives: walk.directives,
+    directives: MutableRef.get(walk.directives),
     hasDocumentStart: walk.hasDocStartAnywhere,
     hasDocumentEnd: hasDocEnd,
     hasDocumentStartTab: docStartTab,
     ...O.getSomesStruct({
       commentBefore: O.fromUndefinedOr(header),
-      comment: O.fromUndefinedOr(walk.documentCommentAfter)
+      comment: walk.documentCommentAfter.pipe(MutableRef.get, O.fromUndefinedOr)
     })
   })
 }
@@ -806,14 +790,14 @@ export const composeDocument: {
   (cst: CstNode, state: ComposerState, hasSubsequentDocuments: boolean, nextDocCst?: CstNode): RawYamlDocument => {
     reportFirstControlCharacter(cst, state)
     const walk = makeDocumentWalk(cst, state)
-    while (!walk.done && walk.i < walk.children.length) {
-      const child = A.getUnsafe(walk.children, walk.i)
+    while (!MutableRef.get(walk.done) && MutableRef.get(walk.i) < walk.children.length) {
+      const child = A.getUnsafe(walk.children, MutableRef.get(walk.i))
       O.match(R.get(DOCUMENT_CHILD_COMPOSERS, child.type), {
         onNone: () => composeAliasChild(walk, child),
         onSome: (compose) => compose(walk, child)
       })
     }
-    validateDirectives(walk.directives, cst, state, hasSubsequentDocuments)
+    walk.directives.pipe(MutableRef.get, validateDirectives(cst, state, hasSubsequentDocuments))
     checkDocumentEndMarkerSameLine(walk.children, state, nextDocCst?.children)
     return finishDocument(walk)
   }
@@ -930,11 +914,20 @@ const reportDirectivesAfterContent: {
 })
 
 const validateDirectives: {
-  (cst: CstNode, state: ComposerState, hasSubsequentDocuments?: boolean): (directives: RawDirective[]) => void
-  (directives: RawDirective[], cst: CstNode, state: ComposerState, hasSubsequentDocuments?: boolean): void
+  (
+    cst: CstNode,
+    state: ComposerState,
+    hasSubsequentDocuments?: boolean
+  ): (directives: ReadonlyArray<RawDirective>) => void
+  (directives: ReadonlyArray<RawDirective>, cst: CstNode, state: ComposerState, hasSubsequentDocuments?: boolean): void
 } = dual(
   (args) => A.isArray(args[0]),
-  (directives: RawDirective[], cst: CstNode, state: ComposerState, hasSubsequentDocuments?: boolean): void => {
+  (
+    directives: ReadonlyArray<RawDirective>,
+    cst: CstNode,
+    state: ComposerState,
+    hasSubsequentDocuments?: boolean
+  ): void => {
     const children = childrenOf(cst)
     reportDuplicateYamlDirective(directives, children, state)
     for (const child of children) {

@@ -6,6 +6,7 @@
 
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
+import * as MutableRef from "effect/MutableRef"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
@@ -101,43 +102,43 @@ const flowDepthDelta = (kind: YamlToken["kind"]): number => {
   return 0
 }
 
-type FlowCursor = { index: number; depth: number }
+type FlowCursor = { readonly index: MutableRef.MutableRef<number>; readonly depth: MutableRef.MutableRef<number> }
 
 const advanceFlowCursor: {
   (tokens: ReadonlyArray<YamlToken>, cursor: FlowCursor, lineOffset: number): number
   (cursor: FlowCursor, lineOffset: number): (tokens: ReadonlyArray<YamlToken>) => number
 } = dual(3, (tokens: ReadonlyArray<YamlToken>, cursor: FlowCursor, lineOffset: number): number => {
-  while (cursor.index < tokens.length) {
-    const token = A.getUnsafe(tokens, cursor.index)
+  while (MutableRef.get(cursor.index) < tokens.length) {
+    const token = A.getUnsafe(tokens, MutableRef.get(cursor.index))
     if (token.offset + token.length > lineOffset) break
-    cursor.depth = Math.max(0, cursor.depth + flowDepthDelta(token.kind))
-    cursor.index++
+    MutableRef.set(cursor.depth, Math.max(0, MutableRef.get(cursor.depth) + flowDepthDelta(token.kind)))
+    MutableRef.increment(cursor.index)
   }
-  return cursor.depth
+  return MutableRef.get(cursor.depth)
 })
 
 const flowDepthAtLineStarts = (ctx: LintContext): ReadonlyArray<number> => {
-  const cursor: FlowCursor = { index: 0, depth: 0 }
+  const cursor: FlowCursor = { index: MutableRef.make(0), depth: MutableRef.make(0) }
   return A.map(ctx.lines, (line) => advanceFlowCursor(ctx.tokens, cursor, line.offset))
 }
 
 type CrossLineContentScan = {
   readonly tokens: ReadonlyArray<YamlToken>
   readonly scalarSpans: ReadonlyArray<YamlScalar>
-  scalarIdx: number
-  tokenIdx: number
-  explicitKeyColumn: number | undefined
+  readonly scalarIdx: MutableRef.MutableRef<number>
+  readonly tokenIdx: MutableRef.MutableRef<number>
+  readonly explicitKeyColumn: MutableRef.MutableRef<number | undefined>
 }
 
 type PerLineTokenScan = {
   readonly indents: A.NonEmptyArray<number>
   readonly prefixWidth: number
-  opensKey: boolean
-  propertiesOnly: boolean
-  hasBlockIndicator: boolean
-  afterEntry: boolean
-  compactKeyIndent: number | undefined
-  inlineFlowDepth: number
+  readonly opensKey: MutableRef.MutableRef<boolean>
+  readonly propertiesOnly: MutableRef.MutableRef<boolean>
+  readonly hasBlockIndicator: MutableRef.MutableRef<boolean>
+  readonly afterEntry: MutableRef.MutableRef<boolean>
+  readonly compactKeyIndent: MutableRef.MutableRef<number | undefined>
+  readonly inlineFlowDepth: MutableRef.MutableRef<number>
 }
 
 const isCommentDirectiveOrTabLeader = (firstChar: string): boolean =>
@@ -159,12 +160,12 @@ const insideMultilineScalarBegunOnEarlierLine: {
   (lineOffset: number, probeOffset: number): (scan: CrossLineContentScan) => boolean
 } = dual(3, (scan: CrossLineContentScan, lineOffset: number, probeOffset: number): boolean => {
   const spans = scan.scalarSpans
-  while (scan.scalarIdx < spans.length) {
-    const scalar = A.getUnsafe(spans, scan.scalarIdx)
+  while (MutableRef.get(scan.scalarIdx) < spans.length) {
+    const scalar = A.getUnsafe(spans, MutableRef.get(scan.scalarIdx))
     if (scalar.offset + scalar.length > probeOffset) break
-    scan.scalarIdx++
+    MutableRef.increment(scan.scalarIdx)
   }
-  const scalar = spans[scan.scalarIdx]
+  const scalar = spans[MutableRef.get(scan.scalarIdx)]
   return P.isNotUndefined(scalar) && scalar.offset < lineOffset && probeOffset < scalar.offset + scalar.length
 })
 
@@ -183,34 +184,37 @@ const recordCompactEntryOrPendingKeyColumn: {
   const column = token.character - line.prefixWidth
   if (YamlTokenKind.is["block-seq-entry"](token.kind) || YamlTokenKind.is["block-map-key"](token.kind))
     line.indents.push(column)
-  else line.compactKeyIndent = column
+  else MutableRef.set(line.compactKeyIndent, column)
 })
 
 const confirmPendingCompactKeyAsLevel: {
   (line: PerLineTokenScan, kind: YamlToken["kind"]): void
   (kind: YamlToken["kind"]): (line: PerLineTokenScan) => void
 } = dual(2, (line: PerLineTokenScan, kind: YamlToken["kind"]): void => {
-  if (kind !== "block-map-value" || line.inlineFlowDepth !== 0 || P.isUndefined(line.compactKeyIndent)) return
-  line.indents.push(line.compactKeyIndent)
-  line.compactKeyIndent = undefined
+  const compactKeyIndent = MutableRef.get(line.compactKeyIndent)
+  if (kind !== "block-map-value" || MutableRef.get(line.inlineFlowDepth) !== 0 || P.isUndefined(compactKeyIndent))
+    return
+  line.indents.push(compactKeyIndent)
+  MutableRef.set(line.compactKeyIndent, undefined)
 })
 
 const trackBlockIndicator: {
   (scan: CrossLineContentScan, line: PerLineTokenScan, token: YamlToken): void
   (line: PerLineTokenScan, token: YamlToken): (scan: CrossLineContentScan) => void
 } = dual(3, (scan: CrossLineContentScan, line: PerLineTokenScan, token: YamlToken): void => {
-  if (line.inlineFlowDepth !== 0) return
-  if (YamlTokenKind.is["block-map-key"](token.kind)) scan.explicitKeyColumn = token.character - line.prefixWidth
-  if (YamlTokenKind.is["block-map-value"](token.kind)) scan.explicitKeyColumn = undefined
-  if (isBlockIndicator(token.kind)) line.hasBlockIndicator = true
+  if (MutableRef.get(line.inlineFlowDepth) !== 0) return
+  if (YamlTokenKind.is["block-map-key"](token.kind))
+    MutableRef.set(scan.explicitKeyColumn, token.character - line.prefixWidth)
+  if (YamlTokenKind.is["block-map-value"](token.kind)) MutableRef.set(scan.explicitKeyColumn, undefined)
+  if (isBlockIndicator(token.kind)) MutableRef.set(line.hasBlockIndicator, true)
 })
 
 const nextOpensKey: {
   (line: PerLineTokenScan, kind: YamlToken["kind"]): boolean
   (kind: YamlToken["kind"]): (line: PerLineTokenScan) => boolean
 } = dual(2, (line: PerLineTokenScan, kind: YamlToken["kind"]): boolean => {
-  if (kind === "block-map-value" && line.inlineFlowDepth === 0) return true
-  return isNodeProperty(kind) ? line.opensKey : false
+  if (kind === "block-map-value" && MutableRef.get(line.inlineFlowDepth) === 0) return true
+  return isNodeProperty(kind) ? MutableRef.get(line.opensKey) : false
 })
 
 const stepLineToken: {
@@ -218,13 +222,13 @@ const stepLineToken: {
   (line: PerLineTokenScan, token: YamlToken): (scan: CrossLineContentScan) => void
 } = dual(3, (scan: CrossLineContentScan, line: PerLineTokenScan, token: YamlToken): void => {
   if (!hasWidth(token) || YamlTokenKind.is.whitespace(token.kind) || YamlTokenKind.is.comment(token.kind)) return
-  if (!isNodeProperty(token.kind)) line.propertiesOnly = false
-  line.inlineFlowDepth += flowDepthDelta(token.kind)
-  if (line.afterEntry) recordCompactEntryOrPendingKeyColumn(line, token)
+  if (!isNodeProperty(token.kind)) MutableRef.set(line.propertiesOnly, false)
+  MutableRef.update(line.inlineFlowDepth, (current) => current + flowDepthDelta(token.kind))
+  if (MutableRef.get(line.afterEntry)) recordCompactEntryOrPendingKeyColumn(line, token)
   confirmPendingCompactKeyAsLevel(line, token.kind)
   trackBlockIndicator(scan, line, token)
-  line.afterEntry = YamlTokenKind.is["block-seq-entry"](token.kind)
-  line.opensKey = nextOpensKey(line, token.kind)
+  MutableRef.set(line.afterEntry, YamlTokenKind.is["block-seq-entry"](token.kind))
+  MutableRef.set(line.opensKey, nextOpensKey(line, token.kind))
 })
 
 const scanLineTokens: {
@@ -232,22 +236,26 @@ const scanLineTokens: {
   (line: LintLine, indent: number, prefixWidth: number): (scan: CrossLineContentScan) => PerLineTokenScan
 } = dual(4, (scan: CrossLineContentScan, line: LintLine, indent: number, prefixWidth: number): PerLineTokenScan => {
   const tokens = scan.tokens
-  while (scan.tokenIdx < tokens.length && A.getUnsafe(tokens, scan.tokenIdx).offset < line.offset) scan.tokenIdx++
+  while (
+    MutableRef.get(scan.tokenIdx) < tokens.length &&
+    A.getUnsafe(tokens, MutableRef.get(scan.tokenIdx)).offset < line.offset
+  )
+    MutableRef.increment(scan.tokenIdx)
   const lineScan: PerLineTokenScan = {
     indents: A.of(indent),
     prefixWidth,
-    opensKey: false,
-    propertiesOnly: true,
-    hasBlockIndicator: false,
-    afterEntry: false,
-    compactKeyIndent: undefined,
-    inlineFlowDepth: 0
+    opensKey: MutableRef.make(false),
+    propertiesOnly: MutableRef.make(true),
+    hasBlockIndicator: MutableRef.make(false),
+    afterEntry: MutableRef.make(false),
+    compactKeyIndent: MutableRef.make(undefined),
+    inlineFlowDepth: MutableRef.make(0)
   }
   const lineEnd = line.offset + line.text.length
-  while (scan.tokenIdx < tokens.length) {
-    const token = A.getUnsafe(tokens, scan.tokenIdx)
+  while (MutableRef.get(scan.tokenIdx) < tokens.length) {
+    const token = A.getUnsafe(tokens, MutableRef.get(scan.tokenIdx))
     if (token.offset >= lineEnd) break
-    scan.tokenIdx++
+    MutableRef.increment(scan.tokenIdx)
     stepLineToken(scan, lineScan, token)
   }
   return lineScan
@@ -276,15 +284,16 @@ const isDeeperExplicitKeyFragment: {
     P.isNotUndefined(continuationKeyColumn) &&
     indent > continuationKeyColumn &&
     YamlTokenKind.is.scalar(firstToken?.kind) &&
-    !lineScan.hasBlockIndicator
+    !MutableRef.get(lineScan.hasBlockIndicator)
 )
 
 const takeContinuationKeyColumn: {
   (scan: CrossLineContentScan, indent: number): number | undefined
   (indent: number): (scan: CrossLineContentScan) => number | undefined
 } = dual(2, (scan: CrossLineContentScan, indent: number): number | undefined => {
-  const continuationKeyColumn = scan.explicitKeyColumn
-  if (P.isNotUndefined(continuationKeyColumn) && indent <= continuationKeyColumn) scan.explicitKeyColumn = undefined
+  const continuationKeyColumn = MutableRef.get(scan.explicitKeyColumn)
+  if (P.isNotUndefined(continuationKeyColumn) && indent <= continuationKeyColumn)
+    MutableRef.set(scan.explicitKeyColumn, undefined)
   return continuationKeyColumn
 })
 
@@ -344,13 +353,15 @@ const contentLine: {
     if (isNonStructuralLine(ctx, scan, flowDepths, line, probeOffset)) return undefined
     const firstToken = coveringToken(ctx.tokens, probeOffset)
     if (isDocumentMarker(firstToken)) {
-      scan.explicitKeyColumn = undefined
+      MutableRef.set(scan.explicitKeyColumn, undefined)
       return undefined
     }
     const continuationKeyColumn = takeContinuationKeyColumn(scan, indent)
     const lineScan = scanLineTokens(scan, line, indent, prefixWidth)
     if (isDeeperExplicitKeyFragment(continuationKeyColumn, indent, firstToken, lineScan)) return undefined
-    const { indents, opensKey, propertiesOnly } = lineScan
+    const { indents } = lineScan
+    const opensKey = MutableRef.get(lineScan.opensKey)
+    const propertiesOnly = MutableRef.get(lineScan.propertiesOnly)
     return { line, indent, firstChar, indents, opensKey, prefixWidth, propertiesOnly }
   }
 )
@@ -368,9 +379,9 @@ const contentLines = (ctx: LintContext): ReadonlyArray<ContentLine> => {
   const scan: CrossLineContentScan = {
     tokens: ctx.tokens,
     scalarSpans: multilineScalarSpans(ctx),
-    scalarIdx: 0,
-    tokenIdx: 0,
-    explicitKeyColumn: undefined
+    scalarIdx: MutableRef.make(0),
+    tokenIdx: MutableRef.make(0),
+    explicitKeyColumn: MutableRef.make(undefined)
   }
   const content: Array<ContentLine> = []
   for (const line of ctx.lines) {
@@ -464,17 +475,17 @@ const unitFindings: {
   (
     increases: ReadonlyArray<IndentIncrease>,
     configured: number | undefined
-  ): { readonly unit: number | undefined; readonly out: Array<YamlLintDiagnostic> }
+  ): { readonly unit: number | undefined; readonly out: ReadonlyArray<YamlLintDiagnostic> }
   (configured: number | undefined): (increases: ReadonlyArray<IndentIncrease>) => {
     readonly unit: number | undefined
-    readonly out: Array<YamlLintDiagnostic>
+    readonly out: ReadonlyArray<YamlLintDiagnostic>
   }
 } = dual(
   2,
   (
     increases: ReadonlyArray<IndentIncrease>,
     configured: number | undefined
-  ): { readonly unit: number | undefined; readonly out: Array<YamlLintDiagnostic> } => {
+  ): { readonly unit: number | undefined; readonly out: ReadonlyArray<YamlLintDiagnostic> } => {
     let unit = configured
     const out: Array<YamlLintDiagnostic> = []
     for (const { line, prefixWidth, indent, delta } of increases) {

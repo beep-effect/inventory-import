@@ -37,17 +37,17 @@ const sampleKey = YamlScalar.make({ value: "key", style: "plain", offset: 0, len
 const sampleCst: {
   (
     sample: typeof Sample.Type
-  ): (sequence: boolean) => { readonly text: string; readonly children: CstNode[]; readonly cst: CstNode }
+  ): (sequence: boolean) => { readonly text: string; readonly children: ReadonlyArray<CstNode>; readonly cst: CstNode }
   (
     sequence: boolean,
     sample: typeof Sample.Type
-  ): { readonly text: string; readonly children: CstNode[]; readonly cst: CstNode }
+  ): { readonly text: string; readonly children: ReadonlyArray<CstNode>; readonly cst: CstNode }
 } = dual(
   2,
   (
     sequence: boolean,
     sample: typeof Sample.Type
-  ): { readonly text: string; readonly children: CstNode[]; readonly cst: CstNode } => {
+  ): { readonly text: string; readonly children: ReadonlyArray<CstNode>; readonly cst: CstNode } => {
     const prefix = sequence ? "- " : "key: "
     const text = `${prefix}${sample.value} # ${sample.comment}\n`
     const children: CstNode[] = sequence
@@ -78,13 +78,13 @@ const sampleCst: {
 
 const assertFlatMapAgreement: {
   (
-    children: CstNode[],
+    children: ReadonlyArray<CstNode>,
     cst: CstNode,
     first: ReturnType<typeof composeBlockMap> | ReturnType<typeof composeBlockSeq>
   ): (text: string) => void
   (
     text: string,
-    children: CstNode[],
+    children: ReadonlyArray<CstNode>,
     cst: CstNode,
     first: ReturnType<typeof composeBlockMap> | ReturnType<typeof composeBlockSeq>
   ): void
@@ -92,7 +92,7 @@ const assertFlatMapAgreement: {
   4,
   (
     text: string,
-    children: CstNode[],
+    children: ReadonlyArray<CstNode>,
     cst: CstNode,
     first: ReturnType<typeof composeBlockMap> | ReturnType<typeof composeBlockSeq>
   ): void => {

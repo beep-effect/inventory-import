@@ -966,14 +966,16 @@ const tryRegionalScalarEdit: {
     path: YamlPath,
     value: unknown,
     options?: YamlStringifyOptions
-  ): (text: string) => ReadonlyArray<{ offset: number; length: number; content: string }> | undefined
+  ): (
+    text: string
+  ) => ReadonlyArray<{ readonly offset: number; readonly length: number; readonly content: string }> | undefined
   (
     text: string,
     doc: RawYamlDocument,
     path: YamlPath,
     value: unknown,
     options?: YamlStringifyOptions
-  ): ReadonlyArray<{ offset: number; length: number; content: string }> | undefined
+  ): ReadonlyArray<{ readonly offset: number; readonly length: number; readonly content: string }> | undefined
 } = dual(
   (args) => P.isString(args[0]),
   (
@@ -982,7 +984,7 @@ const tryRegionalScalarEdit: {
     path: YamlPath,
     value: unknown,
     options?: YamlStringifyOptions
-  ): ReadonlyArray<{ offset: number; length: number; content: string }> | undefined => {
+  ): ReadonlyArray<{ readonly offset: number; readonly length: number; readonly content: string }> | undefined => {
     if (!isRegionalValue(value) || hasDocumentShapingOptions(options)) return undefined
     const found = findExistingTarget(doc.contents, path)
     if (P.isUndefined(found)) return undefined
@@ -1120,7 +1122,7 @@ const rewriteWholeDocument = Effect.fnUntraced(function* ({
   value,
   options,
   yaml11
-}: WholeDocumentEdit): Effect.fn.Return<YamlEdit[], YamlModificationError> {
+}: WholeDocumentEdit): Effect.fn.Return<ReadonlyArray<YamlEdit>, YamlModificationError> {
   const foundPrologue = A.isReadonlyArrayEmpty(doc.directives) ? O.some("") : directivePrologue(text)
   if (O.isNone(foundPrologue)) {
     return yield* modifyRefusal(
@@ -1454,13 +1456,13 @@ export class YamlFormat {
       path: YamlPath,
       value: unknown,
       options?: YamlStringifyOptions
-    ): (text: string) => Effect.Effect<Array<YamlEdit>, YamlModificationError>
+    ): (text: string) => Effect.Effect<ReadonlyArray<YamlEdit>, YamlModificationError>
     (
       text: string,
       path: YamlPath,
       value: unknown,
       options?: YamlStringifyOptions
-    ): Effect.Effect<Array<YamlEdit>, YamlModificationError>
+    ): Effect.Effect<ReadonlyArray<YamlEdit>, YamlModificationError>
   } = dual(
     (args) => P.isString(args[0]),
     Effect.fn("YamlFormat.modify")(function* (
@@ -1468,7 +1470,7 @@ export class YamlFormat {
       path: YamlPath,
       value: unknown,
       options?: YamlStringifyOptions
-    ): Effect.fn.Return<YamlEdit[], YamlModificationError> {
+    ): Effect.fn.Return<ReadonlyArray<YamlEdit>, YamlModificationError> {
       const index = YamlDiagnostic.positionIndex(text)
       const { document: doc, documentCount } = composeFirstDocumentCounted(text, ParseOptionsInput.make({}))
       if (documentCount > 1) {

@@ -1074,21 +1074,18 @@ export class YamlLint {
       if (A.isReadonlyArrayNonEmpty(fatalEvenWithUniqueKeysOff)) {
         return Result.fail(YamlParseError.make({ diagnostics: fatalEvenWithUniqueKeysOff, input: text }))
       }
-      const fixes: Array<YamlEdit> = []
-      for (const diagnostic of runRules(gateAndRulesContext, rules, config)) {
+      const noFixes: ReadonlyArray<YamlEdit> = A.empty()
+      const fixes = A.reduce(runRules(gateAndRulesContext, rules, config), noFixes, (accepted, diagnostic) => {
         const fix = diagnostic.fix
-        if (P.isUndefined(fix)) continue
-        if (
-          A.some(
-            fixes,
-            (accepted) =>
-              fix.offset === accepted.offset ||
-              (fix.offset < accepted.offset + accepted.length && accepted.offset < fix.offset + fix.length)
-          )
+        if (P.isUndefined(fix)) return accepted
+        const overlapsAccepted = A.some(
+          accepted,
+          (earlier) =>
+            fix.offset === earlier.offset ||
+            (fix.offset < earlier.offset + earlier.length && earlier.offset < fix.offset + fix.length)
         )
-          continue
-        fixes.push(fix)
-      }
+        return overlapsAccepted ? accepted : A.append(accepted, fix)
+      })
       return Result.succeed(YamlEdit.applyAll(text, fixes))
     }
   )

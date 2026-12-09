@@ -8,6 +8,7 @@
 
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
+import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
@@ -326,12 +327,12 @@ function sourceHasFlowWithIsolatedColon(source: string): boolean {
     onNone: () => false,
     onSome: (flowOpen) => {
       const scan: FlowColonScan = {
-        depth: 0,
-        escapeNext: false,
-        inFlow: false,
-        inString: false,
-        stringCh: "",
-        text: ""
+        depth: MutableRef.make(0),
+        escapeNext: MutableRef.make(false),
+        inFlow: MutableRef.make(false),
+        inString: MutableRef.make(false),
+        stringCh: MutableRef.make(""),
+        text: MutableRef.make("")
       }
       for (let i = flowOpen; i < source.length; i++) {
         if (stepFlowColonScan(scan, Str.slice(i, i + 1)(source))) return true
@@ -342,32 +343,32 @@ function sourceHasFlowWithIsolatedColon(source: string): boolean {
 }
 
 interface FlowColonScan {
-  depth: number
-  escapeNext: boolean
-  inFlow: boolean
-  inString: boolean
-  stringCh: string
-  text: string
+  readonly depth: MutableRef.MutableRef<number>
+  readonly escapeNext: MutableRef.MutableRef<boolean>
+  readonly inFlow: MutableRef.MutableRef<boolean>
+  readonly inString: MutableRef.MutableRef<boolean>
+  readonly stringCh: MutableRef.MutableRef<string>
+  readonly text: MutableRef.MutableRef<string>
 }
 
 const stepFlowColonScan: {
   (scan: FlowColonScan, ch: string): boolean
   (ch: string): (scan: FlowColonScan) => boolean
 } = dual(2, (scan: FlowColonScan, ch: string): boolean => {
-  if (scan.inString) {
+  if (MutableRef.get(scan.inString)) {
     stepQuotedFlowChar(scan, ch)
     appendFlowText(scan, ch)
     return false
   }
   if (ch === '"' || ch === "'") {
-    scan.inString = true
-    scan.stringCh = ch
+    MutableRef.set(scan.inString, true)
+    MutableRef.set(scan.stringCh, ch)
     appendFlowText(scan, ch)
     return false
   }
   if (ch === "{" || ch === "[") {
-    scan.depth++
-    scan.inFlow = true
+    MutableRef.increment(scan.depth)
+    MutableRef.set(scan.inFlow, true)
   }
   appendFlowText(scan, ch)
   return (ch === "}" || ch === "]") && closeFlowCollection(scan)
@@ -377,12 +378,12 @@ const stepQuotedFlowChar: {
   (scan: FlowColonScan, ch: string): void
   (ch: string): (scan: FlowColonScan) => void
 } = dual(2, (scan: FlowColonScan, ch: string): void => {
-  if (scan.escapeNext) {
-    scan.escapeNext = false
-  } else if (ch === "\\" && scan.stringCh === '"') {
-    scan.escapeNext = true
-  } else if (ch === scan.stringCh) {
-    scan.inString = false
+  if (MutableRef.get(scan.escapeNext)) {
+    MutableRef.set(scan.escapeNext, false)
+  } else if (ch === "\\" && MutableRef.get(scan.stringCh) === '"') {
+    MutableRef.set(scan.escapeNext, true)
+  } else if (ch === MutableRef.get(scan.stringCh)) {
+    MutableRef.set(scan.inString, false)
   }
 })
 
@@ -390,15 +391,15 @@ const appendFlowText: {
   (scan: FlowColonScan, ch: string): void
   (ch: string): (scan: FlowColonScan) => void
 } = dual(2, (scan: FlowColonScan, ch: string): void => {
-  if (scan.inFlow) scan.text += ch
+  if (MutableRef.get(scan.inFlow)) MutableRef.update(scan.text, (current) => current + ch)
 })
 
 function closeFlowCollection(scan: FlowColonScan): boolean {
-  scan.depth--
-  if (scan.depth !== 0) return false
-  if (/\n[ \t]*:[ \t]*\n/.test(scan.text)) return true
-  scan.inFlow = false
-  scan.text = ""
+  MutableRef.decrement(scan.depth)
+  if (MutableRef.get(scan.depth) !== 0) return false
+  if (/\n[ \t]*:[ \t]*\n/.test(MutableRef.get(scan.text))) return true
+  MutableRef.set(scan.inFlow, false)
+  MutableRef.set(scan.text, "")
   return false
 }
 

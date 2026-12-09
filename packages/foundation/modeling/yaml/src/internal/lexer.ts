@@ -341,7 +341,7 @@ export function createScanner(text: string): YamlScanner {
   // decision: plain-continuation-lines
   let plainFloor: number | undefined
   const pending: YamlToken.Data[] = []
-  const state: { currentToken: YamlToken.Data | null } = { currentToken: null }
+  let currentToken: YamlToken.Data | null = null
 
   function peek(offset = 0): string {
     const idx = pos + offset
@@ -1318,32 +1318,32 @@ export function createScanner(text: string): YamlScanner {
     afterEmptyBlockScalar = false
     afterQuotedScalar = false
     afterFlowCollectionEnd = false
-    state.currentToken = null
+    currentToken = null
   }
 
   return {
     scan(): YamlTokenKind | null {
       const token = scanNext()
-      state.currentToken = token
+      currentToken = token
       return token === null ? null : token.kind
     },
     getToken(): YamlTokenKind | null {
-      return state.currentToken === null ? null : state.currentToken.kind
+      return currentToken === null ? null : currentToken.kind
     },
     getTokenValue(): string {
-      return state.currentToken === null ? "" : state.currentToken.value
+      return currentToken === null ? "" : currentToken.value
     },
     getTokenOffset(): number {
-      return state.currentToken === null ? 0 : state.currentToken.offset
+      return currentToken === null ? 0 : currentToken.offset
     },
     getTokenLength(): number {
-      return state.currentToken === null ? 0 : state.currentToken.length
+      return currentToken === null ? 0 : currentToken.length
     },
     getTokenLine(): number {
-      return state.currentToken === null ? 0 : state.currentToken.line
+      return currentToken === null ? 0 : currentToken.line
     },
     getTokenColumn(): number {
-      return state.currentToken === null ? 0 : state.currentToken.column
+      return currentToken === null ? 0 : currentToken.column
     },
     getPosition(): number {
       return pos

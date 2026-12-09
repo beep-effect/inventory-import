@@ -30,9 +30,9 @@ import { loadAllTestCases } from "./support/suite.ts"
 const allCases = loadAllTestCases()
 
 const positionByDirectScan: {
-  (text: string, offset: number): { line: number; character: number }
-  (offset: number): (text: string) => { line: number; character: number }
-} = dual(2, (text: string, offset: number): { line: number; character: number } => {
+  (text: string, offset: number): { readonly line: number; readonly character: number }
+  (offset: number): (text: string) => { readonly line: number; readonly character: number }
+} = dual(2, (text: string, offset: number): { readonly line: number; readonly character: number } => {
   let line = 0
   let lineStart = 0
   for (let i = 0; i < offset && i < text.length; i++) {
