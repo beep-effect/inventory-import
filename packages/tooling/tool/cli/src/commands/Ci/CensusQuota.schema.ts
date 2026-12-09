@@ -4,8 +4,8 @@
  *
  * **Details**
  *
- * A census lists a window's runs, then reads the jobs of each run it measures, one call a run. The jobs of a run
- * attempt that has ended never change, so they are kept on disk and a run already kept costs no call. The plan is
+ * A census lists a window's runs, then reads the jobs of each run it measures, one call a run. The jobs of an
+ * attempt of a completed run never change, so they are kept on disk and a run already kept costs no call. The plan is
  * made from the quota read before the listing: a census takes at most half of what remained, or the `--budget` it was
  * given.
  *

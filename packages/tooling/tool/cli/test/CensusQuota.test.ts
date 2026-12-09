@@ -24,7 +24,7 @@ import type { RepoError } from "../src/Cli.errors.ts"
 import { CensusSpan, SpanListing, WorkflowJob, WorkflowRun } from "../src/commands/Ci/Census.schema.ts"
 import type { CensusCacheShape } from "../src/commands/Ci/CensusCache.service.ts"
 import { AttemptRef, makeCensusCache } from "../src/commands/Ci/CensusCache.service.ts"
-import { listingCalls, planOf, refusalText, summaryLine } from "../src/commands/Ci/CensusQuota.rules.ts"
+import { listingCalls, listingRefusal, planOf, refusalText, summaryLine } from "../src/commands/Ci/CensusQuota.rules.ts"
 import { CallCount, CoreQuota } from "../src/commands/Ci/CensusQuota.schema.ts"
 
 const at = (iso: string): DateTime.Utc => DateTime.makeUnsafe(iso)
@@ -104,6 +104,22 @@ describe("what a census says about its calls", () => {
     expect(refusalText({ count, plan: planOf(count) })).toBe(
       "The census needs 3,002 calls to GitHub (2 for the listing, one for each of 3,000 runs not in the cache), and 500 of 5,000 remain until 2026-12-05T20:00:00Z; it makes at most half of what remains (250). 7 runs are already in the cache. Run it again after 2026-12-05T20:00:00Z, or give --budget <calls> to read the oldest runs that fit and keep them for the next census."
     )
+  })
+
+  it("refuses a listing that alone would take more than half of what remains, before it is made", () => {
+    assertNone(listingRefusal({ runs: 4285, quota: quotaOf(88), budget: O.none() }))
+    expect(listingRefusal({ runs: 4285, quota: quotaOf(86), budget: O.none() })).toEqual(
+      O.some(
+        "Listing the window's 4,285 completed runs needs 44 calls to GitHub (one to count them, one for each hundred listed), and 86 of 5,000 remain until 2026-12-05T20:00:00Z; the census makes at most half of what remains (43). No run was listed. Run it again after 2026-12-05T20:00:00Z, or give a shorter window with --since and --until."
+      )
+    )
+  })
+
+  it("refuses a listing that would take more than the budget, and counts a window with no runs as two calls", () => {
+    expect(O.isSome(listingRefusal({ runs: 4285, quota: quotaOf(4000), budget: O.some(43) }))).toBe(true)
+    assertNone(listingRefusal({ runs: 4285, quota: quotaOf(4000), budget: O.some(44) }))
+    assertNone(listingRefusal({ runs: 0, quota: quotaOf(4), budget: O.none() }))
+    expect(O.isSome(listingRefusal({ runs: 0, quota: quotaOf(3), budget: O.none() }))).toBe(true)
   })
 
   it("ends with the calls made, the runs read from the cache and the quota left", () => {
@@ -213,15 +229,19 @@ layer(Path.layer)("the census's cache of attempts' jobs", (it) => {
   )
 
   it.effect(
-    "never keeps an attempt with a job still running, or with no jobs",
+    "keeps an attempt with a job that has no time of completion, and one with no jobs",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Path.Path> {
       const files = MutableHashMap.empty<string, string>()
       const cache = yield* cacheOver(files)
-      const running = yield* readTwice({ cache, jobs: [endedJob, runningJob] })
-      expect(running.calls).toBe(2)
-      const none = yield* readTwice({ cache, jobs: A.empty<WorkflowJob>() })
-      expect(none.calls).toBe(2)
-      expect(MutableHashMap.size(files)).toBe(0)
+      const unended = yield* readTwice({ cache, jobs: [endedJob, runningJob] })
+      expect(unended.calls).toBe(1)
+      expect(MutableHashMap.has(files, keptFile)).toBe(true)
+      const empty = MutableHashMap.empty<string, string>()
+      const second = yield* cacheOver(empty)
+      const none = yield* readTwice({ cache: second, jobs: A.empty<WorkflowJob>() })
+      expect(none.calls).toBe(1)
+      const after = yield* second.kept(attempt)
+      expect(O.map(after, jobsSaid)).toEqual(O.some([]))
     })
   )
 })

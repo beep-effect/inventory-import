@@ -86,6 +86,7 @@ const standIn = (input: {
     unexpected("repository")()
   )
   const runsIn: CiGitHubShape["runsIn"] = O.getOrElse(O.fromUndefinedOr(input.given.runsIn), () => unexpected("runsIn"))
+  const runsCount: CiGitHubShape["runsCount"] = unexpected("runsCount")
   const jobsOf: CiGitHubShape["jobsOf"] = O.getOrElse(O.fromUndefinedOr(input.given.jobsOf), () => unexpected("jobsOf"))
   const attemptJobs: CiGitHubShape["attemptJobs"] = O.getOrElse(O.fromUndefinedOr(input.given.attemptJobs), () =>
     unexpected("attemptJobs")
@@ -105,6 +106,7 @@ const standIn = (input: {
       openIssue,
       repository,
       runsIn,
+      runsCount,
       jobsOf,
       attemptJobs,
       coreQuota

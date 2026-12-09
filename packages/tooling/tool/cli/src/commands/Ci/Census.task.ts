@@ -1,7 +1,8 @@
 /**
- * `ci census`'s program: reads the account's core quota, lists the completed runs of `ci.yml` made in a window through
- * `gh` (halving a window whose listing reached GitHub's cap until each half fits), counts the calls the jobs reads
- * would take, refuses a census that would take more than half of what remained (or reads part of it under `--budget`),
+ * `ci census`'s program: reads the account's core quota, counts the completed runs of `ci.yml` made in a window and
+ * refuses a listing that alone would take more than the census may make, lists them through `gh` (halving a window
+ * whose listing reached GitHub's cap until each half fits), counts the calls the jobs reads would take, refuses a
+ * census that would take more than half of what remained (or reads part of it under `--budget`),
  * reads the jobs of each run not in the cache four runs at a time (each `gh` call tried again twice on a failure), and
  * prints the census (`Census.rules.ts`) as tables or as JSON, with a line on the calls it made.
  *
@@ -22,7 +23,15 @@ import { censusLines, censusOf, halves, spanFits, toMeasure } from "./Census.rul
 import type { SpanListing, WorkflowJob, WorkflowRun } from "./Census.schema.ts"
 import { Census, CensusSpan, RunRead } from "./Census.schema.ts"
 import { AttemptRef, CensusCache } from "./CensusCache.service.ts"
-import { listingCalls, partialText, planOf, refusalText, summaryLine } from "./CensusQuota.rules.ts"
+import {
+  countingCalls,
+  listingCalls,
+  listingRefusal,
+  partialText,
+  planOf,
+  refusalText,
+  summaryLine
+} from "./CensusQuota.rules.ts"
 import { CallCount, CensusTake, RunsWithJobs } from "./CensusQuota.schema.ts"
 import { CiGitHub, RunsQuery } from "./CiGitHub.service.ts"
 
@@ -111,9 +120,11 @@ const byMade: Order.Order<WorkflowRun> = Order.mapInput(DateTime.Order, (run: Wo
  *
  * **Details**
  *
- * Reads the core quota (which costs no call of it), lists the window, and reads from the cache the jobs of each run
- * `choose` picks, at the attempt the listing gave. It then counts the calls left to make, the listing's and one for
- * each run not kept, and fails in words when they would take more than half of what remained before the listing.
+ * Reads the core quota (which costs no call of it), counts the window's runs with one call, and fails in words,
+ * listing nothing, when the listing alone would take more than the census may make. It then lists the window and
+ * reads from the cache the jobs of each run `choose` picks, at the attempt the listing gave, counts the calls left to
+ * make, the listing's and one for each run not kept, and fails in words when they would take more than half of what
+ * remained before the listing.
  * With a budget it reads the oldest runs not kept that fit in it and leaves the rest, saying so in `plan.left`.
  * Every read from GitHub goes through the cache, so a completed run is kept for the next read.
  *
@@ -125,6 +136,9 @@ export const runsWithJobs = Effect.fn("Census.runsWithJobs")(function* (
   const github = yield* CiGitHub
   const cache = yield* CensusCache
   const before = yield* github.coreQuota.pipe(ghAgain)
+  const expected = yield* github.runsCount(options.query).pipe(ghAgain)
+  const tooMany = listingRefusal({ runs: expected, quota: before, budget: options.budget })
+  if (O.isSome(tooMany)) return yield* RepoError.make({ path: "ci census", message: tooMany.value })
   const listings = yield* listingsOf(options.query)
   const listed = runsListed(listings)
   const repository = options.query.repository
@@ -166,7 +180,7 @@ export const runsWithJobs = Effect.fn("Census.runsWithJobs")(function* (
     listed,
     reads: A.appendAll(hits, fresh),
     plan,
-    made: count.listing + plan.reads,
+    made: countingCalls + count.listing + plan.reads,
     fromCache: hits.length,
     quota: after
   })

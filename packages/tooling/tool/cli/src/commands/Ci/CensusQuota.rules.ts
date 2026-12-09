@@ -46,12 +46,27 @@ export const listingCalls = (listings: ReadonlyArray<SpanListing>): number =>
   Num.sumAll(A.map(listings, (listing) => Num.max(Math.ceil(listing.runs.length / runsPerPage), 1)))
 
 /**
+ * The calls a census makes to count a window's runs before it lists them.
+ *
+ * @category constants
+ */
+export const countingCalls = 1
+
+/** The most calls a census may make: its budget, never more than remains, or half of what remains without one. */
+const allowedOf = (given: { readonly quota: CoreQuota; readonly budget: O.Option<number> }): number =>
+  O.match(given.budget, {
+    onNone: () => Math.floor(given.quota.remaining / 2),
+    onSome: (budget) => Num.min(budget, given.quota.remaining)
+  })
+
+/**
  * The plan a count of calls gives.
  *
  * **Details**
  *
  * Without a budget, the census may make half of the calls that remained, rounded down, and refuses when the runs not
- * kept would take it past that; a census with every run kept is never refused, since its listing is already made.
+ * kept would take it past that; a census with every run kept is never refused here, since its listing is already
+ * made (`listingRefusal` refuses a listing that is too much before it is made).
  * With a budget, it may make the budget's calls, never more than remained, and reads the oldest runs not kept up to
  * them; what does not fit is left for the next census.
  *
@@ -71,10 +86,7 @@ export const listingCalls = (listings: ReadonlyArray<SpanListing>): number =>
  */
 export const planOf = (count: CallCount): CallPlan => {
   const need = count.listing + count.uncached
-  const allowed = O.match(count.budget, {
-    onNone: () => Math.floor(count.quota.remaining / 2),
-    onSome: (budget) => Num.min(budget, count.quota.remaining)
-  })
+  const allowed = allowedOf(count)
   const refused = O.isNone(count.budget) && count.uncached > 0 && need > allowed
   const reads = refused ? 0 : Num.clamp(allowed - count.listing, { minimum: 0, maximum: count.uncached })
   return CallPlan.make({ need, allowed, reads, left: count.uncached - reads, refused })
@@ -87,6 +99,44 @@ const instantText = (at: DateTime.Utc): string =>
 /** What remains of the quota and when it starts again. */
 const quotaText = (quota: CoreQuota): string =>
   `${groupedCount(quota.remaining)} of ${groupedCount(quota.limit)} remain until ${instantText(quota.resetsAt)}`
+
+/**
+ * The sentence a census refuses with before it lists a window, none when the listing fits.
+ *
+ * **Details**
+ *
+ * The listing costs a call for each hundred runs, at least one, after the call that counted them. It is refused when
+ * those pass what the census may make: its budget, or half of what remains without one. A window of more runs than
+ * one listing gives is listed again by halves, so its listing costs more than is counted here.
+ *
+ * **Example** (A window whose listing alone is too much)
+ *
+ * ```ts
+ * import * as DateTime from "effect/DateTime"
+ * import * as O from "effect/Option"
+ * import { listingRefusal } from "./CensusQuota.rules.ts"
+ * import { CoreQuota } from "./CensusQuota.schema.ts"
+ *
+ * const quota = CoreQuota.make({ limit: 5000, remaining: 60, resetsAt: DateTime.makeUnsafe("2026-12-05T20:00:00Z") })
+ * O.isSome(listingRefusal({ runs: 4285, quota, budget: O.none() })) // => true
+ * ```
+ *
+ * @category formatting
+ */
+export const listingRefusal = (asked: {
+  readonly runs: number
+  readonly quota: CoreQuota
+  readonly budget: O.Option<number>
+}): O.Option<string> => {
+  const need = countingCalls + Num.max(Math.ceil(asked.runs / runsPerPage), 1)
+  const allowed = allowedOf(asked)
+  const most = O.isSome(asked.budget) ? "its budget" : "half of what remains"
+  return need > allowed
+    ? O.some(
+        `Listing the window's ${groupedCount(asked.runs)} completed runs needs ${groupedCount(need)} calls to GitHub (one to count them, one for each hundred listed), and ${quotaText(asked.quota)}; the census makes at most ${most} (${groupedCount(allowed)}). No run was listed. Run it again after ${instantText(asked.quota.resetsAt)}, or give a shorter asked with --since and --until.`
+      )
+    : O.none()
+}
 
 /**
  * The sentence a refused census ends with: the calls it needs, what remains and when it resets, how many runs are
