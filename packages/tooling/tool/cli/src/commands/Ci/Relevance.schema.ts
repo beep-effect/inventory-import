@@ -193,7 +193,7 @@ export class TurboRunTimes extends S.Opaque<TurboRunTimes, { readonly brand: uni
     tasks: S.Array(TurboTimedTask).pipe(S.annotateKey({ description: "Every task of the run" }))
   }).pipe(
     $I.annotate("TurboRunTimes", {
-      description: "Turbo's kept times of one run, as `--summarize` writes them to `.turbo/runs/<id>.json`"
+      description: "Turbo's kept times of one run, as turbo's `--summarize` writes them, one file a run"
     })
   )
 ) {
@@ -336,7 +336,7 @@ export declare namespace RunTimes {
  * @category models
  */
 export const JobVerdict = LiteralKit(["Planning", "Gate", "Reached", "NotReached", "Unmapped"]).pipe(
-  $I.annotate("JobVerdict", { description: "What a job of ci.yml is to a change" })
+  $I.annotate("JobVerdict", { description: "What a job of `ci.yml` is to a change" })
 )
 
 export type JobVerdict = typeof JobVerdict.Type
