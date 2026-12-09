@@ -25,6 +25,7 @@ import {
   layerOf,
   patternKey,
   place,
+  registeredKind,
   renamed
 } from "../src/commands/Laws/Kinds.schema.ts"
 
@@ -48,6 +49,23 @@ describe("the registry of kinds", () => {
     expect(place({ file: "src/Items.screen.tsx", layer: "domain", ui: false })).toEqual(
       Placement.cases.WrongLayer.make({ ending: "screen", heldBy: ["web", "app"] })
     )
+  })
+
+  it("reads the fixture kind only under a package's src/, so a test's or a scratchpad's fixtures keep no kind", () => {
+    const inSource = "packages/tooling/tool/app-map/src/Playwright.fixture.ts"
+    const elsewhere = [
+      "packages/client/test/Counting.fixture.ts",
+      "packages/client/test/support/Fetch.fixture.ts",
+      "packages/tooling/tool/app-map/test/fixtures/Browser.fixture.ts",
+      "scratchpad/experiments/data-table/test/table/Table.fixture.ts"
+    ]
+    expect(O.map(registeredKind(inSource), (kind) => kind.sourceOnly)).toEqual(O.some(true))
+    expect(place({ file: inSource, layer: "tool", ui: false })).toEqual(Placement.cases.Held.make({}))
+    expect(A.map(elsewhere, registeredKind)).toEqual(A.map(elsewhere, () => O.none()))
+    expect(A.map(elsewhere, (file) => place({ file, layer: "tool", ui: false }))).toEqual(
+      A.map(elsewhere, () => Placement.cases.Unknown.make({ ending: "fixture" }))
+    )
+    expect(O.isSome(registeredKind("packages/x/test/Item.view.ts"))).toBe(true)
   })
 
   it("leaves a package's internal files alone, and holds a library's file named for its module", () => {
