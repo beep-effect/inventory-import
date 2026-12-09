@@ -20,8 +20,6 @@
   "packages/foundation/ui-system/ui/src/components/data-table/data-table-utils.ts": 1,
   "packages/foundation/ui-system/ui/src/components/data-table/data-table.tsx": 2,
   "packages/foundation/ui-system/ui/src/components/sidebar.tsx": 3,
-  "packages/foundation/ui-system/ui/src/components/sonner.tsx": 2,
   "packages/foundation/ui-system/ui/src/components/sticky-table.tsx": 1,
-  "packages/foundation/ui-system/ui/src/components/toggle-group.tsx": 1,
   "packages/foundation/ui-system/ui/src/hooks/use-data-table.ts": 1
 }
