@@ -11,13 +11,16 @@ import * as Effect from "effect/Effect"
 import { identity } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as Result from "effect/Result"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as HttpClient from "effect/http/HttpClient"
 
+import { BetterAuth } from "@beep/better-auth/BetterAuth"
 import { D1 } from "@beep/d1/D1"
 
 import { withAuthReference } from "@inventory/access-host/AuthReference"
 import { AccessLive } from "@inventory/access-host/Host"
+import { integrationSwitches } from "@inventory/access-host/IntegrationStage"
 import { SessionIdentityLive } from "@inventory/access-host/SessionIdentity"
 import { SessionLookupLive } from "@inventory/access-host/SessionLookup"
 import { signIn } from "@inventory/access-host/SignIn"
@@ -75,17 +78,33 @@ export const makeWorkerApp = (afterAnswer: (work: Effect.Effect<void>) => void) 
     onSome: usernameDirectoryOver,
     onNone: () => (import.meta.env.DEV ? UsernameDirectoryMemory : Layer.empty)
   })
+  // The integration stage's test keys and plugin routes belong to its trial alone (AuthTrial.layer.ts reads them there):
+  // a Worker without the trial's database that carries either is refused at its first request.
+  const switches = integrationSwitches({
+    baseURL: env.BETTER_AUTH_URL,
+    sitekey: env.AUTH_TURNSTILE_SITE_KEY,
+    secret: env.AUTH_TURNSTILE_SECRET,
+    pluginRoutes: env.AUTH_TRIAL_PLUGIN_ROUTES
+  })
+  const ordinarySite = Result.match(switches, {
+    onFailure: () => false,
+    onSuccess: ({ testKeys, pluginRoutes }) => !testKeys && !pluginRoutes
+  })
   const auth = O.match(trial, {
     onNone: () =>
-      signIn({
-        database: env.DB,
-        production: import.meta.env.PROD,
-        backgroundTasks: O.some(waitUntil),
-        rateLimit: true,
-        signInCodes: O.none(),
-        // Better Auth's OpenAPI document, beside the API reference page: where that page is, in development only.
-        configureReference: import.meta.env.DEV ? withAuthReference : identity
-      }),
+      ordinarySite
+        ? signIn({
+            database: env.DB,
+            production: import.meta.env.PROD,
+            backgroundTasks: O.some(waitUntil),
+            rateLimit: true,
+            signInCodes: O.none(),
+            // Better Auth's OpenAPI document, beside the API reference page: where that page is, in development only.
+            configureReference: import.meta.env.DEV ? withAuthReference : identity
+          })
+        : Invariant.make({
+            message: "Only the integration stage's trial may carry its test keys or plugin routes."
+          }).pipe(Effect.die, Layer.effect(BetterAuth)),
     onSome: (site) =>
       site.pipe(
         Effect.map(({ auth }) => auth),

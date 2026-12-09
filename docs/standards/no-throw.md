@@ -37,6 +37,8 @@ failure channel, and `globalErrorInEffectCatch` refuses it as what a `catch` cal
   When the failure needs a specific status, carry it on the typed failure with `Runtime.errorExitCode`. A custom
   teardown is appropriate when the status depends on the whole `Exit`.
   [Exit-code decision](../../explorations/ideal-architecture/decisions/2026-12-05-process-exits-teardown.md).
+  `bun run beep laws process-exits` refuses `process.exit` and a write to `process.exitCode` in any first-party code
+  file ([laws](../laws.md)).
 - **In a test**, the test runner's own: `assertTrue(S.is(X)(value), "…")` from `@effect/vitest/utils` narrows as the
   throw did, and `fail("…")` from there ends a test with words.
 - **A test double that must fail as the platform does** (a `localStorage` that refuses with a `SecurityError`, a

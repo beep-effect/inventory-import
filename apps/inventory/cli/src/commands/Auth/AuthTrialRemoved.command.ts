@@ -14,10 +14,11 @@ import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import { CredentialsFromEnv as cloudflareCredentials } from "@distilled.cloud/cloudflare/Credentials"
 import * as D1 from "@distilled.cloud/cloudflare/d1"
 import * as Hyperdrive from "@distilled.cloud/cloudflare/hyperdrive"
-import * as Turnstile from "@distilled.cloud/cloudflare/turnstile"
 import * as Workers from "@distilled.cloud/cloudflare/workers"
 import * as Neon from "@distilled.cloud/neon"
 import { CredentialsFromEnv as neonCredentials } from "@distilled.cloud/neon/Credentials"
+
+import { integrationSiteWorker, turnstileTestKeys } from "@inventory/access-host/IntegrationStage"
 
 import { CommandFailed } from "../../Cli.errors.ts"
 import { example } from "../../Door.data.ts"
@@ -61,10 +62,17 @@ const recordedDeployment = Effect.gen(function* () {
     return yield* CommandFailed.make({
       message: "Removal unverified: deployment identifiers differ from the live readback."
     })
+  if (site !== integrationSiteWorker)
+    return yield* CommandFailed.make({
+      message: `The receipt must name the pinned site Worker ${integrationSiteWorker}.`
+    })
   if (site === model || child === parent)
     return yield* CommandFailed.make({
       message: "The receipt must identify distinct Workers and distinct Neon branches."
     })
+  // The integration stage binds Cloudflare's always-pass test keys, which are no resource of the account.
+  if (sitekey !== turnstileTestKeys.siteKey)
+    return yield* CommandFailed.make({ message: "The receipt must name Cloudflare's always-pass test site key." })
   return { ...expected, observedAt: retained.observedAt }
 })
 
@@ -80,7 +88,6 @@ const verify = Effect.gen(function* () {
     project,
     child,
     parent,
-    sitekey,
     observedAt
   } = yield* recordedDeployment
   // Verify the account and organization are reachable before interpreting any missing resource.
@@ -128,11 +135,6 @@ const verify = Effect.gen(function* () {
     absentTag: "HyperdriveConfigNotFound",
     read: Hyperdrive.getConfig({ accountId, hyperdriveId })
   })
-  yield* confirmTrialRemoval({
-    resource: `Turnstile widget ${sitekey}`,
-    absentTag: "WidgetNotFound",
-    read: Turnstile.getWidget({ accountId, sitekey })
-  })
   for (const branch of [child, parent]) {
     yield* confirmTrialRemoval({
       resource: `Neon branch ${branch}`,
@@ -146,17 +148,17 @@ const verify = Effect.gen(function* () {
     read: Neon.getProject({ project_id: project })
   })
   yield* Console.log(
-    "Verified removal of both Workers, D1, Hyperdrive, the widget, both Neon branches and the project."
+    "Verified removal of both Workers, D1, Hyperdrive, both Neon branches and the project; the stage had no widget."
   )
 })
 
 /**
- * Read the recorded Cloudflare and Neon resources after Alchemy destroys a Turnstile inbox trial.
+ * Read the recorded Cloudflare and Neon resources after Alchemy destroys the integration stage.
  *
  * @category commands
  */
 export const authTrialRemovedCommand = Command.make("trial-removed", {}, () => verify).pipe(
   Command.provide(Layer.mergeAll(cloudflareCredentials, neonCredentials, FetchHttpClient.layer)),
-  Command.withDescription("Verify removal of the Turnstile inbox trial's Cloudflare and Neon resources."),
+  Command.withDescription("Verify removal of the integration stage's Cloudflare and Neon resources."),
   example({ words: "", does: "Reads the resource IDs recorded before teardown" })
 )

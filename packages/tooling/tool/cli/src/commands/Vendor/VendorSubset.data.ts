@@ -11,6 +11,7 @@ import * as Data from "effect/Data"
 import * as S from "effect/Schema"
 
 import { $I } from "../../internal/identity.ts"
+import { SourcePatch } from "./Vendor.schema.ts"
 import identityEdits from "./identity-edits.json" with { type: "json" }
 
 /** One kit package: its name, and its folder, the same upstream and here. */
@@ -140,21 +141,8 @@ const statement = "import"
 // And `try` statements, which this repository bans: kept apart for the same reason, so the text is not taken for one.
 const keyword = "try"
 
-/**
- * Deliberate, minimal patches to vendored source and test files (a test's after its import rewrites), each with the
- * reason it exists and what would make it unnecessary upstream. A patch replaces exact text; a refresh fails when the text is gone, so a patch that upstream
- * has made unnecessary is noticed and removed. The import closure (which files are vendored) is computed from the
- * upstream files, omitting relative imports replaced by package-local modules. Additional imports are checked before copying.
- *
- * @category constants
- */
-export const sourcePatches: ReadonlyArray<{
-  readonly pkg: string
-  readonly file: string
-  readonly from: string
-  readonly to: string
-  readonly reason: string
-}> = [
+/** The patches as written, each file's in the order they apply. */
+const listed: ReadonlyArray<SourcePatch.Encoded> = [
   ...A.flatMap(identityEdits, ({ pkg, file, reason, edits }) =>
     A.map(edits, ({ from, to }) => ({ pkg, file, reason, from, to }))
   ),
@@ -600,6 +588,17 @@ ${statement} * as GlobalValue from "./GlobalValue.ts";`,
     reason: "As the patch above."
   }
 ]
+
+/**
+ * Deliberate, minimal patches to vendored source and test files (a test's after its import rewrites), each with the
+ * reason it exists and what would make it unnecessary upstream. A patch replaces exact text; a refresh fails when the text is gone, so a patch that upstream
+ * has made unnecessary is noticed and removed. The import closure (which files are vendored) is computed from the
+ * upstream files, omitting relative imports replaced by package-local modules. Additional imports are checked before copying.
+ * A file's patches apply in the order listed, each to the text the one before it left (`SourcePatch.applyAll`).
+ *
+ * @category constants
+ */
+export const sourcePatches: ReadonlyArray<SourcePatch> = A.map(listed, (patch) => SourcePatch.make(patch))
 
 /**
  * Exact specifiers supplied outside the upstream kit copy.

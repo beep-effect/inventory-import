@@ -83,6 +83,7 @@ import { ModuleFoldersFinding, moduleFolders } from "./ModuleFolders.check.ts"
 import { OrDieFinding, orDie } from "./OrDie.check.ts"
 import { PatternKeysFinding, patternKeys } from "./PatternKeys.check.ts"
 import { PrivatePathsFinding, privatePaths } from "./PrivatePaths.check.ts"
+import { processExits, processExitsSentence } from "./ProcessExits.check.ts"
 import { PropsTypesFinding, propsTypes } from "./PropsTypes.check.ts"
 import { withReach } from "./Reach.schema.ts"
 import { ScreensFinding, screens } from "./Screens.check.ts"
@@ -1199,6 +1200,22 @@ export const privatePathsCommand = Command.make("private-paths", {}, () =>
 )
 
 /**
+ * `laws process-exits [file...]`: no code ends the process itself or writes its exit status, through any binding of
+ * the process. Given files it reads only those, which is how an edit is answered at once.
+ *
+ * @category programs
+ */
+export const processExitsCommand = Command.make("process-exits", { files }, (flags) =>
+  Effect.flatMap(processExits(flags.files), emit(processExitsSentence))
+).pipe(
+  Command.withShortDescription("No process.exit and no write to process.exitCode, in any first-party code file"),
+  Command.withDescription(
+    "No process.exit and no write to process.exitCode, through any binding of the process (the global, globalThis.process, an import of node:process under any name, its exit imported by name, require), in any first-party code file git would commit, tests and fixtures included; the skill bundles an upstream owner holds and the kit's hashed files are not read. An expected failure carries its status on the typed failure ([Runtime.errorExitCode]) and runMain applies it (`docs/standards/no-throw.md`)"
+  ),
+  example({ does: "Checks that no code ends the process itself or writes its exit status" })
+)
+
+/**
  * `laws promises`: no Promise is written, but in what its three lists name.
  *
  * @category programs
@@ -1887,6 +1904,7 @@ export const lawsCommand = Command.make("laws").pipe(
     placesCommand.pipe(withReach("own")),
     pluralLawCommand.pipe(withReach("own")),
     privatePathsCommand.pipe(withReach("offered to the kit")),
+    processExitsCommand.pipe(withReach("offered to beep-effect")),
     promisesCommand.pipe(withReach("offered to beep-effect")),
     propsTypesCommand.pipe(withReach("own")),
     provenanceCommand.pipe(withReach("offered to beep-effect")),

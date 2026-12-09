@@ -94,7 +94,7 @@ describe("the registry", () => {
         result,
         RepoError.make({
           path: where,
-          message: `alchemy: the registry has no build of commit ${commit}. It builds commits of main only, and deletes a build a week after main has moved on.`
+          message: `alchemy: the registry has no build of commit ${commit}. It builds commits of main and of pull requests, and deletes a build of main a week after main has moved on.`
         })
       )
     })

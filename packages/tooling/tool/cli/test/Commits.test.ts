@@ -14,6 +14,7 @@ import * as S from "effect/Schema"
 
 import { expectTypeOf } from "vitest"
 
+import { err, out } from "../src/Report.schema.ts"
 import {
   changeClassesOf,
   classOf,
@@ -21,6 +22,7 @@ import {
   placeOf,
   placeOfScope,
   refusalsOf,
+  reportOf,
   stepsOf
 } from "../src/commands/Commits/Commits.rules.ts"
 import {
@@ -251,5 +253,15 @@ describe("refusalsOf", () => {
       "the scope `nowhere` names no workspace, packet, `scratch` or `repo`",
       "the Change-Class trailer says `logic`; the paths say `tooling`"
     ])
+  })
+})
+
+describe("reportOf", () => {
+  it("writes a heading naming the range, then each line the check printed, in a fenced block", () => {
+    expect(
+      reportOf({ range: "HEAD^1..HEAD^2", lines: [err("aaa fix(nowhere): a rule"), out("bbb fix: a rule: passes")] })
+    ).toBe(
+      "### Commit check, report only: HEAD^1..HEAD^2\n\n~~~\naaa fix(nowhere): a rule\nbbb fix: a rule: passes\n~~~\n"
+    )
   })
 })

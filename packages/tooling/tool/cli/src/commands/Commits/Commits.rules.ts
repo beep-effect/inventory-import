@@ -11,6 +11,7 @@ import * as Order from "effect/Order"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import type { Line } from "../../Report.schema.ts"
 import { endingOf } from "../Laws/Kinds.schema.ts"
 import type { CheckPlaces, CommitHeader, MessagedCommit } from "./Commits.schema.ts"
 import { Advances, ChangeClass, ChangeClasses, ConventionalType, PathClass } from "./Commits.schema.ts"
@@ -330,3 +331,25 @@ export const refusalsOf = (input: {
   ...classRefusals(input.commit),
   ...advancesRefusals({ advances: input.commit.advances, places: input.places })
 ]
+
+/**
+ * The Markdown a report of the check writes to the run's summary: a heading naming the range, then each line the
+ * check printed, as it printed it, in a fenced block.
+ *
+ * **Example** (A report of one commit that passes)
+ *
+ * ```ts
+ * import { out } from "../../Report.schema.ts"
+ * import { reportOf } from "./Commits.rules.ts"
+ *
+ * reportOf({ range: "HEAD^1..HEAD^2", lines: [out("aaa fix: a rule: passes")] })
+ * // => "### Commit check, report only: HEAD^1..HEAD^2\n\n~~~\naaa fix: a rule: passes\n~~~\n"
+ * ```
+ *
+ * @category formatting
+ */
+export const reportOf = (input: { readonly range: string; readonly lines: ReadonlyArray<Line> }): string =>
+  `### Commit check, report only: ${input.range}\n\n~~~\n${A.join(
+    A.map(input.lines, (line) => line.text),
+    "\n"
+  )}\n~~~\n`

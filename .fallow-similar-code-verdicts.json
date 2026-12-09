@@ -15941,6 +15941,78 @@
       "rationale": "holdingsOf already calls holdingsOfTasks: holdingsOfTasks lists the tasks the selected workspaces have a script for as holds of one partition; holdingsOf chooses the workspaces, tasks and shard part by the kind of the partition's work, and answers laws and journeys itself. One is the helper of the other, not a second implementation."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:5e5198d275df9aa0d41e429ffb90f0ce5b5f88ee2232aa8da3a25c4596934439",
+      "review_key": "similar-code:review:v1:05ceab3c7d11ef0267f6a6741cf37923b75326c1406276d4c20272b7c44203ae",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "signIn builds the D1 Better Auth layer for the ordinary site (rate limit, reference page in development); trialSignIn builds the trial's PostgreSQL layer with SCIM handoff to D1, the directory session view, the challenge and the integration stage's plugin routes. Both compose the shared plugin set; their stores and handlers differ."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:de9f41751c68c001c14f64e73ddb8fd736ffc79220f6c1d058b4d24d8b7b8308",
+      "review_key": "similar-code:review:v1:1e79def3fed40f356764212b8d3c0aec07e8e4b8f5de4d27fa59579ae6313b86",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Both start from authStartup and compose the shared plugin set. signIn builds the D1 Better Auth layer for the ordinary site (rate limit, reference page in development); trialSignIn builds the trial's PostgreSQL browser and directory drivers with the SCIM handoff to D1, the closed organization writes and the integration stage's plugin routes. Their stores and handlers differ."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:48b8deb00d701d6ce8ee12dd13ce6ff9ea5bf5c4740a0413438c8de0b5468bef",
+      "review_key": "similar-code:review:v1:6a4515522b09afcdb62a4534b052d9b2b01cf65e5237d95047ef70f344cbaf43",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "created and asserted in AuthTrialPasskey.command.ts are the two WebAuthn ceremonies over one shared ceremony helper: created calls navigator.credentials.create with the stage registration options, asserted calls navigator.credentials.get with its authentication options. Each already delegates to ceremony; only the page source and the refusal differ."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:5e6afff1f4e44ade320165835a2f14840cd4fd3b67d1bbf6c44f5bb69b157199",
+      "review_key": "similar-code:review:v1:a6f04199fbf0dad3576bfe938b78bbe2065cf37ef3f4653391cee1c923897882",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": true,
+      "refactor_safe": false,
+      "outcome": "intentional-duplication",
+      "rationale": "cookieOf in the inventory app SCIM slow test (takes a Response) and in the model app test support (takes Headers) both turn set-cookie lines into a cookie header. They are test-only helpers in two apps whose tests share no support package; a shared module for a three-line test helper would couple the two apps tests."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:f1f9ed76ec233d345b97382a4bb916f9ab21ab93901994c68479e6f2414aa4a1",
+      "review_key": "similar-code:review:v1:3b0d0421e391a6df473ccf6654a3bc61461d41714d3c12db0275a36bde973d26",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Both start from authStartup and compose the shared plugin set. signIn builds the D1 Better Auth layer for the ordinary site (rate limit, reference page in development); trialSignIn builds the trial PostgreSQL browser and directory drivers with the SCIM handoff to D1, the closed organization writes and the integration stage plugin routes. Their stores and handlers differ."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:abec63cfa0280956cef0197e254b1291465197d0339b790b61fc689f056e0545",
+      "review_key": "similar-code:review:v1:6fe06fed74f9278121bfa78d46d05b243e210dd96617bfd3f01571bbe818b933",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "followsRedirect decides whether a redirect may be followed (sign-in or read destinations); unsupportedReply composes it with the stream check to decide whether a reply is withheld. One is a part of the other, not a copy."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:cf9641e366a3fe166fb9ae4bc1efc262573dfdedef6f997f0beb010b21015cb5",
+      "review_key": "similar-code:review:v1:d5f9528afd595bf88997dedcb5628e7819e4a909c73a9ad504d86c2e6b533cc8",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "sessionRefusal judges the display number against the desktop session before any server is read; ownerRefusal judges the X server that holds the display's lock. Different inputs and different reasons; both return an optional refusal."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:debca29ecc29685a906c8529fbdd9edcda99aaaacf0567ee32add7f80e7d2540",
+      "review_key": "similar-code:review:v1:c0d4294b1e01ad11d2e7dac184202a67f58e00c3d46d856b48b6509d4c13a5d9",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Both are a rehearsal Workflow's run: check the run, address the object, then one step. CaptureStagingObject runs in the source account, answers identify, signs a capture and stores the capsule in the source buffer. RestoreStagingObject runs in the isolated account, checks an approved schema digest, reads the capsule and signs a restore. Each is deployed alone on its own operator Worker in a different account, so their checks, permits and buffers stay separate on purpose."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:49b082f568a6a9f4b2e3fc9c250ea5c2748545d511b5137df644be7e3cac4ff3",
       "review_key": "similar-code:review:v1:202a29d749adc788f874745237d03fdcd5f4cd9b8cb7f2783bc1419da886e485",
       "candidate_worthy": false,

@@ -40,6 +40,34 @@ const isPage = S.is(S.Literal("page"))
 const profileFolder = "profile"
 
 /**
+ * Copy the browser profile an earlier run of the same target left into a new run's folder, so the new run starts from
+ * the session that run signed in to. The earlier run is named by its folder beside the new one; Chrome's lock files
+ * and its debugging port file are left behind.
+ *
+ * @category programs
+ */
+export const resumeProfile = Effect.fn("Map.resumeProfile")(function* (input: {
+  /** The earlier run's folder name, such as `run-AbC123`. */
+  readonly run: string
+  /** The new run's folder. */
+  readonly directory: string
+}): Effect.fn.Return<void, string | PlatformError.PlatformError, FileSystem.FileSystem | Path.Path> {
+  const fs = yield* FileSystem.FileSystem
+  const paths = yield* Path.Path
+  if (!/^run-[A-Za-z0-9]+$/u.test(input.run))
+    return yield* Effect.fail("Name an earlier run of this target by its folder, such as run-AbC123.")
+  const source = paths.join(paths.dirname(input.directory), input.run, profileFolder)
+  if (!(yield* fs.exists(source))) return yield* Effect.fail("That run left no browser profile to resume.")
+  const copy = paths.join(input.directory, profileFolder)
+  yield* fs.copy(source, copy)
+  yield* Effect.forEach(
+    ["SingletonLock", "SingletonSocket", "SingletonCookie", "DevToolsActivePort"],
+    (name) => fs.remove(paths.join(copy, name), { force: true }),
+    { concurrency: 1, discard: true }
+  )
+})
+
+/**
  * Why a headed owned browser was not launched: no hidden X display was named for it
  *
  * @category constants
