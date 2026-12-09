@@ -61,7 +61,7 @@ for approval, registration and evaluation.
   diagnostic. Subprocess tests cover both cases and both abrupt publication boundaries. Each additional migration
   has a regression check for its externally observable behavior.
 - [x] The [registered trait](../../.agents/traits/let-typed-failures-carry-exit-codes.md) has an approval decision and an entry in the trait standard.
-- [ ] The trait meets the evaluation thresholds in the trait standard on examples of good and poor choices.
+- [x] The trait meets the evaluation thresholds in the trait standard on examples of good and poor choices ([evaluation](TRAIT-EVALUATION.md)).
 
 ## Decisions
 

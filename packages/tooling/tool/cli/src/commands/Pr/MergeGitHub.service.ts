@@ -1,6 +1,6 @@
 /**
  * What the merge gate asks GitHub, through `gh`: the pull request, its own run of CI on its head with that run's jobs
- * and the `main` it tested, `main`'s last finished push run, whether the pull request's base has a merge queue, a wait
+ * and the `main` it tested, `main`'s last finished push run and its last finished nightly run, whether the pull request's base has a merge queue, a wait
  * for a run, where the pull request stands in the merge queue, and the merge or the enqueue. Every call the gate makes
  * to GitHub goes through this one service, so a test stands in for it and no test merges anything.
  *
@@ -21,6 +21,7 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -30,9 +31,9 @@ import { ghOf } from "../../Gh.task.ts"
 import { Repo } from "../../Repo.service.ts"
 import { collapsedLine } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
-import { jobStateOf, testedMainOf } from "./PrMerge.rules.ts"
+import { earlierAttempts, isCompleted, jobStateOf, settled, speakingAttempt, testedMainOf } from "./PrMerge.rules.ts"
 import type { MainLanding } from "./PrMerge.schema.ts"
-import { CiJob, MainRun, MergeSubmission, MergeTarget, PrRun, QueueStanding } from "./PrMerge.schema.ts"
+import { CiJob, MainRun, MergeSubmission, MergeTarget, PrRun, QueueStanding, RunAttempt } from "./PrMerge.schema.ts"
 import type { PrNumber } from "./Provenance.schema.ts"
 
 /**
@@ -45,8 +46,17 @@ export interface MergeGitHubShape {
   readonly target: (number: PrNumber) => Effect.Effect<MergeTarget, RepoError>
   /** The latest run of `ci.yml` for a pull request on this head, with its jobs and the `main` it names. */
   readonly prRun: (head: string) => Effect.Effect<PrRun, RepoError>
-  /** `main`'s last finished push run of `ci.yml`, a cancelled one passed over. */
+  /**
+   * `main`'s push run of `ci.yml` that speaks for it (`speakingAttempt`), read at the attempt that settled: a rerun
+   * still running or cancelled speaks through the attempt before it.
+   */
   readonly mainRun: Effect.Effect<MainRun, RepoError>
+  /**
+   * `main`'s nightly run of `ci.yml` that speaks for it, the forced run of everything: of its `schedule` runs and its
+   * `workflow_dispatch` runs (the night asked for again), the newer of the two that speak, read at the attempt that
+   * settled, so a red night stays red while it runs again and after its rerun is cancelled.
+   */
+  readonly nightRun: Effect.Effect<MainRun, RepoError>
   /**
    * How the pull request's base takes its merge, from its `isMergeQueueEnabled`, which `gh pr merge` also acts on:
    * `Queue` where the base has a merge queue, `Direct` where it has none.
@@ -211,6 +221,29 @@ class RunOnWire extends S.Opaque<RunOnWire, { readonly brand: unique symbol }>()
   }).pipe($I.annotate("MergeRunOnWire", { description: "A workflow run as gh lists it" }))
 ) {}
 
+/** The runs one page of `main`'s finished runs asks for. */
+const RUNS_PAGE = 20
+
+/** A workflow run as GitHub's REST list gives it. */
+class MergeRestRunOnWire extends S.Opaque<MergeRestRunOnWire, { readonly brand: unique symbol }>()(
+  S.Struct({
+    id: S.Int.pipe(S.annotateKey({ description: "The run's id" })),
+    head_sha: S.String.pipe(S.annotateKey({ description: "The commit the run checked" })),
+    run_attempt: S.Int.pipe(S.annotateKey({ description: "Which attempt of the run this is, the first being 1" })),
+    status: S.String.pipe(
+      S.annotateKey({ description: "Where the attempt is: queued, in progress, completed and so on" })
+    ),
+    conclusion: S.String.pipe(S.annotateKey({ description: "How it ended; null while it runs" }), S.OptionFromNullOr)
+  }).pipe($I.annotate("MergeRestRunOnWire", { description: "A workflow run as GitHub's REST API gives it" }))
+) {}
+
+/** One page of a workflow's runs as GitHub's REST list gives it. */
+class MergeRunsPageOnWire extends S.Opaque<MergeRunsPageOnWire, { readonly brand: unique symbol }>()(
+  S.Struct({
+    workflow_runs: S.Array(MergeRestRunOnWire).pipe(S.annotateKey({ description: "The page's runs, newest first" }))
+  }).pipe($I.annotate("MergeRunsPageOnWire", { description: "One page of a workflow's runs" }))
+) {}
+
 /** A step of a job, by name. */
 class StepOnWire extends S.Opaque<StepOnWire, { readonly brand: unique symbol }>()(
   S.Struct({ name: S.String.pipe(S.annotateKey({ description: "The step's name, as the run shows it" })) }).pipe(
@@ -323,20 +356,123 @@ export const MergeGitHubLive: Layer.Layer<MergeGitHub, never, Repo> = Layer.effe
       })
     })
 
-    const mainRun: MergeGitHubShape["mainRun"] = Effect.gen(function* () {
-      const runs = yield* listed({
-        step: "Listing main's finished push runs",
-        filters: ["--branch", "main", "--event", "push", "--status", "completed", "--limit", "20"]
+    /** A run, or one attempt of it, as the gate weighs it. */
+    const attemptOf = (run: MergeRestRunOnWire): RunAttempt =>
+      RunAttempt.make({
+        runId: run.id,
+        head: run.head_sha,
+        attempt: run.run_attempt,
+        finished: isCompleted(run.status),
+        conclusion: run.conclusion
       })
-      const last = A.findFirst(runs, (run) => run.conclusion !== "cancelled" && run.conclusion !== "skipped")
-      if (O.isNone(last)) return MainRun.cases.None.make({})
-      const jobs = yield* jobsOf(last.value.databaseId)
-      return MainRun.cases.Found.make({
-        runId: last.value.databaseId,
-        head: last.value.headSha,
-        jobs: jobsAsRead(jobs)
+
+    /** A page of `main`'s runs of `ci.yml` made by one event, newest first, at their latest attempts, in any state. */
+    const runsPage = Effect.fn("MergeGitHub.runsPage")(function* (query: {
+      readonly event: string
+      readonly page: number
+    }): Effect.fn.Return<ReadonlyArray<RunAttempt>, RepoError> {
+      const step = `Listing main's ${query.event} runs, page ${query.page}`
+      const path =
+        `repos/{owner}/{repo}/actions/workflows/ci.yml/runs?branch=main&event=${query.event}` +
+        `&per_page=${RUNS_PAGE}&page=${query.page}`
+      const said = yield* gh({ step, args: ["api", path], stdin: "" })
+      const wire = yield* decoded(MergeRunsPageOnWire, step)(said)
+      return A.map(wire.workflow_runs, attemptOf)
+    })
+
+    /** One earlier attempt of a run. */
+    const earlier = Effect.fn("MergeGitHub.earlier")(function* (asked: {
+      readonly runId: number
+      readonly attempt: number
+    }): Effect.fn.Return<RunAttempt, RepoError> {
+      const step = `Reading attempt ${asked.attempt} of run ${asked.runId}`
+      const path = `repos/{owner}/{repo}/actions/runs/${asked.runId}/attempts/${asked.attempt}`
+      const said = yield* gh({ step, args: ["api", path], stdin: "" })
+      const run = yield* decoded(MergeRestRunOnWire, step)(said)
+      return attemptOf(run)
+    })
+
+    /** A run's attempts, latest first: its latest alone when that settled, else every one, read one at a time. */
+    const attemptsOf = (latest: RunAttempt): Effect.Effect<ReadonlyArray<RunAttempt>, RepoError> =>
+      settled(latest)
+        ? Effect.succeed([latest])
+        : Effect.forEach(earlierAttempts(latest), (attempt) => earlier({ runId: latest.runId, attempt }), {
+            concurrency: 1
+          }).pipe(Effect.map(A.prepend(latest)))
+
+    /**
+     * Of these runs, newest first, the attempt that speaks (`speakingAttempt`): a run's earlier attempts are read only
+     * when its latest did not settle.
+     */
+    const speakingIn = (runs: ReadonlyArray<RunAttempt>): Effect.Effect<O.Option<RunAttempt>, RepoError> =>
+      O.match(A.head(runs), {
+        onNone: () => Effect.succeedNone,
+        onSome: (latest) =>
+          attemptsOf(latest).pipe(
+            Effect.flatMap((attempts) =>
+              O.match(speakingAttempt(attempts), {
+                onSome: (attempt) => Effect.succeedSome(attempt),
+                onNone: () => speakingIn(A.drop(runs, 1))
+              })
+            )
+          )
       })
-    }).pipe(Effect.withSpan("MergeGitHub.mainRun"))
+
+    /** Of `main`'s runs made by one event, the attempt that speaks: page by page until one does or none is left. */
+    const lastOn = (query: {
+      readonly event: string
+      readonly page: number
+    }): Effect.Effect<O.Option<RunAttempt>, RepoError> =>
+      runsPage(query).pipe(
+        Effect.flatMap((runs) =>
+          speakingIn(runs).pipe(
+            Effect.filterOrElse(
+              (speaking) => O.isSome(speaking) || A.isReadonlyArrayEmpty(runs),
+              () => lastOn({ event: query.event, page: query.page + 1 })
+            )
+          )
+        )
+      )
+
+    /** A run of `main` with the jobs of the attempt that speaks, as the gate reads them, or none. */
+    const asMainRun = Effect.fn("MergeGitHub.asMainRun")(function* (
+      speaking: O.Option<RunAttempt>
+    ): Effect.fn.Return<MainRun, RepoError> {
+      if (O.isNone(speaking)) return MainRun.cases.None.make({})
+      const { runId, attempt, head } = speaking.value
+      const step = `Reading the jobs of attempt ${attempt} of run ${runId}`
+      const said = yield* gh({
+        step,
+        args: ["run", "view", `${runId}`, "--attempt", `${attempt}`, "--json", "jobs"],
+        stdin: ""
+      })
+      const wire = yield* decoded(JobsOnWire, step)(said)
+      return MainRun.cases.Found.make({ runId, head, jobs: jobsAsRead(wire.jobs) })
+    })
+
+    const mainRun: MergeGitHubShape["mainRun"] = lastOn({ event: "push", page: 1 }).pipe(
+      Effect.flatMap(asMainRun),
+      Effect.withSpan("MergeGitHub.mainRun")
+    )
+
+    // A run's id grows with each run made, so the larger of the two is the later night.
+    const nightRun: MergeGitHubShape["nightRun"] = Effect.all(
+      [lastOn({ event: "schedule", page: 1 }), lastOn({ event: "workflow_dispatch", page: 1 })],
+      {
+        concurrency: 1
+      }
+    ).pipe(
+      Effect.map(([scheduled, asked]) =>
+        A.last(
+          A.sort(
+            A.flatMap([scheduled, asked], O.toArray),
+            Order.mapInput(Order.Number, (run: RunAttempt) => run.runId)
+          )
+        )
+      ),
+      Effect.flatMap(asMainRun),
+      Effect.withSpan("MergeGitHub.nightRun")
+    )
 
     const landing: MergeGitHubShape["landing"] = Effect.fn("MergeGitHub.landing")(function* (
       number: PrNumber
@@ -465,6 +601,6 @@ export const MergeGitHubLive: Layer.Layer<MergeGitHub, never, Repo> = Layer.effe
       })
     })
 
-    return MergeGitHub.of({ target, prRun, mainRun, landing, watch, standing, enqueue, merge })
+    return MergeGitHub.of({ target, prRun, mainRun, nightRun, landing, watch, standing, enqueue, merge })
   })
 )
