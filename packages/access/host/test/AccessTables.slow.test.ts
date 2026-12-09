@@ -36,6 +36,7 @@ import { readerTags } from "@beep/locale/LocaleTag"
 import { account } from "@inventory/access-host/Account.table"
 import { activity } from "@inventory/access-host/Activity.table"
 import { StoredActivity } from "@inventory/access-host/AuditTrailStoreD1"
+import { deviceCode } from "@inventory/access-host/DeviceCode.table"
 import { invitation } from "@inventory/access-host/Invitation.table"
 import { jwks } from "@inventory/access-host/Jwks.table"
 import { member } from "@inventory/access-host/Member.table"
@@ -90,7 +91,8 @@ const accessTables: ReadonlyArray<SQLiteTable> = [
   oauthAccessToken,
   oauthConsent,
   oauthClientAssertion,
-  subscription
+  subscription,
+  deviceCode
 ]
 
 layer(Database, { timeout: "60 seconds" })("access's tables on the database the migrations build", (it) => {

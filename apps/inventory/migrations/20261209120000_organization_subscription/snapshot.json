@@ -3,7 +3,7 @@
   "dialect": "sqlite",
   "id": "8276b0f5-425b-4c39-acdd-012c161106e6",
   "prevIds": [
-    "7ee1cf48-561d-4b81-a68c-774d30dde9d3"
+    "9491337e-6bbf-4dfd-9053-04dfbc0755e6"
   ],
   "ddl": [
     {
@@ -16,6 +16,10 @@
     },
     {
       "name": "apikey",
+      "entityType": "tables"
+    },
+    {
+      "name": "deviceCode",
       "entityType": "tables"
     },
     {
@@ -76,10 +80,6 @@
     },
     {
       "name": "session",
-      "entityType": "tables"
-    },
-    {
-      "name": "subscription",
       "entityType": "tables"
     },
     {
@@ -651,6 +651,126 @@
     {
       "table": "apikey",
       "name": "metadata",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "deviceCode",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "deviceCode",
+      "name": "deviceCode",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "deviceCode",
+      "name": "userCode",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "deviceCode",
+      "name": "userId",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "deviceCode",
+      "name": "expiresAt",
+      "type": "date",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "deviceCode",
+      "name": "status",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "deviceCode",
+      "name": "lastPolledAt",
+      "type": "date",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "deviceCode",
+      "name": "pollingInterval",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "deviceCode",
+      "name": "clientId",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "deviceCode",
+      "name": "scope",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "deviceCode",
+      "name": "oauthClientId",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "deviceCode",
+      "name": "resources",
       "type": "text",
       "notNull": false,
       "autoincrement": false,
@@ -2039,16 +2159,6 @@
       "entityType": "columns"
     },
     {
-      "table": "organization",
-      "name": "stripeCustomerId",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
       "table": "organizationRole",
       "name": "id",
       "type": "text",
@@ -2272,196 +2382,6 @@
       "table": "session",
       "name": "activeTeamId",
       "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "subscription",
-      "name": "id",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "subscription",
-      "name": "plan",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "subscription",
-      "name": "referenceId",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "subscription",
-      "name": "stripeCustomerId",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "subscription",
-      "name": "stripeSubscriptionId",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "subscription",
-      "name": "status",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": "'incomplete'",
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "subscription",
-      "name": "periodStart",
-      "type": "date",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "subscription",
-      "name": "periodEnd",
-      "type": "date",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "subscription",
-      "name": "trialStart",
-      "type": "date",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "subscription",
-      "name": "trialEnd",
-      "type": "date",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "subscription",
-      "name": "cancelAtPeriodEnd",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": "0",
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "subscription",
-      "name": "cancelAt",
-      "type": "date",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "subscription",
-      "name": "canceledAt",
-      "type": "date",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "subscription",
-      "name": "endedAt",
-      "type": "date",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "subscription",
-      "name": "seats",
-      "type": "integer",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "subscription",
-      "name": "billingInterval",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "subscription",
-      "name": "stripeScheduleId",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "subscription",
-      "name": "createdAt",
-      "type": "date",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "subscription",
-      "name": "updatedAt",
-      "type": "date",
       "notNull": false,
       "autoincrement": false,
       "default": null,
@@ -2712,16 +2632,6 @@
       "table": "user",
       "name": "banExpires",
       "type": "date",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "user",
-      "name": "stripeCustomerId",
-      "type": "text",
       "notNull": false,
       "autoincrement": false,
       "default": null,
@@ -5693,6 +5603,34 @@
       "entityType": "indexes"
     },
     {
+      "table": "deviceCode",
+      "name": "deviceCode_deviceCode_uidx",
+      "columns": [
+        {
+          "value": "deviceCode",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "deviceCode",
+      "name": "deviceCode_userCode_uidx",
+      "columns": [
+        {
+          "value": "userCode",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
       "table": "invitation",
       "name": "invitation_organizationId_idx",
       "columns": [
@@ -8060,6 +7998,15 @@
       "entityType": "pks"
     },
     {
+      "table": "deviceCode",
+      "name": "deviceCode_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
       "table": "invitation",
       "name": "invitation_pk",
       "columns": [
@@ -8188,15 +8135,6 @@
     {
       "table": "session",
       "name": "session_pk",
-      "columns": [
-        "id"
-      ],
-      "nameExplicit": false,
-      "entityType": "pks"
-    },
-    {
-      "table": "subscription",
-      "name": "subscription_pk",
       "columns": [
         "id"
       ],
@@ -8634,6 +8572,78 @@
       "table": "apikey",
       "name": "apikey_metadata_text",
       "value": "\"metadata\" IS NULL OR typeof(\"metadata\") = 'text'",
+      "entityType": "checks"
+    },
+    {
+      "table": "deviceCode",
+      "name": "deviceCode_id_shape",
+      "value": "\"id\" IS NULL OR (typeof(\"id\") = 'text' AND length(\"id\") BETWEEN 1 AND 64 AND instr(\"id\", char(0)) = 0 AND \"id\" NOT GLOB '*[^A-Za-z0-9_-]*')",
+      "entityType": "checks"
+    },
+    {
+      "table": "deviceCode",
+      "name": "deviceCode_deviceCode_text",
+      "value": "\"deviceCode\" IS NULL OR typeof(\"deviceCode\") = 'text'",
+      "entityType": "checks"
+    },
+    {
+      "table": "deviceCode",
+      "name": "deviceCode_userCode_text",
+      "value": "\"userCode\" IS NULL OR typeof(\"userCode\") = 'text'",
+      "entityType": "checks"
+    },
+    {
+      "table": "deviceCode",
+      "name": "deviceCode_userId_text",
+      "value": "\"userId\" IS NULL OR typeof(\"userId\") = 'text'",
+      "entityType": "checks"
+    },
+    {
+      "table": "deviceCode",
+      "name": "deviceCode_expiresAt_instant",
+      "value": "\"expiresAt\" IS NULL OR strftime('%Y-%m-%dT%H:%M:%fZ', \"expiresAt\", '+0 days') IS \"expiresAt\"",
+      "entityType": "checks"
+    },
+    {
+      "table": "deviceCode",
+      "name": "deviceCode_status_text",
+      "value": "\"status\" IS NULL OR typeof(\"status\") = 'text'",
+      "entityType": "checks"
+    },
+    {
+      "table": "deviceCode",
+      "name": "deviceCode_lastPolledAt_instant",
+      "value": "\"lastPolledAt\" IS NULL OR strftime('%Y-%m-%dT%H:%M:%fZ', \"lastPolledAt\", '+0 days') IS \"lastPolledAt\"",
+      "entityType": "checks"
+    },
+    {
+      "table": "deviceCode",
+      "name": "deviceCode_pollingInterval_integer",
+      "value": "\"pollingInterval\" IS NULL OR typeof(\"pollingInterval\") = 'integer'",
+      "entityType": "checks"
+    },
+    {
+      "table": "deviceCode",
+      "name": "deviceCode_clientId_text",
+      "value": "\"clientId\" IS NULL OR typeof(\"clientId\") = 'text'",
+      "entityType": "checks"
+    },
+    {
+      "table": "deviceCode",
+      "name": "deviceCode_scope_text",
+      "value": "\"scope\" IS NULL OR typeof(\"scope\") = 'text'",
+      "entityType": "checks"
+    },
+    {
+      "table": "deviceCode",
+      "name": "deviceCode_oauthClientId_text",
+      "value": "\"oauthClientId\" IS NULL OR typeof(\"oauthClientId\") = 'text'",
+      "entityType": "checks"
+    },
+    {
+      "table": "deviceCode",
+      "name": "deviceCode_resources_text",
+      "value": "\"resources\" IS NULL OR typeof(\"resources\") = 'text'",
       "entityType": "checks"
     },
     {
@@ -9465,12 +9475,6 @@
       "entityType": "checks"
     },
     {
-      "table": "organization",
-      "name": "organization_stripeCustomerId_encoded",
-      "value": "\"stripeCustomerId\" IS NULL OR typeof(\"stripeCustomerId\") = 'text'",
-      "entityType": "checks"
-    },
-    {
       "table": "organizationRole",
       "name": "organizationRole_id_encoded",
       "value": "(typeof(\"id\") = 'text') AND (\"id\" IS NULL OR (length(\"id\") BETWEEN 1 AND 64 AND instr(\"id\", char(0)) = 0 AND \"id\" NOT GLOB '*[^A-Za-z0-9_-]*'))",
@@ -9606,120 +9610,6 @@
       "table": "session",
       "name": "session_activeTeamId_encoded",
       "value": "\"activeTeamId\" IS NULL OR typeof(\"activeTeamId\") = 'text'",
-      "entityType": "checks"
-    },
-    {
-      "table": "subscription",
-      "name": "subscription_id_shape",
-      "value": "\"id\" IS NULL OR (typeof(\"id\") = 'text' AND length(\"id\") BETWEEN 1 AND 64 AND instr(\"id\", char(0)) = 0 AND \"id\" NOT GLOB '*[^A-Za-z0-9_-]*')",
-      "entityType": "checks"
-    },
-    {
-      "table": "subscription",
-      "name": "subscription_plan_text",
-      "value": "\"plan\" IS NULL OR typeof(\"plan\") = 'text'",
-      "entityType": "checks"
-    },
-    {
-      "table": "subscription",
-      "name": "subscription_referenceId_text",
-      "value": "\"referenceId\" IS NULL OR typeof(\"referenceId\") = 'text'",
-      "entityType": "checks"
-    },
-    {
-      "table": "subscription",
-      "name": "subscription_stripeCustomerId_text",
-      "value": "\"stripeCustomerId\" IS NULL OR typeof(\"stripeCustomerId\") = 'text'",
-      "entityType": "checks"
-    },
-    {
-      "table": "subscription",
-      "name": "subscription_stripeSubscriptionId_text",
-      "value": "\"stripeSubscriptionId\" IS NULL OR typeof(\"stripeSubscriptionId\") = 'text'",
-      "entityType": "checks"
-    },
-    {
-      "table": "subscription",
-      "name": "subscription_status_text",
-      "value": "\"status\" IS NULL OR typeof(\"status\") = 'text'",
-      "entityType": "checks"
-    },
-    {
-      "table": "subscription",
-      "name": "subscription_periodStart_instant",
-      "value": "\"periodStart\" IS NULL OR strftime('%Y-%m-%dT%H:%M:%fZ', \"periodStart\", '+0 days') IS \"periodStart\"",
-      "entityType": "checks"
-    },
-    {
-      "table": "subscription",
-      "name": "subscription_periodEnd_instant",
-      "value": "\"periodEnd\" IS NULL OR strftime('%Y-%m-%dT%H:%M:%fZ', \"periodEnd\", '+0 days') IS \"periodEnd\"",
-      "entityType": "checks"
-    },
-    {
-      "table": "subscription",
-      "name": "subscription_trialStart_instant",
-      "value": "\"trialStart\" IS NULL OR strftime('%Y-%m-%dT%H:%M:%fZ', \"trialStart\", '+0 days') IS \"trialStart\"",
-      "entityType": "checks"
-    },
-    {
-      "table": "subscription",
-      "name": "subscription_trialEnd_instant",
-      "value": "\"trialEnd\" IS NULL OR strftime('%Y-%m-%dT%H:%M:%fZ', \"trialEnd\", '+0 days') IS \"trialEnd\"",
-      "entityType": "checks"
-    },
-    {
-      "table": "subscription",
-      "name": "subscription_cancelAtPeriodEnd_integer",
-      "value": "\"cancelAtPeriodEnd\" IS NULL OR typeof(\"cancelAtPeriodEnd\") = 'integer'",
-      "entityType": "checks"
-    },
-    {
-      "table": "subscription",
-      "name": "subscription_cancelAt_instant",
-      "value": "\"cancelAt\" IS NULL OR strftime('%Y-%m-%dT%H:%M:%fZ', \"cancelAt\", '+0 days') IS \"cancelAt\"",
-      "entityType": "checks"
-    },
-    {
-      "table": "subscription",
-      "name": "subscription_canceledAt_instant",
-      "value": "\"canceledAt\" IS NULL OR strftime('%Y-%m-%dT%H:%M:%fZ', \"canceledAt\", '+0 days') IS \"canceledAt\"",
-      "entityType": "checks"
-    },
-    {
-      "table": "subscription",
-      "name": "subscription_endedAt_instant",
-      "value": "\"endedAt\" IS NULL OR strftime('%Y-%m-%dT%H:%M:%fZ', \"endedAt\", '+0 days') IS \"endedAt\"",
-      "entityType": "checks"
-    },
-    {
-      "table": "subscription",
-      "name": "subscription_seats_integer",
-      "value": "\"seats\" IS NULL OR typeof(\"seats\") = 'integer'",
-      "entityType": "checks"
-    },
-    {
-      "table": "subscription",
-      "name": "subscription_billingInterval_text",
-      "value": "\"billingInterval\" IS NULL OR typeof(\"billingInterval\") = 'text'",
-      "entityType": "checks"
-    },
-    {
-      "table": "subscription",
-      "name": "subscription_stripeScheduleId_text",
-      "value": "\"stripeScheduleId\" IS NULL OR typeof(\"stripeScheduleId\") = 'text'",
-      "entityType": "checks"
-    },
-    {
-      "table": "subscription",
-      "name": "subscription_createdAt_instant",
-      "value": "\"createdAt\" IS NULL OR strftime('%Y-%m-%dT%H:%M:%fZ', \"createdAt\", '+0 days') IS \"createdAt\"",
-      "entityType": "checks"
-    },
-    {
-      "table": "subscription",
-      "name": "subscription_updatedAt_instant",
-      "value": "\"updatedAt\" IS NULL OR strftime('%Y-%m-%dT%H:%M:%fZ', \"updatedAt\", '+0 days') IS \"updatedAt\"",
       "entityType": "checks"
     },
     {
@@ -9870,12 +9760,6 @@
       "table": "user",
       "name": "user_banExpires_encoded",
       "value": "\"banExpires\" IS NULL OR typeof(\"banExpires\") = 'text'",
-      "entityType": "checks"
-    },
-    {
-      "table": "user",
-      "name": "user_stripeCustomerId_encoded",
-      "value": "\"stripeCustomerId\" IS NULL OR typeof(\"stripeCustomerId\") = 'text'",
       "entityType": "checks"
     },
     {
@@ -11892,6 +11776,355 @@
       "table": "projectionMarker",
       "name": "projectionMarker_importId_encoded",
       "value": "typeof(\"importId\") = 'text'",
+      "entityType": "checks"
+    },
+    {
+      "name": "subscription",
+      "entityType": "tables"
+    },
+    {
+      "table": "organization",
+      "name": "stripeCustomerId",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "subscription",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "subscription",
+      "name": "plan",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "subscription",
+      "name": "referenceId",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "subscription",
+      "name": "stripeCustomerId",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "subscription",
+      "name": "stripeSubscriptionId",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "subscription",
+      "name": "status",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'incomplete'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "subscription",
+      "name": "periodStart",
+      "type": "date",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "subscription",
+      "name": "periodEnd",
+      "type": "date",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "subscription",
+      "name": "trialStart",
+      "type": "date",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "subscription",
+      "name": "trialEnd",
+      "type": "date",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "subscription",
+      "name": "cancelAtPeriodEnd",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "0",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "subscription",
+      "name": "cancelAt",
+      "type": "date",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "subscription",
+      "name": "canceledAt",
+      "type": "date",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "subscription",
+      "name": "endedAt",
+      "type": "date",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "subscription",
+      "name": "seats",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "subscription",
+      "name": "billingInterval",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "subscription",
+      "name": "stripeScheduleId",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "subscription",
+      "name": "createdAt",
+      "type": "date",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "subscription",
+      "name": "updatedAt",
+      "type": "date",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "user",
+      "name": "stripeCustomerId",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "subscription",
+      "name": "subscription_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "organization",
+      "name": "organization_stripeCustomerId_encoded",
+      "value": "\"stripeCustomerId\" IS NULL OR typeof(\"stripeCustomerId\") = 'text'",
+      "entityType": "checks"
+    },
+    {
+      "table": "subscription",
+      "name": "subscription_id_shape",
+      "value": "\"id\" IS NULL OR (typeof(\"id\") = 'text' AND length(\"id\") BETWEEN 1 AND 64 AND instr(\"id\", char(0)) = 0 AND \"id\" NOT GLOB '*[^A-Za-z0-9_-]*')",
+      "entityType": "checks"
+    },
+    {
+      "table": "subscription",
+      "name": "subscription_plan_text",
+      "value": "\"plan\" IS NULL OR typeof(\"plan\") = 'text'",
+      "entityType": "checks"
+    },
+    {
+      "table": "subscription",
+      "name": "subscription_referenceId_text",
+      "value": "\"referenceId\" IS NULL OR typeof(\"referenceId\") = 'text'",
+      "entityType": "checks"
+    },
+    {
+      "table": "subscription",
+      "name": "subscription_stripeCustomerId_text",
+      "value": "\"stripeCustomerId\" IS NULL OR typeof(\"stripeCustomerId\") = 'text'",
+      "entityType": "checks"
+    },
+    {
+      "table": "subscription",
+      "name": "subscription_stripeSubscriptionId_text",
+      "value": "\"stripeSubscriptionId\" IS NULL OR typeof(\"stripeSubscriptionId\") = 'text'",
+      "entityType": "checks"
+    },
+    {
+      "table": "subscription",
+      "name": "subscription_status_text",
+      "value": "\"status\" IS NULL OR typeof(\"status\") = 'text'",
+      "entityType": "checks"
+    },
+    {
+      "table": "subscription",
+      "name": "subscription_periodStart_instant",
+      "value": "\"periodStart\" IS NULL OR strftime('%Y-%m-%dT%H:%M:%fZ', \"periodStart\", '+0 days') IS \"periodStart\"",
+      "entityType": "checks"
+    },
+    {
+      "table": "subscription",
+      "name": "subscription_periodEnd_instant",
+      "value": "\"periodEnd\" IS NULL OR strftime('%Y-%m-%dT%H:%M:%fZ', \"periodEnd\", '+0 days') IS \"periodEnd\"",
+      "entityType": "checks"
+    },
+    {
+      "table": "subscription",
+      "name": "subscription_trialStart_instant",
+      "value": "\"trialStart\" IS NULL OR strftime('%Y-%m-%dT%H:%M:%fZ', \"trialStart\", '+0 days') IS \"trialStart\"",
+      "entityType": "checks"
+    },
+    {
+      "table": "subscription",
+      "name": "subscription_trialEnd_instant",
+      "value": "\"trialEnd\" IS NULL OR strftime('%Y-%m-%dT%H:%M:%fZ', \"trialEnd\", '+0 days') IS \"trialEnd\"",
+      "entityType": "checks"
+    },
+    {
+      "table": "subscription",
+      "name": "subscription_cancelAtPeriodEnd_integer",
+      "value": "\"cancelAtPeriodEnd\" IS NULL OR typeof(\"cancelAtPeriodEnd\") = 'integer'",
+      "entityType": "checks"
+    },
+    {
+      "table": "subscription",
+      "name": "subscription_cancelAt_instant",
+      "value": "\"cancelAt\" IS NULL OR strftime('%Y-%m-%dT%H:%M:%fZ', \"cancelAt\", '+0 days') IS \"cancelAt\"",
+      "entityType": "checks"
+    },
+    {
+      "table": "subscription",
+      "name": "subscription_canceledAt_instant",
+      "value": "\"canceledAt\" IS NULL OR strftime('%Y-%m-%dT%H:%M:%fZ', \"canceledAt\", '+0 days') IS \"canceledAt\"",
+      "entityType": "checks"
+    },
+    {
+      "table": "subscription",
+      "name": "subscription_endedAt_instant",
+      "value": "\"endedAt\" IS NULL OR strftime('%Y-%m-%dT%H:%M:%fZ', \"endedAt\", '+0 days') IS \"endedAt\"",
+      "entityType": "checks"
+    },
+    {
+      "table": "subscription",
+      "name": "subscription_seats_integer",
+      "value": "\"seats\" IS NULL OR typeof(\"seats\") = 'integer'",
+      "entityType": "checks"
+    },
+    {
+      "table": "subscription",
+      "name": "subscription_billingInterval_text",
+      "value": "\"billingInterval\" IS NULL OR typeof(\"billingInterval\") = 'text'",
+      "entityType": "checks"
+    },
+    {
+      "table": "subscription",
+      "name": "subscription_stripeScheduleId_text",
+      "value": "\"stripeScheduleId\" IS NULL OR typeof(\"stripeScheduleId\") = 'text'",
+      "entityType": "checks"
+    },
+    {
+      "table": "subscription",
+      "name": "subscription_createdAt_instant",
+      "value": "\"createdAt\" IS NULL OR strftime('%Y-%m-%dT%H:%M:%fZ', \"createdAt\", '+0 days') IS \"createdAt\"",
+      "entityType": "checks"
+    },
+    {
+      "table": "subscription",
+      "name": "subscription_updatedAt_instant",
+      "value": "\"updatedAt\" IS NULL OR strftime('%Y-%m-%dT%H:%M:%fZ', \"updatedAt\", '+0 days') IS \"updatedAt\"",
+      "entityType": "checks"
+    },
+    {
+      "table": "user",
+      "name": "user_stripeCustomerId_encoded",
+      "value": "\"stripeCustomerId\" IS NULL OR typeof(\"stripeCustomerId\") = 'text'",
       "entityType": "checks"
     }
   ],
