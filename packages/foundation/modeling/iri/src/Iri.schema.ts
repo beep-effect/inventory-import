@@ -658,28 +658,25 @@ const isSchemeTailCodePoint = (codePoint: number): boolean =>
   isAlpha(codePoint) || isDigit(codePoint) || codePoint === 0x2b || codePoint === 0x2d || codePoint === DOT
 
 // The index of the colon that ends the scheme, or undefined when a code point before it is not allowed.
+// Whether a scheme stops at an index: at its colon, or at a code point a scheme does not allow.
+const stopsSchemeAt =
+  (input: string) =>
+  (index: number): boolean =>
+    input[index] === ":" || !isSchemeTailCodePoint(codePointAt(input, index) ?? -1)
+
 const endOfSchemeTail: {
   (start: number): (input: string) => ParseEnd
   (input: string, start: number): ParseEnd
-} = dual(2, (input: string, start: number): ParseEnd => {
-  let index = start
-
-  while (index < Str.length(input)) {
-    if (input[index] === ":") {
-      return index
-    }
-
-    const codePoint = codePointAt(input, index)
-
-    if (codePoint === undefined || !isSchemeTailCodePoint(codePoint)) {
-      return undefined
-    }
-
-    index += 1
-  }
-
-  return undefined
-})
+} = dual(2, (input: string, start: number): ParseEnd =>
+  start >= Str.length(input)
+    ? undefined
+    : pipe(
+        A.range(start, Str.length(input) - 1),
+        A.findFirst(stopsSchemeAt(input)),
+        O.filter((index) => input[index] === ":"),
+        O.getOrUndefined
+      )
+)
 
 const parseScheme: {
   (start: number): (input: string) => ParseEnd

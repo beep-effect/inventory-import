@@ -45,3 +45,11 @@ describe("guard schema property floor", () => {
   roundTrips("GuardMeasurement", GuardMeasurement)
   roundTrips("GuardExceeded", GuardExceeded)
 })
+
+describe("guard signal name", () => {
+  it.effect("keeps the plain Error name upstream gives it", () =>
+    Effect.sync(() => {
+      assert.strictEqual(GuardExceeded.fromReason("PatternTooLong", 65_536, 65_537).name, "Error")
+    })
+  )
+})

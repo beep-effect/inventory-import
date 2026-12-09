@@ -1676,13 +1676,22 @@ const entryTrailing: {
 const rendersAcrossLines: {
   (node: YamlNode, ctx: StringifyContext): boolean
   (ctx: StringifyContext): (node: YamlNode) => boolean
-} = dual(2, (node: YamlNode, ctx: StringifyContext): boolean => {
-  if (!(isYamlMap(node) || isYamlSeq(node))) return false
-  if (A.isReadonlyArrayEmpty<YamlPair | YamlNode>(node.items)) return false
-  const style = ctx.forceDefaultStyles ? ctx.defaultCollectionStyle : node.style
-  if (style === "block" || node.sourceMultiline === true) return true
-  return isYamlMap(node) ? A.some(node.items, pairHasOwnComments) : A.some(node.items, itemHasOwnComments)
-})
+} = dual(
+  2,
+  (node: YamlNode, ctx: StringifyContext): boolean =>
+    isFilledCollection(node) && (opensOnOwnLines(ctx)(node) || collectionHasOwnComments(node))
+)
+
+const isFilledCollection = (node: YamlNode): node is YamlMap | YamlSeq =>
+  (isYamlMap(node) || isYamlSeq(node)) && !A.isReadonlyArrayEmpty<YamlPair | YamlNode>(node.items)
+
+const opensOnOwnLines =
+  (ctx: StringifyContext) =>
+  (node: YamlMap | YamlSeq): boolean =>
+    (ctx.forceDefaultStyles ? ctx.defaultCollectionStyle : node.style) === "block" || node.sourceMultiline === true
+
+const collectionHasOwnComments = (node: YamlMap | YamlSeq): boolean =>
+  isYamlMap(node) ? A.some(node.items, pairHasOwnComments) : A.some(node.items, itemHasOwnComments)
 
 const pairHasOwnComments = (p: YamlPair): boolean =>
   P.isNotUndefined(pairLeading(p)) || P.isNotUndefined(pairOwner(p).comment) || pairSpaceBefore(p) === true
