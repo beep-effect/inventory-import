@@ -67,6 +67,7 @@ import type { PlannedReady } from "@inventory/catalog-domain/values/PlannedRow.v
 import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
 import { Invariant } from "@inventory/kernel/Invariant"
 import { Member } from "@inventory/kernel/Member"
+import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup, noVerdict } from "@inventory/kernel/SessionLookup"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 
@@ -163,54 +164,57 @@ const fieldsOf = Effect.fn("ProtocolReplay.fieldsOf")(function* (change: {
 type Client = Saga.Client<string, unknown, unknown, unknown>
 
 /** `CreateItems`' client, under the key the library gives it. */
-export interface WriterShape {
+export interface WriterClient {
   readonly start: Client["start"]
   readonly get: Client["get"]
 }
 const writerKey = "alchemy/Domain/Saga/CreateItems"
 
 /** `TakeBackItems`' client, under the key the library gives it. */
-export interface WalkerShape {
+export interface WalkerClient {
   readonly start: Client["start"]
   readonly get: Client["get"]
 }
 const walkerKey = "alchemy/Domain/Saga/TakeBackItems"
 
 /** The client the library keeps under a saga's key, read from the built model. */
-const writerOf = (found: WriterShape): WriterShape => found
-const walkerOf = (found: WalkerShape): WalkerShape => found
+const writerOf = (found: WriterClient): WriterClient => found
+const walkerOf = (found: WalkerClient): WalkerClient => found
 
 /** The real model as the driver uses it: its clients, the gate at `ItemRows` and the host's drain. */
 interface Hosted {
   readonly imports: Context.Service.Shape<typeof Import>
   readonly items: Context.Service.Shape<typeof Item>
   readonly rows: Context.Service.Shape<typeof ItemRowsMemory>
-  readonly writer: WriterShape
-  readonly walker: WalkerShape
+  readonly writer: WriterClient
+  readonly walker: WalkerClient
   readonly open: Ref.Ref<boolean>
   readonly drain: Effect.Effect<void>
 }
+
+/** Whom the model asks about: a member's id and organization. */
+type Asked = Parameters<SessionLookupShape["memberNow"]>[0]
 
 /**
  * The member record the model asks: whoever the driver names acts, so each member asked about is still in, as a viewer
  * (only the guarded read asks, and it reads membership, not role), and no verdict is given.
  */
-const stillIn = Layer.succeed(
-  SessionLookup,
-  SessionLookup.of({
-    verdictOf: noVerdict,
-    memberNow: Effect.fn("ProtocolReplay.memberNow")((asked) =>
-      Effect.succeedSome(
-        Member.make({
-          ...Struct.pick(asked, ["id", "organizationId"]),
-          name: "Driver",
-          role: "viewer",
-          organizationName: "Driver's"
-        })
-      )
-    )
+const stillIn = Layer.sync(SessionLookup, () => {
+  const verdictOf: SessionLookupShape["verdictOf"] = noVerdict
+  const memberNow: SessionLookupShape["memberNow"] = Effect.fn("ProtocolReplay.memberNow")(function* (
+    asked: Asked
+  ): Effect.fn.Return<O.Option<Member>> {
+    const driver = Member.make({
+      id: asked.id,
+      organizationId: asked.organizationId,
+      name: "Driver",
+      role: "viewer",
+      organizationName: "Driver's"
+    })
+    return yield* Effect.succeedSome(driver)
   })
-)
+  return SessionLookup.of({ verdictOf, memberNow })
+})
 
 /** A fresh real model on the memory host, with `ItemRows` held behind a gate, the import staged, the nudge item stored. */
 const fresh = Effect.fn("ProtocolReplay.fresh")(function* (): Effect.fn.Return<
