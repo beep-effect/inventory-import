@@ -479,10 +479,14 @@ const placement = ({
   judge
 }: {
   readonly root: "sourceRoot" | "testRoot"
-  readonly judge: (segments: ReadonlyArray<string>, name: string, pkg: ModulePackage) => O.Option<Misplaced>
+  readonly judge: (where: {
+    readonly segments: ReadonlyArray<string>
+    readonly name: string
+    readonly pkg: ModulePackage
+  }) => O.Option<Misplaced>
 }): Placement =>
   dual(2, (file: string, pkg: ModulePackage): O.Option<Misplaced> =>
-    judge(O.getOrElse(below(file, pkg[root]), A.empty<string>), nameOf(file), pkg)
+    judge({ segments: O.getOrElse(below(file, pkg[root]), A.empty<string>), name: nameOf(file), pkg })
   )
 
 /**
@@ -519,7 +523,7 @@ const placement = ({
  */
 export const placeSource: Placement = placement({
   root: "sourceRoot",
-  judge: (segments, name, pkg): O.Option<Misplaced> =>
+  judge: ({ segments, name, pkg }): O.Option<Misplaced> =>
     A.length(segments) === 1
       ? rootSourcePlace({ name, pkg })
       : O.exists(A.head(segments), (first) => A.contains(pkg.modules, first))
@@ -561,7 +565,7 @@ export const placeSource: Placement = placement({
  */
 export const placeTest: Placement = placement({
   root: "testRoot",
-  judge: (segments, name, pkg): O.Option<Misplaced> =>
+  judge: ({ segments, name, pkg }): O.Option<Misplaced> =>
     A.length(segments) > 1 && O.exists(A.head(segments), (first) => A.contains(pkg.modules, first))
       ? O.none()
       : moduleByStem(pkg.modules, stemOf(name)).pipe(

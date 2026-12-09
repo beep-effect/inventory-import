@@ -423,19 +423,22 @@ const judgedOnce = ({
   now
 }: {
   readonly asked: "carries" | "names"
-  readonly now: (node: Node, env: Env) => boolean
+  readonly now: (at: { readonly node: Node; readonly env: Env }) => boolean
 }): { (env: Env): (value: Node) => boolean; (value: Node, env: Env): boolean } => {
-  const judge = (value: Node, env: Env): boolean =>
-    counted(value, false, () => {
-      const node = unwrapped(value)
-      const known = judgedOf(node, env)[asked]
-      if (known !== undefined) return known
-      for (const link of linksUnder(node, env, asked)) judge(link, env)
-      const fresh = now(node, env)
-      env.judged.set(node, { ...judgedOf(node, env), [asked]: fresh })
-      return fresh
-    })
-  return dual(2, judge)
+  const judge: { (env: Env): (value: Node) => boolean; (value: Node, env: Env): boolean } = dual(
+    2,
+    (value: Node, env: Env): boolean =>
+      counted(value, false, () => {
+        const node = unwrapped(value)
+        const known = judgedOf(node, env)[asked]
+        if (known !== undefined) return known
+        for (const link of linksUnder(node, env, asked)) judge(link, env)
+        const fresh = now({ node, env })
+        env.judged.set(node, { ...judgedOf(node, env), [asked]: fresh })
+        return fresh
+      })
+  )
+  return judge
 }
 
 /**
@@ -445,7 +448,7 @@ const judgedOnce = ({
  * "")`, `[x._tag].join("")`: with no words between them a joined tag is the tag, with words it is still compared as
  * one), and what `yield*` or `await` takes out of any of these.
  */
-const carriesTag = judgedOnce({ asked: "carries", now: (node, env) => carriesNow(node, env) })
+const carriesTag = judgedOnce({ asked: "carries", now: ({ node, env }) => carriesNow(node, env) })
 
 const carriesIn: {
   (key: string, env: Env): (node: Node) => boolean
@@ -541,7 +544,7 @@ const joinedLists = (join: Node): ReadonlyArray<Node> =>
  * one was put in, and a choice of these. Handed on (a message, a key) it passes; compared, or handed to an
  * expectation, it tells a case. Tags joined are the tag itself (`carriesTag`).
  */
-const namesTag = judgedOnce({ asked: "names", now: (node, env) => namesNow(node, env) })
+const namesTag = judgedOnce({ asked: "names", now: ({ node, env }) => namesNow(node, env) })
 
 /** Whether the part of a node under a key names a tag. */
 const namesUnder = ({ node, env, key }: Reading & { readonly key: string }): boolean =>

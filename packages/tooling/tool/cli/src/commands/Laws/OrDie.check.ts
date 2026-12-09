@@ -80,7 +80,7 @@ export const orDieRead: ReadonlyArray<string> = ["apps/", "packages/", "scratchp
  */
 export const OrDieFinding = S.TaggedUnion({
   Clean: listedPlaces,
-  At: placeAtCase,
+  At: placeAtCase(),
   ...ledgerLawFindingCases()
 }).pipe(
   $I.annotate("OrDieFinding", {

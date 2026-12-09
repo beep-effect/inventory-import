@@ -102,10 +102,10 @@ export const DiagnosticsFinding = S.TaggedUnion({
       S.annotateKey({ description: "Whether a directive is among what is refused, or only the ledger" })
     )
   },
-  Unlisted: unlistedCase,
-  At: placeAtCase,
+  Unlisted: unlistedCase(),
+  At: placeAtCase(),
   Standing: grewFindingFields("A listed file whose number of directives moved"),
-  Ledger: ledgerSaidCase
+  Ledger: ledgerSaidCase()
 }).pipe(
   $I.annotate("DiagnosticsFinding", {
     description: "Whether a diagnostic directive was found, and each place it appears."

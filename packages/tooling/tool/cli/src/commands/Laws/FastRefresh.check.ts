@@ -98,10 +98,10 @@ export const FastRefreshFinding = S.TaggedUnion({
       S.annotateKey({ description: "Why the profile, git's list or oxlint's report could not be read" })
     )
   },
-  At: placeAtCase,
+  At: placeAtCase(),
   Standing: grewFindingFields("A listed file whose number of places moved"),
-  Ledger: ledgerSaidCase,
-  Silenced: silencedCase
+  Ledger: ledgerSaidCase(),
+  Silenced: silencedCase()
 }).pipe(
   $I.annotate("FastRefreshFinding", {
     description: "Every file of screens exports components only, or a refusal and each place one does not"

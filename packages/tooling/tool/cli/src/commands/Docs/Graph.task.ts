@@ -91,7 +91,7 @@ export const GraphFinding = S.TaggedUnion({
     external: countKey("How many links point outside the repository"),
     unparsed: countKey("How many frontmatter blocks are no YAML mapping")
   },
-  ...documentFindingFields
+  ...documentFindingFields()
 }).pipe(
   $I.annotate("GraphFinding", { description: "What the corpus reader finds in the documents" }),
   withStatics((schema) => ({

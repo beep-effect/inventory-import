@@ -96,7 +96,7 @@ export declare namespace WorkflowFingerprint {
  *
  * @category constants
  */
-export const workflowDriftCases = {
+export const workflowDriftCases = () => ({
   Changed: {
     file: WorkflowFileName.pipe(S.annotateKey({ description: "The file in the workflows folder" })),
     planned: Sha256Hex.pipe(S.annotateKey({ description: "The fingerprint the plan holds" })),
@@ -108,7 +108,7 @@ export const workflowDriftCases = {
   Missing: {
     file: WorkflowFileName.pipe(S.annotateKey({ description: "A file the plan names and the folder does not hold" }))
   }
-}
+})
 
 /**
  * A workflow file that differs from the pre-push plan
@@ -119,7 +119,7 @@ export const workflowDriftCases = {
  *
  * @category models
  */
-export const WorkflowDrift = S.TaggedUnion(workflowDriftCases).pipe(
+export const WorkflowDrift = S.TaggedUnion(workflowDriftCases()).pipe(
   $I.annotate("WorkflowDrift", { description: "A workflow file that differs from the pre-push plan" }),
   withStatics((schema) => ({
     driftSentence: schema.match({

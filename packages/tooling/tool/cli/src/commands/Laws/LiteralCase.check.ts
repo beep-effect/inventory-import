@@ -67,7 +67,7 @@ export const literalCaseRead: ReadonlyArray<string> = ["apps/", "packages/", "sc
 export const LiteralCaseFinding = S.TaggedUnion({
   Clean: {},
   Broken: {},
-  Unlisted: unlistedCase,
+  Unlisted: unlistedCase(),
   At: {
     place: S.String.pipe(S.annotateKey({ description: "The file and line of the member, as file:line" })),
     member: S.String.pipe(S.annotateKey({ description: "The member as it is written" })),

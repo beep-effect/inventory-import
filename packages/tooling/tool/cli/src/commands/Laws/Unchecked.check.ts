@@ -80,7 +80,7 @@ export const uncheckedRead: ReadonlyArray<string> = ["apps/", "packages/", "scra
  */
 export const UncheckedFinding = S.TaggedUnion({
   Clean: listedPlaces,
-  At: placeAtCase,
+  At: placeAtCase(),
   ...ledgerLawFindingCases()
 }).pipe(
   $I.annotate("UncheckedFinding", {

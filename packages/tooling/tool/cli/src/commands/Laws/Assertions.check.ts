@@ -714,8 +714,8 @@ export const AssertionsFinding = S.TaggedUnion({
       S.annotateKey({ description: "A listed file with no number held, or a number for no listed file" })
     )
   },
-  Ledger: ledgerSaidCase,
-  Silenced: silencedCase,
+  Ledger: ledgerSaidCase(),
+  Silenced: silencedCase(),
   Cast: {
     place: S.String.pipe(S.annotateKey({ description: "The file and line that reaches `cast`, as file:line" }))
   }

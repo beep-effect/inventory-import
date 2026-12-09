@@ -33,6 +33,17 @@ import type { Node } from "./tryCode.ts"
 import { child as field, identifierName, memberProperty, syntaxNodeTypes, textOf } from "./tryCode.ts"
 
 /**
+ * Whether a step from `module` named `verb` keeps the schema's identifier: `withStatics`, `withJsonText`, which only
+ * adds statics, or a schema operation that keeps it.
+ */
+const keepsName = ({ verb, module }: { readonly verb: string; readonly module: string }): boolean => {
+  if (verb === "withStatics")
+    return module === "@beep/schema/SchemaUtils/withStatics" || module === "@beep/schema/SchemaUtils"
+  if (verb === "withJsonText") return module === "@beep/schema/Wire"
+  return module === schemaModule && A.contains(keepsIdentifier, verb)
+}
+
+/**
  * Resolves the operation that follows a naming annotation to its defining module.
  *
  * @category predicates
@@ -42,7 +53,9 @@ export const preservesName = (at: {
   readonly imports: HashMap.HashMap<string, Imported>
   readonly bindings: ReturnType<typeof bindingsOf>
 }): boolean => {
-  const callee = O.map(bareAt(at.node, "callee"), at.bindings.resolve)
+  // A step handed to `pipe` by its name (`withJsonText`) is its own callee.
+  const named = at.node.type === syntaxNodeTypes.Identifier ? O.some(at.node) : bareAt(at.node, "callee")
+  const callee = O.map(named, at.bindings.resolve)
   const receiver = O.flatMap(callee, (c) => (c.type === "MemberExpression" ? bareAt(c, "object") : O.some(c)))
   const entry = receiver.pipe(
     O.flatMap(at.bindings.unboundName),
@@ -55,12 +68,7 @@ export const preservesName = (at: {
         ? memberProperty(callee.value)
         : O.none()
       : entry.value.imported
-  return O.exists(name, (verb) =>
-    verb === "withStatics"
-      ? entry.value.module === "@beep/schema/SchemaUtils/withStatics" ||
-        entry.value.module === "@beep/schema/SchemaUtils"
-      : entry.value.module === schemaModule && A.contains(keepsIdentifier, verb)
-  )
+  return O.exists(name, (verb) => keepsName({ verb, module: entry.value.module }))
 }
 
 /**
@@ -865,15 +873,17 @@ export interface Chain {
 }
 
 /** The chain of a call's first argument, its steps carried on by `more`: the call alone when it has none. */
-const chainedFrom = (
-  call: { readonly at: Node; readonly args: ReadonlyArray<Node>; readonly context: Context },
-  more: (steps: ReadonlyArray<Step>) => ReadonlyArray<Step>
-): Chain =>
+const chainedFrom = (call: {
+  readonly at: Node
+  readonly args: ReadonlyArray<Node>
+  readonly context: Context
+  readonly more: (steps: ReadonlyArray<Step>) => ReadonlyArray<Step>
+}): Chain =>
   O.match(A.head(call.args), {
     onNone: () => ({ base: call.at, steps: [] }),
     onSome: (self) => {
       const inner = chainOf(self, call.context)
-      return { base: inner.base, steps: more(inner.steps) }
+      return { base: inner.base, steps: call.more(inner.steps) }
     }
   })
 /** Whether a callee is `pipe` from effect/Function, under its own name or another. */
@@ -1005,12 +1015,20 @@ export const chainOf: {
   // `$I.annotate(schema, "X", r)`: the schema is the chain, the call its last step.
   const verb = composerVerb(at, context)
   if (O.contains(verb, "annotate") && A.length(args) >= 3)
-    return chainedFrom({ at, args, context }, (steps) =>
-      A.append(steps, { name: "annotate", slot: slotOf(at, context), node: at })
-    )
+    return chainedFrom({
+      at,
+      args,
+      context,
+      more: (steps) => A.append(steps, { name: "annotate", slot: slotOf(at, context), node: at })
+    })
   // `pipe(schema, ...steps)` from effect/Function.
   if (isFunctionPipe({ callee, context }))
-    return chainedFrom({ at, args, context }, (steps) => A.appendAll(steps, A.map(A.drop(args, 1), stepOf(context))))
+    return chainedFrom({
+      at,
+      args,
+      context,
+      more: (steps) => A.appendAll(steps, A.map(A.drop(args, 1), stepOf(context)))
+    })
   if (callee.type !== "MemberExpression") return { base: at, steps: [] }
   return memberChain({ at, callee, args, context })
 })

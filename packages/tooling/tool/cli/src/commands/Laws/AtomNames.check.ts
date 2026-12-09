@@ -64,7 +64,7 @@ export const AtomNamesFinding = S.TaggedUnion({
     )
   },
   At: {
-    ...placeAtCase,
+    ...placeAtCase(),
     name: S.String.pipe(S.annotateKey({ description: "The name as the file exports it" })),
     fault: AtomNameFault.pipe(S.annotateKey({ description: "What is wrong with the name" })),
     instead: S.String.pipe(S.annotateKey({ description: "The name to write instead" }))

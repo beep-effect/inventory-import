@@ -19,6 +19,8 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import type { CheckFailed } from "../../Cli.errors.ts"
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
@@ -57,10 +59,19 @@ class Skip extends S.Opaque<Skip, { readonly brand: unique symbol }>()(
   }).pipe($I.annotate("Skip", { description: "Work a similar-code discovery skipped, counted by reason" }))
 ) {}
 
+// literal-case: fallow writes its completion status in lowercase.
+const CompletionStatus = LiteralKit(["complete", "partial"]).pipe(
+  $I.annotate("CompletionStatus", { description: "Whether a similar-code discovery, or one of its phases, completed" })
+)
+
+// literal-case: fallow writes how a verdict matched a candidate in kebab case.
+const VerdictMatch = LiteralKit(["candidate-id", "review-key", "unverified", "ambiguous"]).pipe(
+  $I.annotate("VerdictMatch", { description: "How a verdict matched a similar-code candidate, if one did" })
+)
+
 class Completion extends S.Opaque<Completion, { readonly brand: unique symbol }>()(
   S.Struct({
-    // literal-case: fallow writes its completion status in lowercase.
-    status: S.Literals(["complete", "partial"]).pipe(S.annotateKey({ description: "Whether every phase completed" })),
+    status: CompletionStatus.pipe(S.annotateKey({ description: "Whether every phase completed" })),
     phases: S.Array(PhaseCompletion).pipe(S.annotateKey({ description: "Each phase, in pipeline order" })),
     skips: S.Array(Skip).pipe(S.annotateKey({ description: "The skipped work, by phase and reason" }))
   }).pipe($I.annotate("Completion", { description: "Whether a similar-code discovery finished its work" }))
@@ -75,7 +86,7 @@ class CandidateKeys extends S.Opaque<CandidateKeys, { readonly brand: unique sym
 
 const decided = S.NullOr(S.Boolean).pipe(S.optionalKey)
 
-class Verdict extends S.Opaque<Verdict, { readonly brand: unique symbol }>()(
+class SimilarCodeVerdict extends S.Opaque<SimilarCodeVerdict, { readonly brand: unique symbol }>()(
   S.Struct({
     candidate_id: S.String.pipe(S.annotateKey({ description: "The candidate's id when the verdict was given" })),
     review_key: S.String.pipe(S.annotateKey({ description: "The candidate's review key" })),
@@ -84,7 +95,7 @@ class Verdict extends S.Opaque<Verdict, { readonly brand: unique symbol }>()(
     refactor_safe: decided.pipe(S.annotateKey({ description: "Whether consolidating them is safe" })),
     outcome: S.String.pipe(S.annotateKey({ description: "fallow's outcome, such as related-but-distinct" })),
     rationale: S.String.pipe(S.annotateKey({ description: "Why, from the inspected sources" }))
-  }).pipe($I.annotate("Verdict", { description: "A reviewer's verdict on one similar-code candidate" }))
+  }).pipe($I.annotate("SimilarCodeVerdict", { description: "A reviewer's verdict on one similar-code candidate" }))
 ) {}
 
 /**
@@ -99,9 +110,31 @@ class Verdict extends S.Opaque<Verdict, { readonly brand: unique symbol }>()(
 export class SimilarCodeVerdicts extends S.Opaque<SimilarCodeVerdicts, { readonly brand: unique symbol }>()(
   S.Struct({
     schema_version: S.String.pipe(S.annotateKey({ description: "The verdict document's version" })),
-    verdicts: S.Array(Verdict).pipe(S.annotateKey({ description: "One verdict for each reviewed candidate" }))
+    verdicts: S.Array(SimilarCodeVerdict).pipe(
+      S.annotateKey({ description: "One verdict for each reviewed candidate" })
+    )
   }).pipe($I.annotate("SimilarCodeVerdicts", { description: "The committed verdicts on similar-code candidates" }))
 ) {}
+
+export declare namespace SimilarCodeVerdicts {
+  /**
+   * The verdicts file as fallow writes it.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly schema_version: string
+    readonly verdicts: ReadonlyArray<{
+      readonly candidate_id: string
+      readonly review_key: string
+      readonly candidate_worthy?: boolean | null
+      readonly behaviorally_equivalent?: boolean | null
+      readonly refactor_safe?: boolean | null
+      readonly outcome: string
+      readonly rationale: string
+    }>
+  }
+}
 
 /**
  * A similar-code discovery, as the gate reads it
@@ -119,6 +152,28 @@ export class SimilarCodeDiscovery extends S.Opaque<SimilarCodeDiscovery, { reado
     candidates: S.Array(CandidateKeys).pipe(S.annotateKey({ description: "The ids of every candidate it lists" }))
   }).pipe($I.annotate("SimilarCodeDiscovery", { description: "A similar-code discovery, as the gate reads it" }))
 ) {}
+
+export declare namespace SimilarCodeDiscovery {
+  /**
+   * The discovery as fallow writes it.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly completion: {
+      readonly status: "complete" | "partial"
+      readonly phases: ReadonlyArray<{
+        readonly phase: string
+        readonly status: string
+        readonly processed: number
+        readonly total?: number | null
+        readonly reason?: string | null
+      }>
+      readonly skips: ReadonlyArray<{ readonly phase: string; readonly reason: string; readonly count: number }>
+    }
+    readonly candidates: ReadonlyArray<{ readonly candidate_id: string; readonly review_key: string }>
+  }
+}
 
 class FunctionPlace extends S.Opaque<FunctionPlace, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -163,6 +218,26 @@ export class SimilarCodeReview extends S.Opaque<SimilarCodeReview, { readonly br
     $I.annotate("SimilarCodeReview", { description: "fallow's join of a discovery's candidates with the verdicts" })
   )
 ) {}
+
+export declare namespace SimilarCodeReview {
+  /**
+   * The review as fallow writes it.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly candidates: ReadonlyArray<{
+      readonly candidate: {
+        readonly candidate_id: string
+        readonly review_key: string
+        readonly left: { readonly path: string; readonly name: string; readonly start_line: number }
+        readonly right: { readonly path: string; readonly name: string; readonly start_line: number }
+        readonly similarity: number
+      }
+      readonly verdict_match: string
+    }>
+  }
+}
 
 /**
  * Every similar-code candidate has a verdict, or what is open
@@ -290,9 +365,9 @@ export const partialFindings = (input: {
   readonly file: string
 }): ReadonlyArray<SimilarCodeFinding> => {
   const { completion } = input.discovery
-  if (completion.status === "complete") return []
+  if (CompletionStatus.is.complete(completion.status)) return []
   const phases = A.map(
-    A.filter(completion.phases, (phase) => phase.status !== "complete"),
+    A.filter(completion.phases, (phase) => !CompletionStatus.is.complete(phase.status)),
     (phase) =>
       SimilarCodeFinding.cases.Phase.make({
         phase: phase.phase,
@@ -314,7 +389,7 @@ const placeOf = (place: Pick<FunctionPlace, "path" | "name" | "start_line">): st
   `${place.path}:${place.start_line} ${place.name}`
 
 const isMatched = (reviewed: ReviewedCandidate): boolean =>
-  reviewed.verdict_match === "candidate-id" || reviewed.verdict_match === "review-key"
+  VerdictMatch.is["candidate-id"](reviewed.verdict_match) || VerdictMatch.is["review-key"](reviewed.verdict_match)
 
 /**
  * What fallow's review of one discovery says: each candidate has a verdict, or each candidate that has none, with its

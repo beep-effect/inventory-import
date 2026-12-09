@@ -74,7 +74,7 @@ const standard = "docs/ui.md"
 export const WordsFinding = S.TaggedUnion({
   Clean: listedPlaces,
   At: {
-    ...placeAtCase,
+    ...placeAtCase(),
     name: S.String.pipe(S.annotateKey({ description: "The name declared there, ending Words or Sentence" })),
     kind: WordsKind.pipe(S.annotateKey({ description: "What the name breaks" })),
     tables: S.Boolean.pipe(

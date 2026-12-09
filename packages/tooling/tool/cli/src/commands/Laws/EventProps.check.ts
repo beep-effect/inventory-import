@@ -78,7 +78,7 @@ export const eventPropsRead: (packages: ReadonlyArray<UiPackage>) => (file: stri
 export const EventPropsFinding = S.TaggedUnion({
   Clean: listedPlaces,
   At: {
-    ...placeAtCase,
+    ...placeAtCase(),
     prop: S.String.pipe(S.annotateKey({ description: "The prop's name, as written" })),
     kind: EventPropKind.pipe(S.annotateKey({ description: "What it is: an atom, or another type" })),
     written: S.String.pipe(S.annotateKey({ description: "Its declared type, as written, on one line" }))

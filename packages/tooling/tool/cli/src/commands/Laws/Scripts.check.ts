@@ -136,7 +136,7 @@ export const ScriptsFinding = S.TaggedUnion({
       S.annotateKey({ description: "Whether a place breaks the rule, or only what the law reads does not hold" })
     )
   },
-  Unlisted: unlistedCase,
+  Unlisted: unlistedCase(),
   At: {
     place: S.String.pipe(S.annotateKey({ description: "The file, and the line where there is one, as file:line" })),
     kind: ScriptsKind.pipe(S.annotateKey({ description: "What kind of place runs a script" })),

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
@@ -6,12 +7,13 @@ import * as S from "effect/Schema"
 import { render } from "../src/Report.schema.ts"
 import {
   SimilarCodeDiscovery,
+  SimilarCodeFinding,
+  SimilarCodeVerdicts,
   answerFindings,
   joinedFindings,
-  SimilarCodeVerdicts,
-  verdictsOf,
   partialFindings,
-  similarCodeSentence
+  similarCodeSentence,
+  verdictsOf
 } from "../src/commands/Ci/SimilarCode.task.ts"
 import { json, printed } from "./support/tree.ts"
 
@@ -151,7 +153,9 @@ describe("ci similar-code", () => {
       shard({ match: "candidate-id", file: "a.json" }),
       shard({ match: "unverified", file: "b.json" })
     ])
-    expect(A.map(open, (finding) => finding._tag)).toEqual(["Unreviewed", "Open"])
+    expect(open).toHaveLength(2)
+    assertTrue(SimilarCodeFinding.guards.Unreviewed(open[0]))
+    assertTrue(SimilarCodeFinding.guards.Open(open[1]))
   })
 
   it("keeps only the verdicts that name a candidate of the discovery, by id or by review key", () => {

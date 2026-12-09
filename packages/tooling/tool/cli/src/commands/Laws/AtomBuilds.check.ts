@@ -95,7 +95,7 @@ export const AtomBuildsFinding = S.TaggedUnion({
     )
   },
   At: {
-    ...placeAtCase,
+    ...placeAtCase(),
     built: S.String.pipe(S.annotateKey({ description: "The builder as the file writes it" })),
     fault: AtomBuildFault.pipe(S.annotateKey({ description: "What is wrong with the build" })),
     home: S.String.pipe(

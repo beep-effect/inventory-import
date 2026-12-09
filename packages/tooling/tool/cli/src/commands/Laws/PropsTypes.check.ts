@@ -140,7 +140,7 @@ export const propsTypesSpec: ListedSpec = {
 export const PropsTypesFinding = S.TaggedUnion({
   Clean: listedPlaces,
   At: {
-    ...placeAtCase,
+    ...placeAtCase(),
     component: S.String.pipe(
       S.annotateKey({ description: "The exported component, by the name it is declared under" })
     ),

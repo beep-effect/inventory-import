@@ -37,11 +37,11 @@ import { RepoError, Unencodable } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
-import { CodeFile, readerOf } from "../../Text.schema.ts"
+import { readerOf } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { silencedBy } from "./internal/directives.ts"
-import { committedFiles, silencedCase, unlistedCase } from "./internal/listed.ts"
-import { loosenedProfile, typedRuleReport, typedRuleSilencings } from "./internal/typedRule.ts"
+import { silencedCase, unlistedCase } from "./internal/listed.ts"
+import { typedRuleFiles, typedRuleReport, typedRuleSentences, typedRuleSilencings } from "./internal/typedRule.ts"
 
 /** The profile, from the root. */
 const profile = ".oxlintrc.deprecated-apis.jsonc"
@@ -102,6 +102,9 @@ const UnmatchedLog = S.String.pipe(
   })
 )
 const readUnmatched = readerOf({ codec: UnmatchedLog, name: "UnmatchedLog" })
+/** A refusal of the law, as its line starts. */
+const fail = (message: string): Line => err(`deprecated:check FAIL  ${message}`)
+
 /**
  * No deprecated API is used, or each use, or why that could not be told
  *
@@ -119,7 +122,7 @@ export const DeprecatedApisFinding = S.TaggedUnion({
     place: S.String.pipe(S.annotateKey({ description: "The file, line and column, as file:line:column" })),
     note: S.String.pipe(S.annotateKey({ description: "What is deprecated, and what its note says to use" }))
   },
-  Unlisted: unlistedCase,
+  Unlisted: unlistedCase(),
   Unread: {
     listed: S.Int.pipe(S.annotateKey({ description: "How many files git would commit" })),
     read: S.Int.pipe(S.annotateKey({ description: "How many of them oxlint read" }))
@@ -130,7 +133,7 @@ export const DeprecatedApisFinding = S.TaggedUnion({
   Loosened: {
     why: S.String.pipe(S.annotateKey({ description: "Where the profile is not the one rule as an error" }))
   },
-  Silenced: silencedCase
+  Silenced: silencedCase()
 }).pipe(
   $I.annotate("DeprecatedApisFinding", {
     description: "No deprecated API is used, or each use, or why that could not be told"
@@ -144,10 +147,7 @@ export const DeprecatedApisFinding = S.TaggedUnion({
     deprecatedApisSentence: schema.match({
       Clean: () => out("deprecated:check OK  no deprecated API is used (.agents/ is not read)"),
       Refused: () => fail("a deprecated API is used. Move to what its note names:"),
-      At: ({ note, place }) => err(`${place}  ${note}`),
-      Unlisted: ({ why }) => fail(`git could not list the files, so none was checked: ${why}`),
-      Unread: ({ listed, read }) =>
-        fail(`oxlint read ${read} of the ${listed} files it was handed: none may be passed over`),
+      ...typedRuleSentences(fail),
       Unowned: ({ file }) =>
         fail(
           `${file} is in no tsconfig, so it is read without its package's types: include it in one the nearest tsconfig.json above it references, or the root's`
@@ -358,8 +358,6 @@ export declare namespace DeprecatedApisFinding {
     | Silenced.Encoded
 }
 
-const fail = (message: string): Line => err(`deprecated:check FAIL  ${message}`)
-
 /** What `tsgolint` is asked: these files, with these rules. With no rule it only finds each file's project. */
 class OwnersRequest extends S.Opaque<OwnersRequest, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -388,19 +386,14 @@ export const deprecatedApis = Effect.fn("DeprecatedApis.deprecatedApis")(functio
   Repo
 > {
   const repo = yield* Repo
-  // The profile first: one that leaves a file out or turns the rule off answers nothing about the files.
-  const loosened = yield* loosenedProfile({ profile, rule: "typescript/no-deprecated" })
-  if (O.isSome(loosened)) {
-    return A.of<DeprecatedApisFinding>(DeprecatedApisFinding.cases.Loosened.make({ why: loosened.value }))
-  }
-  // Every file, each ended by a zero byte: with no `-z` git quotes a name that has a letter outside ASCII, and a
-  // quoted name is no file. No pathspec either: a code file in a folder nobody thought of is still listed.
-  const listed = yield* committedFiles(
-    (file) => CodeFile.is(file) && !A.some(leftOut, (folder) => Str.startsWith(folder)(file))
-  )
-  if (Result.isFailure(listed)) {
-    return A.of<DeprecatedApisFinding>(DeprecatedApisFinding.cases.Unlisted.make({ why: listed.failure }))
-  }
+  const listed = yield* typedRuleFiles({
+    profile,
+    rule: "typescript/no-deprecated",
+    leftOut,
+    loosened: (why): DeprecatedApisFinding => DeprecatedApisFinding.cases.Loosened.make({ why }),
+    unlisted: (why): DeprecatedApisFinding => DeprecatedApisFinding.cases.Unlisted.make({ why })
+  })
+  if (Result.isFailure(listed)) return A.of<DeprecatedApisFinding>(listed.failure)
   const files = listed.success
   const tool = (name: string) => repo.join(repo.root, "node_modules", ".bin", name)
   const owners = tool("tsgolint")

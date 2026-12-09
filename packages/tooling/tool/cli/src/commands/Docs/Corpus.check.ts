@@ -44,9 +44,9 @@ import { GraphFinding, graphFindings } from "./Graph.task.ts"
  * @category models
  */
 export const CorpusFinding = S.TaggedUnion({
-  NoMapping: documentFindingFields.Unparsed,
-  Missing: documentFindingFields.Missing,
-  Unread: documentFindingFields.Unread,
+  NoMapping: documentFindingFields().Unparsed,
+  Missing: documentFindingFields().Missing,
+  Unread: documentFindingFields().Unread,
   Held: {
     documents: countKey("How many documents were read"),
     links: countKey("How many of their links name a path in the repository")

@@ -82,7 +82,7 @@ const screens = ["--", "*.tsx", ":!.agents"]
 export const RefCallbacksFinding = S.TaggedUnion({
   Clean: {},
   Refused: {},
-  Unlisted: unlistedCase,
+  Unlisted: unlistedCase(),
   At: {
     place: S.String.pipe(S.annotateKey({ description: "The file and line, as file:line" })),
     why: S.String.pipe(S.annotateKey({ description: "What the ref is given, in words" }))

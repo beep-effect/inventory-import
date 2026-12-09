@@ -224,7 +224,7 @@ export const writtenName: {
 )
 
 /**
- * The text a node writes out: a string, or a template with nothing put into it (`` `./x.ts` ``).
+ * The text a node writes out: a string, or a template with nothing put into it (`` `a word` ``).
  *
  * **Example** (Reading a template with nothing put into it)
  *
@@ -264,8 +264,8 @@ class StringValued extends S.Opaque<StringValued, { readonly brand: unique symbo
 }
 
 /**
- * The text `value` of a node, read through its schema; none when the node holds no text there (goals/schema-and-unions,
- * step 7: the one reader of a node's value, so no law writes its own typeof wall).
+ * The text `value` of a node, read through its schema; none when the node holds no text there. It is the one reader of
+ * a node's value, so no law writes its own typeof wall.
  *
  * @category getters
  */

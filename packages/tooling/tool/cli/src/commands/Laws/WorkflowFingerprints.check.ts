@@ -91,7 +91,7 @@ export const WorkflowFingerprintsFinding = S.TaggedUnion({
     count: S.Int.pipe(S.annotateKey({ description: "How many workflow files match the fingerprints of the plan" }))
   },
   Refused: {},
-  ...workflowDriftCases
+  ...workflowDriftCases()
 }).pipe(
   $I.annotate("WorkflowFingerprintsFinding", {
     description: "Every workflow file matching the fingerprint the pre-push plan was reviewed against, or each drift"

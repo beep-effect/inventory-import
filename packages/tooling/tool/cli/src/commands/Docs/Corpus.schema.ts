@@ -84,7 +84,7 @@ export const countKey = (description: string) =>
  *
  * @category models
  */
-export const documentFindingFields = {
+export const documentFindingFields = () => ({
   Unparsed: {
     file: fileKey,
     line: lineKey,
@@ -99,7 +99,7 @@ export const documentFindingFields = {
     file: fileKey,
     reason: S.NonEmptyString.pipe(S.annotateKey({ description: "Why it could not be read" }))
   }
-}
+})
 const anchorKey = S.Option(S.NonEmptyString).pipe(
   S.annotateKey({ description: "What follows the link's #, when it names a part of its target" })
 )

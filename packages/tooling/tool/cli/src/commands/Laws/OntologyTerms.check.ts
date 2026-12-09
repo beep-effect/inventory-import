@@ -205,7 +205,7 @@ export declare namespace OntologyRule {
 export const OntologyTermsFinding = S.TaggedUnion({
   Clean: {},
   Refused: {},
-  Unlisted: unlistedCase,
+  Unlisted: unlistedCase(),
   At: {
     file: S.String.pipe(S.annotateKey({ description: "The file, from the root" })),
     line: S.Int.pipe(S.annotateKey({ description: "The line, from 1" })),

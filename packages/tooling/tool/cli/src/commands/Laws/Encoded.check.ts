@@ -139,7 +139,7 @@ export const EncodedFinding = S.TaggedUnion({
     file: S.String.pipe(S.annotateKey({ description: "A drift test that is missing, stale or not needed" })),
     reason: StaleReason.pipe(S.annotateKey({ description: "What is wrong with it" }))
   },
-  Unlisted: unlistedCase,
+  Unlisted: unlistedCase(),
   NoPackage: {
     folder: S.String.pipe(S.annotateKey({ description: "The folder asked for, from the root, that holds no package" }))
   }

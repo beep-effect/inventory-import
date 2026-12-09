@@ -220,7 +220,7 @@ export const BlockFilesFinding = S.TaggedUnion({
     write: S.String.pipe(S.annotateKey({ description: "Where it goes instead: the file of the kind that holds it" }))
   },
   Standing: standingFindingFields("A listed file whose number of lines moved"),
-  Ledger: ledgerSaidCase
+  Ledger: ledgerSaidCase()
 }).pipe(
   $I.annotate("BlockFilesFinding", {
     description: "Every block of a model in the file its ending names, or each file whose ending is wrong"

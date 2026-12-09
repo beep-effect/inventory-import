@@ -100,7 +100,7 @@ const ownCode = A.appendAll(
 export const TagsFinding = S.TaggedUnion({
   Clean: {},
   Refused: {},
-  Unlisted: unlistedCase,
+  Unlisted: unlistedCase(),
   At: {
     place: S.String.pipe(S.annotateKey({ description: "The file and line, as file:line" })),
     how: HowKind.pipe(

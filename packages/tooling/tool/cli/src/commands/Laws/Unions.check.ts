@@ -88,7 +88,7 @@ export const unionsRead: ReadonlyArray<string> = ["apps/", "packages/", "scratch
 export const UnionsFinding = S.TaggedUnion({
   Clean: listedPlaces,
   At: {
-    ...placeAtCase,
+    ...placeAtCase(),
     form: UnionsForm.pipe(S.annotateKey({ description: "Which form the place has" }))
   },
   ...ledgerLawFindingCases()

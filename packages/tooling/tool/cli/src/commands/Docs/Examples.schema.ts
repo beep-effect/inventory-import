@@ -190,7 +190,7 @@ export const ExamplesFinding = S.TaggedUnion({
       S.annotateKey({ description: "What the package lacks: a tsconfig that includes test, or a test script" })
     )
   },
-  Unlisted: unlistedCase,
+  Unlisted: unlistedCase(),
   NoPackage: {
     folder: S.String.pipe(S.annotateKey({ description: "The folder asked for, from the root, that holds no package" }))
   }

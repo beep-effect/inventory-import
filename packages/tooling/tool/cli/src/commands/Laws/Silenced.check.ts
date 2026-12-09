@@ -78,7 +78,7 @@ export const SilencedFinding = S.TaggedUnion({
     place: S.String.pipe(S.annotateKey({ description: "The file and line, as file:line" })),
     directive: S.String.pipe(S.annotateKey({ description: "The comment's directive, as written" }))
   },
-  Unlisted: unlistedCase
+  Unlisted: unlistedCase()
 }).pipe(
   $I.annotate("SilencedFinding", {
     description: "No comment turns a check off in code of ours, or a refusal and each place"

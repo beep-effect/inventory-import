@@ -310,28 +310,28 @@ export const grewFindingFields = (fileDescription: string) => ({
  *
  * @category constants
  */
-export const ledgerSaidCase = {
+export const ledgerSaidCase = () => ({
   said: S.String.pipe(S.annotateKey({ description: "What the ledger says against the files and against main" }))
-}
+})
 
 /**
  * The field of what git said when it could not list the files, for a law whose finding names no schema for it.
  *
  * @category constants
  */
-export const unlistedCase = {
+export const unlistedCase = () => ({
   why: S.String.pipe(S.annotateKey({ description: "What git said when it could not list the files" }))
-}
+})
 
 /**
  * The fields of a comment that silences a rule: its place and its directive, as written.
  *
  * @category constants
  */
-export const silencedCase = {
+export const silencedCase = () => ({
   place: S.String.pipe(S.annotateKey({ description: "The file and line of the comment, as file:line" })),
   directive: S.String.pipe(S.annotateKey({ description: "The comment's directive, as written" }))
-}
+})
 
 /**
  * The location and reason a law stopped reading a file.
@@ -348,9 +348,9 @@ export const unreadFindingCase = () => ({
  *
  * @category constants
  */
-export const placeAtCase = {
+export const placeAtCase = () => ({
   place: S.String.pipe(S.annotateKey({ description: "The file and line, as file:line" }))
-}
+})
 
 /**
  * The cases every law with a ledger answers with beside its own: `ledgerLawCases`, a listed file whose number moved
@@ -375,7 +375,7 @@ export const ledgerLawFindingCases = (fileDescription?: string) => ({
  */
 export const ListedFinding = S.TaggedUnion({
   Clean: {},
-  At: placeAtCase,
+  At: placeAtCase(),
   ...ledgerLawFindingCases()
 }).pipe($I.annotate("ListedFinding", { description: "What a law with a list of today's files finds" }))
 

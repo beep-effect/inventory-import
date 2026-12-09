@@ -86,7 +86,7 @@ export const componentNamesRead =
 export const ComponentNamesFinding = S.TaggedUnion({
   Clean: listedPlaces,
   At: {
-    ...placeAtCase,
+    ...placeAtCase(),
     stem: S.String.pipe(S.annotateKey({ description: "The file's stem, the name its components are held to" })),
     component: S.String.pipe(
       S.annotateKey({ description: "The name at fault, as declared or exported; empty for a component with none" })

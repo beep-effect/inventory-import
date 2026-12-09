@@ -106,8 +106,12 @@ import * as O from "effect/Option"
 export const spreadOf = (times: ReadonlyArray<Duration.Duration>): Spread =>
   Spread.make({ p50: percentile(times, 50), p95: percentile(times, 95) })
 
-/** A time to the second, as GitHub's `created` filter reads it. */
-const secondText = (at: DateTime.Utc): string =>
+/**
+ * A time to the second, as an ISO 8601 instant, which GitHub's `created` filter reads.
+ *
+ * @category formatting
+ */
+export const secondText = (at: DateTime.Utc): string =>
   at.pipe(DateTime.startOf("second"), DateTime.formatIso, Str.replace(/\.\d{3}Z$/, "Z"))
 
 /**
@@ -313,8 +317,12 @@ export const censusOf = (input: {
   })
 }
 
-/** A time in whole seconds, or a dash for none measured. */
-const secondsCell = (time: O.Option<Duration.Duration>): string =>
+/**
+ * A time in whole seconds, or a dash for none measured.
+ *
+ * @category formatting
+ */
+export const secondsCell = (time: O.Option<Duration.Duration>): string =>
   O.match(time, { onNone: () => "-", onSome: (some) => some.pipe(Duration.toSeconds, groupedCount) })
 
 /** The line on main's pushes, which names a window in which main was red. */

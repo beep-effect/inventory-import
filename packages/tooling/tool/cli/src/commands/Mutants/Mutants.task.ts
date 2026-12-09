@@ -1489,31 +1489,40 @@ export const mutants: {
     // Every chosen mutant must apply to the package's own text before anything runs, and one kept as held by a rule
     // must record each of its rules as violated: any other standing is the prover giving up, which holds nothing.
     // Each mutant whose source, read from the package, `judge` refuses, with the reason it gives.
-    const refusedOf = (
-      mutants: ReadonlyArray<Mutant>,
-      judge: (m: Mutant, source: string) => O.Option<string>
-    ): Effect.Effect<ReadonlyArray<{ readonly mutant: Mutant; readonly reason: string }>, RepoError> =>
+    const refusedOf = ({
+      mutants,
+      judge
+    }: {
+      readonly mutants: ReadonlyArray<Mutant>
+      readonly judge: (read: { readonly m: Mutant; readonly source: string }) => O.Option<string>
+    }): Effect.Effect<ReadonlyArray<{ readonly mutant: Mutant; readonly reason: string }>, RepoError> =>
       Effect.map(
         Effect.forEach(
           mutants,
           (m) =>
             Effect.map(repo.text(repo.join(packageFolder, m.file)), (source) =>
-              O.map(judge(m, source), (reason) => ({ mutant: m, reason }))
+              O.map(judge({ m, source }), (reason) => ({ mutant: m, reason }))
             ),
           { concurrency: 1 }
         ),
         A.getSomes
       )
-    const problems = yield* refusedOf(chosen, (m, source): O.Option<string> => {
-      const applied = applyMutant(source, m)
-      if (Result.isFailure(applied)) return O.some(applied.failure)
-      const gaveUp = A.filter(m.trialRules, (t) => standing.test(t) && !Str.startsWith("violated ")(Str.toLowerCase(t)))
-      if (Holder.is.Rule(m.expect) && O.isNone(m.proof)) {
-        return O.some("kept as held by a rule with no proof: only a proof can show a rule broken")
+    const problems = yield* refusedOf({
+      mutants: chosen,
+      judge: ({ m, source }): O.Option<string> => {
+        const applied = applyMutant(source, m)
+        if (Result.isFailure(applied)) return O.some(applied.failure)
+        const gaveUp = A.filter(
+          m.trialRules,
+          (t) => standing.test(t) && !Str.startsWith("violated ")(Str.toLowerCase(t))
+        )
+        if (Holder.is.Rule(m.expect) && O.isNone(m.proof)) {
+          return O.some("kept as held by a rule with no proof: only a proof can show a rule broken")
+        }
+        return Holder.is.Rule(m.expect) && A.isReadonlyArrayNonEmpty(gaveUp)
+          ? O.some(`kept as held by a rule on a standing that is not a rule violated: ${A.join(gaveUp, "; ")}`)
+          : O.none()
       }
-      return Holder.is.Rule(m.expect) && A.isReadonlyArrayNonEmpty(gaveUp)
-        ? O.some(`kept as held by a rule on a standing that is not a rule violated: ${A.join(gaveUp, "; ")}`)
-        : O.none()
     })
     yield* Effect.forEach(problems, (p) => say(cases.NotRun.make({ key: p.mutant.key, reason: p.reason })), {
       concurrency: 1,
@@ -1524,9 +1533,10 @@ export const mutants: {
     // request's sample, not the night's run of every mutant (on 2026-11-30, 26 of the catalog's no longer applied).
     // One left out to be run apart is checked by its own run.
     const aside = A.filter(file.mutants, (m) => !A.some(chosen, (c) => c.key === m.key) && !A.contains(leftOut, m.key))
-    const strays = yield* refusedOf(aside, (m, source) =>
-      Result.match(applyMutant(source, m), { onFailure: O.some, onSuccess: () => O.none() })
-    )
+    const strays = yield* refusedOf({
+      mutants: aside,
+      judge: ({ m, source }) => Result.match(applyMutant(source, m), { onFailure: O.some, onSuccess: () => O.none() })
+    })
 
     const home = yield* copiesFolder(packageFolder)
     const sources = yield* copiedFiles(packageFolder)

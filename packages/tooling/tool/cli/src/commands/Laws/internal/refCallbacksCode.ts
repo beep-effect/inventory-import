@@ -122,15 +122,16 @@ const declaratorBindings = ({
   bind
 }: {
   readonly declaration: Node
-  readonly bind: (
-    declarator: Node,
-    found: { readonly name: string; readonly prop: O.Option<string> }
-  ) => readonly [string, Binding]
+  readonly bind: (found: {
+    readonly declarator: Node
+    readonly name: string
+    readonly prop: O.Option<string>
+  }) => readonly [string, Binding]
 }): ReadonlyArray<readonly [string, Binding]> =>
   A.flatMap(nodes(declaration["declarations"]), (declarator) =>
     O.match(child(declarator, "id"), {
       onNone: () => [],
-      onSome: (id) => A.map(namesIn(id), (found) => bind(declarator, found))
+      onSome: (id) => A.map(namesIn(id), (found) => bind({ declarator, name: found.name, prop: found.prop }))
     })
   )
 
@@ -212,7 +213,7 @@ const scopeOf: {
           }
           return declaratorBindings({
             declaration,
-            bind: (declarator, found) => [
+            bind: ({ declarator, ...found }) => [
               found.name,
               Binding.Inner({ init: child(declarator, "init"), prop: found.prop, also: assignedTo(found.name) })
             ]
@@ -785,7 +786,7 @@ const topLevel: {
         const constant = declared["kind"] === "const"
         return declaratorBindings({
           declaration: declared,
-          bind: (declarator, found) => [
+          bind: ({ declarator, ...found }) => [
             found.name,
             Binding.Module({
               hooks: false,

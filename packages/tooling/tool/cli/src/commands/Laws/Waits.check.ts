@@ -100,7 +100,7 @@ export const waitsExceptions: ReadonlyArray<WaitsException> = []
 export const WaitsFinding = S.TaggedUnion({
   Clean: listedPlaces,
   At: {
-    ...placeAtCase,
+    ...placeAtCase(),
     kind: WaitKind.pipe(S.annotateKey({ description: "What kind of place waits in real time or reads the wall clock" }))
   },
   ...ledgerLawFindingCases()

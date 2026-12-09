@@ -11,6 +11,7 @@ import * as Effect from "effect/Effect"
 import { identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -18,9 +19,12 @@ import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { RepoError } from "../../../Cli.errors.ts"
 import { Repo } from "../../../Repo.service.ts"
-import { collapsedLine } from "../../../Text.schema.ts"
+import type { Line } from "../../../Report.schema.ts"
+import { err } from "../../../Report.schema.ts"
+import { CodeFile, collapsedLine } from "../../../Text.schema.ts"
 import { $I } from "../../../internal/identity.ts"
 import { silencingsIn } from "./directives.ts"
+import { committedFiles } from "./listed.ts"
 import { oxlintReport } from "./oxlintReport.ts"
 
 /**
@@ -74,6 +78,55 @@ export const loosenedProfile = Effect.fn("TypedRule.loosenedProfile")(function* 
     Effect.catch((cause) => Effect.succeedSome(collapsedLine(cause.message)))
   )
 })
+
+/**
+ * The files a typed law reads, or why it reads none: a loosened profile first, then git's committed code files outside
+ * the folders left out.
+ *
+ * **Details**
+ *
+ * A profile that leaves a file out or turns the rule off answers nothing about the files, so it is read first and
+ * named by `loosened`; files git could not list are named by `unlisted`. Each is the law's own finding, so the law
+ * returns it as it stands.
+ *
+ * @category programs
+ */
+export const typedRuleFiles = Effect.fn("TypedRule.files")(function* <Finding>(input: {
+  /** The profile, from the root. */
+  readonly profile: string
+  /** The one rule it holds, as oxlint names it. */
+  readonly rule: string
+  /** The folders not read, each from the root with its closing slash. */
+  readonly leftOut: ReadonlyArray<string>
+  /** The law's finding for a loosened profile. */
+  readonly loosened: (why: string) => Finding
+  /** The law's finding for files git could not list. */
+  readonly unlisted: (why: string) => Finding
+}): Effect.fn.Return<Result.Result<ReadonlyArray<string>, Finding>, RepoError, Repo> {
+  const loosened = yield* loosenedProfile({ profile: input.profile, rule: input.rule })
+  if (O.isSome(loosened)) return Result.fail(input.loosened(loosened.value))
+  // Every file, each ended by a zero byte: with no `-z` git quotes a name that has a letter outside ASCII, and a
+  // quoted name is no file. No pathspec either: a code file in a folder nobody thought of is still listed.
+  const listed = yield* committedFiles(
+    (file) => CodeFile.is(file) && !A.some(input.leftOut, (folder) => Str.startsWith(folder)(file))
+  )
+  return Result.mapError(listed, input.unlisted)
+})
+
+/**
+ * The lines of the findings every typed law has: a use of the rule, files git could not list, and files oxlint was
+ * handed but did not read, each refusal written through the law's own `fail`.
+ *
+ * @category rendering
+ */
+export const typedRuleSentences = (fail: (message: string) => Line) => {
+  const At = ({ note, place }: { readonly note: string; readonly place: string }): Line => err(`${place}  ${note}`)
+  const Unlisted = ({ why }: { readonly why: string }): Line =>
+    fail(`git could not list the files, so none was checked: ${why}`)
+  const Unread = ({ listed, read }: { readonly listed: number; readonly read: number }): Line =>
+    fail(`oxlint read ${read} of the ${listed} files it was handed: none may be passed over`)
+  return { At, Unlisted, Unread }
+}
 
 /**
  * One finding of the rule: where it is and what oxlint says of it.

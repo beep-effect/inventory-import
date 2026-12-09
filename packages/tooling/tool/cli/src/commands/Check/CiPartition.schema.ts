@@ -10,6 +10,7 @@ import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils"
+import { jsonCollection } from "@beep/schema/Wire"
 
 import { $I } from "../../internal/identity.ts"
 import { CiEvent } from "../Ci/Census.schema.ts"
@@ -41,11 +42,7 @@ export const PartitionId = LiteralKit([
     /**
      * A list of partitions, and its JSON text, as a workflow reads the list each required name waits for.
      */
-    Collection: S.Array(schema).pipe(
-      withStatics((collection) => ({
-        FromJson: S.fromJsonString(collection).pipe(withStatics((codec) => ({ encodeEffect: S.encodeEffect(codec) })))
-      }))
-    )
+    Collection: jsonCollection(schema)
   }))
 )
 
@@ -939,11 +936,7 @@ export class MatrixRow extends S.Opaque<MatrixRow, { readonly brand: unique symb
     })
   )
 ) {
-  static readonly Collection = S.Array(MatrixRow).pipe(
-    withStatics((collection) => ({
-      FromJson: S.fromJsonString(collection).pipe(withStatics((codec) => ({ encodeEffect: S.encodeEffect(codec) })))
-    }))
-  )
+  static readonly Collection = jsonCollection(MatrixRow)
 }
 
 export declare namespace MatrixRow {

@@ -98,7 +98,7 @@ export const PatternKeysFinding = S.TaggedUnion({
   },
   NotAPath: { place, key },
   Standing: standingFindingFields("A listed file whose number of exact keys moved"),
-  Ledger: ledgerSaidCase
+  Ledger: ledgerSaidCase()
 }).pipe(
   $I.annotate("PatternKeysFinding", {
     description:

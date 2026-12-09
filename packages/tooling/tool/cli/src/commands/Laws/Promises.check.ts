@@ -200,7 +200,7 @@ export const PromiseFinding = S.TaggedUnion({
   Broken: {},
   // No Promise was found, but the law could not finish its checks.
   Unfinished: {},
-  Unlisted: unlistedCase,
+  Unlisted: unlistedCase(),
   At: {
     place: S.String.pipe(S.annotateKey({ description: "The file and line, as file:line" })),
     ...useField
@@ -217,7 +217,7 @@ export const PromiseFinding = S.TaggedUnion({
     file: S.String.pipe(S.annotateKey({ description: "The file TypeScript's checker could not read, from the root" })),
     why: S.String.pipe(S.annotateKey({ description: "Why it could not" }))
   },
-  Silenced: silencedCase,
+  Silenced: silencedCase(),
   Loosened: {
     why: S.String.pipe(S.annotateKey({ description: "How the typed profile differs from the one the law holds" }))
   },
