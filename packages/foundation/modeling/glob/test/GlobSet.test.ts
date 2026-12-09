@@ -3,6 +3,7 @@ import { assertFailure, assertSuccess } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -20,14 +21,17 @@ const overlappingRepetitionCases = [
   ["aaaaac", false]
 ] as const
 
-const assertOverlappingRepetition = (includeOnly: boolean, synced: GlobSet, compiled: GlobSet) => {
+const assertOverlappingRepetition: {
+  (includeOnly: boolean, synced: GlobSet, compiled: GlobSet): void
+  (synced: GlobSet, compiled: GlobSet): (includeOnly: boolean) => void
+} = dual(3, (includeOnly: boolean, synced: GlobSet, compiled: GlobSet): void => {
   for (const [candidate, hit] of overlappingRepetitionCases) {
     const expected = includeOnly ? hit : !hit
     assert.strictEqual(synced.matches(candidate), expected)
     assert.strictEqual(compiled.matches(candidate), expected)
     assert.strictEqual(compiled.isExcluded(candidate), !includeOnly && hit)
   }
-}
+})
 
 describe("GlobSet: the workspaces contract (inherited glob-core table)", () => {
   it.effect(

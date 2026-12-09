@@ -1,13 +1,17 @@
 import { assert, describe, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 
 import { GuardExceeded, GuardMeasurement, GuardReason, InvalidCap } from "../../src/internal/limits.ts"
 import { fcRuns } from "../support/fcRuns.ts"
 
 const runs = { arbitrary: fcRuns(100) }
-const roundTrips = <T, E>(name: string, schema: S.Codec<T, E>): void => {
+const roundTrips: {
+  <T, E>(name: string, schema: S.Codec<T, E>): void
+  <T, E>(schema: S.Codec<T, E>): (name: string) => void
+} = dual(2, <T, E>(name: string, schema: S.Codec<T, E>): void => {
   it.effect.prop(
     `${name}: decode(encode(x)) equals x without failure`,
     [Arbitrary.schema(schema)],
@@ -20,7 +24,7 @@ const roundTrips = <T, E>(name: string, schema: S.Codec<T, E>): void => {
     }),
     runs
   )
-}
+})
 describe("guard schema property floor", () => {
   it.effect(
     "round-trips the overflow sentinel and compares measurements",

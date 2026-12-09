@@ -130,12 +130,15 @@ export const range: {
   return scanRange(opening, closing, str, ai, bi)
 })
 
-const searchReusedDelimiterClampedForEmpty = (delimiter: RegExp, str: string, from: number): number => {
+const searchReusedDelimiterClampedForEmpty: {
+  (delimiter: RegExp, str: string, from: number): number
+  (str: string, from: number): (delimiter: RegExp) => number
+} = dual(3, (delimiter: RegExp, str: string, from: number): number => {
   delimiter.lastIndex = Math.min(from, str.length)
   const match = delimiter.exec(str)
   if (match === null) return -1
   return match.index
-}
+})
 
 interface MutableBalancedRangeCursor {
   ai: number
@@ -147,7 +150,10 @@ interface MutableBalancedRangeCursor {
   right: number | undefined
 }
 
-const scanRange = (a: RegExp, b: RegExp, str: string, ai: number, bi: number): undefined | [number, number] => {
+const scanRange: {
+  (a: RegExp, b: RegExp, str: string, ai: number, bi: number): undefined | [number, number]
+  (b: RegExp, str: string, ai: number, bi: number): (a: RegExp) => undefined | [number, number]
+} = dual(5, (a: RegExp, b: RegExp, str: string, ai: number, bi: number): undefined | [number, number] => {
   const scan: MutableBalancedRangeCursor = {
     ai,
     bi,
@@ -159,9 +165,12 @@ const scanRange = (a: RegExp, b: RegExp, str: string, ai: number, bi: number): u
   }
   while (scan.i >= 0 && scan.result === undefined) rangeStep(scan, a, b, str)
   return scan.begs.length !== 0 && scan.right !== undefined ? [scan.left, scan.right] : scan.result
-}
+})
 
-const rangeStep = (scan: MutableBalancedRangeCursor, a: RegExp, b: RegExp, str: string): void => {
+const rangeStep: {
+  (scan: MutableBalancedRangeCursor, a: RegExp, b: RegExp, str: string): void
+  (a: RegExp, b: RegExp, str: string): (scan: MutableBalancedRangeCursor) => void
+} = dual(4, (scan: MutableBalancedRangeCursor, a: RegExp, b: RegExp, str: string): void => {
   if (scan.i === scan.ai) {
     scan.begs.push(scan.i)
     scan.ai = searchReusedDelimiterClampedForEmpty(a, str, scan.i + 1)
@@ -171,13 +180,16 @@ const rangeStep = (scan: MutableBalancedRangeCursor, a: RegExp, b: RegExp, str: 
     closeInnerPair(scan, b, str)
   }
   scan.i = scan.ai < scan.bi && scan.ai >= 0 ? scan.ai : scan.bi
-}
+})
 
-const closeInnerPair = (scan: MutableBalancedRangeCursor, b: RegExp, str: string): void => {
+const closeInnerPair: {
+  (scan: MutableBalancedRangeCursor, b: RegExp, str: string): void
+  (b: RegExp, str: string): (scan: MutableBalancedRangeCursor) => void
+} = dual(3, (scan: MutableBalancedRangeCursor, b: RegExp, str: string): void => {
   const beg = scan.begs.pop()
   if (beg !== undefined && beg < scan.left) {
     scan.left = beg
     scan.right = scan.bi
   }
   scan.bi = searchReusedDelimiterClampedForEmpty(b, str, scan.i + 1)
-}
+})

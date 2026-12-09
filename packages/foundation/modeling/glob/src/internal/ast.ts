@@ -178,8 +178,14 @@ const guardDepth = (depth: number): void => {
   }
 }
 
-const opensExtglob = (str: string, pos: number, opt: EngineOptionsInput, c: string): c is ExtglobType =>
-  opt.noext !== true && isExtglobType(c) && str[pos] === "("
+const opensExtglob: {
+  (c: string, str: string, pos: number, opt: EngineOptionsInput): c is ExtglobType
+  (str: string, pos: number, opt: EngineOptionsInput): (c: string) => c is ExtglobType
+} = dual(
+  4,
+  (c: string, str: string, pos: number, opt: EngineOptionsInput): c is ExtglobType =>
+    opt.noext !== true && isExtglobType(c) && str[pos] === "("
+)
 
 const isSequenceChild = (child?: AST | string): child is AST =>
   child !== undefined && child !== "" && P.isObjectKeyword(child) && !P.isFunction(child) && child.type === null
@@ -277,25 +283,37 @@ type ResetByAssigningUndefinedSoNotOptional<A> = A | undefined
 
 const caseFlags = (options: EngineOptionsInput): string => (options.nocase === true ? "i" : "")
 
-const needsNoTraversal = (src: string, dot: boolean): boolean =>
-  (dot && HashSet.has(dotGuardStartCharsParenLeftToChildExtglobs, Str.slice(0, 1)(src))) ||
-  (Str.startsWith("\\.")(src) && HashSet.has(dotGuardStartCharsParenLeftToChildExtglobs, Str.slice(2, 3)(src))) ||
-  (Str.startsWith("\\.\\.")(src) && HashSet.has(dotGuardStartCharsParenLeftToChildExtglobs, Str.slice(4, 5)(src)))
+const needsNoTraversal: {
+  (src: string, dot: boolean): boolean
+  (dot: boolean): (src: string) => boolean
+} = dual(
+  2,
+  (src: string, dot: boolean): boolean =>
+    (dot && HashSet.has(dotGuardStartCharsParenLeftToChildExtglobs, Str.slice(0, 1)(src))) ||
+    (Str.startsWith("\\.")(src) && HashSet.has(dotGuardStartCharsParenLeftToChildExtglobs, Str.slice(2, 3)(src))) ||
+    (Str.startsWith("\\.\\.")(src) && HashSet.has(dotGuardStartCharsParenLeftToChildExtglobs, Str.slice(4, 5)(src)))
+)
 
-const startGuard = (src: string, dot: boolean, allowDot: boolean | undefined): string => {
+const startGuard: {
+  (src: string, dot: boolean, allowDot: boolean | undefined): string
+  (dot: boolean, allowDot: boolean | undefined): (src: string) => string
+} = dual(3, (src: string, dot: boolean, allowDot: boolean | undefined): string => {
   if (needsNoTraversal(src, dot)) return startNoTraversal
   return !dot && allowDot !== true && HashSet.has(dotGuardStartCharsParenLeftToChildExtglobs, Str.slice(0, 1)(src))
     ? startNoDotUnanchoredSinceRootBindsTheStart
     : ""
-}
+})
 
-const extglobCloseFor = (type: ExtglobType, bodyCarriesRepetition: boolean): string => {
+const extglobCloseFor: {
+  (type: ExtglobType, bodyCarriesRepetition: boolean): string
+  (bodyCarriesRepetition: boolean): (type: ExtglobType) => string
+} = dual(2, (type: ExtglobType, bodyCarriesRepetition: boolean): string => {
   if (type === "@") return ")"
   if (type === "?") return ")?"
   if (type === "+" && bodyCarriesRepetition) return ")"
   if (type === "*" && bodyCarriesRepetition) return ")?"
   return `)${type}`
-}
+})
 
 interface GlobPieceScan {
   escaping: boolean
@@ -308,22 +326,10 @@ interface GlobPieceScan {
   uflag: boolean
 }
 
-const parseGlobPiece = (glob: string, hasMagicInput: boolean | undefined, noEmpty?: boolean): RegExpSourceResult => {
-  const scan: GlobPieceScan = {
-    glob,
-    noEmpty,
-    i: 0,
-    re: "",
-    hasMagic: hasMagicInput,
-    uflag: false,
-    escaping: false,
-    inStar: false
-  }
-  for (; scan.i < glob.length; scan.i++) globPieceStep(scan, String(glob[scan.i]))
-  return [scan.re, unescapePattern(glob), scan.hasMagic === true, scan.uflag]
-}
-
-const globPieceStep = (scan: GlobPieceScan, c: string): void => {
+const globPieceStep: {
+  (scan: GlobPieceScan, c: string): void
+  (c: string): (scan: GlobPieceScan) => void
+} = dual(2, (scan: GlobPieceScan, c: string): void => {
   if (scan.escaping) {
     scan.escaping = false
     scan.re += escapedPieceChar(c)
@@ -345,7 +351,7 @@ const globPieceStep = (scan: GlobPieceScan, c: string): void => {
     return
   }
   scan.re += regExpEscape(c)
-}
+})
 
 const escapedPieceChar = (c: string): string => (HashSet.has(reSpecials, c) ? "\\" : "") + c
 
@@ -394,75 +400,125 @@ interface CompiledSegment {
   readonly sources: readonly [RegExpSourceResult, RegExpSourceResult]
 }
 
-const segmentRegExp = (options: EngineOptionsInput, [source, , , unicode]: RegExpSourceResult): RegExp =>
-  new RegExp(
-    `^(?:${Str.replace(startNoDotUnanchoredSinceRootBindsTheStart, "")(Str.replace(startNoTraversal, "")(source))})$`,
-    caseFlags(options) + (unicode ? "u" : "")
-  )
+const segmentRegExp: {
+  (options: EngineOptionsInput, compiled: RegExpSourceResult): RegExp
+  (compiled: RegExpSourceResult): (options: EngineOptionsInput) => RegExp
+} = dual(
+  2,
+  (options: EngineOptionsInput, [source, , , unicode]: RegExpSourceResult): RegExp =>
+    new RegExp(
+      `^(?:${Str.replace(startNoDotUnanchoredSinceRootBindsTheStart, "")(Str.replace(startNoTraversal, "")(source))})$`,
+      caseFlags(options) + (unicode ? "u" : "")
+    )
+)
 
-const startBlocked = (source: string, candidate: string, start: number): boolean => {
+const startBlocked: {
+  (source: string, candidate: string, start: number): boolean
+  (candidate: string, start: number): (source: string) => boolean
+} = dual(3, (source: string, candidate: string, start: number): boolean => {
   const tail = Str.slice(start)(candidate)
   return (
     (Str.startsWith(startNoDotUnanchoredSinceRootBindsTheStart)(source) && Str.startsWith(".")(tail)) ||
     (Str.startsWith(startNoTraversal)(source) && start === 0 && (tail === "." || tail === ".."))
   )
-}
+})
 
-const scanEnds = (regexp: RegExp, candidate: string, start: number): Array<number> => {
+const scanEnds: {
+  (regexp: RegExp, candidate: string, start: number): Array<number>
+  (candidate: string, start: number): (regexp: RegExp) => Array<number>
+} = dual(3, (regexp: RegExp, candidate: string, start: number): Array<number> => {
   const ends: Array<number> = []
   for (let end = start; end <= candidate.length; end++) {
     if (regexp.test(Str.slice(start, end)(candidate))) ends.push(end)
   }
   return ends
-}
+})
 
-const scanEndSet = (regexp: RegExp, candidate: string, start: number): HashSet.HashSet<number> => {
+const scanEndSet: {
+  (regexp: RegExp, candidate: string, start: number): HashSet.HashSet<number>
+  (candidate: string, start: number): (regexp: RegExp) => HashSet.HashSet<number>
+} = dual(3, (regexp: RegExp, candidate: string, start: number): HashSet.HashSet<number> => {
   let ends = HashSet.empty<number>()
   for (let end = start; end <= candidate.length; end++) {
     if (regexp.test(Str.slice(start, end)(candidate))) ends = HashSet.add(ends, end)
   }
   return ends
-}
+})
 
-const fixedEndSet = (regexp: RegExp, candidate: string, start: number, length: number): HashSet.HashSet<number> => {
+const fixedEndSet: {
+  (regexp: RegExp, candidate: string, start: number, length: number): HashSet.HashSet<number>
+  (candidate: string, start: number, length: number): (regexp: RegExp) => HashSet.HashSet<number>
+} = dual(4, (regexp: RegExp, candidate: string, start: number, length: number): HashSet.HashSet<number> => {
   const end = start + length
   return end <= candidate.length && regexp.test(Str.slice(start, end)(candidate))
     ? HashSet.add(HashSet.empty<number>(), end)
     : HashSet.empty<number>()
-}
+})
 
-const followChild = (
-  child: SegmentStep,
-  ends: HashSet.HashSet<number>,
-  candidate: string,
-  allowDot: boolean,
-  memo: SegmentMemo
-): HashSet.HashSet<number> => {
-  let following = HashSet.empty<number>()
-  for (const offset of ends) {
-    for (const end of child(candidate, offset, allowDot, memo)) following = HashSet.add(following, end)
+const followChild: {
+  (
+    child: SegmentStep,
+    ends: HashSet.HashSet<number>,
+    candidate: string,
+    allowDot: boolean,
+    memo: SegmentMemo
+  ): HashSet.HashSet<number>
+  (
+    ends: HashSet.HashSet<number>,
+    candidate: string,
+    allowDot: boolean,
+    memo: SegmentMemo
+  ): (child: SegmentStep) => HashSet.HashSet<number>
+} = dual(
+  5,
+  (
+    child: SegmentStep,
+    ends: HashSet.HashSet<number>,
+    candidate: string,
+    allowDot: boolean,
+    memo: SegmentMemo
+  ): HashSet.HashSet<number> => {
+    let following = HashSet.empty<number>()
+    for (const offset of ends) {
+      for (const end of child(candidate, offset, allowDot, memo)) following = HashSet.add(following, end)
+    }
+    return following
   }
-  return following
-}
+)
 
-const repeatedEnds = (
-  type: "*" | "+",
-  initial: HashSet.HashSet<number>,
-  start: number,
-  alternatives: (offset: number, dot: boolean) => HashSet.HashSet<number>
-): HashSet.HashSet<number> => {
-  let ends = initial
-  const queue = A.fromIterable(ends)
-  for (const offset of queue) {
-    for (const end of alternatives(offset, true)) {
-      if (!HashSet.has(ends, end)) {
-        ends = HashSet.add(ends, end)
-        queue.push(end)
+const repeatedEnds: {
+  (
+    type: "*" | "+",
+    initial: HashSet.HashSet<number>,
+    start: number,
+    alternatives: (offset: number, dot: boolean) => HashSet.HashSet<number>
+  ): HashSet.HashSet<number>
+  (
+    initial: HashSet.HashSet<number>,
+    start: number,
+    alternatives: (offset: number, dot: boolean) => HashSet.HashSet<number>
+  ): (type: "*" | "+") => HashSet.HashSet<number>
+} = dual(
+  4,
+  (
+    type: "*" | "+",
+    initial: HashSet.HashSet<number>,
+    start: number,
+    alternatives: (offset: number, dot: boolean) => HashSet.HashSet<number>
+  ): HashSet.HashSet<number> => {
+    let ends = initial
+    const queue = A.fromIterable(ends)
+    for (const offset of queue) {
+      for (const end of alternatives(offset, true)) {
+        if (!HashSet.has(ends, end)) {
+          ends = HashSet.add(ends, end)
+          queue.push(end)
+        }
       }
     }
+    return type === "*" ? HashSet.add(ends, start) : ends
   }
-  return type === "*" ? HashSet.add(ends, start) : ends
-}
+)
 
 let ID = 0
 /**
@@ -1123,7 +1179,7 @@ export class AST {
     const { str, opt, extDepth, structDepth, maxDepth } = frame
     const sequence = new LiteralScanner(str, pos)
     for (const c of sequence) {
-      if (opensExtglob(str, sequence.pos, opt, c) && extDepth <= maxDepth) {
+      if (opensExtglob(c, str, sequence.pos, opt) && extDepth <= maxDepth) {
         ast.push(sequence.take())
         const ext = new AST(c, ast)
         sequence.pos = AST.#parseAST(str, ext, sequence.pos, opt, extDepth + 1, structDepth + 1)
@@ -1160,7 +1216,7 @@ export class AST {
     (state: ExtglobParse, c: string, frame: ParseFrame): (self: AST) => boolean
   } = dual(4, (self: AST, state: ExtglobParse, c: string, frame: ParseFrame): boolean => {
     if (
-      opensExtglob(frame.str, state.scan.pos, frame.opt, c) &&
+      opensExtglob(c, frame.str, state.scan.pos, frame.opt) &&
       (frame.extDepth <= frame.maxDepth || AST.#canAdoptType(self, c, adoptionOrAdoptionWithEmptyAlternativeMap))
     ) {
       AST.#descendExtglob(self, state, c, frame)
@@ -1595,7 +1651,7 @@ export class AST {
     (node: AST, part: string): SegmentStep
     (part: string): (node: AST) => SegmentStep
   } = dual(2, (node: AST, part: string): SegmentStep => {
-    const [source, body, magic, unicode] = AST.#parseGlob(part, undefined)
+    const [source, body, magic, unicode] = AST.#parseGlob(part, undefined, undefined)
     const regexp = new RegExp(`^(?:${source})$`, caseFlags(node.#options) + (unicode ? "u" : ""))
     return dual(
       4,
@@ -1712,8 +1768,12 @@ export class AST {
       memo: SegmentMemo
     ): HashSet.HashSet<number> => {
       const node = compiled.node
-      const alternatives = (offset: number, dot: boolean): HashSet.HashSet<number> =>
+      const alternatives: {
+        (offset: number, dot: boolean): HashSet.HashSet<number>
+        (dot: boolean): (offset: number) => HashSet.HashSet<number>
+      } = dual(2, (offset: number, dot: boolean): HashSet.HashSet<number> =>
         AST.#alternativeEnds(compiled, candidate, offset, dot, memo)
+      )
       const ends = alternatives(start, allowDot)
       if (node.type === "!") return AST.#negatedEnds(node, ends, candidate, start, allowDot)
       if (node.type === "*" || node.type === "+") return repeatedEnds(node.type, ends, start, alternatives)
@@ -2137,14 +2197,20 @@ export class AST {
    * @category parsing
    */
   static readonly #parseGlob: {
-    (
-      glob: string,
-      hasMagicInput: boolean | undefined,
-      noEmpty?: boolean
-    ): [re: string, body: string, hasMagic: boolean, uflag: boolean]
-    (
-      hasMagicInput: boolean | undefined,
-      noEmpty?: boolean
-    ): (glob: string) => [re: string, body: string, hasMagic: boolean, uflag: boolean]
-  } = dual((args) => P.isString(args[0]), parseGlobPiece)
+    (glob: string, hasMagicInput: boolean | undefined, noEmpty: boolean | undefined): RegExpSourceResult
+    (hasMagicInput: boolean | undefined, noEmpty: boolean | undefined): (glob: string) => RegExpSourceResult
+  } = dual(3, (glob: string, hasMagicInput: boolean | undefined, noEmpty: boolean | undefined): RegExpSourceResult => {
+    const scan: GlobPieceScan = {
+      glob,
+      noEmpty,
+      i: 0,
+      re: "",
+      hasMagic: hasMagicInput,
+      uflag: false,
+      escaping: false,
+      inStar: false
+    }
+    for (; scan.i < glob.length; scan.i++) globPieceStep(scan, String(glob[scan.i]))
+    return [scan.re, unescapePattern(glob), scan.hasMagic === true, scan.uflag]
+  })
 }

@@ -225,7 +225,10 @@ const classifyBrace = (current: string): BraceStep => {
   return LITERAL_STEP
 }
 
-function* expand_(str: string, max: number, isTopInput: boolean, depth: number): Generator<string> {
+const expand_: {
+  (str: string, max: number, isTopInput: boolean, depth: number): Generator<string>
+  (max: number, isTopInput: boolean, depth: number): (str: string) => Generator<string>
+} = dual(4, function* (str: string, max: number, isTopInput: boolean, depth: number): Generator<string> {
   if (depth > MAX_NESTING_DEPTH) {
     return defect(GuardExceeded.fromReason("NestingDepthExceeded", MAX_NESTING_DEPTH, depth))
   }
@@ -240,23 +243,37 @@ function* expand_(str: string, max: number, isTopInput: boolean, depth: number):
     step = classifyBrace(current)
   }
   yield* runBraceStep(step, current, max, isTop, depth)
-}
+})
 
-const runBraceStep = (step: BraceStep, current: string, max: number, isTop: boolean, depth: number): Iterable<string> =>
+const runBraceStep: {
+  (step: BraceStep, current: string, max: number, isTop: boolean, depth: number): Iterable<string>
+  (current: string, max: number, isTop: boolean, depth: number): (step: BraceStep) => Iterable<string>
+} = dual(5, (step: BraceStep, current: string, max: number, isTop: boolean, depth: number): Iterable<string> =>
   Match.valueTags(step, {
     Literal: (): Iterable<string> => [current],
     Rewrite: (): Iterable<string> => [current],
     Dollar: ({ m }) => expandDollarBrace(m, max, depth),
     Expand: ({ m, kind }) => expandBraceSet(m, kind, max, isTop, depth)
   })
+)
 
-function* expandDollarBrace(m: BalancedResult, max: number, depth: number): Generator<string> {
+const expandDollarBrace: {
+  (m: BalancedResult, max: number, depth: number): Generator<string>
+  (max: number, depth: number): (m: BalancedResult) => Generator<string>
+} = dual(3, function* (m: BalancedResult, max: number, depth: number): Generator<string> {
   const preLeftOfLeftmostSetIsFreeOfBraceSets = m.pre
   for (const p of lazyPostOf(m, max, depth)()) yield `${preLeftOfLeftmostSetIsFreeOfBraceSets}{${m.body}}${p}`
-}
+})
 
-const lazyPostOf = (m: BalancedResult, max: number, depth: number) => (): Iterable<string> =>
-  m.post.length !== 0 ? expand_(m.post, max, false, depth + 1) : [""]
+const lazyPostOf: {
+  (m: BalancedResult, max: number, depth: number): () => Iterable<string>
+  (max: number, depth: number): (m: BalancedResult) => () => Iterable<string>
+} = dual(
+  3,
+  (m: BalancedResult, max: number, depth: number): (() => Iterable<string>) =>
+    (): Iterable<string> =>
+      m.post.length !== 0 ? expand_(m.post, max, false, depth + 1) : [""]
+)
 
 interface BraceSet {
   readonly depth: number
@@ -267,47 +284,56 @@ interface BraceSet {
   readonly pre: string
 }
 
-function* emitMembers(set: BraceSet, members: Iterable<string>): Generator<string> {
+const emitMembers: {
+  (set: BraceSet, members: Iterable<string>): Generator<string>
+  (members: Iterable<string>): (set: BraceSet) => Generator<string>
+} = dual(2, function* (set: BraceSet, members: Iterable<string>): Generator<string> {
   for (const member of members) {
     for (const suffix of set.post()) {
       const expansion = set.pre + member + suffix
       if (!set.isTop || set.isSequence || expansion !== "") yield expansion
     }
   }
-}
+})
 
-function* expandBraceSet(
-  m: BalancedResult,
-  kind: BraceKind,
-  max: number,
-  isTop: boolean,
-  depth: number
-): Generator<string> {
-  const isSequence = kind !== "options"
-  const set: BraceSet = { pre: m.pre, post: lazyPostOf(m, max, depth), isTop, isSequence, max, depth }
-  const n = isSequence ? Str.split(/\.\./)(m.body) : parseCommaParts(m.body, depth + 1)
-  const n0 = n[0]
-  const n1 = n[1]
-  if (isSequence && n0 !== undefined && n1 !== undefined) {
-    yield* expandSequence(set, n, n0, n1, kind === "alpha")
-  } else if (n.length === 1 && n0 !== undefined) {
-    yield* expandDoubled(set, n0)
-  } else {
-    for (const part of n) yield* emitMembers(set, expand_(part, max, false, depth + 1))
+const expandBraceSet: {
+  (m: BalancedResult, kind: BraceKind, max: number, isTop: boolean, depth: number): Generator<string>
+  (kind: BraceKind, max: number, isTop: boolean, depth: number): (m: BalancedResult) => Generator<string>
+} = dual(
+  5,
+  function* (m: BalancedResult, kind: BraceKind, max: number, isTop: boolean, depth: number): Generator<string> {
+    const isSequence = kind !== "options"
+    const set: BraceSet = { pre: m.pre, post: lazyPostOf(m, max, depth), isTop, isSequence, max, depth }
+    const n = isSequence ? Str.split(/\.\./)(m.body) : parseCommaParts(m.body, depth + 1)
+    const n0 = n[0]
+    const n1 = n[1]
+    if (isSequence && n0 !== undefined && n1 !== undefined) {
+      yield* expandSequence(set, n, n0, n1, kind === "alpha")
+    } else if (n.length === 1 && n0 !== undefined) {
+      yield* expandDoubled(set, n0)
+    } else {
+      for (const part of n) yield* emitMembers(set, expand_(part, max, false, depth + 1))
+    }
   }
-}
+)
 
 interface SequencePlan {
   readonly incr: number
   readonly pad: boolean
-  readonly test: (i: number, y: number) => boolean
+  readonly test: {
+    (i: number, y: number): boolean
+    (y: number): (i: number) => boolean
+  }
   readonly total: number
   readonly width: number
   readonly x: number
   readonly y: number
 }
 
-const sequencePlan = (n: ReadonlyArray<string>, n0: string, n1: string, max: number): SequencePlan => {
+const sequencePlan: {
+  (n: ReadonlyArray<string>, n0: string, n1: string, max: number): SequencePlan
+  (n0: string, n1: string, max: number): (n: ReadonlyArray<string>) => SequencePlan
+} = dual(4, (n: ReadonlyArray<string>, n0: string, n1: string, max: number): SequencePlan => {
   const x = numeric(n0)
   const y = numeric(n1)
   const width = Math.max(n0.length, n1.length)
@@ -323,39 +349,51 @@ const sequencePlan = (n: ReadonlyArray<string>, n0: string, n1: string, max: num
     return defect(GuardExceeded.fromReason("ExpansionBudgetExceeded", max, countWithNaNOrOverflowMeasuredAsInfinity))
   }
   return { x, y, incr, test: reverse ? gte : lte, width, pad, total: countWithNaNOrOverflowMeasuredAsInfinity }
-}
+})
 
 const alphaMember = (i: number): string => {
   const c = String.fromCharCode(i)
   return c === "\\" ? "" : c
 }
 
-const numericMember = (i: number, plan: SequencePlan): string => {
+const numericMember: {
+  (i: number, plan: SequencePlan): string
+  (plan: SequencePlan): (i: number) => string
+} = dual(2, (i: number, plan: SequencePlan): string => {
   const c = String(i)
   const need = plan.pad ? plan.width - c.length : 0
   if (need <= 0) return c
   const z = Str.repeat(need)("0")
   return i < 0 ? `-${z}${Str.slice(1)(c)}` : `${z}${c}`
-}
+})
 
-function* expandSequence(
-  set: BraceSet,
-  n: ReadonlyArray<string>,
-  n0: string,
-  n1: string,
-  isAlphaSequence: boolean
-): Generator<string> {
-  const plan = sequencePlan(n, n0, n1, set.max)
-  for (let i = plan.x, member = 0; plan.test(i, plan.y); member++) {
-    yield* emitMembers(set, [isAlphaSequence ? alphaMember(i) : numericMember(i, plan)])
-    const next = i + plan.incr
-    const stalledAdditionStopsAtPlannedCount = next === i && member + 1 >= plan.total
-    if (stalledAdditionStopsAtPlannedCount) break
-    i = next
+const expandSequence: {
+  (set: BraceSet, n: ReadonlyArray<string>, n0: string, n1: string, isAlphaSequence: boolean): Generator<string>
+  (n: ReadonlyArray<string>, n0: string, n1: string, isAlphaSequence: boolean): (set: BraceSet) => Generator<string>
+} = dual(
+  5,
+  function* (
+    set: BraceSet,
+    n: ReadonlyArray<string>,
+    n0: string,
+    n1: string,
+    isAlphaSequence: boolean
+  ): Generator<string> {
+    const plan = sequencePlan(n, n0, n1, set.max)
+    for (let i = plan.x, member = 0; plan.test(i, plan.y); member++) {
+      yield* emitMembers(set, [isAlphaSequence ? alphaMember(i) : numericMember(i, plan)])
+      const next = i + plan.incr
+      const stalledAdditionStopsAtPlannedCount = next === i && member + 1 >= plan.total
+      if (stalledAdditionStopsAtPlannedCount) break
+      i = next
+    }
   }
-}
+)
 
-function* expandDoubled(set: BraceSet, inner: string): Generator<string> {
+const expandDoubled: {
+  (set: BraceSet, inner: string): Generator<string>
+  (inner: string): (set: BraceSet) => Generator<string>
+} = dual(2, function* (set: BraceSet, inner: string): Generator<string> {
   let first = ""
   let count = 0
   for (const member of expand_(inner, set.max, false, set.depth + 1)) {
@@ -367,9 +405,12 @@ function* expandDoubled(set: BraceSet, inner: string): Generator<string> {
   if (singletonBypassesTopLevelEmptyMemberFilter) {
     for (const suffix of set.post()) yield set.pre + embrace(first) + suffix
   }
-}
+})
 
-function* emitDoubledMember(set: BraceSet, first: string, member: string, count: number): Generator<string> {
+const emitDoubledMember: {
+  (set: BraceSet, first: string, member: string, count: number): Generator<string>
+  (first: string, member: string, count: number): (set: BraceSet) => Generator<string>
+} = dual(4, function* (set: BraceSet, first: string, member: string, count: number): Generator<string> {
   if (count === 1) yield* emitMembers(set, [embrace(first)])
   yield* emitMembers(set, [embrace(member)])
-}
+})

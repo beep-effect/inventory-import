@@ -219,10 +219,10 @@ const nonCollapsibleParents = HashSet.make("", ".", "..", "**")
 const isCollapsibleParent = (p: string | undefined): p is string =>
   p !== undefined && !HashSet.has(nonCollapsibleParents, p)
 
-const collapseParentSegments = (
-  parts: Array<string>,
-  removedPairInPlace: (dotDotIndex: number, parent: string) => boolean
-): boolean => {
+const collapseParentSegments: {
+  (parts: Array<string>, removedPairInPlace: (dotDotIndex: number, parent: string) => boolean): boolean
+  (removedPairInPlace: (dotDotIndex: number, parent: string) => boolean): (parts: Array<string>) => boolean
+} = dual(2, (parts: Array<string>, removedPairInPlace: (dotDotIndex: number, parent: string) => boolean): boolean => {
   let didSomething = false
   let dd = parts.indexOf("..", 1)
   while (dd !== -1) {
@@ -235,27 +235,30 @@ const collapseParentSegments = (
     dd = parts.indexOf("..", dd + 1)
   }
   return didSomething
-}
+})
 
 const globMagic = /[?*]|[+@!]\(.*?\)|\[|]/
 const regExpEscape = Str.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, "\\$&")
 
-const fastTestForMostCommonPartShapesFirstMatchWins = (
-  pattern: string,
-  options: EngineOptionsInput
-): null | ((f: string) => boolean) => {
+const fastTestForMostCommonPartShapesFirstMatchWins: {
+  (pattern: string, options: EngineOptionsInput): null | ((f: string) => boolean)
+  (options: EngineOptionsInput): (pattern: string) => null | ((f: string) => boolean)
+} = dual(2, (pattern: string, options: EngineOptionsInput): null | ((f: string) => boolean) => {
   if (starRE.test(pattern)) return options.dot === true ? starTestDot : starTest
   const mStarDotExt = O.getOrNull(Str.match(starDotExtRE)(pattern))
   if (mStarDotExt !== null) return mStarDotExt[1] === undefined ? null : starDotExtTestFor(options)(mStarDotExt[1])
   return selectLaterFastTest(pattern, options)
-}
+})
 
-const selectLaterFastTest = (pattern: string, options: EngineOptionsInput): null | ((f: string) => boolean) => {
+const selectLaterFastTest: {
+  (pattern: string, options: EngineOptionsInput): null | ((f: string) => boolean)
+  (options: EngineOptionsInput): (pattern: string) => null | ((f: string) => boolean)
+} = dual(2, (pattern: string, options: EngineOptionsInput): null | ((f: string) => boolean) => {
   const mQmarks = O.getOrNull(Str.match(qmarksRE)(pattern))
   if (mQmarks !== null) return qmarksTestFor(options)(mQmarks)
   if (starDotStarRE.test(pattern)) return options.dot === true ? starDotStarTestDot : starDotStarTest
   return dotStarRE.test(pattern) ? dotStarTest : null
-}
+})
 
 const starDotExtTestFor = (options: EngineOptionsInput): ((ext: string) => (f: string) => boolean) => {
   if (options.nocase === true) return options.dot === true ? starDotExtTestNocaseDot : starDotExtTestNocase
@@ -282,20 +285,24 @@ const isUncRootWithoutMagicInHostOrShare = (s: ReadonlyArray<string>): boolean =
 
 const isDriveLetter = (p: unknown): boolean => P.isString(p) && /^[a-z]:$/i.test(p)
 
-const isUncDriveSetWithLiteralQuestionHost = (
-  p: ReadonlyArray<ParseReturnFiltered>,
-  rawGlobParts: ReadonlyArray<string> | undefined
-): boolean => p[0] === "" && p[1] === "" && rawGlobParts?.[2] === "?" && isDriveLetter(p[3])
+const isUncDriveSetWithLiteralQuestionHost: {
+  (p: ReadonlyArray<ParseReturnFiltered>, rawGlobParts: ReadonlyArray<string> | undefined): boolean
+  (rawGlobParts: ReadonlyArray<string> | undefined): (p: ReadonlyArray<ParseReturnFiltered>) => boolean
+} = dual(
+  2,
+  (p: ReadonlyArray<ParseReturnFiltered>, rawGlobParts: ReadonlyArray<string> | undefined): boolean =>
+    p[0] === "" && p[1] === "" && rawGlobParts?.[2] === "?" && isDriveLetter(p[3])
+)
 
 const driveLetterIndexOfPlainOrUncDrivePath = (parts: ReadonlyArray<ParseReturn>): number | undefined => {
   if (isDriveLetter(parts[0])) return 0
   return parts[0] === "" && parts[1] === "" && parts[2] === "?" && isDriveLetter(parts[3]) ? 3 : undefined
 }
 
-const startAtSharedDriveLetterCaseInsensitivelyAdoptingFileSpelling = (
-  file: Array<string>,
-  pattern: Array<ParseReturn>
-): readonly [number, number] => {
+const startAtSharedDriveLetterCaseInsensitivelyAdoptingFileSpelling: {
+  (file: Array<string>, pattern: Array<ParseReturn>): readonly [number, number]
+  (pattern: Array<ParseReturn>): (file: Array<string>) => readonly [number, number]
+} = dual(2, (file: Array<string>, pattern: Array<ParseReturn>): readonly [number, number] => {
   const fdi = driveLetterIndexOfPlainOrUncDrivePath(file)
   const pdi = driveLetterIndexOfPlainOrUncDrivePath(pattern)
   if (fdi === undefined || pdi === undefined) return [0, 0]
@@ -304,29 +311,30 @@ const startAtSharedDriveLetterCaseInsensitivelyAdoptingFileSpelling = (
   if (!P.isString(fd) || !P.isString(pd) || Str.toLowerCase(fd) !== Str.toLowerCase(pd)) return [0, 0]
   pattern[pdi] = fd
   return [fdi, pdi]
-}
+})
 
 const emptyOrDots = HashSet.make("", ".", "..")
 const isNamedSegment = (p: string | undefined): boolean => p !== undefined && !HashSet.has(emptyOrDots, p)
 
-const dedupeGlobstarRun = (parts: Array<string>, gs: number): void => {
+const dedupeGlobstarRun: {
+  (parts: Array<string>, gs: number): void
+  (gs: number): (parts: Array<string>) => void
+} = dual(2, (parts: Array<string>, gs: number): void => {
   let lastGlobstarOfRun = gs
   while (parts[lastGlobstarOfRun + 1] === "**") lastGlobstarOfRun++
   const redundantGlobstarsAfterFirst = lastGlobstarOfRun - gs
   if (redundantGlobstarsAfterFirst > 0) parts.splice(gs + 1, redundantGlobstarsAfterFirst)
-}
+})
 
 // decision: minimatch-optimizer-rewrites
 interface SplitCellBudget {
   copiedCells: number
 }
 
-const reserveSplitRow = (
-  parts: Array<string>,
-  globParts: Array<Array<string>>,
-  max: number,
-  budget: SplitCellBudget
-): void => {
+const reserveSplitRow: {
+  (parts: Array<string>, globParts: Array<Array<string>>, max: number, budget: SplitCellBudget): void
+  (globParts: Array<Array<string>>, max: number, budget: SplitCellBudget): (parts: Array<string>) => void
+} = dual(4, (parts: Array<string>, globParts: Array<Array<string>>, max: number, budget: SplitCellBudget): void => {
   if (globParts.length >= max) {
     return defect(GuardExceeded.fromReason("ExpansionBudgetExceeded", max, globParts.length + 1))
   }
@@ -335,14 +343,12 @@ const reserveSplitRow = (
     return defect(GuardExceeded.fromReason("ExpansionBudgetExceeded", MAX_SPLIT_CELLS, copiedCells))
   }
   budget.copiedCells = copiedCells
-}
+})
 
-const splitGlobstarParents = (
-  parts: Array<string>,
-  globParts: Array<Array<string>>,
-  max: number,
-  budget: SplitCellBudget
-): boolean => {
+const splitGlobstarParents: {
+  (parts: Array<string>, globParts: Array<Array<string>>, max: number, budget: SplitCellBudget): boolean
+  (globParts: Array<Array<string>>, max: number, budget: SplitCellBudget): (parts: Array<string>) => boolean
+} = dual(4, (parts: Array<string>, globParts: Array<Array<string>>, max: number, budget: SplitCellBudget): boolean => {
   let didSomething = false
   let gs = parts.indexOf("**")
   while (gs !== -1) {
@@ -359,15 +365,18 @@ const splitGlobstarParents = (
     gs = parts.indexOf("**", gs + 1)
   }
   return didSomething
-}
+})
 
-const collapseFirstPhaseParent = (parts: Array<string>, dd: number): boolean => {
+const collapseFirstPhaseParent: {
+  (parts: Array<string>, dd: number): boolean
+  (dd: number): (parts: Array<string>) => boolean
+} = dual(2, (parts: Array<string>, dd: number): boolean => {
   const needDot = dd === 1 && parts[dd + 1] === "**"
   const splin = needDot ? ["."] : []
   parts.splice(dd - 1, 2, ...splin)
   if (parts.length === 0) parts.push("")
   return true
-}
+})
 
 interface PartsMatchMergeCursor {
   ai: number
@@ -376,13 +385,10 @@ interface PartsMatchMergeCursor {
   sideAStarAlreadyCovered: "" | "a" | "b"
 }
 
-const skipEmptyGlobstar = (
-  merge: PartsMatchMergeCursor,
-  a: Array<string>,
-  b: Array<string>,
-  av: string,
-  bv: string
-): boolean => {
+const skipEmptyGlobstar: {
+  (merge: PartsMatchMergeCursor, a: Array<string>, b: Array<string>, av: string, bv: string): boolean
+  (a: Array<string>, b: Array<string>, av: string, bv: string): (merge: PartsMatchMergeCursor) => boolean
+} = dual(5, (merge: PartsMatchMergeCursor, a: Array<string>, b: Array<string>, av: string, bv: string): boolean => {
   if (av === "**" && bv === a[merge.ai + 1]) {
     merge.result.push(av)
     merge.ai++
@@ -394,25 +400,34 @@ const skipEmptyGlobstar = (
     return true
   }
   return false
-}
+})
 
-const claimEqual = (merge: PartsMatchMergeCursor, av: string, bv: string): boolean => {
+const claimEqual: {
+  (merge: PartsMatchMergeCursor, av: string, bv: string): boolean
+  (av: string, bv: string): (merge: PartsMatchMergeCursor) => boolean
+} = dual(3, (merge: PartsMatchMergeCursor, av: string, bv: string): boolean => {
   merge.result.push(merge.sideAStarAlreadyCovered === "b" ? bv : av)
   merge.ai++
   merge.bi++
   return true
-}
+})
 
-const claimStar = (merge: PartsMatchMergeCursor, side: "a" | "b", star: string): boolean => {
+const claimStar: {
+  (merge: PartsMatchMergeCursor, side: "a" | "b", star: string): boolean
+  (side: "a" | "b", star: string): (merge: PartsMatchMergeCursor) => boolean
+} = dual(3, (merge: PartsMatchMergeCursor, side: "a" | "b", star: string): boolean => {
   if (merge.sideAStarAlreadyCovered === (side === "a" ? "b" : "a")) return false
   merge.sideAStarAlreadyCovered = side
   merge.result.push(star)
   merge.ai++
   merge.bi++
   return true
-}
+})
 
-const matchOneRemainder = (file: Array<string>, fi: number, pi: number, partial: boolean, pl: number): boolean => {
+const matchOneRemainder: {
+  (file: Array<string>, fi: number, pi: number, partial: boolean, pl: number): boolean
+  (fi: number, pi: number, partial: boolean, pl: number): (file: Array<string>) => boolean
+} = dual(5, (file: Array<string>, fi: number, pi: number, partial: boolean, pl: number): boolean => {
   const fl = file.length
   const ranOutOfPatternAndFileTogether = fi === fl && pi === pl
   if (ranOutOfPatternAndFileTogether) return true
@@ -420,7 +435,7 @@ const matchOneRemainder = (file: Array<string>, fi: number, pi: number, partial:
   if (ranOutOfFileWithPatternLeftOkOnlyMidFsWalk) return partial
   const patternExhaustedSoOnlyATrailingSlashSegmentMayRemainLikeAbSlashUnderAStar = fi === fl - 1 && file[fi] === ""
   return patternExhaustedSoOnlyATrailingSlashSegmentMayRemainLikeAbSlashUnderAStar
-}
+})
 
 interface GlobstarSections {
   readonly body: Array<ParseReturn>
@@ -428,18 +443,24 @@ interface GlobstarSections {
   readonly tail: Array<ParseReturn>
 }
 
-const globstarSections = (pattern: Array<ParseReturn>, patternIndex: number, partial: boolean): GlobstarSections => {
+const globstarSections: {
+  (pattern: Array<ParseReturn>, patternIndex: number, partial: boolean): GlobstarSections
+  (patternIndex: number, partial: boolean): (pattern: Array<ParseReturn>) => GlobstarSections
+} = dual(3, (pattern: Array<ParseReturn>, patternIndex: number, partial: boolean): GlobstarSections => {
   const firstgs = pattern.indexOf(GLOBSTAR, patternIndex)
   const lastgs = pattern.lastIndexOf(GLOBSTAR)
   const head = pattern.slice(patternIndex, firstgs)
   return partial
     ? { head, body: pattern.slice(firstgs + 1), tail: [] }
     : { head, body: pattern.slice(firstgs + 1, lastgs), tail: pattern.slice(lastgs + 1) }
-}
+})
 
 type BodySection = [section: Array<ParseReturn>, lastPossibleFileIndex: number]
 
-const globstarBodySegments = (body: Array<ParseReturn>, searchableFileLength: number): Array<BodySection> => {
+const globstarBodySegments: {
+  (body: Array<ParseReturn>, searchableFileLength: number): Array<BodySection>
+  (searchableFileLength: number): (body: Array<ParseReturn>) => Array<BodySection>
+} = dual(2, (body: Array<ParseReturn>, searchableFileLength: number): Array<BodySection> => {
   let currentBody: BodySection = [[], 0]
   const bodySegments: Array<BodySection> = [currentBody]
   let nonGsParts = 0
@@ -458,7 +479,7 @@ const globstarBodySegments = (body: Array<ParseReturn>, searchableFileLength: nu
     b[1] = searchableFileLength - (nonGlobstarPartsAfter + b[0].length)
   }
   return bodySegments
-}
+})
 
 interface BodySectionSearch {
   readonly bodySegments: Array<BodySection>
@@ -467,49 +488,82 @@ interface BodySectionSearch {
   readonly sawTail: boolean
 }
 
-const regExpSourceOfPartCollectingFlags = (
-  p: ParseReturnFiltered,
-  flags: MutableHashSet.MutableHashSet<string>
-): string | typeof GLOBSTAR | undefined => {
-  if (p instanceof RegExp) {
-    for (const f of p.flags) MutableHashSet.add(flags, f)
+const regExpSourceOfPartCollectingFlags: {
+  (p: ParseReturnFiltered, flags: MutableHashSet.MutableHashSet<string>): string | typeof GLOBSTAR | undefined
+  (flags: MutableHashSet.MutableHashSet<string>): (p: ParseReturnFiltered) => string | typeof GLOBSTAR | undefined
+} = dual(
+  2,
+  (p: ParseReturnFiltered, flags: MutableHashSet.MutableHashSet<string>): string | typeof GLOBSTAR | undefined => {
+    if (p instanceof RegExp) {
+      for (const f of p.flags) MutableHashSet.add(flags, f)
+    }
+    return P.isString(p) ? regExpEscape(p) : p === GLOBSTAR ? GLOBSTAR : p._src
   }
-  return P.isString(p) ? regExpEscape(p) : p === GLOBSTAR ? GLOBSTAR : p._src
-}
+)
 
-const rewriteGlobstarAt = (
-  pp: Array<string | typeof GLOBSTAR | undefined>,
-  p: string | typeof GLOBSTAR | undefined,
-  i: number,
-  twoStar: string
-): void => {
-  const next = pp[i + 1]
-  const prev = pp[i - 1]
-  if (p !== GLOBSTAR || prev === GLOBSTAR) return
-  if (prev === undefined) {
-    rewriteLeadingGlobstar(pp, i, next, twoStar)
-    return
+const rewriteGlobstarAt: {
+  (
+    pp: Array<string | typeof GLOBSTAR | undefined>,
+    p: string | typeof GLOBSTAR | undefined,
+    i: number,
+    twoStar: string
+  ): void
+  (
+    p: string | typeof GLOBSTAR | undefined,
+    i: number,
+    twoStar: string
+  ): (pp: Array<string | typeof GLOBSTAR | undefined>) => void
+} = dual(
+  4,
+  (
+    pp: Array<string | typeof GLOBSTAR | undefined>,
+    p: string | typeof GLOBSTAR | undefined,
+    i: number,
+    twoStar: string
+  ): void => {
+    const next = pp[i + 1]
+    const prev = pp[i - 1]
+    if (p !== GLOBSTAR || prev === GLOBSTAR) return
+    if (prev === undefined) {
+      rewriteLeadingGlobstar(pp, i, next, twoStar)
+      return
+    }
+    if (next === undefined) {
+      pp[i - 1] = `${prev}(?:\\/|\\/${twoStar})?`
+    } else if (next !== GLOBSTAR) {
+      pp[i - 1] = `${prev}(?:\\/|\\/${twoStar}\\/)${next}`
+      pp[i + 1] = GLOBSTAR
+    }
   }
-  if (next === undefined) {
-    pp[i - 1] = `${prev}(?:\\/|\\/${twoStar})?`
-  } else if (next !== GLOBSTAR) {
-    pp[i - 1] = `${prev}(?:\\/|\\/${twoStar}\\/)${next}`
-    pp[i + 1] = GLOBSTAR
-  }
-}
+)
 
-const rewriteLeadingGlobstar = (
-  pp: Array<string | typeof GLOBSTAR | undefined>,
-  i: number,
-  next: string | typeof GLOBSTAR | undefined,
-  twoStar: string
-): void => {
-  if (next !== undefined && next !== GLOBSTAR) {
-    pp[i + 1] = `(?:\\/|${twoStar}\\/)?${next}`
-  } else {
-    pp[i] = twoStar
+const rewriteLeadingGlobstar: {
+  (
+    pp: Array<string | typeof GLOBSTAR | undefined>,
+    i: number,
+    next: string | typeof GLOBSTAR | undefined,
+    twoStar: string
+  ): void
+  (
+    i: number,
+    next: string | typeof GLOBSTAR | undefined,
+    twoStar: string
+  ): (pp: Array<string | typeof GLOBSTAR | undefined>) => void
+} = dual(
+  4,
+  (
+    pp: Array<string | typeof GLOBSTAR | undefined>,
+    i: number,
+    next: string | typeof GLOBSTAR | undefined,
+    twoStar: string
+  ): void => {
+    if (next !== undefined && next !== GLOBSTAR) {
+      pp[i + 1] = `(?:\\/|${twoStar}\\/)?${next}`
+    } else {
+      pp[i] = twoStar
+    }
   }
-}
+)
 
 const progressivelyLongerPrefixAlternativesForPartialMatch = (filtered: Array<string>): string => {
   const prefixes: Array<string> = []
@@ -532,7 +586,10 @@ const PAIRWISE_DEDUPE_CEILING_AVOIDING_QUADRATIC_WORK = 1000
 const isNonEmptyAlternativeDroppingSparseHolesNativeFilterSkipped = (gs: Array<string> | undefined): boolean =>
   gs !== undefined && gs.length > 0
 
-const presentLikeNativeFilterSkippingSparseHoles = (array: ReadonlyArray<unknown>, i: number): boolean => i in array
+const presentLikeNativeFilterSkippingSparseHoles: {
+  (array: ReadonlyArray<unknown>, i: number): boolean
+  (i: number): (array: ReadonlyArray<unknown>) => boolean
+} = dual(2, (array: ReadonlyArray<unknown>, i: number): boolean => i in array)
 
 const undefinedAsEmptyLikeNativeJoin = (p: string | undefined): string => p ?? ""
 
@@ -540,9 +597,12 @@ const ROOT_SLASH_IS_A_PARTIAL_PREFIX_OF_EVERY_PATTERN = "\\/"
 
 const regExpCompileFailureShouldBeImpossible = (): false => false
 
-const defineOwnTestSinceAssigningOverAFrozenPrototypeThrows = (re: object, fastTest: (f: string) => boolean): void => {
+const defineOwnTestSinceAssigningOverAFrozenPrototypeThrows: {
+  (re: object, fastTest: (f: string) => boolean): void
+  (fastTest: (f: string) => boolean): (re: object) => void
+} = dual(2, (re: object, fastTest: (f: string) => boolean): void => {
   Reflect.defineProperty(re, "test", { value: fastTest })
-}
+})
 
 /** How a path is compared: whole, or as a partial path a walker may still extend. */
 interface MatchOptions {

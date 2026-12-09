@@ -1,6 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
@@ -95,9 +96,15 @@ const options: Array<EngineOptionsInput> = [
   { nonegate: true }
 ]
 
-const regexMatches = (re: RegExp | false, candidate: string) => (re === false ? false : re.test(candidate))
+const regexMatches: {
+  (re: RegExp | false, candidate: string): boolean
+  (candidate: string): (re: RegExp | false) => boolean
+} = dual(2, (re: RegExp | false, candidate: string): boolean => (re === false ? false : re.test(candidate)))
 
-const assertRegexParity = (pattern: string, re: RegExp | false, oracleRe: RegExp | false) => {
+const assertRegexParity: {
+  (pattern: string, re: RegExp | false, oracleRe: RegExp | false): void
+  (re: RegExp | false, oracleRe: RegExp | false): (pattern: string) => void
+} = dual(3, (pattern: string, re: RegExp | false, oracleRe: RegExp | false): void => {
   for (const candidate of candidates) {
     assert.strictEqual(
       regexMatches(re, candidate),
@@ -105,12 +112,15 @@ const assertRegexParity = (pattern: string, re: RegExp | false, oracleRe: RegExp
       `regex ${pattern} against ${candidate}`
     )
   }
-}
+})
 
 const sameOptions = S.toEquivalence(EngineOptions)
 const sameParts = S.toEquivalence(S.Array(S.String))
 
-const assertPatternParity = (pattern: string, opts: EngineOptionsInput) => {
+const assertPatternParity: {
+  (pattern: string, opts: EngineOptionsInput): void
+  (opts: EngineOptionsInput): (pattern: string) => void
+} = dual(2, (pattern: string, opts: EngineOptionsInput): void => {
   const actual = new Minimatch(pattern, opts)
   const reference = A.findFirst(
     legacyOracle.regexps,
@@ -129,7 +139,7 @@ const assertPatternParity = (pattern: string, opts: EngineOptionsInput) => {
   assert.strictEqual(actual.makeRe(), re)
   const partialPrefixRegexIsADeliberateNewerUpstreamFeatureOutsideParity = opts.partial === true
   if (!partialPrefixRegexIsADeliberateNewerUpstreamFeatureOutsideParity) assertRegexParity(pattern, re, oracleRe)
-}
+})
 
 const optimizerParts: Array<Array<string>> = [
   [],
@@ -163,19 +173,20 @@ const optimizerParts: Array<Array<string>> = [
 
 type OptimizerReference = (typeof legacyOracle.optimizer)[number]
 
-const assertSingleSegmentParity = (actual: Minimatch, segments: Array<string>, reference: OptimizerReference) => {
+const assertSingleSegmentParity: {
+  (actual: Minimatch, segments: Array<string>, reference: OptimizerReference): void
+  (segments: Array<string>, reference: OptimizerReference): (actual: Minimatch) => void
+} = dual(3, (actual: Minimatch, segments: Array<string>, reference: OptimizerReference): void => {
   assert.deepStrictEqual(actual.levelTwoFileOptimize([...segments]), reference[2])
   assert.deepStrictEqual(actual.levelOneOptimize([[...segments]]), reference[3])
   assert.deepStrictEqual(actual.firstPhasePreProcess([[...segments]]), reference[4])
   assert.deepStrictEqual(actual.adjascentGlobstarOptimize([[...segments]]), reference[5])
-}
+})
 
-const assertSegmentPairParity = (
-  actual: Minimatch,
-  segments: Array<string>,
-  other: Array<string>,
-  reference: OptimizerReference
-) => {
+const assertSegmentPairParity: {
+  (actual: Minimatch, segments: Array<string>, other: Array<string>, reference: OptimizerReference): void
+  (segments: Array<string>, other: Array<string>, reference: OptimizerReference): (actual: Minimatch) => void
+} = dual(4, (actual: Minimatch, segments: Array<string>, other: Array<string>, reference: OptimizerReference): void => {
   for (const empty of [false, true]) {
     const pair = A.findFirst(
       reference[6],
@@ -187,7 +198,7 @@ const assertSegmentPairParity = (
     )
     assert.deepStrictEqual(actual.secondPhasePreProcess([[...segments], [...other]]), pair[3])
   }
-}
+})
 
 const assertOptimizerParity = (opts: EngineOptionsInput) => {
   const actual = new Minimatch("*", opts)

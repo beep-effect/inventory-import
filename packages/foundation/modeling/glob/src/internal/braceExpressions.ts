@@ -180,7 +180,10 @@ const classStep = (scan: ClassScan): boolean => {
   return true
 }
 
-const classControlStep = (scan: ClassScan, c: string): boolean | undefined => {
+const classControlStep: {
+  (scan: ClassScan, c: string): boolean | undefined
+  (c: string): (scan: ClassScan) => boolean | undefined
+} = dual(2, (scan: ClassScan, c: string): boolean | undefined => {
   if ((c === "!" || c === "^") && scan.i === scan.pos + 1) {
     scan.negate = true
     scan.i++
@@ -197,7 +200,7 @@ const classControlStep = (scan: ClassScan, c: string): boolean | undefined => {
     return true
   }
   return undefined
-}
+})
 
 const consumePosixClass = (scan: ClassScan): boolean | undefined => {
   for (const { entry, regexp } of posixClassEntries) {
@@ -207,22 +210,36 @@ const consumePosixClass = (scan: ClassScan): boolean | undefined => {
   return undefined
 }
 
-const applyPosixClass = (
-  scan: ClassScan,
-  [cls, [unip, u, neg]]: readonly [string, readonly [translation: string, uFlagRequired: boolean, negated?: boolean]]
-): boolean => {
-  if (scan.rangeStart !== "") {
-    scan.posixClassInsideRangePoisonsGlob = true
-    return false
+const applyPosixClass: {
+  (
+    scan: ClassScan,
+    entry: readonly [string, readonly [translation: string, uFlagRequired: boolean, negated?: boolean]]
+  ): boolean
+  (
+    entry: readonly [string, readonly [translation: string, uFlagRequired: boolean, negated?: boolean]]
+  ): (scan: ClassScan) => boolean
+} = dual(
+  2,
+  (
+    scan: ClassScan,
+    [cls, [unip, u, neg]]: readonly [string, readonly [translation: string, uFlagRequired: boolean, negated?: boolean]]
+  ): boolean => {
+    if (scan.rangeStart !== "") {
+      scan.posixClassInsideRangePoisonsGlob = true
+      return false
+    }
+    scan.i += cls.length
+    if (neg === true) scan.negs.push(unip)
+    else scan.ranges.push(unip)
+    scan.uflag = scan.uflag || u
+    return true
   }
-  scan.i += cls.length
-  if (neg === true) scan.negs.push(unip)
-  else scan.ranges.push(unip)
-  scan.uflag = scan.uflag || u
-  return true
-}
+)
 
-const classCharacter = (scan: ClassScan, c: string): void => {
+const classCharacter: {
+  (scan: ClassScan, c: string): void
+  (c: string): (scan: ClassScan) => void
+} = dual(2, (scan: ClassScan, c: string): void => {
   scan.escaping = false
   if (scan.rangeStart !== "") {
     closeRange(scan, c)
@@ -240,9 +257,12 @@ const classCharacter = (scan: ClassScan, c: string): void => {
   }
   scan.ranges.push(escapeOnlyTheFewMetacharsBracketsNeed(c))
   scan.i++
-}
+})
 
-const closeRange = (scan: ClassScan, c: string): void => {
+const closeRange: {
+  (scan: ClassScan, c: string): void
+  (c: string): (scan: ClassScan) => void
+} = dual(2, (scan: ClassScan, c: string): void => {
   if (c > scan.rangeStart) {
     scan.ranges.push(
       `${escapeOnlyTheFewMetacharsBracketsNeed(scan.rangeStart)}-${escapeOnlyTheFewMetacharsBracketsNeed(c)}`
@@ -252,7 +272,7 @@ const closeRange = (scan: ClassScan, c: string): void => {
   }
   scan.rangeStart = ""
   scan.i++
-}
+})
 
 const finishClass = (scan: ClassScan): ParseClassResult => {
   const { glob, pos, ranges, negs, endPos } = scan

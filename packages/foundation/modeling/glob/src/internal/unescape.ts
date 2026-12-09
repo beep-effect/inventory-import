@@ -22,7 +22,10 @@ import type { EngineOptions } from "./types.ts"
 
 const leadingNegations = /^(?:@\(!\))+/
 
-const removeEscapes = (s: string, windowsPathsNoEscape: boolean, magicalBraces: boolean): string => {
+const removeEscapes: {
+  (s: string, windowsPathsNoEscape: boolean, magicalBraces: boolean): string
+  (windowsPathsNoEscape: boolean, magicalBraces: boolean): (s: string) => string
+} = dual(3, (s: string, windowsPathsNoEscape: boolean, magicalBraces: boolean): string => {
   if (magicalBraces) {
     return windowsPathsNoEscape
       ? Str.replace(/\[([^/\\])]/g, "$1")(s)
@@ -31,20 +34,7 @@ const removeEscapes = (s: string, windowsPathsNoEscape: boolean, magicalBraces: 
   return windowsPathsNoEscape
     ? Str.replace(/\[([^/\\{}])]/g, "$1")(s)
     : Str.replace(/\\([^/{}])/g, "$1")(Str.replace(/((?!\\).|^)\[([^/\\{}])]/g, "$1$2")(s))
-}
-
-const unescapeEscaped = (
-  s: string,
-  {
-    windowsPathsNoEscape = false,
-    magicalBraces = true
-  }: Pick<EngineOptions, "windowsPathsNoEscape" | "magicalBraces"> = {}
-): string => {
-  const prefixLength = windowsPathsNoEscape
-    ? O.match(Str.match(leadingNegations)(s), { onNone: () => 0, onSome: (found) => found[0].length })
-    : 0
-  return `${Str.repeat(prefixLength / 4)("!")}${removeEscapes(Str.slice(prefixLength)(s), windowsPathsNoEscape, magicalBraces)}`
-}
+})
 
 /**
  * Un-escape a string that has been escaped with `escape`.
@@ -96,6 +86,20 @@ const unescapeEscaped = (
 const unescapeWithoutShadowingGlobalUnescape: {
   (options?: Pick<EngineOptions, "windowsPathsNoEscape" | "magicalBraces">): (s: string) => string
   (s: string, options?: Pick<EngineOptions, "windowsPathsNoEscape" | "magicalBraces">): string
-} = dual((args) => P.isString(args[0]), unescapeEscaped)
+} = dual(
+  (args) => P.isString(args[0]),
+  (
+    s: string,
+    {
+      windowsPathsNoEscape = false,
+      magicalBraces = true
+    }: Pick<EngineOptions, "windowsPathsNoEscape" | "magicalBraces"> = {}
+  ): string => {
+    const prefixLength = windowsPathsNoEscape
+      ? O.match(Str.match(leadingNegations)(s), { onNone: () => 0, onSome: (found) => found[0].length })
+      : 0
+    return `${Str.repeat(prefixLength / 4)("!")}${removeEscapes(Str.slice(prefixLength)(s), windowsPathsNoEscape, magicalBraces)}`
+  }
+)
 
 export { unescapeWithoutShadowingGlobalUnescape as unescape }

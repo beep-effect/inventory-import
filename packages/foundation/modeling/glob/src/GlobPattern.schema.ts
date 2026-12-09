@@ -323,14 +323,27 @@ const toEngineOptions = (o?: GlobPatternOptions): EngineOptionsInput => {
   return engineOptions
 }
 
-const copyOnlyDefinedSoExactOptionalBagNeverHoldsUndefined = <K extends EngineOptionKey>(
-  target: { -readonly [P in K]?: EngineOptionsInput[P] },
-  source: GlobPatternOptions,
-  key: K
-): void => {
-  const value = source[key]
-  if (value !== undefined) target[key] = value
-}
+const copyOnlyDefinedSoExactOptionalBagNeverHoldsUndefined: {
+  <K extends EngineOptionKey>(
+    target: { -readonly [P in K]?: EngineOptionsInput[P] },
+    source: GlobPatternOptions,
+    key: K
+  ): void
+  <K extends EngineOptionKey>(
+    source: GlobPatternOptions,
+    key: K
+  ): (target: { -readonly [P in K]?: EngineOptionsInput[P] }) => void
+} = dual(
+  3,
+  <K extends EngineOptionKey>(
+    target: { -readonly [P in K]?: EngineOptionsInput[P] },
+    source: GlobPatternOptions,
+    key: K
+  ): void => {
+    const value = source[key]
+    if (value !== undefined) target[key] = value
+  }
+)
 
 const plainStringSegmentsBeforeFirstMagicPart = (row: ReadonlyArray<ParseReturnFiltered>): Array<string> => {
   const literals: Array<string> = []
@@ -341,11 +354,14 @@ const plainStringSegmentsBeforeFirstMagicPart = (row: ReadonlyArray<ParseReturnF
   return literals
 }
 
-const longestCommonLeadingRun = (common: Array<string>, literals: Array<string>): Array<string> => {
+const longestCommonLeadingRun: {
+  (common: Array<string>, literals: Array<string>): Array<string>
+  (literals: Array<string>): (common: Array<string>) => Array<string>
+} = dual(2, (common: Array<string>, literals: Array<string>): Array<string> => {
   let i = 0
   while (i < common.length && i < literals.length && common[i] === literals[i]) i++
   return common.slice(0, i)
-}
+})
 
 const compileUnderDefaultsFirstForTheValueInvariant = (source: string): Minimatch => new Minimatch(source, {})
 

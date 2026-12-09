@@ -18,7 +18,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import { identity } from "effect/Function"
+import { dual, identity } from "effect/Function"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
@@ -37,23 +37,26 @@ const UnknownJson = S.fromJsonString(S.Unknown)
 const stripExactlyOneSetExclusionBang = (pattern: string): string | undefined =>
   Str.startsWith("!")(pattern) ? Str.slice(1)(pattern) : undefined
 
-const firstGuardTrip = <E>(
-  patterns: ReadonlyArray<string>,
-  onGuard: (pattern: string, guard: GuardExceeded) => E
-): O.Option<E> => {
-  for (const pattern of patterns) {
-    const target = stripExactlyOneSetExclusionBang(pattern) ?? pattern
-    const compiled = Result.try({
-      try: () => new Minimatch(target, {}),
-      catch: (e) => {
-        if (isGuardExceeded(e)) return onGuard(pattern, e)
-        return rethrowForeign(e)
-      }
-    })
-    if (Result.isFailure(compiled)) return O.some(compiled.failure)
+const firstGuardTrip: {
+  <E>(patterns: ReadonlyArray<string>, onGuard: (pattern: string, guard: GuardExceeded) => E): O.Option<E>
+  <E>(onGuard: (pattern: string, guard: GuardExceeded) => E): (patterns: ReadonlyArray<string>) => O.Option<E>
+} = dual(
+  2,
+  <E>(patterns: ReadonlyArray<string>, onGuard: (pattern: string, guard: GuardExceeded) => E): O.Option<E> => {
+    for (const pattern of patterns) {
+      const target = stripExactlyOneSetExclusionBang(pattern) ?? pattern
+      const compiled = Result.try({
+        try: () => new Minimatch(target, {}),
+        catch: (e) => {
+          if (isGuardExceeded(e)) return onGuard(pattern, e)
+          return rethrowForeign(e)
+        }
+      })
+      if (Result.isFailure(compiled)) return O.some(compiled.failure)
+    }
+    return O.none()
   }
-  return O.none()
-}
+)
 
 const allCompileUnderDefaultsElseGuardMessageAsValidationMessage = (patterns: ReadonlyArray<string>): true | string =>
   O.getOrElse(
@@ -85,13 +88,19 @@ const exactKeyFromEnginesUnescapedSingleRowElseUndefined = (engine: Minimatch): 
   return row !== undefined && A.every(row, P.isString) ? A.join(row, "/") : undefined
 }
 
-const addLiteral = (builder: ClassifiedBuilder, key: string): void => {
+const addLiteral: {
+  (builder: ClassifiedBuilder, key: string): void
+  (key: string): (builder: ClassifiedBuilder) => void
+} = dual(2, (builder: ClassifiedBuilder, key: string): void => {
   if (MutableHashSet.has(builder.literalSet, key)) return
   MutableHashSet.add(builder.literalSet, key)
   builder.literals.push(key)
-}
+})
 
-const routeExpandedIncludeAlternativeByItsOwnMagic = (builder: ClassifiedBuilder, alternative: string): void => {
+const routeExpandedIncludeAlternativeByItsOwnMagic: {
+  (builder: ClassifiedBuilder, alternative: string): void
+  (alternative: string): (builder: ClassifiedBuilder) => void
+} = dual(2, (builder: ClassifiedBuilder, alternative: string): void => {
   const engine = new Minimatch(alternative, {})
   const magic = engine.hasMagic()
   if (!magic && engine.comment) return
@@ -101,16 +110,19 @@ const routeExpandedIncludeAlternativeByItsOwnMagic = (builder: ClassifiedBuilder
     return
   }
   addLiteral(builder, key)
-}
+})
 
-const classifyPattern = (builder: ClassifiedBuilder, pattern: string): void => {
+const classifyPattern: {
+  (builder: ClassifiedBuilder, pattern: string): void
+  (pattern: string): (builder: ClassifiedBuilder) => void
+} = dual(2, (builder: ClassifiedBuilder, pattern: string): void => {
   const target = stripExactlyOneSetExclusionBang(pattern)
   if (target !== undefined) {
     builder.excludes.push(GlobPattern.make({ source: target }))
     return
   }
   for (const alternative of braceExpand(pattern, {})) routeExpandedIncludeAlternativeByItsOwnMagic(builder, alternative)
-}
+})
 
 /**
  * **Details**

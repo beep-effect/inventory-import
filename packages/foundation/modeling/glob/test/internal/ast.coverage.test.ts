@@ -2,6 +2,7 @@ import * as NodeUtil from "node:util"
 
 import { assert, describe, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as P from "effect/Predicate"
 import * as Str from "effect/String"
 
@@ -9,17 +10,24 @@ import { AST, ASTError, ExtglobType } from "../../src/internal/ast.ts"
 import { MAX_NESTING_DEPTH } from "../../src/internal/limits.ts"
 import { legacyFragment, legacyOracle } from "../legacyOracle.ts"
 
-const matches = (pattern: RegExp | string, candidate: string) =>
+const matches: {
+  (pattern: RegExp | string, candidate: string): boolean
+  (candidate: string): (pattern: RegExp | string) => boolean
+} = dual(2, (pattern: RegExp | string, candidate: string): boolean =>
   P.isString(pattern) ? pattern === candidate : pattern.test(candidate)
+)
 
 const normalizationCandidates = ["", "a", "b", "ab", "x", "y", "zaz", ".", "..", ".a", "a.b", "other"]
 
-const nestedOperatorTexts = (outer: string, inner: string) => [
+const nestedOperatorTexts: {
+  (outer: string, inner: string): string[]
+  (inner: string): (outer: string) => string[]
+} = dual(2, (outer: string, inner: string): string[] => [
   `${outer}(${inner}(a|b))`,
   `${outer}(x|${inner}(a|b)|y)`,
   `${outer}(z${inner}(a|b)z)`,
   `${outer}(${inner}())`
-]
+])
 
 const assertNormalizationParity = (text: string) => {
   for (const dot of [false, true]) {
@@ -65,13 +73,16 @@ const escapeTexts = [
   "a@(i|w!(x|y)z|j)b"
 ]
 
-const assertEscapeCandidates = (text: string, dot: boolean, noext: boolean) => {
+const assertEscapeCandidates: {
+  (text: string, dot: boolean, noext: boolean): void
+  (dot: boolean, noext: boolean): (text: string) => void
+} = dual(3, (text: string, dot: boolean, noext: boolean): void => {
   const actual = AST.fromGlob(text, { dot, noext }).toMMPattern()
   const expected = legacyFragment(text, { dot, noext })
   for (const candidate of [text, "a", "b", "abc", "", ".", "..", ".a", "a.b", "c", "aizb", "aib"]) {
     assert.strictEqual(matches(actual, candidate), matches(expected, candidate), `${text}: ${candidate}`)
   }
-}
+})
 
 const assertEscapeParity = (text: string) => {
   for (const dot of [false, true]) for (const noext of [false, true]) assertEscapeCandidates(text, dot, noext)

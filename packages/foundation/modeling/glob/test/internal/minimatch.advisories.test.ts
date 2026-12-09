@@ -1,6 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
 import { assertInstanceOf } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Str from "effect/String"
 
 import { escape } from "../../src/internal/escape.ts"
@@ -9,8 +10,17 @@ import type { EngineOptionsInput } from "../../src/internal/minimatch.ts"
 import { Minimatch, braceExpand } from "../../src/internal/minimatch.ts"
 import { thrownBy } from "../support/thrown.ts"
 
-const matches = (pattern: string, path: string, options: EngineOptionsInput = {}): boolean =>
+const matchesWith: {
+  (pattern: string, path: string, options: EngineOptionsInput): boolean
+  (path: string, options: EngineOptionsInput): (pattern: string) => boolean
+} = dual(3, (pattern: string, path: string, options: EngineOptionsInput): boolean =>
   new Minimatch(pattern, options).match(path)
+)
+
+const matches: {
+  (pattern: string, path: string): boolean
+  (path: string): (pattern: string) => boolean
+} = dual(2, (pattern: string, path: string): boolean => matchesWith(pattern, path, {}))
 
 const windowsMagicalBraces: EngineOptionsInput = { windowsPathsNoEscape: true, magicalBraces: true }
 
@@ -45,9 +55,9 @@ describe("minimatch 11.0.8 advisory parity", () => {
       const pattern = escape("x{a,b}", windowsMagicalBraces)
       assert.strictEqual(pattern, "x[{]a,b[}]")
       assert.deepStrictEqual(braceExpand(pattern, windowsMagicalBraces), [pattern])
-      assert.isTrue(matches(pattern, "x{a,b}", windowsMagicalBraces))
-      assert.isFalse(matches(pattern, "xa", windowsMagicalBraces))
-      assert.isFalse(matches(pattern, "xb", windowsMagicalBraces))
+      assert.isTrue(matchesWith(pattern, "x{a,b}", windowsMagicalBraces))
+      assert.isFalse(matchesWith(pattern, "xa", windowsMagicalBraces))
+      assert.isFalse(matchesWith(pattern, "xb", windowsMagicalBraces))
     })
   )
 
