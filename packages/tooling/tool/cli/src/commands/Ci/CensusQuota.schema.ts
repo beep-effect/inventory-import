@@ -63,7 +63,9 @@ export declare namespace CoreQuota {
  */
 export class CallCount extends S.Opaque<CallCount, { readonly brand: unique symbol }>()(
   S.Struct({
-    listing: count.pipe(S.annotateKey({ description: "The listing's pages, one call each" })),
+    listing: count.pipe(
+      S.annotateKey({ description: "The call that counts the window's runs and the listing's pages, one call each" })
+    ),
     cached: count.pipe(S.annotateKey({ description: "The runs whose jobs are kept on disk" })),
     uncached: count.pipe(S.annotateKey({ description: "The runs whose jobs cost a call each" })),
     quota: CoreQuota,

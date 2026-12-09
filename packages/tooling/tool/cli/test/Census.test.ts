@@ -474,10 +474,10 @@ describe("the census program, against a stand-in GitHub", () => {
         Effect.provideService(CensusCache, emptyCache)
       )
       const readIds = yield* Ref.get(read)
-      expect(A.sort(readIds, Order.Number)).toEqual([10, 20])
-      expect(found.plan.reads).toBe(2)
-      expect(found.plan.left).toBe(3)
-      expect(found.made).toBe(4)
+      expect(A.sort(readIds, Order.Number)).toEqual([10])
+      expect(found.plan.reads).toBe(1)
+      expect(found.plan.left).toBe(4)
+      expect(found.made).toBe(3)
       const take = yield* censusIn({
         query: RunsQuery.make({ repository: "owner/name", span }),
         budget: O.some(3)
@@ -526,7 +526,7 @@ describe("the census program, against a stand-in GitHub", () => {
         Effect.provideService(CensusCache, emptyCache),
         Effect.flip
       )
-      expect(refused.message).toContain("The census needs 6 calls to GitHub")
+      expect(refused.message).toContain("The census needs 7 calls to GitHub")
       expect(refused.message).toContain("4 of 5,000 remain until 2026-12-02T01:00:00Z")
       expect(refused.message).toContain("0 runs are already in the cache")
     })

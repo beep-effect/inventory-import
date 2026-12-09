@@ -102,7 +102,7 @@ describe("what a census says about its calls", () => {
   it("refuses with the calls it needs, what remains, the reset and the runs already kept", () => {
     const count = countOf({ listing: 2, uncached: 3000, remaining: 500 })
     expect(refusalText({ count, plan: planOf(count) })).toBe(
-      "The census needs 3,002 calls to GitHub (2 for the listing, one for each of 3,000 runs not in the cache), and 500 of 5,000 remain until 2026-12-05T20:00:00Z; it makes at most half of what remains (250). 7 runs are already in the cache. Run it again after 2026-12-05T20:00:00Z, or give --budget <calls> to read the oldest runs that fit and keep them for the next census."
+      "The census needs 3,002 calls to GitHub (2 to count and list the window, one for each of 3,000 runs not in the cache), and 500 of 5,000 remain until 2026-12-05T20:00:00Z; it makes at most half of what remains (250). 7 runs are already in the cache. Run it again after 2026-12-05T20:00:00Z, or give --budget <calls> to read the oldest runs that fit and keep them for the next census."
     )
   })
 

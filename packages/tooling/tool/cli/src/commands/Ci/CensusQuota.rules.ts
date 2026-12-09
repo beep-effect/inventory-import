@@ -158,7 +158,7 @@ export const listingRefusal = (asked: {
  * @category formatting
  */
 export const refusalText = (input: { readonly count: CallCount; readonly plan: CallPlan }): string =>
-  `The census needs ${groupedCount(input.plan.need)} calls to GitHub (${groupedCount(input.count.listing)} for the listing, one for each of ${groupedCount(input.count.uncached)} runs not in the cache), and ${quotaText(input.count.quota)}; it makes at most half of what remains (${groupedCount(input.plan.allowed)}). ${groupedCount(input.count.cached)} runs are already in the cache. Run it again after ${instantText(input.count.quota.resetsAt)}, or give --budget <calls> to read the oldest runs that fit and keep them for the next census.`
+  `The census needs ${groupedCount(input.plan.need)} calls to GitHub (${groupedCount(input.count.listing)} to count and list the window, one for each of ${groupedCount(input.count.uncached)} runs not in the cache), and ${quotaText(input.count.quota)}; it makes at most half of what remains (${groupedCount(input.plan.allowed)}). ${groupedCount(input.count.cached)} runs are already in the cache. Run it again after ${instantText(input.count.quota.resetsAt)}, or give --budget <calls> to read the oldest runs that fit and keep them for the next census.`
 
 /**
  * The sentence of a census that read part of its runs under a budget: how many it read and kept, and how many are

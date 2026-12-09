@@ -158,7 +158,7 @@ export const runsWithJobs = Effect.fn("Census.runsWithJobs")(function* (
     A.map((one) => one.run)
   )
   const count = CallCount.make({
-    listing: listingCalls(listings),
+    listing: countingCalls + listingCalls(listings),
     cached: hits.length,
     uncached: misses.length,
     quota: before,
@@ -180,7 +180,7 @@ export const runsWithJobs = Effect.fn("Census.runsWithJobs")(function* (
     listed,
     reads: A.appendAll(hits, fresh),
     plan,
-    made: countingCalls + count.listing + plan.reads,
+    made: count.listing + plan.reads,
     fromCache: hits.length,
     quota: after
   })
