@@ -15,6 +15,12 @@ on:
 permissions:
   contents: read
 
+# The main a merge group was built on, for every `ci plan` of the run (the plan and each job's derivation again): a
+# merge group's whole change is read from it for the similar code review's partition, so a documents change queued
+# behind a code change is read with it (goals/check-relevance, step 4). Empty on any other event.
+env:
+  GROUP_BASE: ${{ github.event.merge_group.base_sha }}
+
 # A pull request's new push cancels its run in progress. Retain every main push so a burst of queue merges cannot
 # replace pending CI runs. A merge group is keyed by its pull request, read from its head commit's message ("Merge pull
 # request #<n> from ..."), and a newer group of the same pull request cancels the older's run: the queue deletes a
@@ -762,9 +768,9 @@ jobs:
   # of a pair with a function the change touched must have a verdict in .fallow-similar-code-verdicts.json, or the job
   # fails; a discovery fallow left partial at the run limits it fixes is a warning. `--changed-since` keeps every pair
   # with one function in a changed file, the other anywhere. It is a required check on main (decision
-  # 2026-12-08-fallow-similar-code-review-is-required), so it runs on a pull request and in the merge queue's groups,
-  # where the plan allocates it on the group's whole change. A pull request the plan leaves it out of (documents only)
-  # skips it with no runner, and GitHub counts a job skipped by its condition as passing the required check (decision
+  # 2026-12-08-fallow-similar-code-review-is-required), so it runs on a pull request and in the merge queue's groups.
+  # The plan reads a group's whole change, from the main it was built on (`GROUP_BASE`), for this job alone. A pull
+  # request or a group whose whole change is documents only skips it with no runner, and GitHub counts a job skipped by its condition as passing the required check (decision
   # 2026-12-09-a-documents-only-change-skips-the-similar-code-review-with-no-runner). A plan job that failed or was
   # cancelled on its own starts it all the same, so a review a broken plan left out cannot pass unrun. `REVIEW` is the
   # condition again, which every step reads: a job that always starts and only says why it skipped (the short-runner

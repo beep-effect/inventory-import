@@ -52,23 +52,32 @@ const onPullRequest =
       Every: (): Result.Result<Allocation, LeftOut> =>
         Result.succeed(Allocation.make({ partition: partition.id, why: "every change runs it, documents included" })),
       Profiled: ({ job }) => byProfile({ change, partition })(job),
-      PullRequests: ({ job }) => byProfile({ change, partition })(job)
+      PullRequests: ({ job }) => byProfile({ change, partition })(job),
+      GroupChange: ({ job }) => byProfile({ change, partition })(job)
     })(partition.reach)
 
-/** The allocation of one partition on a merge group or a push: every one, but those that start on a pull request alone. */
+/**
+ * The allocation of one partition on a merge group or a push: every one, but those that start on a pull request alone,
+ * and on a merge group a partition its rule asks of the group's whole change.
+ */
 const onOtherEvent =
-  (event: CiEvent) =>
-  (partition: Partition): Result.Result<Allocation, LeftOut> =>
-    PartitionReach.guards.PullRequests(partition.reach)
-      ? Result.fail(
-          LeftOut.make({ partition: partition.id, reason: LeftOutReason.cases.PullRequestsOnly.make({ event }) })
-        )
-      : Result.succeed(Allocation.make({ partition: partition.id, why: `a ${event} event runs every partition` }))
+  (input: { readonly event: CiEvent; readonly change: ChangeRead }) =>
+  (partition: Partition): Result.Result<Allocation, LeftOut> => {
+    const { event, change } = input
+    if (PartitionReach.guards.PullRequests(partition.reach))
+      return Result.fail(
+        LeftOut.make({ partition: partition.id, reason: LeftOutReason.cases.PullRequestsOnly.make({ event }) })
+      )
+    if (PartitionReach.guards.GroupChange(partition.reach) && event === "merge_group")
+      return byProfile({ change, partition })(partition.reach.job)
+    return Result.succeed(Allocation.make({ partition: partition.id, why: `a ${event} event runs every partition` }))
+  }
 
 /**
  * The plan of one run: a pull request allocates each partition its change reaches by the partition's profile rule,
  * the rule `check profile` answers each job with today, and leaves out the rest with the reason; a merge group and a
- * push allocate every partition, whatever the change, but those that start on a pull request alone.
+ * push allocate every partition, whatever the change, but those that start on a pull request alone; a merge group
+ * asks a partition that reads the group's whole change (`GroupChange`) its rule.
  *
  * @category getters
  */
@@ -79,7 +88,7 @@ export const planFor = (input: {
 }): CiPlan => {
   const { event, change, table } = input
   const entries: ReadonlyArray<Result.Result<Allocation, LeftOut>> =
-    event === "pull_request" ? A.map(table, onPullRequest(change)) : A.map(table, onOtherEvent(event))
+    event === "pull_request" ? A.map(table, onPullRequest(change)) : A.map(table, onOtherEvent({ event, change }))
   const allocated = A.flatMap(entries, (entry) => entry.pipe(Result.getSuccess, O.toArray))
   const leftOut = A.flatMap(entries, (entry) => entry.pipe(Result.getFailure, O.toArray))
   return CiPlan.make({ event, allocated, leftOut })

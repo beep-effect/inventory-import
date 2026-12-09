@@ -634,6 +634,14 @@ layer(here)("on this repository", (it) => {
       expect(
         Str.split("(needs.plan.result != 'success' || contains(fromJSON(needs.plan.outputs.started || '[]'), ")(ci)
       ).toHaveLength(3)
+      // The required review in particular: a failed or cancelled plan job starts it, on a pull request and a group.
+      expect(
+        Str.includes(
+          "if: ${{ !cancelled() && (github.event_name == 'pull_request' || github.event_name == 'merge_group') && (needs.plan.result != 'success' || contains(fromJSON(needs.plan.outputs.started || '[]'), 'similar-code-review')) }}"
+        )(ci)
+      ).toBe(true)
+      // Every `ci plan` of a merge group reads the group's whole change from the main it was built on.
+      expect(Str.includes("  GROUP_BASE: ${{ github.event.merge_group.base_sha }}")(ci)).toBe(true)
       for (const file of ["deploy.yml", "fallow.yml"]) {
         const text = yield* repo.text(repo.join(repo.root, `.github/workflows/${file}`))
         expect(Str.includes("beep check profile")(text), file).toBe(false)

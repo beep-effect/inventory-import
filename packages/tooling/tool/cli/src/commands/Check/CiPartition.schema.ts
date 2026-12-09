@@ -691,14 +691,17 @@ export declare namespace RunnerSettings {
  *
  * `Every` is every change, documents included: the root laws; `Profiled` is what the named job's profile rule says
  * (`check profile <job>`), the same rule the job asks today; `PullRequests` is that rule on a pull request and no
- * other event, as the preview and the Fallow audit start on a pull request alone.
+ * other event, as the preview and the Fallow audit start on a pull request alone; `GroupChange` is that rule on a
+ * pull request and on a merge group's whole change, and a push runs it: the similar code review's, the one row a
+ * merge group reads its change for until check-selection's merge-group selection (its step 1).
  *
  * @category models
  */
 export const PartitionReach = S.TaggedUnion({
   Every: {},
   Profiled: { job: ProfileJob },
-  PullRequests: { job: ProfileJob }
+  PullRequests: { job: ProfileJob },
+  GroupChange: { job: ProfileJob }
 }).pipe($I.annotate("PartitionReach", { description: "Which change reaches a partition" }))
 
 export type PartitionReach = typeof PartitionReach.Type
@@ -770,11 +773,33 @@ export declare namespace PartitionReach {
     }
   }
   /**
+   * Narrows `PartitionReach` to records whose `_tag` is `"GroupChange"`. Read the decoded payload from `job`.
+   *
+   * @category models
+   */
+  export type GroupChange = Extract<PartitionReach, { readonly _tag: "GroupChange" }>
+  /**
+   * The wire representation of the `GroupChange` case of `PartitionReach` is available as `Encoded`.
+   *
+   * @category models
+   */
+  export namespace GroupChange {
+    /**
+     * The `GroupChange` case of `PartitionReach` in its serialized form, with `job`.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "GroupChange"
+      readonly job: ProfileJob.Encoded
+    }
+  }
+  /**
    * The encoded form accepted by the `PartitionReach` schema.
    *
    * @category models
    */
-  export type Encoded = Every.Encoded | Profiled.Encoded | PullRequests.Encoded
+  export type Encoded = Every.Encoded | Profiled.Encoded | PullRequests.Encoded | GroupChange.Encoded
 }
 
 /**

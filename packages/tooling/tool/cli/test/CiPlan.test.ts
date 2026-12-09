@@ -41,7 +41,6 @@ import {
   startedFor,
   startedOf
 } from "../src/commands/Check/CiPlan.rules.ts"
-import type { CiEvent } from "../src/commands/Ci/Census.schema.ts"
 import { CiPartitionsFinding, partitionFindings } from "../src/commands/Laws/CiPartitions.check.ts"
 
 const pkg = (input: {
@@ -132,7 +131,6 @@ const leftIds = (plan: CiPlan): ReadonlyArray<PartitionId> => A.map(plan.leftOut
 const everyId = A.map(partitions, (partition) => partition.id)
 const startedIds: ReadonlyArray<PartitionId> = ["preview", "fallow-audit", "similar-code-review"]
 const matrixIds = A.filter(everyId, (id) => !A.contains(startedIds, id))
-const events: ReadonlyArray<CiEvent> = ["merge_group", "push"]
 const jobs = MatrixJob.literals
 
 describe("the partition table", () => {
@@ -313,24 +311,52 @@ describe("the plan of a run", () => {
     expect(startedFor({ plan: app, table: partitions })).toEqual(["preview", "audit", "similar-code-review"])
   })
 
-  it("a merge group and a push allocate every partition, whatever the change, but the pull request's own jobs", () => {
-    for (const event of events) {
-      const plan = planFor({ event, change: changeOf(["docs/ci.md"]), table: partitions })
-      expect(ids(plan), event).toEqual(A.filter(everyId, (id) => id !== "preview" && id !== "fallow-audit"))
-      expect(leftIds(plan), event).toEqual(["preview", "fallow-audit"])
-      expect(
-        A.every(plan.leftOut, (entry) => LeftOutReason.guards.PullRequestsOnly(entry.reason)),
-        event
-      ).toBe(true)
-      // The merge group's similar code review runs on the group's whole change, whatever it is.
-      expect(startedFor({ plan, table: partitions }), event).toEqual(["similar-code-review"])
-    }
+  it("a push allocates every partition, whatever the change, but the pull request's own jobs", () => {
+    const plan = planFor({ event: "push", change: changeOf(["docs/ci.md"]), table: partitions })
+    expect(ids(plan)).toEqual(A.filter(everyId, (id) => id !== "preview" && id !== "fallow-audit"))
+    expect(leftIds(plan)).toEqual(["preview", "fallow-audit"])
+    expect(A.every(plan.leftOut, (entry) => LeftOutReason.guards.PullRequestsOnly(entry.reason))).toBe(true)
+    expect(startedFor({ plan, table: partitions })).toEqual(["similar-code-review"])
+  })
+
+  it("a documents-only merge group leaves the similar code review out, saying why, and runs every other partition", () => {
+    const plan = planFor({
+      event: "merge_group",
+      change: changeOf(["docs/ci.md", "goals/x/PLAN.md"]),
+      table: partitions
+    })
+    expect(ids(plan)).toEqual(A.filter(everyId, (id) => !A.contains(startedIds, id)))
+    expect(leftIds(plan)).toEqual(startedIds)
+    const review = A.findFirst(plan.leftOut, (entry) => entry.partition === "similar-code-review").pipe(O.getOrThrow)
+    expect(LeftOutReason.leftOutSentence(review.reason)).toBe(
+      "documents only (2 changed files), which reach no package task"
+    )
+    expect(startedFor({ plan, table: partitions })).toEqual([])
+  })
+
+  it("a merge group of one documents change and one code change runs the similar code review", () => {
+    const plan = planFor({
+      event: "merge_group",
+      change: changeOf(["docs/ci.md", "packages/tooling/tool/cli/src/commands/Ci/Census.task.ts"]),
+      table: partitions
+    })
+    expect(startedFor({ plan, table: partitions })).toEqual(["similar-code-review"])
+    expect(leftIds(plan)).toEqual(["preview", "fallow-audit"])
+  })
+
+  it("a merge group whose change cannot be read runs the similar code review", () => {
+    const plan = planFor({
+      event: "merge_group",
+      change: ChangeRead.cases.Unread.make({ why: "no base" }),
+      table: partitions
+    })
+    expect(startedFor({ plan, table: partitions })).toEqual(["similar-code-review"])
   })
 
   it("prints one line a partition under a heading, and every partition a matrix holds in one job's matrix", () => {
     const plan = planFor({ event: "merge_group", change: changeOf(["docs/ci.md"]), table: partitions })
     const lines = planLines({ plan, table: partitions })
-    expect(A.head(lines)).toEqual(O.some("ci plan (merge_group): 21 of 23 partitions allocated"))
+    expect(A.head(lines)).toEqual(O.some("ci plan (merge_group): 20 of 23 partitions allocated"))
     expect(lines).toHaveLength(24)
     expect(lines).toContain(
       "  left out  Preview [preview]: a merge_group event does not start it: it starts on a pull request alone"

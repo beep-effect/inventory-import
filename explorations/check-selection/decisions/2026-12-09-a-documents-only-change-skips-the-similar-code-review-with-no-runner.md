@@ -31,7 +31,11 @@ The job is skipped by its condition on the plan's `started` output: no runner, n
 skipped by its condition as passing a required check, and the plan job's log says why it was left out. Documents only
 is decided by the plan from the changed paths, never a label or the author; nothing under `packages/`, `apps/` or
 `.fallow/`, no `.ts`, `.tsx` or `.js` file, `.fallowrc.jsonc` and no workflow is ever a document; a merge group
-allocates the review on the group's whole change. A plan job that failed or was cancelled on its own starts the
+decides on the group's whole change, read from the main it was built on (`merge_group.base_sha`), so a documents
+pull request queued behind a code one does not skip the code: a group that holds any code runs the review in full,
+and a group whose whole change is documents only skips it as a pull request does, as the job's own profile step did
+before. That reading is for this one row of the plan; every other row of a merge group runs whatever the change until
+check-selection's merge-group selection (its step 1). A plan job that failed or was cancelled on its own starts the
 review all the same, so a review a broken plan left out cannot pass unrun.
 
 ## Rationale

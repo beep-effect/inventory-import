@@ -106,3 +106,4 @@ Answered by Benjamin by dialog on 2026-12-09, in
 12. [The planning job is billed and never irrelevant](../../explorations/check-selection/decisions/2026-12-09-the-planning-job-is-billed-and-never-irrelevant.md).
 13. [The preview and the two Fallow jobs move into ci.yml](../../explorations/check-selection/decisions/2026-12-09-the-preview-and-the-fallow-jobs-move-into-ci.md).
 14. [A documents-only change skips the similar code review with no runner](../../explorations/check-selection/decisions/2026-12-09-a-documents-only-change-skips-the-similar-code-review-with-no-runner.md).
+15. [A newer push may cancel a preview deploy in flight](../../explorations/check-selection/decisions/2026-12-09-a-newer-push-may-cancel-a-preview-deploy-in-flight.md).

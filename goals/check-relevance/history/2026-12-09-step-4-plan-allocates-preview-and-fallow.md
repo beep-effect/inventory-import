@@ -70,8 +70,9 @@ code review" asks the same rule and was not replayed by name.
 - **The table's law** counts the three rows and holds no unit of work for them (`ci-partitions:check`: "the 23
   partitions of CiPartitions.data.ts hold each of the 241 units of CI's work once").
 
-The similar code review's reach is `profiled("fallow")`, which skips it by the plan;
-`PartitionReach.cases.Every.make({})` would run it on every change.
+The similar code review's reach is `GroupChange` on the `fallow` rule, which skips it by the plan on a pull request
+and a merge group whose whole change is documents only; `PartitionReach.cases.Every.make({})` would run it on every
+change.
 
 ## The workflows
 
@@ -101,14 +102,20 @@ The similar code review's reach is `profiled("fallow")`, which skips it by the p
 
 ## What is new for a merge group and a closed pull request
 
-- **The similar code review in a merge group.** The plan reads no change on a merge group and allocates every row,
-  so the review now runs in full in every group. Before, its own profile step skipped a documents-only group: in
-  the last ten groups, the review took 30 to 43 s on eight and 951 and 952 s on two. A documents-only group now
-  pays the review's whole run, about 16 minutes. Kept on the safe side and handed to Benjamin.
+- **The similar code review in a merge group.** The plan reads a merge group's whole change for this one row (its
+  reach `GroupChange`), from the main the group was built on: `GROUP_BASE`, set once in `ci.yml` from
+  `merge_group.base_sha`, so every `ci plan` of the run reads the same change. `HEAD^1` would not do: in a group it
+  is the entry ahead in the queue, so a documents pull request queued behind a code one would read as documents
+  only. A group that holds any code runs the review in full; a group whose whole change is documents only skips it
+  with no runner, as the job's own profile step did (in the last ten groups the review took 30 to 43 s on eight and
+  951 and 952 s on two). Every other row of a merge group runs whatever the change until check-selection's
+  merge-group selection (its step 1): one row only, as Benjamin's answer covers.
 - **A preview deploy in flight is cancelled by a newer push**, since `ci.yml` cancels a pull request's run in
-  progress and `deploy.yml` did not. Alchemy's stage lease, which a killed deploy stops refreshing, expires after
-  60 s (`LEASE_TTL_MS` in `alchemy/lib/State/BucketState.js`); a deploy that comes sooner fails at once and is run
-  again. Handed to Benjamin.
+  progress and `deploy.yml` did not. Benjamin accepted it
+  ([decision](../../../explorations/check-selection/decisions/2026-12-09-a-newer-push-may-cancel-a-preview-deploy-in-flight.md)):
+  Alchemy's stage lease, which a killed deploy stops refreshing, expires after 60 s (`LEASE_TTL_MS` in
+  `alchemy/lib/State/BucketState.js`), a deploy that comes sooner fails at once and is run again, and the next deploy
+  reconciles a half-applied one. Previews only.
 - **"Remove the preview"** still starts on every closed pull request. A closed pull request's run cannot read the
   plan without a runner, and asking whether the stage exists takes the same install the removal does (33 s on
   #1487), so nothing cheaper was found. A documents-only pull request's close therefore still bills one minute.
@@ -116,9 +123,11 @@ The similar code review's reach is `profiled("fallow")`, which skips it by the p
 ## What was checked
 
 - The CLI's type check (`bun run check` in `packages/tooling/tool/cli`): passes.
-- `test/CiPlan.test.ts` (24 cases, 2 new): a documents-only pull request starts none of the three; a change to one
-  package of the CLI starts the audit and the similar code review and not the preview; a change to the app starts
-  all three; a merge group and a push start the similar code review alone and say why the other two are left out.
+- `test/CiPlan.test.ts` (27 cases): a documents-only pull request starts none of the three; a change to one package
+  of the CLI starts the audit and the similar code review and not the preview; a change to the app starts all three;
+  a push starts the similar code review alone and says why the other two are left out; a documents-only merge group
+  leaves the review out with its reason ("documents only (2 changed files), which reach no package task"); a group
+  of one documents change and one code change runs it; a group whose change cannot be read runs it.
   `test/DeployWorkflow.test.ts` reads the preview from `ci.yml` beside `deploy.yml`'s jobs and holds every pin it
   held, with the preview's condition, its `needs` and its plan check new. `test/CheckProfile.test.ts` holds that the
   three jobs start from `started`, derive the plan again, and that `deploy.yml` and `fallow.yml` ask no profile and

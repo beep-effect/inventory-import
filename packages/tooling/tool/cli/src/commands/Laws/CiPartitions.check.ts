@@ -442,7 +442,8 @@ const namingFindings =
     const rule = PartitionReach.match({
       Every: () => A.empty<CiPartitionsFinding>(),
       Profiled: ({ job }) => ruleFindings(job),
-      PullRequests: ({ job }) => ruleFindings(job)
+      PullRequests: ({ job }) => ruleFindings(job),
+      GroupChange: ({ job }) => ruleFindings(job)
     })(partition.reach)
     return A.appendAll(unknown, rule)
   }

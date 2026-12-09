@@ -435,16 +435,16 @@ export const partitions: ReadonlyArray<Partition> = [
     weight: 80,
     alone: O.some("it writes the pull request's comments and check run")
   }),
-  // A merge group allocates it as every partition, on the group's whole change. Its reach is the one line Benjamin's
-  // answer on skipping it for a documents-only change sets: `profiled("fallow")` skips it by the plan,
-  // `PartitionReach.cases.Every.make({})` runs it on every change.
+  // A pull request and a merge group skip it with no runner when their whole change is documents only (decision
+  // 2026-12-09-a-documents-only-change-skips-the-similar-code-review-with-no-runner): the one row a merge group reads
+  // its change for, until check-selection's merge-group selection (its step 1).
   Partition.make({
     id: "similar-code-review",
     name: "Fallow similar code review",
     required: "Itself",
     work: PartitionWork.cases.Started.make({ job: "similar-code-review" }),
     runner: plain(45),
-    reach: profiled("fallow"),
+    reach: PartitionReach.cases.GroupChange.make({ job: "fallow" }),
     weight: 972,
     alone: O.some("it runs fallow's local model over the changed functions")
   })

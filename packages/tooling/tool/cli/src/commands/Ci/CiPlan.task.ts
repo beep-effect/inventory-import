@@ -47,14 +47,21 @@ const unreadSetting = (cause: Config.ConfigError) =>
 const unwritten = (cause: S.SchemaError) =>
   RepoError.make({ path: "GITHUB_OUTPUT", message: `The plan could not be written: ${cause.message}` })
 
-/** The change a pull request's plan reads, once; a merge group and a push, which run everything, read none. */
+/** The main a merge group was built on, `GROUP_BASE`: empty on any other event. */
+const groupBase = Config.String("GROUP_BASE").pipe(Config.withDefault(""))
+
+/** The change a run's plan reads, once: a pull request's, a merge group's whole change, and none on a push. */
 const changeOf = Effect.fn("Ci.plan.change")(function* (input: {
   readonly event: CiEvent
   readonly base: string
-}): Effect.fn.Return<ChangeRead, never, Repo> {
-  if (input.event !== "pull_request")
-    return ChangeRead.cases.Unread.make({ why: `a ${input.event} event runs every partition` })
-  return yield* readChange(input.base)
+}): Effect.fn.Return<ChangeRead, RepoError, Repo> {
+  if (input.event === "push") return ChangeRead.cases.Unread.make({ why: "a push event runs every partition" })
+  if (input.event === "pull_request") return yield* readChange(input.base)
+  // A merge group's whole change, from the main it was built on, so a documents change queued behind a code change
+  // is read with it; read for the one partition that asks it (`GroupChange`), every other runs whatever the change.
+  // With no base named, the base given.
+  const base = yield* groupBase.pipe(Effect.mapError(unreadSetting))
+  return yield* readChange(base === "" ? input.base : base)
 })
 
 /** One job's matrix, as `strategy.matrix` takes it: its rows under `include`. */
