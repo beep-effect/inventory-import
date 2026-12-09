@@ -603,7 +603,32 @@ export class StyleEvidence extends S.Opaque<StyleEvidence, { readonly brand: uni
    * @category combinators
    */
   static readonly combine: {
+    /**
+     * Data-first: the value and every argument in one call.
+     *
+     * **Example** (Add two tallies)
+     *
+     * ```ts
+     * import { StyleEvidence, StyleVoteTally } from "@beep/yaml/YamlLint"
+     *
+     * const source = StyleEvidence.make({ votes: [StyleVoteTally.make({ rule: "quoted-strings", dimension: "quoteType", value: "double", count: 2, offset: 0, length: 3, line: 0, character: 0 })], floors: [] })
+     * console.log(StyleEvidence.combine(source, source).votes[0]?.count) // 4
+     * ```
+     */
     (a: StyleEvidence, b: StyleEvidence): StyleEvidence
+    /**
+     * Data-last: the arguments first, giving a function of the value, for a pipe.
+     *
+     * **Example** (Add two tallies in a pipe)
+     *
+     * ```ts
+     * import { StyleEvidence, StyleVoteTally } from "@beep/yaml/YamlLint"
+     * import { pipe } from "effect/Function"
+     *
+     * const source = StyleEvidence.make({ votes: [StyleVoteTally.make({ rule: "quoted-strings", dimension: "quoteType", value: "double", count: 2, offset: 0, length: 3, line: 0, character: 0 })], floors: [] })
+     * console.log(pipe(source, StyleEvidence.combine(source)).votes[0]?.count) // 4
+     * ```
+     */
     (b: StyleEvidence): (a: StyleEvidence) => StyleEvidence
   } = dual(2, (a: StyleEvidence, b: StyleEvidence): StyleEvidence => {
     const votes = MutableHashMap.empty<string, StyleVoteTally>()
@@ -638,7 +663,34 @@ export class StyleEvidence extends S.Opaque<StyleEvidence, { readonly brand: uni
    * @category constructors
    */
   static readonly fromObservations: {
+    /**
+     * Data-first: the value and every argument in one call.
+     *
+     * **Example** (Tally one vote)
+     *
+     * ```ts
+     * import { StyleEvidence } from "@beep/yaml/YamlLint"
+     * import { StyleVote } from "@beep/yaml/YamlLintRule"
+     *
+     * const vote = StyleVote.make({ dimension: "spacing", value: 2, offset: 0, length: 2, line: 0, character: 0 })
+     * console.log(StyleEvidence.fromObservations("custom", [vote]).votes[0]?.count) // 1
+     * ```
+     */
     (rule: string, observations: Iterable<StyleObservation>): StyleEvidence
+    /**
+     * Data-last: the arguments first, giving a function of the value, for a pipe.
+     *
+     * **Example** (Tally one vote in a pipe)
+     *
+     * ```ts
+     * import { StyleEvidence } from "@beep/yaml/YamlLint"
+     * import { StyleVote } from "@beep/yaml/YamlLintRule"
+     * import { pipe } from "effect/Function"
+     *
+     * const vote = StyleVote.make({ dimension: "spacing", value: 2, offset: 0, length: 2, line: 0, character: 0 })
+     * console.log(pipe("custom", StyleEvidence.fromObservations([vote])).votes[0]?.count) // 1
+     * ```
+     */
     (observations: Iterable<StyleObservation>): (rule: string) => StyleEvidence
   } = dual(2, (rule: string, observations: Iterable<StyleObservation>): StyleEvidence => {
     const votes = MutableHashMap.empty<string, StyleVoteTally>()
@@ -1154,7 +1206,32 @@ export class YamlLint {
    * @category validation
    */
   static readonly run: {
+    /**
+     * Data-first: the value and every argument in one call.
+     *
+     * **Example** (Report trailing spaces)
+     *
+     * ```ts
+     * import { YamlLint, YamlLintConfig } from "@beep/yaml/YamlLint"
+     *
+     * const config = YamlLintConfig.make({ rules: { "trailing-spaces": "warning" } })
+     * console.log(YamlLint.run("a: 1   \n", YamlLint.builtins, config)[0]?.rule) // trailing-spaces
+     * ```
+     */
     (text: string, rules: ReadonlyArray<YamlRule>, config: YamlLintConfig): ReadonlyArray<YamlLintDiagnostic>
+    /**
+     * Data-last: the arguments first, giving a function of the value, for a pipe.
+     *
+     * **Example** (Report trailing spaces in a pipe)
+     *
+     * ```ts
+     * import { YamlLint, YamlLintConfig } from "@beep/yaml/YamlLint"
+     * import { pipe } from "effect/Function"
+     *
+     * const config = YamlLintConfig.make({ rules: { "trailing-spaces": "warning" } })
+     * console.log(pipe("a: 1   \n", YamlLint.run(YamlLint.builtins, config))[0]?.rule) // trailing-spaces
+     * ```
+     */
     (rules: ReadonlyArray<YamlRule>, config: YamlLintConfig): (text: string) => ReadonlyArray<YamlLintDiagnostic>
   } = dual(
     3,
@@ -1197,7 +1274,34 @@ export class YamlLint {
    * @category formatting
    */
   static readonly fix: {
+    /**
+     * Data-first: the value and every argument in one call.
+     *
+     * **Example** (Remove trailing spaces)
+     *
+     * ```ts
+     * import { YamlLint, YamlLintConfig } from "@beep/yaml/YamlLint"
+     * import * as Result from "effect/Result"
+     *
+     * const config = YamlLintConfig.make({ rules: { "trailing-spaces": "error" } })
+     * console.log(JSON.stringify(Result.getOrThrow(YamlLint.fix("a: 1   \n", YamlLint.builtins, config)))) // "a: 1\n"
+     * ```
+     */
     (text: string, rules: ReadonlyArray<YamlRule>, config: YamlLintConfig): Result.Result<string, YamlParseError>
+    /**
+     * Data-last: the arguments first, giving a function of the value, for a pipe.
+     *
+     * **Example** (Remove trailing spaces in a pipe)
+     *
+     * ```ts
+     * import { YamlLint, YamlLintConfig } from "@beep/yaml/YamlLint"
+     * import { pipe } from "effect/Function"
+     * import * as Result from "effect/Result"
+     *
+     * const config = YamlLintConfig.make({ rules: { "trailing-spaces": "error" } })
+     * console.log(JSON.stringify(Result.getOrThrow(pipe("a: 1   \n", YamlLint.fix(YamlLint.builtins, config))))) // "a: 1\n"
+     * ```
+     */
     (rules: ReadonlyArray<YamlRule>, config: YamlLintConfig): (text: string) => Result.Result<string, YamlParseError>
   } = dual(
     3,
@@ -1243,7 +1347,30 @@ export class YamlLint {
    * @category diagnostics
    */
   static readonly observe: {
+    /**
+     * Data-first: the value and every argument in one call.
+     *
+     * **Example** (Observe an empty document)
+     *
+     * ```ts
+     * import { YamlLint } from "@beep/yaml/YamlLint"
+     *
+     * console.log(YamlLint.observe("", YamlLint.builtins).votes.length) // 0
+     * ```
+     */
     (text: string, rules: ReadonlyArray<YamlRule>): StyleEvidence
+    /**
+     * Data-last: the arguments first, giving a function of the value, for a pipe.
+     *
+     * **Example** (Observe an empty document in a pipe)
+     *
+     * ```ts
+     * import { YamlLint } from "@beep/yaml/YamlLint"
+     * import { pipe } from "effect/Function"
+     *
+     * console.log(pipe("", YamlLint.observe(YamlLint.builtins)).votes.length) // 0
+     * ```
+     */
     (rules: ReadonlyArray<YamlRule>): (text: string) => StyleEvidence
   } = dual(2, (text: string, rules: ReadonlyArray<YamlRule>): StyleEvidence =>
     observeContext(buildContext(text), rules)
@@ -1292,7 +1419,34 @@ export class YamlLint {
    * @category configuration
    */
   static readonly resolveStrictWith: {
+    /**
+     * Data-last: the arguments first, giving a function of the value, for a pipe.
+     *
+     * **Example** (Resolve no evidence strictly in a pipe)
+     *
+     * ```ts
+     * import { StyleEvidence, YamlLint, YamlLintConfig } from "@beep/yaml/YamlLint"
+     * import { pipe } from "effect/Function"
+     * import * as Result from "effect/Result"
+     *
+     * const resolved = pipe(StyleEvidence.empty, YamlLint.resolveStrictWith(YamlLintConfig.make({ rules: {} })))
+     * console.log(Object.keys(Result.getOrThrow(resolved).rules).length) // 0
+     * ```
+     */
     (base: YamlLintConfig): (evidence: StyleEvidence) => Result.Result<YamlLintConfig, YamlStyleConflictError>
+    /**
+     * Data-first: the value and every argument in one call.
+     *
+     * **Example** (Resolve no evidence strictly)
+     *
+     * ```ts
+     * import { StyleEvidence, YamlLint, YamlLintConfig } from "@beep/yaml/YamlLint"
+     * import * as Result from "effect/Result"
+     *
+     * const resolved = YamlLint.resolveStrictWith(StyleEvidence.empty, YamlLintConfig.make({ rules: {} }))
+     * console.log(Object.keys(Result.getOrThrow(resolved).rules).length) // 0
+     * ```
+     */
     (evidence: StyleEvidence, base: YamlLintConfig): Result.Result<YamlLintConfig, YamlStyleConflictError>
   } = dual(2, (evidence: StyleEvidence, base: YamlLintConfig): Result.Result<YamlLintConfig, YamlStyleConflictError> =>
     resolveStrictEvidence(evidence, base)
@@ -1338,7 +1492,34 @@ export class YamlLint {
    * @category configuration
    */
   static readonly resolveLenientWith: {
+    /**
+     * Data-last: the arguments first, giving a function of the value, for a pipe.
+     *
+     * **Example** (Resolve a quote style leniently in a pipe)
+     *
+     * ```ts
+     * import { StyleEvidence, StyleVoteTally, YamlLint, YamlLintConfig } from "@beep/yaml/YamlLint"
+     * import { pipe } from "effect/Function"
+     *
+     * const evidence = StyleEvidence.make({ votes: [StyleVoteTally.make({ rule: "quoted-strings", dimension: "quoteType", value: "double", count: 2, offset: 0, length: 3, line: 0, character: 0 })], floors: [] })
+     * const config = pipe(evidence, YamlLint.resolveLenientWith(YamlLintConfig.make({ rules: {} })))
+     * console.log(JSON.stringify(config.rules["quoted-strings"])) // {"quoteType":"double"}
+     * ```
+     */
     (base: YamlLintConfig): (evidence: StyleEvidence) => YamlLintConfig
+    /**
+     * Data-first: the value and every argument in one call.
+     *
+     * **Example** (Resolve a quote style leniently)
+     *
+     * ```ts
+     * import { StyleEvidence, StyleVoteTally, YamlLint, YamlLintConfig } from "@beep/yaml/YamlLint"
+     *
+     * const evidence = StyleEvidence.make({ votes: [StyleVoteTally.make({ rule: "quoted-strings", dimension: "quoteType", value: "double", count: 2, offset: 0, length: 3, line: 0, character: 0 })], floors: [] })
+     * const config = YamlLint.resolveLenientWith(evidence, YamlLintConfig.make({ rules: {} }))
+     * console.log(JSON.stringify(config.rules["quoted-strings"])) // {"quoteType":"double"}
+     * ```
+     */
     (evidence: StyleEvidence, base: YamlLintConfig): YamlLintConfig
   } = dual(2, (evidence: StyleEvidence, base: YamlLintConfig): YamlLintConfig => resolveLenientEvidence(evidence, base))
 
@@ -1360,7 +1541,32 @@ export class YamlLint {
    * @category configuration
    */
   static readonly inferStrict: {
+    /**
+     * Data-last: the arguments first, giving a function of the value, for a pipe.
+     *
+     * **Example** (Infer a configuration strictly in a pipe)
+     *
+     * ```ts
+     * import { YamlLint } from "@beep/yaml/YamlLint"
+     * import { pipe } from "effect/Function"
+     * import * as Result from "effect/Result"
+     *
+     * console.log(Result.getOrThrow(pipe("", YamlLint.inferStrict(YamlLint.builtins))).rules["line-length"]) // error
+     * ```
+     */
     (rules: ReadonlyArray<YamlRule>): (text: string) => Result.Result<YamlLintConfig, YamlStyleConflictError>
+    /**
+     * Data-first: the value and every argument in one call.
+     *
+     * **Example** (Infer a configuration strictly)
+     *
+     * ```ts
+     * import { YamlLint } from "@beep/yaml/YamlLint"
+     * import * as Result from "effect/Result"
+     *
+     * console.log(Result.getOrThrow(YamlLint.inferStrict("", YamlLint.builtins)).rules["line-length"]) // error
+     * ```
+     */
     (text: string, rules: ReadonlyArray<YamlRule>): Result.Result<YamlLintConfig, YamlStyleConflictError>
   } = dual(2, (text: string, rules: ReadonlyArray<YamlRule>): Result.Result<YamlLintConfig, YamlStyleConflictError> =>
     resolveStrictEvidence(YamlLint.observe(text, rules), YamlLintConfig.default)
@@ -1384,10 +1590,37 @@ export class YamlLint {
    * @category configuration
    */
   static readonly inferStrictWith: {
+    /**
+     * Data-last: the arguments first, giving a function of the value, for a pipe.
+     *
+     * **Example** (Infer strictly over a base in a pipe)
+     *
+     * ```ts
+     * import { YamlLint, YamlLintConfig } from "@beep/yaml/YamlLint"
+     * import { pipe } from "effect/Function"
+     * import * as Result from "effect/Result"
+     *
+     * const inferred = pipe("", YamlLint.inferStrictWith(YamlLint.builtins, YamlLintConfig.make({ rules: {} })))
+     * console.log(Object.keys(Result.getOrThrow(inferred).rules).length) // 0
+     * ```
+     */
     (
       rules: ReadonlyArray<YamlRule>,
       base: YamlLintConfig
     ): (text: string) => Result.Result<YamlLintConfig, YamlStyleConflictError>
+    /**
+     * Data-first: the value and every argument in one call.
+     *
+     * **Example** (Infer strictly over a base)
+     *
+     * ```ts
+     * import { YamlLint, YamlLintConfig } from "@beep/yaml/YamlLint"
+     * import * as Result from "effect/Result"
+     *
+     * const inferred = YamlLint.inferStrictWith("", YamlLint.builtins, YamlLintConfig.make({ rules: {} }))
+     * console.log(Object.keys(Result.getOrThrow(inferred).rules).length) // 0
+     * ```
+     */
     (
       text: string,
       rules: ReadonlyArray<YamlRule>,
@@ -1424,7 +1657,32 @@ export class YamlLint {
    * @category configuration
    */
   static readonly inferLenient: {
+    /**
+     * Data-last: the arguments first, giving a function of the value, for a pipe.
+     *
+     * **Example** (Infer leniently in a pipe)
+     *
+     * ```ts
+     * import { YamlLint } from "@beep/yaml/YamlLint"
+     * import { pipe } from "effect/Function"
+     *
+     * const report = pipe("a: 1   \n", YamlLint.inferLenient(YamlLint.builtins))
+     * console.log(report.residual.some((finding) => finding.rule === "trailing-spaces")) // true
+     * ```
+     */
     (rules: ReadonlyArray<YamlRule>): (text: string) => YamlLintInference
+    /**
+     * Data-first: the value and every argument in one call.
+     *
+     * **Example** (Infer leniently)
+     *
+     * ```ts
+     * import { YamlLint } from "@beep/yaml/YamlLint"
+     *
+     * const report = YamlLint.inferLenient("a: 1   \n", YamlLint.builtins)
+     * console.log(report.residual.some((finding) => finding.rule === "trailing-spaces")) // true
+     * ```
+     */
     (text: string, rules: ReadonlyArray<YamlRule>): YamlLintInference
   } = dual(2, (text: string, rules: ReadonlyArray<YamlRule>): YamlLintInference =>
     YamlLint.inferLenientWith(text, rules, YamlLintConfig.default)
@@ -1447,7 +1705,32 @@ export class YamlLint {
    * @category configuration
    */
   static readonly inferLenientWith: {
+    /**
+     * Data-last: the arguments first, giving a function of the value, for a pipe.
+     *
+     * **Example** (Infer leniently over a base in a pipe)
+     *
+     * ```ts
+     * import { YamlLint, YamlLintConfig } from "@beep/yaml/YamlLint"
+     * import { pipe } from "effect/Function"
+     *
+     * const report = pipe("a: 1\n", YamlLint.inferLenientWith(YamlLint.builtins, YamlLintConfig.make({ rules: {} })))
+     * console.log(report.residual.length) // 0
+     * ```
+     */
     (rules: ReadonlyArray<YamlRule>, base: YamlLintConfig): (text: string) => YamlLintInference
+    /**
+     * Data-first: the value and every argument in one call.
+     *
+     * **Example** (Infer leniently over a base)
+     *
+     * ```ts
+     * import { YamlLint, YamlLintConfig } from "@beep/yaml/YamlLint"
+     *
+     * const report = YamlLint.inferLenientWith("a: 1\n", YamlLint.builtins, YamlLintConfig.make({ rules: {} }))
+     * console.log(report.residual.length) // 0
+     * ```
+     */
     (text: string, rules: ReadonlyArray<YamlRule>, base: YamlLintConfig): YamlLintInference
   } = dual(3, (text: string, rules: ReadonlyArray<YamlRule>, base: YamlLintConfig): YamlLintInference => {
     const ctx = buildContext(text)

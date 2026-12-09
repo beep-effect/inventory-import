@@ -194,7 +194,36 @@ export class YamlDocument extends S.Class<YamlDocument, { readonly brand: unique
    * @category parsing
    */
   static readonly parse: {
+    /**
+     * Data-last: the arguments first, giving a function of the value, for a pipe.
+     *
+     * **Example** (Parse a document in a pipe)
+     *
+     * ```ts
+     * import { YamlParseOptions } from "@beep/yaml/Yaml"
+     * import { YamlDocument } from "@beep/yaml/YamlDocument"
+     * import * as Effect from "effect/Effect"
+     * import { pipe } from "effect/Function"
+     *
+     * const document = Effect.runSync(pipe("---\nname: Alice\n", YamlDocument.parse(YamlParseOptions.make({}))))
+     * console.log(document.hasDocumentStart) // true
+     * ```
+     */
     (options?: YamlParseOptions): (text: string) => Effect.Effect<YamlDocument, YamlParseError>
+    /**
+     * Data-first: the value and every argument in one call.
+     *
+     * **Example** (Parse a document with options)
+     *
+     * ```ts
+     * import { YamlParseOptions } from "@beep/yaml/Yaml"
+     * import { YamlDocument } from "@beep/yaml/YamlDocument"
+     * import * as Effect from "effect/Effect"
+     *
+     * const document = Effect.runSync(YamlDocument.parse("---\nname: Alice\n", YamlParseOptions.make({})))
+     * console.log(document.hasDocumentStart) // true
+     * ```
+     */
     (text: string, options?: YamlParseOptions): Effect.Effect<YamlDocument, YamlParseError>
   } = dual(
     (args) => P.isString(args[0]),
@@ -240,7 +269,36 @@ export class YamlDocument extends S.Class<YamlDocument, { readonly brand: unique
    * @category parsing
    */
   static readonly parseAll: {
+    /**
+     * Data-last: the arguments first, giving a function of the value, for a pipe.
+     *
+     * **Example** (Parse a stream of documents in a pipe)
+     *
+     * ```ts
+     * import { YamlParseOptions } from "@beep/yaml/Yaml"
+     * import { YamlDocument } from "@beep/yaml/YamlDocument"
+     * import * as Effect from "effect/Effect"
+     * import { pipe } from "effect/Function"
+     *
+     * const documents = Effect.runSync(pipe("---\na: 1\n---\nb: 2\n", YamlDocument.parseAll(YamlParseOptions.make({}))))
+     * console.log(documents.length) // 2
+     * ```
+     */
     (options?: YamlParseOptions): (text: string) => Effect.Effect<ReadonlyArray<YamlDocument>, YamlParseError>
+    /**
+     * Data-first: the value and every argument in one call.
+     *
+     * **Example** (Parse a stream of documents with options)
+     *
+     * ```ts
+     * import { YamlParseOptions } from "@beep/yaml/Yaml"
+     * import { YamlDocument } from "@beep/yaml/YamlDocument"
+     * import * as Effect from "effect/Effect"
+     *
+     * const documents = Effect.runSync(YamlDocument.parseAll("---\na: 1\n---\nb: 2\n", YamlParseOptions.make({})))
+     * console.log(documents.length) // 2
+     * ```
+     */
     (text: string, options?: YamlParseOptions): Effect.Effect<ReadonlyArray<YamlDocument>, YamlParseError>
   } = dual(
     (args) => P.isString(args[0]),
@@ -425,7 +483,40 @@ export declare namespace YamlDocument {
  * @category constructors
  */
 export const documentFromRaw: {
+  /**
+   * Data-first: the value and every argument in one call.
+   *
+   * **Example** (Build an empty document)
+   *
+   * ```ts
+   * import { documentFromRaw } from "@beep/yaml/YamlDocument"
+   * import { RawYamlDocument } from "@beep/yaml/YamlRawDocument"
+   *
+   * const raw = RawYamlDocument.make({
+   *   contents: null, errors: [], warnings: [], directives: [],
+   *   hasDocumentStart: false, hasDocumentEnd: false, hasDocumentStartTab: false
+   * })
+   * console.log(documentFromRaw(raw, "").contents) // null
+   * ```
+   */
   (raw: RawYamlDocument, text: string): YamlDocument
+  /**
+   * Data-last: the arguments first, giving a function of the value, for a pipe.
+   *
+   * **Example** (Build an empty document in a pipe)
+   *
+   * ```ts
+   * import { documentFromRaw } from "@beep/yaml/YamlDocument"
+   * import { RawYamlDocument } from "@beep/yaml/YamlRawDocument"
+   * import { pipe } from "effect/Function"
+   *
+   * const raw = RawYamlDocument.make({
+   *   contents: null, errors: [], warnings: [], directives: [],
+   *   hasDocumentStart: false, hasDocumentEnd: false, hasDocumentStartTab: false
+   * })
+   * console.log(pipe(raw, documentFromRaw("")).contents) // null
+   * ```
+   */
   (text: string): (raw: RawYamlDocument) => YamlDocument
 } = dual(2, (raw: RawYamlDocument, text: string): YamlDocument =>
   fromRawDocument(raw, text, YamlDiagnostic.positionIndex(text))

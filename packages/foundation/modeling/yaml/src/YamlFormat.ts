@@ -1542,7 +1542,36 @@ export class YamlFormat {
    * @category formatting
    */
   static readonly format: {
+    /**
+     * Data-last: the arguments first, giving a function of the value, for a pipe.
+     *
+     * **Example** (Format in a pipe)
+     *
+     * ```ts
+     * import { YamlEdit } from "@beep/yaml/YamlEdit"
+     * import { YamlFormat, YamlFormattingOptions } from "@beep/yaml/YamlFormat"
+     * import { pipe } from "effect/Function"
+     *
+     * const source = "a:   1\n"
+     * const edits = pipe(source, YamlFormat.format({ offset: 0, length: source.length }, YamlFormattingOptions.make({})))
+     * console.log(JSON.stringify(YamlEdit.applyAll(source, edits))) // "a: 1\n"
+     * ```
+     */
     (range?: YamlRangeLike, options?: YamlFormattingOptions): (text: string) => ReadonlyArray<YamlEdit>
+    /**
+     * Data-first: the value and every argument in one call.
+     *
+     * **Example** (Format a range with options)
+     *
+     * ```ts
+     * import { YamlEdit } from "@beep/yaml/YamlEdit"
+     * import { YamlFormat, YamlFormattingOptions } from "@beep/yaml/YamlFormat"
+     *
+     * const source = "a:   1\n"
+     * const edits = YamlFormat.format(source, { offset: 0, length: source.length }, YamlFormattingOptions.make({}))
+     * console.log(JSON.stringify(YamlEdit.applyAll(source, edits))) // "a: 1\n"
+     * ```
+     */
     (text: string, range?: YamlRangeLike, options?: YamlFormattingOptions): ReadonlyArray<YamlEdit>
   } = dual(
     (args) => P.isString(args[0]),
@@ -1595,7 +1624,32 @@ export class YamlFormat {
    * @category formatting
    */
   static readonly formatToString: {
+    /**
+     * Data-last: the arguments first, giving a function of the value, for a pipe.
+     *
+     * **Example** (Format to a string in a pipe)
+     *
+     * ```ts
+     * import { YamlFormat, YamlFormattingOptions } from "@beep/yaml/YamlFormat"
+     * import { pipe } from "effect/Function"
+     *
+     * const source = "a:   1\n"
+     * console.log(JSON.stringify(pipe(source, YamlFormat.formatToString({ offset: 0, length: source.length }, YamlFormattingOptions.make({}))))) // "a: 1\n"
+     * ```
+     */
     (range?: YamlRangeLike, options?: YamlFormattingOptions): (text: string) => string
+    /**
+     * Data-first: the value and every argument in one call.
+     *
+     * **Example** (Format a range to a string)
+     *
+     * ```ts
+     * import { YamlFormat, YamlFormattingOptions } from "@beep/yaml/YamlFormat"
+     *
+     * const source = "a:   1\n"
+     * console.log(JSON.stringify(YamlFormat.formatToString(source, { offset: 0, length: source.length }, YamlFormattingOptions.make({})))) // "a: 1\n"
+     * ```
+     */
     (text: string, range?: YamlRangeLike, options?: YamlFormattingOptions): string
   } = dual(
     (args) => P.isString(args[0]),
@@ -1703,11 +1757,44 @@ export class YamlFormat {
    * @category utilities
    */
   static readonly modify: {
+    /**
+     * Data-last: the arguments first, giving a function of the value, for a pipe.
+     *
+     * **Example** (Set a value in a pipe)
+     *
+     * ```ts
+     * import { YamlStringifyOptions } from "@beep/yaml/Yaml"
+     * import { YamlEdit } from "@beep/yaml/YamlEdit"
+     * import { YamlFormat } from "@beep/yaml/YamlFormat"
+     * import * as Effect from "effect/Effect"
+     * import { pipe } from "effect/Function"
+     *
+     * const source = "port: 3000 # dev\n"
+     * const edits = Effect.runSync(pipe(source, YamlFormat.modify(["port"], 8080, YamlStringifyOptions.make({}))))
+     * console.log(JSON.stringify(YamlEdit.applyAll(source, edits))) // "port: 8080 # dev\n"
+     * ```
+     */
     (
       path: YamlPath,
       value: unknown,
       options?: YamlStringifyOptions
     ): (text: string) => Effect.Effect<ReadonlyArray<YamlEdit>, YamlModificationError>
+    /**
+     * Data-first: the value and every argument in one call.
+     *
+     * **Example** (Set a value with options)
+     *
+     * ```ts
+     * import { YamlStringifyOptions } from "@beep/yaml/Yaml"
+     * import { YamlEdit } from "@beep/yaml/YamlEdit"
+     * import { YamlFormat } from "@beep/yaml/YamlFormat"
+     * import * as Effect from "effect/Effect"
+     *
+     * const source = "port: 3000 # dev\n"
+     * const edits = Effect.runSync(YamlFormat.modify(source, ["port"], 8080, YamlStringifyOptions.make({})))
+     * console.log(JSON.stringify(YamlEdit.applyAll(source, edits))) // "port: 8080 # dev\n"
+     * ```
+     */
     (
       text: string,
       path: YamlPath,
@@ -1809,11 +1896,40 @@ export class YamlFormat {
    * @category utilities
    */
   static readonly modifyToString: {
+    /**
+     * Data-last: the arguments first, giving a function of the value, for a pipe.
+     *
+     * **Example** (Set a value to a string in a pipe)
+     *
+     * ```ts
+     * import { YamlStringifyOptions } from "@beep/yaml/Yaml"
+     * import { YamlFormat } from "@beep/yaml/YamlFormat"
+     * import * as Effect from "effect/Effect"
+     * import { pipe } from "effect/Function"
+     *
+     * const result = Effect.runSync(pipe("port: 3000 # dev\n", YamlFormat.modifyToString(["port"], 8080, YamlStringifyOptions.make({}))))
+     * console.log(JSON.stringify(result)) // "port: 8080 # dev\n"
+     * ```
+     */
     (
       path: YamlPath,
       value: unknown,
       options?: YamlStringifyOptions
     ): (text: string) => Effect.Effect<string, YamlModificationError>
+    /**
+     * Data-first: the value and every argument in one call.
+     *
+     * **Example** (Set a value to a string with options)
+     *
+     * ```ts
+     * import { YamlStringifyOptions } from "@beep/yaml/Yaml"
+     * import { YamlFormat } from "@beep/yaml/YamlFormat"
+     * import * as Effect from "effect/Effect"
+     *
+     * const result = Effect.runSync(YamlFormat.modifyToString("port: 3000 # dev\n", ["port"], 8080, YamlStringifyOptions.make({})))
+     * console.log(JSON.stringify(result)) // "port: 8080 # dev\n"
+     * ```
+     */
     (
       text: string,
       path: YamlPath,

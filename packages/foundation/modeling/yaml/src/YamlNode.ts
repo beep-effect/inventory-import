@@ -1207,7 +1207,6 @@ function defaultBudget(): CountedBudget {
  * ```ts
  * import { nodeToJsValue, YamlScalar, YamlNode } from "@beep/yaml/YamlNode"
  * import * as MutableHashMap from "effect/MutableHashMap"
-import * as MutableRef from "effect/MutableRef"
  *
  * const anchors = MutableHashMap.empty<string, YamlNode>()
  * const scalar = YamlScalar.make({ value: "hello", style: "plain", offset: 0, length: 5 })
@@ -1216,7 +1215,34 @@ import * as MutableRef from "effect/MutableRef"
  * @category converting
  */
 export const nodeToJsValue: {
+  /**
+   * Data-first: the value and every argument in one call.
+   *
+   * **Example** (Extract a scalar with a budget)
+   *
+   * ```ts
+   * import { nodeToJsValue, YamlNode, YamlScalar } from "@beep/yaml/YamlNode"
+   * import * as MutableHashMap from "effect/MutableHashMap"
+   *
+   * const scalar = YamlScalar.make({ value: "hello", style: "plain", offset: 0, length: 5 })
+   * console.log(nodeToJsValue(scalar, MutableHashMap.empty<string, YamlNode>(), 100)) // hello
+   * ```
+   */
   (node: YamlNode | null, anchors: MutableHashMap.MutableHashMap<string, YamlNode>, maxAliasCount: number): unknown
+  /**
+   * Data-last: the arguments first, giving a function of the value, for a pipe.
+   *
+   * **Example** (Extract a scalar with a budget in a pipe)
+   *
+   * ```ts
+   * import { nodeToJsValue, YamlNode, YamlScalar } from "@beep/yaml/YamlNode"
+   * import { pipe } from "effect/Function"
+   * import * as MutableHashMap from "effect/MutableHashMap"
+   *
+   * const scalar = YamlScalar.make({ value: "hello", style: "plain", offset: 0, length: 5 })
+   * console.log(pipe(scalar, nodeToJsValue(MutableHashMap.empty<string, YamlNode>(), 100))) // hello
+   * ```
+   */
   (anchors: MutableHashMap.MutableHashMap<string, YamlNode>, maxAliasCount: number): (node: YamlNode | null) => unknown
 } = dual(
   3,
@@ -1232,7 +1258,6 @@ export const nodeToJsValue: {
  *
  * ```ts
  * import * as MutableHashMap from "effect/MutableHashMap"
-import * as MutableRef from "effect/MutableRef"
  * import * as Result from "effect/Result"
  * import { nodeToJsValueResult, YamlNode, YamlScalar } from "@beep/yaml/YamlNode"
  *
@@ -1243,11 +1268,40 @@ import * as MutableRef from "effect/MutableRef"
  * @category converting
  */
 export const nodeToJsValueResult: {
+  /**
+   * Data-first: the value and every argument in one call.
+   *
+   * **Example** (Extract a scalar as a Result)
+   *
+   * ```ts
+   * import { nodeToJsValueResult, YamlNode, YamlScalar } from "@beep/yaml/YamlNode"
+   * import * as MutableHashMap from "effect/MutableHashMap"
+   * import * as Result from "effect/Result"
+   *
+   * const scalar = YamlScalar.make({ value: "hello", style: "plain", offset: 0, length: 5 })
+   * console.log(Result.getOrThrow(nodeToJsValueResult(scalar, MutableHashMap.empty<string, YamlNode>(), 100))) // hello
+   * ```
+   */
   (
     node: YamlNode | null,
     anchors: MutableHashMap.MutableHashMap<string, YamlNode>,
     maxAliasCount: number
   ): Result.Result<unknown, AliasExpansionBudgetExceeded>
+  /**
+   * Data-last: the arguments first, giving a function of the value, for a pipe.
+   *
+   * **Example** (Extract a scalar as a Result in a pipe)
+   *
+   * ```ts
+   * import { nodeToJsValueResult, YamlNode, YamlScalar } from "@beep/yaml/YamlNode"
+   * import { pipe } from "effect/Function"
+   * import * as MutableHashMap from "effect/MutableHashMap"
+   * import * as Result from "effect/Result"
+   *
+   * const scalar = YamlScalar.make({ value: "hello", style: "plain", offset: 0, length: 5 })
+   * console.log(Result.getOrThrow(pipe(scalar, nodeToJsValueResult(MutableHashMap.empty<string, YamlNode>(), 100)))) // hello
+   * ```
+   */
   (
     anchors: MutableHashMap.MutableHashMap<string, YamlNode>,
     maxAliasCount: number

@@ -734,7 +734,34 @@ export class Yaml {
    * @category parsing
    */
   static readonly parse: {
+    /**
+     * Data-last: the arguments first, giving a function of the value, for a pipe.
+     *
+     * **Example** (Parse in a pipe)
+     *
+     * ```ts
+     * import { Yaml, YamlParseOptions } from "@beep/yaml/Yaml"
+     * import * as Effect from "effect/Effect"
+     * import { pipe } from "effect/Function"
+     *
+     * const parsed = Effect.runSync(pipe("a: 1", Yaml.parse(YamlParseOptions.make({}))))
+     * console.log(JSON.stringify(parsed)) // {"a":1}
+     * ```
+     */
     (options?: YamlParseOptions): (text: string) => Effect.Effect<unknown, YamlParseError>
+    /**
+     * Data-first: the value and every argument in one call.
+     *
+     * **Example** (Parse with options)
+     *
+     * ```ts
+     * import { Yaml, YamlParseOptions } from "@beep/yaml/Yaml"
+     * import * as Effect from "effect/Effect"
+     *
+     * const parsed = Effect.runSync(Yaml.parse("a: &value 1\nb: *value", YamlParseOptions.make({ strict: true })))
+     * console.log(JSON.stringify(parsed)) // {"a":1,"b":1}
+     * ```
+     */
     (text: string, options?: YamlParseOptions): Effect.Effect<unknown, YamlParseError>
   } = dual(
     (args) => P.isString(args[0]),
@@ -776,7 +803,34 @@ export class Yaml {
    * @category parsing
    */
   static readonly parseAll: {
+    /**
+     * Data-last: the arguments first, giving a function of the value, for a pipe.
+     *
+     * **Example** (Parse a stream in a pipe)
+     *
+     * ```ts
+     * import { Yaml, YamlParseOptions } from "@beep/yaml/Yaml"
+     * import * as Effect from "effect/Effect"
+     * import { pipe } from "effect/Function"
+     *
+     * const values = Effect.runSync(pipe("a: 1\n---\nb: 2\n", Yaml.parseAll(YamlParseOptions.make({}))))
+     * console.log(values.length) // 2
+     * ```
+     */
     (options?: YamlParseOptions): (text: string) => Effect.Effect<ReadonlyArray<unknown>, YamlParseError>
+    /**
+     * Data-first: the value and every argument in one call.
+     *
+     * **Example** (Parse a stream with options)
+     *
+     * ```ts
+     * import { Yaml, YamlParseOptions } from "@beep/yaml/Yaml"
+     * import * as Effect from "effect/Effect"
+     *
+     * const values = Effect.runSync(Yaml.parseAll("a: 1\n---\nb: 2\n", YamlParseOptions.make({})))
+     * console.log(JSON.stringify(values)) // [{"a":1},{"b":2}]
+     * ```
+     */
     (text: string, options?: YamlParseOptions): Effect.Effect<ReadonlyArray<unknown>, YamlParseError>
   } = dual(
     (args) => P.isString(args[0]),
@@ -848,7 +902,34 @@ export class Yaml {
    * @category serialization
    */
   static readonly stringifyWith: {
+    /**
+     * Data-last: the arguments first, giving a function of the value, for a pipe.
+     *
+     * **Example** (Stringify in a pipe)
+     *
+     * ```ts
+     * import { Yaml, YamlStringifyOptions } from "@beep/yaml/Yaml"
+     * import * as Effect from "effect/Effect"
+     * import { pipe } from "effect/Function"
+     *
+     * const text = Effect.runSync(pipe({ key: ["a"] }, Yaml.stringifyWith(YamlStringifyOptions.make({ indentSequences: true }))))
+     * console.log(text === "key:\n  - a\n") // true
+     * ```
+     */
     (options: YamlStringifyOptions): (value: unknown) => Effect.Effect<string, YamlStringifyError>
+    /**
+     * Data-first: the value and every argument in one call.
+     *
+     * **Example** (Stringify with indented sequences)
+     *
+     * ```ts
+     * import { Yaml, YamlStringifyOptions } from "@beep/yaml/Yaml"
+     * import * as Effect from "effect/Effect"
+     *
+     * const text = Effect.runSync(Yaml.stringifyWith({ key: ["a"] }, YamlStringifyOptions.make({ indentSequences: true })))
+     * console.log(text === "key:\n  - a\n") // true
+     * ```
+     */
     (value: unknown, options: YamlStringifyOptions): Effect.Effect<string, YamlStringifyError>
   } = dual(2, (value: unknown, options: YamlStringifyOptions): Effect.Effect<string, YamlStringifyError> =>
     stringifyOrFail(value, StringifyOptionsInput.fromOptions(options)).pipe(Effect.withSpan("Yaml.stringify"))
@@ -890,7 +971,34 @@ export class Yaml {
    * @category parsing
    */
   static readonly parseResult: {
+    /**
+     * Data-last: the arguments first, giving a function of the value, for a pipe.
+     *
+     * **Example** (Parse to a Result in a pipe)
+     *
+     * ```ts
+     * import { Yaml, YamlParseOptions } from "@beep/yaml/Yaml"
+     * import { pipe } from "effect/Function"
+     * import * as Result from "effect/Result"
+     *
+     * const result = pipe("name: Alice", Yaml.parseResult(YamlParseOptions.make({})))
+     * console.log(Result.isSuccess(result)) // true
+     * ```
+     */
     (options?: YamlParseOptions): (text: string) => Result.Result<unknown, YamlParseError>
+    /**
+     * Data-first: the value and every argument in one call.
+     *
+     * **Example** (Parse to a Result with options)
+     *
+     * ```ts
+     * import { Yaml, YamlParseOptions } from "@beep/yaml/Yaml"
+     * import * as Result from "effect/Result"
+     *
+     * const result = Yaml.parseResult("name: Alice", YamlParseOptions.make({}))
+     * console.log(Result.isSuccess(result)) // true
+     * ```
+     */
     (text: string, options?: YamlParseOptions): Result.Result<unknown, YamlParseError>
   } = dual(
     (args) => P.isString(args[0]),
@@ -940,7 +1048,34 @@ export class Yaml {
    * @category parsing
    */
   static readonly parseAllResult: {
+    /**
+     * Data-last: the arguments first, giving a function of the value, for a pipe.
+     *
+     * **Example** (Parse a stream to a Result in a pipe)
+     *
+     * ```ts
+     * import { Yaml, YamlParseOptions } from "@beep/yaml/Yaml"
+     * import { pipe } from "effect/Function"
+     * import * as Result from "effect/Result"
+     *
+     * const result = pipe("a: 1\n---\nb: 2\n", Yaml.parseAllResult(YamlParseOptions.make({})))
+     * console.log(Result.isSuccess(result)) // true
+     * ```
+     */
     (options?: YamlParseOptions): (text: string) => Result.Result<ReadonlyArray<unknown>, YamlParseError>
+    /**
+     * Data-first: the value and every argument in one call.
+     *
+     * **Example** (Parse a stream to a Result with options)
+     *
+     * ```ts
+     * import { Yaml, YamlParseOptions } from "@beep/yaml/Yaml"
+     * import * as Result from "effect/Result"
+     *
+     * const result = Yaml.parseAllResult("a: 1\n---\nb: 2\n", YamlParseOptions.make({}))
+     * console.log(Result.isSuccess(result)) // true
+     * ```
+     */
     (text: string, options?: YamlParseOptions): Result.Result<ReadonlyArray<unknown>, YamlParseError>
   } = dual(
     (args) => P.isString(args[0]),
@@ -1005,7 +1140,34 @@ export class Yaml {
    * @category serialization
    */
   static readonly stringifyResultWith: {
+    /**
+     * Data-last: the arguments first, giving a function of the value, for a pipe.
+     *
+     * **Example** (Stringify to a Result in a pipe)
+     *
+     * ```ts
+     * import { Yaml, YamlStringifyOptions } from "@beep/yaml/Yaml"
+     * import { pipe } from "effect/Function"
+     * import * as Result from "effect/Result"
+     *
+     * const result = pipe([1, 2], Yaml.stringifyResultWith(YamlStringifyOptions.make({ defaultCollectionStyle: "flow" })))
+     * console.log(Result.isSuccess(result)) // true
+     * ```
+     */
     (options: YamlStringifyOptions): (value: unknown) => Result.Result<string, YamlStringifyError>
+    /**
+     * Data-first: the value and every argument in one call.
+     *
+     * **Example** (Stringify to a Result in flow style)
+     *
+     * ```ts
+     * import { Yaml, YamlStringifyOptions } from "@beep/yaml/Yaml"
+     * import * as Result from "effect/Result"
+     *
+     * const result = Yaml.stringifyResultWith([1, 2], YamlStringifyOptions.make({ defaultCollectionStyle: "flow" }))
+     * console.log(Result.isSuccess(result)) // true
+     * ```
+     */
     (value: unknown, options: YamlStringifyOptions): Result.Result<string, YamlStringifyError>
   } = dual(2, (value: unknown, options: YamlStringifyOptions): Result.Result<string, YamlStringifyError> =>
     stringifyResultImpl(value, StringifyOptionsInput.fromOptions(options))
@@ -1062,7 +1224,30 @@ export class Yaml {
    * @category utilities
    */
   static readonly stripCommentsWith: {
+    /**
+     * Data-last: the arguments first, giving a function of the value, for a pipe.
+     *
+     * **Example** (Blank a comment in a pipe)
+     *
+     * ```ts
+     * import { Yaml } from "@beep/yaml/Yaml"
+     * import { pipe } from "effect/Function"
+     *
+     * console.log(pipe("a: 1 # c\n", Yaml.stripCommentsWith(" ")) === "a: 1    \n") // true
+     * ```
+     */
     (replaceCh: string): (text: string) => string
+    /**
+     * Data-first: the value and every argument in one call.
+     *
+     * **Example** (Blank a comment with spaces)
+     *
+     * ```ts
+     * import { Yaml } from "@beep/yaml/Yaml"
+     *
+     * console.log(Yaml.stripCommentsWith("a: 1 # c\n", " ") === "a: 1    \n") // true
+     * ```
+     */
     (text: string, replaceCh: string): string
   } = dual(2, (text: string, replaceCh: string): string =>
     stripCommentSpans(text, (span) => Str.repeat(span.length)(replaceCh))
@@ -1093,7 +1278,30 @@ export class Yaml {
    * @category predicates
    */
   static readonly equals: {
+    /**
+     * Data-first: the value and every argument in one call.
+     *
+     * **Example** (Compare two documents)
+     *
+     * ```ts
+     * import { Yaml } from "@beep/yaml/Yaml"
+     *
+     * console.log(Yaml.equals("a: 1\nb: 2", "b: 2 # second\na: 1")) // true
+     * ```
+     */
     (a: string, b: string): boolean
+    /**
+     * Data-last: the arguments first, giving a function of the value, for a pipe.
+     *
+     * **Example** (Compare two documents in a pipe)
+     *
+     * ```ts
+     * import { Yaml } from "@beep/yaml/Yaml"
+     * import { pipe } from "effect/Function"
+     *
+     * console.log(pipe("a: 1\nb: 2", Yaml.equals("b: 2 # second\na: 1"))) // true
+     * ```
+     */
     (b: string): (a: string) => boolean
   } = dual(2, (a: string, b: string): boolean => {
     const va = parseForEquality(a)
@@ -1125,7 +1333,30 @@ export class Yaml {
    * @category predicates
    */
   static readonly equalsValue: {
+    /**
+     * Data-first: the value and every argument in one call.
+     *
+     * **Example** (Compare a document with a value)
+     *
+     * ```ts
+     * import { Yaml } from "@beep/yaml/Yaml"
+     *
+     * console.log(Yaml.equalsValue("a: 1 # comment", { a: 1 })) // true
+     * ```
+     */
     (text: string, value: unknown): boolean
+    /**
+     * Data-last: the arguments first, giving a function of the value, for a pipe.
+     *
+     * **Example** (Compare a document with a value in a pipe)
+     *
+     * ```ts
+     * import { Yaml } from "@beep/yaml/Yaml"
+     * import { pipe } from "effect/Function"
+     *
+     * console.log(pipe("a: 1 # comment", Yaml.equalsValue({ a: 1 }))) // true
+     * ```
+     */
     (value: unknown): (text: string) => boolean
   } = dual(2, (text: string, value: unknown): boolean => {
     const v = parseForEquality(text)

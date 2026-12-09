@@ -186,7 +186,32 @@ export class YamlEdit extends S.Opaque<YamlEdit, { readonly brand: unique symbol
    * @category utilities
    */
   static readonly applyAll: {
+    /**
+     * Data-first: the value and every argument in one call.
+     *
+     * **Example** (Apply two edits)
+     *
+     * ```ts
+     * import { YamlEdit } from "@beep/yaml/YamlEdit"
+     *
+     * const edits = [YamlEdit.make({ offset: 3, length: 1, content: "2" }), YamlEdit.make({ offset: 8, length: 1, content: "4" })]
+     * console.log(JSON.stringify(YamlEdit.applyAll("a: 1\nb: 3\n", edits))) // "a: 2\nb: 4\n"
+     * ```
+     */
     (text: string, edits: ReadonlyArray<YamlEdit>): string
+    /**
+     * Data-last: the arguments first, giving a function of the value, for a pipe.
+     *
+     * **Example** (Apply two edits in a pipe)
+     *
+     * ```ts
+     * import { YamlEdit } from "@beep/yaml/YamlEdit"
+     * import { pipe } from "effect/Function"
+     *
+     * const edits = [YamlEdit.make({ offset: 3, length: 1, content: "2" }), YamlEdit.make({ offset: 8, length: 1, content: "4" })]
+     * console.log(JSON.stringify(pipe("a: 1\nb: 3\n", YamlEdit.applyAll(edits)))) // "a: 2\nb: 4\n"
+     * ```
+     */
     (edits: ReadonlyArray<YamlEdit>): (text: string) => string
   } = dual(2, (text: string, edits: ReadonlyArray<YamlEdit>): string => {
     const sorted = A.sort(edits, Order.flip(Order.mapInput(Order.Number, (edit: YamlEdit) => edit.offset)))

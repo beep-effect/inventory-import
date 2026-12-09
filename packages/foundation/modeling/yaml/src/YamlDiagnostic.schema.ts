@@ -407,6 +407,23 @@ export class YamlDiagnostic extends S.Opaque<YamlDiagnostic, { readonly brand: u
    * @category constructors
    */
   static readonly fromRaw: {
+    /**
+     * Data-last: the arguments first, giving a function of the value, for a pipe.
+     *
+     * **Example** (Place a record in a pipe)
+     *
+     * ```ts
+     * import { YamlDiagnostic } from "@beep/yaml/YamlDiagnostic"
+     * import { pipe } from "effect/Function"
+     *
+     * const text = "a: 1\nb: 2\n"
+     * const diagnostic = pipe(
+     *   { code: "DuplicateKey" as const, message: "Repeated key", offset: 5, length: 1 },
+     *   YamlDiagnostic.fromRaw(text, YamlDiagnostic.positionIndex(text))
+     * )
+     * console.log(diagnostic.line) // 1
+     * ```
+     */
     (
       text: string,
       index?: ReturnType<typeof YamlDiagnostic.positionIndex>
@@ -416,6 +433,23 @@ export class YamlDiagnostic extends S.Opaque<YamlDiagnostic, { readonly brand: u
       readonly offset: number
       readonly length: number
     }) => YamlDiagnostic
+    /**
+     * Data-first: the value and every argument in one call.
+     *
+     * **Example** (Place a record with a prebuilt index)
+     *
+     * ```ts
+     * import { YamlDiagnostic } from "@beep/yaml/YamlDiagnostic"
+     *
+     * const text = "a: 1\nb: 2\n"
+     * const diagnostic = YamlDiagnostic.fromRaw(
+     *   { code: "DuplicateKey", message: "Repeated key", offset: 5, length: 1 },
+     *   text,
+     *   YamlDiagnostic.positionIndex(text)
+     * )
+     * console.log(diagnostic.line, diagnostic.character) // 1 0
+     * ```
+     */
     (
       raw: { readonly code: YamlErrorCode; readonly message: string; readonly offset: number; readonly length: number },
       text: string,
@@ -490,6 +524,22 @@ export class YamlDiagnostic extends S.Opaque<YamlDiagnostic, { readonly brand: u
    * @category constructors
    */
   static readonly fromRawBatch: {
+    /**
+     * Data-last: the arguments first, giving a function of the value, for a pipe.
+     *
+     * **Example** (Place a batch of records in a pipe)
+     *
+     * ```ts
+     * import { YamlDiagnostic } from "@beep/yaml/YamlDiagnostic"
+     * import { pipe } from "effect/Function"
+     *
+     * const diagnostics = pipe(
+     *   [{ code: "DuplicateKey" as const, message: "Repeated key", offset: 2, length: 1 }],
+     *   YamlDiagnostic.fromRawBatch("a\nb", YamlDiagnostic.positionIndex("a\nb"))
+     * )
+     * console.log(diagnostics[0]?.line) // 1
+     * ```
+     */
     (
       text: string,
       index: ReturnType<typeof YamlDiagnostic.positionIndex>
@@ -501,6 +551,22 @@ export class YamlDiagnostic extends S.Opaque<YamlDiagnostic, { readonly brand: u
         readonly length: number
       }>
     ) => ReadonlyArray<YamlDiagnostic>
+    /**
+     * Data-first: the value and every argument in one call.
+     *
+     * **Example** (Place a batch of records)
+     *
+     * ```ts
+     * import { YamlDiagnostic } from "@beep/yaml/YamlDiagnostic"
+     *
+     * const diagnostics = YamlDiagnostic.fromRawBatch(
+     *   [{ code: "DuplicateKey", message: "Repeated key", offset: 2, length: 1 }],
+     *   "a\nb",
+     *   YamlDiagnostic.positionIndex("a\nb")
+     * )
+     * console.log(diagnostics[0]?.line) // 1
+     * ```
+     */
     (
       records: ReadonlyArray<{
         readonly code: YamlErrorCode

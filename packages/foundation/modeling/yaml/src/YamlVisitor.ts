@@ -214,7 +214,38 @@ export class YamlVisitor {
    * @category streams
    */
   static readonly visit: {
+    /**
+     * Data-last: the arguments first, giving a function of the value, for a pipe.
+     *
+     * **Example** (Read the first event in a pipe)
+     *
+     * ```ts
+     * import { YamlParseOptions } from "@beep/yaml/Yaml"
+     * import { YamlVisitor } from "@beep/yaml/YamlVisitor"
+     * import * as Effect from "effect/Effect"
+     * import { pipe } from "effect/Function"
+     * import * as Stream from "effect/Stream"
+     *
+     * const events = await Effect.runPromise(pipe("a: 1\n", YamlVisitor.visit(YamlParseOptions.make({})), Stream.take(1), Stream.runCollect))
+     * console.log(events[0]?._tag) // DocumentStart
+     * ```
+     */
     (options?: YamlParseOptions): (text: string) => Stream.Stream<YamlVisitorEvent>
+    /**
+     * Data-first: the value and every argument in one call.
+     *
+     * **Example** (Read the first event with options)
+     *
+     * ```ts
+     * import { YamlParseOptions } from "@beep/yaml/Yaml"
+     * import { YamlVisitor } from "@beep/yaml/YamlVisitor"
+     * import * as Effect from "effect/Effect"
+     * import * as Stream from "effect/Stream"
+     *
+     * const events = await Effect.runPromise(YamlVisitor.visit("a: 1\n", YamlParseOptions.make({})).pipe(Stream.take(1), Stream.runCollect))
+     * console.log(events[0]?._tag) // DocumentStart
+     * ```
+     */
     (text: string, options?: YamlParseOptions): Stream.Stream<YamlVisitorEvent>
   } = dual(
     (args) => P.isString(args[0]),
