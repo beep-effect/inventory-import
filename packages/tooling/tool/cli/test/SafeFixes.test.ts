@@ -16,7 +16,7 @@ import * as Str from "effect/String"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
-import type { FixOutcome } from "../src/commands/Fix/Fix.schema.ts"
+import type { FixOutcome, LedgerGuard } from "../src/commands/Fix/Fix.schema.ts"
 import { Deferral, FixEnd, FixSubject, RewriteDraft, SpanEdit } from "../src/commands/Fix/Fix.schema.ts"
 import { maxFixPasses } from "../src/commands/Fix/SafeFixes.data.ts"
 import { fixedOnce, fixedPoint, fixesFile, leftAsIs } from "../src/commands/Fix/SafeFixes.rules.ts"
@@ -24,8 +24,8 @@ import { SafeFixes } from "../src/commands/Fix/SafeFixes.service.ts"
 import { emptyChecksSpec } from "../src/commands/Laws/IdiomRules.check.ts"
 import type { ListedSource, ListedSpec } from "../src/commands/Laws/internal/listed.ts"
 import type { Node } from "../src/commands/Laws/internal/tryCode.ts"
-import { nodes } from "../src/commands/Laws/internal/tryCode.ts"
 import { expectFixedPoint, fixedFile, withFixes } from "./support/fixes.ts"
+import { declarationsOf, exportsLaw, keywordFix, lets, stopping, toyLaw } from "./support/toyLaws.ts"
 import { inTree } from "./support/tree.ts"
 
 /** The law a fixing names as the one whose rewrites broke the text, when it ended `Broken`. */
@@ -36,70 +36,8 @@ const brokenBy = (end: FixEnd): O.Option<string> =>
     O.map((broken) => broken.law)
   )
 
-/** The declarations at the top of a file written with `kind` (`var`, `let`). */
-const declarationsOf =
-  (kind: string) =>
-  (program: Node): ReadonlyArray<Node> =>
-    A.filter(
-      nodes(program["body"]),
-      (statement) => statement.type === "VariableDeclaration" && statement["kind"] === kind
-    )
-
-/** A law of the test, with no place and no ledger, that fixes with `fix`. */
-const toyLaw: {
-  (fix: Exclude<ListedSpec["fix"], undefined>): (check: string) => ListedSpec
-  (check: string, fix: Exclude<ListedSpec["fix"], undefined>): ListedSpec
-} = dual(2, (check: string, fix: Exclude<ListedSpec["fix"], undefined>): ListedSpec => ({
-  check,
-  rule: "the test's rule",
-  instead: "what the test writes instead",
-  ledger: O.none(),
-  leftOut: ["generated/"],
-  leavesHashedKit: true,
-  offsets: dual(2, (_program: Node, _read: ListedSource): ReadonlyArray<number> => A.empty()),
-  fix,
-  exceptions: [{ file: "src/Excepted.ts", places: 1, reason: "the test's exception" }]
-}))
-
-/** Every `var` of a declaration at the top of the file written `word`. */
-const keywordFix = (word: string): Exclude<ListedSpec["fix"], undefined> =>
-  dual(2, (program: Node, _read: ListedSource): ReadonlyArray<RewriteDraft> =>
-    A.map(declarationsOf("var")(program), (statement) =>
-      RewriteDraft.make({
-        at: statement.start,
-        what: `${word} for var`,
-        edits: [SpanEdit.make({ start: statement.start, end: statement.start + 3, text: word })]
-      })
-    )
-  )
-
-/** `var` becomes `let`. */
-const lets = toyLaw("lets:check", keywordFix("let"))
-
 /** `var` becomes `const`: the same span as `lets`, written differently. */
 const consts = toyLaw("consts:check", keywordFix("const"))
-
-/** Every declaration at the top of the file not exported yet is exported, by a rewrite of its whole span. */
-const exportsLaw = toyLaw(
-  "exports:check",
-  dual(2, (program: Node, read: ListedSource): ReadonlyArray<RewriteDraft> =>
-    A.map(
-      A.filter(nodes(program["body"]), (statement) => statement.type === "VariableDeclaration"),
-      (statement) =>
-        RewriteDraft.make({
-          at: statement.start,
-          what: "export for a declaration",
-          edits: [
-            SpanEdit.make({
-              start: statement.start,
-              end: statement.end,
-              text: `export ${Str.slice(statement.start, statement.end)(read.source)}`
-            })
-          ]
-        })
-    )
-  )
-)
 
 /** A `;` at the end of the file, every pass: a fix that never settles. */
 const forever = toyLaw(
@@ -144,20 +82,6 @@ const tangled = toyLaw(
   )
 )
 
-/** A fix that stops: the draft it makes says nothing of what is written, which `RewriteDraft` refuses. */
-const stopping = toyLaw(
-  "stopping:check",
-  dual(2, (_program: Node, _read: ListedSource): ReadonlyArray<RewriteDraft> =>
-    A.of(
-      RewriteDraft.make({
-        at: 0,
-        what: "",
-        edits: [SpanEdit.make({ start: 0, end: 0, text: "" })]
-      })
-    )
-  )
-)
-
 /** `lets`, for a law whose `readsFile` refuses every file. */
 const refusing: ListedSpec = { ...lets, check: "refusing:check", readsFile: () => false }
 
@@ -186,6 +110,12 @@ describe("fixesFile", () => {
     expect(fixesFile({ ...lets, leavesHashedKit: false }, at("kit/Held.ts"))).toBe(true)
   })
 
+  it("keeps from it a file whose subject names the law's ledger as holding it, and gives that file to other laws", () => {
+    const held = FixSubject.make({ file: "src/a.ts", source: "var a = 1", hashedKit: [], ledgered: ["lets:check"] })
+    expect(fixesFile(lets, held)).toBe(false)
+    expect(fixesFile(exportsLaw, held)).toBe(true)
+  })
+
   it("keeps from it every file its readsFile refuses, and every file from a law with no fix", () => {
     expect(fixesFile(refusing, at("src/a.ts"))).toBe(false)
     expect(fixesFile(emptyChecksSpec, at("src/a.ts"))).toBe(false)
@@ -208,8 +138,8 @@ describe("fixedOnce", () => {
   it("gives the first law listed a place two laws rewrite, and leaves the other's rewrite", () => {
     const pass = fixedOnce(subjectOf("var a = 1\n"), [consts, lets])
     expect(pass.text).toBe("const a = 1\n")
-    expect(A.map(pass.deferred, (deferral) => [deferral._tag, deferral.rewrite.law])).toEqual([
-      ["Overlapped", "lets:check"]
+    expect(A.map(pass.deferred, (deferral) => [Deferral.guards.Overlapped(deferral), deferral.rewrite.law])).toEqual([
+      [true, "lets:check"]
     ])
   })
 
@@ -368,9 +298,40 @@ describe("SafeFixes", () => {
   )
 
   it.effect(
-    "leaves every file as it was with no law listed",
+    "guarded, leaves a file a law's ledger holds to that law and still fixes it by another; bypassed, fixes it by both",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const outcome = yield* inTree({}, fixedAt("src/a.ts").pipe(withFixes(SafeFixes.layer)))
+      const ledgered: ListedSpec = { ...lets, ledger: O.some("ledgers/lets.json") }
+      const tree = { "ledgers/lets.json": '{\n  "src/held.ts": 2\n}\n' }
+      const fixedWith = (guard: LedgerGuard) =>
+        Effect.all([fixedAt("src/held.ts"), fixedAt("src/free.ts")], { concurrency: 1 }).pipe(
+          withFixes(SafeFixes.layerWith({ specs: [ledgered, exportsLaw], uiRoots: Effect.succeed([]), guard }))
+        )
+      const [held, free] = yield* inTree(tree, fixedWith("Guarded"))
+      expect(held.text).toBe("export var a = 1\n")
+      expect(A.map(held.applied, (written) => written.rewrite.law)).toEqual(["exports:check"])
+      expect(free.text).toBe("export let a = 1\n")
+      const [swept] = yield* inTree(tree, fixedWith("Bypassed"))
+      expect(swept.text).toBe("export let a = 1\n")
+    })
+  )
+
+  it.effect(
+    "fixes a file by a law whose ledger is missing or cannot be read, which holds nothing",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const missing: ListedSpec = { ...lets, ledger: O.some("ledgers/missing.json") }
+      const broken: ListedSpec = { ...exportsLaw, ledger: O.some("ledgers/broken.json") }
+      const outcome = yield* inTree(
+        { "ledgers/broken.json": "not json" },
+        fixedAt("src/held.ts").pipe(withFixes(SafeFixes.layerOf([missing, broken])))
+      )
+      expect(outcome.text).toBe("export let a = 1\n")
+    })
+  )
+
+  it.effect(
+    "leaves every file as it was with no law given",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const outcome = yield* inTree({}, fixedAt("src/a.ts").pipe(withFixes(SafeFixes.layerOf([]))))
       expect(outcome).toEqual(leftAsIs("var a = 1\n"))
     })
   )

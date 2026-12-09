@@ -66,6 +66,7 @@ import { Role } from "@inventory/kernel/Role"
 import type { AuthPluginDeclaration } from "./AuthComposition.config.ts"
 import { PluginStores, withDeclared } from "./AuthComposition.config.ts"
 import { definedRoleLimits } from "./DefinedRole.config.ts"
+import { type SocialProviders, socialAuthOptions } from "./SocialSignIn.config.ts"
 import { isHandoffSession } from "./internal/handoffSession.ts"
 import { $I } from "./internal/identity.ts"
 
@@ -350,7 +351,13 @@ export const refusalTranslations = {
 /** Seven days, then sign in again; the expiry moves forward once a day while the person keeps using the app. */
 const sessionExpiry = Duration.days(7)
 const sessionRenewalAge = Duration.days(1)
-const rateLimitWindow = Duration.minutes(1)
+
+/**
+ * The window and maximum every authentication route shares, including use of an organization API key.
+ *
+ * @category constants
+ */
+export const sharedRateLimit = { window: Duration.minutes(1), maximum: 100 }
 
 /**
  * What a password found in known breaches is told, in the app's own words.
@@ -389,6 +396,11 @@ type AuthOptionsInput = {
   readonly outbound?: O.Option<SignInCodeDeliveryShape> | undefined
   /** The host runtime for the SDK’s bounded diagnostics. */
   readonly logContext: Context.Context<never>
+  /**
+   * Google and Microsoft, each only when its client id and secret are both set. Absent: neither provider is
+   * registered, which is how staging and tests run.
+   */
+  readonly providers?: SocialProviders
 }
 
 /**
@@ -437,7 +449,11 @@ export const authRules = (input: AuthRulesInput) => {
   const backgroundOptions: Pick<NonNullable<BetterAuthOptions["advanced"]>, "backgroundTasks"> = R.getSomes({
     backgroundTasks: O.map(settings.backgroundTasks, (handler) => ({ handler }))
   })
-  const window = Duration.toSeconds(rateLimitWindow)
+  const window = Duration.toSeconds(sharedRateLimit.window)
+  const providers = O.match(O.fromUndefinedOr(settings.providers), {
+    onNone: () => ({ google: O.none(), microsoft: O.none() }),
+    onSome: (configured) => configured
+  })
   return {
     appName: "Inventory",
     // SDK messages can embed an email, and their arguments can hold raw driver errors.
@@ -499,6 +515,7 @@ export const authRules = (input: AuthRulesInput) => {
     // OpenTelemetry instrumentation does nothing inside a Worker (the `workerd` build of @better-auth/core has no
     // tracer), so the spans the telemetry sees around sign-in are the app's own (`BetterAuth.handle`, `BetterAuth.session`).
     telemetry: { enabled: false },
+    ...socialAuthOptions(providers),
     emailAndPassword: {
       enabled: true,
       autoSignIn: true,
@@ -524,7 +541,7 @@ export const authRules = (input: AuthRulesInput) => {
       // Workers keep no memory between isolates, so counters live in D1 (the `rateLimit` table).
       storage: "database",
       window,
-      max: 100,
+      max: sharedRateLimit.maximum,
       // Paths are relative to basePath: "/sign-in/email", not "/api/auth/sign-in/email".
       customRules: {
         "/sign-in/email": { window, max: 10 },

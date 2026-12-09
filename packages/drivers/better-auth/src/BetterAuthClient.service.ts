@@ -394,6 +394,32 @@ class PasskeyListAnswer extends S.Opaque<PasskeyListAnswer, { readonly brand: un
   static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
 }
 
+const socialProvider = S.Literal("google", "microsoft")
+
+/**
+ * Start Google or Microsoft sign-in in the browser. The server decides whether that provider is configured.
+ *
+ * @category programs
+ */
+export const signInSocial = (provider: typeof socialProvider.Type) =>
+  browserModule.pipe(
+    Effect.flatMap(({ socialSignIn }) =>
+      asked(() => socialSignIn.start(provider)).pipe(Effect.withSpan("BetterAuthClient.signInSocial"))
+    )
+  )
+
+/**
+ * Ask Google One Tap to prompt. Dismissal and a missing script leave the caller to keep the form.
+ *
+ * @category programs
+ */
+export const promptOneTap = (clientId: string) =>
+  browserModule.pipe(
+    Effect.flatMap(({ promptGoogle }) =>
+      Effect.tryPromise({ try: () => promptGoogle(clientId), catch: unanswered }).pipe(Effect.ignore)
+    )
+  )
+
 /**
  * Add, list and remove the current member's passkeys, or initiate a WebAuthn sign-in on this origin.
  *

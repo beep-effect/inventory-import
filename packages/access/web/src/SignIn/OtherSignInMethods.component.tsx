@@ -13,6 +13,7 @@ import { PasskeySignIn } from "../Session/Passkey.component.tsx"
 import { EmailCodeSignIn } from "./EmailCodeSignIn.screen.tsx"
 import { ResetPassword } from "./ResetPassword.screen.tsx"
 import type { SignInProps } from "./SignIn.screen.tsx"
+import { SocialSignIn } from "./SocialSignIn.component.tsx"
 import { VerifyAddress } from "./VerifyAddress.screen.tsx"
 
 type OtherSignInMethodsProps = SignInProps
@@ -27,6 +28,7 @@ export function OtherSignInMethods({ features }: OtherSignInMethodsProps) {
   return (
     <>
       <PasskeySignIn features={features} />
+      <SocialSignIn features={features} />
       <Separator className="my-4" />
       <BrowserHandoffSignIn />
       {emailCode ? <EmailCodeSignIn /> : null}

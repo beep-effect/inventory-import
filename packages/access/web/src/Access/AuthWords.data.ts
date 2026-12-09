@@ -34,6 +34,14 @@ export const signUpClosed =
  */
 export const signInAsRefused = "That account could not be signed in. Try again, or sign out and sign in with its email."
 
+/**
+ * Shown when Google or Microsoft does not open an account.
+ *
+ * @category constants
+ */
+export const socialSignInRefused =
+  "That provider did not sign you in. Sign in with your password, or use an account whose address is already verified here."
+
 const alreadyAnAccount = "An account with this email already exists. Sign in instead, or use another email."
 
 /**

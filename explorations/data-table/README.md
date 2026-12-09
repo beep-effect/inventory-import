@@ -2,9 +2,9 @@
 type: Exploration
 title: Data table
 description: A data table derived from the model, to replace the one in the UI package; how a table's columns, cell values, faceted filters, sorting, aggregation and grouping are matched from @alchemy.run/domain blocks through a port of OSDK's core, and which React primitives draw them.
-status: active
-stage: shape
-next: editing in a cell is built and checked (report 11, all eleven steps); next the brief is revised from what the experiment built and brought to Benjamin before a goal is seeded, with the five leftovers in NOTE.md fixed on the way.
+status: graduated
+stage: graduated
+next: "the goal data-table is seeded, not yet started; its first step is the schemas package, once Benjamin names the two packages."
 ---
 
 # Data table
@@ -138,6 +138,11 @@ and [the operations a column inherits](decisions/2026-12-05-a-column-inherits-it
   editors are the DataGrid's, carried over and corrected; the experiment's rows live in one store that only the
   write service changes.
 
+## Goal
+
+Graduated on 2026-12-05 to [data-table](../../goals/data-table/SPEC.md), from [the brief](BRIEF.md). The
+second goal of its Map, `data-table-items`, is seeded when that one is done and move 4 of alchemy-domain opens.
+
 ## Open questions
 
 Built as provisional, each in one named rule of the experiment (its `NOTE.md` lists them with their places), and
@@ -157,12 +162,13 @@ Read from the port or from an answered decision, and not asked: a Timestamp has 
 is blank prints the value alone; the Date preset prints its weekday; "Relative to today" is listed wherever the
 type admits it; Count, Filled and Distinct read as plain whole counts.
 
+Answered on 2026-12-05: the brief matches; two packages, `@beep/table-schema` and `@inventory/data-table`; the first
+goal carries editing and its lists read only; the port's concept names are kept; the calendar day's brand moves into
+`@beep/schema`; no calculation is chosen before a person chooses one. Each is a file in `decisions/`.
+
 Deferred, each asked when its step is reached (the brief's "Deferred" gives the step):
 
 - How the Items page's SQL reaches the order of text in the person's language (its own goal).
-- Which calculation each column shows before a person chooses one.
-- Which packages and family the experiment graduates into, whether the port's concept names are kept, and whether
-  the calendar day's brand moves into `@beep/schema`.
 - Where a column's label comes from and how it is said in Spanish.
 - The day a list's page links stop opening a page, and the day Items' facet counts change.
 
