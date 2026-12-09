@@ -589,3 +589,97 @@ export const nightlyBody: {
  */
 export const issueToComment = (open: ReadonlyArray<OpenIssue>): O.Option<OpenIssue> =>
   A.findFirst(open, (issue) => !issue.pullRequest)
+
+/**
+ * The label on the issue a red night of everything on `main` opens.
+ *
+ * @category constants
+ */
+export const nightRedLabel = "main-nightly"
+
+/**
+ * The title of the issue a red night of everything on `main` opens, when none is open.
+ *
+ * @category constants
+ */
+export const nightRedTitle = "The nightly run of everything on main is red"
+
+/**
+ * The jobs of a run that ended red: failed or out of time.
+ *
+ * @category getters
+ */
+export const redJobNames = (
+  jobs: ReadonlyArray<{ readonly name: string; readonly conclusion: O.Option<string> }>
+): ReadonlyArray<string> =>
+  A.map(
+    A.filter(jobs, (job) => O.exists(job.conclusion, (end) => end === "failure" || end === "timed_out")),
+    (job) => job.name
+  )
+
+/**
+ * The pull requests a list of `main`'s commit subjects merged, newest first as `git log` lists them: each subject
+ * `Merge pull request #<n> from ...`, the words GitHub and its merge queue give a merge.
+ *
+ * **Example** (Reading the pull requests from `main`'s merges)
+ *
+ * ```ts
+ * import { mergedPulls } from "./Ci.rules.ts"
+ *
+ * mergedPulls(["Merge pull request #1435 from o/branch", "docs: a note", "Merge pull request #1422 from o/other"])
+ * // => [1435, 1422]
+ * ```
+ *
+ * @category getters
+ */
+export const mergedPulls = (subjects: ReadonlyArray<string>): ReadonlyArray<number> =>
+  A.flatMap(subjects, (subject) =>
+    A.map(A.fromNullishOr(/^Merge pull request #(\d+)\b/.exec(subject)?.[1]), (digits) => Number.parseInt(digits, 10))
+  )
+
+/** The line of the body that names what was merged since the last green night. */
+const mergesLine = (input: {
+  readonly since: O.Option<string>
+  readonly merges: O.Option<ReadonlyArray<number>>
+}): string =>
+  O.match(input.since, {
+    onNone: () => "No green night of everything on main is known yet, so the merges since one cannot be named.",
+    onSome: (green) =>
+      O.match(input.merges, {
+        onNone: () => `The merges since the last green night (${Str.slice(0, 8)(green)}) could not be read from git.`,
+        onSome: (merges) =>
+          A.isReadonlyArrayNonEmpty(merges)
+            ? `Merged since the last green night (${Str.slice(0, 8)(green)}): ${A.join(
+                A.map(merges, (pull) => `#${pull}`),
+                ", "
+              )}.`
+            : `Nothing was merged since the last green night (${Str.slice(0, 8)(green)}).`
+      })
+  })
+
+/**
+ * The comment or issue body of a red night: the run, the checks that are red, the pull requests merged since the last
+ * green night, and what stops and what mends it.
+ *
+ * @category formatting
+ */
+export const nightRedBody = (input: {
+  readonly address: string
+  readonly red: ReadonlyArray<string>
+  readonly since: O.Option<string>
+  readonly merges: O.Option<ReadonlyArray<number>>
+}): string =>
+  A.join(
+    [
+      `The nightly run of everything on main, every task forced, is red: ${input.address}`,
+      A.isReadonlyArrayNonEmpty(input.red)
+        ? `Red: ${A.join(
+            A.map(input.red, (name) => `"${name}"`),
+            ", "
+          )}.`
+        : "No job of the run is red by name: read the run.",
+      mergesLine(input),
+      'Until it is mended this is main red: `bun run beep pr merge` refuses, unless a pull request says "Mends main: <the job\'s name>" in its body. Once the repair has landed, run the night again with `gh workflow run ci.yml --ref main`.'
+    ],
+    "\n\n"
+  )
