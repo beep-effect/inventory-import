@@ -267,7 +267,7 @@ describe("the plan of a run", () => {
   it("a pull request changing one package allocates only what that package reaches", () => {
     const plan = planFor({
       event: "pull_request",
-      change: changeOf(["packages/tooling/tool/cli/src/Repo.service.ts"]),
+      change: changeOf(["packages/tooling/tool/cli/src/commands/Ci/Census.task.ts"]),
       table: partitions
     })
     expect(ids(plan)).toEqual([
@@ -420,7 +420,7 @@ describe("the jobs of the workflow", () => {
 })
 
 describe("the check an allocated job runs on its plan", () => {
-  const change = changeOf(["packages/tooling/tool/cli/src/Repo.service.ts"])
+  const change = changeOf(["packages/tooling/tool/cli/src/commands/Ci/Census.task.ts"])
 
   it("passes the plan it was given, derived again from the same event and change", () => {
     const plan = planFor({ event: "pull_request", change, table: partitions })

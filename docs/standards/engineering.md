@@ -105,12 +105,16 @@ My engineering rules are in `CLAUDE.md` and [patterns](../patterns.md). This pag
 - **A pull request runs what its change can fail** (`goals/change-classification`). CI's plan job allocates each
   partition by its profile rule (`bun run beep check profile <job>`'s) and leaves out, with a stated skip, one whose
   change is documents only or reaches nothing it runs; a job outside CI's check (the preview, the fallow audit) asks
-  the profile itself and skips its work, green: Markdown under `docs/`, `goals/`, `explorations/` or at the root is a
-  document, unless a package's task names it as an input; any file the command does not know is code. On documents
-  only no package task runs and no preview is deployed; the root laws run on every change, in the `laws` job. A change to the install, a workflow or the rules themselves
-  runs everything, and so does every push to main. A job added to a workflow is added to the `jobs` table in
+  the profile itself and skips its work, green: Markdown under `docs/`, `goals/`, `explorations/`, the root's
+  `decisions/`, `.agents/` or at the root is a document, unless a package's task names it as an input; any file the
+  command does not know is code. On documents only no package task runs and no preview is deployed; the root laws
+  run on every change, in the `laws` job. A change to the install, a workflow or the rule files themselves
+  (`ruleFiles` in `CheckProfile.schema.ts`, held true by a test of their imports) runs everything, and so does every
+  push to main, and so does every `package.json`. `bun.lock` reaches the workspaces whose resolved packages changed,
+  and runs everything when it reaches the root's own tools or a section the root manifest writes changed
+  (`goals/check-selection`, step 4). A job added to a workflow is added to the `jobs` table in
   `CheckProfile.schema.ts`, and a rule that skips more is replayed over merged history first
-  (`bun run beep check replay`).
+  (`bun run beep check replay --last 100`, from the branch that holds it).
 - **The check on CI runs two tasks at a time, with one test worker each** (`--concurrency=2`,
   `VITEST_MAX_WORKERS=1` in `.github/workflows/ci.yml`), and `--continue`, so a red run lists everything that is
   wrong. The slow tests give each task two workers: their one long task, the app's slow tests, ran its files one after

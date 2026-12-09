@@ -1595,7 +1595,8 @@
         "$TURBO_ROOT$/packages/catalog/web/src/Upload/Upload.atoms.ts",
         "$TURBO_ROOT$/packages/catalog/web/src/Upload/UploadStep.screen.tsx",
         "$TURBO_ROOT$/packages/catalog/web/src/Items/ItemEditor.atoms.ts",
-        "$TURBO_ROOT$/.agents/skills/schema-first-development/references/schema-index/**"
+        "$TURBO_ROOT$/.agents/skills/schema-first-development/references/schema-index/**",
+        "$TURBO_ROOT$/.agents/skills/effect-first-development/references/module-index/**"
       ]
     },
     // A test narrows a Result, an Exit or an Option with the assert that names the value (`beep laws test-asserts`).

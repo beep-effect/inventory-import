@@ -178,7 +178,7 @@ export const checkProfileCommand = Command.make(
     "Say whether the change since a commit is documents only and whether it reaches what a CI job runs"
   ),
   Command.withDescription(
-    "Say whether the change since a commit is documents only and whether it reaches what a CI job runs: what CI asks before a job's work on a pull request (`goals/change-classification`). The jobs are `rest`, `web`, `slow`, `prove`, `verify`, `fold`, `reason`, `two-reviewers`, `preview` and `fallow`. It prints one sentence naming the first file that decided it, then `documents=true` or `false`, then `run=true` or `false`. A change it cannot read, a change to the install, to a workflow or to its own rules, and a file it does not know all run the job."
+    "Say whether the change since a commit is documents only and whether it reaches what a CI job runs: what CI asks before a job's work on a pull request (`goals/change-classification`). The jobs are `rest`, `web`, `slow`, `prove`, `verify`, `fold`, `reason`, `two-reviewers`, `preview` and `fallow`. It prints one sentence naming the first file that decided it, then `documents=true` or `false`, then `run=true` or `false`. A change it cannot read, a change to the install, to a workflow or to its own rule files, and a file it does not know all run the job. Every workspace's manifest runs every job, and `bun.lock` is a change to the workspaces whose resolved packages it changed, or to every job when that cannot be told."
   ),
   example({
     words: "web origin/main",
@@ -319,14 +319,26 @@ export const checkPackagesCommand = Command.make(
  *
  * @category programs
  */
-export const checkReplayCommand = Command.make("replay", {}, () => checkReplay()).pipe(
+export const checkReplayCommand = Command.make(
+  "replay",
+  {
+    last: Flag.Int("last").pipe(
+      Flag.withDescription("Only the latest merged pull requests, this many; every one without it"),
+      Flag.optional
+    )
+  },
+  ({ last }) => checkReplay({ last })
+).pipe(
   Command.withShortDescription(
-    "Set today's change profile beside how each CI job ended on every merged pull request, and count what it would skip"
+    "Set today's change profile beside how each CI job ended on merged pull requests, and count what it would skip"
   ),
   Command.withDescription(
-    "Classify every commit of every merged pull request with today's change profile and set it beside how each CI job ended on it: for each job, how many runs the profile would have skipped and which of those were red. About 2,000 requests to GitHub; run it before a rule that skips is changed."
+    "Classify every commit of the merged pull requests (the latest ones with --last) with the change profile of the code it runs from, and set it beside how each CI job ended on it: for each job, how many runs the profile would have skipped and which of those were red. Each commit is placed with the workspaces it and its base held, read from git as one graph, and today's turbo inputs. One request to GitHub for each commit, about nine for each pull request, against the 5,000 an hour the tools share; run it from the branch that holds a rule before that rule skips anything."
   ),
-  example({ does: "Replays every merged pull request; about 2,000 requests to GitHub" })
+  examples([
+    { words: "--last 100", does: "Replays the latest 100 merged pull requests; about 900 requests to GitHub" },
+    { does: "Replays every merged pull request; more requests than an hour allows" }
+  ])
 )
 /**
  * Type-checks every package through turbo (`check` in each); accepts turbo's flags after `--`.
