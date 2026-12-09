@@ -120,7 +120,7 @@ const placeStyle = (column: FrameColumn): React.CSSProperties =>
   })
 
 const heldClass =
-  "overflow-hidden bg-background transition-colors group-hover/row:bg-[color-mix(in_srgb,var(--muted)_50%,var(--background))] group-has-aria-expanded/row:bg-[color-mix(in_srgb,var(--muted)_50%,var(--background))] group-data-[state=selected]/row:bg-muted"
+  "overflow-hidden bg-background transition-colors group-hover/row:bg-[color-mix(in_srgb,var(--muted)_50%,var(--background))] group-has-aria-expanded/row:bg-[color-mix(in_srgb,var(--muted)_50%,var(--background))] group-data-selected/row:bg-muted"
 
 // Today's `getCellClassName`: a held cell keeps the row's background under it, the hover colour mixed in.
 const placeClass = (column: FrameColumn): string =>
@@ -445,7 +445,7 @@ export interface DataTableHeadProps {
 export const DataTableHead = (props: DataTableHeadProps) => (
   <TableHead
     aria-sort={props.sort}
-    className={cn(placeClass(props.column), cellFocus, "has-[>[data-slot=dropdown-menu-trigger]]:p-0")}
+    className={cn(placeClass(props.column), cellFocus, "has-[>[data-slot=menu-trigger]]:p-0")}
     style={placeStyle(props.column)}
     {...pinMark(props.column)}
     tabIndex={-1}
@@ -595,7 +595,7 @@ export interface DataTableFootCellProps {
 export const DataTableFootCell = (props: DataTableFootCellProps) => (
   <TableCell
     // Words in a cell that holds no menu sit on the lower line, as a calculation's result does when the row is two high.
-    className={cn(placeClass(props.column), cellFocus, "align-bottom has-[>[data-slot=dropdown-menu-trigger]]:p-0")}
+    className={cn(placeClass(props.column), cellFocus, "align-bottom has-[>[data-slot=menu-trigger]]:p-0")}
     style={placeStyle(props.column)}
     {...pinMark(props.column)}
     tabIndex={-1}

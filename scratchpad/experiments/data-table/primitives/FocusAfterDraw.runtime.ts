@@ -9,7 +9,6 @@
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
-import * as P from "effect/Predicate"
 
 /**
  * After the next draw, focuses the first element the selectors find inside `scope`, in their order; nothing when none
@@ -30,22 +29,3 @@ export const focusAfterDraw: {
     )
   })
 })
-
-/**
- * Where a heading's or a total's menu gives focus back as it closes: to its button without scrolling, since the
- * button sits in a held row and is in view already (the browser's own return scrolls the region under it, by whole
- * screens at the totals row). Focus stays where it went when the person clicked elsewhere to close the menu.
- *
- * @category effects
- */
-export const returnFocusInPlace = (event: Event): void => {
-  event.preventDefault()
-  const lost = P.isNull(document.activeElement) || document.activeElement === document.body
-  O.liftPredicate(event.currentTarget, (content): content is Element => content instanceof Element).pipe(
-    O.flatMap((content) => O.fromNullishOr(content.getAttribute("aria-labelledby"))),
-    O.flatMap((id) => O.fromNullishOr(document.getElementById(id))),
-    O.map((trigger) => {
-      if (lost) trigger.focus({ preventScroll: true })
-    })
-  )
-}

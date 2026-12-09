@@ -153,33 +153,37 @@ export const DataTableSliderFilter = ({
 
   return (
     <Popover onOpenChange={onOpenChange}>
-      <PopoverTrigger asChild>
-        <Button variant="outline" className="max-w-full shrink" disabled={hasNoValues && O.isNone(value)}>
-          {O.isSome(value) ? (
-            <span
-              aria-hidden="true"
-              className="rounded-sm opacity-70 transition-opacity hover:opacity-100"
-              onClick={onReset}
-            >
-              <XCircle />
-            </span>
-          ) : (
-            <PlusCircle />
-          )}
-          <bdi className="truncate">{title}</bdi>
-          {O.isSome(value) ? (
-            <>
-              <Separator orientation="vertical" className="mx-0.5 data-vertical:h-4 data-vertical:self-center" />
-              <bdi className="truncate">
-                {formatValue(value.value[0])} - {formatValue(value.value[1])}
-                {unit.pipe(
-                  O.toArray,
-                  A.map((label) => ` ${label}`)
-                )}
-              </bdi>
-            </>
-          ) : null}
-        </Button>
+      <PopoverTrigger
+        disabled={hasNoValues && O.isNone(value)}
+        render={<Button variant="outline" className="max-w-full shrink" />}
+      >
+        {O.isSome(value) ? (
+          <span
+            aria-hidden="true"
+            className="rounded-sm opacity-70 transition-opacity hover:opacity-100"
+            onClick={onReset}
+          >
+            <XCircle />
+          </span>
+        ) : (
+          <PlusCircle />
+        )}
+        <bdi className="truncate">{title}</bdi>
+        {O.isSome(value) ? (
+          <>
+            <Separator
+              orientation="vertical"
+              className="mx-0.5 data-[orientation=vertical]:h-4 data-[orientation=vertical]:self-center"
+            />
+            <bdi className="truncate">
+              {formatValue(value.value[0])} - {formatValue(value.value[1])}
+              {unit.pipe(
+                O.toArray,
+                A.map((label) => ` ${label}`)
+              )}
+            </bdi>
+          </>
+        ) : null}
       </PopoverTrigger>
       <PopoverContent aria-label={`${title} filter`} dir={dir} align="start" className="flex w-auto flex-col gap-4">
         <div className="flex flex-col gap-3">
@@ -232,17 +236,16 @@ export const DataTableSliderFilter = ({
               />
             </InputGroup>
           </div>
-          <Label htmlFor={`${id}-slider`} className="sr-only">
-            {title} slider
-          </Label>
+          {/* The slider is a group of two thumbs, each a range input with a name of its own. */}
           <Slider
-            id={`${id}-slider`}
+            aria-label={`${title} slider`}
+            thumbLabels={["Minimum", "Maximum"]}
             min={min}
             max={max}
             step={step}
             value={shown.values}
             onValueChange={(values) => {
-              if (values.length !== 2) return
+              if (!A.isArray(values) || values.length !== 2) return
               const range = O.all([A.get(values, 0), A.get(values, 1)])
               if (O.isSome(range)) onSliderValueChange(range.value)
             }}
