@@ -14,7 +14,7 @@ import * as Atom from "effect/reactivity/Atom"
 
 import { location } from "@inventory/ui/Route.atoms"
 
-import { browserClient, decodeBody, withCookies } from "../internal/authRequest.ts"
+import { browserClient, decodeBody, withCookies } from "../Access/AuthRequest.browser.ts"
 import { $I } from "../internal/identity.ts"
 
 class PublicClient extends S.Opaque<PublicClient, { readonly brand: unique symbol }>()(

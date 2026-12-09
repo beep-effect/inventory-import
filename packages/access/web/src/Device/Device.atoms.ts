@@ -19,10 +19,11 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { location } from "@inventory/ui/Route.atoms"
 
-import { browserClient, decodeBody, withCookies } from "../internal/authRequest.ts"
+import { browserClient, decodeBody, withCookies } from "../Access/AuthRequest.browser.ts"
 import { $I } from "../internal/identity.ts"
 import { deviceWords } from "./Device.data.ts"
 
+// literal-case: Better Auth's device endpoint writes the status in lower case
 const DeviceStatus = LiteralKit(["pending", "approved", "denied"]).pipe(
   $I.annotate("DeviceStatus", { description: "Where a user code stands" })
 )

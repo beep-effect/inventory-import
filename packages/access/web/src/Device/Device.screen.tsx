@@ -5,34 +5,25 @@
  * @packageDocumentation
  */
 
-import { useAtom, useAtomSet, useAtomValue } from "@effect/atom-react"
+import { useAtom, useAtomValue } from "@effect/atom-react"
 import * as O from "effect/Option"
-import * as Str from "effect/String"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 
 import type * as React from "react"
 
-import { Button } from "@inventory/ui/components/button"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@inventory/ui/components/card"
 import { Input } from "@inventory/ui/components/input"
 import { Skeleton } from "@inventory/ui/components/skeleton"
 
-import { failureLine } from "../internal/failureLine.tsx"
+import { FailureLine } from "../Access/FailureLine.component.tsx"
 import type { DeviceReview } from "./Device.atoms.ts"
-import {
-  decideDevice,
-  devicePending,
-  deviceSaving,
-  deviceReview,
-  draftCode,
-  requestedCode,
-  submittedCode
-} from "./Device.atoms.ts"
+import { decideDevice, deviceReview, draftCode, requestedCode } from "./Device.atoms.ts"
 import { deviceWords } from "./Device.data.ts"
+import { DeviceActions } from "./DeviceActions.component.tsx"
 
 const reviewLine = (review: AsyncResult.AsyncResult<O.Option<DeviceReview>, string>): React.ReactNode => {
   if (AsyncResult.isFailure(review))
-    return failureLine({ error: AsyncResult.error(review), fallback: deviceWords.unreadable })
+    return <FailureLine error={AsyncResult.error(review)} fallback={deviceWords.unreadable} />
   if (!AsyncResult.isSuccess(review) || review.waiting)
     return <Skeleton className="h-6 w-40" aria-label="Loading the code" />
   if (O.isNone(review.value)) return <p>{deviceWords.missing}</p>
@@ -51,7 +42,7 @@ const reviewLine = (review: AsyncResult.AsyncResult<O.Option<DeviceReview>, stri
 
 const decisionLine = (decision: AsyncResult.AsyncResult<string, string>): React.ReactNode => {
   if (AsyncResult.isFailure(decision))
-    return failureLine({ error: AsyncResult.error(decision), fallback: deviceWords.unsaved })
+    return <FailureLine error={AsyncResult.error(decision)} fallback={deviceWords.unsaved} />
   if (AsyncResult.isSuccess(decision) && !decision.waiting) return <p>{decision.value}</p>
   return null
 }
@@ -64,12 +55,8 @@ const decisionLine = (decision: AsyncResult.AsyncResult<string, string>): React.
 export function Device() {
   const code = useAtomValue(requestedCode)
   const review = useAtomValue(deviceReview)
-  const pending = useAtomValue(devicePending)
   const decision = useAtomValue(decideDevice)
   const [draft, setDraft] = useAtom(draftCode)
-  const submit = useAtomSet(submittedCode)
-  const decide = useAtomSet(decideDevice)
-  const saving = useAtomValue(deviceSaving)
   return (
     <Card className="mx-auto w-full max-w-md">
       <CardHeader>
@@ -93,21 +80,7 @@ export function Device() {
       </CardContent>
       <CardFooter>
         <div className="flex w-full justify-end gap-2">
-          {O.isNone(code) ? (
-            <Button type="button" disabled={Str.isEmpty(draft)} onClick={() => submit(O.some(draft))}>
-              {deviceWords.continue}
-            </Button>
-          ) : null}
-          {pending ? (
-            <>
-              <Button type="button" variant="outline" disabled={saving} onClick={() => decide(false)}>
-                {deviceWords.deny}
-              </Button>
-              <Button type="button" disabled={saving} onClick={() => decide(true)}>
-                {deviceWords.approve}
-              </Button>
-            </>
-          ) : null}
+          <DeviceActions />
         </div>
       </CardFooter>
     </Card>

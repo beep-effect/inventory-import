@@ -11,6 +11,7 @@ import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import type { GenericEndpointContext } from "@better-auth/core"
@@ -146,14 +147,6 @@ class DevicePoll extends S.Opaque<DevicePoll, { readonly brand: unique symbol }>
     grant_type: S.Literal(deviceGrantType).pipe(S.annotateKey({ description: "The device-code grant" })),
     device_code: S.String.pipe(S.annotateKey({ description: "The device code being exchanged" }))
   }).pipe($I.annotate("DevicePoll", { description: "A device polling for its token" }))
-) {}
-
-class OrganizationClaim extends S.Opaque<OrganizationClaim, { readonly brand: unique symbol }>()(
-  S.Struct({
-    organization_id: S.OptionFromOptionalKey(S.String).pipe(
-      S.annotateKey({ description: "The organization the device token reads, left out for any other token" })
-    )
-  }).pipe($I.annotate("OrganizationClaim", { description: "The organization claim a device token carries" }))
 ) {}
 
 const textList = (value: unknown): O.Option<ReadonlyArray<string>> =>
@@ -300,13 +293,6 @@ const claimedOrganization = (input: OAuthClaimExtensionInput): O.Option<string> 
     O.flatMap((poll) => takeOrganization(poll.device_code))
   )
 
-const organizationClaim = (input: OAuthClaimExtensionInput) =>
-  hook(
-    S.encodeEffect(OrganizationClaim)(OrganizationClaim.make({ organization_id: claimedOrganization(input) })).pipe(
-      Effect.mapError(unreadable)
-    )
-  )
-
 const approves = (path: string | undefined): boolean => path === "/device/approve"
 
 const polls = (path: string | undefined): boolean => path === "/oauth2/token"
@@ -314,7 +300,16 @@ const polls = (path: string | undefined): boolean => path === "/oauth2/token"
 const deviceGrant = (expected: ExpectedGrant): BetterAuthPlugin => ({
   id: "device-grant",
   init(ctx) {
-    extendOAuthProvider(ctx, { claims: { accessToken: organizationClaim } })
+    extendOAuthProvider(ctx, {
+      claims: {
+        accessToken: (input) =>
+          claimedOrganization(input).pipe(
+            O.toArray,
+            A.map((organizationId) => ["organization_id", organizationId] as const),
+            R.fromEntries
+          )
+      }
+    })
   },
   hooks: {
     before: [
