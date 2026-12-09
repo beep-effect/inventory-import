@@ -4,7 +4,7 @@ title: Builder runtime
 description: What an app builder runs on (actors, durable workflows, sandboxes, git, state machines, a screen kit drawn by two renderers), read from Effect, Alchemy and Cloudflare before any domain is designed.
 status: active
 stage: research
-next: The brief. Its runtime parts rest on the ten decisions; its domain parts, the system of record among them, wait for the brief of the map.
+next: Benjamin says whether the brief matches. Its Map orders four goals; none launches until an active goal has closed.
 ---
 
 # Builder runtime
@@ -61,6 +61,8 @@ exists.
 - [A published app runs in a Dynamic Worker](decisions/2026-12-09-a-published-app-runs-in-a-dynamic-worker.md)
 - [Actors stay the domain host's objects and no cluster yet](decisions/2026-12-09-actors-stay-the-domain-hosts-objects-and-no-cluster-yet.md)
 - [The description and React first, and effect/ui when stable](decisions/2026-12-09-the-description-and-react-first-and-effect-ui-when-stable.md)
+- [A running workflow finishes on the version it started on](decisions/2026-12-09-a-running-workflow-finishes-on-the-version-it-started-on.md)
+- [The app's history is built before the sandbox](decisions/2026-12-09-the-apps-history-is-built-before-the-sandbox.md)
 
 Two decisions of the [architecture log](../ideal-architecture/README.md) bound this packet: new goals enter
 [one in, one out](../ideal-architecture/decisions/2026-12-08-packets-open-now-and-goals-go-one-in-one-out.md), and
@@ -75,3 +77,6 @@ its research [starts now on three lanes](../ideal-architecture/decisions/2026-12
 - 2026-12-09 — Report 01 written. Benjamin answered four more: sagas stay on Alchemy's engine, a customer's
   workflow runs there too, a published app runs in a Dynamic Worker, and no `effect/cluster` yet. Then a seventh:
   the description and the React renderer first, `effect/ui` when stable.
+- 2026-12-09 — The [brief](BRIEF.md) written: four goals in order (`workflow-table`, `app-history`, `app-sandbox`,
+  `kit-description`), the domain left to another packet's brief. Benjamin answered two questions it raised: a
+  running workflow finishes on the version it started on, and the app's history is built before the sandbox.
