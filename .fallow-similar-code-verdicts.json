@@ -15948,6 +15948,15 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "Both fold an effect's exit inside a test. said, in the app-map debug test, turns any run into the words it ended with (the refusal's text or \"went on\") so the test can compare them. refused, in the rehearsal envelope test, fails the test when the effect succeeds and discards the failure: an assertion, not a reading. They answer different questions."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:689e5a3605585eef9485ce0b0fb666ca298c60d31e3c38088b943c45fc3bc23f",
+      "review_key": "similar-code:review:v1:05e578218702a5e9f7785122f67cd12221c19b3afad648d00317ba06376c7808",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Two test fixtures. ResultParts' resultOf builds a result from stored (outcome, reason, decided-by) tuples and counts it with RowOutcome.Collection.countOutcomes, so the parts tests vary the stored reason and who decided. ResultSentences' resultOf takes outcome kinds only, gives every row one fixed reason and nobody, and counts by hand. Different inputs and counting, each local to its test."
     }
   ]
 }
