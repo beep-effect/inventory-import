@@ -108,22 +108,6 @@ export class GuardExceeded extends S.TaggedError<GuardExceeded, { readonly brand
   }
 ) {
   /**
-   * Presents the guard-trip signal with the standard Error name.
-   *
-   * **Example** (Inspect the guard signal name)
-   *
-   * ```ts
-   * import { GuardExceeded } from "./limits.ts"
-   *
-   * const error = GuardExceeded.new("NestingDepthExceeded", 256, 257, 12)
-   * error.name // => "Error"
-   * ```
-   *
-   * @category getters
-   */
-  override readonly name = "Error"
-
-  /**
    * Builds a guard-trip signal with a message containing the reason, limit and actual depth.
    *
    * **Example** (Retain the opening bracket offset)

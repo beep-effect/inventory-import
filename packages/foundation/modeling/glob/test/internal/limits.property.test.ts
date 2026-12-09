@@ -47,9 +47,9 @@ describe("guard schema property floor", () => {
 })
 
 describe("guard signal name", () => {
-  it.effect("keeps the plain Error name upstream gives it", () =>
+  it.effect("uses the GuardExceeded class name", () =>
     Effect.sync(() => {
-      assert.strictEqual(GuardExceeded.fromReason("PatternTooLong", 65_536, 65_537).name, "Error")
+      assert.strictEqual(GuardExceeded.fromReason("PatternTooLong", 65_536, 65_537).name, "GuardExceeded")
     })
   )
 })

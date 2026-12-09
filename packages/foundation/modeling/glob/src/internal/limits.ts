@@ -210,23 +210,6 @@ export class GuardExceeded extends S.TaggedError<GuardExceeded, { readonly brand
   static readonly is = S.is(this)
 
   /**
-   * Identifies the raw guard signal with the standard error name.
-   *
-   * **Example** (Inspect the raw signal name)
-   *
-   * ```ts
-   * import { GuardExceeded } from "./limits.ts";
-   *
-   * const error = GuardExceeded.fromReason("PatternTooLong", 65_536, 65_537);
-   *
-   * error.name // => "Error"
-   * ```
-   *
-   * @category constants
-   */
-  override readonly name = "Error"
-
-  /**
    * Construct a guard signal with its standard diagnostic message.
    *
    * **Example** (Render a pattern length diagnostic)

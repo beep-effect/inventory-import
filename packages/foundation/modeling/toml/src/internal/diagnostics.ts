@@ -226,23 +226,6 @@ export class RawTomlError extends S.TaggedError<RawTomlError, { readonly brand: 
   }
 ) {
   /**
-   * Reports the standard error name for the raw engine carrier.
-   *
-   * **Example** (Read the raw error name)
-   *
-   * ```ts
-   * import { RawTomlError } from "./diagnostics.ts"
-   *
-   * const error = RawTomlError.make({
-   *   code: "ExpectedKey", message: "Expected a key", offset: 0, length: 1,
-   * });
-   * error.name // => "Error"
-   * ```
-   *
-   * @category getters
-   */
-  override readonly name = "Error"
-  /**
    * Exposes the carried code, message and source span as a raw diagnostic record.
    *
    * **Example** (Read the diagnostic source offset)
