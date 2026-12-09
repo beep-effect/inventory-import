@@ -108,8 +108,8 @@ layer(here)("the reference point's workflow", (it) => {
         }))
       ).toEqual([
         // main's own checkout, never the checked commit's, so the command is always main's.
-        { uses: "actions/checkout@v4", with: { "fetch-depth": 0 } },
-        { uses: "actions/setup-node@v4", with: { "node-version-file": ".tool-versions" } },
+        { uses: "actions/checkout@v7", with: { "fetch-depth": 0 } },
+        { uses: "actions/setup-node@v7", with: { "node-version-file": ".tool-versions" } },
         { uses: "oven-sh/setup-bun@v2", with: { "bun-version-file": ".bun-version" } },
         { run: "bun install --frozen-lockfile" },
         {

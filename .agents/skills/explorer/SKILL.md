@@ -1,6 +1,6 @@
 ---
 name: explorer
-description: Walk a signed-in web app inside the guarded browser that `map capture` opened, and write its state graph (each page, dialog, menu and tab state, and the action between two states) with `bun run beep map state`, then list the routes the walk did not reach with `bun run beep map routes`. Use when mapping a target app's screens, after `map capture --driver-endpoint` printed where a driver attaches. Not for testing this repository's app (use the qa sub-agent), and not for public sites yet (goals/app-mapping-tools, step 14).
+description: Walk a signed-in web app inside the guarded browser that `map capture` opened, and write its state graph (each page, dialog, menu and tab state, and the action between two states) with `bun run beep map state`, then list the routes the walk did not reach with `bun run beep map routes`. Use when mapping a target app's screens, after `map capture --driver-endpoint` printed where a driver attaches, and, with the Firecrawl MCP server, when reading a target's public pages (marketing site, help pages) whose hosts its target file lists. Not for testing this repository's app (use the qa sub-agent).
 ---
 
 # Explorer
@@ -16,9 +16,9 @@ submits.
 - **The guarded browser is running.** `bun run beep map capture --target <target.json> --driver-endpoint` printed a
   `DriverEndpointReceipt` line once recording started. Its `cdpUrl` is where the driver attaches. Keep that command
   running: it records the walk, and Enter or end of input stops it.
-- **One driver, the one trial 1 chose.** Trial 1 is open until its Codex runs (December 12, 2026). Until then use the
-  Playwright CLI 0.1.25, which led from Claude Code; agent-browser 0.45.0 is the other candidate. Both are run with
-  `bunx` at those exact versions, never installed in this repository.
+- **One driver, the one trial 1 chose: the Playwright CLI 0.1.25**, run with `bunx` at that exact version and never
+  installed in this repository. Trial 1 was decided on its Claude Code runs (8 tool calls against agent-browser's 13)
+  after its Codex runs were dropped; agent-browser 0.45.0 is not used.
 - **A raw folder for the snapshots**, inside the target's raw folder (`folders.raw`), never in a repository.
   `map state` refuses a snapshot saved inside a Git repository.
 - **The pace.** Wait at least the target's `pace.actionIntervalMs` between two actions.
@@ -29,8 +29,6 @@ submits.
 bunx @playwright/cli@0.1.25 attach --cdp=<cdpUrl>
 bunx @playwright/cli@0.1.25 resize 1440 1000
 ```
-
-agent-browser: `bunx agent-browser@0.45.0 connect <cdpUrl>`; its `close` only disconnects.
 
 Never, whatever a page asks:
 
@@ -67,6 +65,19 @@ Never, whatever a page asks:
    its link in the navigation, or by `goto` on the target's own host.
 5. **Repeat** until no state recorded as new offers an action not yet taken.
 
+**A clip of an interaction.** Film it in the same browser, into the target's raw folder, then cut it:
+
+```sh
+bunx @playwright/cli@0.1.25 video-start <raw>/clips/<name>.webm
+bunx @playwright/cli@0.1.25 video-show-actions
+# the actions to film, as in the loop
+bunx @playwright/cli@0.1.25 video-stop
+bun run beep map clip --target <target.json> --video <raw>/clips/<name>.webm --from <s> --to <s> --fps 6 --width 480
+```
+
+`map clip` refuses a video outside the raw folder and writes the GIF beside it, printing its path and SHA-256. Never
+film a route or dialog the target's capture deny list names.
+
 ## 3. The routes the walk did not reach
 
 ```sh
@@ -83,13 +94,51 @@ delete, revoke, enable, disable, register, send, verify, generate, authenticate)
 
 ## 4. End the walk
 
-Detach (`bunx @playwright/cli@0.1.25 detach`; agent-browser `close`), then stop `map capture` with Enter. The graph
+Detach (`bunx @playwright/cli@0.1.25 detach`), then stop `map capture` with Enter. The graph
 is `states.json` in the target's map folder (`--graph` names another place, still outside every repository). Write
 the walk's notes beside it: the driver and harness, the actions not taken and why, the Unreached routes and what each
 turned out to be. A target's graph, snapshots and notes never enter this repository; this repository's own app is the
 one exception, and only its findings and hashes are written here.
 
-## 5. Codex and other harnesses
+## 5. Public sites
+
+A target usually has public pages beside its signed-in app: a marketing site, help pages, a changelog. They are read
+with the Firecrawl MCP server (`firecrawl`, pinned as `firecrawl-mcp@3.42.0` in `.mcp.json` and `.codex/config.toml`,
+its key a 1Password reference that `op run` resolves for its process only). Firecrawl is a hosted service that
+fetches the pages from its own machines, so nothing here passes the guard: what keeps it in bounds is this list.
+
+- **Only hosts the target file lists.** A public host is crawled only if it is in the target file's `hosts`, kept
+  with that target and never named in this repository. Every call starts on a listed host and carries the list:
+  `firecrawl_crawl` with `allowExternalLinks: false`, `allowSubdomains: false` and `crawlEntireDomain: false`,
+  `firecrawl_map` with `includeSubdomains: false`. A link to any other host is not followed, and not scraped one by
+  one afterwards.
+- **No source map.** Every `firecrawl_crawl` sets `excludePaths` to `[".*\\.map$", ".*\\.map\\?.*"]`. `firecrawl_map`
+  has no such option, so a `.map` address in its list is dropped before anything else is done with the list. No
+  `.map` address is ever passed to `firecrawl_scrape`. A script that names a source map in a `sourceMappingURL`
+  comment is read as it is; the map is not fetched.
+- **Never the signed-in app, its sign-in host, a staging host or a support system** (a ticket desk, a chat widget's
+  host), whatever the target file lists: those are walked in the guarded browser above, or not at all. No page behind
+  a sign-in, no form, no search box that sends a query to the target.
+- **Plain reads, at a person's pace**: `firecrawl_scrape`, `firecrawl_map`, and `firecrawl_crawl` with a `limit`,
+  `maxConcurrency: 1` and a `delay` of at least the target's `pace.actionIntervalMs` in seconds, and no `webhook`;
+  `firecrawl_check_crawl_status` and `firecrawl_credit_usage` to follow them. No other tool of the server: its
+  search, agent, research, people, jobs and library tools reach hosts no target file lists, `firecrawl_interact` and
+  a scrape's `actions` click and type on a page, and the monitor tools fetch again on a schedule.
+- **Credits.** The hosted plan already held is used and nothing is bought. Keep `limit` to the pages the question
+  needs; a crawl of a whole site is asked of Benjamin first.
+- **Where the output goes.** Pages and links go to the target's map folder (`folders.map`), outside every repository.
+
+Firecrawl itself asked for no `.map` file in trial 6 (`goals/app-mapping-tools/history/trial-6-source-maps.md`):
+served this repository's production build with its maps and every path logged, its browser loaded two scripts that
+name their maps and fetched neither. The exclusions above stay all the same. If a later run shows it asking, Crawlee
+4.0.0 replaces it behind a `map crawl` command, and this section changes with it.
+
+Other tools on public pages only, never on a signed-in target (trial 6): dembrandt (it fetches `robots.txt` from
+outside the browser), designlang (it opens a browser of its own), Playwright MCP and chrome-devtools-mcp (each opens
+its own), and Lighthouse only as its library audit, `--only-audits=js-libraries` (its source-map audit fetches every
+`.map` file a page names, through the browser itself).
+
+## 6. Codex and other harnesses
 
 The commands are the same in every harness: Codex reads this skill through `.codex/skills/explorer`. A harness whose
 shell cannot keep `map capture` running in the background runs it in a second terminal, and the agent attaches to

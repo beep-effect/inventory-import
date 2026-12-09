@@ -1,8 +1,9 @@
 /**
  * The pure parts of `beep vendor alchemy`, each word for word and byte for byte as the Python script they replaced
  * had them: which sibling a package names by the registry's address, the one edit a kept manifest gets, the file each
- * package is kept as, the `overrides` block and the version each workspace asks for, the lockfile's hash of each
- * file, the README's part that names the pin, and every problem the check finds, in the script's order and sentences.
+ * package is kept as, the `overrides` block and the version the root and each workspace ask for, the lockfile's hash
+ * of each file, the README's part that names the pin, and every problem the check finds, in the script's order and
+ * sentences.
  *
  * **Details**
  *
@@ -801,7 +802,8 @@ export const problems = (state: PinState): ReadonlyArray<string> => {
     )
   )
   const wanted = expectedSpec(pin)
-  const workspaces = A.flatMap(state.workspaces, ({ path, manifest }) =>
+  const asking = A.prepend(state.workspaces, { path: "package.json", manifest: state.root })
+  const workspaces = A.flatMap(asking, ({ path, manifest }) =>
     A.flatMap(dependencyKeys, (key) =>
       A.flatMap(entriesOf(manifest, key), ([name, spec]) =>
         O.match(valueOf({ pairs: wanted, name }), {

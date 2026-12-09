@@ -503,8 +503,15 @@ const checkDraftSteps = Effect.fn("PrePush.draftSteps")(function* (input: {
   const baseline = yield* clonedInto({ from: cwd, into: lease.baseline })
   yield* gitAt(baseline)(["update-ref", "refs/remotes/origin/main", base])
   yield* gitAt(baseline)(["checkout", "--quiet", "--detach", base])
-  yield* verifyPrePushWorkflows(baseline)
   yield* installCheckout({ cwd: baseline, lease })
+  // Main's workflows are held to the fingerprints main holds, by main's own law: this push's own fingerprints name the
+  // workflows it changes, which main does not have yet.
+  yield* mustPrePushProcess({
+    cwd: baseline,
+    command: "bun",
+    args: ["run", "--silent", "beep", "laws", "workflow-fingerprints"],
+    env: { TMPDIR: lease.tmp }
+  })
   const controlCache = yield* prepareStepCache(lease.tmp)
   yield* Console.log(`UNTOUCHED MAIN ${base} for draft exception ${draft.repair}`)
   return yield* Effect.forEach(

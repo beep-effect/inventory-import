@@ -20,10 +20,12 @@ import {
   readBundle,
   readCapture,
   readDns,
-  scanLibraries
+  scanLibraries,
+  scanMarkers
 } from "./Stack.rules.ts"
 import { SavedCapture, StackError, StackReport } from "./Stack.schema.ts"
 import { StackDns } from "./StackDns.service.ts"
+import { bundleMarkers } from "./StackMarkers.data.ts"
 import { StackSources } from "./StackSources.service.ts"
 import type { Target } from "./Target.schema.ts"
 
@@ -36,7 +38,8 @@ const hostList = "third-party-web@0.30.0"
  * **Details**
  *
  * Reads the saved capture and every `.js`, `.mjs` and `.cjs` file under the bundles folder, the two pinned rule
- * sets, and the TXT records of each apex of the target's hosts, one query each. It sends nothing to the target.
+ * sets with this package's framework markers, and the TXT records of each apex of the target's hosts, one query
+ * each. It sends nothing to the target.
  *
  * @category programs
  */
@@ -105,7 +108,8 @@ export const readStack = Effect.fn("Map.readStack")(function* (input: {
       ...fingerprint({ rules, observations }),
       ...classifyHosts({ file: input.capture, capture, ownHosts: input.target.hosts, hostList }),
       ...scanLibraries({ signatures, source: "jsrepository-v5.json", texts }),
-      ...decodeKeys(texts)
+      ...decodeKeys(texts),
+      ...scanMarkers({ markers: bundleMarkers, texts })
     ])
   })
 })

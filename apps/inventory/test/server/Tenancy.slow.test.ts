@@ -50,7 +50,8 @@ const notTenantData = [
   "oauthRefreshToken",
   "oauthAccessToken",
   "oauthConsent",
-  "oauthClientAssertion"
+  "oauthClientAssertion",
+  "apikey"
 ]
 // The one index of a tenant table that does not start with organizationId: Better Auth finds a person's memberships
 // before any organization is known.
