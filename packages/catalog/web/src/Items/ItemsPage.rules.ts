@@ -23,7 +23,57 @@ import { filterTooLongSentence, searchTooLongSentence } from "./ItemsAsked.rules
  * @category predicates
  */
 export const itemBlank: {
+  /**
+   * Data-last: the item first, as a card's `blank` asks of each column.
+   *
+   * **Example** (Leaving an item's empty tags off its card)
+   *
+   * ```ts
+   * import { itemBlank } from "@inventory/catalog-web/Items/ItemsPage.rules"
+   * import { active } from "@inventory/catalog-contract/Item/values/Stocking.value"
+   * import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+   * import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
+   * import * as BigDecimal from "effect/BigDecimal"
+   * import * as DateTime from "effect/DateTime"
+   * import * as O from "effect/Option"
+   *
+   * const item = StoredItem.make({
+   *   id: ItemId.make("5b0f8a3e-2c41-4c7e-9a55-0f3c1d2e4b6a"),
+   *   sku: "HXB-0616", name: "Hex bolt", category: "Components", uom: "BX", description: O.none(),
+   *   unitCost: BigDecimal.make(19n, 2), quantityOnHand: 500, reorderPoint: O.none(),
+   *   stocking: active, lotTracked: false, tags: [], firstReceivedOn: O.none(), dimensions: O.none(),
+   *   vendors: [], createdAt: DateTime.makeUnsafe(0), createdBy: "Dana", revision: 3
+   * })
+   *
+   * itemBlank(item)("tags") // => true
+   * ```
+   */
   (item: StoredItem): (columnId: string) => boolean
+  /**
+   * Data-first: the column and the item.
+   *
+   * **Example** (Keeping a column the item always has)
+   *
+   * ```ts
+   * import { itemBlank } from "@inventory/catalog-web/Items/ItemsPage.rules"
+   * import { active } from "@inventory/catalog-contract/Item/values/Stocking.value"
+   * import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+   * import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
+   * import * as BigDecimal from "effect/BigDecimal"
+   * import * as DateTime from "effect/DateTime"
+   * import * as O from "effect/Option"
+   *
+   * const item = StoredItem.make({
+   *   id: ItemId.make("5b0f8a3e-2c41-4c7e-9a55-0f3c1d2e4b6a"),
+   *   sku: "HXB-0616", name: "Hex bolt", category: "Components", uom: "BX", description: O.none(),
+   *   unitCost: BigDecimal.make(19n, 2), quantityOnHand: 500, reorderPoint: O.none(),
+   *   stocking: active, lotTracked: false, tags: [], firstReceivedOn: O.none(), dimensions: O.none(),
+   *   vendors: [], createdAt: DateTime.makeUnsafe(0), createdBy: "Dana", revision: 3
+   * })
+   *
+   * itemBlank("name", item) // => false
+   * ```
+   */
   (columnId: string, item: StoredItem): boolean
 } = dual(2, (columnId: string, item: StoredItem): boolean =>
   O.exists(Field.decodeUnknownOption(columnId), (field) =>
