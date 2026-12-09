@@ -10,10 +10,12 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
+import * as HashMap from "effect/HashMap"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 
+import { HistoryRun, RecordId, RunSubject, coveredPathsOf } from "../src/commands/Check/CheckRecord.schema.ts"
 import { partitions } from "../src/commands/Check/CiPartitions.data.ts"
 import { CensusSpan, RunRead, WorkflowJob } from "../src/commands/Ci/Census.schema.ts"
 import {
@@ -41,6 +43,7 @@ import {
 } from "../src/commands/Ci/Relevance.rules.ts"
 import {
   JobTimes,
+  KeptSummary,
   RunTimes,
   TaskFacts,
   TaskVerdict,
@@ -51,6 +54,15 @@ import {
   TurboTaskSpan,
   TurboTimedTask
 } from "../src/commands/Ci/Relevance.schema.ts"
+import {
+  localLines,
+  localPathsOf,
+  localRelevanceOf,
+  localRunOf,
+  localRunsIn,
+  summariesByRun
+} from "../src/commands/Ci/RelevanceLocal.rules.ts"
+import { endedLine, at as recordAt, startedLine } from "./support/checkRecord.ts"
 import { at, jobOf, mergedPullOf, runOf } from "./support/ciGitHub.ts"
 
 /** A job that ran for the seconds given from ten o'clock. */
@@ -399,7 +411,8 @@ describe("a pull request's relevance and the window's totals", () => {
         }
       ]
     })
-    const report = relevanceReportOf({ span, pulls: [relevance, codeRelevance] })
+    const local = localRelevanceOf({ file: "/h/test.ndjson", runs: [], finished: 0, notEnded: 0 })
+    const report = relevanceReportOf({ span, pulls: [relevance, codeRelevance], local })
     expect(report.totals.billedMinutes).toBe(87)
     expect(report.totals.irrelevantMinutes).toBe(14)
     expect(O.map(report.totals.share, (share) => Num.round(share, 3))).toStrictEqual(O.some(0.161))
@@ -436,5 +449,144 @@ describe("the calls the kept times cost", () => {
   it("reads every run when they fit", () => {
     const plan = timesPlanOf({ calls: [3, 3], remaining: 4000, budget: O.none(), spent: 0 })
     expect([plan.reads, plan.left, plan.refused]).toStrictEqual([2, 0, false])
+  })
+})
+
+describe("the local runs", () => {
+  /** A finished run of the record, from `from` to `to` minutes, with one turbo run unless told none. */
+  const finishedOf = (fields: {
+    readonly id: string
+    readonly from: number
+    readonly to: number
+    readonly subject?: RunSubject
+    readonly worktree?: string
+    readonly covered?: ReadonlyArray<string>
+    readonly turbo?: boolean
+  }): HistoryRun.Finished =>
+    HistoryRun.cases.Finished.make({
+      started: startedLine({
+        id: fields.id,
+        minute: fields.from,
+        subject: fields.subject ?? RunSubject.cases.Changed.make({ base: O.none() }),
+        worktree: fields.worktree ?? "/w/baseline-1"
+      }),
+      ended: endedLine({
+        id: fields.id,
+        minute: fields.to,
+        ...(fields.covered === undefined ? {} : { covered: fields.covered }),
+        ...(fields.turbo === false ? { turbo: [] } : {})
+      })
+    })
+
+  /** A summary of a worktree written at a minute. */
+  const summaryAt = (fields: { readonly file: string; readonly minute: number; readonly worktree?: string }) =>
+    KeptSummary.make({
+      worktree: fields.worktree ?? "/w/baseline-1",
+      file: fields.file,
+      written: recordAt(fields.minute)
+    })
+
+  const none = () => O.none()
+
+  it("takes the runs that started in the window, on this workstation", () => {
+    const window = CensusSpan.make({ since: recordAt(10), until: recordAt(20) })
+    const runs = [finishedOf({ id: "a-1", from: 5, to: 12 }), finishedOf({ id: "b-1", from: 15, to: 30 })]
+    expect(A.map(localRunsIn({ runs, span: window }), (run) => run.started.id)).toStrictEqual(["b-1"])
+  })
+
+  it("judges a run only when its record kept every path of its change", () => {
+    const kept = localPathsOf({ run: finishedOf({ id: "a-1", from: 0, to: 1, covered: ["docs/a.md"] }), covered: none })
+    expect(kept.paths).toBe("Kept")
+    const many = A.makeBy(101, (index) => `docs/${index}.md`)
+    expect(localPathsOf({ run: finishedOf({ id: "b-1", from: 0, to: 1, covered: many }), covered: none }).paths).toBe(
+      "NotAllKept"
+    )
+    expect(localPathsOf({ run: finishedOf({ id: "c-1", from: 0, to: 1 }), covered: none }).paths).toBe("NotRecorded")
+    const tier = finishedOf({ id: "d-1", from: 0, to: 1, subject: RunSubject.cases.Tier.make({ tier: "loop" }) })
+    expect(localPathsOf({ run: tier, covered: none }).paths).toBe("WholeTree")
+  })
+
+  it("gives a push's step its push's paths", () => {
+    const step = finishedOf({
+      id: "s-1",
+      from: 0,
+      to: 1,
+      subject: RunSubject.cases.PushStep.make({
+        push: RecordId.make("p-1"),
+        step: "check",
+        index: 1,
+        of: 1,
+        checkout: "Merge"
+      })
+    })
+    const read = localPathsOf({
+      run: step,
+      covered: (id) => (id === "p-1" ? O.some(coveredPathsOf(["a.ts"])) : O.none())
+    })
+    expect(read.paths).toBe("Kept")
+    expect(O.map(read.covered, (covered) => covered.paths)).toStrictEqual(O.some(["a.ts"]))
+  })
+
+  it("gives a summary to the run of its worktree that ran when it was written, the innermost of two", () => {
+    const outer = finishedOf({ id: "outer-1", from: 0, to: 30 })
+    const inner = finishedOf({ id: "inner-1", from: 10, to: 20 })
+    const quiet = finishedOf({ id: "quiet-1", from: 0, to: 30, turbo: false })
+    const byRun = summariesByRun({
+      runs: [outer, inner, quiet],
+      kept: [
+        summaryAt({ file: "one.json", minute: 5 }),
+        summaryAt({ file: "two.json", minute: 15 }),
+        summaryAt({ file: "elsewhere.json", minute: 5, worktree: "/w/other" }),
+        summaryAt({ file: "late.json", minute: 40 })
+      ]
+    })
+    const filesOf = (id: string) =>
+      A.map(
+        byRun.pipe(
+          HashMap.get(id),
+          O.getOrElse((): ReadonlyArray<KeptSummary> => [])
+        ),
+        (summary) => summary.file
+      )
+    expect(filesOf("outer-1")).toStrictEqual(["one.json"])
+    expect(filesOf("inner-1")).toStrictEqual(["two.json"])
+    expect(filesOf("quiet-1")).toStrictEqual([])
+  })
+
+  it("counts the task time a change could not fail, and the runs it cannot judge apart, with no line", () => {
+    const tasks = [
+      taskOf({ id: "@x/a#test", touched: ["packages/a/src/a.ts"], span: [0, 120_000] }),
+      taskOf({ id: "@x/b#test", span: [0, 120_000] }),
+      taskOf({ id: "@beep/repo-cli#configs:check", task: "configs:check", span: [120_000, 180_000] })
+    ]
+    const judged = localRunOf({
+      run: finishedOf({ id: "a-1", from: 0, to: 4, covered: ["packages/a/src/a.ts"] }),
+      paths: "Kept",
+      pathCount: 1,
+      timesFound: 1,
+      tasks
+    })
+    // Two tasks share the first two minutes; the whole-tree law has the third alone.
+    expect(judged.taskMinutes).toBe(3)
+    expect(judged.causes.noCacheResult).toBe(1)
+    expect(judged.wholeTree).toBe(1)
+    expect(judged.wallMinutes).toBe(4)
+    const unrecorded = localRunOf({
+      run: finishedOf({ id: "b-1", from: 0, to: 2 }),
+      paths: "NotRecorded",
+      pathCount: 0,
+      timesFound: 0,
+      tasks
+    })
+    expect(causesTotal(unrecorded.causes)).toBe(0)
+    const local = localRelevanceOf({ file: "/h/test.ndjson", runs: [judged, unrecorded], finished: 3, notEnded: 1 })
+    expect(local.totals.judged.runs).toBe(1)
+    expect(local.totals.irrelevantMinutes).toBe(1)
+    expect(O.map(local.totals.share, (share) => Num.round(share, 3))).toStrictEqual(O.some(0.333))
+    expect([local.totals.notRecorded.runs, local.totals.notRecorded.taskMinutes]).toStrictEqual([1, 3])
+    expect(local.totals.timesNotFound).toBe(1)
+    const lines = localLines({ span, local })
+    expect(A.some(lines, (line) => Str.includes("1 min, 33.3% (no line is set)")(line))).toBe(true)
+    expect(A.some(lines, (line) => Str.includes("paths not recorded 1 run, 3 task min")(line))).toBe(true)
   })
 })
