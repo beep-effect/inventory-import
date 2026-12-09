@@ -115,6 +115,7 @@
     "@beep/test-throw": "workspace:*",
     "@better-auth/drizzle-adapter": "catalog:",
     "@better-auth/scim": "catalog:",
+    "@cloudflare/config": "^1.0.0",
     "@cloudflare/vite-plugin": "^2.0.1",
     "@distilled.cloud/cloudflare": "1.0.0-rc.23-bd9d55b",
     "@distilled.cloud/neon": "1.0.0-rc.23-bd9d55b",

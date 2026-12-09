@@ -13,7 +13,7 @@ import { Button } from "@inventory/ui/components/button"
 import { Field, FieldLabel } from "@inventory/ui/components/field"
 import { Input } from "@inventory/ui/components/input"
 
-import { submitEmailCode } from "./EmailCodeFlow.component.tsx"
+import { submitEmailCode } from "./EmailCodeFlow.rules.ts"
 import { ask, destination, redeem } from "./EmailCodeSignIn.atoms.ts"
 import { LastLoginHint } from "./LastLoginHint.component.tsx"
 

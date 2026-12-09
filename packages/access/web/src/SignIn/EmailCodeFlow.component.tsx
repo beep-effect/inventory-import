@@ -12,6 +12,9 @@ import { Button } from "@inventory/ui/components/button"
 import { Field, FieldLabel } from "@inventory/ui/components/field"
 import { Input } from "@inventory/ui/components/input"
 
+import type { EnteredCode } from "./EmailCodeFlow.rules.ts"
+import { submitEmailCode } from "./EmailCodeFlow.rules.ts"
+
 /**
  * The words one email-code screen shows.
  *
@@ -28,37 +31,6 @@ export type EmailCodeCopy = {
   readonly againLabel: string
   readonly done: string
 }
-
-/**
- * The code a person entered, with the form it came from (a screen reads its other fields, then clears it).
- *
- * @category models
- */
-export type EnteredCode = { readonly code: string; readonly form: HTMLFormElement }
-
-/**
- * The submit of an email-code form: the address until a code was sent, then the code with its form.
- *
- * @category constructors
- */
-export const submitEmailCode =
-  ({
-    awaitingCode,
-    onSend,
-    onCode
-  }: {
-    readonly awaitingCode: boolean
-    readonly onSend: (email: string) => void
-    readonly onCode: (entered: EnteredCode) => void
-  }): React.SubmitEventHandler<HTMLFormElement> =>
-  (event) => {
-    event.preventDefault()
-    const form = event.currentTarget
-    const value = new FormData(form).get(awaitingCode ? "code" : "email")
-    if (typeof value !== "string") return
-    if (awaitingCode) onCode({ code: value, form })
-    else onSend(value)
-  }
 
 type EmailCodeFlowProps = {
   readonly copy: EmailCodeCopy

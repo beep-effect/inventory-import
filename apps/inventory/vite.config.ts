@@ -1,20 +1,26 @@
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
+import type * as PlatformError from "effect/PlatformError"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
 
 // Build configuration, run by Node. Its settings come from the environment through Vite's own `loadEnv`, only the
 // names below; it reads no file and imports no Node module.
+import { bindings } from "@cloudflare/config/public"
+import type { CloudflareConfig } from "@cloudflare/vite-plugin"
 import { cloudflare } from "@cloudflare/vite-plugin"
 import tailwindcss from "@tailwindcss/vite"
 import react from "@vitejs/plugin-react"
 import compression from "compression"
 import { visualizer } from "rollup-plugin-visualizer"
-import type { Plugin, PluginOption } from "vite"
+import type { Plugin, PluginOption, UserConfig } from "vite"
 import { defineConfig, loadEnv } from "vite"
 
+import { devVarsNames } from "./src/build/LocalSettings.rules.ts"
 import { ReachableSources, Walk } from "./src/build/ReachableSources.service.ts"
 
 // Vite serves the React app and the Cloudflare plugin runs the API Worker in workerd.
@@ -112,6 +118,42 @@ const screenPackages = {
 // following it put 19 kB of its classes into every page's stylesheet (143,797 bytes against 124,636).
 const developmentPages = [`${web}/Gallery/GridGallery.screen.tsx`]
 
+/**
+ * The names the app's `.dev.vars` sets, none when it is not there: each is handed to the Worker from that file
+ * (`devVarsNames`). A build is given none: it is the bundle Cloudflare runs, with the stack's settings.
+ */
+const localSettingNames = Effect.fnUntraced(function* (
+  command: "build" | "serve"
+): Effect.fn.Return<ReadonlyArray<string>, PlatformError.PlatformError, FileSystem.FileSystem> {
+  if (command === "build") return []
+  const fs = yield* FileSystem.FileSystem
+  const file = fileURLToPath(new URL(".dev.vars", import.meta.url))
+  if (!(yield* fs.exists(file))) return []
+  const text = yield* fs.readFileString(file)
+  return devVarsNames(text)
+})
+
+/**
+ * The Worker's config with each name `.dev.vars` sets declared a secret, over the config's own binding of that name:
+ * the plugin hands the Worker only declared names. A name the file does not set keeps the config's default, and is not
+ * declared, since the plugin warns of every declared secret it finds no value for.
+ */
+const withLocalSettings =
+  (names: ReadonlyArray<string>) =>
+  (config: CloudflareConfig): CloudflareConfig =>
+    O.fromUndefinedOr(config.worker).pipe(
+      O.match({
+        onNone: () => config,
+        onSome: (worker) => ({
+          ...config,
+          worker: {
+            ...worker,
+            env: { ...worker.env, ...R.fromEntries(A.map(names, (name) => [name, bindings.secret()] as const)) }
+          }
+        })
+      })
+    )
+
 /** The walk over the machine's own files, which the build runs on. */
 const walkOnDisk = ReachableSources.layer.pipe(Layer.provide(NodeServices.layer))
 
@@ -172,7 +214,8 @@ const usedSourcesOnly = (): Plugin => ({
   }
 })
 
-export default defineConfig(({ mode }) => {
+/** The configuration for one run of Vite, given the names `.dev.vars` sets. */
+const configFor = ({ mode, local }: { readonly mode: string; readonly local: ReadonlyArray<string> }): UserConfig => {
   const settings = buildSettings(mode)
   const https =
     settings.httpsCertificate !== undefined && settings.httpsKey !== undefined
@@ -188,7 +231,15 @@ export default defineConfig(({ mode }) => {
       tailwindcss(),
       ...(settings.servedByAlchemy || settings.previewOrigin !== undefined
         ? []
-        : [cloudflare(settings.localState === undefined ? {} : { persistState: { path: settings.localState } })])
+        : [
+            // The Worker is the app's Cloudflare config, typed by the app's own `Env`, so the plugin writes no types.
+            // Its local database is the one `bun run db migrate` writes, in the folder `wrangler d1` keeps it.
+            cloudflare({
+              types: { generate: false },
+              config: withLocalSettings(local),
+              persistState: { path: settings.localState ?? ".wrangler/state" }
+            })
+          ])
     ],
     resolve: {
       alias: { "@": fileURLToPath(new URL("./src/web", import.meta.url)) }
@@ -213,4 +264,14 @@ export default defineConfig(({ mode }) => {
     // the one a file needs.
     worker: { format: "es" }
   }
-})
+}
+
+// Vite takes a configuration it waits for: the `.dev.vars` names are read first, then the configuration is built.
+export default defineConfig(({ command, mode }) =>
+  Effect.runPromise(
+    localSettingNames(command).pipe(
+      Effect.map((local) => configFor({ mode, local })),
+      Effect.provide(NodeServices.layer)
+    )
+  )
+)

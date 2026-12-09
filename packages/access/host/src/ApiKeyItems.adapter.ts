@@ -51,7 +51,6 @@ class VerifyError extends S.Opaque<VerifyError, { readonly brand: unique symbol 
   }).pipe($I.annotate("VerifyError", { description: "Why a key was not accepted" }))
 ) {}
 
-/** A refusal as Better Auth's verify route sends it. */
 declare namespace VerifyError {
   export interface Encoded {
     readonly code: string
@@ -68,7 +67,6 @@ class KeyMetadata extends S.Opaque<KeyMetadata, { readonly brand: unique symbol 
   }).pipe($I.annotate("KeyMetadata", { description: "What a key stores beside its hash" }))
 ) {}
 
-/** A key's metadata as Better Auth's verify route sends it. */
 declare namespace KeyMetadata {
   export interface Encoded {
     readonly ceiling: string
@@ -87,7 +85,6 @@ class VerifiedKey extends S.Opaque<VerifiedKey, { readonly brand: unique symbol 
   }).pipe($I.annotate("VerifiedKey", { description: "An accepted key" }))
 ) {}
 
-/** An accepted key as Better Auth's verify route sends it. */
 declare namespace VerifiedKey {
   export interface Encoded {
     readonly configId: string
@@ -109,7 +106,6 @@ class VerifyResult extends S.Opaque<VerifyResult, { readonly brand: unique symbo
   static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
 }
 
-/** The answer as Better Auth's verify route sends it. */
 declare namespace VerifyResult {
   export interface Encoded {
     readonly valid: boolean
@@ -129,7 +125,6 @@ class KeyApi extends S.Opaque<KeyApi, { readonly brand: unique symbol }>()(
   static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
 }
 
-/** The server API as Better Auth builds it. */
 declare namespace KeyApi {
   export interface Encoded {
     readonly verifyApiKey: Function
