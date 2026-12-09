@@ -31,5 +31,5 @@ checks by their header alone, so each step first reads its law's check end to en
 | 13 | The fix for the spelling of `hazards` (#1387) | 1 | done |
 | 14 | The fix for the comment form of `module-headers` (#1387) | 1 | done |
 | 15 | Record the time of one call of the one hook on the same file as step 3 ([the figures](history/2026-12-09-the-one-hook-after-the-fold.md)) | 3, 5 | done |
-| 16 | The documents: `docs/laws.md`, `docs/commands.md`, `docs/agents.md` | 5, 7 | todo |
+| 16 | The documents: `docs/laws.md`, `docs/commands.md`, `docs/agents.md` (#1387) | 5, 7 | done |
 | 17 | Close the goal: the SPEC's status, the Acceptance boxes, a closing note | all | todo |
