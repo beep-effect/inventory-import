@@ -3,7 +3,8 @@
  * prints the newest runs first with wall time, CPU, peak memory, tasks replayed, widths and how each ended, says "not
  * measured" in words with the reason, tells a run that goes from one cut off by its pid and its start time, filters by
  * kind, worktree, label and time, hides a push's steps unless asked, summarizes by kind and label with medians, prints
- * JSON lines that decode, and counts the lines it cannot read.
+ * JSON lines that decode, counts the lines it cannot read, and says how many paths a run's change covered, whether they
+ * were documents only, and each path of one run.
  *
  * @packageDocumentation
  */
@@ -24,9 +25,11 @@ import * as Struct from "effect/Struct"
 import { Repo } from "../src/Repo.service.ts"
 import { checkHistory } from "../src/commands/Check/CheckHistory.command.ts"
 import {
+  coveredLines,
   historySummary,
   historyTable,
   overlapOf,
+  pathsText,
   selectRuns,
   wallOf
 } from "../src/commands/Check/CheckHistory.schema.ts"
@@ -44,6 +47,7 @@ import {
   RunSubject,
   TurboCounts,
   TurboNote,
+  coveredPathsOf,
   historyRuns,
   recordWidthOf
 } from "../src/commands/Check/CheckRecord.schema.ts"
@@ -136,6 +140,7 @@ const endedLine = (run: {
   readonly cpuSeconds?: number
   readonly memory?: MemoryUsage
   readonly turbo?: ReadonlyArray<TurboNote>
+  readonly covered?: ReadonlyArray<string>
 }) =>
   CheckRecordLine.cases.Ended.make({
     v: 1,
@@ -155,7 +160,8 @@ const endedLine = (run: {
       })
     ),
     besideMost: 1,
-    turbo: run.turbo ?? [note]
+    turbo: run.turbo ?? [note],
+    covered: O.map(O.fromUndefinedOr(run.covered), coveredPathsOf)
   })
 
 /** The fields of a filter of everything, the newest twenty, steps hidden; a test changes what it tests. */
@@ -229,15 +235,17 @@ describe("check history's table", () => {
       now: at(60),
       zone: DateTime.zoneMakeOffset(0)
     })
-    expect(lines[0]).toMatch(/^Started +Run +Worktree +Commit +Wall +CPU +Peak private \/ resident +Tasks \(replayed\)/)
+    expect(lines[0]).toMatch(
+      /^Started +Run +Worktree +Commit +Paths +Wall +CPU +Peak private \/ resident +Tasks \(replayed\)/
+    )
     expect(lines[1]).toMatch(
-      /^2026-12-05 02:10 +check changed +baseline-1 +6648fd24 +2m +8\.4 s +2 GiB \/ 3 GiB +795 \(311\)/
+      /^2026-12-05 02:10 +check changed +baseline-1 +6648fd24 +- +2m +8\.4 s +2 GiB \/ 3 GiB +795 \(311\)/
     )
     expect(lines[1]).toMatch(
       /turbo 4 \(--concurrency\), vitest 4 \(VITEST_MAX_WORKERS\) +1 +0 +61 GiB +failed, exit 1$/
     )
     expect(lines[2]).toMatch(
-      /^2026-12-05 02:00 +check \(loop\) +baseline-1 +6648fd24 +5m +1,840 s +9\.4 GiB \/ 14\.1 GiB/
+      /^2026-12-05 02:00 +check \(loop\) +baseline-1 +6648fd24 +- +5m +1,840 s +9\.4 GiB \/ 14\.1 GiB/
     )
     expect(lines[2]).toMatch(/passed$/)
     expect(lines).toHaveLength(3)
@@ -319,6 +327,45 @@ describe("check history's table", () => {
     expect(O.map(push, (run) => overlapOf({ run, all: runs, now: at(60) }))).toEqual(O.some(1))
     expect(O.map(step, (run) => overlapOf({ run, all: runs, now: at(60) }))).toEqual(O.some(0))
     expect(O.flatMap(push, wallOf)).toEqual(O.some(Duration.minutes(30)))
+  })
+})
+
+describe("the paths a run covered, in history", () => {
+  const changed = (id: string, covered?: ReadonlyArray<string>) => [
+    startedLine({ id, minute: 0, subject: RunSubject.cases.Changed.make({ base: O.none() }) }),
+    endedLine({ id, minute: 1, ...(covered === undefined ? {} : { covered }) })
+  ]
+  const many = A.makeBy(150, (index) => `docs/page-${Str.padStart(3, "0")(`${index}`)}.md`)
+  const runs = runsOf([
+    ...changed("docs-1", ["goals/x/PLAN.md", "docs/index.md"]),
+    ...changed("code-1", ["docs/index.md", "packages/a/src/x.ts", "README.md"]),
+    ...changed("wide-1", many),
+    ...changed("none-1", []),
+    ...changed("tree-1"),
+    startedLine({ id: "cut-1", minute: 2, subject: RunSubject.cases.Changed.make({ base: O.none() }) })
+  ])
+  const byId = (id: string) => A.findFirst(runs, (run) => run.started.id === id).pipe(O.getOrThrow)
+
+  it("counts the paths, says documents only by the profile's rule, and says how many a wide change kept", () => {
+    expect(A.map(runs, pathsText)).toEqual(["2, documents only", "3", "150, 100 kept", "0", "-", "-"])
+  })
+
+  it("prints the column in the table, in the run's row", () => {
+    const lines = historyTable({ runs: [byId("docs-1")], all: runs, now: at(60), zone: DateTime.zoneMakeOffset(0) })
+    expect(lines[0]).toMatch(/ Commit +Paths +Wall /)
+    expect(lines[1]).toMatch(/ 6648fd24 +2, documents only +1m /)
+  })
+
+  it("lists one run's paths, then the rest it did not keep, or says why it has none", () => {
+    expect(coveredLines(byId("code-1"))).toEqual(["README.md", "docs/index.md", "packages/a/src/x.ts"])
+    const wide = coveredLines(byId("wide-1"))
+    expect(wide).toHaveLength(101)
+    expect(A.last(wide)).toEqual(O.some("and 50 more paths the record did not keep, of 150."))
+    expect(coveredLines(byId("none-1"))).toEqual(["Run none-1 covered a change of no paths."])
+    expect(coveredLines(byId("tree-1"))).toEqual([
+      "Run tree-1 kept no paths: it ran over the whole tree, ended before it read its change, or was recorded before runs kept them."
+    ])
+    expect(coveredLines(byId("cut-1"))).toEqual(["Run cut-1 has no end, so it kept no paths."])
   })
 })
 
@@ -452,7 +499,7 @@ describe("the history command", () => {
               startedLine({ id: "a-1", minute: 0, pid: livePid, startTicks: liveStart }),
               startedLine({ id: "b-1", minute: 1, pid: livePid, startTicks: 12 }),
               startedLine({ id: "c-1", minute: 2, pid: 9999, startTicks: 1 }),
-              endedLine({ id: "c-1", minute: 3, cpuSeconds: 4 })
+              endedLine({ id: "c-1", minute: 3, cpuSeconds: 4, covered: ["packages/a/src/x.ts", "docs/index.md"] })
             ],
             (line) => CheckRecordText.encodeEffect(line),
             { concurrency: 1 }
@@ -475,7 +522,8 @@ describe("the history command", () => {
             label: O.none<string>(),
             steps: false,
             summary: false,
-            json: false
+            json: false,
+            paths: O.none<string>()
           }
           const mark = yield* consoleMark
           yield* checkHistory(flags).pipe(Effect.provideContext(built))
@@ -505,6 +553,14 @@ describe("the history command", () => {
             ["Unended", "b-1"],
             ["Going", "a-1"]
           ])
+          const pathsMark = yield* consoleMark
+          yield* checkHistory({ ...flags, paths: O.some("c-1") }).pipe(Effect.provideContext(built))
+          const [paths] = yield* linesSince(pathsMark)
+          expect(A.map(paths, String)).toEqual(["docs/index.md", "packages/a/src/x.ts"])
+          const unknown = yield* Effect.flip(
+            checkHistory({ ...flags, paths: O.some("z-9") }).pipe(Effect.provideContext(built))
+          )
+          expect(unknown.message).toMatch(/^No recorded run has the id z-9/)
         })
       )
   )

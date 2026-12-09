@@ -1,8 +1,8 @@
 /**
  * What a check run leaves behind on its host: two lines of `~/.cache/beep/check-records/<host>.ndjson`, `Started` when
  * it begins and `Ended` when it ends, saying what ran, where, how wide, beside how many other runs, the CPU its process
- * tree used, the most memory the tree held at once, the host at its worst, turbo's counts and how it ended. A run
- * killed with `-9` leaves `Started` alone, and history says so.
+ * tree used, the most memory the tree held at once, the host at its worst, turbo's counts, the paths its change
+ * covered and how it ended. A run killed with `-9` leaves `Started` alone, and history says so.
  *
  * **Details**
  *
@@ -23,6 +23,7 @@ import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -1170,6 +1171,68 @@ export declare namespace RunOutcome {
 }
 
 /**
+ * How many paths a record keeps of the change a run covered before it only counts the rest.
+ *
+ * @category constants
+ */
+export const coveredPathsKept = 100
+
+/**
+ * The paths a run's change covered
+ *
+ * **Details**
+ *
+ * The paths a run's change covered, paths only and never what a file holds: for `check:changed`, the paths changed
+ * since its merge base with main, the working tree's and untracked ones included; for a push, the paths the merge it
+ * checked changes against main. A run that covers the whole tree keeps none. `count` is every path; `paths` is the
+ * first `coveredPathsKept` of them in path order. The bound follows a turbo note's words, which keep 12 and count the
+ * rest: 100 paths of about 80 characters is some 8 KB, so a wide change never fills the 8 MiB file a host rotates,
+ * while most changes are kept whole.
+ *
+ * @category models
+ */
+export class CoveredPaths extends S.Opaque<CoveredPaths, { readonly brand: unique symbol }>()(
+  S.Struct({
+    count: Count0.pipe(S.annotateKey({ description: "How many paths the change covered, kept or not" })),
+    paths: S.Array(S.String)
+      .check(S.isMaxLength(coveredPathsKept))
+      .pipe(S.annotateKey({ description: "The first paths in path order, at most 100" }))
+  }).pipe($I.annotate("CoveredPaths", { description: "The paths a run's change covered" }))
+) {}
+
+export declare namespace CoveredPaths {
+  /**
+   * `CoveredPaths` as it is written.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly count: number
+    readonly paths: ReadonlyArray<string>
+  }
+}
+
+/**
+ * The paths of a change as a record keeps them: each once, in path order, the first `coveredPathsKept`, and the count
+ * of all.
+ *
+ * **Example** (A change of three paths)
+ *
+ * ```ts
+ * import { coveredPathsOf } from "./CheckRecord.schema.ts"
+ *
+ * coveredPathsOf(["b.ts", "a.md", "b.ts"]).paths
+ * // => ["a.md", "b.ts"]
+ * ```
+ *
+ * @category constructors
+ */
+export const coveredPathsOf = (changed: ReadonlyArray<string>): CoveredPaths => {
+  const each = A.sort(A.dedupe(changed), Order.String)
+  return CoveredPaths.make({ count: each.length, paths: A.take(each, coveredPathsKept) })
+}
+
+/**
  * One line of a host's check records
  *
  * **Details**
@@ -1228,7 +1291,15 @@ export const CheckRecordLine = S.TaggedUnion({
           "The most other check runs the host's budget counted at a sample; a push's steps are not among them, their HOME being the clone's"
       })
     ),
-    turbo: S.Array(TurboNote).pipe(S.annotateKey({ description: "Each turbo run it made, in order" }))
+    turbo: S.Array(TurboNote).pipe(S.annotateKey({ description: "Each turbo run it made, in order" })),
+    covered: CoveredPaths.pipe(
+      S.annotateKey({
+        description:
+          "The paths its change covered; none for a run of the whole tree, one that ended before it read them, or a line written before runs kept them"
+      }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    )
   }
 }).pipe(
   $I.annotate("CheckRecordLine", { description: "One line of a host's check records" }),
@@ -1303,6 +1374,7 @@ export declare namespace CheckRecordLine {
       readonly host?: HostSpan.Encoded
       readonly besideMost: number
       readonly turbo: ReadonlyArray<TurboNote.Encoded>
+      readonly covered?: CoveredPaths.Encoded
     }
   }
   /**
