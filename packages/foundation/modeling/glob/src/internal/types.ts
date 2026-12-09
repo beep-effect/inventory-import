@@ -209,10 +209,10 @@ export type EngineOptionsInput = EngineOptions.Encoded
  * @category models
  */
 export type MMRegExp = RegExp & {
-  _src?: string
-  _glob?: string
+  readonly _src?: string
+  readonly _glob?: string
   /** Owner-local non-backtracking evaluator for repeated extglobs. */
-  _matchSegment?: (candidate: string) => boolean
+  readonly _matchSegment?: (candidate: string) => boolean
 }
 
 /**

@@ -16,6 +16,7 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual, identity, pipe } from "effect/Function"
+import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
@@ -466,7 +467,7 @@ export class GlobPattern extends S.Class<GlobPattern, { readonly brand: unique s
    *
    * @category models
    */
-  #engine: O.Option<Minimatch> = O.none()
+  readonly #engine: MutableRef.MutableRef<O.Option<Minimatch>> = MutableRef.make(O.none())
   /**
    * Retains the engine options used when this pattern was compiled.
    *
@@ -483,7 +484,7 @@ export class GlobPattern extends S.Class<GlobPattern, { readonly brand: unique s
    *
    * @category configuration
    */
-  #engineOptions: EngineOptionsInput = {}
+  readonly #engineOptions: MutableRef.MutableRef<EngineOptionsInput> = MutableRef.make({})
 
   /**
    * Returns the cached matcher, compiling it lazily for schema-constructed instances.
@@ -499,9 +500,10 @@ export class GlobPattern extends S.Class<GlobPattern, { readonly brand: unique s
    * @category utilities
    */
   #engineOf(): Minimatch {
-    if (O.isSome(this.#engine)) return this.#engine.value
-    const engine = new Minimatch(this.source, this.#engineOptions)
-    this.#engine = O.some(engine)
+    const cached = MutableRef.get(this.#engine)
+    if (O.isSome(cached)) return cached.value
+    const engine = new Minimatch(this.source, MutableRef.get(this.#engineOptions))
+    MutableRef.set(this.#engine, O.some(engine))
     return engine
   }
 
@@ -579,8 +581,8 @@ export class GlobPattern extends S.Class<GlobPattern, { readonly brand: unique s
           compileUnderDefaultsFirstForTheValueInvariant(source)
           const engine = new Minimatch(source, engineOptions)
           const pattern = GlobPattern.make({ source })
-          pattern.#engine = O.some(engine)
-          pattern.#engineOptions = engineOptions
+          MutableRef.set(pattern.#engine, O.some(engine))
+          MutableRef.set(pattern.#engineOptions, engineOptions)
           return pattern
         },
         catch: (e) => {

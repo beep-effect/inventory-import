@@ -20,6 +20,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual, identity } from "effect/Function"
 import * as MutableHashSet from "effect/MutableHashSet"
+import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
@@ -78,10 +79,10 @@ interface Classified {
 }
 
 interface ClassifiedBuilder {
-  readonly excludes: Array<GlobPattern>
+  readonly exclude: (pattern: GlobPattern) => void
   readonly literalSet: MutableHashSet.MutableHashSet<string>
-  readonly literals: Array<string>
-  readonly wildcards: Array<GlobPattern>
+  readonly literal: (key: string) => void
+  readonly wildcard: (pattern: GlobPattern) => void
 }
 
 const exactKeyFromEnginesUnescapedSingleRow = (engine: Minimatch): O.Option<string> => {
@@ -98,7 +99,7 @@ const addLiteral: {
 } = dual(2, (builder: ClassifiedBuilder, key: string): void => {
   if (MutableHashSet.has(builder.literalSet, key)) return
   MutableHashSet.add(builder.literalSet, key)
-  builder.literals.push(key)
+  builder.literal(key)
 })
 
 const routeExpandedIncludeAlternativeByItsOwnMagic: {
@@ -111,7 +112,7 @@ const routeExpandedIncludeAlternativeByItsOwnMagic: {
   const key = magic ? O.none<string>() : exactKeyFromEnginesUnescapedSingleRow(engine)
   O.match(key, {
     onNone: () => {
-      builder.wildcards.push(GlobPattern.make({ source: alternative }))
+      builder.wildcard(GlobPattern.make({ source: alternative }))
     },
     onSome: (literal) => addLiteral(builder, literal)
   })
@@ -127,7 +128,7 @@ const classifyPattern: {
         routeExpandedIncludeAlternativeByItsOwnMagic(builder, alternative)
     },
     onSome: (target) => {
-      builder.excludes.push(GlobPattern.make({ source: target }))
+      builder.exclude(GlobPattern.make({ source: target }))
     }
   })
 })
@@ -198,7 +199,7 @@ export class GlobSet extends S.Class<GlobSet, { readonly brand: unique symbol }>
    * set.literals === set.literals // => true
    * ```
    */
-  #classified: O.Option<Classified> = O.none()
+  readonly #classified: MutableRef.MutableRef<O.Option<Classified>> = MutableRef.make(O.none())
 
   /**
    * Lazily classifies expanded include alternatives and exclusion patterns into cached indexes.
@@ -214,16 +215,28 @@ export class GlobSet extends S.Class<GlobSet, { readonly brand: unique symbol }>
    * ```
    */
   #classify(): Classified {
-    if (O.isSome(this.#classified)) return this.#classified.value
+    const cached = MutableRef.get(this.#classified)
+    if (O.isSome(cached)) return cached.value
+    const literals: Array<string> = []
+    const wildcards: Array<GlobPattern> = []
+    const excludes: Array<GlobPattern> = []
+    const literalSet = MutableHashSet.empty<string>()
     const builder: ClassifiedBuilder = {
-      literals: [],
-      literalSet: MutableHashSet.empty<string>(),
-      wildcards: [],
-      excludes: []
+      literal: (key) => {
+        literals.push(key)
+      },
+      literalSet,
+      wildcard: (pattern) => {
+        wildcards.push(pattern)
+      },
+      exclude: (pattern) => {
+        excludes.push(pattern)
+      }
     }
     for (const pattern of this.patterns) classifyPattern(builder, pattern)
-    this.#classified = O.some(builder)
-    return builder
+    const classified: Classified = { literals, literalSet, wildcards, excludes }
+    MutableRef.set(this.#classified, O.some(classified))
+    return classified
   }
 
   /**

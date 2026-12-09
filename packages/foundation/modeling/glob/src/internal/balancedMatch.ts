@@ -10,6 +10,7 @@
 
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
+import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as Regex from "effect/RegExp"
 import * as S from "effect/Schema"
@@ -204,56 +205,61 @@ const searchReusedDelimiterClampedForEmpty: {
   return match.index
 })
 
-interface MutableBalancedRangeCursor {
-  ai: number
-  readonly begs: Array<number>
-  bi: number
-  i: number
-  left: number
-  result: undefined | [number, number]
-  right: number | undefined
+interface BalancedRangeCursor {
+  readonly ai: MutableRef.MutableRef<number>
+  readonly bi: MutableRef.MutableRef<number>
+  readonly i: MutableRef.MutableRef<number>
+  readonly left: MutableRef.MutableRef<number>
+  readonly result: MutableRef.MutableRef<undefined | [number, number]>
+  readonly right: MutableRef.MutableRef<number | undefined>
 }
 
 const scanRange: {
   (a: RegExp, b: RegExp, str: string, ai: number, bi: number): undefined | [number, number]
   (b: RegExp, str: string, ai: number, bi: number): (a: RegExp) => undefined | [number, number]
 } = dual(5, (a: RegExp, b: RegExp, str: string, ai: number, bi: number): undefined | [number, number] => {
-  const scan: MutableBalancedRangeCursor = {
-    ai,
-    bi,
-    i: ai,
-    left: str.length,
-    right: undefined,
-    result: undefined,
-    begs: []
+  const scan: BalancedRangeCursor = {
+    ai: MutableRef.make(ai),
+    bi: MutableRef.make(bi),
+    i: MutableRef.make(ai),
+    left: MutableRef.make(str.length),
+    right: MutableRef.make<number | undefined>(undefined),
+    result: MutableRef.make<undefined | [number, number]>(undefined)
   }
-  while (scan.i >= 0 && scan.result === undefined) rangeStep(scan, a, b, str)
-  return A.isReadonlyArrayNonEmpty(scan.begs) && scan.right !== undefined ? [scan.left, scan.right] : scan.result
+  const begs: Array<number> = []
+  while (MutableRef.get(scan.i) >= 0 && MutableRef.get(scan.result) === undefined) rangeStep(scan, begs, a, b, str)
+  const right = MutableRef.get(scan.right)
+  return A.isReadonlyArrayNonEmpty(begs) && right !== undefined
+    ? [MutableRef.get(scan.left), right]
+    : MutableRef.get(scan.result)
 })
 
 const rangeStep: {
-  (scan: MutableBalancedRangeCursor, a: RegExp, b: RegExp, str: string): void
-  (a: RegExp, b: RegExp, str: string): (scan: MutableBalancedRangeCursor) => void
-} = dual(4, (scan: MutableBalancedRangeCursor, a: RegExp, b: RegExp, str: string): void => {
-  if (scan.i === scan.ai) {
-    scan.begs.push(scan.i)
-    scan.ai = searchReusedDelimiterClampedForEmpty(a, str, scan.i + 1)
-  } else if (scan.begs.length === 1) {
-    for (const r of scan.begs.splice(-1)) scan.result = [r, scan.bi]
+  (scan: BalancedRangeCursor, begs: Array<number>, a: RegExp, b: RegExp, str: string): void
+  (begs: Array<number>, a: RegExp, b: RegExp, str: string): (scan: BalancedRangeCursor) => void
+} = dual(5, (scan: BalancedRangeCursor, begs: Array<number>, a: RegExp, b: RegExp, str: string): void => {
+  const i = MutableRef.get(scan.i)
+  if (i === MutableRef.get(scan.ai)) {
+    begs.push(i)
+    MutableRef.set(scan.ai, searchReusedDelimiterClampedForEmpty(a, str, i + 1))
+  } else if (begs.length === 1) {
+    for (const r of begs.splice(-1)) MutableRef.set(scan.result, [r, MutableRef.get(scan.bi)])
   } else {
-    closeInnerPair(scan, b, str)
+    closeInnerPair(scan, begs, b, str)
   }
-  scan.i = scan.ai < scan.bi && scan.ai >= 0 ? scan.ai : scan.bi
+  const nextAi = MutableRef.get(scan.ai)
+  const nextBi = MutableRef.get(scan.bi)
+  MutableRef.set(scan.i, nextAi < nextBi && nextAi >= 0 ? nextAi : nextBi)
 })
 
 const closeInnerPair: {
-  (scan: MutableBalancedRangeCursor, b: RegExp, str: string): void
-  (b: RegExp, str: string): (scan: MutableBalancedRangeCursor) => void
-} = dual(3, (scan: MutableBalancedRangeCursor, b: RegExp, str: string): void => {
-  const beg = scan.begs.pop()
-  if (beg !== undefined && beg < scan.left) {
-    scan.left = beg
-    scan.right = scan.bi
+  (scan: BalancedRangeCursor, begs: Array<number>, b: RegExp, str: string): void
+  (begs: Array<number>, b: RegExp, str: string): (scan: BalancedRangeCursor) => void
+} = dual(4, (scan: BalancedRangeCursor, begs: Array<number>, b: RegExp, str: string): void => {
+  const beg = begs.pop()
+  if (beg !== undefined && beg < MutableRef.get(scan.left)) {
+    MutableRef.set(scan.left, beg)
+    MutableRef.set(scan.right, MutableRef.get(scan.bi))
   }
-  scan.bi = searchReusedDelimiterClampedForEmpty(b, str, scan.i + 1)
+  MutableRef.set(scan.bi, searchReusedDelimiterClampedForEmpty(b, str, MutableRef.get(scan.i) + 1))
 })

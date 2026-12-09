@@ -14,6 +14,7 @@
 
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
+import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Regex from "effect/RegExp"
@@ -22,6 +23,8 @@ import * as Str from "effect/String"
 
 import { defect } from "@beep/utils/Defect"
 
+import type { Buffer } from "./buffer.ts"
+import { makeBuffer } from "./buffer.ts"
 import { $I } from "./identity.ts"
 
 /**
@@ -73,7 +76,7 @@ export declare namespace BraceExpressionError {
 }
 
 const posixClassesAsLocaleIndependentUnicodeProperties: {
-  [posixClass: string]: [translation: string, uFlagRequired: boolean, negated?: boolean]
+  readonly [posixClass: string]: readonly [translation: string, uFlagRequired: boolean, negated?: boolean]
 } = {
   "[:alnum:]": ["\\p{L}\\p{Nl}\\p{Nd}", true],
   "[:alpha:]": ["\\p{L}\\p{Nl}", true],
@@ -94,7 +97,7 @@ const posixClassesAsLocaleIndependentUnicodeProperties: {
 const escapeOnlyTheFewMetacharsBracketsNeed = Str.replace(/[[\]\\-]/g, "\\$&")
 const regexpEscape = Str.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, "\\$&")
 
-const joinAlreadyEscapedRanges = (ranges: Array<string>): string => A.join(ranges, "")
+const joinAlreadyEscapedRanges = (ranges: ReadonlyArray<string>): string => A.join(ranges, "")
 
 /**
  * Describes a parsed character class through its regular-expression source,
@@ -102,7 +105,7 @@ const joinAlreadyEscapedRanges = (ranges: Array<string>): string => A.join(range
  *
  * @category models
  */
-export type ParseClassResult = [src: string, uFlag: boolean, consumed: number, hasMagic: boolean]
+export type ParseClassResult = readonly [src: string, uFlag: boolean, consumed: number, hasMagic: boolean]
 
 /**
  * Parses a glob character class at the supplied position into equivalent
@@ -166,18 +169,18 @@ export const parseClass: {
   const scan: ClassScan = {
     glob,
     pos,
-    ranges: [],
-    negs: [],
-    i: pos + 1,
-    sawStart: false,
-    uflag: false,
-    escaping: false,
-    negate: false,
-    endPos: pos,
-    rangeStart: "",
-    posixClassInsideRangePoisonsGlob: false
+    ranges: makeBuffer<string>([]),
+    negs: makeBuffer<string>([]),
+    i: MutableRef.make(pos + 1),
+    sawStart: MutableRef.make(false),
+    uflag: MutableRef.make(false),
+    escaping: MutableRef.make(false),
+    negate: MutableRef.make(false),
+    endPos: MutableRef.make(pos),
+    rangeStart: MutableRef.make(""),
+    posixClassInsideRangePoisonsGlob: MutableRef.make(false)
   }
-  while (scan.i < glob.length && classStep(scan));
+  while (MutableRef.get(scan.i) < glob.length && classStep(scan));
   return finishClass(scan)
 })
 
@@ -187,25 +190,25 @@ const posixClassEntries = A.map(R.toEntries(posixClassesAsLocaleIndependentUnico
 }))
 
 interface ClassScan {
-  endPos: number
-  escaping: boolean
+  readonly endPos: MutableRef.MutableRef<number>
+  readonly escaping: MutableRef.MutableRef<boolean>
   readonly glob: string
-  i: number
-  negate: boolean
-  readonly negs: Array<string>
+  readonly i: MutableRef.MutableRef<number>
+  readonly negate: MutableRef.MutableRef<boolean>
+  readonly negs: Buffer<string>
   readonly pos: number
-  posixClassInsideRangePoisonsGlob: boolean
-  rangeStart: string
-  readonly ranges: Array<string>
-  sawStart: boolean
-  uflag: boolean
+  readonly posixClassInsideRangePoisonsGlob: MutableRef.MutableRef<boolean>
+  readonly rangeStart: MutableRef.MutableRef<string>
+  readonly ranges: Buffer<string>
+  readonly sawStart: MutableRef.MutableRef<boolean>
+  readonly uflag: MutableRef.MutableRef<boolean>
 }
 
 const classStep = (scan: ClassScan): boolean => {
-  const c = String(scan.glob[scan.i])
+  const c = String(scan.glob[MutableRef.get(scan.i)])
   const control = classControlStep(scan, c)
   if (control !== undefined) return control
-  if (c === "[" && !scan.escaping) {
+  if (c === "[" && !MutableRef.get(scan.escaping)) {
     const posix = consumePosixClass(scan)
     if (posix !== undefined) return posix
   }
@@ -217,19 +220,21 @@ const classControlStep: {
   (scan: ClassScan, c: string): boolean | undefined
   (c: string): (scan: ClassScan) => boolean | undefined
 } = dual(2, (scan: ClassScan, c: string): boolean | undefined => {
-  if ((c === "!" || c === "^") && scan.i === scan.pos + 1) {
-    scan.negate = true
-    scan.i++
+  const i = MutableRef.get(scan.i)
+  const escaping = MutableRef.get(scan.escaping)
+  if ((c === "!" || c === "^") && i === scan.pos + 1) {
+    MutableRef.set(scan.negate, true)
+    MutableRef.increment(scan.i)
     return true
   }
-  if (c === "]" && scan.sawStart && !scan.escaping) {
-    scan.endPos = scan.i + 1
+  if (c === "]" && MutableRef.get(scan.sawStart) && !escaping) {
+    MutableRef.set(scan.endPos, i + 1)
     return false
   }
-  scan.sawStart = true
-  if (c === "\\" && !scan.escaping) {
-    scan.escaping = true
-    scan.i++
+  MutableRef.set(scan.sawStart, true)
+  if (c === "\\" && !escaping) {
+    MutableRef.set(scan.escaping, true)
+    MutableRef.increment(scan.i)
     return true
   }
   return undefined
@@ -237,7 +242,7 @@ const classControlStep: {
 
 const consumePosixClass = (scan: ClassScan): boolean | undefined => {
   for (const { entry, regexp } of posixClassEntries) {
-    regexp.lastIndex = scan.i
+    regexp.lastIndex = MutableRef.get(scan.i)
     if (regexp.test(scan.glob)) return applyPosixClass(scan, entry)
   }
   return undefined
@@ -257,14 +262,15 @@ const applyPosixClass: {
     scan: ClassScan,
     [cls, [unip, u, neg]]: readonly [string, readonly [translation: string, uFlagRequired: boolean, negated?: boolean]]
   ): boolean => {
-    if (Str.isNonEmpty(scan.rangeStart)) {
-      scan.posixClassInsideRangePoisonsGlob = true
+    const rangeStart = MutableRef.get(scan.rangeStart)
+    if (Str.isNonEmpty(rangeStart)) {
+      MutableRef.set(scan.posixClassInsideRangePoisonsGlob, true)
       return false
     }
-    scan.i += cls.length
+    MutableRef.update(scan.i, (i) => i + cls.length)
     if (neg === true) scan.negs.push(unip)
     else scan.ranges.push(unip)
-    scan.uflag = scan.uflag || u
+    MutableRef.update(scan.uflag, (uflag) => uflag || u)
     return true
   }
 )
@@ -273,63 +279,78 @@ const classCharacter: {
   (scan: ClassScan, c: string): void
   (c: string): (scan: ClassScan) => void
 } = dual(2, (scan: ClassScan, c: string): void => {
-  scan.escaping = false
-  if (Str.isNonEmpty(scan.rangeStart)) {
+  MutableRef.set(scan.escaping, false)
+  const rangeStart = MutableRef.get(scan.rangeStart)
+  if (Str.isNonEmpty(rangeStart)) {
     closeRange(scan, c)
     return
   }
-  if (scan.glob[scan.i + 1] === "-" && scan.glob[scan.i + 2] === "]") {
+  const i = MutableRef.get(scan.i)
+  if (scan.glob[i + 1] === "-" && scan.glob[i + 2] === "]") {
     scan.ranges.push(escapeOnlyTheFewMetacharsBracketsNeed(`${c}-`))
-    scan.i += 2
+    MutableRef.set(scan.i, i + 2)
     return
   }
-  if (scan.glob[scan.i + 1] === "-") {
-    scan.rangeStart = c
-    scan.i += 2
+  if (scan.glob[i + 1] === "-") {
+    MutableRef.set(scan.rangeStart, c)
+    MutableRef.set(scan.i, i + 2)
     return
   }
   scan.ranges.push(escapeOnlyTheFewMetacharsBracketsNeed(c))
-  scan.i++
+  MutableRef.set(scan.i, i + 1)
 })
 
 const closeRange: {
   (scan: ClassScan, c: string): void
   (c: string): (scan: ClassScan) => void
 } = dual(2, (scan: ClassScan, c: string): void => {
-  if (c > scan.rangeStart) {
-    scan.ranges.push(
-      `${escapeOnlyTheFewMetacharsBracketsNeed(scan.rangeStart)}-${escapeOnlyTheFewMetacharsBracketsNeed(c)}`
-    )
-  } else if (c === scan.rangeStart) {
+  const rangeStart = MutableRef.get(scan.rangeStart)
+  if (c > rangeStart) {
+    scan.ranges.push(`${escapeOnlyTheFewMetacharsBracketsNeed(rangeStart)}-${escapeOnlyTheFewMetacharsBracketsNeed(c)}`)
+  } else if (c === rangeStart) {
     scan.ranges.push(escapeOnlyTheFewMetacharsBracketsNeed(c))
   }
-  scan.rangeStart = ""
-  scan.i++
+  MutableRef.set(scan.rangeStart, "")
+  MutableRef.increment(scan.i)
 })
 
 const finishClass = (scan: ClassScan): ParseClassResult => {
-  const { glob, pos, ranges, negs, endPos } = scan
-  if (scan.posixClassInsideRangePoisonsGlob) return ["$.", false, glob.length - pos, true]
-  if (endPos < scan.i) {
+  const { glob, pos } = scan
+  const ranges = scan.ranges.items()
+  const negs = scan.negs.items()
+  const endPos = MutableRef.get(scan.endPos)
+  if (MutableRef.get(scan.posixClassInsideRangePoisonsGlob)) return ["$.", false, glob.length - pos, true]
+  if (endPos < MutableRef.get(scan.i)) {
     return ["", false, 0, false]
   }
   if (A.isReadonlyArrayEmpty(ranges) && A.isReadonlyArrayEmpty(negs)) {
     return ["$.", false, glob.length - pos, true]
   }
-  return singleLiteralCharClassIsAnEscapeNotMagic(scan) ?? [combinedClass(scan), scan.uflag, endPos - pos, true]
+  return (
+    singleLiteralCharClassIsAnEscapeNotMagic(scan) ?? [
+      combinedClass(scan),
+      MutableRef.get(scan.uflag),
+      endPos - pos,
+      true
+    ]
+  )
 }
 
 const singleLiteralCharClassIsAnEscapeNotMagic = (scan: ClassScan): ParseClassResult | undefined => {
-  const { ranges, negs } = scan
+  const ranges = scan.ranges.items()
+  const negs = scan.negs.items()
   const soleRange = ranges[0]
-  if (A.isReadonlyArrayNonEmpty(negs) || ranges.length !== 1 || soleRange === undefined || scan.negate) return undefined
+  if (A.isReadonlyArrayNonEmpty(negs) || ranges.length !== 1 || soleRange === undefined || MutableRef.get(scan.negate))
+    return undefined
   if (!/^\\?.$/.test(soleRange)) return undefined
   const r = soleRange.length === 2 ? Str.slice(-1)(soleRange) : soleRange
-  return [regexpEscape(r), false, scan.endPos - scan.pos, false]
+  return [regexpEscape(r), false, MutableRef.get(scan.endPos) - scan.pos, false]
 }
 
 const combinedClass = (scan: ClassScan): string => {
-  const { ranges, negs, negate } = scan
+  const ranges = scan.ranges.items()
+  const negs = scan.negs.items()
+  const negate = MutableRef.get(scan.negate)
   const sranges = `[${negate ? "^" : ""}${joinAlreadyEscapedRanges(ranges)}]`
   const snegs = `[${negate ? "" : "^"}${joinAlreadyEscapedRanges(negs)}]`
   if (A.isReadonlyArrayNonEmpty(ranges) && A.isReadonlyArrayNonEmpty(negs)) return `(${sranges}|${snegs})`

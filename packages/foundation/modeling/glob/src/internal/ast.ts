@@ -1661,11 +1661,11 @@ export class AST {
     (re: string, glob: string, uflag: boolean): (self: AST) => MMRegExp
   } = dual(4, (self: AST, re: string, glob: string, uflag: boolean): MMRegExp => {
     const flags = (self.#options.nocase === true ? "i" : "") + (uflag ? "u" : "")
-    const pattern: MMRegExp = new RegExp(`^${re}$`, flags)
-    pattern._src = re
-    pattern._glob = glob
-    if (self.#hasRepeat()) pattern._matchSegment = self.#makeSegmentMatcher()
-    return pattern
+    return Object.assign(new RegExp(`^${re}$`, flags), {
+      _src: re,
+      _glob: glob,
+      ...(self.#hasRepeat() ? { _matchSegment: self.#makeSegmentMatcher() } : {})
+    })
   })
 
   /**

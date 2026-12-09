@@ -244,10 +244,10 @@ type BraceKind = typeof BraceKind.Type
 
 /** What one pass over a candidate does: keep it literal, expand a `${…}`, expand a set, or rewrite and look again. */
 type BraceStep = Data.TaggedEnum<{
-  Literal: {}
-  Dollar: { readonly m: BalancedResult }
-  Expand: { readonly m: BalancedResult; readonly kind: BraceKind }
-  Rewrite: { readonly current: string }
+  readonly Literal: {}
+  readonly Dollar: { readonly m: BalancedResult }
+  readonly Expand: { readonly m: BalancedResult; readonly kind: BraceKind }
+  readonly Rewrite: { readonly current: string }
 }>
 
 const BraceStep = Data.taggedEnum<BraceStep>()
