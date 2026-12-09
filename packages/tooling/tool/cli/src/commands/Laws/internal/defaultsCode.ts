@@ -277,7 +277,7 @@ const decodingWrapper = (node: Node): boolean => {
 }
 /** Whether a call of `current` pipes it into a decoding wrapper. */
 const calleePipes = ({ parent, current }: { readonly parent: Node; readonly current: Node }): boolean =>
-  O.exists(memberName(current), (name) => name === "pipe") && A.some(argumentsOf(parent), decodingWrapper)
+  O.exists(dottedProperty(current), (name) => name === "pipe") && A.some(argumentsOf(parent), decodingWrapper)
 
 /** A call `current` is handed to: wrapped when it is a decoding wrapper or pipes into one, none to climb on. */
 const argumentStep = ({ parent, current }: { readonly parent: Node; readonly current: Node }): O.Option<boolean> => {
@@ -285,7 +285,7 @@ const argumentStep = ({ parent, current }: { readonly parent: Node; readonly cur
   const index = A.findFirstIndex(args, (argument) => argument === current)
   if (O.isNone(index)) return O.some(false)
   const callee = called(parent)
-  const piping = O.exists(memberName(callee), (name) => name === "pipe") || named(callee, "pipe")
+  const piping = O.exists(dottedProperty(callee), (name) => name === "pipe") || named(callee, "pipe")
   if (!piping) return O.some(decodingWrapper(parent))
   return A.some(A.drop(args, index.value + 1), decodingWrapper) ? O.some(true) : O.none()
 }
@@ -488,7 +488,7 @@ const isUnwrap = (one: Node): boolean =>
 /** Whether a call is a `pipe` that takes `node` as one of its steps. */
 const pipesIn = ({ call, node }: { readonly call: Node; readonly node: Node }): boolean =>
   call.type === "CallExpression" &&
-  (named(called(call), "pipe") || O.exists(memberName(called(call)), (name) => name === "pipe")) &&
+  (named(called(call), "pipe") || O.exists(dottedProperty(called(call)), (name) => name === "pipe")) &&
   A.some(argumentsOf(call), (argument, index) => argument === node && (!named(called(call), "pipe") || index > 0))
 
 /** Whether an `onNone` is a function of no values that gives a literal back. */

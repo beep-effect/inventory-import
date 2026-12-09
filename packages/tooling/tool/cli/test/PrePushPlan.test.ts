@@ -401,11 +401,11 @@ describe("a step's environment", () => {
   it.effect(
     "reads the machine's shared folder under HOME when the shell names none, as the check runner names it",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure> {
-      const unnamed = yield* prePushCache().pipe(withEnvironment({ HOME: "/people/u" }))
+      const unnamed = yield* prePushCache().pipe(withEnv({ HOME: "/people/u" }))
       expect(unnamed).toEqual(PushCache.cases.Shared.make({ folder: "/people/u/.cache/beep/turbo" }))
-      const named = yield* prePushCache().pipe(withEnvironment({ HOME: "/people/u", TURBO_CACHE_DIR: "/shared" }))
+      const named = yield* prePushCache().pipe(withEnv({ HOME: "/people/u", TURBO_CACHE_DIR: "/shared" }))
       expect(named).toEqual(PushCache.cases.Shared.make({ folder: "/shared" }))
-      const nowhere = yield* prePushCache().pipe(withEnvironment({}))
+      const nowhere = yield* prePushCache().pipe(withEnv({}))
       expect(nowhere).toEqual(PushCache.cases.Own.make({}))
     })
   )

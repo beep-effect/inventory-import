@@ -435,7 +435,7 @@ export const createdRowsOf: {
    * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
    * import { CatalogState } from "@inventory/catalog-domain/Catalog.memory"
    * import { MemOutcome } from "@inventory/catalog-domain/CatalogRows.memory"
-   * import { createdRowsOf } from "@inventory/catalog-domain/internal/memoryState"
+   * import { createdRowsOf } from "./memoryState.ts"
    * import { OrganizationId } from "@inventory/kernel/Ids"
    *
    * const organizationId = OrganizationId.make("org-1")
@@ -466,7 +466,7 @@ export const createdRowsOf: {
    * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
    * import { CatalogState } from "@inventory/catalog-domain/Catalog.memory"
    * import { MemOutcome } from "@inventory/catalog-domain/CatalogRows.memory"
-   * import { createdRowsOf } from "@inventory/catalog-domain/internal/memoryState"
+   * import { createdRowsOf } from "./memoryState.ts"
    * import { OrganizationId } from "@inventory/kernel/Ids"
    *
    * const organizationId = OrganizationId.make("org-1")
