@@ -11,6 +11,8 @@ import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import type { CurrentActor } from "../Actor/Actor.context.ts"
@@ -47,8 +49,11 @@ export class MySteps extends Domain.Query(
 ) {}
 
 /** A cursor this query handed out: the change the next page starts below. */
-const StepCursor = S.FiniteFromString.check(S.isInt(), S.isGreaterThanOrEqualTo(0))
-const stepCursorOf = S.decodeUnknownOption(StepCursor)
+const StepCursor = S.FiniteFromString.check(S.isInt(), S.isGreaterThanOrEqualTo(0)).pipe(
+  withStatics((schema) => ({
+    decodeUnknownOption: S.decodeUnknownOption(schema)
+  }))
+)
 
 /**
  * Read a page of the current member's history. A cursor this query never handed out reads as past the end: an empty
@@ -63,7 +68,10 @@ export const MyStepsLive = MySteps.toLayer(
       { after, take }
     ): Effect.fn.Return<Domain.Query.Page<DecisionStep>, ImportNotFound | StorageUnavailable, CurrentActor> {
       const by = yield* memberOf(importId)
-      const cursor = O.match(O.fromUndefinedOr(after), { onNone: () => O.some(Infinity), onSome: stepCursorOf })
+      const cursor = O.match(O.fromUndefinedOr(after), {
+        onNone: () => O.some(Infinity),
+        onSome: StepCursor.decodeUnknownOption
+      })
       if (O.isNone(cursor)) return { entries: [], cursor: null }
       const found = yield* store.mySteps(importId, by, cursor.value, take + 1)
       const entries = A.take(found, take)

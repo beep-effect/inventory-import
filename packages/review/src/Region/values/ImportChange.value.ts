@@ -10,6 +10,7 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { AppliedHow, appliedFix } from "../../Draft/values/AppliedHow.value.ts"
 import { CellMark } from "../../Draft/values/CellMark.value.ts"
@@ -135,7 +136,12 @@ export const ImportChange = ChangeHow.toTaggedUnion("how")({
 }).pipe(
   $I.annotate("ImportChange", {
     description: "One changed value of an imported row, with who is behind it"
-  })
+  }),
+  withStatics((schema) => ({
+    decodeUnknownEffect: S.decodeUnknownEffect(schema),
+    decodeUnknownOption: S.decodeUnknownOption(schema),
+    encodeEffect: S.encodeEffect(schema)
+  }))
 )
 
 export type ImportChange = typeof ImportChange.Type

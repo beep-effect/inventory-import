@@ -77,10 +77,12 @@ export const DataTableGroupMenu = (props: DataTableGroupMenuProps) => {
 
   // Worked out in each draw: the columns not grouping the rows yet, as the sort menu offers its own.
   const columns = A.filter(props.columns, (column) => !A.contains(props.keys, column.id))
-  const labelOf = (key: string) => {
-    const match = A.findFirst(props.columns, (column) => column.id === key)
-    return O.isSome(match) ? match.value.label : key
-  }
+  // A column by its heading; a key no column has any more by the key itself.
+  const labelOf = (key: string) =>
+    O.match(
+      A.findFirst(props.columns, (column) => column.id === key),
+      { onNone: () => key, onSome: (column) => column.label }
+    )
 
   const removeLabel = (key: string) => `${groupWords.remove.before} ${labelOf(key)} ${groupWords.remove.after}`
 

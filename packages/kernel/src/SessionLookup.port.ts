@@ -118,6 +118,9 @@ export class SessionVerdict extends S.Opaque<SessionVerdict, { readonly brand: u
    * email.
    */
   static readonly annotations = (verdict: SessionVerdict) => Member.annotations(verdict.member)
+
+  static readonly decodeEffect = S.decodeEffect(this)
+  static readonly encodeEffect = S.encodeEffect(this)
 }
 
 export declare namespace SessionVerdict {

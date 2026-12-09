@@ -94,7 +94,9 @@ export class Level extends S.Opaque<Level, { readonly brand: unique symbol }>()(
     flagsSize: S.Int.pipe(S.annotateKey({ description: "How long `flags` is" })),
     labelSize: S.Int.pipe(S.annotateKey({ description: "How long `label` is" }))
   }).pipe($I.annotate("Level", { description: "One decision as a row keeps it under the current one" }))
-) {}
+) {
+  static readonly is = S.is(this)
+}
 export declare namespace Level {
   /**
    * The `Level` shape as it is encoded.

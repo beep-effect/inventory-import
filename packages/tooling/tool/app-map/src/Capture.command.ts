@@ -18,6 +18,7 @@ import * as Flag from "effect/cli/Flag"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { examplesAt } from "@beep/cli-help/Mount"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { CaptureFinalizerDefect } from "./Capture.errors.ts"
 import { installCaptureHttp } from "./CaptureHttp.task.ts"
@@ -47,9 +48,7 @@ const checkOwner = Command.make(
     const stdio = yield* Stdio.Stdio
     const targetDirectory = paths.dirname(paths.resolve(target))
     const text = yield* fs.readFileString(target)
-    const policy = yield* S.decodeEffect(S.fromJsonString(Target))(text).pipe(
-      Effect.mapError(() => "Invalid target file.")
-    )
+    const policy = yield* Target.FromJson.decodeEffect(text).pipe(Effect.mapError(() => "Invalid target file."))
     const raw = yield* Effect.acquireRelease(makeRawFolder({ raw: policy.folders.raw, targetDirectory }), (dir) =>
       fs
         .remove(dir, { recursive: true })
@@ -73,13 +72,13 @@ const checkOwner = Command.make(
   })
 )
 
-const captureReceipt = S.fromJsonString(
+const CaptureReceiptFromJson = S.fromJsonString(
   S.Struct({
     sessionCheck: S.NonEmptyString,
     refusals: S.NonEmptyString,
     manifest: S.NonEmptyString
   })
-)
+).pipe(withStatics((codec) => ({ encodeEffect: S.encodeEffect(codec) })))
 
 /** Record the verified browser session under the target owner.
  * @category programs
@@ -97,12 +96,18 @@ export const captureCommand = Command.make(
       Flag.withDescription(
         "Open the sign-in browser on your own screen so you can sign in yourself; the recording browser stays on the hidden display"
       )
+    ),
+    driverEndpoint: Flag.Boolean("driver-endpoint").pipe(
+      Flag.withDescription(
+        "Open a debugging port on 127.0.0.1 in the recording browser and print it as one JSON line once recording starts, so one driver acts inside the guarded browser. The port closes with the session."
+      )
     )
   },
   Effect.fn("Map.captureCommand")(function* ({
     target,
     headless,
-    signInOnScreen
+    signInOnScreen,
+    driverEndpoint
   }): Effect.fn.Return<
     void,
     string | ReadonlyArray<string> | PlatformError.PlatformError | RecordJournalError | S.SchemaError,
@@ -112,14 +117,13 @@ export const captureCommand = Command.make(
     const paths = yield* Path.Path
     const stdio = yield* Stdio.Stdio
     const config = yield* fs.readFileString(target)
-    const policy = yield* S.decodeEffect(S.fromJsonString(Target))(config).pipe(
-      Effect.mapError(() => "Invalid target file.")
-    )
+    const policy = yield* Target.FromJson.decodeEffect(config).pipe(Effect.mapError(() => "Invalid target file."))
     const run = yield* captureSession({
       target: policy,
       targetDirectory: paths.dirname(paths.resolve(target)),
       headless,
       signInOnScreen,
+      driverEndpoint,
       // Sockets first: the page guard refuses a socket kind no route can hold, and capture's own socket route, the later
       // one, takes every WebSocket. Then the browser-wide hold, which installs only on a browser with no page yet.
       install: (input) =>
@@ -131,7 +135,7 @@ export const captureCommand = Command.make(
     })
     const [archive] = run.result.files
     if (archive === undefined) return yield* Effect.fail("The capture produced no archive")
-    const receipt = yield* S.encodeEffect(captureReceipt)({
+    const receipt = yield* CaptureReceiptFromJson.encodeEffect({
       sessionCheck: run.receipt,
       refusals: paths.join(paths.dirname(run.receipt), "refusals.json"),
       manifest: paths.join(paths.dirname(archive.path), "manifest.json")
@@ -145,6 +149,10 @@ export const captureCommand = Command.make(
   example({
     words: "--target <file>",
     does: "Starts a headed sign-in and records after the saved session passes its landing check"
+  }),
+  example({
+    words: "--target <file> --driver-endpoint",
+    does: "Records as above and prints where one driver attaches, such as playwright-cli attach --cdp=<cdpUrl>"
   }),
   example({ words: "check-owner --help", does: "Explains the offline session ownership check" }),
   Command.withSubcommands([checkOwner])

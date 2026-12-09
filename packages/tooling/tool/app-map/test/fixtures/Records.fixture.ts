@@ -22,6 +22,8 @@ import type * as Socket from "effect/socket/Socket"
 
 import * as G from "graphql"
 
+import { JsonValue, UnknownValue } from "@beep/schema/Wire"
+
 import { originFor } from "./Loopback.fixture.ts"
 
 /** The record store's GraphQL schema: records, lines under a record, an invite and a setting. */
@@ -76,7 +78,6 @@ interface Rec {
 export const seededId = "seed-1"
 
 const text = (value: unknown): string => (P.isString(value) ? value : "")
-const json = S.decodeUnknownOption(S.fromJsonString(S.Json))
 const field =
   (key: string) =>
   (value: unknown): unknown =>
@@ -161,7 +162,7 @@ const answerGraphql = ({
   readonly body: string
   readonly mode: (typeof introspectionModes)[number]
 }) => {
-  const envelope = O.getOrUndefined(json(body))
+  const envelope = O.getOrUndefined(JsonValue.FromJson.decodeOption(body))
   if (Str.includes("__schema")(text(field("query")(envelope)))) {
     if (mode === "Unauthorized") return Effect.succeed(HttpServerResponse.empty({ status: 401 }))
     if (mode === "Disabled")
@@ -170,7 +171,7 @@ const answerGraphql = ({
   return HttpServerResponse.json(plainResult(execute({ store, envelope })))
 }
 
-const restBody = (body: string) => O.getOrUndefined(json(body))
+const restBody = (body: string) => O.getOrUndefined(JsonValue.FromJson.decodeOption(body))
 
 interface RestInput {
   readonly store: Store
@@ -297,13 +298,13 @@ const serveSocket = Effect.fnUntraced(function* ({
     for (const frame of frames) {
       const body = P.isString(frame) ? frame : new TextDecoder().decode(frame)
       arrive({ transport: "Socket", method: "FRAME", path: "/graphql", body, authorization: "" })
-      const message = O.getOrUndefined(json(body))
+      const message = O.getOrUndefined(JsonValue.FromJson.decodeOption(body))
       const id = text(field("id")(message))
       if (field("type")(message) !== "subscribe") continue
       const result = plainResult(execute({ store, envelope: field("payload")(message) }))
-      const next = yield* S.encodeUnknownEffect(S.fromJsonString(S.Json))({ id, type: "next", payload: result })
+      const next = yield* UnknownValue.FromJson.encodeUnknownEffect({ id, type: "next", payload: result })
       yield* writer.write(next)
-      const complete = yield* S.encodeUnknownEffect(S.fromJsonString(S.Json))({ id, type: "complete" })
+      const complete = yield* JsonValue.FromJson.encodeEffect({ id, type: "complete" })
       yield* writer.write(complete)
     }
   })

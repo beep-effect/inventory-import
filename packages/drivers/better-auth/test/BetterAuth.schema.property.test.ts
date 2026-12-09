@@ -29,12 +29,12 @@ it.effect.prop(
   "generated driver options have canonical prefixes that round trip",
   [Arbitrary.schema(AuthDriverOptions)],
   Effect.fnUntraced(function* ([options]): Effect.fn.Return<void, S.SchemaError> {
-    expect(S.is(AuthDriverOptions)(options)).toBe(true)
+    expect(AuthDriverOptions.is(options)).toBe(true)
     const { basePath } = options
     expect(Str.isEmpty(basePath) || (Str.startsWith("/")(basePath) && !Str.endsWith("/")(basePath))).toBe(true)
-    const encoded = yield* S.encodeEffect(AuthDriverOptions)(options)
+    const encoded = yield* AuthDriverOptions.encodeEffect(options)
     expect(encoded.basePath).toBe(basePath)
-    const decoded = yield* S.decodeEffect(AuthDriverOptions)(encoded)
+    const decoded = yield* AuthDriverOptions.decodeEffect(encoded)
     expect(decoded).toEqual(options)
   })
 )

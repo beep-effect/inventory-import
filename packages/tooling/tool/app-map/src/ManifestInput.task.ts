@@ -15,20 +15,20 @@ import * as Str from "effect/String"
 import { sha256 } from "@noble/hashes/sha2.js"
 import { bytesToHex } from "@noble/hashes/utils.js"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { outsideGit, rawRoot } from "./RawFolder.task.ts"
 import { CaptureInput, RecordedStreamKind } from "./Scrub.schema.ts"
 import type { Target } from "./Target.schema.ts"
 import { CaptureManifest } from "./Target.schema.ts"
 
-const decodeRow = S.decodeOption(
-  S.fromJsonString(
-    S.Struct({
-      kind: RecordedStreamKind,
-      url: S.NonEmptyString,
-      data: S.String
-    })
-  )
-)
+const StreamRowFromJson = S.fromJsonString(
+  S.Struct({
+    kind: RecordedStreamKind,
+    url: S.NonEmptyString,
+    data: S.String
+  })
+).pipe(withStatics((codec) => ({ decodeOption: S.decodeOption(codec) })))
 
 const readText = Effect.fn("Map.readCheckedArtifact")(function* (
   entry: CaptureManifest["files"][number]
@@ -56,13 +56,13 @@ export const readManifestInput = Effect.fn("Map.readManifestInput")(function* (i
 }): Effect.fn.Return<CaptureInput, string | PlatformError.PlatformError, FileSystem.FileSystem | Path.Path> {
   const fs = yield* FileSystem.FileSystem
   const paths = yield* Path.Path
-  const inventory = yield* S.decodeEffect(S.fromJsonString(S.Struct({ secrets: CaptureInput.fields.secrets })), {
+  const inventory = yield* CaptureInput.SecretInventoryFromJson.decodeEffect(input.inventory, {
     onExcessProperty: "error"
-  })(input.inventory).pipe(Effect.mapError(() => "Expected the session secret inventory on stdin."))
+  }).pipe(Effect.mapError(() => "Expected the session secret inventory on stdin."))
   if ((yield* fs.stat(input.manifestPath)).type !== "File")
     return yield* Effect.fail("Expected a capture manifest file.")
   const text = yield* fs.readFileString(input.manifestPath)
-  const manifest = yield* S.decodeEffect(S.fromJsonString(CaptureManifest))(text).pipe(
+  const manifest = yield* CaptureManifest.FromJson.decodeEffect(text).pipe(
     Effect.mapError(() => "Invalid capture manifest.")
   )
   if (manifest.target !== input.target.id) return yield* Effect.fail("Capture manifest belongs to another target.")
@@ -84,12 +84,15 @@ export const readManifestInput = Effect.fn("Map.readManifestInput")(function* (i
     return yield* Effect.fail("The capture artifacts must share a run directory inside the target raw folder.")
   yield* outsideGit(run)
   const harText = yield* readText(har.value)
-  const http = yield* S.decodeEffect(S.fromJsonString(CaptureInput.fields.har))(harText).pipe(
+  const http = yield* CaptureInput.HarFromJson.decodeEffect(harText).pipe(
     Effect.mapError(() => "Invalid HTTP archive.")
   )
   const rows = yield* readText(streams.value)
   const lines = Str.trimEnd(rows)
-  if (Str.isNonEmpty(lines) && !A.every(Str.split(lines, "\n"), (line) => O.isSome(decodeRow(line))))
+  if (
+    Str.isNonEmpty(lines) &&
+    !A.every(Str.split(lines, "\n"), (line) => O.isSome(StreamRowFromJson.decodeOption(line)))
+  )
     return yield* Effect.fail("Invalid stream JSONL in the recorded capture.")
   return CaptureInput.make({ har: http, streams: [rows], secrets: inventory.secrets })
 })

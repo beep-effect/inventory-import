@@ -28,6 +28,7 @@ import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import type * as Scope from "effect/Scope"
+import * as Struct from "effect/Struct"
 import type * as RpcClientError from "effect/rpc/RpcClientError"
 
 import type { CommandIdReused } from "@alchemy.run/domain/Command"
@@ -178,7 +179,7 @@ describe("ItemRows, each event handed twice to its handler", () => {
       const late = yield* handed([create], [input(replaced, 2)], [create])
       expect(HashMap.size(late.rows)).toBe(1)
       expect(HashMap.get(late.rows, bolt)).toEqual(
-        O.some(ItemRow.make({ ...rowAsFirst, fields: asSecond, version: "v2" }))
+        O.some(ItemRow.make(Struct.assign(rowAsFirst, { fields: asSecond, version: "v2" })))
       )
     })
   )
@@ -190,7 +191,7 @@ describe("ItemRows, each event handed twice to its handler", () => {
       const state = yield* handed([input(created, 1), replace], [input(created, 1), replace])
       expect(state.copies).toEqual([copyOfFirst])
       expect(HashMap.get(state.rows, bolt)).toEqual(
-        O.some(ItemRow.make({ ...rowAsFirst, fields: asSecond, version: "v2" }))
+        O.some(ItemRow.make(Struct.assign(rowAsFirst, { fields: asSecond, version: "v2" })))
       )
     })
   )
@@ -201,7 +202,7 @@ describe("ItemRows, each event handed twice to its handler", () => {
       const restore = input(restored, 3)
       const state = yield* handed([input(created, 1), input(replaced, 2), restore], [restore])
       expect(HashMap.get(state.rows, bolt)).toEqual(O.some(rowAsFirst))
-      expect(state.copies).toEqual([ReplacedCopy.make({ ...copyOfFirst, restored: true })])
+      expect(state.copies).toEqual([ReplacedCopy.make(Struct.assign(copyOfFirst, { restored: true }))])
     })
   )
 
@@ -220,7 +221,9 @@ describe("ItemRows, each event handed twice to its handler", () => {
 
 // A second item of the same organization, and the bolt's SKU in another organization.
 const nut = itemKeyOf({ organizationId: "org_prairie", sku: "NUT-0007" })
-const nutCreated = ItemCreated.Event.make({ ...created, row: 8, fields: '{"sku":"NUT-0007"}', version: "n1" })
+const nutCreated = ItemCreated.Event.make(
+  Struct.assign(created, { row: 8, fields: '{"sku":"NUT-0007"}', version: "n1" })
+)
 const nutRemoved = ItemRemoved.Event.make({ importId: first })
 const lakesideBolt = itemKeyOf({ organizationId: "org_lakeside", sku: "BLT-0042" })
 
@@ -237,7 +240,7 @@ describe("ItemRows, one organization's batch of several items", () => {
       ])
       expect(HashMap.get(state.rows, bolt)).toEqual(O.some(rowAsFirst))
       expect(HashMap.has(state.rows, nut)).toBe(false)
-      expect(state.copies).toEqual([ReplacedCopy.make({ ...copyOfFirst, restored: true })])
+      expect(state.copies).toEqual([ReplacedCopy.make(Struct.assign(copyOfFirst, { restored: true }))])
     })
   )
 
@@ -253,7 +256,7 @@ describe("ItemRows, one organization's batch of several items", () => {
       const overlapping = yield* handed(mixed, [inputOf(nutRemoved, nut, 2), input(restored, 3)], [...mixed])
       expect(HashMap.get(overlapping.rows, bolt)).toEqual(O.some(rowAsFirst))
       expect(HashMap.has(overlapping.rows, nut)).toBe(false)
-      expect(overlapping.copies).toEqual([ReplacedCopy.make({ ...copyOfFirst, restored: true })])
+      expect(overlapping.copies).toEqual([ReplacedCopy.make(Struct.assign(copyOfFirst, { restored: true }))])
     })
   )
 
@@ -290,7 +293,7 @@ describe("ItemRows, one organization's batch of several items", () => {
       const runtime = yield* Layer.build(RuntimeContext.phantom)
       const batch = A.makeBy(70, (index) => {
         const item = itemKeyOf({ organizationId: "org_prairie", sku: `BBB-${index + 1}` })
-        return inputOf(ItemCreated.Event.make({ ...created, row: index + 1 }), item, 1)
+        return inputOf(ItemCreated.Event.make(Struct.assign(created, { row: index + 1 })), item, 1)
       })
       yield* Context.get(built, ItemRows).handle(batch).pipe(Effect.provideContext(runtime))
       const calls = yield* Ref.get(writes)
@@ -305,7 +308,11 @@ describe("ItemRows, one organization's batch of several items", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const built = yield* Layer.build(itemRowsMemory)
       const store = Context.get(built, ItemRowStore)
-      const stray = inputOf(ItemCreated.Event.make({ ...created, organizationId: "org_lakeside" }), lakesideBolt, 1)
+      const stray = inputOf(
+        ItemCreated.Event.make(Struct.assign(created, { organizationId: "org_lakeside" })),
+        lakesideBolt,
+        1
+      )
       const exit = yield* Effect.exit(store.write(A.map([inputOf(nutCreated, nut, 1), stray], writeOf), "org_prairie"))
       expect(Exit.hasDies(exit)).toBe(true)
       const state = yield* Ref.get(Context.get(built, ItemRowsMemory).ref)
@@ -385,7 +392,7 @@ describe("ItemRows on the memory host, from the item's own commands", () => {
         })
       )
       expect(HashMap.get(afterReplace.rows, bolt)).toEqual(
-        O.some(ItemRow.make({ ...rowAsFirst, fields: asSecond, version: "v2" }))
+        O.some(ItemRow.make(Struct.assign(rowAsFirst, { fields: asSecond, version: "v2" })))
       )
       expect(afterReplace.copies).toEqual([copyOfFirst])
 

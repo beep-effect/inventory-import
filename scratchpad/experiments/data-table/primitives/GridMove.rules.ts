@@ -119,21 +119,23 @@ export const gridKeyOf = (event: {
           : O.none()
       : R.get(plainKeys, event.key)
 
+// The item at a place of a list that is never empty, the place held inside the list.
+const itemAt = <A>(input: { readonly items: A.NonEmptyReadonlyArray<A>; readonly at: number }): A =>
+  A.headNonEmpty(A.rotate(input.items, -Num.clamp(input.at, { minimum: 0, maximum: input.items.length - 1 })))
+
 const placeOf: {
   (line: number, column: number): (outline: GridOutline) => GridFocus
   (outline: GridOutline, line: number, column: number): GridFocus
-} = dual(3, (outline: GridOutline, line: number, column: number): GridFocus => {
-  const row = A.get(outline.lines, line)
-  const field = A.get(outline.columns, column)
-  return GridFocus.make({
+} = dual(3, (outline: GridOutline, line: number, column: number): GridFocus =>
+  GridFocus.make({
     cell: GridCell.make({
-      line: lineKey(O.isSome(row) ? row.value : A.headNonEmpty(outline.lines)),
-      column: O.isSome(field) ? field.value : A.headNonEmpty(outline.columns)
+      line: lineKey(itemAt({ items: outline.lines, at: line })),
+      column: itemAt({ items: outline.columns, at: column })
     }),
     line,
     column
   })
-})
+)
 
 /**
  * The cell that holds the tab stop in `outline`: the one that held it while its line and its column are drawn; when
@@ -152,14 +154,22 @@ export const settle: {
     onSome: (focus) => {
       const lastColumn = outline.columns.length - 1
       const priorColumn = A.findFirstIndex(outline.columns, (column) => column === focus.cell.column)
-      const column = O.isSome(priorColumn)
-        ? priorColumn.value
-        : Num.clamp(focus.column, { minimum: 0, maximum: lastColumn })
       const priorLine = A.findFirstIndex(outline.lines, (line) => lineKey(line) === focus.cell.line)
       const body = O.all([A.findFirstIndex(outline.lines, isBody), A.findLastIndex(outline.lines, isBody)])
-      if (O.isSome(priorLine)) return placeOf(outline, priorLine.value, column)
-      const line = O.isSome(body) ? Num.clamp(focus.line, { minimum: body.value[0], maximum: body.value[1] }) : 0
-      return placeOf(outline, line, column)
+      // The line now at its place: the body's, held inside the body; the heading's when no body line is left.
+      const lineNow = O.match(body, {
+        onNone: () => 0,
+        onSome: ([first, last]) => Num.clamp(focus.line, { minimum: first, maximum: last })
+      })
+      const inColumn = (column: number): GridFocus =>
+        O.match(priorLine, {
+          onNone: () => placeOf(outline, lineNow, column),
+          onSome: (line) => placeOf(outline, line, column)
+        })
+      return O.match(priorColumn, {
+        onNone: () => inColumn(Num.clamp(focus.column, { minimum: 0, maximum: lastColumn })),
+        onSome: inColumn
+      })
     }
   })
 )

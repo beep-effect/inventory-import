@@ -16,17 +16,17 @@ The [SPEC](SPEC.md) holds the capabilities and their acceptance checks. A step t
 | 4 | The hosted proof stage: bring the dedicated integration stage back through Alchemy with PostgreSQL, Resend and a Turnstile widget, a harness that records a receipt, and a teardown readback. | 3 | doing |
 | 5 | CAPTCHA with Turnstile on sign-in, sign-up and code requests; Have I Been Pwned on every password-setting route added by this goal. | 4 | doing |
 | 6 | Username, Two Factor, Multi Session and One-Time Token, with their screens. | 3, 12 for the operator's reset | doing |
-| 7 | Email OTP's remaining flows: address verification, password reset and invitation delivery. | 4 | todo |
+| 7 | Email OTP's remaining flows: address verification, password reset and invitation delivery. | 4 | doing |
 | 8 | Passkey, bound to each stage's exact host. | 4 | doing |
-| 9 | Google and Microsoft sign-in, then Google One Tap. | 4 | todo |
+| 9 | Google and Microsoft sign-in, then Google One Tap. | 4 | code in; hosted proof waits for provider credentials |
 | 10 | Phone Number. | Nothing | dropped [decision](../../decisions/2026-12-05-phone-number-is-out-of-the-better-auth-goal.md) |
 | 11 | Teams, Team Permissions and Dynamic Access Control on the one membership authority. | 3 | doing |
 | 12 | Admin: operators named in a stage setting, with marked impersonation of at most an hour. | 3 | doing |
 | 13 | SSO with OIDC and SAML, domain verification and provisioning, with the Prairie and Northline proof repeated. | 4, 9 | todo |
-| 14 | The remaining SCIM lifecycle: reactivation, deletion, group changes and a second directory. | 4 | todo |
+| 14 | The remaining SCIM lifecycle: reactivation, deletion, group changes and a second directory. | 4 | doing |
 | 15 | OAuth Provider, JWT and the read-only MCP client, with consent revoked and the member removed. | 4 | doing |
 | 16 | Device Authorization and CIMD. | 15 | todo |
-| 17 | API Key and Agent Auth. | 15 | todo |
+| 17 | API Key and Agent Auth. | 15 | doing |
 | 18 | Stripe in test mode. | 4 | todo |
 | 19 | Dub. | 4 | todo |
 | 20 | Move staging's authentication store to PostgreSQL through Alchemy as the cutover rehearsal, with stable identifiers read before and after. | 5–19 | todo |

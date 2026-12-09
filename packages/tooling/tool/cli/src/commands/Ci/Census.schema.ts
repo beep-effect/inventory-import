@@ -14,8 +14,10 @@
 
 import * as Duration from "effect/Duration"
 import * as S from "effect/Schema"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../internal/identity.ts"
 
@@ -182,7 +184,12 @@ export class RunsPage extends S.Opaque<RunsPage, { readonly brand: unique symbol
     ),
     workflow_runs: S.Array(WorkflowRun).pipe(S.annotateKey({ description: "The runs on this page" }))
   }).pipe($I.annotate("RunsPage", { description: "A page of the run listing" }))
-) {}
+) {
+  /** One page as a line of JSON, as `gh api --paginate --jq 'tojson'` prints it. */
+  static readonly FromJson = S.fromJsonString(RunsPage).pipe(
+    withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec) }))
+  )
+}
 
 export declare namespace RunsPage {
   /**
@@ -205,7 +212,12 @@ export class JobsPage extends S.Opaque<JobsPage, { readonly brand: unique symbol
   S.Struct({
     jobs: S.Array(WorkflowJob).pipe(S.annotateKey({ description: "The jobs on this page" }))
   }).pipe($I.annotate("JobsPage", { description: "A page of a run's jobs" }))
-) {}
+) {
+  /** One page as a line of JSON: as `gh api --paginate --jq 'tojson'` prints it, and as the census's cache keeps it. */
+  static readonly FromJson = S.fromJsonString(JobsPage).pipe(
+    withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec), encodeEffect: S.encodeEffect(codec) }))
+  )
+}
 
 export declare namespace JobsPage {
   /**
@@ -300,10 +312,15 @@ export declare namespace RunRead {
 
 const count = (description: string) => S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(S.annotateKey({ description }))
 
-/** A time a percentile gives: finite, which its JSON can hold. */
-const finiteTime = S.DurationFromMillis.check(
-  S.makeFilter((time: Duration.Duration) => Duration.isFinite(time), { expected: "a finite duration" })
-)
+// A time a percentile gives: finite, which its JSON can hold. A generated one is drawn as whole milliseconds, so it
+// is finite as made: left to the decoded `Duration`, half of the draws are infinite and the filter discards them.
+const finiteTime = S.DurationFromMillis.annotate({
+  toCodecArbitrary: () =>
+    S.link<Duration.Duration>()(
+      S.Int.check(S.isBetween({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER })),
+      SchemaTransformation.durationFromMillis
+    )
+}).check(S.makeFilter((time: Duration.Duration) => Duration.isFinite(time), { expected: "a finite duration" }))
 
 const percentileKey = (description: string) => finiteTime.pipe(S.annotateKey({ description }), S.OptionFromNullOr)
 
@@ -485,7 +502,14 @@ export class Census extends S.Opaque<Census, { readonly brand: unique symbol }>(
     answers: S.Array(AnswerTally).pipe(S.annotateKey({ description: "Each event's required names" })),
     jobs: S.Array(JobTally).pipe(S.annotateKey({ description: "Each event's jobs" }))
   }).pipe($I.annotate("Census", { description: "A census of CI runs" }))
-) {}
+) {
+  static readonly FromJson = S.fromJsonString(Census).pipe(
+    withStatics((codec) => ({
+      decodeEffect: S.decodeEffect(codec),
+      encodeEffect: S.encodeEffect(codec)
+    }))
+  )
+}
 
 export declare namespace Census {
   /**

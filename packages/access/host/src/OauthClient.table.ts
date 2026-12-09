@@ -9,6 +9,7 @@ import { index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core"
 import { date } from "@beep/d1/DrizzleColumn"
 
 import { user } from "./User.table.ts"
+import { oauthChecks } from "./internal/oauthChecks.ts"
 
 /**
  * Better Auth model `oauthClient`.
@@ -55,5 +56,5 @@ export const oauthClient = sqliteTable(
     referenceId: text("referenceId"),
     metadata: text("metadata")
   },
-  (t) => [index("oauthClient_userId_idx").on(t.userId)]
+  (t) => [...oauthChecks({ table: "oauthClient", columns: t }), index("oauthClient_userId_idx").on(t.userId)]
 )

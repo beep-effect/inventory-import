@@ -21,6 +21,7 @@ import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
+import * as Struct from "effect/Struct"
 
 import { SaveAnswer } from "../primitives/CellEdit.state.ts"
 import { conflictWords, logWords, refusedWords } from "../primitives/EditWords.data.ts"
@@ -104,7 +105,7 @@ const afterSave: {
       : dropRow(log, edit.row, LogNote.cases.EarlierDropped.make({ row: edit.row }))
   const wrote = HashMap.set(dropped.log.wrote, edit.row, saved)
   if (!wroteIt) return { log: withEdits(dropped.log, { wrote }), notes: dropped.notes }
-  const entry = SavedEdit.make({ ...edit, saved })
+  const entry = SavedEdit.make(Struct.assign(edit, { saved }))
   // The value it replaced is not one its column can hold: nothing is written back, so the edit is not undone.
   if (EditValue.guards.NotOwn(edit.before))
     return {
@@ -180,26 +181,29 @@ export const undoOf: {
       O.match(log.out.pipe(A.fromIterable, A.head), {
         onSome: (row) => Result.fail(UndoRefused.cases.StillSaving.make({ row })),
         onNone: () => {
-          const lastWrote = HashMap.get(log.wrote, entry.row)
-          const wrote = O.isSome(lastWrote) ? lastWrote.value : entry.saved
-          const changed = rows.pipe(
-            HashMap.get(entry.row),
-            O.match({
-              onNone: () => true,
-              onSome: (held) => held > wrote
-            })
-          )
-          return changed
-            ? Result.fail(UndoRefused.cases.ChangedSince.make({ row: entry.row }))
-            : Result.succeed(
-                CellEdit.make({
-                  row: entry.row,
-                  property: entry.property,
-                  before: entry.after,
-                  after: entry.before,
-                  revision: wrote
-                })
-              )
+          // The undo, against the revision this visit last wrote to the row.
+          const undoAt = (wrote: Revision): Result.Result<CellEdit, UndoRefused> => {
+            const changed = rows.pipe(
+              HashMap.get(entry.row),
+              O.match({
+                onNone: () => true,
+                onSome: (held) => held > wrote
+              })
+            )
+            return changed
+              ? Result.fail(UndoRefused.cases.ChangedSince.make({ row: entry.row }))
+              : Result.succeed(
+                  CellEdit.make({
+                    row: entry.row,
+                    property: entry.property,
+                    before: entry.after,
+                    after: entry.before,
+                    revision: wrote
+                  })
+                )
+          }
+          // A row this visit wrote since the entry's save is undone against that write; else against the save.
+          return log.wrote.pipe(HashMap.get(entry.row), O.match({ onNone: () => undoAt(entry.saved), onSome: undoAt }))
         }
       })
   })

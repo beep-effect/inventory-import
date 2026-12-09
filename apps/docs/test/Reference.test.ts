@@ -8,7 +8,7 @@ import { expect, it } from "@effect/vitest"
 import { assertDefined } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as S from "effect/Schema"
+import type * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { DocModel } from "@beep/doc-model/DocModel.schema"
@@ -30,7 +30,7 @@ const base = {
 it.effect(
   "publishes the root and the public subpath, with a twin and an agent index",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-    const model = yield* S.decodeEffect(DocModel)({
+    const model = yield* DocModel.decodeEffect({
       version: 1,
       generatedBy: "@beep/repo-cli",
       generatedAt: "2026-12-04T12:00:00.000Z",

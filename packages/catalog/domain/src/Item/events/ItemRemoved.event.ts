@@ -66,6 +66,6 @@ export const evolve: {
    * ```
    */
   (s: ItemState.State, e: Event): ItemState.State
-} = dual(2, (s: ItemState.State, _: Event): ItemState.State =>
+} = dual(2, (s: ItemState.State, _event: Event): ItemState.State =>
   ItemState.guards.Stored(s) ? ItemState.Removed.make({ status: "Removed", organizationId: s.organizationId }) : s
 )

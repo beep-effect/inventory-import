@@ -7,7 +7,6 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import * as Argument from "effect/cli/Argument"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
@@ -29,7 +28,7 @@ import { checkReplay } from "./CheckReplay.command.ts"
 import { checkRun } from "./CheckRunner.task.ts"
 import { checkSentence, checkSummary } from "./CheckSummary.task.ts"
 import type { RootRun } from "./CheckTier.schema.ts"
-import { CheckTier, proofsTasks, rootRunTasks } from "./CheckTier.schema.ts"
+import { CheckTier, RootRun as RootRunSchema, proofsTasks } from "./CheckTier.schema.ts"
 
 /**
  * Run a command as a tracked check, retaining its exit status even if its summary cannot be read.
@@ -90,7 +89,7 @@ export const checkRunCommand = Command.make(
       "The full tier (`bun run check:full`) is `check` plus Verify's search of the whole model (`verify`: two minutes when it runs), the property that holds the model against the review region (`fold`: a minute and a half), a sample of each model's mutants (`mutants:sample`, the catalog's and the usage model's, each the sample its `mutants/mutants.json` names: under a minute), the slow tests (`*.slow.test.ts`: workerd, D1, sign-in, and the stack test, which deploys the app's own stack on Alchemy's local providers and imports `items_clean.csv` over HTTP), the one test that calls a real service on the network (`*.live.test.ts`, the task `test:live`, never replayed), the reasoner on the vocabulary (`reason`, a task of `@inventory/ontology` that is never replayed: it needs Java 17 on the machine, and fetches the pinned ROBOT jar into the user's cache folder the first time) and the production build. The model's tasks are replayed by turbo until what they read changes. " +
       "The ci tier (`bun run beep check run --tier ci`) is what CI's check runs on one runner: `check:full` without the slow tests, the model's proofs, search, fold and mutants, and without the reasoner (`reason`: it needs Java and a jar no install brings, so CI runs it in the job `reason` of `ci.yml`). " +
       "CI's check is jobs that start at once (`rest`, the ci tier's package tasks without the catalog's screens, `bun run beep check packages`; `laws`, its root laws, `bun run beep check laws`; `web`, that package's check, lint and tests; `slow`, the slow tests and the data grid), and the job named \"Check, test and build\" waits for them. " +
-      "CI runs the model's four in four jobs of their own (`model` in `ci.yml`: the proofs, the search, the fold, and the sample of mutants, the tasks of `bun run beep check proofs`, turbo's results replayed from the shared cache that `main` and the workstation write (`goals/ci-speed`, step 9); the job named \"Proofs and search of the model\" waits for them), and every night with nothing replayed and every mutant (`.github/workflows/proofs-nightly.yml`; with them, 5,000 more walks over the whole model on a new seed each night (`explore`); `bun run beep check proofs --nightly` runs the same five tasks by hand with nothing replayed, with two differences: turbo starts the five at once on one machine, so the first mutants share it with the proofs, Verify's search, the fold and the walks, where the nightly runs the first three in one job and the walks and the mutants on runners of their own; and every mutant runs in one task, two at a time, with `row-open` given 50 minutes beside another mutant where the nightly runs it alone with 100: `docs/verify.md`)."
+      "CI runs the model's four in four jobs of their own (`model` in `ci.yml`: the proofs, the search, the fold, and the sample of mutants, the tasks of `bun run beep check proofs`, turbo's results replayed from the shared cache that merge groups and the workstation write (`goals/ci-speed`, step 9); the job named \"Proofs and search of the model\" waits for them), and every night with nothing replayed and every mutant (`.github/workflows/proofs-nightly.yml`; with them, 5,000 more walks over the whole model on a new seed each night (`explore`); `bun run beep check proofs --nightly` runs the same five tasks by hand with nothing replayed, with two differences: turbo starts the five at once on one machine, so the first mutants share it with the proofs, Verify's search, the fold and the walks, where the nightly runs the first three in one job and the walks and the mutants on runners of their own; and every mutant runs in one task, two at a time, with `row-open` given 50 minutes beside another mutant where the nightly runs it alone with 100: `docs/verify.md`)."
   ),
   examples([
     { words: "--tier loop", does: "The check before every push: what bun run check runs" },
@@ -162,7 +161,7 @@ export const checkProfileCommand = Command.make(
     base: Argument.String("base").pipe(Argument.withDescription("The commit the change is counted from"))
   },
   ({ job, base }) =>
-    S.decodeUnknownEffect(ProfileJob)(job).pipe(
+    ProfileJob.decodeUnknownEffect(job).pipe(
       Effect.mapError(() =>
         RepoError.make({
           path: job,
@@ -321,7 +320,7 @@ const rootRunArgs = {
 const rootRunOf =
   (run: RootRun) =>
   ({ args }: { readonly args: ReadonlyArray<string> }) =>
-    checkRun(["turbo", "run", ...rootRunTasks(run), ...args]).pipe(
+    checkRun(["turbo", "run", ...RootRunSchema.rootRunTasks(run), ...args]).pipe(
       recordedAs(startOf({ subject: RunSubject.cases.Root.make({ run }), args }))
     )
 
@@ -335,7 +334,7 @@ export const checkTestsCommand = Command.make("tests", rootRunArgs, rootRunOf("t
     "Every test through the check's runner, bounded by the host's budget: fast, the proofs, the search, slow and live"
   ),
   Command.withDescription(
-    "Every test through turbo and the check's runner (`bun run test`): each package's fast tests, the models' proofs (`prove`), Verify's search (`verify`), the slow tests (`test:slow`) and the live test (`test:live`), as the root's line ran them. The runner gives turbo the host's widths (`--concurrency`, and `VITEST_MAX_WORKERS` for each task) and counts the run among the host's check runs. With the runner's `--continue`, a failing task no longer stops the rest: every task runs, and the failures are named at the end with their logs. A `TURBO_TOKEN` that is an `op://` reference is read through 1Password first, as for every runner command, and the run stops if that read fails. The fold and the mutants are `check proofs`."
+    "Every test through turbo and the check's runner (`bun run test`): each package's fast tests, the models' proofs (`prove`), Verify's search (`verify`), the slow tests (`test:slow`) and the live test (`test:live`), as the root's line ran them. The runner gives turbo the host's widths (`--concurrency`, and `VITEST_MAX_WORKERS` for each task) and counts the run among the host's check runs. With the runner's `--continue`, a failing task no longer stops the rest: every task runs, and the failures are named at the end with their logs. The run's cache is the machine's (`bun run beep cache status` says what it does and why), and a cache token that cannot be read gives a run on the local cache, never a failure. The fold and the mutants are `check proofs`."
   ),
   examples([
     { does: "Every test, bounded by the host's budget" },
@@ -353,7 +352,7 @@ export const checkLintCommand = Command.make("lint", rootRunArgs, rootRunOf("lin
     "Every package's lint and the module-cycles law through the check's runner, bounded by the host's budget"
   ),
   Command.withDescription(
-    "Every package's lint (oxlint) and the module-cycles law through turbo and the check's runner (`bun run lint`), as the root's line ran them. The runner gives turbo the host's widths and counts the run among the host's check runs. With the runner's `--continue`, a failing task no longer stops the rest: every task runs, and the failures are named at the end with their logs. A `TURBO_TOKEN` that is an `op://` reference is read through 1Password first, as for every runner command, and the run stops if that read fails."
+    "Every package's lint (oxlint) and the module-cycles law through turbo and the check's runner (`bun run lint`), as the root's line ran them. The runner gives turbo the host's widths and counts the run among the host's check runs. With the runner's `--continue`, a failing task no longer stops the rest: every task runs, and the failures are named at the end with their logs. The run's cache is the machine's (`bun run beep cache status` says what it does and why), and a cache token that cannot be read gives a run on the local cache, never a failure."
   ),
   example({ does: "Every package's lint and the cycles law, bounded by the host's budget" })
 )
@@ -368,7 +367,7 @@ export const checkBuildCommand = Command.make("build", rootRunArgs, rootRunOf("b
     "The production build of every package through the check's runner, bounded by the host's budget"
   ),
   Command.withDescription(
-    "The production build (`build` in every package) through turbo and the check's runner (`bun run build`), as the root's line ran it. The runner gives turbo the host's widths and counts the run among the host's check runs. With the runner's `--continue`, a failing build no longer stops the rest: every task runs, and the failures are named at the end with their logs. A `TURBO_TOKEN` that is an `op://` reference is read through 1Password first, as for every runner command, and the run stops if that read fails."
+    "The production build (`build` in every package) through turbo and the check's runner (`bun run build`), as the root's line ran it. The runner gives turbo the host's widths and counts the run among the host's check runs. With the runner's `--continue`, a failing build no longer stops the rest: every task runs, and the failures are named at the end with their logs. The run's cache is the machine's (`bun run beep cache status` says what it does and why), and a cache token that cannot be read gives a run on the local cache, never a failure."
   ),
   example({ does: "The production build, bounded by the host's budget" })
 )

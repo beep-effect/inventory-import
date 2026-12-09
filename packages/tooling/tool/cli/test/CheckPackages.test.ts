@@ -22,12 +22,12 @@ import { Manifest } from "../src/Repo.schema.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { lawPackage, lawPackageDir, taskNameOf } from "../src/Turbo.schema.ts"
 import { longestLaws, rootLaws } from "../src/commands/Check/CheckLaws.command.ts"
-import { tierTasks } from "../src/commands/Check/CheckTier.schema.ts"
+import { CheckTier } from "../src/commands/Check/CheckTier.schema.ts"
 
 describe("tierTasks", () => {
   it("gives CI's tier its four package tasks, and no root law", () => {
-    expect(tierTasks("ci")).toEqual(["check", "lint", "test", "build"])
-    expect(A.some(tierTasks("full"), Str.startsWith("//#"))).toBe(false)
+    expect(CheckTier.tierTasks("ci")).toEqual(["check", "lint", "test", "build"])
+    expect(A.some(CheckTier.tierTasks("full"), Str.startsWith("//#"))).toBe(false)
   })
 })
 

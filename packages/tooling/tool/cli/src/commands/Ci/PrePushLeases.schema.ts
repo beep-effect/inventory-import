@@ -24,6 +24,7 @@ import * as SchemaIssue from "effect/SchemaIssue"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../internal/identity.ts"
 import type { ProcStat } from "../Check/ProcessTable.schema.ts"
@@ -122,7 +123,11 @@ export const PrePushLeaseName = S.String.pipe(
     ),
     encode: SchemaGetter.transform(leaseNameOf)
   }),
-  $I.annotate("PrePushLeaseName", { description: "A lease written as a folder's or a ref's last name." })
+  $I.annotate("PrePushLeaseName", { description: "A lease written as a folder's or a ref's last name." }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema),
+    encodeOption: S.encodeOption(schema)
+  }))
 )
 
 export type PrePushLeaseName = typeof PrePushLeaseName.Type
@@ -145,7 +150,15 @@ export const LeaseState = ProcessState.pipe(
   $I.annotate("LeaseState", {
     description:
       "Whether a lease's owner still runs: Live, Dead (proved gone), or Unknown (not proved either way, so kept)."
-  })
+  }),
+  withStatics((schema) => ({
+    /** The word `ci leftovers` puts before a lease, by its owner's state. */
+    stateWord: schema.match({
+      Live: () => "LIVE ",
+      Dead: () => "DEAD ",
+      Unknown: () => "DOUBT"
+    })
+  }))
 )
 
 export type LeaseState = typeof LeaseState.Type
@@ -315,7 +328,15 @@ export const LegacyKind = LiteralKit(["Clone", "Base", "Baseline"]).pipe(
   $I.annotate("LegacyKind", {
     description:
       "Which folder of the hook before leases: a checkout (beep-pre-push-*), a base (beep-base-*) or a baseline (beep-baseline-*)."
-  })
+  }),
+  withStatics((schema) => ({
+    /** The word for an old folder's kind. */
+    kindWord: schema.match({
+      Clone: () => "clone",
+      Base: () => "base",
+      Baseline: () => "baseline"
+    })
+  }))
 )
 
 export type LegacyKind = typeof LegacyKind.Type
@@ -788,20 +809,6 @@ const sizeText = (kib: O.Option<number>): string =>
       each >= 1024 * 1024 ? `${(each / (1024 * 1024)).toFixed(1)} GiB` : `${(each / 1024).toFixed(1)} MiB`
   })
 
-/** The word `ci leftovers` puts before a lease, by its owner's state. */
-const stateWord: (state: LeaseState) => string = LeaseState.match({
-  Live: () => "LIVE ",
-  Dead: () => "DEAD ",
-  Unknown: () => "DOUBT"
-})
-
-/** The word for an old folder's kind. */
-const kindWord: (kind: LegacyKind) => string = LegacyKind.match({
-  Clone: () => "clone",
-  Base: () => "base",
-  Baseline: () => "baseline"
-})
-
 /**
  * What `ci leftovers` prints: one line per leftover, then a sentence of counts.
  *
@@ -831,7 +838,7 @@ export const leftoverLines = (input: {
       onSome: (name) =>
         O.match(each.verdict, {
           onNone: () => `its .beep-lease names ${name}, no lease of this folder's name, left alone`,
-          onSome: (verdict) => `${Str.trim(stateWord(verdict.state))} lease ${name}: ${verdict.reason}`
+          onSome: (verdict) => `${Str.trim(LeaseState.stateWord(verdict.state))} lease ${name}: ${verdict.reason}`
         })
     })
   const legacyBlind = O.orElse(found.blind, () => found.legacyBlind)
@@ -841,7 +848,7 @@ export const leftoverLines = (input: {
     ...A.map(
       found.leases,
       (each) =>
-        `${stateWord(each.verdict.state)}  lease ${each.name}  ${each.verdict.reason}  ${O.getOrElse(each.folder, () => "no folder")}  ${O.getOrElse(each.ref, () => "no ref")}`
+        `${LeaseState.stateWord(each.verdict.state)}  lease ${each.name}  ${each.verdict.reason}  ${O.getOrElse(each.folder, () => "no folder")}  ${O.getOrElse(each.ref, () => "no ref")}`
     ),
     ...A.map(found.strays, (each) => `STRAY  ${each.place}  ${each.reason}, left alone`),
     ...A.map(
@@ -852,7 +859,7 @@ export const leftoverLines = (input: {
     ...A.map(
       found.legacy,
       (each) =>
-        `LEGACY ${kindWord(each.kind)} ${each.folder}  ${sizeText(each.kib)}  changed ${agoText({ at: each.modified, now })}  ours=${yesNo(each.ours)} in-use=${each.inUse ? "yes" : O.isSome(legacyBlind) ? "unknown" : "no"}`
+        `LEGACY ${LegacyKind.kindWord(each.kind)} ${each.folder}  ${sizeText(each.kib)}  changed ${agoText({ at: each.modified, now })}  ours=${yesNo(each.ours)} in-use=${each.inUse ? "yes" : O.isSome(legacyBlind) ? "unknown" : "no"}`
     ),
     ...A.map(
       found.legacyRefs,

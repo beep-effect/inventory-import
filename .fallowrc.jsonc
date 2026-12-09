@@ -39,6 +39,9 @@
     // Independent experiments run through Vite, HtmlServer and Vitest, outside the production workspace graph.
     "scratchpad/{vite,vitest}.config.ts",
     "scratchpad/experiments/*/{web.main,entry.server,vite.config}.{ts,tsx}",
+    // The ontology experiment ports a library whose every module is a subpath of its public surface (its core, Facts,
+    // Mention and each store and catalog adapter); nothing in the repository imports it yet.
+    "scratchpad/experiments/ontology/*.ts",
     "scratchpad/experiments/*/test/**/*.test.{ts,tsx}"
   ],
   // A package's type tests (`test/**/*.types.ts`, at any depth of packages/) are read by the type-check, not imported;
@@ -53,6 +56,14 @@
   // @shadcn/lint is an oxlint plugin, loaded by name from .oxlintrc.shadcn.jsonc; fallow-similar-code is the companion
   // fallow itself loads for `fallow similar-code` (decision 6).
   "ignoreDependencies": ["@shadcn/lint", "fallow-similar-code"],
+  // The scratchpad is no bun workspace: its experiments import the repository's own packages from the root's install.
+  // Fallow reads it as a workspace of its own and accepts those packages there alone, since a root `workspace:*` entry
+  // would put that package's source into every turbo task's hash. The libraries an experiment imports stay declared
+  // in the root's package.json, and a package that forgets a dependency is still named.
+  "workspaces": {
+    "patterns": ["scratchpad"],
+    "settings": { "scratchpad": { "ignoreDependencies": ["@beep/*", "@inventory/*"] } }
+  },
   // Installed on the machine, not from npm: mkcert is a Go program `dev:https` runs only to make a missing certificate,
   // and portless is a global install whose proxy is a service of the machine, shared by every project.
   "ignoreBinaries": ["mkcert", "portless"],

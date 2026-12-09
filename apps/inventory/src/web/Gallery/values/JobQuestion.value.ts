@@ -6,6 +6,8 @@
 
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
+
 import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
 
 import { $I } from "../../../internal/identity.ts"
@@ -25,7 +27,12 @@ export const JobQuestion = ReviewRow.mapFields((fields) => ({
     S.Struct({ job: S.String.annotateKey({ description: "Parent job whose lines are left out together" }) }),
     [S.Record(S.String, S.String)]
   ).annotateKey({ description: "Reviewed cells with the parent job required; other columns remain open" })
-})).pipe($I.annotate("JobQuestion", { description: "A review question belonging to one parent job" }))
+})).pipe(
+  $I.annotate("JobQuestion", { description: "A review question belonging to one parent job" }),
+  withStatics((schema) => ({
+    Decoded: S.toType(schema).pipe(withStatics((decoded) => ({ decodeUnknownOption: S.decodeUnknownOption(decoded) })))
+  }))
+)
 
 export type JobQuestion = typeof JobQuestion.Type
 

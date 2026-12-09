@@ -18,7 +18,6 @@ import type * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
@@ -39,6 +38,7 @@ import { CurrentRecording, recordedWhenGiven } from "../Check/CheckRecorder.serv
 import { CheckRunFailed } from "../Check/CheckSummary.schema.ts"
 import { Width, hostVariables } from "../Check/HostBudget.schema.ts"
 import type { HostBudget } from "../Check/HostBudget.service.ts"
+import { keptRowsRefusal } from "../Pr/PushHook.rules.ts"
 import { pushReplayLine, stepReplayLine, totalCounts } from "./PrePushCache.schema.ts"
 import type { HeldLease } from "./PrePushLeases.schema.ts"
 import { checkoutOf, sweepLines } from "./PrePushLeases.schema.ts"
@@ -291,7 +291,7 @@ const newCounts = Effect.fnUntraced(function* (input: {
     appeared,
     (name) =>
       fs.readFileString(`${folder}/${name}`).pipe(
-        Effect.map((text) => O.map(S.decodeOption(S.fromJsonString(TurboRunCounts))(text), (run) => run.execution)),
+        Effect.map((text) => O.map(TurboRunCounts.FromJson.decodeOption(text), (run) => run.execution)),
         Effect.orElseSucceed(() => O.none<TurboCounts>())
       ),
     { concurrency: 1 }
@@ -689,6 +689,8 @@ const checkHead = Effect.fn("PrePush.head")(function* ({
 
 /**
  * Runs the prospective merge checks for the exact commits in Git's stdin. One fetch pins main for the whole push.
+ * A push of a kept ref (`main`, a `release/*` branch or a tag, sent or deleted) is refused first, whatever harness
+ * ran it, unless `BEEP_KEPT_PUSH=1` says the repository owner runs it.
  *
  * @category programs
  */
@@ -701,6 +703,10 @@ export const prePush = Effect.fn("PrePush.hook")(function* ({
 }): Effect.fn.Return<void, PrePushError, PrePushServices> {
   const repo = yield* Repo
   const rows = yield* pushRows(input)
+  const keptAllowed = yield* Config.option(Config.String("BEEP_KEPT_PUSH"))
+  const kept = keptRowsRefusal(rows)
+  if (O.isSome(kept) && !O.contains(keptAllowed, "1"))
+    return yield* RepoError.make({ path: "pre-push", message: kept.value })
   const heads = A.filter(rows, ({ head, destination }) => !zero.test(head) && isFeatureBranch(destination))
   const draft = yield* draftRequest
   if (O.isSome(draft) && (heads.length !== 1 || heads[0]?.destination !== draft.value.destination))

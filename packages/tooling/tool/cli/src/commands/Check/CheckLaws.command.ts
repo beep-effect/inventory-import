@@ -17,11 +17,12 @@ import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { decodeJsonc } from "../../Text.schema.ts"
 import { isDocLedgerTask, lawPackage, lawPackageDir, lawsOf, rootTaskOf } from "../../Turbo.schema.ts"
+import type { TurboCache } from "../Cache/TurboCache.service.ts"
 import { TurboFile } from "../ConfigSync/ConfigSync.task.ts"
 import { checkRun, checkRunIn, memoryGate } from "./CheckRunner.task.ts"
 import type { CheckRunFailed } from "./CheckSummary.schema.ts"
 import type { CheckTier } from "./CheckTier.schema.ts"
-import { tierTasks } from "./CheckTier.schema.ts"
+import { CheckTier as CheckTierSchema } from "./CheckTier.schema.ts"
 import { HostBudget } from "./HostBudget.service.ts"
 import { LedgerLaw, ledgerLawTask } from "./LedgerLaws.schema.ts"
 
@@ -102,7 +103,7 @@ export const checkLaws = Effect.fn("Check.laws")(function* ({
 }): Effect.fn.Return<
   void,
   RepoError | CheckRunFailed | PlatformError.PlatformError,
-  Repo | HostBudget | ChildProcessSpawner.ChildProcessSpawner | Scope.Scope
+  Repo | HostBudget | TurboCache | ChildProcessSpawner.ChildProcessSpawner | Scope.Scope
 > {
   const all = yield* lawTasks()
   const laws = shard === "all" ? all : A.filter(all, (law) => isDocLedgerTask(law) === (shard === "documentation"))
@@ -134,8 +135,8 @@ export const checkTier = Effect.fn("Check.tier")(function* (input: {
 }): Effect.fn.Return<
   void,
   RepoError | CheckRunFailed | PlatformError.PlatformError,
-  Repo | HostBudget | ChildProcessSpawner.ChildProcessSpawner | Scope.Scope
+  Repo | HostBudget | TurboCache | ChildProcessSpawner.ChildProcessSpawner | Scope.Scope
 > {
   const laws = yield* lawTasks()
-  yield* checkRun(["turbo", "run", ...tierTasks(input.tier), ...laws, ...input.args])
+  yield* checkRun(["turbo", "run", ...CheckTierSchema.tierTasks(input.tier), ...laws, ...input.args])
 })

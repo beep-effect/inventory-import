@@ -8,6 +8,7 @@ import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as S from "effect/Schema"
@@ -16,9 +17,12 @@ import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import type { BrowserContext } from "playwright-core"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { serveCleanup } from "./CleanupControl.task.ts"
+import type { DriverEndpoint } from "./DriverEndpoint.schema.ts"
 import { cleanupHttpRecords } from "./HttpCleanup.task.ts"
-import { launchSettings, openOwnedBrowser } from "./OwnedBrowser.task.ts"
+import { driverEndpoint, launchSettings, openOwnedBrowser } from "./OwnedBrowser.task.ts"
 import { makeRawFolder } from "./RawFolder.task.ts"
 import type { RecordJournalError, RecordJournalShape } from "./RecordJournal.service.ts"
 import { RecordJournal } from "./RecordJournal.service.ts"
@@ -27,13 +31,13 @@ import type { SessionPace } from "./SessionPace.task.ts"
 import { makeSessionPace } from "./SessionPace.task.ts"
 import type { Target } from "./Target.schema.ts"
 
-const sessionCheck = S.fromJsonString(
+const SessionCheckFromJson = S.fromJsonString(
   S.Struct({
     checkedAt: S.String,
     signedIn: S.Boolean,
     landingSurface: S.NonEmptyString
   })
-)
+).pipe(withStatics((codec) => ({ encodeEffect: S.encodeEffect(codec) })))
 
 interface BrowserSession {
   readonly context: BrowserContext
@@ -47,6 +51,8 @@ interface JournaledSession extends BrowserSession {
 interface RecordingSession extends JournaledSession {
   /** The run's raw directory, which already holds the session check receipt. */
   readonly directory: string
+  /** Where a driver attaches to the recording browser, when the caller asked for it. */
+  readonly driverEndpoint: O.Option<DriverEndpoint>
 }
 
 interface Landing {
@@ -70,6 +76,8 @@ export const withVerifiedSession = Effect.fn("Map.withVerifiedSession")(function
   readonly targetDirectory: string
   readonly headless: boolean
   readonly signInOnScreen?: boolean
+  /** Open a loopback debugging port on the recording launch only; the sign-in launch never has one. */
+  readonly driverEndpoint?: boolean
   readonly onDirectory?: (directory: string) => void
   readonly installGuard: (session: JournaledSession) => Effect.Effect<void, E, R>
   readonly signIn: (session: BrowserSession) => Effect.Effect<void, E, R>
@@ -88,42 +96,52 @@ export const withVerifiedSession = Effect.fn("Map.withVerifiedSession")(function
   input.onDirectory?.(directory)
   const pace = yield* makeSessionPace(input.target)
   const lease = yield* sessionLock({ lock: input.target.folders.lock, targetDirectory: input.targetDirectory })
-  const open = (onScreen: boolean) =>
-    Effect.gen(function* () {
-      const context = yield* openOwnedBrowser({
-        raw: directory,
-        targetDirectory: input.targetDirectory,
-        lease,
-        lock: input.target.folders.lock,
-        offline: true,
-        headless: input.headless,
-        onScreen
-      })
-      const journal =
-        input.target.folders.records === undefined || input.target.prefix === undefined
-          ? undefined
-          : yield* Layer.build(RecordJournal.layer(input.target)).pipe(
-              Effect.flatMap((services) => RecordJournal.pipe(Effect.provideContext(services))),
-              Effect.scoped
-            )
-      yield* input.installGuard({ context, pace, journal })
-      yield* Effect.tryPromise({
-        try: () => context.setOffline(false),
-        catch: () => "Could not enable the guarded browser."
-      })
-      return { context, journal }
+  const open = Effect.fnUntraced(function* ({
+    recording,
+    onScreen
+  }: {
+    readonly recording: boolean
+    readonly onScreen: boolean
+  }): Effect.fn.Return<
+    JournaledSession,
+    E | string | ReadonlyArray<string> | PlatformError.PlatformError | RecordJournalError,
+    FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner | Scope.Scope | R
+  > {
+    const context = yield* openOwnedBrowser({
+      driverEndpoint: recording && input.driverEndpoint === true,
+      raw: directory,
+      targetDirectory: input.targetDirectory,
+      lease,
+      lock: input.target.folders.lock,
+      offline: true,
+      headless: input.headless,
+      onScreen
     })
+    const journal =
+      input.target.folders.records === undefined || input.target.prefix === undefined
+        ? undefined
+        : yield* Layer.build(RecordJournal.layer(input.target)).pipe(
+            Effect.flatMap((services) => RecordJournal.pipe(Effect.provideContext(services))),
+            Effect.scoped
+          )
+    yield* input.installGuard({ context, pace, journal })
+    yield* Effect.tryPromise({
+      try: () => context.setOffline(false),
+      catch: () => "Could not enable the guarded browser."
+    })
+    return { context, pace, journal }
+  })
   // Only the sign-in browser may open on the person's own screen, and only when they asked for it.
-  yield* open(input.signInOnScreen ?? false).pipe(
+  yield* open({ recording: false, onScreen: input.signInOnScreen ?? false }).pipe(
     Effect.flatMap(({ context }) => input.signIn({ context, pace })),
     Effect.scoped
   )
   return yield* Effect.scoped(
     Effect.gen(function* () {
-      const { context, journal } = yield* open(false)
+      const { context, journal } = yield* open({ recording: true, onScreen: false })
       const landing = yield* input.inspect({ context, pace })
       const now = yield* DateTime.now
-      const encoded = yield* S.encodeEffect(sessionCheck)({
+      const encoded = yield* SessionCheckFromJson.encodeEffect({
         checkedAt: DateTime.formatIso(now),
         signedIn: landing.signedIn,
         landingSurface: landing.landingSurface
@@ -141,7 +159,9 @@ export const withVerifiedSession = Effect.fn("Map.withVerifiedSession")(function
           )
         })
       }
-      const result = yield* input.record({ context, directory, pace, journal })
+      const endpoint =
+        input.driverEndpoint === true ? yield* driverEndpoint(directory).pipe(Effect.asSome) : O.none<DriverEndpoint>()
+      const result = yield* input.record({ context, directory, pace, journal, driverEndpoint: endpoint })
       return { receipt, result }
     })
   )

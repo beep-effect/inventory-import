@@ -7,7 +7,6 @@
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { KnownText, UnknownSetting } from "@beep/agent-record-model/Common"
@@ -25,7 +24,6 @@ import { countInvalidJsonLines, decodeEvidenceText, isInvalidJson } from "./Witn
 export const grokParserVersion = ParserVersion.make("grok@1")
 
 const unknown = UnknownSetting.make({})
-const readSummary = S.decodeUnknownOption(GrokSummary)
 
 const supportingJsonProblem = ({ file, text }: { readonly file: string; readonly text: string }): O.Option<string> => {
   if (Str.endsWith(".jsonl")(file)) {
@@ -68,7 +66,7 @@ export const parseGrok = (parts: A.NonEmptyReadonlyArray<TranscriptPart>): Dated
         summary: O.none()
       }
     if (file === summaryFile) {
-      const metadata = O.filter(readSummary(text.value), (summary) => summary.info.id === id)
+      const metadata = O.filter(GrokSummary.decodeUnknownOption(text.value), (summary) => summary.info.id === id)
       return O.isSome(metadata)
         ? { failure: O.none(), summary: O.some({ metadata: metadata.value, part }) }
         : { failure: O.some(unread(part)("invalid Grok session summary")), summary: O.none() }

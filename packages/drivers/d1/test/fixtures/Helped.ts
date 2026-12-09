@@ -18,6 +18,7 @@ import { D1Instant } from "@beep/d1/D1Instant"
 import { checkName, derivedCheck } from "@beep/d1/DrizzleCheck"
 import { date } from "@beep/d1/DrizzleColumn"
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../src/internal/identity.ts"
 
@@ -37,7 +38,10 @@ export declare namespace Unit {
 
 /** A count from 0 to 1000. */
 export const Count = S.Int.check(S.isBetween({ minimum: 0, maximum: 1000 })).pipe(
-  $I.annotate("HelpedCount", { description: "A count from 0 to 1000" })
+  $I.annotate("HelpedCount", { description: "A count from 0 to 1000" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
 )
 
 /** The decoded value of `Count`. */
@@ -63,7 +67,10 @@ export declare namespace Position {
 
 /** A ratio above one half and up to two and a half. */
 export const Ratio = S.Finite.check(S.isGreaterThan(0.5), S.isLessThanOrEqualTo(2.5)).pipe(
-  $I.annotate("HelpedRatio", { description: "A ratio above 0.5, at most 2.5" })
+  $I.annotate("HelpedRatio", { description: "A ratio above 0.5, at most 2.5" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
 )
 
 /** The decoded value of `Ratio`. */
@@ -76,7 +83,10 @@ export declare namespace Ratio {
 
 /** A label of two to five code units. */
 export const Label = S.String.check(S.isBetweenLength(2, 5)).pipe(
-  $I.annotate("HelpedLabel", { description: "A label of 2 to 5 UTF-16 code units" })
+  $I.annotate("HelpedLabel", { description: "A label of 2 to 5 UTF-16 code units" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
 )
 
 /** The decoded value of `Label`. */
@@ -114,7 +124,10 @@ export declare namespace Flag {
 
 /** A whole number from -1000 to 1000, for a REAL column: stored as a real, still whole. */
 export const Whole = S.Int.check(S.isBetween({ minimum: -1000, maximum: 1000 })).pipe(
-  $I.annotate("HelpedWhole", { description: "A whole number from -1000 to 1000" })
+  $I.annotate("HelpedWhole", { description: "A whole number from -1000 to 1000" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
 )
 
 /** The decoded value of `Whole`. */
@@ -157,7 +170,10 @@ export declare namespace Huge {
 
 /** A number from 2^62: an end JavaScript writes with its last digits rounded. */
 export const Far = S.Finite.check(S.isGreaterThanOrEqualTo(4611686018427387904)).pipe(
-  $I.annotate("HelpedFar", { description: "A number of at least 2^62" })
+  $I.annotate("HelpedFar", { description: "A number of at least 2^62" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
 )
 
 /** The decoded value of `Far`. */

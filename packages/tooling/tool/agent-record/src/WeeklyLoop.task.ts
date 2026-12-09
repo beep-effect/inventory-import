@@ -18,6 +18,7 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { ObjectKey } from "@beep/agent-record-model/Evidence"
 import { ReplayCandidate, candidateKey } from "@beep/agent-record-model/ReplayCandidate"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { TransferStopped } from "./AgentRecordTool.errors.ts"
 import type { witnessedLoopCases } from "./LoopProposal.task.ts"
@@ -32,7 +33,13 @@ class WeeklyCase extends S.Opaque<WeeklyCase, { readonly brand: unique symbol }>
   }).pipe($I.annotate("WeeklyCase", { description: "One replay case for the private weekly session" }))
 ) {}
 
-const CandidateFile = WeeklyCase.pipe(S.Array, S.fromJsonString)
+const CandidateFile = WeeklyCase.pipe(
+  S.Array,
+  S.fromJsonString,
+  withStatics((schema) => ({
+    encodeEffect: S.encodeEffect(schema)
+  }))
+)
 
 const authorProposal = Effect.fn("loop.authorProposal")(function* (input: {
   readonly checkout: string
@@ -55,25 +62,28 @@ and cases (an array of objects with key and pattern). A key is the replay candid
 Use the same pattern string across cases that show the same failure. Leave unassessed cases out.
 Write the assessment only when the change is ready. The outer runner owns Git operations and publication.
 Do not fetch external information, use credentials, stage or commit changes, push, open pull requests, or activate enrollment.`
+  // decision: 2026-12-05-the-loop-runs-claude-opus
+  // Claude Code on the subscription: file tools only, so the session has no shell, no web and no MCP server.
   const command = ChildProcess.make(
-    "codex",
+    "claude",
     [
-      "exec",
-      "--ephemeral",
-      "--ignore-user-config",
+      "--print",
       "--model",
-      "gpt-6.2-sol",
-      "-c",
-      'model_reasoning_effort="medium"',
-      "-c",
-      'approval_policy="never"',
-      "-c",
-      "sandbox_workspace_write.network_access=false",
-      "--sandbox",
-      "workspace-write",
+      "claude-opus-5-5",
+      "--settings",
+      '{"effortLevel":"medium"}',
+      "--no-session-persistence",
+      "--setting-sources",
+      "project",
+      "--strict-mcp-config",
+      "--mcp-config",
+      '{"mcpServers":{}}',
+      "--permission-mode",
+      "acceptEdits",
+      "--tools",
+      "Read,Glob,Grep,Edit,Write",
       "--add-dir",
-      input.directory,
-      "-"
+      input.directory
     ],
     {
       cwd: input.checkout,
@@ -82,6 +92,9 @@ Do not fetch external information, use credentials, stage or commit changes, pus
       stderr: "ignore",
       extendEnv: true,
       env: {
+        ANTHROPIC_API_KEY: undefined,
+        ANTHROPIC_AUTH_TOKEN: undefined,
+        ANTHROPIC_BASE_URL: undefined,
         AGENT_LOOP: undefined,
         AGENT_RECORD_REBUILD: undefined,
         AGENT_RECORD_ADMIN: undefined,
@@ -126,7 +139,7 @@ export const prepareWeeklyProposal = Effect.fn("loop.prepareWeeklyProposal")(fun
       "main",
       "--no-tags",
       "--",
-      "git@github.com:beep-effect/inventory-import.git",
+      "https://github.com/beep-effect/inventory-import.git",
       checkout
     ]
   })
@@ -134,7 +147,7 @@ export const prepareWeeklyProposal = Effect.fn("loop.prepareWeeklyProposal")(fun
   const evidenceFile = path.join(directory, "candidates.json")
   const assessmentFile = path.join(directory, "assessment.json")
   const records = A.map(cases, (row) => WeeklyCase.make({ ...row, key: candidateKey(row.candidate) }))
-  const encoded = yield* S.encodeEffect(CandidateFile)(records).pipe(
+  const encoded = yield* CandidateFile.encodeEffect(records).pipe(
     Effect.mapError(() => TransferStopped.make({ reason: "The private replay evidence could not be encoded." }))
   )
   yield* fs.writeFileString(evidenceFile, encoded, { mode: 0o600 })

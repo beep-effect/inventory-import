@@ -24,6 +24,7 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SchemaIssue from "effect/SchemaIssue"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as TestConsole from "effect/testing/TestConsole"
 import * as TestSchema from "effect/testing/TestSchema"
 
@@ -282,9 +283,9 @@ const swapped: {
   const [first, second] = pair.value
   return A.map(given, (run) =>
     run.name === one
-      ? Run.make({ ...run, files: second.files })
+      ? Run.make(Struct.assign(run, { files: second.files }))
       : run.name === other
-        ? Run.make({ ...run, files: first.files })
+        ? Run.make(Struct.assign(run, { files: first.files }))
         : run
   )
 })
@@ -361,7 +362,7 @@ layer(fakeMachine)("gate 9, the reasoner's checks", (it) => {
     "the pin is what decisions 112 and 113 approved",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const pin = yield* robotPin
-      expect({ ...pin }).toStrictEqual({
+      expect(Struct.assign(pin, {})).toStrictEqual({
         tool: "ROBOT",
         release: "v1.9.11",
         file: "robot.jar",
@@ -376,14 +377,13 @@ layer(fakeMachine)("gate 9, the reasoner's checks", (it) => {
   it.effect(
     "RobotLock refuses an address URL parsing would rewrite, so the jar fetched is the one the pin names",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RobotLock> {
-      const decode = S.decodeUnknownEffect(RobotLock)
       const release = "https://github.com/ontodev/robot/releases/download/v1.9.11"
       // The pattern holds the asset's shape; a file named `.` or `..` fits it, and parsing still rewrites it.
       for (const url of [`${release}\\robot.jar`, `${release}/../v1.9.10/robot.jar`, `${release}/..`, `${release}/.`]) {
-        const failure = yield* decode({ ...lock, url }).pipe(Effect.flip)
+        const failure = yield* RobotLock.decodeUnknownEffect({ ...lock, url }).pipe(Effect.flip)
         expect(failure, url).toBeInstanceOf(S.SchemaError)
       }
-      const pin = yield* Effect.orDie(decode(lock))
+      const pin = yield* Effect.orDie(RobotLock.decodeUnknownEffect(lock))
       expect(pin.url).toBe(`${release}/robot.jar`)
     })
   )
@@ -400,9 +400,8 @@ layer(fakeMachine)("gate 9, the reasoner's checks", (it) => {
       yield* asserts.encoding().succeedEffect(pin, { ...lock, tool: "ROBOT", bytes: 82708624 })
       const { tool: _tool, ...omitted } = lock
       expect(RobotLock.make({ ...omitted, bytes: pin.bytes }).tool).toBe("ROBOT")
-      const decode = S.decodeUnknownEffect(RobotLock)
-      const missing = yield* decode(omitted).pipe(Effect.flip)
-      const other = yield* decode({ ...lock, tool: "other" }).pipe(Effect.flip)
+      const missing = yield* RobotLock.decodeUnknownEffect(omitted).pipe(Effect.flip)
+      const other = yield* RobotLock.decodeUnknownEffect({ ...lock, tool: "other" }).pipe(Effect.flip)
       expect(missing).toBeInstanceOf(S.SchemaError)
       expect(other).toBeInstanceOf(S.SchemaError)
     })
@@ -411,13 +410,12 @@ layer(fakeMachine)("gate 9, the reasoner's checks", (it) => {
   it.effect(
     "RobotLock takes a release only in its canonical spelling: v and a semantic version with no leading zero",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RobotLock> {
-      const decode = S.decodeUnknownEffect(RobotLock)
       for (const release of ["v01.9.11", "v1.09.11", "v1.9.011", "1.9.11", "v1.9"]) {
-        const failure = yield* decode({ ...lock, release }).pipe(Effect.flip)
+        const failure = yield* RobotLock.decodeUnknownEffect({ ...lock, release }).pipe(Effect.flip)
         expect(failure, release).toBeInstanceOf(S.SchemaError)
       }
       for (const release of ["v1.9.11", "v0.10.0", "v10.0.100"]) {
-        const pin = yield* Effect.orDie(decode({ ...lock, release }))
+        const pin = yield* Effect.orDie(RobotLock.decodeUnknownEffect({ ...lock, release }))
         expect(pin.release).toBe(release)
       }
     })
@@ -427,12 +425,12 @@ layer(fakeMachine)("gate 9, the reasoner's checks", (it) => {
     "JavaNotPinned round-trips a positive major and rejects zero and negative majors",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, JavaNotPinned> {
       const diagnostic = JavaNotPinned.make({ major: 17, found: ["java: 27.0.1"] })
-      const encoded = { ...diagnostic }
+      const encoded: JavaNotPinned.Encoded = Struct.assign(diagnostic, {})
       const asserts = new TestSchema.Asserts(JavaNotPinned)
       yield* asserts.decoding().succeedEffect(encoded, diagnostic)
       yield* asserts.encoding().succeedEffect(diagnostic, encoded)
       for (const major of [0, -1]) {
-        const failure = yield* S.decodeEffect(JavaNotPinned)({ ...encoded, major }).pipe(Effect.flip)
+        const failure = yield* JavaNotPinned.decodeEffect(Struct.assign(encoded, { major })).pipe(Effect.flip)
         expect(failure).toBeInstanceOf(S.SchemaError)
       }
     })
@@ -441,7 +439,7 @@ layer(fakeMachine)("gate 9, the reasoner's checks", (it) => {
   it.effect(
     "keeps the pin-decode error and fallback sentence together",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RobotLock> {
-      const failure = yield* S.decodeUnknownEffect(RobotLock)({ ...lock, javaMajor: "seventeen" }).pipe(Effect.flip)
+      const failure = yield* RobotLock.decodeUnknownEffect({ ...lock, javaMajor: "seventeen" }).pipe(Effect.flip)
       expect(S.isSchemaError(failure)).toBe(true)
       const { issues } = SchemaIssue.makeFormatterStandardSchemaV1()(failure.issue)
       expect(A.map(issues, (issue) => issue.path)).toStrictEqual([["javaMajor"]])
@@ -457,12 +455,12 @@ layer(fakeMachine)("gate 9, the reasoner's checks", (it) => {
       const diagnostic = { expected: lock.sha256, found: lock.sha256 }
       for (const bytes of [0, 17]) {
         const decoded = JarNotPinned.make({ ...diagnostic, bytes: ByteSize.bytes(bytes) })
-        const encoded = { ...decoded, bytes }
+        const encoded = Struct.assign(decoded, { bytes })
         yield* asserts.decoding().succeedEffect(encoded, decoded)
         yield* asserts.encoding().succeedEffect(decoded, encoded)
       }
       const empty = JarNotPinned.make({ ...diagnostic, bytes: ByteSize.bytes(0) })
-      const failure = yield* S.decodeEffect(JarNotPinned)({ ...empty, bytes: -1 }).pipe(Effect.flip)
+      const failure = yield* JarNotPinned.decodeEffect(empty.pipe(Struct.assign({ bytes: -1 }))).pipe(Effect.flip)
       expect(failure).toBeInstanceOf(S.SchemaError)
     })
   )
@@ -471,7 +469,7 @@ layer(fakeMachine)("gate 9, the reasoner's checks", (it) => {
     "pin, observed jar and diagnostic digests reject uppercase, non-hex and short spellings",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const diagnostic = JarNotPinned.make({ expected: lock.sha256, found: lock.sha256, bytes: ByteSize.bytes(1) })
-      const encoded = yield* S.encodeEffect(JarNotPinned)(diagnostic)
+      const encoded = yield* JarNotPinned.encodeEffect(diagnostic)
       for (const sha256 of [
         "53CD275C8E4C0DAD1FC2C1C34174876795CD7D6B6926E1444ADCBB0CB3C7AB26",
         Str.repeat(64)("g"),
@@ -479,10 +477,10 @@ layer(fakeMachine)("gate 9, the reasoner's checks", (it) => {
       ]) {
         const failures = yield* Effect.all(
           [
-            S.decodeEffect(RobotLock)({ ...lock, tool: "ROBOT", sha256 }).pipe(Effect.flip, Effect.orDie),
-            S.decodeEffect(JarFound)({ sha256, bytes: 1 }).pipe(Effect.flip, Effect.orDie),
-            S.decodeEffect(JarNotPinned)({ ...encoded, expected: sha256 }).pipe(Effect.flip, Effect.orDie),
-            S.decodeEffect(JarNotPinned)({ ...encoded, found: sha256 }).pipe(Effect.flip, Effect.orDie)
+            RobotLock.decodeEffect({ ...lock, tool: "ROBOT", sha256 }).pipe(Effect.flip, Effect.orDie),
+            JarFound.decodeEffect({ sha256, bytes: 1 }).pipe(Effect.flip, Effect.orDie),
+            JarNotPinned.decodeEffect({ ...encoded, expected: sha256 }).pipe(Effect.flip, Effect.orDie),
+            JarNotPinned.decodeEffect({ ...encoded, found: sha256 }).pipe(Effect.flip, Effect.orDie)
           ],
           { concurrency: 1 }
         )
@@ -585,7 +583,7 @@ layer(fakeMachine)("gate 9, the reasoner's checks", (it) => {
   it.effect(
     "refuses an empty files list",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Run> {
-      const failure = yield* S.decodeUnknownEffect(Run)({
+      const failure = yield* Run.decodeUnknownEffect({
         name: "empty",
         ban: "fixture",
         files: [],
@@ -599,7 +597,7 @@ layer(fakeMachine)("gate 9, the reasoner's checks", (it) => {
     "refusal 1: no Java is installed",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Machine | Fixture> {
       const run = yield* refusalOf({ javas: [absent] })
-      expect(O.exists(run.refusal, S.is(JavaNotPinned))).toBe(true)
+      expect(O.exists(run.refusal, JavaNotPinned.is)).toBe(true)
       expect(run.sentence).toContain("Java 17 is not installed")
       expect(run.sentence).toContain(`${displayed("/opt/none/bin/java")}: no Java answers there`)
       expect(run.calls).toStrictEqual([])
@@ -623,7 +621,7 @@ layer(fakeMachine)("gate 9, the reasoner's checks", (it) => {
           absent
         ]
       })
-      expect(O.exists(run.refusal, S.is(JavaNotPinned))).toBe(true)
+      expect(O.exists(run.refusal, JavaNotPinned.is)).toBe(true)
       expect(run.sentence).toBe(
         `Java 17 is not installed, and the pin names it (decision 113). Looked at java: 27.0.1.1; ${displayed("/opt/java-8/bin/java")}: 1.8.0_292; ${displayed("/opt/unknown/bin/java")}: unreadable; ${displayed("/opt/none/bin/java")}: no Java answers there. Install Java 17 or set JAVA_HOME to it.`
       )
@@ -636,12 +634,12 @@ layer(fakeMachine)("gate 9, the reasoner's checks", (it) => {
     "refusal 3: the jar is not there and cannot be fetched",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Machine | Fixture> {
       const run = yield* refusalOf({ jar: O.none(), fetchFails: O.some("no route to host") })
-      expect(O.exists(run.refusal, S.is(JarNotFetched))).toBe(true)
+      expect(O.exists(run.refusal, JarNotFetched.is)).toBe(true)
       expect(run.sentence).toContain(`could not be fetched from ${run.pin.url}: no route to host`)
       expect(run.calls).toStrictEqual([])
       // A fetch that ends with no jar is the same refusal, not a pass.
       const empty = yield* refusalOf({ jar: O.none(), fetched: O.none() })
-      expect(O.exists(empty.refusal, S.is(JarNotFetched))).toBe(true)
+      expect(O.exists(empty.refusal, JarNotFetched.is)).toBe(true)
       expect(empty.calls).toStrictEqual([])
     })
   )
@@ -651,21 +649,21 @@ layer(fakeMachine)("gate 9, the reasoner's checks", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Machine | Fixture> {
       const other = JarFound.make({ sha256: Str.repeat(64)("0"), bytes: ByteSize.bytes(82708624) })
       const kept = yield* refusalOf({ jar: O.some(other) })
-      expect(O.exists(kept.refusal, S.is(JarNotPinned))).toBe(true)
+      expect(O.exists(kept.refusal, JarNotPinned.is)).toBe(true)
       expect(kept.sentence).toBe(
         `The reasoner's jar is not the approved file (decision 112): its sha256 is ${other.sha256} over 82708624 bytes, and the pin names ${kept.pin.sha256}. Delete it and run again to fetch the pinned one.`
       )
       expect(kept.fetches).toStrictEqual([])
       expect(kept.calls).toStrictEqual([])
       const fetched = yield* refusalOf({ jar: O.none(), fetched: O.some(other) })
-      expect(O.exists(fetched.refusal, S.is(JarNotPinned))).toBe(true)
+      expect(O.exists(fetched.refusal, JarNotPinned.is)).toBe(true)
       expect(fetched.fetches).toStrictEqual([fetched.pin.url])
       expect(fetched.calls).toStrictEqual([])
       // The right hash over another size is not the approved file either.
       const short = yield* refusalOf({
         jar: O.some(JarFound.make({ sha256: kept.pin.sha256, bytes: ByteSize.bytes(1) }))
       })
-      expect(O.exists(short.refusal, S.is(JarNotPinned))).toBe(true)
+      expect(O.exists(short.refusal, JarNotPinned.is)).toBe(true)
       expect(short.sentence).toBe(
         `The reasoner's jar is not the approved file (decision 112): its sha256 is ${kept.pin.sha256} over 1 bytes, and the pin names ${kept.pin.sha256}. Delete it and run again to fetch the pinned one.`
       )
@@ -688,7 +686,7 @@ layer(fakeMachine)("gate 9, the reasoner's checks", (it) => {
       const run = yield* refusalOf({
         robot: dual(2, (_command: RobotCommand, _document: string): RobotResult => fine)
       })
-      expect(O.exists(run.refusal, S.is(RunRefused))).toBe(true)
+      expect(O.exists(run.refusal, RunRefused.is)).toBe(true)
       expect(run.sentence).toContain(
         "fixtures/reason/person-is-tenant.ttl: the reasoner must report an inconsistency, and it found the files consistent"
       )
@@ -705,7 +703,7 @@ layer(fakeMachine)("gate 9, the reasoner's checks", (it) => {
             : RobotResult.cases.Exited.make({ code: 0, output: inconsistent.output })
         )
       })
-      expect(O.map(O.filter(run.refusal, S.is(RunRefused)), (refused) => refused.run)).toEqual(
+      expect(O.map(O.filter(run.refusal, RunRefused.is), (refused) => refused.run)).toEqual(
         O.some("fixtures/reason/person-is-tenant.ttl")
       )
     })
@@ -898,13 +896,17 @@ layer(fakeMachine)("gate 9, the reasoner's checks", (it) => {
     // Planted: the near miss with another fixture in CQ-P01's place no longer differs from the refusal by one file.
     expect(
       pairedWithNearMiss(
-        withRun(runs, nearMissName, (run) => Run.make({ ...run, files: [ontology, roleless.fixture] }))
+        withRun(runs, nearMissName, (run) =>
+          Run.make(Struct.assign(run, { files: [ontology, roleless.fixture] } as const))
+        )
       )
     ).toBe(false)
     // Planted: the refused run with another file after CQ-P01's fixture is not decision 34's refusal.
     expect(
       pairedWithNearMiss(
-        withRun(runs, refusedName, (run) => Run.make({ ...run, files: [ontology, trading.fixture, roleless.fixture] }))
+        withRun(runs, refusedName, (run) =>
+          Run.make(Struct.assign(run, { files: [ontology, trading.fixture, roleless.fixture] } as const))
+        )
       )
     ).toBe(false)
     // Planted: with neither run there, nothing is compared, and the check says so.
@@ -925,7 +927,7 @@ layer(fakeMachine)("gate 9, the reasoner's checks", (it) => {
     expect(
       misjoined(
         withRun(runs, inPacket("CQ-P03.fixture.ttl"), (run) =>
-          Run.make({ ...run, name: inPacket("CQ-P33.fixture.ttl") })
+          Run.make(Struct.assign(run, { name: inPacket("CQ-P33.fixture.ttl") }))
         )
       )
     ).toStrictEqual([inPacket("CQ-P33.fixture.ttl")])
@@ -950,10 +952,9 @@ layer(fakeMachine)("gate 9, the reasoner's checks", (it) => {
       // Planted: CQ-P04's run left out, its text is still a file of CQ-P05's run, which holds CQ-P05's consistent.
       expect(unrun(without(inPacket("CQ-P04.fixture.ttl")))).toStrictEqual(["CQ-P06.fixture.ttl", "CQ-P04.fixture.ttl"])
       // Planted: CQ-P01's own run made one that must be inconsistent holds it consistent no more.
-      expect(unrun(withRun(runs, nearMissName, (run) => Run.make({ ...run, must: "Inconsistent" })))).toStrictEqual([
-        "CQ-P06.fixture.ttl",
-        "CQ-P01.fixture.ttl"
-      ])
+      expect(
+        unrun(withRun(runs, nearMissName, (run) => Run.make(Struct.assign(run, { must: "Inconsistent" } as const))))
+      ).toStrictEqual(["CQ-P06.fixture.ttl", "CQ-P01.fixture.ttl"])
     })
   )
 })

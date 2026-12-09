@@ -14,6 +14,7 @@ import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import { getSomesStruct } from "@beep/utils/Option"
 
@@ -75,15 +76,17 @@ const withParts: {
       readonly within?: ReadonlyArray<WithinRange>
     }
   ): TableQuery =>
-    TableQuery.make({
-      ...query,
-      ...getSomesStruct({
-        where: O.fromNullishOr(parts.where),
-        orderBy: O.fromNullishOr(parts.orderBy),
-        search: O.fromNullishOr(parts.search),
-        within: O.fromNullishOr(parts.within)
-      })
-    })
+    TableQuery.make(
+      Struct.assign(
+        query,
+        getSomesStruct({
+          where: O.fromNullishOr(parts.where),
+          orderBy: O.fromNullishOr(parts.orderBy),
+          search: O.fromNullishOr(parts.search),
+          within: O.fromNullishOr(parts.within)
+        })
+      )
+    )
 )
 
 // -----------------------------------------------------------------------------
@@ -451,8 +454,9 @@ export const facetChosen: {
   (property: PropertyApiName): (query: TableQuery) => FacetChoice
   (query: TableQuery, property: PropertyApiName): FacetChoice
 } = dual(2, (query: TableQuery, property: PropertyApiName): FacetChoice => {
-  const chosen = A.findFirst(conditionsOf(query), facetChoiceOf(property))
-  return O.isSome(chosen) ? chosen.value : nothingChosen
+  // The facet's own conditions, first to last: the first says what is ticked; with none, nothing is.
+  const own = A.getSomes(A.map(conditionsOf(query), facetChoiceOf(property)))
+  return A.match(own, { onEmpty: () => nothingChosen, onNonEmpty: A.headNonEmpty })
 })
 
 /**

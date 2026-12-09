@@ -42,10 +42,16 @@ export declare namespace TableTab {
 export const shownTab = Atom.make<TableTab>(TableTab.Enum.Derived)
 
 /** The selected sample's stored items, whole (today's table reads their stocking), none until they are read. */
-export const todaysRows: Atom.Atom<ReadonlyArray<StoredItem>> = Atom.map(sampleRows, (rows) => {
-  const available = AsyncResult.value(rows)
-  return O.isSome(available) ? available.value : A.empty<StoredItem>()
-})
+export const todaysRows: Atom.Atom<ReadonlyArray<StoredItem>> = Atom.map(
+  sampleRows,
+  AsyncResult.match({
+    onInitial: () => A.empty<StoredItem>(),
+    // A read that failed keeps the rows of the read before it, if one came back.
+    onFailure: (failed) =>
+      O.match(failed.previousSuccess, { onNone: () => A.empty<StoredItem>(), onSome: (read) => read.value }),
+    onSuccess: (read) => read.value
+  })
+)
 
 /** The reference table’s column layout. */
 export const columns = Atom.make(todaysColumns)

@@ -20,9 +20,9 @@ import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
-import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import type * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
@@ -1245,23 +1245,22 @@ const stagedCatalog = Effect.gen(function* () {
   const server = yield* CatalogServerApi.clientInProcess.pipe(Effect.provideContext(browser.catalogContext))
   const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c63")
   const initial = A.map(fields, (field) => ColumnMatch.cases.None.make({ field }))
-  const encodeColumns = S.encodeEffect(ColumnsText)
-  const before = yield* encodeColumns(fieldColumnsOf(initial))
+  const before = yield* ColumnsText.encodeEffect(fieldColumnsOf(initial))
   yield* server.StageImport({ importId, fileName: "items.csv", rows: 3, columns: before }, { consistency: "strong" })
-  return { browser, catalogModel, importId, initial, encodeColumns }
+  return { browser, catalogModel, importId, initial }
 })
 
 it.live(
   "a Catalog atom records a match and reads it through the member client",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
-    const { browser: t, catalogModel, importId, initial, encodeColumns } = yield* stagedCatalog
+    const { browser: t, catalogModel, importId, initial } = yield* stagedCatalog
     const sku = ColumnMatch.cases.Person.make({
       field: "sku",
       column: O.some(ColumnPick.make({ index: 0, header: "Item code", examples: ["ABC"] }))
     })
-    const columns = yield* encodeColumns(fieldColumnsOf([...initial, sku]))
+    const columns = yield* ColumnsText.encodeEffect(fieldColumnsOf([...initial, sku]))
     const match = catalogModel.command<MatchColumn.Command>()(
-      (client, input, sent) => client.MatchColumn(input, { ...sent, consistency: "strong" }),
+      (client, input, sent) => client.MatchColumn(input, Struct.assign(sent, { consistency: "strong" } as const)),
       { reactivityKeys: O.none(), shows: O.none() }
     )
     t.registry.mount(match)
@@ -1283,7 +1282,7 @@ const catalogEdit = Effect.gen(function* () {
   const { CatalogMemberApi } = yield* Effect.promise(() => import("@inventory/catalog-domain/CatalogMember.api"))
   const reader = yield* CatalogMemberApi.clientInProcess.pipe(Effect.provideContext(browser.catalogContext))
   const edit = catalogModel.command<DecideRow.Command>()(
-    (client, input, sent) => client.DecideRow(input, { ...sent, consistency: "strong" }),
+    (client, input, sent) => client.DecideRow(input, Struct.assign(sent, { consistency: "strong" } as const)),
     { reactivityKeys: O.none(), shows: O.none() }
   )
   browser.registry.mount(edit)
@@ -1324,7 +1323,7 @@ describe("Catalog commands use the pressing member's session", () => {
       const history = yield* t.acts.list(t.importId, { atLeast: [receipt] })
       const acts = A.map(history.entries, (entry) => entry.event)
       expect(acts).toHaveLength(1)
-      expect(A.map(A.filter(acts, S.is(ActCounted)), (act) => act.by)).toEqual(["mem_dana"])
+      expect(A.map(A.filter(acts, ActCounted.is), (act) => act.by)).toEqual(["mem_dana"])
     }, Effect.scoped)
   )
 

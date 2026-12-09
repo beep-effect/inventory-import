@@ -21,6 +21,7 @@ import type { GraphQLSchema } from "graphql"
 import type { BrowserContext, WebSocketRoute } from "playwright-core"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import type { Refusal } from "./CaptureRefusals.task.ts"
 import { ignoredSocket } from "./CaptureRefusals.task.ts"
@@ -43,7 +44,11 @@ class GraphqlFrame extends S.Opaque<GraphqlFrame, { readonly brand: unique symbo
     ),
     payload: S.optionalKey(S.Json).pipe(S.annotateKey({ description: "The message's payload, as sent" }))
   }).pipe($I.annotate("GraphqlFrame", { description: "One GraphQL WebSocket message, in either protocol" }))
-) {}
+) {
+  static readonly FromJson = S.fromJsonString(GraphqlFrame).pipe(
+    withStatics((codec) => ({ encodeResult: S.encodeResult(codec) }))
+  )
+}
 
 // A live read as its socket's address names it: the RPC's id, tag and payload, where to resume, and its trace.
 class LiveRead extends S.Opaque<LiveRead, { readonly brand: unique symbol }>()(
@@ -108,9 +113,7 @@ const liveReadFrame = (input: {
     encodeLiveRead
   )
 
-const frameJson = S.fromJsonString(GraphqlFrame)
-const decode = S.decodeOption(frameJson, { onExcessProperty: "error" })
-const encode = S.encodeResult(frameJson)
+const decode = S.decodeOption(GraphqlFrame.FromJson, { onExcessProperty: "error" })
 const isObject = S.is(S.JsonObject)
 const maximumFrameLength = 128 * 1024
 const uncertain = "Could not safely handle the GraphQL WebSocket."
@@ -521,7 +524,7 @@ export const installCaptureSocket = Effect.fn("Map.installCaptureSocket")(functi
       const decoded = decode(message)
       if (O.isNone(decoded)) return yield* refuse("socket-frame", "Invalid GraphQL WebSocket message.")
       const frame = decoded.value
-      const encoded = encode(frame)
+      const encoded = GraphqlFrame.FromJson.encodeResult(frame)
       if (Result.isFailure(encoded)) return yield* Effect.fail(uncertain)
       const body = encoded.success
       if (yield* sendControl({ frame, body })) return

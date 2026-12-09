@@ -199,7 +199,6 @@ export const DataTable = (props: DataTableProps) => {
   // While windowed, each row says its place among them all: the heading row first, the coverage line, the body, the
   // totals.
   const headRows = props.subhead === undefined ? 1 : 2
-  const count = O.isSome(lines) ? lines.value.outline.length : 0
   const rowIndex = (index: number): number | undefined => (O.isSome(windowed) ? index : undefined)
   return (
     <div
@@ -216,7 +215,10 @@ export const DataTable = (props: DataTableProps) => {
           <Table
             className="table-fixed"
             aria-label={props.label}
-            aria-rowcount={O.isSome(windowed) ? headRows + count + (props.foot === undefined ? 0 : 1) : undefined}
+            aria-rowcount={O.match(windowed, {
+              onNone: () => undefined,
+              onSome: (all) => headRows + all.outline.length + (props.foot === undefined ? 0 : 1)
+            })}
             style={{ minWidth: `${A.reduce(props.columns, 0, (sum, column) => Num.sum(sum, column.width))}px` }}
           >
             <TableHeader className="sticky top-0 z-30 bg-background [&_th]:shadow-[inset_0_-1px_0_var(--border)] [&_tr]:border-b-0">
@@ -251,7 +253,10 @@ export const DataTable = (props: DataTableProps) => {
               <TableFooter className="sticky bottom-0 z-30 border-t-0 bg-background font-normal [&_td]:shadow-[inset_0_1px_0_var(--border)] [&>tr]:border-b-0">
                 <TableRow
                   className="hover:bg-transparent"
-                  aria-rowindex={rowIndex(headRows + count + 1)}
+                  aria-rowindex={O.match(windowed, {
+                    onNone: () => undefined,
+                    onSome: (all) => headRows + all.outline.length + 1
+                  })}
                   {...{ [gridMarks.line]: totalsLine, [gridMarks.kind]: "Totals" }}
                 >
                   {props.foot}
@@ -342,7 +347,7 @@ const targetSelector = `[${gridMarks.target}]`
 // The frame's inner width: the table's container, as wide as the scrolling region inside its border.
 const frameWidth = (from: Element): number => {
   const container = O.fromNullOr(from.closest("[data-slot=table-container]"))
-  return O.isSome(container) ? container.value.clientWidth : 0
+  return O.match(container, { onNone: () => 0, onSome: (found) => found.clientWidth })
 }
 
 // Focuses what the selector finds in a cell, else the cell itself (a heading with no menu).

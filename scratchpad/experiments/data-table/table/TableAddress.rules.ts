@@ -19,6 +19,7 @@ import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as Base64Url from "effect/encoding/Base64Url"
 
 import { getSomesStruct } from "@beep/utils/Option"
@@ -220,8 +221,14 @@ interface ListRead {
 
 const listStart: ListRead = { items: Chunk.empty(), item: "", quoted: false, wasQuoted: false, skip: false }
 
-const readItem = ({ item, wasQuoted }: ListRead): string =>
-  wasQuoted ? item : Result.match(decodeBareItem(item), { onSuccess: identity, onFailure: () => item })
+// The list with its finished item added: a quoted item as written, a bare one trimmed.
+const withItem = ({ items, item, wasQuoted }: ListRead): Chunk.Chunk<string> =>
+  wasQuoted
+    ? Chunk.append(items, item)
+    : Result.match(decodeBareItem(item), {
+        onSuccess: (bare) => Chunk.append(items, bare),
+        onFailure: () => Chunk.append(items, item)
+      })
 
 const readList = (text: string): ReadonlyArray<string> => {
   const units = Str.split(text, "")
@@ -235,13 +242,13 @@ const readList = (text: string): ReadonlyArray<string> => {
         : unit === "," && !at.quoted
           ? {
               ...at,
-              items: Chunk.append(at.items, readItem(at)),
+              items: withItem(at),
               item: "",
               wasQuoted: false
             }
           : { ...at, item: `${at.item}${unit}` }
   )
-  return Str.isEmpty(text) ? [] : end.items.pipe(Chunk.append(readItem(end)), Chunk.toReadonlyArray)
+  return Str.isEmpty(text) ? [] : Chunk.toReadonlyArray(withItem(end))
 }
 
 // -----------------------------------------------------------------------------
@@ -649,16 +656,12 @@ const writeCompact: {
   (options: QueryAddressOptions, compactSort: boolean): (query: TableQuery) => ReadonlyArray<AddressEntry>
   (query: TableQuery, options: QueryAddressOptions, compactSort: boolean): ReadonlyArray<AddressEntry>
 } = dual(3, (query: TableQuery, options: QueryAddressOptions, compactSort: boolean): ReadonlyArray<AddressEntry> => {
+  const sortEntry = (text: string): ReadonlyArray<AddressEntry> => [[keyOf(options.prefix, "sort"), text]]
   const sort: ReadonlyArray<AddressEntry> = A.isReadonlyArrayEmpty(query.orderBy)
     ? []
-    : [
-        [
-          keyOf(options.prefix, "sort"),
-          compactSort
-            ? sortText(query.orderBy)
-            : Result.match(encodeOrderingJson(query.orderBy), { onSuccess: identity, onFailure: () => "[]" })
-        ]
-      ]
+    : compactSort
+      ? sortEntry(sortText(query.orderBy))
+      : Result.match(encodeOrderingJson(query.orderBy), { onSuccess: sortEntry, onFailure: () => sortEntry("[]") })
   const search: ReadonlyArray<AddressEntry> = Str.isEmpty(query.search)
     ? []
     : [[keyOf(options.prefix, "search"), query.search]]
@@ -924,18 +927,19 @@ const orderFromPins: {
 } = dual(2, (view: TableView, base: TableView): ReadonlyArray<string> =>
   namesIn(
     groupByPin(
-      TableView.make({
-        ...base,
-        columns: A.map(base.columns, (column) =>
-          O.match(
-            A.findFirst(view.columns, (found) => found.property === column.property),
-            {
-              onNone: () => column,
-              onSome: ({ pin }) => ColumnView.make({ ...column, pin })
-            }
+      TableView.make(
+        Struct.assign(base, {
+          columns: A.map(base.columns, (column) =>
+            O.match(
+              A.findFirst(view.columns, (found) => found.property === column.property),
+              {
+                onNone: () => column,
+                onSome: ({ pin }) => ColumnView.make(Struct.assign(column, { pin }))
+              }
+            )
           )
-        )
-      })
+        })
+      )
     ).columns
   )
 )
@@ -1255,17 +1259,18 @@ export const readView: {
   const sized = O.map(sizes, A.getSuccesses)
   const layOut = (columns: A.NonEmptyReadonlyArray<ColumnView>): A.NonEmptyReadonlyArray<ColumnView> =>
     A.map(columns, (column) =>
-      ColumnView.make({
-        ...column,
-        width: O.match(sized, {
-          onNone: () => column.width,
-          onSome: (found) =>
-            A.findFirst(found, ([name]) => name === column.property).pipe(
-              O.map(([, pixels]) => pixels),
-              O.orElse(() => column.width)
-            )
+      ColumnView.make(
+        Struct.assign(column, {
+          width: O.match(sized, {
+            onNone: () => column.width,
+            onSome: (found) =>
+              A.findFirst(found, ([name]) => name === column.property).pipe(
+                O.map(([, pixels]) => pixels),
+                O.orElse(() => column.width)
+              )
+          })
         })
-      })
+      )
     )
   const laidOut = O.match(ordered, {
     onNone: () => layOut(options.base.columns),
@@ -1277,43 +1282,44 @@ export const readView: {
     value: groupByPin(
       TableView.make({
         columns: A.map(laidOut, (column) =>
-          ColumnView.make({
-            ...column,
-            hidden: O.match(hidden, {
-              onNone: () => column.hidden,
-              onSome: (names) => A.contains(names, column.property)
-            }),
-            // A column the definition holds at the end stays there, whatever the `pin` key names.
-            pin: O.match(pinned, {
-              onNone: () => column.pin,
-              onSome: (found) =>
-                ColumnPin.is.End(column.pin)
-                  ? column.pin
-                  : O.match(
-                      A.findFirst(found, ([name]) => name === column.property),
-                      {
-                        onNone: () => ColumnPin.Enum.None,
-                        onSome: ([, pin]) => pin
-                      }
-                    )
-            }),
-            format: O.match(formatted, {
-              onNone: () => column.format,
-              onSome: (found) =>
-                O.map(
-                  A.findFirst(found, ([name]) => name === column.property),
-                  ([, id]) => id
-                )
-            }),
-            total: O.match(totalled, {
-              onNone: () => column.total,
-              onSome: (found) =>
-                O.map(
-                  A.findFirst(found, ([name]) => name === column.property),
-                  ([, calculation]) => calculation
-                )
+          ColumnView.make(
+            Struct.assign(column, {
+              hidden: O.match(hidden, {
+                onNone: () => column.hidden,
+                onSome: (names) => A.contains(names, column.property)
+              }),
+              // A column the definition holds at the end stays there, whatever the `pin` key names.
+              pin: O.match(pinned, {
+                onNone: () => column.pin,
+                onSome: (found) =>
+                  ColumnPin.is.End(column.pin)
+                    ? column.pin
+                    : O.match(
+                        A.findFirst(found, ([name]) => name === column.property),
+                        {
+                          onNone: () => ColumnPin.Enum.None,
+                          onSome: ([, pin]) => pin
+                        }
+                      )
+              }),
+              format: O.match(formatted, {
+                onNone: () => column.format,
+                onSome: (found) =>
+                  O.map(
+                    A.findFirst(found, ([name]) => name === column.property),
+                    ([, id]) => id
+                  )
+              }),
+              total: O.match(totalled, {
+                onNone: () => column.total,
+                onSome: (found) =>
+                  O.map(
+                    A.findFirst(found, ([name]) => name === column.property),
+                    ([, calculation]) => calculation
+                  )
+              })
             })
-          })
+          )
         ),
         coverage: options.base.coverage,
         typeIcons: options.base.typeIcons,

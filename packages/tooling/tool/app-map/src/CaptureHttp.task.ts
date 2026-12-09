@@ -10,12 +10,14 @@ import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import type { GraphQLSchema } from "graphql"
 import type { APIResponse, BrowserContext } from "playwright-core"
+
+import { JsonValue } from "@beep/schema/Wire"
 
 import type { HeldReply, HeldRequest } from "./BrowserGuard.task.ts"
 import { holdBrowser } from "./BrowserGuard.task.ts"
@@ -35,9 +37,9 @@ const deadlineMs = 15000
 const bodyLimit = 256 * 1024
 const utf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true })
 const encoder = new TextEncoder()
-const jsonBody = S.fromJsonString(S.Json)
-const decodeJson = S.decodeOption(jsonBody)
-const encodeJson = S.encodeOption(jsonBody)
+// One JSON text as the guard and the server both read it: decoded, then written back in canonical form.
+const canonicalJson = (text: string) =>
+  O.flatMap(JsonValue.FromJson.decodeOption(text), (value) => Result.getSuccess(JsonValue.FromJson.encodeResult(value)))
 const jsonType = /^application\/json(?:\s*;\s*charset\s*=\s*(?:"utf-8"|utf-8))?$/i
 const graphqlType = /^application\/graphql(?:\s*;\s*charset\s*=\s*(?:"utf-8"|utf-8))?$/i
 const ndjsonMedia = /^application\/x-ndjson(?:\s*;\s*charset\s*=\s*(?:"utf-8"|utf-8))?$/i
@@ -267,7 +269,7 @@ const decodeBody = Effect.fn("Map.decodeCaptureHttpBody")(function* (input: {
   // A stream of JSON lines: each line canonical, as the guard judges it line by line under a call rule naming the route.
   if (ndjsonMedia.test(type)) {
     const lines = A.map(A.filter(Str.split(text, "\n"), Str.isNonEmpty), (line) =>
-      O.flatMap(decodeJson(line), encodeJson)
+      canonicalJson(line)
     )
     return A.isReadonlyArrayNonEmpty(lines) && A.every(lines, O.isSome)
       ? A.join(A.getSomes(lines), "\n") + "\n"
@@ -275,7 +277,7 @@ const decodeBody = Effect.fn("Map.decodeCaptureHttpBody")(function* (input: {
   }
   if (!jsonType.test(type)) return yield* Effect.fail("Unsupported HTTP media type")
   // Guard and server consume the same canonical JSON bytes.
-  const canonical = O.flatMap(decodeJson(text), encodeJson)
+  const canonical = canonicalJson(text)
   return O.isSome(canonical) ? canonical.value : yield* Effect.fail("Invalid HTTP JSON body")
 })
 
@@ -376,7 +378,7 @@ const fulfill = ({
 const jsonReply = ({ status, json }: { readonly status: number; readonly json: S.Json }): HeldReply => ({
   status,
   headers: { "content-type": "application/json" },
-  body: encoder.encode(O.getOrElse(encodeJson(json), () => "{}"))
+  body: encoder.encode(O.getOrElse(Result.getSuccess(JsonValue.FromJson.encodeResult(json)), () => "{}"))
 })
 
 const replyBytes = (response: APIResponse) =>
@@ -464,14 +466,14 @@ export const installCaptureHttp = Effect.fn("Map.installCaptureHttp")(function* 
             records,
             allowRecordWrite,
             // Until the recording browser may write, a listed call is sent only when its rule reads, or signs in.
-            req: GuardRequest.make({ ...req, apiRequestsLastMinute: count, writesHeld: !owner.mayWrite() })
+            req: GuardRequest.make(Struct.assign(req, { apiRequestsLastMinute: count, writesHeld: !owner.mayWrite() }))
           })
 
     // A write the journal could not confirm stops the session, unless the guard refused it.
     const unconfirmed = Effect.fnUntraced(function* (
       error: RecordJournalError | string
     ): Effect.fn.Return<void, string> {
-      if (S.is(RecordJournalError)(error) && Decision.guards.Refuse(error.decision))
+      if (RecordJournalError.is(error) && Decision.guards.Refuse(error.decision))
         return yield* withheld(error.decision.reason)
       stop("Business write could not be confirmed")
       return yield* withheld("Business write could not be confirmed")
@@ -535,7 +537,8 @@ export const installCaptureHttp = Effect.fn("Map.installCaptureHttp")(function* 
           prepare: ({ records, name }) => {
             const body = binding.bodyFor(name)
             if (O.isNone(body)) return { decision: refuse("Could not prepare the generated name"), send: Effect.void }
-            const outgoing = body.value === undefined ? req : GuardRequest.make({ ...req, body: body.value })
+            const outgoing =
+              body.value === undefined ? req : GuardRequest.make(Struct.assign(req, { body: body.value }))
             return {
               decision: owner.mayWrite()
                 ? decide({ req: outgoing, records, count: 0, allowRecordWrite: true })

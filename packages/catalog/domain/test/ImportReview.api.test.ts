@@ -24,6 +24,7 @@ import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import * as Struct from "effect/Struct"
 import type { RpcClientError } from "effect/rpc/RpcClientError"
 
 import type { QueryError } from "@alchemy.run/domain/Api"
@@ -33,7 +34,7 @@ import { vi } from "vitest"
 
 import { matchedColumn } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
@@ -156,13 +157,12 @@ const compared = {
 }
 
 /** The columns a text says, as the model reads them. */
-const columnsOf = S.decodeUnknownEffect(ColumnsText)
 
 /** What a refusal says, as plain data a test compares; anything else is left as it came, so a diff shows it whole. */
 const told = (refusal: unknown): unknown =>
-  S.is(ImportNotFound)(refusal)
-    ? { refused: refusal._tag, reason: refusal.pipe(S.encodeResult(ImportNotFound), Result.getOrThrow).reason }
-    : S.is(NotSignedIn)(refusal)
+  ImportNotFound.is(refusal)
+    ? { refused: refusal._tag, reason: refusal.pipe(ImportNotFound.encodeResult, Result.getOrThrow).reason }
+    : NotSignedIn.is(refusal)
       ? { refused: refusal._tag }
       : S.is(ConsistencyTimeout)(refusal)
         ? { refused: refusal._tag }
@@ -177,13 +177,13 @@ const notThere = { refused: "ImportNotFound", reason: NoImportThere }
 
 const decisionRow = (stored: {
   readonly row: string
-  readonly flags: Parameters<typeof decisionFromFlags>[0]
+  readonly flags: Parameters<typeof RowDecision.fromFlags>[0]
   readonly holds: number
   readonly by: string
 }) =>
   DecisionRow.make({
     row: RowId.make(stored.row),
-    decision: decisionFromFlags(stored.flags),
+    decision: RowDecision.fromFlags(stored.flags),
     holds: stored.holds,
     by: stored.by
   })
@@ -237,10 +237,11 @@ const hostedOn = Effect.fnUntraced(function* (
 ): Effect.fn.Return<Hosted, never, Scope.Scope> {
   const removed = yield* Ref.make(HashSet.empty<string>())
   const store = yield* Layer.build(drafts)
-  yield* Ref.update(Context.get(store, DraftRowsMemory).ref, (state) => ({
-    ...state,
-    compared: HashMap.set(state.compared, importId, compared)
-  }))
+  yield* Ref.update(Context.get(store, DraftRowsMemory).ref, (state) =>
+    Struct.assign(state, {
+      compared: HashMap.set(state.compared, importId, compared)
+    })
+  )
   const memory = yield* memoryOnTestClock
   const model = yield* Layer.build(
     Catalog.layer(CatalogHandlers).pipe(
@@ -417,7 +418,7 @@ describe("ImportReview, read right after the act it follows", () => {
       expect(read.place).toEqual(DraftPlace.make({ change: 0, standing: "Open" }))
       expect(read.decisions).toEqual([])
       expect(read.takenBack).toEqual([])
-      const byHeading = yield* columnsOf(columnsByHeading)
+      const byHeading = yield* ColumnsText.decodeUnknownEffect(columnsByHeading)
       expect(read.columnsAt).toEqual([MatchingColumns.make({ matching: 0, change: 0, columns: byHeading })])
       expect(read.createdIds).toEqual(["row-7"])
       expect(read.progress).toEqual(
@@ -498,7 +499,12 @@ describe("ImportReview, read right after the act it follows", () => {
       expect(read.place).toEqual(DraftPlace.make({ change: 2, standing: "Open" }))
       expect(read).toMatchObject({
         own: {
-          "row-3": { change: 1, madeOn: 0, by: "ana", decision: decisionFromFlags({ edits: { name: "Hex bolt M8" } }) }
+          "row-3": {
+            change: 1,
+            madeOn: 0,
+            by: "ana",
+            decision: RowDecision.fromFlags({ edits: { name: "Hex bolt M8" } })
+          }
         },
         groups: [
           {
@@ -542,8 +548,8 @@ describe("ImportReview, read right after the act it follows", () => {
       const match = yield* asAna.member.MatchColumn({ importId, columns: skuInA, saw: 0, opening: 0 })
       const read = yield* asAna.member.ImportReview({ importId }, { atLeast: match.commits })
       expect(read).toMatchObject({ namesByChange: { "1": "Ana at save" } })
-      const byHeading = yield* columnsOf(columnsByHeading)
-      const byHand = yield* columnsOf(skuInA)
+      const byHeading = yield* ColumnsText.decodeUnknownEffect(columnsByHeading)
+      const byHand = yield* ColumnsText.decodeUnknownEffect(skuInA)
       expect(read.columnsAt).toEqual([
         MatchingColumns.make({ matching: 0, change: 0, columns: byHeading }),
         MatchingColumns.make({ matching: 1, change: 1, columns: byHand })
@@ -609,12 +615,13 @@ describe("ImportReview, when a fact is past the place", () => {
         patch: leaveOutPatch,
         rows: rowsThreeAndFour
       })
-      yield* Ref.update(written, (state) => ({
-        ...state,
-        facts: HashMap.modify(state.facts, importId, (facts) => [...facts, later, laterGroup])
-      }))
+      yield* Ref.update(written, (state) =>
+        Struct.assign(state, {
+          facts: HashMap.modify(state.facts, importId, (facts) => [...facts, later, laterGroup])
+        })
+      )
       const read = yield* asAna.member.ImportReview({ importId })
-      const byHeading = yield* columnsOf(columnsByHeading)
+      const byHeading = yield* ColumnsText.decodeUnknownEffect(columnsByHeading)
       expect(read.place).toEqual(DraftPlace.make({ change: 0, standing: "Open" }))
       expect(read.columnsAt).toEqual([MatchingColumns.make({ matching: 0, change: 0, columns: byHeading })])
       expect(read).toMatchObject({ own: {}, groups: [] })

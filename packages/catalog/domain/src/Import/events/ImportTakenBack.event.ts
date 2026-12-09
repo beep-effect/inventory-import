@@ -8,6 +8,7 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 
 import * as Domain from "@alchemy.run/domain"
 
@@ -47,7 +48,9 @@ export class Event extends Domain.Event(
     )
   },
   $I.named("ImportTakenBack", { description: "The import was taken back: what was removed, put back and kept" })
-) {}
+) {
+  static readonly is = S.is(this)
+}
 
 /**
  * Takes back what a confirmed or reopened import has in force: nothing stands after, and what is in force is what was
@@ -135,19 +138,20 @@ export const evolve: {
   (s: ImportState.State, e: Event): ImportState.State
 } = dual(2, (s: ImportState.State, e: Event): ImportState.State =>
   ImportState.guards.Open(s)
-    ? ImportState.Open.make({
-        ...s,
-        changes: e.change,
-        confirmedAt: 0,
-        confirmedPlan: O.none(),
-        writtenAt: 0,
-        tookBackAt: e.change,
-        pendingCreates: 0,
-        pendingUpdates: 0,
-        inForce: e.kept,
-        replaced: 0,
-        standing: 0
-      })
+    ? ImportState.Open.make(
+        Struct.assign(s, {
+          changes: e.change,
+          confirmedAt: 0,
+          confirmedPlan: O.none(),
+          writtenAt: 0,
+          tookBackAt: e.change,
+          pendingCreates: 0,
+          pendingUpdates: 0,
+          inForce: e.kept,
+          replaced: 0,
+          standing: 0
+        })
+      )
     : ImportState.guards.Imported(s)
       ? ImportState.TakenBack.make({
           organizationId: s.organizationId,

@@ -26,6 +26,7 @@ import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import * as Ref from "effect/Ref"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
@@ -129,7 +130,7 @@ const hostLive = Effect.fnUntraced(function* (): Effect.fn.Return<
       (process) =>
         A.contains(pids, process.stat.pid)
           ? Effect.map(table.memory(process.stat.pid), (memory) =>
-              SeenProcess.make({ ...process, residentKib: O.map(memory, (held) => held.residentKib) })
+              SeenProcess.make(Struct.assign(process, { residentKib: O.map(memory, (held) => held.residentKib) }))
             )
           : Effect.succeed(process),
       { concurrency: 16 }

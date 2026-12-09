@@ -33,6 +33,7 @@ import * as Alchemy from "alchemy"
 import * as Output from "alchemy/Output"
 import * as Secrets from "alchemy/Secrets"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
 import * as O from "@beep/utils/Option"
 
 import ModelWorker, {
@@ -79,6 +80,15 @@ import {
   stagingTokenVariable
 } from "./internal/staging.ts"
 
+const DocumentationHostname = Hostname.pipe(
+  S.check(
+    S.makeFilter((name) => Str.endsWith(".beep-effect.com")(name) && name !== "inventory.beep-effect.com", {
+      expected: "DOCS_PUBLIC_HOSTNAME to be an available subdomain of beep-effect.com"
+    })
+  ),
+  withStatics((schema) => ({ decodeEffect: S.decodeEffect(schema) }))
+)
+
 /**
  * The primary and fallback models for deployed stages. The local Worker configuration uses the same pair.
  */
@@ -95,6 +105,14 @@ const settingFrom =
 
 const signUpFrom = settingFrom(signUpListOf)
 const secretFrom = settingFrom(secretOf)
+
+/** Google and Microsoft client credentials. A stage asks 1Password only when `env/op.env` names them. */
+const providerSecretNames = [
+  "GOOGLE_CLIENT_ID",
+  "GOOGLE_CLIENT_SECRET",
+  "MICROSOFT_CLIENT_ID",
+  "MICROSOFT_CLIENT_SECRET"
+] as const
 
 const configuredTestPassword = (stage: string) => {
   const source = givenPasswordSource(stage)
@@ -331,6 +349,18 @@ export const inventory = Effect.gen(function* () {
   // decision: 2026-11-27-infrastructure-declares-the-shared-database
   // Hosted exports follow the site's stage rule. Local development gives both Workers the developer's collector.
   const { previewBuild, localSettings, localCollector, named, local, site } = yield* workerSettings
+  const googleClientId = yield* textOf("GOOGLE_CLIENT_ID")
+  const googleClientSecret = yield* secretOf("GOOGLE_CLIENT_SECRET")
+  const microsoftClientId = yield* textOf("MICROSOFT_CLIENT_ID")
+  const microsoftClientSecret = yield* secretOf("MICROSOFT_CLIENT_SECRET")
+  const googleEnv = O.match(O.all({ id: googleClientId, secret: googleClientSecret }), {
+    onNone: () => ({}),
+    onSome: ({ id, secret }) => ({ GOOGLE_CLIENT_ID: id, GOOGLE_CLIENT_SECRET: secret })
+  })
+  const microsoftEnv = O.match(O.all({ id: microsoftClientId, secret: microsoftClientSecret }), {
+    onNone: () => ({}),
+    onSome: ({ id, secret }) => ({ MICROSOFT_CLIENT_ID: id, MICROSOFT_CLIENT_SECRET: secret })
+  })
   const models = yield* ModelWorker.pipe(
     // The Worker provider also uses this policy to refuse in-place deletion of a Durable Object class.
     Alchemy.RemovalPolicy.protect(staging),
@@ -424,6 +454,8 @@ export const inventory = Effect.gen(function* () {
         onSome: (widget) => ({ AUTH_TURNSTILE_SITE_KEY: widget.sitekey, AUTH_TURNSTILE_SECRET: widget.secret })
       }),
       BETTER_AUTH_SECRET: signInSecret,
+      ...googleEnv,
+      ...microsoftEnv,
       ...modelIds,
       TELEMETRY_TRACE_SAMPLING_RATE: String(headSamplingRate),
       ...O.match(sendsTo, {
@@ -464,13 +496,7 @@ export const inventory = Effect.gen(function* () {
   const docsHost = StagePlan.guards.Staging(plan) ? yield* textOf("DOCS_PUBLIC_HOSTNAME") : O.none()
   const docs = yield* docsHost.pipe(
     O.map((hostname) =>
-      S.decodeEffect(
-        Hostname.check(
-          S.makeFilter((name) => Str.endsWith(".beep-effect.com")(name) && name !== "inventory.beep-effect.com", {
-            expected: "DOCS_PUBLIC_HOSTNAME to be an available subdomain of beep-effect.com"
-          })
-        )
-      )(hostname).pipe(
+      DocumentationHostname.decodeEffect(hostname).pipe(
         Effect.flatMap((domain) =>
           Cloudflare.Website.StaticSite("Documentation", {
             cwd: path.resolve(import.meta.dirname, "../../.."),
@@ -539,9 +565,7 @@ export const stackProviders = Layer.mergeAll(Cloudflare.providers(), DomainCloud
   Layer.provideMerge(
     Alchemy.Stage.pipe(
       Effect.map((stage) =>
-        S.is(AuthIntegrationStageName)(stage) || S.is(AuthAccessPlan.fields.stage)(stage)
-          ? Neon.providers()
-          : Layer.empty
+        AuthIntegrationStageName.is(stage) || AuthAccessPlan.isStage(stage) ? Neon.providers() : Layer.empty
       ),
       Layer.unwrap
     )
@@ -569,12 +593,13 @@ export default Alchemy.Stack(
             StagePlan.guards.Staging(plan)
               ? [
                   ...secretNamesOf(plan),
+                  ...providerSecretNames,
                   stagingAccountVariable,
                   stagingTokenVariable,
                   previewAccountVariable,
                   productionAccountVariable
                 ]
-              : secretNamesOf(plan)
+              : [...secretNamesOf(plan), ...providerSecretNames]
         })
       )
     ]

@@ -5,21 +5,14 @@
     "": {
       "name": "inventory-import",
       "devDependencies": {
+        "@alchemy.run/cloudflare": "2.0.0-beta.88-480c28e",
         "@alchemy.run/domain": "2.0.0-beta.88-480c28e",
-        "@beep/browser": "workspace:*",
-        "@beep/locale": "workspace:*",
-        "@beep/schema": "workspace:*",
-        "@beep/utils": "workspace:*",
         "@effect/ai-openrouter": "catalog:",
         "@effect/atom-react": "catalog:",
         "@effect/platform-node": "catalog:",
         "@effect/tsgo": "catalog:",
         "@effect/vitest": "catalog:",
-        "@inventory/catalog-contract": "workspace:*",
-        "@inventory/catalog-domain": "workspace:*",
-        "@inventory/catalog-web": "workspace:*",
-        "@inventory/client": "workspace:*",
-        "@inventory/ui": "workspace:*",
+        "@tailwindcss/vite": "^4.3.5",
         "@types/bun": "catalog:",
         "effect": "catalog:",
         "fallow": "catalog:",
@@ -34,6 +27,7 @@
         "react-dom": "catalog:",
         "syncpack": "^15.4.0",
         "traits": "catalog:",
+        "ts-morph": "28.0.0",
         "tsrs": "catalog:",
         "turbo": "^2.11.13",
         "typescript": "catalog:",
@@ -75,6 +69,7 @@
         "@beep/observability": "workspace:*",
         "@beep/openrouter": "workspace:*",
         "@beep/schema": "workspace:*",
+        "@beep/utils": "workspace:*",
         "@cloudflare/workers-types": "catalog:",
         "@distilled.cloud/resend": "1.0.0-rc.23-70dd6f7",
         "@dnd-kit/core": "catalog:",
@@ -209,6 +204,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@beep/identity": "workspace:*",
+        "@beep/schema": "workspace:*",
         "@beep/vocabulary": "workspace:*",
         "@inventory/ui": "workspace:*",
         "effect": "catalog:",
@@ -265,6 +261,7 @@
         "@beep/locale": "workspace:*",
         "@beep/observability": "workspace:*",
         "@beep/schema": "workspace:*",
+        "@better-auth/api-key": "catalog:",
         "@better-auth/core": "catalog:",
         "@better-auth/drizzle-adapter": "catalog:",
         "@better-auth/i18n": "catalog:",
@@ -482,6 +479,7 @@
       "dependencies": {
         "@beep/agent-record-model": "workspace:*",
         "@beep/identity": "workspace:*",
+        "@beep/schema": "workspace:*",
         "@cloudflare/workers-types": "catalog:",
         "effect": "catalog:",
       },
@@ -697,6 +695,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@beep/identity": "workspace:*",
+        "@beep/schema": "workspace:*",
         "@beep/utils": "workspace:*",
         "effect": "catalog:",
       },
@@ -793,6 +792,7 @@
       "dependencies": {
         "@beep/browser": "workspace:*",
         "@beep/identity": "workspace:*",
+        "@beep/schema": "workspace:*",
         "@effect/atom-react": "catalog:",
         "@inventory/ui": "workspace:*",
         "@tanstack/react-form": "1.33.6",
@@ -1172,6 +1172,7 @@
   },
   "catalog": {
     "@base-ui/react": "^1.9.0",
+    "@better-auth/api-key": "1.7.29",
     "@better-auth/core": "1.7.29",
     "@better-auth/drizzle-adapter": "1.7.29",
     "@better-auth/i18n": "1.7.29",
@@ -1331,6 +1332,8 @@
     "@beep/vocabulary": ["@beep/vocabulary@workspace:packages/foundation/modeling/vocabulary"],
 
     "@beep/xlsx": ["@beep/xlsx@workspace:packages/foundation/modeling/xlsx"],
+
+    "@better-auth/api-key": ["@better-auth/api-key@1.7.29", "", { "dependencies": { "zod": "^4.5.4" }, "peerDependencies": { "@better-auth/core": "^1.7.29", "@better-auth/utils": "^0.4.2 || ^0.5.0", "better-auth": "^1.7.29", "better-call": "~1.4.5" } }, "sha512-Bp05fupTRBuncuTRX6JrR9Tz0oT4pSpgRR9MN61KOZZlWiXD+dbs441mEfmOZ7m+ZY46N0AncU27+sufzvqu7g=="],
 
     "@better-auth/core": ["@better-auth/core@1.7.29", "", { "dependencies": { "@standard-schema/spec": "^1.1.0", "zod": "^4.5.4" }, "peerDependencies": { "@better-auth/utils": "^0.4.2 || ^0.5.0", "@better-fetch/fetch": "1.3.3", "@opentelemetry/api": "^1.9.0", "better-call": "~1.4.5", "jose": "^6.1.0", "kysely": "^0.28.5 || ^0.29.0", "nanostores": "^1.0.1" }, "optionalPeers": ["@opentelemetry/api"] }, "sha512-zLDC4nUtBz7t3uPM+TG6OukkALYQYi+IxWjBNX59ynSiyHomXLj0q2dDe6k61y3mFzhSAdDYhjZ/0D0W/LGcyw=="],
 

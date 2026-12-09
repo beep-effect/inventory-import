@@ -13,6 +13,7 @@ import type * as PlatformError from "effect/PlatformError"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import type * as G from "graphql"
@@ -24,6 +25,7 @@ import { CaptureFinalizerDefect } from "./Capture.errors.ts"
 import type { Refusal } from "./CaptureRefusals.task.ts"
 import { captureRefusals, signInClosed } from "./CaptureRefusals.task.ts"
 import { readCaptureSchema } from "./CaptureSchema.task.ts"
+import { DriverEndpointReceipt } from "./DriverEndpoint.schema.ts"
 import { Decision } from "./Guard.rules.ts"
 import { GuardRequest } from "./Guard.schema.ts"
 import { harUrlFilter } from "./Har.rules.ts"
@@ -183,6 +185,8 @@ export const captureSession = Effect.fn("Map.captureSession")(function* <E, R>(i
   readonly targetDirectory: string
   readonly headless: boolean
   readonly signInOnScreen?: boolean
+  /** Publish a loopback debugging address on standard output once recording starts, for one driver to attach. */
+  readonly driverEndpoint?: boolean
   readonly install: (policy: CapturePolicy) => Effect.Effect<void, string>
   readonly finish: Effect.Effect<void, E, R>
 }): Effect.fn.Return<
@@ -231,6 +235,7 @@ export const captureSession = Effect.fn("Map.captureSession")(function* <E, R>(i
     targetDirectory,
     headless: input.headless,
     signInOnScreen: input.signInOnScreen ?? false,
+    ...(input.driverEndpoint === undefined ? {} : { driverEndpoint: input.driverEndpoint }),
     onDirectory: (directory) => {
       run = directory
     },
@@ -312,10 +317,10 @@ export const captureSession = Effect.fn("Map.captureSession")(function* <E, R>(i
           }
         })
       ),
-    record: ({ context, directory, pace }) =>
+    record: ({ context, directory, pace, driverEndpoint }) =>
       recordNetwork({
         context,
-        target: Target.make({ ...target, folders: { ...target.folders, raw: directory } }),
+        target: Target.make(Struct.assign(target, { folders: { ...target.folders, raw: directory } })),
         targetDirectory,
         during: (attach) =>
           control.untilStopped(
@@ -332,6 +337,12 @@ export const captureSession = Effect.fn("Map.captureSession")(function* <E, R>(i
                   yield* navigate({ page, url: session.landingUrl, pace })
                   if (!(yield* landing({ page, session, timeout: 15000 })))
                     return yield* Effect.fail("The recorded landing surface was lost.")
+                  if (O.isSome(driverEndpoint)) {
+                    const published = yield* S.encodeEffect(DriverEndpointReceipt)({
+                      driverEndpoint: driverEndpoint.value
+                    }).pipe(Effect.mapError(() => "The driver endpoint could not be published."))
+                    yield* Console.log(published)
+                  }
                   yield* Console.error("Recording the verified session. Press Enter or close standard input to finish.")
                   yield* input.finish
                   if (control.isStopped())

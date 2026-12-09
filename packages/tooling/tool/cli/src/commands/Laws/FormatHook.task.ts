@@ -16,6 +16,8 @@ import * as Stdio from "effect/Stdio"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { $I } from "../../internal/identity.ts"
@@ -36,7 +38,13 @@ export class FormatHookInput extends S.Opaque<FormatHookInput, { readonly brand:
       file_path: S.String.pipe(S.annotateKey({ description: "The file the edit wrote, absolute" }))
     }).pipe(S.annotateKey({ description: "The arguments of the Edit, Write or MultiEdit call" }))
   }).pipe($I.annotate("FormatHookInput", { description: "A PostToolUse payload for an edit: its file" }))
-) {}
+) {
+  static readonly FromJson = S.fromJsonString(FormatHookInput).pipe(
+    withStatics((codec) => ({
+      decodeUnknownOption: S.decodeUnknownOption(codec)
+    }))
+  )
+}
 
 export declare namespace FormatHookInput {
   /**
@@ -49,10 +57,12 @@ export declare namespace FormatHookInput {
   }
 }
 
-const decodeHookInput = S.decodeUnknownOption(S.fromJsonString(FormatHookInput))
-
-/** The files oxfmt formats: code, JSON and CSS. A Markdown file is left as it is written. */
-const formatted = /\.(?:[cm]?[jt]sx?|jsonc?|css)$/
+/**
+ * The files oxfmt formats: code, JSON and CSS. A Markdown file is left as it is written.
+ *
+ * @category constants
+ */
+export const formatted = /\.(?:[cm]?[jt]sx?|jsonc?|css)$/
 
 /**
  * Formats the file one payload names, in its own checkout, with that checkout's oxfmt; says whether it ran.
@@ -61,7 +71,7 @@ const formatted = /\.(?:[cm]?[jt]sx?|jsonc?|css)$/
  */
 export const formatHook = Effect.fn("FormatHook.formatHook")(
   function* (stdin: string): Effect.fn.Return<boolean, RepoError, Repo> {
-    const payload = decodeHookInput(stdin)
+    const payload = FormatHookInput.FromJson.decodeUnknownOption(stdin)
     if (O.isNone(payload)) return false
     const repo = yield* Repo
     const file = repo.resolve(payload.value.tool_input.file_path)

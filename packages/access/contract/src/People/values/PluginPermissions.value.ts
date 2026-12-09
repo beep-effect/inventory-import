@@ -8,6 +8,7 @@
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { Role } from "@inventory/kernel/Role"
 
@@ -25,10 +26,29 @@ const MemberAction = LiteralKit(["create", "update", "delete"]).pipe(
 const InvitationAction = LiteralKit(["create", "cancel"]).pipe(
   $I.annotate("InvitationAction", { description: "An invitation action the plugin can allow" })
 )
-// literal-case: Better Auth's organization plugin stores these action names in lowercase
-const TeamAction = LiteralKit(["create", "update", "delete"]).pipe(
-  $I.annotate("TeamAction", { description: "A team action the plugin can allow" })
-)
+
+/**
+ * A team action the plugin can allow
+ *
+ * @category models
+ */
+export const TeamActionName =
+  // literal-case: Better Auth's organization plugin stores these action names in lowercase
+  LiteralKit(["create", "update", "delete"]).pipe(
+    $I.annotate("TeamActionName", { description: "A team action the plugin can allow" })
+  )
+
+export type TeamActionName = typeof TeamActionName.Type
+export declare namespace TeamActionName {
+  /**
+   * The team action as Better Auth stores it.
+   *
+   * @category models
+   */
+  export type Encoded = "create" | "update" | "delete"
+}
+
+const TeamAction = TeamActionName
 // literal-case: Better Auth's organization plugin stores these action names in lowercase
 const AccessAction = LiteralKit(["create", "read", "update", "delete"]).pipe(
   $I.annotate("AccessAction", { description: "A defined-role action the plugin can allow" })
@@ -65,7 +85,14 @@ export class PluginPermissions extends S.Opaque<PluginPermissions, { readonly br
       description: "The organization plugin's permissions a role keeps. A defined role can only take actions away."
     })
   )
-) {}
+) {
+  static readonly decodeUnknownOption = S.decodeUnknownOption(this)
+
+  /** The permission lists as JSON text, as the defined role's row stores them. */
+  static readonly FromJson = S.fromJsonString(this).pipe(
+    withStatics((wire) => ({ encodeEffect: S.encodeEffect(wire) }))
+  )
+}
 
 export declare namespace PluginPermissions {
   /**
@@ -139,7 +166,8 @@ export const DefinedRoleName = S.String.check(
   $I.annotate("DefinedRoleName", {
     description: "The name an admin gives a role. It is not admin, editor or viewer.",
     examples: ["floor-lead"]
-  })
+  }),
+  withStatics((schema) => ({ decodeOption: S.decodeOption(schema) }))
 )
 
 export type DefinedRoleName = typeof DefinedRoleName.Type
@@ -152,10 +180,3 @@ export declare namespace DefinedRoleName {
    */
   export type Encoded = string
 }
-
-/**
- * A team action the plugin can allow.
- *
- * @category models
- */
-export type TeamActionName = "create" | "update" | "delete"

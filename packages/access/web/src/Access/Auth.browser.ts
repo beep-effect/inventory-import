@@ -11,7 +11,7 @@ import * as Effect from "effect/Effect"
 import { flow } from "effect/Function"
 
 import type { BetterAuthClient } from "@beep/better-auth/Client"
-import { betterAuthClient } from "@beep/better-auth/Client"
+import { betterAuthClient, signInSocial as startSocial } from "@beep/better-auth/Client"
 import type { BetterAuthClientNotLoaded, BetterAuthRefused } from "@beep/better-auth/ClientSchema"
 import { ChallengeResponse } from "@beep/better-auth/ClientSchema"
 
@@ -28,6 +28,9 @@ const asChunk = <A>(
 const protectedRequest = <A>(step: Effect.Effect<A, BetterAuthRefused | BetterAuthClientNotLoaded>) =>
   asChunk(step).pipe(Effect.provideServiceEffect(ChallengeResponse, takeChallenge))
 
+/** Starts Google or Microsoft sign-in, sending the page's challenge when the site shows one. */
+export const signInSocial = (provider: "google" | "microsoft") => protectedRequest(startSocial(provider))
+
 /**
  * The page's Better Auth client, for the access screens.
  *
@@ -41,6 +44,12 @@ export const auth: BetterAuthClient<ChunkNotLoaded> = {
   claimUsername: flow(betterAuthClient.claimUsername, asChunk),
   requestCode: flow(betterAuthClient.requestCode, protectedRequest),
   redeemCode: flow(betterAuthClient.redeemCode, protectedRequest),
+  requestVerification: flow(betterAuthClient.requestVerification, protectedRequest),
+  verifyEmail: flow(betterAuthClient.verifyEmail, protectedRequest),
+  requestPasswordReset: flow(betterAuthClient.requestPasswordReset, protectedRequest),
+  resetPassword: flow(betterAuthClient.resetPassword, protectedRequest),
+  requestEmailChange: flow(betterAuthClient.requestEmailChange, protectedRequest),
+  changeEmail: flow(betterAuthClient.changeEmail, protectedRequest),
   signUp: flow(betterAuthClient.signUp, protectedRequest),
   signOut: asChunk(betterAuthClient.signOut),
   createOrganization: flow(betterAuthClient.createOrganization, asChunk),

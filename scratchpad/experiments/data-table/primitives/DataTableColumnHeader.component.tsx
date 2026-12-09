@@ -15,7 +15,6 @@
 
 import * as A from "effect/Array"
 import * as O from "effect/Option"
-import * as P from "effect/Predicate"
 
 import { cn } from "cn"
 import type { LucideIcon } from "lucide-react"
@@ -49,6 +48,7 @@ import { columnWords } from "./ColumnWords.data.ts"
 import { returnFocusInPlace } from "./FocusAfterDraw.runtime.ts"
 import { formatWords } from "./FormatWords.data.ts"
 import { groupWords } from "./GroupWords.data.ts"
+import type { HeadingEntry } from "./HeadingMenu.rules.ts"
 import { hasFormats, headingEntries, headingFactsOf } from "./HeadingMenu.rules.ts"
 
 /**
@@ -181,126 +181,194 @@ const ActionItem = (props: {
     )
   })
 
+// The mark beside a heading's label: the column's direction in the sort, else both arrows.
+const marks: { readonly [Direction in SortDirection | "None"]: LucideIcon } = {
+  Asc: ChevronUp,
+  Desc: ChevronDown,
+  None: ChevronsUpDown
+}
+
+// A heading with no menu: its label alone, with its type icon before it while the View list's "Type icons" is on. The
+// type icon says what the label names; the label is still the heading's name, so the icon is hidden from a screen
+// reader.
+const DataTableColumnHeaderPlain = (props: { readonly heading: DataTableColumnHeaderProps }) =>
+  O.match(O.fromUndefinedOr(props.heading.typeIcon), {
+    onNone: () => <div className={cn("truncate", props.heading.className)}>{props.heading.label}</div>,
+    onSome: (Icon) => (
+      <div className={cn("flex min-w-0 items-center gap-1.5", props.heading.className)}>
+        <Icon aria-hidden="true" data-type-icon="" className="size-4 shrink-0 text-muted-foreground" />
+        <span className="truncate">{props.heading.label}</span>
+      </div>
+    )
+  })
+
+// The button that opens a heading's menu: the label, its type icon before it while on, and the sort's mark.
+const DataTableColumnHeaderTrigger = (props: {
+  readonly heading: DataTableColumnHeaderProps
+  readonly sorts: boolean
+}) => {
+  const Mark = marks[props.heading.sorted]
+  return (
+    <DropdownMenuTrigger
+      // The grid's keys reach it (the table is one tab stop): never a Tab stop of its own.
+      tabIndex={-1}
+      data-grid-target=""
+      className={cn(
+        "flex h-full min-h-9 w-full min-w-0 items-center justify-between gap-1.5 px-2 hover:bg-accent focus-visible:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset data-[state=open]:bg-accent rtl:flex-row-reverse [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground",
+        props.heading.className
+      )}
+    >
+      {O.match(O.fromUndefinedOr(props.heading.typeIcon), {
+        onNone: () => <bdi className="truncate">{props.heading.label}</bdi>,
+        onSome: (Icon) => (
+          <span className="flex min-w-0 items-center gap-1.5">
+            <Icon aria-hidden="true" data-type-icon="" />
+            <bdi className="truncate">{props.heading.label}</bdi>
+          </span>
+        )
+      })}
+      {/* A plain heading with a menu carries the same mark as the others: the direction when the Sort menu sorts by
+        its column, else both arrows. */}
+      {props.sorts || props.heading.plain === true ? <Mark /> : null}
+    </DropdownMenuTrigger>
+  )
+}
+
+// Asc and Desc, each ticked while the column is sorted that way.
+const DataTableColumnHeaderSort = (props: {
+  readonly heading: DataTableColumnHeaderProps
+  readonly labels: { readonly ascending: string; readonly descending: string }
+}) => (
+  <>
+    <DropdownMenuCheckboxItem
+      className={menuItem}
+      checked={props.heading.sorted === "Asc"}
+      onClick={() => props.heading.onSort("Asc")}
+    >
+      <ChevronUp />
+      {props.labels.ascending}
+    </DropdownMenuCheckboxItem>
+    <DropdownMenuCheckboxItem
+      className={menuItem}
+      checked={props.heading.sorted === "Desc"}
+      onClick={() => props.heading.onSort("Desc")}
+    >
+      <ChevronDown />
+      {props.labels.descending}
+    </DropdownMenuCheckboxItem>
+  </>
+)
+
+// The Format submenu, where the rule lists it and the column has choices.
+const DataTableColumnHeaderFormat = (props: {
+  readonly heading: DataTableColumnHeaderProps
+  readonly entries: ReadonlyArray<HeadingEntry>
+}) =>
+  A.contains(props.entries, "Format") && hasFormats(props.heading.formats) ? (
+    <FormatMenu formats={props.heading.formats} />
+  ) : null
+
+// "Group by", ticked while the rows are grouped by the column, where the rule lists it and the column may group them.
+const DataTableColumnHeaderGroupBy = (props: {
+  readonly heading: DataTableColumnHeaderProps
+  readonly entries: ReadonlyArray<HeadingEntry>
+}) =>
+  O.fromUndefinedOr(props.heading.grouping).pipe(
+    O.filter(() => A.contains(props.entries, "GroupBy")),
+    O.match({
+      onNone: () => null,
+      onSome: (grouping) => (
+        <DropdownMenuCheckboxItem className={menuItem} checked={grouping.grouped} onClick={grouping.onToggle}>
+          <ListTree />
+          {groupWords.groupBy}
+        </DropdownMenuCheckboxItem>
+      )
+    })
+  )
+
+// Move left, Move right, Pin to start and Unpin, each where the rule lists it and the column can take it.
+const DataTableColumnHeaderMoves = (props: {
+  readonly heading: DataTableColumnHeaderProps
+  readonly entries: ReadonlyArray<HeadingEntry>
+}) => {
+  const moves = O.fromUndefinedOr(props.heading.moves)
+  return (
+    <>
+      <ActionItem
+        action={moves.pipe(
+          O.flatMap((found) => found.left),
+          O.filter(() => A.contains(props.entries, "MoveLeft"))
+        )}
+        icon={<ArrowLeft />}
+        words={columnWords.moveLeft}
+      />
+      <ActionItem
+        action={moves.pipe(
+          O.flatMap((found) => found.right),
+          O.filter(() => A.contains(props.entries, "MoveRight"))
+        )}
+        icon={<ArrowRight />}
+        words={columnWords.moveRight}
+      />
+      <ActionItem
+        action={moves.pipe(
+          O.flatMap((found) => found.pin),
+          O.filter(() => A.contains(props.entries, "Pin"))
+        )}
+        icon={<Pin />}
+        words={columnWords.pin}
+      />
+      <ActionItem
+        action={moves.pipe(
+          O.flatMap((found) => found.unpin),
+          O.filter(() => A.contains(props.entries, "Unpin"))
+        )}
+        icon={<PinOff />}
+        words={columnWords.unpin}
+      />
+    </>
+  )
+}
+
+// A heading's menu: the entries the rule lists, in today's order.
+const DataTableColumnHeaderEntries = (props: {
+  readonly heading: DataTableColumnHeaderProps
+  readonly entries: ReadonlyArray<HeadingEntry>
+  readonly labels: { readonly ascending: string; readonly descending: string; readonly hide: string }
+}) => (
+  <DropdownMenuContent
+    align="start"
+    sideOffset={0}
+    className="w-36 min-w-(--radix-dropdown-menu-trigger-width) data-closed:fill-mode-forwards"
+    onCloseAutoFocus={returnFocusInPlace}
+  >
+    {A.contains(props.entries, "Sort") && <DataTableColumnHeaderSort heading={props.heading} labels={props.labels} />}
+    {A.contains(props.entries, "Hide") && (
+      <DropdownMenuCheckboxItem className={menuItem} checked={false} onClick={props.heading.onHide}>
+        <EyeOff />
+        {props.labels.hide}
+      </DropdownMenuCheckboxItem>
+    )}
+    <DataTableColumnHeaderFormat heading={props.heading} entries={props.entries} />
+    <DataTableColumnHeaderGroupBy heading={props.heading} entries={props.entries} />
+    <DataTableColumnHeaderMoves heading={props.heading} entries={props.entries} />
+  </DropdownMenuContent>
+)
+
 /**
  * A column's heading: its label alone when its menu would hold nothing (`headingEntries`), else today's menu with the
  * entries the rule lists.
  *
  * @category components
  */
-export const DataTableColumnHeader = (props: DataTableColumnHeaderProps) => {
+export const DataTableColumnHeader = ({ labels = english, ...props }: DataTableColumnHeaderProps) => {
   const entries = headingEntries(headingFactsOf(props))
-  const sorts = A.contains(entries, "Sort")
-  // A plain heading with a menu carries the same mark as the others: the direction when the Sort menu sorts by its
-  // column, else both arrows.
-  const arrow = sorts || props.plain === true
-  // The type icon says what the label names; the label is still the heading's name, so the icon is hidden from a
-  // screen reader.
-  const Icon = props.typeIcon
-  const labelWords = O.fromUndefinedOr(props.labels)
-  const labels = O.isSome(labelWords) ? labelWords.value : english
-  return !A.isReadonlyArrayNonEmpty(entries) ? (
-    P.isUndefined(Icon) ? (
-      <div className={cn("truncate", props.className)}>{props.label}</div>
-    ) : (
-      <div className={cn("flex min-w-0 items-center gap-1.5", props.className)}>
-        <Icon aria-hidden="true" data-type-icon="" className="size-4 shrink-0 text-muted-foreground" />
-        <span className="truncate">{props.label}</span>
-      </div>
-    )
-  ) : (
+  return A.isReadonlyArrayNonEmpty(entries) ? (
     <DropdownMenu>
-      <DropdownMenuTrigger
-        // The grid's keys reach it (the table is one tab stop): never a Tab stop of its own.
-        tabIndex={-1}
-        data-grid-target=""
-        className={cn(
-          "flex h-full min-h-9 w-full min-w-0 items-center justify-between gap-1.5 px-2 hover:bg-accent focus-visible:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset data-[state=open]:bg-accent rtl:flex-row-reverse [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground",
-          props.className
-        )}
-      >
-        {P.isUndefined(Icon) ? (
-          <bdi className="truncate">{props.label}</bdi>
-        ) : (
-          <span className="flex min-w-0 items-center gap-1.5">
-            <Icon aria-hidden="true" data-type-icon="" />
-            <bdi className="truncate">{props.label}</bdi>
-          </span>
-        )}
-        {arrow &&
-          (props.sorted === "Desc" ? <ChevronDown /> : props.sorted === "Asc" ? <ChevronUp /> : <ChevronsUpDown />)}
-      </DropdownMenuTrigger>
-      <DropdownMenuContent
-        align="start"
-        sideOffset={0}
-        className="w-36 min-w-(--radix-dropdown-menu-trigger-width) data-closed:fill-mode-forwards"
-        onCloseAutoFocus={returnFocusInPlace}
-      >
-        {sorts && (
-          <>
-            <DropdownMenuCheckboxItem
-              className={menuItem}
-              checked={props.sorted === "Asc"}
-              onClick={() => props.onSort("Asc")}
-            >
-              <ChevronUp />
-              {labels.ascending}
-            </DropdownMenuCheckboxItem>
-            <DropdownMenuCheckboxItem
-              className={menuItem}
-              checked={props.sorted === "Desc"}
-              onClick={() => props.onSort("Desc")}
-            >
-              <ChevronDown />
-              {labels.descending}
-            </DropdownMenuCheckboxItem>
-          </>
-        )}
-        {A.contains(entries, "Hide") && (
-          <DropdownMenuCheckboxItem className={menuItem} checked={false} onClick={props.onHide}>
-            <EyeOff />
-            {labels.hide}
-          </DropdownMenuCheckboxItem>
-        )}
-        {A.contains(entries, "Format") && hasFormats(props.formats) && <FormatMenu formats={props.formats} />}
-        {A.contains(entries, "GroupBy") && P.isNotUndefined(props.grouping) && (
-          <DropdownMenuCheckboxItem
-            className={menuItem}
-            checked={props.grouping.grouped}
-            onClick={props.grouping.onToggle}
-          >
-            <ListTree />
-            {groupWords.groupBy}
-          </DropdownMenuCheckboxItem>
-        )}
-        {A.contains(entries, "MoveLeft") && (
-          <ActionItem
-            action={O.flatMap(O.fromUndefinedOr(props.moves), (moves) => moves.left)}
-            icon={<ArrowLeft />}
-            words={columnWords.moveLeft}
-          />
-        )}
-        {A.contains(entries, "MoveRight") && (
-          <ActionItem
-            action={O.flatMap(O.fromUndefinedOr(props.moves), (moves) => moves.right)}
-            icon={<ArrowRight />}
-            words={columnWords.moveRight}
-          />
-        )}
-        {A.contains(entries, "Pin") && (
-          <ActionItem
-            action={O.flatMap(O.fromUndefinedOr(props.moves), (moves) => moves.pin)}
-            icon={<Pin />}
-            words={columnWords.pin}
-          />
-        )}
-        {A.contains(entries, "Unpin") && (
-          <ActionItem
-            action={O.flatMap(O.fromUndefinedOr(props.moves), (moves) => moves.unpin)}
-            icon={<PinOff />}
-            words={columnWords.unpin}
-          />
-        )}
-      </DropdownMenuContent>
+      <DataTableColumnHeaderTrigger heading={props} sorts={A.contains(entries, "Sort")} />
+      <DataTableColumnHeaderEntries heading={props} entries={entries} labels={labels} />
     </DropdownMenu>
+  ) : (
+    <DataTableColumnHeaderPlain heading={props} />
   )
 }

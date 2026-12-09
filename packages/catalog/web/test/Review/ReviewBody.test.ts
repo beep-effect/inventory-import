@@ -38,10 +38,11 @@ vi.mock("sonner", () => ({ toast: vi.fn() }))
 it.effect(
   "draws the reader's warning to check before importing",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, RenderFailed | RenderBodyFailed, Scope.Scope> {
-    const table = StagedTable.make({
-      ...emptyTable,
-      notes: [{ kind: "BlankRows", level: "Warning", message: "Check the skipped rows.", rows: [] }]
-    })
+    const table = StagedTable.make(
+      Struct.assign(emptyTable, {
+        notes: [{ kind: "BlankRows", level: "Warning", message: "Check the skipped rows.", rows: [] }]
+      } as const)
+    )
     const registry = yield* registryOnTestClock({ ...registryStart, endpoints: { imports: {} } })
     const html = yield* rendered(
       React.createElement(RegistryContext, { value: registry }, React.createElement(ReaderWarnings, { table }))
@@ -70,8 +71,8 @@ it.effect(
 it.effect(
   "reads an import response from before the routing field as not legacy",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-    const wire = yield* S.encodeEffect(ImportView)(viewAt({ revision: 1, legacyReview: true }))
-    const previous = yield* S.decodeEffect(ImportView)(Struct.omit(wire, ["legacyReview"]))
+    const wire = yield* ImportView.encodeEffect(viewAt({ revision: 1, legacyReview: true }))
+    const previous = yield* ImportView.decodeEffect(Struct.omit(wire, ["legacyReview"]))
     expect(previous.legacyReview).toBe(false)
   })
 )

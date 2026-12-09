@@ -23,7 +23,7 @@ import { makeRawFolder } from "../../src/RawFolder.task.ts"
 
 /** Close the trial browser before releasing its profile directory. */
 export const fixtureBrowser = Effect.fn("Fixture.browser")(function* (
-  options: { readonly offline?: boolean } = {}
+  options: { readonly offline?: boolean; readonly driverEndpoint?: boolean } = {}
 ): Effect.fn.Return<
   { readonly context: BrowserContext; readonly raw: string },
   string | ReadonlyArray<string> | PlatformError.PlatformError,
@@ -39,7 +39,8 @@ export const fixtureBrowser = Effect.fn("Fixture.browser")(function* (
     lock: paths.join(raw, "session.lock"),
     raw,
     targetDirectory: homedir(),
-    offline: options.offline ?? false
+    offline: options.offline ?? false,
+    ...(options.driverEndpoint === undefined ? {} : { driverEndpoint: options.driverEndpoint })
   })
   return { context, raw }
 })

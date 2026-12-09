@@ -166,7 +166,7 @@ export const signedInWorker = Effect.fnUntraced(function* ({
   readonly store: MemoryDB
   readonly memberships: ReadonlyArray<MemoryMembership>
 }): Effect.fn.Return<HttpClient.HttpClient, never, Scope.Scope> {
-  const seeds = yield* S.encodeEffect(S.Array(MemoryMembership))(memberships).pipe(Effect.orDie)
+  const seeds = yield* MemoryMembership.Collection.encodeEffect(memberships).pipe(Effect.orDie)
   const { fetch } = yield* workerOn({
     platform: Domain.InMemory,
     sessions: sessionsOver({
@@ -211,7 +211,7 @@ export const at = (path: string): string => `http://model${path}`
 export const stageRequest = Effect.fnUntraced(function* (
   importId: ImportId
 ): Effect.fn.Return<StageImport.Command, S.SchemaError> {
-  const columns = yield* S.encodeEffect(ColumnsText)(
+  const columns = yield* ColumnsText.encodeEffect(
     fieldColumnsOf(A.map(fields, (field) => ColumnMatch.cases.None.make({ field })))
   )
   return yield* StageImport.Command.makeEffect({ importId, fileName: "items.csv", rows: 3, columns }).pipe(

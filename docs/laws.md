@@ -210,9 +210,35 @@ copied tests included, with no override.
   may hold what the baseline names for it and no more, a file it does not name holds none, and the numbers only fall
   (`bun run beep laws defaults --write` lowers them, never raises): over the whole tree the baseline is compared with
   main's, as the bans' ledgers are, so a count raised or a file added in the same commit is refused. In a Claude Code session the same law reads each
-  file as it is edited and names the new line and what to write (`bun run beep hook defaults`, called from `.claude/settings.json`). An old place in a file
+  file as it is edited and names the new line and what to write (`bun run beep hook edit`, called from `.claude/settings.json`
+  after every Edit, Write and MultiEdit). Claude Code starts every hook of one event at once, so the four hooks before
+  it (`laws format-hook` and `hook defaults`, `hook shapes` and `hook idioms`) ran together, the formatter writing the
+  file while the laws read it. `hook edit` reads the file once and, for a code file, applies the safe fixes (the laws
+  of `safeFixSpecs` in `Fix/SafeFixes.data.ts`, as `lint:fix` applies them) and then the imports law's repair of
+  Effect imports, never its path repair, which can point an import at another module. The fixing is given 5 seconds,
+  which bounds building the fixes and the repair but cannot cut a fix's pass short; the record shows how long it
+  took. A fix that stops, fixing that does not settle, text that no longer parses, the bound passing or any failure
+  of the fixing keep the text it read, so the file is formatted only; a law's
+  fix leaves a file that law's ledger holds places for, which the sweep that lowers the ledger fixes. The hook never
+  runs `sort-imports`, `type-imports` or anything that needs the type program. It then formats the text, writes it
+  once, only while the file still holds what it read, and runs the three hooks' laws on what it wrote, in that order,
+  within what is left of 15 seconds: their refusals on standard error with exit 2, then the notice, then the idioms
+  hint; or the notice and the hint with exit 0. The notice is said only when the write held more than formatting:
+  "The hook changed this file after your edit: it applied the safe fixes of hazards (1 place), repaired its imports,
+  and formatted it. The file on disk now differs from what you wrote, so read it before your next edit." Every call
+  appends one line to `beep/edit-hook.ndjson` in the git common dir (`git rev-parse --git-common-dir`), shared by every
+  worktree of the clone and moved to `edit-hook.1.ndjson` past 2 MiB: the time, the file's ending, how the call and
+  the fixing ended, the passes, each law's places fixed (`fixed`) and the lines its
+  refusal said (`refusedLines`, headings included: the judging laws hand out rendered lines, not places), and the
+  milliseconds of the fixing and of the call, never a path or code. Read it with `jq`:
+  `jq -c 'select(.outcome == "Refused")'` for the refusals,
+  `jq -s 'map(.laws[]) | group_by(.law) | map({law: .[0].law, fixed: (map(.fixed) | add)})'` for the places each law
+  fixed, `jq -s 'map(.ms.total) | max'` for the slowest call, `jq -c 'select(.ms.fix > 5000)'` for a fix that outran its
+  bound. The three stay as commands for a checkout that still
+  calls them. An old
+  place in a file
   you are changing is not yours to clean unless the task says so; a new one is refused.
-  The dual and shape-rules laws are answered the same way (`bun run beep hook shapes`, `bun run beep laws shapes
+  The dual and shape-rules laws are answered the same way (`bun run beep hook edit`, through `hook shapes`; `bun run beep laws shapes
   <file…>`): a file edited past its exceptions (and, for the readonly law, its number in the ledger) is named with the
   law, its lines and what to write instead. The same hook runs `unions:check` on the file edited and names only a new
   break: a place in a file its ledger does not list, or a listed file past its number.
@@ -250,7 +276,10 @@ copied tests included, with no override.
   - A hazard in a function's body is a line `// hazard: <what can go wrong>`, in that spelling; on a declaration it is
     the **Gotchas** section of its doc block (`hazards:check`, `bun run beep laws hazards`). The mark in a doc block,
     in a block comment, outside a body, or spelt `Hazard:`, `Warning:`, `Gotcha:`, `Caution:`, `Danger:`, `Beware:`
-    or `Careful:` is refused.
+    or `Careful:` is refused. Its safe fix (in `safeFixSpecs`) writes a line comment in a body whose mark is the word
+    `hazard`, in any case and with any separator or spacing, as `// hazard: ` and every word after the mark
+    (`hazardRewrites`); another word, a block or doc block, a mark outside a body and a mark with nothing after it stay
+    refused, for a person to word.
 
   Provenance and paths each keep a ledger (`ledgers/<law>.json`, in each package), compared with main's as the bans'
   ledgers are, which only falls; a ledger worked down to nothing keeps its root part, `{}`, so main holds it at
@@ -299,7 +328,7 @@ copied tests included, with no override.
   key: key by a primitive id, or mark the object with `Equal.byReferenceUnsafe`. The law has no ledger; its one named
   exception (`collectionsSpec` in `Laws/Collections.check.ts`) is Oxigraph's solutions, which the library returns as a
   native `Map`. Adding one is Benjamin's decision. In a Claude Code session it reads each file as it is edited
-  (`bun run beep hook idioms`).
+  (`bun run beep hook edit`, through `hook idioms`).
 - **Every command has its help** (Benjamin, 2026-12-03,
   explorations/ideal-architecture/decisions/2026-12-03-help-is-the-source-of-the-commands-documentation.md; `docs:check`):
   every command, flag and argument of the three CLIs (`bun run beep`, `bun run beep app`, `bun run beep ontology`) has
@@ -326,6 +355,26 @@ copied tests included, with no override.
   - `bun run beep laws unrun-examples` checks each file's `ts check` and `ts broken` fences separately. A file's
     `ts check` count is held by `ledgers/unrun-examples-check.json`, which can only fall against main. The
     doc-migration goal took the broken count to zero, so `ts broken` has no ledger: the law refuses every such fence.
+- **Every package task CI runs is held once by the partition table** (`ci-partitions:check`,
+  `bun run beep laws ci-partitions`; goals/ci-plan, step 3): the law reads the workspaces, never the workflow. Each
+  workspace's task of the full tier (`check`, `lint`, `test`, `build`, `prove`, `verify`, `fold`, `mutants:sample`,
+  `test:slow`, `test:live`, `reason`) that it has a script for, and each half of the root laws, is held by exactly one
+  partition of `packages/tooling/tool/cli/src/commands/Check/CiPartitions.data.ts`: whole, or by partitions that run
+  every part of it (`SLOW_SHARD`), each part once. It refuses a unit no partition holds, a unit held twice, a partition
+  that names a workspace the repository does not have, a profile rule that does not exist or names one, and an id two
+  partitions share. A package added to the repository lands in the partition that takes every package the others
+  leave. Its tests are `packages/tooling/tool/cli/test/CiPlan.test.ts`.
+- **Every law task names the files it reads, or is listed as reading the whole tree** (`law-inputs:check`,
+  `bun run beep laws law-inputs`; [check-selection](../goals/check-selection/SPEC.md), step 3): a law runs when a
+  change touches what it reads only if its task says what that is. The law reads the root's `turbo.json` and the
+  tooling package's, takes their law tasks as `check laws` does (the tooling package's own, and the documentation
+  ledgers' task the root declares for it), and refuses a law task with no `inputs` (or an empty list) that is not
+  listed by name in `WholeTreeLaw` (`packages/tooling/tool/cli/src/commands/Check/WholeTreeLaws.schema.ts`), a listed
+  task that names inputs, and a listed name that is no law task. Each listed law carries its reason there: a
+  type-aware program (`configs`, `scratch`), the names of every file (`scripts`), git's index against the ignore rules
+  (`tracked-ignored`), any text file (`private-paths`), what is installed (`patches:check`), or a container
+  (`ledger-laws:check`). Whether a law's inputs are the files it really reads is not held: that is the review of its
+  task. It reads nothing else, so turbo replays it. Its tests are `packages/tooling/tool/cli/test/LawInputs.test.ts`.
 - **Every runnable thing is a command, and the root keeps its closed list of names** (Benjamin, 2026-11-29 and 2026-12-03,
   explorations/ideal-architecture/decisions/2026-12-03-the-roots-script-list-is-closed-by-a-law.md;
   `scripts:check`, `bun run beep laws scripts`; `docs/standards/commands-only.md`): no script file, no interpreter line
@@ -342,7 +391,11 @@ copied tests included, with no override.
   dropped on purpose names its log level, `Effect.ignore({ log: "Warn", message })`, never a bare `Effect.ignore`,
   `Effect.ignoreCause` or a promise's `.catch(() => {})` (`swallow:check`); and every error class with a 4xx
   `httpApiStatus` declares `[ErrorReporter.severity]`, Warn for a 409 and a 429 and Info for the rest, so a refusal
-  is one line at that level with no stack (`reporting:check`); and `Effect.die` takes an `Invariant`
+  is one line at that level with no stack (`reporting:check`; its safe fix, in `safeFixSpecs`, gives a refusal on
+  `S.TaggedError`, its fields written out under plain keys, whose status asks Info and that declares no severity the
+  getter returning `"Info"`, the level a reporter writes it at undeclared, and imports `ErrorReporter` and `LogLevel`
+  where the file binds neither name (`reportingRewrites`); a 409, a 429, a wrong level, a `Domain.Rejection` and any
+  other base stay refused, for a person to write); and `Effect.die` takes an `Invariant`
   (`@inventory/kernel/Invariant`) or another tagged error, never a string or a template (`die:check`); and browser
   code (the app's `src/web`, a context's `web` package, `packages/client`, `packages/review`, the UI package and a
   foundation package of the kind `browser`, `@beep/browser` among them) runs
@@ -359,7 +412,8 @@ copied tests included, with no override.
   holds a `Scope.close` (`scopes:check`). None has a
   ledger, only `runs:check` has an exception (the reader worker, `packages/catalog/web/src/Reading/Reader.main.ts`,
   which has no page), and none but `die:check` reads a test. Given files (`bun run beep laws squash <file>…`),
-  each reads only those, and in a Claude Code session each reads each file as it is edited (`bun run beep hook idioms`).
+  each reads only those, and in a Claude Code session each reads each file as it is edited (`bun run beep hook edit`,
+  through `hook idioms`).
 
 - **Failures stay typed**: errors a caller can act on are `Schema.TaggedError`s (no class extending `Error`); no
   `try/catch` in a generator, no `async` function, no `new Promise`; `Effect.try` and `Effect.tryPromise` always have
@@ -376,7 +430,12 @@ copied tests included, with no override.
   emptiness test is `A.isReadonlyArrayEmpty`, `A.isReadonlyArrayNonEmpty`, `Str.isEmpty` or `Str.isNonEmpty`, never a
   `.length` against zero or one, a `.length` as a condition or a comparison with `""` (`empty-checks:check`); and every
   module opens with a JSDoc header closed by `@packageDocumentation`, never a `//` comment, every source module with
-  one (`module-headers:check`). Both read the vendored ui components too. And every list method the type-check's
+  one (`module-headers:check`). Its safe fix (`moduleHeaderRewrites`, listed in `safeFixSpecs`) writes an opening `//`
+  run or `/* */` block that a blank line follows as that header, word for word, and adds the blank line a header
+  lacks; the run's first line must start its line, and an indented `//` line right under it is joined to the run; a
+  comment that touches the first statement, a JSDoc block with no `@packageDocumentation`, a header after
+  `"use client"`, an indented first line, and a run holding a pragma, a tool's marker or a licence are left refused,
+  for a person to read. Both read the vendored ui components too. And every list method the type-check's
   `preferEffectArray` leaves alone (`.includes`, `.slice`, `.at`, `.indexOf`, `.lastIndexOf`, `.sort`, `.reverse`,
   `.concat`, and `Array.from`/`Array.of`) is an `effect/Array` call (`native-arrays:check`, ID-3), outside the vendored
   ui components and the `.mjs` scripts. No law has a ledger (goals/idiom-rules emptied and deleted the first two, the
@@ -384,7 +443,8 @@ copied tests included, with no override.
   `empty-checks:check`'s two, each a `.length` on a value that is not a list, and `native-arrays:check`'s three, the
   files that scan a file's bytes. Given files (`bun run beep laws empty-checks <file>…`), each reads only those, and
   in a Claude Code session all three read each file as it is edited and name the new line
-  and what to write (`bun run beep hook idioms`, beside `hook defaults`).
+  and what to write (`bun run beep hook edit`, through `hook idioms`, beside `hook defaults`).
+  `bun run beep laws schema-operations` checks schema-owned operations across maintained source and tests. The idioms edit hook gives ownership guidance on the edited file. See [SF-8](standards/schema-first.md#sf-8-call-pure-data-operations-on-the-owning-schema).
   The idioms edit hook also advises when code performs arithmetic or comparisons on projected epoch or duration values (ID-4 in [the idioms standard](standards/idioms.md)).
   These idiom rules refuse. The idiom hints (`bun run beep hook schema-idiom`) and the idiom indexes (`bun run beep
   schema-idioms`, `bun run beep effect-idioms`) are not laws: they advise, and only `index --check`, which compares a
@@ -409,7 +469,8 @@ copied tests included, with no override.
   (`PatchFile.make`), safe because they are bound when read. The root `.oxlintrc.json` says why (Benjamin,
   2026-12-05; `explorations/ideal-architecture/decisions/2026-12-05-unbound-method-is-off-in-every-lint.md`).
 - **No switch statement** in JavaScript, TypeScript or JSDoc examples. `bun run beep laws switch` reports
-  the statement and the match APIs to use. `hook idioms` gives the same guidance as an advisory hint. See
+  the statement and the match APIs to use. `hook idioms`, and `hook edit` through it, gives the same guidance as an
+  advisory hint. See
   [No switch statement](standards/no-switch.md) for coverage and the matcher choices.
 - **Nothing that differs or throws on Workers**: no bare `fetch`, `JSON.parse`/`JSON.stringify`, `process.env`,
   `setTimeout`, and no Node built-in import. Use `Effect.tryPromise` at the edge of a Promise API.
@@ -426,6 +487,19 @@ copied tests included, with no override.
   catalog without its lead, and a name of a pair declared by a package while the catalog does not name it
   (`docs/standards/tables.md`, TB-1). Each is a problem no command repairs. Its tests are
   `packages/tooling/tool/cli/test/ConfigSync.test.ts`, "the pins".
+- **Safe fixes are applied by `lint:fix` and the pre-commit hook** (Benjamin, 2026-12-05, "Edit hook and lint:fix";
+  the codemods exploration's decision on where safe fixes run). Seven laws have a safe fix, a rewrite that keeps
+  behaviour and is decided from one file's syntax: `option-identity`, `test-bodies`, `hazards`, `module-headers`, `reporting`, `props-types` and
+  `test-asserts` (`safeFixSpecs` in `Fix/SafeFixes.data.ts`; each law's entry in this list says what its fix writes).
+  `bun run lint:fix` applies them first, before the imports repair, oxlint and oxfmt, to every code file in its scope
+  (the changed files, every file with `--full`, the wholly staged files with `--staged`, which the pre-commit hook
+  runs and whose fixes join the commit); each file is fixed to its fixed point and written once, so a second run
+  changes nothing. A law's fix leaves a file that law's ledger holds places for, as the runner of the safe fixes
+  guards it for the edit hook too, and the file's other laws still fix it; a sweep, which lowers the ledger, fixes
+  it. A ledger that cannot be read holds nothing, so its law fixes the files it reads, and the law's own run reports
+  the ledger. A file a fix could not finish (the fix stopped, the fixes did not settle, the text could not
+  be read) is left as it was and named, and the run says so as it does for any fixer that left a problem. It prints,
+  for each law, the places and files it fixed. Its tests are `packages/tooling/tool/cli/test/LintFix.test.ts`.
 - **Shapes** (Benjamin, 2026-11-29; `docs/standards/shapes.md` and SF-9 in `docs/standards/schema-first.md`): a
   service's shape is a named `XShape` interface and each layer names its members, `const member: XShape["member"] = …`
   then `return X.of({ member, … })`, a helper returning `XShape` or a `Pick` of it ends `return { member, … }` the
@@ -453,15 +527,29 @@ copied tests included, with no override.
   narrows a `Result`, an `Exit` or an `Option` with the assert of `@effect/vitest/utils` that names the expected
   value, never `assertTrue(Result.isSuccess(x))` (and `assertFalse`, of `isSuccess`, `isFailure`, `isSome` and
   `isNone`) nor `expect(O.isSome(x)).toBe(true)` (or `false`, for a guard of `Result`, `Exit`, `Option`, `Schema` or
-  `Predicate`) (`test-asserts:check`). An `O.match` whose `onSome` is `identity` or `(a) => a` is a fallback: the
+  `Predicate`) (`test-asserts:check`). Its safe fix (in `safeFixSpecs`) writes `expect(O.isNone(x)).toBe(true)`,
+  `expect(O.isSome(x)).toBe(false)`, `assertTrue(O.isNone(x))` and `assertFalse(O.isSome(x))` as `assertNone(x)`, and
+  `expect(G).toBe(true)` as `assertTrue(G)` and `.toBe(false)` as `assertFalse(G)` for a guard `G` the law reads (a
+  call of a member named `is…` of `S`, `Schema`, `P`, `Predicate`, `O`, `Option`, `Result` or `Exit`, or a call of
+  one, as `S.is(X)(v)`) that is no hand narrowing (`O.isOption(v)` is written, `O.isSome(v)` is not), adding the
+  assert's import and removing one left unread (`testAssertsRewrites`); every `Some`, `Result` and `Exit` shape and an
+  assert given a message stay refused, for the reviewed sweep or a person, and a file that counts its asserts
+  (`expect.assertions`) is left whole.
+  An `O.match` whose `onSome` is `identity` or `(a) => a` is a fallback: the
   defaults law counts it as one wherever it reads, beside `getOrElse` (Benjamin, 2026-12-01, "an O.match identity is a
-  fallback"), and where it does not read (packages/tooling, the kit's vendored folders, `apps/inventory/cli`:
-  `defaultsReads`) it is written `O.getOrElse` (`option-identity:check`). A named set of words is a `LiteralKit` and its type, never a type
+  fallback"), and where it does not read (packages/tooling, `apps/inventory/cli`: `defaultsReads`) it is written
+  `O.getOrElse` (`option-identity:check`); the kit's vendored components are not read by either (Benjamin, 2026-12-05,
+  "the option-identity law leaves the vendored components"). A named set of words is a `LiteralKit` and its type, never a type
   alias that is a union of string literals; an alias inside a `declare namespace`, where a schema's encoded side is
   written out, is not read (`literal-aliases:check`). A test body that runs a generator is
   `Effect.fnUntraced(function* () { … })`, never an arrow that gives back `Effect.gen(…)` or
-  `Effect.scoped(Effect.gen(…))` (`test-bodies:check`). The first and the last read only tests (`isTest`). Each reads
-  the syntax tree, so a word in a comment or a string is no place. Each leaves out what the shapes laws leave out, and
+  `Effect.scoped(Effect.gen(…))` (`test-bodies:check`). The first and the last read only tests (`isTest`). Three of the
+  four have a safe fix (`safeFixSpecs` in `Fix/SafeFixes.data.ts`; the first's is said above), which rewrites only a place its law refuses and
+  only where what the code does is kept, and leaves every other place refused: `option-identity`'s writes the
+  `O.match` as `O.getOrElse` where `O` and the `identity` it names can only be Effect's (`optionIdentityRewrites`), and
+  `test-bodies`'s writes the arrow as `Effect.fnUntraced(G)`, or `Effect.fnUntraced(G, Effect.scoped)`, where the
+  arrow is plain, the generator `G` reads neither `this` nor `arguments`, and `Effect` is the module, declared nowhere
+  else (`testBodyRewrites`). Each reads the syntax tree, so a word in a comment or a string is no place. Each leaves out what the shapes laws leave out, and
   the kit's hashed files. Each has a ledger of the places on 2026-12-01 (`ledgers/<law>.json` in each package: 707,
   44, 33 and 64), and the number only falls. What they do not see, each passed as no place: a guard called through
   another name, `expect(...).toEqual(true)`, an `O.match` reached through a helper, a union alias
@@ -735,7 +823,12 @@ ledger part, so a base from before the marker is still a base.
   (its second type argument), a value the file draws as JSX, which has no props, and a default export with no name,
   which is asked for one when it takes props. A component with no parameter, one the file does not export and a
   re-export pass. Its ledgers (`ledgers/props-types.json` in each UI package) list each file's number of such
-  components, which only falls. Its tests are `packages/tooling/tool/cli/test/PropsTypes.test.ts`.
+  components, which only falls. Its tests are `packages/tooling/tool/cli/test/PropsTypes.test.ts`. Its safe fix
+  (`propsTypesRewrites`, listed in `safeFixSpecs` and given the same files) declares `type <Component>Props = …` of a
+  type written in place (an inline type, a type written out, a type of another name) above the component and its doc
+  block, unexported, and writes that name where the type was; an imported `<Component>Props`, a default export with no
+  name, a component with a type parameter or overloads, a name the file already carries anywhere, and a place where a
+  comment or a tool's directive would part from its line stay refused, for a person to write.
 
 - **`laws schema-messages`** (`schema-messages:check`, [reader locale](standards/locale.md)) finds a `message` in annotation or filter options
   on Effect Schema and project identity receivers, including local option literals and spreads. Put the wording in
