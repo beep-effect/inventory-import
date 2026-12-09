@@ -25,6 +25,7 @@ import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { readEntries } from "../../Text.schema.ts"
+import type { LocalStage } from "../Check/CheckChanged.schema.ts"
 import type { PushCheckout, PushVia } from "../Check/CheckRecord.schema.ts"
 import {
   RunStart,
@@ -597,6 +598,8 @@ interface CheckoutUnderTest {
   readonly lease: HeldLease
   readonly remote: string
   readonly started: number
+  /** The hook checks the first stage; `ci preflight`, asked by hand, every step CI selects. */
+  readonly via: PushVia
 }
 
 /**
@@ -617,6 +620,9 @@ const coverPush = Effect.fnUntraced(function* (input: {
   yield* coverRecording(changed)
 })
 
+/** How much of the change a push checks: the hook its first stage, `ci preflight` every step CI selects. */
+const stageOf = (via: PushVia): LocalStage => (via === "Hook" ? "first" : "reached")
+
 /** The checks of a prospective merge once it is checked out: the workflows, the install, the plan and its steps. */
 const checkCheckout = Effect.fn("PrePush.checkout")(function* (
   checkout: CheckoutUnderTest
@@ -626,7 +632,7 @@ const checkCheckout = Effect.fn("PrePush.checkout")(function* (
   yield* coverPush({ cwd, base })
   yield* verifyPrePushWorkflows(cwd)
   yield* installCheckout({ cwd, lease })
-  const steps = yield* prePushPlan({ cwd, base })
+  const steps = yield* prePushPlan({ cwd, base, stage: stageOf(checkout.via) })
   if (O.isSome(draft)) {
     const receipts = yield* checkDraftSteps({ cwd, root, head, base, steps, draft: draft.value, lease })
     yield* fs.writeFileString(
@@ -703,7 +709,7 @@ const checkHead = Effect.fn("PrePush.head")(function* ({
   yield* gitAt(cwd)(["checkout", "--quiet", "--detach", commit])
   yield* Console.log(`PREFLIGHT ${destination}: head=${head} base=${base} tree=${tree}`)
   // The push is one recorded run from here (the hook's own process is its tree's root), each step a part of it.
-  yield* checkCheckout({ cwd, root, base, head, tree, destination, draft, lease, remote, started }).pipe(
+  yield* checkCheckout({ cwd, root, base, head, tree, destination, draft, lease, remote, started, via }).pipe(
     recordedWhenGiven(
       RunStart.make({
         subject: RunSubject.cases.Push.make({ via, destination, head, base }),

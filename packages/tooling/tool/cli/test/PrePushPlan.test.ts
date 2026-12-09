@@ -32,6 +32,7 @@ import { vi } from "vitest"
 import { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { checkRunCommand } from "../src/commands/Check/Check.command.ts"
+import type { LocalStage } from "../src/commands/Check/CheckChanged.schema.ts"
 import { TurboCounts } from "../src/commands/Check/CheckRecord.schema.ts"
 import { CheckRecorder } from "../src/commands/Check/CheckRecorder.service.ts"
 import type { CheckRunFailed } from "../src/commands/Check/CheckSummary.schema.ts"
@@ -78,9 +79,13 @@ type Failure = RepoError | Config.ConfigError | PlatformError | S.SchemaError | 
  * The plan a push makes when every CI profile selects its job, the documents' selection as `documents` says: CI's
  * plan allocates every partition, but the package checks a documents-only change leaves out.
  */
-const planWith = Effect.fn("planWith")(function* (
-  documents: boolean
-): Effect.fn.Return<ReadonlyArray<PrePushStep>, RepoError | Config.ConfigError | PlatformError> {
+const planWith = Effect.fn("planWith")(function* ({
+  documents,
+  stage
+}: {
+  readonly documents: boolean
+  readonly stage: LocalStage
+}): Effect.fn.Return<ReadonlyArray<PrePushStep>, RepoError | Config.ConfigError | PlatformError> {
   const ids = A.map(partitions, (partition) => partition.id)
   const plan = yield* planLine({
     allocated: documents
@@ -99,7 +104,7 @@ const planWith = Effect.fn("planWith")(function* (
       const repo = yield* Repo
       const fs = yield* FileSystem.FileSystem
       yield* fs.chmod(repo.join(repo.root, "bin/bun"), 0o755)
-      return yield* prePushPlan({ cwd: repo.root, base: "0123abc" }).pipe(
+      return yield* prePushPlan({ cwd: repo.root, base: "0123abc", stage }).pipe(
         withEnv({ PATH: `${repo.join(repo.root, "bin")}:/usr/bin:/bin` })
       )
     })
@@ -123,6 +128,53 @@ const checked = (step: PrePushStep) => ({
   env: R.remove(step.env ?? {}, "VITEST_MAX_WORKERS")
 })
 
+/**
+ * The laws of today's plan, word for word: each half runs the law partitions CI's plan allocates it, the root's four
+ * and the documentation's one.
+ */
+const todaysLaws: ReadonlyArray<PrePushStep> = [
+  {
+    name: "CI documentation laws",
+    args: [
+      "run",
+      "--silent",
+      "beep",
+      "check",
+      "laws",
+      "--shard",
+      "documentation",
+      "--part",
+      "laws-documentation",
+      "--",
+      "--concurrency=2"
+    ],
+    env: { VITEST_MAX_WORKERS: "1" }
+  },
+  {
+    name: "CI root laws",
+    args: [
+      "run",
+      "--silent",
+      "beep",
+      "check",
+      "laws",
+      "--shard",
+      "root",
+      "--part",
+      "laws-ledgers",
+      "--part",
+      "laws-scratch",
+      "--part",
+      "laws-heavy",
+      "--part",
+      "laws-root",
+      "--",
+      "--concurrency=10"
+    ],
+    env: { VITEST_MAX_WORKERS: "1" }
+  }
+]
+
 /** Today's plan before this change, word for word, with every profile selected. */
 const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
   const turbo = (args: ReadonlyArray<string>) => ["x", "--no-install", "turbo", "run", ...args]
@@ -133,16 +185,7 @@ const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
     task === "prove" ? false : documents || !A.contains(["check", "lint", "test", "test:second"], task)
   )
   return [
-    {
-      name: "CI documentation laws",
-      args: beep("check", "laws", "--shard", "documentation", "--", "--concurrency=2"),
-      env: { VITEST_MAX_WORKERS: "1" }
-    },
-    {
-      name: "CI root laws",
-      args: beep("check", "laws", "--shard", "root", "--", "--concurrency=10"),
-      env: { VITEST_MAX_WORKERS: "1" }
-    },
+    ...todaysLaws,
     ...(documents
       ? []
       : [
@@ -344,7 +387,10 @@ describe("the push's plan", () => {
   it.effect(
     "runs every turbo step through the check's runner with today's widths as its ceilings",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure> {
-      const plans = [yield* planWith(false), yield* planWith(true)]
+      const plans = [
+        yield* planWith({ documents: false, stage: "reached" }),
+        yield* planWith({ documents: true, stage: "reached" })
+      ]
       A.forEach(plans, (plan) =>
         A.forEach(plan, (step) => {
           const turbo = A.contains(step.args, "turbo") || step.ceilings !== undefined
@@ -384,10 +430,26 @@ describe("the push's plan", () => {
   )
 
   it.effect(
+    "runs the first stage alone for the hook, the laws, and names every other step CI selects as CI's",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure> {
+      for (const documents of [false, true]) {
+        const mark = yield* consoleMark
+        const first = yield* planWith({ documents, stage: "first" })
+        const [logs] = yield* linesSince(mark)
+        expect(A.map(first, checked)).toEqual(A.map(todaysLaws, checked))
+        const theirs = A.filter(today(documents), (step) => !A.some(todaysLaws, (law) => law.name === step.name))
+        expect(A.filter(A.map(logs, String), Str.startsWith("CI ONLY: "))).toEqual(
+          A.map(theirs, (step) => `CI ONLY: ${step.name}`)
+        )
+      }
+    })
+  )
+
+  it.effect(
     "checks every task it checked before, the shards, the property runs and the slow tests' --no-cache too",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure> {
-      const without = yield* planWith(false)
-      const withDocuments = yield* planWith(true)
+      const without = yield* planWith({ documents: false, stage: "reached" })
+      const withDocuments = yield* planWith({ documents: true, stage: "reached" })
       expect(A.map(without, checked)).toEqual(A.map(today(false), checked))
       expect(A.map(withDocuments, checked)).toEqual(A.map(today(true), checked))
       // The slow tests' own words still reach vitest, after turbo's -- and past the runner's.
@@ -865,7 +927,7 @@ describe("the draft path", () => {
   it.effect(
     "lets a draft carry only the laws and packages steps, which reached it through the runner before",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure> {
-      const plan = yield* planWith(false)
+      const plan = yield* planWith({ documents: false, stage: "reached" })
       expect(
         A.map(
           A.filter(plan, (step) => step.draftable === true),
@@ -1003,7 +1065,7 @@ describe("the push's widths on this host's budget", () => {
   it.effect(
     "never go above the budget file or the step's ceilings, alone or beside one other run",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure> {
-      const plan = yield* planWith(false)
+      const plan = yield* planWith({ documents: false, stage: "reached" })
       const table = A.map(plan, (step) =>
         step.ceilings === undefined && !A.contains(step.args, "turbo")
           ? [step.name, "no turbo", "no turbo"]

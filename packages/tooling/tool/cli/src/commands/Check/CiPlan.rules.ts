@@ -397,3 +397,23 @@ export const lawsHeldBy = (input: {
     }
   })(partition.work.laws)
 }
+
+/**
+ * The first stage of a plan for one half of the laws: the law partitions of that half the plan allocates, in the
+ * table's order. It is what a change is checked with before any heavy job: the laws it touches, each replayed by turbo
+ * while the files it reads are unchanged. The local commands run it, and every other partition stays CI's.
+ *
+ * @category getters
+ */
+export const firstStage = (input: {
+  readonly plan: CiPlan
+  readonly table: ReadonlyArray<Partition>
+  readonly shard: LawsShard
+}): ReadonlyArray<PartitionId> =>
+  A.flatMap(input.table, (partition) =>
+    PartitionWork.guards.Laws(partition.work) &&
+    partition.work.shard === input.shard &&
+    allocates({ plan: input.plan, partition: partition.id })
+      ? A.of(partition.id)
+      : A.empty<PartitionId>()
+  )

@@ -5,6 +5,7 @@ import * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import type { PlatformError } from "effect/PlatformError"
+import * as R from "effect/Record"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 
@@ -12,7 +13,9 @@ import { vi } from "vitest"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
+import { lawPackage, lawPackageDir } from "../src/Turbo.schema.ts"
 import { checkChanged } from "../src/commands/Check/CheckChanged.command.ts"
+import type { LocalStage } from "../src/commands/Check/CheckChanged.schema.ts"
 import {
   ChangedCheckInput,
   ChangedCheckPlan,
@@ -22,6 +25,8 @@ import {
   changedCheckPlan
 } from "../src/commands/Check/CheckChanged.schema.ts"
 import type { CheckRunFailed } from "../src/commands/Check/CheckSummary.schema.ts"
+import { LawSelection, PartitionWork } from "../src/commands/Check/CiPartition.schema.ts"
+import { partitions } from "../src/commands/Check/CiPartitions.data.ts"
 import { inTree, json, onMain } from "./support/tree.ts"
 
 const leaf = CheckPackage.make({ name: "@x/leaf", scripts: ["check", "lint", "test"], dependencies: [] })
@@ -43,14 +48,39 @@ const dispatchedFor = ({
   readonly file: string
   readonly selected: ReadonlyArray<{ readonly name: string }>
 }) =>
-  inTree(
-    {
+  changedIn({
+    tree: {
       "package.json": json({
         name: "root",
         workspaces: ["packages/*"],
         scripts: { check: "beep check run --tier loop --" }
       }),
-      "turbo.json": json({ tasks: { "//#defaults:check": {}, "//#assertions:check": {}, check: {} } }),
+      "turbo.json": json({ tasks: { "//#defaults:check": {}, "//#assertions:check": {}, check: {} } })
+    },
+    file,
+    selected,
+    stage: "reached"
+  })
+
+/**
+ * Runs `check changed` at `stage` in a tree of two packages and `tree`'s files, on a branch one commit past main with
+ * `file` written and not committed, through a turbo of the test's own: `ls` answers `selected`, and each run appends
+ * its words, one run a line.
+ */
+const changedIn = ({
+  tree,
+  file,
+  selected,
+  stage
+}: {
+  readonly tree: Readonly<Record<string, string>>
+  readonly file: string
+  readonly selected: ReadonlyArray<{ readonly name: string }>
+  readonly stage: LocalStage
+}) =>
+  inTree(
+    {
+      ...tree,
       "packages/leaf/package.json": json({ name: "@x/leaf", scripts: { test: "true", prove: "true" } }),
       "packages/model/package.json": json({ name: "@x/model", scripts: { test: "true", prove: "true" } }),
       "bin/turbo": A.join(
@@ -60,7 +90,7 @@ const dispatchedFor = ({
           "  printf '%s\n' \"$@\" > selected.txt",
           `  printf '%s' '${json({ packages: { items: selected } })}'`,
           "else",
-          "  printf '%s\n' \"$@\" > dispatched.txt",
+          "  printf '%s\n' \"$*\" >> dispatched.txt",
           "fi"
         ],
         "\n"
@@ -99,15 +129,23 @@ const dispatchedFor = ({
         Effect.sync(() => {
           vi.stubEnv("PATH", `${bin}:${oldPath}`)
         }),
-        () => checkChanged({ base: O.none(), args: [] }),
+        () => checkChanged({ base: O.none(), stage, args: [] }),
         () =>
           Effect.sync(() => {
             vi.unstubAllEnvs()
           })
       )
       const dispatched = yield* repo.text(repo.join(repo.root, "dispatched.txt"))
-      const listed = yield* repo.text(repo.join(repo.root, "selected.txt"))
-      return { base: Str.trim(base.stdout), run: Str.split("\n")(dispatched), ls: Str.split("\n")(listed) }
+      const runs = A.filter(Str.split("\n")(dispatched), Str.isNonEmpty)
+      const listed = (yield* repo.exists(repo.join(repo.root, "selected.txt")))
+        ? yield* repo.text(repo.join(repo.root, "selected.txt"))
+        : ""
+      return {
+        base: Str.trim(base.stdout),
+        runs,
+        run: O.match(A.head(runs), { onNone: A.empty<string>, onSome: Str.split(" ") }),
+        ls: Str.split("\n")(listed)
+      }
     })
   )
 
@@ -153,6 +191,40 @@ describe("changed check planner", () => {
     })
   )
 
+  it.effect(
+    "runs the laws of the plan's first stage alone, and no package task, by default",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      RepoError | Config.ConfigError | CheckRunFailed | PlatformError
+    > {
+      // Every law the partition table names is a task of the law package's own turbo.json, so each law partition
+      // holds one at least; the root's own law and the documentation ledgers take the rest of each half.
+      const named = A.flatMap(partitions, (partition) =>
+        PartitionWork.guards.Laws(partition.work) && LawSelection.guards.Named(partition.work.laws)
+          ? partition.work.laws.laws
+          : A.empty<string>()
+      )
+      const own = A.map(named, Str.slice(`${lawPackage}#`.length))
+      const { runs } = yield* changedIn({
+        tree: {
+          "package.json": json({ name: "root", workspaces: ["packages/*"] }),
+          "turbo.json": json({
+            tasks: { "//#defaults:check": {}, [`${lawPackage}#doc-ledgers:check`]: {}, check: {}, lint: {}, test: {} }
+          }),
+          [`${lawPackageDir}/turbo.json`]: json({ tasks: R.fromEntries(A.map(own, (task) => [task, {}])) })
+        },
+        file: "packages/leaf/edited.ts",
+        selected: [{ name: "@x/leaf" }],
+        stage: "first"
+      })
+      const words = A.flatMap(runs, Str.split(" "))
+      expect(A.every(runs, Str.startsWith("run "))).toBe(true)
+      for (const law of [...named, "//#defaults:check", `${lawPackage}#doc-ledgers:check`]) expect(words).toContain(law)
+      for (const task of ["check", "lint", "test", "@x/leaf#test", "@x/leaf#prove"]) expect(words).not.toContain(task)
+      expect(A.some(words, Str.startsWith("--filter"))).toBe(false)
+    })
+  )
+
   it("forwards turbo flags when Bun consumed the separator, preserving explicit separators and CLI help", () => {
     expect(changedCheckArguments(["check", "changed", "--filter=@x/a", "--force"])).toEqual([
       "check",
@@ -181,6 +253,15 @@ describe("changed check planner", () => {
       "--force"
     ])
     expect(changedCheckArguments(["check", "changed", "--base", "abc"])).toEqual(["check", "changed", "--base", "abc"])
+    expect(
+      changedCheckArguments(["check", "changed", "--stage", "reached", "--base", "abc", "--concurrency=2"])
+    ).toEqual(["check", "changed", "--stage", "reached", "--base", "abc", "--", "--concurrency=2"])
+    expect(changedCheckArguments(["check", "changed", "--stage", "reached"])).toEqual([
+      "check",
+      "changed",
+      "--stage",
+      "reached"
+    ])
     expect(changedCheckArguments(["check", "run", "--", "turbo", "run", "check"])).toEqual([
       "check",
       "run",

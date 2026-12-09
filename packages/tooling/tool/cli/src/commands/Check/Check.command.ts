@@ -17,6 +17,7 @@ import { emit } from "../../Report.schema.ts"
 import { checkAffects } from "./CheckAffects.command.ts"
 import { checkBaselineCommand } from "./CheckBaseline.command.ts"
 import { checkChanged } from "./CheckChanged.command.ts"
+import { LocalStage } from "./CheckChanged.schema.ts"
 import { checkHistoryCommand } from "./CheckHistory.command.ts"
 import { checkLaws, checkTier } from "./CheckLaws.command.ts"
 import { checkPackages } from "./CheckPackages.command.ts"
@@ -100,7 +101,8 @@ export const checkRunCommand = Command.make(
   ])
 )
 /**
- * Checks changed packages and their dependents, with only the changed packages' own tests.
+ * Checks the change's first stage, the laws CI's plan runs before its heavy jobs; with `--stage reached`, also the
+ * changed packages and their dependents, with only the changed packages' own tests.
  *
  * @category programs
  */
@@ -113,20 +115,32 @@ export const checkChangedCommand = Command.make(
       ),
       Flag.optional
     ),
+    stage: Flag.Literals("stage", LocalStage.literals).pipe(
+      Flag.withDescription(
+        "first: the laws of the change's first stage, as CI's plan runs them before its heavy jobs; reached: also the type-check and lint of the changed packages and their dependents, and the changed packages' own tests and proofs"
+      ),
+      Flag.withDefault("first")
+    ),
     args: Argument.String("args").pipe(Argument.withDescription("Turbo's flags, after --"), Argument.variadic())
   },
-  ({ base, args }) =>
-    checkChanged({ base, args }).pipe(recordedAs(startOf({ subject: RunSubject.cases.Changed.make({ base }), args })))
+  ({ base, stage, args }) =>
+    checkChanged({ base, stage, args }).pipe(
+      recordedAs(startOf({ subject: RunSubject.cases.Changed.make({ base }), args }))
+    )
 ).pipe(
   Command.withShortDescription(
-    "Check what the change reaches: every law, the changed packages and their dependents, and the changed packages' tests"
+    "Check the change's first stage: the laws CI's plan runs before its heavy jobs, each replayed while what it reads is unchanged"
   ),
   Command.withDescription(
-    "Check what the change reaches, before every commit (`bun run check:changed`): all root laws, the type-check and lint of the changed packages and their dependents, and the changed packages' own tests and proofs. The change is counted from where HEAD and `origin/main` meet, or from `--base <commit>` (`bun run beep check changed --base <commit> -- <turbo flags>`), which the merge gate gives it."
+    "Check the change's first stage, before every commit (`bun run check:changed`): the law partitions CI's plan allocates the change (`bun run beep ci plan`), run as `bun run beep check laws --part` runs them. Turbo replays each law while the files it reads are unchanged, and the ledger laws proven by file judge the changed files against main's ledger. The type-check, lint, tests, proofs and builds the change reaches are CI's heavy jobs'; `--stage reached` runs here as well the type-check and lint of the changed packages and their dependents and the changed packages' own tests and proofs, as the merge gate does. The change is counted from where HEAD and `origin/main` meet, or from `--base <commit>` (`bun run beep check changed --base <commit> -- <turbo flags>`)."
   ),
   examples([
     { does: "The check before every commit, counted from where HEAD and origin/main meet" },
-    { words: "--base HEAD~3", does: "The same, counted from three commits back" }
+    { words: "--base HEAD~3", does: "The same, counted from three commits back" },
+    {
+      words: "--stage reached",
+      does: "Also the type-check, lint, tests and proofs of the packages the change reaches"
+    }
   ])
 )
 /**

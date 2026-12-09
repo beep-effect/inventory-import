@@ -709,7 +709,7 @@ describe("static reference in the publication plan", () => {
           },
           Effect.gen(function* () {
             const repo = yield* Repo
-            const steps = yield* prePushPlan({ cwd: repo.root, base: "main" })
+            const steps = yield* prePushPlan({ cwd: repo.root, base: "main", stage: "reached" })
             const selected = A.filter(steps, (step) => step.name === "CI static reference")
             expect(A.map(selected, (step) => step.args)).toEqual(
               documents ? [] : [["run", "--cwd", "apps/docs", "test:reference"]]

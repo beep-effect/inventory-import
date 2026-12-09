@@ -750,7 +750,7 @@ describe("the check recorder", () => {
         vi.stubEnv("PATH", `${repo.join(repo.root, "bin")}:${path}`)
         yield* recorder
           .recorded(
-            checkChanged({ base: O.none(), args: [] }),
+            checkChanged({ base: O.none(), stage: "reached", args: [] }),
             RunStart.make({
               subject: RunSubject.cases.Changed.make({ base: O.none() }),
               args: [],

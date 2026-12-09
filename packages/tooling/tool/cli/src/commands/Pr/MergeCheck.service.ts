@@ -110,7 +110,7 @@ export const MergeCheckLive: Layer.Layer<MergeCheck, never, Repo | ChildProcessS
             .spawn(
               ChildProcess.make(
                 "bun",
-                ["run", "beep", "check", "changed", "--base", run.base, "--", "--concurrency=2"],
+                ["run", "beep", "check", "changed", "--stage", "reached", "--base", run.base, "--", "--concurrency=2"],
                 { cwd: run.dir, stdin: "ignore", stdout: "inherit", stderr: "inherit", extendEnv: true }
               )
             )
