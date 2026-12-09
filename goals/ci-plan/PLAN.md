@@ -12,7 +12,7 @@ One pull request a step; steps 1 and 2 are the first slice and may land in eithe
 | # | Step | Waits on | Status |
 | --- | --- | --- | --- |
 | 1 | The census: `bun run beep ci census` over a window of `ci.yml` runs, per event and per job, wait and work at p50 and p95, and the time to each required name's answer. The baseline of the week before step 2 is written here | nothing | done |
-| 1b | The census is given a quota guard: it reads GitHub's remaining core quota before it starts and refuses, in words, a window whose calls (one listing a hundred runs, one of jobs a run) would take more than half of what is left; `--budget` overrides. The baseline week is run after it lands, in a quiet hour | 1 merged and `main` green | done |
+| 1b | The census is given a quota guard: it reads GitHub's remaining core quota before it starts and refuses, in words, a window whose calls (one listing a hundred runs, one of jobs a run) would take more than half of what is left; `--budget` overrides. The baseline week is run after it lands, in a quiet hour | 1 merged and `main` green | doing |
 | 2 | The forced run moves to the merge group: `ci.yml`'s token, mode, force and environment expressions; the `turbo-cache-write` environment admits `gh-readonly-queue/main/*` (through the API while the stack's deploy is held, [#1157](https://github.com/beep-effect/inventory-import/issues/1157), and in `packages/infra` so the two agree); the hook's fingerprint of `ci.yml`. One merged pull request is read for a forced group and a replayed push | nothing | done |
 | 3a | The plan, without the workflow: `Partition` and `CiPlan` schemas, the table (each partition naming the rule of `CheckProfile.schema.ts` that says what reaches it, its weight and, where it runs alone, the reason), `bun run beep ci plan` printing the matrix for an event and a change, the derive-again check a job runs, and the law that holds the table to the workspace. `ci.yml` is not touched | 1, for the weights | done |
 | 3b | The planned matrix in `ci.yml`: a plan job, the jobs allocated from its output, each deriving the plan again, short work packed by weight, the two aggregates passing a stated skip; the hook reading the table; the fingerprint | 2 and 3a, which change the same file and the table | todo |
@@ -22,8 +22,9 @@ One pull request a step; steps 1 and 2 are the first slice and may land in eithe
 ## Baseline
 
 The week before step 2 merged, 2026-11-28 21:34 UTC to 2026-12-05 21:34 UTC, read on 2026-12-09 with
-`bun run beep ci census --since 2026-11-28T21:34:00Z --until 2026-12-05T21:34:00Z`: 4,285 completed runs of `ci.yml`,
-first attempts only (31 reruns left out). `main` was red in this window: 124 of 1,190 pushes to it failed (10%), and
+`bun run beep ci census --since 2026-11-28T21:34:00Z --until 2026-12-05T21:34:00Z --budget 900`: the listing gave
+4,285 completed runs of `ci.yml`; 31 of them are reruns and are left out, so the tables count 4,254 first attempts.
+`main` was red in this window: 124 of 1,190 pushes to it failed (10%), and
 635 were cancelled. Times in seconds, nearest rank.
 
 | Event | Completed | Success | Failure | Cancelled |
@@ -58,6 +59,13 @@ The wait for a runner is most of the p95: on a pull request every job waited 13 
 | Check, test and build (all but the two longest) | 527 | 470 | 642 |
 | The model against the review region | 452 | 635 | 451 |
 | The app's slow tests, the second half | 264 | not run | 638 |
+
+To read this table again: the census keeps each run's jobs under `~/.cache/beep/ci-census`, and it took four
+budgeted censuses to fill that for this window (about 3,300 calls; a census without `--budget` is refused while
+the reads not in the cache would take more than half of the quota left, which from an empty cache they do). From
+an empty cache, run the command with `--budget 1200` once in each of four hours of quota, then once more: the last
+prints the table. With the cache filled, one census with `--budget 900` prints it, since 745 runs are read again
+every time.
 
 One afternoon read job by job is in [report 01](../../explorations/ci-sharding/research/01-where-the-time-goes.md).
 
@@ -110,7 +118,10 @@ One afternoon read job by job is in [report 01](../../explorations/ci-sharding/r
   fixes and merged as b5aa5a2ab, its 27 checks green. The plan log's pull request, #1407, merged as 64515dec6.
 - 2026-12-09. Step 4's research lane failed before writing anything, the Claude weekly limit being spent until
   2026-12-12. Not restarted yet.
-- 2026-12-09. The baseline week was read and written above; steps 1 and 1b are done. It took about 3,300 calls to
+- 2026-12-09. The baseline week was read and written above; step 1 is done. Step 1b stays `doing`: the guard
+  counts the reads of jobs and not the listing, which runs before it, so a census whose runs are all in the cache
+  is never refused though its listing alone (about 100 calls for this window) may pass half of what is left; and
+  the cache fault below. Both are owed in one pull request. It took about 3,300 calls to
   GitHub over three hours of quota, and drained the shared quota once: of the window's runs, 745 are never kept by
   the census's cache (a completed run with no job, or with a job that has no completion time), so every census
   reads them again, the oldest first, and a budget under their number reads the same runs each time and prints no
