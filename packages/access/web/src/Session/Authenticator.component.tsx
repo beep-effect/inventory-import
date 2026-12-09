@@ -31,6 +31,7 @@ import { RecoveryHistory } from "./RecoveryHistory.component.tsx"
 type Enrollment = typeof enrollment
 type Secret = Redacted.Redacted<string>
 type AuthenticatorDialogProps = { readonly features: O.Option<SignInFeatures> }
+type Attempt = { readonly failed: boolean; readonly waiting: boolean }
 
 function ConfirmSecret(props: {
   readonly label: string
@@ -79,42 +80,52 @@ function SetupKey({
   readonly details: { readonly totpURI: Secret; readonly backupCodes: ReadonlyArray<Secret> }
 }) {
   const [result, activate] = useAtom(actions.activate)
-  if (AsyncResult.isSuccess(result)) return <p role="status">Your authenticator is now enabled.</p>
-  const key = new URL(Redacted.value(details.totpURI)).searchParams.get("secret")
-  return (
-    <div className="grid gap-3">
-      <p>Add Inventory as a time-based account in your authenticator app using this setup key.</p>
-      <code className="break-all select-all">{key}</code>
-      <p>Save these ten recovery codes somewhere private. Each can be used once if you lose your authenticator.</p>
-      <ul className="grid grid-cols-2 gap-1 font-mono">
-        {A.map(details.backupCodes, (code) => (
-          <li key={Redacted.value(code)}>{Redacted.value(code)}</li>
-        ))}
-      </ul>
-      <ConfirmSecret
-        label="Code from your authenticator"
-        button="Activate authenticator"
-        failed={AsyncResult.isFailure(result)}
-        waiting={result.waiting}
-        submit={activate}
-      />
-    </div>
-  )
+  const setup = (attempt: Attempt) => {
+    const key = new URL(Redacted.value(details.totpURI)).searchParams.get("secret")
+    return (
+      <div className="grid gap-3">
+        <p>Add Inventory as a time-based account in your authenticator app using this setup key.</p>
+        <code className="break-all select-all">{key}</code>
+        <p>Save these ten recovery codes somewhere private. Each can be used once if you lose your authenticator.</p>
+        <ul className="grid grid-cols-2 gap-1 font-mono">
+          {A.map(details.backupCodes, (code) => (
+            <li key={Redacted.value(code)}>{Redacted.value(code)}</li>
+          ))}
+        </ul>
+        <ConfirmSecret
+          label="Code from your authenticator"
+          button="Activate authenticator"
+          failed={attempt.failed}
+          waiting={attempt.waiting}
+          submit={activate}
+        />
+      </div>
+    )
+  }
+  return AsyncResult.match(result, {
+    onInitial: (initial) => setup({ failed: false, waiting: initial.waiting }),
+    onFailure: (failure) => setup({ failed: true, waiting: failure.waiting }),
+    onSuccess: () => <p role="status">Your authenticator is now enabled.</p>
+  })
 }
 
 function PasswordEnrollment({ actions }: { readonly actions: Enrollment }) {
   const [result, begin] = useAtom(actions.byPassword)
-  if (AsyncResult.isSuccess(result)) return <SetupKey actions={actions} details={result.value} />
-  return (
+  const confirm = (attempt: Attempt) => (
     <ConfirmSecret
       label="Current password"
       button="Set up authenticator"
       password
-      failed={AsyncResult.isFailure(result)}
-      waiting={result.waiting}
+      failed={attempt.failed}
+      waiting={attempt.waiting}
       submit={begin}
     />
   )
+  return AsyncResult.match(result, {
+    onInitial: (initial) => confirm({ failed: false, waiting: initial.waiting }),
+    onFailure: (failure) => confirm({ failed: true, waiting: failure.waiting }),
+    onSuccess: (success) => <SetupKey actions={actions} details={success.value} />
+  })
 }
 
 function EmailEnrollment({
@@ -124,12 +135,11 @@ function EmailEnrollment({
 }: AuthenticatorDialogProps & { readonly actions: Enrollment; readonly email: Secret }) {
   const [sent, send] = useAtom(actions.send)
   const [result, begin] = useAtom(actions.byEmail)
-  if (AsyncResult.isSuccess(result)) return <SetupKey actions={actions} details={result.value} />
-  return (
+  const request = (attempt: Attempt) => (
     <div className="grid gap-3">
       <TurnstileChallenge features={features} />
       <p>Confirm your identity with a fresh sign-in code sent to {Redacted.value(email)}.</p>
-      <Button variant="outline" disabled={sent.waiting || result.waiting} onClick={() => send(email)}>
+      <Button variant="outline" disabled={sent.waiting || attempt.waiting} onClick={() => send(email)}>
         Send a fresh email code
       </Button>
       {AsyncResult.isFailure(sent) ? <p role="alert">Inventory could not send the code. Try again.</p> : null}
@@ -137,25 +147,35 @@ function EmailEnrollment({
         <ConfirmSecret
           label="Email sign-in code"
           button="Set up authenticator"
-          failed={AsyncResult.isFailure(result)}
-          waiting={result.waiting}
+          failed={attempt.failed}
+          waiting={attempt.waiting}
           submit={(code) => begin({ email, code })}
         />
       ) : null}
     </div>
   )
+  return AsyncResult.match(result, {
+    onInitial: (initial) => request({ failed: false, waiting: initial.waiting }),
+    onFailure: (failure) => request({ failed: true, waiting: failure.waiting }),
+    onSuccess: (success) => <SetupKey actions={actions} details={success.value} />
+  })
 }
 
 function EnrollmentSettings(props: AuthenticatorDialogProps) {
   const actions = enrollment
   const status = useAtomValue(actions.status)
-  if (AsyncResult.isFailure(status)) return <p role="alert">Could not load authenticator settings.</p>
-  if (!AsyncResult.isSuccess(status)) return <p role="status">Loading authenticator settings…</p>
-  if (status.value.enabled) return <p>Your authenticator is enabled. If you lose it, sign in with a recovery code.</p>
-  if (status.value.hasPassword) return <PasswordEnrollment actions={actions} />
-  if (!O.exists(props.features, (site) => O.contains(site.emailCode, true)))
-    return <p>Email confirmation is unavailable on this site.</p>
-  return <EmailEnrollment actions={actions} email={status.value.email} features={props.features} />
+  return AsyncResult.match(status, {
+    onInitial: () => <p role="status">Loading authenticator settings…</p>,
+    onFailure: () => <p role="alert">Could not load authenticator settings.</p>,
+    onSuccess: (success) => {
+      if (success.value.enabled)
+        return <p>Your authenticator is enabled. If you lose it, sign in with a recovery code.</p>
+      if (success.value.hasPassword) return <PasswordEnrollment actions={actions} />
+      if (!O.exists(props.features, (site) => O.contains(site.emailCode, true)))
+        return <p>Email confirmation is unavailable on this site.</p>
+      return <EmailEnrollment actions={actions} email={success.value.email} features={props.features} />
+    }
+  })
 }
 
 /**

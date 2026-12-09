@@ -28,6 +28,7 @@ import {
 } from "./Authenticator.atoms.ts"
 
 type ReviewAccount = Atom.Success<typeof operatorReview>
+type Attempt = { readonly failed: boolean; readonly waiting: boolean }
 
 function ConfirmRecovery({
   actions,
@@ -40,8 +41,7 @@ function ConfirmRecovery({
 }) {
   const [verified, setVerified] = useAtom(recoveryVerified)
   const [result, reset] = useAtom(actions.reset)
-  if (AsyncResult.isSuccess(result)) return <p role="status">{name}’s authenticator was reset.</p>
-  return (
+  const confirm = (attempt: Attempt) => (
     <div className="grid gap-2">
       <p>Resetting signs {name} out on every browser and clears their trusted browsers.</p>
       <div className="flex items-start gap-2">
@@ -56,16 +56,21 @@ function ConfirmRecovery({
       </div>
       <Button
         variant="destructive"
-        disabled={!verified || result.waiting}
+        disabled={!verified || attempt.waiting}
         onClick={() => reset({ factorId, identityVerified: verified })}
       >
         Reset authenticator for {name}
       </Button>
-      {AsyncResult.isFailure(result) ? (
+      {attempt.failed ? (
         <p role="alert">Could not confirm the reset. Check the account activity, then review the account again.</p>
       ) : null}
     </div>
   )
+  return AsyncResult.match(result, {
+    onInitial: (initial) => confirm({ failed: false, waiting: initial.waiting }),
+    onFailure: (failure) => confirm({ failed: true, waiting: failure.waiting }),
+    onSuccess: () => <p role="status">{name}’s authenticator was reset.</p>
+  })
 }
 
 function ReviewedAccount({ account, back }: { readonly account: ReviewAccount; readonly back: () => void }) {
@@ -89,9 +94,7 @@ function ReviewedAccount({ account, back }: { readonly account: ReviewAccount; r
 function OperatorRecovery() {
   const [result, find] = useAtom(operatorReview)
   const [email, setEmail] = useAtom(reviewAddress)
-  if (AsyncResult.isSuccess(result))
-    return <ReviewedAccount key={result.value.id} account={result.value} back={() => find(Atom.Reset)} />
-  return (
+  const lookup = (attempt: Attempt) => (
     <form
       className="grid gap-2"
       onSubmit={(event) => {
@@ -111,53 +114,59 @@ function OperatorRecovery() {
           onChange={(event) => setEmail(event.currentTarget.value)}
         />
       </Field>
-      <Button type="submit" variant="outline" disabled={result.waiting}>
+      <Button type="submit" variant="outline" disabled={attempt.waiting}>
         Review account
       </Button>
-      {AsyncResult.isFailure(result) ? (
-        <p role="alert">Could not open another member’s account at this address.</p>
-      ) : null}
+      {attempt.failed ? <p role="alert">Could not open another member’s account at this address.</p> : null}
     </form>
   )
+  return AsyncResult.match(result, {
+    onInitial: (initial) => lookup({ failed: false, waiting: initial.waiting }),
+    onFailure: (failure) => lookup({ failed: true, waiting: failure.waiting }),
+    onSuccess: (success) => (
+      <ReviewedAccount key={success.value.id} account={success.value} back={() => find(Atom.Reset)} />
+    )
+  })
 }
 
 function AccountHistory({ history, own }: { readonly history: typeof recoveryHistory; readonly own: boolean }) {
   const result = useAtomValue(history)
   const retry = useAtomRefresh(history)
   const format = useAtomValue(readerFormatters)
-  if (AsyncResult.isFailure(result))
-    return (
+  return AsyncResult.match(result, {
+    onInitial: () => <p role="status">Loading account activity…</p>,
+    onFailure: () => (
       <p role="alert">
         Could not read account activity.{" "}
         <Button variant="outline" onClick={retry}>
           Try again
         </Button>
       </p>
+    ),
+    onSuccess: (success) => (
+      <>
+        <section aria-label="Account activity" className="grid gap-2">
+          <h3 className="font-medium">Account activity</h3>
+          {A.isReadonlyArrayEmpty(success.value.entries) ? (
+            <p>No authenticator resets recorded.</p>
+          ) : (
+            <ul className="grid max-h-48 gap-2 overflow-y-auto">
+              {A.map(success.value.entries, (entry) => {
+                const time = DateTime.formatIso(entry.createdAt)
+                return (
+                  <li key={entry.actorId + time}>
+                    {entry.actorName} reset the authenticator.{" "}
+                    <time dateTime={time}>{format.moment(entry.createdAt)}</time>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </section>
+        {own && success.value.canReview ? <OperatorRecovery /> : null}
+      </>
     )
-  if (!AsyncResult.isSuccess(result)) return <p role="status">Loading account activity…</p>
-  return (
-    <>
-      <section aria-label="Account activity" className="grid gap-2">
-        <h3 className="font-medium">Account activity</h3>
-        {A.isReadonlyArrayEmpty(result.value.entries) ? (
-          <p>No authenticator resets recorded.</p>
-        ) : (
-          <ul className="grid max-h-48 gap-2 overflow-y-auto">
-            {A.map(result.value.entries, (entry) => {
-              const time = DateTime.formatIso(entry.createdAt)
-              return (
-                <li key={entry.actorId + time}>
-                  {entry.actorName} reset the authenticator.{" "}
-                  <time dateTime={time}>{format.moment(entry.createdAt)}</time>
-                </li>
-              )
-            })}
-          </ul>
-        )}
-      </section>
-      {own && result.value.canReview ? <OperatorRecovery /> : null}
-    </>
-  )
+  })
 }
 
 /**
