@@ -112,7 +112,7 @@ export const workspaceDirs = (paths: ReadonlyArray<string>): ReadonlyArray<strin
 
 /** A tracked file at a commit: its blob and its path. */
 const treeEntryOf = (entry: string): O.Option<{ readonly blob: string; readonly path: string }> => {
-  const [meta = "", path = ""] = Str.split("\t")(entry)
+  const [meta, path = ""] = Str.split("\t")(entry)
   const [, kind = "", blob = ""] = Str.split(" ")(meta)
   return kind === "blob" && Str.isNonEmpty(blob) && Str.isNonEmpty(path) ? O.some({ blob, path }) : O.none()
 }
