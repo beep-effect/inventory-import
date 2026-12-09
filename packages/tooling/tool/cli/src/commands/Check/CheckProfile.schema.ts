@@ -958,27 +958,6 @@ export const jobs: Readonly<Record<ProfileJob, JobRule>> = {
   preview: named("@inventory/app", "@inventory/model-app", "@beep/infra")
 }
 
-/** What a change is read as: its base, the workspaces, the inputs tasks read from outside their own and its paths. */
-const changeFields = {
-  base: S.NonEmptyString.pipe(S.annotateKey({ description: "The commit the change is compared with" })),
-  packages: S.Array(ProfilePackage).pipe(S.annotateKey({ description: "Every workspace" })),
-  taskReads: S.Array(TaskRead).pipe(
-    S.annotateKey({ description: "Every input a task reads from outside its workspace" })
-  ),
-  changedFiles: S.Array(S.String).pipe(
-    S.annotateKey({ description: "Paths changed since the base, from the repository's root" })
-  )
-}
-
-/**
- * A change and the job that asks about it
- *
- * **Details**
- *
- * Everything the profile needs, read from git, the manifests and every `turbo.json`.
- *
- * @category models
- */
 /** A change as the profile reads it: the fields a job's input and a change read once share. */
 const changeFields = {
   base: S.NonEmptyString.pipe(S.annotateKey({ description: "The commit the change is compared with" })),
@@ -994,6 +973,15 @@ const changeFields = {
   lock: lockField
 }
 
+/**
+ * A change and the job that asks about it
+ *
+ * **Details**
+ *
+ * Everything the profile needs, read from git, the manifests and every `turbo.json`.
+ *
+ * @category models
+ */
 export class ProfileInput extends S.Opaque<ProfileInput, { readonly brand: unique symbol }>()(
   S.Struct({
     job: ProfileJob.pipe(S.annotateKey({ description: "The job that asks" })),
