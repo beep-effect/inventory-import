@@ -18,6 +18,7 @@ import * as Effect from "effect/Effect"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 
@@ -29,6 +30,7 @@ import {
   jobStateOf,
   mendsOf,
   mergeVerdict,
+  requiredHold,
   requiredStateOf,
   settledByStanding,
   testedMainOf
@@ -43,7 +45,8 @@ import {
   MergeVerdict,
   PrRun,
   QueueStanding,
-  RecheckOutcome
+  RecheckOutcome,
+  RequiredHold
 } from "../src/commands/Pr/PrMerge.schema.ts"
 import { mergeThroughGate } from "../src/commands/Pr/PrMerge.task.ts"
 
@@ -918,6 +921,19 @@ describe("what the gate reads", () => {
       "Red",
       "Red"
     ])
+  })
+
+  it("holds back on a red required check before a running one, and on nothing once every one has passed", () => {
+    const encode = S.encodeSync(RequiredHold)
+    const kindOf = (checks: ReadonlyArray<CiJob>) =>
+      O.map(
+        requiredHold({ number: 452, head: HEAD, checks }),
+        (hold): RequiredHold.Encoded["kind"] => encode(hold).kind
+      )
+    expect(kindOf([running("Check, test and build"), red(SIMILAR_CODE)])).toEqual(O.some("Red"))
+    expect(kindOf([passing("Check, test and build"), running(SIMILAR_CODE)])).toEqual(O.some("Running"))
+    expect(kindOf([passing("Check, test and build"), passing(SIMILAR_CODE)])).toEqual(O.none())
+    expect(kindOf([])).toEqual(O.none())
   })
 
   it("reads the main a run tested from its step's name, and only a full commit", () => {
