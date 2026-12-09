@@ -232,7 +232,7 @@ export const captureSession = Effect.fn("Map.captureSession")(function* <E, R>(i
     session.schemaFile === undefined
       ? undefined
       : yield* readCaptureSchema({ directory: targetDirectory, file: session.schemaFile })
-  const control = yield* captureRefusals({ hosts: target.hosts })
+  const control = yield* captureRefusals({ hosts: target.hosts, quietHosts: target.capture.quietHosts ?? [] })
   let recording = false
   // Sign-in hosts and sign-in redirects pass only on the first launch, until the landing check succeeds.
   let signingIn = false

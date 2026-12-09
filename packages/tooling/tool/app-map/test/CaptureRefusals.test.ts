@@ -12,10 +12,11 @@ import { captureRefusals, ignoredSocket, signInClosed } from "../src/CaptureRefu
 import { offTargetReason } from "../src/RequestGuard.rules.ts"
 
 const hosts = ["app.example.test"]
+const quietHosts = ["errors.example.test"]
 
 // Whether the same refusal, given three times, ends the session.
 const endsAfterThree = Effect.fnUntraced(function* (refused: CaptureRefusal): Effect.fn.Return<boolean> {
-  const control = yield* captureRefusals({ hosts })
+  const control = yield* captureRefusals({ hosts, quietHosts })
   control.onRefusal(refused)
   control.onRefusal(refused)
   const afterTwo = control.isStopped()
@@ -31,25 +32,38 @@ describe("a capture's refusals", () => {
         { key: "HTTP", reason: "Denied path", url: "https://app.example.test/admin", method: "GET" },
         { key: "HTTP", reason: offTargetReason, url: "https://elsewhere.test/x", method: "POST" },
         { key: "HTTP", reason: "Denied path", url: "https://elsewhere.test/x", method: "GET" },
-        { key: "socket-upgrade", reason: "Refused", url: "not a url" }
+        { key: "socket-upgrade", reason: "Refused", url: "not a url" },
+        {
+          key: "HTTP",
+          reason: "Unsupported HTTP media type",
+          url: "https://other.example.test/envelope",
+          method: "POST"
+        }
       ]
       const ends = yield* Effect.forEach(kinds, endsAfterThree, { concurrency: 1 })
-      expect(ends).toEqual([true, true, true, true])
+      expect(ends).toEqual([true, true, true, true, true])
     })
   )
 
   it.effect(
-    "never end it for an ignored socket, the closing sign-in browser, or a read or upgrade refused only for its host",
+    "never end it for an ignored socket, the closing sign-in browser, a read or upgrade refused only for its host, or a quiet host",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const logged: ReadonlyArray<CaptureRefusal> = [
         { key: ignoredSocket, reason: "Refused", url: "wss://app.example.test/" },
         { key: signInClosed, reason: "Refused", url: "https://app.example.test/api", method: "POST" },
         { key: "HTTP", reason: offTargetReason, url: "https://fonts.example.test/a.woff2", method: "GET" },
         { key: "HTTP", reason: offTargetReason, url: "https://fonts.example.test/a.woff2", method: "HEAD" },
-        { key: "socket-upgrade", reason: "Refused", url: "wss://dev.example.test/hmr" }
+        { key: "socket-upgrade", reason: "Refused", url: "wss://dev.example.test/hmr" },
+        {
+          key: "HTTP",
+          reason: "Unsupported HTTP media type",
+          url: "https://errors.example.test/envelope",
+          method: "POST"
+        },
+        { key: "HTTP", reason: offTargetReason, url: "https://errors.example.test/envelope", method: "POST" }
       ]
       const ends = yield* Effect.forEach(logged, endsAfterThree, { concurrency: 1 })
-      expect(ends).toEqual([false, false, false, false, false])
+      expect(ends).toEqual([false, false, false, false, false, false, false])
     })
   )
 

@@ -519,6 +519,26 @@ describe("request policy", () => {
     expect(withIdentity("fixture.test")).toBe(false)
     expect(withIdentity("auth.fixture.test")).toBe(false)
     expect(withIdentity("login.fixture.test")).toBe(false)
+    // A quiet host is never one of the target's own hosts, a record host, a sign-in host or an identity host.
+    const withQuiet = (host: string) =>
+      decodes({
+        capture: {
+          ...signInEncoded.capture,
+          quietHosts: [host],
+          session: {
+            startUrl: "https://fixture.test/",
+            landingUrl: "https://fixture.test/home",
+            signedInSelector: "main",
+            landingSurface: "Fixture home",
+            signInHosts: ["auth.fixture.test"],
+            identityHosts: ["accounts.idp.test"]
+          }
+        }
+      })
+    expect(withQuiet("errors.tracker.test")).toBe(true)
+    expect(withQuiet("fixture.test")).toBe(false)
+    expect(withQuiet("auth.fixture.test")).toBe(false)
+    expect(withQuiet("accounts.idp.test")).toBe(false)
     // A sign-in host that is not a target host carries sign-in calls only.
     expect(
       decodes({

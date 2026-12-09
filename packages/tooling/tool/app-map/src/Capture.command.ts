@@ -90,17 +90,20 @@ export const captureCommand = Command.make(
     headless: Flag.Boolean("headless").pipe(
       Flag.withDescription(
         "Run a preconfigured fixture without a visible browser; without it, the browser opens only on the hidden X display APP_MAP_HIDDEN_DISPLAY names"
-      )
+      ),
+      Flag.withDefault(false)
     ),
     signInOnScreen: Flag.Boolean("sign-in-on-screen").pipe(
       Flag.withDescription(
         "Open the sign-in browser on your own screen so you can sign in yourself; the recording browser stays on the hidden display"
-      )
+      ),
+      Flag.withDefault(false)
     ),
     driverEndpoint: Flag.Boolean("driver-endpoint").pipe(
       Flag.withDescription(
         "Open a debugging port on 127.0.0.1 in the recording browser and print it as one JSON line once recording starts, so one driver acts inside the guarded browser. The port closes with the session."
-      )
+      ),
+      Flag.withDefault(false)
     )
   },
   Effect.fn("Map.captureCommand")(function* ({
