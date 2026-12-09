@@ -66,8 +66,8 @@ import {
   runPrePushStep
 } from "../src/commands/Ci/PrePushPlan.task.ts"
 import { consoleMark, linesSince } from "./support/console.ts"
-import { withEnv } from "./support/pr.ts"
 import { planLine } from "./support/plan.ts"
+import { withEnv } from "./support/pr.ts"
 import { meminfoText, tableInMemory } from "./support/proc.ts"
 import { inTree, json } from "./support/tree.ts"
 
