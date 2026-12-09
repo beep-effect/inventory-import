@@ -1,5 +1,7 @@
 /**
- * Describes the commits of a log and the class of each path a commit changed, for the change-class census.
+ * The vocabulary of a commit: the class of each path it changed, the change classes of its `Change-Class` trailer,
+ * the goal step of its `Advances` trailer, and the commits of a log. The census and the commit commands read this
+ * one module.
  *
  * @packageDocumentation
  */
@@ -8,6 +10,7 @@ import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
@@ -282,3 +285,125 @@ export declare namespace LoggedCommits {
  * @category converting
  */
 export const readLoggedCommits = readerOf({ codec: LoggedCommits, name: "LoggedCommits" })
+
+/**
+ * The value of a `Change-Class` trailer: the change classes a commit made, written apart by commas
+ *
+ * **Details**
+ *
+ * Read from `logic, build` into `["logic", "build"]`, each name trimmed and an empty one dropped; a name that is not a
+ * `ChangeClass` refuses the whole trailer. Written back with `, ` between the names.
+ *
+ * **Example** (A trailer's value read into its classes)
+ *
+ * ```ts
+ * import * as S from "effect/Schema"
+ * import { ChangeClasses } from "./Commits.schema.ts"
+ *
+ * S.decodeUnknownSync(ChangeClasses)("logic, build") // => ["logic", "build"]
+ * ```
+ *
+ * @category models
+ */
+export const ChangeClasses = S.String.pipe(
+  S.decodeTo(S.Array(S.String), {
+    decode: SchemaGetter.transform((text: string) => A.filter(A.map(Str.split(",")(text), Str.trim), Str.isNonEmpty)),
+    encode: SchemaGetter.transform((names: ReadonlyArray<string>) => A.join(names, ", "))
+  }),
+  S.decodeTo(S.Array(ChangeClass), SchemaTransformation.passthroughSupertype()),
+  $I.annotate("ChangeClasses", {
+    description: "The value of a `Change-Class` trailer: the change classes a commit made, written apart by commas"
+  })
+)
+
+export type ChangeClasses = typeof ChangeClasses.Type
+
+export declare namespace ChangeClasses {
+  /**
+   * The encoded value of `ChangeClasses`, the trailer's value as written.
+   *
+   * @category models
+   */
+  export type Encoded = string
+}
+
+/** A goal's slug: lowercase words joined by hyphens, the name of its folder under `goals/`. */
+const GoalSlug = S.String.check(S.isPattern(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, { expected: "a goal's slug" }))
+
+/** A step of a goal's plan, as its `PLAN.md` numbers it: `4`, or `3b`. */
+const StepName = S.String.check(S.isPattern(/^[0-9]+[a-z]?$/, { expected: "a step of a plan" }))
+
+/**
+ * A goal, and the step of its plan when one is named
+ *
+ * @category models
+ */
+export class GoalStep extends S.Class<GoalStep, { readonly brand: unique symbol }>($I.id("GoalStep"))(
+  {
+    goal: GoalSlug.pipe(S.annotateKey({ description: "The goal's slug, its folder under goals/" })),
+    step: S.Option(StepName).pipe(S.annotateKey({ description: "The step of its plan, none for the goal as a whole" }))
+  },
+  { description: "A goal, and the step of its plan when one is named" }
+) {}
+
+export declare namespace GoalStep {
+  /**
+   * The encoded form accepted by the `GoalStep` schema, with `goal` and `step`.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly goal: string
+    readonly step: O.Option<string>
+  }
+}
+
+/** The goal and step `goals/<slug>#<step>` or `goals/<slug>` names; for any other, an empty goal no slug fits. */
+const goalStepOf = (text: string): GoalStep.Encoded =>
+  O.match(Str.match(/^goals\/([^/#]+)(?:#(.+))?$/)(Str.trim(text)), {
+    onNone: () => ({ goal: "", step: O.none() }),
+    onSome: (found) => ({ goal: found[1] ?? "", step: O.fromNullishOr(found[2]) })
+  })
+
+/**
+ * The value of an `Advances` trailer: the goal a commit advances, and the step of its plan when one is named
+ *
+ * **Details**
+ *
+ * Written as a decision's `decides:` is, `goals/<slug>#<step>` or `goals/<slug>`. Whether the goal and the step exist
+ * is the commit check's to ask; this reads only the form.
+ *
+ * **Example** (A trailer's value read into its goal and step)
+ *
+ * ```ts
+ * import * as S from "effect/Schema"
+ * import { Advances } from "./Commits.schema.ts"
+ *
+ * S.decodeUnknownSync(Advances)("goals/commit-record#1").goal // => "commit-record"
+ * ```
+ *
+ * @category models
+ */
+export const Advances = S.String.pipe(
+  S.decodeTo(GoalStep, {
+    decode: SchemaGetter.transform(goalStepOf),
+    encode: SchemaGetter.transform(({ goal, step }: GoalStep.Encoded) =>
+      O.match(step, { onNone: () => `goals/${goal}`, onSome: (one) => `goals/${goal}#${one}` })
+    )
+  }),
+  $I.annotate("Advances", {
+    description:
+      "The value of an `Advances` trailer: the goal a commit advances, and the step of its plan when one is named"
+  })
+)
+
+export type Advances = typeof Advances.Type
+
+export declare namespace Advances {
+  /**
+   * The encoded value of `Advances`, the trailer's value as written.
+   *
+   * @category models
+   */
+  export type Encoded = string
+}
