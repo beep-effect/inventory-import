@@ -427,6 +427,25 @@ const policyFor = (input: { readonly target: Target; readonly url: string; reado
     })
   })
 
+/**
+ * The reply the fixture's REST server gives a write capture records, by the rule's action and route: a created record
+ * or child, a delete, or an update of one record; none for any other.
+ */
+const recordReplyOf = ({
+  action,
+  route
+}: {
+  readonly action: Target["rules"][number]["action"]
+  readonly route: string
+}) => {
+  const versioned = { status: 201, id: "id", version: "version" }
+  if (Target.action.guards.Create(action)) return route === "/records" ? O.some(versioned) : O.none()
+  if (Target.action.guards.Delete(action)) return O.some({ status: 200, id: "id" })
+  if (Target.action.guards.Update(action))
+    return route === "/records/:id" ? O.some({ status: 200, id: "id", version: "version" }) : O.none()
+  return Target.action.guards.Child(action) ? O.some(versioned) : O.none()
+}
+
 /** The fixture's target as capture sends its writes: each REST record route names its id and declares its reply. */
 const capturedTarget = (target: Target): Target =>
   Target.make(
@@ -435,15 +454,10 @@ const capturedTarget = (target: Target): Target =>
         if (!Target.address.guards.Http(rule.address) || Target.action.guards.Call(rule.action)) return rule
         const route = rule.address.route
         const idFields = Str.includes(":id")(route) ? ["route.id"] : []
-        if (Target.action.guards.Create(rule.action) && route === "/records")
-          return { ...rule, idFields, httpRecordReply: { status: 201, id: "id", version: "version" } }
-        if (Target.action.guards.Delete(rule.action))
-          return { ...rule, idFields, httpRecordReply: { status: 200, id: "id" } }
-        if (Target.action.guards.Update(rule.action) && route === "/records/:id")
-          return { ...rule, idFields, httpRecordReply: { status: 200, id: "id", version: "version" } }
-        if (Target.action.guards.Child(rule.action))
-          return { ...rule, idFields, httpRecordReply: { status: 201, id: "id", version: "version" } }
-        return { ...rule, idFields }
+        return O.match(recordReplyOf({ action: rule.action, route }), {
+          onNone: () => ({ ...rule, idFields }),
+          onSome: (httpRecordReply) => ({ ...rule, idFields, httpRecordReply })
+        })
       })
     })
   )
@@ -1781,7 +1795,11 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
         A.map(
           A.filter(
             entries.log.entries,
-            (entry) => !Str.endsWith(".js")(entry.request.url) && entry.request.url !== app + "/"
+            // The page's own load: the document, its scripts, and the icon Chrome asks for when it gets to it.
+            (entry) =>
+              !Str.endsWith(".js")(entry.request.url) &&
+              entry.request.url !== app + "/" &&
+              entry.request.url !== app + "/favicon.ico"
           ),
           (entry) =>
             entry.request.method +

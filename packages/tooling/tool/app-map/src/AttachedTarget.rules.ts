@@ -43,7 +43,7 @@ export const isGuardedTarget = (type: string): boolean => isDocument(type) || is
  * import * as O from "effect/Option"
  * import { isStartupReplacement } from "./AttachedTarget.rules.ts"
  *
- * isStartupReplacement({ target: { targetId: "T1", type: "page", url: "about:blank" }, startup: O.some("T1") })
+ * isStartupReplacement({ target: { targetId: "T1", url: "about:blank" }, startup: O.some("T1") })
  * // => true
  * ```
  *

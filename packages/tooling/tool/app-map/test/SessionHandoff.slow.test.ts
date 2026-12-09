@@ -26,6 +26,7 @@ import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
 
+import { interceptBrowser } from "../src/BrowserGuard.task.ts"
 import { Decision, pass, refuse } from "../src/Guard.rules.ts"
 import { recordHar } from "../src/Har.task.ts"
 import { makeRawFolder } from "../src/RawFolder.task.ts"
@@ -125,7 +126,18 @@ layer(NodeServices.layer)("recording handoff", (it) => {
                     )
                   )
                 })
-              }),
+              }).pipe(
+                // The owned browser is sealed at launch: it goes online only once the guard holds it with a judge. The
+                // judge passes the fixture's own host; the route above keeps the test's policy and its counts.
+                Effect.andThen(
+                  interceptBrowser({
+                    owner: context,
+                    judge: (request) =>
+                      Effect.succeed(new URL(request.url).host === host ? pass : refuse("Outside loopback fixture")),
+                    onRefusal: () => undefined
+                  })
+                )
+              ),
             signIn: Effect.fnUntraced(function* ({ context }): Effect.fn.Return<void> {
               phases.push("sign in")
               context.on("close", () => {

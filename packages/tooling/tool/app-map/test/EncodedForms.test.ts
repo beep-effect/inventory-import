@@ -23,14 +23,20 @@ describe("an encoded form", () => {
     "of a held request's failure, a display's owner and a spec's finding round-trips unchanged",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const failed: FailReason.Encoded = "BlockedByClient"
-      const running: DisplayOwner.Encoded = { _tag: "Running", program: "Xvfb", arguments: ["Xvfb", ":97"] }
-      const absent: DisplayOwner.Encoded = { _tag: "Absent", reason: "no X server holds /tmp/.X97-lock" }
+      const encodedOwners: ReadonlyArray<DisplayOwner.Encoded> = yield* Effect.forEach(
+        [
+          DisplayOwner.cases.Running.make({ program: "Xvfb", arguments: ["Xvfb", ":97"] }),
+          DisplayOwner.cases.Absent.make({ reason: "no X server holds /tmp/.X97-lock" })
+        ],
+        (owner) => S.encodeEffect(DisplayOwner)(owner),
+        { concurrency: 1 }
+      )
       const finding: SpecFinding.Encoded = { file: "specs/a.spec.ts", line: 3, construct: "a call to fetch" }
       const reason = yield* roundTrip(FailReason)(failed)
-      const owners = yield* Effect.forEach([running, absent], roundTrip(DisplayOwner), { concurrency: 1 })
+      const owners = yield* Effect.forEach(encodedOwners, roundTrip(DisplayOwner), { concurrency: 1 })
       const found = yield* roundTrip(SpecFinding)(finding)
       expect(reason).toBe(failed)
-      expect(owners).toEqual([running, absent])
+      expect(owners).toEqual(encodedOwners)
       expect(found).toEqual(finding)
     })
   )

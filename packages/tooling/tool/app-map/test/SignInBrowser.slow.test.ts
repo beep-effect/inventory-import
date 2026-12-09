@@ -99,28 +99,42 @@ layer(NodeServices.layer, { excludeTestServices: true })("the sign-in browser", 
         (dir) => fs.remove(dir, { recursive: true }).pipe(Effect.orDie)
       )
       const arrivals: Array<Arrival> = []
+      // The two posts the fixture answers: the sign-in, which sets the session cookie, and the page's read.
+      const answerPost = (input: { readonly path: string; readonly body: string }) => {
+        if (input.path === "/api/auth/sign-in/email")
+          return O.some(
+            HttpServerResponse.text("{}", {
+              headers: {
+                "content-type": "application/json",
+                "set-cookie": sessionCookie + "; Path=/; Max-Age=600; SameSite=Strict; HttpOnly"
+              }
+            }).pipe(Effect.succeed)
+          )
+        if (input.path !== "/api/model/catalog/member/") return O.none()
+        // The read the page sends just before it signs in is answered after the sign-in browser has closed.
+        const slow = Str.includes('"slow"')(input.body)
+        return O.some(
+          Effect.sleep("3 seconds").pipe(
+            Effect.when(Effect.succeed(slow)),
+            Effect.as(HttpServerResponse.text("{}", { headers: { "content-type": "application/json" } }))
+          )
+        )
+      }
+      // The one page: signed in with the session cookie, the sign-in form without it.
+      const homePage = (cookie: string | undefined) =>
+        Str.includes(sessionCookie)(cookie ?? "")
+          ? html("<p>" + signedInText + "</p>")
+          : html("<p>Sign in</p><script>" + loginScript + "</script>")
       const origin = yield* originFor(
         Effect.gen(function* () {
           const request = yield* HttpServerRequest.HttpServerRequest
           const path = request.url
           const body = yield* request.text.pipe(Effect.orElseSucceed(() => ""))
           arrivals.push({ method: request.method, path, body })
-          if (request.method === "POST" && path === "/api/auth/sign-in/email")
-            return HttpServerResponse.text("{}", {
-              headers: {
-                "content-type": "application/json",
-                "set-cookie": sessionCookie + "; Path=/; Max-Age=600; SameSite=Strict; HttpOnly"
-              }
-            })
-          if (request.method === "POST" && path === "/api/model/catalog/member/") {
-            // The read the page sends just before it signs in is answered after the sign-in browser has closed.
-            if (Str.includes('"slow"')(body)) yield* Effect.sleep("3 seconds")
-            return HttpServerResponse.text("{}", { headers: { "content-type": "application/json" } })
-          }
+          const posted = request.method === "POST" ? answerPost({ path, body }) : O.none()
+          if (O.isSome(posted)) return yield* posted.value
           if (request.method !== "GET" || path !== "/") return HttpServerResponse.empty({ status: 404 })
-          return Str.includes(sessionCookie)(request.headers.cookie ?? "")
-            ? html("<p>" + signedInText + "</p>")
-            : html("<p>Sign in</p><script>" + loginScript + "</script>")
+          return homePage(request.headers.cookie)
         })
       )
       const host = new URL(origin).host
