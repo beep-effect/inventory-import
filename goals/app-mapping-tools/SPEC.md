@@ -79,8 +79,8 @@ Pull request 2:
 
 - [ ] `history/` holds trial 1's record (the driver, with tool calls counted per driver and harness), trial 2's
       (each MCP server under bunx) and trial 6's (every tool, and whether it asked for a `.map` file).
-- [ ] The `explorer` skill, walked on the own app from Claude Code, writes a state graph that
-      `bun run beep map validate` accepts.
+- [x] The `explorer` skill, walked on the own app from Claude Code, writes a state graph that
+      `bun run beep map validate` accepts. [Accepted on December 8](history/2026-12-05-explorer-walk.md#map-validate-on-the-graph).
 - [ ] `@playwright/mcp` reads 0.0.86 in `.mcp.json`, `.codex/config.toml`, `.claude/agents/qa.md` and
       `docs/kit.md`; `bun run beep config-sync --check` passes.
 
@@ -115,11 +115,15 @@ Pull request 5:
 
 Pull request 6:
 
-- [ ] `history/` holds trial 8's record: the three layouts, the five questions, the tokens read and the answers.
+- [x] `history/` holds trial 8's record: the three layouts, the five questions, the tokens read and the answers.
+      [Trial 8](history/trial-8-store-layout.md#result).
 - [ ] `bun run beep map validate --target <own-app target>` passes on the own app's map, and fails in a test when a
-      HAR, a trace, a screenshot or a session file is planted in the store.
-- [ ] `git ls-files` holds no HAR, trace, video, session file or browser profile outside the package's fixture
-      folder.
+      HAR, a trace, a screenshot or a session file is planted in the store. It
+      [passed on the own app's map](history/2026-12-05-explorer-walk.md#map-validate-on-the-graph);
+      `packages/tooling/tool/app-map/test/Validate.test.ts`, which plants each raw kind, has not run yet.
+- [x] `git ls-files` holds no HAR, trace, video, session file or browser profile outside the package's fixture
+      folder. `map validate` read all 8,322 tracked files and
+      [found none](history/2026-12-05-explorer-walk.md#map-validate-on-the-graph).
 
 ## Decisions
 

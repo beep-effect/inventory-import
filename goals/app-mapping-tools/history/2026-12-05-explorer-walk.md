@@ -175,13 +175,22 @@ The other failures name files outside this goal and were left alone: `boundaries
 `packages/kernel` and others). `check:changed` was not run again after the fix. App-map's lint warning,
 `no-useless-spread` in `Scrub.task.ts`, is in a file this branch does not change.
 
+## map validate on the graph
+
+On December 8, `bun run beep map validate --target <the walk's target file>`, run from this repository's root,
+**accepted the graph**: the walk's map folder held `states.json` alone, it decoded as a `StateGraph`, and the report
+listed no finding. It wrote the tables (16 rows to `states`, 28 to `transitions`, none to the other three) and a
+`manifest.json` naming the 16 snapshots by path and hash, each outside every repository. The same run read the
+repository's 8,322 tracked files and found no HAR, trace, video, session file or browser profile outside a fixture
+folder. `bun run beep map query` then counted the states by route from those tables: 8 on `/people`, 3 on `/activity`,
+1 each on the other five.
+
 ## Not checked
 
 - The tests in `packages/tooling/tool/app-map/test/StateGraph.test.ts` have not run on CI. They ran on tbk-worker
   (above).
 
 - The walk from Codex (December 12).
-- `bun run beep map validate` on the graph: the command is pull request 6's.
 - agent-browser as the explorer's driver; this walk used the Playwright CLI only.
 - Screens with data: Items, the import's later steps and a filled Activity need an import, which the walk does not do.
 - Whether `map state` reads agent-browser's snapshot form the same way; its tests use the Playwright CLI's form.

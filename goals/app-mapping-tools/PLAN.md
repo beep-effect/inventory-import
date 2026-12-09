@@ -27,7 +27,7 @@ authorized the browser and local server work required by this goal. Routine vali
 | 10 | Trial 1: the driver | 2 | PR 1b merged | done [trial 1](history/trial-1-driver.md#result) |
 | 11 | Trial 2: the MCP servers under bunx | 2 | PR 1b merged | done [trial 2](history/trial-2-bunx.md) |
 | 12 | Trial 6: who asks for a source map, Firecrawl against a preview deploy among them | 2 | 10, 11 | todo |
-| 13 | The `explorer` skill and `map routes` | 2 | 10 | doing [Claude Code walk](history/2026-12-05-explorer-walk.md#result) |
+| 13 | The `explorer` skill and `map routes` | 2 | 10 | done [map validate](history/2026-12-05-explorer-walk.md#map-validate-on-the-graph) |
 | 14 | Firecrawl's MCP server pinned; the skill's public-site section | 2 | 12 | todo |
 | 15 | Playwright MCP 0.0.86 in its four places | 2 | 11 | done [trial 2](history/trial-2-bunx.md) |
 | 16 | `map components`; trial 5 | 3 | PR 2 merged | doing [trial 5](history/trial-5-fibers.md#result) |
@@ -39,8 +39,8 @@ authorized the browser and local server work required by this goal. Routine vali
 | 22 | `map stack` and the `stack-evidence` skill | 5 | PR 1b merged | doing |
 | 23 | `map test` and `map record`; the planner, generator and healer ported into skills | 5 | PR 2 merged | todo |
 | 24 | Trial 7: the attack on the guard | 5 | 18, 23 | todo [review decision](history/2026-12-05-trial-7-review.md) |
-| 25 | Trial 8: the store's layout | 6 | 13, 16, 20, 21 | todo |
-| 26 | `map validate`, the `map-keeper` skill, the commands' rows in the docs | 6 | 25 | todo |
+| 25 | Trial 8: the store's layout | 6 | 13, 16, 20, 21 | done [trial 8](history/trial-8-store-layout.md#result) |
+| 26 | `map validate`, the `map-keeper` skill, the commands' rows in the docs | 6 | 25 | doing |
 | 27 | Close the goal: the SPEC's status, the Acceptance boxes, a closing note | closing | PR 6 merged | todo |
 
 Benjamin's: starting the goal; lifting the compute limit, or excepting this goal from it, before step 5; and, if a
@@ -56,8 +56,8 @@ December 8, and the Playwright CLI is the driver.
 Where the doing steps stand on December 8 (the components and explorer branches merged into
 `app-mapping-tools/finish`):
 
-- **13.** The [skill](../../.agents/skills/explorer/SKILL.md), `map state` and `map routes` are built; the Claude
-  Code walk on the own app wrote 16 states and 28 transitions. Left: `map validate` (step 26) accepting that graph.
+- **13.** Done: the [skill](../../.agents/skills/explorer/SKILL.md), `map state` and `map routes` are built, the Claude
+  Code walk on the own app wrote 16 states and 28 transitions, and `map validate` accepted that graph on December 8.
 - **16.** `map components` is built and walked on the own app's preview, signed out and signed in (449 entries, 67
   components); trial 5 answered no. Left: the review and Result screens, which wait on trial-7's guard (the model
   service's NDJSON read and the import's sockets), and the first hosted run of `test/Components.test.ts`.
@@ -65,3 +65,8 @@ Where the doing steps stand on December 8 (the components and explorer branches 
   from the Playwright CLI, and dembrandt once step 12 says whether it asks for a `.map` file.
 - **22.** `map stack` and the `stack-evidence` skill are on `main`. Left: the run on a saved capture of the own app
   that the Acceptance names.
+- **25.** Done: [trial 8](history/trial-8-store-layout.md#result) chose JSON files queried with DuckDB (a mean of
+  197,156 input tokens a run with every answer right, against 275,945 for Markdown and 337,202 for `index.json`).
+- **26.** `map validate`, `map query`, the [`map-keeper` skill](../../.agents/skills/map-keeper/SKILL.md) and the
+  commands' rows are built; `map validate` passed on the own app's map. Left: the first hosted run of
+  `test/Validate.test.ts`, which plants each raw kind in the store and in the repository.
