@@ -94,33 +94,59 @@ const upgradeKeys = ["socket-upgrade"]
 const readMethods = ["GET", "HEAD"]
 
 // A read, or a socket's upgrade, refused only because its host is not the target's: a page's fonts, a dev tool's
-// script, a dev server's fallback socket. A write, and any refusal on the target's own hosts, still counts.
+// script, a dev server's fallback socket. Anything sent to one of the target's quiet hosts too, whatever its method. A
+// write to any other host, and any refusal on the target's own hosts, still counts.
 const offTarget = ({
   refused,
-  hosts
+  hosts,
+  quietHosts
 }: {
   readonly refused: CaptureRefusal
   readonly hosts: ReadonlyArray<string>
+  readonly quietHosts: ReadonlyArray<string>
 }): boolean => {
   const parsed = URL.parse(refused.url)
   if (parsed === null || A.contains(hosts, parsed.host)) return false
-  if (A.contains(upgradeKeys, refused.key)) return true
+  if (A.contains(quietHosts, parsed.host) || A.contains(upgradeKeys, refused.key)) return true
   return refused.reason === offTargetReason && A.contains(readMethods, refused.method ?? "")
 }
 
 // Whether a refusal of this kind, repeated, ends the session: an ignored socket, the closing sign-in browser and an
-// off-target read or upgrade are logged, never counted.
-const endsSession = (input: { readonly refused: CaptureRefusal; readonly hosts: ReadonlyArray<string> }): boolean =>
-  !A.contains([ignoredSocket, signInClosed], input.refused.key) && !offTarget(input)
+// off-target read or upgrade, and a request to a quiet host, are logged, never counted.
+const endsSession = (input: {
+  readonly refused: CaptureRefusal
+  readonly hosts: ReadonlyArray<string>
+  readonly quietHosts: ReadonlyArray<string>
+}): boolean => !A.contains([ignoredSocket, signInClosed], input.refused.key) && !offTarget(input)
+
+// One refusal said in the terminal: what was refused and why, without its query, header values or body.
+const refusalLine = (input: {
+  readonly key: string
+  readonly method: string | undefined
+  readonly address: string
+  readonly reason: string
+  readonly count: number
+  readonly counted: boolean
+}): string =>
+  `Refused ${input.key}${input.method === undefined ? "" : " " + input.method} ${input.address}: ${input.reason} (${
+    input.count
+  }${input.counted ? " of 3" : ", not counted"})`
 
 /** Keep request bodies, credentials and raw URLs out of the refusal receipt: each refusal is a hash of its label, reason,
  * origin and path. A third identical refusal ends the run, unless it is a read or a socket's upgrade refused only
- * because its host is not one of the target's.
+ * because its host is not one of the target's, or anything sent to one of its quiet hosts.
  * @category programs
  */
 export const captureRefusals = Effect.fn("Map.captureRefusals")(function* (input: {
   /** The target's own hosts: a read refused only because it went to any other host is logged, never counted. */
   readonly hosts: ReadonlyArray<string>
+  /** Outside hosts whose refusals, of any method, are logged and never counted. */
+  readonly quietHosts?: ReadonlyArray<string>
+  /**
+   * Where each refusal is said as it happens, one line: its label, method, origin and path, reason and count, and
+   * whether it counts toward ending the session. Never its query, header values or body.
+   */
+  readonly say?: (line: string) => void
 }): Effect.fn.Return<CaptureRefusals> {
   const counts = MutableHashMap.empty<string, number>()
   // The receipt lists signatures in the order they were first refused.
@@ -141,8 +167,9 @@ export const captureRefusals = Effect.fn("Map.captureRefusals")(function* (input
     if (O.isNone(previous)) order = A.append(order, signature)
     const count = O.getOrElse(previous, () => 0) + 1
     MutableHashMap.set(counts, signature, count)
-    if (count >= 3 && endsSession({ refused, hosts: input.hosts }))
-      stop("The same request was refused three times. The session ended.")
+    const counted = endsSession({ refused, hosts: input.hosts, quietHosts: input.quietHosts ?? [] })
+    input.say?.(refusalLine({ key, method: refused.method, address, reason, count, counted }))
+    if (count >= 3 && counted) stop("The same request was refused three times. The session ended.")
   }
   return {
     onRefusal,

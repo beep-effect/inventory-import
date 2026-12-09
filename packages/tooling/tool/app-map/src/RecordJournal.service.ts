@@ -160,9 +160,45 @@ interface JournalDisk {
   readonly paths: Path.Path
 }
 
-/** A configured path with a leading `~/` read from the home directory. */
-const expandHome: {
+/**
+ * A configured path with a leading `~/` read from the home directory; any other path is returned as it is.
+ *
+ * @category combinators
+ */
+export const expandHome: {
+  /**
+   * Data-last: the configured path first, for a pipe over the path service.
+   *
+   * **Example** (A home path in a pipe)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import { pipe } from "effect/Function"
+   * import * as Path from "effect/Path"
+   * import * as Os from "node:os"
+   * import { expandHome } from "./RecordJournal.service.ts"
+   *
+   * const paths = Path.Path.pipe(Effect.service, Effect.provide(Path.layer), Effect.runSync)
+   * pipe(paths, expandHome("~/data/records.json")) === paths.join(Os.homedir(), "data/records.json")
+   * // => true
+   * ```
+   */
   (configured: string): (paths: Path.Path) => string
+  /**
+   * Data-first: the path service and the configured path.
+   *
+   * **Example** (A path left as it is)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as Path from "effect/Path"
+   * import { expandHome } from "./RecordJournal.service.ts"
+   *
+   * const paths = Path.Path.pipe(Effect.service, Effect.provide(Path.layer), Effect.runSync)
+   * expandHome(paths, "data/records.json")
+   * // => "data/records.json"
+   * ```
+   */
   (paths: Path.Path, configured: string): string
 } = dual(2, (paths: Path.Path, configured: string): string =>
   Str.startsWith(configured, "~/") ? paths.join(Os.homedir(), Str.slice(configured, 2)) : configured
