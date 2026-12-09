@@ -55,7 +55,7 @@ describe("row completion at entry", () => {
     assertSome(TotalCells.text(cells, "toString"), "")
     assertNone(TotalCells.text(cells, "valueOf"))
     expect(TotalCells.is(source)).toBe(false)
-    expect(O.isNone(TotalCells.decodeUnknownOption(source))).toBe(true)
+    assertNone(TotalCells.decodeUnknownOption(source))
     const row = ReviewRow.make({ id: "one", line: 2, cells: source })
     const view = viewRows({
       columns,
@@ -67,7 +67,7 @@ describe("row completion at entry", () => {
     })[0]
     assertDefined(view)
     expect(RowView.is({ ...view, cells: source })).toBe(false)
-    expect(O.isNone(RowView.decodeUnknownOption({ ...view, cells: source }))).toBe(true)
+    assertNone(RowView.decodeUnknownOption({ ...view, cells: source }))
     expect(source).toEqual({ name: "File", extra: "Kept", ["__proto__"]: "Own proto", constructor: "Own constructor" })
   })
 

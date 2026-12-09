@@ -11,7 +11,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import { assertFailure } from "@effect/vitest/utils"
+import { assertFailure, assertNone } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
@@ -174,7 +174,7 @@ describe("mutants patches, its rules", () => {
 
   it("gives no result for a file that ran no test", () => {
     const empty = TestFile.make({ name: "a", status: "failed", message: "did not load", assertionResults: [] })
-    expect(O.isNone(resultOf(VitestReport.make({ testResults: [empty] })))).toBe(true)
+    assertNone(resultOf(VitestReport.make({ testResults: [empty] })))
   })
 
   it("prints a missing result as Python printed None", () => {

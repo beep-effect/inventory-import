@@ -124,6 +124,8 @@
         "$TURBO_ROOT$/apps/model/src/ModelWorker.main.ts",
         "$TURBO_ROOT$/apps/model/src/ModelRuntime.host.ts",
         "$TURBO_ROOT$/apps/model/src/BackfillWait.data.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/app-map/test/SignInBrowser.slow.test.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/app-map/test/fixtures/WallClock.fixture.ts",
         "$TURBO_ROOT$/apps/inventory/cli/src/**",
         "$TURBO_ROOT$/packages/ontology/src/**",
         "$TURBO_ROOT$/turbo.json",

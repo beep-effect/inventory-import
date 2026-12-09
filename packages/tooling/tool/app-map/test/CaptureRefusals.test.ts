@@ -1,0 +1,65 @@
+/**
+ * Which refusals a capture counts: the third of one kind ends the session, unless the kind is one that is only logged.
+ *
+ * @packageDocumentation
+ */
+
+import { describe, expect, it } from "@effect/vitest"
+import * as Effect from "effect/Effect"
+
+import type { CaptureRefusal } from "../src/CaptureRefusals.task.ts"
+import { captureRefusals, ignoredSocket, signInClosed } from "../src/CaptureRefusals.task.ts"
+import { offTargetReason } from "../src/RequestGuard.rules.ts"
+
+const hosts = ["app.example.test"]
+
+// Whether the same refusal, given three times, ends the session.
+const endsAfterThree = Effect.fnUntraced(function* (refused: CaptureRefusal): Effect.fn.Return<boolean> {
+  const control = yield* captureRefusals({ hosts })
+  control.onRefusal(refused)
+  control.onRefusal(refused)
+  const afterTwo = control.isStopped()
+  control.onRefusal(refused)
+  return !afterTwo && control.isStopped()
+})
+
+describe("a capture's refusals", () => {
+  it.effect(
+    "end the session at the third of one kind, on the target's hosts and for a write elsewhere",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const kinds: ReadonlyArray<CaptureRefusal> = [
+        { key: "HTTP", reason: "Denied path", url: "https://app.example.test/admin", method: "GET" },
+        { key: "HTTP", reason: offTargetReason, url: "https://elsewhere.test/x", method: "POST" },
+        { key: "HTTP", reason: "Denied path", url: "https://elsewhere.test/x", method: "GET" },
+        { key: "socket-upgrade", reason: "Refused", url: "not a url" }
+      ]
+      const ends = yield* Effect.forEach(kinds, endsAfterThree, { concurrency: 1 })
+      expect(ends).toEqual([true, true, true, true])
+    })
+  )
+
+  it.effect(
+    "never end it for an ignored socket, the closing sign-in browser, or a read or upgrade refused only for its host",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const logged: ReadonlyArray<CaptureRefusal> = [
+        { key: ignoredSocket, reason: "Refused", url: "wss://app.example.test/" },
+        { key: signInClosed, reason: "Refused", url: "https://app.example.test/api", method: "POST" },
+        { key: "HTTP", reason: offTargetReason, url: "https://fonts.example.test/a.woff2", method: "GET" },
+        { key: "HTTP", reason: offTargetReason, url: "https://fonts.example.test/a.woff2", method: "HEAD" },
+        { key: "socket-upgrade", reason: "Refused", url: "wss://dev.example.test/hmr" }
+      ]
+      const ends = yield* Effect.forEach(logged, endsAfterThree, { concurrency: 1 })
+      expect(ends).toEqual([false, false, false, false, false])
+    })
+  )
+
+  it.effect(
+    "count one kind by its origin and path, never its query",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const control = yield* captureRefusals({ hosts })
+      for (const query of ["?a=1", "?a=2", "?a=3"])
+        control.onRefusal({ key: "HTTP", reason: "Denied path", url: "https://app.example.test/admin" + query })
+      expect(control.isStopped()).toBe(true)
+    })
+  )
+})
