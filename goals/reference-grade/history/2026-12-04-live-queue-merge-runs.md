@@ -560,3 +560,39 @@ and [December 5](https://github.com/beep-effect/inventory-import/actions/runs/47
 Rows 16 to 22 were read at 02:20 UTC on December 9. Twenty-two queued pushes passed in a row, each merge group, ruleset evaluation and main push run on its first attempt, which meets the twenty this goal asks. `reference` matched `main` at `37d0671f` at that readback.
 
 The scheduled proofs passed on [December 6](https://github.com/beep-effect/inventory-import/actions/runs/47678299253), [December 7](https://github.com/beep-effect/inventory-import/actions/runs/47929083066) and [December 8](https://github.com/beep-effect/inventory-import/actions/runs/48156115398): five consecutive nights of seven.
+
+## The count after the December 9 drain
+
+From 01:57 to 02:10 UTC on December 9, nineteen merges reached `main` by the admin bypass (from `b6e541819` to
+`889fb8b31`). The ruleset recorded each as `bypass`, and the main push runs of the last four failed. That reset the
+count again. From `b5aa5a2ab` at 05:49 UTC, the ruleset recorded every push to `main` as `pass` (thirty pushes to
+08:37 UTC), so none came by the bypass. These are the main push runs of CI over that stretch. `418f0cedb`, `39021a6a5`
+and `e1147a967` share the run of the next commit of their queue batch. Read at about 09:30 UTC on December 9 with
+`gh run list --branch main --workflow CI --event push` and the rule-suite API (`time_period=day`).
+
+| # | Head | Main push run | Result |
+| --- | --- | --- | --- |
+| 1 | `b5aa5a2ab` | [48241360994](https://github.com/beep-effect/inventory-import/actions/runs/48241360994) | success, first attempt |
+| 2 | `7c35908c9` | [48245333222](https://github.com/beep-effect/inventory-import/actions/runs/48245333222) | success, first attempt |
+| 3 | `0564c1018` | [48245591962](https://github.com/beep-effect/inventory-import/actions/runs/48245591962) | success, first attempt |
+| 4 | `d99489815` | [48246070986](https://github.com/beep-effect/inventory-import/actions/runs/48246070986) | success, first attempt |
+| 5 | `002f1cacc` | [48246749777](https://github.com/beep-effect/inventory-import/actions/runs/48246749777) | success, first attempt |
+| 6 | `cc1ad5554` | [48247552868](https://github.com/beep-effect/inventory-import/actions/runs/48247552868) | success, first attempt |
+| 7 | `00df1486e` | [48248302503](https://github.com/beep-effect/inventory-import/actions/runs/48248302503) | success, first attempt |
+| 8 | `2559774df` | [48249168596](https://github.com/beep-effect/inventory-import/actions/runs/48249168596) | success, first attempt |
+| 9 | `aeb222ff1` | [48251255757](https://github.com/beep-effect/inventory-import/actions/runs/48251255757) | success, first attempt |
+| 10 | `d683c25df` | [48252537438](https://github.com/beep-effect/inventory-import/actions/runs/48252537438) | success, first attempt |
+| 11 | `903eed91e` | [48252720334](https://github.com/beep-effect/inventory-import/actions/runs/48252720334) | success, first attempt |
+| 12 | `636688aff` | [48253333752](https://github.com/beep-effect/inventory-import/actions/runs/48253333752) | success, first attempt |
+| 13 | `14faad694` | [48254698921](https://github.com/beep-effect/inventory-import/actions/runs/48254698921) | success, first attempt |
+| 14 | `66a42dd95` | [48257976002](https://github.com/beep-effect/inventory-import/actions/runs/48257976002) | success, first attempt |
+| 15 | `ed5ff32cd` | [48258262029](https://github.com/beep-effect/inventory-import/actions/runs/48258262029) | success, first attempt |
+| 16 | `334574149` | [48258663067](https://github.com/beep-effect/inventory-import/actions/runs/48258663067) | success, first attempt |
+| 17 | `795a944f5` | [48260492801](https://github.com/beep-effect/inventory-import/actions/runs/48260492801) | success, first attempt |
+| 18 | `864bfc1d4` | [48261920718](https://github.com/beep-effect/inventory-import/actions/runs/48261920718) | success, first attempt |
+| 19 | `28a91ec21` | [48263258227](https://github.com/beep-effect/inventory-import/actions/runs/48263258227) | success, first attempt |
+| 20 | `a843a2eb3` | [48264563926](https://github.com/beep-effect/inventory-import/actions/runs/48264563926) | success, first attempt |
+| 21 | `13d4f9541` | [48265691569](https://github.com/beep-effect/inventory-import/actions/runs/48265691569) | success, first attempt |
+
+Twenty-one main push runs passed in a row on their first attempt, with no bypass among the merges, which meets the
+twenty again after the second reset.
