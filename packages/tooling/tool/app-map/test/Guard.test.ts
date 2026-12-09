@@ -21,7 +21,7 @@ import { JsonValue } from "@beep/schema/Wire"
 
 import { Decision } from "../src/Guard.rules.ts"
 import { GuardRequest } from "../src/Guard.schema.ts"
-import { guard, signInHostHeld } from "../src/RequestGuard.rules.ts"
+import { guard, offTargetReason, signInHostHeld } from "../src/RequestGuard.rules.ts"
 import { RecordList, Target } from "../src/Target.schema.ts"
 
 const json = (input: S.Json) => Result.getOrThrow(JsonValue.FromJson.encodeResult(input))
@@ -120,7 +120,8 @@ const signIn = Target.make(
         landingUrl: "https://fixture.test/home",
         signedInSelector: "main",
         landingSurface: "Fixture home",
-        signInHosts: ["auth.fixture.test", "login.fixture.test"]
+        signInHosts: ["auth.fixture.test", "login.fixture.test"],
+        identityHosts: ["accounts.idp.test"]
       }
     },
     rules: [
@@ -445,6 +446,29 @@ describe("request policy", () => {
     )
     expect(signingIn({ url: "https://login.fixture.test/elsewhere", body: "user=a" })).toBe(signInHostHeld)
   })
+  // An outside identity provider's pages, while the person signs in: anything but a socket passes, and nothing after.
+  it("sends an identity host any request while the person signs in, and refuses it after landing", () => {
+    const idp = {
+      url: "https://accounts.idp.test/v3/signin/challenge?hl=en",
+      headers: { "content-type": "application/x-www-form-urlencoded;charset=utf-8", "x-same-domain": "1" },
+      body: "f.req=%5B%5D&continue=x&continue=y"
+    }
+    expect(reasonOf(run({ changes: { ...idp, signingIn: true, writesHeld: true }, policy: signIn }))).toBe("Pass")
+    expect(
+      reasonOf(run({ changes: { url: "https://accounts.idp.test/", method: "GET", signingIn: true }, policy: signIn }))
+    ).toBe("Pass")
+    expect(
+      reasonOf(run({ changes: { url: "wss://accounts.idp.test/live", socket: true, signingIn: true }, policy: signIn }))
+    ).toBe(offTargetReason)
+    expect(reasonOf(run({ changes: idp, policy: signIn }))).toBe(offTargetReason)
+    expect(reasonOf(run({ changes: { url: "https://accounts.idp.test/", method: "GET" }, policy: signIn }))).toBe(
+      offTargetReason
+    )
+    // Another host is no identity host for being near one.
+    expect(
+      reasonOf(run({ changes: { ...idp, url: "https://idp.test/signin", signingIn: true }, policy: signIn }))
+    ).toBe(offTargetReason)
+  })
   it("keeps a sign-in host that is also a target host to its reads and call rules after sign-in", () => {
     const auth = (route: string) => ({ url: "https://auth.fixture.test" + route, body: "{}" })
     expect(Decision.guards.Pass(run({ changes: auth("/oauth/token"), policy: signIn }))).toBe(true)
@@ -476,6 +500,25 @@ describe("request policy", () => {
         ]
       })
     ).toBe(false)
+    // An identity host is never one of the target's own hosts, a record host or a sign-in host.
+    const withIdentity = (host: string) =>
+      decodes({
+        capture: {
+          ...signInEncoded.capture,
+          session: {
+            startUrl: "https://fixture.test/",
+            landingUrl: "https://fixture.test/home",
+            signedInSelector: "main",
+            landingSurface: "Fixture home",
+            signInHosts: ["auth.fixture.test", "login.fixture.test"],
+            identityHosts: [host]
+          }
+        }
+      })
+    expect(withIdentity("accounts.idp.test")).toBe(true)
+    expect(withIdentity("fixture.test")).toBe(false)
+    expect(withIdentity("auth.fixture.test")).toBe(false)
+    expect(withIdentity("login.fixture.test")).toBe(false)
     // A sign-in host that is not a target host carries sign-in calls only.
     expect(
       decodes({

@@ -29,7 +29,7 @@ import { Decision, refuse } from "./Guard.rules.ts"
 import { GuardRequest } from "./Guard.schema.ts"
 import type { RecordJournalShape } from "./RecordJournal.service.ts"
 import { RecordJournalError } from "./RecordJournal.service.ts"
-import { guard, signingInAt } from "./RequestGuard.rules.ts"
+import { guard, identityHostAt, signingInAt } from "./RequestGuard.rules.ts"
 import type { SessionPace } from "./SessionPace.task.ts"
 import type { Target } from "./Target.schema.ts"
 import { RecordList } from "./Target.schema.ts"
@@ -46,6 +46,7 @@ const canonicalJson = (text: string) =>
 const jsonType = /^application\/json(?:\s*;\s*charset\s*=\s*(?:"utf-8"|utf-8))?$/i
 const graphqlType = /^application\/graphql(?:\s*;\s*charset\s*=\s*(?:"utf-8"|utf-8))?$/i
 const ndjsonMedia = /^application\/x-ndjson(?:\s*;\s*charset\s*=\s*(?:"utf-8"|utf-8))?$/i
+const formMedia = /^application\/x-www-form-urlencoded(?:\s*;\s*charset\s*=\s*(?:"utf-8"|utf-8))?$/i
 const readMethod = (method: string) => A.contains(["GET", "HEAD", "OPTIONS"], method)
 const requestHeaders = HashSet.make(
   "accept",
@@ -146,16 +147,20 @@ const unframedValue = ({ key, value, url }: { readonly key: string; readonly val
 const pickHeaders = ({
   pairs,
   target,
-  url
+  url,
+  anyName
 }: {
   readonly pairs: ReadonlyArray<{ readonly name: string; readonly value: string }>
   readonly target: Target
   readonly url: URL
+  // An identity provider's own pages send headers of their own; their names pass, their framing is still checked.
+  readonly anyName: boolean
 }): O.Option<Record<string, string>> => {
   const headers: Record<string, string> = {}
   for (const { name, value } of pairs) {
     const key = Str.toLowerCase(name)
-    if (!allowedHeader({ target, key }) || R.has(headers, key) || unframedValue({ key, value, url })) return O.none()
+    if (!(anyName || allowedHeader({ target, key })) || R.has(headers, key) || unframedValue({ key, value, url }))
+      return O.none()
     headers[key] = value
   }
   return O.some(headers)
@@ -239,7 +244,8 @@ const captureRequest = Effect.fn("Map.captureHttpRequest")(function* ({
   if (url === null || unsupportedRouting({ request, url, method, signingIn }))
     return yield* Effect.fail("Unsupported HTTP routing")
   const pairs = A.map(R.toEntries(request.headers), ([name, value]) => ({ name, value }))
-  const picked = pickHeaders({ pairs, target, url })
+  const identity = identityHostAt(target, { signingIn }, url)
+  const picked = pickHeaders({ pairs, target, url, anyName: identity })
   if (O.isNone(picked)) return yield* Effect.fail("Unsupported HTTP routing or framing header")
   const headers = picked.value
 
@@ -248,10 +254,11 @@ const captureRequest = Effect.fn("Map.captureHttpRequest")(function* ({
   const type = headers["content-type"] ?? ""
   reframe(headers)
 
-  // A sign-in form is sent as written; it is never recorded.
-  const body = signingInAt(target, { signingIn }, url)
-    ? yield* signInBody({ raw, method })
-    : yield* decodeBody({ raw, method, type, graphql })
+  // A sign-in form, and an identity provider's, is sent as written; it is never recorded.
+  const body =
+    identity || signingInAt(target, { signingIn }, url)
+      ? yield* signInBody({ raw, method })
+      : yield* decodeBody({ raw, method, type, graphql })
   return guardRequest({ url, method, headers, body, signingIn })
 })
 
@@ -273,7 +280,8 @@ const decodeBody = Effect.fn("Map.decodeCaptureHttpBody")(function* (input: {
 })
 
 // The body as the guard and the server both read it: a stream of JSON lines with each line canonical, as the guard
-// judges it line by line under a call rule naming the route, or one canonical JSON value. Any other type is refused.
+// judges it line by line under a call rule naming the route, a form, or one canonical JSON value. Any other type is
+// refused.
 const canonicalBody = (input: { readonly text: string; readonly type: string }): Effect.Effect<string, string> => {
   const { text, type } = input
   if (ndjsonMedia.test(type)) {
@@ -282,6 +290,8 @@ const canonicalBody = (input: { readonly text: string; readonly type: string }):
       ? Effect.succeed(A.join(A.getSomes(lines), "\n") + "\n")
       : Effect.fail("Invalid HTTP NDJSON body")
   }
+  // A form is sent as the guard reads it, one key and value at a time.
+  if (formMedia.test(type)) return Effect.succeed(new URLSearchParams(text).toString())
   if (!jsonType.test(type)) return Effect.fail("Unsupported HTTP media type")
   return Effect.fromOption(canonicalJson(text)).pipe(Effect.mapError(() => "Invalid HTTP JSON body"))
 }
@@ -303,9 +313,11 @@ const plainTransport = (url: URL) =>
   Str.isEmpty(url.password) &&
   (url.protocol === "https:" || (url.protocol === "http:" && loopback(url)))
 const signInDestination = ({ target, to }: { readonly target: Target; readonly to: URL }) =>
-  A.contains(target.hosts, to.host) || A.contains(target.capture.session?.signInHosts ?? [], to.host)
+  A.contains(target.hosts, to.host) ||
+  A.contains(target.capture.session?.signInHosts ?? [], to.host) ||
+  A.contains(target.capture.session?.identityHosts ?? [], to.host)
 
-// While the person signs in, a redirect may move the browser to a sign-in host or one of the target's hosts.
+// While the person signs in, a redirect may move the browser to a sign-in or identity host or one of the target's hosts.
 const signInRedirect = ({
   target,
   from,
@@ -406,10 +418,12 @@ const browserReply = ({ response, body }: { readonly response: APIResponse; read
 
 type BusinessMatch = NonNullable<ReturnType<typeof businessRoute>>
 
-// A request to a sign-in host while the person signs in is never a business write.
+// A request to a sign-in or identity host while the person signs in is never a business write.
 const businessMatch = ({ target, req }: { readonly target: Target; readonly req: GuardRequest }) => {
   const at = URL.parse(req.url)
-  return at !== null && signingInAt(target, req, at) ? undefined : businessRoute({ target, req })
+  return at !== null && (signingInAt(target, req, at) || identityHostAt(target, req, at))
+    ? undefined
+    : businessRoute({ target, req })
 }
 
 // The contexts whose every request capture answers in its server's place. Compared by reference: an effect hash set

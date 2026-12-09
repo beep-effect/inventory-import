@@ -15831,6 +15831,15 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "headerLineSentence is the grey line under the title, from the last TakenBack event only while the import stands taken back, else who imported it; tookBackSentence is the toast after a take-back, from the newest history event, with kept items and a nothing-left sentence. Different events, words and fallbacks."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:944edfdf7834edc7e013dc6bbb93d1360228457e3165b4e25d978fad47bd2056",
+      "review_key": "similar-code:review:v1:2d21af26eb6687a20c6e9aa5877b88ca3e041cf3caff6b882d2696c3cd9b3466",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "authorizeWrite holds every listed write while the browser is not recording (a Read call, and a SignIn call while the person signs in, excepted) and only then hands over; authorizeRecordWrite binds a business write to the prefix, the open journal entries and the records the session owns. A recording gate in front of the record check, not a second copy of it."
     }
   ]
 }
