@@ -14,7 +14,7 @@ import * as React from "react"
 
 import { Consent } from "@inventory/access-web/Consent/Consent.screen"
 import { deviceWords } from "@inventory/access-web/Device/Device.data"
-import { DeviceApproval } from "@inventory/access-web/Device/Device.screen"
+import { Device } from "@inventory/access-web/Device/Device.screen"
 import { LazyScreen } from "@inventory/catalog-web/Catalog/LazyScreen.component"
 import { loadChunk } from "@inventory/client/Chunk.browser"
 import { location } from "@inventory/ui/Route.atoms"
@@ -84,7 +84,7 @@ export default function App() {
         {consent ? (
           <Consent />
         ) : device ? (
-          <DeviceApproval />
+          <Device />
         ) : (
           <React.Suspense
             fallback={

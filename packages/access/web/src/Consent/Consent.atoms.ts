@@ -5,21 +5,16 @@
  * @packageDocumentation
  */
 
-import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
-import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
-import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as HttpBody from "effect/http/HttpBody"
-import * as HttpClient from "effect/http/HttpClient"
-import * as HttpClientResponse from "effect/http/HttpClientResponse"
-import * as HttpIncomingMessage from "effect/http/HttpIncomingMessage"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 
 import { location } from "@inventory/ui/Route.atoms"
 
+import { browserClient, decodeBody, withCookies } from "../internal/authRequest.ts"
 import { $I } from "../internal/identity.ts"
 
 class PublicClient extends S.Opaque<PublicClient, { readonly brand: unique symbol }>()(
@@ -47,23 +42,6 @@ export const consentClientId: Atom.Atom<O.Option<string>> = Atom.map(location, (
 )
 
 const signedQuery = Atom.map(location, ({ params }) => params.toString())
-
-const browserClient = Effect.fnUntraced(function* (): Effect.fn.Return<HttpClient.HttpClient, never> {
-  const context = yield* FetchHttpClient.layer.pipe(Layer.build, Effect.scoped)
-  return Context.get(context, HttpClient.HttpClient)
-})
-
-const withCookies = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-  effect.pipe(Effect.provideService(FetchHttpClient.RequestInit, { credentials: "include" }))
-
-const decodeBody =
-  <CS extends S.Constraint>(expected: { readonly schema: CS; readonly failure: string }) =>
-  (response: HttpClientResponse.HttpClientResponse) =>
-    response.pipe(
-      HttpClientResponse.filterStatusOk,
-      Effect.flatMap(HttpIncomingMessage.schemaBodyJson(expected.schema)),
-      Effect.mapError(() => expected.failure)
-    )
 
 /**
  * The registered client's name, none when it registered none. A missing client reads as a failure the screen says in

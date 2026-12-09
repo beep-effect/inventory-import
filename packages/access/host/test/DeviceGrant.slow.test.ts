@@ -235,7 +235,10 @@ const signedIn = Effect.fn("signedIn")(function* (session: {
   readonly organizationId: string
 }): Effect.fn.Return<Browser, AuthCallFailed> {
   const browser = yield* openBrowser(session.auth)
-  const signed = yield* post(browser, { path: "/sign-in/email", body: { email: session.email, password: ana.password } })
+  const signed = yield* post(browser, {
+    path: "/sign-in/email",
+    body: { email: session.email, password: ana.password }
+  })
   expect(signed.status).toBe(200)
   const opened = yield* post(browser, {
     path: "/organization/set-active",
