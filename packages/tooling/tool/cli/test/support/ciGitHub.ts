@@ -1,0 +1,139 @@
+/**
+ * What the tests of the `ci` steps, of `ci census` and of `ci census-pulls` share: a stand-in for the steps' GitHub
+ * that answers only what a test gives it, keeps each write when the test asks it to and dies on anything else, and the
+ * runs and jobs of `ci.yml` as GitHub lists them.
+ *
+ * @packageDocumentation
+ */
+
+import * as DateTime from "effect/DateTime"
+import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
+
+import type { Conclusion } from "../../src/commands/Ci/Census.schema.ts"
+import { WorkflowJob, WorkflowRun } from "../../src/commands/Ci/Census.schema.ts"
+import { CoreQuota } from "../../src/commands/Ci/CensusQuota.schema.ts"
+import type { CiGitHubShape } from "../../src/commands/Ci/CiGitHub.service.ts"
+import { CiGitHub } from "../../src/commands/Ci/CiGitHub.service.ts"
+
+/** The stand-in was asked what the test gave it no answer for: a defect with a tag. */
+class Unexpected extends S.TaggedError<Unexpected, { readonly brand: unique symbol }>()("Unexpected", {
+  message: S.String
+}) {}
+
+const at = (iso: string): DateTime.Utc => DateTime.makeUnsafe(iso)
+
+/** A quota with far more left than any test's census needs. */
+const plentyLeft = CoreQuota.make({ limit: 5000, remaining: 5000, resetsAt: at("2026-12-02T01:00:00Z") })
+
+/** An answer the test did not give: the call dies, naming it. */
+const dies = (name: string) => () => Effect.die(Unexpected.make({ message: `${name} was not expected` }))
+
+/**
+ * A GitHub for the `ci` steps that answers only what the test gives it, with plenty of its quota left. A write the
+ * test gives no answer for is handed to `kept` as a line, when the test keeps writes, and dies otherwise; so does any
+ * read it gives none for.
+ */
+export const ciGitHubStandIn = (input: {
+  readonly given: Partial<CiGitHubShape>
+  readonly kept: O.Option<(said: string) => Effect.Effect<void>>
+}): CiGitHubShape => {
+  const { given, kept } = input
+  const answer =
+    <K extends keyof CiGitHubShape>(key: K) =>
+    (otherwise: CiGitHubShape[K]): CiGitHubShape[K] =>
+      O.getOrElse(O.fromUndefinedOr(given[key]), () => otherwise)
+  const write = <Asked>(said: { readonly name: string; readonly line: (asked: Asked) => string }) =>
+    O.match(kept, {
+      onNone: () => dies(said.name),
+      onSome: (keep) => (asked: Asked) => keep(said.line(asked))
+    })
+  const passingPushHeads: CiGitHubShape["passingPushHeads"] = answer("passingPushHeads")(dies("passingPushHeads"))
+  const greenNightHead: CiGitHubShape["greenNightHead"] = answer("greenNightHead")(dies("greenNightHead"))
+  const pullRequestLabels: CiGitHubShape["pullRequestLabels"] = answer("pullRequestLabels")(dies("pullRequestLabels"))
+  const comments: CiGitHubShape["comments"] = answer("comments")(dies("comments"))
+  const editComment: CiGitHubShape["editComment"] = answer("editComment")(
+    write({ name: "editComment", line: (edit) => `edit ${edit.id} in ${edit.repository}: ${edit.body}` })
+  )
+  const addComment: CiGitHubShape["addComment"] = answer("addComment")(
+    write({
+      name: "addComment",
+      line: (comment) => `comment on #${comment.number} in ${comment.repository}: ${comment.body}`
+    })
+  )
+  const openWithLabel: CiGitHubShape["openWithLabel"] = answer("openWithLabel")(dies("openWithLabel"))
+  const openIssue: CiGitHubShape["openIssue"] = answer("openIssue")(
+    write({
+      name: "openIssue",
+      line: (issue) => `open "${issue.title}" labelled ${issue.label} in ${issue.repository}: ${issue.body}`
+    })
+  )
+  const repository: CiGitHubShape["repository"] = answer("repository")(dies("repository")())
+  const runsIn: CiGitHubShape["runsIn"] = answer("runsIn")(dies("runsIn"))
+  const jobsOf: CiGitHubShape["jobsOf"] = answer("jobsOf")(dies("jobsOf"))
+  const attemptJobs: CiGitHubShape["attemptJobs"] = answer("attemptJobs")(dies("attemptJobs"))
+  const coreQuota: CiGitHubShape["coreQuota"] = answer("coreQuota")(Effect.succeed(plentyLeft))
+  return CiGitHub.of({
+    passingPushHeads,
+    greenNightHead,
+    pullRequestLabels,
+    comments,
+    editComment,
+    addComment,
+    openWithLabel,
+    openIssue,
+    repository,
+    runsIn,
+    jobsOf,
+    attemptJobs,
+    coreQuota
+  })
+}
+
+/** A run of `ci.yml` made at `made`, a first attempt of a pull request that passed unless the test says otherwise. */
+export const runOf = (fields: {
+  readonly id: number
+  readonly made: string
+  readonly event?: string
+  readonly conclusion?: Conclusion
+  readonly branch?: string
+  readonly attempt?: number
+}): WorkflowRun =>
+  WorkflowRun.make({
+    id: fields.id,
+    event: O.getOrElse(O.fromUndefinedOr(fields.event), () => "pull_request"),
+    conclusion: O.fromUndefinedOr(fields.conclusion).pipe(
+      O.getOrElse((): Conclusion => "success"),
+      O.some
+    ),
+    head_branch: O.fromUndefinedOr(fields.branch),
+    run_attempt: O.getOrElse(O.fromUndefinedOr(fields.attempt), () => 1),
+    created_at: at(fields.made)
+  })
+
+/**
+ * A job made, started and completed at these times, which passed unless the test says otherwise. Made when it started
+ * where the test names no time it was made, and at the start of 2026-12-01 where it names neither.
+ */
+export const jobOf = (fields: {
+  readonly name: string
+  readonly made?: string
+  readonly started?: string
+  readonly completed?: string
+  readonly conclusion?: Conclusion
+}): WorkflowJob =>
+  WorkflowJob.make({
+    name: fields.name,
+    conclusion: O.fromUndefinedOr(fields.conclusion).pipe(
+      O.getOrElse((): Conclusion => "success"),
+      O.some
+    ),
+    created_at: O.fromUndefinedOr(fields.made).pipe(
+      O.orElse(() => O.fromUndefinedOr(fields.started)),
+      O.getOrElse(() => "2026-12-01T00:00:00Z"),
+      at
+    ),
+    started_at: O.map(O.fromUndefinedOr(fields.started), at),
+    completed_at: O.map(O.fromUndefinedOr(fields.completed), at)
+  })

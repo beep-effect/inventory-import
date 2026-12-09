@@ -11,7 +11,6 @@ import type * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as ConfigProvider from "effect/ConfigProvider"
-import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Formatter from "effect/Formatter"
 import { dual } from "effect/Function"
@@ -20,7 +19,6 @@ import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as Command from "effect/cli/Command"
@@ -29,7 +27,6 @@ import * as TestConsole from "effect/testing/TestConsole"
 import { CheckFailed, RepoError } from "../src/Cli.errors.ts"
 import { Repo, toolAnswer } from "../src/Repo.service.ts"
 import { HostBudget } from "../src/commands/Check/HostBudget.service.ts"
-import { WorkflowJob } from "../src/commands/Ci/Census.schema.ts"
 import type { CensusCacheShape } from "../src/commands/Ci/CensusCache.service.ts"
 import { CensusCache } from "../src/commands/Ci/CensusCache.service.ts"
 import { ciSteps } from "../src/commands/Ci/Ci.command.ts"
@@ -39,14 +36,10 @@ import type { CiGitHubShape } from "../src/commands/Ci/CiGitHub.service.ts"
 import { CiGitHub } from "../src/commands/Ci/CiGitHub.service.ts"
 import { PullRequestLabels } from "../src/commands/Ci/Hold.schema.ts"
 import { RunnerLive } from "../src/commands/Ci/Runner.service.ts"
+import { ciGitHubStandIn, jobOf } from "./support/ciGitHub.ts"
 import { inTree, json, repoRunLayer, testHost } from "./support/tree.ts"
 
 const ci = Command.runWith(Command.make("ci").pipe(Command.withSubcommands(ciSteps)), { version: "0.0.0" })
-
-/** The stand-in was asked what the test gave it no answer for: a defect with a tag. */
-class Unexpected extends S.TaggedError<Unexpected, { readonly brand: unique symbol }>()("Unexpected", {
-  message: S.String
-}) {}
 
 /** A cache that keeps nothing: every attempt is read fresh. */
 const emptyCache = () => {
@@ -58,66 +51,14 @@ const emptyCache = () => {
 }
 
 /** A GitHub that answers only what it is given, and keeps each write it is asked for. */
-const standIn = (input: {
-  readonly given: Partial<CiGitHubShape>
-  readonly writes: Ref.Ref<ReadonlyArray<string>>
-}) => {
-  const kept = (said: string) => Ref.update(input.writes, A.append(said))
-  const unexpected = (name: string) => () => Effect.die(Unexpected.make({ message: `${name} was not expected` }))
-  const passingPushHeads: CiGitHubShape["passingPushHeads"] = O.getOrElse(
-    O.fromUndefinedOr(input.given.passingPushHeads),
-    () => unexpected("passingPushHeads")
-  )
-  const greenNightHead: CiGitHubShape["greenNightHead"] = O.getOrElse(
-    O.fromUndefinedOr(input.given.greenNightHead),
-    () => unexpected("greenNightHead")
-  )
-  const pullRequestLabels: CiGitHubShape["pullRequestLabels"] = O.getOrElse(
-    O.fromUndefinedOr(input.given.pullRequestLabels),
-    () => unexpected("pullRequestLabels")
-  )
-  const comments: CiGitHubShape["comments"] = O.getOrElse(O.fromUndefinedOr(input.given.comments), () =>
-    unexpected("comments")
-  )
-  const openWithLabel: CiGitHubShape["openWithLabel"] = O.getOrElse(O.fromUndefinedOr(input.given.openWithLabel), () =>
-    unexpected("openWithLabel")
-  )
-  const editComment: CiGitHubShape["editComment"] = (edit) =>
-    kept(`edit ${edit.id} in ${edit.repository}: ${edit.body}`)
-  const addComment: CiGitHubShape["addComment"] = (comment) =>
-    kept(`comment on #${comment.number} in ${comment.repository}: ${comment.body}`)
-  const openIssue: CiGitHubShape["openIssue"] = (issue) =>
-    kept(`open "${issue.title}" labelled ${issue.label} in ${issue.repository}: ${issue.body}`)
-  const repository: CiGitHubShape["repository"] = O.getOrElse(O.fromUndefinedOr(input.given.repository), () =>
-    unexpected("repository")()
-  )
-  const runsIn: CiGitHubShape["runsIn"] = O.getOrElse(O.fromUndefinedOr(input.given.runsIn), () => unexpected("runsIn"))
-  const jobsOf: CiGitHubShape["jobsOf"] = O.getOrElse(O.fromUndefinedOr(input.given.jobsOf), () => unexpected("jobsOf"))
-  const attemptJobs: CiGitHubShape["attemptJobs"] = O.getOrElse(O.fromUndefinedOr(input.given.attemptJobs), () =>
-    unexpected("attemptJobs")
-  )
-  const coreQuota: CiGitHubShape["coreQuota"] = O.getOrElse(O.fromUndefinedOr(input.given.coreQuota), () =>
-    unexpected("coreQuota")()
-  )
-  return Layer.succeed(
+const standIn = (input: { readonly given: Partial<CiGitHubShape>; readonly writes: Ref.Ref<ReadonlyArray<string>> }) =>
+  Layer.succeed(
     CiGitHub,
-    CiGitHub.of({
-      passingPushHeads,
-      greenNightHead,
-      pullRequestLabels,
-      comments,
-      editComment,
-      addComment,
-      openWithLabel,
-      openIssue,
-      repository,
-      runsIn,
-      jobsOf,
-      attemptJobs,
-      coreQuota
+    ciGitHubStandIn({
+      given: input.given,
+      kept: O.some((said: string) => Ref.update(input.writes, A.append(said)))
     })
   ).pipe(Layer.merge(emptyCache()))
-}
 
 /** What one run of a step did: its lines on each stream, the runner's two files, and how it ended. */
 interface Ran {
@@ -949,12 +890,12 @@ layer(TestConsole.layer)("ci nightly-failed", (it) => {
 
 /** A job of the red night as GitHub lists it, ended as given. */
 const nightJob = (job: { readonly name: string; readonly end: "success" | "failure" }) =>
-  WorkflowJob.make({
+  jobOf({
     name: job.name,
-    conclusion: O.some(job.end),
-    created_at: DateTime.makeUnsafe("2026-12-09T03:00:00Z"),
-    started_at: O.some(DateTime.makeUnsafe("2026-12-09T03:01:00Z")),
-    completed_at: O.some(DateTime.makeUnsafe("2026-12-09T03:20:00Z"))
+    made: "2026-12-09T03:00:00Z",
+    started: "2026-12-09T03:01:00Z",
+    completed: "2026-12-09T03:20:00Z",
+    conclusion: job.end
   })
 
 const nightJobs = [
