@@ -90,12 +90,6 @@ export const dependencyKeys: ReadonlyArray<string> = [
  */
 export const vendorFolder = "vendor/alchemy"
 
-/**
- * What a move is asked to pin, read from its argument: the head of `main`, a commit, or a pull request's commit (its
- * head, or the commit named after it). The registry's own spelling names a pull request: `pr:3873`, `pr:3873:62821d8`.
- *
- * @category models
- */
 export type PinTarget = Data.TaggedEnum<{
   readonly Main: {}
   readonly Commit: { readonly commit: CommitSha }
@@ -103,9 +97,11 @@ export type PinTarget = Data.TaggedEnum<{
 }>
 
 /**
- * The constructors and matchers of `PinTarget`.
+ * What a move is asked to pin, read from its argument: the head of `main`, a commit, or a pull request's commit (its
+ * head, or the commit named after it), with its constructors and matchers. The registry's own spelling names a pull
+ * request: `pr:3873`, `pr:3873:62821d8`.
  *
- * @category constructors
+ * @category models
  */
 export const PinTarget = Data.taggedEnum<PinTarget>()
 
