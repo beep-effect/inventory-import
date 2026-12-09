@@ -122,7 +122,10 @@ My engineering rules are in `CLAUDE.md` and [patterns](../patterns.md). This pag
   requires wait for them, and each runner keeps turbo's own time for every task with the run (`goals/ci-speed`). The
   laws matrix gives the five documentation ledgers a runner of their own.
   It runs `check laws --shard documentation` two tasks at a time and compares the restored findings again when a push has a ledger base.
-  The other runner uses `check laws --shard root`. Those laws are the exception to two at a time: no law starts a test worker but `patches:prove`, one test file at a time,
+  The root laws are four partitions of the table, a runner each, cut by their turbo times in a forced merge group: the
+  three longest (`promises`, `ledger-laws`, `dual`), the scratchpad's tests with four long laws, the configs with the
+  schemas' laws, and every other root law (`laws-root`, which takes a law no partition names, and on a push compares
+  the bans' ledgers again with the last passing push). Each runs `check laws --shard root --part <partition>`. Those laws are the exception to two at a time: no law starts a test worker but `patches:prove`, one test file at a time,
   most read every code file on one core, and turbo's own ten at once keeps the four cores busy (109 to 169 s for
   all of them on CI, from the documents-only runs that ran them alone). On a pull request, while no cache is shared, the longest properties run fewer times (`PROPERTY_RUNS=short`, read in
   `vitest.shared.ts` and hashed by the `test` task); a merge group, a push and the nightly leave it unset and run
