@@ -1,7 +1,7 @@
 import { Input as InputPart } from "@ui-sdk/react/input"
 import { cn } from "cn"
 
-type InputProps = Omit<React.ComponentProps<typeof InputPart>, "className"> & { readonly className?: string }
+type InputProps = Omit<React.ComponentProps<typeof InputPart>, "className"> & { readonly className?: string | undefined }
 
 // ui-sdk's Input: a native `input` wired to the Field it sits in (name, `aria-invalid`, label and description), with
 // change reasons on `onValueChange`; native `onChange` still fires. `value` is a string. `data-slot="input"` is the

@@ -129,7 +129,7 @@ export function DataTableRangeFilter<TData extends RowData>({
         type="number"
         aria-label={`${meta?.label} minimum value`}
         aria-invalid={(showInvalid && drafts[0] !== null) || undefined}
-        data-slot="data-table-range-filter-min"
+        data-name="min"
         inputMode="numeric"
         placeholder={bounds?.min?.toString() ?? "Min"}
         className="w-full min-w-20"
@@ -145,7 +145,7 @@ export function DataTableRangeFilter<TData extends RowData>({
         type="number"
         aria-label={`${meta?.label} maximum value`}
         aria-invalid={(showInvalid && drafts[1] !== null) || undefined}
-        data-slot="data-table-range-filter-max"
+        data-name="max"
         inputMode="numeric"
         placeholder={bounds?.max?.toString() ?? "Max"}
         className="w-full min-w-20"

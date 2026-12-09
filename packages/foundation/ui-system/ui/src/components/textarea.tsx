@@ -1,7 +1,7 @@
 import { Textarea as TextareaPart } from "@ui-sdk/react/textarea"
 import { cn } from "cn"
 
-type TextareaProps = Omit<React.ComponentProps<typeof TextareaPart>, "className"> & { readonly className?: string }
+type TextareaProps = Omit<React.ComponentProps<typeof TextareaPart>, "className"> & { readonly className?: string | undefined }
 
 // ui-sdk's Textarea: a native `textarea` wired to its Field, with Input's change reasons. `onSubmit` is its
 // submit-shortcut callback `(value, details)`, not the form event. `field-sizing-content` grows it, so `autoResize`

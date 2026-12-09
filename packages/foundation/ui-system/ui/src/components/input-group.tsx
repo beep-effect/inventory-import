@@ -14,7 +14,7 @@ import { Textarea } from "@inventory/ui/components/textarea"
 function InputGroup({
   className,
   ...props
-}: Omit<React.ComponentProps<typeof InputGroupPart>, "className"> & { readonly className?: string }) {
+}: Omit<React.ComponentProps<typeof InputGroupPart>, "className"> & { readonly className?: string | undefined }) {
   return (
     <InputGroupPart
       role="group"

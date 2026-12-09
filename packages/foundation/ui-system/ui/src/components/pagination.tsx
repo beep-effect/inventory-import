@@ -37,7 +37,7 @@ const stepClassName = "data-disabled:cursor-not-allowed data-disabled:opacity-50
 function Pagination({
   className,
   ...props
-}: Omit<React.ComponentProps<typeof PaginationPart>, "className"> & { readonly className?: string }) {
+}: Omit<React.ComponentProps<typeof PaginationPart>, "className"> & { readonly className?: string | undefined }) {
   return (
     <PaginationPart
       aria-label="Pagination"
@@ -50,7 +50,7 @@ function Pagination({
 function PaginationList({
   className,
   ...props
-}: Omit<React.ComponentProps<typeof PaginationListPart>, "className"> & { readonly className?: string }) {
+}: Omit<React.ComponentProps<typeof PaginationListPart>, "className"> & { readonly className?: string | undefined }) {
   return <PaginationListPart className={cn("flex flex-row items-center gap-1", className)} {...props} />
 }
 
@@ -63,7 +63,7 @@ function PaginationLink({
   size = "icon",
   ...props
 }: Omit<React.ComponentProps<typeof PaginationLinkPart>, "className"> &
-  ButtonSize & { readonly className?: string }) {
+  ButtonSize & { readonly className?: string | undefined }) {
   return (
     <PaginationLinkPart
       className={cn(buttonVariants({ variant: "ghost", size }), currentClassName, className)}
@@ -73,7 +73,7 @@ function PaginationLink({
 }
 
 type StepProps = Omit<React.ComponentProps<typeof PaginationPreviousPart>, "className"> &
-  ButtonSize & { readonly className?: string }
+  ButtonSize & { readonly className?: string | undefined }
 
 function PaginationPrevious({ className, size = "default", children, ...props }: StepProps) {
   return (
@@ -138,7 +138,7 @@ function PaginationEllipsis({
   className,
   children,
   ...props
-}: Omit<React.ComponentProps<typeof PaginationEllipsisPart>, "className"> & { readonly className?: string }) {
+}: Omit<React.ComponentProps<typeof PaginationEllipsisPart>, "className"> & { readonly className?: string | undefined }) {
   return (
     <PaginationEllipsisPart className={cn("flex size-9 items-center justify-center", className)} {...props}>
       {children ?? <MoreHorizontalIcon className="size-4" />}

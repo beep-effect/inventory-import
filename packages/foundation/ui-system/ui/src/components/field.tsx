@@ -31,7 +31,7 @@ import { Separator } from "@inventory/ui/components/separator"
 function FieldSet({
   className,
   ...props
-}: Omit<React.ComponentProps<typeof FieldSetPart>, "className"> & { readonly className?: string }) {
+}: Omit<React.ComponentProps<typeof FieldSetPart>, "className"> & { readonly className?: string | undefined }) {
   return (
     <FieldSetPart
       className={cn(
@@ -49,7 +49,7 @@ function FieldLegend({
   variant = "legend",
   ...props
 }: Omit<React.ComponentProps<typeof FieldLegendPart>, "className"> & {
-  readonly className?: string
+  readonly className?: string | undefined
   readonly variant?: "legend" | "label"
 }) {
   return (
@@ -64,7 +64,7 @@ function FieldLegend({
 function FieldGroup({
   className,
   ...props
-}: Omit<React.ComponentProps<typeof FieldGroupPart>, "className"> & { readonly className?: string }) {
+}: Omit<React.ComponentProps<typeof FieldGroupPart>, "className"> & { readonly className?: string | undefined }) {
   return (
     <FieldGroupPart
       className={cn(
@@ -102,7 +102,7 @@ function Field({
   orientation = "vertical",
   ...props
 }: Omit<React.ComponentProps<typeof FieldPart>, "className"> &
-  VariantProps<typeof fieldVariants> & { readonly className?: string }) {
+  VariantProps<typeof fieldVariants> & { readonly className?: string | undefined }) {
   return (
     <FieldPart
       role="group"
@@ -126,7 +126,7 @@ function FieldContent({ className, ...props }: React.ComponentProps<"div">) {
 function FieldLabel({
   className,
   ...props
-}: Omit<React.ComponentProps<typeof FieldLabelPart>, "className"> & { readonly className?: string }) {
+}: Omit<React.ComponentProps<typeof FieldLabelPart>, "className"> & { readonly className?: string | undefined }) {
   return (
     <FieldLabelPart
       className={cn(
@@ -157,7 +157,7 @@ function FieldTitle({ className, ...props }: React.ComponentProps<"div">) {
 function FieldDescription({
   className,
   ...props
-}: Omit<React.ComponentProps<typeof FieldDescriptionPart>, "className"> & { readonly className?: string }) {
+}: Omit<React.ComponentProps<typeof FieldDescriptionPart>, "className"> & { readonly className?: string | undefined }) {
   return (
     <FieldDescriptionPart
       className={cn(
@@ -204,7 +204,7 @@ function FieldError({
   errors,
   ...props
 }: Omit<React.ComponentProps<typeof FieldErrorPart>, "className" | "children" | "match"> & {
-  readonly className?: string
+  readonly className?: string | undefined
   readonly children?: React.ReactNode
   readonly errors?: ReadonlyArray<{ readonly message?: string | undefined } | undefined>
 }) {

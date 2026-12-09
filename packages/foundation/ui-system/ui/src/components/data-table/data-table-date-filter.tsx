@@ -18,8 +18,8 @@ import type { Column, RowData } from "@tanstack/react-table"
 import { Subscribe } from "@tanstack/react-table"
 import { CalendarIcon, XCircle } from "lucide-react"
 import type * as React from "react"
-import type { DateRange } from "react-day-picker"
 
+import { dateOfIsoDay, isoDayOf } from "@inventory/ui/Dates.rules"
 import { Button } from "@inventory/ui/components/button"
 import { Calendar } from "@inventory/ui/components/calendar"
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
@@ -28,7 +28,13 @@ import { useDirection } from "@inventory/ui/components/direction"
 import { Popover, PopoverContent, PopoverTrigger } from "@inventory/ui/components/popover"
 import { Separator } from "@inventory/ui/components/separator"
 
-type DateSelection = Date[] | DateRange
+// The two ends of a range filter as dates; the calendar itself reads and writes ISO days (`isoDayOf`, `dateOfIsoDay`).
+interface DateRange {
+  readonly from: Date | undefined
+  readonly to: Date | undefined
+}
+
+type DateSelection = ReadonlyArray<Date> | DateRange
 
 interface DataTableDateFilterProps<TData extends RowData> {
   column: Column<DataTableFeatures, TData>
@@ -61,25 +67,34 @@ function DataTableDateFilterContent<TData extends RowData>({
   // Worked out in each draw from the filter's value; nothing here is held between draws.
   const selectedDates = getSelectedDates(columnFilterValue, multiple)
 
-  function onSelect(date: Date | DateRange | undefined) {
-    if (date === undefined) {
+  // The filter keeps millisecond timestamps (what the address holds); the calendar hands back ISO days, read as local
+  // midnight. A day that does not read leaves the filter as it was.
+  function onRangeChange(value: unknown) {
+    if (!A.isArray(value)) {
       column.setFilterValue(undefined)
       return
     }
-
-    if (multiple === true && !("getTime" in date)) {
-      const from = date.from ?? date.to
-      const to = date.to ?? date.from
-      if (from === undefined || to === undefined) {
-        column.setFilterValue(undefined)
-      } else if (from.toDateString() === to.toDateString()) {
-        column.setFilterValue(from.getTime())
-      } else {
-        column.setFilterValue([from.getTime(), to.getTime()])
-      }
-    } else if (multiple !== true && "getTime" in date) {
-      column.setFilterValue(date.getTime())
+    const [start, end] = value
+    if (!P.isString(start) || !P.isString(end)) {
+      column.setFilterValue(undefined)
+      return
     }
+    O.match(O.all([dateOfIsoDay(start), dateOfIsoDay(end)]), {
+      onNone: () => undefined,
+      onSome: ([from, to]) =>
+        column.setFilterValue(start === end ? from.getTime() : [from.getTime(), to.getTime()])
+    })
+  }
+
+  function onDayChange(value: unknown) {
+    if (!P.isString(value)) {
+      column.setFilterValue(undefined)
+      return
+    }
+    O.match(dateOfIsoDay(value), {
+      onNone: () => undefined,
+      onSome: (date) => column.setFilterValue(date.getTime())
+    })
   }
 
   function onReset(event: React.MouseEvent) {
@@ -97,7 +112,10 @@ function DataTableDateFilterContent<TData extends RowData>({
       <bdi className="truncate">{title}</bdi>
       {hasValue && (
         <>
-          <Separator orientation="vertical" className="mx-0.5 data-vertical:h-4 data-vertical:self-center" />
+          <Separator
+            orientation="vertical"
+            className="mx-0.5 data-[orientation=vertical]:h-4 data-[orientation=vertical]:self-center"
+          />
           <bdi className="truncate">{dateText}</bdi>
         </>
       )}
@@ -106,37 +124,42 @@ function DataTableDateFilterContent<TData extends RowData>({
 
   return (
     <Popover>
-      <PopoverTrigger asChild>
-        <Button variant="outline" className="max-w-full shrink">
-          {hasValue ? (
-            <span
-              aria-hidden="true"
-              className="rounded-sm opacity-70 transition-opacity hover:opacity-100"
-              onClick={onReset}
-            >
-              <XCircle />
-            </span>
-          ) : (
-            <CalendarIcon />
-          )}
-          {label}
-        </Button>
+      <PopoverTrigger render={<Button variant="outline" className="max-w-full shrink" />}>
+        {hasValue ? (
+          <span
+            aria-hidden="true"
+            className="rounded-sm opacity-70 transition-opacity hover:opacity-100"
+            onClick={onReset}
+          >
+            <XCircle />
+          </span>
+        ) : (
+          <CalendarIcon />
+        )}
+        {label}
       </PopoverTrigger>
-      <PopoverContent aria-label={`${title} filter`} dir={dir} className="w-auto p-0" align="start">
+      <PopoverContent
+        aria-label={`${title} filter`}
+        dir={dir}
+        className="w-auto p-0"
+        align="start"
+        // The calendar's day with the tab stop (the chosen day, else today) takes focus on open, as react-day-picker's
+        // `autoFocus` gave the range calendar.
+        initialFocus="[data-slot=calendar-day][tabindex='0']"
+      >
         {multiple === true ? (
           <Calendar
-            autoFocus
             captionLayout="dropdown"
             mode="range"
-            selected={getIsDateRange(selectedDates) ? selectedDates : { from: undefined, to: undefined }}
-            onSelect={onSelect}
+            value={getIsDateRange(selectedDates) ? isoDayRange(selectedDates) : null}
+            onValueChange={onRangeChange}
           />
         ) : (
           <Calendar
             captionLayout="dropdown"
             mode="single"
-            selected={!getIsDateRange(selectedDates) ? selectedDates[0] : undefined}
-            onSelect={onSelect}
+            value={!getIsDateRange(selectedDates) ? O.getOrNull(O.map(A.head(selectedDates), isoDayOf)) : null}
+            onValueChange={onDayChange}
           />
         )}
         {hasValue && (
@@ -192,6 +215,13 @@ function parseAsDate(timestamp: number | string | undefined): Date | undefined {
 
 function getIsDateRange(value: DateSelection): value is DateRange {
   return !A.isArray(value)
+}
+
+// The calendar's range value: both ends as ISO days, one end standing for both when the filter holds a single day.
+function isoDayRange(range: DateRange): [string, string] | null {
+  const from = range.from ?? range.to
+  const to = range.to ?? range.from
+  return from === undefined || to === undefined ? null : [isoDayOf(from), isoDayOf(to)]
 }
 
 function formatDateRange(range: DateRange) {
