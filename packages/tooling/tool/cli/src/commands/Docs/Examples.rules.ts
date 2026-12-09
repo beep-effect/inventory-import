@@ -297,30 +297,75 @@ const offsetOf =
 /** A string literal of `text`, as an import or a test names it. */
 const quoted = (text: string): string => `"${pipe(text, Str.replace(/[\\"]/g, "\\$&"), Str.replace(/\n/g, "\\n"))}"`
 
-// The edit that makes one `// => expected` comment an assertion of the statement it trails, or why it cannot.
-const assertionEdit = (input: {
+/** A `// => expected` comment in a fence's code, with the fence's statements. */
+interface Trailing {
   readonly code: string
   readonly statements: ReadonlyArray<Visited>
   readonly comment: { readonly start: number; readonly end: number }
-  readonly expected: string
-  readonly helper: string
-  readonly place: string
-}): Result.Result<Edit, string> => {
-  const { code, statements, comment, expected, helper, place } = input
-  const call = (actual: string) => `${helper}({ place: ${quoted(place)}, actual: ${actual}, expected: ${expected} });`
-  const trailed = A.filter(
-    statements,
-    ({ node }) => node.end <= comment.start && /^[ \t]*(?:\r?\n[ \t]*)?$/.test(Str.slice(node.end, comment.start)(code))
-  )
-  const target = A.head(
+}
+
+// The statement a comment trails, on its line or alone on the next: the latest to end, the deepest of those.
+const trailedStatement = ({ code, comment, statements }: Trailing): O.Option<Visited> =>
+  A.head(
     A.sort(
-      trailed,
+      A.filter(
+        statements,
+        ({ node }) =>
+          node.end <= comment.start && /^[ \t]*(?:\r?\n[ \t]*)?$/.test(Str.slice(node.end, comment.start)(code))
+      ),
       Order.combine(
         Order.flip(Order.mapInput(Order.Number, (visited: Visited) => visited.node.end)),
         Order.flip(Order.mapInput(Order.Number, (visited: Visited) => visited.depth))
       )
     )
   )
+
+// Whether a statement is a `const` declaration that is not `declare`d.
+const isPlainConst = (node: Node): boolean =>
+  node.type === "VariableDeclaration" && node["kind"] === "const" && node["declare"] !== true
+
+// The one name a statement binds to a value: a plain `const`, not exported, of one initialized identifier.
+const boundName = ({ node, parent }: Visited): O.Option<string> => {
+  if (!isPlainConst(node) || O.exists(parent, (held) => held.type === "ExportNamedDeclaration")) return O.none()
+  const declarations = node["declarations"]
+  const only = A.isArray(declarations) && declarations.length === 1 ? A.filter(declarations, isNode) : []
+  const name = O.flatMap(A.head(only), (declaration) =>
+    O.filter(child(declaration, "id"), (id) => id.type === syntaxNodeTypes.Identifier && P.isString(id["name"]))
+  )
+  const initialized = A.some(only, (declaration) => O.isSome(child(declaration, "init")))
+  return initialized ? O.map(name, (id) => String(id["name"])) : O.none()
+}
+
+// The assertion put after a bound name, on its own line at the statement's indentation.
+const afterBinding = ({
+  call,
+  code,
+  comment,
+  name,
+  node
+}: Pick<Trailing, "code" | "comment"> & {
+  readonly node: Node
+  readonly name: string
+  readonly call: (actual: string) => string
+}): Edit => {
+  const lineStart = Str.lastIndexOf("\n")(Str.slice(0, node.start)(code))
+  const indentation = Str.slice(
+    lineStart.pipe(
+      O.map(Num.increment),
+      O.getOrElse(() => 0)
+    ),
+    node.start
+  )(code)
+  return { start: node.end, end: comment.end, text: `\n${indentation}${call(name)}` }
+}
+
+// The edit that makes one `// => expected` comment an assertion of the statement it trails, or why it cannot.
+const assertionEdit = (
+  input: Trailing & { readonly expected: string; readonly helper: string; readonly place: string }
+): Result.Result<Edit, string> => {
+  const { code, comment, expected, helper, place } = input
+  const call = (actual: string) => `${helper}({ place: ${quoted(place)}, actual: ${actual}, expected: ${expected} });`
+  const target = trailedStatement(input)
   if (O.isNone(target))
     return Result.fail("a // => line must trail a complete statement, on its line or alone on the next")
   const { node, parent } = target.value
@@ -338,38 +383,13 @@ const assertionEdit = (input: {
         })
     })
   }
-  const exported = O.exists(parent, (held) => held.type === "ExportNamedDeclaration")
-  const declarations = node["declarations"]
-  const only = A.isArray(declarations) && declarations.length === 1 ? A.filter(declarations, isNode) : []
-  const name = O.flatMap(A.head(only), (declaration) =>
-    O.filter(child(declaration, "id"), (id) => id.type === syntaxNodeTypes.Identifier && P.isString(id["name"]))
-  )
-  const initialized = A.some(only, (declaration) => O.isSome(child(declaration, "init")))
-  if (
-    node.type === "VariableDeclaration" &&
-    !exported &&
-    node["kind"] === "const" &&
-    node["declare"] !== true &&
-    initialized &&
-    O.isSome(name)
-  ) {
-    const lineStart = Str.lastIndexOf("\n")(Str.slice(0, node.start)(code))
-    const indentation = Str.slice(
-      lineStart.pipe(
-        O.map(Num.increment),
-        O.getOrElse(() => 0)
+  return O.match(boundName(target.value), {
+    onNone: () =>
+      Result.fail(
+        "a // => line trails an expression statement, or a const that binds one name to a value, and nothing else"
       ),
-      node.start
-    )(code)
-    return Result.succeed({
-      start: node.end,
-      end: comment.end,
-      text: `\n${indentation}${call(String(name.value["name"]))}`
-    })
-  }
-  return Result.fail(
-    "a // => line trails an expression statement, or a const that binds one name to a value, and nothing else"
-  )
+    onSome: (name) => Result.succeed(afterBinding({ code, comment, node, name, call }))
+  })
 }
 
 /** The name the assertion helper is imported under in a module of a fence: one the fence does not use. */
