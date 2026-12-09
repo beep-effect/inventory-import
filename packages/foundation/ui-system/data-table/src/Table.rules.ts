@@ -494,18 +494,17 @@ export const Table = {
   fromMetadata: tableFromMetadata
 }
 
-/**
- * Why a table could not be built: its row has fields the adapter cannot type, or its definition fails the check.
- *
- * @category models
- */
 export type BuildFailure = Data.TaggedEnum<{
   readonly Untyped: { readonly fields: A.NonEmptyReadonlyArray<UntypedField> }
   readonly InvalidDefinition: { readonly problems: A.NonEmptyReadonlyArray<DefinitionProblem> }
 }>
 
 /**
- * Builds and tells apart the failures of building a table.
+ * Why a table could not be built: its row has fields the adapter cannot type, or its definition fails the check.
+ *
+ * **Details**
+ *
+ * The value holds each case's constructor and the matchers.
  *
  * @category constructors
  */

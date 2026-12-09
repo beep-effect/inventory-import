@@ -75,7 +75,7 @@ export const DataTableRangeFilter = ({
   } = dual(2, (index: 0 | 1, text: string): void => {
     const typed = RangeBoxText.cases.Typed.make({ text })
     const [start, end] = index === 0 ? [typed, draft.end] : [draft.start, typed]
-    setBoxes(start, end)
+    setBoxes({ start, end })
 
     const nextBounds = getValidRangeFilterBounds(getInputValues(start, end), {})
     O.match(nextBounds, { onNone: () => undefined, onSome: onBoundsUpdate })
@@ -86,7 +86,7 @@ export const DataTableRangeFilter = ({
     if (RangeBoxText.guards.Settled(draft.start) && RangeBoxText.guards.Settled(draft.end)) return
 
     onBoundsUpdate(getRangeFilterBounds([startInput, endInput], {}))
-    setBoxes(settled, settled)
+    setBoxes({ start: settled, end: settled })
     onInvalidChange(false)
   }
 

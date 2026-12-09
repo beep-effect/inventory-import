@@ -126,7 +126,7 @@ export const DataTableSliderFilter = ({
   } = dual(2, (index: 0 | 1, text: string): void => {
     const typed = RangeBoxText.cases.Typed.make({ text })
     const [start, end] = index === 0 ? [typed, draft.end] : [draft.start, typed]
-    setBoxes(start, end)
+    setBoxes({ start, end })
 
     // An addition to today's: a number that is not one of the column's values is unreadable too.
     const nextBounds = O.filter(
@@ -141,7 +141,7 @@ export const DataTableSliderFilter = ({
     if (RangeBoxText.guards.Settled(draft.start) && RangeBoxText.guards.Settled(draft.end)) return
 
     setRangeFilter(getRangeFilterBounds(getInputValues(draft.start, draft.end), { bounds: [min, max] }))
-    setBoxes(settled, settled)
+    setBoxes({ start: settled, end: settled })
     onInvalidChange(false)
   }
 
@@ -158,7 +158,7 @@ export const DataTableSliderFilter = ({
     O.match(readSliderEnds(next), {
       onNone: () => undefined,
       onSome: ([start, end]) => {
-        setBoxes(settled, settled)
+        setBoxes({ start: settled, end: settled })
         onInvalidChange(false)
         setRangeFilter([O.some(start), O.some(end)])
       }
@@ -167,7 +167,7 @@ export const DataTableSliderFilter = ({
 
   function onReset(event: React.MouseEvent) {
     event.stopPropagation()
-    setBoxes(settled, settled)
+    setBoxes({ start: settled, end: settled })
     onInvalidChange(false)
     onChange(O.none())
   }

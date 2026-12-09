@@ -6,7 +6,6 @@
  */
 
 import { useAtom, useAtomValue } from "@effect/atom-react"
-import { dual } from "effect/Function"
 
 import { oneTimer } from "@inventory/ui/components/data-table/data-table-state"
 
@@ -25,49 +24,8 @@ const INVALID_RING_DELAY_MS = 500
 export interface BoundsBoxes {
   /** What each box shows now, and whether the boxes are marked as unreadable. */
   readonly draft: BoundsDraft
-  /** Puts what the two boxes show, keeping their mark. */
-  readonly setBoxes: {
-    /**
-     * Data-last: the high box first, for the low box given after.
-     *
-     * **Example** (Settling both boxes)
-     *
-     * ```ts
-     * import { dual } from "effect/Function"
-     * import { RangeBoxText } from "@inventory/data-table/values/BoundsDraft.value"
-     *
-     * // A stand-in for the hook's boxes, which only a mounted filter holds.
-     * const boxes: {
-     *   readonly setBoxes: {
-     *     (end: RangeBoxText): (start: RangeBoxText) => void
-     *     (start: RangeBoxText, end: RangeBoxText): void
-     *   }
-     * } = { setBoxes: dual(2, (_start: RangeBoxText, _end: RangeBoxText): void => undefined) }
-     * boxes.setBoxes(RangeBoxText.cases.Settled.make({}))(RangeBoxText.cases.Settled.make({}))
-     * ```
-     */
-    (end: RangeBoxText): (start: RangeBoxText) => void
-    /**
-     * Data-first: the low box and the high box.
-     *
-     * **Example** (Settling both boxes)
-     *
-     * ```ts
-     * import { dual } from "effect/Function"
-     * import { RangeBoxText } from "@inventory/data-table/values/BoundsDraft.value"
-     *
-     * // A stand-in for the hook's boxes, which only a mounted filter holds.
-     * const boxes: {
-     *   readonly setBoxes: {
-     *     (end: RangeBoxText): (start: RangeBoxText) => void
-     *     (start: RangeBoxText, end: RangeBoxText): void
-     *   }
-     * } = { setBoxes: dual(2, (_start: RangeBoxText, _end: RangeBoxText): void => undefined) }
-     * boxes.setBoxes(RangeBoxText.cases.Settled.make({}), RangeBoxText.cases.Settled.make({}))
-     * ```
-     */
-    (start: RangeBoxText, end: RangeBoxText): void
-  }
+  /** Puts what the two boxes show, the low box and the high box, keeping their mark. */
+  readonly setBoxes: (boxes: { readonly start: RangeBoxText; readonly end: RangeBoxText }) => void
   /** Shows the ring of a box that cannot be read after a delay, or hides it at once when the boxes read again. */
   readonly onInvalidChange: (isInvalid: boolean) => void
 }
@@ -85,9 +43,8 @@ export const useBoundsDraft = (instance: string): BoundsBoxes => {
     setDraft((previous) => BoundsDraft.make({ start: previous.start, end: previous.end, showInvalid: next }))
   return {
     draft,
-    setBoxes: dual(2, (start: RangeBoxText, end: RangeBoxText): void =>
-      setDraft((previous) => BoundsDraft.make({ start, end, showInvalid: previous.showInvalid }))
-    ),
+    setBoxes: ({ start, end }) =>
+      setDraft((previous) => BoundsDraft.make({ start, end, showInvalid: previous.showInvalid })),
     onInvalidChange: (isInvalid) => {
       invalidTimer.cancel()
       if (!isInvalid) {
