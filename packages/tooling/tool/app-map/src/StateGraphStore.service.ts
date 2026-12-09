@@ -128,14 +128,12 @@ export class StateGraphStore extends Context.Service<StateGraphStore, StateGraph
         yield* fs.rename(beside, file).pipe(
           Effect.mapError(failed),
           Effect.onError(() =>
-            fs
-              .remove(beside)
-              .pipe(
-                Effect.ignore({
-                  log: "Warn",
-                  message: "A graph write that could not be renamed was left beside the graph"
-                })
-              )
+            fs.remove(beside).pipe(
+              Effect.ignore({
+                log: "Warn",
+                message: "A graph write that could not be renamed was left beside the graph"
+              })
+            )
           )
         )
       })
