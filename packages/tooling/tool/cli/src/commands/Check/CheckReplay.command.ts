@@ -28,6 +28,7 @@ import {
   skipsWork,
   unionPackages
 } from "./CheckProfile.schema.ts"
+import type { CheckRun } from "./CheckReplay.schema.ts"
 import { CheckRunsPage, ReplayRow, lastConclusion, replayLines, replaySentence } from "./CheckReplay.schema.ts"
 import { lockReach } from "./LockReach.rules.ts"
 
@@ -73,21 +74,32 @@ export const checkReplay = Effect.fn("Check.replay")(function* (options: {
     }),
     { concurrency: 8 }
   )
+  // Page by page, without `--paginate --slurp`, which an older gh does not have: until the pages hold every check.
+  const checkRunsOf = Effect.fnUntraced(function* (options: {
+    readonly pull: number
+    readonly commit: string
+    readonly page?: number
+    readonly had?: ReadonlyArray<CheckRun>
+  }): Effect.fn.Return<ReadonlyArray<CheckRun>, RepoError> {
+    const page = options.page ?? 1
+    const answer = yield* repo.run("gh", [
+      "api",
+      `repos/{owner}/{repo}/commits/${options.commit}/check-runs?per_page=100&page=${page}`
+    ])
+    if (answer.code !== 0) return yield* RepoError.make({ path: `#${options.pull}`, message: answer.stderr })
+    const read = yield* CheckRunsPage.FromJson.decodeEffect(answer.stdout).pipe(
+      Effect.mapError((cause) => RepoError.make({ path: `#${options.pull}`, message: cause.message }))
+    )
+    const runs = [...(options.had ?? []), ...read.check_runs]
+    return runs.length >= read.total_count || !A.isReadonlyArrayNonEmpty(read.check_runs)
+      ? runs
+      : yield* checkRunsOf({ pull: options.pull, commit: options.commit, page: page + 1, had: runs })
+  })
   const commits = A.flatten(perPull)
   const perCommit = yield* Effect.forEach(
     commits,
     Effect.fnUntraced(function* ({ pull, onto, commit }): Effect.fn.Return<ReadonlyArray<ReplayRow>, RepoError> {
-      const answer = yield* repo.run("gh", [
-        "api",
-        "--paginate",
-        "--slurp",
-        `repos/{owner}/{repo}/commits/${commit}/check-runs?per_page=100`
-      ])
-      if (answer.code !== 0) return yield* RepoError.make({ path: `#${pull}`, message: answer.stderr })
-      const pages = yield* CheckRunsPage.Collection.FromJson.decodeEffect(answer.stdout).pipe(
-        Effect.mapError((cause) => RepoError.make({ path: `#${pull}`, message: cause.message }))
-      )
-      const runs = A.flatMap(pages, (page) => page.check_runs)
+      const runs = yield* checkRunsOf({ pull, commit })
       if (!A.isReadonlyArrayNonEmpty(runs)) return A.empty<ReplayRow>()
       const merge = yield* git(["merge-base", onto, commit])
       const base = yield* readLine(merge)

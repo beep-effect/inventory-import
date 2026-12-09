@@ -86,18 +86,13 @@ export declare namespace CheckRun {
  */
 export class CheckRunsPage extends S.Opaque<CheckRunsPage, { readonly brand: unique symbol }>()(
   S.Struct({
+    total_count: S.Int.pipe(S.annotateKey({ description: "How many checks the commit has, over every page" })),
     check_runs: S.Array(CheckRun).pipe(S.annotateKey({ description: "The checks of this page" }))
   }).pipe($I.annotate("CheckRunsPage", { description: "A page of a commit's checks" }))
 ) {
   static readonly FromJson = S.fromJsonString(CheckRunsPage).pipe(
     withStatics((codec) => ({
       decodeEffect: S.decodeEffect(codec)
-    }))
-  )
-
-  static readonly Collection = S.Array(CheckRunsPage).pipe(
-    withStatics((collection) => ({
-      FromJson: S.fromJsonString(collection).pipe(withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec) })))
     }))
   )
 }
@@ -109,6 +104,7 @@ export declare namespace CheckRunsPage {
    * @category models
    */
   export interface Encoded {
+    readonly total_count: number
     readonly check_runs: ReadonlyArray<CheckRun.Encoded>
   }
 }
