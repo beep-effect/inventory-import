@@ -36,8 +36,13 @@ import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { silencedBy } from "./internal/directives.ts"
-import { silencedCase, unlistedCase } from "./internal/listed.ts"
-import { typedRuleFiles, typedRuleReport, typedRuleSentences, typedRuleSilencings } from "./internal/typedRule.ts"
+import {
+  typedRuleCases,
+  typedRuleFiles,
+  typedRuleReport,
+  typedRuleSentences,
+  typedRuleSilencings
+} from "./internal/typedRule.ts"
 
 /** The profile, from the root. */
 const profile = ".oxlintrc.misused-spread.jsonc"
@@ -75,15 +80,7 @@ export const MisusedSpreadFinding = S.TaggedUnion({
     place: S.String.pipe(S.annotateKey({ description: "The file, line and column, as file:line:column" })),
     note: S.String.pipe(S.annotateKey({ description: "What oxlint says the spread loses" }))
   },
-  Unlisted: unlistedCase(),
-  Unread: {
-    listed: S.Int.pipe(S.annotateKey({ description: "How many files git would commit" })),
-    read: S.Int.pipe(S.annotateKey({ description: "How many of them oxlint read" }))
-  },
-  Loosened: {
-    why: S.String.pipe(S.annotateKey({ description: "Where the profile is not the one rule as an error" }))
-  },
-  Silenced: silencedCase()
+  ...typedRuleCases()
 }).pipe(
   $I.annotate("MisusedSpreadFinding", {
     description: "No spread loses what it copies, or each that does, or why that could not be told"

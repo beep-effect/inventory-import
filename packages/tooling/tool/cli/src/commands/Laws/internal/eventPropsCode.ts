@@ -90,6 +90,17 @@ export declare namespace EventPropKind {
 }
 
 /**
+ * The fields of a prop named `on<X>` that is not a function: its name, what it is, and its type as written.
+ *
+ * @category constructors
+ */
+export const eventPropFields = () => ({
+  prop: S.String.pipe(S.annotateKey({ description: "The prop's name, as written" })),
+  kind: EventPropKind.pipe(S.annotateKey({ description: "What it is: an atom, or another type" })),
+  written: S.String.pipe(S.annotateKey({ description: "Its declared type, as written, on one line" }))
+})
+
+/**
  * One prop named on<X> that is not a function
  *
  * **Details**
@@ -101,9 +112,7 @@ export declare namespace EventPropKind {
 export class EventPropAt extends S.Opaque<EventPropAt, { readonly brand: unique symbol }>()(
   S.Struct({
     line: S.Int.pipe(S.annotateKey({ description: "The line the prop is declared on, from one" })),
-    prop: S.String.pipe(S.annotateKey({ description: "The prop's name, as written" })),
-    kind: EventPropKind.pipe(S.annotateKey({ description: "What it is: an atom, or another type" })),
-    written: S.String.pipe(S.annotateKey({ description: "Its declared type, as written, on one line" }))
+    ...eventPropFields()
   }).pipe($I.annotate("EventPropAt", { description: "One prop named on<X> that is not a function" }))
 ) {}
 

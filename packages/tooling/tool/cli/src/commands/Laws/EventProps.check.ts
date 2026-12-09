@@ -22,7 +22,7 @@ import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { atomBuildsRead } from "./AtomBuilds.check.ts"
 import { LawRead, Unread } from "./internal/budget.ts"
-import { EventPropKind, readEventProps } from "./internal/eventPropsCode.ts"
+import { EventPropKind, eventPropFields, readEventProps } from "./internal/eventPropsCode.ts"
 import { ledgerAgainst, ledgerFiles, ledgerShard, readLedger } from "./internal/ledger.ts"
 import type { LedgerLawEncoded } from "./internal/listed.ts"
 import {
@@ -79,9 +79,7 @@ export const EventPropsFinding = S.TaggedUnion({
   Clean: listedPlaces,
   At: {
     ...placeAtCase(),
-    prop: S.String.pipe(S.annotateKey({ description: "The prop's name, as written" })),
-    kind: EventPropKind.pipe(S.annotateKey({ description: "What it is: an atom, or another type" })),
-    written: S.String.pipe(S.annotateKey({ description: "Its declared type, as written, on one line" }))
+    ...eventPropFields()
   },
   ...ledgerLawFindingCases()
 }).pipe(

@@ -40,8 +40,13 @@ import { err, out } from "../../Report.schema.ts"
 import { readerOf } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { silencedBy } from "./internal/directives.ts"
-import { silencedCase, unlistedCase } from "./internal/listed.ts"
-import { typedRuleFiles, typedRuleReport, typedRuleSentences, typedRuleSilencings } from "./internal/typedRule.ts"
+import {
+  typedRuleCases,
+  typedRuleFiles,
+  typedRuleReport,
+  typedRuleSentences,
+  typedRuleSilencings
+} from "./internal/typedRule.ts"
 
 /** The profile, from the root. */
 const profile = ".oxlintrc.deprecated-apis.jsonc"
@@ -122,18 +127,10 @@ export const DeprecatedApisFinding = S.TaggedUnion({
     place: S.String.pipe(S.annotateKey({ description: "The file, line and column, as file:line:column" })),
     note: S.String.pipe(S.annotateKey({ description: "What is deprecated, and what its note says to use" }))
   },
-  Unlisted: unlistedCase(),
-  Unread: {
-    listed: S.Int.pipe(S.annotateKey({ description: "How many files git would commit" })),
-    read: S.Int.pipe(S.annotateKey({ description: "How many of them oxlint read" }))
-  },
   Unowned: {
     file: S.String.pipe(S.annotateKey({ description: "A code file no tsconfig includes, from the root" }))
   },
-  Loosened: {
-    why: S.String.pipe(S.annotateKey({ description: "Where the profile is not the one rule as an error" }))
-  },
-  Silenced: silencedCase()
+  ...typedRuleCases()
 }).pipe(
   $I.annotate("DeprecatedApisFinding", {
     description: "No deprecated API is used, or each use, or why that could not be told"

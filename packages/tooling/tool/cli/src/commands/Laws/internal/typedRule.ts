@@ -24,7 +24,7 @@ import { err } from "../../../Report.schema.ts"
 import { CodeFile, collapsedLine } from "../../../Text.schema.ts"
 import { $I } from "../../../internal/identity.ts"
 import { silencingsIn } from "./directives.ts"
-import { committedFiles } from "./listed.ts"
+import { committedFiles, silencedCase, unlistedCase } from "./listed.ts"
 import { oxlintReport } from "./oxlintReport.ts"
 
 /**
@@ -111,6 +111,24 @@ export const typedRuleFiles = Effect.fn("TypedRule.files")(function* <Finding>(i
     (file) => CodeFile.is(file) && !A.some(input.leftOut, (folder) => Str.startsWith(folder)(file))
   )
   return Result.mapError(listed, input.unlisted)
+})
+
+/**
+ * The cases every typed law answers with beside its own: files git could not list, files oxlint was handed but did not
+ * read, a profile loosened past the one rule, and a comment that turns the rule off.
+ *
+ * @category constructors
+ */
+export const typedRuleCases = () => ({
+  Unlisted: unlistedCase(),
+  Unread: {
+    listed: S.Int.pipe(S.annotateKey({ description: "How many files git would commit" })),
+    read: S.Int.pipe(S.annotateKey({ description: "How many of them oxlint read" }))
+  },
+  Loosened: {
+    why: S.String.pipe(S.annotateKey({ description: "Where the profile is not the one rule as an error" }))
+  },
+  Silenced: silencedCase()
 })
 
 /**
