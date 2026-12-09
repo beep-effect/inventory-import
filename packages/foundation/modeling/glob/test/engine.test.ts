@@ -7,10 +7,12 @@ import * as Str from "effect/String"
 
 import { minimatch as oracle } from "minimatch"
 
+import { GuardMeasurement, GuardReason } from "@beep/glob/GlobGuard"
+
 import { InvalidPattern, assertValidPattern } from "../src/internal/assertValidPattern.ts"
 import { expand } from "../src/internal/braceExpansion.ts"
 import { escape as escapePattern } from "../src/internal/escape.ts"
-import { GuardExceeded, GuardMeasurement, GuardReason, InvalidCap, isGuardExceeded } from "../src/internal/limits.ts"
+import { GuardExceeded, InvalidCap, isGuardExceeded } from "../src/internal/limits.ts"
 import { Minimatch, braceExpand } from "../src/internal/minimatch.ts"
 import { unescape as unescapePattern } from "../src/internal/unescape.ts"
 import { legacyOracle } from "./legacyOracle.ts"

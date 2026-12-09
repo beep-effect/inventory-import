@@ -3,7 +3,8 @@ import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
-import { Platform } from "../../src/internal/types.ts"
+import { Platform } from "@beep/glob/Platform"
+
 import { fcRuns } from "../support/fcRuns.ts"
 
 const runs = { arbitrary: fcRuns(100) }

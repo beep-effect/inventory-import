@@ -8,9 +8,11 @@
   "sideEffects": [],
   "exports": {
     "./package.json": "./package.json",
+    "./GlobGuard": "./src/GlobGuard.schema.ts",
     "./GlobPattern": "./src/GlobPattern.schema.ts",
     "./GlobSet": "./src/GlobSet.schema.ts",
-    "./GlobString": "./src/GlobString.schema.ts"
+    "./GlobString": "./src/GlobString.schema.ts",
+    "./Platform": "./src/Platform.schema.ts"
   },
   "scripts": {
     "check": "tsrs -p tsconfig.test.json",

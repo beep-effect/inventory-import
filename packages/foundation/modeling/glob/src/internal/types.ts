@@ -18,67 +18,8 @@
 
 import * as S from "effect/Schema"
 
-import { LiteralKit } from "@beep/schema/LiteralKit"
-
+import { Platform } from "../Platform.schema.ts"
 import { $I } from "./identity.ts"
-
-/**
- * The twelve accepted glob platforms; only win32 changes matching behavior, and posix is the default.
- *
- * **Example** (Validate target platforms)
- *
- * ```ts
- * import { Platform } from "./types.ts"
- * import * as S from "effect/Schema"
- *
- * S.is(Platform)("posix") // => true
- * S.is(Platform)("win32") // => true
- * S.is(Platform)("unknown") // => false
- * ```
- *
- * @category models
- */
-// literal-case: the platform names Node's process.platform reports, read as written
-export const Platform = LiteralKit([
-  "posix",
-  "aix",
-  "android",
-  "darwin",
-  "freebsd",
-  "haiku",
-  "linux",
-  "openbsd",
-  "sunos",
-  "win32",
-  "cygwin",
-  "netbsd"
-]).pipe(
-  $I.annotate("Platform", {
-    description: "The twelve accepted glob platforms; only win32 changes matching behavior, and posix is the default."
-  })
-)
-export type Platform = typeof Platform.Type
-
-export declare namespace Platform {
-  /**
-   * `Platform` as it is encoded.
-   *
-   * @category models
-   */
-  export type Encoded =
-    | "posix"
-    | "aix"
-    | "android"
-    | "darwin"
-    | "freebsd"
-    | "haiku"
-    | "linux"
-    | "openbsd"
-    | "sunos"
-    | "win32"
-    | "cygwin"
-    | "netbsd"
-}
 
 const optionalFlag = (description: string) => S.optionalKey(S.Boolean).pipe(S.annotateKey({ description }))
 

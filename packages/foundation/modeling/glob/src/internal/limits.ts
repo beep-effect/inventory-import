@@ -4,15 +4,13 @@
  * @packageDocumentation
  */
 
-import * as Equivalence from "effect/Equivalence"
 import { dual, identity } from "effect/Function"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
-import * as SchemaGetter from "effect/SchemaGetter"
 
-import { LiteralKit } from "@beep/schema/LiteralKit"
 import * as N from "@beep/utils/Number"
 
+import { GuardMeasurement, GuardReason } from "../GlobGuard.schema.ts"
 import { $I } from "./identity.ts"
 
 /**
@@ -70,25 +68,6 @@ export declare namespace InvalidCap {
  * @category constants
  */
 export const MAX_PATTERN_LENGTH = 1024 * 64
-
-/**
- * Default brace-expansion output budget.
- *
- * **Details**
- *
- * Upstream brace-expansion's EXPANSION_MAX.
- *
- * **Example** (Inspect the brace expansion budget)
- *
- * ```ts
- * import { EXPANSION_MAX } from "./limits.ts";
- *
- * EXPANSION_MAX // => 100000
- * ```
- *
- * @category constants
- */
-export const EXPANSION_MAX = 100_000
 
 /**
  * Default bound on non-adjacent globstar backtracking.
@@ -162,77 +141,6 @@ export const MAX_EXTGLOB_RECURSION = 2
  * @category constants
  */
 export const MAX_NESTING_DEPTH = 256
-
-/**
- * Identifies a pattern-length, brace-expansion-budget or nesting-depth guard failure.
- *
- * **Example** (Recognize a pattern length guard reason)
- *
- * ```ts
- * import { GuardReason } from "./limits.ts";
- * import * as S from "effect/Schema";
- *
- * S.is(GuardReason)("PatternTooLong") // => true
- * ```
- *
- * @category models
- */
-export const GuardReason = LiteralKit(["PatternTooLong", "ExpansionBudgetExceeded", "NestingDepthExceeded"]).pipe(
-  $I.annotate("GuardReason", {
-    description: "Identifies a pattern-length, brace-expansion-budget or nesting-depth guard failure."
-  })
-)
-export type GuardReason = typeof GuardReason.Type
-
-export declare namespace GuardReason {
-  /**
-   * `GuardReason` as it is encoded.
-   *
-   * @category models
-   */
-  export type Encoded = "PatternTooLong" | "ExpansionBudgetExceeded" | "NestingDepthExceeded"
-}
-
-/**
- * A finite guard measurement or positive infinity when an expansion count overflows.
- *
- * **Example** (Recognizing an overflow measurement)
- *
- * ```ts
- * import * as S from "effect/Schema";
- * import { GuardMeasurement } from "./limits.ts";
- *
- * S.is(GuardMeasurement)(Infinity) // => true
- * ```
- *
- * @category models
- */
-export const GuardMeasurement = S.Union([
-  S.Finite,
-  S.declare((value): value is number => value === Number.POSITIVE_INFINITY, {
-    description: "The positive-infinity sentinel produced by expansion-count overflow.",
-    toCodecArbitrary: () =>
-      S.link<number>()(S.Null, {
-        decode: SchemaGetter.transform(() => Number.POSITIVE_INFINITY),
-        encode: SchemaGetter.forbiddenEncoding
-      }),
-    toEquivalence: Equivalence.strictEqual<number>
-  })
-]).pipe(
-  $I.annotate("GuardMeasurement", {
-    description: "A finite guard measurement or positive infinity when an expansion count overflows."
-  })
-)
-export type GuardMeasurement = typeof GuardMeasurement.Type
-
-export declare namespace GuardMeasurement {
-  /**
-   * `GuardMeasurement` as it is encoded.
-   *
-   * @category models
-   */
-  export type Encoded = number
-}
 
 /**
  * The internal compile-time guard signal converted by the facades into GlobPatternError.

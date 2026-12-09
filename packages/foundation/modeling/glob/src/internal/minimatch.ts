@@ -44,14 +44,16 @@ import * as Str from "effect/String"
 
 import { defect } from "@beep/utils/Defect"
 
+import { EXPANSION_MAX } from "../GlobGuard.schema.ts"
+import type { Platform } from "../Platform.schema.ts"
 import { assertValidPattern } from "./assertValidPattern.ts"
 import { AST } from "./ast.ts"
 import { expand } from "./braceExpansion.ts"
 import type { Buffer } from "./buffer.ts"
 import { makeBuffer } from "./buffer.ts"
 import { $I } from "./identity.ts"
-import { EXPANSION_MAX, GuardExceeded, MAX_GLOBSTAR_RECURSION, MAX_SPLIT_CELLS, assertCap } from "./limits.ts"
-import type { EngineOptionsInput, MMRegExp, ParseReturn, ParseReturnFiltered, Platform } from "./types.ts"
+import { GuardExceeded, MAX_GLOBSTAR_RECURSION, MAX_SPLIT_CELLS, assertCap } from "./limits.ts"
+import type { EngineOptionsInput, MMRegExp, ParseReturn, ParseReturnFiltered } from "./types.ts"
 import { GLOBSTAR } from "./types.ts"
 
 /**
@@ -89,7 +91,7 @@ export type { ParseReturnFiltered } from "./types.ts"
  *
  * @category models
  */
-export type { Platform } from "./types.ts"
+export type { Platform } from "../Platform.schema.ts"
 
 /**
  * Programmer error raised when the internal matcher reaches an impossible state while matching a path against a compiled pattern.

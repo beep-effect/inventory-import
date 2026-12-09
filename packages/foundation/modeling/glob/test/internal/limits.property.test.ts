@@ -4,7 +4,9 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 
-import { GuardExceeded, GuardMeasurement, GuardReason, InvalidCap } from "../../src/internal/limits.ts"
+import { GuardMeasurement, GuardReason } from "@beep/glob/GlobGuard"
+
+import { GuardExceeded, InvalidCap } from "../../src/internal/limits.ts"
 import { fcRuns } from "../support/fcRuns.ts"
 
 const runs = { arbitrary: fcRuns(100) }

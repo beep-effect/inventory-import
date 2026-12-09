@@ -21,10 +21,11 @@ import * as Str from "effect/String"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { defect } from "@beep/utils/Defect"
 
+import { EXPANSION_MAX } from "../GlobGuard.schema.ts"
 import type { BalancedResult } from "./balancedMatch.ts"
 import { balanced } from "./balancedMatch.ts"
 import { $I } from "./identity.ts"
-import { EXPANSION_MAX, GuardExceeded, MAX_NESTING_DEPTH, assertCap } from "./limits.ts"
+import { GuardExceeded, MAX_NESTING_DEPTH, assertCap } from "./limits.ts"
 
 const random = Random.Random.defaultValue()
 const escSlash = `\0SLASH${random.nextDoubleUnsafe()}\0`

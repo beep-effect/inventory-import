@@ -28,12 +28,13 @@ import * as Struct from "effect/Struct"
 import { withStatics } from "@beep/schema/SchemaUtils"
 import { UnknownValue } from "@beep/schema/Wire"
 
+import { EXPANSION_MAX, GuardMeasurement, GuardReason } from "./GlobGuard.schema.ts"
+import { Platform } from "./Platform.schema.ts"
 import { escape as engineEscape } from "./internal/escape.ts"
 import { $I } from "./internal/identity.ts"
-import { EXPANSION_MAX, GuardMeasurement, GuardReason, isGuardExceeded, rethrowForeign } from "./internal/limits.ts"
+import { isGuardExceeded, rethrowForeign } from "./internal/limits.ts"
 import { GLOBSTAR, Minimatch } from "./internal/minimatch.ts"
 import type { EngineOptionsInput, ParseReturnFiltered } from "./internal/types.ts"
-import { Platform } from "./internal/types.ts"
 import { unescape as engineUnescape } from "./internal/unescape.ts"
 
 /**
@@ -467,7 +468,7 @@ export class GlobPattern extends S.Class<GlobPattern, { readonly brand: unique s
    *
    * @category models
    */
-  readonly #engine: MutableRef.MutableRef<O.Option<Minimatch>> = MutableRef.make(O.none())
+  readonly #engine = MutableRef.make(O.none<Minimatch>())
   /**
    * Retains the engine options used when this pattern was compiled.
    *
@@ -484,7 +485,7 @@ export class GlobPattern extends S.Class<GlobPattern, { readonly brand: unique s
    *
    * @category configuration
    */
-  readonly #engineOptions: MutableRef.MutableRef<EngineOptionsInput> = MutableRef.make({})
+  readonly #engineOptions = MutableRef.make<EngineOptionsInput>({})
 
   /**
    * Returns the cached matcher, compiling it lazily for schema-constructed instances.
@@ -499,7 +500,7 @@ export class GlobPattern extends S.Class<GlobPattern, { readonly brand: unique s
    *
    * @category utilities
    */
-  #engineOf(): Minimatch {
+  #engineOf() {
     const cached = MutableRef.get(this.#engine)
     if (O.isSome(cached)) return cached.value
     const engine = new Minimatch(this.source, MutableRef.get(this.#engineOptions))
