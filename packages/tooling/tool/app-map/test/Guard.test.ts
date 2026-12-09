@@ -411,7 +411,7 @@ describe("request policy", () => {
     expect(Decision.guards.Refuse(run({ changes: page, policy: signIn }))).toBe(true)
     expect(Decision.guards.Refuse(run({ changes: { ...login, signingIn: true } }))).toBe(true)
   })
-  // Benjamin's choice, "Reads and SignIn rules only": every other method to a sign-in host is held, listed or not.
+  // The "Reads and SignIn rules only" choice: every other method to a sign-in host is held, listed or not.
   it("holds an unlisted post, a listed write call and a form post to a sign-in host while the person signs in", () => {
     const signingIn = (changes: Partial<GuardRequest>) =>
       reasonOf(run({ changes: { ...changes, signingIn: true, writesHeld: true }, policy: signIn }))

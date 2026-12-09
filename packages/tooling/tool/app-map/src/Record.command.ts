@@ -22,7 +22,7 @@ import { examplesAt } from "@beep/cli-help/Mount"
 
 import { Decision } from "./Guard.rules.ts"
 import { GuardRequest } from "./Guard.schema.ts"
-import { openOwnedBrowser } from "./OwnedBrowser.task.ts"
+import { inspectorSettings, openOwnedBrowser, pinDisplay } from "./OwnedBrowser.task.ts"
 import { makeRawFolder } from "./RawFolder.task.ts"
 import type { Refused } from "./ReadGuard.task.ts"
 import { installReadGuard } from "./ReadGuard.task.ts"
@@ -60,11 +60,20 @@ const refusalsJson = RecordedRefusal.pipe(
 /**
  * Open the guarded browser headed at a start address and pause it in Playwright's inspector.
  *
+ * **Details**
+ *
+ * The browser opens on the hidden X display `APP_MAP_HIDDEN_DISPLAY` names, and so does the inspector: Playwright
+ * launches it with this process's own environment, so the run pins this process's display to the hidden one
+ * (`inspectorSettings`, `pinDisplay`) before the browser launches, and puts it back when the run ends. A run whose
+ * display is not named or not proven hidden is refused before anything opens. `inspectorOnScreen`, which
+ * `--sign-in-on-screen` sets, opens the inspector on the person's own screen instead; the browser stays hidden.
+ *
  * @category programs
  */
 export const recordFlow = Effect.fn("Map.recordFlow")(function* (input: {
   readonly target: string
   readonly url: string
+  readonly inspectorOnScreen?: boolean
 }): Effect.fn.Return<
   string,
   string | ReadonlyArray<string> | PlatformError.PlatformError | S.SchemaError,
@@ -79,6 +88,10 @@ export const recordFlow = Effect.fn("Map.recordFlow")(function* (input: {
     req: GuardRequest.make({ url: input.url, method: "GET", headers: {}, socket: false, apiRequestsLastMinute: 0 })
   })
   if (!Decision.guards.Pass(start)) return yield* Effect.fail("The start address is outside the target's policy.")
+  // The inspector is a second browser started from this process's environment: it opens where that names, so the
+  // display is pinned before anything opens.
+  const inspector = yield* inspectorSettings({ onScreen: input.inspectorOnScreen ?? false })
+  yield* pinDisplay({ env: process.env, to: inspector })
   const raw = yield* makeRawFolder({ raw: target.folders.raw, targetDirectory })
   const context = yield* openOwnedBrowser({
     lock: target.folders.lock,
@@ -142,22 +155,28 @@ export const recordCommand = Command.make(
   "record",
   {
     target: Flag.String("target").pipe(Flag.withDescription("Path to the target JSON file")),
-    url: Flag.String("url").pipe(Flag.withDescription("The address the browser opens at; it must pass the guard"))
+    url: Flag.String("url").pipe(Flag.withDescription("The address the browser opens at; it must pass the guard")),
+    signInOnScreen: Flag.Boolean("sign-in-on-screen").pipe(
+      Flag.withDescription(
+        "Open Playwright's inspector on your own screen; without it the inspector opens on the hidden X display APP_MAP_HIDDEN_DISPLAY names. The guarded browser stays on the hidden display either way"
+      )
+    )
   },
   Effect.fn("Map.recordCommand")(function* ({
     target,
-    url
+    url,
+    signInOnScreen
   }): Effect.fn.Return<
     void,
     string | ReadonlyArray<string> | PlatformError.PlatformError | S.SchemaError,
     FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner | Scope.Scope
   > {
-    const raw = yield* recordFlow({ target, url })
+    const raw = yield* recordFlow({ target, url, inspectorOnScreen: signInOnScreen })
     yield* Console.log(raw)
   }, Effect.scoped)
 ).pipe(
   Command.withDescription(
-    "Open the guarded browser headed and paused in Playwright's inspector to record a flow, with the target's lock held. Prints the run's folder, which holds the trace and the refusals."
+    "Open the guarded browser headed and paused in Playwright's inspector to record a flow, with the target's lock held. The browser and the inspector open on the hidden X display APP_MAP_HIDDEN_DISPLAY names; --sign-in-on-screen puts the inspector on your screen. Prints the run's folder, which holds the trace and the refusals."
   ),
   example({
     words: "--target packages/tooling/tool/app-map/targets/inventory.json --url http://localhost:5173/",

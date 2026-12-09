@@ -14,7 +14,7 @@ import { test as base, expect } from "@playwright/test"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
 
-import type { Refused } from "./BrowserGuard.task.ts"
+import type { WorkerGuard } from "./GuardLock.task.ts"
 import { GuardBypassRefused, workerGuard } from "./GuardLock.task.ts"
 
 /**
@@ -41,7 +41,7 @@ const RefusalsReport = S.fromJsonString(S.Array(S.Struct({ method: S.String, url
   space: 2
 }).pipe(withStatics((codec) => ({ encodeEffect: S.encodeEffect(codec) })))
 
-const test = base.extend<{ readonly _guardRefusals: void }, { readonly _mapGuard: Array<Refused> }>({
+const test = base.extend<{ readonly _guardRefusals: void }, { readonly _mapGuard: WorkerGuard }>({
   _mapGuard: [
     ({}, use) => {
       const guard = workerGuard()
@@ -51,15 +51,15 @@ const test = base.extend<{ readonly _guardRefusals: void }, { readonly _mapGuard
               message: "This worker is not guarded: run specs with `bun run beep map test --target <file>`"
             })
           )
-        : use(guard.value.refusals)
+        : use(guard.value)
     },
     { scope: "worker", auto: true }
   ],
   _guardRefusals: [
     ({ _mapGuard }, use, testInfo) => {
-      const from = _mapGuard.length
+      const from = _mapGuard.refused().length
       return use().then(() => {
-        const refusals = A.drop(_mapGuard, from)
+        const refusals = A.drop(_mapGuard.refused(), from)
         if (!A.isReadonlyArrayNonEmpty(refusals)) return
         testInfo.annotations.push({ type: "guard", description: refusals.length + " requests refused by the guard" })
         return Effect.runPromise(RefusalsReport.encodeEffect(refusals)).then((body) =>

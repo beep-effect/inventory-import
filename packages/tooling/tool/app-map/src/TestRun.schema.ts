@@ -58,7 +58,9 @@ export declare namespace TestRun {
  *
  * @category schemas
  */
-export const TestRunJson = S.fromJsonString(TestRun)
+export const TestRunJson = S.fromJsonString(TestRun).pipe(
+  $I.annotate("TestRunJson", { description: "The guarded test run as the JSON text of the APP_MAP_TEST_RUN variable" })
+)
 
 /**
  * The variable `map test` sets for the runner and its worker.

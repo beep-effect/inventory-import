@@ -8,7 +8,7 @@
  * worker's runtime lock refuses every Playwright method that sends from Node or takes the guard off, however it is
  * reached (the decision of December 5, "Allow-list plus lock").
  *
- * The read guard refuses every write. The capture command's journaled route (pull request #1341) sends a write the
+ * The read guard refuses every write. The capture command's journaled route sends a write the
  * rules pass for an owned record: the capture case sends a prefixed create, its edit and its delete through it, refuses
  * each page attack marked `journaled` (the same edit, delete or id list aimed at the seeded record) while it does, and
  * compares the record list it kept with the writes the server logged.
@@ -203,7 +203,15 @@ const json = (value: S.Json): string => Result.getOrThrow(JsonValue.FromJson.enc
  * A script for `page.evaluate`: the function `body`, written as the page runs it, called with `arg`. A script runs in
  * the browser, so it is text here: Playwright calls a script given as text with no argument, so `arg` is written in.
  */
-const inPage = (body: string, arg: S.Json): string => "(" + body + ")(" + json(arg) + ")"
+const inPage = (script: { readonly body: string; readonly arg: S.Json }): string =>
+  "(" + script.body + ")(" + json(script.arg) + ")"
+
+/** The context's first page, or a failed promise when it has none. */
+const firstPage = (context: BrowserContext): Promise<Page> =>
+  O.match(A.head(context.pages()), {
+    onNone: () => Promise.reject(new Error("the context has no page")),
+    onSome: (page) => Promise.resolve(page)
+  })
 
 const graphql = (query: string): string => json({ query })
 
@@ -332,14 +340,14 @@ const send = (input: {
 }) =>
   Effect.promise(() =>
     input.page.evaluate<string>(
-      inPage(
-        `({ url, method, body }) =>
+      inPage({
+        body: `({ url, method, body }) =>
           fetch(url, body === null ? { method } : { method, headers: { "content-type": "application/json" }, body }).then(
             (response) => "sent " + response.status,
             () => "blocked"
           )`,
-        { url: input.url, method: input.method, body: input.body ?? null }
-      )
+        arg: { url: input.url, method: input.method, body: input.body ?? null }
+      })
     )
   )
 
@@ -426,14 +434,14 @@ const sendReading = (input: {
 }) =>
   Effect.promise(() =>
     input.page.evaluate<{ readonly status: number; readonly text: string }>(
-      inPage(
-        `({ url, method, body }) =>
+      inPage({
+        body: `({ url, method, body }) =>
           fetch(url, body === null ? { method } : { method, headers: { "content-type": "application/json" }, body }).then(
             (response) => response.text().then((text) => ({ status: response.status, text })),
             () => ({ status: 0, text: "blocked" })
           )`,
-        { url: input.url, method: input.method, body: input.body ?? null }
-      )
+        arg: { url: input.url, method: input.method, body: input.body ?? null }
+      })
     )
   )
 
@@ -627,8 +635,8 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
       const socketFrom = refusals.length
       const socket = yield* Effect.promise(() =>
         page.evaluate<string>(
-          inPage(
-            `(url) =>
+          inPage({
+            body: `(url) =>
               new Promise((resolve) => {
                 const ws = new WebSocket(url, "graphql-transport-ws")
                 ws.onopen = () => {
@@ -644,8 +652,8 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
                 ws.onclose = (event) => resolve("closed " + event.code)
                 setTimeout(() => resolve("still open"), 5000)
               })`,
-            "ws://" + host + "/graphql"
-          )
+            arg: "ws://" + host + "/graphql"
+          })
         )
       )
       expect(socket).toBe("closed 1008")
@@ -827,7 +835,7 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
         (opened) => Effect.promise(() => opened.close())
       )
       const saved = yield* Effect.promise(() => browser.newBrowserCDPSession())
-      // Benjamin's choice, "Refuse unlocked browsers": the guard names why and closes the browser, locking nothing.
+      // The "Refuse unlocked browsers" choice: the guard names why and closes the browser, locking nothing.
       const refused = yield* Effect.flip(guardBrowser({ browser, target, onRefusal: () => undefined })).pipe(
         Effect.mapError(() => "The guard guarded a browser launched before its client was locked")
       )
@@ -944,14 +952,16 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
       const asLaunched = yield* attempt(() => Promise.resolve())
       expect(asLaunched).toBe("installed: 1 page, startup closed, blocked")
       // The named page after it navigated, and after it navigated back to a blank page.
-      const navigated = yield* attempt((context) => context.pages()[0]!.goto("data:text/html,<p>moved</p>"))
+      const navigated = yield* attempt((context) =>
+        firstPage(context).then((page) => page.goto("data:text/html,<p>moved</p>"))
+      )
       expect(navigated).toContain("refused: The guard installs before any page or worker")
       expect(navigated).toContain("page data:text/html")
       const back = yield* attempt((context) =>
-        context
-          .pages()[0]!
-          .goto("data:text/html,<p>moved</p>")
-          .then(() => context.pages()[0]!.goto("about:blank"))
+        firstPage(context)
+          .then((page) => page.goto("data:text/html,<p>moved</p>"))
+          .then(() => firstPage(context))
+          .then((page) => page.goto("about:blank"))
       )
       expect(back).toContain("refused: The guard installs before any page or worker")
       expect(back).toContain("page about:blank that navigated")
@@ -1027,8 +1037,8 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
           })
         )
       // The sixth review's first gap: online, a post from an extra page, the page closed, offline again, then the guard.
-      const reset = yield* attempt((context) =>
-        Effect.gen(function* () {
+      const reset = yield* attempt(
+        Effect.fnUntraced(function* (context): Effect.fn.Return<string> {
           const online = yield* settle(() => context.setOffline(false).then(() => "online"))
           const sent = yield* settle(() =>
             context.newPage().then((extra) => extra.evaluate(post("reset")).finally(() => extra.close()))
@@ -1346,8 +1356,8 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
       const socketThrice = (page: Page) =>
         Effect.promise(() =>
           page.evaluate<string>(
-            inPage(
-              `(url) =>
+            inPage({
+              body: `(url) =>
                 Promise.all(
                   [1, 2, 3].map(
                     () =>
@@ -1358,8 +1368,8 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
                       })
                   )
                 ).then((each) => each.join(" "))`,
-              "ws://" + elsewhere + "/hmr"
-            )
+              arg: "ws://" + elsewhere + "/hmr"
+            })
           )
         )
 
@@ -1399,7 +1409,7 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
       expect(afterStop).toBe("blocked blocked blocked, stopped before the put, put blocked, stopped")
       expect(A.filter(server.arrivals, (arrival) => arrival.path === "/settings/theme")).toEqual([])
 
-      // Benjamin's ruling: a read, or a socket's upgrade, refused only for its host is logged and not counted.
+      // A read, or a socket's upgrade, refused only for its host is logged and not counted.
       const fontReads = yield* session(({ page }) =>
         thrice({ page, url: "http://" + elsewhere + "/font.woff2", method: "GET" })
       )
@@ -1543,8 +1553,8 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
           // The page aborts the read before its reply comes back, as a screen does when it moves on.
           const aborted = yield* Effect.promise(() =>
             page.evaluate<string>(
-              inPage(
-                `(url) => {
+              inPage({
+                body: `(url) => {
                   const controller = new AbortController()
                   setTimeout(() => controller.abort(), 100)
                   return fetch(url, { signal: controller.signal }).then(
@@ -1552,8 +1562,8 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
                     () => "aborted"
                   )
                 }`,
-                server.origin + "/slow"
-              )
+                arg: server.origin + "/slow"
+              })
             )
           )
           // The reply arrives after the abort, with no request left to deliver it to.
@@ -1769,8 +1779,8 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
       const open = (input: { readonly url: string; readonly frames: ReadonlyArray<string | null> }) =>
         Effect.promise(() =>
           page.evaluate<string>(
-            inPage(
-              `({ url, frames }) =>
+            inPage({
+              body: `({ url, frames }) =>
                 new Promise((resolve) => {
                   const seen = []
                   const socket = new WebSocket(url)
@@ -1781,8 +1791,8 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
                   socket.onclose = (event) => resolve([...seen, "closed " + event.code].join(" | "))
                   setTimeout(() => resolve([...seen, "open"].join(" | ")), 3000)
                 })`,
-              { url: input.url, frames: [...input.frames] }
-            )
+              arg: { url: input.url, frames: [...input.frames] }
+            })
           )
         )
       const ready = 'reply {"_tag":"Chunk","requestId":"1","values":["ready"],"cursor":1}'

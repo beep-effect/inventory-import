@@ -10,6 +10,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Path from "effect/Path"
+import type * as PlatformError from "effect/PlatformError"
 
 import { checkSpec } from "../src/SpecCheck.rules.ts"
 
@@ -105,7 +106,11 @@ describe("checkSpec", () => {
 layer(NodeServices.layer)("checkSpec on files", (it) => {
   it.effect(
     "passes the own app's specs",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      PlatformError.PlatformError | PlatformError.BadArgument,
+      FileSystem.FileSystem | Path.Path
+    > {
       const fs = yield* FileSystem.FileSystem
       const paths = yield* Path.Path
       const folder = yield* paths.fromFileUrl(new URL("../targets/specs/", import.meta.url))

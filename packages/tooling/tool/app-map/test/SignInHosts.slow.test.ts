@@ -169,7 +169,7 @@ layer(NodeServices.layer)("sign-in hosts", (it) => {
       signingIn = true
       yield* Effect.promise(() => page.goto(app + "/start"))
       yield* Effect.promise(() => page.getByText("Fixture home", { exact: true }).waitFor({ timeout: 8000 }))
-      // Benjamin's choice, "Reads and SignIn rules only": still signing in, a page on the auth host reads, sends the
+      // The "Reads and SignIn rules only" choice: still signing in, a page on the auth host reads, sends the
       // listed sign-in call, and has an unlisted post and the listed token write held.
       yield* Effect.promise(() => page.goto(auth + "/me"))
       const signingInCalls = yield* Effect.promise(() =>

@@ -2,8 +2,8 @@
  * The own app behind the mapping guard: a one-click sign-in is a write, refused before it reaches the server, so the
  * person stays signed out and is told the server could not be reached.
  *
- * spec: packages/tooling/tool/app-map/targets/specs/own-app.plan.md
- * seed: packages/tooling/tool/app-map/targets/specs/seed.spec.ts
+ * spec: `own-app.plan.md`
+ * seed: `seed.spec.ts`
  *
  * @packageDocumentation
  */

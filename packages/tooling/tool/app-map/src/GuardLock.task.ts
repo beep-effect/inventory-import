@@ -12,6 +12,7 @@ import { createRequire, syncBuiltinESMExports } from "node:module"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as MutableHashMap from "effect/MutableHashMap"
+import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
@@ -154,7 +155,7 @@ const gate = ({ owner, method }: { readonly owner: object; readonly method: "rou
   const descriptor = Object.getOwnPropertyDescriptor(owner, method)
   const original: unknown = descriptor?.value
   if (descriptor?.configurable !== true || !P.isFunction(original)) return
-  const opened = function (this: unknown, ...args: Array<unknown>): unknown {
+  const opened = function (this: unknown, ...args: ReadonlyArray<unknown>): unknown {
     return isInstalling(this) ? Reflect.apply(original, this, args) : Promise.reject(routeRefused)
   }
   Object.defineProperty(owner, method, { value: opened, writable: false, configurable: false })
@@ -244,7 +245,7 @@ const lockConnection = (connection: object): Effect.Effect<void, string> => {
     remember(object)
   }
   Object.defineProperty(connection, "_createRemoteObject", {
-    value: function (this: unknown, ...args: Array<unknown>): unknown {
+    value: function (this: unknown, ...args: ReadonlyArray<unknown>): unknown {
       const object: unknown = Reflect.apply(create, this, args)
       lockObject(object)
       remember(object)
@@ -459,10 +460,11 @@ const registryKey = Symbol.for("@beep/app-map/guard")
  * @category models
  */
 export interface WorkerGuard {
-  readonly refusals: Array<Refused>
+  /** The requests refused so far, in the order they were refused. */
+  readonly refused: () => ReadonlyArray<Refused>
 }
 const isWorkerGuard = (value: unknown): value is WorkerGuard =>
-  P.isObject(value) && A.isArray(Reflect.get(value, "refusals"))
+  P.isObject(value) && P.isFunction(Reflect.get(value, "refused"))
 
 /**
  * The test worker's guard, when the configuration installed it
@@ -491,12 +493,13 @@ export const guardTestProcess = Effect.fn("Map.guardTestProcess")(function* (inp
   readonly target: Target
 }): Effect.fn.Return<void, string> {
   if (O.isSome(workerGuard())) return
-  const registry: WorkerGuard = { refusals: [] }
+  const refusals = MutableRef.make<ReadonlyArray<Refused>>([])
+  const registry: WorkerGuard = { refused: () => MutableRef.get(refusals) }
   lockNodeNetwork()
   yield* guardClient({
     client: input.client,
     target: input.target,
-    onRefusal: (refused) => registry.refusals.push(refused)
+    onRefusal: (refused) => MutableRef.update(refusals, A.append(refused))
   })
   Object.defineProperty(globalThis, registryKey, { value: registry, writable: false, configurable: false })
 })

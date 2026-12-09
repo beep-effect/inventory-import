@@ -9,6 +9,7 @@
 import * as A from "effect/Array"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
+import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
@@ -246,9 +247,9 @@ interface Judge {
 interface Install {
   readonly connection: object
   readonly done: Deferred.Deferred<void, string>
-  judge: O.Option<Judge>
-  early: ReadonlyArray<Refused>
-  allowed: ReadonlyArray<string>
+  readonly judge: MutableRef.MutableRef<O.Option<Judge>>
+  readonly early: MutableRef.MutableRef<ReadonlyArray<Refused>>
+  readonly allowed: MutableRef.MutableRef<ReadonlyArray<string>>
 }
 // The browser connections the guard installs on, each with its one install: a browser is intercepted once, however
 // many contexts it makes, and a context that comes while the install runs waits for it before it goes online.
@@ -310,7 +311,7 @@ const ownerOf = (input: { readonly object: object; readonly method: string }): O
 const wrapMethod = (input: {
   readonly owner: object
   readonly method: string
-  readonly wrap: (original: Function) => (this: unknown, ...args: Array<unknown>) => unknown
+  readonly wrap: (original: Function) => (this: unknown, ...args: ReadonlyArray<unknown>) => unknown
 }): void => {
   const descriptor = Object.getOwnPropertyDescriptor(input.owner, input.method)
   const original: unknown = descriptor?.value
@@ -353,7 +354,7 @@ export const holdServerLaunch = (input: { readonly connection: object; readonly 
           owner,
           method,
           wrap: (original) =>
-            function (this: unknown, ...args: Array<unknown>): unknown {
+            function (this: unknown, ...args: ReadonlyArray<unknown>): unknown {
               dispatchingLaunch = true
               try {
                 return Reflect.apply(original, this, args)
@@ -370,7 +371,7 @@ export const holdServerLaunch = (input: { readonly connection: object; readonly 
             owner,
             method,
             wrap: (original) =>
-              function (this: unknown, ...args: Array<unknown>): unknown {
+              function (this: unknown, ...args: ReadonlyArray<unknown>): unknown {
                 return dispatchingLaunch ? Reflect.apply(original, this, args) : Promise.reject(input.refused)
               }
           })
@@ -482,7 +483,7 @@ export const nameOfflineContext = (context: BrowserContext): void => {
   // A context whose server side the guard cannot watch is never named, and the guard does not install on it.
   if (!P.isObject(server) || !P.isFunction(original)) return
   Object.defineProperty(server, "setOffline", {
-    value: function (this: unknown, ...args: Array<unknown>): unknown {
+    value: function (this: unknown, ...args: ReadonlyArray<unknown>): unknown {
       // The server's `setOffline(progress, offline)`: anything but `true` puts the context online.
       if (args[args.length - 1] !== true) {
         wentOnline = A.append(wentOnline, context)
@@ -705,15 +706,20 @@ const holdWith = Effect.fnUntraced(function* (input: {
     const install = running.value
     // The waited install admits these contexts only once it holds the browser; until then they stay offline.
     yield* Deferred.await(install.done)
-    install.allowed = A.appendAll(install.allowed, allowed)
-    if (O.isNone(install.judge) && O.isSome(judge)) {
-      install.judge = judge
-      const early = install.early
-      install.early = []
+    MutableRef.update(install.allowed, (admitted) => A.appendAll(admitted, allowed))
+    if (install.judge.pipe(MutableRef.get, O.isNone) && O.isSome(judge)) {
+      MutableRef.set(install.judge, judge)
+      const early = MutableRef.getAndSet(install.early, [])
       for (const refused of early) judge.value.onRefusal(refused)
     }
   } else {
-    const install: Install = { connection, done: yield* Deferred.make<void, string>(), judge, early: [], allowed }
+    const install: Install = {
+      connection,
+      done: yield* Deferred.make<void, string>(),
+      judge: MutableRef.make(judge),
+      early: MutableRef.make<ReadonlyArray<Refused>>([]),
+      allowed: MutableRef.make(allowed)
+    }
     installs = A.append(installs, install)
     // Fail closed: an install that fails for any reason closes the browser before anything goes online.
     const installed = yield* Effect.exit(
@@ -809,18 +815,24 @@ const installHold = Effect.fnUntraced(function* (input: {
   const { install, root, contexts, closeBrowser } = input
   // Each refusal goes to the judge's `onRefusal`, or waits for the judge.
   const onRefusal = (refused: Refused): void =>
-    O.match(install.judge, {
-      onNone: () => {
-        install.early = A.append(install.early, refused)
-      },
-      onSome: (judge) => judge.onRefusal(refused)
-    })
+    install.judge.pipe(
+      MutableRef.get,
+      O.match({
+        onNone: () => {
+          MutableRef.update(install.early, A.append(refused))
+        },
+        onSome: (judge) => judge.onRefusal(refused)
+      })
+    )
   // A browser sealed with no judge yet refuses every request.
   const handle: RequestHandler = (request) =>
-    O.match(install.judge, {
-      onNone: () => Effect.fail(noJudgeYet),
-      onSome: (judge) => judge.handle(request)
-    })
+    install.judge.pipe(
+      MutableRef.get,
+      O.match({
+        onNone: () => Effect.fail(noJudgeYet),
+        onSome: (judge) => judge.handle(request)
+      })
+    )
   const running = yield* send({ session: root, method: "Target.getTargets" }).pipe(
     Effect.flatMap(S.decodeUnknownEffect(TargetList)),
     Effect.mapError(() => "Could not list the browser's targets")
@@ -982,7 +994,7 @@ const installHold = Effect.fnUntraced(function* (input: {
       const contextId = event.value.targetInfo.browserContextId
       if (
         (isDocument(type) || isWorker(type)) &&
-        (contextId === undefined || !A.contains(install.allowed, contextId))
+        (contextId === undefined || !install.allowed.pipe(MutableRef.get, A.contains(contextId)))
       ) {
         onRefusal({ method: "TARGET", url, reason: unnamedContextReason(type) })
         runFork(

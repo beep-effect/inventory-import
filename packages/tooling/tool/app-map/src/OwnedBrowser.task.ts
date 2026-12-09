@@ -149,6 +149,96 @@ export const launchSettings = Effect.fn("Map.launchSettings")(function* (input: 
   )
 })
 
+/**
+ * The display variables of this process that {@link pinDisplay} sets: which X display, which Wayland display, and which
+ * kind of session a browser started with this process's environment opens on
+ *
+ * @category constants
+ */
+export const displayVariables: ReadonlyArray<string> = ["DISPLAY", "WAYLAND_DISPLAY", "XDG_SESSION_TYPE"]
+
+/**
+ * The environment Playwright's inspector opens with: the proven hidden display, unless the person asked for their own
+ * screen
+ *
+ * **Details**
+ *
+ * `page.pause()` on a headed context opens the inspector, a second browser Playwright launches with this process's own
+ * environment, not the owned browser's launch options. So the inspector gets what a headed owned browser gets
+ * (`launchDisplay`: the hidden display `hiddenDisplay` names, proven hidden, with no `WAYLAND_DISPLAY`), and
+ * `XDG_SESSION_TYPE=x11`, since its launch passes no `--ozone-platform`. It is refused, with `noHiddenDisplay` or
+ * `notHiddenDisplay`, when that display is not named or not hidden. `onScreen`, which `map record` passes only when the
+ * person asked for it with `--sign-in-on-screen`, keeps the person's own environment for the inspector; the owned
+ * browser stays on the hidden display either way.
+ *
+ * @category programs
+ */
+export const inspectorDisplay = Effect.fn("Map.inspectorDisplay")(function* (input: {
+  readonly onScreen: boolean
+  readonly hiddenDisplay: O.Option<string>
+  readonly env: Readonly<Record<string, string | undefined>>
+}): Effect.fn.Return<Readonly<Record<string, string | undefined>>, string, DisplayServer> {
+  if (input.onScreen) return input.env
+  const hidden = yield* launchDisplay({
+    headless: false,
+    onScreen: false,
+    hiddenDisplay: input.hiddenDisplay,
+    env: input.env
+  })
+  return R.set(hidden.env, "XDG_SESSION_TYPE", "x11")
+})
+
+/**
+ * The inspector's environment for this process (`inspectorDisplay`), its hidden display read from
+ * `APP_MAP_HIDDEN_DISPLAY` and proven hidden by this machine's lock files and process table
+ *
+ * @category programs
+ */
+export const inspectorSettings = Effect.fn("Map.inspectorSettings")(function* (input: {
+  readonly onScreen: boolean
+}): Effect.fn.Return<Readonly<Record<string, string | undefined>>, string, FileSystem.FileSystem> {
+  const hiddenDisplay = yield* Config.option(Config.String("APP_MAP_HIDDEN_DISPLAY")).pipe(
+    Effect.mapError(() => "Could not read the hidden display setting")
+  )
+  return yield* inspectorDisplay({ onScreen: input.onScreen, hiddenDisplay, env: process.env }).pipe(
+    Effect.provideServiceEffect(DisplayServer, DisplayServer.make)
+  )
+})
+
+// Set one variable of an environment, or remove it: a process environment would keep `undefined` as text.
+const setVariable = (input: {
+  readonly env: Record<string, string | undefined>
+  readonly name: string
+  readonly value: string | undefined
+}): void => {
+  if (input.value === undefined) Reflect.deleteProperty(input.env, input.name)
+  else Reflect.set(input.env, input.name, input.value)
+}
+
+/**
+ * Pin the display variables of an environment, `process.env` in a run, to those of `to` for the scope, and put back
+ * exactly what was there when the scope closes
+ *
+ * **Details**
+ *
+ * Only {@link displayVariables} move; a variable `to` lacks is removed. `map record` pins this process to
+ * `inspectorSettings` before the owned browser launches, so the inspector `page.pause()` opens, and one a `PWDEBUG`
+ * setting opens as the context starts, both read the pinned display.
+ *
+ * @category programs
+ */
+export const pinDisplay = Effect.fn("Map.pinDisplay")(function* (input: {
+  readonly env: Record<string, string | undefined>
+  readonly to: Readonly<Record<string, string | undefined>>
+}): Effect.fn.Return<void, never, Scope.Scope> {
+  const { env, to } = input
+  const before = A.map(displayVariables, (name) => ({ name, value: env[name] }))
+  yield* Effect.acquireRelease(
+    Effect.sync(() => A.forEach(displayVariables, (name) => setVariable({ env, name, value: to[name] }))),
+    () => Effect.sync(() => A.forEach(before, ({ name, value }) => setVariable({ env, name, value })))
+  )
+})
+
 // Make the startup page's socket and peer-connection constructors refusals in every realm it has: the page's own world
 // and every other world of its frame, Playwright's among them. The guard checks each of them when it seals the browser.
 const refuseEveryRealm = Effect.fnUntraced(function* ({
