@@ -47,11 +47,14 @@ reaches no account and needs no sign-in: a new browser is signed in as Dana Whit
    ```
 
 3. Ready is the line `[Website] ready at http://localhost:<port>` in the log, followed by `Done: 10 succeeded`. It
-   took 28 seconds on 2026-12-09. Wait for it (up to 3 minutes):
+   took 28 seconds on an idle machine and 2 minutes on a loaded one (2026-12-09). Wait for it, up to 3 minutes; the
+   command prints the line and returns as soon as it is there:
 
    ```sh
-   grep -m1 "Website\] ready at" .scratch/verify-import/launch.log
+   for i in $(seq 90); do grep -m1 "Website\] ready at" .scratch/verify-import/launch.log && break; sleep 2; done
    ```
+
+   Do not wait with `tail -f | grep -m1`: `tail` keeps the pipe open, so it returns only at its timeout.
 
    The address on that line is **the origin**. Read it from the line; do not assume port 1337.
 
@@ -84,7 +87,7 @@ bun run beep app journey import-sample --origin <origin>
 It opens Chromium (the one `CHROME_PATH` names, or the system's), and does what a person does: on the first screen it
 presses **Use items_messy.csv**, waits for the Review's "200 rows read" line, reads the **Show** counts, presses the
 Review's **Import 155, skip 45**, reads the confirm's **Import 155 items**, presses it, waits for the heading
-**Imported items_messy.csv** and reads the **Rows to show** counts. It took about 25 seconds on 2026-12-09.
+**Imported items_messy.csv** and reads the **Rows to show** counts. It took 29 seconds on 2026-12-09.
 
 It prints one line a step, then its verdict as the last line:
 
