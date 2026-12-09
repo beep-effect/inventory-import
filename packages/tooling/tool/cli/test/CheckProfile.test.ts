@@ -56,7 +56,7 @@ describe("the always-run list", () => {
     expect(label("packages/catalog/domain/package.json")).toBe("a package.json")
     expect(label(".github/workflows/fallow.yml")).toBe(".github/workflows/")
     expect(label("packages/tooling/tool/cli/src/commands/Check/CheckProfile.schema.ts")).toBe(
-      "packages/tooling/tool/cli/src/commands/Check/"
+      "packages/tooling/tool/cli/src/commands/Check/CheckProfile.schema.ts"
     )
   })
   it("holds nothing that only looks alike", () => {

@@ -174,11 +174,47 @@ const folder: {
   AlwaysRunPath.cases.Folder.make({ path, kind: why })
 )
 
+/** The CLI's source folder, where the rule files are. */
+const cliSource = "packages/tooling/tool/cli/src/"
+
+/**
+ * The rule files: the modules of the CLI that decide which jobs a change runs (the profile, the plan and its
+ * partition table, and what they read the change, the workspaces and the turbo inputs with), and the two commands that
+ * answer a workflow with them. A test of imports holds the list true: every module a rule file imports inside the CLI
+ * is a rule file or is named there as one that decides nothing.
+ *
+ * @category constants
+ */
+export const ruleFiles: ReadonlyArray<string> = A.map(
+  [
+  "commands/Check/Check.command.ts",
+  "commands/Check/CheckProfile.schema.ts",
+  "commands/Check/CheckProfile.command.ts",
+  "commands/Check/CheckChange.task.ts",
+  "commands/Check/CiPartition.schema.ts",
+  "commands/Check/CiPartitions.data.ts",
+  "commands/Check/CiPlan.rules.ts",
+  "commands/Ci/CiPlan.command.ts",
+  "commands/Ci/CiPlan.task.ts",
+  "commands/Ci/Census.schema.ts",
+  "commands/Ci/Ci.schema.ts",
+  "commands/Ci/Runner.service.ts",
+  "commands/Laws/ModelInputs.check.ts",
+  "Turbo.schema.ts",
+  "Repo.service.ts",
+  "Repo.schema.ts",
+  "Text.schema.ts",
+  "Sync.rules.ts",
+  "internal/toolThreads.ts"
+  ],
+  (path) => `${cliSource}${path}`
+)
+
 /**
  * The always-run list, the only one. `Install`: the root manifest and lockfile, the shared compiler and turbo
  * settings, turbo's global inputs (the tool pins, bun's settings, the patches bun applies to installed packages) and
  * the Alchemy packages kept as files. `Rules`: every workspace's manifest (the dependency graph a skip is read
- * from), the workflows that ask for a profile, and the commands that answer.
+ * from), the workflows that ask for a profile, and the rule files.
  *
  * @category constants
  */
@@ -194,7 +230,7 @@ export const alwaysRun: ReadonlyArray<AlwaysRunPath> = [
   folder("packages/patches/", "Install"),
   AlwaysRunPath.cases.Named.make({ name: "package.json", kind: "Rules" }),
   folder(".github/workflows/", "Rules"),
-  folder("packages/tooling/tool/cli/src/commands/Check/", "Rules")
+  ...A.map(ruleFiles, file("Rules"))
 ]
 
 /** The last part of a path. */
