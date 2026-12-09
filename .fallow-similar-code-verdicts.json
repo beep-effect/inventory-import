@@ -16013,6 +16013,15 @@
       "rationale": "Both are a rehearsal Workflow's run: check the run, address the object, then one step. CaptureStagingObject runs in the source account, answers identify, signs a capture and stores the capsule in the source buffer. RestoreStagingObject runs in the isolated account, checks an approved schema digest, reads the capsule and signs a restore. Each is deployed alone on its own operator Worker in a different account, so their checks, permits and buffers stay separate on purpose."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:689e5a3605585eef9485ce0b0fb666ca298c60d31e3c38088b943c45fc3bc23f",
+      "review_key": "similar-code:review:v1:05e578218702a5e9f7785122f67cd12221c19b3afad648d00317ba06376c7808",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Two test fixtures. ResultParts' resultOf builds a result from stored (outcome, reason, decided-by) tuples and counts it with RowOutcome.Collection.countOutcomes, so the parts tests vary the stored reason and who decided. ResultSentences' resultOf takes outcome kinds only, gives every row one fixed reason and nobody, and counts by hand. Different inputs and counting, each local to its test."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:49b082f568a6a9f4b2e3fc9c250ea5c2748545d511b5137df644be7e3cac4ff3",
       "review_key": "similar-code:review:v1:202a29d749adc788f874745237d03fdcd5f4cd9b8cb7f2783bc1419da886e485",
       "candidate_worthy": false,
@@ -17217,6 +17226,15 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "Yaml.fromString takes parse options and encodes through stringifyOrFail, while Toml.fromString takes none and encodes through Toml.stringifyResult; each is its package's public codec."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:a2ef8ec1db60cd11d986aaca1f35c67fddbe13a740d977426c61a68520fa9bd3",
+      "review_key": "similar-code:review:v1:38f400851c0a0cda7fc132fa28c62dc609441f54c325e28a15c671727c75ded9",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Both methods already call latestBy. With versions 1.0.0 and 1.1.0, latestByMajor returns only 1.1.0 and latestByMinor returns both."
     }
   ]
 }
