@@ -38,6 +38,7 @@ import { decodeJsonc } from "../../Text.schema.ts"
 import { rootTaskOf } from "../../Turbo.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { plural } from "../../internal/reportFormatting.ts"
+import type { PatchHeader } from "./Patches.schema.ts"
 import { patchHeader, patchReadGuards } from "./Patches.schema.ts"
 import { PatchedManifest, notYetReported, patchKeyText, patchesFolder } from "./Patches.schema.ts"
 import type { PatchFile, PatchSet, Refused } from "./PatchesRead.task.ts"
@@ -808,6 +809,62 @@ const notWaiting = Effect.fn("PatchesCheck.notWaiting")(function* (): Effect.fn.
   return A.appendAll(ofRoot, A.flatten(perPackage))
 })
 
+/** A set whose patches share one header, with what the root registers and the lock it holds. */
+interface SetWiring {
+  readonly set: PatchSet
+  readonly header: PatchHeader
+  readonly registered: ReadonlyArray<readonly [string, string]>
+  readonly lock: string
+}
+
+/** Whether a set's built file is current, registered under its key, and its version installed. */
+const wiredFindings = Effect.fnUntraced(function* ({
+  header,
+  lock,
+  registered,
+  set
+}: SetWiring): Effect.fn.Return<ReadonlyArray<PatchesCheckFinding>, RepoError, Repo> {
+  const repo = yield* Repo
+  const folder = `${patchesFolder}/${set.name}`
+  const key = patchKeyText(header)
+  const builtFile = repo.join(repo.root, set.built)
+  const builtNow = (yield* repo.exists(builtFile)) ? yield* repo.text(builtFile) : ""
+  const holds = resolutionsOf(header.package)(lock)
+  return A.flatten([
+    builtNow === builtText(set) ? none : one(cases.BuiltDiffers.make({ built: set.built, folder })),
+    A.some(registered, ([name, path]) => name === key && path === set.built)
+      ? none
+      : one(cases.NotRegistered.make({ key, built: set.built })),
+    A.contains(holds, header.appliesTo)
+      ? none
+      : one(cases.NotInstalledVersion.make({ folder, name: header.package, appliesTo: header.appliesTo, holds }))
+  ])
+})
+
+/** Whether a wired set's patches apply to the kept file they name, and are in place in what is installed. */
+const appliedFindings = Effect.fnUntraced(function* ({
+  header,
+  set
+}: Pick<SetWiring, "set" | "header">): Effect.fn.Return<ReadonlyArray<PatchesCheckFinding>, RepoError, Repo> {
+  const repo = yield* Repo
+  const kept = isKeptFile(header.appliesTo) && (yield* repo.exists(repo.join(repo.root, header.appliesTo)))
+  const refused = kept
+    ? yield* inTempFolder(
+        Effect.fnUntraced(function* (dir): Effect.fn.Return<O.Option<Refused>, RepoError, Repo> {
+          yield* unpack(header.appliesTo, dir)
+          return yield* applyEach(set, dir)
+        })
+      )
+    : O.none()
+  if (O.isSome(refused)) {
+    return one(
+      cases.DoesNotApply.make({ patch: refused.value.patch.file, to: header.appliesTo, said: refused.value.said })
+    )
+  }
+  const inPlace = yield* holdsPatches(header.package, set.built)
+  return inPlace ? none : one(cases.NotInPlace.make({ name: header.package, built: set.built }))
+})
+
 /**
  * Checks every patch under the patches workspace against the root's `package.json`, `bun.lock`, the kept files and
  * what is installed.
@@ -829,43 +886,15 @@ export const patchesCheck = Effect.fn("PatchesCheck.patchesCheck")(function* ():
   const checkSet = Effect.fnUntraced(function* (
     set: PatchSet
   ): Effect.fn.Return<ReadonlyArray<PatchesCheckFinding>, RepoError, Repo> {
-    const folder = `${patchesFolder}/${set.name}`
     const perPatch = yield* Effect.forEach(set.patches, ofItself, { concurrency: 1 })
     const themselves = A.flatten(perPatch)
     if (A.isReadonlyArrayNonEmpty(themselves)) return themselves
     const shared = headerOf(set)
-    if (O.isNone(shared)) return one(cases.Mixed.make({ folder }))
+    if (O.isNone(shared)) return one(cases.Mixed.make({ folder: `${patchesFolder}/${set.name}` }))
     const header = shared.value
-    const key = patchKeyText(header)
-    const builtFile = repo.join(repo.root, set.built)
-    const builtNow = (yield* repo.exists(builtFile)) ? yield* repo.text(builtFile) : ""
-    const holds = resolutionsOf(header.package)(lock)
-    const wired = A.flatten([
-      builtNow === builtText(set) ? none : one(cases.BuiltDiffers.make({ built: set.built, folder })),
-      A.some(registered, ([name, path]) => name === key && path === set.built)
-        ? none
-        : one(cases.NotRegistered.make({ key, built: set.built })),
-      A.contains(holds, header.appliesTo)
-        ? none
-        : one(cases.NotInstalledVersion.make({ folder, name: header.package, appliesTo: header.appliesTo, holds }))
-    ])
+    const wired = yield* wiredFindings({ set, header, registered, lock })
     if (A.isReadonlyArrayNonEmpty(wired)) return wired
-    const kept = isKeptFile(header.appliesTo) && (yield* repo.exists(repo.join(repo.root, header.appliesTo)))
-    const refused = kept
-      ? yield* inTempFolder(
-          Effect.fnUntraced(function* (dir): Effect.fn.Return<O.Option<Refused>, RepoError, Repo> {
-            yield* unpack(header.appliesTo, dir)
-            return yield* applyEach(set, dir)
-          })
-        )
-      : O.none()
-    if (O.isSome(refused)) {
-      return one(
-        cases.DoesNotApply.make({ patch: refused.value.patch.file, to: header.appliesTo, said: refused.value.said })
-      )
-    }
-    const inPlace = yield* holdsPatches(header.package, set.built)
-    return inPlace ? none : one(cases.NotInPlace.make({ name: header.package, built: set.built }))
+    return yield* appliedFindings({ set, header })
   })
   const perSet = yield* Effect.forEach(sets, checkSet, { concurrency: 1 })
 
