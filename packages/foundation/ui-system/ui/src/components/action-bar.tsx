@@ -27,13 +27,18 @@ import { cn } from "cn"
 import * as React from "react"
 import * as ReactDOM from "react-dom"
 
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import { Button } from "@inventory/ui/components/button"
 import type { Direction } from "@inventory/ui/components/direction"
 import { useDirection } from "@inventory/ui/components/direction"
 
-type Orientation = "horizontal" | "vertical"
-type Side = "top" | "bottom"
-type Align = "start" | "center" | "end"
+const Orientation = LiteralKit(["horizontal", "vertical"])
+type Orientation = typeof Orientation.Type
+const Side = LiteralKit(["top", "bottom"])
+type Side = typeof Side.Type
+const Align = LiteralKit(["start", "center", "end"])
+type Align = typeof Align.Type
 type ButtonProps = React.ComponentProps<typeof Button>
 
 /** One bar on screen. */

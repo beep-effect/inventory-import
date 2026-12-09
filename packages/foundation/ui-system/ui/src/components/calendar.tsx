@@ -28,7 +28,7 @@ import type * as React from "react"
 
 import { buttonVariants } from "@inventory/ui/components/button"
 
-// ui-sdk's Calendar: values are ISO strings ("2026-12-09"; a month is "2026-12"), a single date or `null`, a sorted
+// ui-sdk's Calendar: values are ISO strings ("YYYY-MM-DD"; a month is "YYYY-MM"), a single date or `null`, a sorted
 // list with `mode="multiple"`, `[start, end]` or `null` with `mode="range"`. Focus moves to the active day by itself.
 // Each part writes its own `data-slot` (`calendar`, `calendar-day`, ...) and a day writes `data-selected`,
 // `data-today`, `data-outside`, `data-disabled`, `data-unavailable`, `data-range-start`, `data-range-middle`,
@@ -209,7 +209,9 @@ function Calendar({
             {A.makeBy(months, (offset) => (
               <CalendarGrid key={offset} offset={offset}>
                 <CalendarWeekdays>{(index) => <CalendarWeekday index={index} />}</CalendarWeekdays>
-                <CalendarWeeks>{(cell) => <CalendarDay value={cell.date} buttonVariant={buttonVariant} />}</CalendarWeeks>
+                <CalendarWeeks>
+                  {(cell) => <CalendarDay value={cell.date} buttonVariant={buttonVariant} />}
+                </CalendarWeeks>
               </CalendarGrid>
             ))}
           </div>

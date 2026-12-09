@@ -6,7 +6,10 @@
  * @packageDocumentation
  */
 
-type Direction = "ltr" | "rtl"
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+const Direction = LiteralKit(["ltr", "rtl"])
+type Direction = typeof Direction.Type
 
 function useDirection(dir?: Direction): Direction {
   if (dir !== undefined) return dir
