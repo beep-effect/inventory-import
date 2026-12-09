@@ -22,6 +22,8 @@ import * as Str from "effect/String"
 import * as HttpApi from "effect/http-api/HttpApi"
 import * as OpenApi from "effect/http-api/OpenApi"
 
+import { descriptionOf, documentAt, isAllOf } from "@beep/schema/OpenApiDocument"
+
 import { AssistantApi, ImportsApi, ItemsApi } from "@inventory/catalog-contract/Catalog.contract"
 import { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 
@@ -31,29 +33,7 @@ const component = Str.replace(/[^a-zA-Z0-9._-]/gu, "_")
 
 const document = OpenApi.fromApi(HttpApi.make("catalog").add(ImportsApi).add(ItemsApi).add(AssistantApi))
 
-/** A field's own description. */
-class Described extends S.Opaque<Described, { readonly brand: unique symbol }>()(
-  S.Struct({ description: S.NonEmptyString })
-) {}
-
-/** A field that points at a shared schema, with its description beside it (`allOf: [{ $ref }, { description }]`). */
-class AllOf extends S.Opaque<AllOf, { readonly brand: unique symbol }>()(S.Struct({ allOf: S.Array(S.Unknown) })) {}
-
-const isDescribed = S.is(S.toType(Described))
-const isAllOf = S.is(S.toType(AllOf))
-
-/** What the document holds at a path of keys, if anything. */
-const at = (...keys: ReadonlyArray<string>): O.Option<unknown> =>
-  A.reduce(keys, O.some<unknown>(document), (node, key) =>
-    O.flatMap(node, (found) => (P.hasProperty(found, key) ? O.some(found[key]) : O.none()))
-  )
-
-const descriptionOf = (property: unknown): O.Option<string> =>
-  isDescribed(property)
-    ? O.some(property.description)
-    : isAllOf(property)
-      ? A.findFirst(property.allOf, isDescribed).pipe(O.map((one) => one.description))
-      : O.none()
+const at = documentAt(document)
 
 const decisionFlags = ["out", "kept", "accepted", "reverted", "edits", "stored"]
 

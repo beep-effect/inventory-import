@@ -17,6 +17,7 @@ import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
+import { jsonCollection } from "@beep/schema/Wire"
 
 import type { RepoError } from "../../Cli.errors.ts"
 import { $I } from "../../internal/identity.ts"
@@ -272,11 +273,7 @@ export class CodexThreadRow extends S.Opaque<CodexThreadRow, { readonly brand: u
 ) {
   static readonly decodeUnknownOption = S.decodeUnknownOption(CodexThreadRow)
 
-  static readonly Collection = S.Array(CodexThreadRow).pipe(
-    withStatics((collection) => ({
-      FromJson: S.fromJsonString(collection).pipe(withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec) })))
-    }))
-  )
+  static readonly Collection = jsonCollection(CodexThreadRow)
 }
 
 export declare namespace CodexThreadRow {
@@ -352,11 +349,7 @@ export class PullRequest extends S.Opaque<PullRequest, { readonly brand: unique 
     }))
   )
 
-  static readonly Collection = S.Array(PullRequest).pipe(
-    withStatics((collection) => ({
-      FromJson: S.fromJsonString(collection).pipe(withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec) })))
-    }))
-  )
+  static readonly Collection = jsonCollection(PullRequest)
 }
 
 export declare namespace PullRequest {
@@ -393,11 +386,7 @@ export class OpenPullRequest extends S.Opaque<OpenPullRequest, { readonly brand:
     headRefName: S.String.pipe(S.annotateKey({ description: "Its branch" }))
   }).pipe($I.annotate("OpenPullRequest", { description: "An open pull request, as far as goals done reads it" }))
 ) {
-  static readonly Collection = S.Array(OpenPullRequest).pipe(
-    withStatics((collection) => ({
-      FromJson: S.fromJsonString(collection).pipe(withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec) })))
-    }))
-  )
+  static readonly Collection = jsonCollection(OpenPullRequest)
 }
 
 export declare namespace OpenPullRequest {

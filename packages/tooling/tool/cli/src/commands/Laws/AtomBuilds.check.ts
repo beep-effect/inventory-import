@@ -29,15 +29,16 @@ import { $I } from "../../internal/identity.ts"
 import { AtomBuildFault, readAtomBuilds, sourceDeclaresPerKey } from "./internal/atomBuildsCode.ts"
 import { LawRead, Unread } from "./internal/budget.ts"
 import { isTest } from "./internal/idiomsCode.ts"
-import { Standing, ledgerAgainst, ledgerFiles, ledgerShard, readLedger } from "./internal/ledger.ts"
+import { ledgerAgainst, ledgerFiles, ledgerShard, readLedger } from "./internal/ledger.ts"
+import type { LedgerLawEncoded } from "./internal/listed.ts"
 import {
+  answeredFindings,
   codeFiles,
   heldFindings,
   ledgerFindingLines,
-  ledgerLawCases,
+  ledgerLawFindingCases,
   listedPlaces,
-  standingFindingFields,
-  unreadFindingCase
+  placeAtCase
 } from "./internal/listed.ts"
 import type { UiPackage } from "./internal/uiPackages.ts"
 import { isScratchSource, isUiFile, sourceRootOf, uiPackages } from "./internal/uiPackages.ts"
@@ -93,17 +94,15 @@ export const AtomBuildsFinding = S.TaggedUnion({
       S.annotateKey({ description: "The folder of the package that declares perKey, where Atom.family may be called" })
     )
   },
-  ...ledgerLawCases,
   At: {
-    place: S.String.pipe(S.annotateKey({ description: "The file and line, as file:line" })),
+    ...placeAtCase(),
     built: S.String.pipe(S.annotateKey({ description: "The builder as the file writes it" })),
     fault: AtomBuildFault.pipe(S.annotateKey({ description: "What is wrong with the build" })),
     home: S.String.pipe(
       S.annotateKey({ description: "The folder of the package that declares perKey, where Atom.family may be called" })
     )
   },
-  Standing: standingFindingFields(),
-  Unread: unreadFindingCase(),
+  ...ledgerLawFindingCases(),
   Home: {
     said: S.String.pipe(S.annotateKey({ description: "Why the package that holds perKey could not be told" }))
   }
@@ -131,7 +130,6 @@ export const AtomBuildsFinding = S.TaggedUnion({
           `atom-builds:check FAIL  an atom is built outside a .atoms.ts or a .runtime.ts, or keyed with Atom.family. Do what each line says (${notRead}):`
         ),
       Unheld: () => err(`atom-builds:check FAIL  its ledger, or what it reads, does not hold (${notRead}):`),
-      Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
       At: ({ place, ...at }) => err(`${place}  ${insteadOf(at)}`),
       ...ledgerFindingLines,
       Home: ({ said }) => err(said)
@@ -148,10 +146,8 @@ export declare namespace AtomBuildsFinding {
    * @category models
    */
   export type Encoded =
+    | LedgerLawEncoded
     | { readonly _tag: "Clean"; readonly listed: number; readonly home: string }
-    | { readonly _tag: "Broken" }
-    | { readonly _tag: "Unheld" }
-    | { readonly _tag: "Unlisted"; readonly why: string }
     | {
         readonly _tag: "At"
         readonly place: string
@@ -159,9 +155,6 @@ export declare namespace AtomBuildsFinding {
         readonly fault: AtomBuildFault.Encoded
         readonly home: string
       }
-    | { readonly _tag: "Standing"; readonly file: string; readonly standing: Standing.Encoded; readonly words: string }
-    | { readonly _tag: "Ledger"; readonly said: string }
-    | { readonly _tag: "Unread"; readonly place: string; readonly why: string }
     | { readonly _tag: "Home"; readonly said: string }
 }
 
@@ -178,26 +171,6 @@ const insteadOf = (at: { readonly built: string; readonly fault: AtomBuildFault;
 
 /** What the law reads, and what it leaves, as the output names them each time. */
 const notRead = `UI package source (a package's src/, an app's src/web/) and scratchpad experiment source are read, with tests and the kit's vendored folders left out; a builder reached through another file (a re-export, a helper such as perKey, a kit's query or write, a runtime known only by its type) is not seen; the files in ${atomBuildsLedger} are listed`
-
-/** A refusal and its problems, or a clean answer, with how many files the ledger lists, when there are none. */
-const answered = (input: {
-  readonly problems: ReadonlyArray<AtomBuildsFinding>
-  readonly listed: number
-  readonly home: string
-}): ReadonlyArray<AtomBuildsFinding> =>
-  A.isReadonlyArrayNonEmpty(input.problems)
-    ? A.prepend(
-        input.problems,
-        A.some(
-          input.problems,
-          (problem) =>
-            AtomBuildsFinding.guards.At(problem) ||
-            (AtomBuildsFinding.guards.Standing(problem) && Standing.guards.Grew(problem.standing))
-        )
-          ? AtomBuildsFinding.cases.Broken.make({})
-          : AtomBuildsFinding.cases.Unheld.make({})
-      )
-    : A.of(AtomBuildsFinding.cases.Clean.make({ listed: input.listed, home: input.home }))
 
 /** The builds of one file that break the rule, each as a finding at its line, or why it was not read. */
 const buildsIn = Effect.fn("AtomBuilds.buildsIn")(function* (input: {
@@ -316,12 +289,14 @@ export const atomBuilds = Effect.fn("AtomBuilds.atomBuilds")(function* (): Effec
     report: (at) => AtomBuildsFinding.cases.Standing.make(at)
   })
   const against = yield* ledgerAgainst({ path: atomBuildsLedger, now: ledger.success, files })
-  return answered({
-    problems: A.appendAll(
-      A.map(against, (said) => AtomBuildsFinding.cases.Ledger.make({ said })),
-      held
-    ),
-    listed: A.length(ledgerFiles(ledger.success)),
-    home: home.success
-  })
+  return answeredFindings(
+    {
+      problems: A.appendAll(
+        A.map(against, (said) => AtomBuildsFinding.cases.Ledger.make({ said })),
+        held
+      ),
+      clean: AtomBuildsFinding.cases.Clean.make({ listed: A.length(ledgerFiles(ledger.success)), home: home.success })
+    },
+    AtomBuildsFinding
+  )
 })

@@ -109,14 +109,26 @@ import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
+import { plural } from "../../internal/reportFormatting.ts"
 import { encodedTestFile } from "./Encoded.check.ts"
 import type { Kind } from "./Kinds.schema.ts"
-import { Layer, Placement, UiHolds, endingOf, isVendored, kinds, layerOf, place } from "./Kinds.schema.ts"
+import {
+  Layer,
+  Placement,
+  UiHolds,
+  declaredPlace,
+  endingOf,
+  isVendored,
+  kinds,
+  layerOf,
+  place
+} from "./Kinds.schema.ts"
 import type { BlockAt } from "./internal/blocksCode.ts"
 import { BlockKind, BlocksRead, readBlocks } from "./internal/blocksCode.ts"
 import { Unread } from "./internal/budget.ts"
 import type { Ledger } from "./internal/ledger.ts"
 import { Standing, ledgerAgainst, ledgerShard, readLedger, standingOf, standingWords } from "./internal/ledger.ts"
+import { ledgerSaidCase, standingFindingFields } from "./internal/listed.ts"
 import type { ModuleImport, NamedPackage } from "./internal/stateFilesCode.ts"
 import {
   ModuleRead,
@@ -207,14 +219,8 @@ export const BlockFilesFinding = S.TaggedUnion({
     holds: S.String.pipe(S.annotateKey({ description: "What a file of its kind holds, as the registry says it" })),
     write: S.String.pipe(S.annotateKey({ description: "Where it goes instead: the file of the kind that holds it" }))
   },
-  Standing: {
-    file: S.String.pipe(S.annotateKey({ description: "A listed file whose number of lines moved" })),
-    standing: Standing.pipe(S.annotateKey({ description: "How its number stands against the ledger's" })),
-    words: S.String.pipe(S.annotateKey({ description: "How it moved, and what to do" }))
-  },
-  Ledger: {
-    said: S.String.pipe(S.annotateKey({ description: "What the ledger says against the files and against main" }))
-  }
+  Standing: standingFindingFields("A listed file whose number of lines moved"),
+  Ledger: ledgerSaidCase()
 }).pipe(
   $I.annotate("BlockFilesFinding", {
     description: "Every block of a model in the file its ending names, or each file whose ending is wrong"
@@ -559,12 +565,6 @@ export declare namespace BlockFilesFinding {
     | Standing.Encoded
     | Ledger.Encoded
 }
-
-/** A count and its noun, one or many. */
-const plural: {
-  (one: string, many: string): (count: number) => string
-  (count: number, one: string, many: string): string
-} = dual(3, (count: number, one: string, many: string): string => `${count} ${count === 1 ? one : many}`)
 
 /** The registry's kinds that name a block of a model, each with what declares it as a reader writes it. */
 const blocks: Readonly<Record<string, string>> = R.filterMap(
@@ -1685,18 +1685,11 @@ export const blockFiles = Effect.fn("BlockFiles.blockFiles")(function* (): Effec
   const ui = yield* uiPackages()
   const isUi = isUiFile(ui)
   const layered = A.filterMap(all, (workspace) =>
-    O.match(
-      layerOf({
-        dir: repo.relative(workspace.dir, repo.root),
-        family: O.flatMap(workspace.manifest.beep, (block) => block.family),
-        layer: O.flatMap(workspace.manifest.beep, (block) => block.layer)
-      }),
-      {
-        onNone: () => Result.failVoid,
-        onSome: (layer) =>
-          Result.succeed({ dir: workspace.dir, layer, model: Layer.is.domain(layer), manifest: workspace.manifest })
-      }
-    )
+    O.match(layerOf(declaredPlace({ dir: repo.relative(workspace.dir, repo.root), beep: workspace.manifest.beep })), {
+      onNone: () => Result.failVoid,
+      onSome: (layer) =>
+        Result.succeed({ dir: workspace.dir, layer, model: Layer.is.domain(layer), manifest: workspace.manifest })
+    })
   )
   // The web packages (a slice's), each with its state files and what a specifier may name of it: rule `state`.
   const webs = yield* Effect.forEach(

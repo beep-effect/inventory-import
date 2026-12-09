@@ -22,6 +22,7 @@ import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { CheckFailed, RepoError } from "../../Cli.errors.ts"
+import { gitPaths } from "../../Git.task.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { render } from "../../Report.schema.ts"
@@ -316,20 +317,6 @@ export const lintFix = Effect.fn("Lint.fix")(function* (at: {
   if (A.isReadonlyArrayEmpty(failed)) return yield* Console.log("lint:fix: done")
   yield* Console.error(leftProblems(failed))
   return yield* CheckFailed.make()
-})
-
-/**
- * The entries of a git answer that lists paths with `-z`, or a `RepoError` naming what git said. Every path given is
- * read literally (`--literal-pathspecs`), so a file named like a glob never matches another file.
- */
-const gitPaths = Effect.fn("LintFix.gitPaths")(function* (
-  args: ReadonlyArray<string>
-): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
-  const repo = yield* Repo
-  const answer = yield* repo.run("git", ["--literal-pathspecs", ...args])
-  if (answer.code !== 0)
-    return yield* RepoError.make({ path: "git", message: `git ${A.join(args, " ")} failed: ${answer.stderr}` })
-  return yield* readEntries(answer.stdout)
 })
 
 /** The modes git stores a symbolic link and a submodule under: neither is a file a fixer may rewrite. */

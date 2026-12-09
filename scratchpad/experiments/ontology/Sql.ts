@@ -216,6 +216,32 @@ export const dialectOf = (sql: SqlClient.SqlClient): O.Option<Dialect> =>
   })
 
 /**
+ * What `build` makes of the `SqlClient` in context and the dialect it speaks, or `NotCompilable` naming the ontology
+ * when it speaks none there is a compiler for.
+ *
+ * @category combinators
+ * @internal
+ */
+export const withDialect = <A, E, R>(input: {
+  /** The ontology's name, for the refusal. */
+  readonly name: string
+  readonly build: (found: { readonly sql: SqlClient.SqlClient; readonly dialect: Dialect }) => Effect.Effect<A, E, R>
+}): Effect.Effect<A, NotCompilable | E, R | SqlClient.SqlClient> =>
+  SqlClient.SqlClient.pipe(
+    Effect.flatMap((sql) =>
+      O.match(dialectOf(sql), {
+        onNone: (): Effect.Effect<A, NotCompilable | E, R> =>
+          Effect.fail(
+            NotCompilable.make({
+              message: `The ontology ${input.name} has a compiler for Postgres, MySQL and SQLite, and the SqlClient speaks none of them.`
+            })
+          ),
+        onSome: (dialect) => input.build({ sql, dialect })
+      })
+    )
+  )
+
+/**
  * What runs a store's statements: a `SqlClient`, or whatever else speaks the dialect the ontology was compiled for.
  *
  * @category models
@@ -457,6 +483,13 @@ export const make: {
       })
     )
 
+    /** A subject's literal as its key column takes it, then a second literal, one after the other. */
+    const keyedLiterals = (input: {
+      readonly subject: unknown
+      readonly key: ValueType
+      readonly second: Effect.Effect<string, StoreError>
+    }) => Effect.all([literal(input.subject, input.key), input.second], { concurrency: 1 })
+
     /** Spanner says before the table what a taken key does: INSERT OR UPDATE. */
     const upsertInto = dialect === "spanner" ? "INSERT OR UPDATE INTO" : "INSERT INTO"
     /** Spanner says before the table what a taken key does: INSERT OR IGNORE. */
@@ -493,7 +526,7 @@ export const make: {
           Column: (storage) => {
             const column = quoted(storage.column.name)
             return Effect.flatMap(
-              Effect.all([literal(subject, storage.id), literal(value, storage.column.type)], { concurrency: 1 }),
+              keyedLiterals({ subject, key: storage.id, second: literal(value, storage.column.type) }),
               ([id, v]) =>
                 Effect.asVoid(
                   run(
@@ -505,7 +538,7 @@ export const make: {
           Pairs: ({ table: pairs }) => {
             const table = quoted(pairs.table)
             return Effect.flatMap(
-              Effect.all([literal(subject, pairs.subject), literal(value, pairs.value)], { concurrency: 1 }),
+              keyedLiterals({ subject, key: pairs.subject, second: literal(value, pairs.value) }),
               ([s, v]) => {
                 const insert = run(
                   `${insertNewInto} ${table} (subject, value) VALUES (${s}, ${v}) ${orNothing("subject, value", "subject")}`
@@ -541,14 +574,14 @@ export const make: {
           Column: (storage) => {
             const column = quoted(storage.column.name)
             return Effect.flatMap(
-              Effect.all([literal(subject, storage.id), only(column)(storage.column.type)], { concurrency: 1 }),
+              keyedLiterals({ subject, key: storage.id, second: only(column)(storage.column.type) }),
               ([id, and]) =>
                 Effect.asVoid(run(`UPDATE ${quoted(storage.table)} SET ${column} = NULL WHERE "id" = ${id}${and}`))
             )
           },
           Pairs: ({ table: pairs }) =>
             Effect.flatMap(
-              Effect.all([literal(subject, pairs.subject), only("value")(pairs.value)], { concurrency: 1 }),
+              keyedLiterals({ subject, key: pairs.subject, second: only("value")(pairs.value) }),
               ([s, and]) => Effect.asVoid(run(`DELETE FROM ${quoted(pairs.table)} WHERE subject = ${s}${and}`))
             )
         })
@@ -842,34 +875,25 @@ export const Store: {
   ): Layer.Layer<StoreKey<Name>, NotCompilable, SqlClient.SqlClient> =>
     Layer.effect(
       ontology.Store,
-      SqlClient.SqlClient.pipe(
-        Effect.flatMap((sql) =>
-          O.match(dialectOf(sql), {
-            onNone: () =>
+      withDialect({
+        name: termOf(ontology).name,
+        build: ({ sql, dialect }) => {
+          const compiled = compile(ontology, dialect)
+          return A.match(compiled.problems, {
+            onNonEmpty: (problems) =>
               Effect.fail(
                 NotCompilable.make({
-                  message: `The ontology ${termOf(ontology).name} has a compiler for Postgres, MySQL and SQLite, and the SqlClient speaks none of them.`
+                  message: `The ontology ${termOf(ontology).name} cannot be laid out in tables: ${A.join(problems, "; ")}.`
                 })
               ),
-            onSome: (dialect) => {
-              const compiled = compile(ontology, dialect)
-              return A.match(compiled.problems, {
-                onNonEmpty: (problems) =>
-                  Effect.fail(
-                    NotCompilable.make({
-                      message: `The ontology ${termOf(ontology).name} cannot be laid out in tables: ${A.join(problems, "; ")}.`
-                    })
-                  ),
-                onEmpty: () =>
-                  make(compiled, {
-                    executor: executorOf(sql, dialect),
-                    setup: options.setup,
-                    keeping: O.none()
-                  })
+            onEmpty: () =>
+              make(compiled, {
+                executor: executorOf(sql, dialect),
+                setup: options.setup,
+                keeping: O.none()
               })
-            }
           })
-        )
-      )
+        }
+      })
     )
 )

@@ -22,7 +22,8 @@ import { PropertyOrdering } from "../core/Ordering/Ordering.model.ts"
 import { orderable } from "../core/Ordering/Ordering.policy.ts"
 import { PropertyType } from "../core/Property/Property.model.ts"
 import { isValue } from "../core/Value/Value.behavior.ts"
-import type { Metadata, PropertyReader } from "./Metadata.ts"
+import type { Metadata } from "./Metadata.ts"
+import { readerOf } from "./Readers.rules.ts"
 import type { ResolvedColumn } from "./Resolve.ts"
 import { saidOf } from "./Said.ts"
 
@@ -209,6 +210,18 @@ export const codeWordsOf = <Row>(table: {
     })
   )
 
+// The order of one column's values, worked out from the column's own order, its name, its type and the reading.
+type ColumnOrder = {
+  (name: string, type: PropertyType, reading: OrderReading): (own: Order.Order<unknown>) => Order.Order<unknown>
+  (own: Order.Order<unknown>, name: string, type: PropertyType, reading: OrderReading): Order.Order<unknown>
+}
+
+const columnOrder = (
+  body: (
+    ...column: [own: Order.Order<unknown>, name: string, type: PropertyType, reading: OrderReading]
+  ) => Order.Order<unknown>
+): ColumnOrder => dual(4, body)
+
 /**
  * The order of one column's values: a column of codes (text) by the words shown, compared as other text in the
  * person's language (decision a-code-sorts-by-the-words-shown), a code with no words by its stored value; any other
@@ -217,28 +230,20 @@ export const codeWordsOf = <Row>(table: {
  *
  * @category rules
  */
-export const orderByCodeLabel: {
-  (name: string, type: PropertyType, reading: OrderReading): (own: Order.Order<unknown>) => Order.Order<unknown>
-  (own: Order.Order<unknown>, name: string, type: PropertyType, reading: OrderReading): Order.Order<unknown>
-} = dual(
-  4,
-  (own: Order.Order<unknown>, name: string, type: PropertyType, reading: OrderReading): Order.Order<unknown> =>
-    O.match(
-      PropertyType.guards.String(type)
-        ? O.flatMap(
-            O.fromUndefinedOr(reading.words),
-            A.findFirst((entry: NonNullable<OrderReading["words"]>[number]) => entry.property === name)
-          )
-        : O.none(),
-      {
-        onNone: () => own,
-        onSome: (entry) =>
-          Order.mapInput(
-            textOrder(reading.locale),
-            (value: unknown) => saidOf({ words: O.some(entry.say) }, value).text
-          )
-      }
-    )
+export const orderByCodeLabel: ColumnOrder = columnOrder((own, name, type, reading): Order.Order<unknown> =>
+  O.match(
+    PropertyType.guards.String(type)
+      ? O.flatMap(
+          O.fromUndefinedOr(reading.words),
+          A.findFirst((entry: NonNullable<OrderReading["words"]>[number]) => entry.property === name)
+        )
+      : O.none(),
+    {
+      onNone: () => own,
+      onSome: (entry) =>
+        Order.mapInput(textOrder(reading.locale), (value: unknown) => saidOf({ words: O.some(entry.say) }, value).text)
+    }
+  )
 )
 
 /**
@@ -261,20 +266,8 @@ export const orderByCodeLabel: {
  *
  * @category rules
  */
-export const groupOrder: {
-  (name: string, type: PropertyType, reading: OrderReading): (own: Order.Order<unknown>) => Order.Order<unknown>
-  (own: Order.Order<unknown>, name: string, type: PropertyType, reading: OrderReading): Order.Order<unknown>
-} = dual(
-  4,
-  (own: Order.Order<unknown>, name: string, type: PropertyType, reading: OrderReading): Order.Order<unknown> =>
-    PropertyType.guards.Boolean(type) ? Order.flip(own) : orderByCodeLabel(own, name, type, reading)
-)
-
-const readerOf: {
-  (name: string): <Row>(metadata: Metadata<Row>) => O.Option<PropertyReader<Row, unknown>>
-  <Row>(metadata: Metadata<Row>, name: string): O.Option<PropertyReader<Row, unknown>>
-} = dual(2, <Row>(metadata: Metadata<Row>, name: string): O.Option<PropertyReader<Row, unknown>> =>
-  A.findFirst(metadata.ordered, (reader) => reader.name === name)
+export const groupOrder: ColumnOrder = columnOrder((own, name, type, reading): Order.Order<unknown> =>
+  PropertyType.guards.Boolean(type) ? Order.flip(own) : orderByCodeLabel(own, name, type, reading)
 )
 
 /**

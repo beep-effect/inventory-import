@@ -8,34 +8,17 @@ import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 import * as Atom from "effect/reactivity/Atom"
 
-import { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
 import { withStatics } from "@beep/schema/SchemaUtils"
-import { UnknownValue } from "@beep/schema/Wire"
 
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
-import { request } from "@inventory/client/Http.browser"
 import { UserId } from "@inventory/kernel/Ids"
 
 import { $I } from "../internal/identity.ts"
+import { authAnswer } from "./AuthAnswer.browser.ts"
 import { refreshSession } from "./Session.atoms.ts"
 
 const load = (input: { readonly path: string; readonly init: RequestInit }) =>
-  request("/api/auth/browser-accounts/" + input.path, {
-    ...input.init,
-    credentials: "same-origin",
-    cache: "no-store",
-    redirect: "error",
-    referrerPolicy: "same-origin"
-  }).pipe(
-    Effect.mapError(BetterAuthRefused.unanswered),
-    Effect.flatMap((response) =>
-      response.ok
-        ? Effect.tryPromise({ try: () => response.text(), catch: BetterAuthRefused.unanswered }).pipe(
-            Effect.flatMap(UnknownValue.FromJson.decodeUnknownEffect)
-          )
-        : Effect.fail(BetterAuthRefused.unanswered())
-    )
-  )
+  authAnswer({ path: "/api/auth/browser-accounts/" + input.path, init: input.init })
 class BrowserAccountsAnswer extends S.Opaque<BrowserAccountsAnswer, { readonly brand: unique symbol }>()(
   S.Struct({
     current: UserId,
