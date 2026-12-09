@@ -384,12 +384,13 @@ jobs:
         run: bun run beep check packages -- --filter=@inventory/app --filter=@beep/agent-record --filter=@inventory/model-app --filter=@inventory/patches --filter=@inventory/review --filter=@inventory/client --filter=@beep/vocabulary --filter=@inventory/catalog-contract --summarize --continue --concurrency=2 ${{ (github.event_name == 'merge_group' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
         env:
           VITEST_MAX_WORKERS: 1
-      - name: Install Chromium for the static reference
-        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'rest-docs') }}
-        run: bun run --cwd apps/docs browser:install
+      # The static reference is read in the Chrome the runner image already has, as the data grid is, so no browser is
+      # installed for it.
       - name: Read the static reference and load its graphs
         if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'rest-docs') }}
         run: bun run --cwd apps/docs test:reference
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
       - name: Keep the static reference screenshots
         if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'rest-docs') }}
         uses: actions/upload-artifact@v7

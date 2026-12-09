@@ -194,7 +194,7 @@ export const partitions: ReadonlyArray<Partition> = [
     }),
     runner: packageChecks("turbo-runs-rest-docs"),
     reach: profiled("rest"),
-    weight: 530,
+    weight: 420,
     alone: O.none()
   }),
   Partition.make({

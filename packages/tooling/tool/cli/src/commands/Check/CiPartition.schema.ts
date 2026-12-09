@@ -251,8 +251,8 @@ export declare namespace SlowShard {
  *
  * **Details**
  *
- * `Ripgrep` installs ripgrep for the CLI's published search test; `StaticReference` installs Chromium, reads the docs
- * site's static reference and keeps its screenshots; `StartupCpu` records the site's startup CPU and never fails the
+ * `Ripgrep` installs ripgrep for the CLI's published search test; `StaticReference` reads the docs site's static
+ * reference in the runner's Chrome and keeps its screenshots; `StartupCpu` records the site's startup CPU and never fails the
  * job; `DataGrid` types on the data grid in Chrome; `JavaFromPin` sets up Java and the reasoner's jar from its pin and
  * keeps the jar.
  *
