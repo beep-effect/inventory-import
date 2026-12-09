@@ -4,10 +4,14 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
+import * as Str from "effect/String"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
 
@@ -154,6 +158,82 @@ export declare namespace VendorRecord {
     readonly exports: S.Json
     readonly files: ReadonlyArray<VendorFile.Encoded>
     readonly local: ReadonlyArray<string>
+  }
+}
+
+/**
+ * One deliberate replacement in one vendored file
+ *
+ * **Details**
+ *
+ * `from` is exact text and `to` replaces its first occurrence. A file's patches apply in the order they are listed,
+ * each to the text the one before it left, so a later patch may replace text an earlier one wrote.
+ *
+ * @category models
+ */
+export class SourcePatch extends S.Opaque<SourcePatch, { readonly brand: unique symbol }>()(
+  S.Struct({
+    pkg: S.String.pipe(S.annotateKey({ description: "The kit package that holds the file" })),
+    file: S.String.pipe(S.annotateKey({ description: "The file, from the package's folder" })),
+    from: S.String.pipe(S.annotateKey({ description: "The exact text the patch replaces" })),
+    to: S.String.pipe(S.annotateKey({ description: "The text that replaces it" })),
+    reason: S.String.pipe(S.annotateKey({ description: "Why the file differs from upstream" }))
+  }).pipe($I.annotate("SourcePatch", { description: "One deliberate replacement in one vendored file" }))
+) {
+  /**
+   * Applies `patches` to `text` in order, each to the text the one before it left. Fails with the first patch whose
+   * `from` is not in the text it is given.
+   */
+  static readonly applyAll: {
+    /**
+     * Data-last applies the patches to the text it is later given.
+     *
+     * **Example** (Patching one file's text)
+     *
+     * ```ts
+     * import { SourcePatch } from "./Vendor.schema.ts"
+     *
+     * const patch = SourcePatch.make({ pkg: "@beep/schema", file: "src/A.ts", from: "a", to: "b", reason: "Shown" })
+     * SourcePatch.applyAll([patch])("a\n")
+     * ```
+     */
+    (patches: ReadonlyArray<SourcePatch>): (text: string) => Result.Result<string, SourcePatch>
+    /**
+     * Data-first applies the patches to the given text.
+     *
+     * **Example** (A later patch replacing what an earlier one wrote)
+     *
+     * ```ts
+     * import { SourcePatch } from "./Vendor.schema.ts"
+     *
+     * const first = SourcePatch.make({ pkg: "@beep/schema", file: "src/A.ts", from: "a", to: "b", reason: "Shown" })
+     * const second = SourcePatch.make({ pkg: "@beep/schema", file: "src/A.ts", from: "b", to: "c", reason: "Shown" })
+     * SourcePatch.applyAll("a\n", [first, second])
+     * ```
+     */
+    (text: string, patches: ReadonlyArray<SourcePatch>): Result.Result<string, SourcePatch>
+  } = dual(2, (text: string, patches: ReadonlyArray<SourcePatch>): Result.Result<string, SourcePatch> => {
+    const start: Result.Result<string, SourcePatch> = Result.succeed(text)
+    return A.reduce(patches, start, (so, patch) => {
+      const { from: replaced, to: written } = patch
+      return Result.flatMap(so, (now) =>
+        Str.includes(replaced)(now) ? Result.succeed(Str.replace(replaced, written)(now)) : Result.fail(patch)
+      )
+    })
+  })
+}
+export declare namespace SourcePatch {
+  /**
+   * `SourcePatch` on the wire.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly pkg: string
+    readonly file: string
+    readonly from: string
+    readonly to: string
+    readonly reason: string
   }
 }
 

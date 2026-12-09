@@ -14372,7 +14372,7 @@
       "behaviorally_equivalent": false,
       "refactor_safe": false,
       "outcome": "related-but-distinct",
-      "rationale": "sourceAndConfidence (ProposalSource.rules.ts) writes the Why card tag 'source · confidence'; sourceLead writes the Why sentence's lead with special cases (a Rule only names low confidence, a Person reads 'You')."
+      "rationale": "sourceAndConfidence (ProposalSource.rules.ts) writes the Why card tag 'source \u00b7 confidence'; sourceLead writes the Why sentence's lead with special cases (a Rule only names low confidence, a Person reads 'You')."
     },
     {
       "candidate_id": "similar-code:candidate:v1:e8cf0d0fa58b99a7c5cd6e059be42498f8889f354345504bc869810de999ca0c",
@@ -15957,6 +15957,15 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "sessionRefusal judges the display number against the desktop session before any server is read; ownerRefusal judges the X server that holds the display's lock. Different inputs and different reasons; both return an optional refusal."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:debca29ecc29685a906c8529fbdd9edcda99aaaacf0567ee32add7f80e7d2540",
+      "review_key": "similar-code:review:v1:c0d4294b1e01ad11d2e7dac184202a67f58e00c3d46d856b48b6509d4c13a5d9",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Both are a rehearsal Workflow's run: check the run, address the object, then one step. CaptureStagingObject runs in the source account, answers identify, signs a capture and stores the capsule in the source buffer. RestoreStagingObject runs in the isolated account, checks an approved schema digest, reads the capsule and signs a restore. Each is deployed alone on its own operator Worker in a different account, so their checks, permits and buffers stay separate on purpose."
     },
     {
       "candidate_id": "similar-code:candidate:v1:689e5a3605585eef9485ce0b0fb666ca298c60d31e3c38088b943c45fc3bc23f",

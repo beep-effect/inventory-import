@@ -291,6 +291,9 @@ const columnsFrom: {
       .toArray(),
     (column) => column.name
   )
+  if (declared.length > maxColumns) {
+    refused(`A table has more than ${maxColumns} columns, more than one capture statement can read.`)
+  }
   const visible = sql.exec(`SELECT * FROM ${quote(name)} LIMIT 0`).columnNames
   if (!Columns.is(declared) || !Columns.equivalence(declared, visible)) {
     refused("The object contains unsupported SQL columns.")
