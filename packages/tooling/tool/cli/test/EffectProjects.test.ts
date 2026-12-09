@@ -231,13 +231,28 @@ describe("Effect project coverage", () => {
   )
 })
 
-describe("the shared profile's one override", () => {
+describe("the shared profile's two overrides", () => {
   const fixture = "packages/tooling/tool/app-map/src/Playwright.fixture.ts"
   const exact = { include: [fixture], options: { diagnosticSeverity: { missingPipeableSignature: "off" } } }
+  const specs = {
+    include: ["packages/tooling/tool/app-map/targets/specs/**/*"],
+    options: { diagnosticSeverity: { asyncFunction: "off" } }
+  }
   const decoded = (overrides: unknown) => Result.isSuccess(PluginOverrides.decodeStrict(overrides))
 
-  it("passes the one entry exactly as written", () => {
-    expect(decoded([exact])).toBe(true)
+  it("passes the two entries exactly as written", () => {
+    expect(decoded([exact, specs])).toBe(true)
+  })
+
+  it("refuses the specs' override widened, a missing one and a third", () => {
+    expect([
+      decoded([exact, { ...specs, include: ["packages/tooling/tool/app-map/**"] }]),
+      decoded([exact, { ...specs, options: { diagnosticSeverity: { asyncFunction: "off", floatingEffect: "off" } } }]),
+      decoded([exact]),
+      decoded([specs]),
+      decoded([specs, exact]),
+      decoded([exact, specs, specs])
+    ]).toEqual([false, false, false, false, false, false])
   })
 
   it("refuses a second rule turned off, an extra option key, a second include and a second override", () => {
@@ -246,11 +261,12 @@ describe("the shared profile's one override", () => {
         {
           ...exact,
           options: { diagnosticSeverity: { missingPipeableSignature: "off", missedPipeableOpportunity: "off" } }
-        }
+        },
+        specs
       ]),
-      decoded([{ ...exact, options: { ...exact.options, pipeableMinArgCount: 3 } }]),
-      decoded([{ ...exact, include: [fixture, "packages/tooling/tool/app-map/src/Record.command.ts"] }]),
-      decoded([{ ...exact, exclude: [] }]),
+      decoded([{ ...exact, options: { ...exact.options, pipeableMinArgCount: 3 } }, specs]),
+      decoded([{ ...exact, include: [fixture, "packages/tooling/tool/app-map/src/Record.command.ts"] }, specs]),
+      decoded([{ ...exact, exclude: [] }, specs]),
       decoded([exact, exact]),
       decoded([])
     ]).toEqual([false, false, false, false, false, false])

@@ -93,13 +93,18 @@
         "pipeableMinArgCount": 2,
         // No package may ship twice in the graph; duplicatePackage reports every duplicate.
         "allowedDuplicatedPackages": [],
-        // One per-file override, and no other: every other rule is an error everywhere, tests included (tsgo-045 D2).
+        // Two overrides, and no other: every other rule is an error everywhere, tests included (tsgo-045 D2).
         // Playwright Test's `test` keeps Playwright's own overloads, which have no pipeable form, so the guarded fixture
-        // that re-exports it is the one file missingPipeableSignature does not read.
+        // that re-exports it is the one file missingPipeableSignature does not read. The app map's example specs write
+        // Playwright Test's `async` tests, so their folder is the one place asyncFunction does not read.
         "overrides": [
           {
             "include": ["packages/tooling/tool/app-map/src/Playwright.fixture.ts"],
             "options": { "diagnosticSeverity": { "missingPipeableSignature": "off" } }
+          },
+          {
+            "include": ["packages/tooling/tool/app-map/targets/specs/**/*"],
+            "options": { "diagnosticSeverity": { "asyncFunction": "off" } }
           }
         ],
         "diagnosticSeverity": {

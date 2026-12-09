@@ -1,5 +1,5 @@
 {
   "extends": "../../../../tsconfig.base.json",
-  "include": ["src", "test", "playwright.config.ts"],
+  "include": ["src", "test", "playwright.config.ts", "targets/specs"],
   "compilerOptions": { "types": ["node"] }
 }

@@ -55,15 +55,17 @@ class EffectProject extends S.Opaque<EffectProject, { readonly brand: unique sym
 ) {}
 
 /**
- * The shared profile's one per-file override: missingPipeableSignature off for the Playwright fixture
+ * The shared profile's two overrides: missingPipeableSignature off for the Playwright fixture, asyncFunction off for the example specs
  *
  * **Details**
  *
  * Playwright Test's `test`, re-exported by the guarded fixture, keeps Playwright's overloads, which have no pipeable
- * form, so that file alone does not read `missingPipeableSignature`.
+ * form, so that file alone does not read `missingPipeableSignature`. The app map's example specs write `async` tests,
+ * as Playwright Test does, so their folder alone does not read `asyncFunction`; the spec check still holds them to the
+ * guarded fixture.
  *
- * Decoded with `onExcessProperty: "error"` (`decodeStrict`): a second include, a second rule turned off, or any other
- * option key fails the decode, as does a second override.
+ * Decoded with `onExcessProperty: "error"` (`decodeStrict`): another include, another rule turned off, any other
+ * option key, a third override or a missing one fails the decode.
  *
  * @category models
  */
@@ -73,10 +75,17 @@ export const PluginOverrides = S.Tuple([
     include: S.Tuple([S.Literal("packages/tooling/tool/app-map/src/Playwright.fixture.ts")]),
     // literal-case: the Effect language service reads these severity names
     options: S.Struct({ diagnosticSeverity: S.Struct({ missingPipeableSignature: S.Literal("off") }) })
+  }),
+  S.Struct({
+    // literal-case: a folder's files, as the profile's include names them
+    include: S.Tuple([S.Literal("packages/tooling/tool/app-map/targets/specs/**/*")]),
+    // literal-case: the Effect language service reads these severity names
+    options: S.Struct({ diagnosticSeverity: S.Struct({ asyncFunction: S.Literal("off") }) })
   })
 ]).pipe(
   $I.annotate("PluginOverrides", {
-    description: "The shared profile's one per-file override: missingPipeableSignature off for the Playwright fixture"
+    description:
+      "The shared profile's two overrides: missingPipeableSignature off for the Playwright fixture, asyncFunction off for the example specs"
   }),
   withStatics((schema) => ({ decodeStrict: S.decodeUnknownResult(schema, { onExcessProperty: "error" }) }))
 )
@@ -91,6 +100,10 @@ export declare namespace PluginOverrides {
     {
       readonly include: readonly ["packages/tooling/tool/app-map/src/Playwright.fixture.ts"]
       readonly options: { readonly diagnosticSeverity: { readonly missingPipeableSignature: "off" } }
+    },
+    {
+      readonly include: readonly ["packages/tooling/tool/app-map/targets/specs/**/*"]
+      readonly options: { readonly diagnosticSeverity: { readonly asyncFunction: "off" } }
     }
   ]
 }
@@ -105,7 +118,7 @@ class EffectPluginPolicy extends S.Opaque<EffectPluginPolicy, { readonly brand: 
     ignoreEffectSuggestionsInTscExitCode: S.Literal(false),
     includeSuggestionsInTsc: S.Literal(true),
     pipeableMinArgCount: S.Literal(2),
-    // The one override, read again strictly (`PluginOverrides.decodeStrict`): no key beside its own passes.
+    // The two overrides, read again strictly (`PluginOverrides.decodeStrict`): no key beside their own passes.
     overrides: PluginOverrides,
     diagnosticSeverity: S.Record(S.String, S.String)
   }).pipe($I.annotate("EffectPluginPolicy", { description: "Shared Effect plugin options required by the repository" }))
