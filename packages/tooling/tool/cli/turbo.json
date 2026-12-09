@@ -29,7 +29,7 @@
         "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
-        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
+        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
         "src/**"
       ],
       "outputs": []
@@ -42,7 +42,7 @@
       "cache": false,
       "inputs": [
         "$TURBO_ROOT$/.gitignore",
-        "$TURBO_ROOT$/{apps,packages}/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "$TURBO_ROOT$/{apps,packages,scratchpad}/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "$TURBO_ROOT$/**/package.json",
         "!$TURBO_ROOT$/**/node_modules/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
@@ -61,6 +61,7 @@
       "inputs": [
         "$TURBO_ROOT$/.gitignore",
         "$TURBO_ROOT$/{apps,packages}/**/*.atoms.{ts,tsx}",
+        "$TURBO_ROOT$/scratchpad/experiments/**/*.atoms.{ts,tsx}",
         "$TURBO_ROOT$/{apps,packages}/**/package.json",
         "!$TURBO_ROOT$/**/node_modules/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
@@ -119,7 +120,7 @@
         "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
-        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
+        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
         "src/**"
       ],
       "outputs": []
@@ -147,7 +148,7 @@
         "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
-        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
+        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
         "src/**",
         "$TURBO_ROOT$/package.json",
         "$TURBO_ROOT$/turbo.json"
@@ -167,7 +168,7 @@
         "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
-        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
+        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
         "$TURBO_ROOT$/**/ledgers/comment-paths.json",
         "src/**"
       ],
@@ -183,6 +184,7 @@
       "inputs": [
         "$TURBO_ROOT$/.gitignore",
         "$TURBO_ROOT$/{apps,packages}/**/*.tsx",
+        "$TURBO_ROOT$/scratchpad/experiments/**/*.tsx",
         "$TURBO_ROOT$/{apps,packages}/**/package.json",
         "!$TURBO_ROOT$/**/node_modules/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
@@ -262,7 +264,7 @@
         "$TURBO_ROOT$/**/package.json",
         "!$TURBO_ROOT$/**/{node_modules,dist,.wrangler,.turbo,.scratch,.alchemy,.mutants}/**",
         "!$TURBO_ROOT$/**/test/{Encoded.types.test.ts,doc-examples/**}",
-        "!$TURBO_ROOT$/{.agents,.codex,.claude,scratchpad,vendor}/**",
+        "!$TURBO_ROOT$/{.agents,.codex,.claude,vendor}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**"
       ],
       "outputs": []
@@ -281,7 +283,7 @@
         "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
-        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
+        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
         "src/**"
       ],
       "outputs": []
@@ -293,6 +295,7 @@
       // Its baseline is compared with main's, and main is no file turbo can hash: never replayed from the cache.
       "cache": false,
       "inputs": [
+        "$TURBO_ROOT$/scratchpad/**/*.{ts,tsx}",
         "$TURBO_ROOT$/apps/*/src/**/*.{ts,tsx}",
         "$TURBO_ROOT$/apps/*/test/**/*.{ts,tsx}",
         "$TURBO_ROOT$/packages/**/src/**/*.{ts,tsx}",
@@ -312,7 +315,7 @@
     // installed: the lockfile, and the manifest of every installed package in the root's node_modules, nested ones
     // included, so an install that has fallen behind the lockfile is not answered from one that had not. Turbo applies
     // every `!` to every line above it, so node_modules is not excluded whole: only its code files and tsconfigs are.
-    // Left out by name: what git ignores and the law does not read (`.agents`, the scratchpad, and `.claude`, which
+    // Left out by name: what git ignores and the law does not read (`.agents` and `.claude`, which
     // in the main checkout holds every other checkout of this repository).
     "deprecated:check": {
       "passThroughEnv": ["RAYON_NUM_THREADS"],
@@ -329,7 +332,7 @@
         "!$TURBO_ROOT$/node_modules/**/tsconfig*.json",
         "!$TURBO_ROOT$/apps/**/{node_modules,dist,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{node_modules,dist,.turbo}/**",
-        "!$TURBO_ROOT$/{.claude,.codex,.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
+        "!$TURBO_ROOT$/{.claude,.codex,.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/node_modules/*/package.json",
         "$TURBO_ROOT$/node_modules/@*/*/package.json",
@@ -350,7 +353,7 @@
         "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
-        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
+        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
         "src/**"
       ],
       "outputs": []
@@ -367,7 +370,7 @@
         "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
-        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
+        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
         "src/**"
       ],
       "outputs": []
@@ -404,7 +407,7 @@
         "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
-        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
+        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
         "src/**"
       ],
       "outputs": []
@@ -421,7 +424,7 @@
         "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
-        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
+        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
         "src/**"
       ],
       "outputs": []
@@ -433,7 +436,7 @@
       "cache": false,
       "inputs": [
         "$TURBO_ROOT$/.gitignore",
-        "$TURBO_ROOT$/{apps,packages}/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "$TURBO_ROOT$/{apps,packages,scratchpad}/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "$TURBO_ROOT$/**/package.json",
         "!$TURBO_ROOT$/**/node_modules/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
@@ -477,13 +480,11 @@
         "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
-        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
+        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
         "src/**"
       ],
       "outputs": []
     },
-    // Every file but the scratchpad's: the formatter leaves it alone (.oxfmtrc.json), and an experiment that is not
-    // formatted, or does not parse, fails nothing here.
     "format:check": {
       "inputs": [
         "$TURBO_ROOT$/**",
@@ -496,7 +497,6 @@
         "!$TURBO_ROOT$/**/*.{log,local,pyc}",
         "!$TURBO_ROOT$/**/{.dev.vars,.dev.pid,.env,.DS_Store,worker-configuration.d.ts}",
         "!$TURBO_ROOT$/**/test/Encoded.types.test.ts",
-        "!$TURBO_ROOT$/scratchpad/**",
         "$TURBO_ROOT$/package.json",
         "$TURBO_ROOT$/turbo.json"
       ],
@@ -514,7 +514,7 @@
         "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
-        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
+        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
         "src/**"
       ],
       "outputs": []
@@ -533,6 +533,7 @@
     // in its comments, and the standing documents. A package's exports decide which name a test writes (IM-4).
     "imports:check": {
       "inputs": [
+        "$TURBO_ROOT$/scratchpad/**/*.{ts,tsx,mts,mjs}",
         "$TURBO_ROOT$/apps/**/*.{ts,tsx,mts,mjs}",
         "$TURBO_ROOT$/packages/**/*.{ts,tsx,mts,mjs}",
         "$TURBO_ROOT$/apps/**/package.json",
@@ -584,7 +585,7 @@
         "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
-        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
+        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
         "src/**"
       ],
       "outputs": []
@@ -594,7 +595,7 @@
       "inputs": [
         "$TURBO_ROOT$/.gitignore",
         "$TURBO_ROOT$/bun.lock",
-        "$TURBO_ROOT$/{apps,packages}/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "$TURBO_ROOT$/{apps,packages,scratchpad}/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "$TURBO_ROOT$/packages/**/vendor.json",
         "!$TURBO_ROOT$/**/node_modules/**",
         "!$TURBO_ROOT$/{apps,packages}/**/{dist,.wrangler,.turbo}/**",
@@ -635,7 +636,7 @@
         "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
-        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
+        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
         "src/**"
       ],
       "outputs": []
@@ -656,8 +657,39 @@
         "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
-        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
+        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
         "src/**"
+      ],
+      "outputs": []
+    },
+    // No spread loses what it copies (`beep laws misused-spread`), read from every file's types: a class changed in one
+    // file, in a tsconfig's reach or in an installed package changes the answer for a file that did not change. So its
+    // inputs are `deprecated:check`'s, for the same reason, with the scratchpad's manifest. Left out by name: what git
+    // ignores and the law does not read (`.agents`, and `.claude`, which in the main checkout holds every other checkout
+    // of this repository).
+    "misused-spread:check": {
+      "passThroughEnv": ["RAYON_NUM_THREADS"],
+      "dependsOn": ["@inventory/patches#patches:installed"],
+      "inputs": [
+        "$TURBO_ROOT$/.oxlintrc.misused-spread.jsonc",
+        "$TURBO_ROOT$/.gitignore",
+        "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "$TURBO_ROOT$/**/tsconfig*.json",
+        "$TURBO_ROOT$/package.json",
+        "$TURBO_ROOT$/apps/**/package.json",
+        "$TURBO_ROOT$/packages/**/package.json",
+        "$TURBO_ROOT$/scratchpad/package.json",
+        "!$TURBO_ROOT$/node_modules/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "!$TURBO_ROOT$/node_modules/**/tsconfig*.json",
+        "!$TURBO_ROOT$/apps/**/{node_modules,dist,.wrangler,.turbo}/**",
+        "!$TURBO_ROOT$/packages/**/{node_modules,dist,.turbo}/**",
+        "!$TURBO_ROOT$/scratchpad/**/{node_modules,dist,.turbo}/**",
+        "!$TURBO_ROOT$/{.claude,.codex,.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
+        "$TURBO_ROOT$/bun.lock",
+        "$TURBO_ROOT$/node_modules/*/package.json",
+        "$TURBO_ROOT$/node_modules/@*/*/package.json",
+        "$TURBO_ROOT$/turbo.json",
+        "!$TURBO_ROOT$/.claude/worktrees/**"
       ],
       "outputs": []
     },
@@ -704,7 +736,7 @@
         "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
-        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
+        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
         "src/**"
       ],
       "outputs": []
@@ -721,7 +753,7 @@
         "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
-        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
+        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
         "src/**"
       ],
       "outputs": []
@@ -741,7 +773,7 @@
         "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
-        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
+        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
         "src/**",
         "$TURBO_ROOT$/package.json",
         "$TURBO_ROOT$/turbo.json"
@@ -760,7 +792,7 @@
         "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
-        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
+        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
         "src/**"
       ],
       "outputs": []
@@ -777,7 +809,7 @@
         "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
-        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
+        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
         "src/**"
       ],
       "outputs": []
@@ -789,7 +821,7 @@
       "cache": false,
       "inputs": [
         "$TURBO_ROOT$/.gitignore",
-        "$TURBO_ROOT$/{apps,packages}/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "$TURBO_ROOT$/{apps,packages,scratchpad}/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "$TURBO_ROOT$/packages/foundation/**/vendor.json",
         "!$TURBO_ROOT$/**/node_modules/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
@@ -859,7 +891,7 @@
         "!$TURBO_ROOT$/apps/**/{node_modules,dist,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{node_modules,dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
-        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
+        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/node_modules/*/package.json",
         "$TURBO_ROOT$/node_modules/@*/*/package.json",
@@ -877,6 +909,7 @@
       "inputs": [
         "$TURBO_ROOT$/.gitignore",
         "$TURBO_ROOT$/{apps,packages}/**/*.tsx",
+        "$TURBO_ROOT$/scratchpad/experiments/**/*.tsx",
         "$TURBO_ROOT$/{apps,packages}/**/package.json",
         "!$TURBO_ROOT$/**/node_modules/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
@@ -901,7 +934,7 @@
         "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
-        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
+        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
         "$TURBO_ROOT$/**/ledgers/provenance.json",
         "src/**"
       ],
@@ -919,14 +952,13 @@
         "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
-        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
+        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
         "src/**"
       ],
       "outputs": []
     },
     // Every ref is a DOM ref or a callback that stays the same across draws (`beep laws ref-callbacks`).
-    // Its inputs are the law's own pathspec: every .tsx git would commit, the vendored kit, the skills and the
-    // scratchpad left out; and
+    // Its inputs are the law's own pathspec: every .tsx git would commit, the vendored kit and the skills left out, and
     // every package.json, whose exports name the modules of hooks.
     "refs:check": {
       "dependsOn": ["transit"],
@@ -937,7 +969,6 @@
         "!$TURBO_ROOT$/packages/foundation/ui-system/ui/src/components/**",
         "!$TURBO_ROOT$/packages/foundation/ui-system/ui/src/hooks/**",
         "!$TURBO_ROOT$/.agents/**",
-        "!$TURBO_ROOT$/scratchpad/**",
         "$TURBO_ROOT$/apps/**/package.json",
         "$TURBO_ROOT$/packages/**/package.json",
         "src/**",
@@ -964,7 +995,7 @@
         "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
-        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
+        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
         "src/**"
       ],
       "outputs": []
@@ -981,12 +1012,26 @@
         "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
-        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
+        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
         "src/**"
       ],
       "outputs": []
     },
     "schema-messages:check": { "cache": false },
+    // Symbol resolution reads workspace package exports and their schemas, including maintained test code.
+    "schema-operations:check": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/apps/**",
+        "$TURBO_ROOT$/packages/**",
+        "$TURBO_ROOT$/.agents/**/*.ts",
+        "$TURBO_ROOT$/.agents/**/*.tsx",
+        "$TURBO_ROOT$/*.ts",
+        "$TURBO_ROOT$/bun.lock",
+        "$TURBO_ROOT$/package.json"
+      ],
+      "outputs": []
+    },
     // Every exported schema exports its types under its own name (`beep laws schema-types`).
     "schema-types:check": {
       // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
@@ -999,7 +1044,7 @@
         "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
-        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
+        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
         "src/**"
       ],
       "outputs": []
@@ -1016,11 +1061,36 @@
         "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
-        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
+        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
         "src/**"
       ],
       "outputs": []
     },
+    "scratch-lint:check": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/scratchpad/**",
+        "!$TURBO_ROOT$/scratchpad/**/{.state,node_modules,dist}/**",
+        "$TURBO_ROOT$/.oxlintrc.{web,atoms}.jsonc",
+        "$TURBO_ROOT$/bun.lock"
+      ],
+      "outputs": []
+    },
+    // The compiler follows imports across workspaces and inspects the installed dependencies.
+    // The experiments' tests, run on every pull request as a package's tests are: they read every file of the
+    // scratchpad, and the root's install and profile it runs on.
+    "scratch-tests:check": {
+      "passThroughEnv": ["VITEST_MAX_WORKERS"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/scratchpad/**",
+        "!$TURBO_ROOT$/scratchpad/**/{.state,node_modules,dist}/**",
+        "$TURBO_ROOT$/tsconfig.base.json",
+        "$TURBO_ROOT$/bun.lock"
+      ],
+      "outputs": []
+    },
+    "scratch:check": { "cache": false },
     // Every package with screens is in both lists Tailwind reads class names from (`beep laws screens`).
     "screens:check": {
       "dependsOn": ["transit"],
@@ -1052,7 +1122,7 @@
         "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
-        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
+        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
         "src/**"
       ],
       "outputs": []
@@ -1062,7 +1132,7 @@
     "silenced:check": {
       "inputs": [
         "$TURBO_ROOT$/.gitignore",
-        "$TURBO_ROOT$/{apps,packages}/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "$TURBO_ROOT$/{apps,packages,scratchpad}/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "!$TURBO_ROOT$/**/node_modules/**",
         "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
@@ -1085,7 +1155,7 @@
         "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
-        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
+        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
         "$TURBO_ROOT$/package.json",
         "$TURBO_ROOT$/turbo.json"
       ],
@@ -1103,7 +1173,7 @@
         "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
-        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
+        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
         "src/**"
       ],
       "outputs": []
@@ -1120,7 +1190,7 @@
         "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
-        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
+        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
         "src/**"
       ],
       "outputs": []
@@ -1137,7 +1207,7 @@
         "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
-        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
+        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
         "src/**"
       ],
       "outputs": []
@@ -1148,6 +1218,7 @@
     // excepted: a count per file would let one hand-written tag be swapped for another.
     "tags:check": {
       "inputs": [
+        "$TURBO_ROOT$/scratchpad/**/*.{ts,tsx,mts,cts}",
         "$TURBO_ROOT$/apps/*/src/**/*.{ts,tsx}",
         "$TURBO_ROOT$/apps/*/test/**/*.{ts,tsx}",
         "$TURBO_ROOT$/packages/**/src/**/*.{ts,tsx}",
@@ -1201,7 +1272,7 @@
         "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
-        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
+        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
         "src/**"
       ],
       "outputs": []
@@ -1218,7 +1289,7 @@
         "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
-        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
+        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
         "src/**"
       ],
       "outputs": []
@@ -1229,7 +1300,7 @@
     },
     // No `throw` statement is written (`beep laws throw`), read as `try:check` reads: every code file git would
     // commit is an input, with `.gitignore`, `bun.lock` (the parser's version) and the law's own source, which names
-    // the vendored kit's folders. Left out by name: what the law does not read (`.agents`, the scratchpad, the kit's
+    // the vendored kit's folders. Left out by name: what the law does not read (`.agents`, the kit's
     // components and hooks, beep-effect's four packages and the helper's file), what is installed or built, and
     // `.claude/worktrees`.
     "throw:check": {
@@ -1241,7 +1312,7 @@
         "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
-        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
+        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
         "!$TURBO_ROOT$/packages/foundation/ui-system/ui/src/{components,hooks}/**",
         "!$TURBO_ROOT$/packages/foundation/primitive/types/**",
         "!$TURBO_ROOT$/packages/foundation/modeling/{identity,schema,utils}/**",
@@ -1256,7 +1327,7 @@
     // No `try` statement is written (`beep laws try`), in the code or in a doc comment's example, read from each file's
     // own syntax tree: every code file git would commit is an input, in a folder nobody listed too (`.claude` and
     // `.codex` among them), with `.gitignore`, `bun.lock` (the parser's version) and the law's own source. Left out
-    // by name: what the law does not read (`.agents`, the scratchpad and theme-init.js), what is installed or built,
+    // by name: what the law does not read (`.agents` and theme-init.js), what is installed or built,
     // and `.claude/worktrees`, which git ignores and which in the main checkout holds every other checkout.
     "try:check": {
       "inputs": [
@@ -1267,7 +1338,7 @@
         "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
-        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
+        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
         "!$TURBO_ROOT$/apps/inventory/public/theme-init.js",
         "src/**",
         "$TURBO_ROOT$/package.json",
@@ -1288,7 +1359,7 @@
         "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
-        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
+        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
         "$TURBO_ROOT$/package.json",
         "$TURBO_ROOT$/turbo.json"
       ],
@@ -1302,7 +1373,7 @@
       "cache": false,
       "inputs": [
         "$TURBO_ROOT$/.gitignore",
-        "$TURBO_ROOT$/{apps,packages}/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "$TURBO_ROOT$/{apps,packages,scratchpad}/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "$TURBO_ROOT$/packages/foundation/**/vendor.json",
         "!$TURBO_ROOT$/**/node_modules/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
@@ -1321,7 +1392,7 @@
       "cache": false,
       "inputs": [
         "$TURBO_ROOT$/.gitignore",
-        "$TURBO_ROOT$/{apps,packages}/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "$TURBO_ROOT$/{apps,packages,scratchpad}/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "$TURBO_ROOT$/packages/foundation/**/vendor.json",
         "!$TURBO_ROOT$/**/node_modules/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
@@ -1345,7 +1416,7 @@
         "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
-        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
+        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
         "$TURBO_ROOT$/**/ledgers/unrun-examples-check.json",
         "src/**"
       ],
@@ -1401,7 +1472,7 @@
       "cache": false,
       "inputs": [
         "$TURBO_ROOT$/.gitignore",
-        "$TURBO_ROOT$/{apps,packages}/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "$TURBO_ROOT$/{apps,packages,scratchpad}/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "$TURBO_ROOT$/packages/foundation/**/vendor.json",
         "!$TURBO_ROOT$/**/node_modules/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",

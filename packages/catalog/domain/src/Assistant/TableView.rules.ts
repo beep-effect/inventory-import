@@ -15,8 +15,8 @@ import * as Iterable from "effect/Iterable"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import { operatorsFor } from "@inventory/catalog-contract/Assistant/View.read"
 import { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
@@ -45,8 +45,6 @@ const findColumn: {
 
 const isNumber = (text: string) => O.isSome(Str.match(/^-?\d+(\.\d+)?$/)(Str.trim(text)))
 
-const isSearchText = S.is(SearchChange.fields.text)
-
 /** What a search past its length bound is refused with, whether the rules or a model asked for it. */
 const searchTooLong = `A search can be at most ${maxSearchText} characters, ${nothing}`
 
@@ -63,7 +61,7 @@ const checkedSearch: {
 } = dual(2, (value: string, searchable: boolean): Result.Result<ViewChange, string> => {
   if (!searchable) return Result.fail(noSearchBox)
   const text = Str.trim(value)
-  if (!isSearchText(text)) {
+  if (!SearchChange.isText(text)) {
     return Result.fail(searchTooLong)
   }
   return Result.succeed(SearchChange.make({ text }))
@@ -80,7 +78,7 @@ const checkedFilter: {
   }
   const needsNone = ViewOperator.is.isEmpty(change.operator) || ViewOperator.is.isNotEmpty(change.operator)
   if (needsNone) {
-    return Result.succeed({ ...change, values: [] })
+    return Result.succeed(Struct.assign(change, { values: [] }))
   }
   const head = A.head(change.values)
   if (O.isNone(head)) return Result.fail(`The filter on ${column.label} had nothing to compare with, ${nothing}`)
@@ -93,7 +91,7 @@ const checkedFilter: {
         )
       )
     )
-    return Result.map(spelled, (values) => ({ ...change, values: A.dedupe(values) }))
+    return Result.map(spelled, (values) => Struct.assign(change, { values: A.dedupe(values) }))
   }
   return checkedScalar({ column, change, value: head.value })
 })
@@ -114,7 +112,7 @@ const checkedScalar = ({
   if (ColumnType.is.Number(column.type) && !isNumber(first)) {
     return Result.fail(`${column.label} is a number, and the answer said ${quoted(first)}, ${nothing}`)
   }
-  return Result.succeed({ ...change, values: [first] })
+  return Result.succeed(Struct.assign(change, { values: [first] }))
 }
 
 const checkedColumn: {
@@ -421,7 +419,7 @@ export const readByRules = (input: {
     Iterable.map(clauses, (clause) =>
       O.match(searchWords(clause), {
         onSome: (text): Result.Result<Result.Result<ViewChange, string>, string> =>
-          Result.succeed(isSearchText(text) ? Result.succeed(SearchChange.make({ text })) : Result.fail(text)),
+          Result.succeed(SearchChange.isText(text) ? Result.succeed(SearchChange.make({ text })) : Result.fail(text)),
         onNone: () =>
           readClause(clause, input.columns).pipe(
             Result.fromOption(() => `The rules could not read ${quoted(clause)}.`),

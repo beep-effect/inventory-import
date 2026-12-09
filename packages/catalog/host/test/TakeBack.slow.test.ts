@@ -6,6 +6,7 @@ import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as SqlClient from "effect/sql/SqlClient"
 import type * as SqlError from "effect/sql/SqlError"
@@ -78,14 +79,17 @@ layer(stores)("D1 take-back", (it) => {
       const before = yield* store.items(editor.organizationId)
       const old = A.head(before)
       assertTrue(O.isSome(old), "the original item must exist")
-      const first = ItemFields.make({
-        ...original,
-        name: "First replacement",
-        quantityOnHand: 8,
-        description: O.none(),
-        stocking: discontinued(DateTime.makeUnsafe("2025-02-26"))
-      })
-      const second = ItemFields.make({ ...first, name: "Second replacement", quantityOnHand: 16, lotTracked: true })
+      const first = ItemFields.make(
+        Struct.assign(original, {
+          name: "First replacement",
+          quantityOnHand: 8,
+          description: O.none(),
+          stocking: discontinued(DateTime.makeUnsafe("2025-02-26"))
+        })
+      )
+      const second = ItemFields.make(
+        Struct.assign(first, { name: "Second replacement", quantityOnHand: 16, lotTracked: true })
+      )
       const firstConfirm = yield* confirm({
         draft: replacement,
         itemIds: [],
@@ -222,7 +226,7 @@ layer(stores)("D1 take-back", (it) => {
         const result = yield* items.edit(
           found.value.id,
           editor,
-          ItemEdit.make({ ...found.value, name: "Edited shelf" })
+          ItemEdit.make(Struct.assign(found.value, { name: "Edited shelf" }))
         )
         assertTrue(EditOutcome.guards.Edited(result), "the edit must change the imported item")
       })

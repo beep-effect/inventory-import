@@ -18,10 +18,11 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import type { RepoError } from "../../Cli.errors.ts"
 import { Manifest } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
-import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { kitVendored } from "./internal/uiPackages.ts"
@@ -46,7 +47,23 @@ export const ExportsFinding = S.TaggedUnion({
   Unlisted: {
     file: S.String.pipe(S.annotateKey({ description: "A component or hook with no export entry, from the package" }))
   }
-}).pipe($I.annotate("ExportsFinding", { description: "Exact exports, or a refusal and each problem with them" }))
+}).pipe(
+  $I.annotate("ExportsFinding", { description: "Exact exports, or a refusal and each problem with them" }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints.
+     *
+     * @category rendering
+     */
+    exportsSentence: schema.match({
+      Exact: ({ name, entries }) => out(`check-exports OK  ${name}: ${entries} exact entries`),
+      Refused: ({ name }) => err(`check-exports FAIL  ${name}`),
+      Wildcard: ({ key }) => err(`  ${key}: a wildcard export`),
+      NamesNoFile: ({ key }) => err(`  ${key}: names no file`),
+      Unlisted: ({ file }) => err(`  ${file}: no export entry`)
+    })
+  }))
+)
 
 export type ExportsFinding = typeof ExportsFinding.Type
 
@@ -169,19 +186,6 @@ export declare namespace ExportsFinding {
    */
   export type Encoded = Exact.Encoded | Refused.Encoded | Wildcard.Encoded | NamesNoFile.Encoded | Unlisted.Encoded
 }
-
-/**
- * The line each finding prints.
- *
- * @category formatting
- */
-export const exportsSentence: (finding: ExportsFinding) => Line = ExportsFinding.match({
-  Exact: ({ name, entries }) => out(`check-exports OK  ${name}: ${entries} exact entries`),
-  Refused: ({ name }) => err(`check-exports FAIL  ${name}`),
-  Wildcard: ({ key }) => err(`  ${key}: a wildcard export`),
-  NamesNoFile: ({ key }) => err(`  ${key}: names no file`),
-  Unlisted: ({ file }) => err(`  ${file}: no export entry`)
-})
 
 /** Whether a package-relative export target belongs to a vendored folder. */
 const intoVendored = (target: string): boolean =>

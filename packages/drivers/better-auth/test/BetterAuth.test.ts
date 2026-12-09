@@ -26,8 +26,7 @@ import {
 } from "@beep/better-auth/BetterAuthSession"
 
 describe("driver options", () => {
-  const decode = S.decodeEffect(AuthDriverOptions)
-  const encode = S.encodeEffect(AuthDriverOptions)
+  const decode = AuthDriverOptions.decodeEffect
 
   it.effect.each([
     [{}, "/api/auth"],
@@ -42,7 +41,7 @@ describe("driver options", () => {
     "decodes %j to prefix %j and encodes it",
     Effect.fnUntraced(function* ([input, basePath]): Effect.fn.Return<void, S.SchemaError> {
       const options = yield* decode(input)
-      const encoded = yield* encode(options)
+      const encoded = yield* AuthDriverOptions.encodeEffect(options)
       expect(options).toEqual({ basePath, skipTrailingSlashes: false })
       expect(encoded).toEqual({ basePath })
     })
@@ -52,7 +51,7 @@ describe("driver options", () => {
     "defaults at construction and refuses a non-string base path",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthDriverOptions> {
       expect(AuthDriverOptions.make({})).toEqual({ basePath: "/api/auth", skipTrailingSlashes: false })
-      const refused = yield* Effect.flip(S.decodeUnknownEffect(AuthDriverOptions)({ basePath: 42 }))
+      const refused = yield* Effect.flip(AuthDriverOptions.decodeUnknownEffect({ basePath: 42 }))
       expect(refused.message).toContain('["basePath"]')
     })
   )
@@ -71,7 +70,7 @@ describe("driver options", () => {
     Effect.fnUntraced(function* ([input, skipTrailingSlashes]): Effect.fn.Return<void, S.SchemaError> {
       const options = yield* decode(input)
       expect(options.skipTrailingSlashes).toBe(skipTrailingSlashes)
-      const encoded = yield* encode(options)
+      const encoded = yield* AuthDriverOptions.encodeEffect(options)
       const decoded = yield* decode(encoded)
       expect(decoded).toEqual(options)
     })
@@ -79,14 +78,14 @@ describe("driver options", () => {
 })
 
 describe("the session answer", () => {
-  const decode = S.decodeUnknownEffect(AuthSessionAnswer)
+  const decode = AuthSessionAnswer.decodeUnknownEffect
   const session = AuthSession.make({
     userId: AuthUserId.make("u1"),
-    email: Result.getOrThrow(S.decodeResult(AuthEmail)("dana@example-works.test")),
+    email: Result.getOrThrow(AuthEmail.decodeResult("dana@example-works.test")),
     activeOrganizationId: O.none(),
     expiresAt: DateTime.makeUnsafe("2026-12-04T09:30:00.000Z")
   })
-  const wire = S.encodeEffect(AuthSessionAnswer)(O.some(session)).pipe(
+  const wire = AuthSessionAnswer.encodeEffect(O.some(session)).pipe(
     Effect.map((encoded) => {
       const present = O.fromNullishOr(encoded)
       assertTrue(O.isSome(present), "A signed-in session encodes to an answer")
@@ -133,7 +132,7 @@ describe("the session answer", () => {
       const decoded = yield* decode({ ...baseline, user: { email: emailAtLimit } })
       assertSome(
         decoded,
-        AuthSession.make({ ...session, email: Result.getOrThrow(S.decodeResult(AuthEmail)(emailAtLimit)) })
+        AuthSession.make(Struct.assign(session, { email: Result.getOrThrow(AuthEmail.decodeResult(emailAtLimit)) }))
       )
     })
   )
@@ -155,7 +154,7 @@ describe("the session answer", () => {
       const userId = Str.repeat(64)("x")
       const baseline = yield* wire
       const decoded = yield* decode({ ...baseline, session: { ...baseline.session, userId } })
-      assertSome(decoded, AuthSession.make({ ...session, userId: AuthUserId.make(userId) }))
+      assertSome(decoded, AuthSession.make(Struct.assign(session, { userId: AuthUserId.make(userId) })))
     })
   )
   it.effect(
@@ -174,7 +173,9 @@ describe("the session answer", () => {
       const chosen = yield* decode({ ...baseline, session: { ...baseline.session, activeOrganizationId } })
       assertSome(
         chosen,
-        AuthSession.make({ ...session, activeOrganizationId: AuthOrganizationId.makeOption(activeOrganizationId) })
+        AuthSession.make(
+          Struct.assign(session, { activeOrganizationId: AuthOrganizationId.makeOption(activeOrganizationId) })
+        )
       )
     })
   )
@@ -187,10 +188,11 @@ describe("the session answer", () => {
       const signedIn = yield* authSessionOf({ ...baseline, session: { ...baseline.session, activeOrganizationId } })
       assertSome(
         signedIn,
-        AuthSession.make({
-          ...session,
-          activeOrganizationId: AuthOrganizationId.makeOption(activeOrganizationId)
-        })
+        AuthSession.make(
+          Struct.assign(session, {
+            activeOrganizationId: AuthOrganizationId.makeOption(activeOrganizationId)
+          })
+        )
       )
       const nobody = yield* authSessionOf(null)
       assertNone(nobody)

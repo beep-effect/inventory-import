@@ -18,6 +18,7 @@ import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import * as Struct from "effect/Struct"
 import * as TestClock from "effect/testing/TestClock"
 
 import * as InMemory from "@alchemy.run/domain/InMemory"
@@ -75,7 +76,7 @@ const commandId = ConfirmId.make("00000000-0000-4000-8000-000000000017")
 const earlierImport = ImportId.make("00000000-0000-4000-8000-000000000019")
 const boltId = ItemId.make("00000000-0000-4000-8000-000000000003")
 const ana = Actor.make({ organizationId: "org_prairie", memberId: "ana", name: "Ana", role: "editor", agent: O.none() })
-const isGroupRows = (input: DraftRowsInput) => S.is(GroupDecided.Event)(input.event)
+const isGroupRows = (input: DraftRowsInput) => GroupDecided.Event.is(input.event)
 
 type Hosted = {
   readonly drafts: DraftStoreShape
@@ -130,15 +131,16 @@ const hosted = Effect.fnUntraced(function* (holdGroup: boolean): Effect.fn.Retur
   ).pipe(Layer.provide(DraftRowsLive))
   const handlers = holdGroup ? Layer.merge(CatalogHandlers, projection) : CatalogHandlers
   const state = Context.get(store, DraftRowsMemory).ref
-  yield* Ref.update(state, (state) => ({
-    ...state,
-    compared: HashMap.set(state.compared, importId, {
-      table: confirmTable,
-      storedItems: A.map(confirmStock, fieldsOf),
-      createdIds: [],
-      suggestions: []
+  yield* Ref.update(state, (state) =>
+    Struct.assign(state, {
+      compared: HashMap.set(state.compared, importId, {
+        table: confirmTable,
+        storedItems: A.map(confirmStock, fieldsOf),
+        createdIds: [],
+        suggestions: []
+      })
     })
-  }))
+  )
   const model = yield* Layer.build(
     Catalog.layer(handlers).pipe(
       Layer.provide(memory.layer),
@@ -162,7 +164,7 @@ const hosted = Effect.fnUntraced(function* (holdGroup: boolean): Effect.fn.Retur
     return yield* Ref.get(Context.get(rows, ItemRowsMemory).ref)
   })
   const imports = Context.get(model, Import)
-  const columns = yield* S.encodeEffect(ColumnsText)(fieldColumnsOf(unstocked.mapping))
+  const columns = yield* ColumnsText.encodeEffect(fieldColumnsOf(unstocked.mapping))
   yield* server.StageImport({ importId, fileName: confirmTable.fileName, rows: 4, columns }).pipe(Effect.orDie)
   yield* memory.control.drain
   yield* member
@@ -286,7 +288,7 @@ describe("preparing a confirm press on the memory host", () => {
       const history = yield* host.member.ImportStatus.list(importId)
       expect(
         A.map(
-          A.filter(history.entries, (entry) => S.is(ImportConfirmed.Event)(entry.event)),
+          A.filter(history.entries, (entry) => ImportConfirmed.Event.is(entry.event)),
           (entry) => entry.event
         )
       ).toEqual([ImportConfirmed.Event.make(confirmed)])
@@ -384,7 +386,7 @@ describe("preparing a confirm press on the memory host", () => {
       const host = yield* hosted(false)
       const read: DraftStoreShape["read"] = (id) =>
         Effect.map(host.drafts.read(id), (written) =>
-          DraftRead.make({ ...written, place: DraftPlace.make({ change: 0, standing: "Open" }) })
+          DraftRead.make(Struct.assign(written, { place: DraftPlace.make({ change: 0, standing: "Open" }) }))
         )
       const comparisons = yield* Ref.make(0)
       const readStoredItems = comparisons.pipe(Ref.update(Num.increment), Effect.as(confirmStock))
@@ -462,7 +464,7 @@ describe("preparing a confirm press on the memory host", () => {
         const number = yield* Ref.getAndUpdate(reads, Num.increment)
         const written = yield* host.drafts.read(importId)
         return number === 0
-          ? DraftRead.make({ ...written, place: DraftPlace.make({ change: 0, standing: "Open" }) })
+          ? DraftRead.make(Struct.assign(written, { place: DraftPlace.make({ change: 0, standing: "Open" }) }))
           : written
       })
       const input = { ...press(host), seen: 0, readLastChange: Effect.succeed(0) }
@@ -501,7 +503,7 @@ describe("preparing a confirm press on the memory host", () => {
         host.plans.get({ organizationId: "org_prairie", commandId }),
         Effect.fromOption
       )
-      const changed = StagedConfirmPlan.make({ ...staged, planAt: 2, digest: "different" })
+      const changed = StagedConfirmPlan.make(Struct.assign(staged, { planAt: 2, digest: "different" }))
       const answer = yield* host.plans.stage({ organizationId: "org_prairie", plan: changed })
       const saved = yield* host.plans.get({ organizationId: "org_prairie", commandId })
       expect(answer).toEqual(staged)

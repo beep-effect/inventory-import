@@ -1,3 +1,9 @@
+/**
+ * Behavior of aggregations: the metric-name convention, the regrouped view of a result row, and constructors.
+ *
+ * @packageDocumentation
+ */
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual, flow } from "effect/Function"
@@ -9,13 +15,7 @@ import * as S from "effect/Schema"
 import * as SchemaIssue from "effect/SchemaIssue"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
-
-/**
- * Behavior of aggregations: the metric-name convention, the regrouped view of a result row, and constructors.
- *
- * @packageDocumentation
- * @since 0.0.0
- */
+import * as Struct from "effect/Struct"
 
 import { $I } from "../../internal/identity.ts"
 import type { PropertyApiName } from "../Identifier/Identifier.model.ts"
@@ -52,7 +52,7 @@ const isPropertyMetricKind = S.is(PropertyMetricKind)
 
 // The metric tags contain no dot, so the LAST dot of a conventional name always separates the property
 // from the metric, however many dots the property's own name contains.
-const splitAtLastDot = (name: string): O.Option<typeof PropertyMetricKey.Encoded> =>
+const splitAtLastDot = (name: string): O.Option<PropertyMetricKey.Encoded> =>
   O.flatMap(Str.lastIndexOf(nameSeparator)(name), (dot) => {
     const metric = Str.slice(dot + 1)(name)
     return isPropertyMetricKind(metric)
@@ -60,12 +60,18 @@ const splitAtLastDot = (name: string): O.Option<typeof PropertyMetricKey.Encoded
       : O.none()
   })
 
-const parseMetricName = (name: string): Effect.Effect<typeof MetricKey.Encoded, SchemaIssue.Issue> =>
+const parseMetricName = (name: string): Effect.Effect<MetricKey.Encoded, SchemaIssue.Issue> =>
   name === countName
     ? Effect.succeed({ type: "Count" })
-    : splitAtLastDot(name).pipe(Effect.fromOption, Effect.mapError(() => new SchemaIssue.InvalidValue({ message: 'Expected "Count" or a "<property>.<metric>" metric name' }, name)))
+    : splitAtLastDot(name).pipe(
+        Effect.fromOption,
+        Effect.mapError(
+          () =>
+            new SchemaIssue.InvalidValue({ message: 'Expected "Count" or a "<property>.<metric>" metric name' }, name)
+        )
+      )
 
-const formatMetricKey = Match.type<typeof MetricKey.Encoded>().pipe(
+const formatMetricKey = Match.type<MetricKey.Encoded>().pipe(
   Match.discriminatorsExhaustive("type")({
     Count: () => countName,
     Property: ({ property, metric }) => `${property}${nameSeparator}${metric}`
@@ -129,7 +135,7 @@ export declare namespace MetricKeyFromName {
    * @category type-level
    * @since 0.0.0
    */
-  export type Encoded = typeof MetricKeyFromName.Encoded
+  export type Encoded = string
 }
 
 const conventionalName = (key: MetricKey): MetricName => MetricName.make(formatMetricKey(key))
@@ -184,25 +190,30 @@ export const metricKeyOf: (aggregation: Aggregation) => O.Option<MetricKey> = Ag
 
 const decodeMetricKey = S.decodeOption(MetricKeyFromName)
 
-const metricsOf = (lookup: MetricLookup, property: PropertyApiName): PropertyMetricValues =>
-  O.getOrElse(R.get(lookup.properties, property), () => PropertyMetricValues.make({}))
-
-const placeMetric = (lookup: MetricLookup, name: MetricName, value: S.Json): MetricLookup =>
+const placeMetric: {
+  (name: MetricName, value: S.Json): (lookup: MetricLookup) => MetricLookup
+  (lookup: MetricLookup, name: MetricName, value: S.Json): MetricLookup
+} = dual(3, (lookup: MetricLookup, name: MetricName, value: S.Json): MetricLookup =>
   O.match(decodeMetricKey(name), {
-    onNone: () => MetricLookup.make({ ...lookup, aliased: R.set(lookup.aliased, name, value) }),
+    onNone: () => MetricLookup.make(Struct.assign(lookup, { aliased: R.set(lookup.aliased, name, value) })),
     onSome: MetricKey.match({
-      Count: () => MetricLookup.make({ ...lookup, count: O.some(value) }),
+      Count: () => MetricLookup.make(Struct.assign(lookup, { count: O.some(value) })),
       Property: ({ property, metric }) =>
-        MetricLookup.make({
-          ...lookup,
-          properties: R.set(
-            lookup.properties,
-            property,
-            PropertyMetricValues.make({ ...metricsOf(lookup, property), [metric]: O.some(value) })
-          )
-        })
+        MetricLookup.make(
+          Struct.assign(lookup, {
+            properties: R.set(
+              lookup.properties,
+              property,
+              O.match(R.get(lookup.properties, property), {
+                onNone: () => PropertyMetricValues.make({ [metric]: O.some(value) }),
+                onSome: (found) => PropertyMetricValues.make(Struct.assign(found, { [metric]: O.some(value) }))
+              })
+            )
+          })
+        )
     })
   })
+)
 
 /**
  * Regroups one result row's flat list of named metric values into a lookup by property and metric.
@@ -321,10 +332,10 @@ const toSelector = (property: PropertySelector | PropertyApiName): PropertySelec
 
 // Every constructor names its metric by the convention when the convention has a spelling for it, which is
 // what makes the response's flat list regroup into a lookup without the caller keeping a side table.
-const conventionallyNamed = <Metric extends Aggregation>(aggregation: Metric): Metric => ({
-  ...aggregation,
-  name: O.map(metricKeyOf(aggregation), conventionalName)
-})
+const conventionallyNamed = <Metric extends Aggregation>(aggregation: Metric): Metric =>
+  Object.assign({}, aggregation, {
+    name: O.map(metricKeyOf(aggregation), conventionalName)
+  })
 
 /**
  * Counts the objects in each group, named `count`.
@@ -473,10 +484,11 @@ export const median = (property: PropertySelector | PropertyApiName): Percentile
 export const named: {
   (name: MetricName): <Metric extends Aggregation>(aggregation: Metric) => Metric
   <Metric extends Aggregation>(aggregation: Metric, name: MetricName): Metric
-} = dual(2, <Metric extends Aggregation>(aggregation: Metric, name: MetricName): Metric => ({
-  ...aggregation,
-  name: O.some(name)
-}))
+} = dual(2, <Metric extends Aggregation>(aggregation: Metric, name: MetricName): Metric =>
+  Object.assign({}, aggregation, {
+    name: O.some(name)
+  })
+)
 
 /**
  * Makes a metric sort the result groups, smallest first or largest first.
@@ -493,10 +505,11 @@ export const named: {
 export const ordered: {
   (direction: OrderDirection): <Metric extends Aggregation>(aggregation: Metric) => Metric
   <Metric extends Aggregation>(aggregation: Metric, direction: OrderDirection): Metric
-} = dual(2, <Metric extends Aggregation>(aggregation: Metric, direction: OrderDirection): Metric => ({
-  ...aggregation,
-  direction: O.some(direction)
-}))
+} = dual(2, <Metric extends Aggregation>(aggregation: Metric, direction: OrderDirection): Metric =>
+  Object.assign({}, aggregation, {
+    direction: O.some(direction)
+  })
+)
 
 /**
  * Groups objects by the exact value of a property.

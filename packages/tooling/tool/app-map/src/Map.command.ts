@@ -9,7 +9,7 @@ import * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
-import * as S from "effect/Schema"
+import type * as S from "effect/Schema"
 import * as Stdio from "effect/Stdio"
 import * as Stream from "effect/Stream"
 import * as Command from "effect/cli/Command"
@@ -51,9 +51,7 @@ const scrubCommand = Command.make(
   > {
     const fs = yield* FileSystem.FileSystem
     const file = yield* fs.readFileString(target)
-    const policy = yield* S.decodeEffect(S.fromJsonString(Target))(file).pipe(
-      Effect.mapError(() => "Invalid target file")
-    )
+    const policy = yield* Target.FromJson.decodeEffect(file).pipe(Effect.mapError(() => "Invalid target file"))
     const stdio = yield* Stdio.Stdio
     const text = yield* stdio.stdin.pipe(Stream.decodeText(), Stream.mkString)
     const paths = yield* Path.Path
@@ -64,7 +62,7 @@ const scrubCommand = Command.make(
           manifestPath: manifest.value,
           inventory: text
         })
-      : yield* S.decodeEffect(S.fromJsonString(CaptureInput))(text).pipe(Effect.mapError(() => "Invalid capture input"))
+      : yield* CaptureInput.FromJson.decodeEffect(text).pipe(Effect.mapError(() => "Invalid capture input"))
     const bundle = yield* scrub(input)
     yield* Console.log(bundle)
   })

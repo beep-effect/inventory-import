@@ -19,7 +19,7 @@ import { vi } from "vitest"
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
-import { promiseSentence, promises, promisesProfile } from "../src/commands/Laws/Promises.check.ts"
+import { PromiseFinding, promises, promisesProfile } from "../src/commands/Laws/Promises.check.ts"
 import type { PromiseAt } from "../src/commands/Laws/internal/promiseCode.ts"
 import { promiseReadIs, readPromises } from "../src/commands/Laws/internal/promiseCode.ts"
 import { promisesProfileSource } from "./support/rootSources.ts"
@@ -61,7 +61,7 @@ const readRepository = Effect.fn("readRepository")(function* (): Effect.fn.Retur
   yield* repo.run("ln", ["-s", real(repo, "node_modules"), here("node_modules")])
   yield* repo.run("git", ["init", "-q"])
   const found = yield* promises()
-  return printed(render(promiseSentence)(found))
+  return printed(render(PromiseFinding.promiseSentence)(found))
 })
 
 const checkedRepository = readRepository()

@@ -14,7 +14,7 @@ import { $I } from "../internal/identity.ts"
 import { DefinedRoleName, PluginPermissions } from "./values/PluginPermissions.value.ts"
 
 /**
- * The name of a new team.
+ * The name of a new team
  *
  * @category models
  */
@@ -36,7 +36,7 @@ export declare namespace CreateTeam {
 }
 
 /**
- * The new name of a team.
+ * The new name of a team
  *
  * @category models
  */
@@ -58,7 +58,11 @@ export declare namespace RenameTeam {
 }
 
 /**
- * The member to add to a team. They must already belong to this organization.
+ * The member to add to a team
+ *
+ * **Details**
+ *
+ * They must already belong to this organization.
  *
  * @category models
  */
@@ -80,7 +84,11 @@ export declare namespace AddTeamMember {
 }
 
 /**
- * A role an admin defines. Its permissions must be within the base role's plugin permissions.
+ * A role an admin defines under admin, editor or viewer
+ *
+ * **Details**
+ *
+ * Its permissions must be within the base role's plugin permissions.
  *
  * @category models
  */
@@ -106,7 +114,7 @@ export declare namespace DefineRole {
 }
 
 /**
- * Grant a defined role to a member whose stored role is that role's base.
+ * Grant a defined role. The member's stored role stays the base, and another organization is left as it is.
  *
  * @category models
  */

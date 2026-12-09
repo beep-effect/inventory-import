@@ -13,10 +13,11 @@ import * as Num from "effect/Number"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import type { RepoError } from "../../Cli.errors.ts"
 import { StrictCeiling } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
-import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
 
@@ -49,7 +50,22 @@ export const CeilingsFinding = S.TaggedUnion({
     sum: S.Int.pipe(S.annotateKey({ description: "The ceilings added up" })),
     cap: S.Int.pipe(S.annotateKey({ description: "The number the sum passed" }))
   }
-}).pipe($I.annotate("CeilingsFinding", { description: "A package's ceiling, the sum, or the sum above the cap" }))
+}).pipe(
+  $I.annotate("CeilingsFinding", { description: "A package's ceiling, the sum, or the sum above the cap" }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints.
+     *
+     * @category rendering
+     */
+    ceilingsSentence: schema.match({
+      Ceiling: ({ where, ceiling }) => out(`  ${where}: ${ceiling}`),
+      Sum: ({ sum, cap: limit }) => out(`ceilings:check  sum ${sum}, cap ${limit}`),
+      AboveCap: ({ sum, cap: limit }) =>
+        err(`ceilings:check FAIL  the stage C ceilings add up to ${sum}, above ${limit}`)
+    })
+  }))
+)
 
 export type CeilingsFinding = typeof CeilingsFinding.Type
 export declare namespace CeilingsFinding {
@@ -129,17 +145,6 @@ export declare namespace CeilingsFinding {
    */
   export type Encoded = Ceiling.Encoded | Sum.Encoded | AboveCap.Encoded
 }
-
-/**
- * The line each finding prints.
- *
- * @category formatting
- */
-export const ceilingsSentence: (finding: CeilingsFinding) => Line = CeilingsFinding.match({
-  Ceiling: ({ where, ceiling }) => out(`  ${where}: ${ceiling}`),
-  Sum: ({ sum, cap: limit }) => out(`ceilings:check  sum ${sum}, cap ${limit}`),
-  AboveCap: ({ sum, cap: limit }) => err(`ceilings:check FAIL  the stage C ceilings add up to ${sum}, above ${limit}`)
-})
 
 /**
  * Reads every `strict-ceiling.json` under `apps` and `packages` (at most four folders deep) and reports each, their

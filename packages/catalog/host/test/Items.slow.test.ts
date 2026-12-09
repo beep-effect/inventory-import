@@ -6,8 +6,8 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import type * as SecureRandom from "effect/crypto/SecureRandom"
 import * as SqlClient from "effect/sql/SqlClient"
 import type * as SqlError from "effect/sql/SqlError"
@@ -54,37 +54,40 @@ const item = ItemFields.make({
 
 const catalog = [
   item,
-  ItemFields.make({
-    ...item,
-    sku: "ABC-0002",
-    name: "Steel Bracket",
-    description: O.some("Fits 50 offcuts"),
-    unitCost: BigDecimal.fromStringUnsafe("5"),
-    quantityOnHand: 4
-  }),
-  ItemFields.make({
-    ...item,
-    sku: "ABC-0003",
-    name: "anchor",
-    description: O.none(),
-    category: "Supplies",
-    unitCost: BigDecimal.fromStringUnsafe("10"),
-    quantityOnHand: 9,
-    reorderPoint: O.none(),
-    stocking: inactive
-  }),
-  ItemFields.make({
-    ...item,
-    sku: "ABC-0004",
-    name: "Steel Frame",
-    description: O.some("Oversize"),
-    category: "Supplies",
-    uom: "BX",
-    unitCost: BigDecimal.fromStringUnsafe("12"),
-    quantityOnHand: 17,
-    reorderPoint: O.some(8),
-    lotTracked: true
-  })
+  ItemFields.make(
+    Struct.assign(item, {
+      sku: "ABC-0002",
+      name: "Steel Bracket",
+      description: O.some("Fits 50 offcuts"),
+      unitCost: BigDecimal.fromStringUnsafe("5"),
+      quantityOnHand: 4
+    })
+  ),
+  ItemFields.make(
+    Struct.assign(item, {
+      sku: "ABC-0003",
+      name: "anchor",
+      description: O.none(),
+      category: "Supplies",
+      unitCost: BigDecimal.fromStringUnsafe("10"),
+      quantityOnHand: 9,
+      reorderPoint: O.none(),
+      stocking: inactive
+    } as const)
+  ),
+  ItemFields.make(
+    Struct.assign(item, {
+      sku: "ABC-0004",
+      name: "Steel Frame",
+      description: O.some("Oversize"),
+      category: "Supplies",
+      uom: "BX",
+      unitCost: BigDecimal.fromStringUnsafe("12"),
+      quantityOnHand: 17,
+      reorderPoint: O.some(8),
+      lotTracked: true
+    } as const)
+  )
 ]
 
 const fixture = Layer.effectDiscard(
@@ -440,17 +443,17 @@ layer(fixture)("the D1 Items endpoints", (it) => {
       assertTrue(O.isSome(target), "the edit target must exist")
       const original = target.value
       const params = { id: original.id }
-      const payload = ItemEdit.make({ ...original, name: "Steel Bracket, checked" })
+      const payload = ItemEdit.make(Struct.assign(original, { name: "Steel Bracket, checked" }))
       const edited = yield* items.edit({ params, payload })
       const retry = yield* items.edit({ params, payload })
       const stale = yield* items
-        .edit({ params, payload: ItemEdit.make({ ...payload, name: "Stale edit" }) })
+        .edit({ params, payload: ItemEdit.make(Struct.assign(payload, { name: "Stale edit" })) })
         .pipe(Effect.result)
       expect(edited.revision).toBe(original.revision + 1)
       expect(edited.name).toBe(payload.name)
       expect(retry).toEqual(edited)
       assertTrue(Result.isFailure(stale), "the conflicting revision must be refused")
-      assertTrue(S.is(ItemChanged)(stale.failure), "the conflicting revision must return ItemChanged")
+      assertTrue(ItemChanged.is(stale.failure), "the conflicting revision must return ItemChanged")
       expect(stale.failure.item).toEqual(edited)
       const final = yield* items.list()
       const stored = A.findFirst(final, (item) => item.id === original.id)
@@ -473,7 +476,7 @@ layer(fixture)("the D1 Items endpoints", (it) => {
       const sql = yield* SqlClient.SqlClient
       const draft = yield* startDraft
       const id = ItemId.make("00000000-0000-4000-8000-000000000005")
-      const fields = ItemFields.make({ ...item, sku: "ABC-0005" })
+      const fields = ItemFields.make(Struct.assign(item, { sku: "ABC-0005" }))
       const batch = yield* confirm({
         draft,
         itemIds: [id],
@@ -491,7 +494,7 @@ layer(fixture)("the D1 Items endpoints", (it) => {
       const listed = yield* items.list()
       const target = A.findFirst(listed, (item) => item.id === id)
       assertTrue(O.isSome(target), "the edit target must exist before take-back")
-      const payload = ItemEdit.make({ ...target.value, name: "Edit from an open tab" })
+      const payload = ItemEdit.make(Struct.assign(target.value, { name: "Edit from an open tab" }))
       const line = yield* audit("Took back an import")
       const taken = yield* imports.takeBack(
         TakeBackWrite.make({
@@ -505,7 +508,7 @@ layer(fixture)("the D1 Items endpoints", (it) => {
       expect(taken).toEqual(TookBack.cases.TookBack.make({}))
       const refused = yield* items.edit({ params: { id }, payload }).pipe(Effect.result)
       assertTrue(Result.isFailure(refused), "editing a removed item must fail")
-      assertTrue(S.is(ItemNotFound)(refused.failure), "the removed item must return ItemNotFound")
+      assertTrue(ItemNotFound.is(refused.failure), "the removed item must return ItemNotFound")
       const after = yield* items.list()
       assertNone(A.findFirst(after, (item) => item.id === id))
       const edits =

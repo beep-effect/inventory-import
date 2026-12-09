@@ -19,7 +19,6 @@ import * as TestSchema from "effect/testing/TestSchema"
 import { Instant } from "@inventory/kernel/Text"
 
 const runs = { arbitrary: { runs: 500 } }
-const written = S.encodeEffect(Instant)
 const firstText = "0000-01-01T00:00:00.000Z"
 const lastText = "9999-12-31T23:59:59.999Z"
 
@@ -30,7 +29,7 @@ const textOrder: {
 } = dual(2, (a: string, b: string): -1 | 0 | 1 => (a < b ? -1 : a > b ? 1 : 0))
 
 const assertYearRangeRefusal = Effect.fnUntraced(function* (input: unknown): Effect.fn.Return<void, DateTime.Utc> {
-  const refused = yield* S.decodeUnknownEffect(Instant)(input).pipe(Effect.flip)
+  const refused = yield* Instant.decodeUnknownEffect(input).pipe(Effect.flip)
   expect(SchemaIssue.makeFormatterStandardSchemaV1()(refused.issue).issues).toStrictEqual([
     { path: [], message: `Expected a value between DateTime.Utc(${firstText}) and DateTime.Utc(${lastText})` }
   ])
@@ -47,7 +46,7 @@ describe("a moment the server recorded", () => {
     "two moments compare as text the way they compare in time",
     [Arbitrary.schema(Instant), Arbitrary.schema(Instant)],
     Effect.fnUntraced(function* ([a, b]): Effect.fn.Return<void, S.SchemaError> {
-      const [textA, textB] = [yield* written(a), yield* written(b)]
+      const [textA, textB] = [yield* Instant.encodeEffect(a), yield* Instant.encodeEffect(b)]
       const inTime = DateTime.isLessThan(a, b) ? -1 : DateTime.isGreaterThan(a, b) ? 1 : 0
       expect(textOrder(textA, textB)).toBe(inTime)
     }),
@@ -57,9 +56,9 @@ describe("a moment the server recorded", () => {
   it.effect(
     "round-trips both limits on the wire and refuses the adjacent milliseconds",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, DateTime.Utc | S.SchemaError> {
-      const first = yield* S.decodeEffect(Instant)(firstText)
-      const last = yield* S.decodeEffect(Instant)(lastText)
-      const [encodedFirst, encodedLast] = [yield* written(first), yield* written(last)]
+      const first = yield* Instant.decodeEffect(firstText)
+      const last = yield* Instant.decodeEffect(lastText)
+      const [encodedFirst, encodedLast] = [yield* Instant.encodeEffect(first), yield* Instant.encodeEffect(last)]
       expect([encodedFirst, encodedLast]).toEqual([firstText, lastText])
 
       yield* assertYearRangeRefusal("-000001-12-31T23:59:59.999Z")
@@ -78,8 +77,8 @@ describe("a moment the server recorded", () => {
   ] as const)(
     "decodes %s with its explicit zone and writes %s",
     Effect.fnUntraced(function* ([text, expected]): Effect.fn.Return<void, S.SchemaError> {
-      const at = yield* S.decodeEffect(Instant)(text)
-      const encoded = yield* written(at)
+      const at = yield* Instant.decodeEffect(text)
+      const encoded = yield* Instant.encodeEffect(at)
       expect(encoded).toBe(expected)
     })
   )
@@ -97,7 +96,7 @@ describe("a moment the server recorded", () => {
     "2026-04-31T00:00Z",
     "0000-01-01T00:00:00+00:01",
     "9999-12-31T23:59:59-00:01"
-  ])("refuses invalid explicit-zone input %s", (text) => assertNone(S.decodeOption(Instant)(text)))
+  ])("refuses invalid explicit-zone input %s", (text) => assertNone(Instant.decodeOption(text)))
 
   it.effect.prop(
     "past year 9999 or before year 0 is refused",

@@ -26,6 +26,7 @@ import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import * as Span from "@beep/observability/Span"
@@ -142,6 +143,7 @@ export declare namespace CatalogState {
       readonly actionLabel?: string
       readonly detail: string
       readonly agent: string | null
+      readonly operator: string | null
       readonly reference: string | null
       readonly createdAt: string
     }>
@@ -219,7 +221,7 @@ const passes: {
   const has = O.filter(textOf(item, filter.id), Str.isNonEmpty)
   const supplied = listOf(filter.value)
   const values = ItemFilterColumn.is.category(filter.id)
-    ? A.map(supplied, (value) => (S.is(Category)(value) ? categoryWords[value] : value))
+    ? A.map(supplied, (value) => (Category.is(value) ? categoryWords[value] : value))
     : supplied
   const typed = O.filter(A.head(values), Str.isNonEmpty)
   const filled = O.isSome(has)
@@ -384,7 +386,6 @@ export const ImportStoreMemory: Layer.Layer<ImportStore, never, CatalogMemoryRef
     const takeBackCounts: ImportStoreShape["takeBackCounts"] = confirms.takeBackCounts
     const outcomes: ImportStoreShape["outcomes"] = confirms.outcomes
     const items: ImportStoreShape["items"] = confirms.items
-    const sameDownload = S.toEquivalence(DownloadFact)
     const recordDownload: ImportStoreShape["recordDownload"] = Effect.fn("Imports.recordDownload")(
       ({ audit, fact }: Parameters<ImportStoreShape["recordDownload"]>[0]) =>
         Ref.modify(ref, (state) => {
@@ -402,13 +403,15 @@ export const ImportStoreMemory: Layer.Layer<ImportStore, never, CatalogMemoryRef
             (line) => line.organizationId === audit.organizationId && line.id === audit.id
           )
           if (O.isSome(previous))
-            return [previous.value.actorId === audit.actorId && sameDownload(previous.value.fact, fact), state] as const
+            return [
+              previous.value.actorId === audit.actorId && DownloadFact.equivalence(previous.value.fact, fact),
+              state
+            ] as const
           if (A.some(state.activity, (line) => line.organizationId === audit.organizationId && line.id === audit.id))
             return [false, state] as const
           return [
             true,
-            {
-              ...state,
+            Struct.assign(state, {
               activity: A.append(state.activity, audit),
               downloads: A.append(state.downloads, {
                 id: audit.id,
@@ -416,7 +419,7 @@ export const ImportStoreMemory: Layer.Layer<ImportStore, never, CatalogMemoryRef
                 organizationId: audit.organizationId,
                 fact
               })
-            }
+            })
           ] as const
         }).pipe(
           Span.before({ "import.id": fact.importId, "import.revision": fact.revision, "import.rows": fact.rows }),
@@ -506,8 +509,7 @@ export const ItemStoreMemory: Layer.Layer<ItemStore, never, CatalogMemoryRef> = 
               state
             ]
           }
-          const item: StoredItem = {
-            ...stored,
+          const item: StoredItem = Struct.assign(stored, {
             name: change.name,
             description: change.description,
             category: change.category,
@@ -519,14 +521,13 @@ export const ItemStoreMemory: Layer.Layer<ItemStore, never, CatalogMemoryRef> = 
             lotTracked: change.lotTracked,
             firstReceivedOn: change.firstReceivedOn,
             revision: stored.revision + 1
-          }
+          })
           return [
             EditOutcome.cases.Edited.make({ item }),
-            {
-              ...state,
+            Struct.assign(state, {
               items: A.map(state.items, (entry) =>
                 entry === found.value
-                  ? { ...entry, item, updated: O.some(MemUpdate.make({ by: actor.name, at })) }
+                  ? Struct.assign(entry, { item, updated: O.some(MemUpdate.make({ by: actor.name, at })) })
                   : entry
               ),
               activity: A.append(
@@ -541,7 +542,7 @@ export const ItemStoreMemory: Layer.Layer<ItemStore, never, CatalogMemoryRef> = 
                   at
                 })
               )
-            }
+            })
           ]
         })
       })
@@ -604,8 +605,7 @@ export const SuggestionStoreMemory: Layer.Layer<SuggestionStore, never, CatalogM
           : []
         return [
           made,
-          {
-            ...state,
+          Struct.assign(state, {
             suggestions: [
               ...state.suggestions,
               ...A.filterMap(
@@ -618,7 +618,7 @@ export const SuggestionStoreMemory: Layer.Layer<SuggestionStore, never, CatalogM
               )
             ],
             activity: A.append(state.activity, write.audit)
-          }
+          })
         ]
       })
     })
@@ -638,7 +638,7 @@ export const AssistantLogMemory: Layer.Layer<AssistantLog, never, CatalogMemoryR
     const record: AssistantLogShape["record"] = Effect.fnUntraced(function* ({
       line
     }: Parameters<AssistantLogShape["record"]>[0]): Effect.fn.Return<void> {
-      yield* Ref.update(ref, (state) => ({ ...state, activity: A.append(state.activity, line) }))
+      yield* Ref.update(ref, (state) => Struct.assign(state, { activity: A.append(state.activity, line) }))
     })
     return AssistantLog.of({ record })
   })

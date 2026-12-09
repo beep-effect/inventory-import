@@ -13,6 +13,7 @@ import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react"
 import * as React from "react"
@@ -51,7 +52,7 @@ import { Entry } from "../Draft/values/Entry.value.ts"
 import type { FixGroup } from "../Draft/values/FixGroup.value.ts"
 import { GroupHeading } from "../Draft/values/GroupHeading.value.ts"
 import type { QueueEntry } from "../Draft/values/QueueEntry.value.ts"
-import { RowView, firstCellName, leftOutReasonOf, openProblem, proposedMark } from "../Draft/values/RowView.value.ts"
+import { RowView, firstCellName, proposedMark } from "../Draft/values/RowView.value.ts"
 import { TotalCells } from "../Draft/values/TotalCells.value.ts"
 import { RegionControl, regionControls } from "../Region/RegionControls.catalog.ts"
 import { useControls, useRegionReader } from "../Region/RegionReader.hook.ts"
@@ -258,7 +259,7 @@ function GroupCard(props: CardProps & { readonly group: FixGroup }) {
                           {/* Each row's own new value: under a `label` the rows of one group end in different values. */}
                           {O.match(choices, {
                             onNone: () =>
-                              openProblem(view).pipe(
+                              RowView.openProblem(view).pipe(
                                 O.flatMap(Problem.fixOf),
                                 O.match({
                                   onNone: () => group.to,
@@ -289,7 +290,7 @@ function RowCard(props: CardProps & { readonly view: RowView }) {
   const { view, actions, labels } = props
   const nameColumn = props.columns[0]
   const name = nameOf(view, A.head(props.columns), say)
-  const problem = openProblem(view)
+  const problem = RowView.openProblem(view)
   const subject = O.flatMap(problem, Problem.columnOf)
   const column = subject.pipe(
     O.flatMap((id) => A.findFirst(props.columns, (column) => column.id === id)),
@@ -576,8 +577,8 @@ function QueueBody(props: ReviewQueueProps & { readonly region: Region }) {
   const table = useAtomValue(TableScope.use())
   const queueOf = useAtomValue(QueueScope.use())
   const [{ at, shown }, setPlace] = useAtom(queueOf.place)
-  const setAt = (next: number) => setPlace((before) => Place.make({ ...before, at: next }))
-  const setShown = (next: number) => setPlace((before) => Place.make({ ...before, shown: next }))
+  const setAt = (next: number) => setPlace((before) => Place.make(Struct.assign(before, { at: next })))
+  const setShown = (next: number) => setPlace((before) => Place.make(Struct.assign(before, { shown: next })))
   const decisions = useAtomValue(queueOf.decisions)
   const labels = useAtomValue(queueOf.labels)
   const list = useAtomValue(region.list)
@@ -629,7 +630,7 @@ function QueueBody(props: ReviewQueueProps & { readonly region: Region }) {
                       : contextOf(view, columns, undefined)}
                   </ItemDescription>
                 </ItemContent>
-                {O.match(RowView.isAnyOf(["Needs", "Cannot"])(view) ? openProblem(view) : O.none(), {
+                {O.match(RowView.isAnyOf(["Needs", "Cannot"])(view) ? RowView.openProblem(view) : O.none(), {
                   onNone: () => <DecisionTag view={view} words={words} />,
                   onSome: (problem) => (
                     <ReasonTag kind={HashMap.get(kinds, problem.kind)} tone={problem.tone} fallback={problem.kind} />
@@ -637,7 +638,7 @@ function QueueBody(props: ReviewQueueProps & { readonly region: Region }) {
                 })}
                 {readOnly ||
                 RowView.isAnyOf(["Needs", "Stored", "Cannot"])(view) ||
-                O.isSome(leftOutReasonOf(view)) ? null : (
+                O.isSome(RowView.leftOutReasonOf(view)) ? null : (
                   <Button
                     variant="quiet"
                     size="touch"

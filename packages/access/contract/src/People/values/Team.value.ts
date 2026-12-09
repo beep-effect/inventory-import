@@ -12,7 +12,11 @@ import { DisplayName } from "@inventory/kernel/Text"
 import { $I } from "../../internal/identity.ts"
 
 /**
- * The id of a team. The same shape as the other stored ids.
+ * The team's id
+ *
+ * **Details**
+ *
+ * The same shape as the other stored ids.
  *
  * @category models
  */
@@ -33,6 +37,10 @@ export declare namespace TeamId {
 }
 
 /**
+ * A named group of this organization's members. It does not change who may see or change items.
+ *
+ * **Details**
+ *
  * One team and the members in it.
  *
  * @category models

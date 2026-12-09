@@ -36,7 +36,7 @@ const printRows = Effect.fnUntraced(function* (input: {
   readonly json: boolean
 }): Effect.fn.Return<void, S.SchemaError> {
   if (input.json) {
-    const lines = yield* Effect.forEach(input.rows, (row) => S.encodeEffect(S.fromJsonString(Leftover))(row), {
+    const lines = yield* Effect.forEach(input.rows, (row) => Leftover.FromJson.encodeEffect(row), {
       concurrency: 1
     })
     yield* Effect.forEach(lines, (line) => Console.log(line), { concurrency: 1, discard: true })

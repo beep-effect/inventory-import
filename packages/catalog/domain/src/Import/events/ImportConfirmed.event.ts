@@ -7,6 +7,7 @@
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 
 import * as Domain from "@alchemy.run/domain"
 
@@ -43,7 +44,10 @@ export class Event extends Domain.Event(
   $I.named("ImportConfirmed", {
     description: "The import was confirmed: how many rows were created, updated, already there and not imported"
   })
-) {}
+) {
+  static readonly decodeUnknownOption = S.decodeUnknownOption(this)
+  static readonly is = S.is(this)
+}
 
 /**
  * Turns an open import into an imported one with the confirm's four outcomes; any other state is left as it was.
@@ -124,7 +128,9 @@ export const evolve: {
         planHistory:
           isUnrecordedPlanHistory(s.planHistory.accepted) || containsPlanBoundary(e.plan)
             ? s.planHistory
-            : ConfirmPlanHistory.make({ ...s.planHistory, accepted: s.planHistory.accepted + planToken(e.plan) }),
+            : ConfirmPlanHistory.make(
+                Struct.assign(s.planHistory, { accepted: s.planHistory.accepted + planToken(e.plan) })
+              ),
         rows: s.rows,
         confirms: s.confirms + 1,
         matching: s.matching,

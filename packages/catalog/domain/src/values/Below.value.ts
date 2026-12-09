@@ -12,6 +12,7 @@ import * as Str from "effect/String"
 import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../internal/identity.ts"
 
@@ -30,15 +31,27 @@ export const MOST_BELOW = 1_000_000
  */
 export const CUT = "Cut"
 
-// literal-case: Earlier row snapshots and undo events use the lowercase sentinel.
-const CutText = S.Literals([CUT, "cut"])
-
 /**
- * Whether the row's retained history was let go, including rows written before the sentinel changed.
+ * Text marking where a row's retained history was let go
  *
- * @category predicates
+ * @category models
  */
-export const isCut = S.is(CutText)
+// literal-case: Earlier row snapshots and undo events use the lowercase sentinel.
+export const CutText = S.Literals([CUT, "cut"]).pipe(
+  $I.annotate("CutText", { description: "Text marking where a row's retained history was let go" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
+)
+export type CutText = typeof CutText.Type
+export declare namespace CutText {
+  /**
+   * The current and earlier stored spellings of a cut in the row's history.
+   *
+   * @category models
+   */
+  export type Encoded = "Cut" | "cut"
+}
 
 const earlierCut = "cut"
 
@@ -76,7 +89,11 @@ export const SealedHistoryText = S.String.pipe(
   }),
   $I.annotate("SealedHistoryText", {
     description: "History text as read from a row, an undo, or an earlier snapshot."
-  })
+  }),
+  withStatics((schema) => ({
+    decodeUnknownOption: S.decodeUnknownOption(schema),
+    encodeOption: S.encodeOption(schema)
+  }))
 )
 export type SealedHistoryText = typeof SealedHistoryText.Type
 export declare namespace SealedHistoryText {
@@ -270,7 +287,10 @@ export const BelowStateFromText = S.Union([
 ]).pipe(
   $I.annotate("BelowStateFromText", {
     description: "A row's below text read as nothing, a history let go, or a sealed history"
-  })
+  }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
 )
 export type BelowStateFromText = typeof BelowStateFromText.Type
 export declare namespace BelowStateFromText {

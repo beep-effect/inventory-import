@@ -15,6 +15,7 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SchemaIssue from "effect/SchemaIssue"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import {
@@ -99,7 +100,6 @@ import {
 } from "@beep/xlsx/XlsxWorkbook"
 import { XlsxDroppedKind, XlsxSheetNameKey } from "@beep/xlsx/XlsxWorkbook"
 
-const runs = { arbitrary: { runs: 50 } }
 const schemas: Record<string, S.Top> = {
   XlsxColumn,
   XlsxRowNumber,
@@ -181,15 +181,7 @@ const schemas: Record<string, S.Top> = {
 
 describe("every schema generates only valid values", () => {
   for (const [name, schema] of R.toEntries(schemas)) {
-    const decoded = S.toType(schema)
-    it.prop(
-      name,
-      [Arbitrary.schema(decoded)],
-      ([value]) => {
-        expect(S.is(decoded)(value)).toBe(true)
-      },
-      runs
-    )
+    it(name, () => new TestSchema.Asserts(S.toType(schema)).arbitrary().verifyGeneration({ runs: 50 }))
   }
 })
 
@@ -487,7 +479,7 @@ describe("workbook shape", () => {
         rows: [
           XlsxRow.make({
             number: 1,
-            cells: A.map(codes, (code, column) => XlsxCell.make({ ...number(1, code), column }))
+            cells: A.map(codes, (code, column) => XlsxCell.make(Struct.assign(number(1, code), { column })))
           })
         ]
       })

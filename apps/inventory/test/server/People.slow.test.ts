@@ -14,6 +14,7 @@ import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
 import * as SqlClient from "effect/sql/SqlClient"
 import type * as SqlError from "effect/sql/SqlError"
@@ -92,7 +93,7 @@ layer(TypedApp)("people", (it) => {
       ])
       const add = {
         payload: AddPerson.make({
-          email: Result.getOrThrow(S.decodeResult(AccountEmail)("Sam@Example.test")),
+          email: Result.getOrThrow(AccountEmail.decodeResult("Sam@Example.test")),
           role: "editor"
         })
       }
@@ -112,7 +113,7 @@ layer(TypedApp)("people", (it) => {
       expect(again).toEqual(sam)
       const otherRole = {
         payload: AddPerson.make({
-          email: Result.getOrThrow(S.decodeResult(AccountEmail)("sam@example.test")),
+          email: Result.getOrThrow(AccountEmail.decodeResult("sam@example.test")),
           role: "viewer"
         })
       }
@@ -120,19 +121,19 @@ layer(TypedApp)("people", (it) => {
         dana,
         Effect.flatMap((outcome) => outcome.pipe(Effect.fromResult, Effect.flip))
       )
-      expect({ ...refused, problem: Redacted.value(refused.problem) }).toMatchObject({
+      expect(Struct.assign(refused, { problem: Redacted.value(refused.problem) })).toMatchObject({
         kind: "AlreadyMember",
         problem: "Sam Okafor is already in Example Works (test) as an editor.",
         todo: "Change their role in the list instead."
       })
       // As typed, with spaces and capitals: the command's schema drops the spaces and lower-cases it, and the
       // sentence names it that way.
-      const typed = yield* S.decodeEffect(AddPerson)({ email: "  Nobody@Example.test ", role: "viewer" })
+      const typed = yield* AddPerson.decodeEffect({ email: "  Nobody@Example.test ", role: "viewer" })
       const unknown = yield* client.people.add({ payload: typed }).pipe(
         dana,
         Effect.flatMap((outcome) => outcome.pipe(Effect.fromResult, Effect.flip))
       )
-      expect({ ...unknown, problem: Redacted.value(unknown.problem) }).toMatchObject({
+      expect(Struct.assign(unknown, { problem: Redacted.value(unknown.problem) })).toMatchObject({
         kind: "NoAccount",
         problem: "Nobody has signed up with nobody@example.test yet.",
         todo: "Ask them to create an account, then add them here."

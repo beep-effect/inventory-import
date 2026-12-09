@@ -6,6 +6,7 @@
 
 import * as ErrorReporter from "effect/ErrorReporter"
 import type * as LogLevel from "effect/LogLevel"
+import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
 
@@ -36,4 +37,6 @@ export class ItemNotFound extends Domain.Rejection(
    * the model's Api decodes a rejection to its schema's type, where the key is optional.
    */
   override readonly [ErrorReporter.severity]?: LogLevel.Severity = "Info"
+
+  static readonly is = S.is(this)
 }

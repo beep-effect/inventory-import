@@ -10,6 +10,7 @@ import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { RepositoryName } from "./Common.schema.ts"
 import { $I } from "./internal/identity.ts"
@@ -25,7 +26,13 @@ import { $I } from "./internal/identity.ts"
  */
 export const CommitId = S.String.check(
   S.isPattern(/^[0-9a-f]{40}$/, { expected: "a commit as 40 lower-case hex digits" })
-).pipe(S.brand("CommitId"), $I.annotate("CommitId", { description: "A commit, as its full hex id" }))
+).pipe(
+  S.brand("CommitId"),
+  $I.annotate("CommitId", { description: "A commit, as its full hex id" }),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema)
+  }))
+)
 export type CommitId = typeof CommitId.Type
 export declare namespace CommitId {
   /**
@@ -72,7 +79,15 @@ export class CheckRun extends S.Opaque<CheckRun, { readonly brand: unique symbol
     name: S.NonEmptyString.pipe(S.annotateKey({ description: "The check's name" })),
     conclusion: Conclusion.pipe(S.annotateKey({ description: "How it ended" }))
   }).pipe($I.annotate("CheckRun", { description: "One check run" }))
-) {}
+) {
+  static readonly Collection = S.Array(CheckRun).pipe(
+    withStatics((collection) => ({
+      FromJson: S.fromJsonString(collection).pipe(
+        withStatics((codec) => ({ decodeUnknownEffect: S.decodeUnknownEffect(codec) }))
+      )
+    }))
+  )
+}
 
 export declare namespace CheckRun {
   /**
@@ -114,7 +129,15 @@ export class Merge extends S.Opaque<Merge, { readonly brand: unique symbol }>()(
     ),
     checks: S.Array(CheckRun).pipe(S.annotateKey({ description: "Its check runs" }))
   }).pipe($I.annotate("Merge", { description: "A merge to the main line" }))
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(Merge)
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(Merge)
+  static readonly FromJson = S.fromJsonString(Merge).pipe(
+    withStatics((codec) => ({
+      encodeEffect: S.encodeEffect(codec)
+    }))
+  )
+}
 
 export declare namespace Merge {
   /**
@@ -146,7 +169,13 @@ export class Rework extends S.Opaque<Rework, { readonly brand: unique symbol }>(
     lines: S.Int.check(S.isGreaterThanOrEqualTo(1)).pipe(S.annotateKey({ description: "How many lines" })),
     at: S.DateTimeUtcFromString.pipe(S.annotateKey({ description: "When they were rewritten" }))
   }).pipe($I.annotate("Rework", { description: "Lines a merge added that a later commit rewrote" }))
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(Rework)
+
+  static readonly Collection = S.Array(Rework).pipe(
+    withStatics((collection) => ({ encodeEffect: S.encodeEffect(collection) }))
+  )
+}
 
 export declare namespace Rework {
   /**
@@ -268,7 +297,14 @@ export class DecisionOutcome extends S.Opaque<DecisionOutcome, { readonly brand:
     decision: S.NonEmptyString.pipe(S.annotateKey({ description: "The repository-relative decision file" })),
     agreement: Agreement.pipe(S.annotateKey({ description: "Whether the answer followed the recorded recommendation" }))
   }).pipe($I.annotate("DecisionOutcome", { description: "Agreement for one decision in a committed tree" }))
-) {}
+) {
+  static readonly FromJson = S.fromJsonString(DecisionOutcome).pipe(
+    withStatics((codec) => ({
+      decodeEffect: S.decodeEffect(codec),
+      encodeEffect: S.encodeEffect(codec)
+    }))
+  )
+}
 
 export declare namespace DecisionOutcome {
   /**

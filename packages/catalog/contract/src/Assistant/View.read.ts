@@ -11,6 +11,7 @@
 import type * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
 import { nullAsNone } from "@beep/schema/Wire"
 
 import { $I } from "../internal/identity.ts"
@@ -113,7 +114,10 @@ export declare namespace ViewRefusal {
 export const ViewOutcome = S.Result(ViewAnswer, ViewRefusal).pipe(
   $I.annotate("ViewOutcome", {
     description: "The changes to apply to the view, or why none will be applied"
-  })
+  }),
+  withStatics((schema) => ({
+    JsonValue: S.toCodecJson(schema).pipe(withStatics((wire) => ({ decodeUnknownEffect: S.decodeUnknownEffect(wire) })))
+  }))
 )
 export type ViewOutcome = typeof ViewOutcome.Type
 export declare namespace ViewOutcome {

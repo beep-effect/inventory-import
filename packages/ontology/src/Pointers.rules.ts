@@ -30,6 +30,7 @@ import * as S from "effect/Schema"
 import * as SchemaAST from "effect/SchemaAST"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
@@ -275,7 +276,8 @@ export declare namespace EnrolmentEntry {
  * @category models
  */
 export const Enrolment = S.Array(EnrolmentEntry.annotateKey({ description: "One enrolled export" })).pipe(
-  $I.annotate("Enrolment", { description: "Every export gate 5 reads, and what each is enrolled as" })
+  $I.annotate("Enrolment", { description: "Every export gate 5 reads, and what each is enrolled as" }),
+  withStatics((schema) => ({ decodeUnknownEffect: S.decodeUnknownEffect(schema) }))
 )
 export type Enrolment = typeof Enrolment.Type
 export declare namespace Enrolment {
@@ -450,8 +452,6 @@ const finding: {
   PointerFinding.make({ rule, entry, field, detail })
 )
 
-const sameMark = S.toEquivalence(MarkReading)
-
 // ---------------------------------------------------------------------------------------------------------------
 // Reading the vocabulary
 // ---------------------------------------------------------------------------------------------------------------
@@ -538,7 +538,10 @@ export const ConceptLocal = S.String.check(
       encode: ({ scheme, notation }) => `${scheme}-${notation}`
     })
   ),
-  $I.annotate("ConceptLocal", { description: "A concept's local name decoded as its scheme key and notation" })
+  $I.annotate("ConceptLocal", { description: "A concept's local name decoded as its scheme key and notation" }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
 )
 export type ConceptLocal = typeof ConceptLocal.Type
 export declare namespace ConceptLocal {
@@ -557,7 +560,7 @@ const conceptOf: {
   (local: string): (vocabulary: Vocabulary) => O.Option<ResolvedConcept>
   (vocabulary: Vocabulary, local: string): O.Option<ResolvedConcept>
 } = dual(2, (vocabulary: Vocabulary, local: string): O.Option<ResolvedConcept> =>
-  O.flatMap(S.decodeOption(ConceptLocal)(local), ({ scheme, notation }) =>
+  O.flatMap(ConceptLocal.decodeOption(local), ({ scheme, notation }) =>
     O.flatMap(R.get(vocabulary.schemes, scheme), (term) =>
       O.map(R.get(term.concepts, notation), (concept) => ({ scheme, concept }))
     )
@@ -1065,7 +1068,7 @@ const variantMarkFindings: {
             finding(entry, "P10", O.some(field.name), `the ${variant} variant has a field the class lacks`)
           ],
           onSome: (classField) =>
-            sameMark(classField.mark, field.mark)
+            MarkReading.equivalence(classField.mark, field.mark)
               ? []
               : [finding(entry, "P10", O.some(field.name), `the ${variant} variant's mark differs from the class's`)]
         }
@@ -1129,7 +1132,7 @@ const placementFindings: {
       {
         onNone: () => [finding(entry, "P13", O.some(field.name), "the table gives this field no mark")],
         onSome: (row) =>
-          sameMark(row.mark, field.mark)
+          MarkReading.equivalence(row.mark, field.mark)
             ? []
             : [finding(entry, "P13", O.some(field.name), "the field's mark is not the one section 3 gives it")]
       }
@@ -1255,7 +1258,7 @@ export const pointerFindings: {
 } = dual(
   3,
   (input: PointerInput, enrolled: EnrolledSchemas, variants: VariantSchemas): ReadonlyArray<PointerFinding> => {
-    const context: Context = { ...input, enrolled, local: localOf(input.prefix) }
+    const context: Context = Struct.assign(input, { enrolled, local: localOf(input.prefix) })
     const keys = A.map(input.enrolment, EnrolmentEntry.keyOf)
     const listed = R.keys(enrolled)
     const p1 = [

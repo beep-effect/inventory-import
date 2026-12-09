@@ -8,6 +8,8 @@
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "../internal/identity.ts"
 import { ConfirmId } from "../values/ConfirmId.id.ts"
 import { RowId } from "../values/RowId.id.ts"
@@ -109,7 +111,15 @@ export class ConfirmRequest extends S.Opaque<ConfirmRequest, { readonly brand: u
           "A confirm: the press's id, the last change and the digest its screen was shown, the draft's revision as the screen shows it, and the decisions made on that screen that are not saved yet (new or different in `set`, taken back in `clear`)"
       })
     )
-) {}
+) {
+  static readonly decodeUnknownOption = S.decodeUnknownOption(this)
+
+  static readonly FromJson = this.pipe(
+    S.toCodecJson,
+    S.fromJsonString,
+    withStatics((schema) => ({ encodeOption: S.encodeOption(schema) }))
+  )
+}
 export declare namespace ConfirmRequest {
   /**
    * `ConfirmRequest` on the wire.

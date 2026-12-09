@@ -44,6 +44,7 @@ const name = pipe(
 ### 2) Typed error boundary
 
 ```ts
+import { UnknownValue } from "@beep/schema/Wire"
 import * as Effect from "effect/Effect";
 import * as S from "effect/Schema"
 import { $I } from "./internal/identity.ts"
@@ -56,7 +57,7 @@ class JsonParseError extends S.TaggedError<JsonParseError, { readonly brand: uni
 ) {}
 
 const parseJson = (raw: string) =>
-  S.decodeUnknownEffect(S.fromJsonString(S.Unknown))(raw).pipe(
+  UnknownValue.FromJson.decodeEffect(raw).pipe(
     Effect.mapError((cause) => new JsonParseError({ message: cause.message, input: raw }))
   )
 ```
@@ -80,11 +81,11 @@ export class User extends S.Opaque<User, { readonly brand: unique symbol }>()(
   }).pipe($I.annotate("User", {
     description: "Application user payload."
   }))
-) {}
+) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(User)
+}
 
 const user = User.make({ id: "u-1", name: "Ada" })
-
-const decodeUser = S.decodeUnknownEffect(User)
 ```
 
 ### 4) Type checks
@@ -101,7 +102,8 @@ const isStringValue = P.isString(value)
 ### 4b) Schema-backed guards + internal modeling
 
 ```ts
-import { LiteralKit } from "@beep/schema"
+import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 import { $I } from "./internal/identity.ts"
 import * as Match from "effect/Match";
 import { pipe } from "effect/Function";
@@ -124,13 +126,12 @@ const ContainsScopeSeparator = S.String.check(
   S.brand("ContainsScopeSeparator"),
   $I.annotate("ContainsScopeSeparator", {
     description: "A string containing the topic scope separator `:`."
-  })
+  }),
+  withStatics((schema) => ({ is: S.is(schema) }))
 )
 
-const isContainsScopeSeparator = S.is(ContainsScopeSeparator)
-
 const TopicSegment = S.NonEmptyString.check(
-  S.makeFilter(P.not(isContainsScopeSeparator), {
+  S.makeFilter(P.not(ContainsScopeSeparator.is), {
     title: "Topic Segment No Separator",
     description: "A topic segment that does not contain `:`.",
     message: "Topic segments must not contain :",
@@ -139,13 +140,12 @@ const TopicSegment = S.NonEmptyString.check(
   S.brand("TopicSegment"),
   $I.annotate("TopicSegment", {
     description: "A non-empty topic segment without the scope separator."
-  })
+  }),
+  withStatics((schema) => ({ is: S.is(schema) }))
 )
 
-const isTopicSegment = S.is(TopicSegment)
-
 const classifyTopicKind = Match.type<string>().pipe(
-  Match.when(isContainsScopeSeparator, F.constant(TopicKind.Enum.scoped)),
+  Match.when(ContainsScopeSeparator.is, F.constant(TopicKind.Enum.scoped)),
   Match.orElse(F.constant(TopicKind.Enum.plain))
 )
 
@@ -162,8 +162,8 @@ export const TopicName = S.NonEmptyString.check(
           value,
           classifyTopicKind,
           TopicKind.match({
-            plain: isTopicSegment,
-            scoped: () => pipe(value, Str.split(":"), A.every(isTopicSegment))
+            plain: TopicSegment.is,
+            scoped: () => pipe(value, Str.split(":"), A.every(TopicSegment.is))
           })
         ), {
         title: "Topic Name Segments",
@@ -328,6 +328,7 @@ export const ExternalTaskEvent = ExternalTaskKind
 ### 9) Effect-returning functions
 
 ```ts
+import { UnknownValue } from "@beep/schema/Wire"
 import * as Effect from "effect/Effect";
 import * as S from "effect/Schema"
 
@@ -338,8 +339,10 @@ export const fetchProfile = Effect.fn("Profile.fetch")(function* (userId: string
 })
 
 // Internal hot-path flow: untraced.
-const parseSmallPayload = Effect.fnUntraced(function* (raw: string) {
-  return yield* S.decodeUnknownEffect(S.fromJsonString(S.Unknown))(raw)
+const readPayload = Effect.fnUntraced(function* (raw: string) {
+  const value = yield* UnknownValue.FromJson.decodeEffect(raw)
+  yield* Effect.logTrace("Read profile payload")
+  return value
 })
 
 // Zero-arg reusable values can stay as effects instead of immediate Effect.fn() invocation.

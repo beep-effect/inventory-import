@@ -13,7 +13,7 @@ import * as Exit from "effect/Exit"
 import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 
 import * as React from "react"
@@ -94,13 +94,12 @@ import { WhyFlagged } from "./WhyFlagged.component.tsx"
 import { ReviewLocal } from "./values/ReviewLocal.value.ts"
 
 /** The two cells that hold JSON are fixed in a form of their own, not as raw text in one box. */
-const fieldOf = S.decodeUnknownOption(Field)
 
 const cellEditor = (words: WordsShape) => {
   const say = words.say(reviewScreen)
   const c = ReviewScreen.cases
   return (input: { readonly row: ReviewRow; readonly column: string; readonly value: string }) =>
-    O.flatMap(fieldOf(input.column), (field) =>
+    O.flatMap(Field.decodeUnknownOption(input.column), (field) =>
       Field.matchOrElse(
         field,
         {
@@ -203,7 +202,8 @@ export function ReviewBody(props: ReviewBodyProps) {
       value: view.id,
       ended: (exit) =>
         Exit.match(exit, {
-          onSuccess: (suggested) => setLocal((now) => ReviewLocal.make({ ...now, suggested: O.some(suggested) })),
+          onSuccess: (suggested) =>
+            setLocal((now) => ReviewLocal.make(Struct.assign(now, { suggested: O.some(suggested) }))),
           onFailure: (cause) =>
             toastCause(cause, {
               lead: O.some(say(c.SuggestionFailed.make({}))),
@@ -424,7 +424,7 @@ export function ReviewBody(props: ReviewBodyProps) {
                 O.map(
                   O.all({
                     column: A.findFirst(table.columns, (candidate) => candidate.label === source),
-                    field: fieldOf(columnId)
+                    field: Field.decodeUnknownOption(columnId)
                   }),
                   ({ column, field }) => {
                     const working = toast.loading(say(c.Matching.make({ label: column.label })))
