@@ -39,6 +39,11 @@
 }
 
 @custom-variant dark (&:is(.dark *));
+/* A popup's side, as ui-sdk writes it on its content (`data-side`): `side-bottom:slide-in-from-top-2`. */
+@custom-variant side-top (&[data-side="top"]);
+@custom-variant side-right (&[data-side="right"]);
+@custom-variant side-bottom (&[data-side="bottom"]);
+@custom-variant side-left (&[data-side="left"]);
 
 /*
  * Design tokens: Benjamin's brand (`@beep/brand`, MIT; notice in public/LICENSE-brand.txt). Surfaces and text are

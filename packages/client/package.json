@@ -32,6 +32,7 @@
     "@beep/locale": "workspace:*",
     "@beep/schema": "workspace:*",
     "@inventory/kernel": "workspace:*",
+    "@ui-sdk/react": "catalog:",
     "effect": "catalog:",
     "sonner": "catalog:"
   },

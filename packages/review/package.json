@@ -41,6 +41,7 @@
     "@inventory/ui": "workspace:*",
     "@tanstack/react-table": "catalog:",
     "@tanstack/react-virtual": "catalog:",
+    "@ui-sdk/react": "catalog:",
     "cn": "catalog:",
     "effect": "catalog:",
     "lucide-react": "catalog:",

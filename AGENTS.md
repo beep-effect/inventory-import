@@ -10,10 +10,14 @@ links to the same folders, so Claude Code, Codex and other agents that read the 
 set. `docs/agents.md` has a table of which skill is used when. `.agents/skills/README.md` says which skills are ours and
 which are vendored from other people's work, with their licences.
 
-The shadcn MCP server is set up in `.codex/config.toml` for Codex (read once the folder is trusted) and in `.mcp.json`
-for Claude Code, and so is a headless Playwright browser for looking at the app; the `qa` agent starts one of its own
-(`.claude/agents/qa.md`). `docs/kit.md` says how to look a component up and add it ("Finding and adding a
-component") and how the browsers are set up ("The browser for QA").
+The kit's components are built on ui-sdk (`@ui-sdk/react` on `@ui-sdk/core`, pinned in the root's catalog). Its docs
+and skill ship inside the installed packages: read `node_modules/@ui-sdk/react/docs/llms.txt` first, then only the
+component pages a task needs (`node_modules/@ui-sdk/react/docs/components/<name>.md`), and for a component built from
+behaviours `node_modules/@ui-sdk/core/skills/ui-sdk/SKILL.md` and its `references/`. Never read `dist/*.js`; the
+`.d.ts` files and the docs are the API. A headless Playwright browser for looking at the app is set up in
+`.codex/config.toml` for Codex (read once the folder is trusted) and in `.mcp.json` for Claude Code; the `qa` agent
+starts one of its own (`.claude/agents/qa.md`). `docs/kit.md` says how to find a component and how the browsers are set
+up ("The browser for QA").
 
 A goal run (`/goal` in Claude Code or Codex) is complete only when `bun run beep goals done <slug>` printed
 `goals/<slug>: complete` in that run: never mark a goal complete with your harness's goal tool, or say it is, before
