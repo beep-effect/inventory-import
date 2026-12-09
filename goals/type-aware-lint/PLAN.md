@@ -12,7 +12,7 @@ description: Count the seven rules on main, make the untyped four errors, build 
 | 2 | Pull request A: the untyped four `"error"` in all six configs, `_` allowed for `no-unused-vars`, their 15 sites fixed, and the throwaway commit's red lint run linked | todo |
 | 3 | Benjamin picks how the typed three run | done [one law for the three](../../explorations/ideal-architecture/decisions/2026-12-09-the-three-typed-lint-rules-run-as-one-law.md) |
 | 4 | Pull request B: the one typed law with `no-base-to-string`, its fixture tests, its 10 sites fixed (the `ReasonMachine.test.ts` defect among them), and its CI cost recorded | doing |
-| 5 | Pull request C: `no-useless-default-assignment` and `no-implied-eval` added to the law, 9 sites and the one non-exempt site fixed, `Shapes.test.ts` left out by name | todo |
+| 5 | Pull request C: `no-useless-default-assignment` and `no-implied-eval` added to the law, 9 sites and the one non-exempt site fixed, `Shapes.test.ts` left out by name | doing |
 | 6 | Pull request D: `docs/laws.md`, the audit report's link to this goal, the SPEC's `status: done`, Acceptance checked, the closing note, and `bun run beep goals done type-aware-lint` | todo |
 
 Every pull request names `goals/type-aware-lint` in its title or body, and its branch starts with `type-aware-lint/`.
