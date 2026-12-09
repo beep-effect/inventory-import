@@ -23,6 +23,10 @@ import type { Credentials as CfCredentials } from "@distilled.cloud/cloudflare/C
 import { CredentialsFromEnv as cloudflareCredentials } from "@distilled.cloud/cloudflare/Credentials"
 import * as D1 from "@distilled.cloud/cloudflare/d1"
 
+import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
+import { UnknownValue } from "@beep/schema/Wire"
+
 import { $I } from "../../../../src/internal/identity.ts"
 import { CommandFailed } from "../../Cli.errors.ts"
 import { example } from "../../Door.data.ts"
@@ -61,11 +65,15 @@ class Membership extends S.Opaque<Membership, { readonly brand: unique symbol }>
     removedAt: S.NullOr(S.String)
   }).pipe($I.annotate("Membership", { description: "One of Dana's memberships on the trial's D1 roster" }))
 ) {}
-const Memberships = S.Array(Membership)
+const Memberships = S.Array(Membership).pipe(
+  withStatics((schema) => ({ decodeUnknownEffect: S.decodeUnknownEffect(schema) }))
+)
 
-const Json = S.fromJsonString(S.Unknown)
-
-type Method = "GET" | "POST" | "PATCH" | "DELETE"
+// literal-case: HTTP method names.
+const Method = LiteralKit(["GET", "POST", "PATCH", "DELETE"]).pipe(
+  $I.annotate("Method", { description: "An HTTP method the directory lifecycle sends" })
+)
+type Method = typeof Method.Type
 
 type Scim = (input: {
   readonly method: Method
@@ -117,7 +125,10 @@ const trial = Effect.gen(function* () {
     const request = HttpClientRequest.make(input.method)(`${site}/api/auth/scim/v2/${input.path}`, {
       headers: { accept: "application/scim+json" }
     }).pipe(HttpClientRequest.bearerToken(input.credential ?? token))
-    const body = yield* O.map(input.body, S.encodeEffect(Json)).pipe(Effect.transposeOption, Effect.mapError(refused))
+    const body = yield* O.map(input.body, UnknownValue.FromJson.encodeEffect).pipe(
+      Effect.transposeOption,
+      Effect.mapError(refused)
+    )
     const sent = O.match(body, {
       onNone: () => request,
       onSome: (text) => HttpClientRequest.bodyText(request, text, "application/scim+json")
@@ -135,7 +146,7 @@ const trial = Effect.gen(function* () {
     params: []
   }).pipe(
     Effect.map((answer) => answer.result[0]?.results ?? []),
-    Effect.flatMap(S.decodeUnknownEffect(Memberships)),
+    Effect.flatMap(Memberships.decodeUnknownEffect),
     Effect.mapError(() => failed("Could not read Dana's memberships from the deployed D1 roster.")),
     Effect.flatMap((rows) =>
       Effect.fromOption(

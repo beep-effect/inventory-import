@@ -88,9 +88,6 @@ jobs:
           scim=$(openssl rand -hex 32)
           printf '::add-mask::%s\n' "$scim"
           printf 'AUTH_INTEGRATION_SCIM_TOKEN=%s\n' "$scim" >> "$GITHUB_ENV"
-          reviewer=$(openssl rand -hex 32)
-          printf '::add-mask::%s\n' "$reviewer"
-          printf 'AUTH_INTEGRATION_REVIEWER_PASSWORD=%s\n' "$reviewer" >> "$GITHUB_ENV"
           echo "started=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
       - name: Create the isolated stores and workers.dev site
         timeout-minutes: 40

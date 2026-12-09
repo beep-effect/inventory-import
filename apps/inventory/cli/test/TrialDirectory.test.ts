@@ -5,7 +5,7 @@
  */
 
 import { expect, it } from "@effect/vitest"
-import { assertFailure, assertSuccess } from "@effect/vitest/utils"
+import { assertDefined, assertFailure, assertSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 
@@ -100,10 +100,12 @@ it.effect(
       "POST d1"
     ])
     const [first, second] = fetch.mock.calls
-    expect(new Request(first![0], first![1]).headers.get("authorization")).toBe(
+    assertDefined(first)
+    assertDefined(second)
+    expect(new Request(first[0], first[1]).headers.get("authorization")).toBe(
       "Bearer inventory-trial-unknown-directory"
     )
-    expect(new Request(second![0], second![1]).headers.get("authorization")).toBe("Bearer trial-directory-token")
+    expect(new Request(second[0], second[1]).headers.get("authorization")).toBe("Bearer trial-directory-token")
   })
 )
 
