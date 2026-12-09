@@ -172,7 +172,7 @@ export const range: {
    * pipe("{", range("}", "a{b}c")) // => [1, 3]
    * ```
    */
-  (b: string, str: string): (a: string) => undefined | [number, number]
+  (b: string, str: string): (a: string) => undefined | readonly [number, number]
   /**
    * Data-first: the opening delimiter, the closing delimiter and the text.
    *
@@ -184,8 +184,8 @@ export const range: {
    * range("{", "}", "a{b}c") // => [1, 3]
    * ```
    */
-  (a: string, b: string, str: string): undefined | [number, number]
-} = dual(3, (a: string, b: string, str: string): undefined | [number, number] => {
+  (a: string, b: string, str: string): undefined | readonly [number, number]
+} = dual(3, (a: string, b: string, str: string): undefined | readonly [number, number] => {
   const opening = new RegExp(Regex.escape(a), "g")
   const closing = new RegExp(Regex.escape(b), "g")
   const ai = searchReusedDelimiterClampedForEmpty(opening, str, 0)
@@ -210,21 +210,21 @@ interface BalancedRangeCursor {
   readonly bi: MutableRef.MutableRef<number>
   readonly i: MutableRef.MutableRef<number>
   readonly left: MutableRef.MutableRef<number>
-  readonly result: MutableRef.MutableRef<undefined | [number, number]>
+  readonly result: MutableRef.MutableRef<undefined | readonly [number, number]>
   readonly right: MutableRef.MutableRef<number | undefined>
 }
 
 const scanRange: {
-  (a: RegExp, b: RegExp, str: string, ai: number, bi: number): undefined | [number, number]
-  (b: RegExp, str: string, ai: number, bi: number): (a: RegExp) => undefined | [number, number]
-} = dual(5, (a: RegExp, b: RegExp, str: string, ai: number, bi: number): undefined | [number, number] => {
+  (a: RegExp, b: RegExp, str: string, ai: number, bi: number): undefined | readonly [number, number]
+  (b: RegExp, str: string, ai: number, bi: number): (a: RegExp) => undefined | readonly [number, number]
+} = dual(5, (a: RegExp, b: RegExp, str: string, ai: number, bi: number): undefined | readonly [number, number] => {
   const scan: BalancedRangeCursor = {
     ai: MutableRef.make(ai),
     bi: MutableRef.make(bi),
     i: MutableRef.make(ai),
     left: MutableRef.make(str.length),
     right: MutableRef.make<number | undefined>(undefined),
-    result: MutableRef.make<undefined | [number, number]>(undefined)
+    result: MutableRef.make<undefined | readonly [number, number]>(undefined)
   }
   const begs: Array<number> = []
   while (MutableRef.get(scan.i) >= 0 && MutableRef.get(scan.result) === undefined) rangeStep(scan, begs, a, b, str)
