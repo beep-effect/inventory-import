@@ -133,11 +133,12 @@ describe("component rules", () => {
       element({ index: 0, fiber: "BZ" }),
       element({ index: 1, fiber: "Button" }),
       element({ index: 2, fiber: "BZ" }),
-      element({ index: 3, fiber: null })
+      element({ index: 3, fiber: null }),
+      element({ index: 4, fiber: "" })
     ])
     expect([reading.elements, reading.withFiber, reading.readable, reading.names, reading.unreadable]).toEqual([
+      5,
       4,
-      3,
       1,
       ["Button"],
       ["BZ"]

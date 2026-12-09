@@ -246,7 +246,8 @@ export const readFibers = (found: ReadonlyArray<FoundElement>): FiberReading => 
     withFiber: names.length,
     readable: readable.length,
     names: distinct(readable),
-    unreadable: distinct(A.filter(names, (name) => !readableName(name)))
+    // A component with no name gives "": it still carried a fiber, but there is no name to list.
+    unreadable: distinct(A.filter(names, (name) => Str.isNonEmpty(name) && !readableName(name)))
   })
 }
 
