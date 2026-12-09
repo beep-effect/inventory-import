@@ -21,6 +21,7 @@ import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
+import * as Struct from "effect/Struct"
 
 import { SaveAnswer } from "../primitives/CellEdit.state.ts"
 import { conflictWords, logWords, refusedWords } from "../primitives/EditWords.data.ts"
@@ -104,7 +105,7 @@ const afterSave: {
       : dropRow(log, edit.row, LogNote.cases.EarlierDropped.make({ row: edit.row }))
   const wrote = HashMap.set(dropped.log.wrote, edit.row, saved)
   if (!wroteIt) return { log: withEdits(dropped.log, { wrote }), notes: dropped.notes }
-  const entry = SavedEdit.make({ ...edit, saved })
+  const entry = SavedEdit.make(Struct.assign(edit, { saved }))
   // The value it replaced is not one its column can hold: nothing is written back, so the edit is not undone.
   if (EditValue.guards.NotOwn(edit.before))
     return {

@@ -106,6 +106,14 @@ const settingFrom =
 const signUpFrom = settingFrom(signUpListOf)
 const secretFrom = settingFrom(secretOf)
 
+/** Google and Microsoft client credentials. A stage asks 1Password only when `env/op.env` names them. */
+const providerSecretNames = [
+  "GOOGLE_CLIENT_ID",
+  "GOOGLE_CLIENT_SECRET",
+  "MICROSOFT_CLIENT_ID",
+  "MICROSOFT_CLIENT_SECRET"
+] as const
+
 const configuredTestPassword = (stage: string) => {
   const source = givenPasswordSource(stage)
   return secretOf(source.variable).pipe(
@@ -341,6 +349,18 @@ export const inventory = Effect.gen(function* () {
   // decision: 2026-11-27-infrastructure-declares-the-shared-database
   // Hosted exports follow the site's stage rule. Local development gives both Workers the developer's collector.
   const { previewBuild, localSettings, localCollector, named, local, site } = yield* workerSettings
+  const googleClientId = yield* textOf("GOOGLE_CLIENT_ID")
+  const googleClientSecret = yield* secretOf("GOOGLE_CLIENT_SECRET")
+  const microsoftClientId = yield* textOf("MICROSOFT_CLIENT_ID")
+  const microsoftClientSecret = yield* secretOf("MICROSOFT_CLIENT_SECRET")
+  const googleEnv = O.match(O.all({ id: googleClientId, secret: googleClientSecret }), {
+    onNone: () => ({}),
+    onSome: ({ id, secret }) => ({ GOOGLE_CLIENT_ID: id, GOOGLE_CLIENT_SECRET: secret })
+  })
+  const microsoftEnv = O.match(O.all({ id: microsoftClientId, secret: microsoftClientSecret }), {
+    onNone: () => ({}),
+    onSome: ({ id, secret }) => ({ MICROSOFT_CLIENT_ID: id, MICROSOFT_CLIENT_SECRET: secret })
+  })
   const models = yield* ModelWorker.pipe(
     // The Worker provider also uses this policy to refuse in-place deletion of a Durable Object class.
     Alchemy.RemovalPolicy.protect(staging),
@@ -434,6 +454,8 @@ export const inventory = Effect.gen(function* () {
         onSome: (widget) => ({ AUTH_TURNSTILE_SITE_KEY: widget.sitekey, AUTH_TURNSTILE_SECRET: widget.secret })
       }),
       BETTER_AUTH_SECRET: signInSecret,
+      ...googleEnv,
+      ...microsoftEnv,
       ...modelIds,
       TELEMETRY_TRACE_SAMPLING_RATE: String(headSamplingRate),
       ...O.match(sendsTo, {
@@ -571,12 +593,13 @@ export default Alchemy.Stack(
             StagePlan.guards.Staging(plan)
               ? [
                   ...secretNamesOf(plan),
+                  ...providerSecretNames,
                   stagingAccountVariable,
                   stagingTokenVariable,
                   previewAccountVariable,
                   productionAccountVariable
                 ]
-              : secretNamesOf(plan)
+              : [...secretNamesOf(plan), ...providerSecretNames]
         })
       )
     ]

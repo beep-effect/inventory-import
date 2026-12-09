@@ -25,6 +25,7 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as Tuple from "effect/Tuple"
 
 import type { Formatters } from "@beep/locale/Formatters"
@@ -1627,7 +1628,7 @@ export const carryDecisions = (input: {
     const before = decidedFor(kept, id)
     const held = decidedFor(fresh, id).reverted
     const reverted = A.dedupe([...before.reverted, ...A.filter(held, (field) => !A.contains(before.accepted, field))])
-    return [id, { ...before, reverted }] as const
+    return [id, Struct.assign(before, { reverted })] as const
   })
   return R.fromEntries(merged)
 }

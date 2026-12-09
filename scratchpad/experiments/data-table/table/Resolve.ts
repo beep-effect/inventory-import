@@ -12,6 +12,7 @@ import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import type * as P from "effect/Predicate"
 import * as Result from "effect/Result"
+import * as Struct from "effect/Struct"
 
 import * as React from "react"
 
@@ -495,7 +496,7 @@ export const resolveReader: {
                     onNone: () => property,
                     onSome: (dataType) => ({
                       name: property.name,
-                      definition: PropertyDefinition.make({ ...property.definition, dataType })
+                      definition: PropertyDefinition.make(Struct.assign(property.definition, { dataType }))
                     })
                   })
             )

@@ -1,7 +1,7 @@
 ---
 type: Reference
 title: "Skills and sub-agents"
-description: "Which skill is used when and how here, and the sub-agents: who writes what, the three-line brief, owners and hand-backs in a split, and the read-only reviewers."
+description: "Which skill is used when and how here, and the sub-agents: who writes what, the three-line brief, owners and hand-backs in a split, and the read-only reviewers. And the launchers that spend Claude API credits when the weekly limit is spent."
 ---
 
 # Skills and sub-agents
@@ -35,7 +35,7 @@ one you can run yourself, to put open decisions to him as questions.
 | Open-ended design or naming with no known answer | `adhd` | Divergent ideation; skip it for closed questions |
 | Before deleting an export, a file or a dependency; checking what a change adds in dead code, cycles, clones or complexity | `fallow` (`fallow-setup` for its config), with the `fallow` MCP server | Both skills point at the full skill in `node_modules/fallow/skills/`, the version the root catalog pins. Run `bunx fallow audit --base origin/main --format json --quiet` on a change, and `bunx fallow dead-code --trace <file>:<export>` or `--trace-dependency <name>` before deleting. Never `fallow fix`, `fallow watch` or the MCP `fix_apply`. fallow's boundary rules stay off: `laws boundaries` owns them ([laws](laws.md)). Decisions in `explorations/fallow/DECISIONS.md` |
 | After editing TypeScript and before committing it; when Benjamin states a reusable coding preference | `traits`, with the `traits` MCP server | Call `check_traits` on the files you changed; a finding is advice, read against the code and named in the hand-back, and fails nothing. Never save a trait with `derive_trait`: draft it, ask Benjamin, then write the file and its decision. The five rules and how they are checked are in [standards/traits.md](standards/traits.md); decisions in `explorations/traits/decisions/` |
-| Turborepo tasks, caching, `turbo.json` | `turborepo` | Reads the docs bundled in the installed `turbo` package |
+| Turborepo tasks, caching, `turbo.json` | `turborepo` | Reads the docs bundled in the installed `turbo` package. The shared cache a run uses is the machine's: [turbo-cache.md](turbo-cache.md) |
 | OAuth callbacks on named local dev URLs | `oauth` | Provider-specific callback setup for Portless. Follow the origin rules in [auth.md](auth.md). |
 | Named local dev URLs | [portless](../.agents/skills/portless/SKILL.md) | Use the normal dev command and open its checkout-specific HTTPS URL. The [local development guide](local-development.md) covers workstation trust, route discovery and private telemetry. |
 | Naming a target app's stack from a saved capture | `stack-evidence` | Run `bun run beep map stack` on the saved capture, then the checklist of public records (headers, DNS, job posts, status pages); every finding cites its evidence and says Observed or Inferred, and lives in the target's map folder outside the repository |
@@ -48,6 +48,14 @@ one you can run yourself, to put open decisions to him as questions.
 | Closing a goal | `/quality-review-fix-loop` | Read-only reviewers in parallel, then fixes by file ownership. Product findings come to Benjamin, not to a fixer |
 | Adding or changing anything under `docs/`, `explorations/`, `goals/` or the root `decisions/` | `okf-open-knowledge-format` | Frontmatter with `type`, `title`, `description`; list a `docs/` file in its folder's `index.md`, then `bun run beep docs check`, which holds the files to OKF 0.3 by the repository's own check (the skill describes 0.2, and its `scripts/validate.sh` is not run). Links inside `docs/` are relative (`../kit.md`), never `/`-rooted |
 | Starting a new repository, or adding a starter module | `create-beep-app` | Benjamin's starter tool; `beep.json` records which modules this repository was made with |
+
+After every Edit, Write and MultiEdit, Claude Code runs `bun run beep hook edit` (`.claude/settings.json`): in a code
+file it applies the safe fixes and repairs the Effect imports, formats the file with oxfmt, writes it once, and refuses
+with exit 2 what the defaults, shapes and idioms laws refuse in it ([laws](laws.md)). When it wrote more than
+formatting it says so ("The hook changed this file after your edit: …"), after any refusal and before the idioms
+hint: read the file again before the next edit, since an edit built on what you wrote will not match. Each call adds
+one line of counts, with no path or code, to `beep/edit-hook.ndjson` in the git common dir; `jq -c . "$(git rev-parse
+--git-common-dir)/beep/edit-hook.ndjson"` reads it, and [laws](laws.md) has more queries.
 
 ## Query local telemetry from an agent
 
@@ -134,3 +142,18 @@ The agents in `.claude/agents/` each read their own rules: a brief never restate
   None of them writes code. Check each finding against the current code before fixing it.
 - A hand-back gives the pull request address if there is one. Put open questions and options under **Needs Benjamin**
   for the orchestrator to ask. If nothing needs his attention, say "Nothing needs Benjamin."
+
+## When the Claude weekly limit is spent
+
+Each of Benjamin's Claude subscriptions comes with a short-lived $200 promotional API credit in its own Claude
+Console org (the 2026-12-05 grants expire 2026-12-11). It pays for API traffic, not for an interactive Claude Code
+session, which the org refuses with "Credit balance too low". Three workstation launchers spend it. Each takes the
+org (`pm`, `oip`, `gmail` or `krieg`) first and reads that org's key from 1Password:
+
+- `grokc <org>` opens Grok Build on Claude Opus 5.5 through Anthropic's Messages API, for interactive work.
+- `opencode-credits <org> run -m anthropic/claude-opus-5-5 "<prompt>"` runs OpenCode.
+- `claude-credits <org> -p "<prompt>"` runs headless Claude Code.
+
+The setup, the 1Password items and what was verified are in beep-effect's
+[agent pools runbook](https://github.com/beep-effect/beep-effect/blob/main/docs/runbooks/agent-pools.md#console-api-credits-included-with-each-subscription).
+Keep Console auto-reload and paid usage credits off: an org whose credit runs out is done, not topped up.

@@ -144,3 +144,33 @@ These are workflow timestamps. They do not measure the time individual runners t
 ## After the queue drained
 
 At 13:54 UTC on December 5, eight CI runs still had queued or running work for group refs that were gone. The queue was empty, and each PR had merged at a different commit. Before each cancellation, the queue, ref, run event and actual PR merge were checked again. Seven runs ended as cancelled (#1279, #1271, #1276, #1273, #1264, #1255 and #1262). The eighth, #1240, had already passed. A ninth run for #1270 still had a group ref and was left running. The median runner wait still needs a fresh ten-run sample while the queue is busy. [Cancelled run for #1279](https://github.com/beep-effect/inventory-import/actions/runs/47521306604) · [Completed run for #1240](https://github.com/beep-effect/inventory-import/actions/runs/47521068772)
+
+## The runner wait, resampled
+
+[Benjamin chose to resample the wait before recording it](../../../explorations/ideal-architecture/decisions/2026-12-05-check-footprint-the-runner-wait-is-resampled-then-recorded.md).
+At 20:00 UTC on December 5, the sample was the ten most recently created PR CI runs that were created after 14:30 UTC,
+ended in success or failure, and overlapped at least one merge-group CI run. Twenty-three runs qualified. The method
+is the one in [Ten PR runs during the five-group queue](#ten-pr-runs-during-the-five-group-queue): the 13 directly
+scheduled jobs of each run, wait = `started_at` minus `created_at` from GitHub's jobs API, and the two aggregation
+jobs excluded. The `Fallow` job, which one run listed with no steps, is not one of the 13 and is left out.
+
+Across the 130 jobs, the median wait was **10.5 seconds**, under the one-minute target. The median of each run's
+shortest wait was 1.5 seconds; the longest single wait was 666 seconds. The median replay rate, from the top-level
+Turbo `Cached` lines of the same runs' logs, was **49.1%**.
+
+| PR CI run | Overlapping merge-group runs | Cached / total tasks | Replay rate | Shortest wait | Median job wait |
+| --- | --- | ---: | ---: | ---: | ---: |
+| [47553115752](https://github.com/beep-effect/inventory-import/actions/runs/47553115752) | 47552688914 | 206 / 449 | 45.9% | 1 s | 1 s |
+| [47552676708](https://github.com/beep-effect/inventory-import/actions/runs/47552676708) | 47552688914 | 226 / 463 | 48.8% | 2 s | 6 s |
+| [47552669157](https://github.com/beep-effect/inventory-import/actions/runs/47552669157) | 47552688914 | 217 / 439 | 49.4% | 1 s | 2 s |
+| [47552378357](https://github.com/beep-effect/inventory-import/actions/runs/47552378357) | 47552688914 | 221 / 439 | 50.3% | 1 s | 2 s |
+| [47552292756](https://github.com/beep-effect/inventory-import/actions/runs/47552292756) | 47552688914, 47551141108 | 44 / 466 | 9.4% | 1 s | 2 s |
+| [47552021899](https://github.com/beep-effect/inventory-import/actions/runs/47552021899) | 47552688914, 47551141108 | 262 / 463 | 56.6% | 1 s | 36 s |
+| [47551176398](https://github.com/beep-effect/inventory-import/actions/runs/47551176398) | 47551141108 | 206 / 449 | 45.9% | 28 s | 327 s |
+| [47550748534](https://github.com/beep-effect/inventory-import/actions/runs/47550748534) | 47551141108, 47549680837 | 217 / 439 | 49.4% | 152 s | 362 s |
+| [47549309762](https://github.com/beep-effect/inventory-import/actions/runs/47549309762) | 47551141108, 47549680837 | 0 / 463 | 0.0% | 130 s | 189 s |
+| [47548626141](https://github.com/beep-effect/inventory-import/actions/runs/47548626141) | 47549680837 | 222 / 439 | 50.6% | 369 s | 575 s |
+
+Two limits on this sample. The queue held one group at a time, not five, so it was busy but less loaded than the
+13:00 sample. All ten runs failed, because `main` was red at the time, and jobs that fail early free their runners
+sooner. The four oldest runs still waited minutes; the six newest started almost at once.

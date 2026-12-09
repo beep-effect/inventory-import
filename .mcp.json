@@ -29,7 +29,7 @@
     "playwright": {
       "command": "bunx",
       "args": [
-        "@playwright/mcp@0.0.85",
+        "@playwright/mcp@0.0.86",
         "--headless",
         "--isolated",
         "--viewport-size",

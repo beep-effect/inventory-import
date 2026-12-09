@@ -12,6 +12,7 @@ import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import type * as G from "graphql"
@@ -261,7 +262,7 @@ export const captureSession = Effect.fn("Map.captureSession")(function* <E, R>(i
     record: ({ context, directory, pace, driverEndpoint }) =>
       recordNetwork({
         context,
-        target: Target.make({ ...target, folders: { ...target.folders, raw: directory } }),
+        target: Target.make(Struct.assign(target, { folders: { ...target.folders, raw: directory } })),
         targetDirectory,
         during: (attach) =>
           control.untilStopped(

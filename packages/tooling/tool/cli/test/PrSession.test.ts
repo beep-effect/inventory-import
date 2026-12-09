@@ -22,6 +22,7 @@ import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as TestClock from "effect/testing/TestClock"
 
 import type { RepoError } from "../src/Cli.errors.ts"
@@ -50,7 +51,7 @@ const detectingCase = Effect.fn("test.detecting")(function* (found: {
   const sources = yield* seedSources(found.table)
   const detected = yield* detectSession.pipe(withEnv(found.env))
   const asked = yield* Ref.get(sources.asked)
-  return { ...detected, asked }
+  return Struct.assign(detected, { asked })
 })
 
 type Detection = Detected & { readonly asked: ReadonlyArray<string> }
@@ -243,7 +244,9 @@ layer(sessionFixtureLayer, { buildPerTest: true })("detection over stand-in sour
     "Codex: the root thread's name and model; its title and first message, the raw prompt, are never read",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, SessionSources | SessionFixture> {
       const rows = yield* decodeRows(ROW_JSON)
-      const root = O.map(A.head(rows), (row) => CodexThreadRow.make({ ...row, name: O.some("refactor the reader") }))
+      const root = O.map(A.head(rows), (row) =>
+        CodexThreadRow.make(Struct.assign(row, { name: O.some("refactor the reader") }))
+      )
       const found = yield* detecting({ CODEX_THREAD_ID: "codex-child" }, { codexRoot: { ok: root } })
       expect(found.facts.harness).toBe("Codex")
       assertSome(found.facts.sessionId, "codex-root")

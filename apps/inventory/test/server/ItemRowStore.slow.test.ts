@@ -17,6 +17,7 @@ import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as Tuple from "effect/Tuple"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as SqlClient from "effect/sql/SqlClient"
@@ -288,7 +289,7 @@ const heldOnD1 = Effect.fn("ItemRowStoreTest.heldOnD1")(function* (of: {
   })(undefined)
   return {
     rows,
-    copies: A.map(copies, (copy) => ReplacedCopy.make({ ...copy })),
+    copies: A.map(copies, (copy) => ReplacedCopy.make(Struct.assign(copy, {}))),
     marks: A.sort(
       A.map(marks, (mark) => `${mark.stream}:${mark.seq}`),
       Order.String

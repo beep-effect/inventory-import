@@ -22,6 +22,7 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 import * as SqlSchema from "effect/sql/SqlSchema"
 
 import { and, count, desc, eq, inArray, sql } from "drizzle-orm"
@@ -193,7 +194,7 @@ export const ImportResultStoreD1: Layer.Layer<ImportResultStore, never, D1Client
         const { created, id, ...stamp } = newest.value
         if (O.isNone(created)) return WritingResult.make(stamp)
         const outcomes = yield* rowsOf(at)
-        const fixed = yield* findFixed(InForce.make({ ...at, batch: id }))
+        const fixed = yield* findFixed(InForce.make(Struct.assign(at, { batch: id })))
         return WrittenResult.make({ ...stamp, outcomes, fixed })
       },
       storageRefused({ step: "ImportResultStore.latest", during: "Read" })
