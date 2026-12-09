@@ -35,14 +35,6 @@ const plusWidth: {
   O.match(layout.width, { onNone: () => sum + leastFlexible, onSome: (width) => sum + width })
 )
 
-// A column's width taken from `sum`: its own, else the least a flexible column gets.
-const lessWidth: {
-  (layout: ColumnLayout): (sum: number) => number
-  (sum: number, layout: ColumnLayout): number
-} = dual(2, (sum: number, layout: ColumnLayout): number =>
-  O.match(layout.width, { onNone: () => sum - leastFlexible, onSome: (width) => sum - width })
-)
-
 /**
  * Which columns step aside when a table opens in `room` pixels, as today's Items table decides it (`fitting`): none
  * when they all fit beside `around` (the page's gutters and the frame), else the queue steps aside one by one, lowest
@@ -100,7 +92,7 @@ export const steppedAside: {
   )
   // Each column in the queue shows while what is still needed fits; one that does not steps aside and frees its width.
   const [, aside] = A.mapAccum(queue, all, (needed, column) =>
-    needed > room ? [lessWidth(needed, column), O.some(column.property)] : [needed, O.none<PropertyApiName>()]
+    needed > room ? [needed - plusWidth(0, column), O.some(column.property)] : [needed, O.none<PropertyApiName>()]
   )
   return A.getSomes(aside)
 })

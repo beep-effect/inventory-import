@@ -1093,6 +1093,17 @@ const namedBefore: {
   A.some(A.take(parts, index), (part) => Str.startsWith(`${name}.`)(part))
 )
 
+// The values one column's entry lists among the options (its formats, its totals); none where it has no entry.
+const listedFor = <Entry extends { readonly property: string }, Value>(input: {
+  readonly entries: ReadonlyArray<Entry> | undefined
+  readonly name: string
+  readonly listed: (entry: Entry) => ReadonlyArray<Value>
+}): ReadonlyArray<Value> =>
+  O.match(O.fromUndefinedOr(input.entries).pipe(O.flatMap(A.findFirst((entry) => entry.property === input.name))), {
+    onNone: () => [],
+    onSome: input.listed
+  })
+
 /**
  * Reads a view from the address over the view the table opened with: `hide` says every hidden column (else `show`, the
  * columns shown that it opened hidden), `pin` every held one, `format` every formatted one, `total` every calculation
@@ -1190,10 +1201,7 @@ export const readView: {
   })
   const pinned = O.map(pins, A.getSuccesses)
   const choicesOf = (name: string): ReadonlyArray<FormatChoiceId> =>
-    O.match(O.fromUndefinedOr(options.formats).pipe(O.flatMap(A.findFirst((column) => column.property === name))), {
-      onNone: () => [],
-      onSome: (column) => column.choices
-    })
+    listedFor({ entries: options.formats, name, listed: (column) => column.choices })
   const formats = O.map(at("format"), (text) =>
     A.map(readList(text), (part, index): Result.Result<readonly [string, FormatChoiceId], string> => {
       // A part with no dot after its first character names a column and no format.
@@ -1211,10 +1219,7 @@ export const readView: {
   )
   const formatted = O.map(formats, A.getSuccesses)
   const calculationsOf = (name: string): ReadonlyArray<Calculation> =>
-    O.match(O.fromUndefinedOr(options.totals).pipe(O.flatMap(A.findFirst((column) => column.property === name))), {
-      onNone: () => [],
-      onSome: (column) => column.calculations
-    })
+    listedFor({ entries: options.totals, name, listed: (column) => column.calculations })
   const totals = O.map(at("total"), (text) =>
     A.map(namesOf(text), (part, index): Result.Result<readonly [string, Calculation], string> => {
       const split = atFirstDot(part)

@@ -688,119 +688,119 @@ const absentInside =
 const noTableType = (path: ReadonlyArray<string>) => (astTag: SchemaAST.AST["_tag"]) => (): Classify =>
   refuse(path, UntypedReason.cases.NoTableType.make({ astTag }))
 
-const structural: {
-  (valueTypes: ValueTypes, path: ReadonlyArray<string>): (ast: SchemaAST.AST) => Classify
-  (ast: SchemaAST.AST, valueTypes: ValueTypes, path: ReadonlyArray<string>): Classify
-} = dual(3, (ast: SchemaAST.AST, valueTypes: ValueTypes, path: ReadonlyArray<string>): Classify =>
-  pipe(
-    Match.value(ast),
-    Match.tagsExhaustive({
-      String: (node) =>
-        Result.succeed(
-          scalar(
-            O.exists(O.fromUndefinedOr(SchemaAST.resolveIdentifier(node)), (identifier) =>
-              A.contains(dayIdentifiers, identifier)
+// A node read by its shape alone, before its identifier is matched to a value type; typed as `classify` is.
+const structural: typeof classify = dual(
+  3,
+  (ast: SchemaAST.AST, valueTypes: ValueTypes, path: ReadonlyArray<string>): Classify =>
+    pipe(
+      Match.value(ast),
+      Match.tagsExhaustive({
+        String: (node) =>
+          Result.succeed(
+            scalar(
+              O.exists(O.fromUndefinedOr(SchemaAST.resolveIdentifier(node)), (identifier) =>
+                A.contains(dayIdentifiers, identifier)
+              )
+                ? "Date"
+                : "String"
             )
-              ? "Date"
-              : "String"
-          )
-        ),
-      TemplateLiteral: () => Result.succeed(scalar("String")),
-      Number: (node) =>
-        Result.succeed(
-          scalar(
-            O.exists(O.fromUndefinedOr(node.checks), (checks) => hasCheck(checks, "effect/schema/isInt"))
-              ? "Integer"
-              : "Double"
-          )
-        ),
-      BigInt: () => Result.succeed(scalar("Long")),
-      Boolean: () => Result.succeed(scalar("Boolean")),
-      Literal: (node) =>
-        P.isString(node.literal)
-          ? Result.succeed(withOptions([node.literal]))
-          : refuse(path, UntypedReason.cases.NonStringLiterals.make({})),
-      Enum: (node) => {
-        const values = A.filter(
-          A.map(node.enums, ([, value]) => value),
-          P.isString
-        )
-        return A.isReadonlyArrayNonEmpty(values) && values.length === node.enums.length
-          ? Result.succeed(withOptions(values))
-          : refuse(path, UntypedReason.cases.NonStringLiterals.make({}))
-      },
-      Declaration: (node) => {
-        const unknown = (): Classify =>
-          refuse(
-            path,
-            UntypedReason.cases.UnknownDeclaration.make({
-              identifier: O.fromNullishOr(SchemaAST.resolveIdentifier(node))
-            })
-          )
-        return O.match(representationId(node), {
-          onNone: unknown,
-          onSome: (id): Classify =>
-            id === "effect/schema/DateTimeUtc"
-              ? Result.succeed(scalar("Timestamp"))
-              : id === "effect/schema/BigDecimal"
-                ? Result.succeed(scalar("Decimal"))
-                : id === "effect/schema/Option"
-                  ? O.match(A.head(node.typeParameters), {
-                      onNone: unknown,
-                      onSome: (inner) => Result.flatMap(classify(inner, valueTypes, path), absentInside(path))
-                    })
-                  : unknown()
-        })
-      },
-      Union: (node) => {
-        const present = A.filter(node.types, (member) => !isNullish(member))
-        const lift = (classified: Classified): Classify =>
-          present.length < node.types.length ? absentInside(path)(classified) : Result.succeed(classified)
-        const refused = (): Classify =>
-          A.every(present, SchemaAST.isLiteral)
-            ? refuse(path, UntypedReason.cases.NonStringLiterals.make({}))
-            : refuse(path, UntypedReason.cases.MixedUnion.make({ members: present.length }))
-        return O.match(stringLiterals(present), {
-          onSome: (options) => lift(withOptions(options)),
-          onNone: () =>
-            A.head(present).pipe(
-              O.filter(() => present.length === 1),
-              O.match({ onNone: refused, onSome: (only) => Result.flatMap(classify(only, valueTypes, path), lift) })
+          ),
+        TemplateLiteral: () => Result.succeed(scalar("String")),
+        Number: (node) =>
+          Result.succeed(
+            scalar(
+              O.exists(O.fromUndefinedOr(node.checks), (checks) => hasCheck(checks, "effect/schema/isInt"))
+                ? "Integer"
+                : "Double"
             )
-        })
-      },
-      Arrays: (node) => {
-        const onlyRest = A.isReadonlyArrayEmpty(node.elements)
-        const elementPath = A.append(path, "[]")
-        // One element type after the fixed ones, and before it none, or the same one (a list of one or more).
-        const element = O.filter(
-          A.head(node.rest),
-          (only) => node.rest.length === 1 && (onlyRest || (node.elements.length === 1 && node.elements[0] === only))
-        )
-        return O.match(element, {
-          onNone: () => refuse(path, UntypedReason.cases.Tuple.make({})),
-          onSome: (only) =>
-            Result.flatMap(classify(only, valueTypes, elementPath), (inner) =>
-              inner.presence === "Required"
-                ? Result.succeed(
-                    plain(ArrayType.make({ elementType: inner.dataType, elementValueTypeApiName: inner.valueType }))
-                  )
-                : refuse(elementPath, UntypedReason.cases.AbsentElement.make({}))
+          ),
+        BigInt: () => Result.succeed(scalar("Long")),
+        Boolean: () => Result.succeed(scalar("Boolean")),
+        Literal: (node) =>
+          P.isString(node.literal)
+            ? Result.succeed(withOptions([node.literal]))
+            : refuse(path, UntypedReason.cases.NonStringLiterals.make({})),
+        Enum: (node) => {
+          const values = A.filter(
+            A.map(node.enums, ([, value]) => value),
+            P.isString
+          )
+          return A.isReadonlyArrayNonEmpty(values) && values.length === node.enums.length
+            ? Result.succeed(withOptions(values))
+            : refuse(path, UntypedReason.cases.NonStringLiterals.make({}))
+        },
+        Declaration: (node) => {
+          const unknown = (): Classify =>
+            refuse(
+              path,
+              UntypedReason.cases.UnknownDeclaration.make({
+                identifier: O.fromNullishOr(SchemaAST.resolveIdentifier(node))
+              })
             )
-        })
-      },
-      Objects: (node) =>
-        Result.map(classifyStructFields(node, valueTypes, path), (fields) => plain(StructType.make({ fields }))),
-      Suspend: () => refuse(path, UntypedReason.cases.Recursive.make({})),
-      Null: noTableType(path)("Null"),
-      Undefined: noTableType(path)("Undefined"),
-      Void: noTableType(path)("Void"),
-      Never: noTableType(path)("Never"),
-      Unknown: noTableType(path)("Unknown"),
-      Any: noTableType(path)("Any"),
-      Symbol: noTableType(path)("Symbol"),
-      UniqueSymbol: noTableType(path)("UniqueSymbol"),
-      ObjectKeyword: noTableType(path)("ObjectKeyword")
-    })
-  )
+          return O.match(representationId(node), {
+            onNone: unknown,
+            onSome: (id): Classify =>
+              id === "effect/schema/DateTimeUtc"
+                ? Result.succeed(scalar("Timestamp"))
+                : id === "effect/schema/BigDecimal"
+                  ? Result.succeed(scalar("Decimal"))
+                  : id === "effect/schema/Option"
+                    ? O.match(A.head(node.typeParameters), {
+                        onNone: unknown,
+                        onSome: (inner) => Result.flatMap(classify(inner, valueTypes, path), absentInside(path))
+                      })
+                    : unknown()
+          })
+        },
+        Union: (node) => {
+          const present = A.filter(node.types, (member) => !isNullish(member))
+          const lift = (classified: Classified): Classify =>
+            present.length < node.types.length ? absentInside(path)(classified) : Result.succeed(classified)
+          const refused = (): Classify =>
+            A.every(present, SchemaAST.isLiteral)
+              ? refuse(path, UntypedReason.cases.NonStringLiterals.make({}))
+              : refuse(path, UntypedReason.cases.MixedUnion.make({ members: present.length }))
+          return O.match(stringLiterals(present), {
+            onSome: (options) => lift(withOptions(options)),
+            onNone: () =>
+              A.head(present).pipe(
+                O.filter(() => present.length === 1),
+                O.match({ onNone: refused, onSome: (only) => Result.flatMap(classify(only, valueTypes, path), lift) })
+              )
+          })
+        },
+        Arrays: (node) => {
+          const onlyRest = A.isReadonlyArrayEmpty(node.elements)
+          const elementPath = A.append(path, "[]")
+          // One element type after the fixed ones, and before it none, or the same one (a list of one or more).
+          const element = O.filter(
+            A.head(node.rest),
+            (only) => node.rest.length === 1 && (onlyRest || (node.elements.length === 1 && node.elements[0] === only))
+          )
+          return O.match(element, {
+            onNone: () => refuse(path, UntypedReason.cases.Tuple.make({})),
+            onSome: (only) =>
+              Result.flatMap(classify(only, valueTypes, elementPath), (inner) =>
+                inner.presence === "Required"
+                  ? Result.succeed(
+                      plain(ArrayType.make({ elementType: inner.dataType, elementValueTypeApiName: inner.valueType }))
+                    )
+                  : refuse(elementPath, UntypedReason.cases.AbsentElement.make({}))
+              )
+          })
+        },
+        Objects: (node) =>
+          Result.map(classifyStructFields(node, valueTypes, path), (fields) => plain(StructType.make({ fields }))),
+        Suspend: () => refuse(path, UntypedReason.cases.Recursive.make({})),
+        Null: noTableType(path)("Null"),
+        Undefined: noTableType(path)("Undefined"),
+        Void: noTableType(path)("Void"),
+        Never: noTableType(path)("Never"),
+        Unknown: noTableType(path)("Unknown"),
+        Any: noTableType(path)("Any"),
+        Symbol: noTableType(path)("Symbol"),
+        UniqueSymbol: noTableType(path)("UniqueSymbol"),
+        ObjectKeyword: noTableType(path)("ObjectKeyword")
+      })
+    )
 )

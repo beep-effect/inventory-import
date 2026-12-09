@@ -657,6 +657,11 @@ function TypedFilterValue({ filterKey, draft, column, inputId, onFilterUpdate }:
   )
 }
 
+// A single choice's value, given from the start: "" shows the placeholder or ticks nothing, where undefined left the
+// control to keep its own value until one was chosen.
+const controlledValue = (draft: RowDraft): { readonly value: string } =>
+  O.match(A.get(draft.texts, 0), { onNone: () => ({ value: "" }), onSome: (text) => ({ value: text }) })
+
 function BooleanFilterValue({
   filterKey,
   draft,
@@ -674,7 +679,7 @@ function BooleanFilterValue({
       onOpenChange={onOpenChange}
       // Controlled from the start: "" shows the placeholder, where today's undefined made the select uncontrolled
       // until a value was chosen (React warned of the change).
-      {...O.match(A.get(draft.texts, 0), { onNone: () => ({ value: "" }), onSome: (text) => ({ value: text }) })}
+      {...controlledValue(draft)}
       onValueChange={(value) => onFilterUpdate(filterKey, { ...draft, texts: [value] })}
     >
       <SelectTrigger
@@ -765,7 +770,7 @@ function SelectFilterValue({
       onOpenChange={onOpenChange}
       // Controlled when empty too, as today's (its value is then ""): undefined made the list keep its own last pick,
       // so a value unticked showed again.
-      {...O.match(A.get(draft.texts, 0), { onNone: () => ({ value: "" }), onSome: (text) => ({ value: text }) })}
+      {...controlledValue(draft)}
       onValueChange={(value) =>
         onFilterUpdate(filterKey, {
           ...draft,

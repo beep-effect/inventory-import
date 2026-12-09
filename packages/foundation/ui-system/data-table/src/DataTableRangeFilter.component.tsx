@@ -14,6 +14,7 @@ import * as React from "react"
 
 import { Input } from "@inventory/ui/components/input"
 
+import type { RangeBoxes } from "./BoundsDraft.hook.ts"
 import { useBoundsDraft } from "./BoundsDraft.hook.ts"
 import { boxText, getRangeFilterBounds, getValidRangeFilterBounds } from "./RangeFilter.rules.ts"
 import { isBlankText } from "./Text.rules.ts"
@@ -53,16 +54,12 @@ export const DataTableRangeFilter = ({
   const [startValue, endValue] = [getInputValue(value[0]), getInputValue(value[1])]
   // The boxes' drafts and the ring's delay are atoms of this filter's own; the delay is cleared when it leaves.
   const instance = React.useId()
-  const { draft, setBoxes, onInvalidChange } = useBoundsDraft(instance)
-  const settled = RangeBoxText.cases.Settled.make({})
-  const getInputValues: {
-    (end: RangeBoxText): (start: RangeBoxText) => [string, string]
-    (start: RangeBoxText, end: RangeBoxText): [string, string]
-  } = dual(2, (start: RangeBoxText, end: RangeBoxText): [string, string] => [
-    boxText(start, startValue),
-    boxText(end, endValue)
-  ])
-  const [startInput, endInput] = getInputValues(draft.start, draft.end)
+  const { draft, typing, typeInto, settle, onInvalidChange } = useBoundsDraft(instance)
+  const inputValuesOf = (boxes: RangeBoxes): [string, string] => [
+    boxText(boxes.start, startValue),
+    boxText(boxes.end, endValue)
+  ]
+  const [startInput, endInput] = inputValuesOf(draft)
 
   // An end with no number is written empty.
   function onBoundsUpdate([start, end]: readonly [O.Option<number>, O.Option<number>]) {
@@ -73,21 +70,16 @@ export const DataTableRangeFilter = ({
     (text: string): (index: 0 | 1) => void
     (index: 0 | 1, text: string): void
   } = dual(2, (index: 0 | 1, text: string): void => {
-    const typed = RangeBoxText.cases.Typed.make({ text })
-    const [start, end] = index === 0 ? [typed, draft.end] : [draft.start, typed]
-    setBoxes({ start, end })
-
-    const nextBounds = getValidRangeFilterBounds(getInputValues(start, end), {})
+    const nextBounds = getValidRangeFilterBounds(inputValuesOf(typeInto({ index, text })), {})
     O.match(nextBounds, { onNone: () => undefined, onSome: onBoundsUpdate })
     onInvalidChange(O.isNone(nextBounds))
   })
 
   function onDraftCommit() {
-    if (RangeBoxText.guards.Settled(draft.start) && RangeBoxText.guards.Settled(draft.end)) return
+    if (!typing) return
 
     onBoundsUpdate(getRangeFilterBounds([startInput, endInput], {}))
-    setBoxes({ start: settled, end: settled })
-    onInvalidChange(false)
+    settle()
   }
 
   function onContainerBlur(event: React.FocusEvent<HTMLDivElement>) {

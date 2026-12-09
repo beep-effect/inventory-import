@@ -283,22 +283,24 @@ const withinPolicy: {
   }
 )
 
+// How a value entry draws a value: by the column's property, its data type's floor and the reader's formatters.
+type EntryDraw = {
+  (property: PropertyDescription, floor: DataTypeEntries, formatters: Formatters.Formatters): (value: unknown) => Drawn
+  (value: unknown, property: PropertyDescription, floor: DataTypeEntries, formatters: Formatters.Formatters): Drawn
+}
+
+// How a value entry draws a total its value type refuses: by the column's property and the reader's formatters.
+type EntryDrawTotal = {
+  (property: PropertyDescription, formatters: Formatters.Formatters): (value: unknown) => Drawn
+  (value: unknown, property: PropertyDescription, formatters: Formatters.Formatters): Drawn
+}
+
 class ValueEntry {
   readonly #valueEntry = "ValueEntry"
   readonly type: ValueType<unknown, PropertyTypeKind>
-  readonly draw: {
-    (
-      property: PropertyDescription,
-      floor: DataTypeEntries,
-      formatters: Formatters.Formatters
-    ): (value: unknown) => Drawn
-    (value: unknown, property: PropertyDescription, floor: DataTypeEntries, formatters: Formatters.Formatters): Drawn
-  }
+  readonly draw: EntryDraw
   /** Draws a total its value type refuses through the entry's total cell; `Mismatch` when it has none. */
-  readonly drawTotal: {
-    (property: PropertyDescription, formatters: Formatters.Formatters): (value: unknown) => Drawn
-    (value: unknown, property: PropertyDescription, formatters: Formatters.Formatters): Drawn
-  }
+  readonly drawTotal: EntryDrawTotal
   /** `None` when the entry only makes the value type known: the floor of its data type draws and offers. */
   readonly offers: O.Option<Offers>
   /** The offers its data type's policy row forbids, dropped from `offers`. */
@@ -312,18 +314,8 @@ class ValueEntry {
   readonly words: O.Option<(value: unknown) => O.Option<string>>
   constructor(
     type: ValueType<unknown, PropertyTypeKind>,
-    draw: {
-      (
-        property: PropertyDescription,
-        floor: DataTypeEntries,
-        formatters: Formatters.Formatters
-      ): (value: unknown) => Drawn
-      (value: unknown, property: PropertyDescription, floor: DataTypeEntries, formatters: Formatters.Formatters): Drawn
-    },
-    drawTotal: {
-      (property: PropertyDescription, formatters: Formatters.Formatters): (value: unknown) => Drawn
-      (value: unknown, property: PropertyDescription, formatters: Formatters.Formatters): Drawn
-    },
+    draw: EntryDraw,
+    drawTotal: EntryDrawTotal,
     offers: O.Option<Offers>,
     problems: ReadonlyArray<ValueTypeProblem>,
     writes: O.Option<ValueFormat>,
@@ -364,6 +356,12 @@ export interface CellRead {
   readonly held: HeldField
 }
 
+// How a named cell draws a present value: by the column's property, the row and the reader's formatters.
+type CellDraw = {
+  (property: PropertyDescription, row: unknown, formatters: Formatters.Formatters): (value: unknown) => Drawn
+  (value: unknown, property: PropertyDescription, row: unknown, formatters: Formatters.Formatters): Drawn
+}
+
 class CellEntry {
   readonly #cellEntry = "CellEntry"
   readonly name: CellName
@@ -377,10 +375,7 @@ class CellEntry {
    * Draws a present value: `Shown` only when the column's property type and the cell's own schema both admit it (and
    * the row holds every field it reads), otherwise a `Mismatch`.
    */
-  readonly draw: {
-    (property: PropertyDescription, row: unknown, formatters: Formatters.Formatters): (value: unknown) => Drawn
-    (value: unknown, property: PropertyDescription, row: unknown, formatters: Formatters.Formatters): Drawn
-  }
+  readonly draw: CellDraw
   /** Its words for a value, when it says one in words; `None` for a value its schema does not admit. */
   readonly words: O.Option<(value: unknown) => O.Option<string>>
   constructor(
@@ -388,10 +383,7 @@ class CellEntry {
     type: PropertyType,
     valueType: O.Option<ValueTypeApiName>,
     reads: ReadonlyArray<CellRead>,
-    draw: {
-      (property: PropertyDescription, row: unknown, formatters: Formatters.Formatters): (value: unknown) => Drawn
-      (value: unknown, property: PropertyDescription, row: unknown, formatters: Formatters.Formatters): Drawn
-    },
+    draw: CellDraw,
     words: O.Option<(value: unknown) => O.Option<string>>
   ) {
     this.name = name

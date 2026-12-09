@@ -25,6 +25,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@inventory/ui/component
 import { Separator } from "@inventory/ui/components/separator"
 import { Slider } from "@inventory/ui/components/slider"
 
+import type { RangeBoxes } from "./BoundsDraft.hook.ts"
 import { useBoundsDraft } from "./BoundsDraft.hook.ts"
 import { facetedRangeOf } from "./DataTableSliderFilter.atoms.ts"
 import {
@@ -101,8 +102,7 @@ export const DataTableSliderFilter = ({
   const heldText = (index: 0 | 1): string =>
     O.match(value, { onNone: () => String(index === 0 ? min : max), onSome: (range) => String(range[index]) })
   // The boxes' drafts and the ring's delay are atoms of this filter's own; the delay is cleared when it leaves.
-  const { draft, setBoxes, onInvalidChange } = useBoundsDraft(id)
-  const settled = RangeBoxText.cases.Settled.make({})
+  const { draft, typing, typeInto, settle, onInvalidChange } = useBoundsDraft(id)
 
   function formatValue(amount: number) {
     return boundText(amount, locale)
@@ -112,25 +112,18 @@ export const DataTableSliderFilter = ({
     onChange(chosenRange(ends, [min, max]))
   }
 
-  const getInputValues: {
-    (end: RangeBoxText): (start: RangeBoxText) => [string, string]
-    (start: RangeBoxText, end: RangeBoxText): [string, string]
-  } = dual(2, (start: RangeBoxText, end: RangeBoxText): [string, string] => [
-    boxText(start, heldText(0)),
-    boxText(end, heldText(1))
-  ])
+  const inputValuesOf = (boxes: RangeBoxes): [string, string] => [
+    boxText(boxes.start, heldText(0)),
+    boxText(boxes.end, heldText(1))
+  ]
 
   const onDraftChange: {
     (text: string): (index: 0 | 1) => void
     (index: 0 | 1, text: string): void
   } = dual(2, (index: 0 | 1, text: string): void => {
-    const typed = RangeBoxText.cases.Typed.make({ text })
-    const [start, end] = index === 0 ? [typed, draft.end] : [draft.start, typed]
-    setBoxes({ start, end })
-
     // An addition to today's: a number that is not one of the column's values is unreadable too.
     const nextBounds = O.filter(
-      getValidRangeFilterBounds(getInputValues(start, end), { bounds: [min, max] }),
+      getValidRangeFilterBounds(inputValuesOf(typeInto({ index, text })), { bounds: [min, max] }),
       ([from, to]) => !O.exists(from, (bound) => !readable(bound)) && !O.exists(to, (bound) => !readable(bound))
     )
     O.match(nextBounds, { onNone: () => undefined, onSome: setRangeFilter })
@@ -138,11 +131,10 @@ export const DataTableSliderFilter = ({
   })
 
   function onDraftCommit() {
-    if (RangeBoxText.guards.Settled(draft.start) && RangeBoxText.guards.Settled(draft.end)) return
+    if (!typing) return
 
-    setRangeFilter(getRangeFilterBounds(getInputValues(draft.start, draft.end), { bounds: [min, max] }))
-    setBoxes({ start: settled, end: settled })
-    onInvalidChange(false)
+    setRangeFilter(getRangeFilterBounds(inputValuesOf(draft), { bounds: [min, max] }))
+    settle()
   }
 
   function onInputsBlur(event: React.FocusEvent<HTMLDivElement>) {
@@ -158,8 +150,7 @@ export const DataTableSliderFilter = ({
     O.match(readSliderEnds(next), {
       onNone: () => undefined,
       onSome: ([start, end]) => {
-        setBoxes({ start: settled, end: settled })
-        onInvalidChange(false)
+        settle()
         setRangeFilter([O.some(start), O.some(end)])
       }
     })
@@ -167,8 +158,7 @@ export const DataTableSliderFilter = ({
 
   function onReset(event: React.MouseEvent) {
     event.stopPropagation()
-    setBoxes({ start: settled, end: settled })
-    onInvalidChange(false)
+    settle()
     onChange(O.none())
   }
 
