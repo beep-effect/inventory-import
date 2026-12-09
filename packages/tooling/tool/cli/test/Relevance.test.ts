@@ -16,7 +16,6 @@ import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 
@@ -725,7 +724,7 @@ describe("ci relevance --local", () => {
         )
         const [printed] = yield* linesSince(mark)
         expect(printed).toHaveLength(1)
-        const report = yield* S.decodeEffect(LocalReport.FromJson)(String(A.getUnsafe(printed, 0)))
+        const report = yield* LocalReport.FromJson.decodeEffect(String(A.getUnsafe(printed, 0)))
         expect(report.local.totals.judged).toStrictEqual({ runs: 1, taskMinutes: 1 })
         expect(report.local.totals.irrelevantMinutes).toBe(0.5)
         expect(A.map(report.local.runs, (run) => run.id)).toStrictEqual(["a-1"])
