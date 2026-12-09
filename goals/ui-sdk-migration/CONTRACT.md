@@ -797,7 +797,7 @@ today): no replacement.
 | Export | Wraps | Props that change | `data-slot` |
 | --- | --- | --- | --- |
 | `HoverCard` | `HoverCard` | `openDelay` → `delay` (ui-sdk default 600), `closeDelay` (default 300), `disabled`, `controller`, `open`, `onOpenChange(open, details)` | none (unconfirmed) |
-| `HoverCardTrigger` | `HoverCardTrigger` | renders an `a` and needs an `href`; anything else uses `render`. `render` replaces `asChild` | `hover-card-trigger` |
+| `HoverCardTrigger` | `HoverCardTrigger` | renders an `a` and needs an `href`; anything else uses `render`. `render` replaces `asChild`. Ours adds `variant`: `default`, or `text`, a trigger drawn as text cut to one line with a keyboard focus ring (`CutText`; [decision](../../explorations/ui-sdk-migration/decisions/2026-12-09-hover-card-trigger-keeps-its-text-variant.md)) | `hover-card-trigger` |
 | `HoverCardContent` | `HoverCardContent` | ours kept: `align="center"`, `sideOffset={4}`. ui-sdk: `side`, `alignOffset`, `anchor`, `keepMounted` | `hover-card-content` |
 | `HoverCardArrow` | `HoverCardArrow` | new export | `hover-card-arrow` |
 

@@ -60,7 +60,13 @@ Each lane owns the files in its row and no other; two lanes never touch one file
 
 - Nothing open before step 0. File names follow ui-sdk's, `@shadcn/lint` stays and the kit keeps its exemption from
   the UI-grammar laws (decisions of 2026-12-09).
+- Follow-up after the migration's pull request lands, in a pull request of its own: merge the five real duplicates
+  (`attachRef` in tour and stepper, `TourArrow` and `PopoverArrow`, `StepperContent` and `TabsPanel`, `StepperPrev`
+  and `StepperNext`, `browserLint` and `screenLint`) and drop their similar-code verdicts
+  ([decision](../../explorations/ui-sdk-migration/decisions/2026-12-09-the-kits-look-alike-wrappers-keep-their-verdicts-and-five-duplicates-merge-later.md)).
 
 ## Log
 
 - 2026-12-09. Seeded from the brief, which Benjamin confirmed matches, with twelve decisions answered by dialog.
+- 2026-12-09. Benjamin chose by dialog to keep the 357 similar-code verdicts and merge the five real duplicates in a
+  follow-up, and to keep `HoverCardTrigger`'s `variant="text"`, now in the contract.
