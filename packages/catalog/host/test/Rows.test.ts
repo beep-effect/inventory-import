@@ -110,7 +110,8 @@ describe("an item row", () => {
   it.effect(
     "reads no country of origin from a row without one, and the text of a row with one",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      assertNone(storedItem(yield* ItemRow.decodeEffect(stored)).countryOfOrigin)
+      const none = yield* ItemRow.decodeEffect(stored)
+      assertNone(storedItem(none).countryOfOrigin)
       const made = yield* ItemRow.decodeEffect({ ...stored, countryOfOrigin: "Germany" })
       assertSome(storedItem(made).countryOfOrigin, "Germany")
     })

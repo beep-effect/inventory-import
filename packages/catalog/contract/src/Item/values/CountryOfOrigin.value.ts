@@ -18,7 +18,7 @@ import { $I } from "../../internal/identity.ts"
 export const maxCountryOfOriginLength = 100
 
 /**
- * Where an item was made, as plain text: up to `maxCountryOfOriginLength` characters.
+ * Where the item was made, as plain text, up to 100 characters
  *
  * @category models
  */

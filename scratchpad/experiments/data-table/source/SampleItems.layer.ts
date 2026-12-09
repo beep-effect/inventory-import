@@ -59,6 +59,7 @@ const readyItems: {
           Effect.flatMap((fields) =>
             S.decodeEffect(StoredItem)({
               ...fields,
+              countryOfOrigin: null,
               id: `${idPrefix}-0000-4000-8000-${Str.padStart(`${rowNumber}`, 12, "0")}`,
               createdAt: "2026-01-01T00:00:00.000Z",
               createdBy: "Sample import",

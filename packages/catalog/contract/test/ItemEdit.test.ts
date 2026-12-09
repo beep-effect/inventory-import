@@ -51,11 +51,13 @@ describe("the item edit request", () => {
   it.effect(
     "accepts a null country of origin as none, and one of up to 100 characters as written",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, SchemaIssue.Issue> {
-      assertNone((yield* decoding.decodeUnknownEffect(wire)).countryOfOrigin)
+      const none = yield* decoding.decodeUnknownEffect(wire)
+      assertNone(none.countryOfOrigin)
       const made = yield* decoding.decodeUnknownEffect({ ...wire, countryOfOrigin: "Germany" })
       assertSome(made.countryOfOrigin, "Germany")
       const longest = Str.repeat(100)("c")
-      assertSome((yield* decoding.decodeUnknownEffect({ ...wire, countryOfOrigin: longest })).countryOfOrigin, longest)
+      const atLimitCountry = yield* decoding.decodeUnknownEffect({ ...wire, countryOfOrigin: longest })
+      assertSome(atLimitCountry.countryOfOrigin, longest)
     })
   )
 

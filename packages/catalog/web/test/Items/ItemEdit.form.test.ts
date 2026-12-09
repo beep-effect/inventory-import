@@ -271,9 +271,8 @@ describe("the country of origin box", () => {
       const wire = yield* ItemEdit.encodeEffect(ItemEdit.make(Struct.assign(typed, { revision })))
       expect(wire.countryOfOrigin).toBe("Germany")
       const empty = yield* Effect.fromResult(itemEditForm.read({ ...good, countryOfOrigin: "  " }))
-      expect((yield* ItemEdit.encodeEffect(ItemEdit.make(Struct.assign(empty, { revision })))).countryOfOrigin).toBe(
-        null
-      )
+      const emptyWire = yield* ItemEdit.encodeEffect(ItemEdit.make(Struct.assign(empty, { revision })))
+      expect(emptyWire.countryOfOrigin).toBe(null)
       const refused = Result.match(itemEditForm.read({ ...good, countryOfOrigin: Str.repeat(101)("c") }), {
         onFailure: (said) => said.fields,
         onSuccess: () => ({})
@@ -286,7 +285,8 @@ describe("the country of origin box", () => {
   it.effect(
     "opens on a stored item's country, or empty for none, and reads back into the same value",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | Problems> {
-      expect((yield* boxesOf(stored)).countryOfOrigin).toBe("")
+      const unset = yield* boxesOf(stored)
+      expect(unset.countryOfOrigin).toBe("")
       const made = StoredItem.make(Struct.assign(stored, { countryOfOrigin: O.some("Viet Nam") }))
       const boxes = yield* boxesOf(made)
       expect(boxes.countryOfOrigin).toBe("Viet Nam")

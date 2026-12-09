@@ -174,6 +174,7 @@ export const catalogFixtures = {
     discontinuedOn: null,
     dimensions: null,
     vendors: "[]",
+    countryOfOrigin: null,
     importId: id,
     batchId: id,
     sourceRow: 1,

@@ -26,8 +26,8 @@ import type { DataTableFeatures } from "@inventory/ui/components/data-table/data
 import {
   ItemCellActive,
   ItemCellAdded,
-  ItemCellCountryOfOrigin,
   ItemCellCategory,
+  ItemCellCountryOfOrigin,
   ItemCellDimensions,
   ItemCellDiscontinued,
   ItemCellEdit,
