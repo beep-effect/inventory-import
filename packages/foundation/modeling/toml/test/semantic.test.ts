@@ -5,16 +5,14 @@ import * as Eq from "effect/Equal"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
-import * as Result from "effect/Result"
 
 import { TomlLocalDate } from "@beep/toml/TomlDateTime"
 import type { TomlArrayTableHeader, TomlKeyValue, TomlTableHeader } from "@beep/toml/TomlNode"
 import { TomlExpression } from "@beep/toml/TomlNode"
 
-import type { TomlSemanticErrorCodeRaw } from "../src/internal/diagnostics.ts"
-import { RawTomlError } from "../src/internal/diagnostics.ts"
 import { parseExpressions } from "../src/internal/parser.ts"
 import { analyze, buildValue } from "../src/internal/semantic.ts"
+import { assertRawError } from "./support/rawFailure.ts"
 
 function analyzeSrc(src: string): void {
   analyze(parseExpressions(src))
@@ -28,49 +26,25 @@ function build(src: string): Record<string, unknown> {
   return value
 }
 
-const semanticFailure = (src: string): RawTomlError =>
-  Result.match(
-    Result.try(() => analyze(parseExpressions(src))),
-    {
-      onFailure: (error) =>
-        RawTomlError.is(error) ? error : assert.fail(`expected RawTomlError, got ${String(error)}`),
-      onSuccess: () => assert.fail("expected RawTomlError, but nothing was thrown")
-    }
-  )
-
-const assertSemanticError = (expected: { readonly src: string; readonly code: TomlSemanticErrorCodeRaw }): void => {
-  assert.strictEqual(semanticFailure(expected.src).diagnostic.code, expected.code)
-}
-
-const assertSemanticErrorAt = (expected: {
-  readonly src: string
-  readonly code: TomlSemanticErrorCodeRaw
-  readonly offset: number
-}): void => {
-  const error = semanticFailure(expected.src)
-  assert.strictEqual(error.diagnostic.code, expected.code)
-  assert.strictEqual(error.diagnostic.offset, expected.offset)
-}
-
 describe("semantic", () => {
   describe("duplicate keys", () => {
     it("rejects a plain duplicate key", () => {
-      assertSemanticErrorAt({ src: "a=1\na=2", code: "DuplicateKey", offset: 4 })
+      assertRawError({ run: () => analyzeSrc("a=1\na=2"), code: "DuplicateKey", offset: 4 })
     })
     it("rejects a quoted respelling of the same key", () => {
-      assertSemanticErrorAt({ src: 'a=1\n"a"=2', code: "DuplicateKey", offset: 4 })
+      assertRawError({ run: () => analyzeSrc('a=1\n"a"=2'), code: "DuplicateKey", offset: 4 })
     })
     it("rejects a duplicate key inside a table section", () => {
-      assertSemanticError({ src: "[t]\nx=1\nx=2", code: "DuplicateKey" })
+      assertRawError({ run: () => analyzeSrc("[t]\nx=1\nx=2"), code: "DuplicateKey" })
     })
     it("rejects assigning over a dotted-created table [invalid/table/append-with-dotted-keys-05]", () => {
-      assertSemanticError({ src: "a.b.c=1\na.b=2", code: "DuplicateKey" })
+      assertRawError({ run: () => analyzeSrc("a.b.c=1\na.b=2"), code: "DuplicateKey" })
     })
     it("rejects overwriting a dotted-created table with an inline table [invalid/inline-table/overwrite-01]", () => {
-      assertSemanticError({ src: "a.b=0\na={}", code: "DuplicateKey" })
+      assertRawError({ run: () => analyzeSrc("a.b=0\na={}"), code: "DuplicateKey" })
     })
     it("rejects assigning over an array-of-tables name from its parent section [invalid/table/overwrite-array-in-parent]", () => {
-      assertSemanticError({ src: "[[p.arr]]\n[p]\narr=2", code: "DuplicateKey" })
+      assertRawError({ run: () => analyzeSrc("[[p.arr]]\n[p]\narr=2"), code: "DuplicateKey" })
     })
     it("allows the same key name in different tables", () => {
       assert.deepStrictEqual(build("a=1\n[t]\na=2"), { a: 1, t: { a: 2 } })
@@ -82,22 +56,22 @@ describe("semantic", () => {
       assert.deepStrictEqual(build("[a.b]\n[a]"), { a: { b: {} } })
     })
     it("rejects defining the same table twice", () => {
-      assertSemanticErrorAt({ src: "[a]\n[a]", code: "TableRedefined", offset: 5 })
+      assertRawError({ run: () => analyzeSrc("[a]\n[a]"), code: "TableRedefined", offset: 5 })
     })
     it("rejects a table header over an existing value", () => {
-      assertSemanticError({ src: "a=1\n[a]", code: "TableRedefined" })
+      assertRawError({ run: () => analyzeSrc("a=1\n[a]"), code: "TableRedefined" })
     })
     it("rejects promoting the implicit super-table twice [invalid/table/super-twice]", () => {
-      assertSemanticError({ src: "[a.b]\n[a]\n[a]", code: "TableRedefined" })
+      assertRawError({ run: () => analyzeSrc("[a.b]\n[a]\n[a]"), code: "TableRedefined" })
     })
     it("rejects reopening an explicitly defined sub-table", () => {
-      assertSemanticError({ src: "[a.b]\n[a]\n[a.b]", code: "TableRedefined" })
+      assertRawError({ run: () => analyzeSrc("[a.b]\n[a]\n[a.b]"), code: "TableRedefined" })
     })
     it("rejects a header over a key defined in the parent table [invalid/table/redefine-01]", () => {
-      assertSemanticError({ src: "[a]\nb=1\n[a.b]", code: "TableRedefined" })
+      assertRawError({ run: () => analyzeSrc("[a]\nb=1\n[a.b]"), code: "TableRedefined" })
     })
     it("rejects header navigation through a value", () => {
-      assertSemanticError({ src: "a=1\n[a.b]", code: "TableRedefined" })
+      assertRawError({ run: () => analyzeSrc("a=1\n[a.b]"), code: "TableRedefined" })
     })
     it("allows a sibling sub-table after the super-table is promoted", () => {
       assert.deepStrictEqual(build("[a.b]\n[a]\n[a.c]"), { a: { b: {}, c: {} } })
@@ -109,10 +83,10 @@ describe("semantic", () => {
       assert.deepStrictEqual(build("[a]\nb.c=1\nb.d=2"), { a: { b: { c: 1, d: 2 } } })
     })
     it("rejects a header landing on a dotted-created table [invalid/table/redefine-02]", () => {
-      assertSemanticError({ src: "[a]\nb.c=1\n[a.b]", code: "TableRedefined" })
+      assertRawError({ run: () => analyzeSrc("[a]\nb.c=1\n[a.b]"), code: "TableRedefined" })
     })
     it("rejects a header landing on a dotted-created value [invalid/table/redefine-03 (final segment is the dotted-created t3)]", () => {
-      assertSemanticError({ src: "[t1]\nt2.t3.v=0\n[t1.t2.t3]", code: "TableRedefined" })
+      assertRawError({ run: () => analyzeSrc("[t1]\nt2.t3.v=0\n[t1.t2.t3]"), code: "TableRedefined" })
     })
     it("allows a header to define a new sub-table inside a dotted-created table [valid/spec-1.0.0/table-9]", () => {
       assert.deepStrictEqual(build('[fruit]\napple.color="red"\n[fruit.apple.texture]\nsmooth=true'), {
@@ -125,16 +99,16 @@ describe("semantic", () => {
       })
     })
     it("rejects dotted extension of a header-implicit table [invalid/table/append-with-dotted-keys-01 (shape)]", () => {
-      assertSemanticError({ src: "[a.b.c]\n[a]\nb.d=1", code: "DottedKeyConflict" })
+      assertRawError({ run: () => analyzeSrc("[a.b.c]\n[a]\nb.d=1"), code: "DottedKeyConflict" })
     })
     it("rejects dotted extension of an explicitly defined table [invalid/inline-table/overwrite-09 (shape)]", () => {
-      assertSemanticError({ src: "[a.b]\nx.y=1\n[a]\nb.z=1", code: "DottedKeyConflict" })
+      assertRawError({ run: () => analyzeSrc("[a.b]\nx.y=1\n[a]\nb.z=1"), code: "DottedKeyConflict" })
     })
     it("rejects dotted keys through a value", () => {
-      assertSemanticError({ src: "a.b=1\na.b.c=2", code: "DottedKeyConflict" })
+      assertRawError({ run: () => analyzeSrc("a.b=1\na.b.c=2"), code: "DottedKeyConflict" })
     })
     it("rejects dotted keys extending a plain value", () => {
-      assertSemanticError({ src: "a=1\na.b=2", code: "DottedKeyConflict" })
+      assertRawError({ run: () => analyzeSrc("a=1\na.b=2"), code: "DottedKeyConflict" })
     })
   })
 
@@ -157,25 +131,25 @@ describe("semantic", () => {
       })
     })
     it("rejects [[t]] over an explicit table", () => {
-      assertSemanticError({ src: "[t]\n[[t]]", code: "ArrayOfTablesConflict" })
+      assertRawError({ run: () => analyzeSrc("[t]\n[[t]]"), code: "ArrayOfTablesConflict" })
     })
     it("rejects [[t]] over a static array [invalid/array/tables-01]", () => {
-      assertSemanticError({ src: "t=[1]\n[[t]]", code: "ArrayOfTablesConflict" })
+      assertRawError({ run: () => analyzeSrc("t=[1]\n[[t]]"), code: "ArrayOfTablesConflict" })
     })
     it("rejects [t] over an array of tables", () => {
-      assertSemanticError({ src: "[[t]]\n[t]", code: "TableRedefined" })
+      assertRawError({ run: () => analyzeSrc("[[t]]\n[t]"), code: "TableRedefined" })
     })
     it("rejects reopening an array-of-tables name as a plain table [invalid/array/tables-02]", () => {
-      assertSemanticError({ src: "[[f]]\n[[f.v]]\n[f.v]", code: "TableRedefined" })
+      assertRawError({ run: () => analyzeSrc("[[f]]\n[[f.v]]\n[f.v]"), code: "TableRedefined" })
     })
     it("rejects dotted keys through an array-of-tables name [invalid/table/append-with-dotted-keys-03]", () => {
-      assertSemanticError({ src: "[[a.b]]\n[a]\nb.y=2", code: "DottedKeyConflict" })
+      assertRawError({ run: () => analyzeSrc("[[a.b]]\n[a]\nb.y=2"), code: "DottedKeyConflict" })
     })
     it("rejects a dotted key landing on an array-of-tables name [invalid/array/extend-defined-aot]", () => {
-      assertSemanticError({ src: "[[tab.arr]]\n[tab]\narr.val1=1", code: "DottedKeyConflict" })
+      assertRawError({ run: () => analyzeSrc("[[tab.arr]]\n[tab]\narr.val1=1"), code: "DottedKeyConflict" })
     })
     it("rejects header navigation into a static array [invalid/array/extending-table]", () => {
-      assertSemanticError({ src: "a=[{b=1}]\n[a.c]", code: "ArrayOfTablesConflict" })
+      assertRawError({ run: () => analyzeSrc("a=[{b=1}]\n[a.c]"), code: "ArrayOfTablesConflict" })
     })
   })
 
@@ -187,43 +161,43 @@ describe("semantic", () => {
       assert.deepStrictEqual(build("arr=[{a.b=1}, {a.b=2}]"), { arr: [{ a: { b: 1 } }, { a: { b: 2 } }] })
     })
     it("rejects extending an inline table with a header", () => {
-      assertSemanticError({ src: "a={b=1}\n[a.c]", code: "InlineTableExtended" })
+      assertRawError({ run: () => analyzeSrc("a={b=1}\n[a.c]"), code: "InlineTableExtended" })
     })
     it("rejects extending an inline table with a dotted key", () => {
-      assertSemanticErrorAt({ src: "a={b=1}\na.c=2", code: "InlineTableExtended", offset: 8 })
+      assertRawError({ run: () => analyzeSrc("a={b=1}\na.c=2"), code: "InlineTableExtended", offset: 8 })
     })
     it("rejects a header reopening a sub-key of an inline table [invalid/inline-table/overwrite-02]", () => {
-      assertSemanticError({ src: "a={}\n[a.b]", code: "InlineTableExtended" })
+      assertRawError({ run: () => analyzeSrc("a={}\n[a.b]"), code: "InlineTableExtended" })
     })
     it("rejects redefining an inline table name with a header", () => {
-      assertSemanticError({ src: "a={}\n[a]", code: "TableRedefined" })
+      assertRawError({ run: () => analyzeSrc("a={}\n[a]"), code: "TableRedefined" })
     })
     it("rejects [[...]] through an inline table [invalid/inline-table/overwrite-04]", () => {
-      assertSemanticError({ src: "i={n={}}\n[[i.n]]", code: "InlineTableExtended" })
+      assertRawError({ run: () => analyzeSrc("i={n={}}\n[[i.n]]"), code: "InlineTableExtended" })
     })
     it("rejects duplicate keys inside an inline table [invalid/inline-table/duplicate-key-01]", () => {
-      assertSemanticError({ src: "a={b=1, b=2}", code: "DuplicateKey" })
+      assertRawError({ run: () => analyzeSrc("a={b=1, b=2}"), code: "DuplicateKey" })
     })
     it("rejects dotted duplicates inside an inline table [invalid/inline-table/duplicate-key-02]", () => {
-      assertSemanticError({ src: "t={a.dupe=1, a.dupe=2}", code: "DuplicateKey" })
+      assertRawError({ run: () => analyzeSrc("t={a.dupe=1, a.dupe=2}"), code: "DuplicateKey" })
     })
     it("rejects overwriting a dotted-created inline sub-table [invalid/inline-table/overwrite-10]", () => {
-      assertSemanticError({ src: "a={b.a=1, b=2}", code: "DuplicateKey" })
+      assertRawError({ run: () => analyzeSrc("a={b.a=1, b=2}"), code: "DuplicateKey" })
     })
     it("rejects extending a closed nested inline table [invalid/inline-table/duplicate-key-03 / overwrite-08]", () => {
-      assertSemanticError({ src: 't={f={a.c="red"}, f.a.t=1}', code: "InlineTableExtended" })
+      assertRawError({ run: () => analyzeSrc('t={f={a.c="red"}, f.a.t=1}'), code: "InlineTableExtended" })
     })
     it("rejects dotted keys through an inline value [invalid/inline-table/duplicate-key-04]", () => {
-      assertSemanticError({ src: 't={a.b=1, a.b.c="x"}', code: "DottedKeyConflict" })
+      assertRawError({ run: () => analyzeSrc('t={a.b=1, a.b.c="x"}'), code: "DottedKeyConflict" })
     })
     it("rejects dotted extension of an inline scalar entry [invalid/table/append-with-dotted-keys-07]", () => {
-      assertSemanticError({ src: 'a={k1=1, k1.name="joe"}', code: "DottedKeyConflict" })
+      assertRawError({ run: () => analyzeSrc('a={k1=1, k1.name="joe"}'), code: "DottedKeyConflict" })
     })
     it("validates inline tables nested inside arrays", () => {
-      assertSemanticError({ src: "arr=[{b=1, b=2}]", code: "DuplicateKey" })
+      assertRawError({ run: () => analyzeSrc("arr=[{b=1, b=2}]"), code: "DuplicateKey" })
     })
     it("validates inline tables nested inside nested arrays", () => {
-      assertSemanticError({ src: "arr=[[{b=1, b=2}]]", code: "DuplicateKey" })
+      assertRawError({ run: () => analyzeSrc("arr=[[{b=1, b=2}]]"), code: "DuplicateKey" })
     })
   })
 

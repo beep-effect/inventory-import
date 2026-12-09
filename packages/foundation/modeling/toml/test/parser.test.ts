@@ -21,7 +21,7 @@ import {
 } from "@beep/toml/TomlNode"
 
 import { parseExpressions } from "../src/internal/parser.ts"
-import { assertRawError, assertRawErrorAt, guardFailure } from "./support/rawFailure.ts"
+import { assertRawError, guardFailure } from "./support/rawFailure.ts"
 
 const tiles = (src: string): ReadonlyArray<TomlExpression> => {
   const exprs = parseExpressions(src)
@@ -257,10 +257,10 @@ describe("parser", () => {
       assertRawError({ run: () => parseExpressions("a = # comment"), code: "ExpectedValue" })
     })
     it("throws ExpectedEquals when the equals sign is missing", () => {
-      assertRawErrorAt({ run: () => parseExpressions("a 1"), code: "ExpectedEquals", offset: 2 })
+      assertRawError({ run: () => parseExpressions("a 1"), code: "ExpectedEquals", offset: 2 })
     })
     it("throws ExpectedKey on missing or empty keys", () => {
-      assertRawErrorAt({ run: () => parseExpressions("= 1"), code: "ExpectedKey", offset: 0 })
+      assertRawError({ run: () => parseExpressions("= 1"), code: "ExpectedKey", offset: 0 })
       assertRawError({ run: () => parseExpressions("[a.]"), code: "ExpectedKey" })
       assertRawError({ run: () => parseExpressions("[.a]"), code: "ExpectedKey" })
       assertRawError({ run: () => parseExpressions("a. = 1"), code: "ExpectedKey" })
@@ -287,8 +287,8 @@ describe("parser", () => {
       assertRawError({ run: () => parseExpressions("a = {b = 1,,c = 2}"), code: "ExpectedKey" })
     })
     it("throws ExpectedNewline on junk after a value or header", () => {
-      assertRawErrorAt({ run: () => parseExpressions("a = 1 b = 2"), code: "ExpectedNewline", offset: 6 })
-      assertRawErrorAt({ run: () => parseExpressions("[t] x"), code: "ExpectedNewline", offset: 4 })
+      assertRawError({ run: () => parseExpressions("a = 1 b = 2"), code: "ExpectedNewline", offset: 6 })
+      assertRawError({ run: () => parseExpressions("[t] x"), code: "ExpectedNewline", offset: 4 })
     })
   })
 

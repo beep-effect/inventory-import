@@ -38,6 +38,7 @@ import * as Str from "effect/String"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "./internal/identity.ts"
+import { parseEachLine } from "./internal/lines.ts"
 
 /**
  * A documented GitHub closing keyword in canonical lowercase form.
@@ -317,11 +318,5 @@ export const parseBareLineReference = (line: string): O.Option<BareLineReference
  *
  * @category converting
  */
-export const parseBareLines = (text: string): ReadonlyArray<BareLineReference> => {
-  const references: Array<BareLineReference> = []
-  for (const line of Str.split(text, "\n")) {
-    const parsed = parseBareLineReference(line)
-    if (O.isSome(parsed)) references.push(parsed.value)
-  }
-  return references
-}
+export const parseBareLines = (text: string): ReadonlyArray<BareLineReference> =>
+  parseEachLine(parseBareLineReference)(text)

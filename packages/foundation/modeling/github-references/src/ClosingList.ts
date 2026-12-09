@@ -54,6 +54,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { ClosingKeyword } from "./IssueReferences.ts"
 import { $I } from "./internal/identity.ts"
+import { parseEachLine } from "./internal/lines.ts"
 
 /**
  * A non-closing reference keyword in canonical lowercase form.
@@ -511,14 +512,8 @@ export const parseClosingList = (line: string): O.Option<ClosingList> =>
  *
  * @category converting
  */
-export const parseReferenceLists = (text: string): ReadonlyArray<ReferenceList> => {
-  const lists: Array<ReferenceList> = []
-  for (const line of Str.split(text, "\n")) {
-    const parsed = parseReferenceList(line)
-    if (O.isSome(parsed)) lists.push(parsed.value)
-  }
-  return lists
-}
+export const parseReferenceLists = (text: string): ReadonlyArray<ReferenceList> =>
+  parseEachLine(parseReferenceList)(text)
 
 /**
  * Every closing list a whole text carries, one whole-line list per line.
@@ -541,14 +536,7 @@ export const parseReferenceLists = (text: string): ReadonlyArray<ReferenceList> 
  *
  * @category converting
  */
-export const parseClosingLists = (text: string): ReadonlyArray<ClosingList> => {
-  const lists: Array<ClosingList> = []
-  for (const line of Str.split(text, "\n")) {
-    const parsed = parseClosingList(line)
-    if (O.isSome(parsed)) lists.push(parsed.value)
-  }
-  return lists
-}
+export const parseClosingLists = (text: string): ReadonlyArray<ClosingList> => parseEachLine(parseClosingList)(text)
 
 const isWordChar = (char: string | undefined): boolean => isAsciiLetter(char) || isDigit(char) || char === "_"
 

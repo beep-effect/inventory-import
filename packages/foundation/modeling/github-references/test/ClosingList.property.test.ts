@@ -6,6 +6,7 @@ import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
 import { fcRuns } from "./support/fcRuns.ts"
+import { layoutHarvest } from "./support/harvest.ts"
 import { shouted } from "./support/spellings.ts"
 
 const runs = { arbitrary: fcRuns(100) }
@@ -59,25 +60,13 @@ class Sample extends S.Opaque<Sample, { readonly brand: unique symbol }>()(
     colon: S.Boolean
   })
 ) {}
-const stringifyList = (value: G.ClosingList | G.ReferenceList): string =>
-  value.keyword +
-  " " +
+const issueItems = (value: { readonly issueNumbers: ReadonlyArray<number> }): string =>
   A.join(
     A.map(value.issueNumbers, (issue) => `#${issue}`),
     ","
   )
-const stringifyHarvest = (values: ReadonlyArray<G.HarvestedReferenceList>): string => {
-  let text = ""
-  for (const value of values) {
-    const items = A.join(
-      A.map(value.issueNumbers, (issue) => `#${issue}`),
-      ","
-    )
-    text += Str.repeat(value.start - text.length)(" ")
-    text += value.keyword + Str.repeat(value.end - value.start - value.keyword.length - items.length)(" ") + items
-  }
-  return text
-}
+const stringifyList = (value: G.ClosingList | G.ReferenceList): string => value.keyword + " " + issueItems(value)
+const stringifyHarvest = layoutHarvest((value: G.HarvestedReferenceList) => issueItems(value))
 const singleProperty: {
   <T>(parse: (text: string) => O.Option<T>, stringify: (value: T) => string): (name: string) => void
   <T>(name: string, parse: (text: string) => O.Option<T>, stringify: (value: T) => string): void

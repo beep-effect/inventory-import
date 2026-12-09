@@ -18,7 +18,7 @@ import {
   scanWhitespace,
   skipBom
 } from "../src/internal/scanner.ts"
-import { assertRawErrorAt } from "./support/rawFailure.ts"
+import { assertRawError } from "./support/rawFailure.ts"
 
 const classifyInstance: {
   <T>(ctor: abstract new (...args: never[]) => T): (token: string) => T
@@ -58,30 +58,30 @@ describe("scanner", () => {
       assert.strictEqual(scanMultilineBasicString('"""\na\\x0d\\x0a\nb"""', 0).value, "a\r\n\nb")
     })
     it("throws UnterminatedString at EOF and on a trailing backslash", () => {
-      assertRawErrorAt({ run: () => scanBasicString('"abc', 0), code: "UnterminatedString", offset: 0 })
-      assertRawErrorAt({ run: () => scanBasicString('"a\\', 0), code: "UnterminatedString", offset: 0 })
+      assertRawError({ run: () => scanBasicString('"abc', 0), code: "UnterminatedString", offset: 0 })
+      assertRawError({ run: () => scanBasicString('"a\\', 0), code: "UnterminatedString", offset: 0 })
     })
     it("throws InvalidEscape on an unknown escape", () => {
-      assertRawErrorAt({ run: () => scanBasicString('"a\\zb"', 0), code: "InvalidEscape", offset: 2 })
+      assertRawError({ run: () => scanBasicString('"a\\zb"', 0), code: "InvalidEscape", offset: 2 })
     })
     it("throws InvalidUnicodeEscape on surrogates, out-of-range and short hex", () => {
-      assertRawErrorAt({ run: () => scanBasicString('"\\uD800"', 0), code: "InvalidUnicodeEscape", offset: 1 })
-      assertRawErrorAt({ run: () => scanBasicString('"\\U00110000"', 0), code: "InvalidUnicodeEscape", offset: 1 })
-      assertRawErrorAt({ run: () => scanBasicString('"\\u00G0"', 0), code: "InvalidUnicodeEscape", offset: 1 })
-      assertRawErrorAt({ run: () => scanBasicString('"\\u00"', 0), code: "InvalidUnicodeEscape", offset: 1 })
-      assertRawErrorAt({ run: () => scanBasicString('"\\xG0"', 0), code: "InvalidUnicodeEscape", offset: 1 })
-      assertRawErrorAt({ run: () => scanBasicString('"\\x4"', 0), code: "InvalidUnicodeEscape", offset: 1 })
+      assertRawError({ run: () => scanBasicString('"\\uD800"', 0), code: "InvalidUnicodeEscape", offset: 1 })
+      assertRawError({ run: () => scanBasicString('"\\U00110000"', 0), code: "InvalidUnicodeEscape", offset: 1 })
+      assertRawError({ run: () => scanBasicString('"\\u00G0"', 0), code: "InvalidUnicodeEscape", offset: 1 })
+      assertRawError({ run: () => scanBasicString('"\\u00"', 0), code: "InvalidUnicodeEscape", offset: 1 })
+      assertRawError({ run: () => scanBasicString('"\\xG0"', 0), code: "InvalidUnicodeEscape", offset: 1 })
+      assertRawError({ run: () => scanBasicString('"\\x4"', 0), code: "InvalidUnicodeEscape", offset: 1 })
     })
     it("throws ControlCharacterInString on raw control characters including DEL", () => {
-      assertRawErrorAt({ run: () => scanBasicString('"a\u0001b"', 0), code: "ControlCharacterInString", offset: 2 })
-      assertRawErrorAt({ run: () => scanBasicString('"a\u007Fb"', 0), code: "ControlCharacterInString", offset: 2 })
+      assertRawError({ run: () => scanBasicString('"a\u0001b"', 0), code: "ControlCharacterInString", offset: 2 })
+      assertRawError({ run: () => scanBasicString('"a\u007Fb"', 0), code: "ControlCharacterInString", offset: 2 })
     })
     it("allows a raw tab", () => {
       assert.strictEqual(scanBasicString('"a\tb"', 0).value, "a\tb")
     })
     it("throws UnterminatedString on a raw newline", () => {
-      assertRawErrorAt({ run: () => scanBasicString('"a\nb"', 0), code: "UnterminatedString", offset: 0 })
-      assertRawErrorAt({ run: () => scanBasicString('"a\r\nb"', 0), code: "UnterminatedString", offset: 0 })
+      assertRawError({ run: () => scanBasicString('"a\nb"', 0), code: "UnterminatedString", offset: 0 })
+      assertRawError({ run: () => scanBasicString('"a\r\nb"', 0), code: "UnterminatedString", offset: 0 })
     })
   })
 
@@ -93,12 +93,12 @@ describe("scanner", () => {
       assert.strictEqual(scanLiteralString("'a\\nb'", 0).value, "a\\nb")
     })
     it("rejects control characters but allows tab", () => {
-      assertRawErrorAt({ run: () => scanLiteralString("'a\u0001b'", 0), code: "ControlCharacterInString", offset: 2 })
+      assertRawError({ run: () => scanLiteralString("'a\u0001b'", 0), code: "ControlCharacterInString", offset: 2 })
       assert.strictEqual(scanLiteralString("'a\tb'", 0).value, "a\tb")
     })
     it("throws UnterminatedString at EOF and on a raw newline", () => {
-      assertRawErrorAt({ run: () => scanLiteralString("'abc", 0), code: "UnterminatedString", offset: 0 })
-      assertRawErrorAt({ run: () => scanLiteralString("'a\nb'", 0), code: "UnterminatedString", offset: 0 })
+      assertRawError({ run: () => scanLiteralString("'abc", 0), code: "UnterminatedString", offset: 0 })
+      assertRawError({ run: () => scanLiteralString("'a\nb'", 0), code: "UnterminatedString", offset: 0 })
     })
   })
 
@@ -137,14 +137,14 @@ describe("scanner", () => {
       assert.strictEqual(onlyQuotes.end, 8)
     })
     it("throws InvalidEscape on a backslash followed by whitespace and non-newline content", () => {
-      assertRawErrorAt({ run: () => scanMultilineBasicString('"""a \\ b"""', 0), code: "InvalidEscape", offset: 5 })
+      assertRawError({ run: () => scanMultilineBasicString('"""a \\ b"""', 0), code: "InvalidEscape", offset: 5 })
     })
     it("still decodes escapes", () => {
       assert.strictEqual(scanMultilineBasicString('"""\\u0041\\t"""', 0).value, "A\t")
     })
     it("throws UnterminatedString at EOF and BareCarriageReturn on a lone CR", () => {
-      assertRawErrorAt({ run: () => scanMultilineBasicString('"""abc""', 0), code: "UnterminatedString", offset: 0 })
-      assertRawErrorAt({ run: () => scanMultilineBasicString('"""a\rb"""', 0), code: "BareCarriageReturn", offset: 4 })
+      assertRawError({ run: () => scanMultilineBasicString('"""abc""', 0), code: "UnterminatedString", offset: 0 })
+      assertRawError({ run: () => scanMultilineBasicString('"""a\rb"""', 0), code: "BareCarriageReturn", offset: 4 })
     })
   })
 
@@ -168,8 +168,8 @@ describe("scanner", () => {
       assert.strictEqual(one.end, 8)
     })
     it("throws UnterminatedString at EOF and BareCarriageReturn on a lone CR", () => {
-      assertRawErrorAt({ run: () => scanMultilineLiteralString("'''abc", 0), code: "UnterminatedString", offset: 0 })
-      assertRawErrorAt({
+      assertRawError({ run: () => scanMultilineLiteralString("'''abc", 0), code: "UnterminatedString", offset: 0 })
+      assertRawError({
         run: () => scanMultilineLiteralString("'''a\rb'''", 0),
         code: "BareCarriageReturn",
         offset: 4
@@ -207,7 +207,7 @@ describe("scanner", () => {
       assert.deepStrictEqual(scanComment("#c\r\nx", 0), { value: "c", end: 2 })
     })
     it("rejects control characters but allows tab", () => {
-      assertRawErrorAt({ run: () => scanComment("# a\u0001", 0), code: "ControlCharacterInComment", offset: 3 })
+      assertRawError({ run: () => scanComment("# a\u0001", 0), code: "ControlCharacterInComment", offset: 3 })
       assert.strictEqual(scanComment("# a\tb", 0).value, " a\tb")
     })
   })
@@ -238,23 +238,23 @@ describe("scanner", () => {
       assert.strictEqual(classifyValueToken("9223372036854775807", 0), 9223372036854775807n)
       assert.strictEqual(classifyValueToken("-9223372036854775808", 0), -9223372036854775808n)
       assert.strictEqual(classifyValueToken("0x7FFFFFFFFFFFFFFF", 0), 9223372036854775807n)
-      assertRawErrorAt({
+      assertRawError({
         run: () => classifyValueToken("9223372036854775808", 0),
         code: "IntegerOutOfRange",
         offset: 0
       })
-      assertRawErrorAt({
+      assertRawError({
         run: () => classifyValueToken("-9223372036854775809", 0),
         code: "IntegerOutOfRange",
         offset: 0
       })
-      assertRawErrorAt({ run: () => classifyValueToken("0xFFFFFFFFFFFFFFFF", 0), code: "IntegerOutOfRange", offset: 0 })
+      assertRawError({ run: () => classifyValueToken("0xFFFFFFFFFFFFFFFF", 0), code: "IntegerOutOfRange", offset: 0 })
     })
     it("rejects leading zeros and misplaced underscores", () => {
-      assertRawErrorAt({ run: () => classifyValueToken("05", 3), code: "InvalidNumber", offset: 3 })
-      assertRawErrorAt({ run: () => classifyValueToken("1__2", 0), code: "InvalidNumber", offset: 0 })
-      assertRawErrorAt({ run: () => classifyValueToken("1_", 0), code: "InvalidNumber", offset: 0 })
-      assertRawErrorAt({ run: () => classifyValueToken("_1", 0), code: "InvalidValue", offset: 0 })
+      assertRawError({ run: () => classifyValueToken("05", 3), code: "InvalidNumber", offset: 3 })
+      assertRawError({ run: () => classifyValueToken("1__2", 0), code: "InvalidNumber", offset: 0 })
+      assertRawError({ run: () => classifyValueToken("1_", 0), code: "InvalidNumber", offset: 0 })
+      assertRawError({ run: () => classifyValueToken("_1", 0), code: "InvalidValue", offset: 0 })
     })
   })
 
@@ -288,9 +288,9 @@ describe("scanner", () => {
       assert.isTrue(Object.is(classifyValueToken("-0.0", 0), -0))
     })
     it("rejects a dot without digits on both sides", () => {
-      assertRawErrorAt({ run: () => classifyValueToken(".7", 0), code: "InvalidNumber", offset: 0 })
-      assertRawErrorAt({ run: () => classifyValueToken("7.", 0), code: "InvalidNumber", offset: 0 })
-      assertRawErrorAt({ run: () => classifyValueToken("3.e+20", 0), code: "InvalidNumber", offset: 0 })
+      assertRawError({ run: () => classifyValueToken(".7", 0), code: "InvalidNumber", offset: 0 })
+      assertRawError({ run: () => classifyValueToken("7.", 0), code: "InvalidNumber", offset: 0 })
+      assertRawError({ run: () => classifyValueToken("3.e+20", 0), code: "InvalidNumber", offset: 0 })
     })
   })
 
@@ -322,24 +322,24 @@ describe("scanner", () => {
       assert.strictEqual(classifyInstance("07:32:00.1234567891", TomlLocalTime).nanosecond, 123456789)
     })
     it("validates the Gregorian calendar including leap years before construction, so diagnostics carry the token offset", () => {
-      assertRawErrorAt({ run: () => classifyValueToken("2021-02-29T00:00:00Z", 0), code: "InvalidDateTime", offset: 0 })
-      assertRawErrorAt({ run: () => classifyValueToken("1900-02-29", 0), code: "InvalidDateTime", offset: 0 })
-      assertRawErrorAt({ run: () => classifyValueToken("2021-04-31", 0), code: "InvalidDateTime", offset: 0 })
-      assertRawErrorAt({ run: () => classifyValueToken("2021-13-01", 7), code: "InvalidDateTime", offset: 7 })
-      assertRawErrorAt({ run: () => classifyValueToken("2021-00-01", 0), code: "InvalidDateTime", offset: 0 })
+      assertRawError({ run: () => classifyValueToken("2021-02-29T00:00:00Z", 0), code: "InvalidDateTime", offset: 0 })
+      assertRawError({ run: () => classifyValueToken("1900-02-29", 0), code: "InvalidDateTime", offset: 0 })
+      assertRawError({ run: () => classifyValueToken("2021-04-31", 0), code: "InvalidDateTime", offset: 0 })
+      assertRawError({ run: () => classifyValueToken("2021-13-01", 7), code: "InvalidDateTime", offset: 7 })
+      assertRawError({ run: () => classifyValueToken("2021-00-01", 0), code: "InvalidDateTime", offset: 0 })
       assert.strictEqual(classifyInstance("2000-02-29", TomlLocalDate).day, 29)
       assert.strictEqual(classifyInstance("2020-02-29", TomlLocalDate).day, 29)
     })
     it("validates time and offset ranges with inclusive maxima", () => {
-      assertRawErrorAt({ run: () => classifyValueToken("1979-05-27T25:00:00Z", 0), code: "InvalidDateTime", offset: 0 })
-      assertRawErrorAt({ run: () => classifyValueToken("07:60:00", 0), code: "InvalidDateTime", offset: 0 })
-      assertRawErrorAt({ run: () => classifyValueToken("07:32:61", 0), code: "InvalidDateTime", offset: 0 })
-      assertRawErrorAt({
+      assertRawError({ run: () => classifyValueToken("1979-05-27T25:00:00Z", 0), code: "InvalidDateTime", offset: 0 })
+      assertRawError({ run: () => classifyValueToken("07:60:00", 0), code: "InvalidDateTime", offset: 0 })
+      assertRawError({ run: () => classifyValueToken("07:32:61", 0), code: "InvalidDateTime", offset: 0 })
+      assertRawError({
         run: () => classifyValueToken("1979-05-27T07:32:00+24:00", 0),
         code: "InvalidDateTime",
         offset: 0
       })
-      assertRawErrorAt({
+      assertRawError({
         run: () => classifyValueToken("1979-05-27T07:32:00+10:60", 0),
         code: "InvalidDateTime",
         offset: 0
@@ -361,9 +361,9 @@ describe("scanner", () => {
       assert.strictEqual(classifyInstance("1979-05-27 07:32-07:00", TomlOffsetDateTime).offsetMinutes, -420)
     })
     it("rejects a fractional second without seconds: secfrac nests inside the seconds group", () => {
-      assertRawErrorAt({ run: () => classifyValueToken("07:32.5", 0), code: "InvalidNumber", offset: 0 })
-      assertRawErrorAt({ run: () => classifyValueToken("1979-05-27T07:32.5", 0), code: "InvalidNumber", offset: 0 })
-      assertRawErrorAt({ run: () => classifyValueToken("1979-05-27T07:32.5Z", 0), code: "InvalidNumber", offset: 0 })
+      assertRawError({ run: () => classifyValueToken("07:32.5", 0), code: "InvalidNumber", offset: 0 })
+      assertRawError({ run: () => classifyValueToken("1979-05-27T07:32.5", 0), code: "InvalidNumber", offset: 0 })
+      assertRawError({ run: () => classifyValueToken("1979-05-27T07:32.5Z", 0), code: "InvalidNumber", offset: 0 })
     })
   })
 
@@ -373,8 +373,8 @@ describe("scanner", () => {
       assert.strictEqual(classifyValueToken("false", 0), false)
     })
     it("rejects any other casing", () => {
-      assertRawErrorAt({ run: () => classifyValueToken("True", 0), code: "InvalidValue", offset: 0 })
-      assertRawErrorAt({ run: () => classifyValueToken("TRUE", 0), code: "InvalidValue", offset: 0 })
+      assertRawError({ run: () => classifyValueToken("True", 0), code: "InvalidValue", offset: 0 })
+      assertRawError({ run: () => classifyValueToken("TRUE", 0), code: "InvalidValue", offset: 0 })
     })
   })
 
@@ -417,8 +417,8 @@ describe("scanner", () => {
 
   describe("misc", () => {
     it("throws InvalidUtf8 on U+FFFD, the lossy-decode marker of a malformed byte sequence", () => {
-      assertRawErrorAt({ run: () => assertValidUnicode('bad = "�"'), code: "InvalidUtf8", offset: 7 })
-      assertRawErrorAt({ run: () => assertValidUnicode("# �"), code: "InvalidUtf8", offset: 2 })
+      assertRawError({ run: () => assertValidUnicode('bad = "�"'), code: "InvalidUtf8", offset: 7 })
+      assertRawError({ run: () => assertValidUnicode("# �"), code: "InvalidUtf8", offset: 2 })
       assert.doesNotThrow(() => assertValidUnicode('ok = "plain"'))
     })
     it("skips a single leading BOM", () => {
@@ -431,7 +431,7 @@ describe("scanner", () => {
       assert.strictEqual(scanNewline("a\r\nb", 1), 3)
       assert.strictEqual(scanNewline("ab", 1), 1)
       assert.strictEqual(scanNewline("a", 1), 1)
-      assertRawErrorAt({ run: () => scanNewline("a\rb", 1), code: "BareCarriageReturn", offset: 1 })
+      assertRawError({ run: () => scanNewline("a\rb", 1), code: "BareCarriageReturn", offset: 1 })
     })
     it("scans spaces and tabs as whitespace", () => {
       assert.strictEqual(scanWhitespace("  \tx", 0), 3)
@@ -439,8 +439,8 @@ describe("scanner", () => {
       assert.strictEqual(scanWhitespace("x", 0), 0)
     })
     it("throws InvalidCharacter on NUL in a value token", () => {
-      assertRawErrorAt({ run: () => scanValueToken("\u0000", 0), code: "InvalidCharacter", offset: 0 })
-      assertRawErrorAt({ run: () => scanValueToken("ab\u0000", 0), code: "InvalidCharacter", offset: 2 })
+      assertRawError({ run: () => scanValueToken("\u0000", 0), code: "InvalidCharacter", offset: 0 })
+      assertRawError({ run: () => scanValueToken("ab\u0000", 0), code: "InvalidCharacter", offset: 2 })
     })
   })
 })

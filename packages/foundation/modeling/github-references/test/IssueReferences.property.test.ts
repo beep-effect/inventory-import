@@ -6,6 +6,7 @@ import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
 import { fcRuns } from "./support/fcRuns.ts"
+import { layoutHarvest } from "./support/harvest.ts"
 import { shouted } from "./support/spellings.ts"
 
 const runs = { arbitrary: fcRuns(100) }
@@ -55,15 +56,7 @@ class Sample extends S.Opaque<Sample, { readonly brand: unique symbol }>()(
 ) {}
 const stringifyBare = (value: Pick<G.BareLineReference, "keyword" | "issueNumber">): string =>
   `${value.keyword} #${value.issueNumber}`
-const stringifyHarvest = (values: ReadonlyArray<G.IssueReference>): string => {
-  let text = ""
-  for (const value of values) {
-    const item = `#${value.issueNumber}`
-    text += Str.repeat(value.start - text.length)(" ")
-    text += value.keyword + Str.repeat(value.end - value.start - value.keyword.length - item.length)(" ") + item
-  }
-  return text
-}
+const stringifyHarvest = layoutHarvest((value: G.IssueReference) => `#${value.issueNumber}`)
 describe("IssueReferences property floor", () => {
   roundTrips("ClosingKeyword", G.ClosingKeyword, Arbitrary.schema(G.ClosingKeyword))
   roundTrips("IssueReference", G.IssueReference, referenceArbitrary)

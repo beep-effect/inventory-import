@@ -5,6 +5,7 @@
  */
 
 import { assert } from "@effect/vitest"
+import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 
 import type { TomlErrorCodeRaw } from "../../src/internal/diagnostics.ts"
@@ -35,25 +36,18 @@ export const guardFailure = (run: () => unknown): GuardExceeded =>
   })
 
 /**
- * Expects an engine function to throw a RawTomlError with the given code.
+ * Expects an engine function to throw a RawTomlError with the given code, and at the given offset when one is named.
  *
  * @category predicates
  */
-export const assertRawError = (expected: { readonly run: () => unknown; readonly code: TomlErrorCodeRaw }): void => {
-  assert.strictEqual(rawFailure(expected.run).diagnostic.code, expected.code)
-}
-
-/**
- * Expects an engine function to throw a RawTomlError with the given code at the given offset.
- *
- * @category predicates
- */
-export const assertRawErrorAt = (expected: {
+export const assertRawError = (expected: {
   readonly run: () => unknown
   readonly code: TomlErrorCodeRaw
-  readonly offset: number
+  readonly offset?: number | undefined
 }): void => {
   const error = rawFailure(expected.run)
   assert.strictEqual(error.diagnostic.code, expected.code)
-  assert.strictEqual(error.diagnostic.offset, expected.offset)
+  if (P.isNumber(expected.offset)) {
+    assert.strictEqual(error.diagnostic.offset, expected.offset)
+  }
 }
