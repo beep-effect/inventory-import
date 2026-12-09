@@ -7,18 +7,22 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as HashSet from "effect/HashSet"
+import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
+import type * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import type { GraphQLSchema } from "graphql"
-import type { APIResponse, BrowserContext, Request, Route } from "playwright-core"
+import type { APIResponse, BrowserContext } from "playwright-core"
 
 import { JsonValue } from "@beep/schema/Wire"
 
+import type { HeldReply, HeldRequest } from "./BrowserGuard.task.ts"
+import { holdBrowser } from "./BrowserGuard.task.ts"
 import { bindBusinessRoute, businessRoute } from "./CaptureHttpBinding.rules.ts"
 import type { Refusal } from "./CaptureRefusals.task.ts"
 import { Decision, refuse } from "./Guard.rules.ts"
@@ -29,13 +33,19 @@ import { guard, signingInAt } from "./RequestGuard.rules.ts"
 import type { SessionPace } from "./SessionPace.task.ts"
 import type { Target } from "./Target.schema.ts"
 import { RecordList } from "./Target.schema.ts"
-import { routeRequests } from "./internal/routes.ts"
 
-const deadlineMs = 5000
+// A call may wait on the server before it answers: the own app's confirm waits up to 10 s for its stored rows.
+const deadlineMs = 15000
+const incompleteReply = "HTTP transport did not return a complete reply"
 const bodyLimit = 256 * 1024
 const utf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true })
+const encoder = new TextEncoder()
+// One JSON text as the guard and the server both read it: decoded, then written back in canonical form.
+const canonicalJson = (text: string) =>
+  O.flatMap(JsonValue.FromJson.decodeOption(text), (value) => Result.getSuccess(JsonValue.FromJson.encodeResult(value)))
 const jsonType = /^application\/json(?:\s*;\s*charset\s*=\s*(?:"utf-8"|utf-8))?$/i
 const graphqlType = /^application\/graphql(?:\s*;\s*charset\s*=\s*(?:"utf-8"|utf-8))?$/i
+const ndjsonMedia = /^application\/x-ndjson(?:\s*;\s*charset\s*=\s*(?:"utf-8"|utf-8))?$/i
 const readMethod = (method: string) => A.contains(["GET", "HEAD", "OPTIONS"], method)
 const requestHeaders = HashSet.make(
   "accept",
@@ -91,9 +101,16 @@ interface Owner {
   readonly schema?: GraphQLSchema | undefined
   readonly onRefusal: Refusal
   readonly stop: (reason: string) => void
+  // True once the session's stop has fired, from any refusal of either launch: nothing is released after it.
+  readonly isStopped?: (() => boolean) | undefined
   readonly mayWrite: () => boolean
   // True only while the person signs in on the first launch.
   readonly signingIn?: (() => boolean) | undefined
+  // Run before a request is answered, such as attaching the stream recorder to an event source's frame.
+  readonly observe?: ((request: HeldRequest) => Effect.Effect<void, string>) | undefined
+  // Aborted once the browser may release nothing more (the sign-in browser's landing check): every transport the
+  // handler started is cancelled, and none starts after it.
+  readonly released?: AbortSignal | undefined
 }
 
 const graphQlEndpoint = ({ target, url }: { readonly target: Target; readonly url: URL | null }) =>
@@ -107,16 +124,16 @@ const unsupportedRouting = ({
   method,
   signingIn
 }: {
-  readonly request: Request
+  readonly request: HeldRequest
   readonly url: URL
   readonly method: string
   readonly signingIn: boolean
 }) =>
-  url.href !== request.url() ||
+  url.href !== request.url ||
   Str.isNonEmpty(url.hash) ||
   !A.contains(methods, method) ||
   // A hop the transport answered with a redirect, which it does only while the person signs in.
-  (request.redirectedFrom() !== null && !signingIn)
+  (request.redirected && !signingIn)
 
 const allowedHeader = ({ target, key }: { readonly target: Target; readonly key: string }) =>
   HashSet.has(requestHeaders, key) || clientHint.test(key) || A.contains(target.capture.requestHeaders ?? [], key)
@@ -212,24 +229,21 @@ const captureRequest = Effect.fn("Map.captureHttpRequest")(function* ({
   target,
   signingIn
 }: {
-  readonly request: Request
+  readonly request: HeldRequest
   readonly graphql: boolean
   readonly target: Target
   readonly signingIn: boolean
 }): Effect.fn.Return<GuardRequest, string> {
-  const url = URL.parse(request.url())
-  const method = request.method()
+  const url = URL.parse(request.url)
+  const method = request.method
   if (url === null || unsupportedRouting({ request, url, method, signingIn }))
     return yield* Effect.fail("Unsupported HTTP routing")
-  const pairs = yield* Effect.tryPromise({
-    try: () => request.headersArray(),
-    catch: () => "Could not inspect HTTP headers"
-  }).pipe(Effect.timeoutOrElse({ duration: deadlineMs, orElse: () => Effect.fail("Could not inspect HTTP headers") }))
+  const pairs = A.map(R.toEntries(request.headers), ([name, value]) => ({ name, value }))
   const picked = pickHeaders({ pairs, target, url })
   if (O.isNone(picked)) return yield* Effect.fail("Unsupported HTTP routing or framing header")
   const headers = picked.value
 
-  const raw = request.postDataBuffer()
+  const raw = request.body === undefined ? null : Buffer.from(request.body)
   yield* checkBody({ raw, method, headers })
   const type = headers["content-type"] ?? ""
   reframe(headers)
@@ -255,13 +269,22 @@ const decodeBody = Effect.fn("Map.decodeCaptureHttpBody")(function* (input: {
   if (unsupportedBody({ raw, method })) return yield* Effect.fail("Unsupported HTTP body")
   const text = yield* Effect.try({ try: () => utf8.decode(raw), catch: () => "Invalid UTF-8 HTTP body" })
   if (graphql && graphqlType.test(type)) return text
-  if (!jsonType.test(type)) return yield* Effect.fail("Unsupported HTTP media type")
-  // Guard and server consume the same canonical JSON bytes.
-  const canonical = O.flatMap(JsonValue.FromJson.decodeOption(text), (value) =>
-    Result.getSuccess(JsonValue.FromJson.encodeResult(value))
-  )
-  return O.isSome(canonical) ? canonical.value : yield* Effect.fail("Invalid HTTP JSON body")
+  return yield* canonicalBody({ text, type })
 })
+
+// The body as the guard and the server both read it: a stream of JSON lines with each line canonical, as the guard
+// judges it line by line under a call rule naming the route, or one canonical JSON value. Any other type is refused.
+const canonicalBody = (input: { readonly text: string; readonly type: string }): Effect.Effect<string, string> => {
+  const { text, type } = input
+  if (ndjsonMedia.test(type)) {
+    const lines = A.map(A.filter(Str.split(text, "\n"), Str.isNonEmpty), (line) => canonicalJson(line))
+    return A.isReadonlyArrayNonEmpty(lines) && A.every(lines, O.isSome)
+      ? Effect.succeed(A.join(A.getSomes(lines), "\n") + "\n")
+      : Effect.fail("Invalid HTTP NDJSON body")
+  }
+  if (!jsonType.test(type)) return Effect.fail("Unsupported HTTP media type")
+  return Effect.fromOption(canonicalJson(text)).pipe(Effect.mapError(() => "Invalid HTTP JSON body"))
+}
 
 const signInBody = Effect.fn("Map.decodeSignInHttpBody")(function* (input: {
   readonly raw: Buffer | null
@@ -297,34 +320,49 @@ const signInRedirect = ({
   return to !== null && plainTransport(to) && signInDestination({ target, to })
 }
 
+// A call the guard passed as a stream of JSON lines may be answered by one; any other stream is refused.
+const ndjsonReply = ({ req, headers }: { readonly req: GuardRequest; readonly headers: Record<string, string> }) =>
+  ndjsonMedia.test(R.get(req.headers, "content-type").pipe(O.getOrElse(() => ""))) &&
+  ndjsonMedia.test(headers["content-type"] ?? "")
+
 const streaming = (headers: Record<string, string>) =>
   /^(?:text\/event-stream|multipart\/|application\/(?:json-seq|x-ndjson|stream\+json))/i.test(
     headers["content-type"] ?? ""
   )
 
+// A transport started before `released` is aborted, and none starts after it: a request the browser held is never
+// carried to its server once the handler may release nothing more.
 const fetchReply = <A, E>({
   context,
   req,
+  released,
   use
 }: {
   readonly context: BrowserContext
   readonly req: GuardRequest
+  readonly released: AbortSignal | undefined
   readonly use: (response: APIResponse) => Effect.Effect<A, E>
 }) =>
   Effect.acquireUseRelease(
-    Effect.tryPromise({
-      try: () =>
-        context.request.fetch(req.url, {
-          method: req.method,
-          headers: req.headers,
-          ...(req.body === undefined ? {} : { data: Buffer.from(req.body, "utf8") }),
-          timeout: deadlineMs,
-          maxRedirects: 0,
-          maxRetries: 0,
-          failOnStatusCode: false
-        }),
-      catch: () => "HTTP transport did not return a complete reply"
-    }),
+    Effect.suspend(() =>
+      // A request released before it is sent is never sent.
+      released?.aborted === true
+        ? Effect.fail(incompleteReply)
+        : Effect.tryPromise({
+            try: () =>
+              context.request.fetch(req.url, {
+                ...(released === undefined ? {} : { signal: released }),
+                method: req.method,
+                headers: req.headers,
+                ...(req.body === undefined ? {} : { data: Buffer.from(req.body, "utf8") }),
+                timeout: deadlineMs,
+                maxRedirects: 0,
+                maxRetries: 0,
+                failOnStatusCode: false
+              }),
+            catch: () => incompleteReply
+          })
+    ),
     use,
     (response) =>
       Effect.tryPromise({ try: () => response.dispose(), catch: () => "Could not release HTTP reply" }).pipe(
@@ -332,18 +370,39 @@ const fetchReply = <A, E>({
       )
   )
 
-const fulfill = ({ route, reply }: { readonly route: Route; readonly reply: Parameters<Route["fulfill"]>[0] }) =>
-  Effect.tryPromise({ try: () => route.fulfill(reply), catch: () => "Could not deliver HTTP reply" })
+// A page may let go of a request while capture answers it (a fetch it aborted, a page it left). The browser then has
+// no request to answer, and nothing of it can be sent: the browser releases a held request only on capture's word.
+const fulfill = ({
+  request,
+  reply
+}: {
+  readonly request: HeldRequest
+  readonly reply: HeldReply
+}): Effect.Effect<void, string> =>
+  request
+    .fulfill(reply)
+    .pipe(Effect.ignore({ log: "Debug", message: "The page let go of a request before its reply was delivered" }))
+
+const jsonReply = ({ status, json }: { readonly status: number; readonly json: S.Json }): HeldReply => ({
+  status,
+  headers: { "content-type": "application/json" },
+  body: encoder.encode(
+    JsonValue.FromJson.encodeResult(json).pipe(
+      Result.getSuccess,
+      O.getOrElse(() => "{}")
+    )
+  )
+})
 
 const replyBytes = (response: APIResponse) =>
   Effect.tryPromise({ try: () => response.body(), catch: () => "Could not read HTTP reply" })
 
-const browserReply = ({ response, body }: { readonly response: APIResponse; readonly body: Buffer }) => {
-  const headers = R.filter(response.headers(), (_, key) => !responseTransportHeader.test(key))
-  // A missing CORS header would cause Playwright to add a permissive one on fulfillment.
-  headers["access-control-allow-origin"] ??= ""
-  return { status: response.status(), headers, body }
-}
+// The browser gets the server's reply as the transport received it, less the headers of the transport itself.
+const browserReply = ({ response, body }: { readonly response: APIResponse; readonly body: Buffer }): HeldReply => ({
+  status: response.status(),
+  headers: R.filter(response.headers(), (_, key) => !responseTransportHeader.test(key)),
+  body
+})
 
 type BusinessMatch = NonNullable<ReturnType<typeof businessRoute>>
 
@@ -353,10 +412,28 @@ const businessMatch = ({ target, req }: { readonly target: Target; readonly req:
   return at !== null && signingInAt(target, req, at) ? undefined : businessRoute({ target, req })
 }
 
+// The contexts whose every request capture answers in its server's place. Compared by reference: an effect hash set
+// would hash a Playwright object by walking its whole client graph.
+const answered = MutableRef.make<ReadonlyArray<BrowserContext>>([])
+
 /**
- * Install the final HTTP handler on an owned offline context. The owner enables networking after installation
- * and supplies its current recording gate. The context's authenticated API transport carries each admitted
- * request once, with redirects and retries disabled. The context must keep the owned browser's launch settings.
+ * Whether capture answers every request of this context in its server's place, so the browser's own record of a reply
+ * is never a transmission
+ *
+ * @category predicates
+ */
+export const answeredByCapture = (context: BrowserContext): boolean =>
+  answered.pipe(
+    MutableRef.get,
+    A.some((entry) => entry === context)
+  )
+
+/**
+ * Install the final HTTP handler on an owned offline context's browser. The owner enables networking after
+ * installation and supplies its current recording gate. Every request of every target of the browser (each page,
+ * popup, frame and worker) is held by the browser-wide guard; the context's authenticated API transport carries each
+ * admitted one once, with redirects and retries disabled, and its reply is given to the browser in the server's
+ * place. The context must keep the owned browser's launch settings.
  *
  * @category programs
  */
@@ -371,21 +448,22 @@ export const installCaptureHttp = Effect.fn("Map.installCaptureHttp")(function* 
     stopped = true
     owner.stop(reason)
   }
+  // The handler's own stop, or the session's: either holds back every request after it.
+  const halted = () => stopped || owner.isStopped?.() === true
 
-  const handle = Effect.fn("Map.handleCaptureHttp")(function* (route: Route): Effect.fn.Return<void, string> {
-    const request = route.request()
-    const graphql = graphQlEndpoint({ target, url: URL.parse(request.url()) })
+  const handle = Effect.fn("Map.handleCaptureHttp")(function* (request: HeldRequest): Effect.fn.Return<void, string> {
+    const graphql = graphQlEndpoint({ target, url: URL.parse(request.url) })
     const withheld = (reason: string) => {
-      owner.onRefusal(graphql ? "GraphQL" : "HTTP", reason)
+      owner.onRefusal({ key: graphql ? "GraphQL" : "HTTP", reason, url: request.url, method: request.method })
       return graphql
         ? fulfill({
-            route,
-            reply: {
+            request,
+            reply: jsonReply({
               status: 403,
               json: { errors: [{ message: "Request refused", extensions: { code: "FORBIDDEN" } }] }
-            }
+            })
           })
-        : Effect.tryPromise({ try: () => route.abort("blockedbyclient"), catch: () => "Could not refuse HTTP request" })
+        : request.fail("BlockedByClient").pipe(Effect.mapError(() => "Could not refuse HTTP request"))
     }
     const decide = ({
       req,
@@ -398,14 +476,15 @@ export const installCaptureHttp = Effect.fn("Map.installCaptureHttp")(function* 
       readonly count: number
       readonly allowRecordWrite: boolean
     }) =>
-      stopped
+      halted()
         ? refuse("Capture session stopped")
         : guard({
             target,
             schema,
             records,
             allowRecordWrite,
-            req: GuardRequest.make(Struct.assign(req, { apiRequestsLastMinute: count }))
+            // Until the recording browser may write, a listed call is sent only when its rule reads, or signs in.
+            req: GuardRequest.make(Struct.assign(req, { apiRequestsLastMinute: count, writesHeld: !owner.mayWrite() }))
           })
 
     // A write the journal could not confirm stops the session, unless the guard refused it.
@@ -441,11 +520,12 @@ export const installCaptureHttp = Effect.fn("Map.installCaptureHttp")(function* 
         readonly records: RecordList
       }): Effect.fn.Return<ReadonlyArray<{ readonly id: string; readonly version?: string }>, string> {
         const admission = yield* pace.request(outgoing.url, authorize)
-        if (!Decision.guards.Pass(admission) || stopped || !owner.mayWrite())
+        if (!Decision.guards.Pass(admission) || halted() || !owner.mayWrite())
           return yield* Effect.fail("Capture stopped before transport")
         return yield* fetchReply({
           context,
           req: outgoing,
+          released: owner.released,
           use: Effect.fnUntraced(function* (response): Effect.fn.Return<
             ReadonlyArray<{ readonly id: string; readonly version?: string }>,
             string
@@ -495,7 +575,7 @@ export const installCaptureHttp = Effect.fn("Map.installCaptureHttp")(function* 
       )
       if (Result.isFailure(written)) return yield* unconfirmed(written.failure)
       if (reply === undefined) return yield* Effect.fail("Business write reply missing")
-      return yield* fulfill({ route, reply })
+      return yield* fulfill({ request, reply })
     })
 
     const release = Effect.fnUntraced(function* ({
@@ -512,28 +592,30 @@ export const installCaptureHttp = Effect.fn("Map.installCaptureHttp")(function* 
       const decision = yield* pace.request(req.url, (count) => decide({ req, records, count, allowRecordWrite: false }))
       if (Decision.guards.PersistedQueryNotFound(decision))
         return yield* fulfill({
-          route,
-          reply: {
+          request,
+          reply: jsonReply({
             status: 200,
             json: { errors: [{ message: "PersistedQueryNotFound", extensions: { code: "PERSISTED_QUERY_NOT_FOUND" } }] }
-          }
+          })
         })
       if (!Decision.guards.Pass(decision)) return yield* withheld(decision.reason)
-      if (stopped) return yield* withheld("Capture session stopped")
+      if (halted()) return yield* withheld("Capture session stopped")
       return yield* fetchReply({
         context,
         req,
+        released: owner.released,
         use: (response) =>
           (redirect(response.status()) && !(signingIn && signInRedirect({ target, from: req.url, response }))) ||
-          streaming(response.headers())
+          (streaming(response.headers()) && !ndjsonReply({ req, headers: response.headers() }))
             ? withheld("Unsupported HTTP response routing or stream")
             : replyBytes(response).pipe(
-                Effect.flatMap((body) => fulfill({ route, reply: browserReply({ response, body }) }))
+                Effect.flatMap((body) => fulfill({ request, reply: browserReply({ response, body }) }))
               )
       })
     })
 
-    if (stopped) return yield* withheld("Capture session stopped")
+    if (halted()) return yield* withheld("Capture session stopped")
+    if (owner.observe !== undefined) yield* owner.observe(request)
     const signingIn = owner.signingIn?.() === true
     const captured = yield* Effect.result(captureRequest({ request, graphql, target, signingIn }))
     if (Result.isFailure(captured)) return yield* withheld(captured.failure)
@@ -542,17 +624,27 @@ export const installCaptureHttp = Effect.fn("Map.installCaptureHttp")(function* 
     return matched === undefined ? yield* release({ req, signingIn }) : yield* business({ matched, req })
   })
 
-  yield* routeRequests({
-    context,
-    failure: "Could not install the capture HTTP guard",
-    handle: (route) =>
-      handle(route).pipe(
+  MutableRef.update(answered, A.append(context))
+  yield* holdBrowser({
+    owner: context,
+    // A page, frame or worker that ran while the guard installed closes the browser and is named as a refusal.
+    onRefusal: (refused) =>
+      owner.onRefusal({
+        key: refused.method === "TARGET" ? "TARGET" : "HTTP",
+        reason: refused.reason,
+        url: refused.url,
+        method: refused.method
+      }),
+    handle: (request) =>
+      handle(request).pipe(
         Effect.catchCause(() =>
           Effect.sync(() => stop("HTTP handler could not settle the intercepted request")).pipe(
             Effect.andThen(
-              Effect.tryPromise({ try: () => route.abort("failed"), catch: () => "Could not abort HTTP request" }).pipe(
-                Effect.ignore({ log: "Debug", message: "An intercepted request was already settled when aborted" })
-              )
+              request
+                .fail("Failed")
+                .pipe(
+                  Effect.ignore({ log: "Debug", message: "An intercepted request was already settled when failed" })
+                )
             )
           )
         )
