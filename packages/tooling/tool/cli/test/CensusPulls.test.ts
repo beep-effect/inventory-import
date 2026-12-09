@@ -52,41 +52,13 @@ import { CensusPullsGitHub } from "../src/commands/Ci/CensusPulls.service.ts"
 import { pullsCensusIn } from "../src/commands/Ci/CensusPulls.task.ts"
 import type { CiGitHubShape } from "../src/commands/Ci/CiGitHub.service.ts"
 import { CiGitHub, RunsQuery } from "../src/commands/Ci/CiGitHub.service.ts"
-import { ciGitHubStandIn, jobOf, runOf } from "./support/ciGitHub.ts"
+import { ciGitHubStandIn, jobOf, pullOf, runOf } from "./support/ciGitHub.ts"
 
 const at = (iso: string): DateTime.Utc => DateTime.makeUnsafe(iso)
 
 const secondsOf = (time: O.Option<Duration.Duration>): O.Option<number> => O.map(time, Duration.toSeconds)
 
 const span = CensusSpan.make({ since: at("2026-12-01T00:00:00Z"), until: at("2026-12-02T00:00:00Z") })
-
-/** A pull request on `branch`, open from `opened`, with these paths, whole unless the test says otherwise. */
-const pullOf = (fields: {
-  readonly number: number
-  readonly branch?: string
-  readonly opened?: string
-  readonly closed?: string
-  readonly merged?: string
-  readonly paths?: ReadonlyArray<string>
-  readonly fileCount?: number
-}): PullRequestRead => {
-  const paths = O.getOrElse(O.fromUndefinedOr(fields.paths), () => ["src/a.ts"])
-  return PullRequestRead.make({
-    number: fields.number,
-    headRefName: O.getOrElse(O.fromUndefinedOr(fields.branch), () => "topic"),
-    createdAt: O.fromUndefinedOr(fields.opened).pipe(
-      O.getOrElse(() => "2026-11-30T00:00:00Z"),
-      at
-    ),
-    closedAt: O.map(O.fromUndefinedOr(fields.closed), at),
-    mergedAt: O.map(O.fromUndefinedOr(fields.merged), at),
-    paths,
-    fileCount: O.fromUndefinedOr(fields.fileCount).pipe(
-      O.getOrElse(() => paths.length),
-      O.some
-    )
-  })
-}
 
 /** Both required names, ended at these times with these conclusions. */
 const gatesOf = (ends: {

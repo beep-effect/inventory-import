@@ -1,7 +1,7 @@
 /**
  * What the tests of the `ci` steps, of `ci census` and of `ci census-pulls` share: a stand-in for the steps' GitHub
- * that answers only what a test gives it, keeps each write when the test asks it to and dies on anything else, and the
- * runs and jobs of `ci.yml` as GitHub lists them.
+ * that answers only what a test gives it, keeps each write when the test asks it to and dies on anything else, the
+ * runs and jobs of `ci.yml` as GitHub lists them, and the pull requests the census reads.
  *
  * @packageDocumentation
  */
@@ -13,6 +13,7 @@ import * as S from "effect/Schema"
 
 import type { Conclusion } from "../../src/commands/Ci/Census.schema.ts"
 import { WorkflowJob, WorkflowRun } from "../../src/commands/Ci/Census.schema.ts"
+import { PullRequestRead } from "../../src/commands/Ci/CensusPulls.schema.ts"
 import { CoreQuota } from "../../src/commands/Ci/CensusQuota.schema.ts"
 import type { CiGitHubShape } from "../../src/commands/Ci/CiGitHub.service.ts"
 import { CiGitHub } from "../../src/commands/Ci/CiGitHub.service.ts"
@@ -139,3 +140,35 @@ export const jobOf = (fields: {
     started_at: O.map(O.fromUndefinedOr(fields.started), at),
     completed_at: O.map(O.fromUndefinedOr(fields.completed), at)
   })
+
+/**
+ * A pull request as the census reads it: on `branch` (`topic` unless the test says otherwise), opened at `opened`
+ * (the last day of November unless it says otherwise), closed and merged when the test says so, with these paths
+ * (`src/a.ts` unless it says otherwise) and a count of its files that is the paths' own unless the test gives one.
+ */
+export const pullOf = (fields: {
+  readonly number: number
+  readonly branch?: string
+  readonly opened?: string
+  readonly closed?: string
+  readonly merged?: string
+  readonly paths?: ReadonlyArray<string>
+  readonly fileCount?: number
+}): PullRequestRead => {
+  const paths = O.getOrElse(O.fromUndefinedOr(fields.paths), () => ["src/a.ts"])
+  return PullRequestRead.make({
+    number: fields.number,
+    headRefName: O.getOrElse(O.fromUndefinedOr(fields.branch), () => "topic"),
+    createdAt: O.fromUndefinedOr(fields.opened).pipe(
+      O.getOrElse(() => "2026-11-30T00:00:00Z"),
+      at
+    ),
+    closedAt: O.map(O.fromUndefinedOr(fields.closed), at),
+    mergedAt: O.map(O.fromUndefinedOr(fields.merged), at),
+    paths,
+    fileCount: O.fromUndefinedOr(fields.fileCount).pipe(
+      O.getOrElse(() => paths.length),
+      O.some
+    )
+  })
+}
