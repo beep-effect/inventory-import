@@ -864,8 +864,12 @@ const childByKey: {
   return O.isNone(pair) || pair.value.value === null ? undefined : pair.value.value
 })
 
-const childByIndex = (current: YamlNode, segment: number): YamlNode | undefined =>
+const childByIndex: {
+  (current: YamlNode, segment: number): YamlNode | undefined
+  (segment: number): (current: YamlNode) => YamlNode | undefined
+} = dual(2, (current: YamlNode, segment: number): YamlNode | undefined =>
   isSeq(current) ? current.items[segment] : undefined
+)
 
 const containsOffset: {
   (node: YamlNode, offset: number): boolean
@@ -1201,7 +1205,10 @@ const registerLiveAnchor: {
 })
 
 // decision: value-walk-dispatches-on-node-tag
-const walkTypedNode = (node: YamlNode, walk: ValueWalk): Walked =>
+const walkTypedNode: {
+  (node: YamlNode, walk: ValueWalk): Walked
+  (walk: ValueWalk): (node: YamlNode) => Walked
+} = dual(2, (node: YamlNode, walk: ValueWalk): Walked =>
   Result.gen(function* () {
     if (walk.counting) yield* tickBudget(walk.budget)
     registerLiveAnchor(walk, node)
@@ -1216,6 +1223,7 @@ const walkTypedNode = (node: YamlNode, walk: ValueWalk): Walked =>
     }
     return yield* aliasToValue(node, walk)
   })
+)
 
 const pairKeyRegisteringAnchor: {
   (key: YamlNode, walk: ValueWalk): Result.Result<string, AliasExpansionBudgetExceeded>
@@ -1235,10 +1243,10 @@ const pairKeyRegisteringAnchor: {
   return Result.succeed("")
 })
 
-const mapToValue = (
-  node: YamlMap,
-  walk: ValueWalk
-): Result.Result<Record<string, unknown>, AliasExpansionBudgetExceeded> =>
+const mapToValue: {
+  (node: YamlMap, walk: ValueWalk): Result.Result<Record<string, unknown>, AliasExpansionBudgetExceeded>
+  (walk: ValueWalk): (node: YamlMap) => Result.Result<Record<string, unknown>, AliasExpansionBudgetExceeded>
+} = dual(2, (node: YamlMap, walk: ValueWalk): Result.Result<Record<string, unknown>, AliasExpansionBudgetExceeded> =>
   Result.gen(function* () {
     const result: Record<string, unknown> = {}
     for (const pair of node.items) {
@@ -1251,6 +1259,7 @@ const mapToValue = (
     }
     return result
   })
+)
 
 const aliasToValue: {
   (node: YamlAlias, walk: ValueWalk): Walked

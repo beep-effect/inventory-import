@@ -85,15 +85,17 @@ type SameLineStructureByTokenIndex = {
 
 type ForwardScanResetPerLine = { line: number; flowDepth: number; previousContentIndex: number }
 
-const hasExplicitScalarChild = (
-  tokens: ReadonlyArray<YamlToken>,
-  token: YamlToken,
-  previousContentIndex: number
-): boolean =>
-  token.kind === "scalar" &&
-  previousContentIndex >= 0 &&
-  A.getUnsafe(tokens, previousContentIndex).kind === "block-seq-entry" &&
-  O.isSome(Str.match(blockHeaderWithExplicitIndentIndicator)(token.text))
+const hasExplicitScalarChild: {
+  (tokens: ReadonlyArray<YamlToken>, token: YamlToken, previousContentIndex: number): boolean
+  (token: YamlToken, previousContentIndex: number): (tokens: ReadonlyArray<YamlToken>) => boolean
+} = dual(
+  3,
+  (tokens: ReadonlyArray<YamlToken>, token: YamlToken, previousContentIndex: number): boolean =>
+    token.kind === "scalar" &&
+    previousContentIndex >= 0 &&
+    A.getUnsafe(tokens, previousContentIndex).kind === "block-seq-entry" &&
+    O.isSome(Str.match(blockHeaderWithExplicitIndentIndicator)(token.text))
+)
 
 const markCompactEntry: {
   (scan: ForwardScanResetPerLine, structure: SameLineStructureByTokenIndex, token: YamlToken, index: number): void

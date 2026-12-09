@@ -34,7 +34,10 @@ const countSpaces: {
   return spaces
 })
 
-const isCompactEntryAt = (text: string, at: number): boolean => text[at] === "-" && isIndentChar(text[at + 1])
+const isCompactEntryAt: {
+  (text: string, at: number): boolean
+  (at: number): (text: string) => boolean
+} = dual(2, (text: string, at: number): boolean => text[at] === "-" && isIndentChar(text[at + 1]))
 
 /**
  * The key indentation for a block-mapping `:` at `colonPos`: the leading

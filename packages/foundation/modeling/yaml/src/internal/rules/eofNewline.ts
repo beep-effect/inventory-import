@@ -57,12 +57,18 @@ const isBlankText = (text: string): boolean => /^[ \t]*$/.test(text)
 const isBlockStyle = (scalar: YamlScalar): boolean =>
   scalar.style === "block-literal" || scalar.style === "block-folded"
 
-const isKeptBlockSpanning = (scalar: YamlScalar, lastLine: LintLine): boolean =>
-  scalar.chomp === "keep" &&
-  isBlockStyle(scalar) &&
-  P.isString(scalar.value) &&
-  scalar.offset < lastLine.offset &&
-  lastLine.offset < scalar.offset + scalar.length
+const isKeptBlockSpanning: {
+  (scalar: YamlScalar, lastLine: LintLine): boolean
+  (lastLine: LintLine): (scalar: YamlScalar) => boolean
+} = dual(
+  2,
+  (scalar: YamlScalar, lastLine: LintLine): boolean =>
+    scalar.chomp === "keep" &&
+    isBlockStyle(scalar) &&
+    P.isString(scalar.value) &&
+    scalar.offset < lastLine.offset &&
+    lastLine.offset < scalar.offset + scalar.length
+)
 
 const leadingSpaceCount = (text: string): number => {
   let spaces = 0

@@ -247,7 +247,10 @@ const trimDisownedTrailingComments: {
   return cut === end ? end : absorbBlankLinesAbove(text, offset, cut)
 })
 
-const lineStartBefore = (text: string, offset: number): number => lineBreakBefore(text, offset - 1) + 1
+const lineStartBefore: {
+  (text: string, offset: number): number
+  (offset: number): (text: string) => number
+} = dual(2, (text: string, offset: number): number => lineBreakBefore(text, offset - 1) + 1)
 
 const cutBeforeDisownedComments: {
   (text: string, offset: number, end: number, disowned: ReadonlyArray<EscapedComment>): number
@@ -479,23 +482,43 @@ export const SemanticItem = S.Union([SemanticKey, SemanticValueSep, SemanticNode
  */
 export type SemanticItem = typeof SemanticItem.Type
 
-const reportSpan = (
-  state: ComposerState,
-  code: YamlErrorCode,
-  message: string,
-  span: { readonly offset: number; readonly length: number }
-): void =>
-  void state.errors.push(
-    RawDiagnostic.make({
-      code,
-      message,
-      offset: span.offset,
-      length: span.length
-    })
-  )
+const reportSpan: {
+  (
+    state: ComposerState,
+    code: YamlErrorCode,
+    message: string,
+    span: { readonly offset: number; readonly length: number }
+  ): void
+  (
+    code: YamlErrorCode,
+    message: string,
+    span: { readonly offset: number; readonly length: number }
+  ): (state: ComposerState) => void
+} = dual(
+  4,
+  (
+    state: ComposerState,
+    code: YamlErrorCode,
+    message: string,
+    span: { readonly offset: number; readonly length: number }
+  ): void =>
+    void state.errors.push(
+      RawDiagnostic.make({
+        code,
+        message,
+        offset: span.offset,
+        length: span.length
+      })
+    )
+)
 
-const isPunctuationToken = (node: CstNode | undefined, source: string): boolean =>
-  node?.type === "whitespace" && node.source === source
+const isPunctuationToken: {
+  (node: CstNode | undefined, source: string): boolean
+  (source: string): (node: CstNode | undefined) => boolean
+} = dual(
+  2,
+  (node: CstNode | undefined, source: string): boolean => node?.type === "whitespace" && node.source === source
+)
 
 const isBlankWhitespaceToken = (node: CstNode | undefined): boolean =>
   node?.type === "whitespace" && Str.trim(node.source) === ""
@@ -814,8 +837,14 @@ const flushValueMetaBeforeKey: {
   }
 })
 
-const isAfterImplicitValueSep = (scan: BlockMapScan, text: string): boolean =>
-  scan.afterValueSep && scan.lastValueSepOffset >= 0 && hasNonWhitespaceBeforeOnLine(text, scan.lastValueSepOffset)
+const isAfterImplicitValueSep: {
+  (scan: BlockMapScan, text: string): boolean
+  (text: string): (scan: BlockMapScan) => boolean
+} = dual(
+  2,
+  (scan: BlockMapScan, text: string): boolean =>
+    scan.afterValueSep && scan.lastValueSepOffset >= 0 && hasNonWhitespaceBeforeOnLine(text, scan.lastValueSepOffset)
+)
 
 const reportSameLineNestedKey: {
   (scan: BlockMapScan, child: CstNode, state: ComposerState): void
@@ -888,11 +917,17 @@ const isIndentedExplicitKeyContinuation: {
   return nextLineScalarColumn(children, index, text) > lineCol(text, prev.offset).column
 })
 
-const isMultilineKeyCandidate = (scan: BlockMapScan, child: CstNode): boolean =>
-  !scan.afterValueSep &&
-  isPlainFlowScalarNode(child) &&
-  !hasValueSepAfterInList(scan.children, scan.index + 1) &&
-  hasValueSepThroughPlainScalars(scan.children, scan.index + 1)
+const isMultilineKeyCandidate: {
+  (scan: BlockMapScan, child: CstNode): boolean
+  (child: CstNode): (scan: BlockMapScan) => boolean
+} = dual(
+  2,
+  (scan: BlockMapScan, child: CstNode): boolean =>
+    !scan.afterValueSep &&
+    isPlainFlowScalarNode(child) &&
+    !hasValueSepAfterInList(scan.children, scan.index + 1) &&
+    hasValueSepThroughPlainScalars(scan.children, scan.index + 1)
+)
 
 const composeExplicitMultilineKey: {
   (scan: BlockMapScan, child: CstNode, state: ComposerState): boolean
@@ -930,40 +965,76 @@ const implicitValueMinColumn: {
   return isImplicitMapping ? scan.lastKeyColumn + 1 : undefined
 })
 
-const preservedRawField = (
-  value: string,
-  resolved: unknown
-): {
-  readonly raw?: string
-} => (!P.isString(resolved) && resolved !== undefined && shouldPreserveRaw(value, resolved) ? { raw: value } : {})
-
-const makeMergedPlainScalar = (
-  scan: BlockMapScan,
-  child: CstNode,
-  state: ComposerState,
-  collected: {
-    readonly value: string
-    readonly partsCount: number
-    readonly endOffset: number
+const preservedRawField: {
+  (
+    value: string,
+    resolved: unknown
+  ): {
+    readonly raw?: string
   }
-): YamlScalar => {
-  const { value, partsCount, endOffset } = collected
-  const wholeFoldedSpanLength = partsCount > 1 ? endOffset - child.offset : child.length
-  const plainMeta = combinedPending(scan)
-  const resolved = resolveScalar(value, ["plain", plainMeta.tag, state, plainMeta.tagSpan])
-  const scalar = YamlScalar.make({
-    value: resolved,
-    style: "plain",
-    offset: child.offset,
-    length: wholeFoldedSpanLength,
-    ...O.getSomesStruct({ tag: O.fromUndefinedOr(plainMeta.tag) }),
-    ...O.getSomesStruct({ anchor: O.fromUndefinedOr(plainMeta.anchor) }),
-    ...preservedRawField(value, resolved)
-  })
-  if (plainMeta.anchor !== undefined && plainMeta.anchor !== "")
-    registerAnchor(scalar, plainMeta.anchor, state, child.offset)
-  return scalar
-}
+  (resolved: unknown): (value: string) => {
+    readonly raw?: string
+  }
+} = dual(
+  2,
+  (
+    value: string,
+    resolved: unknown
+  ): {
+    readonly raw?: string
+  } => (!P.isString(resolved) && resolved !== undefined && shouldPreserveRaw(value, resolved) ? { raw: value } : {})
+)
+
+const makeMergedPlainScalar: {
+  (
+    scan: BlockMapScan,
+    child: CstNode,
+    state: ComposerState,
+    collected: {
+      readonly value: string
+      readonly partsCount: number
+      readonly endOffset: number
+    }
+  ): YamlScalar
+  (
+    child: CstNode,
+    state: ComposerState,
+    collected: {
+      readonly value: string
+      readonly partsCount: number
+      readonly endOffset: number
+    }
+  ): (scan: BlockMapScan) => YamlScalar
+} = dual(
+  4,
+  (
+    scan: BlockMapScan,
+    child: CstNode,
+    state: ComposerState,
+    collected: {
+      readonly value: string
+      readonly partsCount: number
+      readonly endOffset: number
+    }
+  ): YamlScalar => {
+    const { value, partsCount, endOffset } = collected
+    const wholeFoldedSpanLength = partsCount > 1 ? endOffset - child.offset : child.length
+    const plainMeta = combinedPending(scan)
+    const resolved = resolveScalar(value, ["plain", plainMeta.tag, state, plainMeta.tagSpan])
+    const scalar = YamlScalar.make({
+      value: resolved,
+      style: "plain",
+      offset: child.offset,
+      length: wholeFoldedSpanLength,
+      ...O.getSomesStruct({ tag: O.fromUndefinedOr(plainMeta.tag) }),
+      ...O.getSomesStruct({ anchor: O.fromUndefinedOr(plainMeta.anchor) }),
+      ...preservedRawField(value, resolved)
+    })
+    if (plainMeta.anchor !== undefined && plainMeta.anchor !== "")
+      registerAnchor(scalar, plainMeta.anchor, state, child.offset)
+    return scalar
+  }
+)
 
 const opensTrailingMapping: {
   (children: readonly CstNode[], idx: number, node: CstNode): boolean
@@ -1229,7 +1300,10 @@ const nodeEnd = (n: YamlNode): number => n.offset + n.length
 
 const nullScalarAt = (offset: number): YamlScalar => YamlScalar.make({ value: null, style: "plain", offset, length: 0 })
 
-const withTrailingComment = (pair: YamlPair, text: string, onKey: boolean): YamlPair =>
+const withTrailingComment: {
+  (pair: YamlPair, text: string, onKey: boolean): YamlPair
+  (text: string, onKey: boolean): (pair: YamlPair) => YamlPair
+} = dual(3, (pair: YamlPair, text: string, onKey: boolean): YamlPair =>
   pair.value !== null && !onKey
     ? YamlPair.make({
         key: pair.key,
@@ -1239,6 +1313,7 @@ const withTrailingComment = (pair: YamlPair, text: string, onKey: boolean): Yaml
         key: withCommentFields(pair.key, CommentFields.make({ comment: text })),
         value: pair.value
       })
+)
 
 const finishPair: {
   (pair: YamlPair, leading: CommentFields, trailing: string | undefined, trailingOnKey: boolean): YamlPair
@@ -1510,16 +1585,17 @@ const stepPairBuild: {
   buildKeyedPair(build, item)
 })
 
-const terminalRunHasLeadingBlank = (
-  text: string,
-  lastEnd: number,
-  lastNode: YamlNode | undefined,
-  first: PendingComment
-): boolean =>
-  lastEnd >= 0 &&
-  first.offset >= 0 &&
-  hasBlankLineAbove(text, first.offset) &&
-  !blankAboveIsKeepChompContent(text, first.offset, lastNode)
+const terminalRunHasLeadingBlank: {
+  (text: string, lastEnd: number, lastNode: YamlNode | undefined, first: PendingComment): boolean
+  (lastEnd: number, lastNode: YamlNode | undefined, first: PendingComment): (text: string) => boolean
+} = dual(
+  4,
+  (text: string, lastEnd: number, lastNode: YamlNode | undefined, first: PendingComment): boolean =>
+    lastEnd >= 0 &&
+    first.offset >= 0 &&
+    hasBlankLineAbove(text, first.offset) &&
+    !blankAboveIsKeepChompContent(text, first.offset, lastNode)
+)
 
 const joinTerminalRun: {
   (

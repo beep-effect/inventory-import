@@ -1,6 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -17,7 +18,10 @@ import { RawDirective, RawYamlDocument } from "../../src/internal/rawDocument.ts
 import { stringifyValue } from "../../src/internal/stringifier.ts"
 
 const CstNodes = S.Array(CstNode)
-const node = (type: CstNode["type"], source: string): CstNode => ({ type, source, offset: 0, length: source.length })
+const node: {
+  (type: CstNode["type"], source: string): CstNode
+  (source: string): (type: CstNode["type"]) => CstNode
+} = dual(2, (type: CstNode["type"], source: string): CstNode => ({ type, source, offset: 0, length: source.length }))
 
 describe("round 2 integration seams", () => {
   it.effect("runtime structural codecs validate recursive nodes and engine inputs", () =>

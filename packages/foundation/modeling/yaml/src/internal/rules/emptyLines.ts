@@ -113,8 +113,10 @@ const blankRuns = (ctx: LintContext): ReadonlyArray<HalfOpenLayoutBlankRun> => {
   return runs
 }
 
-const isBodyRun = (ctx: LintContext, run: HalfOpenLayoutBlankRun): boolean =>
-  run.start !== 0 && run.end !== ctx.lines.length
+const isBodyRun: {
+  (ctx: LintContext, run: HalfOpenLayoutBlankRun): boolean
+  (run: HalfOpenLayoutBlankRun): (ctx: LintContext) => boolean
+} = dual(2, (ctx: LintContext, run: HalfOpenLayoutBlankRun): boolean => run.start !== 0 && run.end !== ctx.lines.length)
 
 const allowedForRun: {
   (ctx: LintContext, run: HalfOpenLayoutBlankRun, caps: BlankCaps): number

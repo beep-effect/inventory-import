@@ -221,8 +221,10 @@ const lineContentEnd: {
   return end
 })
 
-const lineTerminatorWidth = (text: string, end: number): number =>
-  text[end] === "\r" && text[end + 1] === "\n" ? 2 : 1
+const lineTerminatorWidth: {
+  (text: string, end: number): number
+  (end: number): (text: string) => number
+} = dual(2, (text: string, end: number): number => (text[end] === "\r" && text[end + 1] === "\n" ? 2 : 1))
 
 const buildContext = (text: string): LintContext => {
   const tokensEvenForMalformedSyntax = Result.getOrThrow(YamlTokens.tokenize(text))

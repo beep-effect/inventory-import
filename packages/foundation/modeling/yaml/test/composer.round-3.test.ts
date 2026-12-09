@@ -2,7 +2,7 @@ import { assert, describe, it } from "@effect/vitest"
 import { assertFailure, assertSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import { constant } from "effect/Function"
+import { constant, dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
@@ -32,7 +32,10 @@ const mapOf = (node: YamlNode | null | undefined): YamlMap => {
   return node
 }
 
-const withLineEnding = (text: string, newline: string): string => Str.replaceAll("\n", newline)(text)
+const withLineEnding: {
+  (text: string, newline: string): string
+  (newline: string): (text: string) => string
+} = dual(2, (text: string, newline: string): string => Str.replaceAll("\n", newline)(text))
 
 describe("round-3 explicit empty flow keys", () => {
   for (const source of ["{? : 1}", "{? # empty\n : 1}", "{? # empty\n, next: 1}"]) {

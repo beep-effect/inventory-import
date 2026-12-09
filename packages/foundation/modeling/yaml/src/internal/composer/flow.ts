@@ -52,8 +52,13 @@ import {
 import type { ComposerState } from "./state.ts"
 import { NodeMeta, enterNesting, exitNesting, hasMeta, recordPendingTag, reportUnexpectedContent } from "./state.ts"
 
-const isPunctuation = (node: CstNode | undefined, source: string): boolean =>
-  node?.type === "whitespace" && node.source === source
+const isPunctuation: {
+  (node: CstNode | undefined, source: string): boolean
+  (source: string): (node: CstNode | undefined) => boolean
+} = dual(
+  2,
+  (node: CstNode | undefined, source: string): boolean => node?.type === "whitespace" && node.source === source
+)
 
 const isBlankWhitespace = (node: CstNode | undefined): boolean =>
   node?.type === "whitespace" && Str.trim(node.source) === ""
@@ -110,11 +115,17 @@ const reportMissingComma: {
   )
 })
 
-const isSeparatorNoise = (child: CstNode, openBracket: string, closeBracket: string): boolean =>
-  child.type === "newline" ||
-  isPunctuation(child, openBracket) ||
-  isPunctuation(child, closeBracket) ||
-  isBlankWhitespace(child)
+const isSeparatorNoise: {
+  (child: CstNode, openBracket: string, closeBracket: string): boolean
+  (openBracket: string, closeBracket: string): (child: CstNode) => boolean
+} = dual(
+  3,
+  (child: CstNode, openBracket: string, closeBracket: string): boolean =>
+    child.type === "newline" ||
+    isPunctuation(child, openBracket) ||
+    isPunctuation(child, closeBracket) ||
+    isBlankWhitespace(child)
+)
 
 const resetSeparatorEntry: {
   (scan: FlowSeparatorScan, colonCount: number): void
@@ -272,7 +283,10 @@ const isLineBreakChar = (ch: string | undefined): boolean => ch === "\n" || ch =
 
 const isIndentChar = (ch: string | undefined): boolean => ch === " " || ch === "\t"
 
-const skipLineBreak = (text: string, i: number): number => (text[i] === "\r" && text[i + 1] === "\n" ? i + 2 : i + 1)
+const skipLineBreak: {
+  (text: string, i: number): number
+  (i: number): (text: string) => number
+} = dual(2, (text: string, i: number): number => (text[i] === "\r" && text[i + 1] === "\n" ? i + 2 : i + 1))
 
 const skipIndent: {
   (text: string, from: number, end: number): number
@@ -322,16 +336,16 @@ const validateFlowContentIndent: {
   }
 )
 
-const isUnderIndentedFlowLine = (
-  text: string,
-  contentStart: number,
-  lineStart: number,
-  parentBlockColumn: number,
-  end: number
-): boolean =>
-  !isLineBreakChar(text[contentStart]) &&
-  contentStart - lineStart <= parentBlockColumn &&
-  !isClosersOnly(text, contentStart, end)
+const isUnderIndentedFlowLine: {
+  (text: string, contentStart: number, lineStart: number, parentBlockColumn: number, end: number): boolean
+  (contentStart: number, lineStart: number, parentBlockColumn: number, end: number): (text: string) => boolean
+} = dual(
+  5,
+  (text: string, contentStart: number, lineStart: number, parentBlockColumn: number, end: number): boolean =>
+    !isLineBreakChar(text[contentStart]) &&
+    contentStart - lineStart <= parentBlockColumn &&
+    !isClosersOnly(text, contentStart, end)
+)
 
 const closerLineCharKind = (ch: string | undefined): "break" | "closer" | "filler" | "content" => {
   if (isLineBreakChar(ch)) return "break"
@@ -873,8 +887,12 @@ const FlowSeqAttribution = S.Struct({
 )
 type FlowSeqAttribution = typeof FlowSeqAttribution.Type
 
-const isBlankBetweenItems = (attr: FlowSeqAttribution, anchorOffset: number): boolean =>
+const isBlankBetweenItems: {
+  (attr: FlowSeqAttribution, anchorOffset: number): boolean
+  (anchorOffset: number): (attr: FlowSeqAttribution) => boolean
+} = dual(2, (attr: FlowSeqAttribution, anchorOffset: number): boolean =>
   Num.between(attr.lastItemEnd, { minimum: 0, maximum: blankLineAboveStart(attr.text, anchorOffset) })
+)
 
 const acceptOwnLineComment: {
   (attr: FlowSeqAttribution, cText: string, cOff: number): void

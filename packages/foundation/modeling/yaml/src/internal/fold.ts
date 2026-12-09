@@ -59,8 +59,14 @@ export function foldScalarLine(
 
 const isBlankOrEnd = (ch: string | undefined): boolean => ch === undefined || ch === " " || ch === "\t"
 
-const isSafeSplit = (text: string, i: number): boolean =>
-  text[i] === " " && text[i - 1] !== "\n" && !isBlankOrEnd(text[i - 1]) && !isBlankOrEnd(text[i + 1])
+const isSafeSplit: {
+  (text: string, i: number): boolean
+  (i: number): (text: string) => boolean
+} = dual(
+  2,
+  (text: string, i: number): boolean =>
+    text[i] === " " && text[i - 1] !== "\n" && !isBlankOrEnd(text[i - 1]) && !isBlankOrEnd(text[i + 1])
+)
 
 const findFoldPoints: {
   (text: string, lineWidth: number, indentAtStart: number, indentLength: number): number[]
@@ -145,11 +151,17 @@ export function foldRenderedScalar(
   return foldScalarLine(rendered, indent, lineWidth, indent.length)
 }
 
-const isBaseIndentContentLine = (line: string, indent: string): boolean =>
-  line.length > indent.length &&
-  Str.startsWith(indent)(line) &&
-  line[indent.length] !== " " &&
-  line[indent.length] !== "\t"
+const isBaseIndentContentLine: {
+  (line: string, indent: string): boolean
+  (indent: string): (line: string) => boolean
+} = dual(
+  2,
+  (line: string, indent: string): boolean =>
+    line.length > indent.length &&
+    Str.startsWith(indent)(line) &&
+    line[indent.length] !== " " &&
+    line[indent.length] !== "\t"
+)
 
 const foldBlockFoldedBody: {
   (rendered: string, indent: string, lineWidth: number): string
@@ -314,11 +326,21 @@ function hasSingleQuoteUnsafeChar(s: string): boolean {
 }
 
 // decision: block-scalar-header-emission
-const fidelityIndentIndicator = (explicitIndent: number | undefined, indent: string): string =>
+const fidelityIndentIndicator: {
+  (explicitIndent: number | undefined, indent: string): string
+  (indent: string): (explicitIndent: number | undefined) => string
+} = dual(2, (explicitIndent: number | undefined, indent: string): string =>
   explicitIndent !== undefined && explicitIndent === indent.length ? String(explicitIndent) : ""
+)
 
-const indicatorOutOfRange = (indicator: string, indent: string): boolean =>
-  indicator !== "" && !Num.between(indent.length, { minimum: 1, maximum: 9 })
+const indicatorOutOfRange: {
+  (indicator: string, indent: string): boolean
+  (indent: string): (indicator: string) => boolean
+} = dual(
+  2,
+  (indicator: string, indent: string): boolean =>
+    indicator !== "" && !Num.between(indent.length, { minimum: 1, maximum: 9 })
+)
 
 /**
  * Renders a string scalar using block literal style (pipe `|`).

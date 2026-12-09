@@ -682,8 +682,12 @@ const renderMultilineString: {
   return multilineStyleRenderers[style](input, nested)
 })
 
-const renderPlainMultiline = (input: StringRenderContext, nested: boolean): string =>
+const renderPlainMultiline: {
+  (input: StringRenderContext, nested: boolean): string
+  (nested: boolean): (input: StringRenderContext) => string
+} = dual(2, (input: StringRenderContext, nested: boolean): string =>
   input.canonical ? renderCanonicalMultiline(input, nested) : stringStyleRenderers["block-literal"](input)
+)
 
 const multilineStyleRenderers: Record<ScalarStyle, (input: StringRenderContext, nested: boolean) => string> = {
   plain: renderPlainMultiline,
@@ -870,8 +874,14 @@ const withAncestor: {
   })
 )
 
-const continuationLinesAlreadyIndented = (first: string, value: unknown): boolean =>
-  Str.startsWith("|")(first) || Str.startsWith(">")(first) || P.isString(value)
+const continuationLinesAlreadyIndented: {
+  (first: string, value: unknown): boolean
+  (value: unknown): (first: string) => boolean
+} = dual(
+  2,
+  (first: string, value: unknown): boolean =>
+    Str.startsWith("|")(first) || Str.startsWith(">")(first) || P.isString(value)
+)
 
 const stringifyArrayLines: {
   (arr: unknown[], ctx: StringifyContext, depth: number): Rendered
@@ -939,8 +949,12 @@ const stringifyObjectLines: {
 )
 
 // decision: quote-fallback-defaults
-const renderPlainKey = (k: string, ctx: StringifyContext, inFlow: boolean): string =>
+const renderPlainKey: {
+  (k: string, ctx: StringifyContext, inFlow: boolean): string
+  (ctx: StringifyContext, inFlow: boolean): (k: string) => string
+} = dual(3, (k: string, ctx: StringifyContext, inFlow: boolean): string =>
   renderString(k, "plain", "", false, false, undefined, undefined, ctx.quoteStyle, undefined, ctx.quoteCompat, inFlow)
+)
 
 const renderFlowObject: {
   (
@@ -975,8 +989,12 @@ const renderFlowObject: {
     })
 )
 
-const renderSingleLineBlockKey = (k: string, ctx: StringifyContext): string =>
+const renderSingleLineBlockKey: {
+  (k: string, ctx: StringifyContext): string
+  (ctx: StringifyContext): (k: string) => string
+} = dual(2, (k: string, ctx: StringifyContext): string =>
   Str.includes("\n")(k) ? renderDoubleQuoted(k, ctx.forceDefaultStyles) : renderPlainKey(k, ctx, false)
+)
 
 const pushBlockObjectEntry: {
   (
@@ -1104,7 +1122,10 @@ function normalizeVerbatimTag(tag: string): string {
   return Str.startsWith("!")(uri) ? uri : tag
 }
 
-const normalizeSecondaryTag = (tag: string, tagMap: MutableHashMap.MutableHashMap<string, string>): string =>
+const normalizeSecondaryTag: {
+  (tag: string, tagMap: MutableHashMap.MutableHashMap<string, string>): string
+  (tagMap: MutableHashMap.MutableHashMap<string, string>): (tag: string) => string
+} = dual(2, (tag: string, tagMap: MutableHashMap.MutableHashMap<string, string>): string =>
   tagPrefixFor(tagMap, "!!").pipe(
     O.filter((prefix) => prefix !== YAML_TAG_PREFIX),
     O.match({
@@ -1112,6 +1133,7 @@ const normalizeSecondaryTag = (tag: string, tagMap: MutableHashMap.MutableHashMa
       onSome: (customPrefix) => `!<${customPrefix}${Str.slice(2)(tag)}>`
     })
   )
+)
 
 const resolveHandleTag: {
   (tag: string, tagMap: MutableHashMap.MutableHashMap<string, string>): O.Option<string>
@@ -1485,11 +1507,21 @@ const pushExplicitKeyValueLines: {
   }
 )
 
-const collectionStyleOf = (node: YamlMap | YamlSeq, ctx: StringifyContext): CollectionStyle =>
+const collectionStyleOf: {
+  (node: YamlMap | YamlSeq, ctx: StringifyContext): CollectionStyle
+  (ctx: StringifyContext): (node: YamlMap | YamlSeq) => CollectionStyle
+} = dual(2, (node: YamlMap | YamlSeq, ctx: StringifyContext): CollectionStyle =>
   ctx.forceDefaultStyles ? ctx.defaultCollectionStyle : node.style
+)
 
-const isBlockCollectionNode = (node: YamlMap | YamlSeq, ctx: StringifyContext): boolean =>
-  node.items.length > 0 && collectionStyleOf(node, ctx) === "block"
+const isBlockCollectionNode: {
+  (node: YamlMap | YamlSeq, ctx: StringifyContext): boolean
+  (ctx: StringifyContext): (node: YamlMap | YamlSeq) => boolean
+} = dual(
+  2,
+  (node: YamlMap | YamlSeq, ctx: StringifyContext): boolean =>
+    node.items.length > 0 && collectionStyleOf(node, ctx) === "block"
+)
 
 const pushExplicitSingleLineValue: {
   (lines: string[], valNode: YamlNode, only: string, ctx: StringifyContext, pad: string): number
@@ -1670,13 +1702,16 @@ const mapFlowEntry: {
     })
 )
 
-const seqFlowEntry = (item: YamlNode, lines: ReadonlyArray<string>, emitComments: boolean): FlowEntry => ({
+const seqFlowEntry: {
+  (item: YamlNode, lines: ReadonlyArray<string>, emitComments: boolean): FlowEntry
+  (lines: ReadonlyArray<string>, emitComments: boolean): (item: YamlNode) => FlowEntry
+} = dual(3, (item: YamlNode, lines: ReadonlyArray<string>, emitComments: boolean): FlowEntry => ({
   lines,
   leading: emitComments ? item.commentBefore : undefined,
   trailing: emitComments ? item.comment : undefined,
   spaceBefore: emitComments && item.spaceBefore === true,
   commented: item.commentBefore !== undefined || item.comment !== undefined || item.spaceBefore === true
-})
+}))
 
 // decision: comments-on-nodes
 const renderFlowCollectionLines: {
@@ -2390,11 +2425,17 @@ export const stringifyDocumentResult: {
 const commentBlockText = (comment: string | undefined): string | undefined =>
   comment !== undefined ? A.join(commentBlockLines(comment), "\n") : undefined
 
-const prependDocComment = (docComment: string | undefined, text: string): string =>
+const prependDocComment: {
+  (docComment: string | undefined, text: string): string
+  (text: string): (docComment: string | undefined) => string
+} = dual(2, (docComment: string | undefined, text: string): string =>
   isNonEmptyText(docComment) ? `${docComment}\n${text}` : text
+)
 
-const applyFinalNewline = (out: string, finalNewline: boolean): string =>
-  finalNewline ? out : Str.replace(/\n$/, "")(out)
+const applyFinalNewline: {
+  (out: string, finalNewline: boolean): string
+  (finalNewline: boolean): (out: string) => string
+} = dual(2, (out: string, finalNewline: boolean): string => (finalNewline ? out : Str.replace(/\n$/, "")(out)))
 
 // decision: document-comment-scopes
 const stringifyEmptyDocument: {
@@ -2420,8 +2461,17 @@ const canonicalEmptyDocument: {
   return applyFinalNewline(`---\n${doc.hasDocumentEnd ? "...\n" : ""}`, finalNewline)
 })
 
-const hasEmptyDocumentFraming = (doc: RawYamlDocument, docComment: string | undefined): boolean =>
-  docComment !== undefined || doc.comment !== undefined || doc.hasDocumentStart === true || doc.hasDocumentEnd === true
+const hasEmptyDocumentFraming: {
+  (doc: RawYamlDocument, docComment: string | undefined): boolean
+  (docComment: string | undefined): (doc: RawYamlDocument) => boolean
+} = dual(
+  2,
+  (doc: RawYamlDocument, docComment: string | undefined): boolean =>
+    docComment !== undefined ||
+    doc.comment !== undefined ||
+    doc.hasDocumentStart === true ||
+    doc.hasDocumentEnd === true
+)
 
 const framedEmptyDocument: {
   (doc: RawYamlDocument, docComment: string | undefined): string

@@ -335,13 +335,24 @@ function omitUndefinedForOptionalKeys<T extends Record<string, unknown>>(freshLi
   return out
 }
 
-const requoteTarget = (
-  scalar: YamlScalar,
-  quoteStyle: QuoteStyle
-): { readonly quote: '"' | "'"; readonly style: "double-quoted" | "single-quoted" } =>
-  fallbackQuoteStyle(P.isString(scalar.value) ? scalar.value : "", quoteStyle) === "double"
-    ? { quote: '"', style: "double-quoted" }
-    : { quote: "'", style: "single-quoted" }
+const requoteTarget: {
+  (
+    scalar: YamlScalar,
+    quoteStyle: QuoteStyle
+  ): { readonly quote: '"' | "'"; readonly style: "double-quoted" | "single-quoted" }
+  (
+    quoteStyle: QuoteStyle
+  ): (scalar: YamlScalar) => { readonly quote: '"' | "'"; readonly style: "double-quoted" | "single-quoted" }
+} = dual(
+  2,
+  (
+    scalar: YamlScalar,
+    quoteStyle: QuoteStyle
+  ): { readonly quote: '"' | "'"; readonly style: "double-quoted" | "single-quoted" } =>
+    fallbackQuoteStyle(P.isString(scalar.value) ? scalar.value : "", quoteStyle) === "double"
+      ? { quote: '"', style: "double-quoted" }
+      : { quote: "'", style: "single-quoted" }
+)
 
 const requoteNode: {
   (node: YamlNode, text: string, quoteStyle: QuoteStyle): YamlNode
@@ -510,30 +521,36 @@ const jsValueToNode: {
   })
 )
 
-const lowerSeq = (value: ReadonlyArray<unknown>, ancestors: Array<object>, depth: number): Modified<LoweredNode> =>
+const lowerSeq: {
+  (value: ReadonlyArray<unknown>, ancestors: Array<object>, depth: number): Modified<LoweredNode>
+  (ancestors: Array<object>, depth: number): (value: ReadonlyArray<unknown>) => Modified<LoweredNode>
+} = dual(3, (value: ReadonlyArray<unknown>, ancestors: Array<object>, depth: number): Modified<LoweredNode> =>
   Result.gen(function* () {
     const items: Array<YamlNode> = []
     for (const item of value) items.push(yield* jsValueToNode(item, ancestors, depth + 1))
     return YamlSeq.make({ items, style: "block", offset: 0, length: 0 })
   })
+)
 
-const lowerMap = (
-  value: { readonly [key: string]: unknown },
-  ancestors: Array<object>,
-  depth: number
-): Modified<LoweredNode> =>
-  Result.gen(function* () {
-    const pairs: Array<YamlPair> = []
-    for (const [key, entry] of R.toEntries(value)) {
-      pairs.push(
-        YamlPair.make({
-          key: YamlScalar.make({ value: key, style: "plain", offset: 0, length: 0 }),
-          value: yield* jsValueToNode(entry, ancestors, depth + 1)
-        })
-      )
-    }
-    return YamlMap.make({ items: pairs, style: "block", offset: 0, length: 0 })
-  })
+const lowerMap: {
+  (value: { readonly [key: string]: unknown }, ancestors: Array<object>, depth: number): Modified<LoweredNode>
+  (ancestors: Array<object>, depth: number): (value: { readonly [key: string]: unknown }) => Modified<LoweredNode>
+} = dual(
+  3,
+  (value: { readonly [key: string]: unknown }, ancestors: Array<object>, depth: number): Modified<LoweredNode> =>
+    Result.gen(function* () {
+      const pairs: Array<YamlPair> = []
+      for (const [key, entry] of R.toEntries(value)) {
+        pairs.push(
+          YamlPair.make({
+            key: YamlScalar.make({ value: key, style: "plain", offset: 0, length: 0 }),
+            value: yield* jsValueToNode(entry, ancestors, depth + 1)
+          })
+        )
+      }
+      return YamlMap.make({ items: pairs, style: "block", offset: 0, length: 0 })
+    })
+)
 
 type LoweredNode = YamlScalar | YamlSeq | YamlMap
 
@@ -974,7 +991,10 @@ const isCoercedFreshScalar11 = (scalar: YamlScalar): boolean =>
   P.isString(scalar.value) &&
   (scalar.value === "<<" || wouldBeResolved11(scalar.value))
 
-const quoteFreshScalar11 = (scalar: YamlScalar, quoteStyle: QuoteStyle): YamlScalar =>
+const quoteFreshScalar11: {
+  (scalar: YamlScalar, quoteStyle: QuoteStyle): YamlScalar
+  (quoteStyle: QuoteStyle): (scalar: YamlScalar) => YamlScalar
+} = dual(2, (scalar: YamlScalar, quoteStyle: QuoteStyle): YamlScalar =>
   isCoercedFreshScalar11(scalar)
     ? YamlScalar.make({
         value: scalar.value,
@@ -984,8 +1004,12 @@ const quoteFreshScalar11 = (scalar: YamlScalar, quoteStyle: QuoteStyle): YamlSca
         length: scalar.length
       })
     : scalar
+)
 
-const quoteFreshYaml11 = (node: YamlNode, quoteStyle: QuoteStyle): YamlNode =>
+const quoteFreshYaml11: {
+  (node: YamlNode, quoteStyle: QuoteStyle): YamlNode
+  (quoteStyle: QuoteStyle): (node: YamlNode) => YamlNode
+} = dual(2, (node: YamlNode, quoteStyle: QuoteStyle): YamlNode =>
   Match.valueTags(node, {
     YamlScalar: (scalar) => quoteFreshScalar11(scalar, quoteStyle),
     YamlSeq: (seq) =>
@@ -1005,18 +1029,36 @@ const quoteFreshYaml11 = (node: YamlNode, quoteStyle: QuoteStyle): YamlNode =>
       ),
     YamlAlias: identity
   })
+)
 
-const modifyRefusal = (
-  text: string,
-  index: ReturnType<typeof YamlDiagnostic.positionIndex>,
-  path: YamlPath,
-  code: "UnsupportedYamlVersion" | "DirectiveCarryingDocument",
-  message: string
-): YamlModificationError =>
-  YamlModificationError.make({
-    path: echoErrorPath(path),
-    diagnostics: [YamlDiagnostic.fromRaw({ code, message, offset: 0, length: 0 }, text, index)]
-  })
+const modifyRefusal: {
+  (
+    text: string,
+    index: ReturnType<typeof YamlDiagnostic.positionIndex>,
+    path: YamlPath,
+    code: "UnsupportedYamlVersion" | "DirectiveCarryingDocument",
+    message: string
+  ): YamlModificationError
+  (
+    index: ReturnType<typeof YamlDiagnostic.positionIndex>,
+    path: YamlPath,
+    code: "UnsupportedYamlVersion" | "DirectiveCarryingDocument",
+    message: string
+  ): (text: string) => YamlModificationError
+} = dual(
+  5,
+  (
+    text: string,
+    index: ReturnType<typeof YamlDiagnostic.positionIndex>,
+    path: YamlPath,
+    code: "UnsupportedYamlVersion" | "DirectiveCarryingDocument",
+    message: string
+  ): YamlModificationError =>
+    YamlModificationError.make({
+      path: echoErrorPath(path),
+      diagnostics: [YamlDiagnostic.fromRaw({ code, message, offset: 0, length: 0 }, text, index)]
+    })
+)
 
 type WholeDocumentEdit = {
   readonly text: string

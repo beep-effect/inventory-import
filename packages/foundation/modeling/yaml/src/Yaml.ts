@@ -537,8 +537,14 @@ export interface YamlBoundCodec<T, RD = never, RE = never> {
 
 type CommentSpan = { readonly offset: number; readonly length: number }
 
-const isBlockScalarToken = (text: string, token: CommentSpan & { readonly kind: string }): boolean =>
-  token.kind === "scalar" && (text[token.offset] === "|" || text[token.offset] === ">")
+const isBlockScalarToken: {
+  (text: string, token: CommentSpan & { readonly kind: string }): boolean
+  (token: CommentSpan & { readonly kind: string }): (text: string) => boolean
+} = dual(
+  2,
+  (text: string, token: CommentSpan & { readonly kind: string }): boolean =>
+    token.kind === "scalar" && (text[token.offset] === "|" || text[token.offset] === ">")
+)
 
 const blockHeaderCommentSpans: {
   (text: string, token: CommentSpan): ReadonlyArray<CommentSpan>

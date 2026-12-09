@@ -249,16 +249,31 @@ const scanLineTokens: {
   return lineScan
 })
 
-const isDeeperExplicitKeyFragment = (
-  continuationKeyColumn: number | undefined,
-  indent: number,
-  firstToken: YamlToken | undefined,
-  lineScan: PerLineTokenScan
-): boolean =>
-  continuationKeyColumn !== undefined &&
-  indent > continuationKeyColumn &&
-  firstToken?.kind === "scalar" &&
-  !lineScan.hasBlockIndicator
+const isDeeperExplicitKeyFragment: {
+  (
+    continuationKeyColumn: number | undefined,
+    indent: number,
+    firstToken: YamlToken | undefined,
+    lineScan: PerLineTokenScan
+  ): boolean
+  (
+    indent: number,
+    firstToken: YamlToken | undefined,
+    lineScan: PerLineTokenScan
+  ): (continuationKeyColumn: number | undefined) => boolean
+} = dual(
+  4,
+  (
+    continuationKeyColumn: number | undefined,
+    indent: number,
+    firstToken: YamlToken | undefined,
+    lineScan: PerLineTokenScan
+  ): boolean =>
+    continuationKeyColumn !== undefined &&
+    indent > continuationKeyColumn &&
+    firstToken?.kind === "scalar" &&
+    !lineScan.hasBlockIndicator
+)
 
 const takeContinuationKeyColumn: {
   (scan: CrossLineContentScan, indent: number): number | undefined
@@ -269,16 +284,33 @@ const takeContinuationKeyColumn: {
   return continuationKeyColumn
 })
 
-const isNonStructuralLine = (
-  ctx: LintContext,
-  scan: CrossLineContentScan,
-  flowDepths: ReadonlyArray<number>,
-  line: LintLine,
-  probeOffset: number
-): boolean =>
-  A.getUnsafe(flowDepths, line.number) > 0 ||
-  isScalarContinuationLine(ctx.tokens, line.offset, probeOffset) ||
-  insideMultilineScalarBegunOnEarlierLine(scan, line.offset, probeOffset)
+const isNonStructuralLine: {
+  (
+    ctx: LintContext,
+    scan: CrossLineContentScan,
+    flowDepths: ReadonlyArray<number>,
+    line: LintLine,
+    probeOffset: number
+  ): boolean
+  (
+    scan: CrossLineContentScan,
+    flowDepths: ReadonlyArray<number>,
+    line: LintLine,
+    probeOffset: number
+  ): (ctx: LintContext) => boolean
+} = dual(
+  5,
+  (
+    ctx: LintContext,
+    scan: CrossLineContentScan,
+    flowDepths: ReadonlyArray<number>,
+    line: LintLine,
+    probeOffset: number
+  ): boolean =>
+    A.getUnsafe(flowDepths, line.number) > 0 ||
+    isScalarContinuationLine(ctx.tokens, line.offset, probeOffset) ||
+    insideMultilineScalarBegunOnEarlierLine(scan, line.offset, probeOffset)
+)
 
 const contentLine: {
   (

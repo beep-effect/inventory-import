@@ -43,8 +43,10 @@ export function deepEqual(a: unknown, ...[b]: [b: unknown]): boolean {
   return P.isObject(a) && P.isObject(b) && recordsEqual(a, b)
 }
 
-const bothNaN = (a: unknown, b: unknown): boolean =>
-  P.isNumber(a) && P.isNumber(b) && Number.isNaN(a) && Number.isNaN(b)
+const bothNaN: {
+  (a: unknown, b: unknown): boolean
+  (b: unknown): (a: unknown) => boolean
+} = dual(2, (a: unknown, b: unknown): boolean => P.isNumber(a) && P.isNumber(b) && Number.isNaN(a) && Number.isNaN(b))
 
 const arraysEqual: {
   (a: ReadonlyArray<unknown>, b: ReadonlyArray<unknown>): boolean

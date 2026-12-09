@@ -351,7 +351,10 @@ const skipBlanks: {
   return j
 })
 
-const isBreakAt = (text: string, i: number): boolean => text[i] === "\n" || text[i] === "\r"
+const isBreakAt: {
+  (text: string, i: number): boolean
+  (i: number): (text: string) => boolean
+} = dual(2, (text: string, i: number): boolean => text[i] === "\n" || text[i] === "\r")
 
 const escapeText: {
   (cur: DoubleQuotedCursor, esc: string | undefined): string
@@ -695,11 +698,17 @@ const pushPlainScalarPart: {
   cur.sawNewline = false
 })
 
-const isBelowContinuationColumn = (cur: PlainScalarCursor, child: CstNode): boolean =>
-  cur.minContinuationColumn !== undefined &&
-  cur.sourceText !== undefined &&
-  cur.sourceText !== "" &&
-  lineCol(cur.sourceText, child.offset).column < cur.minContinuationColumn
+const isBelowContinuationColumn: {
+  (cur: PlainScalarCursor, child: CstNode): boolean
+  (child: CstNode): (cur: PlainScalarCursor) => boolean
+} = dual(
+  2,
+  (cur: PlainScalarCursor, child: CstNode): boolean =>
+    cur.minContinuationColumn !== undefined &&
+    cur.sourceText !== undefined &&
+    cur.sourceText !== "" &&
+    lineCol(cur.sourceText, child.offset).column < cur.minContinuationColumn
+)
 
 const mergePlainScalar: {
   (cur: PlainScalarCursor, child: CstNode): boolean
@@ -714,10 +723,14 @@ const mergePlainScalar: {
   return true
 })
 
-const continuationSourceText = (cur: PlainScalarCursor, child: CstNode): string | undefined =>
+const continuationSourceText: {
+  (cur: PlainScalarCursor, child: CstNode): string | undefined
+  (child: CstNode): (cur: PlainScalarCursor) => string | undefined
+} = dual(2, (cur: PlainScalarCursor, child: CstNode): string | undefined =>
   cur.sawNewline && child.type !== "flow-scalar" && child.type !== "block-scalar" && cur.sourceText !== ""
     ? cur.sourceText
     : undefined
+)
 
 const isContinuationColumn: {
   (cur: PlainScalarCursor, child: CstNode, childCol: number): boolean
@@ -763,8 +776,14 @@ const scanPastTrivia = (
   return -1
 }
 
-const isSkippedTrivia = (c: CstNode, stopAt: (whitespace: CstNode) => boolean): boolean =>
-  c.type === "newline" || c.type === "comment" || (c.type === "whitespace" && !stopAt(c))
+const isSkippedTrivia: {
+  (c: CstNode, stopAt: (whitespace: CstNode) => boolean): boolean
+  (stopAt: (whitespace: CstNode) => boolean): (c: CstNode) => boolean
+} = dual(
+  2,
+  (c: CstNode, stopAt: (whitespace: CstNode) => boolean): boolean =>
+    c.type === "newline" || c.type === "comment" || (c.type === "whitespace" && !stopAt(c))
+)
 
 const isValueSepChild = (c: CstNode): boolean => c.source === ":"
 
@@ -1253,8 +1272,14 @@ const findLineCommentStart: {
   return -1
 })
 
-const isCommentStartAt = (text: string, lineStart: number, i: number): boolean =>
-  text[i] === "#" && (i === lineStart || /[ \t]/.test(text[i - 1] ?? ""))
+const isCommentStartAt: {
+  (text: string, lineStart: number, i: number): boolean
+  (lineStart: number, i: number): (text: string) => boolean
+} = dual(
+  3,
+  (text: string, lineStart: number, i: number): boolean =>
+    text[i] === "#" && (i === lineStart || /[ \t]/.test(text[i - 1] ?? ""))
+)
 
 const isQuoteChar = (c: string | undefined): c is string => c === "'" || c === '"'
 
@@ -1313,7 +1338,10 @@ const countLeadingSpaces: {
   return j - i
 })
 
-const isLineEnd = (raw: string, i: number): boolean => i >= raw.length || raw[i] === "\n" || raw[i] === "\r"
+const isLineEnd: {
+  (raw: string, i: number): boolean
+  (i: number): (raw: string) => boolean
+} = dual(2, (raw: string, i: number): boolean => i >= raw.length || raw[i] === "\n" || raw[i] === "\r")
 
 const makeBlockHeader = (
   bodyStart: number
@@ -1401,7 +1429,10 @@ const countKeptEmptyLines: {
   return count
 })
 
-const skipKeptBreak = (raw: string, j: number): number => (raw[j] !== "\n" && raw[j + 1] === "\n" ? j + 2 : j + 1)
+const skipKeptBreak: {
+  (raw: string, j: number): number
+  (j: number): (raw: string) => number
+} = dual(2, (raw: string, j: number): number => (raw[j] !== "\n" && raw[j + 1] === "\n" ? j + 2 : j + 1))
 
 const makeBlockBody = (): { lines: string[]; trailing: number } => ({ lines: [], trailing: 0 })
 type BlockBody = ReturnType<typeof makeBlockBody>
@@ -1641,8 +1672,12 @@ const scalarDecorations = (cst: CstNode, meta: NodeMeta | undefined, isBlock: bo
   })
 }
 
-const rawSpelling = (style: ScalarStyle, rawValue: string, value: unknown): { raw?: string } =>
+const rawSpelling: {
+  (style: ScalarStyle, rawValue: string, value: unknown): { raw?: string }
+  (rawValue: string, value: unknown): (style: ScalarStyle) => { raw?: string }
+} = dual(3, (style: ScalarStyle, rawValue: string, value: unknown): { raw?: string } =>
   style === "plain" && !P.isString(value) && shouldPreserveRaw(rawValue, value) ? { raw: rawValue } : {}
+)
 
 /**
  * Determines whether a scalar's source representation should be preserved for canonical round-trip.

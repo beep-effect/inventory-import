@@ -73,7 +73,10 @@ interface CompositeScan {
   isEscaped: boolean
 }
 
-const isWhitespace = (src: string, i: number): boolean => /\s/.test(src[i] ?? "")
+const isWhitespace: {
+  (src: string, i: number): boolean
+  (i: number): (src: string) => boolean
+} = dual(2, (src: string, i: number): boolean => /\s/.test(src[i] ?? ""))
 
 const skipWhitespace: {
   (src: string, i: number): number
@@ -178,8 +181,12 @@ function parseMultiJson(text: string): ParsedJson {
   }
 }
 
-const caseFile = (id: string, file: string): O.Option<string> =>
+const caseFile: {
+  (id: string, file: string): O.Option<string>
+  (file: string): (id: string) => O.Option<string>
+} = dual(2, (id: string, file: string): O.Option<string> =>
   R.get(caseFilesWithoutSymlinkIndexes, `${SUITE_PREFIX}${id}/${file}`)
+)
 
 const loadCase: {
   (id: string, yaml: string): TestCase

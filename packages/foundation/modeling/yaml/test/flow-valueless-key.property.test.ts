@@ -46,11 +46,17 @@ const values: Readonly<Record<Entry["value"], string>> = {
   "flow-map": ": {p, q}"
 }
 
-const renderMap = (entries: ReadonlyArray<Entry>, separator: string, trailingComma: boolean): string =>
-  `{${A.join(
-    A.map(entries, (entry, index) => `${renderKey(entry, index)}${values[entry.value]}`),
-    separator
-  )}${trailingComma ? "," : ""}}`
+const renderMap: {
+  (entries: ReadonlyArray<Entry>, separator: string, trailingComma: boolean): string
+  (separator: string, trailingComma: boolean): (entries: ReadonlyArray<Entry>) => string
+} = dual(
+  3,
+  (entries: ReadonlyArray<Entry>, separator: string, trailingComma: boolean): string =>
+    `{${A.join(
+      A.map(entries, (entry, index) => `${renderKey(entry, index)}${values[entry.value]}`),
+      separator
+    )}${trailingComma ? "," : ""}}`
+)
 
 const layouts: Readonly<Record<Layout, (map: string) => string>> = {
   root: (map) => `${map}\n`,

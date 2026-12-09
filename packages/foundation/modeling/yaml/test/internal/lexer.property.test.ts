@@ -2,6 +2,7 @@ import { assert, describe, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -37,11 +38,15 @@ const syntax = S.Literals([
   "\uFEFF"
 ]).pipe(S.Array, Arbitrary.schema, Arbitrary.map(A.join("")))
 const scalarText = S.Literals(["a", " ", "'", "#", ":", "[", "é", "😀"]).pipe(S.Array, Arbitrary.schema)
-const reconstruct = (source: string, tokens: readonly YamlToken.Data[]): string =>
+const reconstruct: {
+  (source: string, tokens: readonly YamlToken.Data[]): string
+  (tokens: readonly YamlToken.Data[]): (source: string) => string
+} = dual(2, (source: string, tokens: readonly YamlToken.Data[]): string =>
   A.join(
     A.map(tokens, (token) => Str.substring(token.offset, token.offset + token.length)(source)),
     ""
   )
+)
 const render = (source: string): string => reconstruct(source, lexAll(source))
 
 describe("lexer property floor", () => {

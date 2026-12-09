@@ -79,8 +79,14 @@ const pushUnexpectedToken: {
   )
 })
 
-const isSameLineSeqDash = (state: ComposerState, meta: CstNode, c: CstNode): boolean =>
-  c.type === "whitespace" && c.source === "-" && sameLine(state.text, meta.offset, c.offset)
+const isSameLineSeqDash: {
+  (state: ComposerState, meta: CstNode, c: CstNode): boolean
+  (meta: CstNode, c: CstNode): (state: ComposerState) => boolean
+} = dual(
+  3,
+  (state: ComposerState, meta: CstNode, c: CstNode): boolean =>
+    c.type === "whitespace" && c.source === "-" && sameLine(state.text, meta.offset, c.offset)
+)
 
 const isSkippedAfterProperty = (c: CstNode): boolean =>
   c.type === "whitespace" || (c.type === "block-seq" && c.length === 0)
@@ -602,13 +608,21 @@ const composeAliasChild: {
   walk.i++
 })
 
-const hasDocStartTab = (children: readonly CstNode[], text: string): boolean =>
+const hasDocStartTab: {
+  (children: readonly CstNode[], text: string): boolean
+  (text: string): (children: readonly CstNode[]) => boolean
+} = dual(2, (children: readonly CstNode[], text: string): boolean =>
   O.exists(A.findFirst(children, isDocStartMarker), (c) => text[c.offset + c.length] === "\t")
+)
 
-const withBlankLineBelow = (walk: DocumentWalk, comment: string | undefined, lastOffset: number): string | undefined =>
+const withBlankLineBelow: {
+  (walk: DocumentWalk, comment: string | undefined, lastOffset: number): string | undefined
+  (comment: string | undefined, lastOffset: number): (walk: DocumentWalk) => string | undefined
+} = dual(3, (walk: DocumentWalk, comment: string | undefined, lastOffset: number): string | undefined =>
   comment !== undefined && walk.contents !== null && hasBlankLineBelow(walk.state.text, lastOffset)
     ? `${comment}\n`
     : comment
+)
 
 const isBlockCollection = (node: YamlNode): node is YamlMap | YamlSeq =>
   (isYamlMap(node) || isYamlSeq(node)) && node.style !== "flow"
@@ -783,10 +797,14 @@ const directiveParameterError: {
     : "%YAML version must contain decimal major and minor numbers"
 })
 
-const directiveCommentIndex = (directiveName: string, src: string): number =>
+const directiveCommentIndex: {
+  (directiveName: string, src: string): number
+  (src: string): (directiveName: string) => number
+} = dual(2, (directiveName: string, src: string): number =>
   directiveName === "%TAG"
     ? O.getOrElse(constant(-1))(Str.search(/[ \t]#/)(src)) + 1
     : O.getOrElse(constant(-1))(Str.indexOf("#")(src))
+)
 
 const validateDirectiveSyntax: {
   (child: CstNode, state: ComposerState): void

@@ -141,9 +141,15 @@ const tagNodesInDocumentOrder = (text: string): CstNode[] => {
 const defaultSecondaryPrefix = "tag:yaml.org,2002:"
 const localTagPrefix = "!"
 
-const isUnflaggedTagOccurrence = (node: CstNode, tag: string, state: ComposerState): boolean =>
-  node.source === tag &&
-  !A.some(state.errors, (error) => error.code === "UnresolvedTag" && error.offset === node.offset)
+const isUnflaggedTagOccurrence: {
+  (node: CstNode, tag: string, state: ComposerState): boolean
+  (tag: string, state: ComposerState): (node: CstNode) => boolean
+} = dual(
+  3,
+  (node: CstNode, tag: string, state: ComposerState): boolean =>
+    node.source === tag &&
+    !A.some(state.errors, (error) => error.code === "UnresolvedTag" && error.offset === node.offset)
+)
 
 const standaloneTagSpan: {
   (tag: string, state: ComposerState): NodeMeta["tagSpan"]
@@ -271,11 +277,14 @@ const reportUndeclaredHandle: {
   )
 })
 
-const isOutsideValidationScope = (
-  node: CstNode,
-  state: ComposerState,
-  mode: "all" | "handles" | "percent" | "properties"
-): boolean => (mode === "percent" || mode === "properties") && !MutableHashSet.has(state.tagOffsets, node.offset)
+const isOutsideValidationScope: {
+  (node: CstNode, state: ComposerState, mode: "all" | "handles" | "percent" | "properties"): boolean
+  (state: ComposerState, mode: "all" | "handles" | "percent" | "properties"): (node: CstNode) => boolean
+} = dual(
+  3,
+  (node: CstNode, state: ComposerState, mode: "all" | "handles" | "percent" | "properties"): boolean =>
+    (mode === "percent" || mode === "properties") && !MutableHashSet.has(state.tagOffsets, node.offset)
+)
 
 const validateTagNode: {
   (
