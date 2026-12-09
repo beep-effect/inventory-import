@@ -1,0 +1,65 @@
+---
+type: History
+title: check-selection step 1, the nightly backstop
+description: What step 1 built (a forced run of everything on main in ci.yml, the merge gate reading the night as main red, the red night's issue, a merge group's base held to main), what was checked on a busy host and what waits on Benjamin and on hosted CI.
+---
+
+# Step 1: the nightly backstop
+
+Built on branch `check-selection/step-1-nightly-backstop` from `main` at 08107df74 (ci-plan's step 3b, #1435).
+
+## What was built
+
+- **The night is a run of `ci.yml`.** `ci.yml` takes `workflow_dispatch`, and its plan reads `schedule` and
+  `workflow_dispatch` as events of its own (`PlanEvent` in `CiPartition.schema.ts`; the census's `CiEvent` is
+  unchanged, so the census still counts its three events and passes these over). Both allocate every partition. Every
+  turbo step forces on them: the laws and the other parts by the expression the merge group already forces by, with
+  the two events added; the model's proofs, fold, sample of mutants and search by an expression of their own, so the
+  merge group and the push still do not force them. The night reads the shared cache's settings as a pull request
+  does and writes nothing to it; forced, it replays nothing either. Its `schedule:` is not written: the hour is
+  Benjamin's (below). Until it is, the night runs on request: `gh workflow run ci.yml --ref main`.
+- **A red night is `main` red, by the gate's own path.** `pr merge` reads `main`'s last finished push run as before
+  and, beside it, `main`'s last finished nightly run (the later of its last `schedule` and last `workflow_dispatch`
+  run, a cancelled one passed over: `MergeGitHub.nightRun`). `MergeInput.night` holds it, and `mergeVerdict` refuses
+  on a red job of either, unless the pull request names the job on a `Mends main: <job>` line: the same sentence and
+  the same mend as a red push. A later green push does not clear a red night; a green night does, scheduled or asked
+  for again after the repair.
+- **The red night's issue.** The job `night` of `ci.yml` runs after every other job on a `schedule` or
+  `workflow_dispatch` run of `main` that has a failed job, and calls `bun run beep ci night-red`: the run's red jobs
+  (read from GitHub), the pull requests merged since the last green night (the head of the last passing `schedule` or
+  `workflow_dispatch` run of `ci.yml` on `main`, and the `Merge pull request #<n>` subjects after it in git's
+  first-parent history), commented on the open issue labelled `main-nightly`, or opened as "The nightly run of
+  everything on main is red". `ci nightly-failed` and `ci night-red` share the comment-or-open step.
+- **A merge group's base is `main`.** `planBase` gives `origin/main` for a merge group and the step's base for any
+  other event, and `ci plan` reads the change against it. Today a merge group reads no change (it runs every
+  partition), so the rule changes no run; it holds the base for when the group asks the profile, as
+  [the merge group proves](../../../explorations/check-selection/decisions/2026-12-05-the-merge-group-proves-and-main-replays.md)
+  decides. `CiPlan.test.ts` holds it: a stacked group's `HEAD^1` (the group ahead's head) gives way to `main`.
+- `ci.yml`'s fingerprint in `PrePushWorkflows.data.ts` is the new file's. The pre-push plan runs no `schedule` or
+  `workflow_dispatch` job, so it is unchanged. `docs/commands.md` is regenerated.
+
+## What was checked
+
+On a host another lane had first claim on, so no suite, type check, lint or law was run here: hosted CI on the pull
+request is the check of all of it.
+
+- `bun run beep ci plan HEAD^1` with `GITHUB_EVENT_NAME` set to `schedule`, `workflow_dispatch` and `merge_group`: each
+  printed "13 of 13 partitions allocated", "a schedule event runs every partition" and so on. An unknown event is
+  refused.
+- `bun run beep ci night-red` off a runner stops on `GITHUB_SERVER_URL is not set`; `--help` prints its description.
+- `gh run list --workflow ci.yml --branch main --event push --status success --json databaseId,headSha` answers the
+  fields the two new reads decode; the same for `schedule` lists nothing yet.
+- `bun run beep docs commands --write` and `bun run format` on every changed file.
+
+## What was not checked
+
+- None of the tests written here was run: `PrMerge.test.ts` (a red night refuses, a mend passes, a green night
+  merges), `PrMerge.property.test.ts` (no merge or queue past an unmended red night), `CiPlan.test.ts` (the stacked
+  group's base, the two night events), `Ci.test.ts` (`ci night-red` opens with the red jobs and the merges since the
+  last green night, and comments when no green night is known), `SharedCacheWorkflow.test.ts` (the night forces and
+  reads), `DeployWorkflow.test.ts` (the triggers).
+- No night has run: the acceptance's "a night made red on purpose shows the gate refusing `bun run beep pr merge` and
+  the issue naming the check and the merges since the last green night" waits for the merge and a dispatched night.
+- Whether GitHub creates the `main-nightly` label when the first issue is opened with it was not checked.
+- The brief's "the rule that skipped it is off until repaired" is not built: no rule skips a check yet whose switch
+  could be turned off; it belongs with the rules of step 4.
