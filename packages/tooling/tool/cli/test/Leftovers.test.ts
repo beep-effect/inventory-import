@@ -3,8 +3,9 @@
  * process table and a fixture git answer, never the host's own lines: git's worktree list is read stanza by stanza; a
  * dev stack whose `alchemy dev` still runs is kept and one whose `alchemy dev` is gone is removable, when it runs from
  * a worktree of this repository; a merged worktree is removable only when clean, unlocked, unused and quiet for two
- * hours; run records are removable once older than a week; and a removal takes only the rows removable, a worktree
- * only when named.
+ * hours; run records are removable once older than a week; an orphaned package folder is removable only when it holds
+ * nothing but build outputs and no process works in it; and a removal takes only the rows removable, a worktree only
+ * when named.
  *
  * @packageDocumentation
  */
@@ -28,15 +29,23 @@ import { LeftoverTarget, LeftoverVerdict, leftoverTable } from "../src/commands/
 import { LeftoverHost } from "../src/commands/Leftovers/LeftoverHost.service.ts"
 import {
   LeftoverSnapshot,
+  SeenFolder,
   SeenProcess,
   SeenRunRecord,
   SeenWorktree,
   WorktreeEntry,
   worktreeEntriesOf
 } from "../src/commands/Leftovers/LeftoverSnapshot.schema.ts"
-import { leftoversRuns, leftoversStacks, leftoversWorktrees } from "../src/commands/Leftovers/Leftovers.command.ts"
+import {
+  leftoversFolders,
+  leftoversRuns,
+  leftoversStacks,
+  leftoversWorktrees
+} from "../src/commands/Leftovers/Leftovers.command.ts"
 import {
   devStackLeftovers,
+  isBuildOutput,
+  orphanFolderLeftovers,
   runRecordLeftovers,
   stackRoots,
   worktreeLeftovers
@@ -175,6 +184,23 @@ const record = (input: { readonly worktree: string; readonly name: string; reado
     modified: DateTime.subtract(now, { days: input.days })
   })
 
+/** A workspace folder of a worktree without a tracked file, with what it holds beside build outputs. */
+const folder = (input: { readonly worktree: string; readonly at: string; readonly holds?: ReadonlyArray<string> }) =>
+  SeenFolder.make({ worktree: input.worktree, path: `${input.worktree}/${input.at}`, holds: input.holds ?? [] })
+
+/**
+ * The fixture's folders without a tracked file: one of build outputs only, one holding a local database, one a shell
+ * works in, a group with an orphan inside it, and one that holds a package being written.
+ */
+const folders = [
+  folder({ worktree: "/w/b", at: "packages/gone" }),
+  folder({ worktree: "/w/b", at: "packages/kept", holds: [".data/local.sqlite", ".dev.vars", "src/a.ts", "src/b.ts"] }),
+  folder({ worktree: "/w/e", at: "src" }),
+  folder({ worktree: "/w/b", at: "packages/group" }),
+  folder({ worktree: "/w/b", at: "packages/group/old" }),
+  folder({ worktree: "/w/a", at: "packages/new", holds: ["inner/package.json", "inner/src/index.ts"] })
+]
+
 /** The fixture host. */
 const snapshot = LeftoverSnapshot.make({
   now,
@@ -186,7 +212,8 @@ const snapshot = LeftoverSnapshot.make({
     record({ worktree: "/w/a", name: "old", days: 8 }),
     record({ worktree: "/w/a", name: "new", days: 2 }),
     record({ worktree: "/w/b", name: "recent", days: 1 })
-  ]
+  ],
+  folders
 })
 
 /** The row of a folder, by kind. */
@@ -304,6 +331,48 @@ describe("run records", () => {
   })
 })
 
+describe("orphaned package folders", () => {
+  const rows = orphanFolderLeftovers(snapshot)
+
+  it("a build output is one of purge's, in the folder or in a folder inside it", () => {
+    expect(
+      A.map(
+        ["node_modules", ".turbo", "test/Encoded.types.test.ts", "inner/.data/docs", ".data", "test", "src/dist.ts"],
+        isBuildOutput
+      )
+    ).toEqual([true, true, true, true, false, false, false])
+  })
+
+  it("lists each folder without a package.json once: not one that holds a package, not one inside another", () => {
+    expect(A.map(rows, (row) => row.where)).toEqual([
+      "/w/b/packages/gone",
+      "/w/b/packages/kept",
+      "/w/e/src",
+      "/w/b/packages/group"
+    ])
+  })
+
+  it("is removable when it holds only build outputs and no process works in it", () => {
+    const row = rowAt({ rows, where: "/w/b/packages/gone" })
+    expect(isRemovable(row)).toBe(true)
+    expect(row.target).toEqual(LeftoverTarget.cases.Folder.make({ worktree: "/w/b", path: "/w/b/packages/gone" }))
+  })
+
+  it("is kept, with what it holds, when it holds more than build outputs", () => {
+    expect(rowAt({ rows, where: "/w/b/packages/kept" }).verdict).toEqual(
+      LeftoverVerdict.cases.Kept.make({
+        why: "holds more than build outputs: .data/local.sqlite, .dev.vars, src/a.ts and 1 more"
+      })
+    )
+  })
+
+  it("is kept while a process works in it", () => {
+    expect(rowAt({ rows, where: "/w/e/src" }).verdict).toEqual(
+      LeftoverVerdict.cases.Kept.make({ why: "in use: pid 800 zsh work in it" })
+    )
+  })
+})
+
 describe("the table", () => {
   it("says when nothing is left over, and counts what removal may take", () => {
     expect(leftoverTable([])).toEqual(["Nothing is left over."])
@@ -321,6 +390,7 @@ const onFixture = Effect.fnUntraced(function* <E>(
   readonly removed: ReadonlyArray<string>
   readonly passed: boolean
   readonly printed: ReadonlyArray<string>
+  readonly errors: ReadonlyArray<string>
 }> {
   const removed = yield* Ref.make<ReadonlyArray<string>>([])
   const mark = yield* consoleMark
@@ -328,9 +398,14 @@ const onFixture = Effect.fnUntraced(function* <E>(
     Effect.flatMap((context) => program.pipe(Effect.provideContext(context), Effect.result)),
     Effect.scoped
   )
-  const [printed] = yield* linesSince(mark)
+  const [printed, errors] = yield* linesSince(mark)
   const taken = yield* Ref.get(removed)
-  return { removed: taken, passed: Result.isSuccess(result), printed: A.map(printed, String) }
+  return {
+    removed: taken,
+    passed: Result.isSuccess(result),
+    printed: A.map(printed, String),
+    errors: A.map(errors, String)
+  }
 })
 
 describe("removal on request", () => {
@@ -340,7 +415,8 @@ describe("removal on request", () => {
       const stacks = yield* onFixture(leftoversStacks({ remove: false, json: false }))
       const runs = yield* onFixture(leftoversRuns({ remove: false, json: false }))
       const trees = yield* onFixture(leftoversWorktrees({ remove: false, worktrees: [], json: false }))
-      expect([stacks.removed, runs.removed, trees.removed]).toEqual([[], [], []])
+      const orphans = yield* onFixture(leftoversFolders({ remove: false, hook: false, json: false }))
+      expect([stacks.removed, runs.removed, trees.removed, orphans.removed]).toEqual([[], [], [], []])
     })
   )
 
@@ -358,6 +434,36 @@ describe("removal on request", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const { removed } = yield* onFixture(leftoversRuns({ remove: true, json: false }))
       expect(removed).toEqual(["file /w/a/.turbo/runs/old.json"])
+    })
+  )
+
+  it.effect(
+    "deletes only the orphaned folders of build outputs that no process works in",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const { removed, passed, printed } = yield* onFixture(
+        leftoversFolders({ remove: true, hook: false, json: false })
+      )
+      expect(passed).toBe(true)
+      expect(removed).toEqual(["folder /w/b/packages/gone", "folder /w/b/packages/group"])
+      expect(printed).toContain("Removed the orphaned package folder /w/b/packages/gone.")
+    })
+  )
+
+  it.effect(
+    "as git's hooks run it, prints no table: a line on standard error for each folder removed and each kept",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const { removed, passed, printed, errors } = yield* onFixture(
+        leftoversFolders({ remove: true, hook: true, json: false })
+      )
+      expect(passed).toBe(true)
+      expect(removed).toEqual(["folder /w/b/packages/gone", "folder /w/b/packages/group"])
+      expect(printed).toEqual([])
+      expect(errors).toEqual([
+        "KEPT /w/b/packages/kept: holds more than build outputs: .data/local.sqlite, .dev.vars, src/a.ts and 1 more",
+        "KEPT /w/e/src: in use: pid 800 zsh work in it",
+        "REMOVED /w/b/packages/gone: an orphaned package folder of build outputs",
+        "REMOVED /w/b/packages/group: an orphaned package folder of build outputs"
+      ])
     })
   )
 

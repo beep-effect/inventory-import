@@ -143,6 +143,14 @@ export const failsTheMerge = (line: Line): boolean => line.to === "Err"
 const regenerate =
   "test ! -f packages/tooling/tool/cli/src/commands/Conflicts/Regenerate.task.ts || bun run beep conflicts regenerate"
 
+/**
+ * The clean-up of orphaned package folders as git's `post-checkout` and `post-merge` hooks run it. It does nothing
+ * where nothing is installed, as in a worktree just added, or in a worktree on a commit without the command, and it
+ * always passes: git gives a `post-checkout` hook's exit code to `git checkout` and `git worktree add`.
+ */
+const orphanFolders =
+  "test ! -d node_modules || test ! -f packages/tooling/tool/cli/src/commands/Purge/PurgeOutputs.data.ts || bun run --silent beep leftovers folders --hook --remove || true"
+
 /** The values the driver's registration writes under its name. */
 const registration: ReadonlyArray<readonly [string, string]> = [
   [`merge.${driverName}.name`, driverWords],
@@ -150,7 +158,11 @@ const registration: ReadonlyArray<readonly [string, string]> = [
   ["hook.beep-merge-pages.command", `${regenerate} --automatic`],
   ["hook.beep-merge-pages.event", "pre-merge-commit"],
   ["hook.beep-resolved-pages.command", `! git rev-parse -q --verify MERGE_HEAD >/dev/null || ${regenerate}`],
-  ["hook.beep-resolved-pages.event", "pre-commit"]
+  ["hook.beep-resolved-pages.event", "pre-commit"],
+  ["hook.beep-orphan-folders-checkout.command", orphanFolders],
+  ["hook.beep-orphan-folders-checkout.event", "post-checkout"],
+  ["hook.beep-orphan-folders-merge.command", orphanFolders],
+  ["hook.beep-orphan-folders-merge.event", "post-merge"]
 ]
 
 /**

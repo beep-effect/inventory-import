@@ -1,7 +1,7 @@
 /**
  * The rows `leftovers` lists, made from one reading of the host (`LeftoverSnapshot`) with no further read: the dev
- * stacks, the worktrees merged into `origin/main`, and the turbo run records older than a week, each with whether
- * removal on request may take it and why.
+ * stacks, the worktrees merged into `origin/main`, the turbo run records older than a week and the orphaned package
+ * folders, each with whether removal on request may take it and why.
  *
  * **Details**
  *
@@ -10,7 +10,9 @@
  * runs may be in use and is kept. A worktree is removable only when it is merged, clean, locked by nobody, no process
  * works in it or names a file in it, and git has written nothing for it for two hours, so a worktree made a minute ago
  * for a lane not started yet is kept. Run records are removable once older than a week: turbo reads a summary back only
- * right after its run.
+ * right after its run. An orphaned package folder is removable only when everything in it is a build output and no
+ * process works in it or names a file in it: it waits for no quiet hours, since a checkout that took its package away
+ * left it to nobody.
  *
  * @packageDocumentation
  */
@@ -27,8 +29,15 @@ import * as Str from "effect/String"
 
 import { clockTicksPerSecond } from "../Check/CheckRecord.schema.ts"
 import { ProcStat, programOf, treeOf } from "../Check/ProcessTable.schema.ts"
+import { workspaceOutputs } from "../Purge/PurgeOutputs.data.ts"
 import { Leftover, LeftoverProcess, LeftoverTarget, LeftoverVerdict } from "./Leftover.schema.ts"
-import type { LeftoverSnapshot, SeenProcess, SeenRunRecord, SeenWorktree } from "./LeftoverSnapshot.schema.ts"
+import type {
+  LeftoverSnapshot,
+  SeenFolder,
+  SeenProcess,
+  SeenRunRecord,
+  SeenWorktree
+} from "./LeftoverSnapshot.schema.ts"
 
 /**
  * How old a run record must be before removal on request may take it: a week.
@@ -282,6 +291,13 @@ const usersOf = (input: {
   )
 }
 
+/** That a folder is in use, naming the first three of the processes that work in it. */
+const inUse = (users: A.NonEmptyReadonlyArray<SeenProcess>): string =>
+  `in use: ${A.join(
+    A.map(A.take(users, 3), (user) => `pid ${user.stat.pid} ${programName(user)}`),
+    ", "
+  )}${users.length > 3 ? ` and ${users.length - 3} more` : ""} work in it`
+
 /** Why a merged worktree is kept, or none when removal on request may take it. */
 const keptBecause = (input: { readonly snapshot: LeftoverSnapshot; readonly worktree: SeenWorktree }) => {
   const { snapshot, worktree } = input
@@ -292,13 +308,7 @@ const keptBecause = (input: { readonly snapshot: LeftoverSnapshot; readonly work
         ? `git has it locked: ${worktree.entry.locked.value}`
         : "git has it locked"
     )
-  if (A.isReadonlyArrayNonEmpty(users))
-    return O.some(
-      `in use: ${A.join(
-        A.map(A.take(users, 3), (user) => `pid ${user.stat.pid} ${programName(user)}`),
-        ", "
-      )}${users.length > 3 ? ` and ${users.length - 3} more` : ""} work in it`
-    )
+  if (A.isReadonlyArrayNonEmpty(users)) return O.some(inUse(users))
   if (O.isNone(worktree.changes)) return O.some("git status could not be read in it, so its changes are unknown")
   if (worktree.changes.value > 0)
     return O.some(`${worktree.changes.value} file${worktree.changes.value === 1 ? "" : "s"} changed or untracked in it`)
@@ -405,12 +415,78 @@ export const runRecordLeftovers = (snapshot: LeftoverSnapshot): ReadonlyArray<Le
 }
 
 /**
- * Every leftover the host holds: the dev stacks, then the merged worktrees, then the old run records.
+ * Whether a path from a workspace's folder is a build output: one of the outputs `bun run beep purge` removes, in the
+ * folder itself or in a folder inside it.
+ *
+ * @category predicates
+ */
+export const isBuildOutput = (relative: string): boolean =>
+  A.some(workspaceOutputs, (output) => relative === output || Str.endsWith(`/${output}`)(relative))
+
+/** Whether a folder holds a `package.json` outside its build outputs, its own or a package's inside it. */
+const holdsManifest = (folder: SeenFolder): boolean =>
+  A.some(folder.holds, (held) => held === "package.json" || Str.endsWith("/package.json")(held))
+
+/** One orphaned package folder as a leftover. */
+const orphanFolderLeftover = (input: {
+  readonly snapshot: LeftoverSnapshot
+  readonly folder: SeenFolder
+}): Leftover => {
+  const { snapshot, folder } = input
+  const users = usersOf({ snapshot, folder: folder.path })
+  const more = folder.holds.length - 3
+  return Leftover.make({
+    kind: "OrphanFolder",
+    where: folder.path,
+    owner: O.none(),
+    size: O.none(),
+    age: O.none(),
+    target: LeftoverTarget.cases.Folder.make({ worktree: folder.worktree, path: folder.path }),
+    verdict: A.isReadonlyArrayNonEmpty(folder.holds)
+      ? LeftoverVerdict.cases.Kept.make({
+          why: `holds more than build outputs: ${A.join(A.take(folder.holds, 3), ", ")}${more > 0 ? ` and ${more} more` : ""}`
+        })
+      : A.isReadonlyArrayNonEmpty(users)
+        ? LeftoverVerdict.cases.Kept.make({ why: inUse(users) })
+        : LeftoverVerdict.cases.Removable.make({
+            why: "no tracked file, no package.json, only build outputs and no process in it: what a checkout left of a package"
+          })
+  })
+}
+
+/**
+ * The orphaned package folders: each folder under a `workspaces` glob that holds no tracked file and no
+ * `package.json`, its own or a package's inside it. One inside another is the outer one's, and is not listed twice.
+ *
+ * @category getters
+ */
+export const orphanFolderLeftovers = (snapshot: LeftoverSnapshot): ReadonlyArray<Leftover> => {
+  const orphans = A.filter(snapshot.folders, (folder) => !holdsManifest(folder))
+  return A.map(
+    A.filter(
+      orphans,
+      (folder) =>
+        !A.some(
+          orphans,
+          (outer) =>
+            outer.worktree === folder.worktree &&
+            outer.path !== folder.path &&
+            isWithin({ path: folder.path, folder: outer.path })
+        )
+    ),
+    (folder) => orphanFolderLeftover({ snapshot, folder })
+  )
+}
+
+/**
+ * Every leftover the host holds: the dev stacks, then the merged worktrees, then the old run records, then the
+ * orphaned package folders.
  *
  * @category getters
  */
 export const leftoversOf = (snapshot: LeftoverSnapshot): ReadonlyArray<Leftover> => [
   ...devStackLeftovers(snapshot),
   ...worktreeLeftovers(snapshot),
-  ...runRecordLeftovers(snapshot)
+  ...runRecordLeftovers(snapshot),
+  ...orphanFolderLeftovers(snapshot)
 ]
