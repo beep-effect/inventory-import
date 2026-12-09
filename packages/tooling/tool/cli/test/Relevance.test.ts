@@ -162,8 +162,16 @@ describe("the runs of a merged pull request", () => {
       runOf({ id: 3, made: "2026-12-01T12:05:00Z", event: "push", branch: "main" }),
       runOf({ id: 4, made: "2026-12-01T12:00:05Z", event: "push", branch: "release/1" })
     ]
-    expect(O.map(pushRunOf({ pull, runs }), (run) => run.id)).toStrictEqual(O.some(2))
-    expect(pushRunOf({ pull, runs: [runs[0]!] })).toStrictEqual(O.none())
+    expect(O.map(pushRunOf({ pull, runs, pulls: [pull] }), (run) => run.id)).toStrictEqual(O.some(2))
+    expect(pushRunOf({ pull, runs: [runs[0]!], pulls: [pull] })).toStrictEqual(O.none())
+  })
+
+  it("gives a push run to the latest merge before it, so two merges never count one push twice", () => {
+    const first = pullOf({ number: 7, paths: ["a.md"], merged: "2026-12-01T12:00:00Z" })
+    const second = pullOf({ number: 8, paths: ["b.md"], merged: "2026-12-01T12:00:30Z" })
+    const runs = [runOf({ id: 2, made: "2026-12-01T12:00:40Z", event: "push", branch: "main" })]
+    expect(pushRunOf({ pull: first, runs, pulls: [first, second] })).toStrictEqual(O.none())
+    expect(O.map(pushRunOf({ pull: second, runs, pulls: [first, second] }), (run) => run.id)).toStrictEqual(O.some(2))
   })
 
   it("gathers its own runs, its merge groups' and its push, and no other pull request's", () => {

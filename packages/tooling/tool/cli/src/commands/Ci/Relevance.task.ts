@@ -134,26 +134,29 @@ export const relevance = Effect.fn("Relevance.relevance")(function* (
     )
 
   // The reached jobs that keep times, of every run that was not cancelled: a cancelled run's artifacts are not whole.
-  const wanted: ReadonlyArray<TimesWanted> = A.flatMap(allocated, ({ pull, allocated: ids }) =>
-    A.flatMap(
-      A.filter(readsOf(pull), (one: RunRead) => !O.contains(one.run.conclusion, "cancelled")),
-      (one: RunRead): ReadonlyArray<TimesWanted> => {
-        const artifacts = A.dedupe(
-          A.flatMap(
-            A.filter(
-              one.jobs,
-              (job: WorkflowJob) =>
-                O.isSome(job.started_at) &&
-                jobVerdict({ name: job.name, allocated: ids, table: partitions }) === "Reached"
-            ),
-            (job: WorkflowJob) => O.toArray(timesArtifactOf({ name: job.name, table: partitions }))
+  const wanted: ReadonlyArray<TimesWanted> = A.dedupeWith(
+    A.flatMap(allocated, ({ pull, allocated: ids }) =>
+      A.flatMap(
+        A.filter(readsOf(pull), (one: RunRead) => !O.contains(one.run.conclusion, "cancelled")),
+        (one: RunRead): ReadonlyArray<TimesWanted> => {
+          const artifacts = A.dedupe(
+            A.flatMap(
+              A.filter(
+                one.jobs,
+                (job: WorkflowJob) =>
+                  O.isSome(job.started_at) &&
+                  jobVerdict({ name: job.name, allocated: ids, table: partitions }) === "Reached"
+              ),
+              (job: WorkflowJob) => O.toArray(timesArtifactOf({ name: job.name, table: partitions }))
+            )
           )
-        )
-        return A.isReadonlyArrayNonEmpty(artifacts)
-          ? A.of<TimesWanted>({ pull, read: one, artifacts })
-          : A.empty<TimesWanted>()
-      }
-    )
+          return A.isReadonlyArrayNonEmpty(artifacts)
+            ? A.of<TimesWanted>({ pull, read: one, artifacts })
+            : A.empty<TimesWanted>()
+        }
+      )
+    ),
+    (one: TimesWanted, other: TimesWanted) => one.read.run.id === other.read.run.id
   )
   const looked = yield* Effect.forEach(
     wanted,

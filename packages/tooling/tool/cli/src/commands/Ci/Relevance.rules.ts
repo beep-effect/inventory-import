@@ -97,20 +97,41 @@ const pushBefore = Duration.minutes(1)
 /** How long after a merge its push run may be made. */
 const pushAfter = Duration.minutes(15)
 
+/** The merged pull request whose merge is the latest at or before a run's making, a minute's slack allowed. */
+const latestMergeBefore = (input: {
+  readonly run: WorkflowRun
+  readonly pulls: ReadonlyArray<PullRequestRead>
+}): O.Option<PullRequestRead> =>
+  pipe(
+    input.pulls,
+    A.filter((pull) =>
+      O.exists(pull.mergedAt, (merged) =>
+        DateTime.isLessThanOrEqualTo(merged, DateTime.addDuration(input.run.created_at, pushBefore))
+      )
+    ),
+    A.sort(
+      Order.mapInput(Order.flip(DateTime.Order), (pull: PullRequestRead) =>
+        O.getOrElse(pull.mergedAt, () => pull.createdAt)
+      )
+    ),
+    A.head
+  )
+
 /**
  * The push run on `main` a merge made: the first push run on `main` made from a minute before the merge to fifteen
- * minutes after it. None when there is none.
+ * minutes after it, when no other merge came between. None when there is none.
  *
  * **Details**
  *
- * The listing names no commit, so the merge is matched by time; two merges within the same minutes may take each
- * other's push.
+ * The listing names no commit, so the merge is matched by time. A push run belongs to the latest merge at or before
+ * it, so two merges within the same minutes never count one push twice: the earlier gets none.
  *
  * @category getters
  */
 export const pushRunOf = (input: {
   readonly pull: PullRequestRead
   readonly runs: ReadonlyArray<WorkflowRun>
+  readonly pulls: ReadonlyArray<PullRequestRead>
 }): O.Option<WorkflowRun> =>
   O.flatMap(input.pull.mergedAt, (merged) =>
     pipe(
@@ -125,7 +146,10 @@ export const pushRunOf = (input: {
           })
       ),
       A.sort(Order.mapInput(DateTime.Order, (run: WorkflowRun) => run.created_at)),
-      A.head
+      A.head,
+      O.filter((run) =>
+        O.exists(latestMergeBefore({ run, pulls: input.pulls }), (owner) => owner.number === input.pull.number)
+      )
     )
   )
 
