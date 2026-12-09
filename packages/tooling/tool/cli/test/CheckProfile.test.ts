@@ -40,10 +40,11 @@ import {
   jobs,
   unreadableProfile
 } from "../src/commands/Check/CheckProfile.schema.ts"
-import { CiJob } from "../src/commands/Check/CiPartition.schema.ts"
+import { LeftOutReason, MatrixJob } from "../src/commands/Check/CiPartition.schema.ts"
 import { partitions } from "../src/commands/Check/CiPartitions.data.ts"
 import { jobOf } from "../src/commands/Check/CiPlan.rules.ts"
 import { prePushPlan } from "../src/commands/Ci/PrePushPlan.task.ts"
+import { planLine } from "./support/plan.ts"
 import { inTree, json } from "./support/tree.ts"
 
 const label = (path: string) =>
@@ -464,12 +465,12 @@ layer(here)("on this repository", (it) => {
       const repo = yield* Repo
       const text = yield* repo.text(repo.join(repo.root, ".github/workflows/ci.yml"))
       expect(Str.includes('run: bun run beep ci plan --github "$BASE"')(text)).toBe(true)
-      for (const job of CiJob.literals) {
+      for (const job of MatrixJob.literals) {
         expect(Str.includes(`contains(fromJSON(needs.plan.outputs.jobs), '${job}')`)(text), job).toBe(true)
         expect(Str.includes(`matrix: \${{ fromJSON(needs.plan.outputs.${job}) }}`)(text), job).toBe(true)
       }
       const verify = `run: bun run beep ci plan --verify \${{ join(matrix.partitions, ' --verify ') }} "$BASE"`
-      expect(Str.split(verify)(text)).toHaveLength(CiJob.literals.length + 1)
+      expect(Str.split(verify)(text)).toHaveLength(MatrixJob.literals.length + 1)
       // The partitions are the plan's: no job asks a profile of its own, or `check affects`.
       expect(Str.includes("beep check profile")(text)).toBe(false)
       expect(Str.includes("beep check affects")(text)).toBe(false)
@@ -498,13 +499,15 @@ layer(here)("on this repository", (it) => {
       const text = yield* repo.text(repo.join(repo.root, ".github/workflows/ci.yml"))
       // Each job's lines, from its key to the next job's; a step runs a partition when the runner holds it.
       const sections = Str.split(/^ {2}(?=[a-z-]+:$)/m)(text)
-      const named = (job: CiJob): ReadonlyArray<string> =>
-        A.flatMap(A.filter(sections, Str.startsWith(`${job}:`)), (section) =>
-          A.flatMap(A.fromIterable(Str.matchAll(/contains\(matrix\.partitions, '([a-z-]+)'\)/g)(section)), (found) =>
-            O.toArray(A.get(found, 1))
-          )
+      const named = (job: MatrixJob): ReadonlyArray<string> =>
+        A.flatMap(
+          A.filter(sections, (section: string) => Str.startsWith(`${job}:`)(section)),
+          (section: string) =>
+            A.flatMap(A.fromIterable(Str.matchAll(/contains\(matrix\.partitions, '([a-z-]+)'\)/g)(section)), (found) =>
+              O.toArray(A.get(found, 1))
+            )
         )
-      for (const job of CiJob.literals) {
+      for (const job of MatrixJob.literals) {
         const expected = A.map(
           A.filter(partitions, (partition) => jobOf(partition) === job),
           (partition) => partition.id
@@ -531,50 +534,47 @@ layer(here)("on this repository", (it) => {
  * The plan `ci plan --github` prints for the fake `beep` below: the root laws on a documents-only change, the package
  * checks besides on any other, every other partition left out.
  */
-const fakePlan = (documents: boolean): string => {
-  const allocated = documents
-    ? ["laws-root", "laws-documentation"]
-    : ["rest-longest", "rest-others", "laws-root", "laws-documentation"]
-  const reason = documents ? { _tag: "DocumentsOnly", files: 1 } : { _tag: "NotReached", sentence: "not reached" }
-  return JSON.stringify({
-    event: "pull_request",
-    allocated: A.map(allocated, (partition) => ({ partition, why: "reached" })),
-    leftOut: A.map(
-      A.filter(
-        A.map(partitions, (partition) => partition.id),
-        (id) => !A.contains(allocated, id)
-      ),
-      (partition) => ({ partition, reason })
-    )
-  })
-}
+const fakePlan = (documents: boolean) =>
+  documents
+    ? planLine({
+        allocated: ["laws-root", "laws-documentation"],
+        reason: LeftOutReason.cases.DocumentsOnly.make({ files: 1 })
+      })
+    : planLine({
+        allocated: ["rest-longest", "rest-others", "laws-root", "laws-documentation"],
+        reason: LeftOutReason.cases.NotReached.make({ sentence: "not reached" })
+      })
 
 describe("static reference in the publication plan", () => {
   for (const documents of [true, false]) {
     it.effect(`selects the browser test after the package build when documents=${documents}`, () =>
-      inTree(
-        {
-          "package.json": json({ name: "root", workspaces: [], scripts: { beep: "bun profile.ts" } }),
-          // `ci plan` prints the plan; `check profile`, which the hook still asks for the workflows outside the check,
-          // answers that nothing runs.
-          "profile.ts": `console.log(process.argv.includes("plan") ? ${JSON.stringify(`plan=${fakePlan(documents)}`)} : "run=false\\ndocuments=${documents}")`
-        },
-        Effect.gen(function* () {
-          const repo = yield* Repo
-          const steps = yield* prePushPlan({ cwd: repo.root, base: "main" })
-          const selected = A.filter(steps, (step) => step.name === "CI static reference")
-          expect(A.map(selected, (step) => step.args)).toEqual(
-            documents ? [] : [["run", "--cwd", "apps/docs", "test:reference"]]
-          )
-          if (!documents) {
-            const names = A.map(steps, (step) => step.name)
-            expect(A.zip(names, A.drop(names, 1))).toContainEqual([
-              "CI packages (other workspaces)",
-              "CI static reference"
-            ])
-          }
-        })
-      )
+      Effect.gen(function* () {
+        const plan = yield* fakePlan(documents)
+        return yield* inTree(
+          {
+            "package.json": json({ name: "root", workspaces: [], scripts: { beep: "bun profile.ts" } }),
+            // `ci plan` prints the plan; `check profile`, which the hook still asks for the workflows outside the
+            // check, answers that nothing runs.
+            "plan.txt": plan,
+            "profile.ts": `console.log(process.argv.includes("plan") ? await Bun.file("plan.txt").text() : "run=false\\ndocuments=${documents}")`
+          },
+          Effect.gen(function* () {
+            const repo = yield* Repo
+            const steps = yield* prePushPlan({ cwd: repo.root, base: "main" })
+            const selected = A.filter(steps, (step) => step.name === "CI static reference")
+            expect(A.map(selected, (step) => step.args)).toEqual(
+              documents ? [] : [["run", "--cwd", "apps/docs", "test:reference"]]
+            )
+            if (!documents) {
+              const names = A.map(steps, (step) => step.name)
+              expect(A.zip(names, A.drop(names, 1))).toContainEqual([
+                "CI packages (other workspaces)",
+                "CI static reference"
+              ])
+            }
+          })
+        )
+      })
     )
   }
 })

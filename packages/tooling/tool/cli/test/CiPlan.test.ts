@@ -18,7 +18,7 @@ import { expectTypeOf } from "vitest"
 import { ChangeRead, ProfilePackage } from "../src/commands/Check/CheckProfile.schema.ts"
 import type { PartitionId } from "../src/commands/Check/CiPartition.schema.ts"
 import {
-  CiJob,
+  MatrixJob,
   CiPlan,
   LeftOutReason,
   PackageSelection,
@@ -112,7 +112,7 @@ const ids = (plan: CiPlan): ReadonlyArray<PartitionId> => A.map(plan.allocated, 
 const leftIds = (plan: CiPlan): ReadonlyArray<PartitionId> => A.map(plan.leftOut, (entry) => entry.partition)
 const everyId = A.map(partitions, (partition) => partition.id)
 const events: ReadonlyArray<CiEvent> = ["merge_group", "push"]
-const jobs = CiJob.literals
+const jobs = MatrixJob.literals
 
 describe("the partition table", () => {
   it("holds the 13 jobs of the check, each id once", () => {
@@ -235,14 +235,15 @@ describe("the plan of a run", () => {
 })
 
 describe("the encoded sides", () => {
-  it("writes out what CiJob encodes as", () => {
-    expectTypeOf<CiJob.Encoded>().toEqualTypeOf<typeof CiJob.Encoded>()
+  it("writes out what MatrixJob encodes as", () => {
+    expectTypeOf<MatrixJob.Encoded>().toEqualTypeOf<typeof MatrixJob.Encoded>()
   })
 })
 
 describe("the jobs of the workflow", () => {
   const all = planFor({ event: "merge_group", change: changeOf(["docs/ci.md"]), table: partitions })
-  const rowsOf = (plan: CiPlan, job: CiJob) => matrixFor({ plan, table: partitions, job, ceiling: packingCeiling })
+  const rowsOf = (input: { readonly plan: CiPlan; readonly job: MatrixJob }) =>
+    matrixFor({ plan: input.plan, table: partitions, job: input.job, ceiling: packingCeiling })
 
   it("gives the laws' halves to `laws`, and every other partition to the job of its required name", () => {
     const byJob = A.map(jobs, (job) => [
@@ -261,26 +262,33 @@ describe("the jobs of the workflow", () => {
   })
 
   it("packs short work within a job by weight: the two reviewers with the screens, the proofs with the search", () => {
-    expect(A.map(rowsOf(all, "parts"), (row) => row.partitions)).toEqual([
+    expect(A.map(rowsOf({ plan: all, job: "parts" }), (row) => row.partitions)).toEqual([
       ["rest-longest"],
       ["rest-others"],
       ["slow-grid"],
       ["two-reviewers", "web"],
       ["slow-app-first"]
     ])
-    expect(A.map(rowsOf(all, "model"), (row) => row.partitions)).toEqual([["verify", "prove"], ["fold"], ["mutants"]])
-    expect(A.map(rowsOf(all, "laws"), (row) => row.partitions)).toEqual([["laws-root"], ["laws-documentation"]])
-    const runners = A.flatMap(jobs, (job) => rowsOf(all, job))
+    expect(A.map(rowsOf({ plan: all, job: "model" }), (row) => row.partitions)).toEqual([
+      ["verify", "prove"],
+      ["fold"],
+      ["mutants"]
+    ])
+    expect(A.map(rowsOf({ plan: all, job: "laws" }), (row) => row.partitions)).toEqual([
+      ["laws-root"],
+      ["laws-documentation"]
+    ])
+    const runners = A.flatMap(jobs, (job) => rowsOf({ plan: all, job: job }))
     // Eleven runners for thirteen partitions: two fewer than a job a partition.
     expect(runners).toHaveLength(11)
   })
 
   it("keeps a lone partition's name, timeout and artifact, and names, adds and joins a packed row's", () => {
-    const [root] = rowsOf(all, "laws")
+    const [root] = rowsOf({ plan: all, job: "laws" })
     expect(root).toEqual(
       expect.objectContaining({ name: "The root laws", timeoutMinutes: 30, times: "turbo-runs-laws" })
     )
-    const packed = A.findFirst(rowsOf(all, "parts"), (row) => row.partitions.length > 1)
+    const packed = A.findFirst(rowsOf({ plan: all, job: "parts" }), (row) => row.partitions.length > 1)
     expect(packed).toEqual(
       O.some(
         expect.objectContaining({
@@ -291,7 +299,7 @@ describe("the jobs of the workflow", () => {
         })
       )
     )
-    const proofs = A.head(rowsOf(all, "model"))
+    const proofs = A.head(rowsOf({ plan: all, job: "model" }))
     expect(proofs).toEqual(
       O.some(
         expect.objectContaining({
@@ -306,7 +314,7 @@ describe("the jobs of the workflow", () => {
   it("gives a documents-only pull request's work to `laws` alone and says what it left out of each required name", () => {
     const plan = planFor({ event: "pull_request", change: changeOf(["docs/ci.md"]), table: partitions })
     expect(jobsFor({ plan, table: partitions })).toEqual(["laws"])
-    expect(rowsOf(plan, "parts")).toEqual([])
+    expect(rowsOf({ plan: plan, job: "parts" })).toEqual([])
     expect(skippedFor({ plan, table: partitions, required: "Proofs" })).toContain("The model's proofs (documents only")
     expect(skippedFor({ plan: all, table: partitions, required: "Check" })).toBe("nothing")
   })

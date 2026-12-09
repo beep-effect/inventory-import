@@ -27,7 +27,7 @@ import { recordVariable, recordedByVariable } from "../Check/CheckRecord.schema.
 import { CurrentRecording } from "../Check/CheckRecorder.service.ts"
 import { CheckTier } from "../Check/CheckTier.schema.ts"
 import type { PartitionId } from "../Check/CiPartition.schema.ts"
-import { CiPlan } from "../Check/CiPartition.schema.ts"
+import { CiPlan, PartitionWork } from "../Check/CiPartition.schema.ts"
 import { partitions } from "../Check/CiPartitions.data.ts"
 import { allocates, documentsOnlyFor, packageFilters, partitionOf, selectionOf } from "../Check/CiPlan.rules.ts"
 import { Ceilings, PushHost, ceilingsEnv, ceilingsWords, hostRunEnv } from "../Check/HostBudget.schema.ts"
@@ -250,7 +250,7 @@ const slowShardOf = Effect.fn("PrePush.slowShard")(function* (
   partition: PartitionId
 ): Effect.fn.Return<string, RepoError> {
   const shard = partitionOf({ table: partitions, partition }).pipe(
-    O.flatMap((found) => (found.work._tag === "Turbo" ? found.work.slowShard : O.none()))
+    O.flatMap((found) => (PartitionWork.guards.Turbo(found.work) ? found.work.slowShard : O.none()))
   )
   if (O.isNone(shard))
     return yield* RepoError.make({ path: partition, message: "The partition table gives this partition no SLOW_SHARD" })

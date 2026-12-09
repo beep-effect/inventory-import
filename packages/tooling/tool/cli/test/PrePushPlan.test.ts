@@ -39,6 +39,8 @@ import type { CheckRunFailed } from "../src/commands/Check/CheckSummary.schema.t
 import { CheckFinding, FixLine } from "../src/commands/Check/CheckSummary.schema.ts"
 import { checkSentence } from "../src/commands/Check/CheckSummary.task.ts"
 import { CheckTier } from "../src/commands/Check/CheckTier.schema.ts"
+import { LeftOutReason } from "../src/commands/Check/CiPartition.schema.ts"
+import { partitions } from "../src/commands/Check/CiPartitions.data.ts"
 import {
   Ceilings,
   HostBudgetFile,
@@ -65,6 +67,7 @@ import {
   runPrePushStep
 } from "../src/commands/Ci/PrePushPlan.task.ts"
 import { consoleMark, linesSince } from "./support/console.ts"
+import { planLine } from "./support/plan.ts"
 import { meminfoText, tableInMemory } from "./support/proc.ts"
 import { inTree, json } from "./support/tree.ts"
 
@@ -77,23 +80,34 @@ const withEnvironment =
   <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
     Effect.provideService(effect, ConfigProvider.ConfigProvider, ConfigProvider.fromUnknown(env))
 
-/** The plan a push makes when every CI profile selects its job, the documents' selection as `documents` says. */
+/**
+ * The plan a push makes when every CI profile selects its job, the documents' selection as `documents` says: CI's
+ * plan allocates every partition, but the package checks a documents-only change leaves out.
+ */
 const planWith = (documents: boolean) =>
-  inTree(
-    {
-      // A stand-in bun answers every `check profile` the plan asks with the selection the test names.
-      "bin/bun": "#!/bin/sh\ncat profile.txt\n",
-      "profile.txt": `run=true\ndocuments=${documents}\n`
-    },
-    Effect.gen(function* () {
-      const repo = yield* Repo
-      const fs = yield* FileSystem.FileSystem
-      yield* fs.chmod(repo.join(repo.root, "bin/bun"), 0o755)
-      return yield* prePushPlan({ cwd: repo.root, base: "0123abc" }).pipe(
-        withEnvironment({ PATH: `${repo.join(repo.root, "bin")}:/usr/bin:/bin` })
-      )
+  Effect.gen(function* () {
+    const ids = A.map(partitions, (partition) => partition.id)
+    const plan = yield* planLine({
+      allocated: documents ? A.filter(ids, (id) => !A.contains(["rest-longest", "rest-others"], id)) : ids,
+      reason: LeftOutReason.cases.DocumentsOnly.make({ files: 1 })
     })
-  )
+    return yield* inTree(
+      {
+        // A stand-in bun answers every `check profile` and `ci plan` the hook asks with the selection the test names
+        // and the plan: each reads the lines it looks for.
+        "bin/bun": "#!/bin/sh\ncat profile.txt\n",
+        "profile.txt": `run=true\ndocuments=${documents}\n${plan}\n`
+      },
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        const fs = yield* FileSystem.FileSystem
+        yield* fs.chmod(repo.join(repo.root, "bin/bun"), 0o755)
+        return yield* prePushPlan({ cwd: repo.root, base: "0123abc" }).pipe(
+          withEnvironment({ PATH: `${repo.join(repo.root, "bin")}:/usr/bin:/bin` })
+        )
+      })
+    )
+  })
 
 /** What a step checks, without its widths: the words after `turbo` (or after `beep` for a check command). */
 const checkedWords = (args: ReadonlyArray<string>): ReadonlyArray<string> => {

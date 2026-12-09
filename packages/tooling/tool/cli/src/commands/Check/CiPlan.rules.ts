@@ -16,7 +16,7 @@ import { ChangeKind, profileOfRead, skipsWork } from "./CheckProfile.schema.ts"
 import type { Partition, PartitionId, RequiredName } from "./CiPartition.schema.ts"
 import {
   Allocation,
-  CiJob,
+  MatrixJob,
   CiPlan,
   LeftOut,
   LeftOutReason,
@@ -192,7 +192,11 @@ export const allocatedFor = (input: {
   )
 
 /** The job each required name's partitions run in, the root laws' halves apart. */
-const jobOfRequired: { readonly [Name in RequiredName]: CiJob } = { Check: "parts", Proofs: "model", Neither: "reason" }
+const jobOfRequired: { readonly [Name in RequiredName]: MatrixJob } = {
+  Check: "parts",
+  Proofs: "model",
+  Neither: "reason"
+}
 
 /**
  * The job of `ci.yml` whose matrix holds a partition: the root laws' halves in `laws`, which alone reads the workflow
@@ -201,14 +205,14 @@ const jobOfRequired: { readonly [Name in RequiredName]: CiJob } = { Check: "part
  *
  * @category getters
  */
-export const jobOf = (partition: Partition): CiJob =>
+export const jobOf = (partition: Partition): MatrixJob =>
   PartitionWork.guards.Laws(partition.work) ? "laws" : jobOfRequired[partition.required]
 
 /** The partitions of the table a plan allocates to one job, in the table's order. */
 const allocatedTo = (input: {
   readonly plan: CiPlan
   readonly table: ReadonlyArray<Partition>
-  readonly job: CiJob
+  readonly job: MatrixJob
 }): ReadonlyArray<Partition> =>
   A.flatMap(held(input.plan), (id) =>
     partitionIn(input.table)(id).pipe(
@@ -241,7 +245,7 @@ const timesOf = (bin: ReadonlyArray<Partition>): string => {
 export const matrixFor = (input: {
   readonly plan: CiPlan
   readonly table: ReadonlyArray<Partition>
-  readonly job: CiJob
+  readonly job: MatrixJob
   readonly ceiling: number
 }): ReadonlyArray<MatrixRow> => {
   const bins = packByWeight({ partitions: allocatedTo(input), ceiling: input.ceiling })
@@ -263,7 +267,7 @@ export const matrixFor = (input: {
 }
 
 /**
- * The jobs of `ci.yml` a plan gives work, in the order `CiJob` lists them: a job it gives none is skipped by the
+ * The jobs of `ci.yml` a plan gives work, in the order `MatrixJob` lists them: a job it gives none is skipped by the
  * plan, and the required name that waits for it passes that skip.
  *
  * @category getters
@@ -271,8 +275,8 @@ export const matrixFor = (input: {
 export const jobsFor = (input: {
   readonly plan: CiPlan
   readonly table: ReadonlyArray<Partition>
-}): ReadonlyArray<CiJob> =>
-  A.filter(CiJob.literals, (job) =>
+}): ReadonlyArray<MatrixJob> =>
+  A.filter(MatrixJob.literals, (job) =>
     A.isReadonlyArrayNonEmpty(allocatedTo({ plan: input.plan, table: input.table, job }))
   )
 

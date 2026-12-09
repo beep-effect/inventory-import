@@ -17,7 +17,7 @@ import { CheckFailed, RepoError } from "../../Cli.errors.ts"
 import type { Repo } from "../../Repo.service.ts"
 import { readChange } from "../Check/CheckProfile.command.ts"
 import { ChangeRead } from "../Check/CheckProfile.schema.ts"
-import { CiJob, CiPlan, MatrixRow, PartitionId, PlanGap } from "../Check/CiPartition.schema.ts"
+import { MatrixJob, CiPlan, MatrixRow, PartitionId, PlanGap } from "../Check/CiPartition.schema.ts"
 import { packingCeiling, partitions } from "../Check/CiPartitions.data.ts"
 import { allocatedFor, jobsFor, leftOut, matrixFor, planFor, planLines, skippedFor } from "../Check/CiPlan.rules.ts"
 import { CiEvent } from "./Census.schema.ts"
@@ -51,7 +51,7 @@ const changeOf = Effect.fn("Ci.plan.change")(function* (input: {
 /** One job's matrix, as `strategy.matrix` takes it: its rows under `include`. */
 const matrixOutput = Effect.fn("Ci.plan.matrix")(function* (input: {
   readonly plan: CiPlan
-  readonly job: CiJob
+  readonly job: MatrixJob
 }): Effect.fn.Return<RunnerLine, RepoError> {
   const rows = yield* MatrixRow.Collection.FromJson.encodeEffect(
     matrixFor({ plan: input.plan, table: partitions, job: input.job, ceiling: packingCeiling })
@@ -65,10 +65,10 @@ const matrixOutput = Effect.fn("Ci.plan.matrix")(function* (input: {
  */
 const writeOutputs = Effect.fn("Ci.plan.outputs")(function* (plan: CiPlan): Effect.fn.Return<void, RepoError, Runner> {
   const runner = yield* Runner
-  const jobs = yield* CiJob.Collection.FromJson.encodeEffect(jobsFor({ plan, table: partitions })).pipe(
+  const jobs = yield* MatrixJob.Collection.FromJson.encodeEffect(jobsFor({ plan, table: partitions })).pipe(
     Effect.mapError(unwritten)
   )
-  const matrices = yield* Effect.forEach(CiJob.literals, (job) => matrixOutput({ plan, job }), { concurrency: 1 })
+  const matrices = yield* Effect.forEach(MatrixJob.literals, (job) => matrixOutput({ plan, job }), { concurrency: 1 })
   const check = yield* PartitionId.Collection.FromJson.encodeEffect(
     allocatedFor({ plan, table: partitions, required: "Check" })
   ).pipe(Effect.mapError(unwritten))

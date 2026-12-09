@@ -929,7 +929,7 @@ export declare namespace PartitionBin {
 }
 
 /**
- * The job of `ci.yml` whose matrix holds a partition
+ * The job of ci.yml whose matrix holds a partition
  *
  * **Details**
  *
@@ -941,8 +941,8 @@ export declare namespace PartitionBin {
  * @category models
  */
 // literal-case: the job ids of `ci.yml`, which its expressions name
-export const CiJob = LiteralKit(["laws", "parts", "model", "reason"]).pipe(
-  $I.annotate("CiJob", { description: "The job of ci.yml whose matrix holds a partition" }),
+export const MatrixJob = LiteralKit(["laws", "parts", "model", "reason"]).pipe(
+  $I.annotate("MatrixJob", { description: "The job of ci.yml whose matrix holds a partition" }),
   withStatics((schema) => ({
     /**
      * A list of jobs, and its JSON text, as the plan job publishes the jobs it allocates.
@@ -951,11 +951,11 @@ export const CiJob = LiteralKit(["laws", "parts", "model", "reason"]).pipe(
   }))
 )
 
-export type CiJob = typeof CiJob.Type
+export type MatrixJob = typeof MatrixJob.Type
 
-export declare namespace CiJob {
+export declare namespace MatrixJob {
   /**
-   * `CiJob` as it is written.
+   * `MatrixJob` as it is written.
    *
    * @category models
    */
@@ -963,8 +963,8 @@ export declare namespace CiJob {
 }
 
 /**
- * One row of a job's matrix: the partitions one runner runs, one after another, its name in the checks list, its
- * timeout and the artifact its turbo times are kept under
+ * One row of a job's matrix: the partitions one runner runs, its name in the checks list, its timeout and the artifact
+ * its turbo times are kept under
  *
  * **Details**
  *
