@@ -1,11 +1,13 @@
 /**
  * Read a target app's stack from what a capture already saved: the fingerprint rules, the host list, the library
- * signatures and the keys a page carries, each finding with the evidence that names it. Nothing here sends a request.
+ * signatures, the keys a page carries and the framework markers in its bundles, each finding with the evidence that
+ * names it. Nothing here sends a request.
  *
  * @packageDocumentation
  */
 
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
@@ -24,6 +26,7 @@ import { getEntity, getRootDomain } from "third-party-web"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
 import type {
+  BundleMarker,
   CaptureEntry,
   SavedCapture,
   SignatureSet,
@@ -466,6 +469,75 @@ export const scanLibraries = (input: {
       )
   )
 }
+
+// The first match of a marker's pattern in a text; none when the pattern does not compile or does not match.
+const firstMatch: {
+  (source: string): (value: string) => O.Option<RegExpMatchArray>
+  (value: string, source: string): O.Option<RegExpMatchArray>
+} = dual(2, (value: string, source: string): O.Option<RegExpMatchArray> =>
+  O.flatMap(O.liftThrowable(() => new RegExp(source))(), (regex) => O.fromNullishOr(regex.exec(value)))
+)
+
+/**
+ * Name the UI frameworks whose own markers a saved script carries (`Symbol.for` keys, expando prefixes, the version
+ * a framework exports), each Observed with the marker it matched and the bundle it came from. It reads the saved
+ * text only: no request, and no source map.
+ *
+ * @category programs
+ */
+export const scanMarkers = (input: {
+  readonly markers: ReadonlyArray<BundleMarker>
+  readonly texts: ReadonlyArray<SavedText>
+}): ReadonlyArray<StackFinding> =>
+  A.flatMap(
+    A.filter(input.texts, (text) => text.script),
+    (text: SavedText) =>
+      A.flatMap(input.markers, (marker) => {
+        const present = A.head(
+          A.getSomes(
+            A.map(marker.present, (source, index) =>
+              O.map(firstMatch(text.value, source), (match) => ({ index, matched: match[0] }))
+            )
+          )
+        )
+        return O.match(present, {
+          onNone: (): ReadonlyArray<StackFinding> => [],
+          onSome: ({ index, matched }) => {
+            const versions = A.getSomes(
+              A.map(marker.version, (pattern, at) =>
+                O.flatMap(firstMatch(text.value, pattern), (match) =>
+                  O.map(O.fromNullishOr(match[1]), (version) => ({ version, at, matched: match[0] }))
+                )
+              )
+            )
+            return [
+              StackFinding.make({
+                name: marker.name,
+                kind: FindingKind.Enum.Observed,
+                source: "BundleMarker",
+                version: O.map(A.head(versions), (found) => found.version),
+                categories: marker.categories,
+                vulnerabilities: [],
+                evidence: [
+                  text.cite({
+                    part: CapturePart.Enum.Script,
+                    rule: `marker#${marker.name}.present[${index}]`,
+                    matched
+                  }),
+                  ...A.map(versions, (found) =>
+                    text.cite({
+                      part: CapturePart.Enum.Script,
+                      rule: `marker#${marker.name}.version[${found.at}]`,
+                      matched: found.matched
+                    })
+                  )
+                ]
+              })
+            ]
+          }
+        })
+      })
+  )
 
 const hostShape = /^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i
 const asHost = (value: string): O.Option<string> => {
