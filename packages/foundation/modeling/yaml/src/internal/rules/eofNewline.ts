@@ -70,11 +70,10 @@ const leadingSpaceCount = (text: string): number => {
   return spaces
 }
 
-const contentBreakDecidedByScalarOrUndefined = (
-  ctx: LintContext,
-  lastLine: LintLine,
-  scalar: YamlScalar
-): boolean | undefined => {
+const contentBreakDecidedByScalarOrUndefined: {
+  (ctx: LintContext, lastLine: LintLine, scalar: YamlScalar): boolean | undefined
+  (lastLine: LintLine, scalar: YamlScalar): (ctx: LintContext) => boolean | undefined
+} = dual(3, (ctx: LintContext, lastLine: LintLine, scalar: YamlScalar): boolean | undefined => {
   if (!isKeptBlockSpanning(scalar, lastLine)) return undefined
   const firstContent = A.findFirst(
     ctx.lines,
@@ -91,16 +90,19 @@ const contentBreakDecidedByScalarOrUndefined = (
   const contentIndentBeyondWhichSpacesAreScalarText = sourceSpaces - valueSpaces
   const blankWithinContentIndentGainsKeepBreak = lastLine.text.length <= contentIndentBeyondWhichSpacesAreScalarText
   return blankWithinContentIndentGainsKeepBreak ? true : undefined
-}
+})
 
-const completingAddsContentBreak = (ctx: LintContext, lastLine: LintLine): boolean => {
+const completingAddsContentBreak: {
+  (ctx: LintContext, lastLine: LintLine): boolean
+  (lastLine: LintLine): (ctx: LintContext) => boolean
+} = dual(2, (ctx: LintContext, lastLine: LintLine): boolean => {
   let lastDecidingScalarInWalkOrderWins = false
   walkScalars(ctx.document.contents, "root", (scalar) => {
     const effect = contentBreakDecidedByScalarOrUndefined(ctx, lastLine, scalar)
     if (effect !== undefined) lastDecidingScalarInWalkOrderWins = effect
   })
   return lastDecidingScalarInWalkOrderWins
-}
+})
 
 /**
  * Report a missing final newline, with an inserting fix.

@@ -24,12 +24,18 @@ const combineAll = (evidences: ReadonlyArray<StyleEvidence>): StyleEvidence =>
 type StyleConflict = YamlStyleConflictError["conflicts"][number]
 type StyleCandidate = StyleConflict["candidates"][number]
 
-const candidateSourceOrEmpty = (text: string, candidate: StyleCandidate | undefined): string => {
+const candidateSourceOrEmpty: {
+  (text: string, candidate: StyleCandidate | undefined): string
+  (candidate: StyleCandidate | undefined): (text: string) => string
+} = dual(2, (text: string, candidate: StyleCandidate | undefined): string => {
   const offset = candidate?.offset ?? 0
   return Str.slice(candidate?.offset, offset + (candidate?.length ?? 0))(text)
-}
+})
 
-const assertQuoteConflictCandidates = (text: string, conflict: StyleConflict | undefined): void => {
+const assertQuoteConflictCandidates: {
+  (text: string, conflict: StyleConflict | undefined): void
+  (conflict: StyleConflict | undefined): (text: string) => void
+} = dual(2, (text: string, conflict: StyleConflict | undefined): void => {
   const candidates = conflict?.candidates ?? []
   assert.sameDeepMembers(
     A.map(candidates, (c) => c.value),
@@ -39,7 +45,7 @@ const assertQuoteConflictCandidates = (text: string, conflict: StyleConflict | u
   const double = O.getOrUndefined(A.findFirst(candidates, (c) => c.value === "double"))
   assert.strictEqual(candidateSourceOrEmpty(text, single), "'x'")
   assert.strictEqual(candidateSourceOrEmpty(text, double), '"y"')
-}
+})
 
 describe("inference identity regressions", () => {
   it("NUL-containing rule and dimension tuples retain separate votes and first positions", () => {

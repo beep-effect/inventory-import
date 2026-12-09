@@ -5,7 +5,7 @@
  */
 
 import * as A from "effect/Array"
-import { constant, pipe } from "effect/Function"
+import { constant, dual, pipe } from "effect/Function"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
@@ -62,7 +62,10 @@ const isBlankOrEnd = (ch: string | undefined): boolean => ch === undefined || ch
 const isSafeSplit = (text: string, i: number): boolean =>
   text[i] === " " && text[i - 1] !== "\n" && !isBlankOrEnd(text[i - 1]) && !isBlankOrEnd(text[i + 1])
 
-function findFoldPoints(text: string, lineWidth: number, indentAtStart: number, indentLength: number): number[] {
+const findFoldPoints: {
+  (text: string, lineWidth: number, indentAtStart: number, indentLength: number): number[]
+  (lineWidth: number, indentAtStart: number, indentLength: number): (text: string) => number[]
+} = dual(4, (text: string, lineWidth: number, indentAtStart: number, indentLength: number): number[] => {
   const continuationWidthEvenPastIndentAtLeastOne = Math.max(1, lineWidth - indentLength)
   let foldOnceIndexReaches = Math.max(1, lineWidth - indentAtStart)
   const folds: number[] = []
@@ -81,16 +84,19 @@ function findFoldPoints(text: string, lineWidth: number, indentAtStart: number, 
     }
   }
   return folds
-}
+})
 
-function applyFolds(text: string, folds: ReadonlyArray<number>, indent: string): string {
+const applyFolds: {
+  (text: string, folds: ReadonlyArray<number>, indent: string): string
+  (folds: ReadonlyArray<number>, indent: string): (text: string) => string
+} = dual(3, (text: string, folds: ReadonlyArray<number>, indent: string): string => {
   let result = Str.slice(0, folds[0])(text)
   for (const [f, fold] of folds.entries()) {
     const sliceEnd = folds[f + 1] ?? text.length
     result += `\n${indent}${Str.slice(fold + 1, sliceEnd)(text)}`
   }
   return result
-}
+})
 
 /**
  * Applies value-preserving width folding according to a rendered scalar's style.
@@ -145,7 +151,10 @@ const isBaseIndentContentLine = (line: string, indent: string): boolean =>
   line[indent.length] !== " " &&
   line[indent.length] !== "\t"
 
-function foldBlockFoldedBody(rendered: string, indent: string, lineWidth: number): string {
+const foldBlockFoldedBody: {
+  (rendered: string, indent: string, lineWidth: number): string
+  (indent: string, lineWidth: number): (rendered: string) => string
+} = dual(3, (rendered: string, indent: string, lineWidth: number): string => {
   const lines = Str.split("\n")(rendered)
   const body = A.map(lines.slice(1), (line) =>
     isBaseIndentContentLine(line, indent)
@@ -153,7 +162,7 @@ function foldBlockFoldedBody(rendered: string, indent: string, lineWidth: number
       : line
   )
   return A.join([...lines.slice(0, 1), ...body], "\n")
-}
+})
 
 /**
  * C0 control characters (except TAB) that must be escaped in double-quoted scalars.
@@ -241,11 +250,14 @@ export function hasNewlineSpacesTab(s: string): boolean {
   return false
 }
 
-function isSpacesThenTab(s: string, from: number): boolean {
+const isSpacesThenTab: {
+  (s: string, from: number): boolean
+  (from: number): (s: string) => boolean
+} = dual(2, (s: string, from: number): boolean => {
   let j = from
   while (j < s.length && s[j] === " ") j++
   return j > from && j < s.length && s[j] === "\t"
-}
+})
 
 /**
  * Renders a multi-line value as a single-quoted scalar with proper fold encoding.
@@ -358,11 +370,14 @@ export function renderBlockLiteral(
   )
 }
 
-function blockChomp(s: string, explicitKeep: boolean): string {
+const blockChomp: {
+  (s: string, explicitKeep: boolean): string
+  (explicitKeep: boolean): (s: string) => string
+} = dual(2, (s: string, explicitKeep: boolean): string => {
   if (Str.endsWith("\n\n")(s) || (s.length > 0 && /^\n+$/.test(s))) return "+"
   if (!Str.endsWith("\n")(s)) return "-"
   return explicitKeep ? "+" : ""
-}
+})
 
 function bodyLinesWithoutFinalBreakLine(s: string): string[] {
   const lines = Str.split("\n")(s)
@@ -373,24 +388,44 @@ function bodyLinesWithoutFinalBreakLine(s: string): string[] {
 const isEmptyLine = (l: string): boolean => l === ""
 const startsWithSpace = (l: string): boolean => Str.startsWith(" ")(l)
 
-function literalIndentIndicator(
-  lines: ReadonlyArray<string>,
-  chomp: string,
-  parentPosition: "block-map-value" | "block-seq-item" | undefined,
-  indent: string,
-  explicitIndent: number | undefined
-): string {
-  const needsIndicator =
-    needsLeadingIndentIndicator(lines, 1) ||
-    (chomp === "+" && parentPosition === "block-map-value" && indent.length > 0 && A.every(lines, isEmptyLine))
-  return needsIndicator ? String(indent.length) : fidelityIndentIndicator(explicitIndent, indent)
-}
+const literalIndentIndicator: {
+  (
+    lines: ReadonlyArray<string>,
+    chomp: string,
+    parentPosition: "block-map-value" | "block-seq-item" | undefined,
+    indent: string,
+    explicitIndent: number | undefined
+  ): string
+  (
+    chomp: string,
+    parentPosition: "block-map-value" | "block-seq-item" | undefined,
+    indent: string,
+    explicitIndent: number | undefined
+  ): (lines: ReadonlyArray<string>) => string
+} = dual(
+  5,
+  (
+    lines: ReadonlyArray<string>,
+    chomp: string,
+    parentPosition: "block-map-value" | "block-seq-item" | undefined,
+    indent: string,
+    explicitIndent: number | undefined
+  ): string => {
+    const needsIndicator =
+      needsLeadingIndentIndicator(lines, 1) ||
+      (chomp === "+" && parentPosition === "block-map-value" && indent.length > 0 && A.every(lines, isEmptyLine))
+    return needsIndicator ? String(indent.length) : fidelityIndentIndicator(explicitIndent, indent)
+  }
+)
 
-function needsLeadingIndentIndicator(lines: ReadonlyArray<string>, leadingBlanks: number): boolean {
+const needsLeadingIndentIndicator: {
+  (lines: ReadonlyArray<string>, leadingBlanks: number): boolean
+  (leadingBlanks: number): (lines: ReadonlyArray<string>) => boolean
+} = dual(2, (lines: ReadonlyArray<string>, leadingBlanks: number): boolean => {
   const firstContent = A.findFirst(lines, (l) => l !== "")
   if (O.exists(firstContent, startsWithSpace)) return true
   return O.isSome(firstContent) && lines.length >= leadingBlanks && A.every(lines.slice(0, leadingBlanks), isEmptyLine)
-}
+})
 
 /**
  * Renders a string scalar using block folded style (greater-than `>`).
@@ -440,7 +475,10 @@ export function renderBlockFolded(
 }
 
 // decision: block-scalar-header-emission
-function foldedOutputLines(valueLines: ReadonlyArray<string>, indent: string): string[] {
+const foldedOutputLines: {
+  (valueLines: ReadonlyArray<string>, indent: string): string[]
+  (indent: string): (valueLines: ReadonlyArray<string>) => string[]
+} = dual(2, (valueLines: ReadonlyArray<string>, indent: string): string[] => {
   const outputLines: string[] = []
   let prevContentNormal = false
   for (const line of valueLines) {
@@ -454,4 +492,4 @@ function foldedOutputLines(valueLines: ReadonlyArray<string>, indent: string): s
     prevContentNormal = !isMoreIndented
   }
   return outputLines
-}
+})

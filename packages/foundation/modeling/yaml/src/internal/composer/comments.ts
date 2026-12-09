@@ -273,11 +273,14 @@ export const isAfterIndicatorOnly: {
   return beforeIndicator < 0 || isLineBreakChar(text[beforeIndicator])
 })
 
-const lastNonHorizontalSpaceAtOrBefore = (text: string, from: number): number => {
+const lastNonHorizontalSpaceAtOrBefore: {
+  (text: string, from: number): number
+  (from: number): (text: string) => number
+} = dual(2, (text: string, from: number): number => {
   let i = from
   while (i >= 0 && (text[i] === " " || text[i] === "\t")) i--
   return i
-}
+})
 
 const isBlockIndicatorChar = (ch: string | undefined): boolean => ch === "?" || ch === "-" || ch === ":"
 

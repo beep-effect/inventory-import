@@ -5,6 +5,7 @@
  */
 
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 
@@ -45,21 +46,27 @@ export function deepEqual(a: unknown, ...[b]: [b: unknown]): boolean {
 const bothNaN = (a: unknown, b: unknown): boolean =>
   P.isNumber(a) && P.isNumber(b) && Number.isNaN(a) && Number.isNaN(b)
 
-function arraysEqual(a: ReadonlyArray<unknown>, b: ReadonlyArray<unknown>): boolean {
+const arraysEqual: {
+  (a: ReadonlyArray<unknown>, b: ReadonlyArray<unknown>): boolean
+  (b: ReadonlyArray<unknown>): (a: ReadonlyArray<unknown>) => boolean
+} = dual(2, (a: ReadonlyArray<unknown>, b: ReadonlyArray<unknown>): boolean => {
   if (a.length !== b.length) return false
   for (let i = 0; i < a.length; i++) {
     if (!deepEqual(a[i], b[i])) return false
   }
   return true
-}
+})
 
 type PlainRecord = { readonly [x: PropertyKey]: unknown }
 
-function recordsEqual(aObj: PlainRecord, bObj: PlainRecord): boolean {
+const recordsEqual: {
+  (aObj: PlainRecord, bObj: PlainRecord): boolean
+  (bObj: PlainRecord): (aObj: PlainRecord) => boolean
+} = dual(2, (aObj: PlainRecord, bObj: PlainRecord): boolean => {
   const aKeys = R.keys(aObj)
   if (aKeys.length !== R.keys(bObj).length) return false
   for (const key of aKeys) {
     if (!R.has(bObj, key) || !deepEqual(aObj[key], bObj[key])) return false
   }
   return true
-}
+})

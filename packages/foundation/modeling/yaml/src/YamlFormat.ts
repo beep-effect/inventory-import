@@ -541,7 +541,10 @@ function lowerValue(value: unknown): Modified<LoweredNode> {
   return jsValueToNode(value, [], 0)
 }
 
-function lowerReplacementKeepingAnchor(previous: YamlNode | null, value: unknown): Modified<YamlNode> {
+const lowerReplacementKeepingAnchor: {
+  (previous: YamlNode | null, value: unknown): Modified<YamlNode>
+  (value: unknown): (previous: YamlNode | null) => Modified<YamlNode>
+} = dual(2, (previous: YamlNode | null, value: unknown): Modified<YamlNode> => {
   const anchor = previous === null || previous._tag === "YamlAlias" ? undefined : previous.anchor
   return Result.map(lowerValue(value), (lowered) =>
     anchor === undefined
@@ -555,7 +558,7 @@ function lowerReplacementKeepingAnchor(previous: YamlNode | null, value: unknown
             YamlMap.make({ items: node.items, style: node.style, anchor, offset: node.offset, length: node.length })
         })
   )
-}
+})
 
 const modifyDocument: {
   (doc: RawYamlDocument, path: YamlPath, value: unknown): Modified<YamlNode | null>
@@ -605,70 +608,89 @@ function removeAt<T>(items: ReadonlyArray<T>, index: number): Array<T> {
   return next
 }
 
-function modifyMapNode(node: YamlMap, path: YamlPath, depth: number, value: unknown): Modified<YamlMap> {
+const modifyMapNode: {
+  (node: YamlMap, path: YamlPath, depth: number, value: unknown): Modified<YamlMap>
+  (path: YamlPath, depth: number, value: unknown): (node: YamlMap) => Modified<YamlMap>
+} = dual(4, (node: YamlMap, path: YamlPath, depth: number, value: unknown): Modified<YamlMap> => {
   const segment = path[depth]
   const pairIndex = A.findFirstIndex(node.items, (pair) => isYamlScalar(pair.key) && pair.key.value === segment)
   return depth === path.length - 1
     ? setMapEntry(node, segment, pairIndex, value)
     : descendMapEntry(node, pairIndex, path, depth, value)
-}
+})
 
-function setMapEntry(
-  node: YamlMap,
-  segment: YamlPath[number] | undefined,
-  pairIndex: O.Option<number>,
-  value: unknown
-): Modified<YamlMap> {
-  if (value === undefined) {
-    return Result.succeed(O.isNone(pairIndex) ? node : rebuildMap(node, removeAt(node.items, pairIndex.value)))
-  }
-  if (O.isSome(pairIndex)) {
-    const oldPair = A.getUnsafe(node.items, pairIndex.value)
-    return Result.map(lowerReplacementKeepingAnchor(oldPair.value, value), (replacement) =>
-      rebuildMap(node, replaceAt(node.items, pairIndex.value, YamlPair.make({ key: oldPair.key, value: replacement })))
+const setMapEntry: {
+  (node: YamlMap, segment: YamlPath[number] | undefined, pairIndex: O.Option<number>, value: unknown): Modified<YamlMap>
+  (
+    segment: YamlPath[number] | undefined,
+    pairIndex: O.Option<number>,
+    value: unknown
+  ): (node: YamlMap) => Modified<YamlMap>
+} = dual(
+  4,
+  (
+    node: YamlMap,
+    segment: YamlPath[number] | undefined,
+    pairIndex: O.Option<number>,
+    value: unknown
+  ): Modified<YamlMap> => {
+    if (value === undefined) {
+      return Result.succeed(O.isNone(pairIndex) ? node : rebuildMap(node, removeAt(node.items, pairIndex.value)))
+    }
+    if (O.isSome(pairIndex)) {
+      const oldPair = A.getUnsafe(node.items, pairIndex.value)
+      return Result.map(lowerReplacementKeepingAnchor(oldPair.value, value), (replacement) =>
+        rebuildMap(
+          node,
+          replaceAt(node.items, pairIndex.value, YamlPair.make({ key: oldPair.key, value: replacement }))
+        )
+      )
+    }
+    const keyNode = YamlScalar.make({ value: String(segment), style: "plain", offset: 0, length: 0 })
+    return Result.map(lowerValue(value), (lowered) =>
+      rebuildMap(node, [...node.items, YamlPair.make({ key: keyNode, value: lowered })])
     )
   }
-  const keyNode = YamlScalar.make({ value: String(segment), style: "plain", offset: 0, length: 0 })
-  return Result.map(lowerValue(value), (lowered) =>
-    rebuildMap(node, [...node.items, YamlPair.make({ key: keyNode, value: lowered })])
-  )
-}
+)
 
-function descendMapEntry(
-  node: YamlMap,
-  pairIndex: O.Option<number>,
-  path: YamlPath,
-  depth: number,
-  value: unknown
-): Modified<YamlMap> {
-  const segment = path[depth]
-  if (O.isNone(pairIndex)) {
-    return Result.fail(
-      ModifyFailure.make({
-        code: "PathNotFound",
-        message: `Key "${String(segment)}" not found in mapping`,
-        offset: node.offset,
-        length: node.length
-      })
+const descendMapEntry: {
+  (node: YamlMap, pairIndex: O.Option<number>, path: YamlPath, depth: number, value: unknown): Modified<YamlMap>
+  (pairIndex: O.Option<number>, path: YamlPath, depth: number, value: unknown): (node: YamlMap) => Modified<YamlMap>
+} = dual(
+  5,
+  (node: YamlMap, pairIndex: O.Option<number>, path: YamlPath, depth: number, value: unknown): Modified<YamlMap> => {
+    const segment = path[depth]
+    if (O.isNone(pairIndex)) {
+      return Result.fail(
+        ModifyFailure.make({
+          code: "PathNotFound",
+          message: `Key "${String(segment)}" not found in mapping`,
+          offset: node.offset,
+          length: node.length
+        })
+      )
+    }
+    const pair = A.getUnsafe(node.items, pairIndex.value)
+    if (pair.value === null) {
+      return Result.fail(
+        ModifyFailure.make({
+          code: "PathNotFound",
+          message: `Value at key "${String(segment)}" is null`,
+          offset: node.offset,
+          length: node.length
+        })
+      )
+    }
+    return Result.map(modifyNode(pair.value, path, depth + 1, value), (newValue) =>
+      rebuildMap(node, replaceAt(node.items, pairIndex.value, YamlPair.make({ key: pair.key, value: newValue })))
     )
   }
-  const pair = A.getUnsafe(node.items, pairIndex.value)
-  if (pair.value === null) {
-    return Result.fail(
-      ModifyFailure.make({
-        code: "PathNotFound",
-        message: `Value at key "${String(segment)}" is null`,
-        offset: node.offset,
-        length: node.length
-      })
-    )
-  }
-  return Result.map(modifyNode(pair.value, path, depth + 1, value), (newValue) =>
-    rebuildMap(node, replaceAt(node.items, pairIndex.value, YamlPair.make({ key: pair.key, value: newValue })))
-  )
-}
+)
 
-function modifySeqNode(node: YamlSeq, path: YamlPath, depth: number, value: unknown): Modified<YamlSeq> {
+const modifySeqNode: {
+  (node: YamlSeq, path: YamlPath, depth: number, value: unknown): Modified<YamlSeq>
+  (path: YamlPath, depth: number, value: unknown): (node: YamlSeq) => Modified<YamlSeq>
+} = dual(4, (node: YamlSeq, path: YamlPath, depth: number, value: unknown): Modified<YamlSeq> => {
   const segment = path[depth]
   const idx = P.isNumber(segment) ? segment : Number(segment)
   if (Number.isNaN(idx) || idx < 0) {
@@ -682,9 +704,12 @@ function modifySeqNode(node: YamlSeq, path: YamlPath, depth: number, value: unkn
     )
   }
   return depth === path.length - 1 ? setSeqItem(node, idx, value) : descendSeqItem(node, idx, path, depth, value)
-}
+})
 
-function setSeqItem(node: YamlSeq, idx: number, value: unknown): Modified<YamlSeq> {
+const setSeqItem: {
+  (node: YamlSeq, idx: number, value: unknown): Modified<YamlSeq>
+  (idx: number, value: unknown): (node: YamlSeq) => Modified<YamlSeq>
+} = dual(3, (node: YamlSeq, idx: number, value: unknown): Modified<YamlSeq> => {
   if (value === undefined) {
     return Result.succeed(rebuildSeq(node, idx >= node.items.length ? [...node.items] : removeAt(node.items, idx)))
   }
@@ -694,9 +719,12 @@ function setSeqItem(node: YamlSeq, idx: number, value: unknown): Modified<YamlSe
   return Result.map(lowerReplacementKeepingAnchor(A.getUnsafe(node.items, idx), value), (replacement) =>
     rebuildSeq(node, replaceAt(node.items, idx, replacement))
   )
-}
+})
 
-function descendSeqItem(node: YamlSeq, idx: number, path: YamlPath, depth: number, value: unknown): Modified<YamlSeq> {
+const descendSeqItem: {
+  (node: YamlSeq, idx: number, path: YamlPath, depth: number, value: unknown): Modified<YamlSeq>
+  (idx: number, path: YamlPath, depth: number, value: unknown): (node: YamlSeq) => Modified<YamlSeq>
+} = dual(5, (node: YamlSeq, idx: number, path: YamlPath, depth: number, value: unknown): Modified<YamlSeq> => {
   if (idx >= node.items.length) {
     return Result.fail(
       ModifyFailure.make({
@@ -714,7 +742,7 @@ function descendSeqItem(node: YamlSeq, idx: number, path: YamlPath, depth: numbe
   return Result.map(modifyNode(child, path, depth + 1, value), (modified) =>
     rebuildSeq(node, replaceAt(node.items, idx, modified))
   )
-}
+})
 
 const collectionShell = (node: YamlMap | YamlSeq) => ({
   style: node.style,
@@ -766,28 +794,37 @@ const findExistingTarget: {
   return locatePath(contents, path, 0)
 })
 
-function locatePath(current: YamlNode, path: YamlPath, depth: number): RegionalTarget | undefined {
+const locatePath: {
+  (current: YamlNode, path: YamlPath, depth: number): RegionalTarget | undefined
+  (path: YamlPath, depth: number): (current: YamlNode) => RegionalTarget | undefined
+} = dual(3, (current: YamlNode, path: YamlPath, depth: number): RegionalTarget | undefined => {
   const step = locateChild(current, path[depth])
   if (step === undefined || depth === path.length - 1) return step
   return step.node === null ? undefined : locatePath(step.node, path, depth + 1)
-}
+})
 
 type RegionalTarget = { readonly node: YamlNode | null; readonly inFlow: boolean }
 
-function locateChild(current: YamlNode, segment: YamlPath[number] | undefined): RegionalTarget | undefined {
+const locateChild: {
+  (current: YamlNode, segment: YamlPath[number] | undefined): RegionalTarget | undefined
+  (segment: YamlPath[number] | undefined): (current: YamlNode) => RegionalTarget | undefined
+} = dual(2, (current: YamlNode, segment: YamlPath[number] | undefined): RegionalTarget | undefined => {
   if (isYamlMap(current)) {
     const found = A.findFirst(current.items, (p) => isYamlScalar(p.key) && p.key.value === segment)
     return O.isNone(found) ? undefined : { node: found.value.value, inFlow: current.style === "flow" }
   }
   return isYamlSeq(current) ? locateSeqChild(current, segment) : undefined
-}
+})
 
-function locateSeqChild(current: YamlSeq, segment: YamlPath[number] | undefined): RegionalTarget | undefined {
+const locateSeqChild: {
+  (current: YamlSeq, segment: YamlPath[number] | undefined): RegionalTarget | undefined
+  (segment: YamlPath[number] | undefined): (current: YamlSeq) => RegionalTarget | undefined
+} = dual(2, (current: YamlSeq, segment: YamlPath[number] | undefined): RegionalTarget | undefined => {
   const idx = P.isNumber(segment) ? segment : Number(segment)
   if (Number.isNaN(idx) || idx < 0 || idx >= current.items.length) return undefined
   const child = current.items[idx]
   return child === undefined ? undefined : { node: child, inFlow: current.style === "flow" }
-}
+})
 
 const renderRegionalScalarText: {
   (
@@ -916,10 +953,13 @@ const directivePrologue = (text: string): string | undefined => {
   )
 }
 
-const bodyAfterPrologue = (doc: RawYamlDocument, contents: YamlNode | null): RawYamlDocument => {
+const bodyAfterPrologue: {
+  (doc: RawYamlDocument, contents: YamlNode | null): RawYamlDocument
+  (contents: YamlNode | null): (doc: RawYamlDocument) => RawYamlDocument
+} = dual(2, (doc: RawYamlDocument, contents: YamlNode | null): RawYamlDocument => {
   const { commentBefore: _commentBefore, ...framing } = doc
   return { ...framing, contents, hasDocumentStart: false, hasDocumentStartTab: false }
-}
+})
 
 const declaredYamlVersion = (directives: ReadonlyArray<RawDirective>): O.Option<string> =>
   pipe(

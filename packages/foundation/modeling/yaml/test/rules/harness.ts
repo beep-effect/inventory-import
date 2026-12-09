@@ -191,45 +191,55 @@ type StrictResolution = Result.Result<YamlLintConfig, YamlStyleConflictError>
 type ConflictExpectation = Extract<InferenceExpectation, { readonly kind: "conflict" }>
 type StyleConflictCandidate = YamlStyleConflictError["conflicts"][number]["candidates"][number]
 
-const assertFloors = (rule: YamlRule, evidence: StyleEvidence, floors: Record<string, number>): void => {
+const assertFloors: {
+  (rule: YamlRule, evidence: StyleEvidence, floors: Record<string, number>): void
+  (evidence: StyleEvidence, floors: Record<string, number>): (rule: YamlRule) => void
+} = dual(3, (rule: YamlRule, evidence: StyleEvidence, floors: Record<string, number>): void => {
   for (const [dimension, value] of R.toEntries(floors)) {
     const floor = O.getOrUndefined(A.findFirst(evidence.floors, (f) => f.rule === rule.id && f.dimension === dimension))
     assert.isDefined(floor, `expected a floor for ${rule.id}.${dimension}`)
     assert.strictEqual(floor?.value, value, `floor ${rule.id}.${dimension}`)
   }
-}
+})
 
-const assertRealOccurrence = (inputs: ReadonlyArray<string>, candidate: StyleConflictCandidate): void => {
+const assertRealOccurrence: {
+  (inputs: ReadonlyArray<string>, candidate: StyleConflictCandidate): void
+  (candidate: StyleConflictCandidate): (inputs: ReadonlyArray<string>) => void
+} = dual(2, (inputs: ReadonlyArray<string>, candidate: StyleConflictCandidate): void => {
   assert.isAtLeast(candidate.count, 1, "every named spelling carries a real occurrence count")
   assert.isAtLeast(candidate.offset, 0, "every named spelling carries a real occurrence position")
   assert.isTrue(
     A.some(inputs, (input) => candidate.offset <= input.length),
     "candidate position must fall inside an observed input"
   )
-}
+})
 
-const assertStrictConflict = (
-  rule: YamlRule,
-  fixture: InferenceFixture,
-  expectation: ConflictExpectation,
-  strict: StrictResolution
-): void => {
-  assertFailure(strict, strict.pipe(Result.flip, Result.getOrThrow))
-  if (!Result.isFailure(strict)) return
-  const conflict = O.getOrUndefined(
-    A.findFirst(strict.failure.conflicts, (c) => c.rule === rule.id && c.dimension === expectation.dimension)
-  )
-  assert.isDefined(conflict, `expected a conflict on ${rule.id}.${expectation.dimension}`)
-  if (conflict === undefined) return
-  assert.sameDeepMembers(
-    A.map(conflict.candidates, (c) => c.value),
-    [...expectation.values],
-    "conflicting spellings"
-  )
-  for (const candidate of conflict.candidates) assertRealOccurrence(fixture.inputs, candidate)
-}
+const assertStrictConflict: {
+  (rule: YamlRule, fixture: InferenceFixture, expectation: ConflictExpectation, strict: StrictResolution): void
+  (fixture: InferenceFixture, expectation: ConflictExpectation, strict: StrictResolution): (rule: YamlRule) => void
+} = dual(
+  4,
+  (rule: YamlRule, fixture: InferenceFixture, expectation: ConflictExpectation, strict: StrictResolution): void => {
+    assertFailure(strict, strict.pipe(Result.flip, Result.getOrThrow))
+    if (!Result.isFailure(strict)) return
+    const conflict = O.getOrUndefined(
+      A.findFirst(strict.failure.conflicts, (c) => c.rule === rule.id && c.dimension === expectation.dimension)
+    )
+    assert.isDefined(conflict, `expected a conflict on ${rule.id}.${expectation.dimension}`)
+    if (conflict === undefined) return
+    assert.sameDeepMembers(
+      A.map(conflict.candidates, (c) => c.value),
+      [...expectation.values],
+      "conflicting spellings"
+    )
+    for (const candidate of conflict.candidates) assertRealOccurrence(fixture.inputs, candidate)
+  }
+)
 
-const assertStrictResolved = (rule: YamlRule, expectation: InferenceExpectation, strict: StrictResolution): void => {
+const assertStrictResolved: {
+  (rule: YamlRule, expectation: InferenceExpectation, strict: StrictResolution): void
+  (expectation: InferenceExpectation, strict: StrictResolution): (rule: YamlRule) => void
+} = dual(3, (rule: YamlRule, expectation: InferenceExpectation, strict: StrictResolution): void => {
   assertSuccess(strict, Result.getOrThrow(strict))
   if (!Result.isSuccess(strict)) return
   if (expectation.kind === "options") {
@@ -237,9 +247,12 @@ const assertStrictResolved = (rule: YamlRule, expectation: InferenceExpectation,
   } else {
     assert.isUndefined(strict.success.rules[rule.id], "unobserved must fall back to defaults, not infer")
   }
-}
+})
 
-const assertLenient = (rule: YamlRule, fixture: InferenceFixture, evidence: StyleEvidence): void => {
+const assertLenient: {
+  (rule: YamlRule, fixture: InferenceFixture, evidence: StyleEvidence): void
+  (fixture: InferenceFixture, evidence: StyleEvidence): (rule: YamlRule) => void
+} = dual(3, (rule: YamlRule, fixture: InferenceFixture, evidence: StyleEvidence): void => {
   const lenient = YamlLint.resolveLenient(evidence, emptyBase)
   const expectation = fixture.strict
   if (fixture.lenient !== undefined) {
@@ -256,9 +269,12 @@ const assertLenient = (rule: YamlRule, fixture: InferenceFixture, evidence: Styl
       "lenient must agree with the strict outcome: unanimity implies the dominant IS the unanimous"
     )
   }
-}
+})
 
-const checkInferenceFixture = (rule: YamlRule, fixture: InferenceFixture): void => {
+const checkInferenceFixture: {
+  (rule: YamlRule, fixture: InferenceFixture): void
+  (fixture: InferenceFixture): (rule: YamlRule) => void
+} = dual(2, (rule: YamlRule, fixture: InferenceFixture): void => {
   const evidence = evidenceFor(rule, fixture.inputs)
   if (fixture.floors !== undefined) assertFloors(rule, evidence, fixture.floors)
   const expectation = fixture.strict
@@ -266,7 +282,7 @@ const checkInferenceFixture = (rule: YamlRule, fixture: InferenceFixture): void 
   if (expectation.kind === "conflict") assertStrictConflict(rule, fixture, expectation, strict)
   else assertStrictResolved(rule, expectation, strict)
   assertLenient(rule, fixture, evidence)
-}
+})
 
 /**
  * Register the uniform inference fixture suite (and the dead-infer mutation

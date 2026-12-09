@@ -69,29 +69,41 @@ const isBlockScalarHeaderStart = (next: string): boolean =>
 
 const compactKeyPrefix = /^(?:[-?:][ \t]+)+$/
 
-const isDocumentMarkerAt = (text: string, at: number): boolean => {
+const isDocumentMarkerAt: {
+  (text: string, at: number): boolean
+  (at: number): (text: string) => boolean
+} = dual(2, (text: string, at: number): boolean => {
   const head = Str.slice(at, at + 3)(text)
   return (head === "---" || head === "...") && isSeparatorOrEnd(Str.slice(at + 3, at + 4)(text))
-}
+})
 
 const lineBreakEnd = (text: string, at: number): number =>
   text[at] === "\r" && text[at + 1] === "\n" ? at + 2 : at + 1
 
-const lineStartOf = (text: string, at: number): number => {
+const lineStartOf: {
+  (text: string, at: number): number
+  (at: number): (text: string) => number
+} = dual(2, (text: string, at: number): number => {
   let lineStart = at
   while (lineStart > 0 && !isNewline(Str.slice(lineStart - 1, lineStart)(text))) {
     lineStart--
   }
   return lineStart
-}
+})
 
-const countSpaces = (text: string, at: number): number => {
+const countSpaces: {
+  (text: string, at: number): number
+  (at: number): (text: string) => number
+} = dual(2, (text: string, at: number): number => {
   let spaces = 0
   while (text[at + spaces] === " ") spaces++
   return spaces
-}
+})
 
-const detectBlockIndent = (text: string, from: number): number => {
+const detectBlockIndent: {
+  (text: string, from: number): number
+  (from: number): (text: string) => number
+} = dual(2, (text: string, from: number): number => {
   let at = from
   while (at < text.length) {
     const spaces = countSpaces(text, at)
@@ -101,18 +113,24 @@ const detectBlockIndent = (text: string, from: number): number => {
     at = content < text.length ? lineBreakEnd(text, content) : content
   }
   return -1
-}
+})
 
-const toggledQuote = (ch: string, quote: string): string => {
+const toggledQuote: {
+  (ch: string, quote: string): string
+  (quote: string): (ch: string) => string
+} = dual(2, (ch: string, quote: string): string => {
   if (ch !== "'" && ch !== '"') return quote
   if (quote === "") return ch
   return quote === ch ? "" : quote
-}
+})
 
-const chompBlockValue = (body: string, chomp: ScalarChomp, trailingEmptyLines: number): string => {
+const chompBlockValue: {
+  (body: string, chomp: ScalarChomp, trailingEmptyLines: number): string
+  (chomp: ScalarChomp, trailingEmptyLines: number): (body: string) => string
+} = dual(3, (body: string, chomp: ScalarChomp, trailingEmptyLines: number): string => {
   if (chomp === "strip") return body
   return body + Str.repeat(chomp === "keep" ? trailingEmptyLines + 1 : 1)("\n")
-}
+})
 
 /**
  * A stateful YAML scanner that produces tokens one at a time.

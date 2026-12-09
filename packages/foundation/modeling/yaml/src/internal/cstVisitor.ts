@@ -175,9 +175,10 @@ function hasLineBreak(source: string): boolean {
 }
 
 // decision: punctuation-leaves-as-whitespace
-function isIndicatorNode(node: CstNode, indicator: string): boolean {
-  return node.type === "whitespace" && node.source === indicator
-}
+const isIndicatorNode: {
+  (node: CstNode, indicator: string): boolean
+  (indicator: string): (node: CstNode) => boolean
+} = dual(2, (node: CstNode, indicator: string): boolean => node.type === "whitespace" && node.source === indicator)
 
 type LeafEventTag = (CstCommentEvent | CstDirectiveEvent | CstErrorEvent | CstAliasEvent)["_tag"]
 
@@ -193,9 +194,15 @@ const blockMapLeafTags: Readonly<Partial<Record<CstNode["type"], LeafEventTag>>>
   error: "CstErrorEvent"
 }
 
-function leafEvent(tag: LeafEventTag, node: CstNode, path: Path, depth: number): CstVisitorEvent {
-  return { _tag: tag, path, depth, source: node.source }
-}
+const leafEvent: {
+  (tag: LeafEventTag, node: CstNode, path: Path, depth: number): CstVisitorEvent
+  (node: CstNode, path: Path, depth: number): (tag: LeafEventTag) => CstVisitorEvent
+} = dual(4, (tag: LeafEventTag, node: CstNode, path: Path, depth: number): CstVisitorEvent => ({
+  _tag: tag,
+  path,
+  depth,
+  source: node.source
+}))
 
 const MapWalkState = S.Struct({
   expectingKey: S.mutableKey(S.Boolean).pipe(S.annotateKey({ description: "Whether the next scalar is a key." })),
@@ -318,14 +325,17 @@ const findMapContent: {
 })
 
 // decision: first-key-outside-block-map
-function applyBlockMapIndicator(child: CstNode, walk: MapWalkState): boolean {
+const applyBlockMapIndicator: {
+  (child: CstNode, walk: MapWalkState): boolean
+  (walk: MapWalkState): (child: CstNode) => boolean
+} = dual(2, (child: CstNode, walk: MapWalkState): boolean => {
   if (child.type === "newline") walk.crossedNewline = true
   if (isIndicatorNode(child, "?")) openKey(walk)
   if (!isIndicatorNode(child, ":")) return false
   if (walk.crossedNewline && !walk.expectingKey) openKey(walk)
   walk.crossedNewline = false
   return closeKey(walk)
-}
+})
 
 // decision: first-key-outside-block-map
 function blockMapScalarEvent(
@@ -382,10 +392,13 @@ function* walkBlockMapChildren(
 }
 
 // decision: first-key-outside-block-map
-function applyFlowMapIndicator(child: CstNode, walk: MapWalkState): boolean {
+const applyFlowMapIndicator: {
+  (child: CstNode, walk: MapWalkState): boolean
+  (walk: MapWalkState): (child: CstNode) => boolean
+} = dual(2, (child: CstNode, walk: MapWalkState): boolean => {
   if (isIndicatorNode(child, ",") || isIndicatorNode(child, "?")) openKey(walk)
   return isIndicatorNode(child, ":") && closeKey(walk)
-}
+})
 
 // decision: punctuation-leaves-as-whitespace
 function* walkFlowMapChild(child: CstNode, path: Path, depth: number, walk: MapWalkState): Generator<CstVisitorEvent> {

@@ -1,5 +1,6 @@
 import { assert, describe, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 
 import { Yaml } from "@beep/yaml/Yaml"
 
@@ -17,7 +18,10 @@ const quotedTails = [
   "\"hello\" 'again # not'"
 ]
 
-const invalidHeaderTokens = (header: string, newline: string): Array<YamlToken> => {
+const invalidHeaderTokens: {
+  (header: string, newline: string): Array<YamlToken>
+  (newline: string): (header: string) => Array<YamlToken>
+} = dual(2, (header: string, newline: string): Array<YamlToken> => {
   const expected: Array<YamlToken> = [
     YamlToken.make({ kind: "error", value: header, offset: 0, length: header.length, line: 0, column: 0 })
   ]
@@ -33,7 +37,7 @@ const invalidHeaderTokens = (header: string, newline: string): Array<YamlToken> 
       })
     )
   return expected
-}
+})
 
 const assertQuotedHashHeader = (header: string, newline: string) => {
   const source = `${header}${newline}`

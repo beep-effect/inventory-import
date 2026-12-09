@@ -95,39 +95,55 @@ const hasExplicitScalarChild = (
   A.getUnsafe(tokens, previousContentIndex).kind === "block-seq-entry" &&
   O.isSome(Str.match(blockHeaderWithExplicitIndentIndicator)(token.text))
 
-const markCompactEntry = (
-  scan: ForwardScanResetPerLine,
-  structure: SameLineStructureByTokenIndex,
-  token: YamlToken,
-  index: number
-): void => {
-  if (isFlowStart(token.kind)) {
-    scan.flowDepth++
-  } else if (isFlowEnd(token.kind)) {
-    scan.flowDepth--
-  } else if (scan.flowDepth === 0 && isBlockIndicator(token.kind)) {
-    structure.compactEntries[index] = true
+const markCompactEntry: {
+  (scan: ForwardScanResetPerLine, structure: SameLineStructureByTokenIndex, token: YamlToken, index: number): void
+  (structure: SameLineStructureByTokenIndex, token: YamlToken, index: number): (scan: ForwardScanResetPerLine) => void
+} = dual(
+  4,
+  (scan: ForwardScanResetPerLine, structure: SameLineStructureByTokenIndex, token: YamlToken, index: number): void => {
+    if (isFlowStart(token.kind)) {
+      scan.flowDepth++
+    } else if (isFlowEnd(token.kind)) {
+      scan.flowDepth--
+    } else if (scan.flowDepth === 0 && isBlockIndicator(token.kind)) {
+      structure.compactEntries[index] = true
+    }
   }
-}
+)
 
-const stepForward = (
-  tokens: ReadonlyArray<YamlToken>,
-  scan: ForwardScanResetPerLine,
-  structure: SameLineStructureByTokenIndex,
-  index: number
-): void => {
-  const token = A.getUnsafe(tokens, index)
-  if (token.line !== scan.line) {
-    scan.line = token.line
-    scan.flowDepth = 0
-    scan.previousContentIndex = -1
+const stepForward: {
+  (
+    tokens: ReadonlyArray<YamlToken>,
+    scan: ForwardScanResetPerLine,
+    structure: SameLineStructureByTokenIndex,
+    index: number
+  ): void
+  (
+    scan: ForwardScanResetPerLine,
+    structure: SameLineStructureByTokenIndex,
+    index: number
+  ): (tokens: ReadonlyArray<YamlToken>) => void
+} = dual(
+  4,
+  (
+    tokens: ReadonlyArray<YamlToken>,
+    scan: ForwardScanResetPerLine,
+    structure: SameLineStructureByTokenIndex,
+    index: number
+  ): void => {
+    const token = A.getUnsafe(tokens, index)
+    if (token.line !== scan.line) {
+      scan.line = token.line
+      scan.flowDepth = 0
+      scan.previousContentIndex = -1
+    }
+    if (isTransparentToken(token.kind)) return
+    if (hasExplicitScalarChild(tokens, token, scan.previousContentIndex))
+      structure.explicitScalarParents[scan.previousContentIndex] = true
+    markCompactEntry(scan, structure, token, index)
+    scan.previousContentIndex = index
   }
-  if (isTransparentToken(token.kind)) return
-  if (hasExplicitScalarChild(tokens, token, scan.previousContentIndex))
-    structure.explicitScalarParents[scan.previousContentIndex] = true
-  markCompactEntry(scan, structure, token, index)
-  scan.previousContentIndex = index
-}
+)
 
 const indexSameLineStructureByTokenIndex = (tokens: ReadonlyArray<YamlToken>): SameLineStructureByTokenIndex => {
   const structure: SameLineStructureByTokenIndex = {
@@ -147,30 +163,31 @@ type BackwardSuffixSummary = {
   movesScalarParent: boolean
 }
 
-const stepBackward = (
-  scan: BackwardSuffixSummary,
-  structure: SameLineStructureByTokenIndex,
-  token: YamlToken,
-  index: number
-): boolean => {
-  if (token.line !== scan.line) {
-    scan.line = token.line
-    scan.nextLineCharacter = scan.nextContentCharacter
-    scan.compact = false
-    scan.movesScalarParent = false
+const stepBackward: {
+  (scan: BackwardSuffixSummary, structure: SameLineStructureByTokenIndex, token: YamlToken, index: number): boolean
+  (structure: SameLineStructureByTokenIndex, token: YamlToken, index: number): (scan: BackwardSuffixSummary) => boolean
+} = dual(
+  4,
+  (scan: BackwardSuffixSummary, structure: SameLineStructureByTokenIndex, token: YamlToken, index: number): boolean => {
+    if (token.line !== scan.line) {
+      scan.line = token.line
+      scan.nextLineCharacter = scan.nextContentCharacter
+      scan.compact = false
+      scan.movesScalarParent = false
+    }
+    const hyphenWouldRelocateCollection =
+      scan.movesScalarParent || (scan.compact && scan.nextLineCharacter > token.character)
+    scan.compact = scan.compact || A.getUnsafe(structure.compactEntries, index)
+    scan.movesScalarParent = scan.movesScalarParent || A.getUnsafe(structure.explicitScalarParents, index)
+    if (!isLayoutToken(token.kind)) scan.nextContentCharacter = token.character
+    return hyphenWouldRelocateCollection
   }
-  const hyphenWouldRelocateCollection =
-    scan.movesScalarParent || (scan.compact && scan.nextLineCharacter > token.character)
-  scan.compact = scan.compact || A.getUnsafe(structure.compactEntries, index)
-  scan.movesScalarParent = scan.movesScalarParent || A.getUnsafe(structure.explicitScalarParents, index)
-  if (!isLayoutToken(token.kind)) scan.nextContentCharacter = token.character
-  return hyphenWouldRelocateCollection
-}
+)
 
-const relocationSuffixSummary = (
-  tokens: ReadonlyArray<YamlToken>,
-  structure: SameLineStructureByTokenIndex
-): ReadonlyArray<boolean> => {
+const relocationSuffixSummary: {
+  (tokens: ReadonlyArray<YamlToken>, structure: SameLineStructureByTokenIndex): ReadonlyArray<boolean>
+  (structure: SameLineStructureByTokenIndex): (tokens: ReadonlyArray<YamlToken>) => ReadonlyArray<boolean>
+} = dual(2, (tokens: ReadonlyArray<YamlToken>, structure: SameLineStructureByTokenIndex): ReadonlyArray<boolean> => {
   const relocatesCollections = A.makeBy(tokens.length, () => false)
   const scan: BackwardSuffixSummary = {
     line: -1,
@@ -183,44 +200,48 @@ const relocationSuffixSummary = (
     relocatesCollections[index] = stepBackward(scan, structure, A.getUnsafe(tokens, index), index)
   }
   return relocatesCollections
-}
+})
 
-const spacesFrom = (text: string, from: number): number => {
+const spacesFrom: {
+  (text: string, from: number): number
+  (from: number): (text: string) => number
+} = dual(2, (text: string, from: number): number => {
   let j = from
   while (j < text.length && text[j] === " ") j++
   return j - from
-}
+})
 
-const hyphenFinding = (
-  text: string,
-  token: YamlToken,
-  maxAfter: number,
-  relocatesCollection: boolean
-): YamlLintDiagnostic | undefined => {
-  const start = token.offset + token.length
-  const after = spacesFrom(text, start)
-  const next = text[start + after]
-  if (next === undefined || next === "\n" || next === "\r" || next === "#") return undefined
-  if (after <= maxAfter) return undefined
-  return YamlLintDiagnostic.make({
-    rule: "hyphen-spacing",
-    severity: "error",
-    message: `Too many spaces after "-" (${after} > ${maxAfter})`,
-    offset: start,
-    length: after,
-    line: token.line,
-    character: token.character + token.length,
-    ...(relocatesCollection
-      ? {}
-      : {
-          fix: YamlEdit.make({
-            offset: start,
-            length: after - maxAfter,
-            content: ""
+const hyphenFinding: {
+  (text: string, token: YamlToken, maxAfter: number, relocatesCollection: boolean): YamlLintDiagnostic | undefined
+  (token: YamlToken, maxAfter: number, relocatesCollection: boolean): (text: string) => YamlLintDiagnostic | undefined
+} = dual(
+  4,
+  (text: string, token: YamlToken, maxAfter: number, relocatesCollection: boolean): YamlLintDiagnostic | undefined => {
+    const start = token.offset + token.length
+    const after = spacesFrom(text, start)
+    const next = text[start + after]
+    if (next === undefined || next === "\n" || next === "\r" || next === "#") return undefined
+    if (after <= maxAfter) return undefined
+    return YamlLintDiagnostic.make({
+      rule: "hyphen-spacing",
+      severity: "error",
+      message: `Too many spaces after "-" (${after} > ${maxAfter})`,
+      offset: start,
+      length: after,
+      line: token.line,
+      character: token.character + token.length,
+      ...(relocatesCollection
+        ? {}
+        : {
+            fix: YamlEdit.make({
+              offset: start,
+              length: after - maxAfter,
+              content: ""
+            })
           })
-        })
-  })
-}
+    })
+  }
+)
 
 /**
  * Check spacing after the block-sequence `-` indicator.

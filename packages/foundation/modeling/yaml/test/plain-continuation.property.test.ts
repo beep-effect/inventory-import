@@ -3,6 +3,7 @@ import { assertSuccess } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -49,7 +50,10 @@ const layouts: Readonly<
   "flow-seq": { parentIndentPlusOne: 1, wrapInDocument: (value, body) => `[${value}\n${body}, w]\n` }
 }
 
-const renderLine = (indent: number, line: ContinuationLine): string => {
+const renderLine: {
+  (indent: number, line: ContinuationLine): string
+  (line: ContinuationLine): (indent: number) => string
+} = dual(2, (indent: number, line: ContinuationLine): string => {
   const quoteClose = line.closes && (line.lead === '"' || line.lead === "'") ? line.lead : ""
   const tail = A.join(
     A.map(line.tail, (word) => ` ${A.join(word, "")}`),
@@ -57,9 +61,12 @@ const renderLine = (indent: number, line: ContinuationLine): string => {
   )
   const text = `${line.lead}${A.join(line.body, "")}${quoteClose}${tail}`
   return `${line.blankBefore ? "\n" : ""}${Str.repeat(indent + line.extraIndent)(" ")}${line.separation}${text}\n`
-}
+})
 
-const render = (layout: Layout, first: ReadonlyArray<string>, lines: ReadonlyArray<ContinuationLine>): string => {
+const render: {
+  (layout: Layout, first: ReadonlyArray<string>, lines: ReadonlyArray<ContinuationLine>): string
+  (first: ReadonlyArray<string>, lines: ReadonlyArray<ContinuationLine>): (layout: Layout) => string
+} = dual(3, (layout: Layout, first: ReadonlyArray<string>, lines: ReadonlyArray<ContinuationLine>): string => {
   const { parentIndentPlusOne: fewestContinuationSpaces, wrapInDocument } = layouts[layout]
   return wrapInDocument(
     A.join(first, ""),
@@ -68,7 +75,7 @@ const render = (layout: Layout, first: ReadonlyArray<string>, lines: ReadonlyArr
       ""
     )
   )
-}
+})
 
 describe("plain-scalar continuation lines", () => {
   it.effect.prop(

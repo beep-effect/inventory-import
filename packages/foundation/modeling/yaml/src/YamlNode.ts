@@ -852,14 +852,17 @@ const findByPath: {
   return O.some(current)
 })
 
-const childByKey = (current: YamlNode, segment: string): YamlNode | undefined => {
+const childByKey: {
+  (current: YamlNode, segment: string): YamlNode | undefined
+  (segment: string): (current: YamlNode) => YamlNode | undefined
+} = dual(2, (current: YamlNode, segment: string): YamlNode | undefined => {
   if (!isMap(current)) return undefined
   const pair: O.Option<YamlPair> = A.findFirst(
     current.items,
     (p: YamlPair) => isScalar(p.key) && P.isString(p.key.value) && p.key.value === segment
   )
   return O.isNone(pair) || pair.value.value === null ? undefined : pair.value.value
-}
+})
 
 const childByIndex = (current: YamlNode, segment: number): YamlNode | undefined =>
   isSeq(current) ? current.items[segment] : undefined
@@ -880,17 +883,23 @@ const findDeepestAtOffset: {
   return O.isSome(child) ? child : O.some(node)
 })
 
-const deepestInPair = (pair: YamlPair, offset: number): O.Option<YamlNode> => {
+const deepestInPair: {
+  (pair: YamlPair, offset: number): O.Option<YamlNode>
+  (offset: number): (pair: YamlPair) => O.Option<YamlNode>
+} = dual(2, (pair: YamlPair, offset: number): O.Option<YamlNode> => {
   const keyResult = findDeepestAtOffset(pair.key, offset)
   if (O.isSome(keyResult) || pair.value === null) return keyResult
   return findDeepestAtOffset(pair.value, offset)
-}
+})
 
-const deepestInChildren = (node: YamlNode, offset: number): O.Option<YamlNode> => {
+const deepestInChildren: {
+  (node: YamlNode, offset: number): O.Option<YamlNode>
+  (offset: number): (node: YamlNode) => O.Option<YamlNode>
+} = dual(2, (node: YamlNode, offset: number): O.Option<YamlNode> => {
   if (isMap(node)) return firstDeepest(node.items, (pair) => deepestInPair(pair, offset))
   if (isSeq(node)) return firstDeepest(node.items, (item) => findDeepestAtOffset(item, offset))
   return O.none<YamlNode>()
-}
+})
 
 const firstDeepest = <C>(children: ReadonlyArray<C>, search: (child: C) => O.Option<YamlNode>): O.Option<YamlNode> => {
   for (const child of children) {
@@ -919,50 +928,49 @@ const descendToNode: {
   return isSeq(node) && descendThroughItems(node.items, target, path)
 })
 
-const descendThroughPairs = (
-  pairs: ReadonlyArray<YamlPair>,
-  target: YamlNode,
-  path: Array<string | number>
-): boolean => {
+const descendThroughPairs: {
+  (pairs: ReadonlyArray<YamlPair>, target: YamlNode, path: Array<string | number>): boolean
+  (target: YamlNode, path: Array<string | number>): (pairs: ReadonlyArray<YamlPair>) => boolean
+} = dual(3, (pairs: ReadonlyArray<YamlPair>, target: YamlNode, path: Array<string | number>): boolean => {
   for (const pair of pairs) {
     if (descendThroughPair(pair, target, path)) return true
   }
   return false
-}
+})
 
-const descendThroughItems = (
-  items: ReadonlyArray<YamlNode>,
-  target: YamlNode,
-  path: Array<string | number>
-): boolean => {
+const descendThroughItems: {
+  (items: ReadonlyArray<YamlNode>, target: YamlNode, path: Array<string | number>): boolean
+  (target: YamlNode, path: Array<string | number>): (items: ReadonlyArray<YamlNode>) => boolean
+} = dual(3, (items: ReadonlyArray<YamlNode>, target: YamlNode, path: Array<string | number>): boolean => {
   for (const [i, item] of items.entries()) {
     if (descendWithSegment(item, target, path, i)) return true
   }
   return false
-}
+})
 
-const descendWithSegment = (
-  node: YamlNode,
-  target: YamlNode,
-  path: Array<string | number>,
-  segment: string | number
-): boolean => {
+const descendWithSegment: {
+  (node: YamlNode, target: YamlNode, path: Array<string | number>, segment: string | number): boolean
+  (target: YamlNode, path: Array<string | number>, segment: string | number): (node: YamlNode) => boolean
+} = dual(4, (node: YamlNode, target: YamlNode, path: Array<string | number>, segment: string | number): boolean => {
   path.push(segment)
   if (descendToNode(node, target, path)) {
     return true
   }
   path.pop()
   return false
-}
+})
 
-const descendThroughPair = (pair: YamlPair, target: YamlNode, path: Array<string | number>): boolean => {
+const descendThroughPair: {
+  (pair: YamlPair, target: YamlNode, path: Array<string | number>): boolean
+  (target: YamlNode, path: Array<string | number>): (pair: YamlPair) => boolean
+} = dual(3, (pair: YamlPair, target: YamlNode, path: Array<string | number>): boolean => {
   if (!isScalar(pair.key) || !P.isString(pair.key.value)) return false
   if (pair.key === target) {
     path.push(pair.key.value)
     return true
   }
   return pair.value !== null && descendWithSegment(pair.value, target, path, pair.key.value)
-}
+})
 
 const setOwnProperty: {
   (obj: Record<string, unknown>, key: string, value: unknown): void
@@ -1184,10 +1192,13 @@ const tickBudget = (budget: ExpansionBudget): Result.Result<void, AliasExpansion
     : Result.void
 }
 
-const registerLiveAnchor = (walk: ValueWalk, node: YamlNode): void => {
+const registerLiveAnchor: {
+  (walk: ValueWalk, node: YamlNode): void
+  (node: YamlNode): (walk: ValueWalk) => void
+} = dual(2, (walk: ValueWalk, node: YamlNode): void => {
   if (walk.counting || walk.anchors === undefined || node._tag === "YamlAlias" || node.anchor === undefined) return
   MutableHashMap.set(walk.anchors, node.anchor, node)
-}
+})
 
 // decision: value-walk-dispatches-on-node-tag
 const walkTypedNode = (node: YamlNode, walk: ValueWalk): Walked =>
@@ -1206,10 +1217,10 @@ const walkTypedNode = (node: YamlNode, walk: ValueWalk): Walked =>
     return yield* aliasToValue(node, walk)
   })
 
-const pairKeyRegisteringAnchor = (
-  key: YamlNode,
-  walk: ValueWalk
-): Result.Result<string, AliasExpansionBudgetExceeded> => {
+const pairKeyRegisteringAnchor: {
+  (key: YamlNode, walk: ValueWalk): Result.Result<string, AliasExpansionBudgetExceeded>
+  (walk: ValueWalk): (key: YamlNode) => Result.Result<string, AliasExpansionBudgetExceeded>
+} = dual(2, (key: YamlNode, walk: ValueWalk): Result.Result<string, AliasExpansionBudgetExceeded> => {
   if (key._tag === "YamlScalar") {
     if (!walk.counting && walk.anchors !== undefined && key.anchor !== undefined) {
       MutableHashMap.set(walk.anchors, key.anchor, key)
@@ -1222,7 +1233,7 @@ const pairKeyRegisteringAnchor = (
     )
   }
   return Result.succeed("")
-}
+})
 
 const mapToValue = (
   node: YamlMap,
@@ -1241,7 +1252,10 @@ const mapToValue = (
     return result
   })
 
-const aliasToValue = (node: YamlAlias, walk: ValueWalk): Walked => {
+const aliasToValue: {
+  (node: YamlAlias, walk: ValueWalk): Walked
+  (walk: ValueWalk): (node: YamlAlias) => Walked
+} = dual(2, (node: YamlAlias, walk: ValueWalk): Walked => {
   const resolved = node.resolveTarget(walk.anchors, walk.budget)
   if (resolved === undefined) return Result.succeed(null)
   const isIdentityCycle = A.some(walk.ancestors, (ancestor) => ancestor === resolved)
@@ -1253,4 +1267,4 @@ const aliasToValue = (node: YamlAlias, walk: ValueWalk): Walked => {
     )
   }
   return nodeToValue(resolved, walk.anchors, walk.budget, true, [...walk.ancestors, resolved])
-}
+})

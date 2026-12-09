@@ -16,7 +16,7 @@
 import { assert, describe, it } from "@effect/vitest"
 import { assertSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
-import { identity } from "effect/Function"
+import { dual, identity } from "effect/Function"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -31,7 +31,10 @@ const UnknownJson = S.fromJsonString(S.Unknown)
 
 const allCases = loadAllTestCases()
 
-function positionByDirectScan(text: string, offset: number): { line: number; character: number } {
+const positionByDirectScan: {
+  (text: string, offset: number): { line: number; character: number }
+  (offset: number): (text: string) => { line: number; character: number }
+} = dual(2, (text: string, offset: number): { line: number; character: number } => {
   let line = 0
   let lineStart = 0
   for (let i = 0; i < offset && i < text.length; i++) {
@@ -41,11 +44,14 @@ function positionByDirectScan(text: string, offset: number): { line: number; cha
     }
   }
   return { line, character: offset - lineStart }
-}
+})
 
 type CorpusCase = (typeof allCases)[number]
 
-function checkTokenTiling(tc: CorpusCase, token: YamlToken, cursor: number): void {
+const checkTokenTiling: {
+  (tc: CorpusCase, token: YamlToken, cursor: number): void
+  (token: YamlToken, cursor: number): (tc: CorpusCase) => void
+} = dual(3, (tc: CorpusCase, token: YamlToken, cursor: number): void => {
   if (token.offset < cursor) {
     assert.fail(`[${tc.id}] ${token.kind}@${token.offset}: overlaps previous token ending at ${cursor}`)
   }
@@ -54,22 +60,28 @@ function checkTokenTiling(tc: CorpusCase, token: YamlToken, cursor: number): voi
       `[${tc.id}] ${token.kind}@${token.offset}: non-whitespace gap ${Result.getOrThrowWith(S.encodeUnknownResult(UnknownJson)(Str.slice(cursor, token.offset)(tc.yaml)), identity)}`
     )
   }
-}
+})
 
-function checkTokenText(tc: CorpusCase, token: YamlToken): void {
+const checkTokenText: {
+  (tc: CorpusCase, token: YamlToken): void
+  (token: YamlToken): (tc: CorpusCase) => void
+} = dual(2, (tc: CorpusCase, token: YamlToken): void => {
   if (token.text !== Str.slice(token.offset, token.offset + token.length)(tc.yaml)) {
     assert.fail(`[${tc.id}] ${token.kind}@${token.offset}: text disagrees with its slice`)
   }
-}
+})
 
-function checkTokenPosition(tc: CorpusCase, token: YamlToken): void {
+const checkTokenPosition: {
+  (tc: CorpusCase, token: YamlToken): void
+  (token: YamlToken): (tc: CorpusCase) => void
+} = dual(2, (tc: CorpusCase, token: YamlToken): void => {
   const pos = positionByDirectScan(tc.yaml, token.offset)
   if (pos.line !== token.line || pos.character !== token.character) {
     assert.fail(
       `[${tc.id}] ${token.kind}@${token.offset}: claimed ${token.line}:${token.character}, actual ${pos.line}:${pos.character}`
     )
   }
-}
+})
 
 function checkCaseTokens(tc: CorpusCase): number {
   const totalTokenization = YamlTokens.tokenize(tc.yaml)

@@ -2,7 +2,7 @@ import { assert, describe, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import { pipe } from "effect/Function"
+import { dual, pipe } from "effect/Function"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -40,10 +40,13 @@ const syntax = S.Literals([
   "\uFEFF"
 ]).pipe(S.Array, Arbitrary.schema, Arbitrary.map(A.join("")))
 
-const assertSpans = (node: CstNode, text: string): void => {
+const assertSpans: {
+  (node: CstNode, text: string): void
+  (text: string): (node: CstNode) => void
+} = dual(2, (node: CstNode, text: string): void => {
   assert.strictEqual(node.source, Str.substring(node.offset, node.offset + node.length)(text))
   for (const child of node.children ?? []) assertSpans(child, text)
-}
+})
 
 describe("CST parser property floor", () => {
   it.effect.prop(

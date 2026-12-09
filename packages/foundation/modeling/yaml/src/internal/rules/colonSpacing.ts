@@ -69,7 +69,10 @@ const readColonLimits = (options: unknown): { readonly maxBefore: number; readon
   }
 }
 
-const spacesBeforeFinding = (text: string, token: YamlToken, maxBefore: number): YamlLintDiagnostic | undefined => {
+const spacesBeforeFinding: {
+  (text: string, token: YamlToken, maxBefore: number): YamlLintDiagnostic | undefined
+  (token: YamlToken, maxBefore: number): (text: string) => YamlLintDiagnostic | undefined
+} = dual(3, (text: string, token: YamlToken, maxBefore: number): YamlLintDiagnostic | undefined => {
   let i = token.offset - 1
   while (i >= 0 && text[i] === " ") i--
   const before = token.offset - 1 - i
@@ -90,9 +93,12 @@ const spacesBeforeFinding = (text: string, token: YamlToken, maxBefore: number):
       content: ""
     })
   })
-}
+})
 
-const spacesAfterFinding = (text: string, token: YamlToken, maxAfter: number): YamlLintDiagnostic | undefined => {
+const spacesAfterFinding: {
+  (text: string, token: YamlToken, maxAfter: number): YamlLintDiagnostic | undefined
+  (token: YamlToken, maxAfter: number): (text: string) => YamlLintDiagnostic | undefined
+} = dual(3, (text: string, token: YamlToken, maxAfter: number): YamlLintDiagnostic | undefined => {
   const start = token.offset + token.length
   let j = start
   while (j < text.length && text[j] === " ") j++
@@ -115,7 +121,7 @@ const spacesAfterFinding = (text: string, token: YamlToken, maxAfter: number): Y
       content: ""
     })
   })
-}
+})
 
 /**
  * Enforces spacing around the block-mapping `:` indicator.

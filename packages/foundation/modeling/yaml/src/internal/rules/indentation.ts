@@ -100,7 +100,10 @@ const flowDepthDelta = (kind: YamlToken["kind"]): number => {
 
 type FlowCursor = { index: number; depth: number }
 
-const advanceFlowCursor = (tokens: ReadonlyArray<YamlToken>, cursor: FlowCursor, lineOffset: number): number => {
+const advanceFlowCursor: {
+  (tokens: ReadonlyArray<YamlToken>, cursor: FlowCursor, lineOffset: number): number
+  (cursor: FlowCursor, lineOffset: number): (tokens: ReadonlyArray<YamlToken>) => number
+} = dual(3, (tokens: ReadonlyArray<YamlToken>, cursor: FlowCursor, lineOffset: number): number => {
   while (cursor.index < tokens.length) {
     const token = A.getUnsafe(tokens, cursor.index)
     if (token.offset + token.length > lineOffset) break
@@ -108,7 +111,7 @@ const advanceFlowCursor = (tokens: ReadonlyArray<YamlToken>, cursor: FlowCursor,
     cursor.index++
   }
   return cursor.depth
-}
+})
 
 const flowDepthAtLineStarts = (ctx: LintContext): ReadonlyArray<number> => {
   const cursor: FlowCursor = { index: 0, depth: 0 }
@@ -139,17 +142,19 @@ const isCommentDirectiveOrTabLeader = (firstChar: string): boolean =>
 
 const bomPrefixWidth = (line: LintLine): number => (line.offset === 0 && line.text[0] === "\uFEFF" ? 1 : 0)
 
-const leadingSpaces = (text: string, prefixWidth: number): number => {
+const leadingSpaces: {
+  (text: string, prefixWidth: number): number
+  (prefixWidth: number): (text: string) => number
+} = dual(2, (text: string, prefixWidth: number): number => {
   let indent = 0
   while (text[prefixWidth + indent] === " ") indent++
   return indent
-}
+})
 
-const insideMultilineScalarBegunOnEarlierLine = (
-  scan: CrossLineContentScan,
-  lineOffset: number,
-  probeOffset: number
-): boolean => {
+const insideMultilineScalarBegunOnEarlierLine: {
+  (scan: CrossLineContentScan, lineOffset: number, probeOffset: number): boolean
+  (lineOffset: number, probeOffset: number): (scan: CrossLineContentScan) => boolean
+} = dual(3, (scan: CrossLineContentScan, lineOffset: number, probeOffset: number): boolean => {
   const spans = scan.scalarSpans
   while (scan.scalarIdx < spans.length) {
     const scalar = A.getUnsafe(spans, scan.scalarIdx)
@@ -158,7 +163,7 @@ const insideMultilineScalarBegunOnEarlierLine = (
   }
   const scalar = spans[scan.scalarIdx]
   return scalar !== undefined && scalar.offset < lineOffset && probeOffset < scalar.offset + scalar.length
-}
+})
 
 const isDocumentMarker = (token: YamlToken | undefined): boolean =>
   token?.kind === "document-start" || token?.kind === "document-end"
@@ -168,31 +173,46 @@ const isNodeProperty = (kind: YamlToken["kind"]): boolean => kind === "anchor" |
 const isBlockIndicator = (kind: YamlToken["kind"]): boolean =>
   kind === "block-map-key" || kind === "block-map-value" || kind === "block-seq-entry"
 
-const recordCompactEntryOrPendingKeyColumn = (line: PerLineTokenScan, token: YamlToken): void => {
+const recordCompactEntryOrPendingKeyColumn: {
+  (line: PerLineTokenScan, token: YamlToken): void
+  (token: YamlToken): (line: PerLineTokenScan) => void
+} = dual(2, (line: PerLineTokenScan, token: YamlToken): void => {
   const column = token.character - line.prefixWidth
   if (token.kind === "block-seq-entry" || token.kind === "block-map-key") line.indents.push(column)
   else line.compactKeyIndent = column
-}
+})
 
-const confirmPendingCompactKeyAsLevel = (line: PerLineTokenScan, kind: YamlToken["kind"]): void => {
+const confirmPendingCompactKeyAsLevel: {
+  (line: PerLineTokenScan, kind: YamlToken["kind"]): void
+  (kind: YamlToken["kind"]): (line: PerLineTokenScan) => void
+} = dual(2, (line: PerLineTokenScan, kind: YamlToken["kind"]): void => {
   if (kind !== "block-map-value" || line.inlineFlowDepth !== 0 || line.compactKeyIndent === undefined) return
   line.indents.push(line.compactKeyIndent)
   line.compactKeyIndent = undefined
-}
+})
 
-const trackBlockIndicator = (scan: CrossLineContentScan, line: PerLineTokenScan, token: YamlToken): void => {
+const trackBlockIndicator: {
+  (scan: CrossLineContentScan, line: PerLineTokenScan, token: YamlToken): void
+  (line: PerLineTokenScan, token: YamlToken): (scan: CrossLineContentScan) => void
+} = dual(3, (scan: CrossLineContentScan, line: PerLineTokenScan, token: YamlToken): void => {
   if (line.inlineFlowDepth !== 0) return
   if (token.kind === "block-map-key") scan.explicitKeyColumn = token.character - line.prefixWidth
   if (token.kind === "block-map-value") scan.explicitKeyColumn = undefined
   if (isBlockIndicator(token.kind)) line.hasBlockIndicator = true
-}
+})
 
-const nextOpensKey = (line: PerLineTokenScan, kind: YamlToken["kind"]): boolean => {
+const nextOpensKey: {
+  (line: PerLineTokenScan, kind: YamlToken["kind"]): boolean
+  (kind: YamlToken["kind"]): (line: PerLineTokenScan) => boolean
+} = dual(2, (line: PerLineTokenScan, kind: YamlToken["kind"]): boolean => {
   if (kind === "block-map-value" && line.inlineFlowDepth === 0) return true
   return isNodeProperty(kind) ? line.opensKey : false
-}
+})
 
-const stepLineToken = (scan: CrossLineContentScan, line: PerLineTokenScan, token: YamlToken): void => {
+const stepLineToken: {
+  (scan: CrossLineContentScan, line: PerLineTokenScan, token: YamlToken): void
+  (line: PerLineTokenScan, token: YamlToken): (scan: CrossLineContentScan) => void
+} = dual(3, (scan: CrossLineContentScan, line: PerLineTokenScan, token: YamlToken): void => {
   if (token.length === 0 || token.kind === "whitespace" || token.kind === "comment") return
   if (!isNodeProperty(token.kind)) line.propertiesOnly = false
   line.inlineFlowDepth += flowDepthDelta(token.kind)
@@ -201,14 +221,12 @@ const stepLineToken = (scan: CrossLineContentScan, line: PerLineTokenScan, token
   trackBlockIndicator(scan, line, token)
   line.afterEntry = token.kind === "block-seq-entry"
   line.opensKey = nextOpensKey(line, token.kind)
-}
+})
 
-const scanLineTokens = (
-  scan: CrossLineContentScan,
-  line: LintLine,
-  indent: number,
-  prefixWidth: number
-): PerLineTokenScan => {
+const scanLineTokens: {
+  (scan: CrossLineContentScan, line: LintLine, indent: number, prefixWidth: number): PerLineTokenScan
+  (line: LintLine, indent: number, prefixWidth: number): (scan: CrossLineContentScan) => PerLineTokenScan
+} = dual(4, (scan: CrossLineContentScan, line: LintLine, indent: number, prefixWidth: number): PerLineTokenScan => {
   const tokens = scan.tokens
   while (scan.tokenIdx < tokens.length && A.getUnsafe(tokens, scan.tokenIdx).offset < line.offset) scan.tokenIdx++
   const lineScan: PerLineTokenScan = {
@@ -229,7 +247,7 @@ const scanLineTokens = (
     stepLineToken(scan, lineScan, token)
   }
   return lineScan
-}
+})
 
 const isDeeperExplicitKeyFragment = (
   continuationKeyColumn: number | undefined,
@@ -242,11 +260,14 @@ const isDeeperExplicitKeyFragment = (
   firstToken?.kind === "scalar" &&
   !lineScan.hasBlockIndicator
 
-const takeContinuationKeyColumn = (scan: CrossLineContentScan, indent: number): number | undefined => {
+const takeContinuationKeyColumn: {
+  (scan: CrossLineContentScan, indent: number): number | undefined
+  (indent: number): (scan: CrossLineContentScan) => number | undefined
+} = dual(2, (scan: CrossLineContentScan, indent: number): number | undefined => {
   const continuationKeyColumn = scan.explicitKeyColumn
   if (continuationKeyColumn !== undefined && indent <= continuationKeyColumn) scan.explicitKeyColumn = undefined
   return continuationKeyColumn
-}
+})
 
 const isNonStructuralLine = (
   ctx: LintContext,
@@ -259,29 +280,44 @@ const isNonStructuralLine = (
   isScalarContinuationLine(ctx.tokens, line.offset, probeOffset) ||
   insideMultilineScalarBegunOnEarlierLine(scan, line.offset, probeOffset)
 
-const contentLine = (
-  ctx: LintContext,
-  scan: CrossLineContentScan,
-  flowDepths: ReadonlyArray<number>,
-  line: LintLine
-): ContentLine | undefined => {
-  const prefixWidth = bomPrefixWidth(line)
-  const indent = leadingSpaces(line.text, prefixWidth)
-  const probeOffset = line.offset + prefixWidth + indent
-  const firstChar = line.text[prefixWidth + indent]
-  if (firstChar === undefined || isCommentDirectiveOrTabLeader(firstChar)) return undefined
-  if (isNonStructuralLine(ctx, scan, flowDepths, line, probeOffset)) return undefined
-  const firstToken = coveringToken(ctx.tokens, probeOffset)
-  if (isDocumentMarker(firstToken)) {
-    scan.explicitKeyColumn = undefined
-    return undefined
+const contentLine: {
+  (
+    ctx: LintContext,
+    scan: CrossLineContentScan,
+    flowDepths: ReadonlyArray<number>,
+    line: LintLine
+  ): ContentLine | undefined
+  (
+    scan: CrossLineContentScan,
+    flowDepths: ReadonlyArray<number>,
+    line: LintLine
+  ): (ctx: LintContext) => ContentLine | undefined
+} = dual(
+  4,
+  (
+    ctx: LintContext,
+    scan: CrossLineContentScan,
+    flowDepths: ReadonlyArray<number>,
+    line: LintLine
+  ): ContentLine | undefined => {
+    const prefixWidth = bomPrefixWidth(line)
+    const indent = leadingSpaces(line.text, prefixWidth)
+    const probeOffset = line.offset + prefixWidth + indent
+    const firstChar = line.text[prefixWidth + indent]
+    if (firstChar === undefined || isCommentDirectiveOrTabLeader(firstChar)) return undefined
+    if (isNonStructuralLine(ctx, scan, flowDepths, line, probeOffset)) return undefined
+    const firstToken = coveringToken(ctx.tokens, probeOffset)
+    if (isDocumentMarker(firstToken)) {
+      scan.explicitKeyColumn = undefined
+      return undefined
+    }
+    const continuationKeyColumn = takeContinuationKeyColumn(scan, indent)
+    const lineScan = scanLineTokens(scan, line, indent, prefixWidth)
+    if (isDeeperExplicitKeyFragment(continuationKeyColumn, indent, firstToken, lineScan)) return undefined
+    const { indents, opensKey, propertiesOnly } = lineScan
+    return { line, indent, firstChar, indents, opensKey, prefixWidth, propertiesOnly }
   }
-  const continuationKeyColumn = takeContinuationKeyColumn(scan, indent)
-  const lineScan = scanLineTokens(scan, line, indent, prefixWidth)
-  if (isDeeperExplicitKeyFragment(continuationKeyColumn, indent, firstToken, lineScan)) return undefined
-  const { indents, opensKey, propertiesOnly } = lineScan
-  return { line, indent, firstChar, indents, opensKey, prefixWidth, propertiesOnly }
-}
+)
 
 const multilineScalarSpans = (ctx: LintContext): ReadonlyArray<YamlScalar> => {
   const multilineScalars: Array<YamlScalar> = []
@@ -315,7 +351,10 @@ type IndentIncrease = {
   readonly delta: number
 }
 
-const applyLineIndents = (stack: Array<number>, increases: Array<IndentIncrease>, entry: ContentLine): void => {
+const applyLineIndents: {
+  (stack: Array<number>, increases: Array<IndentIncrease>, entry: ContentLine): void
+  (increases: Array<IndentIncrease>, entry: ContentLine): (stack: Array<number>) => void
+} = dual(3, (stack: Array<number>, increases: Array<IndentIncrease>, entry: ContentLine): void => {
   const { line, indents, prefixWidth } = entry
   const indent = A.headNonEmpty(indents)
   const top = A.getUnsafe(stack, stack.length - 1)
@@ -326,7 +365,7 @@ const applyLineIndents = (stack: Array<number>, increases: Array<IndentIncrease>
     while (stack.length > 1 && A.getUnsafe(stack, stack.length - 1) > indent) stack.pop()
   }
   for (let columnIndex = 1; columnIndex < indents.length; columnIndex++) stack.push(A.getUnsafe(indents, columnIndex))
-}
+})
 
 const indentIncreases = (content: ReadonlyArray<ContentLine>): ReadonlyArray<IndentIncrease> => {
   const stack: Array<number> = [0]
@@ -337,11 +376,10 @@ const indentIncreases = (content: ReadonlyArray<ContentLine>): ReadonlyArray<Ind
 
 type KeySeqPair = { readonly curr: ContentLine; readonly indented: boolean }
 
-const keySeqPairs = (
-  ctx: LintContext,
-  content: ReadonlyArray<ContentLine>,
-  unit: number
-): ReadonlyArray<KeySeqPair> => {
+const keySeqPairs: {
+  (ctx: LintContext, content: ReadonlyArray<ContentLine>, unit: number): ReadonlyArray<KeySeqPair>
+  (content: ReadonlyArray<ContentLine>, unit: number): (ctx: LintContext) => ReadonlyArray<KeySeqPair>
+} = dual(3, (ctx: LintContext, content: ReadonlyArray<ContentLine>, unit: number): ReadonlyArray<KeySeqPair> => {
   const pairedContent = A.filter(content, (line) => !line.propertiesOnly)
   const pairs: Array<KeySeqPair> = []
   for (let i = 1; i < pairedContent.length; i++) {
@@ -351,7 +389,7 @@ const keySeqPairs = (
     pairs.push({ curr, indented: curr.indent > A.getUnsafe(prev.indents, prev.indents.length - 1) })
   }
   return pairs
-}
+})
 
 const isKeyThenSeqEntry: {
   (ctx: LintContext, prev: ContentLine, curr: ContentLine, unit: number): boolean
@@ -377,37 +415,49 @@ const readSequencesOption = (options: unknown): boolean | "consistent" =>
     ? options.indentSequences
     : "consistent"
 
-const unitFindings = (
-  increases: ReadonlyArray<IndentIncrease>,
-  configured: number | undefined
-): { readonly unit: number | undefined; readonly out: Array<YamlLintDiagnostic> } => {
-  let unit = configured
-  const out: Array<YamlLintDiagnostic> = []
-  for (const { line, prefixWidth, indent, delta } of increases) {
-    if (unit === undefined) {
-      unit = delta
-      continue
-    }
-    if (delta === unit) continue
-    out.push(
-      YamlLintDiagnostic.make({
-        rule: "indentation",
-        severity: "error",
-        message: `Indent of ${delta} spaces, expected ${unit}`,
-        offset: line.offset + prefixWidth,
-        length: indent,
-        line: line.number,
-        character: prefixWidth
-      })
-    )
+const unitFindings: {
+  (
+    increases: ReadonlyArray<IndentIncrease>,
+    configured: number | undefined
+  ): { readonly unit: number | undefined; readonly out: Array<YamlLintDiagnostic> }
+  (configured: number | undefined): (increases: ReadonlyArray<IndentIncrease>) => {
+    readonly unit: number | undefined
+    readonly out: Array<YamlLintDiagnostic>
   }
-  return { unit, out }
-}
+} = dual(
+  2,
+  (
+    increases: ReadonlyArray<IndentIncrease>,
+    configured: number | undefined
+  ): { readonly unit: number | undefined; readonly out: Array<YamlLintDiagnostic> } => {
+    let unit = configured
+    const out: Array<YamlLintDiagnostic> = []
+    for (const { line, prefixWidth, indent, delta } of increases) {
+      if (unit === undefined) {
+        unit = delta
+        continue
+      }
+      if (delta === unit) continue
+      out.push(
+        YamlLintDiagnostic.make({
+          rule: "indentation",
+          severity: "error",
+          message: `Indent of ${delta} spaces, expected ${unit}`,
+          offset: line.offset + prefixWidth,
+          length: indent,
+          line: line.number,
+          character: prefixWidth
+        })
+      )
+    }
+    return { unit, out }
+  }
+)
 
-const sequenceFindings = (
-  pairs: ReadonlyArray<KeySeqPair>,
-  seqOpt: boolean | "consistent"
-): Array<YamlLintDiagnostic> => {
+const sequenceFindings: {
+  (pairs: ReadonlyArray<KeySeqPair>, seqOpt: boolean | "consistent"): Array<YamlLintDiagnostic>
+  (seqOpt: boolean | "consistent"): (pairs: ReadonlyArray<KeySeqPair>) => Array<YamlLintDiagnostic>
+} = dual(2, (pairs: ReadonlyArray<KeySeqPair>, seqOpt: boolean | "consistent"): Array<YamlLintDiagnostic> => {
   let seqIndented = P.isBoolean(seqOpt) ? seqOpt : undefined
   const out: Array<YamlLintDiagnostic> = []
   for (const { curr, indented } of pairs) {
@@ -431,7 +481,7 @@ const sequenceFindings = (
     )
   }
   return out
-}
+})
 
 /**
  * Check block-structure indentation style.

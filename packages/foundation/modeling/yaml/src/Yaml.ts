@@ -540,7 +540,10 @@ type CommentSpan = { readonly offset: number; readonly length: number }
 const isBlockScalarToken = (text: string, token: CommentSpan & { readonly kind: string }): boolean =>
   token.kind === "scalar" && (text[token.offset] === "|" || text[token.offset] === ">")
 
-const blockHeaderCommentSpans = (text: string, token: CommentSpan): ReadonlyArray<CommentSpan> => {
+const blockHeaderCommentSpans: {
+  (text: string, token: CommentSpan): ReadonlyArray<CommentSpan>
+  (token: CommentSpan): (text: string) => ReadonlyArray<CommentSpan>
+} = dual(2, (text: string, token: CommentSpan): ReadonlyArray<CommentSpan> => {
   const headerAndBodyOwnedByBlockToken = Str.slice(token.offset + 1, token.offset + token.length)(text)
   const header = A.headNonEmpty(Str.split(/[\r\n]/)(headerAndBodyOwnedByBlockToken))
   const spans: Array<CommentSpan> = []
@@ -548,12 +551,15 @@ const blockHeaderCommentSpans = (text: string, token: CommentSpan): ReadonlyArra
     if (part.kind === "comment") spans.push({ offset: token.offset + 1 + part.offset, length: part.length })
   }
   return spans
-}
+})
 
-const commentSpans = (text: string, token: CommentSpan & { readonly kind: string }): ReadonlyArray<CommentSpan> => {
+const commentSpans: {
+  (text: string, token: CommentSpan & { readonly kind: string }): ReadonlyArray<CommentSpan>
+  (token: CommentSpan & { readonly kind: string }): (text: string) => ReadonlyArray<CommentSpan>
+} = dual(2, (text: string, token: CommentSpan & { readonly kind: string }): ReadonlyArray<CommentSpan> => {
   if (token.kind === "comment") return [token]
   return isBlockScalarToken(text, token) ? blockHeaderCommentSpans(text, token) : []
-}
+})
 
 /**
  * Static entry points for YAML parsing, stringification, comment stripping,

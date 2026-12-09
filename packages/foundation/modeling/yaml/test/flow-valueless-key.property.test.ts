@@ -3,6 +3,7 @@ import { assertSuccess } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 
 import { parse } from "yaml"
@@ -25,13 +26,16 @@ const Layout = S.Literals(["root", "map-value", "seq-item", "flow-seq", "nested-
 type Entry = typeof Entry.Type
 type Layout = typeof Layout.Type
 
-const renderKey = (entry: Entry, index: number): string => {
+const renderKey: {
+  (entry: Entry, index: number): string
+  (index: number): (entry: Entry) => string
+} = dual(2, (entry: Entry, index: number): string => {
   const uniqueIndexedName = `k${index}`
   if (entry.key === "double") return `"${uniqueIndexedName}"`
   if (entry.key === "single") return `'${uniqueIndexedName}'`
   if (entry.key === "tagged") return `!!str ${uniqueIndexedName}`
   return entry.key === "explicit" ? `? ${uniqueIndexedName}` : uniqueIndexedName
-}
+})
 
 const values: Readonly<Record<Entry["value"], string>> = {
   none: "",

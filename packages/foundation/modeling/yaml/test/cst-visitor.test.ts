@@ -1,6 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 
@@ -13,29 +14,34 @@ import { cstEvents } from "../src/internal/cstVisitor.ts"
 
 const isCollection = (node: unknown): node is Node => isMap(node) || isSeq(node)
 
-function projectOraclePair(
-  pair: { readonly key: unknown; readonly value: unknown },
-  keys: unknown[],
-  values: unknown[]
-): void {
+const projectOraclePair: {
+  (pair: { readonly key: unknown; readonly value: unknown }, keys: unknown[], values: unknown[]): void
+  (keys: unknown[], values: unknown[]): (pair: { readonly key: unknown; readonly value: unknown }) => void
+} = dual(3, (pair: { readonly key: unknown; readonly value: unknown }, keys: unknown[], values: unknown[]): void => {
   keys.push(isScalar(pair.key) ? pair.key.value : null)
   if (isScalar(pair.value) && pair.value.value !== null) values.push(String(pair.value.value))
   if (isCollection(pair.value)) projectOracle(pair.value, keys, values)
-}
+})
 
-function projectOracle(node: Node | null | undefined, keys: unknown[], values: unknown[]): void {
+const projectOracle: {
+  (node: Node | null | undefined, keys: unknown[], values: unknown[]): void
+  (keys: unknown[], values: unknown[]): (node: Node | null | undefined) => void
+} = dual(3, (node: Node | null | undefined, keys: unknown[], values: unknown[]): void => {
   if (isMap(node)) {
     for (const pair of node.items) projectOraclePair(pair, keys, values)
   } else if (isSeq(node)) {
     projectOracleItems(node.items, keys, values)
   }
-}
+})
 
-function projectOracleItems(items: ReadonlyArray<unknown>, keys: unknown[], values: unknown[]): void {
+const projectOracleItems: {
+  (items: ReadonlyArray<unknown>, keys: unknown[], values: unknown[]): void
+  (keys: unknown[], values: unknown[]): (items: ReadonlyArray<unknown>) => void
+} = dual(3, (items: ReadonlyArray<unknown>, keys: unknown[], values: unknown[]): void => {
   for (const item of items) {
     if (isCollection(item)) projectOracle(item, keys, values)
   }
-}
+})
 
 const projections = [
   { name: "compact mappings in a sequence", source: "- a: 1\n- b: 2\n", keys: ["a", "b"], values: ["1", "2"] },

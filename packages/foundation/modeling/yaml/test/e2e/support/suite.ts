@@ -6,7 +6,7 @@
  */
 
 import * as A from "effect/Array"
-import { identity } from "effect/Function"
+import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
@@ -75,19 +75,28 @@ interface CompositeScan {
 
 const isWhitespace = (src: string, i: number): boolean => /\s/.test(src[i] ?? "")
 
-function skipWhitespace(src: string, i: number): number {
+const skipWhitespace: {
+  (src: string, i: number): number
+  (i: number): (src: string) => number
+} = dual(2, (src: string, i: number): number => {
   let j = i
   while (j < src.length && isWhitespace(src, j)) j++
   return j
-}
+})
 
-function stepInString(state: CompositeScan, c: string | undefined): void {
+const stepInString: {
+  (state: CompositeScan, c: string | undefined): void
+  (c: string | undefined): (state: CompositeScan) => void
+} = dual(2, (state: CompositeScan, c: string | undefined): void => {
   if (state.isEscaped) state.isEscaped = false
   else if (c === "\\") state.isEscaped = true
   else if (c === '"') state.inString = false
-}
+})
 
-function stepOutsideString(state: CompositeScan, c: string | undefined): boolean {
+const stepOutsideString: {
+  (state: CompositeScan, c: string | undefined): boolean
+  (c: string | undefined): (state: CompositeScan) => boolean
+} = dual(2, (state: CompositeScan, c: string | undefined): boolean => {
   if (c === '"') {
     state.inString = true
     return false
@@ -99,9 +108,12 @@ function stepOutsideString(state: CompositeScan, c: string | undefined): boolean
   if (c !== "}" && c !== "]") return false
   state.depth--
   return state.depth === 0
-}
+})
 
-function compositeEnd(src: string, start: number): number {
+const compositeEnd: {
+  (src: string, start: number): number
+  (start: number): (src: string) => number
+} = dual(2, (src: string, start: number): number => {
   const state: CompositeScan = { depth: 0, inString: false, isEscaped: false }
   for (let i = start; i < src.length; i++) {
     const c = src[i]
@@ -109,9 +121,12 @@ function compositeEnd(src: string, start: number): number {
     else if (stepOutsideString(state, c)) return i + 1
   }
   return -1
-}
+})
 
-function quotedEnd(src: string, start: number): number {
+const quotedEnd: {
+  (src: string, start: number): number
+  (start: number): (src: string) => number
+} = dual(2, (src: string, start: number): number => {
   let i = start + 1
   while (i < src.length) {
     if (src[i] === "\\" && i + 1 < src.length) {
@@ -123,20 +138,26 @@ function quotedEnd(src: string, start: number): number {
     }
   }
   return i
-}
+})
 
-function bareEnd(src: string, start: number): number {
+const bareEnd: {
+  (src: string, start: number): number
+  (start: number): (src: string) => number
+} = dual(2, (src: string, start: number): number => {
   let i = start
   while (i < src.length && !isWhitespace(src, i)) i++
   return i
-}
+})
 
-function valueEnd(src: string, start: number): number {
+const valueEnd: {
+  (src: string, start: number): number
+  (start: number): (src: string) => number
+} = dual(2, (src: string, start: number): number => {
   const ch = src[start]
   if (ch === "{" || ch === "[") return compositeEnd(src, start)
   if (ch === '"') return quotedEnd(src, start)
   return bareEnd(src, start)
-}
+})
 
 function parseMultiJson(text: string): ParsedJson {
   const values: unknown[] = []
@@ -160,7 +181,10 @@ function parseMultiJson(text: string): ParsedJson {
 const caseFile = (id: string, file: string): O.Option<string> =>
   R.get(caseFilesWithoutSymlinkIndexes, `${SUITE_PREFIX}${id}/${file}`)
 
-function loadCase(id: string, yaml: string): TestCase {
+const loadCase: {
+  (id: string, yaml: string): TestCase
+  (yaml: string): (id: string) => TestCase
+} = dual(2, (id: string, yaml: string): TestCase => {
   const parsed = O.map(caseFile(id, "in.json"), parseMultiJson)
   return {
     id,
@@ -175,7 +199,7 @@ function loadCase(id: string, yaml: string): TestCase {
     isError: O.isSome(caseFile(id, "error")),
     isMultiDocument: O.exists(parsed, (result) => result.isMultiDocument)
   }
-}
+})
 
 /**
  * Load all test cases from the yaml-test-suite data directory.

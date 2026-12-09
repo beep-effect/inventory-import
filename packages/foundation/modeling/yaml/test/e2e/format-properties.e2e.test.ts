@@ -21,6 +21,7 @@
 
 import { assert, describe, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
@@ -33,20 +34,31 @@ import { loadAllTestCases } from "./support/suite.ts"
 
 const allCases = loadAllTestCases()
 
-function deepEqualWithNaN(a: unknown, b: unknown): boolean {
+const deepEqualWithNaN: {
+  (a: unknown, b: unknown): boolean
+  (b: unknown): (a: unknown) => boolean
+} = dual(2, (a: unknown, b: unknown): boolean => {
   if (Object.is(a, b)) return true
   if (A.isArray(a) || A.isArray(b)) return A.isArray(a) && A.isArray(b) && arraysEqual(a, b)
   return P.isObject(a) && P.isObject(b) && recordsEqual(a, b)
-}
+})
 
-function arraysEqual(a: ReadonlyArray<unknown>, b: ReadonlyArray<unknown>): boolean {
-  return a.length === b.length && A.every(a, (v, i) => deepEqualWithNaN(v, b[i]))
-}
+const arraysEqual: {
+  (a: ReadonlyArray<unknown>, b: ReadonlyArray<unknown>): boolean
+  (b: ReadonlyArray<unknown>): (a: ReadonlyArray<unknown>) => boolean
+} = dual(
+  2,
+  (a: ReadonlyArray<unknown>, b: ReadonlyArray<unknown>): boolean =>
+    a.length === b.length && A.every(a, (v, i) => deepEqualWithNaN(v, b[i]))
+)
 
-function recordsEqual(a: { readonly [x: PropertyKey]: unknown }, b: { readonly [x: PropertyKey]: unknown }): boolean {
+const recordsEqual: {
+  (a: { readonly [x: PropertyKey]: unknown }, b: { readonly [x: PropertyKey]: unknown }): boolean
+  (b: { readonly [x: PropertyKey]: unknown }): (a: { readonly [x: PropertyKey]: unknown }) => boolean
+} = dual(2, (a: { readonly [x: PropertyKey]: unknown }, b: { readonly [x: PropertyKey]: unknown }): boolean => {
   const keysA = R.keys(a)
   return keysA.length === R.keys(b).length && A.every(keysA, (k) => deepEqualWithNaN(a[k], b[k]))
-}
+})
 
 const KNOWN_NON_IDEMPOTENT: ReadonlyArray<string> = ["T26H", "T4YY"]
 

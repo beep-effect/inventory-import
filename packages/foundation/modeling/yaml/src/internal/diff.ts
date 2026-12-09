@@ -5,6 +5,7 @@
  */
 
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -95,38 +96,46 @@ export function computeEdits(original: string, ...[modified]: [modified: string]
   ]
 }
 
-const commonPrefixLength = (original: string, modified: string, limit: number): number => {
+const commonPrefixLength: {
+  (original: string, modified: string, limit: number): number
+  (modified: string, limit: number): (original: string) => number
+} = dual(3, (original: string, modified: string, limit: number): number => {
   let prefixLen = 0
   while (prefixLen < limit && original[prefixLen] === modified[prefixLen]) prefixLen++
   return prefixLen
-}
+})
 
-const commonSuffixLength = (original: string, modified: string, limit: number): number => {
+const commonSuffixLength: {
+  (original: string, modified: string, limit: number): number
+  (modified: string, limit: number): (original: string) => number
+} = dual(3, (original: string, modified: string, limit: number): number => {
   let suffixLen = 0
   while (suffixLen < limit && original[original.length - 1 - suffixLen] === modified[modified.length - 1 - suffixLen]) {
     suffixLen++
   }
   return suffixLen
-}
+})
 
-const changedLineEdits = (
-  origLines: ReadonlyArray<string>,
-  modLines: ReadonlyArray<string>,
-  origStart: number
-): ReadonlyArray<RawEdit> => {
-  const edits: RawEdit[] = []
-  let offset = origStart
-  for (const [origLine, modLine] of A.zip(origLines, modLines)) {
-    if (origLine !== modLine) {
-      edits.push(
-        RawEdit.make({
-          offset,
-          length: origLine.length,
-          content: modLine
-        })
-      )
+const changedLineEdits: {
+  (origLines: ReadonlyArray<string>, modLines: ReadonlyArray<string>, origStart: number): ReadonlyArray<RawEdit>
+  (modLines: ReadonlyArray<string>, origStart: number): (origLines: ReadonlyArray<string>) => ReadonlyArray<RawEdit>
+} = dual(
+  3,
+  (origLines: ReadonlyArray<string>, modLines: ReadonlyArray<string>, origStart: number): ReadonlyArray<RawEdit> => {
+    const edits: RawEdit[] = []
+    let offset = origStart
+    for (const [origLine, modLine] of A.zip(origLines, modLines)) {
+      if (origLine !== modLine) {
+        edits.push(
+          RawEdit.make({
+            offset,
+            length: origLine.length,
+            content: modLine
+          })
+        )
+      }
+      offset += origLine.length + lineSeparator.length
     }
-    offset += origLine.length + lineSeparator.length
+    return edits
   }
-  return edits
-}
+)

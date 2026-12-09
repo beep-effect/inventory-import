@@ -3,6 +3,7 @@ import { assertSuccess } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -53,13 +54,19 @@ const spaces = (n: number): string => Str.repeat(n)(" ")
 
 const blockItems: ReadonlyArray<Item> = ["|", "|+", ">-"]
 
-const renderItem = (column: number, item: Item): string => {
+const renderItem: {
+  (column: number, item: Item): string
+  (item: Item): (column: number) => string
+} = dual(2, (column: number, item: Item): string => {
   if (A.contains(blockItems, item)) return `${spaces(column)}- ${item}\n${spaces(column + 2)}t\n`
   if (item === "map") return `${spaces(column)}- x: 1\n${spaces(column + 2)}y: 2\n`
   return `${spaces(column)}- ${item}\n`
-}
+})
 
-const renderValue = (keys: number, entry: Entry): string => {
+const renderValue: {
+  (keys: number, entry: Entry): string
+  (entry: Entry): (keys: number) => string
+} = dual(2, (keys: number, entry: Entry): string => {
   if (entry.value === "scalar") return " 1\n"
   if (entry.value === "flow") return " [1, 2]\n"
   const column = entry.value === "compact-seq" ? keys : keys + 2
@@ -67,15 +74,21 @@ const renderValue = (keys: number, entry: Entry): string => {
     A.map(entry.items, (item) => renderItem(column, item)),
     ""
   )}`
-}
+})
 
-const renderEntry = (keys: number, entry: Entry, index: number): string => {
+const renderEntry: {
+  (keys: number, entry: Entry, index: number): string
+  (entry: Entry, index: number): (keys: number) => string
+} = dual(3, (keys: number, entry: Entry, index: number): string => {
   const indent = index === 0 ? "" : spaces(keys)
   const comment = index > 0 && entry.commentBefore ? `${spaces(keys)}# note\n` : ""
   return `${comment}${indent}k${index}:${renderValue(keys, entry)}`
-}
+})
 
-const render = (layout: Layout, entries: ReadonlyArray<Entry>, trailer: Trailer): string => {
+const render: {
+  (layout: Layout, entries: ReadonlyArray<Entry>, trailer: Trailer): string
+  (entries: ReadonlyArray<Entry>, trailer: Trailer): (layout: Layout) => string
+} = dual(3, (layout: Layout, entries: ReadonlyArray<Entry>, trailer: Trailer): string => {
   const { itemOpening, keyColumn, dashColumn, outerKeyText } = layouts[layout]
   const body = A.join(
     A.map(entries, (entry, index) => renderEntry(keyColumn, entry, index)),
@@ -83,7 +96,7 @@ const render = (layout: Layout, entries: ReadonlyArray<Entry>, trailer: Trailer)
   )
   const tail = trailer === "next-item" ? `${spaces(dashColumn)}- z: 1\n` : trailer === "outer-key" ? outerKeyText : ""
   return `${itemOpening}${body}${tail}`
-}
+})
 
 describe("compact block sequences in sequence-item mappings", () => {
   it.effect.prop(

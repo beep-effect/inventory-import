@@ -197,11 +197,14 @@ function isBlockScalarToken(state: ParserState): boolean {
   return isBlockScalarAt(peek(state), state.text)
 }
 
-function isBlockScalarAt(token: YamlToken.Data | undefined, text: string): boolean {
+const isBlockScalarAt: {
+  (token: YamlToken.Data | undefined, text: string): boolean
+  (text: string): (token: YamlToken.Data | undefined) => boolean
+} = dual(2, (token: YamlToken.Data | undefined, text: string): boolean => {
   if (token?.kind !== "scalar") return false
   const ch = text[token.offset]
   return ch === "|" || ch === ">"
-}
+})
 
 const contentKinds: HashSet.HashSet<YamlTokenKind> = HashSet.make<ReadonlyArray<YamlTokenKind>>(
   "scalar",
@@ -264,11 +267,14 @@ function hasOpenExplicitKey(children: readonly CstNode[]): boolean {
 }
 
 // decision: block-collection-scopes
-function isDeeperValueMarker(state: ParserState, token: YamlToken.Data, children: readonly CstNode[]): boolean {
+const isDeeperValueMarker: {
+  (state: ParserState, token: YamlToken.Data, children: readonly CstNode[]): boolean
+  (token: YamlToken.Data, children: readonly CstNode[]): (state: ParserState) => boolean
+} = dual(3, (state: ParserState, token: YamlToken.Data, children: readonly CstNode[]): boolean => {
   if (token.kind !== "block-map-start" || state.tokens[state.pos + 1]?.kind !== "block-map-value") return false
   const last = A.findLast(children, (c) => isKeyIndicatorNode(c) || !HashSet.has(valueSepSkippedTypes, c.type))
   return hasOpenExplicitKey(children) && O.isSome(last) && !isKeyIndicatorNode(last.value)
-}
+})
 
 // decision: column-decided-block-ends
 function lastNonTriviaIsValueSep(children: readonly CstNode[]): boolean {
@@ -288,11 +294,14 @@ function skipScopeMarker(state: ParserState): undefined {
   return undefined
 }
 
-function parseBlockNode(state: ParserState, token: YamlToken.Data): CstNode {
+const parseBlockNode: {
+  (state: ParserState, token: YamlToken.Data): CstNode
+  (token: YamlToken.Data): (state: ParserState) => CstNode
+} = dual(2, (state: ParserState, token: YamlToken.Data): CstNode => {
   if (token.kind === "block-map-start") return parseBlockMapping(state, token.column)
   if (token.kind === "block-seq-start") return parseBlockSequence(state, token.column)
   return isBlockScalarToken(state) ? parseBlockScalar(state) : parseFlowOrLeaf(state, token.kind)
-}
+})
 
 const parseBlockMapping: {
   (state: ParserState, indent: number): CstNode
@@ -307,34 +316,33 @@ const parseBlockMapping: {
 })
 
 // decision: column-decided-block-ends
-function blockMapSeqStops(
-  token: YamlToken.Data,
-  indent: number,
-  children: readonly CstNode[],
-  sawExplicitKey: boolean
-): boolean {
+const blockMapSeqStops: {
+  (token: YamlToken.Data, indent: number, children: readonly CstNode[], sawExplicitKey: boolean): boolean
+  (indent: number, children: readonly CstNode[], sawExplicitKey: boolean): (token: YamlToken.Data) => boolean
+} = dual(4, (token: YamlToken.Data, indent: number, children: readonly CstNode[], sawExplicitKey: boolean): boolean => {
   if (token.kind === "block-seq-start") {
     return token.column <= indent && children.length > 0 && !lastNonTriviaIsValueSep(children) && !sawExplicitKey
   }
   if (token.kind !== "block-seq-entry" || token.column > indent) return false
   return token.column < indent || !lastNonTriviaIsValueSep(children)
-}
+})
 
 // decision: column-decided-block-ends
-function blockMapStops(
-  token: YamlToken.Data,
-  indent: number,
-  children: readonly CstNode[],
-  sawExplicitKey: boolean
-): boolean {
+const blockMapStops: {
+  (token: YamlToken.Data, indent: number, children: readonly CstNode[], sawExplicitKey: boolean): boolean
+  (indent: number, children: readonly CstNode[], sawExplicitKey: boolean): (token: YamlToken.Data) => boolean
+} = dual(4, (token: YamlToken.Data, indent: number, children: readonly CstNode[], sawExplicitKey: boolean): boolean => {
   if (isDocumentBoundary(token)) return true
   if (HashSet.has(blockMapEntryKinds, token.kind)) return token.column < indent && children.length > 0
   if (token.kind === "block-map-start") return token.column < indent
   return blockMapSeqStops(token, indent, children, sawExplicitKey)
-}
+})
 
 // decision: column-decided-block-ends
-function parseCompactSeqValue(state: ParserState, indent: number): CstNode {
+const parseCompactSeqValue: {
+  (state: ParserState, indent: number): CstNode
+  (indent: number): (state: ParserState) => CstNode
+} = dual(2, (state: ParserState, indent: number): CstNode => {
   const seqChildren: CstNode[] = []
   while (!atEnd(state) && peek(state).kind === "block-seq-entry" && peek(state).column === indent) {
     seqChildren.push(...consumeTrivia(state))
@@ -342,24 +350,25 @@ function parseCompactSeqValue(state: ParserState, indent: number): CstNode {
     seqChildren.push(...parseSequenceEntryContent(state, indent))
   }
   return makeContainerNode("block-seq", seqChildren, state.text)
-}
+})
 
 // decision: block-collection-scopes
 // decision: explicit-key-value-forms
-function parseBlockMapNode(
-  state: ParserState,
-  token: YamlToken.Data,
-  indent: number,
-  sawExplicitKey: boolean
-): CstNode | undefined {
-  if (token.kind === "block-map-start" && token.column <= indent) return skipScopeMarker(state)
-  if (token.kind === "block-seq-start" && sawExplicitKey) {
-    return parseBlockSequence(state, findFirstSeqEntryColumn(state))
+const parseBlockMapNode: {
+  (state: ParserState, token: YamlToken.Data, indent: number, sawExplicitKey: boolean): CstNode | undefined
+  (token: YamlToken.Data, indent: number, sawExplicitKey: boolean): (state: ParserState) => CstNode | undefined
+} = dual(
+  4,
+  (state: ParserState, token: YamlToken.Data, indent: number, sawExplicitKey: boolean): CstNode | undefined => {
+    if (token.kind === "block-map-start" && token.column <= indent) return skipScopeMarker(state)
+    if (token.kind === "block-seq-start" && sawExplicitKey) {
+      return parseBlockSequence(state, findFirstSeqEntryColumn(state))
+    }
+    if (token.kind !== "block-seq-entry") return parseBlockNode(state, token)
+    if (token.column === indent) return parseCompactSeqValue(state, indent)
+    return sawExplicitKey ? parseBlockSequence(state, token.column) : consumeLeafToken(state)
   }
-  if (token.kind !== "block-seq-entry") return parseBlockNode(state, token)
-  if (token.column === indent) return parseCompactSeqValue(state, indent)
-  return sawExplicitKey ? parseBlockSequence(state, token.column) : consumeLeafToken(state)
-}
+)
 
 function startsCompactMappingKey(state: ParserState): boolean {
   if (atEnd(state)) return false
@@ -370,41 +379,50 @@ function startsCompactMappingKey(state: ParserState): boolean {
 }
 
 // decision: explicit-key-value-forms
-function parseExplicitKeyIndicator(state: ParserState, indent: number): CstNode[] {
+const parseExplicitKeyIndicator: {
+  (state: ParserState, indent: number): CstNode[]
+  (indent: number): (state: ParserState) => CstNode[]
+} = dual(2, (state: ParserState, indent: number): CstNode[] => {
   const nodes = [consumeLeafToken(state)]
   while (!atEnd(state) && peek(state).kind === "whitespace") nodes.push(consumeLeafToken(state))
   return startsCompactMappingKey(state) ? [...nodes, parseImplicitBlockMapping(state, indent)] : nodes
-}
+})
 
 // decision: explicit-key-value-forms
-function parseBlockMapToken(
-  state: ParserState,
-  token: YamlToken.Data,
-  indent: number,
-  children: CstNode[],
-  sawExplicitKey: boolean
-): boolean {
-  if (isTrivia(token)) {
-    children.push(...consumeTrivia(state))
+const parseBlockMapToken: {
+  (state: ParserState, token: YamlToken.Data, indent: number, children: CstNode[], sawExplicitKey: boolean): boolean
+  (token: YamlToken.Data, indent: number, children: CstNode[], sawExplicitKey: boolean): (state: ParserState) => boolean
+} = dual(
+  5,
+  (
+    state: ParserState,
+    token: YamlToken.Data,
+    indent: number,
+    children: CstNode[],
+    sawExplicitKey: boolean
+  ): boolean => {
+    if (isTrivia(token)) {
+      children.push(...consumeTrivia(state))
+      return sawExplicitKey
+    }
+    if (token.kind === "block-map-key") {
+      children.push(...parseExplicitKeyIndicator(state, indent))
+      return true
+    }
+    if (token.kind === "block-map-value") {
+      children.push(consumeLeafToken(state))
+      children.push(...parseBlockValue(state, indent, sawExplicitKey))
+      return false
+    }
+    if (isDeeperValueMarker(state, token, children)) {
+      skipScopeMarker(state)
+      return sawExplicitKey
+    }
+    const node = parseBlockMapNode(state, token, indent, sawExplicitKey)
+    if (node !== undefined) children.push(node)
     return sawExplicitKey
   }
-  if (token.kind === "block-map-key") {
-    children.push(...parseExplicitKeyIndicator(state, indent))
-    return true
-  }
-  if (token.kind === "block-map-value") {
-    children.push(consumeLeafToken(state))
-    children.push(...parseBlockValue(state, indent, sawExplicitKey))
-    return false
-  }
-  if (isDeeperValueMarker(state, token, children)) {
-    skipScopeMarker(state)
-    return sawExplicitKey
-  }
-  const node = parseBlockMapNode(state, token, indent, sawExplicitKey)
-  if (node !== undefined) children.push(node)
-  return sawExplicitKey
-}
+)
 
 const parseBlockMappingInner: {
   (state: ParserState, indent: number): CstNode
@@ -423,22 +441,23 @@ const parseBlockMappingInner: {
 })
 
 // decision: explicit-key-value-forms
-function parseBlockValueEnd(
-  state: ParserState,
-  token: YamlToken.Data,
-  parentIndent: number,
-  explicitKey: boolean
-): CstNode | undefined {
-  if (token.kind === "flow-map-start" || token.kind === "flow-seq-start") return parseFlowOrLeaf(state, token.kind)
-  if (isBlockScalarToken(state)) return parseBlockScalar(state)
-  if (!explicitKey) return undefined
-  if (token.kind === "block-seq-start" || token.kind === "block-seq-entry") {
-    return parseBlockSequence(state, findFirstSeqEntryColumn(state))
+const parseBlockValueEnd: {
+  (state: ParserState, token: YamlToken.Data, parentIndent: number, explicitKey: boolean): CstNode | undefined
+  (token: YamlToken.Data, parentIndent: number, explicitKey: boolean): (state: ParserState) => CstNode | undefined
+} = dual(
+  4,
+  (state: ParserState, token: YamlToken.Data, parentIndent: number, explicitKey: boolean): CstNode | undefined => {
+    if (token.kind === "flow-map-start" || token.kind === "flow-seq-start") return parseFlowOrLeaf(state, token.kind)
+    if (isBlockScalarToken(state)) return parseBlockScalar(state)
+    if (!explicitKey) return undefined
+    if (token.kind === "block-seq-start" || token.kind === "block-seq-entry") {
+      return parseBlockSequence(state, findFirstSeqEntryColumn(state))
+    }
+    return token.kind === "scalar" && hasImplicitMapAhead(state)
+      ? parseImplicitBlockMapping(state, parentIndent)
+      : undefined
   }
-  return token.kind === "scalar" && hasImplicitMapAhead(state)
-    ? parseImplicitBlockMapping(state, parentIndent)
-    : undefined
-}
+)
 
 // decision: column-decided-block-ends
 const parseBlockValue: {
@@ -502,10 +521,13 @@ const parseBlockSequenceInner: {
 })
 
 // decision: column-decided-block-ends
-function implicitMapVerdict(t: YamlToken.Data, text: string): boolean | undefined {
+const implicitMapVerdict: {
+  (t: YamlToken.Data, text: string): boolean | undefined
+  (text: string): (t: YamlToken.Data) => boolean | undefined
+} = dual(2, (t: YamlToken.Data, text: string): boolean | undefined => {
   if (t.kind === "newline" || isBlockScalarAt(t, text)) return false
   return t.kind === "block-map-value" ? true : undefined
-}
+})
 
 // decision: column-decided-block-ends
 function hasImplicitMapAhead(state: ParserState): boolean {
@@ -521,18 +543,24 @@ function hasImplicitMapAhead(state: ParserState): boolean {
 }
 
 // decision: column-decided-block-ends
-function seqEntryContentStops(state: ParserState, token: YamlToken.Data, seqIndent: number): boolean {
+const seqEntryContentStops: {
+  (state: ParserState, token: YamlToken.Data, seqIndent: number): boolean
+  (token: YamlToken.Data, seqIndent: number): (state: ParserState) => boolean
+} = dual(3, (state: ParserState, token: YamlToken.Data, seqIndent: number): boolean => {
   if (isDocumentBoundary(token)) return true
   if (HashSet.has(seqEntryIndentedKinds, token.kind)) return token.column <= seqIndent && !isBlockScalarToken(state)
   return !HashSet.has(seqEntryAnyColumnKinds, token.kind)
-}
+})
 
 // decision: block-collection-scopes
-function entryIsImplicitMap(state: ParserState, seqIndent: number): boolean {
+const entryIsImplicitMap: {
+  (state: ParserState, seqIndent: number): boolean
+  (seqIndent: number): (state: ParserState) => boolean
+} = dual(2, (state: ParserState, seqIndent: number): boolean => {
   const nextToken = findNextNonTrivia(state)
   const nestedSeqFirst = nextToken?.kind === "block-seq-entry" && nextToken.column > seqIndent
   return !nestedSeqFirst && nextToken?.kind !== "block-map-start" && hasImplicitMapAhead(state)
-}
+})
 
 // decision: block-collection-scopes
 const parseSequenceEntryContent: {
@@ -565,80 +593,96 @@ const parseImplicitBlockMapping: {
 })
 
 // decision: column-decided-block-ends
-function implicitMapStops(
-  state: ParserState,
-  token: YamlToken.Data,
-  seqIndent: number,
-  hasChildren: boolean,
-  entryIndent: number
-): boolean {
-  if (isDocumentBoundary(token)) return true
-  if (token.column > seqIndent) return false
-  if (token.kind === "block-seq-entry" || token.kind === "block-map-key") return true
-  if (token.kind === "block-map-value" || token.kind === "block-seq-start") return hasChildren
-  return entryIndent >= 0 && HashSet.has(contentKinds, token.kind) && !isBlockScalarToken(state)
-}
+const implicitMapStops: {
+  (state: ParserState, token: YamlToken.Data, seqIndent: number, hasChildren: boolean, entryIndent: number): boolean
+  (token: YamlToken.Data, seqIndent: number, hasChildren: boolean, entryIndent: number): (state: ParserState) => boolean
+} = dual(
+  5,
+  (
+    state: ParserState,
+    token: YamlToken.Data,
+    seqIndent: number,
+    hasChildren: boolean,
+    entryIndent: number
+  ): boolean => {
+    if (isDocumentBoundary(token)) return true
+    if (token.column > seqIndent) return false
+    if (token.kind === "block-seq-entry" || token.kind === "block-map-key") return true
+    if (token.kind === "block-map-value" || token.kind === "block-seq-start") return hasChildren
+    return entryIndent >= 0 && HashSet.has(contentKinds, token.kind) && !isBlockScalarToken(state)
+  }
+)
 
 // decision: block-collection-scopes
-function parseImplicitMapNode(
-  state: ParserState,
-  token: YamlToken.Data,
-  entryIndent: number,
-  children: readonly CstNode[]
-): CstNode | undefined {
-  if (token.kind === "block-map-start" && entryIndent >= 0 && token.column <= entryIndent) {
-    return skipScopeMarker(state)
+const parseImplicitMapNode: {
+  (state: ParserState, token: YamlToken.Data, entryIndent: number, children: readonly CstNode[]): CstNode | undefined
+  (
+    token: YamlToken.Data,
+    entryIndent: number,
+    children: readonly CstNode[]
+  ): (state: ParserState) => CstNode | undefined
+} = dual(
+  4,
+  (
+    state: ParserState,
+    token: YamlToken.Data,
+    entryIndent: number,
+    children: readonly CstNode[]
+  ): CstNode | undefined => {
+    if (token.kind === "block-map-start" && entryIndent >= 0 && token.column <= entryIndent) {
+      return skipScopeMarker(state)
+    }
+    if (token.kind === "block-seq-entry" && token.column === entryIndent && lastNonTriviaIsValueSep(children)) {
+      return parseCompactSeqValue(state, entryIndent)
+    }
+    return parseBlockNode(state, token)
   }
-  if (token.kind === "block-seq-entry" && token.column === entryIndent && lastNonTriviaIsValueSep(children)) {
-    return parseCompactSeqValue(state, entryIndent)
-  }
-  return parseBlockNode(state, token)
-}
+)
 
 // decision: explicit-key-value-forms
-function parseImplicitMapIndicator(
-  state: ParserState,
-  token: YamlToken.Data,
-  seqIndent: number,
-  children: CstNode[],
-  entryIndent: number
-): boolean {
-  if (token.kind === "block-map-key") {
-    children.push(...parseExplicitKeyIndicator(state, entryIndent))
+const parseImplicitMapIndicator: {
+  (state: ParserState, token: YamlToken.Data, seqIndent: number, children: CstNode[], entryIndent: number): boolean
+  (token: YamlToken.Data, seqIndent: number, children: CstNode[], entryIndent: number): (state: ParserState) => boolean
+} = dual(
+  5,
+  (state: ParserState, token: YamlToken.Data, seqIndent: number, children: CstNode[], entryIndent: number): boolean => {
+    if (token.kind === "block-map-key") {
+      children.push(...parseExplicitKeyIndicator(state, entryIndent))
+      return true
+    }
+    if (token.kind === "block-map-value") {
+      const explicitKey = hasOpenExplicitKey(children)
+      children.push(consumeLeafToken(state))
+      children.push(...parseBlockValue(state, explicitKey ? entryIndent : seqIndent, explicitKey))
+      return true
+    }
+    if (!isDeeperValueMarker(state, token, children)) return false
+    skipScopeMarker(state)
     return true
   }
-  if (token.kind === "block-map-value") {
-    const explicitKey = hasOpenExplicitKey(children)
-    children.push(consumeLeafToken(state))
-    children.push(...parseBlockValue(state, explicitKey ? entryIndent : seqIndent, explicitKey))
-    return true
-  }
-  if (!isDeeperValueMarker(state, token, children)) return false
-  skipScopeMarker(state)
-  return true
-}
+)
 
 // decision: block-collection-scopes
-function parseImplicitMapToken(
-  state: ParserState,
-  token: YamlToken.Data,
-  seqIndent: number,
-  children: CstNode[],
-  entryIndent: number
-): number {
-  if (HashSet.has(contentKinds, token.kind) && !isBlockScalarToken(state)) {
-    children.push(consumeLeafToken(state))
-    return entryIndent < 0 ? token.column : entryIndent
-  }
-  if (isTrivia(token)) {
-    children.push(...consumeTrivia(state))
+const parseImplicitMapToken: {
+  (state: ParserState, token: YamlToken.Data, seqIndent: number, children: CstNode[], entryIndent: number): number
+  (token: YamlToken.Data, seqIndent: number, children: CstNode[], entryIndent: number): (state: ParserState) => number
+} = dual(
+  5,
+  (state: ParserState, token: YamlToken.Data, seqIndent: number, children: CstNode[], entryIndent: number): number => {
+    if (HashSet.has(contentKinds, token.kind) && !isBlockScalarToken(state)) {
+      children.push(consumeLeafToken(state))
+      return entryIndent < 0 ? token.column : entryIndent
+    }
+    if (isTrivia(token)) {
+      children.push(...consumeTrivia(state))
+      return entryIndent
+    }
+    if (parseImplicitMapIndicator(state, token, seqIndent, children, entryIndent)) return entryIndent
+    const node = parseImplicitMapNode(state, token, entryIndent, children)
+    if (node !== undefined) children.push(node)
     return entryIndent
   }
-  if (parseImplicitMapIndicator(state, token, seqIndent, children, entryIndent)) return entryIndent
-  const node = parseImplicitMapNode(state, token, entryIndent, children)
-  if (node !== undefined) children.push(node)
-  return entryIndent
-}
+)
 
 const parseImplicitBlockMappingInner: {
   (state: ParserState, seqIndent: number): CstNode
@@ -655,14 +699,20 @@ const parseImplicitBlockMappingInner: {
 })
 
 // decision: document-comment-scopes
-function isPrologueTrivia(state: ParserState, token: YamlToken.Data): boolean {
+const isPrologueTrivia: {
+  (state: ParserState, token: YamlToken.Data): boolean
+  (token: YamlToken.Data): (state: ParserState) => boolean
+} = dual(2, (state: ParserState, token: YamlToken.Data): boolean => {
   if (!isTrivia(token)) return false
   if (token.kind !== "comment") return true
   const nextNonTrivia = findNextNonTrivia(state)
   return nextNonTrivia?.kind === "directive" || nextNonTrivia?.kind === "document-start"
-}
+})
 
-function parseDocumentPrologue(state: ParserState, children: CstNode[]): void {
+const parseDocumentPrologue: {
+  (state: ParserState, children: CstNode[]): void
+  (children: CstNode[]): (state: ParserState) => void
+} = dual(2, (state: ParserState, children: CstNode[]): void => {
   while (!atEnd(state)) {
     const token = peek(state)
     if (token.kind === "directive" || token.kind === "byte-order-mark") children.push(consumeLeafToken(state))
@@ -672,14 +722,17 @@ function parseDocumentPrologue(state: ParserState, children: CstNode[]): void {
   if (!atEnd(state) && peek(state).kind === "document-start") {
     children.push(consumeLeafToken(state))
   }
-}
+})
 
-function parseDocumentEnd(state: ParserState, children: CstNode[]): void {
+const parseDocumentEnd: {
+  (state: ParserState, children: CstNode[]): void
+  (children: CstNode[]): (state: ParserState) => void
+} = dual(2, (state: ParserState, children: CstNode[]): void => {
   children.push(consumeLeafToken(state))
   while (!atEnd(state) && isTrivia(peek(state))) {
     children.push(...consumeTrivia(state))
   }
-}
+})
 
 function parseDocument(state: ParserState): CstNode {
   const children: CstNode[] = []

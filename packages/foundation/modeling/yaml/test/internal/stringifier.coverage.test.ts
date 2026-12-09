@@ -1,5 +1,6 @@
 import { assert, describe, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import type * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -57,33 +58,46 @@ const assertCommentLayoutRoundtrip = (input: string) => {
   assert.strictEqual(stringifyDocument(composeFirstDocument(text)), text)
 }
 
-const commentedCollections = (
-  style: CollectionStyle,
-  extra: CollectionMetadata,
-  commentBefore: string | undefined
-): ReadonlyArray<YamlMap | YamlSeq> => {
-  const comments = commentBefore === undefined ? {} : { commentBefore }
-  const leaf = scalar("leaf", { comment: " tail", spaceBefore: true, ...comments })
-  const nestedMap = YamlMap.make({
-    items: [YamlPair.make({ key: scalar("key", { ...comments, spaceBefore: true }), value: leaf })],
-    style,
-    offset: 0,
-    length: 1,
-    comment: " end\n\n",
-    sourceMultiline: true,
-    ...extra
-  })
-  const nestedSeq = YamlSeq.make({
-    items: [leaf, scalar("other")],
-    style,
-    offset: 0,
-    length: 1,
-    comment: " end\n\n",
-    sourceMultiline: true,
-    ...extra
-  })
-  return [nestedMap, nestedSeq]
-}
+const commentedCollections: {
+  (
+    style: CollectionStyle,
+    extra: CollectionMetadata,
+    commentBefore: string | undefined
+  ): ReadonlyArray<YamlMap | YamlSeq>
+  (
+    extra: CollectionMetadata,
+    commentBefore: string | undefined
+  ): (style: CollectionStyle) => ReadonlyArray<YamlMap | YamlSeq>
+} = dual(
+  3,
+  (
+    style: CollectionStyle,
+    extra: CollectionMetadata,
+    commentBefore: string | undefined
+  ): ReadonlyArray<YamlMap | YamlSeq> => {
+    const comments = commentBefore === undefined ? {} : { commentBefore }
+    const leaf = scalar("leaf", { comment: " tail", spaceBefore: true, ...comments })
+    const nestedMap = YamlMap.make({
+      items: [YamlPair.make({ key: scalar("key", { ...comments, spaceBefore: true }), value: leaf })],
+      style,
+      offset: 0,
+      length: 1,
+      comment: " end\n\n",
+      sourceMultiline: true,
+      ...extra
+    })
+    const nestedSeq = YamlSeq.make({
+      items: [leaf, scalar("other")],
+      style,
+      offset: 0,
+      length: 1,
+      comment: " end\n\n",
+      sourceMultiline: true,
+      ...extra
+    })
+    return [nestedMap, nestedSeq]
+  }
+)
 
 const KEY_LONG_ENOUGH_TO_SPILL_EXPLICIT = Str.repeat(1025)("k")
 

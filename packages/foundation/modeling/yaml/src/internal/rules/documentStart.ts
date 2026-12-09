@@ -62,7 +62,10 @@ const isBlankByTrimWhitespaceSet = (text: string): boolean => /^\s*$/u.test(text
 
 const MARKER_ALONE = /^\s*---\s*$/u
 
-const missingStartMarker = (ctx: LintContext, first: YamlToken | undefined): ReadonlyArray<YamlLintDiagnostic> => {
+const missingStartMarker: {
+  (ctx: LintContext, first: YamlToken | undefined): ReadonlyArray<YamlLintDiagnostic>
+  (first: YamlToken | undefined): (ctx: LintContext) => ReadonlyArray<YamlLintDiagnostic>
+} = dual(2, (ctx: LintContext, first: YamlToken | undefined): ReadonlyArray<YamlLintDiagnostic> => {
   if (first?.kind === "document-start" || isBlankByTrimWhitespaceSet(ctx.text)) return []
   return [
     YamlLintDiagnostic.make({
@@ -78,17 +81,23 @@ const missingStartMarker = (ctx: LintContext, first: YamlToken | undefined): Rea
         : { fix: YamlEdit.make({ offset: Str.startsWith("\uFEFF")(ctx.text) ? 1 : 0, length: 0, content: "---\n" }) })
     })
   ]
-}
+})
 
-const isRemovableStartMarker = (ctx: LintContext, first: YamlToken): boolean => {
+const isRemovableStartMarker: {
+  (ctx: LintContext, first: YamlToken): boolean
+  (first: YamlToken): (ctx: LintContext) => boolean
+} = dual(2, (ctx: LintContext, first: YamlToken): boolean => {
   const lineText = ctx.lines[first.line]?.text ?? ""
   const contentOrEndMarkerKeepsFirstDocument = ctx.document.contents !== null || ctx.document.hasDocumentEnd === true
   return (
     !hasDirectivesThatRequireStartMarker(ctx) && contentOrEndMarkerKeepsFirstDocument && MARKER_ALONE.test(lineText)
   )
-}
+})
 
-const forbiddenStartMarker = (ctx: LintContext, first: YamlToken): YamlLintDiagnostic => {
+const forbiddenStartMarker: {
+  (ctx: LintContext, first: YamlToken): YamlLintDiagnostic
+  (first: YamlToken): (ctx: LintContext) => YamlLintDiagnostic
+} = dual(2, (ctx: LintContext, first: YamlToken): YamlLintDiagnostic => {
   const markerLineCanGoWhole = isRemovableStartMarker(ctx, first)
   const crlfOrLfTerminatorLength =
     Str.slice(first.offset + first.length, first.offset + first.length + 2)(ctx.text) === "\r\n" ? 2 : 1
@@ -104,7 +113,7 @@ const forbiddenStartMarker = (ctx: LintContext, first: YamlToken): YamlLintDiagn
       ? { fix: YamlEdit.make({ offset: first.offset, length: first.length + crlfOrLfTerminatorLength, content: "" }) }
       : {})
   })
-}
+})
 
 /**
  * Checks the `---` marker at the head of the stream.

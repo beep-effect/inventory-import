@@ -116,12 +116,18 @@ const blankRuns = (ctx: LintContext): ReadonlyArray<HalfOpenLayoutBlankRun> => {
 const isBodyRun = (ctx: LintContext, run: HalfOpenLayoutBlankRun): boolean =>
   run.start !== 0 && run.end !== ctx.lines.length
 
-const allowedForRun = (ctx: LintContext, run: HalfOpenLayoutBlankRun, caps: BlankCaps): number => {
+const allowedForRun: {
+  (ctx: LintContext, run: HalfOpenLayoutBlankRun, caps: BlankCaps): number
+  (run: HalfOpenLayoutBlankRun, caps: BlankCaps): (ctx: LintContext) => number
+} = dual(3, (ctx: LintContext, run: HalfOpenLayoutBlankRun, caps: BlankCaps): number => {
   if (run.start === 0) return caps.maxStart
   return run.end === ctx.lines.length ? caps.maxEnd : caps.max
-}
+})
 
-const runFinding = (ctx: LintContext, run: HalfOpenLayoutBlankRun, allowed: number): YamlLintDiagnostic | undefined => {
+const runFinding: {
+  (ctx: LintContext, run: HalfOpenLayoutBlankRun, allowed: number): YamlLintDiagnostic | undefined
+  (run: HalfOpenLayoutBlankRun, allowed: number): (ctx: LintContext) => YamlLintDiagnostic | undefined
+} = dual(3, (ctx: LintContext, run: HalfOpenLayoutBlankRun, allowed: number): YamlLintDiagnostic | undefined => {
   const runLength = run.end - run.start
   if (runLength <= allowed) return undefined
   const firstExcessIndex = run.start + allowed
@@ -142,7 +148,7 @@ const runFinding = (ctx: LintContext, run: HalfOpenLayoutBlankRun, allowed: numb
       content: ""
     })
   })
-}
+})
 
 /**
  * Report runs of blank lines beyond the configured caps, with a deleting fix.

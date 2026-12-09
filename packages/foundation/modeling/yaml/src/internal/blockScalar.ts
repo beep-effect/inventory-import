@@ -12,21 +12,27 @@ const isLineBreak = (char: string | undefined): boolean => char === "\n" || char
 
 const isIndentChar = (char: string | undefined): boolean => char === " " || char === "\t"
 
-const lineStartOf = (text: string, pos: number): number => {
+const lineStartOf: {
+  (text: string, pos: number): number
+  (pos: number): (text: string) => number
+} = dual(2, (text: string, pos: number): number => {
   let lineStart = pos
   while (lineStart > 0 && !isLineBreak(text[lineStart - 1])) {
     lineStart--
   }
   return lineStart
-}
+})
 
-const countSpaces = (text: string, start: number): number => {
+const countSpaces: {
+  (text: string, start: number): number
+  (start: number): (text: string) => number
+} = dual(2, (text: string, start: number): number => {
   let spaces = 0
   while (text[start + spaces] === " ") {
     spaces++
   }
   return spaces
-}
+})
 
 const isCompactEntryAt = (text: string, at: number): boolean => text[at] === "-" && isIndentChar(text[at + 1])
 
@@ -55,13 +61,16 @@ export const findKeyIndent: {
   return isCompactEntryAt(text, lineStart + spaces) ? spaces + 2 : spaces
 })
 
-const separatorBeforeLaterContentLine = (result: string, touchesMoreIndented: boolean): string => {
+const separatorBeforeLaterContentLine: {
+  (result: string, touchesMoreIndented: boolean): string
+  (touchesMoreIndented: boolean): (result: string) => string
+} = dual(2, (result: string, touchesMoreIndented: boolean): string => {
   if (touchesMoreIndented) {
     return "\n"
   }
   const joinsDirectlyAfterPreservedEmptyLine = Str.endsWith("\n")(result)
   return joinsDirectlyAfterPreservedEmptyLine ? "" : " "
-}
+})
 
 /**
  * Join a folded block scalar's content lines (YAML 1.2 §8.1.3), before

@@ -53,38 +53,51 @@ export class keyDuplicatesOptions extends S.Opaque<keyDuplicatesOptions, { reado
   )
 ) {}
 
-const checkKey = (
-  key: YamlScalar,
-  seen: MutableHashSet.MutableHashSet<string>,
-  out: Array<YamlLintDiagnostic>,
-  ctx: LintContext
-): void => {
-  const id = keyIdentity(key, ctx.text)
-  if (MutableHashSet.has(seen, id)) {
-    const pos = positionAt(ctx.lines, key.offset)
-    out.push(
-      YamlLintDiagnostic.make({
-        rule: "key-duplicates",
-        severity: "error",
-        message: `Duplicate key: ${String(key.value)}`,
-        offset: key.offset,
-        length: key.length,
-        line: pos.line,
-        character: pos.character
-      })
-    )
+const checkKey: {
+  (key: YamlScalar, seen: MutableHashSet.MutableHashSet<string>, out: Array<YamlLintDiagnostic>, ctx: LintContext): void
+  (
+    seen: MutableHashSet.MutableHashSet<string>,
+    out: Array<YamlLintDiagnostic>,
+    ctx: LintContext
+  ): (key: YamlScalar) => void
+} = dual(
+  4,
+  (
+    key: YamlScalar,
+    seen: MutableHashSet.MutableHashSet<string>,
+    out: Array<YamlLintDiagnostic>,
+    ctx: LintContext
+  ): void => {
+    const id = keyIdentity(key, ctx.text)
+    if (MutableHashSet.has(seen, id)) {
+      const pos = positionAt(ctx.lines, key.offset)
+      out.push(
+        YamlLintDiagnostic.make({
+          rule: "key-duplicates",
+          severity: "error",
+          message: `Duplicate key: ${String(key.value)}`,
+          offset: key.offset,
+          length: key.length,
+          line: pos.line,
+          character: pos.character
+        })
+      )
+    }
+    MutableHashSet.add(seen, id)
   }
-  MutableHashSet.add(seen, id)
-}
+)
 
-const walkMap = (node: YamlMap, text: string, out: Array<YamlLintDiagnostic>, ctx: LintContext): void => {
+const walkMap: {
+  (node: YamlMap, text: string, out: Array<YamlLintDiagnostic>, ctx: LintContext): void
+  (text: string, out: Array<YamlLintDiagnostic>, ctx: LintContext): (node: YamlMap) => void
+} = dual(4, (node: YamlMap, text: string, out: Array<YamlLintDiagnostic>, ctx: LintContext): void => {
   const seen = MutableHashSet.empty<string>()
   for (const pair of node.items) {
     if (isScalar(pair.key)) checkKey(pair.key, seen, out, ctx)
     walk(pair.key, text, out, ctx)
     walk(pair.value, text, out, ctx)
   }
-}
+})
 
 const walk: {
   (node: YamlNode | null, text: string, out: Array<YamlLintDiagnostic>, ctx: LintContext): void

@@ -238,7 +238,10 @@ export function applyMultiDocCanonical(
   })(...args)
 }
 
-function splitMultiDocOutput(output: string, docs: ReadonlyArray<RawYamlDocument>): string[] | null {
+const splitMultiDocOutput: {
+  (output: string, docs: ReadonlyArray<RawYamlDocument>): string[] | null
+  (docs: ReadonlyArray<RawYamlDocument>): (output: string) => string[] | null
+} = dual(2, (output: string, docs: ReadonlyArray<RawYamlDocument>): string[] | null => {
   const segments: string[] = []
   let pos = 0
   const documentStart = /---/g
@@ -257,7 +260,7 @@ function splitMultiDocOutput(output: string, docs: ReadonlyArray<RawYamlDocument
     pos = next.index
   }
   return segments
-}
+})
 
 function splitDocStartFromTaggedScalar(segment: string): string {
   const verbatimMatch = O.getOrNull(Str.match(/^(---) (!<[^>]+>) (.*)$/m)(segment))
@@ -286,18 +289,24 @@ function hadDocStartOnOwnLine(source: string): boolean {
   return false
 }
 
-function hasExplicitIndentInMapValue(seq: YamlSeq, source: string): boolean {
-  return A.some(
+const hasExplicitIndentInMapValue: {
+  (seq: YamlSeq, source: string): boolean
+  (source: string): (seq: YamlSeq) => boolean
+} = dual(2, (seq: YamlSeq, source: string): boolean =>
+  A.some(
     seq.items,
     (item) => isYamlMap(item) && A.some(item.items, (pair) => isExplicitIndentBlockScalar(pair.value, source))
   )
-}
+)
 
-function isExplicitIndentBlockScalar(value: unknown, source: string): boolean {
+const isExplicitIndentBlockScalar: {
+  (value: unknown, source: string): boolean
+  (source: string): (value: unknown) => boolean
+} = dual(2, (value: unknown, source: string): boolean => {
   if (!isYamlScalar(value) || !isBlockScalarStyle(value.style)) return false
   const region = Str.slice(value.offset, value.offset + Math.min(value.length, 6))(source)
   return /^[|>][1-9]/.test(region)
-}
+})
 
 function sourceHasFlowAtRoot(source: string): boolean {
   const lines = Str.split("\n")(source)
@@ -330,7 +339,10 @@ interface FlowColonScan {
   text: string
 }
 
-function stepFlowColonScan(scan: FlowColonScan, ch: string): boolean {
+const stepFlowColonScan: {
+  (scan: FlowColonScan, ch: string): boolean
+  (ch: string): (scan: FlowColonScan) => boolean
+} = dual(2, (scan: FlowColonScan, ch: string): boolean => {
   if (scan.inString) {
     stepQuotedFlowChar(scan, ch)
     appendFlowText(scan, ch)
@@ -348,9 +360,12 @@ function stepFlowColonScan(scan: FlowColonScan, ch: string): boolean {
   }
   appendFlowText(scan, ch)
   return (ch === "}" || ch === "]") && closeFlowCollection(scan)
-}
+})
 
-function stepQuotedFlowChar(scan: FlowColonScan, ch: string): void {
+const stepQuotedFlowChar: {
+  (scan: FlowColonScan, ch: string): void
+  (ch: string): (scan: FlowColonScan) => void
+} = dual(2, (scan: FlowColonScan, ch: string): void => {
   if (scan.escapeNext) {
     scan.escapeNext = false
   } else if (ch === "\\" && scan.stringCh === '"') {
@@ -358,11 +373,14 @@ function stepQuotedFlowChar(scan: FlowColonScan, ch: string): void {
   } else if (ch === scan.stringCh) {
     scan.inString = false
   }
-}
+})
 
-function appendFlowText(scan: FlowColonScan, ch: string): void {
+const appendFlowText: {
+  (scan: FlowColonScan, ch: string): void
+  (ch: string): (scan: FlowColonScan) => void
+} = dual(2, (scan: FlowColonScan, ch: string): void => {
   if (scan.inFlow) scan.text += ch
-}
+})
 
 function closeFlowCollection(scan: FlowColonScan): boolean {
   scan.depth--

@@ -71,7 +71,10 @@ const validateParseValidityEntry = (entry: YamlLintRuleSetting): string | undefi
   return P.isObjectOrArray(entry) ? `Rule "parse-validity" accepts no options` : undefined
 }
 
-const validateBuiltinOptions = (id: string, entry: YamlLintRuleSetting): string | undefined => {
+const validateBuiltinOptions: {
+  (id: string, entry: YamlLintRuleSetting): string | undefined
+  (entry: YamlLintRuleSetting): (id: string) => string | undefined
+} = dual(2, (id: string, entry: YamlLintRuleSetting): string | undefined => {
   if (!P.isObjectOrArray(entry)) return undefined
   const optionsSchema = HashMap.get(builtinOptionsSchemas, id)
   if (O.isNone(optionsSchema)) return undefined
@@ -79,7 +82,7 @@ const validateBuiltinOptions = (id: string, entry: YamlLintRuleSetting): string 
     onExcessProperty: "error"
   })(entry)
   return Result.isFailure(decoded) ? `Invalid options for rule "${id}": ${String(decoded.failure)}` : undefined
-}
+})
 
 const validateRulesMap = (rules: { readonly [id: string]: YamlLintRuleSetting }): string | undefined => {
   for (const [id, entry] of R.toEntries(rules)) {
@@ -209,11 +212,14 @@ const buildLines = (text: string): ReadonlyArray<LintLine> => {
   return lines
 }
 
-const lineContentEnd = (text: string, offset: number): number => {
+const lineContentEnd: {
+  (text: string, offset: number): number
+  (offset: number): (text: string) => number
+} = dual(2, (text: string, offset: number): number => {
   let end = offset
   while (end < text.length && text[end] !== "\r" && text[end] !== "\n") end++
   return end
-}
+})
 
 const lineTerminatorWidth = (text: string, end: number): number =>
   text[end] === "\r" && text[end + 1] === "\n" ? 2 : 1
@@ -718,28 +724,56 @@ const overlayConfig: {
   }
 )
 
-const mergeRuleEntry = (
-  entry: YamlLintRuleSetting | undefined,
-  dims: MutableHashMap.MutableHashMap<string, string | number | boolean>
-): Record<string, unknown> => {
-  const merged: Record<string, unknown> = R.fromEntries(P.isObjectOrArray(entry) ? R.toEntries(entry) : [])
-  if (entry === "warning") R.assignProperty(merged, "severity", "warning")
-  for (const [dimension, value] of dims) R.assignProperty(merged, dimension, value)
-  return merged
-}
+const mergeRuleEntry: {
+  (
+    entry: YamlLintRuleSetting | undefined,
+    dims: MutableHashMap.MutableHashMap<string, string | number | boolean>
+  ): Record<string, unknown>
+  (
+    dims: MutableHashMap.MutableHashMap<string, string | number | boolean>
+  ): (entry: YamlLintRuleSetting | undefined) => Record<string, unknown>
+} = dual(
+  2,
+  (
+    entry: YamlLintRuleSetting | undefined,
+    dims: MutableHashMap.MutableHashMap<string, string | number | boolean>
+  ): Record<string, unknown> => {
+    const merged: Record<string, unknown> = R.fromEntries(P.isObjectOrArray(entry) ? R.toEntries(entry) : [])
+    if (entry === "warning") R.assignProperty(merged, "severity", "warning")
+    for (const [dimension, value] of dims) R.assignProperty(merged, dimension, value)
+    return merged
+  }
+)
 
-const setPick = (
-  picks: MutableHashMap.MutableHashMap<string, MutableHashMap.MutableHashMap<string, string | number | boolean>>,
-  ruleId: string,
-  dimension: string,
-  value: string | number | boolean
-): void => {
-  const dimPicks =
-    picks.pipe(MutableHashMap.get(ruleId), O.getOrUndefined) ??
-    MutableHashMap.empty<string, string | number | boolean>()
-  MutableHashMap.set(dimPicks, dimension, value)
-  MutableHashMap.set(picks, ruleId, dimPicks)
-}
+const setPick: {
+  (
+    picks: MutableHashMap.MutableHashMap<string, MutableHashMap.MutableHashMap<string, string | number | boolean>>,
+    ruleId: string,
+    dimension: string,
+    value: string | number | boolean
+  ): void
+  (
+    ruleId: string,
+    dimension: string,
+    value: string | number | boolean
+  ): (
+    picks: MutableHashMap.MutableHashMap<string, MutableHashMap.MutableHashMap<string, string | number | boolean>>
+  ) => void
+} = dual(
+  4,
+  (
+    picks: MutableHashMap.MutableHashMap<string, MutableHashMap.MutableHashMap<string, string | number | boolean>>,
+    ruleId: string,
+    dimension: string,
+    value: string | number | boolean
+  ): void => {
+    const dimPicks =
+      picks.pipe(MutableHashMap.get(ruleId), O.getOrUndefined) ??
+      MutableHashMap.empty<string, string | number | boolean>()
+    MutableHashMap.set(dimPicks, dimension, value)
+    MutableHashMap.set(picks, ruleId, dimPicks)
+  }
+)
 
 const observeContext: {
   (ctx: LintContext, rules: ReadonlyArray<YamlRule>): StyleEvidence
@@ -843,7 +877,10 @@ const byPosition = Order.make<YamlLintDiagnostic>(
   (a, b) => Order.Number(a.offset, b.offset) || Order.Number(a.length, b.length) || Order.String(a.rule, b.rule)
 )
 
-const runRule = (ctx: LintContext, rule: YamlRule, config: YamlLintConfig, out: Array<YamlLintDiagnostic>): void => {
+const runRule: {
+  (ctx: LintContext, rule: YamlRule, config: YamlLintConfig, out: Array<YamlLintDiagnostic>): void
+  (rule: YamlRule, config: YamlLintConfig, out: Array<YamlLintDiagnostic>): (ctx: LintContext) => void
+} = dual(4, (ctx: LintContext, rule: YamlRule, config: YamlLintConfig, out: Array<YamlLintDiagnostic>): void => {
   const alwaysOn = rule.id === "parse-validity"
   const entry = alwaysOn ? "error" : O.getOrUndefined(R.get(config.rules, rule.id))
   if (entry === undefined || entry === "off") return
@@ -854,7 +891,7 @@ const runRule = (ctx: LintContext, rule: YamlRule, config: YamlLintConfig, out: 
       alwaysOn || diagnostic.severity === severity ? diagnostic : YamlLintDiagnostic.make({ ...diagnostic, severity })
     )
   }
-}
+})
 
 const runRules: {
   (ctx: LintContext, rules: ReadonlyArray<YamlRule>, config: YamlLintConfig): ReadonlyArray<YamlLintDiagnostic>

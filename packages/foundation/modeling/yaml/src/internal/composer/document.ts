@@ -65,7 +65,10 @@ const isBlankWhitespace = (c: CstNode): boolean => c.type === "whitespace" && St
 
 const isDirectiveChild = (c: CstNode): boolean => c.type === "directive"
 
-const pushUnexpectedToken = (state: ComposerState, node: CstNode, message: string): void => {
+const pushUnexpectedToken: {
+  (state: ComposerState, node: CstNode, message: string): void
+  (node: CstNode, message: string): (state: ComposerState) => void
+} = dual(3, (state: ComposerState, node: CstNode, message: string): void => {
   state.errors.push(
     RawDiagnostic.make({
       code: "UnexpectedToken",
@@ -74,7 +77,7 @@ const pushUnexpectedToken = (state: ComposerState, node: CstNode, message: strin
       length: node.length
     })
   )
-}
+})
 
 const isSameLineSeqDash = (state: ComposerState, meta: CstNode, c: CstNode): boolean =>
   c.type === "whitespace" && c.source === "-" && sameLine(state.text, meta.offset, c.offset)
@@ -100,11 +103,14 @@ const validateAnchorTagNotFollowedBySeqDashOnSameLine: {
   }
 })
 
-const reportSameLineAsDocEnd = (state: ComposerState, marker: CstNode, next: CstNode): void => {
+const reportSameLineAsDocEnd: {
+  (state: ComposerState, marker: CstNode, next: CstNode): void
+  (marker: CstNode, next: CstNode): (state: ComposerState) => void
+} = dual(3, (state: ComposerState, marker: CstNode, next: CstNode): void => {
   if (sameLine(state.text, marker.offset, next.offset)) {
     pushUnexpectedToken(state, next, "Content on same line as document-end marker")
   }
-}
+})
 
 const checkContentAfterDocEnd = (
   state: ComposerState,
@@ -121,18 +127,17 @@ const checkContentAfterDocEnd = (
   return false
 }
 
-const checkNextDocumentAfterDocEnd = (
-  state: ComposerState,
-  marker: CstNode,
-  nextDocChildren: readonly CstNode[]
-): void => {
+const checkNextDocumentAfterDocEnd: {
+  (state: ComposerState, marker: CstNode, nextDocChildren: readonly CstNode[]): void
+  (marker: CstNode, nextDocChildren: readonly CstNode[]): (state: ComposerState) => void
+} = dual(3, (state: ComposerState, marker: CstNode, nextDocChildren: readonly CstNode[]): void => {
   for (const next of nextDocChildren) {
     if (next.type === "newline") return
     if (isBlankWhitespace(next)) continue
     reportSameLineAsDocEnd(state, marker, next)
     return
   }
-}
+})
 
 const checkDocumentEndMarkerSameLine: {
   (state: ComposerState, nextDocChildren?: readonly CstNode[]): (children: readonly CstNode[]) => void
@@ -168,19 +173,25 @@ const isDocValueBoundary = (c: CstNode): boolean =>
 
 const isTrailingTrivia = (c: CstNode): boolean => c.type === "newline" || c.type === "comment" || isBlankWhitespace(c)
 
-const findTrailingCandidate = (children: readonly CstNode[], startIdx: number): number => {
+const findTrailingCandidate: {
+  (children: readonly CstNode[], startIdx: number): number
+  (startIdx: number): (children: readonly CstNode[]) => number
+} = dual(2, (children: readonly CstNode[], startIdx: number): number => {
   for (let j = startIdx; j < children.length; j++) {
     const next = A.getUnsafe(children, j)
     if (isTrailingTrivia(next)) continue
     return isDocValueBoundary(next) ? -1 : j
   }
   return -1
-}
+})
 
-const isSiblingMappingKey = (children: readonly CstNode[], j: number, next: CstNode): boolean => {
+const isSiblingMappingKey: {
+  (children: readonly CstNode[], j: number, next: CstNode): boolean
+  (j: number, next: CstNode): (children: readonly CstNode[]) => boolean
+} = dual(3, (children: readonly CstNode[], j: number, next: CstNode): boolean => {
   if (!A.contains(MAPPING_KEY_TYPES, next.type)) return false
   return hasValueSepAfter(children, j + 1) || findNextContentChild(children, j + 1)?.type === "block-map"
-}
+})
 
 const checkTrailingContentAfterDocValue: {
   (startIdx: number, state: ComposerState, allowMappingKey?: boolean): (children: readonly CstNode[]) => void
@@ -208,7 +219,10 @@ const appendCommentLine = (
 
 const unescapedNonPrintableC0 = /[\x00-\x08\x0b\x0c\x0e-\x1f]/
 
-const reportFirstControlCharacter = (cst: CstNode, state: ComposerState): void => {
+const reportFirstControlCharacter: {
+  (cst: CstNode, state: ComposerState): void
+  (state: ComposerState): (cst: CstNode) => void
+} = dual(2, (cst: CstNode, state: ComposerState): void => {
   const spanEnd = Math.min(cst.offset + cst.length, state.text.length)
   for (let ci = cst.offset; ci < spanEnd; ci++) {
     const ch = Str.slice(ci, ci + 1)(state.text)
@@ -225,7 +239,7 @@ const reportFirstControlCharacter = (cst: CstNode, state: ComposerState): void =
       return
     }
   }
-}
+})
 
 const makeDocumentWalk = (
   cst: CstNode,
@@ -276,27 +290,36 @@ const makeDocumentWalk = (
 }
 type DocumentWalk = ReturnType<typeof makeDocumentWalk>
 
-const validateMetaMerge = (walk: DocumentWalk, child: CstNode): void => {
+const validateMetaMerge: {
+  (walk: DocumentWalk, child: CstNode): void
+  (child: CstNode): (walk: DocumentWalk) => void
+} = dual(2, (walk: DocumentWalk, child: CstNode): void => {
   const { meta, outerMeta, state } = walk
   if (meta.anchor !== undefined) validatePendingProperty({ ...child, type: "anchor" }, outerMeta, state)
   if (meta.tag !== undefined) validatePendingProperty({ ...child, type: "tag", ...meta.tagSpan }, outerMeta, state)
-}
+})
 
-const copyPendingProperties = (meta: NodeMeta, target: NodeMeta): void => {
+const copyPendingProperties: {
+  (meta: NodeMeta, target: NodeMeta): void
+  (target: NodeMeta): (meta: NodeMeta) => void
+} = dual(2, (meta: NodeMeta, target: NodeMeta): void => {
   if (meta.tag !== undefined) target.tag = meta.tag
   if (meta.tagSpan !== undefined) target.tagSpan = meta.tagSpan
   if (meta.anchor !== undefined) target.anchor = meta.anchor
-}
+})
 
 // decision: properties-split-at-newline
-const commitMetaAcrossNewline = (walk: DocumentWalk, child: CstNode): void => {
+const commitMetaAcrossNewline: {
+  (walk: DocumentWalk, child: CstNode): void
+  (child: CstNode): (walk: DocumentWalk) => void
+} = dual(2, (walk: DocumentWalk, child: CstNode): void => {
   if (walk.sawNewlineSinceMeta && hasMeta(walk.meta)) {
     validateMetaMerge(walk, child)
     copyPendingProperties(walk.meta, walk.outerMeta)
     clearMeta(walk.meta)
   }
   walk.sawNewlineSinceMeta = false
-}
+})
 
 const consumeMeta = (walk: DocumentWalk): void => {
   clearMeta(walk.meta)
@@ -322,17 +345,33 @@ const splitKeyMeta = (
   return { mapMeta: undefined, keyMeta: hasMeta(meta) ? { ...meta } : undefined }
 }
 
-const splitFlowMeta = (
-  walk: DocumentWalk,
-  child: CstNode,
-  flowIsKey: boolean
-): { readonly flowMeta: NodeMeta | undefined; readonly mapMeta: NodeMeta | undefined } => {
-  if (flowIsKey && hasMeta(walk.outerMeta)) return { flowMeta: { ...walk.meta }, mapMeta: { ...walk.outerMeta } }
-  validateMetaMerge(walk, child)
-  return { flowMeta: metaIfPresent(combinedMeta(walk)), mapMeta: undefined }
-}
+const splitFlowMeta: {
+  (
+    walk: DocumentWalk,
+    child: CstNode,
+    flowIsKey: boolean
+  ): { readonly flowMeta: NodeMeta | undefined; readonly mapMeta: NodeMeta | undefined }
+  (
+    child: CstNode,
+    flowIsKey: boolean
+  ): (walk: DocumentWalk) => { readonly flowMeta: NodeMeta | undefined; readonly mapMeta: NodeMeta | undefined }
+} = dual(
+  3,
+  (
+    walk: DocumentWalk,
+    child: CstNode,
+    flowIsKey: boolean
+  ): { readonly flowMeta: NodeMeta | undefined; readonly mapMeta: NodeMeta | undefined } => {
+    if (flowIsKey && hasMeta(walk.outerMeta)) return { flowMeta: { ...walk.meta }, mapMeta: { ...walk.outerMeta } }
+    validateMetaMerge(walk, child)
+    return { flowMeta: metaIfPresent(combinedMeta(walk)), mapMeta: undefined }
+  }
+)
 
-const composeDirectiveChild = (walk: DocumentWalk, child: CstNode): void => {
+const composeDirectiveChild: {
+  (walk: DocumentWalk, child: CstNode): void
+  (child: CstNode): (walk: DocumentWalk) => void
+} = dual(2, (walk: DocumentWalk, child: CstNode): void => {
   const parsed = parseDirective(child.source)
   if (O.isSome(parsed)) {
     const directive = parsed.value
@@ -342,14 +381,17 @@ const composeDirectiveChild = (walk: DocumentWalk, child: CstNode): void => {
     }
   }
   walk.i++
-}
+})
 
 const composeNewlineChild = (walk: DocumentWalk): void => {
   if (hasMeta(walk.meta)) walk.sawNewlineSinceMeta = true
   walk.i++
 }
 
-const composeWhitespaceChild = (walk: DocumentWalk, child: CstNode): void => {
+const composeWhitespaceChild: {
+  (walk: DocumentWalk, child: CstNode): void
+  (child: CstNode): (walk: DocumentWalk) => void
+} = dual(2, (walk: DocumentWalk, child: CstNode): void => {
   const src = child.source
   if (src === "...") walk.sawDocEndMarker = true
   if (src === "---") walk.sawDocStartMarker = true
@@ -364,10 +406,13 @@ const composeWhitespaceChild = (walk: DocumentWalk, child: CstNode): void => {
     )
   }
   walk.i++
-}
+})
 
 // decision: document-comment-scopes
-const composeCommentChild = (walk: DocumentWalk, child: CstNode): void => {
+const composeCommentChild: {
+  (walk: DocumentWalk, child: CstNode): void
+  (child: CstNode): (walk: DocumentWalk) => void
+} = dual(2, (walk: DocumentWalk, child: CstNode): void => {
   const text = rawCommentText(child.source)
   const source = walk.state.text
   if (walk.contents !== null || walk.sawDocEndMarker) {
@@ -381,55 +426,76 @@ const composeCommentChild = (walk: DocumentWalk, child: CstNode): void => {
     walk.lastLeadingCommentOffset = child.offset
   }
   walk.i++
-}
+})
 
-const composeErrorChild = (walk: DocumentWalk, child: CstNode): void => {
+const composeErrorChild: {
+  (walk: DocumentWalk, child: CstNode): void
+  (child: CstNode): (walk: DocumentWalk) => void
+} = dual(2, (walk: DocumentWalk, child: CstNode): void => {
   reportUnexpectedContent(walk.state, child)
   walk.i++
-}
+})
 
-const composePropertyChild = (walk: DocumentWalk, child: CstNode): void => {
+const composePropertyChild: {
+  (walk: DocumentWalk, child: CstNode): void
+  (child: CstNode): (walk: DocumentWalk) => void
+} = dual(2, (walk: DocumentWalk, child: CstNode): void => {
   validateAnchorTagNotFollowedBySeqDashOnSameLine(child, walk.children, walk.i, walk.state)
   commitMetaAcrossNewline(walk, child)
   validatePendingProperty(child, walk.meta, walk.state)
   if (child.type === "anchor") walk.meta.anchor = getAnchorName(child, walk.state.text)
   else recordPendingTag(walk.meta, child, walk.state)
   walk.i++
-}
+})
 
-const reportMappingOnDocStartLine = (walk: DocumentWalk, child: CstNode): void => {
+const reportMappingOnDocStartLine: {
+  (walk: DocumentWalk, child: CstNode): void
+  (child: CstNode): (walk: DocumentWalk) => void
+} = dual(2, (walk: DocumentWalk, child: CstNode): void => {
   if (!walk.hasDocStartAnywhere) return
   const docStartChild = A.findFirst(walk.children, isDocStartMarker)
   if (O.isSome(docStartChild) && sameLine(walk.state.text, docStartChild.value.offset, child.offset)) {
     pushUnexpectedToken(walk.state, child, "Mapping cannot start on document-start (---) line")
   }
-}
+})
 
-const composeScalarKeyedBlockMap = (walk: DocumentWalk, child: CstNode, blockMap: CstNode): void => {
+const composeScalarKeyedBlockMap: {
+  (walk: DocumentWalk, child: CstNode, blockMap: CstNode): void
+  (child: CstNode, blockMap: CstNode): (walk: DocumentWalk) => void
+} = dual(3, (walk: DocumentWalk, child: CstNode, blockMap: CstNode): void => {
   reportMappingOnDocStartLine(walk, child)
   const { mapMeta, keyMeta } = splitKeyMeta(walk)
   const key = makeScalar(child, walk.state, keyMeta)
   consumeMeta(walk)
   walk.contents = composeBlockMap(blockMap, walk.state, key, mapMeta)
   walk.i = indexOfChild(walk.children, blockMap) + 1
-}
+})
 
-const composeScalarKeyedFlatMap = (walk: DocumentWalk, child: CstNode): void => {
+const composeScalarKeyedFlatMap: {
+  (walk: DocumentWalk, child: CstNode): void
+  (child: CstNode): (walk: DocumentWalk) => void
+} = dual(2, (walk: DocumentWalk, child: CstNode): void => {
   const { mapMeta, keyMeta } = splitKeyMeta(walk)
   const key = makeScalar(child, walk.state, keyMeta)
   consumeMeta(walk)
   walk.contents = composeFlatBlockMap(walk.children, walk.i + 1, walk.cst, walk.state, key, mapMeta)
   walk.done = true
-}
+})
 
-const isTrailingMapping = (children: readonly CstNode[], next: CstNode): boolean => {
+const isTrailingMapping: {
+  (children: readonly CstNode[], next: CstNode): boolean
+  (next: CstNode): (children: readonly CstNode[]) => boolean
+} = dual(2, (children: readonly CstNode[], next: CstNode): boolean => {
   if (next.type === "block-map") return true
   if (next.type !== "flow-scalar") return false
   const after = indexOfChild(children, next) + 1
   return hasValueSepAfter(children, after) || hasBlockMapAfterInList(children, after)
-}
+})
 
-const composeRootPlainScalar = (walk: DocumentWalk, child: CstNode): void => {
+const composeRootPlainScalar: {
+  (walk: DocumentWalk, child: CstNode): void
+  (child: CstNode): (walk: DocumentWalk) => void
+} = dual(2, (walk: DocumentWalk, child: CstNode): void => {
   const { children, state } = walk
   const { value, nextIdx, partsCount, endOffset } = collectMultilinePlainScalar(children, walk.i, undefined, state.text)
   const scalarLength = partsCount > 1 ? endOffset - child.offset : child.length
@@ -444,9 +510,12 @@ const composeRootPlainScalar = (walk: DocumentWalk, child: CstNode): void => {
     checkTrailingContentAfterDocValue(children, nextIdx, state, false)
   }
   walk.i = nextIdx
-}
+})
 
-const composeScalarChild = (walk: DocumentWalk, child: CstNode): void => {
+const composeScalarChild: {
+  (walk: DocumentWalk, child: CstNode): void
+  (child: CstNode): (walk: DocumentWalk) => void
+} = dual(2, (walk: DocumentWalk, child: CstNode): void => {
   const nextContent = findNextContentChild(walk.children, walk.i + 1)
   if (nextContent !== null && nextContent.type === "block-map") {
     composeScalarKeyedBlockMap(walk, child, nextContent)
@@ -464,23 +533,29 @@ const composeScalarChild = (walk: DocumentWalk, child: CstNode): void => {
   walk.contents = makeScalar(child, walk.state, metaIfPresent(combinedMeta(walk)))
   consumeMeta(walk)
   walk.i++
-}
+})
 
-const composeBlockMapChild = (walk: DocumentWalk, child: CstNode): void => {
+const composeBlockMapChild: {
+  (walk: DocumentWalk, child: CstNode): void
+  (child: CstNode): (walk: DocumentWalk) => void
+} = dual(2, (walk: DocumentWalk, child: CstNode): void => {
   validateMetaMerge(walk, child)
   walk.contents = composeBlockMap(child, walk.state, undefined, metaIfPresent(combinedMeta(walk)))
   consumeMeta(walk)
   walk.i++
-}
+})
 
-const composeBlockSeqChild = (walk: DocumentWalk, child: CstNode): void => {
+const composeBlockSeqChild: {
+  (walk: DocumentWalk, child: CstNode): void
+  (child: CstNode): (walk: DocumentWalk) => void
+} = dual(2, (walk: DocumentWalk, child: CstNode): void => {
   validateMetaMerge(walk, child)
   const isRootSeq = walk.contents === null
   walk.contents = composeBlockSeq(child, walk.state, metaIfPresent(combinedMeta(walk)))
   consumeMeta(walk)
   walk.i++
   if (isRootSeq) checkTrailingContentAfterDocValue(walk.children, walk.i, walk.state, false)
-}
+})
 
 const composeFlowCollectionChild =
   (compose: (cst: CstNode, state: ComposerState, meta: NodeMeta | undefined) => YamlNode) =>
@@ -518,11 +593,14 @@ const DOCUMENT_CHILD_COMPOSERS: {
   "flow-seq": composeFlowCollectionChild((cst, state, meta) => composeFlowSeq(cst, state, meta))
 }
 
-const composeAliasChild = (walk: DocumentWalk, child: CstNode): void => {
+const composeAliasChild: {
+  (walk: DocumentWalk, child: CstNode): void
+  (child: CstNode): (walk: DocumentWalk) => void
+} = dual(2, (walk: DocumentWalk, child: CstNode): void => {
   checkAnchorOnAlias(walk.meta, child, walk.state)
   walk.contents = makeAlias(child, walk.state)
   walk.i++
-}
+})
 
 const hasDocStartTab = (children: readonly CstNode[], text: string): boolean =>
   O.exists(A.findFirst(children, isDocStartMarker), (c) => text[c.offset + c.length] === "\t")
@@ -568,20 +646,32 @@ const placeLeadingHeader = (
   return { header: undefined, contents: attachHeaderToFirstEntry(contents, documentComment) }
 }
 
-const placeAfterMarkerComment = (
-  walk: DocumentWalk,
-  placed: { readonly header: string | undefined; readonly contents: YamlNode | null }
-): { readonly header: string | undefined; readonly contents: YamlNode | null } => {
-  const after = walk.afterMarkerComment
-  if (after === undefined) return placed
-  if (placed.contents !== null) {
-    return {
-      header: placed.header,
-      contents: withCommentFields(placed.contents, CommentFields.make({ commentBefore: after }))
+const placeAfterMarkerComment: {
+  (
+    walk: DocumentWalk,
+    placed: { readonly header: string | undefined; readonly contents: YamlNode | null }
+  ): { readonly header: string | undefined; readonly contents: YamlNode | null }
+  (placed: {
+    readonly header: string | undefined
+    readonly contents: YamlNode | null
+  }): (walk: DocumentWalk) => { readonly header: string | undefined; readonly contents: YamlNode | null }
+} = dual(
+  2,
+  (
+    walk: DocumentWalk,
+    placed: { readonly header: string | undefined; readonly contents: YamlNode | null }
+  ): { readonly header: string | undefined; readonly contents: YamlNode | null } => {
+    const after = walk.afterMarkerComment
+    if (after === undefined) return placed
+    if (placed.contents !== null) {
+      return {
+        header: placed.header,
+        contents: withCommentFields(placed.contents, CommentFields.make({ commentBefore: after }))
+      }
     }
+    return { header: placed.header === undefined ? after : `${placed.header}\n${after}`, contents: null }
   }
-  return { header: placed.header === undefined ? after : `${placed.header}\n${after}`, contents: null }
-}
+)
 
 const finishDocument = (walk: DocumentWalk): RawYamlDocument => {
   const { children, state } = walk
@@ -656,7 +746,10 @@ export const composeDocument: {
   }
 )
 
-const pushInvalidDirective = (state: ComposerState, node: CstNode, message: string): void => {
+const pushInvalidDirective: {
+  (state: ComposerState, node: CstNode, message: string): void
+  (node: CstNode, message: string): (state: ComposerState) => void
+} = dual(3, (state: ComposerState, node: CstNode, message: string): void => {
   state.errors.push(
     RawDiagnostic.make({
       code: "InvalidDirective",
@@ -665,20 +758,22 @@ const pushInvalidDirective = (state: ComposerState, node: CstNode, message: stri
       length: node.length
     })
   )
-}
+})
 
-const reportDuplicateYamlDirective = (
-  directives: readonly RawDirective[],
-  children: readonly CstNode[],
-  state: ComposerState
-): void => {
+const reportDuplicateYamlDirective: {
+  (directives: readonly RawDirective[], children: readonly CstNode[], state: ComposerState): void
+  (children: readonly CstNode[], state: ComposerState): (directives: readonly RawDirective[]) => void
+} = dual(3, (directives: readonly RawDirective[], children: readonly CstNode[], state: ComposerState): void => {
   if (A.filter(directives, (d) => d.name === "YAML").length <= 1) return
   const yamlChildren = A.filter(children, (c) => isDirectiveChild(c) && Str.startsWith("%YAML")(Str.trim(c.source)))
   const second = yamlChildren[1]
   if (second !== undefined) pushInvalidDirective(state, second, "Duplicate %YAML directive")
-}
+})
 
-const directiveParameterError = (directiveName: string, params: readonly string[]): string | undefined => {
+const directiveParameterError: {
+  (directiveName: string, params: readonly string[]): string | undefined
+  (params: readonly string[]): (directiveName: string) => string | undefined
+} = dual(2, (directiveName: string, params: readonly string[]): string | undefined => {
   if (directiveName === "%TAG")
     return params.length === 2 ? undefined : "%TAG directive requires exactly two parameters"
   if (params.length === 0) return "%YAML directive requires a version parameter"
@@ -686,14 +781,17 @@ const directiveParameterError = (directiveName: string, params: readonly string[
   return /^\d+\.\d+$/.test(A.getUnsafe(params, 0))
     ? undefined
     : "%YAML version must contain decimal major and minor numbers"
-}
+})
 
 const directiveCommentIndex = (directiveName: string, src: string): number =>
   directiveName === "%TAG"
     ? O.getOrElse(constant(-1))(Str.search(/[ \t]#/)(src)) + 1
     : O.getOrElse(constant(-1))(Str.indexOf("#")(src))
 
-const validateDirectiveSyntax = (child: CstNode, state: ComposerState): void => {
+const validateDirectiveSyntax: {
+  (child: CstNode, state: ComposerState): void
+  (state: ComposerState): (child: CstNode) => void
+} = dual(2, (child: CstNode, state: ComposerState): void => {
   const src = Str.trim(child.source)
   const directiveName = /^\S*/.exec(src)?.[0]
   if (directiveName !== "%YAML" && directiveName !== "%TAG") return
@@ -706,14 +804,17 @@ const validateDirectiveSyntax = (child: CstNode, state: ComposerState): void => 
   const params = Str.split(/\s+/)(Str.slice(1)(withoutComment)).slice(1)
   const message = directiveParameterError(directiveName, params)
   if (message !== undefined) pushInvalidDirective(state, child, message)
-}
+})
 
-const reportDirectiveWithoutDocStart = (children: readonly CstNode[], state: ComposerState): void => {
+const reportDirectiveWithoutDocStart: {
+  (children: readonly CstNode[], state: ComposerState): void
+  (state: ComposerState): (children: readonly CstNode[]) => void
+} = dual(2, (children: readonly CstNode[], state: ComposerState): void => {
   const firstDirective = A.findFirst(children, isDirectiveChild)
   if (O.isSome(firstDirective) && !A.some(children, isDocStartMarker)) {
     pushInvalidDirective(state, firstDirective.value, "Directive must be followed by a document-start marker (---)")
   }
-}
+})
 
 const DIRECTIVE_CONTENT_TYPES: ReadonlyArray<CstNodeType> = [
   "flow-scalar",
@@ -727,21 +828,27 @@ const DIRECTIVE_CONTENT_TYPES: ReadonlyArray<CstNodeType> = [
   "tag"
 ]
 
-const reportDirectiveInContent = (child: CstNode, state: ComposerState): void => {
+const reportDirectiveInContent: {
+  (child: CstNode, state: ComposerState): void
+  (state: ComposerState): (child: CstNode) => void
+} = dual(2, (child: CstNode, state: ComposerState): void => {
   const message = "Directive after content requires a document-end marker (...) first"
   if (isDirectiveChild(child)) pushInvalidDirective(state, child, message)
   if (child.children === undefined) return
   const nested = findNestedDirective(child)
   if (nested !== null) pushInvalidDirective(state, nested, message)
-}
+})
 
-const reportDirectivesAfterContent = (children: readonly CstNode[], state: ComposerState): void => {
+const reportDirectivesAfterContent: {
+  (children: readonly CstNode[], state: ComposerState): void
+  (state: ComposerState): (children: readonly CstNode[]) => void
+} = dual(2, (children: readonly CstNode[], state: ComposerState): void => {
   let hasContent = false
   for (const child of children) {
     if (A.contains(DIRECTIVE_CONTENT_TYPES, child.type)) hasContent = true
     if (hasContent) reportDirectiveInContent(child, state)
   }
-}
+})
 
 const validateDirectives: {
   (cst: CstNode, state: ComposerState, hasSubsequentDocuments?: boolean): (directives: RawDirective[]) => void
@@ -855,7 +962,10 @@ const decorateSourceMultiline: {
   return decorateSeqSourceMultiline(node, text)
 })
 
-const decorateScalarSourceMultiline = (node: YamlScalar, text: string): YamlNode => {
+const decorateScalarSourceMultiline: {
+  (node: YamlScalar, text: string): YamlNode
+  (text: string): (node: YamlScalar) => YamlNode
+} = dual(2, (node: YamlScalar, text: string): YamlNode => {
   if (!isSourceMultiline(text, node.offset, node.length)) return node
   return YamlScalar.make({
     value: node.value,
@@ -875,9 +985,12 @@ const decorateScalarSourceMultiline = (node: YamlScalar, text: string): YamlNode
     offset: node.offset,
     length: node.length
   })
-}
+})
 
-const decorateMapSourceMultiline = (node: YamlMap, text: string): YamlNode => {
+const decorateMapSourceMultiline: {
+  (node: YamlMap, text: string): YamlNode
+  (text: string): (node: YamlMap) => YamlNode
+} = dual(2, (node: YamlMap, text: string): YamlNode => {
   const newItems = A.map(node.items, (pair) =>
     YamlPair.make({
       key: decorateSourceMultiline(pair.key, text),
@@ -894,9 +1007,12 @@ const decorateMapSourceMultiline = (node: YamlMap, text: string): YamlNode => {
     offset: node.offset,
     length: node.length
   })
-}
+})
 
-const decorateSeqSourceMultiline = (node: YamlSeq, text: string): YamlNode => {
+const decorateSeqSourceMultiline: {
+  (node: YamlSeq, text: string): YamlNode
+  (text: string): (node: YamlSeq) => YamlNode
+} = dual(2, (node: YamlSeq, text: string): YamlNode => {
   const newItems = A.map(node.items, decorateSourceMultiline(text))
   const multiline = isSourceMultiline(text, node.offset, node.length)
   return YamlSeq.make({
@@ -908,7 +1024,7 @@ const decorateSeqSourceMultiline = (node: YamlSeq, text: string): YamlNode => {
     offset: node.offset,
     length: node.length
   })
-}
+})
 
 const decorateDocumentSourceMultiline: {
   (doc: RawYamlDocument, text: string): RawYamlDocument

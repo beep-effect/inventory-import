@@ -70,7 +70,10 @@ const endOfStreamPosition = (
   }
 }
 
-const missingEndMarker = (ctx: LintContext, tail: YamlToken | undefined): ReadonlyArray<YamlLintDiagnostic> => {
+const missingEndMarker: {
+  (ctx: LintContext, tail: YamlToken | undefined): ReadonlyArray<YamlLintDiagnostic>
+  (tail: YamlToken | undefined): (ctx: LintContext) => ReadonlyArray<YamlLintDiagnostic>
+} = dual(2, (ctx: LintContext, tail: YamlToken | undefined): ReadonlyArray<YamlLintDiagnostic> => {
   if (tail?.kind === "document-end" || Str.trim(ctx.text) === "") return []
   const markerLineAfterTheNewlineEofNewlineOwns = Str.endsWith("\n")(ctx.text) ? "...\n" : "\n...\n"
   return [
@@ -86,20 +89,26 @@ const missingEndMarker = (ctx: LintContext, tail: YamlToken | undefined): Readon
       })
     })
   ]
-}
+})
 
 const isDocumentMarker = (token: YamlToken): boolean => token.kind === "document-start" || token.kind === "document-end"
 
-const finalDocumentStart = (ctx: LintContext, tail: YamlToken): number => {
+const finalDocumentStart: {
+  (ctx: LintContext, tail: YamlToken): number
+  (tail: YamlToken): (ctx: LintContext) => number
+} = dual(2, (ctx: LintContext, tail: YamlToken): number => {
   const boundary = O.getOrUndefined(
     A.findLast(ctx.tokens, (token) => token.offset < tail.offset && isDocumentMarker(token))
   )
   if (boundary === undefined) return 0
   const endMarkerClosesPriorDocument = boundary.kind === "document-end"
   return boundary.offset + (endMarkerClosesPriorDocument ? boundary.length : 0)
-}
+})
 
-const isRemovableEndMarker = (ctx: LintContext, tail: YamlToken): boolean => {
+const isRemovableEndMarker: {
+  (ctx: LintContext, tail: YamlToken): boolean
+  (tail: YamlToken): (ctx: LintContext) => boolean
+} = dual(2, (ctx: LintContext, tail: YamlToken): boolean => {
   const lineText = ctx.lines[tail.line]?.text ?? ""
   const finalDocument = composeFirstDocument(
     Str.slice(finalDocumentStart(ctx, tail))(ctx.text),
@@ -107,9 +116,12 @@ const isRemovableEndMarker = (ctx: LintContext, tail: YamlToken): boolean => {
   )
   const preservesDocument = finalDocument.contents !== null || finalDocument.hasDocumentStart === true
   return preservesDocument && Str.trim(lineText) === "..."
-}
+})
 
-const forbiddenEndMarker = (ctx: LintContext, tail: YamlToken): YamlLintDiagnostic => {
+const forbiddenEndMarker: {
+  (ctx: LintContext, tail: YamlToken): YamlLintDiagnostic
+  (tail: YamlToken): (ctx: LintContext) => YamlLintDiagnostic
+} = dual(2, (ctx: LintContext, tail: YamlToken): YamlLintDiagnostic => {
   const markerLineCanGoWhole = isRemovableEndMarker(ctx, tail)
   const crlfOrLfTerminatorLength = Str.startsWith("\r\n", tail.offset + tail.length)(ctx.text) ? 2 : 1
   return YamlLintDiagnostic.make({
@@ -124,7 +136,7 @@ const forbiddenEndMarker = (ctx: LintContext, tail: YamlToken): YamlLintDiagnost
       ? { fix: YamlEdit.make({ offset: tail.offset, length: tail.length + crlfOrLfTerminatorLength, content: "" }) }
       : {})
   })
-}
+})
 
 /**
  * Checks the `...` marker at the tail of the stream.

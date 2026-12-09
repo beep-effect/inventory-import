@@ -254,11 +254,10 @@ const percentEncodedSuffixOf = (src: string): string => {
 const isAlwaysDeclaredTag = (src: string): boolean =>
   Str.startsWith("!<")(src) || Str.startsWith("!!")(src) || src === "!"
 
-const reportUndeclaredHandle = (
-  node: CstNode,
-  state: ComposerState,
-  localHandles: MutableHashSet.MutableHashSet<string>
-): void => {
+const reportUndeclaredHandle: {
+  (node: CstNode, state: ComposerState, localHandles: MutableHashSet.MutableHashSet<string>): void
+  (state: ComposerState, localHandles: MutableHashSet.MutableHashSet<string>): (node: CstNode) => void
+} = dual(3, (node: CstNode, state: ComposerState, localHandles: MutableHashSet.MutableHashSet<string>): void => {
   if (isAlwaysDeclaredTag(node.source)) return
   const handle = O.getOrNull(Str.match(namedHandlePattern)(node.source))?.[1]
   if (handle === undefined || handle === "" || MutableHashSet.has(localHandles, handle)) return
@@ -270,7 +269,7 @@ const reportUndeclaredHandle = (
       length: node.length
     })
   )
-}
+})
 
 const isOutsideValidationScope = (
   node: CstNode,
@@ -278,17 +277,32 @@ const isOutsideValidationScope = (
   mode: "all" | "handles" | "percent" | "properties"
 ): boolean => (mode === "percent" || mode === "properties") && !MutableHashSet.has(state.tagOffsets, node.offset)
 
-const validateTagNode = (
-  node: CstNode,
-  state: ComposerState,
-  mode: "all" | "handles" | "percent" | "properties",
-  localHandles: MutableHashSet.MutableHashSet<string>
-): void => {
-  if (isOutsideValidationScope(node, state, mode)) return
-  const src = node.source
-  if (mode !== "handles" && !Str.startsWith("!<")(src)) decodeTagSuffix(percentEncodedSuffixOf(src), src, state, node)
-  if (mode !== "percent") reportUndeclaredHandle(node, state, localHandles)
-}
+const validateTagNode: {
+  (
+    node: CstNode,
+    state: ComposerState,
+    mode: "all" | "handles" | "percent" | "properties",
+    localHandles: MutableHashSet.MutableHashSet<string>
+  ): void
+  (
+    state: ComposerState,
+    mode: "all" | "handles" | "percent" | "properties",
+    localHandles: MutableHashSet.MutableHashSet<string>
+  ): (node: CstNode) => void
+} = dual(
+  4,
+  (
+    node: CstNode,
+    state: ComposerState,
+    mode: "all" | "handles" | "percent" | "properties",
+    localHandles: MutableHashSet.MutableHashSet<string>
+  ): void => {
+    if (isOutsideValidationScope(node, state, mode)) return
+    const src = node.source
+    if (mode !== "handles" && !Str.startsWith("!<")(src)) decodeTagSuffix(percentEncodedSuffixOf(src), src, state, node)
+    if (mode !== "percent") reportUndeclaredHandle(node, state, localHandles)
+  }
+)
 
 /**
  * Validates that each `!handle!suffix` tag reference in this document is

@@ -342,15 +342,21 @@ const HEX_ESCAPES: {
 const makeDoubleQuotedCursor = (inner: string) => ({ inner, result: "", untrimmableEnd: 0, i: 0 })
 type DoubleQuotedCursor = ReturnType<typeof makeDoubleQuotedCursor>
 
-const skipBlanks = (text: string, i: number): number => {
+const skipBlanks: {
+  (text: string, i: number): number
+  (i: number): (text: string) => number
+} = dual(2, (text: string, i: number): number => {
   let j = i
   while (text[j] === " " || text[j] === "\t") j++
   return j
-}
+})
 
 const isBreakAt = (text: string, i: number): boolean => text[i] === "\n" || text[i] === "\r"
 
-const escapeText = (cur: DoubleQuotedCursor, esc: string | undefined): string => {
+const escapeText: {
+  (cur: DoubleQuotedCursor, esc: string | undefined): string
+  (esc: string | undefined): (cur: DoubleQuotedCursor) => string
+} = dual(2, (cur: DoubleQuotedCursor, esc: string | undefined): string => {
   if (esc === undefined) return "\\"
   const simple = SIMPLE_ESCAPES[esc]
   if (simple !== undefined) return simple
@@ -360,7 +366,7 @@ const escapeText = (cur: DoubleQuotedCursor, esc: string | undefined): string =>
   const digits = Str.slice(cur.i + 1, cur.i + 1 + width)(cur.inner)
   cur.i += width
   return decode(Number.parseInt(digits, 16))
-}
+})
 
 const decodeEscape = (cur: DoubleQuotedCursor): void => {
   cur.i++
@@ -375,7 +381,10 @@ const decodeEscape = (cur: DoubleQuotedCursor): void => {
   cur.i++
 }
 
-const foldBareNewline = (cur: DoubleQuotedCursor, ch: string): void => {
+const foldBareNewline: {
+  (cur: DoubleQuotedCursor, ch: string): void
+  (ch: string): (cur: DoubleQuotedCursor) => void
+} = dual(2, (cur: DoubleQuotedCursor, ch: string): void => {
   cur.result = Str.slice(0, cur.untrimmableEnd)(cur.result)
   cur.i = skipBlanks(cur.inner, cur.i + (ch === "\r" ? 2 : 1))
   if (!isBreakAt(cur.inner, cur.i)) cur.result += " "
@@ -384,13 +393,16 @@ const foldBareNewline = (cur: DoubleQuotedCursor, ch: string): void => {
     cur.i = skipBlanks(cur.inner, skipLineBreak(cur.inner, cur.i))
   }
   cur.untrimmableEnd = cur.result.length
-}
+})
 
-const appendLiteral = (cur: DoubleQuotedCursor, ch: string | undefined): void => {
+const appendLiteral: {
+  (cur: DoubleQuotedCursor, ch: string | undefined): void
+  (ch: string | undefined): (cur: DoubleQuotedCursor) => void
+} = dual(2, (cur: DoubleQuotedCursor, ch: string | undefined): void => {
   cur.result += ch
   if (ch !== " " && ch !== "\t") cur.untrimmableEnd = cur.result.length
   cur.i++
-}
+})
 
 function decodeDoubleQuoted(raw: string): string {
   const cur = makeDoubleQuotedCursor(Str.slice(1, -1)(raw))
@@ -431,13 +443,16 @@ export function foldFlowLines(text: string): string {
   return result
 }
 
-const foldContinuationLine = (result: string, line: string, isClosingDelimiterLine: boolean): string => {
+const foldContinuationLine: {
+  (result: string, line: string, isClosingDelimiterLine: boolean): string
+  (line: string, isClosingDelimiterLine: boolean): (result: string) => string
+} = dual(3, (result: string, line: string, isClosingDelimiterLine: boolean): string => {
   const trimmed = isClosingDelimiterLine ? Str.trimStart(line) : Str.trim(line)
   const endsInEmptyLineBreak = result[result.length - 1] === "\n"
   if (trimmed !== "") return (result.length > 0 && !endsInEmptyLineBreak ? `${result} ` : result) + trimmed
   if (!isClosingDelimiterLine) return `${result}\n`
   return endsInEmptyLineBreak ? result : `${result} `
-}
+})
 
 /**
  * Collects a multi-line plain scalar key from consecutive CST children.
@@ -484,7 +499,10 @@ const isBlankTrivia = (c: CstNode): boolean =>
 
 const isSegmentBoundary = (c: CstNode): boolean => c.type === "whitespace" && (c.source === ":" || c.source === ",")
 
-const collectKeyContinuation = (children: readonly CstNode[], startIdx: number, parts: string[]): number => {
+const collectKeyContinuation: {
+  (children: readonly CstNode[], startIdx: number, parts: string[]): number
+  (startIdx: number, parts: string[]): (children: readonly CstNode[]) => number
+} = dual(3, (children: readonly CstNode[], startIdx: number, parts: string[]): number => {
   let idx = startIdx
   for (; idx < children.length; idx++) {
     const child = children[idx]
@@ -493,7 +511,7 @@ const collectKeyContinuation = (children: readonly CstNode[], startIdx: number, 
     else if (!isBlankTrivia(child)) break
   }
   return idx
-}
+})
 
 const extractLineContent: {
   (text: string, offset: number): { lineText: string; lineEndOffset: number }
@@ -605,15 +623,26 @@ export const collectMultilinePlainScalar: {
   }
 )
 
-const singleScalarFragment = (
-  first: CstNode | undefined,
-  startIdx: number
-): { value: string; nextIdx: number; partsCount: number; endOffset: number } => {
-  if (first === undefined) return { value: "", nextIdx: startIdx + 1, partsCount: 1, endOffset: 0 }
-  const endOffset = first.offset + first.length
-  const value = first.type === "flow-scalar" ? getScalarValue(first) : Str.trim(first.source)
-  return { value, nextIdx: startIdx + 1, partsCount: 1, endOffset }
-}
+const singleScalarFragment: {
+  (
+    first: CstNode | undefined,
+    startIdx: number
+  ): { value: string; nextIdx: number; partsCount: number; endOffset: number }
+  (
+    startIdx: number
+  ): (first: CstNode | undefined) => { value: string; nextIdx: number; partsCount: number; endOffset: number }
+} = dual(
+  2,
+  (
+    first: CstNode | undefined,
+    startIdx: number
+  ): { value: string; nextIdx: number; partsCount: number; endOffset: number } => {
+    if (first === undefined) return { value: "", nextIdx: startIdx + 1, partsCount: 1, endOffset: 0 }
+    const endOffset = first.offset + first.length
+    const value = first.type === "flow-scalar" ? getScalarValue(first) : Str.trim(first.source)
+    return { value, nextIdx: startIdx + 1, partsCount: 1, endOffset }
+  }
+)
 
 const makePlainScalarCursor = (
   children: readonly CstNode[],
@@ -635,7 +664,10 @@ type PlainScalarCursor = ReturnType<typeof makePlainScalarCursor>
 
 const plainRunTerminators: ReadonlyArray<string> = [":", "?", "-", ","]
 
-const stepPlainContinuation = (cur: PlainScalarCursor, child: CstNode): boolean => {
+const stepPlainContinuation: {
+  (cur: PlainScalarCursor, child: CstNode): boolean
+  (child: CstNode): (cur: PlainScalarCursor) => boolean
+} = dual(2, (cur: PlainScalarCursor, child: CstNode): boolean => {
   if (child.type === "newline") {
     cur.emptyLines++
     cur.sawNewline = true
@@ -649,16 +681,19 @@ const stepPlainContinuation = (cur: PlainScalarCursor, child: CstNode): boolean 
   }
   if (child.type === "comment") return false
   return isPlainFlowScalar(child) ? mergePlainScalar(cur, child) : absorbMistokenizedLine(cur, child)
-}
+})
 
-const pushPlainScalarPart = (cur: PlainScalarCursor, part: string, endOffset: number): void => {
+const pushPlainScalarPart: {
+  (cur: PlainScalarCursor, part: string, endOffset: number): void
+  (part: string, endOffset: number): (cur: PlainScalarCursor) => void
+} = dual(3, (cur: PlainScalarCursor, part: string, endOffset: number): void => {
   const emptyLinesBetween = cur.emptyLines - 1
   for (let e = 0; e < emptyLinesBetween; e++) cur.parts.push("")
   cur.parts.push(part)
   cur.endOffset = endOffset
   cur.emptyLines = 0
   cur.sawNewline = false
-}
+})
 
 const isBelowContinuationColumn = (cur: PlainScalarCursor, child: CstNode): boolean =>
   cur.minContinuationColumn !== undefined &&
@@ -666,7 +701,10 @@ const isBelowContinuationColumn = (cur: PlainScalarCursor, child: CstNode): bool
   cur.sourceText !== "" &&
   lineCol(cur.sourceText, child.offset).column < cur.minContinuationColumn
 
-const mergePlainScalar = (cur: PlainScalarCursor, child: CstNode): boolean => {
+const mergePlainScalar: {
+  (cur: PlainScalarCursor, child: CstNode): boolean
+  (child: CstNode): (cur: PlainScalarCursor) => boolean
+} = dual(2, (cur: PlainScalarCursor, child: CstNode): boolean => {
   if (hasValueSepAfterInList(cur.children, cur.idx + 1) || hasBlockMapAfterInList(cur.children, cur.idx + 1)) {
     return false
   }
@@ -674,27 +712,36 @@ const mergePlainScalar = (cur: PlainScalarCursor, child: CstNode): boolean => {
   pushPlainScalarPart(cur, plainSourceText(child.source), child.offset + child.length)
   cur.idx++
   return true
-}
+})
 
 const continuationSourceText = (cur: PlainScalarCursor, child: CstNode): string | undefined =>
   cur.sawNewline && child.type !== "flow-scalar" && child.type !== "block-scalar" && cur.sourceText !== ""
     ? cur.sourceText
     : undefined
 
-const isContinuationColumn = (cur: PlainScalarCursor, child: CstNode, childCol: number): boolean => {
+const isContinuationColumn: {
+  (cur: PlainScalarCursor, child: CstNode, childCol: number): boolean
+  (child: CstNode, childCol: number): (cur: PlainScalarCursor) => boolean
+} = dual(3, (cur: PlainScalarCursor, child: CstNode, childCol: number): boolean => {
   if (child.type === "directive") return true
   if (cur.minContinuationColumn !== undefined && childCol < cur.minContinuationColumn) return false
   return childCol > 0
-}
+})
 
-const trimTrailingBlanks = (text: string, end: number): number => {
+const trimTrailingBlanks: {
+  (text: string, end: number): number
+  (end: number): (text: string) => number
+} = dual(2, (text: string, end: number): number => {
   let contentEnd = end
   while (contentEnd > 0 && (text[contentEnd - 1] === " " || text[contentEnd - 1] === "\t")) contentEnd--
   return contentEnd
-}
+})
 
 // decision: plain-continuation-lines
-const absorbMistokenizedLine = (cur: PlainScalarCursor, child: CstNode): boolean => {
+const absorbMistokenizedLine: {
+  (cur: PlainScalarCursor, child: CstNode): boolean
+  (child: CstNode): (cur: PlainScalarCursor) => boolean
+} = dual(2, (cur: PlainScalarCursor, child: CstNode): boolean => {
   const sourceText = continuationSourceText(cur, child)
   if (sourceText === undefined) return false
   if (!isContinuationColumn(cur, child, lineCol(sourceText, child.offset).column)) return false
@@ -703,7 +750,7 @@ const absorbMistokenizedLine = (cur: PlainScalarCursor, child: CstNode): boolean
   pushPlainScalarPart(cur, lineText, trimTrailingBlanks(sourceText, lineEndOffset))
   cur.idx = skipChildrenOnLine(cur.children, cur.idx, lineEndOffset)
   return true
-}
+})
 
 const scanPastTrivia = (
   children: readonly CstNode[],
@@ -924,11 +971,14 @@ export const hasValueSepThroughPlainScalars: {
   return false
 })
 
-const valueSepThroughPlainVerdict = (c: CstNode, sawNewline: boolean): boolean | undefined => {
+const valueSepThroughPlainVerdict: {
+  (c: CstNode, sawNewline: boolean): boolean | undefined
+  (sawNewline: boolean): (c: CstNode) => boolean | undefined
+} = dual(2, (c: CstNode, sawNewline: boolean): boolean | undefined => {
   if (c.type === "newline" || c.type === "comment") return undefined
   if (c.type === "whitespace") return whitespaceSepVerdict(c.source)
   return sawNewline && isPlainFlowScalar(c) ? undefined : false
-}
+})
 
 const whitespaceSepVerdict = (source: string): boolean | undefined => {
   if (source === ":") return true
@@ -1137,7 +1187,10 @@ const findParentIndent: {
   return 0
 })
 
-const parentIndentStep = (text: string, cur: { scanBack: number; lineStart: number }): number | undefined => {
+const parentIndentStep: {
+  (text: string, cur: { scanBack: number; lineStart: number }): number | undefined
+  (cur: { scanBack: number; lineStart: number }): (text: string) => number | undefined
+} = dual(2, (text: string, cur: { scanBack: number; lineStart: number }): number | undefined => {
   if (cur.scanBack < cur.lineStart && !enterLineBackward(text, cur)) return undefined
   const ch = text[cur.scanBack]
   if (ch === " " || ch === "\t" || ch === "\n" || ch === "\r") {
@@ -1153,30 +1206,42 @@ const parentIndentStep = (text: string, cur: { scanBack: number; lineStart: numb
   const indent = indicatorParentIndent(text, cur.scanBack, tokenStart)
   cur.scanBack--
   return indent
-}
+})
 
-const enterLineBackward = (text: string, cur: { scanBack: number; lineStart: number }): boolean => {
+const enterLineBackward: {
+  (text: string, cur: { scanBack: number; lineStart: number }): boolean
+  (cur: { scanBack: number; lineStart: number }): (text: string) => boolean
+} = dual(2, (text: string, cur: { scanBack: number; lineStart: number }): boolean => {
   cur.lineStart = lineStartOf(text, cur.scanBack)
   const hash = findLineCommentStart(text, cur.lineStart, cur.scanBack)
   if (hash >= 0) cur.scanBack = hash - 1
   return cur.scanBack >= cur.lineStart
-}
+})
 
-const tokenStartOf = (text: string, pos: number): number => {
+const tokenStartOf: {
+  (text: string, pos: number): number
+  (pos: number): (text: string) => number
+} = dual(2, (text: string, pos: number): number => {
   let tokenStart = pos
   while (tokenStart > 0 && !/[ \t\r\n]/.test(text[tokenStart - 1] ?? "")) tokenStart--
   return tokenStart
-}
+})
 
-const indicatorParentIndent = (text: string, pos: number, tokenStart: number): number | undefined => {
+const indicatorParentIndent: {
+  (text: string, pos: number, tokenStart: number): number | undefined
+  (pos: number, tokenStart: number): (text: string) => number | undefined
+} = dual(3, (text: string, pos: number, tokenStart: number): number | undefined => {
   const after = text[pos + 1]
   if (after !== undefined && !/[ \t\r\n]/.test(after)) return undefined
   const ch = text[pos]
   if (ch === ":") return findKeyIndent(text, pos)
   return ch === "-" && pos === tokenStart ? findColOnLine(text, pos) : undefined
-}
+})
 
-const findLineCommentStart = (text: string, lineStart: number, end: number): number => {
+const findLineCommentStart: {
+  (text: string, lineStart: number, end: number): number
+  (lineStart: number, end: number): (text: string) => number
+} = dual(3, (text: string, lineStart: number, end: number): number => {
   const scan: { quote: string | undefined; tokenStart: boolean } = { quote: undefined, tokenStart: true }
   for (let i = lineStart; i <= end; i++) {
     const c = text[i]
@@ -1186,7 +1251,7 @@ const findLineCommentStart = (text: string, lineStart: number, end: number): num
     scan.tokenStart = isTokenBoundaryChar(c)
   }
   return -1
-}
+})
 
 const isCommentStartAt = (text: string, lineStart: number, i: number): boolean =>
   text[i] === "#" && (i === lineStart || /[ \t]/.test(text[i - 1] ?? ""))
@@ -1196,42 +1261,57 @@ const isQuoteChar = (c: string | undefined): c is string => c === "'" || c === '
 const isTokenBoundaryChar = (c: string | undefined): boolean =>
   c === " " || c === "\t" || c === "[" || c === "{" || c === ","
 
-const advanceInQuote = (text: string, i: number, scan: { quote: string | undefined }): number => {
+const advanceInQuote: {
+  (text: string, i: number, scan: { quote: string | undefined }): number
+  (i: number, scan: { quote: string | undefined }): (text: string) => number
+} = dual(3, (text: string, i: number, scan: { quote: string | undefined }): number => {
   const c = text[i]
   if (scan.quote === '"' && c === "\\") return i + 1
   if (c !== scan.quote) return i
   if (scan.quote === "'" && text[i + 1] === "'") return i + 1
   scan.quote = undefined
   return i
-}
+})
 
-const lineStartOf = (text: string, pos: number): number => {
+const lineStartOf: {
+  (text: string, pos: number): number
+  (pos: number): (text: string) => number
+} = dual(2, (text: string, pos: number): number => {
   let lineStart = pos
   while (lineStart > 0 && text[lineStart - 1] !== "\n" && text[lineStart - 1] !== "\r") lineStart--
   return lineStart
-}
+})
 
 const findColOnLine: {
   (text: string, pos: number): number
   (pos: number): (text: string) => number
 } = dual(2, (text: string, pos: number): number => pos - lineStartOf(text, pos))
 
-const lineEndFrom = (raw: string, i: number): number => {
+const lineEndFrom: {
+  (raw: string, i: number): number
+  (i: number): (raw: string) => number
+} = dual(2, (raw: string, i: number): number => {
   let j = i
   while (j < raw.length && raw[j] !== "\n" && raw[j] !== "\r") j++
   return j
-}
+})
 
-const skipLineBreak = (raw: string, i: number): number => {
+const skipLineBreak: {
+  (raw: string, i: number): number
+  (i: number): (raw: string) => number
+} = dual(2, (raw: string, i: number): number => {
   if (i >= raw.length) return i
   return raw[i] === "\r" && raw[i + 1] === "\n" ? i + 2 : i + 1
-}
+})
 
-const countLeadingSpaces = (raw: string, i: number): number => {
+const countLeadingSpaces: {
+  (raw: string, i: number): number
+  (i: number): (raw: string) => number
+} = dual(2, (raw: string, i: number): number => {
   let j = i
   while (j < raw.length && raw[j] === " ") j++
   return j - i
-}
+})
 
 const isLineEnd = (raw: string, i: number): boolean => i >= raw.length || raw[i] === "\n" || raw[i] === "\r"
 
@@ -1244,7 +1324,10 @@ const makeBlockHeader = (
 })
 type BlockHeader = ReturnType<typeof makeBlockHeader>
 
-const readHeaderIndicator = (raw: string, header: BlockHeader): boolean => {
+const readHeaderIndicator: {
+  (raw: string, header: BlockHeader): boolean
+  (header: BlockHeader): (raw: string) => boolean
+} = dual(2, (raw: string, header: BlockHeader): boolean => {
   const ch = raw[header.i]
   if (ch === "-" || ch === "+") {
     header.chomp = ch === "-" ? "strip" : "keep"
@@ -1255,28 +1338,44 @@ const readHeaderIndicator = (raw: string, header: BlockHeader): boolean => {
   }
   header.i++
   return true
-}
+})
 
-const parseBlockHeader = (raw: string, indicatorAt: number): BlockHeader => {
+const parseBlockHeader: {
+  (raw: string, indicatorAt: number): BlockHeader
+  (indicatorAt: number): (raw: string) => BlockHeader
+} = dual(2, (raw: string, indicatorAt: number): BlockHeader => {
   const header = makeBlockHeader(indicatorAt + 1)
   let count = 0
   while (count < 2 && readHeaderIndicator(raw, header)) count++
   header.i = skipLineBreak(raw, lineEndFrom(raw, header.i))
   return header
-}
+})
 
-const resolveContentIndent = (
-  raw: string,
-  header: BlockHeader,
-  fullText: string | undefined,
-  nodeOffset: number | undefined
-): number | undefined => {
-  if (header.explicitIndent === 0) return detectContentIndent(raw, header.i)
-  if (fullText === undefined || nodeOffset === undefined) return header.explicitIndent
-  return findParentIndent(fullText, nodeOffset) + header.explicitIndent
-}
+const resolveContentIndent: {
+  (raw: string, header: BlockHeader, fullText: string | undefined, nodeOffset: number | undefined): number | undefined
+  (
+    header: BlockHeader,
+    fullText: string | undefined,
+    nodeOffset: number | undefined
+  ): (raw: string) => number | undefined
+} = dual(
+  4,
+  (
+    raw: string,
+    header: BlockHeader,
+    fullText: string | undefined,
+    nodeOffset: number | undefined
+  ): number | undefined => {
+    if (header.explicitIndent === 0) return detectContentIndent(raw, header.i)
+    if (fullText === undefined || nodeOffset === undefined) return header.explicitIndent
+    return findParentIndent(fullText, nodeOffset) + header.explicitIndent
+  }
+)
 
-const detectContentIndent = (raw: string, start: number): number | undefined => {
+const detectContentIndent: {
+  (raw: string, start: number): number | undefined
+  (start: number): (raw: string) => number | undefined
+} = dual(2, (raw: string, start: number): number | undefined => {
   let scanAhead = start
   while (scanAhead < raw.length) {
     const spaces = countLeadingSpaces(raw, scanAhead)
@@ -1285,9 +1384,12 @@ const detectContentIndent = (raw: string, start: number): number | undefined => 
     scanAhead = skipLineBreak(raw, scanAhead)
   }
   return undefined
-}
+})
 
-const countKeptEmptyLines = (raw: string, start: number): number => {
+const countKeptEmptyLines: {
+  (raw: string, start: number): number
+  (start: number): (raw: string) => number
+} = dual(2, (raw: string, start: number): number => {
   let count = 0
   let j = start
   while (j < raw.length) {
@@ -1297,25 +1399,34 @@ const countKeptEmptyLines = (raw: string, start: number): number => {
     j = skipKeptBreak(raw, j)
   }
   return count
-}
+})
 
 const skipKeptBreak = (raw: string, j: number): number => (raw[j] !== "\n" && raw[j + 1] === "\n" ? j + 2 : j + 1)
 
 const makeBlockBody = (): { lines: string[]; trailing: number } => ({ lines: [], trailing: 0 })
 type BlockBody = ReturnType<typeof makeBlockBody>
 
-const pushBlockLine = (body: BlockBody, line: string): void => {
+const pushBlockLine: {
+  (body: BlockBody, line: string): void
+  (line: string): (body: BlockBody) => void
+} = dual(2, (body: BlockBody, line: string): void => {
   for (let k = 0; k < body.trailing; k++) body.lines.push("")
   body.trailing = 0
   body.lines.push(line)
-}
+})
 
-const pushBlankBlockLine = (body: BlockBody, extra: number): void => {
+const pushBlankBlockLine: {
+  (body: BlockBody, extra: number): void
+  (extra: number): (body: BlockBody) => void
+} = dual(2, (body: BlockBody, extra: number): void => {
   if (extra > 0) pushBlockLine(body, Str.repeat(extra)(" "))
   else body.trailing++
-}
+})
 
-const collectBlockBody = (raw: string, start: number, contentIndent: number): BlockBody => {
+const collectBlockBody: {
+  (raw: string, start: number, contentIndent: number): BlockBody
+  (start: number, contentIndent: number): (raw: string) => BlockBody
+} = dual(3, (raw: string, start: number, contentIndent: number): BlockBody => {
   const body = makeBlockBody()
   let i = start
   while (i < raw.length) {
@@ -1332,13 +1443,16 @@ const collectBlockBody = (raw: string, start: number, contentIndent: number): Bl
     i = skipLineBreak(raw, contentEnd)
   }
   return body
-}
+})
 
-const chompSuffix = (chomp: BlockHeader["chomp"], hasContent: boolean, trailing: number): string => {
+const chompSuffix: {
+  (chomp: BlockHeader["chomp"], hasContent: boolean, trailing: number): string
+  (hasContent: boolean, trailing: number): (chomp: BlockHeader["chomp"]) => string
+} = dual(3, (chomp: BlockHeader["chomp"], hasContent: boolean, trailing: number): string => {
   if (chomp === "strip") return ""
   const finalBreakOnlyAfterContent = hasContent ? "\n" : ""
   return chomp === "keep" ? finalBreakOnlyAfterContent + Str.repeat(trailing)("\n") : finalBreakOnlyAfterContent
-}
+})
 
 function decodeBlockScalar(raw: string, fullText?: string, nodeOffset?: number): string {
   const isFolded = Str.trimStart(raw)[0] === ">"
@@ -1374,23 +1488,38 @@ const validateBlockScalarLeadingEmpties: {
   }
 })
 
-const reportOverIndentedEmpty = (
-  cst: CstNode,
-  state: ComposerState,
-  emptyIndents: ReadonlyArray<{ indent: number; offsetInRaw: number }>,
-  contentIndent: number
-): void => {
-  const empty = O.getOrUndefined(A.findFirst(emptyIndents, (e) => e.indent > contentIndent))
-  if (empty === undefined) return
-  state.errors.push(
-    RawDiagnostic.make({
-      code: "InvalidIndentation",
-      message: "Block scalar leading empty line cannot be more indented than the first content line",
-      offset: cst.offset + empty.offsetInRaw,
-      length: empty.indent
-    })
-  )
-}
+const reportOverIndentedEmpty: {
+  (
+    cst: CstNode,
+    state: ComposerState,
+    emptyIndents: ReadonlyArray<{ indent: number; offsetInRaw: number }>,
+    contentIndent: number
+  ): void
+  (
+    state: ComposerState,
+    emptyIndents: ReadonlyArray<{ indent: number; offsetInRaw: number }>,
+    contentIndent: number
+  ): (cst: CstNode) => void
+} = dual(
+  4,
+  (
+    cst: CstNode,
+    state: ComposerState,
+    emptyIndents: ReadonlyArray<{ indent: number; offsetInRaw: number }>,
+    contentIndent: number
+  ): void => {
+    const empty = O.getOrUndefined(A.findFirst(emptyIndents, (e) => e.indent > contentIndent))
+    if (empty === undefined) return
+    state.errors.push(
+      RawDiagnostic.make({
+        code: "InvalidIndentation",
+        message: "Block scalar leading empty line cannot be more indented than the first content line",
+        offset: cst.offset + empty.offsetInRaw,
+        length: empty.indent
+      })
+    )
+  }
+)
 
 /**
  * Builds a plain scalar carrying `meta`'s tag and anchor, registering the

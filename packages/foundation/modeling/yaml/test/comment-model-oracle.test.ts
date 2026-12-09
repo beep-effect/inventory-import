@@ -1,5 +1,6 @@
 import { assert, describe, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 
 // decision: comment-oracle-literal-parity
@@ -34,7 +35,10 @@ const pairComments = (doc: YamlDocument, index = 0): { key: Comments; value: Com
   return { key: commentsOf(pair.key), value: commentsOf(pair.value) }
 }
 
-const collectCommentedScalars = (node: YamlNode | null, found: YamlScalar[]): void => {
+const collectCommentedScalars: {
+  (node: YamlNode | null, found: YamlScalar[]): void
+  (found: YamlScalar[]): (node: YamlNode | null) => void
+} = dual(2, (node: YamlNode | null, found: YamlScalar[]): void => {
   if (node === null) return
   if (S.is(YamlScalar)(node)) {
     if (node.comment !== undefined) found.push(node)
@@ -42,14 +46,17 @@ const collectCommentedScalars = (node: YamlNode | null, found: YamlScalar[]): vo
   }
   if (S.is(YamlSeq)(node)) for (const item of node.items) collectCommentedScalars(item, found)
   if (S.is(YamlMap)(node)) collectPairScalars(node, found)
-}
+})
 
-const collectPairScalars = (node: YamlMap, found: YamlScalar[]): void => {
+const collectPairScalars: {
+  (node: YamlMap, found: YamlScalar[]): void
+  (found: YamlScalar[]): (node: YamlMap) => void
+} = dual(2, (node: YamlMap, found: YamlScalar[]): void => {
   for (const pair of node.items) {
     collectCommentedScalars(pair.key, found)
     collectCommentedScalars(pair.value, found)
   }
-}
+})
 
 describe("node-level comment model — oracle contract (yaml@2.9.0)", () => {
   describe("the pair itself carries nothing", () => {

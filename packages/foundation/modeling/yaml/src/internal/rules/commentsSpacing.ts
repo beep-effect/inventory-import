@@ -101,11 +101,10 @@ const missingSpaceAfter = (token: YamlToken): YamlLintDiagnostic =>
     fix: YamlEdit.make({ offset: token.offset + 1, length: 0, content: " " })
   })
 
-const spacingBeforeFinding = (
-  ctx: LintContext,
-  token: YamlToken,
-  minBefore: number
-): YamlLintDiagnostic | undefined => {
+const spacingBeforeFinding: {
+  (ctx: LintContext, token: YamlToken, minBefore: number): YamlLintDiagnostic | undefined
+  (token: YamlToken, minBefore: number): (ctx: LintContext) => YamlLintDiagnostic | undefined
+} = dual(3, (ctx: LintContext, token: YamlToken, minBefore: number): YamlLintDiagnostic | undefined => {
   const { spaces, isTrailingComment } = spacingBeforeSharedByCheckAndInfer(ctx, token)
   if (!isTrailingComment || spaces >= minBefore) return undefined
   return YamlLintDiagnostic.make({
@@ -122,7 +121,7 @@ const spacingBeforeFinding = (
       content: Str.repeat(minBefore - spaces)(" ")
     })
   })
-}
+})
 
 const spaceAfterVote = (token: YamlToken): StyleVote =>
   StyleVote.make({
@@ -134,7 +133,10 @@ const spaceAfterVote = (token: YamlToken): StyleVote =>
     character: token.character
   })
 
-const spacingBeforeVote = (ctx: LintContext, token: YamlToken): StyleVote | undefined => {
+const spacingBeforeVote: {
+  (ctx: LintContext, token: YamlToken): StyleVote | undefined
+  (token: YamlToken): (ctx: LintContext) => StyleVote | undefined
+} = dual(2, (ctx: LintContext, token: YamlToken): StyleVote | undefined => {
   const { spaces, isTrailingComment } = spacingBeforeSharedByCheckAndInfer(ctx, token)
   if (!isTrailingComment) return undefined
   return StyleVote.make({
@@ -145,7 +147,7 @@ const spacingBeforeVote = (ctx: LintContext, token: YamlToken): StyleVote | unde
     line: token.line,
     character: token.character - spaces
   })
-}
+})
 
 /**
  * Enforces spacing after the `#`, and before a trailing comment's `#`.

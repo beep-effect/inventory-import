@@ -4,6 +4,7 @@
  * @packageDocumentation
  */
 
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
@@ -130,17 +131,23 @@ type RequoteCandidate = S.Struct.Type<typeof RequoteScalarInput.fields> & { read
 const isRequoteCandidate = (scalar: S.Struct.Type<typeof RequoteScalarInput.fields>): scalar is RequoteCandidate =>
   scalar.tag === undefined && scalar.anchor === undefined && P.isString(scalar.value)
 
-function requoteConservative(raw: string, style: ScalarStyle, value: string, quote: '"' | "'"): O.Option<string> {
+const requoteConservative: {
+  (raw: string, style: ScalarStyle, value: string, quote: '"' | "'"): O.Option<string>
+  (style: ScalarStyle, value: string, quote: '"' | "'"): (raw: string) => O.Option<string>
+} = dual(4, (raw: string, style: ScalarStyle, value: string, quote: '"' | "'"): O.Option<string> => {
   const inner = style === "plain" ? raw : Str.slice(1, -1)(raw)
   const rawInnerIsTheValueWithoutTargetQuote = inner === value && !Str.includes(quote)(inner)
   if (!rawInnerIsTheValueWithoutTargetQuote) return O.none()
   if (quote === '"' && Str.includes("\\")(inner)) return O.none()
   return O.some(`${quote}${inner}${quote}`)
-}
+})
 
-function requoteEscaping(style: ScalarStyle, value: string, quote: '"' | "'"): O.Option<string> {
+const requoteEscaping: {
+  (style: ScalarStyle, value: string, quote: '"' | "'"): O.Option<string>
+  (value: string, quote: '"' | "'"): (style: ScalarStyle) => O.Option<string>
+} = dual(3, (style: ScalarStyle, value: string, quote: '"' | "'"): O.Option<string> => {
   if (quote === '"') {
     return style === "single-quoted" ? O.some(renderDoubleQuoted(value)) : O.none()
   }
   return style === "double-quoted" && isSingleQuotable(value) ? O.some(renderSingleQuoted(value)) : O.none()
-}
+})
