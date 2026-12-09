@@ -48,6 +48,9 @@ Review read: the eighth review, commit `22e24915e` on the branch `app-mapping-to
 
 ## What did not run
 
+- **The push.** The pre-push hook runs the whole repository's check. After 24 minutes it refused the push on failures
+  outside the package (main is red), so the branch on the remote is still `03ec994c2`. The hook was not bypassed.
+
 - **The slow tests.** This machine has no runnable Chrome. The attack, sign-in, browser and driver-endpoint tests did
   not run after the merge or the fix. Nobody watched a browser or an inspector window.
 
