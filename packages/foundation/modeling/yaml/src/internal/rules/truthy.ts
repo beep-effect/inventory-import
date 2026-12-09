@@ -65,6 +65,19 @@ export class truthyOptions extends S.Opaque<truthyOptions, { readonly brand: uni
   )
 ) {}
 
+export declare namespace truthyOptions {
+  /**
+   * `truthyOptions` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly severity?: "error" | "warning"
+    readonly allowed?: ReadonlyArray<string>
+    readonly checkKeys?: boolean
+  }
+}
+
 const YAML_1_1_BOOLEAN_FAMILY_SPELLINGS = HashSet.fromIterable([
   "yes",
   "Yes",

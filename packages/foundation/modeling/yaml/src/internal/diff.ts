@@ -39,6 +39,19 @@ export class RawEdit extends S.Opaque<RawEdit, { readonly brand: unique symbol }
   )
 ) {}
 
+export declare namespace RawEdit {
+  /**
+   * `RawEdit` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly offset: number
+    readonly length: number
+    readonly content: string
+  }
+}
+
 /**
  * Compute edits by diffing two strings character by character.
  *

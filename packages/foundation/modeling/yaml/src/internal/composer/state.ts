@@ -87,6 +87,18 @@ export class LineColumn extends S.Opaque<LineColumn, { readonly brand: unique sy
   }).pipe($I.annotate("LineColumn", { description: "A zero-based source line and column." }))
 ) {}
 
+export declare namespace LineColumn {
+  /**
+   * `LineColumn` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly line: number
+    readonly column: number
+  }
+}
+
 /**
  * Finds the zero-based line and column of `offset` in the source text.
  *
@@ -253,6 +265,20 @@ export class NodeMeta extends S.Opaque<NodeMeta, { readonly brand: unique symbol
     )
   }).pipe($I.annotate("NodeMeta", { description: "Writable pending composer metadata with absent keys omitted." }))
 ) {}
+
+export declare namespace NodeMeta {
+  /**
+   * `NodeMeta` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    tag?: string
+    anchor?: string
+    comment?: string
+    tagSpan?: { readonly offset: number; readonly length: number }
+  }
+}
 
 /**
  * Checks whether an anchor, tag, or comment is waiting to be attached to a node.
@@ -548,6 +574,28 @@ export class ComposerState extends S.Opaque<ComposerState, { readonly brand: uni
     })
   )
 ) {}
+
+export declare namespace ComposerState {
+  /**
+   * `ComposerState` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly flow: FlowComposers
+    readonly errors: Array<RawDiagnostic.Encoded>
+    readonly warnings: Array<RawDiagnostic.Encoded>
+    readonly text: string
+    readonly anchors: MutableHashMap.MutableHashMap<string, YamlNode>
+    readonly escapedComments: Array<EscapedComment.Encoded>
+    readonly options: { readonly strict: boolean; readonly maxAliasCount: number; readonly uniqueKeys: boolean }
+    readonly tagOffsets: MutableHashSet.MutableHashSet<number>
+    aliasCount: number
+    depth: number
+    tagCstCache?: CstNodeRun
+    tagMap: MutableHashMap.MutableHashMap<string, string>
+  }
+}
 
 /**
  * Initializes per-document composer state with empty anchors, diagnostics, and comment queues.

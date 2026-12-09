@@ -365,6 +365,18 @@ export class SemanticKey extends S.Opaque<
   )
 ) {}
 
+export declare namespace SemanticKey {
+  /**
+   * `SemanticKey` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    kind: "key"
+    node?: YamlScalar.Encoded | YamlAlias.Encoded | YamlMap.Encoded | YamlSeq.Encoded
+  }
+}
+
 /**
  * A mapping value separator carrying the source offset of its colon.
  *
@@ -408,6 +420,19 @@ export class SemanticValueSep extends S.Opaque<
   )
 ) {}
 
+export declare namespace SemanticValueSep {
+  /**
+   * `SemanticValueSep` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    offset: number
+    kind: "value-sep"
+    closed?: boolean
+  }
+}
+
 /**
  * A composed content node awaiting pairing.
  *
@@ -434,6 +459,18 @@ export class SemanticNode extends S.Opaque<
     node: YamlNode.pipe(S.mutableKey, S.annotateKey({ description: "Composed YAML node." }))
   }).pipe($I.annotate("SemanticNode", { description: "A composed content node awaiting pairing." }))
 ) {}
+
+export declare namespace SemanticNode {
+  /**
+   * `SemanticNode` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    kind: "node"
+    node: YamlNode.Encoded
+  }
+}
 
 /**
  * A raw comment awaiting attribution, with its source offset.
@@ -465,6 +502,19 @@ export class SemanticComment extends S.Opaque<
     })
   )
 ) {}
+
+export declare namespace SemanticComment {
+  /**
+   * `SemanticComment` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    offset: number
+    comment: string
+    kind: "comment"
+  }
+}
 
 /**
  * The semantic comment item for a `comment` CST node: its raw post-indicator
@@ -522,6 +572,15 @@ export const SemanticItem = S.Union([SemanticKey, SemanticValueSep, SemanticNode
  * @category type-level
  */
 export type SemanticItem = typeof SemanticItem.Type
+
+export declare namespace SemanticItem {
+  /**
+   * `SemanticItem` as it is encoded.
+   *
+   * @category models
+   */
+  export type Encoded = SemanticKey.Encoded | SemanticValueSep.Encoded | SemanticNode.Encoded | SemanticComment.Encoded
+}
 
 const reportSpan: {
   (

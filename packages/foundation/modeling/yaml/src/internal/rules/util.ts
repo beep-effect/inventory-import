@@ -66,6 +66,15 @@ export const nonNegativeIntegerOption = S.Number.pipe(
  */
 export type nonNegativeIntegerOption = typeof nonNegativeIntegerOption.Type
 
+export declare namespace nonNegativeIntegerOption {
+  /**
+   * `nonNegativeIntegerOption` as it is encoded.
+   *
+   * @category models
+   */
+  export type Encoded = number
+}
+
 /**
  * Validates positive integer options that preserve separation after YAML indicators.
  *
@@ -111,6 +120,15 @@ export const positiveIntegerOption = S.Number.pipe(
  */
 export type positiveIntegerOption = typeof positiveIntegerOption.Type
 
+export declare namespace positiveIntegerOption {
+  /**
+   * `positiveIntegerOption` as it is encoded.
+   *
+   * @category models
+   */
+  export type Encoded = number
+}
+
 /**
  * Identifies where a scalar sits in its parent construct.
  *
@@ -137,6 +155,15 @@ export const ScalarRole = LiteralKit(["key", "value", "item", "root"]).pipe(
  * @category type-level
  */
 export type ScalarRole = typeof ScalarRole.Type
+
+export declare namespace ScalarRole {
+  /**
+   * `ScalarRole` as it is encoded.
+   *
+   * @category models
+   */
+  export type Encoded = "value" | "key" | "item" | "root"
+}
 
 /**
  * Walks every scalar node depth-first and supplies its structural role to the visitor.

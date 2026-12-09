@@ -52,6 +52,17 @@ export class eofNewlineOptions extends S.Opaque<eofNewlineOptions, { readonly br
   )
 ) {}
 
+export declare namespace eofNewlineOptions {
+  /**
+   * `eofNewlineOptions` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly severity?: "error" | "warning"
+  }
+}
+
 const isBlankText = (text: string): boolean => /^[ \t]*$/.test(text)
 
 const isBlockStyle = (scalar: YamlScalar): boolean =>

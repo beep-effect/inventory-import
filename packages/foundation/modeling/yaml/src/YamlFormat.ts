@@ -158,6 +158,29 @@ export class YamlFormattingOptions extends S.Opaque<YamlFormattingOptions, { rea
   )
 ) {}
 
+export declare namespace YamlFormattingOptions {
+  /**
+   * `YamlFormattingOptions` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly indent?: number
+    readonly lineWidth?: number
+    readonly defaultScalarStyle?: "plain" | "single-quoted" | "double-quoted" | "block-literal" | "block-folded"
+    readonly defaultCollectionStyle?: "block" | "flow"
+    readonly sortKeys?: boolean
+    readonly indentSequences?: boolean
+    readonly quoteStyle?: "single" | "double" | "auto"
+    readonly quoteCompat?: "yaml-1.1"
+    readonly finalNewline?: boolean
+    readonly forceDefaultStyles?: boolean
+    readonly preserveComments?: boolean
+    readonly range?: YamlRange.Encoded
+    readonly requoteScalars?: boolean
+  }
+}
+
 /** The format-only options, resolved: a field the caller leaves out takes its starting value. */
 class FormatSettings extends S.Opaque<FormatSettings, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -296,6 +319,23 @@ export class YamlModificationError extends S.TaggedError<YamlModificationError, 
       A.join("; ")
     )
     return `Modification failed at path [${pipe(this.path, A.map(String), A.join(", "))}]: ${summary}`
+  }
+}
+
+export declare namespace YamlModificationError {
+  /**
+   * `YamlModificationError` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly _tag: "YamlModificationError"
+    readonly path: ReadonlyArray<
+      | string
+      | number
+      | { readonly _tag: "NonFiniteIndex"; readonly kind: "NaN" | "PositiveInfinity" | "NegativeInfinity" }
+    >
+    readonly diagnostics: ReadonlyArray<YamlDiagnostic.Encoded>
   }
 }
 

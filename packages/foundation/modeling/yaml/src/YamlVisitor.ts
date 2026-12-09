@@ -60,7 +60,7 @@ const collectionContext = {
   ...eventProperties,
   style: CollectionStyle.pipe(S.annotateKey({ description: "Block or flow presentation of the collection." }))
 }
-const visitorEvent = S.TaggedUnion({
+const VisitorEvent = S.TaggedUnion({
   DocumentStart: {
     ...eventContext,
     directives: S.Array(
@@ -121,6 +121,7 @@ const visitorEvent = S.TaggedUnion({
     description: "Concrete YAML AST visitor events with shared path and nesting context."
   })
 )
+type VisitorEvent = typeof VisitorEvent.Type
 
 /**
  * The discriminated union of YAML AST visitor events. Every variant carries
@@ -130,7 +131,7 @@ const visitorEvent = S.TaggedUnion({
  * every diagnostic recorded while composing the document — fatal or not.
  * @category type-level
  */
-export type YamlVisitorEvent = typeof visitorEvent.Type
+export type YamlVisitorEvent = VisitorEvent
 
 /**
  * Constructors and matchers for the `YamlVisitorEvent` union (e.g.

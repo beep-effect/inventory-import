@@ -61,6 +61,19 @@ export class colonSpacingOptions extends S.Opaque<colonSpacingOptions, { readonl
   )
 ) {}
 
+export declare namespace colonSpacingOptions {
+  /**
+   * `colonSpacingOptions` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly severity?: "error" | "warning"
+    readonly maxSpacesBefore?: number
+    readonly maxSpacesAfter?: number
+  }
+}
+
 const readColonLimits = (options: unknown): { readonly maxBefore: number; readonly maxAfter: number } => {
   const opts = P.isObject(options) ? options : {}
   const separationSafeMaxAfter = Math.max(1, P.isNumber(opts.maxSpacesAfter) ? opts.maxSpacesAfter : 1)

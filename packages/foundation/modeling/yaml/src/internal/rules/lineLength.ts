@@ -54,6 +54,18 @@ export class lineLengthOptions extends S.Opaque<lineLengthOptions, { readonly br
   )
 ) {}
 
+export declare namespace lineLengthOptions {
+  /**
+   * `lineLengthOptions` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly severity?: "error" | "warning"
+    readonly max?: number
+  }
+}
+
 const DEFAULT_MAX = 120
 
 /**

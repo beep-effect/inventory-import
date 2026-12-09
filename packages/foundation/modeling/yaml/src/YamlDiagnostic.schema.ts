@@ -57,6 +57,25 @@ export const YamlLexErrorCode = LiteralKit(YAML_LEX_ERROR_CODES).pipe(
  */
 export type YamlLexErrorCode = typeof YamlLexErrorCode.Type
 
+export declare namespace YamlLexErrorCode {
+  /**
+   * `YamlLexErrorCode` as it is encoded.
+   *
+   * @category models
+   */
+  export type Encoded =
+    | "UnexpectedCharacter"
+    | "UnterminatedString"
+    | "InvalidEscapeSequence"
+    | "InvalidUnicode"
+    | "UnterminatedBlockScalar"
+    | "UnterminatedFlowCollection"
+    | "InvalidDirective"
+    | "InvalidTagHandle"
+    | "InvalidAnchorName"
+    | "UnexpectedByteOrderMark"
+}
+
 /**
  * **Example** (Validate a parser diagnostic code)
  *
@@ -78,6 +97,24 @@ export const YamlParseErrorCode = LiteralKit(YAML_PARSE_ERROR_CODES).pipe(
  */
 export type YamlParseErrorCode = typeof YamlParseErrorCode.Type
 
+export declare namespace YamlParseErrorCode {
+  /**
+   * `YamlParseErrorCode` as it is encoded.
+   *
+   * @category models
+   */
+  export type Encoded =
+    | "InvalidIndentation"
+    | "DuplicateKey"
+    | "UnexpectedToken"
+    | "MissingValue"
+    | "MissingKey"
+    | "TabIndentation"
+    | "InvalidBlockStructure"
+    | "MalformedFlowCollection"
+    | "NestingDepthExceeded"
+}
+
 /**
  * **Example** (Validate a composer diagnostic code)
  *
@@ -98,6 +135,22 @@ export const YamlComposerErrorCode = LiteralKit(YAML_COMPOSE_ERROR_CODES).pipe(
  * @category type-level
  */
 export type YamlComposerErrorCode = typeof YamlComposerErrorCode.Type
+
+export declare namespace YamlComposerErrorCode {
+  /**
+   * `YamlComposerErrorCode` as it is encoded.
+   *
+   * @category models
+   */
+  export type Encoded =
+    | "InvalidDirective"
+    | "UndefinedAlias"
+    | "DuplicateAnchor"
+    | "CircularAlias"
+    | "UnresolvedTag"
+    | "InvalidTagValue"
+    | "AliasCountExceeded"
+}
 
 /**
  * **Example** (Validate a stringifier diagnostic code)
@@ -124,6 +177,15 @@ export const YamlStringifyErrorCode = LiteralKit(YAML_STRINGIFY_ERROR_CODES).pip
  */
 export type YamlStringifyErrorCode = typeof YamlStringifyErrorCode.Type
 
+export declare namespace YamlStringifyErrorCode {
+  /**
+   * `YamlStringifyErrorCode` as it is encoded.
+   *
+   * @category models
+   */
+  export type Encoded = "CircularReference"
+}
+
 /**
  * **Example** (Validate a modify diagnostic code)
  *
@@ -149,6 +211,24 @@ export const YamlModifyErrorCode = LiteralKit(YAML_MODIFY_ERROR_CODES).pipe(
  * @category type-level
  */
 export type YamlModifyErrorCode = typeof YamlModifyErrorCode.Type
+
+export declare namespace YamlModifyErrorCode {
+  /**
+   * `YamlModifyErrorCode` as it is encoded.
+   *
+   * @category models
+   */
+  export type Encoded =
+    | "NestingDepthExceeded"
+    | "CircularReference"
+    | "EmptyDocument"
+    | "PathNotFound"
+    | "InvalidIndex"
+    | "NotNavigable"
+    | "MultiDocumentStream"
+    | "DirectiveCarryingDocument"
+    | "UnsupportedYamlVersion"
+}
 
 /**
  * **Example** (Validate a pipeline diagnostic code)
@@ -179,6 +259,48 @@ export const YamlErrorCode = S.Union([
  * @category type-level
  */
 export type YamlErrorCode = typeof YamlErrorCode.Type
+
+export declare namespace YamlErrorCode {
+  /**
+   * `YamlErrorCode` as it is encoded.
+   *
+   * @category models
+   */
+  export type Encoded =
+    | "UnexpectedCharacter"
+    | "UnterminatedString"
+    | "InvalidEscapeSequence"
+    | "InvalidUnicode"
+    | "UnterminatedBlockScalar"
+    | "UnterminatedFlowCollection"
+    | "InvalidDirective"
+    | "InvalidTagHandle"
+    | "InvalidAnchorName"
+    | "UnexpectedByteOrderMark"
+    | "InvalidIndentation"
+    | "DuplicateKey"
+    | "UnexpectedToken"
+    | "MissingValue"
+    | "MissingKey"
+    | "TabIndentation"
+    | "InvalidBlockStructure"
+    | "MalformedFlowCollection"
+    | "NestingDepthExceeded"
+    | "UndefinedAlias"
+    | "DuplicateAnchor"
+    | "CircularAlias"
+    | "UnresolvedTag"
+    | "InvalidTagValue"
+    | "AliasCountExceeded"
+    | "CircularReference"
+    | "EmptyDocument"
+    | "PathNotFound"
+    | "InvalidIndex"
+    | "NotNavigable"
+    | "MultiDocumentStream"
+    | "DirectiveCarryingDocument"
+    | "UnsupportedYamlVersion"
+}
 
 /**
  * **Details**
@@ -368,6 +490,22 @@ export class YamlDiagnostic extends S.Opaque<YamlDiagnostic, { readonly brand: u
       index: ReturnType<typeof YamlDiagnostic.positionIndex>
     ): ReadonlyArray<YamlDiagnostic> => A.map(records, YamlDiagnostic.fromRaw(text, index))
   )
+}
+
+export declare namespace YamlDiagnostic {
+  /**
+   * `YamlDiagnostic` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly code: YamlErrorCode.Encoded
+    readonly message: string
+    readonly offset: number
+    readonly length: number
+    readonly line: number
+    readonly character: number
+  }
 }
 
 const standaloneLineGrammar = { unicodeSeparators: true, crlfLookahead: "prefix" } as const

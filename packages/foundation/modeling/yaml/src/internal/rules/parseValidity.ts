@@ -40,6 +40,15 @@ export class parseValidityOptions extends S.Opaque<parseValidityOptions, { reado
   )
 ) {}
 
+export declare namespace parseValidityOptions {
+  /**
+   * `parseValidityOptions` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {}
+}
+
 /**
  * Bridges recovered parser diagnostics into the always-on parse-validity lint rule.
  *

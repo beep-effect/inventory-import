@@ -66,6 +66,18 @@ export class hyphenSpacingOptions extends S.Opaque<hyphenSpacingOptions, { reado
   )
 ) {}
 
+export declare namespace hyphenSpacingOptions {
+  /**
+   * `hyphenSpacingOptions` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly severity?: "error" | "warning"
+    readonly maxSpacesAfter?: number
+  }
+}
+
 const blockHeaderWithExplicitIndentIndicator = /^[|>](?:[1-9][+-]?|[+-][1-9])(?:[ \t\r\n]|$)/
 
 const isFlowStart = (kind: YamlToken["kind"]): boolean => kind === "flow-map-start" || kind === "flow-seq-start"

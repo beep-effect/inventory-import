@@ -52,6 +52,22 @@ export class RequoteScalarInput extends S.Opaque<RequoteScalarInput, { readonly 
   )
 ) {}
 
+export declare namespace RequoteScalarInput {
+  /**
+   * `RequoteScalarInput` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly length: number
+    readonly offset: number
+    readonly value: unknown
+    readonly style: ScalarStyle.Encoded
+    readonly tag?: string
+    readonly anchor?: string
+  }
+}
+
 /**
  * Selects the safety policy for changing a scalar's quote style.
  *
@@ -81,6 +97,15 @@ export const RequoteMode = LiteralKit(["conservative", "escaping"]).pipe(
  * @category type-level
  */
 export type RequoteMode = typeof RequoteMode.Type
+
+export declare namespace RequoteMode {
+  /**
+   * `RequoteMode` as it is encoded.
+   *
+   * @category models
+   */
+  export type Encoded = "conservative" | "escaping"
+}
 
 function isSingleQuotable(value: string): boolean {
   for (let i = 0; i < value.length; i++) {

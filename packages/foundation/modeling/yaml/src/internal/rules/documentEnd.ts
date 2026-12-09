@@ -54,6 +54,18 @@ export class documentEndOptions extends S.Opaque<documentEndOptions, { readonly 
   )
 ) {}
 
+export declare namespace documentEndOptions {
+  /**
+   * `documentEndOptions` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly severity?: "error" | "warning"
+    readonly present?: boolean
+  }
+}
+
 const TRIVIA = HashSet.fromIterable(["newline", "whitespace", "comment", "byte-order-mark"])
 
 const lastNonTriviaToken = (ctx: LintContext): O.Option<YamlToken> =>

@@ -69,6 +69,19 @@ export class indentationOptions extends S.Opaque<indentationOptions, { readonly 
   )
 ) {}
 
+export declare namespace indentationOptions {
+  /**
+   * `indentationOptions` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly indentSequences?: boolean | "consistent"
+    readonly severity?: "error" | "warning"
+    readonly spaces?: number | "consistent"
+  }
+}
+
 const ContentLine = S.Struct({
   line: LintLine.pipe(S.annotateKey({ description: "Positioned source line contributing block structure" })),
   prefixWidth: nonNegativeIntegerOption.pipe(

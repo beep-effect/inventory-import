@@ -54,6 +54,19 @@ export class CommentFields extends S.Opaque<CommentFields, { readonly brand: uni
   }).pipe($I.annotate("CommentFields", { description: "Optional node comment fields merged during composition." }))
 ) {}
 
+export declare namespace CommentFields {
+  /**
+   * `CommentFields` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    commentBefore?: string
+    comment?: string
+    spaceBefore?: boolean
+  }
+}
+
 /**
  * The leading comment fields for an item: its joined `commentBefore` (when
  * any) and `spaceBefore` (only when set).
@@ -107,6 +120,19 @@ export class PendingComment extends S.Opaque<PendingComment, { readonly brand: u
     })
   )
 ) {}
+
+export declare namespace PendingComment {
+  /**
+   * `PendingComment` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    offset: number
+    text: string
+    blankAbove: boolean
+  }
+}
 
 /**
  * Joins a run of pending comments: `\n` between lines, and an extra `\n` for
@@ -554,6 +580,18 @@ export class EscapedComment extends S.Opaque<EscapedComment, { readonly brand: u
     offset: S.Finite.pipe(S.annotateKey({ description: "Source offset of the disowned comment." }))
   }).pipe($I.annotate("EscapedComment", { description: "Comment disowned by a collection for its enclosing scope." }))
 ) {}
+
+export declare namespace EscapedComment {
+  /**
+   * `EscapedComment` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly text: string
+    readonly offset: number
+  }
+}
 
 /**
  * Rebuild `node` with the given comment fields merged in (existing fields are

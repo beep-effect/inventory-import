@@ -66,6 +66,15 @@ export const YamlLintRuleSetting = S.Union([
  */
 export type YamlLintRuleSetting = typeof YamlLintRuleSetting.Type
 
+export declare namespace YamlLintRuleSetting {
+  /**
+   * `YamlLintRuleSetting` as it is encoded.
+   *
+   * @category models
+   */
+  export type Encoded = "error" | "warning" | "off" | { readonly [x: string]: unknown }
+}
+
 const validateParseValidityEntry = (entry: YamlLintRuleSetting): string | undefined => {
   if (entry === "off" || entry === "warning") {
     return `Rule "parse-validity" is always-on and cannot be set to "${entry}"`
@@ -198,6 +207,17 @@ export class YamlLintConfig extends S.Opaque<YamlLintConfig, { readonly brand: u
   })
 }
 
+export declare namespace YamlLintConfig {
+  /**
+   * `YamlLintConfig` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly rules: { readonly [x: string]: "error" | "warning" | "off" | { readonly [x: string]: unknown } }
+  }
+}
+
 const buildLines = (text: string): ReadonlyArray<LintLine> => {
   if (Str.isEmpty(text)) return []
   const lines: Array<LintLine> = []
@@ -313,6 +333,24 @@ export class StyleVoteTally extends S.Opaque<StyleVoteTally, { readonly brand: u
   )
 ) {}
 
+export declare namespace StyleVoteTally {
+  /**
+   * `StyleVoteTally` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly rule: string
+    readonly dimension: string
+    readonly value: string | number | boolean
+    readonly count: number
+    readonly offset: number
+    readonly length: number
+    readonly line: number
+    readonly character: number
+  }
+}
+
 /**
  * **Example** (Record a measured lower bound)
  *
@@ -350,6 +388,19 @@ export class StyleFloorTally extends S.Opaque<StyleFloorTally, { readonly brand:
     })
   )
 ) {}
+
+export declare namespace StyleFloorTally {
+  /**
+   * `StyleFloorTally` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly rule: string
+    readonly dimension: string
+    readonly value: number
+  }
+}
 
 const typeDiscriminatingValueKey = (value: string | number | boolean): string =>
   `${P.isString(value) ? "string" : P.isNumber(value) ? "number" : "boolean"}:${value}`
@@ -581,6 +632,18 @@ export class StyleEvidence extends S.Opaque<StyleEvidence, { readonly brand: uni
   })
 }
 
+export declare namespace StyleEvidence {
+  /**
+   * `StyleEvidence` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly votes: ReadonlyArray<StyleVoteTally.Encoded>
+    readonly floors: ReadonlyArray<StyleFloorTally.Encoded>
+  }
+}
+
 /**
  * **Example** (Inspect a conflicting dimension)
  *
@@ -619,6 +682,19 @@ export class StyleConflict extends S.Opaque<StyleConflict, { readonly brand: uni
     })
   )
 ) {}
+
+export declare namespace StyleConflict {
+  /**
+   * `StyleConflict` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly rule: string
+    readonly dimension: string
+    readonly candidates: ReadonlyArray<StyleVoteTally.Encoded>
+  }
+}
 
 /**
  * **Details**
@@ -692,6 +768,18 @@ export class YamlStyleConflictError extends S.TaggedError<YamlStyleConflictError
       ),
       A.join("; ")
     )
+  }
+}
+
+export declare namespace YamlStyleConflictError {
+  /**
+   * `YamlStyleConflictError` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly _tag: "YamlStyleConflictError"
+    readonly conflicts: ReadonlyArray<StyleConflict.Encoded>
   }
 }
 
@@ -898,6 +986,18 @@ export class YamlLintInference extends S.Opaque<YamlLintInference, { readonly br
     })
   )
 ) {}
+
+export declare namespace YamlLintInference {
+  /**
+   * `YamlLintInference` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly config: YamlLintConfig.Encoded
+    readonly residual: ReadonlyArray<YamlLintDiagnostic.Encoded>
+  }
+}
 
 const resolveSeverity = (entry: Exclude<YamlLintRuleSetting, "off">): YamlLintSeverity => {
   if (entry === "error" || entry === "warning") return entry

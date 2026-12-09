@@ -57,6 +57,19 @@ export class commentsSpacingOptions extends S.Opaque<commentsSpacingOptions, { r
   )
 ) {}
 
+export declare namespace commentsSpacingOptions {
+  /**
+   * `commentsSpacingOptions` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly severity?: "error" | "warning"
+    readonly minSpacesBefore?: number
+    readonly requireSpaceAfter?: boolean
+  }
+}
+
 const spacingBeforeSharedByCheckAndInfer: {
   (ctx: LintContext, token: YamlToken): { readonly spaces: number; readonly isTrailingComment: boolean }
   (token: YamlToken): (ctx: LintContext) => { readonly spaces: number; readonly isTrailingComment: boolean }

@@ -56,56 +56,56 @@ const CstVisitorEvent = S.TaggedUnion({
  *
  * @category type-level
  */
-export type CstDocumentStartEvent = typeof CstVisitorEvent.cases.CstDocumentStartEvent.Type
+export type CstDocumentStartEvent = Extract<CstVisitorEvent, { readonly _tag: "CstDocumentStartEvent" }>
 
 /**
  * Emitted when the CST visitor exits a document node.
  *
  * @category type-level
  */
-export type CstDocumentEndEvent = typeof CstVisitorEvent.cases.CstDocumentEndEvent.Type
+export type CstDocumentEndEvent = Extract<CstVisitorEvent, { readonly _tag: "CstDocumentEndEvent" }>
 
 /**
  * Emitted when the CST visitor enters a block-map or flow-map node.
  *
  * @category type-level
  */
-export type CstMapStartEvent = typeof CstVisitorEvent.cases.CstMapStartEvent.Type
+export type CstMapStartEvent = Extract<CstVisitorEvent, { readonly _tag: "CstMapStartEvent" }>
 
 /**
  * Emitted when the CST visitor exits a block-map or flow-map node.
  *
  * @category type-level
  */
-export type CstMapEndEvent = typeof CstVisitorEvent.cases.CstMapEndEvent.Type
+export type CstMapEndEvent = Extract<CstVisitorEvent, { readonly _tag: "CstMapEndEvent" }>
 
 /**
  * Emitted when the CST visitor enters a block-seq or flow-seq node.
  *
  * @category type-level
  */
-export type CstSeqStartEvent = typeof CstVisitorEvent.cases.CstSeqStartEvent.Type
+export type CstSeqStartEvent = Extract<CstVisitorEvent, { readonly _tag: "CstSeqStartEvent" }>
 
 /**
  * Emitted when the CST visitor exits a block-seq or flow-seq node.
  *
  * @category type-level
  */
-export type CstSeqEndEvent = typeof CstVisitorEvent.cases.CstSeqEndEvent.Type
+export type CstSeqEndEvent = Extract<CstVisitorEvent, { readonly _tag: "CstSeqEndEvent" }>
 
 /**
  * Emitted when the CST visitor encounters a scalar that is a map key.
  *
  * @category type-level
  */
-export type CstKeyEvent = typeof CstVisitorEvent.cases.CstKeyEvent.Type
+export type CstKeyEvent = Extract<CstVisitorEvent, { readonly _tag: "CstKeyEvent" }>
 
 /**
  * Emitted when the CST visitor encounters a scalar that is a map value.
  *
  * @category type-level
  */
-export type CstValueEvent = typeof CstVisitorEvent.cases.CstValueEvent.Type
+export type CstValueEvent = Extract<CstVisitorEvent, { readonly _tag: "CstValueEvent" }>
 
 /**
  * Emitted when the CST visitor encounters a standalone scalar (not a map key
@@ -113,35 +113,35 @@ export type CstValueEvent = typeof CstVisitorEvent.cases.CstValueEvent.Type
  *
  * @category type-level
  */
-export type CstScalarEvent = typeof CstVisitorEvent.cases.CstScalarEvent.Type
+export type CstScalarEvent = Extract<CstVisitorEvent, { readonly _tag: "CstScalarEvent" }>
 
 /**
  * Emitted when the CST visitor encounters an alias reference node (including the leading `*`).
  *
  * @category type-level
  */
-export type CstAliasEvent = typeof CstVisitorEvent.cases.CstAliasEvent.Type
+export type CstAliasEvent = Extract<CstVisitorEvent, { readonly _tag: "CstAliasEvent" }>
 
 /**
  * Emitted when the CST visitor encounters a comment node (including the leading `#`).
  *
  * @category type-level
  */
-export type CstCommentEvent = typeof CstVisitorEvent.cases.CstCommentEvent.Type
+export type CstCommentEvent = Extract<CstVisitorEvent, { readonly _tag: "CstCommentEvent" }>
 
 /**
  * Emitted when the CST visitor encounters a directive node (e.g., `%YAML 1.2`).
  *
  * @category type-level
  */
-export type CstDirectiveEvent = typeof CstVisitorEvent.cases.CstDirectiveEvent.Type
+export type CstDirectiveEvent = Extract<CstVisitorEvent, { readonly _tag: "CstDirectiveEvent" }>
 
 /**
  * Emitted when the CST visitor encounters an error node in the CST.
  *
  * @category type-level
  */
-export type CstErrorEvent = typeof CstVisitorEvent.cases.CstErrorEvent.Type
+export type CstErrorEvent = Extract<CstVisitorEvent, { readonly _tag: "CstErrorEvent" }>
 
 /**
  * A discriminated union of all thirteen SAX-style YAML CST visitor events.

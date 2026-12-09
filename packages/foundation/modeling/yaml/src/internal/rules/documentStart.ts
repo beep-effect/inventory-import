@@ -51,6 +51,18 @@ export class documentStartOptions extends S.Opaque<documentStartOptions, { reado
   )
 ) {}
 
+export declare namespace documentStartOptions {
+  /**
+   * `documentStartOptions` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly severity?: "error" | "warning"
+    readonly present?: boolean
+  }
+}
+
 const TRIVIA = HashSet.fromIterable(["newline", "whitespace", "comment", "byte-order-mark", "directive"])
 
 const hasDirectivesThatRequireStartMarker = (ctx: LintContext): boolean =>

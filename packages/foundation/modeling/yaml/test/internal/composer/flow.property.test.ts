@@ -20,11 +20,13 @@ import { ParseOptionsInput } from "../../../src/internal/options.ts"
 import { fcRuns } from "../../support/fcRuns.ts"
 
 const runs = { arbitrary: fcRuns(100) }
-const Sample = S.Struct({
-  values: S.Array(S.Int.check(S.isBetween({ minimum: -1000, maximum: 1000 }))),
-  map: S.Boolean
-})
-const sourceOf = (sample: typeof Sample.Type): string =>
+class Sample extends S.Opaque<Sample, { readonly brand: unique symbol }>()(
+  S.Struct({
+    values: S.Array(S.Int.check(S.isBetween({ minimum: -1000, maximum: 1000 }))),
+    map: S.Boolean
+  })
+) {}
+const sourceOf = (sample: Sample): string =>
   sample.map
     ? `{${A.join(
         A.map(sample.values, (value, index) => `k${index}: ${value}`),

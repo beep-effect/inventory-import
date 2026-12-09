@@ -47,6 +47,15 @@ export const YamlLintSeverity = LiteralKit(["error", "warning"]).pipe(
  */
 export type YamlLintSeverity = typeof YamlLintSeverity.Type
 
+export declare namespace YamlLintSeverity {
+  /**
+   * `YamlLintSeverity` as it is encoded.
+   *
+   * @category models
+   */
+  export type Encoded = "error" | "warning"
+}
+
 /**
  * **Details**
  *
@@ -118,6 +127,24 @@ export class YamlLintDiagnostic extends S.Opaque<YamlLintDiagnostic, { readonly 
   )
 ) {}
 
+export declare namespace YamlLintDiagnostic {
+  /**
+   * `YamlLintDiagnostic` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly length: number
+    readonly message: string
+    readonly offset: number
+    readonly line: number
+    readonly character: number
+    readonly rule: string
+    readonly severity: YamlLintSeverity.Encoded
+    readonly fix?: YamlEdit.Encoded
+  }
+}
+
 /**
  * One source line of the linted document: its text (without the line
  * terminator — `\n`, lone `\r`, or the `\r\n` pair), the offset of
@@ -143,6 +170,19 @@ export class LintLine extends S.Opaque<LintLine, { readonly brand: unique symbol
     number: S.Finite.pipe(S.annotateKey({ description: "Zero-based source line number" }))
   }).pipe($I.annotate("LintLine", { description: "A positioned source line without its line terminator" }))
 ) {}
+
+export declare namespace LintLine {
+  /**
+   * `LintLine` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly text: string
+    readonly offset: number
+    readonly number: number
+  }
+}
 
 /**
  * The context handed to every rule.
@@ -200,6 +240,20 @@ export class LintContext extends S.Opaque<LintContext, { readonly brand: unique 
     })
   )
 ) {}
+
+export declare namespace LintContext {
+  /**
+   * `LintContext` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly text: string
+    readonly lines: ReadonlyArray<LintLine.Encoded>
+    readonly tokens: ReadonlyArray<YamlToken.Encoded>
+    readonly document: YamlDocument.Encoded
+  }
+}
 
 /**
  * **Details**
@@ -277,6 +331,23 @@ export class StyleVote extends S.Opaque<StyleVote, { readonly brand: unique symb
   )
 ) {}
 
+export declare namespace StyleVote {
+  /**
+   * `StyleVote` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly _tag: "StyleVote"
+    readonly dimension: string
+    readonly value: string | number | boolean
+    readonly offset: number
+    readonly length: number
+    readonly line: number
+    readonly character: number
+  }
+}
+
 /**
  * **Details**
  *
@@ -321,6 +392,19 @@ export class StyleFloor extends S.Opaque<StyleFloor, { readonly brand: unique sy
     })
   )
 ) {}
+
+export declare namespace StyleFloor {
+  /**
+   * `StyleFloor` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly _tag: "StyleFloor"
+    readonly dimension: string
+    readonly value: number
+  }
+}
 
 /**
  * What a rule's `infer` hook yields per occurrence: a categorical
@@ -401,3 +485,16 @@ export class YamlRule extends S.Opaque<YamlRule, { readonly brand: unique symbol
     })
   )
 ) {}
+
+export declare namespace YamlRule {
+  /**
+   * `YamlRule` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly check: RuleCheck
+    readonly id: string
+    readonly infer?: RuleInfer
+  }
+}

@@ -55,6 +55,15 @@ export const ScalarStyle = LiteralKit([
  */
 export type ScalarStyle = typeof ScalarStyle.Type
 
+export declare namespace ScalarStyle {
+  /**
+   * `ScalarStyle` as it is encoded.
+   *
+   * @category models
+   */
+  export type Encoded = "plain" | "single-quoted" | "double-quoted" | "block-literal" | "block-folded"
+}
+
 /**
  * **Example** (Decode CollectionStyle vocabulary)
  *
@@ -75,6 +84,15 @@ export const CollectionStyle = LiteralKit(["block", "flow"]).pipe(
  * @category type-level
  */
 export type CollectionStyle = typeof CollectionStyle.Type
+
+export declare namespace CollectionStyle {
+  /**
+   * `CollectionStyle` as it is encoded.
+   *
+   * @category models
+   */
+  export type Encoded = "block" | "flow"
+}
 
 /**
  * **Details**
@@ -110,6 +128,15 @@ export const QuoteStyle = LiteralKit(["single", "double", "auto"]).pipe(
  */
 export type QuoteStyle = typeof QuoteStyle.Type
 
+export declare namespace QuoteStyle {
+  /**
+   * `QuoteStyle` as it is encoded.
+   *
+   * @category models
+   */
+  export type Encoded = "single" | "double" | "auto"
+}
+
 /**
  * **Example** (Decode QuoteCompat vocabulary)
  *
@@ -134,6 +161,15 @@ export const QuoteCompat = LiteralKit(["yaml-1.1"]).pipe(
  */
 export type QuoteCompat = typeof QuoteCompat.Type
 
+export declare namespace QuoteCompat {
+  /**
+   * `QuoteCompat` as it is encoded.
+   *
+   * @category models
+   */
+  export type Encoded = "yaml-1.1"
+}
+
 /**
  * **Example** (Decode ScalarChomp vocabulary)
  *
@@ -157,6 +193,15 @@ export const ScalarChomp = LiteralKit(["strip", "clip", "keep"]).pipe(
  * @category type-level
  */
 export type ScalarChomp = typeof ScalarChomp.Type
+
+export declare namespace ScalarChomp {
+  /**
+   * `ScalarChomp` as it is encoded.
+   *
+   * @category models
+   */
+  export type Encoded = "strip" | "clip" | "keep"
+}
 
 /**
  * The navigation and extraction surface every YAML AST value node shares —
@@ -275,6 +320,15 @@ export class YamlNodeBase extends S.Class<YamlNodeBase, { readonly yamlNode: uni
       onSuccess: identity
     })
   }
+}
+
+export declare namespace YamlNodeBase {
+  /**
+   * `YamlNodeBase` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {}
 }
 
 /**
@@ -467,7 +521,7 @@ export class YamlAlias extends YamlNodeBase.extend<YamlAlias, {}, { readonly bra
    * @category decoding
    */
   readonly #extractionBinding = MutableRef.make<
-    O.Option<{ readonly scope: ExpansionBudget; readonly target: O.Option<YamlNode> }>
+    O.Option<{ readonly scope: CountedBudget; readonly target: O.Option<YamlNode> }>
   >(O.none())
 
   /**
@@ -488,7 +542,7 @@ export class YamlAlias extends YamlNodeBase.extend<YamlAlias, {}, { readonly bra
     budget: scope
   }: {
     readonly anchors: MutableHashMap.MutableHashMap<string, YamlNode> | undefined
-    readonly budget: ExpansionBudget
+    readonly budget: CountedBudget
   }): O.Option<YamlNode> {
     return this.#extractionBinding.pipe(
       MutableRef.get,
@@ -546,6 +600,9 @@ export declare namespace YamlAlias {
   }
 }
 
+/** The four node classes, named for the recursive fields so their types do not wait on `YamlNode`. */
+type YamlValueNode = YamlScalar | YamlMap | YamlSeq | YamlAlias
+
 /**
  * **Details**
  *
@@ -569,12 +626,12 @@ export declare namespace YamlAlias {
  */
 export class YamlPair extends S.Opaque<YamlPair, { readonly brand: unique symbol }>()(
   S.TaggedStruct("YamlPair", {
-    key: S.suspend((): S.Codec<YamlNode, YamlNode.Encoded> => YamlNode).pipe(
+    key: S.suspend((): S.Codec<YamlValueNode, YamlNode.Encoded> => YamlNode).pipe(
       S.annotateKey({
         description: "Node identifying the mapping entry, carrying any own-line comments above that entry"
       })
     ),
-    value: S.suspend((): S.Codec<YamlNode | null, YamlNode.Encoded | null> => S.NullOr(YamlNode)).pipe(
+    value: S.suspend((): S.Codec<YamlValueNode | null, YamlNode.Encoded | null> => S.NullOr(YamlNode)).pipe(
       S.annotateKey({
         description: "Node containing the mapping entry's content, or `null` when no value follows the key"
       })
@@ -704,7 +761,7 @@ export class YamlMap extends YamlNodeBase.extend<YamlMap, {}, { readonly brand: 
 export class YamlSeq extends YamlNodeBase.extend<YamlSeq, {}, { readonly brand: unique symbol }>($I.id("YamlSeq"))(
   {
     _tag: S.tag("YamlSeq"),
-    items: S.Array(S.suspend((): S.Codec<YamlNode, YamlNode.Encoded> => YamlNode)).pipe(
+    items: S.Array(S.suspend((): S.Codec<YamlValueNode, YamlNode.Encoded> => YamlNode)).pipe(
       S.annotateKey({
         description: "Child nodes in YAML sequence order, addressed by their zero-based positions"
       })
@@ -839,7 +896,7 @@ export const YamlNode = S.Union([YamlScalar, YamlMap, YamlSeq, YamlAlias]).pipe(
 /**
  * @category type-level
  */
-export type YamlNode = YamlScalar | YamlMap | YamlSeq | YamlAlias
+export type YamlNode = typeof YamlNode.Type
 
 export declare namespace YamlNode {
   /**
@@ -1061,6 +1118,18 @@ export class AliasExpansionBudgetExceeded extends S.TaggedError<
   override readonly name = "AliasExpansionBudgetExceeded"
 }
 
+export declare namespace AliasExpansionBudgetExceeded {
+  /**
+   * `AliasExpansionBudgetExceeded` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly _tag: "AliasExpansionBudgetExceeded"
+    readonly message: string
+  }
+}
+
 const ALIAS_EXPANSION_FACTOR = 10_000
 
 /**
@@ -1098,9 +1167,10 @@ const ExpansionBudget = S.Struct({
     description: "Shared output-node budget for one recursive value-extraction walk."
   })
 )
-type ExpansionBudget = Omit<typeof ExpansionBudget.Type, "count"> & Mutable<Pick<typeof ExpansionBudget.Type, "count">>
+type ExpansionBudget = typeof ExpansionBudget.Type
+type CountedBudget = Omit<ExpansionBudget, "count"> & Mutable<Pick<ExpansionBudget, "count">>
 
-function defaultBudget(): ExpansionBudget {
+function defaultBudget(): CountedBudget {
   return { count: 0, limit: DEFAULT_ALIAS_EXPANSION_LIMIT }
 }
 
@@ -1187,12 +1257,12 @@ const nodeToValue: {
 
 type ValueWalk = {
   readonly anchors: MutableHashMap.MutableHashMap<string, YamlNode> | undefined
-  readonly budget: ExpansionBudget
+  readonly budget: CountedBudget
   readonly counting: boolean
   readonly ancestors: ReadonlyArray<YamlNode>
 }
 
-const tickBudget = (budget: ExpansionBudget): Result.Result<void, AliasExpansionBudgetExceeded> => {
+const tickBudget = (budget: CountedBudget): Result.Result<void, AliasExpansionBudgetExceeded> => {
   budget.count++
   return budget.count > budget.limit
     ? Result.fail(

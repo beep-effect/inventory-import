@@ -69,6 +69,18 @@ export class YamlDirective extends S.Opaque<YamlDirective, { readonly brand: uni
   )
 ) {}
 
+export declare namespace YamlDirective {
+  /**
+   * `YamlDirective` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly name: string
+    readonly parameters: ReadonlyArray<string>
+  }
+}
+
 /**
  * **Details**
  *
@@ -353,6 +365,25 @@ export class YamlDocument extends S.Class<YamlDocument, { readonly brand: unique
     if (P.isNull(this.contents)) return null
     const anchors = MutableHashMap.empty<string, YamlNodeType>()
     return this.contents.toValue(anchors)
+  }
+}
+
+export declare namespace YamlDocument {
+  /**
+   * `YamlDocument` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly contents: null | YamlNode.Encoded
+    readonly errors: ReadonlyArray<YamlDiagnostic.Encoded>
+    readonly warnings: ReadonlyArray<YamlDiagnostic.Encoded>
+    readonly directives: ReadonlyArray<YamlDirective.Encoded>
+    readonly commentBefore?: string
+    readonly comment?: string
+    readonly hasDocumentStart?: boolean
+    readonly hasDocumentEnd?: boolean
+    readonly hasDocumentStartTab?: boolean
   }
 }
 

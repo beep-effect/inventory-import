@@ -103,6 +103,19 @@ export class ParseOptionsInput extends S.Opaque<ParseOptionsInput, { readonly br
   }
 }
 
+export declare namespace ParseOptionsInput {
+  /**
+   * `ParseOptionsInput` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly strict: boolean
+    readonly maxAliasCount: number
+    readonly uniqueKeys: boolean
+  }
+}
+
 /**
  * Validates the spaces-per-level `indent` stringify option.
  *
@@ -127,6 +140,16 @@ export class ParseOptionsInput extends S.Opaque<ParseOptionsInput, { readonly br
 export const IndentWidth = S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(
   $I.annotate("IndentWidth", { description: "Spaces per indentation level: a non-negative integer." })
 )
+
+export type IndentWidth = typeof IndentWidth.Type
+export declare namespace IndentWidth {
+  /**
+   * `IndentWidth` as it is encoded.
+   *
+   * @category models
+   */
+  export type Encoded = number
+}
 
 /**
  * Configures scalar presentation and collection layout in the stringifier.
@@ -312,5 +335,26 @@ export class StringifyOptionsInput extends S.Opaque<StringifyOptionsInput, { rea
             forceDefaultStyles: O.fromUndefinedOr(options.forceDefaultStyles)
           })
     )
+  }
+}
+
+export declare namespace StringifyOptionsInput {
+  /**
+   * `StringifyOptionsInput` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly indent: number
+    readonly lineWidth: number
+    readonly defaultScalarStyle: ScalarStyle.Encoded
+    readonly defaultCollectionStyle: CollectionStyle.Encoded
+    readonly sortKeys: boolean
+    readonly indentSequences: boolean
+    readonly quoteStyle: QuoteStyle.Encoded
+    readonly finalNewline: boolean
+    readonly forceDefaultStyles: boolean
+    readonly inFlow: boolean
+    readonly quoteCompat?: "yaml-1.1"
   }
 }

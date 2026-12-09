@@ -54,6 +54,30 @@ export const CstNodeType = LiteralKit([
  */
 export type CstNodeType = typeof CstNodeType.Type
 
+export declare namespace CstNodeType {
+  /**
+   * `CstNodeType` as it is encoded.
+   *
+   * @category models
+   */
+  export type Encoded =
+    | "tag"
+    | "anchor"
+    | "comment"
+    | "document"
+    | "directive"
+    | "block-map"
+    | "block-seq"
+    | "flow-map"
+    | "flow-seq"
+    | "block-scalar"
+    | "flow-scalar"
+    | "alias"
+    | "whitespace"
+    | "newline"
+    | "error"
+}
+
 const CstNodeFields = S.Struct({
   type: CstNodeType.pipe(S.annotateKey({ description: "Syntactic category of the raw node." })),
   source: S.String.pipe(
@@ -64,8 +88,9 @@ const CstNodeFields = S.Struct({
   offset: S.Finite.pipe(S.annotateKey({ description: "Zero-based UTF-16 offset in the input source." })),
   length: S.Finite.pipe(S.annotateKey({ description: "Length of the source slice in UTF-16 code units." }))
 }).pipe($I.annotate("CstNodeFields", { description: "Non-recursive fields of a concrete syntax node." }))
+type CstNodeFields = typeof CstNodeFields.Type
 
-type RecursiveCstNode = typeof CstNodeFields.Type & {
+interface RecursiveCstNode extends CstNodeFields {
   readonly children?: ReadonlyArray<RecursiveCstNode>
 }
 
@@ -84,7 +109,7 @@ type RecursiveCstNode = typeof CstNodeFields.Type & {
  */
 export const CstNode = S.Struct({
   ...CstNodeFields.fields,
-  children: S.suspend((): S.Codec<RecursiveCstNode> => CstNode).pipe(
+  children: S.suspend((): S.Codec<RecursiveCstNode, CstNode.Encoded> => CstNode).pipe(
     S.Array,
     S.optionalKey,
     S.annotateKey({ description: "Ordered raw children of a container; absent on leaf nodes." })
@@ -99,6 +124,21 @@ export const CstNode = S.Struct({
  * @category type-level
  */
 export type CstNode = typeof CstNode.Type
+
+export declare namespace CstNode {
+  /**
+   * `CstNode` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly length: number
+    readonly offset: number
+    readonly type: CstNodeType.Encoded
+    readonly source: string
+    readonly children?: ReadonlyArray<CstNode.Encoded>
+  }
+}
 
 /**
  * The ordered children of a CST node, none for a leaf.

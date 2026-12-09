@@ -122,6 +122,19 @@ export class StringifyFailure extends S.TaggedError<StringifyFailure, { readonly
   }
 }
 
+export declare namespace StringifyFailure {
+  /**
+   * `StringifyFailure` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly _tag: "StringifyFailure"
+    readonly message: string
+    readonly reason: string
+  }
+}
+
 /**
  * Guards YAML rendering against values or ASTs that exceed the nesting limit.
  *
@@ -193,6 +206,18 @@ export class StringifyDepthExceeded extends S.TaggedError<StringifyDepthExceeded
   }
 }
 
+export declare namespace StringifyDepthExceeded {
+  /**
+   * `StringifyDepthExceeded` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly _tag: "StringifyDepthExceeded"
+    readonly message: string
+  }
+}
+
 /**
  * Either failure the stringifier returns: a circular reference or a nesting depth past the limit.
  *
@@ -226,7 +251,7 @@ export declare namespace StringifyError {
    *
    * @category models
    */
-  export type Encoded = typeof StringifyFailure.Encoded | typeof StringifyDepthExceeded.Encoded
+  export type Encoded = StringifyFailure.Encoded | StringifyDepthExceeded.Encoded
 }
 
 /**

@@ -66,6 +66,19 @@ export class quotedStringsOptions extends S.Opaque<quotedStringsOptions, { reado
   )
 ) {}
 
+export declare namespace quotedStringsOptions {
+  /**
+   * `quotedStringsOptions` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly required?: boolean
+    readonly severity?: "error" | "warning"
+    readonly quoteType?: "single" | "double"
+  }
+}
+
 // decision: shared-requote-modes
 const safeQuoteFix: {
   (ctx: LintContext, scalar: YamlScalar, quote: '"' | "'"): O.Option<YamlEdit>

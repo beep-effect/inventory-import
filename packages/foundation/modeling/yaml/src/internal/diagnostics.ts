@@ -218,6 +218,48 @@ export const YamlErrorCode = LiteralKit([
  */
 export type YamlErrorCode = typeof YamlErrorCode.Type
 
+export declare namespace YamlErrorCode {
+  /**
+   * `YamlErrorCode` as it is encoded.
+   *
+   * @category models
+   */
+  export type Encoded =
+    | "UnexpectedCharacter"
+    | "UnterminatedString"
+    | "InvalidEscapeSequence"
+    | "InvalidUnicode"
+    | "UnterminatedBlockScalar"
+    | "UnterminatedFlowCollection"
+    | "InvalidDirective"
+    | "InvalidTagHandle"
+    | "InvalidAnchorName"
+    | "UnexpectedByteOrderMark"
+    | "InvalidIndentation"
+    | "DuplicateKey"
+    | "UnexpectedToken"
+    | "MissingValue"
+    | "MissingKey"
+    | "TabIndentation"
+    | "InvalidBlockStructure"
+    | "MalformedFlowCollection"
+    | "NestingDepthExceeded"
+    | "UndefinedAlias"
+    | "DuplicateAnchor"
+    | "CircularAlias"
+    | "UnresolvedTag"
+    | "InvalidTagValue"
+    | "AliasCountExceeded"
+    | "CircularReference"
+    | "EmptyDocument"
+    | "PathNotFound"
+    | "InvalidIndex"
+    | "NotNavigable"
+    | "MultiDocumentStream"
+    | "DirectiveCarryingDocument"
+    | "UnsupportedYamlVersion"
+}
+
 /**
  * **Details**
  *
@@ -247,6 +289,20 @@ export class RawDiagnostic extends S.Opaque<RawDiagnostic, { readonly brand: uni
     })
   )
 ) {}
+
+export declare namespace RawDiagnostic {
+  /**
+   * `RawDiagnostic` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly code: YamlErrorCode.Encoded
+    readonly message: string
+    readonly offset: number
+    readonly length: number
+  }
+}
 
 /**
  * The single source of truth for which diagnostic codes are fatal to a parse

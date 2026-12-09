@@ -68,6 +68,20 @@ export class emptyLinesOptions extends S.Opaque<emptyLinesOptions, { readonly br
   )
 ) {}
 
+export declare namespace emptyLinesOptions {
+  /**
+   * `emptyLinesOptions` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly severity?: "error" | "warning"
+    readonly max?: number
+    readonly maxStart?: number
+    readonly maxEnd?: number
+  }
+}
+
 // decision: layout-rules-skip-scalar-content
 const layoutBlankPredicateGuardingComposedScalars = (ctx: LintContext): ((line: LintLine) => boolean) => {
   const spans: Array<YamlScalar> = []

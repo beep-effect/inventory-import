@@ -32,6 +32,30 @@ export const WatchEventCase = S.TaggedUnion({
 
 /** One event a watch reports. */
 export type WatchEventCase = typeof WatchEventCase.Type
+export declare namespace WatchEventCase {
+  export type Create = Extract<WatchEventCase, { readonly _tag: "Create" }>
+  export namespace Create {
+    export interface Encoded {
+      readonly _tag: "Create"
+      readonly path: string
+    }
+  }
+  export type Update = Extract<WatchEventCase, { readonly _tag: "Update" }>
+  export namespace Update {
+    export interface Encoded {
+      readonly _tag: "Update"
+      readonly path: string
+    }
+  }
+  export type Remove = Extract<WatchEventCase, { readonly _tag: "Remove" }>
+  export namespace Remove {
+    export interface Encoded {
+      readonly _tag: "Remove"
+      readonly path: string
+    }
+  }
+  export type Encoded = Create.Encoded | Update.Encoded | Remove.Encoded
+}
 
 /** One file or folder: its inode number and, for a file, its bytes. */
 interface MemoryNode {

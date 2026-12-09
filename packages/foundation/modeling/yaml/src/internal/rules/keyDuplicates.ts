@@ -54,6 +54,17 @@ export class keyDuplicatesOptions extends S.Opaque<keyDuplicatesOptions, { reado
   )
 ) {}
 
+export declare namespace keyDuplicatesOptions {
+  /**
+   * `keyDuplicatesOptions` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly severity?: "error" | "warning"
+  }
+}
+
 const checkKey: {
   (key: YamlScalar, seen: MutableHashSet.MutableHashSet<string>, out: Array<YamlLintDiagnostic>, ctx: LintContext): void
   (

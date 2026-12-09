@@ -32,6 +32,18 @@ export class RawDirective extends S.Opaque<RawDirective, { readonly brand: uniqu
   )
 ) {}
 
+export declare namespace RawDirective {
+  /**
+   * `RawDirective` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly name: string
+    readonly parameters: ReadonlyArray<string>
+  }
+}
+
 /**
  * A composed YAML document with raw, offset-based diagnostics.
  *
@@ -106,3 +118,22 @@ export class RawYamlDocument extends S.Opaque<RawYamlDocument, { readonly brand:
     })
   )
 ) {}
+
+export declare namespace RawYamlDocument {
+  /**
+   * `RawYamlDocument` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly contents: null | YamlNode.Encoded
+    readonly errors: ReadonlyArray<RawDiagnostic.Encoded>
+    readonly warnings: ReadonlyArray<RawDiagnostic.Encoded>
+    readonly directives: ReadonlyArray<RawDirective.Encoded>
+    readonly hasDocumentStart: boolean
+    readonly hasDocumentEnd: boolean
+    readonly hasDocumentStartTab: boolean
+    readonly commentBefore?: string
+    readonly comment?: string
+  }
+}

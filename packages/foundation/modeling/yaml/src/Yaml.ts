@@ -96,6 +96,19 @@ export class YamlParseOptions extends S.Opaque<YamlParseOptions, { readonly bran
   )
 ) {}
 
+export declare namespace YamlParseOptions {
+  /**
+   * `YamlParseOptions` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly strict?: boolean
+    readonly maxAliasCount?: number
+    readonly uniqueKeys?: boolean
+  }
+}
+
 /**
  * **Details**
  *
@@ -277,6 +290,26 @@ export class YamlStringifyOptions extends S.Opaque<YamlStringifyOptions, { reado
   )
 ) {}
 
+export declare namespace YamlStringifyOptions {
+  /**
+   * `YamlStringifyOptions` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly indent?: number
+    readonly lineWidth?: number
+    readonly defaultScalarStyle?: "plain" | "single-quoted" | "double-quoted" | "block-literal" | "block-folded"
+    readonly defaultCollectionStyle?: "block" | "flow"
+    readonly sortKeys?: boolean
+    readonly indentSequences?: boolean
+    readonly quoteStyle?: "single" | "double" | "auto"
+    readonly quoteCompat?: "yaml-1.1"
+    readonly finalNewline?: boolean
+    readonly forceDefaultStyles?: boolean
+  }
+}
+
 /**
  * **Details**
  *
@@ -352,6 +385,19 @@ export class YamlParseError extends S.TaggedError<YamlParseError, { readonly bra
   }
 }
 
+export declare namespace YamlParseError {
+  /**
+   * `YamlParseError` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly _tag: "YamlParseError"
+    readonly diagnostics: ReadonlyArray<YamlDiagnostic.Encoded>
+    readonly input: string
+  }
+}
+
 /**
  * **Example** (Inspect a stringify error summary)
  *
@@ -420,6 +466,19 @@ export class YamlStringifyError extends S.TaggedError<YamlStringifyError, { read
       A.join("; ")
     )
     return `YAML stringify failed: ${summary}`
+  }
+}
+
+export declare namespace YamlStringifyError {
+  /**
+   * `YamlStringifyError` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly _tag: "YamlStringifyError"
+    readonly diagnostics: ReadonlyArray<YamlDiagnostic.Encoded>
+    readonly value: unknown
   }
 }
 

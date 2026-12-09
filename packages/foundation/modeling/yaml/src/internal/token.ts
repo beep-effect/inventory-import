@@ -53,6 +53,37 @@ export const YamlTokenKind = LiteralKit([
  */
 export type YamlTokenKind = typeof YamlTokenKind.Type
 
+export declare namespace YamlTokenKind {
+  /**
+   * `YamlTokenKind` as it is encoded.
+   *
+   * @category models
+   */
+  export type Encoded =
+    | "tag"
+    | "anchor"
+    | "comment"
+    | "directive"
+    | "alias"
+    | "whitespace"
+    | "newline"
+    | "error"
+    | "document-start"
+    | "document-end"
+    | "scalar"
+    | "block-map-start"
+    | "block-map-key"
+    | "block-map-value"
+    | "block-seq-start"
+    | "block-seq-entry"
+    | "flow-map-start"
+    | "flow-map-end"
+    | "flow-seq-start"
+    | "flow-seq-end"
+    | "flow-separator"
+    | "byte-order-mark"
+}
+
 /**
  * A lexer payload with a processed value and zero-based source coordinates.
  *
@@ -94,6 +125,22 @@ export class YamlToken extends S.Opaque<YamlToken, { readonly brand: unique symb
     $I.annotate("RawYamlToken", { description: "Raw lexer token payload, constructed without per-token decoding." })
   )
 ) {}
+
+export declare namespace YamlToken {
+  /**
+   * `YamlToken` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly kind: YamlTokenKind.Encoded
+    readonly value: string
+    readonly offset: number
+    readonly length: number
+    readonly line: number
+    readonly column: number
+  }
+}
 
 /**
  * **Example** (Type a lexer token)

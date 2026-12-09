@@ -105,6 +105,22 @@ export class YamlToken extends S.Opaque<YamlToken, { readonly brand: unique symb
   }).pipe($I.annotate("YamlToken", { description: "A single positioned YAML lexical token." }))
 ) {}
 
+export declare namespace YamlToken {
+  /**
+   * `YamlToken` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly kind: InternalTokenKind.Encoded
+    readonly text: string
+    readonly offset: number
+    readonly length: number
+    readonly line: number
+    readonly character: number
+  }
+}
+
 const promoteAll: {
   (text: string, tokens: ReadonlyArray<InternalToken.Data>): ReadonlyArray<YamlToken>
   (tokens: ReadonlyArray<InternalToken.Data>): (text: string) => ReadonlyArray<YamlToken>

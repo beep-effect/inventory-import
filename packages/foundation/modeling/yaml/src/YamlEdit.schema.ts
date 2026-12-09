@@ -91,6 +91,18 @@ export class YamlRange extends S.Opaque<YamlRange, { readonly brand: unique symb
   )
 ) {}
 
+export declare namespace YamlRange {
+  /**
+   * `YamlRange` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly offset: number
+    readonly length: number
+  }
+}
+
 /**
  * **Details**
  *
@@ -185,4 +197,17 @@ export class YamlEdit extends S.Opaque<YamlEdit, { readonly brand: unique symbol
     }
     return result
   })
+}
+
+export declare namespace YamlEdit {
+  /**
+   * `YamlEdit` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly offset: number
+    readonly length: number
+    readonly content: string
+  }
 }

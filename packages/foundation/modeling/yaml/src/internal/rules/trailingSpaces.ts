@@ -46,6 +46,17 @@ export class trailingSpacesOptions extends S.Opaque<trailingSpacesOptions, { rea
   )
 ) {}
 
+export declare namespace trailingSpacesOptions {
+  /**
+   * `trailingSpacesOptions` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly severity?: "error" | "warning"
+  }
+}
+
 /**
  * Reports trailing spaces or tabs at the end of a line, with a deleting fix.
  *

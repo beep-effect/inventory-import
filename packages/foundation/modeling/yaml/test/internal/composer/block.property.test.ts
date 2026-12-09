@@ -27,26 +27,28 @@ import { fcRuns } from "../../support/fcRuns.ts"
 
 const runs = { arbitrary: fcRuns(100) }
 const flow = { composeFlowMap, composeFlowSeq }
-const Sample = S.Struct({
-  value: S.Int.check(S.isBetween({ minimum: -100000, maximum: 100000 })),
-  comment: S.String.check(S.isPattern(/^[a-z]{1,20}$/))
-})
+class Sample extends S.Opaque<Sample, { readonly brand: unique symbol }>()(
+  S.Struct({
+    value: S.Int.check(S.isBetween({ minimum: -100000, maximum: 100000 })),
+    comment: S.String.check(S.isPattern(/^[a-z]{1,20}$/))
+  })
+) {}
 
 const sampleKey = YamlScalar.make({ value: "key", style: "plain", offset: 0, length: 3 })
 
 const sampleCst: {
   (
-    sample: typeof Sample.Type
+    sample: Sample
   ): (sequence: boolean) => { readonly text: string; readonly children: ReadonlyArray<CstNode>; readonly cst: CstNode }
   (
     sequence: boolean,
-    sample: typeof Sample.Type
+    sample: Sample
   ): { readonly text: string; readonly children: ReadonlyArray<CstNode>; readonly cst: CstNode }
 } = dual(
   2,
   (
     sequence: boolean,
-    sample: typeof Sample.Type
+    sample: Sample
   ): { readonly text: string; readonly children: ReadonlyArray<CstNode>; readonly cst: CstNode } => {
     const prefix = sequence ? "- " : "key: "
     const text = `${prefix}${sample.value} # ${sample.comment}\n`
