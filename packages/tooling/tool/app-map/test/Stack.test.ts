@@ -341,4 +341,8 @@ describe("map stack, pure parts", () => {
   it("StackFinding generates only valid values", () => {
     new TestSchema.Asserts(StackFinding).arbitrary().verifyGeneration()
   })
+
+  it("BundleMarker generates only valid values", () => {
+    new TestSchema.Asserts(BundleMarker).arbitrary().verifyGeneration()
+  })
 })

@@ -23,8 +23,7 @@ import * as TestSchema from "effect/testing/TestSchema"
 import { bundlePaths } from "../src/Routes.rules.ts"
 import { KnownRoute, RoutesReport } from "../src/Routes.schema.ts"
 import { normaliseSnapshot, readSnapshot, routeTemplate } from "../src/StateGraph.rules.ts"
-import type { StateGraphError } from "../src/StateGraph.schema.ts"
-import { GraphState, StateReceipt, Transition } from "../src/StateGraph.schema.ts"
+import { GraphState, RouteTemplate, StateGraphError, StateReceipt, Transition } from "../src/StateGraph.schema.ts"
 import { readRoutes, recordSnapshot } from "../src/StateGraph.task.ts"
 import { StateGraphStore } from "../src/StateGraphStore.service.ts"
 import { Target } from "../src/Target.schema.ts"
@@ -135,6 +134,11 @@ describe("map state, pure parts", () => {
     new TestSchema.Asserts(KnownRoute).arbitrary().verifyGeneration()
     new TestSchema.Asserts(StateReceipt).arbitrary().verifyGeneration()
     new TestSchema.Asserts(RoutesReport).arbitrary().verifyGeneration()
+  })
+
+  it("RouteTemplate and StateGraphError generate only valid values", () => {
+    new TestSchema.Asserts(RouteTemplate).arbitrary().verifyGeneration()
+    new TestSchema.Asserts(StateGraphError).arbitrary().verifyGeneration()
   })
 })
 

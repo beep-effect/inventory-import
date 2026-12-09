@@ -19,6 +19,7 @@ import type * as PlatformError from "effect/PlatformError"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import * as TestSchema from "effect/testing/TestSchema"
 
 import { sha256 } from "@noble/hashes/sha2.js"
 import { bytesToHex } from "@noble/hashes/utils.js"
@@ -48,6 +49,10 @@ describe("clip rules", () => {
   it("refuses a stretch that ends before it starts", () => {
     assertFalse(S.is(ClipRequest)({ video: "/raw/walk.webm", from: 4, to: 1.5, fps: 10, width: 800 }))
     assertTrue(S.is(ClipRequest)({ video: "/raw/walk.webm", from: 1.5, to: 4, fps: 10, width: 800 }))
+  })
+
+  it("ClipError generates only valid values", () => {
+    new TestSchema.Asserts(ClipError).arbitrary().verifyGeneration()
   })
 })
 

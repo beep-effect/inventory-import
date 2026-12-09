@@ -19,6 +19,7 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import * as TestSchema from "effect/testing/TestSchema"
 
 import { sha256 } from "@noble/hashes/sha2.js"
 import { bytesToHex } from "@noble/hashes/utils.js"
@@ -165,6 +166,12 @@ describe("component rules", () => {
     expect(
       hoverUnseen(entry({ state: "Hover", sha256: Str.repeat("a", 64), background: "rgb(33, 78, 33)" }), rest)
     ).toBe(false)
+  })
+})
+
+describe("component schemas", () => {
+  it("ComponentsError generates only valid values", () => {
+    new TestSchema.Asserts(ComponentsError).arbitrary().verifyGeneration()
   })
 })
 

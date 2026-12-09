@@ -31,13 +31,15 @@ import { MapStore } from "../src/MapStore.service.ts"
 import type { SecretReaderShape } from "../src/SecretReader.service.ts"
 import { SecretReader } from "../src/SecretReader.service.ts"
 import { inFixtureFolder, rawKindOf, storePartOf, trackedFindings } from "../src/Store.rules.ts"
-import type { RawKind, StoreError } from "../src/Store.schema.ts"
+import type { RawKind } from "../src/Store.schema.ts"
 import {
   ComponentRow,
   OperationRow,
   ShapeRow,
   StateRow,
+  StoreError,
   StoreFinding,
+  StoreInvalid,
   StoreValidation,
   TransitionRow
 } from "../src/Store.schema.ts"
@@ -272,6 +274,11 @@ describe("map validate, pure parts", () => {
     new TestSchema.Asserts(ShapeRow).arbitrary().verifyGeneration()
     new TestSchema.Asserts(StoreFinding).arbitrary().verifyGeneration()
     new TestSchema.Asserts(StoreValidation).arbitrary().verifyGeneration()
+  })
+
+  it("the store's errors generate only valid values", () => {
+    new TestSchema.Asserts(StoreError).arbitrary().verifyGeneration()
+    new TestSchema.Asserts(StoreInvalid).arbitrary().verifyGeneration()
   })
 })
 
