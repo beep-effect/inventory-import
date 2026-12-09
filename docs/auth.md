@@ -180,6 +180,12 @@ Run `bun run beep app auth schema --store postgres --check` for the integration 
 
 Better Auth's tables come first in `20261118191225_0001_init/migration.sql`, because `member.userId` references `user`.
 
+Staging can move its Better Auth tables to PostgreSQL by a deploy phase, `STAGING_AUTH_STORE` (`D1`, `Standby` or
+`Postgres`). `bun run beep app auth store copy` copies them from D1 into the empty Neon store in one transaction, and
+`bun run beep app auth store readback [--bound]` compares the two stores by counts, ids and digests and refuses on any
+difference. Both print ids, counts and digests only. The order of the deploys, the readbacks and the rollback is in
+[the step's history](../goals/better-auth-plugins/history/2026-12-09-staging-postgres-cutover.md).
+
 ## Test accounts and a deployed database
 
 The accounts are listed once, in `packages/access/host/src/TestAccounts.config.ts`. `seeds/accounts.sql` (written by

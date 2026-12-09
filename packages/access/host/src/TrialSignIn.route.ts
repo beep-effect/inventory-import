@@ -11,7 +11,7 @@ import * as Exit from "effect/Exit"
 import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
-import type * as Redacted from "effect/Redacted"
+import * as Redacted from "effect/Redacted"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as SecureRandom from "effect/crypto/SecureRandom"
@@ -27,6 +27,7 @@ import type { AuthSession } from "@beep/better-auth/BetterAuthSession"
 import { D1 } from "@beep/d1/D1"
 
 import type { SignInCodeDeliveryShape } from "@inventory/access-domain/Session/SignInCodeDelivery.port"
+import { passwordToVerify } from "@inventory/access-domain/Session/StagePassword.rules"
 
 import { AccessAdaptersD1 } from "./Access.host.ts"
 import { accountRecovery } from "./AccountRecovery.config.ts"
@@ -35,6 +36,7 @@ import { AuthStore, composeAuth } from "./AuthComposition.config.ts"
 import { authOptions } from "./AuthOptions.config.ts"
 import { authPlugins } from "./AuthPlugins.config.ts"
 import { applyDirectoryIntent, directoryPlugins } from "./DirectoryHandoff.adapter.ts"
+import { testAccountPassword } from "./TestAccounts.config.ts"
 import { directoryAdapterOptions, trialBrowserDatabase, trialDatabase } from "./TrialPostgres.config.ts"
 import { authStartup } from "./internal/authStartup.ts"
 
@@ -128,7 +130,16 @@ export const trialSignIn = (input: {
             rateLimit: true,
             pwnedPasswordCheck: false,
             mayCreateAccount: O.some(() => false),
-            passwordToVerify: O.none(),
+            // As on D1: a stage with its own test-account password refuses the repository's, which the seeded
+            // accounts' hashes hold. Staging keeps that rule when its accounts move to PostgreSQL; a stage without
+            // one (the integration stage) verifies what was typed, as before.
+            passwordToVerify: O.some((typed) =>
+              passwordToVerify({
+                stage: O.map(settings.testAccountPassword, Redacted.value),
+                repository: testAccountPassword,
+                typed
+              })
+            ),
             backgroundTasks: O.none(),
             outbound: directory ? O.none() : input.delivery,
             logContext,
