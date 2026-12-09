@@ -93,13 +93,14 @@ describe("format properties over the yaml-test-suite corpus", () => {
   it("format preserves meaning on every parseable corpus input (modulo the pinned ledger)", () => {
     const failures: string[] = []
     for (const tc of allCases) {
-      const before = Yaml.parseAllResult(tc.yaml)
-      if (Result.isFailure(before)) continue
-      const formatted = YamlFormat.formatToString(tc.yaml)
-      const after = Yaml.parseAllResult(formatted)
-      if (Result.isFailure(after) || !deepEqualWithNaN(Result.getOrThrow(after), Result.getOrThrow(before))) {
-        failures.push(tc.id)
-      }
+      Result.match(Yaml.parseAllResult(tc.yaml), {
+        onFailure: () => undefined,
+        onSuccess: (before) =>
+          Result.match(Yaml.parseAllResult(YamlFormat.formatToString(tc.yaml)), {
+            onFailure: () => failures.push(tc.id),
+            onSuccess: (after) => (deepEqualWithNaN(after, before) ? undefined : failures.push(tc.id))
+          })
+      })
     }
     assert.deepStrictEqual(
       [...failures].sort(),

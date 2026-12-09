@@ -27,7 +27,7 @@ const runs = { arbitrary: fcRuns(100) }
 const read = (text: string) => {
   const doc = composeFirstDocument(text, ParseOptionsInput.make({}))
   assert.deepStrictEqual(doc.errors, [])
-  return doc.contents?.toValue() ?? null
+  return P.isNull(doc.contents) ? null : doc.contents.toValue()
 }
 
 describe("stringifier property floor", () => {

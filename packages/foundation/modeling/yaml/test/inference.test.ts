@@ -1,5 +1,4 @@
 import { assert, describe, it } from "@effect/vitest"
-import { assertFailure, assertSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
@@ -24,27 +23,26 @@ const combineAll = (evidences: ReadonlyArray<StyleEvidence>): StyleEvidence =>
 type StyleConflict = YamlStyleConflictError["conflicts"][number]
 type StyleCandidate = StyleConflict["candidates"][number]
 
-const candidateSourceOrEmpty: {
-  (text: string, candidate: StyleCandidate | undefined): string
-  (candidate: StyleCandidate | undefined): (text: string) => string
-} = dual(2, (text: string, candidate: StyleCandidate | undefined): string => {
-  const offset = candidate?.offset ?? 0
-  return Str.slice(candidate?.offset, offset + (candidate?.length ?? 0))(text)
-})
+const candidateSource: {
+  (text: string, candidate: StyleCandidate): string
+  (candidate: StyleCandidate): (text: string) => string
+} = dual(2, (text: string, candidate: StyleCandidate): string =>
+  Str.slice(candidate.offset, candidate.offset + candidate.length)(text)
+)
 
 const assertQuoteConflictCandidates: {
-  (text: string, conflict: StyleConflict | undefined): void
-  (conflict: StyleConflict | undefined): (text: string) => void
-} = dual(2, (text: string, conflict: StyleConflict | undefined): void => {
-  const candidates = conflict?.candidates ?? []
+  (text: string, conflict: StyleConflict): void
+  (conflict: StyleConflict): (text: string) => void
+} = dual(2, (text: string, conflict: StyleConflict): void => {
+  const candidates = conflict.candidates
   assert.sameDeepMembers(
     A.map(candidates, (c) => c.value),
     ["single", "double"]
   )
-  const single = O.getOrUndefined(A.findFirst(candidates, (c) => c.value === "single"))
-  const double = O.getOrUndefined(A.findFirst(candidates, (c) => c.value === "double"))
-  assert.strictEqual(candidateSourceOrEmpty(text, single), "'x'")
-  assert.strictEqual(candidateSourceOrEmpty(text, double), '"y"')
+  const single = O.getOrThrow(A.findFirst(candidates, (c) => c.value === "single"))
+  const double = O.getOrThrow(A.findFirst(candidates, (c) => c.value === "double"))
+  assert.strictEqual(candidateSource(text, single), "'x'")
+  assert.strictEqual(candidateSource(text, double), '"y"')
 })
 
 describe("inference identity regressions", () => {
@@ -210,84 +208,72 @@ describe("StyleEvidence — the monoid", () => {
 describe("YamlLint.resolveStrict", () => {
   it("empty evidence resolves to the base config untouched", () => {
     const resolved = YamlLint.resolveStrict(StyleEvidence.empty)
-    assertSuccess(resolved, Result.getOrThrow(resolved))
-    if (Result.isSuccess(resolved)) {
-      assert.deepStrictEqual(resolved.success.rules, YamlLintConfig.default.rules)
-    }
+    const resolvedSuccess = Result.getOrThrow(resolved)
+    assert.deepStrictEqual(resolvedSuccess.rules, YamlLintConfig.default.rules)
   })
 
   it("unanimous evidence overlays exact options onto the base", () => {
     const resolved = YamlLint.inferStrict("a: 'x'\nb: 'y'\n", YamlLint.builtins)
-    assertSuccess(resolved, Result.getOrThrow(resolved))
-    if (Result.isSuccess(resolved)) {
-      assert.deepStrictEqual(
-        resolved.success.rules["quoted-strings"],
-        { quoteType: "single" },
-        "the observed style overrides the base default's taste call"
-      )
-      assert.deepStrictEqual(
-        resolved.success.rules["document-start"],
-        { present: false },
-        "observed rules absent from the base are added"
-      )
-      assert.deepStrictEqual(resolved.success.rules["document-end"], { present: false })
-      assert.strictEqual(
-        resolved.success.rules["comments-spacing"],
-        "error",
-        "unobserved rules keep their base entries: unobserved is not conflicting"
-      )
-      assert.strictEqual(resolved.success.rules.truthy, "error")
-    }
+    const resolvedSuccess = Result.getOrThrow(resolved)
+    assert.deepStrictEqual(
+      resolvedSuccess.rules["quoted-strings"],
+      { quoteType: "single" },
+      "the observed style overrides the base default's taste call"
+    )
+    assert.deepStrictEqual(
+      resolvedSuccess.rules["document-start"],
+      { present: false },
+      "observed rules absent from the base are added"
+    )
+    assert.deepStrictEqual(resolvedSuccess.rules["document-end"], { present: false })
+    assert.strictEqual(
+      resolvedSuccess.rules["comments-spacing"],
+      "error",
+      "unobserved rules keep their base entries: unobserved is not conflicting"
+    )
+    assert.strictEqual(resolvedSuccess.rules.truthy, "error")
   })
 
   it("conflicting evidence fails typed, naming dimension, spellings and positions", () => {
     const text = "a: 'x'\nb: \"y\"\n"
     const resolved = YamlLint.inferStrict(text, YamlLint.builtins)
-    assertFailure(resolved, resolved.pipe(Result.flip, Result.getOrThrow))
-    if (Result.isFailure(resolved)) {
-      assert.instanceOf(resolved.failure, YamlStyleConflictError)
-      const conflict = O.getOrUndefined(
-        A.findFirst(resolved.failure.conflicts, (c) => c.rule === "quoted-strings" && c.dimension === "quoteType")
-      )
-      assert.isDefined(conflict)
-      assertQuoteConflictCandidates(text, conflict)
-      assert.include(resolved.failure.message, "quoted-strings.quoteType")
-      assert.include(resolved.failure.message, '"single"')
-      assert.include(resolved.failure.message, '"double"')
-    }
+    const resolvedFailure = resolved.pipe(Result.flip, Result.getOrThrow)
+    assert.instanceOf(resolvedFailure, YamlStyleConflictError)
+    const conflict = O.getOrThrow(
+      A.findFirst(resolvedFailure.conflicts, (c) => c.rule === "quoted-strings" && c.dimension === "quoteType")
+    )
+    assert.isDefined(conflict)
+    assertQuoteConflictCandidates(text, conflict)
+    assert.include(resolvedFailure.message, "quoted-strings.quoteType")
+    assert.include(resolvedFailure.message, '"single"')
+    assert.include(resolvedFailure.message, '"double"')
   })
 
   it("renders conflict positions 1-based in the message while the tally fields stay 0-based", () => {
     const resolved = YamlLint.inferStrict("a: 'x'\nb: \"y\"\n", YamlLint.builtins)
-    if (Result.isSuccess(resolved)) {
-      assert.fail("a mixed-quote corpus must not resolve strictly")
-    }
-    const conflict = O.getOrUndefined(
-      A.findFirst(resolved.failure.conflicts, (c) => c.rule === "quoted-strings" && c.dimension === "quoteType")
+    const resolvedFailure = resolved.pipe(Result.flip, Result.getOrThrow)
+    const conflict = O.getOrThrow(
+      A.findFirst(resolvedFailure.conflicts, (c) => c.rule === "quoted-strings" && c.dimension === "quoteType")
     )
-    const double = O.getOrUndefined(A.findFirst(conflict?.candidates ?? [], (c) => c.value === "double"))
+    const double = O.getOrThrow(A.findFirst(conflict.candidates, (c) => c.value === "double"))
     assert.strictEqual(double?.line, 1)
     assert.strictEqual(double?.character, 3)
-    assert.include(resolved.failure.message, '"double" (1×, first at 2:4)')
-    assert.include(resolved.failure.message, '"single" (1×, first at 1:4)')
+    assert.include(resolvedFailure.message, '"double" (1×, first at 2:4)')
+    assert.include(resolvedFailure.message, '"single" (1×, first at 1:4)')
   })
 
   it("an explicit base 'off' outranks inference", () => {
     const base = YamlLintConfig.make({ rules: { "quoted-strings": "off" } })
     const resolved = YamlLint.inferStrictWith("a: 'x'\n", YamlLint.builtins, base)
-    assertSuccess(resolved, Result.getOrThrow(resolved))
-    if (Result.isSuccess(resolved)) {
-      assert.strictEqual(resolved.success.rules["quoted-strings"], "off")
-    }
+    const resolvedSuccess = Result.getOrThrow(resolved)
+    assert.strictEqual(resolvedSuccess.rules["quoted-strings"], "off")
   })
 
   it("a base severity survives the overlay", () => {
     const base = YamlLintConfig.make({ rules: { "quoted-strings": "warning" } })
     const resolved = YamlLint.inferStrictWith("a: 'x'\n", YamlLint.builtins, base)
-    assertSuccess(resolved, Result.getOrThrow(resolved))
-    if (Result.isSuccess(resolved)) {
-      assert.deepStrictEqual(resolved.success.rules["quoted-strings"], { severity: "warning", quoteType: "single" })
-    }
+    const resolvedSuccess = Result.getOrThrow(resolved)
+    assert.deepStrictEqual(resolvedSuccess.rules["quoted-strings"], { severity: "warning", quoteType: "single" })
   })
 
   it("custom rules participate in inference for free", () => {
@@ -297,10 +283,8 @@ describe("YamlLint.resolveStrict", () => {
       infer: () => [StyleVote.make({ dimension: "style", value: "x", offset: 0, length: 0, line: 0, character: 0 })]
     })
     const resolved = YamlLint.inferStrictWith("a: 1\n", [custom], YamlLintConfig.make({ rules: {} }))
-    assertSuccess(resolved, Result.getOrThrow(resolved))
-    if (Result.isSuccess(resolved)) {
-      assert.deepStrictEqual(resolved.success.rules["my-rule"], { style: "x" })
-    }
+    const resolvedSuccess = Result.getOrThrow(resolved)
+    assert.deepStrictEqual(resolvedSuccess.rules["my-rule"], { style: "x" })
   })
 
   it("a PLAIN-OBJECT vote from a custom rule tallies as a vote, never as a floor", () => {
@@ -336,10 +320,8 @@ describe("YamlLint.resolveStrict", () => {
     assert.strictEqual(evidence.votes.length, 1)
     assert.strictEqual(evidence.votes[0]?.value, "x")
     const resolved = YamlLint.resolveStrictWith(evidence, YamlLintConfig.make({ rules: {} }))
-    assertSuccess(resolved, Result.getOrThrow(resolved))
-    if (Result.isSuccess(resolved)) {
-      assert.deepStrictEqual(resolved.success.rules["my-rule"], { style: "x" })
-    }
+    const resolvedSuccess = Result.getOrThrow(resolved)
+    assert.deepStrictEqual(resolvedSuccess.rules["my-rule"], { style: "x" })
   })
 })
 
@@ -356,7 +338,10 @@ describe("YamlLint.resolveLenient / inferLenient", () => {
     const deviation = A.filter(residual, (d) => d.rule === "quoted-strings")
     assert.strictEqual(deviation.length, 1)
     assert.strictEqual(
-      Str.slice(deviation[0]?.offset, (deviation[0]?.offset ?? 0) + (deviation[0]?.length ?? 0))(text),
+      Str.slice(
+        A.getUnsafe(deviation, 0).offset,
+        A.getUnsafe(deviation, 0).offset + A.getUnsafe(deviation, 0).length
+      )(text),
       '"z"'
     )
   })
@@ -387,11 +372,9 @@ describe("YamlLint.resolveLenient / inferLenient", () => {
     assert.isAbove(evidence.floors.length, 0, "the corpus must actually measure floors")
     const base = YamlLintConfig.make({ rules: {} })
     const strict = YamlLint.resolveStrictWith(evidence, base)
-    assertSuccess(strict, Result.getOrThrow(strict))
-    if (Result.isSuccess(strict)) {
-      assert.isUndefined(strict.success.rules["line-length"])
-      assert.isUndefined(strict.success.rules["empty-lines"])
-    }
+    const strictSuccess = Result.getOrThrow(strict)
+    assert.isUndefined(strictSuccess.rules["line-length"])
+    assert.isUndefined(strictSuccess.rules["empty-lines"])
     assert.isUndefined(YamlLint.resolveLenientWith(evidence, base).rules["line-length"])
   })
 })

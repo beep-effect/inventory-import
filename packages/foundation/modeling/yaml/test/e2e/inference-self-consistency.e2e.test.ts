@@ -1,5 +1,4 @@
 import { assert, describe, it } from "@effect/vitest"
-import { assertSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as HashSet from "effect/HashSet"
 import * as Result from "effect/Result"
@@ -21,10 +20,8 @@ describe("e2e: strict inference over the stringifier's own value-path emit (#345
     let evidence = StyleEvidence.empty
     for (const value of values) {
       const emitted = Yaml.stringifyResult(value)
-      assertSuccess(emitted, Result.getOrThrow(emitted))
-      if (Result.isSuccess(emitted)) {
-        evidence = StyleEvidence.combine(evidence, YamlLint.observe(emitted.success, YamlLint.builtins))
-      }
+      const emittedSuccess = Result.getOrThrow(emitted)
+      evidence = StyleEvidence.combine(evidence, YamlLint.observe(emittedSuccess, YamlLint.builtins))
     }
     const voted = HashSet.fromIterable(A.map(evidence.votes, (v) => `${v.rule}.${v.dimension}`))
     assert.isTrue(HashSet.has(voted, "quoted-strings.quoteType"), "corpus must produce quote-style votes")
@@ -34,12 +31,10 @@ describe("e2e: strict inference over the stringifier's own value-path emit (#345
     assert.isTrue(HashSet.has(voted, "document-end.present"), "corpus must produce end-marker votes")
 
     const resolved = YamlLint.resolveStrict(evidence)
-    assertSuccess(resolved, Result.getOrThrow(resolved))
-    if (Result.isSuccess(resolved)) {
-      assert.deepStrictEqual(resolved.success.rules["quoted-strings"], { quoteType: "single" })
-      assert.deepStrictEqual(resolved.success.rules.indentation, { indentSequences: false, spaces: 2 })
-      assert.deepStrictEqual(resolved.success.rules["document-start"], { present: false })
-      assert.deepStrictEqual(resolved.success.rules["document-end"], { present: false })
-    }
+    const resolvedSuccess = Result.getOrThrow(resolved)
+    assert.deepStrictEqual(resolvedSuccess.rules["quoted-strings"], { quoteType: "single" })
+    assert.deepStrictEqual(resolvedSuccess.rules.indentation, { indentSequences: false, spaces: 2 })
+    assert.deepStrictEqual(resolvedSuccess.rules["document-start"], { present: false })
+    assert.deepStrictEqual(resolvedSuccess.rules["document-end"], { present: false })
   })
 })

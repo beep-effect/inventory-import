@@ -199,11 +199,10 @@ describe("YamlFormat", () => {
       const before = Yaml.parseAllResult(fixture)
       const once = YamlFormat.formatToString(fixture)
       const after = Yaml.parseAllResult(once)
-      if (!Result.isSuccess(before) || !Result.isSuccess(after)) {
-        assert.fail("the pnpm-lock-shaped stream must parse before and after formatting")
-      }
-      assert.strictEqual(after.success.length, 2)
-      assert.deepStrictEqual(after.success, before.success)
+      const beforeSuccess = Result.getOrThrow(before)
+      const afterSuccess = Result.getOrThrow(after)
+      assert.strictEqual(afterSuccess.length, 2)
+      assert.deepStrictEqual(afterSuccess, beforeSuccess)
       assert.include(once, "---\nlockfileVersion:")
       assert.strictEqual(
         YamlFormat.formatToString(once),
@@ -1194,8 +1193,9 @@ describe("YamlFormat", () => {
         assert.strictEqual(
           once,
           text,
-          formNote ??
-            "under `+` chomping the trailing line breaks are part of the scalar's value; the composer's blank-line-fidelity capture must not ALSO record them as spaceBefore (or a leading-blank embed on a terminal comment run), or emission renders both and the document grows one newline per format pass; rows follow the downstream scope table (savvy-web-systems, 2026-08-12) plus the shapes the diagnosis found beyond it"
+          P.isNotUndefined(formNote)
+            ? formNote
+            : "under `+` chomping the trailing line breaks are part of the scalar's value; the composer's blank-line-fidelity capture must not ALSO record them as spaceBefore (or a leading-blank embed on a terminal comment run), or emission renders both and the document grows one newline per format pass; rows follow the downstream scope table (savvy-web-systems, 2026-08-12) plus the shapes the diagnosis found beyond it"
         )
         assert.strictEqual(
           YamlFormat.formatToString(once),

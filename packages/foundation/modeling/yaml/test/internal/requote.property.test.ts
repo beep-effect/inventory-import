@@ -26,7 +26,7 @@ it.effect.prop(
   ([value]) =>
     Effect.gen(function* () {
       const text = renderSingleQuoted(value)
-      const converted = O.getOrUndefined(
+      const converted = O.getOrThrow(
         requoteScalarText(
           text,
           RequoteScalarInput.make({ value, style: "single-quoted", offset: 0, length: text.length }),
@@ -40,18 +40,18 @@ it.effect.prop(
       const parsed1 = yield* Yaml.parse(text)
       assert.deepStrictEqual(parsed, parsed1)
       assert.strictEqual(parsed, value)
-      assert.strictEqual(
-        O.getOrUndefined(
+      assert.isTrue(
+        O.match(
           requoteScalarText(
             converted,
             RequoteScalarInput.make({ value, style: "double-quoted", offset: 0, length: converted.length }),
             '"',
             "escaping"
-          )
-        ) ?? converted,
-        converted
+          ),
+          { onNone: () => true, onSome: (again) => again === converted }
+        )
       )
-      const restored = O.getOrUndefined(
+      const restored = O.getOrThrow(
         requoteScalarText(
           converted,
           RequoteScalarInput.make({ value, style: "double-quoted", offset: 0, length: converted.length }),
@@ -73,7 +73,7 @@ it.effect.prop(
   ([chars]) =>
     Effect.gen(function* () {
       const value = `word${A.join(chars, "")}`
-      const converted = O.getOrUndefined(
+      const converted = O.getOrThrow(
         requoteScalarText(
           value,
           RequoteScalarInput.make({ value, style: "plain", offset: 0, length: value.length }),

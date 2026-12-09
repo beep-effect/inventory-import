@@ -28,7 +28,7 @@ describe("YamlVisitor", () => {
       "carries path context on nested scalar events",
       Effect.fnUntraced(function* () {
         const events = yield* Stream.runCollect(YamlVisitor.visit("a:\n  b: 42\n"))
-        const scalar = O.getOrUndefined(A.findFirst(events, (e) => YamlVisitorEvent.$is("Scalar")(e) && e.value === 42))
+        const scalar = O.getOrThrow(A.findFirst(events, (e) => YamlVisitorEvent.$is("Scalar")(e) && e.value === 42))
         assert.isDefined(scalar)
         assert.deepStrictEqual(P.isNotUndefined(scalar) && "path" in scalar ? [...scalar.path] : undefined, ["a", "b"])
       })
@@ -38,7 +38,7 @@ describe("YamlVisitor", () => {
       "emits Pair events with resolved key/value",
       Effect.fnUntraced(function* () {
         const events = yield* Stream.runCollect(YamlVisitor.visit("name: Alice\n"))
-        const pair = O.getOrUndefined(A.findFirst(events, YamlVisitorEvent.$is("Pair")))
+        const pair = O.getOrThrow(A.findFirst(events, YamlVisitorEvent.$is("Pair")))
         assert.isDefined(pair)
         assert.strictEqual(pair?.key, "name")
         assert.strictEqual(pair?.value, "Alice")
@@ -132,10 +132,10 @@ describe("YamlVisitor", () => {
       "emits per-directive events and DocumentStart directives",
       Effect.fnUntraced(function* () {
         const events = yield* Stream.runCollect(YamlVisitor.visit("%YAML 1.2\n---\na: 1\n"))
-        const directiveEvent = O.getOrUndefined(A.findFirst(events, YamlVisitorEvent.$is("Directive")))
+        const directiveEvent = O.getOrThrow(A.findFirst(events, YamlVisitorEvent.$is("Directive")))
         assert.isDefined(directiveEvent)
         assert.strictEqual(directiveEvent?.name, "YAML")
-        const start = O.getOrUndefined(A.findFirst(events, YamlVisitorEvent.$is("DocumentStart")))
+        const start = O.getOrThrow(A.findFirst(events, YamlVisitorEvent.$is("DocumentStart")))
         assert.isDefined(start)
         assert.strictEqual(start?.directives.length, 1)
         assert.strictEqual(start?.directives[0]?.name, "YAML")

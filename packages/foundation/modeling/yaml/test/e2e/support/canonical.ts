@@ -30,16 +30,13 @@ const DQ_CONTROL_ESCAPES = R.fromEntries(
   A.makeBy(0x20, (code) => [String.fromCharCode(code), `\\x${Str.padStart(2, "0")(code.toString(16))}`])
 )
 
-function escapeDoubleQuotedCodeUnit(ch: string): string {
-  const short = DQ_SHORT_ESCAPES[ch]
-  if (P.isNotUndefined(short)) return short
-  return DQ_CONTROL_ESCAPES[ch] ?? ch
-}
+const DQ_ESCAPES: Readonly<Record<string, string>> = { ...DQ_CONTROL_ESCAPES, ...DQ_SHORT_ESCAPES }
 
 function renderSingleLineDoubleQuoted(s: string): string {
   let out = ""
   for (let i = 0; i < s.length; i++) {
-    out += escapeDoubleQuotedCodeUnit(s[i] ?? "")
+    const ch = Str.slice(i, i + 1)(s)
+    out = O.match(R.get(DQ_ESCAPES, ch), { onNone: () => out + ch, onSome: (escape) => out + escape })
   }
   return `"${out}"`
 }
@@ -149,7 +146,7 @@ const SCALAR_ROOT_RULES: ReadonlyArray<ScalarRootRule> = [
 
 const scalarRootCanonical: SingleDocRule = ({ output, root }) => {
   if (!isYamlScalar(root) || !Str.startsWith("--- ")(output)) return undefined
-  const firstAfter = output[4] ?? ""
+  const firstAfter = Str.slice(4, 5)(output)
   for (const rule of SCALAR_ROOT_RULES) {
     const rewritten = rule({ root, output, firstAfter })
     if (P.isNotUndefined(rewritten)) return rewritten
@@ -270,17 +267,14 @@ const splitMultiDocOutput: {
 })
 
 function splitDocStartFromTaggedScalar(segment: string): string {
-  const verbatimMatch = O.getOrNull(Str.match(/^(---) (!<[^>]+>) (.*)$/m)(segment))
-  if (P.isNotNull(verbatimMatch)) {
-    const [whole, dashes, tag, rest] = verbatimMatch
-    return Str.replace(whole, `${dashes} ${tag}\n${rest}`)(segment)
-  }
-  const shorthandMatch = O.getOrNull(Str.match(/^(---) (![^ \n]+) (.*)$/m)(segment))
-  if (P.isNotNull(shorthandMatch)) {
-    const [whole, dashes, tag, rest] = shorthandMatch
-    return Str.replace(whole, `${dashes}\n${tag} ${rest}`)(segment)
-  }
-  return segment
+  return O.match(Str.match(/^(---) (!<[^>]+>) (.*)$/m)(segment), {
+    onSome: ([whole, dashes, tag, rest]) => Str.replace(whole, `${dashes} ${tag}\n${rest}`)(segment),
+    onNone: () =>
+      O.match(Str.match(/^(---) (![^ \n]+) (.*)$/m)(segment), {
+        onSome: ([whole, dashes, tag, rest]) => Str.replace(whole, `${dashes}\n${tag} ${rest}`)(segment),
+        onNone: () => segment
+      })
+  })
 }
 
 function hasReservedDirective(doc: RawYamlDocument): boolean {
@@ -340,7 +334,7 @@ function sourceHasFlowWithIsolatedColon(source: string): boolean {
         text: ""
       }
       for (let i = flowOpen; i < source.length; i++) {
-        if (stepFlowColonScan(scan, source[i] ?? "")) return true
+        if (stepFlowColonScan(scan, Str.slice(i, i + 1)(source))) return true
       }
       return false
     }
@@ -409,8 +403,7 @@ function closeFlowCollection(scan: FlowColonScan): boolean {
 }
 
 function sourceHasMultipleTrailingBlanks(source: string): boolean {
-  const m = O.getOrNull(Str.match(/\n+$/)(source))
-  return P.isNotNull(m) && m[0].length >= 3
+  return O.exists(Str.match(/\n+$/)(source), (m) => m[0].length >= 3)
 }
 
 const PLAIN_UNSAFE_FIRST_CHARS = "?:-{}[],#&*!|>'\"%@`"
@@ -418,7 +411,7 @@ const PLAIN_UNSAFE_FIRST_CHARS = "?:-{}[],#&*!|>'\"%@`"
 function isPlainSafe(s: string): boolean {
   if (s.length === 0) return false
   if (/^[ \t]|[ \t]$/.test(s)) return false
-  if (Str.includes(s[0] ?? "")(PLAIN_UNSAFE_FIRST_CHARS)) return false
+  if (Str.includes(Str.slice(0, 1)(s))(PLAIN_UNSAFE_FIRST_CHARS)) return false
   const parsesAsKeyOrComment = /:(?: |$)/.test(s) || Str.includes(" #")(s)
   return !parsesAsKeyOrComment
 }

@@ -7,6 +7,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import type { CstNode } from "../../src/internal/cst.ts"
+import { childrenOf } from "../../src/internal/cst.ts"
 import { parseCSTAll } from "../../src/internal/cstParser.ts"
 import { fcRuns } from "../support/fcRuns.ts"
 
@@ -45,7 +46,7 @@ const assertSpans: {
   (text: string): (node: CstNode) => void
 } = dual(2, (node: CstNode, text: string): void => {
   assert.strictEqual(node.source, Str.substring(node.offset, node.offset + node.length)(text))
-  for (const child of node.children ?? []) assertSpans(child, text)
+  for (const child of childrenOf(node)) assertSpans(child, text)
 })
 
 describe("CST parser property floor", () => {

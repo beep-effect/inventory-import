@@ -76,7 +76,7 @@ describe("document-start semantic fidelity", () => {
       const input = `${header}---\n---\na: 1\n`
       const diagnostics = YamlLint.run(input, [rule], config)
       assert.strictEqual(diagnostics.length, 1)
-      assert.include(diagnostics[0]?.message ?? "", "Forbidden")
+      assert.include(A.getUnsafe(diagnostics, 0).message, "Forbidden")
       assert.isUndefined(diagnostics[0]?.fix)
       const fixed = Result.getOrThrow(YamlLint.fix(input, [rule], config))
       assert.strictEqual(fixed, input)

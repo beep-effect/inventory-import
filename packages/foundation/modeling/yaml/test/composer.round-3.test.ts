@@ -4,6 +4,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -47,7 +48,7 @@ describe("round-3 explicit empty flow keys", () => {
       const pair = map.items[0]
       assert.ok(pair)
       assert.deepStrictEqual([pair.key.offset, pair.key.length, pair.key.toValue()], [1, 0, null])
-      assert.strictEqual(pair.value?.toValue() ?? null, Str.includes(",")(source) ? null : 1)
+      assert.strictEqual(P.isNull(pair.value) ? null : pair.value.toValue(), Str.includes(",")(source) ? null : 1)
       assertSuccess(Yaml.parseResult(source), Str.includes(",")(source) ? { "": null, next: 1 } : { "": 1 })
     })
   }
@@ -388,7 +389,7 @@ describe("round-3 consumed tag-handle validation", () => {
       assert.deepStrictEqual(composed.streamErrors, [])
       assert.deepStrictEqual(composed.documents[0]?.errors, [])
       assert.deepStrictEqual(
-        A.map(composed.documents[1]?.errors ?? [], (error) => [error.code, error.offset]),
+        A.map(A.getUnsafe(composed.documents, 1).errors, (error) => [error.code, error.offset]),
         [["UnresolvedTag", 54]]
       )
       assert.deepStrictEqual(

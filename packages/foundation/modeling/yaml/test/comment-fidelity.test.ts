@@ -2,7 +2,6 @@ import { assert, describe, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual, identity } from "effect/Function"
-import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
@@ -151,7 +150,7 @@ describe("comment fidelity (#127)", () => {
         assert.strictEqual(pair?.value?.comment, " vc", "the value carries a trailing comment on its own line")
         const out = yield* doc.stringify()
         assert.strictEqual(
-          (O.getOrNull(Str.match(/#/g)(out)) ?? []).length,
+          Str.split("#")(out).length - 1,
           2,
           `a comment was dropped (an emitter that returns the key's comment and stops drops the value's silently): ${yield* S.encodeEffect(JsonString)(out)}`
         )
@@ -720,7 +719,7 @@ describe("comment fidelity (#127)", () => {
           assert.strictEqual(scalar.comment, " hdr")
           const out = yield* doc.stringify()
           assert.strictEqual(
-            (O.getOrNull(Str.match(/#/g)(out)) ?? []).length,
+            Str.split("#")(out).length - 1,
             2,
             "both comments want the key line, because the block-scalar header hoists onto it; the header wins the line and the key's comment spills above, one comment per line, neither dropped"
           )
@@ -877,7 +876,7 @@ describe("comment fidelity (#127)", () => {
         const source = "# a\n---\n# b\n"
         const out = YamlFormat.formatToString(source)
         assert.strictEqual(
-          (O.getOrNull(Str.match(/#/g)(out)) ?? []).length,
+          Str.split("#")(out).length - 1,
           2,
           "the pre-marker run already holds the document header and there is no content node to lead, so the after-marker run once fell through both branches and was discarded"
         )
@@ -930,15 +929,16 @@ describe("comment fidelity (#127)", () => {
           const value = firstMap(doc).items[0]?.value
           assert.instanceOf(value, YamlSeq)
           assert.ok(S.is(YamlSeq)(value))
+          assert.isString(value.commentBefore)
           assert.include(
-            value.commentBefore ?? "",
+            value.commentBefore,
             "lala",
             "both comments sit on the `:` side with the value below, so both lead the value and join into one run"
           )
           const out = yield* doc.stringify()
           assert.strictEqual(YamlFormat.formatToString(out), out)
           assert.strictEqual(
-            (O.getOrNull(Str.match(/#/g)(out)) ?? []).length,
+            Str.split("#")(out).length - 1,
             2,
             "every sibling branch of the block-mapping stringifier consults the value node's own `commentBefore`; the explicit-key (`? k` / `: v`) branch once did not and dropped it on emit (RZP5 and XW4D in the yaml-test-suite corpus are this shape)"
           )

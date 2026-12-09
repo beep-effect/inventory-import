@@ -13,6 +13,7 @@ import type { YamlNode, YamlPair } from "@beep/yaml/YamlNode"
 
 import { composeFlowMap, composeFlowSeq, flattenFlowChildren } from "../../../src/internal/composer/flow.ts"
 import { createState } from "../../../src/internal/composer/state.ts"
+import { childrenOf } from "../../../src/internal/cst.ts"
 import { parseCSTAll } from "../../../src/internal/cstParser.ts"
 import { ParseOptionsInput } from "../../../src/internal/options.ts"
 import { fcRuns } from "../../support/fcRuns.ts"
@@ -35,7 +36,7 @@ const sourceOf = (sample: typeof Sample.Type): string =>
 const compose = (text: string) => {
   const cst = O.getOrThrowWith(
     A.findFirst(
-      parseCSTAll(text)[0]?.children ?? [],
+      A.flatMap(A.take(parseCSTAll(text), 1), childrenOf),
       (child) => child.type === "flow-map" || child.type === "flow-seq"
     ),
     () => Error("Expected flow collection")
@@ -75,7 +76,7 @@ describe("flow composer properties", () => {
           ", "
         )}]`
         const { cst, node } = compose(text)
-        const children = cst.children ?? []
+        const children = childrenOf(cst)
         const first = flattenFlowChildren(
           children,
           createState(text, { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))

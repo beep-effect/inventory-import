@@ -1,4 +1,5 @@
 import { assert, describe, it } from "@effect/vitest"
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 
 import { YamlEdit } from "@beep/yaml/YamlEdit"
@@ -14,11 +15,7 @@ describe("adjacent edit contracts", () => {
       assert.strictEqual(edits[0]?.offset, 0)
       assert.strictEqual(YamlEdit.applyAll("abcd", []), "abcd")
       assert.throws(
-        () =>
-          YamlEdit.applyAll("abcd", [
-            edits[0] ?? YamlEdit.make({ offset: 0, length: 2, content: "A" }),
-            YamlEdit.make({ offset: 1, length: 1, content: "x" })
-          ]),
+        () => YamlEdit.applyAll("abcd", [A.getUnsafe(edits, 0), YamlEdit.make({ offset: 1, length: 1, content: "x" })]),
         /overlapping edits/
       )
     })

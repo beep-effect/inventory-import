@@ -52,11 +52,8 @@ describe("YamlLintConfig", () => {
     assert.throws(() => YamlLintConfig.make({ rules: { "parse-validity": "off" } }))
     assert.throws(() => YamlLintConfig.make({ rules: { "parse-validity": "warning" } }))
     assert.throws(() => YamlLintConfig.make({ rules: { "parse-validity": { severity: "error" } } }))
-    const messageOf = (input: unknown): string => {
-      const r = S.decodeUnknownResult(YamlLintConfig)(input)
-      assertFailure(r, r.pipe(Result.flip, Result.getOrThrow))
-      return Result.isFailure(r) ? r.failure.message : ""
-    }
+    const messageOf = (input: unknown): string =>
+      S.decodeUnknownResult(YamlLintConfig)(input).pipe(Result.flip, Result.getOrThrow).message
     assert.include(
       messageOf({ rules: { "parse-validity": "off" } }),
       'Rule "parse-validity" is always-on',
@@ -74,11 +71,9 @@ describe("YamlLintConfig", () => {
   it("rejects a typo'd option KEY on a built-in rule, naming the key and the rule", () => {
     assert.throws(() => YamlLintConfig.make({ rules: { "line-length": { mxa: 100 } } }))
     const r = S.decodeResult(YamlLintConfig)({ rules: { "line-length": { mxa: 100 } } })
-    assertFailure(r, r.pipe(Result.flip, Result.getOrThrow))
-    if (Result.isFailure(r)) {
-      assert.include(r.failure.message, "line-length")
-      assert.include(r.failure.message, "mxa", "the reviewer's probe: `mxa` must not silently decode to {}")
-    }
+    const rFailure = r.pipe(Result.flip, Result.getOrThrow)
+    assert.include(rFailure.message, "line-length")
+    assert.include(rFailure.message, "mxa", "the reviewer's probe: `mxa` must not silently decode to {}")
     const custom = YamlLintConfig.make({ rules: { "my-rule": { anything: true, extra: 1 } } })
     assert.deepStrictEqual(
       custom.rules["my-rule"],
@@ -90,11 +85,9 @@ describe("YamlLintConfig", () => {
   it("rejects out-of-domain numeric options, naming the field", () => {
     for (const bad of [Number.NaN, -1, 1.5]) {
       const r = S.decodeResult(YamlLintConfig)({ rules: { "line-length": { max: bad } } })
-      assertFailure(r, r.pipe(Result.flip, Result.getOrThrow))
-      if (Result.isFailure(r)) {
-        assert.include(r.failure.message, "max")
-        assert.include(r.failure.message, "non-negative integer")
-      }
+      const rFailure = r.pipe(Result.flip, Result.getOrThrow)
+      assert.include(rFailure.message, "max")
+      assert.include(rFailure.message, "non-negative integer")
     }
     const numericOptionsWithTheSameBound = [
       ["empty-lines", "maxStart"],
@@ -109,14 +102,12 @@ describe("YamlLintConfig", () => {
     }
     for (const rule of ["colon-spacing", "hyphen-spacing"] as const) {
       const r = S.decodeResult(YamlLintConfig)({ rules: { [rule]: { maxSpacesAfter: 0 } } })
-      assertFailure(r, r.pipe(Result.flip, Result.getOrThrow))
-      if (Result.isFailure(r)) {
-        assert.include(
-          r.failure.message,
-          "greater than or equal to 1",
-          "`maxSpacesAfter: 0` would make the fix delete the separation space and fuse the indicator with its content (`- item` → `-item`, `a: val` → `a:val`): the floor is 1, not 0"
-        )
-      }
+      const rFailure = r.pipe(Result.flip, Result.getOrThrow)
+      assert.include(
+        rFailure.message,
+        "greater than or equal to 1",
+        "`maxSpacesAfter: 0` would make the fix delete the separation space and fuse the indicator with its content (`- item` → `-item`, `a: val` → `a:val`): the floor is 1, not 0"
+      )
     }
     const zeroSpacesBeforeColonIsLegal = S.decodeResult(YamlLintConfig)({
       rules: { "colon-spacing": { maxSpacesBefore: 0 } }
@@ -198,18 +189,14 @@ describe("YamlLint.fix", () => {
 
   it("applies surgical fixes through YamlEdit.applyAll", () => {
     const result = YamlLint.fix("a: TODO\nb: TODO\n", [todoRule], config)
-    assertSuccess(result, Result.getOrThrow(result))
-    if (Result.isSuccess(result)) {
-      assert.strictEqual(result.success, "a: DONE\nb: DONE\n")
-    }
+    const resultSuccess = Result.getOrThrow(result)
+    assert.strictEqual(resultSuccess, "a: DONE\nb: DONE\n")
   })
 
   it("preserves comments — the fix is surgical, never a reformat", () => {
     const result = YamlLint.fix("# header\na: TODO # trailing\n", [todoRule], config)
-    assertSuccess(result, Result.getOrThrow(result))
-    if (Result.isSuccess(result)) {
-      assert.strictEqual(result.success, "# header\na: DONE # trailing\n")
-    }
+    const resultSuccess = Result.getOrThrow(result)
+    assert.strictEqual(resultSuccess, "# header\na: DONE # trailing\n")
   })
 
   it("drops the later of two overlapping fixes (earlier wins)", () => {
@@ -237,14 +224,12 @@ describe("YamlLint.fix", () => {
       [todoRule, rival],
       YamlLintConfig.make({ rules: { "no-todo": "error", rival: "error" } })
     )
-    assertSuccess(result, Result.getOrThrow(result))
-    if (Result.isSuccess(result)) {
-      assert.match(
-        result.success,
-        /^a: (DONE|RIVAL)\n$/,
-        "two rules flag the same span: the first fix is applied, the second dropped rather than throwing applyAll's overlap defect"
-      )
-    }
+    const resultSuccess = Result.getOrThrow(result)
+    assert.match(
+      resultSuccess,
+      /^a: (DONE|RIVAL)\n$/,
+      "two rules flag the same span: the first fix is applied, the second dropped rather than throwing applyAll's overlap defect"
+    )
   })
 
   it("drops the later of two zero-length fixes at the same offset (deterministic)", () => {
@@ -273,22 +258,18 @@ describe("YamlLint.fix", () => {
       [insertRule("insert-a", "# A\n"), insertRule("insert-b", "# B\n")],
       YamlLintConfig.make({ rules: { "insert-a": "error", "insert-b": "error" } })
     )
-    assertSuccess(result, Result.getOrThrow(result))
-    if (Result.isSuccess(result)) {
-      assert.strictEqual(
-        result.success,
-        "a: 1\n# A\n",
-        "run() orders equal positions by rule id, so insert-a wins and insert-b is dropped: never both, never in arbitrary order"
-      )
-    }
+    const resultSuccess = Result.getOrThrow(result)
+    assert.strictEqual(
+      resultSuccess,
+      "a: 1\n# A\n",
+      "run() orders equal positions by rule id, so insert-a wins and insert-b is dropped: never both, never in arbitrary order"
+    )
   })
 
   it("fails with YamlParseError on fatally-invalid input", () => {
     const result = YamlLint.fix("a: *missing\n", [todoRule], config)
-    assertFailure(result, result.pipe(Result.flip, Result.getOrThrow))
-    if (Result.isFailure(result)) {
-      assert.instanceOf(result.failure, YamlParseError)
-    }
+    const resultFailure = result.pipe(Result.flip, Result.getOrThrow)
+    assert.instanceOf(resultFailure, YamlParseError)
   })
 })
 
@@ -297,8 +278,7 @@ const importSpecifiers = (source: string): ReadonlyArray<string> => {
   const stripped = Str.replace(/\/\*[\s\S]*?\*\//g, "")(withoutLineComments)
   const out: Array<string> = []
   for (const match of Str.matchAll(/\bfrom\s+["']([^"']+)["']|^\s*import\s+["']([^"']+)["']/gm)(stripped)) {
-    const specifier = match[1] ?? match[2]
-    if (P.isNotUndefined(specifier)) out.push(specifier)
+    out.push(...A.take(A.filter([match[1], match[2]], P.isNotUndefined), 1))
   }
   return out
 }

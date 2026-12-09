@@ -78,8 +78,8 @@ describe("YamlFormat.modify region-confined scalar replacement (#659)", () => {
     Effect.fnUntraced(function* () {
       const text = "flag: value\nother: 1\n"
       const out = yield* modifyToString(text, ["flag"], "123")
-      assert.ok(
-        O.getOrNull(Str.match(/^flag: (['"])123\1\nother: 1\n$/)(out)),
+      assert.isTrue(
+        O.isSome(Str.match(/^flag: (['"])123\1\nother: 1\n$/)(out)),
         '"123" must not re-parse as a number: the stringifier quotes it'
       )
       const edits = yield* modify(text, ["flag"], "123")

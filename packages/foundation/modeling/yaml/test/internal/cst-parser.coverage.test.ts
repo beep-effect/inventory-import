@@ -6,6 +6,7 @@ import * as P from "effect/Predicate"
 import * as Str from "effect/String"
 
 import type { CstNode } from "../../src/internal/cst.ts"
+import { childrenOf } from "../../src/internal/cst.ts"
 import { parseCSTAll } from "../../src/internal/cstParser.ts"
 
 const leaves = (node: CstNode): string =>
@@ -63,7 +64,7 @@ describe("CST parser coverage", () => {
         )}`
         const documents = parseCSTAll(text)
         const errors = (node: CstNode): readonly CstNode[] =>
-          node.type === "error" ? [node] : A.flatMap(node.children ?? [], errors)
+          node.type === "error" ? [node] : A.flatMap(childrenOf(node), errors)
         assert.isAbove(A.flatMap(documents, errors).length, 0)
         assert.strictEqual(A.join(A.map(documents, leaves), ""), text)
       })
@@ -99,7 +100,7 @@ describe("CST parser coverage", () => {
       const text = `${Str.repeat(280)("[")}x${Str.repeat(280)("]")}`
       const documents = parseCSTAll(text)
       const errors = (node: CstNode): readonly CstNode[] =>
-        node.type === "error" ? [node] : A.flatMap(node.children ?? [], errors)
+        node.type === "error" ? [node] : A.flatMap(childrenOf(node), errors)
       const found = A.flatMap(documents, errors)
       assert.isAbove(found.length, 0)
       assert.strictEqual(A.join(A.map(documents, leaves), ""), text)

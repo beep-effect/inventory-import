@@ -51,14 +51,14 @@ describe("YamlTokens", () => {
 
     it("derives line/character from the token offset, never the internal column (the indent on synthetic block-start markers)", () => {
       const tokens = tokensOf("a: 1\nb: 2\n")
-      const b = O.getOrUndefined(A.findFirst(tokens, (t) => t.text === "b"))
+      const b = O.getOrThrow(A.findFirst(tokens, (t) => t.text === "b"))
       assert.isDefined(b)
       assert.strictEqual(b?.line, 1)
       assert.strictEqual(b?.character, 0)
     })
 
     it("tokenizes comments as comment-kind tokens carrying the raw # slice", () => {
-      const comment = O.getOrUndefined(A.findFirst(tokensOf("a: 1 # note\n"), (t) => t.kind === "comment"))
+      const comment = O.getOrThrow(A.findFirst(tokensOf("a: 1 # note\n"), (t) => t.kind === "comment"))
       assert.isDefined(comment)
       assert.strictEqual(comment?.text, "# note")
     })
@@ -119,7 +119,7 @@ describe("public token CR positions", () => {
     })
   }
   it("indexes adjacent lone CR and CRLF breaks separately", () => {
-    const key = O.getOrUndefined(A.findFirst(tokensOf("a: 1\r\r\nb: 2"), (token) => token.text === "b"))
+    const key = O.getOrThrow(A.findFirst(tokensOf("a: 1\r\r\nb: 2"), (token) => token.text === "b"))
     assert.strictEqual(key?.line, 2)
     assert.strictEqual(key?.character, 0)
   })

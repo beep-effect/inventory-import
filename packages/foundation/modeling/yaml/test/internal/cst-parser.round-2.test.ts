@@ -5,6 +5,7 @@ import * as O from "effect/Option"
 
 import { Yaml } from "@beep/yaml/Yaml"
 
+import { childrenOf } from "../../src/internal/cst.ts"
 import { parseCSTAll } from "../../src/internal/cstParser.ts"
 import * as Lexer from "../../src/internal/lexer.ts"
 
@@ -31,10 +32,10 @@ describe("CST explicit mapping indentation regressions", () => {
         () =>
           Effect.sync(() => {
             const document = A.getUnsafe(parseCSTAll(source), 0)
-            const maps = A.filter(document.children ?? [], (node) => node.type === "block-map")
+            const maps = A.filter(childrenOf(document), (node) => node.type === "block-map")
             assert.strictEqual(maps.length, 1)
             assert.deepStrictEqual(
-              A.filter(A.getUnsafe(maps, 0).children ?? [], (node) => node.type === "block-map"),
+              A.filter(childrenOf(A.getUnsafe(maps, 0)), (node) => node.type === "block-map"),
               []
             )
             assert.include(A.getUnsafe(maps, 0).source, "b: 2")
@@ -49,7 +50,7 @@ describe("CST explicit mapping indentation regressions", () => {
     Effect.fnUntraced(function* () {
       const source = " ? a\n : 1\n? b\n: 2\n"
       const document = A.getUnsafe(parseCSTAll(source), 0)
-      const maps = A.filter(document.children ?? [], (node) => node.type === "block-map")
+      const maps = A.filter(childrenOf(document), (node) => node.type === "block-map")
       assert.strictEqual(maps.length, 2)
       assert.deepStrictEqual(
         A.map(maps, (node) => node.source),
@@ -57,7 +58,7 @@ describe("CST explicit mapping indentation regressions", () => {
       )
       for (const map of maps) {
         assert.deepStrictEqual(
-          A.filter(map.children ?? [], (node) => node.type === "block-map"),
+          A.filter(childrenOf(map), (node) => node.type === "block-map"),
           []
         )
       }
@@ -73,9 +74,9 @@ describe("CST explicit mapping indentation regressions", () => {
       const parsed1 = yield* Yaml.parse(source)
       assert.deepStrictEqual(parsed1, { a: { b: 1, c: 2 }, d: 3 })
       const document = A.getUnsafe(parseCSTAll(source), 0)
-      const maps = A.filter(document.children ?? [], (node) => node.type === "block-map")
+      const maps = A.filter(childrenOf(document), (node) => node.type === "block-map")
       assert.strictEqual(maps.length, 1)
-      const nested = A.filter(A.getUnsafe(maps, 0).children ?? [], (node) => node.type === "block-map")
+      const nested = A.filter(childrenOf(A.getUnsafe(maps, 0)), (node) => node.type === "block-map")
       assert.strictEqual(nested.length, 1)
     })
   )

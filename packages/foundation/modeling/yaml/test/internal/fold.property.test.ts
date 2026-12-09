@@ -10,6 +10,7 @@ import { parse } from "yaml"
 
 import { Yaml } from "@beep/yaml/Yaml"
 
+import type { BlockFoldedLayout } from "../../src/internal/fold.ts"
 import {
   foldRenderedScalar,
   foldScalarLine,
@@ -19,10 +20,10 @@ import {
 } from "../../src/internal/fold.ts"
 import { fcRuns } from "../support/fcRuns.ts"
 
-const nullable =
-  <Args extends ReadonlyArray<unknown>>(render: (...args: Args) => O.Option<string>) =>
-  (...args: Args): string | null =>
-    O.getOrNull(render(...args))
+const blockRenders: ReadonlyArray<(s: string, layout: BlockFoldedLayout) => O.Option<string>> = [
+  renderBlockLiteral,
+  renderBlockFolded
+]
 
 const runs = { arbitrary: fcRuns(100) }
 const words = S.Literals(["alpha", "beta", "gamma", "delta", "\tbeta", "alpha\t beta", "gamma \tdelta"]).pipe(
@@ -70,8 +71,8 @@ it.effect.prop(
         value,
         `"${value}"`,
         `'${value}'`,
-        O.getOrNull(renderBlockLiteral(value, { indent: "  " })),
-        O.getOrNull(renderBlockFolded(value, { indent: "  " }))
+        O.getOrThrow(renderBlockLiteral(value, { indent: "  " })),
+        O.getOrThrow(renderBlockFolded(value, { indent: "  " }))
       ]
       for (const style of styles) {
         const source = yield* Effect.fromNullishOr(style)
@@ -93,13 +94,13 @@ it.effect.prop(
   [blockValue],
   ([value]) =>
     Effect.gen(function* () {
-      for (const render of [nullable(renderBlockLiteral), nullable(renderBlockFolded)]) {
-        const rendered = render(value, { indent: "  ", explicitChomp: "keep" })
+      for (const render of blockRenders) {
+        const rendered = O.getOrThrow(render(value, { indent: "  ", explicitChomp: "keep" }))
         const parsed = yield* Yaml.parse(`${rendered}\n`)
         assert.strictEqual(parsed, value)
         assert.strictEqual(parse(`${rendered}\n`), value)
         const string = yield* S.decodeUnknownEffect(S.String)(parsed)
-        assert.strictEqual(render(string, { indent: "  ", explicitChomp: "keep" }), rendered)
+        assertSome(render(string, { indent: "  ", explicitChomp: "keep" }), rendered)
         const stringify7 = yield* Yaml.stringify(parsed)
         const parsed3 = yield* Yaml.parse(stringify7)
         assert.deepStrictEqual(parsed3, parsed)
@@ -113,9 +114,8 @@ it.effect.prop(
   [quotedValue],
   ([value]) =>
     Effect.gen(function* () {
-      const rendered = O.getOrNull(renderSingleQuotedMultiline(value, "  "))
-      assert.isNotNull(rendered)
-      const source = yield* Effect.fromNullishOr(rendered)
+      const rendered = O.getOrThrow(renderSingleQuotedMultiline(value, "  "))
+      const source = rendered
       const parsed = yield* Yaml.parse(`${source}\n`)
       assert.strictEqual(parsed, value)
       assert.strictEqual(parse(`${source}\n`), value)

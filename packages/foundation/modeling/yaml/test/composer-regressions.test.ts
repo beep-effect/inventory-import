@@ -27,6 +27,7 @@ import {
   lineIndentColumn,
   sameLine
 } from "../src/internal/composer/state.ts"
+import { childrenOf } from "../src/internal/cst.ts"
 import { parseCSTAll } from "../src/internal/cstParser.ts"
 import { ParseOptionsInput } from "../src/internal/options.ts"
 import { RawDirective } from "../src/internal/rawDocument.ts"
@@ -351,12 +352,12 @@ describe("g8 required composer regressions", () => {
   it("keeps separator-validation source reads linear on malformed comma-free segments", () => {
     const readsAt = (count: number): number => {
       const text = `{k: ${Str.repeat(count)("x [b] ")}}`
-      const cst = O.getOrUndefined(
-        A.findFirst(parseCSTAll(text)[0]?.children ?? [], (child) => child.type === "flow-map")
+      const cst = O.getOrThrow(
+        A.findFirst(A.flatMap(A.take(parseCSTAll(text), 1), childrenOf), (child) => child.type === "flow-map")
       )
       assert.ok(cst)
       let reads = 0
-      const children = A.map(cst.children ?? [], (child) => ({
+      const children = A.map(childrenOf(cst), (child) => ({
         ...child,
         get source() {
           reads++

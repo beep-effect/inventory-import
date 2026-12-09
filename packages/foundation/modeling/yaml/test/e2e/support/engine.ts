@@ -106,7 +106,7 @@ export function parse(
   >(
     (args) => P.isString(args[0]),
     function parse(text: string, options?: ParseOptionsInput): Effect.Effect<unknown, RawParseFailure> {
-      const uniqueKeys = options?.uniqueKeys ?? true
+      const uniqueKeys = (P.isUndefined(options) ? ParseOptionsInput.make({}) : options).uniqueKeys
       return parseDocument(text, options).pipe(
         Effect.flatMap((doc) => {
           if (uniqueKeys) {

@@ -52,7 +52,7 @@ describe("direct rule option isolation", () => {
       indentSequences: "invalid"
     })
     assert.strictEqual(diagnostics.length, 1)
-    assert.include(diagnostics[0]?.message ?? "", "expected 4")
+    assert.include(A.getUnsafe(diagnostics, 0).message, "expected 4")
   })
   it("indentation retains indentSequences when spaces is invalid", () => {
     const diagnostics = checkWithUndecodedOptions("indentation", "a:\n  - x\n", {
@@ -60,7 +60,7 @@ describe("direct rule option isolation", () => {
       indentSequences: false
     })
     assert.strictEqual(diagnostics.length, 1)
-    assert.include(diagnostics[0]?.message ?? "", "should not be indented")
+    assert.include(A.getUnsafe(diagnostics, 0).message, "should not be indented")
   })
   it("line-length retains max when severity is invalid", () => {
     const diagnostics = checkWithUndecodedOptions("line-length", "a: long\n", { max: 4, severity: "invalid" })
@@ -73,12 +73,12 @@ describe("direct rule option isolation", () => {
       required: "invalid"
     })
     assert.strictEqual(diagnostics.length, 1)
-    assert.include(diagnostics[0]?.message ?? "", "single quotes")
+    assert.include(A.getUnsafe(diagnostics, 0).message, "single quotes")
   })
   it("quoted-strings retains required when quoteType is invalid", () => {
     const diagnostics = checkWithUndecodedOptions("quoted-strings", "a: x\n", { quoteType: "invalid", required: true })
     assert.strictEqual(diagnostics.length, 1)
-    assert.include(diagnostics[0]?.message ?? "", "should be quoted")
+    assert.include(A.getUnsafe(diagnostics, 0).message, "should be quoted")
   })
   it("truthy retains allowed when checkKeys is invalid", () => {
     assert.deepStrictEqual(

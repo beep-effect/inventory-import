@@ -105,14 +105,14 @@ describe("independent direct-call rule options", () => {
       assert.deepStrictEqual(checkBypassingConfigValidation(unmarked, rule, options), [])
       const diagnostics = checkBypassingConfigValidation(marked, rule, options)
       assert.strictEqual(diagnostics.length, 1)
-      assert.include(diagnostics[0]?.message ?? "", "Forbidden")
+      assert.include(A.getUnsafe(diagnostics, 0).message, "Forbidden")
       assert.isDefined(diagnostics[0]?.fix)
     })
     it(`${id} defaults an invalid present field independently`, () => {
       assert.deepStrictEqual(checkBypassingConfigValidation(marked, rule, { present: 0, severity: "invalid" }), [])
       const diagnostics = checkBypassingConfigValidation(unmarked, rule, { present: 0, severity: "invalid" })
       assert.strictEqual(diagnostics.length, 1)
-      assert.include(diagnostics[0]?.message ?? "", "Missing")
+      assert.include(A.getUnsafe(diagnostics, 0).message, "Missing")
     })
   }
 })

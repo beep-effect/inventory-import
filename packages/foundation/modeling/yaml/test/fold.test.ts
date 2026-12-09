@@ -10,6 +10,7 @@ import { parse } from "yaml"
 
 import { RawEdit, computeEdits } from "../src/internal/diff.ts"
 import { deepEqual } from "../src/internal/equal.ts"
+import type { BlockFoldedLayout } from "../src/internal/fold.ts"
 import {
   foldRenderedScalar,
   foldScalarLine,
@@ -21,10 +22,10 @@ import { RequoteScalarInput, requoteScalarText } from "../src/internal/requote.t
 
 const UnknownJson = S.fromJsonString(S.Unknown)
 
-const nullable =
-  <Args extends ReadonlyArray<unknown>>(render: (...args: Args) => O.Option<string>) =>
-  (...args: Args): string | null =>
-    O.getOrNull(render(...args))
+const blockRenders: ReadonlyArray<(s: string, layout: BlockFoldedLayout) => O.Option<string>> = [
+  renderBlockLiteral,
+  renderBlockFolded
+]
 
 describe("plain data-first rendering helpers", () => {
   it("renders block scalars with omitted optional arguments and oracle defaults", () => {
@@ -63,13 +64,13 @@ describe("plain data-first rendering helpers", () => {
 describe("folded scalar more-indented transitions", () => {
   for (const value of [" a\nb", "\ta\nb", "a\n b\nc", " a\n\nb", "a\nb", "a\n\nb", " a\nb\n", " a\nb\n\n"]) {
     it(`round-trips ${Result.getOrThrowWith(S.encodeUnknownResult(UnknownJson)(value), identity)} through an independent parser`, () => {
-      const rendered = O.getOrNull(renderBlockFolded(value, { indent: "  " }))
+      const rendered = O.getOrThrow(renderBlockFolded(value, { indent: "  " }))
       assert.strictEqual(parse(`${rendered}\n`), value)
     })
   }
   it("emits no compensation blank after a more-indented line", () => {
     assert.strictEqual(
-      O.getOrNull(renderBlockFolded(" a\nb", { indent: "  " })),
+      O.getOrThrow(renderBlockFolded(" a\nb", { indent: "  " })),
       ">2-\n   a\n  b",
       'verified against af7566a9: upstream emits ">2-\\n   a\\n\\n  b" for " a\\nb", which the independent yaml parser resolves to " a\\n\\nb"; YAML 1.2 already preserves a break following a more-indented line, so no blank is needed'
     )
@@ -78,10 +79,9 @@ describe("folded scalar more-indented transitions", () => {
 
 describe("block and single-quoted representability regressions", () => {
   it("preserves every nonempty newline-only body with omitted chomp arguments", () => {
-    for (const render of [nullable(renderBlockLiteral), nullable(renderBlockFolded)]) {
+    for (const render of blockRenders) {
       for (const value of ["\n", "\n\n", "\n\n\n"]) {
-        const rendered = render(value, { indent: "  " })
-        assert.isNotNull(rendered)
+        const rendered = O.getOrThrow(render(value, { indent: "  " }))
         assert.strictEqual(parse(`${rendered}\n`), value)
       }
     }
@@ -91,19 +91,19 @@ describe("block and single-quoted representability regressions", () => {
       assertNone(renderSingleQuotedMultiline(value, "  "))
     }
     assert.strictEqual(
-      parse(`${O.getOrNull(renderSingleQuotedMultiline("a\nb ", "  "))}\n`),
+      parse(`${O.getOrThrow(renderSingleQuotedMultiline("a\nb ", "  "))}\n`),
       "a\nb ",
       "whitespace on the last content line survives when no interior break follows it"
     )
   })
   it("rejects out-of-range required indicators and preserves every valid width", () => {
-    for (const render of [nullable(renderBlockLiteral), nullable(renderBlockFolded)]) {
+    for (const render of blockRenders) {
       for (const indent of ["", "          "]) {
-        assert.strictEqual(render(" x", { indent }), null)
-        assert.strictEqual(render("\n\nx", { indent }), null)
+        assertNone(render(" x", { indent }))
+        assertNone(render("\n\nx", { indent }))
       }
       for (let width = 1; width <= 9; width++) {
-        assert.strictEqual(parse(`${render(" x", { indent: Str.repeat(width)(" ") })}\n`), " x")
+        assert.strictEqual(parse(`${O.getOrThrow(render(" x", { indent: Str.repeat(width)(" ") }))}\n`), " x")
       }
     }
     assertNone(renderBlockLiteral("x", { indent: "", preserveKeep: false, explicitIndent: 0 }))

@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest"
-import { assertFailure, assertSuccess } from "@effect/vitest/utils"
+import { assertSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
@@ -134,9 +134,6 @@ export const testRule: {
         if (P.isNotUndefined(fixture.fixed)) {
           const result = YamlLint.fix(fixture.input, [rule], configFor(rule, fixture))
           assertSuccess(result, fixture.fixed)
-          if (Result.isSuccess(result)) {
-            assert.strictEqual(result.success, fixture.fixed)
-          }
         }
       })
     }
@@ -212,7 +209,7 @@ const assertFloors: {
   (evidence: StyleEvidence, floors: Record<string, number>): (rule: YamlRule) => void
 } = dual(3, (rule: YamlRule, evidence: StyleEvidence, floors: Record<string, number>): void => {
   for (const [dimension, value] of R.toEntries(floors)) {
-    const floor = O.getOrUndefined(A.findFirst(evidence.floors, (f) => f.rule === rule.id && f.dimension === dimension))
+    const floor = O.getOrThrow(A.findFirst(evidence.floors, (f) => f.rule === rule.id && f.dimension === dimension))
     assert.isDefined(floor, `expected a floor for ${rule.id}.${dimension}`)
     assert.strictEqual(floor?.value, value, `floor ${rule.id}.${dimension}`)
   }
@@ -236,10 +233,9 @@ const assertStrictConflict: {
 } = dual(
   4,
   (rule: YamlRule, fixture: InferenceFixture, expectation: ConflictExpectation, strict: StrictResolution): void => {
-    assertFailure(strict, strict.pipe(Result.flip, Result.getOrThrow))
-    if (!Result.isFailure(strict)) return
-    const conflict = O.getOrUndefined(
-      A.findFirst(strict.failure.conflicts, (c) => c.rule === rule.id && c.dimension === expectation.dimension)
+    const strictFailure = strict.pipe(Result.flip, Result.getOrThrow)
+    const conflict = O.getOrThrow(
+      A.findFirst(strictFailure.conflicts, (c) => c.rule === rule.id && c.dimension === expectation.dimension)
     )
     assert.isDefined(conflict, `expected a conflict on ${rule.id}.${expectation.dimension}`)
     if (P.isUndefined(conflict)) return
@@ -256,12 +252,11 @@ const assertStrictResolved: {
   (rule: YamlRule, expectation: InferenceExpectation, strict: StrictResolution): void
   (expectation: InferenceExpectation, strict: StrictResolution): (rule: YamlRule) => void
 } = dual(3, (rule: YamlRule, expectation: InferenceExpectation, strict: StrictResolution): void => {
-  assertSuccess(strict, Result.getOrThrow(strict))
-  if (!Result.isSuccess(strict)) return
+  const strictSuccess = Result.getOrThrow(strict)
   if (expectation.kind === "options") {
-    assert.deepStrictEqual(strict.success.rules[rule.id], expectation.options)
+    assert.deepStrictEqual(strictSuccess.rules[rule.id], expectation.options)
   } else {
-    assert.isUndefined(strict.success.rules[rule.id], "unobserved must fall back to defaults, not infer")
+    assert.isUndefined(strictSuccess.rules[rule.id], "unobserved must fall back to defaults, not infer")
   }
 })
 

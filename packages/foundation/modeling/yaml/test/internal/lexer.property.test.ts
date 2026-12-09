@@ -144,7 +144,7 @@ describe("lexer property floor", () => {
         assert.strictEqual(tokens.length, 1)
         assert.strictEqual(tokens[0]?.kind, "scalar")
         assert.strictEqual(tokens[0]?.value, value)
-        const rendered = stringify(tokens[0]?.value ?? "")
+        const rendered = stringify(A.getUnsafe(tokens, 0).value)
         assert.strictEqual(rendered, source)
         assert.deepStrictEqual(lexAll(rendered), tokens)
       }),

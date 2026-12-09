@@ -425,10 +425,8 @@ describe("Yaml", () => {
   describe("parseAllResult (synchronous Result twin of parseAll)", () => {
     it("succeeds with every document's value, in order", () => {
       const result = Yaml.parseAllResult("name: first\n---\nname: second\n---\nname: third\n")
-      if (!Result.isSuccess(result)) {
-        assert.fail("parseAllResult must succeed on a valid multi-document stream")
-      }
-      assert.deepStrictEqual(result.success, [{ name: "first" }, { name: "second" }, { name: "third" }])
+      const resultSuccess = Result.getOrThrow(result)
+      assert.deepStrictEqual(resultSuccess, [{ name: "first" }, { name: "second" }, { name: "third" }])
     })
 
     it("fails typed when the SECOND document carries a fatal diagnostic (whole-stream validity)", () => {
@@ -436,19 +434,16 @@ describe("Yaml", () => {
       assert.doesNotThrow(() => {
         result = Yaml.parseAllResult("a: 1\n---\nb: *missing\n")
       })
-      assertFailure(result, result.pipe(Result.flip, Result.getOrThrow))
-      if (!Result.isFailure(result)) return
-      assert.instanceOf(result.failure, YamlParseError)
-      assert.isTrue(A.some(result.failure.diagnostics, (d) => d.code === "UndefinedAlias"))
+      const resultFailure = result.pipe(Result.flip, Result.getOrThrow)
+      assert.instanceOf(resultFailure, YamlParseError)
+      assert.isTrue(A.some(resultFailure.diagnostics, (d) => d.code === "UndefinedAlias"))
     })
 
     it("an empty stream succeeds with one empty document, matching parse('')", () => {
       const result = Yaml.parseAllResult("")
-      if (!Result.isSuccess(result)) {
-        assert.fail("parseAllResult must succeed on an empty stream")
-      }
+      const resultSuccess = Result.getOrThrow(result)
       assert.deepStrictEqual(
-        result.success,
+        resultSuccess,
         [null],
         'the engine composes "" as a single empty document (reference-`yaml` parity, and the same reading Yaml.parse gives: "" → null), so the stream form is [null]: success, never a failure'
       )
@@ -458,10 +453,9 @@ describe("Yaml", () => {
       const text = "name: Alice\nage: 30\n"
       const all = Yaml.parseAllResult(text)
       const one = Yaml.parseResult(text)
-      if (!Result.isSuccess(all) || !Result.isSuccess(one)) {
-        assert.fail("both parse paths must succeed on a valid single document")
-      }
-      assert.deepStrictEqual(all.success, [one.success])
+      const allSuccess = Result.getOrThrow(all)
+      const oneSuccess = Result.getOrThrow(one)
+      assert.deepStrictEqual(allSuccess, [oneSuccess])
     })
 
     it.effect(
@@ -469,20 +463,16 @@ describe("Yaml", () => {
       Effect.fnUntraced(function* () {
         const valid = "a: &x 1\nb: *x\n---\nc: 2\n"
         const syncResult = Yaml.parseAllResult(valid)
-        if (!Result.isSuccess(syncResult)) {
-          assert.fail("parseAllResult must succeed on valid input")
-        }
+        const syncResultSuccess = Result.getOrThrow(syncResult)
         const parsedAll14 = yield* Yaml.parseAll(valid)
-        assert.deepStrictEqual(syncResult.success, parsedAll14)
+        assert.deepStrictEqual(syncResultSuccess, parsedAll14)
 
         const invalid = "a: 1\n---\nb: *missing\n"
         const error = yield* Effect.flip(Yaml.parseAll(invalid))
         const sync = Yaml.parseAllResult(invalid)
-        if (!Result.isFailure(sync)) {
-          assert.fail("parseAllResult must fail when any document is fatal")
-        }
+        const syncFailure = sync.pipe(Result.flip, Result.getOrThrow)
         assert.deepStrictEqual(
-          A.map(sync.failure.diagnostics, (d) => d.code),
+          A.map(syncFailure.diagnostics, (d) => d.code),
           A.map(error.diagnostics, (d) => d.code)
         )
       })
@@ -490,21 +480,19 @@ describe("Yaml", () => {
 
     it("anchors are document-scoped — an alias cannot reach a previous document's anchor", () => {
       const result = Yaml.parseAllResult("a: &shared 1\n---\nb: *shared\n")
-      assertFailure(result, result.pipe(Result.flip, Result.getOrThrow))
-      if (!Result.isFailure(result)) return
-      assert.isTrue(A.some(result.failure.diagnostics, (d) => d.code === "UndefinedAlias"))
+      const resultFailure = result.pipe(Result.flip, Result.getOrThrow)
+      assert.isTrue(A.some(resultFailure.diagnostics, (d) => d.code === "UndefinedAlias"))
     })
 
     it("an anchor on a complex mapping key resolves identically to parseResult (incremental registration)", () => {
       const text = "{ &x [k]: *x }"
       const all = Yaml.parseAllResult(text)
       const one = Yaml.parseResult(text)
-      if (!Result.isSuccess(all) || !Result.isSuccess(one)) {
-        assert.fail("both parse paths must succeed on a complex-key anchor")
-      }
+      const allSuccess = Result.getOrThrow(all)
+      const oneSuccess = Result.getOrThrow(one)
       assert.deepStrictEqual(
-        all.success,
-        [one.success],
+        allSuccess,
+        [oneSuccess],
         'a pre-built anchor map would resolve `*x` to `["k"]` even though extraction never re-registers non-scalar mapping keys; parseResult\'s incremental registration yields null, and the two paths must agree'
       )
     })
@@ -512,9 +500,8 @@ describe("Yaml", () => {
     it("fails on the fatal stream errors the format path refuses — one predicate, one contract", () => {
       const misplaced = "a: 1\n%YAML 1.2\n---\nb: 2\n"
       const result = Yaml.parseAllResult(misplaced)
-      assertFailure(result, result.pipe(Result.flip, Result.getOrThrow))
-      if (!Result.isFailure(result)) return
-      assert.isTrue(A.some(result.failure.diagnostics, (d) => d.code === "InvalidDirective"))
+      const resultFailure = result.pipe(Result.flip, Result.getOrThrow)
+      assert.isTrue(A.some(resultFailure.diagnostics, (d) => d.code === "InvalidDirective"))
       assert.deepStrictEqual(
         YamlFormat.format(misplaced),
         [],
@@ -1379,11 +1366,9 @@ describe("Yaml", () => {
       Effect.fnUntraced(function* () {
         const text = "name: Alice\nage: 30\ntags:\n  - a\n  - b"
         const result = Yaml.parseResult(text)
-        if (!Result.isSuccess(result)) {
-          assert.fail("parseResult must succeed on valid input")
-        }
+        const resultSuccess = Result.getOrThrow(result)
         const parsed79 = yield* Yaml.parse(text)
-        assert.deepStrictEqual(result.success, parsed79)
+        assert.deepStrictEqual(resultSuccess, parsed79)
       })
     )
 
@@ -1392,10 +1377,9 @@ describe("Yaml", () => {
       assert.doesNotThrow(() => {
         result = Yaml.parseResult("a: *missing")
       })
-      assertFailure(result, result.pipe(Result.flip, Result.getOrThrow))
-      if (!Result.isFailure(result)) return
-      assert.instanceOf(result.failure, YamlParseError)
-      assert.isTrue(A.some(result.failure.diagnostics, (d) => d.code === "UndefinedAlias"))
+      const resultFailure = result.pipe(Result.flip, Result.getOrThrow)
+      assert.instanceOf(resultFailure, YamlParseError)
+      assert.isTrue(A.some(resultFailure.diagnostics, (d) => d.code === "UndefinedAlias"))
     })
 
     it.effect(
@@ -1403,11 +1387,9 @@ describe("Yaml", () => {
       Effect.fnUntraced(function* () {
         const value = { name: "Alice", nested: { list: [1, 2, true, null] } }
         const result = Yaml.stringifyResult(value)
-        if (!Result.isSuccess(result)) {
-          assert.fail("stringifyResult must succeed on valid input")
-        }
+        const resultSuccess = Result.getOrThrow(result)
         const stringify80 = yield* Yaml.stringify(value)
-        assert.strictEqual(result.success, stringify80)
+        assert.strictEqual(resultSuccess, stringify80)
       })
     )
 
@@ -1418,10 +1400,9 @@ describe("Yaml", () => {
       assert.doesNotThrow(() => {
         result = Yaml.stringifyResult(value)
       })
-      assertFailure(result, result.pipe(Result.flip, Result.getOrThrow))
-      if (!Result.isFailure(result)) return
-      assert.instanceOf(result.failure, YamlStringifyError)
-      assert.strictEqual(result.failure.diagnostics[0]?.code, "CircularReference")
+      const resultFailure = result.pipe(Result.flip, Result.getOrThrow)
+      assert.instanceOf(resultFailure, YamlStringifyError)
+      assert.strictEqual(resultFailure.diagnostics[0]?.code, "CircularReference")
     })
 
     it("stringifyResult surfaces a deep-nesting overflow as a typed Failure, never a stack overflow", () => {
@@ -1431,9 +1412,8 @@ describe("Yaml", () => {
       assert.doesNotThrow(() => {
         result = Yaml.stringifyResult(value)
       })
-      assertFailure(result, result.pipe(Result.flip, Result.getOrThrow))
-      if (!Result.isFailure(result)) return
-      assert.strictEqual(result.failure.diagnostics[0]?.code, "NestingDepthExceeded")
+      const resultFailure = result.pipe(Result.flip, Result.getOrThrow)
+      assert.strictEqual(resultFailure.diagnostics[0]?.code, "NestingDepthExceeded")
     })
 
     it("parseResult surfaces an alias 'billion laughs' bomb as a typed Failure, never OOM", () => {
@@ -1458,9 +1438,8 @@ describe("Yaml", () => {
       assert.doesNotThrow(() => {
         result = Yaml.parseResult(A.join(lines, "\n"))
       })
-      assertFailure(result, result.pipe(Result.flip, Result.getOrThrow))
-      if (!Result.isFailure(result)) return
-      assert.isTrue(A.some(result.failure.diagnostics, (d) => d.code === "AliasCountExceeded"))
+      const resultFailure = result.pipe(Result.flip, Result.getOrThrow)
+      assert.isTrue(A.some(resultFailure.diagnostics, (d) => d.code === "AliasCountExceeded"))
     })
   })
 

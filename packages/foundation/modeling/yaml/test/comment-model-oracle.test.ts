@@ -1,4 +1,5 @@
 import { assert, describe, it } from "@effect/vitest"
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as P from "effect/Predicate"
@@ -206,7 +207,7 @@ describe("node-level comment model — oracle contract (yaml@2.9.0)", () => {
       Effect.fnUntraced(function* () {
         const doc = yield* YamlDocument.parse("? |\n  k\n: v # t\n")
         assert.deepStrictEqual(
-          commentsOf(rootMap(doc).items[0]?.value ?? null),
+          commentsOf(A.getUnsafe(rootMap(doc).items, 0).value),
           { comment: " t" },
           "previously dropped: a multi-line key has no line that can carry a `#`, and the single pair slot put the comment there; the value node has a line of its own"
         )
@@ -217,7 +218,7 @@ describe("node-level comment model — oracle contract (yaml@2.9.0)", () => {
       "a sequence key's pair comment lands on the value",
       Effect.fnUntraced(function* () {
         const doc = yield* YamlDocument.parse("? - k\n: v # t\n")
-        assert.deepStrictEqual(commentsOf(rootMap(doc).items[0]?.value ?? null), { comment: " t" })
+        assert.deepStrictEqual(commentsOf(A.getUnsafe(rootMap(doc).items, 0).value), { comment: " t" })
       })
     )
 
@@ -225,7 +226,7 @@ describe("node-level comment model — oracle contract (yaml@2.9.0)", () => {
       "a value's own leading comment stays on the value",
       Effect.fnUntraced(function* () {
         const doc = yield* YamlDocument.parse("? - k\n:\n  # lead\n  - v\n")
-        assert.deepStrictEqual(commentsOf(rootMap(doc).items[0]?.value ?? null), { commentBefore: " lead" })
+        assert.deepStrictEqual(commentsOf(A.getUnsafe(rootMap(doc).items, 0).value), { commentBefore: " lead" })
       })
     )
   })
@@ -238,7 +239,7 @@ describe("node-level comment model — oracle contract (yaml@2.9.0)", () => {
         const inner = rootMap(doc).items[0]?.value
         assert.instanceOf(inner, YamlMap)
         assert.ok(S.is(YamlMap)(inner))
-        assert.deepStrictEqual(commentsOf(inner.items[0]?.key ?? null), { commentBefore: " lead" })
+        assert.deepStrictEqual(commentsOf(A.getUnsafe(inner.items, 0).key), { commentBefore: " lead" })
       })
     )
 
@@ -249,7 +250,7 @@ describe("node-level comment model — oracle contract (yaml@2.9.0)", () => {
         const inner = rootMap(doc).items[0]?.value
         assert.instanceOf(inner, YamlSeq)
         assert.ok(S.is(YamlSeq)(inner))
-        assert.deepStrictEqual(commentsOf(inner.items[0] ?? null), { commentBefore: " lead" })
+        assert.deepStrictEqual(commentsOf(A.getUnsafe(inner.items, 0)), { commentBefore: " lead" })
       })
     )
 
@@ -257,7 +258,7 @@ describe("node-level comment model — oracle contract (yaml@2.9.0)", () => {
       "a trailing comment after a flow collection belongs to that collection",
       Effect.fnUntraced(function* () {
         const doc = yield* YamlDocument.parse("a: {b: 1} # t\n")
-        assert.deepStrictEqual(commentsOf(rootMap(doc).items[0]?.value ?? null), { comment: " t" })
+        assert.deepStrictEqual(commentsOf(A.getUnsafe(rootMap(doc).items, 0).value), { comment: " t" })
       })
     )
   })

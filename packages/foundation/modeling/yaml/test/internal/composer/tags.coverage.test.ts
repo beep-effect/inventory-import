@@ -14,7 +14,7 @@ import { RawDiagnostic } from "../../../src/internal/diagnostics.ts"
 import { ParseOptionsInput } from "../../../src/internal/options.ts"
 import { RawDirective } from "../../../src/internal/rawDocument.ts"
 
-const stateFor = (text = "") => createState(text, { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
+const stateFor = (text: string) => createState(text, { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
 const token: {
   (source: string, offset: number): (type: CstNodeType) => CstNode
   (type: CstNodeType, source: string, offset: number): CstNode
@@ -28,7 +28,7 @@ const token: {
 describe("tag composer coverage", () => {
   it.effect("tag handles resolve defaults, custom prefixes, empty prefixes and verbatim URIs", () =>
     Effect.sync(() => {
-      const state = stateFor()
+      const state = stateFor("")
       for (const [tag, expected] of [
         ["!", "!"],
         ["plain", "plain"],
@@ -84,7 +84,7 @@ describe("tag composer coverage", () => {
   )
   it.effect("document validation handles empty CSTs, local directives and nested malformed tags", () =>
     Effect.sync(() => {
-      const state = stateFor()
+      const state = stateFor("")
       validateTagHandlesInDocument(token("document", "", 0), state, "all")
       const children = [
         token("directive", "plain", 0),
@@ -105,7 +105,7 @@ describe("tag composer coverage", () => {
           ["UnresolvedTag", 100]
         ]
       )
-      const second = stateFor()
+      const second = stateFor("")
       validateTagHandlesInDocument(
         { ...token("document", "", 0), children: [token("tag", "!app!x", 0)] },
         second,

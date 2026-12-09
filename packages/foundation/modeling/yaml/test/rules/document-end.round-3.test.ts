@@ -55,7 +55,7 @@ describe("document-end round-3 regressions", () => {
     for (const input of ["...", "...\n", "...\r", "...\r\n", "# header\n...\n", "# header\n...\n# trailing\n"]) {
       const diagnostics = YamlLint.run(input, [rule], forbidden)
       assert.strictEqual(diagnostics.length, 1)
-      assert.include(diagnostics[0]?.message ?? "", "Forbidden")
+      assert.include(A.getUnsafe(diagnostics, 0).message, "Forbidden")
       assert.isUndefined(diagnostics[0]?.fix)
       const fixed = Result.getOrThrow(YamlLint.fix(input, [rule], forbidden))
       assert.strictEqual(fixed, input)
@@ -84,7 +84,7 @@ describe("document-end round-3 regressions", () => {
     for (const input of ["a: 1\n...\n...\n", "---\na: 1\n...\n# final\n...\n"]) {
       const diagnostics = YamlLint.run(input, [rule], forbidden)
       assert.strictEqual(diagnostics.length, 1)
-      assert.include(diagnostics[0]?.message ?? "", "Forbidden")
+      assert.include(A.getUnsafe(diagnostics, 0).message, "Forbidden")
       assert.isUndefined(diagnostics[0]?.fix)
       const fixed = Result.getOrThrow(YamlLint.fix(input, [rule], forbidden))
       assert.strictEqual(fixed, input)
@@ -116,7 +116,7 @@ describe("document-end round-3 regressions", () => {
     ]) {
       const diagnostics = YamlLint.run(input, [rule], forbidden)
       assert.strictEqual(diagnostics.length, 1)
-      assert.include(diagnostics[0]?.message ?? "", "Forbidden")
+      assert.include(A.getUnsafe(diagnostics, 0).message, "Forbidden")
       assert.isDefined(diagnostics[0]?.fix)
       assert.strictEqual(Result.getOrThrow(YamlLint.fix(input, [rule], forbidden)), fixed)
       const before = YAML.parseAllDocuments(input)

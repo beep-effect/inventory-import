@@ -1,4 +1,5 @@
 import { assert, describe, it } from "@effect/vitest"
+import { assertSome } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -39,7 +40,7 @@ describe("YamlDocument", () => {
           A.some(doc.warnings, (w) => w.code === "DuplicateKey"),
           "a duplicate mapping key is recorded as a warning on the document; only the value-level Yaml.parse promotes it under uniqueKeys"
         )
-        assert.isAbove(doc.warnings[0]?.line ?? -1, -1)
+        assert.isAbove(A.getUnsafe(doc.warnings, 0).line, -1)
       })
     )
 
@@ -70,7 +71,7 @@ describe("YamlDocument", () => {
         assert.strictEqual(docs.length, 2)
         assert.deepStrictEqual(docs[0]?.toValue(), { a: 1 })
         assert.deepStrictEqual(docs[1]?.toValue(), { b: 2 })
-        assert.isFalse(docs[0]?.hasDocumentStart ?? true)
+        assert.isFalse(A.getUnsafe(docs, 0).hasDocumentStart)
         assert.isTrue(docs[1]?.hasDocumentStart)
       })
     )
@@ -98,12 +99,10 @@ describe("YamlDocument", () => {
         const doc = YamlDocument.make({ contents, errors: [], warnings: [], directives: [] })
 
         const result = yield* Effect.result(doc.stringify())
-        if (!Result.isFailure(result)) {
-          assert.fail("a 300-deep synthetic AST must fail, not overflow the stack")
-        }
-        assert.instanceOf(result.failure, YamlStringifyError)
+        const resultFailure = result.pipe(Result.flip, Result.getOrThrow)
+        assert.instanceOf(resultFailure, YamlStringifyError)
         assert.strictEqual(
-          result.failure.diagnostics[0]?.code,
+          resultFailure.diagnostics[0]?.code,
           "NestingDepthExceeded",
           "the node-path stringifier (stringifyNodeLines &co.) is mutually recursive with no natural bound; parsed ASTs are composer-bounded to MAX_NESTING_DEPTH (256), but a hand-built tree nested past it would overflow the stack as a RangeError defect on this public boundary"
         )
@@ -246,10 +245,7 @@ describe("YamlDocument", () => {
         assert.strictEqual(Str.slice(alias.offset, alias.offset + alias.length)(text), "*anc")
         const lastNameChar = O.getOrThrow(Str.indexOf("*anc")(text)) + "*anc".length - 1
         const found = root.findAtOffset(lastNameChar)
-        if (O.isNone(found)) {
-          return assert.fail("findAtOffset missed the last character of the alias")
-        }
-        assert.strictEqual(found.value, alias)
+        assertSome(found, alias)
       })
     )
 
@@ -274,10 +270,7 @@ describe("YamlDocument", () => {
         )
         assert.strictEqual(scalar.sourceMultiline, true)
         const found = root.findAtOffset(O.getOrThrow(Str.indexOf("second")(text)))
-        if (O.isNone(found)) {
-          return assert.fail("findAtOffset missed the second line of the folded scalar")
-        }
-        assert.strictEqual(found.value, scalar)
+        assertSome(found, scalar)
       })
     )
 
@@ -299,10 +292,7 @@ describe("YamlDocument", () => {
         assert.strictEqual(scalar.offset + scalar.length, O.getOrThrow(Str.indexOf("second")(text)) + "second".length)
         assert.strictEqual(scalar.sourceMultiline, true)
         const found = root.findAtOffset(O.getOrThrow(Str.indexOf("second")(text)))
-        if (O.isNone(found)) {
-          return assert.fail("findAtOffset missed the second line of the folded scalar")
-        }
-        assert.strictEqual(found.value, scalar)
+        assertSome(found, scalar)
       })
     )
 
@@ -324,10 +314,7 @@ describe("YamlDocument", () => {
         assert.strictEqual(scalar.offset + scalar.length, O.getOrThrow(Str.indexOf("second")(text)) + "second".length)
         assert.strictEqual(scalar.sourceMultiline, true)
         const found = root.findAtOffset(O.getOrThrow(Str.indexOf("second")(text)))
-        if (O.isNone(found)) {
-          return assert.fail("findAtOffset missed the second line of the folded scalar")
-        }
-        assert.strictEqual(found.value, scalar)
+        assertSome(found, scalar)
       })
     )
 

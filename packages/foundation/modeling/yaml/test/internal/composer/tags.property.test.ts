@@ -5,7 +5,6 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
-import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -30,16 +29,15 @@ describe("tag parser properties", () => {
     ([source]) =>
       Effect.sync(() => {
         const input = `%${source}`
-        const parsed = O.getOrNull(parseDirective(input))
-        if (P.isNull(parsed)) {
-          assertNone(parseDirective(trimmed(input)))
-        } else {
-          const canonical = `%${A.join([parsed.name, ...parsed.parameters], " ")}`
-          const reparsed = O.getOrNull(parseDirective(canonical))
-          assert.deepStrictEqual(reparsed, parsed)
-          if (P.isNotNull(reparsed))
+        O.match(parseDirective(input), {
+          onNone: () => assertNone(parseDirective(trimmed(input))),
+          onSome: (parsed) => {
+            const canonical = `%${A.join([parsed.name, ...parsed.parameters], " ")}`
+            const reparsed = O.getOrThrow(parseDirective(canonical))
+            assert.deepStrictEqual(reparsed, parsed)
             assert.strictEqual(`%${A.join([reparsed.name, ...reparsed.parameters], " ")}`, canonical)
-        }
+          }
+        })
       }),
     runs
   )

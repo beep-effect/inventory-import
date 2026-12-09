@@ -45,20 +45,20 @@ const caseFilesWithoutSymlinkIndexes: Record<string, string> = R.fromEntries(
 
 /** A single yaml-test-suite test case. */
 export interface TestCase {
-  /** Expected parse event stream from `test.event`. */
-  events: string
+  /** Expected parse event stream from `test.event`, when the case has one. */
+  events: O.Option<string>
   /** 4-character test ID (e.g., "229Q"). */
   id: string
   /** True if the `error` file is present (YAML should be rejected). */
   isError: boolean
   /** True if `in.json` contains multiple top-level JSON values (multi-document stream). */
   isMultiDocument: boolean
-  /** Parsed expected JSON output (if `in.json` exists). */
-  json?: unknown
+  /** Parsed expected JSON output, when `in.json` exists. */
+  json: O.Option<unknown>
   /** Human-readable test name from the `===` file. */
   name: string
-  /** Expected re-serialized YAML (if `out.yaml` exists). */
-  outYaml?: string | undefined
+  /** Expected re-serialized YAML, when `out.yaml` exists. */
+  outYaml: O.Option<string>
   /** Raw YAML input from `in.yaml`. */
   yaml: string
 }
@@ -77,7 +77,7 @@ interface CompositeScan {
 const isWhitespace: {
   (src: string, i: number): boolean
   (i: number): (src: string) => boolean
-} = dual(2, (src: string, i: number): boolean => /\s/.test(src[i] ?? ""))
+} = dual(2, (src: string, i: number): boolean => /\s/.test(Str.slice(i, i + 1)(src)))
 
 const skipWhitespace: {
   (src: string, i: number): number
@@ -198,12 +198,9 @@ const loadCase: {
     id,
     name: O.match(caseFile(id, "==="), { onNone: () => id, onSome: trimmed }),
     yaml,
-    events: O.getOrElse(caseFile(id, "test.event"), () => ""),
-    json: parsed.pipe(
-      O.map((result) => result.value),
-      O.getOrUndefined
-    ),
-    outYaml: O.getOrUndefined(caseFile(id, "out.yaml")),
+    events: caseFile(id, "test.event"),
+    json: O.flatMap(parsed, (result) => O.fromUndefinedOr(result.value)),
+    outYaml: caseFile(id, "out.yaml"),
     isError: O.isSome(caseFile(id, "error")),
     isMultiDocument: O.exists(parsed, (result) => result.isMultiDocument)
   }

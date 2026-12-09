@@ -38,7 +38,7 @@ const allCases = loadAllTestCases()
 const shouldSkipAssertion: {
   (id: string, assertion: string): boolean
   (assertion: string): (id: string) => boolean
-} = dual(2, (id: string, assertion: string): boolean => SKIP_ASSERTIONS[id]?.includes(assertion) ?? false)
+} = dual(2, (id: string, assertion: string): boolean => O.exists(R.get(SKIP_ASSERTIONS, id), A.contains(assertion)))
 
 const deepEqualWithNaN: {
   (a: unknown, b: unknown): boolean
@@ -79,12 +79,13 @@ const parseDocumentValues = (yaml: string) =>
   )
 
 const assertJsonMatch = Effect.fn(function* (tc: TestCase) {
+  const json = O.getOrThrow(tc.json)
   if (tc.isMultiDocument) {
     const values = yield* parseDocumentValues(tc.yaml)
-    assert.isTrue(deepEqualWithNaN(values, tc.json), `JSON mismatch for ${tc.id}`)
+    assert.isTrue(deepEqualWithNaN(values, json), `JSON mismatch for ${tc.id}`)
   } else {
     const value = yield* parse(tc.yaml, parseOptions())
-    assert.isTrue(deepEqualWithNaN(value, tc.json), `JSON mismatch for ${tc.id}`)
+    assert.isTrue(deepEqualWithNaN(value, json), `JSON mismatch for ${tc.id}`)
   }
 })
 
@@ -143,12 +144,14 @@ function registerValidCase(tc: TestCase): void {
     })
   )
 
-  if (P.isNotUndefined(tc.json) && !shouldSkipAssertion(tc.id, "json")) {
+  if (O.exists(tc.json, () => !shouldSkipAssertion(tc.id, "json"))) {
     it.effect("should match expected JSON output", () => assertJsonMatch(tc))
   }
 
-  if (P.isNotUndefined(tc.outYaml) && !shouldSkipAssertion(tc.id, "output")) {
-    const expected = tc.outYaml
+  for (const expected of tc.outYaml.pipe(
+    A.fromOption,
+    A.filter(() => !shouldSkipAssertion(tc.id, "output"))
+  )) {
     it.effect(
       "should match canonical output",
       Effect.fnUntraced(function* () {

@@ -17,7 +17,7 @@ describe("lexer", () => {
     const text = "a: &anc 1\nb: *anc\n"
 
     it("anchor token span covers the & sigil and the full name", () => {
-      const anchor = O.getOrUndefined(A.findFirst(lexAll(text), (t) => t.kind === "anchor"))
+      const anchor = O.getOrThrow(A.findFirst(lexAll(text), (t) => t.kind === "anchor"))
       if (P.isUndefined(anchor)) {
         assert.fail("expected an anchor token")
       }
@@ -27,7 +27,7 @@ describe("lexer", () => {
     })
 
     it("alias token span covers the * sigil and the full name", () => {
-      const alias = O.getOrUndefined(A.findFirst(lexAll(text), (t) => t.kind === "alias"))
+      const alias = O.getOrThrow(A.findFirst(lexAll(text), (t) => t.kind === "alias"))
       if (P.isUndefined(alias)) {
         assert.fail("expected an alias token")
       }
@@ -38,8 +38,8 @@ describe("lexer", () => {
 
     it("anchor and alias token values stay the bare name without the sigil", () => {
       const tokens = lexAll(text)
-      assert.strictEqual(O.getOrUndefined(A.findFirst(tokens, (t) => t.kind === "anchor"))?.value, "anc")
-      assert.strictEqual(O.getOrUndefined(A.findFirst(tokens, (t) => t.kind === "alias"))?.value, "anc")
+      assert.strictEqual(O.getOrThrow(A.findFirst(tokens, (t) => t.kind === "anchor"))?.value, "anc")
+      assert.strictEqual(O.getOrThrow(A.findFirst(tokens, (t) => t.kind === "alias"))?.value, "anc")
     })
   })
 
@@ -134,14 +134,12 @@ describe("plain scalar trailing whitespace", () => {
   for (const source of ["hello  ", "a: hello \t", "hello  : value"]) {
     it(`emits consumed whitespace separately for ${Result.getOrThrowWith(S.encodeUnknownResult(UnknownJson)(source), identity)}`, () => {
       const tokens = lexAll(source)
-      const scalar = O.getOrUndefined(A.findFirst(tokens, (token) => token.value === "hello"))
-      assert.isDefined(scalar)
-      assert.strictEqual(scalar?.length, 5)
-      const whitespace = O.getOrUndefined(
-        A.findFirst(tokens, (token) => token.kind === "whitespace" && token.offset === (scalar?.offset ?? 0) + 5)
+      const scalar = O.getOrThrow(A.findFirst(tokens, (token) => token.value === "hello"))
+      assert.strictEqual(scalar.length, 5)
+      const whitespace = O.getOrThrow(
+        A.findFirst(tokens, (token) => token.kind === "whitespace" && token.offset === scalar.offset + 5)
       )
-      assert.isDefined(whitespace)
-      assert.strictEqual(whitespace?.column, (scalar?.column ?? 0) + 5)
+      assert.strictEqual(whitespace.column, scalar.column + 5)
       assert.strictEqual(
         A.join(
           A.map(tokens, (token) => Str.slice(token.offset, token.offset + token.length)(source)),
