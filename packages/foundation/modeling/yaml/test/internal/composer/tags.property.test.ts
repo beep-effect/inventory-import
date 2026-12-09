@@ -17,6 +17,7 @@ import { trimmed } from "../../../src/internal/text.ts"
 import { fcRuns } from "../../support/fcRuns.ts"
 
 const runs = { arbitrary: fcRuns(100) }
+// literal-case: YAML source text the generator writes, read by the parser as written
 const word = S.Literals(["A", "B", "C", "0", "1"]).pipe(
   S.Array,
   Arbitrary.schema,
@@ -45,6 +46,7 @@ describe("tag parser properties", () => {
     "directive parsing retains parameters but discards only the trailing comment",
     [
       word,
+      // literal-case: YAML source text the generator writes, read by the parser as written
       S.Literals(["alpha", "beta", "1.2", "!app!", "urn:app"]).pipe(S.Array, Arbitrary.schema),
       Arbitrary.schema(S.String)
     ],

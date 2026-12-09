@@ -49,12 +49,14 @@ export class indentationOptions extends S.Opaque<indentationOptions, { readonly 
         description: "Reporting level for block-indentation style findings, defaulting to `error`"
       })
     ),
+    // literal-case: yamllint's indentation option, which a config file writes as is
     spaces: S.optionalKey(S.Union([nonNegativeIntegerOption, S.Literals(["consistent"])])).pipe(
       S.annotateKey({
         description:
           "Spaces per block-indentation level, or `consistent` to use the first observed increase; defaults to `consistent`"
       })
     ),
+    // literal-case: yamllint's indentation option, which a config file writes as is
     indentSequences: S.optionalKey(S.Union([S.Boolean, S.Literals(["consistent"])])).pipe(
       S.annotateKey({
         description:

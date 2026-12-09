@@ -28,16 +28,19 @@ const blockRenders: ReadonlyArray<(s: string, layout: BlockFoldedLayout) => O.Op
 ]
 
 const runs = { arbitrary: fcRuns(100) }
+// literal-case: YAML source text the generator writes, read by the parser as written
 const words = S.Literals(["alpha", "beta", "gamma", "delta", "\tbeta", "alpha\t beta", "gamma \tdelta"]).pipe(
   S.Array,
   Arbitrary.schema,
   Arbitrary.map((parts) => `word ${A.join(parts, " ")} end`)
 )
+// literal-case: YAML source text the generator writes, read by the parser as written
 const blockValue = S.Literals(["alpha", "beta gamma", "'quote'", "é", " more", "\tmore", ""]).pipe(
   S.Array,
   Arbitrary.schema,
   Arbitrary.map(A.join("\n"))
 )
+// literal-case: YAML source text the generator writes, read by the parser as written
 const quotedValue = S.Literals(["alpha", "beta gamma", "'quote'", "é", ""]).pipe(
   S.Array,
   Arbitrary.schema,

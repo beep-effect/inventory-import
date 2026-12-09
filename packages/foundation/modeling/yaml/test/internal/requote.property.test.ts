@@ -15,6 +15,7 @@ import { renderSingleQuoted } from "../../src/internal/stringifier.ts"
 import { fcRuns } from "../support/fcRuns.ts"
 
 const runs = { arbitrary: fcRuns(100) }
+// literal-case: YAML source text the generator writes, read by the parser as written
 const printable = S.Literals(["a", " ", "'", '"', "\\", "é", "#", ":", "[", "]", "😀"]).pipe(
   S.Array,
   Arbitrary.schema,
@@ -69,6 +70,7 @@ it.effect.prop(
 
 it.effect.prop(
   "conservative quoting is byte-idempotent and preserves plain scalar values",
+  // literal-case: YAML source text the generator writes, read by the parser as written
   [S.Literals(["a", "b", "c"]).pipe(S.Array, Arbitrary.schema)],
   Effect.fnUntraced(function* ([chars]): Effect.fn.Return<void, YamlParseError | YamlStringifyError> {
     const value = `word${A.join(chars, "")}`

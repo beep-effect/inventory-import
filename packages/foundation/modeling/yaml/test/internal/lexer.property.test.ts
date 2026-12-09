@@ -11,6 +11,7 @@ import { YamlToken } from "../../src/internal/token.ts"
 import { fcRuns } from "../support/fcRuns.ts"
 
 const runs = { arbitrary: fcRuns(100) }
+// literal-case: YAML source text the generator writes, read by the parser as written
 const syntax = S.Literals([
   "a",
   ": ",
@@ -37,6 +38,7 @@ const syntax = S.Literals([
   '"escaped\\n"',
   "\uFEFF"
 ]).pipe(S.Array, Arbitrary.schema, Arbitrary.map(A.join("")))
+// literal-case: YAML source text the generator writes, read by the parser as written
 const scalarText = S.Literals(["a", " ", "'", "#", ":", "[", "é", "😀"]).pipe(S.Array, Arbitrary.schema)
 const reconstruct: {
   (source: string, tokens: readonly YamlToken.Data[]): string

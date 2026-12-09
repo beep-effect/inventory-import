@@ -13,6 +13,7 @@ import { CstVisitorEvent, cstEvents } from "../../src/internal/cstVisitor.ts"
 import { fcRuns } from "../support/fcRuns.ts"
 
 const runs = { arbitrary: fcRuns(100) }
+// literal-case: YAML source text the generator writes, read by the parser as written
 const Word = S.Array(S.Literals(["a", "b", "c", "0", "1", " ", "#", ":", "'", "é"]))
 const words = Word.pipe(S.Array, Arbitrary.schema)
 const projection = (text: string) =>
@@ -57,7 +58,9 @@ describe("CST visitor property floor", () => {
   it.effect.prop(
     "multiline block and flow values keep every raw fragment in value position",
     [
+      // literal-case: YAML source text the generator writes, read by the parser as written
       S.Literals(["one", "two", "three"]).pipe(Arbitrary.schema),
+      // literal-case: YAML source text the generator writes, read by the parser as written
       S.Literals(["four", "five", "six"]).pipe(Arbitrary.schema)
     ],
     ([head, tail]) =>

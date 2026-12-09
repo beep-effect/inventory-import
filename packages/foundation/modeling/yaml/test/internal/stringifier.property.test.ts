@@ -20,7 +20,9 @@ import {
 } from "../../src/internal/stringifier.ts"
 import { fcRuns } from "../support/fcRuns.ts"
 
+// literal-case: YAML source text the generator writes, read by the parser as written
 const safeText = S.Array(S.Literals(["a", "b", " ", "'", "\\"])).pipe(Arbitrary.schema, Arbitrary.map(A.join("")))
+// literal-case: YAML source text the generator writes, read by the parser as written
 const wordText = S.Array(S.Literals(["a", "b", "c"])).pipe(
   Arbitrary.schema,
   Arbitrary.map((chars) => `x${A.join(chars, "")}`)

@@ -18,6 +18,7 @@ const stringify = (documents: readonly CstNode[]): string =>
     ""
   )
 const render = (text: string): string => stringify(parseCSTAll(text))
+// literal-case: YAML source text the generator writes, read by the parser as written
 const syntax = S.Literals([
   "a",
   ": ",
@@ -52,6 +53,7 @@ const assertSpans: {
 describe("CST parser property floor", () => {
   it.effect.prop(
     "multi-document framing preserves every document and embedded marker content",
+    // literal-case: YAML source text the generator writes, read by the parser as written
     [S.Literals(["a: 1", "[a, {b: c}]", "|\n  ---\n  ...", "'---'", "# lead\ntrue"]).pipe(S.Array, Arbitrary.schema)],
     ([contents]) =>
       Effect.sync(() => {

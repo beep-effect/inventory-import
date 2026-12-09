@@ -17,19 +17,20 @@ import { fcRuns } from "./support/fcRuns.ts"
 
 const runs = { arbitrary: fcRuns(200) }
 
+// literal-case: YAML source text the generator writes, read by the parser as written
 const Item = S.Literals(["0", "false", "x", "{x: 1}", "[y]", "map", "|", "|+", ">-"])
 
 class Entry extends S.Opaque<Entry, { readonly brand: unique symbol }>()(
   S.Struct({
-    value: S.Literals(["scalar", "flow", "compact-seq", "deeper-seq"]),
+    value: S.Literals(["Scalar", "Flow", "CompactSeq", "DeeperSeq"]),
     items: S.Array(Item).check(S.isMinLength(1), S.isMaxLength(3)),
     commentBefore: S.Boolean
   })
 ) {}
 
-const Layout = S.Literals(["root", "nested-map", "nested-seq", "wide-entry"])
+const Layout = S.Literals(["Root", "NestedMap", "NestedSeq", "WideEntry"])
 
-const Trailer = S.Literals(["none", "next-item", "outer-key"])
+const Trailer = S.Literals(["None", "NextItem", "OuterKey"])
 
 type Item = typeof Item.Type
 type Layout = typeof Layout.Type
@@ -46,10 +47,10 @@ const layouts: Readonly<
     }
   >
 > = {
-  root: { itemOpening: "- ", keyColumn: 2, dashColumn: 0, outerKeyText: "" },
-  "nested-map": { itemOpening: "p:\n  - ", keyColumn: 4, dashColumn: 2, outerKeyText: "q: 1\n" },
-  "nested-seq": { itemOpening: "- - ", keyColumn: 4, dashColumn: 2, outerKeyText: "- w\n" },
-  "wide-entry": { itemOpening: "-   ", keyColumn: 4, dashColumn: 0, outerKeyText: "" }
+  Root: { itemOpening: "- ", keyColumn: 2, dashColumn: 0, outerKeyText: "" },
+  NestedMap: { itemOpening: "p:\n  - ", keyColumn: 4, dashColumn: 2, outerKeyText: "q: 1\n" },
+  NestedSeq: { itemOpening: "- - ", keyColumn: 4, dashColumn: 2, outerKeyText: "- w\n" },
+  WideEntry: { itemOpening: "-   ", keyColumn: 4, dashColumn: 0, outerKeyText: "" }
 }
 
 const spaces = (n: number): string => Str.repeat(n)(" ")
@@ -69,9 +70,9 @@ const renderValue: {
   (keys: number, entry: Entry): string
   (entry: Entry): (keys: number) => string
 } = dual(2, (keys: number, entry: Entry): string => {
-  if (entry.value === "scalar") return " 1\n"
-  if (entry.value === "flow") return " [1, 2]\n"
-  const column = entry.value === "compact-seq" ? keys : keys + 2
+  if (entry.value === "Scalar") return " 1\n"
+  if (entry.value === "Flow") return " [1, 2]\n"
+  const column = entry.value === "CompactSeq" ? keys : keys + 2
   return `\n${A.join(
     A.map(entry.items, (item) => renderItem(column, item)),
     ""
@@ -96,7 +97,7 @@ const render: {
     A.map(entries, (entry, index) => renderEntry(keyColumn, entry, index)),
     ""
   )
-  const tail = trailer === "next-item" ? `${spaces(dashColumn)}- z: 1\n` : trailer === "outer-key" ? outerKeyText : ""
+  const tail = trailer === "NextItem" ? `${spaces(dashColumn)}- z: 1\n` : trailer === "OuterKey" ? outerKeyText : ""
   return `${itemOpening}${body}${tail}`
 })
 

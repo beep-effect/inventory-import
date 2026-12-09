@@ -17,14 +17,15 @@ const runs = { arbitrary: fcRuns(200) }
 
 class Entry extends S.Opaque<Entry, { readonly brand: unique symbol }>()(
   S.Struct({
-    key: S.Literals(["plain", "double", "single", "tagged", "explicit"]),
-    value: S.Literals(["none", "empty", "plain", "quoted", "flow-seq", "flow-map"])
+    key: S.Literals(["Plain", "Double", "Single", "Tagged", "Explicit"]),
+    value: S.Literals(["None", "Empty", "Plain", "Quoted", "FlowSeq", "FlowMap"])
   })
 ) {}
 
+// literal-case: YAML source text the generator writes, read by the parser as written
 const Separator = S.Literals([", ", ",", " , ", ",\n  ", ", # note\n  "])
 
-const Layout = S.Literals(["root", "map-value", "seq-item", "flow-seq", "nested-flow-map"])
+const Layout = S.Literals(["Root", "MapValue", "SeqItem", "FlowSeq", "NestedFlowMap"])
 
 type Layout = typeof Layout.Type
 
@@ -33,19 +34,19 @@ const renderKey: {
   (index: number): (entry: Entry) => string
 } = dual(2, (entry: Entry, index: number): string => {
   const uniqueIndexedName = `k${index}`
-  if (entry.key === "double") return `"${uniqueIndexedName}"`
-  if (entry.key === "single") return `'${uniqueIndexedName}'`
-  if (entry.key === "tagged") return `!!str ${uniqueIndexedName}`
-  return entry.key === "explicit" ? `? ${uniqueIndexedName}` : uniqueIndexedName
+  if (entry.key === "Double") return `"${uniqueIndexedName}"`
+  if (entry.key === "Single") return `'${uniqueIndexedName}'`
+  if (entry.key === "Tagged") return `!!str ${uniqueIndexedName}`
+  return entry.key === "Explicit" ? `? ${uniqueIndexedName}` : uniqueIndexedName
 })
 
 const values: Readonly<Record<Entry["value"], string>> = {
-  none: "",
-  empty: ": ",
-  plain: ": v",
-  quoted: ': "v"',
-  "flow-seq": ": [x, y]",
-  "flow-map": ": {p, q}"
+  None: "",
+  Empty: ": ",
+  Plain: ": v",
+  Quoted: ': "v"',
+  FlowSeq: ": [x, y]",
+  FlowMap: ": {p, q}"
 }
 
 const renderMap: {
@@ -61,11 +62,11 @@ const renderMap: {
 )
 
 const layouts: Readonly<Record<Layout, (map: string) => string>> = {
-  root: (map) => `${map}\n`,
-  "map-value": (map) => `k: ${map}\nz: 1\n`,
-  "seq-item": (map) => `- ${map}\n- w\n`,
-  "flow-seq": (map) => `[${map}, w]\n`,
-  "nested-flow-map": (map) => `{outer: ${map}, z}\n`
+  Root: (map) => `${map}\n`,
+  MapValue: (map) => `k: ${map}\nz: 1\n`,
+  SeqItem: (map) => `- ${map}\n- w\n`,
+  FlowSeq: (map) => `[${map}, w]\n`,
+  NestedFlowMap: (map) => `{outer: ${map}, z}\n`
 }
 
 describe("value-less flow mapping keys", () => {

@@ -22,6 +22,7 @@ const runs = { arbitrary: fcRuns(500) }
 
 const read11 = (text: string): unknown => parse(text, { version: "1.1" })
 
+// literal-case: YAML source text the generator writes, read by the parser as written
 const ResolverChar = S.Literals([
   "0",
   "1",

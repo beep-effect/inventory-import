@@ -17,23 +17,26 @@ import { fcRuns } from "./support/fcRuns.ts"
 
 const runs = { arbitrary: fcRuns(200) }
 
+// literal-case: YAML source text the generator writes, read by the parser as written
 const Word = S.Array(S.Literals(["a", "b", "x", "y", "z"])).check(S.isMinLength(1), S.isMaxLength(4))
 
 class ContinuationLine extends S.Opaque<ContinuationLine, { readonly brand: unique symbol }>()(
   S.Struct({
+    // literal-case: YAML source text the generator writes, read by the parser as written
     lead: S.Literals(['"', "'", "|", ">"]),
     body: Word,
     closes: S.Boolean,
     tail: S.Array(Word).check(S.isMaxLength(2)),
     blankBefore: S.Boolean,
     extraIndent: S.Literals([0, 1, 2]),
+    // literal-case: YAML source text the generator writes, read by the parser as written
     separation: S.Literals(["", "\t", " \t"]).annotate({
       description: "Separation blanks after the indentation: YAML 1.2 allows tabs there."
     })
   })
 ) {}
 
-const Layout = S.Literals(["map", "nested-map", "seq", "compact-map", "root", "flow-seq"])
+const Layout = S.Literals(["Map", "NestedMap", "Seq", "CompactMap", "Root", "FlowSeq"])
 
 type Layout = typeof Layout.Type
 
@@ -46,12 +49,12 @@ const layouts: Readonly<
     }
   >
 > = {
-  map: { parentIndentPlusOne: 1, wrapInDocument: ({ value, body }) => `k: ${value}\n${body}z: 1\n` },
-  "nested-map": { parentIndentPlusOne: 3, wrapInDocument: ({ value, body }) => `p:\n  k: ${value}\n${body}  z: 1\n` },
-  seq: { parentIndentPlusOne: 1, wrapInDocument: ({ value, body }) => `- ${value}\n${body}- w\n` },
-  "compact-map": { parentIndentPlusOne: 3, wrapInDocument: ({ value, body }) => `- k: ${value}\n${body}  z: 1\n` },
-  root: { parentIndentPlusOne: 0, wrapInDocument: ({ value, body }) => `${value}\n${body}` },
-  "flow-seq": { parentIndentPlusOne: 1, wrapInDocument: ({ value, body }) => `[${value}\n${body}, w]\n` }
+  Map: { parentIndentPlusOne: 1, wrapInDocument: ({ value, body }) => `k: ${value}\n${body}z: 1\n` },
+  NestedMap: { parentIndentPlusOne: 3, wrapInDocument: ({ value, body }) => `p:\n  k: ${value}\n${body}  z: 1\n` },
+  Seq: { parentIndentPlusOne: 1, wrapInDocument: ({ value, body }) => `- ${value}\n${body}- w\n` },
+  CompactMap: { parentIndentPlusOne: 3, wrapInDocument: ({ value, body }) => `- k: ${value}\n${body}  z: 1\n` },
+  Root: { parentIndentPlusOne: 0, wrapInDocument: ({ value, body }) => `${value}\n${body}` },
+  FlowSeq: { parentIndentPlusOne: 1, wrapInDocument: ({ value, body }) => `[${value}\n${body}, w]\n` }
 }
 
 const renderLine: {

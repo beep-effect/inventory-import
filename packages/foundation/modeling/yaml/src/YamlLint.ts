@@ -53,6 +53,7 @@ import { builtinOptionsSchemas, builtinRules } from "./internal/rules/catalog.ts
  * @category schemas
  */
 export const YamlLintRuleSetting = S.Union([
+  // literal-case: yamllint's rule levels, which a config file writes as is
   S.Literals(["error", "warning", "off"]),
   S.Record(S.String, S.Unknown)
 ]).pipe(

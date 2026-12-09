@@ -75,7 +75,7 @@ describe("document properties", () => {
   it.effect.prop(
     "nested flow comment layouts preserve generated values in independent parsers",
     [
-      Arbitrary.schema(S.Literals(["map-map", "map-seq", "seq-map", "seq-seq", "deep"])),
+      Arbitrary.schema(S.Literals(["MapMap", "MapSeq", "SeqMap", "SeqSeq", "Deep"])),
       Arbitrary.schema(S.Int.check(S.isGreaterThanOrEqualTo(1))),
       Arbitrary.schema(S.Boolean)
     ],
@@ -84,12 +84,12 @@ describe("document properties", () => {
       YamlParseError | YamlStringifyError
     > {
       const child =
-        shape === "map-map" || shape === "seq-map" ? `{a: ${value}, # inner\n b: 2}` : `[${value}, # inner\n 2]`
+        shape === "MapMap" || shape === "SeqMap" ? `{a: ${value}, # inner\n b: 2}` : `[${value}, # inner\n 2]`
       const tail = parentComment ? " # parent\n" : " "
       const input =
-        shape === "deep"
+        shape === "Deep"
           ? `{outer: [{child: ${child}}],${tail}last: 3}\n`
-          : Str.startsWith("map")(shape)
+          : Str.startsWith("Map")(shape)
             ? `{outer: ${child},${tail}last: 3}\n`
             : `[${child},${tail}3]\n`
       const doc = yield* YamlDocument.parse(input)

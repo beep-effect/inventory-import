@@ -35,6 +35,7 @@ import { $I } from "./internal/identity.ts"
  *
  * @category schemas
  */
+// literal-case: yamllint's rule levels, which a config file writes as is
 export const YamlLintSeverity = LiteralKit(["error", "warning"]).pipe(
   $I.annotate("YamlLintSeverity", {
     description:

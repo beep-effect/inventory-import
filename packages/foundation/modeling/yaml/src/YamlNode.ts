@@ -42,6 +42,7 @@ import { $I } from "./internal/identity.ts"
  *
  * @category schemas
  */
+// literal-case: the YAML 1.2 specification's names for the scalar styles
 export const ScalarStyle = LiteralKit([
   "plain",
   "single-quoted",
@@ -76,6 +77,7 @@ export declare namespace ScalarStyle {
  *
  * @category schemas
  */
+// literal-case: the YAML 1.2 specification's names for the collection styles
 export const CollectionStyle = LiteralKit(["block", "flow"]).pipe(
   $I.annotate("CollectionStyle", { description: "YAML collection presentation styles." })
 )
@@ -149,6 +151,7 @@ export declare namespace QuoteStyle {
  *
  * @category schemas
  */
+// literal-case: the YAML version a document declares, as its %YAML directive spells it
 export const QuoteCompat = LiteralKit(["yaml-1.1"]).pipe(
   $I.annotate("QuoteCompat", {
     description:
@@ -182,6 +185,7 @@ export declare namespace QuoteCompat {
  *
  * @category schemas
  */
+// literal-case: the YAML 1.2 specification's names for the chomping indicators
 export const ScalarChomp = LiteralKit(["strip", "clip", "keep"]).pipe(
   $I.annotate("ScalarChomp", {
     description:

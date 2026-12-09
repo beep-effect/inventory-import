@@ -46,6 +46,7 @@ export class quotedStringsOptions extends S.Opaque<quotedStringsOptions, { reado
         description: "Reporting level for string-quoting findings, defaulting to `error`"
       })
     ),
+    // literal-case: yamllint's quote-type option, which a config file writes as is
     quoteType: S.optionalKey(S.Literals(["single", "double"])).pipe(
       S.annotateKey({
         description:
