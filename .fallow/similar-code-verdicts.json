@@ -15896,24 +15896,6 @@
       "rationale": "runOf makes a WorkflowRun (id, event, branch, attempt, made); jobOf makes a WorkflowJob (name, made, started, completed). Two different records with different fields and defaults; they share only the success default for a conclusion."
     },
     {
-      "candidate_id": "similar-code:candidate:v1:530c67124aaee9de8cc2607d9e27e495501608e33127c897f05788b4a47e093e",
-      "review_key": "similar-code:review:v1:7863161290a4018d486beaada6a354de8aa05890913ec63a9d2dccee5063a9e5",
-      "candidate_worthy": true,
-      "behaviorally_equivalent": false,
-      "refactor_safe": false,
-      "outcome": "related-but-distinct",
-      "rationale": "Census.test fixture builds seven runs (pull requests, a rerun, pushes to main and a release, a dispatch) with their jobs for the census of run outcomes; CensusPulls.test fixture builds four pull requests (code, documents, open, merged before the window) and eight runs with their jobs for the census by pull request. Different data for different programs; the record builders they share (runOf, jobOf, pullOf) are already one."
-    },
-    {
-      "candidate_id": "similar-code:candidate:v1:ea14a12b6e2922e73d1d761dc56cbc6a623c593b3e90dac7676c7033fcd77f23",
-      "review_key": "similar-code:review:v1:9642f198bb5774436e76d7dfe29455d543153c9e6970cc2de7156904ddbe8176",
-      "candidate_worthy": true,
-      "behaviorally_equivalent": false,
-      "refactor_safe": false,
-      "outcome": "related-but-distinct",
-      "rationale": "runOf makes a WorkflowRun (id, event, branch, attempt, made); jobOf makes a WorkflowJob (name, made, started, completed). Two different records with different fields and defaults; they share only the success default for a conclusion."
-    },
-    {
       "candidate_id": "similar-code:candidate:v1:944edfdf7834edc7e013dc6bbb93d1360228457e3165b4e25d978fad47bd2056",
       "review_key": "similar-code:review:v1:2d21af26eb6687a20c6e9aa5877b88ca3e041cf3caff6b882d2696c3cd9b3466",
       "candidate_worthy": true,
