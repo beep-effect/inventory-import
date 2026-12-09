@@ -83,7 +83,9 @@ const planWith = Effect.fn("planWith")(function* (
 ): Effect.fn.Return<ReadonlyArray<PrePushStep>, RepoError | Config.ConfigError | PlatformError> {
   const ids = A.map(partitions, (partition) => partition.id)
   const plan = yield* planLine({
-    allocated: documents ? A.filter(ids, (id) => !A.contains(["rest-longest", "rest-others"], id)) : ids,
+    allocated: documents
+      ? A.filter(ids, (id) => !A.contains(["rest-longest", "rest-others", "rest-docs", "rest-app"], id))
+      : ids,
     reason: LeftOutReason.cases.DocumentsOnly.make({ files: 1 })
   })
   return yield* inTree(
@@ -162,6 +164,29 @@ const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
             env: { VITEST_MAX_WORKERS: "1" }
           },
           {
+            name: "CI packages (the app and the longest tests)",
+            args: beep(
+              "check",
+              "packages",
+              "--",
+              "--filter=@inventory/app",
+              "--filter=@beep/agent-record",
+              "--filter=@inventory/model-app",
+              "--filter=@inventory/patches",
+              "--filter=@inventory/review",
+              "--filter=@inventory/client",
+              "--filter=@beep/vocabulary",
+              "--filter=@inventory/catalog-contract",
+              ...packageOptions
+            ),
+            env: { VITEST_MAX_WORKERS: "1" }
+          },
+          {
+            name: "CI packages (documentation site)",
+            args: beep("check", "packages", "--", "--filter=@inventory/docs", ...packageOptions),
+            env: { VITEST_MAX_WORKERS: "1" }
+          },
+          {
             name: "CI packages (other workspaces)",
             args: beep(
               "check",
@@ -170,6 +195,15 @@ const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
               "--filter=!@inventory/catalog-web",
               "--filter=!@beep/repo-cli",
               "--filter=!@inventory/catalog-domain",
+              "--filter=!@inventory/docs",
+              "--filter=!@inventory/app",
+              "--filter=!@beep/agent-record",
+              "--filter=!@inventory/model-app",
+              "--filter=!@inventory/patches",
+              "--filter=!@inventory/review",
+              "--filter=!@inventory/client",
+              "--filter=!@beep/vocabulary",
+              "--filter=!@inventory/catalog-contract",
               ...packageOptions
             ),
             env: { VITEST_MAX_WORKERS: "1" }
@@ -188,8 +222,13 @@ const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
     },
     {
       name: "CI slow tests (2/2)",
-      args: turbo(["test:slow", ...slowOptions]),
+      args: turbo(["test:slow", "--filter=@inventory/app", ...slowOptions]),
       env: { VITEST_MAX_WORKERS: "2", SLOW_SHARD: "2/2" }
+    },
+    {
+      name: "CI slow tests (other workspaces)",
+      args: turbo(["test:slow", "--filter=!@inventory/app", ...slowOptions]),
+      env: { VITEST_MAX_WORKERS: "2" }
     },
     { name: "CI data grid", args: ["run", "--cwd", "apps/inventory", "grid:keys"] },
     { name: "CI two reviewers", args: ["run", "--cwd", "apps/inventory", "two-reviewers", "--", "--expect", "chosen"] },
@@ -248,10 +287,13 @@ const todaysWidths: Readonly<Record<string, readonly [number, number | undefined
   "CI root laws": [10, 1],
   "CI packages (CLI and catalog domain)": [2, 1],
   "CI CLI tests (second set)": [2, 1],
+  "CI packages (the app and the longest tests)": [2, 1],
+  "CI packages (documentation site)": [2, 1],
   "CI packages (other workspaces)": [2, 1],
   "CI catalog web": [2, 1],
   "CI slow tests (1/2)": [2, 2],
   "CI slow tests (2/2)": [2, 2],
+  "CI slow tests (other workspaces)": [2, 2],
   "CI model proofs": [2, undefined],
   "CI model search": [2, undefined],
   "CI model fold": [2, undefined],
@@ -834,6 +876,8 @@ describe("the draft path", () => {
         "CI root laws",
         "CI packages (CLI and catalog domain)",
         "CI CLI tests (second set)",
+        "CI packages (the app and the longest tests)",
+        "CI packages (documentation site)",
         "CI packages (other workspaces)"
       ])
     })
@@ -971,11 +1015,14 @@ describe("the push's widths on this host's budget", () => {
         ["CI root laws", "3x1", "2x1"],
         ["CI packages (CLI and catalog domain)", "2x1", "2x1"],
         ["CI CLI tests (second set)", "2x1", "2x1"],
+        ["CI packages (the app and the longest tests)", "2x1", "2x1"],
+        ["CI packages (documentation site)", "2x1", "2x1"],
         ["CI packages (other workspaces)", "2x1", "2x1"],
         ["CI static reference", "no turbo", "no turbo"],
         ["CI catalog web", "2x1", "2x1"],
         ["CI slow tests (1/2)", "2x2", "2x2"],
         ["CI slow tests (2/2)", "2x2", "2x2"],
+        ["CI slow tests (other workspaces)", "2x2", "2x2"],
         ["CI data grid", "no turbo", "no turbo"],
         ["CI two reviewers", "no turbo", "no turbo"],
         ["CI API reference", "no turbo", "no turbo"],

@@ -217,14 +217,16 @@ jobs:
   # - The CLI and the catalog's domain, whose tests (`@beep/repo-cli#test`, 190 to 330 s, and
   #   `@inventory/catalog-domain#test`, 240 to 260 s cold) are the two longest of the package checks, and every other
   #   package but the catalog's screens: type-check, lint, the fast tests and the production build, the package tasks
-  #   of `check:ci` (`check packages`). A package added later lands in the second, which names the ones it leaves out.
+  #   of `check:ci` (`check packages`), in three more runners: the documentation site, whose build writes the model of
+  #   every package and whose static reference is read in a browser; the app with the workspaces whose tests take
+  #   longest after it; and the rest. A package added later lands in the rest, which names the ones it leaves out.
   # - The catalog's screens: their fast tests are a long task of the check (the import's draft held against a model of
   #   it, over thousands of orderings), with their type-check and lint.
   # - The slow tests (workerd, a real D1 database, sign-in), which turbo replays until what they read changes; the one
   #   test that calls a real service (`test:live`), which it never replays; and the data grid typed on in a real
   #   browser. The app's slow tests are two halves (`SLOW_SHARD`, which the app's `slowShard` reads): the first, with
-  #   WriteLimits (255 to 368 s on cold runs), has the runner alone; the second shares its runner with the other suites
-  #   and the browser grid.
+  #   WriteLimits (255 to 368 s on cold runs), has the runner alone; the second shares its runner with the live test
+  #   and the browser grid, and every other workspace's slow tests have a runner of their own.
   # - Two reviewers on one draft, in a real browser (the app CLI's `journey two-reviewers`; goals/repository-acceptance,
   #   step 4): Dana accepts a group, Marcus changes one of its rows, Dana undoes the group, and both screens are read
   #   after a reload, then the other journeys. It runs when the change reaches what those journeys go through
@@ -286,10 +288,16 @@ jobs:
       # (run 47050687871; goals/ci-speed, step 15).
       - name: The slow tests and the live one
         if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'slow-grid') }}
-        run: bunx turbo run test:slow test:live --summarize --continue --concurrency=2 ${{ (github.event_name == 'merge_group' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
+        run: bunx turbo run test:slow test:live --filter=@inventory/app --summarize --continue --concurrency=2 ${{ (github.event_name == 'merge_group' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
         env:
           VITEST_MAX_WORKERS: 2
           SLOW_SHARD: 2/2
+      # Every other workspace's slow tests, on a runner of their own: no `SLOW_SHARD`, which only the app's read.
+      - name: The other workspaces' slow tests
+        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'slow-others') }}
+        run: bunx turbo run test:slow test:live --filter='!@inventory/app' --summarize --continue --concurrency=2 ${{ (github.event_name == 'merge_group' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
+        env:
+          VITEST_MAX_WORKERS: 2
       # The data grid's typing, in a real browser: what is typed on a cell is what is stored. The runner image has
       # Chrome at this path (CHROME_BIN in actions/runner-images). The browser says its version first, so a path that
       # is wrong fails on that line with the path in it. It runs when the slow tests failed as well, so a red run says
@@ -342,7 +350,7 @@ jobs:
       # results only because both leave it unset. Once the cache exists a pull request leaves it unset too, and pays
       # today's counts on the tests it changed (Benjamin's decision of 2026-11-26, the second).
       - name: Fewer property runs on a pull request, while no cache is shared
-        if: ${{ !cancelled() && steps.verified.outcome == 'success' && github.event_name == 'pull_request' && vars.TURBO_CACHE_API == '' && (contains(matrix.partitions, 'rest-longest') || contains(matrix.partitions, 'cli-tests-second') || contains(matrix.partitions, 'rest-others') || contains(matrix.partitions, 'web')) }}
+        if: ${{ !cancelled() && steps.verified.outcome == 'success' && github.event_name == 'pull_request' && vars.TURBO_CACHE_API == '' && (contains(matrix.partitions, 'rest-longest') || contains(matrix.partitions, 'cli-tests-second') || contains(matrix.partitions, 'rest-others') || contains(matrix.partitions, 'rest-docs') || contains(matrix.partitions, 'rest-app') || contains(matrix.partitions, 'web')) }}
         run: echo "PROPERTY_RUNS=short" >> "$GITHUB_ENV"
       - name: Install ripgrep for the CLI's published search test
         if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'cli-tests-second') }}
@@ -363,17 +371,28 @@ jobs:
           VITEST_MAX_WORKERS: 1
       - name: Check, test and build (all but the two longest)
         if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'rest-others') }}
-        run: bun run beep check packages -- --filter='!@inventory/catalog-web' --filter='!@beep/repo-cli' --filter='!@inventory/catalog-domain' --summarize --continue --concurrency=2 ${{ (github.event_name == 'merge_group' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
+        run: bun run beep check packages -- --filter='!@inventory/catalog-web' --filter='!@beep/repo-cli' --filter='!@inventory/catalog-domain' --filter='!@inventory/docs' --filter='!@inventory/app' --filter='!@beep/agent-record' --filter='!@inventory/model-app' --filter='!@inventory/patches' --filter='!@inventory/review' --filter='!@inventory/client' --filter='!@beep/vocabulary' --filter='!@inventory/catalog-contract' --summarize --continue --concurrency=2 ${{ (github.event_name == 'merge_group' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
         env:
           VITEST_MAX_WORKERS: 1
-      - name: Install Chromium for the static reference
-        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'rest-others') }}
-        run: bun run --cwd apps/docs browser:install
+      - name: Check, test and build of the documentation site
+        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'rest-docs') }}
+        run: bun run beep check packages -- --filter=@inventory/docs --summarize --continue --concurrency=2 ${{ (github.event_name == 'merge_group' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
+        env:
+          VITEST_MAX_WORKERS: 1
+      - name: Check, test and build of the app and the longest tests
+        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'rest-app') }}
+        run: bun run beep check packages -- --filter=@inventory/app --filter=@beep/agent-record --filter=@inventory/model-app --filter=@inventory/patches --filter=@inventory/review --filter=@inventory/client --filter=@beep/vocabulary --filter=@inventory/catalog-contract --summarize --continue --concurrency=2 ${{ (github.event_name == 'merge_group' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
+        env:
+          VITEST_MAX_WORKERS: 1
+      # The static reference is read in the Chrome the runner image already has, as the data grid is, so no browser is
+      # installed for it.
       - name: Read the static reference and load its graphs
-        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'rest-others') }}
+        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'rest-docs') }}
         run: bun run --cwd apps/docs test:reference
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
       - name: Keep the static reference screenshots
-        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'rest-others') }}
+        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'rest-docs') }}
         uses: actions/upload-artifact@v7
         with:
           name: docs-reference-screenshots
@@ -381,7 +400,7 @@ jobs:
           include-hidden-files: true
           if-no-files-found: warn
       - name: Record Website startup CPU
-        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'rest-others') }}
+        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'rest-app') }}
         continue-on-error: true
         timeout-minutes: 2
         run: bun run beep app build startup

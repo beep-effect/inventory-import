@@ -682,6 +682,8 @@ const fakePlan = (documents: boolean) =>
         allocated: [
           "rest-longest",
           "rest-others",
+          "rest-docs",
+          "rest-app",
           "laws-ledgers",
           "laws-scratch",
           "laws-heavy",
