@@ -95,8 +95,9 @@ The numbers are proposed with the packet and are Benjamin's to change.
 - [x] A check started while available memory is under the floor prints that it is waiting and starts when memory
       returns, and one started above it starts at once: shown once each, with the floor and what step 1 measured
       beside it.
-- [ ] The hook's receipt says how many tasks it replayed from the shared cache, and the hook writes nothing there:
-      the folder's newest file is no newer after a push.
+- [x] The hook's receipt says how many tasks it replayed from the shared cache, and the hook writes nothing there:
+      the folder's newest file is no newer after a push:
+      [132 replayed, no file written](history/2026-12-05-the-hook-reads-the-cache.md#the-rerun-on-a-green-main).
 - [x] `promises:check` replays when no installed type changed and runs again when one did, and the laws that
       compare with main run in one process and are never replayed: the hash experiment and one run's log: [the hash experiment](history/2026-12-05-step-9-two-exceptions.md#promisescheck-is-cached),
       [the runs in CI](history/2026-12-05-step-9-two-exceptions.md#replayed-on-a-passing-main-in-ci).
