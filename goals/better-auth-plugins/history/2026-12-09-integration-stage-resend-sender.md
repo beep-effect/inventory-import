@@ -57,3 +57,9 @@ An operator with write access to 1Password mints the key into an item, using the
 then run the plan and deploy from [the provider check](2026-12-05-hosted-trial-provider-check.md) with
 `AUTH_INTEGRATION_RESEND_SEND_KEY`, `AUTH_INTEGRATION_RESEND_FROM` and `AUTH_INTEGRATION_MAILBOX` set. The guest can
 do it if its service account is given write access to one vault.
+
+## The sender is in place
+
+Later on 2026-12-09 the sending key was minted from DankStation into the 1Password item
+`op://beep-dev-secrets/Inventory auth-integration Resend sender/…`. `AuthTrialWorkflow` was applied at 13:29:07Z: three
+creates, and every other entry was a no-op. The stage's mailbox is `delivered@resend.dev`.
