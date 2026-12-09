@@ -28,7 +28,6 @@ export const WholeTreeLaw = LiteralKit([
   "patches:check",
   "private-paths:check",
   "scratch:check",
-  "scripts:check",
   "tracked-ignored:check"
 ]).pipe($I.annotate("WholeTreeLaw", { description: "A law task that reads the whole tree" }))
 
@@ -46,7 +45,6 @@ export declare namespace WholeTreeLaw {
     | "patches:check"
     | "private-paths:check"
     | "scratch:check"
-    | "scripts:check"
     | "tracked-ignored:check"
 }
 
@@ -64,7 +62,5 @@ export const wholeTreeReasons: { readonly [Law in WholeTreeLaw]: string } = {
   "private-paths:check": "every text file git would commit, since any of them can hold a private path",
   "scratch:check":
     "a type-aware program over every experiment, which reaches any workspace by an import and the installed types, and each experiment's folder walked on disk, ignored files included",
-  "scripts:check":
-    "the name of every file git would commit, so a new script anywhere fails it, and every manifest and workflow",
   "tracked-ignored:check": "git's index against every ignore rule of the tree"
 }

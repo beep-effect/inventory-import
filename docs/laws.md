@@ -367,10 +367,24 @@ copied tests included, with no override.
   ledgers' task the root declares for it), and refuses a law task with no `inputs` (or an empty list) that is not
   listed by name in `WholeTreeLaw` (`packages/tooling/tool/cli/src/commands/Check/WholeTreeLaws.schema.ts`), a listed
   task that names inputs, and a listed name that is no law task. Each listed law carries its reason there: a
-  type-aware program (`configs`, `scratch`), the names of every file (`scripts`), git's index against the ignore rules
-  (`tracked-ignored`), any text file (`private-paths`), what is installed (`patches:check`), or a container
-  (`ledger-laws:check`). Whether a law's inputs are the files it really reads is not held: that is the review of its
-  task. It reads nothing else, so turbo replays it. Its tests are `packages/tooling/tool/cli/test/LawInputs.test.ts`.
+  type-aware program (`configs`, `scratch`), git's index against the ignore rules (`tracked-ignored`), any text file
+  (`private-paths`), what is installed (`patches:check`), or a container (`ledger-laws:check`). Whether a law's inputs
+  are the files it really reads is not held: that is the review of its task. It reads nothing else, so turbo replays
+  it. Its tests are `packages/tooling/tool/cli/test/LawInputs.test.ts`.
+- **Every ledger law that reads nothing of main is replayed, and the rest run together**
+  ([check-selection](../goals/check-selection/SPEC.md), step 3b; Benjamin, 2026-12-06,
+  explorations/check-selection/decisions/2026-12-06-ledger-laws-that-read-nothing-from-main-become-cached-tasks.md):
+  the 25 laws whose ledger is held against main's (`LedgerLaw`,
+  `packages/tooling/tool/cli/src/commands/Check/LedgerLaws.schema.ts`) run one after another in one process,
+  `ledger-laws:check`, which turbo never replays. The 21 that read no ledger and nothing of main are each a task of
+  their own that names what it reads, and turbo replays it while none of that changed: `cause-string`, `die`, `dual`,
+  `empty-checks`, `fn-return`, `hazards`, `loggers`, `metrics`, `module-headers`, `native-arrays`, `opaque-structs`,
+  `reporting`, `runs`, `schema-types`, `scopes`, `service-shape`, `span-keys`, `squash` and `swallow` read the code git
+  would commit, the kit's manifests, every `.gitignore` and `bun.lock`; `scripts` (a file's name) and
+  `decision-pointers` (a `governs:` entry names a file that must be there) read every file. Each names the CLI's
+  source and waits for its `transit`, which brings in the libraries the CLI imports. `dual`, the longest, starts first
+  beside `promises` and `ledger-laws`. `packages/tooling/tool/cli/test/TurboCache.test.ts` holds each to its inputs
+  and its cache.
 - **Every package task CI runs is held once by the partition table** (`ci-partitions:check`,
   `bun run beep laws ci-partitions`; goals/ci-plan, step 3): the law reads the workspaces, never the workflow. Each
   workspace's task of the full tier (`check`, `lint`, `test`, `build`, `prove`, `verify`, `fold`, `mutants:sample`,
