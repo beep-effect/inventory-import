@@ -16092,6 +16092,15 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "ReorderedColumns lists the columns in runs, each with a grip to drag them. DataTableViewOptionsColumns chooses between the plain ticked list and ReorderedColumns by whether the columns can be reordered. One renders the other."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:572db5da223d372567794981b48b87f4056e361d05c4dfd83e26d106fa2800ba",
+      "review_key": "similar-code:review:v1:542a9687920ef2a68eaf8741d5cdcca9d90cb2fbfab4847e305f80b7830eef40",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Both split a calendar day's text into its parts. dayMoment keeps them as two-digit text with a midnight clock, for the table's date patterns to print; calendarDayToParts reads them as numbers, private to the vendored @beep/schema, for LocalDate's checks. Different results for different readers, and the vendored copy is not ours to export."
     }
   ]
 }
