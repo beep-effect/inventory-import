@@ -15,20 +15,32 @@ The [specification](SPEC.md) lists the acceptance checks.
 | 3 | The vault `tom-pc-1-wsl-worker-development` and a service account that reads and writes only it; its credential installed on tom-pc-1-wsl | done |
 | 4 | tom-pc-1-wsl's token from Alchemy state into its vault; `cache enroll`, `cache status` and `cache probe` there | done |
 | 5 | grok-bot-vm, awake: the survey (1Password, Node, Bun), the agent shim before its `op`, the pinned Node in its checkouts with a backup and the undo written here, a worktree of `main` | done |
-| 6 | grok-bot-vm's token from Alchemy state into `BEEP_SECRETS`; `cache enroll`, `cache status` and `cache probe` there | todo |
-| 7 | The close: the exploration's page, the closing note here | todo |
+| 6 | grok-bot-vm's token from Alchemy state into `BEEP_SECRETS`; `cache enroll`, `cache status` and `cache probe` there | done |
+| 7 | The close: the exploration's page, the closing note here | done |
+
+## Closing note
+
+2026-12-09. Both machines are enrolled, each with its own write token read as a 1Password reference, and each
+probe stored and read back. Every acceptance line in SPEC.md is checked from a run on the machine, written under
+Account changes below.
+
+What changed. tom-pc-1-wsl reads one vault of its own through a service account made for it, so `BEEP_SECRETS` is
+still unreadable on that PC. grok-bot-vm already had a service account that reads `BEEP_SECRETS`, so its token is an
+item there, as beep-worker's is: the survey found the case
+[a token lives in its machine's own vault where it has one](../../explorations/turbo-remote-cache/decisions/2026-12-05-a-token-lives-in-its-machines-own-vault.md)
+already settles, and nothing new was asked. Both machines needed the same two mends before the enrollment was worth
+anything: the agent `op` shim, and the repository's pinned Node before the machine's own on `PATH`.
+
+What was learned. A machine can hold a 1Password credential and still fail every `op` call: grok-bot-vm's `op` was
+the CLI itself with no shim before it, so it looked for the desktop app. `cache status` is the check to run first on
+a machine: it names the pin that differs before anything is enrolled. beep-effect's `token.ts` does not relay what
+its receiving command prints, so a stored item is verified afterwards, by its title and the length of its field.
+grok-bot-vm's own clone is far behind `main` and has no `cache` command at its checkout; the enrollment is the
+machine's, so a worktree of `main` there has it.
 
 ## Blocker
 
-Step 6 waits on Benjamin: grok-bot-vm sleeps when the Grok Bot computer view closes, and on 2026-12-09 he closed it
-before the Worker's deploy had minted the machine's token, choosing to finish later. He says when it is awake again;
-the machine is then enrolled and probed, and its token goes from Alchemy state into `BEEP_SECRETS` first.
-
-How grok-bot-vm reads its token was his to decide only if the survey found a case the decisions do not cover, and it
-did not: the machine has a service account that reads `BEEP_SECRETS` and no vault of its own, so its token is an item
-there
-([a token lives in its machine's own vault where it has one](../../explorations/turbo-remote-cache/decisions/2026-12-05-a-token-lives-in-its-machines-own-vault.md)),
-as beep-worker's is.
+None.
 
 ## Account changes
 
@@ -41,7 +53,6 @@ written here with its date, as in [the first goal's plan](../turbo-remote-cache/
   [#3759](https://github.com/beep-effect/beep-effect/pull/3759), merged through its gate as `01c9a575d`. The
   deploy it started, [run 48256067316](https://github.com/beep-effect/beep-effect/actions/runs/48256067316), succeeded.
 - A token was minted for each by that deploy and is kept in the Alchemy state of beep-effect's `prod` stage.
-  grok-bot-vm's waits there: no 1Password item holds it yet.
 
 2026-12-09, 1Password:
 
@@ -56,6 +67,9 @@ written here with its date, as in [the first goal's plan](../turbo-remote-cache/
   from Alchemy state on standard input over SSH and stored on the machine through its own service account. It is the
   vault's one item, and the field reads back as 64 bytes, as the other machines' tokens do.
 
+- `Inventory turbo cache grok-bot-vm` in `BEEP_SECRETS`, the same kind of item, sent from Alchemy state on standard
+  input through the workstation's `op` shim. Its field reads back as 64 bytes.
+
 2026-12-09, the enrollment of tom-pc-1-wsl, in its worktree of `main` with no `.env`:
 
 - `bun run beep cache enroll --principal tom-pc-1-wsl` with the reference
@@ -66,6 +80,20 @@ written here with its date, as in [the first goal's plan](../turbo-remote-cache/
   pin)", "Token: read with op read.", "Cache: remote read and write as tom-pc-1-wsl (this machine's enrollment)".
 - `cache probe`: the PUT answered 200, the GET answered 200 and the bytes read back matched: "Probe passed: this
   machine reads and writes the remote cache."
+
+2026-12-09, the enrollment of grok-bot-vm, once Benjamin had opened the Grok Bot computer view again, in its
+worktree of `main` with no `.env` and with the `PATH` the machine's T3 server gives its agents:
+
+- `bun run beep cache enroll --principal grok-bot-vm` with the reference
+  `op://BEEP_SECRETS/Inventory turbo cache grok-bot-vm/credential` answered "Enrolled this machine as grok-bot-vm on
+  team inventory (the Worker answered 200)" and wrote `~/.config/beep/inventory-import/turbo-cache.json`, mode 0600.
+- `cache status`: "Node: pinned 22.23.4, found 22.23.4 (on the pin)", "Bun: pinned 1.4.4, found 1.4.4 (on the
+  pin)", "Token: read with op read.", "Cache: remote read and write as grok-bot-vm (this machine's enrollment)".
+- `cache probe`: the PUT answered 200, the GET answered 200 and the bytes read back matched: "Probe passed: this
+  machine reads and writes the remote cache."
+
+2026-12-09, after the probes: the worktree `.claude/worktrees/turbo-cache-enroll` and its branch are removed on both
+machines, and the folder the 1Password CLI was downloaded into on tom-pc-1-wsl.
 
 2026-12-09, tom-pc-1-wsl, all in the home of the user `agent`, no sudo:
 
@@ -80,7 +108,7 @@ written here with its date, as in [the first goal's plan](../turbo-remote-cache/
   pin, not enrolled.
 - To undo: `for n in node npm npx; do rm ~/.local/bin/$n && mv ~/.local/bin/$n.before-mise-shim ~/.local/bin/$n; done`;
   `rm ~/.local/bin/op ~/.config/op/agent-service-account.env ~/.config/beep/inventory-import/turbo-cache.json &&
-  rm -r ~/.local/opt/1password-cli`; remove the worktree and its branch.
+  rm -r ~/.local/opt/1password-cli`.
 
 2026-12-09, grok-bot-vm, in the home of the user `box`:
 
@@ -98,4 +126,4 @@ written here with its date, as in [the first goal's plan](../turbo-remote-cache/
   `turbo-cache-more-machines/enroll-grok-bot-vm`. `cache status` there: both versions on the pin, not enrolled.
 - To undo: `rm ~/.local/bin/node ~/.local/bin/npm ~/.local/bin/npx`;
   `mv ~/.config/mise/config.toml.before-node-global ~/.config/mise/config.toml`;
-  `mv ~/.local/opt/1password-cli/op ~/.local/bin/op`; remove the worktree and its branch.
+  `mv ~/.local/opt/1password-cli/op ~/.local/bin/op`; `rm ~/.config/beep/inventory-import/turbo-cache.json`.

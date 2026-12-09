@@ -18,8 +18,11 @@ export const compilerProfileSource = "tsconfig.base.json"
 /** The app's stack: the plan guard's test reads the database's name and the model Worker's place in it. */
 export const stackSource = "packages/infra/src/Inventory.stack.ts"
 
-/** The model's Worker: the plan guard's test reads its name, the deploy test the wait its platform is given. */
+/** The model's Worker: the plan guard's test reads its name. */
 export const modelWorkerSource = "apps/model/src/ModelWorker.main.ts"
+
+/** The model Worker's runtime, loaded on its first event: the deploy test reads the wait its platform is given. */
+export const modelRuntimeSource = "apps/model/src/ModelRuntime.host.ts"
 
 /** The wait a deploy of the model's Worker allows its new views, which each deploy job must outlast. */
 export const backfillWaitSource = "apps/model/src/BackfillWait.data.ts"
@@ -77,6 +80,7 @@ export const rootSources = [
   { path: reviewLintSource, folder: false },
   { path: stackSource, folder: false },
   { path: modelWorkerSource, folder: false },
+  { path: modelRuntimeSource, folder: false },
   { path: backfillWaitSource, folder: false },
   { path: pageHeaderSource, folder: false },
   { path: addPersonSource, folder: false },

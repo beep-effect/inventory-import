@@ -300,9 +300,9 @@ layer(here)("the shared cache in ci.yml", (it) => {
         // Every turbo step of a forcing job but the ledgers' replay forces, each by the same expression: a step that
         // lost its expression is named here, though the job's other steps still force.
         const job = R.get(jobs, name)
-        const steps = A.filter(
-          O.match(job, { onNone: () => A.empty<Step>(), onSome: (found) => found.steps ?? [] }),
-          (step) => runsTurbo(step) && !A.contains(unforcedSteps, step.name ?? "")
+        const steps = job.pipe(
+          O.match({ onNone: () => A.empty<Step>(), onSome: (found) => found.steps ?? [] }),
+          A.filter((step) => runsTurbo(step) && !A.contains(unforcedSteps, step.name ?? ""))
         )
         expect(A.isReadonlyArrayNonEmpty(steps), name).toBe(true)
         for (const step of steps) expect(expressionsIn(step.run ?? ""), step.name ?? name).toContain(force)
