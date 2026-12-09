@@ -12,12 +12,13 @@
     "places": 3,
     "from": ["packages/catalog/web/src/Result/ResultStep.screen.tsx"]
   },
-  "packages/catalog/web/src/Result/ResultStep.rules.ts": {
-    "places": 3,
-    "from": ["packages/catalog/web/src/ResultStep.screen.tsx", "packages/catalog/web/src/Result/ResultStep.screen.tsx"]
-  },
+  "packages/catalog/web/src/Result/ResultStep.rules.ts": 1,
   "packages/catalog/web/src/Result/ResultTakeBack.component.tsx": {
     "places": 1,
+    "from": ["packages/catalog/web/src/Result/ResultStep.screen.tsx"]
+  },
+  "packages/catalog/web/src/Result/ResultWords.rules.ts": {
+    "places": 2,
     "from": ["packages/catalog/web/src/Result/ResultStep.screen.tsx"]
   },
   "packages/catalog/web/src/Upload/SheetChooser.component.tsx": {

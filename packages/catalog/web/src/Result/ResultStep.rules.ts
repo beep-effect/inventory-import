@@ -19,6 +19,7 @@ import { when, whenShort } from "@inventory/ui/Dates.rules"
 
 import { importWords } from "../Import/ImportWords.data.ts"
 import { notImportedColumn } from "../Import/ImportWords.rules.ts"
+import { rowCount, theyWere } from "./ResultWords.rules.ts"
 import { ResultFilter } from "./values/ResultFilter.value.ts"
 
 /**
@@ -152,8 +153,6 @@ export const resultViews = (input: {
   ]
 }
 
-const theyWere = (n: number) => (n === 1 ? "it was" : "they were")
-
 /**
  * What a take-back does now: removes the items the import created and puts back the ones it replaced.
  *
@@ -188,7 +187,7 @@ export const omittedSentence = (input: { readonly view: ImportView; readonly res
 
 const importedLine = (result: ImportResult) => {
   const { cells, rows } = result.fixed
-  const fixed = cells === 0 ? "" : ` · ${cells} values fixed for you in ${rows} ${rows === 1 ? "row" : "rows"}`
+  const fixed = cells === 0 ? "" : ` · ${cells} values fixed for you in ${rowCount(rows)}`
   return `${result.importedBy} · ${when(result.importedAt)}${fixed}`
 }
 
