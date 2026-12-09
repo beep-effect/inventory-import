@@ -66,7 +66,7 @@ describe("tag parser properties", () => {
         assert.strictEqual(resolved, `urn:app:${suffix}`)
         assert.strictEqual(resolveTagHandle(resolved, state), resolved)
         assert.strictEqual(resolveTagHandle(`!<${resolved}>`, state), resolved)
-        assert.deepStrictEqual(state.errors, [])
+        assert.deepStrictEqual(state.errors.items(), [])
       }),
     runs
   )

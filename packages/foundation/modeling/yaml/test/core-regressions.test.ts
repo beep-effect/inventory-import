@@ -5,10 +5,12 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { identity } from "effect/Function"
 import * as MutableHashMap from "effect/MutableHashMap"
+import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import type { YamlParseError } from "@beep/yaml/Yaml"
 import { Yaml } from "@beep/yaml/Yaml"
@@ -187,12 +189,12 @@ describe("g1 core regressions", () => {
   })
 
   it.effect(
-    "derives writable optional metadata and keeps omitted comment fields omitted",
+    "derives optional metadata, clears it through its reference and keeps omitted comment fields omitted",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const meta: NodeMeta = yield* S.decodeEffect(NodeMeta)({ anchor: "x", tag: "!!str" })
-      meta.comment = "comment"
-      clearMeta(meta)
-      assert.deepStrictEqual(meta, NodeMeta.make({}))
+      const pending = MutableRef.make(NodeMeta.make(Struct.assign(meta, { comment: "comment" })))
+      clearMeta(pending)
+      assert.deepStrictEqual(MutableRef.get(pending), NodeMeta.make({}))
       assert.deepStrictEqual(commentProps({}), {})
       assert.deepStrictEqual(commentProps({ comment: "", commentBefore: "before", spaceBefore: false }), {
         comment: "",
@@ -215,10 +217,10 @@ describe("g1 core regressions", () => {
     registerAnchor(scalar, "x", state, 0)
     assert.strictEqual(makeAlias(alias, state).name, "x")
     checkAnchorOnAlias(NodeMeta.make({}), alias, state)
-    assert.strictEqual(state.errors.length, 0)
+    assert.strictEqual(state.errors.items().length, 0)
     assert.isTrue(enterNesting(state, alias))
     exitNesting(state)
-    assert.strictEqual(state.depth, 0)
+    assert.strictEqual(MutableRef.get(state.depth), 0)
     assert.deepStrictEqual(lineCol("a\nb", 2), LineColumn.make({ line: 1, column: 0 }))
     assert.isTrue(sameLine("abc", 0, 2))
     assert.isFalse(sameLine("a\nb", 0, 2))
@@ -269,9 +271,9 @@ describe("g1 core regressions", () => {
       ]
     }
     validateTagHandlesInDocument(cst, state, "all")
-    assert.strictEqual(state.errors.length, 2)
+    assert.strictEqual(state.errors.items().length, 2)
     for (const offset of [3, 14]) {
-      const diagnostic = A.findFirst(state.errors, (error) => error.offset === offset)
+      const diagnostic = A.findFirst(state.errors.items(), (error) => error.offset === offset)
       assertSome(diagnostic, O.getOrThrow(diagnostic))
       assert.strictEqual(diagnostic.value.length, 3)
       assert.strictEqual(diagnostic.value.code, "UnresolvedTag")
@@ -337,9 +339,9 @@ describe("g8 tag diagnostic provenance", () => {
       state,
       "all"
     )
-    assert.strictEqual(state.errors.length, 2)
+    assert.strictEqual(state.errors.items().length, 2)
     assert.deepStrictEqual(
-      A.map(state.errors, (error) => error.message),
+      A.map(state.errors.items(), (error) => error.message),
       ["Malformed percent encoding in tag !missing!bad%GG", "Tag handle !missing! is not declared in this document"]
     )
   })

@@ -10,6 +10,7 @@ import * as Num from "effect/Number"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import * as O from "@beep/utils/Option"
 
@@ -707,11 +708,11 @@ const FLATTEN_HANDLERS: Partial<Record<CstNodeType, FlattenHandler>> = {
   error: ({ child, state }) => reportUnexpectedContent(state, child),
   anchor: ({ scan, child, state }) => {
     validatePendingProperty(child, scan.pendingMeta, state)
-    scan.pendingMeta.anchor = getAnchorName(child, state.text)
+    scan.pendingMeta = NodeMeta.make(Struct.assign(scan.pendingMeta, { anchor: getAnchorName(child, state.text) }))
   },
   tag: ({ scan, child, state }) => {
     validatePendingProperty(child, scan.pendingMeta, state)
-    recordPendingTag(scan.pendingMeta, child, state)
+    scan.pendingMeta = recordPendingTag(scan.pendingMeta, child, state)
   },
   "flow-scalar": ({ scan, children, child, state }) => flattenScalar(scan, children, child, state),
   "block-scalar": ({ scan, children, child, state }) => flattenScalar(scan, children, child, state),

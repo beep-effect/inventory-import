@@ -58,7 +58,7 @@ describe("tag composer coverage", () => {
       assert.strictEqual(resolveTagHandle("!bad%ZZ", state), "!bad%ZZ")
       assert.strictEqual(resolveTagHandle("!bad%ZZ", state), "!bad%ZZ")
       assert.deepStrictEqual(
-        A.map(state.errors, (error) => [error.code, error.offset]),
+        A.map(state.errors.items(), (error) => [error.code, error.offset]),
         [
           ["UnexpectedToken", 11],
           ["UnresolvedTag", 11],
@@ -66,7 +66,7 @@ describe("tag composer coverage", () => {
         ]
       )
       assert.strictEqual(resolveTagHandle("!missing%ZZ", state), "!missing%ZZ")
-      assert.strictEqual(state.errors.length, 3)
+      assert.strictEqual(state.errors.items().length, 3)
     })
   )
   it.effect("directives trim whitespace, stop at comments and reject absent names", () =>
@@ -98,7 +98,7 @@ describe("tag composer coverage", () => {
       ]
       validateTagHandlesInDocument({ ...token("document", "", 0), children }, state, "all")
       assert.deepStrictEqual(
-        A.map(state.errors, (error) => [error.code, error.offset]),
+        A.map(state.errors.items(), (error) => [error.code, error.offset]),
         [
           ["UnresolvedTag", 140],
           ["UnresolvedTag", 120],
@@ -111,13 +111,13 @@ describe("tag composer coverage", () => {
         second,
         "all"
       )
-      assert.strictEqual(second.errors[0]?.message, "Tag handle !app! is not declared in this document")
+      assert.strictEqual(second.errors.items()[0]?.message, "Tag handle !app! is not declared in this document")
       validateTagHandlesInDocument(
         { ...token("document", "", 0), children: [{ ...token("flow-seq", "", 0), children: Array<CstNode>(1) }] },
         second,
         "all"
       )
-      assert.strictEqual(second.errors.length, 1)
+      assert.strictEqual(second.errors.items().length, 1)
     })
   )
 })

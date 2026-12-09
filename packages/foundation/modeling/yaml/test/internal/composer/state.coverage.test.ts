@@ -1,6 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as MutableRef from "effect/MutableRef"
 import * as P from "effect/Predicate"
 import * as Struct from "effect/Struct"
 
@@ -25,11 +26,13 @@ describe("composer state coverage", () => {
   it.effect("metadata preserves empty strings and false while consumed keys become absent", () =>
     Effect.sync(() => {
       for (const meta of [{}, { anchor: "" }, { tag: "" }, { comment: "" }]) {
-        const pending = NodeMeta.make(meta)
-        assert.strictEqual(hasMeta(pending), A.isReadonlyArrayNonEmpty(Struct.keys(pending)))
+        const made = NodeMeta.make(meta)
+        assert.strictEqual(hasMeta(made), A.isReadonlyArrayNonEmpty(Struct.keys(made)))
+        const pending = MutableRef.make(made)
         clearMeta(pending)
-        assert.deepStrictEqual(pending, NodeMeta.make({}))
-        assert.strictEqual(hasMeta(pending), false)
+        const cleared = MutableRef.get(pending)
+        assert.deepStrictEqual(cleared, NodeMeta.make({}))
+        assert.strictEqual(hasMeta(cleared), false)
       }
       assert.deepStrictEqual(commentProps({}), {})
       assert.deepStrictEqual(commentProps({ commentBefore: "", comment: "tail", spaceBefore: false }), {
@@ -69,14 +72,14 @@ describe("composer state coverage", () => {
       assert.deepStrictEqual(state.options, { strict: false, uniqueKeys: false, maxAliasCount: 0 })
       assert.strictEqual(enterNesting(state, cst), true)
       exitNesting(state)
-      assert.strictEqual(state.depth, 0)
-      state.depth = MAX_NESTING_DEPTH
+      assert.strictEqual(MutableRef.get(state.depth), 0)
+      MutableRef.set(state.depth, MAX_NESTING_DEPTH)
       state.errors.push(RawDiagnostic.make({ code: "UnexpectedToken", message: "prior", offset: 0, length: 1 }))
       assert.strictEqual(enterNesting(state, cst), false)
       assert.strictEqual(enterNesting(state, cst), false)
-      assert.strictEqual(state.errors.length, 2)
+      assert.strictEqual(state.errors.items().length, 2)
       assert.deepStrictEqual(
-        state.errors[1],
+        state.errors.items()[1],
         RawDiagnostic.make({
           code: "NestingDepthExceeded",
           message: `Nesting depth exceeded maximum of ${MAX_NESTING_DEPTH}`,
@@ -84,7 +87,7 @@ describe("composer state coverage", () => {
           length: 1
         })
       )
-      assert.strictEqual(state.depth, MAX_NESTING_DEPTH)
+      assert.strictEqual(MutableRef.get(state.depth), MAX_NESTING_DEPTH)
     })
   )
 })

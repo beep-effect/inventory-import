@@ -8,14 +8,18 @@ import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as MutableHashSet from "effect/MutableHashSet"
+import * as MutableRef from "effect/MutableRef"
 import * as Num from "effect/Number"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import * as O from "@beep/utils/Option"
 
 import type { YamlMap, YamlNode, YamlSeq } from "../../YamlNode.ts"
+import type { Buffer } from "../buffer.ts"
+import { makeBuffer } from "../buffer.ts"
 import type { CstNode } from "../cst.ts"
 import { RawDiagnostic } from "../diagnostics.ts"
 import { $I } from "../identity.ts"
@@ -241,7 +245,6 @@ export class NodeMeta extends S.Opaque<NodeMeta, { readonly brand: unique symbol
   S.Struct({
     anchor: S.String.pipe(
       S.optionalKey,
-      S.mutableKey,
       S.annotateKey({ description: "Pending anchor name to attach to the next node." })
     ),
     tagSpan: S.Struct({
@@ -250,17 +253,14 @@ export class NodeMeta extends S.Opaque<NodeMeta, { readonly brand: unique symbol
     }).pipe(
       $I.annotate("TagSpan", { description: "Exact source span of a pending explicit tag token." }),
       S.optionalKey,
-      S.mutableKey,
       S.annotateKey({ description: "Source provenance retained while the tag is pending." })
     ),
     tag: S.String.pipe(
       S.optionalKey,
-      S.mutableKey,
       S.annotateKey({ description: "Pending explicit tag to attach to the next node." })
     ),
     comment: S.String.pipe(
       S.optionalKey,
-      S.mutableKey,
       S.annotateKey({ description: "Pending comment text to attach to the next node." })
     )
   }).pipe($I.annotate("NodeMeta", { description: "Writable pending composer metadata with absent keys omitted." }))
@@ -273,10 +273,10 @@ export declare namespace NodeMeta {
    * @category models
    */
   export interface Encoded {
-    tag?: string
-    anchor?: string
-    comment?: string
-    tagSpan?: { readonly offset: number; readonly length: number }
+    readonly tag?: string
+    readonly anchor?: string
+    readonly comment?: string
+    readonly tagSpan?: { readonly offset: number; readonly length: number }
   }
 }
 
@@ -299,29 +299,28 @@ export function hasMeta(m: NodeMeta): boolean {
 }
 
 /**
- * Removes pending anchor, tag, and comment keys from the supplied metadata object.
+ * Empties the pending metadata a reference holds, so every key is absent.
  *
  * **Details**
  *
- * The object is mutated in place so its keys become absent.
+ * Metadata is an immutable value; a walk that collects it keeps it in a `MutableRef`, and this sets that reference
+ * to metadata with no keys.
  *
  * **Example** (Consume pending metadata)
  *
  * ```ts
+ * import * as MutableRef from "effect/MutableRef"
  * import { clearMeta, hasMeta, NodeMeta } from "./state.ts"
  *
- * const meta = NodeMeta.make({ anchor: "config", comment: "settings" })
+ * const meta = MutableRef.make(NodeMeta.make({ anchor: "config", comment: "settings" }))
  * clearMeta(meta)
- * console.log(hasMeta(meta)) // false
+ * console.log(hasMeta(MutableRef.get(meta))) // false
  * ```
  *
  * @category utilities
  */
-export function clearMeta(m: NodeMeta): void {
-  delete m.anchor
-  delete m.tag
-  delete m.tagSpan
-  delete m.comment
+export function clearMeta(m: MutableRef.MutableRef<NodeMeta>): void {
+  MutableRef.set(m, NodeMeta.make({}))
 }
 
 /**
@@ -387,8 +386,8 @@ export const reportUnexpectedContent: {
 })
 
 /**
- * Records a `tag` CST node as the pending tag, with its source span, and marks
- * its offset as consumed by a node property.
+ * Gives the metadata with a `tag` CST node as its pending tag, with its source
+ * span, and marks the node's offset as consumed by a node property.
  *
  * **Example** (Record a pending tag)
  *
@@ -398,20 +397,20 @@ export const reportUnexpectedContent: {
  * import { composeFlowMap, composeFlowSeq } from "./flow.ts"
  *
  * const state = createState("!!str a", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
- * const meta = NodeMeta.make({})
- * recordPendingTag(meta, { type: "tag", source: "!!str", offset: 0, length: 5 }, state)
+ * const meta = recordPendingTag(NodeMeta.make({}), { type: "tag", source: "!!str", offset: 0, length: 5 }, state)
  * console.log(meta.tag, meta.tagSpan?.length) // !!str 5
  * ```
  *
  * @category utilities
  */
 export const recordPendingTag: {
-  (child: CstNode, state: ComposerState): (meta: NodeMeta) => void
-  (meta: NodeMeta, child: CstNode, state: ComposerState): void
-} = dual(3, (meta: NodeMeta, child: CstNode, state: ComposerState): void => {
-  meta.tag = child.source
-  meta.tagSpan = { offset: child.offset, length: child.length }
+  (child: CstNode, state: ComposerState): (meta: NodeMeta) => NodeMeta
+  (meta: NodeMeta, child: CstNode, state: ComposerState): NodeMeta
+} = dual(3, (meta: NodeMeta, child: CstNode, state: ComposerState): NodeMeta => {
   MutableHashSet.add(state.tagOffsets, child.offset)
+  return NodeMeta.make(
+    Struct.assign(meta, { tag: child.source, tagSpan: { offset: child.offset, length: child.length } })
+  )
 })
 
 type CollectionPropsView = Pick<YamlMap, "tag" | "anchor" | "commentBefore" | "comment" | "spaceBefore">
@@ -487,8 +486,20 @@ const OffsetSet = S.declare((u: unknown): u is MutableHashSet.MutableHashSet<num
 
 interface CstNodeRun extends ReadonlyArray<CstNode> {}
 
-const CstNodes: S.Codec<CstNodeRun> = S.declare((u: unknown): u is CstNodeRun => A.isArray(u)).pipe(
-  $I.annotate("CstNodes", { description: "Cached CST nodes, held by reference." })
+const Counter = S.declare((u: unknown): u is MutableRef.MutableRef<number> =>
+  P.hasProperty(u, "~effect/MutableRef")
+).pipe($I.annotate("Counter", { description: "A changing count, held by reference." }))
+
+const CstNodesCache = S.declare((u: unknown): u is MutableRef.MutableRef<O.Option<CstNodeRun>> =>
+  P.hasProperty(u, "~effect/MutableRef")
+).pipe($I.annotate("CstNodesCache", { description: "CST nodes cached on first use, held by reference." }))
+
+const DiagnosticBuffer = S.declare((u: unknown): u is Buffer<RawDiagnostic> => P.isObject(u)).pipe(
+  $I.annotate("DiagnosticBuffer", { description: "Diagnostics recorded in order, held by reference." })
+)
+
+const EscapedCommentBuffer = S.declare((u: unknown): u is Buffer<EscapedComment> => P.isObject(u)).pipe(
+  $I.annotate("EscapedCommentBuffer", { description: "Escaped comments awaiting their composer, held by reference." })
 )
 
 const FlowDispatch: S.Codec<FlowComposers> = S.declare((u: unknown): u is FlowComposers => P.isObject(u)).pipe(
@@ -508,27 +519,18 @@ const FlowDispatch: S.Codec<FlowComposers> = S.declare((u: unknown): u is FlowCo
  */
 export class ComposerState extends S.Opaque<ComposerState, { readonly brand: unique symbol }>()(
   S.Struct({
-    aliasCount: S.Finite.pipe(
-      S.mutableKey,
-      S.annotateKey({ description: "Alias nodes composed so far in the document." })
-    ),
+    aliasCount: Counter.pipe(S.annotateKey({ description: "Alias nodes composed so far in the document." })),
     anchors: AnchorTable.pipe(S.annotateKey({ description: "Anchor name to the most recent node it labels." })),
     /** Current collection-nesting depth — see {@link enterNesting}. */
-    depth: S.Finite.pipe(S.mutableKey, S.annotateKey({ description: "Current collection-nesting depth." })),
-    errors: RawDiagnostic.pipe(
-      S.Array,
-      S.mutable,
-      S.annotateKey({ description: "Error diagnostics recorded while composing." })
-    ),
+    depth: Counter.pipe(S.annotateKey({ description: "Current collection-nesting depth." })),
+    errors: DiagnosticBuffer.pipe(S.annotateKey({ description: "Error diagnostics recorded while composing." })),
     /**
      * Comments that outlived a nested collection at a column shallower than
      * its content — the enclosing composer drains these into its own item
      * stream right after the nested node lands (see comments.ts
      * EscapedComment). Cleared at every document boundary.
      */
-    escapedComments: EscapedComment.pipe(
-      S.Array,
-      S.mutable,
+    escapedComments: EscapedCommentBuffer.pipe(
       S.annotateKey({
         description: "Comments escaped from a nested collection, awaiting the enclosing composer."
       })
@@ -543,18 +545,13 @@ export class ComposerState extends S.Opaque<ComposerState, { readonly brand: uni
       uniqueKeys: S.Boolean.pipe(S.annotateKey({ description: "Whether duplicate keys are errors." }))
     }).pipe(S.annotateKey({ description: "Resolved parse options with defaults applied." })),
     /** CST tag provenance cached for standalone resolver calls without pending node metadata. */
-    tagCstCache: CstNodes.pipe(
-      S.optionalKey,
-      S.mutableKey,
+    tagCstCache: CstNodesCache.pipe(
       S.annotateKey({
         description: "CST tag provenance cached for standalone resolver calls without pending node metadata."
       })
     ),
     /** Tag handle to prefix map from %TAG directives (e.g. "!!" maps to "tag:yaml.org,2002:") */
-    tagMap: TagTable.pipe(
-      S.mutableKey,
-      S.annotateKey({ description: "Tag handle to prefix map from %TAG directives." })
-    ),
+    tagMap: TagTable.pipe(S.annotateKey({ description: "Tag handle to prefix map from %TAG directives." })),
     /** Offsets consumed as node properties rather than folded plain-scalar content. */
     tagOffsets: OffsetSet.pipe(
       S.annotateKey({
@@ -562,11 +559,7 @@ export class ComposerState extends S.Opaque<ComposerState, { readonly brand: uni
       })
     ),
     text: S.String.pipe(S.annotateKey({ description: "The document source text." })),
-    warnings: RawDiagnostic.pipe(
-      S.Array,
-      S.mutable,
-      S.annotateKey({ description: "Warning diagnostics recorded while composing." })
-    )
+    warnings: DiagnosticBuffer.pipe(S.annotateKey({ description: "Warning diagnostics recorded while composing." }))
   }).pipe(
     $I.annotate("ComposerState", {
       description:
@@ -583,17 +576,17 @@ export declare namespace ComposerState {
    */
   export interface Encoded {
     readonly flow: FlowComposers
-    readonly errors: Array<RawDiagnostic.Encoded>
-    readonly warnings: Array<RawDiagnostic.Encoded>
+    readonly errors: Buffer<RawDiagnostic>
+    readonly warnings: Buffer<RawDiagnostic>
     readonly text: string
     readonly anchors: MutableHashMap.MutableHashMap<string, YamlNode>
-    readonly escapedComments: Array<EscapedComment.Encoded>
+    readonly escapedComments: Buffer<EscapedComment>
     readonly options: { readonly strict: boolean; readonly maxAliasCount: number; readonly uniqueKeys: boolean }
     readonly tagOffsets: MutableHashSet.MutableHashSet<number>
-    aliasCount: number
-    depth: number
-    tagCstCache?: CstNodeRun
-    tagMap: MutableHashMap.MutableHashMap<string, string>
+    readonly aliasCount: MutableRef.MutableRef<number>
+    readonly depth: MutableRef.MutableRef<number>
+    readonly tagCstCache: MutableRef.MutableRef<O.Option<CstNodeRun>>
+    readonly tagMap: MutableHashMap.MutableHashMap<string, string>
   }
 }
 
@@ -625,15 +618,16 @@ export function createState(
   return ComposerState.make({
     text,
     anchors: MutableHashMap.empty<string, YamlNode>(),
-    aliasCount: 0,
-    errors: [],
-    warnings: [],
+    aliasCount: MutableRef.make(0),
+    errors: makeBuffer<RawDiagnostic>([]),
+    warnings: makeBuffer<RawDiagnostic>([]),
     options,
     tagMap: MutableHashMap.empty<string, string>(),
     tagOffsets: MutableHashSet.empty<number>(),
     flow,
-    depth: 0,
-    escapedComments: []
+    depth: MutableRef.make(0),
+    escapedComments: makeBuffer<EscapedComment>([]),
+    tagCstCache: MutableRef.make(O.none())
   })
 }
 
@@ -687,8 +681,8 @@ export const MAX_NESTING_DEPTH = 256
  * @category utilities
  */
 export function enterNesting(...[state, cst]: [state: ComposerState, cst: CstNode]): boolean {
-  if (state.depth >= MAX_NESTING_DEPTH) {
-    if (!A.some(state.errors, (e) => e.code === "NestingDepthExceeded")) {
+  if (MutableRef.get(state.depth) >= MAX_NESTING_DEPTH) {
+    if (!A.some(state.errors.items(), (e) => e.code === "NestingDepthExceeded")) {
       state.errors.push(
         RawDiagnostic.make({
           code: "NestingDepthExceeded",
@@ -700,7 +694,7 @@ export function enterNesting(...[state, cst]: [state: ComposerState, cst: CstNod
     }
     return false
   }
-  state.depth++
+  MutableRef.increment(state.depth)
   return true
 }
 
@@ -729,5 +723,5 @@ export function enterNesting(...[state, cst]: [state: ComposerState, cst: CstNod
  * @category utilities
  */
 export function exitNesting(state: ComposerState): void {
-  state.depth--
+  MutableRef.decrement(state.depth)
 }

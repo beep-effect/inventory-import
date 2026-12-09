@@ -369,7 +369,7 @@ describe("g8 required composer regressions", () => {
       const state = createState(text, { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({ uniqueKeys: false }))
       composeFlowMap({ ...cst, children }, state)
       assert.strictEqual(
-        A.filter(state.errors, (error) => error.code === "MalformedFlowCollection").length,
+        A.filter(state.errors.items(), (error) => error.code === "MalformedFlowCollection").length,
         count * 2 - 1
       )
       assert.ok(reads < children.length * 100)

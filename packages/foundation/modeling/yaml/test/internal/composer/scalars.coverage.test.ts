@@ -187,7 +187,7 @@ describe("scalar seam coverage", () => {
         const s = state(raw)
         const result = C.makeScalar(leaf("block-scalar", raw, 0), s)
         expect(result.value).toBe(block(raw, raw, 0))
-        expect(s.errors.length).toBe(Str.includes("   \r")(raw) ? 1 : 0)
+        expect(s.errors.items().length).toBe(Str.includes("   \r")(raw) ? 1 : 0)
       }
     })
   )

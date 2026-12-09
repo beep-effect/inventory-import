@@ -55,7 +55,7 @@ describe("flow composer properties", () => {
     Effect.fnUntraced(function* ([sample]): Effect.fn.Return<void, YamlParseError | YamlStringifyError> {
       const source = sourceOf(sample)
       const first = compose(source)
-      assert.deepStrictEqual(first.state.errors, [])
+      assert.deepStrictEqual(first.state.errors.items(), [])
       const value = first.node.toValue()
       const stringify1 = yield* Yaml.stringify(value)
       const parsed = yield* Yaml.parse(stringify1)

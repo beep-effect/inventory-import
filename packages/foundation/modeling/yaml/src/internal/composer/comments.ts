@@ -40,15 +40,10 @@ const isYamlSeq = S.is(YamlSeq)
  */
 export class CommentFields extends S.Opaque<CommentFields, { readonly brand: unique symbol }>()(
   S.Struct({
-    commentBefore: S.String.pipe(
-      S.optionalKey,
-      S.mutableKey,
-      S.annotateKey({ description: "Own-line comments leading the node." })
-    ),
-    comment: S.String.pipe(S.optionalKey, S.mutableKey, S.annotateKey({ description: "Comments trailing the node." })),
+    commentBefore: S.String.pipe(S.optionalKey, S.annotateKey({ description: "Own-line comments leading the node." })),
+    comment: S.String.pipe(S.optionalKey, S.annotateKey({ description: "Comments trailing the node." })),
     spaceBefore: S.Boolean.pipe(
       S.optionalKey,
-      S.mutableKey,
       S.annotateKey({ description: "A stylistic blank line preceding the node." })
     )
   }).pipe($I.annotate("CommentFields", { description: "Optional node comment fields merged during composition." }))
@@ -61,9 +56,9 @@ export declare namespace CommentFields {
    * @category models
    */
   export interface Encoded {
-    commentBefore?: string
-    comment?: string
-    spaceBefore?: boolean
+    readonly commentBefore?: string
+    readonly comment?: string
+    readonly spaceBefore?: boolean
   }
 }
 
@@ -109,11 +104,9 @@ export const leadingCommentFields: {
  */
 export class PendingComment extends S.Opaque<PendingComment, { readonly brand: unique symbol }>()(
   S.Struct({
-    text: S.mutableKey(S.String).pipe(S.annotateKey({ description: "Raw comment text awaiting attribution." })),
-    offset: S.mutableKey(S.Finite).pipe(S.annotateKey({ description: "Source offset of the pending comment." })),
-    blankAbove: S.mutableKey(S.Boolean).pipe(
-      S.annotateKey({ description: "Whether a blank line precedes this comment." })
-    )
+    text: S.String.pipe(S.annotateKey({ description: "Raw comment text awaiting attribution." })),
+    offset: S.Finite.pipe(S.annotateKey({ description: "Source offset of the pending comment." })),
+    blankAbove: S.Boolean.pipe(S.annotateKey({ description: "Whether a blank line precedes this comment." }))
   }).pipe(
     $I.annotate("PendingComment", {
       description: "Own-line comment awaiting attribution, shared by block and flow composition."
@@ -128,9 +121,9 @@ export declare namespace PendingComment {
    * @category models
    */
   export interface Encoded {
-    offset: number
-    text: string
-    blankAbove: boolean
+    readonly offset: number
+    readonly text: string
+    readonly blankAbove: boolean
   }
 }
 

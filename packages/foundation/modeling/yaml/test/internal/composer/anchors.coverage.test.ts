@@ -3,6 +3,7 @@ import { assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as MutableHashMap from "effect/MutableHashMap"
+import * as MutableRef from "effect/MutableRef"
 
 import { YamlAlias, YamlMap, YamlPair, YamlScalar, YamlSeq } from "@beep/yaml/YamlNode"
 
@@ -44,23 +45,23 @@ describe("anchor machinery boundary behavior", () => {
       )
       const cst = { type: "alias", source: "*name", offset: 0, length: 5 } as const
       checkAnchorOnAlias(NodeMeta.make({}), cst, state)
-      assert.deepStrictEqual(state.errors, [])
+      assert.deepStrictEqual(state.errors.items(), [])
       checkAnchorOnAlias(NodeMeta.make({ anchor: "other" }), cst, state)
-      assert.strictEqual(state.errors[0]?.message, "Anchor &other cannot be applied to alias *name")
+      assert.strictEqual(state.errors.items()[0]?.message, "Anchor &other cannot be applied to alias *name")
       assert.strictEqual(makeAlias(cst, state).name, "name")
-      assert.strictEqual(state.aliasCount, 0)
+      assert.strictEqual(MutableRef.get(state.aliasCount), 0)
       const first = YamlScalar.make({ value: 1, style: "plain", offset: 0, length: 1 })
       const second = YamlScalar.make({ value: 2, style: "plain", offset: 0, length: 1 })
       registerAnchor(first, "name", state, 0)
       registerAnchor(second, "name", state, 7)
       assertSome(MutableHashMap.get(state.anchors, "name"), second)
-      assert.strictEqual(state.warnings[0]?.code, "DuplicateAnchor")
-      assert.strictEqual(state.warnings[0]?.offset, 7)
+      assert.strictEqual(state.warnings.items()[0]?.code, "DuplicateAnchor")
+      assert.strictEqual(state.warnings.items()[0]?.offset, 7)
       makeAlias(cst, state)
       makeAlias(cst, state)
-      assert.strictEqual(state.aliasCount, 2)
+      assert.strictEqual(MutableRef.get(state.aliasCount), 2)
       assert.deepStrictEqual(
-        A.map(state.errors, (e) => e.code),
+        A.map(state.errors.items(), (e) => e.code),
         ["DuplicateAnchor", "UndefinedAlias", "AliasCountExceeded"]
       )
     })
@@ -107,7 +108,7 @@ it.effect("positions a tag-on-alias error at the alias when no tag span is suppl
   Effect.sync(() => {
     const state = createState("*name", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
     checkAnchorOnAlias(NodeMeta.make({ tag: "!!str" }), { type: "alias", source: "*name", offset: 0, length: 5 }, state)
-    assert.deepStrictEqual(state.errors, [
+    assert.deepStrictEqual(state.errors.items(), [
       RawDiagnostic.make({
         code: "UnexpectedToken",
         message: "Tag !!str cannot be applied to alias *name",

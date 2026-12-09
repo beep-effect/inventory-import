@@ -120,7 +120,7 @@ describe("scalar parser properties", () => {
         expect(composed.comment).toBe(" header")
         expect(composed.offset).toBe(0)
         expect(composed.length).toBe(source.length)
-        expect(state.errors).toEqual([])
+        expect(state.errors.items()).toEqual([])
         const parsed = yield* Yaml.parse(source)
         expect(parsed).toBe(expected)
         const stringify9 = yield* Yaml.stringify(parsed)

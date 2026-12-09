@@ -212,13 +212,13 @@ describe("document composition coverage", () => {
           previous,
           node("document", "%YAML 1.2", 2, [leaf("comment", "# c", 0), leaf("directive", "%YAML 1.2", 2)])
         ])
-        expect(A.map(state.errors, (error) => error.message)).toContain(
+        expect(A.map(state.errors.items(), (error) => error.message)).toContain(
           "Directive between documents requires a document-end marker (...) after the previous document"
         )
       }
       const state = createState("", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
       validateCrossDocumentDirectives([leaf("document", "", 0), leaf("document", "", 0)], state)
-      expect(state.errors).toEqual([])
+      expect(state.errors.items()).toEqual([])
       expect(composeAllDocuments(ParseOptionsInput.make({}))("---\n1\n---\n2").documents).toHaveLength(2)
     })
   )

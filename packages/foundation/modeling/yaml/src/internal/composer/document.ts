@@ -14,6 +14,7 @@ import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import * as O from "@beep/utils/Option"
 
@@ -265,8 +266,8 @@ interface DocumentWalk {
   readonly children: ReadonlyArray<CstNode>
   readonly hasDocStartAnywhere: boolean
   readonly directives: MutableRef.MutableRef<ReadonlyArray<RawDirective>>
-  readonly meta: NodeMeta
-  readonly outerMeta: NodeMeta
+  readonly meta: MutableRef.MutableRef<NodeMeta>
+  readonly outerMeta: MutableRef.MutableRef<NodeMeta>
   readonly i: MutableRef.MutableRef<number>
   readonly done: MutableRef.MutableRef<boolean>
   readonly contents: MutableRef.MutableRef<YamlNode | null>
@@ -292,8 +293,8 @@ const makeDocumentWalk: {
     children,
     hasDocStartAnywhere: A.some(children, isDocStartMarker),
     directives: MutableRef.make([]),
-    meta: NodeMeta.make({}),
-    outerMeta: NodeMeta.make({}),
+    meta: MutableRef.make(NodeMeta.make({})),
+    outerMeta: MutableRef.make(NodeMeta.make({})),
     i: MutableRef.make(0),
     done: MutableRef.make(false),
     contents: MutableRef.make(null),
@@ -313,28 +314,35 @@ const validateMetaMerge: {
   (walk: DocumentWalk, child: CstNode): void
   (child: CstNode): (walk: DocumentWalk) => void
 } = dual(2, (walk: DocumentWalk, child: CstNode): void => {
-  const { meta, outerMeta, state } = walk
+  const { state } = walk
+  const meta = MutableRef.get(walk.meta)
+  const outerMeta = MutableRef.get(walk.outerMeta)
   if (P.isNotUndefined(meta.anchor)) validatePendingProperty({ ...child, type: "anchor" }, outerMeta, state)
   if (P.isNotUndefined(meta.tag)) validatePendingProperty({ ...child, type: "tag", ...meta.tagSpan }, outerMeta, state)
 })
 
 const copyPendingProperties: {
-  (meta: NodeMeta, target: NodeMeta): void
-  (target: NodeMeta): (meta: NodeMeta) => void
-} = dual(2, (meta: NodeMeta, target: NodeMeta): void => {
-  if (P.isNotUndefined(meta.tag)) target.tag = meta.tag
-  if (P.isNotUndefined(meta.tagSpan)) target.tagSpan = meta.tagSpan
-  if (P.isNotUndefined(meta.anchor)) target.anchor = meta.anchor
-})
+  (meta: NodeMeta, target: NodeMeta): NodeMeta
+  (target: NodeMeta): (meta: NodeMeta) => NodeMeta
+} = dual(2, (meta: NodeMeta, target: NodeMeta): NodeMeta =>
+  NodeMeta.make(
+    Struct.assign(target, {
+      ...(P.isNotUndefined(meta.tag) ? { tag: meta.tag } : {}),
+      ...(P.isNotUndefined(meta.tagSpan) ? { tagSpan: meta.tagSpan } : {}),
+      ...(P.isNotUndefined(meta.anchor) ? { anchor: meta.anchor } : {})
+    })
+  )
+)
 
 // decision: properties-split-at-newline
 const commitMetaAcrossNewline: {
   (walk: DocumentWalk, child: CstNode): void
   (child: CstNode): (walk: DocumentWalk) => void
 } = dual(2, (walk: DocumentWalk, child: CstNode): void => {
-  if (MutableRef.get(walk.sawNewlineSinceMeta) && hasMeta(walk.meta)) {
+  const meta = MutableRef.get(walk.meta)
+  if (MutableRef.get(walk.sawNewlineSinceMeta) && hasMeta(meta)) {
     validateMetaMerge(walk, child)
-    copyPendingProperties(walk.meta, walk.outerMeta)
+    MutableRef.set(walk.outerMeta, copyPendingProperties(meta, MutableRef.get(walk.outerMeta)))
     clearMeta(walk.meta)
   }
   MutableRef.set(walk.sawNewlineSinceMeta, false)
@@ -346,11 +354,8 @@ const consumeMeta = (walk: DocumentWalk): void => {
   MutableRef.set(walk.sawNewlineSinceMeta, false)
 }
 
-const combinedMeta = (walk: DocumentWalk): NodeMeta => {
-  const combined: NodeMeta = { ...walk.outerMeta }
-  copyPendingProperties(walk.meta, combined)
-  return combined
-}
+const combinedMeta = (walk: DocumentWalk): NodeMeta =>
+  copyPendingProperties(MutableRef.get(walk.meta), MutableRef.get(walk.outerMeta))
 
 const metaIfPresent = (meta: NodeMeta): NodeMeta | undefined => (hasMeta(meta) ? meta : undefined)
 
@@ -358,10 +363,11 @@ const metaIfPresent = (meta: NodeMeta): NodeMeta | undefined => (hasMeta(meta) ?
 const splitKeyMeta = (
   walk: DocumentWalk
 ): { readonly mapMeta: NodeMeta | undefined; readonly keyMeta: NodeMeta | undefined } => {
-  const { meta, outerMeta } = walk
-  if (hasMeta(outerMeta)) return { mapMeta: { ...outerMeta }, keyMeta: { ...meta } }
-  if (walk.hasDocStartAnywhere && hasMeta(meta)) return { mapMeta: { ...meta }, keyMeta: undefined }
-  return { mapMeta: undefined, keyMeta: hasMeta(meta) ? { ...meta } : undefined }
+  const meta = MutableRef.get(walk.meta)
+  const outerMeta = MutableRef.get(walk.outerMeta)
+  if (hasMeta(outerMeta)) return { mapMeta: outerMeta, keyMeta: meta }
+  if (walk.hasDocStartAnywhere && hasMeta(meta)) return { mapMeta: meta, keyMeta: undefined }
+  return { mapMeta: undefined, keyMeta: hasMeta(meta) ? meta : undefined }
 }
 
 const splitFlowMeta: {
@@ -381,7 +387,8 @@ const splitFlowMeta: {
     child: CstNode,
     flowIsKey: boolean
   ): { readonly flowMeta: NodeMeta | undefined; readonly mapMeta: NodeMeta | undefined } => {
-    if (flowIsKey && hasMeta(walk.outerMeta)) return { flowMeta: { ...walk.meta }, mapMeta: { ...walk.outerMeta } }
+    const outerMeta = MutableRef.get(walk.outerMeta)
+    if (flowIsKey && hasMeta(outerMeta)) return { flowMeta: MutableRef.get(walk.meta), mapMeta: outerMeta }
     validateMetaMerge(walk, child)
     return { flowMeta: metaIfPresent(combinedMeta(walk)), mapMeta: undefined }
   }
@@ -403,7 +410,8 @@ const composeDirectiveChild: {
 })
 
 const composeNewlineChild = (walk: DocumentWalk): void => {
-  if (hasMeta(walk.meta)) MutableRef.set(walk.sawNewlineSinceMeta, true)
+  const meta = MutableRef.get(walk.meta)
+  if (hasMeta(meta)) MutableRef.set(walk.sawNewlineSinceMeta, true)
   MutableRef.increment(walk.i)
 }
 
@@ -462,9 +470,14 @@ const composePropertyChild: {
 } = dual(2, (walk: DocumentWalk, child: CstNode): void => {
   validateAnchorTagNotFollowedBySeqDashOnSameLine(child, walk.children, MutableRef.get(walk.i), walk.state)
   commitMetaAcrossNewline(walk, child)
-  validatePendingProperty(child, walk.meta, walk.state)
-  if (CstNodeType.is.anchor(child.type)) walk.meta.anchor = getAnchorName(child, walk.state.text)
-  else recordPendingTag(walk.meta, child, walk.state)
+  validatePendingProperty(child, MutableRef.get(walk.meta), walk.state)
+  const meta = MutableRef.get(walk.meta)
+  MutableRef.set(
+    walk.meta,
+    CstNodeType.is.anchor(child.type)
+      ? NodeMeta.make(Struct.assign(meta, { anchor: getAnchorName(child, walk.state.text) }))
+      : recordPendingTag(meta, child, walk.state)
+  )
   MutableRef.increment(walk.i)
 })
 
@@ -625,7 +638,7 @@ const composeAliasChild: {
   (walk: DocumentWalk, child: CstNode): void
   (child: CstNode): (walk: DocumentWalk) => void
 } = dual(2, (walk: DocumentWalk, child: CstNode): void => {
-  checkAnchorOnAlias(walk.meta, child, walk.state)
+  checkAnchorOnAlias(MutableRef.get(walk.meta), child, walk.state)
   MutableRef.set(walk.contents, makeAlias(child, walk.state))
   MutableRef.increment(walk.i)
 })
@@ -669,8 +682,8 @@ const byEscapedOffset = Order.mapInput(Order.Number, (ec: EscapedComment) => ec.
 
 const takeEscapedComments = (walk: DocumentWalk): void => {
   const { state } = walk
-  const escaped = A.sort(state.escapedComments, byEscapedOffset)
-  state.escapedComments.length = 0
+  const escaped = A.sort(state.escapedComments.items(), byEscapedOffset)
+  state.escapedComments.replace([])
   if (!A.isReadonlyArrayNonEmpty(escaped)) return
   const block = A.reduce(A.tailNonEmpty(escaped), A.headNonEmpty(escaped).text, (acc, ec) =>
     appendCommentLine(acc, ec.text, state.text, ec.offset)
@@ -739,8 +752,8 @@ const finishDocument = (walk: DocumentWalk): RawYamlDocument => {
   validateTagHandlesInDocument(walk.cst, state, "properties")
   return RawYamlDocument.make({
     contents,
-    errors: [...state.errors],
-    warnings: [...state.warnings],
+    errors: [...state.errors.items()],
+    warnings: [...state.warnings.items()],
     directives: MutableRef.get(walk.directives),
     hasDocumentStart: walk.hasDocStartAnywhere,
     hasDocumentEnd: hasDocEnd,
@@ -1290,7 +1303,7 @@ export const composeAllDocuments: {
       documents.push(decorateDocumentSourceMultiline(doc, text))
     }
 
-    return { documents, streamErrors: crossDocState.errors }
+    return { documents, streamErrors: crossDocState.errors.items() }
   }
 )
 

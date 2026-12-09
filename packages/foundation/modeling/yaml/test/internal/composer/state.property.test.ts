@@ -2,6 +2,7 @@ import { assert, describe, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as MutableRef from "effect/MutableRef"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -27,9 +28,11 @@ describe("composer state properties", () => {
       assert.strictEqual(S.toEquivalence(NodeMeta)(decoded, value), true)
       const value1 = yield* S.encodeEffect(NodeMeta)(decoded)
       assert.deepStrictEqual(value1, encoded)
-      clearMeta(decoded)
-      assert.deepStrictEqual(decoded, NodeMeta.make({}))
-      assert.strictEqual(hasMeta(decoded), false)
+      const pending = MutableRef.make(decoded)
+      clearMeta(pending)
+      const cleared = MutableRef.get(pending)
+      assert.deepStrictEqual(cleared, NodeMeta.make({}))
+      assert.strictEqual(hasMeta(cleared), false)
     }),
     runs
   )

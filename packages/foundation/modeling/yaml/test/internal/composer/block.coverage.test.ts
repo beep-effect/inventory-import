@@ -3,6 +3,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as MutableHashMap from "effect/MutableHashMap"
+import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Str from "effect/String"
@@ -216,7 +217,7 @@ describe("block composer edge coverage", () => {
         YamlPair.make({ key: scalar("x", 0, 1), value: null }),
         YamlPair.make({ key: scalar("x", 0, 1), value: null })
       ])
-      assert.strictEqual(state.warnings[0]?.code, "DuplicateKey")
+      assert.strictEqual(state.warnings.items()[0]?.code, "DuplicateKey")
     })
   )
 
@@ -242,9 +243,9 @@ describe("block composer edge coverage", () => {
       }
       {
         const state = createState("", flow, ParseOptionsInput.make({}))
-        state.depth = MAX_NESTING_DEPTH
+        MutableRef.set(state.depth, MAX_NESTING_DEPTH)
         assert.deepStrictEqual(composeBlockMap(leaf("block-map", ""), state).items, [])
-        assert.strictEqual(state.errors[0]?.code, "NestingDepthExceeded")
+        assert.strictEqual(state.errors.items()[0]?.code, "NestingDepthExceeded")
         assert.deepStrictEqual(composeBlockSeq(leaf("block-seq", ""), state).items, [])
       }
       assert.deepStrictEqual(
@@ -301,7 +302,7 @@ describe("block composer edge coverage", () => {
         const state = createState(text, flow, ParseOptionsInput.make({}))
         const items = flattenBlockMapChildren(state)(children)
         assert.strictEqual(A.isReadonlyArrayNonEmpty(items), true)
-        assert.strictEqual(state.depth, 0)
+        assert.strictEqual(MutableRef.get(state.depth), 0)
         assert.strictEqual(MutableHashMap.has(state.anchors, ""), false)
       }
     })
@@ -485,7 +486,7 @@ describe("block composer edge coverage", () => {
       for (let start = 0; start < children.length; start++) {
         const state = createState(text, flow, ParseOptionsInput.make({}))
         checkTrailingContentOnSameLine(start, leaf("flow-scalar", "x"), state)(children)
-        assert.deepStrictEqual(state.errors, [])
+        assert.deepStrictEqual(state.errors.items(), [])
       }
       const state = createState("key\n:\n", flow, ParseOptionsInput.make({}))
       checkMultilineImplicitKeys(state, [
@@ -493,18 +494,21 @@ describe("block composer edge coverage", () => {
         SemanticComment.make({ kind: "comment", comment: "c", offset: 3 }),
         SemanticValueSep.make({ kind: "value-sep", offset: 4 })
       ])([])
-      assert.strictEqual(state.errors[0]?.message, "Implicit mapping key and value indicator must be on the same line")
+      assert.strictEqual(
+        state.errors.items()[0]?.message,
+        "Implicit mapping key and value indicator must be on the same line"
+      )
       for (const prefix of ["?", " ?", "\t?", "\n?", "\r?", "x?", "  "]) {
         const source = `${prefix} [\na]`
         const key = YamlSeq.make({ items: [], style: "flow", offset: prefix.length + 1, length: 5 })
         const local = createState(source, flow, ParseOptionsInput.make({}))
         checkMultilineImplicitKeys([YamlPair.make({ key, value: null })], local)
-        assert.strictEqual(local.errors.length, prefix === "x?" || prefix === "  " ? 1 : 0)
+        assert.strictEqual(local.errors.items().length, prefix === "x?" || prefix === "  " ? 1 : 0)
       }
       const block = YamlMap.make({ items: [], style: "block", offset: 0, length: 3 })
       const local = createState("x\ny", flow, ParseOptionsInput.make({}))
       checkMultilineImplicitKeys([YamlPair.make({ key: block, value: null })], local)
-      assert.deepStrictEqual(local.errors, [])
+      assert.deepStrictEqual(local.errors.items(), [])
     })
   )
 
@@ -552,11 +556,9 @@ describe("block composer edge coverage", () => {
       assert.strictEqual(composeBlockMap(leaf("block-map", "\n"), edge).length, 1)
       const text = "x\n\n  a\n# tail\n"
       const state = createState(text, flow, ParseOptionsInput.make({}))
-      state.escapedComments.push(
-        EscapedComment.make({ text: "before", offset: -1 }),
-        EscapedComment.make({ text: "first", offset: 0 }),
-        EscapedComment.make({ text: "after", offset: text.length })
-      )
+      state.escapedComments.push(EscapedComment.make({ text: "before", offset: -1 }))
+      state.escapedComments.push(EscapedComment.make({ text: "first", offset: 0 }))
+      state.escapedComments.push(EscapedComment.make({ text: "after", offset: text.length }))
       const map = composeBlockMap(leaf("block-map", text), state)
       assert.strictEqual(map.length, text.length)
       const seqState = createState(text, flow, ParseOptionsInput.make({}))
@@ -572,7 +574,7 @@ describe("block composer edge coverage", () => {
         seqState
       )
       assert.strictEqual(seq.length, 3)
-      assert.strictEqual(seqState.escapedComments[0]?.text, " tail")
+      assert.strictEqual(seqState.escapedComments.items()[0]?.text, " tail")
     })
   )
 
@@ -612,7 +614,7 @@ describe("block composer edge coverage", () => {
         const { text, children } = tokens([[suffix, suffix === "flow-map" ? "{}" : "[]"]])
         const state = createState(text, flow, ParseOptionsInput.make({}))
         assert.strictEqual(flattenBlockMapChildren(children, state)[0]?.kind, "node")
-        assert.deepStrictEqual(state.errors, [])
+        assert.deepStrictEqual(state.errors.items(), [])
       }
     })
   )
@@ -717,10 +719,10 @@ describe("block composer edge coverage", () => {
         const state = createState(text, flow, ParseOptionsInput.make({}))
         flattenBlockMapChildren(children, state)
         assert.strictEqual(
-          A.some(state.errors, (error) => error.message === diagnostic),
+          A.some(state.errors.items(), (error) => error.message === diagnostic),
           P.isNotUndefined(diagnostic)
         )
-        assert.strictEqual(state.depth, 0)
+        assert.strictEqual(MutableRef.get(state.depth), 0)
       }
     })
   )
@@ -826,7 +828,7 @@ describe("block composer edge coverage", () => {
         0,
         0
       )
-      assert.deepStrictEqual(state.errors, [])
+      assert.deepStrictEqual(state.errors.items(), [])
       const anchored = tokens([
         ["whitespace", ":"],
         ["anchor", "&a "],
@@ -872,7 +874,7 @@ describe("block composer edge coverage", () => {
       delete trailing.children[1]
       const state = createState(trailing.text, flow, ParseOptionsInput.make({}))
       flattenBlockMapChildren(trailing.children, state)
-      assert.deepStrictEqual(state.errors, [])
+      assert.deepStrictEqual(state.errors.items(), [])
       const tabs = tokens([
         ["whitespace", ":"],
         ["whitespace", " "],
@@ -882,7 +884,7 @@ describe("block composer edge coverage", () => {
       delete tabs.children[1]
       const tabState = createState(tabs.text, flow, ParseOptionsInput.make({}))
       flattenBlockMapChildren(tabs.children, tabState)
-      assert.strictEqual(tabState.errors[0]?.code, "TabIndentation")
+      assert.strictEqual(tabState.errors.items()[0]?.code, "TabIndentation")
       const stray = tokens([
         ["whitespace", ":"],
         ["newline", "\n"],
@@ -893,7 +895,7 @@ describe("block composer edge coverage", () => {
       delete stray.children[2]
       const strayState = createState(stray.text, flow, ParseOptionsInput.make({}))
       flattenBlockMapChildren(stray.children, strayState)
-      assert.strictEqual(strayState.errors[0]?.code, "InvalidIndentation")
+      assert.strictEqual(strayState.errors.items()[0]?.code, "InvalidIndentation")
     })
   )
 
@@ -921,7 +923,7 @@ describe("block composer edge coverage", () => {
         const state = createState(text, flow, ParseOptionsInput.make({}))
         flattenBlockMapChildren(children, state)
         assert.strictEqual(
-          A.some(state.errors, (error) => error.message === "Mapping key after multiline plain scalar value"),
+          A.some(state.errors.items(), (error) => error.message === "Mapping key after multiline plain scalar value"),
           true
         )
       }
@@ -939,7 +941,7 @@ describe("block composer edge coverage", () => {
       const state = createState(text, flow, ParseOptionsInput.make({}))
       flattenBlockMapChildren(children, state)
       assert.strictEqual(
-        A.some(state.errors, (error) => error.message === "Mapping key after multiline plain scalar value"),
+        A.some(state.errors.items(), (error) => error.message === "Mapping key after multiline plain scalar value"),
         false
       )
     })
@@ -956,7 +958,7 @@ describe("block composer edge coverage", () => {
       const state = createState(text, flow, ParseOptionsInput.make({}))
       flattenBlockMapChildren(children, state)
       assert.strictEqual(
-        A.some(state.errors, (error) => error.message === "Scalar cannot have two tag declarations"),
+        A.some(state.errors.items(), (error) => error.message === "Scalar cannot have two tag declarations"),
         true
       )
     })
@@ -976,7 +978,7 @@ describe("block composer edge coverage", () => {
       const items = flattenBlockMapChildren(children, state)
       assert.strictEqual(items[0]?.kind, "node")
       assert.strictEqual(
-        A.some(state.errors, (error) => error.message === "Scalar cannot have two anchor declarations"),
+        A.some(state.errors.items(), (error) => error.message === "Scalar cannot have two anchor declarations"),
         false
       )
     })
@@ -1033,7 +1035,7 @@ describe("block composer edge coverage", () => {
       delete parts.children[1]
       const state = createState(parts.text, flow, ParseOptionsInput.make({}))
       const result = flattenBlockMapChildren(parts.children, state)
-      assert.deepStrictEqual(state.errors, [])
+      assert.deepStrictEqual(state.errors.items(), [])
       assert.strictEqual(result[0]?.kind, "node")
       const tab = tokens([
         ["whitespace", ":"],
@@ -1044,7 +1046,7 @@ describe("block composer edge coverage", () => {
       delete tab.children[1]
       const tabState = createState(tab.text, flow, ParseOptionsInput.make({}))
       flattenBlockMapChildren(tab.children, tabState)
-      assert.strictEqual(tabState.errors[0]?.code, "TabIndentation")
+      assert.strictEqual(tabState.errors.items()[0]?.code, "TabIndentation")
       const stray = tokens([
         ["whitespace", ":"],
         ["newline", "\n"],
@@ -1055,7 +1057,7 @@ describe("block composer edge coverage", () => {
       delete stray.children[2]
       const strayState = createState(stray.text, flow, ParseOptionsInput.make({}))
       flattenBlockMapChildren(stray.children, strayState)
-      assert.strictEqual(strayState.errors[0]?.code, "InvalidIndentation")
+      assert.strictEqual(strayState.errors.items()[0]?.code, "InvalidIndentation")
       const ignored = [leaf("directive", "%YAML")]
       assert.deepStrictEqual(
         flattenBlockMapChildren(ignored, createState("%YAML", flow, ParseOptionsInput.make({}))),
@@ -1068,7 +1070,7 @@ describe("block composer edge coverage", () => {
       )
       const trailing = createState("x #c", flow, ParseOptionsInput.make({}))
       checkTrailingContentOnSameLine([leaf("comment", "#c")], 0, leaf("flow-scalar", "x"), trailing)
-      assert.deepStrictEqual(trailing.errors, [])
+      assert.deepStrictEqual(trailing.errors.items(), [])
       const pairs = [YamlPair.make({ key: scalar("x", 0, 1), value: null })]
       delete pairs[0]
       buildPairs([SemanticComment.make({ kind: "comment", comment: "c", offset: 2 })], pairs, "x #c")
@@ -1127,7 +1129,7 @@ describe("block composer edge coverage", () => {
         leaf("flow-scalar", "'a'"),
         state
       )
-      assert.strictEqual(state.errors[0]?.message, "Trailing content after value on same line")
+      assert.strictEqual(state.errors.items()[0]?.message, "Trailing content after value on same line")
       const comments = tokens([
         ["whitespace", "-"],
         ["flow-scalar", "a"],

@@ -6,6 +6,7 @@
 
 import { dual } from "effect/Function"
 import * as MutableHashMap from "effect/MutableHashMap"
+import * as MutableRef from "effect/MutableRef"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -112,8 +113,7 @@ export function makeAlias(...[cst, state]: [cst: CstNode, state: ComposerState])
       })
     )
   } else {
-    state.aliasCount++
-    if (state.aliasCount > state.options.maxAliasCount) {
+    if (MutableRef.incrementAndGet(state.aliasCount) > state.options.maxAliasCount) {
       state.errors.push(
         RawDiagnostic.make({
           code: "AliasCountExceeded",

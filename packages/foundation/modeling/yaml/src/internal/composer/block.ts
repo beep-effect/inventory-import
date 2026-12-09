@@ -13,11 +13,13 @@ import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import { defect } from "@beep/utils/Defect"
 import * as O from "@beep/utils/Option"
 
 import { YamlAlias, YamlMap, YamlNode, YamlPair, YamlScalar, YamlSeq } from "../../YamlNode.ts"
+import type { Buffer } from "../buffer.ts"
 import { childrenOf, hasWidth } from "../cst.ts"
 import { CstNode } from "../cst.ts"
 import { CstNodeType } from "../cst.ts"
@@ -208,7 +210,7 @@ const composeBlockMapInner: {
       state.text,
       offset,
       blockMapCst.offset + blockMapCst.length,
-      state.escapedComments
+      state.escapedComments.items()
     )
     const length = end - offset
 
@@ -352,10 +354,9 @@ export class SemanticKey extends S.Opaque<
   }
 >()(
   S.Struct({
-    kind: S.tag("key").pipe(S.mutableKey, S.annotateKey({ description: "Explicit or external key marker." })),
+    kind: S.tag("key").pipe(S.annotateKey({ description: "Explicit or external key marker." })),
     node: YamlNode.pipe(
       S.optionalKey,
-      S.mutableKey,
       S.annotateKey({ description: "Optional key node; an explicit-key marker may be empty." })
     )
   }).pipe(
@@ -372,8 +373,8 @@ export declare namespace SemanticKey {
    * @category models
    */
   export interface Encoded {
-    kind: "key"
-    node?: YamlScalar.Encoded | YamlAlias.Encoded | YamlMap.Encoded | YamlSeq.Encoded
+    readonly kind: "key"
+    readonly node?: YamlScalar.Encoded | YamlAlias.Encoded | YamlMap.Encoded | YamlSeq.Encoded
   }
 }
 
@@ -404,11 +405,10 @@ export class SemanticValueSep extends S.Opaque<
   }
 >()(
   S.Struct({
-    kind: S.tag("value-sep").pipe(S.mutableKey, S.annotateKey({ description: "Mapping value separator." })),
-    offset: S.Finite.pipe(S.mutableKey, S.annotateKey({ description: "Source offset of the structural colon." })),
+    kind: S.tag("value-sep").pipe(S.annotateKey({ description: "Mapping value separator." })),
+    offset: S.Finite.pipe(S.annotateKey({ description: "Source offset of the structural colon." })),
     closed: S.Boolean.pipe(
       S.optionalKey,
-      S.mutableKey,
       S.annotateKey({
         description: "Whether a flow entry separator directly follows the colon, so the value is empty."
       })
@@ -427,9 +427,9 @@ export declare namespace SemanticValueSep {
    * @category models
    */
   export interface Encoded {
-    offset: number
-    kind: "value-sep"
-    closed?: boolean
+    readonly offset: number
+    readonly kind: "value-sep"
+    readonly closed?: boolean
   }
 }
 
@@ -455,8 +455,8 @@ export class SemanticNode extends S.Opaque<
   }
 >()(
   S.Struct({
-    kind: S.tag("node").pipe(S.mutableKey, S.annotateKey({ description: "Composed content node." })),
-    node: YamlNode.pipe(S.mutableKey, S.annotateKey({ description: "Composed YAML node." }))
+    kind: S.tag("node").pipe(S.annotateKey({ description: "Composed content node." })),
+    node: YamlNode.pipe(S.annotateKey({ description: "Composed YAML node." }))
   }).pipe($I.annotate("SemanticNode", { description: "A composed content node awaiting pairing." }))
 ) {}
 
@@ -467,8 +467,8 @@ export declare namespace SemanticNode {
    * @category models
    */
   export interface Encoded {
-    kind: "node"
-    node: YamlNode.Encoded
+    readonly kind: "node"
+    readonly node: YamlNode.Encoded
   }
 }
 
@@ -493,9 +493,9 @@ export class SemanticComment extends S.Opaque<
   }
 >()(
   S.Struct({
-    kind: S.tag("comment").pipe(S.mutableKey, S.annotateKey({ description: "Comment awaiting attribution." })),
-    comment: S.String.pipe(S.mutableKey, S.annotateKey({ description: "Raw post-indicator comment text." })),
-    offset: S.Finite.pipe(S.mutableKey, S.annotateKey({ description: "Source offset of the comment." }))
+    kind: S.tag("comment").pipe(S.annotateKey({ description: "Comment awaiting attribution." })),
+    comment: S.String.pipe(S.annotateKey({ description: "Raw post-indicator comment text." })),
+    offset: S.Finite.pipe(S.annotateKey({ description: "Source offset of the comment." }))
   }).pipe(
     $I.annotate("SemanticComment", {
       description: "A raw comment awaiting attribution, with its source offset."
@@ -510,9 +510,9 @@ export declare namespace SemanticComment {
    * @category models
    */
   export interface Encoded {
-    offset: number
-    comment: string
-    kind: "comment"
+    readonly offset: number
+    readonly comment: string
+    readonly kind: "comment"
   }
 }
 
@@ -788,7 +788,7 @@ const reinjectEscapedComments: {
   (items: SemanticItem[], state: ComposerState): void
   (state: ComposerState): (items: SemanticItem[]) => void
 } = dual(2, (items: SemanticItem[], state: ComposerState): void => {
-  for (const ec of state.escapedComments) {
+  for (const ec of state.escapedComments.items()) {
     items.push(
       SemanticComment.make({
         kind: "comment",
@@ -797,7 +797,7 @@ const reinjectEscapedComments: {
       })
     )
   }
-  state.escapedComments.length = 0
+  state.escapedComments.replace([])
 })
 
 const pushBlockMapNode: {
@@ -1306,11 +1306,11 @@ const BLOCK_MAP_HANDLERS: Partial<Record<CstNodeType, BlockMapHandler>> = {
   },
   anchor: ({ scan, child, state }) => {
     acceptBlockMapProperty(scan, child, state)
-    scan.pendingMeta.anchor = getAnchorName(child, state.text)
+    scan.pendingMeta = NodeMeta.make(Struct.assign(scan.pendingMeta, { anchor: getAnchorName(child, state.text) }))
   },
   tag: ({ scan, child, state }) => {
     acceptBlockMapProperty(scan, child, state)
-    recordPendingTag(scan.pendingMeta, child, state)
+    scan.pendingMeta = recordPendingTag(scan.pendingMeta, child, state)
   },
   "flow-scalar": ({ scan, child, state }) => flattenBlockMapScalar(scan, child, state),
   "block-scalar": ({ scan, child, state }) => flattenBlockMapScalar(scan, child, state),
@@ -1752,11 +1752,16 @@ const joinTerminalRun: {
 )
 
 const partitionEscapedComments: {
-  (text: string, parts: ReadonlyArray<PendingComment>, column: number, escaped: Array<EscapedComment>): PendingComment[]
+  (
+    text: string,
+    parts: ReadonlyArray<PendingComment>,
+    column: number,
+    escaped: Buffer<EscapedComment>
+  ): PendingComment[]
   (
     parts: ReadonlyArray<PendingComment>,
     column: number,
-    escaped: Array<EscapedComment>
+    escaped: Buffer<EscapedComment>
   ): (text: string) => PendingComment[]
 } = dual(
   4,
@@ -1764,7 +1769,7 @@ const partitionEscapedComments: {
     text: string,
     parts: ReadonlyArray<PendingComment>,
     column: number,
-    escaped: Array<EscapedComment>
+    escaped: Buffer<EscapedComment>
   ): PendingComment[] => {
     const kept = A.empty<PendingComment>()
     for (const part of parts) {
@@ -1816,11 +1821,11 @@ const partitionEscapedComments: {
  * @category parsing
  */
 export const buildPairs: {
-  (pairs: YamlPair[], text: string, escaped?: Array<EscapedComment>): (items: SemanticItem[]) => string | undefined
-  (items: SemanticItem[], pairs: YamlPair[], text: string, escaped?: Array<EscapedComment>): string | undefined
+  (pairs: YamlPair[], text: string, escaped?: Buffer<EscapedComment>): (items: SemanticItem[]) => string | undefined
+  (items: SemanticItem[], pairs: YamlPair[], text: string, escaped?: Buffer<EscapedComment>): string | undefined
 } = dual(
   (args) => A.isArray(args[1]),
-  (items: SemanticItem[], pairs: YamlPair[], text: string, escaped?: Array<EscapedComment>): string | undefined => {
+  (items: SemanticItem[], pairs: YamlPair[], text: string, escaped?: Buffer<EscapedComment>): string | undefined => {
     const build: PairBuild = {
       items,
       pairs,
@@ -2565,8 +2570,8 @@ const pushSeqItem: {
   scan.items.push(decorated)
   scan.lastItemEnd = node.offset + node.length
   scan.lastItemNode = node
-  for (const ec of state.escapedComments) acceptSeqOwnLineComment(scan, state.text, ec.text, ec.offset)
-  state.escapedComments.length = 0
+  for (const ec of state.escapedComments.items()) acceptSeqOwnLineComment(scan, state.text, ec.text, ec.offset)
+  state.escapedComments.replace([])
 })
 
 const pushSeqValue: {
@@ -2728,12 +2733,12 @@ const BLOCK_SEQ_HANDLERS: Partial<Record<CstNodeType, BlockSeqHandler>> = {
   anchor: ({ scan, child, state }) => {
     commitSeqOuterIfNewlineSeen(scan)
     validatePendingProperty(child, scan.pendingMeta, state)
-    scan.pendingMeta.anchor = getAnchorName(child, state.text)
+    scan.pendingMeta = NodeMeta.make(Struct.assign(scan.pendingMeta, { anchor: getAnchorName(child, state.text) }))
   },
   tag: ({ scan, child, state }) => {
     commitSeqOuterIfNewlineSeen(scan)
     validatePendingProperty(child, scan.pendingMeta, state)
-    recordPendingTag(scan.pendingMeta, child, state)
+    scan.pendingMeta = recordPendingTag(scan.pendingMeta, child, state)
   },
   "flow-scalar": ({ scan, child, state }) => composeSeqScalar(scan, child, state),
   "block-scalar": ({ scan, child, state }) => composeSeqScalar(scan, child, state),
@@ -2824,7 +2829,12 @@ const composeBlockSeqInner: {
     }
     flushSeqTail(scan, cst, state)
     const seqComment = mergeMetaComment(meta, seqTrailingComment(scan, state))
-    const seqEnd = trimDisownedTrailingComments(state.text, cst.offset, cst.offset + cst.length, state.escapedComments)
+    const seqEnd = trimDisownedTrailingComments(
+      state.text,
+      cst.offset,
+      cst.offset + cst.length,
+      state.escapedComments.items()
+    )
     const seq = YamlSeq.make({
       items: scan.items,
       style: "block",
@@ -2908,7 +2918,7 @@ export const composeFlatBlockMap: {
       state.text,
       offset,
       parentCst.offset + parentCst.length,
-      state.escapedComments
+      state.escapedComments.items()
     )
 
     return finishBlockMap(pairs, trailingComment, meta, state, offset, end - offset)

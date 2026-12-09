@@ -2,6 +2,7 @@ import { assert, describe, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Str from "effect/String"
@@ -75,7 +76,7 @@ const assertSingleRegisteredEntry = (text: string) => {
   const state = stateFor(text)
   const node = cst.type === "flow-map" ? composeFlowMap(cst, state) : composeFlowSeq(cst, state)
   assert.strictEqual(node.items.length, 1)
-  assert.deepStrictEqual(state.errors, [])
+  assert.deepStrictEqual(state.errors.items(), [])
   if (text !== "[&value value]") return
   const first = node.items[0]
   if (P.isNotUndefined(first) && "anchor" in first) assert.strictEqual(first.anchor, "value")
@@ -92,11 +93,11 @@ describe("flow composer recovery and metadata", () => {
         const state = stateFor("")
         const cst = token("flow-seq", "[]", 0)
         assert.strictEqual(compose(state)(cst).items.length, 0)
-        assert.strictEqual(state.depth, 0)
-        state.depth = MAX_NESTING_DEPTH
+        assert.strictEqual(MutableRef.get(state.depth), 0)
+        MutableRef.set(state.depth, MAX_NESTING_DEPTH)
         assert.strictEqual(compose(cst, state).length, 2)
-        assert.strictEqual(state.errors[0]?.code, "NestingDepthExceeded")
-        assert.strictEqual(state.depth, MAX_NESTING_DEPTH)
+        assert.strictEqual(state.errors.items()[0]?.code, "NestingDepthExceeded")
+        assert.strictEqual(MutableRef.get(state.depth), MAX_NESTING_DEPTH)
       }
     })
   )
@@ -126,10 +127,10 @@ describe("flow composer recovery and metadata", () => {
         assert.strictEqual(items.length, 1)
       }
       assert.deepStrictEqual(
-        A.map(state.errors, (error) => error.code),
+        A.map(state.errors.items(), (error) => error.code),
         Array(5).fill("UnexpectedToken")
       )
-      assert.strictEqual(state.errors[0]?.message, "Unexpected content: (empty)")
+      assert.strictEqual(state.errors.items()[0]?.message, "Unexpected content: (empty)")
     })
   )
 
@@ -165,7 +166,7 @@ describe("flow composer recovery and metadata", () => {
         composeFlowMap(collection("flow-map", [token("whitespace", "{", 0)], ""), state).items.length,
         0
       )
-      assert.strictEqual(state.errors[0]?.message, "Unclosed flow mapping (missing `}`)")
+      assert.strictEqual(state.errors.items()[0]?.message, "Unclosed flow mapping (missing `}`)")
       assert.strictEqual(composeFlowMap(collection("flow-map", Array<CstNode>(1), ""), stateFor("")).items.length, 0)
       assert.deepStrictEqual(flattenFlowChildren(Array<CstNode>(1), stateFor("")), [])
       assert.deepStrictEqual(flattenFlowChildren([token("directive", "%YAML 1.2", 0)], stateFor("")), [])
@@ -177,7 +178,7 @@ describe("flow composer recovery and metadata", () => {
       for (const prefix of [" ", "\t", "\n", "\r"]) {
         const local = stateFor(`${prefix}#x`)
         flattenFlowChildren([token("flow-scalar", "#x", 1)], local)
-        assert.deepStrictEqual(local.errors, [])
+        assert.deepStrictEqual(local.errors.items(), [])
       }
       const commas = stateFor("[,,]")
       assert.strictEqual(
@@ -196,7 +197,7 @@ describe("flow composer recovery and metadata", () => {
         ).items.length,
         0
       )
-      assert.strictEqual(commas.errors.length, 2)
+      assert.strictEqual(commas.errors.items().length, 2)
     })
   )
 
@@ -206,13 +207,13 @@ describe("flow composer recovery and metadata", () => {
         const local = stateFor(text)
         const cst = collection("flow-seq", [], text)
         composeFlowSeq(cst, local, undefined, 0)
-        assert.strictEqual(local.depth, 0)
-        assert.strictEqual(local.errors.length, 0)
+        assert.strictEqual(MutableRef.get(local.depth), 0)
+        assert.strictEqual(local.errors.items().length, 0)
       }
       const text = "[\n]x"
       const local = stateFor(text)
       composeFlowSeq(collection("flow-seq", [], text), local, undefined, 0)
-      assert.strictEqual(local.errors[0]?.code, "InvalidIndentation")
+      assert.strictEqual(local.errors.items()[0]?.code, "InvalidIndentation")
     })
   )
 
@@ -264,10 +265,10 @@ describe("flow composer recovery and metadata", () => {
         ParseOptionsInput.make({ uniqueKeys: false })
       )
       assert.strictEqual(composeFlowMap(findFlow(state.text), state).items.length, 2)
-      assert.deepStrictEqual(state.errors, [])
+      assert.deepStrictEqual(state.errors.items(), [])
       const unclosed = stateFor("[")
       composeFlowSeq(collection("flow-seq", [token("whitespace", "[", 0)], ""), unclosed)
-      assert.strictEqual(unclosed.errors[0]?.message, "Unclosed flow sequence (missing `]`)")
+      assert.strictEqual(unclosed.errors.items()[0]?.message, "Unclosed flow sequence (missing `]`)")
       const text = "[1,\n\n# a\n\n2]"
       const node = composeFlowSeq(findFlow(text), stateFor(text))
       assert.strictEqual(node.items[1]?.spaceBefore, true)

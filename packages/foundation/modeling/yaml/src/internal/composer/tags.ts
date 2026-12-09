@@ -8,6 +8,7 @@ import * as A from "effect/Array"
 import { dual, identity, pipe } from "effect/Function"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as MutableHashSet from "effect/MutableHashSet"
+import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
@@ -162,15 +163,25 @@ const isUnflaggedTagOccurrence: {
   3,
   (node: CstNode, tag: string, state: ComposerState): boolean =>
     node.source === tag &&
-    !A.some(state.errors, (error) => error.code === "UnresolvedTag" && error.offset === node.offset)
+    !A.some(state.errors.items(), (error) => error.code === "UnresolvedTag" && error.offset === node.offset)
 )
 
 const standaloneTagSpan: {
   (tag: string, state: ComposerState): O.Option<CstNode>
   (state: ComposerState): (tag: string) => O.Option<CstNode>
 } = dual(2, (tag: string, state: ComposerState): O.Option<CstNode> => {
-  if (P.isUndefined(state.tagCstCache)) state.tagCstCache = tagNodesInDocumentOrder(state.text)
-  return A.findFirst(state.tagCstCache, (node) => isUnflaggedTagOccurrence(node, tag, state))
+  const nodes = state.tagCstCache.pipe(
+    MutableRef.get,
+    O.match({
+      onNone: () => {
+        const found = tagNodesInDocumentOrder(state.text)
+        MutableRef.set(state.tagCstCache, O.some(found))
+        return found
+      },
+      onSome: identity
+    })
+  )
+  return A.findFirst(nodes, (node) => isUnflaggedTagOccurrence(node, tag, state))
 })
 
 const decodeTagSuffix: {
@@ -189,7 +200,7 @@ const decodeTagSuffix: {
           const provenance = foundProvenance.value
           if (
             !A.some(
-              state.errors,
+              state.errors.items(),
               (e) =>
                 e.code === "UnresolvedTag" &&
                 e.offset === provenance.offset &&
