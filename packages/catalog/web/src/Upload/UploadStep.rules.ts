@@ -70,9 +70,8 @@ export const rejectedSentence = (input: { readonly fileName: string; readonly wh
  * @category formatting
  */
 export const olderSentence = (input: { readonly count: number; readonly canImport: boolean }): string => {
-  const one = input.count === 1
   const shows = input.canImport
-    ? `Remove or import one above to see ${one ? "it" : "them"}.`
-    : `${one ? "It appears" : "They appear"} once an editor removes or imports one above.`
-  return `${wholeNumber.format(input.count)} older ${one ? "file is" : "files are"} not shown. ${shows}`
+    ? `Remove or import one above to see ${input.count === 1 ? "it" : "them"}.`
+    : `${input.count === 1 ? "It appears" : "They appear"} once an editor removes or imports one above.`
+  return `${wholeNumber.format(input.count)} older ${input.count === 1 ? "file is" : "files are"} not shown. ${shows}`
 }
