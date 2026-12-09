@@ -55,8 +55,10 @@ const placesHere = Effect.fnUntraced(function* (): Effect.fn.Return<CheckPlaces,
       O.map(workspace.manifest.name, (name) => O.getOrElse(A.last(Str.split("/")(name)), () => name))
     )
   )
+  const goalSlugs = yield* foldersOf("goals")
+  const explorations = yield* foldersOf("explorations")
   const goals = yield* Effect.forEach(
-    yield* foldersOf("goals"),
+    goalSlugs,
     (slug) =>
       repo.text(repo.join(repo.root, "goals", slug, "PLAN.md")).pipe(
         Effect.orElseSucceed(() => ""),
@@ -66,7 +68,7 @@ const placesHere = Effect.fnUntraced(function* (): Effect.fn.Return<CheckPlaces,
   )
   return CheckPlaces.make({
     places: [...names, "scratch", "repo"],
-    explorations: yield* foldersOf("explorations"),
+    explorations,
     goals
   })
 })
@@ -111,10 +113,13 @@ export const check = Effect.fn("Commits.check")(function* (input: {
   }
   const commits = yield* readMessagedCommits(listed.stdout)
   const places = yield* placesHere()
-  const lines = yield* Effect.forEach(commits, (commit) =>
-    Effect.map(parsedHeaderOf(commit), (header) =>
-      linesOf({ commit, header, refusals: refusalsOf({ commit, header, places }) })
-    )
+  const lines = yield* Effect.forEach(
+    commits,
+    (commit) =>
+      Effect.map(parsedHeaderOf(commit), (header) =>
+        linesOf({ commit, header, refusals: refusalsOf({ commit, header, places }) })
+      ),
+    { concurrency: 4 }
   )
   const refused = A.length(A.filter(lines, (one) => A.some(one, (line) => line.to === "Err")))
   return [...A.flatten(lines), out(`commits check ${input.range}: ${A.length(commits)} commits, ${refused} refused`)]

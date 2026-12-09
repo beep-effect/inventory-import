@@ -416,7 +416,7 @@ export declare namespace Advances {
  * @category models
  */
 // literal-case: the types of a conventional commit header, written in lowercase as every commit message writes them
-export const CommitType = LiteralKit([
+export const ConventionalType = LiteralKit([
   "feat",
   "fix",
   "docs",
@@ -428,13 +428,13 @@ export const CommitType = LiteralKit([
   "ci",
   "chore",
   "revert"
-]).pipe($I.annotate("CommitType", { description: "The type a conventional header may declare" }))
+]).pipe($I.annotate("ConventionalType", { description: "The type a conventional header may declare" }))
 
-export type CommitType = typeof CommitType.Type
+export type ConventionalType = typeof ConventionalType.Type
 
-export declare namespace CommitType {
+export declare namespace ConventionalType {
   /**
-   * `CommitType` encodes as one of its eleven names.
+   * `ConventionalType` encodes as one of its eleven names.
    *
    * @category models
    */
@@ -524,7 +524,7 @@ const trailerOf = (field: string): O.Option<string> => O.filter(O.some(Str.trim(
 
 /** One record of the log: the commit, its message, the two trailers, then the paths on the lines after them. */
 const messagedOf = (record: string): O.Option<MessagedCommit.Encoded> => {
-  const [commit = "", message = "", changeClass = "", advances = "", paths = ""] = Str.split(fieldSeparator)(record)
+  const [commit, message = "", changeClass = "", advances = "", paths = ""] = Str.split(fieldSeparator)(record)
   return Str.isEmpty(commit)
     ? O.none()
     : O.some({
@@ -546,7 +546,11 @@ export const messagedFormat =
   "--format=%x1e%H%x1f%B%x1f%(trailers:key=Change-Class,valueonly,separator=%x2C)%x1f%(trailers:key=Advances,valueonly,separator=%x2C)%x1f"
 
 /**
- * The commits of a log written in `messagedFormat`, each with its message, its trailers and the paths it changed
+ * The commits of a log, each with its message, its trailers and the paths it changed
+ *
+ * **Details**
+ *
+ * Read from a log written in `messagedFormat`, cut at the record separator; encoded, each as its record.
  *
  * @category models
  */

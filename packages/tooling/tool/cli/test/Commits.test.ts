@@ -29,7 +29,7 @@ import {
   ChangeClasses,
   CheckPlaces,
   CommitHeader,
-  CommitType,
+  ConventionalType,
   GoalPlan,
   GoalStep,
   LoggedCommits,
@@ -45,7 +45,7 @@ describe("the encoded sides", () => {
     expectTypeOf<ChangeClasses.Encoded>().toEqualTypeOf<typeof ChangeClasses.Encoded>()
     expectTypeOf<GoalStep.Encoded>().toEqualTypeOf<typeof GoalStep.Encoded>()
     expectTypeOf<Advances.Encoded>().toEqualTypeOf<typeof Advances.Encoded>()
-    expectTypeOf<CommitType.Encoded>().toEqualTypeOf<typeof CommitType.Encoded>()
+    expectTypeOf<ConventionalType.Encoded>().toEqualTypeOf<typeof ConventionalType.Encoded>()
     expectTypeOf<CommitHeader.Encoded>().toEqualTypeOf<typeof CommitHeader.Encoded>()
     expectTypeOf<MessagedCommit.Encoded>().toEqualTypeOf<typeof MessagedCommit.Encoded>()
     expectTypeOf<MessagedCommits.Encoded>().toEqualTypeOf<typeof MessagedCommits.Encoded>()
@@ -200,14 +200,14 @@ describe("refusalsOf", () => {
       advances: O.fromNullishOr(fields.advances),
       paths: ["packages/tooling/tool/cli/src/commands/Commits/Commits.rules.ts"]
     })
-  const headerOfParts = (type: string, scope?: string) =>
-    CommitHeader.make({ type: O.some(type), scope: O.fromNullishOr(scope), subject: "a subject" })
+  const headerOfParts = (parts: { readonly type: string; readonly scope?: string }) =>
+    CommitHeader.make({ type: O.some(parts.type), scope: O.fromNullishOr(parts.scope), subject: "a subject" })
 
   it("passes a commit whose type, scope and trailers agree with what it changed", () => {
     expect(
       refusalsOf({
         commit: commitOf({ changeClass: "tooling, doc-comment", advances: "goals/commit-record#2" }),
-        header: headerOfParts("feat", "cli"),
+        header: headerOfParts({ type: "feat", scope: "cli" }),
         places
       })
     ).toEqual([])
@@ -216,14 +216,14 @@ describe("refusalsOf", () => {
   it("names the trailer a kind of change or a goal belongs in", () => {
     const said = refusalsOf({
       commit: commitOf({ changeClass: "tooling" }),
-      header: headerOfParts("docs", "ci"),
+      header: headerOfParts({ type: "docs", scope: "ci" }),
       places
     })
     expect(said).toEqual(["the scope `ci` is a kind of change: leave it out, the Change-Class trailer says it"])
     expect(
       refusalsOf({
         commit: commitOf({ changeClass: "tooling" }),
-        header: headerOfParts("fix", "commit-record"),
+        header: headerOfParts({ type: "fix", scope: "commit-record" }),
         places
       })
     ).toEqual(["the scope `commit-record` is a goal: write it as `Advances: goals/commit-record`"])
@@ -242,7 +242,11 @@ describe("refusalsOf", () => {
       "the Advances trailer names step 9 of `commit-record`, which its plan does not number"
     ])
     expect(
-      refusalsOf({ commit: commitOf({ changeClass: "logic" }), header: headerOfParts("fix", "nowhere"), places })
+      refusalsOf({
+        commit: commitOf({ changeClass: "logic" }),
+        header: headerOfParts({ type: "fix", scope: "nowhere" }),
+        places
+      })
     ).toEqual([
       "the scope `nowhere` names no workspace, packet, `scratch` or `repo`",
       "the Change-Class trailer says `logic`; the paths say `tooling`"

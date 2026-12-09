@@ -13,7 +13,7 @@ import * as Str from "effect/String"
 
 import { endingOf } from "../Laws/Kinds.schema.ts"
 import type { CheckPlaces, CommitHeader, MessagedCommit } from "./Commits.schema.ts"
-import { Advances, ChangeClass, ChangeClasses, CommitType, PathClass } from "./Commits.schema.ts"
+import { Advances, ChangeClass, ChangeClasses, ConventionalType, PathClass } from "./Commits.schema.ts"
 
 /** The endings of the module kinds that declare a schema a wire or a store reads. */
 const schemaEndings: ReadonlyArray<string> = [
@@ -252,7 +252,9 @@ const typeRefusals = (header: CommitHeader): ReadonlyArray<string> =>
   O.match(header.type, {
     onNone: () => ["the header is not `type(scope): subject`"],
     onSome: (type) =>
-      S.is(CommitType)(type) ? [] : [`the type \`${type}\` is not one of ${A.join(CommitType.literals, ", ")}`]
+      S.is(ConventionalType)(type)
+        ? []
+        : [`the type \`${type}\` is not one of ${A.join(ConventionalType.literals, ", ")}`]
   })
 
 const scopeRefusal = (input: { readonly scope: string; readonly places: CheckPlaces }): O.Option<string> => {
