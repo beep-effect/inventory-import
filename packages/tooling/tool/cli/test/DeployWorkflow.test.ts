@@ -33,7 +33,7 @@ import { parse } from "yaml"
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { TESTED_MAIN_STEP } from "../src/commands/Pr/PrMerge.rules.ts"
-import { backfillWaitSource, modelWorkerSource, workflowsFolder } from "./support/rootSources.ts"
+import { backfillWaitSource, modelRuntimeSource, workflowsFolder } from "./support/rootSources.ts"
 import { inTree } from "./support/tree.ts"
 
 const here = Repo.layer().pipe(Layer.provide(Digest.layerWebCrypto), Layer.provide(NodeServices.layer))
@@ -665,7 +665,7 @@ layer(here)("the deploy workflow", (it) => {
       const repo = yield* Repo
       const worker = yield* repo.text(repo.join(repo.root, backfillWaitSource))
       // The value stated is the one the Worker's platform is given.
-      const platform = yield* repo.text(repo.join(repo.root, modelWorkerSource))
+      const platform = yield* repo.text(repo.join(repo.root, modelRuntimeSource))
       expect(Str.includes("backfillTimeout: backfillWait")(platform)).toBe(true)
       // Whoever reads a deploy that ran out of the wait is told, beside the limits, where the wait is stated and that
       // the job is run again (INVENTORY host-08).
