@@ -305,7 +305,7 @@ export const misusedSpread = Effect.fn("MisusedSpread.misusedSpread")(function* 
   Repo
 > {
   // The profile first: one that leaves a file out or turns the rule off answers nothing about the files.
-  const loosened = yield* loosenedProfile({ profile, rule: "typescript/no-misused-spread" })
+  const loosened = yield* loosenedProfile({ profile, rules: ["typescript/no-misused-spread"] })
   if (O.isSome(loosened)) {
     return A.of<MisusedSpreadFinding>(MisusedSpreadFinding.cases.Loosened.make({ why: loosened.value }))
   }
@@ -326,7 +326,7 @@ export const misusedSpread = Effect.fn("MisusedSpread.misusedSpread")(function* 
       : A.of<MisusedSpreadFinding>(
           MisusedSpreadFinding.cases.Unread.make({ listed: A.length(files), read: report.read })
         )
-  const uses = A.map(report.uses, (use) => MisusedSpreadFinding.cases.At.make(use))
+  const uses = A.map(report.uses, (use) => MisusedSpreadFinding.cases.At.make({ place: use.place, note: use.note }))
   const problems = A.flatten<ReadonlyArray<ReadonlyArray<MisusedSpreadFinding>>>([
     unread,
     A.map(comments, (comment) => MisusedSpreadFinding.cases.Silenced.make(comment)),

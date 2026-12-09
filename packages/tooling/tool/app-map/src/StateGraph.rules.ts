@@ -50,15 +50,20 @@ const steadyLine = (line: string): string => {
  * **Details**
  *
  * Drops each driver's element references, cursor and focus marks, writes every run of digits as `0` (counts, times,
- * dates and amounts), collapses spaces and drops blank lines. Names, roles and structure stay, so two screens that
- * differ in what they hold still differ.
+ * dates and amounts), collapses spaces within a line and drops blank lines. Names, roles and structure (each line's
+ * indentation) stay, so two screens that differ in what they hold, or in what holds it, still differ.
  *
  * @category programs
  */
 export const normaliseSnapshot = (snapshot: string): string =>
   pipe(
     lines(snapshot),
-    A.map((line) => pipe(steadyLine(line), Str.replace(/\d+/g, "0"), Str.replace(/\s+/g, " "), Str.trim)),
+    A.map((line) => {
+      const steady = pipe(steadyLine(line), Str.replace(/\d+/g, "0"), Str.replace(/\s+/g, " "), Str.trim)
+      // The indentation says which node holds which: a button inside a group is another screen than one beside it.
+      const depth = Str.length(line) - Str.length(Str.trimStart(line))
+      return Str.isEmpty(steady) ? steady : `${Str.repeat(" ", depth)}${steady}`
+    }),
     A.filter(Str.isNonEmpty),
     A.join("\n")
   )
@@ -89,6 +94,13 @@ const idSegment = [
   /^(?=.*\d)[0-9a-f]{8,}$/i,
   /^(?=.*\d)(?=.*[A-Za-z])[A-Za-z0-9_-]{16,}$/
 ]
+
+/**
+ * Whether one segment of a path is an id (digits, a UUID, a long hex or token) rather than a word of a route
+ *
+ * @category predicates
+ */
+export const isIdSegment = (segment: string): boolean => A.some(idSegment, (pattern) => pattern.test(segment))
 
 const segmentsOf = (path: string): ReadonlyArray<string> => A.filter(Str.split(path, "/"), Str.isNonEmpty)
 const isParameter = Str.startsWith(":")
@@ -131,7 +143,7 @@ export const routeTemplate = (input: {
     O.getOrElse(
       () =>
         `/${A.join(
-          A.map(segments, (segment) => (A.some(idSegment, (pattern) => pattern.test(segment)) ? ":id" : segment)),
+          A.map(segments, (segment) => (isIdSegment(segment) ? ":id" : segment)),
           "/"
         )}`
     )
