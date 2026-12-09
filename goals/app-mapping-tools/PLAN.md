@@ -30,7 +30,7 @@ authorized the browser and local server work required by this goal. Routine vali
 | 13 | The `explorer` skill and `map routes` | 2 | 10 | done [map validate](history/2026-12-05-explorer-walk.md#map-validate-on-the-graph) |
 | 14 | Firecrawl's MCP server pinned; the skill's public-site section | 2 | 12 | done [pinned](history/2026-12-08-firecrawl-pinned.md#step-14) |
 | 15 | Playwright MCP 0.0.86 in its four places | 2 | 11 | done [trial 2](history/trial-2-bunx.md) |
-| 16 | `map components`; trial 5 | 3 | PR 2 merged | doing [trial 5](history/trial-5-fibers.md#result) |
+| 16 | `map components`; trial 5 | 3 | PR 2 merged | done [trial 5](history/trial-5-fibers.md#result) |
 | 17 | Clips; design tokens | 3 | 12, 16 | done [clips](history/trial-5-fibers.md#clips) |
 | 18 | The record fixture, as GraphQL and as REST | 4 | PR 1b merged | done [#1338](history/2026-12-08-status-notes.md#steps-18-to-20) |
 | 19 | `map introspect` | 4 | 18 | done [#1338](history/2026-12-08-status-notes.md#steps-18-to-20) |
