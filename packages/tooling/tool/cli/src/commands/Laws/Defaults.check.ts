@@ -248,6 +248,26 @@ export const exemptions: ReadonlyArray<DefaultsExemption> = [
     why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
   },
   {
+    file: "packages/foundation/modeling/glob/src/internal/ast.ts",
+    kinds: ["Fallback", "Absence", "Normalise"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/glob/src/internal/braceExpressions.ts",
+    kinds: ["Fallback", "Absence"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/glob/src/internal/balancedMatch.ts",
+    kinds: ["Absence", "Unwrap"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/glob/src/internal/minimatch.ts",
+    kinds: ["Fallback", "Absence", "Unwrap", "Normalise"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
     file: "packages/foundation/modeling/jsonl/src/internal/utf8.ts",
     kinds: ["Fallback"],
     why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"

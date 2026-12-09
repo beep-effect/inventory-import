@@ -19,3 +19,23 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+---
+
+Third-party notices
+
+src/internal/minimatch.ts, src/internal/ast.ts, src/internal/types.ts,
+src/internal/assertValidPattern.ts, src/internal/braceExpressions.ts,
+src/internal/escape.ts and src/internal/unescape.ts are ported from minimatch
+(https://github.com/isaacs/minimatch):
+
+  Copyright: Isaac Z. Schlueter and Contributors
+  License: BlueOak-1.0.0 (https://blueoakcouncil.org/license/1.0.0)
+
+src/internal/balancedMatch.ts is ported from balanced-match
+(https://github.com/juliangruber/balanced-match), and
+src/internal/braceExpansion.ts from brace-expansion
+(https://github.com/juliangruber/brace-expansion), each:
+
+  Copyright (c) 2013 Julian Gruber <julian@juliangruber.com>
+  License: MIT, whose permission notice is the one above.
