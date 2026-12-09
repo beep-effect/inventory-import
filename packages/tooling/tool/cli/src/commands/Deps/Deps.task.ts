@@ -58,6 +58,7 @@ import type { Mode, SyncFinding } from "../../Sync.schema.ts"
 import { Drift, Plan, SyncFinding as SyncFindingSchema, settle } from "../../Sync.schema.ts"
 import { decodeJsonc } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
+import { plural } from "../../internal/reportFormatting.ts"
 import { patchesFolder } from "../Patches/Patches.schema.ts"
 import { headerOf, isKeptFile, readPatches } from "../Patches/PatchesRead.task.ts"
 import { versionSyncPlan } from "../VersionSync/VersionSync.task.ts"
@@ -1043,11 +1044,6 @@ export const depsPlan = (request: Parameters<typeof DepsInput.make>[0]): DepsPla
     )
   })
 }
-
-const plural: {
-  (one: string, many: string): (number: number) => string
-  (number: number, one: string, many: string): string
-} = dual(3, (number: number, one: string, many: string): string => `${number} ${number === 1 ? one : many}`)
 
 // literal-case: package.json's own field names
 const blocks = ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies", "catalog"] as const

@@ -13,6 +13,7 @@ import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils"
+import { jsonCollection, withJsonText } from "@beep/schema/Wire"
 
 import { SessionBriefingReads } from "./Briefing.schema.ts"
 import { FlagSetting, Harness, RepositoryName, Sha256, TextSetting, Writer } from "./Common.schema.ts"
@@ -185,11 +186,7 @@ export class WitnessSession extends S.Opaque<WitnessSession, { readonly brand: u
     }))
   )
 
-  static readonly Collection = S.Array(WitnessSession).pipe(
-    withStatics((collection) => ({
-      FromJson: S.fromJsonString(collection).pipe(withStatics((codec) => ({ encodeEffect: S.encodeEffect(codec) })))
-    }))
-  )
+  static readonly Collection = jsonCollection(WitnessSession)
 }
 
 export declare namespace WitnessSession {
@@ -563,17 +560,7 @@ export const WitnessRow = WitnessTable.mapMembers(() =>
     WitnessCompaction,
     WitnessUnread
   )
-).pipe(
-  S.toTaggedUnion("kind"),
-  $I.annotate("WitnessRow", { description: "A row of the Witness tables" }),
-  withStatics((schema) => ({
-    FromJson: S.fromJsonString(schema).pipe(
-      withStatics((codec) => ({
-        decodeUnknownEffect: S.decodeUnknownEffect(codec)
-      }))
-    )
-  }))
-)
+).pipe(S.toTaggedUnion("kind"), $I.annotate("WitnessRow", { description: "A row of the Witness tables" }), withJsonText)
 export type WitnessRow = typeof WitnessRow.Type
 export declare namespace WitnessRow {
   /**

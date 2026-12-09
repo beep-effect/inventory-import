@@ -1,19 +1,18 @@
 /**
  * The number and day filters' rules over plain values, copied from today's `data-table-slider-filter.tsx` and
  * `data-table-utils.ts` where they read a TanStack column: the slider's step, the bounds two boxes give, a day for the
- * calendar and back, and how a chosen day reads.
+ * calendar, and how a chosen day reads.
  *
  * @packageDocumentation
  */
 
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
-import { dual, pipe } from "effect/Function"
+import { dual } from "effect/Function"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
-import * as Str from "effect/String"
 
 const CALENDAR_DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/
 
@@ -143,17 +142,6 @@ export const dateOfDay = (day: string): O.Option<Date> =>
       ? O.some(local)
       : O.none()
   })
-
-/**
- * The day the calendar chose, written year-month-day in the browser's zone, as today's `formatFilterDate`.
- *
- * @category rules
- */
-export const dayOfDate = (date: Date): string => {
-  const month = pipe(String(date.getMonth() + 1), Str.padStart(2, "0"))
-  const day = pipe(String(date.getDate()), Str.padStart(2, "0"))
-  return `${date.getFullYear()}-${month}-${day}`
-}
 
 // A day in words, printed at its midnight in UTC so it reads as itself in every zone (as `formatValue` prints a day),
 // the month in full, day and year, as today's Items button writes it: "January 3, 2024" in English (decision

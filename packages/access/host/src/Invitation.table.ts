@@ -7,11 +7,11 @@
 
 import { index, sqliteTable, text } from "drizzle-orm/sqlite-core"
 
-import { date } from "@beep/d1/DrizzleColumn"
-
 import { organization } from "./Organization.table.ts"
 import { user } from "./User.table.ts"
 import { authChecks } from "./internal/authChecks.ts"
+import { invitationFields } from "./internal/authColumns.ts"
+import { d1ColumnKinds } from "./internal/d1ColumnKinds.ts"
 
 /**
  * `invitation`: an email asked to join an organization.
@@ -20,21 +20,7 @@ import { authChecks } from "./internal/authChecks.ts"
  */
 export const invitation = sqliteTable(
   "invitation",
-  {
-    id: text("id").primaryKey(),
-    organizationId: text("organizationId")
-      .notNull()
-      .references(() => organization.id, { onDelete: "cascade" }),
-    email: text("email").notNull(),
-    role: text("role"),
-    status: text("status").notNull(),
-    expiresAt: date("expiresAt").notNull(),
-    createdAt: date("createdAt").notNull(),
-    inviterId: text("inviterId")
-      .notNull()
-      .references(() => user.id, { onDelete: "cascade" }),
-    teamId: text("teamId")
-  },
+  invitationFields({ kinds: d1ColumnKinds, status: text("status").notNull(), organization, user }),
   (t) => [
     ...authChecks({ table: "invitation", columns: t }),
     index("invitation_organizationId_idx").on(t.organizationId),

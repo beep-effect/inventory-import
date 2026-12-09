@@ -44,6 +44,7 @@ import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { MemberDirectoryD1 } from "./MemberDirectory.adapter.ts"
 import { $I } from "./internal/identity.ts"
+import { memberNowOf } from "./internal/sessionLookup.ts"
 
 const ActingHeader = S.OptionFromUndefinedOr(MemberId).pipe(
   $I.annotate("ActingHeader", { description: "A supplied test member ID, or None when the header is omitted" }),
@@ -120,11 +121,7 @@ export const HeaderSessions = /* @__PURE__ */ Layer.effect(
       const at = yield* DateTime.now
       return SessionVerdict.judged({ member, at, sessionEnds: O.none(), operator: false, impersonator: O.none() })
     })
-    const memberNow: SessionLookupShape["memberNow"] = Effect.fn("SessionLookup.memberNow")(function* (
-      member: Pick<Member, "id" | "organizationId">
-    ): Effect.fn.Return<O.Option<Member>, StorageUnavailable> {
-      return yield* directory.stillIn(member)
-    })
+    const memberNow: SessionLookupShape["memberNow"] = memberNowOf(directory)
     return SessionLookup.of({ verdictOf, memberNow })
   })
 )

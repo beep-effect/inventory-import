@@ -38,7 +38,7 @@ import { ConfigFile, TestFile, TypeScriptFile } from "../../../Text.schema.ts"
 import type { ListedSource } from "./listed.ts"
 import { nodesOf } from "./shapesCode.ts"
 import type { Node } from "./tryCode.ts"
-import { isNode, nodes, stringValueOf, syntaxNodeTypes } from "./tryCode.ts"
+import { isNode, namespaceImports, nodes, stringValueOf, syntaxNodeTypes } from "./tryCode.ts"
 import { isVendoredUi } from "./uiPackages.ts"
 
 /** What `.length` is compared with to test for emptiness: every comparison. */
@@ -294,7 +294,7 @@ export const nativeArrayCalls: {
   (program: Node, read: ListedSource): ReadonlyArray<number>
 } = dual(2, (program: Node, read: ListedSource): ReadonlyArray<number> => {
   if (!TypeScriptFile.is(read.file)) return []
-  const modules = namespaceImports(program)
+  const modules = namespaceImports(nodes(program["body"]))
   return A.flatMap(nodesOf(program), (node): ReadonlyArray<number> =>
     A.some(memberCallees(node), (callee) => isNativeArrayMember(callee, modules)) ? [node.start] : []
   )
@@ -324,20 +324,6 @@ const isGuards = (object: unknown): boolean =>
   object.type === "MemberExpression" &&
   object["computed"] !== true &&
   isNamed(object["property"], ["guards"])
-
-/** The name a namespace specifier binds (`* as X`), or none for any other specifier. */
-const namespaceName = (specifier: Node): ReadonlyArray<string> => {
-  const local = specifier["local"]
-  return specifier.type === "ImportNamespaceSpecifier" && isNode(local) && P.isString(local["name"])
-    ? [local["name"]]
-    : []
-}
-
-/** The names a file's `import * as X from "…"` binds: a call on one is a module's function, never a method. */
-const namespaceImports = (program: Node): ReadonlyArray<string> =>
-  A.flatMap(nodes(program["body"]), (statement) =>
-    statement.type === "ImportDeclaration" ? A.flatMap(nodes(statement["specifiers"]), namespaceName) : []
-  )
 
 /**
  * One comment of a file, as `oxc-parser` gives it.

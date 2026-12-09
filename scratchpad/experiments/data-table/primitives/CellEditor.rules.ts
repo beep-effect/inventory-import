@@ -1,6 +1,6 @@
 /**
  * What the harness works out, pure: the value it saves in a cell as someone else would. A day the calendar picks is
- * read and written by the date filter's own rules (`dateOfDay`, `dayOfDate`).
+ * read and written by the date filter's own rules (`dateOfDay`, and `formatFilterDate` of `@inventory/ui`'s data table).
  *
  * @packageDocumentation
  */

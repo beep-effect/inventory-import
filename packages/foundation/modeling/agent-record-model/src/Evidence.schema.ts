@@ -12,6 +12,7 @@ import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils"
+import { jsonCollection } from "@beep/schema/Wire"
 
 import { GitHubLogin, MachineName, RepositoryName, Sha256, StoredHarness, Writer } from "./Common.schema.ts"
 import { $I } from "./internal/identity.ts"
@@ -586,16 +587,7 @@ export class Receipt extends S.Opaque<Receipt, { readonly brand: unique symbol }
   static readonly decodeUnknownEffect = S.decodeUnknownEffect(Receipt)
   static readonly encodeEffect = S.encodeEffect(Receipt)
 
-  static readonly Collection = S.Array(Receipt).pipe(
-    withStatics((collection) => ({
-      FromJson: S.fromJsonString(collection).pipe(
-        withStatics((codec) => ({
-          decodeEffect: S.decodeEffect(codec),
-          encodeEffect: S.encodeEffect(codec)
-        }))
-      )
-    }))
-  )
+  static readonly Collection = jsonCollection(Receipt)
 }
 
 export declare namespace Receipt {
