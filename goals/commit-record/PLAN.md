@@ -11,8 +11,8 @@ writes what it measured in `history/<date>-<lane>.md` and links it from its stat
 
 | # | Step | Returns | Waits on | Status |
 | --- | --- | --- | --- | --- |
-| 0 | The census, the fifteen classes and the alias table (`beep changes census`, research 04) | the vocabulary every later step reads | nothing | doing |
-| 1 | The vocabulary moved to one `commands/Commits/` module; the trailer schemas (`Change-Class`, `Advances`) | one source for census and commits | step 0 merged | todo |
+| 0 | The census, the fifteen classes and the alias table (`beep changes census`, research 04) | the vocabulary every later step reads | nothing | done |
+| 1 | The vocabulary moved to one `commands/Commits/` module; the trailer schemas (`Change-Class`, `Advances`) | one source for census and commits | step 0 merged | doing |
 | 2 | `beep commits check <range>` with commitlint's parser and the table tests | the check, run by hand | step 1 | todo |
 | 3 | The check in CI, report-only on the commits a pull request adds; a week of reports written here | the evidence before it enforces | step 2 | todo |
 | 4 | `beep commits prepare` and lefthook's `prepare-commit-msg` | trailers nobody has to remember | step 2 | todo |
@@ -22,7 +22,7 @@ writes what it measured in `history/<date>-<lane>.md` and links it from its stat
 
 ## Blocker
 
-Step 0's pull request waits for `main` to be green (pull request 1368) before it opens.
+None. Step 0 is in `main`.
 
 ## Open, to settle in the step that meets it
 
