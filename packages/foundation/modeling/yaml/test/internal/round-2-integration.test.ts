@@ -31,7 +31,9 @@ describe("round 2 integration seams", () => {
       assert.isFalse(S.is(CstNode)({ type: "unknown", source: "", offset: 0, length: 0 }))
       assert.isTrue(S.is(ParseOptionsInput)({ strict: false, maxAliasCount: 4, uniqueKeys: true }))
       assert.isFalse(S.is(ParseOptionsInput)({ strict: "false" }))
-      assert.isTrue(S.is(StringifyOptionsInput)({ indent: 2, quoteStyle: "double", inFlow: true }))
+      assert.isTrue(
+        S.is(StringifyOptionsInput)(StringifyOptionsInput.make({ indent: 2, quoteStyle: "double", inFlow: true }))
+      )
       assert.isFalse(S.is(StringifyOptionsInput)({ quoteStyle: "invalid" }))
       assert.isTrue(S.is(RawDirective)({ name: "YAML", parameters: ["1.2"] }))
       assert.isTrue(

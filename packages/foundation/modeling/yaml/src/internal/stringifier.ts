@@ -811,27 +811,21 @@ const StringifyContext = S.Struct({
 type StringifyContext = typeof StringifyContext.Type
 
 // decision: quote-fallback-defaults
-function createContext(options?: StringifyOptionsInput): StringifyContext {
-  const o: Partial<StringifyOptionsInput> = options ?? {}
+function createContext(options: StringifyOptionsInput): StringifyContext {
   return {
-    indent: orDefault(o.indent, 2),
-    lineWidth: orDefault(o.lineWidth, 0),
-    defaultScalarStyle: orDefault(o.defaultScalarStyle, "plain"),
-    defaultCollectionStyle: orDefault(o.defaultCollectionStyle, "block"),
-    sortKeys: orDefault(o.sortKeys, false),
-    indentSequences: orDefault(o.indentSequences, false),
-    quoteStyle: orDefault(o.quoteStyle, "single"),
-    quoteCompat: o.quoteCompat,
-    forceDefaultStyles: orDefault(o.forceDefaultStyles, false),
+    indent: options.indent,
+    lineWidth: options.lineWidth,
+    defaultScalarStyle: options.defaultScalarStyle,
+    defaultCollectionStyle: options.defaultCollectionStyle,
+    sortKeys: options.sortKeys,
+    indentSequences: options.indentSequences,
+    quoteStyle: options.quoteStyle,
+    quoteCompat: options.quoteCompat,
+    forceDefaultStyles: options.forceDefaultStyles,
     seen: [],
-    inFlow: orDefault(o.inFlow, false)
+    inFlow: options.inFlow
   }
 }
-
-const orDefault: {
-  <A>(fallback: A): (value: A | undefined) => A
-  <A>(value: A | undefined, fallback: A): A
-} = dual(2, <A>(value: A | undefined, fallback: A): A => value ?? fallback)
 
 const stringifyUnindentedLines: {
   (ctx: StringifyContext, depth: number, allowFold?: boolean): (value: unknown) => Rendered
@@ -2370,20 +2364,21 @@ export const stringifyValue: {
  *
  * ```ts
  * import * as Result from "effect/Result"
+ * import { StringifyOptionsInput } from "./options.ts"
  * import { stringifyValueResult } from "./stringifier.ts"
  *
- * Result.getOrThrow(stringifyValueResult(42, undefined)) // => "42\n"
+ * Result.getOrThrow(stringifyValueResult(42, StringifyOptionsInput.make({}))) // => "42\n"
  * ```
  *
  * @category formatting
  */
 export const stringifyValueResult: {
-  (value: unknown, options: StringifyOptionsInput | undefined): Result.Result<string, StringifyError>
-  (options: StringifyOptionsInput | undefined): (value: unknown) => Result.Result<string, StringifyError>
-} = dual(2, (value: unknown, options: StringifyOptionsInput | undefined): Result.Result<string, StringifyError> =>
+  (value: unknown, options: StringifyOptionsInput): Result.Result<string, StringifyError>
+  (options: StringifyOptionsInput): (value: unknown) => Result.Result<string, StringifyError>
+} = dual(2, (value: unknown, options: StringifyOptionsInput): Result.Result<string, StringifyError> =>
   Result.map(stringifyUnindentedLines(value, createContext(options), 0), (lines) => {
     const result = A.join(lines, "\n")
-    return (options?.finalNewline ?? true) ? `${result}\n` : result
+    return options.finalNewline ? `${result}\n` : result
   })
 )
 
@@ -2434,6 +2429,7 @@ export const stringifyDocument: {
  * ```ts
  * import * as Result from "effect/Result"
  * import { RawYamlDocument } from "./rawDocument.ts"
+ * import { StringifyOptionsInput } from "./options.ts"
  * import { stringifyDocumentResult } from "./stringifier.ts"
  *
  * const doc = RawYamlDocument.make({
@@ -2441,18 +2437,18 @@ export const stringifyDocument: {
  *   errors: [], warnings: [], directives: [],
  *   hasDocumentStart: false, hasDocumentEnd: false, hasDocumentStartTab: false
  * })
- * Result.getOrThrow(stringifyDocumentResult(doc, undefined)) // => "null\n"
+ * Result.getOrThrow(stringifyDocumentResult(doc, StringifyOptionsInput.make({}))) // => "null\n"
  * ```
  *
  * @category formatting
  */
 export const stringifyDocumentResult: {
-  (doc: RawYamlDocument, options: StringifyOptionsInput | undefined): Result.Result<string, StringifyError>
-  (options: StringifyOptionsInput | undefined): (doc: RawYamlDocument) => Result.Result<string, StringifyError>
-} = dual(2, (doc: RawYamlDocument, options: StringifyOptionsInput | undefined): Result.Result<string, StringifyError> =>
+  (doc: RawYamlDocument, options: StringifyOptionsInput): Result.Result<string, StringifyError>
+  (options: StringifyOptionsInput): (doc: RawYamlDocument) => Result.Result<string, StringifyError>
+} = dual(2, (doc: RawYamlDocument, options: StringifyOptionsInput): Result.Result<string, StringifyError> =>
   Result.gen(function* () {
     const ctx = createContext(options)
-    const finalNewline = options?.finalNewline ?? true
+    const finalNewline = options.finalNewline
     const docComment = ctx.forceDefaultStyles ? undefined : commentBlockText(doc.commentBefore)
     const contents =
       ctx.forceDefaultStyles && P.isNotNull(doc.contents)

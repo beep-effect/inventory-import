@@ -133,7 +133,9 @@ export const IndentWidth = S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(
  *
  * **Details**
  *
- * Stringify options as consumed by the stringifier. All fields optional.
+ * Stringify options as consumed by the stringifier. Each field may be left
+ * out of `make`, and then takes the starting value its description names;
+ * `quoteCompat` alone stays absent.
  *
  * **Example** (Configure line wrapping)
  *
@@ -151,7 +153,8 @@ export class StringifyOptionsInput extends S.Opaque<StringifyOptionsInput, { rea
      * Spaces per indentation level. Default `2`.
      *
      */
-    indent: S.optionalKey(IndentWidth).pipe(
+    indent: IndentWidth.pipe(
+      S.withConstructorDefault(Effect.succeed(2)),
       S.annotateKey({ description: "Spaces per indentation level. Default `2`." })
     ),
     /**
@@ -161,7 +164,8 @@ export class StringifyOptionsInput extends S.Opaque<StringifyOptionsInput, { rea
      * scalars at approximately that column; block-literal (`|`) is never folded.
      *
      */
-    lineWidth: S.optionalKey(S.Finite).pipe(
+    lineWidth: S.Finite.pipe(
+      S.withConstructorDefault(Effect.succeed(0)),
       S.annotateKey({
         description:
           "Column at which to fold long flow and block-folded scalars. Default `0` (and a value `<= 0`) means never wrap \u2014 byte-identical, no-fold output. A positive value folds plain, double-quoted and block-folded (`>`) scalars at approximately that column; block-literal (`|`) is never folded."
@@ -171,7 +175,8 @@ export class StringifyOptionsInput extends S.Opaque<StringifyOptionsInput, { rea
      * Scalar output style when none is requested. Default `"plain"`.
      *
      */
-    defaultScalarStyle: S.optionalKey(ScalarStyle).pipe(
+    defaultScalarStyle: ScalarStyle.pipe(
+      S.withConstructorDefault(Effect.succeed<ScalarStyle>("plain")),
       S.annotateKey({
         description: 'Scalar output style when none is requested. Default `"plain"`.'
       })
@@ -180,7 +185,8 @@ export class StringifyOptionsInput extends S.Opaque<StringifyOptionsInput, { rea
      * Collection output style when none is requested. Default `"block"`.
      *
      */
-    defaultCollectionStyle: S.optionalKey(CollectionStyle).pipe(
+    defaultCollectionStyle: CollectionStyle.pipe(
+      S.withConstructorDefault(Effect.succeed<CollectionStyle>("block")),
       S.annotateKey({
         description: 'Collection output style when none is requested. Default `"block"`.'
       })
@@ -189,7 +195,8 @@ export class StringifyOptionsInput extends S.Opaque<StringifyOptionsInput, { rea
      * Sort mapping keys alphabetically. Default `false`.
      *
      */
-    sortKeys: S.optionalKey(S.Boolean).pipe(
+    sortKeys: S.Boolean.pipe(
+      S.withConstructorDefault(Effect.succeed(false)),
       S.annotateKey({
         description: "Sort mapping keys alphabetically. Default `false`."
       })
@@ -198,7 +205,8 @@ export class StringifyOptionsInput extends S.Opaque<StringifyOptionsInput, { rea
      * Indent block sequences one level under a mapping key. Default `false`.
      *
      */
-    indentSequences: S.optionalKey(S.Boolean).pipe(
+    indentSequences: S.Boolean.pipe(
+      S.withConstructorDefault(Effect.succeed(false)),
       S.annotateKey({
         description: "Indent block sequences one level under a mapping key. Default `false`."
       })
@@ -209,7 +217,8 @@ export class StringifyOptionsInput extends S.Opaque<StringifyOptionsInput, { rea
      * render double-quoted.
      *
      */
-    quoteStyle: S.optionalKey(QuoteStyle).pipe(
+    quoteStyle: QuoteStyle.pipe(
+      S.withConstructorDefault(Effect.succeed<QuoteStyle>("single")),
       S.annotateKey({
         description:
           'Quote style for a `plain`-styled scalar that requires quoting. Default `"single"`; `"auto"` picks per value. Values needing YAML escapes still render double-quoted.'
@@ -230,7 +239,8 @@ export class StringifyOptionsInput extends S.Opaque<StringifyOptionsInput, { rea
      * End output with a trailing newline. Default `true`.
      *
      */
-    finalNewline: S.optionalKey(S.Boolean).pipe(
+    finalNewline: S.Boolean.pipe(
+      S.withConstructorDefault(Effect.succeed(true)),
       S.annotateKey({
         description: "End output with a trailing newline. Default `true`."
       })
@@ -239,7 +249,8 @@ export class StringifyOptionsInput extends S.Opaque<StringifyOptionsInput, { rea
      * Ignore per-node styles and force the defaults. Default `false`.
      *
      */
-    forceDefaultStyles: S.optionalKey(S.Boolean).pipe(
+    forceDefaultStyles: S.Boolean.pipe(
+      S.withConstructorDefault(Effect.succeed(false)),
       S.annotateKey({
         description: "Ignore per-node styles and force the defaults. Default `false`."
       })
@@ -252,7 +263,8 @@ export class StringifyOptionsInput extends S.Opaque<StringifyOptionsInput, { rea
      * flow-styled. Default `false`.
      *
      */
-    inFlow: S.optionalKey(S.Boolean).pipe(
+    inFlow: S.Boolean.pipe(
+      S.withConstructorDefault(Effect.succeed(false)),
       S.annotateKey({
         description:
           "Engine-internal, never surfaced on the public option classes: render the ROOT value as if it already sat inside a flow collection, so a plain scalar carrying a flow indicator (`,[]{}`) is quoted. Used by the region-confined `modify` splice when the target's parent is flow-styled. Default `false`."
@@ -261,7 +273,7 @@ export class StringifyOptionsInput extends S.Opaque<StringifyOptionsInput, { rea
   }).pipe(
     $I.annotate("StringifyOptionsInput", {
       description:
-        "Plain stringify options consumed by the stringifier; absent values retain consumption-site defaults."
+        "Plain stringify options consumed by the stringifier; a value absent at construction takes its starting value, except `quoteCompat`, whose absence means no extra quoting."
     })
   )
 ) {

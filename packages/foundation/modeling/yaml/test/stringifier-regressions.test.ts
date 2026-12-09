@@ -248,7 +248,7 @@ describe("ancestor identity and tagged errors", () => {
     const array: unknown[] = []
     array.push(array)
     for (const value of [object, array, { child: { back: object } }]) {
-      const error = failureOf(stringifyValueResult(value, undefined))
+      const error = failureOf(stringifyValueResult(value, StringifyOptionsInput.make({})))
       assert.isTrue(isStringifyFailure(error))
       if (isStringifyFailure(error)) {
         assert.strictEqual(error.reason, "Circular reference detected")
