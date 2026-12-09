@@ -55,6 +55,21 @@ const typingIn = (target: EventTarget | null) =>
   target instanceof HTMLElement &&
   (target.isContentEditable || A.contains(["INPUT", "TEXTAREA", "SELECT"], target.tagName))
 
+// "/" with no Ctrl, Cmd or Alt, pressed outside a field the person is typing in.
+const isSlashKey = (event: KeyboardEvent): boolean =>
+  event.key === "/" && !event.ctrlKey && !event.metaKey && !event.altKey && !typingIn(event.target)
+
+// Ctrl+K or Cmd+K, with no Alt.
+const isCommandKey = (event: KeyboardEvent): boolean =>
+  Eq.equals(readCommandKey(event.key), commandK) && (event.ctrlKey || event.metaKey) && !event.altKey
+
+// A dialog open over the table keeps its keys.
+const inDialog = (event: KeyboardEvent): boolean =>
+  event.target instanceof Element && O.isSome(closest<Element>("[role=dialog]")(event.target))
+
+// A press that takes the person to the search box: "/" or Ctrl+K (Cmd+K), from anywhere but a dialog.
+const asksForSearch = (event: KeyboardEvent): boolean => (isSlashKey(event) || isCommandKey(event)) && !inDialog(event)
+
 /** What the person typed, and the text the table held when they typed it. */
 class Typed extends S.Opaque<Typed, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -237,14 +252,8 @@ export const searchBox: {
     keys: Atom.setIdleTTL(
       Atom.readable((get) => {
         const onKey = (event: KeyboardEvent) => {
-          const slash =
-            event.key === "/" && !event.ctrlKey && !event.metaKey && !event.altKey && !typingIn(event.target)
-          const command =
-            Eq.equals(readCommandKey(event.key), commandK) && (event.ctrlKey || event.metaKey) && !event.altKey
-          // A dialog open over the table keeps its keys.
-          const inDialog = event.target instanceof Element && O.isSome(closest<Element>("[role=dialog]")(event.target))
           const node = field()
-          if ((!slash && !command) || inDialog || !(node instanceof HTMLInputElement)) return
+          if (!asksForSearch(event) || !(node instanceof HTMLInputElement)) return
           event.preventDefault()
           node.focus()
           node.select()
