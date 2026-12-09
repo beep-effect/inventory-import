@@ -18,7 +18,7 @@ import { clipName, gifArguments } from "./Clip.rules.ts"
 import type { ClipRequest } from "./Clip.schema.ts"
 import { ClipError } from "./Clip.schema.ts"
 import { Ffmpeg } from "./Ffmpeg.service.ts"
-import { rawRoot } from "./RawFolder.task.ts"
+import { outsideGit, rawRoot } from "./RawFolder.task.ts"
 import type { Target } from "./Target.schema.ts"
 import { CaptureManifest } from "./Target.schema.ts"
 
@@ -27,8 +27,8 @@ import { CaptureManifest } from "./Target.schema.ts"
  *
  * **Details**
  *
- * The video must sit inside the target's raw folder, which is outside every repository; the GIF is written beside it,
- * named by `clipName`, and read back for its SHA-256.
+ * The video must sit inside the target's raw folder, and its real folder outside every repository, even when the raw
+ * folder's path is a link into one; the GIF is written beside it, named by `clipName`, and read back for its SHA-256.
  *
  * @category programs
  */
@@ -48,6 +48,10 @@ export const cutClip = Effect.fn("Map.cutClip")(function* (input: {
     .realPath(paths.resolve(input.request.video))
     .pipe(Effect.mapError(() => ClipError.make({ message: "The video could not be found" })))
   if (!Str.startsWith(root + paths.sep)(video)) return yield* outside()
+  // The raw folder's own path may be a link into a repository: its real place is checked as well.
+  yield* outsideGit(paths.dirname(video)).pipe(
+    Effect.mapError(() => ClipError.make({ message: "The video must be outside every Git repository" }))
+  )
   const output = paths.join(paths.dirname(video), clipName(input.request))
   const ffmpeg = yield* Ffmpeg
   yield* ffmpeg.run(gifArguments({ request: Struct.assign(input.request, { video }), output }))

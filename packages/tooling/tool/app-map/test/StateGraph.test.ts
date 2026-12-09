@@ -18,6 +18,7 @@ import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import { bundlePaths } from "../src/Routes.rules.ts"
@@ -82,6 +83,13 @@ describe("map state, pure parts", () => {
     )
     expect(normaliseSnapshot(items)).not.toContain("ref=")
     expect(normaliseSnapshot(items)).toContain('- heading "Items" [level=0]')
+  })
+
+  it("keeps which node holds which, so a button moved out of its group is another screen", () => {
+    const inside = `- group "Row" [ref=e1]:\n  - button "Edit" [ref=e2]\n- button "Save" [ref=e3]`
+    const beside = `- group "Row" [ref=e1]:\n- button "Edit" [ref=e2]\n- button "Save" [ref=e3]`
+    expect(normaliseSnapshot(inside)).not.toBe(normaliseSnapshot(beside))
+    expect(normaliseSnapshot(inside)).toBe(normaliseSnapshot(Str.replaceAll(inside, "ref=e", "ref=f")))
   })
 
   it("reads the overlay on top, the selected tabs and the links", () => {
@@ -234,6 +242,115 @@ layer(Layer.mergeAll(NodeServices.layer, StateGraphStore.layer.pipe(Layer.provid
           })
         )
         expect(A.map([foreign, denied, noWalk, unknown], Exit.isFailure)).toEqual([true, true, true, true])
+      })
+    )
+
+    it.effect(
+      "refuses a denied page by its own path, though its route is a template the deny list does not name",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        StateGraphError | PlatformError.PlatformError | StateReceipt,
+        FileSystem.FileSystem | Path.Path | Scope.Scope | StateGraphStore
+      > {
+        const saved = yield* files
+        const target = Target.make(
+          Struct.assign(saved.target, { capture: Struct.assign(saved.target.capture, { denyRoutes: ["/people/123"] }) })
+        )
+        const base = { target, graph: saved.graph, step: O.none(), walk, snapshot: saved.items }
+        const allowed = yield* recordSnapshot({ ...base, url: `http://${host}/people/124` })
+        expect(allowed.state.route).toBe("/people/:id")
+        const refused = yield* Effect.flip(
+          recordSnapshot({ ...base, walk: O.none(), url: `http://${host}/people/123` })
+        )
+        expect(refused.message).toBe("The target denies or never records /people/123")
+      })
+    )
+
+    it.effect(
+      "keeps every state when several commands record into one graph at once",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        StateGraphError | PlatformError.PlatformError,
+        FileSystem.FileSystem | Path.Path | Scope.Scope | StateGraphStore
+      > {
+        const fs = yield* FileSystem.FileSystem
+        const paths = yield* Path.Path
+        const store = yield* StateGraphStore
+        const saved = yield* files
+        const base = { target: saved.target, graph: saved.graph, step: O.none(), walk }
+        yield* recordSnapshot({ ...base, snapshot: saved.items, url: `http://${host}/items` })
+        const screens = yield* Effect.forEach(
+          ["Alder", "Birch", "Cedar", "Douglas", "Elm", "Fir"],
+          (name) =>
+            fs
+              .writeFileString(paths.join(saved.bundles, `${name}.yml`), `${items}- heading "${name}" [level=2]\n`)
+              .pipe(Effect.as(paths.join(saved.bundles, `${name}.yml`))),
+          { concurrency: 1 }
+        )
+        const receipts = yield* Effect.forEach(
+          screens,
+          (snapshot) => recordSnapshot({ ...base, walk: O.none(), snapshot, url: `http://${host}/items` }),
+          { concurrency: "unbounded" }
+        )
+        expect(A.every(receipts, (receipt) => receipt.added)).toBe(true)
+        const graph = yield* store.read(saved.graph)
+        expect(O.map(graph, (held) => held.states.length)).toEqual(O.some(7))
+        const left = yield* fs.readDirectory(saved.bundles)
+        expect(A.filter(left, (name) => Str.startsWith(name, "."))).toEqual([".states.json.lock"])
+      })
+    )
+
+    it.effect(
+      "keeps a page a bundle names apart from a walked route whose parameter its word would fill",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        StateGraphError | PlatformError.PlatformError,
+        FileSystem.FileSystem | Path.Path | Scope.Scope | StateGraphStore
+      > {
+        const fs = yield* FileSystem.FileSystem
+        const paths = yield* Path.Path
+        const saved = yield* files
+        yield* recordSnapshot({
+          target: saved.target,
+          graph: saved.graph,
+          step: O.none(),
+          walk,
+          snapshot: saved.items,
+          url: `http://${host}/imports/123`
+        })
+        yield* fs.writeFileString(
+          paths.join(saved.bundles, "app.js"),
+          `r({path:"/imports/new"});r({path:"/imports/$id"});nav({to:"/imports/456"})`
+        )
+        const report = yield* readRoutes({ target: saved.target, graph: saved.graph, bundles: O.some(saved.bundles) })
+        expect(A.map(report.routes, (route) => [route.route, route.status])).toEqual([
+          ["/imports/:id", "Reached"],
+          ["/imports/new", "Unreached"],
+          ["/items", "Unreached"],
+          ["/people", "Unreached"]
+        ])
+      })
+    )
+
+    it.effect(
+      "refuses to list the routes of a graph another target's walk wrote",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        StateGraphError | PlatformError.PlatformError | RoutesReport,
+        FileSystem.FileSystem | Path.Path | Scope.Scope | StateGraphStore
+      > {
+        const saved = yield* files
+        yield* recordSnapshot({
+          target: saved.target,
+          graph: saved.graph,
+          step: O.none(),
+          walk,
+          snapshot: saved.items,
+          url: `http://${host}/items`
+        })
+        const other = Target.make(Struct.assign(saved.target, { id: "other-fixture" }))
+        const refused = yield* Effect.flip(readRoutes({ target: other, graph: saved.graph, bundles: O.none() }))
+        expect(refused.message).toBe("The state graph is target own-app-fixture's, not other-fixture's")
       })
     )
 

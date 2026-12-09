@@ -88,40 +88,59 @@ export const parsePixels = (value: string): O.Option<number> =>
     O.filter((n) => n !== 0)
   )
 
+// One family of a `font-family` list: a quoted name, which may hold commas, or a run of plain words.
+const familyPart = /"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)'|([^,"']+)/g
+
 /**
- * The families of a computed `font-family`, first choice first, quotes removed
+ * The families of a computed `font-family`, first choice first, quotes removed; a comma inside quotes is part of the
+ * name
  *
  * @category getters
  */
 export const parseFamilies = (value: string): ReadonlyArray<string> =>
   A.filter(
-    A.map(Str.split(",")(value), (family) => Str.replace(/^["']|["']$/g, "")(Str.trim(family))),
+    A.map(A.fromIterable(Str.matchAll(value, familyPart)), ([, double, single, bare]) =>
+      O.match(O.firstSomeOf(A.map([double, single], O.fromNullishOr)), {
+        onNone: () =>
+          O.fromNullishOr(bare).pipe(
+            O.getOrElse(() => ""),
+            Str.trim
+          ),
+        onSome: Str.replace(/\\(.)/g, "$1")
+      })
+    ),
     Str.isNonEmpty
   )
+
+// A family list's key, kept whole: a family name holds no NUL, so the list is split back exactly.
+const familiesKey = (list: ReadonlyArray<string>): string => A.join(list, "\u0000")
+const familiesOf = (key: string): ReadonlyArray<string> => Str.split(key, "\u0000")
 
 interface Seen {
   readonly key: string
   readonly property: keyof ComponentStyles
   readonly component: string
+  /** The entry's place in the list, so a value one entry holds in two properties is one use. */
+  readonly entry: number
 }
 
 interface Tally {
-  readonly uses: number
+  readonly entries: HashSet.HashSet<number>
   readonly components: HashSet.HashSet<string>
   readonly properties: HashSet.HashSet<string>
 }
 
 const tally = (seen: ReadonlyArray<Seen>): ReadonlyArray<readonly [string, TokenUse]> => {
-  const counted = A.reduce(seen, HashMap.empty<string, Tally>(), (map, { key, property, component }) => {
+  const counted = A.reduce(seen, HashMap.empty<string, Tally>(), (map, { key, property, component, entry }) => {
     const previous = HashMap.get(map, key).pipe(
       O.getOrElse(() => ({
-        uses: 0,
+        entries: HashSet.empty<number>(),
         components: HashSet.empty<string>(),
         properties: HashSet.empty<string>()
       }))
     )
     return HashMap.set(map, key, {
-      uses: previous.uses + 1,
+      entries: HashSet.add(previous.entries, entry),
       components: HashSet.add(previous.components, component),
       properties: HashSet.add(previous.properties, property)
     })
@@ -131,15 +150,18 @@ const tally = (seen: ReadonlyArray<Seen>): ReadonlyArray<readonly [string, Token
     A.fromIterable(counted),
     A.sort(
       Order.combine(
-        Order.mapInput(Order.flip(Order.Number), ([, { uses }]: readonly [string, Tally]) => uses),
+        Order.mapInput(Order.flip(Order.Number), ([, { entries }]: readonly [string, Tally]) => HashSet.size(entries)),
         Order.mapInput(Order.String, ([key]: readonly [string, Tally]) => key)
       )
     )
   )
   return A.map(
     ranked,
-    ([key, { uses, components, properties }]) =>
-      [key, TokenUse.make({ uses, components: sorted(components), properties: sorted(properties) })] as const
+    ([key, { entries, components, properties }]) =>
+      [
+        key,
+        TokenUse.make({ uses: HashSet.size(entries), components: sorted(components), properties: sorted(properties) })
+      ] as const
   )
 }
 
@@ -168,47 +190,49 @@ const dimensionProperties = ["fontSize", "borderRadius"] as const
  * **Details**
  *
  * Each distinct value becomes one token, named by its group and its rank of use (`color-1` is the colour most entries
- * used). A fully transparent colour, a zero length and a value the browser serialised in another form are not tokens.
+ * used, an entry counted once however many of its properties hold it). A fully transparent colour, a zero length and
+ * a value the browser serialised in another form are not tokens.
  *
  * @category getters
  */
 export const readTokens = (entries: ReadonlyArray<ComponentEntry>): DesignTokens => {
-  const colors = A.flatMap(entries, (entry) =>
+  const colors = A.flatMap(entries, (entry, index) =>
     A.getSomes(
       A.map(colorProperties, (property) =>
         O.map(parseColor(entry.styles[property]), (color) => ({
-          seen: { key: colorKey(color), property, component: entry.component },
+          seen: { key: colorKey(color), property, component: entry.component, entry: index },
           color
         }))
       )
     )
   )
   const colorByKey = HashMap.fromIterable(A.map(colors, ({ seen, color }) => [seen.key, color] as const))
-  const dimensions = A.flatMap(entries, (entry) =>
+  const dimensions = A.flatMap(entries, (entry, index) =>
     A.getSomes(
       A.map(dimensionProperties, (property) =>
         O.map(parsePixels(entry.styles[property]), (px): Seen => ({
           key: String(px),
           property,
-          component: entry.component
+          component: entry.component,
+          entry: index
         }))
       )
     )
   )
   const families = A.getSomes(
-    A.map(entries, (entry) =>
+    A.map(entries, (entry, index) =>
       A.match(parseFamilies(entry.styles.fontFamily), {
         onEmpty: () => O.none<Seen>(),
         onNonEmpty: (list) =>
-          O.some<Seen>({ key: A.join(list, ", "), property: "fontFamily", component: entry.component })
+          O.some<Seen>({ key: familiesKey(list), property: "fontFamily", component: entry.component, entry: index })
       })
     )
   )
   const weights = A.getSomes(
-    A.map(entries, (entry) =>
+    A.map(entries, (entry, index) =>
       Num.parse(entry.styles.fontWeight).pipe(
         O.filter((n) => Number.isInteger(n) && n >= 1 && n <= 1000),
-        O.map((n): Seen => ({ key: String(n), property: "fontWeight", component: entry.component }))
+        O.map((n): Seen => ({ key: String(n), property: "fontWeight", component: entry.component, entry: index }))
       )
     )
   )
@@ -234,7 +258,7 @@ export const readTokens = (entries: ReadonlyArray<ComponentEntry>): DesignTokens
       group: "fontFamily",
       ranked: tally(families),
       token: ([key, use]) =>
-        A.match(parseFamilies(key), {
+        A.match(familiesOf(key), {
           onEmpty: () => O.none(),
           onNonEmpty: (list) =>
             O.some(FontFamilyToken.make({ $type: "fontFamily", $value: list, $extensions: extension(use) }))

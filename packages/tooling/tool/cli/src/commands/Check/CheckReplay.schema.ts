@@ -19,7 +19,8 @@ import { $I } from "../../internal/identity.ts"
 import { ProfileJob } from "./CheckProfile.schema.ts"
 
 /**
- * The name each job's check carries on a commit, as its workflow names it.
+ * The name each job's check carries on a commit, as its workflow names it: for CI's check, the name its partition has
+ * in the partition table (`CiPartitions.data.ts`), which the plan job gives the runner.
  *
  * @category constants
  */
@@ -115,7 +116,14 @@ export declare namespace CheckRunsPage {
 const byEnd = Order.mapInput(O.makeOrder(DateTime.Order), (run: CheckRun) => run.completed_at)
 
 /**
- * How a job's check last ended on a commit: the run of that name that ended latest; none when it never ran.
+ * The names of the partitions one check ran: one, or several joined by " + " where CI's plan packed them onto one
+ * runner.
+ */
+const namesIn = (run: CheckRun): ReadonlyArray<string> => Str.split(" + ")(run.name)
+
+/**
+ * How a job's check last ended on a commit: the run of that name, or a packed run that names it among its partitions,
+ * that ended latest; none when it never ran.
  *
  * @category getters
  */
@@ -126,7 +134,10 @@ export const lastConclusion = (options: {
   O.flatMap(
     A.last(
       A.sort(
-        A.filter(options.runs, (run) => run.name === jobCheckNames[options.job] && O.isSome(run.completed_at)),
+        A.filter(
+          options.runs,
+          (run) => A.contains(namesIn(run), jobCheckNames[options.job]) && O.isSome(run.completed_at)
+        ),
         byEnd
       )
     ),
