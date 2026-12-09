@@ -8,17 +8,32 @@
 import * as A from "effect/Array"
 import * as P from "effect/Predicate"
 
+import {
+  Field as FieldPart,
+  FieldDescription as FieldDescriptionPart,
+  FieldError as FieldErrorPart,
+  FieldGroup as FieldGroupPart,
+  FieldLabel as FieldLabelPart,
+  FieldLegend as FieldLegendPart,
+  FieldSet as FieldSetPart
+} from "@ui-sdk/react/field"
 import type { VariantProps } from "class-variance-authority"
 import { cva } from "class-variance-authority"
 import { cn } from "cn"
 
-import { Label } from "@inventory/ui/components/label"
 import { Separator } from "@inventory/ui/components/separator"
 
-function FieldSet({ className, ...props }: React.ComponentProps<"fieldset">) {
+// ui-sdk's Field parts: the field gives its control a name, ids, `aria-describedby` and `aria-invalid`, so a caller
+// passes `invalid` on `Field` and drops its `htmlFor`/`id` pairs. Each part writes its own `data-slot` (`field`,
+// `field-label`, `field-description`, `field-error`, `field-group`, `field-set`, `field-legend`) and `data-invalid` /
+// `data-disabled` while they hold; `className` is a string here.
+
+function FieldSet({
+  className,
+  ...props
+}: Omit<React.ComponentProps<typeof FieldSetPart>, "className"> & { readonly className?: string }) {
   return (
-    <fieldset
-      data-slot="field-set"
+    <FieldSetPart
       className={cn(
         "flex flex-col gap-6",
         "has-[>[data-slot=checkbox-group]]:gap-3 has-[>[data-slot=radio-group]]:gap-3",
@@ -33,10 +48,12 @@ function FieldLegend({
   className,
   variant = "legend",
   ...props
-}: React.ComponentProps<"legend"> & { variant?: "legend" | "label" }) {
+}: Omit<React.ComponentProps<typeof FieldLegendPart>, "className"> & {
+  readonly className?: string
+  readonly variant?: "legend" | "label"
+}) {
   return (
-    <legend
-      data-slot="field-legend"
+    <FieldLegendPart
       data-variant={variant}
       className={cn("mb-3 font-medium", "data-[variant=legend]:text-base", "data-[variant=label]:text-sm", className)}
       {...props}
@@ -44,10 +61,12 @@ function FieldLegend({
   )
 }
 
-function FieldGroup({ className, ...props }: React.ComponentProps<"div">) {
+function FieldGroup({
+  className,
+  ...props
+}: Omit<React.ComponentProps<typeof FieldGroupPart>, "className"> & { readonly className?: string }) {
   return (
-    <div
-      data-slot="field-group"
+    <FieldGroupPart
       className={cn(
         "group/field-group @container/field-group flex w-full flex-col gap-7 data-[slot=checkbox-group]:gap-3 [&>[data-slot=field-group]]:gap-4",
         className
@@ -57,7 +76,7 @@ function FieldGroup({ className, ...props }: React.ComponentProps<"div">) {
   )
 }
 
-const fieldVariants = cva("group/field flex w-full gap-3 data-[invalid=true]:text-destructive", {
+const fieldVariants = cva("group/field flex w-full gap-3 data-invalid:text-destructive", {
   variants: {
     orientation: {
       vertical: ["flex-col [&>*]:w-full [&>.sr-only]:w-auto"],
@@ -82,11 +101,11 @@ function Field({
   className,
   orientation = "vertical",
   ...props
-}: React.ComponentProps<"div"> & VariantProps<typeof fieldVariants>) {
+}: Omit<React.ComponentProps<typeof FieldPart>, "className"> &
+  VariantProps<typeof fieldVariants> & { readonly className?: string }) {
   return (
-    <div
+    <FieldPart
       role="group"
-      data-slot="field"
       data-orientation={orientation}
       className={cn(fieldVariants({ orientation }), className)}
       {...props}
@@ -104,14 +123,17 @@ function FieldContent({ className, ...props }: React.ComponentProps<"div">) {
   )
 }
 
-function FieldLabel({ className, ...props }: React.ComponentProps<typeof Label>) {
+function FieldLabel({
+  className,
+  ...props
+}: Omit<React.ComponentProps<typeof FieldLabelPart>, "className"> & { readonly className?: string }) {
   return (
-    <Label
-      data-slot="field-label"
+    <FieldLabelPart
       className={cn(
-        "group/field-label peer/field-label flex w-fit gap-2 leading-snug group-data-[disabled=true]/field:opacity-50",
+        // The label look `label.tsx` gave it, kept now that the field's own label part draws it.
+        "group/field-label peer/field-label flex w-fit items-center gap-2 text-sm leading-snug font-medium select-none group-data-disabled/field:opacity-50 peer-disabled:cursor-not-allowed peer-disabled:opacity-50",
         "has-[>[data-slot=field]]:w-full has-[>[data-slot=field]]:flex-col has-[>[data-slot=field]]:rounded-md has-[>[data-slot=field]]:border [&>*]:data-[slot=field]:p-4",
-        "has-data-[state=checked]:border-primary has-data-[state=checked]:bg-primary/5 dark:has-data-[state=checked]:bg-primary/10",
+        "has-data-checked:border-primary has-data-checked:bg-primary/5 dark:has-data-checked:bg-primary/10",
         className
       )}
       {...props}
@@ -124,7 +146,7 @@ function FieldTitle({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="field-label"
       className={cn(
-        "flex w-fit items-center gap-2 text-sm leading-snug font-medium group-data-[disabled=true]/field:opacity-50",
+        "flex w-fit items-center gap-2 text-sm leading-snug font-medium group-data-disabled/field:opacity-50",
         className
       )}
       {...props}
@@ -132,10 +154,12 @@ function FieldTitle({ className, ...props }: React.ComponentProps<"div">) {
   )
 }
 
-function FieldDescription({ className, ...props }: React.ComponentProps<"p">) {
+function FieldDescription({
+  className,
+  ...props
+}: Omit<React.ComponentProps<typeof FieldDescriptionPart>, "className"> & { readonly className?: string }) {
   return (
-    <p
-      data-slot="field-description"
+    <FieldDescriptionPart
       className={cn(
         "text-sm leading-normal font-normal text-muted-foreground group-has-[[data-orientation=horizontal]]/field:text-balance",
         "last:mt-0 nth-last-2:-mt-1 [[data-variant=legend]+&]:-mt-1.5",
@@ -152,7 +176,7 @@ function FieldSeparator({
   className,
   ...props
 }: React.ComponentProps<"div"> & {
-  children?: React.ReactNode
+  readonly children?: React.ReactNode
 }) {
   return (
     <div
@@ -179,8 +203,10 @@ function FieldError({
   children,
   errors,
   ...props
-}: React.ComponentProps<"div"> & {
-  errors?: Array<{ message?: string } | undefined>
+}: Omit<React.ComponentProps<typeof FieldErrorPart>, "className" | "children" | "match"> & {
+  readonly className?: string
+  readonly children?: React.ReactNode
+  readonly errors?: ReadonlyArray<{ readonly message?: string | undefined } | undefined>
 }) {
   // A plain value (local change): it was a memo of the children and errors, which are new in each draw of a caller.
   const content = (() => {
@@ -210,15 +236,12 @@ function FieldError({
     return null
   }
 
+  // `match` shows the part whatever the field's validity says: these words come from our code (a server or a schema),
+  // not from the browser's own validation.
   return (
-    <div
-      role="alert"
-      data-slot="field-error"
-      className={cn("text-sm font-normal text-destructive", className)}
-      {...props}
-    >
+    <FieldErrorPart match role="alert" className={cn("text-sm font-normal text-destructive", className)} {...props}>
       {content}
-    </div>
+    </FieldErrorPart>
   )
 }
 
