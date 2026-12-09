@@ -24,9 +24,9 @@ import { MergeCheck } from "../src/commands/Pr/MergeCheck.service.ts"
 import { MergeGitHub } from "../src/commands/Pr/MergeGitHub.service.ts"
 import {
   TESTED_MAIN_STEP,
+  earlierAttempts,
   jobStateOf,
   mendsOf,
-  earlierAttempts,
   mergeVerdict,
   settledByStanding,
   speakingAttempt,
