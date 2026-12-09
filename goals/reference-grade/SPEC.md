@@ -148,7 +148,7 @@ most of it is research.
 - [x] **The walk.** At the reference point, in the headless browser: the messy sample from Upload to Confirm, the
       result's counts against the stored items, a take-back, the same file a second time, and the review at 375 px.
       What was typed and read is in the plan; each thing wrong is fixed or is a line of the table above.
-- [ ] **Three trials inside.** Three fresh agents each make one named change in a fresh clone at the reference point
+- [x] **Three trials inside.** Three fresh agents each make one named change in a fresh clone at the reference point
       (a field on an item end to end, a new rule of the review with its proposal, a new context made with
       `create-package`). Each reaches `bun run check` passing without help, and every refusal it met named what to
       write; a refusal that did not is fixed and the trial run again.
