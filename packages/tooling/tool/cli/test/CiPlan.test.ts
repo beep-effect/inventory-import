@@ -27,10 +27,10 @@ import {
 } from "../src/commands/Check/CiPartition.schema.ts"
 import { packingCeiling, partitions } from "../src/commands/Check/CiPartitions.data.ts"
 import {
+  MAIN_BASE,
   jobOf,
   jobsFor,
   leftOut,
-  MAIN_BASE,
   matrixFor,
   packByWeight,
   packageFilters,
