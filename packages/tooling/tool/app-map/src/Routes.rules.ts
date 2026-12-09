@@ -96,11 +96,11 @@ export const bundlePaths = (input: { readonly text: string; readonly target: Tar
 }
 
 /**
- * Whether the target refuses a route or never records it
+ * Whether the target refuses a route or never records it: a template, or a page's own path
  *
  * @category programs
  */
-export const isDenied = (input: { readonly route: RouteTemplate; readonly target: Target }): boolean =>
+export const isDenied = (input: { readonly route: RouteTemplate | string; readonly target: Target }): boolean =>
   A.some([...input.target.denyPaths, ...input.target.capture.denyRoutes], (prefix) => under(input.route, prefix))
 
 /**

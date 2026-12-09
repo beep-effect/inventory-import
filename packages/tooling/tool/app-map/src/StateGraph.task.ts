@@ -62,9 +62,9 @@ export const graphFile = Effect.fn("Map.graphFile")(function* (input: {
  *
  * **Details**
  *
- * Refuses a page whose host the target does not list, a route the target denies or never records, a snapshot file
- * inside a repository, and a step from a state the graph does not hold. The graph is created by the first call, which
- * must name the driver and the harness.
+ * Refuses a page whose host the target does not list, a page whose path or route the target denies or never records,
+ * a snapshot file inside a repository, and a step from a state the graph does not hold. The graph is created by the
+ * first call, which must name the driver and the harness.
  *
  * @category programs
  */
@@ -85,6 +85,9 @@ export const recordSnapshot = Effect.fn("Map.recordSnapshot")(function* (input: 
   })
   if (!A.contains(input.target.hosts, page.host))
     return yield* StateGraphError.make({ message: `The page's host ${page.host} is not one of the target's hosts` })
+  // The page's own path first: a denied /people/123 is recorded as /people/:id, which the deny list may not name.
+  if (isDenied({ route: page.pathname, target: input.target }))
+    return yield* StateGraphError.make({ message: `The target denies or never records ${page.pathname}` })
   const file = paths.resolve(input.snapshot)
   const real = yield* fs
     .realPath(file)
@@ -139,6 +142,10 @@ export const recordSnapshot = Effect.fn("Map.recordSnapshot")(function* (input: 
 /**
  * Every route the walk and the saved bundles know, with whether the walk reached it
  *
+ * **Details**
+ *
+ * Refuses a graph another target's walk wrote.
+ *
  * @category programs
  */
 export const readRoutes = Effect.fn("Map.readRoutes")(function* (input: {
@@ -155,6 +162,10 @@ export const readRoutes = Effect.fn("Map.readRoutes")(function* (input: {
       })
     )
   )
+  if (graph.target !== input.target.id)
+    return yield* StateGraphError.make({
+      message: `The state graph is target ${graph.target}'s, not ${input.target.id}'s`
+    })
   const unreadable = (what: string) => () => StateGraphError.make({ message: `Could not read ${what}` })
   const bundles = yield* readBundleFiles({ folder: input.bundles, unreadable })
   return RoutesReport.make({

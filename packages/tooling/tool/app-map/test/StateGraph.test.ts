@@ -238,6 +238,50 @@ layer(Layer.mergeAll(NodeServices.layer, StateGraphStore.layer.pipe(Layer.provid
     )
 
     it.effect(
+      "refuses a denied page by its own path, though its route is a template the deny list does not name",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        StateGraphError | PlatformError.PlatformError | StateReceipt,
+        FileSystem.FileSystem | Path.Path | Scope.Scope | StateGraphStore
+      > {
+        const saved = yield* files
+        const target = Target.make({
+          ...saved.target,
+          capture: { ...saved.target.capture, denyRoutes: ["/people/123"] }
+        })
+        const base = { target, graph: saved.graph, step: O.none(), walk, snapshot: saved.items }
+        const allowed = yield* recordSnapshot({ ...base, url: `http://${host}/people/124` })
+        expect(allowed.state.route).toBe("/people/:id")
+        const refused = yield* Effect.flip(
+          recordSnapshot({ ...base, walk: O.none(), url: `http://${host}/people/123` })
+        )
+        expect(refused.message).toBe("The target denies or never records /people/123")
+      })
+    )
+
+    it.effect(
+      "refuses to list the routes of a graph another target's walk wrote",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        StateGraphError | PlatformError.PlatformError | RoutesReport,
+        FileSystem.FileSystem | Path.Path | Scope.Scope | StateGraphStore
+      > {
+        const saved = yield* files
+        yield* recordSnapshot({
+          target: saved.target,
+          graph: saved.graph,
+          step: O.none(),
+          walk,
+          snapshot: saved.items,
+          url: `http://${host}/items`
+        })
+        const other = Target.make({ ...saved.target, id: "other-fixture" })
+        const refused = yield* Effect.flip(readRoutes({ target: other, graph: saved.graph, bundles: O.none() }))
+        expect(refused.message).toBe("The state graph is target own-app-fixture's, not other-fixture's")
+      })
+    )
+
+    it.effect(
       "refuses a snapshot saved inside a Git repository",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
