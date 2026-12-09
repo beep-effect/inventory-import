@@ -179,16 +179,17 @@ push. With only root files or docs changed it runs root laws only; a change to `
 If `origin/main` is missing, run `git fetch origin refs/heads/main:refs/remotes/origin/main` first. The destination
 ref makes this work in a clone that tracks only `reference`. Both commands use the same runner and failure summary.
 
-On a pull request, each job on CI asks `bun run beep check profile <job> <base>` after its install and skips its own
-work when the answer ends `run=false`: the change is documents only, or reaches nothing the job runs. `laws` asks
-nothing and always runs the root laws (`bun run beep check laws`); on documents only `rest` runs no package task
-(`bun run beep check packages`). Each job still ends green, so the
-two required checks are as before. A push asks nothing: main and a release branch run everything. The always-run
-list (the install's files, a workflow, the classifier's rule files) and the documents table are written once, in
+On a pull request, CI's plan job (`bun run beep ci plan --github <base>`) reads each partition's profile rule, the
+one `bun run beep check profile <job> <base>` answers, and gives no runner to a partition the change does not reach:
+the change is documents only, or reaches nothing the partition runs. The root laws (`bun run beep check laws`) run on
+every change; on documents only no package task runs (`bun run beep check packages`). The two required checks pass a
+partition the plan left out and say so. A merge group and a push read no change: main and a release branch run
+everything. The always-run list (the install's files, a workflow, the classifier's rule files) and the documents
+table are written once, in
 `packages/tooling/tool/cli/src/commands/Check/CheckProfile.schema.ts`, and `check changed`, `check affects` and
 `check profile` all read them; each job's subjects are in that file's `jobs` table. A workspace's `package.json` is
 that workspace's change, and `bun.lock` the change of the workspaces whose resolved packages it changed
-(`LockReach.rules.ts`), which only `check profile` reads: `check changed` takes the lockfile as a change to every
+(`LockReach.rules.ts`), which only `check profile` and `ci plan` read: `check changed` takes the lockfile as a change to every
 package, and `check affects` as a match.
 
 

@@ -181,6 +181,7 @@ Each law of `bun run beep laws`, what it checks and its reach: what another proj
 | `tracked-ignored` | No tracked file is one .gitignore names | offered to the kit |
 | `try` | No try statement is written, in any code file git would commit or its doc comments' examples | offered to beep-effect |
 | `type-imports` | Every type-only import is its own import type statement, never import { type A }; --fix rewrites them and formats | offered to beep-effect |
+| `typed-lint` | The typed lint rules find nothing, in any code file git would commit outside .agents, in one typed run | offered to beep-effect |
 | `unchecked` | No disableChecks outside a schema's decode in source: a value typed as a schema's class is decoded or proved | offered to beep-effect |
 | `unions` | No discriminator compared by hand and no S.Union of structs without S.toTaggedUnion in source (SF-6) | offered to beep-effect |
 | `unrun-examples` | Every ts fence of a doc block runs as a test: one opened ts check only where its ledger lists it, none ts broken | offered to beep-effect |

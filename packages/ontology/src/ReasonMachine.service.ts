@@ -118,7 +118,14 @@ const machine = Effect.gen(function* () {
         return yield* Result.match(spawned, {
           onFailure: (refused) =>
             Effect.succeed(
-              ProcessResult.cases.Stopped.make({ reason: diagnosticPath({ text: String(refused), file: command }) })
+              ProcessResult.cases.Stopped.make({
+                reason: diagnosticPath({
+                  text: LaunchRefused.is(refused)
+                    ? `the system refused to ${refused.syscall} it: ${refused.code}`
+                    : String(refused),
+                  file: command
+                })
+              })
             ),
           onSuccess: (handle) =>
             Effect.all(

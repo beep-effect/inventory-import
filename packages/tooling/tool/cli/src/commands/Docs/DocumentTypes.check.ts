@@ -468,19 +468,20 @@ const aType = (type: DocumentTypeName): string => `${/^[AEIOU]/.test(type) ? "an
 const ticked = (keys: A.NonEmptyReadonlyArray<string>): A.NonEmptyReadonlyArray<string> =>
   A.map(keys, (key) => `\`${key}\``)
 
+/** How each kind of value YAML gives is said, asked in order; a value none of them takes is a mapping. */
+const valueReaders: ReadonlyArray<readonly [(value: unknown) => boolean, (value: unknown) => string]> = [
+  [(value) => P.isNullish(value) || (P.isString(value) && Str.isEmpty(value)), () => "nothing"],
+  [P.isString, (value) => `"${String(value)}"`],
+  [P.isNumber, (value) => `${String(value)} (a number)`],
+  [P.isBoolean, (value) => `${String(value)} (true or false)`],
+  [A.isArray, () => "a list"]
+]
+
 /** A value YAML gave, said for a refusal: nothing for null or empty text, text in quotes, and what anything else is. */
 const valueSaid = (value: unknown): string =>
-  P.isNullish(value) || (P.isString(value) && Str.isEmpty(value))
-    ? "nothing"
-    : P.isString(value)
-      ? `"${value}"`
-      : P.isNumber(value)
-        ? `${value} (a number)`
-        : P.isBoolean(value)
-          ? `${value} (true or false)`
-          : A.isArray(value)
-            ? "a list"
-            : "a mapping"
+  A.findFirst(valueReaders, ([reads]) => reads(value)).pipe(
+    O.match({ onNone: () => "a mapping", onSome: ([, say]) => say(value) })
+  )
 
 /** What a field of a type's schema says of itself: whether it is required, and what it takes. */
 const fieldOf = (field: S.Top): { readonly required: boolean; readonly expected: string } => {

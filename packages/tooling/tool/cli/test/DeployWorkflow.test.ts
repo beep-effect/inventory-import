@@ -33,7 +33,7 @@ import { parse } from "yaml"
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { TESTED_MAIN_STEP } from "../src/commands/Pr/PrMerge.rules.ts"
-import { backfillWaitSource, modelWorkerSource, workflowsFolder } from "./support/rootSources.ts"
+import { backfillWaitSource, modelRuntimeSource, workflowsFolder } from "./support/rootSources.ts"
 import { inTree } from "./support/tree.ts"
 
 const here = Repo.layer().pipe(Layer.provide(Digest.layerWebCrypto), Layer.provide(NodeServices.layer))
@@ -665,7 +665,7 @@ layer(here)("the deploy workflow", (it) => {
       const repo = yield* Repo
       const worker = yield* repo.text(repo.join(repo.root, backfillWaitSource))
       // The value stated is the one the Worker's platform is given.
-      const platform = yield* repo.text(repo.join(repo.root, modelWorkerSource))
+      const platform = yield* repo.text(repo.join(repo.root, modelRuntimeSource))
       expect(Str.includes("backfillTimeout: backfillWait")(platform)).toBe(true)
       // Whoever reads a deploy that ran out of the wait is told, beside the limits, where the wait is stated and that
       // the job is run again (INVENTORY host-08).
@@ -703,13 +703,13 @@ layer(here)("the deploy workflow", (it) => {
   )
 
   it.effect(
-    "a pull request's run names the main it tested in a step of rest, in the words the merge gate reads",
+    "a pull request's run names the main it tested in a step of the plan job, in the words the merge gate reads",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError, Repo> {
       const source = yield* text("ci.yml")
       const ci = yield* S.decodeUnknownEffect(
         S.Struct({
           jobs: S.Struct({
-            rest: S.Struct({
+            plan: S.Struct({
               steps: S.Array(
                 S.Struct({
                   name: S.optionalKey(S.String),
@@ -721,7 +721,7 @@ layer(here)("the deploy workflow", (it) => {
           })
         })
       )(parse(source))
-      const steps = ci.jobs.rest.steps
+      const steps = ci.jobs.plan.steps
       const asked = A.findFirstIndex(steps, (step) => step.id === "tested")
       expect(O.map(asked, (index) => steps[index]?.run)).toEqual(O.some("bun run beep ci tested-main"))
       expect(O.flatMap(asked, (index) => O.fromUndefinedOr(steps[index + 1]?.name))).toEqual(
