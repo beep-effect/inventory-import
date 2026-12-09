@@ -407,6 +407,20 @@ describe("request policy", () => {
       "A GraphQL request carries no query"
     )
   })
+  it("passes a read on its shape when the saved schema lacks its fields, and checks a write in full", () => {
+    const read = run({ changes: document("{ items notInTheSchema }") })
+    expect(Decision.guards.Pass(read) && read.unchecked).toEqual([
+      'Cannot query field "notInTheSchema" on type "Query".'
+    ])
+    const plain = run({ changes: document("{items}") })
+    expect(Decision.guards.Pass(plain) && plain.unchecked).toBe(undefined)
+    expect(reasonOf(run({ changes: document("mutation { notInTheSchema }") }))).toBe(
+      "A GraphQL query does not validate against the saved schema"
+    )
+    expect(reasonOf(run({ changes: document("{ __schema { types { name } } }") }))).toBe(
+      "A GraphQL query asks for introspection or an unsupported directive"
+    )
+  })
   it("accepts socket subscriptions and refuses socket writes", () => {
     const socket = (query: string) =>
       run({

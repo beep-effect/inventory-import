@@ -5,6 +5,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as HashSet from "effect/HashSet"
 import * as MutableRef from "effect/MutableRef"
@@ -101,6 +102,8 @@ interface Owner {
   readonly journal?: RecordJournalShape | undefined
   readonly schema?: GraphQLSchema | undefined
   readonly onRefusal: Refusal
+  // Say a line in the terminal, such as a read that passed on its shape alone.
+  readonly say?: ((line: string) => void) | undefined
   readonly stop: (reason: string) => void
   // True once the session's stop has fired, from any refusal of either launch: nothing is released after it.
   readonly isStopped?: (() => boolean) | undefined
@@ -118,6 +121,8 @@ const graphQlEndpoint = ({ target, url }: { readonly target: Target; readonly ur
   url?.host === target.apiHost && A.contains(target.graphqlPaths, url.pathname)
 
 const methods = ["GET", "HEAD", "OPTIONS", "POST", "PUT", "PATCH", "DELETE"]
+// After sign-in, only a read follows a redirect, and only to one of the target's hosts or its sign-in host.
+const redirectedReads = ["GET", "HEAD"]
 
 const unsupportedRouting = ({
   request,
@@ -133,8 +138,8 @@ const unsupportedRouting = ({
   url.href !== request.url ||
   Str.isNonEmpty(url.hash) ||
   !A.contains(methods, method) ||
-  // A hop the transport answered with a redirect, which it does only while the person signs in.
-  (request.redirected && !signingIn)
+  // A hop the transport answered with a redirect, which it does while the person signs in, and for a read after.
+  (request.redirected && !signingIn && !A.contains(redirectedReads, method))
 
 const allowedHeader = ({ target, key }: { readonly target: Target; readonly key: string }) =>
   HashSet.has(requestHeaders, key) || clientHint.test(key) || A.contains(target.capture.requestHeaders ?? [], key)
@@ -343,6 +348,36 @@ const signInRedirect = ({
   return to !== null && plainTransport(to) && signInDestination({ target, to })
 }
 
+// After sign-in, a read is redirected only to one of the target's hosts or its sign-in host; the browser's next request
+// is judged by the guard like any other.
+const readRedirect = ({
+  target,
+  from,
+  response
+}: {
+  readonly target: Target
+  readonly from: string
+  readonly response: APIResponse
+}): boolean => {
+  const location = response.headers()["location"]
+  const to = location === undefined ? null : URL.parse(location, from)
+  return (
+    to !== null &&
+    plainTransport(to) &&
+    (A.contains(target.hosts, to.host) || A.contains(target.capture.session?.signInHosts ?? [], to.host))
+  )
+}
+
+const followsRedirect = (input: {
+  readonly target: Target
+  readonly req: GuardRequest
+  readonly response: APIResponse
+  readonly signingIn: boolean
+}): boolean => {
+  const at = { target: input.target, from: input.req.url, response: input.response }
+  return input.signingIn ? signInRedirect(at) : A.contains(redirectedReads, input.req.method) && readRedirect(at)
+}
+
 // A call the guard passed as a stream of JSON lines may be answered by one; any other stream is refused.
 const ndjsonReply = ({ req, headers }: { readonly req: GuardRequest; readonly headers: Record<string, string> }) =>
   ndjsonMedia.test(R.get(req.headers, "content-type").pipe(O.getOrElse(() => ""))) &&
@@ -513,7 +548,11 @@ export const installCaptureHttp = Effect.fn("Map.installCaptureHttp")(function* 
               json: { errors: [{ message: "Request refused", extensions: { code: "FORBIDDEN" } }] }
             })
           })
-        : request.fail("BlockedByClient").pipe(Effect.mapError(() => "Could not refuse HTTP request"))
+        : // A page that let go of the request first (a navigation, an aborted fetch) has nothing left to refuse, and
+          // nothing of it was sent.
+          request
+            .fail("BlockedByClient")
+            .pipe(Effect.ignore({ log: "Debug", message: "The page let go of a request before it was refused" }))
     }
     const decide = ({
       req,
@@ -651,12 +690,18 @@ export const installCaptureHttp = Effect.fn("Map.installCaptureHttp")(function* 
         })
       if (!Decision.guards.Pass(decision)) return yield* withheld(decision.reason)
       if (halted()) return yield* withheld("Capture session stopped")
+      if (decision.unchecked !== undefined) {
+        const at = URL.parse(req.url)
+        owner.say?.(
+          `Passed a read on its shape alone at ${at === null ? req.url : at.origin + at.pathname}: ${A.join(decision.unchecked, "; ")}`
+        )
+      }
       return yield* fetchReply({
         context,
         req,
         released: owner.released,
         use: (response) =>
-          (redirect(response.status()) && !(signingIn && signInRedirect({ target, from: req.url, response }))) ||
+          (redirect(response.status()) && !followsRedirect({ target, req, response, signingIn })) ||
           (streaming(response.headers()) && !ndjsonReply({ req, headers: response.headers() }))
             ? withheld("Unsupported HTTP response routing or stream")
             : replyBytes(response).pipe(
@@ -688,8 +733,21 @@ export const installCaptureHttp = Effect.fn("Map.installCaptureHttp")(function* 
       }),
     handle: (request) =>
       handle(request).pipe(
-        Effect.catchCause(() =>
-          Effect.sync(() => stop("HTTP handler could not settle the intercepted request")).pipe(
+        Effect.catchCause((cause) =>
+          Effect.sync(() => {
+            // A browser already halted (the sign-in browser once its landing check passed) cancels what it carried.
+            if (halted()) return
+            // Which request, and the first failure's words: its query, headers and body are never said.
+            const at = URL.parse(request.url)
+            const why = A.head(Cause.prettyErrors(cause)).pipe(
+              O.map((error) => error.message),
+              O.getOrElse(() => "no reason given")
+            )
+            owner.say?.(
+              `Could not settle ${request.method} ${at === null ? "an unreadable address" : at.origin + at.pathname}: ${why}`
+            )
+            stop("HTTP handler could not settle the intercepted request")
+          }).pipe(
             Effect.andThen(
               request
                 .fail("Failed")

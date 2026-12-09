@@ -8,6 +8,7 @@ import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as FileSystem from "effect/FileSystem"
+import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
@@ -47,6 +48,8 @@ interface CapturePolicy {
   readonly journal?: RecordJournalShape
   readonly schema?: G.GraphQLSchema
   readonly onRefusal: Refusal
+  /** Say a line in the terminal, such as a read that passed on its shape alone. */
+  readonly say: (line: string) => void
   readonly stop: (reason: string) => void
   readonly isStopped: () => boolean
   readonly mayWrite: () => boolean
@@ -255,6 +258,7 @@ export const captureSession = Effect.fn("Map.captureSession")(function* <E, R>(i
   const signInScope = yield* Scope.make()
   const signInReleases = yield* Effect.abortSignal.pipe(Scope.provide(signInScope))
   let observer: Observer | undefined
+  const said = MutableHashSet.empty<string>()
   let run: string | undefined
   return yield* withVerifiedSession({
     target,
@@ -292,6 +296,13 @@ export const captureSession = Effect.fn("Map.captureSession")(function* <E, R>(i
           if (signInBrowser && signedIn) return
           control.stop(reason)
           offline()
+        },
+        say: (text) => {
+          // Each line once, named by its browser: a page asks the same read again and again.
+          const line = (signInBrowser ? "Sign-in browser: " : "Recording browser: ") + text
+          if (MutableHashSet.has(said, line)) return
+          MutableHashSet.add(said, line)
+          runFork(Console.error(line))
         },
         onRefusal: (refused) => {
           if (signInBrowser && signedIn) return control.onRefusal({ ...refused, key: signInClosed })

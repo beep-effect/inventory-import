@@ -184,11 +184,17 @@ const judgeDocument = ({
   readonly vars: S.JsonObject
 }): Decision => {
   const doc = G.parse(query, { maxLexicalTokens: 4096 })
-  if (A.isReadonlyArrayNonEmpty(G.validate(ctx.schema, doc))) return invalid(refused.schema)
   if (!safeDocument(doc)) return invalid(refused.unsafe)
   // getOperationAST requires exactly one operation when called without an operation name.
   const op = namedOperation({ doc, name })
   if (op == null) return invalid(refused.operation)
+  const errors = G.validate(ctx.schema, doc)
+  // A read may ask for fields a saved public schema lacks, which the app's own session serves: it passes on its shape
+  // and says what was not checked. A write, and a subscription, are checked against the schema in full.
+  if (A.isReadonlyArrayNonEmpty(errors))
+    return op.operation === "query"
+      ? Decision.cases.Pass.make({ unchecked: A.map(A.take(errors, 3), (error) => error.message) })
+      : invalid(refused.schema)
   const { variableValues } = G.getVariableValues(ctx.schema, op.variableDefinitions ?? [], vars)
   if (variableValues === undefined) return invalid(refused.variables)
   return decideOperation({ ctx, op, variables: variableValues })
