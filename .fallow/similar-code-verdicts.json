@@ -10064,6 +10064,15 @@
       "rationale": "authColumns oauthClientResourceFields and oauthResourceFields each write the columns of a different Better Auth table over the database's own column kinds; the shared kinds are already written once, and each table's fields differ."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:ac38cfb87689e7240f5cc49f9e914a4e7473ecd88683b654f4c94e447e1a8094",
+      "review_key": "similar-code:review:v1:ff658017242a68ef35cef1f52a2ae1ed025ea0be4759f5f49a446087b1f37b47",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "propsTypesFix againstType asks whether only blanks lie between a comment and the props type it would move with; docAbove asks whether a doc block (not the file's header) sits directly above the place. Different comments and different targets."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:ac4eb620c811b7a42f46355a039f3aee5b0756b741c1f935a375b31099276b82",
       "review_key": "similar-code:review:v1:1635f0c32eefe82cf561befaaed2240c9822699c2387474dacdca3a7c9b95d1d",
       "candidate_worthy": true,
@@ -10242,6 +10251,15 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "docLayout reports layout diagnostics of each module, while docLinks reports unresolved links and link diagnostics; different codes for two laws."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:ae8cb580e14eca704b39d9631c1c82723ec804d178bfc7e8b80f965d1f5570a3",
+      "review_key": "similar-code:review:v1:ad84b602c68c6ae3ccfe6507c26c73798209156bfb22af933e4327496dc72be5",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "propsTypesFix touching asks whether at most one line break lies between a comment's end and a place; startsLine asks whether a comment starts its own line. Opposite sides of the comment, different tests."
     },
     {
       "candidate_id": "similar-code:candidate:v1:ae95f380a8b6fc5d04c193326f3bf5994d16b3f6e56bba1328269dd5b39e8126",
@@ -12294,6 +12312,15 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "quoted in ontology Graph.schema escapes a Turtle string literal (backslash, quote, newline, CR, tab) without adding quotes; argument in Schedule.command quotes a systemd ExecStart argument, also doubling % and $ for unit-file specifiers."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:d32ef2eebadb474b0e6a77a21218044c453269d1b643701f2bc72baa36ff3e06",
+      "review_key": "similar-code:review:v1:9e1934eac8d36a6685c1f52dff81328a04d6540916fbcdc973b03a05888f8628",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "propsTypesFix commentsKept decides whether a place's comments stay put and calls docAbove as one of its three tests; docAbove is that one test. A caller and its helper."
     },
     {
       "candidate_id": "similar-code:candidate:v1:d37b37c3effcafa6ae76d347c9865eb35af97fb9ffa14d2298d60fe2237efb38",
