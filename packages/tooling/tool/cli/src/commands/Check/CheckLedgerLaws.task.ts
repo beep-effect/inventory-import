@@ -8,7 +8,7 @@
  *
  * One after another, not side by side: a law reads and walks the tree on the one thread a process has, so running two
  * at once would only hold both laws' syntax trees in memory together. What they share is the reading
- * (`readOnce`): git's list of the files, each file's text, and the start of the CLI, once instead of 46
+ * (`readOnce`): git's list of the files, each file's text, and the start of the CLI, once instead of 25
  * times.
  *
  * @packageDocumentation

@@ -204,16 +204,25 @@ export const exactExports = Effect.fn("Exports.exactExports")(function* (): Effe
   const repo = yield* Repo
   const root = repo.cwd
   const manifest = yield* repo.json(Manifest)(repo.join(root, "package.json"))
+  /** What a wildcard entry says: one into no vendored folder is refused. */
+  const wildcardFindings = ({
+    key,
+    target
+  }: {
+    readonly key: string
+    readonly target: unknown
+  }): ReadonlyArray<ExportsFinding> => {
+    // A wildcard key with a null target opens nothing: it denies a folder, as `"./internal/*": null` does.
+    if (Str.includes("*")(key) && P.isNull(target)) return A.empty<ExportsFinding>()
+    return !P.isString(target) || intoVendored(target)
+      ? A.of<ExportsFinding>(ExportsFinding.cases.Wildcard.make({ key }))
+      : A.empty<ExportsFinding>()
+  }
   const entries = R.toEntries(manifest.exports)
   const wrong = yield* Effect.forEach(
     entries,
     Effect.fnUntraced(function* ([key, target]): Effect.fn.Return<ReadonlyArray<ExportsFinding>, RepoError> {
-      // A wildcard key with a null target opens nothing: it denies a folder, as `"./internal/*": null` does.
-      if (Str.includes("*")(key) && P.isNull(target)) return A.empty<ExportsFinding>()
-      if (Str.includes("*")(key) || Str.includes("*")(String(target)))
-        return !P.isString(target) || intoVendored(target)
-          ? A.of<ExportsFinding>(ExportsFinding.cases.Wildcard.make({ key }))
-          : A.empty<ExportsFinding>()
+      if (Str.includes("*")(key) || Str.includes("*")(String(target))) return wildcardFindings({ key, target })
       if (!P.isString(target) || !(yield* repo.exists(repo.join(root, target))))
         return A.of<ExportsFinding>(ExportsFinding.cases.NamesNoFile.make({ key }))
       return A.empty<ExportsFinding>()
