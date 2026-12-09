@@ -157,6 +157,36 @@ export class YamlFormattingOptions extends S.Opaque<YamlFormattingOptions, { rea
   )
 ) {}
 
+/** The format-only options, resolved: a field the caller leaves out takes its starting value. */
+class FormatSettings extends S.Opaque<FormatSettings, { readonly brand: unique symbol }>()(
+  S.Struct({
+    preserveComments: S.Boolean.pipe(
+      S.withConstructorDefault(Effect.succeed(true)),
+      S.annotateKey({ description: "Whether formatting retains comments; starts `true`." })
+    ),
+    requoteScalars: S.Boolean.pipe(
+      S.withConstructorDefault(Effect.succeed(false)),
+      S.annotateKey({ description: "Whether formatting requotes already-quoted scalars; starts `false`." })
+    )
+  }).pipe(
+    $I.annotate("FormatSettings", {
+      description: "The resolved format-only options: preserveComments and requoteScalars with their starting values."
+    })
+  )
+) {
+  /** The settings a caller's formatting options give, each field left out taking its starting value. */
+  static fromOptions(options: YamlFormattingOptions | undefined): FormatSettings {
+    return FormatSettings.make(
+      P.isUndefined(options)
+        ? {}
+        : O.getSomesStruct({
+            preserveComments: O.fromUndefinedOr(options.preserveComments),
+            requoteScalars: O.fromUndefinedOr(options.requoteScalars)
+          })
+    )
+  }
+}
+
 const NonFiniteIndexKind = LiteralKit(["NaN", "PositiveInfinity", "NegativeInfinity"]).pipe(
   $I.annotate("NonFiniteIndexKind", {
     description: "Distinguishes non-finite numeric indices without admitting non-finite schema numbers."
@@ -309,22 +339,13 @@ class ModifyFailure extends S.TaggedError<ModifyFailure, { readonly brand: uniqu
 ) {}
 
 const resolveRange: {
-  (
-    positional: YamlRangeLike | undefined,
-    fromOptions: YamlRange | undefined
-  ): { readonly offset: number; readonly length: number } | undefined
-  (
-    fromOptions: YamlRange | undefined
-  ): (positional: YamlRangeLike | undefined) => { readonly offset: number; readonly length: number } | undefined
-} = dual(
-  2,
-  (
-    positional: YamlRangeLike | undefined,
-    fromOptions: YamlRange | undefined
-  ): { readonly offset: number; readonly length: number } | undefined => {
-    const range = positional ?? fromOptions
-    return P.isUndefined(range) ? undefined : { offset: range.offset, length: range.length }
-  }
+  (positional: YamlRangeLike | undefined, fromOptions: YamlRange | undefined): O.Option<YamlRangeLike>
+  (fromOptions: YamlRange | undefined): (positional: YamlRangeLike | undefined) => O.Option<YamlRangeLike>
+} = dual(2, (positional: YamlRangeLike | undefined, fromOptions: YamlRange | undefined): O.Option<YamlRangeLike> =>
+  pipe(
+    O.fromUndefinedOr(positional),
+    O.orElse(() => O.fromUndefinedOr(fromOptions))
+  )
 )
 
 function omitUndefinedForOptionalKeys<T extends Record<string, unknown>>(freshLiteral: T): Partial<T> {
@@ -396,8 +417,8 @@ const requoteDocument: {
   (doc: RawYamlDocument, text: string, options: YamlFormattingOptions | undefined): RawYamlDocument
   (text: string, options: YamlFormattingOptions | undefined): (doc: RawYamlDocument) => RawYamlDocument
 } = dual(3, (doc: RawYamlDocument, text: string, options: YamlFormattingOptions | undefined): RawYamlDocument => {
-  if (options?.requoteScalars !== true || P.isNull(doc.contents)) return doc
-  return { ...doc, contents: requoteNode(doc.contents, text, options.quoteStyle ?? "single") }
+  if (!FormatSettings.fromOptions(options).requoteScalars || P.isNull(doc.contents)) return doc
+  return { ...doc, contents: requoteNode(doc.contents, text, StringifyOptionsInput.fromOptions(options).quoteStyle) }
 })
 
 const toOutputDocument: {
@@ -437,7 +458,10 @@ const formatDocument: {
   if (documentEvenForEmptyInput.directives.length > 0) return undefined
 
   return stringifyDocument(
-    toOutputDocument(requoteDocument(documentEvenForEmptyInput, text, options), options?.preserveComments ?? true),
+    toOutputDocument(
+      requoteDocument(documentEvenForEmptyInput, text, options),
+      FormatSettings.fromOptions(options).preserveComments
+    ),
     StringifyOptionsInput.fromOptions(options)
   )
 })
@@ -466,7 +490,7 @@ const formatStream: {
     if (A.some(documents, (d) => A.some(d.errors, (e) => isFatalCode(e.code)))) return undefined
     if (A.some(documents, (d) => d.directives.length > 0)) return undefined
 
-    const preserveComments = options?.preserveComments ?? true
+    const { preserveComments } = FormatSettings.fromOptions(options)
     const base = StringifyOptionsInput.fromOptions(options)
     const selfFramedDocuments: Array<string> = []
     for (const [i, doc] of documents.entries()) {
@@ -894,11 +918,22 @@ const regionalRenderPreservesValue: {
 } = dual(3, (rendered: string, value: string | number | boolean, inFlow: boolean): boolean => {
   const probeText = inFlow ? `k: [${rendered}]\n` : `k: ${rendered}\n`
   const { document: probeDoc } = composeFirstDocumentCounted(probeText, ParseOptionsInput.make({}))
-  const contents = O.getOrThrow(S.decodeUnknownOption(YamlMap)(probeDoc.contents))
-  const pair = A.getUnsafe(contents.items, 0)
-  const valueNode = inFlow ? A.getUnsafe(O.getOrThrow(S.decodeUnknownOption(YamlSeq)(pair.value)).items, 0) : pair.value
-  const node = O.getOrThrow(S.decodeUnknownOption(YamlScalar)(valueNode))
-  return Eq.equals(node.value, value) && (node.value !== 0 || value !== 0 || 1 / node.value === 1 / value)
+  return pipe(
+    S.decodeUnknownOption(YamlMap)(probeDoc.contents),
+    O.flatMap((contents) => A.head(contents.items)),
+    O.flatMap((pair) =>
+      inFlow
+        ? pipe(
+            S.decodeUnknownOption(YamlSeq)(pair.value),
+            O.flatMap((seq) => A.head(seq.items))
+          )
+        : O.some(pair.value)
+    ),
+    O.flatMap((valueNode) => S.decodeUnknownOption(YamlScalar)(valueNode)),
+    O.exists(
+      (node) => Eq.equals(node.value, value) && (node.value !== 0 || value !== 0 || 1 / node.value === 1 / value)
+    )
+  )
 })
 
 const isRegionalValue = (value: unknown): value is string | number | boolean =>
@@ -966,13 +1001,12 @@ const BARE_DIRECTIVE_PROLOGUE = new RegExp(`${PROLOGUE_HEAD}[ \\t]*\\r?\\n`, "u"
 
 const SPLIT_DIRECTIVE_PROLOGUE = new RegExp(`${PROLOGUE_HEAD}(?=[ \\t]*$|[ \\t]+#[^\\n]*(?:\\r?\\n|$))`, "u")
 
-const directivePrologue = (text: string): string | undefined => {
+const directivePrologue = (text: string): O.Option<string> => {
   const source = Str.replace(/^\uFEFF/u, "")(text)
   return pipe(
     O.fromNullishOr(BARE_DIRECTIVE_PROLOGUE.exec(source)),
     O.map((match) => match[0]),
-    O.orElse(() => O.map(O.fromNullishOr(SPLIT_DIRECTIVE_PROLOGUE.exec(source)), (match) => `${match[0]}\n`)),
-    O.getOrUndefined
+    O.orElse(() => O.map(O.fromNullishOr(SPLIT_DIRECTIVE_PROLOGUE.exec(source)), (match) => `${match[0]}\n`))
   )
 }
 
@@ -1085,8 +1119,8 @@ const rewriteWholeDocument = Effect.fnUntraced(function* ({
   options,
   yaml11
 }: WholeDocumentEdit) {
-  const prologue = A.isReadonlyArrayEmpty(doc.directives) ? "" : directivePrologue(text)
-  if (P.isUndefined(prologue)) {
+  const foundPrologue = A.isReadonlyArrayEmpty(doc.directives) ? O.some("") : directivePrologue(text)
+  if (O.isNone(foundPrologue)) {
     return yield* modifyRefusal(
       text,
       index,
@@ -1095,6 +1129,7 @@ const rewriteWholeDocument = Effect.fnUntraced(function* ({
       "Cannot modify a document whose directive-ending --- line carries content: modify keeps the %YAML/%TAG prologue verbatim only up to a bare --- marker, and dropping a %TAG orphans the shorthand tags that depend on it"
     )
   }
+  const prologue = foundPrologue.value
 
   const newContents = yield* modifyDocument(doc, path, value).pipe(
     Result.mapError((failure) =>
@@ -1112,10 +1147,11 @@ const rewriteWholeDocument = Effect.fnUntraced(function* ({
     Effect.fromResult
   )
 
+  const stringifyOptions = StringifyOptionsInput.fromOptions(options)
   const contents =
-    yaml11 && P.isNotNull(newContents) ? quoteFreshYaml11(newContents, options?.quoteStyle ?? "single") : newContents
-  const outputDoc = prologue === "" ? { ...doc, contents } : bodyAfterPrologue(doc, contents)
-  const body = yield* stringifyDocumentResult(outputDoc, StringifyOptionsInput.fromOptions(options)).pipe(
+    yaml11 && P.isNotNull(newContents) ? quoteFreshYaml11(newContents, stringifyOptions.quoteStyle) : newContents
+  const outputDoc = Str.isEmpty(prologue) ? { ...doc, contents } : bodyAfterPrologue(doc, contents)
+  const body = yield* stringifyDocumentResult(outputDoc, stringifyOptions).pipe(
     Result.mapError((error) =>
       YamlModificationError.make({
         path: echoErrorPath(path),
@@ -1259,16 +1295,18 @@ export class YamlFormat {
       const formatted = formatDocument(text, options)
       if (P.isUndefined(formatted)) return []
 
-      let edits = computeEdits(text, withSourceBom(text, formatted))
+      const edits = computeEdits(text, withSourceBom(text, formatted))
+      const editsInRange = O.match(resolveRange(range, options?.range), {
+        onNone: () => edits,
+        onSome: (effectiveRange) =>
+          A.filter(
+            edits,
+            (e) =>
+              e.offset >= effectiveRange.offset && e.offset + e.length <= effectiveRange.offset + effectiveRange.length
+          )
+      })
 
-      const effectiveRange = resolveRange(range, options?.range)
-      if (P.isNotUndefined(effectiveRange)) {
-        const rangeStart = effectiveRange.offset
-        const rangeEnd = effectiveRange.offset + effectiveRange.length
-        edits = A.filter(edits, (e) => e.offset >= rangeStart && e.offset + e.length <= rangeEnd)
-      }
-
-      return A.map(edits, (e) => YamlEdit.make(e))
+      return A.map(editsInRange, (e) => YamlEdit.make(e))
     }
   )
 
