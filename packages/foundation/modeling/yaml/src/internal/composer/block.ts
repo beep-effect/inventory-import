@@ -84,11 +84,12 @@ const isYamlScalar = S.is(YamlScalar)
  * **Example** (Reject a second scalar anchor)
  *
  * ```ts
+ * import { ParseOptionsInput } from "../options.ts"
  * import { validatePendingProperty } from "./block.ts"
  * import { createState } from "./state.ts"
  * import { composeFlowMap, composeFlowSeq } from "./flow.ts"
  *
- * const state = createState("&a &b value", { composeFlowMap, composeFlowSeq })
+ * const state = createState("&a &b value", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
  * validatePendingProperty({ type: "anchor", source: "&b", offset: 3, length: 2 }, { anchor: "a" }, state)
  * console.log(state.errors[0]?.code) // UnexpectedToken
  * ```
@@ -127,12 +128,13 @@ export function validatePendingProperty(
  * **Example** (Compose an empty anchored mapping)
  *
  * ```ts
+ * import { ParseOptionsInput } from "../options.ts"
  * import { composeBlockMap } from "./block.ts"
  * import { createState, NodeMeta } from "./state.ts"
  * import { composeFlowMap, composeFlowSeq } from "./flow.ts"
  * import type { CstNode } from "../cst.ts"
  *
- * const state = createState("", { composeFlowMap, composeFlowSeq })
+ * const state = createState("", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
  * const source: CstNode = { type: "block-map", source: "", offset: 0, length: 0 }
  * const map = composeBlockMap(source, state, undefined, NodeMeta.make({ anchor: "config" }))
  * console.log(`${map.style}:${map.items.length}:${map.anchor}`) // block:0:config
@@ -1252,12 +1254,13 @@ const BLOCK_MAP_HANDLERS: Partial<Record<CstNodeType, BlockMapHandler>> = {
  * **Example** (Flatten a plain scalar token)
  *
  * ```ts
+ * import { ParseOptionsInput } from "../options.ts"
  * import { flattenBlockMapChildren } from "./block.ts"
  * import { createState } from "./state.ts"
  * import { composeFlowMap, composeFlowSeq } from "./flow.ts"
  * import type { CstNode } from "../cst.ts"
  *
- * const state = createState("name", { composeFlowMap, composeFlowSeq })
+ * const state = createState("name", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
  * const children: CstNode[] = [{ type: "flow-scalar", source: "name", offset: 0, length: 4 }]
  * const items = flattenBlockMapChildren(children, state)
  * console.log(items.map((item) => item.kind).join(",")) // node
@@ -1911,12 +1914,13 @@ export const keyIdentity: {
  * **Example** (Report a repeated string key)
  *
  * ```ts
+ * import { ParseOptionsInput } from "../options.ts"
  * import { checkDuplicateKeys } from "./block.ts"
  * import { createState } from "./state.ts"
  * import { composeFlowMap, composeFlowSeq } from "./flow.ts"
  * import { YamlPair, YamlScalar } from "@beep/yaml/YamlNode"
  *
- * const state = createState("name", { composeFlowMap, composeFlowSeq })
+ * const state = createState("name", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
  * const key = YamlScalar.make({ value: "name", style: "plain", offset: 0, length: 4 })
  * const pair = YamlPair.make({ key, value: null })
  * checkDuplicateKeys([pair, pair], state)
@@ -2040,12 +2044,13 @@ const wasIntroducedByExplicitKeyIndicator: {
  * **Example** (Reject a multiline quoted key)
  *
  * ```ts
+ * import { ParseOptionsInput } from "../options.ts"
  * import { checkMultilineImplicitKeys } from "./block.ts"
  * import { createState } from "./state.ts"
  * import { composeFlowMap, composeFlowSeq } from "./flow.ts"
  * import { YamlPair, YamlScalar } from "@beep/yaml/YamlNode"
  *
- * const state = createState("'a\nb'", { composeFlowMap, composeFlowSeq })
+ * const state = createState("'a\nb'", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
  * const key = YamlScalar.make({ value: "a b", style: "single-quoted", offset: 0, length: 5 })
  * checkMultilineImplicitKeys([YamlPair.make({ key, value: null })], state)
  * console.log(state.errors[0]?.message) // Implicit mapping key must not span multiple lines
@@ -2121,12 +2126,13 @@ const checkImplicitKeySeparatorLine: {
  * **Example** (Detect text after a quoted value)
  *
  * ```ts
+ * import { ParseOptionsInput } from "../options.ts"
  * import { checkTrailingContentOnSameLine } from "./block.ts"
  * import { createState } from "./state.ts"
  * import { composeFlowMap, composeFlowSeq } from "./flow.ts"
  * import type { CstNode } from "../cst.ts"
  *
- * const state = createState("'a' b", { composeFlowMap, composeFlowSeq })
+ * const state = createState("'a' b", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
  * const value: CstNode = { type: "flow-scalar", source: "'a'", offset: 0, length: 3 }
  * const next: CstNode = { type: "flow-scalar", source: "b", offset: 4, length: 1 }
  * checkTrailingContentOnSameLine([next], 0, value, state)
@@ -2347,12 +2353,13 @@ const validatePropertyContinuationColumn: {
  * **Example** (Compose an empty tagged sequence)
  *
  * ```ts
+ * import { ParseOptionsInput } from "../options.ts"
  * import { composeBlockSeq } from "./block.ts"
  * import { createState } from "./state.ts"
  * import { composeFlowMap, composeFlowSeq } from "./flow.ts"
  * import type { CstNode } from "../cst.ts"
  *
- * const state = createState("", { composeFlowMap, composeFlowSeq })
+ * const state = createState("", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
  * const source: CstNode = { type: "block-seq", source: "", offset: 0, length: 0 }
  * const seq = composeBlockSeq(source, state, { tag: "!!seq" })
  * console.log(`${seq.style}:${seq.items.length}:${seq.tag}`) // block:0:!!seq
@@ -2758,13 +2765,14 @@ const composeBlockSeqInner: {
  * **Example** (Compose an external key without a wrapper)
  *
  * ```ts
+ * import { ParseOptionsInput } from "../options.ts"
  * import { composeFlatBlockMap } from "./block.ts"
  * import { createState } from "./state.ts"
  * import { composeFlowMap, composeFlowSeq } from "./flow.ts"
  * import type { CstNode } from "../cst.ts"
  * import { YamlScalar } from "@beep/yaml/YamlNode"
  *
- * const state = createState("name:", { composeFlowMap, composeFlowSeq })
+ * const state = createState("name:", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
  * const parent: CstNode = { type: "document", source: "name:", offset: 0, length: 5 }
  * const children: CstNode[] = [{ type: "whitespace", source: ":", offset: 4, length: 1 }]
  * const key = YamlScalar.make({ value: "name", style: "plain", offset: 0, length: 4 })

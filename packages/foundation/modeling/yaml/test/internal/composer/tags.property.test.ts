@@ -12,6 +12,7 @@ import * as Str from "effect/String"
 import { composeFlowMap, composeFlowSeq } from "../../../src/internal/composer/flow.ts"
 import { createState } from "../../../src/internal/composer/state.ts"
 import { parseDirective, resolveTagHandle } from "../../../src/internal/composer/tags.ts"
+import { ParseOptionsInput } from "../../../src/internal/options.ts"
 import { RawDirective } from "../../../src/internal/rawDocument.ts"
 import { trimmed } from "../../../src/internal/text.ts"
 import { fcRuns } from "../../support/fcRuns.ts"
@@ -61,7 +62,7 @@ describe("tag parser properties", () => {
     [Arbitrary.schema(S.String).pipe(Arbitrary.filter((value) => value.isWellFormed()))],
     ([suffix]) =>
       Effect.sync(() => {
-        const state = createState("", { composeFlowMap, composeFlowSeq })
+        const state = createState("", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
         MutableHashMap.set(state.tagMap, "!app!", "urn:app:")
         const resolved = resolveTagHandle(`!app!${encodeURIComponent(suffix)}`, state)
         assert.strictEqual(resolved, `urn:app:${suffix}`)

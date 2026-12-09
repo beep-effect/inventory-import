@@ -12,7 +12,7 @@ import type { YamlNode } from "@beep/yaml/YamlNode"
 import { YamlMap, YamlPair, YamlScalar, YamlSeq } from "@beep/yaml/YamlNode"
 
 import { composeFirstDocument } from "../../src/internal/composer/document.ts"
-import { StringifyOptionsInput } from "../../src/internal/options.ts"
+import { ParseOptionsInput, StringifyOptionsInput } from "../../src/internal/options.ts"
 import { RawDirective, RawYamlDocument } from "../../src/internal/rawDocument.ts"
 import { renderDoubleQuoted, stringifyDocument, stringifyValue } from "../../src/internal/stringifier.ts"
 
@@ -66,11 +66,14 @@ const assertEmptyCollectionMetadata: {
 })
 
 const assertCommentLayoutRoundtrip = (input: string) => {
-  const doc = composeFirstDocument(input)
+  const doc = composeFirstDocument(input, ParseOptionsInput.make({}))
   assert.deepStrictEqual(doc.errors, [])
   const text = stringifyDocument(doc, StringifyOptionsInput.make({}))
   assert.deepStrictEqual(parse(text), parse(input))
-  assert.strictEqual(stringifyDocument(composeFirstDocument(text), StringifyOptionsInput.make({})), text)
+  assert.strictEqual(
+    stringifyDocument(composeFirstDocument(text, ParseOptionsInput.make({})), StringifyOptionsInput.make({})),
+    text
+  )
 }
 
 const commentedCollections: {
@@ -417,10 +420,13 @@ it.effect("keeps one-pair block map values nested beneath explicit newline keys"
       const input = stringifyValue(value, StringifyOptionsInput.make({}))
       for (const forceDefaultStyles of [false, true]) {
         const options = StringifyOptionsInput.make({ forceDefaultStyles })
-        const rendered = stringifyDocument(composeFirstDocument(input), options)
+        const rendered = stringifyDocument(composeFirstDocument(input, ParseOptionsInput.make({})), options)
         assert.deepStrictEqual(parse(rendered), value)
-        assert.deepStrictEqual(composeFirstDocument(rendered).contents?.toValue(), value)
-        assert.strictEqual(stringifyDocument(composeFirstDocument(rendered), options), rendered)
+        assert.deepStrictEqual(composeFirstDocument(rendered, ParseOptionsInput.make({})).contents?.toValue(), value)
+        assert.strictEqual(
+          stringifyDocument(composeFirstDocument(rendered, ParseOptionsInput.make({})), options),
+          rendered
+        )
       }
     }
   })

@@ -334,10 +334,11 @@ export function commentProps(n: CommentFieldsView): CommentFieldsView {
  * **Example** (Report an error node)
  *
  * ```ts
+ * import { ParseOptionsInput } from "../options.ts"
  * import { reportUnexpectedContent, createState } from "./state.ts"
  * import { composeFlowMap, composeFlowSeq } from "./flow.ts"
  *
- * const state = createState("\t", { composeFlowMap, composeFlowSeq })
+ * const state = createState("\t", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
  * reportUnexpectedContent(state, { type: "error", source: "\t", offset: 0, length: 1 })
  * console.log(state.errors[0]?.message) // Unexpected content: (empty)
  * ```
@@ -365,10 +366,11 @@ export const reportUnexpectedContent: {
  * **Example** (Record a pending tag)
  *
  * ```ts
+ * import { ParseOptionsInput } from "../options.ts"
  * import { createState, NodeMeta, recordPendingTag } from "./state.ts"
  * import { composeFlowMap, composeFlowSeq } from "./flow.ts"
  *
- * const state = createState("!!str a", { composeFlowMap, composeFlowSeq })
+ * const state = createState("!!str a", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
  * const meta = NodeMeta.make({})
  * recordPendingTag(meta, { type: "tag", source: "!!str", offset: 0, length: 5 }, state)
  * console.log(meta.tag, meta.tagSpan?.length) // !!str 5
@@ -551,16 +553,17 @@ export class ComposerState extends S.Opaque<ComposerState, { readonly brand: uni
  *
  * **Details**
  *
- * Strict parsing and unique keys default to true; the alias limit defaults to
- * 100. The supplied flow dispatch is retained, and collection depth starts at zero.
+ * The parse options come resolved (`ParseOptionsInput.make` gives the starting
+ * values). The supplied flow dispatch is retained, and collection depth starts at zero.
  *
  * **Example** (Inspect default parsing options)
  *
  * ```ts
+ * import { ParseOptionsInput } from "../options.ts"
  * import { createState } from "./state.ts"
  * import { composeFlowMap, composeFlowSeq } from "./flow.ts"
  *
- * const state = createState("", { composeFlowMap, composeFlowSeq })
+ * const state = createState("", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
  * console.log(state.options.maxAliasCount) // 100
  * console.log(state.depth) // 0
  * ```
@@ -568,7 +571,7 @@ export class ComposerState extends S.Opaque<ComposerState, { readonly brand: uni
  * @category constructors
  */
 export function createState(
-  ...[text, flow, options]: [text: string, flow: FlowComposers, options?: ParseOptionsInput]
+  ...[text, flow, options]: [text: string, flow: FlowComposers, options: ParseOptionsInput]
 ): ComposerState {
   return ComposerState.make({
     text,
@@ -576,11 +579,7 @@ export function createState(
     aliasCount: 0,
     errors: [],
     warnings: [],
-    options: {
-      strict: options?.strict ?? true,
-      maxAliasCount: options?.maxAliasCount ?? 100,
-      uniqueKeys: options?.uniqueKeys ?? true
-    },
+    options,
     tagMap: MutableHashMap.empty<string, string>(),
     tagOffsets: MutableHashSet.empty<number>(),
     flow,
@@ -626,10 +625,11 @@ export const MAX_NESTING_DEPTH = 256
  * **Example** (Reject recursion beyond the depth limit)
  *
  * ```ts
+ * import { ParseOptionsInput } from "../options.ts"
  * import { createState, enterNesting, MAX_NESTING_DEPTH } from "./state.ts"
  * import { composeFlowMap, composeFlowSeq } from "./flow.ts"
  *
- * const state = createState("", { composeFlowMap, composeFlowSeq })
+ * const state = createState("", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
  * state.depth = MAX_NESTING_DEPTH
  * console.log(enterNesting(state, { type: "flow-seq", source: "[]", offset: 0, length: 2 })) // false
  * console.log(state.errors[0]?.code) // NestingDepthExceeded
@@ -666,10 +666,11 @@ export function enterNesting(...[state, cst]: [state: ComposerState, cst: CstNod
  * **Example** (Balance successful collection entry)
  *
  * ```ts
+ * import { ParseOptionsInput } from "../options.ts"
  * import { createState, enterNesting, exitNesting } from "./state.ts"
  * import { composeFlowMap, composeFlowSeq } from "./flow.ts"
  *
- * const state = createState("", { composeFlowMap, composeFlowSeq })
+ * const state = createState("", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
  * if (enterNesting(state, { type: "flow-seq", source: "[]", offset: 0, length: 2 })) {
  *   exitNesting(state)
  * }

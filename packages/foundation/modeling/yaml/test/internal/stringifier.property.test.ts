@@ -6,7 +6,7 @@ import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 
 import { composeFirstDocument } from "../../src/internal/composer/document.ts"
-import { StringifyOptionsInput } from "../../src/internal/options.ts"
+import { ParseOptionsInput, StringifyOptionsInput } from "../../src/internal/options.ts"
 import {
   StringifyDepthExceeded,
   StringifyFailure,
@@ -25,7 +25,7 @@ const wordText = S.Array(S.Literals(["a", "b", "c"])).pipe(
 )
 const runs = { arbitrary: fcRuns(100) }
 const read = (text: string) => {
-  const doc = composeFirstDocument(text)
+  const doc = composeFirstDocument(text, ParseOptionsInput.make({}))
   assert.deepStrictEqual(doc.errors, [])
   return doc.contents?.toValue() ?? null
 }
@@ -72,10 +72,13 @@ describe("stringifier property floor", () => {
     ([value]) =>
       Effect.sync(() => {
         const input = stringifyValue(value, StringifyOptionsInput.make({}))
-        const doc = composeFirstDocument(input)
+        const doc = composeFirstDocument(input, ParseOptionsInput.make({}))
         const text = stringifyDocument(doc, StringifyOptionsInput.make({}))
         assert.deepStrictEqual(read(text), read(input))
-        assert.strictEqual(stringifyDocument(composeFirstDocument(text), StringifyOptionsInput.make({})), text)
+        assert.strictEqual(
+          stringifyDocument(composeFirstDocument(text, ParseOptionsInput.make({})), StringifyOptionsInput.make({})),
+          text
+        )
       }),
     runs
   )
@@ -109,7 +112,7 @@ describe("stringifier property floor", () => {
     ([value]) =>
       Effect.sync(() => {
         const input = `# header\nkey: '${value}' # tail\n`
-        const doc = composeFirstDocument(input)
+        const doc = composeFirstDocument(input, ParseOptionsInput.make({}))
         assert.strictEqual(stringifyDocument(doc, StringifyOptionsInput.make({})), input)
         if (P.isNull(doc.contents)) assert.fail("Expected a mapping")
         else {

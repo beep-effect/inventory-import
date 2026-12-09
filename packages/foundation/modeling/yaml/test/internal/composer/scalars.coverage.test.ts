@@ -9,6 +9,7 @@ import { composeFlowMap, composeFlowSeq } from "../../../src/internal/composer/f
 import * as C from "../../../src/internal/composer/scalars.ts"
 import { createState } from "../../../src/internal/composer/state.ts"
 import type { CstNode, CstNodeType } from "../../../src/internal/cst.ts"
+import { ParseOptionsInput } from "../../../src/internal/options.ts"
 
 const leaf: {
   (source: string, offset: number): (type: CstNodeType) => CstNode
@@ -33,7 +34,7 @@ const block: {
 } = dual(3, (source: string, text: string | undefined, offset: number): string =>
   C.getScalarValue(leaf("block-scalar", source, offset), text)
 )
-const state = (text: string) => createState(text, { composeFlowMap, composeFlowSeq })
+const state = (text: string) => createState(text, { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
 
 describe("scalar seam coverage", () => {
   it.effect("resolves explicit tags independently of core schema spelling", () =>

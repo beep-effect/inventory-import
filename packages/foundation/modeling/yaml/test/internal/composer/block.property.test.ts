@@ -22,6 +22,7 @@ import {
 import { composeFlowMap, composeFlowSeq } from "../../../src/internal/composer/flow.ts"
 import { createState } from "../../../src/internal/composer/state.ts"
 import type { CstNode } from "../../../src/internal/cst.ts"
+import { ParseOptionsInput } from "../../../src/internal/options.ts"
 import { fcRuns } from "../../support/fcRuns.ts"
 
 const runs = { arbitrary: fcRuns(100) }
@@ -96,11 +97,14 @@ const assertFlatMapAgreement: {
     first: ReturnType<typeof composeBlockMap> | ReturnType<typeof composeBlockSeq>
   ): void => {
     assert.deepStrictEqual(
-      composeFlatBlockMap(children, 0, cst, createState(text, flow), sampleKey).toValue(),
+      composeFlatBlockMap(children, 0, cst, createState(text, flow, ParseOptionsInput.make({})), sampleKey).toValue(),
       first.toValue()
     )
-    const tokens = flattenBlockMapChildren(children, createState(text, flow))
-    assert.deepStrictEqual(flattenBlockMapChildren(children, createState(text, flow)), tokens)
+    const tokens = flattenBlockMapChildren(children, createState(text, flow, ParseOptionsInput.make({})))
+    assert.deepStrictEqual(
+      flattenBlockMapChildren(children, createState(text, flow, ParseOptionsInput.make({}))),
+      tokens
+    )
     const pairs: YamlPair[] = []
     buildPairs([SemanticKey.make({ kind: "key", node: sampleKey }), ...tokens], pairs, text)
     assert.deepStrictEqual(pairs, first._tag === "YamlMap" ? first.items : [])
@@ -148,8 +152,8 @@ describe("block composer property floor", () => {
           const { text, children, cst } = sampleCst(sequence, sample)
           const compose = () =>
             sequence
-              ? composeBlockSeq(cst, createState(text, flow))
-              : composeBlockMap(cst, createState(text, flow), sampleKey)
+              ? composeBlockSeq(cst, createState(text, flow, ParseOptionsInput.make({})))
+              : composeBlockMap(cst, createState(text, flow, ParseOptionsInput.make({})), sampleKey)
           const first = compose()
           assert.deepStrictEqual(compose(), first)
           assert.deepStrictEqual(

@@ -94,12 +94,13 @@ export const isPrimaryHandleTag = (tag: string): boolean =>
  * **Example** (Resolve a custom secondary tag)
  *
  * ```ts
+ * import { ParseOptionsInput } from "../options.ts"
  * import * as MutableHashMap from "effect/MutableHashMap"
  * import { resolveTagHandle } from "./tags.ts"
  * import { createState } from "./state.ts"
  * import { composeFlowMap, composeFlowSeq } from "./flow.ts"
  *
- * const state = createState("", { composeFlowMap, composeFlowSeq })
+ * const state = createState("", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
  * MutableHashMap.set(state.tagMap, "!!", "tag:example.com,2000:app/")
  * console.log(resolveTagHandle("!!int", state)) // tag:example.com,2000:app/int
  * ```
@@ -328,13 +329,14 @@ const validateTagNode: {
  * **Example** (Report an undeclared document tag)
  *
  * ```ts
+ * import { ParseOptionsInput } from "../options.ts"
  * import { validateTagHandlesInDocument } from "./tags.ts"
  * import { createState } from "./state.ts"
  * import { composeFlowMap, composeFlowSeq } from "./flow.ts"
  * import { parseCSTAll } from "../cstParser.ts"
  *
  * const text = "!app!value hello"
- * const state = createState(text, { composeFlowMap, composeFlowSeq })
+ * const state = createState(text, { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
  * for (const document of parseCSTAll(text)) {
  *   validateTagHandlesInDocument(document, state)
  * }

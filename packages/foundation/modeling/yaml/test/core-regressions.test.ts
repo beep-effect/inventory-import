@@ -203,7 +203,7 @@ describe("g1 core regressions", () => {
   )
 
   it("calls restored composer helpers directly with upstream optional defaults", () => {
-    const state = createState("&x *x", flow)
+    const state = createState("&x *x", flow, ParseOptionsInput.make({}))
     const anchor: CstNode = { type: "anchor", offset: 0, length: 2, source: "&x" }
     const alias: CstNode = { type: "alias", offset: 3, length: 2, source: "*x" }
     const scalar = YamlScalar.make({ value: 1, style: "plain", offset: 0, length: 1 })
@@ -236,7 +236,7 @@ describe("g1 core regressions", () => {
       assertSuccess(Yaml.parseResult(`${prefix}${tag}%69nt 123\n`), 123)
       assertSuccess(Yaml.parseResult(`${prefix}${tag}int 123\n`), 123)
     }
-    const state = createState("", flow)
+    const state = createState("", flow, ParseOptionsInput.make({}))
     assert.strictEqual(resolveTagHandle("!caf%C3%A9", state), "!café")
   })
 
@@ -257,7 +257,7 @@ describe("g1 core regressions", () => {
   })
   it("positions repeated malformed collection tags through the document CST validator", () => {
     const source = "a: !!% [1]\nb: !!% [2]\n"
-    const state = createState(source, flow)
+    const state = createState(source, flow, ParseOptionsInput.make({}))
     const cst: CstNode = {
       type: "document",
       offset: 0,
@@ -308,7 +308,7 @@ describe("g8 tag diagnostic provenance", () => {
     ]
   ] as const) {
     it(`reports each malformed tag once at its own span: ${source}`, () => {
-      const composed = composeAllDocuments(source)
+      const composed = composeAllDocuments(source, ParseOptionsInput.make({}))
       const errors = [...composed.streamErrors, ...A.flatMap(composed.documents, (document) => document.errors)]
       const malformed = A.filter(errors, (error) => Str.startsWith("Malformed percent encoding")(error.message))
       assert.deepStrictEqual(
@@ -327,7 +327,7 @@ describe("g8 tag diagnostic provenance", () => {
 
   it("deduplicates a resolver and CST validator diagnostic without suppressing handle errors", () => {
     const source = "!missing!bad%GG value"
-    const state = createState(source, flow)
+    const state = createState(source, flow, ParseOptionsInput.make({}))
     MutableHashMap.set(state.tagMap, "!missing!", "urn:")
     const tag: CstNode = { type: "tag", source: "!missing!bad%GG", offset: 0, length: 14 }
     assert.strictEqual(resolveTagHandle(tag.source, state, tag), "urn:bad%GG")

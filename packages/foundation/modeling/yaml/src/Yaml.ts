@@ -446,13 +446,14 @@ const parseResultImpl: {
 } = dual(
   (args) => P.isString(args[0]),
   (text: string, options?: YamlParseOptions): Result.Result<unknown, YamlParseError> => {
-    const doc = composeFirstDocument(text, ParseOptionsInput.fromOptions(options))
-    const failures = failureRecords(doc, options?.uniqueKeys ?? true)
+    const parseOptions = ParseOptionsInput.fromOptions(options)
+    const doc = composeFirstDocument(text, parseOptions)
+    const failures = failureRecords(doc, parseOptions.uniqueKeys)
     if (failures.length > 0) {
       return Result.fail(YamlParseError.make({ diagnostics: toDiagnostics(text, failures), input: text }))
     }
     const anchors = MutableHashMap.empty<string, YamlNode>()
-    return Result.mapError(nodeToJsValueResult(doc.contents, anchors, options?.maxAliasCount ?? 100), (exceeded) =>
+    return Result.mapError(nodeToJsValueResult(doc.contents, anchors, parseOptions.maxAliasCount), (exceeded) =>
       aliasCountExceededError(exceeded.message, text)
     )
   }
@@ -464,20 +465,19 @@ const parseAllResultImpl: {
 } = dual(
   (args) => P.isString(args[0]),
   (text: string, options?: YamlParseOptions): Result.Result<ReadonlyArray<unknown>, YamlParseError> => {
-    const { documents, streamErrors } = composeAllDocuments(text, ParseOptionsInput.fromOptions(options))
-    const uniqueKeys = options?.uniqueKeys ?? true
+    const parseOptions = ParseOptionsInput.fromOptions(options)
+    const { documents, streamErrors } = composeAllDocuments(text, parseOptions)
     const failures = [
       ...A.filter(streamErrors, (e) => isFatalCode(e.code)),
-      ...A.flatMap(documents, failureRecords(uniqueKeys))
+      ...A.flatMap(documents, failureRecords(parseOptions.uniqueKeys))
     ]
     if (failures.length > 0) {
       return Result.fail(YamlParseError.make({ diagnostics: toDiagnostics(text, failures), input: text }))
     }
-    const maxAliasCount = options?.maxAliasCount ?? 100
     const values: Array<unknown> = []
     for (const d of documents) {
       const anchors = MutableHashMap.empty<string, YamlNode>()
-      const value = Result.mapError(nodeToJsValueResult(d.contents, anchors, maxAliasCount), (exceeded) =>
+      const value = Result.mapError(nodeToJsValueResult(d.contents, anchors, parseOptions.maxAliasCount), (exceeded) =>
         aliasCountExceededError(exceeded.message, text)
       )
       if (Result.isFailure(value)) return Result.fail(value.failure)

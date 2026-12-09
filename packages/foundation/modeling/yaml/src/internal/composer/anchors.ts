@@ -36,11 +36,12 @@ const isSeq = S.is(YamlSeq)
  * **Example** (Reject an anchor attached to an alias)
  *
  * ```ts
+ * import { ParseOptionsInput } from "../options.ts"
  * import { checkAnchorOnAlias } from "./anchors.ts"
  * import { createState } from "./state.ts"
  * import { composeFlowMap, composeFlowSeq } from "./flow.ts"
  *
- * const state = createState("*name", { composeFlowMap, composeFlowSeq })
+ * const state = createState("*name", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
  * checkAnchorOnAlias({ anchor: "other" }, { type: "alias", source: "*name", offset: 0, length: 5 }, state)
  * console.log(state.errors[0]?.message) // Anchor &other cannot be applied to alias *name
  * ```
@@ -84,11 +85,12 @@ export function checkAnchorOnAlias(
  * **Example** (Report an undefined alias)
  *
  * ```ts
+ * import { ParseOptionsInput } from "../options.ts"
  * import { makeAlias } from "./anchors.ts"
  * import { createState } from "./state.ts"
  * import { composeFlowMap, composeFlowSeq } from "./flow.ts"
  *
- * const state = createState("*missing", { composeFlowMap, composeFlowSeq })
+ * const state = createState("*missing", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
  * const alias = makeAlias({ type: "alias", source: "*missing", offset: 0, length: 8 }, state)
  * console.log(alias.name) // missing
  * console.log(state.errors[0]?.code) // UndefinedAlias
@@ -137,12 +139,13 @@ export function makeAlias(...[cst, state]: [cst: CstNode, state: ComposerState])
  * **Example** (Warn when reusing an anchor name)
  *
  * ```ts
+ * import { ParseOptionsInput } from "../options.ts"
  * import { registerAnchor } from "./anchors.ts"
  * import { YamlScalar } from "@beep/yaml/YamlNode"
  * import { createState } from "./state.ts"
  * import { composeFlowMap, composeFlowSeq } from "./flow.ts"
  *
- * const state = createState("&name hello", { composeFlowMap, composeFlowSeq })
+ * const state = createState("&name hello", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
  * const node = YamlScalar.make({ value: "hello", style: "plain", offset: 6, length: 5 })
  * registerAnchor(node, "name", state, 0)
  * registerAnchor(node, "name", state, 0)
@@ -174,13 +177,14 @@ export function registerAnchor(
  * **Example** (Register an anchored collection)
  *
  * ```ts
+ * import { ParseOptionsInput } from "../options.ts"
  * import { registerMetaAnchor } from "./anchors.ts"
  * import { createState, NodeMeta } from "./state.ts"
  * import { composeFlowMap, composeFlowSeq } from "./flow.ts"
  * import { YamlSeq } from "@beep/yaml/YamlNode"
  * import * as MutableHashMap from "effect/MutableHashMap"
  *
- * const state = createState("&s []", { composeFlowMap, composeFlowSeq })
+ * const state = createState("&s []", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
  * const seq = YamlSeq.make({ items: [], style: "flow", offset: 3, length: 2 })
  * registerMetaAnchor(seq, NodeMeta.make({ anchor: "s" }), state, 0)
  * console.log(MutableHashMap.has(state.anchors, "s")) // true

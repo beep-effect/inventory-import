@@ -4,6 +4,7 @@
  * @packageDocumentation
  */
 
+import * as Effect from "effect/Effect"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 
@@ -19,7 +20,9 @@ type OptionsBag<A> = { readonly [K in keyof A]?: A[K] | undefined }
  *
  * **Details**
  *
- * Parse options as consumed by the composer. All fields optional.
+ * Parse options as consumed by the composer. Each field may be left out of
+ * `make`, and then takes its starting value: `strict` `true`, `maxAliasCount`
+ * `100`, `uniqueKeys` `true`.
  *
  * **Example** (Set an alias limit)
  *
@@ -37,7 +40,8 @@ export class ParseOptionsInput extends S.Opaque<ParseOptionsInput, { readonly br
      * Treat parse errors as failures rather than recovering. Default `true`.
      *
      */
-    strict: S.optionalKey(S.Boolean).pipe(
+    strict: S.Boolean.pipe(
+      S.withConstructorDefault(Effect.succeed(true)),
       S.annotateKey({
         description: "Treat parse errors as failures rather than recovering. Default `true`."
       })
@@ -46,7 +50,8 @@ export class ParseOptionsInput extends S.Opaque<ParseOptionsInput, { readonly br
      * Max alias nodes per document (DoS guard). Default `100`.
      *
      */
-    maxAliasCount: S.optionalKey(S.Finite).pipe(
+    maxAliasCount: S.Finite.pipe(
+      S.withConstructorDefault(Effect.succeed(100)),
       S.annotateKey({
         description: "Max alias nodes per document (DoS guard). Default `100`."
       })
@@ -55,20 +60,22 @@ export class ParseOptionsInput extends S.Opaque<ParseOptionsInput, { readonly br
      * Treat duplicate mapping keys as errors. Default `true`.
      *
      */
-    uniqueKeys: S.optionalKey(S.Boolean).pipe(
+    uniqueKeys: S.Boolean.pipe(
+      S.withConstructorDefault(Effect.succeed(true)),
       S.annotateKey({
         description: "Treat duplicate mapping keys as errors. Default `true`."
       })
     )
   }).pipe(
     $I.annotate("ParseOptionsInput", {
-      description: "Plain parse options consumed by the composer; absent values retain consumption-site defaults."
+      description:
+        "Plain parse options consumed by the composer; a value absent at construction takes its starting value."
     })
   )
 ) {
   /**
-   * Project a public parse-options bag onto the engine record, keeping only
-   * its defined parse fields.
+   * Project a public parse-options bag onto the engine record: a field left
+   * out or `undefined` takes its starting value.
    *
    * **Example** (Project facade parse options)
    *
@@ -76,7 +83,7 @@ export class ParseOptionsInput extends S.Opaque<ParseOptionsInput, { readonly br
    * import { ParseOptionsInput } from "./options.ts"
    *
    * const options = ParseOptionsInput.fromOptions({ maxAliasCount: 10, strict: undefined })
-   * console.log(options) // { maxAliasCount: 10 }
+   * console.log(options.maxAliasCount, options.strict) // 10 true
    * ```
    *
    * @param options - Facade options; `undefined` entries are dropped.

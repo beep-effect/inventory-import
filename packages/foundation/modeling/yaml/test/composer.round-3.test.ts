@@ -26,6 +26,7 @@ import {
   sameLineSpan
 } from "../src/internal/composer/comments.ts"
 import { composeAllDocuments, composeFirstDocument } from "../src/internal/composer/document.ts"
+import { ParseOptionsInput } from "../src/internal/options.ts"
 
 const mapOf = (node: YamlNode | null | undefined): YamlMap => {
   assert.ok(S.is(YamlMap)(node))
@@ -40,7 +41,7 @@ const withLineEnding: {
 describe("round-3 explicit empty flow keys", () => {
   for (const source of ["{? : 1}", "{? # empty\n : 1}", "{? # empty\n, next: 1}"]) {
     it(`locates the empty key at its question indicator: ${source}`, () => {
-      const document = composeFirstDocument(source)
+      const document = composeFirstDocument(source, ParseOptionsInput.make({}))
       assert.deepStrictEqual(document.errors, [])
       const map = mapOf(document.contents)
       const pair = map.items[0]
@@ -53,7 +54,7 @@ describe("round-3 explicit empty flow keys", () => {
 
   it("positions colon-delimited duplicate keys at offsets 9 and 16", () => {
     const source = "nested: {? : 1, ? : 2}\n"
-    const document = composeFirstDocument(source)
+    const document = composeFirstDocument(source, ParseOptionsInput.make({}))
     const nested = mapOf(mapOf(document.contents).items[0]?.value)
     assert.deepStrictEqual(
       A.map(nested.items, (pair) => [pair.key.offset, pair.key.length, pair.key.toValue()]),
@@ -75,7 +76,7 @@ describe("round-3 explicit empty flow keys", () => {
 
   it("preserves a property-generated colon key and rejects unseparated ?: syntax", () => {
     const source = "{? !!str : 1}"
-    const map = mapOf(composeFirstDocument(source).contents)
+    const map = mapOf(composeFirstDocument(source, ParseOptionsInput.make({})).contents)
     const key = map.items[0]?.key
     assert.ok(S.is(YamlScalar)(key))
     assert.strictEqual(key.tag, "!!str")
@@ -96,7 +97,7 @@ describe("round-3 explicit empty flow keys", () => {
     ["{? !!str &a # empty\n, next: *a}", { "": null, next: "" }, 2, "a", "!!str", ""]
   ] as const) {
     it(`materializes one property-bearing explicit key: ${source}`, () => {
-      const document = composeFirstDocument(source)
+      const document = composeFirstDocument(source, ParseOptionsInput.make({}))
       assert.deepStrictEqual(document.errors, [])
       assert.deepStrictEqual(document.warnings, [])
       const map = mapOf(document.contents)
@@ -112,7 +113,7 @@ describe("round-3 explicit empty flow keys", () => {
 describe("round-3 alias properties and explicit multiline keys", () => {
   for (const source of ["a: &a 1\nb: !!str *a\n", "- &a 1\n- !!str *a\n"]) {
     it(`rejects a tag on a recovered alias: ${source}`, () => {
-      const document = composeFirstDocument(source)
+      const document = composeFirstDocument(source, ParseOptionsInput.make({}))
       assert.deepStrictEqual(
         A.map(document.errors, (error) => [error.code, error.offset, error.length]),
         [["UnexpectedToken", O.getOrThrow(Str.indexOf("!!str")(source)), 5]]
@@ -129,7 +130,7 @@ describe("round-3 alias properties and explicit multiline keys", () => {
   }
 
   it("keeps the existing anchor-on-alias check alongside tag rejection", () => {
-    const document = composeFirstDocument("a: &a 1\nb: &b !!str *a\n")
+    const document = composeFirstDocument("a: &a 1\nb: &b !!str *a\n", ParseOptionsInput.make({}))
     assert.deepStrictEqual(
       A.map(document.errors, (error) => error.code),
       ["UnexpectedToken", "DuplicateAnchor"]
@@ -141,7 +142,7 @@ describe("round-3 alias properties and explicit multiline keys", () => {
     it(`accepts explicit multiline ${quote} keys while rejecting implicit ones`, () => {
       const key = `${quote}multi\n  line${quote}`
       assertSuccess(Yaml.parseResult(`? ${key}\n: 1\n`), { "multi line": 1 })
-      const implicit = composeFirstDocument(`${key}: 1\n`)
+      const implicit = composeFirstDocument(`${key}: 1\n`, ParseOptionsInput.make({}))
       assert.ok(
         A.some(implicit.errors, (error) => error.message === "Implicit mapping key must not span multiple lines")
       )
@@ -209,7 +210,7 @@ describe("round-3 duplicate node properties", () => {
     ["!!str\n!!float\n!!int\n1\n", "tag", "!!int"]
   ] as const) {
     it(`rejects duplicate ${property} declarations and recovers the last: ${source}`, () => {
-      const document = composeFirstDocument(source)
+      const document = composeFirstDocument(source, ParseOptionsInput.make({}))
       assert.ok(
         A.some(
           document.errors,
@@ -233,7 +234,7 @@ describe("round-3 duplicate node properties", () => {
       "root: &outer !!map\n  &inner !!str key: value\n",
       "- &outer !!map\n  &inner !!str key: value\n"
     ]) {
-      const document = composeFirstDocument(source)
+      const document = composeFirstDocument(source, ParseOptionsInput.make({}))
       assert.deepStrictEqual(document.errors, [])
       const root = document.contents
       const map = S.is(YamlSeq)(root)
@@ -305,7 +306,7 @@ describe("round-3 physical comment lines", () => {
   it("trims escaped comments and their blank line from nested node spans", () => {
     for (const newline of ["\n", "\r", "\r\n"]) {
       const source = withLineEnding("root:\n  nested:\n    b: 1\n\n# tail\na: 2\n", newline)
-      const root = mapOf(composeFirstDocument(source).contents)
+      const root = mapOf(composeFirstDocument(source, ParseOptionsInput.make({})).contents)
       const outer = mapOf(root.items[0]?.value)
       const inner = mapOf(outer.items[0]?.value)
       const blankStart = O.getOrThrow(Str.indexOf(`${newline}${newline}`)(source)) + newline.length
@@ -329,7 +330,7 @@ describe("round-3 flow comments before values", () => {
     ["{foo: # c\n # lead\n bar, next: 2}", { foo: "bar", next: 2 }]
   ] as const) {
     it(`accepts comments while the entry awaits a value: ${source}`, () => {
-      assert.deepStrictEqual(composeFirstDocument(source).errors, [])
+      assert.deepStrictEqual(composeFirstDocument(source, ParseOptionsInput.make({})).errors, [])
       assertSuccess(Yaml.parseResult(source), expected)
     })
   }
@@ -342,7 +343,12 @@ describe("round-3 flow comments before values", () => {
       "{foo # c\n bar: 2}",
       "[foo # c\n bar]"
     ]) {
-      assert.ok(A.some(composeFirstDocument(source).errors, (error) => error.code === "MalformedFlowCollection"))
+      assert.ok(
+        A.some(
+          composeFirstDocument(source, ParseOptionsInput.make({})).errors,
+          (error) => error.code === "MalformedFlowCollection"
+        )
+      )
       assertFailure(
         Result.mapError(Yaml.parseResult(source), (error) => error._tag),
         "YamlParseError"
@@ -356,7 +362,7 @@ describe("round-3 consumed tag-handle validation", () => {
     it.effect(
       `rejects an undeclared handle in document one: ${source}`,
       Effect.fnUntraced(function* () {
-        const document = composeFirstDocument(source)
+        const document = composeFirstDocument(source, ParseOptionsInput.make({}))
         assert.deepStrictEqual(
           A.map(document.errors, (error) => [error.code, error.offset]),
           [["UnresolvedTag", O.getOrThrow(Str.indexOf("!missing!")(source))]]
@@ -378,7 +384,7 @@ describe("round-3 consumed tag-handle validation", () => {
     "reports the later document's undeclared handle once through AST parseAll",
     Effect.fnUntraced(function* () {
       const source = "%TAG !e! tag:example.com,2000:\n---\n!e!foo bar\n...\n---\n!e!foo baz\n"
-      const composed = composeAllDocuments(source)
+      const composed = composeAllDocuments(source, ParseOptionsInput.make({}))
       assert.deepStrictEqual(composed.streamErrors, [])
       assert.deepStrictEqual(composed.documents[0]?.errors, [])
       assert.deepStrictEqual(
@@ -386,7 +392,7 @@ describe("round-3 consumed tag-handle validation", () => {
         [["UnresolvedTag", 54]]
       )
       assert.deepStrictEqual(
-        A.map(composeFirstDocument(source).errors, (error) => [error.code, error.offset]),
+        A.map(composeFirstDocument(source, ParseOptionsInput.make({})).errors, (error) => [error.code, error.offset]),
         [["UnresolvedTag", 54]]
       )
       assertFailure(
@@ -407,13 +413,13 @@ describe("round-3 consumed tag-handle validation", () => {
     "keeps tag-shaped plain continuation text in later documents",
     Effect.fnUntraced(function* () {
       const source = "---\n0\n---\nhello\n !missing!str\n"
-      const composed = composeAllDocuments(source)
+      const composed = composeAllDocuments(source, ParseOptionsInput.make({}))
       assert.deepStrictEqual(composed.streamErrors, [])
       assert.deepStrictEqual(
         A.map(composed.documents, (document) => document.errors),
         [[], []]
       )
-      assert.deepStrictEqual(composeFirstDocument(source).errors, [])
+      assert.deepStrictEqual(composeFirstDocument(source, ParseOptionsInput.make({})).errors, [])
       assertSuccess(Yaml.parseResult(source), 0)
       assertSuccess(Yaml.parseAllResult(source), [0, "hello !missing!str"])
       const documents = yield* YamlDocument.parseAll(source)
@@ -431,7 +437,7 @@ describe("round-3 stream directive placement", () => {
     Effect.fnUntraced(function* () {
       const source = "a\n---\n%YAML 1.2\n---\nb\n"
       assert.deepStrictEqual(
-        A.map(composeAllDocuments(source).streamErrors, (error) => error.code),
+        A.map(composeAllDocuments(source, ParseOptionsInput.make({})).streamErrors, (error) => error.code),
         ["InvalidDirective"]
       )
       assertFailure(

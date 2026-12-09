@@ -19,7 +19,7 @@ import {
 import { composeFlowMap, composeFlowSeq } from "../../../src/internal/composer/flow.ts"
 import { createState } from "../../../src/internal/composer/state.ts"
 import { parseCSTAll } from "../../../src/internal/cstParser.ts"
-import { StringifyOptionsInput } from "../../../src/internal/options.ts"
+import { ParseOptionsInput, StringifyOptionsInput } from "../../../src/internal/options.ts"
 import type { RawYamlDocument } from "../../../src/internal/rawDocument.ts"
 import { stringifyDocument, stringifyValue } from "../../../src/internal/stringifier.ts"
 import { fcRuns } from "../../support/fcRuns.ts"
@@ -33,10 +33,14 @@ const Sample = S.Struct({
 })
 const direct = (text: string): RawYamlDocument => {
   const [cst] = parseCSTAll(text)
-  if (P.isUndefined(cst)) return composeFirstDocument(text)
-  return composeDocument(createState(text, { composeFlowMap, composeFlowSeq }))(cst)
+  if (P.isUndefined(cst)) return composeFirstDocument(text, ParseOptionsInput.make({}))
+  return composeDocument(createState(text, { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({})))(cst)
 }
-const parsers = [composeFirstDocument, (text: string) => composeFirstDocumentCounted(text).document, direct]
+const parsers = [
+  (text: string) => composeFirstDocument(text, ParseOptionsInput.make({})),
+  (text: string) => composeFirstDocumentCounted(text, ParseOptionsInput.make({})).document,
+  direct
+]
 
 type ComposedDocument = ReturnType<typeof composeFirstDocument>
 
@@ -60,7 +64,7 @@ const assertInlineScalarSpan: {
 
 const assertReadmeRoundtrip = (document: ComposedDocument) => {
   const formatted = stringifyDocument(document, StringifyOptionsInput.make({}))
-  const reparsed = composeFirstDocument(formatted)
+  const reparsed = composeFirstDocument(formatted, ParseOptionsInput.make({}))
   expect(reparsed.contents?.toValue()).toEqual(document.contents?.toValue())
   expect(reparsed.commentBefore).toBe(document.commentBefore)
   expect(reparsed.comment).toBe(document.comment)
@@ -102,14 +106,14 @@ describe("document composer property floor", () => {
           ),
           ""
         )
-        const parsed = composeAllDocuments(text)
+        const parsed = composeAllDocuments(text, ParseOptionsInput.make({}))
         expect(parsed.streamErrors).toEqual([])
         expect(A.map(parsed.documents, (document) => document.contents?.toValue())).toEqual(values)
         const formatted = A.join(
           A.map(parsed.documents, (document) => stringifyDocument(document, StringifyOptionsInput.make({}))),
           ""
         )
-        const reparsed = composeAllDocuments(formatted)
+        const reparsed = composeAllDocuments(formatted, ParseOptionsInput.make({}))
         expect(reparsed.streamErrors).toEqual([])
         expect(A.map(reparsed.documents, (document) => document.contents?.toValue())).toEqual(values)
         expect(A.map(reparsed.documents, (document) => [document.commentBefore, document.comment])).toEqual(
@@ -131,7 +135,7 @@ describe("document composer property floor", () => {
     ([value]) =>
       Effect.sync(() => {
         const text = `# document\n---\n# root\nvalue: ${value} # inline\n...\n# trailing\n`
-        const document = composeFirstDocument(text)
+        const document = composeFirstDocument(text, ParseOptionsInput.make({}))
         assertReadmeComments(document)
         assertInlineScalarSpan(document, text, value)
         assertReadmeRoundtrip(document)

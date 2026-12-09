@@ -105,7 +105,7 @@ describe("anchor machinery boundary behavior", () => {
 
 it.effect("positions a tag-on-alias error at the alias when no tag span is supplied", () =>
   Effect.sync(() => {
-    const state = createState("*name", { composeFlowMap, composeFlowSeq })
+    const state = createState("*name", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
     checkAnchorOnAlias(NodeMeta.make({ tag: "!!str" }), { type: "alias", source: "*name", offset: 0, length: 5 }, state)
     assert.deepStrictEqual(state.errors, [
       RawDiagnostic.make({

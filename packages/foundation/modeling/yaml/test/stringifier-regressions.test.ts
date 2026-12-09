@@ -16,7 +16,7 @@ import { YamlMap, YamlPair, YamlScalar, YamlSeq } from "@beep/yaml/YamlNode"
 
 import { composeFirstDocument } from "../src/internal/composer/document.ts"
 import { MAX_NESTING_DEPTH } from "../src/internal/composer/state.ts"
-import { StringifyOptionsInput } from "../src/internal/options.ts"
+import { ParseOptionsInput, StringifyOptionsInput } from "../src/internal/options.ts"
 import { RawYamlDocument } from "../src/internal/rawDocument.ts"
 import {
   StringifyDepthExceeded,
@@ -152,7 +152,7 @@ describe("large-integer AST fidelity", () => {
   for (const spelling of ["9007199254740993", "-9007199254740993", "0x20000000000001", "0o400000000000000001"]) {
     for (const input of [`${spelling}\n`, `n: ${spelling}\n`, `[${spelling}]\n`]) {
       it(`preserves the unquoted bigint value in ${trimmed(input)}`, () => {
-        const before = composeFirstDocument(input)
+        const before = composeFirstDocument(input, ParseOptionsInput.make({}))
         assert.deepStrictEqual(before.errors, [])
         for (const forceDefaultStyles of [false, true]) {
           const output = stringifyDocument(before, StringifyOptionsInput.make({ forceDefaultStyles }))
@@ -163,7 +163,7 @@ describe("large-integer AST fidelity", () => {
               : Str.replace(spelling, numericText)(input)
           assert.strictEqual(output, expected)
           assert.deepStrictEqual(parse(output, { intAsBigInt: true }), parse(input, { intAsBigInt: true }))
-          const after = composeFirstDocument(output)
+          const after = composeFirstDocument(output, ParseOptionsInput.make({}))
           assert.deepStrictEqual(after.errors, [])
           assert.deepStrictEqual(after.contents?.toValue(), before.contents?.toValue())
         }
@@ -305,10 +305,13 @@ describe("compact explicit key round trip", () => {
   it("keeps a newline key in a nested sequence stable across re-composition", () => {
     const value = [[{ "\n": [""] }]]
     const input = stringifyValue(value, StringifyOptionsInput.make({}))
-    const text = stringifyDocument(composeFirstDocument(input), StringifyOptionsInput.make({}))
+    const text = stringifyDocument(
+      composeFirstDocument(input, ParseOptionsInput.make({})),
+      StringifyOptionsInput.make({})
+    )
     assert.deepStrictEqual(parse(text), value)
     assert.strictEqual(
-      stringifyDocument(composeFirstDocument(text), StringifyOptionsInput.make({})),
+      stringifyDocument(composeFirstDocument(text, ParseOptionsInput.make({})), StringifyOptionsInput.make({})),
       text,
       'shrunk counterexample from the "stringifyDocument is idempotent" property: its `- - ? "\\n"` output lost the key\'s mapping on the next composition'
     )

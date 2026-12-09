@@ -83,7 +83,7 @@ describe("round 2 integration seams", () => {
 
   it.effect("terminal explicit flow key skips intervening trivia", () =>
     Effect.sync(() => {
-      const state = createState("", { composeFlowMap, composeFlowSeq })
+      const state = createState("", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
       const items = flattenFlowChildren(
         [
           node("flow-scalar", "?"),

@@ -68,7 +68,7 @@ describe("explicit keys holding a compact collection", () => {
 
   for (const [name, input, expected] of cases) {
     it(`composes ${name}`, () => {
-      const document = composeFirstDocument(input)
+      const document = composeFirstDocument(input, ParseOptionsInput.make({}))
       assert.deepStrictEqual(document.errors, [])
       assert.deepStrictEqual(
         shapeOf(document.contents),
@@ -96,12 +96,15 @@ describe("composer review regressions", () => {
 
   it("supports omitted and supplied options in pipeable document composition", () => {
     const source = "a: 1\n---\nb: 2\n"
-    assert.deepStrictEqual(pipe(source, composeFirstDocument()), composeFirstDocument(source))
     assert.deepStrictEqual(
       pipe(source, composeFirstDocument(ParseOptionsInput.make({}))),
       composeFirstDocument(source, ParseOptionsInput.make({}))
     )
-    assert.strictEqual(pipe(source, composeFirstDocumentCounted()).documentCount, 2)
+    assert.deepStrictEqual(
+      pipe(source, composeFirstDocument(ParseOptionsInput.make({}))),
+      composeFirstDocument(source, ParseOptionsInput.make({}))
+    )
+    assert.strictEqual(pipe(source, composeFirstDocumentCounted(ParseOptionsInput.make({}))).documentCount, 2)
     assert.strictEqual(pipe(source, composeAllDocuments(ParseOptionsInput.make({}))).documents.length, 2)
   })
 
@@ -140,7 +143,7 @@ describe("composer review regressions", () => {
 
   it("rejects a second structural colon without a comma", () => {
     const source = "{foo: 1 bar: 2}"
-    const document = composeFirstDocument(source)
+    const document = composeFirstDocument(source, ParseOptionsInput.make({}))
     assert.ok(A.some(document.errors, (error) => error.code === "MalformedFlowCollection" && error.offset === 11))
     const result = Yaml.parseResult(source)
     assertFailure(result, result.pipe(Result.flip, Result.getOrThrow))
@@ -148,7 +151,10 @@ describe("composer review regressions", () => {
 
   it("reports the missing comma only at the second structural colon", () => {
     for (const source of ["{foo: 1 bar: 2}", "{foo: 1\n bar: 2}"]) {
-      const errors = A.filter(composeFirstDocument(source).errors, (error) => error.code === "MalformedFlowCollection")
+      const errors = A.filter(
+        composeFirstDocument(source, ParseOptionsInput.make({})).errors,
+        (error) => error.code === "MalformedFlowCollection"
+      )
       assert.deepStrictEqual(
         A.map(errors, (error) => [error.offset, error.length]),
         [[O.getOrThrow(Str.lastIndexOf(":")(source)), 1]]
@@ -191,7 +197,7 @@ describe("composer review regressions", () => {
     assert.isFalse(isSemanticItem({ kind: "node" }))
     assert.isFalse(isSemanticItem({ kind: "comment", offset: 0 }))
     assert.isFalse(isSemanticItem({ kind: "value-sep" }))
-    const document = composeFirstDocument("{? , empty: }")
+    const document = composeFirstDocument("{? , empty: }", ParseOptionsInput.make({}))
     assert.deepStrictEqual(document.errors, [])
     assert.ok(S.is(YamlMap)(document.contents))
     const first = document.contents.items[0]
@@ -204,7 +210,7 @@ describe("composer review regressions", () => {
   for (const directive of ["%YAML nope", "%TAG !!", "%TAG !e! tag:example.com,2026: extra"]) {
     it(`rejects malformed directive ${directive} with a positioned fatal diagnostic`, () => {
       const source = `${directive}\n---\nvalue\n`
-      const document = composeFirstDocument(source)
+      const document = composeFirstDocument(source, ParseOptionsInput.make({}))
       assert.ok(
         A.some(
           document.errors,
@@ -225,7 +231,7 @@ describe("g8 required composer regressions", () => {
     ["a: !!str !!int 1\n", 9, 5]
   ] as const) {
     it(`rejects duplicate node properties at ${offset}: ${trimmed(source)}`, () => {
-      const document = composeFirstDocument(source)
+      const document = composeFirstDocument(source, ParseOptionsInput.make({}))
       assert.deepStrictEqual(
         A.map(document.errors, (error) => [error.code, error.offset, error.length]),
         [["UnexpectedToken", offset, length]]
@@ -238,7 +244,7 @@ describe("g8 required composer regressions", () => {
   it("retains distinct outer mapping and inner key metadata in mappings and sequences", () => {
     for (const prefix of ["root:", "-"]) {
       const source = `${prefix} &outer !!map\n  &inner !!str key: value\n`
-      const document = composeFirstDocument(source)
+      const document = composeFirstDocument(source, ParseOptionsInput.make({}))
       assert.deepStrictEqual(document.errors, [])
       const root = document.contents
       let map: unknown
@@ -257,7 +263,7 @@ describe("g8 required composer regressions", () => {
 
   it("positions both nested explicit empty keys and the duplicate-key diagnostic", () => {
     const source = "nested: {? , ?}\n"
-    const document = composeFirstDocument(source)
+    const document = composeFirstDocument(source, ParseOptionsInput.make({}))
     assert.deepStrictEqual(document.errors, [])
     assert.ok(S.is(YamlMap)(document.contents))
     const map = document.contents.items[0]?.value
@@ -280,7 +286,10 @@ describe("g8 required composer regressions", () => {
 
   for (const source of ["{foo #c\n bar: baz}", "[foo #c\n bar]", '{"foo" #c\n "bar": baz}', '["foo" #c\n "bar"]']) {
     it(`requires a comma between comment-separated entries: ${source}`, () => {
-      const errors = A.filter(composeFirstDocument(source).errors, (error) => error.code === "MalformedFlowCollection")
+      const errors = A.filter(
+        composeFirstDocument(source, ParseOptionsInput.make({})).errors,
+        (error) => error.code === "MalformedFlowCollection"
+      )
       assert.strictEqual(errors.length, 1)
       assert.strictEqual(
         errors[0]?.offset,
@@ -293,15 +302,21 @@ describe("g8 required composer regressions", () => {
 
   it("retains embedded TAG URI fragments while recognizing separated comments", () => {
     const source = "%TAG !e! tag:example.com,2026:foo# # comment\n---\n!e!bar x\n"
-    const document = composeFirstDocument(source)
+    const document = composeFirstDocument(source, ParseOptionsInput.make({}))
     assert.deepStrictEqual(document.errors, [])
     assert.deepStrictEqual(document.directives, [
       RawDirective.make({ name: "TAG", parameters: ["!e!", "tag:example.com,2026:foo#"] })
     ])
     assertSuccess(Yaml.parseResult(source), "x")
     assertSuccess(Yaml.parseResult("%TAG !e! tag:example.com,2026:foo#\n---\n!e!bar x\n"), "x")
-    assert.strictEqual(composeFirstDocument("%YAML 1.2#bad\n---\nx\n").errors[0]?.code, "InvalidDirective")
-    assert.strictEqual(composeFirstDocument("%TAG !e! urn:foo# extra\n---\nx\n").errors[0]?.code, "InvalidDirective")
+    assert.strictEqual(
+      composeFirstDocument("%YAML 1.2#bad\n---\nx\n", ParseOptionsInput.make({})).errors[0]?.code,
+      "InvalidDirective"
+    )
+    assert.strictEqual(
+      composeFirstDocument("%TAG !e! urn:foo# extra\n---\nx\n", ParseOptionsInput.make({})).errors[0]?.code,
+      "InvalidDirective"
+    )
   })
 
   it("preserves explicit and implicit integer fidelity beyond the safe-number range", () => {

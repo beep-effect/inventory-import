@@ -23,7 +23,7 @@ const token: {
   offset,
   length: source.length
 }))
-const stateFor = (text = "") => createState(text, { composeFlowMap, composeFlowSeq })
+const stateFor = (text = "") => createState(text, { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
 const collection: {
   (children: ReadonlyArray<CstNode>, source: string): (type: "flow-map" | "flow-seq") => CstNode
   (type: "flow-map" | "flow-seq", children: ReadonlyArray<CstNode>, source: string): CstNode

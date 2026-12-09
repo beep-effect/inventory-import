@@ -11,9 +11,10 @@ import { createState } from "../../../src/internal/composer/state.ts"
 import { parseDirective, resolveTagHandle, validateTagHandlesInDocument } from "../../../src/internal/composer/tags.ts"
 import type { CstNode, CstNodeType } from "../../../src/internal/cst.ts"
 import { RawDiagnostic } from "../../../src/internal/diagnostics.ts"
+import { ParseOptionsInput } from "../../../src/internal/options.ts"
 import { RawDirective } from "../../../src/internal/rawDocument.ts"
 
-const stateFor = (text = "") => createState(text, { composeFlowMap, composeFlowSeq })
+const stateFor = (text = "") => createState(text, { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
 const token: {
   (source: string, offset: number): (type: CstNodeType) => CstNode
   (type: CstNodeType, source: string, offset: number): CstNode

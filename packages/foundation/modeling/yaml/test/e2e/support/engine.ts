@@ -10,7 +10,7 @@ import { buildAnchorMap, getNodeValue } from "../../../src/internal/composer/anc
 import { composeAllDocuments, composeFirstDocument } from "../../../src/internal/composer/document.ts"
 import type { RawDiagnostic } from "../../../src/internal/diagnostics.ts"
 import { isFatalCode } from "../../../src/internal/diagnostics.ts"
-import type { ParseOptionsInput } from "../../../src/internal/options.ts"
+import { ParseOptionsInput } from "../../../src/internal/options.ts"
 import { StringifyOptionsInput } from "../../../src/internal/options.ts"
 import type { RawYamlDocument } from "../../../src/internal/rawDocument.ts"
 import { stringifyDocument as stringifyRawDocument, stringifyValue } from "../../../src/internal/stringifier.ts"
@@ -46,7 +46,7 @@ export function parseDocument(
     (args) => P.isString(args[0]),
     function parseDocument(text: string, options?: ParseOptionsInput): Effect.Effect<RawYamlDocument, RawParseFailure> {
       return Effect.suspend(() => {
-        const doc = composeFirstDocument(text, options)
+        const doc = composeFirstDocument(text, ParseOptionsInput.fromOptions(options))
         const fatal = A.filter(doc.errors, (e) => isFatalCode(e.code))
         return fatal.length > 0 ? Effect.fail({ errors: fatal }) : Effect.succeed(doc)
       })
@@ -81,7 +81,7 @@ export function parseAllDocuments(
       options?: ParseOptionsInput
     ): Effect.Effect<ReadonlyArray<RawYamlDocument>, RawParseFailure> {
       return Effect.suspend(() => {
-        const { documents, streamErrors } = composeAllDocuments(text, options)
+        const { documents, streamErrors } = composeAllDocuments(text, ParseOptionsInput.fromOptions(options))
         const fatal = [
           ...A.filter(streamErrors, (e) => e.code === "InvalidDirective"),
           ...A.flatMap(documents, (d) => A.filter(d.errors, (e) => isFatalCode(e.code)))

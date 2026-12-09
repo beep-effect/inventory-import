@@ -381,6 +381,7 @@ const isClosersOnly: {
  * **Example** (Compose a flow mapping)
  *
  * ```ts
+ * import { ParseOptionsInput } from "../options.ts"
  * import { composeFlowMap, composeFlowSeq } from "./flow.ts"
  * import { parseCSTAll } from "../cstParser.ts"
  * import * as O from "effect/Option"
@@ -388,7 +389,7 @@ const isClosersOnly: {
  *
  * const text = "{answer: 42}"
  * const cst = O.getOrThrow(O.fromUndefinedOr(parseCSTAll(text)[0]?.children?.find(child => child.type === "flow-map")))
- * const state = createState(text, { composeFlowMap, composeFlowSeq })
+ * const state = createState(text, { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
  * const collection = composeFlowMap(cst, state)
  * console.log(collection.items.length) // 1
  * ```
@@ -731,6 +732,7 @@ const FLATTEN_HANDLERS: Partial<Record<CstNodeType, FlattenHandler>> = {
  * **Example** (Flatten a mapping entry into semantic items)
  *
  * ```ts
+ * import { ParseOptionsInput } from "../options.ts"
  * import { composeFlowMap, composeFlowSeq, flattenFlowChildren } from "./flow.ts"
  * import { parseCSTAll } from "../cstParser.ts"
  * import * as O from "effect/Option"
@@ -738,7 +740,7 @@ const FLATTEN_HANDLERS: Partial<Record<CstNodeType, FlattenHandler>> = {
  *
  * const text = "{answer: 42}"
  * const cst = O.getOrThrow(O.fromUndefinedOr(parseCSTAll(text)[0]?.children?.find(child => child.type === "flow-map")))
- * const state = createState(text, { composeFlowMap, composeFlowSeq })
+ * const state = createState(text, { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
  * const items = flattenFlowChildren(cst.children ?? [], state)
  * console.log(items.map(item => item.kind).join(",")) // node,value-sep,node
  * ```
@@ -772,6 +774,7 @@ export const flattenFlowChildren: {
  * **Example** (Compose a flow sequence)
  *
  * ```ts
+ * import { ParseOptionsInput } from "../options.ts"
  * import { composeFlowMap, composeFlowSeq } from "./flow.ts"
  * import { parseCSTAll } from "../cstParser.ts"
  * import * as O from "effect/Option"
@@ -779,7 +782,7 @@ export const flattenFlowChildren: {
  *
  * const text = "[1, 2]"
  * const cst = O.getOrThrow(O.fromUndefinedOr(parseCSTAll(text)[0]?.children?.find(child => child.type === "flow-seq")))
- * const state = createState(text, { composeFlowMap, composeFlowSeq })
+ * const state = createState(text, { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
  * const collection = composeFlowSeq(cst, state)
  * console.log(collection.items.length) // 2
  * ```

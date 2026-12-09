@@ -16,6 +16,7 @@ import {
 import { composeFlowMap, composeFlowSeq } from "../../../src/internal/composer/flow.ts"
 import { createState } from "../../../src/internal/composer/state.ts"
 import type { CstNode, CstNodeType } from "../../../src/internal/cst.ts"
+import { ParseOptionsInput } from "../../../src/internal/options.ts"
 import type { RawYamlDocument } from "../../../src/internal/rawDocument.ts"
 
 const leaf: {
@@ -35,12 +36,18 @@ const node: {
   children
 }))
 const composeEmpty = (text: string): RawYamlDocument =>
-  composeDocument(leaf("document", text, 0), createState(text, { composeFlowMap, composeFlowSeq }))
+  composeDocument(
+    leaf("document", text, 0),
+    createState(text, { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
+  )
 const compose: {
   (children: ReadonlyArray<CstNode>): (text: string) => RawYamlDocument
   (text: string, children: ReadonlyArray<CstNode>): RawYamlDocument
 } = dual(2, (text: string, children: ReadonlyArray<CstNode>): RawYamlDocument =>
-  composeDocument(node("document", text, 0, children), createState(text, { composeFlowMap, composeFlowSeq }))
+  composeDocument(
+    node("document", text, 0, children),
+    createState(text, { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
+  )
 )
 const composeBefore: {
   (children: ReadonlyArray<CstNode>, subsequent: boolean, next: CstNode): (text: string) => RawYamlDocument
@@ -48,7 +55,7 @@ const composeBefore: {
 } = dual(4, (text: string, children: ReadonlyArray<CstNode>, subsequent: boolean, next: CstNode): RawYamlDocument =>
   composeDocument(
     node("document", text, 0, children),
-    createState(text, { composeFlowMap, composeFlowSeq }),
+    createState(text, { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({})),
     subsequent,
     next
   )
@@ -111,7 +118,10 @@ describe("document composition coverage", () => {
 
   it.effect("preserves blank lines within leading and trailing comment blocks", () =>
     Effect.sync(() => {
-      const document = composeFirstDocument("---\n# first\n\n# second\nvalue\n# tail\n\n# end\n")
+      const document = composeFirstDocument(
+        "---\n# first\n\n# second\nvalue\n# tail\n\n# end\n",
+        ParseOptionsInput.make({})
+      )
       expect(document.contents?.commentBefore).toBe(" first\n\n second")
       expect(document.comment).toBe(" tail\n\n end")
     })
@@ -151,7 +161,7 @@ describe("document composition coverage", () => {
           checkFlowCollectionKey(type, inner)
         }
       }
-      const tagged = composeFirstDocument("!!map &root {}\n")
+      const tagged = composeFirstDocument("!!map &root {}\n", ParseOptionsInput.make({}))
       assertTrue(S.is(YamlMap)(tagged.contents))
       if (S.is(YamlMap)(tagged.contents)) expect(tagged.contents.anchor).toBe("root")
       const taggedSequence = compose("!!seq []", [leaf("tag", "!!seq", 0), node("flow-seq", "[]", 6, [])])
@@ -183,7 +193,7 @@ describe("document composition coverage", () => {
           ])
         )
       ).not.toContain("Trailing content after document value")
-      expect(composeFirstDocument("&a *missing").errors.length).toBeGreaterThan(0)
+      expect(composeFirstDocument("&a *missing", ParseOptionsInput.make({})).errors.length).toBeGreaterThan(0)
     })
   )
 
@@ -193,7 +203,7 @@ describe("document composition coverage", () => {
         leaf("document", "x", 0),
         node("document", "x # c", 0, [leaf("flow-scalar", "x", 0), leaf("comment", "# c", 2)])
       ]) {
-        const state = createState("x\n%YAML 1.2", { composeFlowMap, composeFlowSeq })
+        const state = createState("x\n%YAML 1.2", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
         validateCrossDocumentDirectives(state)([
           previous,
           node("document", "%YAML 1.2", 2, [leaf("comment", "# c", 0), leaf("directive", "%YAML 1.2", 2)])
@@ -202,10 +212,10 @@ describe("document composition coverage", () => {
           "Directive between documents requires a document-end marker (...) after the previous document"
         )
       }
-      const state = createState("", { composeFlowMap, composeFlowSeq })
+      const state = createState("", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
       validateCrossDocumentDirectives([leaf("document", "", 0), leaf("document", "", 0)], state)
       expect(state.errors).toEqual([])
-      expect(composeAllDocuments()("---\n1\n---\n2").documents).toHaveLength(2)
+      expect(composeAllDocuments(ParseOptionsInput.make({}))("---\n1\n---\n2").documents).toHaveLength(2)
     })
   )
 
@@ -220,7 +230,7 @@ describe("document composition coverage", () => {
       ])
       expect(messages(document)).not.toContain("Trailing content after document value")
       assertTrue(S.is(YamlSeq)(document.contents))
-      assertTrue(S.is(YamlScalar)(composeFirstDocument()("hello").contents))
+      assertTrue(S.is(YamlScalar)(composeFirstDocument(ParseOptionsInput.make({}))("hello").contents))
     })
   )
 })

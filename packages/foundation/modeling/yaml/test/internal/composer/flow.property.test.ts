@@ -14,6 +14,7 @@ import type { YamlNode, YamlPair } from "@beep/yaml/YamlNode"
 import { composeFlowMap, composeFlowSeq, flattenFlowChildren } from "../../../src/internal/composer/flow.ts"
 import { createState } from "../../../src/internal/composer/state.ts"
 import { parseCSTAll } from "../../../src/internal/cstParser.ts"
+import { ParseOptionsInput } from "../../../src/internal/options.ts"
 import { fcRuns } from "../../support/fcRuns.ts"
 
 const runs = { arbitrary: fcRuns(100) }
@@ -39,7 +40,7 @@ const compose = (text: string) => {
     ),
     () => Error("Expected flow collection")
   )
-  const state = createState(text, { composeFlowMap, composeFlowSeq })
+  const state = createState(text, { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
   return { cst, state, node: cst.type === "flow-map" ? composeFlowMap(cst, state) : composeFlowSeq(cst, state) }
 }
 
@@ -75,9 +76,15 @@ describe("flow composer properties", () => {
         )}]`
         const { cst, node } = compose(text)
         const children = cst.children ?? []
-        const first = flattenFlowChildren(children, createState(text, { composeFlowMap, composeFlowSeq }))
+        const first = flattenFlowChildren(
+          children,
+          createState(text, { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
+        )
         assert.deepStrictEqual(
-          flattenFlowChildren(children, createState(text, { composeFlowMap, composeFlowSeq })),
+          flattenFlowChildren(
+            children,
+            createState(text, { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
+          ),
           first
         )
         assert.deepStrictEqual(

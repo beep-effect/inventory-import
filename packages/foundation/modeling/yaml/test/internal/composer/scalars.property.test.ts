@@ -12,6 +12,7 @@ import { composeFlowMap, composeFlowSeq } from "../../../src/internal/composer/f
 import * as C from "../../../src/internal/composer/scalars.ts"
 import { createState } from "../../../src/internal/composer/state.ts"
 import type { CstNode } from "../../../src/internal/cst.ts"
+import { ParseOptionsInput } from "../../../src/internal/options.ts"
 import { renderDoubleQuoted } from "../../../src/internal/stringifier.ts"
 import { fcRuns } from "../../support/fcRuns.ts"
 
@@ -114,7 +115,7 @@ describe("scalar parser properties", () => {
             "\n"
           )}\n`
           const cst: CstNode = { type: "block-scalar", source, offset: 0, length: source.length }
-          const state = createState(source, { composeFlowMap, composeFlowSeq })
+          const state = createState(source, { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
           const composed = C.makeScalar(cst, state)
           const expected = A.join(words, indicator === "|" ? "\n" : " ")
           expect(C.getScalarValue(cst, source)).toBe(expected)

@@ -1571,11 +1571,12 @@ const reportOverIndentedEmpty: {
  * **Example** (Materialize an anchored empty value)
  *
  * ```ts
+ * import { ParseOptionsInput } from "../options.ts"
  * import { scalarWithMeta } from "./scalars.ts"
  * import { createState, NodeMeta } from "./state.ts"
  * import { composeFlowMap, composeFlowSeq } from "./flow.ts"
  *
- * const state = createState("&a", { composeFlowMap, composeFlowSeq })
+ * const state = createState("&a", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
  * const scalar = scalarWithMeta(null, NodeMeta.make({ anchor: "a" }), state, 2, 0)
  * console.log(scalar.anchor, scalar.value) // a null
  * ```
@@ -1604,11 +1605,12 @@ export const scalarWithMeta: {
  * **Example** (Resolve a tagged empty value)
  *
  * ```ts
+ * import { ParseOptionsInput } from "../options.ts"
  * import { plainScalarWithMeta } from "./scalars.ts"
  * import { createState, NodeMeta } from "./state.ts"
  * import { composeFlowMap, composeFlowSeq } from "./flow.ts"
  *
- * const state = createState("!!str", { composeFlowMap, composeFlowSeq })
+ * const state = createState("!!str", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
  * const scalar = plainScalarWithMeta("", NodeMeta.make({ tag: "!!str" }), state, 5, 0)
  * console.log(JSON.stringify(scalar.value), scalar.tag) // "" !!str
  * ```
@@ -1634,13 +1636,14 @@ export const plainScalarWithMeta: {
  * **Example** (Compose a numeric scalar)
  *
  * ```ts
+ * import { ParseOptionsInput } from "../options.ts"
  * import { makeScalar } from "./scalars.ts";
  * import type { CstNode } from "../cst.ts";
  * import { createState } from "./state.ts";
  * import { composeFlowMap, composeFlowSeq } from "./flow.ts";
  *
  * const node: CstNode = { type: "flow-scalar", source: "42", offset: 0, length: 2 };
- * const state = createState("42", { composeFlowMap, composeFlowSeq });
+ * const state = createState("42", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}));
  * console.log(makeScalar(node, state).value) // 42
  * ```
  *
