@@ -2,7 +2,7 @@
 type: Goal
 title: Turbo's remote cache on tom-pc-1-wsl and grok-bot-vm
 description: The two machines the first goal deferred each get a write principal, a way to read their token as a 1Password reference and one `beep cache enroll`.
-status: active
+status: done
 from: explorations/turbo-remote-cache
 carriedFrom: goals/turbo-remote-cache
 ---
@@ -48,9 +48,9 @@ grok-bot-vm with
 - [x] `bun run beep cache probe` stores and reads back on tom-pc-1-wsl with that machine's own token.
 - [x] On grok-bot-vm, `node --version` and `bun --version` in the repository print the pinned 22.23.4 and 1.4.4, and
       the plan says what was changed to get there and how to undo it.
-- [ ] In a worktree of `main` on grok-bot-vm, with no `.env`, `bun run beep cache status` says the remote cache is
+- [x] In a worktree of `main` on grok-bot-vm, with no `.env`, `bun run beep cache status` says the remote cache is
       read and written and names no version that differs.
-- [ ] `bun run beep cache probe` stores and reads back on grok-bot-vm with that machine's own token.
+- [x] `bun run beep cache probe` stores and reads back on grok-bot-vm with that machine's own token.
 
 ## Decisions
 
