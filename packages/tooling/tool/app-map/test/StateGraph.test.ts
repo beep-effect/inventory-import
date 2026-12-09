@@ -84,6 +84,13 @@ describe("map state, pure parts", () => {
     expect(normaliseSnapshot(items)).toContain('- heading "Items" [level=0]')
   })
 
+  it("keeps which node holds which, so a button moved out of its group is another screen", () => {
+    const inside = `- group "Row" [ref=e1]:\n  - button "Edit" [ref=e2]\n- button "Save" [ref=e3]`
+    const beside = `- group "Row" [ref=e1]:\n- button "Edit" [ref=e2]\n- button "Save" [ref=e3]`
+    expect(normaliseSnapshot(inside)).not.toBe(normaliseSnapshot(beside))
+    expect(normaliseSnapshot(inside)).toBe(normaliseSnapshot(Str.replaceAll(inside, "ref=e", "ref=f")))
+  })
+
   it("reads the overlay on top, the selected tabs and the links", () => {
     const facts = readSnapshot(withDialog)
     expect(O.map(facts.overlay, (overlay) => [overlay.role, overlay.name])).toEqual(O.some(["dialog", "Add a person"]))
