@@ -948,16 +948,19 @@ layer(TestConsole.layer)("ci nightly-failed", (it) => {
 })
 
 /** A job of the red night as GitHub lists it, ended as given. */
-const nightJob = (name: string, end: "success" | "failure") =>
+const nightJob = (job: { readonly name: string; readonly end: "success" | "failure" }) =>
   WorkflowJob.make({
-    name,
-    conclusion: O.some(end),
+    name: job.name,
+    conclusion: O.some(job.end),
     created_at: DateTime.makeUnsafe("2026-12-09T03:00:00Z"),
     started_at: O.some(DateTime.makeUnsafe("2026-12-09T03:01:00Z")),
     completed_at: O.some(DateTime.makeUnsafe("2026-12-09T03:20:00Z"))
   })
 
-const nightJobs = [nightJob("The plan of this run", "success"), nightJob("The root laws", "failure")]
+const nightJobs = [
+  nightJob({ name: "The plan of this run", end: "success" }),
+  nightJob({ name: "The root laws", end: "failure" })
+]
 
 layer(TestConsole.layer)("ci night-red", (it) => {
   it.effect("opens the issue with the red jobs and the pull requests merged since the last green night", () =>

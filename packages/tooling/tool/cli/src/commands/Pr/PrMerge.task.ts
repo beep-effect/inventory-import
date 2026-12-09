@@ -79,6 +79,115 @@ const redSince = Effect.fn("Pr.merge.redSince")(function* (input: {
   return mainRedFor({ main, night, number: input.number, mends: input.mends })
 })
 
+/** The pull request, read and admitted: open, not a draft, into `main`, and at the head named when one is. */
+const admitted = Effect.fn("Pr.merge.admitted")(function* (request: {
+  readonly number: PrNumber
+  readonly head: O.Option<string>
+}): Effect.fn.Return<MergeTarget, RepoError, MergeGitHub> {
+  const github = yield* MergeGitHub
+  const target = yield* github.target(request.number)
+  const why = notMergeable(target)
+  if (O.isSome(why)) return yield* refused(why.value)
+  if (O.isSome(request.head) && request.head.value !== target.head)
+    return yield* pushedSince({ number: target.number, now: target.head, named: request.head.value })
+  return target
+})
+
+/** The gate's verdict now: `main` as it is, its push run and its night, and the pull request's own run. */
+const verdictNow = Effect.fn("Pr.merge.verdictNow")(function* (input: {
+  readonly target: MergeTarget
+  readonly mends: ReadonlyArray<string>
+  readonly landing: MainLanding
+}): Effect.fn.Return<MergeVerdict, RepoError, MergeGitHub | MergeCheck> {
+  const github = yield* MergeGitHub
+  const check = yield* MergeCheck
+  const { target, mends, landing } = input
+  const mainNow = yield* check.mainNow
+  const main = yield* github.mainRun
+  const night = yield* github.nightRun
+  const run = yield* github.prRun(target.head)
+  const verdict = mergeVerdict(
+    MergeInput.make({ number: target.number, head: target.head, mends, run, main, night, mainNow, landing })
+  )
+  yield* Console.log(`pr merge: ${verdict.sentence}`)
+  return verdict
+})
+
+/** Waits for the pull request's run to finish, or refuses when `--wait` was not given or the waits are spent. */
+const waitedFor = Effect.fn("Pr.merge.waitedFor")(function* (input: {
+  readonly verdict: MergeVerdict.Wait
+  readonly wait: boolean
+  readonly waits: number
+}): Effect.fn.Return<void, RepoError, MergeGitHub> {
+  if (!input.wait || input.waits >= WAITS) return yield* refused(input.verdict.sentence)
+  const github = yield* MergeGitHub
+  yield* github.watch(input.verdict.runId)
+})
+
+/**
+ * The check here of the head merged with the current `main`: refuses a conflict or a red task, and, when `main` has
+ * not moved, reads `main`'s push run and its night again, which can have turned red during it. True when `main`
+ * moved, so the gate checks again.
+ */
+const movedDuringCheck = Effect.fn("Pr.merge.movedDuringCheck")(function* (input: {
+  readonly target: MergeTarget
+  readonly mends: ReadonlyArray<string>
+  readonly verdict: MergeVerdict.Recheck
+}): Effect.fn.Return<boolean, RepoError, MergeGitHub | MergeCheck> {
+  const check = yield* MergeCheck
+  const { target, verdict } = input
+  const outcome = yield* check.recheck({ number: target.number, head: target.head, from: verdict.from, to: verdict.to })
+  if (RecheckOutcome.guards.Conflict(outcome))
+    return yield* refused(
+      `#${target.number} does not merge with main (${short(verdict.to)}): ${A.join(outcome.files, ", ")}. Merge main into the branch, push, and run this again.`
+    )
+  if (RecheckOutcome.guards.Red(outcome))
+    return yield* refused(
+      `#${target.number} merged with main (${short(verdict.to)}) fails the check here (exit ${outcome.code}); the output above names the task. Merge main into the branch, fix it, push, and run this again.`
+    )
+  const after = yield* check.mainNow
+  if (after !== verdict.to) {
+    yield* Console.log(`pr merge: main moved to ${short(after)} during the check; checking again.`)
+    return true
+  }
+  const red = yield* redSince({ number: target.number, mends: input.mends })
+  if (O.isSome(red)) return yield* refused(red.value)
+  return false
+})
+
+/**
+ * Submits the head, to the merge queue where `main` has one, which decides how it lands, and directly where it has
+ * none, and says GitHub's result.
+ */
+const submitted = Effect.fn("Pr.merge.submitted")(function* (input: {
+  readonly target: MergeTarget
+  readonly landing: MainLanding
+}): Effect.fn.Return<string, RepoError, MergeGitHub> {
+  const github = yield* MergeGitHub
+  const { target } = input
+  const submit: Effect.Effect<MergeSubmission, RepoError, MergeGitHub> = MainLanding.match(input.landing, {
+    Queue: () => enqueued(target),
+    Direct: () => github.merge({ number: target.number, head: target.head })
+  })
+  const submission = yield* submit
+  return yield* MergeSubmission.match(submission, {
+    Merged: (merged): Effect.Effect<string, RepoError> =>
+      Effect.succeed(`pr merge: #${target.number} merged at ${short(merged.commit)}.`),
+    Queued: (queued): Effect.Effect<string, RepoError> =>
+      queued.position.pipe(
+        O.match({
+          onNone: () =>
+            `pr merge: Submitted #${target.number} at head ${short(target.head)}. GitHub still shows it open. Check the merge queue for the result.`,
+          onSome: (position) =>
+            `pr merge: #${target.number} is in the merge queue at place ${position}, at head ${short(target.head)}: the queue checks it merged with main before it lands. Check the merge queue for the result.`
+        }),
+        Effect.succeed
+      ),
+    HeadMoved: (moved): Effect.Effect<string, RepoError> =>
+      Effect.fail(pushedSince({ number: target.number, now: moved.head, named: target.head }))
+  })
+})
+
 /**
  * Submits a pull request through the gate and reports GitHub's result, or says why it stopped.
  *
@@ -90,79 +199,26 @@ export const mergeThroughGate = Effect.fn("Pr.merge")(function* (request: {
   readonly head: O.Option<string>
 }): Effect.fn.Return<string, RepoError, MergeGitHub | MergeCheck> {
   const github = yield* MergeGitHub
-  const check = yield* MergeCheck
-  const target = yield* github.target(request.number)
-  const why = notMergeable(target)
-  if (O.isSome(why)) return yield* refused(why.value)
-  if (O.isSome(request.head) && request.head.value !== target.head)
-    return yield* pushedSince({ number: target.number, now: target.head, named: request.head.value })
+  const target = yield* admitted(request)
   const mends = mendsOf(target.body)
   const landing = yield* github.landing(target.number)
   let rounds = 0
   let waits = 0
   while (rounds < ROUNDS) {
-    const mainNow = yield* check.mainNow
-    const main = yield* github.mainRun
-    const night = yield* github.nightRun
-    const run = yield* github.prRun(target.head)
-    const verdict = mergeVerdict(
-      MergeInput.make({ number: target.number, head: target.head, mends, run, main, night, mainNow, landing })
-    )
-    yield* Console.log(`pr merge: ${verdict.sentence}`)
+    const verdict = yield* verdictNow({ target, mends, landing })
     if (MergeVerdict.guards.Refuse(verdict)) return yield* refused(verdict.sentence)
     if (MergeVerdict.guards.Wait(verdict)) {
-      if (!request.wait || waits >= WAITS) return yield* refused(verdict.sentence)
+      yield* waitedFor({ verdict, wait: request.wait, waits })
       waits += 1
-      yield* github.watch(verdict.runId)
       continue
     }
-    if (MergeVerdict.guards.Recheck(verdict)) {
-      const outcome = yield* check.recheck({
-        number: target.number,
-        head: target.head,
-        from: verdict.from,
-        to: verdict.to
-      })
-      if (RecheckOutcome.guards.Conflict(outcome))
-        return yield* refused(
-          `#${target.number} does not merge with main (${short(verdict.to)}): ${A.join(outcome.files, ", ")}. Merge main into the branch, push, and run this again.`
-        )
-      if (RecheckOutcome.guards.Red(outcome))
-        return yield* refused(
-          `#${target.number} merged with main (${short(verdict.to)}) fails the check here (exit ${outcome.code}); the output above names the task. Merge main into the branch, fix it, push, and run this again.`
-        )
-      const after = yield* check.mainNow
-      if (after !== verdict.to) {
-        rounds += 1
-        yield* Console.log(`pr merge: main moved to ${short(after)} during the check; checking again.`)
-        continue
-      }
-      const red = yield* redSince({ number: target.number, mends })
-      if (O.isSome(red)) return yield* refused(red.value)
+    // A `Recheck` goes round again when `main` moved during the check here; otherwise it is submitted, as `Merge`
+    // and `Queue` are.
+    if (MergeVerdict.guards.Recheck(verdict) && (yield* movedDuringCheck({ target, mends, verdict }))) {
+      rounds += 1
+      continue
     }
-    // `Merge`, `Queue`, or a `Recheck` whose check here passed on the `main` there is now: submit the head, to the
-    // merge queue where `main` has one, which decides how it lands, and directly where it has none.
-    const submit: Effect.Effect<MergeSubmission, RepoError, MergeGitHub> = MainLanding.match(landing, {
-      Queue: () => enqueued(target),
-      Direct: () => github.merge({ number: target.number, head: target.head })
-    })
-    const submission = yield* submit
-    return yield* MergeSubmission.match(submission, {
-      Merged: (merged): Effect.Effect<string, RepoError> =>
-        Effect.succeed(`pr merge: #${target.number} merged at ${short(merged.commit)}.`),
-      Queued: (queued): Effect.Effect<string, RepoError> =>
-        queued.position.pipe(
-          O.match({
-            onNone: () =>
-              `pr merge: Submitted #${target.number} at head ${short(target.head)}. GitHub still shows it open. Check the merge queue for the result.`,
-            onSome: (position) =>
-              `pr merge: #${target.number} is in the merge queue at place ${position}, at head ${short(target.head)}: the queue checks it merged with main before it lands. Check the merge queue for the result.`
-          }),
-          Effect.succeed
-        ),
-      HeadMoved: (moved): Effect.Effect<string, RepoError> =>
-        Effect.fail(pushedSince({ number: target.number, now: moved.head, named: target.head }))
-    })
+    return yield* submitted({ target, landing })
   }
   return yield* refused(
     `main moved ${ROUNDS} times while #${target.number} was being checked; run this again when merges are quieter.`

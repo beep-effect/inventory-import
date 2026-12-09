@@ -223,7 +223,7 @@ class RunOnWire extends S.Opaque<RunOnWire, { readonly brand: unique symbol }>()
 const RUNS_PAGE = 20
 
 /** A workflow run as GitHub's REST list gives it. */
-class RestRunOnWire extends S.Opaque<RestRunOnWire, { readonly brand: unique symbol }>()(
+class MergeRestRunOnWire extends S.Opaque<MergeRestRunOnWire, { readonly brand: unique symbol }>()(
   S.Struct({
     id: S.Int.pipe(S.annotateKey({ description: "The run's id" })),
     head_sha: S.String.pipe(S.annotateKey({ description: "The commit the run checked" })),
@@ -232,9 +232,9 @@ class RestRunOnWire extends S.Opaque<RestRunOnWire, { readonly brand: unique sym
 ) {}
 
 /** One page of a workflow's runs as GitHub's REST list gives it. */
-class RunsPageOnWire extends S.Opaque<RunsPageOnWire, { readonly brand: unique symbol }>()(
+class MergeRunsPageOnWire extends S.Opaque<MergeRunsPageOnWire, { readonly brand: unique symbol }>()(
   S.Struct({
-    workflow_runs: S.Array(RestRunOnWire).pipe(S.annotateKey({ description: "The page's runs, newest first" }))
+    workflow_runs: S.Array(MergeRestRunOnWire).pipe(S.annotateKey({ description: "The page's runs, newest first" }))
   }).pipe($I.annotate("MergeRunsPageOnWire", { description: "One page of a workflow's runs" }))
 ) {}
 
@@ -363,7 +363,7 @@ export const MergeGitHubLive: Layer.Layer<MergeGitHub, never, Repo> = Layer.effe
         `repos/{owner}/{repo}/actions/workflows/ci.yml/runs?branch=main&event=${query.event}` +
         `&status=completed&per_page=${RUNS_PAGE}&page=${query.page}`
       const said = yield* gh({ step, args: ["api", path], stdin: "" })
-      const wire = yield* decoded(RunsPageOnWire, step)(said)
+      const wire = yield* decoded(MergeRunsPageOnWire, step)(said)
       return A.map(wire.workflow_runs, (run) =>
         RunOnWire.make({ databaseId: run.id, headSha: run.head_sha, conclusion: O.getOrElse(run.conclusion, () => "") })
       )
@@ -373,12 +373,16 @@ export const MergeGitHubLive: Layer.Layer<MergeGitHub, never, Repo> = Layer.effe
      * `main`'s last finished run of `ci.yml` made by one event, a cancelled or skipped one passed over: page after page
      * until one ended otherwise, or the list ends.
      */
-    const lastOn = (event: string, page: number): Effect.Effect<O.Option<RunOnWire>, RepoError> =>
-      finishedPage({ event, page }).pipe(
+    const lastOn = (query: {
+      readonly event: string
+      readonly page: number
+    }): Effect.Effect<O.Option<RunOnWire>, RepoError> =>
+      finishedPage(query).pipe(
         Effect.flatMap((runs) =>
           O.match(A.findFirst(runs, ended), {
             onSome: (run) => Effect.succeedSome(run),
-            onNone: () => (A.isReadonlyArrayEmpty(runs) ? Effect.succeedNone : lastOn(event, page + 1))
+            onNone: () =>
+              A.isReadonlyArrayEmpty(runs) ? Effect.succeedNone : lastOn({ event: query.event, page: query.page + 1 })
           })
         )
       )
@@ -396,15 +400,18 @@ export const MergeGitHubLive: Layer.Layer<MergeGitHub, never, Repo> = Layer.effe
       })
     })
 
-    const mainRun: MergeGitHubShape["mainRun"] = lastOn("push", 1).pipe(
+    const mainRun: MergeGitHubShape["mainRun"] = lastOn({ event: "push", page: 1 }).pipe(
       Effect.flatMap(asMainRun),
       Effect.withSpan("MergeGitHub.mainRun")
     )
 
     // A run's id grows with each run made, so the larger of the two is the later night.
-    const nightRun: MergeGitHubShape["nightRun"] = Effect.all([lastOn("schedule", 1), lastOn("workflow_dispatch", 1)], {
-      concurrency: 1
-    }).pipe(
+    const nightRun: MergeGitHubShape["nightRun"] = Effect.all(
+      [lastOn({ event: "schedule", page: 1 }), lastOn({ event: "workflow_dispatch", page: 1 })],
+      {
+        concurrency: 1
+      }
+    ).pipe(
       Effect.map(([scheduled, asked]) =>
         A.last(
           A.sort(
