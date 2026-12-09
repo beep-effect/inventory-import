@@ -280,5 +280,9 @@ export const kindGuides: { readonly [Ending in KindEnding]: KindGuide } = {
   task: KindGuide.make({
     copy: O.some("packages/tooling/tool/cli/src/commands/Alchemy/AlchemyCeiling.task.ts"),
     laws: [...placed]
+  }),
+  fixture: KindGuide.make({
+    copy: O.some("packages/tooling/tool/app-map/src/Playwright.fixture.ts"),
+    laws: [...placed]
   })
 }

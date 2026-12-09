@@ -11,6 +11,11 @@
 `stack-evidence`: this repository's own, for `bun run beep map stack` (goals/app-mapping-tools): the public records to read
 about a target app's stack and how each finding cites its evidence.
 
+`map-test-planner`, `map-test-generator` and `map-test-healer`: Playwright 1.65.2's planner, generator and healer
+agents (`playwright init-agents`), ported by hand for `bun run beep map test` (goals/app-mapping-tools, step 23): their
+tools come from the guarded test MCP server (`map test --mcp`), their pinned model is dropped, and the generated agent
+files are never committed. A Playwright update is followed by a re-port.
+
 `explorer`: this repository's own, for `bun run beep map state` and `bun run beep map routes` (goals/app-mapping-tools):
 how an agent walks a target app inside the guarded browser and writes its state graph.
 

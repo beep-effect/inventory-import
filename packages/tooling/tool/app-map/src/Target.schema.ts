@@ -8,6 +8,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
+import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "./internal/identity.ts"
@@ -35,6 +36,29 @@ const address = S.TaggedUnion({
   }
 })
 
+/**
+ * What a listed call does on the server: reads, signs in, or writes
+ *
+ * **Details**
+ *
+ * Before recording, a browser sends a `Read` call, and a `SignIn` call only while the person signs in; every `Write`
+ * call, like every create, update, delete and child, is held until the recording browser may write.
+ *
+ * @category models
+ */
+export const CallEffect = LiteralKit(["Read", "SignIn", "Write"]).pipe(
+  $I.annotate("CallEffect", { description: "What a listed call does on the server: reads, signs in, or writes" })
+)
+export type CallEffect = typeof CallEffect.Type
+export declare namespace CallEffect {
+  /**
+   * Fields carried by the encoded representation.
+   *
+   * @category models
+   */
+  export type Encoded = CallEffect
+}
+
 const action = S.TaggedUnion({
   Create: {
     nameField: field.pipe(S.annotateKey({ description: "Argument path carrying the new record name" }))
@@ -48,7 +72,11 @@ const action = S.TaggedUnion({
   Child: {
     parentField: field.pipe(S.annotateKey({ description: "Argument path selecting the owned parent" }))
   },
-  Call: {}
+  Call: {
+    effect: CallEffect.pipe(
+      S.annotateKey({ description: "What the call does: Read and SignIn may be sent before recording, Write may not" })
+    )
+  }
 })
 
 const bodyKey = text.check(S.isPattern(/^(?!__proto__$|constructor$|prototype$)[A-Za-z_][A-Za-z0-9_]*$/))
@@ -191,11 +219,48 @@ export class Target extends S.Opaque<Target, { readonly brand: unique symbol }>(
         idFields: S.Array(field).pipe(S.annotateKey({ description: "Argument paths that reference existing records" })),
         // Explicit leaf paths prevent unknown filters, links and selectors in REST and custom inputs.
         fields: S.Array(field).pipe(S.annotateKey({ description: "Permitted scalar argument paths" })),
+        // A client that always sends an empty list or map beside its call: listing the path alone would also pass a
+        // list of strings there, since a scalar item takes its array's path.
+        emptyFields: field.pipe(
+          S.Array,
+          S.optionalKey,
+          S.annotateKey({ description: "Listed argument paths whose value must be an empty array or an empty object" })
+        ),
+        // A route that carries reads and commands alike, told apart by one field: listing that field alone would pass
+        // any value there, so a command whose other fields happen to be listed would pass as a read.
+        discriminator: S.Struct({
+          path: field.pipe(S.annotateKey({ description: "Argument path whose value names the operation" })),
+          values: S.NonEmptyArray(text).pipe(
+            S.annotateKey({ description: "Operation names the rule allows at that path" })
+          )
+        }).pipe(
+          S.optionalKey,
+          S.annotateKey({ description: "The one argument that names the operation, and the names the rule allows" })
+        ),
         httpRecordReply: HttpRecordReply.pipe(
           S.annotateKey({ description: "Explicit confirmation mapping for a single REST business write" }),
           S.optionalKey
         )
-      })
+      }).pipe(
+        S.check(
+          S.makeFilter(
+            (rule: { readonly fields: ReadonlyArray<string>; readonly emptyFields?: ReadonlyArray<string> }) =>
+              A.every(rule.emptyFields ?? [], (path) => A.contains(rule.fields, path)),
+            {
+              title: "Empty fields listed",
+              description: "Each of a rule's empty-only paths must also be one of its fields."
+            }
+          ),
+          S.makeFilter(
+            (rule: { readonly fields: ReadonlyArray<string>; readonly discriminator?: { readonly path: string } }) =>
+              rule.discriminator === undefined || A.contains(rule.fields, rule.discriminator.path),
+            {
+              title: "Discriminator listed",
+              description: "A rule's discriminator path must also be one of its fields."
+            }
+          )
+        )
+      )
     ).pipe(S.annotateKey({ description: "Explicitly authorized operations" })),
     httpCleanup: HttpCleanup.pipe(
       S.Array,
@@ -225,13 +290,14 @@ export class Target extends S.Opaque<Target, { readonly brand: unique symbol }>(
           schemaFile: S.optionalKey(text).pipe(
             S.annotateKey({ description: "Previously saved GraphQL SDL or introspection result" })
           ),
-          // Sign-in often crosses hosts by redirect. Those hops pass only until the landing check succeeds.
+          // Sign-in often crosses hosts by redirect. Those hops, the host's reads and its SignIn rules pass only until the
+          // landing check succeeds; any other method is held.
           signInHosts: text.pipe(
             S.Array,
             S.optionalKey,
             S.annotateKey({
               description:
-                "Hosts and ports the person's sign-in may reach by any method and redirect, only before the landing check succeeds; never recorded"
+                "Hosts and ports the person's sign-in may reach by redirect and read, and post to only under the target's SignIn rules, only before the landing check succeeds; never recorded"
             })
           )
         })
@@ -246,6 +312,32 @@ export class Target extends S.Opaque<Target, { readonly brand: unique symbol }>(
         S.Array,
         S.optionalKey,
         S.annotateKey({ description: "Lowercase request headers the target's client sends beyond the standard set" })
+      ),
+      // A socket the app retries on its own, such as a dev server's hot reload: still refused and logged, never counted.
+      ignoredSockets: path.pipe(
+        S.Array,
+        S.optionalKey,
+        S.annotateKey({
+          description:
+            "WebSocket paths on the target's hosts that are refused and logged without counting toward the session's stop"
+        })
+      ),
+      // A live read over a socket: the read is named in the address's `read` parameter, and the socket carries only
+      // the server's replies to it. Each frame the page sends must be one of the listed reads; nothing is written.
+      readSockets: S.Struct({
+        path: path.pipe(S.annotateKey({ description: "The WebSocket path on the target's hosts" })),
+        reads: S.Array(text).pipe(
+          S.annotateKey({
+            description: "The live read tags a socket at this path may open, as the address's read parameter names them"
+          })
+        )
+      }).pipe(
+        S.Array,
+        S.optionalKey,
+        S.annotateKey({
+          description:
+            "WebSocket paths on the target's hosts that capture carries as live reads, each with the read tags it may open"
+        })
       ),
       denyRoutes: S.Array(path).pipe(S.annotateKey({ description: "Routes that may never be recorded" })),
       denyDialogs: S.Array(text).pipe(S.annotateKey({ description: "Dialog selectors excluded from recording" })),
@@ -282,16 +374,26 @@ export class Target extends S.Opaque<Target, { readonly brand: unique symbol }>(
       S.makeFilter(
         (target: {
           readonly hosts: ReadonlyArray<string>
-          readonly rules: ReadonlyArray<{ readonly address: { readonly _tag: string; readonly host?: string } }>
+          readonly rules: ReadonlyArray<{
+            readonly address: { readonly _tag: string; readonly host?: string }
+            readonly action: { readonly _tag: string; readonly effect?: string }
+          }>
           readonly capture: {
             readonly session?: { readonly signInHosts?: ReadonlyArray<string> }
             readonly recordHosts?: ReadonlyArray<string>
           }
         }) =>
-          A.every(target.rules, ({ address }) => address.host === undefined || A.contains(target.hosts, address.host)),
+          A.every(
+            target.rules,
+            ({ address, action }) =>
+              address.host === undefined ||
+              A.contains(target.hosts, address.host) ||
+              (action.effect === CallEffect.Enum.SignIn &&
+                A.contains(target.capture.session?.signInHosts ?? [], address.host))
+          ),
         {
           title: "Rule hosts",
-          description: "A rule's host must be one of the target's hosts."
+          description: "A rule's host must be one of the target's hosts, or a sign-in host for a sign-in call."
         }
       ),
       S.makeFilter(
@@ -452,9 +554,11 @@ export declare namespace Target {
         | { readonly _tag: "Update"; readonly idField: string }
         | { readonly _tag: "Delete"; readonly idField: string }
         | { readonly _tag: "Child"; readonly parentField: string }
-        | { readonly _tag: "Call" }
+        | { readonly _tag: "Call"; readonly effect: "Read" | "SignIn" | "Write" }
       readonly idFields: ReadonlyArray<string>
       readonly fields: ReadonlyArray<string>
+      readonly emptyFields?: ReadonlyArray<string>
+      readonly discriminator?: { readonly path: string; readonly values: readonly [string, ...ReadonlyArray<string>] }
       readonly httpRecordReply?: { readonly status: number; readonly id: string; readonly version?: string }
     }>
     readonly httpCleanup?: ReadonlyArray<HttpCleanup.Encoded>
@@ -471,6 +575,8 @@ export declare namespace Target {
       }
       readonly recordHosts?: ReadonlyArray<string>
       readonly requestHeaders?: ReadonlyArray<string>
+      readonly ignoredSockets?: ReadonlyArray<string>
+      readonly readSockets?: ReadonlyArray<{ readonly path: string; readonly reads: ReadonlyArray<string> }>
       readonly denyRoutes: ReadonlyArray<string>
       readonly denyDialogs: ReadonlyArray<string>
       readonly maskFields: ReadonlyArray<string>
