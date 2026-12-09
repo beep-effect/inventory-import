@@ -319,44 +319,49 @@ export const notesOf = (request: (typeof NotesRequest)["~type.make.in"]): string
 export const linesOf = (text: string) => A.filter(Str.split("\n")(text), Str.isNonEmpty)
 
 /**
+ * A file's text with the app's version moved to another, every other byte as it was.
+ *
+ * @category models
+ */
+export interface VersionRewrite {
+  /** Data-last: the version first, for any file's text. */
+  (version: Version): (text: string) => string
+  /** Data-first: the file's text and the version. */
+  (text: string, version: Version): string
+}
+
+/** The rewrite of the version `place` holds between its two groups. */
+const versionRewrite = (place: RegExp): VersionRewrite =>
+  dual(2, (text: string, version: Version) => Str.replace(place, `$1${written(version)}$2`)(text))
+
+/**
  * The app's version file with another version, every other byte as it was.
+ *
+ * **Example** (Preserving spacing in a formatted manifest)
+ *
+ * ```ts
+ * import { withVersion } from "./ReleaseVersion.rules.ts"
+ * import { computedVersion } from "./ReleaseVersion.rules.ts"
+ *
+ * const version = computedVersion({ major: 2, minor: 1, patch: 3 })
+ *
+ * withVersion(version)('  "version": "0.1.0"') // => '  "version": "2.1.3"'
+ * ```
+ *
+ * **Example** (Updating the manifest version)
+ *
+ * ```ts
+ * import { withVersion } from "./ReleaseVersion.rules.ts"
+ * import { computedVersion } from "./ReleaseVersion.rules.ts"
+ *
+ * const version = computedVersion({ major: 2, minor: 1, patch: 3 })
+ *
+ * withVersion('{"version":"1.0.0"}', version) // => '{"version":"2.1.3"}'
+ * ```
  *
  * @category combinators
  */
-export const withVersion: {
-  /**
-   * Data-last. Preserving spacing in a formatted manifest.
-   *
-   * **Example** (Preserving spacing in a formatted manifest)
-   *
-   * ```ts
-   * import { withVersion } from "./ReleaseVersion.rules.ts"
-   * import { computedVersion } from "./ReleaseVersion.rules.ts"
-   *
-   * const version = computedVersion({ major: 2, minor: 1, patch: 3 })
-   *
-   * withVersion(version)('  "version": "0.1.0"') // => '  "version": "2.1.3"'
-   * ```
-   */
-  (version: Version): (text: string) => string
-  /**
-   * Data-first. Updating the manifest version.
-   *
-   * **Example** (Updating the manifest version)
-   *
-   * ```ts
-   * import { withVersion } from "./ReleaseVersion.rules.ts"
-   * import { computedVersion } from "./ReleaseVersion.rules.ts"
-   *
-   * const version = computedVersion({ major: 2, minor: 1, patch: 3 })
-   *
-   * withVersion('{"version":"1.0.0"}', version) // => '{"version":"2.1.3"}'
-   * ```
-   */
-  (text: string, version: Version): string
-} = dual(2, (text: string, version: Version) =>
-  Str.replace(/("version"\s*:\s*")[^"]*(")/, `$1${written(version)}$2`)(text)
-)
+export const withVersion: VersionRewrite = versionRewrite(/("version"\s*:\s*")[^"]*(")/)
 
 /**
  * The version the app's file says, if it says one.
@@ -369,42 +374,31 @@ export const versionInFile = (text: string): O.Option<Version> =>
 /**
  * The lockfile with the app's version moved, every other byte as it was.
  *
+ * **Example** (Leaving another workspace version intact)
+ *
+ * ```ts
+ * import { lockWithVersion } from "./ReleaseVersion.rules.ts"
+ * import { computedVersion } from "./ReleaseVersion.rules.ts"
+ *
+ * const version = computedVersion({ major: 2, minor: 1, patch: 3 })
+ *
+ * lockWithVersion(version)('"apps/model": {"version": "1.0.0"}') // => '"apps/model": {"version": "1.0.0"}'
+ * ```
+ *
+ * **Example** (Updating the inventory workspace in the lockfile)
+ *
+ * ```ts
+ * import { lockWithVersion } from "./ReleaseVersion.rules.ts"
+ * import { computedVersion } from "./ReleaseVersion.rules.ts"
+ *
+ * const version = computedVersion({ major: 2, minor: 1, patch: 3 })
+ *
+ * lockWithVersion('"apps/inventory": {"version": "1.0.0"}', version) // => '"apps/inventory": {"version": "2.1.3"}'
+ * ```
+ *
  * @category combinators
  */
-export const lockWithVersion: {
-  /**
-   * Data-last. Leaving another workspace version intact.
-   *
-   * **Example** (Leaving another workspace version intact)
-   *
-   * ```ts
-   * import { lockWithVersion } from "./ReleaseVersion.rules.ts"
-   * import { computedVersion } from "./ReleaseVersion.rules.ts"
-   *
-   * const version = computedVersion({ major: 2, minor: 1, patch: 3 })
-   *
-   * lockWithVersion(version)('"apps/model": {"version": "1.0.0"}') // => '"apps/model": {"version": "1.0.0"}'
-   * ```
-   */
-  (version: Version): (text: string) => string
-  /**
-   * Data-first. Updating the inventory workspace in the lockfile.
-   *
-   * **Example** (Updating the inventory workspace in the lockfile)
-   *
-   * ```ts
-   * import { lockWithVersion } from "./ReleaseVersion.rules.ts"
-   * import { computedVersion } from "./ReleaseVersion.rules.ts"
-   *
-   * const version = computedVersion({ major: 2, minor: 1, patch: 3 })
-   *
-   * lockWithVersion('"apps/inventory": {"version": "1.0.0"}', version) // => '"apps/inventory": {"version": "2.1.3"}'
-   * ```
-   */
-  (text: string, version: Version): string
-} = dual(2, (text: string, version: Version) =>
-  Str.replace(/("apps\/inventory":\s*\{[^{}]*?"version":\s*")[^"]*(")/, `$1${written(version)}$2`)(text)
-)
+export const lockWithVersion: VersionRewrite = versionRewrite(/("apps\/inventory":\s*\{[^{}]*?"version":\s*")[^"]*(")/)
 
 /** One commit as `git cherry` lists it: its hash, and whether the upstream holds a commit with the same change. */
 class Compared extends S.Opaque<Compared, { readonly brand: unique symbol }>()(

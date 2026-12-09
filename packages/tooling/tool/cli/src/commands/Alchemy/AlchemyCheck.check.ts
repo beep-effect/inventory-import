@@ -35,15 +35,30 @@ export const readPin = Effect.gen(function* () {
 })
 
 /**
+ * The paths `git ls-files -z` prints for `args`, in git's order: a failure of git is a `RepoError` with its first line.
+ *
+ * @category programs
+ */
+export const gitListed = Effect.fn("Alchemy.gitListed")(function* (
+  args: ReadonlyArray<string>
+): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
+  const repo = yield* Repo
+  const listed = yield* repo.run("git", ["ls-files", "-z", ...args])
+  if (listed.code !== 0) {
+    const said = yield* readLine(listed.stderr)
+    return yield* RepoError.make({ path: "git", message: `git ls-files failed: ${said}` })
+  }
+  return yield* readEntries(listed.stdout)
+})
+
+/**
  * Every manifest git would commit but the root's, from the root, in git's order, the ones that are there.
  *
  * @category programs
  */
 export const workspaceManifests = Effect.gen(function* () {
   const repo = yield* Repo
-  const listed = yield* repo.run("git", [
-    "ls-files",
-    "-z",
+  const entries = yield* gitListed([
     "--cached",
     "--others",
     "--exclude-standard",
@@ -51,11 +66,6 @@ export const workspaceManifests = Effect.gen(function* () {
     "package.json",
     "*/package.json"
   ])
-  if (listed.code !== 0) {
-    const said = yield* readLine(listed.stderr)
-    return yield* RepoError.make({ path: "git", message: `git ls-files failed: ${said}` })
-  }
-  const entries = yield* readEntries(listed.stdout)
   return yield* Effect.filter(
     A.filter(entries, (path) => path !== "package.json"),
     (path) => repo.exists(repo.join(repo.root, path)),

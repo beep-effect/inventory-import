@@ -4,12 +4,12 @@
  * @packageDocumentation
  */
 
-import { index, sqliteTable, text } from "drizzle-orm/sqlite-core"
-
-import { date } from "@beep/d1/DrizzleColumn"
+import { index, sqliteTable } from "drizzle-orm/sqlite-core"
 
 import { oauthClient } from "./OauthClient.table.ts"
 import { user } from "./User.table.ts"
+import { oauthConsentFields } from "./internal/authColumns.ts"
+import { d1ColumnKinds } from "./internal/d1ColumnKinds.ts"
 import { oauthChecks } from "./internal/oauthChecks.ts"
 
 /**
@@ -19,19 +19,7 @@ import { oauthChecks } from "./internal/oauthChecks.ts"
  */
 export const oauthConsent = sqliteTable(
   "oauthConsent",
-  {
-    id: text("id").primaryKey(),
-    clientId: text("clientId")
-      .notNull()
-      .references(() => oauthClient.clientId, { onDelete: "cascade" }),
-    userId: text("userId").references(() => user.id, { onDelete: "cascade" }),
-    referenceId: text("referenceId"),
-    resources: text("resources"),
-    requestedUserInfoClaims: text("requestedUserInfoClaims"),
-    scopes: text("scopes").notNull(),
-    createdAt: date("createdAt").notNull(),
-    updatedAt: date("updatedAt").notNull()
-  },
+  oauthConsentFields({ kinds: d1ColumnKinds, oauthClient, user }),
   (t) => [
     ...oauthChecks({ table: "oauthConsent", columns: t }),
     index("oauthConsent_clientId_idx").on(t.clientId),

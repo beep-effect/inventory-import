@@ -4,12 +4,12 @@
  * @packageDocumentation
  */
 
-import { index, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core"
-
-import { date } from "@beep/d1/DrizzleColumn"
+import { index, sqliteTable, uniqueIndex } from "drizzle-orm/sqlite-core"
 
 import { oauthClient } from "./OauthClient.table.ts"
 import { oauthResource } from "./OauthResource.table.ts"
+import { oauthClientResourceFields } from "./internal/authColumns.ts"
+import { d1ColumnKinds } from "./internal/d1ColumnKinds.ts"
 import { oauthChecks } from "./internal/oauthChecks.ts"
 
 /**
@@ -19,17 +19,7 @@ import { oauthChecks } from "./internal/oauthChecks.ts"
  */
 export const oauthClientResource = sqliteTable(
   "oauthClientResource",
-  {
-    id: text("id").primaryKey(),
-    clientId: text("clientId")
-      .notNull()
-      .references(() => oauthClient.clientId, { onDelete: "cascade" }),
-    resourceId: text("resourceId")
-      .notNull()
-      .references(() => oauthResource.identifier, { onDelete: "cascade" }),
-    metadata: text("metadata"),
-    createdAt: date("createdAt")
-  },
+  oauthClientResourceFields({ kinds: d1ColumnKinds, oauthClient, oauthResource }),
   (t) => [
     ...oauthChecks({ table: "oauthClientResource", columns: t }),
     index("oauthClientResource_clientId_idx").on(t.clientId),

@@ -36,7 +36,6 @@
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
-import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
@@ -48,7 +47,7 @@ import { bare, isTest } from "./idiomsCode.ts"
 import { linesOf } from "./lines.ts"
 import { nodesOf } from "./shapesCode.ts"
 import type { Node } from "./tryCode.ts"
-import { identifierName, isNode, readProgram, syntaxNodeTypes } from "./tryCode.ts"
+import { identifierName, isNode, memberProperty, readProgram } from "./tryCode.ts"
 
 /**
  * What kind of place waits in real time, or reads the wall clock
@@ -95,15 +94,6 @@ export type WaitsRead = LawRead<WaitAt>
 /** The names the global object goes by, through which `setTimeout` is reached too. */
 const globalObjects: ReadonlyArray<string> = ["globalThis", "window", "self"]
 
-/** A member's name: an identifier after a dot, or a string in brackets (`x["setTimeout"]`). */
-const propertyOf = (member: Node): O.Option<string> => {
-  const property = member["property"]
-  if (member["computed"] !== true) return identifierName(property)
-  return isNode(property) && property.type === syntaxNodeTypes.Literal && P.isString(property["value"])
-    ? O.some(property["value"])
-    : O.none()
-}
-
 /** Whether a node is `object.property`, its object one of `objects` by name. */
 const isMemberOf = (input: {
   readonly node: unknown
@@ -115,7 +105,7 @@ const isMemberOf = (input: {
     isNode(node) &&
     node.type === "MemberExpression" &&
     O.exists(identifierName(bare(node["object"])), (name) => A.contains(objects, name)) &&
-    O.exists(propertyOf(node), (name) => name === property)
+    O.exists(memberProperty(node), (name) => name === property)
   )
 }
 

@@ -28,6 +28,7 @@ import { D1CheckRefused, D1Error, D1TooManyValues, DrizzleAnswerRefused } from "
 import type { DrizzleBuilders, DrizzleBuilt, DrizzleReads, DrizzleShape } from "@beep/d1/Drizzle"
 import { Drizzle } from "@beep/d1/Drizzle"
 
+import { reasonsOf } from "./fixtures/Causes.ts"
 import { checked } from "./fixtures/Checked.ts"
 
 /** D1's message, as local workerd gives it, for a check named `name`. */
@@ -43,12 +44,6 @@ const asSqlError = (message: string) => ({
 /** A failure as the driver holds one: `D1Error`, then `SqlError`, its `reason`, and the error D1 threw. */
 const asD1Error = (message: string): D1Error =>
   D1Error.make({ stage: "Execute", statement: 0, cause: asSqlError(message) })
-
-/** The defects and the failures a Cause holds, in order. */
-const reasonsOf = <E>(cause: Cause.Cause<E>) => ({
-  defects: A.map(A.filter(cause.reasons, Cause.isDieReason), (reason) => reason.defect),
-  failures: A.map(A.filter(cause.reasons, Cause.isFailReason), (reason) => reason.error)
-})
 
 /** A D1Client that counts every read of it and answers none: `Object.create(null)` has no members of its own. */
 const countingClient = (reads: MutableHashSet.MutableHashSet<string | symbol>) =>
