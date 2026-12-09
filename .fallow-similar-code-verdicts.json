@@ -16047,6 +16047,15 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "ReorderedColumns lists the columns in runs, each with a grip to drag them. DataTableViewOptionsColumns chooses between the plain ticked list and ReorderedColumns by whether the columns can be reordered. One renders the other."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:fc428c1ef12f8a98c451fd347f8d1ab76ddd459134ac0cb17f6ee0acd4211f3a",
+      "review_key": "similar-code:review:v1:bbcf04a14eaecb6f4aeecabfcd4390a8ec2c1c7b08455778dad54d670e270ebd",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "literalsOf (ontology experiment) reads one schema AST, a single literal or a union of them, and keeps string, number and boolean literals to pick an XSD datatype; stringLiterals (data-table experiment) takes a union's member ASTs and succeeds only when every member is a string literal. Different inputs, different literal kinds, two separate experiments."
     }
   ]
 }
