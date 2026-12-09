@@ -252,6 +252,41 @@ const workerPlugins = ({
         })
       ]
 
+/**
+ * How the browser's first load is cut into files: React and Effect each get a chunk of their own, and the rest of what
+ * the page loads before anything else is one more. A deploy changes the app's code far more often than either
+ * library, so a person who comes back after one keeps the two libraries' files and fetches only the app's (about 275 kB
+ * of 448 kB brotli). A first visit fetches 12 kB more than one chunk would, in four files instead of two.
+ *
+ * Each group takes only modules on the first load (`$initial`): one that only a lazy screen imports stays in that
+ * screen's chunk. Without the last group, the modules the first load shares with lazy screens became files of their own:
+ * 41 on the first load, 31 kB more brotli.
+ *
+ * The warning limit is the budget for the largest of the three, the app's own: 1,102 kB on 2026-12-09, most of it the
+ * catalog's domain and contract, which the API client and the model clients bring in before sign-in. A chunk that grows
+ * past it warns on every build.
+ */
+const firstLoad = {
+  // decision: 2026-12-09-the-first-load-splits-react-and-effect
+  chunkSizeWarningLimit: 1150,
+  rolldownOptions: {
+    output: {
+      codeSplitting: {
+        groups: [
+          {
+            name: "react",
+            test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/,
+            tags: ["$initial"],
+            priority: 3
+          },
+          { name: "effect", test: /node_modules[\\/]effect[\\/]/, tags: ["$initial"], priority: 2 },
+          { name: "app", tags: ["$initial"], priority: 1 }
+        ]
+      }
+    }
+  }
+} satisfies NonNullable<UserConfig["build"]>
+
 /** The configuration for one run of Vite, given the names `.dev.vars` sets. */
 const configFor = ({ mode, local }: { readonly mode: string; readonly local: ReadonlyArray<string> }): UserConfig => {
   const settings = buildSettings(mode)
@@ -281,6 +316,7 @@ const configFor = ({ mode, local }: { readonly mode: string; readonly local: Rea
     // Keep every asset a file. Vite would otherwise inline small font subsets as data: URIs,
     // which the content security policy (font-src 'self') rightly blocks.
     build: { assetsInlineLimit: 0 },
+    environments: { client: { build: firstLoad } },
     // The file reader's worker is an ES module, so it loads the CSV reader or the workbook reader as a chunk of its own, only
     // the one a file needs.
     worker: { format: "es" }
