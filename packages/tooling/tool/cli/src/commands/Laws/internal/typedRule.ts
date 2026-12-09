@@ -135,7 +135,7 @@ export const typedRuleCases = () => ({
  * The lines of the findings every typed law has: a use of the rule, files git could not list, and files oxlint was
  * handed but did not read, each refusal written through the law's own `fail`.
  *
- * @category rendering
+ * @category formatting
  */
 export const typedRuleSentences = (fail: (message: string) => Line) => {
   const At = ({ note, place }: { readonly note: string; readonly place: string }): Line => err(`${place}  ${note}`)

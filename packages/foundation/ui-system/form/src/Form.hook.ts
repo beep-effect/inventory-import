@@ -24,6 +24,6 @@ export const { fieldContext, formContext, useFieldContext, useFormContext } = cr
  * The ref a box of `form` is drawn with, which says where the form is drawn. An atom holds it, so a box hands its
  * element the same function on every draw.
  *
- * @category hooks
+ * @category getters
  */
 export const useBoxRef = (form: object) => useAtomValue(boxRefOf(Eq.byReferenceUnsafe(form))).ref
