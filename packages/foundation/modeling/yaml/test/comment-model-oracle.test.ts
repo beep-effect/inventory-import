@@ -5,6 +5,7 @@ import { dual } from "effect/Function"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 
+import type { YamlParseError, YamlStringifyError } from "@beep/yaml/Yaml"
 // decision: comment-oracle-literal-parity
 import { YamlDocument } from "@beep/yaml/YamlDocument"
 import type { YamlNode } from "@beep/yaml/YamlNode"
@@ -67,7 +68,7 @@ describe("node-level comment model — oracle contract (yaml@2.9.0)", () => {
   describe("the pair itself carries nothing", () => {
     it.effect(
       "YamlPair has no comment fields at all",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError> {
         const doc = yield* YamlDocument.parse("a: 1 # t\n# lead\nb: 2\n")
         for (const pair of rootMap(doc).items) {
           assert.notProperty(
@@ -86,7 +87,7 @@ describe("node-level comment model — oracle contract (yaml@2.9.0)", () => {
   describe("attribution: which node owns which comment", () => {
     it.effect(
       "a trailing comment belongs to the VALUE node",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError> {
         const doc = yield* YamlDocument.parse("a: 1 # t\n")
         assert.deepStrictEqual(pairComments(doc, 0), { key: {}, value: { comment: " t" } })
       })
@@ -94,7 +95,7 @@ describe("node-level comment model — oracle contract (yaml@2.9.0)", () => {
 
     it.effect(
       "an own-line comment above a key belongs to the KEY node",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError> {
         const doc = yield* YamlDocument.parse("a: 1\n# section\nb: 2\n")
         assert.deepStrictEqual(pairComments(doc, 1), { key: { commentBefore: " section" }, value: {} })
       })
@@ -102,7 +103,7 @@ describe("node-level comment model — oracle contract (yaml@2.9.0)", () => {
 
     it.effect(
       "a blank line above the comment run sets spaceBefore on the KEY node",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError> {
         const doc = yield* YamlDocument.parse("a: 1\n\n# section\nb: 2\n")
         assert.deepStrictEqual(pairComments(doc, 1), {
           key: { commentBefore: " section", spaceBefore: true },
@@ -113,7 +114,7 @@ describe("node-level comment model — oracle contract (yaml@2.9.0)", () => {
 
     it.effect(
       "a key-line comment with the value below trails the KEY — a deliberate divergence",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError> {
         const doc = yield* YamlDocument.parse("a: # kc\n  1\n")
         assert.deepStrictEqual(
           pairComments(doc, 0),
@@ -132,7 +133,7 @@ describe("node-level comment model — oracle contract (yaml@2.9.0)", () => {
 
     it.effect(
       "a key-line comment on an ABSENT value lands on the key — the one placement divergence",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError> {
         const doc = yield* YamlDocument.parse("a: # kc\nb: 2\n")
         assert.deepStrictEqual(pairComments(doc, 0), { key: { comment: " kc" }, value: {} })
       })
@@ -142,7 +143,7 @@ describe("node-level comment model — oracle contract (yaml@2.9.0)", () => {
   describe("aliases carry comments (the old blanket drop is gone)", () => {
     it.effect(
       "a trailing comment on an alias value",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError> {
         const doc = yield* YamlDocument.parse("a: &x 1\nb: *x # ac\n")
         const value = rootMap(doc).items[1]?.value
         assert.instanceOf(value, YamlAlias)
@@ -153,7 +154,7 @@ describe("node-level comment model — oracle contract (yaml@2.9.0)", () => {
 
     it.effect(
       "a leading comment on an alias value",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError> {
         const doc = yield* YamlDocument.parse("a: &x 1\nb:\n  # lead\n  *x\n")
         const value = rootMap(doc).items[1]?.value
         assert.instanceOf(value, YamlAlias)
@@ -164,7 +165,7 @@ describe("node-level comment model — oracle contract (yaml@2.9.0)", () => {
 
     it.effect(
       "a comment on an alias inside a sequence",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError> {
         const doc = yield* YamlDocument.parse("a: &x 1\nb:\n  - *x # ac\n")
         const seq = rootMap(doc).items[1]?.value
         assert.instanceOf(seq, YamlSeq)
@@ -185,7 +186,7 @@ describe("node-level comment model — oracle contract (yaml@2.9.0)", () => {
     for (const [name, source] of aliasRoundtrips) {
       it.effect(
         `re-emits an alias comment byte-intact: ${name}`,
-        Effect.fnUntraced(function* () {
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError | YamlStringifyError> {
           const doc = yield* YamlDocument.parse(source)
           const out = yield* doc.stringify()
           assert.strictEqual(
@@ -204,7 +205,7 @@ describe("node-level comment model — oracle contract (yaml@2.9.0)", () => {
   describe("complex keys keep their pair's trailing comment", () => {
     it.effect(
       "a block-scalar key's pair comment lands on the value",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError> {
         const doc = yield* YamlDocument.parse("? |\n  k\n: v # t\n")
         assert.deepStrictEqual(
           commentsOf(A.getUnsafe(rootMap(doc).items, 0).value),
@@ -216,7 +217,7 @@ describe("node-level comment model — oracle contract (yaml@2.9.0)", () => {
 
     it.effect(
       "a sequence key's pair comment lands on the value",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError> {
         const doc = yield* YamlDocument.parse("? - k\n: v # t\n")
         assert.deepStrictEqual(commentsOf(A.getUnsafe(rootMap(doc).items, 0).value), { comment: " t" })
       })
@@ -224,7 +225,7 @@ describe("node-level comment model — oracle contract (yaml@2.9.0)", () => {
 
     it.effect(
       "a value's own leading comment stays on the value",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError> {
         const doc = yield* YamlDocument.parse("? - k\n:\n  # lead\n  - v\n")
         assert.deepStrictEqual(commentsOf(A.getUnsafe(rootMap(doc).items, 0).value), { commentBefore: " lead" })
       })
@@ -234,7 +235,7 @@ describe("node-level comment model — oracle contract (yaml@2.9.0)", () => {
   describe("flow collections attribute to their inner nodes", () => {
     it.effect(
       "an own-line comment inside a flow map leads the inner KEY",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError> {
         const doc = yield* YamlDocument.parse("a: {\n  # lead\n  b: 1,\n}\n")
         const inner = rootMap(doc).items[0]?.value
         assert.instanceOf(inner, YamlMap)
@@ -245,7 +246,7 @@ describe("node-level comment model — oracle contract (yaml@2.9.0)", () => {
 
     it.effect(
       "an own-line comment inside a flow seq leads the ITEM",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError> {
         const doc = yield* YamlDocument.parse("a: [\n  # lead\n  1,\n]\n")
         const inner = rootMap(doc).items[0]?.value
         assert.instanceOf(inner, YamlSeq)
@@ -256,7 +257,7 @@ describe("node-level comment model — oracle contract (yaml@2.9.0)", () => {
 
     it.effect(
       "a trailing comment after a flow collection belongs to that collection",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError> {
         const doc = yield* YamlDocument.parse("a: {b: 1} # t\n")
         assert.deepStrictEqual(commentsOf(A.getUnsafe(rootMap(doc).items, 0).value), { comment: " t" })
       })
@@ -266,7 +267,7 @@ describe("node-level comment model — oracle contract (yaml@2.9.0)", () => {
   describe("document fields follow the reference naming and attribution", () => {
     it.effect(
       "a header comment leads the FIRST KEY, not the document",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError> {
         const doc = yield* YamlDocument.parse("# hdr\na: 1\n")
         assert.isUndefined(doc.commentBefore)
         assert.isUndefined(doc.comment)
@@ -276,7 +277,7 @@ describe("node-level comment model — oracle contract (yaml@2.9.0)", () => {
 
     it.effect(
       "a trailing block is the document's `comment` (was `commentAfter`)",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError> {
         const doc = yield* YamlDocument.parse("# hdr\na: 1\n# tail\n")
         assert.strictEqual(doc.comment, " tail")
         assert.deepStrictEqual(pairComments(doc, 0), { key: { commentBefore: " hdr" }, value: {} })
@@ -285,7 +286,7 @@ describe("node-level comment model — oracle contract (yaml@2.9.0)", () => {
 
     it.effect(
       "a comment after a `...` marker is the document's `comment` too",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError> {
         const doc = yield* YamlDocument.parse("a: 1\n...\n# tail\n")
         assert.strictEqual(doc.comment, " tail")
       })
@@ -302,7 +303,7 @@ describe("node-level comment model — oracle contract (yaml@2.9.0)", () => {
     for (const [name, source] of headers) {
       it.effect(
         `captures the header comment on the scalar: ${name}`,
-        Effect.fnUntraced(function* () {
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError> {
           const doc = yield* YamlDocument.parse(source)
           const found: YamlScalar[] = []
           collectCommentedScalars(doc.contents, found)

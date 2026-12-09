@@ -7,6 +7,7 @@ import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 
+import type { YamlParseError, YamlStringifyError } from "@beep/yaml/Yaml"
 import { Yaml } from "@beep/yaml/Yaml"
 
 import { RequoteScalarInput, requoteScalarText } from "../../src/internal/requote.ts"
@@ -23,82 +24,80 @@ const printable = S.Literals(["a", " ", "'", '"', "\\", "é", "#", ":", "[", "]"
 it.effect.prop(
   "escaping requote preserves the parsed value and is idempotent",
   [printable],
-  ([value]) =>
-    Effect.gen(function* () {
-      const text = renderSingleQuoted(value)
-      const converted = O.getOrThrow(
-        requoteScalarText(
-          text,
-          RequoteScalarInput.make({ value, style: "single-quoted", offset: 0, length: text.length }),
-          '"',
-          "escaping"
-        )
+  Effect.fnUntraced(function* ([value]): Effect.fn.Return<void, YamlParseError | YamlStringifyError> {
+    const text = renderSingleQuoted(value)
+    const converted = O.getOrThrow(
+      requoteScalarText(
+        text,
+        RequoteScalarInput.make({ value, style: "single-quoted", offset: 0, length: text.length }),
+        '"',
+        "escaping"
       )
-      assert.isDefined(converted)
-      if (P.isUndefined(converted)) return
-      const parsed = yield* Yaml.parse(converted)
-      const parsed1 = yield* Yaml.parse(text)
-      assert.deepStrictEqual(parsed, parsed1)
-      assert.strictEqual(parsed, value)
-      assert.isTrue(
-        O.match(
-          requoteScalarText(
-            converted,
-            RequoteScalarInput.make({ value, style: "double-quoted", offset: 0, length: converted.length }),
-            '"',
-            "escaping"
-          ),
-          { onNone: () => true, onSome: (again) => again === converted }
-        )
-      )
-      const restored = O.getOrThrow(
+    )
+    assert.isDefined(converted)
+    if (P.isUndefined(converted)) return
+    const parsed = yield* Yaml.parse(converted)
+    const parsed1 = yield* Yaml.parse(text)
+    assert.deepStrictEqual(parsed, parsed1)
+    assert.strictEqual(parsed, value)
+    assert.isTrue(
+      O.match(
         requoteScalarText(
           converted,
           RequoteScalarInput.make({ value, style: "double-quoted", offset: 0, length: converted.length }),
-          "'",
+          '"',
           "escaping"
-        )
+        ),
+        { onNone: () => true, onSome: (again) => again === converted }
       )
-      assert.strictEqual(restored, text)
-      const stringify5 = yield* Yaml.stringify(parsed)
-      const parsed2 = yield* Yaml.parse(stringify5)
-      assert.deepStrictEqual(parsed2, parsed)
-    }),
+    )
+    const restored = O.getOrThrow(
+      requoteScalarText(
+        converted,
+        RequoteScalarInput.make({ value, style: "double-quoted", offset: 0, length: converted.length }),
+        "'",
+        "escaping"
+      )
+    )
+    assert.strictEqual(restored, text)
+    const stringify5 = yield* Yaml.stringify(parsed)
+    const parsed2 = yield* Yaml.parse(stringify5)
+    assert.deepStrictEqual(parsed2, parsed)
+  }),
   runs
 )
 
 it.effect.prop(
   "conservative quoting is byte-idempotent and preserves plain scalar values",
   [S.Literals(["a", "b", "c"]).pipe(S.Array, Arbitrary.schema)],
-  ([chars]) =>
-    Effect.gen(function* () {
-      const value = `word${A.join(chars, "")}`
-      const converted = O.getOrThrow(
-        requoteScalarText(
-          value,
-          RequoteScalarInput.make({ value, style: "plain", offset: 0, length: value.length }),
-          "'",
-          "conservative"
-        )
+  Effect.fnUntraced(function* ([chars]): Effect.fn.Return<void, YamlParseError | YamlStringifyError> {
+    const value = `word${A.join(chars, "")}`
+    const converted = O.getOrThrow(
+      requoteScalarText(
+        value,
+        RequoteScalarInput.make({ value, style: "plain", offset: 0, length: value.length }),
+        "'",
+        "conservative"
       )
-      assert.isDefined(converted)
-      if (P.isUndefined(converted)) return
-      assertSome(
-        requoteScalarText(
-          converted,
-          RequoteScalarInput.make({ value, style: "single-quoted", offset: 0, length: converted.length }),
-          "'",
-          "conservative"
-        ),
-        converted
-      )
-      const parsed = yield* Yaml.parse(converted)
-      const parsed3 = yield* Yaml.parse(value)
-      assert.deepStrictEqual(parsed, parsed3)
-      const stringify6 = yield* Yaml.stringify(parsed)
-      const parsed4 = yield* Yaml.parse(stringify6)
-      assert.deepStrictEqual(parsed4, parsed)
-    }),
+    )
+    assert.isDefined(converted)
+    if (P.isUndefined(converted)) return
+    assertSome(
+      requoteScalarText(
+        converted,
+        RequoteScalarInput.make({ value, style: "single-quoted", offset: 0, length: converted.length }),
+        "'",
+        "conservative"
+      ),
+      converted
+    )
+    const parsed = yield* Yaml.parse(converted)
+    const parsed3 = yield* Yaml.parse(value)
+    assert.deepStrictEqual(parsed, parsed3)
+    const stringify6 = yield* Yaml.stringify(parsed)
+    const parsed4 = yield* Yaml.parse(stringify6)
+    assert.deepStrictEqual(parsed4, parsed)
+  }),
   runs
 )
 

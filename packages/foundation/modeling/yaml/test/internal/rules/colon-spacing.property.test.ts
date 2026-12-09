@@ -11,13 +11,12 @@ const runs = { arbitrary: fcRuns(100) }
 it.effect.prop(
   "colonSpacingOptions: decode(encode(x)) equals x and decoding never fails",
   [Arbitrary.schema(colonSpacingOptions)],
-  ([value]) =>
-    Effect.gen(function* () {
-      const encoded = yield* S.encodeEffect(colonSpacingOptions)(value)
-      const decoded = yield* S.decodeEffect(colonSpacingOptions)(encoded)
-      assert.isTrue(S.toEquivalence(colonSpacingOptions)(decoded, value))
-      const value1 = yield* S.encodeEffect(colonSpacingOptions)(decoded)
-      assert.deepStrictEqual(value1, encoded)
-    }),
+  Effect.fnUntraced(function* ([value]): Effect.fn.Return<void, S.SchemaError> {
+    const encoded = yield* S.encodeEffect(colonSpacingOptions)(value)
+    const decoded = yield* S.decodeEffect(colonSpacingOptions)(encoded)
+    assert.isTrue(S.toEquivalence(colonSpacingOptions)(decoded, value))
+    const value1 = yield* S.encodeEffect(colonSpacingOptions)(decoded)
+    assert.deepStrictEqual(value1, encoded)
+  }),
   runs
 )

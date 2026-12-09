@@ -21,17 +21,16 @@ describe("composer state properties", () => {
   it.effect.prop(
     "NodeMeta encode/decode is lossless and decoding encoded metadata never fails",
     [Arbitrary.schema(NodeMeta)],
-    ([value]) =>
-      Effect.gen(function* () {
-        const encoded = yield* S.encodeEffect(NodeMeta)(value)
-        const decoded = yield* S.decodeEffect(NodeMeta)(encoded)
-        assert.strictEqual(S.toEquivalence(NodeMeta)(decoded, value), true)
-        const value1 = yield* S.encodeEffect(NodeMeta)(decoded)
-        assert.deepStrictEqual(value1, encoded)
-        clearMeta(decoded)
-        assert.deepStrictEqual(decoded, NodeMeta.make({}))
-        assert.strictEqual(hasMeta(decoded), false)
-      }),
+    Effect.fnUntraced(function* ([value]): Effect.fn.Return<void, S.SchemaError> {
+      const encoded = yield* S.encodeEffect(NodeMeta)(value)
+      const decoded = yield* S.decodeEffect(NodeMeta)(encoded)
+      assert.strictEqual(S.toEquivalence(NodeMeta)(decoded, value), true)
+      const value1 = yield* S.encodeEffect(NodeMeta)(decoded)
+      assert.deepStrictEqual(value1, encoded)
+      clearMeta(decoded)
+      assert.deepStrictEqual(decoded, NodeMeta.make({}))
+      assert.strictEqual(hasMeta(decoded), false)
+    }),
     runs
   )
   it.effect.prop(

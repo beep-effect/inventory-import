@@ -12,14 +12,13 @@ describe("truthy schema properties", () => {
   it.effect.prop(
     "truthyOptions: encoding decodes successfully to the original value",
     [Arbitrary.schema(truthyOptions)],
-    ([value]) =>
-      Effect.gen(function* () {
-        const encoded = yield* S.encodeEffect(truthyOptions)(value)
-        const decoded = yield* S.decodeEffect(truthyOptions)(encoded)
-        assert.isTrue(S.toEquivalence(truthyOptions)(decoded, value))
-        const value1 = yield* S.encodeEffect(truthyOptions)(decoded)
-        assert.deepStrictEqual(value1, encoded)
-      }),
+    Effect.fnUntraced(function* ([value]): Effect.fn.Return<void, S.SchemaError> {
+      const encoded = yield* S.encodeEffect(truthyOptions)(value)
+      const decoded = yield* S.decodeEffect(truthyOptions)(encoded)
+      assert.isTrue(S.toEquivalence(truthyOptions)(decoded, value))
+      const value1 = yield* S.encodeEffect(truthyOptions)(decoded)
+      assert.deepStrictEqual(value1, encoded)
+    }),
     runs
   )
 })

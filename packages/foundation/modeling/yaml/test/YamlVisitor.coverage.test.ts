@@ -8,7 +8,7 @@ import { YamlVisitor, YamlVisitorEvent } from "@beep/yaml/YamlVisitor"
 describe("YamlVisitor event fidelity", () => {
   it.effect(
     "replays the same stream after full and partial executions in event order",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const stream = YamlVisitor.visit("a: 1\n")
       const first = yield* Stream.runCollect(stream)
       assert.deepStrictEqual(
@@ -26,7 +26,7 @@ describe("YamlVisitor event fidelity", () => {
 
   it.effect(
     "visits scalar comments, aliases without comments and positioned document errors",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const events = yield* Stream.runCollect(
         YamlVisitor.visit("base:\n  # scalar lead\n  &x 1 # scalar tail\nref: *x\n")
       )
@@ -49,7 +49,7 @@ describe("YamlVisitor event fidelity", () => {
 
   it.effect(
     "places document comments around an empty and a populated document",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const events = yield* Stream.runCollect(YamlVisitor.visit("# header\n---\n# root\n[1]\n...\n# tail\n---\n...\n"))
       assert.deepStrictEqual(
         A.map(A.filter(events, YamlVisitorEvent.$is("Comment")), (e) => [e.text, e.placement, e.path]),
@@ -66,7 +66,7 @@ describe("YamlVisitor event fidelity", () => {
 
   it.effect(
     "keeps leading and trailing comments on aliases and both collection kinds",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       for (const [kind, value] of [
         ["MapStart", "&x {a: 1}"],
         ["SeqStart", "&x [1]"],
@@ -89,7 +89,7 @@ describe("YamlVisitor event fidelity", () => {
 
   it.effect(
     "emits stream errors before documents and duplicate-anchor warnings inside them",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const events = yield* Stream.runCollect(
         YamlVisitor.visit("%YAML 1.2\n---\na: &x 1\nb: &x 2\n---\n%YAML 1.2\n---\nc: 3\n")
       )
@@ -103,7 +103,7 @@ describe("YamlVisitor event fidelity", () => {
 
   it.effect(
     "uses numeric, boolean and complex key paths and omits absent value walks",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const events = yield* Stream.runCollect(YamlVisitor.visit("true: 1\n2: 3\n? [a,b]\n: x\nempty:\n"))
       assert.deepStrictEqual(
         A.map(A.filter(events, YamlVisitorEvent.$is("Pair")), (e) => [e.path, e.key, e.value]),

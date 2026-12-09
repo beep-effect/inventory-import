@@ -12,14 +12,13 @@ describe("trailing-spaces schema properties", () => {
   it.effect.prop(
     "trailingSpacesOptions: encoding decodes successfully to the original value",
     [Arbitrary.schema(trailingSpacesOptions)],
-    ([value]) =>
-      Effect.gen(function* () {
-        const encoded = yield* S.encodeEffect(trailingSpacesOptions)(value)
-        const decoded = yield* S.decodeEffect(trailingSpacesOptions)(encoded)
-        assert.isTrue(S.toEquivalence(trailingSpacesOptions)(decoded, value))
-        const value1 = yield* S.encodeEffect(trailingSpacesOptions)(decoded)
-        assert.deepStrictEqual(value1, encoded)
-      }),
+    Effect.fnUntraced(function* ([value]): Effect.fn.Return<void, S.SchemaError> {
+      const encoded = yield* S.encodeEffect(trailingSpacesOptions)(value)
+      const decoded = yield* S.decodeEffect(trailingSpacesOptions)(encoded)
+      assert.isTrue(S.toEquivalence(trailingSpacesOptions)(decoded, value))
+      const value1 = yield* S.encodeEffect(trailingSpacesOptions)(decoded)
+      assert.deepStrictEqual(value1, encoded)
+    }),
     runs
   )
 })

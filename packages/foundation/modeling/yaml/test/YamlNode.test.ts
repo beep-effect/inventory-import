@@ -9,6 +9,7 @@ import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
+import type { YamlParseError } from "@beep/yaml/Yaml"
 import { Yaml } from "@beep/yaml/Yaml"
 import { YamlAlias, YamlMap, YamlPair, YamlScalar, YamlSeq } from "@beep/yaml/YamlNode"
 
@@ -143,7 +144,7 @@ describe("YamlNode", () => {
   describe("parsed-tree integration", () => {
     it.effect(
       "navigation methods work on engine-produced documents",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError> {
         const text = "server:\n  host: localhost\n  ports:\n    - 8080"
         const value = yield* Yaml.parse(text)
         assert.deepStrictEqual(value, { server: { host: "localhost", ports: [8080] } })

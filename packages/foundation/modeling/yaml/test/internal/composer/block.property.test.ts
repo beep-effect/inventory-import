@@ -134,12 +134,11 @@ describe("block composer property floor", () => {
   it.effect.prop(
     "SemanticItem decodes its encoding without failure and preserves schema equivalence",
     [Arbitrary.schema(SemanticItem)],
-    ([value]) =>
-      Effect.gen(function* () {
-        const encoded = yield* S.encodeEffect(SemanticItem)(value)
-        const decoded = yield* S.decodeEffect(SemanticItem)(encoded)
-        assert.strictEqual(S.toEquivalence(SemanticItem)(decoded, value), true)
-      }),
+    Effect.fnUntraced(function* ([value]): Effect.fn.Return<void, S.SchemaError> {
+      const encoded = yield* S.encodeEffect(SemanticItem)(value)
+      const decoded = yield* S.decodeEffect(SemanticItem)(encoded)
+      assert.strictEqual(S.toEquivalence(SemanticItem)(decoded, value), true)
+    }),
     runs
   )
 
@@ -147,22 +146,21 @@ describe("block composer property floor", () => {
     it.effect.prop(
       `${sequence ? "sequence" : "map"} composition is repeatable and preserves values and comments through rendering`,
       [Arbitrary.schema(Sample)],
-      ([sample]) =>
-        Effect.gen(function* () {
-          const { text, children, cst } = sampleCst(sequence, sample)
-          const compose = () =>
-            sequence
-              ? composeBlockSeq(cst, createState(text, flow, ParseOptionsInput.make({})))
-              : composeBlockMap(cst, createState(text, flow, ParseOptionsInput.make({})), sampleKey)
-          const first = compose()
-          assert.deepStrictEqual(compose(), first)
-          assert.deepStrictEqual(
-            first.toValue(),
-            sequence ? [sample.value === 0 ? 0 : sample.value] : { key: sample.value === 0 ? 0 : sample.value }
-          )
-          if (sequence === false) assertFlatMapAgreement(text, children, cst, first)
-          yield* assertRenderRoundtrip(text, sample.comment)
-        }),
+      Effect.fnUntraced(function* ([sample]): Effect.fn.Return<void, YamlParseError | YamlStringifyError> {
+        const { text, children, cst } = sampleCst(sequence, sample)
+        const compose = () =>
+          sequence
+            ? composeBlockSeq(cst, createState(text, flow, ParseOptionsInput.make({})))
+            : composeBlockMap(cst, createState(text, flow, ParseOptionsInput.make({})), sampleKey)
+        const first = compose()
+        assert.deepStrictEqual(compose(), first)
+        assert.deepStrictEqual(
+          first.toValue(),
+          sequence ? [sample.value === 0 ? 0 : sample.value] : { key: sample.value === 0 ? 0 : sample.value }
+        )
+        if (sequence === false) assertFlatMapAgreement(text, children, cst, first)
+        yield* assertRenderRoundtrip(text, sample.comment)
+      }),
       runs
     )
   }

@@ -7,6 +7,7 @@ import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
 
+import type { YamlParseError } from "@beep/yaml/Yaml"
 import { Yaml, YamlParseOptions } from "@beep/yaml/Yaml"
 import { YamlVisitor, YamlVisitorEvent } from "@beep/yaml/YamlVisitor"
 
@@ -17,7 +18,7 @@ describe("YamlVisitor", () => {
   describe("visit", () => {
     it.effect(
       "emits a well-formed event sequence for a mapping",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void> {
         const events = yield* Stream.runCollect(YamlVisitor.visit("a: 1\n"))
         const tags = A.map(events, (e) => e._tag)
         assert.deepStrictEqual(tags, ["DocumentStart", "MapStart", "Pair", "Scalar", "Scalar", "MapEnd", "DocumentEnd"])
@@ -26,7 +27,7 @@ describe("YamlVisitor", () => {
 
     it.effect(
       "carries path context on nested scalar events",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void> {
         const events = yield* Stream.runCollect(YamlVisitor.visit("a:\n  b: 42\n"))
         const scalar = O.getOrThrow(A.findFirst(events, (e) => YamlVisitorEvent.$is("Scalar")(e) && e.value === 42))
         assert.isDefined(scalar)
@@ -36,7 +37,7 @@ describe("YamlVisitor", () => {
 
     it.effect(
       "emits Pair events with resolved key/value",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void> {
         const events = yield* Stream.runCollect(YamlVisitor.visit("name: Alice\n"))
         const pair = O.getOrThrow(A.findFirst(events, YamlVisitorEvent.$is("Pair")))
         assert.isDefined(pair)
@@ -47,7 +48,7 @@ describe("YamlVisitor", () => {
 
     it.effect(
       "normalizes non-finite mapping paths while retaining numeric scalar values",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void> {
         const text = "outer:\n  .nan: .nan\n  .inf: .inf\n  +.inf: +.inf\n  -.inf: -.inf\n  42: 42\n"
         const events = yield* Stream.runCollect(YamlVisitor.visit(text, YamlParseOptions.make({ uniqueKeys: false })))
         const pairs = A.filter(events, YamlVisitorEvent.$is("Pair"))
@@ -95,7 +96,7 @@ describe("YamlVisitor", () => {
 
     it.effect(
       "filter + take enables early termination",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void> {
         const events = yield* YamlVisitor.visit("a: 1\nb: 2\nc: 3\n").pipe(
           Stream.filter(YamlVisitorEvent.$is("Scalar")),
           Stream.take(1),
@@ -108,7 +109,7 @@ describe("YamlVisitor", () => {
 
     it.effect(
       "surfaces malformed input as Error events in the union and still completes",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void> {
         const events = yield* Stream.runCollect(YamlVisitor.visit("a: *undefined\n"))
         const errors = A.filter(events, YamlVisitorEvent.$is("Error"))
         assert.isAbove(errors.length, 0)
@@ -119,7 +120,7 @@ describe("YamlVisitor", () => {
 
     it.effect(
       "the maxAliasCount DoS guard carries over from the engine",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void> {
         const events = yield* Stream.runCollect(
           YamlVisitor.visit("a: &x 1\nb: *x\nc: *x\n", YamlParseOptions.make({ maxAliasCount: 1 }))
         )
@@ -130,7 +131,7 @@ describe("YamlVisitor", () => {
 
     it.effect(
       "emits per-directive events and DocumentStart directives",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void> {
         const events = yield* Stream.runCollect(YamlVisitor.visit("%YAML 1.2\n---\na: 1\n"))
         const directiveEvent = O.getOrThrow(A.findFirst(events, YamlVisitorEvent.$is("Directive")))
         assert.isDefined(directiveEvent)
@@ -144,7 +145,7 @@ describe("YamlVisitor", () => {
 
     it.effect(
       "emits a separate DocumentStart/DocumentEnd pair per document in a multi-doc stream",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void> {
         const events = yield* Stream.runCollect(YamlVisitor.visit("a: 1\n---\nb: 2\n"))
         const starts = A.filter(events, YamlVisitorEvent.$is("DocumentStart"))
         const ends = A.filter(events, YamlVisitorEvent.$is("DocumentEnd"))
@@ -165,7 +166,7 @@ describe("YamlVisitor", () => {
   describe("visitCollect replacement", () => {
     it.effect(
       "Stream.filter + runCollect covers the dropped convenience",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError> {
         const keys = yield* YamlVisitor.visit("name: x\nage: 1\n").pipe(
           Stream.filter(YamlVisitorEvent.$is("Pair")),
           Stream.map((e) => e.key),

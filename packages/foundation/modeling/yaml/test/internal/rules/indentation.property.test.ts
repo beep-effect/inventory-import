@@ -12,14 +12,13 @@ describe("indentation schema properties", () => {
   it.effect.prop(
     "indentationOptions: encoding decodes successfully to the original value",
     [Arbitrary.schema(indentationOptions)],
-    ([value]) =>
-      Effect.gen(function* () {
-        const encoded = yield* S.encodeEffect(indentationOptions)(value)
-        const decoded = yield* S.decodeEffect(indentationOptions)(encoded)
-        assert.isTrue(S.toEquivalence(indentationOptions)(decoded, value))
-        const value1 = yield* S.encodeEffect(indentationOptions)(decoded)
-        assert.deepStrictEqual(value1, encoded)
-      }),
+    Effect.fnUntraced(function* ([value]): Effect.fn.Return<void, S.SchemaError> {
+      const encoded = yield* S.encodeEffect(indentationOptions)(value)
+      const decoded = yield* S.decodeEffect(indentationOptions)(encoded)
+      assert.isTrue(S.toEquivalence(indentationOptions)(decoded, value))
+      const value1 = yield* S.encodeEffect(indentationOptions)(decoded)
+      assert.deepStrictEqual(value1, encoded)
+    }),
     runs
   )
 })

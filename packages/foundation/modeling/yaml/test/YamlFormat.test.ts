@@ -8,6 +8,7 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import type { YamlParseError, YamlStringifyError } from "@beep/yaml/Yaml"
 import { Yaml, YamlStringifyOptions } from "@beep/yaml/Yaml"
 import { YamlEdit, YamlRange } from "@beep/yaml/YamlEdit"
 import { YamlFormat, YamlFormattingOptions, YamlModificationError } from "@beep/yaml/YamlFormat"
@@ -118,7 +119,7 @@ describe("YamlFormat", () => {
 
     it.effect(
       "preserves meaning on the marker and comment shapes",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError> {
         for (const input of ["a: 1\n...\n", "a: 1\n# tail\n", "a: 1\n...\n# tail\n", "hello\n...\n"]) {
           const out = YamlFormat.formatToString(input, undefined, options)
           const original = yield* Yaml.parse(input)
@@ -225,7 +226,7 @@ describe("YamlFormat", () => {
 
     it.effect(
       "modify stays single-document: fails typed with MultiDocumentStream, never a guess",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlEdit[]> {
         const error = yield* Effect.flip(YamlFormat.modify("a: 1\n---\nb: 2\n", ["a"], 2))
         assert.instanceOf(error, YamlModificationError)
         assert.strictEqual(
@@ -280,7 +281,7 @@ describe("YamlFormat", () => {
 
     it.effect(
       "modify keeps a %TAG prologue byte for byte, never re-emits without the directive",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlModificationError> {
         const text = "%TAG !e! tag:example.com,2000:\n---\na: !e!foo bar\nb: 1\n"
         const modifyToString1 = yield* YamlFormat.modifyToString(text, ["b"], 2)
         assert.strictEqual(
@@ -299,7 +300,7 @@ describe("YamlFormat", () => {
 
     it.effect(
       "modify keeps a %YAML 1.2 compose prologue on the splice and the whole-document path",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError | YamlModificationError> {
         const text = "# compose\n%YAML 1.2\n---\nservices:\n  redis:\n    image: redis:8.10.3 # pinned\n"
         const modifyToString3 = yield* YamlFormat.modifyToString(text, ["services", "redis", "image"], "redis:8.12.0")
         assert.strictEqual(
@@ -332,7 +333,7 @@ describe("YamlFormat", () => {
 
     it.effect(
       "modify fails typed with DirectiveCarryingDocument when the --- line carries content",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlEdit[]> {
         const error = yield* Effect.flip(YamlFormat.modify("%YAML 1.2\n--- !!map\na: 1\n", ["b"], 2))
         assert.instanceOf(error, YamlModificationError)
         assert.strictEqual(error.diagnostics[0]?.code, "DirectiveCarryingDocument")
@@ -342,7 +343,7 @@ describe("YamlFormat", () => {
 
     it.effect(
       "modify reads a long CRLF prologue in linear time, refused or kept",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlModificationError | YamlEdit[]> {
         const prologue = `%YAML 1.2\r\n${Str.repeat(40)("# note\r\n\r\n  \r\n")}`
         const error = yield* Effect.flip(YamlFormat.modify(`${prologue}--- !!map\r\na: 1\r\n`, ["b"], 2))
         assert.strictEqual(
@@ -392,7 +393,7 @@ describe("YamlFormat", () => {
   describe("quoteStyle", () => {
     it.effect(
       "a modify-inserted value requiring quoting follows the option",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlModificationError> {
         const text = "deps:\n  a: 1\n"
         const modifyToString8 = yield* YamlFormat.modifyToString(text, ["deps", "a"], "*")
         assert.strictEqual(
@@ -412,7 +413,7 @@ describe("YamlFormat", () => {
 
     it.effect(
       "a modify-inserted value needing no quoting stays plain under either setting",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlModificationError> {
         const text = "deps:\n  a: 1\n"
         const modifyToString10 = yield* YamlFormat.modifyToString(
           text,
@@ -591,7 +592,7 @@ describe("YamlFormat", () => {
 
     it.effect(
       "round-trip: requoted output parses to the identical value",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError> {
         const text = "a: 'x'\nb: \"it's\"\nc: 'say \"hi\"'\nd: plain\ne:\n  - 'a\\b'\n  - \"tab\\there\"\n"
         const doubled = YamlFormat.formatToString(text, undefined, requoteDouble)
         const singled = YamlFormat.formatToString(text, undefined, requoteSingle)
@@ -613,7 +614,7 @@ describe("YamlFormat", () => {
   describe("modify — replace", () => {
     it.effect(
       "updates an existing mapping value",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError | YamlModificationError> {
         const text = "name: John\nage: 30\n"
         const edits = yield* YamlFormat.modify(text, ["name"], "Jane")
         const parsed13 = yield* Yaml.parse(apply(text, edits))
@@ -623,7 +624,7 @@ describe("YamlFormat", () => {
 
     it.effect(
       "updates a nested sequence element",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError | YamlModificationError> {
         const text = "xs:\n  - 1\n  - 2\n  - 3\n"
         const edits = yield* YamlFormat.modify(text, ["xs", 1], 99)
         const parsed14 = yield* Yaml.parse(apply(text, edits))
@@ -633,7 +634,7 @@ describe("YamlFormat", () => {
 
     it.effect(
       "byte-minimal: an untouched sibling key's line is unaffected",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError | YamlModificationError> {
         const text = "first: unchanged\nsecond: 2\n"
         const edits = yield* YamlFormat.modify(text, ["second"], 5)
         for (const edit of edits) {
@@ -652,7 +653,7 @@ describe("YamlFormat", () => {
   describe("leading byte-order mark is preserved on whole-document re-emit (#694)", () => {
     it.effect(
       "modify edits a BOM-prefixed directive or --- document instead of refusing it as a stream",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlModificationError> {
         const directive = "\uFEFF%YAML 1.2\n---\na: 1\n"
         const modifyToString16 = yield* YamlFormat.modifyToString(directive, ["a"], 2)
         assert.strictEqual(modifyToString16, "\uFEFF%YAML 1.2\n---\na: 2\n")
@@ -676,7 +677,7 @@ describe("YamlFormat", () => {
 
     it.effect(
       "modify keeps the BOM when it falls back to the whole-document pipeline",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlModificationError> {
         const modifyToString19 = yield* YamlFormat.modifyToString("\uFEFFa: 1\n", ["b"], 2)
         assert.strictEqual(modifyToString19, "\uFEFFa: 1\nb: 2\n", "insertion leaves the fast path")
         const modifyToString20 = yield* YamlFormat.modifyToString("\uFEFFa: 1\nb: 2\n", ["b"], undefined)
@@ -697,7 +698,7 @@ describe("YamlFormat", () => {
   describe("modify — insert", () => {
     it.effect(
       "appends a new key after the last one",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError | YamlModificationError> {
         const text = "a: 1\n"
         const edits = yield* YamlFormat.modify(text, ["b"], 2)
         const parsed23 = yield* Yaml.parse(apply(text, edits))
@@ -707,7 +708,7 @@ describe("YamlFormat", () => {
 
     it.effect(
       "inserts into an existing nested mapping",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError | YamlModificationError> {
         const text = "server:\n  host: localhost\n"
         const edits = yield* YamlFormat.modify(text, ["server", "port"], 8080)
         const parsed24 = yield* Yaml.parse(apply(text, edits))
@@ -719,7 +720,7 @@ describe("YamlFormat", () => {
 
     it.effect(
       "escapes a generated key containing a colon and quotes",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError | YamlModificationError> {
         const text = "a: 1\n"
         const key = `weird: key "with" quotes`
         const edits = yield* YamlFormat.modify(text, [key], "value")
@@ -732,7 +733,7 @@ describe("YamlFormat", () => {
 
     it.effect(
       "appends beyond the end of a sequence",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError | YamlModificationError> {
         const text = "xs:\n  - 1\n"
         const edits = yield* YamlFormat.modify(text, ["xs", 5], 2)
         const parsed25 = yield* Yaml.parse(apply(text, edits))
@@ -744,7 +745,7 @@ describe("YamlFormat", () => {
   describe("modify — a non-scalar value is lowered into nodes, never String()-coerced", () => {
     it.effect(
       "appends a mapping to a sequence of mappings",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError | YamlModificationError> {
         const text = "verified:\n  - by: human:spencer\n    at: 2026-09-01T00:00:00Z\nstatus: stable\n"
         const out = yield* YamlFormat.modifyToString(
           text,
@@ -774,7 +775,7 @@ describe("YamlFormat", () => {
 
     it.effect(
       "the append is one surgical insertion that leaves surrounding comments alone",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlModificationError> {
         const text = "# header\nverified:\n  - by: a # note\n    at: b\n# tail\nstatus: stable\n"
         const edits = yield* YamlFormat.modify(
           text,
@@ -794,7 +795,7 @@ describe("YamlFormat", () => {
 
     it.effect(
       "writes a sequence value as a block sequence",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError | YamlModificationError> {
         const text = "a: 1\n"
         const out = yield* YamlFormat.modifyToString(text, ["xs"], [1, "two", true])
         assert.notInclude(out, "[object Object]")
@@ -806,7 +807,7 @@ describe("YamlFormat", () => {
 
     it.effect(
       "lowers a nested graph recursively, matching Yaml.stringify on the same value",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError | YamlModificationError> {
         const value = { a: { b: [1, { c: [2, 3] }] }, e: {}, xs: [] }
         const out = yield* YamlFormat.modifyToString("root: keep\n", ["meta"], value)
         assert.notInclude(out, "[object Object]")
@@ -820,7 +821,7 @@ describe("YamlFormat", () => {
 
     it.effect(
       "replaces the whole document when the path is empty",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError | YamlModificationError> {
         const out = yield* YamlFormat.modifyToString("old: 1\n", [], { fresh: [1, 2] })
         assert.notInclude(out, "[object Object]")
         const parsed29 = yield* Yaml.parse(out)
@@ -830,7 +831,7 @@ describe("YamlFormat", () => {
 
     it.effect(
       "lowers a value shared across siblings twice rather than calling it a cycle",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError | YamlModificationError> {
         const shared = { s: 1 }
         const out = yield* YamlFormat.modifyToString("a: 1\n", ["m"], { x: shared, y: shared })
         const parsed30 = yield* Yaml.parse(out)
@@ -840,7 +841,7 @@ describe("YamlFormat", () => {
 
     it.effect(
       "lowers distinct structurally equal replacement objects and arrays",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError | YamlModificationError> {
         const out = yield* YamlFormat.modifyToString("old: 1\n", [], {
           objects: [{ value: 1 }, { value: 1 }],
           arrays: [
@@ -861,7 +862,7 @@ describe("YamlFormat", () => {
 
     it.effect(
       "unwinds replacement array ancestors before revisiting shared descendants",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError | YamlModificationError> {
         const shared = [1, 2]
         const out = yield* YamlFormat.modifyToString("old: 1\n", [], [shared, { nested: shared }, shared])
         const parsed32 = yield* Yaml.parse(out)
@@ -871,7 +872,7 @@ describe("YamlFormat", () => {
 
     it.effect(
       "catches an indirect object-array replacement cycle by reference",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void> {
         const cyclic: { children: Array<unknown> } = { children: [] }
         cyclic.children.push(cyclic)
         const code = yield* YamlFormat.modify("old: 1\n", [], cyclic).pipe(
@@ -883,7 +884,7 @@ describe("YamlFormat", () => {
 
     it.effect(
       "fails typed on a circular replacement value rather than hanging",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlEdit[]> {
         const cyclic: { a: number; self?: unknown } = { a: 1 }
         cyclic.self = cyclic
         const error = yield* Effect.flip(YamlFormat.modify("a: 1\n", ["m"], cyclic))
@@ -894,7 +895,7 @@ describe("YamlFormat", () => {
 
     it.effect(
       "fails typed on a replacement value nested past the depth cap",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlEdit[]> {
         let deep: unknown = "leaf"
         for (let i = 0; i < 300; i++) deep = { n: deep }
         const error = yield* Effect.flip(YamlFormat.modify("a: 1\n", ["m"], deep))
@@ -905,7 +906,7 @@ describe("YamlFormat", () => {
 
     it.effect(
       "fails typed when document and replacement exceed the depth cap together",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError | YamlModificationError | YamlEdit[]> {
         const text = `${Str.repeat(160)("[")}0${Str.repeat(160)("]")}\n`
         const path: number[] = []
         let replacement: unknown = "x"
@@ -931,7 +932,7 @@ describe("YamlFormat", () => {
   describe("modify — delete via undefined", () => {
     it.effect(
       "removes a mapping key",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError | YamlModificationError> {
         const text = "a: 1\nb: 2\n"
         const edits = yield* YamlFormat.modify(text, ["a"], undefined)
         const parsed33 = yield* Yaml.parse(apply(text, edits))
@@ -941,7 +942,7 @@ describe("YamlFormat", () => {
 
     it.effect(
       "removes a sequence element",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError | YamlModificationError> {
         const text = "xs:\n  - 1\n  - 2\n  - 3\n"
         const edits = yield* YamlFormat.modify(text, ["xs", 1], undefined)
         const parsed34 = yield* Yaml.parse(apply(text, edits))
@@ -951,7 +952,7 @@ describe("YamlFormat", () => {
 
     it.effect(
       "removing a missing key is a no-op",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlModificationError> {
         const text = "a: 1\n"
         const edits = yield* YamlFormat.modify(text, ["missing"], undefined)
         assert.strictEqual(apply(text, edits), text)
@@ -962,7 +963,7 @@ describe("YamlFormat", () => {
   describe("modify — failure carries diagnostics, never a reason string", () => {
     it.effect(
       "fails on malformed source with a fatal-diagnostic aggregate",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlEdit[]> {
         const error = yield* Effect.flip(YamlFormat.modify("a: *undefined_alias\n", ["a"], 1))
         assert.instanceOf(error, YamlModificationError)
         assert.strictEqual(error._tag, "YamlModificationError")
@@ -973,7 +974,7 @@ describe("YamlFormat", () => {
 
     it.effect(
       "fails navigating a missing intermediate key",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlEdit[]> {
         const error = yield* Effect.flip(YamlFormat.modify("a: 1\n", ["missing", "deep"], 2))
         assert.instanceOf(error, YamlModificationError)
         assert.isAbove(error.diagnostics.length, 0)
@@ -983,7 +984,7 @@ describe("YamlFormat", () => {
 
     it.effect(
       "fails navigating through a scalar",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlEdit[]> {
         const error = yield* Effect.flip(YamlFormat.modify("a: 1\n", ["a", "deep"], 2))
         assert.instanceOf(error, YamlModificationError)
         assert.strictEqual(error.diagnostics[0]?.code, "NotNavigable")
@@ -992,7 +993,7 @@ describe("YamlFormat", () => {
 
     it.effect(
       "fails with an out-of-bounds negative sequence index",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlEdit[]> {
         const error = yield* Effect.flip(YamlFormat.modify("xs:\n  - 1\n", ["xs", -1], 2))
         assert.instanceOf(error, YamlModificationError)
         assert.strictEqual(error.diagnostics[0]?.code, "InvalidIndex")
@@ -1001,7 +1002,7 @@ describe("YamlFormat", () => {
 
     it.effect(
       "fails navigating deeper past the end of a sequence",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlEdit[]> {
         const error = yield* Effect.flip(YamlFormat.modify("xs:\n  - 1\n", ["xs", 5, "k"], 2))
         assert.instanceOf(error, YamlModificationError)
         assert.strictEqual(error.diagnostics[0]?.code, "InvalidIndex")
@@ -1021,7 +1022,7 @@ describe("YamlFormat", () => {
       ] as const) {
         it.effect(
           `echoes ${spelling} as a tagged index and catches ${code}`,
-          Effect.fnUntraced(function* () {
+          Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlEdit[]> {
             const path = ["xs", index, "k"]
             const operation = YamlFormat.modify(source, path, 2)
             const error = yield* Effect.flip(operation)
@@ -1045,7 +1046,7 @@ describe("YamlFormat", () => {
 
     it.effect(
       "preserves positive infinity's existing final-index append behavior",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError | YamlModificationError> {
         const out = yield* YamlFormat.modifyToString("xs: [1]\n", ["xs", Number.POSITIVE_INFINITY], 2)
         const parsed35 = yield* Yaml.parse(out)
         assert.deepStrictEqual(parsed35, { xs: [1, 2] })
@@ -1054,7 +1055,7 @@ describe("YamlFormat", () => {
 
     it.effect(
       "fails navigating an empty document",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlEdit[]> {
         const error = yield* Effect.flip(YamlFormat.modify("", ["a"], 1))
         assert.instanceOf(error, YamlModificationError)
         assert.strictEqual(error.diagnostics[0]?.code, "EmptyDocument")
@@ -1065,7 +1066,7 @@ describe("YamlFormat", () => {
   describe("modifyToString", () => {
     it.effect(
       "composes applyAll with modify",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError | YamlModificationError> {
         const text = "a: 1\n"
         const out = yield* YamlFormat.modifyToString(text, ["b"], 2)
         const parsed36 = yield* Yaml.parse(out)
@@ -1075,7 +1076,7 @@ describe("YamlFormat", () => {
 
     it.effect(
       "clearing the root via an empty path yields an empty document",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError | YamlModificationError> {
         const text = "a: 1\n"
         const out = yield* YamlFormat.modifyToString(text, [], undefined)
         const parsed37 = yield* Yaml.parse(out)
@@ -1085,7 +1086,7 @@ describe("YamlFormat", () => {
 
     it.effect(
       "replacing the root via an empty path replaces the whole document",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError | YamlModificationError> {
         const text = "a: 1\n"
         const out = yield* YamlFormat.modifyToString(text, [], "just a scalar")
         const parsed38 = yield* Yaml.parse(out)
@@ -1143,7 +1144,7 @@ describe("YamlFormat", () => {
 
     it.effect(
       "still quotes a '<<' key on the value path, where there is no merge intent",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlStringifyError> {
         const out = yield* Yaml.stringify({ "<<": 1 })
         assert.include(
           out,
@@ -1207,7 +1208,7 @@ describe("YamlFormat", () => {
 
     it.effect(
       "keep-chomp trailing newlines stay in the VALUE across a format pass",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError> {
         const text = "a: |+\n  text\n\nb: 1\n"
         const before = yield* Yaml.parse(text)
         const after = yield* Yaml.parse(YamlFormat.formatToString(text))

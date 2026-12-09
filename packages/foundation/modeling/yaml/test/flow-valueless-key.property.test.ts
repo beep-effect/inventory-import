@@ -8,6 +8,7 @@ import * as S from "effect/Schema"
 
 import { parse } from "yaml"
 
+import type { YamlParseError } from "@beep/yaml/Yaml"
 import { Yaml } from "@beep/yaml/Yaml"
 
 import { fcRuns } from "./support/fcRuns.ts"
@@ -85,7 +86,7 @@ describe("value-less flow mapping keys", () => {
 
   it.effect(
     "ends an implicit flow key at `,` or `}` with an empty value (YAML 1.2 ns-flow-map-implicit-entry)",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError> {
       const keyBeforeComma = "{a, b}\n"
       const keyBeforeCommaValue = yield* Yaml.parse(keyBeforeComma)
       assert.deepStrictEqual(

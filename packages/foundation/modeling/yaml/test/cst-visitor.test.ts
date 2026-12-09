@@ -75,7 +75,7 @@ describe("CST key/value projections", () => {
   for (const { name, source, keys, values } of projections) {
     it.effect(
       name,
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void> {
         const events = [...cstEvents(source)]
         const cstKeys = A.map(
           A.filter(events, (event) => event._tag === "CstKeyEvent"),

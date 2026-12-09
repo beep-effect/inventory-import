@@ -40,17 +40,16 @@ const roundTrips: {
   it.effect.prop(
     `barrel ${name} round trip`,
     [Arbitrary.schema(schema)],
-    ([value]) =>
-      Effect.gen(function* () {
-        const encoded = yield* S.encodeEffect(schema)(value).pipe(Effect.provideContext(services))
-        const decoded = yield* S.decodeEffect(schema)(encoded).pipe(Effect.provideContext(services))
-        assert.isTrue(
-          S.toEquivalence(schema)(decoded, value),
-          "pure data codecs round-trip with an empty service context, though YamlDocument's suspended schema conservatively exposes unknown services"
-        )
-        const pipe1 = yield* S.encodeEffect(schema)(decoded).pipe(Effect.provideContext(services))
-        assert.deepStrictEqual(pipe1, encoded)
-      }),
+    Effect.fnUntraced(function* ([value]): Effect.fn.Return<void, S.SchemaError> {
+      const encoded = yield* S.encodeEffect(schema)(value).pipe(Effect.provideContext(services))
+      const decoded = yield* S.decodeEffect(schema)(encoded).pipe(Effect.provideContext(services))
+      assert.isTrue(
+        S.toEquivalence(schema)(decoded, value),
+        "pure data codecs round-trip with an empty service context, though YamlDocument's suspended schema conservatively exposes unknown services"
+      )
+      const pipe1 = yield* S.encodeEffect(schema)(decoded).pipe(Effect.provideContext(services))
+      assert.deepStrictEqual(pipe1, encoded)
+    }),
     runs
   )
 })

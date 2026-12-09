@@ -11,24 +11,22 @@ describe("Requote structural schema regressions", () => {
   it.effect.prop(
     "structural payloads round-trip through their defining schema",
     [Arbitrary.schema(RequoteScalarInput)],
-    ([input]) =>
-      Effect.gen(function* () {
-        const encoded = yield* S.encodeEffect(RequoteScalarInput)(input)
-        const value1 = yield* S.decodeEffect(RequoteScalarInput)(encoded)
-        assert.deepStrictEqual(value1, input)
-      }),
+    Effect.fnUntraced(function* ([input]): Effect.fn.Return<void, S.SchemaError> {
+      const encoded = yield* S.encodeEffect(RequoteScalarInput)(input)
+      const value1 = yield* S.decodeEffect(RequoteScalarInput)(encoded)
+      assert.deepStrictEqual(value1, input)
+    }),
     { arbitrary: fcRuns(100) }
   )
 
   it.effect.prop(
     "quote policies round-trip through their defining vocabulary",
     [Arbitrary.schema(RequoteMode)],
-    ([mode]) =>
-      Effect.gen(function* () {
-        const encoded = yield* S.encodeEffect(RequoteMode)(mode)
-        const value2 = yield* S.decodeEffect(RequoteMode)(encoded)
-        assert.strictEqual(value2, mode)
-      }),
+    Effect.fnUntraced(function* ([mode]): Effect.fn.Return<void, S.SchemaError> {
+      const encoded = yield* S.encodeEffect(RequoteMode)(mode)
+      const value2 = yield* S.decodeEffect(RequoteMode)(encoded)
+      assert.strictEqual(value2, mode)
+    }),
     { arbitrary: fcRuns(100) }
   )
 

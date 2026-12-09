@@ -10,8 +10,10 @@ import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
+import type { YamlParseError } from "@beep/yaml/Yaml"
 import { YamlStringifyOptions } from "@beep/yaml/Yaml"
 import { Yaml } from "@beep/yaml/Yaml"
+import type { YamlModificationError } from "@beep/yaml/YamlFormat"
 import { YamlFormattingOptions } from "@beep/yaml/YamlFormat"
 import { YamlFormat } from "@beep/yaml/YamlFormat"
 
@@ -23,20 +25,19 @@ describe("formatting navigation and regional fallbacks", () => {
   it.effect.prop(
     "nested sequence replacements preserve the requested value at a formatting fixed point",
     [Arbitrary.schema(S.String)],
-    ([value]) =>
-      Effect.gen(function* () {
-        const text = yield* YamlFormat.modifyToString("items:\n- name: old\n", ["items", 0, "name"], value)
-        const parsed = yield* Yaml.parse(text)
-        assert.deepStrictEqual(parsed, { items: [{ name: value }] })
-        const formatted = YamlFormat.formatToString(text)
-        assert.strictEqual(YamlFormat.formatToString(formatted), formatted)
-      }),
+    Effect.fnUntraced(function* ([value]): Effect.fn.Return<void, YamlParseError | YamlModificationError> {
+      const text = yield* YamlFormat.modifyToString("items:\n- name: old\n", ["items", 0, "name"], value)
+      const parsed = yield* Yaml.parse(text)
+      assert.deepStrictEqual(parsed, { items: [{ name: value }] })
+      const formatted = YamlFormat.formatToString(text)
+      assert.strictEqual(YamlFormat.formatToString(formatted), formatted)
+    }),
     { arbitrary: fcRuns(100) }
   )
 
   it.effect(
     "regional and full edits preserve navigation and replacement semantics",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, string | YamlParseError | YamlModificationError> {
       for (const path of [
         ["items", 0, "name"],
         ["items", "0", "name"]
@@ -98,7 +99,7 @@ describe("formatting navigation and regional fallbacks", () => {
 
   it.effect(
     "unexpected replacement getters retain their defect",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const defect = new Error("replacement getter")
       const value = {
         get key(): unknown {
@@ -123,7 +124,7 @@ describe("formatting navigation and regional fallbacks", () => {
 
   it.effect(
     "unexpected document serialization failures retain their defect",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const defect = new Error("document serialization defect")
       const exit = yield* Effect.acquireUseRelease(
         Effect.sync(() =>

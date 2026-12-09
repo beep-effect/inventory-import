@@ -23,7 +23,7 @@ const nestedTooDeep = YamlDocument.make({ contents: tooDeep, errors: [], warning
 describe("document uncovered contracts", () => {
   it.effect(
     "stream fatal diagnostics aggregate from directives and documents",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError | YamlDocument[]> {
       const documents = yield* YamlDocument.parseAll("---\na: 1\n---\nb: 2\n")
       assert.deepStrictEqual(
         A.map(documents, (doc) => doc.toValue()),
@@ -54,7 +54,7 @@ describe("document uncovered contracts", () => {
   )
   it.effect(
     "nesting past the limit becomes typed document and codec failures",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, string> {
       const error = yield* Effect.flip(nestedTooDeep.stringify())
       assert.instanceOf(error, YamlStringifyError)
       assert.deepStrictEqual(
@@ -69,7 +69,7 @@ describe("document uncovered contracts", () => {
   )
   it.effect(
     "unexpected scalar getter defects propagate without becoming stringify errors",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const defect = YamlStringifyError.make({ diagnostics: [], value: "getter" })
       const scalar = YamlScalar.make({ value: "x", style: "plain", offset: 0, length: 1 })
       const node = Object.defineProperty(scalar, "value", {

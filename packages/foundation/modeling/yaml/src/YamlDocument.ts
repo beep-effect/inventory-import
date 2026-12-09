@@ -176,7 +176,10 @@ export class YamlDocument extends S.Class<YamlDocument, { readonly brand: unique
     (text: string, options?: YamlParseOptions): Effect.Effect<YamlDocument, YamlParseError>
   } = dual(
     (args) => P.isString(args[0]),
-    Effect.fn("YamlDocument.parse")(function* (text: string, options?: YamlParseOptions) {
+    Effect.fn("YamlDocument.parse")(function* (
+      text: string,
+      options?: YamlParseOptions
+    ): Effect.fn.Return<YamlDocument, YamlParseError> {
       const index = YamlDiagnostic.positionIndex(text)
       const raw = composeFirstDocument(text, ParseOptionsInput.fromOptions(options))
       const fatal = A.filter(raw.errors, (e) => isFatalCode(e.code))
@@ -217,7 +220,10 @@ export class YamlDocument extends S.Class<YamlDocument, { readonly brand: unique
     (text: string, options?: YamlParseOptions): Effect.Effect<Array<YamlDocument>, YamlParseError>
   } = dual(
     (args) => P.isString(args[0]),
-    Effect.fn("YamlDocument.parseAll")(function* (text: string, options?: YamlParseOptions) {
+    Effect.fn("YamlDocument.parseAll")(function* (
+      text: string,
+      options?: YamlParseOptions
+    ): Effect.fn.Return<YamlDocument[], YamlParseError> {
       const index = YamlDiagnostic.positionIndex(text)
       const { documents, streamErrors } = composeAllDocuments(text, ParseOptionsInput.fromOptions(options))
       const fatal = [

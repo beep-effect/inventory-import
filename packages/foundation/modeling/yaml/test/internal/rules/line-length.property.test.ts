@@ -12,14 +12,13 @@ describe("line-length schema properties", () => {
   it.effect.prop(
     "lineLengthOptions: encoding decodes successfully to the original value",
     [Arbitrary.schema(lineLengthOptions)],
-    ([value]) =>
-      Effect.gen(function* () {
-        const encoded = yield* S.encodeEffect(lineLengthOptions)(value)
-        const decoded = yield* S.decodeEffect(lineLengthOptions)(encoded)
-        assert.isTrue(S.toEquivalence(lineLengthOptions)(decoded, value))
-        const value1 = yield* S.encodeEffect(lineLengthOptions)(decoded)
-        assert.deepStrictEqual(value1, encoded)
-      }),
+    Effect.fnUntraced(function* ([value]): Effect.fn.Return<void, S.SchemaError> {
+      const encoded = yield* S.encodeEffect(lineLengthOptions)(value)
+      const decoded = yield* S.decodeEffect(lineLengthOptions)(encoded)
+      assert.isTrue(S.toEquivalence(lineLengthOptions)(decoded, value))
+      const value1 = yield* S.encodeEffect(lineLengthOptions)(decoded)
+      assert.deepStrictEqual(value1, encoded)
+    }),
     runs
   )
 })

@@ -11,14 +11,13 @@ for (const [id, schema] of builtinOptionsEntries) {
   it.effect.prop(
     `catalog ${id}: encode/decode preserves options and decoding never fails`,
     [Arbitrary.schema(schema)],
-    ([value]) =>
-      Effect.gen(function* () {
-        const encoded = yield* S.encodeEffect(schema)(value)
-        const decoded = yield* S.decodeEffect(schema)(encoded)
-        assert.isTrue(S.toEquivalence(schema)(decoded, value))
-        const value1 = yield* S.encodeEffect(schema)(decoded)
-        assert.deepStrictEqual(value1, encoded)
-      }),
+    Effect.fnUntraced(function* ([value]): Effect.fn.Return<void, S.SchemaError> {
+      const encoded = yield* S.encodeEffect(schema)(value)
+      const decoded = yield* S.decodeEffect(schema)(encoded)
+      assert.isTrue(S.toEquivalence(schema)(decoded, value))
+      const value1 = yield* S.encodeEffect(schema)(decoded)
+      assert.deepStrictEqual(value1, encoded)
+    }),
     runs
   )
 }

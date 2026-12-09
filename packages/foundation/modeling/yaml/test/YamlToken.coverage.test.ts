@@ -8,7 +8,7 @@ import { YamlTokens } from "@beep/yaml/YamlToken"
 describe("YamlTokens runtime API", () => {
   it.effect(
     "positions streamed tokens across CR, LF and CRLF",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const tokens = yield* Stream.runCollect(YamlTokens.stream("a\rb\r\nc\nd"))
       assert.deepStrictEqual(
         A.map(

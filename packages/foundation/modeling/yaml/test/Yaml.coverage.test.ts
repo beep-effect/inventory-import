@@ -33,7 +33,7 @@ const bomb = A.join(
 describe("facade uncovered contracts", () => {
   it.effect(
     "retains nested alias bindings across duplicate anchors in values, streams and documents",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError> {
       for (const [text, expected] of [
         ["a: &x 1\nb: &y [*x]\nc: &x 2\nd: *y\n", { a: 1, b: [1], c: 2, d: [1] }],
         ["a: &x 1\nb: &y [*x]\nc: &x [*y]\nd: *y\n", { a: 1, b: [1], c: [[1]], d: [1] }]
@@ -55,7 +55,7 @@ describe("facade uncovered contracts", () => {
   )
   it.effect(
     "keeps source cycles typed and bounds direct AST cycles with the extraction budget failure",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const text = "a: &x [*x]\n"
       for (const parse of [Yaml.parse(text), Yaml.parseAll(text)]) {
         const error = yield* Effect.matchEffect(parse, { onFailure: Effect.succeed, onSuccess: Effect.die })
@@ -99,7 +99,7 @@ describe("facade uncovered contracts", () => {
   )
   it.effect(
     "stream expansion budget fails typed",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, readonly unknown[]> {
       const error = yield* Effect.flip(Yaml.parseAll(bomb))
       assert.deepStrictEqual(
         A.map(error.diagnostics, (d) => d.code),
@@ -119,7 +119,7 @@ describe("facade uncovered contracts", () => {
   )
   it.effect(
     "codec errors retain parse and stringify diagnostics, including streams",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, string | readonly unknown[] | S.SchemaError> {
       const single = Yaml.fromString()
       const stream = Yaml.allFromString()
       const parse = yield* Effect.match(S.decodeEffect(single)("*missing"), {
@@ -139,7 +139,7 @@ describe("facade uncovered contracts", () => {
   )
   it.effect(
     "unexpected value getters propagate their defect in both stringify paths",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const defect = YamlStringifyError.make({ diagnostics: [], value: "getter" })
       const value = {
         get key(): unknown {
@@ -184,12 +184,11 @@ describe("YamlParseOptions schema property", () => {
   it.effect.prop(
     "YamlParseOptions decodes its encoding and preserves schema equivalence",
     [Arbitrary.schema(YamlParseOptions)],
-    ([value]) =>
-      Effect.gen(function* () {
-        const encoded = yield* S.encodeEffect(YamlParseOptions)(value)
-        const decoded = yield* S.decodeEffect(YamlParseOptions)(encoded)
-        assert.isTrue(S.toEquivalence(YamlParseOptions)(decoded, value))
-      }),
+    Effect.fnUntraced(function* ([value]): Effect.fn.Return<void, S.SchemaError> {
+      const encoded = yield* S.encodeEffect(YamlParseOptions)(value)
+      const decoded = yield* S.decodeEffect(YamlParseOptions)(encoded)
+      assert.isTrue(S.toEquivalence(YamlParseOptions)(decoded, value))
+    }),
     { arbitrary: fcRuns(100) }
   )
 })

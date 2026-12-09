@@ -6,7 +6,9 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import type { YamlParseError } from "@beep/yaml/Yaml"
 import { Yaml, YamlStringifyOptions } from "@beep/yaml/Yaml"
+import type { YamlEdit } from "@beep/yaml/YamlEdit"
 import { YamlFormat, YamlModificationError } from "@beep/yaml/YamlFormat"
 
 const modify = YamlFormat.modify
@@ -15,7 +17,7 @@ const modifyToString = YamlFormat.modifyToString
 describe("YamlFormat.modify region-confined scalar replacement (#659)", () => {
   it.effect(
     "preserves regional NaN and positive zero while negative zero takes the full rewrite",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlModificationError> {
       const text = "a: 1 # value\r\nb: 2\r\n"
       const modifyToString1 = yield* modifyToString(text, ["a"], 0)
       assert.strictEqual(modifyToString1, "a: 0 # value\r\nb: 2\r\n")
@@ -33,7 +35,7 @@ describe("YamlFormat.modify region-confined scalar replacement (#659)", () => {
 
   it.effect(
     "preserves single quotes and CRLF line endings — the issue repro",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlModificationError> {
       const text = "generated:\r\n  by: x\r\n  at: '2020-01-01T00:00:00Z'\r\n"
       const out = yield* modifyToString(text, ["generated", "at"], "2026-01-01T00:00:00Z")
       assert.strictEqual(out, "generated:\r\n  by: x\r\n  at: '2026-01-01T00:00:00Z'\r\n")
@@ -42,7 +44,7 @@ describe("YamlFormat.modify region-confined scalar replacement (#659)", () => {
 
   it.effect(
     "emits exactly one edit confined to the scalar span",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlModificationError> {
       const text = "generated:\n  by: x\n  at: '2020-01-01T00:00:00Z'\n"
       const edits = yield* modify(text, ["generated", "at"], "2026-01-01T00:00:00Z")
       assert.strictEqual(edits.length, 1)
@@ -55,7 +57,7 @@ describe("YamlFormat.modify region-confined scalar replacement (#659)", () => {
 
   it.effect(
     "preserves double-quote style",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlModificationError> {
       const text = 'a: 1\nb: "two"\n'
       const out = yield* modifyToString(text, ["b"], "three")
       assert.strictEqual(out, 'a: 1\nb: "three"\n')
@@ -64,7 +66,7 @@ describe("YamlFormat.modify region-confined scalar replacement (#659)", () => {
 
   it.effect(
     "preserves plain style",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlModificationError> {
       const text = "a: hello\nb: 2\n"
       const edits = yield* modify(text, ["a"], "world")
       assert.strictEqual(edits.length, 1)
@@ -75,7 +77,7 @@ describe("YamlFormat.modify region-confined scalar replacement (#659)", () => {
 
   it.effect(
     "quotes a plain-target value that cannot stay plain, regionally",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlModificationError> {
       const text = "flag: value\nother: 1\n"
       const out = yield* modifyToString(text, ["flag"], "123")
       assert.isTrue(
@@ -92,7 +94,7 @@ describe("YamlFormat.modify region-confined scalar replacement (#659)", () => {
 
   it.effect(
     "renders a non-string into a quoted target plain (type-correct), still regional",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlModificationError> {
       const text = "count: '5'\nkeep: x\n"
       const out = yield* modifyToString(text, ["count"], 7)
       assert.strictEqual(out, "count: 7\nkeep: x\n")
@@ -102,7 +104,7 @@ describe("YamlFormat.modify region-confined scalar replacement (#659)", () => {
 
   it.effect(
     "handles booleans into quoted targets without quoting them; null keeps the pipeline",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlModificationError> {
       const modifyToString7 = yield* modifyToString('a: "x"\n', ["a"], true)
       assert.strictEqual(modifyToString7, "a: true\n")
       const modifyToString8 = yield* modifyToString("a: 'x'\n", ["a"], null)
@@ -116,7 +118,7 @@ describe("YamlFormat.modify region-confined scalar replacement (#659)", () => {
 
   it.effect(
     "preserves a same-line trailing comment (it lives outside the span)",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlModificationError> {
       const text = "a: 'v' # note\nb: 2\n"
       const out = yield* modifyToString(text, ["a"], "w")
       assert.strictEqual(out, "a: 'w' # note\nb: 2\n")
@@ -125,7 +127,7 @@ describe("YamlFormat.modify region-confined scalar replacement (#659)", () => {
 
   it.effect(
     "leaves LF bytes outside the span untouched, including EOF newline",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlModificationError> {
       const text = "# header\n\nlist:\n  - 'one'\n  - two\n\n# footer\n"
       const out = yield* modifyToString(text, ["list", 0], "uno")
       assert.strictEqual(out, "# header\n\nlist:\n  - 'uno'\n  - two\n\n# footer\n")
@@ -134,7 +136,7 @@ describe("YamlFormat.modify region-confined scalar replacement (#659)", () => {
 
   it.effect(
     "returns no edits for a no-op replacement",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlModificationError> {
       const text = "a: 'same'\r\n"
       assert.strictEqual((yield* modify(text, ["a"], "same")).length, 0)
       const modifyToString9 = yield* modifyToString(text, ["a"], "same")
@@ -144,7 +146,7 @@ describe("YamlFormat.modify region-confined scalar replacement (#659)", () => {
 
   it.effect(
     "escapes an embedded single quote in single-quoted style",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlModificationError> {
       const text = "a: 'plain'\n"
       const modifyToString10 = yield* modifyToString(text, ["a"], "it's")
       assert.strictEqual(modifyToString10, "a: 'it''s'\n")
@@ -153,7 +155,7 @@ describe("YamlFormat.modify region-confined scalar replacement (#659)", () => {
 
   it.effect(
     "escapes newlines in double-quoted style without touching the rest",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlModificationError> {
       const text = 'a: "x"\r\nb: 1\r\n'
       const modifyToString11 = yield* modifyToString(text, ["a"], "line1\nline2")
       assert.strictEqual(modifyToString11, 'a: "line1\\nline2"\r\nb: 1\r\n')
@@ -162,7 +164,7 @@ describe("YamlFormat.modify region-confined scalar replacement (#659)", () => {
 
   it.effect(
     "falls back to the full pipeline when a single-quoted target gets an unquotable value",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlModificationError> {
       const text = "a: 'x'\nb: 1\n"
       const out = yield* modifyToString(text, ["a"], "has\ttab")
       assert.ok(
@@ -175,7 +177,7 @@ describe("YamlFormat.modify region-confined scalar replacement (#659)", () => {
 
   it.effect(
     "falls back for object values (synthesized subtree, existing behavior)",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlModificationError> {
       const text = "a: 'x'\nb: 1\n"
       const out = yield* modifyToString(text, ["a"], { nested: true })
       assert.ok(Str.includes("nested: true")(out))
@@ -185,7 +187,7 @@ describe("YamlFormat.modify region-confined scalar replacement (#659)", () => {
 
   it.effect(
     "falls back for removals and insertions (existing behavior)",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlModificationError> {
       const text = "a: 'x'\nb: 1\n"
       const modifyToString12 = yield* modifyToString(text, ["a"], undefined)
       assert.strictEqual(modifyToString12, "b: 1\n")
@@ -196,7 +198,7 @@ describe("YamlFormat.modify region-confined scalar replacement (#659)", () => {
 
   it.effect(
     "falls back for block scalar targets",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlModificationError> {
       const text = "a: |\n  line1\n  line2\nb: 1\n"
       const modifyToString14 = yield* modifyToString(text, ["a"], "replaced")
       assert.strictEqual(
@@ -209,7 +211,7 @@ describe("YamlFormat.modify region-confined scalar replacement (#659)", () => {
 
   it.effect(
     "falls back for tagged targets and splices anchored ones",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlModificationError> {
       const modifyToString15 = yield* modifyToString("a: !str 'x'\nb: 1\n", ["a"], "y")
       assert.strictEqual(
         modifyToString15,
@@ -227,7 +229,7 @@ describe("YamlFormat.modify region-confined scalar replacement (#659)", () => {
 
   it.effect(
     "keeps a replaced anchor so aliases resolve to the new value",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError | YamlModificationError> {
       const mapping = yield* modifyToString("a: &an x # c\nb: *an\n", ["a"], "y")
       assert.strictEqual(mapping, "a: &an y # c\nb: *an\n")
       const parsed = yield* Yaml.parse(mapping)
@@ -258,7 +260,7 @@ describe("YamlFormat.modify region-confined scalar replacement (#659)", () => {
 
   it.effect(
     "keeps an anchored empty-string replacement a quoted empty string",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError | YamlModificationError> {
       const spliced = yield* modifyToString("a: &an x\nb: *an\n", ["a"], "")
       assert.strictEqual(spliced, "a: &an ''\nb: *an\n")
       const parsed21 = yield* Yaml.parse(spliced)
@@ -314,7 +316,7 @@ describe("YamlFormat.modify region-confined scalar replacement (#659)", () => {
 
   it.effect(
     "falls back for a multi-line quoted span",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlModificationError> {
       const text = "a: 'one\n  two'\nb: 1\n"
       const modifyToString26 = yield* modifyToString(text, ["a"], "joined")
       assert.strictEqual(modifyToString26, "a: joined\nb: 1\n")
@@ -323,7 +325,7 @@ describe("YamlFormat.modify region-confined scalar replacement (#659)", () => {
 
   it.effect(
     "falls back to the whole-document pipeline on an explicit defaultScalarStyle",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlModificationError> {
       const text = "a: 'x'\nb: 1\n"
       const out = yield* modifyToString(
         text,
@@ -341,7 +343,7 @@ describe("YamlFormat.modify region-confined scalar replacement (#659)", () => {
 
   it.effect(
     "falls back to the whole-document pipeline on forceDefaultStyles",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlModificationError> {
       const modifyToString27 = yield* modifyToString(
         "a: 'x' # note\r\nb: 1\r\n",
         ["a"],
@@ -358,7 +360,7 @@ describe("YamlFormat.modify region-confined scalar replacement (#659)", () => {
 
   it.effect(
     "falls back to the whole-document pipeline on sortKeys",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlModificationError> {
       const modifyToString28 = yield* modifyToString(
         "b: 'x'\na: 1\n",
         ["b"],
@@ -375,7 +377,7 @@ describe("YamlFormat.modify region-confined scalar replacement (#659)", () => {
 
   it.effect(
     "falls back to the whole-document pipeline on indent",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlModificationError> {
       const modifyToString29 = yield* modifyToString(
         "a:\n    k: 'x'\n",
         ["a", "k"],
@@ -392,7 +394,7 @@ describe("YamlFormat.modify region-confined scalar replacement (#659)", () => {
 
   it.effect(
     "falls back to the whole-document pipeline on finalNewline",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlModificationError> {
       const modifyToString30 = yield* modifyToString(
         "a: 'x'\n",
         ["a"],
@@ -409,7 +411,7 @@ describe("YamlFormat.modify region-confined scalar replacement (#659)", () => {
 
   it.effect(
     "falls back to the whole-document pipeline on indentSequences",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlModificationError> {
       const modifyToString31 = yield* modifyToString(
         "a:\n  - 'x'\n",
         ["a", 0],
@@ -426,7 +428,7 @@ describe("YamlFormat.modify region-confined scalar replacement (#659)", () => {
 
   it.effect(
     "keeps typed navigation errors unchanged",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlEdit[]> {
       const text = "a: 1\n"
       const error = yield* Effect.flip(YamlFormat.modify(text, ["missing", "deeper"], "v"))
       assert.ok(S.is(YamlModificationError)(error))
@@ -436,7 +438,7 @@ describe("YamlFormat.modify region-confined scalar replacement (#659)", () => {
 
   it.effect(
     "still refuses multi-document streams on the fast path shape and splices under directives",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlModificationError> {
       const stream = "a: '1'\n---\na: '2'\n"
       const streamResult = yield* Effect.exit(YamlFormat.modify(stream, ["a"], "x"))
       assertExitFailure(streamResult, streamResult.pipe(Exit.getCause, O.getOrThrow))
@@ -451,7 +453,7 @@ describe("YamlFormat.modify region-confined scalar replacement (#659)", () => {
 
   it.effect(
     "splices sequence elements regionally",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlModificationError> {
       const text = "list:\r\n  - 'a'\r\n  - \"b\"\r\n  - c\r\n"
       const modifyToString33 = yield* modifyToString(text, ["list", 0], "A")
       assert.strictEqual(modifyToString33, "list:\r\n  - 'A'\r\n  - \"b\"\r\n  - c\r\n")
@@ -464,7 +466,7 @@ describe("YamlFormat.modify region-confined scalar replacement (#659)", () => {
 
   it.effect(
     "quotes a plain replacement carrying a flow indicator when the target sits in a flow collection (#695)",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlModificationError> {
       const modifyToString36 = yield* modifyToString("a: [x, y]\n", ["a", 0], "p, q")
       assert.strictEqual(modifyToString36, "a: ['p, q', y]\n")
       const modifyToString37 = yield* modifyToString("a: {b: x, c: y}\n", ["a", "b"], "p,q")
@@ -483,7 +485,7 @@ describe("YamlFormat.modify region-confined scalar replacement (#659)", () => {
 
   it.effect(
     "a replacement without a flow indicator stays plain inside a flow collection",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlModificationError> {
       const modifyToString39 = yield* modifyToString("a: [x, y]\n", ["a", 0], "p q")
       assert.strictEqual(modifyToString39, "a: [p q, y]\n")
     })
@@ -491,7 +493,7 @@ describe("YamlFormat.modify region-confined scalar replacement (#659)", () => {
 
   it.effect(
     "finds the first key behind a leading BOM and keeps the BOM (#694)",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlModificationError> {
       const modifyToString40 = yield* modifyToString("\uFEFFa: 'x'\nb: 1\n", ["a"], "y")
       assert.strictEqual(modifyToString40, "\uFEFFa: 'y'\nb: 1\n")
     })

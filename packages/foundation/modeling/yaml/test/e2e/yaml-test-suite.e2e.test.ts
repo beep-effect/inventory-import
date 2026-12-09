@@ -78,7 +78,7 @@ const parseDocumentValues = (yaml: string) =>
     )
   )
 
-const assertJsonMatch = Effect.fn(function* (tc: TestCase) {
+const assertJsonMatch = Effect.fn(function* (tc: TestCase): Effect.fn.Return<void, RawParseFailure> {
   const json = O.getOrThrow(tc.json)
   if (tc.isMultiDocument) {
     const values = yield* parseDocumentValues(tc.yaml)
@@ -89,7 +89,7 @@ const assertJsonMatch = Effect.fn(function* (tc: TestCase) {
   }
 })
 
-const canonicalOutput = Effect.fn(function* (tc: TestCase) {
+const canonicalOutput = Effect.fn(function* (tc: TestCase): Effect.fn.Return<string, RawParseFailure> {
   if (tc.isMultiDocument) {
     const docs = yield* parseAllDocuments(tc.yaml, parseOptions())
     const parts = A.map(docs, (doc) => stringifyDocument(doc, StringifyOptionsInput.make({ forceDefaultStyles: true })))
@@ -113,7 +113,7 @@ const assertRoundtrip: {
   })
 )
 
-const assertStringifyRoundtrip = Effect.fn(function* (tc: TestCase) {
+const assertStringifyRoundtrip = Effect.fn(function* (tc: TestCase): Effect.fn.Return<void, RawParseFailure> {
   if (tc.isMultiDocument) {
     const values = yield* parseDocumentValues(tc.yaml)
     for (const value of values) {
@@ -128,7 +128,7 @@ const assertStringifyRoundtrip = Effect.fn(function* (tc: TestCase) {
 function registerErrorCase(tc: TestCase): void {
   it.effect(
     "should reject invalid YAML",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const result = yield* parse(tc.yaml, parseOptions()).pipe(Effect.asVoid, Effect.exit)
       assertExitFailure(result, result.pipe(Exit.getCause, O.getOrThrow))
     })
@@ -138,7 +138,7 @@ function registerErrorCase(tc: TestCase): void {
 function registerValidCase(tc: TestCase): void {
   it.effect(
     "should parse successfully",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const result = yield* parse(tc.yaml, parseOptions()).pipe(Effect.asVoid, Effect.exit)
       assertExitSuccess(result, undefined)
     })
@@ -154,7 +154,7 @@ function registerValidCase(tc: TestCase): void {
   )) {
     it.effect(
       "should match canonical output",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, RawParseFailure> {
         const stringified = yield* canonicalOutput(tc)
         assert.strictEqual(stringified, expected)
       })

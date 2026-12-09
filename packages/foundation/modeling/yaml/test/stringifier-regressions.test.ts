@@ -321,7 +321,7 @@ describe("compact explicit key round trip", () => {
 describe("scalar rendering fidelity", () => {
   it.effect(
     "round-trips newline-only values through public block-style options",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError | YamlStringifyError> {
       for (const defaultScalarStyle of ["block-literal", "block-folded"] as const) {
         for (const value of ["\n", "\n\n", "\n\n\n"]) {
           for (const forceDefaultStyles of [false, true]) {
@@ -339,7 +339,7 @@ describe("scalar rendering fidelity", () => {
   )
   it.effect(
     "round-trips interior trailing and continuation-leading whitespace canonically",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError | YamlStringifyError> {
       for (const defaultScalarStyle of ["plain", "single-quoted"] as const) {
         for (const value of ["a \nb", "a\t\nb", "a\n b", "a\n\tb", "a \n\nb", "a\n \tb"]) {
           const text = yield* Yaml.stringifyWith(
@@ -356,7 +356,7 @@ describe("scalar rendering fidelity", () => {
   )
   it.effect(
     "escapes required block indentation outside the single-digit range",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError | YamlStringifyError> {
       for (const defaultScalarStyle of ["block-literal", "block-folded"] as const) {
         for (const indent of [0, 10]) {
           yield* assertEscapedBlockIndentation(defaultScalarStyle, indent)
@@ -383,7 +383,7 @@ describe("scalar rendering fidelity", () => {
   })
   it.effect(
     "uses escaped quotes for nested trailing-newline canonical scalars",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError> {
       for (const style of ["plain", "single-quoted"] as const) {
         const value = "first\nsecond\n"
         const leaf = YamlScalar.make({ value, style, offset: 0, length: value.length })
@@ -423,7 +423,7 @@ describe("scalar rendering fidelity", () => {
   )
   it.effect(
     "escapes multiline and block-style scalars in flow values and keys",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError | YamlStringifyError> {
       for (const defaultScalarStyle of [
         "plain",
         "single-quoted",
@@ -441,7 +441,7 @@ describe("scalar rendering fidelity", () => {
   )
   it.effect(
     "escapes controls and lone CR before explicit style dispatch",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError | YamlStringifyError> {
       for (const defaultScalarStyle of ["single-quoted", "block-literal", "block-folded"] as const) {
         for (const value of ["a\u0000b", "a\u001bb", "a\rb", "a\u0000b\nc"]) {
           for (const forceDefaultStyles of [false, true]) {

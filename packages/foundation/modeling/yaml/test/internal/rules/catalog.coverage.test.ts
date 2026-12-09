@@ -8,7 +8,7 @@ import { builtinOptionsEntries, builtinOptionsSchemas, builtinRules } from "../.
 
 it.effect(
   "catalog preserves rule order and validates every built-in's default options",
-  Effect.fnUntraced(function* () {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
     assert.deepStrictEqual(
       A.map(builtinRules, (rule) => rule.id),
       A.map(builtinOptionsEntries, ([id]) => id)

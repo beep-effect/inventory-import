@@ -5,6 +5,7 @@ import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import type { YamlParseError } from "@beep/yaml/Yaml"
 import { Yaml } from "@beep/yaml/Yaml"
 
 import { composeFlowMap, composeFlowSeq, flattenFlowChildren } from "../../src/internal/composer/flow.ts"
@@ -77,7 +78,7 @@ describe("round 2 integration seams", () => {
 
   it.effect(
     "CRLF flow continuation is indented under its block parent",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError> {
       const parsed = yield* Yaml.parse("a: [\r\n  b,\r\n  c]\r\n")
       assert.deepStrictEqual(parsed, { a: ["b", "c"] })
     })

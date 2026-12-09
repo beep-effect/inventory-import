@@ -34,23 +34,21 @@ describe("stringifier property floor", () => {
   it.effect.prop(
     "StringifyFailure encoding decodes successfully and preserves both diagnostic fields",
     [Arbitrary.schema(StringifyFailure)],
-    ([value]) =>
-      Effect.gen(function* () {
-        const encoded = yield* S.encodeEffect(StringifyFailure)(value)
-        const decoded = yield* S.decodeEffect(StringifyFailure)(encoded)
-        assert.isTrue(S.toEquivalence(StringifyFailure)(value, decoded))
-      }),
+    Effect.fnUntraced(function* ([value]): Effect.fn.Return<void, S.SchemaError> {
+      const encoded = yield* S.encodeEffect(StringifyFailure)(value)
+      const decoded = yield* S.decodeEffect(StringifyFailure)(encoded)
+      assert.isTrue(S.toEquivalence(StringifyFailure)(value, decoded))
+    }),
     runs
   )
   it.effect.prop(
     "StringifyDepthExceeded encoding decodes successfully and preserves the diagnostic",
     [Arbitrary.schema(StringifyDepthExceeded)],
-    ([value]) =>
-      Effect.gen(function* () {
-        const encoded = yield* S.encodeEffect(StringifyDepthExceeded)(value)
-        const decoded = yield* S.decodeEffect(StringifyDepthExceeded)(encoded)
-        assert.isTrue(S.toEquivalence(StringifyDepthExceeded)(value, decoded))
-      }),
+    Effect.fnUntraced(function* ([value]): Effect.fn.Return<void, S.SchemaError> {
+      const encoded = yield* S.encodeEffect(StringifyDepthExceeded)(value)
+      const decoded = yield* S.decodeEffect(StringifyDepthExceeded)(encoded)
+      assert.isTrue(S.toEquivalence(StringifyDepthExceeded)(value, decoded))
+    }),
     runs
   )
   it.effect.prop(
@@ -85,25 +83,23 @@ describe("stringifier property floor", () => {
   it.effect.prop(
     "double quoted rendering preserves strings and is stable after decoding in either mode",
     [Arbitrary.schema(S.String), Arbitrary.schema(S.Boolean)],
-    ([value, canonical]) =>
-      Effect.gen(function* () {
-        const text = renderDoubleQuoted(value, canonical)
-        assert.strictEqual(read(text), value)
-        const parsed = yield* S.decodeUnknownEffect(S.String)(read(text))
-        assert.strictEqual(renderDoubleQuoted(parsed, canonical), text)
-      }),
+    Effect.fnUntraced(function* ([value, canonical]): Effect.fn.Return<void, S.SchemaError> {
+      const text = renderDoubleQuoted(value, canonical)
+      assert.strictEqual(read(text), value)
+      const parsed = yield* S.decodeUnknownEffect(S.String)(read(text))
+      assert.strictEqual(renderDoubleQuoted(parsed, canonical), text)
+    }),
     runs
   )
   it.effect.prop(
     "single quoted rendering preserves apostrophes and is stable after decoding",
     [safeText],
-    ([value]) =>
-      Effect.gen(function* () {
-        const text = renderSingleQuoted(value)
-        const parsed = yield* S.decodeUnknownEffect(S.String)(read(text))
-        assert.strictEqual(parsed, value)
-        assert.strictEqual(renderSingleQuoted(parsed), text)
-      }),
+    Effect.fnUntraced(function* ([value]): Effect.fn.Return<void, S.SchemaError> {
+      const text = renderSingleQuoted(value)
+      const parsed = yield* S.decodeUnknownEffect(S.String)(read(text))
+      assert.strictEqual(parsed, value)
+      assert.strictEqual(renderSingleQuoted(parsed), text)
+    }),
     runs
   )
   it.effect.prop(

@@ -10,6 +10,7 @@ import * as Str from "effect/String"
 
 import { parse } from "yaml"
 
+import type { YamlParseError } from "@beep/yaml/Yaml"
 import { Yaml } from "@beep/yaml/Yaml"
 
 import { fcRuns } from "./support/fcRuns.ts"
@@ -116,7 +117,7 @@ describe("compact block sequences in sequence-item mappings", () => {
 
   it.effect(
     "parses a block sequence at the mapping's own indent inside a sequence item (YAML 1.2 l+block-sequence(n-1))",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError> {
       const secondKey = "- a: 1\n  b:\n  - 0\n"
       const secondKeyValue = yield* Yaml.parse(secondKey)
       assert.deepStrictEqual(

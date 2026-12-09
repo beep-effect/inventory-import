@@ -4,9 +4,11 @@ import * as Effect from "effect/Effect"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 
+import type { YamlParseError } from "@beep/yaml/Yaml"
 import { Yaml } from "@beep/yaml/Yaml"
 import { YamlDiagnostic } from "@beep/yaml/YamlDiagnostic"
 import { YamlDocument } from "@beep/yaml/YamlDocument"
+import type { YamlEdit } from "@beep/yaml/YamlEdit"
 import { YamlFormat } from "@beep/yaml/YamlFormat"
 import { YamlVisitor, YamlVisitorEvent } from "@beep/yaml/YamlVisitor"
 
@@ -48,11 +50,11 @@ describe("indexed diagnostic batches", () => {
 
   it.effect(
     "shares one index across each parser, document stream, visitor and modification operation",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError | YamlEdit[]> {
       const text = Str.repeat(128)("a: 1\n")
       yield* Effect.acquireUseRelease(
         Effect.sync(() => vi.spyOn(YamlDiagnostic, "positionIndex")),
-        Effect.fnUntraced(function* (indexes) {
+        Effect.fnUntraced(function* (indexes): Effect.fn.Return<void, YamlParseError | YamlEdit[]> {
           const error = yield* Effect.matchEffect(Yaml.parse(text), {
             onFailure: Effect.succeed,
             onSuccess: Effect.die

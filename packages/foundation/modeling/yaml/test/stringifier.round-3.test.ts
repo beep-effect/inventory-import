@@ -4,6 +4,7 @@ import * as Str from "effect/String"
 
 import { parse } from "yaml"
 
+import type { YamlParseError, YamlStringifyError } from "@beep/yaml/Yaml"
 import { YamlStringifyOptions } from "@beep/yaml/Yaml"
 import { Yaml } from "@beep/yaml/Yaml"
 import { YamlDocument } from "@beep/yaml/YamlDocument"
@@ -11,7 +12,7 @@ import { YamlDocument } from "@beep/yaml/YamlDocument"
 describe("round-3 stringifier fidelity", () => {
   it.effect(
     "keeps interior tabs inside width-folded block scalar content",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError | YamlStringifyError> {
       for (const value of ["one two \tthree four", "one two\t three four"]) {
         const text = yield* Yaml.stringifyWith(
           value,
@@ -26,7 +27,7 @@ describe("round-3 stringifier fidelity", () => {
 
   it.effect(
     "preserves child lines and closing-line commas in nested flow maps and sequences",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError | YamlStringifyError> {
       for (const input of [
         "{a: [1, # inner\n 2]}\n",
         "{a: [1, # inner\n\n # next\n 2]}\n",
@@ -57,7 +58,7 @@ describe("round-3 stringifier fidelity", () => {
 
   it.effect(
     "separates flow alias and metadata-only keys in inline and comment layouts",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError | YamlStringifyError> {
       for (const input of [
         "x: &a key\ny: {*a : val}\n",
         "x: &a key\ny: {*a : val, # tail\n other: 2}\n",
@@ -82,7 +83,7 @@ describe("round-3 stringifier fidelity", () => {
 
   it.effect(
     "applies finalNewline to canonical empty framing while retaining marker separators",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError | YamlStringifyError> {
       for (const input of ["---\n", "---\n...\n"]) {
         const doc = yield* YamlDocument.parse(input)
         const withNewline = yield* doc.stringify(

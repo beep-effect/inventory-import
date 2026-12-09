@@ -26,7 +26,7 @@ describe("Yaml", () => {
   describe("parse", () => {
     it.effect(
       "parses mappings, sequences and scalars",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError> {
         const value = yield* Yaml.parse("name: Alice\nage: 30\ntags:\n  - a\n  - b")
         assert.deepStrictEqual(value, { name: "Alice", age: 30, tags: ["a", "b"] })
       })
@@ -34,7 +34,7 @@ describe("Yaml", () => {
 
     it.effect(
       "resolves anchors and aliases to the most recent definition",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError> {
         const value = yield* Yaml.parse("base: &x 1\nref: *x")
         assert.deepStrictEqual(value, { base: 1, ref: 1 })
       })
@@ -42,7 +42,7 @@ describe("Yaml", () => {
 
     it.effect(
       "returns null for empty input",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError> {
         const parsed1 = yield* Yaml.parse("")
         assert.isNull(parsed1)
       })
@@ -50,7 +50,7 @@ describe("Yaml", () => {
 
     it.effect(
       "rejects repeated block-scalar header indicators in strict parsing",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError> {
         for (const indicator of ["|", ">"]) {
           for (const modifiers of ["++", "--", "+-", "-+", "22", "23"]) {
             const source = `${indicator}${modifiers}\n  a\n`
@@ -74,7 +74,7 @@ describe("Yaml", () => {
 
     it.effect(
       "rejects unterminated quotes before CR-separated document markers",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void> {
         for (const quote of ['"', "'"]) {
           for (const marker of ["---", "..."]) {
             const error = yield* Effect.matchEffect(
@@ -93,7 +93,7 @@ describe("Yaml", () => {
 
     it.effect(
       "fails with an aggregate YamlParseError carrying positioned diagnostics",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void> {
         const error = yield* Effect.matchEffect(Yaml.parse("a: *missing"), {
           onFailure: Effect.succeed,
           onSuccess: Effect.die
@@ -113,7 +113,7 @@ describe("Yaml", () => {
 
     it.effect(
       "renders the message position 1-based while the diagnostic fields stay 0-based",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void> {
         const e = yield* Effect.matchEffect(Yaml.parse("a: *missing"), {
           onFailure: Effect.succeed,
           onSuccess: Effect.die
@@ -140,7 +140,7 @@ describe("Yaml", () => {
 
     it.effect(
       "promotes duplicate keys to failure under the default uniqueKeys",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError> {
         const error = yield* Effect.matchEffect(Yaml.parse("a: 1\na: 2"), {
           onFailure: Effect.succeed,
           onSuccess: Effect.die
@@ -155,7 +155,7 @@ describe("Yaml", () => {
     describe("explicit keys with compact collection values (regression)", () => {
       it.effect(
         "parses a compact mapping starting on the ':' line",
-        Effect.fnUntraced(function* () {
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError> {
           const value = yield* Yaml.parse("? k1\n: dependencies:\n    x: 1\n")
           assert.deepStrictEqual(
             value,
@@ -167,7 +167,7 @@ describe("Yaml", () => {
 
       it.effect(
         "parses two explicit entries with compact-mapping values",
-        Effect.fnUntraced(function* () {
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError> {
           const value = yield* Yaml.parse("? k1\n: dependencies:\n    x: 1\n? k2\n: dependencies:\n    y: 2\n")
           assert.deepStrictEqual(value, {
             k1: { dependencies: { x: 1 } },
@@ -178,7 +178,7 @@ describe("Yaml", () => {
 
       it.effect(
         "parses two explicit entries with single-pair compact-mapping values",
-        Effect.fnUntraced(function* () {
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError> {
           const value = yield* Yaml.parse("? k1\n: x: 1\n? k2\n: y: 2\n")
           assert.deepStrictEqual(value, { k1: { x: 1 }, k2: { y: 2 } })
         })
@@ -186,7 +186,7 @@ describe("Yaml", () => {
 
       it.effect(
         "parses two explicit entries whose mapping values start on the next line",
-        Effect.fnUntraced(function* () {
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError> {
           const value = yield* Yaml.parse("? k1\n:\n  dependencies:\n    x: 1\n? k2\n:\n  dependencies:\n    y: 2\n")
           assert.deepStrictEqual(value, {
             k1: { dependencies: { x: 1 } },
@@ -197,7 +197,7 @@ describe("Yaml", () => {
 
       it.effect(
         "still parses a compact sequence starting on the ':' line",
-        Effect.fnUntraced(function* () {
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError> {
           const value = yield* Yaml.parse("? k1\n: - a\n  - b\n")
           assert.deepStrictEqual(value, { k1: ["a", "b"] })
         })
@@ -205,7 +205,7 @@ describe("Yaml", () => {
 
       it.effect(
         "still parses explicit keys with scalar values",
-        Effect.fnUntraced(function* () {
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError> {
           const value = yield* Yaml.parse("? alpha\n: 1\n? beta\n: 2\n")
           assert.deepStrictEqual(value, { alpha: 1, beta: 2 })
         })
@@ -213,7 +213,7 @@ describe("Yaml", () => {
 
       it.effect(
         "parses a pnpm-lockfile-shaped snapshots section with >1024-char explicit keys",
-        Effect.fnUntraced(function* () {
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError> {
           const k1 = `pkg-a@1.0.0(${Str.repeat(1100)("a")})`
           const k2 = `pkg-b@2.0.0(${Str.repeat(1100)("b")})`
           const text = A.join(
@@ -256,7 +256,7 @@ describe("Yaml", () => {
       for (const [label, doc] of rejects) {
         it.effect(
           `rejects ${label}`,
-          Effect.fnUntraced(function* () {
+          Effect.fnUntraced(function* (): Effect.fn.Return<void> {
             const error = yield* Effect.matchEffect(Yaml.parse(doc), {
               onFailure: Effect.succeed,
               onSuccess: Effect.die
@@ -278,7 +278,7 @@ describe("Yaml", () => {
       for (const [label, doc] of distinctYamlNodes) {
         it.effect(
           `accepts ${label} as distinct YAML nodes, even where the lossy JS object collapses them`,
-          Effect.fnUntraced(function* () {
+          Effect.fnUntraced(function* (): Effect.fn.Return<void> {
             const result = yield* Yaml.parse(doc).pipe(Effect.asVoid, Effect.exit)
             assertExitSuccess(result, undefined)
           })
@@ -287,7 +287,7 @@ describe("Yaml", () => {
 
       it.effect(
         "an int and a float key with equal JS value are not a duplicate",
-        Effect.fnUntraced(function* () {
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError> {
           const value = yield* Yaml.parse("{1: int, 1.0: float}")
           assert.ok(P.isObject(value))
           assert.strictEqual(
@@ -301,7 +301,7 @@ describe("Yaml", () => {
 
     it.effect(
       "rejects trailing top-level content after the document value",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void> {
         const error = yield* Effect.matchEffect(Yaml.parse("a: 1\nb"), {
           onFailure: Effect.succeed,
           onSuccess: Effect.die
@@ -312,7 +312,7 @@ describe("Yaml", () => {
 
     it.effect(
       "enforces the maxAliasCount DoS guard",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void> {
         const text = `x: &a 1\n${A.join(
           Array.from({ length: 5 }, (_, i) => `k${i}: *a`),
           "\n"
@@ -329,7 +329,7 @@ describe("Yaml", () => {
   describe("leading byte-order mark (#694)", () => {
     it.effect(
       "a BOM does not shift the first line's indentation — every node survives",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError> {
         const parsed3 = yield* Yaml.parse("\uFEFFa: 'x'\nb: 1\n")
         assert.deepStrictEqual(parsed3, { a: "x", b: 1 })
         const parsed4 = yield* Yaml.parse("\uFEFF- 1\n- 2\n")
@@ -341,7 +341,7 @@ describe("Yaml", () => {
 
     it.effect(
       "a comment directly after the BOM is a line-start comment, not trailing content",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError> {
         const parsed6 = yield* Yaml.parse("\uFEFF# c\na: 'x'\n")
         assert.deepStrictEqual(parsed6, { a: "x" })
       })
@@ -349,7 +349,7 @@ describe("Yaml", () => {
 
     it.effect(
       "node offsets stay indices into the original text, BOM included",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError> {
         const text = "\uFEFFa: 'x'\nb: 1\n"
         const doc = yield* YamlDocument.parse(text)
         const map = doc.contents
@@ -365,7 +365,7 @@ describe("Yaml", () => {
 
     it.effect(
       "a root mapping's terminal own-line comment survives behind a BOM",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError | YamlStringifyError> {
         const doc = yield* YamlDocument.parse("\uFEFFa: 1\nb: 2\n# tail\n")
         assert.strictEqual(
           doc.comment,
@@ -379,7 +379,7 @@ describe("Yaml", () => {
 
     it.effect(
       "a BOM opens the document prefix: directives and --- behind it stay in one document",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError> {
         const parsed8 = yield* Yaml.parse("\uFEFF%YAML 1.2\n---\na: 1\n")
         assert.deepStrictEqual(
           parsed8,
@@ -407,7 +407,7 @@ describe("Yaml", () => {
   describe("parseAll", () => {
     it.effect(
       "parses a multi-document stream in order",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError> {
         const values = yield* Yaml.parseAll("name: first\n---\nname: second\n---\nname: third")
         assert.deepStrictEqual(values, [{ name: "first" }, { name: "second" }, { name: "third" }])
       })
@@ -415,7 +415,7 @@ describe("Yaml", () => {
 
     it.effect(
       "fails when any document carries a fatal diagnostic",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, readonly unknown[]> {
         const error = yield* Effect.flip(Yaml.parseAll("ok: 1\n---\nbad: *missing"))
         assert.isTrue(A.some(error.diagnostics, (d) => d.code === "UndefinedAlias"))
       })
@@ -460,7 +460,7 @@ describe("Yaml", () => {
 
     it.effect(
       "cannot diverge from parseAll — same values, same failure",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, readonly unknown[] | YamlParseError> {
         const valid = "a: &x 1\nb: *x\n---\nc: 2\n"
         const syncResult = Yaml.parseAllResult(valid)
         const syncResultSuccess = Result.getOrThrow(syncResult)
@@ -513,7 +513,7 @@ describe("Yaml", () => {
   describe("stringify", () => {
     it.effect(
       "round-trips plain values",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError | YamlStringifyError> {
         const value = { name: "Alice", nested: { list: [1, 2, true, null] } }
         const text = yield* Yaml.stringify(value)
         const parsed15 = yield* Yaml.parse(text)
@@ -523,7 +523,7 @@ describe("Yaml", () => {
 
     it.effect(
       "fails on circular references with structured diagnostics, never a reason string",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, string> {
         const value: Record<string, unknown> = {}
         value.self = value
         const error = yield* Effect.flip(Yaml.stringify(value))
@@ -537,7 +537,7 @@ describe("Yaml", () => {
 
     it.effect(
       "a deeply nested acyclic value fails typed, never a stack-overflow defect",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void> {
         let value: unknown = 1
         for (let i = 0; i < 50000; i++) value = [value]
 
@@ -582,7 +582,7 @@ describe("Yaml", () => {
       for (const [name, value] of cases) {
         it.effect(
           `emits the oracle shape and roundtrips: ${name}`,
-          Effect.fnUntraced(function* () {
+          Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError | YamlStringifyError> {
             const text = yield* Yaml.stringify(value)
             assert.strictEqual(
               text,
@@ -601,7 +601,7 @@ describe("Yaml", () => {
 
       it.effect(
         "the threshold applies to the RENDERED key, not the source scalar",
-        Effect.fnUntraced(function* () {
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError | YamlStringifyError> {
           const quoted1025 = ` ${Str.repeat(1022)("a")}`
           const spilled = yield* Yaml.stringify({ [quoted1025]: 1 })
           assert.isTrue(
@@ -623,7 +623,7 @@ describe("Yaml", () => {
 
       it.effect(
         "flow context never spills — only block mappings have implicit-key limits",
-        Effect.fnUntraced(function* () {
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError | YamlStringifyError> {
           const long = Str.repeat(1100)("f")
           const text = yield* Yaml.stringifyWith(
             { [long]: 1 },
@@ -638,7 +638,7 @@ describe("Yaml", () => {
 
       it.effect(
         "compact continuation alignment is structural — indent: 4 must still roundtrip",
-        Effect.fnUntraced(function* () {
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError | YamlStringifyError> {
           const seqVal = { [k1]: ["first", "second"] }
           const seqText = yield* Yaml.stringifyWith(seqVal, YamlStringifyOptions.make({ indent: 4 }))
           assert.include(
@@ -673,7 +673,7 @@ describe("Yaml", () => {
 
       it.effect(
         "a long-key entry with a compact sequence value still roundtrips (#322 twin)",
-        Effect.fnUntraced(function* () {
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError | YamlStringifyError> {
           const value = { [k1]: ["a", "b"] }
           const spilledDefault = yield* Yaml.stringify(value)
           const spilledIndented = yield* Yaml.stringifyWith(value, YamlStringifyOptions.make({ indentSequences: true }))
@@ -693,7 +693,7 @@ describe("Yaml", () => {
 
       it.effect(
         "default leaves a block sequence under a mapping key unindented",
-        Effect.fnUntraced(function* () {
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlStringifyError> {
           const stringify24 = yield* Yaml.stringify({ key: ["a", "b"] })
           assert.strictEqual(
             stringify24,
@@ -705,7 +705,7 @@ describe("Yaml", () => {
 
       it.effect(
         "true indents a block sequence under a mapping key one level",
-        Effect.fnUntraced(function* () {
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlStringifyError> {
           const stringify25 = yield* Yaml.stringifyWith({ key: ["a", "b"] }, indented)
           assert.strictEqual(
             stringify25,
@@ -717,7 +717,7 @@ describe("Yaml", () => {
 
       it.effect(
         "nested sequence-of-maps renders exactly in both modes",
-        Effect.fnUntraced(function* () {
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlStringifyError> {
           const value = { items: [{ name: "a", value: 1 }, { name: "b" }] }
           const stringify26 = yield* Yaml.stringifyWith(value, indented)
           assert.strictEqual(stringify26, "items:\n  - name: a\n    value: 1\n  - name: b\n")
@@ -728,7 +728,7 @@ describe("Yaml", () => {
 
       it.effect(
         "a top-level sequence stays at column zero in both modes",
-        Effect.fnUntraced(function* () {
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlStringifyError> {
           const value = ["a", "b", { k: 1 }]
           const expected = "- a\n- b\n- k: 1\n"
           const stringify28 = yield* Yaml.stringify(value)
@@ -740,7 +740,7 @@ describe("Yaml", () => {
 
       it.effect(
         "deeper nesting indents each sequence relative to its key",
-        Effect.fnUntraced(function* () {
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlStringifyError> {
           const value = { a: { b: ["x", { c: ["y"] }] } }
           const stringify30 = yield* Yaml.stringifyWith(value, indented)
           assert.strictEqual(stringify30, "a:\n  b:\n    - x\n    - c:\n        - y\n")
@@ -751,7 +751,7 @@ describe("Yaml", () => {
 
       it.effect(
         "sequence-of-sequences under a key keeps compact nested dashes",
-        Effect.fnUntraced(function* () {
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlStringifyError> {
           const value = { k: [["a", "b"], ["c"]] }
           const stringify32 = yield* Yaml.stringifyWith(value, indented)
           assert.strictEqual(stringify32, "k:\n  - - a\n    - b\n  - - c\n")
@@ -760,7 +760,7 @@ describe("Yaml", () => {
 
       it.effect(
         "a map with a sequence value inside a sequence item indents relative to the key",
-        Effect.fnUntraced(function* () {
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlStringifyError> {
           const value = [{ key: ["a"] }]
           const stringify33 = yield* Yaml.stringifyWith(value, indented)
           assert.strictEqual(stringify33, "- key:\n    - a\n")
@@ -775,7 +775,7 @@ describe("Yaml", () => {
 
       it.effect(
         "default falls back to single quotes for a scalar requiring quoting",
-        Effect.fnUntraced(function* () {
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlStringifyError> {
           const stringify35 = yield* Yaml.stringify({ version: "*" })
           assert.strictEqual(
             stringify35,
@@ -787,7 +787,7 @@ describe("Yaml", () => {
 
       it.effect(
         '"double" falls back to double quotes for a scalar requiring quoting',
-        Effect.fnUntraced(function* () {
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlStringifyError> {
           const stringify36 = yield* Yaml.stringifyWith({ version: "*" }, double)
           assert.strictEqual(
             stringify36,
@@ -799,7 +799,7 @@ describe("Yaml", () => {
 
       it.effect(
         "a scalar that needs no quoting stays plain under either setting",
-        Effect.fnUntraced(function* () {
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlStringifyError> {
           const value = { name: "alice", count: 3, flag: true }
           const expected = "name: alice\ncount: 3\nflag: true\n"
           const stringify37 = yield* Yaml.stringify(value)
@@ -811,7 +811,7 @@ describe("Yaml", () => {
 
       it.effect(
         "mapping keys requiring quoting honor the option",
-        Effect.fnUntraced(function* () {
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlStringifyError> {
           const value = {
             allowBuilds: { "@parcel/watcher": true },
             allowedDeprecatedVersions: { "@types/acorn": "*" }
@@ -832,7 +832,7 @@ describe("Yaml", () => {
 
       it.effect(
         "flow-mapping keys honor the option too",
-        Effect.fnUntraced(function* () {
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlStringifyError> {
           const value = { "@types/acorn": "*" }
           const flow = { defaultCollectionStyle: "flow" as const }
           const stringify41 = yield* Yaml.stringifyWith(value, YamlStringifyOptions.make(flow))
@@ -847,7 +847,7 @@ describe("Yaml", () => {
 
       it.effect(
         'an explicit defaultScalarStyle of "single-quoted" still wins',
-        Effect.fnUntraced(function* () {
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlStringifyError> {
           const stringify43 = yield* Yaml.stringifyWith(
             { name: "alice" },
             YamlStringifyOptions.make({ defaultScalarStyle: "single-quoted", quoteStyle: "double" })
@@ -858,7 +858,7 @@ describe("Yaml", () => {
 
       it.effect(
         "a value needing YAML escapes stays double-quoted and round-trips",
-        Effect.fnUntraced(function* () {
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError | YamlStringifyError> {
           const value = { quoted: 'say "hi" now: ok', tabbed: "a\tb: c" }
           const emitted = yield* Yaml.stringifyWith(value, double)
           assert.strictEqual(
@@ -873,7 +873,7 @@ describe("Yaml", () => {
 
       it.effect(
         "a multi-line value still routes to a block scalar under either setting",
-        Effect.fnUntraced(function* () {
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlStringifyError> {
           const value = { text: "line one\nline two" }
           const expected = "text: |-\n  line one\n  line two\n"
           const stringify45 = yield* Yaml.stringify(value)
@@ -885,7 +885,7 @@ describe("Yaml", () => {
 
       it.effect(
         "round-trips the quoted forms back to the same value",
-        Effect.fnUntraced(function* () {
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError | YamlStringifyError> {
           const value = { "@types/acorn": "*", "a: b": " lead", numeric: "123" }
           const stringify83 = yield* Yaml.stringifyWith(value, double)
           const parsed47 = yield* Yaml.parse(stringify83)
@@ -898,7 +898,7 @@ describe("Yaml", () => {
 
       it.effect(
         "applies on the node path — YamlDocument#stringify honors the option (regression)",
-        Effect.fnUntraced(function* () {
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError | YamlStringifyError> {
           const doc = yield* YamlDocument.parse("date: 2024-01-15\n")
           const stringify49 = yield* doc.stringify(
             YamlStringifyOptions.make({ quoteCompat: "yaml-1.1", quoteStyle: "double" })
@@ -942,7 +942,10 @@ describe("Yaml", () => {
         it.effect("matches the yaml npm package's default quote choice per value", () =>
           Effect.forEach(
             cases,
-            Effect.fnUntraced(function* ([value, expected]) {
+            Effect.fnUntraced(function* ([value, expected]): Effect.fn.Return<
+              void,
+              YamlParseError | YamlStringifyError
+            > {
               const emitted = yield* Yaml.stringifyWith({ k: value }, auto)
               assert.strictEqual(
                 emitted,
@@ -958,7 +961,7 @@ describe("Yaml", () => {
 
         it.effect(
           "applies to mapping keys and sequence items too",
-          Effect.fnUntraced(function* () {
+          Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlStringifyError> {
             const stringify51 = yield* Yaml.stringifyWith({ '"quoted" key': ["it's: x", "plain"] }, auto)
             assert.strictEqual(stringify51, '\'"quoted" key\':\n- "it\'s: x"\n- plain\n')
           })
@@ -966,7 +969,7 @@ describe("Yaml", () => {
 
         it.effect(
           "still double-quotes carriage returns and control characters",
-          Effect.fnUntraced(function* () {
+          Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError | YamlStringifyError> {
             const value = { k: 'a"\rb', c: 'x"\u0001' }
             const emitted = yield* Yaml.stringifyWith(value, auto)
             assert.strictEqual(emitted, 'k: "a\\"\\rb"\nc: "x\\"\\x01"\n')
@@ -977,7 +980,7 @@ describe("Yaml", () => {
 
         it.effect(
           "leaves single and double unchanged for an interior tab",
-          Effect.fnUntraced(function* () {
+          Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlStringifyError> {
             const stringify53 = yield* Yaml.stringify({ k: "tab\there" })
             assert.strictEqual(stringify53, 'k: "tab\\there"\n')
             const stringify54 = yield* Yaml.stringifyWith({ k: "tab\there" }, double)
@@ -1044,7 +1047,7 @@ describe("Yaml", () => {
 
       it.effect(
         "quotes every 1.1-coercible plain scalar (single quotes by default)",
-        Effect.fnUntraced(function* () {
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlStringifyError> {
           for (const [family, value] of coercible) {
             const stringify55 = yield* Yaml.stringifyWith({ k: value }, compat)
             assert.strictEqual(
@@ -1058,7 +1061,7 @@ describe("Yaml", () => {
 
       it.effect(
         "leaves strings no 1.1 parser coerces plain — the clean-output half",
-        Effect.fnUntraced(function* () {
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlStringifyError> {
           for (const [family, value] of stillPlain) {
             const stringify56 = yield* Yaml.stringifyWith({ k: value }, compat)
             assert.strictEqual(
@@ -1072,7 +1075,7 @@ describe("Yaml", () => {
 
       it.effect(
         "is strictly additive over the 1.2 rules — their output is unchanged",
-        Effect.fnUntraced(function* () {
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlStringifyError> {
           const value = { a: "true", b: "null", c: "0x1F", d: "123", e: "1.5", f: "", g: "*star" }
           const stringify57 = yield* Yaml.stringify(value)
           const stringify85 = yield* Yaml.stringifyWith(value, compat)
@@ -1086,7 +1089,7 @@ describe("Yaml", () => {
 
       it.effect(
         "default (option absent) output is byte-identical to the released form",
-        Effect.fnUntraced(function* () {
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlStringifyError> {
           const stringify58 = yield* Yaml.stringify({ yes: "2024-01-15" })
           assert.strictEqual(stringify58, "yes: 2024-01-15\n")
         })
@@ -1094,7 +1097,7 @@ describe("Yaml", () => {
 
       it.effect(
         "composes with quoteStyle — the quote character stays its decision",
-        Effect.fnUntraced(function* () {
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlStringifyError> {
           const stringify59 = yield* Yaml.stringifyWith(
             { d: "2024-01-15" },
             YamlStringifyOptions.make({ quoteCompat: "yaml-1.1", quoteStyle: "double" })
@@ -1105,7 +1108,7 @@ describe("Yaml", () => {
 
       it.effect(
         "quotes 1.1-coercible mapping keys in block and flow styles",
-        Effect.fnUntraced(function* () {
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlStringifyError> {
           const value = { yes: 1, "1:30": "x" }
           const stringify60 = yield* Yaml.stringifyWith(value, compat)
           assert.strictEqual(stringify60, "'yes': 1\n'1:30': x\n")
@@ -1119,7 +1122,7 @@ describe("Yaml", () => {
 
       it.effect(
         "actual booleans and numbers stay unquoted — only strings are at stake",
-        Effect.fnUntraced(function* () {
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlStringifyError> {
           const stringify62 = yield* Yaml.stringifyWith({ a: true, b: 90, c: 1.5 }, compat)
           assert.strictEqual(stringify62, "a: true\nb: 90\nc: 1.5\n")
         })
@@ -1127,7 +1130,7 @@ describe("Yaml", () => {
 
       it.effect(
         "round-trips through the package's own parser unchanged",
-        Effect.fnUntraced(function* () {
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError | YamlStringifyError> {
           const value = R.fromEntries(A.map(coercible, ([, v], i) => [`k${i}`, v]))
           const stringify86 = yield* Yaml.stringifyWith(value, compat)
           const parsed63 = yield* Yaml.parse(stringify86)
@@ -1137,7 +1140,7 @@ describe("Yaml", () => {
 
       it.effect(
         "applies on the node path — YamlDocument#stringify quotes the 1.1 delta",
-        Effect.fnUntraced(function* () {
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError | YamlStringifyError> {
           const doc = yield* YamlDocument.parse("date: 2024-01-15\nname: alice\n")
           const stringify64 = yield* doc.stringify(compat)
           assert.strictEqual(stringify64, "date: '2024-01-15'\nname: alice\n")
@@ -1146,7 +1149,7 @@ describe("Yaml", () => {
 
       it.effect(
         "a tagged scalar is exempt, exactly like the 1.2 type-conflict check",
-        Effect.fnUntraced(function* () {
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError | YamlStringifyError> {
           const doc = yield* YamlDocument.parse("date: !!str 2024-01-15\n")
           const stringify65 = yield* doc.stringify(compat)
           assert.strictEqual(stringify65, "date: !!str 2024-01-15\n")
@@ -1185,7 +1188,7 @@ describe("Yaml", () => {
       for (const [label, value] of cases) {
         it.effect(
           `quotes and round-trips a scalar containing a ${label}`,
-          Effect.fnUntraced(function* () {
+          Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError | YamlStringifyError | S.SchemaError> {
             const text = yield* Yaml.stringify({ key: value })
             const scalar = trimmedEnd(Str.slice("key: ".length)(text))
             assert.ok(
@@ -1204,7 +1207,7 @@ describe("Yaml", () => {
 
       it.effect(
         "a multi-line value containing a tab still uses a block scalar",
-        Effect.fnUntraced(function* () {
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError | YamlStringifyError | S.SchemaError> {
           const value = { key: "line one\n\tindented line\n" }
           const text = yield* Yaml.stringify(value)
           assert.ok(
@@ -1220,7 +1223,7 @@ describe("Yaml", () => {
     describe("flow-context plain safety (#695)", () => {
       it.effect(
         "a scalar carrying a flow indicator is quoted inside a flow sequence",
-        Effect.fnUntraced(function* () {
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlStringifyError> {
           const flow = YamlStringifyOptions.make({ defaultCollectionStyle: "flow" })
           const stringify68 = yield* Yaml.stringifyWith({ a: ["p, q", "y"] }, flow)
           assert.strictEqual(stringify68, "{a: ['p, q', y]}\n")
@@ -1233,7 +1236,7 @@ describe("Yaml", () => {
 
       it.effect(
         "a flow mapping key or value carrying a flow indicator is quoted",
-        Effect.fnUntraced(function* () {
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlStringifyError> {
           const flow = YamlStringifyOptions.make({ defaultCollectionStyle: "flow" })
           const stringify71 = yield* Yaml.stringifyWith({ "k,1": "p,q" }, flow)
           assert.strictEqual(stringify71, "{'k,1': 'p,q'}\n")
@@ -1242,7 +1245,7 @@ describe("Yaml", () => {
 
       it.effect(
         "the same scalars stay plain in block context",
-        Effect.fnUntraced(function* () {
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlStringifyError> {
           const stringify72 = yield* Yaml.stringify({ a: ["p, q", "x[0]"] })
           assert.strictEqual(stringify72, "a:\n- p, q\n- x[0]\n")
         })
@@ -1250,7 +1253,7 @@ describe("Yaml", () => {
 
       it.effect(
         "every flow rendering round-trips to the caller's value",
-        Effect.fnUntraced(function* () {
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError | YamlStringifyError> {
           const flow = YamlStringifyOptions.make({ defaultCollectionStyle: "flow" })
           const value = { a: ["p, q", "p}", "[x", "{y", "k]"], "b,c": { "d}": "e{" } }
           const text = yield* Yaml.stringifyWith(value, flow)
@@ -1265,7 +1268,7 @@ describe("Yaml", () => {
 
       it.effect(
         "a positive lineWidth folds a long plain scalar transparently (round-trips)",
-        Effect.fnUntraced(function* () {
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError | YamlStringifyError> {
           const value = { text: long }
           const wrapped = yield* Yaml.stringifyWith(value, YamlStringifyOptions.make({ lineWidth: 30 }))
           const lines = Str.split("\n")(trimmedEnd(wrapped))
@@ -1287,7 +1290,7 @@ describe("Yaml", () => {
 
       it.effect(
         "folds double-quoted and block-folded scalars, round-tripping each",
-        Effect.fnUntraced(function* () {
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError | YamlStringifyError> {
           const value = { text: long }
           for (const defaultScalarStyle of ["double-quoted", "block-folded"] as const) {
             const wrapped = yield* Yaml.stringifyWith(
@@ -1303,7 +1306,7 @@ describe("Yaml", () => {
 
       it.effect(
         "folds a scalar in a sequence item and at the document root",
-        Effect.fnUntraced(function* () {
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError | YamlStringifyError> {
           const seq = yield* Yaml.stringifyWith([long], YamlStringifyOptions.make({ lineWidth: 30 }))
           assert.isAbove(Str.split("\n")(trimmedEnd(seq)).length, 1)
           const parsed76 = yield* Yaml.parse(seq)
@@ -1318,7 +1321,7 @@ describe("Yaml", () => {
 
       it.effect(
         "never folds block-literal content (literal blocks preserve bytes)",
-        Effect.fnUntraced(function* () {
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError | YamlStringifyError> {
           const value = { text: `${long}\nsecond line` }
           const out = yield* Yaml.stringifyWith(value, YamlStringifyOptions.make({ lineWidth: 20 }))
           assert.isTrue(
@@ -1332,7 +1335,7 @@ describe("Yaml", () => {
 
       it.effect(
         "lineWidth 0, negative and absent all produce byte-identical no-wrap output",
-        Effect.fnUntraced(function* () {
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlStringifyError> {
           const value = { text: long }
           const absent = yield* Yaml.stringify(value)
           const zero = yield* Yaml.stringifyWith(value, YamlStringifyOptions.make({ lineWidth: 0 }))
@@ -1345,7 +1348,7 @@ describe("Yaml", () => {
 
       it.effect(
         "mutation guard: folding actually fires (wrapped differs from no-wrap)",
-        Effect.fnUntraced(function* () {
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlStringifyError> {
           const value = { text: long }
           const wrapped = yield* Yaml.stringifyWith(value, YamlStringifyOptions.make({ lineWidth: 30 }))
           const unwrapped = yield* Yaml.stringifyWith(value, YamlStringifyOptions.make({ lineWidth: 0 }))
@@ -1363,7 +1366,7 @@ describe("Yaml", () => {
   describe("parseResult / stringifyResult (synchronous Result escape hatch)", () => {
     it.effect(
       "parseResult succeeds and matches Yaml.parse on valid input",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError> {
         const text = "name: Alice\nage: 30\ntags:\n  - a\n  - b"
         const result = Yaml.parseResult(text)
         const resultSuccess = Result.getOrThrow(result)
@@ -1384,7 +1387,7 @@ describe("Yaml", () => {
 
     it.effect(
       "stringifyResult succeeds and matches Yaml.stringify on valid input",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlStringifyError> {
         const value = { name: "Alice", nested: { list: [1, 2, true, null] } }
         const result = Yaml.stringifyResult(value)
         const resultSuccess = Result.getOrThrow(result)
@@ -1516,7 +1519,7 @@ describe("Yaml", () => {
   describe("hostile input", () => {
     it.effect(
       "__proto__ becomes an own data property, never a prototype mutation",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError> {
         const value = yield* Yaml.parse('"__proto__":\n  polluted: true')
         assert.ok(P.isObject(value))
         assert.strictEqual(Object.getPrototypeOf(value), Object.prototype)
@@ -1527,7 +1530,7 @@ describe("Yaml", () => {
 
     it.effect(
       "rejects unescaped C0 control characters in scalars",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void> {
         const plain = yield* Effect.matchEffect(Yaml.parse(`a: x${String.fromCharCode(7)}y`), {
           onFailure: Effect.succeed,
           onSuccess: Effect.die
@@ -1543,7 +1546,7 @@ describe("Yaml", () => {
 
     it.effect(
       "escaped control characters in double-quoted scalars stay valid",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError> {
         const value = yield* Yaml.parse('a: "x\\ay"')
         assert.deepStrictEqual(value, { a: `x${String.fromCharCode(7)}y` })
       })
@@ -1551,7 +1554,7 @@ describe("Yaml", () => {
 
     it.effect(
       "a \\U escape above U+10FFFF fails with a typed error, never a defect",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError> {
         const error = yield* Effect.matchEffect(Yaml.parse('"\\U00110000"'), {
           onFailure: Effect.succeed,
           onSuccess: Effect.die
@@ -1568,7 +1571,7 @@ describe("Yaml", () => {
 
     it.effect(
       "deeply nested flow collections fail with NestingDepthExceeded, not a stack overflow",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void> {
         const n = 5000
         const error = yield* Effect.matchEffect(Yaml.parse(`${Str.repeat(n)("[")}1${Str.repeat(n)("]")}`), {
           onFailure: Effect.succeed,
@@ -1580,7 +1583,7 @@ describe("Yaml", () => {
 
     it.effect(
       "deeply nested block mappings fail with NestingDepthExceeded, not a stack overflow",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void> {
         let text = ""
         for (let i = 0; i < 4000; i++) text += `${Str.repeat(i)(" ")}k:\n`
         const error = yield* Effect.matchEffect(Yaml.parse(text), { onFailure: Effect.succeed, onSuccess: Effect.die })
@@ -1590,7 +1593,7 @@ describe("Yaml", () => {
 
     it.effect(
       "an alias-expansion 'billion laughs' bomb under the token budget fails typed, not OOM",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void> {
         const width = 10
         const depth = 8
         const lines: string[] = [
@@ -1623,7 +1626,7 @@ describe("Yaml", () => {
 
     it.effect(
       "a benign document with many small distinct aliases still parses (budget does not false-positive)",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void> {
         const anchors = Array.from({ length: 90 }, (_, i) => `a${i}: &n${i} ${i}`)
         const refs = Array.from({ length: 90 }, (_, i) => `r${i}: *n${i}`)
         const doc = A.join([...anchors, ...refs], "\n")
@@ -1646,7 +1649,7 @@ describe("Yaml", () => {
 
     it.effect(
       "YamlFromString decodes YAML to unknown",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
         const value = yield* S.decodeEffect(Yaml.YamlFromString)("host: localhost\nport: 3000")
         assert.deepStrictEqual(value, { host: "localhost", port: 3000 })
       })
@@ -1654,7 +1657,7 @@ describe("Yaml", () => {
 
     it.effect(
       "schema(Target) decodes YAML straight into a domain value",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
         const ConfigFromYaml = Yaml.schema(Config)
         const config = yield* S.decodeEffect(ConfigFromYaml)("host: localhost\nport: 3000")
         assert.deepStrictEqual(config, { host: "localhost", port: 3000 })
@@ -1663,7 +1666,7 @@ describe("Yaml", () => {
 
     it.effect(
       "encodes a value back to YAML text",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
         const encoded = yield* S.encodeUnknownEffect(Yaml.YamlFromString)({ a: 1 })
         assert.strictEqual(encoded, "a: 1\n")
       })
@@ -1671,7 +1674,7 @@ describe("Yaml", () => {
 
     it.effect(
       "allFromString decodes and encodes multi-document streams",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
         const codec = Yaml.allFromString()
         const values = yield* S.decodeEffect(codec)("a: 1\n---\nb: 2")
         assert.deepStrictEqual(values, [{ a: 1 }, { b: 2 }])
@@ -1684,7 +1687,7 @@ describe("Yaml", () => {
 
     it.effect(
       "allFromString preserves empty-stream parser parity and empty-array encoding",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError | S.SchemaError> {
         const codec = Yaml.allFromString()
         const parsed = yield* Yaml.parseAll("")
         assert.deepStrictEqual(parsed, [null])
@@ -1697,7 +1700,7 @@ describe("Yaml", () => {
 
     it.effect(
       "boundary: Yaml.parse yields YamlParseError, never SchemaError",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void> {
         const error = yield* Effect.matchEffect(Yaml.parse("a: *missing"), {
           onFailure: Effect.succeed,
           onSuccess: Effect.die
@@ -1708,7 +1711,7 @@ describe("Yaml", () => {
 
     it.effect(
       "schema decode surfaces a SchemaError carrying the aggregate parse message",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void> {
         const error = yield* Effect.matchEffect(S.decodeEffect(Yaml.YamlFromString)("a: *missing"), {
           onFailure: Effect.succeed,
           onSuccess: Effect.die
@@ -1725,7 +1728,7 @@ describe("Yaml", () => {
 
     it.effect(
       "decode parses YAML straight into a validated domain value",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
         const value = yield* config.decode("host: localhost\nport: 3000")
         assert.deepStrictEqual(value, { host: "localhost", port: 3000 })
       })
@@ -1733,7 +1736,7 @@ describe("Yaml", () => {
 
     it.effect(
       "decode surfaces a SchemaError carrying the aggregate parse message on malformed text",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, { readonly host: string; readonly port: number }> {
         const error = yield* Effect.flip(config.decode("host: *missing"))
         assert.strictEqual(error._tag, "SchemaError")
         assert.include(String(error), "YAML parse failed")
@@ -1742,7 +1745,7 @@ describe("Yaml", () => {
 
     it.effect(
       "decode surfaces a SchemaError from the target schema, distinct from a parse failure",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, { readonly host: string; readonly port: number }> {
         const error = yield* Effect.flip(config.decode("host: localhost\nport: not-a-number"))
         assert.strictEqual(error._tag, "SchemaError")
         assert.notInclude(String(error), "YAML parse failed")
@@ -1751,7 +1754,7 @@ describe("Yaml", () => {
 
     it.effect(
       "encode writes YAML text that decode round-trips",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
         const text = yield* config.encode({ host: "localhost", port: 3000 })
         assert.strictEqual(text, "host: localhost\nport: 3000\n")
         const value = yield* config.decode(text)
@@ -1761,7 +1764,7 @@ describe("Yaml", () => {
 
     it.effect(
       "schema is the Yaml.schema composition, usable with generic Schema machinery",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
         const value = yield* S.decodeEffect(config.schema)("host: localhost\nport: 3000")
         assert.deepStrictEqual(value, { host: "localhost", port: 3000 })
       })
@@ -1776,8 +1779,10 @@ describe("Yaml", () => {
       tags: S.Array(S.String)
     })
 
-    it.effect.prop("parse recovers what stringify produced", [Sample], ([value]) =>
-      Effect.gen(function* () {
+    it.effect.prop(
+      "parse recovers what stringify produced",
+      [Sample],
+      Effect.fnUntraced(function* ([value]): Effect.fn.Return<void, YamlParseError | YamlStringifyError> {
         const text = yield* Yaml.stringify(value)
         const parsed = yield* Yaml.parse(text)
         assert.deepStrictEqual(

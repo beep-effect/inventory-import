@@ -347,12 +347,11 @@ describe("YamlLintDiagnostic schema property", () => {
   it.effect.prop(
     "YamlLintDiagnostic decodes its encoding and preserves schema equivalence",
     [Arbitrary.schema(YamlLintDiagnostic)],
-    ([value]) =>
-      Effect.gen(function* () {
-        const encoded = yield* S.encodeEffect(YamlLintDiagnostic)(value)
-        const decoded = yield* S.decodeEffect(YamlLintDiagnostic)(encoded)
-        assert.isTrue(S.toEquivalence(YamlLintDiagnostic)(decoded, value))
-      }),
+    Effect.fnUntraced(function* ([value]): Effect.fn.Return<void, S.SchemaError> {
+      const encoded = yield* S.encodeEffect(YamlLintDiagnostic)(value)
+      const decoded = yield* S.decodeEffect(YamlLintDiagnostic)(encoded)
+      assert.isTrue(S.toEquivalence(YamlLintDiagnostic)(decoded, value))
+    }),
     { arbitrary: fcRuns(100) }
   )
 })

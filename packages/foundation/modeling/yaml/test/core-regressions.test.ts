@@ -10,6 +10,7 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import type { YamlParseError } from "@beep/yaml/Yaml"
 import { Yaml } from "@beep/yaml/Yaml"
 import { YamlDocument } from "@beep/yaml/YamlDocument"
 import {
@@ -110,7 +111,7 @@ describe("g1 core regressions", () => {
 
   it.effect(
     "resolves sequential duplicate anchors through facade, stream and document extraction",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError> {
       assertSuccess(Yaml.parseResult(duplicateAnchors), duplicateValues)
       assertSuccess(Yaml.parseAllResult(duplicateAnchors), [duplicateValues])
       const document = yield* YamlDocument.parse(duplicateAnchors)
@@ -132,7 +133,7 @@ describe("g1 core regressions", () => {
 
   it.effect(
     "keeps alias budget errors schema-backed, named, catchable and codec-stable",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const error = AliasExpansionBudgetExceeded.make({ message: "Alias expansion exceeded budget of 0 nodes" })
       assert.isTrue(isBudgetExceeded(error))
       assert.strictEqual(error.name, "AliasExpansionBudgetExceeded")
@@ -188,7 +189,7 @@ describe("g1 core regressions", () => {
 
   it.effect(
     "derives writable optional metadata and keeps omitted comment fields omitted",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const meta: NodeMeta = yield* S.decodeEffect(NodeMeta)({ anchor: "x", tag: "!!str" })
       meta.comment = "comment"
       clearMeta(meta)
@@ -369,12 +370,11 @@ describe("ScalarStyle schema property", () => {
   it.effect.prop(
     "ScalarStyle decodes its encoding and preserves schema equivalence",
     [Arbitrary.schema(ScalarStyle)],
-    ([value]) =>
-      Effect.gen(function* () {
-        const encoded = yield* S.encodeEffect(ScalarStyle)(value)
-        const decoded = yield* S.decodeEffect(ScalarStyle)(encoded)
-        assert.isTrue(S.toEquivalence(ScalarStyle)(decoded, value))
-      }),
+    Effect.fnUntraced(function* ([value]): Effect.fn.Return<void, S.SchemaError> {
+      const encoded = yield* S.encodeEffect(ScalarStyle)(value)
+      const decoded = yield* S.decodeEffect(ScalarStyle)(encoded)
+      assert.isTrue(S.toEquivalence(ScalarStyle)(decoded, value))
+    }),
     { arbitrary: fcRuns(100) }
   )
 })

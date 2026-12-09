@@ -1118,7 +1118,7 @@ const rewriteWholeDocument = Effect.fnUntraced(function* ({
   value,
   options,
   yaml11
-}: WholeDocumentEdit) {
+}: WholeDocumentEdit): Effect.fn.Return<YamlEdit[], YamlModificationError> {
   const foundPrologue = A.isReadonlyArrayEmpty(doc.directives) ? O.some("") : directivePrologue(text)
   if (O.isNone(foundPrologue)) {
     return yield* modifyRefusal(
@@ -1466,7 +1466,7 @@ export class YamlFormat {
       path: YamlPath,
       value: unknown,
       options?: YamlStringifyOptions
-    ) {
+    ): Effect.fn.Return<YamlEdit[], YamlModificationError> {
       const index = YamlDiagnostic.positionIndex(text)
       const { document: doc, documentCount } = composeFirstDocumentCounted(text, ParseOptionsInput.make({}))
       if (documentCount > 1) {
@@ -1565,7 +1565,7 @@ export class YamlFormat {
       path: YamlPath,
       value: unknown,
       options?: YamlStringifyOptions
-    ) {
+    ): Effect.fn.Return<string, YamlModificationError> {
       const edits = yield* YamlFormat.modify(text, path, value, options)
       return YamlEdit.applyAll(text, edits)
     })

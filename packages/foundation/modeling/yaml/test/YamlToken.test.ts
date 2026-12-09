@@ -76,7 +76,7 @@ describe("YamlTokens", () => {
   describe("stream (derived form)", () => {
     it.effect(
       "yields exactly the primitive's tokens in order",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void> {
         const source = "steps:\n  - build\n  - test\n"
         const streamed = yield* Stream.runCollect(YamlTokens.stream(source))
         assert.deepStrictEqual([...streamed], [...tokensOf(source)])
@@ -85,7 +85,7 @@ describe("YamlTokens", () => {
 
     it.effect(
       "supports partial consumption via Stream.take",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void> {
         const first = yield* YamlTokens.stream("a: 1\nb: 2\n").pipe(Stream.take(2), Stream.runCollect)
         assert.strictEqual([...first].length, 2)
       })

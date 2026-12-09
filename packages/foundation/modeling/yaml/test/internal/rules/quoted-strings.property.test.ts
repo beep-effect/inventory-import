@@ -12,14 +12,13 @@ describe("quoted-strings schema properties", () => {
   it.effect.prop(
     "quotedStringsOptions: encoding decodes successfully to the original value",
     [Arbitrary.schema(quotedStringsOptions)],
-    ([value]) =>
-      Effect.gen(function* () {
-        const encoded = yield* S.encodeEffect(quotedStringsOptions)(value)
-        const decoded = yield* S.decodeEffect(quotedStringsOptions)(encoded)
-        assert.isTrue(S.toEquivalence(quotedStringsOptions)(decoded, value))
-        const value1 = yield* S.encodeEffect(quotedStringsOptions)(decoded)
-        assert.deepStrictEqual(value1, encoded)
-      }),
+    Effect.fnUntraced(function* ([value]): Effect.fn.Return<void, S.SchemaError> {
+      const encoded = yield* S.encodeEffect(quotedStringsOptions)(value)
+      const decoded = yield* S.decodeEffect(quotedStringsOptions)(encoded)
+      assert.isTrue(S.toEquivalence(quotedStringsOptions)(decoded, value))
+      const value1 = yield* S.encodeEffect(quotedStringsOptions)(decoded)
+      assert.deepStrictEqual(value1, encoded)
+    }),
     runs
   )
 })

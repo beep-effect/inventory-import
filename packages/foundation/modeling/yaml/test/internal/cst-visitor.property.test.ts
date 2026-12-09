@@ -5,6 +5,7 @@ import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import type { YamlParseError, YamlStringifyError } from "@beep/yaml/Yaml"
 import { Yaml } from "@beep/yaml/Yaml"
 import { YamlFormat } from "@beep/yaml/YamlFormat"
 
@@ -46,18 +47,17 @@ describe("CST visitor property floor", () => {
   it.effect.prop(
     "parse/stringify fidelity preserves the sequence scalar events and decoded values",
     [words],
-    ([samples]) =>
-      Effect.gen(function* () {
-        const values = A.map(samples, (chars) => A.join(chars, ""))
-        const source = yield* Yaml.stringify(values)
-        const parsed = yield* Yaml.parse(source)
-        const rendered = yield* Yaml.stringify(parsed)
-        const parsed1 = yield* Yaml.parse(rendered)
-        assert.deepStrictEqual(parsed1, parsed)
-        assert.deepStrictEqual(parsed, values)
-        assert.deepStrictEqual(projection(rendered), projection(source))
-        assert.deepStrictEqual([...cstEvents(rendered)], [...cstEvents(source)])
-      }),
+    Effect.fnUntraced(function* ([samples]): Effect.fn.Return<void, YamlParseError | YamlStringifyError> {
+      const values = A.map(samples, (chars) => A.join(chars, ""))
+      const source = yield* Yaml.stringify(values)
+      const parsed = yield* Yaml.parse(source)
+      const rendered = yield* Yaml.stringify(parsed)
+      const parsed1 = yield* Yaml.parse(rendered)
+      assert.deepStrictEqual(parsed1, parsed)
+      assert.deepStrictEqual(parsed, values)
+      assert.deepStrictEqual(projection(rendered), projection(source))
+      assert.deepStrictEqual([...cstEvents(rendered)], [...cstEvents(source)])
+    }),
     runs
   )
   it.effect.prop(

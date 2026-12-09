@@ -6,6 +6,7 @@ import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 
+import type { YamlParseError, YamlStringifyError } from "@beep/yaml/Yaml"
 import { Yaml } from "@beep/yaml/Yaml"
 import { YamlDocument } from "@beep/yaml/YamlDocument"
 import { YamlFormat } from "@beep/yaml/YamlFormat"
@@ -49,20 +50,19 @@ describe("flow composer properties", () => {
   it.effect.prop(
     "map and sequence composition preserves stringify fidelity and format idempotence",
     [Arbitrary.schema(Sample)],
-    ([sample]) =>
-      Effect.gen(function* () {
-        const source = sourceOf(sample)
-        const first = compose(source)
-        assert.deepStrictEqual(first.state.errors, [])
-        const value = first.node.toValue()
-        const stringify1 = yield* Yaml.stringify(value)
-        const parsed = yield* Yaml.parse(stringify1)
-        assert.deepStrictEqual(parsed, value)
-        const once = YamlFormat.formatToString(source)
-        assert.strictEqual(YamlFormat.formatToString(once), once)
-        assert.deepStrictEqual((yield* YamlDocument.parse(once)).toValue(), value)
-        assert.deepStrictEqual(compose(source).node, first.node)
-      }),
+    Effect.fnUntraced(function* ([sample]): Effect.fn.Return<void, YamlParseError | YamlStringifyError> {
+      const source = sourceOf(sample)
+      const first = compose(source)
+      assert.deepStrictEqual(first.state.errors, [])
+      const value = first.node.toValue()
+      const stringify1 = yield* Yaml.stringify(value)
+      const parsed = yield* Yaml.parse(stringify1)
+      assert.deepStrictEqual(parsed, value)
+      const once = YamlFormat.formatToString(source)
+      assert.strictEqual(YamlFormat.formatToString(once), once)
+      assert.deepStrictEqual((yield* YamlDocument.parse(once)).toValue(), value)
+      assert.deepStrictEqual(compose(source).node, first.node)
+    }),
     runs
   )
 
@@ -102,24 +102,23 @@ describe("flow composer properties", () => {
   it.effect.prop(
     "own-line comments lead the following item and same-line comments trail it",
     [Arbitrary.schema(S.Int)],
-    ([value]) =>
-      Effect.gen(function* () {
-        const text = `[\n# before\n${value}, # after\n]`
-        const { node } = compose(text)
-        const item = A.head<YamlPair | YamlNode>(node.items).pipe(
-          O.filter((first): first is YamlNode => "commentBefore" in first),
-          O.getOrThrowWith(() => Error("Expected commented sequence item"))
-        )
-        assert.strictEqual(item.commentBefore, " before")
-        assert.strictEqual(item.comment, " after")
-        const document = yield* YamlDocument.parse(text)
-        const rendered = yield* document.stringify()
-        const reparsed = yield* YamlDocument.parse(rendered)
-        assert.deepStrictEqual(reparsed.toValue(), document.toValue())
-        assert.strictEqual(YamlFormat.formatToString(YamlFormat.formatToString(text)), YamlFormat.formatToString(text))
-        assert.include(rendered, "# before")
-        assert.include(rendered, "# after")
-      }),
+    Effect.fnUntraced(function* ([value]): Effect.fn.Return<void, YamlParseError | YamlStringifyError> {
+      const text = `[\n# before\n${value}, # after\n]`
+      const { node } = compose(text)
+      const item = A.head<YamlPair | YamlNode>(node.items).pipe(
+        O.filter((first): first is YamlNode => "commentBefore" in first),
+        O.getOrThrowWith(() => Error("Expected commented sequence item"))
+      )
+      assert.strictEqual(item.commentBefore, " before")
+      assert.strictEqual(item.comment, " after")
+      const document = yield* YamlDocument.parse(text)
+      const rendered = yield* document.stringify()
+      const reparsed = yield* YamlDocument.parse(rendered)
+      assert.deepStrictEqual(reparsed.toValue(), document.toValue())
+      assert.strictEqual(YamlFormat.formatToString(YamlFormat.formatToString(text)), YamlFormat.formatToString(text))
+      assert.include(rendered, "# before")
+      assert.include(rendered, "# after")
+    }),
     runs
   )
 })

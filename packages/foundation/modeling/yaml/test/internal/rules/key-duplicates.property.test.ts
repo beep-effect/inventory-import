@@ -12,14 +12,13 @@ describe("key-duplicates schema properties", () => {
   it.effect.prop(
     "keyDuplicatesOptions: encoding decodes successfully to the original value",
     [Arbitrary.schema(keyDuplicatesOptions)],
-    ([value]) =>
-      Effect.gen(function* () {
-        const encoded = yield* S.encodeEffect(keyDuplicatesOptions)(value)
-        const decoded = yield* S.decodeEffect(keyDuplicatesOptions)(encoded)
-        assert.isTrue(S.toEquivalence(keyDuplicatesOptions)(decoded, value))
-        const value1 = yield* S.encodeEffect(keyDuplicatesOptions)(decoded)
-        assert.deepStrictEqual(value1, encoded)
-      }),
+    Effect.fnUntraced(function* ([value]): Effect.fn.Return<void, S.SchemaError> {
+      const encoded = yield* S.encodeEffect(keyDuplicatesOptions)(value)
+      const decoded = yield* S.decodeEffect(keyDuplicatesOptions)(encoded)
+      assert.isTrue(S.toEquivalence(keyDuplicatesOptions)(decoded, value))
+      const value1 = yield* S.encodeEffect(keyDuplicatesOptions)(decoded)
+      assert.deepStrictEqual(value1, encoded)
+    }),
     runs
   )
 })

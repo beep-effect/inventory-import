@@ -8,6 +8,7 @@ import * as Str from "effect/String"
 
 import { parse, stringify } from "yaml"
 
+import type { YamlStringifyError } from "@beep/yaml/Yaml"
 import { Yaml, YamlStringifyOptions } from "@beep/yaml/Yaml"
 
 // decision: quote-fallback-defaults
@@ -55,33 +56,31 @@ describe('quoteStyle "auto"', () => {
   it.effect.prop(
     "renders a mapping value and a sequence item exactly as the yaml writer does, except a document-marker value",
     [Arbitrary.schema(Chars)],
-    ([chars]) =>
-      Effect.gen(function* () {
-        const value = A.join(chars, "")
-        if (startsWithDocumentMarker(value)) return
-        const document = { k: value, l: [value] }
-        const emitted = yield* Yaml.stringifyWith(document, autoInOracleSequenceLayout)
-        strictEqual(
-          emitted,
-          stringify(document, { lineWidth: 0 }),
-          `"auto" claims the yaml package's default quote choice (singleQuote: null): single quotes for a value holding " and no ', double quotes otherwise, an interior tab left plain or kept literal inside single quotes; checked byte for byte with lineWidth: 0`
-        )
-        assertSuccess(Yaml.parseResult(emitted), parse(emitted))
-      }),
+    Effect.fnUntraced(function* ([chars]): Effect.fn.Return<void, YamlStringifyError> {
+      const value = A.join(chars, "")
+      if (startsWithDocumentMarker(value)) return
+      const document = { k: value, l: [value] }
+      const emitted = yield* Yaml.stringifyWith(document, autoInOracleSequenceLayout)
+      strictEqual(
+        emitted,
+        stringify(document, { lineWidth: 0 }),
+        `"auto" claims the yaml package's default quote choice (singleQuote: null): single quotes for a value holding " and no ', double quotes otherwise, an interior tab left plain or kept literal inside single quotes; checked byte for byte with lineWidth: 0`
+      )
+      assertSuccess(Yaml.parseResult(emitted), parse(emitted))
+    }),
     runs
   )
 
   it.effect.prop(
     "renders a mapping key exactly as the yaml writer does, except a document-marker key",
     [Arbitrary.schema(Chars)],
-    ([chars]) =>
-      Effect.gen(function* () {
-        const key = A.join(chars, "")
-        if (startsWithDocumentMarker(key)) return
-        const document = { [key]: 1 }
-        const stringify1 = yield* Yaml.stringifyWith(document, autoInOracleSequenceLayout)
-        strictEqual(stringify1, stringify(document, { lineWidth: 0 }))
-      }),
+    Effect.fnUntraced(function* ([chars]): Effect.fn.Return<void, YamlStringifyError> {
+      const key = A.join(chars, "")
+      if (startsWithDocumentMarker(key)) return
+      const document = { [key]: 1 }
+      const stringify1 = yield* Yaml.stringifyWith(document, autoInOracleSequenceLayout)
+      strictEqual(stringify1, stringify(document, { lineWidth: 0 }))
+    }),
     runs
   )
 })

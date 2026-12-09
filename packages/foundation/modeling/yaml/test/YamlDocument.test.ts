@@ -19,7 +19,7 @@ describe("YamlDocument", () => {
   describe("parse", () => {
     it.effect(
       "keeps the AST, directives and framing flags",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError> {
         const doc = yield* YamlDocument.parse("%YAML 1.2\n---\nname: Alice\n...\n")
         assert.instanceOf(doc.contents, YamlMap)
         assert.deepStrictEqual(
@@ -34,7 +34,7 @@ describe("YamlDocument", () => {
 
     it.effect(
       "surfaces recoverable issues as warnings-as-data instead of failing",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError> {
         const doc = yield* YamlDocument.parse("a: 1\na: 2")
         assert.isTrue(
           A.some(doc.warnings, (w) => w.code === "DuplicateKey"),
@@ -46,7 +46,7 @@ describe("YamlDocument", () => {
 
     it.effect(
       "fails with YamlParseError on fatal diagnostics",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlDocument> {
         const error = yield* Effect.flip(YamlDocument.parse("a: *missing"))
         assert.instanceOf(error, YamlParseError)
         assert.isTrue(A.some(error.diagnostics, (d) => d.code === "UndefinedAlias"))
@@ -55,7 +55,7 @@ describe("YamlDocument", () => {
 
     it.effect(
       "returns an empty document for empty input",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError> {
         const doc = yield* YamlDocument.parse("")
         assert.isNull(doc.contents)
         assert.deepStrictEqual(doc.errors, [])
@@ -66,7 +66,7 @@ describe("YamlDocument", () => {
   describe("parseAll", () => {
     it.effect(
       "parses documents in order with per-document framing",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError> {
         const docs = yield* YamlDocument.parseAll("a: 1\n---\nb: 2")
         assert.strictEqual(docs.length, 2)
         assert.deepStrictEqual(docs[0]?.toValue(), { a: 1 })
@@ -80,7 +80,7 @@ describe("YamlDocument", () => {
   describe("stringify", () => {
     it.effect(
       "round-trips a parsed document",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError | YamlStringifyError> {
         const doc = yield* YamlDocument.parse("name: Alice\nage: 30\n")
         const text = yield* doc.stringify()
         const again = yield* YamlDocument.parse(text)
@@ -90,7 +90,7 @@ describe("YamlDocument", () => {
 
     it.effect(
       "a synthetic AST deeper than the cap fails typed, never a stack-overflow defect",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void> {
         let contents: YamlSeq | YamlScalar = YamlScalar.make({ value: 1, style: "plain", offset: 0, length: 0 })
         const depthPastMaxNesting = 300
         for (let i = 0; i < depthPastMaxNesting; i++) {
@@ -111,7 +111,7 @@ describe("YamlDocument", () => {
 
     it.effect(
       "spills a >1024-char rendered key to explicit-key form on the node path (#323)",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError | YamlStringifyError> {
         const key = `pkg-a@1.0.0(${Str.repeat(1100)("a")})`
         const doc = yield* YamlDocument.parse(`${key}: value-one\n`)
         const text = yield* doc.stringify()
@@ -126,7 +126,7 @@ describe("YamlDocument", () => {
 
     it.effect(
       "node-path compact continuation alignment is structural — indent: 4 must still roundtrip",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError | YamlStringifyError> {
         const key = `pkg-a@1.0.0(${Str.repeat(1100)("a")})`
         const seqDoc = yield* YamlDocument.parse(`${key}:\n  - first\n  - second\n`)
         const seqText = yield* seqDoc.stringify(YamlStringifyOptions.make({ indent: 4 }))
@@ -148,7 +148,7 @@ describe("YamlDocument", () => {
 
     it.effect(
       "roundtrips the pnpm snapshots explicit-key shape through the node path (#322/#323)",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError | YamlStringifyError> {
         const key = `pkg-b@2.0.0(${Str.repeat(1100)("b")})`
         const source = A.join(["snapshots:", `  ? ${key}`, "  : dependencies:", "      dep-one: 1.2.3", ""], "\n")
         const doc = yield* YamlDocument.parse(source)
@@ -163,7 +163,7 @@ describe("YamlDocument", () => {
 
     it.effect(
       "lineWidth is inert on the node path — pins the gap documented for #105",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError | YamlStringifyError> {
         const long = "the quick brown fox jumps over the lazy dog and keeps running far away into the sunset"
         const doc = yield* YamlDocument.parse(`text: ${long}\n`)
 
@@ -190,7 +190,7 @@ describe("YamlDocument", () => {
   describe("toValue", () => {
     it.effect(
       "resolves anchors and aliases",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError> {
         const doc = yield* YamlDocument.parse("base: &x 1\nref: *x")
         assert.deepStrictEqual(doc.toValue(), { base: 1, ref: 1 })
       })
@@ -198,7 +198,7 @@ describe("YamlDocument", () => {
 
     it.effect(
       "returns null for empty documents",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError> {
         const doc = yield* YamlDocument.parse("")
         assert.isNull(doc.toValue())
       })
@@ -208,7 +208,7 @@ describe("YamlDocument", () => {
   describe("schema", () => {
     it.effect(
       "decodes text into a document and encodes it back",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
         const codec = YamlDocument.schema()
         const doc = yield* S.decodeEffect(codec)("key: value\n")
         assert.instanceOf(doc, YamlDocument)
@@ -220,7 +220,7 @@ describe("YamlDocument", () => {
 
     it.effect(
       "decode failures surface as SchemaError carrying the aggregate message",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlDocument> {
         const error = yield* Effect.flip(S.decodeEffect(YamlDocument.schema())("a: *missing"))
         assert.strictEqual(error._tag, "SchemaError")
         assert.include(String(error), "YAML parse failed")
@@ -231,7 +231,7 @@ describe("YamlDocument", () => {
   describe("source spans", () => {
     it.effect(
       "alias node spans include the * sigil so findAtOffset resolves the last name character",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<undefined, YamlParseError> {
         const text = "a: &anc 1\nb: *anc\n"
         const doc = yield* YamlDocument.parse(text)
         const root = doc.contents
@@ -251,7 +251,7 @@ describe("YamlDocument", () => {
 
     it.effect(
       "a folded plain scalar in block-map value position spans the full scalar and keeps sourceMultiline",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<undefined, YamlParseError> {
         const text = "key: first line\n  second line\n"
         const doc = yield* YamlDocument.parse(text)
         const root = doc.contents
@@ -276,7 +276,7 @@ describe("YamlDocument", () => {
 
     it.effect(
       "a folded plain scalar in a block-seq entry spans the full scalar and keeps sourceMultiline",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<undefined, YamlParseError> {
         const text = "- first\n  second\n"
         const doc = yield* YamlDocument.parse(text)
         const root = doc.contents
@@ -298,7 +298,7 @@ describe("YamlDocument", () => {
 
     it.effect(
       "a folded plain scalar inside a flow collection spans the full scalar and keeps sourceMultiline",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<undefined, YamlParseError> {
         const text = "[ first\n  second ]\n"
         const doc = yield* YamlDocument.parse(text)
         const root = doc.contents
@@ -320,7 +320,7 @@ describe("YamlDocument", () => {
 
     it.effect(
       "a single-line plain scalar keeps its exact span and no sourceMultiline",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<undefined, YamlParseError> {
         const text = "key: value\n"
         const doc = yield* YamlDocument.parse(text)
         const root = doc.contents
@@ -339,7 +339,7 @@ describe("YamlDocument", () => {
 
     it.effect(
       "round-trip of a folded multi-line plain scalar keeps the folded plain style",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError | YamlStringifyError> {
         const doc = yield* YamlDocument.parse("key: first line\n  second line\n")
         const out = yield* doc.stringify()
         assert.strictEqual(out, "key: first line second line\n")
@@ -350,7 +350,7 @@ describe("YamlDocument", () => {
 
     it.effect(
       "a shallower trailing comment ends the block-seq span rather than joining the last item",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<undefined, YamlParseError> {
         const text =
           "verified:\n  - by: human:spencer\n    at: 2026-09-01T00:00:00Z\n# reviewed before release\nstatus: stable\n"
         const doc = yield* YamlDocument.parse(text)
@@ -404,7 +404,7 @@ describe("YamlDocument", () => {
 
     it.effect(
       "a trailing comment at or beyond the collection's own column stays inside its span",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<undefined, YamlParseError> {
         const text = "verified:\n  - by: a\n  # kept\nstatus: stable\n"
         const doc = yield* YamlDocument.parse(text)
         const root = doc.contents
@@ -434,7 +434,7 @@ describe("YamlDocument", () => {
 
     it.effect(
       "a shallower trailing comment ends a nested block-map span too",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<undefined, YamlParseError> {
         const text = "outer:\n  inner: 1\n# tail\nstatus: stable\n"
         const doc = yield* YamlDocument.parse(text)
         const root = doc.contents
@@ -456,7 +456,7 @@ describe("YamlDocument", () => {
 
     it.effect(
       "a blank line above a disowned comment run leaves the collection with it",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<undefined, YamlParseError> {
         const text = "verified:\n  - by: a\n\n# tail\nstatus: s\n"
         const doc = yield* YamlDocument.parse(text)
         const root = doc.contents
@@ -481,12 +481,11 @@ describe("YamlDirective schema property", () => {
   it.effect.prop(
     "YamlDirective decodes its encoding and preserves schema equivalence",
     [Arbitrary.schema(YamlDirective)],
-    ([value]) =>
-      Effect.gen(function* () {
-        const encoded = yield* S.encodeEffect(YamlDirective)(value)
-        const decoded = yield* S.decodeEffect(YamlDirective)(encoded)
-        assert.isTrue(S.toEquivalence(YamlDirective)(decoded, value))
-      }),
+    Effect.fnUntraced(function* ([value]): Effect.fn.Return<void, S.SchemaError> {
+      const encoded = yield* S.encodeEffect(YamlDirective)(value)
+      const decoded = yield* S.decodeEffect(YamlDirective)(encoded)
+      assert.isTrue(S.toEquivalence(YamlDirective)(decoded, value))
+    }),
     { arbitrary: fcRuns(100) }
   )
 })

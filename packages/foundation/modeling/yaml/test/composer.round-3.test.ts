@@ -9,6 +9,7 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import type { YamlParseError, YamlStringifyError } from "@beep/yaml/Yaml"
 import { YamlParseOptions } from "@beep/yaml/Yaml"
 import { Yaml } from "@beep/yaml/Yaml"
 import { YamlDocument } from "@beep/yaml/YamlDocument"
@@ -163,7 +164,7 @@ describe("round-3 empty-key comment fidelity", () => {
   ] as const) {
     it.effect(
       `retains both comment slots through parse/stringify: ${source}`,
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError | YamlStringifyError> {
         const document = yield* YamlDocument.parse(source)
         const pair = mapOf(document.contents).items[0]
         assert.ok(pair)
@@ -182,7 +183,7 @@ describe("round-3 empty-key comment fidelity", () => {
 
   it.effect(
     "keeps the cross-line next key separate from an absent empty-key value",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError | YamlStringifyError> {
       const source = ':\n# next\n"key": 1\n'
       const document = yield* YamlDocument.parse(source)
       const map = mapOf(document.contents)
@@ -286,7 +287,7 @@ describe("round-3 physical comment lines", () => {
   ]) {
     it.effect(
       `matches LF comment ownership and emitted bytes: ${source}`,
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError | YamlStringifyError> {
         const lf = yield* YamlDocument.parse(source)
         const expected = yield* lf.stringify()
         for (const newline of ["\r", "\r\n"]) {
@@ -362,7 +363,7 @@ describe("round-3 consumed tag-handle validation", () => {
   for (const source of ["!missing!str hi\n", "x: !missing!str hi\n", "!missing!map {x: 1}\n", "!missing!seq [1]\n"]) {
     it.effect(
       `rejects an undeclared handle in document one: ${source}`,
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void> {
         const document = composeFirstDocument(source, ParseOptionsInput.make({}))
         assert.deepStrictEqual(
           A.map(document.errors, (error) => [error.code, error.offset]),
@@ -383,7 +384,7 @@ describe("round-3 consumed tag-handle validation", () => {
 
   it.effect(
     "reports the later document's undeclared handle once through AST parseAll",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const source = "%TAG !e! tag:example.com,2000:\n---\n!e!foo bar\n...\n---\n!e!foo baz\n"
       const composed = composeAllDocuments(source, ParseOptionsInput.make({}))
       assert.deepStrictEqual(composed.streamErrors, [])
@@ -412,7 +413,7 @@ describe("round-3 consumed tag-handle validation", () => {
 
   it.effect(
     "keeps tag-shaped plain continuation text in later documents",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError> {
       const source = "---\n0\n---\nhello\n !missing!str\n"
       const composed = composeAllDocuments(source, ParseOptionsInput.make({}))
       assert.deepStrictEqual(composed.streamErrors, [])
@@ -435,7 +436,7 @@ describe("round-3 consumed tag-handle validation", () => {
 describe("round-3 stream directive placement", () => {
   it.effect(
     "rejects a directive following an unterminated document across stream facades",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const source = "a\n---\n%YAML 1.2\n---\nb\n"
       assert.deepStrictEqual(
         A.map(composeAllDocuments(source, ParseOptionsInput.make({})).streamErrors, (error) => error.code),

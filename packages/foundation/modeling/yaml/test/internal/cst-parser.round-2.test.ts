@@ -3,6 +3,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 
+import type { YamlParseError } from "@beep/yaml/Yaml"
 import { Yaml } from "@beep/yaml/Yaml"
 
 import { childrenOf } from "../../src/internal/cst.ts"
@@ -47,7 +48,7 @@ describe("CST explicit mapping indentation regressions", () => {
 
   it.effect(
     "a dedented explicit mapping remains a sibling and preserves oracle recovery",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError> {
       const source = " ? a\n : 1\n? b\n: 2\n"
       const document = A.getUnsafe(parseCSTAll(source), 0)
       const maps = A.filter(childrenOf(document), (node) => node.type === "block-map")
@@ -69,7 +70,7 @@ describe("CST explicit mapping indentation regressions", () => {
 
   it.effect(
     "deeper explicit mappings recurse and same-indent entries share their map",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError> {
       const source = "? a\n: \n  ? b\n  : 1\n  ? c\n  : 2\n? d\n: 3\n"
       const parsed1 = yield* Yaml.parse(source)
       assert.deepStrictEqual(parsed1, { a: { b: 1, c: 2 }, d: 3 })

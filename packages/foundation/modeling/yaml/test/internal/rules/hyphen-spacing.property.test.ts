@@ -12,14 +12,13 @@ describe("hyphen-spacing schema properties", () => {
   it.effect.prop(
     "hyphenSpacingOptions: encoding decodes successfully to the original value",
     [Arbitrary.schema(hyphenSpacingOptions)],
-    ([value]) =>
-      Effect.gen(function* () {
-        const encoded = yield* S.encodeEffect(hyphenSpacingOptions)(value)
-        const decoded = yield* S.decodeEffect(hyphenSpacingOptions)(encoded)
-        assert.isTrue(S.toEquivalence(hyphenSpacingOptions)(decoded, value))
-        const value1 = yield* S.encodeEffect(hyphenSpacingOptions)(decoded)
-        assert.deepStrictEqual(value1, encoded)
-      }),
+    Effect.fnUntraced(function* ([value]): Effect.fn.Return<void, S.SchemaError> {
+      const encoded = yield* S.encodeEffect(hyphenSpacingOptions)(value)
+      const decoded = yield* S.decodeEffect(hyphenSpacingOptions)(encoded)
+      assert.isTrue(S.toEquivalence(hyphenSpacingOptions)(decoded, value))
+      const value1 = yield* S.encodeEffect(hyphenSpacingOptions)(decoded)
+      assert.deepStrictEqual(value1, encoded)
+    }),
     runs
   )
 })

@@ -4,6 +4,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
 
+import type { YamlParseError } from "@beep/yaml/Yaml"
 // decision: oracle-differential-expectations
 import { Yaml } from "@beep/yaml/Yaml"
 import { YamlFormat } from "@beep/yaml/YamlFormat"
@@ -473,7 +474,7 @@ describe("oracle-differential (yaml@2.9.0 semantic expectations)", () => {
       for (const { name, input, expected } of cases) {
         it.effect(
           name,
-          Effect.fnUntraced(function* () {
+          Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError> {
             const value = yield* Yaml.parse(input)
             assert.deepStrictEqual(value, expected, groupReason)
           })
@@ -485,7 +486,7 @@ describe("oracle-differential (yaml@2.9.0 semantic expectations)", () => {
   describe("multi-document boundaries", () => {
     it.effect(
       "trailing comment before a document-start marker (---)",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError> {
         const docs = yield* Yaml.parseAll("outer:\n  b: 2 # note\n---\nnext: 1\n")
         assert.deepStrictEqual(docs, [{ outer: { b: 2 } }, { next: 1 }])
       })

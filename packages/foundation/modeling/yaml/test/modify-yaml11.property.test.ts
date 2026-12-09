@@ -11,6 +11,7 @@ import * as S from "effect/Schema"
 import { parse } from "yaml"
 
 import { YamlStringifyOptions } from "@beep/yaml/Yaml"
+import type { YamlEdit } from "@beep/yaml/YamlEdit"
 import type { YamlModificationError } from "@beep/yaml/YamlFormat"
 import { YamlFormat } from "@beep/yaml/YamlFormat"
 
@@ -162,7 +163,7 @@ const roundTrips: {
 describe("YamlFormat.modify under %YAML 1.1", () => {
   it.effect(
     "writes every spelling 1.1 coerces where 1.2 Core keeps a string, plus shared nulls and booleans, as a string",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlModificationError> {
       for (const value of SPELLINGS) {
         yield* roundTrips(value, YamlStringifyOptions.make({}))
         yield* roundTrips(value, YamlStringifyOptions.make({ quoteStyle: "auto" }))
@@ -179,7 +180,7 @@ describe("YamlFormat.modify under %YAML 1.1", () => {
 
   it.effect(
     "inserts and replaces on, yes, 0777 and 1:30 as strings",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlModificationError> {
       for (const value of ["on", "yes", "0777", "1:30"]) {
         const inserted = yield* YamlFormat.modifyToString("%YAML 1.1\n---\na: on\n", ["b"], value)
         strictEqual(
@@ -201,7 +202,7 @@ describe("YamlFormat.modify under %YAML 1.1", () => {
 
   it.effect(
     "quotes coerced strings inside fresh sequences and mappings, beside valueless source keys",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlModificationError> {
       const written = yield* YamlFormat.modifyToString(
         "%YAML 1.1\n---\nempty:\nlist: x\n",
         ["list"],
@@ -214,7 +215,7 @@ describe("YamlFormat.modify under %YAML 1.1", () => {
 
   it.effect(
     "keeps today's output under %YAML 1.2 and without a directive",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlModificationError> {
       const modifyToString1 = yield* YamlFormat.modifyToString("%YAML 1.2\n---\na: 1\n", ["b"], "on")
       strictEqual(modifyToString1, "%YAML 1.2\n---\na: 1\nb: on\n")
       const modifyToString2 = yield* YamlFormat.modifyToString("a: x\n", ["a"], "1:30")
@@ -224,7 +225,7 @@ describe("YamlFormat.modify under %YAML 1.1", () => {
 
   it.effect(
     "refuses any other declared version with UnsupportedYamlVersion",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlEdit[]> {
       const error = yield* Effect.flip(YamlFormat.modify("%YAML 1.3\n---\na: 1\n", ["b"], "on"))
       strictEqual(error.diagnostics[0]?.code, "UnsupportedYamlVersion")
     })

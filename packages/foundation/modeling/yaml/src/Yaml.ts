@@ -1135,7 +1135,9 @@ export class Yaml {
             Yaml.parseAll(input, options).pipe(
               Effect.mapError((error) => new SchemaIssue.InvalidValue({ message: error.message }, input))
             ),
-          encode: Effect.fn("Yaml.encodeAll")(function* (values: ReadonlyArray<unknown>) {
+          encode: Effect.fn("Yaml.encodeAll")(function* (
+            values: ReadonlyArray<unknown>
+          ): Effect.fn.Return<string, SchemaIssue.InvalidValue> {
             if (values.length === 0) return ""
             const parts: Array<string> = []
             for (let index = 0; index < values.length; index++) {
