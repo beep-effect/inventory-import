@@ -33,7 +33,7 @@ import { scratchpadFolder } from "../../../Repo.schema.ts"
 import { Repo } from "../../../Repo.service.ts"
 import { CodeFile, FolderPath, TestFile } from "../../../Text.schema.ts"
 import { $I } from "../../../internal/identity.ts"
-import { Layer, layerOf } from "../Kinds.schema.ts"
+import { Layer, declaredPlace, layerOf } from "../Kinds.schema.ts"
 
 /**
  * The kit's folder, from the root.
@@ -308,11 +308,7 @@ export const uiPackages = Effect.fn("uiPackages.uiPackages")(function* (): Effec
   const found = A.filterMap(
     workspaces,
     Filter.fromPredicateOption((workspace) =>
-      uiPackageOf({
-        dir: repo.relative(workspace.dir, repo.root),
-        family: O.flatMap(workspace.manifest.beep, (block) => block.family),
-        layer: O.flatMap(workspace.manifest.beep, (block) => block.layer)
-      })
+      uiPackageOf(declaredPlace({ dir: repo.relative(workspace.dir, repo.root), beep: workspace.manifest.beep }))
     )
   )
   const kept = yield* Effect.filter(

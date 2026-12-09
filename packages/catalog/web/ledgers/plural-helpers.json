@@ -7,7 +7,7 @@
   },
   "packages/catalog/web/src/Match/MatchStep.screen.tsx": 1,
   "packages/catalog/web/src/Reading/Csv.rules.ts": 2,
-  "packages/catalog/web/src/Reading/Xlsx.rules.ts": 5,
+  "packages/catalog/web/src/Reading/Xlsx.rules.ts": 4,
   "packages/catalog/web/src/Result/ResultStep.rules.ts": {
     "places": 1,
     "from": ["packages/catalog/web/src/ResultStep.screen.tsx"]

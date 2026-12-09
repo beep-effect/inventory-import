@@ -9,10 +9,10 @@ import { useAtomSet, useAtomValue } from "@effect/atom-react"
 
 import { MoonIcon, SunIcon } from "lucide-react"
 
-import { resolvedTheme, theme } from "@inventory/ui/Theme.atoms"
-import { themeWords } from "@inventory/ui/Theme.data"
-import { Button } from "@inventory/ui/components/button"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@inventory/ui/components/tooltip"
+import { resolvedTheme, theme } from "./Theme.atoms.ts"
+import { themeWords } from "./Theme.data.ts"
+import { Button } from "./components/button.tsx"
+import { Tooltip, TooltipContent, TooltipTrigger } from "./components/tooltip.tsx"
 
 /**
  * Switches the page theme and labels the button with the theme it will activate.

@@ -36,12 +36,9 @@ import type { NotSentElsewhere } from "@inventory/client/Member.runtime"
 import { provideMember } from "@inventory/client/Member.runtime"
 import { optimisticWrite, shown } from "@inventory/client/Optimistic.atoms"
 import { optimisticChange } from "@inventory/client/Optimistic.rules"
-import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
-import { Member } from "@inventory/kernel/Member"
-import { DisplayName } from "@inventory/kernel/Text"
 
 import { libraryClockFaked, libraryTimePasses, registryOnTestClock, settle } from "./TestWorld.fixture"
-import { assertedValue } from "./support"
+import { assertedValue, memberOf } from "./support"
 
 class Item extends S.Opaque<Item, { readonly brand: unique symbol }>()(
   S.Struct({ name: S.String, unit: S.String }).annotate({
@@ -104,17 +101,6 @@ interface ServerShape {
   readonly edit: (edit: Edit) => Effect.Effect<Item, Refused>
 }
 class Server extends Context.Service<Server, ServerShape>()("@inventory/client/test/Optimistic.atoms.test/Server") {}
-
-const memberOf = (organization: string) =>
-  O.some(
-    Member.make({
-      id: MemberId.make("mem_dana"),
-      name: DisplayName.make("Dana Whitfield"),
-      role: "admin",
-      organizationId: OrganizationId.make(organization),
-      organizationName: DisplayName.make(organization)
-    })
-  )
 
 const worldStart = {
   idleTTL: O.none<number>(),

@@ -8,7 +8,6 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
@@ -22,16 +21,9 @@ import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
 import { DiagnosticsFinding, diagnostics, diagnosticsLedger } from "../src/commands/Laws/Diagnostics.check.ts"
 import { LedgerLine, writeLedger } from "../src/commands/Laws/internal/ledger.ts"
-import { diagnosticDirective } from "../src/commands/Scratch/ScratchTemplates.data.ts"
+import { directives } from "./support/diagnostics.ts"
 import type { Tree } from "./support/tree.ts"
 import { inTree, json, onMain, printed } from "./support/tree.ts"
-
-/** `count` directives, one a line: the law counts each. */
-const directives = (count: number) =>
-  A.join(
-    A.makeBy(count, (i) => `/* ${diagnosticDirective} floatingEffect:off */ export const a${i} = ${i}\n`),
-    ""
-  )
 
 const big = "packages/x/src/big.ts"
 const left = "packages/x/src/left.ts"

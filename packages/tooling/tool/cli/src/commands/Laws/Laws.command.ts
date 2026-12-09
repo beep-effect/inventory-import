@@ -495,6 +495,24 @@ export const exportsCommand = Command.make("exports", {}, () =>
 )
 
 /**
+ * `laws clones`: `fallow dupes` finds no clone group in the repository.
+ *
+ * @category programs
+ */
+export const clonesCommand = Command.make("clones", {}, () =>
+  Effect.flatMap(
+    Effect.promise(() => import("./Clones.check.ts")),
+    ({ clones, clonesSentence }) => Effect.flatMap(clones(), emit(clonesSentence))
+  )
+).pipe(
+  Command.withShortDescription("fallow dupes finds no clone group in the repository"),
+  Command.withDescription(
+    "fallow dupes finds no clone group in the repository: each group is consolidated into one shared implementation, or, where a trace shows the copies must stay apart, given a reasoned duplicates.ignore entry in .fallowrc.jsonc"
+  ),
+  example({ does: "Checks that fallow dupes finds no clone group" })
+)
+
+/**
  * `laws fallow-projects`: every TypeScript project that compiles files is named for fallow's type-aware pass.
  *
  * @category programs
@@ -1811,6 +1829,7 @@ export const lawsCommand = Command.make("laws").pipe(
     boundariesCommand.pipe(withReach("offered to beep-effect")),
     causeStringCommand.pipe(withReach("offered to beep-effect")),
     ciPartitionsCommand.pipe(withReach("own")),
+    clonesCommand.pipe(withReach("own")),
     collectionsCommand.pipe(withReach("offered to beep-effect")),
     commentPathsCommand.pipe(withReach("offered to beep-effect")),
     componentNamesCommand.pipe(withReach("own")),
