@@ -16,6 +16,16 @@ import { CiEvent } from "../Ci/Census.schema.ts"
 import { ProfileJob } from "./CheckProfile.schema.ts"
 
 /**
+ * A list of `item`, and the codec of its JSON text, as a workflow's expressions read a step's output.
+ */
+const jsonListOf = <Item extends S.Constraint>(item: Item) =>
+  S.Array(item).pipe(
+    withStatics((collection) => ({
+      FromJson: S.fromJsonString(collection).pipe(withStatics((codec) => ({ encodeEffect: S.encodeEffect(codec) })))
+    }))
+  )
+
+/**
  * One partition of CI, as a run's matrix and the plan command name it
  *
  * @category models
@@ -41,11 +51,7 @@ export const PartitionId = LiteralKit([
     /**
      * A list of partitions, and its JSON text, as a workflow reads the list each required name waits for.
      */
-    Collection: S.Array(schema).pipe(
-      withStatics((collection) => ({
-        FromJson: S.fromJsonString(collection).pipe(withStatics((codec) => ({ encodeEffect: S.encodeEffect(codec) })))
-      }))
-    )
+    Collection: jsonListOf(schema)
   }))
 )
 
@@ -941,11 +947,7 @@ export const CiJob = LiteralKit(["laws", "parts", "model", "reason"]).pipe(
     /**
      * A list of jobs, and its JSON text, as the plan job publishes the jobs it allocates.
      */
-    Collection: S.Array(schema).pipe(
-      withStatics((collection) => ({
-        FromJson: S.fromJsonString(collection).pipe(withStatics((codec) => ({ encodeEffect: S.encodeEffect(codec) })))
-      }))
-    )
+    Collection: jsonListOf(schema)
   }))
 )
 

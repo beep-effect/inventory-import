@@ -13,6 +13,8 @@ import * as O from "effect/Option"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 
+import { expectTypeOf } from "vitest"
+
 import { ChangeRead, ProfilePackage } from "../src/commands/Check/CheckProfile.schema.ts"
 import type { PartitionId } from "../src/commands/Check/CiPartition.schema.ts"
 import {
@@ -229,6 +231,12 @@ describe("the plan of a run", () => {
         Str.Order
       )
     ).toEqual(A.sort(everyId, Str.Order))
+  })
+})
+
+describe("the encoded sides", () => {
+  it("writes out what CiJob encodes as", () => {
+    expectTypeOf<CiJob.Encoded>().toEqualTypeOf<typeof CiJob.Encoded>()
   })
 })
 

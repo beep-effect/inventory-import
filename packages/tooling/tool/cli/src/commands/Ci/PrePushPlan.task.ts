@@ -310,11 +310,11 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
   const selected = {
     documents: documentsOnlyFor({ plan, partition: "rest-longest" }),
     web: runs("web"),
-    slow: runs("slow-grid") || runs("slow-app-first"),
+    slow: A.some(["slow-grid", "slow-app-first"] as const, runs),
     reviewers: runs("two-reviewers"),
     prove: runs("prove"),
     verify: runs("verify"),
-    fold: runs("fold") || runs("mutants"),
+    fold: A.some(["fold", "mutants"] as const, runs),
     reason: runs("reason"),
     fallow: outside.fallow.run,
     preview: outside.preview.run
@@ -464,14 +464,22 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
       ]
     ]
   ]
-  yield* Console.log("HOSTED ONLY: Actions runner image, check aggregation, artifacts, and remote cache replay")
-  yield* Console.log("HOSTED ONLY: Not held reads the live labels of the pull request or merge queue entry")
-  if (selected.slow) yield* Console.log("HOSTED ONLY: live Have I Been Pwned request in test:live")
-  if (selected.fallow) yield* Console.log("HOSTED ONLY: Fallow annotations and PR comments")
-  if (selected.preview)
-    yield* Console.log(
-      "HOSTED ONLY: Actions email masking, Cloudflare credentials, state-backed Alchemy plan, database guard, deployment and preview access"
-    )
+  // What only the hosted run does, each said when the steps it belongs to are selected.
+  const hostedOnly: ReadonlyArray<readonly [boolean, string]> = [
+    [true, "Actions runner image, check aggregation, artifacts, and remote cache replay"],
+    [true, "Not held reads the live labels of the pull request or merge queue entry"],
+    [selected.slow, "live Have I Been Pwned request in test:live"],
+    [selected.fallow, "Fallow annotations and PR comments"],
+    [
+      selected.preview,
+      "Actions email masking, Cloudflare credentials, state-backed Alchemy plan, database guard, deployment and preview access"
+    ]
+  ]
+  yield* Effect.forEach(
+    A.filter(hostedOnly, ([shown]) => shown),
+    ([, said]) => Console.log(`HOSTED ONLY: ${said}`),
+    { concurrency: 1, discard: true }
+  )
   return A.flatMap(groups, ([selected, steps]) => (selected ? steps : []))
 })
 
