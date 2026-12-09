@@ -108,6 +108,7 @@ ledger rises once for a new rule").
 | `imports:check` | Every Effect import comes from its module's own path under its one name (`imports:fix` repairs code) |
 | `internals:check` | Each place a workspace breaks a rule of the public-surface standard, by rule, package, file and line. Owned breaks fail the check |
 | `keys:check` | No key-shaped string is in any file git would commit |
+| `law-inputs:check` | Every law task names the files it reads as its turbo.json inputs, or is listed by name as reading the whole tree (WholeTreeLaw) |
 | `ledger-laws:check` | Run the 46 laws that compare their ledger with main (`ledger-laws:check`) one after another in one process, over one reading of the tree: git's list of the files and each file's text are read once, and the CLI starts once. Each prints what it prints alone, then its verdict under its own task's name; the run fails when any law fails. Never cached: main is no file turbo can hash. Each law still runs alone by its own name (`bun run beep laws dual`). |
 | `literal-aliases:check` | Every named set of words is a LiteralKit and its type, never a type alias that is a union of string literals, but in the files its ledger lists (`docs/laws.md`) |
 | `literal-case:check` | Every string member of a LiteralKit, S.Literals or S.Literal, every S.tag, S.tagDefaultOmit, S.TaggedStruct, S.TaggedClass, S.TaggedError, Data.TaggedError or Data.TaggedClass tag and every S.TaggedUnion or Data.TaggedEnum key in code under apps/ and packages/, tests included, is PascalCase (an acronym as one word), or its call carries `// literal-case: <why>` on the line above it (`docs/standards/schema-first.md`, SF-12) |
@@ -178,6 +179,7 @@ The repository's own rules, as commands, each run by hand: `bun run beep laws bo
 | --- | --- |
 | `bun run beep agents` | The coding-agent record's own CLI (packages/tooling/tool/agent-record) from the root: capture of the enrolled repositories' Claude Code sessions into a local outbox, with a receipt for each source; every word after `agents` is handed to it: `bun run beep agents capture`, `bun run beep agents --help` for its commands. |
 | `bun run beep app` | The app's own CLI (apps/inventory/cli) from the root: its database, dev server, build, telemetry and journeys; every word after `app` is handed to it: `bun run beep app db reset`, `bun run beep app --help` for its groups. |
+| `bun run beep changes` | What kinds of change the history holds, measured from git |
 | `bun run beep check` | Run the check, a tier or a part of it, through turbo, or read how the last one ended |
 | `bun run beep ci` | The workflows' steps that were inline shell or script, as commands (`goals/commands-only`, step 6), each run by its step as one line, `bun run beep ci <step>`, with the `env:` it gave the shell. Each appends to the runner's `GITHUB_OUTPUT`, `GITHUB_ENV` and `GITHUB_STEP_SUMMARY`, and prints those lines on standard output where a variable is not set, so each runs on a workstation too (a secret shows as `<redacted>`). |
 | `bun run beep config-sync` | Write the configuration that follows from the workspaces: syncpack's sources and its list of the catalog's names, tsconfig references, each package's scripts, the paths that depend on a package's depth; say when a root task of `turbo.json` has no script, when an entry of the catalog that `.syncpackrc.json` pins exact is written as a range, and when `drizzle-kit` is not at `drizzle-orm`'s version or `@better-auth/drizzle-adapter` or `@better-auth/core` not at `better-auth`'s; and install when it wrote a package.json. `config-sync:check` (`--check`) only compares, `-- --dry-run` lists what would be written. |
@@ -210,6 +212,14 @@ The repository's own rules, as commands, each run by hand: `bun run beep laws bo
 | `bun run beep scripts` | The root scripts that go, and the commands that take their place |
 | `bun run beep vendor` | The kit packages vendored from beep-effect, and the Alchemy packages kept as files |
 | `bun run beep version-sync` | Every version and date written in more than one place equals its one source: bun, Node, Effect, the tools, Alchemy, the compatibility date. It names every place where a version or a date differs from its one source (`.bun-version`, `engines.node`, the `effect` the packages state, the app's `wrangler.jsonc` and the rest) and fails. `--write` (`-- --write` from the root line) rewrites them, `--dry-run` lists what would be written. `docs/sync-commands.md` has every source and what is left alone |
+
+### `bun run beep changes`
+
+What kinds of change the history holds, measured from git
+
+| Command | What it does |
+| --- | --- |
+| `bun run beep changes census` | Read every commit reachable from `origin/main` (or `--at <rev>`, at most `--limit` of the newest), merges left out, with the paths it changed, and count: each path class (decision, packet, agent guidance, generated, docs, scratchpad, CI, dependency, configuration, migration, test, screen, schema, tooling, source, other) by the commits that touch it and those that touch it alone; how many classes a commit touches; the class sets each declared type comes with; the `docs` commits that touch code; and how often a declared scope names a workspace or packet the commit touched (explorations/change-taxonomy, research 04). Writes nothing. |
 
 ### `bun run beep check`
 
@@ -408,6 +418,7 @@ The repository's rules over its own source
 | `bun run beep laws imports` | Every Effect import comes from its module's own path under its one name (`imports:fix` repairs code) |
 | `bun run beep laws internals` | Each place a workspace breaks a rule of the public-surface standard, by rule, package, file and line. Owned breaks fail the check |
 | `bun run beep laws keys` | No key-shaped string is in any file git would commit |
+| `bun run beep laws law-inputs` | Every law task names the files it reads as its turbo.json inputs, or is listed by name as reading the whole tree (WholeTreeLaw) |
 | `bun run beep laws literal-aliases` | Every named set of words is a LiteralKit and its type, never a type alias that is a union of string literals, but in the files its ledger lists (`docs/laws.md`) |
 | `bun run beep laws literal-case` | Every string member of a LiteralKit, S.Literals or S.Literal, every S.tag, S.tagDefaultOmit, S.TaggedStruct, S.TaggedClass, S.TaggedError, Data.TaggedError or Data.TaggedClass tag and every S.TaggedUnion or Data.TaggedEnum key in code under apps/ and packages/, tests included, is PascalCase (an acronym as one word), or its call carries `// literal-case: <why>` on the line above it (`docs/standards/schema-first.md`, SF-12) |
 | `bun run beep laws locale-format` | Reader formatting goes through @beep/locale and catalogs are checked against their cases |
