@@ -175,7 +175,7 @@ export declare namespace CloudflareMint {
   export interface Encoded {
     readonly keyRef: string
     readonly accountId: string
-    readonly permissionGroups: readonly [string, ...Array<string>]
+    readonly permissionGroups: readonly [string, ...ReadonlyArray<string>]
     readonly minutes: number
     readonly vault: string
     readonly title: string

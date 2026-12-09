@@ -11,6 +11,8 @@ options:
   - "Leave it as is"
 recommended: "I add it, you approve the apply"
 answer: "I add it, you approve the apply"
+governs:
+  - packages/infra/src/Inventory.stack.ts#httpsRedirect
 ---
 
 # The production HTTPS redirect is added as code, and Benjamin approves its apply
