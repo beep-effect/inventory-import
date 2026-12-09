@@ -63,7 +63,7 @@ import * as PropertyGraph from "./PropertyGraph.ts"
 import { StoreError } from "./Store.ts"
 import type { Terms } from "./Vocabulary.ts"
 import { $I } from "./internal/identity.ts"
-import { GlossaryDescription, JsonText, namespaceOf } from "./internal/text.ts"
+import { JsonText, glossaryDescription, namespaceOf } from "./internal/text.ts"
 
 /** What Neptune answers an openCypher query with: its rows, none when it leaves them out. */
 class NeptuneResults extends S.Opaque<NeptuneResults, { readonly brand: unique symbol }>()(
@@ -262,7 +262,7 @@ export const Writer = <E = never, R = never>(
  */
 export class GlossaryOptions extends S.Opaque<GlossaryOptions, { readonly brand: unique symbol }>()(
   S.Struct({
-    description: GlossaryDescription
+    description: glossaryDescription()
   }).pipe($I.annotate("AwsGlossaryOptions", { description: "How an ontology is published to a business glossary." }))
 ) {}
 

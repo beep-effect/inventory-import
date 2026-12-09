@@ -192,8 +192,12 @@ const eventOf = (run: WorkflowRun): O.Option<CiEvent> => (CiEvent.is(run.event) 
 export const toMeasure = (runs: ReadonlyArray<WorkflowRun>): ReadonlyArray<WorkflowRun> =>
   A.filter(firstAttempts(runs).first, (run) => O.isSome(eventOf(run)))
 
-/** Whether something ended with one of these conclusions. */
-const endedAs = (input: {
+/**
+ * Whether something ended with one of these conclusions.
+ *
+ * @category predicates
+ */
+export const endedAs = (input: {
   readonly conclusion: O.Option<Conclusion>
   readonly as: ReadonlyArray<Conclusion>
 }): boolean => O.exists(input.conclusion, (said) => A.contains(input.as, said))

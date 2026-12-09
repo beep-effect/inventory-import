@@ -9,6 +9,9 @@ description: Step 5's branch merged with main 37d0671f1, its similar-code verdic
 Branch `fallow-burndown/zero-duplication-rebased` (the pull request's branch; `fallow-burndown/zero-duplication`
 stopped at `a094a73f0` when a force push was refused). Fallow 3.53.0, the version the root's catalog pins.
 
+Step 5's aim in this pull request: bring `fallow dupes` to zero clone groups and leave no similar-code candidate open,
+in one pull request.
+
 ## What this round did
 
 - **Merged main `37d0671f1`** into the branch (`57990fa58`), 153 commits of main. Eleven files conflicted. Each kept

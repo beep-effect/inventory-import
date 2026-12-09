@@ -599,21 +599,19 @@ export const loggedSince = (mark: number): Effect.Effect<string> =>
 /** A response's body as text: the platform's promise, taken in. */
 export const textOf = (response: Response): Effect.Effect<string> => Effect.promise(() => response.text())
 
+/** A body's text as JSON, or the text itself when it is not JSON. */
+const jsonOrText = (text: string): Effect.Effect<unknown> =>
+  UnknownValue.FromJson.decodeUnknownEffect(text).pipe(Effect.orElseSucceed(() => text))
+
 /** A response's body as JSON, or its text when it is not JSON. */
-export const jsonOf = (response: Response): Effect.Effect<unknown> =>
-  Effect.flatMap(textOf(response), (text) =>
-    UnknownValue.FromJson.decodeUnknownEffect(text).pipe(Effect.orElseSucceed(() => text))
-  )
+export const jsonOf = (response: Response): Effect.Effect<unknown> => Effect.flatMap(textOf(response), jsonOrText)
 
 /** A response's body as text, and as JSON when it is JSON: its text when it is not, nothing when it is empty. */
 const answerOf = (response: Response): Effect.Effect<{ readonly text: string; readonly json: unknown }> =>
   Effect.flatMap(textOf(response), (text) =>
     Str.isEmpty(text)
       ? Effect.succeed({ text, json: undefined })
-      : Effect.map(UnknownValue.FromJson.decodeUnknownEffect(text).pipe(Effect.orElseSucceed(() => text)), (json) => ({
-          text,
-          json
-        }))
+      : Effect.map(jsonOrText(text), (json) => ({ text, json }))
   )
 
 /**

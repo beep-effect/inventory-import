@@ -21,8 +21,8 @@ import * as S from "effect/Schema"
 
 import { alignedRows, groupedCount } from "../../internal/reportFormatting.ts"
 import { isDocument } from "../Check/CheckProfile.schema.ts"
-import { percentile, requiredNames, secondText, secondsCell } from "./Census.rules.ts"
-import type { CensusSpan, Conclusion, RunRead, WorkflowJob, WorkflowRun } from "./Census.schema.ts"
+import { endedAs, percentile, requiredNames, secondText, secondsCell } from "./Census.rules.ts"
+import type { CensusSpan, RunRead, WorkflowJob, WorkflowRun } from "./Census.schema.ts"
 import { CiEvent } from "./Census.schema.ts"
 import type { FilesPage, PullRequestNode } from "./CensusPulls.schema.ts"
 import {
@@ -36,12 +36,6 @@ import {
   RunCost,
   Spread90
 } from "./CensusPulls.schema.ts"
-
-/** Whether something ended with one of these conclusions. */
-const endedAs = (input: {
-  readonly conclusion: O.Option<Conclusion>
-  readonly as: ReadonlyArray<Conclusion>
-}): boolean => O.exists(input.conclusion, (said) => A.contains(input.as, said))
 
 /**
  * The minutes GitHub bills for a job: its length rounded up to a whole minute.

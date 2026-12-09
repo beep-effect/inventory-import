@@ -87,12 +87,13 @@ export const namespaceOf = (name: string): Effect.Effect<CatalogName> =>
   )
 
 /**
- * The description a business glossary is published with, the resource's own default when left out.
+ * The key of the description a business glossary is published with, the resource's own default when left out.
  *
- * @category schemas
+ * @category constructors
  */
-export const GlossaryDescription = S.String.pipe(
-  S.annotateKey({ description: "What the glossary covers" }),
-  S.OptionFromOptionalKey,
-  S.withConstructorDefault(Effect.succeedNone)
-)
+export const glossaryDescription = () =>
+  S.String.pipe(
+    S.annotateKey({ description: "What the glossary covers" }),
+    S.OptionFromOptionalKey,
+    S.withConstructorDefault(Effect.succeedNone)
+  )
