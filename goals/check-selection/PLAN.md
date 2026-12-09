@@ -18,7 +18,7 @@ shorter list, then the local commands. Sizes are job-minutes a day at the volume
 | 0 | The "before" week, from ci-plan's census with the counts it lacks added: time by class, billed job-minutes and runs started for each merged pull request | the numbers every later step is compared with | ci-plan step 1 | done [numbers](history/2026-12-09-step-0-before-week-numbers.md) |
 | 1 | The backstop: the nightly forced run of everything on `main`; a red night is `main` red with its issue; a stacked merge group plans against `main` | the safety every later skip rests on | ci-plan steps 2 and 3 | todo |
 | 2 | The laws in the plan's stage: the planning job runs the laws the change touches, the heavy jobs wait on it, the gates read the plan, and the plan is the pull request's marks | a superseded or refused push costs one runner | ci-plan step 3; step 1 | todo |
-| 3 | Laws by input and by file: every law task names its inputs, the both-ways comparison over history, per-file runs against `main`'s ledger | the first stage in about a minute; documents in under 3 | step 2 | doing [3a](history/2026-12-06-step-3a-law-inputs.md) |
+| 3 | Laws by input and by file: every law task names its inputs, the both-ways comparison over history, per-file runs against `main`'s ledger | the first stage in about a minute; documents in under 3 | nothing for the inputs and the by-file runs (3a to 3c); step 2 for the stage they run in | doing [3a](history/2026-12-06-step-3a-law-inputs.md) |
 | 4 | The run-everything list: a manifest as its own workspace on the union graph, `bun.lock` by workspace, the plan's rule files only, `decisions/` and `.agents/` markdown as documents, each after `check replay` reads 0 | about one run in four no longer runs everything | ci-plan step 3 | todo |
 | 5 | The local commands: `check:changed` and the pre-push hook run the first stage; the documents say so | a push in a minute or two | step 3 | todo |
 | 6 | The "after" week against the targets, and the closing note | the goal's proof | steps 1 to 5 | todo |
@@ -28,8 +28,12 @@ shorter list, then the local commands. Sizes are job-minutes a day at the volume
 Steps 1, 2 and 4 wait on [ci-plan](../ci-plan/PLAN.md), which owns CI's layout: its forced run at the merge group
 (step 2) and its plan job in `ci.yml` (step 3b) come first, and this goal builds neither
 ([decision](../../explorations/check-selection/decisions/2026-12-05-check-selection-builds-on-ci-plan.md)). Its
-census (step 1) and its plan table with `bun run beep ci plan` (step 3a) are in `main`. Step 3 does not wait: the
-laws' inputs are built on today's layout.
+census (step 1) and its plan table with `bun run beep ci plan` (step 3a) are in `main`.
+
+Step 3 is in two parts. Its laws (each law naming its inputs, the both-ways comparison and the by-file runs, 3a to
+3c) wait on nothing and are built on today's layout, which is why step 3 is `doing` while step 2 is `todo`. Its
+returns, the first stage in about a minute and documents in under 3, wait on step 2, which puts those laws in the
+plan's stage.
 
 ## Open, to settle in the step that meets it
 

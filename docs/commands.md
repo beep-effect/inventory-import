@@ -511,6 +511,7 @@ The lint's fixers
 | Command | What it does |
 | --- | --- |
 | `bun run beep lint fix` | Repair what the lint and the import laws can repair, then format, over the files changed since `HEAD` (staged or not) and the untracked ones: the laws' safe fixes (each code file a law with a safe fix reads, fixed to its fixed point and written once; a law's fix leaves a file that law's ledger holds places for, for a person or a sweep, while the file's other laws fix it, and a file a fix could not finish is named and left as it was), then the imports law's repair (`laws imports --write`: each Effect import from its own path under its one name, and the paths of `docs/standards/imports.md`), then missedPipeableOpportunity suggestions until overlapping fixes settle, then oxlint `--fix` with each package's own config, then the `type-imports` and `sort-imports` configs, then oxfmt. With nothing changed it says so and does nothing; `--full` (`bun run lint:fix -- --full`) takes every file git knows. Every step runs even when one fails; what it cannot fix is printed and it exits 1. `--staged` is the pre-commit hook's run (`lefthook.yml`): the same fixes over the staged files whose working copy is the staged one, added to the commit; a partially staged file is named and left alone, a merge being committed is left alone, and it never fails the commit. It is beep-effect's `lint:fix` (`biome check --write` on the changed files) for oxlint and oxfmt |
+| `bun run beep lint sweep` | A sweep: run `lint fix --full` with each law's safe fix applied to the files that law's ledger holds places for too, which `lint fix` and the edit hook leave alone, then lower the ledger of each law with a safe fix to what the tree now holds, never raising one. Its output, committed alone on fresh `main`, is a sweep's pull request (`docs/standards/sweeps.md`) |
 
 ### `bun run beep mutants`
 
@@ -609,6 +610,7 @@ Write secrets directly to 1Password and print their receipts.
 | `bun run beep secrets generate-password` | Generate and store a password in 1Password, then print its receipt after read-back. |
 | `bun run beep secrets import-qr` | Store a TOTP enrollment QR from a local image, then print its receipt after read-back. |
 | `bun run beep secrets mint-github` | Mint a one-hour GitHub App installation token for one repository, narrowed to the permissions given (metadata read by default), then store and verify it in 1Password. |
+| `bun run beep secrets mint-cloudflare` | Mint an expiring Cloudflare token for one account and the permission groups given, then store and verify it in 1Password. |
 | `bun run beep secrets paste` | Accept one copy and paste on a private display in a masked KDE dialog, then print its receipt. |
 
 ### `bun run beep scripts`
@@ -778,11 +780,17 @@ Guard application mapping requests and scrub captures
 | --- | --- |
 | `bun run beep map capture` | Verify the signed-in landing after restart and record the guarded browser until Enter or EOF |
 | `bun run beep map cleanup` | Reconcile records from the target's exclusive capture session |
+| `bun run beep map clip` | Cut one stretch of a raw video of an interaction to a GIF with the system's ffmpeg. The video must be inside the target's raw folder; the GIF is written beside it, never over a file already there, and its path and hash are printed as a capture manifest. |
+| `bun run beep map components` | Shoot each component, variant and state the target's component rules name, with hover and focus forced, inside a guarded, recorded session. Screenshots stay in the run's raw folder; the report (each entry with its screenshot's path and hash) and the design tokens read from the computed styles go to the target's map folder. |
 | `bun run beep map introspect` | Send at most one GraphQL introspection request to the target, keep its dated answer or refusal in the raw folder, and refuse every later run. |
 | `bun run beep map operations` | Read a saved capture and bundles, group GraphQL operations by root fields and document hash, type them against the kept schema, and list rejected operations and unused root fields. Sends no request. |
+| `bun run beep map query` | Run one DuckDB SQL statement over the map store's tables (states, transitions, components, operations, shapes) and print the rows as JSON. The tables are those map validate last rebuilt; the statement can read no file and write none. Sends no request. |
+| `bun run beep map routes` | List every route the app is known to have: the routes the walk's states are on (Reached), the routes a state links to or a saved bundle names that no state is on (Unreached), and those the target denies or never records (Denied), each with where it was seen. Sends no request. |
 | `bun run beep map scrub` | Read har, streams and secrets from stdin. With --manifest, read only {"secrets":[...]} from stdin and verify the saved files before printing the scrubbed bundle. |
 | `bun run beep map shapes` | Write a JSON Schema and an Effect v4 Schema module for each route's JSON bodies on the API host, and an OpenAPI document for its HTTP routes, to the target's map folder. |
 | `bun run beep map stack` | Name a target app's stack from a saved capture and bundles, each finding with its evidence. Sends no request to the target: the only requests are the pinned rules, fetched once into the cache, and one DNS query per apex host. |
+| `bun run beep map state` | Record the screen a driver's accessibility snapshot shows as a state of the walk's graph (route template, open dialog or menu, selected tabs, hash of the normalised snapshot), with the action that led to it. Prints the state and whether it is new. Sends no request. |
+| `bun run beep map validate` | Check the target's map store: every file is a part a map command writes and decodes with its schema; no HAR, trace, video, screenshot, clip, session file or browser profile sits in it; no HAR, trace, video, session file or browser profile is among the repository's tracked files outside a fixture folder; no raw file it names is inside a repository; and no value of the target's secrets is in it. When nothing is found, rebuilds the tables (tables/*.json) and writes the capture manifest (manifest.json). Prints the report; fails when it lists a finding. Sends no request. |
 
 ### `bun run beep map capture`
 
