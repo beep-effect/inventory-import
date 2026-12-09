@@ -166,6 +166,11 @@ A decision reaching outside its own packet may name a goal, a numbered step or a
   this repository and its lane cut) and twelve decisions. Graduated to the goal `ui-sdk-migration` (2026-12-09), not
   yet begun.
 
+- [federated-knowledge](federated-knowledge/README.md): a knowledge domain where a person or an agent proposes an
+  evidence-backed claim about a work item, a reviewer publishes it for a team, and a correction keeps what was true
+  and what was known. Opened on 2026-12-09 from twelve documents Benjamin assembled, kept as captures; four
+  decisions, and research on six providers under way.
+
 An exploration that has graduated stays here, with its research and its decisions: the goals link to them, and
 nothing is deleted (Benjamin, 2026-11-29). `rg '^status:' explorations/*/README.md` lists where each stands.
 
