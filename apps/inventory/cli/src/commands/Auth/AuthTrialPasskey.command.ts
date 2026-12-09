@@ -32,10 +32,10 @@ import { decoded, failed, holds, kept, reviewer, send, signIn, trialOrigin } fro
 const optionsText = (input: { readonly response: HttpClientResponse.HttpClientResponse; readonly what: string }) =>
   input.response.text.pipe(Effect.mapError(() => failed(`${input.what} returned no readable options.`)))
 
-/** The options the stage answered, parsed in the page, where the WebAuthn calls read them. */
-const parsedOptions = (input: { readonly page: Page; readonly options: string }) =>
-  step("The page could not read the passkey options.")(() =>
-    input.page.evaluateHandle((text) => new Response(text).json(), input.options)
+/** The options text as a quoted string literal, so page source can carry it without reading it as code. */
+const quoted = (input: { readonly options: string; readonly what: string }) =>
+  S.encodeEffect(S.fromJsonString(S.String))(input.options).pipe(
+    Effect.mapError(() => failed(`${input.what} could not be passed to the page.`))
   )
 
 /** A credential's JSON form, as the stage verifies it; `null` when the authenticator made none. */
@@ -44,33 +44,38 @@ const credentialJson = (handle: JSHandle) =>
     handle.evaluate((credential) => (credential instanceof PublicKeyCredential ? credential.toJSON() : null))
   )
 
-/** Make a credential in the page from the stage's registration options, as the JSON the stage verifies. */
-const created = Effect.fn("AuthTrialPasskey.created")(function* (input: {
+/**
+ * Run a WebAuthn ceremony in the page. The ceremony is page source, evaluated by Chromium, which waits for the
+ * page's own Promise; the command sees only the handle it settles to.
+ */
+const ceremony = Effect.fn("AuthTrialPasskey.ceremony")(function* (input: {
   readonly page: Page
+  readonly source: (literal: string) => string
   readonly options: string
+  readonly refusal: string
 }): Effect.fn.Return<unknown, CommandFailed> {
-  const options = yield* parsedOptions(input)
-  const credential = yield* step("The virtual authenticator could not make a passkey.")(() =>
-    options.evaluateHandle((json) =>
-      navigator.credentials.create({ publicKey: PublicKeyCredential.parseCreationOptionsFromJSON(json) })
-    )
-  )
+  const literal = yield* quoted({ options: input.options, what: "The passkey options" })
+  const credential = yield* step(input.refusal)(() => input.page.evaluateHandle(input.source(literal)))
   return yield* credentialJson(credential)
 })
 
+/** Make a credential in the page from the stage's registration options, as the JSON the stage verifies. */
+const created = (input: { readonly page: Page; readonly options: string }) =>
+  ceremony({
+    ...input,
+    source: (literal) =>
+      `navigator.credentials.create({ publicKey: PublicKeyCredential.parseCreationOptionsFromJSON(JSON.parse(${literal})) })`,
+    refusal: "The virtual authenticator could not make a passkey."
+  })
+
 /** Sign the stage's authentication options with the passkey in the page, as the JSON the stage verifies. */
-const asserted = Effect.fn("AuthTrialPasskey.asserted")(function* (input: {
-  readonly page: Page
-  readonly options: string
-}): Effect.fn.Return<unknown, CommandFailed> {
-  const options = yield* parsedOptions(input)
-  const credential = yield* step("The virtual authenticator could not sign in with the passkey.")(() =>
-    options.evaluateHandle((json) =>
-      navigator.credentials.get({ publicKey: PublicKeyCredential.parseRequestOptionsFromJSON(json) })
-    )
-  )
-  return yield* credentialJson(credential)
-})
+const asserted = (input: { readonly page: Page; readonly options: string }) =>
+  ceremony({
+    ...input,
+    source: (literal) =>
+      `navigator.credentials.get({ publicKey: PublicKeyCredential.parseRequestOptionsFromJSON(JSON.parse(${literal})) })`,
+    refusal: "The virtual authenticator could not sign in with the passkey."
+  })
 
 /** The passkeys the session's user holds, as the stage lists them. */
 const Passkeys = S.Array(S.Struct({ id: S.String }))

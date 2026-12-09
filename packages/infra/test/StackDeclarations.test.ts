@@ -5,7 +5,7 @@
  */
 
 import { expect, layer } from "@effect/vitest"
-import { assertDefined, assertSome, assertTrue } from "@effect/vitest/utils"
+import { assertDefined, assertNone, assertSome, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import type * as Config from "effect/Config"
 import * as ConfigProvider from "effect/ConfigProvider"
@@ -281,8 +281,12 @@ layer(
       const matched = Str.match(/^  check:\r?\n    name: ([^\r\n]+)[\s\S]*?^  proofs:\r?\n    name: ([^\r\n]+)/m)(
         ciWorkflow
       )
-      assertTrue(O.isSome(matched), "ci.yml must name the check and proofs jobs")
-      const [, checkName, proofsName] = matched.value
+      const checkName = "Check, test and build"
+      const proofsName = "Proofs and search of the model"
+      assertSome(
+        O.map(matched, ([, check, proofs]) => [check, proofs]),
+        [checkName, proofsName]
+      )
       const holdName = "Not held"
       const holdJob = Str.match(/^  not-held:\r?\n    name: ([^\r\n]+)/m)(holdWorkflow)
       assertSome(
@@ -295,7 +299,6 @@ layer(
         O.map(reviewJob, ([, name]) => name),
         reviewName
       )
-      expect([checkName, proofsName]).toEqual(["Check, test and build", "Proofs and search of the model"])
       expect(resourceProps(stack, "Main")).toMatchObject({
         target: "branch",
         enforcement: "active",
@@ -915,8 +918,8 @@ layer(Layer.empty)("the integration switches outside the integration stage", (it
         "Only the integration stage's own config may bind the Turnstile test keys or the plugin routes."
       )
     }
-    expect(O.isNone(integrationSwitchRefusal({ integration: true, bindings: integrationSwitches }))).toBe(true)
-    expect(O.isNone(integrationSwitchRefusal({ integration: false, bindings: { SIGN_UP: "x" } }))).toBe(true)
+    assertNone(integrationSwitchRefusal({ integration: true, bindings: integrationSwitches }))
+    assertNone(integrationSwitchRefusal({ integration: false, bindings: { SIGN_UP: "x" } }))
   })
 })
 

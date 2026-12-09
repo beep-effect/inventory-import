@@ -116,6 +116,23 @@ const servedPaths = (pluginRoutes: boolean) => (path: string) =>
   HashSet.has(browserPaths, path) ||
   (pluginRoutes && (HashSet.has(pluginPaths, path) || A.some(pluginPrefixes, (prefix) => Str.startsWith(prefix)(path))))
 
+/** The SCIM directory routes, which the directory driver answers. */
+const isDirectoryPath = Str.startsWith("/api/auth/scim/v2/")
+
+/** The single sign-on routes. */
+const isSsoPath = (path: string) => path === "/api/auth/sign-in/sso" || Str.startsWith("/api/auth/sso/")(path)
+
+/** Every path the trial answers: SCIM, single sign-on, and the served list. */
+const isServed = (pluginRoutes: boolean) => (path: string) =>
+  isDirectoryPath(path) || isSsoPath(path) || servedPaths(pluginRoutes)(path)
+
+/** A request that changed the directory: an accepted write, not a read. */
+const isDirectoryWrite = (input: { readonly request: Request; readonly response: Response }) =>
+  input.response.ok && input.request.method !== "GET" && input.request.method !== "HEAD"
+
+const notServed = () => new Response(null, { status: 404 })
+const retryShortly = () => new Response(null, { status: 503, headers: { "retry-after": "1" } })
+
 /**
  * Runs the installed SCIM plugin against the session view and applies acknowledged directory writes through
  * D1 Access. A failed handoff returns a retryable error while both Workers withhold the pending grant.
@@ -149,12 +166,38 @@ export const trialSignIn = (input: {
         Layer.provideMerge(D1.layer({ db: input.d1 }))
       )
       const services = yield* Layer.build(authority)
-      const make = ({ pool, directory }: { readonly pool: Pool; readonly directory: boolean }) =>
-        BetterAuth.layer(keys, (resolved: ResolvedAuth) => {
+      /** The browser driver: the D1 session view, outbound codes and the browser's plugins. */
+      const browserParts = (pool: Pool) => ({
+        database: trialBrowserDatabase({ pool, binding: input.d1 }),
+        outbound: input.delivery,
+        plugins: {
+          recovery: accountRecovery({ pool, operators }),
+          passkeySite: O.filter(settings.publicUrl, (site: URL) => site.protocol === "https:"),
+          challenge: input.challenge,
+          usernames: O.map(registry, ({ client }) => client),
+          signInCodes: input.delivery,
+          directory: O.none()
+        },
+        reference: input.pluginRoutes
+      })
+      /** The directory driver: the Postgres directory tables and the SCIM plugin alone. */
+      const directoryParts = (pool: Pool) => ({
+        database: drizzleAdapter(trialDatabase(pool), directoryAdapterOptions),
+        outbound: O.none(),
+        plugins: {
+          passkeySite: O.none(),
+          challenge: O.none(),
+          usernames: O.none(),
+          signInCodes: O.none(),
+          directory: input.credential.pipe(directoryPlugins, O.some)
+        },
+        reference: false
+      })
+      const make = ({ pool, directory }: { readonly pool: Pool; readonly directory: boolean }) => {
+        const parts = directory ? directoryParts(pool) : browserParts(pool)
+        return BetterAuth.layer(keys, (resolved: ResolvedAuth) => {
           const rules = authOptions({
-            database: directory
-              ? drizzleAdapter(trialDatabase(pool), directoryAdapterOptions)
-              : trialBrowserDatabase({ pool, binding: input.d1 }),
+            database: parts.database,
             secret: resolved.secret,
             baseURL: resolved.baseURL,
             secureCookies: resolved.secureCookies,
@@ -163,7 +206,7 @@ export const trialSignIn = (input: {
             mayCreateAccount: O.some(() => false),
             passwordToVerify: O.none(),
             backgroundTasks: O.none(),
-            outbound: directory ? O.none() : input.delivery,
+            outbound: parts.outbound,
             logContext,
             providers
           })
@@ -171,19 +214,15 @@ export const trialSignIn = (input: {
             rules,
             store: AuthStore.Enum.Postgres,
             declared: authPlugins({
-              ...(directory ? {} : { recovery: accountRecovery({ pool, operators }) }),
+              ...parts.plugins,
               operators,
-              passkeySite: O.filter(settings.publicUrl, (site: URL) => !directory && site.protocol === "https:"),
-              challenge: directory ? O.none() : input.challenge,
-              usernames: directory ? O.none() : O.map(registry, ({ client }) => client),
-              signInCodes: directory ? O.none() : input.delivery,
-              directory: directory ? input.credential.pipe(directoryPlugins, O.some) : O.none(),
               issuer: resolved.issuer,
               oneTap: googleOneTap(providers.google)
             })
           })
-          return input.pluginRoutes && !directory ? withAuthReference(composed) : composed
+          return parts.reference ? withAuthReference(composed) : composed
         })
+      }
       const authFor = (target: Parameters<typeof make>[0]) =>
         Layer.build(make(target)).pipe(
           Effect.mapBoth({
@@ -202,18 +241,9 @@ export const trialSignIn = (input: {
         const browser = yield* authFor({ pool, directory: false })
         return yield* browser.session(headers)
       }, Effect.scoped)
-      const handle: BetterAuthShape["handle"] = Effect.fn("Trial.handle")(function* (
-        request: Request
-      ): Effect.fn.Return<Response, BetterAuthError, Scope.Scope> {
-        const path = new URL(request.url).pathname
-        const directory = Str.startsWith("/api/auth/scim/v2/")(path)
-        const sso = path === "/api/auth/sign-in/sso" || Str.startsWith("/api/auth/sso/")(path)
-        if (!directory && !sso && !servedPaths(input.pluginRoutes)(path)) return new Response(null, { status: 404 })
-        const pool = yield* input.connection
-        const auth = yield* authFor({ pool, directory })
-        const response = yield* auth.handle(request)
-        if (!directory || !response.ok || request.method === "GET" || request.method === "HEAD") return response
-        const applied = yield* Effect.gen(function* () {
+      /** Apply the directory's pending writes through D1 Access; `true` when every one was applied. */
+      const directoryApplied = Effect.fn("Trial.directoryApplied")(
+        function* (pool: Pool) {
           const pending = yield* Effect.promise(() =>
             pool.query<{ readonly id: string }>(
               `SELECT id FROM "directoryLink" WHERE "connectionId"=$1 AND "organizationId"=$2
@@ -224,15 +254,34 @@ export const trialSignIn = (input: {
           const receipts = yield* Effect.forEach(
             pending.rows,
             ({ id }) => Effect.exit(applyDirectoryIntent({ pool, bindingId: id })),
-            {
-              concurrency: 1
-            }
+            { concurrency: 1 }
           )
           return A.every(receipts, Exit.isSuccess)
-        }).pipe(Effect.provideContext(services), Effect.exit)
-        return Exit.isSuccess(applied) && applied.value
-          ? response
-          : new Response(null, { status: 503, headers: { "retry-after": "1" } })
+        },
+        Effect.provideContext(services),
+        Effect.exit,
+        Effect.map((exit) => Exit.isSuccess(exit) && exit.value)
+      )
+      /** A directory write is answered only once D1 Access holds it; anything else is answered as it is. */
+      const settled = (input: {
+        readonly pool: Pool
+        readonly directory: boolean
+        readonly request: Request
+        readonly response: Response
+      }) =>
+        input.directory && isDirectoryWrite(input)
+          ? Effect.map(directoryApplied(input.pool), (applied) => (applied ? input.response : retryShortly()))
+          : Effect.succeed(input.response)
+      const handle: BetterAuthShape["handle"] = Effect.fn("Trial.handle")(function* (
+        request: Request
+      ): Effect.fn.Return<Response, BetterAuthError, Scope.Scope> {
+        const path = new URL(request.url).pathname
+        if (!isServed(input.pluginRoutes)(path)) return notServed()
+        const directory = isDirectoryPath(path)
+        const pool = yield* input.connection
+        const auth = yield* authFor({ pool, directory })
+        const response = yield* auth.handle(request)
+        return yield* settled({ pool, directory, request, response })
       }, Effect.scoped)
       const publicOrigin: BetterAuthShape["publicOrigin"] = O.map(settings.publicUrl, (url) => url.origin)
       // The request opens the selected driver. Until then there is no registered route to report.

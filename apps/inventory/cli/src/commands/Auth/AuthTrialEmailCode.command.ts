@@ -40,6 +40,7 @@ const pastLifetime = Duration.sum(Duration.minutes(5), Duration.seconds(15))
 const breachedPassword = "1234567890"
 
 /** The code purposes Better Auth's email-code plugin sends. */
+// literal-case: Better Auth's email-code `type` values, spelled as its plugin sends them
 const Purpose = LiteralKit(["sign-in", "forget-password"]).pipe(
   $I.annotate("Purpose", { description: "A code purpose Better Auth's email-code plugin sends" })
 )

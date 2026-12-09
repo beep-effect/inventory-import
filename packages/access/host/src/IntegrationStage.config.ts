@@ -39,7 +39,9 @@ export const turnstileTestKeys = {
 export const pluginRoutesBinding = "AUTH_TRIAL_PLUGIN_ROUTES"
 
 /**
- * The integration stage's pinned workers.dev hostname.
+ * The integration stage's pinned workers.dev hostname
+ *
+ * **Details**
  *
  * It holds under any account subdomain.
  *
@@ -61,7 +63,9 @@ export declare namespace IntegrationHost {
 }
 
 /**
- * The switches only the integration stage may turn on.
+ * The switches only the integration stage may turn on
+ *
+ * **Details**
  *
  * Its own configuration sets them.
  *
