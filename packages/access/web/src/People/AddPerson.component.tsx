@@ -45,9 +45,7 @@ export function AddPersonDialog() {
         letGo()
       }}
     >
-      <DialogTrigger asChild>
-        <Button>Add a person</Button>
-      </DialogTrigger>
+      <DialogTrigger render={<Button />}>Add a person</DialogTrigger>
       <DialogContent>
         <AddPersonFields />
       </DialogContent>

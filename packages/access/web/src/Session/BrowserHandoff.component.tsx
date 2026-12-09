@@ -11,7 +11,7 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 
 import { Button } from "@inventory/ui/components/button"
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@inventory/ui/components/collapsible"
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "@inventory/ui/components/collapsible"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@inventory/ui/components/dialog"
 import { Field, FieldLabel } from "@inventory/ui/components/field"
 import { Input } from "@inventory/ui/components/input"
@@ -75,12 +75,8 @@ export function BrowserHandoffSignIn() {
   const result = useAtomValue(redeemHandoff)
   return (
     <Collapsible>
-      <CollapsibleTrigger asChild>
-        <Button type="button" variant="outline">
-          Use a handoff code
-        </Button>
-      </CollapsibleTrigger>
-      <CollapsibleContent>
+      <CollapsibleTrigger render={<Button type="button" variant="outline" />}>Use a handoff code</CollapsibleTrigger>
+      <CollapsiblePanel>
         <form
           className="mt-3 grid gap-3"
           onSubmit={(event) => {
@@ -115,7 +111,7 @@ export function BrowserHandoffSignIn() {
             <p role="alert">Could not sign in with that code. Create a new one in your signed-in browser.</p>
           ) : null}
         </form>
-      </CollapsibleContent>
+      </CollapsiblePanel>
     </Collapsible>
   )
 }

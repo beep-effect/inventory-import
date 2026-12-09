@@ -10,6 +10,7 @@ import * as A from "effect/Array"
 import { dual, pipe } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as Str from "effect/String"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 
@@ -24,7 +25,7 @@ import { Role } from "@inventory/kernel/Role"
 import { DisplayName } from "@inventory/kernel/Text"
 import { Button } from "@inventory/ui/components/button"
 import { Input } from "@inventory/ui/components/input"
-import { NativeSelect, NativeSelectOption } from "@inventory/ui/components/native-select"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@inventory/ui/components/select"
 
 import { roleWords } from "../Access.data.ts"
 import {
@@ -47,6 +48,9 @@ import {
 import { people } from "./People.atoms.ts"
 
 const resources = ["organization", "member", "invitation", "team", "ac"] as const
+
+// The base roles as a select's `items`, so its trigger says the chosen one before the list has ever opened.
+const baseRoles = A.map(Role.literals, (role) => ({ value: role, label: roleWords[role] }))
 
 const permissionKey: {
   (action: string): (resource: string) => string
@@ -117,19 +121,31 @@ function AddToTeam(props: { readonly team: Team; readonly members: ReadonlyArray
     if (O.isNone(member)) return
     addMember({ id: props.team.id, member: member.value })
   }
+  const choices = A.map(props.members, (person): { readonly value: string; readonly label: string } => ({
+    value: person.memberId,
+    label: person.name
+  }))
+  // Nothing stays chosen: picking someone adds them, and the select says "Add someone" again.
   return (
-    <NativeSelect
-      aria-label={`Add someone to ${props.team.name}`}
-      value=""
-      onChange={(event) => choose(event.target.value)}
+    <Select
+      items={choices}
+      value={null}
+      placeholder="Add someone"
+      onValueChange={(value) => {
+        if (P.isNotNull(value)) choose(value)
+      }}
     >
-      <NativeSelectOption value="">Add someone</NativeSelectOption>
-      {A.map(props.members, (person) => (
-        <NativeSelectOption key={person.memberId} value={person.memberId}>
-          {person.name}
-        </NativeSelectOption>
-      ))}
-    </NativeSelect>
+      <SelectTrigger aria-label={`Add someone to ${props.team.name}`}>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {A.map(choices, (choice) => (
+          <SelectItem key={choice.value} value={choice.value}>
+            {choice.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   )
 }
 
@@ -192,8 +208,8 @@ function DefineRoleForm() {
   const kept = useAtomValue(keptPermissions)
   const defineRole = useAtomSet(defineNamedRole)
   useAtomMount(defineNamedRole)
-  const chooseBase = (value: string) => {
-    if (!Role.is(value)) return
+  const chooseBase = (value: Role | null) => {
+    if (P.isNull(value)) return
     setBase(value)
     setAway(HashSet.empty())
   }
@@ -210,13 +226,18 @@ function DefineRoleForm() {
         onChange={(event) => setNewRole(event.target.value)}
         placeholder="floor-lead"
       />
-      <NativeSelect aria-label="Base role" value={base} onChange={(event) => chooseBase(event.target.value)}>
-        {A.map(Role.literals, (role) => (
-          <NativeSelectOption key={role} value={role}>
-            {roleWords[role]}
-          </NativeSelectOption>
-        ))}
-      </NativeSelect>
+      <Select items={baseRoles} value={base} onValueChange={chooseBase}>
+        <SelectTrigger aria-label="Base role">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {A.map(baseRoles, (choice) => (
+            <SelectItem key={choice.value} value={choice.value}>
+              {choice.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
       <Button variant="outline" onClick={submit}>
         Define role
       </Button>
@@ -285,13 +306,10 @@ function grantChoice(value: string): O.Option<{ readonly member: MemberId; reado
   })
 }
 
-function GrantOption(props: { readonly person: Person; readonly role: DefinedRole }) {
-  return (
-    <NativeSelectOption value={`${props.person.memberId}:${props.role.name}`}>
-      {props.person.name}: {props.role.name}
-    </NativeSelectOption>
-  )
-}
+const grantOption = (person: Person, role: DefinedRole): { readonly value: string; readonly label: string } => ({
+  value: `${person.memberId}:${role.name}`,
+  label: `${person.name}: ${role.name}`
+})
 
 function GrantControl() {
   const grant = useAtomSet(grantNamedRole)
@@ -303,13 +321,28 @@ function GrantControl() {
     if (O.isNone(choice)) return
     grant(choice.value)
   }
+  const choices = A.flatMap(roles, (role) => A.map(members, (person) => grantOption(person, role)))
+  // Nothing stays chosen: picking a person and role grants it, and the select says "Grant a role" again.
   return (
-    <NativeSelect aria-label="Person to grant" value="" onChange={(event) => choose(event.target.value)}>
-      <NativeSelectOption value="">Grant a role</NativeSelectOption>
-      {A.flatMap(roles, (role) =>
-        A.map(members, (person) => <GrantOption key={`${person.memberId}:${role.name}`} person={person} role={role} />)
-      )}
-    </NativeSelect>
+    <Select
+      items={choices}
+      value={null}
+      placeholder="Grant a role"
+      onValueChange={(value) => {
+        if (P.isNotNull(value)) choose(value)
+      }}
+    >
+      <SelectTrigger aria-label="Person to grant">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {A.map(choices, (choice) => (
+          <SelectItem key={choice.value} value={choice.value}>
+            {choice.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   )
 }
 
