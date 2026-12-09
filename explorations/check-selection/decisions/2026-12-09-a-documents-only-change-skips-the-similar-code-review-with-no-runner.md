@@ -12,6 +12,8 @@ options:
   - "Always run it"
 recommended: "Skip with no runner"
 answer: "Skip with no runner"
+governs:
+  - packages/tooling/tool/cli/src/commands/Check/CiPartitions.data.ts
 ---
 
 # A documents-only change skips the similar code review with no runner

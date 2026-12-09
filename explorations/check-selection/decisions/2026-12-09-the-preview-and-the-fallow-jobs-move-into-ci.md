@@ -12,6 +12,8 @@ options:
   - "Keep separate workflows"
 recommended: "Move them into ci.yml"
 answer: "Move them into ci.yml"
+governs:
+  - packages/tooling/tool/cli/src/commands/Check/CiPartitions.data.ts
 ---
 
 # The preview and the two Fallow jobs move into ci.yml
