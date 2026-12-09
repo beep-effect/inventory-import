@@ -4,6 +4,8 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
+import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
@@ -78,3 +80,28 @@ export const CstNode = S.Struct({
  * @category type-level
  */
 export type CstNode = typeof CstNode.Type
+
+/**
+ * The ordered children of a CST node, none for a leaf.
+ *
+ * **When to use**
+ *
+ * Read a node's children wherever a leaf and a container are walked alike.
+ *
+ * **Details**
+ *
+ * A leaf node carries no `children` key; this reads that as no children, so a
+ * walk over a leaf visits nothing.
+ *
+ * **Example** (Read a leaf's children)
+ *
+ * ```ts
+ * import { childrenOf } from "./cst.ts"
+ *
+ * console.log(childrenOf({ type: "comment", source: "# a", offset: 0, length: 3 }).length) // 0
+ * ```
+ *
+ * @category accessors
+ */
+export const childrenOf = (node: CstNode): ReadonlyArray<CstNode> =>
+  P.isUndefined(node.children) ? A.empty() : node.children

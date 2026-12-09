@@ -14,6 +14,7 @@ import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
 import type { CstNode } from "../cst.ts"
+import { childrenOf } from "../cst.ts"
 import { parseCSTAll } from "../cstParser.ts"
 import { RawDiagnostic } from "../diagnostics.ts"
 import { RawDirective } from "../rawDocument.ts"
@@ -136,7 +137,7 @@ const tagNodesInDocumentOrder = (text: string): CstNode[] => {
   const stack = A.reverse(parseCSTAll(text))
   for (let node = stack.pop(); P.isNotUndefined(node); node = stack.pop()) {
     if (node.type === "tag") tags.push(node)
-    for (const child of A.reverse(node.children ?? [])) stack.push(child)
+    for (const child of A.reverse(childrenOf(node))) stack.push(child)
   }
   return tags
 }
@@ -352,10 +353,10 @@ export function validateTagHandlesInDocument(
     mode?: "all" | "handles" | "percent" | "properties"
   ]
 ): void {
-  const localHandles = collectLocalHandles(docCst.children ?? [])
+  const localHandles = collectLocalHandles(childrenOf(docCst))
   const stack: CstNode[] = [docCst]
   for (let node = stack.pop(); P.isNotUndefined(node); node = stack.pop()) {
     if (node.type === "tag") validateTagNode(node, state, mode, localHandles)
-    for (const c of node.children ?? []) stack.push(c)
+    for (const c of childrenOf(node)) stack.push(c)
   }
 }

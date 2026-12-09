@@ -16,6 +16,7 @@ import * as O from "@beep/utils/Option"
 import type { YamlPair } from "../../YamlNode.ts"
 import { YamlMap, YamlNode, YamlSeq } from "../../YamlNode.ts"
 import type { CstNodeType } from "../cst.ts"
+import { childrenOf } from "../cst.ts"
 import { CstNode } from "../cst.ts"
 import { RawDiagnostic } from "../diagnostics.ts"
 import { $I } from "../identity.ts"
@@ -474,7 +475,7 @@ const composeFlowMapInner: {
 } = dual(
   (args) => P.hasProperty(args[0], "source"),
   (cst: CstNode, state: ComposerState, meta?: NodeMeta, parentBlockColumn?: number): YamlMap => {
-    const children = cst.children ?? []
+    const children = childrenOf(cst)
     const pairs: YamlPair[] = []
 
     reportUnclosedFlow(cst, children, state, ["{", "}"], "Unclosed flow mapping (missing `}`)")
@@ -733,6 +734,7 @@ const FLATTEN_HANDLERS: Partial<Record<CstNodeType, FlattenHandler>> = {
  *
  * ```ts
  * import { ParseOptionsInput } from "../options.ts"
+ * import { childrenOf } from "../cst.ts"
  * import { composeFlowMap, composeFlowSeq, flattenFlowChildren } from "./flow.ts"
  * import { parseCSTAll } from "../cstParser.ts"
  * import * as O from "effect/Option"
@@ -741,7 +743,7 @@ const FLATTEN_HANDLERS: Partial<Record<CstNodeType, FlattenHandler>> = {
  * const text = "{answer: 42}"
  * const cst = O.getOrThrow(O.fromUndefinedOr(parseCSTAll(text)[0]?.children?.find(child => child.type === "flow-map")))
  * const state = createState(text, { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
- * const items = flattenFlowChildren(cst.children ?? [], state)
+ * const items = flattenFlowChildren(childrenOf(cst), state)
  * console.log(items.map(item => item.kind).join(",")) // node,value-sep,node
  * ```
  *
@@ -1032,7 +1034,7 @@ const composeFlowSeqInner: {
 } = dual(
   (args) => P.hasProperty(args[0], "source"),
   (cst: CstNode, state: ComposerState, meta?: NodeMeta, parentBlockColumn?: number): YamlSeq => {
-    const children = cst.children ?? []
+    const children = childrenOf(cst)
 
     validateFlowContentIndent(cst, state, parentBlockColumn)
 

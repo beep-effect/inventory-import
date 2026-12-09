@@ -16,6 +16,7 @@ import type { ScalarStyle } from "../../YamlNode.ts"
 import { YamlScalar } from "../../YamlNode.ts"
 import { findKeyIndent, foldBlockLines, hasBlockContent } from "../blockScalar.ts"
 import type { CstNode } from "../cst.ts"
+import { childrenOf } from "../cst.ts"
 import { RawDiagnostic } from "../diagnostics.ts"
 import { isBlank, trimmed, trimmedStart } from "../text.ts"
 import { registerAnchor, registerMetaAnchor } from "./anchors.ts"
@@ -950,7 +951,7 @@ export const hasValueSepBetween: {
  * @category predicates
  */
 export function blockMapStartsWithValueSep(blockMap: CstNode): boolean {
-  const children = blockMap.children ?? []
+  const children = childrenOf(blockMap)
   const first = children[scanPastTrivia(children, 0, isNonBlankChild)]
   return first?.type === "whitespace" && first.source === ":"
 }

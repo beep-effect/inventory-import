@@ -17,6 +17,7 @@ import * as O from "@beep/utils/Option"
 import type { YamlNode } from "../../YamlNode.ts"
 import { YamlAlias, YamlMap, YamlPair, YamlScalar, YamlSeq } from "../../YamlNode.ts"
 import type { CstNode, CstNodeType } from "../cst.ts"
+import { childrenOf } from "../cst.ts"
 import { parseCSTAll } from "../cstParser.ts"
 import { RawDiagnostic } from "../diagnostics.ts"
 import type { ParseOptionsInput } from "../options.ts"
@@ -319,7 +320,7 @@ const makeDocumentWalk: {
     lastLeadingCommentOffset: number
     lastAfterMarkerCommentOffset: number
   } => {
-    const children = cst.children ?? []
+    const children = childrenOf(cst)
     return {
       cst,
       state,
@@ -925,7 +926,7 @@ const validateDirectives: {
 } = dual(
   (args) => A.isArray(args[0]),
   (directives: RawDirective[], cst: CstNode, state: ComposerState, hasSubsequentDocuments?: boolean): void => {
-    const children = cst.children ?? []
+    const children = childrenOf(cst)
     reportDuplicateYamlDirective(directives, children, state)
     for (const child of children) {
       if (isDirectiveChild(child)) validateDirectiveSyntax(child, state)
@@ -948,7 +949,7 @@ function findNestedDirective(node: CstNode): CstNode | null {
 }
 
 const endsWithDocEnd = (cst: CstNode): boolean => {
-  const children = cst.children ?? []
+  const children = childrenOf(cst)
   for (let i = children.length - 1; i >= 0; i--) {
     const c = A.getUnsafe(children, i)
     if (c.source === "...") return true
@@ -996,7 +997,7 @@ export const validateCrossDocumentDirectives: {
   (cstNodes: readonly CstNode[], state: ComposerState): void
 } = dual(2, (cstNodes: readonly CstNode[], state: ComposerState): void => {
   for (let docIdx = 1; docIdx < cstNodes.length; docIdx++) {
-    const firstDirective = A.findFirst(A.getUnsafe(cstNodes, docIdx).children ?? [], isDirectiveChild)
+    const firstDirective = A.findFirst(childrenOf(A.getUnsafe(cstNodes, docIdx)), isDirectiveChild)
     if (O.isSome(firstDirective) && !endsWithDocEnd(A.getUnsafe(cstNodes, docIdx - 1))) {
       pushInvalidDirective(
         state,

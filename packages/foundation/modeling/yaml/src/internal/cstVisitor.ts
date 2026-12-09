@@ -6,12 +6,12 @@
 
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
-import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import type { CstNode } from "./cst.ts"
+import { childrenOf } from "./cst.ts"
 import { parseCSTAll } from "./cstParser.ts"
 import { $I } from "./identity.ts"
 
@@ -49,8 +49,6 @@ const CstVisitorEvent = S.TaggedUnion({
     description: "Thirteen tagged SAX event payloads emitted in raw document order."
   })
 )
-
-const childrenOf = (node: CstNode): ReadonlyArray<CstNode> => O.fromNullishOr(node.children).pipe(O.getOrElse(A.empty))
 
 /**
  * Emitted when the CST visitor enters a document node.

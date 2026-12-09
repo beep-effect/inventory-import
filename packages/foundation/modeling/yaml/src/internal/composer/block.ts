@@ -17,6 +17,7 @@ import * as O from "@beep/utils/Option"
 
 import { YamlAlias, YamlMap, YamlNode, YamlPair, YamlScalar, YamlSeq } from "../../YamlNode.ts"
 import type { CstNodeType } from "../cst.ts"
+import { childrenOf } from "../cst.ts"
 import { CstNode } from "../cst.ts"
 import type { YamlErrorCode } from "../diagnostics.ts"
 import { RawDiagnostic } from "../diagnostics.ts"
@@ -168,7 +169,7 @@ const composeBlockMapInner: {
 } = dual(
   (args) => P.hasProperty(args[0], "source"),
   (blockMapCst: CstNode, state: ComposerState, externalFirstKey?: YamlNode, meta?: NodeMeta): YamlMap => {
-    const children = blockMapCst.children ?? []
+    const children = childrenOf(blockMapCst)
     const pairs: YamlPair[] = []
 
     const extKeyOffset = externalFirstKey?.offset
@@ -2718,7 +2719,7 @@ const composeBlockSeqInner: {
 } = dual(
   (args) => P.hasProperty(args[0], "source"),
   (cst: CstNode, state: ComposerState, meta?: NodeMeta): YamlSeq => {
-    const children = cst.children ?? []
+    const children = childrenOf(cst)
     const scan: BlockSeqScan = {
       children,
       index: 0,
