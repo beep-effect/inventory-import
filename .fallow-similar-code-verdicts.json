@@ -15959,6 +15959,15 @@
       "rationale": "sessionRefusal judges the display number against the desktop session before any server is read; ownerRefusal judges the X server that holds the display's lock. Different inputs and different reasons; both return an optional refusal."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:debca29ecc29685a906c8529fbdd9edcda99aaaacf0567ee32add7f80e7d2540",
+      "review_key": "similar-code:review:v1:c0d4294b1e01ad11d2e7dac184202a67f58e00c3d46d856b48b6509d4c13a5d9",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Both are a rehearsal Workflow's run: check the run, address the object, then one step. CaptureStagingObject runs in the source account, answers identify, signs a capture and stores the capsule in the source buffer. RestoreStagingObject runs in the isolated account, checks an approved schema digest, reads the capsule and signs a restore. Each is deployed alone on its own operator Worker in a different account, so their checks, permits and buffers stay separate on purpose."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:eaca88eaa277af018e376dcd83dfd36f2e867858b1c187e4a439c1d36a6cfb6c",
       "review_key": "similar-code:review:v1:02e555ea7ceb2400d68d825c2f8097318189ea2279a295d4b13a5ddfbf67298c",
       "candidate_worthy": true,
