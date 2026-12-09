@@ -861,7 +861,7 @@ export class LocalReport extends S.Opaque<LocalReport, { readonly brand: unique 
   )
 ) {
   static readonly FromJson = S.fromJsonString(LocalReport).pipe(
-    withStatics((codec) => ({ encodeEffect: S.encodeEffect(codec) }))
+    withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec), encodeEffect: S.encodeEffect(codec) }))
   )
 }
 
