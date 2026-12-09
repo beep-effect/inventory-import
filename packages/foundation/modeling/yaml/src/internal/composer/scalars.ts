@@ -5,7 +5,7 @@
  */
 
 import * as A from "effect/Array"
-import { constant, dual } from "effect/Function"
+import { dual, pipe } from "effect/Function"
 import * as Match from "effect/Match"
 import * as P from "effect/Predicate"
 import * as Str from "effect/String"
@@ -215,11 +215,18 @@ export function getScalarStyle(node: CstNode): ScalarStyle {
  */
 export function getBlockChomp(node: CstNode): O.Option<"strip" | "clip" | "keep"> {
   if (node.type !== "block-scalar") return O.none()
-  const headerIndicatorRun = O.getOrNull(Str.match(/^[|>]([0-9+-]*)/)(trimmedStart(node.source)))?.[1] ?? ""
-  if (Str.includes("+")(headerIndicatorRun)) return O.some("keep")
-  if (Str.includes("-")(headerIndicatorRun)) return O.some("strip")
+  const headerIndicatorRun = blockHeaderIndicators(node)
+  if (O.exists(headerIndicatorRun, Str.includes("+"))) return O.some("keep")
+  if (O.exists(headerIndicatorRun, Str.includes("-"))) return O.some("strip")
   return O.some("clip")
 }
+
+/** The indicator run after a block scalar's `|` or `>`, none when the header carries no run. */
+const blockHeaderIndicators = (node: CstNode): O.Option<string> =>
+  pipe(
+    Str.match(/^[|>]([0-9+-]*)/)(trimmedStart(node.source)),
+    O.flatMap((match) => A.get(match, 1))
+  )
 
 /**
  * Extracts the explicit indentation-indicator digit from a block scalar's header.
@@ -246,16 +253,15 @@ export function getBlockChomp(node: CstNode): O.Option<"strip" | "clip" | "keep"
  */
 export function getBlockIndent(node: CstNode): O.Option<number> {
   if (node.type !== "block-scalar") return O.none()
-  const indicators = O.getOrNull(Str.match(/^[|>]([0-9+-]*)/)(trimmedStart(node.source)))?.[1] ?? ""
-  return O.map(O.fromUndefinedOr(O.getOrNull(Str.match(/[1-9]/)(indicators))?.[0]), Number)
+  return pipe(blockHeaderIndicators(node), O.flatMap(Str.match(/[1-9]/)), O.flatMap(A.head), O.map(Number))
 }
 
 function blockScalarHeaderComment(cst: CstNode): string | undefined {
   const src = trimmedStart(cst.source)
-  const nl = O.getOrElse(constant(-1))(Str.search(/[\r\n]/)(src))
-  const header = nl < 0 ? src : Str.slice(0, nl)(src)
-  const hash = O.getOrElse(constant(-1))(Str.indexOf("#")(header))
-  if (hash < 1) return undefined
+  const header = O.match(Str.search(/[\r\n]/)(src), { onNone: () => src, onSome: (nl) => Str.slice(0, nl)(src) })
+  const foundHash = Str.indexOf("#")(header)
+  if (O.isNone(foundHash) || foundHash.value < 1) return undefined
+  const hash = foundHash.value
   const before = header[hash - 1]
   const separatedFromIndicators = before === " " || before === "\t"
   if (!separatedFromIndicators) return undefined
@@ -442,10 +448,10 @@ function decodeDoubleQuoted(raw: string): string {
  */
 export function foldFlowLines(text: string): string {
   const lines = Str.split("\n")(text)
-  let result = Str.replace(/[ \t]+$/, "")(lines[0] ?? "")
-  const last = lines.length - 1
-  for (let i = 1; i < lines.length; i++) result = foldContinuationLine(result, lines[i] ?? "", i === last)
-  return result
+  const continuations = A.tailNonEmpty(lines)
+  return A.reduce(continuations, Str.replace(/[ \t]+$/, "")(A.headNonEmpty(lines)), (result, line, i) =>
+    foldContinuationLine(result, line, i === continuations.length - 1)
+  )
 }
 
 const foldContinuationLine: {
@@ -484,10 +490,14 @@ export const collectMultilineKey: {
   (startIdx: number): (children: ReadonlyArray<CstNode>) => { value: string; nextIdx: number }
   (children: ReadonlyArray<CstNode>, startIdx: number): { value: string; nextIdx: number }
 } = dual(2, (children: ReadonlyArray<CstNode>, startIdx: number): { value: string; nextIdx: number } => {
-  const first = children[startIdx]
-  if (first?.type !== "flow-scalar") {
-    return { value: trimmed(first?.source ?? ""), nextIdx: startIdx + 1 }
+  const firstChild = A.get(children, startIdx)
+  if (O.isNone(firstChild) || firstChild.value.type !== "flow-scalar") {
+    return {
+      value: O.match(firstChild, { onNone: () => "", onSome: (child) => trimmed(child.source) }),
+      nextIdx: startIdx + 1
+    }
   }
+  const first = firstChild.value
 
   // decision: plain-continuation-lines
   const plain = isPlainFlowScalar(first)
@@ -1252,7 +1262,7 @@ const tokenStartOf: {
   (pos: number): (text: string) => number
 } = dual(2, (text: string, pos: number): number => {
   let tokenStart = pos
-  while (tokenStart > 0 && !/[ \t\r\n]/.test(text[tokenStart - 1] ?? "")) tokenStart--
+  while (tokenStart > 0 && !O.exists(Str.at(tokenStart - 1)(text), (ch) => /[ \t\r\n]/.test(ch))) tokenStart--
   return tokenStart
 })
 
@@ -1288,7 +1298,7 @@ const isCommentStartAt: {
 } = dual(
   3,
   (text: string, lineStart: number, i: number): boolean =>
-    text[i] === "#" && (i === lineStart || /[ \t]/.test(text[i - 1] ?? ""))
+    text[i] === "#" && (i === lineStart || O.exists(Str.at(i - 1)(text), (ch) => /[ \t]/.test(ch)))
 )
 
 const isQuoteChar = (c: string | undefined): c is string => c === "'" || c === '"'
@@ -1500,8 +1510,9 @@ const decodeBlockScalar: {
   (raw: string, fullText: string | undefined, nodeOffset: number): string
 } = dual(3, (raw: string, fullText: string | undefined, nodeOffset: number): string => {
   const isFolded = trimmedStart(raw)[0] === ">"
-  const indicatorAt = O.getOrElse(constant(-1))(Str.indexOf(isFolded ? ">" : "|")(raw))
-  if (indicatorAt < 0) return ""
+  const foundIndicator = Str.indexOf(isFolded ? ">" : "|")(raw)
+  if (O.isNone(foundIndicator)) return ""
+  const indicatorAt = foundIndicator.value
   const header = parseBlockHeader(raw, indicatorAt)
   const contentIndent = resolveContentIndent(raw, header, fullText, nodeOffset)
   if (P.isUndefined(contentIndent)) {
@@ -1552,8 +1563,9 @@ const reportOverIndentedEmpty: {
     emptyIndents: ReadonlyArray<{ indent: number; offsetInRaw: number }>,
     contentIndent: number
   ): void => {
-    const empty = O.getOrUndefined(A.findFirst(emptyIndents, (e) => e.indent > contentIndent))
-    if (P.isUndefined(empty)) return
+    const foundEmpty = A.findFirst(emptyIndents, (e) => e.indent > contentIndent)
+    if (O.isNone(foundEmpty)) return
+    const empty = foundEmpty.value
     state.errors.push(
       RawDiagnostic.make({
         code: "InvalidIndentation",
@@ -1686,11 +1698,11 @@ const scalarDecorations = ({
 }) => {
   const chomp = getBlockChomp(cst)
   const blockIndent = getBlockIndent(cst)
-  const headerComment = isBlock ? blockScalarHeaderComment(cst) : undefined
+  const headerComment = isBlock ? O.fromUndefinedOr(blockScalarHeaderComment(cst)) : O.none()
   return O.getSomesStruct({
     tag: O.fromUndefinedOr(meta?.tag),
     anchor: O.fromUndefinedOr(meta?.anchor),
-    comment: O.fromUndefinedOr(headerComment ?? meta?.comment),
+    comment: O.orElse(headerComment, () => O.fromUndefinedOr(meta?.comment)),
     chomp,
     blockIndent
   })
