@@ -106,7 +106,7 @@ describe("public token CR positions", () => {
   for (const newline of ["\r", "\r\n", "\n"]) {
     it(`uses one line break for ${Result.getOrThrowWith(S.encodeUnknownResult(UnknownJson)(newline), identity)}`, () => {
       const source = `a: 1${newline}  b: 2${newline}c: 3${newline}`
-      const keys = A.filter(tokensOf(source), (token) => ["a", "b", "c"].includes(token.text))
+      const keys = A.filter(tokensOf(source), (token) => A.contains(["a", "b", "c"], token.text))
       assert.deepStrictEqual(
         A.map(keys, (token) => [token.text, token.line, token.character]),
         [

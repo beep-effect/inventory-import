@@ -109,11 +109,13 @@ describe("document composition coverage", () => {
       for (const offset of [4, 5]) {
         const text = offset === 4 ? "... x" : "...\n x"
         const document = compose(text, [marker, leaf("whitespace", " ", 3), leaf("flow-scalar", "x", offset)])
-        expect(messages(document).includes("Content on same line as document-end marker")).toBe(offset === 4)
+        expect(A.contains(messages(document), "Content on same line as document-end marker")).toBe(offset === 4)
       }
       for (const children of [[leaf("newline", "\n", 3)], [leaf("whitespace", " ", 3), leaf("flow-scalar", "x", 4)]]) {
         const document = composeBefore("... x", [marker], false, node("document", " x", 3, children))
-        expect(messages(document).includes("Content on same line as document-end marker")).toBe(children.length === 2)
+        expect(A.contains(messages(document), "Content on same line as document-end marker")).toBe(
+          children.length === 2
+        )
       }
     })
   )

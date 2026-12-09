@@ -64,7 +64,7 @@ describe("YamlVisitor", () => {
           ]
         )
         assert.deepStrictEqual(
-          A.map(pairs.slice(1), (event) => [event.key, event.value]),
+          A.map(A.drop(pairs, 1), (event) => [event.key, event.value]),
           [
             [Number.NaN, Number.NaN],
             [Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY],
@@ -75,7 +75,7 @@ describe("YamlVisitor", () => {
         )
         const scalars = A.filter(events, YamlVisitorEvent.$is("Scalar"))
         assert.deepStrictEqual(
-          A.map(scalars.slice(1), (event) => [event.path, event.value]),
+          A.map(A.drop(scalars, 1), (event) => [event.path, event.value]),
           [
             [["outer", "NaN"], Number.NaN],
             [["outer", "NaN"], Number.NaN],

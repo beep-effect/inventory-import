@@ -240,7 +240,7 @@ export function parseDirective(source: string): O.Option<RawDirective> {
   const name = parts[0]
   if (!(P.isNotUndefined(name) && Str.isNonEmpty(name))) return O.none()
   const parametersBeforeComment: string[] = []
-  for (const p of parts.slice(1)) {
+  for (const p of A.drop(parts, 1)) {
     if (Str.startsWith("#")(p)) break
     parametersBeforeComment.push(p)
   }

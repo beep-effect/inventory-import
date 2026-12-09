@@ -67,7 +67,7 @@ describe("newline positions and scanner reset", () => {
   for (const newline of ["\r", "\r\n", "\n"]) {
     it(`counts ${Result.getOrThrowWith(S.encodeUnknownResult(UnknownJson)(newline), identity)} once and resets indentation`, () => {
       const source = `a:${newline}  b: 1${newline}  c: 2${newline}d: 3${newline}`
-      const keys = A.filter(lexAll(source), (token) => ["a", "b", "c", "d"].includes(token.value))
+      const keys = A.filter(lexAll(source), (token) => A.contains(["a", "b", "c", "d"], token.value))
       assert.deepStrictEqual(
         A.map(keys, (token) => [token.value, token.line, token.column]),
         [
@@ -223,7 +223,7 @@ describe("block-scalar header recovery", () => {
     for (const header of ["> hello ", "| invalid\t", "|++ ", "|22\t"]) {
       for (const newline of ["\n", "\r", "\r\n"]) {
         const tokens = lexAll(`${header}# comment${newline}`)
-        assert.deepStrictEqual(tokens.slice(0, 2), [
+        assert.deepStrictEqual(A.take(tokens, 2), [
           YamlToken.make({ kind: "error", value: header, offset: 0, length: header.length, line: 0, column: 0 }),
           YamlToken.make({
             kind: "comment",

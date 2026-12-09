@@ -1,4 +1,5 @@
 import { assert, it } from "@effect/vitest"
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 
 import {
@@ -32,7 +33,7 @@ it.effect("fatal classification matches the pipeline abort contract for every ex
       ...YAML_PARSE_ERROR_CODES,
       ...YAML_STRINGIFY_ERROR_CODES
     ]) {
-      assert.strictEqual(isFatalCode(code), fatal.includes(code))
+      assert.strictEqual(isFatalCode(code), A.contains(fatal, code))
     }
   })
 )

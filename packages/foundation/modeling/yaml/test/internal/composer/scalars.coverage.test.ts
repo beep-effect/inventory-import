@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import { assertNone, assertSome } from "@effect/vitest/utils"
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
@@ -108,7 +109,7 @@ describe("scalar seam coverage", () => {
         leaf("anchor", "&x", 7),
         leaf("tag", "!x", 20)
       ]
-      expect(C.collectMultilinePlainScalar([...list.slice(0, 4), ...holes], 0, 1, text).value).toBe("one\n&x")
+      expect(C.collectMultilinePlainScalar([...A.take(list, 4), ...holes], 0, 1, text).value).toBe("one\n&x")
       const collected = C.collectMultilinePlainScalar(list, 0, 1, text)
       expect(collected).toEqual({ value: "one\n&x", nextIdx: 4, partsCount: 3, endOffset: 9 })
       expect(

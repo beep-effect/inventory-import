@@ -23,6 +23,7 @@ import { assert, describe, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
@@ -84,8 +85,8 @@ describe("format properties over the yaml-test-suite corpus", () => {
       if (twice !== once) failures.push(tc.id)
     }
     assert.deepStrictEqual(
-      [...failures].sort(),
-      [...KNOWN_NON_IDEMPOTENT].sort(),
+      A.sort(failures, Order.String),
+      A.sort(KNOWN_NON_IDEMPOTENT, Order.String),
       "idempotence failures diverged from the pinned ledger — a new id is a regression; a missing id is a fix to record"
     )
   })
@@ -103,8 +104,8 @@ describe("format properties over the yaml-test-suite corpus", () => {
       })
     }
     assert.deepStrictEqual(
-      [...failures].sort(),
-      [...KNOWN_MEANING_CHANGES].sort(),
+      A.sort(failures, Order.String),
+      A.sort(KNOWN_MEANING_CHANGES, Order.String),
       "meaning-preservation failures diverged from the pinned ledger — a new id is a regression; a missing id is a fix to record"
     )
   })

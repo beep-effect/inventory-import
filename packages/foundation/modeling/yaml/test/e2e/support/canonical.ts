@@ -231,7 +231,7 @@ export function applyMultiDocCanonical(
         P.isNull(last.contents) &&
         last.hasDocumentStart &&
         !last.hasDocumentEnd &&
-        A.some(docs.slice(0, -1), (d) => P.isNotNull(d.contents)) &&
+        A.some(A.dropRight(docs, 1), (d) => P.isNotNull(d.contents)) &&
         Str.endsWith("---\n")(result)
       ) {
         result = `${result}...\n`

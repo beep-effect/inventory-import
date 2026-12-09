@@ -18,7 +18,7 @@ describe("YamlVisitor event fidelity", () => {
       const resultCollect = yield* Stream.runCollect(stream)
       assert.deepStrictEqual(resultCollect, first)
       const resultCollect1 = yield* stream.pipe(Stream.take(1), Stream.runCollect)
-      assert.deepStrictEqual(resultCollect1, first.slice(0, 1))
+      assert.deepStrictEqual(resultCollect1, A.take(first, 1))
       const resultCollect2 = yield* Stream.runCollect(stream)
       assert.deepStrictEqual(resultCollect2, first)
     })

@@ -1,5 +1,6 @@
 import { assert, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -17,7 +18,7 @@ it.effect.prop(
       const edits = computeEdits(original, modified)
       let result = original
       let end = original.length
-      for (const edit of [...edits].reverse()) {
+      for (const edit of A.reverse(edits)) {
         assert.isAtLeast(edit.offset, 0)
         assert.isAtMost(edit.offset + edit.length, end)
         result = Str.slice(0, edit.offset)(result) + edit.content + Str.slice(edit.offset + edit.length)(result)
@@ -38,7 +39,7 @@ it.effect.prop(
       let actual = original
       const commentStart = `before:${left}\n`.length
       const commentEnd = commentStart + "# keep this comment\n\n".length
-      for (const edit of [...computeEdits(original, modified)].reverse()) {
+      for (const edit of A.reverse(computeEdits(original, modified))) {
         assert.isTrue(edit.offset + edit.length <= commentStart || edit.offset >= commentEnd)
         actual = Str.slice(0, edit.offset)(actual) + edit.content + Str.slice(edit.offset + edit.length)(actual)
       }

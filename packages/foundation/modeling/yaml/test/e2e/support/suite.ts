@@ -8,6 +8,7 @@
 import * as A from "effect/Array"
 import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
@@ -221,5 +222,8 @@ export function loadAllTestCases(): TestCase[] {
     Error(`yaml-test-suite not found under ${SUITE_PREFIX}.`)
   )
 
-  return found.sort((a, b) => Str.localeCompare(b.id)(a.id))
+  return A.sort(
+    found,
+    Order.make((a: TestCase, b: TestCase) => Str.localeCompare(b.id)(a.id))
+  )
 }

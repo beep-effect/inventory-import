@@ -314,7 +314,7 @@ describe("Yaml", () => {
       "enforces the maxAliasCount DoS guard",
       Effect.fnUntraced(function* (): Effect.fn.Return<void> {
         const text = `x: &a 1\n${A.join(
-          Array.from({ length: 5 }, (_, i) => `k${i}: *a`),
+          A.makeBy(5, (i) => `k${i}: *a`),
           "\n"
         )}`
         const error = yield* Effect.matchEffect(Yaml.parse(text, YamlParseOptions.make({ maxAliasCount: 3 })), {
@@ -1424,14 +1424,14 @@ describe("Yaml", () => {
       const depth = 8
       const lines: string[] = [
         `a1: &a1 [${A.join(
-          Array.from({ length: width }, () => "x"),
+          A.makeBy(width, () => "x"),
           ", "
         )}]`
       ]
       for (let i = 2; i <= depth; i++) {
         lines.push(
           `a${i}: &a${i} [${A.join(
-            Array.from({ length: width }, () => `*a${i - 1}`),
+            A.makeBy(width, () => `*a${i - 1}`),
             ", "
           )}]`
         )
@@ -1598,14 +1598,14 @@ describe("Yaml", () => {
         const depth = 8
         const lines: string[] = [
           `a1: &a1 [${A.join(
-            Array.from({ length: width }, () => "x"),
+            A.makeBy(width, () => "x"),
             ", "
           )}]`
         ]
         for (let i = 2; i <= depth; i++) {
           lines.push(
             `a${i}: &a${i} [${A.join(
-              Array.from({ length: width }, () => `*a${i - 1}`),
+              A.makeBy(width, () => `*a${i - 1}`),
               ", "
             )}]`
           )
@@ -1627,8 +1627,8 @@ describe("Yaml", () => {
     it.effect(
       "a benign document with many small distinct aliases still parses (budget does not false-positive)",
       Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-        const anchors = Array.from({ length: 90 }, (_, i) => `a${i}: &n${i} ${i}`)
-        const refs = Array.from({ length: 90 }, (_, i) => `r${i}: *n${i}`)
+        const anchors = A.makeBy(90, (i) => `a${i}: &n${i} ${i}`)
+        const refs = A.makeBy(90, (i) => `r${i}: *n${i}`)
         const doc = A.join([...anchors, ...refs], "\n")
 
         const result = yield* Effect.exit(Yaml.parse(doc))

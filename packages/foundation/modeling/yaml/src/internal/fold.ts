@@ -168,12 +168,12 @@ const foldBlockFoldedBody: {
   (indent: string, lineWidth: number): (rendered: string) => string
 } = dual(3, (rendered: string, indent: string, lineWidth: number): string => {
   const lines = Str.split("\n")(rendered)
-  const body = A.map(lines.slice(1), (line) =>
+  const body = A.map(A.drop(lines, 1), (line) =>
     isBaseIndentContentLine(line, indent)
       ? indent + foldScalarLine(Str.slice(indent.length)(line), indent, lineWidth, indent.length)
       : line
   )
-  return A.join([...lines.slice(0, 1), ...body], "\n")
+  return A.join([...A.take(lines, 1), ...body], "\n")
 })
 
 /**
@@ -554,7 +554,7 @@ const needsLeadingIndentIndicator: {
 } = dual(2, (lines: ReadonlyArray<string>, leadingBlanks: number): boolean => {
   const firstContent = A.findFirst(lines, (l) => Str.isNonEmpty(l))
   if (O.exists(firstContent, startsWithSpace)) return true
-  return O.isSome(firstContent) && lines.length >= leadingBlanks && A.every(lines.slice(0, leadingBlanks), isEmptyLine)
+  return O.isSome(firstContent) && lines.length >= leadingBlanks && A.every(A.take(lines, leadingBlanks), isEmptyLine)
 })
 
 /**

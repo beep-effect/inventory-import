@@ -775,7 +775,7 @@ const pushInlineImplicitKeyMap: {
   (scan: BlockMapScan, state: ComposerState, endIdx: number): void
   (state: ComposerState, endIdx: number): (scan: BlockMapScan) => void
 } = dual(3, (scan: BlockMapScan, state: ComposerState, endIdx: number): void => {
-  const sliceChildren = scan.children.slice(scan.index + 1, endIdx)
+  const sliceChildren = A.take(A.drop(scan.children, scan.index + 1), endIdx - scan.index - 1)
   const innerItems = flattenBlockMapChildren(sliceChildren, state)
   const innerPairs = A.empty<YamlPair>()
   const innerTrailing = buildPairs(innerItems, innerPairs, state.text)
@@ -2830,7 +2830,7 @@ export const composeFlatBlockMap: {
     externalFirstKey: YamlNode,
     meta?: NodeMeta
   ): YamlMap => {
-    const remainingChildren = children.slice(startIdx)
+    const remainingChildren = A.drop(children, startIdx)
     const items = flattenBlockMapChildren(remainingChildren, state)
     items.unshift(SemanticKey.make({ kind: "key", node: externalFirstKey }))
 

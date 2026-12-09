@@ -1107,7 +1107,7 @@ const pushBlockObjectValue: {
     const first = A.getUnsafe(valLines, 0)
     if (continuationLinesAlreadyIndented(first, val)) {
       lines.push(`${keyStr}: ${first}`)
-      pushAll(lines, valLines.slice(1))
+      pushAll(lines, A.drop(valLines, 1))
       return
     }
     lines.push(`${keyStr}:`)
@@ -1593,12 +1593,12 @@ const pushExplicitMultiLineValue: {
     if (isBlockScalarHeader || isInlineQuoted) {
       const headerIdx = lines.length
       lines.push(`: ${first}`)
-      pushAll(lines, valLines.slice(1))
+      pushAll(lines, A.drop(valLines, 1))
       return isBlockScalarHeader ? headerIdx : lines.length - 1
     }
     if (Str.startsWith("-")(first) || (isYamlMap(valNode) && isBlockCollectionNode(valNode, ctx))) {
       lines.push(`: ${first}`)
-      pushPadded(lines, valLines.slice(1), EXPLICIT_COMPACT_PAD)
+      pushPadded(lines, A.drop(valLines, 1), EXPLICIT_COMPACT_PAD)
       return -1
     }
     const colonIdx = lines.length
@@ -2135,7 +2135,7 @@ const pushBlockSeqMapValue: {
   if (P.isNotUndefined(v.valLeading)) {
     for (const cl of commentBlockLines(v.valLeading)) v.lines.push(`${compactUnlessIndentSequencesItemPad}${cl}`)
   }
-  pushPadded(v.lines, v.valLines.slice(startIdx), compactUnlessIndentSequencesItemPad)
+  pushPadded(v.lines, A.drop(v.valLines, startIdx), compactUnlessIndentSequencesItemPad)
 })
 
 const pushNestedBlockMapValue: {
@@ -2144,7 +2144,7 @@ const pushNestedBlockMapValue: {
 } = dual(2, (v: MapValueEmit, valNode: YamlMap): void => {
   const startIdx = pushCollectionValueHead(v, valNode)
   pushLeadingCommentsPaddingEveryLine(v.lines, v.valLeading, v.pad)
-  pushPadded(v.lines, v.valLines.slice(startIdx), v.pad)
+  pushPadded(v.lines, A.drop(v.valLines, startIdx), v.pad)
 })
 
 // decision: comments-on-nodes
@@ -2198,7 +2198,7 @@ const pushInlineScalarMapValue: {
   }
   const headerIdx = v.lines.length
   v.lines.push(`${v.head} ${first}`)
-  pushAll(v.lines, v.valLines.slice(1))
+  pushAll(v.lines, A.drop(v.valLines, 1))
   appendTrailingComment(
     v.lines,
     v.ctx,
@@ -2213,7 +2213,7 @@ const pushSpilledScalarValue: {
 } = dual(3, (v: MapValueEmit, first: string, comment: string | undefined): void => {
   const spilledIdx = v.lines.length
   v.lines.push(`${v.pad}${first}`)
-  pushAll(v.lines, v.valLines.slice(1))
+  pushAll(v.lines, A.drop(v.valLines, 1))
   appendTrailingComment(v.lines, v.ctx, spilledIdx, comment)
 })
 
@@ -2344,12 +2344,12 @@ const pushSeqItemLines: {
   if (isBlockScalarHeader || isInlineQuoted) {
     const headerIdx = lines.length
     lines.push(`- ${first}`)
-    pushAll(lines, itemLines.slice(1))
+    pushAll(lines, A.drop(itemLines, 1))
     return isBlockScalarHeader ? headerIdx : lines.length - 1
   }
   lines.push(dashLine(first))
   const dashLineIdx = lines.length - 1
-  pushPadded(lines, itemLines.slice(1), pad)
+  pushPadded(lines, A.drop(itemLines, 1), pad)
   return dashLineIdx
 })
 

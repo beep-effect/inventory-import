@@ -848,7 +848,7 @@ const directiveParameterError: {
   if (directiveName === "%TAG")
     return params.length === 2 ? undefined : "%TAG directive requires exactly two parameters"
   if (A.isReadonlyArrayEmpty(params)) return "%YAML directive requires a version parameter"
-  if (params.length > 1) return `%YAML directive has extra parameters: ${A.join(params.slice(1), " ")}`
+  if (params.length > 1) return `%YAML directive has extra parameters: ${A.join(A.drop(params, 1), " ")}`
   return /^\d+\.\d+$/.test(A.getUnsafe(params, 0))
     ? undefined
     : "%YAML version must contain decimal major and minor numbers"
@@ -878,7 +878,7 @@ const validateDirectiveSyntax: {
     return
   }
   const withoutComment = O.match(hashIdx, { onNone: () => src, onSome: (at) => trimmedEnd(Str.slice(0, at)(src)) })
-  const params = Str.split(/\s+/)(Str.slice(1)(withoutComment)).slice(1)
+  const params = A.drop(Str.split(/\s+/)(Str.slice(1)(withoutComment)), 1)
   const message = directiveParameterError(directiveName, params)
   if (P.isNotUndefined(message)) pushInvalidDirective(state, child, message)
 })
