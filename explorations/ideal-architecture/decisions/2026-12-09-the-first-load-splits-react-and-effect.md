@@ -12,6 +12,8 @@ options:
   - "Just raise the limit"
 recommended: "Vendor split + budget"
 answer: "Vendor split + budget"
+governs:
+  - apps/inventory/vite.config.ts#firstLoad
 ---
 
 # The browser's first load gives React and Effect chunks of their own
