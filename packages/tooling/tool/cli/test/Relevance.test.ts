@@ -9,15 +9,30 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
+import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
+import * as Layer from "effect/Layer"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
-import { HistoryRun, RecordId, RunSubject, coveredPathsOf } from "../src/commands/Check/CheckRecord.schema.ts"
+import {
+  HistoryRun,
+  RecordId,
+  RunSubject,
+  TurboNote,
+  coveredPathsOf
+} from "../src/commands/Check/CheckRecord.schema.ts"
+import { CheckRecorder } from "../src/commands/Check/CheckRecorder.service.ts"
 import { partitions } from "../src/commands/Check/CiPartitions.data.ts"
 import { CensusSpan, RunRead, WorkflowJob } from "../src/commands/Ci/Census.schema.ts"
+import { CensusCache } from "../src/commands/Ci/CensusCache.service.ts"
+import { CensusPullsGitHub } from "../src/commands/Ci/CensusPulls.service.ts"
+import { CiGitHub } from "../src/commands/Ci/CiGitHub.service.ts"
 import {
   allocatedFor,
   billedShares,
@@ -44,6 +59,7 @@ import {
 import {
   JobTimes,
   KeptSummary,
+  LocalReport,
   RunTimes,
   TaskFacts,
   TaskVerdict,
@@ -54,6 +70,7 @@ import {
   TurboTaskSpan,
   TurboTimedTask
 } from "../src/commands/Ci/Relevance.schema.ts"
+import { relevance } from "../src/commands/Ci/Relevance.task.ts"
 import {
   localLines,
   localPathsOf,
@@ -63,8 +80,11 @@ import {
   ownWork,
   summariesByRun
 } from "../src/commands/Ci/RelevanceLocal.rules.ts"
-import { endedLine, at as recordAt, startedLine } from "./support/checkRecord.ts"
-import { at, jobOf, mergedPullOf, runOf } from "./support/ciGitHub.ts"
+import { RelevanceTimes } from "../src/commands/Ci/RelevanceTimes.service.ts"
+import { endedLine, note, at as recordAt, startedLine } from "./support/checkRecord.ts"
+import { at, ciGitHubStandIn, jobOf, mergedPullOf, runOf } from "./support/ciGitHub.ts"
+import { consoleMark, linesSince } from "./support/console.ts"
+import { inTree } from "./support/tree.ts"
 
 /** A job that ran for the seconds given from ten o'clock. */
 const jobFor = (fields: { readonly name: string; readonly seconds: number }): WorkflowJob =>
@@ -603,9 +623,110 @@ describe("the local runs", () => {
     expect(O.map(local.totals.share, (share) => Num.round(share, 3))).toStrictEqual(O.some(0.333))
     expect([local.totals.notRecorded.runs, local.totals.notRecorded.taskMinutes]).toStrictEqual([1, 3])
     expect(local.totals.timesNotFound).toBe(1)
+    expect(local.totals.stoppedUntimed).toBe(0)
     const lines = localLines({ span, local })
     expect(A.some(lines, (line) => Str.includes("1 min, 33.3% (no line is set)")(line))).toBe(true)
     expect(A.some(lines, (line) => Str.includes("paths not recorded 1 run, 3 task min")(line))).toBe(true)
     expect(A.some(lines, (line) => Str.includes("Pushes: 1, their turbo runs counted in their steps")(line))).toBe(true)
   })
+
+  it("counts a run stopped while turbo ran, its time from a kept summary, and says how many had none", () => {
+    const stoppedNote = Struct.assign(note, { counts: O.none(), stopped: true })
+    const stoppedRun = (id: string) =>
+      HistoryRun.cases.Finished.make({
+        started: startedLine({ id, minute: 0 }),
+        ended: endedLine({ id, minute: 2, covered: ["a.ts"], turbo: [TurboNote.make(stoppedNote)] })
+      })
+    const tasks = [taskOf({ id: "@x/b#test", span: [0, 60_000] })]
+    const timed = localRunOf({ run: stoppedRun("t-1"), paths: "Kept", pathCount: 1, timesFound: 1, tasks })
+    const untimed = localRunOf({ run: stoppedRun("u-1"), paths: "Kept", pathCount: 1, timesFound: 0, tasks: [] })
+    expect([timed.stopped, timed.taskMinutes, timed.causes.noCacheResult]).toStrictEqual([1, 1, 1])
+    const local = localRelevanceOf({
+      file: "/h/test.ndjson",
+      runs: [timed, untimed],
+      finished: 2,
+      pushes: 0,
+      notEnded: 0
+    })
+    expect([local.totals.timesNotFound, local.totals.stoppedUntimed]).toStrictEqual([1, 1])
+    expect(A.some(localLines({ span, local }), (line) => Str.includes("1 of them stopped while turbo ran")(line))).toBe(
+      true
+    )
+  })
+})
+
+describe("ci relevance --local", () => {
+  it.effect("reads this host's record and kept summaries, and asks GitHub nothing", () =>
+    inTree(
+      {},
+      Effect.gen(function* () {
+        // Each read of GitHub, of the census cache or of CI's kept times dies, so one call fails the test.
+        const asked = (name: string) =>
+          Effect.fn(name)(function* (): Effect.fn.Return<never> {
+            return yield* Effect.die(`${name} was asked`)
+          })
+        const github = ciGitHubStandIn({
+          given: { coreQuota: asked("coreQuota")(), runsCount: asked("runsCount") },
+          kept: O.none()
+        })
+        const silentContext = yield* Layer.build(CheckRecorder.layerNone)
+        const silent = Context.get(silentContext, CheckRecorder)
+        const record = CheckRecorder.of({
+          recorded: silent.recorded,
+          lines: Effect.succeed({
+            lines: [
+              startedLine({
+                id: "a-1",
+                minute: 0,
+                worktree: "/w/x",
+                subject: RunSubject.cases.Changed.make({ base: O.none() })
+              }),
+              endedLine({ id: "a-1", minute: 3, covered: ["packages/a/src/a.ts"] })
+            ],
+            unread: 0,
+            file: "/h/test.ndjson",
+            archives: 0
+          })
+        })
+        const times = RelevanceTimes.of({
+          kept: asked("kept"),
+          read: asked("read"),
+          summaries: Effect.fn("summaries")(function* (): Effect.fn.Return<ReadonlyArray<KeptSummary>> {
+            return [KeptSummary.make({ worktree: "/w/x", file: "/w/x/.turbo/runs/s.json", written: recordAt(2) })]
+          }),
+          local: Effect.fn("local")(function* (): Effect.fn.Return<O.Option<ReadonlyArray<TaskFacts>>> {
+            return O.some([
+              taskOf({ id: "@x/a#test", touched: ["packages/a/src/a.ts"], span: [0, 60_000] }),
+              taskOf({ id: "@x/b#test", span: [0, 60_000] })
+            ])
+          })
+        })
+        const mark = yield* consoleMark
+        yield* relevance({
+          since: O.some(recordAt(-60)),
+          until: O.some(recordAt(60)),
+          repo: O.none(),
+          budget: O.none(),
+          lookback: 7,
+          json: true,
+          local: true
+        }).pipe(
+          Effect.provideService(CiGitHub, github),
+          Effect.provideService(
+            CensusPullsGitHub,
+            CensusPullsGitHub.of({ pullRequestsSince: asked("pullRequestsSince") })
+          ),
+          Effect.provideService(CensusCache, CensusCache.of({ kept: asked("kept"), through: asked("through") })),
+          Effect.provideService(RelevanceTimes, times),
+          Effect.provideService(CheckRecorder, record)
+        )
+        const [printed] = yield* linesSince(mark)
+        expect(printed).toHaveLength(1)
+        const report = yield* S.decodeEffect(LocalReport.FromJson)(String(A.getUnsafe(printed, 0)))
+        expect(report.local.totals.judged).toStrictEqual({ runs: 1, taskMinutes: 1 })
+        expect(report.local.totals.irrelevantMinutes).toBe(0.5)
+        expect(A.map(report.local.runs, (run) => run.id)).toStrictEqual(["a-1"])
+      })
+    )
+  )
 })

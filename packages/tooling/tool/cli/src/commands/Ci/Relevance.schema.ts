@@ -612,7 +612,8 @@ export declare namespace DocumentsCost {
  * first of them and counted the rest, so a task reached only by a path not kept cannot be told; the run is counted
  * apart. `NotRecorded`: a run of a change (`check:changed`, a push or one of its steps) whose record holds no paths,
  * written before records kept them or ended before it read them; counted apart, never as reached or not. `WholeTree`: a
- * run over the whole tree (`bun run check`, `check laws` and the like), which has no change to judge; counted apart.
+ * run over the whole tree (`bun run check`, `check laws` and the like) recorded before such runs kept the branch's
+ * paths against main; counted apart. A whole-tree run recorded since keeps them and is `Kept` or `NotAllKept`.
  *
  * @category models
  */
@@ -671,7 +672,8 @@ export declare namespace KeptSummary {
  * Task time is the minutes the run's turbo tasks ran, the tasks running at one moment sharing it equally, read from the
  * summaries its worktree kept; time outside turbo's tasks is not in it. `wholeTree` and `causes` are judged only when
  * `paths` is `Kept`, and are 0 otherwise; `causes.jobNotReached` is always 0, a local run having no jobs.
- * `timesFound` below `turboRuns` means some summaries were not found, and the task time is a floor.
+ * `timesFound` below `turboRuns` means some summaries were not found, and the task time is a floor. `stopped` counts the
+ * turbo runs the run was stopped in; their time is counted from a summary where one was kept.
  *
  * @category models
  */
@@ -686,6 +688,7 @@ export class LocalRunRelevance extends S.Opaque<LocalRunRelevance, { readonly br
     pathCount: count("How many paths its change covered, kept or not; 0 when none were recorded"),
     turboRuns: count("The turbo runs its record notes"),
     timesFound: count("The summaries of them found in its worktree"),
+    stopped: count("Of its turbo runs, those the run was stopped in before they ended, their counts unknown"),
     taskMinutes: minutes("The minutes its turbo tasks ran, shared among the tasks running at once"),
     wholeTree: minutes("Of those, the minutes in tasks listed as reading the whole tree, counted as reached"),
     causes: Causes
@@ -712,6 +715,7 @@ export declare namespace LocalRunRelevance {
     readonly pathCount: number
     readonly turboRuns: number
     readonly timesFound: number
+    readonly stopped: number
     readonly taskMinutes: number
     readonly wholeTree: number
     readonly causes: Causes.Encoded
@@ -752,7 +756,8 @@ export declare namespace LocalApart {
  * all kept, not recorded, or that ran the whole tree are counted apart. A push's record notes the turbo runs of its
  * steps, so a push is counted in `pushes` and its work in its steps' rows. `timesNotFound` counts the runs with a turbo
  * run whose summary was not found (its worktree removed, its summaries cleared, or a push's step run in a clone since
- * removed); `notEnded` the runs in the window with no end line.
+ * removed); `stoppedUntimed` those of them stopped while a turbo run ran, whose record notes it with its counts unknown;
+ * `notEnded` the runs in the window with no end line.
  *
  * @category models
  */
@@ -768,9 +773,14 @@ export class LocalTotals extends S.Opaque<LocalTotals, { readonly brand: unique 
     causes: Causes,
     notAllKept: LocalApart.pipe(S.annotateKey({ description: "Runs whose record cut their paths" })),
     notRecorded: LocalApart.pipe(S.annotateKey({ description: "Runs of a change whose record holds no paths" })),
-    wholeTreeRuns: LocalApart.pipe(S.annotateKey({ description: "Runs over the whole tree, with no change to judge" })),
+    wholeTreeRuns: LocalApart.pipe(
+      S.annotateKey({ description: "Runs over the whole tree recorded before such runs kept the branch's paths" })
+    ),
     pushes: count("Pushes, whose record notes their steps' turbo runs: counted in their steps"),
     timesNotFound: count("Runs with a turbo run whose summary was not found"),
+    stoppedUntimed: count(
+      "Of those, runs stopped while turbo ran whose summary was not found: their task time is unknown"
+    ),
     notEnded: count("Runs that started in the window and wrote no end")
   }).pipe(
     $I.annotate("LocalTotals", {
@@ -798,6 +808,7 @@ export declare namespace LocalTotals {
     readonly wholeTreeRuns: LocalApart.Encoded
     readonly pushes: number
     readonly timesNotFound: number
+    readonly stoppedUntimed: number
     readonly notEnded: number
   }
 }
@@ -831,6 +842,38 @@ export declare namespace LocalRelevance {
     readonly file: string
     readonly runs: ReadonlyArray<LocalRunRelevance.Encoded>
     readonly totals: LocalTotals.Encoded
+  }
+}
+
+/**
+ * The local check runs of a window alone, as `ci relevance --local` prints them
+ *
+ * @category models
+ */
+export class LocalReport extends S.Opaque<LocalReport, { readonly brand: unique symbol }>()(
+  S.Struct({
+    span: CensusSpan,
+    local: LocalRelevance
+  }).pipe(
+    $I.annotate("LocalReport", {
+      description: "The local check runs of a window alone, as `ci relevance --local` prints them"
+    })
+  )
+) {
+  static readonly FromJson = S.fromJsonString(LocalReport).pipe(
+    withStatics((codec) => ({ encodeEffect: S.encodeEffect(codec) }))
+  )
+}
+
+export declare namespace LocalReport {
+  /**
+   * `LocalReport` on the wire, as `--local --json` prints it.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly span: CensusSpan.Encoded
+    readonly local: LocalRelevance.Encoded
   }
 }
 

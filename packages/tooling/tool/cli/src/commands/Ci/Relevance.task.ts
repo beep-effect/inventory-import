@@ -4,7 +4,8 @@
  * `--budget`), and the kept turbo times of each reached job through `RelevanceTimes`, each guarded the same way; then
  * judges every job by the plan's partition rules and every task by what turbo hashed, reads this host's local check
  * runs from its check record and the turbo summaries their worktrees kept (`RelevanceLocal.rules.ts`), and prints the
- * report (`Relevance.rules.ts`) as a table or as JSON, with the line on the calls it made.
+ * report (`Relevance.rules.ts`) as a table or as JSON, with the line on the calls it made. With `--local` it reads the
+ * local runs alone and asks GitHub nothing.
  *
  * @packageDocumentation
  */
@@ -28,7 +29,7 @@ import { CheckRecorder } from "../Check/CheckRecorder.service.ts"
 import { partitions } from "../Check/CiPartitions.data.ts"
 import type { RunRead, WorkflowJob, WorkflowRun } from "./Census.schema.ts"
 import { CensusSpan } from "./Census.schema.ts"
-import { censusWindow, ghAtOnce, runsWithJobs } from "./Census.task.ts"
+import { censusWindow, ghAtOnce, runsWithJobs, windowSpan } from "./Census.task.ts"
 import type { CensusCache } from "./CensusCache.service.ts"
 import { AttemptRef } from "./CensusCache.service.ts"
 import type { PullRequestRead } from "./CensusPulls.schema.ts"
@@ -49,7 +50,7 @@ import {
   timesPlanText
 } from "./Relevance.rules.ts"
 import type { KeptSummary, LocalRelevance, LocalRunRelevance, RunTimes } from "./Relevance.schema.ts"
-import { RelevanceReport } from "./Relevance.schema.ts"
+import { LocalReport, RelevanceReport } from "./Relevance.schema.ts"
 import {
   localLines,
   localPathsOf,
@@ -69,6 +70,7 @@ interface RelevanceOptions {
   readonly budget: O.Option<number>
   readonly lookback: number
   readonly json: boolean
+  readonly local: boolean
 }
 
 /** A run of a merged pull request whose kept times are wanted: the artifacts of its reached jobs that keep times. */
@@ -162,6 +164,16 @@ export const relevance = Effect.fn("Relevance.relevance")(function* (
   RepoError,
   CiGitHub | CensusCache | CensusPullsGitHub | RelevanceTimes | CheckRecorder | Repo
 > {
+  if (options.local) {
+    // The local half alone: the host's record and its worktrees' summaries, and no call to GitHub.
+    const span = yield* windowSpan({ command: "ci relevance", options })
+    const local = yield* localRelevance(span)
+    if (!options.json) return yield* Console.log(A.join(localLines({ span, local }), "\n"))
+    const text = yield* LocalReport.FromJson.encodeEffect(LocalReport.make({ span, local })).pipe(
+      Effect.mapError((cause) => RepoError.make({ path: "ci relevance", message: cause.message }))
+    )
+    return yield* Console.log(text)
+  }
   const github = yield* CiGitHub
   const pullsGitHub = yield* CensusPullsGitHub
   const timesService = yield* RelevanceTimes

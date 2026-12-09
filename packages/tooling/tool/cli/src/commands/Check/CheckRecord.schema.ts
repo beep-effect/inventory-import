@@ -671,7 +671,8 @@ export declare namespace TurboRunCounts {
  * **Details**
  *
  * One turbo run inside a recorded run: the tasks asked for, its widths and where each came from, the check runs the
- * host's budget counted when it started, and turbo's counts.
+ * host's budget counted when it started, and turbo's counts. A run stopped while turbo ran notes that turbo run too,
+ * `stopped`, with no counts.
  *
  * @category models
  */
@@ -710,6 +711,14 @@ export class TurboNote extends S.Opaque<TurboNote, { readonly brand: unique symb
       S.annotateKey({ description: "The memory floor it was held to, in GiB; none when no floor held it" }),
       S.OptionFromOptionalKey,
       S.withConstructorDefault(Effect.succeedNone)
+    ),
+    stopped: S.Boolean.pipe(
+      S.annotateKey({
+        description:
+          "Whether the run was stopped before this turbo run ended, its counts then unknown; false in a line written before stopped runs noted theirs"
+      }),
+      S.withDecodingDefault(Effect.succeed(false)),
+      S.withConstructorDefault(Effect.succeed(false))
     )
   }).pipe($I.annotate("TurboNote", { description: "One turbo run of a recorded run" }))
 ) {}
@@ -728,6 +737,7 @@ export declare namespace TurboNote {
     readonly counts?: TurboCounts.Encoded
     readonly waited?: number
     readonly floorGib?: number
+    readonly stopped?: boolean | undefined
   }
 }
 
@@ -1232,6 +1242,14 @@ export const coveredPathsOf = (changed: ReadonlyArray<string>): CoveredPaths => 
   const each = A.sort(A.dedupe(changed), Order.String)
   return CoveredPaths.make({ count: each.length, paths: A.take(each, coveredPathsKept) })
 }
+
+/**
+ * Whether a run is one of a change, which says the paths it covered itself: `check:changed`, a push, or a push's step
+ * (its push's paths). Any other run checks the whole tree, and its record keeps the branch's paths against main.
+ *
+ * @category predicates
+ */
+export const ofAChange = RunSubject.isAnyOf(["Changed", "Push", "PushStep"])
 
 /**
  * One line of a host's check records

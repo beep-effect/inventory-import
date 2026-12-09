@@ -267,6 +267,25 @@ describe("the paths a run covered", () => {
     expect(coveredPathsOf([])).toEqual(CoveredPaths.make({ count: 0, paths: [] }))
   })
 
+  it("reads a turbo note written before stopped runs noted theirs as one that ended, and keeps a stopped one", () => {
+    // A note as the runner wrote it before `stopped` came. This text is never regenerated.
+    const old = '{"words":["check"],"runs":1,"counts":{"attempted":4,"cached":1,"failed":0}}'
+    const decoded = S.decodeOption(S.fromJsonString(TurboNote))(old)
+    expect(O.map(decoded, (kept) => kept.stopped)).toEqual(O.some(false))
+    const stopped = TurboNote.make({
+      words: ["check"],
+      turbo: O.none(),
+      vitest: O.none(),
+      runs: O.none(),
+      counts: O.none(),
+      stopped: true
+    })
+    const written = Result.getOrThrow(S.encodeResult(TurboNote)(stopped))
+    expect(written).toMatchObject({ stopped: true })
+    expect(written).not.toHaveProperty("counts")
+    expect(S.decodeOption(TurboNote)(written)).toEqual(O.some(stopped))
+  })
+
   it("refuses a line that keeps more paths than the bound", () => {
     const over = { count: 101, paths: A.makeBy(coveredPathsKept + 1, (index) => `f${index}.ts`) }
     assertNone(S.decodeOption(CoveredPaths)(over))

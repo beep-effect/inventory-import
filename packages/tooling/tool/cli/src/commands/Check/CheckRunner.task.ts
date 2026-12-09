@@ -346,12 +346,14 @@ const noteTurbo = Effect.fnUntraced(function* ({
   command,
   args,
   placed: { host, gate, run, widths },
-  fresh
+  fresh,
+  stopped
 }: {
   readonly command: string
   readonly args: ReadonlyArray<string>
   readonly placed: Placed
   readonly fresh: O.Option<Entry>
+  readonly stopped: boolean
 }): Effect.fn.Return<void, never, Repo> {
   const recording = yield* CurrentRecording
   if (O.isNone(recording) || command !== "turbo") return
@@ -374,7 +376,8 @@ const noteTurbo = Effect.fnUntraced(function* ({
       runs: O.map(host, () => run.runs),
       counts,
       waited: O.map(host, () => gate.waited),
-      floorGib: O.flatMap(gate.start, (start) => MemoryFloor.floorGibOf(start.floor))
+      floorGib: O.flatMap(gate.start, (start) => MemoryFloor.floorGibOf(start.floor)),
+      stopped
     })
   )
 })
@@ -552,20 +555,23 @@ export const checkRunIn = Effect.fn("Check.run")(function* (
     onNone: () => spawner.spawn(child),
     onSome: (owner) => owner.spawn({ child, command: command.value, signal: "SIGINT", grace: turboGrace })
   })
-  const handle = yield* spawn.pipe(
-    Effect.mapError((cause) =>
-      RepoError.make({ path: "turbo", message: `turbo could not be run: ${Formatter.format(cause)}` })
+  // A run stopped while turbo runs notes that turbo run, its counts unknown, so its time is not lost from the record.
+  const code = yield* Effect.gen(function* () {
+    const handle = yield* spawn.pipe(
+      Effect.mapError((cause) =>
+        RepoError.make({ path: "turbo", message: `turbo could not be run: ${Formatter.format(cause)}` })
+      )
     )
-  )
-  // A child a signal stopped has no exit code: the platform fails, and the runner says so, naming the child.
-  const code = yield* handle.exitCode.pipe(
-    Effect.mapError((cause) =>
-      RepoError.make({
-        path: command.value,
-        message: `${command.value} ended without an exit code, stopped by a signal: ${cause.message}`
-      })
+    // A child a signal stopped has no exit code: the platform fails, and the runner says so, naming the child.
+    return yield* handle.exitCode.pipe(
+      Effect.mapError((cause) =>
+        RepoError.make({
+          path: command.value,
+          message: `${command.value} ended without an exit code, stopped by a signal: ${cause.message}`
+        })
+      )
     )
-  )
+  }).pipe(Effect.onInterrupt(() => noteTurbo({ command: command.value, args, placed, fresh: O.none(), stopped: true })))
   const after = yield* checkRuns().pipe(
     Effect.catchTag("RepoError", (error) =>
       Console.error(`Check summary unavailable: ${error.message}`).pipe(Effect.as([]))
@@ -576,7 +582,7 @@ export const checkRunIn = Effect.fn("Check.run")(function* (
   )
   const fresh = yield* freshRecord({ appeared, args })
   const overlapped = O.filter(appeared, (records) => records.length > 1 && O.isNone(fresh))
-  yield* noteTurbo({ command: command.value, args, placed, fresh })
+  yield* noteTurbo({ command: command.value, args, placed, fresh, stopped: false })
   yield* keepTaskOutput({ fresh, choice, structuredPath })
   if (code !== 0) yield* reportFailures({ overlapped, fresh, before, structuredPath })
   yield* dropOwnLog({ ownsLog, unsummarized: O.isSome(overlapped) && code !== 0, structuredPath })

@@ -81,3 +81,62 @@ turbo run, so the section printed "2 finished, 0 of them with a turbo run noted"
 - Not run: `bun run check:changed` and `bun run check`, the doc-ledgers law (it needs every package's documentation
   model). Run: the CLI package's type-check, the Relevance, check history and `ci` tests, `laws clones` and the other
   laws named in the hand-back, `docs check`, `docs commands --write`.
+
+## Second part: the record keeps more, and the local half reads alone
+
+Benjamin answered the hand-back's questions by dialog on 2026-12-09, each as recommended
+([14](../../../explorations/check-selection/decisions/2026-12-09-a-whole-tree-local-run-keeps-the-branchs-paths-and-is-judged.md),
+[15](../../../explorations/check-selection/decisions/2026-12-09-ci-relevance-reads-the-local-half-alone-with-local.md),
+[16](../../../explorations/check-selection/decisions/2026-12-09-a-stopped-run-notes-its-turbo-run-with-counts-unknown.md)).
+On the branch `check-relevance/step-1-local-runs-2`, built on the first:
+
+- A run of the whole tree outside CI keeps, at its start, the branch's changed paths against `origin/main` in its
+  record's `covered` (`branchPaths` in `CheckChange.task.ts`, read by `recordedRun`), and the report judges it. A run
+  recorded before stays apart as "runs of the whole tree recorded before they kept the branch's paths"; more than 100
+  paths stay "paths not all kept".
+- `ci relevance --local` reads the check record and the kept summaries for the window and asks GitHub nothing; with
+  `--json` it prints one document (`LocalReport`). The window is read by `windowSpan`, which `censusWindow` now uses.
+  The full report is unchanged.
+- A run stopped while turbo runs notes that turbo run with `stopped: true` and no counts. `TurboNote.stopped` decodes
+  as `false` from a line written before. The report counts a stopped run's time from a kept summary, notes "stopped
+  in n" on its row, and says how many stopped runs had none.
+
+Tests: a whole-tree run in a tree with `origin/main` keeps the branch's two paths; a stub turbo interrupted mid-run
+is noted stopped with no counts; an old turbo note decodes as not stopped; the local rules count a stopped run with
+and without a summary; `ci relevance --local --json` with every GitHub, census-cache and CI-times read set to die
+prints the judged run and reads nothing else.
+
+`bun run beep ci relevance --local` on this host, 2026-12-09, the last seven days (no GitHub call; 114 rows, cut):
+
+```text
+Local check runs on this host started from 2026-12-02T19:54:54Z to 2026-12-09T19:54:54Z: 220 finished, 114 of them with a turbo run noted (/home/worker/.cache/beep/check-records/tbk-worker.ndjson); a run stopped while turbo ran notes that turbo run with its counts unknown, and a line written before it did notes none
+Task time: the minutes a run's turbo tasks ran, the tasks running at one moment sharing it equally, from the summaries its worktree kept in .turbo/runs written while it ran; time outside turbo's tasks is not counted. A task is judged as in CI, only when the record kept every path of the change. No line is set for local runs yet.
+
+Run              Kind      Worktree                      Started               Paths         Wall min  Task min  Whole tree  Not reached  Share  Notes
+mx9n6cp0-oxkjzn  Changed   hold-check                    2026-12-04T23:55:50Z  not recorded  14.9      14.9      -           -            -
+mx9nkbl1-dcmx1z  Changed   website-lazy-app              2026-12-05T00:06:42Z  not recorded  7.5       0         -           -            -      0 of 1 turbo runs' times found
+mx9nqr8f-gf4z76  Changed   website-lazy-app              2026-12-05T00:11:42Z  not recorded  5.7       10.6      -           -            -
+(109 more rows)
+mxggowbj-dicmsf  Changed   check-selection-step-5        2026-12-09T18:28:41Z  23            75        74.9      8.7         19.4         25.9%
+
+Local task minutes not reached, by cause
+a forced run                       0
+task inputs wider than the change  0
+no cache result                    19.4
+
+Judged: 5 runs, 74.9 task min; not reached: 19.4 min, 25.9% (no line is set). Whole tree: 8.7 min.
+Apart, not judged: paths not all kept 0 runs, 0 task min; paths not recorded 122 runs, 315.6 task min (written before records kept paths, or ended before reading them); runs of the whole tree recorded before they kept the branch's paths 56 runs, 345.2 task min.
+Turbo times not found: 90 runs, their task time a floor (the worktree or its summaries removed, or a push's step run in a clone since removed); 0 of them stopped while turbo ran, with no summary kept. Pushes: 37, their turbo runs counted in their steps. Not ended: 15.
+```
+
+Of the 5 judged runs, one noted a turbo run: the other four kept their paths and noted none, so they are judged with
+no task time and the table, which lists only runs with a turbo run, does not show them. No run on this host was stopped while this code
+ran, so "0 of them stopped while turbo ran" is from the tests alone.
+
+## Not checked, second part
+
+- No real run was stopped under the new runner; the stopped note is checked by the test's stub turbo only.
+- Not run: `bun run check:changed`, `bun run check`, the Fallow discovery, the doc-ledgers law. Run: the CLI
+  package's type-check, the Relevance, census, check record, recorder, history and `ci` tests, `laws` clones,
+  imports, tags, misused-spread, opaque-structs, schema-types, fn-return, module-headers, native-arrays and cycles,
+  oxlint on the changed files, `docs commands --write` and `docs check`.

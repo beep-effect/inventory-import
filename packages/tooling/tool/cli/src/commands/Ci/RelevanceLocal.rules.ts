@@ -28,7 +28,7 @@ import * as Str from "effect/String"
 import { alignedRows, groupedCount } from "../../internal/reportFormatting.ts"
 import { wallOf } from "../Check/CheckHistory.schema.ts"
 import type { CheckRecordLine } from "../Check/CheckRecord.schema.ts"
-import { HistoryRun, RunKind, RunSubject } from "../Check/CheckRecord.schema.ts"
+import { HistoryRun, RunKind, RunSubject, ofAChange } from "../Check/CheckRecord.schema.ts"
 import type { CensusSpan } from "./Census.schema.ts"
 import {
   addCauses,
@@ -112,9 +112,6 @@ export const summariesByRun = (input: {
  */
 export const ownWork = (run: HistoryRun.Finished): boolean => !RunSubject.guards.Push(run.started.subject)
 
-/** The runs of a change: they keep the paths it covered. A push's step keeps none of its own and takes its push's. */
-const ofAChange = RunSubject.isAnyOf(["Changed", "Push", "PushStep"])
-
 /**
  * What a finished run's record makes of the paths its change covered, and the paths: its own, or for a push's step
  * its push's.
@@ -177,6 +174,7 @@ export const localRunOf = (input: {
     pathCount: input.pathCount,
     turboRuns: input.run.ended.turbo.length,
     timesFound: input.timesFound,
+    stopped: A.filter(input.run.ended.turbo, (note) => note.stopped).length,
     taskMinutes: Num.sumAll(shares),
     wholeTree: judged.wholeTree,
     causes: judged.causes
@@ -223,6 +221,7 @@ export const localRelevanceOf = (input: {
       wholeTreeRuns: apartOf(withPaths(LocalPaths.Enum.WholeTree)),
       pushes: input.pushes,
       timesNotFound: A.filter(input.runs, (run) => run.timesFound < run.turboRuns).length,
+      stoppedUntimed: A.filter(input.runs, (run) => run.stopped > 0 && run.timesFound < run.turboRuns).length,
       notEnded: input.notEnded
     })
   })
@@ -252,7 +251,13 @@ const localRow = (run: LocalRunRelevance): ReadonlyArray<string> => {
     judged ? minutesCell(run.wholeTree) : "-",
     judged ? minutesCell(irrelevant) : "-",
     judged ? percentCell(run.taskMinutes === 0 ? O.none() : O.some(irrelevant / run.taskMinutes)) : "-",
-    run.timesFound < run.turboRuns ? `${run.timesFound} of ${run.turboRuns} turbo runs' times found` : ""
+    A.join(
+      [
+        ...(run.timesFound < run.turboRuns ? [`${run.timesFound} of ${run.turboRuns} turbo runs' times found`] : []),
+        ...(run.stopped > 0 ? [`stopped in ${run.stopped}`] : [])
+      ],
+      "; "
+    )
   ]
 }
 
@@ -272,7 +277,7 @@ export const localLines = (input: {
 }): ReadonlyArray<string> => {
   const totals = input.local.totals
   return [
-    `Local check runs on this host started from ${secondText(input.span.since)} to ${secondText(input.span.until)}: ${groupedCount(totals.runs)} finished, ${groupedCount(input.local.runs.length)} of them with a turbo run noted (${input.local.file}); a run stopped before its turbo run ended notes none, and its task time cannot be told`,
+    `Local check runs on this host started from ${secondText(input.span.since)} to ${secondText(input.span.until)}: ${groupedCount(totals.runs)} finished, ${groupedCount(input.local.runs.length)} of them with a turbo run noted (${input.local.file}); a run stopped while turbo ran notes that turbo run with its counts unknown, and a line written before it did notes none`,
     "Task time: the minutes a run's turbo tasks ran, the tasks running at one moment sharing it equally, from the summaries its worktree kept in .turbo/runs written while it ran; time outside turbo's tasks is not counted. A task is judged as in CI, only when the record kept every path of the change. No line is set for local runs yet.",
     "",
     ...alignedRows([
@@ -300,7 +305,7 @@ export const localLines = (input: {
     ]),
     "",
     `Judged: ${apartText(totals.judged)}; not reached: ${minutesCell(totals.irrelevantMinutes)} min, ${percentCell(totals.share)} (no line is set). Whole tree: ${minutesCell(totals.wholeTree)} min.`,
-    `Apart, not judged: paths not all kept ${apartText(totals.notAllKept)}; paths not recorded ${apartText(totals.notRecorded)} (written before records kept paths, or ended before reading them); runs of the whole tree ${apartText(totals.wholeTreeRuns)}.`,
-    `Turbo times not found: ${groupedCount(totals.timesNotFound)} runs, their task time a floor (the worktree or its summaries removed, or a push's step run in a clone since removed). Pushes: ${groupedCount(totals.pushes)}, their turbo runs counted in their steps. Not ended: ${groupedCount(totals.notEnded)}.`
+    `Apart, not judged: paths not all kept ${apartText(totals.notAllKept)}; paths not recorded ${apartText(totals.notRecorded)} (written before records kept paths, or ended before reading them); runs of the whole tree recorded before they kept the branch's paths ${apartText(totals.wholeTreeRuns)}.`,
+    `Turbo times not found: ${groupedCount(totals.timesNotFound)} runs, their task time a floor (the worktree or its summaries removed, or a push's step run in a clone since removed); ${groupedCount(totals.stoppedUntimed)} of them stopped while turbo ran, with no summary kept. Pushes: ${groupedCount(totals.pushes)}, their turbo runs counted in their steps. Not ended: ${groupedCount(totals.notEnded)}.`
   ]
 }
