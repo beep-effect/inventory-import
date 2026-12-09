@@ -47,7 +47,7 @@ import * as HttpServerResponse from "effect/http/HttpServerResponse"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
-import type { BrowserContext, Page, Route } from "playwright-core"
+import type { Browser, BrowserContext, Page, Route } from "playwright-core"
 import { chromium, request } from "playwright-core"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
@@ -219,6 +219,22 @@ interface Rejection {
 /** A Promise Playwright hands back, failed with what it rejected with. */
 const awaited = <A>(work: () => PromiseLike<A>): Effect.Effect<A, Rejection> =>
   Effect.tryPromise({ try: work, catch: (rejected) => ({ rejected }) })
+
+/**
+ * Waits until the client knows the browser is gone, or five seconds. The guard answers once Chrome acknowledges its
+ * close; the client learns the browser went only when the connection drops, a moment later, so a test reads
+ * `isConnected()` after this, never after a fixed time.
+ */
+const disconnected = (browser: Browser | null): Effect.Effect<void> =>
+  Effect.callback<void>((resume) => {
+    const gone = () => resume(Effect.void)
+    if (browser === null || !browser.isConnected()) {
+      gone()
+      return Effect.void
+    }
+    browser.once("disconnected", gone)
+    return Effect.sync(() => browser.off("disconnected", gone))
+  }).pipe(Effect.timeoutOption("5 seconds"), Effect.asVoid)
 
 /**
  * A call of a method read by reflection, which may answer at once or with a Promise: its value or what it settled
@@ -800,7 +816,9 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
       yield* wallClock(300)
       const settled = writesIn(server.arrivals).length
       expect(settled).toBeGreaterThan(0)
-      expect(context.browser()?.isConnected()).toBe(false)
+      const closed = context.browser()
+      yield* disconnected(closed)
+      expect(closed?.isConnected()).toBe(false)
       yield* wallClock(1000)
       expect(writesIn(server.arrivals).length).toBe(settled)
     }, Effect.scoped),
@@ -880,6 +898,7 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
         Effect.mapError(() => "The guard guarded a browser launched before its client was locked")
       )
       expect(refused).toBe(unlockedBrowser)
+      yield* disconnected(browser)
       expect(browser.isConnected()).toBe(false)
       // The saved session can no longer make a page in the browser's own default context, so nothing posts.
       const made = yield* awaited(() => saved.send("Target.createTarget", { url: server.origin + "/records" })).pipe(
@@ -933,14 +952,7 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
       // Whichever page ran before the guard closed the browser; one made after the guard held it would be held.
       const installedSaid = Result.match(installed, { onFailure: (failure) => failure, onSuccess: () => "installed" })
       expect(installedSaid).toContain("the browser was closed")
-      // The guard answers once Chrome acknowledges its close; the client learns the browser went when the connection
-      // drops, so the test waits for that event, never for a fixed time.
-      yield* Effect.callback<void>((resume) => {
-        const gone = () => resume(Effect.void)
-        browser.once("disconnected", gone)
-        if (!browser.isConnected()) gone()
-        return Effect.sync(() => browser.off("disconnected", gone))
-      }).pipe(Effect.timeoutOption("5 seconds"))
+      yield* disconnected(browser)
       expect(browser.isConnected()).toBe(false)
       yield* wallClock(1500)
       expect(writesIn(server.arrivals)).toEqual([])
@@ -2857,6 +2869,7 @@ layer(NodeServices.layer)("trial 7: a browser the locked client launched", (it) 
       )
       yield* stopClient()
       expect(refused).toBe(noOfflineContext)
+      yield* disconnected(browser)
       expect(browser.isConnected()).toBe(false)
       expect(server.arrivals).toEqual([])
     }, Effect.scoped),
