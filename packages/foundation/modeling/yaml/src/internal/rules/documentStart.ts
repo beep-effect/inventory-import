@@ -63,10 +63,10 @@ const isBlankByTrimWhitespaceSet = (text: string): boolean => /^\s*$/u.test(text
 const MARKER_ALONE = /^\s*---\s*$/u
 
 const missingStartMarker: {
-  (ctx: LintContext, first: YamlToken | undefined): ReadonlyArray<YamlLintDiagnostic>
-  (first: YamlToken | undefined): (ctx: LintContext) => ReadonlyArray<YamlLintDiagnostic>
-} = dual(2, (ctx: LintContext, first: YamlToken | undefined): ReadonlyArray<YamlLintDiagnostic> => {
-  if (first?.kind === "document-start" || isBlankByTrimWhitespaceSet(ctx.text)) return []
+  (ctx: LintContext, first: O.Option<YamlToken>): ReadonlyArray<YamlLintDiagnostic>
+  (first: O.Option<YamlToken>): (ctx: LintContext) => ReadonlyArray<YamlLintDiagnostic>
+} = dual(2, (ctx: LintContext, first: O.Option<YamlToken>): ReadonlyArray<YamlLintDiagnostic> => {
+  if (O.exists(first, (token) => token.kind === "document-start") || isBlankByTrimWhitespaceSet(ctx.text)) return []
   return [
     YamlLintDiagnostic.make({
       rule: "document-start",
@@ -87,12 +87,10 @@ const isRemovableStartMarker: {
   (ctx: LintContext, first: YamlToken): boolean
   (first: YamlToken): (ctx: LintContext) => boolean
 } = dual(2, (ctx: LintContext, first: YamlToken): boolean => {
-  const lineText = ctx.lines[first.line]?.text ?? ""
+  const markerAloneOnLine = O.exists(A.get(ctx.lines, first.line), (line) => MARKER_ALONE.test(line.text))
   const contentOrEndMarkerKeepsFirstDocument =
     P.isNotNull(ctx.document.contents) || ctx.document.hasDocumentEnd === true
-  return (
-    !hasDirectivesThatRequireStartMarker(ctx) && contentOrEndMarkerKeepsFirstDocument && MARKER_ALONE.test(lineText)
-  )
+  return !hasDirectivesThatRequireStartMarker(ctx) && contentOrEndMarkerKeepsFirstDocument && markerAloneOnLine
 })
 
 const forbiddenStartMarker: {
@@ -151,9 +149,12 @@ export const documentStart = YamlRule.make({
   check: dual(2, (ctx: LintContext, options: unknown): Iterable<YamlLintDiagnostic> => {
     const opts = P.isObject(options) ? options : {}
     const present = S.is(S.Boolean)(opts.present) ? opts.present : true
-    const first = O.getOrUndefined(firstNonTriviaToken(ctx))
+    const first = firstNonTriviaToken(ctx)
     if (present) return missingStartMarker(ctx, first)
-    return first?.kind === "document-start" ? [forbiddenStartMarker(ctx, first)] : []
+    return first.pipe(
+      O.filter((token) => token.kind === "document-start"),
+      O.match({ onNone: () => [], onSome: (marker) => [forbiddenStartMarker(ctx, marker)] })
+    )
   }),
   infer: (ctx) => {
     if (isBlankByTrimWhitespaceSet(ctx.text)) return []

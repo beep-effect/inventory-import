@@ -22,6 +22,8 @@ import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 
+import { defect } from "@beep/utils/Defect"
+
 import type { YamlParseError } from "./Yaml.ts"
 import { $I } from "./internal/identity.ts"
 import { lexAll } from "./internal/lexer.ts"
@@ -212,6 +214,8 @@ export class YamlTokens {
    * @category streams
    */
   static stream(text: string): Stream.Stream<YamlToken> {
-    return Stream.suspend(() => YamlTokens.tokenize(text).pipe(Result.getOrThrow, Stream.fromIterable))
+    return Stream.suspend(() =>
+      Result.match(YamlTokens.tokenize(text), { onFailure: defect, onSuccess: Stream.fromIterable })
+    )
   }
 }

@@ -7,6 +7,7 @@
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as Num from "effect/Number"
+import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 
@@ -447,6 +448,14 @@ const readSequencesOption = (options: unknown): boolean | "consistent" =>
     ? options.indentSequences
     : "consistent"
 
+/** The indent unit: the configured spaces, else the first increase's width, else 0 when nothing is indented. */
+const indentUnit: {
+  (spaces: number | "consistent"): (increases: ReadonlyArray<IndentIncrease>) => number
+  (increases: ReadonlyArray<IndentIncrease>, spaces: number | "consistent"): number
+} = dual(2, (increases: ReadonlyArray<IndentIncrease>, spaces: number | "consistent"): number =>
+  P.isNumber(spaces) ? spaces : O.match(A.head(increases), { onNone: () => 0, onSome: (first) => first.delta })
+)
+
 const unitFindings: {
   (
     increases: ReadonlyArray<IndentIncrease>,
@@ -551,8 +560,12 @@ export const indentation = YamlRule.make({
   check: dual(2, (ctx: LintContext, options: unknown): Iterable<YamlLintDiagnostic> => {
     const content = contentLines(ctx)
     const spaces = readSpacesOption(options)
-    const units = unitFindings(indentIncreases(content), P.isNumber(spaces) ? spaces : undefined)
-    const sequences = sequenceFindings(keySeqPairs(ctx, content, units.unit ?? 0), readSequencesOption(options))
+    const increases = indentIncreases(content)
+    const units = unitFindings(increases, P.isNumber(spaces) ? spaces : undefined)
+    const sequences = sequenceFindings(
+      keySeqPairs(ctx, content, indentUnit(increases, spaces)),
+      readSequencesOption(options)
+    )
     return A.appendAll(units.out, sequences)
   }),
   infer: (ctx) => {
@@ -568,7 +581,7 @@ export const indentation = YamlRule.make({
         character: prefixWidth
       })
     )
-    const unit = increases[0]?.delta ?? 0
+    const unit = indentUnit(increases, "consistent")
     const sequenceVotes = A.map(keySeqPairs(ctx, content, unit), ({ curr, indented }) =>
       StyleVote.make({
         dimension: "indentSequences",

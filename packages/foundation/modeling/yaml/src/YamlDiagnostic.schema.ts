@@ -340,32 +340,32 @@ export class YamlDiagnostic extends S.Opaque<YamlDiagnostic, { readonly brand: u
    * import { YamlDiagnostic } from "@beep/yaml/YamlDiagnostic"
    * const diagnostics = YamlDiagnostic.fromRawBatch([
    *   { code: "DuplicateKey", message: "Repeated key", offset: 2, length: 1 }
-   * ], "a\nb")
+   * ], "a\nb", YamlDiagnostic.positionIndex("a\nb"))
    * console.log(diagnostics[0]?.line) // 1
    * ```
    *
    * @param records - Raw diagnostics in their emitted order.
    * @param text - Source the offsets refer to.
-   * @param index - An existing lookup shared by batches from one operation.
+   * @param index - The line lookup of `text`, shared by batches from one operation.
    * @returns Positioned diagnostics in the original order.
    * @category constructors
    */
   static readonly fromRawBatch: {
     (
       text: string,
-      index?: ReturnType<typeof YamlDiagnostic.positionIndex>
+      index: ReturnType<typeof YamlDiagnostic.positionIndex>
     ): (records: ReadonlyArray<RawDiagnostic>) => ReadonlyArray<YamlDiagnostic>
     (
       records: ReadonlyArray<RawDiagnostic>,
       text: string,
-      index?: ReturnType<typeof YamlDiagnostic.positionIndex>
+      index: ReturnType<typeof YamlDiagnostic.positionIndex>
     ): ReadonlyArray<YamlDiagnostic>
   } = dual(
-    (args) => A.isArray(args[0]),
+    3,
     (
       records: ReadonlyArray<RawDiagnostic>,
       text: string,
-      index: ReturnType<typeof YamlDiagnostic.positionIndex> = YamlDiagnostic.positionIndex(text)
+      index: ReturnType<typeof YamlDiagnostic.positionIndex>
     ): ReadonlyArray<YamlDiagnostic> => A.map(records, YamlDiagnostic.fromRaw(text, index))
   )
 }

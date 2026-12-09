@@ -100,7 +100,7 @@ describe("indexed diagnostic batches", () => {
       const records = A.map([11, 2, 0, 3, 5, 7, 9, 1, 99], (offset) =>
         RawDiagnostic.make({ code: "UnexpectedToken", message: "position", offset, length: 1 })
       )
-      const diagnostics = YamlDiagnostic.fromRawBatch(records, text)
+      const diagnostics = YamlDiagnostic.fromRawBatch(records, text, YamlDiagnostic.positionIndex(text))
       assert.deepStrictEqual(
         A.map(diagnostics, (d) => [d.offset, d.line, d.character]),
         [

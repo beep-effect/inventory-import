@@ -425,7 +425,7 @@ const toDiagnostics: {
   (text: string, records: ReadonlyArray<RawDiagnostic>): ReadonlyArray<YamlDiagnostic>
   (records: ReadonlyArray<RawDiagnostic>): (text: string) => ReadonlyArray<YamlDiagnostic>
 } = dual(2, (text: string, records: ReadonlyArray<RawDiagnostic>): ReadonlyArray<YamlDiagnostic> =>
-  YamlDiagnostic.fromRawBatch(records, text)
+  YamlDiagnostic.fromRawBatch(records, text, YamlDiagnostic.positionIndex(text))
 )
 
 const EXPANSION_HAS_NO_SOURCE_SPAN = { offset: 0, length: 0, line: 0, character: 0 } as const

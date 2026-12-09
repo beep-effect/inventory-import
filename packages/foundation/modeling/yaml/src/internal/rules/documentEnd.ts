@@ -55,27 +55,32 @@ export class documentEndOptions extends S.Opaque<documentEndOptions, { readonly 
 
 const TRIVIA = HashSet.fromIterable(["newline", "whitespace", "comment", "byte-order-mark"])
 
-const lastNonTriviaToken = (ctx: LintContext): YamlToken | undefined =>
-  O.getOrUndefined(A.findLast(ctx.tokens, (t) => !HashSet.has(TRIVIA, t.kind)))
+const lastNonTriviaToken = (ctx: LintContext): O.Option<YamlToken> =>
+  A.findLast(ctx.tokens, (t) => !HashSet.has(TRIVIA, t.kind))
+
+const endsDocument = (tail: O.Option<YamlToken>): boolean => O.exists(tail, (token) => token.kind === "document-end")
 
 const endOfStreamPosition = (
   ctx: LintContext
 ): { readonly offset: number; readonly length: number; readonly line: number; readonly character: number } => {
-  const lastLine = O.getOrUndefined(A.last(ctx.lines))
   const offsetSitsOnLineAfterLastKeptLine = Str.endsWith("\n")(ctx.text) || Str.endsWith("\r")(ctx.text)
+  const lastLine = O.match(A.last(ctx.lines), {
+    onNone: () => ({ number: 0, width: 0 }),
+    onSome: (line) => ({ number: line.number, width: line.text.length })
+  })
   return {
     offset: ctx.text.length,
     length: 0,
-    line: (lastLine?.number ?? 0) + (offsetSitsOnLineAfterLastKeptLine ? 1 : 0),
-    character: offsetSitsOnLineAfterLastKeptLine ? 0 : (lastLine?.text.length ?? 0)
+    line: lastLine.number + (offsetSitsOnLineAfterLastKeptLine ? 1 : 0),
+    character: offsetSitsOnLineAfterLastKeptLine ? 0 : lastLine.width
   }
 }
 
 const missingEndMarker: {
-  (ctx: LintContext, tail: YamlToken | undefined): ReadonlyArray<YamlLintDiagnostic>
-  (tail: YamlToken | undefined): (ctx: LintContext) => ReadonlyArray<YamlLintDiagnostic>
-} = dual(2, (ctx: LintContext, tail: YamlToken | undefined): ReadonlyArray<YamlLintDiagnostic> => {
-  if (tail?.kind === "document-end" || isBlank(ctx.text)) return []
+  (ctx: LintContext, tail: O.Option<YamlToken>): ReadonlyArray<YamlLintDiagnostic>
+  (tail: O.Option<YamlToken>): (ctx: LintContext) => ReadonlyArray<YamlLintDiagnostic>
+} = dual(2, (ctx: LintContext, tail: O.Option<YamlToken>): ReadonlyArray<YamlLintDiagnostic> => {
+  if (endsDocument(tail) || isBlank(ctx.text)) return []
   const markerLineAfterTheNewlineEofNewlineOwns = Str.endsWith("\n")(ctx.text) ? "...\n" : "\n...\n"
   return [
     YamlLintDiagnostic.make({
@@ -97,26 +102,30 @@ const isDocumentMarker = (token: YamlToken): boolean => token.kind === "document
 const finalDocumentStart: {
   (ctx: LintContext, tail: YamlToken): number
   (tail: YamlToken): (ctx: LintContext) => number
-} = dual(2, (ctx: LintContext, tail: YamlToken): number => {
-  const boundary = O.getOrUndefined(
-    A.findLast(ctx.tokens, (token) => token.offset < tail.offset && isDocumentMarker(token))
+} = dual(2, (ctx: LintContext, tail: YamlToken): number =>
+  O.match(
+    A.findLast(ctx.tokens, (token) => token.offset < tail.offset && isDocumentMarker(token)),
+    {
+      onNone: () => 0,
+      onSome: (boundary) => {
+        const endMarkerClosesPriorDocument = boundary.kind === "document-end"
+        return boundary.offset + (endMarkerClosesPriorDocument ? boundary.length : 0)
+      }
+    }
   )
-  if (P.isUndefined(boundary)) return 0
-  const endMarkerClosesPriorDocument = boundary.kind === "document-end"
-  return boundary.offset + (endMarkerClosesPriorDocument ? boundary.length : 0)
-})
+)
 
 const isRemovableEndMarker: {
   (ctx: LintContext, tail: YamlToken): boolean
   (tail: YamlToken): (ctx: LintContext) => boolean
 } = dual(2, (ctx: LintContext, tail: YamlToken): boolean => {
-  const lineText = ctx.lines[tail.line]?.text ?? ""
+  const markerAloneOnLine = O.exists(A.get(ctx.lines, tail.line), (line) => trimmed(line.text) === "...")
   const finalDocument = composeFirstDocument(
     Str.slice(finalDocumentStart(ctx, tail))(ctx.text),
     ParseOptionsInput.make({ uniqueKeys: false })
   )
   const preservesDocument = P.isNotNull(finalDocument.contents) || finalDocument.hasDocumentStart === true
-  return preservesDocument && trimmed(lineText) === "..."
+  return preservesDocument && markerAloneOnLine
 })
 
 const forbiddenEndMarker: {
@@ -168,25 +177,28 @@ export const documentEnd = YamlRule.make({
     const present = S.is(S.Boolean)(opts.present) ? opts.present : true
     const tail = lastNonTriviaToken(ctx)
     if (present) return missingEndMarker(ctx, tail)
-    return tail?.kind === "document-end" ? [forbiddenEndMarker(ctx, tail)] : []
+    return tail.pipe(
+      O.filter((token) => token.kind === "document-end"),
+      O.match({ onNone: () => [], onSome: (marker) => [forbiddenEndMarker(ctx, marker)] })
+    )
   }),
   infer: (ctx) => {
     if (isBlank(ctx.text)) return []
-    const tail = lastNonTriviaToken(ctx)
-    if (P.isUndefined(tail)) return []
-    const ended = tail.kind === "document-end"
-    if (ended) {
-      return [
-        StyleVote.make({
-          dimension: "present",
-          value: true,
-          offset: tail.offset,
-          length: tail.length,
-          line: tail.line,
-          character: tail.character
-        })
-      ]
-    }
-    return [StyleVote.make({ dimension: "present", value: false, ...endOfStreamPosition(ctx) })]
+    return O.match(lastNonTriviaToken(ctx), {
+      onNone: () => [],
+      onSome: (tail) =>
+        tail.kind === "document-end"
+          ? [
+              StyleVote.make({
+                dimension: "present",
+                value: true,
+                offset: tail.offset,
+                length: tail.length,
+                line: tail.line,
+                character: tail.character
+              })
+            ]
+          : [StyleVote.make({ dimension: "present", value: false, ...endOfStreamPosition(ctx) })]
+    })
   }
 })

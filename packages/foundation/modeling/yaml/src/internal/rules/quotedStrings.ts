@@ -67,12 +67,11 @@ export class quotedStringsOptions extends S.Opaque<quotedStringsOptions, { reado
 
 // decision: shared-requote-modes
 const safeQuoteFix: {
-  (ctx: LintContext, scalar: YamlScalar, quote: '"' | "'"): YamlEdit | undefined
-  (scalar: YamlScalar, quote: '"' | "'"): (ctx: LintContext) => YamlEdit | undefined
-} = dual(3, (ctx: LintContext, scalar: YamlScalar, quote: '"' | "'"): YamlEdit | undefined =>
+  (ctx: LintContext, scalar: YamlScalar, quote: '"' | "'"): O.Option<YamlEdit>
+  (scalar: YamlScalar, quote: '"' | "'"): (ctx: LintContext) => O.Option<YamlEdit>
+} = dual(3, (ctx: LintContext, scalar: YamlScalar, quote: '"' | "'"): O.Option<YamlEdit> =>
   requoteScalarText(ctx.text, scalar, quote, "conservative").pipe(
-    O.map((content) => YamlEdit.make({ offset: scalar.offset, length: scalar.length, content })),
-    O.getOrUndefined
+    O.map((content) => YamlEdit.make({ offset: scalar.offset, length: scalar.length, content }))
   )
 )
 
@@ -131,7 +130,7 @@ export const quotedStrings = YamlRule.make({
               length: scalar.length,
               line: pos.line,
               character: pos.character,
-              ...O.getSomesStruct({ fix: O.fromUndefinedOr(fix) })
+              ...O.getSomesStruct({ fix })
             })
           )
           return
@@ -148,7 +147,7 @@ export const quotedStrings = YamlRule.make({
               length: scalar.length,
               line: pos.line,
               character: pos.character,
-              ...O.getSomesStruct({ fix: O.fromUndefinedOr(fix) })
+              ...O.getSomesStruct({ fix })
             })
           )
         }
