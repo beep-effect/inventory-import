@@ -26,6 +26,23 @@ const readJson = (body: string): unknown => {
   return O.isSome(decoded) ? decoded.value : undefined
 }
 
+// The media type of a form-encoded body, which an HTTP rule reads into the same arguments as a JSON object.
+const formType = "application/x-www-form-urlencoded"
+
+// Each key once, every value a string; a key sent twice gives no arguments, so the request is refused.
+const readPairs = (params: URLSearchParams): Readonly<Record<string, string>> | undefined => {
+  const pairs = A.fromIterable(params)
+  const keys = A.map(pairs, ([key]) => key)
+  return A.dedupe(keys).length === keys.length ? R.fromEntries(pairs) : undefined
+}
+
+// A body as the arguments a rule judges: none is an empty object, JSON and a form are read, anything else is invalid.
+const readBody = ({ type, body }: { readonly type: string; readonly body: string | undefined }): unknown => {
+  if (body === undefined) return {}
+  if (type === formType) return readPairs(new URLSearchParams(body))
+  return readJson(body)
+}
+
 const envelopeFromUrl = (url: URL): unknown => {
   const args: Record<string, unknown> = {}
   for (const [key, value] of url.searchParams) {
@@ -242,19 +259,23 @@ const judgeBody = ({
   readonly ctx: RequestContext
   readonly match: Match
   readonly body: unknown
-}) =>
-  P.isObject(body) && !A.isArray(body)
+}): Decision => {
+  // Each key of the query is a `query.<key>` argument, passed only where the rule lists it.
+  const query = readPairs(ctx.url.searchParams)
+  if (query === undefined) return refuse("Invalid HTTP query")
+  return P.isObject(body) && !A.isArray(body)
     ? judgeRule({
         target: ctx.target,
         records: ctx.records,
         rule: match.rule,
-        args: { body, route: match.route },
+        args: { body, route: match.route, query },
         schemaIds: [],
         allowRecordWrite: ctx.allowRecordWrite,
         writesHeld: ctx.req.writesHeld,
         signingIn: ctx.req.signingIn
       })
     : refuse("Invalid HTTP body")
+}
 
 type Match = NonNullable<ReturnType<typeof matchHttpRule>>
 
@@ -273,15 +294,14 @@ const httpWrite = ({ ctx, type }: { readonly ctx: RequestContext; readonly type:
   const match = matchHttpRule({ target, method: req.method, host: url.host, pathname: url.pathname })
   if (match === undefined) return refuse("Unlisted HTTP request")
   if (type === ndjsonType) return ndjsonWrite({ ctx, match })
-  return judgeBody({ ctx, match, body: req.body === undefined ? {} : readJson(req.body) })
+  return judgeBody({ ctx, match, body: readBody({ type, body: req.body }) })
 }
 
-// Writes reach the API host, or another host only where a rule names it.
+// Writes reach the API host, or another host only where a rule names it, as JSON, a form or a stream of JSON lines.
 const supportedWrite = ({ ctx, type }: { readonly ctx: RequestContext; readonly type: string }) =>
   (ctx.url.host === ctx.target.apiHost ||
     A.some(ctx.target.rules, ({ address }) => Target.address.guards.Http(address) && address.host === ctx.url.host)) &&
-  Str.isEmpty(ctx.url.search) &&
-  (ctx.req.body === undefined || type === "application/json" || type === ndjsonType)
+  (ctx.req.body === undefined || A.contains(["application/json", formType, ndjsonType], type))
 
 const judgeHttp = ({ ctx, type }: { readonly ctx: RequestContext; readonly type: string }): Decision => {
   const { req } = ctx
@@ -351,7 +371,7 @@ const judgeSignInHost = (ctx: RequestContext): Decision =>
     if (type === undefined) return refuse("Request override")
     const match = signInCallOf({ ctx, type })
     if (match === undefined) return refuse(signInHostHeld)
-    return judgeBody({ ctx, match, body: ctx.req.body === undefined ? {} : readJson(ctx.req.body) })
+    return judgeBody({ ctx, match, body: readBody({ type, body: ctx.req.body }) })
   })
 
 // What a sign-in host's request is before its type is read: refused off the target or as a socket, passed as a read
@@ -363,14 +383,15 @@ const signInHostAtOnce = (ctx: RequestContext): O.Option<Decision> => {
   return A.contains(["GET", "HEAD", "OPTIONS"], req.method) && req.body === undefined ? O.some(pass) : O.none()
 }
 
-// The target's sign-in rule a request matches, sent as JSON with no query; none for any other request.
+// The target's sign-in rule a request matches, sent as JSON or a form; none for any other request. Its query and body
+// are judged by the rule's fields.
 const signInCallOf = (input: {
   readonly ctx: RequestContext
   readonly type: string
 }): ReturnType<typeof matchHttpRule> => {
   const { req, target, url } = input.ctx
   const match = matchHttpRule({ target, method: req.method, host: url.host, pathname: url.pathname })
-  const sentAsCall = Str.isEmpty(url.search) && input.type === "application/json"
+  const sentAsCall = req.body === undefined || A.contains(["application/json", formType], input.type)
   return match !== undefined && sentAsCall && signInCall(match.rule) ? match : undefined
 }
 

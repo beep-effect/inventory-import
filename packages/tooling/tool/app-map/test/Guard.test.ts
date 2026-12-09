@@ -135,7 +135,7 @@ const signIn = Target.make(
       {
         address: Target.address.cases.Http.make({ method: "POST", route: "/session", host: "login.fixture.test" }),
         action: Target.action.cases.Call.make({ effect: "SignIn" }),
-        fields: ["body.user"],
+        fields: ["body.user", "query.v"],
         idFields: []
       }
     ]
@@ -150,7 +150,7 @@ const calls = Target.make(
       {
         address: Target.address.cases.Http.make({ method: "POST", route: "/notes" }),
         action: Target.action.cases.Call.make({ effect: "Write" }),
-        fields: ["body.notes", "body.madeOn", "body.where"],
+        fields: ["body.notes", "body.madeOn", "body.where", "query.v"],
         idFields: []
       },
       {
@@ -412,14 +412,13 @@ describe("request policy", () => {
     expect(Decision.guards.Refuse(run({ changes: { ...login, signingIn: true } }))).toBe(true)
   })
   // The "Reads and SignIn rules only" choice: every other method to a sign-in host is held, listed or not.
-  it("holds an unlisted post, a listed write call and a form post to a sign-in host while the person signs in", () => {
+  it("holds an unlisted post, a listed write call and another method to a sign-in host while the person signs in", () => {
     const signingIn = (changes: Partial<GuardRequest>) =>
       reasonOf(run({ changes: { ...changes, signingIn: true, writesHeld: true }, policy: signIn }))
     expect(signingIn({ url: "https://auth.fixture.test/oauth/revoke", body: "{}" })).toBe(signInHostHeld)
     expect(signingIn({ url: "https://login.fixture.test/elsewhere", body: "{}" })).toBe(signInHostHeld)
     // The token call is listed, as a write: held until recording, not sent while the person signs in.
     expect(signingIn({ url: "https://auth.fixture.test/oauth/token", body: "{}" })).toBe(signInHostHeld)
-    expect(signingIn({ url: "https://login.fixture.test/session", headers: form, body: "user=a" })).toBe(signInHostHeld)
     expect(signingIn({ url: "https://login.fixture.test/session", method: "PUT", body: json({ user: "a" }) })).toBe(
       signInHostHeld
     )
@@ -427,6 +426,24 @@ describe("request policy", () => {
       "Unlisted argument or selector"
     )
     expect(signingIn({ url: "https://login.fixture.test/session", body: json({ user: "a" }) })).toBe("Pass")
+  })
+  // A sign-in client that posts a form, with its version in the query: read like JSON, each key judged by the fields.
+  it("passes a sign-in call sent as a form with listed query keys, and refuses any key the rule does not list", () => {
+    const signingIn = (changes: Partial<GuardRequest>) =>
+      reasonOf(run({ changes: { headers: form, ...changes, signingIn: true, writesHeld: true }, policy: signIn }))
+    expect(signingIn({ url: "https://login.fixture.test/session?v=2", body: "user=a" })).toBe("Pass")
+    expect(signingIn({ url: "https://login.fixture.test/session", body: "user=a&other=b" })).toBe(
+      "Unlisted argument or selector"
+    )
+    expect(signingIn({ url: "https://login.fixture.test/session?w=2", body: "user=a" })).toBe(
+      "Unlisted argument or selector"
+    )
+    expect(signingIn({ url: "https://login.fixture.test/session", body: "user=a&user=b" })).toBe("Invalid HTTP body")
+    expect(signingIn({ url: "https://login.fixture.test/session?v=1&v=2", body: "user=a" })).toBe("Invalid HTTP query")
+    expect(signingIn({ url: "https://login.fixture.test/session?_method=DELETE", body: "user=a" })).toBe(
+      "Request override"
+    )
+    expect(signingIn({ url: "https://login.fixture.test/elsewhere", body: "user=a" })).toBe(signInHostHeld)
   })
   it("keeps a sign-in host that is also a target host to its reads and call rules after sign-in", () => {
     const auth = (route: string) => ({ url: "https://auth.fixture.test" + route, body: "{}" })
@@ -488,6 +505,25 @@ describe("request policy", () => {
     expect(reasonOf(run(post({ route: "/notes", body: '{"where":[]}' })))).toBe("Unlisted argument or selector")
     // A listed empty object holds no unlisted member.
     expect(reasonOf(run(post({ route: "/notes", body: '{"madeOn":{"x":1}}' })))).toBe("Unlisted argument or selector")
+  })
+  it("reads a form body like a JSON one and judges each query key by the rule's fields", () => {
+    expect(reasonOf(run(post({ route: "/notes", body: "notes=a", type: form["content-type"] })))).toBe("Pass")
+    expect(reasonOf(run(post({ route: "/notes?v=2", body: '{"notes":"a"}' })))).toBe("Pass")
+    expect(reasonOf(run(post({ route: "/notes", body: "notes=a&other=b", type: form["content-type"] })))).toBe(
+      "Unlisted argument or selector"
+    )
+    expect(reasonOf(run(post({ route: "/notes", body: "where=all", type: form["content-type"] })))).toBe(
+      "Unlisted argument or selector"
+    )
+    expect(reasonOf(run(post({ route: "/notes?w=2", body: '{"notes":"a"}' })))).toBe("Unlisted argument or selector")
+    expect(reasonOf(run(post({ route: "/notes?v=1&v=2", body: '{"notes":"a"}' })))).toBe("Invalid HTTP query")
+    expect(reasonOf(run(post({ route: "/notes", body: "notes=a&notes=b", type: form["content-type"] })))).toBe(
+      "Invalid HTTP body"
+    )
+    expect(reasonOf(run(post({ route: "/notes?_method=PUT", body: '{"notes":"a"}' })))).toBe("Request override")
+    expect(reasonOf(run(post({ route: "/notes", body: "notes=a", type: "text/plain" })))).toBe("Unsupported HTTP write")
+    // A create still needs its prefix, sent as a form or not.
+    expect(reasonOf(run(post({ route: "/items", body: "name=other", type: form["content-type"] })))).not.toBe("Pass")
   })
   it("passes a stream of JSON lines only under a call rule naming its route, each line judged", () => {
     const ndjson = "application/x-ndjson"
