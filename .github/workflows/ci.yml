@@ -22,7 +22,15 @@ on:
   # GitHub turns a schedule off, without a word, after 60 days in which a public repository had no commit.
   schedule:
     - cron: "17 3 * * *"
+  # `rehearse_red` makes the night red on purpose, to see the gate refuse and the issue open: the job `rehearsal`
+  # below fails and nothing else changes. It is cleared as any red night is, by a green night
+  # (`gh workflow run ci.yml --ref main`).
   workflow_dispatch:
+    inputs:
+      rehearse_red:
+        description: Fail one job on purpose, to rehearse a red night. It stops merges until a green night.
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -558,6 +566,17 @@ jobs:
           echo "Left out by the plan: ${SKIPPED:-not known, the plan did not finish}."
           for result in "$PLAN" "$MODEL"; do case "$result" in success | "skipped by the plan") ;; *) exit 1 ;; esac; done
 
+  # The night made red on purpose (`gh workflow run ci.yml --ref main -f rehearse_red=true`): this job fails, so the
+  # run is a red night with every other job as it is, the gate refuses and the job `night` writes the issue.
+  rehearsal:
+    name: A night made red on purpose
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.rehearse_red }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Fail, as asked
+        run: exit 1
+
   # A red night of everything on main, every task forced (the `schedule` and the `workflow_dispatch` above): the issue
   # labelled `main-nightly` gets the red jobs and the pull requests merged since the last green night
   # (`bun run beep ci night-red`), opened when none is open. The merge gate reads the night itself, so the
@@ -565,7 +584,7 @@ jobs:
   night:
     name: A red night opens its issue
     if: ${{ always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' && contains(needs.*.result, 'failure') }}
-    needs: [plan, laws, parts, check, model, proofs, reason]
+    needs: [plan, laws, parts, check, model, proofs, reason, rehearsal]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
