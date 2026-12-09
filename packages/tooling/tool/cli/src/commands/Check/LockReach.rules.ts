@@ -6,7 +6,7 @@
  */
 
 import * as A from "effect/Array"
-import * as Equal from "effect/Equal"
+import * as Eq from "effect/Equal"
 import { identity } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
@@ -16,14 +16,19 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { jsoncOf } from "../../Text.schema.ts"
 import { LockReach } from "./CheckProfile.schema.ts"
 
 /** A map as the lock writes it, each value as written: the lock's sections, a section, an entry's metadata. */
-const Keyed = S.Record(S.String, S.Unknown)
+const Keyed = S.Record(S.String, S.Unknown).pipe(
+  withStatics((codec) => ({
+    decodeUnknownOption: S.decodeUnknownOption(codec)
+  }))
+)
 type Keyed = typeof Keyed.Type
 
-const decodeKeyed = S.decodeUnknownOption(Keyed)
 const decodeLock = S.decodeOption(jsoncOf(Keyed))
 
 /** The sections a workspace's entry or a package's metadata lists dependency names in. */
@@ -33,7 +38,7 @@ const dependencySections = ["dependencies", "devDependencies", "optionalDependen
 const keyedField =
   (field: string) =>
   (value: unknown): O.Option<Keyed> =>
-    O.flatMap(decodeKeyed(value), (keyed) => O.flatMap(R.get(keyed, field), decodeKeyed))
+    O.flatMap(Keyed.decodeUnknownOption(value), (keyed) => O.flatMap(R.get(keyed, field), Keyed.decodeUnknownOption))
 
 /** The names a value lists in its dependency sections, when it is a map; none otherwise. */
 const namesIn = (value: unknown): ReadonlyArray<string> =>
@@ -47,10 +52,7 @@ interface Side {
 
 /** The keys whose value differs between two maps, a key on one side only among them. */
 const changedKeys = ({ before, after }: { readonly before: Keyed; readonly after: Keyed }): ReadonlyArray<string> =>
-  A.filter(
-    A.dedupe([...R.keys(before), ...R.keys(after)]),
-    (key) => !Equal.equals(R.get(before, key), R.get(after, key))
-  )
+  A.filter(A.dedupe([...R.keys(before), ...R.keys(after)]), (key) => !Eq.equals(R.get(before, key), R.get(after, key)))
 
 /** A package entry that is a workspace's own (`name@workspace:folder`): the workspace graph carries that edge. */
 const isWorkspaceEntry = (entry: unknown): boolean =>
@@ -77,7 +79,7 @@ interface Asked {
 
 /** The package name a value of the lock gives, when it is a map that names one. */
 const nameIn = (value: unknown): O.Option<string> =>
-  O.flatMap(decodeKeyed(value), (keyed) =>
+  O.flatMap(Keyed.decodeUnknownOption(value), (keyed) =>
     R.get(keyed, "name").pipe(
       O.filter(P.isString),
       O.filter((name) => Str.isNonEmpty(name))
@@ -131,8 +133,8 @@ const sideOf = (text: string): O.Option<{ readonly sections: Keyed; readonly sid
   O.flatMap(decodeLock(text), (sections) =>
     O.map(
       O.all([
-        decodeKeyed(R.get(sections, "workspaces").pipe(O.getOrElse(() => ({})))),
-        decodeKeyed(R.get(sections, "packages").pipe(O.getOrElse(() => ({}))))
+        Keyed.decodeUnknownOption(R.get(sections, "workspaces").pipe(O.getOrElse(() => ({})))),
+        Keyed.decodeUnknownOption(R.get(sections, "packages").pipe(O.getOrElse(() => ({}))))
       ]),
       ([workspaces, packages]) => ({ sections, side: { workspaces, packages } })
     )

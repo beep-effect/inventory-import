@@ -35,7 +35,8 @@ const decidesNothing: ReadonlyArray<readonly [string, string]> = A.map(
     ["Specifier.schema.ts", "the model-inputs law's reading of a test's imports, not the glob match"],
     ["commands/Mutants/Mutants.schema.ts", "the model-inputs law's reading of mutants.json, not the glob match"],
     ["commands/Laws/Encoded.check.ts", "the model-inputs law's list of encoded tests, not the glob match"],
-    ["commands/Laws/internal/importsCode.ts", "the model-inputs law's reading of imports, not the glob match"]
+    ["commands/Laws/internal/importsCode.ts", "the model-inputs law's reading of imports, not the glob match"],
+    ["internal/reportFormatting.ts", "the words the model-inputs law prints its counts in, not the glob match"]
   ] as const,
   ([path, why]) => [`${cli}${path}`, why] as const
 )

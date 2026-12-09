@@ -10,7 +10,6 @@ import * as Effect from "effect/Effect"
 import * as Filter from "effect/Filter"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { RepoError } from "../../Cli.errors.ts"
@@ -76,7 +75,11 @@ const walkedDir = (path: string): O.Option<string> => {
   return A.last(segments).pipe(
     O.filter((name) => name === "package.json"),
     O.filter(
-      () => (top === "apps" || top === "packages") && below.length >= 1 && below.length <= 5 && !A.some(below, unwalked)
+      () =>
+        (top === "apps" || top === "packages") &&
+        A.isReadonlyArrayNonEmpty(below) &&
+        below.length <= 5 &&
+        !A.some(below, unwalked)
     ),
     O.map(() => A.join(folders, "/"))
   )
@@ -99,8 +102,6 @@ const treeEntryOf = (entry: string): O.Option<{ readonly blob: string; readonly 
   const [, kind = "", blob = ""] = Str.split(" ")(meta)
   return kind === "blob" && Str.isNonEmpty(blob) && Str.isNonEmpty(path) ? O.some({ blob, path }) : O.none()
 }
-
-const decodeManifest = S.decodeEffect(S.fromJsonString(Manifest))
 
 /**
  * The text of a blob of the repository, by its object name.
@@ -141,7 +142,7 @@ export const packagesAt = Effect.fn("Check.packagesAt")(function* (options: {
     manifests,
     Effect.fnUntraced(function* ({ blob, path }): Effect.fn.Return<O.Option<ProfilePackage>, RepoError> {
       const text = yield* options.blobText(blob)
-      const manifest = yield* decodeManifest(text).pipe(
+      const manifest = yield* Manifest.FromJson.decodeEffect(text).pipe(
         Effect.mapError((cause) => RepoError.make({ path: `${options.rev}:${path}`, message: cause.message }))
       )
       return O.map(manifest.name, (name) =>

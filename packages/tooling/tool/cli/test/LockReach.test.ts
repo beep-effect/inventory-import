@@ -9,7 +9,8 @@
 import { describe, expect, it } from "@effect/vitest"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
+
+import { UnknownValue } from "@beep/schema/Wire"
 
 import type { ChangeProfile, ProfileJob } from "../src/commands/Check/CheckProfile.schema.ts"
 import {
@@ -23,7 +24,7 @@ import {
 import { lockReach } from "../src/commands/Check/LockReach.rules.ts"
 
 /** A value written as JSON. */
-const json = (value: unknown): string => O.getOrElse(S.encodeOption(S.fromJsonString(S.Unknown))(value), () => "")
+const json = (value: unknown): string => O.getOrElse(UnknownValue.FromJson.encodeOption(value), () => "")
 
 /** A lock as bun writes it, trailing commas and all, from its workspaces, packages and catalog. */
 const lock = (options: {

@@ -1047,7 +1047,35 @@ const ownersOf =
  * @category combinators
  */
 export const unionPackages: {
+  /**
+   * Data-last: the base's workspaces first, for a pipe from the change's.
+   *
+   * **Example** (Keeping a workspace the branch deleted)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import { ProfilePackage, unionPackages } from "./CheckProfile.schema.ts"
+   *
+   * const gone = ProfilePackage.make({ name: "@x/gone", dir: "packages/gone", dependencies: [], scripts: [] })
+   * pipe([], unionPackages([gone]))
+   * // => [gone]
+   * ```
+   */
   (base: ReadonlyArray<ProfilePackage>): (head: ReadonlyArray<ProfilePackage>) => ReadonlyArray<ProfilePackage>
+  /**
+   * Data-first: the change's workspaces, then the base's.
+   *
+   * **Example** (Keeping an edge the branch removed)
+   *
+   * ```ts
+   * import { ProfilePackage, unionPackages } from "./CheckProfile.schema.ts"
+   *
+   * const head = ProfilePackage.make({ name: "@x/a", dir: "packages/a", dependencies: [], scripts: [] })
+   * const base = ProfilePackage.make({ name: "@x/a", dir: "packages/a", dependencies: ["@x/b"], scripts: [] })
+   * unionPackages([head], [base])[0]?.dependencies
+   * // => ["@x/b"]
+   * ```
+   */
   (head: ReadonlyArray<ProfilePackage>, base: ReadonlyArray<ProfilePackage>): ReadonlyArray<ProfilePackage>
 } = dual(
   2,

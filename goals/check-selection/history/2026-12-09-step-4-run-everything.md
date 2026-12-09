@@ -62,7 +62,7 @@ profile would skip was red": 0 red skipped on every job. The fourth did not.
   `Ci/Ci.schema.ts`, `Ci/Runner.service.ts`, `Laws/ModelInputs.check.ts`, `Turbo.schema.ts`, `Repo.service.ts`,
   `Repo.schema.ts`, `Text.schema.ts`, `Sync.rules.ts`, `internal/toolThreads.ts`) and `Check.command.ts`, which routes
   `check profile` and was under the folder. `test/RuleFiles.test.ts` fails when a rule file imports a module inside the
-  CLI that is neither listed nor named as deciding nothing (eight are, each with its reason).
+  CLI that is neither listed nor named as deciding nothing (nine are, each with its reason).
 - **Replay:** 0. The list is wider in one way and narrower in another: the five files outside `Check/` that no rule
   named now run everything (`web`, `fold`, `two-reviewers` and `preview` skip 2 to 3 fewer), and the other files of
   `Check/` no longer do (`prove`, `verify` and `reason` skip 3 more).
