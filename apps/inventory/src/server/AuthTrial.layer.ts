@@ -98,6 +98,8 @@ export const trialSite = ({
       passkey: true,
       authenticator: true,
       emailCode: O.isSome(delivery),
+      // Its PostgreSQL store serves organization SSO (`organizationSso`); the D1 site does not.
+      sso: true,
       widgetSiteKey: bindings.AUTH_TURNSTILE_SITE_KEY
     }).pipe(Layer.provideMerge(Layer.merge(AccessAdaptersD1, trialDirectory(connection))))
   return { auth, access }

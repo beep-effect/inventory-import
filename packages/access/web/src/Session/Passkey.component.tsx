@@ -32,11 +32,13 @@ export function PasskeySignIn({ features }: PasskeySignInProps) {
   if (!O.exists(features, (site) => O.contains(site.passkey, true))) return null
   return (
     <div>
-      <Button type="button" variant="outline" disabled={result.waiting} onClick={() => signIn()}>
+      <Button type="button" variant="outline" className="w-full" disabled={result.waiting} onClick={() => signIn()}>
         Sign in with a passkey
       </Button>
       {AsyncResult.isFailure(result) ? (
-        <p role="alert">Passkey sign-in did not finish. Try again or use another sign-in method.</p>
+        <p role="alert" className="mt-2 text-sm">
+          Passkey sign-in did not finish. Try again or use another sign-in method.
+        </p>
       ) : null}
     </div>
   )

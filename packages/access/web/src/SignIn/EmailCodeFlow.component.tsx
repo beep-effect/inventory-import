@@ -40,6 +40,8 @@ type EmailCodeFlowProps = {
   readonly alert: O.Option<string>
   readonly secondField?: React.ReactNode
   readonly plain?: boolean
+  /** The flow is the only action of its surface, so its send and submit button is the filled one. */
+  readonly primary?: boolean
   readonly onSend: (email: string) => void
   readonly onCode: (entered: EnteredCode) => void
   readonly onAgain: () => void
@@ -58,6 +60,7 @@ export function EmailCodeFlow({
   alert,
   secondField,
   plain,
+  primary,
   onSend,
   onCode,
   onAgain
@@ -104,7 +107,7 @@ export function EmailCodeFlow({
           </p>
         )
       })}
-      <Button type="submit" variant="outline" disabled={waiting}>
+      <Button type="submit" variant={primary === true ? "default" : "outline"} disabled={waiting}>
         {awaitingCode ? copy.submitLabel : copy.sendLabel}
       </Button>
       {awaitingCode ? (

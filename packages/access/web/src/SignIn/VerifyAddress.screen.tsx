@@ -25,14 +25,14 @@ const copy = {
   done: emailCodeWords.verifyDone
 }
 
-type VerifyAddressProps = { readonly plain?: boolean }
+type VerifyAddressProps = { readonly plain?: boolean; readonly primary?: boolean }
 
 /**
  * Ask for a verification code, then enter it.
  *
  * @category constructors
  */
-export function VerifyAddress({ plain }: VerifyAddressProps) {
+export function VerifyAddress({ plain, primary }: VerifyAddressProps) {
   const [destination, setDestination] = useAtom(verifyDestination)
   const done = useAtomValue(verifyDone)
   const send = useAtomSet(askVerification)
@@ -48,6 +48,7 @@ export function VerifyAddress({ plain }: VerifyAddressProps) {
       done={done}
       waiting={result.waiting}
       plain={plain === true}
+      primary={primary === true}
       alert={codeAlert("VerifyEmail")(result)}
       onSend={(email) => send(Redacted.make(email))}
       onCode={({ code, form }) => {

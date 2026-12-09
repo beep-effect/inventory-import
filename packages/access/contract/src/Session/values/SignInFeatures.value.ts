@@ -84,6 +84,11 @@ export class SignInFeatures extends S.Opaque<SignInFeatures, { readonly brand: u
       S.OptionFromOptionalKey,
       S.withConstructorDefault(Effect.succeedNone)
     ),
+    sso: S.Boolean.pipe(
+      S.annotateKey({ description: "Single sign-on with a work account is served on this site." }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
     pwnedPasswordCheck: S.Boolean.pipe(
       S.annotateKey({ description: "PWNED_PASSWORD_CHECK: a new password is checked against known data breaches." })
     ),
@@ -116,6 +121,7 @@ export declare namespace SignInFeatures {
     readonly emailCode?: boolean
     readonly googleClientId?: string
     readonly microsoft?: boolean
+    readonly sso?: boolean
     readonly pwnedPasswordCheck: boolean
     readonly signUp?: SignUpOffer.Encoded
   }
