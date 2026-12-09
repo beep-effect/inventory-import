@@ -26,12 +26,12 @@ import { hashPassword } from "better-auth/crypto"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
 
+import type { SignInCodeDeliveryShape } from "@inventory/access-domain/Session/SignInCodeDelivery.port"
 import {
   SignInCodeDelivery,
   SignInCodeUndelivered,
   SyntheticMailbox,
-  quietDelivery,
-  type SignInCodeDeliveryShape
+  quietDelivery
 } from "@inventory/access-domain/Session/SignInCodeDelivery.port"
 import { authOptions, signInCodeClosedPaths, withSignInCodes } from "@inventory/access-host/AuthOptions"
 
@@ -171,8 +171,8 @@ describe("sign-in by emailed code, its routes", () => {
     "answers a provider refusal as any other request and logs it naming neither the address nor the code",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed> {
       const store = yield* makeStore()
-      const refused = Effect.fail(SignInCodeUndelivered.make({ provider: "synthetic-refusal" }))
-      const refusing: SignInCodeDeliveryShape = { deliver: () => refused, deliverInvitation: () => refused }
+      const undelivered = Effect.fail(SignInCodeUndelivered.make({ provider: "synthetic-refusal" }))
+      const refusing: SignInCodeDeliveryShape = { deliver: () => undelivered, deliverInvitation: () => undelivered }
       const call = codeRoutes({ store, delivery: refusing })
       const { value: refused, lines } = yield* consoleLines(
         call({ path: "/email-otp/send-verification-otp", body: { email: approved.email, type: "sign-in" } })

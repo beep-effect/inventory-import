@@ -156,8 +156,9 @@
       "dependsOn": ["transit", "@beep/repo-cli#transit", "encoded:write", "examples:write"],
       "outputs": []
     },
-    // The production build and its identity check. Cloudflare's Vite plugin copies a `.dev.vars` (and a `.env`) it
-    // finds beside the app into `dist`, for `vite preview`; that file holds the workstation's secrets, so it is
+    // The production build and its identity check. A package builds into `dist`, the app's Worker into the Cloudflare
+    // plugin's `.cloudflare/output`. The plugin copied a `.dev.vars` (and a `.env`) it found beside the app into its
+    // output, for `vite preview`; that file holds the workstation's secrets, so it is
     // never part of the result turbo stores and may share. `test/TurboCache.test.ts` of the CLI holds these lines.
     // What the build reads from the environment is in its hash: which of wrangler's environments it builds for, the
     // bundle report's switch, and the mark Alchemy sets when it runs the build itself.
@@ -167,7 +168,18 @@
       "passThroughEnv": ["RAYON_NUM_THREADS"],
       "dependsOn": ["transit", "encoded:write", "examples:write"],
       "env": ["CLOUDFLARE_ENV", "BUNDLE_REPORT", "ALCHEMY_CLOUDFLARE_VITE_INJECTED"],
-      "outputs": ["dist/**", "!dist/**/.dev.vars", "!dist/**/.dev.vars.*", "!dist/**/.env", "!dist/**/.env.*"]
+      "outputs": [
+        "dist/**",
+        "!dist/**/.dev.vars",
+        "!dist/**/.dev.vars.*",
+        "!dist/**/.env",
+        "!dist/**/.env.*",
+        ".cloudflare/output/**",
+        "!.cloudflare/output/**/.dev.vars",
+        "!.cloudflare/output/**/.dev.vars.*",
+        "!.cloudflare/output/**/.env",
+        "!.cloudflare/output/**/.env.*"
+      ]
     },
     // Type-check with the Effect diagnostics.
     // A package's check is the type checker over its own files and what it imports, which its `transit` brings. It

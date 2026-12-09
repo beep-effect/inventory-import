@@ -6,7 +6,6 @@
 
 import * as Cause from "effect/Cause"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 
 import { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
@@ -21,7 +20,7 @@ const sentenceOf = (step: AuthStep) => (error: unknown) =>
   sayError(error, {
     fields: {},
     refusal: (caught) =>
-      S.is(BetterAuthRefused)(caught)
+      BetterAuthRefused.is(caught)
         ? O.some({ title: emailCodeWords.refusedTitle, sentence: authSentence({ refused: caught, step }) })
         : O.none()
   }).sentence
@@ -33,5 +32,5 @@ const sentenceOf = (step: AuthStep) => (error: unknown) =>
  */
 export const codeAlert = (step: AuthStep) => (result: AsyncResult.AsyncResult<unknown, unknown>) => {
   if (!AsyncResult.isFailure(result) || result.waiting) return O.none<string>()
-  return O.map(Cause.findErrorOption(result.cause), sentenceOf(step))
+  return result.cause.pipe(Cause.findErrorOption, O.map(sentenceOf(step)))
 }

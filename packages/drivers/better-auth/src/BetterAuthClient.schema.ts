@@ -333,6 +333,33 @@ export declare namespace LoginMethod {
 }
 
 /**
+ * A social provider the sign-in page can start, by Better Auth's provider id
+ *
+ * **Details**
+ *
+ * The server decides whether the provider is configured; the page offers only the ones it published.
+ *
+ * @category models
+ */
+// literal-case: Better Auth's provider ids, sent to its social sign-in as written
+export const SocialProviderName = LiteralKit(["google", "microsoft"]).pipe(
+  $I.annotate("SocialProviderName", {
+    description: "A social provider the sign-in page can start, by Better Auth's provider id"
+  })
+)
+
+export type SocialProviderName = typeof SocialProviderName.Type
+
+export declare namespace SocialProviderName {
+  /**
+   * The provider id Better Auth's social sign-in takes.
+   *
+   * @category models
+   */
+  export type Encoded = "google" | "microsoft"
+}
+
+/**
  * The cookie that carries the last sign-in method: under the app's cookie prefix (`inventory`, the session cookie's),
  * readable by the page, never `HttpOnly`. It holds a method's name only, never who signed in.
  *

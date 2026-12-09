@@ -6,11 +6,14 @@
 
 import * as O from "effect/Option"
 
-import type { ReactNode } from "react"
+import type * as React from "react"
 
 import { Button } from "@inventory/ui/components/button"
 import { Field, FieldLabel } from "@inventory/ui/components/field"
 import { Input } from "@inventory/ui/components/input"
+
+import type { EnteredCode } from "./EmailCodeFlow.rules.ts"
+import { submitEmailCode } from "./EmailCodeFlow.rules.ts"
 
 /**
  * The words one email-code screen shows.
@@ -29,6 +32,19 @@ export type EmailCodeCopy = {
   readonly done: string
 }
 
+type EmailCodeFlowProps = {
+  readonly copy: EmailCodeCopy
+  readonly awaitingCode: boolean
+  readonly done: boolean
+  readonly waiting: boolean
+  readonly alert: O.Option<string>
+  readonly secondField?: React.ReactNode
+  readonly plain?: boolean
+  readonly onSend: (email: string) => void
+  readonly onCode: (entered: EnteredCode) => void
+  readonly onAgain: () => void
+}
+
 /**
  * Ask for an address, then a six-digit code. `secondField` is shown with the code, for a new password.
  *
@@ -45,29 +61,11 @@ export function EmailCodeFlow({
   onSend,
   onCode,
   onAgain
-}: {
-  readonly copy: EmailCodeCopy
-  readonly awaitingCode: boolean
-  readonly done: boolean
-  readonly waiting: boolean
-  readonly alert: O.Option<string>
-  readonly secondField?: ReactNode
-  readonly plain?: boolean
-  readonly onSend: (email: string) => void
-  readonly onCode: (code: string, form: HTMLFormElement) => void
-  readonly onAgain: () => void
-}) {
+}: EmailCodeFlowProps) {
   return (
     <form
-      className={plain ? "grid gap-3" : "mt-5 grid gap-3 border-t pt-5"}
-      onSubmit={(event) => {
-        event.preventDefault()
-        const form = event.currentTarget
-        const value = new FormData(form).get(awaitingCode ? "code" : "email")
-        if (typeof value !== "string") return
-        if (awaitingCode) onCode(value, form)
-        else onSend(value)
-      }}
+      className={plain === true ? "grid gap-3" : "mt-5 grid gap-3 border-t pt-5"}
+      onSubmit={submitEmailCode({ awaitingCode, onSend, onCode })}
     >
       {done ? (
         <p role="status" className="text-sm">

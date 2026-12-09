@@ -1,5 +1,6 @@
 /**
- * Bindings and variables from wrangler.jsonc, plus secrets from .dev.vars (local) or the stack's `env` (deployed).
+ * Bindings and variables from cloudflare.config.ts, plus secrets from .dev.vars (local) or the stack's `env`
+ * (deployed).
  * The Worker supplies its bindings to the app and builds a ConfigProvider for server settings.
  * The sample environment file documents their accepted values.
  *
