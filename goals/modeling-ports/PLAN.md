@@ -41,7 +41,7 @@ packet's decisions do not cover, are asked with the ask tool, and the step waits
 None.
 
 The packet merged as #1373, so `modeling-ports/port` stacks on `main`; it was merged with `main` at `b5aa5a2ab`
-(#1412) on 2026-12-09. jsonc, jsonl and toml are ported; the laws `main` widened since the jsonc lane (`tags` in every
+(#1412) on 2026-12-09. jsonc, jsonl, toml and glob are ported, and the branch was merged with `main` at `4fb54c45a` on 2026-12-09; the laws `main` widened since the jsonc lane (`tags` in every
 test, `schema-operations`, `readonly`, `unchecked`) are met in them by rewriting. Hosted CI is their full check:
 while the host is shared with a priority lane, only package-scoped checks run here.
 
@@ -82,3 +82,7 @@ while the host is shared with a priority lane, only package-scoped checks run he
   yaml-test-suite files), many invalid on purpose. The orchestrator, under Benjamin's delegation, chose one
   `.oxfmtrc.json` `ignorePatterns` entry for each ported package's own `test/fixtures/**`, never a broader glob
   ([decision](../../explorations/ideal-architecture/decisions/2026-12-09-ported-conformance-fixtures-skip-the-formatter.md)).
+- 2026-12-09: from glob, two more rewrites. An engine that changes its lists in place (minimatch's matcher and
+  extglob tree) keeps each list behind the functions of `internal/buffer.ts` and each counter in a `MutableRef`,
+  with getters over them, rather than building a new array on each push. A type a public signature names moves out
+  of `internal/` to its own export (`./GlobGuard`, `./Platform`), as semver's `ComparatorOperator` did.
