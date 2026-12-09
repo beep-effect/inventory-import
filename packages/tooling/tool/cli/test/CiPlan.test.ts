@@ -350,8 +350,8 @@ describe("the jobs of the workflow", () => {
       ["slow-app-first"]
     ])
     expect(A.map(rowsOf({ plan: all, job: "model" }), (row) => row.partitions)).toEqual([
-      ["verify"],
       ["prove"],
+      ["verify"],
       ["fold"],
       ["mutants"]
     ])
@@ -386,15 +386,12 @@ describe("the jobs of the workflow", () => {
         })
       )
     )
-    // And one with room for the search and the proofs, 692 s and 342 s, packs those.
-    const proofs = A.head(matrixFor({ plan: all, table: partitions, job: "model", ceiling: 1034 }))
-    expect(proofs).toEqual(
+    // The search runs alone: one with room for it and the proofs, 692 s and 342 s, still gives each its own runner.
+    const model = matrixFor({ plan: all, table: partitions, job: "model", ceiling: 1034 })
+    expect(A.map(model, (row) => row.partitions)).toEqual([["prove"], ["verify"], ["fold"], ["mutants"]])
+    expect(A.findFirst(model, (row) => A.contains(row.partitions, "verify"))).toEqual(
       O.some(
-        expect.objectContaining({
-          name: "The search of the model + The model's proofs",
-          timeoutMinutes: 120,
-          times: "turbo-runs-verify-prove"
-        })
+        expect.objectContaining({ name: "The search of the model", timeoutMinutes: 60, times: "turbo-runs-verify" })
       )
     )
   })

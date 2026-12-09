@@ -313,7 +313,7 @@ export const partitions: ReadonlyArray<Partition> = [
     runner: modelPart({ times: "turbo-runs-verify", propertyRuns: "Full" }),
     reach: profiled("verify"),
     weight: 692,
-    alone: O.none()
+    alone: O.some("it is one search of the model in one test file, which cannot be divided by file")
   }),
   Partition.make({
     id: "fold",
