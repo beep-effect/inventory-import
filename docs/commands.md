@@ -650,7 +650,7 @@ The kit packages vendored from beep-effect, and the Alchemy packages kept as fil
 | `bun run beep vendor sync` | Copy the used subset of beep-effect's kit packages from one commit, and record it |
 | `bun run beep vendor alchemy` | The Alchemy packages kept as files in vendor/alchemy |
 | `bun run beep vendor alchemy check` | Check that the Alchemy packages kept as files match their hashes recorded in sources.json, and that the overrides, workspaces, lockfile and README agree |
-| `bun run beep vendor alchemy repin` | Move the Alchemy packages kept as files in `vendor/alchemy` to another commit of the library's `main`: the files, the root `overrides`, the lockfile's hashes, the repository's patches to them carried to the new files (it stops on one that no longer applies, or is no longer needed), an install that is refused the library's registry, then `check:full` with nothing replayed from the cache (`vendor/alchemy/README.md`). Benjamin asks for it; it commits nothing. The root runs it as `bun run beep vendor alchemy repin <commit>`; `bun run beep vendor alchemy check` (`beep vendor alchemy check [--install]`) checks the pin as it stands. |
+| `bun run beep vendor alchemy repin` | Move the Alchemy packages kept as files in `vendor/alchemy` to another commit of the library's `main`, or of one of its pull requests (`pr:<number>` for its head, `pr:<number>:<commit>`; `sources.json` then names the pull request): the files, the root `overrides`, the lockfile's hashes, the repository's patches to them carried to the new files (it stops on one that no longer applies, or is no longer needed), an install that is refused the library's registry, then `check:full` with nothing replayed from the cache (`vendor/alchemy/README.md`). Benjamin asks for it; it commits nothing. The root runs it as `bun run beep vendor alchemy repin <commit>`; `bun run beep vendor alchemy check` (`beep vendor alchemy check [--install]`) checks the pin as it stands. |
 | `bun run beep vendor alchemy ceiling` | Say whether npm's newest Alchemy releases hold every block the code imports, the day the pin in vendor/alchemy can go; fails while one is not held. A block is a name the code reads in a module of Alchemy (`Decision` of `Domain.Decision`, `probe` of `import { probe } from "@alchemy.run/domain/Story"`), read from each file's syntax tree; a release holds it when its declarations export it, or, for a module imported for nothing more, when its `exports` open it. Each block a release does not hold is named with the file that reads it. With `--installed` it reads the releases in the root's `node_modules` instead, with no network. |
 
 ## `bun run beep agents`
@@ -715,12 +715,18 @@ Sign-in's tables
 | `bun run beep app auth schema` | Print the SQL Better Auth still needs after migrations/, or say that nothing is missing |
 | `bun run beep app auth trial` | Verify the deployed integration hostname, both Worker bindings and the trial branch. |
 | `bun run beep app auth trial-available` | Verify that the authentication trial can reserve its own Alchemy stage |
-| `bun run beep app auth trial-challenge` | Verify missing and invalid Turnstile responses and the trial’s closed account routes |
+| `bun run beep app auth trial-challenge` | Verify the Turnstile challenge, the closed account routes and HIBP on the integration stage |
 | `bun run beep app auth trial-directory` | Run the rest of the SCIM lifecycle on the dedicated stage and read the roster back |
+| `bun run beep app auth trial-email-code` | Check step 7's email-code rows on the integration stage, reading mail back through Resend |
 | `bun run beep app auth trial-inbox` | Verify the controlled inbox domain and record Resend account usage. |
+| `bun run beep app auth trial-keys` | Check step 17's API key rows that the stage serves over HTTP |
+| `bun run beep app auth trial-operators` | Check step 12's admin rows on the integration stage's seeded accounts |
 | `bun run beep app auth trial-outputs` | Read the authentication trial's identifiers from the deployed Alchemy stage |
+| `bun run beep app auth trial-passkey` | Check step 8's passkey rows on the integration stage in Chromium |
 | `bun run beep app auth trial-providers` | Check the configured preview Cloudflare account and free Neon organization. |
-| `bun run beep app auth trial-removed` | Verify removal of the Turnstile inbox trial's Cloudflare and Neon resources. |
+| `bun run beep app auth trial-reference` | Check step 2's OpenAPI, i18n and last-login-method rows on the integration stage |
+| `bun run beep app auth trial-removed` | Verify removal of the integration stage's Cloudflare and Neon resources. |
+| `bun run beep app auth trial-tokens` | Check step 15's JWT and MCP rows that need no client grant on the integration stage |
 
 ### `bun run beep app api`
 

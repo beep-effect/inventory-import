@@ -20,15 +20,18 @@ const origin = S.decodeUnknownOption(S.URLFromString)
 
 /**
  * Configure the plugin when both widget bindings are present. Partial bindings or a missing HTTPS origin refuse
- * the trial. Better Auth checks the hostname and action returned by Siteverify before processing a protected request.
+ * the trial. Better Auth checks the hostname and action returned by Siteverify before processing a protected request,
+ * except under Cloudflare's always-pass test keys (`testKeys`), whose answers name `example.com` and no action.
  *
  * @category constructors
  */
 export const trialTurnstile = ({
   sitekey,
   secret,
-  baseURL
+  baseURL,
+  testKeys
 }: {
+  readonly testKeys: boolean
   readonly sitekey: string | undefined
   readonly secret: O.Option<Redacted.Redacted<string>>
   readonly baseURL: string | undefined
@@ -44,8 +47,7 @@ export const trialTurnstile = ({
   const plugin = captcha({
     provider: "cloudflare-turnstile",
     secretKey: Redacted.value(configured.value.secret),
-    expectedAction: "inventory_auth",
-    allowedHostnames: [configured.value.url.hostname],
+    ...(testKeys ? {} : { expectedAction: "inventory_auth", allowedHostnames: [configured.value.url.hostname] }),
     endpoints: [
       "/sign-in/email",
       "/sign-in/username",
