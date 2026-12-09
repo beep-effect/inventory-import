@@ -1,7 +1,7 @@
 ---
 type: History
 title: check-selection step 1, the nightly backstop
-description: What step 1 built (a forced run of everything on main in ci.yml at 08:23 UTC, the merge gate reading the night as main red, the red night's issue, a merge group's base held to main), Benjamin's three answers, the fixes after the first CI run and review, and what was checked.
+description: What step 1 built (a forced run of everything on main in ci.yml at 03:17 UTC, the merge gate reading the night as main red, the red night's issue, a merge group's base held to main), Benjamin's three answers, the fixes after the first CI run and review, and what was checked.
 ---
 
 # Step 1: the nightly backstop
@@ -16,8 +16,8 @@ Built on branch `check-selection/step-1-nightly-backstop` from `main` at 08107df
   turbo step forces on them: the laws and the other parts by the expression the merge group already forces by, with
   the two events added; the model's proofs, fold, sample of mutants and search by an expression of their own, so the
   merge group and the push still do not force them. The night reads the shared cache's settings as a pull request
-  does and writes nothing to it; forced, it replays nothing either. It starts at 08:23 UTC (`23 8 * * *`), the minute
-  the proofs' nightly starts, and again on request: `gh workflow run ci.yml --ref main`.
+  does and writes nothing to it; forced, it replays nothing either. It starts at 03:17 UTC (`17 3 * * *`), five hours
+  before the proofs' nightly, and again on request: `gh workflow run ci.yml --ref main`.
 - **A red night is `main` red, by the gate's own path.** `pr merge` reads `main`'s last finished push run as before
   and, beside it, `main`'s last finished nightly run (the later of its last `schedule` and last `workflow_dispatch`
   run, a cancelled one passed over: `MergeGitHub.nightRun`). `MergeInput.night` holds it, and `mergeVerdict` refuses
@@ -46,7 +46,7 @@ Asked by dialog on 2026-12-09, each written in the exploration's decisions:
 
 - [Only a green night clears a red night](../../../explorations/check-selection/decisions/2026-12-09-only-a-green-night-clears-a-red-night.md), as recommended and as built.
 - [A red night stops merges at the gate alone](../../../explorations/check-selection/decisions/2026-12-09-a-red-night-stops-merges-at-the-gate-alone.md), as recommended and as built: groups already queued land on their own proof.
-- [The night starts at 08:23 UTC](../../../explorations/check-selection/decisions/2026-12-09-the-night-starts-at-08-23-utc-beside-the-proofs-nightly.md), against the recommendation (03:17 UTC): both heavy nightly runs start together and compete for runners, and there is one window to watch.
+- [The night starts at 03:17 UTC](../../../explorations/check-selection/decisions/2026-12-09-the-night-starts-at-03-17-utc.md), as recommended: five hours before the proofs' nightly, so the two do not compete for runners. The dialog first recorded 08:23 UTC by mistake; Benjamin corrected it in chat the same day.
 
 ## After the first CI run and review (#1458, at 4f293cb14)
 
