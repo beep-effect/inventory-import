@@ -3,8 +3,9 @@
  * through `TestConsole`, standard input and output through a stand-in `Stdio`): what each hook says, on which stream,
  * and how it ends, for each case the old-against-new proof of step 4 compared (goals/commands-only/PLAN.md, "Step 4,
  * as built"). A refusal is `HookRefused`, which the CLI's ending turns into exit 2; anything else ends well, with exit
- * 0. A file an edit hook judges is planted under this checkout's git-ignored `.scratch/`, so the laws run here, in
- * this process, as they do for an edit in the checkout the program is in; it is removed when the case ends.
+ * 0. A file an edit hook judges is planted under this checkout's git-ignored `.scratch/` (one oxfmt must leave alone
+ * under `.scratch/dist/`, which `.oxfmtrc.json` ignores), so the laws run here, in this process, as they do for an edit
+ * in the checkout the program is in; it is removed when the case ends.
  *
  * @packageDocumentation
  */
@@ -17,11 +18,13 @@ import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as Runtime from "effect/Runtime"
+import type * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import type * as Stdio from "effect/Stdio"
 import * as Str from "effect/String"
@@ -32,8 +35,14 @@ import * as Digest from "effect/crypto/Digest"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
+import type { RepoError } from "../src/Cli.errors.ts"
 import { HookRefused } from "../src/Cli.errors.ts"
+import { Repo } from "../src/Repo.service.ts"
+import { EditRecord } from "../src/commands/Hook/EditOnce.schema.ts"
+import { EditRecords } from "../src/commands/Hook/EditRecords.service.ts"
 import { hookCommand } from "../src/commands/Hook/Hook.command.ts"
+import { within } from "../src/commands/Hook/Hook.task.ts"
+import { IdiomHookOutput } from "../src/commands/IdiomHook/IdiomHook.schema.ts"
 import { dualPlainSpec } from "../src/commands/Laws/ShapeRules.check.ts"
 import { prHookOutput } from "../src/commands/Pr/PrHook.task.ts"
 import { consoleMark, linesSince } from "./support/console.ts"
@@ -93,25 +102,41 @@ const silent = (ran: Hooked) => {
 /** This checkout's root: the folder the program under test is in. */
 const checkout = new URL("../../../../../", import.meta.url).pathname
 
-/** A folder of its own under this checkout's git-ignored `.scratch/`, removed when the case ends. */
-const planted = Effect.fn("HookCommandTest.planted")(function* (
-  files: Readonly<Record<string, string>>
-): Effect.fn.Return<string, PlatformError.PlatformError, FileSystem.FileSystem | Path.Path | Scope.Scope> {
-  const fs = yield* FileSystem.FileSystem
-  const path = yield* Path.Path
-  const scratch = path.join(checkout, ".scratch")
-  yield* fs.makeDirectory(scratch, { recursive: true })
-  const folder = yield* fs.makeTempDirectoryScoped({ directory: scratch, prefix: "hook-command-" })
-  yield* Effect.forEach(R.toEntries(files), ([name, text]) => fs.writeFileString(path.join(folder, name), text), {
-    concurrency: 1,
-    discard: true
+/** A folder of its own under a folder of this checkout, removed when the case ends. */
+const plantedIn = (under: string) =>
+  Effect.fn("HookCommandTest.planted")(function* (
+    files: Readonly<Record<string, string>>
+  ): Effect.fn.Return<string, PlatformError.PlatformError, FileSystem.FileSystem | Path.Path | Scope.Scope> {
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    const scratch = path.join(checkout, under)
+    yield* fs.makeDirectory(scratch, { recursive: true })
+    const folder = yield* fs.makeTempDirectoryScoped({ directory: scratch, prefix: "hook-command-" })
+    yield* Effect.forEach(R.toEntries(files), ([name, text]) => fs.writeFileString(path.join(folder, name), text), {
+      concurrency: 1,
+      discard: true
+    })
+    return folder
   })
-  return folder
-})
+
+/** A folder of its own under this checkout's git-ignored `.scratch/`, removed when the case ends. */
+const planted = plantedIn(".scratch")
+
+/**
+ * A folder of its own under this checkout's git-ignored `.scratch/dist/`, which `.oxfmtrc.json` ignores (its pattern
+ * for every `dist` folder), removed when the case ends.
+ */
+const plantedUnformatted = plantedIn(".scratch/dist")
 
 const header = "/**\n * A module.\n *\n * @packageDocumentation\n */\n\n"
 
-const services = Layer.merge(NodeServices.layer, HookIO.layer).pipe(Layer.provideMerge(Digest.layerWebCrypto))
+/**
+ * What every case runs with. The edit hook's record is none: no case writes the clone's record, and a case about the
+ * record gives the hook a file in its own folder (`recordedAt`).
+ */
+const services = Layer.mergeAll(NodeServices.layer, HookIO.layer, EditRecords.layerNone).pipe(
+  Layer.provideMerge(Digest.layerWebCrypto)
+)
 
 layer(services, { timeout: "60 seconds" })("hook bash, run as Claude Code runs it", (it) => {
   it.effect(
@@ -401,6 +426,234 @@ export const unshadowed = (a: Utc.Utc) => Utc.toEpochMillis(a) - 1
   )
 })
 
+/** The three hooks `hook edit` replaces, in the order it says their words. */
+const lawHookNames = A.make("defaults", "shapes", "idioms")
+
+/** The hint text a hook printed on standard output as Claude Code's JSON; empty when it printed none. */
+const hintOf = (out: string): string =>
+  IdiomHookOutput.FromJson.decodeOption(Str.trim(out)).pipe(
+    O.map((said) => said.hookSpecificOutput.additionalContext),
+    O.getOrElse(() => "")
+  )
+
+/**
+ * `hook edit` said what the three hooks say, one after another, on the file it wrote: the same exit; on a refusal,
+ * their words on standard error with the idioms hint after a blank line; otherwise the same hint on standard output.
+ */
+const sameAsThree = (ran: { readonly once: Hooked; readonly three: ReadonlyArray<Hooked> }) => {
+  const words = A.join(
+    A.flatMap(ran.three, (three) => three.err),
+    "\n"
+  )
+  const hint = A.join(
+    A.map(ran.three, (three) => hintOf(three.out)),
+    ""
+  )
+  if (A.some(ran.three, (three) => Result.isFailure(three.ended))) {
+    assertFailure(ran.once.ended, HookRefused.make({}))
+    expect(ran.once.out).toBe("")
+    expect(A.join(ran.once.err, "\n")).toBe(Str.isEmpty(hint) ? words : `${words}\n\n${hint}`)
+    return
+  }
+  assertSuccess(ran.once.ended, undefined)
+  expect(ran.once.err).toEqual([])
+  expect(ran.once.out).toBe(
+    A.join(
+      A.map(ran.three, (three) => three.out),
+      ""
+    )
+  )
+}
+
+/** `hook edit` on a file, then the three hooks on the file it left: what each said, and the file's text after. */
+const editedThenThree = Effect.fn("HookCommandTest.editedThenThree")(function* (
+  file: string
+): Effect.fn.Return<
+  { readonly once: Hooked; readonly three: ReadonlyArray<Hooked>; readonly text: string },
+  PlatformError.PlatformError,
+  Services
+> {
+  const fs = yield* FileSystem.FileSystem
+  const once = yield* hooked({ hook: "edit", stdin: edit(file) })
+  const three = yield* Effect.forEach(lawHookNames, (hook) => hooked({ hook, stdin: edit(file) }), { concurrency: 1 })
+  const text = yield* fs.readFileString(file)
+  return { once, three, text }
+})
+
+/** What this checkout's oxfmt prints for `text` given on standard input under the file's path from the root. */
+const oxfmtOf = Effect.fn("HookCommandTest.oxfmtOf")(
+  function* (input: { readonly file: string; readonly text: string }): Effect.fn.Return<string, RepoError, Repo> {
+    const repo = yield* Repo
+    const answer = yield* repo.run(
+      repo.join(checkout, "node_modules", ".bin", "oxfmt"),
+      [`--stdin-filepath=${repo.relative(input.file, checkout)}`],
+      { cwd: checkout, stdin: input.text }
+    )
+    return answer.stdout
+  },
+  within(Repo.layer({ cwd: checkout }))
+)
+
+/** The source of a file the idioms hint reads: one switch statement, on one line, which oxfmt spreads out. */
+const switchSource = `${header}export function select(value: number) { switch (value) { case 1: return true; default: return false } }\n`
+
+/** A function of two plain values, which the dual law refuses, spaced as oxfmt would not leave it. */
+const spacedFallbacks = "export const a = (x?: number,   y?: number) => (x ?? 0) + (y ?? 0);\n"
+
+/** The program of another checkout that makes every hook: it says so and exits 1 for `edit`, 2 for the others. */
+const failingEdit = 'console.error("said by its own checkout")\nprocess.exit(process.argv[3] === "edit" ? 1 : 2)\n'
+
+/** Another checkout whose `Hook.command.ts` makes `hook edit` beside `hook defaults` and `hook idioms`. */
+const otherCheckoutWithEdit = Effect.fn("HookCommandTest.otherCheckoutWithEdit")(function* (
+  program: string
+): Effect.fn.Return<
+  string,
+  PlatformError.PlatformError,
+  FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner | Scope.Scope
+> {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  const root = yield* otherCheckout(program)
+  yield* fs.writeFileString(
+    path.join(root, "packages/tooling/tool/cli/src/commands/Hook/Hook.command.ts"),
+    'Command.make("defaults", {}, () => run)\nCommand.make("idioms", {}, () => run)\nCommand.make("edit", {}, () => run)\n'
+  )
+  return root
+})
+
+layer(services, { timeout: "120 seconds" })("hook edit, run as Claude Code runs it", (it) => {
+  it.effect.each([
+    { fixture: "a file the dual law refuses", source: editedFiles["fallbacks.ts"], refused: true, hinted: false },
+    { fixture: "a switch the idioms hint names", source: switchSource, refused: false, hinted: true },
+    { fixture: "a file oxfmt changes", source: `${header}export const one   =  1;\n`, refused: false, hinted: false },
+    { fixture: "a refused file oxfmt changes", source: `${header}${spacedFallbacks}`, refused: true, hinted: false },
+    {
+      fixture: "a refused file that holds a switch",
+      source: `${header}${spacedFallbacks}export function select(value: number) { switch (value) { case 1: return true; default: return false } }\n`,
+      refused: true,
+      hinted: true
+    }
+  ])(
+    "on $fixture, writes what oxfmt prints and says what the three hooks say on it, the hint after any refusal",
+    Effect.fnUntraced(function* ({
+      source,
+      refused,
+      hinted
+    }): Effect.fn.Return<void, PlatformError.PlatformError | RepoError, Services | Scope.Scope> {
+      const path = yield* Path.Path
+      const folder = yield* planted({ "edited.ts": source })
+      const file = path.join(folder, "edited.ts")
+      const expected = yield* oxfmtOf({ file, text: source })
+      const ran = yield* editedThenThree(file)
+      sameAsThree(ran)
+      expect(ran.text).toBe(expected)
+      expect(A.isReadonlyArrayNonEmpty(ran.once.err)).toBe(refused)
+      expect(Str.includes("effect/Match")(`${A.join(ran.once.err, "\n")}${ran.once.out}`)).toBe(hinted)
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "leaves a file .oxfmtrc.json ignores as it was written, and still says what the three hooks say",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError.PlatformError, Services | Scope.Scope> {
+      const path = yield* Path.Path
+      const written = `${header}export const one   =  1;\n`
+      const folder = yield* plantedUnformatted({ "ignored.ts": written })
+      const ran = yield* editedThenThree(path.join(folder, "ignored.ts"))
+      sameAsThree(ran)
+      expect(ran.text).toBe(written)
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "never fails: a payload that is not JSON, a file that is gone, outside a checkout, of another ending or that oxfmt cannot read",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      PlatformError.PlatformError | RepoError,
+      Services | Scope.Scope
+    > {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const broken = `${header}export const = ;\n`
+      const folder = yield* planted({ "broken.ts": broken, "data.json": '{"a":1}', "notes.md": "#   notes\n" })
+      const outside = yield* fs.makeTempDirectoryScoped({ prefix: "hook-command-outside-" })
+      const loose = `${header}export const one   =  1;\n`
+      yield* fs.writeFileString(path.join(outside, "loose.ts"), loose)
+      const data = yield* oxfmtOf({ file: path.join(folder, "data.json"), text: '{"a":1}' })
+      const quiet = yield* Effect.forEach(
+        [
+          "not json",
+          json({ tool_name: "Write" }),
+          edit(path.join(folder, "gone.ts")),
+          edit(path.join(folder, "notes.md")),
+          edit(path.join(folder, "data.json")),
+          edit(path.join(outside, "loose.ts"))
+        ],
+        (stdin) => hooked({ hook: "edit", stdin }),
+        { concurrency: 1 }
+      )
+      A.forEach(quiet, silent)
+      const texts = yield* Effect.forEach(
+        [path.join(folder, "data.json"), path.join(folder, "notes.md"), path.join(outside, "loose.ts")],
+        (file) => fs.readFileString(file),
+        { concurrency: 1 }
+      )
+      expect(texts).toEqual([data, "#   notes\n", loose])
+      const unread = yield* editedThenThree(path.join(folder, "broken.ts"))
+      sameAsThree(unread)
+      expect(unread.text).toBe(broken)
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "hands a file in another checkout to that checkout's own hook edit, and renders the idioms hint here",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError.PlatformError, Services | Scope.Scope> {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const refusing = yield* otherCheckoutWithEdit('console.error("said by its own checkout")\nprocess.exit(2)\n')
+      const refused = yield* hooked({ hook: "edit", stdin: edit(path.join(refusing, "packages/x/src/a.ts")) })
+      assertFailure(refused.ended, HookRefused.make({}))
+      expect([refused.out, refused.err]).toEqual(["", ["said by its own checkout"]])
+      const externalContext = json({
+        hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext: "Message from the other checkout" }
+      })
+      const passing = yield* otherCheckoutWithEdit(`console.log(${json(externalContext)})\n`)
+      const clean = yield* hooked({ hook: "edit", stdin: edit(path.join(passing, "packages/x/src/a.ts")) })
+      silent(clean)
+      const switching = path.join(passing, "packages/x/src/select.ts")
+      yield* fs.writeFileString(switching, switchSource)
+      const hinted = yield* hooked({ hook: "edit", stdin: edit(switching) })
+      assertSuccess(hinted.ended, undefined)
+      expect(hinted.err).toEqual([])
+      expect(hinted.out).toContain("effect/Match")
+      expect(hinted.out).not.toContain("Message from the other checkout")
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "falls back to the three hooks of another checkout whose hook edit exits neither 0 nor 2, and says what they say",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError.PlatformError, Services | Scope.Scope> {
+      const path = yield* Path.Path
+      const other = yield* otherCheckoutWithEdit(failingEdit)
+      const ran = yield* editedThenThree(path.join(other, "packages/x/src/a.ts"))
+      sameAsThree(ran)
+      expect(ran.once.err).toEqual(["said by its own checkout\nsaid by its own checkout"])
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "falls back to the three hooks of another checkout that makes no hook edit, and says what they say",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError.PlatformError, Services | Scope.Scope> {
+      const path = yield* Path.Path
+      const other = yield* otherCheckout()
+      const ran = yield* editedThenThree(path.join(other, "packages/x/src/a.ts"))
+      sameAsThree(ran)
+      assertFailure(ran.once.ended, HookRefused.make({}))
+      expect(ran.once.err).toEqual(["said by its own checkout\nsaid by its own checkout"])
+      expect(ran.text).toBe("export const a = 1\n")
+    }, Effect.scoped)
+  )
+})
+
 const schemaSource = A.join(
   ['import * as S from "effect/Schema";', "export const Wire = S.Struct({", "  timeoutMs: S.Number,", "});", ""],
   "\n"
@@ -451,6 +704,173 @@ layer(services, { timeout: "60 seconds" })("hook schema-idiom, run as Claude Cod
         { concurrency: 1 }
       )
       A.forEach(runs, silent)
+    }, Effect.scoped)
+  )
+})
+
+/** A function whose comment the hazards law's fix lowers: `Hazard:` becomes `hazard:`. */
+const hazardBody = "export const f = () => {\n  // Hazard: spelt with a capital.\n  return 1\n}\n"
+
+/** What the agent is told when the hook wrote the hazards law's fix and oxfmt's formatting. */
+const hazardNotice =
+  "The hook changed this file after your edit: it applied the safe fixes of hazards (1 place) and formatted it. The file on disk now differs from what you wrote, so read it before your next edit."
+
+/** The record's file and every line in it, each read back. */
+const recordsIn = Effect.fn("HookCommandTest.recordsIn")(function* (
+  file: string
+): Effect.fn.Return<
+  { readonly text: string; readonly lines: ReadonlyArray<EditRecord> },
+  PlatformError.PlatformError | S.SchemaError,
+  FileSystem.FileSystem
+> {
+  const fs = yield* FileSystem.FileSystem
+  const text = yield* fs.readFileString(file)
+  const lines = yield* Effect.forEach(
+    A.filter(Str.split("\n")(text), Str.isNonEmpty),
+    (line) => EditRecord.FromJson.decodeEffect(line),
+    {
+      concurrency: 1
+    }
+  )
+  return { text, lines }
+})
+
+/** A record file of its own for a case, in a folder removed when the case ends. */
+const recordFile = Effect.fn("HookCommandTest.recordFile")(function* (): Effect.fn.Return<
+  string,
+  PlatformError.PlatformError,
+  FileSystem.FileSystem | Path.Path | Scope.Scope
+> {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  const folder = yield* fs.makeTempDirectoryScoped({ prefix: "hook-command-record-" })
+  return path.join(folder, "beep", "edit-hook.ndjson")
+})
+
+/** Runs a hook with its record in `file`, in place of the none every case has. */
+const recordedAt = (file: string) => within(EditRecords.layerAt(file))
+
+/** Each law of a record line, as the case compares it. */
+const countsOf = (line: EditRecord) =>
+  A.map(line.laws, ({ law, fixed, refusedLines }) => [law, fixed, refusedLines] as const)
+
+layer(services, { timeout: "120 seconds" })("hook edit's fixes, notice and record", (it) => {
+  it.effect(
+    "writes the hazards law's fix and the formatting once, tells the agent, and records the counts and no path",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      PlatformError.PlatformError | RepoError | S.SchemaError,
+      Services | Scope.Scope
+    > {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const folder = yield* planted({ "edited.ts": `${header}${hazardBody}export const one   =  1;\n` })
+      const file = path.join(folder, "edited.ts")
+      const record = yield* recordFile()
+      const ran = yield* hooked({ hook: "edit", stdin: edit(file) }).pipe(recordedAt(record))
+      const expected = yield* oxfmtOf({
+        file,
+        text: `${header}${Str.replace("Hazard:", "hazard:")(hazardBody)}export const one = 1\n`
+      })
+      const text = yield* fs.readFileString(file)
+      assertSuccess(ran.ended, undefined)
+      expect([ran.err, hintOf(ran.out), text]).toEqual([[], hazardNotice, expected])
+      const said = yield* recordsIn(record)
+      expect(A.map(said.lines, (line) => [line.outcome, line.fixEnd, line.ending, countsOf(line)])).toEqual([
+        ["Passed", "Settled", O.some("ts"), [["hazards", 1, 0]]]
+      ])
+      expect(
+        A.filter([path.basename(folder), "edited", "Hazard", "hazard:"], (word) => Str.includes(word)(said.text))
+      ).toEqual([])
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "with a refusal too, says the refusals, then the notice, then the idioms hint, with exit 2",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      PlatformError.PlatformError | S.SchemaError,
+      Services | Scope.Scope
+    > {
+      const path = yield* Path.Path
+      const switching =
+        "export function select(value: number) { switch (value) { case 1: return true; default: return false } }\n"
+      const folder = yield* planted({ "edited.ts": `${header}${spacedFallbacks}${hazardBody}${switching}` })
+      const record = yield* recordFile()
+      const ran = yield* hooked({
+        hook: "edit",
+        stdin: edit(path.join(folder, "edited.ts"))
+      }).pipe(recordedAt(record))
+      assertFailure(ran.ended, HookRefused.make({}))
+      expect(ran.out).toBe("")
+      const said = A.join(ran.err, "\n")
+      const at = A.map(["dual:check", "The hook changed this file", "effect/Match"], (words) =>
+        O.getOrElse(Str.indexOf(words)(said), () => -1)
+      )
+      expect(A.every(at, (index) => index >= 0)).toBe(true)
+      expect(at).toEqual(A.sort(at, Order.Number))
+      const { lines } = yield* recordsIn(record)
+      expect(A.map(lines, (line) => line.outcome)).toEqual(["Refused"])
+      expect(A.flatMap(lines, (line) => A.take(countsOf(line), 1))).toEqual([["hazards", 1, 0]])
+      expect(A.some(A.flatMap(lines, countsOf), ([, , refusedLines]) => refusedLines > 0)).toBe(true)
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "says nothing for a .md file, leaves it as written, and records a call that judged nothing",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      PlatformError.PlatformError | S.SchemaError,
+      Services | Scope.Scope
+    > {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const folder = yield* planted({ "notes.md": "#   notes\n" })
+      const record = yield* recordFile()
+      const ran = yield* hooked({
+        hook: "edit",
+        stdin: edit(path.join(folder, "notes.md"))
+      }).pipe(recordedAt(record))
+      silent(ran)
+      const text = yield* fs.readFileString(path.join(folder, "notes.md"))
+      expect(text).toBe("#   notes\n")
+      const { lines } = yield* recordsIn(record)
+      expect(A.map(lines, (line) => [line.outcome, line.fixEnd, line.ending, countsOf(line)])).toEqual([
+        ["Skipped", "NotRun", O.none(), []]
+      ])
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "appends one line a call, and ends as before when its record cannot be written",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      PlatformError.PlatformError | S.SchemaError,
+      Services | Scope.Scope
+    > {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const folder = yield* planted({
+        "good.ts": `${header}export const one = 1\n`,
+        "fixed.ts": `${header}${hazardBody}`
+      })
+      const record = yield* recordFile()
+      const twice = yield* Effect.forEach(
+        ["good.ts", "good.ts"],
+        (name) => hooked({ hook: "edit", stdin: edit(path.join(folder, name)) }).pipe(recordedAt(record)),
+        { concurrency: 1 }
+      )
+      A.forEach(twice, silent)
+      const { lines } = yield* recordsIn(record)
+      expect(A.map(lines, (line) => line.outcome)).toEqual(["Passed", "Passed"])
+      const unwritable = yield* hooked({
+        hook: "edit",
+        stdin: edit(path.join(folder, "fixed.ts"))
+      }).pipe(recordedAt(folder))
+      assertSuccess(unwritable.ended, undefined)
+      expect([unwritable.err, Str.startsWith("The hook changed this file")(hintOf(unwritable.out))]).toEqual([[], true])
+      const fixed = yield* fs.readFileString(path.join(folder, "fixed.ts"))
+      expect(Str.includes("// hazard:")(fixed)).toBe(true)
     }, Effect.scoped)
   )
 })

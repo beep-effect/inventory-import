@@ -29,6 +29,8 @@
     "./DefinedRole": "./src/DefinedRole.config.ts",
     "./Operators": "./src/Operators.config.ts",
     "./McpIssuer": "./src/McpIssuer.config.ts",
+    "./OrganizationKeys": "./src/OrganizationKeys.config.ts",
+    "./ApiKeyItems": "./src/ApiKeyItems.ts",
     "./McpRegistration": "./src/McpRegistration.config.ts",
     "./McpItems": "./src/McpItems.http.ts",
     "./AuthReference": "./src/AuthReference.config.ts",
@@ -64,7 +66,8 @@
     "./Username": "./src/Username.config.ts",
     "./AccountRecovery": "./src/AccountRecovery.config.ts",
     "./Authenticator": "./src/Authenticator.config.ts",
-    "./Passkey": "./src/Passkey.config.ts"
+    "./Passkey": "./src/Passkey.config.ts",
+    "./SocialSignIn": "./src/SocialSignIn.config.ts"
   },
   "scripts": {
     "check": "tsrs -p tsconfig.test.json",
@@ -84,6 +87,7 @@
     "@beep/locale": "workspace:*",
     "@beep/observability": "workspace:*",
     "@beep/schema": "workspace:*",
+    "@better-auth/api-key": "catalog:",
     "@better-auth/core": "catalog:",
     "@better-auth/drizzle-adapter": "catalog:",
     "@better-auth/i18n": "catalog:",

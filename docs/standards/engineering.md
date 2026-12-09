@@ -137,6 +137,13 @@ My engineering rules are in `CLAUDE.md` and [patterns](../patterns.md). This pag
   `VITEST_MAX_WORKERS=1 taskset -c 0-3 bun run check:full -- --force --continue --concurrency=2` (green three times
   in a row on four pinned cores, 168 to 192 s, and once on two, 342 s; the table is in the exploration's
   `DECISIONS.md`, 2026-11-22).
+  Each of these jobs is a partition of the partition table
+  (`packages/tooling/tool/cli/src/commands/Check/CiPartitions.data.ts`, its schemas in `CiPartition.schema.ts`): the
+  job's name, the required name it answers to, what it runs and on which settings, the profile rule that says which
+  change reaches it and its weight in seconds. `bun run beep ci plan <base>` prints the partitions a run of that event
+  and change allocates and each it leaves out with the reason, and `bun run beep laws ci-partitions` refuses a table
+  that leaves a package task or a half of the laws out or holds one twice. The workflow does not read the table yet:
+  its jobs are still the static matrix above, which the table projects as it is (goals/ci-plan, step 3).
 - **Off CI, a check is as wide as its host allows, never a fixed count.** Every check that starts turbo goes through
   the check's runner (`check changed`, `check laws`, `check packages`, `check types`, `check proofs`, the root's
   `bun run test`, `bun run lint` and `bun run build` (`check tests`, `check lint`, `check build`), and the tiers
