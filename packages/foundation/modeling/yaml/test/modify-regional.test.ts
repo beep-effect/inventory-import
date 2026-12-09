@@ -9,7 +9,7 @@ import * as Str from "effect/String"
 import type { YamlParseError } from "@beep/yaml/Yaml"
 import { Yaml, YamlStringifyOptions } from "@beep/yaml/Yaml"
 import type { YamlEdit } from "@beep/yaml/YamlEdit"
-import { YamlFormat, YamlModificationError } from "@beep/yaml/YamlFormat"
+import { PathKey, YamlFormat, YamlModificationError } from "@beep/yaml/YamlFormat"
 
 const modify = YamlFormat.modify
 const modifyToString = YamlFormat.modifyToString
@@ -434,7 +434,7 @@ describe("YamlFormat.modify region-confined scalar replacement (#659)", () => {
       const text = "a: 1\n"
       const error = yield* Effect.flip(YamlFormat.modify(text, ["missing", "deeper"], "v"))
       assert.ok(YamlModificationError.is(error))
-      assert.deepStrictEqual(error.path, ["missing", "deeper"])
+      assert.deepStrictEqual(error.path, [PathKey.make({ key: "missing" }), PathKey.make({ key: "deeper" })])
     })
   )
 

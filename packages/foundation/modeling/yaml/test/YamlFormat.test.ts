@@ -1,6 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
 import { assertSuccess } from "@effect/vitest/utils"
 import { assertInstanceOf } from "@effect/vitest/utils"
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
@@ -13,7 +14,14 @@ import { UnknownValue } from "@beep/schema/Wire"
 import type { YamlParseError, YamlStringifyError } from "@beep/yaml/Yaml"
 import { Yaml, YamlStringifyOptions } from "@beep/yaml/Yaml"
 import { YamlEdit, YamlRange } from "@beep/yaml/YamlEdit"
-import { NonFiniteIndex, YamlFormat, YamlFormattingOptions, YamlModificationError } from "@beep/yaml/YamlFormat"
+import {
+  FiniteIndex,
+  NonFiniteIndex,
+  PathKey,
+  YamlFormat,
+  YamlFormattingOptions,
+  YamlModificationError
+} from "@beep/yaml/YamlFormat"
 
 import { composeAllDocuments } from "../src/internal/composer/document.ts"
 import { ParseOptionsInput } from "../src/internal/options.ts"
@@ -928,7 +936,10 @@ describe("YamlFormat", () => {
         yield* YamlFormat.modify("0\n", [], replacement)
         const error = yield* Effect.flip(YamlFormat.modify(text, path, replacement))
         assert.instanceOf(error, YamlModificationError)
-        assert.deepStrictEqual(error.path, path)
+        assert.deepStrictEqual(
+          error.path,
+          A.map(path, (index) => FiniteIndex.make({ index }))
+        )
         assert.strictEqual(
           error.diagnostics[0]?.code,
           "NestingDepthExceeded",
@@ -978,7 +989,7 @@ describe("YamlFormat", () => {
         assert.instanceOf(error, YamlModificationError)
         assertInstanceOf(error, YamlModificationError)
         assert.isAbove(error.diagnostics.length, 0)
-        assert.deepStrictEqual(error.path, ["a"])
+        assert.deepStrictEqual(error.path, [PathKey.make({ key: "a" })])
       })
     )
 
@@ -1038,8 +1049,8 @@ describe("YamlFormat", () => {
             const error = yield* Effect.flip(operation)
             assert.instanceOf(error, YamlModificationError)
             assert.strictEqual(error.diagnostics[0]?.code, code)
-            assert.strictEqual(error.path[0], "xs")
-            assert.strictEqual(error.path[2], "k")
+            assert.deepStrictEqual(error.path[0], PathKey.make({ key: "xs" }))
+            assert.deepStrictEqual(error.path[2], PathKey.make({ key: "k" }))
             const echoed = error.path[1]
             if (!NonFiniteIndex.is(echoed)) assert.fail("Expected a tagged non-finite index")
             assert.strictEqual(echoed.kind, kind)

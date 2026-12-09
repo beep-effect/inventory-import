@@ -283,12 +283,159 @@ const nonFiniteIndexKind = Match.type<number>().pipe(
   Match.orElse(() => NonFiniteIndexKind.Enum.NaN)
 )
 
-const echoErrorPath = (path: YamlPath) =>
-  A.map(path, (segment) =>
-    P.isNumber(segment) && !isFiniteIndex(segment)
-      ? NonFiniteIndex.make({ kind: nonFiniteIndexKind(segment) })
-      : segment
-  )
+/**
+ * A mapping key, as a failed modification's echoed `path` holds it.
+ *
+ * **When to use**
+ *
+ * Use to tell a key apart from an index when reading `YamlModificationError.path`.
+ *
+ * **Details**
+ *
+ * Its `toString` is the key itself, so the error's message reads the path as the caller wrote it.
+ *
+ * **Example** (Read a key segment)
+ *
+ * ```ts
+ * import { PathKey } from "@beep/yaml/YamlFormat"
+ *
+ * const key = PathKey.make({ key: "port" })
+ * PathKey.is(key) // => true
+ * String(key) // => "port"
+ * ```
+ *
+ * @category models
+ */
+export class PathKey extends S.TaggedClass<PathKey, { readonly brand: unique symbol }>($I.id("PathKey"))(
+  "PathKey",
+  {
+    key: S.String.pipe(S.annotateKey({ description: "The mapping key the modification asked for" }))
+  },
+  {
+    description: "A mapping key in a failed modification's echoed path."
+  }
+) {
+  static readonly is = S.is(this)
+
+  override toString(): string {
+    return this.key
+  }
+}
+
+export declare namespace PathKey {
+  /**
+   * `PathKey` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly _tag: "PathKey"
+    readonly key: string
+  }
+}
+
+/**
+ * A finite sequence index, as a failed modification's echoed `path` holds it.
+ *
+ * **When to use**
+ *
+ * Use to tell an index apart from a key when reading `YamlModificationError.path`.
+ *
+ * **Details**
+ *
+ * Its `toString` is the number's own spelling. NaN and the infinities are a `NonFiniteIndex` instead.
+ *
+ * **Example** (Read an index segment)
+ *
+ * ```ts
+ * import { FiniteIndex } from "@beep/yaml/YamlFormat"
+ *
+ * const index = FiniteIndex.make({ index: 2 })
+ * FiniteIndex.is(index) // => true
+ * String(index) // => "2"
+ * ```
+ *
+ * @category models
+ */
+export class FiniteIndex extends S.TaggedClass<FiniteIndex, { readonly brand: unique symbol }>($I.id("FiniteIndex"))(
+  "FiniteIndex",
+  {
+    index: S.Finite.pipe(S.annotateKey({ description: "The finite sequence index the modification asked for" }))
+  },
+  {
+    description: "A finite sequence index in a failed modification's echoed path."
+  }
+) {
+  static readonly is = S.is(this)
+
+  override toString(): string {
+    return String(this.index)
+  }
+}
+
+export declare namespace FiniteIndex {
+  /**
+   * `FiniteIndex` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly _tag: "FiniteIndex"
+    readonly index: number
+  }
+}
+
+/**
+ * One segment of a failed modification's echoed path: a key, a finite index or a non-finite index, each tagged.
+ *
+ * **When to use**
+ *
+ * Use to read `YamlModificationError.path` one segment at a time, with `.match` or `.guards`.
+ *
+ * **Example** (Spell an echoed segment)
+ *
+ * ```ts
+ * import { EchoedPathSegment, PathKey } from "@beep/yaml/YamlFormat"
+ *
+ * const spelled = EchoedPathSegment.match(PathKey.make({ key: "port" }), {
+ *   PathKey: (segment) => segment.key,
+ *   FiniteIndex: (segment) => String(segment.index),
+ *   NonFiniteIndex: (segment) => segment.kind
+ * })
+ * console.log(spelled) // port
+ * ```
+ *
+ * @category models
+ */
+export const EchoedPathSegment = S.Union([PathKey, FiniteIndex, NonFiniteIndex]).pipe(
+  S.toTaggedUnion("_tag"),
+  $I.annotate("EchoedPathSegment", {
+    description: "A key, a finite index or a non-finite index in a failed modification's echoed path."
+  })
+)
+
+/**
+ * @category type-level
+ */
+export type EchoedPathSegment = typeof EchoedPathSegment.Type
+
+export declare namespace EchoedPathSegment {
+  /**
+   * `EchoedPathSegment` as it is encoded.
+   *
+   * @category models
+   */
+  export type Encoded = PathKey.Encoded | FiniteIndex.Encoded | NonFiniteIndex.Encoded
+}
+
+const echoSegment = (segment: string | number): EchoedPathSegment =>
+  P.isString(segment)
+    ? PathKey.make({ key: segment })
+    : isFiniteIndex(segment)
+      ? FiniteIndex.make({ index: segment })
+      : NonFiniteIndex.make({ kind: nonFiniteIndexKind(segment) })
+
+const echoErrorPath = (path: YamlPath): ReadonlyArray<EchoedPathSegment> => A.map(path, echoSegment)
 
 /**
  * **Details**
@@ -301,11 +448,11 @@ const echoErrorPath = (path: YamlPath) =>
  * **Example** (Inspect a structured modification failure)
  *
  * ```ts
- * import { YamlModificationError } from "@beep/yaml/YamlFormat";
+ * import { PathKey, YamlModificationError } from "@beep/yaml/YamlFormat";
  * import { YamlDiagnostic } from "@beep/yaml/YamlDiagnostic";
  *
  * const error = YamlModificationError.make({
- *   path: ["port"],
+ *   path: [PathKey.make({ key: "port" })],
  *   diagnostics: [YamlDiagnostic.fromRaw({
  *     code: "PathNotFound", message: "Missing port", offset: 0, length: 0,
  *   }, "")],
@@ -320,10 +467,10 @@ export class YamlModificationError extends S.TaggedError<YamlModificationError, 
 )(
   "YamlModificationError",
   {
-    path: S.Array(S.Union([S.String, S.Finite, NonFiniteIndex])).pipe(
+    path: S.Array(EchoedPathSegment).pipe(
       S.annotateKey({
         description:
-          "Requested modification location, expressed as mapping keys, finite sequence indices, or tagged non-finite indices"
+          "Requested modification location, each segment a tagged mapping key, finite sequence index or non-finite index"
       })
     ),
     diagnostics: S.Array(YamlDiagnostic).pipe(
@@ -345,9 +492,9 @@ export class YamlModificationError extends S.TaggedError<YamlModificationError, 
    * **Example** (Read the display summary)
    *
    * ```ts
-   * import { YamlModificationError } from "@beep/yaml/YamlFormat";
+   * import { PathKey, YamlModificationError } from "@beep/yaml/YamlFormat";
    *
-   * const error = YamlModificationError.make({ path: ["port"], diagnostics: [] });
+   * const error = YamlModificationError.make({ path: [PathKey.make({ key: "port" })], diagnostics: [] });
    * console.log(JSON.stringify(error.message)) // "Modification failed at path [port]: "
    * ```
    *
@@ -371,11 +518,7 @@ export declare namespace YamlModificationError {
    */
   export interface Encoded {
     readonly _tag: "YamlModificationError"
-    readonly path: ReadonlyArray<
-      | string
-      | number
-      | { readonly _tag: "NonFiniteIndex"; readonly kind: "NaN" | "PositiveInfinity" | "NegativeInfinity" }
-    >
+    readonly path: ReadonlyArray<EchoedPathSegment.Encoded>
     readonly diagnostics: ReadonlyArray<YamlDiagnostic.Encoded>
   }
 }
