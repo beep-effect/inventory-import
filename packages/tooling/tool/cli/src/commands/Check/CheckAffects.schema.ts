@@ -13,7 +13,7 @@ import * as Str from "effect/String"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../internal/identity.ts"
-import { ProfilePackage, alwaysRunMatch, alwaysRunWhy, ownerOf, reachedFrom } from "./CheckProfile.schema.ts"
+import { ProfilePackage, alwaysRunMatch, alwaysRunWhy, lockfile, ownerOf, reachedFrom } from "./CheckProfile.schema.ts"
 
 /**
  * A change and the job it may select
@@ -245,7 +245,9 @@ export const affectsVerdict = (input: AffectsInput): AffectsVerdict => {
         })
       ],
       onNone: () =>
-        ownerOf(input.packages)(file).pipe(
+        file === lockfile
+          ? [AffectsMatch.make({ file, why: `this command does not read what ${lockfile} reaches` })]
+          : ownerOf(input.packages)(file).pipe(
           O.filter((pkg) => A.contains(reached, pkg.name)),
           O.match({
             onNone: () => [],

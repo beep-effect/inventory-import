@@ -1,0 +1,179 @@
+/**
+ * What a change to `bun.lock` reaches, read from the lock on both sides: the workspaces whose resolved packages
+ * changed, or every job when that cannot be told. A rule file of the profile.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as Equal from "effect/Equal"
+import * as HashSet from "effect/HashSet"
+import * as O from "effect/Option"
+import * as P from "effect/Predicate"
+import * as R from "effect/Record"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+
+import { jsoncOf } from "../../Text.schema.ts"
+import { LockReach } from "./CheckProfile.schema.ts"
+
+/** A map as the lock writes it, each value as written: the lock's sections, a section, an entry's metadata. */
+const Keyed = S.Record(S.String, S.Unknown)
+type Keyed = typeof Keyed.Type
+
+const decodeKeyed = S.decodeUnknownOption(Keyed)
+const decodeLock = S.decodeOption(jsoncOf(Keyed))
+
+/** The sections a workspace's entry or a package's metadata lists dependency names in. */
+const dependencySections = ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"] as const
+
+/** A field of a value that is a map, read as a map; none when either is not. */
+const keyedField =
+  (field: string) =>
+  (value: unknown): O.Option<Keyed> =>
+    O.flatMap(decodeKeyed(value), (keyed) => O.flatMap(R.get(keyed, field), decodeKeyed))
+
+/** The names a value lists in its dependency sections, when it is a map; none otherwise. */
+const namesIn = (value: unknown): ReadonlyArray<string> =>
+  A.flatMap(dependencySections, (section) => O.match(keyedField(section)(value), { onNone: A.empty, onSome: R.keys }))
+
+/** One side of the change: its workspaces by folder and its packages by key, as written. */
+interface Side {
+  readonly workspaces: Keyed
+  readonly packages: Keyed
+}
+
+/** The keys whose value differs between two maps, a key on one side only among them. */
+const changedKeys = ({ before, after }: { readonly before: Keyed; readonly after: Keyed }): ReadonlyArray<string> =>
+  A.filter(
+    A.dedupe([...R.keys(before), ...R.keys(after)]),
+    (key) => !Equal.equals(R.get(before, key), R.get(after, key))
+  )
+
+/** A package entry that is a workspace's own (`name@workspace:folder`): the workspace graph carries that edge. */
+const isWorkspaceEntry = (entry: unknown): boolean =>
+  A.isArray(entry) && O.exists(A.head(entry), (first) => P.isString(first) && Str.includes("@workspace:")(first))
+
+/**
+ * The keys a name asked from a key may resolve to: nested under the asker (`parent/name`, at each prefix of the
+ * asker's key that ends at a slash) or hoisted (`name`). Every one present is taken, so a nesting read the wrong way
+ * reaches more, never less.
+ */
+const candidates = ({ parent, name }: Asked): ReadonlyArray<string> => {
+  const parts = Str.split("/")(parent)
+  const prefixes = Str.isNonEmpty(parent)
+    ? A.map(A.range(1, parts.length), (count) => A.join(A.take(parts, count), "/"))
+    : A.empty<string>()
+  return [...A.map(prefixes, (prefix) => `${prefix}/${name}`), name]
+}
+
+/** A dependency name asked by a key of the lock: a package's key, or a workspace's package name. */
+interface Asked {
+  readonly parent: string
+  readonly name: string
+}
+
+/** The package name a value of the lock gives, when it is a map that names one. */
+const nameIn = (value: unknown): O.Option<string> =>
+  O.flatMap(decodeKeyed(value), (keyed) =>
+    O.filter(O.filter(R.get(keyed, "name"), P.isString), (name): name is string => Str.isNonEmpty(name))
+  )
+
+/**
+ * Whether a workspace's dependencies, followed through the packages they resolve to (dependencies, optional ones and
+ * peers, optional peers among them), meet a changed package. The walk stops at another workspace's entry: the
+ * workspace graph carries that edge.
+ */
+const meets =
+  ({ side, changed }: { readonly side: Side; readonly changed: HashSet.HashSet<string> }) =>
+  (folder: string): boolean => {
+    const entry = O.getOrUndefined(R.get(side.workspaces, folder))
+    const self = O.getOrElse(nameIn(entry), () => "")
+    const step = ({
+      frontier,
+      seen
+    }: {
+      readonly frontier: ReadonlyArray<Asked>
+      readonly seen: HashSet.HashSet<string>
+    }): boolean => {
+      const keys = A.dedupe(
+        A.filter(A.flatMap(frontier, candidates), (key) => R.has(side.packages, key) && !HashSet.has(seen, key))
+      )
+      if (!A.isReadonlyArrayNonEmpty(keys)) return false
+      if (A.some(keys, (key) => HashSet.has(changed, key))) return true
+      const next = A.flatMap(keys, (key) => {
+        const tuple = O.getOrUndefined(R.get(side.packages, key))
+        return A.isArray(tuple) && !isWorkspaceEntry(tuple)
+          ? A.map(A.flatMap(tuple, namesIn), (name): Asked => ({ parent: key, name }))
+          : A.empty<Asked>()
+      })
+      return step({ frontier: next, seen: HashSet.union(seen, HashSet.fromIterable(keys)) })
+    }
+    return step({
+      frontier: A.map(namesIn(entry), (name): Asked => ({ parent: self, name })),
+      seen: HashSet.empty()
+    })
+  }
+
+/** The root workspace's key in the lock: its tools are what every task runs. */
+const root = ""
+
+/** One side of the lock, or none when it does not read. */
+const sideOf = (text: string): O.Option<{ readonly sections: Keyed; readonly side: Side }> =>
+  O.flatMap(decodeLock(text), (sections) =>
+    O.map(
+      O.all([
+        decodeKeyed(O.getOrElse(R.get(sections, "workspaces"), () => ({}))),
+        decodeKeyed(O.getOrElse(R.get(sections, "packages"), () => ({})))
+      ]),
+      ([workspaces, packages]) => ({ sections, side: { workspaces, packages } })
+    )
+  )
+
+/**
+ * What a change to the lockfile reaches, from its text before and after: none for a side where the file is absent.
+ * `Everything` when a side is absent or does not read, when a section other than `workspaces` and `packages` changed
+ * (the root manifest writes them: `catalog`, `overrides`, `patchedDependencies`, `trustedDependencies`, the lock's
+ * own version), when the root workspace's entry changed or its dependencies meet a changed package, or when a
+ * reached workspace names no package. Otherwise `Workspaces`: each workspace whose own entry changed, or whose
+ * dependencies, followed on either side, meet a package whose entry was added, removed or changed; by the names its
+ * entry gives on either side.
+ *
+ * @category converting
+ */
+export const lockReach = (options: {
+  readonly before: O.Option<string>
+  readonly after: O.Option<string>
+}): LockReach => {
+  const everything = (why: string) => LockReach.cases.Everything.make({ why })
+  if (O.isNone(options.before) || O.isNone(options.after))
+    return everything(`it is ${O.isNone(options.before) ? "new" : "gone"}, so no two sides can be compared`)
+  const before = sideOf(options.before.value)
+  const after = sideOf(options.after.value)
+  if (O.isNone(before) || O.isNone(after))
+    return everything(`its ${O.isNone(before) ? "base" : "new"} text does not read as a lockfile`)
+  const sections = A.filter(
+    changedKeys({ before: before.value.sections, after: after.value.sections }),
+    (key) => key !== "workspaces" && key !== "packages"
+  )
+  if (A.isReadonlyArrayNonEmpty(sections))
+    return everything(`its ${A.join(sections, ", ")} changed, which the root manifest writes for every workspace`)
+  const sides = [before.value.side, after.value.side]
+  const ownChanged = changedKeys({ before: before.value.side.workspaces, after: after.value.side.workspaces })
+  const changed = HashSet.fromIterable(
+    changedKeys({ before: before.value.side.packages, after: after.value.side.packages })
+  )
+  const folders = A.dedupe(A.flatMap(sides, (side) => R.keys(side.workspaces)))
+  const reached = A.dedupe([
+    ...ownChanged,
+    ...A.filter(folders, (folder) => A.some(sides, (side) => meets({ side, changed })(folder)))
+  ])
+  if (A.contains(reached, root)) return everything("it reaches the root workspace, whose tools every task runs")
+  const named = A.map(reached, (folder) => ({
+    folder,
+    names: A.dedupe(A.flatMap(sides, (side) => O.toArray(O.flatMap(R.get(side.workspaces, folder), nameIn))))
+  }))
+  const unnamed = A.findFirst(named, ({ names }) => !A.isReadonlyArrayNonEmpty(names))
+  if (O.isSome(unnamed)) return everything(`it reaches ${unnamed.value.folder}, whose entry names no package`)
+  return LockReach.cases.Workspaces.make({ names: A.dedupe(A.flatMap(named, ({ names }) => names)) })
+}

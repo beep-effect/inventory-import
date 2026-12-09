@@ -17,7 +17,7 @@ import { RepoError } from "../../Cli.errors.ts"
 import { Manifest } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
 import { readEntries } from "../../Text.schema.ts"
-import { ProfilePackage } from "./CheckProfile.schema.ts"
+import { ProfilePackage, lockfile } from "./CheckProfile.schema.ts"
 
 /**
  * The paths changed since a commit, the working tree's and untracked ones included, from the repository's root.
@@ -152,4 +152,15 @@ export const packagesAt = Effect.fn("Check.packagesAt")(function* (options: {
     { concurrency: 1 }
   )
   return A.getSomes(read)
+})
+
+/**
+ * The lockfile's text at a commit, read from git; none when the commit holds no lockfile or git refuses.
+ *
+ * @category programs
+ */
+export const lockAt = Effect.fn("Check.lockAt")(function* (rev: string): Effect.fn.Return<O.Option<string>, RepoError, Repo> {
+  const repo = yield* Repo
+  const answer = yield* repo.run("git", ["show", `${rev}:${lockfile}`])
+  return answer.code === 0 ? O.some(answer.stdout) : O.none()
 })

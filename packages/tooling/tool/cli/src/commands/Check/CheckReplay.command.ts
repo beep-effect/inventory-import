@@ -16,10 +16,11 @@ import { RepoError } from "../../Cli.errors.ts"
 import { readPullMerges } from "../../GitAnswer.schema.ts"
 import { Repo } from "../../Repo.service.ts"
 import { readEntries, readLine, readLines } from "../../Text.schema.ts"
-import { gitBlob, packagesAt } from "./CheckChange.task.ts"
+import { gitBlob, lockAt, packagesAt } from "./CheckChange.task.ts"
 import { profileFacts } from "./CheckProfile.command.ts"
-import { ProfileInput, ProfileJob, changeProfile, skipsWork } from "./CheckProfile.schema.ts"
+import { LockReach, ProfileInput, ProfileJob, changeProfile, lockfile, skipsWork } from "./CheckProfile.schema.ts"
 import { CheckRunsPage, ReplayRow, lastConclusion, replayLines, replaySentence } from "./CheckReplay.schema.ts"
+import { lockReach } from "./LockReach.rules.ts"
 
 /**
  * Classifies each merged pull request, or the latest `last` of them, and prints one line a job, then the pull
@@ -84,8 +85,14 @@ export const checkReplay = Effect.fn("Check.replay")(function* (options: {
       const diff = yield* git(["diff", "--name-only", "-z", base, commit, "--"])
       const changedFiles = yield* readEntries(diff)
       const packages = yield* packagesAt({ rev: commit, blobText }).pipe(Effect.provideService(Repo, repo))
+      const lock = A.contains(changedFiles, lockfile)
+        ? lockReach({
+            before: yield* lockAt(base).pipe(Effect.provideService(Repo, repo)),
+            after: yield* lockAt(commit).pipe(Effect.provideService(Repo, repo))
+          })
+        : LockReach.cases.NotRead.make({})
       return A.map(ProfileJob.literals, (job) => {
-        const profile = changeProfile(ProfileInput.make({ job, base, packages, taskReads, changedFiles }))
+        const profile = changeProfile(ProfileInput.make({ job, base, packages, taskReads, changedFiles, lock }))
         return ReplayRow.make({
           pull,
           commit,
