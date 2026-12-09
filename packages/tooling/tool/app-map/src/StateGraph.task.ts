@@ -98,44 +98,54 @@ export const recordSnapshot = Effect.fn("Map.recordSnapshot")(function* (input: 
   const bytes = yield* fs
     .readFile(real)
     .pipe(Effect.mapError(() => StateGraphError.make({ message: `Could not read the snapshot ${input.snapshot}` })))
-  const held = yield* store.read(input.graph)
-  const graph = yield* O.match(held, {
-    onSome: Effect.succeed,
-    onNone: () =>
-      O.match(input.walk, {
-        onNone: () =>
-          Effect.fail(
-            StateGraphError.make({ message: "A new state graph needs --driver and --harness on its first state" })
-          ),
-        onSome: (walk) =>
-          Effect.succeed(StateGraph.make({ target: input.target.id, ...walk, states: [], transitions: [] }))
-      })
-  })
-  if (graph.target !== input.target.id)
-    return yield* StateGraphError.make({
-      message: `The state graph is target ${graph.target}'s, not ${input.target.id}'s`
-    })
-  const step = input.step
-  if (O.isSome(step) && !A.some(graph.states, (state) => state.id === step.value.from))
-    return yield* StateGraphError.make({ message: `The graph holds no state ${step.value.from} to step from` })
+  const decoded = new TextDecoder().decode(bytes)
+  const snapshotFile = SnapshotFile.make({ path: real, sha256: bytesToHex(sha256(bytes)) })
   const seenAt = yield* DateTime.now
-  const state = stateOf({
-    path: page.pathname,
-    snapshot: new TextDecoder().decode(bytes),
-    file: SnapshotFile.make({ path: real, sha256: bytesToHex(sha256(bytes)) }),
-    hosts: input.target.hosts,
-    templates: A.dedupe(A.map(graph.states, (entry) => entry.route)),
-    seenAt
-  })
-  if (isDenied({ route: state.route, target: input.target }))
-    return yield* StateGraphError.make({ message: `The target denies or never records ${state.route}` })
-  const next = recordState({ graph, state, step })
-  yield* store.write({ file: input.graph, graph: next.graph })
-  return StateReceipt.make({
-    state: next.state,
-    added: next.added,
-    states: next.graph.states.length,
-    graph: input.graph
+  return yield* store.update({
+    file: input.graph,
+    change: Effect.fnUntraced(function* (
+      held: O.Option<StateGraph>
+    ): Effect.fn.Return<{ readonly graph: StateGraph; readonly result: StateReceiptType }, StateGraphError> {
+      const graph = yield* O.match(held, {
+        onSome: Effect.succeed,
+        onNone: () =>
+          O.match(input.walk, {
+            onNone: () =>
+              Effect.fail(
+                StateGraphError.make({ message: "A new state graph needs --driver and --harness on its first state" })
+              ),
+            onSome: (walk) =>
+              Effect.succeed(StateGraph.make({ target: input.target.id, ...walk, states: [], transitions: [] }))
+          })
+      })
+      if (graph.target !== input.target.id)
+        return yield* StateGraphError.make({
+          message: `The state graph is target ${graph.target}'s, not ${input.target.id}'s`
+        })
+      const step = input.step
+      if (O.isSome(step) && !A.some(graph.states, (state) => state.id === step.value.from))
+        return yield* StateGraphError.make({ message: `The graph holds no state ${step.value.from} to step from` })
+      const state = stateOf({
+        path: page.pathname,
+        snapshot: decoded,
+        file: snapshotFile,
+        hosts: input.target.hosts,
+        templates: A.dedupe(A.map(graph.states, (entry) => entry.route)),
+        seenAt
+      })
+      if (isDenied({ route: state.route, target: input.target }))
+        return yield* StateGraphError.make({ message: `The target denies or never records ${state.route}` })
+      const next = recordState({ graph, state, step })
+      return {
+        graph: next.graph,
+        result: StateReceipt.make({
+          state: next.state,
+          added: next.added,
+          states: next.graph.states.length,
+          graph: input.graph
+        })
+      }
+    })
   })
 })
 

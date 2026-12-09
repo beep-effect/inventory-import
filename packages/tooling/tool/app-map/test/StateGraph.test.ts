@@ -260,6 +260,40 @@ layer(Layer.mergeAll(NodeServices.layer, StateGraphStore.layer.pipe(Layer.provid
     )
 
     it.effect(
+      "keeps every state when several commands record into one graph at once",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        StateGraphError | PlatformError.PlatformError,
+        FileSystem.FileSystem | Path.Path | Scope.Scope | StateGraphStore
+      > {
+        const fs = yield* FileSystem.FileSystem
+        const paths = yield* Path.Path
+        const store = yield* StateGraphStore
+        const saved = yield* files
+        const base = { target: saved.target, graph: saved.graph, step: O.none(), walk }
+        yield* recordSnapshot({ ...base, snapshot: saved.items, url: `http://${host}/items` })
+        const screens = yield* Effect.forEach(
+          ["Alder", "Birch", "Cedar", "Douglas", "Elm", "Fir"],
+          (name) =>
+            fs
+              .writeFileString(paths.join(saved.bundles, `${name}.yml`), `${items}- heading "${name}" [level=2]\n`)
+              .pipe(Effect.as(paths.join(saved.bundles, `${name}.yml`))),
+          { concurrency: 1 }
+        )
+        const receipts = yield* Effect.forEach(
+          screens,
+          (snapshot) => recordSnapshot({ ...base, walk: O.none(), snapshot, url: `http://${host}/items` }),
+          { concurrency: "unbounded" }
+        )
+        expect(A.every(receipts, (receipt) => receipt.added)).toBe(true)
+        const graph = yield* store.read(saved.graph)
+        expect(O.map(graph, (held) => held.states.length)).toEqual(O.some(7))
+        const left = yield* fs.readDirectory(saved.bundles)
+        expect(A.filter(left, (name) => Str.startsWith(name, "."))).toEqual([".states.json.lock"])
+      })
+    )
+
+    it.effect(
       "refuses to list the routes of a graph another target's walk wrote",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
