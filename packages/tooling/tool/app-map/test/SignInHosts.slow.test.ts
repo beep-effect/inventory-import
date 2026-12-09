@@ -304,4 +304,114 @@ layer(NodeServices.layer)("sign-in hosts", (it) => {
     }, Effect.scoped),
     { timeout: 20000 }
   )
+
+  // An outside identity provider's own sign-in posts a form with headers of its own and repeated keys: all of it passes
+  // while the person signs in, and none after. Then the auth host's refresh, a form with a key in its query, passes
+  // under its rule.
+  it.effect(
+    "sends an identity host anything while the person signs in and nothing after, and a listed form call after landing",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      HttpServerError.ServeError | string | ReadonlyArray<string> | PlatformError.PlatformError | S.SchemaError,
+      FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner | Scope.Scope
+    > {
+      const seen: Array<string> = []
+      const server = (name: string) =>
+        HttpServerRequest.HttpServerRequest.pipe(
+          Effect.flatMap((request) =>
+            request.text.pipe(
+              Effect.orElseSucceed(() => ""),
+              Effect.map((body) => {
+                const said = [name, request.method, request.url, body, request.headers["x-same-domain"] ?? ""]
+                seen.push(Str.trim(A.join(said, " ")))
+                return HttpServerResponse.text("{}", { contentType: "application/json" })
+              })
+            )
+          )
+        )
+      const idp = yield* originFor(server("idp"))
+      const auth = yield* originFor(server("auth"))
+      const { context } = yield* fixtureBrowser({ offline: true })
+      const authHost = new URL(auth).host
+      const target = yield* Target.decodeEffect({
+        id: "identity-fixture",
+        hosts: [authHost],
+        apiHost: authHost,
+        graphqlPaths: [],
+        denyPaths: [],
+        rules: [
+          {
+            address: Target.address.cases.Http.make({ method: "POST", route: "/v1/tokens", host: authHost }),
+            action: Target.action.cases.Call.make({ effect: "Read" }),
+            fields: ["body.org", "query.v"],
+            idFields: []
+          }
+        ],
+        pace: { requestsPerMinute: 60, actionIntervalMs: 1000 },
+        capture: {
+          session: {
+            startUrl: auth + "/start",
+            landingUrl: auth + "/home",
+            signedInSelector: "main",
+            landingSurface: "Fixture home",
+            identityHosts: [new URL(idp).host]
+          },
+          recordHosts: [authHost],
+          denyRoutes: [],
+          denyDialogs: [],
+          maskFields: []
+        },
+        components: [],
+        secrets: [],
+        folders: { raw: "~/data-home/app-map/fixture", lock: "~/data-home/app-map/fixture/lock", map: "~/map" }
+      })
+      let signingIn = false
+      yield* installCaptureHttp({
+        context,
+        target,
+        pace: yield* makeSessionPace(target),
+        mayWrite: () => false,
+        signingIn: () => signingIn,
+        onRefusal: () => undefined,
+        stop: () => undefined
+      })
+      const page = yield* Effect.promise(() => context.newPage())
+      // Each body is a plain literal, so it is written into the page's script as it is.
+      const send = (body: string) =>
+        Effect.promise(() =>
+          page.evaluate(
+            `fetch("/signin/challenge?hl=en", { method: "POST", headers: { ` +
+              `"content-type": "application/x-www-form-urlencoded", "x-same-domain": "1" }, body: "${body}" })` +
+              `.then((reply) => reply.status, () => "refused")`
+          )
+        )
+      signingIn = true
+      yield* Effect.promise(() => page.goto(idp + "/signin"))
+      const whileSigningIn = yield* send("f.req=a&continue=x&continue=y")
+      expect(whileSigningIn).toBe(200)
+      signingIn = false
+      const afterLanding = yield* send("f.req=b")
+      expect(afterLanding).toBe("refused")
+      yield* Effect.promise(() => page.goto(auth + "/me"))
+      // The auth host is the target's: its own header names are the standard set, so the refresh sends none of its own.
+      const refresh = (route: string) =>
+        Effect.promise(() =>
+          page.evaluate(
+            `fetch("${route}", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, ` +
+              `body: "org=" }).then((reply) => reply.status, () => "refused")`
+          )
+        )
+      const listed = yield* refresh("/v1/tokens?v=2")
+      expect(listed).toBe(200)
+      const unlisted = yield* refresh("/v1/tokens?w=2")
+      expect(unlisted).toBe("refused")
+      expect(A.filter(seen, (said) => !Str.includes(said, "favicon"))).toEqual([
+        "idp GET /signin",
+        "idp POST /signin/challenge?hl=en f.req=a&continue=x&continue=y 1",
+        "auth GET /me",
+        "auth POST /v1/tokens?v=2 org="
+      ])
+    }, Effect.scoped),
+    { timeout: 20000 }
+  )
 })

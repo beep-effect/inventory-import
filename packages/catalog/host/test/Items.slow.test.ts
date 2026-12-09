@@ -1,7 +1,8 @@
 import { expect, layer } from "@effect/vitest"
-import { assertNone, assertTrue } from "@effect/vitest/utils"
+import { assertNone, assertSome, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
+import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
@@ -515,6 +516,41 @@ layer(fixture)("the D1 Items endpoints", (it) => {
         yield* sql`SELECT json_extract(fact, '$.sku') AS sku, json_extract(fact, '$.name') AS name FROM activity WHERE organizationId = ${editor.organizationId}
         AND action = 'ItemEdited' AND json_extract(fact, '$.sku') = 'ABC-0005'`
       expect(edits).toEqual([])
+    })
+  )
+  it.effect(
+    "stores an aisle label an edit gives, reads it back, clears it to NULL, and leaves other items without one",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Cause.NoSuchElementError | Forbidden | ItemChanged | ItemNotFound | SqlError.SqlError | StorageUnavailable,
+      ItemsNeeds | SqlClient.SqlClient
+    > {
+      const items = yield* itemsEndpoints
+      const sql = yield* SqlClient.SqlClient
+      const listed = yield* items.list()
+      const target = yield* Effect.fromOption(A.findFirst(listed, (item) => item.sku === "ABC-0004"))
+      // An item the import created has no aisle label.
+      assertNone(target.aisleLabel)
+      const labelled = yield* items.edit({
+        params: { id: target.id },
+        payload: ItemEdit.make(Struct.assign(target, { aisleLabel: O.some("Aisle 12, bay 4") }))
+      })
+      assertSome(labelled.aisleLabel, "Aisle 12, bay 4")
+      // Read again from D1, as a reload does.
+      const relisted = yield* items.list()
+      const reread = yield* Effect.fromOption(A.findFirst(relisted, (item) => item.id === target.id))
+      assertSome(reread.aisleLabel, "Aisle 12, bay 4")
+      const cleared = yield* items.edit({
+        params: { id: target.id },
+        payload: ItemEdit.make(Struct.assign(labelled, { aisleLabel: O.none() }))
+      })
+      assertNone(cleared.aisleLabel)
+      const stored =
+        yield* sql`SELECT sku, aisleLabel FROM item WHERE organizationId = ${editor.organizationId} AND sku IN ('ABC-0003', 'ABC-0004') ORDER BY sku`
+      expect(stored).toEqual([
+        { sku: "ABC-0003", aisleLabel: null },
+        { sku: "ABC-0004", aisleLabel: null }
+      ])
     })
   )
 })

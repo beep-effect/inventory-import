@@ -12,6 +12,8 @@ options:
   - "Redirect plus SignIn posts"
 recommended: "Reads and SignIn rules only"
 answer: "Reads and SignIn rules only"
+superseded_by:
+  - "explorations/app-mapping-tools/decisions/2026-12-09-http-rules-read-form-bodies-and-listed-query-keys#a form post to a sign-in host is held"
 ---
 
 # A sign-in host gets reads and sign-in calls only
