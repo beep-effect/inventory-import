@@ -1314,7 +1314,11 @@ function CellEditorPopover<TData extends RowData>({
     <Popover
       open={open}
       onOpenChange={(nextOpen, details) => {
-        if (!nextOpen && details.reason === "outside-press" && getIsOnCell({ containerRef, target: details.event?.target })) {
+        if (
+          !nextOpen &&
+          details.reason === "outside-press" &&
+          getIsOnCell({ containerRef, target: details.event?.target })
+        ) {
           details.cancel()
           return
         }

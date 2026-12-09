@@ -202,9 +202,7 @@ function makeStepper(registry: AtomRegistry.AtomRegistry): StepperInstance {
         catch: (cause) => new Cause.UnknownError(cause)
       })
       return Effect.isEffect(validation) ? yield* validation : validation
-    }).pipe(
-      Effect.catch(() => Effect.as(Effect.logDebug("Stepper validation failed"), false))
-    )
+    }).pipe(Effect.catch(() => Effect.as(Effect.logDebug("Stepper validation failed"), false)))
     if (answer && MutableRef.get(asked) === check.mine) {
       commit({ value: check.value, details: check.details })
     }
