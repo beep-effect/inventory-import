@@ -469,6 +469,11 @@ For rows 7, 9 and 10 the table links the job that observed the failure. The refr
 now also include the respective repairs: [row 7](https://github.com/beep-effect/inventory-import/commit/f5e34666a31b98f47dc461b12abf1abb709a019b) and [row 9](https://github.com/beep-effect/inventory-import/commit/7a368d55d27bf06303f63f529234bb08b8ff1b55).
 Their later runs test the combined changes. The repair PRs in the table carry the changes to main.
 
+On December 9 Benjamin accepted each of the 18 lines by dialog, in rounds of four: 13 as fixed, 3 and 14 and 15 as
+accepted as written, and 6 and 17 as carried by alchemy-domain-uptake. Each answer is its own decision,
+`decisions/2026-12-09-step-9-line-<nn>-*.md`, for example [line 1](decisions/2026-12-09-step-9-line-01-accepted.md)
+and [line 6](decisions/2026-12-09-step-9-line-06-confirmed.md).
+
 | # | The line | Where it stands on `main` | What is done with it | Status |
 | --- | --- | --- | --- | --- |
 | 1 | A weak name guess's panel is never seen on screen; a test covers the rule | The rule `Fix.weakGuess` has its test; nothing tests that a row offers the guess, and no gallery state shows the panel | Fix: a review gallery state with a low-rated guess, looked at, and a test on the row's answer | done [history](history/2026-12-03-step-9-line-1.md) |
