@@ -603,12 +603,9 @@ describe("what does not compile", () => {
         omit: ["note"]
       })
     )
-    const key: O.Option<string> = metadata.property("key").get(PropertyReadRow.make({ key: "A-1", note: "" }))
+    const key: O.Option<string> = metadata.properties.key.get(PropertyReadRow.make({ key: "A-1", note: "" }))
     expect(key).toEqual(O.some("A-1"))
+    // @ts-expect-error "note" was left out, so it is not a property
     expect(metadata.properties.note).toBeUndefined()
-    expect(() => {
-      // @ts-expect-error "note" was omitted from the typed property names
-      metadata.property("note")
-    }).toThrow()
   })
 })

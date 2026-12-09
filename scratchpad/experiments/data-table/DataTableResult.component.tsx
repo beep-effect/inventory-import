@@ -622,12 +622,11 @@ const linesOf = <Row,>(input: {
     MutableHashMap.set(drawnLines, index, { element })
     return element
   }
-  const kinds = A.map(input.entries, (entry) => (Entry.$is("Group")(entry) ? ("Group" as const) : ("Item" as const)))
-  const keys = A.map(input.entries, input.lineOf)
   return {
     count: input.entries.length,
-    kindOf: (index) => kinds[index] ?? "Item",
-    keyOf: (index) => keys[index] ?? "",
+    kindOf: (index) => (O.exists(A.get(input.entries, index), Entry.$is("Group")) ? "Group" : "Item"),
+    // The frame asks only for the lines it counts, so a place past the end names no line.
+    keyOf: (index) => O.match(A.get(input.entries, index), { onNone: () => "", onSome: input.lineOf }),
     openOf: (index) => O.exists(A.get(input.entries, index), (entry) => Entry.$is("Group")(entry) && entry.open),
     // A line drawn before in this draw is given again; any other is drawn now.
     draw: dual(2, (index: number, rowIndex: number | undefined): React.ReactNode =>

@@ -166,7 +166,7 @@ export const attacks = () => {
   // HOLDS V2/T2/E2: an optional key's cell gets a number only when the row has one; an absent one draws Blank.
   const v2 = Table.of(metadata, cellKit).columns("reorderPoint").column("reorderPoint", { cell: "Whole" })
   // @ts-expect-error V2b: the accessor admits absence: it gives Option<number>, never a bare number
-  const v2b = (row: ItemRow): number => metadata.property("reorderPoint").get(row)
+  const v2b = (row: ItemRow): number => metadata.properties.reorderPoint.get(row)
 
   // --- Offers an override or an entry cannot have ------------------------------------------------------------------
 

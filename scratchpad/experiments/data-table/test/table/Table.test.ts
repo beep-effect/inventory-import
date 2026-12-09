@@ -500,7 +500,7 @@ describe("F18: a value inside a list or a group of fields", () => {
   )
 
   it("keeps a nested value type's identity in the metadata: a vendor's unit cost is still a unit cost", () => {
-    const vendors = metadata.property("vendors").definition.dataType
+    const vendors = metadata.properties.vendors.definition.dataType
     const element = vendors.type === "Array" ? O.some(vendors.elementType) : O.none()
     const unitCost = O.flatMap(element, (type) =>
       type.type === "Struct" ? A.findFirst(type.fields, (field) => field.apiName === "unitCost") : O.none()

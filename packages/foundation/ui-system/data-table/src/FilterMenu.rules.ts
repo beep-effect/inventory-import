@@ -22,6 +22,7 @@ import type { TableQuery } from "@beep/table-schema/TableQuery"
 import { daysOfInstantFilter, holdsInstants, instantFilterOfDays } from "./DayOnInstant.rules.ts"
 import type { PropertyDescription } from "./Metadata.rules.ts"
 import {
+  conditionKindOf,
   conditionOfDraft,
   conditionsOf,
   fromFilter,
@@ -370,37 +371,40 @@ export interface MenuField<C> {
 
 /**
  * The fields the filter menu offers: the table's columns in the table's own order, the order of its headings and of
- * the View list, each read as the kind `kindOf` gives it and kept when that kind offers it a comparison.
+ * the View list, each read as the kind `chosen` gives it, else as its type reads (`conditionKindOf`), and kept when
+ * that kind offers it a comparison.
  *
  * @category getters
  */
 export const menuFields: {
   /**
-   * Data-last: how each column is read first, for a call on the table's columns.
+   * Data-last: the kind each column is chosen to be read as first, for a call on the table's columns.
    *
    * **Example** (A number column with a range offers its bounds)
    *
    * ```ts
    * import * as A from "effect/Array"
+   * import * as O from "effect/Option"
    * import { IntegerType } from "@beep/table-schema/DataType"
    * import { PropertyDefinition } from "@beep/table-schema/Property"
    * import { menuFields } from "@inventory/data-table/FilterMenu.rules"
    *
    * const quantity = { name: "quantity", definition: PropertyDefinition.make({ dataType: IntegerType.make({}) }) }
-   * const fields = menuFields(() => "Number")([{ property: quantity, filters: ["Range"] }])
+   * const fields = menuFields(() => O.none())([{ property: quantity, filters: ["Range"] }])
    * A.map(fields, (field) => field.operators.length) // => [5]
    * ```
    */
   <C extends Pick<ResolvedColumn<never>, "filters" | "property">>(
-    kindOf: (column: C) => ConditionKind
+    chosen: (column: C) => O.Option<ConditionKind>
   ): (columns: ReadonlyArray<C>) => ReadonlyArray<MenuField<C>>
   /**
-   * Data-first: the table's columns and how each is read.
+   * Data-first: the table's columns and the kind each is chosen to be read as.
    *
    * **Example** (A column with no comparison is left out)
    *
    * ```ts
    * import * as A from "effect/Array"
+   * import * as O from "effect/Option"
    * import { IntegerType } from "@beep/table-schema/DataType"
    * import { PropertyDefinition } from "@beep/table-schema/Property"
    * import { menuFields } from "@inventory/data-table/FilterMenu.rules"
@@ -412,24 +416,29 @@ export const menuFields: {
    *     { property: quantity, filters: ["Range"] },
    *     { property: cost, filters: [] }
    *   ],
-   *   () => "Number"
+   *   () => O.some("Number")
    * )
    * A.map(fields, (field) => field.column.property.name) // => ["quantity"]
    * ```
    */
   <C extends Pick<ResolvedColumn<never>, "filters" | "property">>(
     columns: ReadonlyArray<C>,
-    kindOf: (column: C) => ConditionKind
+    chosen: (column: C) => O.Option<ConditionKind>
   ): ReadonlyArray<MenuField<C>>
 } = dual(
   2,
   <C extends Pick<ResolvedColumn<never>, "filters" | "property">>(
     columns: ReadonlyArray<C>,
-    kindOf: (column: C) => ConditionKind
+    chosen: (column: C) => O.Option<ConditionKind>
   ): ReadonlyArray<MenuField<C>> =>
     A.filterMap(columns, (column) => {
-      const kind = kindOf(column)
-      const operators = operatorsAs(column, kind)
-      return A.isReadonlyArrayNonEmpty(operators) ? Result.succeed({ column, kind, operators }) : Result.failVoid
+      const fieldAs = (kind: ConditionKind): Result.Result<MenuField<C>, void> => {
+        const operators = operatorsAs(column, kind)
+        return A.isReadonlyArrayNonEmpty(operators) ? Result.succeed({ column, kind, operators }) : Result.failVoid
+      }
+      return O.match(chosen(column), {
+        onNone: () => fieldAs(conditionKindOf(column.property.definition)),
+        onSome: fieldAs
+      })
     })
 )
