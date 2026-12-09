@@ -35,3 +35,7 @@ The [SPEC](SPEC.md) holds the capabilities and their acceptance checks. A step t
 ## Current blocker
 
 None. Every decision the steps named was answered on 2026-12-05 and is linked from the SPEC.
+
+## Follow-ups
+
+- Contain the DOM library that SSO brings into the Worker. `@better-auth/sso`'s typings import samlify, whose XML dependencies (`@xmldom/xmldom`, `xpath`) declare `lib="dom"`. Once the plugin composition imports the SSO plugin, the app's Worker and test compiles type-check DOM globals that will not exist in the Worker at run time. Step 13's pull request (#1423) only typed `AUTH_EMAIL` and a test's request options so that both compile again. Either stub samlify's types or keep the SSO plugin's typings out of the Worker compile, then add a check that the Worker compile has no DOM library.

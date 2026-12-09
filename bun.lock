@@ -284,6 +284,7 @@
       "devDependencies": {
         "@better-auth/utils": "0.5.3",
         "@effect/vitest": "catalog:",
+        "@peculiar/x509": "1.14.3",
         "@types/node": "catalog:",
         "@types/pg": "catalog:",
         "samlify": "2.13.1",
