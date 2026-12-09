@@ -3,6 +3,8 @@ type: Decision
 title: "typescript/no-implied-eval is a CI law, with app-map's Shapes test exempt"
 date: 2026-12-08
 state: answered
+governs:
+  - packages/tooling/tool/cli/src/commands/Laws/TypedLint.check.ts#shapesTestRunsPrintedCode
 chose: benjamin
 asked: dialog
 options:

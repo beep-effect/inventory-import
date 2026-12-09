@@ -84,10 +84,10 @@ export const manifestOf = (input: {
     name: PackageTarget.packageNameOf(input.target),
     version: "0.0.0",
     private: true,
-    description: O.match(input.description, {
-      onNone: () => `${PackageTarget.wordsOf(input.target)}: what it holds is said here once it holds something`,
-      onSome: (description) => description
-    }),
+    description: O.getOrElse(
+      input.description,
+      () => `${PackageTarget.wordsOf(input.target)}: what it holds is said here once it holds something`
+    ),
     license: "MIT",
     type: "module",
     sideEffects: [],

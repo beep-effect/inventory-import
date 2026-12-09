@@ -303,6 +303,14 @@ export class Kind extends S.Opaque<Kind, { readonly brand: unique symbol }>()(
       }),
       S.OptionFromOptionalKey,
       S.withConstructorDefault(Effect.succeedNone)
+    ),
+    sourceOnly: S.Boolean.pipe(
+      S.annotateKey({
+        description:
+          "Whether only a file under a package's src/ is of the kind; a file of the ending elsewhere has no kind"
+      }),
+      S.withConstructorDefault(Effect.succeed(false)),
+      S.withDecodingDefaultTypeKey(Effect.succeed(false))
     )
   }).pipe($I.annotate("Kind", { description: "One kind of file: what it declares, who holds it, who imports it" }))
 ) {}
@@ -326,6 +334,7 @@ export declare namespace Kind {
     readonly holds?: ReadonlyArray<string>
     readonly beside?: ReadonlyArray<string>
     readonly uiHolds?: UiHolds.Encoded
+    readonly sourceOnly?: boolean
   }
 }
 
@@ -825,6 +834,13 @@ const kindRecords: { readonly [Ending in KindEnding]: Kind } = {
     declares: "the Effects a command of the terminal runs, with the schemas of what they report",
     heldBy: ["tool"],
     importedBy: everyone
+  }),
+  fixture: Kind.make({
+    declares:
+      "a third-party test runner's fixtures, adapted so its tests run behind the tool's own checks; only under a package's src/, so a test's own fixtures keep no kind",
+    heldBy: ["tool"],
+    importedBy: everyone,
+    sourceOnly: true
   })
 }
 
@@ -1195,6 +1211,28 @@ export const endingOf = (file: string): O.Option<string> =>
   O.flatMap(RepoPath.decodeOption(file), (parts) => parts.ending)
 
 /**
+ * The registered kind of a file, by its ending: none when the registry knows no such ending, or when the kind is
+ * `sourceOnly` and the file is not under a package's `src/` (a test's or a scratchpad's `*.fixture.ts` is no fixture).
+ *
+ * **Example** (Reading the fixture kind only under src/)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { registeredKind } from "./Kinds.schema.ts"
+ *
+ * O.isSome(registeredKind("packages/x/src/Playwright.fixture.ts")) // => true
+ * O.isSome(registeredKind("packages/x/test/fixtures/Browser.fixture.ts")) // => false
+ * ```
+ *
+ * @category getters
+ */
+export const registeredKind = (file: string): O.Option<Kind> =>
+  endingOf(file).pipe(
+    O.flatMap((ending) => R.get(kinds, ending)),
+    O.filter((kind) => !kind.sourceOnly || /(^|\/)src\//.test(file))
+  )
+
+/**
  * The one file `internal/` holds in a UI package: the package's identity strings, which `beep create-package` writes
  * at `src/internal/identity.ts` (explorations/ideal-architecture/decisions/
  * 2026-11-29-identity-ts-is-the-one-file-internal-holds-in-a-ui-package.md).
@@ -1251,7 +1289,7 @@ export const place = ({
           O.match(R.get(renamed, ending), {
             onSome: (to) => Placement.cases.Renamed.make({ ending, to }),
             onNone: () =>
-              O.match(R.get(kinds, ending), {
+              O.match(registeredKind(file), {
                 onNone: () => Placement.cases.Unknown.make({ ending }),
                 onSome: (kind) =>
                   A.contains(kind.heldBy, layer) &&

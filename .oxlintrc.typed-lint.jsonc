@@ -11,5 +11,9 @@
     "restriction": "off",
     "nursery": "off"
   },
-  "rules": { "typescript/no-base-to-string": "error" }
+  "rules": {
+    "typescript/no-base-to-string": "error",
+    "typescript/no-useless-default-assignment": "error",
+    "typescript/no-implied-eval": "error"
+  }
 }

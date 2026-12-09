@@ -29,6 +29,8 @@ import { checkRun } from "./CheckRunner.task.ts"
 import { checkSentence, checkSummary } from "./CheckSummary.task.ts"
 import type { RootRun } from "./CheckTier.schema.ts"
 import { CheckTier, RootRun as RootRunSchema, proofsTasks } from "./CheckTier.schema.ts"
+import { LedgerLawsMode } from "./LawsByFile.schema.ts"
+import { LedgerLaw } from "./LedgerLaws.schema.ts"
 
 /**
  * Run a command as a tracked check, retaining its exit status even if its summary cannot be read.
@@ -213,19 +215,75 @@ export const checkLawsCommand = Command.make(
  *
  * @category programs
  */
-export const checkLedgerLawsCommand = Command.make("ledger-laws", {}, () =>
-  Effect.flatMap(
-    Effect.promise(() => import("./CheckLedgerLaws.task.ts")),
-    ({ ledgerLaws }) => ledgerLaws
-  )
+export const checkLedgerLawsCommand = Command.make(
+  "ledger-laws",
+  {
+    mode: Flag.Literals("mode", LedgerLawsMode.literals).pipe(
+      Flag.withDescription(
+        "chosen: the laws proven by file run by file when the change lets them, the rest whole; whole: every law whole; by-file: every law with a by-file mode by file, proven or not"
+      ),
+      Flag.withDefault("chosen")
+    ),
+    law: Flag.Literals("law", LedgerLaw.literals).pipe(
+      Flag.withDescription("Only this law; give the flag once for each. Every law when none is named"),
+      Flag.atLeast(1),
+      Flag.optional
+    ),
+    verdictsTo: Flag.String("verdicts-to").pipe(
+      Flag.withDescription("A file to write each law's verdict to, as JSON"),
+      Flag.optional
+    )
+  },
+  ({ mode, law, verdictsTo }) =>
+    Effect.flatMap(
+      Effect.promise(() => import("./CheckLedgerLaws.task.ts")),
+      ({ ledgerLaws }) => ledgerLaws({ laws: law, mode, verdictsTo })
+    )
 ).pipe(
   Command.withShortDescription(
-    "Run the laws that compare their ledger with main in one process, each under its own name, and fail if any fails"
+    "Run the laws that compare their ledger with main in one process, each by file or whole, and fail if any fails"
   ),
   Command.withDescription(
-    "Run the 25 laws that compare their ledger with main (`ledger-laws:check`) one after another in one process, over one reading of the tree: git's list of the files and each file's text are read once, and the CLI starts once. Each prints what it prints alone, then its verdict under its own task's name; the run fails when any law fails. Never cached: main is no file turbo can hash. Each law still runs alone by its own name (`bun run beep laws readonly`). The laws that read nothing from main are not among them: each is a task of its own that turbo replays while the files it reads are unchanged."
+    "Run the 25 laws that compare their ledger with main (`ledger-laws:check`) one after another in one process, over one reading of the tree: git's list of the files and each file's text are read once, and the CLI starts once. A law proven by file (`ByFileLaw`) judges only the files changed since main, against main's ledger, unless the change touches something else it reads (its ledger, the CLI's code or a workspace it imports, a manifest, an ignore file, a kit's manifest, `bun.lock`), or no base with main can be read; then it runs whole, and so does every other law. Each prints what it prints alone, then its verdict under its own task's name and how it was run; the run fails when any law fails. Never cached: main is no file turbo can hash. Each law still runs alone by its own name (`bun run beep laws readonly`). The laws that read nothing from main are not among them: each is a task of its own that turbo replays while the files it reads are unchanged."
   ),
-  example({ does: "Every law that compares its ledger with main, in one process" })
+  examples([
+    { does: "Every law that compares its ledger with main, in one process" },
+    { words: "--mode whole", does: "Every one of them whole, over every file it reads" }
+  ])
+)
+/**
+ * Runs each ledger law that has a by-file mode both ways, whole and by file, on each recent merge into main, and
+ * counts the merges on which its verdicts differ.
+ *
+ * @category programs
+ */
+export const checkByFileCommand = Command.make(
+  "by-file",
+  {
+    last: Flag.Int("last").pipe(
+      Flag.withDescription(
+        "How many of the latest merges of pull requests into main to compare; a law joins the list on 50"
+      ),
+      Flag.withDefault(50)
+    ),
+    write: Flag.Boolean("write").pipe(
+      Flag.withDescription("Keep each law's counts in packages/tooling/tool/cli/by-file-comparisons.json"),
+      Flag.withDefault(false)
+    )
+  },
+  ({ last, write }) =>
+    Effect.flatMap(
+      Effect.promise(() => import("./LawsByFile.task.ts")),
+      ({ compareByFile }) => Effect.asVoid(compareByFile({ last, write }))
+    )
+).pipe(
+  Command.withShortDescription(
+    "Run each ledger law that has a by-file mode both ways on recent merges into main, and count differing verdicts"
+  ),
+  Command.withDescription(
+    "The both-ways comparison a law passes before it is run by file: each of the latest merges of pull requests into main is checked out in a tree of its own (`.scratch/by-file/tree`, taken off at the end), and today's CLI runs `check ledger-laws` there twice, whole and by file, against the merge's first parent as main (`LEDGER_BASE`). One line a merge says how many laws ran by file and any verdict that differs; then each law's count. With `--write` the counts are kept in `packages/tooling/tool/cli/by-file-comparisons.json`, which the CLI's test holds `ByFileLaw` to: a law joins it on the latest 50 merges, run by file at least once where main passed it before the merge and with no verdict that differs there; a difference where main already failed the law is kept and does not count. Heavy: two runs of the laws for each merge, about four hours for 50 on the workstation guest."
+  ),
+  example({ words: "--write", does: "Compares the 50 latest merges and keeps the counts" })
 )
 /**
  * Runs every package task of `check:ci` and no root law; accepts turbo's flags after `--`.
@@ -401,6 +459,7 @@ export const checkCommand = Command.make("check").pipe(
     checkReplayCommand,
     checkLawsCommand,
     checkLedgerLawsCommand,
+    checkByFileCommand,
     checkPackagesCommand,
     checkTypesCommand,
     checkProofsCommand,

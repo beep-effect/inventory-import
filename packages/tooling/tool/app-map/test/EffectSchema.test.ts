@@ -5,11 +5,16 @@
  * @packageDocumentation
  */
 
-import { describe, expect, it } from "@effect/vitest"
+import * as NodeServices from "@effect/platform-node/NodeServices"
+import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
-import * as S from "effect/Schema"
+import * as FileSystem from "effect/FileSystem"
+import * as Path from "effect/Path"
+import type * as PlatformError from "effect/PlatformError"
+import type * as Scope from "effect/Scope"
+import * as Str from "effect/String"
 
 import { printEffectSchema } from "../src/EffectSchema.rules.ts"
 import type { PrintedModule, ShapeRefused } from "../src/Shapes.schema.ts"
@@ -42,22 +47,34 @@ const document = {
   }
 }
 
-// The printed declarations evaluated in order, with S as effect/Schema: the module's text without its import line.
-const evaluate = (module: PrintedModule): unknown => {
-  const body = A.join(
-    A.map(module.declarations, ({ name, expression }) => `const ${name} = ${expression};`),
-    "\n"
+// The printed module written to a file and imported, as the app imports what `map shapes` writes, with a decoder of
+// its root exported beside it. Its import of effect/Schema names the installed file: the folder is outside the
+// repository, where the package's name does not resolve.
+const decoderOf = Effect.fnUntraced(function* (
+  module: PrintedModule
+): Effect.fn.Return<
+  (value: unknown) => boolean,
+  PlatformError.PlatformError,
+  FileSystem.FileSystem | Path.Path | Scope.Scope
+> {
+  const fs = yield* FileSystem.FileSystem
+  const paths = yield* Path.Path
+  const folder = yield* fs.makeTempDirectoryScoped({ prefix: "app-map-printed-" })
+  const file = paths.join(folder, `${module.root}.ts`)
+  const imported = Str.replace('from "effect/Schema"', `from "${import.meta.resolve("effect/Schema")}"`)(module.text)
+  yield* fs.writeFileString(file, `${imported}\nexport const decode = S.decodeUnknownExit(${module.root})\n`)
+  const exported = yield* Effect.map(
+    Effect.promise(() => import(file)),
+    (loaded: Readonly<Record<string, unknown>>) => loaded
   )
-  return new Function("S", `${body}\nreturn S.decodeUnknownExit(${module.root});`)(S)
-}
+  const decode = exported["decode"]
+  return (value: unknown) => {
+    const exit: unknown = typeof decode === "function" ? decode(value) : undefined
+    return Exit.isExit(exit) && Exit.isSuccess(exit)
+  }
+})
 
-const decodes = (module: PrintedModule) => (value: unknown) => {
-  const decode = evaluate(module)
-  const exit: unknown = typeof decode === "function" ? decode(value) : undefined
-  return Exit.isExit(exit) && Exit.isSuccess(exit)
-}
-
-describe("the Effect Schema printer", () => {
+layer(NodeServices.layer)("the Effect Schema printer", (it) => {
   it.effect(
     "prints each construct of quicktype's subset, a definition before its first use",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, ShapeRefused> {
@@ -81,9 +98,13 @@ describe("the Effect Schema printer", () => {
 
   it.effect(
     "prints source that decodes a value of the shape and refuses one that is not",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, ShapeRefused> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      ShapeRefused | PlatformError.PlatformError,
+      FileSystem.FileSystem | Path.Path | Scope.Scope
+    > {
       const module = yield* printEffectSchema({ name: "Body", about: "A test body.", jsonSchema: document })
-      const accepts = decodes(module)
+      const accepts = yield* decoderOf(module)
       expect(accepts({ items: [{ id: "a" }], counts: { x: 1 }, "unit-of-measure": "Each", note: null })).toBe(true)
       expect(accepts({ items: [{ id: "a" }], counts: { x: 1.5 }, "unit-of-measure": "Each" })).toBe(false)
       expect(accepts({ items: [], counts: {}, "unit-of-measure": "Box" })).toBe(false)

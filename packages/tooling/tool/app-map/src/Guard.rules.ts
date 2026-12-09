@@ -12,8 +12,10 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { UnknownValue } from "@beep/schema/Wire"
+
 import { openRequests } from "./RecordList.rules.ts"
-import { RecordList, Target } from "./Target.schema.ts"
+import { CallEffect, RecordList, Target } from "./Target.schema.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
@@ -47,6 +49,13 @@ export const pass = Decision.cases.Pass.make({})
 export const refuse = (reason: string): Decision => Decision.cases.Refuse.make({ reason })
 type Rule = Target["rules"][number]
 
+/**
+ * The guard's reason for a listed write from a browser that is not recording
+ *
+ * @category constants
+ */
+export const heldUntilRecording = "A listed write is held until recording"
+
 const owns = ({ records, id }: { readonly records: RecordList; readonly id: unknown }): boolean => {
   if (!P.isString(id)) return false
   const last = A.findLast(records.entries, (entry) => !RecordList.entry.guards.Pending(entry) && entry.id === id)
@@ -75,10 +84,13 @@ const allowedShape = ({
   readonly path: string
   readonly fields: ReadonlyArray<string>
 }): boolean => {
+  // An empty array or object is a value only at a field the rule lists; anywhere else it could select everything.
   if (A.isArray(value))
-    return A.isArrayNonEmpty(value) && A.every(value, (item) => allowedShape({ value: item, path, fields }))
+    return A.isArrayNonEmpty(value)
+      ? A.every(value, (item) => allowedShape({ value: item, path, fields }))
+      : A.contains(fields, path)
   if (!P.isObject(value)) return A.contains(fields, path)
-  if (R.isEmptyRecord(value) && !A.contains(["", "body", "route"], path)) return false
+  if (R.isEmptyRecord(value) && !A.contains(["", "body", "route"], path)) return A.contains(fields, path)
   return A.every(
     R.toEntries(value),
     ([key, item]) =>
@@ -87,6 +99,32 @@ const allowedShape = ({
   )
 }
 
+// The value itself at a dotted path, an array kept whole at the end; arrays on the way are entered item by item.
+const exactlyAt = ({
+  value,
+  path
+}: {
+  readonly value: unknown
+  readonly path: ReadonlyArray<string>
+}): ReadonlyArray<unknown> => {
+  const [key, ...rest] = path
+  if (key === undefined) return [value]
+  if (A.isArray(value)) return A.flatMap(value, (item) => exactlyAt({ value: item, path }))
+  return P.isObject(value) && R.has(value, key) ? exactlyAt({ value: value[key], path: rest }) : []
+}
+
+const isEmptyValue = (value: unknown): boolean =>
+  A.isArray(value) ? !A.isArrayNonEmpty(value) : P.isObject(value) && R.isEmptyRecord(value)
+
+const firstFilled = ({
+  args,
+  paths
+}: {
+  readonly args: Readonly<Record<string, unknown>>
+  readonly paths: ReadonlyArray<string>
+}): O.Option<string> =>
+  A.findFirst(paths, (path) => !A.every(exactlyAt({ value: args, path: Str.split(path, ".") }), isEmptyValue))
+
 interface RuleInput {
   readonly target: Target
   readonly records: RecordList
@@ -94,7 +132,25 @@ interface RuleInput {
   readonly args: Readonly<Record<string, unknown>>
   readonly schemaIds: ReadonlyArray<unknown>
   readonly allowRecordWrite?: boolean | undefined
+  /** Whether listed writes are held: the browser that sends the request is not recording. */
+  readonly writesHeld?: boolean | undefined
+  /** Whether the person is still signing in, before the landing check succeeds. */
+  readonly signingIn?: boolean | undefined
 }
+
+/**
+ * Whether a browser that is not recording may send a request a rule matched: a `Read` call, and a `SignIn` call while
+ * the person signs in. A `Write` call, a create, an update, a delete and a child are held until recording.
+ *
+ * **Details**
+ *
+ * The answer comes from the rule's declared action alone, never from its address: a target names what each call does.
+ *
+ * @category predicates
+ */
+export const sentBeforeRecording = (input: { readonly action: Rule["action"]; readonly signingIn: boolean }): boolean =>
+  Target.action.guards.Call(input.action) &&
+  (CallEffect.is.Read(input.action.effect) || (input.signingIn && CallEffect.is.SignIn(input.action.effect)))
 
 const referencesOwned = ({ target, records, rule, args, schemaIds }: RuleInput): boolean => {
   const referenced = A.flatMap(rule.idFields, (key) => valuesAt({ value: args, path: Str.split(key, ".") }))
@@ -124,6 +180,15 @@ const authorizeCreate = (input: {
 }): Decision => (createNameAllowed(input) ? pass : refuse("Missing record prefix"))
 
 const authorizeWrite = (input: RuleInput): Decision => {
+  const { action } = input.rule
+  if (input.writesHeld === true && !sentBeforeRecording({ action, signingIn: input.signingIn === true }))
+    return refuse(heldUntilRecording)
+  return authorizeRecordWrite(input)
+}
+
+// A call passes; a write to a business record is bound, scoped by its prefix, never while another write waits to be reconciled, and
+// only to a record the recording created or owns.
+const authorizeRecordWrite = (input: RuleInput): Decision => {
   const { records, rule, args } = input
   const action = rule.action
   if (Target.action.guards.Call(action)) return pass
@@ -153,12 +218,37 @@ const authorizeOwner = ({
   return A.isReadonlyArrayNonEmpty(ids) && A.every(ids, (id) => owns({ records, id })) ? pass : refuse("Unowned record")
 }
 
+// One string at the discriminator's path, among the rule's names; a missing, repeated or other value is refused.
+const outsideDiscriminator = ({
+  args,
+  discriminator
+}: {
+  readonly args: RuleInput["args"]
+  readonly discriminator: NonNullable<Rule["discriminator"]>
+}): O.Option<string> => {
+  const found = exactlyAt({ value: args, path: Str.split(discriminator.path, ".") })
+  if (A.isReadonlyArrayEmpty(found))
+    return O.some("No value at " + discriminator.path + ", which must name an allowed operation")
+  const [value, ...others] = found
+  if (A.isReadonlyArrayEmpty(others) && P.isString(value) && A.contains(discriminator.values, value)) return O.none()
+  const named = A.isReadonlyArrayEmpty(others) ? value : found
+  const shown = O.getOrElse(UnknownValue.FromJson.encodeOption(named), () => String(named))
+  return O.some("The value " + shown + " at " + discriminator.path + ", which the rule does not allow")
+}
+
 /**
  * Apply an exact rule to the arguments that the server would receive.
  *
  * @category getters
  */
 export const judgeRule = (input: RuleInput): Decision => {
+  const named =
+    input.rule.discriminator === undefined
+      ? O.none()
+      : outsideDiscriminator({ args: input.args, discriminator: input.rule.discriminator })
+  if (O.isSome(named)) return refuse(named.value)
+  const filled = firstFilled({ args: input.args, paths: input.rule.emptyFields ?? [] })
+  if (O.isSome(filled)) return refuse("A value at " + filled.value + ", which must be empty")
   if (!allowedShape({ value: input.args, path: "", fields: input.rule.fields }))
     return refuse("Unlisted argument or selector")
   if (!referencesOwned(input)) return refuse("Foreign reference")

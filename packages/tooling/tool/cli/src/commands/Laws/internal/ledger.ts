@@ -1367,6 +1367,36 @@ const renamedSince = Effect.fn("ledger.renamedSince")(function* (
   return Result.succeed(R.fromEntries(A.map(renames, ({ from, to }) => [to, from] as const)))
 })
 
+/**
+ * The commit the ledger `path` is compared with (where this branch left main; on a push, the commit CI names), none
+ * when HEAD has no main in its history and no parent of its own, or why no commit can be: main is not here, the
+ * checkout is shallow, or the commit CI names is not fit.
+ *
+ * @category programs
+ */
+export const comparedBase = Effect.fn("ledger.comparedBase")(function* (
+  path: string
+): Effect.fn.Return<Result.Result<O.Option<string>, string>, RepoError, Repo> {
+  const repo = yield* Repo
+  const main = yield* mainCommit()
+  if (O.isNone(main)) {
+    return Result.fail(
+      `${path} could not be compared with main: neither origin/main nor main is here. Fetch it (git fetch origin main), so a number that rose is seen`
+    )
+  }
+  const shallow = yield* repo.run("git", ["rev-parse", "--is-shallow-repository"])
+  const shallowSaid = yield* readLine(shallow.stdout)
+  if (shallowSaid === "true") {
+    return Result.fail(
+      `${path} could not be compared with main: the checkout is shallow, so where this branch left main may be missing. Fetch main's history (git fetch --unshallow origin main), so a number that rose is seen`
+    )
+  }
+  const unfit = yield* pushBaseProblem(path)
+  if (O.isSome(unfit)) return Result.fail(unfit.value)
+  const base = yield* baseCommit(main.value)
+  return Result.succeed(base)
+})
+
 /** What a file held where this branch's base is, or why that could not be read. */
 const AtBase = S.TaggedUnion({
   Refused: { problem: S.String.pipe(S.annotateKey({ description: "Why the comparison was refused" })) },
@@ -1480,24 +1510,10 @@ export const atBase: {
     path: string,
     listed: ReadonlyArray<string>
   ): Effect.fn.Return<AtBase, RepoError, Repo> {
-    const repo = yield* Repo
     const problem = (said: string) => AtBase.cases.Refused.make({ problem: said })
-    const main = yield* mainCommit()
-    if (O.isNone(main)) {
-      return problem(
-        `${path} could not be compared with main: neither origin/main nor main is here. Fetch it (git fetch origin main), so a number that rose is seen`
-      )
-    }
-    const shallow = yield* repo.run("git", ["rev-parse", "--is-shallow-repository"])
-    const shallowSaid = yield* readLine(shallow.stdout)
-    if (shallowSaid === "true") {
-      return problem(
-        `${path} could not be compared with main: the checkout is shallow, so where this branch left main may be missing. Fetch main's history (git fetch --unshallow origin main), so a number that rose is seen`
-      )
-    }
-    const unfit = yield* pushBaseProblem(path)
-    if (O.isSome(unfit)) return problem(unfit.value)
-    const base = yield* baseCommit(main.value)
+    const compared = yield* comparedBase(path)
+    if (Result.isFailure(compared)) return problem(compared.failure)
+    const base = compared.success
     // HEAD with no main in its history and no parent of its own: there is nothing to compare with.
     if (O.isNone(base)) {
       return noBase
