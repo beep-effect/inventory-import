@@ -219,16 +219,22 @@ const BOM = "﻿"
 
 const isWs = (code: string | undefined): boolean => code === SPACE || code === TAB
 
+const isLineChar = (code: string | undefined): boolean => code !== LF && code !== CR
+
+const advanceWhile =
+  (keep: (code: string | undefined) => boolean) =>
+  (source: string, pos: number, end: number): number => {
+    let i = pos
+    while (i < end && keep(source[i])) {
+      i++
+    }
+    return i
+  }
+
 const scanWs: {
   (source: string, pos: number, end: number): number
   (pos: number, end: number): (source: string) => number
-} = dual(3, (source: string, pos: number, end: number): number => {
-  let i = pos
-  while (i < end && isWs(source[i])) {
-    i++
-  }
-  return i
-})
+} = dual(3, advanceWhile(isWs))
 
 const scanWsBack: {
   (source: string, pos: number, start: number): number
@@ -377,13 +383,7 @@ const formatTail: {
 const scanLineEnd: {
   (source: string, pos: number, end: number): number
   (pos: number, end: number): (source: string) => number
-} = dual(3, (source: string, pos: number, end: number): number => {
-  let j = pos
-  while (j < end && source[j] !== LF && source[j] !== CR) {
-    j++
-  }
-  return j
-})
+} = dual(3, advanceWhile(isLineChar))
 
 const skipNewline: {
   (source: string, pos: number, end: number): number
@@ -829,24 +829,29 @@ class ModifyFailure extends S.TaggedError<
   static readonly is = S.is(ModifyFailure)
 }
 
-const failResolve: {
-  (code: TomlErrorCodeRaw, message: string, offset: number, length: number): never
-  (message: string, offset: number, length: number): (code: TomlErrorCodeRaw) => never
-} = dual(4, (code: TomlErrorCodeRaw, message: string, offset: number, length: number): never =>
-  defect(ModifyFailure.make({ code, message, offset, len: length }))
-)
+interface ResolveFailure {
+  readonly code: TomlErrorCodeRaw
+  readonly message: string
+  readonly offset: number
+  readonly length: number
+}
+
+const failResolve = (failure: ResolveFailure): never =>
+  defect(
+    ModifyFailure.make({ code: failure.code, message: failure.message, offset: failure.offset, len: failure.length })
+  )
 
 const requireIndex: {
   (segment: TomlSegment, what: string, offset: number, length: number): number
   (what: string, offset: number, length: number): (segment: TomlSegment) => number
 } = dual(4, (segment: TomlSegment, what: string, offset: number, length: number): number => {
   if (!P.isNumber(segment) || !Number.isInteger(segment) || segment < 0) {
-    return failResolve(
-      "DottedKeyConflict",
-      `${what} requires a non-negative integer index, received "${String(segment)}"`,
+    return failResolve({
+      code: "DottedKeyConflict",
+      message: `${what} requires a non-negative integer index, received "${String(segment)}"`,
       offset,
       length
-    )
+    })
   }
   return segment
 })
@@ -914,12 +919,12 @@ const stepTable: {
     MutableHashMap.get(key),
     O.match({
       onNone: () =>
-        failResolve(
-          "DottedKeyConflict",
-          `key "${key}" does not resolve — intermediate tables are never auto-created`,
-          0,
-          0
-        ),
+        failResolve({
+          code: "DottedKeyConflict",
+          message: `key "${key}" does not resolve — intermediate tables are never auto-created`,
+          offset: 0,
+          length: 0
+        }),
       onSome: (child): Cursor => (child instanceof ResValue ? cstCursor(child.node) : child)
     })
   )
@@ -933,7 +938,12 @@ const stepArrayTables: {
   const elements = MutableRef.get(node.elements)
   return idx < elements.length
     ? A.getUnsafe(elements, idx)
-    : failResolve("DottedKeyConflict", `array-of-tables index ${idx} is out of bounds`, 0, 0)
+    : failResolve({
+        code: "DottedKeyConflict",
+        message: `array-of-tables index ${idx} is out of bounds`,
+        offset: 0,
+        length: 0
+      })
 })
 
 const stepInlineScope: {
@@ -942,12 +952,12 @@ const stepInlineScope: {
 } = dual(2, (cur: InlineCursor, key: string): Cursor => {
   const { matches, full } = stepInline(cur, key)
   if (A.isReadonlyArrayEmpty(matches)) {
-    return failResolve(
-      "DottedKeyConflict",
-      `key "${key}" does not resolve in the inline table`,
-      cur.table.offset,
-      cur.table.length
-    )
+    return failResolve({
+      code: "DottedKeyConflict",
+      message: `key "${key}" does not resolve in the inline table`,
+      offset: cur.table.offset,
+      length: cur.table.length
+    })
   }
   return O.match(full, {
     onNone: (): Cursor => new InlineCursor(cur.table, matches, cur.depth + 1),
@@ -960,11 +970,22 @@ const stepCst: {
   (segment: TomlSegment): (node: TomlValueNode) => Cursor
 } = dual(2, (node: TomlValueNode, segment: TomlSegment): Cursor => {
   if (!TomlValueNode.guards.TomlArray(node)) {
-    return failResolve("DottedKeyConflict", "cannot navigate through a scalar value", node.offset, node.length)
+    return failResolve({
+      code: "DottedKeyConflict",
+      message: "cannot navigate through a scalar value",
+      offset: node.offset,
+      length: node.length
+    })
   }
   const idx = requireIndex(segment, "an array", node.offset, node.length)
   return O.match(A.get(node.items, idx), {
-    onNone: () => failResolve("DottedKeyConflict", `array index ${idx} is out of bounds`, node.offset, node.length),
+    onNone: () =>
+      failResolve({
+        code: "DottedKeyConflict",
+        message: `array index ${idx} is out of bounds`,
+        offset: node.offset,
+        length: node.length
+      }),
     onSome: cstCursor
   })
 })
@@ -1042,12 +1063,12 @@ const insertEdit: {
 } = dual(4, (table: ResTable, key: string, value: unknown, ctx: ModifyContext): RawEdit => {
   const origin = MutableRef.get(table.origin)
   if (ResTableOrigin.is.Implicit(origin)) {
-    return failResolve(
-      "DottedKeyConflict",
-      "the table was created implicitly by a longer header and has no section of its own to insert into",
-      0,
-      0
-    )
+    return failResolve({
+      code: "DottedKeyConflict",
+      message: "the table was created implicitly by a longer header and has no section of its own to insert into",
+      offset: 0,
+      length: 0
+    })
   }
   const keyPath = ResTableOrigin.is.Dotted(origin) ? A.append(table.relPath, key) : A.of(key)
   const line = `${pipe(keyPath, A.map(renderKey), A.join("."))} = ${renderInlineValue(value)}`
@@ -1069,7 +1090,12 @@ const deleteTableValue: {
     onSome: (node) =>
       node instanceof ResValue
         ? A.of({ offset: node.expr.offset, length: node.expr.length, newText: "" })
-        : failResolve("DottedKeyConflict", `"${key}" is a table section, not a deletable value`, 0, 0)
+        : failResolve({
+            code: "DottedKeyConflict",
+            message: `"${key}" is a table section, not a deletable value`,
+            offset: 0,
+            length: 0
+          })
   })
 )
 
@@ -1086,7 +1112,12 @@ const terminalTable: {
     onSome: (node) =>
       node instanceof ResValue
         ? A.of({ offset: node.node.offset, length: node.node.length, newText: renderInlineValue(value) })
-        : failResolve("DottedKeyConflict", `"${key}" is already defined as a table and cannot become a value`, 0, 0)
+        : failResolve({
+            code: "DottedKeyConflict",
+            message: `"${key}" is already defined as a table and cannot become a value`,
+            offset: 0,
+            length: 0
+          })
   })
 })
 
@@ -1099,14 +1130,14 @@ const terminalArrayTables: {
   if (P.isUndefined(value) && !inBounds) {
     return A.empty()
   }
-  return failResolve(
-    "DottedKeyConflict",
-    inBounds
+  return failResolve({
+    code: "DottedKeyConflict",
+    message: inBounds
       ? `array-of-tables element ${idx} is a table section, not an addressable value`
       : `array-of-tables index ${idx} is out of bounds`,
-    0,
-    0
-  )
+    offset: 0,
+    length: 0
+  })
 })
 
 const requireFullEntry: {
@@ -1115,12 +1146,12 @@ const requireFullEntry: {
 } = dual(3, (cur: InlineCursor, key: string, full: O.Option<Candidate>): Candidate =>
   O.match(full, {
     onNone: () =>
-      failResolve(
-        "DottedKeyConflict",
-        `"${key}" is a dotted-key group inside an inline table, not a single entry`,
-        cur.table.offset,
-        cur.table.length
-      ),
+      failResolve({
+        code: "DottedKeyConflict",
+        message: `"${key}" is a dotted-key group inside an inline table, not a single entry`,
+        offset: cur.table.offset,
+        length: cur.table.length
+      }),
     onSome: (candidate): Candidate => ({ entry: candidate.entry, index: candidate.index })
   })
 )
@@ -1136,12 +1167,12 @@ const terminalInline: {
       : A.of(spliceSpanned(cur.table, cur.table.entries, requireFullEntry(cur, key, full).index))
   }
   if (A.isReadonlyArrayEmpty(matches)) {
-    return failResolve(
-      "InlineTableExtended",
-      `inline table cannot be extended with new key "${key}"`,
-      cur.table.offset,
-      cur.table.length
-    )
+    return failResolve({
+      code: "InlineTableExtended",
+      message: `inline table cannot be extended with new key "${key}"`,
+      offset: cur.table.offset,
+      length: cur.table.length
+    })
   }
   const entry = requireFullEntry(cur, key, full).entry
   return A.of({
@@ -1156,7 +1187,12 @@ const terminalCst: {
   (segment: TomlSegment, value: unknown): (node: TomlValueNode) => ReadonlyArray<RawEdit>
 } = dual(3, (node: TomlValueNode, segment: TomlSegment, value: unknown): ReadonlyArray<RawEdit> => {
   if (!TomlValueNode.guards.TomlArray(node)) {
-    return failResolve("DottedKeyConflict", "cannot address a key beneath a scalar value", node.offset, node.length)
+    return failResolve({
+      code: "DottedKeyConflict",
+      message: "cannot address a key beneath a scalar value",
+      offset: node.offset,
+      length: node.length
+    })
   }
   const array: TomlArray = node
   const idx = requireIndex(segment, "an array", array.offset, array.length)
@@ -1165,12 +1201,12 @@ const terminalCst: {
     return inBounds ? A.of(spliceSpanned(array, array.items, idx)) : A.empty()
   }
   if (!inBounds) {
-    return failResolve(
-      "DottedKeyConflict",
-      `array index ${idx} is out of bounds — modify never appends array elements`,
-      array.offset,
-      array.length
-    )
+    return failResolve({
+      code: "DottedKeyConflict",
+      message: `array index ${idx} is out of bounds — modify never appends array elements`,
+      offset: array.offset,
+      length: array.length
+    })
   }
   const item = A.getUnsafe(array.items, idx)
   return A.of({

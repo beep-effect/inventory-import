@@ -152,25 +152,28 @@ export const renderKey = (key: string): string => (BARE_KEY.test(key) ? key : re
 
 const renderHeaderPath: (path: ReadonlyArray<string>) => string = flow(A.map(renderKey), A.join("."))
 
-const renderNumber = (value: number): string => {
+const renderNonFinite = (value: number): string => {
   if (Number.isNaN(value)) {
     return "nan"
   }
-  if (value === Number.POSITIVE_INFINITY) {
-    return "inf"
-  }
-  if (value === Number.NEGATIVE_INFINITY) {
-    return "-inf"
-  }
+  return value === Number.POSITIVE_INFINITY ? "inf" : "-inf"
+}
+
+const isInt64Integer = (value: number): boolean =>
+  Number.isInteger(value) && value >= -INT64_EXCLUSIVE_FLOAT_BOUND && value < INT64_EXCLUSIVE_FLOAT_BOUND
+
+const renderFinite = (value: number): string => {
   if (Object.is(value, -0)) {
     return "-0.0"
   }
-  if (Number.isInteger(value) && value >= -INT64_EXCLUSIVE_FLOAT_BOUND && value < INT64_EXCLUSIVE_FLOAT_BOUND) {
+  if (isInt64Integer(value)) {
     return String(value)
   }
   const text = String(value)
   return /[.eE]/.test(text) ? text : `${text}.0`
 }
+
+const renderNumber = (value: number): string => (Number.isFinite(value) ? renderFinite(value) : renderNonFinite(value))
 
 const isTomlDateTime = S.is(S.Union([TomlOffsetDateTime, TomlLocalDateTime, TomlLocalDate, TomlLocalTime]))
 

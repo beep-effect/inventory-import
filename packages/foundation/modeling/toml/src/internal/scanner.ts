@@ -218,6 +218,20 @@ export const assertValidUnicode = (source: string): void => {
   }
 }
 
+const scanForward =
+  (step: (source: string, i: number) => O.Option<number>) =>
+  (source: string, pos: number): number => {
+    let i = pos
+    while (i < source.length) {
+      const next = step(source, i)
+      if (O.isNone(next)) {
+        return i
+      }
+      i = next.value
+    }
+    return i
+  }
+
 /**
  * Skip spaces and tabs; returns the position of the first other character.
  *
@@ -257,17 +271,13 @@ export const scanWhitespace: {
    * ```
    */
   (pos: number): (source: string) => number
-} = dual(2, (source: string, pos: number): number => {
-  let i = pos
-  while (i < source.length) {
+} = dual(
+  2,
+  scanForward((source, i) => {
     const code = source[i]
-    if (code !== SPACE && code !== TAB) {
-      break
-    }
-    i += 1
-  }
-  return i
-})
+    return code === SPACE || code === TAB ? O.some(i + 1) : O.none()
+  })
+)
 
 /**
  * Consume one `\n` or `\r\n` newline.
@@ -641,22 +651,16 @@ const skipLeadingNewline: {
 const skipLineEndingTrim: {
   (source: string, pos: number): number
   (pos: number): (source: string) => number
-} = dual(2, (source: string, pos: number): number => {
-  let i = pos
-  while (i < source.length) {
+} = dual(
+  2,
+  scanForward((source, i) => {
     const code = source[i]
     if (code === SPACE || code === TAB) {
-      i += 1
-      continue
+      return O.some(i + 1)
     }
-    if (code === LF || code === CR) {
-      i = pastNewline(source, i)
-      continue
-    }
-    break
-  }
-  return i
-})
+    return code === LF || code === CR ? O.some(pastNewline(source, i)) : O.none()
+  })
+)
 
 const raiseUnterminatedMultilineBasic: {
   (source: string, pos: number): never
@@ -816,20 +820,16 @@ const isTokenTerminator = (code: string | undefined): boolean =>
 const scanTokenSpan: {
   (source: string, pos: number): number
   (pos: number): (source: string) => number
-} = dual(2, (source: string, pos: number): number => {
-  let i = pos
-  while (i < source.length) {
+} = dual(
+  2,
+  scanForward((source, i) => {
     const code = source[i]
     if (code === NUL) {
       return raise("InvalidCharacter", "NUL character in document", i, 1)
     }
-    if (isTokenTerminator(code)) {
-      break
-    }
-    i += 1
-  }
-  return i
-})
+    return isTokenTerminator(code) ? O.none() : O.some(i + 1)
+  })
+)
 
 const OFFSET_DATE_TIME =
   /^([0-9]{4})-([0-9]{2})-([0-9]{2})[Tt ]([0-9]{2}):([0-9]{2})(?::([0-9]{2})(?:\.([0-9]+))?)?([Zz]|[+-][0-9]{2}:[0-9]{2})$/
@@ -1106,6 +1106,9 @@ const decodeSpecialFloat = (token: string): number => {
   return token[0] === HYPHEN ? Number.NEGATIVE_INFINITY : Number.POSITIVE_INFINITY
 }
 
+const isPrefixedInteger = (token: string): boolean =>
+  INTEGER_HEX.test(token) || INTEGER_OCT.test(token) || INTEGER_BIN.test(token)
+
 const classifyNumber: {
   (token: string, offset: number, length: number): number | bigint
   (offset: number, length: number): (token: string) => number | bigint
@@ -1113,7 +1116,7 @@ const classifyNumber: {
   if (INTEGER_DEC.test(token)) {
     return decodeDecimalInteger(token, offset)
   }
-  if (INTEGER_HEX.test(token) || INTEGER_OCT.test(token) || INTEGER_BIN.test(token)) {
+  if (isPrefixedInteger(token)) {
     return decodePrefixedInteger(token, offset)
   }
   if (FLOAT.test(token)) {

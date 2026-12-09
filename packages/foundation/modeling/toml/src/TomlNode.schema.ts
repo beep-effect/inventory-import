@@ -739,6 +739,20 @@ export declare namespace TomlKeyValue {
   }
 }
 
+const headerCommentAndOffset = {
+  comment: S.optionalKey(S.String).pipe(
+    S.annotateKey({
+      description: "Optional trailing header comment text with `#` removed and one leading space stripped"
+    })
+  ),
+  offset: S.Finite.pipe(
+    S.annotateKey({
+      description:
+        "Zero-based start of the header's line in UTF-16 code units, including leading whitespace and any initial BOM"
+    })
+  )
+}
+
 /**
  * A `[table]` header expression. Span contract as in TomlKeyValue.
  *
@@ -765,17 +779,7 @@ export class TomlTableHeader extends S.Opaque<TomlTableHeader, { readonly brand:
         description: "Ordered key segments locating the table from the document root"
       })
     ),
-    comment: S.optionalKey(S.String).pipe(
-      S.annotateKey({
-        description: "Optional trailing header comment text with `#` removed and one leading space stripped"
-      })
-    ),
-    offset: S.Finite.pipe(
-      S.annotateKey({
-        description:
-          "Zero-based start of the header's line in UTF-16 code units, including leading whitespace and any initial BOM"
-      })
-    ),
+    ...headerCommentAndOffset,
     length: S.Finite.pipe(
       S.annotateKey({
         description:
@@ -830,17 +834,7 @@ export class TomlArrayTableHeader extends S.Opaque<TomlArrayTableHeader, { reado
           "Ordered key segments locating the array of tables from the document root, where this header opens a new element"
       })
     ),
-    comment: S.optionalKey(S.String).pipe(
-      S.annotateKey({
-        description: "Optional trailing header comment text with `#` removed and one leading space stripped"
-      })
-    ),
-    offset: S.Finite.pipe(
-      S.annotateKey({
-        description:
-          "Zero-based start of the header's line in UTF-16 code units, including leading whitespace and any initial BOM"
-      })
-    ),
+    ...headerCommentAndOffset,
     length: S.Finite.pipe(
       S.annotateKey({
         description:

@@ -347,6 +347,68 @@ const inlineNode: {
   return sem
 })
 
+interface AnalyzeRun {
+  readonly root: SemNode
+  readonly context: Context
+  readonly visitor: SemanticVisitor | undefined
+}
+
+interface Section {
+  readonly table: SemNode
+  readonly sectionId: number
+  readonly prefix: ReadonlyArray<string>
+}
+
+const keyNames = (keyPath: ReadonlyArray<TomlKey>): ReadonlyArray<string> => A.map(keyPath, (key) => key.value)
+
+const enterTable =
+  (run: AnalyzeRun) =>
+  (expression: TomlTableHeader): Section => {
+    const table = openTable(run.root, expression.keyPath)
+    const sectionId = nextScope(run.context)
+    const prefix = keyNames(expression.keyPath)
+    run.visitor?.onTableStart?.({ path: prefix, header: O.some(expression) })
+    return { table, sectionId, prefix }
+  }
+
+const enterArrayTable =
+  (run: AnalyzeRun) =>
+  (expression: TomlArrayTableHeader): Section => {
+    const { element, index } = openArrayTable(run.root, expression.keyPath)
+    const sectionId = nextScope(run.context)
+    const prefix = keyNames(expression.keyPath)
+    run.visitor?.onArrayTableStart?.({ path: prefix, index, header: expression })
+    return { table: element, sectionId, prefix }
+  }
+
+const visitKeyValue =
+  (run: AnalyzeRun) =>
+  (section: Section) =>
+  (expression: TomlKeyValue): Section => {
+    assignEntry(section.table, section.sectionId, expression.keyPath, expression.value, run.context)
+    run.visitor?.onKeyValue?.({
+      path: A.appendAll(section.prefix, keyNames(expression.keyPath)),
+      node: expression
+    })
+    return section
+  }
+
+const stepExpression =
+  (run: AnalyzeRun) =>
+  (section: Section) =>
+  (expression: TomlExpression): Section => {
+    if (TomlExpression.guards.TomlTrivia(expression)) {
+      return section
+    }
+    if (TomlExpression.guards.TomlTableHeader(expression)) {
+      return enterTable(run)(expression)
+    }
+    if (TomlExpression.guards.TomlArrayTableHeader(expression)) {
+      return enterArrayTable(run)(expression)
+    }
+    return visitKeyValue(run)(section)(expression)
+  }
+
 /**
  * Walk the expressions through the provenance state machine, firing the visitor after
  * each expression validates.
@@ -406,38 +468,11 @@ export const analyze: {
   (args) => A.isArray(args[0]),
   (expressions: ReadonlyArray<TomlExpression>, visitor?: SemanticVisitor): void => {
     const root = makeNode("TableExplicit", 0)
-    const context: Context = { nextId: MutableRef.make(1) }
-    let currentTable = root
-    let currentSectionId = 0
-    let currentPrefix: ReadonlyArray<string> = []
+    const run: AnalyzeRun = { root, context: { nextId: MutableRef.make(1) }, visitor }
+    let section: Section = { table: root, sectionId: 0, prefix: [] }
     visitor?.onTableStart?.({ path: [], header: O.none() })
     for (const expression of expressions) {
-      if (TomlExpression.guards.TomlTrivia(expression)) {
-        continue
-      }
-      if (TomlExpression.guards.TomlTableHeader(expression)) {
-        currentTable = openTable(root, expression.keyPath)
-        currentSectionId = nextScope(context)
-        currentPrefix = A.map(expression.keyPath, (key) => key.value)
-        visitor?.onTableStart?.({ path: currentPrefix, header: O.some(expression) })
-        continue
-      }
-      if (TomlExpression.guards.TomlArrayTableHeader(expression)) {
-        const { element, index } = openArrayTable(root, expression.keyPath)
-        currentTable = element
-        currentSectionId = nextScope(context)
-        currentPrefix = A.map(expression.keyPath, (key) => key.value)
-        visitor?.onArrayTableStart?.({ path: currentPrefix, index, header: expression })
-        continue
-      }
-      assignEntry(currentTable, currentSectionId, expression.keyPath, expression.value, context)
-      visitor?.onKeyValue?.({
-        path: A.appendAll(
-          currentPrefix,
-          A.map(expression.keyPath, (key) => key.value)
-        ),
-        node: expression
-      })
+      section = stepExpression(run)(section)(expression)
     }
   }
 )

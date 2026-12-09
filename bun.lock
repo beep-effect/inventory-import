@@ -899,7 +899,6 @@
         "effect": "catalog:",
       },
       "devDependencies": {
-        "@beep/test-throw": "workspace:*",
         "@effect/vitest": "catalog:",
         "@types/node": "catalog:",
         "smol-toml": "1.9.1",

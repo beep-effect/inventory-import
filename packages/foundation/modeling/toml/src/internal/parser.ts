@@ -28,6 +28,7 @@ import {
   TomlTableHeader,
   TomlTrivia
 } from "../TomlNode.schema.ts"
+import type { TomlErrorCodeRaw } from "./diagnostics.ts"
 import { raise } from "./diagnostics.ts"
 import { GuardExceeded, MAX_NESTING_DEPTH } from "./limits.ts"
 import type { ScanResult } from "./scanner.ts"
@@ -169,28 +170,49 @@ const assertNestingDepth: {
   }
 })
 
-const assertArrayOpen: {
-  (source: string, i: number, openPos: number): void
-  (i: number, openPos: number): (source: string) => void
-} = dual(3, (source: string, i: number, openPos: number): void => {
+interface Enclosure {
+  readonly close: string
+  readonly code: TomlErrorCodeRaw
+  readonly unclosed: string
+  readonly expected: string
+}
+
+const ARRAY: Enclosure = {
+  close: RIGHT_BRACKET,
+  code: "UnterminatedArray",
+  unclosed: "array not closed before end of input",
+  expected: "expected , or ] in array"
+}
+
+const INLINE_TABLE: Enclosure = {
+  close: RIGHT_BRACE,
+  code: "UnterminatedInlineTable",
+  unclosed: "inline table not closed before end of input",
+  expected: "expected , or } in inline table"
+}
+
+const assertEnclosureOpen: {
+  (enclosure: Enclosure, source: string, i: number, openPos: number): void
+  (source: string, i: number, openPos: number): (enclosure: Enclosure) => void
+} = dual(4, (enclosure: Enclosure, source: string, i: number, openPos: number): void => {
   if (i >= source.length) {
-    raise("UnterminatedArray", "array not closed before end of input", openPos, i - openPos)
+    raise(enclosure.code, enclosure.unclosed, openPos, i - openPos)
   }
 })
 
-const arraySeparatorCloses: {
-  (source: string, i: number, openPos: number): boolean
-  (i: number, openPos: number): (source: string) => boolean
-} = dual(3, (source: string, i: number, openPos: number): boolean => {
+const separatorCloses: {
+  (enclosure: Enclosure, source: string, i: number, openPos: number): boolean
+  (source: string, i: number, openPos: number): (enclosure: Enclosure) => boolean
+} = dual(4, (enclosure: Enclosure, source: string, i: number, openPos: number): boolean => {
   const code = source[i]
   if (code === COMMA) {
     return false
   }
-  if (code === RIGHT_BRACKET) {
+  if (code === enclosure.close) {
     return true
   }
-  assertArrayOpen(source, i, openPos)
-  return raise("UnterminatedArray", "expected , or ] in array", i, 1)
+  assertEnclosureOpen(enclosure, source, i, openPos)
+  return raise(enclosure.code, enclosure.expected, i, 1)
 })
 
 const parseArray: {
@@ -202,7 +224,7 @@ const parseArray: {
   let i = openPos + 1
   for (;;) {
     i = skipWhitespaceNewlinesAndComments(source, i)
-    assertArrayOpen(source, i, openPos)
+    assertEnclosureOpen(ARRAY, source, i, openPos)
     if (source[i] === RIGHT_BRACKET) {
       i += 1
       break
@@ -210,37 +232,13 @@ const parseArray: {
     const item = parseValue(source, i, depth)
     items.push(item.node)
     i = skipWhitespaceNewlinesAndComments(source, item.end)
-    const closes = arraySeparatorCloses(source, i, openPos)
+    const closes = separatorCloses(ARRAY, source, i, openPos)
     i += 1
     if (closes) {
       break
     }
   }
   return { node: TomlArray.make({ items, offset: openPos, length: i - openPos }), end: i }
-})
-
-const assertInlineTableOpen: {
-  (source: string, i: number, openPos: number): void
-  (i: number, openPos: number): (source: string) => void
-} = dual(3, (source: string, i: number, openPos: number): void => {
-  if (i >= source.length) {
-    raise("UnterminatedInlineTable", "inline table not closed before end of input", openPos, i - openPos)
-  }
-})
-
-const inlineSeparatorCloses: {
-  (source: string, i: number, openPos: number): boolean
-  (i: number, openPos: number): (source: string) => boolean
-} = dual(3, (source: string, i: number, openPos: number): boolean => {
-  const code = source[i]
-  if (code === RIGHT_BRACE) {
-    return true
-  }
-  if (code === COMMA) {
-    return false
-  }
-  assertInlineTableOpen(source, i, openPos)
-  return raise("UnterminatedInlineTable", "expected , or } in inline table", i, 1)
 })
 
 const parseInlineEntry: {
@@ -273,7 +271,7 @@ const parseInlineTable: {
   let i = openPos + 1
   for (;;) {
     i = skipWhitespaceNewlinesAndComments(source, i)
-    assertInlineTableOpen(source, i, openPos)
+    assertEnclosureOpen(INLINE_TABLE, source, i, openPos)
     if (source[i] === RIGHT_BRACE) {
       i += 1
       break
@@ -281,7 +279,7 @@ const parseInlineTable: {
     const entry = parseInlineEntry(source, i, depth)
     entries.push(entry.node)
     i = skipWhitespaceNewlinesAndComments(source, entry.end)
-    const closes = inlineSeparatorCloses(source, i, openPos)
+    const closes = separatorCloses(INLINE_TABLE, source, i, openPos)
     i += 1
     if (closes) {
       break
