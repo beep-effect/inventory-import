@@ -110,6 +110,7 @@ layer(databaseServices, { timeout: "60 seconds" })("catalog tables on migrated D
         "oauthAccessToken",
         "oauthConsent",
         "oauthClientAssertion",
+        "apikey",
         "modelCall",
         "itemSearch",
         "itemSearch_config",

@@ -269,7 +269,7 @@ ConfigProvider the Worker builds from its `env` (`worker.main.ts`). Nothing else
 
 - **Add a setting**: declare it in `Settings.config.ts` (`Config.Redacted` for a secret, `Config.withDefault` when it may be
   absent, `Config.schema(Schema.Literals([...]))` for a fixed set), list it with its valid values in
-  `.dev.vars.example`, type it in `src/server/env.d.ts`, and give a non-secret default in `wrangler.jsonc` `vars`.
+  `.dev.vars.example`, type it in `src/server/env.d.ts`, and give a non-secret default in `cloudflare.config.ts` `env`.
   The Layer that needs it reads it: `const settings = yield* aiSettings`.
 - **A secret is opened once**, where it is used (`Redacted.value(key)` in `routesFrom`). Logged or printed, a
   `Redacted` reads "<redacted>" (`test/server/Observability.test.ts` proves it).

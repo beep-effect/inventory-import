@@ -134,16 +134,16 @@ const takeEntry: {
   take(text.pipe(O.flatten, storedFromText))
 })
 
-/** The entry's own claim, and where its tab is gone, `then` done under it and the claim kept `claimKept` longer. */
+/** The entry's own claim, and where its tab is gone, `afterward` done under it and the claim kept `claimKept` longer. */
 const claimOne = Effect.fn("Draft.claimOne")(function* (input: {
   readonly locks: LockManager
   readonly entry: Entry
-  readonly then: () => void
+  readonly afterward: () => void
 }): Effect.fn.Return<void, LockRefused, Scope.Scope> {
   if (!(yield* holdLock({ locks: input.locks, name: claimOf(input.entry), options: { ifAvailable: true } }))) return
   const held = yield* heldLocks(input.locks)
   if (O.exists(input.entry.tab, (tab) => A.contains(held, lockOf(tab)))) return
-  yield* Effect.sync(input.then)
+  yield* Effect.sync(input.afterward)
   yield* Effect.sleep(claimKept)
 }, Effect.scoped)
 
@@ -151,7 +151,7 @@ const claimOne = Effect.fn("Draft.claimOne")(function* (input: {
 const claimTaking = Effect.fn("Draft.claimTaking")(function* (input: {
   readonly locks: LockManager
   readonly entry: Entry
-  readonly then: () => void
+  readonly afterward: () => void
   readonly tab: string
 }): Effect.fn.Return<void, LockRefused, Scope.Scope> {
   const taking = holdLock({
@@ -164,7 +164,7 @@ const claimTaking = Effect.fn("Draft.claimTaking")(function* (input: {
 }, Effect.scoped)
 
 /**
- * Claims one entry of another tab and, where that tab is gone, does `then` with it. The claim is a lock of the entry's
+ * Claims one entry of another tab and, where that tab is gone, does `afterward` with it. The claim is a lock of the entry's
  * own, so of two tabs that find the same tab gone at once only one gets it; it is not the gone tab's own lock (a tab
  * loading meanwhile would find that held, and take another id). What keeps a tab that loads at that moment (the browser
  * had discarded it) from reading what is being taken:
@@ -178,12 +178,12 @@ const claimTaking = Effect.fn("Draft.claimTaking")(function* (input: {
  * later (a reload, then a close) is taken up again, by this page or another.
  */
 const claiming: {
-  (locks: LockManager, then: () => void): (entry: Entry) => void
-  (entry: Entry, locks: LockManager, then: () => void): void
-} = dual(3, (entry: Entry, locks: LockManager, then: () => void): void => {
+  (locks: LockManager, afterward: () => void): (entry: Entry) => void
+  (entry: Entry, locks: LockManager, afterward: () => void): void
+} = dual(3, (entry: Entry, locks: LockManager, afterward: () => void): void => {
   const claim = O.match(entry.tab, {
-    onNone: () => claimOne({ locks, entry, then }),
-    onSome: (tab) => claimTaking({ locks, entry, then, tab })
+    onNone: () => claimOne({ locks, entry, afterward }),
+    onSome: (tab) => claimTaking({ locks, entry, afterward, tab })
   })
   // A lock the browser refuses to ask for: nothing is taken up, as if another tab had claimed it.
   catalogRuntime().runFork(

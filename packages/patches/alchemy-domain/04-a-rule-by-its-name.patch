@@ -1,5 +1,5 @@
 Package: @alchemy.run/domain
-Applies-to: vendor/alchemy/alchemy.run-domain-480c28e.tgz
+Applies-to: vendor/alchemy/alchemy.run-domain-bd9d55b.tgz
 Upstream: https://github.com/alchemy-run/alchemy/issues/3859
 Why: A lock keeps each rule as the text written at its place in the aggregate, the decision or the model. For a
   rule listed by name (`transitions: { ARule }`, `ARule: Rules.ARule`) that text is the name. A transition moved to

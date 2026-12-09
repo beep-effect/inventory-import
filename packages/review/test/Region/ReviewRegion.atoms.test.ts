@@ -233,7 +233,7 @@ const press: {
       MutableRef.set(defaultPrevented, true)
     }
   }
-  for (const heard of [...page.keys]) heard(event)
+  for (const heard of A.copy(page.keys)) heard(event)
   return event.defaultPrevented
 })
 

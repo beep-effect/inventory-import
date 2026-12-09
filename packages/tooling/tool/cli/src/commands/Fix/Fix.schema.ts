@@ -9,7 +9,10 @@
  */
 
 import type * as A from "effect/Array"
+import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../../internal/identity.ts"
 import { Unread } from "../Laws/internal/budget.ts"
@@ -459,7 +462,9 @@ export declare namespace AppliedRewrite {
  * **Details**
  *
  * `file` is the path from the repository's root, as a law's `leftOut` and `readsFile` read it. `hashedKit` lists the
- * files beep-effect's kit holds by their hashes, which a law that leaves the kit out does not fix.
+ * files beep-effect's kit holds by their hashes, which a law that leaves the kit out does not fix. `ledgered` names,
+ * by their check names, the laws whose ledger holds places for the file, which do not fix it: the whole tree's check
+ * would refuse the number the fix lowered until the ledger is lowered too. It starts empty.
  *
  * @category models
  */
@@ -469,6 +474,11 @@ export class FixSubject extends S.Opaque<FixSubject, { readonly brand: unique sy
     source: S.String.pipe(S.annotateKey({ description: "Its text, as the fixes read it" })),
     hashedKit: S.Array(S.String.pipe(S.annotateKey({ description: "One file of the kit, from the root" }))).pipe(
       S.annotateKey({ description: "The files beep-effect's kit holds by their hashes, from the root" })
+    ),
+    ledgered: S.Array(S.String.pipe(S.annotateKey({ description: "One law's check name" }))).pipe(
+      S.annotateKey({ description: "The laws whose ledger holds places for the file, by their check names" }),
+      S.withConstructorDefault(Effect.succeed([])),
+      S.withDecodingDefaultKey(Effect.succeed([]))
     )
   }).pipe(
     $I.annotate("FixSubject", {
@@ -486,6 +496,88 @@ export declare namespace FixSubject {
     readonly file: string
     readonly source: string
     readonly hashedKit: ReadonlyArray<string>
+    readonly ledgered?: ReadonlyArray<string>
+  }
+}
+
+/**
+ * Whether the runner fixes a file a law's ledger holds places for
+ *
+ * **Details**
+ *
+ * `Guarded`, which the edit hook and `lint:fix` run with: the law's fix leaves such a file alone, so the whole tree's
+ * check never finds a number lower than its ledger's. `Bypassed`: the law's fix rewrites it too, for a sweep, which
+ * lowers the ledger in the same change.
+ *
+ * @category models
+ */
+export const LedgerGuard = LiteralKit(["Guarded", "Bypassed"]).pipe(
+  $I.annotate("LedgerGuard", { description: "Whether the runner fixes a file a law's ledger holds places for" })
+)
+
+export type LedgerGuard = typeof LedgerGuard.Type
+
+export declare namespace LedgerGuard {
+  /**
+   * `LedgerGuard` as it is written.
+   *
+   * @category models
+   */
+  export type Encoded = "Guarded" | "Bypassed"
+}
+
+/**
+ * A repair of the imports law that wrote
+ *
+ * **Details**
+ *
+ * `Effect`: an Effect import made whole from its module's own path under its one name. The law's path repair is not
+ * one of them: it can point an import at another module.
+ *
+ * @category models
+ */
+export const ImportRepair = LiteralKit(["Effect"]).pipe(
+  $I.annotate("ImportRepair", { description: "A repair of the imports law that wrote" })
+)
+
+export type ImportRepair = typeof ImportRepair.Type
+
+export declare namespace ImportRepair {
+  /**
+   * `ImportRepair` as it is written.
+   *
+   * @category models
+   */
+  export type Encoded = "Effect"
+}
+
+/**
+ * What the imports law's repairs made of one text
+ *
+ * **Details**
+ *
+ * The text, and the repairs that changed it, in the order they ran.
+ *
+ * @category models
+ */
+export class ImportsRepaired extends S.Opaque<ImportsRepaired, { readonly brand: unique symbol }>()(
+  S.Struct({
+    text: S.String.pipe(S.annotateKey({ description: "The text after the repairs" })),
+    repaired: S.Array(ImportRepair.pipe(S.annotateKey({ description: "One repair that changed the text" }))).pipe(
+      S.annotateKey({ description: "The repairs that changed the text, in the order they ran" })
+    )
+  }).pipe($I.annotate("ImportsRepaired", { description: "What the imports law's repairs made of one text" }))
+) {}
+
+export declare namespace ImportsRepaired {
+  /**
+   * `ImportsRepaired` as it is written.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly text: string
+    readonly repaired: ReadonlyArray<ImportRepair.Encoded>
   }
 }
 

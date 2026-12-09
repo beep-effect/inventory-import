@@ -159,6 +159,7 @@ export class IdiomHookOutput extends S.Opaque<IdiomHookOutput, { readonly brand:
 ) {
   static readonly FromJson = S.fromJsonString(IdiomHookOutput).pipe(
     withStatics((codec) => ({
+      decodeOption: S.decodeOption(codec),
       decodeEffect: S.decodeEffect(codec),
       encodeEffect: S.encodeEffect(codec)
     }))
