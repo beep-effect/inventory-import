@@ -35,6 +35,7 @@ import * as A from "effect/Array"
 import { dual, pipe } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as MutableHashSet from "effect/MutableHashSet"
+import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
@@ -46,6 +47,8 @@ import { defect } from "@beep/utils/Defect"
 import { assertValidPattern } from "./assertValidPattern.ts"
 import { AST } from "./ast.ts"
 import { expand } from "./braceExpansion.ts"
+import type { Buffer } from "./buffer.ts"
+import { makeBuffer } from "./buffer.ts"
 import { $I } from "./identity.ts"
 import { EXPANSION_MAX, GuardExceeded, MAX_GLOBSTAR_RECURSION, MAX_SPLIT_CELLS, assertCap } from "./limits.ts"
 import type { EngineOptionsInput, MMRegExp, ParseReturn, ParseReturnFiltered, Platform } from "./types.ts"
@@ -147,6 +150,14 @@ const indexOfFrom: {
     A.findFirstIndex(xs, (v, i) => i >= from && v === x),
     () => -1
   )
+)
+
+/** A copy of `xs` with `value` at `index`, as assigning to that index of a copy answers. */
+const replacedAt: {
+  <T>(xs: ReadonlyArray<T>, index: number, value: T): Array<T>
+  <T>(index: number, value: T): (xs: ReadonlyArray<T>) => Array<T>
+} = dual(3, <T>(xs: ReadonlyArray<T>, index: number, value: T): Array<T> =>
+  A.map(xs, (x, i) => (i === index ? value : x))
 )
 
 /** The members of `xs` from `start` up to `end`, as a native `slice` answers. */
@@ -409,19 +420,22 @@ const driveLetterIndexOfPlainOrUncDrivePath = (parts: ReadonlyArray<ParseReturn>
     : undefined
 }
 
-const startAtSharedDriveLetterCaseInsensitivelyAdoptingFileSpelling: {
-  (file: Array<string>, pattern: Array<ParseReturn>): readonly [number, number]
-  (pattern: Array<ParseReturn>): (file: Array<string>) => readonly [number, number]
-} = dual(2, (file: Array<string>, pattern: Array<ParseReturn>): readonly [number, number] => {
-  const fdi = driveLetterIndexOfPlainOrUncDrivePath(file)
-  const pdi = driveLetterIndexOfPlainOrUncDrivePath(pattern)
-  if (fdi === undefined || pdi === undefined) return [0, 0]
-  const fd = file[fdi]
-  const pd = pattern[pdi]
-  if (!P.isString(fd) || !P.isString(pd) || Str.toLowerCase(fd) !== Str.toLowerCase(pd)) return [0, 0]
-  pattern[pdi] = fd
-  return [fdi, pdi]
-})
+/** Where file and pattern share a drive letter, by index in each, with the file's spelling of it. */
+const sharedDriveLetter: {
+  (file: ReadonlyArray<string>, pattern: ReadonlyArray<ParseReturn>): O.Option<readonly [number, number, string]>
+  (pattern: ReadonlyArray<ParseReturn>): (file: ReadonlyArray<string>) => O.Option<readonly [number, number, string]>
+} = dual(
+  2,
+  (file: ReadonlyArray<string>, pattern: ReadonlyArray<ParseReturn>): O.Option<readonly [number, number, string]> => {
+    const fdi = driveLetterIndexOfPlainOrUncDrivePath(file)
+    const pdi = driveLetterIndexOfPlainOrUncDrivePath(pattern)
+    if (fdi === undefined || pdi === undefined) return O.none()
+    const fd = file[fdi]
+    const pd = pattern[pdi]
+    if (!P.isString(fd) || !P.isString(pd) || Str.toLowerCase(fd) !== Str.toLowerCase(pd)) return O.none()
+    return O.some([fdi, pdi, fd])
+  }
+)
 
 const emptyOrDots = HashSet.make("", ".", "..")
 const isNamedSegment = (p: string | undefined): boolean => p !== undefined && !HashSet.has(emptyOrDots, p)
@@ -438,7 +452,7 @@ const dedupeGlobstarRun: {
 
 // decision: minimatch-optimizer-rewrites
 interface SplitCellBudget {
-  copiedCells: number
+  readonly copiedCells: MutableRef.MutableRef<number>
 }
 
 const reserveSplitRow: {
@@ -448,11 +462,11 @@ const reserveSplitRow: {
   if (globParts.length >= max) {
     return defect(GuardExceeded.fromReason("ExpansionBudgetExceeded", max, globParts.length + 1))
   }
-  const copiedCells = budget.copiedCells + parts.length - 1
+  const copiedCells = MutableRef.get(budget.copiedCells) + parts.length - 1
   if (copiedCells > MAX_SPLIT_CELLS) {
     return defect(GuardExceeded.fromReason("ExpansionBudgetExceeded", MAX_SPLIT_CELLS, copiedCells))
   }
-  budget.copiedCells = copiedCells
+  MutableRef.set(budget.copiedCells, copiedCells)
 })
 
 const splitGlobstarParents: {
@@ -489,36 +503,50 @@ const collapseFirstPhaseParent: {
 })
 
 interface PartsMatchMergeCursor {
-  ai: number
-  bi: number
-  readonly result: Array<string>
-  sideAStarAlreadyCovered: "" | "a" | "b"
+  readonly ai: MutableRef.MutableRef<number>
+  readonly bi: MutableRef.MutableRef<number>
+  readonly result: Buffer<string>
+  readonly sideAStarAlreadyCovered: MutableRef.MutableRef<"" | "a" | "b">
 }
 
 const skipEmptyGlobstar: {
-  (merge: PartsMatchMergeCursor, a: Array<string>, b: Array<string>, av: string, bv: string): boolean
-  (a: Array<string>, b: Array<string>, av: string, bv: string): (merge: PartsMatchMergeCursor) => boolean
-} = dual(5, (merge: PartsMatchMergeCursor, a: Array<string>, b: Array<string>, av: string, bv: string): boolean => {
-  if (av === "**" && bv === a[merge.ai + 1]) {
-    merge.result.push(av)
-    merge.ai++
-    return true
+  (merge: PartsMatchMergeCursor, a: ReadonlyArray<string>, b: ReadonlyArray<string>, av: string, bv: string): boolean
+  (
+    a: ReadonlyArray<string>,
+    b: ReadonlyArray<string>,
+    av: string,
+    bv: string
+  ): (merge: PartsMatchMergeCursor) => boolean
+} = dual(
+  5,
+  (
+    merge: PartsMatchMergeCursor,
+    a: ReadonlyArray<string>,
+    b: ReadonlyArray<string>,
+    av: string,
+    bv: string
+  ): boolean => {
+    if (av === "**" && bv === a[MutableRef.get(merge.ai) + 1]) {
+      merge.result.push(av)
+      MutableRef.increment(merge.ai)
+      return true
+    }
+    if (bv === "**" && av === b[MutableRef.get(merge.bi) + 1]) {
+      merge.result.push(bv)
+      MutableRef.increment(merge.bi)
+      return true
+    }
+    return false
   }
-  if (bv === "**" && av === b[merge.bi + 1]) {
-    merge.result.push(bv)
-    merge.bi++
-    return true
-  }
-  return false
-})
+)
 
 const claimEqual: {
   (merge: PartsMatchMergeCursor, av: string, bv: string): boolean
   (av: string, bv: string): (merge: PartsMatchMergeCursor) => boolean
 } = dual(3, (merge: PartsMatchMergeCursor, av: string, bv: string): boolean => {
-  merge.result.push(merge.sideAStarAlreadyCovered === "b" ? bv : av)
-  merge.ai++
-  merge.bi++
+  merge.result.push(MutableRef.get(merge.sideAStarAlreadyCovered) === "b" ? bv : av)
+  MutableRef.increment(merge.ai)
+  MutableRef.increment(merge.bi)
   return true
 })
 
@@ -526,18 +554,18 @@ const claimStar: {
   (merge: PartsMatchMergeCursor, side: "a" | "b", star: string): boolean
   (side: "a" | "b", star: string): (merge: PartsMatchMergeCursor) => boolean
 } = dual(3, (merge: PartsMatchMergeCursor, side: "a" | "b", star: string): boolean => {
-  if (merge.sideAStarAlreadyCovered === (side === "a" ? "b" : "a")) return false
-  merge.sideAStarAlreadyCovered = side
+  if (MutableRef.get(merge.sideAStarAlreadyCovered) === (side === "a" ? "b" : "a")) return false
+  MutableRef.set(merge.sideAStarAlreadyCovered, side)
   merge.result.push(star)
-  merge.ai++
-  merge.bi++
+  MutableRef.increment(merge.ai)
+  MutableRef.increment(merge.bi)
   return true
 })
 
 const matchOneRemainder: {
-  (file: Array<string>, fi: number, pi: number, partial: boolean, pl: number): boolean
-  (fi: number, pi: number, partial: boolean, pl: number): (file: Array<string>) => boolean
-} = dual(5, (file: Array<string>, fi: number, pi: number, partial: boolean, pl: number): boolean => {
+  (file: ReadonlyArray<string>, fi: number, pi: number, partial: boolean, pl: number): boolean
+  (fi: number, pi: number, partial: boolean, pl: number): (file: ReadonlyArray<string>) => boolean
+} = dual(5, (file: ReadonlyArray<string>, fi: number, pi: number, partial: boolean, pl: number): boolean => {
   const fl = file.length
   const ranOutOfPatternAndFileTogether = fi === fl && pi === pl
   if (ranOutOfPatternAndFileTogether) return true
@@ -549,15 +577,15 @@ const matchOneRemainder: {
 })
 
 interface GlobstarSections {
-  readonly body: Array<ParseReturn>
-  readonly head: Array<ParseReturn>
-  readonly tail: Array<ParseReturn>
+  readonly body: ReadonlyArray<ParseReturn>
+  readonly head: ReadonlyArray<ParseReturn>
+  readonly tail: ReadonlyArray<ParseReturn>
 }
 
 const globstarSections: {
-  (pattern: Array<ParseReturn>, patternIndex: number, partial: boolean): GlobstarSections
-  (patternIndex: number, partial: boolean): (pattern: Array<ParseReturn>) => GlobstarSections
-} = dual(3, (pattern: Array<ParseReturn>, patternIndex: number, partial: boolean): GlobstarSections => {
+  (pattern: ReadonlyArray<ParseReturn>, patternIndex: number, partial: boolean): GlobstarSections
+  (patternIndex: number, partial: boolean): (pattern: ReadonlyArray<ParseReturn>) => GlobstarSections
+} = dual(3, (pattern: ReadonlyArray<ParseReturn>, patternIndex: number, partial: boolean): GlobstarSections => {
   const firstgs = indexOfFrom(pattern, GLOBSTAR, patternIndex)
   const lastgs = O.getOrElse(
     A.findLastIndex(pattern, (p) => p === GLOBSTAR),
@@ -569,35 +597,35 @@ const globstarSections: {
     : { head, body: sliceOf(pattern, firstgs + 1, lastgs), tail: A.drop(pattern, lastgs + 1) }
 })
 
-type BodySection = [section: Array<ParseReturn>, lastPossibleFileIndex: number]
+type BodySection = readonly [section: ReadonlyArray<ParseReturn>, lastPossibleFileIndex: number]
 
 const globstarBodySegments: {
-  (body: Array<ParseReturn>, searchableFileLength: number): Array<BodySection>
-  (searchableFileLength: number): (body: Array<ParseReturn>) => Array<BodySection>
-} = dual(2, (body: Array<ParseReturn>, searchableFileLength: number): Array<BodySection> => {
-  let currentBody: BodySection = [[], 0]
-  const bodySegments: Array<BodySection> = [currentBody]
+  (body: ReadonlyArray<ParseReturn>, searchableFileLength: number): ReadonlyArray<BodySection>
+  (searchableFileLength: number): (body: ReadonlyArray<ParseReturn>) => ReadonlyArray<BodySection>
+} = dual(2, (body: ReadonlyArray<ParseReturn>, searchableFileLength: number): ReadonlyArray<BodySection> => {
+  let currentBody: Array<ParseReturn> = []
+  const sections: Array<Array<ParseReturn>> = [currentBody]
   let nonGsParts = 0
   const nonGsPartsSums: Array<number> = [0]
   for (const b of body) {
     if (b === GLOBSTAR) {
       nonGsPartsSums.push(nonGsParts)
-      currentBody = [[], 0]
-      bodySegments.push(currentBody)
+      currentBody = []
+      sections.push(currentBody)
     } else {
-      currentBody[0].push(b)
+      currentBody.push(b)
       nonGsParts++
     }
   }
-  for (const [b, nonGlobstarPartsAfter] of A.zip(bodySegments, A.reverse(nonGsPartsSums))) {
-    b[1] = searchableFileLength - (nonGlobstarPartsAfter + b[0].length)
-  }
-  return bodySegments
+  return A.map(A.zip(sections, A.reverse(nonGsPartsSums)), ([section, nonGlobstarPartsAfter]): BodySection => [
+    section,
+    searchableFileLength - (nonGlobstarPartsAfter + section.length)
+  ])
 })
 
 interface BodySectionSearch {
-  readonly bodySegments: Array<BodySection>
-  readonly file: Array<string>
+  readonly bodySegments: ReadonlyArray<BodySection>
+  readonly file: ReadonlyArray<string>
   readonly partial: boolean
   readonly sawTail: boolean
 }
@@ -697,7 +725,7 @@ const lastNonEmptySegment = (ff: Array<string>): string => {
 
 const PAIRWISE_DEDUPE_CEILING_AVOIDING_QUADRATIC_WORK = 1000
 
-const isNonEmptyAlternativeDroppingSparseHolesNativeFilterSkipped = (gs: Array<string> | undefined): boolean =>
+const isNonEmptyAlternativeDroppingSparseHolesNativeFilterSkipped = (gs: ReadonlyArray<string> | undefined): boolean =>
   gs !== undefined && A.isReadonlyArrayNonEmpty(gs)
 
 const presentLikeNativeFilterSkippingSparseHoles: {
@@ -731,6 +759,495 @@ interface PartsMatchOptions {
 type MatchedOrFalseToKeepWalkingOrNullToGiveUp = boolean | null
 
 /**
+ * Gives the pattern alternative with the file's spelling of their shared drive letter, as upstream writes it into the
+ * alternative in place: a row of the matcher's own set is replaced in the set, so the set reads as upstream's does.
+ */
+const adoptDriveSpelling: {
+  (self: Minimatch, pattern: ReadonlyArray<ParseReturn>, index: number, spelling: string): ReadonlyArray<ParseReturn>
+  (
+    pattern: ReadonlyArray<ParseReturn>,
+    index: number,
+    spelling: string
+  ): (self: Minimatch) => ReadonlyArray<ParseReturn>
+} = dual(
+  4,
+  (
+    self: Minimatch,
+    pattern: ReadonlyArray<ParseReturn>,
+    index: number,
+    spelling: string
+  ): ReadonlyArray<ParseReturn> => {
+    if (pattern[index] === spelling) return pattern
+    const adopted = replacedAt(pattern, index, spelling)
+    if (A.some(self.set, (row) => row === pattern))
+      self.set = A.map(self.set, (row) => (row === pattern ? replacedAt(row, index, spelling) : row))
+    return adopted
+  }
+)
+
+/**
+ * Matches path segments against one pattern alternative, normalizing the segments in place first at optimization
+ * level 2, as upstream's `matchOne` does.
+ */
+const matchAlternative: {
+  (self: Minimatch, fileInput: Array<string>, pattern: ReadonlyArray<ParseReturn>, partial: boolean): boolean
+  (fileInput: Array<string>, pattern: ReadonlyArray<ParseReturn>, partial: boolean): (self: Minimatch) => boolean
+} = dual(
+  4,
+  (self: Minimatch, fileInput: Array<string>, pattern: ReadonlyArray<ParseReturn>, partial: boolean): boolean => {
+    const shared = self.isWindows ? sharedDriveLetter(fileInput, pattern) : O.none()
+    const [fileStartIndex, patternStartIndex, row] = O.match(shared, {
+      onNone: () => [0, 0, pattern] as const,
+      onSome: ([fdi, pdi, fd]) => [fdi, pdi, adoptDriveSpelling(self, pattern, pdi, fd)] as const
+    })
+
+    const { optimizationLevel = 1 } = self.options
+    const file = optimizationLevel >= 2 ? self.levelTwoFileOptimize(fileInput) : fileInput
+
+    if (A.contains(row, GLOBSTAR)) {
+      return matchGlobstar(self, file, row, partial, fileStartIndex, patternStartIndex)
+    }
+
+    return matchSegmentsFrom(self, file, row, partial, fileStartIndex, patternStartIndex)
+  }
+)
+
+const isSegmentAGlobstarNeverCrosses: {
+  (self: Minimatch, f: string): boolean
+  (f: string): (self: Minimatch) => boolean
+} = dual(
+  2,
+  (self: Minimatch, f: string): boolean =>
+    f === "." || f === ".." || (self.options.dot !== true && Str.startsWith(".")(f))
+)
+
+const firstPhasePassOverOneAlternativeChanged: {
+  (
+    self: Minimatch,
+    parts: Array<string>,
+    globParts: Array<Array<string>>,
+    max: number,
+    budget: SplitCellBudget
+  ): boolean
+  (
+    parts: Array<string>,
+    globParts: Array<Array<string>>,
+    max: number,
+    budget: SplitCellBudget
+  ): (self: Minimatch) => boolean
+} = dual(
+  5,
+  (
+    self: Minimatch,
+    parts: Array<string>,
+    globParts: Array<Array<string>>,
+    max: number,
+    budget: SplitCellBudget
+  ): boolean => {
+    let didSomething = splitGlobstarParents(parts, globParts, max, budget)
+
+    if (!self.preserveMultipleSlashes && squeezeEmptyAndDotParts(parts)) didSomething = true
+
+    if (collapseParentSegments(parts, (dd) => collapseFirstPhaseParent(parts, dd))) didSomething = true
+    return didSomething
+  }
+)
+
+const mergeIntoFirstLaterMatch: {
+  (self: Minimatch, globParts: Array<ReadonlyArray<string>>, i: number): void
+  (globParts: Array<ReadonlyArray<string>>, i: number): (self: Minimatch) => void
+} = dual(3, (self: Minimatch, globParts: Array<ReadonlyArray<string>>, i: number): void => {
+  for (let j = i + 1; j < globParts.length; j++) {
+    const a = globParts[i]
+    const b = globParts[j]
+    if (a === undefined || b === undefined) continue
+    const matched = Minimatch.partsMatch(self, a, b, { emptyGSMatch: !self.preserveMultipleSlashes })
+    if (matched !== false) {
+      globParts[i] = []
+      globParts[j] = matched
+      return
+    }
+  }
+})
+
+/**
+ * Matches globstar-delimited head, body, and tail sections against candidate segments.
+ *
+ * **Example** (Match a globstar between literal segments)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+ * import { Minimatch } from "./minimatch.ts"
+ *
+ * const matcher = new Minimatch(A.join(["src", "**", "file.ts"], "/"))
+ * matcher.match("src/internal/file.ts") // => true
+ * ```
+ *
+ * @category predicates
+ */
+const matchGlobstar: {
+  (
+    self: Minimatch,
+    file: ReadonlyArray<string>,
+    pattern: ReadonlyArray<ParseReturn>,
+    partial: boolean,
+    fileIndexInput: number,
+    patternIndex: number
+  ): boolean
+  (
+    file: ReadonlyArray<string>,
+    pattern: ReadonlyArray<ParseReturn>,
+    partial: boolean,
+    fileIndexInput: number,
+    patternIndex: number
+  ): (self: Minimatch) => boolean
+} = dual(
+  6,
+  (
+    self: Minimatch,
+    file: ReadonlyArray<string>,
+    pattern: ReadonlyArray<ParseReturn>,
+    partial: boolean,
+    fileIndexInput: number,
+    patternIndex: number
+  ): boolean => {
+    const { head, body, tail } = globstarSections(pattern, patternIndex, partial)
+
+    if (
+      A.isReadonlyArrayNonEmpty(head) &&
+      !matchSegmentsFrom(self, sliceOf(file, fileIndexInput, fileIndexInput + head.length), head, partial, 0, 0)
+    ) {
+      return false
+    }
+    const fileIndex = fileIndexInput + head.length
+
+    const fileTailMatch = fileSegmentsANonEmptyTailConsumesAtFileEnd(self, file, tail, partial, fileIndex)
+    if (fileTailMatch === undefined) return false
+
+    const sawTail = fileTailMatch !== 0 && !Number.isNaN(fileTailMatch)
+    if (A.isReadonlyArrayEmpty(body)) {
+      return emptyBodyHasNoBadDotsAndSomethingAfterHeadUnlessTailed(
+        self,
+        file,
+        fileIndex,
+        fileTailMatch,
+        partial,
+        sawTail
+      )
+    }
+
+    const search: BodySectionSearch = {
+      file,
+      bodySegments: globstarBodySegments(body, file.length - fileTailMatch),
+      partial,
+      sawTail
+    }
+    return matchGlobStarBodySections(self, search, fileIndex, 0, 0) === true
+  }
+)
+
+const fileSegmentsANonEmptyTailConsumesAtFileEnd: {
+  (
+    self: Minimatch,
+    file: ReadonlyArray<string>,
+    tail: ReadonlyArray<ParseReturn>,
+    partial: boolean,
+    fileIndex: number
+  ): number | undefined
+  (
+    file: ReadonlyArray<string>,
+    tail: ReadonlyArray<ParseReturn>,
+    partial: boolean,
+    fileIndex: number
+  ): (self: Minimatch) => number | undefined
+} = dual(
+  5,
+  (
+    self: Minimatch,
+    file: ReadonlyArray<string>,
+    tail: ReadonlyArray<ParseReturn>,
+    partial: boolean,
+    fileIndex: number
+  ): number | undefined => {
+    if (A.isReadonlyArrayEmpty(tail)) return 0
+    const headPlusTailOverrunFile = tail.length + fileIndex > file.length
+    if (headPlusTailOverrunFile) return undefined
+
+    const tailStart = file.length - tail.length
+    if (matchSegmentsFrom(self, file, tail, partial, tailStart, 0)) return tail.length
+    const retryWithoutTrailingEmptySegmentSoABSlashMatchesAGlobstarStar =
+      O.exists(A.last(file), isEmptySegment) && fileIndex + tail.length !== file.length
+    if (!retryWithoutTrailingEmptySegmentSoABSlashMatchesAGlobstarStar) return undefined
+    return matchSegmentsFrom(self, file, tail, partial, tailStart - 1, 0) ? tail.length + 1 : undefined
+  }
+)
+
+const emptyBodyHasNoBadDotsAndSomethingAfterHeadUnlessTailed: {
+  (
+    self: Minimatch,
+    file: ReadonlyArray<string>,
+    fileIndex: number,
+    fileTailMatch: number,
+    partial: boolean,
+    sawTail: boolean
+  ): boolean
+  (
+    file: ReadonlyArray<string>,
+    fileIndex: number,
+    fileTailMatch: number,
+    partial: boolean,
+    sawTail: boolean
+  ): (self: Minimatch) => boolean
+} = dual(
+  6,
+  (
+    self: Minimatch,
+    file: ReadonlyArray<string>,
+    fileIndex: number,
+    fileTailMatch: number,
+    partial: boolean,
+    sawTail: boolean
+  ): boolean => {
+    let sawSome = sawTail
+    for (let i = fileIndex; i < file.length - fileTailMatch; i++) {
+      sawSome = true
+      if (isSegmentAGlobstarNeverCrosses(self, String(file[i]))) return false
+    }
+    return partial || sawSome
+  }
+)
+
+/**
+ * Searches ordered globstar body sections within their remaining candidate bounds.
+ *
+ * **Example** (Match multiple globstar body sections)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+ * import { Minimatch } from "./minimatch.ts"
+ *
+ * const matcher = new Minimatch(A.join(["src", "**", "lib", "**", "file.ts"], "/"))
+ * matcher.match("src/internal/lib/nested/file.ts") // => true
+ * ```
+ *
+ * @category predicates
+ */
+const matchGlobStarBodySections: {
+  (
+    self: Minimatch,
+    search: BodySectionSearch,
+    fileIndexInput: number,
+    bodyIndex: number,
+    globStarDepth: number
+  ): MatchedOrFalseToKeepWalkingOrNullToGiveUp
+  (
+    search: BodySectionSearch,
+    fileIndexInput: number,
+    bodyIndex: number,
+    globStarDepth: number
+  ): (self: Minimatch) => MatchedOrFalseToKeepWalkingOrNullToGiveUp
+} = dual(
+  5,
+  (
+    self: Minimatch,
+    search: BodySectionSearch,
+    fileIndexInput: number,
+    bodyIndex: number,
+    globStarDepth: number
+  ): MatchedOrFalseToKeepWalkingOrNullToGiveUp => {
+    const bs = search.bodySegments[bodyIndex]
+    if (bs === undefined) return trailingSegmentsClean(self, search, fileIndexInput)
+
+    const [body, lastPossibleFileIndex] = bs
+    for (let fileIndex = fileIndexInput; fileIndex <= lastPossibleFileIndex; fileIndex++) {
+      const sub = matchBodySectionAt(self, search, body, fileIndex, bodyIndex, globStarDepth)
+      if (sub !== false) return sub
+      const f = search.file[fileIndex]
+      if (f !== undefined && isSegmentAGlobstarNeverCrosses(self, f)) return false
+    }
+    return search.partial || null
+  }
+)
+
+const trailingSegmentsClean: {
+  (self: Minimatch, search: BodySectionSearch, fileIndex: number): boolean
+  (search: BodySectionSearch, fileIndex: number): (self: Minimatch) => boolean
+} = dual(3, (self: Minimatch, search: BodySectionSearch, fileIndex: number): boolean => {
+  let sawTail = search.sawTail
+  for (let i = fileIndex; i < search.file.length; i++) {
+    sawTail = true
+    const f = search.file[i]
+    if (f === undefined || isSegmentAGlobstarNeverCrosses(self, f)) return false
+  }
+  return sawTail
+})
+
+const matchBodySectionAt: {
+  (
+    self: Minimatch,
+    search: BodySectionSearch,
+    body: ReadonlyArray<ParseReturn>,
+    fileIndex: number,
+    bodyIndex: number,
+    globStarDepth: number
+  ): MatchedOrFalseToKeepWalkingOrNullToGiveUp
+  (
+    search: BodySectionSearch,
+    body: ReadonlyArray<ParseReturn>,
+    fileIndex: number,
+    bodyIndex: number,
+    globStarDepth: number
+  ): (self: Minimatch) => MatchedOrFalseToKeepWalkingOrNullToGiveUp
+} = dual(
+  6,
+  (
+    self: Minimatch,
+    search: BodySectionSearch,
+    body: ReadonlyArray<ParseReturn>,
+    fileIndex: number,
+    bodyIndex: number,
+    globStarDepth: number
+  ): MatchedOrFalseToKeepWalkingOrNullToGiveUp => {
+    const m = matchSegmentsFrom(self, A.take(search.file, fileIndex + body.length), body, search.partial, fileIndex, 0)
+    const recursionCapHitIsAnIntentionalFalseNegativeForSecurity = globStarDepth >= self.maxGlobstarRecursion
+    if (!m || recursionCapHitIsAnIntentionalFalseNegativeForSecurity) return false
+    return matchGlobStarBodySections(self, search, fileIndex + body.length, bodyIndex + 1, globStarDepth + 1)
+  }
+)
+
+/**
+ * Compares non-globstar segments from the supplied file and pattern offsets.
+ *
+ * **Example** (Match a literal segment sequence)
+ *
+ * ```ts
+ * import { Minimatch } from "./minimatch.ts"
+ *
+ * const matcher = new Minimatch("src/file.ts")
+ * matcher.match("src/file.ts") // => true
+ * ```
+ *
+ * @category predicates
+ */
+const matchSegmentsFrom: {
+  (
+    self: Minimatch,
+    file: ReadonlyArray<string>,
+    pattern: ReadonlyArray<ParseReturn>,
+    partial: boolean,
+    fileIndex: number,
+    patternIndex: number
+  ): boolean
+  (
+    file: ReadonlyArray<string>,
+    pattern: ReadonlyArray<ParseReturn>,
+    partial: boolean,
+    fileIndex: number,
+    patternIndex: number
+  ): (self: Minimatch) => boolean
+} = dual(
+  6,
+  (
+    self: Minimatch,
+    file: ReadonlyArray<string>,
+    pattern: ReadonlyArray<ParseReturn>,
+    partial: boolean,
+    fileIndex: number,
+    patternIndex: number
+  ): boolean => {
+    const fl = file.length
+    const pl = pattern.length
+    let fi = fileIndex
+    let pi = patternIndex
+    for (; fi < fl && pi < pl; fi++, pi++) {
+      self.debug("matchOne loop")
+      if (!segmentHit(self, pattern, pattern[pi], file[fi])) return false
+    }
+    return matchOneRemainder(file, fi, pi, partial, pl)
+  }
+)
+
+const segmentHit: {
+  (self: Minimatch, pattern: ReadonlyArray<ParseReturn>, p: ParseReturn | undefined, f: string | undefined): boolean
+  (pattern: ReadonlyArray<ParseReturn>, p: ParseReturn | undefined, f: string | undefined): (self: Minimatch) => boolean
+} = dual(
+  4,
+  (
+    self: Minimatch,
+    pattern: ReadonlyArray<ParseReturn>,
+    p: ParseReturn | undefined,
+    f: string | undefined
+  ): boolean => {
+    if (p === undefined || f === undefined) return false
+
+    self.debug(pattern, p, f)
+
+    const unreachableSinceMakeFiltersFalseAndGlobstarsSplitFirst = p === false || p === GLOBSTAR
+    if (unreachableSinceMakeFiltersFalseAndGlobstarsSplitFirst) {
+      return false
+    }
+
+    if (P.isString(p)) {
+      const hit = f === p
+      self.debug("string match", p, f, hit)
+      return hit
+    }
+    const hit = p._matchSegment !== undefined ? p._matchSegment(f) : p.test(f)
+    self.debug("pattern match", p, f, hit)
+    return hit
+  }
+)
+
+const alternativeSource: {
+  (
+    self: Minimatch,
+    pattern: ReadonlyArray<ParseReturnFiltered>,
+    flags: MutableHashSet.MutableHashSet<string>,
+    twoStar: string
+  ): string
+  (
+    pattern: ReadonlyArray<ParseReturnFiltered>,
+    flags: MutableHashSet.MutableHashSet<string>,
+    twoStar: string
+  ): (self: Minimatch) => string
+} = dual(
+  4,
+  (
+    self: Minimatch,
+    pattern: ReadonlyArray<ParseReturnFiltered>,
+    flags: MutableHashSet.MutableHashSet<string>,
+    twoStar: string
+  ): string => {
+    const pp: Array<string | typeof GLOBSTAR | undefined> = A.map(pattern, (p) =>
+      regExpSourceOfPartCollectingFlags(p, flags)
+    )
+    A.forEach(pp, (p, i) => rewriteGlobstarAt(pp, p, i, twoStar))
+    const filtered = pipe(
+      pp,
+      A.filter((p, i): p is string | undefined => p !== GLOBSTAR && presentLikeNativeFilterSkippingSparseHoles(pp, i)),
+      A.map(undefinedAsEmptyLikeNativeJoin)
+    )
+
+    if (self.partial && A.isReadonlyArrayNonEmpty(filtered))
+      return progressivelyLongerPrefixAlternativesForPartialMatch(filtered)
+
+    return A.join(filtered, "/")
+  }
+)
+
+const anyAlternativeMatches: {
+  (self: Minimatch, ff: Array<string>, partial: boolean): boolean
+  (ff: Array<string>, partial: boolean): (self: Minimatch) => boolean
+} = dual(3, (self: Minimatch, ff: Array<string>, partial: boolean): boolean => {
+  const filename = lastNonEmptySegment(ff)
+  for (const pattern of self.set) {
+    const file = self.options.matchBase === true && pattern.length === 1 ? [filename] : ff
+    if (matchAlternative(self, file, pattern, partial)) return true
+  }
+  return false
+})
+
+/**
  * Compiles a glob pattern once for repeated path matching and pattern inspection.
  *
  * **Details**
@@ -752,6 +1269,14 @@ type MatchedOrFalseToKeepWalkingOrNullToGiveUp = boolean | null
  * @category models
  */
 export class Minimatch {
+  readonly #set = MutableRef.make<ReadonlyArray<ReadonlyArray<ParseReturnFiltered>>>([])
+  readonly #pattern = MutableRef.make<string>("")
+  readonly #negate = MutableRef.make<boolean>(false)
+  readonly #comment = MutableRef.make<boolean>(false)
+  readonly #empty = MutableRef.make<boolean>(false)
+  readonly #globSet = MutableRef.make<ReadonlyArray<string>>([])
+  readonly #globParts = MutableRef.make<ReadonlyArray<ReadonlyArray<string>>>([])
+  readonly #regexp = MutableRef.make<false | null | MMRegExp>(null)
   /**
    * The engine options supplied when this matcher was constructed.
    *
@@ -766,7 +1291,7 @@ export class Minimatch {
    *
    * @category configuration
    */
-  options: EngineOptionsInput
+  readonly options: EngineOptionsInput
   /**
    * The compiled segment alternatives retained after parsing and validation.
    *
@@ -781,7 +1306,27 @@ export class Minimatch {
    *
    * @category models
    */
-  set: Array<Array<ParseReturnFiltered>>
+  get set(): ReadonlyArray<ReadonlyArray<ParseReturnFiltered>> {
+    return MutableRef.get(this.#set)
+  }
+  /**
+   * Replaces the value `set` reads, for a caller that recompiles or inspects the matcher by hand.
+   *
+   * **Example** (Replace and read back)
+   *
+   * ```ts
+   * import { Minimatch } from "./minimatch.ts"
+   *
+   * const matcher = new Minimatch("*.ts")
+   * matcher.set = matcher.set
+   * matcher.set === matcher.set // => true
+   * ```
+   *
+   * @category models
+   */
+  set set(value: ReadonlyArray<ReadonlyArray<ParseReturnFiltered>>) {
+    MutableRef.set(this.#set, value)
+  }
   /**
    * The working pattern after path normalization and leading-negation parsing.
    *
@@ -796,7 +1341,27 @@ export class Minimatch {
    *
    * @category models
    */
-  pattern: string
+  get pattern(): string {
+    return MutableRef.get(this.#pattern)
+  }
+  /**
+   * Replaces the value `pattern` reads, for a caller that recompiles or inspects the matcher by hand.
+   *
+   * **Example** (Replace and read back)
+   *
+   * ```ts
+   * import { Minimatch } from "./minimatch.ts"
+   *
+   * const matcher = new Minimatch("*.ts")
+   * matcher.pattern = matcher.pattern
+   * matcher.pattern === matcher.pattern // => true
+   * ```
+   *
+   * @category models
+   */
+  set pattern(value: string) {
+    MutableRef.set(this.#pattern, value)
+  }
 
   /**
    * Whether backslashes in the input pattern are treated as path separators.
@@ -812,7 +1377,7 @@ export class Minimatch {
    *
    * @category configuration
    */
-  windowsPathsNoEscape: boolean
+  readonly windowsPathsNoEscape: boolean
   /**
    * Whether leading negation markers remain literal pattern content.
    *
@@ -827,7 +1392,7 @@ export class Minimatch {
    *
    * @category configuration
    */
-  nonegate: boolean
+  readonly nonegate: boolean
   /**
    * Whether the parsed pattern has an odd number of leading negation markers.
    *
@@ -842,7 +1407,9 @@ export class Minimatch {
    *
    * @category models
    */
-  negate: boolean
+  get negate(): boolean {
+    return MutableRef.get(this.#negate)
+  }
   /**
    * Whether the pattern was recognized as a comment rather than a matching pattern.
    *
@@ -857,7 +1424,9 @@ export class Minimatch {
    *
    * @category models
    */
-  comment: boolean
+  get comment(): boolean {
+    return MutableRef.get(this.#comment)
+  }
   /**
    * Whether the matcher was initialized with an empty pattern.
    *
@@ -872,7 +1441,9 @@ export class Minimatch {
    *
    * @category models
    */
-  empty: boolean
+  get empty(): boolean {
+    return MutableRef.get(this.#empty)
+  }
   /**
    * Whether splitting and optimization preserve repeated path separators.
    *
@@ -887,7 +1458,7 @@ export class Minimatch {
    *
    * @category configuration
    */
-  preserveMultipleSlashes: boolean
+  readonly preserveMultipleSlashes: boolean
   /**
    * The default prefix-matching mode used by path matching.
    *
@@ -902,7 +1473,7 @@ export class Minimatch {
    *
    * @category configuration
    */
-  partial: boolean
+  readonly partial: boolean
   /**
    * The deduplicated brace-expanded patterns before segment preprocessing.
    *
@@ -917,7 +1488,9 @@ export class Minimatch {
    *
    * @category models
    */
-  globSet: Array<string>
+  get globSet(): ReadonlyArray<string> {
+    return MutableRef.get(this.#globSet)
+  }
   /**
    * The preprocessed path-segment alternatives used to build the compiled set.
    *
@@ -932,7 +1505,9 @@ export class Minimatch {
    *
    * @category models
    */
-  globParts: Array<Array<string>>
+  get globParts(): ReadonlyArray<ReadonlyArray<string>> {
+    return MutableRef.get(this.#globParts)
+  }
   /**
    * Whether pattern compilation uses case-insensitive matching.
    *
@@ -947,7 +1522,7 @@ export class Minimatch {
    *
    * @category configuration
    */
-  nocase: boolean
+  readonly nocase: boolean
 
   /**
    * Whether the explicitly selected platform enables Windows path handling.
@@ -963,7 +1538,7 @@ export class Minimatch {
    *
    * @category configuration
    */
-  isWindows: boolean
+  readonly isWindows: boolean
   /**
    * The explicit path platform, defaulting to POSIX without ambient detection.
    *
@@ -978,7 +1553,7 @@ export class Minimatch {
    *
    * @category configuration
    */
-  platform: Platform
+  readonly platform: Platform
   /**
    * Whether Windows drive and UNC roots are kept literal during pattern compilation.
    *
@@ -993,7 +1568,7 @@ export class Minimatch {
    *
    * @category configuration
    */
-  windowsNoMagicRoot: boolean
+  readonly windowsNoMagicRoot: boolean
   /**
    * The validated recursion cap used when matching globstar body sections.
    *
@@ -1008,7 +1583,7 @@ export class Minimatch {
    *
    * @category configuration
    */
-  maxGlobstarRecursion: number
+  readonly maxGlobstarRecursion: number
 
   /**
    * The cached whole-pattern regular expression, initially null and false when compilation fails.
@@ -1024,7 +1599,27 @@ export class Minimatch {
    *
    * @category models
    */
-  regexp: false | null | MMRegExp
+  get regexp(): false | null | MMRegExp {
+    return MutableRef.get(this.#regexp)
+  }
+  /**
+   * Replaces the value `regexp` reads, for a caller that recompiles or inspects the matcher by hand.
+   *
+   * **Example** (Replace and read back)
+   *
+   * ```ts
+   * import { Minimatch } from "./minimatch.ts"
+   *
+   * const matcher = new Minimatch("*.ts")
+   * matcher.regexp = matcher.regexp
+   * matcher.regexp === matcher.regexp // => true
+   * ```
+   *
+   * @category models
+   */
+  set regexp(value: false | null | MMRegExp) {
+    MutableRef.set(this.#regexp, value)
+  }
   /**
    * Validates and compiles a pattern using explicit engine options.
    *
@@ -1047,27 +1642,27 @@ export class Minimatch {
       "maxGlobstarRecursion",
       options.maxGlobstarRecursion ?? MAX_GLOBSTAR_RECURSION
     )
-    this.pattern = pattern
+    MutableRef.set(this.#pattern, pattern)
     this.platform = options.platform ?? "posix"
     this.isWindows = this.platform === "win32"
     this.windowsPathsNoEscape = options.windowsPathsNoEscape === true
     if (this.windowsPathsNoEscape) {
-      this.pattern = Str.replace(/\\/g, "/")(this.pattern)
+      MutableRef.set(this.#pattern, Str.replace(/\\/g, "/")(this.pattern))
     }
     this.preserveMultipleSlashes = options.preserveMultipleSlashes === true
-    this.regexp = null
-    this.negate = false
+    MutableRef.set(this.#regexp, null)
+    MutableRef.set(this.#negate, false)
     this.nonegate = options.nonegate === true
-    this.comment = false
-    this.empty = false
+    MutableRef.set(this.#comment, false)
+    MutableRef.set(this.#empty, false)
     this.partial = options.partial === true
     this.nocase = this.options.nocase === true
     this.windowsNoMagicRoot =
       options.windowsNoMagicRoot !== undefined ? options.windowsNoMagicRoot : !!(this.isWindows && this.nocase)
 
-    this.globSet = []
-    this.globParts = []
-    this.set = []
+    MutableRef.set(this.#globSet, [])
+    MutableRef.set(this.#globParts, [])
+    MutableRef.set(this.#set, [])
 
     this.make()
   }
@@ -1146,19 +1741,22 @@ export class Minimatch {
 
     this.parseNegate()
 
-    this.globSet = A.dedupe(this.braceExpand())
+    MutableRef.set(this.#globSet, A.dedupe(this.braceExpand()))
 
     this.debug(this.pattern, this.globSet)
 
     const rawGlobParts = A.map(this.globSet, (s) => this.slashSplit(s))
-    this.globParts = this.preprocess(rawGlobParts)
+    MutableRef.set(this.#globParts, this.preprocess(rawGlobParts))
     this.debug(this.pattern, this.globParts)
 
     const set = A.map(this.globParts, (s) => this.#compileGlobParts(s))
 
     this.debug(this.pattern, set)
 
-    this.set = A.filter(set, (s): s is Array<ParseReturnFiltered> => A.every(s, (p) => p !== false))
+    MutableRef.set(
+      this.#set,
+      A.filter(set, (s): s is Array<ParseReturnFiltered> => A.every(s, (p) => p !== false))
+    )
 
     if (this.isWindows) this.#restoreLiteralUncQuestionMarks()
 
@@ -1167,22 +1765,22 @@ export class Minimatch {
 
   #markTrivial(): boolean {
     if (this.options.nocomment !== true && this.pattern[0] === "#") {
-      this.comment = true
+      MutableRef.set(this.#comment, true)
       return true
     }
     if (Str.isEmpty(this.pattern)) {
-      this.empty = true
+      MutableRef.set(this.#empty, true)
       return true
     }
     return false
   }
 
-  #compileGlobParts(s: Array<string>): Array<ParseReturn> {
+  #compileGlobParts(s: ReadonlyArray<string>): Array<ParseReturn> {
     const rooted = this.isWindows && this.windowsNoMagicRoot ? this.#compileRootedParts(s) : undefined
     return rooted ?? A.map(s, (ss) => this.parse(ss))
   }
 
-  #compileRootedParts(s: Array<string>): Array<ParseReturn> | undefined {
+  #compileRootedParts(s: ReadonlyArray<string>): Array<ParseReturn> | undefined {
     const root = s[0]
     if (isUncRootWithoutMagicInHostOrShare(s)) {
       return [...A.take(s, 4), ...A.map(A.drop(s, 4), (ss) => this.parse(ss))]
@@ -1194,12 +1792,11 @@ export class Minimatch {
   }
 
   #restoreLiteralUncQuestionMarks(): void {
-    for (let i = 0; i < this.set.length; i++) {
-      const p = this.set[i]
-      if (p !== undefined && isUncDriveSetWithLiteralQuestionHost(p, this.globParts[i])) {
-        p[2] = "?"
-      }
-    }
+    const globParts = this.globParts
+    MutableRef.set(
+      this.#set,
+      A.map(this.set, (p, i) => (isUncDriveSetWithLiteralQuestionHost(p, globParts[i]) ? replacedAt(p, 2, "?") : p))
+    )
   }
 
   // decision: minimatch-optimizer-rewrites
@@ -1228,7 +1825,7 @@ export class Minimatch {
     return this.#optimizeGlobParts(globPartsInput)
   }
 
-  #optimizeGlobParts(globParts: Array<Array<string>>): Array<Array<string>> {
+  #optimizeGlobParts(globParts: Array<Array<string>>): Array<ReadonlyArray<string>> {
     const { optimizationLevel = 1 } = this.options
     if (optimizationLevel >= 2) {
       return this.secondPhasePreProcess(this.firstPhasePreProcess(globParts))
@@ -1371,49 +1968,17 @@ export class Minimatch {
     if (globParts.length > max) {
       return defect(GuardExceeded.fromReason("ExpansionBudgetExceeded", max, globParts.length))
     }
-    const budget: SplitCellBudget = { copiedCells: 0 }
+    const budget: SplitCellBudget = { copiedCells: MutableRef.make(0) }
     let didSomething = false
     do {
       didSomething = false
       for (const parts of globParts) {
-        if (Minimatch.#firstPhasePassOverOneAlternativeChanged(this, parts, globParts, max, budget)) didSomething = true
+        if (firstPhasePassOverOneAlternativeChanged(this, parts, globParts, max, budget)) didSomething = true
       }
     } while (didSomething)
 
     return globParts
   }
-
-  static readonly #firstPhasePassOverOneAlternativeChanged: {
-    (
-      self: Minimatch,
-      parts: Array<string>,
-      globParts: Array<Array<string>>,
-      max: number,
-      budget: SplitCellBudget
-    ): boolean
-    (
-      parts: Array<string>,
-      globParts: Array<Array<string>>,
-      max: number,
-      budget: SplitCellBudget
-    ): (self: Minimatch) => boolean
-  } = dual(
-    5,
-    (
-      self: Minimatch,
-      parts: Array<string>,
-      globParts: Array<Array<string>>,
-      max: number,
-      budget: SplitCellBudget
-    ): boolean => {
-      let didSomething = splitGlobstarParents(parts, globParts, max, budget)
-
-      if (!self.preserveMultipleSlashes && squeezeEmptyAndDotParts(parts)) didSomething = true
-
-      if (collapseParentSegments(parts, (dd) => collapseFirstPhaseParent(parts, dd))) didSomething = true
-      return didSomething
-    }
-  )
 
   /**
    * Merges redundant pattern alternatives after individual-pattern simplification.
@@ -1436,28 +2001,11 @@ export class Minimatch {
    *
    * @category normalization
    */
-  secondPhasePreProcess(globParts: Array<Array<string>>): Array<Array<string>> {
+  secondPhasePreProcess(globParts: Array<ReadonlyArray<string>>): Array<ReadonlyArray<string>> {
     if (globParts.length > PAIRWISE_DEDUPE_CEILING_AVOIDING_QUADRATIC_WORK) return globParts
-    for (let i = 0; i < globParts.length - 1; i++) Minimatch.#mergeIntoFirstLaterMatch(this, globParts, i)
+    for (let i = 0; i < globParts.length - 1; i++) mergeIntoFirstLaterMatch(this, globParts, i)
     return A.filter(globParts, isNonEmptyAlternativeDroppingSparseHolesNativeFilterSkipped)
   }
-
-  static readonly #mergeIntoFirstLaterMatch: {
-    (self: Minimatch, globParts: Array<Array<string>>, i: number): void
-    (globParts: Array<Array<string>>, i: number): (self: Minimatch) => void
-  } = dual(3, (self: Minimatch, globParts: Array<Array<string>>, i: number): void => {
-    for (let j = i + 1; j < globParts.length; j++) {
-      const a = globParts[i]
-      const b = globParts[j]
-      if (a === undefined || b === undefined) continue
-      const matched = Minimatch.partsMatch(self, a, b, { emptyGSMatch: !self.preserveMultipleSlashes })
-      if (matched !== false) {
-        globParts[i] = []
-        globParts[j] = matched
-        return
-      }
-    }
-  })
 
   /**
    * Finds a shared pattern that covers two compatible segment arrays.
@@ -1490,7 +2038,12 @@ export class Minimatch {
      * Minimatch.partsMatch(new Minimatch("*"), ["src", "*"], ["src", "file.ts"], { emptyGSMatch: false }) // => ["src", "*"]
      * ```
      */
-    (self: Minimatch, a: Array<string>, b: Array<string>, options: PartsMatchOptions): false | Array<string>
+    (
+      self: Minimatch,
+      a: ReadonlyArray<string>,
+      b: ReadonlyArray<string>,
+      options: PartsMatchOptions
+    ): false | ReadonlyArray<string>
     /**
      * Data-last: both segment arrays and the options, then the matcher.
      *
@@ -1503,26 +2056,46 @@ export class Minimatch {
      * pipe(new Minimatch("*"), Minimatch.partsMatch(["src"], ["lib"], { emptyGSMatch: false })) // => false
      * ```
      */
-    (a: Array<string>, b: Array<string>, options: PartsMatchOptions): (self: Minimatch) => false | Array<string>
+    (
+      a: ReadonlyArray<string>,
+      b: ReadonlyArray<string>,
+      options: PartsMatchOptions
+    ): (self: Minimatch) => false | ReadonlyArray<string>
   } = dual(
     4,
-    (self: Minimatch, a: Array<string>, b: Array<string>, options: PartsMatchOptions): false | Array<string> => {
+    (
+      self: Minimatch,
+      a: ReadonlyArray<string>,
+      b: ReadonlyArray<string>,
+      options: PartsMatchOptions
+    ): false | ReadonlyArray<string> => {
       const emptyGSMatch = options.emptyGSMatch
-      const merge: PartsMatchMergeCursor = { ai: 0, bi: 0, sideAStarAlreadyCovered: "", result: [] }
-      while (merge.ai < a.length && merge.bi < b.length) {
+      const merge: PartsMatchMergeCursor = {
+        ai: MutableRef.make(0),
+        bi: MutableRef.make(0),
+        sideAStarAlreadyCovered: MutableRef.make<"" | "a" | "b">(""),
+        result: makeBuffer<string>([])
+      }
+      while (MutableRef.get(merge.ai) < a.length && MutableRef.get(merge.bi) < b.length) {
         if (!Minimatch.#partsMatchStep(self, merge, a, b, emptyGSMatch)) return false
       }
       const identicalOnceLoopEndsIfLengthsMatch = a.length === b.length
-      return identicalOnceLoopEndsIfLengthsMatch && merge.result
+      return identicalOnceLoopEndsIfLengthsMatch && merge.result.items()
     }
   )
 
   static readonly #partsMatchStep: {
-    (self: Minimatch, merge: PartsMatchMergeCursor, a: Array<string>, b: Array<string>, emptyGSMatch: boolean): boolean
+    (
+      self: Minimatch,
+      merge: PartsMatchMergeCursor,
+      a: ReadonlyArray<string>,
+      b: ReadonlyArray<string>,
+      emptyGSMatch: boolean
+    ): boolean
     (
       merge: PartsMatchMergeCursor,
-      a: Array<string>,
-      b: Array<string>,
+      a: ReadonlyArray<string>,
+      b: ReadonlyArray<string>,
       emptyGSMatch: boolean
     ): (self: Minimatch) => boolean
   } = dual(
@@ -1530,12 +2103,12 @@ export class Minimatch {
     (
       self: Minimatch,
       merge: PartsMatchMergeCursor,
-      a: Array<string>,
-      b: Array<string>,
+      a: ReadonlyArray<string>,
+      b: ReadonlyArray<string>,
       emptyGSMatch: boolean
     ): boolean => {
-      const av = a[merge.ai]
-      const bv = b[merge.bi]
+      const av = a[MutableRef.get(merge.ai)]
+      const bv = b[MutableRef.get(merge.bi)]
       if (av === undefined || bv === undefined) return false
       if (av === bv) return claimEqual(merge, av, bv)
       if (emptyGSMatch && skipEmptyGlobstar(merge, a, b, av, bv)) return true
@@ -1590,8 +2163,8 @@ export class Minimatch {
       negateOffset++
     }
 
-    if (negateOffset !== 0) this.pattern = Str.slice(negateOffset)(pattern)
-    this.negate = negate
+    if (negateOffset !== 0) MutableRef.set(this.#pattern, Str.slice(negateOffset)(pattern))
+    MutableRef.set(this.#negate, negate)
   }
 
   /**
@@ -1625,7 +2198,12 @@ export class Minimatch {
      * Minimatch.matchOne(new Minimatch("src/file.ts"), ["src", "file.ts"], ["src", "file.ts"], { partial: false }) // => true
      * ```
      */
-    (self: Minimatch, fileInput: Array<string>, pattern: Array<ParseReturn>, options: MatchOptions): boolean
+    (
+      self: Minimatch,
+      fileInput: ReadonlyArray<string>,
+      pattern: ReadonlyArray<ParseReturn>,
+      options: MatchOptions
+    ): boolean
     /**
      * Data-last: the path segments, the pattern alternative and the options, then the matcher.
      *
@@ -1638,364 +2216,19 @@ export class Minimatch {
      * pipe(new Minimatch("src/file.ts"), Minimatch.matchOne(["src"], ["src", "file.ts"], { partial: true })) // => true
      * ```
      */
-    (fileInput: Array<string>, pattern: Array<ParseReturn>, options: MatchOptions): (self: Minimatch) => boolean
+    (
+      fileInput: ReadonlyArray<string>,
+      pattern: ReadonlyArray<ParseReturn>,
+      options: MatchOptions
+    ): (self: Minimatch) => boolean
   } = dual(
     4,
-    (self: Minimatch, fileInput: Array<string>, pattern: Array<ParseReturn>, options: MatchOptions): boolean => {
-      const partial = options.partial
-      const [fileStartIndex, patternStartIndex] = self.isWindows
-        ? startAtSharedDriveLetterCaseInsensitivelyAdoptingFileSpelling(fileInput, pattern)
-        : [0, 0]
-
-      const { optimizationLevel = 1 } = self.options
-      const file = optimizationLevel >= 2 ? self.levelTwoFileOptimize(fileInput) : fileInput
-
-      if (A.contains(pattern, GLOBSTAR)) {
-        return Minimatch.#matchGlobstar(self, file, pattern, partial, fileStartIndex, patternStartIndex)
-      }
-
-      return Minimatch.#matchOne(self, file, pattern, partial, fileStartIndex, patternStartIndex)
-    }
-  )
-
-  /**
-   * Matches globstar-delimited head, body, and tail sections against candidate segments.
-   *
-   * **Example** (Match a globstar between literal segments)
-   *
-   * ```ts
-   * import * as A from "effect/Array"
-   * import { Minimatch } from "./minimatch.ts"
-   *
-   * const matcher = new Minimatch(A.join(["src", "**", "file.ts"], "/"))
-   * matcher.match("src/internal/file.ts") // => true
-   * ```
-   *
-   * @category predicates
-   */
-  static readonly #matchGlobstar: {
     (
       self: Minimatch,
-      file: Array<string>,
-      pattern: Array<ParseReturn>,
-      partial: boolean,
-      fileIndexInput: number,
-      patternIndex: number
-    ): boolean
-    (
-      file: Array<string>,
-      pattern: Array<ParseReturn>,
-      partial: boolean,
-      fileIndexInput: number,
-      patternIndex: number
-    ): (self: Minimatch) => boolean
-  } = dual(
-    6,
-    (
-      self: Minimatch,
-      file: Array<string>,
-      pattern: Array<ParseReturn>,
-      partial: boolean,
-      fileIndexInput: number,
-      patternIndex: number
-    ): boolean => {
-      const { head, body, tail } = globstarSections(pattern, patternIndex, partial)
-
-      if (
-        A.isReadonlyArrayNonEmpty(head) &&
-        !Minimatch.#matchOne(self, sliceOf(file, fileIndexInput, fileIndexInput + head.length), head, partial, 0, 0)
-      ) {
-        return false
-      }
-      const fileIndex = fileIndexInput + head.length
-
-      const fileTailMatch = Minimatch.#fileSegmentsANonEmptyTailConsumesAtFileEnd(self, file, tail, partial, fileIndex)
-      if (fileTailMatch === undefined) return false
-
-      const sawTail = fileTailMatch !== 0 && !Number.isNaN(fileTailMatch)
-      if (A.isReadonlyArrayEmpty(body)) {
-        return Minimatch.#emptyBodyHasNoBadDotsAndSomethingAfterHeadUnlessTailed(
-          self,
-          file,
-          fileIndex,
-          fileTailMatch,
-          partial,
-          sawTail
-        )
-      }
-
-      const search: BodySectionSearch = {
-        file,
-        bodySegments: globstarBodySegments(body, file.length - fileTailMatch),
-        partial,
-        sawTail
-      }
-      return Minimatch.#matchGlobStarBodySections(self, search, fileIndex, 0, 0) === true
-    }
-  )
-
-  static readonly #fileSegmentsANonEmptyTailConsumesAtFileEnd: {
-    (
-      self: Minimatch,
-      file: Array<string>,
-      tail: Array<ParseReturn>,
-      partial: boolean,
-      fileIndex: number
-    ): number | undefined
-    (
-      file: Array<string>,
-      tail: Array<ParseReturn>,
-      partial: boolean,
-      fileIndex: number
-    ): (self: Minimatch) => number | undefined
-  } = dual(
-    5,
-    (
-      self: Minimatch,
-      file: Array<string>,
-      tail: Array<ParseReturn>,
-      partial: boolean,
-      fileIndex: number
-    ): number | undefined => {
-      if (A.isReadonlyArrayEmpty(tail)) return 0
-      const headPlusTailOverrunFile = tail.length + fileIndex > file.length
-      if (headPlusTailOverrunFile) return undefined
-
-      const tailStart = file.length - tail.length
-      if (Minimatch.#matchOne(self, file, tail, partial, tailStart, 0)) return tail.length
-      const retryWithoutTrailingEmptySegmentSoABSlashMatchesAGlobstarStar =
-        O.exists(A.last(file), isEmptySegment) && fileIndex + tail.length !== file.length
-      if (!retryWithoutTrailingEmptySegmentSoABSlashMatchesAGlobstarStar) return undefined
-      return Minimatch.#matchOne(self, file, tail, partial, tailStart - 1, 0) ? tail.length + 1 : undefined
-    }
-  )
-
-  static readonly #emptyBodyHasNoBadDotsAndSomethingAfterHeadUnlessTailed: {
-    (
-      self: Minimatch,
-      file: Array<string>,
-      fileIndex: number,
-      fileTailMatch: number,
-      partial: boolean,
-      sawTail: boolean
-    ): boolean
-    (
-      file: Array<string>,
-      fileIndex: number,
-      fileTailMatch: number,
-      partial: boolean,
-      sawTail: boolean
-    ): (self: Minimatch) => boolean
-  } = dual(
-    6,
-    (
-      self: Minimatch,
-      file: Array<string>,
-      fileIndex: number,
-      fileTailMatch: number,
-      partial: boolean,
-      sawTail: boolean
-    ): boolean => {
-      let sawSome = sawTail
-      for (let i = fileIndex; i < file.length - fileTailMatch; i++) {
-        sawSome = true
-        if (self.#isSegmentAGlobstarNeverCrosses(String(file[i]))) return false
-      }
-      return partial || sawSome
-    }
-  )
-
-  #isSegmentAGlobstarNeverCrosses(f: string): boolean {
-    return f === "." || f === ".." || (this.options.dot !== true && Str.startsWith(".")(f))
-  }
-
-  /**
-   * Searches ordered globstar body sections within their remaining candidate bounds.
-   *
-   * **Example** (Match multiple globstar body sections)
-   *
-   * ```ts
-   * import * as A from "effect/Array"
-   * import { Minimatch } from "./minimatch.ts"
-   *
-   * const matcher = new Minimatch(A.join(["src", "**", "lib", "**", "file.ts"], "/"))
-   * matcher.match("src/internal/lib/nested/file.ts") // => true
-   * ```
-   *
-   * @category predicates
-   */
-  static readonly #matchGlobStarBodySections: {
-    (
-      self: Minimatch,
-      search: BodySectionSearch,
-      fileIndexInput: number,
-      bodyIndex: number,
-      globStarDepth: number
-    ): MatchedOrFalseToKeepWalkingOrNullToGiveUp
-    (
-      search: BodySectionSearch,
-      fileIndexInput: number,
-      bodyIndex: number,
-      globStarDepth: number
-    ): (self: Minimatch) => MatchedOrFalseToKeepWalkingOrNullToGiveUp
-  } = dual(
-    5,
-    (
-      self: Minimatch,
-      search: BodySectionSearch,
-      fileIndexInput: number,
-      bodyIndex: number,
-      globStarDepth: number
-    ): MatchedOrFalseToKeepWalkingOrNullToGiveUp => {
-      const bs = search.bodySegments[bodyIndex]
-      if (bs === undefined) return Minimatch.#trailingSegmentsClean(self, search, fileIndexInput)
-
-      const [body, lastPossibleFileIndex] = bs
-      for (let fileIndex = fileIndexInput; fileIndex <= lastPossibleFileIndex; fileIndex++) {
-        const sub = Minimatch.#matchBodySectionAt(self, search, body, fileIndex, bodyIndex, globStarDepth)
-        if (sub !== false) return sub
-        const f = search.file[fileIndex]
-        if (f !== undefined && self.#isSegmentAGlobstarNeverCrosses(f)) return false
-      }
-      return search.partial || null
-    }
-  )
-
-  static readonly #trailingSegmentsClean: {
-    (self: Minimatch, search: BodySectionSearch, fileIndex: number): boolean
-    (search: BodySectionSearch, fileIndex: number): (self: Minimatch) => boolean
-  } = dual(3, (self: Minimatch, search: BodySectionSearch, fileIndex: number): boolean => {
-    let sawTail = search.sawTail
-    for (let i = fileIndex; i < search.file.length; i++) {
-      sawTail = true
-      const f = search.file[i]
-      if (f === undefined || self.#isSegmentAGlobstarNeverCrosses(f)) return false
-    }
-    return sawTail
-  })
-
-  static readonly #matchBodySectionAt: {
-    (
-      self: Minimatch,
-      search: BodySectionSearch,
-      body: Array<ParseReturn>,
-      fileIndex: number,
-      bodyIndex: number,
-      globStarDepth: number
-    ): MatchedOrFalseToKeepWalkingOrNullToGiveUp
-    (
-      search: BodySectionSearch,
-      body: Array<ParseReturn>,
-      fileIndex: number,
-      bodyIndex: number,
-      globStarDepth: number
-    ): (self: Minimatch) => MatchedOrFalseToKeepWalkingOrNullToGiveUp
-  } = dual(
-    6,
-    (
-      self: Minimatch,
-      search: BodySectionSearch,
-      body: Array<ParseReturn>,
-      fileIndex: number,
-      bodyIndex: number,
-      globStarDepth: number
-    ): MatchedOrFalseToKeepWalkingOrNullToGiveUp => {
-      const m = Minimatch.#matchOne(
-        self,
-        A.take(search.file, fileIndex + body.length),
-        body,
-        search.partial,
-        fileIndex,
-        0
-      )
-      const recursionCapHitIsAnIntentionalFalseNegativeForSecurity = globStarDepth >= self.maxGlobstarRecursion
-      if (!m || recursionCapHitIsAnIntentionalFalseNegativeForSecurity) return false
-      return Minimatch.#matchGlobStarBodySections(
-        self,
-        search,
-        fileIndex + body.length,
-        bodyIndex + 1,
-        globStarDepth + 1
-      )
-    }
-  )
-
-  /**
-   * Compares non-globstar segments from the supplied file and pattern offsets.
-   *
-   * **Example** (Match a literal segment sequence)
-   *
-   * ```ts
-   * import { Minimatch } from "./minimatch.ts"
-   *
-   * const matcher = new Minimatch("src/file.ts")
-   * matcher.match("src/file.ts") // => true
-   * ```
-   *
-   * @category predicates
-   */
-  static readonly #matchOne: {
-    (
-      self: Minimatch,
-      file: Array<string>,
-      pattern: Array<ParseReturn>,
-      partial: boolean,
-      fileIndex: number,
-      patternIndex: number
-    ): boolean
-    (
-      file: Array<string>,
-      pattern: Array<ParseReturn>,
-      partial: boolean,
-      fileIndex: number,
-      patternIndex: number
-    ): (self: Minimatch) => boolean
-  } = dual(
-    6,
-    (
-      self: Minimatch,
-      file: Array<string>,
-      pattern: Array<ParseReturn>,
-      partial: boolean,
-      fileIndex: number,
-      patternIndex: number
-    ): boolean => {
-      const fl = file.length
-      const pl = pattern.length
-      let fi = fileIndex
-      let pi = patternIndex
-      for (; fi < fl && pi < pl; fi++, pi++) {
-        self.debug("matchOne loop")
-        if (!Minimatch.#segmentHit(self, pattern, pattern[pi], file[fi])) return false
-      }
-      return matchOneRemainder(file, fi, pi, partial, pl)
-    }
-  )
-
-  static readonly #segmentHit: {
-    (self: Minimatch, pattern: Array<ParseReturn>, p: ParseReturn | undefined, f: string | undefined): boolean
-    (pattern: Array<ParseReturn>, p: ParseReturn | undefined, f: string | undefined): (self: Minimatch) => boolean
-  } = dual(
-    4,
-    (self: Minimatch, pattern: Array<ParseReturn>, p: ParseReturn | undefined, f: string | undefined): boolean => {
-      if (p === undefined || f === undefined) return false
-
-      self.debug(pattern, p, f)
-
-      const unreachableSinceMakeFiltersFalseAndGlobstarsSplitFirst = p === false || p === GLOBSTAR
-      if (unreachableSinceMakeFiltersFalseAndGlobstarsSplitFirst) {
-        return false
-      }
-
-      if (P.isString(p)) {
-        const hit = f === p
-        self.debug("string match", p, f, hit)
-        return hit
-      }
-      const hit = p._matchSegment !== undefined ? p._matchSegment(f) : p.test(f)
-      self.debug("pattern match", p, f, hit)
-      return hit
-    }
+      fileInput: ReadonlyArray<string>,
+      pattern: ReadonlyArray<ParseReturn>,
+      options: MatchOptions
+    ): boolean => matchAlternative(self, A.copy(fileInput), pattern, options.partial)
   )
 
   /**
@@ -2073,14 +2306,14 @@ export class Minimatch {
    *
    * @category converting
    */
-  makeRe() {
+  makeRe(): false | MMRegExp {
     if (this.regexp !== null) return this.regexp
 
     const set = this.set
 
     if (A.isReadonlyArrayEmpty(set)) {
-      this.regexp = false
-      return this.regexp
+      MutableRef.set(this.#regexp, false)
+      return false
     }
     const options = this.options
 
@@ -2094,57 +2327,19 @@ export class Minimatch {
 
     let re = pipe(
       set,
-      A.map((pattern) => Minimatch.#alternativeSource(this, pattern, flags, twoStar)),
+      A.map((pattern) => alternativeSource(this, pattern, flags, twoStar)),
       A.join("|")
     )
 
     re = Minimatch.#anchorWholePath(this, re, set.length > 1)
 
-    this.regexp = Result.getOrElse(
+    const regexp = Result.getOrElse(
       Result.try(() => new RegExp(re, A.join(flags, ""))),
       regExpCompileFailureShouldBeImpossible
     )
-    return this.regexp
+    MutableRef.set(this.#regexp, regexp)
+    return regexp
   }
-
-  static readonly #alternativeSource: {
-    (
-      self: Minimatch,
-      pattern: Array<ParseReturnFiltered>,
-      flags: MutableHashSet.MutableHashSet<string>,
-      twoStar: string
-    ): string
-    (
-      pattern: Array<ParseReturnFiltered>,
-      flags: MutableHashSet.MutableHashSet<string>,
-      twoStar: string
-    ): (self: Minimatch) => string
-  } = dual(
-    4,
-    (
-      self: Minimatch,
-      pattern: Array<ParseReturnFiltered>,
-      flags: MutableHashSet.MutableHashSet<string>,
-      twoStar: string
-    ): string => {
-      const pp: Array<string | typeof GLOBSTAR | undefined> = A.map(pattern, (p) =>
-        regExpSourceOfPartCollectingFlags(p, flags)
-      )
-      A.forEach(pp, (p, i) => rewriteGlobstarAt(pp, p, i, twoStar))
-      const filtered = pipe(
-        pp,
-        A.filter(
-          (p, i): p is string | undefined => p !== GLOBSTAR && presentLikeNativeFilterSkippingSparseHoles(pp, i)
-        ),
-        A.map(undefinedAsEmptyLikeNativeJoin)
-      )
-
-      if (self.partial && A.isReadonlyArrayNonEmpty(filtered))
-        return progressivelyLongerPrefixAlternativesForPartialMatch(filtered)
-
-      return A.join(filtered, "/")
-    }
-  )
 
   static readonly #anchorWholePath: {
     (self: Minimatch, source: string, alternationNeedsGroupSoAnchorsSpanEveryBranch: boolean): string
@@ -2263,21 +2458,9 @@ export class Minimatch {
     const set = self.set
     self.debug(self.pattern, "set", set)
 
-    if (Minimatch.#anyAlternativeMatches(self, ff, partial)) return options.flipNegate === true || !self.negate
+    if (anyAlternativeMatches(self, ff, partial)) return options.flipNegate === true || !self.negate
 
     return options.flipNegate !== true && self.negate
-  })
-
-  static readonly #anyAlternativeMatches: {
-    (self: Minimatch, ff: Array<string>, partial: boolean): boolean
-    (ff: Array<string>, partial: boolean): (self: Minimatch) => boolean
-  } = dual(3, (self: Minimatch, ff: Array<string>, partial: boolean): boolean => {
-    const filename = lastNonEmptySegment(ff)
-    for (const pattern of self.set) {
-      const file = self.options.matchBase === true && pattern.length === 1 ? [filename] : ff
-      if (Minimatch.matchOne(self, file, pattern, { partial })) return true
-    }
-    return false
   })
 
   static readonly #trivialMatch: {
