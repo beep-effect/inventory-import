@@ -17,7 +17,7 @@ import * as RpcServer from "effect/rpc/RpcServer"
 
 import { Repo } from "../../Repo.service.ts"
 import { TurboCache } from "../Cache/TurboCache.service.ts"
-import { heldLawRun } from "./CheckLedgerLaws.task.ts"
+import { heldLawRun } from "./HeldLaw.task.ts"
 import { HostBudget } from "./HostBudget.service.ts"
 import { LedgerLawRpcs } from "./LedgerLaws.schema.ts"
 import { readOnce } from "./ReadOnce.service.ts"

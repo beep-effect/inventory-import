@@ -25,14 +25,11 @@ import * as Console from "effect/Console"
 import * as Deferred from "effect/Deferred"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
-import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
-import * as Command from "effect/cli/Command"
 import * as RpcClient from "effect/rpc/RpcClient"
 
 import { CheckFailed, RepoError } from "../../Cli.errors.ts"
@@ -41,10 +38,10 @@ import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { emit, err, out } from "../../Report.schema.ts"
 import { rayonWidth } from "../../internal/toolThreads.ts"
-import { lawsCommand } from "../Laws/Laws.command.ts"
+import { holdingConsole } from "./HeldLaw.task.ts"
 import type { LedgerLawsMode } from "./LawsByFile.schema.ts"
-import { FileLaw, LawRun } from "./LawsByFile.schema.ts"
-import { byFileLines, changeScope, planOf } from "./LawsByFile.task.ts"
+import { LawRun } from "./LawsByFile.schema.ts"
+import { changeScope, planOf } from "./LawsByFile.task.ts"
 import { LawAnswer, LawOutcome, LawVerdict, LedgerLaw, LedgerLawRpcs, ledgerLawTask } from "./LedgerLaws.schema.ts"
 import { readOnce } from "./ReadOnce.service.ts"
 
@@ -73,18 +70,6 @@ export const lawWidth = (input: { readonly given: O.Option<number>; readonly law
     O.getOrElse(() => defaultLawWidth),
     Num.clamp({ minimum: 1, maximum: Num.max(input.laws, 1) })
   )
-
-/** A console that holds what it is given, as the lines it would print, instead of printing it. */
-const holdingConsole = (held: Array<Line>): Console.Console => {
-  const words = (args: ReadonlyArray<unknown>) => A.join(A.map(args, String), " ")
-  const toOut = (...args: ReadonlyArray<unknown>) => {
-    held.push(out(words(args)))
-  }
-  const toErr = (...args: ReadonlyArray<unknown>) => {
-    held.push(err(words(args)))
-  }
-  return { ...console, log: toOut, info: toOut, debug: toOut, error: toErr, warn: toErr, trace: toErr }
-}
 
 /** Prints a line where it goes. */
 const say = (line: Line) => (line.to === "Out" ? Console.log(line.text) : Console.error(line.text))
@@ -125,9 +110,6 @@ export const sideBySide = Effect.fn("CheckLedgerLaws.sideBySide")(function* <Ite
   return answers
 })
 
-/** The tree a law is run through: `laws <name>`, as the entry runs it. A law is never asked its version. */
-const lawsTree = Command.make("beep").pipe(Command.withSubcommands(A.make(lawsCommand)))
-
 /** How long a law took, as its verdict says it. */
 const seconds = (took: Duration.Duration): string => `${Duration.toSeconds(took).toFixed(1)} s`
 
@@ -166,45 +148,6 @@ export const runLine = (verdicts: ReadonlyArray<LawVerdict>): Line => {
         )}`
       )
 }
-
-/**
- * One law run as `run` says: by file over the paths changed, or whole through its own command, as the entry runs
- * `laws <name>`. A law is never asked its version.
- */
-const runLaw = ({ law, run }: { readonly law: LedgerLaw; readonly run: LawRun }) =>
-  LawRun.guards.ByFile(run) && S.is(FileLaw)(law)
-    ? Effect.flatMap(
-        byFileLines({ law, changed: run.changed }),
-        emit((line: Line) => line)
-      )
-    : Command.runWith(lawsTree, { version: "0.0.0" })(["laws", law])
-
-/**
- * The services a law is run with: what `bun run beep laws` is given.
- *
- * @category services
- */
-export type LawServices = Effect.Services<ReturnType<typeof runLaw>>
-
-/**
- * Runs one law on this thread as `run` says, holding what it prints, and answers its `LawAnswer`: what a worker
- * thread (`LedgerLaws.main.ts`) answers the run. What it could not do is said as the entry says it, among its lines.
- *
- * @category programs
- */
-export const heldLawRun = Effect.fn("CheckLedgerLaws.heldLawRun")(function* (input: {
-  readonly law: LedgerLaw
-  readonly run: LawRun
-}): Effect.fn.Return<LawAnswer, never, LawServices> {
-  const held: Array<Line> = []
-  const [took, exit] = yield* runLaw(input).pipe(
-    Effect.exit,
-    Effect.tap((exit) => (Exit.isFailure(exit) ? sayEnding(exit.cause) : Effect.void)),
-    Effect.timed,
-    Effect.provideService(Console.Console, holdingConsole(held))
-  )
-  return LawAnswer.make({ outcome: Exit.isSuccess(exit) ? "Passed" : "Failed", took, lines: held })
-})
 
 /** The worker threads, as many as the width, each running one law at a time (`LedgerLaws.main.ts`). */
 const lawThreads = (width: number) =>
