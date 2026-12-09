@@ -1,9 +1,13 @@
 /**
- * A guided tour positions each step beside its target and restores focus when the tour closes.
+ * A guided tour on ui-sdk's Popover: one popover stays open while the tour moves from step to step, and each step is
+ * its content, anchored to the step's target in the browser's top layer.
  *
  * **Details**
  *
- * The open tour owns Escape handling and scroll locking. Each mounted step owns its focus trap and outside listeners. Position tracking follows the current target while it is mounted, and closing the tour releases these resources.
+ * The popover places the step beside its target (flipping and shifting at the edges), and owns Escape and outside
+ * presses, the focus trap and the scroll lock of a modal tour, and giving the focus back when it closes. The tour
+ * keeps the steps in the order they mounted, the current step, the spotlight's cut-out around the target, and
+ * scrolling the target into view.
  *
  * @packageDocumentation
  */
@@ -12,169 +16,47 @@
 
 import { useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
-import * as Duration from "effect/Duration"
-import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
-import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
-import type { Middleware, Placement, UseFloatingOptions } from "@floating-ui/react-dom"
+import type { ChangeDetails } from "@ui-sdk/core"
+import type { PopoverController, PopoverOpenChangeReason } from "@ui-sdk/react/popover"
 import {
-  autoUpdate,
-  flip,
-  hide,
-  limitShift,
-  offset,
-  arrow as onArrow,
-  shift,
-  useFloating
-} from "@floating-ui/react-dom"
+  Popover as PopoverPart,
+  PopoverArrow as PopoverArrowPart,
+  PopoverClose as PopoverClosePart,
+  PopoverContent as PopoverContentPart,
+  PopoverDescription as PopoverDescriptionPart,
+  PopoverTitle as PopoverTitlePart,
+  createPopoverController
+} from "@ui-sdk/react/popover"
 import { cn } from "cn"
 import { ChevronLeft, ChevronRight, X } from "lucide-react"
-import { Direction as DirectionPrimitive, Slot as SlotPrimitive } from "radix-ui"
 import * as React from "react"
-import * as ReactDOM from "react-dom"
-
-import { pageRuntime } from "@beep/browser/PageRuntime"
 
 import { Button } from "@inventory/ui/components/button"
-import type { Keep } from "@inventory/ui/components/data-grid/data-grid-state"
-import { drawnRefs, keepOne, onScreenRef, refKey } from "@inventory/ui/components/data-grid/data-grid-state"
-
-const ROOT_NAME = "Tour"
-const PORTAL_NAME = "TourPortal"
-const STEP_NAME = "TourStep"
-const SPOTLIGHT_NAME = "TourSpotlight"
-const SPOTLIGHT_RING_NAME = "TourSpotlightRing"
-const ARROW_NAME = "TourArrow"
-const HEADER_NAME = "TourHeader"
-const TITLE_NAME = "TourTitle"
-const DESCRIPTION_NAME = "TourDescription"
-const CLOSE_NAME = "TourClose"
-const PREV_NAME = "TourPrev"
-const NEXT_NAME = "TourNext"
-const SKIP_NAME = "TourSkip"
-const STEP_COUNTER_NAME = "TourStepCounter"
-const FOOTER_NAME = "TourFooter"
-
-const POINTER_DOWN_OUTSIDE = "tour.pointerDownOutside"
-const INTERACT_OUTSIDE = "tour.interactOutside"
-const OPEN_AUTO_FOCUS = "tour.openAutoFocus"
-const CLOSE_AUTO_FOCUS = "tour.closeAutoFocus"
-const EVENT_OPTIONS = { bubbles: false, cancelable: true }
-
-const SIDE_OPTIONS = ["top", "right", "bottom", "left"] as const
-const ALIGN_OPTIONS = ["start", "center", "end"] as const
+import type { Direction } from "@inventory/ui/components/direction"
+import { useDirection } from "@inventory/ui/components/direction"
 
 const DEFAULT_ALIGN_OFFSET = 0
 const DEFAULT_SIDE_OFFSET = 16
 const DEFAULT_SPOTLIGHT_PADDING = 4
 
-type Side = (typeof SIDE_OPTIONS)[number]
-type Align = (typeof ALIGN_OPTIONS)[number]
-type Direction = "ltr" | "rtl"
+type PopoverRootProps = React.ComponentProps<typeof PopoverPart>
+type ContentPartProps = React.ComponentProps<typeof PopoverContentPart>
+/** What a step points at, as the popover's `anchor` takes it: an element, a CSS selector, a point or a rectangle. */
+type Target = NonNullable<ContentPartProps["anchor"]>
+type TourChangeDetails = ChangeDetails<PopoverOpenChangeReason>
 
 interface ScrollOffset {
-  top?: number
-  bottom?: number
-  left?: number
-  right?: number
-}
-
-type Boundary = Element | null
-
-interface DivProps extends React.ComponentProps<"div"> {
-  asChild?: boolean
-}
-
-type StepElement = React.ComponentRef<typeof TourStep>
-type CloseElement = React.ComponentRef<typeof TourClose>
-type PrevElement = React.ComponentRef<typeof TourPrev>
-type NextElement = React.ComponentRef<typeof TourNext>
-type SkipElement = React.ComponentRef<typeof TourSkip>
-
-/** An element focus can be moved to: what the focus trap records and moves to. */
-type FocusableElement = HTMLElement | SVGElement
-
-const OPPOSITE_SIDE: Record<Side, Side> = {
-  top: "bottom",
-  right: "left",
-  bottom: "top",
-  left: "right"
-}
-
-/**
- * @see https://github.com/radix-ui/primitives/blob/main/packages/react/focus-guards/src/focus-guards.tsx
- */
-let focusGuardCount = 0
-
-function createFocusGuard() {
-  const element = document.createElement("span")
-  element.setAttribute("data-tour-focus-guard", "")
-  element.tabIndex = 0
-  element.style.outline = "none"
-  element.style.opacity = "0"
-  element.style.position = "fixed"
-  element.style.pointerEvents = "none"
-  return element
-}
-
-/** Upstream's `useFocusGuards` mount: the guards at the body's edges, counted per step mounted. */
-function addFocusGuards() {
-  if (typeof document === "undefined") return
-  const edgeGuards = document.querySelectorAll("[data-tour-focus-guard]")
-  document.body.insertAdjacentElement("afterbegin", edgeGuards[0] ?? createFocusGuard())
-  document.body.insertAdjacentElement("beforeend", edgeGuards[1] ?? createFocusGuard())
-  focusGuardCount++
-}
-
-/** Upstream's `useFocusGuards` cleanup: the last step to go takes the guards with it. */
-function removeFocusGuards() {
-  if (typeof document === "undefined") return
-  if (focusGuardCount === 1) {
-    const guards = document.querySelectorAll("[data-tour-focus-guard]")
-    for (const node of guards) {
-      node.remove()
-    }
-  }
-  focusGuardCount--
-}
-
-function getDataState(open: boolean) {
-  return open ? "open" : "closed"
-}
-
-interface StepData {
-  target: string | React.RefObject<HTMLElement> | HTMLElement
-  align?: Align | undefined
-  alignOffset?: number | undefined
-  side?: Side | undefined
-  sideOffset?: number | undefined
-  collisionBoundary?: Boundary | Boundary[] | undefined
-  collisionPadding?: number | Partial<Record<Side, number>> | undefined
-  arrowPadding?: number | undefined
-  sticky?: "partial" | "always" | undefined
-  hideWhenDetached?: boolean | undefined
-  avoidCollisions?: boolean | undefined
-  onStepEnter?: (() => void) | undefined
-  onStepLeave?: (() => void) | undefined
-  required?: boolean | undefined
-}
-
-type PointerDownOutsideEvent = CustomEvent<{ originalEvent: PointerEvent }>
-type InteractOutsideEvent = CustomEvent<{
-  originalEvent: PointerEvent | FocusEvent
-}>
-type OpenAutoFocusEvent = CustomEvent<Record<string, never>>
-type CloseAutoFocusEvent = CustomEvent<Record<string, never>>
-
-/** A value the tour set itself, with the caller's prop as it stood then (`token`): it stands until that prop changes. */
-interface Stored<A> {
-  readonly value: A
-  readonly token: object
+  readonly top?: number | undefined
+  readonly bottom?: number | undefined
+  readonly left?: number | undefined
+  readonly right?: number | undefined
 }
 
 interface SpotlightRect {
@@ -187,862 +69,373 @@ interface SpotlightRect {
 /** The spotlight's cut-out: the backdrop's clip path and the ring's box. */
 interface Mask {
   readonly path: string
-  readonly rect: SpotlightRect | null
+  readonly rect: O.Option<SpotlightRect>
 }
 
-const noMask: Mask = { path: "", rect: null }
+const noMask: Mask = { path: "", rect: O.none() }
 
-/** What the tour's latest draw was given: the handlers and listeners read it when they run, as upstream's refs. */
-interface TourDraw {
-  readonly openProp: boolean | undefined
-  readonly defaultOpen: boolean
-  readonly openToken: object
-  readonly valueProp: number | undefined
-  readonly defaultValue: number
-  readonly valueToken: object
-  readonly onOpenChange: ((open: boolean) => void) | undefined
+/** What a step's latest draw was handed. */
+interface StepDrawn {
+  readonly target: Target
+  readonly required: boolean
+  readonly onStepEnter: (() => void) | undefined
+  readonly onStepLeave: (() => void) | undefined
+  readonly userRef: React.Ref<HTMLDivElement> | undefined
+}
+
+/** A step as the tour lists it while it is mounted, in the order the steps mounted. */
+interface StepEntry {
+  readonly drawn: MutableRef.MutableRef<StepDrawn>
+}
+
+/** One step on screen, made for its `useId`. */
+interface StepPart {
+  readonly entry: StepEntry
+  /** Whether the step holds its own `TourFooter`, in place of the tour's `stepFooter`. */
+  readonly hasFooter: Atom.Writable<boolean>
+  /** Writes what the step was drawn with. */
+  readonly draw: (drawn: StepDrawn) => void
+  /** The step's content while it is on screen: the step was entered, so its target is scrolled to and lit. */
+  readonly content: React.RefCallback<HTMLDivElement>
+}
+
+/** What the tour's latest draw was handed, which its handlers read when they run. */
+interface TourDrawn {
+  readonly value: number
+  readonly openControlled: boolean
+  readonly valueControlled: boolean
+  readonly onOpenChange: PopoverRootProps["onOpenChange"]
   readonly onValueChange: ((step: number) => void) | undefined
   readonly onComplete: (() => void) | undefined
   readonly onSkip: (() => void) | undefined
-  readonly onEscapeKeyDown: ((event: KeyboardEvent) => void) | undefined
-  readonly onPointerDownOutside: ((event: PointerDownOutsideEvent) => void) | undefined
-  readonly onInteractOutside: ((event: InteractOutsideEvent) => void) | undefined
-  readonly onOpenAutoFocus: ((event: OpenAutoFocusEvent) => void) | undefined
-  readonly onCloseAutoFocus: ((event: CloseAutoFocusEvent) => void) | undefined
   readonly autoScroll: boolean
   readonly scrollBehavior: ScrollBehavior
   readonly scrollOffset: ScrollOffset | undefined
   readonly spotlightPadding: number
-  readonly dismissible: boolean
 }
 
-/** What a step was drawn with, for the parts drawn inside it. */
-interface StepParts {
-  readonly stepId: string
-  // Local patch: ids so the step is announced as a dialog named by its title.
-  readonly titleId: string
-  readonly descriptionId: string
-  readonly arrowX: number | undefined
-  readonly arrowY: number | undefined
-  readonly placedAlign: Align
-  readonly placedSide: Side
-  readonly shouldHideArrow: boolean
-}
-
-/** What the parts read in the draw: the tour, its open and step as drawn, its layout props, and the step around them. */
-interface PartsDraw {
-  readonly tour: TourInstance
-  readonly open: boolean
-  readonly value: number
-  readonly dir: Direction
-  readonly alignOffset: number
-  readonly sideOffset: number
-  readonly modal: boolean
-  readonly stepFooter: React.ReactElement | undefined
-  readonly step: StepParts | null
-  /** Inside the footer the tour gives every step (`stepFooter`): a `TourFooter` there is not the step's own. */
-  readonly defaultFooter: boolean
-}
-
-/** One tour on screen: its atoms, the props of its latest draw, and the slots that keep what upstream memoized. */
+/** One tour on screen. */
 interface TourInstance {
-  readonly registry: AtomRegistry.AtomRegistry
-  readonly storedOpen: Atom.Writable<Stored<boolean> | null>
-  readonly storedValue: Atom.Writable<Stored<number> | null>
-  readonly steps: Atom.Writable<ReadonlyArray<StepInstance>>
+  /** The open state an uncontrolled tour holds, once it opened or closed. */
+  readonly heldOpen: Atom.Writable<O.Option<boolean>>
+  /** The step an uncontrolled tour holds, once it moved. */
+  readonly heldValue: Atom.Writable<O.Option<number>>
+  readonly steps: Atom.Writable<ReadonlyArray<StepEntry>>
   readonly mask: Atom.Writable<Mask>
-  readonly drawn: React.RefObject<TourDraw | null>
-  readonly portal: React.RefObject<HTMLElement | null>
-  /** The element focused before the tour opened, given the focus back when it closes. */
-  readonly opener: React.RefObject<HTMLElement | null>
-  /**
-   * Local change: this opening of the tour, a new token each time it opens. Focus work a close deferred belongs to the
-   * opening that closed, and does nothing once a newer opening has started.
-   */
-  readonly opening: React.RefObject<object>
-  /** Whether this open ended by the tour's own close (and its `onSkip` was already called). */
-  readonly closedByTour: React.RefObject<boolean>
-  readonly registration: (stepId: string) => Atom.Atom<StepInstance>
-  readonly whileOpen: Atom.Atom<void>
-  readonly scrollLock: Atom.Atom<void>
-  readonly keep: {
-    readonly openToken: Keep<object>
-    readonly valueToken: Keep<object>
-    readonly parts: Keep<PartsDraw>
+  /** What Skip and the finish close the popover through. */
+  readonly controller: PopoverController
+  readonly draw: (drawn: TourDrawn) => void
+  /** Takes the popover's open or close, unless `onOpenChange` cancelled it. */
+  readonly openChange: (change: { readonly open: boolean; readonly details: TourChangeDetails }) => void
+  /** Moves to step `next`; past the last step the tour completes and closes. */
+  readonly go: (next: number) => void
+  /** While the tour is open: the spotlight follows the target as the page scrolls or resizes. */
+  readonly follow: Atom.Atom<void>
+  /** One step's part, for the step's `useId`, listed with the tour while it is read. */
+  readonly stepOf: (part: string) => Atom.Atom<StepPart>
+}
+
+function defaultScrollBehavior(): ScrollBehavior {
+  if (typeof window === "undefined") return "smooth"
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"
+}
+
+/** The element a target names, when it names one on the page. */
+function elementOf(target: Target): O.Option<HTMLElement> {
+  if (P.isString(target)) {
+    if (typeof document === "undefined") return O.none()
+    return O.fromNullishOr(document.querySelector<HTMLElement>(target))
   }
+  if (target instanceof HTMLElement) return O.some(target)
+  return O.none()
 }
 
-/** What a step's latest draw was given. */
-interface StepDraw {
-  readonly tour: TourInstance
-  readonly options: StepData
-}
-
-/** One step on screen: its atoms, its refs (one object each, for the step's life), and what its listeners share. */
-interface StepInstance {
-  readonly arrow: Atom.Writable<HTMLSpanElement | null>
-  readonly footer: Atom.Writable<HTMLElement | null>
-  readonly drawn: React.RefObject<StepDraw | null>
-  /** floating-ui's own setter for the floating element (one function for the step's life). */
-  readonly setFloating: React.RefObject<((node: HTMLElement | null) => void) | null>
-  readonly elementRef: React.RefObject<HTMLDivElement | null>
-  readonly arrowRef: React.RefObject<HTMLSpanElement | null>
-  /** floating-ui's `whileElementsMounted`, whose order floating-ui sets. */
-  readonly whileOnScreen: NonNullable<UseFloatingOptions["whileElementsMounted"]>
-  readonly pointerInside: React.RefObject<boolean>
-  readonly focusInside: React.RefObject<boolean>
-  readonly lastFocused: React.RefObject<FocusableElement | null>
-  readonly keep: {
-    readonly parts: Keep<PartsDraw>
-    readonly defaultFooter: Keep<PartsDraw>
+/** Where a target stands in the viewport, when it can be found. */
+function rectOf(target: Target): O.Option<SpotlightRect> {
+  if (P.isString(target) || target instanceof HTMLElement) {
+    return O.map(elementOf(target), (element) => element.getBoundingClientRect())
   }
+  if ("getBoundingClientRect" in target) return O.some(target.getBoundingClientRect())
+  return O.some({ x: target.x, y: target.y, width: 0, height: 0 })
 }
 
-/** What a footer's latest draw was given. */
-interface FooterDraw {
-  readonly userRef: React.Ref<HTMLDivElement> | undefined
-  readonly step: StepInstance
-  readonly isDefault: boolean
+/** The backdrop's clip path with a hole around `rect`, grown by `padding` and kept inside the viewport. */
+function maskOf(input: { readonly rect: SpotlightRect; readonly padding: number }): Mask {
+  const { rect, padding } = input
+  const x = Math.max(0, rect.x - padding)
+  const y = Math.max(0, rect.y - padding)
+  const width = Math.min(window.innerWidth - x, rect.width + padding * 2)
+  const height = Math.min(window.innerHeight - y, rect.height + padding * 2)
+  const path = `polygon(0% 0%, 0% 100%, ${x}px 100%, ${x}px ${y}px, ${x + width}px ${y}px, ${x + width}px ${y + height}px, ${x}px ${y + height}px, ${x}px 100%, 100% 100%, 100% 0%)`
+  return { path, rect: O.some({ x, y, width, height }) }
 }
 
-/** One footer on screen: what attaches its element, as the latest draw has it. */
-interface FooterInstance {
-  readonly attach: (draw: FooterDraw) => React.RefCallback<HTMLDivElement>
-}
-
-/** A token for a prop as it stands: `keepOne` makes a new one in the draw in which the prop changes. */
-const newToken = (): object => ({})
-
-/** The open or the step as it stands: the tour's own since the prop last changed, else the prop, else the start. */
-const resolve: {
-  <A>(token: object, prop: A | undefined, fallback: A): (stored: Stored<A> | null) => A
-  <A>(stored: Stored<A> | null, token: object, prop: A | undefined, fallback: A): A
-} = dual(4, <A,>(stored: Stored<A> | null, token: object, prop: A | undefined, fallback: A): A => {
-  if (stored !== null && stored.token === token) return stored.value
-  if (prop !== undefined) return prop
-  return stored === null ? fallback : stored.value
-})
-
-function openNow(tour: TourInstance): boolean {
-  const draw = tour.drawn.current
-  if (draw === null) return false
-  return resolve(tour.registry.get(tour.storedOpen), draw.openToken, draw.openProp, draw.defaultOpen)
-}
-
-function valueNow(tour: TourInstance): number {
-  const draw = tour.drawn.current
-  if (draw === null) return 0
-  return resolve(tour.registry.get(tour.storedValue), draw.valueToken, draw.valueProp, draw.defaultValue)
-}
-
-/** Upstream's `store.setState("open", false)`. */
-function closeTour(tour: TourInstance): void {
-  const draw = tour.drawn.current
-  if (draw === null || !openNow(tour)) return
-  tour.registry.set(tour.storedOpen, { value: false, token: draw.openToken })
-  tour.closedByTour.current = true
-  draw.onOpenChange?.(false)
-  if (valueNow(tour) < tour.registry.get(tour.steps).length - 1) {
-    draw.onSkip?.()
-  }
-}
-
-/** Upstream's `store.setState("value", next)`. */
-const setValue: {
-  (next: number): (tour: TourInstance) => void
-  (tour: TourInstance, next: number): void
-} = dual(2, (tour: TourInstance, next: number): void => {
-  const draw = tour.drawn.current
-  if (draw === null || Object.is(valueNow(tour), next)) return
-  const { registry } = tour
-  registry.set(tour.storedValue, { value: next, token: draw.valueToken })
-
-  const steps = registry.get(tour.steps)
-  // As upstream: it read the steps after the value was set, so both calls go to the step being entered.
-  const prevStep = steps[next]?.drawn.current?.options
-  const nextStep = steps[next]?.drawn.current?.options
-
-  prevStep?.onStepLeave?.()
-  nextStep?.onStepEnter?.()
-
-  if (next >= steps.length) {
-    draw.onComplete?.()
-
-    if (draw.valueProp !== undefined) {
-      draw.onValueChange?.(next)
-    }
-
-    closeTour(tour)
-    return
-  }
-
-  if (draw.valueProp !== undefined) {
-    draw.onValueChange?.(next)
-    return
-  }
-
-  draw.onValueChange?.(next)
-
-  if (nextStep !== undefined && draw.autoScroll) {
-    const targetElement = getTargetElement(nextStep.target)
-    if (targetElement !== null) {
-      onScrollToElement(targetElement, { scrollBehavior: draw.scrollBehavior, scrollOffset: draw.scrollOffset })
-    }
-  }
-})
-
-/** Runs `run` once the current task is done, as upstream's `setTimeout(run, 0)`. */
-function afterThisTask(run: () => void): void {
-  pageRuntime().runFork(Duration.zero.pipe(Effect.sleep, Effect.andThen(Effect.sync(run))))
-}
-
-/** A handler of a tour event as a listener for it. */
-function asListener(handler: ((event: CustomEvent<Record<string, never>>) => void) | undefined) {
-  if (handler === undefined) return undefined
-  const listener: EventListener = (event) => {
-    if (event instanceof CustomEvent) handler(event)
-  }
-  return listener
-}
-
-function activeElementOf(document: Document): HTMLElement | null {
-  const element = document.activeElement
-  return element instanceof HTMLElement ? element : null
+/** Scrolls the window so `element` stands inside the viewport less `offset`, when it does not already. */
+function scrollToTarget(input: {
+  readonly element: HTMLElement
+  readonly behavior: ScrollBehavior
+  readonly offset: ScrollOffset | undefined
+}): void {
+  const offset = input.offset ?? {}
+  const top = offset.top ?? 100
+  const bottom = offset.bottom ?? 100
+  const left = offset.left ?? 0
+  const right = offset.right ?? 0
+  const rect = input.element.getBoundingClientRect()
+  const inView =
+    rect.top >= top &&
+    rect.bottom <= window.innerHeight - bottom &&
+    rect.left >= left &&
+    rect.right <= window.innerWidth - right
+  if (inView) return
+  window.scrollTo({ top: Math.max(0, rect.top + window.scrollY - top), behavior: input.behavior })
 }
 
 /**
- * While the tour is open (upstream's Escape listener and its layout effect on `open`): the element focused before it
- * opened is kept, a tour finished before starts again at its first step, Escape closes it, and when it closes the
- * focus goes back.
+ * Gives `element` to a caller's ref, and returns what takes it back: the cleanup a callback ref returned, or the ref
+ * set to null, as React does for a ref it holds itself.
  */
-const whileOpen: {
-  (get: Atom.AtomContext): (tour: TourInstance) => void
-  (tour: TourInstance, get: Atom.AtomContext): void
-} = dual(2, (tour: TourInstance, get: Atom.AtomContext): void => {
-  if (typeof document === "undefined") return
-  const { registry } = tour
-  tour.opener.current = activeElementOf(document)
-  tour.opening.current = {}
-  tour.closedByTour.current = false
-
-  // A microtask after the draw that opened it, before the browser paints.
-  queueMicrotask(() => {
-    if (!openNow(tour)) return
-    const count = registry.get(tour.steps).length
-    if (count > 0 && valueNow(tour) >= count) {
-      setValue(tour, 0)
-    }
-  })
-
-  function onKeyDown(event: KeyboardEvent) {
-    if (event.key !== "Escape" || !openNow(tour)) return
-    const onEscapeKeyDown = tour.drawn.current?.onEscapeKeyDown
-    if (onEscapeKeyDown !== undefined) {
-      onEscapeKeyDown(event)
-      if (event.defaultPrevented) return
-    }
-    closeTour(tour)
+function attachRef<T>(input: { readonly ref: React.Ref<T> | undefined; readonly element: T }): () => void {
+  const { ref, element } = input
+  if (typeof ref === "function") {
+    const cleanup = ref(element)
+    return typeof cleanup === "function" ? cleanup : () => ref(null)
   }
-
-  document.addEventListener("keydown", onKeyDown)
-  get.addFinalizer(() => {
-    document.removeEventListener("keydown", onKeyDown)
-    afterClose(tour)
-  })
-})
-
-/** When the tour has closed: what upstream did when `open` went false. Nothing when it left the screen while open. */
-function afterClose(tour: TourInstance): void {
-  const draw = tour.drawn.current
-  if (draw === null || openNow(tour)) return
-
-  // Closed by the caller's prop rather than by the tour: upstream's push of the prop called `onSkip` then.
-  if (!tour.closedByTour.current && valueNow(tour) < tour.registry.get(tour.steps).length - 1) {
-    draw.onSkip?.()
+  if (ref !== null && ref !== undefined) {
+    ref.current = element
+    return () => {
+      ref.current = null
+    }
   }
-
-  const closing = tour.opening.current
-  const opener = tour.opener.current
-  afterThisTask(() => {
-    // Reopened meanwhile: the focus and the opener are the newer opening's.
-    if (tour.opening.current !== closing || openNow(tour)) return
-    const container = tour.portal.current ?? document.body
-    const closeAutoFocusEvent = new CustomEvent(CLOSE_AUTO_FOCUS, EVENT_OPTIONS)
-    const onCloseAutoFocus = asListener(tour.drawn.current?.onCloseAutoFocus)
-
-    if (onCloseAutoFocus !== undefined) {
-      container.addEventListener(CLOSE_AUTO_FOCUS, onCloseAutoFocus, { once: true })
-    }
-    container.dispatchEvent(closeAutoFocusEvent)
-
-    if (!closeAutoFocusEvent.defaultPrevented && opener !== null && document.body.contains(opener)) {
-      opener.focus({ preventScroll: true })
-    }
-
-    tour.opener.current = null
-  })
-}
-
-/**
- * Upstream's `useScrollLock`, while a modal tour is open. Local change: the body's own inline declarations (value and
- * priority) are kept before the lock and put back exactly after it; a property the body did not have is removed, so
- * neither its stylesheet nor its own padding is overridden once the tour closes.
- */
-function lockScroll(get: Atom.AtomContext): void {
-  if (typeof document === "undefined") return
-  const { style } = document.body
-  const scrollbarWidth = window.innerWidth - document.documentElement.clientWidth
-  const kept = A.map(
-    ["overflow", "padding-right"],
-    (name) => [name, style.getPropertyValue(name), style.getPropertyPriority(name)] as const
-  )
-
-  style.setProperty("overflow", "hidden")
-  if (scrollbarWidth > 0) {
-    style.setProperty("padding-right", `${scrollbarWidth}px`)
-  }
-
-  get.addFinalizer(() => {
-    for (const [name, value, priority] of kept) {
-      if (Str.isEmpty(value)) style.removeProperty(name)
-      else style.setProperty(name, value, priority)
-    }
-  })
+  return () => undefined
 }
 
 function makeTour(registry: AtomRegistry.AtomRegistry): TourInstance {
-  const tour: TourInstance = {
-    registry,
-    storedOpen: Atom.make<Stored<boolean> | null>(null),
-    storedValue: Atom.make<Stored<number> | null>(null),
-    steps: Atom.make<ReadonlyArray<StepInstance>>([]),
-    mask: Atom.make<Mask>(noMask),
-    drawn: { current: null },
-    portal: { current: null },
-    opener: { current: null },
-    opening: { current: {} },
-    closedByTour: { current: false },
-    // A step is listed while it is mounted, in the order the steps mounted, as upstream's `addStep` and `removeStep`.
-    registration: Atom.family((stepId: string) =>
-      Atom.readable((get): StepInstance => {
-        const step = get(stepInstance(stepId))
-        get.set(tour.steps, [...get.once(tour.steps), step])
-        addFocusGuards()
+  const heldOpen = Atom.make<O.Option<boolean>>(O.none()).pipe(Atom.setIdleTTL("1 second"))
+  const heldValue = Atom.make<O.Option<number>>(O.none()).pipe(Atom.setIdleTTL("1 second"))
+  const steps = Atom.make<ReadonlyArray<StepEntry>>([]).pipe(Atom.setIdleTTL("1 second"))
+  const mask = Atom.make<Mask>(noMask).pipe(Atom.setIdleTTL("1 second"))
+  const controller = createPopoverController()
+  const drawn = MutableRef.make<TourDrawn>({
+    value: 0,
+    openControlled: false,
+    valueControlled: false,
+    onOpenChange: undefined,
+    onValueChange: undefined,
+    onComplete: undefined,
+    onSkip: undefined,
+    autoScroll: true,
+    scrollBehavior: "smooth",
+    scrollOffset: undefined,
+    spotlightPadding: DEFAULT_SPOTLIGHT_PADDING
+  })
+  // The tour ran past its last step: its next opening starts again at the first.
+  const completed = MutableRef.make(false)
+
+  const stepAt = (index: number): O.Option<StepDrawn> =>
+    O.map(A.get(registry.get(steps), index), (entry) => MutableRef.get(entry.drawn))
+
+  const refresh = (): void => {
+    const latest = MutableRef.get(drawn)
+    const next = O.match(
+      O.flatMap(stepAt(latest.value), (step) => rectOf(step.target)),
+      {
+        onNone: () => noMask,
+        onSome: (rect) => maskOf({ rect, padding: latest.spotlightPadding })
+      }
+    )
+    if (registry.get(mask).path !== next.path) registry.set(mask, next)
+  }
+
+  const moveTo = (next: number): void => {
+    const latest = MutableRef.get(drawn)
+    if (!latest.valueControlled) registry.set(heldValue, O.some(next))
+    latest.onValueChange?.(next)
+  }
+
+  const go: TourInstance["go"] = (next) => {
+    const latest = MutableRef.get(drawn)
+    if (next === latest.value || next < 0) return
+    O.map(stepAt(latest.value), (step) => step.onStepLeave?.())
+    if (next >= registry.get(steps).length) {
+      MutableRef.set(completed, true)
+      latest.onComplete?.()
+      controller.close()
+      return
+    }
+    O.map(stepAt(next), (step) => step.onStepEnter?.())
+    moveTo(next)
+  }
+
+  const openChange: TourInstance["openChange"] = ({ open, details }) => {
+    const latest = MutableRef.get(drawn)
+    latest.onOpenChange?.(open, details)
+    if (details.canceled) {
+      MutableRef.set(completed, false)
+      return
+    }
+    if (!latest.openControlled) registry.set(heldOpen, O.some(open))
+    if (!open && !MutableRef.get(completed) && latest.value < registry.get(steps).length - 1) latest.onSkip?.()
+  }
+
+  const follow = Atom.readable((get): void => {
+    if (typeof window === "undefined") return
+    let frame: number | null = null
+    const schedule = (): void => {
+      if (frame !== null) return
+      frame = requestAnimationFrame(() => {
+        frame = null
+        refresh()
+      })
+    }
+    window.addEventListener("resize", schedule)
+    window.addEventListener("scroll", schedule, { capture: true, passive: true })
+    schedule()
+    // After the draw that opened it: a tour that ran to its end starts again at its first step.
+    queueMicrotask(() => {
+      if (!MutableRef.get(completed)) return
+      MutableRef.set(completed, false)
+      if (MutableRef.get(drawn).value === 0) return
+      O.map(stepAt(0), (step) => step.onStepEnter?.())
+      moveTo(0)
+    })
+    get.addFinalizer(() => {
+      window.removeEventListener("resize", schedule)
+      window.removeEventListener("scroll", schedule, { capture: true })
+      if (frame !== null) cancelAnimationFrame(frame)
+      registry.set(mask, noMask)
+    })
+  }).pipe(Atom.setIdleTTL(0))
+
+  const makeStep = (): StepPart => {
+    const stepDrawn = MutableRef.make<StepDrawn>({
+      target: "",
+      required: false,
+      onStepEnter: undefined,
+      onStepLeave: undefined,
+      userRef: undefined
+    })
+    return {
+      entry: { drawn: stepDrawn },
+      hasFooter: Atom.make(false).pipe(Atom.setIdleTTL("1 second")),
+      draw: (next) => MutableRef.set(stepDrawn, next),
+      content: (element) => {
+        if (element === null) return undefined
+        const release = attachRef({ ref: MutableRef.get(stepDrawn).userRef, element })
+        const latest = MutableRef.get(drawn)
+        if (latest.autoScroll) {
+          O.map(elementOf(MutableRef.get(stepDrawn).target), (target) =>
+            scrollToTarget({ element: target, behavior: latest.scrollBehavior, offset: latest.scrollOffset })
+          )
+        }
+        refresh()
+        return release
+      }
+    }
+  }
+
+  return {
+    heldOpen,
+    heldValue,
+    steps,
+    mask,
+    controller,
+    draw: (next) => MutableRef.set(drawn, next),
+    openChange,
+    go,
+    follow,
+    // A step is listed while it is mounted, in the order the steps mounted, and let go as soon as it leaves.
+    stepOf: Atom.family((_part: string) =>
+      Atom.readable((get): StepPart => {
+        const part = makeStep()
+        get.set(steps, [...get.once(steps), part.entry])
         get.addFinalizer(() => {
-          removeFocusGuards()
           registry.update(
-            tour.steps,
-            A.filter((each) => each !== step)
+            steps,
+            A.filter((entry) => entry !== part.entry)
           )
         })
-        return step
+        return part
       }).pipe(Atom.setIdleTTL(0))
-    ),
-    whileOpen: Atom.readable((get) => whileOpen(tour, get)).pipe(Atom.setIdleTTL(0)),
-    scrollLock: Atom.readable((get) => lockScroll(get)).pipe(Atom.setIdleTTL(0)),
-    keep: { openToken: keepOne(), valueToken: keepOne(), parts: keepOne() }
+    )
   }
-  return tour
 }
 
 /**
  * One tour on screen, made for its `useId`, and let go a second after nothing reads it: long enough that the time
  * between a draw and its commit never makes it anew.
  */
-const tourInstance = Atom.family((_instance: string) =>
+const tourOf = Atom.family((_instance: string) =>
   Atom.readable((get): TourInstance => makeTour(get.registry)).pipe(Atom.setIdleTTL("1 second"))
 )
 
 /** Read where the tour is closed, in place of what only runs while it is open. */
 const whileClosed: Atom.Atom<void> = Atom.readable(() => undefined)
 
-function getTargetElement(target: string | React.RefObject<HTMLElement> | HTMLElement): HTMLElement | null {
-  if (typeof target === "string") {
-    return document.querySelector<HTMLElement>(target)
-  }
-  if (target instanceof HTMLElement) {
-    return target
-  }
-  return target.current
+/** What a part drawn outside a tour reads: no steps, no cut-out. */
+const noSteps = Atom.make<ReadonlyArray<StepEntry>>([]).pipe(Atom.keepAlive)
+const noMaskAtom = Atom.make<Mask>(noMask).pipe(Atom.keepAlive)
+
+interface TourScope {
+  readonly instance: TourInstance
+  readonly open: boolean
+  readonly value: number
+  readonly alignOffset: number
+  readonly sideOffset: number
+  readonly stepFooter: React.ReactElement | undefined
 }
 
-function getDefaultScrollBehavior(): ScrollBehavior {
-  if (typeof window === "undefined") return "smooth"
-  return window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"
+const RootContext = React.createContext<O.Option<TourScope>>(O.none())
+const StepContext = React.createContext<O.Option<StepPart>>(O.none())
+/** Inside the footer the tour gives every step (`stepFooter`): a `TourFooter` there is not the step's own. */
+const DefaultFooterContext = React.createContext(false)
+
+// React's context is how a part reaches its tour and its step, read in the draw; an atom would need it written
+// during the draw.
+function useRoot(): O.Option<TourScope> {
+  // oxlint-disable-next-line no-restricted-properties -- the reason given above
+  return React.useContext(RootContext)
 }
 
-type ScrollOptions = {
-  readonly scrollBehavior?: ScrollBehavior | undefined
-  readonly scrollOffset?: ScrollOffset | undefined
+function useStep(): O.Option<StepPart> {
+  // oxlint-disable-next-line no-restricted-properties -- the reason given in useRoot
+  return React.useContext(StepContext)
 }
 
-const onScrollToElement: {
-  (options: ScrollOptions): (element: HTMLElement) => void
-  (element: HTMLElement, options: ScrollOptions): void
-} = dual(
-  2,
-  (element: HTMLElement, { scrollBehavior = getDefaultScrollBehavior(), scrollOffset }: ScrollOptions): void => {
-    const offset: Required<ScrollOffset> = {
-      top: 100,
-      bottom: 100,
-      left: 0,
-      right: 0,
-      ...scrollOffset
-    }
-    const rect = element.getBoundingClientRect()
-    const viewportHeight = window.innerHeight
-    const viewportWidth = window.innerWidth
-
-    const isInViewport =
-      rect.top >= offset.top &&
-      rect.bottom <= viewportHeight - offset.bottom &&
-      rect.left >= offset.left &&
-      rect.right <= viewportWidth - offset.right
-
-    if (!isInViewport) {
-      const elementTop = rect.top + window.scrollY
-      const scrollTop = elementTop - offset.top
-
-      window.scrollTo({
-        top: Math.max(0, scrollTop),
-        behavior: scrollBehavior
-      })
-    }
-  }
-)
-
-function getSideAndAlignFromPlacement(placement: Placement): readonly [Side, Align] {
-  const [side, align = "center"] = Str.split(placement, "-")
-  return [
-    O.getOrElse(
-      A.findFirst(SIDE_OPTIONS, (option) => option === side),
-      (): Side => "bottom"
-    ),
-    O.getOrElse(
-      A.findFirst(ALIGN_OPTIONS, (option) => option === align),
-      (): Align => "center"
-    )
-  ]
+function useInDefaultFooter(): boolean {
+  // oxlint-disable-next-line no-restricted-properties -- the reason given in useRoot
+  return React.useContext(DefaultFooterContext)
 }
 
-const getPlacement: {
-  (align: Align): (side: Side) => Placement
-  (side: Side, align: Align): Placement
-} = dual(2, (side: Side, align: Align): Placement => {
-  if (align === "center") {
-    return side
-  }
-  return `${side}-${align}`
-})
-
-type MaskOptions = { readonly padding?: number | undefined }
-
-const updateMask: {
-  (targetElement: HTMLElement, options: MaskOptions): (tour: TourInstance) => void
-  (tour: TourInstance, targetElement: HTMLElement, options: MaskOptions): void
-} = dual(
-  3,
-  (tour: TourInstance, targetElement: HTMLElement, { padding = DEFAULT_SPOTLIGHT_PADDING }: MaskOptions): void => {
-    const clientRect = targetElement.getBoundingClientRect()
-    const viewportWidth = window.innerWidth
-    const viewportHeight = window.innerHeight
-
-    const x = Math.max(0, clientRect.left - padding)
-    const y = Math.max(0, clientRect.top - padding)
-    const width = Math.min(viewportWidth - x, clientRect.width + padding * 2)
-    const height = Math.min(viewportHeight - y, clientRect.height + padding * 2)
-
-    const path = `polygon(0% 0%, 0% 100%, ${x}px 100%, ${x}px ${y}px, ${x + width}px ${y}px, ${x + width}px ${y + height}px, ${x}px ${y + height}px, ${x}px 100%, 100% 100%, 100% 0%)`
-    if (tour.registry.get(tour.mask).path === path) return
-    tour.registry.set(tour.mask, { path, rect: { x, y, width, height } })
-  }
-)
-
-function maskPathOf(mask: Mask) {
-  return mask.path
+/** The steps of the tour around, in the order they mounted. */
+function useSteps(root: O.Option<TourScope>): ReadonlyArray<StepEntry> {
+  return useAtomValue(O.match(root, { onNone: () => noSteps, onSome: (scope) => scope.instance.steps }))
 }
 
-function maskRectOf(mask: Mask) {
-  return mask.rect
-}
-
-/**
- * While a step's target and element are both on screen (upstream's effects on the target): the spotlight follows the
- * target as the page scrolls or resizes, and a press or focus on the target counts as inside the step.
- */
-const followTarget: {
-  (step: StepInstance, targetElement: HTMLElement): (tour: TourInstance) => () => void
-  (tour: TourInstance, step: StepInstance, targetElement: HTMLElement): () => void
-} = dual(3, (tour: TourInstance, step: StepInstance, targetElement: HTMLElement): (() => void) => {
-  const padding = () => tour.drawn.current?.spotlightPadding ?? DEFAULT_SPOTLIGHT_PADDING
-
-  updateMask(tour, targetElement, { padding: padding() })
-
-  let rafId: number | null = null
-
-  function onResize() {
-    updateMask(tour, targetElement, { padding: padding() })
-  }
-
-  function onScroll() {
-    if (rafId !== null) return
-    rafId = requestAnimationFrame(() => {
-      updateMask(tour, targetElement, { padding: padding() })
-      rafId = null
-    })
-  }
-
-  function onTargetPointerDownCapture() {
-    step.pointerInside.current = true
-  }
-
-  function onTargetFocusCapture() {
-    step.focusInside.current = true
-  }
-
-  function onTargetBlurCapture() {
-    step.focusInside.current = false
-  }
-
-  window.addEventListener("resize", onResize)
-  window.addEventListener("scroll", onScroll, { passive: true })
-  targetElement.addEventListener("pointerdown", onTargetPointerDownCapture, true)
-  targetElement.addEventListener("focus", onTargetFocusCapture, true)
-  targetElement.addEventListener("blur", onTargetBlurCapture, true)
-
-  return () => {
-    window.removeEventListener("resize", onResize)
-    window.removeEventListener("scroll", onScroll)
-    targetElement.removeEventListener("pointerdown", onTargetPointerDownCapture, true)
-    targetElement.removeEventListener("focus", onTargetFocusCapture, true)
-    targetElement.removeEventListener("blur", onTargetBlurCapture, true)
-    if (rafId !== null) {
-      cancelAnimationFrame(rafId)
-    }
-  }
-})
-
-/** Upstream's `useFocusTrap`, from when the step's element is attached until it is taken back. */
-const startFocusTrap: {
-  (step: StepInstance, container: HTMLElement): (tour: TourInstance) => () => void
-  (tour: TourInstance, step: StepInstance, container: HTMLElement): () => void
-} = dual(3, (tour: TourInstance, step: StepInstance, container: HTMLElement): (() => void) => {
-  const previouslyFocusedElement = activeElementOf(document)
-
-  function getTabbableCandidates() {
-    const nodes: FocusableElement[] = []
-    const walker = document.createTreeWalker(container, NodeFilter.SHOW_ELEMENT, {
-      acceptNode: (node: Node) => {
-        if (!(node instanceof HTMLElement || node instanceof SVGElement)) return NodeFilter.FILTER_SKIP
-        const isHidden = node instanceof HTMLElement && node.hidden !== false
-        const isHiddenInput = node instanceof HTMLInputElement && node.type === "hidden"
-        if (isHidden || isHiddenInput) return NodeFilter.FILTER_SKIP
-        return node.tabIndex >= 0 ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP
-      }
-    })
-    while (walker.nextNode() !== null) {
-      const node = walker.currentNode
-      if (node instanceof HTMLElement || node instanceof SVGElement) nodes.push(node)
-    }
-    return nodes
-  }
-
-  function getTabbableEdges() {
-    const candidates = getTabbableCandidates()
-    const first = candidates[0]
-    const last = candidates[candidates.length - 1]
-    return [first, last] as const
-  }
-
-  function onFocusIn(event: FocusEvent) {
-    const target = event.target instanceof Node ? event.target : null
-    if (container.contains(target)) {
-      if (target instanceof HTMLElement || target instanceof SVGElement) step.lastFocused.current = target
-    } else {
-      const elementToFocus = step.lastFocused.current ?? getTabbableCandidates()[0]
-      elementToFocus?.focus({ preventScroll: true })
-    }
-  }
-
-  function onKeyDown(event: KeyboardEvent) {
-    if (event.key !== "Tab" || event.altKey || event.ctrlKey || event.metaKey) return
-
-    const [first, last] = getTabbableEdges()
-    if (first === undefined || last === undefined) {
-      if (document.activeElement === container) event.preventDefault()
-      return
-    }
-
-    if (!event.shiftKey && document.activeElement === last) {
-      event.preventDefault()
-      first?.focus({ preventScroll: true })
-    } else if (event.shiftKey && document.activeElement === first) {
-      event.preventDefault()
-      last?.focus({ preventScroll: true })
-    }
-  }
-
-  const openAutoFocusEvent = new CustomEvent(OPEN_AUTO_FOCUS, EVENT_OPTIONS)
-  const onOpenAutoFocus = asListener(tour.drawn.current?.onOpenAutoFocus)
-  if (onOpenAutoFocus !== undefined) {
-    container.addEventListener(OPEN_AUTO_FOCUS, onOpenAutoFocus, { once: true })
-  }
-  container.dispatchEvent(openAutoFocusEvent)
-
-  if (!openAutoFocusEvent.defaultPrevented) {
-    const tabbableCandidates = getTabbableCandidates()
-    if (A.isReadonlyArrayNonEmpty(tabbableCandidates)) {
-      tabbableCandidates[0]?.focus({ preventScroll: true })
-    } else {
-      container.focus({ preventScroll: true })
-    }
-  }
-
-  document.addEventListener("focusin", onFocusIn)
-  container.addEventListener("keydown", onKeyDown)
-
-  return () => {
-    document.removeEventListener("focusin", onFocusIn)
-    container.removeEventListener("keydown", onKeyDown)
-
-    if (openNow(tour)) return
-
-    const closing = tour.opening.current
-    afterThisTask(() => {
-      // Local change: a tour reopened meanwhile keeps its focus; this close's work belongs to the opening that closed.
-      if (tour.opening.current !== closing || openNow(tour)) return
-      const onCloseAutoFocus = asListener(tour.drawn.current?.onCloseAutoFocus)
-      const closeAutoFocusEvent = new CustomEvent(CLOSE_AUTO_FOCUS, EVENT_OPTIONS)
-      if (onCloseAutoFocus !== undefined) {
-        container.addEventListener(CLOSE_AUTO_FOCUS, onCloseAutoFocus, { once: true })
-      }
-      container.dispatchEvent(closeAutoFocusEvent)
-
-      if (
-        !closeAutoFocusEvent.defaultPrevented &&
-        previouslyFocusedElement !== null &&
-        document.body.contains(previouslyFocusedElement)
-      ) {
-        previouslyFocusedElement.focus({ preventScroll: true })
-      }
-
-      if (onCloseAutoFocus !== undefined) {
-        container.removeEventListener(CLOSE_AUTO_FOCUS, onCloseAutoFocus)
-      }
-    })
-  }
-})
-
-/**
- * While a step's element is on screen (upstream's effects on `open` and the current step): a press or a focus outside
- * the step and its target closes the tour when it is dismissible, and the focus is trapped in the step.
- */
-const startStep: {
-  (step: StepInstance, stepElement: HTMLElement): (tour: TourInstance) => () => void
-  (tour: TourInstance, step: StepInstance, stepElement: HTMLElement): () => void
-} = dual(3, (tour: TourInstance, step: StepInstance, stepElement: HTMLElement): (() => void) => {
-  const ownerDocument = stepElement.ownerDocument
-
-  function onPointerDown(event: PointerEvent) {
-    const draw = tour.drawn.current
-    if (draw !== null && event.target !== null && !step.pointerInside.current) {
-      const pointerDownOutsideEvent = new CustomEvent(POINTER_DOWN_OUTSIDE, {
-        ...EVENT_OPTIONS,
-        detail: { originalEvent: event }
-      })
-
-      draw.onPointerDownOutside?.(pointerDownOutsideEvent)
-
-      const interactOutsideEvent = new CustomEvent(INTERACT_OUTSIDE, {
-        ...EVENT_OPTIONS,
-        detail: { originalEvent: event }
-      })
-      draw.onInteractOutside?.(interactOutsideEvent)
-
-      if (!pointerDownOutsideEvent.defaultPrevented && !interactOutsideEvent.defaultPrevented && draw.dismissible) {
-        closeTour(tour)
-      }
-    }
-
-    step.pointerInside.current = false
-  }
-
-  // Cross a browser task before listening so the event opening the step stays outside this listener.
-  const timerId = window.setTimeout(() => {
-    ownerDocument.addEventListener("pointerdown", onPointerDown)
-  }, Duration.toMillis(Duration.zero))
-
-  function onFocusIn(event: FocusEvent) {
-    const target = event.target instanceof Node ? event.target : null
-    const options = step.drawn.current?.options
-    const targetElement = options !== undefined ? getTargetElement(options.target) : null
-
-    const isFocusInStep = stepElement.contains(target)
-    const isFocusInTarget = targetElement?.contains(target) === true
-
-    const draw = tour.drawn.current
-    if (draw !== null && event.target !== null && !step.focusInside.current && !isFocusInStep && !isFocusInTarget) {
-      const interactOutsideEvent = new CustomEvent(INTERACT_OUTSIDE, {
-        ...EVENT_OPTIONS,
-        detail: { originalEvent: event }
-      })
-
-      draw.onInteractOutside?.(interactOutsideEvent)
-
-      if (!interactOutsideEvent.defaultPrevented && draw.dismissible) {
-        closeTour(tour)
-      }
-    }
-  }
-
-  ownerDocument.addEventListener("focusin", onFocusIn)
-  const stopFocusTrap = startFocusTrap(tour, step, stepElement)
-
-  return () => {
-    window.clearTimeout(timerId)
-    ownerDocument.removeEventListener("pointerdown", onPointerDown)
-    ownerDocument.removeEventListener("focusin", onFocusIn)
-    stopFocusTrap()
-  }
-})
-
-function makeStep(registry: AtomRegistry.AtomRegistry): StepInstance {
-  const arrow = Atom.make<HTMLSpanElement | null>(null)
-  const footer = Atom.make<HTMLElement | null>(null)
-  const step: StepInstance = {
-    arrow,
-    footer,
-    drawn: { current: null },
-    setFloating: { current: null },
-    // As upstream's composed ref: floating-ui's setter, then what runs while the element is on screen.
-    elementRef: onScreenRef((node: HTMLDivElement) => {
-      step.setFloating.current?.(node)
-      const tour = step.drawn.current?.tour
-      const stop = tour === undefined ? () => undefined : startStep(tour, step, node)
-      return () => {
-        step.setFloating.current?.(null)
-        stop()
-      }
-    }),
-    arrowRef: onScreenRef((node: HTMLSpanElement) => {
-      registry.set(arrow, node)
-      return () => registry.set(arrow, null)
-    }),
-    whileOnScreen: (reference, floating, update) => {
-      const stopAutoUpdate = autoUpdate(reference, floating, update)
-      const tour = step.drawn.current?.tour
-      if (!(reference instanceof HTMLElement) || tour === undefined) return stopAutoUpdate
-      const stopFollowing = followTarget(tour, step, reference)
-      return () => {
-        stopAutoUpdate()
-        stopFollowing()
-      }
-    },
-    pointerInside: { current: false },
-    focusInside: { current: false },
-    lastFocused: { current: null },
-    keep: { parts: keepOne(), defaultFooter: keepOne() }
-  }
-  return step
-}
-
-/** One step on screen, made for its `useId`, and let go a second after nothing reads it. */
-const stepInstance = Atom.family((_instance: string) =>
-  Atom.readable((get): StepInstance => makeStep(get.registry)).pipe(Atom.setIdleTTL("1 second"))
-)
-
-/** Hands `node` to a ref the caller gave, and returns what lets it go (the ref's own cleanup when it returned one). */
-const attachRef: {
-  <T>(node: T): (ref: React.Ref<T> | undefined) => () => void
-  <T>(ref: React.Ref<T> | undefined, node: T): () => void
-} = dual(2, <T,>(ref: React.Ref<T> | undefined, node: T): (() => void) => {
-  if (typeof ref === "function") {
-    const cleanup = ref(node)
-    if (typeof cleanup === "function") return cleanup
-    return () => {
-      ref(null)
-    }
-  }
-  if (ref !== null && ref !== undefined) {
-    ref.current = node
-    return () => {
-      ref.current = null
-    }
-  }
-  return () => undefined
-})
-
-function makeFooter(registry: AtomRegistry.AtomRegistry): FooterInstance {
-  return {
-    // As upstream's composed ref: the caller's ref, then the step's footer unless this is the tour's default footer.
-    attach: (draw) => (node) => {
-      if (node === null) return undefined
-      const release = attachRef(draw.userRef, node)
-      if (!draw.isDefault) registry.set(draw.step.footer, node)
-      return () => {
-        release()
-        if (!draw.isDefault && registry.get(draw.step.footer) === node) registry.set(draw.step.footer, null)
-      }
-    }
-  }
-}
-
-/**
- * A footer's ref callback, held by an atom for the footer (its `useId`) and what it closes over (`refKey`: the caller's
- * ref, the step, whether this is the default footer), as upstream's `useComposedRefs`: a new ref gets the node.
- */
-const footerRefs = drawnRefs<HTMLDivElement>("1 second")
-
-/** One footer on screen, made for its `useId`. */
-const footerInstance = Atom.family((_instance: string) =>
-  Atom.readable((get): FooterInstance => makeFooter(get.registry)).pipe(Atom.setIdleTTL("1 second"))
-)
-
-const TourPartsContext = React.createContext<PartsDraw | null>(null)
-
-function useTourParts(consumerName: string) {
-  // oxlint-disable-next-line no-restricted-properties -- the parts read what the tour and their step were drawn with (file header)
-  const parts = React.useContext(TourPartsContext)
-  if (parts === null) {
-    throw new Error(`\`${consumerName}\` must be used within \`${ROOT_NAME}\``)
-  }
-  return parts
-}
-
-const stepPartsOf: {
-  (consumerName: string): (parts: PartsDraw) => StepParts
-  (parts: PartsDraw, consumerName: string): StepParts
-} = dual(2, (parts: PartsDraw, consumerName: string): StepParts => {
-  if (parts.step === null) {
-    throw new Error(`\`${consumerName}\` must be used within \`${STEP_NAME}\``)
-  }
-  return parts.step
-})
-
-interface TourProps extends DivProps {
-  open?: boolean
-  defaultOpen?: boolean
-  onOpenChange?: (open: boolean) => void
-  value?: number
-  defaultValue?: number
-  onValueChange?: (step: number) => void
-  onComplete?: () => void
-  onSkip?: () => void
-  onEscapeKeyDown?: (event: KeyboardEvent) => void
-  onPointerDownOutside?: (event: PointerDownOutsideEvent) => void
-  onInteractOutside?: (event: InteractOutsideEvent) => void
-  onOpenAutoFocus?: (event: OpenAutoFocusEvent) => void
-  onCloseAutoFocus?: (event: CloseAutoFocusEvent) => void
-  dir?: Direction
-  alignOffset?: number
-  sideOffset?: number
-  spotlightPadding?: number
-  autoScroll?: boolean
-  scrollBehavior?: ScrollBehavior
-  scrollOffset?: ScrollOffset
-  dismissible?: boolean
-  modal?: boolean
-  stepFooter?: React.ReactElement
+type TourProps = Omit<React.ComponentProps<"div">, "dir" | "defaultValue"> & {
+  readonly open?: boolean
+  readonly defaultOpen?: boolean
+  /** Runs when the popover opens or closes, with ui-sdk's details (`escape-key`, `outside-press`, ...); `details.cancel()` refuses it. */
+  readonly onOpenChange?: PopoverRootProps["onOpenChange"]
+  readonly value?: number
+  readonly defaultValue?: number
+  readonly onValueChange?: (step: number) => void
+  readonly onComplete?: () => void
+  /** Runs when the tour closes before its last step. */
+  readonly onSkip?: () => void
+  readonly dir?: Direction
+  readonly alignOffset?: number
+  readonly sideOffset?: number
+  readonly spotlightPadding?: number
+  readonly autoScroll?: boolean
+  readonly scrollBehavior?: ScrollBehavior
+  readonly scrollOffset?: ScrollOffset
+  /** Whether Escape and an outside press close the tour. */
+  readonly dismissible?: boolean
+  /** `true` makes the page inert, locks its scroll and traps the focus; `"trap-focus"` traps the focus only. */
+  readonly modal?: PopoverRootProps["modal"]
+  /** The footer of every step that has no `TourFooter` of its own. */
+  readonly stepFooter?: React.ReactElement
 }
 
 function Tour(props: TourProps) {
@@ -1056,13 +449,8 @@ function Tour(props: TourProps) {
     onComplete,
     onSkip,
     autoScroll = true,
-    scrollBehavior = getDefaultScrollBehavior(),
+    scrollBehavior = defaultScrollBehavior(),
     scrollOffset,
-    onEscapeKeyDown,
-    onPointerDownOutside,
-    onInteractOutside,
-    onOpenAutoFocus,
-    onCloseAutoFocus,
     dir: dirProp,
     alignOffset = DEFAULT_ALIGN_OFFSET,
     sideOffset = DEFAULT_SIDE_OFFSET,
@@ -1070,576 +458,248 @@ function Tour(props: TourProps) {
     dismissible = true,
     modal = true,
     stepFooter,
-    asChild,
+    children,
     ...rootProps
   } = props
 
-  const dir = DirectionPrimitive.useDirection(dirProp)
-
-  const tour = useAtomValue(tourInstance(React.useId()))
-  const storedOpen = useAtomValue(tour.storedOpen)
-  const storedValue = useAtomValue(tour.storedValue)
-
-  const openToken = tour.keep.openToken([openProp], newToken)
-  const valueToken = tour.keep.valueToken([valueProp], newToken)
-  const open = resolve(storedOpen, openToken, openProp, defaultOpen)
-  const value = resolve(storedValue, valueToken, valueProp, defaultValue)
-
-  tour.drawn.current = {
-    openProp,
-    defaultOpen,
-    openToken,
-    valueProp,
-    defaultValue,
-    valueToken,
+  const dir = useDirection(dirProp)
+  const instance = useAtomValue(tourOf(React.useId()))
+  const heldOpen = useAtomValue(instance.heldOpen)
+  const heldValue = useAtomValue(instance.heldValue)
+  const open = openProp ?? O.getOrElse(heldOpen, () => defaultOpen)
+  const value = valueProp ?? O.getOrElse(heldValue, () => defaultValue)
+  instance.draw({
+    value,
+    openControlled: openProp !== undefined,
+    valueControlled: valueProp !== undefined,
     onOpenChange,
     onValueChange,
     onComplete,
     onSkip,
-    onEscapeKeyDown,
-    onPointerDownOutside,
-    onInteractOutside,
-    onOpenAutoFocus,
-    onCloseAutoFocus,
     autoScroll,
     scrollBehavior,
     scrollOffset,
-    spotlightPadding,
-    dismissible
-  }
+    spotlightPadding
+  })
+  useAtomValue(open ? instance.follow : whileClosed)
 
-  useAtomValue(open ? tour.whileOpen : whileClosed)
-  useAtomValue(open && modal ? tour.scrollLock : whileClosed)
-
-  const parts = tour.keep.parts([tour, open, value, dir, alignOffset, sideOffset, modal, stepFooter], () => ({
-    tour,
-    open,
-    value,
-    dir,
-    alignOffset,
-    sideOffset,
-    modal,
-    stepFooter,
-    step: null,
-    defaultFooter: false
-  }))
-
-  const RootPrimitive = asChild === true ? SlotPrimitive.Slot : "div"
+  const scope: TourScope = { instance, open, value, alignOffset, sideOffset, stepFooter }
 
   return (
-    <TourPartsContext.Provider value={parts}>
-      <RootPrimitive data-slot="tour" dir={dir} {...rootProps} />
-    </TourPartsContext.Provider>
+    <RootContext.Provider value={O.some(scope)}>
+      <div data-slot="tour" dir={dir} {...rootProps}>
+        <PopoverPart
+          open={open}
+          onOpenChange={(next, details) => instance.openChange({ open: next, details })}
+          modal={modal}
+          dismissible={dismissible}
+          controller={instance.controller}
+        >
+          {children}
+        </PopoverPart>
+      </div>
+    </RootContext.Provider>
   )
 }
 
-interface TourStepProps extends DivProps {
-  target: string | React.RefObject<HTMLElement> | HTMLElement
-  side?: Side
-  sideOffset?: number
-  align?: Align
-  alignOffset?: number
-  collisionBoundary?: Boundary | Boundary[]
-  collisionPadding?: number | Partial<Record<Side, number>>
-  arrowPadding?: number
-  sticky?: "partial" | "always"
-  hideWhenDetached?: boolean
-  avoidCollisions?: boolean
-  required?: boolean
-  forceMount?: boolean
-  onStepEnter?: () => void
-  onStepLeave?: () => void
+type TourStepProps = Omit<ContentPartProps, "className" | "anchor" | "keepMounted"> & {
+  readonly className?: string
+  /** What the step points at: an element, a CSS selector, a point or a rectangle, as the popover's `anchor`. */
+  readonly target: Target
+  readonly required?: boolean
+  /** Keeps the step's content in the page, hidden, while the tour is closed. */
+  readonly forceMount?: boolean
+  readonly onStepEnter?: () => void
+  readonly onStepLeave?: () => void
 }
 
-const NO_MIDDLEWARE: Middleware[] = []
-
-const getMiddleware: {
-  (
-    resolvedSideOffset: number,
-    resolvedAlignOffset: number,
-    arrow: HTMLSpanElement | null
-  ): (stepData: StepData) => Middleware[]
-  (
-    stepData: StepData,
-    resolvedSideOffset: number,
-    resolvedAlignOffset: number,
-    arrow: HTMLSpanElement | null
-  ): Middleware[]
-} = dual(
-  4,
-  (
-    stepData: StepData,
-    resolvedSideOffset: number,
-    resolvedAlignOffset: number,
-    arrow: HTMLSpanElement | null
-  ): Middleware[] => {
-    const mainAxisOffset = stepData.sideOffset ?? resolvedSideOffset
-    const crossAxisOffset = stepData.alignOffset ?? resolvedAlignOffset
-
-    const padding =
-      typeof stepData.collisionPadding === "number"
-        ? stepData.collisionPadding
-        : {
-            top: stepData.collisionPadding?.top ?? 0,
-            right: stepData.collisionPadding?.right ?? 0,
-            bottom: stepData.collisionPadding?.bottom ?? 0,
-            left: stepData.collisionPadding?.left ?? 0
-          }
-
-    const boundary = A.isArray(stepData.collisionBoundary)
-      ? stepData.collisionBoundary
-      : P.isNotNullish(stepData.collisionBoundary)
-        ? [stepData.collisionBoundary]
-        : []
-    const hasExplicitBoundaries = A.isReadonlyArrayNonEmpty(boundary)
-
-    const detectOverflowOptions = {
-      padding,
-      boundary: A.filter(boundary, (b): b is Element => b !== null),
-      altBoundary: hasExplicitBoundaries
-    }
-
-    const middleware: Middleware[] = [
-      offset({
-        mainAxis: mainAxisOffset,
-        alignmentAxis: crossAxisOffset
-      })
-    ]
-    if (stepData.avoidCollisions === true) {
-      middleware.push(
-        shift({
-          mainAxis: true,
-          crossAxis: false,
-          limiter: stepData.sticky === "partial" ? limitShift() : undefined,
-          ...detectOverflowOptions
-        }),
-        flip({ ...detectOverflowOptions })
-      )
-    }
-    if (arrow !== null) {
-      middleware.push(onArrow({ element: arrow, padding: stepData.arrowPadding }))
-    }
-    if (stepData.hideWhenDetached === true) {
-      middleware.push(
-        hide({
-          strategy: "referenceHidden",
-          ...detectOverflowOptions
-        })
-      )
-    }
-    return middleware
-  }
-)
-
 function TourStep(props: TourStepProps) {
+  return O.match(useRoot(), {
+    onNone: () => null,
+    onSome: (scope) => <StepOnTour scope={scope} {...props} />
+  })
+}
+
+function StepOnTour(props: TourStepProps & { readonly scope: TourScope }) {
   const {
+    scope,
     target,
     side = "bottom",
-    sideOffset,
     align = "center",
+    sideOffset,
     alignOffset,
-    collisionBoundary = [],
-    collisionPadding = 0,
-    arrowPadding = 0,
-    sticky = "partial",
-    hideWhenDetached = false,
-    avoidCollisions = true,
     required = false,
     forceMount = false,
     onStepEnter,
     onStepLeave,
-    onPointerDownCapture: onPointerDownCaptureProp,
-    onFocusCapture: onFocusCaptureProp,
-    onBlurCapture: onBlurCaptureProp,
-    children,
     className,
-    style,
-    asChild,
-    ...stepProps
+    children,
+    ref,
+    ...contentProps
   } = props
 
-  const parts = useTourParts(STEP_NAME)
-  const { tour, open, value } = parts
+  const part = useAtomValue(scope.instance.stepOf(React.useId()))
+  const steps = useAtomValue(scope.instance.steps)
+  const hasFooter = useAtomValue(part.hasFooter)
+  part.draw({ target, required, onStepEnter, onStepLeave, userRef: ref })
 
-  const stepId = React.useId()
-  const step = useAtomValue(tour.registration(stepId))
-  const steps = useAtomValue(tour.steps)
-  const arrow = useAtomValue(step.arrow)
-  const footer = useAtomValue(step.footer)
-
-  const resolvedSideOffset = sideOffset ?? parts.sideOffset
-  const resolvedAlignOffset = alignOffset ?? parts.alignOffset
-
-  const stepOptions: StepData = {
-    target,
-    align,
-    alignOffset: resolvedAlignOffset,
-    side,
-    sideOffset: resolvedSideOffset,
-    collisionBoundary,
-    collisionPadding,
-    arrowPadding,
-    sticky,
-    hideWhenDetached,
-    avoidCollisions,
-    onStepEnter,
-    onStepLeave,
-    required
-  }
-  step.drawn.current = { tour, options: stepOptions }
-
-  const isCurrentStep =
-    O.getOrElse(
-      A.findFirstIndex(steps, (entry) => entry === step),
-      () => -1
-    ) === value
-  // The current step's options: what upstream read as the steps' entry at the current value.
-  const stepData = isCurrentStep ? stepOptions : undefined
-  const targetElement = stepData !== undefined ? getTargetElement(stepData.target) : null
-
-  const middleware =
-    stepData !== undefined ? getMiddleware(stepData, resolvedSideOffset, resolvedAlignOffset, arrow) : NO_MIDDLEWARE
-
-  const placement = getPlacement(stepData?.side ?? side, stepData?.align ?? align)
-
-  const {
-    refs,
-    floatingStyles,
-    placement: finalPlacement,
-    middlewareData
-  } = useFloating({
-    placement,
-    middleware,
-    strategy: "fixed",
-    whileElementsMounted: step.whileOnScreen,
-    elements: {
-      reference: targetElement
-    }
-  })
-  step.setFloating.current = refs.setFloating
-
-  const [placedSide, placedAlign] = getSideAndAlignFromPlacement(finalPlacement)
-
-  const arrowX = middlewareData.arrow?.x
-  const arrowY = middlewareData.arrow?.y
-  const cannotCenterArrow = middlewareData.arrow?.centerOffset !== 0
-  const isHidden = hideWhenDetached && middlewareData.hide?.referenceHidden === true
-
-  const stepParts = step.keep.parts(
-    [parts, stepId, arrowX, arrowY, placedSide, placedAlign, cannotCenterArrow],
-    () => ({
-      ...parts,
-      step: {
-        stepId,
-        titleId: `${stepId}-title`,
-        descriptionId: `${stepId}-description`,
-        arrowX,
-        arrowY,
-        placedAlign,
-        placedSide,
-        shouldHideArrow: cannotCenterArrow
-      },
-      defaultFooter: false
-    })
+  const index = O.getOrElse(
+    A.findFirstIndex(steps, (entry) => entry === part.entry),
+    () => -1
   )
-  const defaultFooterParts = step.keep.defaultFooter([stepParts], () => ({ ...stepParts, defaultFooter: true }))
-
-  if (!open || stepData === undefined || (targetElement === null && !forceMount) || !isCurrentStep) {
-    return null
-  }
-
-  const StepPrimitive = asChild === true ? SlotPrimitive.Slot : "div"
+  // One popover for the tour: only the current step draws its content, so one anchored content is live.
+  if (index !== scope.value) return null
 
   return (
-    <TourPartsContext.Provider value={stepParts}>
-      <StepPrimitive
-        ref={step.elementRef}
-        data-slot="tour-step"
-        role="dialog"
-        aria-modal={parts.modal || undefined}
-        aria-labelledby={`${stepId}-title`}
-        aria-describedby={`${stepId}-description`}
-        data-side={placedSide}
-        data-align={placedAlign}
-        dir={parts.dir}
-        tabIndex={-1}
-        {...stepProps}
-        onPointerDownCapture={(event: React.PointerEvent<StepElement>) => {
-          onPointerDownCaptureProp?.(event)
-          step.pointerInside.current = true
-        }}
-        onFocusCapture={(event: React.FocusEvent<StepElement>) => {
-          onFocusCaptureProp?.(event)
-          step.focusInside.current = true
-        }}
-        onBlurCapture={(event: React.FocusEvent<StepElement>) => {
-          onBlurCaptureProp?.(event)
-          step.focusInside.current = false
-        }}
+    <StepContext.Provider value={O.some(part)}>
+      <PopoverContentPart
+        ref={part.content}
+        anchor={target}
+        side={side}
+        align={align}
+        sideOffset={sideOffset ?? scope.sideOffset}
+        alignOffset={alignOffset ?? scope.alignOffset}
+        keepMounted={forceMount}
         className={cn(
-          "fixed z-50 flex w-80 flex-col gap-4 rounded-lg border bg-popover p-4 text-popover-foreground shadow-md outline-none",
+          "flex w-80 origin-(--transform-origin) flex-col gap-4 rounded-lg border bg-popover p-4 text-popover-foreground shadow-md outline-none transition-[opacity,scale] duration-150 data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0 motion-reduce:transition-none",
           className
         )}
-        style={{
-          ...style,
-          ...floatingStyles,
-          visibility: isHidden ? "hidden" : undefined,
-          pointerEvents: isHidden ? "none" : undefined
-        }}
+        {...contentProps}
       >
         {children}
-        {footer === null && (
-          <TourPartsContext.Provider value={defaultFooterParts}>{parts.stepFooter}</TourPartsContext.Provider>
+        {!hasFooter && scope.stepFooter !== undefined && (
+          <DefaultFooterContext.Provider value={true}>{scope.stepFooter}</DefaultFooterContext.Provider>
         )}
-      </StepPrimitive>
-    </TourPartsContext.Provider>
+      </PopoverContentPart>
+    </StepContext.Provider>
   )
 }
 
-interface TourSpotlightProps extends DivProps {
-  forceMount?: boolean
+type SpotlightProps = React.ComponentProps<"div"> & {
+  /** Keeps the backdrop in the page, faded out, while the tour is closed. */
+  readonly forceMount?: boolean
 }
 
-function TourSpotlight(props: TourSpotlightProps) {
-  const { asChild, className, style, forceMount = false, ...backdropProps } = props
+function TourSpotlight(props: SpotlightProps) {
+  const { className, style, forceMount = false, ...spotlightProps } = props
+  const root = useRoot()
+  const mask = useAtomValue(O.match(root, { onNone: () => noMaskAtom, onSome: (scope) => scope.instance.mask }))
 
-  const { tour, open } = useTourParts(SPOTLIGHT_NAME)
-  const maskPath = useAtomValue(tour.mask, maskPathOf)
+  return O.match(root, {
+    onNone: () => null,
+    onSome: (scope) =>
+      !scope.open && !forceMount ? null : (
+        <div
+          data-slot="tour-spotlight"
+          data-open={scope.open ? "" : undefined}
+          data-closed={scope.open ? undefined : ""}
+          {...spotlightProps}
+          className={cn(
+            "fixed inset-0 z-50 bg-black/80 transition-opacity starting:opacity-0 data-closed:pointer-events-none data-closed:opacity-0",
+            className
+          )}
+          style={{ clipPath: mask.path, ...style }}
+        />
+      )
+  })
+}
 
-  if (!open && !forceMount) return null
+function TourSpotlightRing(props: SpotlightProps) {
+  const { className, style, forceMount = false, ...ringProps } = props
+  const root = useRoot()
+  const mask = useAtomValue(O.match(root, { onNone: () => noMaskAtom, onSome: (scope) => scope.instance.mask }))
 
-  const SpotlightPrimitive = asChild === true ? SlotPrimitive.Slot : "div"
+  return O.match(O.all({ scope: root, rect: mask.rect }), {
+    onNone: () => null,
+    onSome: ({ scope, rect }) =>
+      !scope.open && !forceMount ? null : (
+        <div
+          data-slot="tour-spotlight-ring"
+          data-open={scope.open ? "" : undefined}
+          data-closed={scope.open ? undefined : ""}
+          {...ringProps}
+          className={cn(
+            "pointer-events-none fixed z-50 border-ring ring-[3px] ring-ring/50 transition-opacity starting:opacity-0 data-closed:opacity-0",
+            className
+          )}
+          style={{ left: rect.x, top: rect.y, width: rect.width, height: rect.height, ...style }}
+        />
+      )
+  })
+}
 
+// The popover places the arrow on the edge that faces the target and writes that side on it; the square is turned so
+// its two bordered edges face outward.
+function TourArrow({
+  className,
+  ...props
+}: Omit<React.ComponentProps<typeof PopoverArrowPart>, "className"> & { readonly className?: string }) {
   return (
-    <SpotlightPrimitive
-      data-slot="tour-spotlight"
-      data-state={getDataState(open)}
-      {...backdropProps}
+    <PopoverArrowPart
       className={cn(
-        "fixed inset-0 z-50 bg-black/80 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0",
+        "size-2.5 rotate-45 border-border bg-popover side-bottom:border-t side-bottom:border-l side-left:border-t side-left:border-r side-right:border-b side-right:border-l side-top:border-r side-top:border-b",
         className
       )}
-      style={{
-        clipPath: maskPath,
-        ...style
-      }}
+      {...props}
     />
   )
 }
 
-interface TourSpotlightRingProps extends DivProps {
-  forceMount?: boolean
+function TourHeader({ className, ...props }: React.ComponentProps<"div">) {
+  return <div data-slot="tour-header" {...props} className={cn("flex flex-col gap-1.5 pe-6 text-start", className)} />
 }
 
-function TourSpotlightRing(props: TourSpotlightRingProps) {
-  const { asChild, className, style, forceMount = false, ...ringProps } = props
-
-  const { tour, open } = useTourParts(SPOTLIGHT_RING_NAME)
-  const spotlightRect = useAtomValue(tour.mask, maskRectOf)
-
-  if (!open && !forceMount) return null
-  if (spotlightRect === null) return null
-
-  const RingPrimitive = asChild === true ? SlotPrimitive.Slot : "div"
-
+function TourTitle({
+  className,
+  ...props
+}: Omit<React.ComponentProps<typeof PopoverTitlePart>, "className"> & { readonly className?: string }) {
   return (
-    <RingPrimitive
-      data-slot="tour-spotlight-ring"
-      data-state={getDataState(open)}
-      {...ringProps}
-      className={cn("pointer-events-none fixed z-50 border-ring ring-[3px] ring-ring/50", className)}
-      style={{
-        left: spotlightRect.x,
-        top: spotlightRect.y,
-        width: spotlightRect.width,
-        height: spotlightRect.height,
-        ...style
-      }}
-    />
+    <PopoverTitlePart className={cn("text-base leading-snug font-semibold tracking-tight", className)} {...props} />
   )
 }
 
-interface TourPortalProps {
-  children?: React.ReactNode
-  container?: HTMLElement | null
+function TourDescription({
+  className,
+  ...props
+}: Omit<React.ComponentProps<typeof PopoverDescriptionPart>, "className"> & { readonly className?: string }) {
+  return <PopoverDescriptionPart className={cn("text-sm text-muted-foreground", className)} {...props} />
 }
 
-function TourPortal(props: TourPortalProps) {
-  const { children, container } = props
-
-  const { tour } = useTourParts(PORTAL_NAME)
-
-  if (typeof document === "undefined") return null
-
-  const portalContainer = container ?? document.body
-  // Where the tour says its focus goes back on close, as upstream's portal state.
-  tour.portal.current = portalContainer
-
-  return ReactDOM.createPortal(children, portalContainer)
-}
-
-interface TourArrowProps extends React.ComponentProps<"svg"> {
-  width?: number
-  height?: number
-  asChild?: boolean
-}
-
-function TourArrow(props: TourArrowProps) {
-  const { width = 10, height = 5, className, children, asChild, ...arrowProps } = props
-
-  const { placedSide, arrowX, arrowY, shouldHideArrow, stepId } = stepPartsOf(useTourParts(ARROW_NAME), ARROW_NAME)
-  const step = useAtomValue(stepInstance(stepId))
-  const baseSide = OPPOSITE_SIDE[placedSide]
-
+function TourClose({
+  className,
+  children,
+  ...props
+}: Omit<React.ComponentProps<typeof PopoverClosePart>, "className"> & { readonly className?: string }) {
   return (
-    <span
-      ref={step.arrowRef}
-      data-slot="tour-arrow"
-      style={{
-        position: "absolute",
-        left: arrowX != null ? `${arrowX}px` : undefined,
-        top: arrowY != null ? `${arrowY}px` : undefined,
-        [baseSide]: 0,
-        transformOrigin: {
-          top: "",
-          right: "0 0",
-          bottom: "center 0",
-          left: "100% 0"
-        }[placedSide],
-        transform: {
-          top: "translateY(100%)",
-          right: "translateY(50%) rotate(90deg) translateX(-50%)",
-          bottom: "rotate(180deg)",
-          left: "translateY(50%) rotate(-90deg) translateX(50%)"
-        }[placedSide],
-        visibility: shouldHideArrow ? "hidden" : undefined
-      }}
-    >
-      <svg
-        viewBox="0 0 30 10"
-        preserveAspectRatio="none"
-        width={width}
-        height={height}
-        {...arrowProps}
-        className={cn("block fill-popover stroke-border", className)}
-      >
-        {asChild === true ? children : <polygon points="0,0 30,0 15,10" />}
-      </svg>
-    </span>
-  )
-}
-
-function TourHeader(props: DivProps) {
-  const { asChild, className, ...headerProps } = props
-
-  const { dir } = useTourParts(HEADER_NAME)
-
-  const HeaderPrimitive = asChild === true ? SlotPrimitive.Slot : "div"
-
-  return (
-    <HeaderPrimitive
-      data-slot="tour-header"
-      dir={dir}
-      {...headerProps}
-      className={cn("flex flex-col gap-1.5 pe-6 text-left", className)}
-    />
-  )
-}
-
-function TourTitle(props: DivProps) {
-  const { asChild, className, ...titleProps } = props
-
-  const { dir, step } = useTourParts(TITLE_NAME)
-
-  const TitlePrimitive = asChild === true ? SlotPrimitive.Slot : "div"
-
-  return (
-    <TitlePrimitive
-      data-slot="tour-title"
-      id={step?.titleId}
-      dir={dir}
-      {...titleProps}
-      className={cn("text-base leading-snug font-semibold tracking-tight", className)}
-    />
-  )
-}
-
-function TourDescription(props: DivProps) {
-  const { asChild, className, ...descriptionProps } = props
-
-  const { dir, step } = useTourParts(DESCRIPTION_NAME)
-
-  const DescriptionPrimitive = asChild === true ? SlotPrimitive.Slot : "div"
-
-  return (
-    <DescriptionPrimitive
-      data-slot="tour-description"
-      id={step?.descriptionId}
-      dir={dir}
-      {...descriptionProps}
-      className={cn("text-sm text-muted-foreground", className)}
-    />
-  )
-}
-
-interface TourCloseProps extends React.ComponentProps<"button"> {
-  asChild?: boolean
-}
-
-function TourClose(props: TourCloseProps) {
-  const { asChild, className, onClick: onClickProp, ...closeButtonProps } = props
-
-  const { tour } = useTourParts(CLOSE_NAME)
-
-  const onClick = (event: React.MouseEvent<CloseElement>) => {
-    onClickProp?.(event)
-    if (event.defaultPrevented) return
-
-    closeTour(tour)
-  }
-
-  const ClosePrimitive = asChild === true ? SlotPrimitive.Slot : "button"
-
-  return (
-    <ClosePrimitive
-      type="button"
+    <PopoverClosePart
       aria-label="Close tour"
       className={cn(
-        "absolute top-4 right-4 rounded-xs opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        "absolute end-4 top-4 rounded-xs opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         className
       )}
-      onClick={onClick}
-      {...closeButtonProps}
+      {...props}
     >
-      <X className="size-4" />
-    </ClosePrimitive>
+      {children ?? <X className="size-4" />}
+    </PopoverClosePart>
   )
 }
 
 function TourPrev(props: React.ComponentProps<typeof Button>) {
-  const { children, onClick: onClickProp, ...prevButtonProps } = props
-
-  const { tour, value } = useTourParts(PREV_NAME)
-
-  const onClick = (event: React.MouseEvent<PrevElement>) => {
-    onClickProp?.(event)
-    if (event.defaultPrevented) return
-
-    const current = valueNow(tour)
-    if (current > 0) {
-      setValue(tour, current - 1)
-    }
-  }
+  const { children, onClick: onClickProp, disabled, ...prevProps } = props
+  const root = useRoot()
+  const atStart = O.match(root, { onNone: () => true, onSome: (scope) => scope.value <= 0 })
 
   return (
     <Button
-      type="button"
       aria-label="Previous step"
-      data-slot="tour-prev"
       variant="outline"
-      {...prevButtonProps}
-      onClick={onClick}
-      disabled={value === 0}
+      disabled={disabled === true || atStart}
+      {...prevProps}
+      onClick={(event) => {
+        onClickProp?.(event)
+        if (event.defaultPrevented) return
+        O.map(root, (scope) => scope.instance.go(scope.value - 1))
+      }}
     >
       {children ?? (
         <>
@@ -1652,21 +712,21 @@ function TourPrev(props: React.ComponentProps<typeof Button>) {
 }
 
 function TourNext(props: React.ComponentProps<typeof Button>) {
-  const { children, onClick: onClickProp, ...nextButtonProps } = props
-  const { tour, value } = useTourParts(NEXT_NAME)
-  const steps = useAtomValue(tour.steps)
-
-  const isLastStep = value === steps.length - 1
-
-  const onClick = (event: React.MouseEvent<NextElement>) => {
-    onClickProp?.(event)
-    if (event.defaultPrevented) return
-
-    setValue(tour, valueNow(tour) + 1)
-  }
+  const { children, onClick: onClickProp, ...nextProps } = props
+  const root = useRoot()
+  const steps = useSteps(root)
+  const isLastStep = O.exists(root, (scope) => scope.value === steps.length - 1)
 
   return (
-    <Button type="button" aria-label="Next step" data-slot="tour-next" {...nextButtonProps} onClick={onClick}>
+    <Button
+      aria-label="Next step"
+      {...nextProps}
+      onClick={(event) => {
+        onClickProp?.(event)
+        if (event.defaultPrevented) return
+        O.map(root, (scope) => scope.instance.go(scope.value + 1))
+      }}
+    >
       {children ?? (
         <>
           {isLastStep ? "Finish" : "Next"}
@@ -1678,36 +738,23 @@ function TourNext(props: React.ComponentProps<typeof Button>) {
 }
 
 function TourSkip(props: React.ComponentProps<typeof Button>) {
-  const { children, onClick: onClickProp, ...skipButtonProps } = props
-
-  const { tour } = useTourParts(SKIP_NAME)
-
-  const onClick = (event: React.MouseEvent<SkipElement>) => {
-    onClickProp?.(event)
-    if (event.defaultPrevented) return
-
-    closeTour(tour)
-  }
+  const { children, onClick: onClickProp, ...skipProps } = props
+  const root = useRoot()
 
   return (
     <Button
-      type="button"
       aria-label="Skip tour"
-      data-slot="tour-skip"
       variant="outline"
-      {...skipButtonProps}
-      onClick={onClick}
+      {...skipProps}
+      onClick={(event) => {
+        onClickProp?.(event)
+        if (event.defaultPrevented) return
+        O.map(root, (scope) => scope.instance.controller.close())
+      }}
     >
       {children ?? "Skip"}
     </Button>
   )
-}
-
-interface TourStepCounterProps extends DivProps {
-  format?: {
-    (total: number): (current: number) => string
-    (current: number, total: number): string
-  }
 }
 
 /** The counter's words when the caller gives none: "2 / 5". */
@@ -1716,44 +763,72 @@ const countedSteps: {
   (current: number, total: number): string
 } = dual(2, (current: number, total: number): string => `${current} / ${total}`)
 
+type TourStepCounterProps = React.ComponentProps<"div"> & {
+  readonly format?: {
+    (total: number): (current: number) => string
+    (current: number, total: number): string
+  }
+}
+
 function TourStepCounter(props: TourStepCounterProps) {
-  const { format = countedSteps, asChild, className, children, ...stepCounterProps } = props
-
-  const { tour, value } = useTourParts(STEP_COUNTER_NAME)
-  const steps = useAtomValue(tour.steps)
-
-  const StepCounterPrimitive = asChild === true ? SlotPrimitive.Slot : "div"
+  const { format = countedSteps, className, children, ...counterProps } = props
+  const root = useRoot()
+  const steps = useSteps(root)
+  const value = O.match(root, { onNone: () => 0, onSome: (scope) => scope.value })
 
   return (
-    <StepCounterPrimitive
-      data-slot="tour-step-counter"
-      {...stepCounterProps}
-      className={cn("text-sm text-muted-foreground", className)}
-    >
+    <div data-slot="tour-step-counter" {...counterProps} className={cn("text-sm text-muted-foreground", className)}>
       {children ?? format(value + 1, steps.length)}
-    </StepCounterPrimitive>
+    </div>
   )
 }
 
-function TourFooter(props: DivProps) {
-  const { asChild, className, ref, ...footerProps } = props
+/** What a footer's latest draw was handed. */
+interface FooterDrawn {
+  readonly userRef: React.Ref<HTMLDivElement> | undefined
+  /** The step whose own footer this is; none inside the tour's `stepFooter`. */
+  readonly step: O.Option<StepPart>
+}
 
-  const parts = useTourParts(FOOTER_NAME)
-  const { stepId } = stepPartsOf(parts, FOOTER_NAME)
-  const step = useAtomValue(stepInstance(stepId))
-  const instance = React.useId()
-  const footer = useAtomValue(footerInstance(instance))
-  const footerRef = useAtomValue(footerRefs(refKey([instance, ref, step, parts.defaultFooter])))
-  footerRef.draw(footer.attach({ userRef: ref, step, isDefault: parts.defaultFooter }))
+interface FooterPart {
+  readonly draw: (drawn: FooterDrawn) => void
+  /** Tells the step it has its own footer while the element is on screen. */
+  readonly ref: React.RefCallback<HTMLDivElement>
+}
 
-  const FooterPrimitive = asChild === true ? SlotPrimitive.Slot : "div"
+function makeFooter(registry: AtomRegistry.AtomRegistry): FooterPart {
+  const footerDrawn = MutableRef.make<FooterDrawn>({ userRef: undefined, step: O.none() })
+  return {
+    draw: (next) => MutableRef.set(footerDrawn, next),
+    ref: (element) => {
+      if (element === null) return undefined
+      const { userRef, step } = MutableRef.get(footerDrawn)
+      const release = attachRef({ ref: userRef, element })
+      O.map(step, (part) => registry.set(part.hasFooter, true))
+      return () => {
+        release()
+        O.map(step, (part) => registry.set(part.hasFooter, false))
+      }
+    }
+  }
+}
+
+/** One footer on screen, made for its `useId`. */
+const footerOf = Atom.family((_instance: string) =>
+  Atom.readable((get): FooterPart => makeFooter(get.registry)).pipe(Atom.setIdleTTL("1 second"))
+)
+
+function TourFooter({ className, ref, ...props }: React.ComponentProps<"div">) {
+  const step = useStep()
+  const inDefault = useInDefaultFooter()
+  const footer = useAtomValue(footerOf(React.useId()))
+  footer.draw({ userRef: ref, step: inDefault ? O.none() : step })
 
   return (
-    <FooterPrimitive
+    <div
       data-slot="tour-footer"
-      dir={parts.dir}
-      {...footerProps}
-      ref={footerRef.ref}
+      {...props}
+      ref={footer.ref}
       className={cn("flex flex-col-reverse gap-2 sm:flex-row sm:justify-end", className)}
     />
   )
@@ -1802,12 +877,6 @@ export {
    * @category constructors
    */
   TourNext,
-  /**
-   * Mount the tour overlay outside the target element’s layout container.
-   *
-   * @category constructors
-   */
-  TourPortal,
   /**
    * Revisit the previous feature in the tour.
    *
