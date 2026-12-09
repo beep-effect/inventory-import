@@ -20,7 +20,7 @@ checks by their header alone, so each step first reads its law's check end to en
 | 2 | The one-parse runner: a file read and parsed once, given to every law that has a `fix` (#1370) | 1 | done |
 | 3 | Record the time of one call of today's four hooks on a fixed file | the compute limit | done [the figures](history/2026-12-05-the-hooks-before-the-fold.md) |
 | 4 | The one hook: fix, format, then the findings of `defaults`, `shapes` and `idioms` from the same tree; `.claude/settings.json` names it (#1387) | 2 | done |
-| 5 | The hook carries `imports`, `sort-imports` and `type-imports`; seen in a real agent edit (#1387, [seen](history/2026-12-09-the-one-hook-after-the-fold.md)) | 4 | done |
+| 5 | The hook carries `imports` ([not the two oxlint fixers](../../explorations/codemods/decisions/2026-12-09-the-hook-leaves-sort-imports-and-type-imports-to-lint-fix.md)); seen in a real agent edit (#1387, [seen](history/2026-12-09-the-one-hook-after-the-fold.md)) | 4 | done |
 | 6 | The hook's record: one line a call in a git-ignored file (#1387) | 4 | done |
 | 7 | `lint:fix` runs every safe fix through the runner (#1387) | 2 | done |
 | 8 | The fix for `option-identity`, then its sweep (the fix is in #1387, the sweep is not run) | 1 | doing |

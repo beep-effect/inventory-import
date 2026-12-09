@@ -57,7 +57,7 @@ to what any law refuses.
 - [x] The time of one hook call is recorded before and after the fold, on the same file, with how it was measured.
 - [x] Seen in a real agent edit: a file written with `import { Option } from "effect"` reads back with the import
   the law asks for, and the hook's message names what it repaired.
-- [ ] The hook applies `imports`, `sort-imports` and `type-imports`, and the seven new fixes: `option-identity`,
+- [x] The hook applies `imports` ([`sort-imports` and `type-imports` stay with `lint:fix`](../../explorations/codemods/decisions/2026-12-09-the-hook-leaves-sort-imports-and-type-imports-to-lint-fix.md)) and the seven new fixes: `option-identity`,
   `test-bodies`, `props-types`, the `None` shapes and the guard shape of `test-asserts`
   ([the guard shape](../../explorations/codemods/decisions/2026-12-05-the-guard-shape-of-test-asserts-is-fixed-with-the-none-shapes.md)), the Info of `reporting`, the spelling of
   `hazards`, the comment form of `module-headers`.
