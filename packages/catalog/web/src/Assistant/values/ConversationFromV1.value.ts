@@ -11,7 +11,10 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
+import * as Struct from "effect/Struct"
 import type * as Types from "effect/Types"
+
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { AiProvider } from "@inventory/catalog-contract/Answer/values/AiProvider.value"
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
@@ -62,10 +65,11 @@ const answeredByV1: {
 const fromV1 = (old: ConversationV1): Conversation =>
   Conversation.make({
     entries: A.map(old.entries, (entry) =>
-      Entry.make({
-        ...entry,
-        answeredBy: O.map(entry.answeredBy, (name) => answeredByV1(name, entry.note))
-      })
+      Entry.make(
+        Struct.assign(entry, {
+          answeredBy: O.map(entry.answeredBy, (name) => answeredByV1(name, entry.note))
+        })
+      )
     ),
     visibility: old.visibility
   })
@@ -84,7 +88,10 @@ export const ConversationFromV1 = ConversationV1.pipe(
     decode: SchemaGetter.transform(fromV1),
     encode: SchemaGetter.forbidden(() => "A conversation is written as version 2, never as version 1")
   }),
-  $I.annotate("ConversationFromV1", { description: "A saved version 1 conversation read as version 2" })
+  $I.annotate("ConversationFromV1", { description: "A saved version 1 conversation read as version 2" }),
+  withStatics((schema) => ({
+    decodeUnknownOption: S.decodeUnknownOption(schema)
+  }))
 )
 
 export type ConversationFromV1 = typeof ConversationFromV1.Type

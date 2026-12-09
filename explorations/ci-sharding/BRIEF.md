@@ -43,9 +43,11 @@ apart, so reruns are not laundered into the percentiles.
 [Decision](decisions/2026-12-05-the-merge-group-forces-and-writes.md). A `merge_group` run passes `--force` and
 writes the shared cache; a push to `main` whose commit a group passed reads it and replays. The four expressions of
 `ci.yml` that say "a push to main" for the token, the mode, the force and the environment change together, and the
-`turbo-cache-write` environment admits `gh-readonly-queue/main/*` beside `main`. A push no group passed (a release
-branch) still forces and writes. Shown by one merged pull request: its group's jobs ran forced, and its push's jobs
-replayed every task.
+`turbo-cache-write` environment admits `gh-readonly-queue/main/*` beside `main`. A push to `main` that no group
+passed still forces and writes, a release branch's push keeps reading, and a ruleset first keeps
+`gh-readonly-queue/` branches to the queue
+([decision](decisions/2026-12-05-only-the-merge-queue-creates-its-branches.md)). Shown by one merged pull request:
+its group's jobs ran forced, and its push's jobs replayed every task.
 
 ### 3. The plan job and the partition table
 

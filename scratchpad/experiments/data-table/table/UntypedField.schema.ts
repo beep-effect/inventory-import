@@ -3,6 +3,7 @@
  *
  * @packageDocumentation
  */
+
 import * as S from "effect/Schema"
 
 import { PropertyTypeKind } from "../core/DataType/DataType.values.ts"
@@ -243,4 +244,3 @@ export declare namespace UntypedField {
     readonly reason: UntypedReason.Encoded
   }
 }
-

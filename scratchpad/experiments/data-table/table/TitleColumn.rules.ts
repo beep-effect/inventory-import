@@ -5,6 +5,7 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
@@ -20,9 +21,8 @@ import * as O from "effect/Option"
 export const titleAt: {
   (title: string): (drawn: ReadonlyArray<O.Option<string>>) => number
   (drawn: ReadonlyArray<O.Option<string>>, title: string): number
-} = dual(2, (drawn: ReadonlyArray<O.Option<string>>, title: string): number =>
-  O.getOrElse(
-    A.findFirstIndex(drawn, (property) => O.exists(property, (name) => name === title)),
-    () => 0
-  )
-)
+} = dual(2, (drawn: ReadonlyArray<O.Option<string>>, title: string): number => {
+  // The columns drawn before the title's: all of them when it is not drawn, and the first column then heads.
+  const before = A.takeWhile(drawn, (property) => !O.exists(property, (name) => name === title)).length
+  return before === drawn.length ? 0 : before
+})

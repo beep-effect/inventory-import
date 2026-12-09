@@ -10,6 +10,7 @@ import * as Effect from "effect/Effect"
 import { identity } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
+import * as Struct from "effect/Struct"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
@@ -72,7 +73,7 @@ export const setRole = optimisticWrite({
   changes: [
     optimisticChange(people, (list: ReadonlyArray<Person>, input: RoleChange) =>
       A.map(list, (entry) =>
-        entry.memberId === input.person.memberId ? Person.make({ ...entry, role: input.role }) : entry
+        entry.memberId === input.person.memberId ? Person.make(Struct.assign(entry, { role: input.role })) : entry
       )
     )
   ],

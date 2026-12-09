@@ -12,12 +12,14 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
-import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import type { ConsistencyTimeout } from "@alchemy.run/domain"
 import type { ClientOf } from "@alchemy.run/domain/Api"
+
+import { UnknownValue } from "@beep/schema/Wire"
 
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
@@ -162,7 +164,7 @@ describe("MySteps on the memory host", () => {
         }
 
         const forged = yield* Effect.flip(a.UndoRowStep(undo({ undo: 3 })))
-        expect(S.is(NotWhatWasUnder)(forged)).toBe(true)
+        expect(NotWhatWasUnder.is(forged)).toBe(true)
         const sawUndone = yield* Effect.reduce(
           [3, 2, 1],
           () => 0,
@@ -174,7 +176,9 @@ describe("MySteps on the memory host", () => {
           > {
             const under = yield* a.MyStepUnder({ importId, change })
             assertTrue(O.isSome(under))
-            yield* synced(a.UndoRowStep(undo({ undo: change, ...under.value, sawUndone })))
+            yield* synced(
+              a.UndoRowStep(undo(Struct.assign(Struct.assign({ undo: change }, under.value), { sawUndone })))
+            )
             return change
           })
         )
@@ -400,7 +404,7 @@ describe("MySteps on the memory host", () => {
         const a = yield* as(ana)
         for (const index of A.range(1, 7)) {
           const text = `${index}${Str.repeat(32760)("x")}`
-          const flags = yield* S.encodeEffect(S.fromJsonString(S.Unknown))({
+          const flags = yield* UnknownValue.FromJson.encodeEffect({
             edits: {
               sku: text,
               name: text,
@@ -417,11 +421,13 @@ describe("MySteps on the memory host", () => {
         const under = yield* a.MyStepUnder({ importId, change: 7 })
         assertTrue(O.isSome(under))
         expect(under.value.next.change).toBe(-1)
-        yield* synced(a.UndoRowStep(undo({ undo: 7, ...under.value })))
+        yield* synced(a.UndoRowStep(undo(Struct.assign({ undo: 7 }, under.value))))
         const cut = yield* a.MyStepUnder({ importId, change: 6 })
         assertTrue(O.isSome(cut))
-        const refused = yield* Effect.flip(a.UndoRowStep(undo({ undo: 6, ...cut.value, sawUndone: 7 })))
-        expect(S.is(HistoryEnds)(refused)).toBe(true)
+        const refused = yield* Effect.flip(
+          a.UndoRowStep(undo(Struct.assign(Struct.assign({ undo: 6 }, cut.value), { sawUndone: 7 })))
+        )
+        expect(HistoryEnds.is(refused)).toBe(true)
       })
     )
   )

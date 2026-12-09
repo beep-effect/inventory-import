@@ -14,6 +14,8 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "../../internal/identity.ts"
 
 class Completed extends S.Opaque<Completed, { readonly brand: unique symbol }>()(
@@ -34,29 +36,34 @@ const text: {
 } = dual(2, (cells: Completed, column: string): O.Option<string> => R.get<string, string>(cells, column))
 
 /**
- * A region row's text, already completed for its columns; its raw constructor is private.
+ * A row's text completed for every region column
  *
  * **Details**
  *
- * Complete row text; a sparse record cannot be assigned to this type.
+ * The constructor fills missing columns and records ownership. A sparse row cannot be used until it is completed.
  *
  * @category models
  */
-export const TotalCells = Object.assign(
-  S.declare<Completed>((value): value is Completed => P.isObject(value) && completed.has(value), {
+export const TotalCells = S.declare<Completed>(
+  (value): value is Completed => P.isObject(value) && completed.has(value),
+  {
     toCodecArbitrary: () =>
       S.link<Completed>()(S.Record(S.String, S.String), {
-        decode: SchemaGetter.transform((source) => totalCells([], source)),
+        decode: SchemaGetter.transform((source): Completed => totalCells([], source)),
         encode: SchemaGetter.forbiddenEncoding
       })
-  }).pipe($I.annotate("TotalCells", { description: "A row's text completed for every region column" })),
-  {
+  }
+).pipe(
+  $I.annotate("TotalCells", { description: "A row's text completed for every region column" }),
+  withStatics((schema) => ({
     /** Reads owned text, including empty declared cells; an unknown column has no value. */
     text,
     /** Reads owned text, using an empty string when the column is absent. */
     textOrEmpty: (cells: Completed, column: string): string =>
-      O.match(text(cells, column), { onNone: () => "", onSome: identity })
-  }
+      O.match(text(cells, column), { onNone: () => "", onSome: identity }),
+    decodeUnknownOption: S.decodeUnknownOption(schema),
+    is: S.is(schema)
+  }))
 )
 
 // A fix or edit may name a file-only column absent from the source. Keep its recorded before-value unchanged.
@@ -96,7 +103,15 @@ export const originText: {
   (cells: TotalCells, column: string): string
 } = dual(2, TotalCells.textOrEmpty)
 
-export type TotalCells = Completed
+export type TotalCells = typeof TotalCells.Type
+export declare namespace TotalCells {
+  /**
+   * The completed row the schema accepts at its boundary.
+   *
+   * @category models
+   */
+  export type Encoded = Completed
+}
 
 /**
  * Completes one row at entry and retains extra file keys. Only this constructor grants membership in TotalCells.

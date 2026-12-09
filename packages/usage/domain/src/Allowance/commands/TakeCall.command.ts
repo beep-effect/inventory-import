@@ -53,6 +53,8 @@ export class DayUsedUp extends Domain.Rejection(
    * getter: the model's Api decodes a rejection to its schema's type, where the key is optional.
    */
   override readonly [ErrorReporter.severity]?: LogLevel.Severity = "Warn"
+
+  static readonly is = S.is(this)
 }
 
 /**
@@ -76,6 +78,8 @@ export class NotPermitted extends Domain.Rejection(
    * getter: the model's Api decodes a rejection to its schema's type, where the key is optional.
    */
   override readonly [ErrorReporter.severity]?: LogLevel.Severity = "Info"
+
+  static readonly is = S.is(this)
 }
 
 /**

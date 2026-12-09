@@ -27,6 +27,7 @@ import type { SchemaError } from "effect/Schema"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import type { BadRequestProblem, InternalServerErrorProblem } from "effect/http-api/HttpApiError"
 import * as HttpApiMiddleware from "effect/http-api/HttpApiMiddleware"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
@@ -229,7 +230,7 @@ const confirmedThroughModel = Effect.fn("test.confirmedThroughModel")(function* 
   const member = yield* models.catalogMember
   const headers = { [actingAsHeader]: memberId }
   const history = yield* member.ImportStatus.list(uploaded.id, { headers }).pipe(Effect.orDie)
-  const written = A.findLast(history.entries, ({ event }) => S.is(ItemsWritten.Event)(event))
+  const written = A.findLast(history.entries, ({ event }) => ItemsWritten.Event.is(event))
   assertTrue(O.isSome(written), "expected the model to record ItemsWritten")
   // The receipt names the import's own stream (`Import/<id>`), not the view's (`ImportStatus/<id>`, which the view's
   // envelope carries: given that, nothing is waited for). `ImportStatus` keeps every event of the import in order, so
@@ -287,18 +288,22 @@ layer(TypedApp.pipe(Layer.provideMerge(recording.layer)))(
         const hex = yield* S.encodeEffect(S.Uint8ArrayFromHex)(new Uint8Array(bytes))
         const csvHash = SourceHash.make(hex)
         const stamp = stampFor(readerTags.mexicanSpanish)
-        const payload = ReviewDownloadRequest.make({
-          revision: uploaded.revision,
-          commandId: "00000000-0000-4000-8000-000000002007",
-          rows: 1,
-          csvHash,
-          ...stamp
-        })
+        const payload = ReviewDownloadRequest.make(
+          Struct.assign(
+            {
+              revision: uploaded.revision,
+              commandId: "00000000-0000-4000-8000-000000002007",
+              rows: 1,
+              csvHash
+            },
+            stamp
+          )
+        )
         const record = client.imports.recordReviewDownload({ params, payload }).pipe(marcus)
         yield* record
         yield* record
         const conflict = yield* client.imports
-          .recordReviewDownload({ params, payload: ReviewDownloadRequest.make({ ...payload, rows: 2 }) })
+          .recordReviewDownload({ params, payload: ReviewDownloadRequest.make(Struct.assign(payload, { rows: 2 })) })
           .pipe(marcus, Effect.result)
         assertFailure(
           conflict,
@@ -311,16 +316,22 @@ layer(TypedApp.pipe(Layer.provideMerge(recording.layer)))(
           json_extract(fact, '$.importId') AS importId
         FROM activity WHERE id = ${payload.commandId}`
         expect(receipts).toEqual([
-          {
-            action: "ReviewDownload",
-            actorId: memberId,
-            detail: "",
-            ...stamp,
-            rows: 1,
-            revision: uploaded.revision,
-            csvHash,
-            importId: uploaded.id
-          }
+          Struct.assign(
+            Struct.assign(
+              {
+                action: "ReviewDownload",
+                actorId: memberId,
+                detail: ""
+              },
+              stamp
+            ),
+            {
+              rows: 1,
+              revision: uploaded.revision,
+              csvHash,
+              importId: uploaded.id
+            }
+          )
         ])
         const open = yield* client.imports.get({ params, query: { row: [] } }).pipe(marcus)
         expect(open.revision).toBe(uploaded.revision)
@@ -399,7 +410,7 @@ layer(TypedApp.pipe(Layer.provideMerge(recording.layer)))(
         const bytes = yield* Effect.promise(() => crypto.subtle.digest("SHA-256", new TextEncoder().encode(csv)))
         const csvHash = yield* S.encodeEffect(S.Uint8ArrayFromHex)(new Uint8Array(bytes))
         expect(receipts).toEqual([
-          { ...stampFor(English.words.tag), actorId: memberId, rows: 1, revision: view.revision, csvHash }
+          Struct.assign(stampFor(English.words.tag), { actorId: memberId, rows: 1, revision: view.revision, csvHash })
         ])
         const spanish = yield* spanishClient
         const spanishPress = DownloadRequest.make({
@@ -484,24 +495,25 @@ layer(TypedApp.pipe(Layer.provideMerge(recording.layer)))(
         const [longSku, longName] = [Str.repeat(32_767)("界"), Str.repeat(32_767)("é")]
         const longCategory = Str.repeat(16_383)("🌳")
         const read = yield* confirmedThroughModel(
-          StagedTable.make({
-            ...table,
-            fileName: "long-place.csv",
-            rows: [
-              {
-                rowNumber: 2,
-                cells: A.map([longSku, longName, longCategory, "XX", "1", "1"], (text) =>
-                  StagedCell.make({ text, shown: O.none() })
-                )
-              },
-              {
-                rowNumber: 3,
-                cells: A.map(["AAA-0003", "Steel Nut", "packaging", "EA", "3", "4"], (text) =>
-                  StagedCell.make({ text, shown: O.none() })
-                )
-              }
-            ]
-          })
+          StagedTable.make(
+            Struct.assign(table, {
+              fileName: "long-place.csv",
+              rows: [
+                {
+                  rowNumber: 2,
+                  cells: A.map([longSku, longName, longCategory, "XX", "1", "1"], (text) =>
+                    StagedCell.make({ text, shown: O.none() })
+                  )
+                },
+                {
+                  rowNumber: 3,
+                  cells: A.map(["AAA-0003", "Steel Nut", "packaging", "EA", "3", "4"], (text) =>
+                    StagedCell.make({ text, shown: O.none() })
+                  )
+                }
+              ]
+            })
+          )
         )
         expect(writtenCounts(read.counts)).toEqual([1, 0, 0, 1, 2])
         const row2 = A.findFirst(read.rows, (row) => row.rowNumber === 2)

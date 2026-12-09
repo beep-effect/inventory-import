@@ -10,7 +10,6 @@ import { assertNone } from "@effect/vitest/utils"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as TestSchema from "effect/testing/TestSchema"
 
@@ -191,7 +190,7 @@ describe("git diff", () => {
         .succeedEffect(`:100644 100644 ${sha} ${sha} M\0version.ts\0`, [
           RawChange.make({ mode: "100644", status: "M", path: "version.ts" })
         ])
-      const refused = yield* S.decodeEffect(RawChanges)("no change\0a.ts\0").pipe(Effect.option)
+      const refused = yield* RawChanges.decodeEffect("no change\0a.ts\0").pipe(Effect.option)
       assertNone(refused)
     })
   )

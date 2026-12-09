@@ -11,6 +11,8 @@ import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "../internal/identity.ts"
 
 const MessageError = S.declare(
@@ -44,7 +46,10 @@ export const ErrorMessage = S.Union([
       encode: identity
     })
   ),
-  $I.annotate("ErrorMessage", { description: "An error TanStack can show as a sentence" })
+  $I.annotate("ErrorMessage", { description: "An error TanStack can show as a sentence" }),
+  withStatics((schema) => ({
+    decodeUnknownOption: S.decodeUnknownOption(schema)
+  }))
 )
 
 export type ErrorMessage = typeof ErrorMessage.Type

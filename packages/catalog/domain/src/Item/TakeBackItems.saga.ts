@@ -14,6 +14,7 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 import * as Activity from "effect/workflow/Activity"
 import type * as WorkflowEngine from "effect/workflow/WorkflowEngine"
 
@@ -145,7 +146,7 @@ export const TakeBackItemsLive = TakeBackItems.toLayer(
       })
       // The SKU's key of an item the import reached: its instance read as the organization's id and the key.
       const skuOf = (item: string): Effect.Effect<string> =>
-        S.decodeUnknownEffect(ItemInstanceId)(item).pipe(
+        ItemInstanceId.decodeUnknownEffect(item).pipe(
           Effect.map(([, , sku]) => sku),
           Effect.catchTag("SchemaError", () =>
             Effect.die(Invariant.make({ message: "An item the import reached has no organization's id and SKU's key" }))
@@ -154,7 +155,7 @@ export const TakeBackItemsLive = TakeBackItems.toLayer(
 
       // The version the create gave an item the import created: `CreateVersion`, as `CreateItems` wrote it.
       const versionOf = (row: ItemRow): Effect.Effect<string> =>
-        S.encodeUnknownEffect(CreateVersion)({ confirm: row.confirm, row: row.row, part: row.part }).pipe(
+        CreateVersion.encodeUnknownEffect({ confirm: row.confirm, row: row.row, part: row.part }).pipe(
           Effect.catchTag("SchemaError", () =>
             Effect.die(Invariant.make({ message: "An item the import created has no confirm, row and part" }))
           )
@@ -182,7 +183,7 @@ export const TakeBackItemsLive = TakeBackItems.toLayer(
         const staged = yield* Effect.forEach(
           confirms,
           (confirm) =>
-            O.match(S.decodeOption(ConfirmId)(confirm), {
+            O.match(ConfirmId.decodeOption(confirm), {
               onNone: () => Effect.succeed([confirm, O.none<StagedConfirmPlan>()] as const),
               onSome: (commandId) =>
                 plans.get({ organizationId, commandId }).pipe(Effect.map((plan) => [confirm, plan] as const))
@@ -366,7 +367,7 @@ export const TakeBackItemsLive = TakeBackItems.toLayer(
         name: "TakeBackItems.finished",
         execute: disagreed().pipe(
           Effect.andThen(
-            imports.send(MarkItemsTakenBack.Command.make({ importId, takeBack: change, ...done }), {
+            imports.send(MarkItemsTakenBack.Command.make(Struct.assign({ importId, takeBack: change }, done)), {
               commandId: `items-taken-back/${importId}/${change}`
             })
           ),

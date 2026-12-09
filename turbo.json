@@ -8,7 +8,10 @@
     // proof of the review's model included.
     // And the one Node that runs every task (`.tool-versions`: the workflows set it up from this file, and a version
     // manager runs it on a workstation), so a result made under one Node is never replayed under another.
-    "inputs": [".bun-version", ".tool-versions", "bunfig.toml", "packages/patches/*.patch"],
+    // And the shared compiler profile every project extends, whose Effect plugin sets each diagnostic's severity: a
+    // package's `check` hashes only its own files, so without it a rule made stricter there would replay a pass
+    // stored under the looser one.
+    "inputs": [".bun-version", ".tool-versions", "bunfig.toml", "packages/patches/*.patch", "tsconfig.base.json"],
     // A task sees only the variables named for it: its own `env`, which are in its hash, and the ones below, which
     // are not, beside the few turbo always lets through (PATH, HOME, the terminal's). So a variable set in a shell
     // and named nowhere (a key, `AI_ENABLED`) reaches no task and changes no result, on the workstation or on CI:
@@ -32,8 +35,9 @@
     ]
   },
   "tasks": {
-    // The uncached workspace gate compares cached findings with every ledger shard and Git history.
-    // Config sync keeps the package dependencies in step.
+    // The uncached workspace gate reads every documentation law's findings, which the doc-findings it waits for wrote
+    // (their hashes are in its own), and refuses any place: a documentation law has no ledger. Which packages have a
+    // model is read from each workspace's package.json and tsconfig.json. Config sync keeps the dependencies in step.
     "@beep/repo-cli#doc-ledgers:check": {
       "dependsOn": [
         "@inventory/patches#patches:installed",
@@ -85,7 +89,13 @@
         "@inventory/usage-contract#doc-findings",
         "@inventory/usage-domain#doc-findings"
       ],
-      "cache": false
+      "cache": false,
+      "inputs": [
+        "$TURBO_ROOT$/{apps,packages}/**/{package,tsconfig}.json",
+        "!$TURBO_ROOT$/**/node_modules/**",
+        "!$TURBO_ROOT$/.claude/worktrees/**",
+        "src/**"
+      ]
     },
 
     // Hash the workspace source and config bytes once before the package compilers discover their own inputs.
@@ -120,6 +130,7 @@
         "$TURBO_ROOT$/packages/**/turbo.json",
         "$TURBO_ROOT$/vitest.shared.ts",
         "$TURBO_ROOT$/.oxlintrc.deprecated-apis.jsonc",
+        "$TURBO_ROOT$/.oxlintrc.misused-spread.jsonc",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/package.json",
         "$TURBO_ROOT$/node_modules/*/package.json",
@@ -294,6 +305,7 @@
         "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/kit.ts",
         "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/ledger.ts",
         "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/lines.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Fix/Fix.schema.ts",
         "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/listed.ts",
         "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/patternKeysCode.ts",
         "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/shapesCode.ts",
@@ -337,6 +349,7 @@
         "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/kit.ts",
         "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/ledger.ts",
         "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/lines.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Fix/Fix.schema.ts",
         "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/listed.ts",
         "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/shapesCode.ts",
         "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/tryCode.ts",

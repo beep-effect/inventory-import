@@ -7,7 +7,6 @@ import { dual, pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as TestConsole from "effect/testing/TestConsole"
 
@@ -42,14 +41,13 @@ const task: {
     })
 )
 const companion = (lines: ReadonlyArray<TurboLogLine>) =>
-  S.encodeResult(TurboLogLine.pipe(S.Array, S.fromJsonString))(lines).pipe(Result.getOrThrow)
+  TurboLogLine.Collection.FromJson.encodeResult(lines).pipe(Result.getOrThrow)
 
-const runJson = S.fromJsonString(TurboRun)
 const record: {
   (failed: number, attempted: number): (tasks: ReadonlyArray<TurboTask>) => string
   (tasks: ReadonlyArray<TurboTask>, failed: number, attempted: number): string
 } = dual(3, (tasks: ReadonlyArray<TurboTask>, failed: number, attempted: number): string =>
-  S.encodeResult(runJson)(
+  TurboRun.FromJson.encodeResult(
     TurboRun.make({
       execution: TurboRunExecution.make({ exitCode: failed > 0 ? 1 : 0, attempted, failed, command: O.none() }),
       tasks
@@ -533,7 +531,7 @@ describe("check summary", () => {
     )
   )
   it.prop("structured task output generates only valid values", [Arbitrary.schema(TurboLogLine)], ([line]) => {
-    expect(S.is(TurboLogLine)(line)).toBe(true)
+    expect(TurboLogLine.is(line)).toBe(true)
   })
   it.effect("retains a formatter's bare file path and its repair instruction", () =>
     inTree(

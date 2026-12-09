@@ -5,6 +5,7 @@
  */
 
 import { dual } from "effect/Function"
+import * as Struct from "effect/Struct"
 
 import * as Domain from "@alchemy.run/domain"
 
@@ -128,5 +129,7 @@ export const evolve: {
    */
   (s: GroupState.State, e: Event): GroupState.State
 } = dual(2, (s: GroupState.State, e: Event): GroupState.State =>
-  GroupState.guards.Decided(s) ? GroupState.Decided.make({ ...s, standing: Undone.make({ at: e.change }) }) : s
+  GroupState.guards.Decided(s)
+    ? GroupState.Decided.make(Struct.assign(s, { standing: Undone.make({ at: e.change }) }))
+    : s
 )

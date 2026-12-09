@@ -18,8 +18,8 @@ import * as FileSystem from "effect/FileSystem"
 import { pipe } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import { Repo } from "../src/Repo.service.ts"
 import { checkHistory } from "../src/commands/Check/CheckHistory.command.ts"
@@ -158,15 +158,17 @@ const endedLine = (run: {
     turbo: run.turbo ?? [note]
   })
 
-/** A filter of everything, the newest twenty, steps hidden; a test changes what it tests. */
-const everything = HistoryFilter.make({
+/** The fields of a filter of everything, the newest twenty, steps hidden; a test changes what it tests. */
+const everyField = {
   last: 20,
   since: O.none(),
   kind: O.none(),
   worktree: O.none(),
   label: O.none(),
   steps: false
-})
+}
+/** A filter of everything, the newest twenty, steps hidden. */
+const everything = HistoryFilter.make(everyField)
 
 /** Lines in which nothing is going: every run without an end is cut off. */
 const runsOf = (lines: ReadonlyArray<CheckRecordLine>) => historyRuns({ lines, alive: () => false })
@@ -324,7 +326,7 @@ describe("check history's filter", () => {
   /** The ids of the runs a filter selects from the push's lines, in order. */
   const selected = (filter: Partial<HistoryFilter.Encoded>) =>
     A.map(
-      selectRuns(runsOf(pushLines), HistoryFilter.make({ ...everything, ...decodedFilter(filter) })),
+      selectRuns(runsOf(pushLines), HistoryFilter.make({ ...everyField, ...decodedFilter(filter) })),
       (run) => run.started.id
     )
 
@@ -342,7 +344,7 @@ describe("check history's filter", () => {
     expect(selected({ steps: true })).toEqual(["check-1", "push-1", "step-1", "step-2"])
     expect(selected({ kind: "PushStep" })).toEqual(["step-2", "step-1"])
     const table = historyTable({
-      runs: selectRuns(runsOf(pushLines), HistoryFilter.make({ ...everything, steps: true })),
+      runs: selectRuns(runsOf(pushLines), HistoryFilter.make(Struct.assign(everything, { steps: true }))),
       all: runsOf(pushLines),
       now: at(60),
       zone: DateTime.zoneMakeOffset(0)
@@ -355,7 +357,7 @@ describe("check history's filter", () => {
     expect(selected({ worktree: "/w/check-footprint" })).toEqual(["check-1"])
     expect(selected({ last: 1 })).toEqual(["check-1"])
     expect(selected({ label: "baseline-2026-12-05" })).toEqual([])
-    const since = HistoryFilter.make({ ...everything, since: O.some(at(15)) })
+    const since = HistoryFilter.make(Struct.assign(everything, { since: O.some(at(15)) }))
     expect(A.map(selectRuns(runsOf(pushLines), since), (run) => run.started.id)).toEqual(["check-1"])
   })
 
@@ -372,7 +374,7 @@ describe("check history's filter", () => {
       ]
     )
     const runs = runsOf([...lines, ...pushLines])
-    const root = selectRuns(runs, HistoryFilter.make({ ...everything, kind: O.some("Root") }))
+    const root = selectRuns(runs, HistoryFilter.make(Struct.assign(everything, { kind: O.some("Root" as const) })))
     expect(A.map(root, (run) => run.started.id)).toEqual(["build-1", "lint-1", "test-1"])
     const table = historyTable({ runs: root, all: runs, now: at(60), zone: DateTime.zoneMakeOffset(0) })
     expect(table[1]).toMatch(/^2026-12-05 02:20 +check build /)
@@ -452,7 +454,7 @@ describe("the history command", () => {
               startedLine({ id: "c-1", minute: 2, pid: 9999, startTicks: 1 }),
               endedLine({ id: "c-1", minute: 3, cpuSeconds: 4 })
             ],
-            (line) => S.encodeEffect(CheckRecordText)(line),
+            (line) => CheckRecordText.encodeEffect(line),
             { concurrency: 1 }
           )
           const broken = '{"_tag":"Started","v":1'
@@ -490,13 +492,9 @@ describe("the history command", () => {
           const jsonMark = yield* consoleMark
           yield* checkHistory({ ...flags, json: true }).pipe(Effect.provideContext(built))
           const [json] = yield* linesSince(jsonMark)
-          const decoded = yield* Effect.forEach(
-            json,
-            (line) => S.decodeUnknownEffect(S.fromJsonString(HistoryRun))(line),
-            {
-              concurrency: 1
-            }
-          )
+          const decoded = yield* Effect.forEach(json, (line) => HistoryRun.FromJson.decodeUnknownEffect(line), {
+            concurrency: 1
+          })
           const caseOf = HistoryRun.match({
             Finished: () => "Finished",
             Going: () => "Going",

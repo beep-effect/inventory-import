@@ -17,6 +17,7 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
+import * as Struct from "effect/Struct"
 import * as HttpApiError from "effect/http-api/HttpApiError"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as HttpClient from "effect/http/HttpClient"
@@ -87,8 +88,8 @@ it.effect(
       ],
       more: true
     })
-    const encoded = yield* S.encodeEffect(RequestRejected)(original)
-    const rejected = yield* S.decodeEffect(RequestRejected)(encoded)
+    const encoded = yield* RequestRejected.encodeEffect(original)
+    const rejected = yield* RequestRejected.decodeEffect(encoded)
     const problems = [
       "Quantity on row 7 must be between 1 and 1000.",
       "Quantity on row 8.2 is required.",
@@ -415,7 +416,9 @@ describe("a chunk of the page's code that did not load, and a file moved on disk
   })
 
   it("renders the reload toast and located request errors in the reader's Spanish", () => {
-    const reader = wordsFor(Formatters.make(Reader.make({ ...English.formatters.reader, tag: readerTags.spanish })))
+    const reader = wordsFor(
+      Formatters.make(Reader.make(Struct.assign(English.formatters.reader, { tag: readerTags.spanish })))
+    )
     toasted.length = 0
     unloaded.pipe(Cause.fail, toastCause({ reader, lead: O.none() }))
     expect(toasted).toMatchObject([
@@ -476,7 +479,7 @@ describe("a chunk of the page's code that did not load, and a file moved on disk
           failing(new DOMException("Failed to fetch dynamically imported module", "NetworkError")).arrayBuffer()
         )
       )
-      expect(S.is(ChunkNotLoaded)(missing)).toBe(true)
+      expect(ChunkNotLoaded.is(missing)).toBe(true)
       const loaded = yield* loadChunk(() => import("@inventory/client/File.browser"))
       expect(loaded.fileBytes).toBe(fileBytes)
       const gone = Object.assign(new File(["SKU\n"], "items.csv"), {
@@ -484,7 +487,7 @@ describe("a chunk of the page's code that did not load, and a file moved on disk
           failing(new DOMException("The requested file could not be read", "NotReadableError")).arrayBuffer()
       })
       const moved = yield* Effect.flip(fileBytes(gone))
-      expect(S.is(FileMoved)(moved)).toBe(true)
+      expect(FileMoved.is(moved)).toBe(true)
       const bytes = yield* fileBytes(new File(["SKU\n"], "items.csv"))
       expect(new TextDecoder().decode(bytes)).toBe("SKU\n")
     })
@@ -493,7 +496,7 @@ describe("a chunk of the page's code that did not load, and a file moved on disk
   it.effect(
     "keeps the stack of what the browser rejected with when it is encoded: both ends are ours",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const encoded = yield* S.encodeEffect(ChunkNotLoaded)(unloaded)
+      const encoded = yield* ChunkNotLoaded.encodeEffect(unloaded)
       expect(encoded.cause).toHaveProperty("stack")
     })
   )

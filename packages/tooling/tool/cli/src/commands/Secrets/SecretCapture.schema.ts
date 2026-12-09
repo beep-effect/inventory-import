@@ -20,7 +20,9 @@ export class PasswordDestination extends S.Opaque<PasswordDestination, { readonl
     vault: S.NonEmptyString.annotateKey({ description: "Destination agent vault" }),
     title: S.NonEmptyString.annotateKey({ description: "Title of the new item" })
   }).pipe($I.annotate("PasswordDestination", { description: "Public arguments to generate and store one password" }))
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(PasswordDestination)
+}
 
 export declare namespace PasswordDestination {
   /**
@@ -51,7 +53,9 @@ export class GitHubMint extends S.Opaque<GitHubMint, { readonly brand: unique sy
     }),
     ...PasswordDestination.fields
   }).pipe($I.annotate("GitHubMint", { description: "Public arguments to mint and store one installation token" }))
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(GitHubMint)
+}
 
 export declare namespace GitHubMint {
   /**

@@ -7,9 +7,9 @@
 
 import { useAtom, useAtomMount, useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
+import { dual, pipe } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 
@@ -30,9 +30,9 @@ import { roleWords } from "../Access.data.ts"
 import {
   addMemberToTeam,
   createNamedTeam,
+  defineNamedRole,
   definedGrants,
   definedRoles,
-  defineNamedRole,
   deleteNamedTeam,
   grantNamedRole,
   keptPermissions,
@@ -48,22 +48,33 @@ import { people } from "./People.atoms.ts"
 
 const resources = ["organization", "member", "invitation", "team", "ac"] as const
 
-const permissionKey = (resource: string, action: string): string => `${resource}:${action}`
+const permissionKey: {
+  (action: string): (resource: string) => string
+  (resource: string, action: string): string
+} = dual(2, (resource: string, action: string): string => `${resource}:${action}`)
 
-const nameOf = (members: ReadonlyArray<Person>, memberId: string): string => {
-  const person = A.findFirst(members, (one) => one.memberId === memberId)
-  return O.match(person, { onNone: () => memberId, onSome: (one) => one.name })
-}
+const nameOf: {
+  (memberId: string): (members: ReadonlyArray<Person>) => string
+  (members: ReadonlyArray<Person>, memberId: string): string
+} = dual(2, (members: ReadonlyArray<Person>, memberId: string): string =>
+  O.match(
+    A.findFirst(members, (one) => one.memberId === memberId),
+    {
+      onNone: () => memberId,
+      onSome: (one) => one.name
+    }
+  )
+)
 
 const membersOf = (peopleList: AsyncResult.AsyncResult<ReadonlyArray<Person>, unknown>): ReadonlyArray<Person> =>
-  O.getOrElse(AsyncResult.value(peopleList), () => A.empty<Person>())
+  peopleList.pipe(AsyncResult.value, O.toArray, A.flatten)
 
 function CreateTeam() {
   const [name, setName] = useAtom(teamName)
   const createTeam = useAtomSet(createNamedTeam)
   useAtomMount(createNamedTeam)
   const submit = () => {
-    const team = S.decodeOption(DisplayName)(name)
+    const team = DisplayName.decodeOption(name)
     if (O.isNone(team)) return
     createTeam(team.value)
     setName("")
@@ -102,7 +113,7 @@ function TeamMemberRow(props: {
 function AddToTeam(props: { readonly team: Team; readonly members: ReadonlyArray<Person> }) {
   const addMember = useAtomSet(addMemberToTeam)
   const choose = (value: string) => {
-    const member = S.decodeOption(MemberId)(value)
+    const member = MemberId.decodeOption(value)
     if (O.isNone(member)) return
     addMember({ id: props.team.id, member: member.value })
   }
@@ -147,11 +158,15 @@ function TeamList() {
   useAtomMount(addMemberToTeam)
   useAtomMount(removeMemberFromTeam)
   if (AsyncResult.isFailure(teamList)) {
-    return <p className="text-sm text-destructive">{sayError(failureOf(teamList.cause), { fields: {} }).sentence}</p>
+    return (
+      <p className="text-sm text-destructive">
+        {pipe(teamList.cause, failureOf, (words) => sayError(words, { fields: {} })).sentence}
+      </p>
+    )
   }
   const rows = AsyncResult.value(teamList)
   if (O.isNone(rows)) return null
-  if (rows.value.length === 0) {
+  if (A.isReadonlyArrayEmpty(rows.value)) {
     return <p className="text-sm text-muted-foreground">No teams yet. Name one to group people.</p>
   }
   return A.map(rows.value, (team) => <TeamCard key={team.id} team={team} members={members} />)
@@ -178,12 +193,12 @@ function DefineRoleForm() {
   const defineRole = useAtomSet(defineNamedRole)
   useAtomMount(defineNamedRole)
   const chooseBase = (value: string) => {
-    if (!S.is(Role)(value)) return
+    if (!Role.is(value)) return
     setBase(value)
     setAway(HashSet.empty())
   }
   const submit = () => {
-    const named = S.decodeOption(DefinedRoleName)(newRole)
+    const named = DefinedRoleName.decodeOption(newRole)
     if (O.isNone(named)) return
     defineRole({ name: named.value, base, permissions: kept })
   }
@@ -254,7 +269,7 @@ function RoleLines() {
   const roleList = useAtomValue(definedRoles)
   const rows = AsyncResult.value(roleList)
   if (O.isNone(rows)) return null
-  if (rows.value.length === 0) return <p className="text-sm text-muted-foreground">No defined roles yet.</p>
+  if (A.isReadonlyArrayEmpty(rows.value)) return <p className="text-sm text-muted-foreground">No defined roles yet.</p>
   return A.map(rows.value, (role) => (
     <p key={role.name} className="text-sm">
       {role.name} under {roleWords[role.base]}
@@ -263,12 +278,11 @@ function RoleLines() {
 }
 
 function grantChoice(value: string): O.Option<{ readonly member: MemberId; readonly name: DefinedRoleName }> {
-  const [memberText, roleText] = Str.split(value, ":")
-  if (roleText === undefined) return O.none()
-  const member = S.decodeOption(MemberId)(memberText)
-  const role = S.decodeOption(DefinedRoleName)(roleText)
-  if (O.isNone(member) || O.isNone(role)) return O.none()
-  return O.some({ member: member.value, name: role.value })
+  const parts = Str.split(value, ":")
+  return O.all({
+    member: A.get(parts, 0).pipe(O.flatMap(MemberId.decodeOption)),
+    name: A.get(parts, 1).pipe(O.flatMap(DefinedRoleName.decodeOption))
+  })
 }
 
 function GrantOption(props: { readonly person: Person; readonly role: DefinedRole }) {
@@ -281,7 +295,7 @@ function GrantOption(props: { readonly person: Person; readonly role: DefinedRol
 
 function GrantControl() {
   const grant = useAtomSet(grantNamedRole)
-  const roles = O.getOrElse(AsyncResult.value(useAtomValue(definedRoles)), () => A.empty<DefinedRole>())
+  const roles = useAtomValue(definedRoles).pipe(AsyncResult.value, O.toArray, A.flatten)
   const members = membersOf(useAtomValue(people))
   useAtomMount(grantNamedRole)
   const choose = (value: string) => {

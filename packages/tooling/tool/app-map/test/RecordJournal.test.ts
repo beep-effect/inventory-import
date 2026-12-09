@@ -20,8 +20,11 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
+
+import { JsonValue } from "@beep/schema/Wire"
 
 import { cleanupRecord } from "../src/Cleanup.task.ts"
 import { Decision, pass, refuse } from "../src/Guard.rules.ts"
@@ -65,7 +68,7 @@ const readDisk = Effect.fnUntraced(function* (
 ): Effect.fn.Return<RecordList, PlatformError.PlatformError | S.SchemaError, FileSystem.FileSystem> {
   const fs = yield* FileSystem.FileSystem
   const data = yield* fs.readFileString(target.folders.records ?? "")
-  return yield* S.decodeEffect(S.fromJsonString(RecordList))(data)
+  return yield* RecordList.FromJson.decodeEffect(data)
 })
 
 const openJournal = Effect.fnUntraced(function* (
@@ -76,9 +79,8 @@ const openJournal = Effect.fnUntraced(function* (
 })
 
 // A write or lookup the guard refused carries the refusal it was given.
-const isRecordJournalError = S.is(RecordJournalError)
 const isRefused = (error: unknown): boolean =>
-  isRecordJournalError(error) && error.decision !== undefined && Decision.guards.Refuse(error.decision)
+  RecordJournalError.is(error) && error.decision !== undefined && Decision.guards.Refuse(error.decision)
 
 const create = <A, E, R>(input: {
   readonly target: Target
@@ -97,7 +99,7 @@ const create = <A, E, R>(input: {
         url: "https://fixture.test/items",
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: S.encodeResult(S.fromJsonString(S.Json))({ name }).pipe(
+        body: JsonValue.FromJson.encodeResult({ name }).pipe(
           // A name containing a prefix and a UUID always encodes.
           Result.getOrElse(() => "")
         ),
@@ -227,18 +229,19 @@ layer(NodeServices.layer)("RecordJournal", (it) => {
     > {
       const base = yield* fixture
       const action = Target.action.cases.Delete.make({ idField: "route.id" })
-      const target = Target.make({
-        ...base,
-        rules: [
-          ...base.rules,
-          {
-            address: Target.address.cases.Http.make({ method: "DELETE", route: "/items/:id" }),
-            action,
-            fields: ["route.id", "body.seen"],
-            idFields: []
-          }
-        ]
-      })
+      const target = Target.make(
+        Struct.assign(base, {
+          rules: [
+            ...base.rules,
+            {
+              address: Target.address.cases.Http.make({ method: "DELETE", route: "/items/:id" }),
+              action,
+              fields: ["route.id", "body.seen"],
+              idFields: []
+            }
+          ]
+        })
+      )
       const services = yield* Layer.build(RecordJournal.layer(target))
       yield* Effect.gen(function* () {
         const journal = yield* RecordJournal
@@ -284,7 +287,7 @@ layer(NodeServices.layer)("RecordJournal", (it) => {
                   url: "https://fixture.test/items/" + id,
                   method: "DELETE",
                   headers: { "content-type": "application/json" },
-                  body: O.getOrThrow(S.encodeOption(S.fromJsonString(S.Json))({ seen: receipt.version })),
+                  body: Result.getOrThrow(JsonValue.FromJson.encodeResult({ seen: receipt.version })),
                   socket: false,
                   apiRequestsLastMinute: 0
                 })
@@ -474,7 +477,7 @@ layer(NodeServices.layer)("RecordJournal", (it) => {
       const pending = yield* journal.read
       expect(pending.entries).toMatchObject([Pending.make({ requestId: "interrupted", operation: "Create item" })])
 
-      const other = Target.make({ ...target, id: "another-target" })
+      const other = Target.make(Struct.assign(target, { id: "another-target" }))
       const otherFailure = yield* Effect.flip(openJournal(other))
       expect(otherFailure).toEqual(RecordJournalError.make({ message: "The record journal belongs to another target" }))
       const saved = yield* readDisk(target)
@@ -505,7 +508,7 @@ layer(NodeServices.layer)("RecordJournal", (it) => {
 
       const refused = journal.write(
         create({
-          target: Target.make({ ...target, rules: [] }),
+          target: Target.make(Struct.assign(target, { rules: [] })),
           requestId: "refused",
           send: () => Effect.die(RecordJournalError.make({ message: "The refused request reached the transport" }))
         })

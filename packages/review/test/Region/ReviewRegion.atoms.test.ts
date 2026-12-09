@@ -16,6 +16,7 @@ import * as References from "effect/References"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
@@ -39,6 +40,7 @@ import * as Formatters from "@beep/locale/Formatters"
 import { readerTags } from "@beep/locale/LocaleTag"
 import { Reader } from "@beep/locale/Reader"
 import { wordsFor } from "@beep/locale/Words"
+import { withStatics } from "@beep/schema/SchemaUtils"
 import { unsafeAssert } from "@beep/unsafe-assert"
 
 import { fromDraft, proposing, saved, toDraft } from "@inventory/review/Draft/DraftStart.rules"
@@ -53,8 +55,7 @@ import { HistoryStep } from "@inventory/review/Draft/values/HistoryStep.value"
 import type { HistoryBinding } from "@inventory/review/Draft/values/ReviewHistory.value"
 import { ReviewHistory } from "@inventory/review/Draft/values/ReviewHistory.value"
 import type { ReviewState } from "@inventory/review/Draft/values/ReviewState.value"
-import type { RowView } from "@inventory/review/Draft/values/RowView.value"
-import { openProblem, rivalOf } from "@inventory/review/Draft/values/RowView.value"
+import { RowView } from "@inventory/review/Draft/values/RowView.value"
 import { Step } from "@inventory/review/Draft/values/Step.value"
 import { grid as gridAtom } from "@inventory/review/Grid/ReviewGrid.atoms"
 import { reasonColumn } from "@inventory/review/Grid/ReviewGrid.data"
@@ -240,7 +241,12 @@ const press: {
 const node = new HTMLElement()
 
 /** One region in a registry of its own, with the caller's decisions atom counting every write it is sent. */
-const SearchName = S.String.pipe(S.decodeTo(S.String, SchemaTransformation.toLowerCase()))
+const SearchName = S.String.pipe(
+  S.decodeTo(S.String, SchemaTransformation.toLowerCase()),
+  withStatics((schema) => ({
+    decodeResult: S.decodeResult(schema)
+  }))
+)
 
 const startWorld = { kinds: problemKinds, rows: makeRows({ size: 178 }) }
 const makeWorld = (given: {
@@ -887,7 +893,7 @@ describe("the review region's atoms", () => {
   it("keeps the view of every row a decision did not touch, where a kind cannot be settled here", () => {
     // One kind nothing on this screen can settle: the test of that is made once for the region and its table. Made
     // twice, each decision built every undecided row again and handed every row a new view.
-    const kinds = A.map(problemKinds, (kind) => (kind.id === "below" ? { ...kind, fixable: false } : kind))
+    const kinds = A.map(problemKinds, (kind) => (kind.id === "below" ? Struct.assign(kind, { fixable: false }) : kind))
     const at = onPage({ ...startWorld, kinds })
     const group = firstGroup(at)
     const before = at.registry.get(at.region.views)
@@ -1029,7 +1035,7 @@ describe("the review region's atoms", () => {
       assertTrue(O.isSome(row), "expected a present test value")
       const name = row.value.cells.name
       assertDefined(name)
-      const read = O.getSuccess(S.decodeResult(SearchName)(name))
+      const read = O.getSuccess(SearchName.decodeResult(name))
       assertTrue(O.isSome(read), "a fixture name is search text")
       return read.value
     }
@@ -1169,7 +1175,7 @@ describe("a press handed on as one act", () => {
     const act = at.acts[0]
     assertDefined(act)
     assertTrue(Act.guards.Group(act))
-    expect(S.is(Step)(act.step)).toBe(true)
+    expect(Step.is(act.step)).toBe(true)
     expect(act.count).toBe(9)
     expect(act.label).toBe("9 fixes accepted")
     // One part: every row got the same patch, the proposed unit accepted, with no undone rule fix to put back.
@@ -1458,12 +1464,12 @@ describe("the review grid's atoms", () => {
     const quiet = at.registry.get(at.grid.actionsWidth)
     // A row left out for a kept row: its two answers ("see row N", the question's own typing button) take more.
     const asks = A.findFirst(at.registry.get(at.region.views), (view) =>
-      O.exists(openProblem(view), (problem) => O.isSome(problem.rivals))
+      O.exists(RowView.openProblem(view), (problem) => O.isSome(problem.rivals))
     )
     assertTrue(O.isSome(asks), "expected a present test value")
     at.regionTable.actions.keep(asks.value.row.id)
     expect(A.map(at.registry.get(at.region.list), (view) => view.status)).toEqual(["Out", "Out"])
-    expect(A.filter(at.registry.get(at.region.list), (view) => O.isSome(rivalOf(view))).length).toBe(1)
+    expect(A.filter(at.registry.get(at.region.list), (view) => O.isSome(RowView.rivalOf(view))).length).toBe(1)
     expect(shown()).toContain(reasonColumn.id)
     expect(at.registry.get(at.grid.actionsWidth)).toBeGreaterThan(quiet)
   })

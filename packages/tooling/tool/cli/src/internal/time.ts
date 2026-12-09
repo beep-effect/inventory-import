@@ -13,6 +13,7 @@ import * as SchemaGetter from "effect/SchemaGetter"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 
 import { CalendarDay } from "@beep/schema/LocalDate"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "./identity.ts"
 
@@ -97,7 +98,10 @@ export const CivilDay = CalendarDay.pipe(
     ),
     SchemaTransformation.transform({ decode: DateTime.makeUnsafe, encode: DateTime.formatIsoDateUtc })
   ),
-  $I.annotate("CivilDay", { description: "A calendar day at UTC midnight." })
+  $I.annotate("CivilDay", { description: "A calendar day at UTC midnight." }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
 )
 export type CivilDay = typeof CivilDay.Type
 export declare namespace CivilDay {

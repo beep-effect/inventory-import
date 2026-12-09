@@ -20,6 +20,7 @@ import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as TestSchema from "effect/testing/TestSchema"
 
@@ -45,8 +46,7 @@ import { englishSuggestionLine } from "@inventory/catalog-contract/Import/Sugges
 import { ProposalReading } from "@inventory/catalog-contract/Import/values/Proposal.value"
 import { ProposalEvidence } from "@inventory/catalog-contract/Import/values/ProposalEvidence.value"
 import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
-import type { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { SuggestionAnswer } from "@inventory/catalog-contract/Import/values/SuggestionAnswer.value"
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
@@ -124,31 +124,31 @@ const landed = Effect.fnUntraced(function* (input: {
   readonly row: string
   readonly decision: RowDecision
 }): Effect.fn.Return<void> {
-  const json = yield* S.encodeEffect(FlagsText)(input.decision).pipe(Effect.orDie)
-  yield* Ref.update(input.memory, (state) => ({
-    ...state,
-    drafts: A.map(state.drafts, (entry) => {
-      if (entry.draft.id !== input.id) return entry
-      const revision = entry.draft.revision + 1
-      return {
-        ...entry,
-        draft: Draft.make({ ...entry.draft, revision }),
-        decisions: A.append(
-          A.filter(entry.decisions, (old) => old.rowId !== input.row),
-          MemDecision.make({
-            rowId: input.row,
-            json,
-            decision: input.decision,
-            author: dana.name,
-            authorId: dana.id,
-            savedAt: revision,
-            lastSavedBy: dana.id,
-            lastSavedOn: entry.draft.revision
-          })
-        )
-      }
+  const json = yield* FlagsText.encodeEffect(input.decision).pipe(Effect.orDie)
+  yield* Ref.update(input.memory, (state) =>
+    Struct.assign(state, {
+      drafts: A.map(state.drafts, (entry) => {
+        if (entry.draft.id !== input.id) return entry
+        const revision = entry.draft.revision + 1
+        return Struct.assign(entry, {
+          draft: Draft.make(Struct.assign(entry.draft, { revision })),
+          decisions: A.append(
+            A.filter(entry.decisions, (old) => old.rowId !== input.row),
+            MemDecision.make({
+              rowId: input.row,
+              json,
+              decision: input.decision,
+              author: dana.name,
+              authorId: dana.id,
+              savedAt: revision,
+              lastSavedBy: dana.id,
+              lastSavedOn: entry.draft.revision
+            })
+          )
+        })
+      })
     })
-  }))
+  )
 })
 
 layer(App)("confirmed import history", (it) => {
@@ -324,7 +324,10 @@ describe("an import, over the twins", () => {
         expect(same.revision).toBe(2)
         yield* refusedAs(
           items
-            .edit({ params: { id: crate.id }, payload: ItemEdit.make({ ...edit, name: "Oak Crate, small" }) })
+            .edit({
+              params: { id: crate.id },
+              payload: ItemEdit.make(Struct.assign(edit, { name: "Oak Crate, small" }))
+            })
             .pipe(as(dana)),
           ItemChanged
         )
@@ -424,7 +427,7 @@ describe("an import, over the twins", () => {
                 ...confirmPress(),
                 revision: second.revision,
                 madeOn: { "row-2": second.revision },
-                set: { "row-2": decisionFromFlags({ stored: "Replace" }) },
+                set: { "row-2": RowDecision.fromFlags({ stored: "Replace" }) },
                 clear: []
               },
               { disableChecks: true }
@@ -442,7 +445,7 @@ describe("an import, over the twins", () => {
         yield* items
           .edit({
             params: { id: replaced.value.id },
-            payload: ItemEdit.make({ ...replaced.value, name: "Oak Crate XL, edited" })
+            payload: ItemEdit.make(Struct.assign(replaced.value, { name: "Oak Crate XL, edited" }))
           })
           .pipe(as(dana))
         const replacementOnly = yield* store.takeBackCounts(second.id, marcus.organizationId)
@@ -450,7 +453,7 @@ describe("an import, over the twins", () => {
         yield* items
           .edit({
             params: { id: created.value.id },
-            payload: ItemEdit.make({ ...created.value, name: "Pine Crate, edited" })
+            payload: ItemEdit.make(Struct.assign(created.value, { name: "Pine Crate, edited" }))
           })
           .pipe(as(dana))
         const bothEdited = yield* pipe(second.id, store.takeBackCounts(marcus.organizationId))
@@ -517,14 +520,15 @@ describe("an import, over the twins", () => {
         expect(staged.press).toEqual(O.none())
         expect(staged.legacyReview).toBe(true)
         const memory = yield* CatalogMemoryRef
-        yield* Ref.update(memory, (state) => ({
-          ...state,
-          drafts: A.map(state.drafts, (entry) =>
-            entry.draft.id === staged.id
-              ? { ...entry, draft: Draft.make({ ...entry.draft, modelStaged: true }) }
-              : entry
-          )
-        }))
+        yield* Ref.update(memory, (state) =>
+          Struct.assign(state, {
+            drafts: A.map(state.drafts, (entry) =>
+              entry.draft.id === staged.id
+                ? Struct.assign(entry, { draft: Draft.make(Struct.assign(entry.draft, { modelStaged: true })) })
+                : entry
+            )
+          })
+        )
         const read = yield* imports.get({ params: { id: staged.id }, query: { row: [] } }).pipe(as(marcus))
         expect(read.press).toEqual(O.none())
         expect(read.legacyReview).toBe(false)
@@ -570,7 +574,7 @@ layer(Layer.provideMerge(instrumentedImports, App))("sparse import details", (it
               memory,
               id,
               row: "row-5",
-              decision: decisionFromFlags({ edits: { name: `Copper Plate ${call}` } })
+              decision: RowDecision.fromFlags({ edits: { name: `Copper Plate ${call}` } })
             })
           }
           return yield* inner.decisions(id, organizationId)
@@ -816,13 +820,13 @@ layer(App)("stock-only edits", (it) => {
       const read = Effect.map(stored, (all) => O.getOrThrow(A.findFirst(all, (item) => item.id === crate.id)))
       const params = { id: crate.id }
       const sameCost = BigDecimal.fromStringUnsafe("12.5000")
-      yield* items.edit({ params, payload: ItemEdit.make({ ...crate, unitCost: sameCost }) }).pipe(as(dana))
+      yield* items.edit({ params, payload: ItemEdit.make(Struct.assign(crate, { unitCost: sameCost })) }).pipe(as(dana))
       expect((yield* read).revision).toBe(crate.revision)
       const unitCost = BigDecimal.fromStringUnsafe("12.75")
-      yield* items.edit({ params, payload: ItemEdit.make({ ...crate, unitCost }) }).pipe(as(dana))
+      yield* items.edit({ params, payload: ItemEdit.make(Struct.assign(crate, { unitCost })) }).pipe(as(dana))
       const cost = yield* read
       expect([BigDecimal.format(cost.unitCost), cost.revision]).toEqual(["12.75", crate.revision + 1])
-      const payload = ItemEdit.make({ ...cost, quantityOnHand: cost.quantityOnHand + 1 })
+      const payload = ItemEdit.make(Struct.assign(cost, { quantityOnHand: cost.quantityOnHand + 1 }))
       yield* items.edit({ params, payload }).pipe(as(dana))
       const quantity = yield* read
       expect([quantity.quantityOnHand, quantity.revision]).toEqual([cost.quantityOnHand + 1, cost.revision + 1])
@@ -865,7 +869,7 @@ layer(withCrypto(catalogMemory))("items pages", (it) => {
         ["1", "AAA-0002"],
         ["2", "AAA-0001"]
       ] as const) {
-        const query = yield* S.decodeEffect(ItemQueryParams)({
+        const query = yield* ItemQueryParams.decodeEffect({
           page,
           perPage: "1",
           sort: '[{"id":"name","desc":true}]',
@@ -883,7 +887,7 @@ layer(withCrypto(catalogMemory))("items pages", (it) => {
         ["and", "", []],
         ["or", "Oak", ["AAA-0001"]]
       ] as const) {
-        const query = yield* S.decodeEffect(ItemQueryParams)({
+        const query = yield* ItemQueryParams.decodeEffect({
           page: "1",
           perPage: "10",
           sort: '[{"id":"sku","desc":false}]',
@@ -968,7 +972,7 @@ layer(Layer.fresh(App))("item facets", (it) => {
       ])
       expect(facets.quantityOnHand).toEqual({ min: O.some(10), max: O.some(200) })
       expect(facets.unitCost).toEqual({ min: O.some(3), max: O.some(12.5) })
-      const empty = Member.make({ ...marcus, organizationId: OrganizationId.make("org_empty") })
+      const empty = Member.make(Struct.assign(marcus, { organizationId: OrganizationId.make("org_empty") }))
       const emptyFacets = yield* items.facets().pipe(as(empty))
       expect(emptyFacets).toEqual({
         total: 0,
@@ -1012,8 +1016,8 @@ layer(Layer.fresh(App))("decision history after take-back", (it) => {
               revision: view.revision,
               madeOn: { "row-2": view.revision, "row-3": view.revision },
               set: {
-                "row-2": decisionFromFlags({ accepted: ["name"] }),
-                "row-3": decisionFromFlags({ edits: { name: "Steel Bolt, large" } })
+                "row-2": RowDecision.fromFlags({ accepted: ["name"] }),
+                "row-3": RowDecision.fromFlags({ edits: { name: "Steel Bolt, large" } })
               },
               clear: []
             },
@@ -1037,7 +1041,7 @@ layer(Layer.fresh(App))("decision history after take-back", (it) => {
       yield* items
         .edit({
           params: { id: kept.id },
-          payload: ItemEdit.make({ ...kept, name: "Oak Crate, edited" })
+          payload: ItemEdit.make(Struct.assign(kept, { name: "Oak Crate, edited" }))
         })
         .pipe(as(marcus))
       yield* imports.takeBack({ params, payload: takeBackPress() }).pipe(as(marcus))
@@ -1249,7 +1253,7 @@ describe("a confirm another write overtakes after the handler checked its revisi
           write: ConfirmWrite
         ): Effect.fn.Return<Confirmed, StorageUnavailable> {
           if (!(yield* Ref.getAndSet(raced, true))) {
-            yield* landed({ memory, id: write.draft, row: "row-2", decision: decisionFromFlags({ out: true }) })
+            yield* landed({ memory, id: write.draft, row: "row-2", decision: RowDecision.fromFlags({ out: true }) })
           }
           return yield* inner.commit(write)
         })
@@ -1268,7 +1272,7 @@ describe("a confirm another write overtakes after the handler checked its revisi
             })
             .pipe(as(marcus))
         )
-        expect(S.is(DraftMoved)(refused) ? refused.revision : refused).toBe(view.revision + 1)
+        expect(DraftMoved.is(refused) ? refused.revision : refused).toBe(view.revision + 1)
         // Nothing of the confirm: no item, the import still open with Dana's decision, no line for an import.
         const stored = yield* items.list().pipe(as(marcus))
         const still = yield* imports.get({ query: { row: [] }, params }).pipe(as(marcus))
@@ -1314,7 +1318,7 @@ describe("a revision the draft has not reached", () => {
             })
             .pipe(as(marcus))
         )
-        assertTrue(S.is(RevisionAhead)(confirm))
+        assertTrue(RevisionAhead.is(confirm))
         const still = yield* imports.get({ query: { row: [] }, params }).pipe(as(marcus))
         expect([still.status, still.revision, R.keys(still.decisions)]).toEqual(["Open", view.revision, []])
       })

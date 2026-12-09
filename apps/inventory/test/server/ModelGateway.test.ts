@@ -99,7 +99,13 @@ const lookupSeeing = (seen: MutableRef.MutableRef<ReadonlyArray<Seen>>) =>
             cause: "AnotherMember"
           })
         }
-        return SessionVerdict.judged({ member: ana, at: yield* DateTime.now, sessionEnds: O.none() })
+        return SessionVerdict.judged({
+          member: ana,
+          at: yield* DateTime.now,
+          sessionEnds: O.none(),
+          operator: false,
+          impersonator: O.none()
+        })
       }
     )
     const memberNow: SessionLookupShape["memberNow"] = Effect.fn("SessionLookup.memberNow")(

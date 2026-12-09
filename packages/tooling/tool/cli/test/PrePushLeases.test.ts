@@ -30,9 +30,9 @@ import type { PlatformError } from "effect/PlatformError"
 import * as Random from "effect/Random"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 import * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as TestClock from "effect/testing/TestClock"
 
 import type { RepoError } from "../src/Cli.errors.ts"
@@ -78,14 +78,11 @@ const namespace = 4026531836
 const statOf = (input: { readonly pid: number; readonly start: number }): ProcStat =>
   O.getOrThrow(procStatOf(statLine({ pid: input.pid, name: "bun", ppid: 1, start: input.start })))
 
-const decodeName = S.decodeOption(PrePushLeaseName)
-const encodeName = S.encodeOption(PrePushLeaseName)
-
 describe("a lease's name", () => {
   it("round-trips its owner, and nothing else is taken for a lease", () => {
-    const lease = O.getOrThrow(decodeName("a9c2f0cf-4026531836-1234-98765-k3"))
+    const lease = O.getOrThrow(PrePushLeaseName.decodeOption("a9c2f0cf-4026531836-1234-98765-k3"))
     expect(lease).toEqual(PrePushLease.make({ boot, namespace, pid: 1234, startTicks: 98765, nonce: "k3" }))
-    expect(encodeName(lease)).toEqual(O.some("a9c2f0cf-4026531836-1234-98765-k3"))
+    expect(PrePushLeaseName.encodeOption(lease)).toEqual(O.some("a9c2f0cf-4026531836-1234-98765-k3"))
     expect(
       A.map(
         [
@@ -98,7 +95,7 @@ describe("a lease's name", () => {
           "a9c2f0cf-4026531836-01234-98765-k3",
           "a9c2f0cf-4026531836-1234-98765-k3/x"
         ],
-        (name) => O.isSome(decodeName(name))
+        (name) => O.isSome(PrePushLeaseName.decodeOption(name))
       )
     ).toEqual([false, false, false, false, false, false, false, false])
   })
@@ -204,16 +201,26 @@ describe("the hook's old folders", () => {
   it("go only when they are this repository's hook's, no process works inside, and two hours passed", () => {
     expect(legacyKeptFor({ entry: clone, now, hooks: [], blind: O.none() })).toEqual(O.none())
     assertSome(
-      legacyKeptFor({ entry: LegacyFolder.make({ ...clone, ours: false }), now, hooks: [], blind: O.none() }),
+      legacyKeptFor({
+        entry: LegacyFolder.make(Struct.assign(clone, { ours: false })),
+        now,
+        hooks: [],
+        blind: O.none()
+      }),
       "it does not prove it is this repository's hook's"
     )
     assertSome(
-      legacyKeptFor({ entry: LegacyFolder.make({ ...clone, inUse: true }), now, hooks: [], blind: O.none() }),
+      legacyKeptFor({
+        entry: LegacyFolder.make(Struct.assign(clone, { inUse: true })),
+        now,
+        hooks: [],
+        blind: O.none()
+      }),
       "a process works inside it or has a path in it open"
     )
     assertSome(
       legacyKeptFor({
-        entry: LegacyFolder.make({ ...clone, modified: hoursAgo(1) }),
+        entry: LegacyFolder.make(Struct.assign(clone, { modified: hoursAgo(1) })),
         now,
         hooks: [],
         blind: O.none()
@@ -221,11 +228,18 @@ describe("the hook's old folders", () => {
       "it changed 60 min ago, under two hours"
     )
     assertSome(
-      legacyKeptFor({ entry: LegacyFolder.make({ ...clone, modified: O.none() }), now, hooks: [], blind: O.none() }),
+      legacyKeptFor({
+        entry: LegacyFolder.make(Struct.assign(clone, { modified: O.none() })),
+        now,
+        hooks: [],
+        blind: O.none()
+      }),
       "its last change could not be read"
     )
     // An empty base folder is kept while any hook runs: nothing works inside it even while its hook lives.
-    const base = LegacyFolder.make({ ...clone, kind: "Base", folder: "/work/tmp/beep-base-3F6hYV" })
+    const base = LegacyFolder.make(
+      Struct.assign(clone, { kind: "Base", folder: "/work/tmp/beep-base-3F6hYV" } as const)
+    )
     assertSome(
       legacyKeptFor({ entry: base, now, hooks: [4242], blind: O.none() }),
       "a pre-push hook is running (pid 4242)"
@@ -259,7 +273,7 @@ describe("the hook's old folders", () => {
     assertSome(legacyRefKeptFor({ ref, now, hooks: [], folderKept: true, blind: O.none() }), "its base folder is kept")
     assertSome(
       legacyRefKeptFor({
-        ref: LegacyRef.make({ ...ref, modified: hoursAgo(1) }),
+        ref: LegacyRef.make(Struct.assign(ref, { modified: hoursAgo(1) })),
         now,
         hooks: [],
         folderKept: false,
@@ -569,7 +583,7 @@ describe("a lease's folder", () => {
           const failed = yield* opened({ fails: true })
           expect([passed.there, passed.after, passed.tmpAfter, passed.refs]).toEqual([true, false, false, ""])
           expect([failed.there, failed.after, failed.tmpAfter, failed.refs]).toEqual([true, false, false, ""])
-          const owner = O.getOrThrow(decodeName(passed.name))
+          const owner = O.getOrThrow(PrePushLeaseName.decodeOption(passed.name))
           expect([owner.pid, owner.startTicks, owner.boot, owner.namespace]).toEqual([100, 5000, boot, namespace])
           // The TMPDIR is outside the lease folder, named by the lease's nonce, and holds the lease's name.
           strictEqual(passed.tmp, path.join(cache, "beep", "t", owner.nonce))
@@ -654,7 +668,7 @@ describe("a lease's folder", () => {
         const home = yield* leases.home
         // One seed draws one nonce: a first open learns it, and its TMPDIR is gone once its scope closes.
         const first = yield* Effect.scoped(leases.open).pipe(Random.withSeed("taken"))
-        const nonce = O.getOrThrow(decodeName(first.name)).nonce
+        const nonce = O.getOrThrow(PrePushLeaseName.decodeOption(first.name)).nonce
         const taken = path.join(cache, "beep", "t", nonce)
         yield* fs.makeDirectory(taken)
         yield* fs.writeFileString(path.join(taken, "work"), "another session's\n")

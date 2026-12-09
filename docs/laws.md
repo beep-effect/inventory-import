@@ -326,6 +326,17 @@ copied tests included, with no override.
   - `bun run beep laws unrun-examples` checks each file's `ts check` and `ts broken` fences separately. A file's
     `ts check` count is held by `ledgers/unrun-examples-check.json`, which can only fall against main. The
     doc-migration goal took the broken count to zero, so `ts broken` has no ledger: the law refuses every such fence.
+- **Every law task names the files it reads, or is listed as reading the whole tree** (`law-inputs:check`,
+  `bun run beep laws law-inputs`; [check-selection](../goals/check-selection/SPEC.md), step 3): a law runs when a
+  change touches what it reads only if its task says what that is. The law reads the root's `turbo.json` and the
+  tooling package's, takes their law tasks as `check laws` does (the tooling package's own, and the documentation
+  ledgers' task the root declares for it), and refuses a law task with no `inputs` (or an empty list) that is not
+  listed by name in `WholeTreeLaw` (`packages/tooling/tool/cli/src/commands/Check/WholeTreeLaws.schema.ts`), a listed
+  task that names inputs, and a listed name that is no law task. Each listed law carries its reason there: a
+  type-aware program (`configs`, `scratch`), the names of every file (`scripts`), git's index against the ignore rules
+  (`tracked-ignored`), any text file (`private-paths`), what is installed (`patches:check`), or a container
+  (`ledger-laws:check`). Whether a law's inputs are the files it really reads is not held: that is the review of its
+  task. It reads nothing else, so turbo replays it. Its tests are `packages/tooling/tool/cli/test/LawInputs.test.ts`.
 - **Every runnable thing is a command, and the root keeps its closed list of names** (Benjamin, 2026-11-29 and 2026-12-03,
   explorations/ideal-architecture/decisions/2026-12-03-the-roots-script-list-is-closed-by-a-law.md;
   `scripts:check`, `bun run beep laws scripts`; `docs/standards/commands-only.md`): no script file, no interpreter line
@@ -366,7 +377,7 @@ copied tests included, with no override.
   a `catch` that returns a typed error. The global `Error` is refused in an Effect's failure channel and in a `catch`
   callback (`globalErrorInEffectFailure`, `globalErrorInEffectCatch`); the type-check reads no `throw` in plain code,
   so `throw:check` refuses every `throw` statement ([no throw statement](standards/no-throw.md)). No Promise is
-  written (`promises:check`). The law reads every code file git would commit outside `.agents/`, the scratchpad
+  written (`promises:check`). The law reads every code file git would commit outside `.agents/`
   and `vendor/` by name, with oxlint's typed rules, and with TypeScript's checker. The checker refuses a Promise
   expression that no slot's own type asks for. Only the files `promiseEntryPoints` names may run an Effect as a Promise
   and name its type. These include the Worker's and the browser's roots, Better Auth's hooks and Web Locks in
@@ -385,6 +396,7 @@ copied tests included, with no override.
   files that scan a file's bytes. Given files (`bun run beep laws empty-checks <file>…`), each reads only those, and
   in a Claude Code session all three read each file as it is edited and name the new line
   and what to write (`bun run beep hook idioms`, beside `hook defaults`).
+  `bun run beep laws schema-operations` checks schema-owned operations across maintained source and tests. The idioms edit hook gives ownership guidance on the edited file. See [SF-8](standards/schema-first.md#sf-8-call-pure-data-operations-on-the-owning-schema).
   The idioms edit hook also advises when code performs arithmetic or comparisons on projected epoch or duration values (ID-4 in [the idioms standard](standards/idioms.md)).
   These idiom rules refuse. The idiom hints (`bun run beep hook schema-idiom`) and the idiom indexes (`bun run beep
   schema-idioms`, `bun run beep effect-idioms`) are not laws: they advise, and only `index --check`, which compares a
@@ -404,7 +416,10 @@ copied tests included, with no override.
   `@inventory/review`), and `LintOverrides.test.ts` holds each restated list equal to the atoms rule's but for its one
   exception. The one folder left out is the components copied into `packages/foundation/ui-system/ui/src/components/`,
   kept as their registry wrote them. A cast (`as unknown as`) is the assertion ban's; the kit's eight are listed for
-  beep-effect (`goals/package-quality-loop/beep-effect.md`).
+  beep-effect (`goals/package-quality-loop/beep-effect.md`). One rule is off in every config rather than in a line:
+  `typescript/unbound-method`, which the editor's type-aware lint raises on Effect's schema makers passed on their own
+  (`PatchFile.make`), safe because they are bound when read. The root `.oxlintrc.json` says why (Benjamin,
+  2026-12-05; `explorations/ideal-architecture/decisions/2026-12-05-unbound-method-is-off-in-every-lint.md`).
 - **No switch statement** in JavaScript, TypeScript or JSDoc examples. `bun run beep laws switch` reports
   the statement and the match APIs to use. `hook idioms` gives the same guidance as an advisory hint. See
   [No switch statement](standards/no-switch.md) for coverage and the matcher choices.

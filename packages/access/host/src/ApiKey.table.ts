@@ -9,6 +9,8 @@ import { index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core"
 
 import { date } from "@beep/d1/DrizzleColumn"
 
+import { oauthChecks } from "./internal/oauthChecks.ts"
+
 /**
  * `apikey`: one organization key.
  *
@@ -41,6 +43,7 @@ export const apikey = sqliteTable(
     metadata: text("metadata")
   },
   (table) => [
+    ...oauthChecks({ table: "apikey", columns: table }),
     index("apikey_configId_idx").on(table.configId),
     index("apikey_referenceId_idx").on(table.referenceId),
     index("apikey_key_idx").on(table.key)

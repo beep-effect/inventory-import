@@ -5,16 +5,18 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as Struct from "effect/Struct"
 
 import * as Filter from "../core/Filter/index.ts"
-import { PropertyType } from "../core/Property/Property.model.ts"
-import { instantFilterOfDays } from "./DayOnInstant.rules.ts"
-import type { Metadata } from "./Metadata.ts"
 import type { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
+import { PropertyType } from "../core/Property/Property.model.ts"
+import { betweenInstants, instantsOfDays } from "./DayOnInstant.rules.ts"
+import type { Metadata } from "./Metadata.ts"
 import type { RelativeRange, WithinRange } from "./RelativeRange.ts"
 import { TableQuery } from "./TableQuery.ts"
 
@@ -32,8 +34,7 @@ export interface RangeDays {
 const dayAt = (day: string): DateTime.Utc => DateTime.makeUnsafe(`${day}T00:00:00.000Z`)
 const written = (at: DateTime.Utc): string => DateTime.formatIsoDateUtc(at)
 
-// Each quick choice counts today, and This month and This year are the whole month and year, as
-// decisions/2026-12-04-a-quick-range-counts-today-and-the-whole-month.md says.
+// Each quick choice counts today. This month and This year include their entire calendar periods.
 const rangeDays: { readonly [K in RelativeRange]: (today: DateTime.Utc) => RangeDays } = {
   Last7Days: (today) => ({ from: today.pipe(DateTime.subtract({ days: 6 }), written), to: written(today) }),
   Last30Days: (today) => ({ from: today.pipe(DateTime.subtract({ days: 29 }), written), to: written(today) }),
@@ -41,7 +42,10 @@ const rangeDays: { readonly [K in RelativeRange]: (today: DateTime.Utc) => Range
     from: today.pipe(DateTime.startOf("month"), written),
     to: today.pipe(DateTime.endOf("month"), written)
   }),
-  ThisYear: (today) => ({ from: today.pipe(DateTime.startOf("year"), written), to: today.pipe(DateTime.endOf("year"), written) })
+  ThisYear: (today) => ({
+    from: today.pipe(DateTime.startOf("year"), written),
+    to: today.pipe(DateTime.endOf("year"), written)
+  })
 }
 
 /**
@@ -55,16 +59,34 @@ export const daysOf: {
 } = dual(2, (range: RelativeRange, today: string): RangeDays => rangeDays[range](dayAt(today)))
 
 // The filter of one column kept within its range today.
-const rangeFilter = <Row>(metadata: Metadata<Row>, today: string, { property, range }: WithinRange): Filter.ObjectFilter => {
+const rangeFilter: {
+  (today: string, { property, range }: WithinRange): <Row>(metadata: Metadata<Row>) => Filter.ObjectFilter
+  <Row>(metadata: Metadata<Row>, today: string, { property, range }: WithinRange): Filter.ObjectFilter
+} = dual(3, <Row>(metadata: Metadata<Row>, today: string, { property, range }: WithinRange): Filter.ObjectFilter => {
   const days = daysOf(range, today)
   const type = O.map(
     A.findFirst(metadata.ordered, (reader) => reader.name === property),
     (reader) => reader.definition.dataType
   )
-  return type.pipe(O.flatMap(found => PropertyType.guards.Timestamp(found) ? instantFilterOfDays(property, "Between", [days.from, days.to]) : PropertyType.guards.Date(found) ? O.some(Filter.every([Filter.gte(property, days.from), Filter.lte(property, days.to)])) : O.none()), O.getOrElse(
-// Nothing is both before and after the same day: the range keeps no row.
-() => Filter.every([Filter.lt(property, days.from), Filter.gt(property, days.from)])))
-}
+  // Nothing is both before and after the same day: an unsupported range keeps no row.
+  const impossible = () => Filter.every([Filter.lt(property, days.from), Filter.gt(property, days.from)])
+  return O.match(type, {
+    onNone: impossible,
+    onSome: (found) =>
+      PropertyType.matchOrElse(
+        found,
+        {
+          Date: () => Filter.every([Filter.gte(property, days.from), Filter.lte(property, days.to)]),
+          Timestamp: () =>
+            O.match(instantsOfDays(days.from, days.to), {
+              onNone: impossible,
+              onSome: (span) => betweenInstants(property, span)
+            })
+        },
+        impossible
+      )
+  })
+})
 
 /**
  * The filter the query's relative ranges keep a row within today, every range but the one on `except` (a facet leaves
@@ -80,7 +102,12 @@ export const withinFilter: {
     today: string,
     except: O.Option<PropertyApiName>
   ): (query: TableQuery) => O.Option<Filter.ObjectFilter>
-  <Row>(query: TableQuery, metadata: Metadata<Row>, today: string, except: O.Option<PropertyApiName>): O.Option<Filter.ObjectFilter>
+  <Row>(
+    query: TableQuery,
+    metadata: Metadata<Row>,
+    today: string,
+    except: O.Option<PropertyApiName>
+  ): O.Option<Filter.ObjectFilter>
 } = dual(
   4,
   <Row>(
@@ -99,7 +126,7 @@ export const withinFilter: {
 /**
  * A query with each column it keeps within a relative range written into its filter as the days the range covers
  * today: a column of days as on or after the first and on or before the last, a column of instants as the instants of
- * those days in the reader's zone (`instantFilterOfDays`). Each range is ANDed with the filter, whatever its join. A
+ * those days in the reader's zone (`instantsOfDays`). Each range is ANDed with the filter, whatever its join. A
  * range on a column that is neither (the address's reader refuses one) keeps no row, never every row. The rows and
  * the summary read this; the facets read the chips apart from the ranges (`withinFilter`), since a facet reads the
  * chips' own tree.
@@ -113,9 +140,11 @@ export const resolveWithin: {
   O.match(withinFilter(query, metadata, today, O.none()), {
     onNone: () => query,
     onSome: (ranges) =>
-      TableQuery.make({
-        ...query,
-        where: query.where.pipe(O.toArray, A.append(ranges), Filter.every, O.some),
-        within: []
-      })
-  }))
+      TableQuery.make(
+        Struct.assign(query, {
+          where: query.where.pipe(O.toArray, A.append(ranges), Filter.every, O.some),
+          within: []
+        })
+      )
+  })
+)
