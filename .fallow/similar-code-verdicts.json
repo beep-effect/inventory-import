@@ -2018,6 +2018,15 @@
       "rationale": "UndoingGroup.OnlyTheLastGroupInForceIsTakenBack requires the undone group to be the import's topGroup; Acting.isOneChangeMore requires the import open before and after with changes raised by one (a conjunction, false on a closed import). Different predicates: the lower-case side is a shared guard or rule builder already written once for the rules that use it, not a copy of the other."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:1f1a26270feecb7cd82abe04096d7742377b9596af842b8c60434cec367ab5e8",
+      "review_key": "similar-code:review:v1:d9928f6da2090541b902b7c7859f3dd7cf07fbcbb3e0c30971e0066be9c74ed5",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Two field sets of different finding cases: a place with the reason a law stopped reading, and what a ledger says."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:1f3af81d61abacb2c1e26bfe2ed07fed02853c2de08b1eb0b949bfcfa1fa42ad",
       "review_key": "similar-code:review:v1:405508c3cdb55bec0790fb8109d842d2712b9a99ecf4b8a977f5889ca5cbaeca",
       "candidate_worthy": true,
@@ -2214,6 +2223,15 @@
       "refactor_safe": false,
       "outcome": "unrelated",
       "rationale": "importPathsCode specifierNodes collects module-path literals of all import/export forms, while SchemaIdiomHints schemaAliases returns namespace aliases of effect/Schema value imports."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:21784dc79d7dd2c96fe006265294c6821bdbccd2f1980b0d9021fdbaf3fd239b",
+      "review_key": "similar-code:review:v1:4341006ac0caea620a75783a33b4b369d32a9108779d4dfb816a1b127eb7bc37",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "The two stored forms of an outcome row, one whose reason is English text and one whose reason is a JSON case; they already share their common columns (outcomeColumns) and differ in the reason's format and schema."
     },
     {
       "candidate_id": "similar-code:candidate:v1:21c6bfc8ca8570d6124895538a5abdbfececbe6841c3c84ad15837a3cb670ce3",
@@ -2520,6 +2538,15 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "UndoingGroup.AGroupsUndoDoesNotReachPastAConfirm requires a group's decided change to be after the import's confirmedAt; UndoingGroup.AndTheGroupSaysWhen requires an undone group's standing.at to be the import's last change. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:262d55b6ae308c903eec57643039a85d9cd3544700c757a128cd5c080448041f",
+      "review_key": "similar-code:review:v1:5ad3ea74ce2034b32028d6b02969501f1a61c692c6e6e9f27a53e4d8154cad6d",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Two field sets of different finding cases: a silencing comment's place and directive, and a place alone."
     },
     {
       "candidate_id": "similar-code:candidate:v1:2640db3e22ee4177dea5e9f7cc75ca98d994cbbe315a0c16221afa92d78de391",
@@ -3485,6 +3512,15 @@
       "rationale": "Import.OnlyAConfirmWithItemsWrittenIsReopened requires writtenAt === confirmedAt before a ReopenImport of an Imported import; Import.ATakeBackIsOfEverythingInForce requires a take-back to leave nothing standing or replaced and its removed+kept to equal inForce. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:33924999ca9d138ed5adaafa71c3ef5a1a25eea69935dc2665c52f00a1ffd748",
+      "review_key": "similar-code:review:v1:702996bc58b511299446e77996a390c32e16700a187e9698dcdb79dd834c88b8",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Both wrap fields in a GraphQL answer, but answered wraps a repository's fields for the census queries while pullRequestAnswer nests data, repository and one pull request with the merge gate's own descriptions."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:3399e314765328177124e2255fdbc9d4dd8484cde3ee676852bedbbc5b67bcdc",
       "review_key": "similar-code:review:v1:6cb5cc0814fa97d892032e07e1bfd8c50bc73f9eccbed2365e9e3f3286e2405a",
       "candidate_worthy": true,
@@ -4160,6 +4196,15 @@
       "rationale": "selectTableState (vendored use-data-grid.ts) selects the grid's row height, sorting, filters, layout and undo/redo; selectLayoutState (vendored data-table.tsx) selects only column order, pinning, sizing and visibility of a data table."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:3fbdfacd9a1844348ac654d95ee7032e3ee233a8dbdca53ea5044c0f37b28440",
+      "review_key": "similar-code:review:v1:fd94a855a628fd562bab762bd9fd6c208eb4e599fd8a92e052d831fbe9c4943e",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Different fields: an item's creation provenance (member, import, confirm, row, part, record) against a confirm row's place in the file (row, part, SKU)."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:3fc08211068c6e76a0edfeb874533f0e633e8e97ce41e744249d25cefb91df7c",
       "review_key": "similar-code:review:v1:1bd6846e80f4ab2a7886182926b806efc1498ba10a83fda16bd60ada3d38c5bc",
       "candidate_worthy": true,
@@ -4790,6 +4835,15 @@
       "rationale": "MySteps.api.test undo builds the plain UndoInput for a row's undo; Group.story.test undoGroup makes an UndoGroup command for a group. Different commands."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:49c9d61148af50ba54d0f249ca9976f6482479105d4974d2d68716a1dc22ae11",
+      "review_key": "similar-code:review:v1:bd1f3b087756b44dfd58ec83a59655b05b298da1ef9b1bf3ab95496becdf1bdd",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "The columns of two different Better Auth tables, apikey and oauthResource, built from the same column kinds; the names and kinds of their columns differ."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:49cdd69667d04e02b5ce01eaee31446a6a6a559b21dd213f7098bca9b317fc8a",
       "review_key": "similar-code:review:v1:80396cc175eccde21a139f241411d8160213d9baa3d0e2fa3824a8802eb527bb",
       "candidate_worthy": true,
@@ -5049,6 +5103,15 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "cellsOf (unreadable test) renders each cell as kind and value; grid (read test) renders row numbers, columns, quoted text and formulas. Different renderings for different assertions."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:4e81c9c0d3d7066068dbba7bbd8f26975a97dffe31655528de0385860670cc22",
+      "review_key": "similar-code:review:v1:55c1ec97551d37d5c7d44ffdbb3b098543659c5c7dc21fc15472ba0fecd3a59f",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Both encode a value as JSON text, but keyText falls back to \"undefined\" for a SQL key and jsonText to \"null\" for a lake row, so each store keeps its own fallback."
     },
     {
       "candidate_id": "similar-code:candidate:v1:4e85c39c7a6d41e13b9bbc1b9cd1a146a7aea570893b404d415810935844cacf",
@@ -5645,6 +5708,15 @@
       "rationale": "DecisionFlags flagsFromDecision turns a decision into out/kept flags; decisionFromFlags turns flags back into a place. Inverse conversions."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:59277b9d2ab4d978c12b0778a918814aca26a88a65df3a9ad67d7974aa06ba52",
+      "review_key": "similar-code:review:v1:4418a149871e57bddc68b07953ff8c93a074b9797dd096bace20786e258b9e36",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Two form controls: a one-line Input with a type, placeholder and autocomplete, and a multi-line Textarea with rows; they already share the box and its ref (useBox, useBoxRef)."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:592f5529948901f15d51a667a7d23a0dbd729d26fd1f81b758d9f30e46b3da50",
       "review_key": "similar-code:review:v1:15714725ff0e677a48d7b89ea1ca1d4cfba641acbe6f1b534c8cd7d8d93441e5",
       "candidate_worthy": true,
@@ -6014,6 +6086,15 @@
       "rationale": "unionsCode memberOf reads one member's owner node and property name, while identitySyntax chainRoot recurses through calls to the innermost identifier-owned member."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:606f1ba5002e4ad35d436fc63e34999a074a6978e8ec32b6ddacd33f197c3b43",
+      "review_key": "similar-code:review:v1:e233d010c9a5cf412492906488fa60eda7d64929b0f59e89bb1c5260d7583ac2",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Different provenance fields: who took an import back and at which change, against who created an item, from which import, confirm and row."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:6074ecb13a9c0f2f27870e888d13a7798e4b284c8b38cc02129d361fc5054469",
       "review_key": "similar-code:review:v1:228e5baedf6b5eb2ea8ac978087e0aa0b6991a64ea62329832ba67bf3c7a3227",
       "candidate_worthy": false,
@@ -6354,6 +6435,15 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "within in Hook.task builds the layer for one run and releases it at the end (Effect.scoped); given in Groups.command builds it into the scope of the whole CLI run, leaving Scope required."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:6637223b395c3347a2015438c6b0ebbc24a314f91aac1ba3d414549888bf68d8",
+      "review_key": "similar-code:review:v1:413729a1cef0053282a064e151e589e4534ebc7bed2c959a576501cb03033e3f",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "The lake writers of two clouds: S3 Tables takes rows as one JSON payload, BigQuery's insertAll takes rows with insert ids and answers per-row errors."
     },
     {
       "candidate_id": "similar-code:candidate:v1:668b277733e7fdd277f1b651085a4d9048165ed3b47fe902fc5c95d3f7ba878c",
@@ -7047,6 +7137,15 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "Import.TheMatchingMovesOnlyOnAnOpenImport requires matching unchanged on any step from a non-open staged import; Import.EveryChangeHasItsOwnNumber requires changes to rise by one, or by zero for four bookkeeping commands. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:732bc0dc5276a0039dc2b21f3c2be8757941bcc1a6bd8350d093af8c595fe359",
+      "review_key": "similar-code:review:v1:e79a3bdd296d4e74e9b6388ae89647969caa54eb2337919fb06d95be00b781c4",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Two ontology stores over different backends: MemoryStore keeps facts in hash maps, PropertyGraph.Store writes Cypher to a graph database; they already share their reads (readsOver)."
     },
     {
       "candidate_id": "similar-code:candidate:v1:7341886be2d4bbca1a5c6c18779009a4843fff47bd7d58d752f31f4f8ebcd195",
@@ -8048,6 +8147,15 @@
       "rationale": "importTakeBack changedReplaced finds replaced items changed since (or kept) in the importReplaced table by revisionAfter; changedCreated finds created items with revision above 1 in the item table."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:8435ba4e7ad6facc9017ea3d6ad9ebe2da64769b6e4f34b19143e5b882c0d130",
+      "review_key": "similar-code:review:v1:5c097e224a56fc16bed9154be5281c47a6699aa8a9303457020b62fe0713a4bd",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Two property-graph databases over different protocols: Bolt through neo4j-driver over TCP, and Neo4j's Query API over HTTP; they already share the login read (loginOf)."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:843d8b5363b4a099f540ec5c91ee8a360db5e45e26ad520fda2066ad0ec0e5b0",
       "review_key": "similar-code:review:v1:ed7219c6495a51ab4dea88d856d0e2e4a4414acb4372c55e8b0afcf157889343",
       "candidate_worthy": false,
@@ -8399,6 +8507,15 @@
       "rationale": "rootsOf builds Root records from TypeScript statements for the doc model; declaredBy in commentsCode lists the names an oxc statement declares, including default. Different parsers and outputs."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:89a06cfaef1e337cf09f9253a40dccd933d4cb7ab3165b6043ade4ea4d6bfaf0",
+      "review_key": "similar-code:review:v1:d55079a6c9e2e703e70a9a3b251e6607301733f54f29037d815d8956c05b7f6d",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Two different censuses: censusOf tallies first attempts by event with answer and job times, pullsCensusOf costs latest attempts against merged pull requests and gate times by class of change."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:89f111de4bab1db9d1fdc5a705b97ba192fc5990b6ad9686b69fea15022721ed",
       "review_key": "similar-code:review:v1:f7a98e8827bfc077ca1a697215a341542378c8d2efe170944d9470ca468a282e",
       "candidate_worthy": true,
@@ -8649,6 +8766,15 @@
       "refactor_safe": false,
       "outcome": "intentional-duplication",
       "rationale": "apps/inventory/cli test support built and @beep/tool-cli's Hook.task within both build a layer for one run and provide it, but the app's tests may not import tool-cli source (its package exports only ./Root), and Effect.provide with a layer, the library's own form, is refused by the strictEffectProvide diagnostic, so no shared owner both may reach exists."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:8e9dae06cc46c27a442e1326fa27422f097b3fdc230311b26f8fac6c1863a235",
+      "review_key": "similar-code:review:v1:159cac44872cab861d0a9b0bd7a780c57f2c53b9adfb2b3fded60556049cbbf0",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Two process-table test layers: tableInMemory answers one fixed bun process and counts listings, tableOver answers a changing list of fixture processes with hidden and direct views."
     },
     {
       "candidate_id": "similar-code:candidate:v1:8e9f4349b2833cba97e9be3b396524ab327d216fcb1859972c5648a4369e010a",
@@ -9002,6 +9128,15 @@
       "rationale": "Import.OnlyAnImportWithAConfirmStandingIsTakenBack requires standing >= 1 before a TakeBackImport; DecidingGroup.AndKeepsWhichOneWasBeforeIt requires a decided group's under to be the import's topGroup before. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:94ae69d9ec6995a3df23ac6e9a92b9128c4652d92bbcebd02ae3be9be15c8626",
+      "review_key": "similar-code:review:v1:83066354d2a83ec596f6a24369e2a3a3ec39733e66d2b4d6ee12549bc793dd74",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "The two census commands, each already a call of the shared censusRun with its own take, JSON encoder and lines; what is left is each command's own wiring."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:94b5955620cc272dcb5f9b422472e8e2ed70f8af051f12ae7cbcb0c79e4fc3eb",
       "review_key": "similar-code:review:v1:473c6d7dab1d0d6a27c831351e5c61a80b7c323bde2daa861b6b8698b760d928",
       "candidate_worthy": true,
@@ -9351,6 +9486,15 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "EmptyHeader (empty.tsx) renders `empty-header` as <div> with \"flex max-w-sm flex-col items-center\"; EmptyContent (empty.tsx) renders `empty-content` as <div> with \"flex w-full max-w-sm min-w-0\". Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:9c031e1276c30eab34f5436e463e7cf9061b1f3eefa38947f5dfdde51d717331",
+      "review_key": "similar-code:review:v1:2325af363d4db0e2458603979800280c344208f0e77fc286c7c6f447d4009345",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Two field sets of different finding cases: a place with the reason a law stopped reading, and a place alone; their only shared key is the place."
     },
     {
       "candidate_id": "similar-code:candidate:v1:9c13da8eb8e18952db8ea8ae48c2b551f3244170aaf87a71f2da0c519409940e",
@@ -9828,6 +9972,15 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "DraftRows.projection knownOf decodes matched columns, own decisions and groups from facts; foldAt builds the projection's row from knownOf plus names, last group and opening. One calls the other."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:a2b83d146cee4ca02a07c24c8d5632a6bd0e12f92d4fe323de6ae9087c96afd0",
+      "review_key": "similar-code:review:v1:6568746cfbb9ac243274b6754dfd61c6509b36f2c0be64714eb9b37fecbbfac3",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Two process-table test layers: heldTable wraps the reads a test hands it, tableInMemory builds a fixed bun process and counts listings."
     },
     {
       "candidate_id": "similar-code:candidate:v1:a2dbc4ecc616e15264ef697889f4a92c6168f767dd27521197a5e2a01281fc8e",
@@ -11034,6 +11187,15 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "description (cli-help) is an optional String with a --help annotation; optionalDefectMessage (vendored schema) is an optional NonEmptyString. Different schemas in different packages."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:b610245c966291c40ce3a33793978724b8e8259f57b02d039f5f45522fb6e8f5",
+      "review_key": "similar-code:review:v1:6c4280f63ab9d26ce394d1d07d8a8a1ecb23c35eba1be27d4cfac0333f0c3c2c",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Two field sets of different finding cases: a place with the reason a law stopped reading, and a silencing comment's place and directive."
     },
     {
       "candidate_id": "similar-code:candidate:v1:b623abeafc5962946bf789495d669315a2fae35e01bb46cac0e8b12ba82d2adf",
@@ -13214,6 +13376,15 @@
       "rationale": "DecidingGroup.AGroupIsOneChange implies changes rise by one only when the import is open before and after (vacuously true when closed); UndoingGroup.AGroupsUndoDoesNotReachPastAConfirm requires a group's decided change to be after the import's confirmedAt. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:da6e0f3e9239a900fbc299b53c3892748586b2cc97717e9196d68eb252d41f67",
+      "review_key": "similar-code:review:v1:797fc3a667d95ce6a27310dbe042a614afabc16d3b227baa6350d5b51a47126f",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Two field sets of different finding cases: a place alone, and a listed file with how its number stands against the ledger and its words."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:da7f82d30fd9efddf7287310aa2aeabfe4b927172fc4b320061c52d46a73e571",
       "review_key": "similar-code:review:v1:0aa496bb1e1f92886c26a7da953d129ebda171d7c455909a8bae72ddaaa8582c",
       "candidate_worthy": true,
@@ -13934,6 +14105,15 @@
       "rationale": "shapesCode plainHelpersNotDual reads top-level declared helpers; staticsNotDual reads static methods of top-level classes. Two declaration forms of the same dual law."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:e5093a993a413ec271b4d1c1c40642bf05272e0a6b6ee8713a6540b4ba3c0c06",
+      "review_key": "similar-code:review:v1:5cfe5d31770dd1d64ff8154500610373cf32852508809179569aa941ef06146a",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Two reports over different censuses: one prints runs, billed minutes and gate times by class of change, the other runs, answer times and job waits by event; they share only the span line, which is already one helper (secondText)."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:e526b7573e4189da331ade7e2a2330dbb919f76869f7e90b9b198c9c1202fed9",
       "review_key": "similar-code:review:v1:00e86ef0eaac427eec8fbf190ab03a05e2da174f3bb5fedb47999fdaad4cd51b",
       "candidate_worthy": true,
@@ -14222,6 +14402,15 @@
       "rationale": "ItemRows.test handed runs batches through the ItemRows projection; DraftRows.test handedOverOn runs batches through the DraftRows projection with a member lookup and a seeded state."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:e8d52e7472714c18b9b96cec91396a3c63789ddd8310c402fe1d3083cfbb96fd",
+      "review_key": "similar-code:review:v1:8f18f84dae4fdc9200c5f9411c5b5bb9532ff68f659365b99696200d64ad6bf3",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Different measures of a job: measured gives its wait and work as durations and leaves out cancelled and skipped jobs, billedMinutes rounds its run up to whole minutes and counts a cancelled job that started."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:e8f9f1ed2db231f8ab51471bfb89993201edb4a85f392c54521ca8472c754cb3",
       "review_key": "similar-code:review:v1:1cdad972578740d81f50bdc595e636882e4ba7f0d7bad94a693b2bbad6be49d3",
       "candidate_worthy": true,
@@ -14373,6 +14562,15 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "Import.AWalkSaysWhatItDid requires the ItemsTakenBack event's four counts to equal MarkItemsTakenBack's; Import.AndOfEverythingReplaced requires each ImportTakenBack event's restored+keptReplaced to equal replaced. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:ec531dfd514e354822d92e0a038187548f38a289bc192181ba17e7905860eb64",
+      "review_key": "similar-code:review:v1:9c3aee4ceabe0e399e3c9a1d4c04042ed7c8ed1ea28a0d85ad708732c9d1b621",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "The columns of two different Better Auth tables, apikey and account, built from the same column kinds; the names and kinds of their columns differ."
     },
     {
       "candidate_id": "similar-code:candidate:v1:ec83739e8097c9e26039863a4169133da2c5999b91e48eaeecbccc6e75328f5b",
