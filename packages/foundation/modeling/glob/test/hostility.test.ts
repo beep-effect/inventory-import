@@ -6,8 +6,11 @@ import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as Path from "effect/Path"
+import type * as PlatformError from "effect/PlatformError"
+import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as ChildProcess from "effect/process/ChildProcess"
+import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { expand } from "../src/internal/braceExpansion.ts"
 import { GuardExceeded, InvalidCap } from "../src/internal/limits.ts"
@@ -208,7 +211,9 @@ describe("hostility: internal cap wiring", () => {
 })
 
 const underWatchdog = Effect.fnUntraced(
-  function* (script: string) {
+  function* (
+    script: string
+  ): Effect.fn.Return<void, PlatformError.PlatformError, ChildProcessSpawner.ChildProcessSpawner | Scope.Scope> {
     const process = yield* ChildProcess.make("bun", ["--eval", script], {
       stdin: "ignore",
       stdout: "ignore",

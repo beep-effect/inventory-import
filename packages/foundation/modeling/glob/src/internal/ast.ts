@@ -77,6 +77,18 @@ export class ASTError extends S.TaggedError<ASTError, { readonly brand: unique s
   static readonly equivalence = S.toEquivalence(this)
 }
 
+export declare namespace ASTError {
+  /**
+   * `ASTError` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly _tag: "ASTError"
+    readonly message: string
+  }
+}
+
 /**
  * The five operators that introduce an extended glob expression.
  *
@@ -109,6 +121,15 @@ export const ExtglobType = LiteralKit(["!", "?", "+", "*", "@"]).pipe(
  * @category type-level
  */
 export type ExtglobType = typeof ExtglobType.Type
+
+export declare namespace ExtglobType {
+  /**
+   * `ExtglobType` as it is encoded.
+   *
+   * @category models
+   */
+  export type Encoded = "@" | "!" | "?" | "+" | "*"
+}
 const isExtglobType = S.is(ExtglobType)
 const isExtglobAST = (c: AST): c is AST & { type: ExtglobType } => isExtglobType(c.type)
 

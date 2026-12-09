@@ -137,6 +137,17 @@ export class BraceExpansionOptions extends S.Opaque<BraceExpansionOptions, { rea
   )
 ) {}
 
+export declare namespace BraceExpansionOptions {
+  /**
+   * `BraceExpansionOptions` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly max?: number
+  }
+}
+
 /**
  * Expand a brace pattern into its alternatives, Bash 4.3 style.
  *
@@ -158,11 +169,11 @@ export class BraceExpansionOptions extends S.Opaque<BraceExpansionOptions, { rea
  * @category parsing
  */
 export const expand: {
-  (options?: typeof BraceExpansionOptions.Encoded): (str: string) => Array<string>
-  (str: string, options?: typeof BraceExpansionOptions.Encoded): Array<string>
+  (options?: BraceExpansionOptions.Encoded): (str: string) => Array<string>
+  (str: string, options?: BraceExpansionOptions.Encoded): Array<string>
 } = dual(
   (args) => P.isString(args[0]),
-  (str: string, options: typeof BraceExpansionOptions.Encoded = {}): Array<string> => {
+  (str: string, options: BraceExpansionOptions.Encoded = {}): Array<string> => {
     if (str === "") {
       return []
     }

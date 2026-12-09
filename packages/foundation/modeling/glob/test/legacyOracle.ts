@@ -1,17 +1,16 @@
-import * as NodeURL from "node:url"
-
-import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem"
 import { assert } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Bool from "effect/Boolean"
 import * as Effect from "effect/Effect"
-import * as FileSystem from "effect/FileSystem"
 import { dual } from "effect/Function"
-import * as ManagedRuntime from "effect/ManagedRuntime"
 import * as O from "effect/Option"
+import type * as PlatformError from "effect/PlatformError"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
+
+import * as BeepFileSystem from "@beep/utils/FileSystem"
+import { fileURLToPath } from "@beep/utils/NodeUrl"
 
 import { $I } from "../src/internal/identity.ts"
 import type { EngineOptionsInput } from "../src/internal/types.ts"
@@ -80,13 +79,14 @@ const ReferenceJson = S.Unknown.pipe(
   $I.annotate("ReferenceJson", { description: "A fixture reference array encoded as JSON text." })
 )
 
-const readReference = Effect.fn("LegacyOracle.readReference")(function* (name: string) {
-  const fs = yield* FileSystem.FileSystem
-  const content = yield* fs.readFileString(NodeURL.fileURLToPath(new URL(`./fixtures/${name}`, import.meta.url)))
-  return yield* S.decodeEffect(ReferenceJson)(content)
-})
+const decoder = new TextDecoder()
 
-const fixtureRuntime = ManagedRuntime.make(NodeFileSystem.layer)
+const readReference = Effect.fn("LegacyOracle.readReference")(function* (
+  name: string
+): Effect.fn.Return<ReadonlyArray<unknown>, PlatformError.PlatformError | S.SchemaError> {
+  const bytes = yield* BeepFileSystem.readFileSync(fileURLToPath(new URL(`./fixtures/${name}`, import.meta.url)))
+  return yield* S.decodeEffect(ReferenceJson)(decoder.decode(bytes))
+})
 
 /**
  * Preserves the package's minimatch 10 dialect without installing the vulnerable old oracle.
@@ -107,7 +107,7 @@ const fixtureRuntime = ManagedRuntime.make(NodeFileSystem.layer)
  *
  * @category testing
  */
-export const legacyOracle = await fixtureRuntime.runPromise(
+export const legacyOracle = Effect.runSync(
   Effect.gen(function* () {
     const recorded = yield* Effect.all(
       {
@@ -134,7 +134,7 @@ export const legacyOracle = await fixtureRuntime.runPromise(
       { concurrency: 1 }
     )
     return yield* S.decodeUnknownEffect(LegacyOracle)(recorded)
-  }).pipe(Effect.ensuring(fixtureRuntime.disposeEffect))
+  })
 )
 
 const sameOptions = S.toEquivalence(EngineOptions)

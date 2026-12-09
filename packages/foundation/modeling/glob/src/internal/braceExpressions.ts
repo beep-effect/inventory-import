@@ -60,6 +60,18 @@ export class BraceExpressionError extends S.TaggedError<BraceExpressionError, { 
   }
 ) {}
 
+export declare namespace BraceExpressionError {
+  /**
+   * `BraceExpressionError` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly _tag: "BraceExpressionError"
+    readonly message: string
+  }
+}
+
 const posixClassesAsLocaleIndependentUnicodeProperties: {
   [posixClass: string]: [translation: string, uFlagRequired: boolean, negated?: boolean]
 } = {

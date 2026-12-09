@@ -362,11 +362,13 @@ describe("GlobPattern oracle (public seam)", () => {
   it.effect.prop(
     "agrees with independently recorded upstream cases through compile and matches",
     [legacySamples("public-facade")],
-    ([[, pattern, candidate, options, expected]]) =>
-      Effect.gen(function* () {
-        const compiled = yield* GlobPattern.compile(pattern, GlobPatternOptions.make(options))
-        assert.strictEqual(compiled.matches(candidate), expected, `${pattern} vs ${candidate}`)
-      }),
+    Effect.fnUntraced(function* ([[, pattern, candidate, options, expected]]): Effect.fn.Return<
+      void,
+      GlobPatternError
+    > {
+      const compiled = yield* GlobPattern.compile(pattern, GlobPatternOptions.make(options))
+      assert.strictEqual(compiled.matches(candidate), expected, `${pattern} vs ${candidate}`)
+    }),
     { arbitrary: { runs: 200 } }
   )
 })

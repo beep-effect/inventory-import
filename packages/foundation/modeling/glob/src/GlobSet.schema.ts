@@ -302,7 +302,9 @@ export class GlobSet extends S.Class<GlobSet, { readonly brand: unique symbol }>
    *
    * @category constructors
    */
-  static readonly compile = Effect.fn("GlobSet.compile")(function* (patterns: ReadonlyArray<string>) {
+  static readonly compile = Effect.fn("GlobSet.compile")(function* (
+    patterns: ReadonlyArray<string>
+  ): Effect.fn.Return<GlobSet, GlobPatternError> {
     return yield* Effect.fromResult(GlobSet.compileResult(patterns))
   })
 
@@ -404,5 +406,16 @@ export class GlobSet extends S.Class<GlobSet, { readonly brand: unique symbol }>
    */
   get excludes(): ReadonlyArray<GlobPattern> {
     return this.#classify().excludes
+  }
+}
+
+export declare namespace GlobSet {
+  /**
+   * `GlobSet` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly patterns: readonly string[]
   }
 }

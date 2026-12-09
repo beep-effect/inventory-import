@@ -22,7 +22,7 @@ class GlobStringPayload extends S.Opaque<GlobStringPayload, { readonly brand: un
 const decodeGlobStringPayload = GlobStringPayload.decodeUnknownEffect
 const decodeGlobStringArray = S.decodeUnknownEffect(S.Array(GlobString))
 
-const failureMessage = Effect.fnUntraced(function* (input: unknown) {
+const failureMessage = Effect.fnUntraced(function* (input: unknown): Effect.fn.Return<string> {
   const exit = yield* Effect.exit(decodeGlobString(input))
   assert.isTrue(Exit.isFailure(exit))
   return Exit.isFailure(exit) ? String(exit.cause) : ""

@@ -116,6 +116,21 @@ export class GlobPatternError extends S.TaggedError<GlobPatternError, { readonly
   }
 }
 
+export declare namespace GlobPatternError {
+  /**
+   * `GlobPatternError` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly _tag: "GlobPatternError"
+    readonly pattern: string
+    readonly reason: GuardReason.Encoded
+    readonly limit: number
+    readonly actual: number
+  }
+}
+
 /**
  * **Details**
  *
@@ -294,6 +309,36 @@ export class GlobPatternOptions extends S.Opaque<GlobPatternOptions, { readonly 
     })
   )
 ) {}
+
+export declare namespace GlobPatternOptions {
+  /**
+   * `GlobPatternOptions` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly nobrace?: boolean
+    readonly nocomment?: boolean
+    readonly nonegate?: boolean
+    readonly noglobstar?: boolean
+    readonly noext?: boolean
+    readonly dot?: boolean
+    readonly nocase?: boolean
+    readonly nocaseMagicOnly?: boolean
+    readonly magicalBraces?: boolean
+    readonly matchBase?: boolean
+    readonly flipNegate?: boolean
+    readonly partial?: boolean
+    readonly preserveMultipleSlashes?: boolean
+    readonly windowsPathsNoEscape?: boolean
+    readonly windowsNoMagicRoot?: boolean
+    readonly optimizationLevel?: number
+    readonly platform?: Platform.Encoded
+    readonly braceExpandMax?: number
+    readonly maxGlobstarRecursion?: number
+    readonly maxExtglobRecursion?: number
+  }
+}
 
 type EngineOptionKey = keyof GlobPatternOptions & keyof EngineOptionsInput
 
@@ -570,7 +615,10 @@ export class GlobPattern extends S.Class<GlobPattern, { readonly brand: unique s
     (options?: GlobPatternOptions): (source: string) => Effect.Effect<GlobPattern, GlobPatternError>
   } = dual(
     (args) => P.isString(args[0]),
-    Effect.fn("GlobPattern.compile")(function* (source: string, options?: GlobPatternOptions) {
+    Effect.fn("GlobPattern.compile")(function* (
+      source: string,
+      options?: GlobPatternOptions
+    ): Effect.fn.Return<GlobPattern, GlobPatternError> {
       return yield* Effect.fromResult(GlobPattern.compileResult(source, options))
     })
   )
@@ -852,4 +900,15 @@ export class GlobPattern extends S.Class<GlobPattern, { readonly brand: unique s
       encodeEffect: S.encodeEffect(schema)
     }))
   )
+}
+
+export declare namespace GlobPattern {
+  /**
+   * `GlobPattern` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly source: string
+  }
 }

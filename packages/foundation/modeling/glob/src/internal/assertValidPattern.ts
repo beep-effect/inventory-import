@@ -51,6 +51,18 @@ export class InvalidPattern extends S.TaggedError<InvalidPattern, { readonly bra
   static readonly encodeEffect = S.encodeEffect(this)
 }
 
+export declare namespace InvalidPattern {
+  /**
+   * `InvalidPattern` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly _tag: "InvalidPattern"
+    readonly message: string
+  }
+}
+
 /**
  * Rejects non-string patterns and strings that exceed the glob engine's length cap.
  *

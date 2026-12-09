@@ -91,6 +91,18 @@ export class MinimatchError extends S.TaggedError<MinimatchError, { readonly bra
   static readonly equivalence = S.toEquivalence(this)
 }
 
+export declare namespace MinimatchError {
+  /**
+   * `MinimatchError` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly _tag: "MinimatchError"
+    readonly message: string
+  }
+}
+
 const starDotExtRE = /^\*+([^+@!?*[(]*)$/
 const starDotExtTest = (ext: string) => (f: string) => !Str.startsWith(".")(f) && Str.endsWith(ext)(f)
 const starDotExtTestDot = (ext: string) => (f: string) => Str.endsWith(ext)(f)

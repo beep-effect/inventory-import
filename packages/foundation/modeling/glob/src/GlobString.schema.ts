@@ -109,3 +109,12 @@ export const GlobString = S.String.check(GlobStringChecks).pipe(
  * @category models
  */
 export type GlobString = typeof GlobString.Type
+
+export declare namespace GlobString {
+  /**
+   * `GlobString` as it is encoded.
+   *
+   * @category models
+   */
+  export type Encoded = string
+}

@@ -51,6 +51,21 @@ export class BalancedResult extends S.Opaque<BalancedResult, { readonly brand: u
   )
 ) {}
 
+export declare namespace BalancedResult {
+  /**
+   * `BalancedResult` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly body: string
+    readonly end: number
+    readonly post: string
+    readonly pre: string
+    readonly start: number
+  }
+}
+
 const maybeMatch: {
   (reg: RegExp, str: string): string | null
   (str: string): (reg: RegExp) => string | null

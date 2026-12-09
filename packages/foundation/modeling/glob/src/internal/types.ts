@@ -62,6 +62,27 @@ export const Platform = LiteralKit([
  */
 export type Platform = typeof Platform.Type
 
+export declare namespace Platform {
+  /**
+   * `Platform` as it is encoded.
+   *
+   * @category models
+   */
+  export type Encoded =
+    | "posix"
+    | "aix"
+    | "android"
+    | "darwin"
+    | "freebsd"
+    | "haiku"
+    | "linux"
+    | "openbsd"
+    | "sunos"
+    | "win32"
+    | "cygwin"
+    | "netbsd"
+}
+
 const optionalFlag = (description: string) => S.optionalKey(S.Boolean).pipe(S.annotateKey({ description }))
 
 const optionalPositiveIntCapLikeAssertCap = (description: string) =>
@@ -135,6 +156,36 @@ export class EngineOptions extends S.Opaque<EngineOptions, { readonly brand: uni
   )
 ) {}
 
+export declare namespace EngineOptions {
+  /**
+   * `EngineOptions` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly nobrace?: boolean
+    readonly nocomment?: boolean
+    readonly nonegate?: boolean
+    readonly noglobstar?: boolean
+    readonly noext?: boolean
+    readonly dot?: boolean
+    readonly nocase?: boolean
+    readonly nocaseMagicOnly?: boolean
+    readonly magicalBraces?: boolean
+    readonly matchBase?: boolean
+    readonly flipNegate?: boolean
+    readonly partial?: boolean
+    readonly preserveMultipleSlashes?: boolean
+    readonly windowsPathsNoEscape?: boolean
+    readonly windowsNoMagicRoot?: boolean
+    readonly optimizationLevel?: number
+    readonly platform?: Platform.Encoded
+    readonly braceExpandMax?: number
+    readonly maxGlobstarRecursion?: number
+    readonly maxExtglobRecursion?: number
+  }
+}
+
 /**
  * The plain option bag accepted by the engine entry points before
  * {@link EngineOptions.make} canonicalizes it.
@@ -151,7 +202,7 @@ export class EngineOptions extends S.Opaque<EngineOptions, { readonly brand: uni
  * @see {@link EngineOptions} for the schema that owns these fields.
  * @category type-level
  */
-export type EngineOptionsInput = typeof EngineOptions.Encoded
+export type EngineOptionsInput = EngineOptions.Encoded
 
 /**
  * A compiled part regexp carrying its source and original glob text.

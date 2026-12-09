@@ -40,6 +40,18 @@ export class InvalidCap extends S.TaggedError<InvalidCap, { readonly brand: uniq
   }
 ) {}
 
+export declare namespace InvalidCap {
+  /**
+   * `InvalidCap` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly _tag: "InvalidCap"
+    readonly message: string
+  }
+}
+
 /**
  * Hard cap on pattern length.
  *
@@ -175,6 +187,15 @@ export const GuardReason = LiteralKit(["PatternTooLong", "ExpansionBudgetExceede
  */
 export type GuardReason = typeof GuardReason.Type
 
+export declare namespace GuardReason {
+  /**
+   * `GuardReason` as it is encoded.
+   *
+   * @category models
+   */
+  export type Encoded = "PatternTooLong" | "ExpansionBudgetExceeded" | "NestingDepthExceeded"
+}
+
 /**
  * **Example** (Recognizing an overflow measurement)
  *
@@ -207,6 +228,15 @@ export const GuardMeasurement = S.Union([
  * @category type-level
  */
 export type GuardMeasurement = typeof GuardMeasurement.Type
+
+export declare namespace GuardMeasurement {
+  /**
+   * `GuardMeasurement` as it is encoded.
+   *
+   * @category models
+   */
+  export type Encoded = number
+}
 
 /**
  * Raw compile-time guard-trip signal.
@@ -313,6 +343,21 @@ export class GuardExceeded extends S.TaggedError<GuardExceeded, { readonly brand
   } = dual(3, (reason: GuardReason, limit: number, actual: number): GuardExceeded =>
     GuardExceeded.make({ reason, limit, actual, message: `${reason}: limit ${limit}, actual ${actual}` })
   )
+}
+
+export declare namespace GuardExceeded {
+  /**
+   * `GuardExceeded` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly _tag: "GuardExceeded"
+    readonly reason: GuardReason.Encoded
+    readonly limit: number
+    readonly actual: number
+    readonly message: string
+  }
 }
 
 /**
