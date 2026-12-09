@@ -20,7 +20,7 @@ import { SearchIcon } from "lucide-react"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@inventory/ui/components/dialog"
 
 // ui-sdk's Command: a search field over an always-open list. Focus stays in the field while the arrow keys move the
-// highlight (`data-highlighted`). The root's `query`/`onQueryChange` hold the search text (cmdk's input `value`), its
+// highlight (`data-highlighted`). The root's `query`/`onQueryChange` hold the search text (the input's old `value`), its
 // `value` is the highlighted command, and `onAction(value, details)` runs the chosen one; an item's own
 // `onSelect(event)` runs first, and `event.preventDefault()` skips `onAction`. `filter` is `"fuzzy"` by default, or
 // `"contains"`, `"startsWith"`, a function, or `false` for results already filtered. Each part writes its own
@@ -129,7 +129,7 @@ function CommandGroupLabel({
   )
 }
 
-// cmdk's `heading` is kept as a convenience: it renders a `CommandGroupLabel` first, which names the group.
+// The old `heading` prop is kept as a convenience: it renders a `CommandGroupLabel` first, which names the group.
 function CommandGroup({
   className,
   heading,
