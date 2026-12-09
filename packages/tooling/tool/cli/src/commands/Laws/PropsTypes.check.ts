@@ -31,7 +31,6 @@ import { $I } from "../../internal/identity.ts"
 import type { RewriteDraft } from "../Fix/Fix.schema.ts"
 import { LawRead, Unread } from "./internal/budget.ts"
 import { isTest } from "./internal/idiomsCode.ts"
-import type { Standing } from "./internal/ledger.ts"
 import { ledgerAgainst, ledgerFiles, ledgerShard, readLedger } from "./internal/ledger.ts"
 import type { LedgerLawEncoded, ListedSource, ListedSpec } from "./internal/listed.ts"
 import {
