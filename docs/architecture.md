@@ -456,7 +456,10 @@ packages/foundation/     Product-neutral packages: this repository's own @beep/c
                         @beep/identity (modeling/identity) supplies each package’s composer (docs/standards/identity.md). And
                         `@beep/browser` (browser/browser): the browser's APIs as calls that answer an Option or an
                         Effect, the page's one runtime and `perKey` (goals/ui-grammar, step 7); every family may
-                        import it, and it imports only `@beep/identity` and `effect`. Each vendored package's vendor.json
+                        import it, and it imports only `@beep/identity` and `effect`. capability/ holds technical
+                        capabilities with behaviour at run time, made with `create-package --kind capability`; none
+                        is made yet. One may run in any runtime, and one whose code uses Node is never imported by
+                        Worker or browser code. Each vendored package's vendor.json
                         records its beep-effect commit, file hashes and local patches. Apply those patches through
                         `bun run beep vendor sync` and check them with `bun run beep vendor check`.
 docs/                   Standards, the kit, patterns, the glossary and sign-in (`docs/index.md` lists them); qa/ is evidence.
@@ -530,7 +533,7 @@ A technique that reads the same in another product fails the test. It goes to a 
 | `packages/kernel/` | Language that the contexts share. | `MemberId`, `Role`, `CurrentActor`, the ERP terms |
 | `packages/foundation/modeling/` | Schemas and helpers that have no behavior at run time. | `@beep/schema`, `@beep/csv`, `@beep/identity` |
 | `packages/foundation/browser/` | The browser's APIs, read once and answered as an Option or an Effect, and what every package that runs in the browser shares. | `@beep/browser` |
-| `packages/foundation/capability/` | A technical capability that has behavior at run time. It has no product semantics, it wraps no external engine, and two or more named packages import it. | `@beep/same-origin` |
+| `packages/foundation/capability/` | A technical capability that has behavior at run time. It has no product semantics, it wraps no external engine, and two or more named packages import it. It may run in any runtime; one that uses Node is never imported by Worker or browser code ([decision](../explorations/ideal-architecture/decisions/2026-12-09-a-capability-package-may-run-anywhere-node-ones-stay-out-of-the-worker.md)). | `@beep/same-origin` |
 | `packages/tooling/tool/doc-model/` | Documentation records consumed by the extractor and the reference site. | `DocModel.schema.ts` |
 | `packages/agent-briefings/host/` | A local MCP host process launched by the agent-record CLI. | `Witness.mcp.ts` |
 | `packages/drivers/` | An external engine, SDK or service. | `@beep/d1`, `@beep/duckdb` (the Witness tables), `@beep/agent-record-ingest` (the R2 ingest Worker) |

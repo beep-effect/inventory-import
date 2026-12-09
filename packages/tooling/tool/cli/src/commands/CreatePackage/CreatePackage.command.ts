@@ -30,7 +30,7 @@ const layer = Flag.Literals("layer", LayerName.literals).pipe(
   Flag.optional
 )
 const kind = Flag.Literals("kind", FoundationKind.literals).pipe(
-  Flag.withDescription("The kind of a foundation package: browser, modeling, primitive, testing or typing"),
+  Flag.withDescription("The kind of a foundation package: browser, capability, modeling, primitive, testing or typing"),
   Flag.optional
 )
 const firstModule = Flag.String("module").pipe(
@@ -66,7 +66,7 @@ export const createPackageCommand = Command.make(
     "Make an empty package of a family, with the files its siblings have, registered in the root's workspaces, fallow's projects and, with screens, the app's two lists; then config-sync and the install"
   ),
   Command.withDescription(
-    "Make an empty package of an offered family (context with `--layer contract|domain|host|web`, drivers, foundation with `--kind browser|modeling|primitive|testing|typing`, tooling, ui-system with `--layer review|library`; a context's web layer and a review package also take `--module <Module>`, their first module, listed in `beep.modules` with its data file `src/<Module>/<Module>.data.ts` and the first test in `test/<Module>/`, and no other package takes it): the files its siblings have, its place in the root's workspaces, fallow's projects (`.fallowrc.jsonc`) and, with screens, the app's two lists, then the formatter, `config-sync` and the install, and the steps left to a person. `--dry-run` says it all and writes nothing; a refused run writes nothing. `docs/standards/new-packages.md`"
+    "Make an empty package of an offered family (context with `--layer contract|domain|host|web`, drivers, foundation with `--kind browser|capability|modeling|primitive|testing|typing`, tooling, ui-system with `--layer review|library`; a context's web layer and a review package also take `--module <Module>`, their first module, listed in `beep.modules` with its data file `src/<Module>/<Module>.data.ts` and the first test in `test/<Module>/`, and no other package takes it): the files its siblings have, its place in the root's workspaces, fallow's projects (`.fallowrc.jsonc`) and, with screens, the app's two lists, then the formatter, `config-sync` and the install, and the steps left to a person. `--dry-run` says it all and writes nothing; a refused run writes nothing. `docs/standards/new-packages.md`"
   ),
   examples([
     {

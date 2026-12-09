@@ -84,6 +84,12 @@ describe("create-package derives", () => {
         folder: "packages/foundation/browser/clipboard"
       })
     )
+    expect(derived({ name: "walker", family: "foundation", kind: "capability" })).toStrictEqual(
+      Result.succeed({
+        name: "@beep/walker",
+        folder: "packages/foundation/capability/walker"
+      })
+    )
     expect(derived({ name: "release-notes", family: "tooling" })).toStrictEqual(
       Result.succeed({
         name: "@beep/release-notes",
@@ -128,6 +134,7 @@ describe("create-package's first module", () => {
     { name: "stripe", family: "drivers" },
     { name: "money", family: "foundation", kind: "primitive" },
     { name: "clipboard", family: "foundation", kind: "browser" },
+    { name: "walker", family: "foundation", kind: "capability" },
     { name: "release-notes", family: "tooling" },
     { name: "charts", family: "ui-system", layer: "review", module: "Charts" },
     { name: "gauges", family: "ui-system", layer: "library" }
@@ -141,6 +148,7 @@ describe("create-package's first module", () => {
       ["context", "host", false],
       ["context", "web", true],
       ["drivers", undefined, false],
+      ["foundation", undefined, false],
       ["foundation", undefined, false],
       ["foundation", undefined, false],
       ["tooling", undefined, false],
@@ -472,7 +480,7 @@ describe("create-package refuses", () => {
       "--family ui-system needs --layer: one of review or library"
     )
     expect(refusal({ name: "money", family: "foundation" })).toBe(
-      "--family foundation needs --kind: one of browser, modeling, primitive, testing or typing"
+      "--family foundation needs --kind: one of browser, capability, modeling, primitive, testing or typing"
     )
   })
 
