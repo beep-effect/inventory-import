@@ -86,7 +86,7 @@ export const DataTableSortMenu = ({
   columns: sortable,
   keys: sorting,
   disabled,
-  align,
+  align = "center",
   onChange: onSortingChange,
   onReset: onSortingReset
 }: DataTableSortMenuProps) => {

@@ -302,7 +302,13 @@ function grantChoice(value: string): O.Option<{ readonly member: MemberId; reado
   })
 }
 
-const grantOption = (person: Person, role: DefinedRole): { readonly value: string; readonly label: string } => ({
+const grantOption = ({
+  person,
+  role
+}: {
+  readonly person: Person
+  readonly role: DefinedRole
+}): { readonly value: string; readonly label: string } => ({
   value: `${person.memberId}:${role.name}`,
   label: `${person.name}: ${role.name}`
 })
@@ -317,7 +323,7 @@ function GrantControl() {
     if (O.isNone(choice)) return
     grant(choice.value)
   }
-  const choices = A.flatMap(roles, (role) => A.map(members, (person) => grantOption(person, role)))
+  const choices = A.flatMap(roles, (role) => A.map(members, (person) => grantOption({ person, role })))
   // Nothing stays chosen: picking a person and role grants it, and the select says "Grant a role" again.
   return (
     <Select

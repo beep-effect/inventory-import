@@ -147,7 +147,7 @@ export const DataTableGroupMenu = (props: DataTableGroupMenuProps) => {
           aria-labelledby={labelId}
           aria-describedby={descriptionId}
           className="flex w-full max-w-(--available-width) flex-col gap-3.5 p-4 sm:min-w-80"
-          align={props.align}
+          align={props.align ?? "center"}
           collisionPadding={16}
           id={contentId}
         >

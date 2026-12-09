@@ -128,7 +128,7 @@ export const DataTableFilterMenu = ({
   rows: filters,
   join: joinOperator,
   disabled,
-  align,
+  align = "center",
   onAdd,
   onChange,
   onRemove,

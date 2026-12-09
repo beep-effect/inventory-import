@@ -20,12 +20,15 @@ import {
 /** A field as the list shows it: its column's id and its label. */
 type Field = { readonly id: string; readonly label: string }
 
+/** What the field group is given: the fields it shows. */
+type FieldListItemsProps = { readonly columns: ReadonlyArray<Field> }
+
 /**
  * Each field by its label, the chosen one marked: the group a field list and a view's column list both show.
  *
  * @category components
  */
-export const FieldItems = (props: { readonly columns: ReadonlyArray<Field> }) => (
+export const FieldListItems = (props: FieldListItemsProps) => (
   <FacetedGroup>
     {A.map(props.columns, (column) => (
       <FacetedItem key={column.id} value={column.id} label={column.label}>
@@ -54,7 +57,7 @@ export const FieldList = (props: FieldListProps) => (
     <FacetedInput placeholder={props.searchWords} />
     <FacetedList>
       <FacetedEmpty>{props.noneWords}</FacetedEmpty>
-      <FieldItems columns={props.columns} />
+      <FieldListItems columns={props.columns} />
     </FacetedList>
   </FacetedContent>
 )

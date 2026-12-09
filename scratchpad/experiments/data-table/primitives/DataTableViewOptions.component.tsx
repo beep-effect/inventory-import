@@ -45,7 +45,7 @@ import { stepInList } from "../table/TableView.rules.ts"
 import type { ColumnRun } from "../table/TableView.ts"
 import { columnWords } from "./ColumnWords.data.ts"
 import { movingSentence, reorderSentence } from "./ColumnWords.rules.ts"
-import { FieldItems } from "./FieldList.component.tsx"
+import { FieldListItems } from "./FieldList.component.tsx"
 import { viewListSaid, viewListSearch } from "./ViewList.atoms.ts"
 import { rankedBySearch } from "./ViewList.rules.ts"
 
@@ -152,16 +152,20 @@ const placeOf: {
 
 // The whole list's order once one run is drawn in its new order: the run's columns sit together in the list, so its
 // places are refilled with the run as it now reads and every other column keeps its place.
-const reorderedBy = (
-  columns: ReadonlyArray<ViewColumn>,
-  run: ReadonlyArray<ViewColumn>,
-  next: ReadonlyArray<ViewColumn>
-): ReadonlyArray<string> => {
+const reorderedBy = ({
+  columns,
+  run,
+  next
+}: {
+  readonly columns: ReadonlyArray<ViewColumn>
+  readonly run: ReadonlyArray<ViewColumn>
+  readonly next: ReadonlyArray<ViewColumn>
+}): ReadonlyArray<string> => {
   const start = O.flatMap(A.head(run), (first) => A.findFirstIndex(columns, (column) => column.id === first.id))
   return A.map(columns, (column, index) =>
-    O.match(
-      O.flatMap(start, (first) => A.get(next, index - first)),
-      { onNone: () => column.id, onSome: (moved) => moved.id }
+    start.pipe(
+      O.flatMap((first) => A.get(next, index - first)),
+      O.match({ onNone: () => column.id, onSome: (moved) => moved.id })
     )
   )
 }
@@ -182,7 +186,7 @@ const ReorderedRun = (props: {
   <Sortable<ViewColumn>
     value={A.fromIterable(props.run)}
     getItemValue={(column: ViewColumn) => column.id}
-    onValueChange={(next) => props.onReorder(reorderedBy(props.columns, props.run, next))}
+    onValueChange={(next) => props.onReorder(reorderedBy({ columns: props.columns, run: props.run, next }))}
   >
     {/* A group of the list's options: the run sits in a listbox, where a list of list items would be out of place. */}
     <SortableContent render={<div role="group" />}>
@@ -301,7 +305,7 @@ const DataTableViewOptionsColumns = (props: {
   readonly onReorder: O.Option<(order: ReadonlyArray<string>) => void>
 }) =>
   O.match(props.onReorder, {
-    onNone: () => <FieldItems columns={props.columns} />,
+    onNone: () => <FieldListItems columns={props.columns} />,
     onSome: (onReorder) => <ReorderedColumns columns={props.columns} onReorder={onReorder} />
   })
 
@@ -353,10 +357,13 @@ const DataTableViewOptionsReset = (props: { readonly onReset: O.Option<() => voi
 // column shown or hidden, a switch turned, or the reset run. The reset empties the search, so the list it leaves shows
 // every column with the first highlighted, and the live region says what happened.
 const chooseIn =
-  (
-    props: DataTableViewOptionsProps,
-    said: { readonly say: (text: string) => void; readonly setSearch: (text: string) => void }
-  ) =>
+  ({
+    props,
+    said
+  }: {
+    readonly props: DataTableViewOptionsProps
+    readonly said: { readonly say: (text: string) => void; readonly setSearch: (text: string) => void }
+  }) =>
   (next: unknown) => {
     if (!A.isArray(next)) return
     const ticked = tickedOf(props)
@@ -390,7 +397,7 @@ export const DataTableViewOptions = ({ labels: words = english, ...props }: Data
     <Faceted
       multiple
       value={tickedOf(props)}
-      onValueChange={chooseIn(props, { say, setSearch })}
+      onValueChange={chooseIn({ props, said: { say, setSearch } })}
       query={search}
       onQueryChange={(text) => setSearch(text)}
       onOpenChange={(open, details) => {
