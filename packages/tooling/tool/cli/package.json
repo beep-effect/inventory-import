@@ -134,6 +134,7 @@
     "@beep/identity": "workspace:*",
     "@beep/observability": "workspace:*",
     "@beep/schema": "workspace:*",
+    "@commitlint/parse": "21.3.0",
     "@effect/platform-bun": "catalog:",
     "@effect/platform-node": "catalog:",
     "commonmark": "0.31.2",
