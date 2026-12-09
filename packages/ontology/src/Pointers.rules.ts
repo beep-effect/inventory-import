@@ -845,6 +845,38 @@ const retiredInPath: {
   )
 })
 
+/**
+ * P4 and P6 on one record: exactly one field names its class, none when the class stores no id (decision 135), and at
+ * most one field names a property ranging over the tenant.
+ */
+const keyFindings = (input: {
+  readonly entry: string
+  readonly record: string
+  readonly subjects: ReadonlyArray<string>
+  readonly tenants: ReadonlyArray<string>
+  readonly unkeyed: boolean
+}): ReadonlyArray<PointerFinding> => {
+  const { entry, record, subjects, tenants, unkeyed } = input
+  const none = O.none<string>()
+  return [
+    ...(subjects.length === (unkeyed ? 0 : 1)
+      ? []
+      : [
+          finding(
+            entry,
+            "P4",
+            none,
+            unkeyed
+              ? `${record} stores no id, so no field may name it: ${A.join(subjects, ", ")}`
+              : `${subjects.length} fields name the record's class; exactly one must: ${A.join(subjects, ", ")}`
+          )
+        ]),
+    ...(tenants.length > 1
+      ? [finding(entry, "P6", none, `fields ${A.join(tenants, ", ")} each name a property ranging over the tenant`)]
+      : [])
+  ]
+}
+
 /** The findings on one enrolled entry, its schema read in the context of the whole check. */
 type EntryFindings = {
   (context: Context, entry: string): (schema: S.Top) => ReadonlyArray<PointerFinding>
@@ -946,26 +978,10 @@ const recordFindings: EntryFindings = dual(
       fields,
       Filter.fromPredicateOption((field) => field.tenant)
     )
-    // Decision 135: a class that stores no id is named by the record's own annotations alone, and by no field.
-    const unkeyed = storesNoId(vocabulary, record)
     return [
       ...retired,
       ...A.flatMap(fields, (field) => field.findings),
-      ...(subjects.length === (unkeyed ? 0 : 1)
-        ? []
-        : [
-            finding(
-              entry,
-              "P4",
-              none,
-              unkeyed
-                ? `${record} stores no id, so no field may name it: ${A.join(subjects, ", ")}`
-                : `${subjects.length} fields name the record's class; exactly one must: ${A.join(subjects, ", ")}`
-            )
-          ]),
-      ...(tenants.length > 1
-        ? [finding(entry, "P6", none, `fields ${A.join(tenants, ", ")} each name a property ranging over the tenant`)]
-        : [])
+      ...keyFindings({ entry, record, subjects, tenants, unkeyed: storesNoId(vocabulary, record) })
     ]
   }
 )

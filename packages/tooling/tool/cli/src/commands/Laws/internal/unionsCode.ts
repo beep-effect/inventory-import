@@ -194,6 +194,11 @@ const declaredBy = (call: Node): ReadonlyArray<string> => {
 const isDiscriminator = (node: unknown): boolean =>
   O.exists(memberOf(node), ({ name }) => A.contains(discriminators, name))
 
+/** Whether a comparison sets a discriminator against a word, on either side. */
+const comparesTag = (node: Node): boolean =>
+  (isDiscriminator(node["left"]) && O.isSome(wordOf(node["right"]))) ||
+  (isDiscriminator(node["right"]) && O.isSome(wordOf(node["left"])))
+
 const byLine: Order.Order<UnionsPlace> = Order.mapInput(Order.Number, (place: UnionsPlace) => place.line)
 
 /**
@@ -273,45 +278,46 @@ export const readUnions = (input: { readonly file: string; readonly source: stri
       })
       const isClosed = (node: Node) => A.some(closed, (range) => range.start === node.start && range.end === node.end)
 
-      const found = A.filterMap(all, (node): Result.Result<UnionsPlace, void> => {
-        if (
-          node.type === "BinaryExpression" &&
-          A.contains(comparisons, node["operator"]) &&
-          ((isDiscriminator(node["left"]) && O.isSome(wordOf(node["right"]))) ||
-            (isDiscriminator(node["right"]) && O.isSome(wordOf(node["left"]))))
+      // A comparison of a discriminator with a word: the union's cases told by hand.
+      const comparePlace = (node: Node): Result.Result<UnionsPlace, void> =>
+        A.contains(comparisons, node["operator"]) && comparesTag(node)
+          ? Result.succeed({
+              line: lineAt(node.start),
+              form: UnionsForm.Enum.Compare,
+              words: wordOf(node["right"]).pipe(
+                O.orElse(() => wordOf(node["left"])),
+                A.fromOption
+              )
+            })
+          : Result.failVoid
+      // A union of two or more members, a struct among them, left open by `S.toTaggedUnion`.
+      const unionPlace = (node: Node): Result.Result<UnionsPlace, void> => {
+        if (!isSchemaCall({ callee: node["callee"], names: ["Union"] }) || isClosed(node)) return Result.failVoid
+        const members = O.match(A.head(nodes(node["arguments"])), {
+          onNone: () => A.empty<Node>(),
+          onSome: (first) => (first.type === "ArrayExpression" ? nodes(first["elements"]) : A.empty<Node>())
+        })
+        // A primitive has no property to use as a tag. Imported schemas may still be structs.
+        const candidates = A.filter(
+          members,
+          (member) =>
+            !isSchemaCall({
+              callee: member,
+              names: ["String", "Number", "Boolean", "BigInt", "Symbol", "Null", "Undefined"]
+            })
         )
-          return Result.succeed({
-            line: lineAt(node.start),
-            form: UnionsForm.Enum.Compare,
-            words: wordOf(node["right"]).pipe(
-              O.orElse(() => wordOf(node["left"])),
-              A.fromOption
-            )
-          })
-        if (
-          node.type === "CallExpression" &&
-          isSchemaCall({ callee: node["callee"], names: ["Union"] }) &&
-          !isClosed(node)
-        ) {
-          const members = O.match(A.head(nodes(node["arguments"])), {
-            onNone: () => A.empty<Node>(),
-            onSome: (first) => (first.type === "ArrayExpression" ? nodes(first["elements"]) : A.empty<Node>())
-          })
-          // A primitive has no property to use as a tag. Imported schemas may still be structs.
-          const candidates = A.filter(
-            members,
-            (member) =>
-              !isSchemaCall({
-                callee: member,
-                names: ["String", "Number", "Boolean", "BigInt", "Symbol", "Null", "Undefined"]
-              })
-          )
-          return candidates.length > 1 && A.some(candidates, isStructMember)
-            ? Result.succeed({ line: lineAt(node.start), form: UnionsForm.Enum.Union, words: A.empty<string>() })
+        return candidates.length > 1 && A.some(candidates, isStructMember)
+          ? Result.succeed({ line: lineAt(node.start), form: UnionsForm.Enum.Union, words: A.empty<string>() })
+          : Result.failVoid
+      }
+
+      const found = A.filterMap(all, (node): Result.Result<UnionsPlace, void> =>
+        node.type === "BinaryExpression"
+          ? comparePlace(node)
+          : node.type === "CallExpression"
+            ? unionPlace(node)
             : Result.failVoid
-        }
-        return Result.failVoid
-      })
+      )
       const declared = A.sort(
         A.dedupe(
           A.flatMap(

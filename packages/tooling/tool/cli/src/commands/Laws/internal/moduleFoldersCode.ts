@@ -431,6 +431,36 @@ const misplaced =
   (goes: string): O.Option<Misplaced> =>
     O.some(Misplaced.make({ fault, goes }))
 
+/** One source file of a package: the folders below its source root, and its name. */
+type SourceAt = { readonly segments: ReadonlyArray<string>; readonly name: string; readonly pkg: ModulePackage }
+
+/** Where a source directly in the source root sits wrong, if it does: none for an entry or a root stem. */
+const rootSourcePlace = ({ name, pkg }: Omit<SourceAt, "segments">): O.Option<Misplaced> =>
+  A.contains(pkg.entry, name) || A.contains(pkg.rootStems, stemOf(name))
+    ? O.none()
+    : misplaced(ModuleFault.Enum.Root)(byStem(pkg)(name))
+
+/** The fault of a misplaced source in a listed module: loose in its folder, not a value in `values/`, or deeper. */
+const moduleFaultOf = ({ loose, inValues }: { readonly loose: boolean; readonly inValues: boolean }): ModuleFault =>
+  loose ? ModuleFault.Enum.LooseValue : inValues ? ModuleFault.Enum.NotAValue : ModuleFault.Enum.Deep
+
+/** Where a source in a listed module goes: a value to the module's `values/`, anything else to the module's folder. */
+const moduleTargetOf = ({ segments, name, pkg }: SourceAt): string => {
+  const module = `${pkg.sourceRoot}${O.getOrElse(A.head(segments), () => "")}/`
+  return isValue(name) ? `to ${module}${valuesFolder}/${name}` : `to ${module}${name}`
+}
+
+/**
+ * Where a source in a listed module's folder sits wrong, if it does: a value belongs in the module's `values/`, and
+ * anything else directly in the module's folder.
+ */
+const moduleSourcePlace = (at: SourceAt): O.Option<Misplaced> => {
+  const loose = A.length(at.segments) === 2
+  const inValues = A.length(at.segments) === 3 && O.exists(A.get(at.segments, 1), (second) => second === valuesFolder)
+  const fits = loose ? !isValue(at.name) : inValues && isValue(at.name)
+  return fits ? O.none() : misplaced(moduleFaultOf({ loose, inValues }))(moduleTargetOf(at))
+}
+
 /**
  * Where a file sits wrong in its package, if it does: none for a file in its place.
  *
@@ -489,26 +519,12 @@ const placement = ({
  */
 export const placeSource: Placement = placement({
   root: "sourceRoot",
-  judge: (segments, name, pkg): O.Option<Misplaced> => {
-    const [first = "", second = "", ...rest] = segments
-    const listed = A.contains(pkg.modules, first)
-    if (A.length(segments) === 1) {
-      return A.contains(pkg.entry, name) || A.contains(pkg.rootStems, stemOf(name))
-        ? O.none()
-        : misplaced(ModuleFault.Enum.Root)(byStem(pkg)(name))
-    }
-    if (!listed) return misplaced(ModuleFault.Enum.Stray)(byStem(pkg)(name))
-    const module = `${pkg.sourceRoot}${first}/`
-    if (A.length(segments) === 2) {
-      return isValue(name) ? misplaced(ModuleFault.Enum.LooseValue)(`to ${module}${valuesFolder}/${name}`) : O.none()
-    }
-    if (second === valuesFolder && A.isReadonlyArrayEmpty(A.dropRight(rest, 1))) {
-      return isValue(name) ? O.none() : misplaced(ModuleFault.Enum.NotAValue)(`to ${module}${name}`)
-    }
-    return misplaced(ModuleFault.Enum.Deep)(
-      isValue(name) ? `to ${module}${valuesFolder}/${name}` : `to ${module}${name}`
-    )
-  }
+  judge: (segments, name, pkg): O.Option<Misplaced> =>
+    A.length(segments) === 1
+      ? rootSourcePlace({ name, pkg })
+      : O.exists(A.head(segments), (first) => A.contains(pkg.modules, first))
+        ? moduleSourcePlace({ segments, name, pkg })
+        : misplaced(ModuleFault.Enum.Stray)(byStem(pkg)(name))
 })
 
 /**
