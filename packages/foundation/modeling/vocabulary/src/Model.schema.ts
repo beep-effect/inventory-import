@@ -19,6 +19,7 @@ import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import type { XsdTerm } from "./Rdf.vocab.ts"
 import { RdfVocab } from "./Rdf.vocab.ts"
@@ -176,7 +177,6 @@ export declare namespace SchemeKey {
 const RdfKeyword = LiteralKit(["domain", "range", "label", "type", "comment", "subClassOf"]).pipe(
   $I.annotate("RdfKeyword", { description: "A reserved RDF keyword excluded from local property keys" })
 )
-const isRdfKeyword = S.is(RdfKeyword)
 
 /**
  * The local name of a property IRI, lowerCamelCase
@@ -203,13 +203,18 @@ const isRdfKeyword = S.is(RdfKeyword)
  */
 export const PropertyKey = S.String.check(
   S.isPattern(/^[a-z][A-Za-z0-9]{0,63}$/).and(
-    S.makeFilter((key: string) => !isRdfKeyword(key), {
+    S.makeFilter((key: string) => !RdfKeyword.is(key), {
       title: "Local property key",
       description: "Keeps reserved RDF keywords out of local property names",
       expected: "a key that is not an RDF keyword"
     })
   )
-).pipe($I.annotate("PropertyKey", { description: "The local name of a property IRI, lowerCamelCase" }))
+).pipe(
+  $I.annotate("PropertyKey", { description: "The local name of a property IRI, lowerCamelCase" }),
+  withStatics((schema) => ({
+    decodeUnknownEffect: S.decodeUnknownEffect(schema)
+  }))
+)
 export type PropertyKey = typeof PropertyKey.Type
 
 export declare namespace PropertyKey {
@@ -328,7 +333,10 @@ export declare namespace Label {
  * @category models
  */
 export const Definition = S.Trimmed.check(S.isMinLength(12), S.isMaxLength(400)).pipe(
-  $I.annotate("Definition", { description: "One sentence: the genus, then the difference" })
+  $I.annotate("Definition", { description: "One sentence: the genus, then the difference" }),
+  withStatics((schema) => ({
+    equivalence: S.toEquivalence(schema)
+  }))
 )
 export type Definition = typeof Definition.Type
 
@@ -362,7 +370,22 @@ export const KindTag = LiteralKit([
   "Information",
   "Category",
   "Value"
-]).pipe($I.annotate("KindTag", { description: "The ontological category a class's instances fall under" }))
+]).pipe(
+  $I.annotate("KindTag", { description: "The ontological category a class's instances fall under" }),
+  withStatics((schema) => ({
+    tagWord: schema.match({
+      Kind: () => "kind",
+      Subkind: () => "subkind",
+      Role: () => "role",
+      Phase: () => "phase",
+      Relator: () => "relator",
+      Event: () => "event",
+      Information: () => "information",
+      Category: () => "category",
+      Value: () => "value"
+    })
+  }))
+)
 export type KindTag = typeof KindTag.Type
 
 export declare namespace KindTag {
@@ -408,7 +431,10 @@ export declare namespace KindTag {
  */
 // literal-case: XML Schema datatype local names (W3C), written into the projected Turtle as written
 export const XsdDatatype = S.TemplateLiteral(["xsd:", S.Literals(RdfVocab.xsd.terms)]).pipe(
-  $I.annotate("XsdDatatype", { description: "A literal datatype the RDF registry holds, as an xsd CURIE" })
+  $I.annotate("XsdDatatype", { description: "A literal datatype the RDF registry holds, as an xsd CURIE" }),
+  withStatics((schema) => ({
+    equivalence: S.toEquivalence(schema)
+  }))
 )
 export type XsdDatatype = typeof XsdDatatype.Type
 
@@ -446,7 +472,9 @@ export class Ratification extends S.Opaque<Ratification, { readonly brand: uniqu
       S.annotateKey({ description: "The number of the decision that accepted the term" })
     )
   }).pipe($I.annotate("Ratification", { description: "The decision in which the term was accepted" }))
-) {}
+) {
+  static readonly is = S.is(Ratification)
+}
 
 export declare namespace Ratification {
   /**
@@ -1037,6 +1065,19 @@ export declare namespace ClassTerm {
   }
 }
 
+/** The encoded side of `propertyFields`, which a relation and an attribute share. */
+interface PropertyFieldsEncoded {
+  readonly prefLabel: Label.Encoded
+  readonly altLabels?: ReadonlyArray<Label.Encoded>
+  readonly definition: Definition.Encoded
+  readonly ratification: Ratification.Encoded
+  readonly deprecation?: Deprecation.Encoded
+  readonly domain?: ClassKey.Encoded
+  readonly subPropertyOf?: GistPropertyParent.Encoded
+  readonly evidence?: Evidence.Encoded
+  readonly designation?: Designation.Encoded
+}
+
 /**
  * A relation, stated in one direction only
  *
@@ -1059,16 +1100,7 @@ export declare namespace ObjectPropertyTerm {
    *
    * @category models
    */
-  export interface Encoded {
-    readonly prefLabel: Label.Encoded
-    readonly altLabels?: ReadonlyArray<Label.Encoded>
-    readonly definition: Definition.Encoded
-    readonly ratification: Ratification.Encoded
-    readonly deprecation?: Deprecation.Encoded
-    readonly domain?: ClassKey.Encoded
-    readonly subPropertyOf?: GistPropertyParent.Encoded
-    readonly evidence?: Evidence.Encoded
-    readonly designation?: Designation.Encoded
+  export interface Encoded extends PropertyFieldsEncoded {
     readonly range: RangeTarget.Encoded
   }
 }
@@ -1095,16 +1127,7 @@ export declare namespace DatatypePropertyTerm {
    *
    * @category models
    */
-  export interface Encoded {
-    readonly prefLabel: Label.Encoded
-    readonly altLabels?: ReadonlyArray<Label.Encoded>
-    readonly definition: Definition.Encoded
-    readonly ratification: Ratification.Encoded
-    readonly deprecation?: Deprecation.Encoded
-    readonly domain?: ClassKey.Encoded
-    readonly subPropertyOf?: GistPropertyParent.Encoded
-    readonly evidence?: Evidence.Encoded
-    readonly designation?: Designation.Encoded
+  export interface Encoded extends PropertyFieldsEncoded {
     readonly datatype: XsdDatatype.Encoded
   }
 }
@@ -1197,10 +1220,10 @@ export declare namespace ConceptScheme {
 
 // The spelling patterns below admit a host no URL has (https://999.999.999.999/): each IRI must also parse as an https
 // URL. The string is kept as written, for RDF's identity and rendering.
-const decodeUrl = S.decodeUnknownOption(S.URLFromString)
-const parsesAsHttpsUrl = S.makeFilter((iri: string) => O.exists(decodeUrl(iri), (url) => url.protocol === "https:"), {
-  expected: "an https IRI that parses as a URL, its host among the rest"
-})
+const parsesAsHttpsUrl = S.makeFilter(
+  (iri: string) => O.exists(S.decodeOption(S.URLFromString)(iri), (url) => url.protocol === "https:"),
+  { expected: "an https IRI that parses as a URL, its host among the rest" }
+)
 
 /**
  * The IRI every local key is appended to
@@ -1514,7 +1537,10 @@ export class Vocabulary extends S.Opaque<Vocabulary, { readonly brand: unique sy
       ConceptScheme.annotateKey({ description: "One code list of the vocabulary" }).pipe(S.Opaque<ConceptScheme>())
     ).pipe(S.annotateKey({ description: "The code lists, by key" }))
   }).pipe($I.annotate("Vocabulary", { description: "Every term under one namespace" }))
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(Vocabulary)
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(Vocabulary)
+}
 
 export declare namespace Vocabulary {
   /**

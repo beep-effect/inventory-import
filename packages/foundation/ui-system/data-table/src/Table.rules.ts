@@ -12,6 +12,7 @@ import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 
 import { ColumnAccess } from "@beep/table-schema/Edit"
 import { FormatParameters } from "@beep/table-schema/FormatChoice"
@@ -239,23 +240,32 @@ const definitionBuilder: {
                   ...O.match(rule, { onNone: () => ({}), onSome: (format) => ({ rule: format }) })
                 })
               }),
-              parameters: { ...noParameters, ...options.parameters },
-              without: { ...defaultRemovals, ...options.without },
-              opening: { ...defaultOpening, ...options.opening }
+              // Each parameter left out takes its schema's starting value.
+              parameters: O.match(O.fromUndefinedOr(options.parameters), {
+                onNone: () => noParameters,
+                onSome: (given) => FormatParameters.make(Struct.assign(noParameters, given))
+              }),
+              without: O.match(O.fromUndefinedOr(options.without), {
+                onNone: () => defaultRemovals,
+                onSome: (given) => Struct.assign(defaultRemovals, given)
+              }),
+              opening: O.match(O.fromUndefinedOr(options.opening), {
+                onNone: () => defaultOpening,
+                onSome: (given) => Struct.assign(defaultOpening, given)
+              })
             }
           }
           // A column given no options takes none.
           return columns.pipe(HashMap.get(property), O.match({ onNone: () => columnWith({}), onSome: columnWith }))
         }),
-        opening: {
-          ...TableOpening.make({}),
+        opening: Struct.assign(TableOpening.make({}), {
           ...opening,
           order: O.match(O.fromUndefinedOr(opening.order), {
             onNone: () => [],
             onSome: (order) =>
               A.map(order, ({ property, direction }) => ({ property, direction: O.fromUndefinedOr(direction) }))
           })
-        }
+        })
       }
       return decodeBuilder(input).pipe(
         Result.mapError((error) => A.of(DefinitionProblem.cases.NotADefinition.make({ issue: error.message }))),
@@ -477,7 +487,6 @@ const tableFromMetadata: {
 export const Table = {
   /** Constructs a table from a definition checked against this metadata and kit. */
   fromDefinition,
-
   /** Starts a typed definition for a known row. */
   of: tableOf,
 
@@ -485,12 +494,22 @@ export const Table = {
   fromMetadata: tableFromMetadata
 }
 
-type BuildFailure = Data.TaggedEnum<{
+/**
+ * Why a table could not be built: its row has fields the adapter cannot type, or its definition fails the check.
+ *
+ * @category models
+ */
+export type BuildFailure = Data.TaggedEnum<{
   readonly Untyped: { readonly fields: A.NonEmptyReadonlyArray<UntypedField> }
   readonly InvalidDefinition: { readonly problems: A.NonEmptyReadonlyArray<DefinitionProblem> }
 }>
 
-const BuildFailure = Data.taggedEnum<BuildFailure>()
+/**
+ * Builds and tells apart the failures of building a table.
+ *
+ * @category constructors
+ */
+export const BuildFailure = Data.taggedEnum<BuildFailure>()
 
 /**
  * Reads a row's metadata, checks the authored definition, and materializes it through {@link Table.fromDefinition}.

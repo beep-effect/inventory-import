@@ -327,7 +327,7 @@ describe("decisions list", () => {
       }
       const all = yield* inGitTree(tree, listDecisions([]))
       // A packet named with a closing slash reads as the packet, as the command's argument decodes it.
-      const named = yield* S.decodeEffect(PacketFolder)("goals/b/")
+      const named = yield* PacketFolder.decodeEffect("goals/b/")
       const one = yield* inGitTree(tree, listDecisions([named]))
       const none = yield* inGitTree(tree, listDecisions(["goals/none"]))
       expect(all).toEqual([

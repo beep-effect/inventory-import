@@ -21,6 +21,7 @@ import * as Fiber from "effect/Fiber"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
@@ -364,7 +365,7 @@ const switchTo = Effect.fnUntraced(function* ({
   const owned = () => O.exists(registry.get(switchingTo), (now) => now.attempt === attempt.attempt)
   const stepTo = (step: SwitchStep) =>
     Effect.sync(() => {
-      if (owned()) registry.set(switchingTo, O.some(OrganizationSwitch.make({ ...attempt, step })))
+      if (owned()) registry.set(switchingTo, O.some(OrganizationSwitch.make(Struct.assign(attempt, { step }))))
     })
   registry.set(switchingTo, O.some(attempt))
   yield* settledBeforeOwnSwitch(registry).pipe(

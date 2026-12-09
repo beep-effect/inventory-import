@@ -23,7 +23,7 @@ import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import type { Report } from "../src/Report.schema.ts"
 import { render } from "../src/Report.schema.ts"
-import { WordsFinding, words, wordsLedger, wordsSentence } from "../src/commands/Laws/Words.check.ts"
+import { WordsFinding, words, wordsLedger } from "../src/commands/Laws/Words.check.ts"
 import { foundIn } from "../src/commands/Laws/internal/budget.ts"
 import { readWords } from "../src/commands/Laws/internal/wordsCode.ts"
 import { stoppedIn } from "./support/shapes.ts"
@@ -56,7 +56,7 @@ const inRepositoryAfter = Effect.fn("inRepositoryAfter")(function* (
     discard: true
   })
   const found = yield* words()
-  return render(wordsSentence)(found)
+  return render(WordsFinding.wordsSentence)(found)
 })
 
 const inRepository = inRepositoryAfter({})
@@ -65,7 +65,7 @@ const inRepository = inRepositoryAfter({})
 const places = (report: Report) =>
   A.map(printed(report), (line) => O.getOrElse(A.head(Str.split("  ")(line)), () => line))
 
-const notRead = `the UI packages' src/ and the app's src/web/ are read but tests and the kit's vendored folders; the files in ${wordsLedger} are listed`
+const notRead = `UI package source and scratchpad experiment source are read but tests and the kit's vendored folders; the files in ${wordsLedger} are listed`
 
 const clean = `out: words:check OK  every ...Words value is a table in a .data.ts and every ...Sentence function is in a .rules.ts (${notRead})`
 
@@ -214,12 +214,14 @@ export function rowsWords(rows: unknown): string { return String(rows) }
 
 describe("laws words, over a repository", () => {
   it.effect(
-    "passes a package whose words are tables in .data.ts files and whose sentences are in .rules.ts files",
+    "passes word tables in .data.ts and sentences in .rules.ts in UI packages and experiments",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         {
           [`${web}/src/Status.data.ts`]: 'export const statusWords = { ready: "Ready" } as const\n',
-          [`${web}/src/Status.rules.ts`]: "export const rowSentence = (row: string) => `Row ${row}`\n"
+          [`${web}/src/Status.rules.ts`]: "export const rowSentence = (row: string) => `Row ${row}`\n",
+          "scratchpad/experiments/probe/Status.data.ts": 'export const probeWords = { ready: "Ready" } as const\n',
+          "scratchpad/experiments/probe/test/Status.tsx": wordyScreen
         },
         inRepository
       )
@@ -230,12 +232,18 @@ describe("laws words, over a repository", () => {
   it.effect(
     "refuses a new place, each with its sentence",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const report = yield* inTree({ [`${web}/src/Status.screen.tsx`]: wordyScreen }, inRepository)
+      const scratch = "scratchpad/experiments/probe/Status.screen.tsx"
+      const report = yield* inTree(
+        { [`${web}/src/Status.screen.tsx`]: wordyScreen, [scratch]: wordyScreen },
+        inRepository
+      )
       expect(report.failed).toBe(true)
       expect(printed(report)).toEqual([
         `err: words:check FAIL  a ...Words value is not a table in a .data.ts, or a ...Sentence function is not in a .rules.ts. Write what each line says instead (${notRead}):`,
         `err: ${web}/src/Status.screen.tsx:2  statusWords is a table of words outside a .data.ts: move it to the .data.ts of its module, so every screen's words are set in one kind of file; see docs/ui.md`,
-        `err: ${web}/src/Status.screen.tsx:3  rowWords is a function, and a name ending Words is a table of constants: it builds a sentence, so call it rowSentence and put it in a .rules.ts; see docs/ui.md`
+        `err: ${web}/src/Status.screen.tsx:3  rowWords is a function, and a name ending Words is a table of constants: it builds a sentence, so call it rowSentence and put it in a .rules.ts; see docs/ui.md`,
+        `err: ${scratch}:2  statusWords is a table of words outside a .data.ts: move it to the .data.ts of its module, so every screen's words are set in one kind of file; see docs/ui.md`,
+        `err: ${scratch}:3  rowWords is a function, and a name ending Words is a table of constants: it builds a sentence, so call it rowSentence and put it in a .rules.ts; see docs/ui.md`
       ])
     })
   )
@@ -271,7 +279,8 @@ export const FieldWords = S.String
     } = dual(
       2,
       (kind: "TableOutsideData" | "ValueWords", tables: boolean) =>
-        wordsSentence(WordsFinding.cases.At.make({ place: "a.ts:1", name: "statusWords", kind, tables })).text
+        WordsFinding.wordsSentence(WordsFinding.cases.At.make({ place: "a.ts:1", name: "statusWords", kind, tables }))
+          .text
     )
     expect(said("TableOutsideData", true)).toContain("move it to the .data.ts of its module")
     expect(said("ValueWords", true)).toContain("or write the table as an object literal in a .data.ts")

@@ -11,6 +11,7 @@ import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 
 import type { Formatters } from "@beep/locale/Formatters"
 
@@ -191,10 +192,11 @@ export const makeContext = (input: {
     unusedColumns: A.map(
       A.filter(input.table.columns, (column) => !A.contains(used, column.index)),
       (column) =>
-        UnusedColumn.make({
-          ...column,
-          filled: A.filter(fileRows, (row) => O.isSome(filledAt(row, column.index))).length
-        })
+        UnusedColumn.make(
+          Struct.assign(column, {
+            filled: A.filter(fileRows, (row) => O.isSome(filledAt(row, column.index))).length
+          })
+        )
     )
   }
 }

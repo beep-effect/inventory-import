@@ -93,7 +93,7 @@ describe("Better Auth configuration boundary", () => {
       })
       const failure = yield* Effect.fromResult(built).pipe(Effect.asVoid, Effect.flip)
       const cause = failure.cause
-      assertTrue(S.is(InvalidAuthBaseUrl)(cause))
+      assertTrue(InvalidAuthBaseUrl.is(cause))
       expect(cause.message).toBe("BETTER_AUTH_URL is not a valid URL.")
     })
   )

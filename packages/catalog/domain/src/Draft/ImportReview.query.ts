@@ -44,11 +44,11 @@ import { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Sugges
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 
-import { CurrentActor } from "../Actor/Actor.context.ts"
+import type { CurrentActor } from "../Actor/Actor.context.ts"
 import { Session } from "../Actor/Session.middleware.ts"
 import { Import } from "../Import/Import.aggregate.ts"
 import { ImportNotFound, NotPermitted } from "../Import/Import.rejection.ts"
-import { mayRead, notThere, organizationOf } from "../Import/ImportReader.rules.ts"
+import { notThere, requireReader } from "../Import/ImportReader.rules.ts"
 import { ImportStatus } from "../Import/ImportStatus.view.ts"
 import * as ImportStaged from "../Import/events/ImportStaged.event.ts"
 import { ColumnsAt } from "../Import/values/ColumnsAt.value.ts"
@@ -96,7 +96,9 @@ export class ReviewProgress extends S.Opaque<ReviewProgress, { readonly brand: u
       description: "How far the review is: rows that needed the person at first, and now"
     })
   )
-) {}
+) {
+  static readonly decodeUnknownOption = S.decodeUnknownOption(this)
+}
 export declare namespace ReviewProgress {
   /**
    * The `ReviewProgress` shape as it is encoded.
@@ -284,9 +286,7 @@ export const ImportReviewLive = ImportReview.toLayer(
     return Effect.fn("ImportReview.read")(function* ({
       importId
     }): Effect.fn.Return<ImportReviewRead, ImportNotFound | StorageUnavailable, CurrentActor> {
-      const actor = yield* CurrentActor
-      const life = yield* imports.get(Import.ref(importId))
-      if (!(yield* mayRead({ organization: organizationOf(life), actor, sessions }))) return yield* notThere
+      yield* requireReader({ state: yield* imports.get(Import.ref(importId)), sessions })
       const written = yield* store.read(importId)
       const facts = yield* store.facts(importId)
       // Before DraftRows writes the draft, read the upload named by the committed event.
@@ -298,7 +298,7 @@ export const ImportReviewLive = ImportReview.toLayer(
         > {
           const page = yield* status.list(Import.ref(importId), { take: 1 })
           const first = A.head(page.entries)
-          if (O.isNone(first) || !S.is(ImportStaged.Event)(first.value.event)) return yield* notThere
+          if (O.isNone(first) || !ImportStaged.Event.is(first.value.event)) return yield* notThere
           return O.some(first.value.event)
         })
       })

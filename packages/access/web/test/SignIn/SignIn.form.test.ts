@@ -26,6 +26,7 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as Tracer from "effect/Tracer"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as HttpBody from "effect/http/HttpBody"
@@ -107,6 +108,12 @@ vi.mock("@beep/better-auth/Client", () => ({
     signInUsername: () => Effect.void,
     requestCode: () => Effect.void,
     redeemCode: () => Effect.void,
+    requestVerification: () => Effect.void,
+    verifyEmail: () => Effect.void,
+    requestPasswordReset: () => Effect.void,
+    resetPassword: () => Effect.void,
+    requestEmailChange: () => Effect.void,
+    changeEmail: () => Effect.void,
     signIn: providerSignIn,
     signUp: () => Effect.void,
     signOut: Effect.void,
@@ -388,6 +395,12 @@ const page = Effect.fn("SignInTest.page")(function* (
     signInUsername: () => Effect.void,
     requestCode: () => Effect.void,
     redeemCode: () => Effect.void,
+    requestVerification: () => Effect.void,
+    verifyEmail: () => Effect.void,
+    requestPasswordReset: () => Effect.void,
+    resetPassword: () => Effect.void,
+    requestEmailChange: () => Effect.void,
+    changeEmail: () => Effect.void,
     preload: Effect.void,
     signIn: (sent) =>
       Effect.suspend(() => {
@@ -518,7 +531,7 @@ describe("signing in, through a stand-in for Better Auth", () => {
         Eq.equals(asked, [
           Asked.cases.SignIn.make({
             sent: Result.getOrThrow(
-              S.decodeResult(Credentials)({ email: "dana@example-works.test", password: "local-test-password" })
+              Credentials.decodeResult({ email: "dana@example-works.test", password: "local-test-password" })
             )
           })
         ])
@@ -592,7 +605,7 @@ describe("signing in, through a stand-in for Better Auth", () => {
         Eq.equals(opened.asked, [
           Asked.cases.SignIn.make({
             sent: Result.getOrThrow(
-              S.decodeResult(Credentials)({ email: "marcus@example-works.test", password: "local-test-password" })
+              Credentials.decodeResult({ email: "marcus@example-works.test", password: "local-test-password" })
             )
           })
         ])
@@ -637,7 +650,7 @@ describe("signing up, through a stand-in for Better Auth", () => {
             Asked.cases.SignUp.make({
               sent: NewAccount.make({
                 name: "Rosa Lindqvist",
-                email: Result.getOrThrow(S.decodeResult(AccountEmail)("rosa@lindqvist-tools.test")),
+                email: Result.getOrThrow(AccountEmail.decodeResult("rosa@lindqvist-tools.test")),
                 password: Redacted.make("a long new password")
               })
             })
@@ -898,22 +911,23 @@ it.effect(
     const accounts = [
       TestAccount.make({
         name: DisplayName.make("Dana"),
-        email: Result.getOrThrow(S.decodeResult(AccountEmail)("dana@example.test")),
+        email: Result.getOrThrow(AccountEmail.decodeResult("dana@example.test")),
         memberships: []
       }),
       TestAccount.make({
         name: DisplayName.make("Marcus"),
-        email: Result.getOrThrow(S.decodeResult(AccountEmail)("marcus@example.test")),
+        email: Result.getOrThrow(AccountEmail.decodeResult("marcus@example.test")),
         memberships: [
           Membership.make({ organizationName: DisplayName.make("Example Works (test)"), role: "admin" }),
           Membership.make({ organizationName: DisplayName.make("North Line (test)"), role: "viewer" })
         ]
       })
     ]
-    const features = SignInFeatures.make({
-      ...signInFeatures(SignUpOffer.Enum.Open),
-      testAccounts: TestAccountsOffer.makeOption({ accounts, password })
-    })
+    const features = SignInFeatures.make(
+      Struct.assign(signInFeatures(SignUpOffer.Enum.Open), {
+        testAccounts: TestAccountsOffer.makeOption({ accounts, password })
+      })
+    )
     const draw = () => drawOn(registry)(React.createElement(SignIn, { features: O.some(features) }))
     draw()
     const inApi = inForm.mock.results[0]?.value
@@ -947,7 +961,7 @@ it.effect(
     Reflect.apply(click, undefined, [])
     yield* Effect.exit(AtomRegistry.getResult(registry, signInForm.submitOf(inApi), { suspendOnWaiting: true }))
     expect(providerSignIn.mock.calls).toEqual([
-      [Result.getOrThrow(S.decodeResult(Credentials)({ email: "marcus@example.test", password }))]
+      [Result.getOrThrow(Credentials.decodeResult({ email: "marcus@example.test", password }))]
     ])
     expect(draw()).toContain("The email or password is wrong. Check both, then sign in again.")
     expect(draw()).not.toContain("Invalid email or password")

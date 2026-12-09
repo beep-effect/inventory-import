@@ -12,12 +12,13 @@ import { dual } from "effect/Function"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
-import type * as Order from "effect/Order"
+import * as Order from "effect/Order"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { intlLocaleOf } from "./LocaleTag.schema.ts"
+import { LocaleTag } from "./LocaleTag.schema.ts"
 import type { Reader } from "./Reader.schema.ts"
 import { $I } from "./internal/identity.ts"
 
@@ -167,6 +168,40 @@ export declare namespace NumberStyle {
 }
 
 /**
+ * The digit limits of a number, each only where set: the least integer digits, the least and most fraction digits,
+ * and the least and most significant digits.
+ *
+ * **When to use**
+ *
+ * To declare a number format's digit limits in a schema of its own that is written through {@link NumberOptions}: both
+ * then hold the same fields under the same names on the wire.
+ *
+ * @category models
+ */
+export const numberDigitFields = {
+  minimumIntegerDigits: S.OptionFromOptionalKey(S.Int).pipe(
+    S.withConstructorDefault(Effect.succeedNone),
+    S.annotateKey({ description: "Least number of digits before the decimal point, padded with zeros." })
+  ),
+  minimumFractionDigits: S.OptionFromOptionalKey(S.Int).pipe(
+    S.withConstructorDefault(Effect.succeedNone),
+    S.annotateKey({ description: "Least number of digits after the decimal point, padded with zeros." })
+  ),
+  maximumFractionDigits: S.OptionFromOptionalKey(S.Int).pipe(
+    S.withConstructorDefault(Effect.succeedNone),
+    S.annotateKey({ description: "Most digits after the decimal point; the rest is rounded away." })
+  ),
+  minimumSignificantDigits: S.OptionFromOptionalKey(S.Int).pipe(
+    S.withConstructorDefault(Effect.succeedNone),
+    S.annotateKey({ description: "Least number of significant digits, padded with zeros." })
+  ),
+  maximumSignificantDigits: S.OptionFromOptionalKey(S.Int).pipe(
+    S.withConstructorDefault(Effect.succeedNone),
+    S.annotateKey({ description: "Most significant digits; the rest is rounded away." })
+  )
+} as const
+
+/**
  * How one number is written: its style, its grouping, its digits, its notation and its rounding, each only where set.
  *
  * **Details**
@@ -196,26 +231,7 @@ export class NumberOptions extends S.Opaque<NumberOptions, { readonly brand: uni
       S.withConstructorDefault(Effect.succeedNone),
       S.annotateKey({ description: "Whether digits are grouped with the language's separators." })
     ),
-    minimumIntegerDigits: S.OptionFromOptionalKey(S.Int).pipe(
-      S.withConstructorDefault(Effect.succeedNone),
-      S.annotateKey({ description: "Least number of digits before the decimal point, padded with zeros." })
-    ),
-    minimumFractionDigits: S.OptionFromOptionalKey(S.Int).pipe(
-      S.withConstructorDefault(Effect.succeedNone),
-      S.annotateKey({ description: "Least number of digits after the decimal point, padded with zeros." })
-    ),
-    maximumFractionDigits: S.OptionFromOptionalKey(S.Int).pipe(
-      S.withConstructorDefault(Effect.succeedNone),
-      S.annotateKey({ description: "Most digits after the decimal point; the rest is rounded away." })
-    ),
-    minimumSignificantDigits: S.OptionFromOptionalKey(S.Int).pipe(
-      S.withConstructorDefault(Effect.succeedNone),
-      S.annotateKey({ description: "Least number of significant digits, padded with zeros." })
-    ),
-    maximumSignificantDigits: S.OptionFromOptionalKey(S.Int).pipe(
-      S.withConstructorDefault(Effect.succeedNone),
-      S.annotateKey({ description: "Most significant digits; the rest is rounded away." })
-    ),
+    ...numberDigitFields,
     notation: S.OptionFromOptionalKey(NumberNotation).pipe(
       S.withConstructorDefault(Effect.succeedNone),
       S.annotateKey({ description: "How the magnitude is written." })
@@ -492,6 +508,222 @@ export interface Formatters {
   }
 }
 
+/**
+ * United States English, for readers that request the regional form.
+ *
+ * @category models
+ */
+export const englishUnitedStates = "en-US"
+
+/**
+ * United Kingdom English, for readers that request the regional form.
+ *
+ * @category models
+ */
+export const englishUnitedKingdom = "en-GB"
+
+type NumberInput = number | bigint | Intl.StringNumericLiteral
+type NumberFormatter = (value: NumberInput) => string
+type DateParts = ReadonlyArray<Intl.DateTimeFormatPart>
+
+/**
+ * A reusable number formatter for native numbers, whole numbers and exact decimal text.
+ *
+ * **Details**
+ *
+ * Passing an undefined tag uses Intl's default language.
+ *
+ * @category constructors
+ */
+export const numberFormatter: {
+  /**
+   * Data-last.
+   *
+   * **Example** (Reuse currency options)
+   *
+   * ```ts
+   * import { englishUnitedStates, numberFormatter } from "@beep/locale/Formatters"
+   *
+   * numberFormatter({ style: "currency", currency: "USD" })(englishUnitedStates)("1.25")
+   * ```
+   */
+  (options: Intl.NumberFormatOptions): (tag: string | undefined) => NumberFormatter
+  /**
+   * Data-first.
+   *
+   * **Example** (Format whole units)
+   *
+   * ```ts
+   * import { englishUnitedStates, numberFormatter } from "@beep/locale/Formatters"
+   *
+   * numberFormatter(englishUnitedStates, { maximumFractionDigits: 0 })(1234)
+   * ```
+   */
+  (tag: string | undefined, options: Intl.NumberFormatOptions): NumberFormatter
+} = dual(
+  2,
+  (tag: string | undefined, options: Intl.NumberFormatOptions): NumberFormatter =>
+    new Intl.NumberFormat(tag, options).format
+)
+
+/**
+ * Formatting that accepts the display options of an individual value or column.
+ *
+ * @category models
+ */
+export interface ValueFormatters {
+  /** Exact decimal text printed with the column's number, currency, or unit options. */
+  readonly number: {
+    /**
+     * Data-last.
+     *
+     * **Example** (Reuse the options for decimal digits)
+     *
+     * ```ts
+     * import type { ValueFormatters } from "@beep/locale/Formatters"
+     * import { englishUnitedStates, forLanguageTag } from "@beep/locale/Formatters"
+     *
+     * const formatters: ValueFormatters = forLanguageTag(englishUnitedStates)
+     * formatters.number({ maximumFractionDigits: 2 })("1234.5")
+     * ```
+     */
+    (options: Intl.NumberFormatOptions): (digits: Intl.StringNumericLiteral) => Result.Result<string, unknown>
+    /**
+     * Data-first.
+     *
+     * **Example** (Format decimal digits directly)
+     *
+     * ```ts
+     * import type { ValueFormatters } from "@beep/locale/Formatters"
+     * import { englishUnitedStates, forLanguageTag } from "@beep/locale/Formatters"
+     *
+     * const formatters: ValueFormatters = forLanguageTag(englishUnitedStates)
+     * formatters.number("1234.5", { maximumFractionDigits: 2 })
+     * ```
+     */
+    (digits: Intl.StringNumericLiteral, options: Intl.NumberFormatOptions): Result.Result<string, unknown>
+  }
+  /** An instant printed with the column's date, time and zone options. */
+  readonly dateTime: {
+    /**
+     * Data-last.
+     *
+     * **Example** (Reuse the options for an instant)
+     *
+     * ```ts
+     * import type { ValueFormatters } from "@beep/locale/Formatters"
+     * import { englishUnitedStates, forLanguageTag } from "@beep/locale/Formatters"
+     *
+     * const formatters: ValueFormatters = forLanguageTag(englishUnitedStates)
+     * formatters.dateTime({ year: "numeric", timeZone: "UTC" })(0)
+     * ```
+     */
+    (options: Intl.DateTimeFormatOptions): (millis: number) => Result.Result<string, unknown>
+    /**
+     * Data-first.
+     *
+     * **Example** (Format an instant directly)
+     *
+     * ```ts
+     * import type { ValueFormatters } from "@beep/locale/Formatters"
+     * import { englishUnitedStates, forLanguageTag } from "@beep/locale/Formatters"
+     *
+     * const formatters: ValueFormatters = forLanguageTag(englishUnitedStates)
+     * formatters.dateTime(0, { year: "numeric", timeZone: "UTC" })
+     * ```
+     */
+    (millis: number, options: Intl.DateTimeFormatOptions): Result.Result<string, unknown>
+  }
+  /** The date and time components of an instant in the requested zone. */
+  readonly dateTimeParts: {
+    /**
+     * Data-last.
+     *
+     * **Example** (Reuse the options for calendar parts)
+     *
+     * ```ts
+     * import type { ValueFormatters } from "@beep/locale/Formatters"
+     * import { englishUnitedStates, forLanguageTag } from "@beep/locale/Formatters"
+     *
+     * const formatters: ValueFormatters = forLanguageTag(englishUnitedStates)
+     * formatters.dateTimeParts({ month: "short", timeZone: "UTC" })(0)
+     * ```
+     */
+    (options: Intl.DateTimeFormatOptions): (millis: number) => Result.Result<DateParts, unknown>
+    /**
+     * Data-first.
+     *
+     * **Example** (Format calendar parts directly)
+     *
+     * ```ts
+     * import type { ValueFormatters } from "@beep/locale/Formatters"
+     * import { englishUnitedStates, forLanguageTag } from "@beep/locale/Formatters"
+     *
+     * const formatters: ValueFormatters = forLanguageTag(englishUnitedStates)
+     * formatters.dateTimeParts(0, { month: "short", timeZone: "UTC" })
+     * ```
+     */
+    (millis: number, options: Intl.DateTimeFormatOptions): Result.Result<DateParts, unknown>
+  }
+  /** A relative time, with language-specific words for nearby values such as yesterday. */
+  readonly relativeTime: {
+    /**
+     * Data-last.
+     *
+     * **Example** (Reuse the options for relative days)
+     *
+     * ```ts
+     * import type { ValueFormatters } from "@beep/locale/Formatters"
+     * import { englishUnitedStates, forLanguageTag } from "@beep/locale/Formatters"
+     *
+     * const formatters: ValueFormatters = forLanguageTag(englishUnitedStates)
+     * formatters.relativeTime("day")(-1)
+     * ```
+     */
+    (unit: Intl.RelativeTimeFormatUnit): (amount: number) => string
+    /**
+     * Data-first.
+     *
+     * **Example** (Format relative days directly)
+     *
+     * ```ts
+     * import type { ValueFormatters } from "@beep/locale/Formatters"
+     * import { englishUnitedStates, forLanguageTag } from "@beep/locale/Formatters"
+     *
+     * const formatters: ValueFormatters = forLanguageTag(englishUnitedStates)
+     * formatters.relativeTime(-1, "day")
+     * ```
+     */
+    (amount: number, unit: Intl.RelativeTimeFormatUnit): string
+  }
+  /** A comparison configured for the words or identifiers a column holds. */
+  readonly wordOrder: (options: Intl.CollatorOptions) => Order.Order<string>
+}
+
+/**
+ * Builds value formatters from the reader's full language tag. The column supplies the options for the value it draws.
+ *
+ * @category constructors
+ */
+export const forLanguageTag = (tag: string): ValueFormatters => ({
+  number: dual(2, (digits: Intl.StringNumericLiteral, options: Intl.NumberFormatOptions) =>
+    Result.try(() => numberFormatter(tag, options)(digits))
+  ),
+  dateTime: dual(2, (millis: number, options: Intl.DateTimeFormatOptions) =>
+    Result.try(() => new Intl.DateTimeFormat(tag, options).format(millis))
+  ),
+  dateTimeParts: dual(2, (millis: number, options: Intl.DateTimeFormatOptions) =>
+    Result.try(() => new Intl.DateTimeFormat(tag, options).formatToParts(millis))
+  ),
+  relativeTime: dual(2, (amount: number, unit: Intl.RelativeTimeFormatUnit) =>
+    new Intl.RelativeTimeFormat(tag, { numeric: "auto" }).format(amount, unit)
+  ),
+  wordOrder: (options) => {
+    const collator = new Intl.Collator(tag, options)
+    return Order.make((self, that) => Num.sign(collator.compare(self, that)))
+  }
+})
+
 /** The most fraction digits Intl writes: an amount is written in full up to this many places. */
 const mostFractionDigits = 100
 
@@ -596,7 +828,7 @@ const numberFormatOf: {
  * @category constructors
  */
 export const make = (reader: Reader): Formatters => {
-  const locale = intlLocaleOf(reader.tag)
+  const locale = LocaleTag.intlLocale(reader.tag)
   const timeZone = reader.zone.id
   const counts = new Intl.NumberFormat(locale, {
     maximumFractionDigits: mostFractionDigits,

@@ -33,6 +33,7 @@ import * as Str from "effect/String"
 
 import { KindEnding } from "@beep/doc-model/KindEnding.schema"
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { RepoPath } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
@@ -66,7 +67,32 @@ export const Layer = LiteralKit([
   $I.annotate("Layer", {
     description:
       "What a package is to the registry: a layer of a context (contract, domain, host, web), or the kernel, a driver, the client, the review kit, the infrastructure, the ontology, a tool, an app or a library"
-  })
+  }),
+  withStatics((schema) => ({
+    decodeUnknownOption: S.decodeUnknownOption(schema)
+  })),
+  withStatics((schema) => ({
+    /**
+     * A layer as a refusal names it: "a domain", "an app", "the kernel".
+     *
+     * @category models
+     */
+    layerWords: schema.match({
+      contract: () => "a contract",
+      domain: () => "a domain",
+      host: () => "a host",
+      web: () => "a web",
+      kernel: () => "the kernel",
+      driver: () => "a driver",
+      client: () => "the client",
+      review: () => "the review kit",
+      infra: () => "the infrastructure",
+      ontology: () => "the ontology",
+      tool: () => "a tool",
+      app: () => "an app",
+      library: () => "a library"
+    })
+  }))
 )
 
 export type Layer = typeof Layer.Type
@@ -94,32 +120,11 @@ export declare namespace Layer {
 }
 
 /**
- * A layer as a refusal names it: "a domain", "an app", "the kernel".
- *
- * @category models
- */
-export const layerWords: (layer: Layer) => string = Layer.match({
-  contract: () => "a contract",
-  domain: () => "a domain",
-  host: () => "a host",
-  web: () => "a web",
-  kernel: () => "the kernel",
-  driver: () => "a driver",
-  client: () => "the client",
-  review: () => "the review kit",
-  infra: () => "the infrastructure",
-  ontology: () => "the ontology",
-  tool: () => "a tool",
-  app: () => "an app",
-  library: () => "a library"
-})
-
-/**
  * A layer of a context, or the app that composes the contexts
  *
  * **Details**
  *
- * Who imports a file from another package: a layer of a context, or the app that composes the contexts.
+ * Identifies the package importing a file from another package for the boundary check.
  *
  * @category models
  */
@@ -298,6 +303,14 @@ export class Kind extends S.Opaque<Kind, { readonly brand: unique symbol }>()(
       }),
       S.OptionFromOptionalKey,
       S.withConstructorDefault(Effect.succeedNone)
+    ),
+    sourceOnly: S.Boolean.pipe(
+      S.annotateKey({
+        description:
+          "Whether only a file under a package's src/ is of the kind; a file of the ending elsewhere has no kind"
+      }),
+      S.withConstructorDefault(Effect.succeed(false)),
+      S.withDecodingDefaultTypeKey(Effect.succeed(false))
     )
   }).pipe($I.annotate("Kind", { description: "One kind of file: what it declares, who holds it, who imports it" }))
 ) {}
@@ -321,6 +334,7 @@ export declare namespace Kind {
     readonly holds?: ReadonlyArray<string>
     readonly beside?: ReadonlyArray<string>
     readonly uiHolds?: UiHolds.Encoded
+    readonly sourceOnly?: boolean
   }
 }
 
@@ -820,6 +834,13 @@ const kindRecords: { readonly [Ending in KindEnding]: Kind } = {
     declares: "the Effects a command of the terminal runs, with the schemas of what they report",
     heldBy: ["tool"],
     importedBy: everyone
+  }),
+  fixture: Kind.make({
+    declares:
+      "a third-party test runner's fixtures, adapted so its tests run behind the tool's own checks; only under a package's src/, so a test's own fixtures keep no kind",
+    heldBy: ["tool"],
+    importedBy: everyone,
+    sourceOnly: true
   })
 }
 
@@ -878,7 +899,10 @@ export const KindKey = S.String.check(
     decode: SchemaGetter.transform(Str.slice(4)),
     encode: SchemaGetter.transform((kind: string) => `./*.${kind}`)
   }),
-  $I.annotate("KindKey", { description: "A pattern key of the form ./*.<kind>, read for its kind" })
+  $I.annotate("KindKey", { description: "A pattern key of the form ./*.<kind>, read for its kind" }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
 )
 
 export type KindKey = typeof KindKey.Type
@@ -918,7 +942,10 @@ export const SpecifierKind = S.String.pipe(
     ),
     encode: SchemaGetter.forbidden(() => "an import specifier is not written from the kind it names")
   }),
-  $I.annotate("SpecifierKind", { description: "The registered kind an import specifier names by its ending" })
+  $I.annotate("SpecifierKind", { description: "The registered kind an import specifier names by its ending" }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
 )
 
 export type SpecifierKind = typeof SpecifierKind.Type
@@ -954,6 +981,24 @@ const families: Readonly<Record<string, Layer>> = {
 }
 
 /**
+ * A workspace's folder from the root, with the family and the layer the `beep` block of its `package.json` names:
+ * what `layerOf` and `uiPackageOf` read.
+ *
+ * @category getters
+ */
+export const declaredPlace = ({
+  dir,
+  beep
+}: {
+  readonly dir: string
+  readonly beep: O.Option<{ readonly family: O.Option<string>; readonly layer: O.Option<string> }>
+}): { readonly dir: string; readonly family: O.Option<string>; readonly layer: O.Option<string> } => ({
+  dir,
+  family: O.flatMap(beep, (block) => block.family),
+  layer: O.flatMap(beep, (block) => block.layer)
+})
+
+/**
  * The layer of a workspace, from its folder and the `beep` block of its `package.json`: an app by its folder, then
  * the layer the package says, then its family's. None for a workspace the registry does not ask (the root, the
  * scratchpad).
@@ -972,7 +1017,7 @@ export const layerOf = ({
   /(^|\/)apps\//.test(`${dir}/`)
     ? O.some<Layer>("app")
     : layer.pipe(
-        O.flatMap(S.decodeUnknownOption(Layer)),
+        O.flatMap(Layer.decodeUnknownOption),
         O.orElse(() => O.flatMap(family, (name) => R.get(families, name)))
       )
 
@@ -1163,7 +1208,29 @@ export declare namespace Placement {
  * @category getters
  */
 export const endingOf = (file: string): O.Option<string> =>
-  O.flatMap(S.decodeOption(RepoPath)(file), (parts) => parts.ending)
+  O.flatMap(RepoPath.decodeOption(file), (parts) => parts.ending)
+
+/**
+ * The registered kind of a file, by its ending: none when the registry knows no such ending, or when the kind is
+ * `sourceOnly` and the file is not under a package's `src/` (a test's or a scratchpad's `*.fixture.ts` is no fixture).
+ *
+ * **Example** (Reading the fixture kind only under src/)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { registeredKind } from "./Kinds.schema.ts"
+ *
+ * O.isSome(registeredKind("packages/x/src/Playwright.fixture.ts")) // => true
+ * O.isSome(registeredKind("packages/x/test/fixtures/Browser.fixture.ts")) // => false
+ * ```
+ *
+ * @category getters
+ */
+export const registeredKind = (file: string): O.Option<Kind> =>
+  endingOf(file).pipe(
+    O.flatMap((ending) => R.get(kinds, ending)),
+    O.filter((kind) => !kind.sourceOnly || /(^|\/)src\//.test(file))
+  )
 
 /**
  * The one file `internal/` holds in a UI package: the package's identity strings, which `beep create-package` writes
@@ -1222,7 +1289,7 @@ export const place = ({
           O.match(R.get(renamed, ending), {
             onSome: (to) => Placement.cases.Renamed.make({ ending, to }),
             onNone: () =>
-              O.match(R.get(kinds, ending), {
+              O.match(registeredKind(file), {
                 onNone: () => Placement.cases.Unknown.make({ ending }),
                 onSome: (kind) =>
                   A.contains(kind.heldBy, layer) &&

@@ -336,7 +336,11 @@ export class ItemQueryParams extends S.Opaque<ItemQueryParams, { readonly brand:
         '`ItemQuery` as it travels in the address of a GET: the two numbers as digits, the sorting and the filters as JSON text, the way the data table kit writes them into a query string (`?page=2&perPage=20&sort=[{"id":"name","desc":false}]&filters=[]&joinOperator=and&search=steel bracket`), and the search as typed, left out for none'
     })
   )
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(this)
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
+  static readonly encodeEffect = S.encodeEffect(this)
+}
 export declare namespace ItemQueryParams {
   /**
    * `ItemQueryParams` on the wire.
@@ -388,6 +392,8 @@ export class ItemNotFound extends S.TaggedError<ItemNotFound, { readonly brand: 
   override get [ErrorReporter.severity](): LogLevel.Severity {
     return "Info"
   }
+
+  static readonly is = S.is(this)
 }
 export declare namespace ItemNotFound {
   /**
@@ -424,6 +430,8 @@ export class ItemChanged extends S.TaggedError<ItemChanged, { readonly brand: un
   override get [ErrorReporter.severity](): LogLevel.Severity {
     return "Warn"
   }
+
+  static readonly is = S.is(this)
 }
 export declare namespace ItemChanged {
   /**

@@ -5,6 +5,7 @@
  */
 
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 
 import * as Domain from "@alchemy.run/domain"
 
@@ -61,4 +62,4 @@ export class Event extends Domain.Event(
  * @category combinators
  */
 export const evolve = (s: ImportState.State): ImportState.State =>
-  ImportState.guards.Open(s) ? ImportState.Open.make({ ...s, suggestions: s.suggestions + 1 }) : s
+  ImportState.guards.Open(s) ? ImportState.Open.make(Struct.assign(s, { suggestions: s.suggestions + 1 })) : s

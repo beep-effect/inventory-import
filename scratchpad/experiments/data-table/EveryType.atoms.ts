@@ -4,38 +4,33 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
 import * as Atom from "effect/reactivity/Atom"
 
-import { readerLocale } from "./primitives/ReaderLocale.atoms.ts"
-import { everyTypeRows, everyTypeSearch, everyTypeTable, everyTypeWords } from "./EveryType.data.tsx"
-import type { EveryTypeRow } from "./EveryType.data.tsx"
 import type { Facet } from "@beep/table-schema/Facet"
-import type { TableRows } from "@inventory/data-table/Interpret.rules"
-import { TableKeep } from "@beep/table-schema/TableAddress"
-import { withOrderShown } from "@inventory/data-table/QueryEdit.rules"
-import { facetRequestsOf } from "@inventory/data-table/TableOpening.rules"
-import { keptQuery } from "@inventory/data-table/TableKeep.atoms"
-import { TableSource } from "@inventory/data-table/TableSource.rules"
 import type { TableView } from "@beep/table-schema/TableView"
-import { summaryRequestOf } from "@inventory/data-table/TotalChoice.rules"
 import type { TableSummary } from "@beep/table-schema/Totals"
+
+import type { TableRows } from "@inventory/data-table/Interpret.rules"
+import { withOrderShown } from "@inventory/data-table/QueryEdit.rules"
+import { keepOf, keptQuery } from "@inventory/data-table/TableKeep.atoms"
+import { facetRequestsOf } from "@inventory/data-table/TableOpening.rules"
+import { TableSource } from "@inventory/data-table/TableSource.rules"
+import { summaryRequestOf } from "@inventory/data-table/TotalChoice.rules"
+
+import type { EveryTypeRow } from "./EveryType.data.tsx"
+import { everyTypeRows, everyTypeSearch, everyTypeTable, readableEveryTypeCodes } from "./EveryType.data.tsx"
+import { readerLocale } from "./primitives/ReaderLocale.atoms.ts"
 
 /**
  * Where the table keeps its query and view: in its own atoms.
  *
  * @category atoms
  */
-export const everyTypeKeep = everyTypeTable.pipe(
-  Result.match({
-    onFailure: () => TableKeep.cases.Local.make({}),
-    onSuccess: ({ definition }) => definition.keep
-  }),
-  Atom.make<TableKeep>,
-  Atom.keepAlive
-)
+export const everyTypeKeep = keepOf(everyTypeTable)
 
 const openingOrder = Result.match(everyTypeTable, {
   onFailure: () => [],
@@ -66,7 +61,11 @@ const heldSource = Atom.make((get) =>
     onFailure: () => Result.failVoid,
     onSuccess: ([rows, { metadata }]) =>
       Result.succeed(
-        TableSource.held(rows, metadata, { locale: get(readerLocale), search: everyTypeSearch, words: everyTypeWords })
+        TableSource.held(rows, metadata, {
+          locale: get(readerLocale),
+          search: everyTypeSearch,
+          words: readableEveryTypeCodes
+        })
       )
   })
 )
@@ -103,10 +102,11 @@ export const everyTypeShown = Atom.make((get): Effect.Effect<TableRows<EveryType
 export const everyTypeFacets = Atom.make((get): Effect.Effect<ReadonlyArray<Facet>, unknown> =>
   Result.match(get(heldSource), {
     onFailure: () => Effect.fail("unread" as const),
-    onSuccess: (source) => A.match(facetRequests, {
-      onEmpty: () => Effect.succeed([]),
-      onNonEmpty: (requests) => source.facets(get(everyTypeQuery), requests)
-    })
+    onSuccess: (source) =>
+      A.match(facetRequests, {
+        onEmpty: () => Effect.succeed([]),
+        onNonEmpty: (requests) => source.facets(get(everyTypeQuery), requests)
+      })
   })
 )
 

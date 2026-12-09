@@ -14,6 +14,7 @@ import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as TestClock from "effect/testing/TestClock"
 
@@ -229,7 +230,7 @@ layer(Layer.merge(catalogMemory, SecureRandom.layerWebCrypto))("upload endpoints
           Forbidden | Result.Result<{ readonly seq: number; readonly rows: number }, FileProblem> | StorageUnavailable
         > {
           const refused = yield* imports.putChunk({ ...request, payload: originalPiece }).pipe(as(member), Effect.flip)
-          expect(S.is(UploadNotFound)(refused)).toBe(true)
+          expect(UploadNotFound.is(refused)).toBe(true)
           const discarded = yield* imports.discardUpload(request).pipe(as(member))
           expect(discarded).toEqual(uploadDiscard(false))
         }),
@@ -242,7 +243,7 @@ layer(Layer.merge(catalogMemory, SecureRandom.layerWebCrypto))("upload endpoints
       const before = yield* Ref.get(ref)
       for (const member of [dana, elena]) {
         const refused = yield* imports.finishUpload(request).pipe(as(member), Effect.result)
-        expect(Result.isFailure(refused) && S.is(UploadNotFound)(refused.failure)).toBe(true)
+        expect(Result.isFailure(refused) && UploadNotFound.is(refused.failure)).toBe(true)
         const state = yield* Ref.get(ref)
         expect(state.drafts).toEqual(before.drafts)
         expect(state.activity).toEqual(before.activity)
@@ -269,7 +270,7 @@ layer(Layer.merge(catalogMemory, SecureRandom.layerWebCrypto), { buildPerTest: t
         .pipe(as(marcus), Effect.flatMap(Effect.fromResult))
       const request = { params: { id: start.id } }
       const refused = yield* imports
-        .putChunk({ ...request, payload: UploadChunk.make({ ...originalPiece, seq: 1 }) })
+        .putChunk({ ...request, payload: UploadChunk.make(Struct.assign(originalPiece, { seq: 1 })) })
         .pipe(as(marcus))
       expect(refused).toEqual(Result.fail(fileProblem.Incomplete({ fileName: uploadHead.fileName, how: "Unsent" })))
       yield* imports

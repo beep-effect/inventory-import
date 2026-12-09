@@ -6,7 +6,7 @@
  * @packageDocumentation
  */
 
-import { useAtom, useAtomValue } from "@effect/atom-react"
+import { useAtom } from "@effect/atom-react"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
@@ -18,7 +18,6 @@ import * as React from "react"
 import type { LocaleTag } from "@beep/locale/LocaleTag"
 
 import { Button } from "@inventory/ui/components/button"
-import { oneTimer } from "@inventory/ui/components/data-table/data-table-state"
 import { useDirection } from "@inventory/ui/components/direction"
 import { InputGroup, InputGroupInput } from "@inventory/ui/components/input-group"
 import { Label } from "@inventory/ui/components/label"
@@ -26,7 +25,8 @@ import { Popover, PopoverContent, PopoverTrigger } from "@inventory/ui/component
 import { Separator } from "@inventory/ui/components/separator"
 import { Slider } from "@inventory/ui/components/slider"
 
-import { boundsDraftOf, facetedRangeOf } from "./DataTableSliderFilter.atoms.ts"
+import { useBoundsDraft } from "./BoundsDraft.hook.ts"
+import { facetedRangeOf } from "./DataTableSliderFilter.atoms.ts"
 import {
   boundText,
   boxText,
@@ -36,10 +36,8 @@ import {
   getValidRangeFilterBounds,
   sliderSpan
 } from "./RangeFilter.rules.ts"
-import { BoundsDraft, RangeBoxText } from "./values/BoundsDraft.value.ts"
+import { RangeBoxText } from "./values/BoundsDraft.value.ts"
 import { KeptBounds } from "./values/KeptBounds.value.ts"
-
-const INVALID_RING_DELAY_MS = 500
 
 // The slider's two ends, as it hands them over.
 const readSliderEnds = S.decodeUnknownOption(S.Tuple([S.Finite, S.Finite]))
@@ -103,27 +101,8 @@ export const DataTableSliderFilter = ({
   const heldText = (index: 0 | 1): string =>
     O.match(value, { onNone: () => String(index === 0 ? min : max), onSome: (range) => String(range[index]) })
   // The boxes' drafts and the ring's delay are atoms of this filter's own; the delay is cleared when it leaves.
-  const [draft, setDraft] = useAtom(boundsDraftOf(id))
-  const invalidTimer = useAtomValue(oneTimer(id))
-  const setBoxes: {
-    (end: RangeBoxText): (start: RangeBoxText) => void
-    (start: RangeBoxText, end: RangeBoxText): void
-  } = dual(2, (start: RangeBoxText, end: RangeBoxText): void =>
-    setDraft((previous) => BoundsDraft.make({ start, end, showInvalid: previous.showInvalid }))
-  )
-  const setShowInvalid = (next: boolean) =>
-    setDraft((previous) => BoundsDraft.make({ start: previous.start, end: previous.end, showInvalid: next }))
+  const { draft, setBoxes, onInvalidChange } = useBoundsDraft(id)
   const settled = RangeBoxText.cases.Settled.make({})
-
-  function onInvalidChange(isInvalid: boolean) {
-    invalidTimer.cancel()
-    if (!isInvalid) {
-      setShowInvalid(false)
-      return
-    }
-    if (draft.showInvalid) return
-    invalidTimer.start(() => setShowInvalid(true), INVALID_RING_DELAY_MS)
-  }
 
   function formatValue(amount: number) {
     return boundText(amount, locale)

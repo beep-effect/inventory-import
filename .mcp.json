@@ -29,7 +29,7 @@
     "playwright": {
       "command": "bunx",
       "args": [
-        "@playwright/mcp@0.0.85",
+        "@playwright/mcp@0.0.86",
         "--headless",
         "--isolated",
         "--viewport-size",
@@ -58,6 +58,13 @@
       ],
       "env": {
         "OPENROUTER_API_KEY": "op://BEEP_SECRETS/BEEP_SECRETS/AI_OPENROUTER_API_KEY"
+      }
+    },
+    "firecrawl": {
+      "command": "sh",
+      "args": ["-c", "PATH=\"$HOME/.local/share/mise/shims:$PATH\" exec op run -- bunx firecrawl-mcp@3.42.0"],
+      "env": {
+        "FIRECRAWL_API_KEY": "op://BEEP_SECRETS/BEEP_SECRETS/AI_FIRECRAWL_API_KEY"
       }
     }
   }

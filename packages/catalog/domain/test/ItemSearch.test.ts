@@ -26,8 +26,6 @@ import {
   wordsLeftOut,
   wordsToCheck
 } from "@inventory/catalog-domain/Item/ItemSearch.rules"
-const decodeQuery = S.decodeUnknownEffect(ItemQuery)
-const decodeParams = S.decodeUnknownEffect(ItemQueryParams)
 const asked = { page: 1, perPage: 20, sorting: [], filters: [], joinOperator: "and" }
 
 /** SQLite's LIKE with `ESCAPE '\'`, ignoring case: what the server compares a pattern with. */
@@ -56,14 +54,14 @@ describe("the search in the query", () => {
     "is part of the query, at most 200 characters, and an address without it searches nothing",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | ItemQuery> {
       const longest = Str.repeat(maxSearch)("x")
-      const ok = yield* decodeQuery({ ...asked, search: longest })
+      const ok = yield* ItemQuery.decodeUnknownEffect({ ...asked, search: longest })
       expect(ok.search).toBe(longest)
-      const refused = yield* decodeQuery({ ...asked, search: `${longest}x` }).pipe(Effect.flip)
+      const refused = yield* ItemQuery.decodeUnknownEffect({ ...asked, search: `${longest}x` }).pipe(Effect.flip)
       expect(String(refused)).toContain("200")
       const params = { page: "1", perPage: "20", sort: "[]", filters: "[]", joinOperator: "and" }
-      const without = yield* decodeParams(params)
+      const without = yield* ItemQueryParams.decodeUnknownEffect(params)
       expect(without.search).toBe("")
-      const typed = yield* decodeParams({ ...params, search: "m8 washer" })
+      const typed = yield* ItemQueryParams.decodeUnknownEffect({ ...params, search: "m8 washer" })
       expect(typed.search).toBe("m8 washer")
     })
   )

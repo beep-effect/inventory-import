@@ -9,6 +9,7 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 
 import type { D1Error } from "@beep/d1/D1Error"
 
@@ -39,7 +40,7 @@ export const stagedOf = (deps: ImportStoreKit & Pick<ImportReads, "findChunks" |
         const head = yield* Draft.stagedHead(draft)
         const chunks = yield* findChunks(Scope.make({ org: organizationId, id: draft.id }))
         const rows = A.flatMap(chunks, (chunk) => chunk.rowsJson)
-        return StagedTable.make({ ...head, rows })
+        return StagedTable.make(Struct.assign(head, { rows }))
       },
       storageRefused({ step: "Imports.table", during: "Read" })
     )

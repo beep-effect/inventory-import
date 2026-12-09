@@ -34,22 +34,23 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
-import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { ignore, ignoredLines, noCheck, uncheckedLines } from "../Scratch/ScratchDirectives.rules.ts"
 import type { Silencing } from "./internal/directives.ts"
 import { silencings } from "./internal/directives.ts"
-import { codeFiles } from "./internal/listed.ts"
+import { codeFiles, unlistedCase } from "./internal/listed.ts"
 
 /**
  * The folders the law reads, from the root, each with its closing slash.
  *
  * @category constants
  */
-export const silencedRead: ReadonlyArray<string> = ["apps/", "packages/"]
+export const silencedRead: ReadonlyArray<string> = ["apps/", "packages/", "scratchpad/"]
 
 /**
  * The one folder left out, from the root: the components copied from a registry, kept as it wrote them.
@@ -77,13 +78,28 @@ export const SilencedFinding = S.TaggedUnion({
     place: S.String.pipe(S.annotateKey({ description: "The file and line, as file:line" })),
     directive: S.String.pipe(S.annotateKey({ description: "The comment's directive, as written" }))
   },
-  Unlisted: {
-    why: S.String.pipe(S.annotateKey({ description: "What git said when it could not list the files" }))
-  }
+  Unlisted: unlistedCase()
 }).pipe(
   $I.annotate("SilencedFinding", {
     description: "No comment turns a check off in code of ours, or a refusal and each place"
-  })
+  }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints.
+     *
+     * @category rendering
+     */
+    silencedSentence: schema.match({
+      Clean: ({ read }) =>
+        out(
+          `silenced:check OK  no comment turns a check off in the ${read === 1 ? "1 file" : `${read} files`} read (${notRead})`
+        ),
+      Refused: () =>
+        err(`silenced:check FAIL  a comment turns a check off. Write what each line says instead (${notRead}):`),
+      At: ({ directive, place }) => err(`${place}  ${directive} ${instead}`),
+      Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`)
+    })
+  }))
 )
 
 export type SilencedFinding = typeof SilencedFinding.Type
@@ -107,22 +123,6 @@ const notRead = `${A.join(silencedRead, " and ")} are read, tests included, but 
 /** What a place is, and what to write instead. */
 const instead =
   "turns a check off: make the line pass the check, or, for a rule with an exception, write the exception where the rule is set (an overrides entry of the package's .oxlintrc.json, as @inventory/form does); a test of the types writes @ts-expect-error"
-
-/**
- * The line each finding prints.
- *
- * @category formatting
- */
-export const silencedSentence: (finding: SilencedFinding) => Line = SilencedFinding.match({
-  Clean: ({ read }) =>
-    out(
-      `silenced:check OK  no comment turns a check off in the ${read === 1 ? "1 file" : `${read} files`} read (${notRead})`
-    ),
-  Refused: () =>
-    err(`silenced:check FAIL  a comment turns a check off. Write what each line says instead (${notRead}):`),
-  At: ({ directive, place }) => err(`${place}  ${directive} ${instead}`),
-  Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`)
-})
 
 const byLine: Order.Order<Silencing> = Order.mapInput(Order.Number, (place: Silencing) => place.line)
 

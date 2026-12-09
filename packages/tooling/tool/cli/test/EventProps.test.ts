@@ -23,9 +23,9 @@ import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import type { Report } from "../src/Report.schema.ts"
 import { render } from "../src/Report.schema.ts"
-import { eventProps, eventPropsLedger, eventPropsSentence } from "../src/commands/Laws/EventProps.check.ts"
+import { EventPropsFinding, eventProps, eventPropsLedger } from "../src/commands/Laws/EventProps.check.ts"
 import { foundIn } from "../src/commands/Laws/internal/budget.ts"
-import { isEventName, readEventProps } from "../src/commands/Laws/internal/eventPropsCode.ts"
+import { EventPropName, readEventProps } from "../src/commands/Laws/internal/eventPropsCode.ts"
 import { parsedAs } from "../src/commands/Laws/internal/tryCode.ts"
 import { uiComponentsOf, uiComponentsWithPropsOf } from "../src/commands/Laws/internal/uiComponentsCode.ts"
 import { noticesFolder, pageHeaderSource, reviewPropsSource, viewsSource } from "./support/rootSources.ts"
@@ -67,7 +67,7 @@ const inRepositoryAfter = Effect.fn("inRepositoryAfter")(function* (
     discard: true
   })
   const found = yield* eventProps()
-  return render(eventPropsSentence)(found)
+  return render(EventPropsFinding.eventPropsSentence)(found)
 })
 
 const inRepository = inRepositoryAfter({})
@@ -77,7 +77,7 @@ const places = (report: Report) =>
   A.map(printed(report), (line) => O.getOrElse(A.head(Str.split("  ")(line)), () => line))
 
 const notRead =
-  "the source of every UI package is read (a package's src/, an app's src/web/), its tests and the kit's vendored folders left out; the files in ledgers/event-props.json are listed"
+  "UI package source (a package's src/, an app's src/web/) and scratchpad experiment source are read, with tests and the kit's vendored folders left out; the files in ledgers/event-props.json are listed"
 
 const clean = `out: event-props:check OK  every prop named on<X> is a function (${notRead})`
 
@@ -101,10 +101,9 @@ export type RegionProps = {
 
 describe("laws event-props", () => {
   it("names an event prop by on and a capital letter, never onboarding or online", () => {
-    expect(A.filter(["onSave", "onX", "on", "onboarding", "online", "once", "Onward", "son"], isEventName)).toEqual([
-      "onSave",
-      "onX"
-    ])
+    expect(
+      A.filter(["onSave", "onX", "on", "onboarding", "online", "once", "Onward", "son"], EventPropName.is)
+    ).toEqual(["onSave", "onX"])
   })
 
   it("refuses an atom named on<X> in a props type of a .ts file, and passes one named for its atom", () => {
@@ -372,7 +371,7 @@ const Ref = forwardRef<HTMLDivElement, RefProps>((props, ref) => <div ref={ref} 
     )
 
     it.effect(
-      "reads only a UI package's src and an app's src/web: never a test, another layer, the vendored kit or the server",
+      "reads UI package and experiment source and skips tests, the vendored kit and other layers",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
         const props = "export type XProps = { onX: boolean }\n"
         const report = yield* inTree(
@@ -388,14 +387,17 @@ const Ref = forwardRef<HTMLDivElement, RefProps>((props, ref) => <div ref={ref} 
             "apps/shop/src/server/X.ts": props,
             "apps/shop/test/web/X.test.tsx": props,
             "packages/foundation/ui-system/ui/src/Panel.component.tsx": props,
-            "apps/shop/src/web/X.ts": props
+            "apps/shop/src/web/X.ts": props,
+            "scratchpad/experiments/probe/Probe.component.tsx": props,
+            "scratchpad/experiments/probe/test/Probe.component.tsx": props
           },
           inRepository
         )
         expect(places(report)).toEqual([
           refused,
           "err: apps/shop/src/web/X.ts:1",
-          "err: packages/foundation/ui-system/ui/src/Panel.component.tsx:1"
+          "err: packages/foundation/ui-system/ui/src/Panel.component.tsx:1",
+          "err: scratchpad/experiments/probe/Probe.component.tsx:1"
         ])
       })
     )

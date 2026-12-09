@@ -5,39 +5,42 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import type * as AsyncResult from "effect/reactivity/AsyncResult"
-
-import { LiteralKit } from "@beep/schema/LiteralKit"
 import type * as Atom from "effect/reactivity/Atom"
 
 import type * as React from "react"
 
-import type { PropertyApiName } from "@beep/table-schema/Identifier"
-import type { PropertyOrdering } from "@beep/table-schema/Ordering"
-import { $I } from "./internal/identity.ts"
-import type { CellEditKit } from "@inventory/data-table/CellEdit.atoms"
-import { alignsRight } from "@inventory/data-table/CellFormat.rules"
+import { LiteralKit } from "@beep/schema/LiteralKit"
 import type { ConditionKind } from "@beep/table-schema/Condition"
 import type { Facet } from "@beep/table-schema/Facet"
-import type { Held } from "@inventory/data-table/HoldInPlace.rules"
-import type { TableRows } from "@inventory/data-table/Interpret.rules"
-import type { Metadata } from "@inventory/data-table/Metadata.rules"
-import type { ResolvedColumn } from "@inventory/data-table/Resolve.rules"
-import type { DefinedTable } from "@inventory/data-table/Table.rules"
+import type { PropertyApiName } from "@beep/table-schema/Identifier"
+import type { PropertyOrdering } from "@beep/table-schema/Ordering"
 import type { TableQuery } from "@beep/table-schema/TableQuery"
 import type { ColumnPin } from "@beep/table-schema/TableView"
 import type { TableView } from "@beep/table-schema/TableView"
 import type { TableSummary } from "@beep/table-schema/Totals"
+
+import type { CellEditKit } from "@inventory/data-table/CellEdit.atoms"
+import { alignsRight } from "@inventory/data-table/CellFormat.rules"
+import type { Held } from "@inventory/data-table/HoldInPlace.rules"
+import type { TableRows } from "@inventory/data-table/Interpret.rules"
+import type { Metadata } from "@inventory/data-table/Metadata.rules"
 import type { CountNoun } from "@inventory/data-table/QueryWords.rules"
+import type { ResolvedColumn } from "@inventory/data-table/Resolve.rules"
+import type { DefinedTable } from "@inventory/data-table/Table.rules"
+
+import { $I } from "./internal/identity.ts"
 
 /**
  * How today's table draws a heading: its menu (`Menu`), the same with its label at the end for a column of numbers
  * (`MenuEnd`), or its label alone for a column it does not sort from its heading (`Label`). A `Label` heading's menu
- * lists Format and Group by alone, where they apply (`headingEntries` in `primitives/HeadingMenu.rules.ts`).
+ * lists Format and Group by alone, where they apply (`headingEntries`).
  *
  * @category models
  */
@@ -51,6 +54,11 @@ export const HeadingMode = LiteralKit(["Menu", "MenuEnd", "Label"]).pipe(
  * @category models
  */
 export type HeadingMode = typeof HeadingMode.Type
+
+/** Encoded heading modes. */
+export declare namespace HeadingMode {
+  export type Encoded = "Menu" | "MenuEnd" | "Label"
+}
 
 /**
  * What the menus read of a column: never its cells.
@@ -149,24 +157,35 @@ export interface TableBinding<Row> extends MenuBinding {
  */
 export const openingOf = <Row>(table: DefinedTable<Row>) => {
   const { definition, metadata } = table
-  const heading = (plain: boolean, numeric: boolean): HeadingMode => plain ? "Label" : numeric ? "MenuEnd" : "Menu"
+  const heading: {
+    (numeric: boolean): (plain: boolean) => HeadingMode
+    (plain: boolean, numeric: boolean): HeadingMode
+  } = dual(2, (plain: boolean, numeric: boolean): HeadingMode => (plain ? "Label" : numeric ? "MenuEnd" : "Menu"))
   const propertyText = (name: string) => {
     const reader = A.findFirst(metadata.ordered, (column) => column.name === name)
-    return (row: Row): string => reader.pipe(O.flatMap(found => found.value(row)), O.filter(P.isString), O.getOrElse(() => ""))
+    // The row's text in the property; a row holding no text there has none to give.
+    return (row: Row): string =>
+      reader.pipe(
+        O.flatMap((found) => found.value(row)),
+        O.match({ onNone: () => "", onSome: (value) => (P.isString(value) ? value : "") })
+      )
   }
   return {
     quickFacets: definition.opening.quickFacets,
-    headings: R.fromEntries(A.map(
-      A.zip(table.columns, definition.columns),
-      ([column, specification]): readonly [string, HeadingMode] => [
+    headings: R.fromEntries(
+      A.map(A.zip(table.columns, definition.columns), ([column, specification]): readonly [string, HeadingMode] => [
         specification.property,
         heading(specification.opening.plainHeading, alignsRight(column.property.definition.dataType))
-      ]
-    )),
+      ])
+    ),
     alwaysShown: definition.opening.alwaysShown,
-    filterKinds: R.fromEntries(A.getSomes(A.map(definition.columns, ({ property, opening }) =>
-      O.map(opening.filterKind, (kind) => [property, kind] as const)
-    ))),
+    filterKinds: R.fromEntries(
+      A.getSomes(
+        A.map(definition.columns, ({ property, opening }) =>
+          O.map(opening.filterKind, (kind) => [property, kind] as const)
+        )
+      )
+    ),
     rangeFilters: definition.opening.rangeFilters,
     defaultOrder: definition.opening.order,
     rowKey: propertyText(metadata.objectType.primaryKey),

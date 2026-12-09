@@ -15,10 +15,11 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import type { RepoError } from "../../Cli.errors.ts"
 import { Manifest } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
-import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
 
@@ -53,7 +54,32 @@ export const ScreensFinding = S.TaggedUnion({
   NoFolder: {
     where: S.String.pipe(S.annotateKey({ description: "The folder an @source line names, which does not exist" }))
   }
-}).pipe($I.annotate("ScreensFinding", { description: "Every package with screens in both lists, or what is missing" }))
+}).pipe(
+  $I.annotate("ScreensFinding", { description: "Every package with screens in both lists, or what is missing" }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints.
+     *
+     * @category rendering
+     */
+    screensSentence: schema.match({
+      Listed: ({ names }) =>
+        out(`check-screens OK  ${names.length} packages with screens, each in both lists: ${A.join(names, ", ")}`),
+      Refused: () => err("check-screens FAIL"),
+      NoBlock: () => err("  apps/inventory/vite.config.ts has no `const screenPackages = { ... }` to read"),
+      NoSource: ({ name, where, add }) =>
+        err(
+          `  ${name} has screens (${where}/src) and no \`@source\` line in apps/inventory/src/web/index.css: add @source "${add}";`
+        ),
+      NotListed: ({ name, where }) =>
+        err(
+          `  ${name} has screens and is not in \`screenPackages\` in apps/inventory/vite.config.ts with its folder (${where}): the production stylesheet would lack its classes`
+        ),
+      NoPackage: ({ name, where }) => err(`  screenPackages names ${name} at ${where}, which is no package`),
+      NoFolder: ({ where }) => err(`  index.css names the source ${where}, which does not exist`)
+    })
+  }))
+)
 
 export type ScreensFinding = typeof ScreensFinding.Type
 
@@ -228,28 +254,6 @@ export declare namespace ScreensFinding {
     | NoPackage.Encoded
     | NoFolder.Encoded
 }
-
-/**
- * The line each finding prints.
- *
- * @category formatting
- */
-export const screensSentence: (finding: ScreensFinding) => Line = ScreensFinding.match({
-  Listed: ({ names }) =>
-    out(`check-screens OK  ${names.length} packages with screens, each in both lists: ${A.join(names, ", ")}`),
-  Refused: () => err("check-screens FAIL"),
-  NoBlock: () => err("  apps/inventory/vite.config.ts has no `const screenPackages = { ... }` to read"),
-  NoSource: ({ name, where, add }) =>
-    err(
-      `  ${name} has screens (${where}/src) and no \`@source\` line in apps/inventory/src/web/index.css: add @source "${add}";`
-    ),
-  NotListed: ({ name, where }) =>
-    err(
-      `  ${name} has screens and is not in \`screenPackages\` in apps/inventory/vite.config.ts with its folder (${where}): the production stylesheet would lack its classes`
-    ),
-  NoPackage: ({ name, where }) => err(`  screenPackages names ${name} at ${where}, which is no package`),
-  NoFolder: ({ where }) => err(`  index.css names the source ${where}, which does not exist`)
-})
 
 /**
  * Compares the packages with screens against both lists.

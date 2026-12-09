@@ -75,7 +75,7 @@ const longest = (lines: ReadonlyArray<ReadonlyArray<string>>): number => {
   })
   // The plan is made, and is one a store can be handed: no reason in it is past the bound.
   const plan = confirmPlan({ draft, review: current, authors: {} })
-  expect(S.is(ConfirmPlan)(plan)).toBe(true)
+  expect(ConfirmPlan.is(plan)).toBe(true)
   return Math.max(0, ...A.map(current.rows, (row) => A.join(A.map(row.reasons, englishReason), " ").length))
 }
 

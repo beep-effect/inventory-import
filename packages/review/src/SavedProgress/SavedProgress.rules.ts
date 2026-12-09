@@ -11,6 +11,7 @@ import * as A from "effect/Array"
 import type * as DateTime from "effect/DateTime"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { fromDraft, toDraft } from "../Draft/DraftStart.rules.ts"
@@ -69,7 +70,7 @@ export const progressWith = (input: {
   const { now } = input
   return O.match(input.before, {
     onNone: () => O.some(SavedProgress.make({ ...input.change, savedAt: now })),
-    onSome: (before) => O.some(SavedProgress.make({ ...before, ...input.change, savedAt: now }))
+    onSome: (before) => O.some(SavedProgress.make(Struct.assign(before, { ...input.change, savedAt: now })))
   })
 }
 

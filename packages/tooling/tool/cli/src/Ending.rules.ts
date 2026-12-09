@@ -19,6 +19,8 @@ import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as CliError from "effect/cli/CliError"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { CheckFailed, CheckStopped, HookRefused, RepoError } from "./Cli.errors.ts"
 import { ToolFailed } from "./Tool.schema.ts"
 import { CheckRunFailed } from "./commands/Check/CheckSummary.schema.ts"
@@ -29,12 +31,15 @@ import { ForwardFailed } from "./commands/Forward/Forward.schema.ts"
  * printed what failed for a `CheckRunFailed`, a forwarded CLI for a `ForwardFailed`, and a tool for a `ToolFailed`: each only carries its exit code.
  */
 const AlreadySaid = S.Union([CheckFailed, CheckStopped, HookRefused, CheckRunFailed, ForwardFailed, ToolFailed]).pipe(
-  S.toTaggedUnion("_tag")
+  S.toTaggedUnion("_tag"),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
 )
 
 /** A failure whose words are already on the screen: one of `AlreadySaid`, help, or a message the CLI printed. */
 const alreadySaid = (error: unknown): boolean =>
-  S.is(AlreadySaid)(error) ||
+  AlreadySaid.is(error) ||
   S.is(CliError.ShowHelp)(error) ||
   (P.isObject(error) && P.isNotUndefined(CliError.getUserMessage(error)))
 
@@ -63,7 +68,7 @@ export const endingText = (cause: Cause.Cause<unknown>): O.Option<string> => {
   const failures = A.flatMap(cause.reasons, (reason) => (Cause.isFailReason(reason) ? [reason.error] : []))
   const left = A.filter(failures, (error) => !alreadySaid(error))
   if (A.isReadonlyArrayEmpty(left)) return O.none()
-  const sentences = A.flatMap(left, (error) => (S.is(RepoError)(error) ? [error.message] : []))
+  const sentences = A.flatMap(left, (error) => (RepoError.is(error) ? [error.message] : []))
   return sentences.length === left.length ? O.some(A.join(sentences, "\n")) : cause.pipe(Cause.pretty, O.some)
 }
 

@@ -100,6 +100,9 @@ export class ColumnMove extends S.Opaque<ColumnMove, { readonly brand: unique sy
    * decision: 2026-12-01-stored-import-records-new-writes-checked-old-read-leniently
    */
   static readonly toWrite = ColumnMove.check(movesItsField)
+
+  static readonly decodeEffect = S.decodeEffect(this)
+  static readonly is = S.is(this)
 }
 export declare namespace ColumnMove {
   /**

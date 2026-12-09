@@ -25,7 +25,7 @@ import * as SecureRandom from "effect/crypto/SecureRandom"
 import type { D1Shape } from "@beep/d1/D1"
 import { D1 } from "@beep/d1/D1"
 import { D1Instant } from "@beep/d1/D1Instant"
-import { Drizzle } from "@beep/d1/Drizzle"
+import { Drizzle, drizzleReads } from "@beep/d1/Drizzle"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import {
@@ -53,11 +53,10 @@ import { ChangeInsert, currentChange, previousChange } from "./changeInsert.ts"
 import { $I } from "./identity.ts"
 import { Acting, ItemInsert, OutcomeInsert } from "./importRows.ts"
 import { jsonPieces, piece } from "./pieces.ts"
-import { drizzleReads } from "./reads.ts"
 
-const RowsJson = StagedRow.pipe(S.Array, S.fromJsonString)
+const RowsJson = StagedRow.Collection.FromJson
 const DecisionJson = S.fromJsonString(RowDecision)
-const ChoicesJson = MappingChoice.pipe(S.Array, S.fromJsonString)
+const ChoicesJson = MappingChoice.Collection.FromJson
 // One stored item a question to the review read, at its revision.
 class ItemRead extends S.Opaque<ItemRead, { readonly brand: unique symbol }>()(
   S.Struct({ id: ItemId, revision: S.Int }).pipe(
@@ -189,7 +188,7 @@ const ChangeRow = StoredChangeRow.pipe(
           "takenBack"
         ]),
         recordedHow: StoredChangeRow.guards.Legacy(row)
-          ? O.some(S.is(ChangeHowWords)(row.how) ? row.how : changeHowWords[row.how])
+          ? O.some(ChangeHowWords.is(row.how) ? row.how : changeHowWords[row.how])
           : O.none(),
         change: changeFromStored(row)
       })
@@ -329,7 +328,7 @@ class ReopenRequest extends S.Opaque<ReopenRequest, { readonly brand: unique sym
     activity: S.String,
     fact: S.fromJsonString(ActivityFact),
     at: D1Instant,
-    operator: S.NullOr(S.String)
+    operator: S.OptionFromNullOr(S.String)
   }).pipe(
     $I.annotate("ReopenRequest", {
       description: "The import to reopen and the actor, activity and fact recorded with it."
@@ -344,7 +343,7 @@ class RemoveRequest extends S.Opaque<RemoveRequest, { readonly brand: unique sym
     activity: S.String,
     fact: S.fromJsonString(ActivityFact),
     at: D1Instant,
-    operator: S.NullOr(S.String)
+    operator: S.OptionFromNullOr(S.String)
   }).pipe(
     $I.annotate("RemoveRequest", {
       description: "The import to remove and the actor, activity and fact recorded with it."

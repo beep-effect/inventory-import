@@ -16,15 +16,7 @@ import type { CheckFailed, RepoError } from "../../Cli.errors.ts"
 import { example } from "../../Door.data.ts"
 import { Repo } from "../../Repo.service.ts"
 import { emit } from "../../Report.schema.ts"
-import {
-  ReleaseCheck,
-  deployable,
-  release,
-  releaseSentence,
-  tagSentence,
-  verifyHead,
-  verifyTag
-} from "./Release.task.ts"
+import { ReleaseCheck, ReleaseFinding, TagFinding, deployable, release, verifyHead, verifyTag } from "./Release.task.ts"
 
 // literal-case: typed on the command line (`beep release cut <kind>`), the ReleaseKind words
 const kind = Argument.ChoiceWithValue("kind", [
@@ -43,7 +35,7 @@ const kind = Argument.ChoiceWithValue("kind", [
  * @category programs
  */
 export const releaseCutCommand = Command.make("cut", { kind }, (args) =>
-  Effect.flatMap(release(args.kind), emit(releaseSentence))
+  Effect.flatMap(release(args.kind), emit(ReleaseFinding.releaseSentence))
 ).pipe(
   Command.provide(ReleaseCheck.layer),
   Command.withShortDescription(
@@ -66,7 +58,7 @@ const tag = Argument.String("tag").pipe(Argument.withDescription("A release tag,
  * @category programs
  */
 export const releaseVerifyCommand = Command.make("verify", { tag }, (args) =>
-  Effect.flatMap(verifyTag(args.tag), emit(tagSentence))
+  Effect.flatMap(verifyTag(args.tag), emit(TagFinding.tagSentence))
 ).pipe(
   Command.withDescription(
     "Whether a tag may deploy production: an annotated v<major>.<minor>.<patch> on origin/release/<major>.<minor>"
@@ -100,7 +92,7 @@ export const releaseVerifyHeadCommand = Command.make(
       const before = (yield* repo.exists(file)) ? yield* repo.text(file) : ""
       yield* repo.write(file, `${before}tag=${tag.value}\n`)
     }
-    return yield* emit(tagSentence)(findings)
+    return yield* emit(TagFinding.tagSentence)(findings)
   })
 ).pipe(
   Command.withDescription(

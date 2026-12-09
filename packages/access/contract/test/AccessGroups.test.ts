@@ -28,7 +28,23 @@ describe("the access groups", () => {
       activity: R.map(ActivityApi.endpoints, signedIn)
     }).toEqual({
       identity: { session: false, members: true, me: true, setLanguage: true },
-      people: { list: true, add: true, setRole: true, remove: true },
+      people: {
+        list: true,
+        add: true,
+        setRole: true,
+        remove: true,
+        listTeams: true,
+        createTeam: true,
+        renameTeam: true,
+        deleteTeam: true,
+        addTeamMember: true,
+        removeTeamMember: true,
+        listRoles: true,
+        defineRole: true,
+        listGrants: true,
+        grantRole: true,
+        revokeRole: true
+      },
       activity: { recent: true }
     })
   })
@@ -38,7 +54,18 @@ describe("the access groups", () => {
       list: [503],
       add: [403, 503],
       setRole: [403, 404, 409, 503],
-      remove: [403, 404, 409, 503]
+      remove: [403, 404, 409, 503],
+      listTeams: [503],
+      createTeam: [403, 503],
+      renameTeam: [403, 404, 503],
+      deleteTeam: [403, 404, 503],
+      addTeamMember: [403, 404, 409, 503],
+      removeTeamMember: [403, 404, 503],
+      listRoles: [503],
+      defineRole: [403, 409, 503],
+      listGrants: [503],
+      grantRole: [403, 404, 409, 503],
+      revokeRole: [403, 404, 503]
     })
   })
 })

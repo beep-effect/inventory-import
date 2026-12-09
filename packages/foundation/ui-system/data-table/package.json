@@ -33,6 +33,7 @@
     "@beep/schema": "workspace:*",
     "@beep/table-schema": "workspace:*",
     "@beep/unsafe-assert": "workspace:*",
+    "@beep/utils": "workspace:*",
     "@effect/atom-react": "catalog:",
     "@inventory/form": "workspace:*",
     "@inventory/ui": "workspace:*",

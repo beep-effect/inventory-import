@@ -625,7 +625,6 @@ const decodeCellName = S.decodeOption(CellName)
  * @category models
  */
 export class Kit<Cells extends CellsShape = {}> {
-  readonly #kit = "Kit"
   readonly byDataType: DataTypeEntries
   readonly byValueType: HashMap.HashMap<ValueTypeApiName, ValueEntry>
   readonly valueTypes: ValueTypes
@@ -680,9 +679,6 @@ export class Kit<Cells extends CellsShape = {}> {
   offersByDataType(tag: PropertyTypeKind): Offers {
     return floorOffers(this.byDataType, tag)
   }
-
-  /** Whether a value is a `Kit` made here. */
-  static readonly is = (input: unknown): input is Kit => P.isReadonlyObject(input) && #kit in input
 
   /** The floor. A missing data type, a cell of the wrong value, or an offer outside the policy is a compile error. */
   static readonly byDataType = (entries: DataTypeEntries): Kit =>

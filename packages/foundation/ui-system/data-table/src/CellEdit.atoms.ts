@@ -75,6 +75,7 @@ import type { Metadata } from "./Metadata.rules.ts"
 import { queryWords } from "./QueryWords.data.ts"
 import type { ResolvedColumn } from "./Resolve.rules.ts"
 import { saidOf } from "./Said.rules.ts"
+import { saveAnswerOf } from "./SaveAnswer.rules.ts"
 import { BoxText } from "./values/BoxText.value.ts"
 import { DraftReading } from "./values/DraftReading.value.ts"
 import { EditLine } from "./values/EditLine.value.ts"
@@ -86,8 +87,7 @@ import type { Leave } from "./values/Leave.value.ts"
 import { Message } from "./values/Message.value.ts"
 import { RecordTitle } from "./values/RecordTitle.value.ts"
 import { SaveAnswer } from "./values/SaveAnswer.value.ts"
-import type { TableWrite } from "./values/SaveRefused.value.ts"
-import { SaveRefused } from "./values/SaveRefused.value.ts"
+import type { SaveRefused, TableWrite } from "./values/SaveRefused.value.ts"
 import { Spoken } from "./values/Spoken.value.ts"
 import { State } from "./values/State.value.ts"
 
@@ -384,20 +384,11 @@ export const answerOf = <Row>(input: {
   readonly result: Result.Result<Row, SaveRefused<Row>>
 }): SaveAnswer => {
   const { metadata, column, revisionOf, result } = input
-  return Result.match(result, {
-    onSuccess: (saved) => SaveAnswer.cases.Saved.make({ saved: revisionOf(saved) }),
-    onFailure: SaveRefused.$match({
-      Invalid: ({ problem }) => SaveAnswer.cases.Refused.make({ refusal: "Invalid", problem }),
-      NotAllowed: ({ problem }) => SaveAnswer.cases.Refused.make({ refusal: "NotAllowed", problem }),
-      Unavailable: ({ problem }) => SaveAnswer.cases.Refused.make({ refusal: "Unavailable", problem }),
-      Gone: () =>
-        SaveAnswer.cases.Refused.make({
-          refusal: "Gone",
-          problem: EditProblem.make({ property: PropertyApiName.make(column.property.name), words: checkWords.gone })
-        }),
-      ChangedMeanwhile: ({ stored, revision }) =>
-        SaveAnswer.cases.ChangedMeanwhile.make({ stored: rowValueOf(metadata, column, stored), revision })
-    })
+  return saveAnswerOf({
+    result,
+    revisionOf,
+    gone: () => EditProblem.make({ property: PropertyApiName.make(column.property.name), words: checkWords.gone }),
+    storedOf: (stored) => rowValueOf(metadata, column, stored)
   })
 }
 

@@ -14,6 +14,7 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 import * as Model from "effect/schema/Model"
 
 import { ActingOperator } from "./Actor.context.ts"
@@ -55,6 +56,13 @@ const actionLabel = S.optionalKey(S.String).pipe(
 const activityWords: Readonly<Record<string, string>> = {
   AddedPerson: "Added a person",
   ChangedRole: "Changed a role",
+  CreatedTeam: "Created a team",
+  RenamedTeam: "Renamed a team",
+  DeletedTeam: "Deleted a team",
+  AddedTeamMember: "Added someone to a team",
+  RemovedTeamMember: "Removed someone from a team",
+  GrantedDefinedRole: "Granted a defined role",
+  RevokedDefinedRole: "Revoked a defined role",
   RemovedPerson: "Removed a person",
   ImportedItems: "Imported items",
   TookBackAnImport: "Took back an import",
@@ -166,6 +174,9 @@ export class Activity extends Model.Class<Activity>($I.id("Activity"))(
 ) {
   /** Keep the public title of the audit-trail item when the model identifier changes. */
   static override readonly json = super.json.annotate({ title: "Activity.json" })
+
+  static readonly decodeEffect = S.decodeEffect(this)
+  static readonly encodeEffect = S.encodeEffect(this)
 }
 
 /**
@@ -179,7 +190,7 @@ export const withActingOperator = Effect.fn("Activity.withActingOperator")(funct
   if (O.isSome(line.operator)) return line
   const acting = yield* Effect.serviceOption(ActingOperator)
   if (O.isNone(acting)) return line
-  return Activity.make({ ...line, operator: O.some(acting.value.name) })
+  return Activity.make(Struct.assign(line, { operator: O.some(acting.value.name) }))
 })
 
 export declare namespace Activity {

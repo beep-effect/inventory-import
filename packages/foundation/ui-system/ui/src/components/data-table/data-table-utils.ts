@@ -141,7 +141,7 @@ export declare namespace OrderingOperators {
    *
    * @category models
    */
-  // literal-case: The operator names in data-table configuration.
+  // literal-case: The operator names in the data table's configuration.
   export type Encoded = Extract<FilterOperator, "lt" | "lte" | "gt" | "gte">
 }
 

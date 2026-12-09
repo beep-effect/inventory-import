@@ -354,51 +354,119 @@ const fenceInfo = (line: string): { readonly language: string | null; readonly i
   return { language: O.getOrElse(A.head(Str.split(info, /\s+/)), () => info), info }
 }
 
+const trimmedAt =
+  (lines: ReadonlyArray<string>) =>
+  (index: number): string =>
+    lineAt(lines)(index).pipe(
+      O.map(Str.trim),
+      O.getOrElse(() => "")
+    )
+
+// The problems of an example's title line: its spelling and the blank line after it.
+const exampleHeadingProblems = (input: {
+  readonly heading: string
+  readonly headingIndex: number
+  readonly titled: boolean
+  readonly followsBlank: boolean
+}): ReadonlyArray<LineProblem> => {
+  const at = problem(input.headingIndex)
+  const spelling = insideHeading.test(input.heading)
+    ? at("example-heading-spelling")("Example headings are written **Example** (Title), not **Example (Title)**")
+    : at("malformed-example")("Examples must be titled **Example** (Title)")
+  return A.getSomes([
+    input.titled ? O.none() : O.some(spelling),
+    input.followsBlank
+      ? O.none()
+      : O.some(at("invalid-spacing")("Example headings must be followed by exactly one blank line"))
+  ])
+}
+
+// Where an example's code fence opens, or where its prose stops without one: a heading, a blank line before one, or a tag.
+const fenceSearch =
+  (lines: ReadonlyArray<string>) =>
+  (bodyStart: number): { readonly index: number; readonly fence: O.Option<number> } => {
+    const line = lineAt(lines)
+    const stops = (index: number): boolean =>
+      isHeadingLine(line(index)) ||
+      (Str.isEmpty(trimmedAt(lines)(index)) && isHeadingLine(line(index + 1))) ||
+      Str.startsWith("@")(trimmedAt(lines)(index))
+    let index = bodyStart
+    while (index < lines.length) {
+      const trimmed = trimmedAt(lines)(index)
+      if (isFenceLine(trimmed)) return { index, fence: O.some(index) }
+      if (stops(index)) break
+      index += 1
+    }
+    return { index, fence: O.none() }
+  }
+
+// The line that closes a code fence opened just before `codeStart`, or the end of the lines when none does.
+const fenceClose =
+  (lines: ReadonlyArray<string>) =>
+  (codeStart: number): number => {
+    let index = codeStart
+    while (index < lines.length && !O.exists(lineAt(lines)(index), isFenceClose)) index += 1
+    return index
+  }
+
+// The problems of an example's body: prose spacing, the fence's language, its close, its code and what follows it.
+const exampleBodyProblems = (input: {
+  readonly lines: ReadonlyArray<string>
+  readonly headingIndex: number
+  readonly fenceIndex: number
+  readonly bodyLines: ReadonlyArray<string>
+  readonly prose: string
+  readonly info: string | null
+  readonly code: string
+  readonly closeIndex: number
+}): ReadonlyArray<LineProblem> => {
+  const { lines, headingIndex, fenceIndex, closeIndex } = input
+  const next = closeIndex + 1
+  const followedBadly =
+    next < lines.length &&
+    !O.exists(
+      lineAt(lines)(next),
+      (written) => Str.isEmpty(Str.trim(written)) || Str.startsWith("@")(Str.trim(written))
+    )
+  const checks: ReadonlyArray<readonly [boolean, LineProblem]> = [
+    [
+      Str.isNonEmpty(input.prose) && !O.exists(A.last(input.bodyLines), isBlank),
+      problem(headingIndex)("invalid-spacing")("Example prose must be separated from code by exactly one blank line")
+    ],
+    [
+      input.info !== "ts" && input.info !== "ts check",
+      problem(fenceIndex)("example-language")("Examples must use a ts or ts check fence")
+    ],
+    [closeIndex >= lines.length, problem(fenceIndex)("malformed-example")("Examples must close the code fence")],
+    [
+      Str.isEmpty(Str.trim(input.code)),
+      problem(fenceIndex)("malformed-example")("Examples must include non-empty code")
+    ],
+    [
+      followedBadly,
+      problem(headingIndex)("invalid-spacing")(
+        "Examples must be separated from following content by exactly one blank line"
+      )
+    ]
+  ]
+  return A.map(
+    A.filter(checks, ([fails]) => fails),
+    ([, found]) => found
+  )
+}
+
 // An example from its title to its fence's close: Effect's `parseExample`, with the title written `**Example** (Title)`.
 const exampleAt =
   (lines: ReadonlyArray<string>) =>
   (headingIndex: number): Step<DocExample.Encoded> & { readonly fence: O.Option<number> } => {
-    const line = lineAt(lines)
-    const heading = line(headingIndex).pipe(
-      O.map(Str.trim),
-      O.getOrElse(() => "")
-    )
+    const heading = trimmedAt(lines)(headingIndex)
     const title = O.flatMap(O.fromNullishOr(exampleHeading.exec(heading)), (match) =>
       O.liftPredicate(Str.trim(match[1] ?? ""), Str.isNonEmpty)
     )
     const followsBlank = blankAt(lines)(headingIndex + 1)
-    const headingProblems = A.getSomes([
-      O.isNone(title)
-        ? O.some(
-            insideHeading.test(heading)
-              ? problem(headingIndex)("example-heading-spelling")(
-                  "Example headings are written **Example** (Title), not **Example (Title)**"
-                )
-              : problem(headingIndex)("malformed-example")("Examples must be titled **Example** (Title)")
-          )
-        : O.none(),
-      followsBlank
-        ? O.none()
-        : O.some(
-            problem(headingIndex)("invalid-spacing")("Example headings must be followed by exactly one blank line")
-          )
-    ])
+    const headingProblems = exampleHeadingProblems({ heading, headingIndex, titled: O.isSome(title), followsBlank })
     const bodyStart = followsBlank ? headingIndex + 2 : headingIndex + 1
-    let index = bodyStart
-    let fence = O.none<number>()
-    while (index < lines.length) {
-      const trimmed = line(index).pipe(
-        O.map(Str.trim),
-        O.getOrElse(() => "")
-      )
-      if (isFenceLine(trimmed)) {
-        fence = O.some(index)
-        break
-      }
-      if (isHeadingLine(line(index)) || (Str.isEmpty(trimmed) && isHeadingLine(line(index + 1)))) break
-      if (Str.startsWith("@")(trimmed)) break
-      index += 1
-    }
+    const { index, fence } = fenceSearch(lines)(bodyStart)
     if (O.isNone(fence)) {
       return {
         value: O.none(),
@@ -413,49 +481,23 @@ const exampleAt =
     const fenceIndex = fence.value
     const bodyLines = between(lines)([bodyStart, fenceIndex])
     const prose = joinBody(bodyLines)
-    const opened = line(fenceIndex).pipe(
+    const opened = lineAt(lines)(fenceIndex).pipe(
       O.getOrElse(() => "```"),
       fenceInfo
     )
     const codeStart = fenceIndex + 1
-    index = codeStart
-    while (index < lines.length && !O.exists(line(index), isFenceClose)) index += 1
-    const code = joinBody(between(lines)([codeStart, index]))
-    const closed = index < lines.length
-    index += 1
+    const closeIndex = fenceClose(lines)(codeStart)
+    const code = joinBody(between(lines)([codeStart, closeIndex]))
     const problems = A.appendAll(
       headingProblems,
-      A.getSomes([
-        Str.isNonEmpty(prose) && !O.exists(A.last(bodyLines), isBlank)
-          ? O.some(
-              problem(headingIndex)("invalid-spacing")(
-                "Example prose must be separated from code by exactly one blank line"
-              )
-            )
-          : O.none(),
-        opened.info !== "ts" && opened.info !== "ts check"
-          ? O.some(problem(fenceIndex)("example-language")("Examples must use a ts or ts check fence"))
-          : O.none(),
-        closed ? O.none() : O.some(problem(fenceIndex)("malformed-example")("Examples must close the code fence")),
-        Str.isEmpty(Str.trim(code))
-          ? O.some(problem(fenceIndex)("malformed-example")("Examples must include non-empty code"))
-          : O.none(),
-        index < lines.length &&
-        !O.exists(line(index), (written) => Str.isEmpty(Str.trim(written)) || Str.startsWith("@")(Str.trim(written)))
-          ? O.some(
-              problem(headingIndex)("invalid-spacing")(
-                "Examples must be separated from following content by exactly one blank line"
-              )
-            )
-          : O.none()
-      ])
+      exampleBodyProblems({ lines, headingIndex, fenceIndex, bodyLines, prose, info: opened.info, code, closeIndex })
     )
     const value = O.flatMap(title, (written) =>
       Str.isEmpty(Str.trim(code))
         ? O.none<DocExample.Encoded>()
         : O.some({ title: written, body: nonEmpty(prose), language: opened.language, info: opened.info, code })
     )
-    return { value, next: index, fence, problems }
+    return { value, next: closeIndex + 1, fence, problems }
   }
 
 interface Sections {

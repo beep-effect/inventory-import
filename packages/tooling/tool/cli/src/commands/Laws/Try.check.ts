@@ -19,9 +19,7 @@
  * `no-restricted-syntax`, a rule named `no-try…`, or no rule at all), as the deprecated-API law refuses one for its
  * rule.
  *
- * Three paths are not read, each by name and each a named exception (`tryLeftOut`): `.agents/`, the agent skills, as
- * for the deprecated-API law; `scratchpad/`, where an idea is tried under the type-checker only and this law applies
- * when its code graduates into a package; and `apps/inventory/public/theme-init.js`,
+ * Two paths are excluded: the agent skills and `apps/inventory/public/theme-init.js`,
  * which "runs before the app loads and cannot import Effect without loading the library before first paint".
  *
  * A file nested too deep (brackets, chained operators, or statements nested without braces), one too large, or one
@@ -35,8 +33,8 @@
 import * as A from "effect/Array"
 import * as S from "effect/Schema"
 
-import { scratchpadFolder } from "../../Repo.schema.ts"
-import type { Line } from "../../Report.schema.ts"
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { silencedBy } from "./internal/directives.ts"
@@ -46,18 +44,13 @@ import { TryForm, formField, readTry } from "./internal/tryCode.ts"
 /**
  * What is not read, each from the root: a folder with its closing slash, a file by its whole path. `.agents/` holds
  * the agent skills, copied as they were published and run by no part of the app or its checks, left out as for the
- * deprecated-API law. The scratchpad is where an experiment is tried, and this law applies to it when it graduates
- * into a package. `theme-init.js` "runs before the app loads and cannot import Effect without loading the library
+ * deprecated-API law. `theme-init.js` "runs before the app loads and cannot import Effect without loading the library
  * before first paint" (explorations/ideal-architecture/DECISIONS.md, 2026-11-22): the one file allowed a `try`.
  * Anything else git would commit is read, a new folder included.
  *
  * @category constants
  */
-export const tryLeftOut: ReadonlyArray<string> = [
-  ".agents/",
-  `${scratchpadFolder}/`,
-  "apps/inventory/public/theme-init.js"
-]
+export const tryLeftOut: ReadonlyArray<string> = [".agents/", "apps/inventory/public/theme-init.js"]
 
 /** The paths not read, as the output names them each time. */
 const notRead = notReadOf(tryLeftOut)
@@ -86,7 +79,28 @@ export const TryFinding = S.TaggedUnion({
 }).pipe(
   $I.annotate("TryFinding", {
     description: "No `try` statement is written, or a refusal and each place one is, or why that could not be told"
-  })
+  }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints.
+     *
+     * @category rendering
+     */
+    trySentence: schema.match({
+      Clean: () => out(`try:check OK  no try statement is written (${notRead})`),
+      Refused: () => err(`try:check FAIL  a try statement is written. Write what each line says instead (${notRead}):`),
+      Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
+      At: ({ form, inExample, place }) =>
+        err(
+          inExample
+            ? `${place}  a try statement ${TryForm.formWords(form)} in a doc comment's example: show ${insteadOf(form)}`
+            : `${place}  a try statement ${TryForm.formWords(form)}: write ${insteadOf(form)}`
+        ),
+      Silenced: ({ directive, place }) =>
+        err(`${place}  a comment that turns a rule against try off (${directive}): no comment does. Remove it`),
+      Unread: ({ place, why }) => err(`${place}  ${why}`)
+    })
+  }))
 )
 
 export type TryFinding = typeof TryFinding.Type
@@ -249,32 +263,6 @@ const insteadOf: (form: TryForm) => string = TryForm.match({
   Catch: () => forCatch,
   Finally: () => forFinally,
   Both: () => `${forCatch}; ${forFinally}`
-})
-
-const formWords: (form: TryForm) => string = TryForm.match({
-  Catch: () => "with a catch",
-  Finally: () => "with a finally",
-  Both: () => "with a catch and a finally"
-})
-
-/**
- * The line each finding prints.
- *
- * @category formatting
- */
-export const trySentence: (finding: TryFinding) => Line = TryFinding.match({
-  Clean: () => out(`try:check OK  no try statement is written (${notRead})`),
-  Refused: () => err(`try:check FAIL  a try statement is written. Write what each line says instead (${notRead}):`),
-  Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
-  At: ({ form, inExample, place }) =>
-    err(
-      inExample
-        ? `${place}  a try statement ${formWords(form)} in a doc comment's example: show ${insteadOf(form)}`
-        : `${place}  a try statement ${formWords(form)}: write ${insteadOf(form)}`
-    ),
-  Silenced: ({ directive, place }) =>
-    err(`${place}  a comment that turns a rule against try off (${directive}): no comment does. Remove it`),
-  Unread: ({ place, why }) => err(`${place}  ${why}`)
 })
 
 /**

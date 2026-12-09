@@ -7,7 +7,6 @@
 
 import * as A from "effect/Array"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import type { DocApi } from "@beep/doc-model/DocModel.schema"
@@ -53,7 +52,7 @@ export const categoryFindings = (api: DocApi) => {
   if (A.isReadonlyArrayEmpty(tags))
     return [{ rule: "missing", message: "Public JSDoc must include @category" }] satisfies Array<Finding>
   const found = A.flatMap(tags, (tag): Array<Finding> => [
-    ...(!S.is(DocCategory)(tag)
+    ...(!DocCategory.is(tag)
       ? [
           {
             rule: "outside" as const,

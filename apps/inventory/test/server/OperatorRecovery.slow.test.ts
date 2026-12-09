@@ -23,6 +23,7 @@ import type { Pool } from "pg"
 import type { BetterAuthShape } from "@beep/better-auth/BetterAuth"
 import { BetterAuth } from "@beep/better-auth/BetterAuth"
 import { D1Binding } from "@beep/d1/D1"
+import { JsonValue } from "@beep/schema/Wire"
 
 import { trialSignIn } from "@inventory/access-host/TrialSignIn"
 
@@ -34,7 +35,7 @@ const operatorEmail = "operator@example.test"
 const memberEmail = "member@example.test"
 const password = "a-password-for-the-recovery-fixture"
 const operationId = "a55d7f83-59d6-463f-9542-41db49c7c575"
-const jsonText = (value: S.Json) => S.encodeEffect(S.fromJsonString(S.Json))(value).pipe(Effect.orDie)
+const jsonText = (value: S.Json) => JsonValue.FromJson.encodeEffect(value).pipe(Effect.orDie)
 
 // Only account creation uses the setup API. Every browser session is issued by the trial handler.
 const createAccountOn = (pool: Pool) => {

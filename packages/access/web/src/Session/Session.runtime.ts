@@ -177,7 +177,7 @@ export const askSession = (
     return request(setup.sessionPath, { credentials: "same-origin" }).pipe(
       Effect.flatMap((response) => {
         if (response.ok) {
-          const language = S.decodeUnknownOption(Shipped)(response.headers.get("content-language"))
+          const language = Shipped.decodeUnknownOption(response.headers.get("content-language"))
           const zone = S.decodeUnknownOption(S.TimeZoneNamedFromString)(response.headers.get(timeZoneHeader))
           O.map(language, (tag) => received(tag, zone))
           return O.match(O.fromNullOr(response.body), { onNone: () => Effect.succeed(""), onSome: readSessionBody })

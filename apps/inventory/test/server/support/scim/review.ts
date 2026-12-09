@@ -4,7 +4,6 @@ import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as Queue from "effect/Queue"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as HttpClient from "effect/http/HttpClient"
@@ -17,7 +16,7 @@ import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
 import { ImportNotFound } from "@inventory/catalog-domain/Import/Import.rejection"
 import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
-import { memberPathOf, serverPathOf } from "@inventory/model-app/HostedModel"
+import { HostedModel } from "@inventory/model-app/HostedModel"
 
 /** Open the member's streamed HTTP read before SCIM runs. An independent editor causes its next update. */
 export const openReview = Effect.fn("test.openReview")(function* (input: {
@@ -26,17 +25,16 @@ export const openReview = Effect.fn("test.openReview")(function* (input: {
   readonly cookie: string
   readonly editor: string
 }): Effect.fn.Return<{ readonly assertClosed: Effect.Effect<void> }, unknown, Scope.Scope> {
-  const server = yield* CatalogServerApi.clientHttp("http://model" + serverPathOf("catalog")).pipe(
+  const server = yield* CatalogServerApi.clientHttp("http://model" + HostedModel.serverPath("catalog")).pipe(
     Effect.provideService(HttpClient.HttpClient, input.http)
   )
-  const member = yield* CatalogMemberApi.clientHttp("http://model" + memberPathOf("catalog")).pipe(
+  const member = yield* CatalogMemberApi.clientHttp("http://model" + HostedModel.memberPath("catalog")).pipe(
     Effect.provideService(HttpClient.HttpClient, input.http)
   )
   const { importId } = input
   const matches = A.map(fields, (field) => ColumnMatch.cases.None.make({ field }))
-  const encode = S.encodeEffect(ColumnsText)
-  const columns = yield* encode(fieldColumnsOf(matches))
-  const selected = yield* encode(
+  const columns = yield* ColumnsText.encodeEffect(fieldColumnsOf(matches))
+  const selected = yield* ColumnsText.encodeEffect(
     fieldColumnsOf([
       ...matches,
       ColumnMatch.cases.Heading.make({
@@ -68,7 +66,7 @@ export const openReview = Effect.fn("test.openReview")(function* (input: {
       const next = yield* member.ImportStatus.get(importId, { headers: editor.headers, atLeast: [staged, changed] })
       expect(next).toMatchObject({ status: "Open", changes: 1 })
       const ended = yield* Fiber.join(watching)
-      expect(Result.isFailure(ended) && S.is(ImportNotFound)(ended.failure)).toBe(true)
+      expect(Result.isFailure(ended) && ImportNotFound.is(ended.failure)).toBe(true)
       const queued = yield* Queue.size(frames)
       expect(queued).toBe(0)
     }).pipe(Effect.orDie)

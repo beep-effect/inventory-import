@@ -7,7 +7,6 @@
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { PushUrl } from "./Push.schema.ts"
@@ -21,7 +20,7 @@ import { keptPushTarget } from "./PushHook.rules.ts"
 export const pushOrigin = (output: string): O.Option<PushUrl> =>
   A.match(Str.split("\n")(output), {
     onEmpty: O.none,
-    onNonEmpty: ([url]) => (output === `${url}\n` ? S.decodeOption(PushUrl)(url) : O.none())
+    onNonEmpty: ([url]) => (output === `${url}\n` ? PushUrl.decodeOption(url) : O.none())
   })
 
 /**

@@ -49,8 +49,7 @@ type ActsOptions = NonNullable<Parameters<Client["ImportActs"]["list"]>[1]>
  *
  * @category converting
  */
-export const reviewNoticeFromText = (text: string) =>
-  O.flatMap(S.encodeOption(ActionNoticeText)(text), decodeActionNotice)
+export const reviewNoticeFromText = (text: string) => O.flatMap(ActionNoticeText.encodeOption(text), decodeActionNotice)
 
 /**
  * The rows a recorded group decision covers, read from the text it was stored as.
@@ -58,7 +57,7 @@ export const reviewNoticeFromText = (text: string) =>
  * @category converting
  */
 export const decodeGroupRows = (rows: GroupRows.Encoded): Effect.Effect<GroupRows, S.SchemaError> =>
-  S.decodeEffect(GroupRows)(rows)
+  GroupRows.decodeEffect(rows)
 
 /**
  * An import's recorded acts that match `where`, read page by page as the model pages them.
@@ -106,8 +105,6 @@ const findStep = (input: Input): Effect.Effect<O.Option<DecisionStep>, StepsErro
     Stream.runHead
   )
 
-const isGroupAct = S.is(GroupDecided.Event)
-
 const groupActs = ({
   client,
   importId,
@@ -118,7 +115,7 @@ const groupActs = ({
 > =>
   A.isReadonlyArrayNonEmpty(changes)
     ? importActs({ client, importId, where: { change: { in: changes } } }).pipe(
-        Stream.filter(isGroupAct),
+        Stream.filter(GroupDecided.Event.is),
         Stream.runCollect
       )
     : Effect.succeed([])
@@ -170,7 +167,7 @@ export const queueHistoryPress = Effect.fnUntraced(function* (
   if (input.direction === "Undo") return yield* undo({ ...input, selected })
   if (!selected.redo) return O.none()
   const { importId, commandId, read } = input
-  const notice = yield* selected.notice.pipe(O.map(S.decodeEffect(ActionNoticeText)), Effect.transposeOption)
+  const notice = yield* selected.notice.pipe(O.map(ActionNoticeText.decodeEffect), Effect.transposeOption)
   // Keep the place that backed the press. A decision received after the press must still be able to refuse it.
   const life = {
     importId,

@@ -8,7 +8,6 @@
 import { describe, it } from "@effect/vitest"
 import { assertFalse } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
-import * as S from "effect/Schema"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import { EnvAssignment, EnvLine } from "@beep/infra/OpReferences"
@@ -23,7 +22,7 @@ describe("a plan's source of a setting", () => {
       const asserts = new TestSchema.Asserts(PlanSource)
       yield* asserts.decoding().succeedEffect({ from: "Nowhere" })
       yield* asserts.decoding().succeedEffect({ from: "Environment", variable: "SIGN_UP" })
-      assertFalse(S.is(PlanSource)({ from: "Environment", variable: "sign up" }))
+      assertFalse(PlanSource.is({ from: "Environment", variable: "sign up" }))
       new TestSchema.Asserts(PlanSource).arbitrary().verifyGeneration()
       for (const stage of ["prod", "staging", "pr-42", "test_ben", "dev_ben"]) {
         const plan = planOf(stage)

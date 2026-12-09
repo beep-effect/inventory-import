@@ -6,6 +6,8 @@
 
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "../../internal/identity.ts"
 
 /**
@@ -23,7 +25,10 @@ export const Step = S.String.check(S.isMinLength(1), S.isMaxLength(64)).pipe(
   $I.annotate("Step", {
     description: "The id of one press on the review that changed something",
     examples: ["0f8fad5b-d9cb-469f-a165-70867728950e"]
-  })
+  }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
 )
 
 export type Step = typeof Step.Type

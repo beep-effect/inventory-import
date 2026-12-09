@@ -16,6 +16,7 @@ import * as Str from "effect/String"
 import type { DurableObjectStorage, SqlStorage, SqlStorageValue } from "@cloudflare/workers-types"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "./identity.ts"
 import { encodeRehearsalSnapshot, rehearsalSnapshotByteLimit } from "./rehearsalEnvelope.ts"
@@ -38,7 +39,7 @@ const IntegerText = S.String.check(
     },
     { description: "A canonical decimal integer in the signed SQLite int64 range." }
   )
-)
+).pipe(withStatics((schema) => ({ is: S.is(schema) })))
 // SQLite REAL holds both infinities, and the snapshot codec preserves them; only NaN is refused.
 const RealNumber = S.declare((value: unknown): value is number => P.isNumber(value) && !Number.isNaN(value), {
   description: "A SQLite REAL value."
@@ -57,7 +58,7 @@ const Cell = S.Union([
   S.Tuple([S.Literal("text"), TextHex]).annotateKey({ description: "The exact bytes of a SQLite TEXT value." }),
   // literal-case: SQLite's typeof() word for a BLOB
   S.Tuple([S.Literal("blob"), S.instanceOf(ArrayBuffer)]).annotateKey({ description: "A SQLite BLOB." })
-])
+]).pipe(withStatics((schema) => ({ is: S.is(schema) })))
 class SqlRow extends S.Opaque<SqlRow, { readonly brand: unique symbol }>()(
   S.Struct({
     rowid: IntegerText.annotateKey({ description: "The exact signed SQLite rowid as decimal text." }),
@@ -69,10 +70,14 @@ class SqlRow extends S.Opaque<SqlRow, { readonly brand: unique symbol }>()(
 const SqlIdentifier = S.NonEmptyString.check(
   S.makeFilter((value) => !Str.includes(value, "\0"), { description: "A SQLite identifier without NUL." })
 )
-const Columns = S.Array(SqlIdentifier.annotateKey({ description: "One stored column name." })).check(
-  S.isMinLength(1),
-  S.isMaxLength(maxColumns)
-)
+const Columns = S.Array(SqlIdentifier.annotateKey({ description: "One stored column name." }))
+  .check(S.isMinLength(1), S.isMaxLength(maxColumns))
+  .pipe(
+    withStatics((schema) => ({
+      is: S.is(schema),
+      equivalence: S.toEquivalence(schema)
+    }))
+  )
 class SqlTable extends S.Opaque<SqlTable, { readonly brand: unique symbol }>()(
   S.Struct({
     name: SqlIdentifier.annotateKey({ description: "The table name." }),
@@ -109,13 +114,10 @@ class SqlObject extends S.Opaque<SqlObject, { readonly brand: unique symbol }>()
       )
     )
     .pipe($I.annotate("SqlObject", { description: "One user table or explicit index of the SQLite catalog." }))
-) {}
-const isCell = S.is(Cell)
-const isIntegerText = S.is(IntegerText)
-const isSqlObject = S.is(SqlObject)
-const isColumns = S.is(Columns)
-const sameColumns = S.toEquivalence(Columns)
-const sameTableNames = S.toEquivalence(S.Array(S.String))
+) {
+  static readonly is = S.is(this)
+}
+const TableNames = S.Array(S.String).pipe(withStatics((schema) => ({ equivalence: S.toEquivalence(schema) })))
 
 /**
  * The coherent storage of one source object.
@@ -144,7 +146,9 @@ export class RehearsalStorageSnapshot extends S.Opaque<RehearsalStorageSnapshot,
       description: "The user tables and their rows."
     })
   }).pipe($I.annotate("RehearsalStorageSnapshot", { description: "The coherent storage of one source object." }))
-) {}
+) {
+  static readonly is = S.is(this)
+}
 
 export declare namespace RehearsalStorageSnapshot {
   /**
@@ -178,8 +182,6 @@ export declare namespace RehearsalStorageSnapshot {
     }>
   }
 }
-
-const isSnapshot = S.is(RehearsalStorageSnapshot)
 
 class RehearsalStorageRefused extends S.TaggedError<RehearsalStorageRefused, { readonly brand: unique symbol }>(
   $I.id("RehearsalStorageRefused")
@@ -240,7 +242,7 @@ const rowidAlias = (columns: ReadonlyArray<string>): string =>
 
 const validateSchema = (schema: ReadonlyArray<CatalogEntry>) => {
   if (schema.length > maxSchemaEntries) refused("Object has too many SQL catalog entries.")
-  if (!A.every(schema, (entry) => isSqlObject(entry))) refused("The object contains unsupported SQL schema.")
+  if (!A.every(schema, (entry) => SqlObject.is(entry))) refused("The object contains unsupported SQL schema.")
 }
 
 // Cloudflare reserves `_cf_` and the local runtime keeps its own `__miniflare_` tables: neither is user storage.
@@ -266,7 +268,7 @@ const schemaFrom = (sql: SqlStorage): ReadonlyArray<SqlObject> => {
   )
   for (const entry of entries) {
     if (isRuntimeReserved(entry.table)) continue
-    if (!isSqlObject(entry)) refused("The object contains unsupported SQL schema.")
+    if (!SqlObject.is(entry)) refused("The object contains unsupported SQL schema.")
     schema.push(entry)
   }
   if (schema.length > maxSchemaEntries) refused("Object has too many SQL catalog entries.")
@@ -288,16 +290,16 @@ const columnsFrom: {
     (column) => column.name
   )
   const visible = sql.exec(`SELECT * FROM ${quote(name)} LIMIT 0`).columnNames
-  if (!isColumns(declared) || !sameColumns(declared, visible)) {
+  if (!Columns.is(declared) || !Columns.equivalence(declared, visible)) {
     refused("The object contains unsupported SQL columns.")
   }
   return declared
 })
 
 const rowFrom = ([rowid, ...data]: ReadonlyArray<SqlStorageValue>): SqlRow => {
-  if (!isIntegerText(rowid)) refused("A stored SQLite rowid could not be preserved.")
+  if (!IntegerText.is(rowid)) refused("A stored SQLite rowid could not be preserved.")
   const cells = A.map(A.chunksOf(data, 2), (cell) =>
-    isCell(cell) ? cell : refused("A stored SQLite value could not be preserved.")
+    Cell.is(cell) ? cell : refused("A stored SQLite value could not be preserved.")
   )
   return SqlRow.make({ rowid, cells })
 }
@@ -392,7 +394,7 @@ export const capture = Effect.fn("Rehearsal.capture")(function* (
   const finalAlarm = yield* Effect.promise(() => storage.getAlarm())
   const finalBookmark = yield* Effect.promise(() => storage.getCurrentBookmark())
   if (bookmark !== finalBookmark || nativeAlarmMs !== finalAlarm) refused("Source storage changed during capture.")
-  if (!isSnapshot(snapshot)) refused("Source storage could not be represented faithfully.")
+  if (!RehearsalStorageSnapshot.is(snapshot)) refused("Source storage could not be represented faithfully.")
   encoded(snapshot)
   return snapshot
 })
@@ -428,7 +430,7 @@ export const storageCounts = (snapshot: Content) => ({
 const validateStorageMembership = ({ kv, schema, tables }: Content): void => {
   const catalogNames = A.map(A.filter(schema, isTable), ({ name }) => name)
   const tableNames = A.map(tables, ({ name }) => name)
-  if (!sameTableNames(catalogNames, tableNames) || A.some(kv, ([, value]) => P.isUndefined(value))) {
+  if (!TableNames.equivalence(catalogNames, tableNames) || A.some(kv, ([, value]) => P.isUndefined(value))) {
     refused("The snapshot's storage does not match its schema.")
   }
   for (const { columns, rows } of tables) {
@@ -438,7 +440,7 @@ const validateStorageMembership = ({ kv, schema, tables }: Content): void => {
 }
 
 const validatedContent = (input: unknown): Content => {
-  if (!isSnapshot(input)) refused("Invalid rehearsal storage snapshot.")
+  if (!RehearsalStorageSnapshot.is(input)) refused("Invalid rehearsal storage snapshot.")
   // The codec refuses unsupported structured values and bounds the complete encoding.
   encoded(input)
   const { kv, schema, tables } = input
@@ -470,7 +472,7 @@ const insertRows: {
   (table: TableContent): (sql: SqlStorage) => void
   (sql: SqlStorage, table: TableContent): void
 } = dual(2, (sql: SqlStorage, { name, columns, rows }: TableContent): void => {
-  if (!sameColumns(columns, columnsFrom(sql, name))) refused("Approved DDL produced different columns.")
+  if (!Columns.equivalence(columns, columnsFrom(sql, name))) refused("Approved DDL produced different columns.")
   const targets = A.join(A.map([rowidAlias(columns), ...columns], quote), ", ")
   for (const { rowid, cells } of rows) {
     const bindings = A.map(cells, ([kind, value]) => (kind === "text" ? textBytes(value) : value))

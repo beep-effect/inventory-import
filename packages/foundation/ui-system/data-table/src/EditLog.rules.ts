@@ -23,6 +23,7 @@ import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
+import * as Struct from "effect/Struct"
 
 import type { RecordKey, Revision } from "@beep/table-schema/Edit"
 import { CellEdit, EditLog, EditValue, LogNote, SavedEdit, SentEdit, UndoRefused } from "@beep/table-schema/Edit"
@@ -175,7 +176,7 @@ const afterSave: {
       : dropRow(log, edit.row, LogNote.cases.EarlierDropped.make({ row: edit.row }))
   const wrote = HashMap.set(dropped.log.wrote, edit.row, saved)
   if (!wroteIt) return { log: withEdits(dropped.log, { wrote }), notes: dropped.notes }
-  const entry = SavedEdit.make({ ...edit, saved })
+  const entry = SavedEdit.make(Struct.assign(edit, { saved }))
   // The value it replaced is not one its column can hold: nothing is written back, so the edit is not undone.
   if (EditValue.guards.NotOwn(edit.before))
     return {

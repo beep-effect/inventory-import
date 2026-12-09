@@ -9,13 +9,12 @@ import * as Config from "effect/Config"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
-import { pipe } from "effect/Function"
+import { dual, pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
-import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
@@ -27,7 +26,7 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { TransferStopped } from "./AgentRecordTool.errors.ts"
 import { examples } from "./Door.data.ts"
-import { LocalEnrollment, LocalEnrollmentFromJson } from "./LocalEnrollment.schema.ts"
+import { LocalEnrollment } from "./LocalEnrollment.schema.ts"
 import { enroll, send } from "./Transfer.task.ts"
 
 const enrollment = Flag.String("enrollment").pipe(
@@ -76,6 +75,18 @@ export const urlOf = (value: string | undefined) => {
     ? Effect.succeed(url.origin)
     : Effect.fail(TransferStopped.make({ reason: "Give the Worker HTTPS origin with --worker or in the enrollment." }))
 }
+/** The Worker origin the enrollment file saved; a stop with the reason given when the file cannot be read as one. */
+const savedWorker: {
+  (reason: string): (file: string) => Effect.Effect<string | undefined, TransferStopped, FileSystem.FileSystem>
+  (file: string, reason: string): Effect.Effect<string | undefined, TransferStopped, FileSystem.FileSystem>
+} = dual(2, (file: string, reason: string): Effect.Effect<string | undefined, TransferStopped, FileSystem.FileSystem> =>
+  FileSystem.FileSystem.pipe(
+    Effect.flatMap((fs) => fs.readFileString(file)),
+    Effect.flatMap(LocalEnrollment.FromJson.decodeEffect),
+    Effect.mapBoth({ onSuccess: (local) => local.worker, onFailure: () => TransferStopped.make({ reason }) })
+  )
+)
+
 type CommandError = Config.ConfigError | PlatformError.PlatformError | TransferStopped
 type Services = FileSystem.FileSystem | Path.Path | HttpClient.HttpClient | ChildProcessSpawner.ChildProcessSpawner
 
@@ -128,21 +139,14 @@ export const enrollCommand = Command.make(
       },
       { concurrency: 1 }
     )
-    const fs = yield* FileSystem.FileSystem
     const fallback = O.isNone(args.worker)
-      ? yield* fs.readFileString(locations.enrollmentFile).pipe(
-          Effect.flatMap(S.decodeEffect(LocalEnrollmentFromJson)),
-          Effect.mapBoth({
-            onSuccess: (local) => local.worker,
-            onFailure: () => TransferStopped.make({ reason: "Give --worker for the first enrollment." })
-          })
-        )
+      ? yield* savedWorker(locations.enrollmentFile, "Give --worker for the first enrollment.")
       : undefined
     const url = yield* args.worker.pipe(
       O.getOrElse(() => fallback),
       urlOf
     )
-    const local = yield* S.decodeUnknownEffect(LocalEnrollment)({
+    const local = yield* LocalEnrollment.decodeUnknownEffect({
       person: args.person,
       machine: args.machine,
       worker: url,
@@ -197,20 +201,10 @@ export const sendCommand = Command.make(
   },
   Effect.fnUntraced(function* (args): Effect.fn.Return<void, CommandError, Services> {
     const locations = yield* files(args)
-    const fs = yield* FileSystem.FileSystem
     const given = yield* O.match(args.worker, {
       onSome: Effect.succeed,
       onNone: () =>
-        fs.readFileString(locations.enrollmentFile).pipe(
-          Effect.flatMap(S.decodeEffect(LocalEnrollmentFromJson)),
-          Effect.mapBoth({
-            onSuccess: (local) => local.worker,
-            onFailure: () =>
-              TransferStopped.make({
-                reason: "Unable to read the enrollment; give --worker or check the enrollment."
-              })
-          })
-        )
+        savedWorker(locations.enrollmentFile, "Unable to read the enrollment; give --worker or check the enrollment.")
     })
     const url = yield* urlOf(given)
     const summary = yield* send({ ...locations, url, data: O.getOrElse(args.data, () => locations.data) })

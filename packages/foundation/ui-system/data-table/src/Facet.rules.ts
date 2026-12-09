@@ -19,9 +19,8 @@ import type { FacetRequest } from "@beep/table-schema/Facet"
 import { Facet, FacetValue } from "@beep/table-schema/Facet"
 import * as FilterModel from "@beep/table-schema/Filter"
 import * as FilterBehavior from "@beep/table-schema/FilterBehavior"
-import { UnknownProperty } from "@beep/table-schema/FilterPolicy"
 import type { PropertyApiName } from "@beep/table-schema/Identifier"
-import { PropertyByName, PropertySelector, PropertyType } from "@beep/table-schema/Property"
+import { PropertySelector, PropertyType } from "@beep/table-schema/Property"
 import { operandCodec, operandType } from "@beep/table-schema/PropertyBehavior"
 import type { Refusal } from "@beep/table-schema/QueryRefused"
 import type { TableQuery } from "@beep/table-schema/TableQuery"
@@ -29,10 +28,11 @@ import type { ScalarValue } from "@beep/table-schema/Value"
 
 import { compileFilter } from "./Evaluate.rules.ts"
 import type { HeldOptions } from "./Interpret.rules.ts"
-import type { Metadata, PropertyReader } from "./Metadata.rules.ts"
+import type { Metadata } from "./Metadata.rules.ts"
 import type { Scalar } from "./Order.rules.ts"
 import { isBlank, isBlankFor, shownOrder, sortable } from "./Order.rules.ts"
 import { conditionsOf, joinOf } from "./QueryEdit.rules.ts"
+import { collect, readerOf, unknownProperty } from "./Readers.rules.ts"
 import { matchesSearch, wordsOf } from "./Search.rules.ts"
 
 type ObjectFilter = FilterModel.ObjectFilter
@@ -163,13 +163,6 @@ export const facetScope: {
   })
 )
 
-const readerOf: {
-  (name: string): <Row>(metadata: Metadata<Row>) => O.Option<PropertyReader<Row, unknown>>
-  <Row>(metadata: Metadata<Row>, name: string): O.Option<PropertyReader<Row, unknown>>
-} = dual(2, <Row>(metadata: Metadata<Row>, name: string): O.Option<PropertyReader<Row, unknown>> =>
-  A.findFirst(metadata.ordered, (reader) => reader.name === name)
-)
-
 // Every scalar a value holds: the value, or each element of a list.
 const elementsOf = (value: unknown): ReadonlyArray<unknown> =>
   A.isArray(value) ? A.flatMap(value, elementsOf) : A.of(value)
@@ -218,14 +211,6 @@ const counter: {
       A.reduce(rows, 0, (count, row) => (keep(row) && searched(row) ? count + 1 : count))
     )
 })
-
-const unknownProperty = (property: PropertyApiName): Counted<never> =>
-  Result.fail(A.of(UnknownProperty.make({ property: PropertyByName.make({ apiName: property }), operator: "IsNull" })))
-
-const collect = <A>(results: ReadonlyArray<Counted<A>>): Counted<ReadonlyArray<A>> => {
-  const refused = A.flatten(A.getFailures(results))
-  return A.isReadonlyArrayNonEmpty(refused) ? Result.fail(refused) : Result.succeed(A.getSuccesses(results))
-}
 
 /**
  * The values of one column with their counts: the codes its property declares (listed even at 0), then every other
@@ -313,7 +298,7 @@ export const facetValues: {
   const { rows, metadata, options } = held
   const property = request.property
   return O.match(readerOf(metadata, property), {
-    onNone: () => unknownProperty(property),
+    onNone: () => Result.fail(unknownProperty(property)),
     onSome: (reader) => {
       const type = reader.definition.dataType
       const isList = PropertyType.guards.Array(type)
@@ -452,7 +437,7 @@ export const facetBounds: {
   3,
   <Row>({ rows, metadata, options, within }: Held<Row>, query: TableQuery, property: PropertyApiName): Counted<Facet> =>
     O.match(readerOf(metadata, property), {
-      onNone: () => unknownProperty(property),
+      onNone: () => Result.fail(unknownProperty(property)),
       onSome: (reader) => {
         const type = reader.definition.dataType
         // Under "all" a range can show only rows the other conditions leave; under "any" a range ORed with them can

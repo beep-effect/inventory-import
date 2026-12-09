@@ -25,6 +25,8 @@ options:
   - Leave deploys hosted
 recommended: PR-equivalent checks
 answer: PR-equivalent checks
+superseded_by:
+  - "explorations/check-selection/decisions/2026-12-05-local-runs-the-first-stage-only#run every locally reproducible check that hosted CI selects for that change"
 ---
 
 Benjamin chose **PR-equivalent checks** (recommended) over **Always run every check** and **Target recent failures**. Before publishing or updating a PR, test the proposed merge with freshly fetched main and run every locally reproducible check that hosted CI selects for that change.

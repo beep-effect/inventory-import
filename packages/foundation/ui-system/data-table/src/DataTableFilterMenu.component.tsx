@@ -29,6 +29,7 @@ import { Badge } from "@inventory/ui/components/badge"
 import { Button } from "@inventory/ui/components/button"
 import { Calendar } from "@inventory/ui/components/calendar"
 import { oneTimer } from "@inventory/ui/components/data-table/data-table-state"
+import { formatFilterDate } from "@inventory/ui/components/data-table/data-table-utils"
 import { useDirection } from "@inventory/ui/components/direction"
 import {
   Faceted,
@@ -70,7 +71,7 @@ import { DataTableRangeFilter } from "./DataTableRangeFilter.component.tsx"
 import { draftOf, textsFor } from "./FilterMenu.rules.ts"
 import { getIsEditableTarget, getIsRemoveKey } from "./MenuKeys.rules.ts"
 import { joinWords } from "./QueryWords.data.ts"
-import { dateOfDay, dayOfDate, daysLabel } from "./RangeFilter.rules.ts"
+import { dateOfDay, daysLabel } from "./RangeFilter.rules.ts"
 import type { FilterMenuRow } from "./values/FilterMenuState.value.ts"
 import type { RowDraft } from "./values/FilterMenuState.value.ts"
 
@@ -797,7 +798,7 @@ function DateFilterValue({
   const endDate = O.flatMap(endDay, dateOfDay)
   // A day the calendar picked, written as the condition holds it; an end not picked is written empty.
   const pickedDay = (picked: Date | undefined): string =>
-    O.match(O.fromUndefinedOr(picked), { onNone: () => "", onSome: dayOfDate })
+    O.match(O.fromUndefinedOr(picked), { onNone: () => "", onSome: formatFilterDate })
   const dayText = O.map(startDay, (from) => daysLabel(from, isTwo(draft.operator) ? endDay : O.none(), locale))
 
   return (
@@ -855,7 +856,7 @@ function DateFilterValue({
                 ...draft,
                 texts: O.match(O.fromUndefinedOr(date), {
                   onNone: (): ReadonlyArray<string> => [],
-                  onSome: (day) => [dayOfDate(day)]
+                  onSome: (day) => [formatFilterDate(day)]
                 })
               })
               onOpenChange(false)

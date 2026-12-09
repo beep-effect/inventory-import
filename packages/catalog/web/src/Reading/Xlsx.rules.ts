@@ -33,10 +33,11 @@ import type { XlsxRow } from "@beep/xlsx/XlsxWorkbook"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import type { GridRow, MergedRange, SheetGrid } from "@inventory/catalog-domain/Reading/SheetLayout.rules"
-import { dateText, describeSheets, emptyCell, numberText } from "@inventory/catalog-domain/Reading/SheetLayout.rules"
+import { dateText, describeSheets, numberText } from "@inventory/catalog-domain/Reading/SheetLayout.rules"
 import { maxFileBytes, maxWorkbookInflatedBytes } from "@inventory/catalog-domain/Reading/Spreadsheet.rules"
 import { Cell } from "@inventory/catalog-domain/Reading/values/Cell.value"
 import { Note } from "@inventory/catalog-domain/Reading/values/Note.value"
+import { plural } from "@inventory/catalog-domain/Words.rules"
 import type { SpreadsheetTable } from "@inventory/catalog-domain/values/SpreadsheetTable.value"
 import { Invariant } from "@inventory/kernel/Invariant"
 
@@ -66,9 +67,9 @@ const toCell: {
   (system: XlsxDateSystem): (cell: XlsxRow["cells"][number]) => Cell
   (cell: XlsxRow["cells"][number], system: XlsxDateSystem): Cell
 } = dual(2, (cell: XlsxRow["cells"][number], system: XlsxDateSystem): Cell => {
-  const empty = (): Cell => withShown(emptyCell, O.none(), cell.formula)
+  const empty = (): Cell => withShown(Cell.empty, O.none(), cell.formula)
   return XlsxValue.match(cell.value, {
-    Text: ({ text }) => withShown(Str.isEmpty(text) ? emptyCell : { type: "Text", text }, O.none(), cell.formula),
+    Text: ({ text }) => withShown(Str.isEmpty(text) ? Cell.empty : { type: "Text", text }, O.none(), cell.formula),
     Boolean: ({ value }) => withShown({ type: "Boolean", text: value ? "TRUE" : "FALSE" }, O.none(), cell.formula),
     Error: ({ code }) => withShown({ type: "Error", text: code }, O.none(), cell.formula),
     Number: ({ value }) =>
@@ -124,10 +125,6 @@ export const containerOf = (bytes: Uint8Array): XlsxContainer => Xlsx.container(
 /** Rows between two progress reports while a sheet's grid is built. */
 const reportEvery = 2000
 
-const plural: {
-  (one: string, many: string): (n: number) => string
-  (n: number, one: string, many: string): string
-} = dual(3, (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`)
 const listed: {
   (limit: number): (items: ReadonlyArray<string>) => string
   (items: ReadonlyArray<string>, limit: number): string
@@ -222,7 +219,7 @@ export const readXlsx = Effect.fn("Spreadsheet.readXlsx")(function* (input: {
             // The workbook reader returns unique cells in increasing column order.
             for (const cell of row.value.cells) {
               while (column < cell.column) {
-                yield emptyCell
+                yield Cell.empty
                 column++
               }
               yield toCell(cell, system)
@@ -231,7 +228,7 @@ export const readXlsx = Effect.fn("Spreadsheet.readXlsx")(function* (input: {
           }
           // Array.makeBy, used for the blank grid, produced at least one cell even on a blank sheet.
           while (column < Math.max(width, 1)) {
-            yield emptyCell
+            yield Cell.empty
             column++
           }
         }

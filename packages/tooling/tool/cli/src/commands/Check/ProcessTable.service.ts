@@ -24,6 +24,7 @@ import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as S from "effect/Schema"
 
+import { PositiveIntegerText } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import type { BootTag, MountEntry } from "./ProcessTable.schema.ts"
 import {
@@ -90,7 +91,10 @@ export interface ProcessTableShape {
    * read.
    */
   readonly cwd: (pid: number) => Effect.Effect<O.Option<string>>
-  /** Working folders and open file paths of all visible tasks. Fails when the listing is incomplete. */
+  /**
+   * Working folders and open file paths of all visible tasks. A task whose links or descriptors refuse to be read
+   * (another user's, or one of this user's that is not dumpable) is passed over. Fails when the listing is incomplete.
+   */
   readonly openPaths: Effect.Effect<ReadonlyArray<string>, ProcUnreadable>
   /** The seconds since the host booted, from `/proc/uptime`; none where it cannot be read. */
   readonly uptime: Effect.Effect<O.Option<number>>
@@ -116,9 +120,6 @@ export interface ProcessTableShape {
   /** Whether this process ignores SIGHUP (`SigIgn` of its status), as under `nohup`; false where it cannot be read. */
   readonly hangupIgnored: Effect.Effect<boolean>
 }
-
-/** A whole number of at least one, as a folder of `/proc` is named for a process. */
-const pidOfName = S.decodeOption(S.NumberFromString.check(S.isInt(), S.isGreaterThanOrEqualTo(1)))
 
 /** The table over the `/proc` at `procRoot`, with `self` taken as this process. */
 const tableAt = Effect.fnUntraced(function* (input: {
@@ -148,9 +149,13 @@ const tableAt = Effect.fnUntraced(function* (input: {
   const stats: ProcessTableShape["stats"] = Effect.gen(function* () {
     const names = yield* fs.readDirectory(procRoot).pipe(Effect.option)
     if (O.isNone(names)) return yield* unreadable(procRoot)
-    const each = yield* Effect.forEach(A.getSomes(A.map(names.value, (name) => pidOfName(name))), stat, {
-      concurrency: 16
-    })
+    const each = yield* Effect.forEach(
+      A.getSomes(A.map(names.value, (name) => PositiveIntegerText.decodeOption(name))),
+      stat,
+      {
+        concurrency: 16
+      }
+    )
     return A.getSomes(each)
   })
 
@@ -207,27 +212,29 @@ const tableAt = Effect.fnUntraced(function* (input: {
     const everyone = yield* listsEveryone
     if (!everyone) return yield* unreadable("the visibility of every process in /proc")
 
-    // A missing link can be a closed descriptor or a task without a working directory. Permission failures are
-    // different: the target is unknown, so the caller has no proof that a path is unused.
+    // A missing link can be a closed descriptor or a task without a working directory. A refused one is another
+    // user's task, or one of this user's that is not dumpable: an agent, a credential shim, the session's manager.
+    // None of those works in a clone the hook made, so the caller passes over it; it still keeps everything while a
+    // hook runs and for two hours after a folder last changed.
     const linkedPath = (link: string) =>
       fs.readLink(link).pipe(
         Effect.asSome,
-        Effect.catchReason("PlatformError", "NotFound", () => Effect.succeedNone)
+        Effect.catchReason("PlatformError", "NotFound", () => Effect.succeedNone),
+        Effect.catchReason("PlatformError", "PermissionDenied", () => Effect.succeedNone)
       )
     const namesWhilePresent = ({ directory, owner }: { readonly directory: string; readonly owner: string }) =>
-      fs
-        .readDirectory(directory)
-        .pipe(
-          Effect.catchReason("PlatformError", "NotFound", (_reason, error) =>
-            fs
-              .exists(owner)
-              .pipe(Effect.flatMap((exists) => (exists ? Effect.fail(error) : Effect.succeed(A.empty<string>()))))
-          )
-        )
+      fs.readDirectory(directory).pipe(
+        Effect.catchReason("PlatformError", "NotFound", (_reason, error) =>
+          fs
+            .exists(owner)
+            .pipe(Effect.flatMap((exists) => (exists ? Effect.fail(error) : Effect.succeed(A.empty<string>()))))
+        ),
+        Effect.catchReason("PlatformError", "PermissionDenied", () => Effect.succeed(A.empty<string>()))
+      )
 
     return yield* Effect.gen(function* () {
       const names = yield* fs.readDirectory(procRoot)
-      const pids = A.filter(names, (name) => O.isSome(pidOfName(name)))
+      const pids = A.filter(names, (name) => O.isSome(PositiveIntegerText.decodeOption(name)))
       const paths = yield* Effect.forEach(
         pids,
         Effect.fnUntraced(function* (

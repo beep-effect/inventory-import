@@ -16,7 +16,6 @@ import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import type { PlatformError } from "effect/PlatformError"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import type { RepoError } from "../src/Cli.errors.ts"
@@ -36,7 +35,7 @@ import { Edge, FieldTarget, Frontmatter, LinkTarget } from "../src/commands/Docs
 import { CorpusLive } from "../src/commands/Docs/Corpus.service.ts"
 import { DocumentIdentifier, identifierCases, linkFields } from "../src/commands/Docs/DocumentType.schema.ts"
 import { resolveIdentifier } from "../src/commands/Docs/FieldLinks.rules.ts"
-import { docsGraph, graphFindings, graphSentence } from "../src/commands/Docs/Graph.task.ts"
+import { GraphFinding, docsGraph, graphFindings } from "../src/commands/Docs/Graph.task.ts"
 import { readBody, writtenLinks } from "../src/commands/Docs/Markdown.rules.ts"
 import { inTree, onMain, printed } from "./support/tree.ts"
 
@@ -518,11 +517,11 @@ describe("the corpus reader, the graph", () => {
       ]
     ] as const
     for (const [written, id] of cases) {
-      assertSome(S.decodeOption(DocumentIdentifier)(written), id)
-      assertSome(S.encodeOption(DocumentIdentifier)(id), written)
+      assertSome(DocumentIdentifier.decodeOption(written), id)
+      assertSome(DocumentIdentifier.encodeOption(id), written)
     }
     assertFalse(
-      S.is(DocumentIdentifier)({
+      DocumentIdentifier.is({
         ...identifierCases.Decision.make({ decision: "decisions/example", part: O.none() }),
         decision: "hello"
       })
@@ -546,7 +545,7 @@ describe("the corpus reader, the graph", () => {
       line: 2,
       target: FieldTarget.cases.Missing.make({ reason: "gone" })
     })
-    assertFalse(S.is(Edge)({ ...edge, field: "banana" }))
+    assertFalse(Edge.is({ ...edge, field: "banana" }))
   })
 
   it("indexes only the first numbered status table and refuses competing rows", () => {
@@ -667,7 +666,7 @@ describe("the corpus reader, the graph", () => {
       documents: read({ path: "docs/a.md", text: "---\ntype: Upstream Note\n---\n[gone](gone.md)\n" }),
       unread: []
     })
-    expect(A.map(graphFindings(graph), (finding) => graphSentence(finding).text)).toEqual([
+    expect(A.map(graphFindings(graph), (finding) => GraphFinding.graphSentence(finding).text)).toEqual([
       "docs graph  1 document in docs/, goals/, explorations/, decisions/ read as one corpus\n" +
         "docs graph  1 type, 0 of them of the sixteen a schema declares; 0 documents name none\n" +
         "    Upstream Note: 1 (no schema declares it)\n" +
@@ -701,7 +700,7 @@ describe("docs graph", () => {
         Effect.gen(function* () {
           yield* onMain()
           const corpus = yield* Layer.build(CorpusLive)
-          return yield* docsGraph().pipe(Effect.map(render(graphSentence)), Effect.provideContext(corpus))
+          return yield* docsGraph().pipe(Effect.map(render(GraphFinding.graphSentence)), Effect.provideContext(corpus))
         })
       )
       expect(report.failed).toBe(false)
@@ -733,7 +732,7 @@ describe("docs graph", () => {
           yield* repo.remove(repo.join(repo.root, "goals/g/SPEC.md"))
           yield* repo.write(repo.join(repo.root, "docs/new.md"), "---\ntype: Note\n---\n\n[spec](../goals/g/SPEC.md)\n")
           const corpus = yield* Layer.build(CorpusLive)
-          return yield* docsGraph().pipe(Effect.map(render(graphSentence)), Effect.provideContext(corpus))
+          return yield* docsGraph().pipe(Effect.map(render(GraphFinding.graphSentence)), Effect.provideContext(corpus))
         })
       )
       expect(A.drop(ourWords(printed(report)), 1)).toEqual([
@@ -761,7 +760,7 @@ describe("docs graph", () => {
           yield* fs.symlink("sub", repo.join(repo.root, "docs/linkdir.md"))
           yield* onMain()
           const corpus = yield* Layer.build(CorpusLive)
-          return yield* docsGraph().pipe(Effect.map(render(graphSentence)), Effect.provideContext(corpus))
+          return yield* docsGraph().pipe(Effect.map(render(GraphFinding.graphSentence)), Effect.provideContext(corpus))
         })
       )
       expect(report.failed).toBe(false)

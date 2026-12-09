@@ -20,6 +20,8 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { Stream } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import type { IssueComment, OpenIssue, ReferenceFacts, RobotPin, SecurityReport } from "./Ci.schema.ts"
@@ -97,19 +99,6 @@ export const ledgerBaseOutput: (base: LedgerBase) => ReadonlyArray<RunnerLine> =
 })
 
 /**
- * What the base step says, on standard output.
- *
- * @category formatting
- */
-export const ledgerBaseSentence: (base: LedgerBase) => string = LedgerBase.match({
-  Candidate: ({ commit }) => `The bans' ledgers are compared with ${commit}`,
-  Joined: ({ candidate, commit }) =>
-    `The bans' ledgers are compared with ${commit}, where ${candidate} and this push meet`,
-  LawsOwn: () =>
-    "No candidate holds the ledgers: the law takes its own base (the merge base with main; on main, HEAD^1)"
-})
-
-/**
  * The base step's warning when gh cannot list the branch's passing runs: the runner shows it, and the step goes on.
  *
  * @category constants
@@ -156,7 +145,11 @@ export const sharedCacheSentence = (shared: O.Option<CacheSettings>): string =>
   })
 
 /** A pin's value is plain when it is letters, digits and dots only, as the job's keys and paths need. */
-const PlainValue = S.String.check(S.isPattern(/^[A-Za-z0-9.]+$/))
+const PlainValue = S.String.check(S.isPattern(/^[A-Za-z0-9.]+$/)).pipe(
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
+)
 
 /** The pin's three values as text, each plain. */
 class PlainPin extends S.Opaque<PlainPin, { readonly brand: unique symbol }>()(
@@ -180,7 +173,7 @@ const plainOf = (pin: {
 }): Result.Result<string, string> =>
   pipe(
     O.map(pin.value, (one) => `${one}`),
-    O.filter(S.is(PlainValue)),
+    O.filter(PlainValue.is),
     Result.fromOption(() => pin.key)
   )
 
@@ -418,20 +411,6 @@ export const referenceMove = (facts: ReferenceFacts): ReferenceMove =>
   })
 
 /**
- * The commit the step pushes the reference point to, for a move that makes or moves it; none otherwise.
- *
- * @category getters
- */
-export const referencePush: (move: ReferenceMove) => O.Option<string> = ReferenceMove.match({
-  Unknown: () => O.none(),
-  NotOnMain: () => O.none(),
-  Start: ({ checked }) => O.some(checked),
-  Forward: ({ checked }) => O.some(checked),
-  Kept: () => O.none(),
-  Apart: () => O.none()
-})
-
-/**
  * What the step says of a move, and where: a refusal goes to standard error and stops the job.
  *
  * @category formatting
@@ -496,20 +475,6 @@ export const releaseHead = (input: {
           })
   })
 }
-
-/**
- * What production's step says on standard error when it refuses; nothing when the release may deploy.
- *
- * @category formatting
- */
-export const releaseHeadRefusal: (head: ReleaseHead) => O.Option<string> = ReleaseHead.match({
-  Unknown: ({ branch, tag }) => O.some(`git could not say where ${branch} and ${tag} are, so nothing is deployed.`),
-  Current: () => O.none(),
-  Replaced: ({ branch, checked, head, tag, tagged }) =>
-    O.some(
-      `Not deploying ${tag} at ${checked}: ${branch} is at ${head} and ${tag} at ${tagged} now. A later release of this line took its place.`
-    )
-})
 
 /**
  * The first line of the security comment, by which the step finds its own comment again.

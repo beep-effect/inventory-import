@@ -2,7 +2,8 @@
  * The one reader of `/proc` (`ProcessTable.schema.ts`, `ProcessTable.service.ts`): a stat line whose name holds
  * spaces and brackets is read field by field, a kernel thread's status reads as zeros, the host's files give its
  * memory and load, a process's tree is its descendants by parent and nothing else, a program is named for the script
- * bun or node runs, a process that is gone mid-scan is skipped, and a host with no `/proc` says so.
+ * bun or node runs, a process that is gone mid-scan is skipped, a task whose links refuse to be read is
+ * passed over, and a host with no `/proc` says so.
  *
  * @packageDocumentation
  */
@@ -20,6 +21,7 @@ import type { PlatformError } from "effect/PlatformError"
 import * as Result from "effect/Result"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import type { ProcStat } from "../src/commands/Check/ProcessTable.schema.ts"
 import {
@@ -52,7 +54,7 @@ describe("a process's stat line", () => {
         start: 987654
       })
     )
-    expect(O.map(stat, (s) => ({ ...s }))).toEqual(
+    expect(O.map(stat, (s) => Struct.assign(s, {}))).toEqual(
       O.some({
         pid: 4242,
         name: "bun (x) ) y",
@@ -69,7 +71,7 @@ describe("a process's stat line", () => {
 
   it("reads a zombie from field 3, and every other field as before", () => {
     const line = statLine({ pid: 301, name: "vitest", ppid: 300, group: 300, start: 5200, state: "Z" })
-    expect(O.map(procStatOf(line), (s) => ({ ...s }))).toEqual(
+    expect(O.map(procStatOf(line), (s) => Struct.assign(s, {}))).toEqual(
       O.some({
         pid: 301,
         name: "vitest",
@@ -98,19 +100,19 @@ describe("a process's memory", () => {
     const memory = procMemoryOf(
       statusText({ pid: 9, name: "tsrs", ppid: 1, memory: { anon: 51200, resident: 90000, peak: 120000 } })
     )
-    expect({ ...memory }).toEqual({ anonKib: 51200, residentKib: 90000, peakKib: 120000 })
+    expect(Struct.assign(memory, {})).toEqual({ anonKib: 51200, residentKib: 90000, peakKib: 120000 })
   })
 
   it("reads a kernel thread, which has no Rss lines, as zeros", () => {
     const memory = procMemoryOf(statusText({ pid: 2, name: "kthreadd", ppid: 0 }))
-    expect({ ...memory }).toEqual({ anonKib: 0, residentKib: 0, peakKib: 0 })
+    expect(Struct.assign(memory, {})).toEqual({ anonKib: 0, residentKib: 0, peakKib: 0 })
   })
 })
 
 describe("the host's sample", () => {
   it("reads memory, swap, load and memory pressure from the host's files", () => {
     const sample = hostSampleOf(fixtureHost)
-    expect(O.map(sample, (s) => ({ ...s }))).toEqual(
+    expect(O.map(sample, (s) => Struct.assign(s, {}))).toEqual(
       O.some({
         totalKib: 67108864,
         availableKib: 41943040,
@@ -277,6 +279,50 @@ layer(NodeServices.layer)("the process table", (it) => {
       expect(cwd).toEqual(O.some(work))
       expect(gone).toEqual(O.none())
       expect(uptime).toEqual(O.some(2000.5))
+    })
+  )
+
+  it.effect.runIf(process.platform === "linux" && process.getuid?.() !== 0)(
+    "lists the paths a readable task has open, and passes over a task whose links refuse to be read",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      PlatformError,
+      FileSystem.FileSystem | Path.Path | Scope.Scope
+    > {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const folder = yield* fs.makeTempDirectoryScoped({ prefix: "proc-" })
+      const root = path.join(folder, "proc")
+      const work = path.join(folder, "work")
+      const held = path.join(folder, "held")
+      yield* writeProc({
+        root,
+        files: {
+          ...procFiles({
+            processes: [
+              { pid: 10, name: "bun", ppid: 1 },
+              { pid: 11, name: "ssh-agent", ppid: 1 }
+            ]
+          }),
+          "self/mountinfo": "22 1 0:21 / /proc rw,nosuid shared:5 - proc proc rw\n",
+          "11/task/11/fd/.keep": ""
+        }
+      })
+      yield* fs.makeDirectory(work)
+      yield* fs.writeFileString(held, "")
+      yield* fs.makeDirectory(path.join(root, "10", "task", "10", "fd"), { recursive: true })
+      yield* fs.symlink(work, path.join(root, "10", "task", "10", "cwd"))
+      yield* fs.symlink(held, path.join(root, "10", "task", "10", "fd", "3"))
+      // A task that is not dumpable: its folder refuses every read, as /proc does for one.
+      const refused = path.join(root, "11", "task", "11")
+      yield* fs.chmod(refused, 0o000)
+      yield* Effect.addFinalizer(() => Effect.ignore(fs.chmod(refused, 0o755)))
+      const built = yield* Layer.build(ProcessTable.layerAt({ procRoot: root, self: 10 }))
+      const table = Context.get(built, ProcessTable)
+      const open = yield* Effect.result(table.openPaths)
+      expect(Result.map(open, (paths) => A.sort(paths, Str.Order))).toEqual(
+        Result.succeed(A.sort([work, held], Str.Order))
+      )
     })
   )
 

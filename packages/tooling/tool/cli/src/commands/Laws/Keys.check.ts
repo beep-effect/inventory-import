@@ -6,7 +6,7 @@
  * **Details**
  *
  * "Every file git would commit" is git's answer to give, so this asks git. That includes the scratchpad
- * (`scratchpad/`), which the laws on how code is written leave out: an experiment is committed to a public
+ * (`scratchpad/`), where an experiment is committed to a public
  * repository like everything else, so a key in one is refused like any other.
  *
  * @packageDocumentation
@@ -16,10 +16,11 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import type { RepoError } from "../../Cli.errors.ts"
 import { readGrepHits } from "../../GitAnswer.schema.ts"
 import { Repo } from "../../Repo.service.ts"
-import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
 
@@ -38,7 +39,21 @@ export const KeysFinding = S.TaggedUnion({
   Clean: {},
   Refused: {},
   At: { place: S.String.pipe(S.annotateKey({ description: "The file and line, as file:line" })) }
-}).pipe($I.annotate("KeysFinding", { description: "No key-shaped string, or a refusal and each place one is" }))
+}).pipe(
+  $I.annotate("KeysFinding", { description: "No key-shaped string, or a refusal and each place one is" }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints.
+     *
+     * @category rendering
+     */
+    keysSentence: schema.match({
+      Clean: () => out("keys:check OK  no key-shaped string in any file git would commit"),
+      Refused: () => err("keys:check FAIL  a key-shaped string is in:"),
+      At: ({ place }) => err(place)
+    })
+  }))
+)
 
 export type KeysFinding = typeof KeysFinding.Type
 
@@ -114,17 +129,6 @@ export declare namespace KeysFinding {
    */
   export type Encoded = Clean.Encoded | Refused.Encoded | At.Encoded
 }
-
-/**
- * The line each finding prints.
- *
- * @category formatting
- */
-export const keysSentence: (finding: KeysFinding) => Line = KeysFinding.match({
-  Clean: () => out("keys:check OK  no key-shaped string in any file git would commit"),
-  Refused: () => err("keys:check FAIL  a key-shaped string is in:"),
-  At: ({ place }) => err(place)
-})
 
 /**
  * Searches the repository from its root.

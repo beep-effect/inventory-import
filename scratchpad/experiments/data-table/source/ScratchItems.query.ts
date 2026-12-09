@@ -1,3 +1,9 @@
+/**
+ * The query for sample item rows and their information.
+ *
+ * @packageDocumentation
+ */
+
 import * as Domain from "@alchemy.run/domain"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"

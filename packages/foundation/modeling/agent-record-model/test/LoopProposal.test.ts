@@ -27,33 +27,32 @@ const sample: LoopProposal.Encoded = {
   expects: "ReworkRate",
   settleBy: "2027-01-15"
 }
-const accepts = S.is(LoopProposal)
 
 describe("LoopProposal", () => {
   it("refuses a proposal below five cases or two weeks", () => {
-    expect(accepts(sample)).toBe(true)
-    expect(accepts({ ...sample, reworked: 3 })).toBe(false)
-    expect(accepts({ ...sample, spanDays: 13 })).toBe(false)
-    expect(accepts({ ...sample, notJudged: -1 })).toBe(false)
+    expect(LoopProposal.is(sample)).toBe(true)
+    expect(LoopProposal.is({ ...sample, reworked: 3 })).toBe(false)
+    expect(LoopProposal.is({ ...sample, spanDays: 13 })).toBe(false)
+    expect(LoopProposal.is({ ...sample, notJudged: -1 })).toBe(false)
   })
 
   it("refuses a redaction placeholder and a path that leaves the repository", () => {
-    expect(accepts({ ...sample, pattern: "The key [REDACTED:api key] was pasted into a session." })).toBe(false)
-    expect(accepts({ ...sample, pattern: "" })).toBe(false)
-    expect(accepts({ ...sample, path: "../outside.md" })).toBe(false)
-    expect(accepts({ ...sample, kind: "Prompt" })).toBe(false)
+    expect(LoopProposal.is({ ...sample, pattern: "The key [REDACTED:api key] was pasted into a session." })).toBe(false)
+    expect(LoopProposal.is({ ...sample, pattern: "" })).toBe(false)
+    expect(LoopProposal.is({ ...sample, path: "../outside.md" })).toBe(false)
+    expect(LoopProposal.is({ ...sample, kind: "Prompt" })).toBe(false)
   })
 
   it.effect(
     "writes a body of counts that quotes no session, and catches one that does",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const proposal = yield* S.decodeEffect(LoopProposal)(sample)
+      const proposal = yield* LoopProposal.decodeEffect(sample)
       const body = loopBody(proposal)
       expect(body).toContain(loopLabel)
       expect(body).toContain("| Sessions it could not judge | 2 |")
       expect(body).toContain("2027-01-15")
       expect(quotesSession(body, [transcript])).toBe(false)
-      const quoting = yield* S.decodeEffect(LoopProposal)({ ...sample, pattern: `Sessions said ${marker} first.` })
+      const quoting = yield* LoopProposal.decodeEffect({ ...sample, pattern: `Sessions said ${marker} first.` })
       expect(quotesSession(loopBody(quoting), [transcript])).toBe(true)
     })
   )

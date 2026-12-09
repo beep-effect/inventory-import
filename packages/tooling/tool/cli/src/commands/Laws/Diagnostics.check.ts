@@ -5,9 +5,9 @@
  *
  * **Details**
  *
- * The law excludes agent configuration, vendored files and documentation. Scratchpad code has its own
- * directive check. For the remaining files, the ledger records the exact count per file and permits only
- * decreases against main. Remove the entry when a file’s last suppression is gone.
+ * The law excludes agent configuration, vendored files and documentation; scratchpad code is read like any other.
+ * For the remaining files, the ledger records the exact count per file and permits only
+ * decreases against main. Remove the entry when a file 19s last suppression is gone.
  *
  * @packageDocumentation
  */
@@ -19,23 +19,30 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import type { RepoError } from "../../Cli.errors.ts"
-import { scratchpadFolder } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
-import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { diagnosticDirective } from "../Scratch/ScratchTemplates.data.ts"
 import { Standing, ledgerAgainst, ledgerShard, standingOf, standingWords } from "./internal/ledger.ts"
 import { linesOf } from "./internal/lines.ts"
-import { readLedgerScope } from "./internal/listed.ts"
+import {
+  grewFindingFields,
+  ledgerFindingLines,
+  ledgerSaidCase,
+  placeAtCase,
+  readLedgerScope,
+  unlistedCase
+} from "./internal/listed.ts"
 
 /**
  * What is not read, each from the root, a folder with its closing slash.
  *
  * @category constants
  */
-export const diagnosticsLeftOut: ReadonlyArray<string> = [".agents/", "vendor/", "docs/", `${scratchpadFolder}/`]
+export const diagnosticsLeftOut: ReadonlyArray<string> = [".agents/", "vendor/", "docs/"]
 
 const isLeftOut = (file: string): boolean => A.some(diagnosticsLeftOut, (path) => Str.startsWith(path)(file))
 
@@ -95,26 +102,35 @@ export const DiagnosticsFinding = S.TaggedUnion({
       S.annotateKey({ description: "Whether a directive is among what is refused, or only the ledger" })
     )
   },
-  Unlisted: {
-    why: S.String.pipe(S.annotateKey({ description: "What git said when it could not list the files" }))
-  },
-  At: {
-    place: S.String.pipe(S.annotateKey({ description: "The file and line, as file:line" }))
-  },
-  Standing: {
-    file: S.String.pipe(S.annotateKey({ description: "A listed file whose number of directives moved" })),
-    grew: S.Boolean.pipe(
-      S.annotateKey({ description: "Whether its number rose above the ledger's, which is code that breaks the rule" })
-    ),
-    words: S.String.pipe(S.annotateKey({ description: "How it moved, and what to do" }))
-  },
-  Ledger: {
-    said: S.String.pipe(S.annotateKey({ description: "What the ledger says against the files and against main" }))
-  }
+  Unlisted: unlistedCase(),
+  At: placeAtCase(),
+  Standing: grewFindingFields("A listed file whose number of directives moved"),
+  Ledger: ledgerSaidCase()
 }).pipe(
   $I.annotate("DiagnosticsFinding", {
     description: "Whether a diagnostic directive was found, and each place it appears."
-  })
+  }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints.
+     *
+     * @category rendering
+     */
+    diagnosticsSentence: schema.match({
+      Clean: () => out(`diagnostics:check OK  no ${diagnosticDirective} directive is written (${notRead})`),
+      Refused: ({ directive }) =>
+        directive
+          ? err(
+              `diagnostics:check FAIL  an ${diagnosticDirective} directive turns a rule off. Change the code until it holds (${notRead}):`
+            )
+          : err(`diagnostics:check FAIL  its ledger does not hold (${notRead}):`),
+      Unlisted: ledgerFindingLines.Unlisted,
+      At: ({ place }) =>
+        err(`${place}  an ${diagnosticDirective} directive: remove it and write the code the rule asks for`),
+      Standing: ledgerFindingLines.Standing,
+      Ledger: ledgerFindingLines.Ledger
+    })
+  }))
 )
 
 export type DiagnosticsFinding = typeof DiagnosticsFinding.Type
@@ -266,26 +282,6 @@ export declare namespace DiagnosticsFinding {
     | Standing.Encoded
     | Ledger.Encoded
 }
-
-/**
- * The line each finding prints.
- *
- * @category formatting
- */
-export const diagnosticsSentence: (finding: DiagnosticsFinding) => Line = DiagnosticsFinding.match({
-  Clean: () => out(`diagnostics:check OK  no ${diagnosticDirective} directive is written (${notRead})`),
-  Refused: ({ directive }) =>
-    directive
-      ? err(
-          `diagnostics:check FAIL  an ${diagnosticDirective} directive turns a rule off. Change the code until it holds (${notRead}):`
-        )
-      : err(`diagnostics:check FAIL  its ledger does not hold (${notRead}):`),
-  Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
-  At: ({ place }) =>
-    err(`${place}  an ${diagnosticDirective} directive: remove it and write the code the rule asks for`),
-  Standing: ({ file, words }) => err(`${file}  ${words}`),
-  Ledger: ({ said }) => err(said)
-})
 
 /**
  * Reads every code file git would commit, from the repository's root, but what `diagnosticsLeftOut` names.

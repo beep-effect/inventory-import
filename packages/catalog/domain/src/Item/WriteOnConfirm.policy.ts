@@ -7,7 +7,6 @@
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Schedule from "effect/Schedule"
-import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
 import type { TriggerOf } from "@alchemy.run/domain/Policy"
@@ -48,7 +47,7 @@ export const WriteOnConfirmLive = WriteOnConfirm.toLayer(
       source,
       event
     }: TriggerOf<typeof WriteOnConfirm>): Effect.fn.Return<void> {
-      const confirmId = S.decodeOption(ConfirmId)(event.plan)
+      const confirmId = ConfirmId.decodeOption(event.plan)
       if (O.isNone(confirmId)) return
       const state = yield* imports.get(source)
       if (ImportState.guards.Unstaged(state)) return

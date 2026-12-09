@@ -8,11 +8,15 @@ import { sql } from "drizzle-orm"
 import { check, foreignKey, index, integer, primaryKey, sqliteTable, text, unique } from "drizzle-orm/sqlite-core"
 
 import { member } from "@inventory/access-host/Member.table"
-import { organization } from "@inventory/access-host/Organization.table"
 
-import { importBatch } from "./ImportBatch.table.ts"
-import { importDraft } from "./ImportDraft.table.ts"
+import { batchLinks } from "./internal/batchLinks.ts"
 import { catalogChecks } from "./internal/catalogChecks.ts"
+import { itemValueColumns } from "./internal/sharedColumns.ts"
+
+// The characters JavaScript's `String.prototype.trim` removes (white space and line ends), as SQLite's `char` list.
+const trimmedCharacters =
+  "char(9, 10, 11, 12, 13, 32, 160, 5760, 8192, 8193, 8194, 8195, 8196, 8197, 8198, 8199, 8200, 8201, 8202, 8232, " +
+  "8233, 8239, 8287, 12288, 65279)"
 
 /**
  * An organization's stock item, including its file origin, revision and last editor.
@@ -26,11 +30,7 @@ export const item = sqliteTable(
     organizationId: text("organizationId").notNull(),
     sku: text("sku").notNull(),
     skuKey: text("skuKey").notNull(),
-    name: text("name").notNull(),
-    description: text("description"),
-    category: text("category").notNull(),
-    uom: text("uom").notNull(),
-    unitCost: text("unitCost").notNull(),
+    ...itemValueColumns(),
     quantityOnHand: integer("quantityOnHand").notNull().default(0),
     reorderPoint: integer("reorderPoint"),
     isActive: integer("isActive").notNull().default(1),
@@ -40,6 +40,7 @@ export const item = sqliteTable(
     discontinuedOn: text("discontinuedOn"),
     dimensions: text("dimensions"),
     vendors: text("vendors").notNull().default("[]"),
+    aisleLabel: text("aisleLabel"),
     importId: text("importId").notNull(),
     batchId: text("batchId").notNull(),
     sourceRow: integer("sourceRow").notNull(),
@@ -57,15 +58,7 @@ export const item = sqliteTable(
     primaryKey({ columns: [t.organizationId, t.id] }),
     foreignKey({ columns: [t.organizationId, t.updatedById], foreignColumns: [member.organizationId, member.id] }),
     foreignKey({ columns: [t.organizationId, t.createdById], foreignColumns: [member.organizationId, member.id] }),
-    foreignKey({
-      columns: [t.organizationId, t.batchId],
-      foreignColumns: [importBatch.organizationId, importBatch.id]
-    }),
-    foreignKey({
-      columns: [t.organizationId, t.importId],
-      foreignColumns: [importDraft.organizationId, importDraft.id]
-    }),
-    foreignKey({ columns: [t.organizationId], foreignColumns: [organization.id] }),
+    ...batchLinks(t),
     index("item_org_sku").on(t.organizationId, sql`${t.sku} COLLATE NOCASE`, t.id),
     index("item_batch").on(t.organizationId, t.batchId, t.sourceRow, t.sourcePart),
     index("item_import").on(t.organizationId, t.importId, t.sourceRow, t.sourcePart),
@@ -88,6 +81,11 @@ export const item = sqliteTable(
     check("item_reorderPoint_count", sql`${t.reorderPoint} IS NULL OR ${t.reorderPoint} >= 0`),
     check("item_isActive_bit", sql`${t.isActive} IN (0, 1)`),
     check("item_lotTracked_bit", sql`${t.lotTracked} IN (0, 1)`),
-    check("item_discontinuedOn_inactive", sql`${t.discontinuedOn} IS NULL OR ${t.isActive} = 0`)
+    check("item_discontinuedOn_inactive", sql`${t.discontinuedOn} IS NULL OR ${t.isActive} = 0`),
+    // The label's `isTrimmed`: no character JavaScript's `trim` removes at either end, so every stored label decodes.
+    check(
+      "item_aisleLabel_trimmed",
+      sql`${t.aisleLabel} IS NULL OR ${t.aisleLabel} = trim(${t.aisleLabel}, ${sql.raw(trimmedCharacters)})`
+    )
   ]
 )

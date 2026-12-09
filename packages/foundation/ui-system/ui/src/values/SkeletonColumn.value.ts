@@ -39,6 +39,9 @@ export class SkeletonColumn extends S.Opaque<SkeletonColumn, { readonly brand: u
   static minimumWidth(column: SkeletonColumn): number {
     return O.match(column.width, { onNone: () => 240, onSome: identity })
   }
+
+  static readonly decodeResult = S.decodeResult(SkeletonColumn)
+  static readonly encodeResult = S.encodeResult(SkeletonColumn)
 }
 
 export declare namespace SkeletonColumn {

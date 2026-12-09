@@ -17,6 +17,7 @@ import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as Base64Url from "effect/encoding/Base64Url"
 
 import type { ConditionOperator } from "@beep/table-schema/Condition"
@@ -648,6 +649,16 @@ const writeWhole: {
   )
 )
 
+// The text the address holds under a key of this table, read with the table's prefix: one reading for the query's keys
+// and the view's.
+const textAt =
+  (address: { readonly entries: ReadonlyArray<AddressEntry>; readonly prefix: string }) =>
+  (key: string): O.Option<string> =>
+    O.map(
+      A.findFirst(address.entries, ([found]) => found === keyOf(address.prefix, key)),
+      ([, text]) => text
+    )
+
 /**
  * Reads a table's query from the address: its sort, its search, and either the conditions of its column keys joined
  * by `joinOperator` (and when not said) in the order the address holds them, or the whole tree from `where`; and the
@@ -684,11 +695,7 @@ export const readQuery: {
    */
   (entries: ReadonlyArray<AddressEntry>, options: QueryAddressOptions): AddressRead<TableQuery>
 } = dual(2, (entries: ReadonlyArray<AddressEntry>, options: QueryAddressOptions): AddressRead<TableQuery> => {
-  const at = (key: string) =>
-    O.map(
-      A.findFirst(entries, ([found]) => found === keyOf(options.prefix, key)),
-      ([, text]) => text
-    )
+  const at = textAt({ entries, prefix: options.prefix })
   const named = (property: string) => A.findFirst(options.columns, (column) => column.property.name === property)
   // Each sort key on a column of this table that can be sorted; else the sort is refused, with the first key why.
   const sort = O.map(at("sort"), (text) =>
@@ -940,18 +947,20 @@ const orderFromPins: {
 } = dual(2, (view: TableView, base: TableView): ReadonlyArray<string> =>
   namesIn(
     groupByPin(
-      TableView.make({
-        ...base,
-        columns: A.map(base.columns, (column) =>
-          ColumnView.make({
-            ...column,
-            pin: O.match(
-              A.findFirst(view.columns, (found) => found.property === column.property),
-              { onNone: () => column.pin, onSome: (found) => found.pin }
+      TableView.make(
+        Struct.assign(base, {
+          columns: A.map(base.columns, (column) =>
+            ColumnView.make(
+              Struct.assign(column, {
+                pin: O.match(
+                  A.findFirst(view.columns, (found) => found.property === column.property),
+                  { onNone: () => column.pin, onSome: (found) => found.pin }
+                )
+              })
             )
-          })
-        )
-      })
+          )
+        })
+      )
     ).columns
   )
 )
@@ -1136,11 +1145,7 @@ export const readView: {
    */
   (entries: ReadonlyArray<AddressEntry>, options: ViewAddressOptions): AddressRead<TableView>
 } = dual(2, (entries: ReadonlyArray<AddressEntry>, options: ViewAddressOptions): AddressRead<TableView> => {
-  const at = (key: string) =>
-    O.map(
-      A.findFirst(entries, ([found]) => found === keyOf(options.prefix, key)),
-      ([, text]) => text
-    )
+  const at = textAt({ entries, prefix: options.prefix })
   const known = (name: string) => A.some(options.base.columns, (column) => column.property === name)
   // `hide` names every hidden column; `show` the columns shown that the table opened hidden.
   const shown = O.map(at("show"), namesOf)
@@ -1297,68 +1302,71 @@ export const readView: {
   )
   const sized = O.map(sizes, A.getSuccesses)
   const laidOut = A.map(ordered, (column) =>
-    ColumnView.make({
-      ...column,
-      width: O.match(sized, {
-        onNone: () => column.width,
-        onSome: (found) =>
-          A.findFirst(found, ([name]) => name === column.property).pipe(
-            O.map(([, pixels]) => pixels),
-            O.orElse(() => column.width)
-          )
+    ColumnView.make(
+      Struct.assign(column, {
+        width: O.match(sized, {
+          onNone: () => column.width,
+          onSome: (found) =>
+            A.findFirst(found, ([name]) => name === column.property).pipe(
+              O.map(([, pixels]) => pixels),
+              O.orElse(() => column.width)
+            )
+        })
       })
-    })
+    )
   )
   return {
     // Grouped by where the columns are held: in the `order` key's order where there is one, else in the definition's
     // order, as an address written before `order` read (`pin` names a set, not an order).
     // What the address says is laid over the view the table opened with.
     value: groupByPin(
-      TableView.make({
-        ...options.base,
-        columns: A.map(laidOut, (column) =>
-          ColumnView.make({
-            ...column,
-            hidden: O.match(hidden, {
-              onNone: () => column.hidden,
-              onSome: (names) => A.contains(names, column.property)
-            }),
-            // A column the definition holds at the end stays there, whatever the `pin` key names.
-            pin: O.match(pinned, {
-              onNone: () => column.pin,
-              onSome: (found) =>
-                ColumnPin.is.End(column.pin)
-                  ? column.pin
-                  : // A column the key does not name is not held.
-                    O.match(
+      TableView.make(
+        Struct.assign(options.base, {
+          columns: A.map(laidOut, (column) =>
+            ColumnView.make(
+              Struct.assign(column, {
+                hidden: O.match(hidden, {
+                  onNone: () => column.hidden,
+                  onSome: (names) => A.contains(names, column.property)
+                }),
+                // A column the definition holds at the end stays there, whatever the `pin` key names.
+                pin: O.match(pinned, {
+                  onNone: () => column.pin,
+                  onSome: (found) =>
+                    ColumnPin.is.End(column.pin)
+                      ? column.pin
+                      : // A column the key does not name is not held.
+                        O.match(
+                          A.findFirst(found, ([name]) => name === column.property),
+                          { onNone: (): ColumnPin => "None", onSome: ([, pin]) => pin }
+                        )
+                }),
+                format: O.match(formatted, {
+                  onNone: () => column.format,
+                  onSome: (found) =>
+                    O.map(
                       A.findFirst(found, ([name]) => name === column.property),
-                      { onNone: (): ColumnPin => "None", onSome: ([, pin]) => pin }
+                      ([, id]) => id
                     )
-            }),
-            format: O.match(formatted, {
-              onNone: () => column.format,
-              onSome: (found) =>
-                O.map(
-                  A.findFirst(found, ([name]) => name === column.property),
-                  ([, id]) => id
-                )
-            }),
-            total: O.match(totalled, {
-              onNone: () => column.total,
-              onSome: (found) =>
-                O.map(
-                  A.findFirst(found, ([name]) => name === column.property),
-                  ([, calculation]) => calculation
-                )
-            })
-          })
-        ),
-        // `coverage=on` and `icons=on` can only turn the line or the icons on.
-        coverage: options.base.coverage || coverage.pipe(O.flatMap(O.getSuccess), O.isSome),
-        typeIcons: options.base.typeIcons || icons.pipe(O.flatMap(O.getSuccess), O.isSome),
-        ...O.match(grouped, { onNone: () => ({}), onSome: (groupBy) => ({ groupBy }) }),
-        ...O.match(closed, { onNone: () => ({}), onSome: (paths) => ({ closed: paths }) })
-      })
+                }),
+                total: O.match(totalled, {
+                  onNone: () => column.total,
+                  onSome: (found) =>
+                    O.map(
+                      A.findFirst(found, ([name]) => name === column.property),
+                      ([, calculation]) => calculation
+                    )
+                })
+              })
+            )
+          ),
+          // `coverage=on` and `icons=on` can only turn the line or the icons on.
+          coverage: options.base.coverage || coverage.pipe(O.flatMap(O.getSuccess), O.isSome),
+          typeIcons: options.base.typeIcons || icons.pipe(O.flatMap(O.getSuccess), O.isSome),
+          ...O.match(grouped, { onNone: () => ({}), onSome: (groupBy) => ({ groupBy }) }),
+          ...O.match(closed, { onNone: () => ({}), onSome: (paths) => ({ closed: paths }) })
+        })
+      )
     ),
     refused: A.appendAll(
       A.appendAll(A.appendAll(refusedHidden, refusedShown), O.match(pins, { onNone: () => [], onSome: A.getFailures })),

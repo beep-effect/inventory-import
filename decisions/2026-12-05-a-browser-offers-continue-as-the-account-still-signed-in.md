@@ -11,6 +11,8 @@ options:
 recommended: "Offer “Continue as Elena”"
 answer: "Offer “Continue as Elena”"
 decides: goals/better-auth-plugins#6
+governs:
+  - packages/access/host/src/internal/browserAccounts.ts
 ---
 
 # A browser offers Continue as the account still signed in

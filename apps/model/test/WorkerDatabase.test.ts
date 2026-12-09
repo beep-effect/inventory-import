@@ -19,13 +19,13 @@ import { vi } from "vitest"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { ImportNotFound, NoImportThere } from "@inventory/catalog-domain/Import/Import.rejection"
-import { memberPathOf } from "@inventory/model-app/HostedModel"
+import { HostedModel } from "@inventory/model-app/HostedModel"
 import { modelsWorker } from "@inventory/model-app/Models"
 
 import { modelServices } from "../src/ModelServices.layer.ts"
-import { at, saidPerCall } from "./support/binding.ts"
+import { at } from "./support/binding.ts"
 import { siteSecret, withWorkerSettings } from "./support/signIn.ts"
-import { throughBinding } from "./support/throughBinding.ts"
+import { saidPerCall, throughBinding } from "./support/throughBinding.ts"
 
 vi.mock("@alchemy.run/cloudflare/D1/SQL", { spy: true })
 vi.mock("@alchemy.run/better-auth/BetterAuth", () => ({
@@ -70,7 +70,7 @@ it.effect(
       expect(SQL.D1Layer).toHaveBeenCalledTimes(1)
       expect(prepare).not.toHaveBeenCalled()
       const scope = yield* Effect.scope
-      const member = yield* CatalogMemberApi.clientHttp(at(memberPathOf("catalog"))).pipe(
+      const member = yield* CatalogMemberApi.clientHttp(at(HostedModel.memberPath("catalog"))).pipe(
         Effect.provideService(HttpClient.HttpClient, throughBinding({ fetch, scope }))
       )
       const read = yield* member

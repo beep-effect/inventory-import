@@ -19,11 +19,12 @@ import type { LocaleTag } from "@beep/locale/LocaleTag"
 
 import { Button } from "@inventory/ui/components/button"
 import { Calendar } from "@inventory/ui/components/calendar"
+import { formatFilterDate } from "@inventory/ui/components/data-table/data-table-utils"
 import { useDirection } from "@inventory/ui/components/direction"
 import { Popover, PopoverContent, PopoverTrigger } from "@inventory/ui/components/popover"
 import { Separator } from "@inventory/ui/components/separator"
 
-import { dateOfDay, dayOfDate, daysLabel } from "./RangeFilter.rules.ts"
+import { dateOfDay, daysLabel } from "./RangeFilter.rules.ts"
 
 /**
  * The days chosen: one, or a first and a last.
@@ -86,8 +87,8 @@ export const DataTableDateFilter = ({ title, locale, multiple, value, onChange, 
         onNone: () => onChange(O.none()),
         onSome: ([first, last]) =>
           first.toDateString() === last.toDateString()
-            ? onChange(O.some({ from: dayOfDate(first), to: O.none() }))
-            : onChange(O.some({ from: dayOfDate(first), to: O.some(dayOfDate(last)) }))
+            ? onChange(O.some({ from: formatFilterDate(first), to: O.none() }))
+            : onChange(O.some({ from: formatFilterDate(first), to: O.some(formatFilterDate(last)) }))
       }
     )
 
@@ -96,7 +97,7 @@ export const DataTableDateFilter = ({ title, locale, multiple, value, onChange, 
       onNone: () => onChange(O.none()),
       onSome: (date) => {
         if (multiple && !("getTime" in date)) onRange(date)
-        else if (!multiple && "getTime" in date) onChange(O.some({ from: dayOfDate(date), to: O.none() }))
+        else if (!multiple && "getTime" in date) onChange(O.some({ from: formatFilterDate(date), to: O.none() }))
       }
     })
   }

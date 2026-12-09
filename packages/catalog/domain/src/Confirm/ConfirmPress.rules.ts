@@ -13,6 +13,7 @@ import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Schedule from "effect/Schedule"
+import * as Struct from "effect/Struct"
 import * as Tuple from "effect/Tuple"
 
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
@@ -190,7 +191,7 @@ export const prepareConfirm = Effect.fn("Confirm.prepare")(function* <E, R>(inpu
           digest,
           plan: confirmPlan({ draft: input.importId, review: current, authors }),
           replacements: A.map(replaced, ([target, item]) =>
-            StagedReplacement.make({ ...target, version: HashMap.get(versions, item) })
+            StagedReplacement.make(Struct.assign(target, { version: HashMap.get(versions, item) }))
           )
         })
       })

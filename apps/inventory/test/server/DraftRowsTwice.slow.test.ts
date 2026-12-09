@@ -48,7 +48,7 @@ import type {
   UploadNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
@@ -167,7 +167,7 @@ const importedWith = Effect.fn("test.importedWith")(function* (input: {
   const models = yield* Models
   const member = yield* models.catalogMember
   const headers = { [actingAsHeader]: "mem_marcus" }
-  const flags = yield* S.encodeEffect(FlagsText)(decisionFromFlags({ out: true }))
+  const flags = yield* FlagsText.encodeEffect(RowDecision.fromFlags({ out: true }))
   const leaveOut = (row: number) =>
     member
       .DecideRow(
@@ -284,10 +284,10 @@ const matchedWith = Effect.fn("test.matchedWith")(function* (input: {
       .pipe(Effect.orDie)
   yield* decide({
     row: 2,
-    flags: yield* S.encodeEffect(FlagsText)(decisionFromFlags({ accepted: ["unitCost"] })),
+    flags: yield* FlagsText.encodeEffect(RowDecision.fromFlags({ accepted: ["unitCost"] })),
     madeOn: 0
   })
-  const columns = yield* S.encodeEffect(ColumnsText)(
+  const columns = yield* ColumnsText.encodeEffect(
     fieldColumnsOf(
       matchColumns({
         table,
@@ -300,7 +300,7 @@ const matchedWith = Effect.fn("test.matchedWith")(function* (input: {
   yield* member.MatchColumn({ importId: staged.id, columns, saw: 0, opening: 0 }, { headers }).pipe(Effect.orDie)
   const decided = yield* decide({
     row: 3,
-    flags: yield* S.encodeEffect(FlagsText)(decisionFromFlags({ out: true })),
+    flags: yield* FlagsText.encodeEffect(RowDecision.fromFlags({ out: true })),
     madeOn: 1
   })
   const review = yield* delivering(

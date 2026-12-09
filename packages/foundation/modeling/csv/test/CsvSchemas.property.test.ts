@@ -5,6 +5,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as ByteSize from "effect/ByteSize"
 import * as Effect from "effect/Effect"
@@ -49,7 +50,7 @@ describe("every schema generates only valid values", () => {
       name,
       [Arbitrary.schema(schema)],
       ([value]) => {
-        expect(S.is(schema)(value)).toBe(true)
+        assertTrue(S.is(schema)(value))
       },
       runs
     )
@@ -83,7 +84,7 @@ describe("a finding the reader never emits is refused", () => {
     ([first, other]) => {
       const sameOrEnd = first === other || first === "EndOfInput" || other === "EndOfInput"
       expect(
-        O.isNone(S.decodeUnknownOption(Diagnostics.MixedTerminators)({ kind: "MixedTerminators", at, first, other }))
+        O.isNone(Diagnostics.MixedTerminators.decodeUnknownOption({ kind: "MixedTerminators", at, first, other }))
       ).toBe(sameOrEnd)
     },
     runs
@@ -95,7 +96,7 @@ describe("a finding the reader never emits is refused", () => {
     ([expected, actual]) => {
       const impossible = expected === 0 || actual === 0 || expected === actual
       expect(
-        O.isNone(S.decodeOption(Diagnostics.RaggedRecord)({ kind: "RaggedRecord", at, record: 1, expected, actual }))
+        O.isNone(Diagnostics.RaggedRecord.decodeOption({ kind: "RaggedRecord", at, record: 1, expected, actual }))
       ).toBe(impossible)
     },
     runs
@@ -110,7 +111,7 @@ describe("a finding the reader never emits is refused", () => {
         maximum: ByteSize.bytes(BigInt(maximum)),
         actual: ByteSize.bytes(BigInt(actual))
       }
-      expect(O.isNone(S.decodeUnknownOption(Diagnostics.TooManyBytes)(finding))).toBe(actual <= maximum)
+      expect(O.isNone(Diagnostics.TooManyBytes.decodeUnknownOption(finding))).toBe(actual <= maximum)
     },
     runs
   )
@@ -121,7 +122,7 @@ describe("a finding the reader never emits is refused", () => {
     ([field, firstField, name]) => {
       const impossible = Str.isEmpty(name) || firstField >= field
       expect(
-        O.isNone(S.decodeOption(Diagnostics.DuplicateHeader)({ kind: "DuplicateHeader", field, firstField, name }))
+        O.isNone(Diagnostics.DuplicateHeader.decodeOption({ kind: "DuplicateHeader", field, firstField, name }))
       ).toBe(impossible)
     },
     runs

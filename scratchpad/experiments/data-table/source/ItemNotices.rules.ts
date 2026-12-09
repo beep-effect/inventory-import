@@ -6,23 +6,19 @@
  *
  * @packageDocumentation
  */
+
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 
-import { labels } from "@inventory/catalog-web/Items/ItemColumnLayout.data"
-
 import * as English from "@beep/locale/English"
-import { formatWhole } from "@inventory/data-table/CellFormat.rules"
 import { EditValue } from "@beep/table-schema/Edit"
-import type { ItemRow } from "./ItemsSource.service.ts"
 
-/**
- * The words of a notice, the labels, counts and unit put in by {@link uomNoticeSentence}.
- *
- * @category data
- */
-export const noticeWords = { willRead: "will read" } as const
+import { labels } from "@inventory/catalog-web/Items/ItemColumnLayout.data"
+import { formatWhole } from "@inventory/data-table/CellFormat.rules"
+import { noticeWords } from "@inventory/data-table/EditWords.data"
+
+import type { ItemRow } from "./ItemsSource.service.ts"
 
 /**
  * What the quantities of a row will read in `unit`: "Qty on hand will read 2,455 EA; Reorder point 312 EA", without the
@@ -36,7 +32,8 @@ export const uomNoticeSentence = (input: {
   readonly reorder: O.Option<number>
 }): string =>
   O.match(input.reorder, {
-    onNone: () => `${labels.quantityOnHand} ${noticeWords.willRead} ${formatWhole(input.quantity, English.formatters)} ${input.unit}`,
+    onNone: () =>
+      `${labels.quantityOnHand} ${noticeWords.willRead} ${formatWhole(input.quantity, English.formatters)} ${input.unit}`,
     onSome: (reorder) =>
       `${labels.quantityOnHand} ${noticeWords.willRead} ${formatWhole(input.quantity, English.formatters)} ${input.unit}; ${labels.reorderPoint} ${formatWhole(reorder, English.formatters)} ${input.unit}`
   })
@@ -47,7 +44,10 @@ export const uomNoticeSentence = (input: {
  *
  * @category models
  */
-export type ItemNotice = (row: ItemRow, after: EditValue) => O.Option<string>
+export type ItemNotice = {
+  (after: EditValue): (row: ItemRow) => O.Option<string>
+  (row: ItemRow, after: EditValue): O.Option<string>
+}
 
 /**
  * The notice of a UoM pick: what the quantities will read in the unit picked; none for the unit the row already has.
@@ -55,13 +55,11 @@ export type ItemNotice = (row: ItemRow, after: EditValue) => O.Option<string>
  * @category rules
  */
 export const uomNotice: {
-  (after: EditValue): (row: ItemRow) => O.Option<string>
-  (row: ItemRow, after: EditValue): O.Option<string>
-} = dual(2, (row: ItemRow, after: EditValue): O.Option<string> =>
+  (after: EditValue): (row: Pick<ItemRow, "uom" | "quantityOnHand" | "reorderPoint">) => O.Option<string>
+  (row: Pick<ItemRow, "uom" | "quantityOnHand" | "reorderPoint">, after: EditValue): O.Option<string>
+} = dual(2, (row: Pick<ItemRow, "uom" | "quantityOnHand" | "reorderPoint">, after: EditValue): O.Option<string> =>
   EditValue.guards.String(after) && after.value !== row.uom
-    ? O.some(
-        uomNoticeSentence({ unit: after.value, quantity: row.quantityOnHand, reorder: row.reorderPoint })
-      )
+    ? O.some(uomNoticeSentence({ unit: after.value, quantity: row.quantityOnHand, reorder: row.reorderPoint }))
     : O.none()
 )
 

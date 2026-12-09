@@ -14,15 +14,16 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Ref from "effect/Ref"
-import * as S from "effect/Schema"
+import type * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as SqlClient from "effect/sql/SqlClient"
 import type * as SqlError from "effect/sql/SqlError"
 
 import { AuditTrailStore } from "@inventory/access-domain/Activity/AuditTrailStore.port"
 import { AuditTrailStoreD1 } from "@inventory/access-host/AuditTrailStoreD1"
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { RowDecisionFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
 import { StagedHeadJson } from "@inventory/catalog-contract/Staging/values/StagedHeadJson.value"
@@ -85,7 +86,7 @@ const removed = {
 
 const rowTwo = RowId.make("row-2")
 const rowThree = RowId.make("row-3")
-const accept = decisionFromFlags(RowDecisionFlags.make({ accepted: ["uom"] }))
+const accept = RowDecision.fromFlags(RowDecisionFlags.make({ accepted: ["uom"] }))
 const flags = '{"accepted":["uom"]}'
 const firstStep = DecisionStep.cases.Row.make({
   step: "own",
@@ -283,8 +284,8 @@ layer(draftDatabase)("DraftStore on D1", (it) => {
         )
       )
       const { rows, ...head } = table
-      const headJson = yield* S.encodeEffect(StagedHeadJson)(StagedHead.make(head))
-      const rowsJson = yield* S.encodeEffect(StagedRow.pipe(S.Array, S.fromJsonString))(rows)
+      const headJson = yield* StagedHeadJson.encodeEffect(StagedHead.make(head))
+      const rowsJson = yield* StagedRow.Collection.FromJson.encodeEffect(rows)
 
       for (const order of ["count-first", "group-first"]) {
         const generated = yield* Effect.sync(() => ImportId.make(SecureRandom.uuidV4Unsafe()))
@@ -307,28 +308,31 @@ layer(draftDatabase)("DraftStore on D1", (it) => {
           VALUES (${org}, ${generated}, 0, ${rowsJson})`
         yield* sql`INSERT INTO importOutcome (organizationId, importId, rowNumber, part, sku, name, outcome, reason)
           VALUES (${org}, ${generated}, 2, 0, 'ABC-1234', 'Bracket', 'Created', '')`
-        yield* Ref.update(ref, (s) => ({
-          ...s,
-          compared: HashMap.set(s.compared, generated, {
-            table,
-            storedItems: [],
-            createdIds: ["row-2"],
-            suggestions: []
+        yield* Ref.update(ref, (s) =>
+          Struct.assign(s, {
+            compared: HashMap.set(s.compared, generated, {
+              table,
+              storedItems: [],
+              createdIds: ["row-2"],
+              suggestions: []
+            })
           })
-        }))
+        )
         yield* same
 
         const countFirst = order === "count-first"
-        const group = DraftWrite.make({
-          ...writes.group,
-          at: DraftPlace.make({ change: countFirst ? 2 : 1, standing: "Open" }),
-          decisionHistory: countFirst ? [ownStep, groupStep] : [ownStep]
-        })
-        const counted = DraftWrite.make({
-          ...writes.counted,
-          at: DraftPlace.make({ change: countFirst ? 1 : 2, standing: "Open" }),
-          decisionHistory: countFirst ? [ownStep] : [ownStep, groupStep]
-        })
+        const group = DraftWrite.make(
+          Struct.assign(writes.group, {
+            at: DraftPlace.make({ change: countFirst ? 2 : 1, standing: "Open" }),
+            decisionHistory: countFirst ? [ownStep, groupStep] : [ownStep]
+          })
+        )
+        const counted = DraftWrite.make(
+          Struct.assign(writes.counted, {
+            at: DraftPlace.make({ change: countFirst ? 1 : 2, standing: "Open" }),
+            decisionHistory: countFirst ? [ownStep] : [ownStep, groupStep]
+          })
+        )
         const cases = [
           ["row act", writes.act],
           ["first group input", countFirst ? counted : group],
@@ -391,8 +395,8 @@ layer(draftDatabase)("DraftStore on D1", (it) => {
         new File(["SKU,Name,Category,UOM,Unit Cost\nABC-1234,Bracket,components,EA,1.20"], fileName)
       )
       const { rows, ...head } = table
-      const headJson = yield* S.encodeEffect(StagedHeadJson)(StagedHead.make(head))
-      const rowsJson = yield* S.encodeEffect(StagedRow.pipe(S.Array, S.fromJsonString))(rows)
+      const headJson = yield* StagedHeadJson.encodeEffect(StagedHead.make(head))
+      const rowsJson = yield* StagedRow.Collection.FromJson.encodeEffect(rows)
 
       const tenants = [
         { organization: org, id, member: dana, name: "Dana Whitfield", item: "Prairie bracket" },
@@ -452,12 +456,12 @@ layer(draftDatabase)("DraftStore on D1", (it) => {
         )
       )
       const { rows, ...head } = table
-      const headJson = yield* S.encodeEffect(StagedHeadJson)(StagedHead.make(head))
+      const headJson = yield* StagedHeadJson.encodeEffect(StagedHead.make(head))
       yield* sql`INSERT INTO importUpload
         (organizationId, id, actorId, actorName, requestKey, fileName, headJson, rowCount, chunkCount, createdAt)
         VALUES (${org}, ${id}, ${dana}, 'Name when the upload began', ${id}, ${fileName}, ${headJson}, 2, 2, ${at})`
       for (const [seq, row] of A.map(rows, (row, seq) => [seq, row] as const)) {
-        const rowsJson = yield* S.encodeEffect(StagedRow.pipe(S.Array, S.fromJsonString))([row])
+        const rowsJson = yield* StagedRow.Collection.FromJson.encodeEffect([row])
         yield* sql`INSERT INTO importUploadChunk (organizationId, uploadId, seq, rowCount, rowsJson)
           VALUES (${org}, ${id}, ${seq}, 1, ${rowsJson})`
       }
@@ -466,13 +470,16 @@ layer(draftDatabase)("DraftStore on D1", (it) => {
       expect(before.table).toEqual(O.some(table))
       const { begun, start } = scenario(id)
       const detail = `Upload ${id}: 2 rows staged, nothing imported yet`
-      const transfer = DraftWrite.make({
-        ...start,
-        kind: StagedWrite.make({
-          start: DraftStart.make({ ...begun, activity: DraftUploadActivity.make({ ...begun.activity, detail }) }),
-          fromUpload: true
+      const transfer = DraftWrite.make(
+        Struct.assign(start, {
+          kind: StagedWrite.make({
+            start: DraftStart.make(
+              Struct.assign(begun, { activity: DraftUploadActivity.make(Struct.assign(begun.activity, { detail })) })
+            ),
+            fromUpload: true
+          })
         })
-      })
+      )
       yield* d1.write([transfer, transfer])
       const after = yield* d1.compared({ importId: id })
       expect(after.table).toEqual(O.some(table))
@@ -488,10 +495,11 @@ layer(draftDatabase)("DraftStore on D1", (it) => {
       const cancelled = yield* Effect.sync(() => ImportId.make(SecureRandom.uuidV4Unsafe()))
       const cancelledScenario = scenario(cancelled)
       yield* d1.write([
-        DraftWrite.make({
-          ...cancelledScenario.start,
-          kind: StagedWrite.make({ start: cancelledScenario.begun, fromUpload: true })
-        })
+        DraftWrite.make(
+          Struct.assign(cancelledScenario.start, {
+            kind: StagedWrite.make({ start: cancelledScenario.begun, fromUpload: true })
+          })
+        )
       ])
       const absent = yield* d1.read(cancelled)
       expect(absent.start).toEqual(O.none())
@@ -562,12 +570,14 @@ layer(draftDatabase)("DraftStore on D1", (it) => {
         action: "MatchedAColumn",
         detail: `Unit cost reads column E "Unit Cost" in ${id}-again.csv`
       })
-      const withLine = DraftWrite.make({ ...match, matched: [recorded] })
+      const withLine = DraftWrite.make(Struct.assign(match, { matched: [recorded] }))
       yield* d1.write([start])
       yield* d1.write([withLine, withLine])
       // Handed again at another place, the line's own key still holds it to one.
-      yield* d1.write([DraftWrite.make({ ...withLine, place: InputPlace.make({ stream: `Import/${id}`, seq: 50 }) })])
-      yield* d1.write([DraftWrite.make({ ...close, matched: [nameless] })])
+      yield* d1.write([
+        DraftWrite.make(Struct.assign(withLine, { place: InputPlace.make({ stream: `Import/${id}`, seq: 50 }) }))
+      ])
+      yield* d1.write([DraftWrite.make(Struct.assign(close, { matched: [nameless] }))])
       const recent = yield* trail.recent(OrganizationId.make(org))
       const lines = A.filter(
         recent,

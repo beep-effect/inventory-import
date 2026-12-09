@@ -9,6 +9,7 @@ import * as BigDecimal from "effect/BigDecimal"
 import * as DateTime from "effect/DateTime"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
+import * as Struct from "effect/Struct"
 
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import { active } from "@inventory/catalog-contract/Item/values/Stocking.value"
@@ -44,7 +45,7 @@ const item = StoredItem.make({
 const opened = Result.getOrThrow(encodeBoxesOf(item))
 const kept = { ...opened, name: "Partly typed name" }
 const typed = { ...opened, name: "Final name", quantityOnHand: "007" }
-const edited = EditedItem.make({ ...item, name: typed.name, quantityOnHand: 7 })
+const edited = EditedItem.make(Struct.assign(item, { name: typed.name, quantityOnHand: 7 }))
 const clean = ItemEditorState.State.cases.Open.make({
   base: item,
   opened,
@@ -53,7 +54,7 @@ const clean = ItemEditorState.State.cases.Open.make({
   notice: O.none()
 })
 const retried = ItemEditorState.State.cases.Open.make({
-  base: StoredItem.make({ ...item, revision: item.revision + 1 }),
+  base: StoredItem.make(Struct.assign(item, { revision: item.revision + 1 })),
   opened,
   initial: kept,
   problems: saidOfForm("Review the changed item."),
@@ -80,7 +81,7 @@ describe("item editor transitions", () => {
   it("Saved closes the editor and sends the current revision with the original and submitted boxes", () => {
     const expected = ItemSave.make({
       base: retried.base,
-      edit: ItemEdit.make({ ...edited, revision: retried.base.revision }),
+      edit: ItemEdit.make(Struct.assign(edited, { revision: retried.base.revision })),
       opened,
       typed
     })

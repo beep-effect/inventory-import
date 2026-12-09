@@ -10,7 +10,7 @@ import * as Flag from "effect/cli/Flag"
 
 import { examples } from "../../Door.data.ts"
 import { emit } from "../../Report.schema.ts"
-import { syncSentence } from "../../Sync.schema.ts"
+import { SyncFinding } from "../../Sync.schema.ts"
 import { bunInstall } from "../Scratch/Scratch.task.ts"
 import { configSync } from "./ConfigSync.task.ts"
 
@@ -29,7 +29,10 @@ const dryRun = Flag.Boolean("dry-run").pipe(
  * @category programs
  */
 export const configSyncCommand = Command.make("config-sync", { check, dryRun }, (flags) =>
-  Effect.flatMap(configSync(flags.dryRun ? "DryRun" : flags.check ? "Check" : "Write", bunInstall), emit(syncSentence))
+  Effect.flatMap(
+    configSync(flags.dryRun ? "DryRun" : flags.check ? "Check" : "Write", bunInstall),
+    emit(SyncFinding.syncSentence)
+  )
 ).pipe(
   Command.withShortDescription(
     "Write the configuration that follows from the workspaces: syncpack's sources, tsconfig references, each package's scripts, the paths that depend on a package's depth"

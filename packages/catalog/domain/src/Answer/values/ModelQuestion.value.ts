@@ -41,7 +41,9 @@ export class ModelQuestion extends S.Opaque<ModelQuestion, { readonly brand: uni
       S.annotateKey({ description: "The longest answer it may give; none for the provider's own limit" })
     )
   }).pipe($I.annotate("ModelQuestion", { description: "One question for the model" }))
-) {}
+) {
+  static readonly isPrompt = S.is(this.fields.prompt)
+}
 export declare namespace ModelQuestion {
   /**
    * The `ModelQuestion` shape as it is encoded.

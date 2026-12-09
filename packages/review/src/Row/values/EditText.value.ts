@@ -11,6 +11,8 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { cellTextMax } from "../../Draft/values/CellText.value.ts"
 import { $I } from "../../internal/identity.ts"
 
@@ -21,13 +23,15 @@ import { $I } from "../../internal/identity.ts"
 const SubmittedText = S.Trim.check(S.isNonEmpty(), S.isMaxLength(cellTextMax)).pipe(
   $I.annotate("SubmittedText", {
     description: "The edit form's trimmed, nonempty submitted text, at most a spreadsheet cell's 32,767 characters"
-  })
+  }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
 )
 
 const trimmedOf = S.decodeOption(S.Trim)
 
-const submissionOf = S.decodeOption(SubmittedText)
-const fromText = (text: string) => ({ text, submission: submissionOf(text) })
+const fromText = (text: string) => ({ text, submission: SubmittedText.decodeOption(text) })
 
 /** The box's raw text and the checked value it can submit. */
 class EditTextShape extends S.Opaque<EditTextShape, { readonly brand: unique symbol }>()(
@@ -40,16 +44,22 @@ class EditTextShape extends S.Opaque<EditTextShape, { readonly brand: unique sym
     )
   })
     .check(
-      S.makeFilter(({ text, submission }) => Eq.equals(submission, submissionOf(text)), {
+      S.makeFilter(({ text, submission }) => Eq.equals(submission, SubmittedText.decodeOption(text)), {
         description: "The submission is derived from the raw text"
       })
     )
     .pipe($I.annotate("EditTextShape", { description: "The edit form's raw input and checked submission" }))
-) {}
+) {
+  /** Whether the trimmed value exceeds the spreadsheet cell limit. */
+  static readonly tooLong = (edit: EditTextShape): boolean =>
+    O.exists(trimmedOf(edit.text), (text) => text.length > cellTextMax)
+
+  static readonly is = S.is(this)
+}
 
 const CheckedEditText = EditTextShape.pipe(
   S.decodeTo(
-    S.declare(S.is(EditTextShape), {
+    S.declare(EditTextShape.is, {
       toCodecArbitrary: () =>
         S.link<EditTextShape>()(S.String, {
           decode: SchemaGetter.transform((text) => EditTextShape.make(fromText(text))),
@@ -67,6 +77,13 @@ const EditTextFromRaw = S.String.pipe(
   }),
   $I.annotate("EditTextFromRaw", {
     description: "An edit form keeps the raw text and derives its trimmed submission"
+  }),
+  withStatics((schema) => {
+    const decodeResult = S.decodeResult(schema)
+    return {
+      /** The box's raw text and the value the form can submit. */
+      read: (text: string) => Result.getOrThrowWith(decodeResult(text), identity)
+    }
   })
 )
 /**
@@ -79,31 +96,3 @@ export const EditText = {
   decoded: CheckedEditText,
   codec: EditTextFromRaw
 }
-
-const decodeEdit = S.decodeResult(EditText.codec)
-
-/**
- * The box's text as the form holds it: what was typed, and the value it can submit.
- *
- * @category getters
- */
-export const readEdit = (text: string) => Result.getOrThrowWith(decodeEdit(text), identity)
-
-/**
- * Whether the box holds more than a spreadsheet cell can, once its outside spaces are removed: the form then says so
- * and keeps the text, and Save stays off.
- *
- * **Example** (Detecting an edit beyond the spreadsheet limit)
- *
- * ```ts
- * import * as Str from "effect/String"
- * import { readEdit } from "@inventory/review/Row/values/EditText.value"
- * import { tooLong } from "@inventory/review/Row/values/EditText.value"
- *
- * tooLong(readEdit(Str.repeat(32768)("x"))) // => true
- * ```
- *
- * @category predicates
- */
-export const tooLong = (edit: EditTextShape): boolean =>
-  O.exists(trimmedOf(edit.text), (text) => text.length > cellTextMax)

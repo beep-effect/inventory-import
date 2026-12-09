@@ -11,6 +11,7 @@ import * as Order from "effect/Order"
 import * as Regex from "effect/RegExp"
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
 import type { Term } from "@beep/vocabulary/Taxonomy"
 import { TermKind } from "@beep/vocabulary/Taxonomy"
 
@@ -43,14 +44,16 @@ export const TermOrder = {
 const matchingText = ({ term, query }: { readonly term: Term; readonly query: RegExp }): O.Option<string> =>
   A.findFirst([term.label, ...term.aliases, term.key, term.id, term.iri], (text) => query.test(text))
 
-const searchText = S.decodeOption(S.Trim.check(S.isNonEmpty()))
+const SearchQuery = S.Trim.check(S.isNonEmpty()).pipe(
+  withStatics((schema) => ({ decodeOption: S.decodeOption(schema) }))
+)
 
 /** A blank query leaves the tree visible. Otherwise exact aliases and identifiers precede substring matches.
  *
  * @category getters
  */
 export const searchTerms = ({ terms, query }: { readonly terms: ReadonlyArray<Term>; readonly query: string }) =>
-  O.map(searchText(query), (needle) => {
+  O.map(SearchQuery.decodeOption(query), (needle) => {
     const literal = Regex.escape(needle)
     const exact = new Regex.RegExp(`^${literal}$`, "iu")
     const partial = new Regex.RegExp(literal, "iu")

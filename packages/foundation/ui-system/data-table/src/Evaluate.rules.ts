@@ -25,9 +25,10 @@ import type { Refusal } from "@beep/table-schema/QueryRefused"
 import { OperandUnreadable } from "@beep/table-schema/QueryRefused"
 import type { ScalarValue } from "@beep/table-schema/Value"
 
-import type { Metadata, PropertyReader } from "./Metadata.rules.ts"
+import type { Metadata } from "./Metadata.rules.ts"
 import type { Scalar } from "./Order.rules.ts"
 import { isBlankFor, sortable } from "./Order.rules.ts"
+import { readerOf } from "./Readers.rules.ts"
 import { fold } from "./Search.rules.ts"
 import { isBlankText } from "./Text.rules.ts"
 
@@ -37,13 +38,6 @@ import { isBlankText } from "./Text.rules.ts"
  * @category models
  */
 export type Compiled<Row> = Result.Result<P.Predicate<Row>, A.NonEmptyReadonlyArray<Refusal>>
-
-const readerOf: {
-  (name: string): <Row>(metadata: Metadata<Row>) => O.Option<PropertyReader<Row, unknown>>
-  <Row>(metadata: Metadata<Row>, name: string): O.Option<PropertyReader<Row, unknown>>
-} = dual(2, <Row>(metadata: Metadata<Row>, name: string): O.Option<PropertyReader<Row, unknown>> =>
-  A.findFirst(metadata.ordered, (reader) => reader.name === name)
-)
 
 // A field of a struct as the row holds it: absent, null or `None` read as nothing, an `Option` read through.
 const presentField: {
@@ -113,7 +107,7 @@ const retarget: {
   <Row>(metadata: Metadata<Row>, filter: ObjectFilter): ObjectFilter
 } = dual(2, <Row>(metadata: Metadata<Row>, filter: ObjectFilter): ObjectFilter =>
   foldFilter<ObjectFilter>(filter, {
-    property: (leaf) => ({ ...leaf, property: named(metadata, leaf.property) }),
+    property: (leaf) => Object.assign({}, leaf, { property: named(metadata, leaf.property) }),
     and: (filters) => And.make({ filters }),
     or: (filters) => Or.make({ filters }),
     not: (inner) => Not.make({ filter: inner })

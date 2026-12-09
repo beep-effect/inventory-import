@@ -20,6 +20,7 @@ import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
@@ -34,11 +35,12 @@ const runs = { arbitrary: { runs: 200 } }
 const anItem = Arbitrary.schema(ItemInsert)
 
 const readBoundRows = S.decodeEffect(S.fromJsonString(S.Array(S.Unknown)))
-const encodeItem = S.encodeEffect(ItemInsert)
 const assertPiece = Effect.fnUntraced(function* (items: ItemsPiece): Effect.fn.Return<void, S.SchemaError> {
   const text = yield* S.encodeEffect(ItemsPiece)(items)
   const rows = yield* readBoundRows(text)
-  const expected = yield* Effect.forEach(items, (item) => encodeItem(ItemInsert.make(item)), { concurrency: 1 })
+  const expected = yield* Effect.forEach(items, (item) => ItemInsert.encodeEffect(ItemInsert.make(item)), {
+    concurrency: 1
+  })
   expect(rows).toEqual(expected)
 })
 
@@ -145,31 +147,35 @@ const item = ItemInsert.make({
 const items = new TestSchema.Asserts(ItemInsert)
 // Two items are the same when their values are, field by field, as the codec's own equivalence says: a cost by its
 // value, never by the fields a decimal happens to keep inside it.
-const sameItem = S.toEquivalence(ItemInsert)
 
 describe("an item as a confirm writes it", () => {
   it.effect("is written with every field and the key of its SKU", () => items.encoding().succeedEffect(item, written))
 
   it.effect("writes inactive and discontinued stocking with their exact columns", () =>
     Effect.andThen(
-      items.encoding().succeedEffect(ItemInsert.make({ ...item, stocking: inactive }), { ...written, isActive: 0 }),
       items
         .encoding()
-        .succeedEffect(ItemInsert.make({ ...item, stocking: discontinued(DateTime.makeUnsafe("2025-02-26")) }), {
-          ...written,
-          isActive: 0,
-          discontinuedOn: "2025-02-26"
-        })
+        .succeedEffect(ItemInsert.make(Struct.assign(item, { stocking: inactive })), { ...written, isActive: 0 }),
+      items
+        .encoding()
+        .succeedEffect(
+          ItemInsert.make(Struct.assign(item, { stocking: discontinued(DateTime.makeUnsafe("2025-02-26")) })),
+          {
+            ...written,
+            isActive: 0,
+            discontinuedOn: "2025-02-26"
+          }
+        )
     )
   )
 
   it.effect(
     "reads back without its key, whatever key was written",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const read = yield* S.decodeEffect(ItemInsert)(written)
-      assertTrue(sameItem(read, item), "the written item reads back as the item")
-      const readOtherKey = yield* S.decodeEffect(ItemInsert)({ ...written, skuKey: "aat 7076" })
-      assertTrue(sameItem(readOtherKey, item), "an item written with another key reads back as the item")
+      const read = yield* ItemInsert.decodeEffect(written)
+      assertTrue(ItemInsert.equivalence(read, item), "the written item reads back as the item")
+      const readOtherKey = yield* ItemInsert.decodeEffect({ ...written, skuKey: "aat 7076" })
+      assertTrue(ItemInsert.equivalence(readOtherKey, item), "an item written with another key reads back as the item")
       expect(A.map([read, readOtherKey], P.hasProperty("skuKey"))).toEqual([false, false])
     })
   )
@@ -184,7 +190,7 @@ describe("the items a confirm writes", () => {
     "an item is written with the key of its own SKU",
     [anItem],
     Effect.fnUntraced(function* ([item]): Effect.fn.Return<void, S.SchemaError> {
-      const row = yield* S.encodeEffect(ItemInsert)(item)
+      const row = yield* ItemInsert.encodeEffect(item)
       expect(row.skuKey).toBe(skuKey({ sku: row.sku }))
     }),
     runs
@@ -192,8 +198,8 @@ describe("the items a confirm writes", () => {
 
   it.effect("binds distinct items and quantities in the supplied order", () =>
     assertPiece([
-      ItemInsert.make({ ...item, sku: "ZZZ-0100", quantityOnHand: 19 }),
-      ItemInsert.make({ ...item, sku: "AAA-0100", quantityOnHand: 3 })
+      ItemInsert.make(Struct.assign(item, { sku: "ZZZ-0100", quantityOnHand: 19 })),
+      ItemInsert.make(Struct.assign(item, { sku: "AAA-0100", quantityOnHand: 3 }))
     ])
   )
 

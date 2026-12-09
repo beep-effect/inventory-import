@@ -19,17 +19,17 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
-import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import type { ToolAnswer } from "../src/Repo.service.ts"
 import { Repo } from "../src/Repo.service.ts"
-import { folderOf, targetOf } from "../src/commands/CreatePackage/CreatePackage.rules.ts"
-import { PackageRequest } from "../src/commands/CreatePackage/CreatePackage.schema.ts"
+import { targetOf } from "../src/commands/CreatePackage/CreatePackage.rules.ts"
+import { PackageRequest, PackageTarget } from "../src/commands/CreatePackage/CreatePackage.schema.ts"
 import type { Tools } from "../src/commands/CreatePackage/CreatePackage.task.ts"
 import { createPackage, rootFormat } from "../src/commands/CreatePackage/CreatePackage.task.ts"
+import { requestOf } from "./support/createPackage.ts"
 import { lines } from "./support/sync.ts"
 import { inTree, json, onMain } from "./support/tree.ts"
 
@@ -53,15 +53,6 @@ const requests: ReadonlyArray<PackageRequest.Encoded> = [
   { name: "gauges", family: "ui-system", layer: "library" }
 ]
 
-const requestOf = (encoded: PackageRequest.Encoded): PackageRequest =>
-  PackageRequest.make({
-    name: encoded.name,
-    family: encoded.family,
-    layer: O.fromUndefinedOr(encoded.layer),
-    kind: O.fromUndefinedOr(encoded.kind),
-    module: O.fromUndefinedOr(encoded.module)
-  })
-
 /** The laws a package's files can break; the ones about other things (ledgers, decisions, hooks) read none of them. */
 const laws = [
   "assertions",
@@ -83,6 +74,7 @@ const laws = [
   "identity",
   "imports",
   "keys",
+  "misused-spread",
   "module-folders",
   "module-headers",
   "native-arrays",
@@ -99,6 +91,7 @@ const laws = [
   "tags",
   "throw",
   "try",
+  "typed-lint",
   "words"
 ]
 
@@ -132,10 +125,12 @@ const copied = [
   ".oxlintrc.atoms.jsonc",
   ".oxlintrc.deprecated-apis.jsonc",
   ".oxlintrc.fast-refresh.jsonc",
+  ".oxlintrc.misused-spread.jsonc",
   ".oxlintrc.promises.jsonc",
   ".oxlintrc.shadcn.jsonc",
   ".oxlintrc.sort-imports.jsonc",
   ".oxlintrc.type-imports.jsonc",
+  ".oxlintrc.typed-lint.jsonc",
   ".oxlintrc.web.jsonc"
 ]
 
@@ -285,7 +280,7 @@ const madeAndChecked = Effect.fnUntraced(function* (): Effect.fn.Return<Readonly
   ])
   const made = yield* Effect.forEach(
     requests,
-    (request) => targetOf(requestOf(request)).pipe(Effect.fromResult, Effect.orDie, Effect.map(folderOf)),
+    (request) => targetOf(requestOf(request)).pipe(Effect.fromResult, Effect.orDie, Effect.map(PackageTarget.folderOf)),
     { concurrency: 1 }
   )
   // The laws that read what git holds read the new packages as committed: they are what a branch would add.
@@ -330,7 +325,7 @@ const madeAndChecked = Effect.fnUntraced(function* (): Effect.fn.Return<Readonly
     requests,
     Effect.fnUntraced(function* (request): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
       const target = yield* targetOf(requestOf(request)).pipe(Effect.fromResult, Effect.orDie)
-      const folder = folderOf(target)
+      const folder = PackageTarget.folderOf(target)
       const dir = repo.join(repo.root, folder)
       const ran = yield* Effect.forEach(
         ["check", "lint", "test"],

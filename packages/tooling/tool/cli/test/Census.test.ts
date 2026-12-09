@@ -7,17 +7,19 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import { assertNone } from "@effect/vitest/utils"
 import * as A from "effect/Array"
-import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
-import * as Layer from "effect/Layer"
+import { pipe } from "effect/Function"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import type { RepoError } from "../src/Cli.errors.ts"
 import {
   censusLines,
   censusOf,
@@ -29,18 +31,15 @@ import {
   spanQuery,
   toMeasure
 } from "../src/commands/Ci/Census.rules.ts"
-import type { Conclusion } from "../src/commands/Ci/Census.schema.ts"
-import { CensusSpan, RunRead, SpanListing, WorkflowJob, WorkflowRun } from "../src/commands/Ci/Census.schema.ts"
-import { censusIn, ghAtOnce } from "../src/commands/Ci/Census.task.ts"
+import { Census, CensusSpan, RunRead, SpanListing, WorkflowJob } from "../src/commands/Ci/Census.schema.ts"
+import { censusIn, ghAtOnce, runsWithJobs } from "../src/commands/Ci/Census.task.ts"
+import type { AttemptRef, CensusCacheShape } from "../src/commands/Ci/CensusCache.service.ts"
+import { CensusCache } from "../src/commands/Ci/CensusCache.service.ts"
+import type { CensusTake } from "../src/commands/Ci/CensusQuota.schema.ts"
+import { CoreQuota } from "../src/commands/Ci/CensusQuota.schema.ts"
 import type { CiGitHubShape } from "../src/commands/Ci/CiGitHub.service.ts"
-import { CiGitHub, RunRef, RunsQuery } from "../src/commands/Ci/CiGitHub.service.ts"
-
-/** The stand-in was asked what the test gave it no answer for. */
-class Unexpected extends S.TaggedError<Unexpected, { readonly brand: unique symbol }>()("Unexpected", {
-  message: S.String
-}) {}
-
-const at = (iso: string): DateTime.Utc => DateTime.makeUnsafe(iso)
+import { CiGitHub, RunsQuery } from "../src/commands/Ci/CiGitHub.service.ts"
+import { at, ciGitHubStandIn, jobOf, runOf } from "./support/ciGitHub.ts"
 
 const seconds = (values: ReadonlyArray<number>): ReadonlyArray<Duration.Duration> => A.map(values, Duration.seconds)
 
@@ -48,75 +47,15 @@ const secondsOf = (time: O.Option<Duration.Duration>): O.Option<number> => O.map
 
 const span = CensusSpan.make({ since: at("2026-12-01T00:00:00Z"), until: at("2026-12-02T00:00:00Z") })
 
-/** A run made at `made`, a first attempt of a pull request that passed unless the test says otherwise. */
-const runOf = (fields: {
-  readonly id: number
-  readonly made: string
-  readonly event?: string
-  readonly conclusion?: Conclusion
-  readonly branch?: string
-  readonly attempt?: number
-}): WorkflowRun =>
-  WorkflowRun.make({
-    id: fields.id,
-    event: O.getOrElse(O.fromUndefinedOr(fields.event), () => "pull_request"),
-    conclusion: O.some(O.getOrElse(O.fromUndefinedOr(fields.conclusion), (): Conclusion => "success")),
-    head_branch: O.fromUndefinedOr(fields.branch),
-    run_attempt: O.getOrElse(O.fromUndefinedOr(fields.attempt), () => 1),
-    created_at: at(fields.made)
-  })
-
-/** A job made, started and completed at these times, which passed unless the test says otherwise. */
-const jobOf = (fields: {
-  readonly name: string
-  readonly made: string
-  readonly started?: string
-  readonly completed?: string
-  readonly conclusion?: Conclusion
-}): WorkflowJob =>
-  WorkflowJob.make({
-    name: fields.name,
-    conclusion: O.some(O.getOrElse(O.fromUndefinedOr(fields.conclusion), (): Conclusion => "success")),
-    created_at: at(fields.made),
-    started_at: O.map(O.fromUndefinedOr(fields.started), at),
-    completed_at: O.map(O.fromUndefinedOr(fields.completed), at)
-  })
-
-/** A GitHub that answers only what the test gives it. */
-const standIn = (given: Partial<CiGitHubShape>) => {
-  const unexpected = (name: string) => () => Effect.die(Unexpected.make({ message: `${name} was not expected` }))
-  const passingPushHeads: CiGitHubShape["passingPushHeads"] = unexpected("passingPushHeads")
-  const pullRequestLabels: CiGitHubShape["pullRequestLabels"] = unexpected("pullRequestLabels")
-  const comments: CiGitHubShape["comments"] = unexpected("comments")
-  const editComment: CiGitHubShape["editComment"] = unexpected("editComment")
-  const addComment: CiGitHubShape["addComment"] = unexpected("addComment")
-  const openWithLabel: CiGitHubShape["openWithLabel"] = unexpected("openWithLabel")
-  const openIssue: CiGitHubShape["openIssue"] = unexpected("openIssue")
-  const repository: CiGitHubShape["repository"] = O.getOrElse(O.fromUndefinedOr(given.repository), () =>
-    unexpected("repository")()
-  )
-  const runsIn: CiGitHubShape["runsIn"] = O.getOrElse(O.fromUndefinedOr(given.runsIn), () => unexpected("runsIn"))
-  const jobsOf: CiGitHubShape["jobsOf"] = O.getOrElse(O.fromUndefinedOr(given.jobsOf), () => unexpected("jobsOf"))
-  return Layer.succeed(
-    CiGitHub,
-    CiGitHub.of({
-      passingPushHeads,
-      pullRequestLabels,
-      comments,
-      editComment,
-      addComment,
-      openWithLabel,
-      openIssue,
-      repository,
-      runsIn,
-      jobsOf
-    })
-  )
-}
+/** A cache that keeps nothing: every attempt is read fresh. */
+const emptyCache = CensusCache.of({
+  kept: Effect.fn("CensusCache.kept")(() => Effect.succeedNone),
+  through: Effect.fn("CensusCache.through")((read: Parameters<CensusCacheShape["through"]>[0]) => read.fresh)
+})
 
 describe("percentile, by nearest rank", () => {
   it("is none for no times", () => {
-    expect(O.isNone(percentile(A.empty<Duration.Duration>(), 50))).toBe(true)
+    assertNone(percentile(A.empty<Duration.Duration>(), 50))
   })
 
   it("is the middle of three, whatever their order", () => {
@@ -128,7 +67,7 @@ describe("percentile, by nearest rank", () => {
   })
 
   it("is the nineteenth of twenty at p95, and the twentieth at p100", () => {
-    const twenty = seconds(A.makeBy(20, (index) => index + 1))
+    const twenty = seconds(A.makeBy(20, Num.increment))
     expect(secondsOf(percentile(twenty, 95))).toEqual(O.some(19))
     expect(secondsOf(percentile(twenty, 100))).toEqual(O.some(20))
   })
@@ -139,7 +78,7 @@ describe("percentile, by nearest rank", () => {
   })
 
   it("pipes", () => {
-    expect(secondsOf(seconds([1, 2, 3]).pipe(percentile(50)))).toEqual(O.some(2))
+    expect(secondsOf(pipe(seconds([1, 2, 3]), percentile(50)))).toEqual(O.some(2))
   })
 })
 
@@ -320,6 +259,17 @@ describe("the census", () => {
     ])
   })
 
+  it.effect(
+    "is written as JSON and read back as itself",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const text = yield* Census.FromJson.encodeEffect(found)
+      const back = yield* Census.FromJson.decodeEffect(text)
+      const again = yield* Census.FromJson.encodeEffect(back)
+      expect(again).toBe(text)
+      expect(back.jobs.length).toBe(found.jobs.length)
+    })
+  )
+
   it("says a window with no failed push of main was green", () => {
     const green = censusOf({
       span,
@@ -333,7 +283,7 @@ describe("the census", () => {
 describe("the census program, against a stand-in GitHub", () => {
   it.effect(
     "halves a window whose listing reached the cap and reads each half",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const asked = yield* Ref.make<ReadonlyArray<string>>(A.empty())
       const runsIn: CiGitHubShape["runsIn"] = (query) =>
         Ref.update(asked, A.append(spanQuery(query.span))).pipe(
@@ -357,45 +307,138 @@ describe("the census program, against a stand-in GitHub", () => {
                 })
           )
         )
-      const found = yield* censusIn(RunsQuery.make({ repository: "owner/name", span })).pipe(
-        Effect.provide(standIn({ runsIn }))
+      const found = yield* censusIn({
+        query: RunsQuery.make({ repository: "owner/name", span }),
+        budget: O.none()
+      }).pipe(
+        Effect.provideService(CiGitHub, ciGitHubStandIn({ given: { runsIn }, kept: O.none() })),
+        Effect.provideService(CensusCache, emptyCache)
       )
-      expect(yield* Ref.get(asked)).toEqual([
+      const listedSpans = yield* Ref.get(asked)
+      expect(listedSpans).toEqual([
         "2026-12-01T00:00:00Z..2026-12-02T00:00:00Z",
         "2026-12-01T00:00:00Z..2026-12-01T12:00:00Z",
         "2026-12-01T12:00:01Z..2026-12-02T00:00:00Z"
       ])
-      expect(found.runsRead).toBe(2)
-      expect(found.otherEventsLeftOut).toBe(2)
+      expect(O.map(found.census, (census) => census.runsRead)).toEqual(O.some(2))
+      expect(O.map(found.census, (census) => census.otherEventsLeftOut)).toEqual(O.some(2))
+      expect(found.read.made).toBe(13)
     })
   )
 
   it.effect(
     "reads each measured run's jobs, never more than four at once",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const going = yield* Ref.make(0)
       const most = yield* Ref.make(0)
       const read = yield* Ref.make<ReadonlyArray<number>>(A.empty())
       const listed = A.makeBy(12, (index) => runOf({ id: index + 1, made: "2026-12-01T01:00:00Z" }))
       const runsIn: CiGitHubShape["runsIn"] = (query) =>
         Effect.succeed(SpanListing.make({ span: query.span, total: listed.length, runs: listed }))
-      const jobsOf: CiGitHubShape["jobsOf"] = Effect.fnUntraced(function* (
-        run: RunRef
+      const attemptJobs: CiGitHubShape["attemptJobs"] = Effect.fnUntraced(function* (
+        run: AttemptRef
       ): Effect.fn.Return<ReadonlyArray<WorkflowJob>> {
-        const now = yield* Ref.updateAndGet(going, (count) => count + 1)
+        const now = yield* Ref.updateAndGet(going, Num.increment)
         yield* Ref.update(most, (seen) => Math.max(seen, now))
         yield* Effect.yieldNow
         yield* Effect.yieldNow
-        yield* Ref.update(going, (count) => count - 1)
+        yield* Ref.update(going, Num.decrement)
         yield* Ref.update(read, A.append(run.id))
         return A.empty<WorkflowJob>()
       })
-      const found = yield* censusIn(RunsQuery.make({ repository: "owner/name", span })).pipe(
-        Effect.provide(standIn({ runsIn, jobsOf }))
+      const found = yield* censusIn({
+        query: RunsQuery.make({ repository: "owner/name", span }),
+        budget: O.none()
+      }).pipe(
+        Effect.provideService(CiGitHub, ciGitHubStandIn({ given: { runsIn, attemptJobs }, kept: O.none() })),
+        Effect.provideService(CensusCache, emptyCache)
       )
-      expect(A.sort(yield* Ref.get(read), Order.Number)).toEqual(A.makeBy(12, (index) => index + 1))
-      expect(yield* Ref.get(most)).toBeLessThanOrEqual(ghAtOnce)
-      expect(O.map(A.head(found.events), (tally) => tally.completed)).toEqual(O.some(12))
+      const readIds = yield* Ref.get(read)
+      const mostAtOnce = yield* Ref.get(most)
+      expect(A.sort(readIds, Order.Number)).toEqual(A.makeBy(12, Num.increment))
+      expect(mostAtOnce).toBeLessThanOrEqual(ghAtOnce)
+      expect(
+        found.census.pipe(
+          O.flatMap((census) => A.head(census.events)),
+          O.map((tally) => tally.completed)
+        )
+      ).toEqual(O.some(12))
+    })
+  )
+
+  it.effect(
+    "under a budget, reads the oldest runs not in the cache that fit, leaves the rest, and makes no census",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const read = yield* Ref.make<ReadonlyArray<number>>(A.empty())
+      const listed = A.map([5, 1, 3, 2, 4], (hour) => runOf({ id: hour * 10, made: `2026-12-01T0${hour}:00:00Z` }))
+      const runsIn: CiGitHubShape["runsIn"] = (query) =>
+        Effect.succeed(SpanListing.make({ span: query.span, total: listed.length, runs: listed }))
+      const attemptJobs: CiGitHubShape["attemptJobs"] = (attempt) =>
+        Ref.update(read, A.append(attempt.id)).pipe(Effect.as(A.empty<WorkflowJob>()))
+      const found = yield* runsWithJobs({
+        query: RunsQuery.make({ repository: "owner/name", span }),
+        choose: toMeasure,
+        budget: O.some(3)
+      }).pipe(
+        Effect.provideService(CiGitHub, ciGitHubStandIn({ given: { runsIn, attemptJobs }, kept: O.none() })),
+        Effect.provideService(CensusCache, emptyCache)
+      )
+      const readIds = yield* Ref.get(read)
+      expect(A.sort(readIds, Order.Number)).toEqual([10])
+      expect(found.plan.reads).toBe(1)
+      expect(found.plan.left).toBe(4)
+      expect(found.made).toBe(3)
+      const take = yield* censusIn({
+        query: RunsQuery.make({ repository: "owner/name", span }),
+        budget: O.some(3)
+      }).pipe(
+        Effect.provideService(CiGitHub, ciGitHubStandIn({ given: { runsIn, attemptJobs }, kept: O.none() })),
+        Effect.provideService(CensusCache, emptyCache)
+      )
+      assertNone(take.census)
+    })
+  )
+
+  it.effect(
+    "refuses, in words and before listing, a window whose listing alone would take more than half of what remains",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, CensusTake> {
+      const runsCount: CiGitHubShape["runsCount"] = () => Effect.succeed(4285)
+      const coreQuota: CiGitHubShape["coreQuota"] = Effect.succeed(
+        CoreQuota.make({ limit: 5000, remaining: 60, resetsAt: at("2026-12-02T01:00:00Z") })
+      )
+      const refused = yield* censusIn({
+        query: RunsQuery.make({ repository: "owner/name", span }),
+        budget: O.none()
+      }).pipe(
+        Effect.provideService(CiGitHub, ciGitHubStandIn({ given: { runsCount, coreQuota }, kept: O.none() })),
+        Effect.provideService(CensusCache, emptyCache),
+        Effect.flip
+      )
+      expect(refused.message).toContain("Listing the window's 4,285 completed runs needs 44 calls to GitHub")
+      expect(refused.message).toContain("No run was listed")
+    })
+  )
+
+  it.effect(
+    "refuses, in words, a census that would take more than half of what remains",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, CensusTake> {
+      const listed = A.makeBy(5, (index) => runOf({ id: index + 1, made: "2026-12-01T01:00:00Z" }))
+      const runsIn: CiGitHubShape["runsIn"] = (query) =>
+        Effect.succeed(SpanListing.make({ span: query.span, total: listed.length, runs: listed }))
+      const coreQuota: CiGitHubShape["coreQuota"] = Effect.succeed(
+        CoreQuota.make({ limit: 5000, remaining: 4, resetsAt: at("2026-12-02T01:00:00Z") })
+      )
+      const refused = yield* censusIn({
+        query: RunsQuery.make({ repository: "owner/name", span }),
+        budget: O.none()
+      }).pipe(
+        Effect.provideService(CiGitHub, ciGitHubStandIn({ given: { runsIn, coreQuota }, kept: O.none() })),
+        Effect.provideService(CensusCache, emptyCache),
+        Effect.flip
+      )
+      expect(refused.message).toContain("The census needs 7 calls to GitHub")
+      expect(refused.message).toContain("4 of 5,000 remain until 2026-12-02T01:00:00Z")
+      expect(refused.message).toContain("0 runs are already in the cache")
     })
   )
 })

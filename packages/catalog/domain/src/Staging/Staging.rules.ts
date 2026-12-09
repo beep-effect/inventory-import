@@ -5,9 +5,7 @@
  */
 
 import * as A from "effect/Array"
-import * as Match from "effect/Match"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { StagedTable, maxStagedRows } from "@inventory/catalog-contract/Staging/Staged.read"
@@ -58,10 +56,10 @@ export const stageTable = (input: { readonly table: SpreadsheetTable }): StagedT
   return StagedTable.make({
     fileName: table.fileName,
     kind: table.kind,
-    sheet: Match.valueTags(table.format, {
+    sheet: SpreadsheetTable.Format.match({
       Xlsx: (format) => O.some(format.chosen.name),
       Csv: () => O.none<string>()
-    }),
+    })(table.format),
     headerRowNumber: table.headerRowNumber,
     columns: A.map(table.columns, (column) =>
       StagedColumn.make({ index: column.index, letter: column.letter, label: column.label })
@@ -175,22 +173,19 @@ export const stagingProblem = (input: {
   return O.none()
 }
 
-const stagedTextFits = S.is(StagedCell.fields.text)
-const stagedHeadingFits = S.is(StagedColumn.fields.label)
-
 /**
  * Refuses headings and cells with text too long to store.
  *
  * @category getters
  */
 export const stagingTextProblem = (table: SpreadsheetTable): O.Option<FileProblem> => {
-  if (A.some(table.columns, (column) => !stagedHeadingFits(column.label))) {
+  if (A.some(table.columns, (column) => !StagedColumn.isLabel(column.label))) {
     return O.some(fileProblem.tooLong({ fileName: table.fileName, part: "Headings" }))
   }
   return A.some(table.rows, (row) =>
     A.some(
       row.cells,
-      (cell) => !stagedTextFits(cell.text) || O.exists(shownOf(cell), (shown) => !stagedTextFits(shown))
+      (cell) => !StagedCell.isText(cell.text) || O.exists(shownOf(cell), (shown) => !StagedCell.isText(shown))
     )
   )
     ? O.some(fileProblem.tooLong({ fileName: table.fileName, part: "Cells" }))

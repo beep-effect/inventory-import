@@ -11,6 +11,7 @@ import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
+import * as Struct from "effect/Struct"
 
 import { virtualFrom } from "./RowWindow.data.ts"
 import type { BodyLineKind, WindowInput } from "./values/RowWindow.value.ts"
@@ -273,11 +274,19 @@ export const measuredPitch: {
         )
       )
     // Each pitch measured is laid over the one held.
-    return LinePitch.make({
-      ...now,
-      ...O.match(of("Item"), { onNone: () => ({}), onSome: (item) => ({ item }) }),
-      ...O.match(of("Group"), { onNone: () => ({}), onSome: (group) => ({ group }) })
-    })
+    const withItem = of("Item").pipe(
+      O.match({
+        onNone: () => now,
+        onSome: (item) => Struct.assign(now, { item })
+      })
+    )
+    return of("Group").pipe(
+      O.match({
+        onNone: () => withItem,
+        onSome: (group) => Struct.assign(withItem, { group })
+      }),
+      (fields) => LinePitch.make(fields)
+    )
   }
 )
 

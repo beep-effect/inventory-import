@@ -44,7 +44,9 @@ export class DraftMatchActivity extends S.Opaque<DraftMatchActivity, { readonly 
       S.annotateKey({ description: "The field, its column and the file, and what the match took back" })
     )
   }).pipe($I.annotate("DraftMatchActivity", { description: "The Activity line for a match of a column to a field" }))
-) {}
+) {
+  static readonly is = S.is(this)
+}
 
 export declare namespace DraftMatchActivity {
   /**

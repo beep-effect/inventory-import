@@ -8,7 +8,6 @@
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
 
@@ -133,7 +132,7 @@ export const matchedLineId = ({
 const sameColumn: {
   (b: FieldColumn): (a: FieldColumn) => boolean
   (a: FieldColumn, b: FieldColumn): boolean
-} = dual(2, S.toEquivalence(FieldColumn))
+} = dual(2, FieldColumn.equivalence)
 
 /**
  * The fields a match pressed, in the item's order: the ones it gave a column they did not read; when it gave none a
@@ -149,8 +148,6 @@ const pressedOf: {
   return A.isReadonlyArrayNonEmpty(given) ? given : moved
 })
 
-const isRowId = S.is(RowId)
-
 /**
  * What a match took back, counted as the legacy batch counts it: the rows of each field and kind, each row once, then
  * summed by kind.
@@ -160,7 +157,7 @@ const countsOf = (
 ): ReadonlyArray<{ readonly kind: TakenBackKind; readonly count: number }> =>
   A.map(
     A.dedupeWith(
-      A.filter(takenBack, (part) => isRowId(part.rowId)),
+      A.filter(takenBack, (part) => RowId.is(part.rowId)),
       (a: TakenBack, b: TakenBack) => a.rowId === b.rowId && a.field === b.field && a.kind === b.kind
     ),
     (part) => ({ kind: part.kind, count: 1 })

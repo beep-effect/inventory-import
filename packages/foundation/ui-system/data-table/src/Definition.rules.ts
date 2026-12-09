@@ -16,6 +16,7 @@ import { NumericKind } from "@beep/table-schema/DataTypeValues"
 import { ColumnAccess } from "@beep/table-schema/Edit"
 import type { PropertyApiName } from "@beep/table-schema/Identifier"
 import type { ObjectType } from "@beep/table-schema/ObjectType"
+import type { Offers } from "@beep/table-schema/Offers"
 import { orderable } from "@beep/table-schema/OrderingPolicy"
 import type { PropertyDefinition } from "@beep/table-schema/Property"
 import { PropertyType } from "@beep/table-schema/Property"
@@ -132,6 +133,65 @@ const cellProblems: {
   )
 ])
 
+// Whether a column offers a range filter, read from its definition, the filters its kit offers and how it opens.
+type RangeOffer = {
+  (offered: Offers["filters"], opening: ColumnDefinition["opening"]): (definition: PropertyDefinition) => boolean
+  (definition: PropertyDefinition, offered: Offers["filters"], opening: ColumnDefinition["opening"]): boolean
+}
+
+const rangeOffer = (
+  body: (
+    ...column: [definition: PropertyDefinition, offered: Offers["filters"], opening: ColumnDefinition["opening"]]
+  ) => boolean
+): RangeOffer => dual(3, body)
+
+// A date column offers its range filter (the calendar) when its kit offers DateRange and its filter reads dates.
+const dateRangeOffered: RangeOffer = rangeOffer(
+  (definition, offered, opening): boolean =>
+    A.contains(offered, "DateRange") &&
+    O.match(opening.filterKind, {
+      onNone: () => conditionKindOf(definition) === "Date",
+      onSome: (kind) => kind === "Date"
+    })
+)
+
+// Whether a column can take a range filter: a date's calendar, or a number's slider where its kit offers Range.
+const rangeOffered: RangeOffer = rangeOffer((definition, offered, opening): boolean =>
+  PropertyType.guards.Date(definition.dataType)
+    ? dateRangeOffered(definition, offered, opening)
+    : A.contains(NumericKind.literals, definition.dataType.type) && A.contains(offered, "Range")
+)
+
+// A list of plain values lists its values where its kit offers Contains; a list of lists or of structs never does.
+const elementsListed: {
+  (offered: Offers["filters"]): (elementType: PropertyType) => boolean
+  (elementType: PropertyType, offered: Offers["filters"]): boolean
+} = dual(
+  2,
+  (elementType: PropertyType, offered: Offers["filters"]): boolean =>
+    !PropertyType.guards.Array(elementType) &&
+    !PropertyType.guards.Struct(elementType) &&
+    A.contains(offered, "Contains")
+)
+
+// Whether a column's menus can list its values with counts: a list's elements, or any facet but a struct.
+const listOffered: {
+  (offered: Offers["filters"], facet: boolean): (type: PropertyType) => boolean
+  (type: PropertyType, offered: Offers["filters"], facet: boolean): boolean
+} = dual(3, (type: PropertyType, offered: Offers["filters"], facet: boolean): boolean =>
+  PropertyType.guards.Array(type)
+    ? elementsListed(type.elementType, offered)
+    : !PropertyType.guards.Struct(type) && facet
+)
+
+// The problem an opening makes when it asks a column for what the column does not give.
+const refusedWhen: {
+  (given: boolean, make: () => DefinitionProblem): (asked: boolean) => Problems
+  (asked: boolean, given: boolean, make: () => DefinitionProblem): Problems
+} = dual(3, (asked: boolean, given: boolean, make: () => DefinitionProblem): Problems =>
+  asked && !given ? [make()] : []
+)
+
 const columnProblems: {
   (
     definition: PropertyDefinition,
@@ -162,20 +222,8 @@ const columnProblems: {
     const inherited = inheritedOffers(kit, definition)
     const offered = A.filter(inherited.filters, (input) => !A.contains(without.filters, input))
     const facet = A.contains(offered, "Facet")
-    // The kind the opening names, else the definition's own.
-    const isDateKind = O.match(opening.filterKind, {
-      onNone: () => conditionKindOf(definition) === "Date",
-      onSome: (kind) => kind === "Date"
-    })
-    const range =
-      dataType === "Date"
-        ? isDateKind && A.contains(offered, "DateRange")
-        : A.contains(NumericKind.literals, dataType) && A.contains(offered, "Range")
-    const listed = PropertyType.guards.Array(type)
-      ? !PropertyType.guards.Array(type.elementType) &&
-        !PropertyType.guards.Struct(type.elementType) &&
-        A.contains(offered, "Contains")
-      : dataType !== "Struct" && facet
+    const range = rangeOffered(definition, offered, opening)
+    const listed = listOffered(type, offered, facet)
     const parameterSiblings = A.flatMap(
       A.getSomes([
         parameters.currency,
@@ -212,13 +260,13 @@ const columnProblems: {
           ? []
           : [problem.FilterKindNotFor.make({ column, kind, dataType })]
       ),
-      ...(A.contains(tableOpening.rangeFilters, column) && !range
-        ? [problem.RangeFilterNotFor.make({ column, dataType })]
-        : []),
-      ...(A.contains(tableOpening.quickFacets, column) && !facet
-        ? [problem.QuickFacetNotFor.make({ column, dataType })]
-        : []),
-      ...(opening.listed && !listed ? [problem.ListedNotFor.make({ column, dataType })] : []),
+      ...refusedWhen(A.contains(tableOpening.rangeFilters, column), range, () =>
+        problem.RangeFilterNotFor.make({ column, dataType })
+      ),
+      ...refusedWhen(A.contains(tableOpening.quickFacets, column), facet, () =>
+        problem.QuickFacetNotFor.make({ column, dataType })
+      ),
+      ...refusedWhen(opening.listed, listed, () => problem.ListedNotFor.make({ column, dataType })),
       ...A.map(
         [
           ...A.filter(without.filters, (offer) => !A.contains(inherited.filters, offer)),

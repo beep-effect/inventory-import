@@ -37,8 +37,13 @@ an installed `.d.ts`, to a dependency's source and to its `tsconfig.json`, and c
 Held by a test in `DocExtract.test.ts`: the same fixture repository at two depths, its package importing an untyped
 package found only above the root, hashes the same.
 
+## Replayed in the hook
+
+On the worker, at `37d0671f1`, with a shared folder seeded by `bun run check` in a worktree, the hook's documentation
+step replayed 94 of 144 tasks, against 59 before the change: all 47 `docs:model` tasks, each hash equal to the seed's,
+and all 47 doc-findings tasks. The other 50 are never cached (47 `doc-inputs` and 3 others), so 94 is every task that
+can replay. The run is in [the hook reads the cache](2026-12-05-the-hook-reads-the-cache.md#the-rerun-on-a-green-main).
+
 ## Not shown
 
-- The hook's documentation step replaying its `docs:model` tasks after the change: it waits for a green main and the
-  rerun of [the hook's cache proof](../../../explorations/ideal-architecture/decisions/2026-12-05-check-footprint-the-hook-cache-proof-reruns-on-a-green-main.md).
-- Nothing ran on the workstation; CI is the check.
+- Nothing ran on the workstation; the worker and CI are the check.

@@ -9,6 +9,7 @@ import { limits, slowLimits, slowTests } from "../../../../vitest.shared.ts"
 // file does not pay a hosted runner's cold Chrome start inside its own test timeout.
 export default defineConfig({
   test: {
+    fsModuleCachePath: "node_modules/.vitest-cache",
     projects: [
       {
         extends: true,

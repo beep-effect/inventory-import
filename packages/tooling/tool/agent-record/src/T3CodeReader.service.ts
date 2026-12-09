@@ -10,7 +10,6 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Filter from "effect/Filter"
 import * as O from "effect/Option"
-import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import { SourceUnreadable } from "@beep/agent-record-model/AgentRecord"
@@ -25,7 +24,9 @@ import {
 } from "@beep/agent-record-model/Evidence"
 import type { SourceReaderShape } from "@beep/agent-record-model/SourceReader"
 import { Chunk, SourceFiles } from "@beep/agent-record-model/SourceReader"
+import { jsonCollection } from "@beep/schema/Wire"
 
+import { jsonColumnsDecoded } from "./CaptureFile.task.ts"
 import type { LocalEnrollment } from "./LocalEnrollment.schema.ts"
 import { T3Page, T3Thread, T3ThreadId, t3ThreadOf } from "./T3Capture.schema.ts"
 
@@ -41,12 +42,9 @@ const threadFile = ({ id, source }: { readonly id: string; readonly source: Sour
   if (CaptureMethod.guards.Rewritten(source.capture)) return `${id}.t3-state.json`
   return isLegacy(source.capture) ? `${id}.t3-legacy.json` : `${id}.t3.json`
 }
-const decodePayload = S.decodeUnknownOption(S.fromJsonString(S.Unknown))
-const decodeRow = (row: Readonly<Record<string, unknown>>) =>
-  R.map(row, (value, key) =>
-    key === "payload_json" || key === "metadata_json" ? O.getOrElse(decodePayload(value), () => value) : value
-  )
-const scopeJson = S.Tuple([S.NonEmptyString, S.NonEmptyString]).pipe(S.Array, S.fromJsonString)
+
+const decodeRow = jsonColumnsDecoded(["payload_json", "metadata_json"])
+const scopeJson = jsonCollection(S.Tuple([S.NonEmptyString, S.NonEmptyString])).FromJson
 const enrolledThreads = `
   WITH enrolled AS (
     SELECT json_extract(value, '$[0]') AS clone, json_extract(value, '$[1]') AS repository
@@ -116,9 +114,9 @@ export const makeT3CodeReader = (input: {
     SourceFiles,
     SourceUnreadable
   > {
-    const roots = yield* S.encodeEffect(scopeJson)(scope).pipe(
-      Effect.mapError(() => failed("invalid enrolled clone roots"))
-    )
+    const roots = yield* scopeJson
+      .encodeEffect(scope)
+      .pipe(Effect.mapError(() => failed("invalid enrolled clone roots")))
     const withEvents = CaptureMethod.match(source.capture, {
       Rewritten: () => "",
       SqliteChanges: () =>
@@ -134,7 +132,7 @@ export const makeT3CodeReader = (input: {
     )
     const ids = A.filterMap(
       rows,
-      Filter.fromPredicateOption((row) => S.decodeUnknownOption(T3ThreadId)(row.thread_id))
+      Filter.fromPredicateOption((row) => T3ThreadId.decodeUnknownOption(row.thread_id))
     )
     return SourceFiles.make({
       files: A.map(ids, (row) => threadFile({ id: row, source })),
@@ -147,9 +145,9 @@ export const makeT3CodeReader = (input: {
     file,
     after
   }): Effect.fn.Return<O.Option<Chunk>, SourceUnreadable> {
-    const roots = yield* S.encodeEffect(scopeJson)(scope).pipe(
-      Effect.mapError(() => failed("invalid enrolled clone roots"))
-    )
+    const roots = yield* scopeJson
+      .encodeEffect(scope)
+      .pipe(Effect.mapError(() => failed("invalid enrolled clone roots")))
     const id = t3ThreadOf(file)
     const whole = CaptureMethod.guards.Rewritten(source.capture)
     const previous = after.pipe(
@@ -182,7 +180,7 @@ export const makeT3CodeReader = (input: {
     if (result.thread === undefined) return yield* failed("the thread no longer belongs to an enrolled project")
     const last = A.last(result.events)
     if (!whole && O.isNone(last)) return O.none()
-    const thread = yield* S.decodeUnknownEffect(T3Thread)(result.thread).pipe(
+    const thread = yield* T3Thread.decodeUnknownEffect(result.thread).pipe(
       Effect.mapError(() => failed("invalid T3 Code thread metadata"))
     )
     const cursor = yield* O.match(last, {
@@ -195,7 +193,7 @@ export const makeT3CodeReader = (input: {
           })
         )
     })
-    const text = yield* S.encodeEffect(T3Page)(
+    const text = yield* T3Page.encodeEffect(
       T3Page.make({
         thread,
         events: A.map(result.events, decodeRow),

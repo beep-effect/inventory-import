@@ -7,6 +7,8 @@
 
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "./identity.ts"
 
 /**
@@ -21,7 +23,11 @@ import { $I } from "./identity.ts"
  * @category models
  */
 export const NonBlankSecret = S.String.check(S.isPattern(/\S/)).pipe(
-  $I.annotate("NonBlankSecret", { description: "Secret text that is not blank, kept byte for byte" })
+  $I.annotate("NonBlankSecret", { description: "Secret text that is not blank, kept byte for byte" }),
+  withStatics((schema) => ({
+    decodeResult: S.decodeResult(schema),
+    is: S.is(schema)
+  }))
 )
 
 export type NonBlankSecret = typeof NonBlankSecret.Type

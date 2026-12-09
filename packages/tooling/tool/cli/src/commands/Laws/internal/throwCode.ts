@@ -49,14 +49,19 @@ export declare namespace ThrowForm {
   export type Encoded = "Throw" | "Helper"
 }
 
+/** The nodes that name a module they read from. */
+const moduleReaders: ReadonlyArray<string> = [
+  "ImportDeclaration",
+  "ExportAllDeclaration",
+  "ExportNamedDeclaration",
+  "ImportExpression"
+]
+
 /** Whether a node names `throwHelper` as the module it reads from. */
 const namesHelper = (node: Node): boolean => {
   const source = node["source"]
   return (
-    (node.type === "ImportDeclaration" ||
-      node.type === "ExportAllDeclaration" ||
-      node.type === "ExportNamedDeclaration" ||
-      node.type === "ImportExpression") &&
+    A.contains(moduleReaders, node.type) &&
     isNode(source) &&
     P.isString(source["value"]) &&
     (source["value"] === throwHelper || Str.startsWith(`${throwHelper}/`)(source["value"]))

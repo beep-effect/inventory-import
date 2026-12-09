@@ -96,10 +96,6 @@ const here = Effect.gen(function* () {
   return path.resolve(dir)
 })
 
-/** Why a tool could not be started, from the platform's error. */
-const unstarted = (tool: ToolRun) => (cause: { readonly message: string }) =>
-  ToolUnstarted.make({ tool: tool.command, reason: cause.message })
-
 const make = Effect.fnUntraced(function* (
   root: string
 ): Effect.fn.Return<
@@ -147,7 +143,7 @@ const make = Effect.fnUntraced(function* (
   }) =>
     spawner
       .spawn(ChildProcess.make(input.tool.command, input.tool.args, { ...options(input.tool), ...input.streams }))
-      .pipe(Effect.mapError(unstarted(input.tool)))
+      .pipe(ToolUnstarted.mapError(input.tool.command))
 
   const capture: AppShape["capture"] = Effect.fn("App.capture")(function* (
     tool: ToolRun
@@ -162,14 +158,14 @@ const make = Effect.fnUntraced(function* (
           { concurrency: "unbounded" }
         )
       })
-    ).pipe(Effect.mapError(unstarted(tool)))
+    ).pipe(ToolUnstarted.mapError(tool.command))
   })
 
   const attach: AppShape["attach"] = Effect.fn("App.attach")(function* (
     tool: ToolRun
   ): Effect.fn.Return<number, ToolUnstarted> {
     return yield* spawned({ tool, streams: { stdin: "inherit", stdout: "inherit", stderr: "inherit" } }).pipe(
-      Effect.flatMap((handle) => handle.exitCode.pipe(Effect.mapError(unstarted(tool)))),
+      Effect.flatMap((handle) => handle.exitCode.pipe(ToolUnstarted.mapError(tool.command))),
       Effect.scoped
     )
   })

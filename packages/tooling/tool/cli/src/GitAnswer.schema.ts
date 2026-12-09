@@ -17,6 +17,8 @@ import * as SchemaGetter from "effect/SchemaGetter"
 import * as SchemaIssue from "effect/SchemaIssue"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { readerOf } from "./Text.schema.ts"
 import { $I } from "./internal/identity.ts"
 import { CivilDay } from "./internal/time.ts"
@@ -684,7 +686,10 @@ export const RawChanges = S.String.pipe(
       ])
     )
   }),
-  $I.annotate("RawChanges", { description: "The changes git diff --raw -z lists" })
+  $I.annotate("RawChanges", { description: "The changes git diff --raw -z lists" }),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema)
+  }))
 )
 
 export type RawChanges = typeof RawChanges.Type

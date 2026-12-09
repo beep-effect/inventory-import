@@ -11,10 +11,25 @@ import * as Order from "effect/Order"
 import * as S from "effect/Schema"
 import * as Cookies from "effect/http/Cookies"
 
+import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
+
+import { $I } from "../../../../src/internal/identity.ts"
 import type { Served } from "../../../../src/server/App.layer.ts"
 import { testOrigin } from "../app.ts"
 
-const tokenBody = S.fromJsonString(S.Struct({ token: S.NonEmptyString.pipe(S.RedactedFromValue) }))
+/** The redacted token in the handoff endpoint's request and response. */
+class HandoffTokenBody extends S.Opaque<HandoffTokenBody, { readonly brand: unique symbol }>()(
+  S.Struct({
+    token: S.NonEmptyString.pipe(
+      S.RedactedFromValue,
+      S.annotateKey({ description: "The one-time browser handoff token" })
+    )
+  }).pipe($I.annotate("HandoffTokenBody", { description: "A one-time browser handoff token" }))
+) {
+  static readonly FromJson = S.fromJsonString(HandoffTokenBody).pipe(
+    withStatics((schema) => ({ decodeEffect: S.decodeEffect(schema), encodeEffect: S.encodeEffect(schema) }))
+  )
+}
 
 /** Race two receiving browsers against the deployed handler's PostgreSQL adapter. */
 export const checkBrowserHandoff = Effect.fnUntraced(function* (input: {
@@ -30,8 +45,8 @@ export const checkBrowserHandoff = Effect.fnUntraced(function* (input: {
   )
   expect(issuer.status).toBe(200)
   const text = yield* Effect.promise(() => issuer.text())
-  const code = yield* S.decodeEffect(tokenBody)(text)
-  const body = yield* S.encodeEffect(tokenBody)(code)
+  const code = yield* HandoffTokenBody.FromJson.decodeEffect(text)
+  const body = yield* HandoffTokenBody.FromJson.encodeEffect(code)
   const send = () =>
     input.site.serve(
       new Request(testOrigin + "/api/auth/browser-handoff/redeem", {

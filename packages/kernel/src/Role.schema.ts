@@ -7,8 +7,10 @@
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { aboutScheme } from "./Terms.rules.ts"
 import { $I } from "./internal/identity.ts"
@@ -28,7 +30,8 @@ export const Role = LiteralKit(["viewer", "editor", "admin"]).pipe(
     description: "What a member may do: a viewer reads, an editor also writes, an admin also manages people.",
     examples: ["editor"],
     ...aboutScheme("inv:MemberRoleScheme")
-  })
+  }),
+  withStatics((schema) => ({ decodeUnknownOption: S.decodeUnknownOption(schema) }))
 )
 
 export type Role = typeof Role.Type

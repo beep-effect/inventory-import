@@ -12,7 +12,6 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import type { AccessSeedInput } from "@inventory/access-domain/Access.memory"
@@ -81,7 +80,7 @@ type Account = NonNullable<AccessSeedInput.Encoded["accounts"]>[number]
 const account = (input: Account) => ({
   ...input,
   userId: UserId.make(input.userId),
-  email: Result.getOrThrow(S.decodeResult(AccountEmail)(input.email))
+  email: Result.getOrThrow(AccountEmail.decodeResult(input.email))
 })
 
 export const danaAccount = account({ userId: "usr_dana", name: "Dana Whitfield", email: "dana@example-works.test" })

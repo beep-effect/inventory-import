@@ -24,13 +24,14 @@ import * as Console from "effect/Console"
 import * as Context from "effect/Context"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
+import * as Fiber from "effect/Fiber"
 import * as Layer from "effect/Layer"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import * as PlatformError from "effect/PlatformError"
 import * as Ref from "effect/Ref"
-import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as ChildProcess from "effect/process/ChildProcess"
@@ -41,7 +42,7 @@ import type { StopSignal } from "../Check/ProcessTable.schema.ts"
 import { ProcessIdentity, argvOf, isBunRun } from "../Check/ProcessTable.schema.ts"
 import type { ProcessTableShape } from "../Check/ProcessTable.service.ts"
 import { ProcessTable } from "../Check/ProcessTable.service.ts"
-import { SupervisorOrder, WorkStatus, workExitStatus } from "./Supervisor.schema.ts"
+import { SupervisorOrder, WorkStatus } from "./Supervisor.schema.ts"
 
 /**
  * What a run asks of its guard.
@@ -66,23 +67,69 @@ export interface RunGuardShape {
 const unguardedLine = (input: { readonly command: string; readonly why: string }): string =>
   `the guard of ${input.command} ${input.why}: a kill -9 of this run now leaves it running`
 
-/** Requests an orderly stop on the private pipe and waits for the supervisor to leave its group. */
+/**
+ * A signal this soon after a stop began is the same Ctrl-C: under `bun run` one press reaches this process twice, from
+ * the terminal and from the launcher.
+ */
+const samePress = Duration.millis(750)
+
+/** Said once when a person's Ctrl-C stops a run, while its tasks wind down. */
+const stoppingLine = "Stopping: the running tasks are winding down. Press Ctrl-C again to stop them at once."
+
+/**
+ * A second Ctrl-C while the run stops sends the supervisor SIGUSR2: it ends its grace at once and kills its whole
+ * group, the work's tasks included. The listener lives only as long as the wait.
+ */
+const stopAtOnce = (handle: ChildProcessSpawner.ChildProcessHandle) =>
+  Effect.sleep(samePress).pipe(
+    Effect.andThen(
+      Effect.callback<void>((resume) => {
+        const pressed = () => resume(Effect.void)
+        Process.on("SIGINT", pressed)
+        Process.on("SIGTERM", pressed)
+        return Effect.sync(() => {
+          Process.off("SIGINT", pressed)
+          Process.off("SIGTERM", pressed)
+        })
+      })
+    ),
+    Effect.andThen(
+      Effect.try({ try: () => Process.kill(handle.pid, "SIGUSR2"), catch: () => "The supervisor had already left" })
+    ),
+    Effect.ignore({ log: "Debug", message: "The supervisor had already left" }),
+    Effect.andThen(
+      Effect.ignore(handle.exitStatus, { log: "Warn", message: "Could not read the supervisor exit status" })
+    )
+  )
+
+/**
+ * Requests an orderly stop on the private pipe and waits for the supervisor to leave its group, so the terminal is
+ * given back only once nothing of the run still writes to it. The wait runs in a fiber of its own: this is a
+ * finalizer of an interrupted run, and a wait made interruptible here would end at once and leave the run writing
+ * after the prompt. Its own time limit still holds, and a second Ctrl-C ends the run at once (`stopAtOnce`).
+ */
 const endSupervisor = Effect.fnUntraced(function* (input: {
   readonly handle: ChildProcessSpawner.ChildProcessHandle
   readonly grace: Duration.Duration
+  readonly interrupted: boolean
+  readonly sayStopping: Effect.Effect<void>
 }): Effect.fn.Return<void> {
   const running = yield* Effect.orElseSucceed(input.handle.isRunning, () => false)
   if (!running) return
-  yield* Stream.make("stop\n").pipe(
+  if (input.interrupted) yield* input.sayStopping
+  const orderly = Stream.make("stop\n").pipe(
     Stream.encodeText,
     Stream.run(input.handle.getInputFd(4)),
     Effect.ignore({ log: "Debug", message: "The supervisor control pipe had already closed" }),
     Effect.andThen(
       Effect.ignore(input.handle.exitStatus, { log: "Warn", message: "Could not read the supervisor exit status" })
-    ),
-    Effect.timeoutOption(Duration.sum(input.grace, Duration.seconds(5))),
-    Effect.interruptible
+    )
   )
+  const waited = yield* Effect.raceFirst(orderly, stopAtOnce(input.handle)).pipe(
+    Effect.timeoutOption(Duration.sum(input.grace, Duration.seconds(5))),
+    Effect.forkDetach({ uninterruptible: false })
+  )
+  yield* Fiber.join(waited)
 })
 
 /**
@@ -141,6 +188,11 @@ export class RunGuard extends Context.Service<RunGuard, RunGuardShape>()($I.id("
       // A host whose `/proc` cannot tell this process's own stat (another PID namespace, a `/proc` that hides it) has
       // no guard for any run: said once per process, not before every child.
       const unreadSaid = yield* Ref.make(false)
+      // Several guarded runs may stop at one Ctrl-C (a check runs its longest laws beside the rest): said once.
+      const stoppingSaid = yield* Ref.make(false)
+      const sayStopping = Ref.getAndSet(stoppingSaid, true).pipe(
+        Effect.flatMap((said) => (said ? Effect.void : Console.error(stoppingLine)))
+      )
       // Stamped once, at the start: a launcher killed before the first guarded child (during a preflight's clone or
       // install) is still found dead by that child's guard, though this process has by then a new parent.
       const launcher = yield* launcherOf(table)
@@ -170,7 +222,7 @@ export class RunGuard extends Context.Service<RunGuard, RunGuardShape>()($I.id("
         }).pipe(
           Effect.mapError((cause) => PlatformError.badArgument({ module: "ChildProcess", method: "spawn", cause }))
         )
-        const encoded = yield* S.encodeEffect(S.fromJsonString(SupervisorOrder))(request).pipe(
+        const encoded = yield* SupervisorOrder.FromJson.encodeEffect(request).pipe(
           Effect.mapError((cause) => PlatformError.badArgument({ module: "ChildProcess", method: "spawn", cause }))
         )
         const entry = yield* path.fromFileUrl(new URL("./bin.main.ts", import.meta.url))
@@ -200,7 +252,8 @@ export class RunGuard extends Context.Service<RunGuard, RunGuardShape>()($I.id("
               )
             )
             .pipe(Effect.tap((handle) => handle.unref)),
-          (handle) => endSupervisor({ handle, grace: input.grace })
+          (handle, exit) =>
+            endSupervisor({ handle, grace: input.grace, interrupted: Exit.hasInterrupts(exit), sayStopping })
         )
         const exitStatus = yield* Effect.cached(
           Effect.all(
@@ -208,7 +261,7 @@ export class RunGuard extends Context.Service<RunGuard, RunGuardShape>()($I.id("
             { concurrency: "unbounded" }
           ).pipe(
             Effect.flatMap(([message, outcome]) => {
-              const result = message.pipe(O.flatMap(S.decodeOption(WorkStatus)), O.map(workExitStatus))
+              const result = message.pipe(O.flatMap(WorkStatus.decodeOption), O.map(WorkStatus.exitStatus))
               return Match.value(outcome).pipe(
                 Match.tag("Exited", ({ code }) =>
                   code !== 0

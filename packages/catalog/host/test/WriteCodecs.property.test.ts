@@ -47,9 +47,9 @@ it.effect(
     })
     const entry = JournalEntry.cases.Fact.make({ kind: "Fact", payload })
     assertFalse(S.is(JournalEntry.cases.Fact)({ ...entry, payload: { ...payload, notice: "\u0000" } }))
-    const encoded = yield* S.encodeEffect(DraftFact)(payload)
+    const encoded = yield* DraftFact.encodeEffect(payload)
     expect(encoded).toHaveProperty("notice", notice)
-    assertNone(S.decodeUnknownOption(DraftFact)({ ...encoded, notice: "\u0000" }))
+    assertNone(DraftFact.decodeUnknownOption({ ...encoded, notice: "\u0000" }))
     const stored = yield* S.encodeEffect(JournalEntry.cases.Fact)(entry)
     const back = yield* S.decodeEffect(JournalEntry.cases.Fact)(stored)
     expect(back).toStrictEqual(entry)
@@ -71,7 +71,7 @@ const shrunk = { kind: "Fact", payload: { ...unnamed.payload, byName: undefined 
 it.effect(
   "holds a name not recorded as none, never as an explicit undefined that JSON drops",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-    expect(S.is(JournalEntry.cases.Fact)(shrunk)).toBe(false)
+    assertFalse(S.is(JournalEntry.cases.Fact)(shrunk))
     const stored = yield* S.encodeEffect(JournalEntry.cases.Fact)(unnamed)
     expect(stored.payload).toBe('{"_tag":"Matched","matching":0,"change":0,"columns":""}')
     const back = yield* S.decodeEffect(JournalEntry.cases.Fact)(stored)
@@ -97,10 +97,10 @@ it.effect.each(["Typed", "AcceptedProposal", "AppliedByRule"] as const)(
           S.makeFilter(({ change, decidedByName }) => Change.guards[how](change) && O.isSome(decidedByName) === hasName)
         )
         return Arbitrary.checkEffect(Arbitrary.schema(values), (value) =>
-          S.encodeEffect(ChangeInsert)(ChangeInsert.make(value)).pipe(
-            Effect.flatMap(S.decodeEffect(ChangeInsert)),
+          ChangeInsert.encodeEffect(ChangeInsert.make(value)).pipe(
+            Effect.flatMap(ChangeInsert.decodeEffect),
             Effect.map((decoded) =>
-              S.toEquivalence(ChangeInsert)(
+              ChangeInsert.equivalence(
                 decoded,
                 ChangeInsert.make({
                   ...value,

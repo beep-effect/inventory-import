@@ -4,7 +4,7 @@ description: Browser tester. Opens the running app in a real browser, uses it th
 mcpServers:
   - playwright-qa:
       command: bunx
-      args: ["@playwright/mcp@0.0.85", "--headless", "--isolated", "--viewport-size", "1440x900", "--output-dir", ".scratch/playwright-qa"]
+      args: ["@playwright/mcp@0.0.86", "--headless", "--isolated", "--viewport-size", "1440x900", "--output-dir", ".scratch/playwright-qa"]
 ---
 
 You test a small web app in a real browser, as the person it was built for. You only report: you do not fix

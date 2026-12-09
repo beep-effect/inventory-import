@@ -16,6 +16,7 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import type * as Scope from "effect/Scope"
+import * as Struct from "effect/Struct"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 
 import * as React from "react"
@@ -185,10 +186,11 @@ it.effect(
     const [props] = call
     const answer = yield* Deferred.make<PastImportsRead>()
     const all = A.makeBy(52, (index) =>
-      PastImport.make({
-        ...imported,
-        id: importNo(index + 1)
-      })
+      PastImport.make(
+        Struct.assign(imported, {
+          id: importNo(index + 1)
+        })
+      )
     )
     const recent = A.take(all, 50)
     const fullRead = yield* Deferred.make<void>()

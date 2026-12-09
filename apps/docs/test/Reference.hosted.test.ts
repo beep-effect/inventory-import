@@ -16,7 +16,7 @@ import * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
 import type * as PlatformError from "effect/PlatformError"
 import * as P from "effect/Predicate"
-import * as S from "effect/Schema"
+import type * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 
@@ -24,7 +24,8 @@ import { Store, namedNode } from "oxigraph"
 import { chromium } from "playwright-core"
 import { preview } from "vite"
 
-import { DocModelJson } from "@beep/doc-model/DocModel.schema"
+import { DocModel } from "@beep/doc-model/DocModel.schema"
+import { findSystemChrome } from "@beep/system-chrome/SystemChrome"
 
 const root = fileURLToPath(new URL("..", import.meta.url))
 const dist = fileURLToPath(new URL("../dist", import.meta.url))
@@ -39,7 +40,7 @@ layer(NodeFileSystem.layer)("Built reference", (it) => {
       FileSystem.FileSystem
     > {
       const fs = yield* FileSystem.FileSystem
-      const model = yield* fs.readFileString(modelFile).pipe(Effect.flatMap(S.decodeEffect(DocModelJson)))
+      const model = yield* fs.readFileString(modelFile).pipe(Effect.flatMap(DocModel.FromJson.decodeEffect))
       const publicModules = A.filter(model.modules, ({ public: published }) => published === true)
       const packages = A.dedupe(A.map(publicModules, ({ packageName }) => packageName))
       const files = yield* fs.readDirectory(dist, { recursive: true })
@@ -91,8 +92,14 @@ layer(NodeFileSystem.layer)("Built reference", (it) => {
             server.httpServer.close(() => resume(Effect.void))
           })
       )
+      // The installed Chrome where there is one (CHROME_PATH, or the system's places), as the data grid finds it;
+      // Playwright's own browser where there is none.
+      const installed = yield* findSystemChrome((file) => fs.exists(file).pipe(Effect.orElseSucceed(() => false))).pipe(
+        Effect.option
+      )
+      const launchOptions = O.match(installed, { onNone: () => ({}), onSome: (executablePath) => ({ executablePath }) })
       const browser = yield* Effect.acquireRelease(
-        Effect.promise(() => chromium.launch()),
+        Effect.promise(() => chromium.launch(launchOptions)),
         (browser) => Effect.promise(() => browser.close())
       )
       const address = yield* O.fromNullishOr(server.httpServer.address()).pipe(

@@ -138,7 +138,10 @@ export const Curie = S.String.check(S.isPattern(/:/, { expected: "a CURIE, prefi
       encode: ({ prefix, local }) => `${prefix}:${local}`
     })
   ),
-  $I.annotate("Curie", { description: "A qualified name decoded as its prefix and local name" })
+  $I.annotate("Curie", { description: "A qualified name decoded as its prefix and local name" }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
 )
 export type Curie = typeof Curie.Type
 export declare namespace Curie {
@@ -157,55 +160,10 @@ export declare namespace Curie {
 export const localOf =
   (prefix: string) =>
   (curie: string): O.Option<string> =>
-    S.decodeOption(Curie)(curie).pipe(
+    Curie.decodeOption(curie).pipe(
       O.filter((parts) => parts.prefix === prefix),
       O.map((parts) => parts.local)
     )
-
-/** A local name when the vocabulary has a class of that name.
- *
- * @category getters
- */
-export const classOf: {
-  /**
-   * Data-last. Looking up a catalogued class.
-   *
-   * **Example** (Looking up a catalogued class)
-   *
-   * ```ts
-   * import { classOf } from "./terms.ts"
-   * import * as S from "effect/Schema"
-   * import * as Effect from "effect/Effect"
-   * import { Vocabulary } from "@beep/vocabulary/Model"
-   * import { vocabulary } from "@inventory/kernel/Terms"
-   * import * as O from "effect/Option"
-   *
-   * const terms = await Effect.runPromise(S.decodeEffect(Vocabulary)(vocabulary))
-   * O.isNone(classOf("UnknownTerm")(terms)) // => true
-   * ```
-   */
-  (local: string): (vocabulary: Vocabulary) => O.Option<string>
-  /**
-   * Data-first. Looking up a catalogued class.
-   *
-   * **Example** (Looking up a catalogued class)
-   *
-   * ```ts
-   * import { classOf } from "./terms.ts"
-   * import * as S from "effect/Schema"
-   * import * as Effect from "effect/Effect"
-   * import { Vocabulary } from "@beep/vocabulary/Model"
-   * import { vocabulary } from "@inventory/kernel/Terms"
-   * import * as O from "effect/Option"
-   *
-   * const terms = await Effect.runPromise(S.decodeEffect(Vocabulary)(vocabulary))
-   * O.isSome(classOf(terms, "Person")) // => true
-   * ```
-   */
-  (vocabulary: Vocabulary, local: string): O.Option<string>
-} = dual(2, (vocabulary: Vocabulary, local: string): O.Option<string> =>
-  R.has(vocabulary.classes, local) ? O.some(local) : O.none()
-)
 
 /**
  * Whether the class of that local name stores no id (decision 135): a record of it names it on its own annotations
@@ -250,51 +208,6 @@ export const storesNoId: {
   (vocabulary: Vocabulary, local: string): boolean
 } = dual(2, (vocabulary: Vocabulary, local: string): boolean =>
   O.exists(R.get(vocabulary.classes, local), (term) => !term.storesId)
-)
-
-/** A local name when the vocabulary has a scheme of that name.
- *
- * @category getters
- */
-export const schemeOf: {
-  /**
-   * Data-last. Finding a registered concept scheme.
-   *
-   * **Example** (Finding a registered concept scheme)
-   *
-   * ```ts
-   * import { schemeOf } from "./terms.ts"
-   * import * as S from "effect/Schema"
-   * import * as Effect from "effect/Effect"
-   * import { Vocabulary } from "@beep/vocabulary/Model"
-   * import { vocabulary } from "@inventory/kernel/Terms"
-   * import * as O from "effect/Option"
-   *
-   * const terms = await Effect.runPromise(S.decodeEffect(Vocabulary)(vocabulary))
-   * O.isNone(schemeOf("UnknownTerm")(terms)) // => true
-   * ```
-   */
-  (local: string): (vocabulary: Vocabulary) => O.Option<string>
-  /**
-   * Data-first. Finding a registered concept scheme.
-   *
-   * **Example** (Finding a registered concept scheme)
-   *
-   * ```ts
-   * import { schemeOf } from "./terms.ts"
-   * import * as S from "effect/Schema"
-   * import * as Effect from "effect/Effect"
-   * import { Vocabulary } from "@beep/vocabulary/Model"
-   * import { vocabulary } from "@inventory/kernel/Terms"
-   * import * as O from "effect/Option"
-   *
-   * const terms = await Effect.runPromise(S.decodeEffect(Vocabulary)(vocabulary))
-   * O.isSome(schemeOf(terms, "MemberRoleScheme")) // => true
-   * ```
-   */
-  (vocabulary: Vocabulary, local: string): O.Option<string>
-} = dual(2, (vocabulary: Vocabulary, local: string): O.Option<string> =>
-  R.has(vocabulary.schemes, local) ? O.some(local) : O.none()
 )
 
 /** Reads a schema's concept notation for a literal, defaulting to the literal's exact spelling.

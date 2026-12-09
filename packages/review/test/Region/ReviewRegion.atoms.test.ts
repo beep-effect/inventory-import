@@ -15,7 +15,9 @@ import * as P from "effect/Predicate"
 import * as References from "effect/References"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
+import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
@@ -39,6 +41,7 @@ import * as Formatters from "@beep/locale/Formatters"
 import { readerTags } from "@beep/locale/LocaleTag"
 import { Reader } from "@beep/locale/Reader"
 import { wordsFor } from "@beep/locale/Words"
+import { withStatics } from "@beep/schema/SchemaUtils"
 import { unsafeAssert } from "@beep/unsafe-assert"
 
 import { fromDraft, proposing, saved, toDraft } from "@inventory/review/Draft/DraftStart.rules"
@@ -53,8 +56,7 @@ import { HistoryStep } from "@inventory/review/Draft/values/HistoryStep.value"
 import type { HistoryBinding } from "@inventory/review/Draft/values/ReviewHistory.value"
 import { ReviewHistory } from "@inventory/review/Draft/values/ReviewHistory.value"
 import type { ReviewState } from "@inventory/review/Draft/values/ReviewState.value"
-import type { RowView } from "@inventory/review/Draft/values/RowView.value"
-import { openProblem, rivalOf } from "@inventory/review/Draft/values/RowView.value"
+import { RowView } from "@inventory/review/Draft/values/RowView.value"
 import { Step } from "@inventory/review/Draft/values/Step.value"
 import { grid as gridAtom } from "@inventory/review/Grid/ReviewGrid.atoms"
 import { reasonColumn } from "@inventory/review/Grid/ReviewGrid.data"
@@ -232,7 +234,7 @@ const press: {
       MutableRef.set(defaultPrevented, true)
     }
   }
-  for (const heard of [...page.keys]) heard(event)
+  for (const heard of A.copy(page.keys)) heard(event)
   return event.defaultPrevented
 })
 
@@ -240,7 +242,12 @@ const press: {
 const node = new HTMLElement()
 
 /** One region in a registry of its own, with the caller's decisions atom counting every write it is sent. */
-const SearchName = S.String.pipe(S.decodeTo(S.String, SchemaTransformation.toLowerCase()))
+const SearchName = S.String.pipe(
+  S.decodeTo(S.String, SchemaTransformation.toLowerCase()),
+  withStatics((schema) => ({
+    decodeResult: S.decodeResult(schema)
+  }))
+)
 
 const startWorld = { kinds: problemKinds, rows: makeRows({ size: 178 }) }
 const makeWorld = (given: {
@@ -430,19 +437,18 @@ const firstGroup = (at: ReturnType<typeof world>) => {
 }
 
 describe("the review region's atoms", () => {
-  it.effect("leaves frames and the key listener to the case that mounted them", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const at = yield* Effect.acquireRelease(
-          Effect.sync(() => attach(makeWorld(startWorld))),
-          (at) => at.dispose()
-        )
-        at.release.push(at.registry.mount(at.regionTable.keys))
-        requestAnimationFrame(() => expect.unreachable("a finished case's frame ran"))
-        expect(page.frames.length).toBeGreaterThan(0)
-        expect(page.keys).toHaveLength(1)
-      })
-    )
+  it.effect(
+    "leaves frames and the key listener to the case that mounted them",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const at = yield* Effect.acquireRelease(
+        Effect.sync(() => attach(makeWorld(startWorld))),
+        (at) => at.dispose()
+      )
+      at.release.push(at.registry.mount(at.regionTable.keys))
+      requestAnimationFrame(() => expect.unreachable("a finished case's frame ran"))
+      expect(page.frames.length).toBeGreaterThan(0)
+      expect(page.keys).toHaveLength(1)
+    }, Effect.scoped)
   )
 
   it("starts the next case with no queued frames or inherited key listener", () => {
@@ -756,30 +762,29 @@ describe("the review region's atoms", () => {
     expect(at.registry.get(at.region.opened)).toBe(opening)
   })
 
-  it.effect("selects the three layouts at the existing breakpoints", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const width = window.innerWidth
-        yield* Effect.addFinalizer(() =>
-          Effect.sync(() => {
-            window.innerWidth = width
-          })
+  it.effect(
+    "selects the three layouts at the existing breakpoints",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const width = window.innerWidth
+      yield* Effect.addFinalizer(() =>
+        Effect.sync(() => {
+          window.innerWidth = width
+        })
+      )
+      for (const [pixels, layout] of [
+        [1357, "Wide"],
+        [1356, "Medium"],
+        [1024, "Medium"],
+        [1023, "Narrow"]
+      ] as const) {
+        window.innerWidth = pixels
+        const registry = yield* Effect.acquireRelease(
+          Effect.sync(() => AtomRegistry.make()),
+          (registry) => Effect.sync(() => registry.dispose())
         )
-        for (const [pixels, layout] of [
-          [1357, "Wide"],
-          [1356, "Medium"],
-          [1024, "Medium"],
-          [1023, "Narrow"]
-        ] as const) {
-          window.innerWidth = pixels
-          const registry = yield* Effect.acquireRelease(
-            Effect.sync(() => AtomRegistry.make()),
-            (registry) => Effect.sync(() => registry.dispose())
-          )
-          expect(registry.get(regionLayout)).toBe(layout)
-        }
-      })
-    )
+        expect(registry.get(regionLayout)).toBe(layout)
+      }
+    }, Effect.scoped)
   )
 
   it("does nothing before its section is on the page either", () => {
@@ -887,7 +892,7 @@ describe("the review region's atoms", () => {
   it("keeps the view of every row a decision did not touch, where a kind cannot be settled here", () => {
     // One kind nothing on this screen can settle: the test of that is made once for the region and its table. Made
     // twice, each decision built every undecided row again and handed every row a new view.
-    const kinds = A.map(problemKinds, (kind) => (kind.id === "below" ? { ...kind, fixable: false } : kind))
+    const kinds = A.map(problemKinds, (kind) => (kind.id === "below" ? Struct.assign(kind, { fixable: false }) : kind))
     const at = onPage({ ...startWorld, kinds })
     const group = firstGroup(at)
     const before = at.registry.get(at.region.views)
@@ -1029,7 +1034,7 @@ describe("the review region's atoms", () => {
       assertTrue(O.isSome(row), "expected a present test value")
       const name = row.value.cells.name
       assertDefined(name)
-      const read = O.getSuccess(S.decodeResult(SearchName)(name))
+      const read = O.getSuccess(SearchName.decodeResult(name))
       assertTrue(O.isSome(read), "a fixture name is search text")
       return read.value
     }
@@ -1169,7 +1174,7 @@ describe("a press handed on as one act", () => {
     const act = at.acts[0]
     assertDefined(act)
     assertTrue(Act.guards.Group(act))
-    expect(S.is(Step)(act.step)).toBe(true)
+    expect(Step.is(act.step)).toBe(true)
     expect(act.count).toBe(9)
     expect(act.label).toBe("9 fixes accepted")
     // One part: every row got the same patch, the proposed unit accepted, with no undone rule fix to put back.
@@ -1458,12 +1463,12 @@ describe("the review grid's atoms", () => {
     const quiet = at.registry.get(at.grid.actionsWidth)
     // A row left out for a kept row: its two answers ("see row N", the question's own typing button) take more.
     const asks = A.findFirst(at.registry.get(at.region.views), (view) =>
-      O.exists(openProblem(view), (problem) => O.isSome(problem.rivals))
+      O.exists(RowView.openProblem(view), (problem) => O.isSome(problem.rivals))
     )
     assertTrue(O.isSome(asks), "expected a present test value")
     at.regionTable.actions.keep(asks.value.row.id)
     expect(A.map(at.registry.get(at.region.list), (view) => view.status)).toEqual(["Out", "Out"])
-    expect(A.filter(at.registry.get(at.region.list), (view) => O.isSome(rivalOf(view))).length).toBe(1)
+    expect(A.filter(at.registry.get(at.region.list), (view) => O.isSome(RowView.rivalOf(view))).length).toBe(1)
     expect(shown()).toContain(reasonColumn.id)
     expect(at.registry.get(at.grid.actionsWidth)).toBeGreaterThan(quiet)
   })

@@ -18,7 +18,9 @@ export const accessKeys = {
   session: ["identity", "session"],
   members: ["identity", "members"],
   activity: ["activity"],
-  people: ["people"]
+  people: ["people"],
+  teams: ["people", "teams"],
+  roles: ["people", "roles"]
 } as const
 
 /**

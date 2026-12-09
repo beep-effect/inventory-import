@@ -17,7 +17,6 @@ import { identity } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import * as Argument from "effect/cli/Argument"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
@@ -33,7 +32,7 @@ import { ChoiceFinding, DecisionsFinding } from "../Decisions/Decisions.schema.t
 import { compareDecisions, freezeSentence } from "../Decisions/Freeze.check.ts"
 import { briefingEvidence } from "./BriefingEvidence.task.ts"
 import { commandsPage, commandsPageSentence } from "./CommandsPage.check.ts"
-import { corpusCheck, corpusSentence } from "./Corpus.check.ts"
+import { CorpusFinding, corpusCheck } from "./Corpus.check.ts"
 import { Corpus, CorpusLive } from "./Corpus.service.ts"
 import { decisionOutcomes } from "./DecisionOutcomes.task.ts"
 import { docsLoopCommand } from "./DocLoop.command.ts"
@@ -41,24 +40,24 @@ import { docsFixCommand } from "./DocMaintenance.command.ts"
 import { docsStaleCommand } from "./DocStale.command.ts"
 import { docsModelCommand } from "./DocsModel.command.ts"
 import { DocumentIdentifier, DocumentTypeName } from "./DocumentType.schema.ts"
-import { TypeFinding, typeSentence, typesCheck } from "./DocumentTypes.check.ts"
+import { TypeFinding, typesCheck } from "./DocumentTypes.check.ts"
 import { ExamplesRun } from "./Examples.schema.ts"
 import { docsExamples, examplesSentence } from "./Examples.task.ts"
 import { fieldReport } from "./FieldLinks.check.ts"
 import { docsGlossary, migrateGlossary } from "./Glossary.task.ts"
-import { docsGraph, graphSentence } from "./Graph.task.ts"
+import { GraphFinding, docsGraph } from "./Graph.task.ts"
 import { helpFindings, helpSentence, helpTargets } from "./Help.check.ts"
-import { lawsPageOrder, lawsPageSentence } from "./LawsPage.check.ts"
+import { LawsPageFinding, lawsPageOrder } from "./LawsPage.check.ts"
 import { docsMap, mapSentence } from "./Map.check.ts"
 import { lawRows } from "./Map.rules.ts"
 import type { LawRow } from "./Map.schema.ts"
-import { okfCheck, okfSentence } from "./Okf.check.ts"
+import { OkfFinding, okfCheck } from "./Okf.check.ts"
 import { docsMigrateOrigins, inheritedOrigins } from "./Origins.task.ts"
 import { docsMigratePacketGoals, docsPacketLinks, packetInverseCheck } from "./PacketGoals.task.ts"
-import { planChanges, planChangesSentence } from "./PlanChanges.check.ts"
-import { planStatus, planStatusSentence } from "./PlanStatus.check.ts"
+import { PlanChangesFinding, planChanges } from "./PlanChanges.check.ts"
+import { PlanStatusFinding, planStatus } from "./PlanStatus.check.ts"
 import { docsPacket, docsTermLinks, graphQuestions } from "./Questions.task.ts"
-import { docsRetype, retypeSentence } from "./Retype.task.ts"
+import { RetypeFinding, docsRetype } from "./Retype.task.ts"
 import { docsRework } from "./Rework.task.ts"
 import { ruleChecks } from "./RuleChecks.check.ts"
 import { ruleChecksSentence } from "./RuleChecks.rules.ts"
@@ -194,17 +193,17 @@ const docsCheckCommand = (root: () => Command.Command.Any) =>
           decisionsResult.pipe(
             Effect.fromResult,
             Effect.andThen(Effect.fromResult(choiceResult)),
-            Effect.andThen(Effect.flatMap(planStatus(), emit(planStatusSentence))),
-            Effect.andThen(Effect.flatMap(planChanges(), emit(planChangesSentence))),
+            Effect.andThen(Effect.flatMap(planStatus(), emit(PlanStatusFinding.planStatusSentence))),
+            Effect.andThen(Effect.flatMap(planChanges(), emit(PlanChangesFinding.planChangesSentence))),
             Effect.andThen(pageAndHelp(root())),
             Effect.andThen(Effect.flatMap(docsGlossary(false), emit(identity))),
             Effect.andThen(Effect.flatMap(docsMap({ laws: lawRowsOf(root()), write: false }), emit(mapSentence))),
-            Effect.andThen(Effect.flatMap(lawsPageOrder(), emit(lawsPageSentence))),
+            Effect.andThen(Effect.flatMap(lawsPageOrder(), emit(LawsPageFinding.lawsPageSentence))),
             Effect.andThen(
               Effect.flatMap(ruleChecks({ tree: helpTreeOf({ root: root(), door }) }), emit(ruleChecksSentence))
             ),
-            Effect.andThen(Effect.flatMap(corpusCheck(), emit(corpusSentence))),
-            Effect.andThen(Effect.flatMap(okfCheck(), emit(okfSentence)))
+            Effect.andThen(Effect.flatMap(corpusCheck(), emit(CorpusFinding.corpusSentence))),
+            Effect.andThen(Effect.flatMap(okfCheck(), emit(OkfFinding.okfSentence)))
           )
         )
         const inherited = yield* inheritedOrigins()
@@ -234,7 +233,7 @@ const docsCheckCommand = (root: () => Command.Command.Any) =>
             key: "confirms"
           }))
         ]
-        yield* emit(typeSentence)(
+        yield* emit(TypeFinding.typeSentence)(
           A.filter(
             types,
             (finding) =>
@@ -253,7 +252,7 @@ const docsCheckCommand = (root: () => Command.Command.Any) =>
       "Every document of docs/, goals/, explorations/ and decisions/ has frontmatter that is a YAML mapping, body links that lead somewhere and link fields that name a target of an allowed kind, a type (OKF 0.3, our own check) and the keys the schema of its type declares, the standards' rules end with their check, the CLIs' help is whole, and docs/commands.md and docs/map.md are current"
     ),
     Command.withDescription(
-      "Check that a confirmation is a new decision naming delegated choices in `confirms`, that the frozen decision logs are unchanged and each decision file has a unique slug and says its state, that a decision `main` holds as answered changes on a branch only in a link's target, its `governs:`, a key declared by the Decision schema that `main` lacks (except the five who-chose fields and `confirms`) and the marks `bun run beep decisions supersede` writes (a branch of Markdown alone is compared too), that each entry of a decision's `supersedes:` names a decision file, whole or `#<part>`, and is answered by that decision's `superseded_by:` and the other way round, with `state: superseded` exactly where the whole is replaced, and that an open decision supersedes nothing, that a decision `main` does not hold yet says who chose it in `chose`, `asked`, `options`, `recommended` and `answer` (an open one `options` and `recommended` only) and that whatever of those fields any decision carries is in its shape, that a status cell of a `goals/*/PLAN.md` is one word (`todo`, `doing`, `done`, `dropped`) and at most one link, that a plan `main` holds changes on a branch only in its status cells and new rows (a branch of Markdown alone is not compared), that each list of `docs/laws.md` is in the order of its items' names, that every numbered rule of a standard (a heading `XX-N` in `docs/standards/`) ends with one closing line, `Check: \`<command>\`` naming the command that holds it (a script of the root's package.json; after `bun run beep`, a command of its help) or `Judged: <who>` naming who judges it, that every document of `docs/`, `goals/`, `explorations/` and the root `decisions/` that git would commit has frontmatter that is a YAML mapping (or no frontmatter block at all) and no link of its body outside code to a path where git holds nothing, each refusal with the file and the line (goals/documents-graph, step 2), that each of those documents holds to Open Knowledge Format 0.3 by this repository's own check, every folder a bundle: a document has frontmatter naming its `type`, an `index.md` has a section under a heading and frontmatter only at its folder's root (there `okf_version: \"0.3\"`, `title`, `description`, `license` and keys of our own, no key OKF gives a concept), and a `log.md` has no frontmatter and its level-two headings are days written YYYY-MM-DD, newest first, and each of the four folders has a root `index.md` declaring `okf_version: \"0.3\"`, that each of those documents' frontmatter decodes with the schema of its type: the `type` is one of the sixteen (Decision, History, Reference, Research, Plan, Goal, Standard, Brief, Exploration, Capture, Decisions, Index, Guide, Note, Glossary, Term), every key is one the type declares, each key it requires is there and each value has its shape (a goal's `status` active, done or dropped; an exploration's `status` active, parked, graduated or dropped and its `stage` capture, research, shape or graduated; a page's `status` draft, stable or deprecated; `generated` a writer and a time), each refusal listing what is allowed, with the file and the line, and that `goals/README.md` and `explorations/README.md` name the same words for those keys as the schemas, which are the one source of them, that every command, flag and argument of the three CLIs (`bun run beep`, `bun run beep app`, `bun run beep ontology`) has a description and every command an example, that `docs/commands.md` is current: what `bun run beep docs commands --write` writes from that help and the `package.json` lines, with every law's line running a command of a CLI, and that `docs/map.md` is what `bun run beep docs map --write` writes from the module kinds and the standards, with each kind's file to copy there and of its kind, each of its laws a command of `bun run beep laws`, and each law and each standard naming its reach (`kit`, `offered to the kit`, `offered to beep-effect` or `own`). Runs no Bash."
+      "Check that a confirmation is a new decision naming delegated choices in `confirms`, that the frozen decision logs are unchanged and each decision file has a unique slug and says its state, that a decision `main` holds as answered changes on a branch only in a link's target, its `governs:`, a key declared by the Decision schema that `main` lacks (except the five who-chose fields and `confirms`) and the marks `bun run beep decisions supersede` writes (a branch of Markdown alone is compared too), that each entry of a decision's `supersedes:` names a decision file, whole or `#<part>`, and is answered by that decision's `superseded_by:` and the other way round, with `state: superseded` exactly where the whole is replaced, and that an open decision supersedes nothing, that a decision `main` does not hold yet says who chose it in `chose`, `asked`, `options`, `recommended` and `answer` (an open one `options` and `recommended` only) and that whatever of those fields any decision carries is in its shape, that a status cell of a `goals/*/PLAN.md` is one word (`todo`, `doing`, `done`, `dropped`) and at most one link, that a plan `main` holds changes on a branch only in its status cells and new rows (a branch of Markdown alone is not compared), that each list of `docs/laws.md` is in the order of its items' names, that every numbered rule of a standard (a heading `XX-N` in `docs/standards/`) ends with one closing line, `Check: `<command>`` naming the command that holds it (a script of the root's package.json; after `bun run beep`, a command of its help) or `Judged: <who>` naming who judges it, that every document of `docs/`, `goals/`, `explorations/` and the root `decisions/` that git would commit has frontmatter that is a YAML mapping (or no frontmatter block at all) and no link of its body outside code to a path where git holds nothing, each refusal with the file and the line (goals/documents-graph, step 2), that each of those documents holds to Open Knowledge Format 0.3 by this repository's own check, every folder a bundle: a document has frontmatter naming its `type`, an `index.md` has a section under a heading and frontmatter only at its folder's root (there `okf_version: \"0.3\"`, `title`, `description`, `license` and keys of our own, no key OKF gives a concept), and a `log.md` has no frontmatter and its level-two headings are days written YYYY-MM-DD, newest first, and each of the four folders has a root `index.md` declaring `okf_version: \"0.3\"`, that each of those documents' frontmatter decodes with the schema of its type: the `type` is one of the sixteen (Decision, History, Reference, Research, Plan, Goal, Standard, Brief, Exploration, Capture, Decisions, Index, Guide, Note, Glossary, Term), every key is one the type declares, each key it requires is there and each value has its shape (a goal's `status` active, done or dropped; an exploration's `status` active, parked, graduated or dropped and its `stage` capture, research, shape or graduated; a page's `status` draft, stable or deprecated; `generated` a writer and a time), each refusal listing what is allowed, with the file and the line, and that `goals/README.md` and `explorations/README.md` name the same words for those keys as the schemas, which are the one source of them, that every command, flag and argument of the three CLIs (`bun run beep`, `bun run beep app`, `bun run beep ontology`) has a description and every command an example, that `docs/commands.md` is current: what `bun run beep docs commands --write` writes from that help and the `package.json` lines, with every law's line running a command of a CLI, and that `docs/map.md` is what `bun run beep docs map --write` writes from the module kinds and the standards, with each kind's file to copy there and of its kind, each of its laws a command of `bun run beep laws`, and each law and each standard naming its reach (`kit`, `offered to the kit`, `offered to beep-effect` or `own`). Runs no Bash."
     ),
     examples([
       {
@@ -321,7 +320,7 @@ const docsMapCommand = (root: () => Command.Command.Any) =>
  */
 const docsGraphCommand = Command.make("graph", {}, () =>
   docsGraph().pipe(
-    Effect.flatMap(emit(graphSentence)),
+    Effect.flatMap(emit(GraphFinding.graphSentence)),
     Effect.andThen(fieldReport({ check: false })),
     Effect.andThen(graphQuestions(false)),
     withCorpus
@@ -343,7 +342,7 @@ const docsLinksCommand = Command.make(
     identifier: Argument.String("identifier").pipe(Argument.withDescription("An exploration or term identifier"))
   },
   ({ identifier }) => {
-    const key = S.decodeOption(DocumentIdentifier)(identifier)
+    const key = DocumentIdentifier.decodeOption(identifier)
     if (O.exists(key, DocumentIdentifier.guards.Term)) return withCorpus(docsTermLinks(identifier))
     if (O.exists(key, DocumentIdentifier.guards.Exploration))
       return docsPacketLinks(identifier).pipe(Effect.flatMap(emit(identity)), withCorpus)
@@ -507,7 +506,8 @@ const docsRetypeCommand = Command.make(
       Flag.withDescription("The type they become: one of the sixteen a schema declares")
     )
   },
-  (flags) => docsRetype({ from: flags.from, to: flags.to }).pipe(Effect.flatMap(emit(retypeSentence)), withCorpus)
+  (flags) =>
+    docsRetype({ from: flags.from, to: flags.to }).pipe(Effect.flatMap(emit(RetypeFinding.retypeSentence)), withCorpus)
 ).pipe(
   Command.withShortDescription(
     "Rewrite the YAML type value in every document matching --from to the declared type --to and print each change"

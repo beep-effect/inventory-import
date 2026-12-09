@@ -14,12 +14,12 @@ import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
-import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 
 import { ColumnMove } from "@inventory/catalog-contract/Import/values/ColumnMove.value"
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
 import type { RowDecisionFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
 import {
@@ -96,15 +96,15 @@ const reviewed = tableOf(
   "reviewed.csv"
 )
 
-const flags = (set: Readonly<Record<string, RowDecisionFlags.Encoded>>) => R.map(set, decisionFromFlags)
+const flags = (set: Readonly<Record<string, RowDecisionFlags.Encoded>>) => R.map(set, RowDecision.fromFlags)
 
 describe("a request's earlier tries, held", () => {
-  const replace = decisionFromFlags({ stored: "Replace" })
+  const replace = RowDecision.fromFlags({ stored: "Replace" })
   const question = ComparisonQuestion.make({
     rowId: "row-3",
     fields: [{ field: "unitCost" as const, made: 4 }],
     decided: 3,
-    then: replace,
+    asMade: replace,
     now: replace
   })
 
@@ -155,11 +155,12 @@ describe("a request's earlier tries, held", () => {
       choices: asked.choices,
       moves: asked.moves,
       questions: [
-        ComparisonQuestion.make({
-          ...question,
-          fields: [{ field: "unitCost", made: asked.made }],
-          decided: { decided: question.decided, ...asked }.decided
-        })
+        ComparisonQuestion.make(
+          Struct.assign(question, {
+            fields: [{ field: "unitCost", made: asked.made }],
+            decided: { decided: question.decided, ...asked }.decided
+          } as const)
+        )
       ],
       changed: [ComparisonChanged.make({ rowId: "row-3", field: "unitCost" })]
     }).changed
@@ -295,7 +296,7 @@ describe("the column a field read at a past revision, and when it moved", () => 
   })
 
   it.prop("ColumnMove generates only valid values", [Arbitrary.schema(ColumnMove)], ([move]) => {
-    expect(S.is(ColumnMove)(move)).toBe(true)
+    expect(ColumnMove.is(move)).toBe(true)
   })
 })
 
@@ -326,7 +327,7 @@ describe("accepts made before their field's column was matched again, as the sav
     const made = judge({ "row-55": 11, "row-18": 11 })
     expect(made.notApplied).toEqual([{ rowId: "row-55", field: "unitCost", kind: "Accept" }])
     expect(made.applied).toEqual({
-      "row-55": decisionFromFlags({ accepted: ["uom"], edits: { name: "Steel Tube 1in" } }),
+      "row-55": RowDecision.fromFlags({ accepted: ["uom"], edits: { name: "Steel Tube 1in" } }),
       "row-18": set["row-18"]
     })
   })
@@ -392,8 +393,8 @@ describe("each kind of decision judged on its row's revision", () => {
       { rowId: "row-4", field: "sku", kind: "Twin" }
     ])
     expect(made.applied).toEqual({
-      "row-2": decisionFromFlags({ accepted: ["name"], reverted: ["uom"] }),
-      "row-4": decisionFromFlags({}),
+      "row-2": RowDecision.fromFlags({ accepted: ["name"], reverted: ["uom"] }),
+      "row-4": RowDecision.fromFlags({}),
       "row-5": set["row-5"]
     })
   })
@@ -411,6 +412,6 @@ describe("each kind of decision judged on its row's revision", () => {
       changed: [ComparisonChanged.make({ rowId: "row-3", field: "unitCost" })]
     })
     expect(made.notApplied).toEqual([{ rowId: "row-3", field: "unitCost", kind: "Stored" }])
-    expect(made.applied).toEqual({ "row-2": both["row-2"], "row-3": decisionFromFlags({}) })
+    expect(made.applied).toEqual({ "row-2": both["row-2"], "row-3": RowDecision.fromFlags({}) })
   })
 })

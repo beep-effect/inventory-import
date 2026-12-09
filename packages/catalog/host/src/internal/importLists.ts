@@ -12,6 +12,7 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 import type * as SqlError from "effect/sql/SqlError"
 import * as SqlSchema from "effect/sql/SqlSchema"
 
@@ -407,17 +408,18 @@ export const listsOf = Effect.fnUntraced(function* (
         const operator = yield* actingOperatorName
         const activity = yield* random.uuidV4()
         const line = reopenedLine(
-          ReopenRequest.make({
-            ...Acting.ofMember(actor),
-            id: draft.id,
-            activity,
-            at,
-            fact: (DraftStatus.is.TakenBack(draft.status)
-              ? ActivityFact.cases.ReopenedAfterTakeBack
-              : ActivityFact.cases.ReopenedForRows
-            ).make({ fileName: draft.fileName }),
-            operator
-          })
+          ReopenRequest.make(
+            Struct.assign(Acting.ofMember(actor), {
+              id: draft.id,
+              activity,
+              at,
+              fact: (DraftStatus.is.TakenBack(draft.status)
+                ? ActivityFact.cases.ReopenedAfterTakeBack
+                : ActivityFact.cases.ReopenedForRows
+              ).make({ fileName: draft.fileName }),
+              operator
+            })
+          )
         )
         const open = reopenDraft(Scope.make({ org: actor.organizationId, id: draft.id }))
         yield* batch(options.audit ? [line, open] : [open])

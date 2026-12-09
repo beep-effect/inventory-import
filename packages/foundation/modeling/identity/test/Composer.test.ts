@@ -10,6 +10,7 @@ import { assertFalse, assertTrue } from "@effect/vitest/utils"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
+import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SchemaAST from "effect/SchemaAST"
@@ -117,8 +118,8 @@ describe("identity: the scenarios that need only Effect", () => {
     expect(descriptionOf(Shelf)).toBe("A shelf of the store and what is on it")
     expect(S.resolveAnnotationsKey(Shelf.fields.code)?.description).toBe("The code painted on the shelf")
     const shelf = Shelf.make({ code: "ABC-1", holds: 4 })
-    assertTrue(S.is(Shelf)(shelf))
-    assertFalse(S.is(Shelf)({ code: "", holds: 4 }))
+    assertTrue(Shelf.is(shelf))
+    assertFalse(Shelf.is({ code: "", holds: 4 }))
   })
 
   it("2. an S.Class and its subclass", () => {
@@ -129,8 +130,8 @@ describe("identity: the scenarios that need only Effect", () => {
     expect(descriptionOf(CheckedCount)).toBe("A count a second person checked")
     const checked = CheckedCount.make({ shelf: "ABC-1", counted: 3, checkedBy: "Ana" })
     expect(checked).toBeInstanceOf(Count)
-    assertTrue(S.is(Count)(checked))
-    assertFalse(S.is(CheckedCount)(Count.make({ shelf: "ABC-1", counted: 3 })))
+    assertTrue(Count.is(checked))
+    assertFalse(CheckedCount.is(Count.make({ shelf: "ABC-1", counted: 3 })))
   })
 
   it.effect(
@@ -139,7 +140,7 @@ describe("identity: the scenarios that need only Effect", () => {
       expect(ShelfMissing.identifier).toBe("@inventory/probe/ShelfMissing")
       expect(descriptionOf(ShelfMissing)).toBe("The shelf named in a count is not in the store")
       const error = ShelfMissing.make({ shelf: "XYZ-9" })
-      assertTrue(S.is(ShelfMissing)(error))
+      assertTrue(ShelfMissing.is(error))
       const caught = yield* Effect.fail(error).pipe(Effect.catchTag("ShelfMissing", (e) => Effect.succeed(e.shelf)))
       expect(caught).toBe("XYZ-9")
     })
@@ -177,14 +178,16 @@ describe("identity: the scenarios that need only Effect", () => {
     expect(Stock.match(Stock.cases.Empty.make({}), { Empty: () => 0, Stocked: (stocked) => stocked.items })).toBe(0)
 
     expect(idOf(Thread)).toBe("@inventory/probe/Thread")
-    assertTrue(S.is(Thread)({ text: "a", replies: [{ text: "b", replies: [] }] }))
+    expect(Thread.makeOption({ text: "a", replies: [{ text: "b", replies: [] }] })).toEqual(
+      O.some({ text: "a", replies: [{ text: "b", replies: [] }] })
+    )
   })
 
   it.effect(
     "5. a recursive class decodes to instances all the way down",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       expect(Place.identifier).toBe("@inventory/probe/Place")
-      const place = yield* S.decodeEffect(Place)({ name: "Store", inside: [{ name: "Aisle 1", inside: [] }] })
+      const place = yield* Place.decodeEffect({ name: "Store", inside: [{ name: "Aisle 1", inside: [] }] })
       expect(place.inside[0]).toBeInstanceOf(Place)
     })
   )

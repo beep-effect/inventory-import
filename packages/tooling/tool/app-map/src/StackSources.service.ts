@@ -14,7 +14,7 @@ import * as Layer from "effect/Layer"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as R from "effect/Record"
-import * as S from "effect/Schema"
+import * as Str from "effect/String"
 import * as HttpClient from "effect/http/HttpClient"
 import type * as HttpClientError from "effect/http/HttpClientError"
 
@@ -29,7 +29,10 @@ const rulesCommit = "7dba7bf3e8b4f25c6a5b4b2c9f5e7a0e73e6a1bf"
 const signaturesCommit = "6f15a3fc3c2ef225555e5d8feed6a6d846e0369e"
 const rulesAddress = `https://raw.githubusercontent.com/enthec/webappanalyzer/${rulesCommit}/src/`
 const signaturesAddress = `https://raw.githubusercontent.com/RetireJS/retire.js/${signaturesCommit}/repository/jsrepository-v5.json`
-const technologyFiles = A.map(["_", ..."abcdefghijklmnopqrstuvwxyz"], (letter) => `technologies/${letter}.json`)
+const technologyFiles = A.map(
+  A.prepend(Str.split("abcdefghijklmnopqrstuvwxyz", ""), "_"),
+  (letter) => `technologies/${letter}.json`
+)
 
 /**
  * The fingerprint rules and the library signatures, read from their pinned commits.
@@ -95,14 +98,14 @@ export class StackSources extends Context.Service<StackSources, StackSourcesShap
           cached({ path: paths.join("webappanalyzer", rulesCommit, name), url: `${rulesAddress}${name}` })
         const loadTechnologies = Effect.gen(function* () {
           const categories = yield* rule("categories.json").pipe(
-            Effect.flatMap(S.decodeEffect(S.fromJsonString(CategoryFile))),
+            Effect.flatMap(CategoryFile.FromJson.decodeEffect),
             Effect.mapError(() => failure("Could not decode the pinned category list"))
           )
           const files = yield* Effect.forEach(
             technologyFiles,
             (name) =>
               rule(name).pipe(
-                Effect.flatMap(S.decodeEffect(S.fromJsonString(TechnologyFile))),
+                Effect.flatMap(TechnologyFile.FromJson.decodeEffect),
                 Effect.mapBoth({
                   onSuccess: (technologies) => ({ name, technologies }),
                   onFailure: () => failure(`Could not decode the pinned rules file ${name}`)
@@ -120,7 +123,7 @@ export class StackSources extends Context.Service<StackSources, StackSourcesShap
           path: paths.join("retire", signaturesCommit, "jsrepository-v5.json"),
           url: signaturesAddress
         }).pipe(
-          Effect.flatMap((text) => S.decodeEffect(S.fromJsonString(SignatureSet))(Retire.replaceVersion(text))),
+          Effect.flatMap((text) => SignatureSet.FromJson.decodeEffect(Retire.replaceVersion(text))),
           Effect.mapError(() => failure("Could not decode the pinned library signatures"))
         )
         const technologies: StackSourcesShape["technologies"] = yield* Effect.cached(loadTechnologies)

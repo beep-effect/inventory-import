@@ -16,12 +16,27 @@ import type { Shipped } from "@beep/locale/LocaleTag"
 import { ReaderLocale } from "@beep/locale/ReaderLocale"
 import { wordsFor } from "@beep/locale/Words"
 
+import type {
+  AddTeamMember,
+  CreateTeam,
+  DefineRole,
+  GrantDefinedRole,
+  RenameTeam
+} from "@inventory/access-contract/People/Groups.payload"
+import type {
+  DefinedRoleRefused,
+  GroupNotFound,
+  TeamMemberRefused
+} from "@inventory/access-contract/People/Groups.rejection"
 import type { AddPerson, AddPersonOutcome, ChangeRole } from "@inventory/access-contract/People/People.payload"
 import type { LastAdmin, PersonNotFound } from "@inventory/access-contract/People/People.rejection"
+import type { DefinedRole, DefinedRoleGrant } from "@inventory/access-contract/People/values/DefinedRole.value"
 import type { Person } from "@inventory/access-contract/People/values/Person.value"
+import type { Team, TeamId } from "@inventory/access-contract/People/values/Team.value"
 import type { SessionState } from "@inventory/access-contract/Session/SessionState.read"
 import { accessHandlers } from "@inventory/access-domain/Access.handlers"
 import { AuditTrailStore } from "@inventory/access-domain/Activity/AuditTrailStore.port"
+import { GroupStore } from "@inventory/access-domain/People/GroupStore.port"
 import { PeopleStore } from "@inventory/access-domain/People/PeopleStore.port"
 import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
 import type { Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
@@ -78,7 +93,7 @@ export const identityEndpoints = Effect.gen(function* () {
  * @category programs
  */
 export const peopleEndpoints = Effect.gen(function* () {
-  const ports = yield* Effect.context<PeopleStore | SecureRandom.SecureRandom>()
+  const ports = yield* Effect.context<PeopleStore | GroupStore | SecureRandom.SecureRandom>()
   const list = Effect.fn("people.list")(function* (): Effect.fn.Return<
     ReadonlyArray<Person>,
     StorageUnavailable,
@@ -104,7 +119,96 @@ export const peopleEndpoints = Effect.gen(function* () {
   }): Effect.fn.Return<void, Forbidden | PersonNotFound | LastAdmin | StorageUnavailable, CurrentActor> {
     return yield* accessHandlers.removePerson(request.params.memberId).pipe(Effect.provideContext(ports))
   })
-  return { list, add, setRole, remove }
+  const listTeams = Effect.fn("people.listTeams")(function* (): Effect.fn.Return<
+    ReadonlyArray<Team>,
+    StorageUnavailable,
+    CurrentActor
+  > {
+    return yield* accessHandlers.listTeams().pipe(Effect.provideContext(ports))
+  })
+  const createTeam = Effect.fn("people.createTeam")(function* (request: {
+    readonly payload: CreateTeam
+  }): Effect.fn.Return<Team, Forbidden | StorageUnavailable, CurrentActor> {
+    return yield* accessHandlers.createTeam(request.payload).pipe(Effect.provideContext(ports))
+  })
+  const renameTeam = Effect.fn("people.renameTeam")(function* (request: {
+    readonly params: { readonly teamId: TeamId }
+    readonly payload: RenameTeam
+  }): Effect.fn.Return<Team, Forbidden | GroupNotFound | StorageUnavailable, CurrentActor> {
+    return yield* accessHandlers
+      .renameTeam({ id: request.params.teamId, command: request.payload })
+      .pipe(Effect.provideContext(ports))
+  })
+  const deleteTeam = Effect.fn("people.deleteTeam")(function* (request: {
+    readonly params: { readonly teamId: TeamId }
+  }): Effect.fn.Return<void, Forbidden | GroupNotFound | StorageUnavailable, CurrentActor> {
+    return yield* accessHandlers.deleteTeam(request.params.teamId).pipe(Effect.provideContext(ports))
+  })
+  const addTeamMember = Effect.fn("people.addTeamMember")(function* (request: {
+    readonly params: { readonly teamId: TeamId }
+    readonly payload: AddTeamMember
+  }): Effect.fn.Return<Team, Forbidden | GroupNotFound | TeamMemberRefused | StorageUnavailable, CurrentActor> {
+    return yield* accessHandlers
+      .addTeamMember({ id: request.params.teamId, command: request.payload })
+      .pipe(Effect.provideContext(ports))
+  })
+  const removeTeamMember = Effect.fn("people.removeTeamMember")(function* (request: {
+    readonly params: { readonly teamId: TeamId; readonly memberId: MemberId }
+  }): Effect.fn.Return<Team, Forbidden | GroupNotFound | StorageUnavailable, CurrentActor> {
+    return yield* accessHandlers
+      .removeTeamMember({ id: request.params.teamId, member: request.params.memberId })
+      .pipe(Effect.provideContext(ports))
+  })
+  const listRoles = Effect.fn("people.listRoles")(function* (): Effect.fn.Return<
+    ReadonlyArray<DefinedRole>,
+    StorageUnavailable,
+    CurrentActor
+  > {
+    return yield* accessHandlers.listRoles().pipe(Effect.provideContext(ports))
+  })
+  const defineRole = Effect.fn("people.defineRole")(function* (request: {
+    readonly payload: DefineRole
+  }): Effect.fn.Return<DefinedRole, Forbidden | DefinedRoleRefused | StorageUnavailable, CurrentActor> {
+    return yield* accessHandlers.defineRole(request.payload).pipe(Effect.provideContext(ports))
+  })
+  const listGrants = Effect.fn("people.listGrants")(function* (): Effect.fn.Return<
+    ReadonlyArray<DefinedRoleGrant>,
+    StorageUnavailable,
+    CurrentActor
+  > {
+    return yield* accessHandlers.listGrants().pipe(Effect.provideContext(ports))
+  })
+  const grantRole = Effect.fn("people.grantRole")(function* (request: {
+    readonly payload: GrantDefinedRole
+  }): Effect.fn.Return<
+    DefinedRoleGrant,
+    Forbidden | GroupNotFound | DefinedRoleRefused | StorageUnavailable,
+    CurrentActor
+  > {
+    return yield* accessHandlers.grantRole(request.payload).pipe(Effect.provideContext(ports))
+  })
+  const revokeRole = Effect.fn("people.revokeRole")(function* (request: {
+    readonly params: { readonly memberId: MemberId }
+  }): Effect.fn.Return<void, Forbidden | GroupNotFound | StorageUnavailable, CurrentActor> {
+    return yield* accessHandlers.revokeRole(request.params.memberId).pipe(Effect.provideContext(ports))
+  })
+  return {
+    list,
+    add,
+    setRole,
+    remove,
+    listTeams,
+    createTeam,
+    renameTeam,
+    deleteTeam,
+    addTeamMember,
+    removeTeamMember,
+    listRoles,
+    defineRole,
+    listGrants,
+    grantRole,
+    revokeRole
+  }
 })
 
 /**

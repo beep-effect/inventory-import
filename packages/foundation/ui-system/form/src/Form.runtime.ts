@@ -58,6 +58,8 @@ import { NormalizedFieldProblem } from "./values/NormalizedFieldProblem.value.ts
 import { Problems, noProblems } from "./values/Problems.value.ts"
 
 const revalidate = revalidateLogic({ mode: "submit", modeAfterSubmission: "change" })
+// literal-case: TanStack Form names its validation event
+const isBlur = S.is(S.Literal("blur"))
 
 /** Entering or leaving a box is not a correction. Keep server field errors on blur, including when focus moves. */
 const validationLogic: ValidationLogicFn = (props) =>
@@ -65,8 +67,9 @@ const validationLogic: ValidationLogicFn = (props) =>
     ...props,
     runValidation: ({ validators, form }) =>
       props.runValidation({
-        validators:
-          props.event.type === "blur" ? A.filter(validators, (validator) => validator?.cause !== "server") : validators,
+        validators: isBlur(props.event.type)
+          ? A.filter(validators, (validator) => validator?.cause !== "server")
+          : validators,
         form
       })
   })
@@ -131,7 +134,9 @@ export class Unreadable extends S.TaggedError<Unreadable, { readonly brand: uniq
     )
   },
   { description: "A submission whose draft could not be read" }
-) {}
+) {
+  static readonly is = S.is(Unreadable)
+}
 
 export declare namespace Unreadable {
   /**
@@ -306,7 +311,7 @@ const define =
             O.match({
               onNone: () => saidOfCause(cause),
               onSome: (error) =>
-                S.is(Unreadable)(error)
+                Unreadable.is(error)
                   ? error.problems
                   : words.issues(error).pipe(
                       O.filter(A.isReadonlyArrayNonEmpty),

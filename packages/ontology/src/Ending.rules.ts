@@ -5,13 +5,11 @@
  * @packageDocumentation
  */
 
-import * as S from "effect/Schema"
-
 import { makeEnding } from "@beep/cli-help/Ending"
 
 import { GateFailed } from "./Reason.service.ts"
 
-const ending = makeEnding({ alsoSaid: S.is(GateFailed) })
+const ending = makeEnding({ alsoSaid: GateFailed.is })
 
 /**
  * The ontology CLI's ending: a gate's failure has printed its own lines.

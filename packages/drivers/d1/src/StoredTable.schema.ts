@@ -18,6 +18,8 @@ import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "./internal/identity.ts"
 import { sqlText } from "./internal/sqlText.ts"
 
@@ -33,7 +35,10 @@ import { sqlText } from "./internal/sqlText.ts"
  */
 export const SqlWord = S.String.pipe(
   S.decodeTo(S.String, { decode: SchemaGetter.toUpperCase(), encode: SchemaGetter.passthrough() }),
-  $I.annotate("SqlWord", { description: "A word SQLite reads without regard to case, upper-cased" })
+  $I.annotate("SqlWord", { description: "A word SQLite reads without regard to case, upper-cased" }),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema)
+  }))
 )
 
 export type SqlWord = typeof SqlWord.Type
@@ -63,7 +68,10 @@ export const SqlText = S.String.pipe(
     decode: SchemaGetter.transform(sqlText([])),
     encode: SchemaGetter.passthrough()
   }),
-  $I.annotate("SqlText", { description: "A piece of SQL in one written form" })
+  $I.annotate("SqlText", { description: "A piece of SQL in one written form" }),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema)
+  }))
 )
 
 export type SqlText = typeof SqlText.Type
@@ -145,7 +153,9 @@ export class StoredForeignKey extends S.Opaque<StoredForeignKey, { readonly bran
       S.withDecodingDefaultKey(Effect.succeed("NO ACTION"))
     )
   }).pipe($I.annotate("StoredForeignKey", { description: "One foreign key of a stored table" }))
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(this)
+}
 
 export declare namespace StoredForeignKey {
   /**
@@ -186,7 +196,12 @@ export const IndexPart = S.TaggedUnion({
     sql: SqlText.pipe(S.annotateKey({ description: "The expression, in its written form" })),
     descending: S.Boolean.pipe(S.annotateKey({ description: "Whether the index holds it in descending order" }))
   }
-}).pipe($I.annotate("IndexPart", { description: "One part of an index: a column or an expression" }))
+}).pipe(
+  $I.annotate("IndexPart", { description: "One part of an index: a column or an expression" }),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema)
+  }))
+)
 
 export type IndexPart = typeof IndexPart.Type
 
@@ -364,7 +379,9 @@ export class StoredTable extends S.Opaque<StoredTable, { readonly brand: unique 
     checks: S.Array(StoredCheck).pipe(S.annotateKey({ description: "The checks, in a fixed order" })),
     withoutRowid: S.Boolean.pipe(S.annotateKey({ description: "Whether the table is WITHOUT ROWID" }))
   }).pipe($I.annotate("StoredTable", { description: "A stored table: columns, keys, indexes and checks" }))
-) {}
+) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
+}
 
 export declare namespace StoredTable {
   /**

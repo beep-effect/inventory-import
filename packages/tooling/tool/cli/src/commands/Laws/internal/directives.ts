@@ -7,9 +7,12 @@
  */
 
 import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 
+import type { RepoError } from "../../../Cli.errors.ts"
+import { Repo } from "../../../Repo.service.ts"
 import { linesOf } from "./lines.ts"
 
 /**
@@ -97,3 +100,29 @@ export const silencings = (input: {
       : A.empty<Silencing>()
   )
 }
+
+/**
+ * Each comment in `files` that turns off a rule `silences` says it does, as the finding `silenced` makes of its place
+ * (`file:line`) and its directive. The files are read from the repository's root, sixteen at a time, and the findings
+ * keep the files' order.
+ *
+ * @category programs
+ */
+export const silencingsIn = Effect.fn("directives.silencingsIn")(function* <Finding>(input: {
+  readonly files: ReadonlyArray<string>
+  readonly silences: (rules: ReadonlyArray<string>) => boolean
+  readonly silenced: (at: { readonly place: string; readonly directive: string }) => Finding
+}): Effect.fn.Return<ReadonlyArray<Finding>, RepoError, Repo> {
+  const repo = yield* Repo
+  const found = yield* Effect.forEach(
+    input.files,
+    (file) =>
+      Effect.map(repo.text(repo.join(repo.root, file)), (text) =>
+        A.map(silencings({ text, silences: input.silences }), ({ directive, line }) =>
+          input.silenced({ place: `${file}:${line}`, directive })
+        )
+      ),
+    { concurrency: 16 }
+  )
+  return A.flatten(found)
+})

@@ -19,7 +19,7 @@ import * as Str from "effect/String"
 
 import type { LocaleTag } from "@beep/locale/LocaleTag"
 import { CalendarDay } from "@beep/schema/LocalDate"
-import type { PropertyTypeKind } from "@beep/table-schema/DataTypeValues"
+import { PropertyTypeKind } from "@beep/table-schema/DataTypeValues"
 import { PropertyType } from "@beep/table-schema/Property"
 import { isValueOf } from "@beep/table-schema/PropertyBehavior"
 import { Calculation, TotalScalar, TotalValue } from "@beep/table-schema/Totals"
@@ -228,43 +228,77 @@ const decimalFits: {
     })
 )
 
+// A sum of floats or doubles, added in the order the rows are held, whatever the sort, so a sort never changes the
+// total. No number among the values (a list) is refused, never added as 0.
+const floatSum: {
+  (values: ReadonlyArray<unknown>, unit: O.Option<string>): (tag: PropertyTypeKind) => TotalValue
+  (tag: PropertyTypeKind, values: ReadonlyArray<unknown>, unit: O.Option<string>): TotalValue
+} = dual(3, (tag: PropertyTypeKind, values: ReadonlyArray<unknown>, unit: O.Option<string>): TotalValue => {
+  const numbers = A.filter(values, P.isNumber)
+  return A.isReadonlyArrayEmpty(numbers)
+    ? TotalValue.cases.NotNumbers.make({ calculation: "Sum" })
+    : floatTotal(tag, "Sum", Num.sumAll(numbers), unit)
+})
+
+// An exact total's whole part, its digits read at scale 0.
+const wholeOf = (total: BigDecimal.BigDecimal): bigint => total.value * 10n ** BigInt(Math.max(-total.scale, 0))
+
+const isSafeWhole = (whole: bigint): boolean =>
+  whole >= BigInt(Number.MIN_SAFE_INTEGER) && whole <= BigInt(Number.MAX_SAFE_INTEGER)
+
+const isLong = (whole: bigint): boolean => whole >= longMin && whole <= longMax
+
+// A sum of bytes, shorts or whole numbers as a safe whole number, none when it leaves that range.
+const sumAsWhole = (total: BigDecimal.BigDecimal): O.Option<TotalScalar> =>
+  total.pipe(
+    wholeOf,
+    O.liftPredicate(isSafeWhole),
+    O.map((whole) => Number(whole))
+  )
+
+// A sum of longs as a long, none when it leaves a long's range.
+const sumAsLong = (total: BigDecimal.BigDecimal): O.Option<TotalScalar> => total.pipe(wholeOf, O.liftPredicate(isLong))
+
+// An exact sum, the data type it is drawn as, and its value when it stays within that type's range.
+const exactSum: {
+  (total: BigDecimal.BigDecimal): (type: PropertyType) => readonly [as: PropertyTypeKind, fitted: O.Option<TotalScalar>]
+  (type: PropertyType, total: BigDecimal.BigDecimal): readonly [as: PropertyTypeKind, fitted: O.Option<TotalScalar>]
+} = dual(
+  2,
+  (type: PropertyType, total: BigDecimal.BigDecimal): readonly [as: PropertyTypeKind, fitted: O.Option<TotalScalar>] =>
+    isWholeKind(type.type)
+      ? ["Integer", sumAsWhole(total)]
+      : PropertyTypeKind.is.Long(type.type)
+        ? ["Long", sumAsLong(total)]
+        : ["Decimal", O.liftPredicate(total, (sum) => decimalFits(type, sum))]
+)
+
+// One calculation's total of a column's values, in the column's type and with the unit they share.
+type TotalOf = {
+  (values: A.NonEmptyReadonlyArray<unknown>, unit: O.Option<string>): (type: PropertyType) => TotalValue
+  (type: PropertyType, values: A.NonEmptyReadonlyArray<unknown>, unit: O.Option<string>): TotalValue
+}
+
+const totalOf = (
+  body: (
+    ...column: [type: PropertyType, values: A.NonEmptyReadonlyArray<unknown>, unit: O.Option<string>]
+  ) => TotalValue
+): TotalOf => dual(3, body)
+
 // PT6, read from the port and not asked: the port gives a Sum a Numeric result, not a value of the column's own type,
 // so a sum of bytes, shorts or whole numbers is bounded as a safe whole number (decision integer-is-a-safe-integer),
 // not by the column's own narrower range; a sum of longs as a long; a sum of floats or doubles must be finite (held as
 // `floatTotal` says).
-const sumOf: {
-  (values: A.NonEmptyReadonlyArray<unknown>, unit: O.Option<string>): (type: PropertyType) => TotalValue
-  (type: PropertyType, values: A.NonEmptyReadonlyArray<unknown>, unit: O.Option<string>): TotalValue
-} = dual(3, (type: PropertyType, values: A.NonEmptyReadonlyArray<unknown>, unit: O.Option<string>): TotalValue => {
-  const tag = type.type
-  const value: {
-    (as: PropertyTypeKind): (scalar: TotalScalar) => TotalValue
-    (scalar: TotalScalar, as: PropertyTypeKind): TotalValue
-  } = dual(2, (scalar: TotalScalar, as: PropertyTypeKind): TotalValue =>
-    TotalValue.cases.Value.make({ value: scalar, as, unit })
-  )
-  const outOfRange = (as: PropertyTypeKind) => TotalValue.cases.OutOfRange.make({ calculation: "Sum", as })
-  if (isFloatKind(tag)) {
-    const numbers = A.filter(values, P.isNumber)
-    if (A.isReadonlyArrayEmpty(numbers)) return TotalValue.cases.NotNumbers.make({ calculation: "Sum" })
-    // Added in the order the rows are held, whatever the sort, so a sort never changes the total.
-    return floatTotal(tag, "Sum", Num.sumAll(numbers), unit)
-  }
+const sumOf: TotalOf = totalOf((type, values, unit): TotalValue => {
+  if (isFloatKind(type.type)) return floatSum(type.type, values, unit)
   const decimals = A.getSomes(A.map(values, exact))
   // A value that is not a number this arithmetic reads (a list) is never added as 0.
   if (A.isReadonlyArrayEmpty(decimals)) return TotalValue.cases.NotNumbers.make({ calculation: "Sum" })
-  const total = BigDecimal.sumAll(decimals)
-  if (isWholeKind(tag)) {
-    const whole = total.value * 10n ** BigInt(Math.max(-total.scale, 0))
-    return whole >= BigInt(Number.MIN_SAFE_INTEGER) && whole <= BigInt(Number.MAX_SAFE_INTEGER)
-      ? value(Number(whole), "Integer")
-      : outOfRange("Integer")
-  }
-  if (tag === "Long") {
-    const whole = total.value * 10n ** BigInt(Math.max(-total.scale, 0))
-    return whole >= longMin && whole <= longMax ? value(whole, "Long") : outOfRange("Long")
-  }
-  return decimalFits(type, total) ? value(total, "Decimal") : outOfRange("Decimal")
+  const [as, fitted] = exactSum(type, BigDecimal.sumAll(decimals))
+  return O.match(fitted, {
+    onNone: () => TotalValue.cases.OutOfRange.make({ calculation: "Sum", as }),
+    onSome: (scalar) => TotalValue.cases.Value.make({ value: scalar, as, unit })
+  })
 })
 
 const halfEven: {
@@ -286,10 +320,7 @@ const statedDecimals = (type: PropertyType): O.Option<number> =>
 // An average of a column whose type states no decimals is exact division rounded once, half to even, at two decimals
 // more than the most any value holds (an Integer's to 2; of floats and doubles, a double, printed with every digit it
 // holds), as the decision "an average of whole numbers shows two decimals" says.
-const averageOf: {
-  (values: A.NonEmptyReadonlyArray<unknown>, unit: O.Option<string>): (type: PropertyType) => TotalValue
-  (type: PropertyType, values: A.NonEmptyReadonlyArray<unknown>, unit: O.Option<string>): TotalValue
-} = dual(3, (type: PropertyType, values: A.NonEmptyReadonlyArray<unknown>, unit: O.Option<string>): TotalValue => {
+const averageOf: TotalOf = totalOf((type, values, unit): TotalValue => {
   if (isFloatKind(type.type)) {
     const numbers = A.filter(values, P.isNumber)
     if (A.isReadonlyArrayEmpty(numbers)) return TotalValue.cases.NotNumbers.make({ calculation: "Avg" })

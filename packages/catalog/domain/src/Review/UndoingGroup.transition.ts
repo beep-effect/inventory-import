@@ -1,6 +1,7 @@
 /**
  * The rules of every step `UndoingGroup` takes. Each is written as it was in the decision's file, with its type on its
- * name: the lock keeps a rule's text, and this is that text.
+ * name: the lock keeps a rule's text, and this is that text. A rule every act of the review keeps, and a family of
+ * rules that ask one thing of the same steps, is written once and named here.
  *
  * @packageDocumentation
  */
@@ -15,6 +16,12 @@ import * as ImportState from "../Import/Import.state.ts"
 import * as GroupCounted from "../Import/events/GroupCounted.event.ts"
 import { ImportEvent } from "../Import/events/ImportEvent.union.ts"
 import { ActStanding } from "../values/ActStanding.value.ts"
+import {
+  aViewerChangesNothing,
+  isOneChangeMore,
+  isTheLastGroupAct,
+  onlyItsOwnOrganization
+} from "./Acting.transition.ts"
 import * as UndoGroup from "./commands/UndoGroup.command.ts"
 
 /** What `UndoingGroup` reads, before a step or after it: the import, and the group. */
@@ -112,10 +119,7 @@ export const AGroupsUndoDoesNotReachPastAConfirm: Rule = ({ before }) =>
  *
  * @category properties
  */
-export const AGroupsUndoIsOneChange: Rule = ({ before, after }) =>
-  ImportState.guards.Open(before.life)
-  && ImportState.guards.Open(after.life)
-  && after.life.changes === before.life.changes + 1
+export const AGroupsUndoIsOneChange: Rule = isOneChangeMore
 
 /**
  * The group is undone at that change: the one the import counted last.
@@ -132,8 +136,7 @@ export const AndTheGroupSaysWhen: Rule = ({ after }) =>
  *
  * @category properties
  */
-export const TheImportHoldsItAsItsLastGroupAct: Rule = ({ after }) =>
-  !ImportState.guards.Open(after.life) || after.life.lastGroup === after.life.changes
+export const TheImportHoldsItAsItsLastGroupAct: Rule = isTheLastGroupAct
 
 /**
  * The import's event says how many rows the group covered: its count.
@@ -175,12 +178,9 @@ export const NobodyUndoesAnotherPersonsGroup: Asked = Effect.fn("UndoingGroup.No
  *
  * @category properties
  */
-export const OnlyItsOwnOrganizationChangesTheGroup: Asked = Effect.fn(
-  "UndoingGroup.OnlyItsOwnOrganizationChangesTheGroup"
-)(function* ({ before }) {
-  if (GroupState.guards.Untouched(before.group)) return true
-  const actor = yield* CurrentActor
-  return actor.organizationId === before.group.organizationId
+export const OnlyItsOwnOrganizationChangesTheGroup: Asked = onlyItsOwnOrganization({
+  span: "UndoingGroup.OnlyItsOwnOrganizationChangesTheGroup",
+  changed: ({ before }: Transition) => before.group
 })
 
 /**
@@ -188,7 +188,4 @@ export const OnlyItsOwnOrganizationChangesTheGroup: Asked = Effect.fn(
  *
  * @category properties
  */
-export const AViewerChangesNoGroup: Asked = Effect.fn("UndoingGroup.AViewerChangesNoGroup")(function* () {
-  const actor = yield* CurrentActor
-  return actor.role !== "viewer"
-})
+export const AViewerChangesNoGroup: Asked = aViewerChangesNothing("UndoingGroup.AViewerChangesNoGroup")

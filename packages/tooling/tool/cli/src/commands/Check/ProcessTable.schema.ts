@@ -23,6 +23,7 @@ import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../internal/identity.ts"
 
@@ -62,7 +63,9 @@ export class ProcStat extends S.Opaque<ProcStat, { readonly brand: unique symbol
       S.annotateKey({ description: "Field 22: clock ticks after boot when it started, which tells a reused pid apart" })
     )
   }).pipe($I.annotate("ProcStat", { description: "One process as /proc/<pid>/stat says it" }))
-) {}
+) {
+  static readonly decodeOption = S.decodeOption(ProcStat)
+}
 
 export declare namespace ProcStat {
   /**
@@ -84,8 +87,11 @@ export declare namespace ProcStat {
 }
 
 /** A whole number written in decimal, as the kernel writes every field read here. */
-const decimal = S.decodeOption(
-  S.String.check(S.isPattern(/^-?[0-9]+$/)).pipe(S.decodeTo(S.Int, SchemaTransformation.numberFromString))
+const KernelIntegerText = S.String.check(S.isPattern(/^-?[0-9]+$/)).pipe(
+  S.decodeTo(S.Int, SchemaTransformation.numberFromString),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
 )
 
 /**
@@ -99,17 +105,17 @@ export const procStatOf = (text: string): O.Option<ProcStat> =>
     const open = yield* Str.indexOf("(")(text)
     const close = yield* Str.lastIndexOf(")")(text)
     if (close < open) return yield* O.none()
-    const pid = yield* decimal(Str.trim(Str.slice(0, open)(text)))
+    const pid = yield* KernelIntegerText.decodeOption(Str.trim(Str.slice(0, open)(text)))
     const name = Str.slice(open + 1, close)(text)
     // Field 3 (the state) is the first word after the name, so field n is at n - 3.
     const fields = A.filter(Str.split(" ")(Str.trim(Str.slice(close + 1)(text))), Str.isNonEmpty)
-    const field = (n: number) => O.flatMap(A.get(fields, n - 3), decimal)
+    const field = (n: number) => O.flatMap(A.get(fields, n - 3), KernelIntegerText.decodeOption)
     const state = yield* A.head(fields)
     const utime = yield* field(14)
     const stime = yield* field(15)
     const cutime = yield* field(16)
     const cstime = yield* field(17)
-    return yield* S.decodeOption(ProcStat)({
+    return yield* ProcStat.decodeOption({
       pid,
       name,
       zombie: state === "Z" || state === "X",
@@ -165,7 +171,7 @@ const keyedNumber = (input: { readonly text: string; readonly key: string }): O.
     Str.startsWith(`${input.key}:`)(line)
       ? O.flatMap(
           A.head(A.filter(Str.split(/\s+/)(Str.trim(Str.slice(input.key.length + 1)(line))), Str.isNonEmpty)),
-          decimal
+          KernelIntegerText.decodeOption
         )
       : O.none()
   )
@@ -203,7 +209,9 @@ export class HostSample extends S.Opaque<HostSample, { readonly brand: unique sy
       S.OptionFromOptionalKey
     )
   }).pipe($I.annotate("HostSample", { description: "One reading of the host's memory, swap and load" }))
-) {}
+) {
+  static readonly decodeOption = S.decodeOption(HostSample)
+}
 
 export declare namespace HostSample {
   /**
@@ -237,7 +245,9 @@ export class HostMemory extends S.Opaque<HostMemory, { readonly brand: unique sy
     availableKib: Count0.pipe(S.annotateKey({ description: "MemAvailable, in KiB" })),
     swapFreeKib: Count0.pipe(S.annotateKey({ description: "SwapFree, in KiB" }))
   }).pipe($I.annotate("HostMemory", { description: "The host's memory as a check run reads it before it starts" }))
-) {}
+) {
+  static readonly decodeOption = S.decodeOption(HostMemory)
+}
 
 export declare namespace HostMemory {
   /**
@@ -260,7 +270,7 @@ export declare namespace HostMemory {
 export const hostMemoryOf = (meminfo: string): O.Option<HostMemory> =>
   O.gen(function* () {
     const kib = (key: string) => keyedNumber({ text: meminfo, key })
-    return yield* S.decodeOption(HostMemory)({
+    return yield* HostMemory.decodeOption({
       totalKib: yield* kib("MemTotal"),
       availableKib: yield* kib("MemAvailable"),
       swapFreeKib: yield* kib("SwapFree")
@@ -268,8 +278,11 @@ export const hostMemoryOf = (meminfo: string): O.Option<HostMemory> =>
   })
 
 /** A decimal number with a fraction, as `/proc/loadavg` and `/proc/pressure/memory` write one. */
-const fraction = S.decodeOption(
-  S.String.check(S.isPattern(/^[0-9]+(\.[0-9]+)?$/)).pipe(S.decodeTo(S.Finite, SchemaTransformation.numberFromString))
+const KernelFractionText = S.String.check(S.isPattern(/^[0-9]+(\.[0-9]+)?$/)).pipe(
+  S.decodeTo(S.Finite, SchemaTransformation.numberFromString),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
 )
 
 /** The `avg10` of the `some` line of `/proc/pressure/memory`. */
@@ -277,7 +290,7 @@ const someAvg10 = (pressure: string): O.Option<number> =>
   A.findFirst(Str.split("\n")(pressure), (line) =>
     Str.startsWith("some ")(line)
       ? A.findFirst(Str.split(" ")(line), (word) =>
-          Str.startsWith("avg10=")(word) ? fraction(Str.slice("avg10=".length)(word)) : O.none()
+          Str.startsWith("avg10=")(word) ? KernelFractionText.decodeOption(Str.slice("avg10=".length)(word)) : O.none()
         )
       : O.none()
   )
@@ -295,12 +308,12 @@ export const hostSampleOf = (input: {
 }): O.Option<HostSample> =>
   O.gen(function* () {
     const kib = (key: string) => keyedNumber({ text: input.meminfo, key })
-    return yield* S.decodeOption(HostSample)({
+    return yield* HostSample.decodeOption({
       totalKib: yield* kib("MemTotal"),
       availableKib: yield* kib("MemAvailable"),
       swapTotalKib: yield* kib("SwapTotal"),
       swapFreeKib: yield* kib("SwapFree"),
-      load1: yield* O.flatMap(A.head(Str.split(" ")(Str.trim(input.loadavg))), fraction),
+      load1: yield* O.flatMap(A.head(Str.split(" ")(Str.trim(input.loadavg))), KernelFractionText.decodeOption),
       ...input.pressure.pipe(
         O.flatMap(someAvg10),
         O.match({
@@ -317,7 +330,8 @@ export const hostSampleOf = (input: {
  *
  * @category converting
  */
-export const uptimeOf = (text: string): O.Option<number> => O.flatMap(A.head(Str.split(" ")(Str.trim(text))), fraction)
+export const uptimeOf = (text: string): O.Option<number> =>
+  O.flatMap(A.head(Str.split(" ")(Str.trim(text))), KernelFractionText.decodeOption)
 
 /**
  * Every root and every process descended from one by parent, the roots first and each generation after the one
@@ -579,7 +593,10 @@ export const groupWitnessOf = (input: {
 export const BootTag = S.String.check(S.isPattern(/^[0-9a-f]{8}$/)).pipe(
   $I.annotate("BootTag", {
     description: "The boot a process ran in: the first eight hex digits of /proc/sys/kernel/random/boot_id."
-  })
+  }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
 )
 
 export type BootTag = typeof BootTag.Type
@@ -598,7 +615,7 @@ export declare namespace BootTag {
  *
  * @category converting
  */
-export const bootTagOf = (text: string): O.Option<BootTag> => S.decodeOption(BootTag)(Str.slice(0, 8)(Str.trim(text)))
+export const bootTagOf = (text: string): O.Option<BootTag> => BootTag.decodeOption(Str.slice(0, 8)(Str.trim(text)))
 
 /**
  * The PID namespace a link of `/proc/<pid>/ns/pid` names (`pid:[4026531836]`), or none for a link that is not one. Two
@@ -609,7 +626,7 @@ export const bootTagOf = (text: string): O.Option<BootTag> => S.decodeOption(Boo
 export const pidNamespaceOf = (link: string): O.Option<number> =>
   Str.match(/^pid:\[([0-9]+)\]$/)(Str.trim(link)).pipe(
     O.flatMap((found) => A.get(found, 1)),
-    O.flatMap((digits) => O.filter(decimal(digits), (inode) => inode >= 1))
+    O.flatMap((digits) => O.filter(KernelIntegerText.decodeOption(digits), (inode) => inode >= 1))
   )
 
 /** The inode of the kernel's first PID namespace, the same on every Linux host: the only one that sees every pid. */
@@ -679,7 +696,9 @@ export class MountEntry extends S.Opaque<MountEntry, { readonly brand: unique sy
     ),
     fileSystem: S.String.pipe(S.annotateKey({ description: "The file system's type, such as btrfs, ext4 or tmpfs" }))
   }).pipe($I.annotate("MountEntry", { description: "A mounted file system: where it is mounted and its type" }))
-) {}
+) {
+  static readonly decodeOption = S.decodeOption(MountEntry)
+}
 
 export declare namespace MountEntry {
   /**
@@ -710,7 +729,7 @@ const mountOf = (line: string): O.Option<MountEntry> =>
     // The optional fields end at a lone "-"; the file system's type follows it.
     const dash = yield* A.findFirstIndex(fields, (field) => field === "-")
     const fileSystem = yield* A.get(fields, dash + 1)
-    return yield* S.decodeOption(MountEntry)({ mountPoint: unescaped(mountPoint), fileSystem })
+    return yield* MountEntry.decodeOption({ mountPoint: unescaped(mountPoint), fileSystem })
   })
 
 /**

@@ -16,7 +16,7 @@ import * as TestSchema from "effect/testing/TestSchema"
 import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
 import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { englishOutcomeReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { maxReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
@@ -59,7 +59,7 @@ describe("confirmPlan", () => {
       const table = tableOf({ fileName: "any.csv", lines })
       const decisions: SavedDecisions = R.fromEntries(
         A.flatMap(lines, (line, index) =>
-          line.out ? [[`row-${index + 2}`, decisionFromFlags({ out: true })] as const] : []
+          line.out ? [[`row-${index + 2}`, RowDecision.fromFlags({ out: true })] as const] : []
         )
       )
       const current = review({
@@ -88,8 +88,8 @@ describe("confirmPlan", () => {
       // The plan is one a store can be handed with an id for each row it creates, and with one id short it is not.
       const itemIds = A.take(ids, count("Ready"))
       expect(itemIds.length).toBe(count("Ready"))
-      expect(S.is(ConfirmWrite)({ ...rest, plan, itemIds })).toBe(true)
-      expect(S.is(ConfirmWrite)({ ...rest, plan, itemIds: A.drop(itemIds, 1) })).toBe(count("Ready") === 0)
+      expect(ConfirmWrite.is({ ...rest, plan, itemIds })).toBe(true)
+      expect(ConfirmWrite.is({ ...rest, plan, itemIds: A.drop(itemIds, 1) })).toBe(count("Ready") === 0)
     },
     { arbitrary: { runs: 60 } }
   )
@@ -127,10 +127,10 @@ describe("a plan a confirm can be handed", () => {
 
   it("refuses a reason of spaces alone, and one past what a store writes", () => {
     const at = { status: "Already", rowNumber: 2, part: 0, sku: "AAA-0001", name: "Oak Crate" }
-    expect(S.is(PlannedRow)({ ...at, reason: "SKU AAA-0001 is already there." })).toBe(true)
-    expect(S.is(PlannedRow)({ ...at, reason: "   " })).toBe(false)
-    expect(S.is(PlannedRow)({ ...at, reason: Str.repeat(maxReason)("x") })).toBe(true)
-    expect(S.is(PlannedRow)({ ...at, reason: Str.repeat(maxReason + 1)("x") })).toBe(false)
+    expect(PlannedRow.is({ ...at, reason: "SKU AAA-0001 is already there." })).toBe(true)
+    expect(PlannedRow.is({ ...at, reason: "   " })).toBe(false)
+    expect(PlannedRow.is({ ...at, reason: Str.repeat(maxReason)("x") })).toBe(true)
+    expect(PlannedRow.is({ ...at, reason: Str.repeat(maxReason + 1)("x") })).toBe(false)
   })
 })
 
@@ -154,7 +154,7 @@ describe("a confirm as it is written", () => {
     [ConfirmWrite, ConfirmPlan, S.Array(ItemId)],
     ([rest, plan, itemIds]) => {
       const creates = A.filter(plan.rows, PlannedRow.guards.Ready)
-      const accepted = S.is(ConfirmWrite)({ ...rest, plan, itemIds })
+      const accepted = ConfirmWrite.is({ ...rest, plan, itemIds })
       expect(accepted).toBe(itemIds.length === creates.length)
     }
   )

@@ -10,7 +10,12 @@ import { dual } from "effect/Function"
 import type * as O from "effect/Option"
 import * as S from "effect/Schema"
 
-const decodeBrowserDateText = S.decodeOption(S.DateFromString.pipe(S.decodeTo(S.DateTimeUtcFromDate)))
+import { withStatics } from "@beep/schema/SchemaUtils"
+
+const BrowserDateText = S.DateFromString.pipe(
+  S.decodeTo(S.DateTimeUtcFromDate),
+  withStatics((schema) => ({ decodeOption: S.decodeOption(schema) }))
+)
 
 /**
  * Decode text from a browser date control or clipboard using the browser's legacy date grammar.
@@ -18,7 +23,7 @@ const decodeBrowserDateText = S.decodeOption(S.DateFromString.pipe(S.decodeTo(S.
  *
  * @category converting
  */
-export const readBrowserDateText = (text: string): O.Option<DateTime.Utc> => decodeBrowserDateText(text)
+export const readBrowserDateText = (text: string): O.Option<DateTime.Utc> => BrowserDateText.decodeOption(text)
 
 const dateTime = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" })
 
@@ -44,6 +49,18 @@ const isThisYear: {
   const year = (instant: DateTime.Utc) => instant.pipe(DateTime.setZone(zone), DateTime.getPart("year"))
   return year(at) === year(now)
 })
+
+/** A moment written with one format while it is in this year, with the other once it is not. */
+const byYear = (formats: {
+  readonly thisYear: Intl.DateTimeFormat
+  readonly otherYear: Intl.DateTimeFormat
+}): {
+  (now: DateTime.Utc): (at: DateTime.Utc) => string
+  (at: DateTime.Utc, now: DateTime.Utc): string
+} =>
+  dual(2, (at: DateTime.Utc, now: DateTime.Utc): string =>
+    DateTime.formatIntl(at, isThisYear(at, now) ? formats.thisYear : formats.otherYear)
+  )
 
 /**
  * A date and time for a table column: the year is left out while it is this year ("Nov 14, 5:28 AM").
@@ -84,9 +101,7 @@ export const whenShort: {
    * ```
    */
   (at: DateTime.Utc, now: DateTime.Utc): string
-} = dual(2, (at: DateTime.Utc, now: DateTime.Utc): string =>
-  DateTime.formatIntl(at, isThisYear(at, now) ? dayTime : dateTime)
-)
+} = byYear({ thisYear: dayTime, otherYear: dateTime })
 
 const dayOnly = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" })
 const dayAndYear = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" })
@@ -130,6 +145,4 @@ export const day: {
    * ```
    */
   (at: DateTime.Utc, now: DateTime.Utc): string
-} = dual(2, (at: DateTime.Utc, now: DateTime.Utc): string =>
-  DateTime.formatIntl(at, isThisYear(at, now) ? dayOnly : dayAndYear)
-)
+} = byYear({ thisYear: dayOnly, otherYear: dayAndYear })

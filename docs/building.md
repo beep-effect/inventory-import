@@ -152,7 +152,14 @@ diagnostics at all.
 
 ## Platform: Cloudflare Workers and D1
 
-The API runs in workerd, locally and deployed. Measured in this repo:
+The API runs in workerd, locally and deployed. When Vite runs the Worker alone, `apps/inventory/cloudflare.config.ts`
+is the Worker: its bindings, its settings and its assets. It hands the Worker only the names it declares, so
+`vite.config.ts` declares each name `.dev.vars` sets (`src/build/LocalSettings.rules.ts`). `wrangler.jsonc` only names
+the database for `wrangler d1` (`bun run db migrate`), and both keep the local database in `.wrangler/state`.
+`vite build` writes the Worker and its assets to `.cloudflare/output/v1/workers/default/` (`bundle/` and `assets/`).
+A deployed stage is the stack's (`packages/infra`).
+
+Measured in this repo:
 
 - **No interactive transactions.** `sql.withTransaction` dies on D1. For several writes that must succeed or fail
   together, build the statements and run `D1Client.batch([...])`: one atomic batch. 3,000 single-row inserts in one
@@ -172,10 +179,10 @@ The API runs in workerd, locally and deployed. Measured in this repo:
   A file that cannot be read or staged is a `FileProblem` (`packages/catalog/contract/src/Staging/values/FileProblem.value.ts`), data the screen shows; a
   server step that stages a file answers 200 with `StagingOutcome`, what it made or that problem.
 - **PDFs**: `unpdf` reads text from a PDF in the browser and in the Worker. Nothing for PDFs is installed.
-- **Secrets** and settings come from `wrangler.jsonc` `vars` and `.dev.vars` locally, and from the stack deployed
+- **Secrets** and settings come from `cloudflare.config.ts` `env` and `.dev.vars` locally, and from the stack deployed
   (`packages/infra/src/Inventory.stack.ts`, the Worker's `env`), and are read only through `src/server/Settings.config.ts` (secrets as `Config.Redacted`; pattern 9). No agent reads or
   prints `.dev.vars`: the app and the project's scripts read it themselves. New bindings are
-  declared in `wrangler.jsonc` and typed in `src/server/env.d.ts`; each new variable goes in `.dev.vars.example`.
+  declared in `cloudflare.config.ts` and typed in `src/server/env.d.ts`; each new variable goes in `.dev.vars.example`.
 - **Security headers** are in `public/_headers` (static files) and `src/server/Security.rules.ts` (API): nothing from
   another origin, no inline `<script>`. Check `bun run start` if you add anything that loads a resource.
 - A request whose payload does not match its Schema gets a `400` problem document naming every wrong field and its
@@ -221,7 +228,7 @@ Two rules shape any plan that uses a model:
 
 **Before writing any code that calls a model**, read patterns 3 to 6 in `docs/patterns.md`: `askModel` and the `OpenRouter` service,
 what to send a small model, cost and tool loops, and model-written HTML. The model id defaults
-to `AI_MODEL` in `wrangler.jsonc`, and `AI_MODEL` in `.dev.vars` can override it, so read it from
+to `AI_MODEL` in `cloudflare.config.ts`, and `AI_MODEL` in `.dev.vars` can override it, so read it from
 `/api/v1/system/status`; do not hardcode a model name. One retry policy, `ModelPolicy` in `@beep/openrouter`: never add another; end every AI
 feature with `answeredByRules(...)` and show `answeredBy` on screen. **Every model call takes one call from the day's
 allowance first** (`ModelAllowanceGateway.take(purpose)` from `@inventory/usage-contract/Allowance/ModelAllowance.port`, before the

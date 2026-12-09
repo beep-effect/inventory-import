@@ -9,7 +9,6 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
@@ -45,7 +44,7 @@ export function useColumnMatch({ id, table }: { readonly id: ImportId; readonly 
   const head = StagedHead.make(table)
   const open = live.pipe(
     AsyncResult.value,
-    O.flatMap(({ state }) => O.liftPredicate(state, S.is(Open)))
+    O.flatMap(({ state }) => O.liftPredicate(state, Open.is))
   )
   const matching = sending || A.isReadonlyArrayNonEmpty(pending)
 

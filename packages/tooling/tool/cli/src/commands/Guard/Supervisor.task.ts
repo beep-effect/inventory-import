@@ -15,7 +15,6 @@ import * as Effect from "effect/Effect"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import type * as PlatformError from "effect/PlatformError"
-import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Stdio from "effect/Stdio"
 import * as Stream from "effect/Stream"
@@ -57,14 +56,25 @@ const sendToProcess = Effect.fnUntraced(function* (input: {
   return yield* signals.toProcess({ pid: input.identity.pid, signal: input.signal })
 })
 
-/** The listener is in place before the work starts. An owner that disappears closes the control pipe as well. */
-const stopRequest = Effect.fnUntraced(function* (): Effect.fn.Return<
-  Deferred.Deferred<void>,
-  never,
-  Scope.Scope | Stdio.Stdio
-> {
+/** A request to stop the run, and a later one to stop it at once. */
+interface StopRequests {
+  readonly stopped: Deferred.Deferred<void>
+  readonly forced: Deferred.Deferred<void>
+}
+
+/**
+ * The listener is in place before the work starts. An owner that disappears closes the control pipe as well. SIGUSR2,
+ * which only the owner sends and only to this process (on a second Ctrl-C), ends the grace at once. It cannot be the
+ * stop signal of a later stop: this process sends that one to its own group, itself included.
+ */
+const stopRequest = Effect.fnUntraced(function* (): Effect.fn.Return<StopRequests, never, Scope.Scope | Stdio.Stdio> {
   const stopped = yield* Deferred.make<void>()
+  const forced = yield* Deferred.make<void>()
   const request = () => {
+    Deferred.doneUnsafe(stopped, Effect.void)
+  }
+  const force = () => {
+    Deferred.doneUnsafe(forced, Effect.void)
     Deferred.doneUnsafe(stopped, Effect.void)
   }
   // The owner can close its status pipe just before a final write. The write's EPIPE must not end the supervisor.
@@ -73,12 +83,14 @@ const stopRequest = Effect.fnUntraced(function* (): Effect.fn.Return<
     Effect.sync(() => {
       Process.on("SIGINT", request)
       Process.on("SIGTERM", request)
+      Process.on("SIGUSR2", force)
       Process.on("SIGPIPE", ignorePipe)
     }),
     () =>
       Effect.sync(() => {
         Process.off("SIGINT", request)
         Process.off("SIGTERM", request)
+        Process.off("SIGUSR2", force)
         Process.off("SIGPIPE", ignorePipe)
       })
   )
@@ -89,7 +101,7 @@ const stopRequest = Effect.fnUntraced(function* (): Effect.fn.Return<
     Effect.andThen(Deferred.succeed(stopped, undefined)),
     Effect.forkScoped
   )
-  return stopped
+  return { stopped, forced }
 })
 
 /** A write to the owner may fail after its death. The work's cleanup still needs to run. */
@@ -102,7 +114,7 @@ const report = Effect.fnUntraced(function* (
     Match.tag("Exited", ({ code }) => code),
     Match.exhaustive
   )
-  yield* S.encodeUnknownEffect(WorkStatus)(value).pipe(
+  yield* WorkStatus.encodeUnknownEffect(value).pipe(
     Effect.flatMap((line) => Stream.make(line + "\n").pipe(Stream.run(stdio.stdout()))),
     Effect.ignore({ log: "Debug", message: "The workload's exit status could not be delivered to its owner" })
   )
@@ -246,16 +258,21 @@ const shouldStop = ({
   readonly ownerUntil: O.Option<DateTime.Utc>
 }) => requested || state.finished || owner === "Dead" || O.exists(ownerUntil, DateTime.isLessThanOrEqualTo(state.now))
 
-/** On the first stop, signal the run and spend its grace period holding the same process group. */
+/**
+ * On the first stop, signal the run and spend its grace period holding the same process group. A stop asked again
+ * during the grace ends it at once: the group and every recorded process get SIGKILL.
+ */
 const holdGroup = Effect.fnUntraced(function* ({
   own,
   order,
   stopped,
+  forced,
   completed
 }: {
   readonly own: ProcessIdentity
   readonly order: SupervisorOrder
   readonly stopped: Deferred.Deferred<void>
+  readonly forced: Deferred.Deferred<void>
   readonly completed: Completion
 }): Effect.fn.Return<void, RepoError, ProcessTable | ProcessSignals | Stdio.Stdio> {
   const signals = yield* ProcessSignals
@@ -283,7 +300,8 @@ const holdGroup = Effect.fnUntraced(function* ({
   const stopUntil = DateTime.addDuration(state.now, order.grace)
   while (DateTime.isLessThan(state.now, stopUntil)) {
     if (state.finished && runIsEmpty({ rows: state.rows, other: state.other, group: own.pid })) break
-    yield* Effect.sleep(pollEvery)
+    if (yield* Deferred.isDone(forced)) break
+    yield* Deferred.await(forced).pipe(Effect.timeoutOption(pollEvery))
     state = yield* poll(state.recorded)
   }
   yield* finishGroup({ group: own.pid, other: state.other, finished: state.finished, completed })
@@ -309,7 +327,7 @@ export const supervise = Effect.fn("Guard.supervise")(function* (input: {
   if (self.pid <= 1 || self.group !== self.pid || self.pid !== Process.pid)
     return yield* RepoError.make({ path: "run guard", message: "The supervisor must lead its own process group." })
 
-  const stopped = yield* stopRequest()
+  const { stopped, forced } = yield* stopRequest()
   if (!(yield* canLaunch({ order: input.order, stopped }))) return
   const own = ProcessIdentity.of(self)
   // The launcher's exec saved only the workload streams here. The child cannot inherit the private control channels.
@@ -326,5 +344,5 @@ export const supervise = Effect.fn("Guard.supervise")(function* (input: {
   const completed = yield* Deferred.make<O.Option<ChildProcessSpawner.ExitStatus>>()
   yield* Deferred.complete(completed, Effect.option(work.exitStatus)).pipe(Effect.forkScoped)
 
-  yield* holdGroup({ own, order: input.order, stopped, completed })
+  yield* holdGroup({ own, order: input.order, stopped, forced, completed })
 })

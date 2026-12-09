@@ -11,18 +11,18 @@ import { describe, expect, it } from "@effect/vitest"
 import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 
 import type { RepoError } from "../src/Cli.errors.ts"
+import { given } from "../src/Groups.command.ts"
 import { Repo, toolAnswer } from "../src/Repo.service.ts"
 import type { Line } from "../src/Report.schema.ts"
 import { render } from "../src/Report.schema.ts"
 import { driverCommand } from "../src/commands/Conflicts/Driver.data.ts"
 import { installDriver, runInstall } from "../src/commands/Conflicts/Driver.task.ts"
-import { KeepaliveStep, keepaliveClause, keepaliveStepOf } from "../src/commands/Conflicts/Keepalive.schema.ts"
+import { KeepaliveStep, keepaliveStepOf } from "../src/commands/Conflicts/Keepalive.schema.ts"
 import { inTree, printed, repoRunLayer } from "./support/tree.ts"
 
 const keepalive = "ssh -o ServerAliveInterval=30 -o ServerAliveCountMax=6"
@@ -66,38 +66,29 @@ const failingWrite = repoRunLayer((_, args) => {
   return answer({ code: 0, stderr: "" })
 })
 
-/** An install run with the stubbed git `layer` in place of the temporary repository's. */
-const provided =
-  (layer: Layer.Layer<Repo, never, Repo>) =>
-  <A, E>(effect: Effect.Effect<A, E, Repo>): Effect.Effect<A, E, Repo | Scope.Scope> =>
-    layer.pipe(
-      Layer.build,
-      Effect.flatMap((context) => Effect.provideContext(effect, context))
-    )
-
 describe("the push keepalive", () => {
   it("writes the keepalive where the clone has no SSH command", () => {
     expect(keepaliveStepOf(O.none())).toEqual(KeepaliveStep.cases.Write.make({}))
     assertSome(
-      keepaliveClause(KeepaliveStep.cases.Write.make({})),
+      KeepaliveStep.keepaliveClause(KeepaliveStep.cases.Write.make({})),
       `core.sshCommand set to ${keepalive}, the keepalive a push needs while its hook runs`
     )
   })
 
   it("does nothing where the clone has the keepalive's own, as git prints it", () => {
     expect(keepaliveStepOf(O.some(`${keepalive}\n`))).toEqual(KeepaliveStep.cases.AlreadySet.make({}))
-    assertNone(keepaliveClause(KeepaliveStep.cases.AlreadySet.make({})))
+    assertNone(KeepaliveStep.keepaliveClause(KeepaliveStep.cases.AlreadySet.make({})))
   })
 
   it("leaves another SSH command as it is, and says what to add to it", () => {
     expect(keepaliveStepOf(O.some(`${other}\n`))).toEqual(KeepaliveStep.cases.LeaveOther.make({ found: other }))
     expect(keepaliveStepOf(O.some(""))).toEqual(KeepaliveStep.cases.LeaveOther.make({ found: "" }))
     assertSome(
-      keepaliveClause(KeepaliveStep.cases.LeaveOther.make({ found: other })),
+      KeepaliveStep.keepaliveClause(KeepaliveStep.cases.LeaveOther.make({ found: other })),
       `core.sshCommand left as it is (${other}): for OpenSSH, add -o ServerAliveInterval=30 -o ServerAliveCountMax=6 to it for the keepalive a push needs while its hook runs`
     )
     assertSome(
-      keepaliveClause(KeepaliveStep.cases.LeaveOther.make({ found: "" })),
+      KeepaliveStep.keepaliveClause(KeepaliveStep.cases.LeaveOther.make({ found: "" })),
       "core.sshCommand left as it is (empty): for OpenSSH, add -o ServerAliveInterval=30 -o ServerAliveCountMax=6 to it for the keepalive a push needs while its hook runs"
     )
   })
@@ -171,7 +162,7 @@ describe("the push keepalive", () => {
           ? answer({ code: 128, stderr: "fatal: not a git repository\n" })
           : answer({ code: 1, stderr: `the install ran git ${A.join(args, " ")} outside a clone\n` })
       )
-      const said = yield* inTree({}, provided(noClone)(installDriver()))
+      const said = yield* inTree({}, given(noClone)(installDriver()))
       expect(lines(said)).toEqual(["out: conflicts install: not a git clone, nothing registered"])
     })
   )
@@ -179,7 +170,7 @@ describe("the push keepalive", () => {
   it.effect(
     "a git that cannot write the keepalive is one sentence on standard error, and the driver is still registered",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Scope.Scope> {
-      const said = yield* inTree({}, provided(failingWrite)(installDriver()))
+      const said = yield* inTree({}, given(failingWrite)(installDriver()))
       expect(lines(said)).toEqual([
         `out: conflicts install OK  merge.beep.driver is ${driverCommand}`,
         `err: conflicts install: git config could not set core.sshCommand to ${keepalive}, the keepalive a push needs: error: could not lock config file`
@@ -197,7 +188,7 @@ describe("the push keepalive", () => {
           return answer({ code: 1, stderr: "the install wrote core.sshCommand after a failed read\n" })
         return answer({ code: 0, stderr: "" })
       })
-      const said = yield* inTree({}, provided(failingRead)(installDriver()))
+      const said = yield* inTree({}, given(failingRead)(installDriver()))
       expect(lines(said)).toEqual([
         `out: conflicts install OK  merge.beep.driver is ${driverCommand}`,
         "err: conflicts install: git config could not read core.sshCommand, so the keepalive a push needs is not set: error: invalid config file"
@@ -208,7 +199,7 @@ describe("the push keepalive", () => {
   it.effect(
     "the command does not fail when git cannot write the keepalive",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Scope.Scope> {
-      yield* inTree({}, provided(failingWrite)(runInstall()))
+      yield* inTree({}, given(failingWrite)(runInstall()))
     })
   )
 })

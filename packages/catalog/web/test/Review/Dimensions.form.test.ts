@@ -15,6 +15,7 @@ import { identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
+import * as Struct from "effect/Struct"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { FormApi } from "@tanstack/react-form"
@@ -110,7 +111,7 @@ describe("the dimensions form's sentences", () => {
     assertTrue(Read.$is("Bad")(read), "Expected a rejected length")
     const text = words.say(read.reason, rowReasons)
     expect(text).toMatch(/^\[/)
-    assertFailure(issues, { ...noProblems, fields: { length: text } })
+    assertFailure(issues, Struct.assign(noProblems, { fields: { length: text } }))
   })
 
   it("says what is wrong with each box alone, as the reader says it", () => {

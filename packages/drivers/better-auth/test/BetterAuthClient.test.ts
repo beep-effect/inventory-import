@@ -15,6 +15,7 @@ import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 
 import { vi } from "vitest"
 
@@ -42,22 +43,22 @@ const clientWithResponse = (response: Response) => clientWithFetch(vi.fn<typeof 
 
 describe("Better Auth's browser client requests", () => {
   const credentials = Result.getOrThrow(
-    S.decodeResult(Credentials)({ email: "dana@example-works.test", password: "  a-long-password  " })
+    Credentials.decodeResult({ email: "dana@example-works.test", password: "  a-long-password  " })
   )
-  const account = NewAccount.make({ ...credentials, name: "Dana" })
+  const account = NewAccount.make(Struct.assign(credentials, { name: "Dana" }))
 
   it.effect.each([
     {
       operation: "sign-in",
       path: "/sign-in/email",
       send: (client: BetterAuthClient<never>) => client.signIn(credentials),
-      decode: S.decodeEffect(S.fromJsonString(Credentials))
+      decode: Credentials.FromJson.decodeEffect
     },
     {
       operation: "sign-up",
       path: "/sign-up/email",
       send: (client: BetterAuthClient<never>) => client.signUp(account),
-      decode: S.decodeEffect(S.fromJsonString(NewAccount))
+      decode: NewAccount.FromJson.decodeEffect
     }
   ])(
     "sends the $operation password exactly as typed",
@@ -203,7 +204,7 @@ describe("Better Auth's browser client refusals", () => {
       const refused = yield* Effect.flip(
         client.signUp(
           Result.getOrThrow(
-            S.decodeResult(NewAccount)({ name: "Dana", email: "dana@example-works.test", password: "a-long-password" })
+            NewAccount.decodeResult({ name: "Dana", email: "dana@example-works.test", password: "a-long-password" })
           )
         )
       )
@@ -215,7 +216,7 @@ describe("Better Auth's browser client refusals", () => {
 })
 
 describe("the SDK's message field", () => {
-  const decode = S.decodeUnknownEffect(ClientAnswer)
+  const decode = ClientAnswer.decodeUnknownEffect
 
   it.effect(
     "accepts omission and explicit undefined, and encodes None as omission",
@@ -224,7 +225,7 @@ describe("the SDK's message field", () => {
       const explicit = yield* decode({ error: { status: 429, code: undefined, message: undefined } })
       assertSome(omitted.error, BetterAuthRefused.make({ status: O.some(429), code: O.none(), sentence: O.none() }))
       assertSome(explicit.error, omitted.error.value)
-      const encoded = yield* S.encodeEffect(ClientAnswer)(explicit)
+      const encoded = yield* ClientAnswer.encodeEffect(explicit)
       expect(encoded).toStrictEqual({ error: { status: 429 } })
     })
   )

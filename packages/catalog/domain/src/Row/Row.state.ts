@@ -10,6 +10,8 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "../internal/identity.ts"
 import { SealedHistoryText } from "../values/Below.value.ts"
 import { Change } from "../values/Change.value.ts"
@@ -153,7 +155,10 @@ export declare namespace Decided {
  */
 export const State = S.Union([Untouched, Undecided, Decided]).pipe(
   $I.annotate("State", { description: "What one row of an import's review holds" }),
-  S.toTaggedUnion("status")
+  S.toTaggedUnion("status"),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
 )
 export type State = typeof State.Type
 export declare namespace State {

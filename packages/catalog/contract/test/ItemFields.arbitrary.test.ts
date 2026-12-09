@@ -25,8 +25,7 @@ import { discontinuedOn } from "@inventory/catalog-contract/Item/values/Stocking
 import { UnitCost } from "@inventory/catalog-contract/Item/values/UnitCost.value"
 import { Vendor } from "@inventory/catalog-contract/Item/values/Vendor.value"
 
-const readIsoDate = S.decodeOption(IsoDate)
-const isIsoDate = (text: string): boolean => O.isSome(readIsoDate(text))
+const isIsoDate = (text: string): boolean => O.isSome(IsoDate.decodeOption(text))
 const twoDigits = Str.padStart(2, "0")
 // Twelve whole digits at most: a cost is below 10^12 dollars.
 const trillion = BigDecimal.fromBigInt(1_000_000_000_000n)
@@ -173,13 +172,13 @@ describe("an item's values", () => {
   it.effect(
     "reads and writes only a valid UTC calendar day",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const leapDay = yield* S.decodeEffect(IsoDate)("2024-02-29")
+      const leapDay = yield* IsoDate.decodeEffect("2024-02-29")
       expect(DateTime.toPartsUtc(leapDay)).toMatchObject({ year: 2024, month: 2, day: 29, hour: 0, minute: 0 })
-      const written = yield* S.encodeEffect(IsoDate)(leapDay)
+      const written = yield* IsoDate.encodeEffect(leapDay)
       expect(written).toBe("2024-02-29")
-      assertNone(readIsoDate("2023-02-29"))
-      assertNone(readIsoDate("2024-02-29T00:00:00.000Z"))
-      const afterMidnight = leapDay.pipe(DateTime.add({ hours: 1 }), S.encodeOption(IsoDate))
+      assertNone(IsoDate.decodeOption("2023-02-29"))
+      assertNone(IsoDate.decodeOption("2024-02-29T00:00:00.000Z"))
+      const afterMidnight = leapDay.pipe(DateTime.add({ hours: 1 }), IsoDate.encodeOption)
       assertNone(afterMidnight)
     })
   )

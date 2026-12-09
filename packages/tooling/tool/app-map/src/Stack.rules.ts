@@ -1,11 +1,13 @@
 /**
  * Read a target app's stack from what a capture already saved: the fingerprint rules, the host list, the library
- * signatures and the keys a page carries, each finding with the evidence that names it. Nothing here sends a request.
+ * signatures, the keys a page carries and the framework markers in its bundles, each finding with the evidence that
+ * names it. Nothing here sends a request.
  *
  * @packageDocumentation
  */
 
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
@@ -13,6 +15,7 @@ import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as Base64 from "effect/encoding/Base64"
 
 import { sha1 } from "@noble/hashes/legacy.js"
@@ -20,7 +23,10 @@ import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils.js"
 import * as Retire from "retire"
 import { getEntity, getRootDomain } from "third-party-web"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import type {
+  BundleMarker,
   CaptureEntry,
   SavedCapture,
   SignatureSet,
@@ -196,7 +202,7 @@ interface Pattern {
 
 const separator = "\\;"
 const parsePattern = (raw: string): O.Option<Pattern> => {
-  const [source = "", ...tags] = Str.split(separator)(raw)
+  const [source, ...tags] = Str.split(separator)(raw)
   const version = O.map(A.findFirst(tags, Str.startsWith("version:")), Str.slice(8))
   return O.map(O.liftThrowable(() => new RegExp(source, "i"))(), (regex): Pattern => ({ regex, version }))
 }
@@ -464,6 +470,75 @@ export const scanLibraries = (input: {
   )
 }
 
+// The first match of a marker's pattern in a text; none when the pattern does not compile or does not match.
+const firstMatch: {
+  (source: string): (value: string) => O.Option<RegExpMatchArray>
+  (value: string, source: string): O.Option<RegExpMatchArray>
+} = dual(2, (value: string, source: string): O.Option<RegExpMatchArray> =>
+  O.flatMap(O.liftThrowable(() => new RegExp(source))(), (regex) => O.fromNullishOr(regex.exec(value)))
+)
+
+/**
+ * Name the UI frameworks whose own markers a saved script carries (`Symbol.for` keys, expando prefixes, the version
+ * a framework exports), each Observed with the marker it matched and the bundle it came from. It reads the saved
+ * text only: no request, and no source map.
+ *
+ * @category programs
+ */
+export const scanMarkers = (input: {
+  readonly markers: ReadonlyArray<BundleMarker>
+  readonly texts: ReadonlyArray<SavedText>
+}): ReadonlyArray<StackFinding> =>
+  A.flatMap(
+    A.filter(input.texts, (text) => text.script),
+    (text: SavedText) =>
+      A.flatMap(input.markers, (marker) => {
+        const present = A.head(
+          A.getSomes(
+            A.map(marker.present, (source, index) =>
+              O.map(firstMatch(text.value, source), (match) => ({ index, matched: match[0] }))
+            )
+          )
+        )
+        return O.match(present, {
+          onNone: (): ReadonlyArray<StackFinding> => [],
+          onSome: ({ index, matched }) => {
+            const versions = A.getSomes(
+              A.map(marker.version, (pattern, at) =>
+                O.flatMap(firstMatch(text.value, pattern), (match) =>
+                  O.map(O.fromNullishOr(match[1]), (version) => ({ version, at, matched: match[0] }))
+                )
+              )
+            )
+            return [
+              StackFinding.make({
+                name: marker.name,
+                kind: FindingKind.Enum.Observed,
+                source: "BundleMarker",
+                version: O.map(A.head(versions), (found) => found.version),
+                categories: marker.categories,
+                vulnerabilities: [],
+                evidence: [
+                  text.cite({
+                    part: CapturePart.Enum.Script,
+                    rule: `marker#${marker.name}.present[${index}]`,
+                    matched
+                  }),
+                  ...A.map(versions, (found) =>
+                    text.cite({
+                      part: CapturePart.Enum.Script,
+                      rule: `marker#${marker.name}.version[${found.at}]`,
+                      matched: found.matched
+                    })
+                  )
+                ]
+              })
+            ]
+          }
+        })
+      })
+  )
+
 const hostShape = /^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i
 const asHost = (value: string): O.Option<string> => {
   const host = Str.endsWith("$")(value) ? Str.slice(0, -1)(value) : value
@@ -481,7 +556,8 @@ const TokenClaims = S.StringFromBase64Url.pipe(
         )
       })
     )
-  )
+  ),
+  withStatics((claims) => ({ decodeOption: S.decodeOption(claims) }))
 )
 
 interface KeyRule {
@@ -509,7 +585,7 @@ const keyRules: ReadonlyArray<KeyRule> = [
       O.some(match).pipe(
         group,
         O.flatMap((claims) =>
-          S.decodeOption(TokenClaims)(claims).pipe(
+          TokenClaims.decodeOption(claims).pipe(
             O.filter((decoded) => O.isNone(decoded.sub)),
             O.flatMap((decoded) => hostOf(decoded.iss))
           )
@@ -566,25 +642,59 @@ export const decodeKeys = (texts: ReadonlyArray<SavedText>): ReadonlyArray<Stack
   return found
 }
 
+const mergeSame = (same: A.NonEmptyReadonlyArray<StackFinding>): StackFinding => {
+  const [first] = same
+  return StackFinding.make(
+    Struct.assign(first, {
+      kind: A.some(same, (finding) => FindingKind.is.Observed(finding.kind))
+        ? FindingKind.Enum.Observed
+        : FindingKind.Enum.Inferred,
+      version: O.firstSomeOf(A.map(same, (finding) => finding.version)),
+      vulnerabilities: A.dedupe(A.flatMap(same, (finding) => finding.vulnerabilities)),
+      evidence: A.flatMap(same, (finding) => finding.evidence)
+    })
+  )
+}
+
+// The findings of one name and source, split by version when they give two or more: each version keeps its own
+// evidence, and the evidence that gives none stays a finding of its own beside them.
+const byVersion = (
+  same: A.NonEmptyReadonlyArray<StackFinding>
+): ReadonlyArray<A.NonEmptyReadonlyArray<StackFinding>> => {
+  const versions = A.dedupe(A.getSomes(A.map(same, (finding) => finding.version)))
+  return versions.length < 2
+    ? [same]
+    : A.getSomes(
+        A.map([...A.map(versions, O.some), O.none<string>()], (version) =>
+          A.match(
+            A.filter(same, (finding) =>
+              O.match(version, {
+                onNone: () => O.isNone(finding.version),
+                onSome: (wanted) => O.contains(finding.version, wanted)
+              })
+            ),
+            { onEmpty: () => O.none(), onNonEmpty: O.some }
+          )
+        )
+      )
+}
+
 /**
- * Merge the findings of one name and source into one, and order them by name.
+ * Merge the findings of one name, source and version into one, and order them by name
+ *
+ * **Details**
+ *
+ * Findings that give no version join the one version the others give. Two versions of one name stay two findings,
+ * each with its own evidence: a disagreement is written down, not settled.
  *
  * @category programs
  */
 export const mergeFindings = (findings: ReadonlyArray<StackFinding>): ReadonlyArray<StackFinding> =>
   A.sortWith(
-    A.map(R.values(A.groupBy(findings, (finding) => `${finding.source}\u0000${finding.name}`)), (same) => {
-      const [first] = same
-      return StackFinding.make({
-        ...first,
-        kind: A.some(same, (finding) => FindingKind.is.Observed(finding.kind))
-          ? FindingKind.Enum.Observed
-          : FindingKind.Enum.Inferred,
-        version: O.firstSomeOf(A.map(same, (finding) => finding.version)),
-        vulnerabilities: A.dedupe(A.flatMap(same, (finding) => finding.vulnerabilities)),
-        evidence: A.flatMap(same, (finding) => finding.evidence)
-      })
-    }),
+    A.map(
+      A.flatMap(R.values(A.groupBy(findings, (finding) => `${finding.source}\u0000${finding.name}`)), byVersion),
+      mergeSame
+    ),
     (finding) => finding.name,
     Order.String
   )

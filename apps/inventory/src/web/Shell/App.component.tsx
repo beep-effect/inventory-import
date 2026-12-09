@@ -12,6 +12,9 @@ import * as Str from "effect/String"
 
 import * as React from "react"
 
+import { Consent } from "@inventory/access-web/Consent/Consent.screen"
+import { deviceWords } from "@inventory/access-web/Device/Device.data"
+import { Device } from "@inventory/access-web/Device/Device.screen"
 import { LazyScreen } from "@inventory/catalog-web/Catalog/LazyScreen.component"
 import { loadChunk } from "@inventory/client/Chunk.browser"
 import { location } from "@inventory/ui/Route.atoms"
@@ -27,6 +30,12 @@ import { StalePage } from "./StalePage.component.tsx"
 // workspace's chunk, fetched once someone is signed in.
 // A workspace whose code did not load (a deploy replaced it) reads "A newer version is out" in its place.
 const workspaceScreen = loadChunk(workspace).pipe(Effect.map((module) => module.default))
+
+const pageTitle = ({ consent, device }: { readonly consent: boolean; readonly device: boolean }): string => {
+  if (consent) return "Allow access"
+  if (device) return deviceWords.title
+  return "Inventory import"
+}
 
 // Development only: the review region's gallery at /gallery/review. In a production build the condition is a
 // constant false, so the page and its made-up data are not in the bundle.
@@ -65,20 +74,29 @@ export default function App() {
       </React.Suspense>
     )
   }
+  const consent = path === "/consent"
+  const device = path === "/device"
+  const title = pageTitle({ consent, device })
   return (
     <>
       <StalePage />
-      <SignedIn title="Inventory import">
-        <React.Suspense
-          fallback={
-            // The workspace's code is on its way: the shell's frame with a page-sized placeholder, nothing that moves.
-            <AppShell title="Inventory import">
-              <Skeleton aria-label="Loading" className="mx-4 mt-6 h-80 sm:mx-9" />
-            </AppShell>
-          }
-        >
-          <LazyScreen screen={workspaceScreen} props={{}} />
-        </React.Suspense>
+      <SignedIn title={title}>
+        {consent ? (
+          <Consent />
+        ) : device ? (
+          <Device />
+        ) : (
+          <React.Suspense
+            fallback={
+              // The workspace's code is on its way: the shell's frame with a page-sized placeholder, nothing that moves.
+              <AppShell title="Inventory import">
+                <Skeleton aria-label="Loading" className="mx-4 mt-6 h-80 sm:mx-9" />
+              </AppShell>
+            }
+          >
+            <LazyScreen screen={workspaceScreen} props={{}} />
+          </React.Suspense>
+        )}
       </SignedIn>
     </>
   )

@@ -7,6 +7,8 @@
 
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "../internal/identity.ts"
 
 /**
@@ -52,7 +54,11 @@ export const RowId = rowIdText.annotate({ examples: ["row-7"] }).pipe(
   S.brand("RowId"),
   $I.annotate("RowId", {
     description: "One item of a file: its row's number, and its part when the row holds several"
-  })
+  }),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema),
+    is: S.is(schema)
+  }))
 )
 export type RowId = typeof RowId.Type
 export declare namespace RowId {

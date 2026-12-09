@@ -1,6 +1,3 @@
 {
-  "packages/infra/test/OpReferences.secrets.property.test.ts": 1,
-  "packages/infra/test/Secret.property.test.ts": 2,
-  "packages/infra/test/StackDeclarations.test.ts": 1,
-  "packages/infra/test/StagePlan.test.ts": 1
+  "packages/infra/test/StackDeclarations.test.ts": 1
 }

@@ -1,21 +1,11 @@
 {
   "packages/catalog/domain/test/AbandonedUploads.test.ts": 2,
-  "packages/catalog/domain/test/BoundaryDefaults.test.ts": 3,
-  "packages/catalog/domain/test/Confirm.test.ts": 5,
+  "packages/catalog/domain/test/BoundaryDefaults.test.ts": 2,
   "packages/catalog/domain/test/ConfirmDigest.property.test.ts": 2,
   "packages/catalog/domain/test/Endpoints.test.ts": 9,
   "packages/catalog/domain/test/FailedWrites.test.ts": 1,
   "packages/catalog/domain/test/ImportResultCounts.test.ts": 1,
-  "packages/catalog/domain/test/ImportStatus.api.test.ts": 1,
-  "packages/catalog/domain/test/MatchTakeBacks.test.ts": 2,
-  "packages/catalog/domain/test/MySteps.api.test.ts": 6,
-  "packages/catalog/domain/test/ReasonLength.property.test.ts": 1,
-  "packages/catalog/domain/test/ReviewFold.property.test.ts": 4,
-  "packages/catalog/domain/test/ReviewModel.property.test.ts": 26,
-  "packages/catalog/domain/test/StagedNotes.property.test.ts": 2,
-  "packages/catalog/domain/test/StaleDecisions.test.ts": 1,
+  "packages/catalog/domain/test/MySteps.api.test.ts": 4,
   "packages/catalog/domain/test/TableView.test.ts": 21,
-  "packages/catalog/domain/test/TakeBackHosted.test.ts": 3,
-  "packages/catalog/domain/test/Texts.property.test.ts": 3,
-  "packages/catalog/domain/test/Upload.test.ts": 1
+  "packages/catalog/domain/test/TakeBackHosted.test.ts": 3
 }

@@ -8,6 +8,8 @@
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "../internal/identity.ts"
 import { ActStanding, InForce } from "../values/ActStanding.value.ts"
 import { Change } from "../values/Change.value.ts"
@@ -190,7 +192,10 @@ export const inForce = (group: Decided): boolean => ActStanding.guards.InForce(g
  */
 export const State = S.Union([Untouched, Decided]).pipe(
   $I.annotate("GroupState", { description: "What one act on a group of rows holds" }),
-  S.toTaggedUnion("status")
+  S.toTaggedUnion("status"),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
 )
 export type State = typeof State.Type
 export declare namespace State {

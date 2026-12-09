@@ -6,7 +6,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import { assertSome, assertSuccess } from "@effect/vitest/utils"
+import { assertSome, assertSuccess, assertTrue } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import type { Brand } from "effect/Brand"
@@ -60,7 +60,7 @@ describe("every schema generates only valid values", () => {
       name,
       [Arbitrary.schema(schema)],
       ([value]) => {
-        expect(S.is(schema)(value)).toBe(true)
+        assertTrue(S.is(schema)(value))
       },
       runs
     )
@@ -106,11 +106,11 @@ describe("text bounds", () => {
 
 describe("ids", () => {
   it("are bounded", () => {
-    expect(S.is(OrganizationId)("org_prairie")).toBe(true)
-    expect(S.is(MemberId)(Str.repeat(64)("x"))).toBe(true)
-    expect(S.is(MemberId)(Str.repeat(65)("x"))).toBe(false)
-    expect(S.is(MemberId)("mem dana")).toBe(false)
-    expect(S.is(MemberId)("")).toBe(false)
+    expect(OrganizationId.is("org_prairie")).toBe(true)
+    expect(MemberId.is(Str.repeat(64)("x"))).toBe(true)
+    expect(MemberId.is(Str.repeat(65)("x"))).toBe(false)
+    expect(MemberId.is("mem dana")).toBe(false)
+    expect(MemberId.is("")).toBe(false)
   })
 
   const uuid = "8f0c4d2e-1a2b-4c3d-8e9f-0a1b2c3d4e5f"

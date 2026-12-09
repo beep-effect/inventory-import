@@ -90,11 +90,11 @@ type Client = Context.Service.Shape<typeof CatalogApi.Client>
 
 /** What a refusal says, as plain data a test compares; anything else is left as it came, so a diff shows it whole. */
 const told = (refusal: unknown): unknown =>
-  S.is(NotPermitted)(refusal)
+  NotPermitted.is(refusal)
     ? { refused: refusal._tag, required: refusal.required }
-    : S.is(ImportNotFound)(refusal)
+    : ImportNotFound.is(refusal)
       ? { refused: refusal._tag, reason: refusal.reason }
-      : S.is(NotSignedIn)(refusal) || S.is(ItemNotFound)(refusal)
+      : NotSignedIn.is(refusal) || ItemNotFound.is(refusal)
         ? { refused: refusal._tag }
         : refusal
 
@@ -342,15 +342,18 @@ describe("CatalogApi, served in process through Session", () => {
     )
   })
 
-  it.effect("an editor of the import's organization stages it: the session names who acts", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const { clientAs, control } = yield* hosted
-        const client = yield* clientAs(sessionAs(ana))
-        yield* client.StageImport({ importId, fileName: "items.csv", rows: 3, columns: columnsByHeading })
-        expect(control.commits).toEqual([{ aggregate: "Import", id: importId, index: 0 }])
-      })
-    )
+  it.effect(
+    "an editor of the import's organization stages it: the session names who acts",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Effect.Error<ReturnType<Client["StageImport"]>>,
+      Scope.Scope
+    > {
+      const { clientAs, control } = yield* hosted
+      const client = yield* clientAs(sessionAs(ana))
+      yield* client.StageImport({ importId, fileName: "items.csv", rows: 3, columns: columnsByHeading })
+      expect(control.commits).toEqual([{ aggregate: "Import", id: importId, index: 0 }])
+    }, Effect.scoped)
   )
 
   // The same calls from an editor of Prairie: each is answered by the import's state, and none by who sends it, so

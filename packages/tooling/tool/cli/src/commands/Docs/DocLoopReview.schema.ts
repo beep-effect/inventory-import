@@ -105,7 +105,9 @@ export class DocLensReport extends S.Opaque<DocLensReport, { readonly brand: uni
   S.Struct({
     findings: S.Array(DocFinding).pipe(S.annotateKey({ description: "The proposed changes, possibly none" }))
   }).pipe($I.annotate("DocLensReport", { description: "All the findings from a single documentation lens." }))
-) {}
+) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(DocLensReport)
+}
 
 export declare namespace DocLensReport {
   /**
@@ -175,7 +177,9 @@ export class DocVerdictReport extends S.Opaque<DocVerdictReport, { readonly bran
   S.Struct({
     verdicts: S.Array(DocVerdict).pipe(S.annotateKey({ description: "Exactly one decision for each finding" }))
   }).pipe($I.annotate("DocVerdictReport", { description: "All verdicts returned for one invocation of the verifier." }))
-) {}
+) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(DocVerdictReport)
+}
 
 export declare namespace DocVerdictReport {
   /**

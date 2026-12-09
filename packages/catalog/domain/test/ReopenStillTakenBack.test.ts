@@ -14,7 +14,6 @@ import { assertTrue } from "@effect/vitest/utils"
 import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
-import * as S from "effect/Schema"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
@@ -90,7 +89,7 @@ describe("Reopen while the import is still being taken back", () => {
         const takenBack = yield* imports.get({ query: { row: [] }, params }).pipe(as(marcus))
         const walking = yield* importsEndpoints.pipe(Effect.provideService(ImportCommands, stillWalking))
         const refused = yield* Effect.flip(walking.reopen({ params }).pipe(as(marcus)))
-        assertTrue(S.is(DraftBusy)(refused))
+        assertTrue(DraftBusy.is(refused))
         expect(refused.reason).toBe("This import is still being taken back. Reopen it once that finishes.")
         const after = yield* imports.get({ query: { row: [] }, params }).pipe(as(marcus))
         expect([after.status, after.revision]).toEqual([takenBack.status, takenBack.revision])

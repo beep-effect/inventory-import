@@ -13,6 +13,7 @@ import * as Exit from "effect/Exit"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
@@ -53,7 +54,6 @@ import { acceptsSentenceFor } from "./ReviewDraft.rules.ts"
 import { ConfirmHold } from "./values/ConfirmHold.value.ts"
 
 /** A confirm as the JSON text that goes on the wire, to weigh it before it is sent; none when it cannot be encoded. */
-const confirmOnTheWire = S.encodeOption(S.fromJsonString(S.toCodecJson(ConfirmRequest)))
 
 /** Where each import's confirm stands in this tab: kept while a confirm is out, whatever screen is drawn. */
 const holdOf = perKey((_id: ImportId) => Atom.make(ConfirmHold.make({})).pipe(Atom.keepAlive))
@@ -92,7 +92,9 @@ export const confirmHeldBackOf = perKey((id: ImportId) =>
     const hold = get(holdOf(id))
     const revision = heldRevision(get, id)
     return O.map(hold.heldBack, (why) =>
-      why.read || O.exists(revision, (at) => at >= hold.heldUntil) ? HeldBack.make({ ...why, read: true }) : why
+      why.read || O.exists(revision, (at) => at >= hold.heldUntil)
+        ? HeldBack.make(Struct.assign(why, { read: true }))
+        : why
     )
   })
 )
@@ -124,16 +126,18 @@ export const confirmOnScreenOf = perKey((id: ImportId) =>
   Atom.readable((get) => {
     const registry = get.registry
     registry.update(holdOf(id), (now) =>
-      ConfirmHold.make({ ...now, onScreen: true, owner: O.orElse(signedIn(registry), () => now.owner) })
+      ConfirmHold.make(Struct.assign(now, { onScreen: true, owner: O.orElse(signedIn(registry), () => now.owner) }))
     )
-    get.addFinalizer(() => registry.update(holdOf(id), (now) => ConfirmHold.make({ ...now, onScreen: false })))
+    get.addFinalizer(() =>
+      registry.update(holdOf(id), (now) => ConfirmHold.make(Struct.assign(now, { onScreen: false })))
+    )
     get.subscribe(
       importViewShownOf(id),
       (result) => {
         if (result.waiting) return
         if (AsyncResult.isSuccess(result)) return registry.set(askedWhere(id), O.none())
         if (!AsyncResult.isFailure(result)) return
-        const gone = result.cause.pipe(Cause.findErrorOption, O.filter(S.is(ImportNotFound)))
+        const gone = result.cause.pipe(Cause.findErrorOption, O.filter(ImportNotFound.is))
         if (O.isNone(gone)) return
         const where = gone.value.organizationId
         const of = O.orElse(registry.get(holdOf(id)).owner, () => signedIn(registry))
@@ -162,12 +166,13 @@ const heldBackUntil = (input: {
   readonly said: O.Option<string>
 }): void =>
   input.registry.update(holdOf(input.id), (now) =>
-    ConfirmHold.make({
-      ...now,
-      out: false,
-      heldUntil: input.until,
-      heldBack: O.some(HeldBack.make({ read: false, accepts: input.accepts, said: input.said }))
-    })
+    ConfirmHold.make(
+      Struct.assign(now, {
+        out: false,
+        heldUntil: input.until,
+        heldBack: O.some(HeldBack.make({ read: false, accepts: input.accepts, said: input.said }))
+      })
+    )
   )
 
 /** Sends the confirm the person pressed, as `owner`, on the picture at `revision`, and does what its answer says. */
@@ -182,7 +187,7 @@ const send = Effect.fnUntraced(function* (input: {
   // Asked again no older than the server's answer: a read that left before it may be served the import as it was.
   const askAgain = () => importViewOf(id).askAgain(registry, O.some(apiNow(registry)))
   const failed = () => {
-    registry.update(holdOf(id), (now) => ConfirmHold.make({ ...now, out: false }))
+    registry.update(holdOf(id), (now) => ConfirmHold.make(Struct.assign(now, { out: false })))
     askAgain()
   }
   // Only as the member it was pressed for: with that member not signed in, nothing is sent and nothing imported.
@@ -223,7 +228,7 @@ const send = Effect.fnUntraced(function* (input: {
     Effect.mapError((issue) => new S.SchemaError(issue)),
     Effect.flatMap((payload) => {
       // A small request can still finish after the person leaves the page.
-      const kept = O.exists(confirmOnTheWire(payload), fitsPastThePage)
+      const kept = O.exists(ConfirmRequest.FromJson.encodeOption(payload), fitsPastThePage)
       return call((api) => {
         const commit = api.imports.commit({ params: { id }, payload })
         return kept ? outlivesThePage(commit) : commit
@@ -233,7 +238,7 @@ const send = Effect.fnUntraced(function* (input: {
       Exit.match(exit, {
         onSuccess: (view) => {
           const onScreen = registry.get(holdOf(id)).onScreen
-          registry.update(holdOf(id), (now) => ConfirmHold.make({ ...now, out: false, heldBack: O.none() }))
+          registry.update(holdOf(id), (now) => ConfirmHold.make(Struct.assign(now, { out: false, heldBack: O.none() })))
           putConfirmed({ registry, view })
           forgetReview({ registry, id })
           if (onScreen) navigate(importAddress(view.id, "result"), { replace: false })
@@ -245,7 +250,7 @@ const send = Effect.fnUntraced(function* (input: {
               // Cut off (the page's runtime let go): nothing is said, and the import's picture says what was written.
               onNone: failed,
               onSome: (error) => {
-                if (S.is(DraftMoved)(error)) {
+                if (DraftMoved.is(error)) {
                   // The import, or a stored item the confirm compares with, changed since this screen read it: both
                   // reads are taken anew. Past the revision the confirm named, the newer picture is one after it at
                   // least; still at it, only a stored item changed, and the server's words name it.
@@ -255,7 +260,7 @@ const send = Effect.fnUntraced(function* (input: {
                     ? heldBackUntil({ registry, id, until: revision + 1, accepts: [], said: O.none() })
                     : heldBackUntil({ registry, id, until: revision, accepts: [], said: O.some(error.reason) })
                 }
-                if (S.is(AcceptsTakenBack)(error)) {
+                if (AcceptsTakenBack.is(error)) {
                   const accepts = error.accepts
                   const sentence = acceptsSentenceFor(registry.get(readerWording))(accepts)
                   void toast.error(
@@ -301,7 +306,7 @@ export const pressConfirmOf = perKey((id: ImportId) =>
       const now = signedIn(registry)
       if (O.exists(hold.owner, (owner) => O.exists(now, (actor) => !sameMember(owner, actor)))) {
         const words = registry.get(readerWording)
-        registry.set(holdOf(id), ConfirmHold.make({ ...hold, owner: now }))
+        registry.set(holdOf(id), ConfirmHold.make(Struct.assign(hold, { owner: now })))
         void toast.error(words.say(ReviewNotice.cases.NoneImported.make({}), reviewNotices), {
           description: words.say(ReviewNotice.cases.AnotherDraft.make({}), reviewNotices)
         })
@@ -310,7 +315,7 @@ export const pressConfirmOf = perKey((id: ImportId) =>
       const owner = O.orElse(now, () => hold.owner)
       registry.set(
         holdOf(id),
-        ConfirmHold.make({ ...hold, out: true, heldBack: O.none(), confirmOn: revision.value, owner })
+        ConfirmHold.make(Struct.assign(hold, { out: true, heldBack: O.none(), confirmOn: revision.value, owner }))
       )
       catalogRuntime().runFork(send({ registry, id, revision: revision.value, owner }))
     }

@@ -44,7 +44,10 @@ export class Stamp extends Domain.Aggregate("Stamp", {
     Stamped: (_state, event) => ({ id: event.id, today: event.today, previous: event.previous })
   },
   transitions: {
-    KeepsAnAsciiIdentifier: ({ after }) => S.is(Id)(after.id),
+    KeepsAnAsciiIdentifier: ({ after }) =>
+      S.is(
+        /* schema-operation-proof: 09-utc-day-and-kernel-id the prover reads the anchored kernel identifier as a guard. */ Id
+      )(after.id),
     StoresUtcMidnight: ({ after }) => DateTime.Equivalence(after.today, DateTime.startOf(after.today, "day")),
     TheLastMillisecondBeforeEpochStaysInThePreviousDay: ({ after }) => DateTime.Equivalence(after.previous, previousDay)
   }

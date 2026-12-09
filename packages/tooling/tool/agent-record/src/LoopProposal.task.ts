@@ -19,6 +19,7 @@ import { ChangeKind, LoopProposal, Measure, loopBar, quotesSession } from "@beep
 import type { ReplayCandidate } from "@beep/agent-record-model/ReplayCandidate"
 import { candidateKey } from "@beep/agent-record-model/ReplayCandidate"
 import type { SessionKey, WitnessSession } from "@beep/agent-record-model/Witness"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "./internal/identity.ts"
 
@@ -52,7 +53,14 @@ export class LoopAssessment extends S.Opaque<LoopAssessment, { readonly brand: u
       S.annotateKey({ description: "Private observations keyed by replay candidate" })
     )
   }).pipe($I.annotate("LoopAssessment", { description: "The assessing agent's private input to the loop" }))
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(LoopAssessment)
+  static readonly FromJson = S.fromJsonString(LoopAssessment).pipe(
+    withStatics((codec) => ({
+      decodeEffect: S.decodeEffect(codec)
+    }))
+  )
+}
 
 export declare namespace LoopAssessment {
   /**
@@ -165,7 +173,7 @@ export const assessLoop = (input: {
   const proposal =
     matching.length < loopBar.cases || spanDays < loopBar.spanDays
       ? O.none<LoopProposal>()
-      : S.decodeOption(LoopProposal)({
+      : LoopProposal.decodeOption({
           repository: input.repository,
           kind,
           path,

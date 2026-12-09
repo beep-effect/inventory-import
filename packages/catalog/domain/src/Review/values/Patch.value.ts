@@ -8,6 +8,8 @@
 import * as A from "effect/Array"
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { StoredChoiceKind } from "@inventory/catalog-contract/Import/values/StoredChoice.value"
 import { fields } from "@inventory/catalog-contract/values/Field.value"
 
@@ -59,7 +61,14 @@ export const Patch = S.Union([
       description: "keep: the stored item stays. replace: the file's row replaces it"
     })
   })
-]).pipe($I.annotate("ReviewPatch", { description: "What one press did to one row" }), S.toTaggedUnion("kind"))
+]).pipe(
+  $I.annotate("ReviewPatch", { description: "What one press did to one row" }),
+  S.toTaggedUnion("kind"),
+  withStatics((schema) => ({
+    equivalence: S.toEquivalence(schema),
+    is: S.is(schema)
+  }))
+)
 export type Patch = typeof Patch.Type
 export declare namespace Patch {
   /**

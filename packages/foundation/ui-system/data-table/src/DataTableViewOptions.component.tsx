@@ -350,6 +350,101 @@ const stepKey: {
   }
 )
 
+// The values ticked in the list: the shown columns, then the coverage line and the type icons while on.
+const tickedOf = (props: DataTableViewOptionsProps): ReadonlyArray<string> =>
+  A.appendAll(
+    A.map(
+      A.filter(props.columns, (column) => column.shown),
+      (column) => column.id
+    ),
+    A.appendAll(
+      props.coverage?.on === true ? [coverageValue] : [],
+      props.typeIcons?.on === true ? [typeIconsValue] : []
+    )
+  )
+
+// The columns, ticked while shown: today's list, or with a grip each when the columns can be reordered.
+const DataTableViewOptionsColumns = (props: {
+  readonly columns: ReadonlyArray<ViewColumn>
+  readonly onToggle: (id: string) => void
+  readonly onReorder: ((order: ReadonlyArray<string>) => void) | undefined
+}) =>
+  O.match(O.fromUndefinedOr(props.onReorder), {
+    onNone: () => (
+      <FacetedGroup>
+        {A.map(props.columns, (column) => (
+          <FacetedItem key={column.id} value={column.id} onSelect={() => props.onToggle(column.id)}>
+            <bdi className="truncate">{column.label}</bdi>
+            <FacetedItemIndicator />
+          </FacetedItem>
+        ))}
+      </FacetedGroup>
+    ),
+    onSome: (onReorder) => <ReorderedColumns columns={props.columns} onToggle={props.onToggle} onReorder={onReorder} />
+  })
+
+// One switch of the list, ticked while on, where it is offered.
+const DataTableViewOptionsSwitch = (props: {
+  readonly value: string
+  readonly toggle: DataTableViewOptionsProps["coverage"]
+}) =>
+  O.match(O.fromUndefinedOr(props.toggle), {
+    onNone: () => null,
+    onSome: (found) => (
+      <FacetedItem value={props.value} keywords={[found.label]} onSelect={found.onSwitch}>
+        {found.label}
+        <FacetedItemIndicator />
+      </FacetedItem>
+    )
+  })
+
+// The coverage line's switch and the type icons' switch, apart after the columns, where either is offered.
+const DataTableViewOptionsSwitches = (props: {
+  readonly coverage: DataTableViewOptionsProps["coverage"]
+  readonly typeIcons: DataTableViewOptionsProps["typeIcons"]
+}) =>
+  props.coverage === undefined && props.typeIcons === undefined ? null : (
+    <>
+      <FacetedSeparator />
+      <FacetedGroup>
+        <DataTableViewOptionsSwitch value={coverageValue} toggle={props.coverage} />
+        <DataTableViewOptionsSwitch value={typeIconsValue} toggle={props.typeIcons} />
+      </FacetedGroup>
+    </>
+  )
+
+// "Reset columns", where something was moved, pinned or sized: the list's footer action, composed as `FacetedClear`
+// draws Clear filters: apart, centred, and an action, so it says no ticked state.
+const DataTableViewOptionsReset = (props: { readonly onReset: (() => void) | undefined; readonly label: string }) => {
+  const say = useAtomSet(viewListSaid)
+  const setSearch = useAtomSet(viewListSearch)
+  return O.match(O.fromUndefinedOr(props.onReset), {
+    onNone: () => null,
+    onSome: (onReset) => (
+      <>
+        <FacetedSeparator />
+        <FacetedGroup>
+          <FacetedItem
+            value={resetValue}
+            keywords={[props.label]}
+            // The entry leaves the list once the columns are back: the search is emptied, so the list shows every
+            // column with the first highlighted, and the live region says what happened.
+            onSelect={() => {
+              setSearch("")
+              say(columnWords.reset)
+              onReset()
+            }}
+            aria-checked={undefined}
+            className="justify-center text-center"
+          >
+            {props.label}
+          </FacetedItem>
+        </FacetedGroup>
+      </>
+    )
+  })
+}
+
 /**
  * The View button and its list of columns.
  *
@@ -362,20 +457,10 @@ export const DataTableViewOptions = (props: DataTableViewOptionsProps) => {
   const search = useAtomValue(viewListSearch)
   const setSearch = useAtomSet(viewListSearch)
   const { labels: words = english } = props
-  const shown = A.map(
-    A.filter(props.columns, (column) => column.shown),
-    (column) => column.id
-  )
   return (
     <Faceted
       multiple
-      value={A.appendAll(
-        shown,
-        A.appendAll(
-          props.coverage?.on === true ? [coverageValue] : [],
-          props.typeIcons?.on === true ? [typeIconsValue] : []
-        )
-      )}
+      value={A.fromIterable(tickedOf(props))}
       // Each opening starts with an empty search box, as the list did when it held its own.
       onOpenChange={() => setSearch("")}
     >
@@ -398,69 +483,9 @@ export const DataTableViewOptions = (props: DataTableViewOptionsProps) => {
           afresh then, in the table's order, and the option next to a column is the one Ctrl+Up or Ctrl+Down steps past. */}
         <FacetedList key={rankedBySearch(search) ? "ranked" : "in-order"}>
           <FacetedEmpty>{words.empty}</FacetedEmpty>
-          {props.onReorder === undefined ? (
-            <FacetedGroup>
-              {A.map(props.columns, (column) => (
-                <FacetedItem key={column.id} value={column.id} onSelect={() => props.onToggle(column.id)}>
-                  <bdi className="truncate">{column.label}</bdi>
-                  <FacetedItemIndicator />
-                </FacetedItem>
-              ))}
-            </FacetedGroup>
-          ) : (
-            <ReorderedColumns columns={props.columns} onToggle={props.onToggle} onReorder={props.onReorder} />
-          )}
-          {props.coverage === undefined && props.typeIcons === undefined ? null : (
-            <>
-              <FacetedSeparator />
-              <FacetedGroup>
-                {props.coverage === undefined ? null : (
-                  <FacetedItem
-                    value={coverageValue}
-                    keywords={[props.coverage.label]}
-                    onSelect={props.coverage.onSwitch}
-                  >
-                    {props.coverage.label}
-                    <FacetedItemIndicator />
-                  </FacetedItem>
-                )}
-                {props.typeIcons === undefined ? null : (
-                  <FacetedItem
-                    value={typeIconsValue}
-                    keywords={[props.typeIcons.label]}
-                    onSelect={props.typeIcons.onSwitch}
-                  >
-                    {props.typeIcons.label}
-                    <FacetedItemIndicator />
-                  </FacetedItem>
-                )}
-              </FacetedGroup>
-            </>
-          )}
-          {props.onReset === undefined ? null : (
-            // The list's footer action, composed as `FacetedClear` draws Clear filters: apart, centred, and an action,
-            // so it says no ticked state.
-            <>
-              <FacetedSeparator />
-              <FacetedGroup>
-                <FacetedItem
-                  value={resetValue}
-                  keywords={[words.reset]}
-                  // The entry leaves the list once the columns are back: the search is emptied, so the list shows every
-                  // column with the first highlighted, and the live region says what happened.
-                  onSelect={() => {
-                    setSearch("")
-                    say(columnWords.reset)
-                    props.onReset?.()
-                  }}
-                  aria-checked={undefined}
-                  className="justify-center text-center"
-                >
-                  {words.reset}
-                </FacetedItem>
-              </FacetedGroup>
-            </>
-          )}
+          <DataTableViewOptionsColumns columns={props.columns} onToggle={props.onToggle} onReorder={props.onReorder} />
+          <DataTableViewOptionsSwitches coverage={props.coverage} typeIcons={props.typeIcons} />
+          <DataTableViewOptionsReset onReset={props.onReset} label={words.reset} />
         </FacetedList>
         <div aria-live="polite" className="sr-only">
           {said}

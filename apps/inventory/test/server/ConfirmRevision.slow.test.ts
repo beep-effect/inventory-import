@@ -43,7 +43,7 @@ import type {
 } from "@inventory/catalog-contract/Import/Import.rejection"
 import { AlreadyImported, DraftBusy, DraftMoved } from "@inventory/catalog-contract/Import/Import.rejection"
 import { stampFor } from "@inventory/catalog-contract/Import/values/CatalogStamp.value"
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
@@ -69,8 +69,8 @@ import { pressed } from "./support/press.ts"
 import { savedBy } from "./support/saved.ts"
 import { upload } from "./support/upload.ts"
 
-const acceptComma = { "row-55": decisionFromFlags({ accepted: ["unitCost"] }) }
-const undoUnit = { "row-18": decisionFromFlags({ reverted: ["uom"] }) }
+const acceptComma = { "row-55": RowDecision.fromFlags({ accepted: ["unitCost"] }) }
+const undoUnit = { "row-18": RowDecision.fromFlags({ reverted: ["uom"] }) }
 
 layer(TypedApp)("a confirm names the revision its screen showed", (it) => {
   it.effect(
@@ -122,7 +122,7 @@ layer(TypedApp)("a confirm names the revision its screen showed", (it) => {
           })
           .pipe(marcus)
       )
-      expect(S.is(DraftMoved)(refused) ? refused.revision : refused).toBe(staged.revision)
+      expect(DraftMoved.is(refused) ? refused.revision : refused).toBe(staged.revision)
       // Nothing was written: no item, the import open where Dana left it, her decision there and his not.
       expect((yield* client.items.list().pipe(marcus)).length).toBe(0)
       const still = yield* client.imports.get({ query: { row: [] }, params }).pipe(marcus)
@@ -184,7 +184,7 @@ layer(TypedApp)("a confirm names the revision its screen showed", (it) => {
       const params = { id: staged.id }
       const before = (yield* client.items.list().pipe(marcus)).length
       // Marcus leaves row 2 out, as the screen sends the act: the draft stays at the revision it was staged at.
-      yield* savedBy({ who: Members.marcus, id: staged.id, set: { "row-2": decisionFromFlags({ out: true }) } })
+      yield* savedBy({ who: Members.marcus, id: staged.id, set: { "row-2": RowDecision.fromFlags({ out: true }) } })
       const at = staged.revision
       // The write a handler would send had it read the draft at another revision than it is at.
       const now = yield* DateTime.now
@@ -195,7 +195,7 @@ layer(TypedApp)("a confirm names the revision its screen showed", (it) => {
           fileName: staged.fileName,
           confirm: ConfirmId.make(`00000000-0000-4000-8000-00000000000${expected}`),
           expected,
-          unsaved: { set: { "row-3": decisionFromFlags({ out: true }) }, clear: ["row-2"] },
+          unsaved: { set: { "row-3": RowDecision.fromFlags({ out: true }) }, clear: ["row-2"] },
           plan: ConfirmPlan.make({ draft: staged.id, rows: [] }),
           itemIds: [],
           read: noItemsRead,
@@ -263,7 +263,7 @@ layer(TypedApp)("a confirm names the revision its screen showed", (it) => {
       )
       const passed = A.filter(answers, Result.isSuccess)
       const failed = A.filter(answers, Result.isFailure)
-      expect([passed.length, A.map(failed, (answer) => S.is(AlreadyImported)(answer.failure))]).toEqual([1, [true]])
+      expect([passed.length, A.map(failed, (answer) => AlreadyImported.is(answer.failure))]).toEqual([1, [true]])
       const passedAnswerOption = A.head(passed)
       assertTrue(O.isSome(passedAnswerOption), "expected passedAnswer to be present")
       const madeOption = passedAnswerOption.value.success.result
@@ -439,7 +439,7 @@ layer(TypedApp)("a confirm sent to the catalog's model (host-18)", (it) => {
       yield* behind(stuck.id)
       const pressedWhileStuck = yield* confirmOf(stuck).pipe(Effect.flip, Effect.forkChild)
       const refused = yield* answered(pressedWhileStuck)
-      expect(S.is(DraftBusy)(refused)).toBe(true)
+      expect(DraftBusy.is(refused)).toBe(true)
       const still = yield* client.imports.get({ query: { row: [] }, params: { id: stuck.id } }).pipe(marcus)
       expect([still.status, yield* confirms(stuck.id)]).toEqual(["Open", 1])
     })

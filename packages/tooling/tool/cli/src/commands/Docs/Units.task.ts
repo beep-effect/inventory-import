@@ -75,7 +75,7 @@ export const enrolledHistory = Effect.fn("units.history")(function* (
   const main = yield* git("rev-parse", "refs/remotes/origin/main").pipe(Effect.map(Str.trim))
   const merge = yield* input.merge.pipe(
     O.getOrElse(() => main),
-    S.decodeEffect(CommitId)
+    CommitId.decodeEffect
   )
   const history = yield* git("rev-list", "--first-parent", main).pipe(Effect.map(Str.trim), Effect.map(Str.split("\n")))
   const offset = A.findFirstIndex(history, (sha) => sha === merge)
@@ -93,7 +93,7 @@ export const unitsAt = Effect.fn("units.at")(function* (
 ): Effect.fn.Return<UnitSnapshot, RepoError | S.SchemaError> {
   const { git, main, repository, merge, history, offset } = input
   const kinds = yield* git("show", main + ":agent-record.units.json").pipe(
-    Effect.flatMap(S.decodeEffect(S.fromJsonString(UnitKinds)))
+    Effect.flatMap(UnitKinds.FromJson.decodeEffect)
   )
   const snapshot = Effect.fn("units.snapshot")(function* (
     sha: string
@@ -144,4 +144,4 @@ export const unitsAt = Effect.fn("units.at")(function* (
  * @category programs
  */
 export const docsUnits = (input: Selection) =>
-  enrolledHistory(input).pipe(Effect.flatMap(unitsAt), Effect.flatMap(S.encodeEffect(S.fromJsonString(UnitSnapshot))))
+  enrolledHistory(input).pipe(Effect.flatMap(unitsAt), Effect.flatMap(UnitSnapshot.FromJson.encodeEffect))

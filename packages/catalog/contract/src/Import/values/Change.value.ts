@@ -127,7 +127,10 @@ export const Change = ChangeHow.mapMembers(() => Tuple.make(AppliedByRule, Accep
       changeConfidence: (change: Cases): O.Option<Confidence> =>
         Cases.guards.Typed(change) ? O.none() : change.confidence
     }
-  })
+  }),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema)
+  }))
 )
 export type Change = typeof Change.Type
 export declare namespace Change {
@@ -206,7 +209,10 @@ export const ChangeHowWords = S.Literals([
   changeHowWords.AcceptedProposal,
   changeHowWords.Typed
 ]).pipe(
-  $I.annotate("ChangeHowWords", { description: "The English action labels persisted before PascalCase storage." })
+  $I.annotate("ChangeHowWords", { description: "The English action labels persisted before PascalCase storage." }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
 )
 export type ChangeHowWords = typeof ChangeHowWords.Type
 export declare namespace ChangeHowWords {
@@ -283,7 +289,6 @@ export type StoredChange = {
  */
 const unrecordedBasis = ""
 
-const isOldAction = S.is(ChangeHowWords)
 const oldAction = {
   "typed or chose a value": "Typed",
   "applied by a rule": "AppliedByRule",
@@ -298,7 +303,7 @@ const oldAction = {
 export const changeFromStored = (stored: StoredChange): Change => {
   const core = { field: stored.field, from: stored.from, to: stored.to }
   const { how: action } = stored
-  const legacy = isOldAction(action)
+  const legacy = ChangeHowWords.is(action)
   const how = legacy ? oldAction[action] : action
   if (how === "Typed") return TypedValue.make(core)
   const basis = O.match(stored.basis, {
@@ -356,7 +361,11 @@ export const StoredJsonChange = S.Union([
 ]).pipe(
   S.toTaggedUnion("how"),
   S.decodeTo(S.toType(Change)),
-  $I.annotate("StoredJsonChange", { description: "A change decoded from its stored JSON representation." })
+  $I.annotate("StoredJsonChange", { description: "A change decoded from its stored JSON representation." }),
+  withStatics((schema) => ({
+    decodeUnknownEffect: S.decodeUnknownEffect(schema),
+    encodeEffect: S.encodeEffect(schema)
+  }))
 )
 export type StoredJsonChange = typeof StoredJsonChange.Type
 export declare namespace StoredJsonChange {

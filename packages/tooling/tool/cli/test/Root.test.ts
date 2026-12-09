@@ -30,6 +30,8 @@ import { Repo } from "../src/Repo.service.ts"
 import { AlchemyRegistry } from "../src/commands/Alchemy/AlchemyRegistry.service.ts"
 import { Deflate } from "../src/commands/Alchemy/Deflate.service.ts"
 import { RefusingProxy } from "../src/commands/Alchemy/RefusingProxy.service.ts"
+import { CacheWorker } from "../src/commands/Cache/CacheWorker.service.ts"
+import { TurboCache } from "../src/commands/Cache/TurboCache.service.ts"
 import { CheckRecorder } from "../src/commands/Check/CheckRecorder.service.ts"
 import { HostBudget } from "../src/commands/Check/HostBudget.service.ts"
 import { ProcessMeter } from "../src/commands/Check/ProcessMeter.service.ts"
@@ -47,7 +49,12 @@ import type { MergeGitHub } from "../src/commands/Pr/MergeGitHub.service.ts"
 import { MergeGitHubLive } from "../src/commands/Pr/MergeGitHub.service.ts"
 import type { SessionSources } from "../src/commands/Pr/SessionSources.service.ts"
 import { SessionSourcesLive } from "../src/commands/Pr/SessionSources.service.ts"
-import type { GitHubSecretProvider, SecretVault } from "../src/commands/Secrets/SecretCapture.service.ts"
+import type { PageSecretSource } from "../src/commands/Secrets/PageCapture.service.ts"
+import type {
+  CloudflareSecretProvider,
+  GitHubSecretProvider,
+  SecretVault
+} from "../src/commands/Secrets/SecretCapture.service.ts"
 import { secretCaptureLive } from "../src/commands/Secrets/SecretCapture.service.ts"
 import { consoleMark, linesSince } from "./support/console.ts"
 
@@ -73,7 +80,10 @@ const services = Layer.mergeAll(
   // What `guard` signals its run through.
   ProcessSignals.layer,
   // What `leftovers` reads the host through, over its own process table.
-  LeftoverHost.layer.pipe(Layer.provide(ProcessTable.layer))
+  LeftoverHost.layer.pipe(Layer.provide(ProcessTable.layer)),
+  // What a turbo run's cache plan reads, and the cache Worker `cache` asks: none is asked for help.
+  TurboCache.layer,
+  CacheWorker.layer.pipe(Layer.provide(FetchHttpClient.layer))
 ).pipe(
   Layer.provideMerge(Repo.layer()),
   Layer.provideMerge(NodeServices.layer),
@@ -84,6 +94,8 @@ const services = Layer.mergeAll(
 const mounted = [
   "agents",
   "app",
+  "cache",
+  "changes",
   "check",
   "ci",
   "config-sync",
@@ -149,13 +161,16 @@ layer(services)("beep, the root command", (it) => {
       void,
       never,
       | AlchemyRegistry
+      | CacheWorker
       | CheckRecorder
       | ChildProcessSpawner.ChildProcessSpawner
       | Deflate
       | Digest.Digest
       | FileSystem.FileSystem
       | GitHub
+      | CloudflareSecretProvider
       | GitHubSecretProvider
+      | PageSecretSource
       | SecretVault
       | HostBudget
       | LeftoverHost
@@ -172,6 +187,7 @@ layer(services)("beep, the root command", (it) => {
       | Stdio.Stdio
       | Terminal.Terminal
       | Vitest
+      | TurboCache
       | Workstation
     > {
       const { out, err } = yield* printedBy(["--help"])
@@ -187,13 +203,16 @@ layer(services)("beep, the root command", (it) => {
       void,
       never,
       | AlchemyRegistry
+      | CacheWorker
       | CheckRecorder
       | ChildProcessSpawner.ChildProcessSpawner
       | Deflate
       | Digest.Digest
       | FileSystem.FileSystem
       | GitHub
+      | CloudflareSecretProvider
       | GitHubSecretProvider
+      | PageSecretSource
       | SecretVault
       | HostBudget
       | LeftoverHost
@@ -210,6 +229,7 @@ layer(services)("beep, the root command", (it) => {
       | Stdio.Stdio
       | Terminal.Terminal
       | Vitest
+      | TurboCache
       | Workstation
     > {
       const { err } = yield* printedBy(["laws", "--nope"])

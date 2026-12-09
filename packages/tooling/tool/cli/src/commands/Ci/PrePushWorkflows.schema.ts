@@ -9,6 +9,8 @@
 
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "../../internal/identity.ts"
 
 /**
@@ -44,7 +46,10 @@ export declare namespace Sha256Hex {
  * @category models
  */
 export const WorkflowFileName = S.String.check(S.isPattern(/^[^/]*\.ya?ml$/)).pipe(
-  $I.annotate("WorkflowFileName", { description: "The name of a .yml or .yaml file in the workflows folder" })
+  $I.annotate("WorkflowFileName", { description: "The name of a .yml or .yaml file in the workflows folder" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
 )
 
 export type WorkflowFileName = typeof WorkflowFileName.Type
@@ -86,15 +91,12 @@ export declare namespace WorkflowFingerprint {
 }
 
 /**
- * A workflow file that differs from the pre-push plan
+ * The cases of a workflow file that differs from the pre-push plan: its bytes changed, the plan does not name it, or
+ * the plan names it and the folder does not hold it. A finding that reports drift spreads them.
  *
- * **Details**
- *
- * Its bytes changed, the plan does not name it, or the plan names it and the folder does not hold it.
- *
- * @category models
+ * @category constants
  */
-export const WorkflowDrift = S.TaggedUnion({
+export const workflowDriftCases = () => ({
   Changed: {
     file: WorkflowFileName.pipe(S.annotateKey({ description: "The file in the workflows folder" })),
     planned: Sha256Hex.pipe(S.annotateKey({ description: "The fingerprint the plan holds" })),
@@ -106,7 +108,28 @@ export const WorkflowDrift = S.TaggedUnion({
   Missing: {
     file: WorkflowFileName.pipe(S.annotateKey({ description: "A file the plan names and the folder does not hold" }))
   }
-}).pipe($I.annotate("WorkflowDrift", { description: "A workflow file that differs from the pre-push plan" }))
+})
+
+/**
+ * A workflow file that differs from the pre-push plan
+ *
+ * **Details**
+ *
+ * Its bytes changed, the plan does not name it, or the plan names it and the folder does not hold it.
+ *
+ * @category models
+ */
+export const WorkflowDrift = S.TaggedUnion(workflowDriftCases()).pipe(
+  $I.annotate("WorkflowDrift", { description: "A workflow file that differs from the pre-push plan" }),
+  withStatics((schema) => ({
+    driftSentence: schema.match({
+      Changed: ({ file, actual }) =>
+        `Review ${file} against the publication plan and update its fingerprint to ${actual} in PrePushWorkflows.data.ts before pushing.`,
+      Unplanned: ({ file }) => `Review new workflow ${file} in the publication plan and add its fingerprint.`,
+      Missing: ({ file }) => `Take ${file} out of PrePushWorkflows.data.ts: the folder does not hold it.`
+    })
+  }))
+)
 
 export type WorkflowDrift = typeof WorkflowDrift.Type
 export declare namespace WorkflowDrift {

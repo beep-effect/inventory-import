@@ -27,9 +27,11 @@ import * as Match from "effect/Match"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 import type * as S from "effect/Schema"
 import * as SchemaAST from "effect/SchemaAST"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import type { SQL } from "drizzle-orm"
 import { sql } from "drizzle-orm"
@@ -213,7 +215,7 @@ const literals = (values: A.NonEmptyReadonlyArray<CheckLiteral>): ReadonlyArray<
       A.filter(list, (literal) => typeOfLiteral(literal) === type),
       {
         onEmpty: (): ReadonlyArray<ValueRule> => [],
-        onNonEmpty: (group) => [ValueRule.make({ ...typed([type]), oneOf: O.some(group) })]
+        onNonEmpty: (group) => [ValueRule.make(Struct.assign(typed([type]), { oneOf: O.some(group) }))]
       }
     )
   )
@@ -274,7 +276,12 @@ const withBound =
     O.match(step.bound, {
       onNone: () => step.rule,
       onSome: (next) =>
-        ValueRule.make({ ...step.rule, [end]: tighterBound({ kept: step.rule[end], next, prefer: preferBound[end] }) })
+        ValueRule.make(
+          Struct.assign(
+            step.rule,
+            R.singleton(end, tighterBound({ kept: step.rule[end], next, prefer: preferBound[end] }))
+          )
+        )
     })
 
 const withMinimum = withBound("minimum")
@@ -300,11 +307,12 @@ const withLength = (step: {
   readonly minimum: O.Option<number>
   readonly maximum: O.Option<number>
 }): ValueRule =>
-  ValueRule.make({
-    ...step.rule,
-    minLength: fewest({ kept: step.rule.minLength, next: step.minimum }),
-    maxLength: most({ kept: step.rule.maxLength, next: step.maximum })
-  })
+  ValueRule.make(
+    Struct.assign(step.rule, {
+      minLength: fewest({ kept: step.rule.minLength, next: step.minimum }),
+      maxLength: most({ kept: step.rule.maxLength, next: step.maximum })
+    })
+  )
 
 /** What one known filter does to a rule, given the filter's payload. */
 type Tighten = (step: { readonly rule: ValueRule; readonly payload: unknown }) => ValueRule
@@ -314,7 +322,7 @@ type Tighten = (step: { readonly rule: ValueRule; readonly payload: unknown }) =
  * the filter checks), reading its `payload`.
  */
 const known = HashMap.fromIterable<string, Tighten>([
-  ["effect/schema/isInt", ({ rule }) => ValueRule.make({ ...rule, types: ["integer"] })],
+  ["effect/schema/isInt", ({ rule }) => ValueRule.make(Struct.assign(rule, { types: ["integer"] } as const))],
   [
     "effect/schema/isGreaterThan",
     ({ rule, payload }) => withMinimum({ rule, bound: boundAt({ payload, key: "exclusiveMinimum", exclusive: true }) })

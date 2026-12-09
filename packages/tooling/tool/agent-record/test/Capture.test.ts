@@ -113,14 +113,14 @@ const receiptsOf = Effect.fnUntraced(function* (
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
   const text = yield* fs.readFileString(path.join(summary.run, "receipts.json"))
-  return yield* S.decodeEffect(Receipt.pipe(S.Array, S.fromJsonString))(text)
+  return yield* Receipt.Collection.FromJson.decodeEffect(text)
 })
 
 const manifestOf = Effect.fnUntraced(function* (summary: CaptureSummary): Effect.fn.Return<Manifest, Fails, Needs> {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
   const text = yield* fs.readFileString(path.join(summary.run, "manifest.json"))
-  return yield* S.decodeEffect(S.fromJsonString(Manifest))(text)
+  return yield* Manifest.FromJson.decodeEffect(text)
 })
 
 // The services every test runs with: the platform's file system and paths, and SHA-256.
@@ -217,7 +217,7 @@ layer(services)("agents capture", (it) => {
       const error = yield* Effect.flip(run(where)).pipe(
         Effect.catch(() => Effect.die(CaptureInvariant.make({ message: "the run did not stop" })))
       )
-      assertTrue(S.is(LedgerUnreadable)(error))
+      assertTrue(LedgerUnreadable.is(error))
       assertTrue(!(yield* fs.exists(path.join(where.data, "outbox"))))
     }, Effect.scoped)
   )

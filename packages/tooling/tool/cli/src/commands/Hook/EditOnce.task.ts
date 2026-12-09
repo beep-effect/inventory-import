@@ -1,0 +1,511 @@
+/**
+ * `hook edit`, the one hook after an edit: it reads the edited file once, applies the safe fixes and the imports law's
+ * repairs to a code file, formats the text with its checkout's oxfmt on standard input, writes it once, and then runs
+ * the laws of `hook defaults`, `hook shapes` and `hook idioms` on the file as written, saying what those three say, in
+ * that order. When the write held more than formatting, it tells the agent the file on disk differs. Every call
+ * appends one line of counts to the record in the git common dir. The one thing not to break: it never refuses on its
+ * own account and never fails, so it ends with exit 0 or the laws' exit 2, and it writes the file only while the file
+ * still holds, byte for byte, the text it read.
+ *
+ * **Details**
+ *
+ * Claude Code starts every hook of one event at the same time. The four commands before this one (`laws format-hook`
+ * and the three law hooks) therefore ran at once, the formatter writing the file while the laws read it, so a law
+ * could judge the text before the formatter or after it. This hook fixes and formats first and judges what it wrote.
+ * The fixing runs under its own bound of 5 s; the laws run under what is left of a 15 s deadline counted from the
+ * read, inside the settings' 20 s timeout; the write is never cut short.
+ *
+ * A fix that stops, fixing that does not settle, text the fixes or the repairs leave unreadable, the bound passing and
+ * any failure of the fixing leave the file formatted only, the reason counted in the record. A file a law's ledger
+ * holds places for is left to the sweep that lowers that ledger, by that law's fix alone.
+ *
+ * A file in another checkout is that checkout's to judge: its own `hook edit` when it makes one and answers it, else
+ * its oxfmt on the file and its three hooks, as before the fold. This checkout's fixes never run on it.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as Clock from "effect/Clock"
+import * as DateTime from "effect/DateTime"
+import * as Duration from "effect/Duration"
+import * as Effect from "effect/Effect"
+import type * as FileSystem from "effect/FileSystem"
+import { pipe } from "effect/Function"
+import * as Layer from "effect/Layer"
+import * as Num from "effect/Number"
+import * as O from "effect/Option"
+import type * as Path from "effect/Path"
+import * as R from "effect/Record"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
+import type * as Stdio from "effect/Stdio"
+import * as Str from "effect/String"
+import type * as Digest from "effect/crypto/Digest"
+import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
+
+import type { HookRefused } from "../../Cli.errors.ts"
+import { RepoError, Unencodable } from "../../Cli.errors.ts"
+import type { ToolAnswer } from "../../Repo.service.ts"
+import { Repo } from "../../Repo.service.ts"
+import type { FixOutcome, ImportRepair } from "../Fix/Fix.schema.ts"
+import { FixEnd } from "../Fix/Fix.schema.ts"
+import { ImportRepairs } from "../Fix/ImportRepairs.service.ts"
+import { SafeFixes } from "../Fix/SafeFixes.service.ts"
+import { formatHook, formatted } from "../Laws/FormatHook.task.ts"
+import { readProgram } from "../Laws/internal/tryCode.ts"
+import type { Edited, LawHookAnswer } from "./EditHook.task.ts"
+import { askItsCheckout, editedIn, fromHere, idiomHints, lawHooksAnswerOn, sayAnswer } from "./EditHook.task.ts"
+import type { EditOutcome, FixStageEnd } from "./EditOnce.schema.ts"
+import { EditDone, EditEnding, EditRecord, EditTimes, LawFixed, editNotice, lawCountsOf } from "./EditOnce.schema.ts"
+import type { EditRecordsShape } from "./EditRecords.service.ts"
+import { EditRecords } from "./EditRecords.service.ts"
+import { codeFile } from "./Hook.rules.ts"
+import { EditWrite } from "./Hook.schema.ts"
+import { within } from "./Hook.task.ts"
+
+/** What the hook needs of the platform: files, paths, processes and a digest. */
+type Platform = FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner | Digest.Digest
+
+/**
+ * The safe fixes and the import repairs the hook runs, over the repository they read: the checkout's own in
+ * `hook edit`, a test's stand-ins in a test.
+ *
+ * @category layers
+ */
+export type EditFixes = Layer.Layer<SafeFixes | ImportRepairs, RepoError, Repo>
+
+/** This checkout's safe fixes, guarded by the laws' ledgers, and the imports law's repairs. */
+const hereFixes: EditFixes = Layer.merge(SafeFixes.layer, ImportRepairs.layer)
+
+/**
+ * How long the laws may take once the file is written: past it the hook says nothing and exits 0, inside the 20 s
+ * timeout the hook's entry in Claude Code's project settings gives it, past which Claude Code would kill it and show
+ * the person an error.
+ *
+ * @category constants
+ */
+export const EDIT_HOOK_DEADLINE = Duration.seconds(15)
+
+/**
+ * How long the fixing may take: past it the file is formatted only. A third of {@link EDIT_HOOK_DEADLINE}, which leaves
+ * the laws ten seconds when the fixing takes the whole bound.
+ *
+ * **Gotchas**
+ *
+ * The bound interrupts only where the fixing waits on I/O: building the fixes (the kit's hashes, the ledgers, the UI
+ * packages' roots) and the imports law's reading of the checkout (git, the installed packages, the workspaces). It
+ * cannot cut short the work that runs synchronously: a pass of `fixedPoint`, which parses and rewrites in one run, and
+ * the Effect-import repair of the text. A slow pass runs to its end and the bound is noticed after it. No thread or
+ * worker is added for it. The record's `ms.fix` is measured around the whole stage, after it returns, so a slow fix
+ * shows there however long it ran.
+ */
+const FIX_STAGE_BOUND = Duration.seconds(5)
+
+/**
+ * Runs a stage of the hook under {@link EDIT_HOOK_DEADLINE}: its answer, or none once the deadline passes.
+ *
+ * @category combinators
+ */
+export const withinDeadline = <A, E, R>(stage: Effect.Effect<O.Option<A>, E, R>): Effect.Effect<O.Option<A>, E, R> =>
+  stage.pipe(Effect.timeoutOption(EDIT_HOOK_DEADLINE), Effect.map(O.flatten))
+
+/** The whole milliseconds from `started` (a clock reading) to now, never below 0. */
+const msSince = (started: number): Effect.Effect<number> =>
+  Effect.map(Clock.currentTimeMillis, (now) => Num.max(0, now - started))
+
+/** What is left of {@link EDIT_HOOK_DEADLINE} for a call that began at `started` (a clock reading). */
+const timeLeft = (started: number): Effect.Effect<Duration.Duration> =>
+  Effect.map(msSince(started), (spent) =>
+    EDIT_HOOK_DEADLINE.pipe(Duration.subtract(Duration.millis(spent)), Duration.max(Duration.zero))
+  )
+
+/** The byte order mark a file may begin with; it is kept as the file had it, and oxfmt never sees it. */
+const byteOrderMark = "﻿"
+
+/** A file's bytes as text, byte for byte: a byte order mark stays in the text, and bytes that are not UTF-8 fail. */
+const exactText = (input: { readonly file: string; readonly bytes: Uint8Array }): Effect.Effect<string, RepoError> =>
+  Effect.try({
+    try: () => new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(input.bytes),
+    catch: () => RepoError.make({ path: input.file, message: `${input.file}: not UTF-8, left as it is` })
+  })
+
+/**
+ * The text as the checkout's oxfmt formats it, given on standard input under the file's path from the checkout's
+ * root (the checkout is its folder), so `.oxfmtrc.json`, its overrides and its ignores apply as they do to the file.
+ * A byte order mark is taken off before and put back after. The text is kept as it is where the checkout has no
+ * oxfmt, oxfmt refuses it (a syntax error) or oxfmt ignores the file (it prints the text back).
+ */
+const formattedText = Effect.fn("EditOnce.formattedText")(function* (input: {
+  readonly root: string
+  readonly file: string
+  readonly source: string
+}): Effect.fn.Return<string, RepoError, Repo> {
+  const repo = yield* Repo
+  const oxfmt = repo.join(input.root, "node_modules", ".bin", "oxfmt")
+  if (!(yield* repo.exists(oxfmt))) return input.source
+  const mark = Str.startsWith(byteOrderMark)(input.source) ? byteOrderMark : ""
+  const body = Str.replace(/^﻿/, "")(input.source)
+  const answer = yield* repo.run(oxfmt, [`--stdin-filepath=${repo.relative(input.file, input.root)}`], {
+    cwd: input.root,
+    stdin: body
+  })
+  return answer.code === 0 && Str.isNonEmpty(answer.stdout) ? `${mark}${answer.stdout}` : input.source
+})
+
+/** What the fixing counted, kept whether its text is kept or not. */
+interface FixCounts {
+  readonly passes: number
+  readonly deferred: number
+  readonly failed: ReadonlyArray<string>
+}
+
+/** What the fixing made of the text read: the text to format, how it ended, and what that text carries. */
+interface FixStage extends FixCounts {
+  readonly text: string
+  readonly end: FixStageEnd
+  readonly fixed: ReadonlyArray<LawFixed>
+  readonly repaired: ReadonlyArray<ImportRepair>
+}
+
+/** Nothing counted: the fixing did not run, or did not get as far as counting. */
+const counted: FixCounts = { passes: 0, deferred: 0, failed: [] }
+
+/** The text read, to be formatted only, with how the fixing ended and what it counted. */
+const formattedOnly = (at: {
+  readonly source: string
+  readonly end: FixStageEnd
+  readonly counts: FixCounts
+}): FixStage => ({
+  text: at.source,
+  end: at.end,
+  passes: at.counts.passes,
+  deferred: at.counts.deferred,
+  failed: at.counts.failed,
+  fixed: [],
+  repaired: []
+})
+
+/** A law as a record line and the notice name it: its check name without `:check`. */
+const lawName = Str.replace(/:check$/, "")
+
+/** What the safe fixes counted: their passes, the rewrites the last pass left, and the laws whose fix stopped. */
+const countsOf = (outcome: FixOutcome): FixCounts => ({
+  passes: outcome.passes,
+  deferred: outcome.deferred.length,
+  failed: pipe(
+    A.map(outcome.failed, ({ law }) => lawName(law)),
+    A.filter(Str.isNonEmpty),
+    A.dedupe
+  )
+})
+
+/** The places each law's fix rewrote over every pass, in the order the laws first wrote. */
+const lawsFixed = (outcome: FixOutcome): ReadonlyArray<LawFixed> =>
+  pipe(
+    A.groupBy(outcome.applied, ({ rewrite }) => lawName(rewrite.law)),
+    R.toEntries,
+    A.map(([law, places]) => LawFixed.make({ law, places: places.length }))
+  )
+
+/**
+ * How the safe fixes ended, as the stage counts it: a fix that stopped is `Erred`, whatever the pass made of the text
+ * after it.
+ */
+const endOf = (outcome: FixOutcome): FixStageEnd =>
+  A.isReadonlyArrayNonEmpty(outcome.failed)
+    ? "Erred"
+    : FixEnd.match(outcome.end, {
+        Settled: (): FixStageEnd => "Settled",
+        Unsettled: (): FixStageEnd => "Unsettled",
+        Unreadable: (): FixStageEnd => "Unreadable",
+        Broken: (): FixStageEnd => "Broken"
+      })
+
+/**
+ * The safe fixes of the text read, then the imports law's repairs of their text. Any end of the fixes but settled
+ * with no fix stopped keeps the text read, and so does repaired text that no longer parses.
+ */
+const fixedText = Effect.fn("EditOnce.fixedText")(function* (input: {
+  readonly file: string
+  readonly source: string
+}): Effect.fn.Return<FixStage, RepoError, SafeFixes | ImportRepairs> {
+  const fixes = yield* SafeFixes
+  const outcome = yield* fixes.fixFile(input)
+  const counts = countsOf(outcome)
+  const end = endOf(outcome)
+  if (end !== "Settled") return formattedOnly({ source: input.source, end, counts })
+  const repairs = yield* ImportRepairs
+  const repaired = yield* repairs.repairFile({ file: input.file, source: outcome.text })
+  const reads =
+    repaired.text === outcome.text || Result.isSuccess(readProgram({ file: input.file, source: repaired.text }))
+  if (!reads) return formattedOnly({ source: input.source, end: "Broken", counts })
+  return { ...counts, text: repaired.text, end, fixed: lawsFixed(outcome), repaired: repaired.repaired }
+})
+
+/**
+ * The fixing of a code file, under {@link FIX_STAGE_BOUND}, on the fixes `input.fixes` builds; a file of another
+ * ending is not fixed. The bound passing and any failure, the building of the fixes included, keep the text read; the
+ * bound cannot interrupt a synchronous pass of the fixes (see {@link FIX_STAGE_BOUND}).
+ */
+const fixStage = (input: {
+  readonly file: string
+  readonly source: string
+  readonly fixes: EditFixes
+}): Effect.Effect<FixStage, never, Repo> =>
+  O.isNone(Str.match(codeFile)(input.file))
+    ? Effect.succeed(formattedOnly({ source: input.source, end: "NotRun", counts: counted }))
+    : fixedText(input).pipe(
+        within(input.fixes),
+        Effect.timeoutOption(FIX_STAGE_BOUND),
+        Effect.map(O.getOrElse(() => formattedOnly({ source: input.source, end: "OutOfTime", counts: counted }))),
+        Effect.catchCause((cause) =>
+          Effect.logDebug("The edit hook's fixing failed; the file is formatted only", cause).pipe(
+            Effect.as(formattedOnly({ source: input.source, end: "Erred", counts: counted }))
+          )
+        )
+      )
+
+/** What the hook did to the file: what the fixing made of it, kept as written only when it was written. */
+const doneOf = (at: {
+  readonly written: EditWrite
+  readonly formatted: boolean
+  readonly stage: FixStage
+  readonly fixMs: number
+}): EditDone =>
+  EditDone.make({
+    written: at.written,
+    formatted: at.formatted,
+    fixEnd: at.stage.end,
+    passes: at.stage.passes,
+    fixed: EditWrite.is.Written(at.written) ? at.stage.fixed : [],
+    repaired: EditWrite.is.Written(at.written) ? at.stage.repaired : [],
+    deferred: at.stage.deferred,
+    failed: at.stage.failed,
+    fixMs: at.fixMs
+  })
+
+/**
+ * Reads the file once, fixes a code file's text, formats it and writes it once, only when the text changed and the
+ * file still holds, byte for byte, what was read. A file that is not UTF-8 is neither fixed, formatted nor written.
+ *
+ * @category programs
+ */
+export const writtenOnce = Effect.fn("EditOnce.writtenOnce")(function* (input: {
+  readonly edited: Edited
+  readonly fixes: EditFixes
+}): Effect.fn.Return<EditDone, RepoError, Repo> {
+  const repo = yield* Repo
+  const { file, root } = input.edited
+  const bytes = yield* repo.bytes(file)
+  const read = yield* Effect.option(exactText({ file, bytes }))
+  const untouched = formattedOnly({ source: "", end: "NotRun", counts: counted })
+  if (O.isNone(read)) return doneOf({ written: "Undecoded", formatted: false, stage: untouched, fixMs: 0 })
+  const started = yield* Clock.currentTimeMillis
+  const stage = yield* fixStage({ file, source: read.value, fixes: input.fixes })
+  const fixMs = yield* msSince(started)
+  const final = yield* formattedText({ root, file, source: stage.text })
+  const formatted = final !== stage.text
+  if (final === read.value) return doneOf({ written: "Kept", formatted, stage, fixMs })
+  const now = yield* repo.bytes(file)
+  const still = yield* Effect.option(exactText({ file, bytes: now }))
+  if (!O.contains(still, read.value)) return doneOf({ written: "ChangedUnder", formatted, stage, fixMs })
+  yield* repo.writeBytes(file, new TextEncoder().encode(final))
+  return doneOf({ written: "Written", formatted, stage, fixMs })
+})
+
+/** Whether another checkout's `hook edit` answered: it passed (exit 0) or refused with words (exit 2). */
+const answered = ({ code, stderr }: ToolAnswer): boolean => code === 0 || (code === 2 && Str.isNonEmpty(stderr))
+
+/**
+ * What another checkout's own `hook edit` said, as this hook says it. A refusal is its standard error, which already
+ * carries that checkout's idioms hint after the refusals. A pass gets the idioms hint for a code file, rendered here
+ * as `hook idioms` renders it for another checkout: that checkout's standard output is not passed on.
+ */
+const askedAnswer = Effect.fn("EditOnce.askedAnswer")(function* (input: {
+  readonly edited: Edited
+  readonly asked: ToolAnswer
+}): Effect.fn.Return<O.Option<LawHookAnswer>, never, Repo | Platform> {
+  if (input.asked.code === 2) return O.some({ refusal: O.some(input.asked.stderr), hint: "", refused: [] })
+  if (O.isNone(Str.match(codeFile)(input.edited.file))) return O.none()
+  const hint = yield* idiomHints(input.edited).pipe(Effect.orElseSucceed(() => ""))
+  if (Str.isEmpty(hint)) return O.none()
+  return O.some({ refusal: O.none(), hint, refused: [] })
+})
+
+/**
+ * `hook edit` for a file in another checkout: that checkout's own `hook edit`, when its `Hook.command.ts` makes one
+ * and it answers with exit 0 or 2; else what the four hooks before the fold did there, its oxfmt on the file and then
+ * `hook defaults`, `hook shapes` and `hook idioms`, each asked of that checkout. The judging runs under the deadline;
+ * the asking of that checkout's `hook edit` and the formatting do not, because each writes the file.
+ */
+const elsewhere = Effect.fn("EditOnce.elsewhere")(function* (input: {
+  readonly edited: Edited
+  readonly payload: string
+  readonly here: string
+}): Effect.fn.Return<O.Option<LawHookAnswer>, RepoError, Repo | Platform> {
+  const asked = yield* askItsCheckout({ hook: "edit", root: input.edited.root, payload: input.payload })
+  const settled = O.filter(asked, answered)
+  if (O.isSome(settled)) return yield* withinDeadline(askedAnswer({ edited: input.edited, asked: settled.value }))
+  yield* formatHook(input.payload)
+  return yield* withinDeadline(lawHooksAnswerOn(input))
+})
+
+/**
+ * The laws' answer with the notice of a write that held more than formatting put before the idioms hint, so the agent
+ * reads the refusals, then the notice, then the hint on exit 2, and the notice and the hint on exit 0.
+ */
+const withNotice = (at: {
+  readonly answer: O.Option<LawHookAnswer>
+  readonly done: EditDone
+}): O.Option<LawHookAnswer> =>
+  O.match(editNotice(at.done), {
+    onNone: () => at.answer,
+    onSome: (notice) =>
+      pipe(
+        at.answer,
+        O.match({
+          onNone: (): LawHookAnswer => ({ refusal: O.none(), hint: notice, refused: [] }),
+          onSome: ({ refusal, hint, refused }): LawHookAnswer => ({
+            refusal,
+            refused,
+            hint: Str.isEmpty(hint) ? notice : `${notice}\n\n${hint}`
+          })
+        }),
+        O.some
+      )
+  })
+
+/** One call of the hook: what it says, what it did to the file, the file's ending, and how it ended. */
+interface EditCall {
+  readonly answer: O.Option<LawHookAnswer>
+  readonly done: O.Option<EditDone>
+  readonly ending: O.Option<EditEnding>
+  readonly outcome: EditOutcome
+}
+
+/** A call that judged nothing and did nothing to a file. */
+const skipped: EditCall = { answer: O.none(), done: O.none(), ending: O.none(), outcome: "Skipped" }
+
+/** The ending of a file, when it is one the record names. */
+const endingOf = (file: string): O.Option<EditEnding> =>
+  pipe(
+    Str.match(/\.([a-z]+)$/)(file),
+    O.flatMap((found) => O.fromUndefinedOr(found[1])),
+    O.filter(S.is(EditEnding))
+  )
+
+/** How a call that judged ended: refused when a law refused, else passed. */
+const judgedAs = (answer: O.Option<LawHookAnswer>): EditOutcome =>
+  O.exists(answer, ({ refusal }) => O.isSome(refusal)) ? "Refused" : "Passed"
+
+/**
+ * One call of `hook edit` for one payload, judged from `here`, the call begun at `started` (a clock reading): the
+ * three hooks' refusals, the notice and the idioms hint, or none, with what it did. It judges nothing for a payload it
+ * cannot read, a file that is gone, outside a checkout or of an ending oxfmt does not format, and a file that changed
+ * under the hook; laws that outlast the deadline say nothing, and the notice is said all the same.
+ */
+const editHookCall = Effect.fn("EditOnce.editHookCall")(function* (input: {
+  readonly payload: string
+  readonly here: string
+  readonly fixes: EditFixes
+  readonly started: number
+}): Effect.fn.Return<EditCall, RepoError, Repo | Platform> {
+  const edited = yield* editedIn({ payload: input.payload, endings: formatted })
+  if (O.isNone(edited)) return skipped
+  const ending = endingOf(edited.value.file)
+  const judged = { edited: edited.value, payload: input.payload, here: input.here }
+  if (edited.value.root !== input.here) {
+    const answer = yield* elsewhere(judged)
+    return { answer, done: O.none(), ending, outcome: judgedAs(answer) }
+  }
+  const done = yield* writtenOnce({ edited: edited.value, fixes: input.fixes })
+  if (EditWrite.is.ChangedUnder(done.written)) return { ...skipped, done: O.some(done), ending }
+  const left = yield* timeLeft(input.started)
+  const said = yield* lawHooksAnswerOn(judged).pipe(Effect.timeoutOption(left))
+  const answer = withNotice({ answer: O.flatten(said), done })
+  const outcome = O.isNone(said) ? "Skipped" : judgedAs(answer)
+  return { answer, done: O.some(done), ending, outcome }
+})
+
+/** The record line of one call: its counts, its ending and its times, and no path, name or code. */
+const recordOf = (at: {
+  readonly began: DateTime.Utc
+  readonly call: EditCall
+  readonly total: number
+}): EditRecord => {
+  const fixEnd = O.match(at.call.done, { onNone: (): FixStageEnd => "NotRun", onSome: (done) => done.fixEnd })
+  const refused = O.match(at.call.answer, { onNone: A.empty, onSome: (answer) => answer.refused })
+  const fixed = O.match(at.call.done, { onNone: A.empty, onSome: (done) => done.fixed })
+  return EditRecord.make({
+    v: 1,
+    at: at.began,
+    hook: "edit",
+    ending: at.call.ending,
+    outcome: at.call.outcome,
+    fixEnd,
+    passes: O.match(at.call.done, { onNone: () => 0, onSome: (done) => done.passes }),
+    deferred: O.match(at.call.done, { onNone: () => 0, onSome: (done) => done.deferred }),
+    failed: O.match(at.call.done, { onNone: A.empty, onSome: (done) => done.failed }),
+    laws: lawCountsOf({ fixed, refused }),
+    ms: EditTimes.make({
+      fix: O.match(at.call.done, { onNone: () => 0, onSome: (done) => done.fixMs }),
+      total: at.total
+    })
+  })
+}
+
+/**
+ * The record the context holds, as a test gives one (`EditRecords.layerAt`, `EditRecords.layerNone`), else the record of
+ * the clone the repository is in (`EditRecords.layer`).
+ */
+const recordsHere: Effect.Effect<EditRecordsShape, never, Repo | FileSystem.FileSystem | Path.Path> = EditRecords.pipe(
+  Effect.serviceOption,
+  Effect.flatMap(
+    O.match({
+      onNone: () => Effect.service(EditRecords).pipe(within(EditRecords.layer)),
+      onSome: Effect.succeed
+    })
+  )
+)
+
+/**
+ * One call of `hook edit` with its record line appended: the answer it says, none when the hook failed, counted as
+ * `Erred`. Appending never fails the call.
+ */
+const recordedCall = Effect.fn("EditOnce.recordedCall")(function* (input: {
+  readonly payload: string
+  readonly here: string
+  readonly fixes: EditFixes
+}): Effect.fn.Return<O.Option<LawHookAnswer>, never, Repo | Platform> {
+  const began = yield* DateTime.now
+  const started = yield* Clock.currentTimeMillis
+  const call = yield* editHookCall({ ...input, started }).pipe(
+    Effect.catchCause((cause) =>
+      Effect.logDebug("The edit hook failed; a hook never stops an edit", cause).pipe(
+        Effect.as<EditCall>({ ...skipped, outcome: "Erred" })
+      )
+    )
+  )
+  const total = yield* msSince(started)
+  const records = yield* recordsHere
+  const line = yield* Effect.try({
+    try: () => recordOf({ began, call, total }),
+    catch: () => Unencodable.make({ message: "The edit hook's record line" })
+  }).pipe(Effect.option)
+  yield* O.match(line, { onNone: () => Effect.void, onSome: records.append })
+  return call.answer
+})
+
+/**
+ * The program of `hook edit`: the refusals on standard error with exit 2, the notice and the idioms hint after them;
+ * else the notice and the idioms hint on standard output with exit 0; else nothing with exit 0.
+ *
+ * @category programs
+ */
+export const editHookMain = Effect.fn("EditOnce.editHookMain")(function* (
+  payload: string
+): Effect.fn.Return<void, HookRefused, Platform | Stdio.Stdio> {
+  const answer = yield* fromHere((here) => recordedCall({ payload, here, fixes: hereFixes }))
+  yield* sayAnswer(answer)
+})

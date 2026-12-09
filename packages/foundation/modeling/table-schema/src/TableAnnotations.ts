@@ -1,12 +1,12 @@
 /**
  * A row's optional default table, written on its schema: the annotations a contract package puts on a row and the
- * `effect/Schema` augmentation that types them.
+ * augmentation of `effect/Schema` (in its own declaration file) that types them.
  *
  * @packageDocumentation
  */
 
 import type * as A from "effect/Array"
-import { pipe } from "effect/Function"
+import { identity, pipe } from "effect/Function"
 import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
 
@@ -15,6 +15,7 @@ import { PropertyApiName } from "./Identifier.ts"
 import type { ColumnDrawing, ColumnOpening, OfferRemovals } from "./TableDefinition.ts"
 import { ColumnDefinition, TableOpening } from "./TableDefinition.ts"
 import { $I } from "./internal/identity.ts"
+import type {} from "./internal/schemaAnnotations.d.ts"
 
 /**
  * The keys of a row that hold a symbol: an `S.Opaque` class's `brand`, which is a type and never a field.
@@ -39,21 +40,6 @@ export type ColumnName<Row> = Exclude<Extract<keyof Row, string>, SymbolKeys<Row
 export interface TableAnnotationOf<Row> {
   readonly columns: A.NonEmptyReadonlyArray<ColumnName<Row>>
   readonly opening: TableOpening
-}
-
-declare module "effect/Schema" {
-  namespace Annotations {
-    interface Key<T> {
-      readonly dataTableColumn?: ColumnAnnotation | undefined
-      readonly dataTable?: never
-    }
-    interface Bottom<T, TypeParameters extends ReadonlyArray<Constraint>> {
-      readonly dataTable?:
-        | { readonly columns: A.NonEmptyReadonlyArray<string>; readonly opening: TableOpening }
-        | undefined
-      readonly dataTableColumn?: never
-    }
-  }
 }
 
 /**
@@ -174,7 +160,9 @@ type AnnotatedRow = S.Top & { readonly fields: S.Struct.Fields }
  *
  * @category constructors
  */
-export const tableAnnotationFor =
-  <Sch extends AnnotatedRow>(_row: Sch) =>
-  (annotation: TableAnnotationOf<Sch["Type"]>): TableAnnotationOf<Sch["Type"]> =>
-    annotation
+export const tableAnnotationFor: {
+  <Sch extends AnnotatedRow>(_row: Sch): (annotation: TableAnnotationOf<Sch["Type"]>) => TableAnnotationOf<Sch["Type"]>
+  <Fields extends S.Struct.Fields>(
+    _fields: Fields
+  ): (annotation: TableAnnotationOf<S.Struct<Fields>["Type"]>) => TableAnnotationOf<S.Struct<Fields>["Type"]>
+} = () => identity

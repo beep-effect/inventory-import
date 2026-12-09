@@ -4,35 +4,30 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
-import * as Atom from "effect/reactivity/Atom"
+
+import type { BoxAddons } from "@inventory/data-table/CellEdit.atoms"
+import { cellEditKit } from "@inventory/data-table/CellEdit.atoms"
+import { queryWords } from "@inventory/data-table/QueryWords.data"
+import { itemsNoun } from "@inventory/data-table/QueryWords.rules"
 
 import { facetsShown, itemRows, itemsWrite, shownRows, tableQuery, tableQueryRefused } from "./DataTable.atoms.ts"
 import { itemsAround } from "./DataTable.data.tsx"
 import { everyTypeViewBinding, itemsViewBinding } from "./DataTableView.atoms.ts"
 import type { DisplayColumn, TableBinding } from "./DerivedTable.binding.ts"
 import { openingOf } from "./DerivedTable.binding.ts"
-import {
-  everyTypeAll,
-  everyTypeFacets,
-  everyTypeQuery,
-  everyTypeRefused,
-  everyTypeShown
-} from "./EveryType.atoms.ts"
+import { bindingRefused, everyTypeHold, itemsHold } from "./DerivedTables.atoms.ts"
+import { everyTypeAll, everyTypeFacets, everyTypeQuery, everyTypeRefused, everyTypeShown } from "./EveryType.atoms.ts"
 import type { EveryTypeRow } from "./EveryType.data.tsx"
 import { everyTypeAround } from "./EveryType.data.tsx"
-import type { BoxAddons } from "@inventory/data-table/CellEdit.atoms"
-import { cellEditKit } from "@inventory/data-table/CellEdit.atoms"
-import { queryWords } from "@inventory/data-table/QueryWords.data"
-import { itemsNoun } from "@inventory/data-table/QueryWords.rules"
 import { readerLocale } from "./primitives/ReaderLocale.atoms.ts"
 import { itemNoticeOf } from "./source/ItemNotices.rules.ts"
 import { itemReadingOf } from "./source/ItemReadings.data.ts"
 import type { ItemRow } from "./source/ItemsSource.service.ts"
-import type { Held } from "@inventory/data-table/HoldInPlace.rules"
 
 // What a box shows beside what is typed in the Items table: the currency before a cost, the row's unit after a
 // quantity.
@@ -54,45 +49,45 @@ export const itemsBinding = Result.map(
   ({ table, view, opened, refused, summary }): TableBinding<ItemRow> => {
     const opening = openingOf(table)
     return {
-    id: "items",
-    label: "Items",
-    metadata: table.metadata,
-    columns: table.columns,
-    query: tableQuery,
-    view,
-    opened,
-    refused: Atom.make((get) => A.appendAll(get(tableQueryRefused), get(refused))),
-    shown: shownRows,
-    all: itemRows,
-    summary,
-    facets: facetsShown,
-    ...opening,
-    around: itemsAround,
-    display: [],
-    hold: Atom.make(O.none<Held<ItemRow>>()).pipe(Atom.keepAlive),
-    edit: O.some(
-      cellEditKit({
-        table: "items",
-        metadata: table.metadata,
-        kit: table.kit,
-        columns: table.columns,
-        own: itemReadingOf,
-        notice: itemNoticeOf,
-        rows: itemRows,
-        write: itemsWrite,
-        rowKey: opening.rowKey,
-        titleOf: opening.titleOf,
-        locale: readerLocale,
-        addons: itemAddons
-      })
-    ),
-    words: {
-      noun: itemsNoun,
-      search: queryWords.searchItems,
-      noneMatch: queryWords.noItemsMatch,
-      none: "No items yet."
+      id: "items",
+      label: "Items",
+      metadata: table.metadata,
+      columns: table.columns,
+      query: tableQuery,
+      view,
+      opened,
+      refused: bindingRefused({ query: tableQueryRefused, view: refused }),
+      shown: shownRows,
+      all: itemRows,
+      summary,
+      facets: facetsShown,
+      ...opening,
+      around: itemsAround,
+      display: [],
+      hold: itemsHold,
+      edit: O.some(
+        cellEditKit({
+          table: "items",
+          metadata: table.metadata,
+          kit: table.kit,
+          columns: table.columns,
+          own: itemReadingOf,
+          notice: itemNoticeOf,
+          rows: itemRows,
+          write: itemsWrite,
+          rowKey: opening.rowKey,
+          titleOf: opening.titleOf,
+          locale: readerLocale,
+          addons: itemAddons
+        })
+      ),
+      words: {
+        noun: itemsNoun,
+        search: queryWords.searchItems,
+        noneMatch: queryWords.noItemsMatch,
+        none: "No items yet."
+      }
     }
-  }
   }
 )
 
@@ -144,7 +139,7 @@ export const everyTypeBinding = Result.map(
     query: everyTypeQuery,
     view,
     opened,
-    refused: Atom.make((get) => A.appendAll(get(everyTypeRefused), get(refused))),
+    refused: bindingRefused({ query: everyTypeRefused, view: refused }),
     shown: everyTypeShown,
     all: everyTypeAll,
     summary,
@@ -153,7 +148,7 @@ export const everyTypeBinding = Result.map(
     around: everyTypeAround,
     display: [blanksColumn],
     edit: O.none(),
-    hold: Atom.make(O.none<Held<EveryTypeRow>>()).pipe(Atom.keepAlive),
+    hold: everyTypeHold,
     words: {
       noun: { one: "row", many: "rows" },
       search: "Search every type",

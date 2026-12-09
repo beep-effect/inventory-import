@@ -11,6 +11,7 @@ import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SchemaAST from "effect/SchemaAST"
+import * as Struct from "effect/Struct"
 
 import { ColumnAccess } from "@beep/table-schema/Edit"
 import type { PropertyApiName } from "@beep/table-schema/Identifier"
@@ -40,7 +41,9 @@ const readColumn: {
         onNone: () => Result.succeed(ColumnDefinition.make({ property: name, access: ColumnAccess.Enum.Reads })),
         onSome: (annotation) =>
           isColumnAnnotation(annotation)
-            ? Result.succeed(ColumnDefinition.make({ ...annotation, property: name, access: ColumnAccess.Enum.Reads }))
+            ? Result.succeed(
+                ColumnDefinition.make(Struct.assign(annotation, { property: name, access: ColumnAccess.Enum.Reads }))
+              )
             : Result.fail(problem.AnnotationNotRead.make({ field: name }))
       })
   })

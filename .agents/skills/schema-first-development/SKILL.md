@@ -170,8 +170,13 @@ Keep `Schema` as the source of truth for pure data models.
   takes the instance: `Picture.largest(picture)`, not a free `largestOf`. It
   may use only what the schema's file already imports; anything needing a
   service, another concept or a module that imports the schema back goes to
-  `.behavior.ts`. A `S.toTaggedUnion` const takes statics through
-  `SchemaUtils.withStatics` last in its pipe. Never a codec static. See
+  `.behavior.ts`. A named const takes its used statics through
+  `SchemaUtils.withStatics` last in its pipe. Use the exact codec name, as in
+  `Row.decodeUnknownEffect(value)`. Use `.equivalence` for structural equivalence,
+  and a named wire view such as `Row.FromJson.decodeEffect(text)` for another representation.
+  An ordinary array of values is `Row.Collection`, with JSON text under `Row.Collection.FromJson`.
+  A canonical preset such as `State.empty` lives on its owner and preserves the field defaults. See
+  [SF-8](../../../docs/standards/schema-first.md#sf-8-call-pure-data-operations-on-the-owning-schema) and
   `references/pattern-catalog.md` section 7a (EF-35c).
 - Prefer built-in schema constructors and checks before `S.makeFilter(...)`.
 - Treat broad exported/domain/boundary primitives such as `S.String`,
@@ -181,8 +186,9 @@ Keep `Schema` as the source of truth for pure data models.
   `description`.
 - Use `S.is(schema)` for guards, `S.toEquivalence(schema)` for comparisons, and
   `Arbitrary.schema(schema)` (`effect/Arbitrary`) for schema-modeled property tests.
-- Use `S.fromJsonString(S.Unknown)` or `S.fromJsonString(schema)` for JSON string
-  boundaries.
+- At a JSON text boundary call the owning view, such as `Row.FromJson.decodeEffect`.
+  Use `UnknownValue.FromJson` when only JSON syntax is known. Define a domain view with
+  `S.fromJsonString(schema)` when the boundary validates that domain.
 - Use `S.decodeUnknownEffect` / `S.decodeEffect` and `S.encodeUnknownEffect` /
   `S.encodeEffect` by default. Reach for `S.decodeUnknownResult`,
   `S.decodeResult`, or `S.decodeUnknownOption` only for deliberate
@@ -190,6 +196,8 @@ Keep `Schema` as the source of truth for pure data models.
   `S.decodeUnknownSync`, `S.encodeSync`, or `S.encodeUnknownSync`. If a
   legacy synchronous wrapper must still throw, convert Result failures with
   `Result.getOrThrowWith(...)` so raw schema issues do not escape the boundary.
+
+A tagged error owns its pure translation from a typed failure and explicit context. Use an operation name such as `CommandFailed.mapRemoveError(path)` when the error class reports several kinds of failure. Reserve `mapError` for an unambiguous translation. The caller owns recovery, retries and service access. [Error translation decision](../../../explorations/ideal-architecture/decisions/2026-12-05-schema-owned-error-translations.md)
 
 ## Escalation
 

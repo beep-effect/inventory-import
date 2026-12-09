@@ -24,7 +24,8 @@ import { orderable } from "@beep/table-schema/OrderingPolicy"
 import { PropertyType } from "@beep/table-schema/Property"
 import { isValue } from "@beep/table-schema/ValueBehavior"
 
-import type { Metadata, PropertyReader } from "./Metadata.rules.ts"
+import type { Metadata } from "./Metadata.rules.ts"
+import { readerOf } from "./Readers.rules.ts"
 import type { ResolvedColumn } from "./Resolve.rules.ts"
 import { saidOf } from "./Said.rules.ts"
 
@@ -385,13 +386,6 @@ export const groupOrder: {
   4,
   (own: Order.Order<unknown>, name: string, type: PropertyType, reading: OrderReading): Order.Order<unknown> =>
     PropertyType.guards.Boolean(type) ? Order.flip(own) : shownOrder(own, name, type, reading)
-)
-
-const readerOf: {
-  (name: string): <Row>(metadata: Metadata<Row>) => O.Option<PropertyReader<Row, unknown>>
-  <Row>(metadata: Metadata<Row>, name: string): O.Option<PropertyReader<Row, unknown>>
-} = dual(2, <Row>(metadata: Metadata<Row>, name: string): O.Option<PropertyReader<Row, unknown>> =>
-  A.findFirst(metadata.ordered, (reader) => reader.name === name)
 )
 
 /**

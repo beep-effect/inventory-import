@@ -14,7 +14,6 @@ import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as Logger from "effect/Logger"
 import * as ManagedRuntime from "effect/ManagedRuntime"
-import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 
@@ -114,7 +113,7 @@ it.live(
     const prerender = vi.mocked(ReactDOMStatic.prerender)
     prerender.mockRejectedValueOnce(reason)
     const renderError = yield* Effect.flip(drawn(matchStand))
-    assertTrue(S.is(RenderFailed)(renderError))
+    assertTrue(RenderFailed.is(renderError))
     expect(renderError.cause).toBe(reason)
 
     const read = vi.spyOn(Response.prototype, "text")
@@ -124,7 +123,7 @@ it.live(
     const body = failing(reason)
     read.mockImplementationOnce(body.text.bind(body))
     const bodyError = yield* Effect.flip(drawn(matchStand))
-    assertTrue(S.is(RenderBodyFailed)(bodyError))
+    assertTrue(RenderBodyFailed.is(bodyError))
     expect(bodyError.cause).toBe(reason)
   })
 )

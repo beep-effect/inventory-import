@@ -78,7 +78,7 @@ export type FilterInputOf<T extends PropertyTypeKind> = {
  * import { filterInputsFor } from "@beep/table-schema/Offers"
  *
  * const inputs = [filterInputsFor("Boolean"), filterInputsFor("Array"), filterInputsFor("String")]
- * inputs // => [["Facet", "Toggle", "Blank", "Exact"], ["Blank", "Contains"], ["Facet", "Range", "DateRange", "Blank", "Text", "Exact"]]
+ * inputs // => [["Facet", "Toggle", "Blank", "Exact"], ["Blank", "Contains"], ["Facet", "Range", "DateRange", "Toggle", "Blank", "Text", "Exact"]]
  * ```
  *
  * @category predicates

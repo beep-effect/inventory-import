@@ -17,7 +17,6 @@
 
 import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 
 import * as React from "react"
@@ -115,7 +114,7 @@ export function SignedIn(props: SignedInProps) {
         <Alert variant="destructive" className="mx-auto max-w-sm">
           {/* A piece of the page's code that did not load says so ("A newer version is out"), not that it failed. */}
           <AlertTitle>
-            {S.is(ChunkNotLoaded)(error.value) ? sayError(error.value, { fields: {} }).title : "Could not open the app"}
+            {ChunkNotLoaded.is(error.value) ? sayError(error.value, { fields: {} }).title : "Could not open the app"}
           </AlertTitle>
           <AlertDescription>
             <p>
@@ -124,7 +123,7 @@ export function SignedIn(props: SignedInProps) {
             </p>
             <div className="flex gap-2">
               {/* A piece of the page's code that did not load comes back only with a reload: asking again cannot. */}
-              {S.is(ChunkNotLoaded)(error.value) ? (
+              {ChunkNotLoaded.is(error.value) ? (
                 <Button variant="outline" size="sm" onClick={reloadAction.onClick}>
                   {reloadAction.label}
                 </Button>
