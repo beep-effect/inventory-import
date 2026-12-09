@@ -90,6 +90,7 @@ const mounted = [
   "agents",
   "app",
   "cache",
+  "changes",
   "check",
   "ci",
   "config-sync",

@@ -11,9 +11,21 @@
     // .gitignore leaves out, since a glob from the root does not read .gitignore.
     //
     // The Alchemy packages kept as files are the ones `vendor/alchemy/sources.json` names, hash for hash, and the
-    // overrides, the README's table and the lockfile agree with it (`beep vendor alchemy check`). About a second, so
-    // it runs every time and names no inputs.
-    "alchemy:check": { "cache": false },
+    // overrides, every package.json git lists, the README's table and the lockfile agree with it (`beep vendor alchemy
+    // check`). About a second, so it runs every time.
+    "alchemy:check": {
+      "cache": false,
+      "inputs": [
+        "$TURBO_ROOT$/.gitignore",
+        "$TURBO_ROOT$/vendor/alchemy/**",
+        "$TURBO_ROOT$/**/package.json",
+        "$TURBO_ROOT$/bun.lock",
+        "!$TURBO_ROOT$/**/node_modules/**",
+        "!$TURBO_ROOT$/.claude/worktrees/**",
+        "src/**"
+      ],
+      "outputs": []
+    },
     // No type assertion is written (oxlint, `.oxlintrc.assertions.jsonc`, from the root), and its lists only shrink
     // (`beep laws assertions`).
     "assertions:check": {
@@ -30,6 +42,12 @@
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
+        "$TURBO_ROOT$/packages/foundation/**/vendor.json",
+        "$TURBO_ROOT$/{apps,packages}/**/package.json",
+        "$TURBO_ROOT$/**/ledgers/assertions.json",
+        "$TURBO_ROOT$/**/ledgers/unsafe-asserts.json",
+        "$TURBO_ROOT$/decisions/*.md",
+        "$TURBO_ROOT$/{explorations,goals}/*/decisions/*.md",
         "src/**"
       ],
       "outputs": []
@@ -121,6 +139,7 @@
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
+        "$TURBO_ROOT$/packages/foundation/**/vendor.json",
         "src/**"
       ],
       "outputs": []
@@ -144,6 +163,8 @@
         "$TURBO_ROOT$/.gitignore",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        // The kit's manifests name the files the law leaves out.
+        "$TURBO_ROOT$/packages/foundation/**/vendor.json",
         "!$TURBO_ROOT$/**/node_modules/**",
         "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
@@ -170,6 +191,7 @@
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
         "$TURBO_ROOT$/**/ledgers/comment-paths.json",
+        "$TURBO_ROOT$/{apps,packages}/**/package.json",
         "src/**"
       ],
       "outputs": []
@@ -354,6 +376,8 @@
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
+        "$TURBO_ROOT$/{apps,packages}/**/package.json",
+        "$TURBO_ROOT$/**/ledgers/diagnostics.json",
         "src/**"
       ],
       "outputs": []
@@ -371,17 +395,45 @@
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
+        "$TURBO_ROOT$/packages/foundation/**/vendor.json",
         "src/**"
       ],
       "outputs": []
     },
-    "direction-classes:check": { "cache": false },
+    // Margins, paddings, insets and corners in UI source and the scratchpad's experiments are logical, not physical
+    // (`beep laws direction-classes`), but in the files its ledger names. Which packages are UI is read from their
+    // package.json, which also routes a file to its package's ledger part, and the kit's manifests leave out the files
+    // they hash. It runs alone, not in ledger-laws, but its ledger is held against main's, which turbo cannot hash:
+    // never replayed from the cache.
+    "direction-classes:check": {
+      "cache": false,
+      "inputs": [
+        "$TURBO_ROOT$/.gitignore",
+        "$TURBO_ROOT$/{apps,packages,scratchpad}/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "$TURBO_ROOT$/{apps,packages}/**/package.json",
+        "$TURBO_ROOT$/packages/foundation/**/vendor.json",
+        "!$TURBO_ROOT$/**/node_modules/**",
+        "!$TURBO_ROOT$/.claude/worktrees/**",
+        "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
+        "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
+        "$TURBO_ROOT$/**/ledgers/direction-classes.json",
+        "src/**"
+      ],
+      "outputs": []
+    },
     "docs:check": {
+      // Decisions and plans are read against those of main, and main is no file turbo can hash: never replayed from the
+      // cache.
+      "cache": false,
       "dependsOn": ["transit"],
       "inputs": [
         "$TURBO_ROOT$/DECISIONS.md",
-        // The help of the app's and the ontology's CLIs, read through their help-tree commands.
+        // The help of the app's, the ontology's, the agent record's and the app map's CLIs, read through their
+        // help-tree commands, and the app's manifest for its commands' page.
         "$TURBO_ROOT$/apps/inventory/cli/src/**",
+        "$TURBO_ROOT$/apps/inventory/package.json",
+        "$TURBO_ROOT$/packages/tooling/tool/agent-record/src/**",
+        "$TURBO_ROOT$/packages/tooling/tool/app-map/src/**",
         "$TURBO_ROOT$/packages/ontology/src/**",
         "$TURBO_ROOT$/packages/foundation/primitive/cli-help/src/**",
         "$TURBO_ROOT$/VERDICTS.md",
@@ -408,6 +460,7 @@
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
+        "$TURBO_ROOT$/packages/foundation/**/vendor.json",
         "src/**"
       ],
       "outputs": []
@@ -425,6 +478,7 @@
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
+        "$TURBO_ROOT$/packages/foundation/**/vendor.json",
         "src/**"
       ],
       "outputs": []
@@ -462,10 +516,25 @@
       "outputs": []
     },
     // Every file of screens exports components only (`beep laws fast-refresh`, `.oxlintrc.fast-refresh.jsonc`).
+    // It reads the code of the five screen folders `screenFolders` names (`internal/uiPackages.ts`) and of the
+    // scratchpad's experiments, through the installed oxlint, for which bun.lock stands; every package.json routes a file
+    // to its package's ledger part.
     "fast-refresh:check": {
       "passThroughEnv": ["RAYON_NUM_THREADS"],
       // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
-      "cache": false
+      "cache": false,
+      "inputs": [
+        "$TURBO_ROOT$/.oxlintrc.fast-refresh.jsonc",
+        "$TURBO_ROOT$/.gitignore",
+        "$TURBO_ROOT$/bun.lock",
+        "$TURBO_ROOT$/{apps/inventory/src/web,packages/foundation/ui-system/ui/src,packages/review/src,packages/access/web/src,packages/catalog/web/src,scratchpad/experiments}/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "$TURBO_ROOT$/{apps,packages}/**/package.json",
+        "!$TURBO_ROOT$/**/node_modules/**",
+        "!$TURBO_ROOT$/.claude/worktrees/**",
+        "$TURBO_ROOT$/**/ledgers/fast-refresh.json",
+        "src/**"
+      ],
+      "outputs": []
     },
     // Every Effect.fn and Effect.fnUntraced generator states Effect.fn.Return, and no function returns Effect.gen
     // (`beep laws fn-return`).
@@ -481,6 +550,7 @@
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
+        "$TURBO_ROOT$/packages/foundation/**/vendor.json",
         "src/**"
       ],
       "outputs": []
@@ -536,6 +606,7 @@
         "$TURBO_ROOT$/scratchpad/**/*.{ts,tsx,mts,mjs}",
         "$TURBO_ROOT$/apps/**/*.{ts,tsx,mts,mjs}",
         "$TURBO_ROOT$/packages/**/*.{ts,tsx,mts,mjs}",
+        "$TURBO_ROOT$/scripts/*.{mjs,ts}",
         "$TURBO_ROOT$/apps/**/package.json",
         "$TURBO_ROOT$/packages/**/package.json",
         "$TURBO_ROOT$/packages/**/vendor.json",
@@ -548,7 +619,19 @@
       ],
       "outputs": []
     },
-    "internals:check": { "cache": false },
+    // A package's exports against its files (`beep laws internals`): each workspace's package.json and vendor.json,
+    // and the files of its src, test, cli/src and cli/test, which every export target names today.
+    "internals:check": {
+      "cache": false,
+      "inputs": [
+        "$TURBO_ROOT$/{apps,packages}/**/{package,vendor}.json",
+        "$TURBO_ROOT$/{apps,packages}/**/{src,test}/**",
+        "!$TURBO_ROOT$/**/node_modules/**",
+        "!$TURBO_ROOT$/.claude/worktrees/**",
+        "src/**"
+      ],
+      "outputs": []
+    },
     // Every file git would commit, so its hash is the whole repository's, the scratchpad's experiments included: a
     // key in an experiment is refused like any other, and this is the one root task an edit there re-runs.
     "keys:check": {
@@ -566,6 +649,13 @@
         "$TURBO_ROOT$/package.json",
         "$TURBO_ROOT$/turbo.json"
       ],
+      "outputs": []
+    },
+    // Every law task names its inputs or is listed by name as reading the whole tree (`beep laws law-inputs`,
+    // goals/check-selection, step 3). It reads the two turbo.json files that declare law tasks (turbo adds this
+    // package's own) and the list in its own source, nothing else: replayed from the cache.
+    "law-inputs:check": {
+      "inputs": ["$TURBO_ROOT$/turbo.json", "src/**"],
       "outputs": []
     },
     // The laws that compare their ledger with main (`beep check ledger-laws`, goals/check-footprint, step 9), one
@@ -586,6 +676,9 @@
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
+        "$TURBO_ROOT$/packages/foundation/**/vendor.json",
+        "$TURBO_ROOT$/{apps,packages}/**/package.json",
+        "$TURBO_ROOT$/**/ledgers/literal-aliases.json",
         "src/**"
       ],
       "outputs": []
@@ -603,7 +696,30 @@
       ],
       "outputs": []
     },
-    "locale-format:check": { "cache": false },
+    // Reader formatting goes through the locale package and catalogs are checked against their cases (`beep laws
+    // locale-format`), in every code file but the tooling's, the deployment's, the app CLI's, the docs app's and the
+    // vendored, but in the files its ledger names. Every package.json routes a file to its package's ledger part, and
+    // the kit's manifests leave out the files they hash. The tooling's code is not left out of the inputs, since the
+    // law's own source is there. It runs alone, not in ledger-laws, but its ledger is held against main's, which turbo
+    // cannot hash: never replayed from the cache.
+    "locale-format:check": {
+      "cache": false,
+      "inputs": [
+        "$TURBO_ROOT$/.gitignore",
+        "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "$TURBO_ROOT$/{apps,packages}/**/package.json",
+        "$TURBO_ROOT$/packages/foundation/**/vendor.json",
+        "!$TURBO_ROOT$/**/node_modules/**",
+        "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
+        "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
+        "!$TURBO_ROOT$/.claude/worktrees/**",
+        "!$TURBO_ROOT$/{.agents,.codex,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
+        "!$TURBO_ROOT$/{vendor,packages/infra,apps/inventory/cli,apps/docs}/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "$TURBO_ROOT$/**/ledgers/locale-format.json",
+        "src/**"
+      ],
+      "outputs": []
+    },
     // bun.lock says what every package.json asks for, so a fresh `bun install` changes nothing (`beep deps
     // lockfile`). A copy of the manifests, and the patches and `file:` packages they name, is resolved again from
     // bun's cache, never the network, and compared with bun.lock byte for byte; the working tree is never written.
@@ -637,12 +753,26 @@
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
+        "$TURBO_ROOT$/packages/foundation/**/vendor.json",
         "src/**"
       ],
       "outputs": []
     },
+    // What a log, a span or a schema diagnostic may hold (`beep laws logging-privacy`), in every code file but the
+    // vendored: no ledger and no kit manifest.
     "logging-privacy:check": {
       "cache": false,
+      "inputs": [
+        "$TURBO_ROOT$/.gitignore",
+        "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "!$TURBO_ROOT$/**/node_modules/**",
+        "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
+        "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
+        "!$TURBO_ROOT$/.claude/worktrees/**",
+        "!$TURBO_ROOT$/{.agents,.codex,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
+        "!$TURBO_ROOT$/vendor/**",
+        "src/**"
+      ],
       "outputs": []
     },
     // A metric is declared in a .metrics.ts file and labelled through the meter helpers (`beep laws metrics`).
@@ -658,6 +788,7 @@
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
+        "$TURBO_ROOT$/packages/foundation/**/vendor.json",
         "src/**"
       ],
       "outputs": []
@@ -700,6 +831,8 @@
       "inputs": [
         "$TURBO_ROOT$/packages/**/package.json",
         "$TURBO_ROOT$/packages/**/turbo.json",
+        // The mutants' tasks walk from each package's mutants file and the files it names.
+        "$TURBO_ROOT$/packages/**/mutants/mutants.json",
         "$TURBO_ROOT$/packages/**/*.{ts,tsx}",
         "!$TURBO_ROOT$/**/node_modules/**",
         "src/**",
@@ -737,6 +870,7 @@
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
+        "$TURBO_ROOT$/packages/foundation/**/vendor.json",
         "src/**"
       ],
       "outputs": []
@@ -754,6 +888,7 @@
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
+        "$TURBO_ROOT$/packages/foundation/**/vendor.json",
         "src/**"
       ],
       "outputs": []
@@ -793,6 +928,7 @@
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
+        "$TURBO_ROOT$/packages/foundation/**/vendor.json",
         "src/**"
       ],
       "outputs": []
@@ -810,6 +946,9 @@
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
+        "$TURBO_ROOT$/packages/foundation/**/vendor.json",
+        "$TURBO_ROOT$/{apps,packages}/**/package.json",
+        "$TURBO_ROOT$/**/ledgers/option-identity.json",
         "src/**"
       ],
       "outputs": []
@@ -828,6 +967,7 @@
         "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "$TURBO_ROOT$/**/ledgers/or-die.json",
+        "$TURBO_ROOT$/{apps,packages}/**/package.json",
         "src/**"
       ],
       "outputs": []
@@ -866,7 +1006,26 @@
       ],
       "outputs": []
     },
-    "plural-helpers:check": { "cache": false },
+    // Plural words come from the message catalog (`beep laws plural-helpers`): the files and ledger routing of
+    // locale-format, with its own ledger, held against main's as that one is: never replayed from the cache.
+    "plural-helpers:check": {
+      "cache": false,
+      "inputs": [
+        "$TURBO_ROOT$/.gitignore",
+        "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "$TURBO_ROOT$/{apps,packages}/**/package.json",
+        "$TURBO_ROOT$/packages/foundation/**/vendor.json",
+        "!$TURBO_ROOT$/**/node_modules/**",
+        "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
+        "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
+        "!$TURBO_ROOT$/.claude/worktrees/**",
+        "!$TURBO_ROOT$/{.agents,.codex,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
+        "!$TURBO_ROOT$/{vendor,packages/infra,apps/inventory/cli,apps/docs}/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "$TURBO_ROOT$/**/ledgers/plural-helpers.json",
+        "src/**"
+      ],
+      "outputs": []
+    },
     // Every text file git would commit can change this answer.
     "private-paths:check": { "dependsOn": ["transit"], "cache": false },
     // No Promise is written (`beep laws promises`) but in an entry point it names: every code file git would commit
@@ -936,6 +1095,7 @@
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
         "$TURBO_ROOT$/**/ledgers/provenance.json",
+        "$TURBO_ROOT$/{apps,packages}/**/package.json",
         "src/**"
       ],
       "outputs": []
@@ -953,6 +1113,9 @@
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
+        "$TURBO_ROOT$/packages/foundation/**/vendor.json",
+        "$TURBO_ROOT$/{apps,packages}/**/package.json",
+        "$TURBO_ROOT$/**/ledgers/readonly.json",
         "src/**"
       ],
       "outputs": []
@@ -996,6 +1159,7 @@
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
+        "$TURBO_ROOT$/packages/foundation/**/vendor.json",
         "src/**"
       ],
       "outputs": []
@@ -1013,11 +1177,31 @@
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
+        "$TURBO_ROOT$/packages/foundation/**/vendor.json",
         "src/**"
       ],
       "outputs": []
     },
-    "schema-messages:check": { "cache": false },
+    // A schema annotation describes a value and a catalog words its issues (`beep laws schema-messages`): the files
+    // and ledger routing of locale-format, with its own ledger, held against main's as that one is: never replayed.
+    "schema-messages:check": {
+      "cache": false,
+      "inputs": [
+        "$TURBO_ROOT$/.gitignore",
+        "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "$TURBO_ROOT$/{apps,packages}/**/package.json",
+        "$TURBO_ROOT$/packages/foundation/**/vendor.json",
+        "!$TURBO_ROOT$/**/node_modules/**",
+        "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
+        "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
+        "!$TURBO_ROOT$/.claude/worktrees/**",
+        "!$TURBO_ROOT$/{.agents,.codex,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
+        "!$TURBO_ROOT$/{vendor,packages/infra,apps/inventory/cli,apps/docs}/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "$TURBO_ROOT$/**/ledgers/schema-messages.json",
+        "src/**"
+      ],
+      "outputs": []
+    },
     // Symbol resolution reads workspace package exports and their schemas, including maintained test code.
     "schema-operations:check": {
       "inputs": [
@@ -1045,6 +1229,7 @@
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
+        "$TURBO_ROOT$/packages/foundation/**/vendor.json",
         "src/**"
       ],
       "outputs": []
@@ -1062,6 +1247,7 @@
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
+        "$TURBO_ROOT$/packages/foundation/**/vendor.json",
         "src/**"
       ],
       "outputs": []
@@ -1123,6 +1309,7 @@
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
+        "$TURBO_ROOT$/packages/foundation/**/vendor.json",
         "src/**"
       ],
       "outputs": []
@@ -1174,6 +1361,7 @@
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
+        "$TURBO_ROOT$/packages/foundation/**/vendor.json",
         "src/**"
       ],
       "outputs": []
@@ -1191,6 +1379,7 @@
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
+        "$TURBO_ROOT$/packages/foundation/**/vendor.json",
         "src/**"
       ],
       "outputs": []
@@ -1208,12 +1397,26 @@
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
+        "$TURBO_ROOT$/packages/foundation/**/vendor.json",
         "src/**"
       ],
       "outputs": []
     },
-    // Git selects the code files. The law scans even tracked files that Turbo would omit.
-    "switch:check": { "cache": false },
+    // Git selects the code files, every one but `.agents/`'s: the try law's inputs (`try:check`).
+    "switch:check": {
+      "cache": false,
+      "inputs": [
+        "$TURBO_ROOT$/.gitignore",
+        "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "!$TURBO_ROOT$/**/node_modules/**",
+        "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
+        "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
+        "!$TURBO_ROOT$/.claude/worktrees/**",
+        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
+        "src/**"
+      ],
+      "outputs": []
+    },
     // No `_tag` is told apart or built by hand in our own code and every test (`beep laws tags`), with no file
     // excepted: a count per file would let one hand-written tag be swapped for another.
     "tags:check": {
@@ -1273,6 +1476,9 @@
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
+        "$TURBO_ROOT$/packages/foundation/**/vendor.json",
+        "$TURBO_ROOT$/{apps,packages}/**/package.json",
+        "$TURBO_ROOT$/**/ledgers/test-asserts.json",
         "src/**"
       ],
       "outputs": []
@@ -1290,6 +1496,9 @@
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
+        "$TURBO_ROOT$/packages/foundation/**/vendor.json",
+        "$TURBO_ROOT$/{apps,packages}/**/package.json",
+        "$TURBO_ROOT$/**/ledgers/test-bodies.json",
         "src/**"
       ],
       "outputs": []
@@ -1380,6 +1589,7 @@
         "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "$TURBO_ROOT$/**/ledgers/unchecked.json",
+        "$TURBO_ROOT$/{apps,packages}/**/package.json",
         "src/**"
       ],
       "outputs": []
@@ -1399,6 +1609,7 @@
         "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "$TURBO_ROOT$/**/ledgers/unions.json",
+        "$TURBO_ROOT$/{apps,packages}/**/package.json",
         "src/**"
       ],
       "outputs": []
@@ -1418,6 +1629,7 @@
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
         "$TURBO_ROOT$/**/ledgers/unrun-examples-check.json",
+        "$TURBO_ROOT$/{apps,packages}/**/package.json",
         "src/**"
       ],
       "outputs": []
@@ -1479,15 +1691,29 @@
         "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "$TURBO_ROOT$/**/ledgers/waits.json",
+        "$TURBO_ROOT$/{apps,packages}/**/package.json",
         "src/**"
       ],
       "outputs": []
     },
     // Every ...Words value is a table of constants in a .data.ts, and every ...Sentence function is in a .rules.ts
     // (`beep laws words`), but in the files its ledger names.
+    // Which packages are UI is read from their package.json, which also routes a file to its package's ledger part.
     "words:check": {
       // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
-      "cache": false
+      "cache": false,
+      "inputs": [
+        "$TURBO_ROOT$/.gitignore",
+        "$TURBO_ROOT$/{apps,packages,scratchpad}/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "$TURBO_ROOT$/{apps,packages}/**/package.json",
+        "!$TURBO_ROOT$/**/node_modules/**",
+        "!$TURBO_ROOT$/.claude/worktrees/**",
+        "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
+        "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
+        "$TURBO_ROOT$/**/ledgers/words.json",
+        "src/**"
+      ],
+      "outputs": []
     },
     // Every workflow file has the fingerprint the pre-push plan was reviewed against (`beep laws
     // workflow-fingerprints`). It reads no git and no main, so its result is replayed while these hold.

@@ -23,6 +23,7 @@ export const Group = LiteralKit([
   "agents",
   "app",
   "cache",
+  "changes",
   "check",
   "ci",
   "config-sync",
@@ -71,6 +72,7 @@ export declare namespace Group {
     | "agents"
     | "app"
     | "cache"
+    | "changes"
     | "check"
     | "ci"
     | "config-sync"
