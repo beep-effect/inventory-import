@@ -39,9 +39,11 @@ import { Email } from "@beep/schema/Email"
 import { integrationSiteWorker, turnstileTestKeys } from "@inventory/access-host/IntegrationStage"
 
 import { CommandFailed } from "../../Cli.errors.ts"
-import { example } from "../../Door.data.ts"
+import { examples } from "../../Door.data.ts"
 import { trialMailProblem } from "./TrialMailBindings.rules.ts"
 import { RemovalRecord, trialRun } from "./TrialRemoval.task.ts"
+import type { MarkVerified } from "./TrialSso.task.ts"
+import { entraSettings, registerEntraSso } from "./TrialSso.task.ts"
 import { trialWidgetBindingProblem } from "./TrialWidget.rules.ts"
 
 const failed = (message: string) => CommandFailed.make({ message })
@@ -255,6 +257,43 @@ const prepare = Effect.fn("auth.prepareTrial")(function* (input: {
   if (existing.rowCount !== 3) return yield* failed("The existing trial identities differ from the requested fixture.")
   yield* seedHandMembers({ ...input, pool, fixtures: [mailbox, reviewer, operatorEmail] })
   yield* Console.log("Prepared the three synthetic identities and the Prairie directory binding.")
+}, Effect.scoped)
+
+/**
+ * Register Prairie's Entra providers on the stage, and mark their domain verified on the trial branch this run
+ * verified: the integration stage's own store, never another.
+ */
+const entraSso = Effect.fn("auth.entraSso")(function* (
+  connection: Redacted.Redacted<string>
+): Effect.fn.Return<void, CommandFailed | Config.ConfigError, Scope.Scope | HttpClient.HttpClient> {
+  const settings = yield* entraSettings
+  const pool = yield* Effect.acquireRelease(
+    Effect.sync(() => new Pool({ connectionString: Redacted.value(connection), max: 1 })),
+    (pool) => Effect.promise(() => pool.end())
+  )
+  const markVerified: MarkVerified = Effect.fnUntraced(function* ({ providerIds, organizationId, domain }) {
+    const params = [providerIds, organizationId, Redacted.value(domain)]
+    const marked = yield* Effect.tryPromise({
+      try: () =>
+        pool.query(
+          `UPDATE "ssoProvider" SET "domainVerified"=true
+          WHERE "providerId"=ANY($1::text[]) AND "organizationId"=$2 AND domain=$3 AND "domainVerified" IS NOT TRUE`,
+          params
+        ),
+      catch: () => failed("PostgreSQL could not mark the SSO domain verified.")
+    })
+    const verified = yield* Effect.tryPromise({
+      try: () =>
+        pool.query(
+          `SELECT "providerId" FROM "ssoProvider"
+          WHERE "providerId"=ANY($1::text[]) AND "organizationId"=$2 AND domain=$3 AND "domainVerified"`,
+          params
+        ),
+      catch: () => failed("The SSO providers could not be read back.")
+    })
+    return { marked: marked.rowCount ?? 0, verified: verified.rowCount ?? 0 }
+  })
+  yield* registerEntraSso({ settings, markVerified })
 }, Effect.scoped)
 
 type TrialSite = {
@@ -531,11 +570,13 @@ const trialSite = Effect.fn("auth.trialSite")(function* ({
 const trial = Effect.fn("auth.trial")(function* ({
   prepare: seed,
   recordRemoval,
-  accessOnly
+  accessOnly,
+  sso
 }: {
   readonly recordRemoval: boolean
   readonly prepare: boolean
   readonly accessOnly: boolean
+  readonly sso: boolean
 }): Effect.fn.Return<
   void,
   CommandFailed | Config.ConfigError,
@@ -569,6 +610,7 @@ const trial = Effect.fn("auth.trial")(function* ({
       inbox: O.isSome(resendFrom)
     })
   if (seed) yield* prepare({ accountId, databaseId, connection, mailbox: target.mailbox, accessOnly })
+  if (sso) yield* entraSso(connection)
 })
 
 /**
@@ -590,6 +632,10 @@ export const authTrialCommand = Command.make(
     prepare: Flag.Boolean("prepare").pipe(
       Flag.withDescription("Create the synthetic fixture after verifying the deployed stage"),
       Flag.withDefault(false)
+    ),
+    sso: Flag.Boolean("sso").pipe(
+      Flag.withDescription("Register Prairie's Entra OIDC and SAML providers and check where each sign-in starts"),
+      Flag.withDefault(false)
     )
   },
   trial
@@ -598,5 +644,8 @@ export const authTrialCommand = Command.make(
     Layer.mergeAll(cloudflareCredentials, neonCredentials, FetchHttpClient.layer, SecureRandom.layerWebCrypto)
   ),
   Command.withDescription("Verify the deployed integration hostname, both Worker bindings and the trial branch."),
-  example({ words: "--prepare", does: "Verifies the stage and prepares its synthetic accounts" })
+  examples([
+    { words: "--prepare", does: "Verifies the stage and prepares its synthetic accounts" },
+    { words: "--sso", does: "Registers Prairie's Entra SSO providers, once, and checks their sign-in routes" }
+  ])
 )
