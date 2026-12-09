@@ -110,7 +110,7 @@ layer(NodeFileSystem.layer)("PostgreSQL SCIM on the site Worker", (it) => {
           A.map(["id", ...R.keys(shape.fields)], (column) => table + "." + column)
         )
       )
-      expect(R.keys(requested)).toHaveLength(31)
+      expect(R.keys(requested)).toHaveLength(32)
       // Inventory owns the account recovery history. Better Auth only declares the fields it reads.
       const stored = HashSet.union(
         expected,
