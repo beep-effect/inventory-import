@@ -4,7 +4,7 @@ title: Verification ladder
 description: Which of the techniques that turn agent judgment into deterministic checks this repository holds, which it lacks, and which gap is worth a goal, from a census of seven rungs and three scratch trials.
 status: active
 stage: research
-next: The census of every rung against the repository and Benjamin's testing list, from three research lanes checked by sceptics; then the three trials.
+next: The three trials, after main is green. The census is in and its six questions are decided.
 ---
 
 # Verification ladder
@@ -20,7 +20,8 @@ worth a goal?
 
 ## The rungs, as read on 2026-12-08
 
-A first reading, from the goals and a search of the code. The census replaces it.
+A first reading, from the goals and a search of the code. The
+[census](research/01-the-ladder-rung-by-rung-and-checked.md) replaces it.
 
 | Rung | Held | Not found |
 | --- | --- | --- |
@@ -38,14 +39,24 @@ Three scratch trials, chosen by Benjamin with the packet
 ([decision](decisions/2026-12-08-one-packet-and-three-trials.md)):
 
 1. A model of what Verify leaves out: the confirm writer and the take-back walk as a protocol across requests (two
-   presses at once, a stop midway, a retry), in TLA+ or Quint as the census picks
+   presses at once, a stop midway, a retry)
    ([decision](decisions/2026-12-09-trial-1-models-only-what-verify-leaves-out.md)). It models nothing Verify
-   already proves.
+   already proves. It is written in Quint and checked with TLC
+   ([decision](decisions/2026-12-09-trial-1-is-written-in-quint-and-checked-with-tlc.md)), and its traces are
+   replayed on the real writer by a thin driver
+   ([decision](decisions/2026-12-09-trial-1-replays-its-traces-on-the-real-writer.md)).
 2. Bombadil, a property-based tester of web screens, on the import's screens.
 3. A generated verify skill: a scripted way to start the app, drive one feature as a person does and keep the
-   evidence.
+   evidence. It follows the contract of pstack's `create-verification-skill` and is written into `.agents/skills`
+   ([decision](decisions/2026-12-09-the-verify-skill-follows-pstacks-contract-in-the-agent-kit.md)).
 
 A trial is done when it has been seen to fail on a broken variant of the code it guards.
+
+## Research
+
+| Report | What it holds |
+| --- | --- |
+| [01 The ladder, rung by rung and checked](research/01-the-ladder-rung-by-rung-and-checked.md) | What the repository holds on each rung, the best tool for each gap, the ranked gaps, the three trials, a draft of the rule evals and the census of stray Markdown. Three lanes; 95 of 307 claims read by sceptics: 89 confirmed, 5 corrected, 1 refuted. |
 
 ## Decisions
 
@@ -55,6 +66,12 @@ A trial is done when it has been seen to fail on a broken variant of the code it
 - [Stray Markdown is refused by a folder rule](decisions/2026-12-08-stray-markdown-is-refused-by-a-folder-rule.md)
 - [Rule evals are designed here and built in agent-loop](decisions/2026-12-08-rule-evals-are-designed-here-and-built-in-agent-loop.md)
 - [Trial 1 models only what Verify leaves out](decisions/2026-12-09-trial-1-models-only-what-verify-leaves-out.md)
+- [Trial 1 is written in Quint and checked with TLC](decisions/2026-12-09-trial-1-is-written-in-quint-and-checked-with-tlc.md)
+- [Trial 1 replays its traces on the real writer](decisions/2026-12-09-trial-1-replays-its-traces-on-the-real-writer.md)
+- [The Markdown law allows the twenty-seven files by pattern](decisions/2026-12-09-the-markdown-law-allows-the-twenty-seven-files-by-pattern.md)
+- [The verify skill follows pstack's contract, in the agent kit](decisions/2026-12-09-the-verify-skill-follows-pstacks-contract-in-the-agent-kit.md)
+- [Rule evals pilot on three runs and prune on five](decisions/2026-12-09-rule-evals-pilot-on-three-runs-and-prune-on-five.md)
+- [Rule evals run on Harbor](decisions/2026-12-09-rule-evals-run-on-harbor.md)
 
 Two decisions of the [architecture log](../ideal-architecture/README.md) bound this packet: new goals enter
 [one in, one out](../ideal-architecture/decisions/2026-12-08-packets-open-now-and-goals-go-one-in-one-out.md), and
@@ -65,3 +82,5 @@ its research [starts now on three lanes](../ideal-architecture/decisions/2026-12
 - 2026-12-08 — Opened from Benjamin's answers by dialog. Three decisions recorded. Research lanes started.
 - 2026-12-09 — The first reading said rung 4 held nothing. That was wrong: Verify proves the model's own rules with
   a solver. The table says so now, and the first trial's question was put to Benjamin with that in front of him.
+- 2026-12-09 — The first report: the census of every rung, from three research lanes, with 95 of 307 claims read
+  by sceptics. Benjamin answered its six questions by dialog; six decisions recorded.
