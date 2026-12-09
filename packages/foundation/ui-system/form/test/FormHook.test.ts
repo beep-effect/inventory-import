@@ -48,6 +48,7 @@ import * as NativeSelect from "@inventory/ui/components/native-select"
 import * as Switch from "@inventory/ui/components/switch"
 import * as Textarea from "@inventory/ui/components/textarea"
 
+import type { FormSubmitButtonProps } from "../src/Form.component.tsx"
 import {
   FormChoiceField,
   FormLongTextField,
@@ -429,12 +430,9 @@ describe("the form's button", () => {
     readonly spinner?: boolean
   }): string => {
     const { form, ...props } = options
+    const drawn: FormSubmitButtonProps = { ...props, children: "Sign in" }
     return ReactDOMServer.renderToStaticMarkup(
-      React.createElement(
-        formContext.Provider,
-        { value: form },
-        React.createElement(FormSubmitButton, { ...props, children: "Sign in" })
-      )
+      React.createElement(formContext.Provider, { value: form }, React.createElement(FormSubmitButton, drawn))
     )
   }
 

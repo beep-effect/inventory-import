@@ -93,6 +93,7 @@ Each law of `bun run beep laws`, what it checks and its reach: what another proj
 | `block-files` | Every block of a model is in a file of its own ending, and .command.ts and .external.ts hold only their block | offered to beep-effect |
 | `boundaries` | Every workspace imports only what it declares and what its family and layer allow | offered to beep-effect |
 | `cause-string` | No String(cause) or ${cause} outside a test: a cause is made text by Formatter.format | offered to beep-effect |
+| `ci-partitions` | Every workspace's task of the full tier and each half of the root laws is held exactly once by the partition table (CiPartitions.data.ts), whole or in every part, and every name and profile rule a partition gives exists | own |
 | `collections` | Every collection is HashMap, HashSet, MutableHashMap or MutableHashSet, never the native Map or Set | offered to beep-effect |
 | `comment-paths` | No comment names a repository path: code is named in backticks or linked with {@link} | offered to beep-effect |
 | `component-names` | A .screen.tsx declares one component named for its stem; every component a .component.tsx exports starts with its stem | own |
@@ -123,12 +124,13 @@ Each law of `bun run beep laws`, what it checks and its reach: what another proj
 | `fast-refresh` | Every file of screens exports components only, so fast refresh keeps its state | offered to the kit |
 | `fn-return` | Every Effect.fn and Effect.fnUntraced generator states Effect.fn.Return<A, E, R>, and no function returns Effect.gen | offered to beep-effect |
 | `format` | Every file is as oxfmt writes it (oxfmt --check); nothing is written | kit |
-| `format-hook` | The edit hook after Edit, Write and MultiEdit: formats the file Claude Code's payload names with its checkout's oxfmt | offered to the kit |
+| `format-hook` | Formats the file Claude Code's payload names with its checkout's oxfmt, for a checkout whose settings still call it; the edit hook is now hook edit, which formats the file and runs the laws | offered to the kit |
 | `hazards` | A hazard is a line // hazard: in a function's body and the Gotchas section of a declaration's doc block | offered to beep-effect |
 | `identity` | Checks that each declaration takes its name from its package composer | offered to beep-effect |
 | `imports` | Every Effect import comes from its module's own path under its one name | offered to beep-effect |
 | `internals` | Each place a workspace breaks a rule of the public-surface standard, by rule, package, file and line. Owned breaks fail the check | offered to beep-effect |
 | `keys` | No key-shaped string is in any file git would commit | offered to the kit |
+| `law-inputs` | Every law task names its inputs or is listed as reading the whole tree | own |
 | `literal-aliases` | Every named set of words is a LiteralKit, never a type alias that is a union of string literals, but in the files listed | offered to beep-effect |
 | `literal-case` | Every literal member and tag is PascalCase, or its call carries the mark literal-case with why it keeps its spelling | offered to beep-effect |
 | `locale-format` | Reader formatting goes through @beep/locale and catalogs are checked against their cases | own |
@@ -136,6 +138,7 @@ Each law of `bun run beep laws`, what it checks and its reach: what another proj
 | `logging-privacy` | Check log arguments and keys, Redacted openings and schema diagnostics | offered to beep-effect |
 | `lower` | Lower any ledger of a dual or shape-rules law to what the tree holds; since the sweep there is none | own |
 | `metrics` | No metric made outside a .metrics.ts file, and none labelled past the allowed subset | offered to beep-effect |
+| `misused-spread` | No class instance, iterable or string is spread, in any code file git would commit outside .agents | offered to beep-effect |
 | `model-inputs` | Every file a model reaches through its relative imports is an input of verify | own |
 | `module-folders` | Every file of a package with module folders sits in a listed module, every test in test/<Module>/ | offered to beep-effect |
 | `module-headers` | Every module opens with a JSDoc header closed by @packageDocumentation, and every source module has one | offered to beep-effect |
@@ -210,6 +213,7 @@ The rules in `docs/standards/`, one file a subject, each with what it covers. A 
 | [Imports](standards/imports.md) | How every file's imports are ordered, which path reaches which file, and how React and the app's alias are written; Benjamin's rules of 2026-11-29, each with the check that holds it. | 9: 9 checked by a command, 0 judged | offered to beep-effect |
 | [Public surface and internals](standards/internals.md) | What a package offers and what it keeps under internal/, as Benjamin answered it on 2026-12-03; each rule beside Effect's form, with the command that checks it and whether that command refuses yet. | 14: 14 checked by a command, 0 judged | offered to beep-effect |
 | [A reader’s language and time zone](standards/locale.md) | How to carry a message case, word it for a reader, preserve what an import recorded and fill Spanish catalogs. | none numbered yet | kit |
+| [Misused spread](standards/misused-spread.md) | No spread copies what it loses, a class instance's prototype, an iterable's items or a string's characters; a class instance is copied with Struct.assign, and a check that reads every file's types holds it. | none numbered yet | offered to beep-effect |
 | [A new package is made by the command](standards/new-packages.md) | A package of an offered family (context, drivers, foundation, tooling, ui-system) is made with `bun run beep create-package`, never by copying a sibling; a foundation package of the kind `browser` gets a DOM project with no Node types and the browser lint; a package with module folders (a context's web layer, a review package) is made with its first module (`--module`), listed in `beep.modules`, its data file `src/<Module>/<Module>.data.ts` holding the module's name and its first test in `test/<Module>/`, which reads that name. No shell needs an edit by hand, and the command's slow test holds every family to the 35 laws it lists. | none numbered yet | offered to beep-effect |
 | [No switch statement](standards/no-switch.md) | Use the owning union's match API or effect/Match for dispatch. A switch statement fails the repository check and gets an advisory hint from the idioms hook. | none numbered yet | offered to beep-effect |
 | [No throw statement](standards/no-throw.md) | Code that can fail is an Effect, or a Result or an Option outside one, never a throw statement, in every code file and in the examples of doc comments; a test double that must fail as the platform does calls the one helper; a check that reads every file's syntax tree holds it, with what it does not read and why. | none numbered yet | offered to beep-effect |

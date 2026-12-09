@@ -2,6 +2,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withLiteralKitStatics } from "@beep/schema/SchemaUtils"
 import { describe, expect, expectTypeOf, it } from "@effect/vitest"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 
 describe("LiteralKit whole-schema guard", () => {
   it("keeps callable and keyed guards on a mixed kit", () => {
@@ -36,7 +37,7 @@ describe("LiteralKit whole-schema guard", () => {
     expect(Kit.is.arguments("arguments")).toBe(true)
     expect(Kit.is.call("call")).toBe(true)
     expect(Reflect.ownKeys(Kit.is)).toEqual(Reflect.ownKeys(Kit.Enum))
-    expect(Reflect.ownKeys({ ...Kit.is })).toEqual(Reflect.ownKeys(Kit.Enum))
+    expect(Reflect.ownKeys(Struct.assign(Kit.is, {}))).toEqual(Reflect.ownKeys(Kit.Enum))
   })
 
   it("uses the rebuilt schema for the whole guard and retains literal guards", () => {

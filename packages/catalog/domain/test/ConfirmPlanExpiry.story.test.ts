@@ -13,6 +13,7 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import type * as Scope from "effect/Scope"
+import * as Struct from "effect/Struct"
 
 import * as Domain from "@alchemy.run/domain"
 import * as InMemory from "@alchemy.run/domain/InMemory"
@@ -60,7 +61,9 @@ it.effect(
     )
     assertTrue(ImportState.guards.Open(staged))
     for (const accepted of ["unrecorded", "Unrecorded"]) {
-      const state = ImportState.Open.make({ ...staged, planHistory: ConfirmPlanHistory.make({ accepted, fenced: "" }) })
+      const state = ImportState.Open.make(
+        Struct.assign(staged, { planHistory: ConfirmPlanHistory.make({ accepted, fenced: "" }) })
+      )
       const result = yield* AuthorizeConfirmPlanExpiry.decide(
         state,
         AuthorizeConfirmPlanExpiry.Command.make({

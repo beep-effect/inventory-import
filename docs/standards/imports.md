@@ -48,7 +48,8 @@ import { columnsOf } from "./internal/importColumns.ts"
 
 The layers read top to bottom are the dependency direction `laws boundaries` holds. oxfmt is pinned exactly in the
 root catalog (`"oxfmt": "0.80.0"`), so the order changes only in a pull request that upgrades it, and the Edit/Write
-hook (`bun run beep laws format-hook`) formats each file an agent writes. The layers are `sortImports` in `.oxfmtrc.json`.
+hook (`bun run beep hook edit`) formats each file an agent writes before its laws judge it (`bun run beep laws
+format-hook` formats one file the same way, for a checkout that still calls it). The layers are `sortImports` in `.oxfmtrc.json`.
 The check is part of `bun run check` (`bun run beep laws format`); `bun run format` repairs it.
 
 Check: `bun run beep laws format`

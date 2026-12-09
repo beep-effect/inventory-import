@@ -26,6 +26,7 @@ import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as AiError from "effect/ai/AiError"
 import * as LanguageModel from "effect/ai/LanguageModel"
 import * as Headers from "effect/http/Headers"
@@ -773,7 +774,7 @@ describe("over OpenRouter's real client", () => {
     layer(
       OpenRouterTest.overHttp(
         // As in development: the provider's text is logged, with the key cut out of it.
-        OpenRouterSettings.make({ ...settings, providerText: true, apiKey: O.some(Redacted.make(key)) }),
+        OpenRouterSettings.make(Struct.assign(settings, { providerText: true, apiKey: O.some(Redacted.make(key)) })),
         () => {
           MutableRef.increment(refusedCalls)
           return Response.json(

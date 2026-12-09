@@ -2,7 +2,8 @@
  * What `lint:fix` runs, as a pure plan: the oxlint fixes the lint and the root's two import laws apply, then oxfmt, over
  * the changed files or, with `--full`, every file git knows. The imports law's repair runs before the plan, in the same
  * process (`LintFix.task.ts`). It is beep-effect's `lint:fix` (`biome check --write` on
- * the changed files) for this repository's oxlint and oxfmt.
+ * the changed files) for this repository's oxlint and oxfmt. The laws' safe fixes run in the same process too, and
+ * `SafeFixesRun` is what they did, as the run prints it.
  *
  * @packageDocumentation
  */
@@ -128,6 +129,179 @@ export declare namespace LintFixPlan {
   export interface Encoded {
     readonly steps: ReadonlyArray<LintFixStep.Encoded>
     readonly sentence: string
+  }
+}
+
+/**
+ * What the safe fixes made of one file in a lint:fix run
+ *
+ * **Details**
+ *
+ * `Fixed`: the fixes' text was written back; `laws` names the law of each place written, once a place, in the order
+ * written. `Unchanged`: no fix wrote anything, or no law with a fix reads the file. `Left`: the file was left as it
+ * was, because a fix stopped, the fixes did not settle, the text could not be read, a fix's rewrites made text that
+ * could not be read, or the file changed while it was fixed; `laws` names the laws concerned (none when the text
+ * itself could not be read) and `why` says what happened.
+ *
+ * @category models
+ */
+export const SafeFixFile = S.TaggedUnion({
+  Fixed: {
+    file: S.NonEmptyString.pipe(S.annotateKey({ description: "The file, from the repository's root" })),
+    laws: S.NonEmptyArray(S.NonEmptyString.pipe(S.annotateKey({ description: "The law of one place written" }))).pipe(
+      S.annotateKey({ description: "The check name of each place's law, once a place" })
+    )
+  },
+  Unchanged: {
+    file: S.NonEmptyString.pipe(S.annotateKey({ description: "The file, from the repository's root" }))
+  },
+  Left: {
+    file: S.NonEmptyString.pipe(S.annotateKey({ description: "The file, from the repository's root" })),
+    laws: S.Array(S.NonEmptyString.pipe(S.annotateKey({ description: "The check name of one law concerned" }))).pipe(
+      S.annotateKey({ description: "The laws concerned; none when the text itself could not be read" })
+    ),
+    why: S.NonEmptyString.pipe(S.annotateKey({ description: "Why the file was left as it was" }))
+  }
+}).pipe($I.annotate("SafeFixFile", { description: "What the safe fixes made of one file in a lint:fix run" }))
+
+export type SafeFixFile = typeof SafeFixFile.Type
+
+export declare namespace SafeFixFile {
+  /**
+   * Narrows `SafeFixFile` to records whose `_tag` is `"Fixed"`.
+   *
+   * @category models
+   */
+  export type Fixed = Extract<SafeFixFile, { readonly _tag: "Fixed" }>
+  /**
+   * The wire representation of the `Fixed` case of `SafeFixFile` is available as `Encoded`.
+   *
+   * @category models
+   */
+  export namespace Fixed {
+    /**
+     * The `Fixed` case of `SafeFixFile` in its serialized form, with `file` and `laws`.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "Fixed"
+      readonly file: string
+      readonly laws: A.NonEmptyReadonlyArray<string>
+    }
+  }
+  /**
+   * Narrows `SafeFixFile` to records whose `_tag` is `"Unchanged"`.
+   *
+   * @category models
+   */
+  export type Unchanged = Extract<SafeFixFile, { readonly _tag: "Unchanged" }>
+  /**
+   * The wire representation of the `Unchanged` case of `SafeFixFile` is available as `Encoded`.
+   *
+   * @category models
+   */
+  export namespace Unchanged {
+    /**
+     * The `Unchanged` case of `SafeFixFile` in its serialized form, with `file`.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "Unchanged"
+      readonly file: string
+    }
+  }
+  /**
+   * Narrows `SafeFixFile` to records whose `_tag` is `"Left"`.
+   *
+   * @category models
+   */
+  export type Left = Extract<SafeFixFile, { readonly _tag: "Left" }>
+  /**
+   * The wire representation of the `Left` case of `SafeFixFile` is available as `Encoded`.
+   *
+   * @category models
+   */
+  export namespace Left {
+    /**
+     * The `Left` case of `SafeFixFile` in its serialized form, with `file`, `laws` and `why`.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "Left"
+      readonly file: string
+      readonly laws: ReadonlyArray<string>
+      readonly why: string
+    }
+  }
+  /**
+   * The encoded form accepted by the `SafeFixFile` schema.
+   *
+   * @category models
+   */
+  export type Encoded = Fixed.Encoded | Unchanged.Encoded | Left.Encoded
+}
+
+/**
+ * One law's safe fixes in a lint:fix run
+ *
+ * **Details**
+ *
+ * `law` is the law's check name (`hazards:check`); `files` counts the files it wrote in and `places` the places it
+ * wrote, over the run.
+ *
+ * @category models
+ */
+export class LintLawFixed extends S.Opaque<LintLawFixed, { readonly brand: unique symbol }>()(
+  S.Struct({
+    law: S.NonEmptyString.pipe(S.annotateKey({ description: "The law's check name" })),
+    files: S.Natural.pipe(S.annotateKey({ description: "The files it wrote in" })),
+    places: S.Natural.pipe(S.annotateKey({ description: "The places it wrote" }))
+  }).pipe($I.annotate("LintLawFixed", { description: "One law's safe fixes in a lint:fix run" }))
+) {}
+export declare namespace LintLawFixed {
+  /**
+   * `LintLawFixed` on the wire.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly law: string
+    readonly files: number
+    readonly places: number
+  }
+}
+
+/**
+ * What the safe fixes did in a lint:fix run
+ *
+ * **Details**
+ *
+ * `fixed` holds each law that wrote, by its check name; `left` the files left as they were, each with why. A law's
+ * fix leaves a file that law's ledger holds places for: the runner of the safe fixes guards it (`LedgerGuard`), so
+ * the run neither counts nor names such a file.
+ *
+ * @category models
+ */
+export class SafeFixesRun extends S.Opaque<SafeFixesRun, { readonly brand: unique symbol }>()(
+  S.Struct({
+    fixed: S.Array(LintLawFixed).pipe(S.annotateKey({ description: "Each law that wrote, by its check name" })),
+    left: S.Array(SafeFixFile.cases.Left.pipe(S.annotateKey({ description: "One file left as it was" }))).pipe(
+      S.annotateKey({ description: "The files left as they were, each with why" })
+    )
+  }).pipe($I.annotate("SafeFixesRun", { description: "What the safe fixes did in a lint:fix run" }))
+) {}
+export declare namespace SafeFixesRun {
+  /**
+   * `SafeFixesRun` on the wire.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly fixed: ReadonlyArray<LintLawFixed.Encoded>
+    readonly left: ReadonlyArray<SafeFixFile.Left.Encoded>
   }
 }
 

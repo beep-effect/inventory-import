@@ -106,6 +106,14 @@ const settingFrom =
 const signUpFrom = settingFrom(signUpListOf)
 const secretFrom = settingFrom(secretOf)
 
+/** Google and Microsoft client credentials. A stage asks 1Password only when `env/op.env` names them. */
+const providerSecretNames = [
+  "GOOGLE_CLIENT_ID",
+  "GOOGLE_CLIENT_SECRET",
+  "MICROSOFT_CLIENT_ID",
+  "MICROSOFT_CLIENT_SECRET"
+] as const
+
 const configuredTestPassword = (stage: string) => {
   const source = givenPasswordSource(stage)
   return secretOf(source.variable).pipe(
@@ -128,8 +136,8 @@ export const GivenSignInSecret = Context.Reference<O.Option<Redacted.Redacted<st
 /**
  * The settings a personal stage's site is given from the app's `.dev.vars` (`localSettingNames`), each as a secret,
  * since some are: the local stack (`InventoryLocal.stack.ts`) reads them, and they are held in memory, never in
- * Alchemy's state on disk. Each one given wins over the stack's own setting of that name, as `.dev.vars` won over
- * `wrangler.jsonc` when Vite ran the Worker alone. A deployed stage never reads them.
+ * Alchemy's state on disk. Each one given wins over the stack's own setting of that name, as `.dev.vars` wins over
+ * `cloudflare.config.ts` when Vite runs the Worker alone. A deployed stage never reads them.
  *
  * @category services
  */
@@ -341,6 +349,18 @@ export const inventory = Effect.gen(function* () {
   // decision: 2026-11-27-infrastructure-declares-the-shared-database
   // Hosted exports follow the site's stage rule. Local development gives both Workers the developer's collector.
   const { previewBuild, localSettings, localCollector, named, local, site } = yield* workerSettings
+  const googleClientId = yield* textOf("GOOGLE_CLIENT_ID")
+  const googleClientSecret = yield* secretOf("GOOGLE_CLIENT_SECRET")
+  const microsoftClientId = yield* textOf("MICROSOFT_CLIENT_ID")
+  const microsoftClientSecret = yield* secretOf("MICROSOFT_CLIENT_SECRET")
+  const googleEnv = O.match(O.all({ id: googleClientId, secret: googleClientSecret }), {
+    onNone: () => ({}),
+    onSome: ({ id, secret }) => ({ GOOGLE_CLIENT_ID: id, GOOGLE_CLIENT_SECRET: secret })
+  })
+  const microsoftEnv = O.match(O.all({ id: microsoftClientId, secret: microsoftClientSecret }), {
+    onNone: () => ({}),
+    onSome: ({ id, secret }) => ({ MICROSOFT_CLIENT_ID: id, MICROSOFT_CLIENT_SECRET: secret })
+  })
   const models = yield* ModelWorker.pipe(
     // The Worker provider also uses this policy to refuse in-place deletion of a Durable Object class.
     Alchemy.RemovalPolicy.protect(staging),
@@ -401,7 +421,7 @@ export const inventory = Effect.gen(function* () {
       // Standalone Vite development uses in-memory models when the binding is absent.
       MODEL: models,
       // The coarse limit in front of sign-in and the model (the app's `AddressLimit.service.ts`): the same two numbers as
-      // `wrangler.jsonc`. The namespace is one for the account, so the app keys each count by its own host.
+      // `cloudflare.config.ts`. The namespace is one for the account, so the app keys each count by its own host.
       ABUSE_LIMIT: Cloudflare.RateLimit("ABUSE_LIMIT", { namespaceId: 1001, simple: { limit: 30, period: 60 } }),
       // Each stage trusts its own address; none is kept by hand.
       BETTER_AUTH_URL: O.match(email, {
@@ -434,6 +454,8 @@ export const inventory = Effect.gen(function* () {
         onSome: (widget) => ({ AUTH_TURNSTILE_SITE_KEY: widget.sitekey, AUTH_TURNSTILE_SECRET: widget.secret })
       }),
       BETTER_AUTH_SECRET: signInSecret,
+      ...googleEnv,
+      ...microsoftEnv,
       ...modelIds,
       TELEMETRY_TRACE_SAMPLING_RATE: String(headSamplingRate),
       ...O.match(sendsTo, {
@@ -459,8 +481,9 @@ export const inventory = Effect.gen(function* () {
   const website = yield* previewBuild
     ? Cloudflare.Worker("Website", {
         ...websiteProps,
-        main: path.join(app, "dist/inventory/index.js"),
-        assets: { ...assets, directory: path.join(app, "dist/client") },
+        // What the app's `vite build` wrote: the Cloudflare plugin's build output, the Worker's code and its assets.
+        main: path.join(app, ".cloudflare/output/v1/workers/default/bundle/index.js"),
+        assets: { ...assets, directory: path.join(app, ".cloudflare/output/v1/workers/default/assets") },
         dev: { port: 4174 }
       })
     : Cloudflare.Website.Vite("Website", {
@@ -585,12 +608,13 @@ export default Alchemy.Stack(
             StagePlan.guards.Staging(plan)
               ? [
                   ...secretNamesOf(plan),
+                  ...providerSecretNames,
                   stagingAccountVariable,
                   stagingTokenVariable,
                   previewAccountVariable,
                   productionAccountVariable
                 ]
-              : secretNamesOf(plan)
+              : [...secretNamesOf(plan), ...providerSecretNames]
         })
       )
     ]

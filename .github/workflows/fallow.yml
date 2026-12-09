@@ -42,10 +42,10 @@ jobs:
       checks: write
     steps:
       # The audit compares the pull request with its base, so the history is fetched.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .tool-versions
       # fallow finds unlisted binaries only in an installed tree, and the security step below runs the pinned CLI.
@@ -85,7 +85,7 @@ jobs:
       # and effective severity, including blockers whose declaration sits outside the changed lines.
       - name: Save the native Fallow verdict
         if: ${{ !cancelled() && steps.profile.outputs.run != 'false' }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: fallow-audit
           path: fallow-results.json
@@ -111,8 +111,8 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .tool-versions
       - uses: oven-sh/setup-bun@v2
@@ -140,8 +140,8 @@ jobs:
       matrix:
         package: [packages/catalog/domain, packages/usage/domain]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .tool-versions
       - uses: oven-sh/setup-bun@v2
@@ -172,7 +172,7 @@ jobs:
             ${{ matrix.package }}/.fallow/mutation/results.json
             ${{ matrix.package }}/.fallow/mutation/dry-runs.json
           key: fallow-mutation-${{ matrix.package }}-${{ hashFiles('bun.lock') }}-${{ github.run_id }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: fallow-mutation-${{ strategy.job-index }}
@@ -185,8 +185,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .tool-versions
       - uses: oven-sh/setup-bun@v2
@@ -210,7 +210,7 @@ jobs:
       - name: Similar functions
         continue-on-error: true
         run: bunx fallow similar-code --format json --quiet > "$RUNNER_TEMP/similar-code.json"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: fallow-similar-code

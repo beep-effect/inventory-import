@@ -27,6 +27,7 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import type * as Scope from "effect/Scope"
+import * as Struct from "effect/Struct"
 import * as TestClock from "effect/testing/TestClock"
 
 import * as Domain from "@alchemy.run/domain"
@@ -110,16 +111,17 @@ const typedOn = (row: { readonly name: string }) =>
     change: Change.cases.Typed.make({ field: "name", from: row.name, to: `${row.name} M8` }),
     decidedByName: O.some("Dana")
   })
-const plan = ConfirmPlan.make({
-  ...reviewed,
-  rows: A.map(reviewed.rows, (row): PlannedRow =>
-    PlannedRow.guards.Ready(row)
-      ? PlannedReady.make({ ...row, changes: [typedOn(row)] })
-      : PlannedRow.guards.Update(row)
-        ? PlannedUpdate.make({ ...row, changes: [typedOn(row)] })
-        : row
-  )
-})
+const plan = ConfirmPlan.make(
+  Struct.assign(reviewed, {
+    rows: A.map(reviewed.rows, (row): PlannedRow =>
+      PlannedRow.guards.Ready(row)
+        ? PlannedReady.make(Struct.assign(row, { changes: [typedOn(row)] }))
+        : PlannedRow.guards.Update(row)
+          ? PlannedUpdate.make(Struct.assign(row, { changes: [typedOn(row)] }))
+          : row
+    )
+  })
+)
 const staged = StagedConfirmPlan.make({
   commandId: planId,
   seen: 0,

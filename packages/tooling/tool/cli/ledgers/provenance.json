@@ -22,7 +22,7 @@
   "packages/tooling/tool/cli/src/commands/Laws/internal/failuresCode.ts": 2,
   "packages/tooling/tool/cli/src/commands/Laws/internal/idiomsCode.ts": 1,
   "packages/tooling/tool/cli/src/commands/Laws/internal/listed.ts": 1,
-  "packages/tooling/tool/cli/src/commands/Laws/internal/loopLawsCode.ts": 2,
+  "packages/tooling/tool/cli/src/commands/Laws/internal/loopLawsCode.ts": 1,
   "packages/tooling/tool/cli/src/commands/Laws/internal/moduleFoldersCode.ts": 2,
   "packages/tooling/tool/cli/src/commands/Laws/internal/orDieCode.ts": 1,
   "packages/tooling/tool/cli/src/commands/Laws/internal/patternKeysCode.ts": 8,

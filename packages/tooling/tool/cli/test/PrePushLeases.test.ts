@@ -32,6 +32,7 @@ import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as TestClock from "effect/testing/TestClock"
 
 import type { RepoError } from "../src/Cli.errors.ts"
@@ -200,16 +201,26 @@ describe("the hook's old folders", () => {
   it("go only when they are this repository's hook's, no process works inside, and two hours passed", () => {
     expect(legacyKeptFor({ entry: clone, now, hooks: [], blind: O.none() })).toEqual(O.none())
     assertSome(
-      legacyKeptFor({ entry: LegacyFolder.make({ ...clone, ours: false }), now, hooks: [], blind: O.none() }),
+      legacyKeptFor({
+        entry: LegacyFolder.make(Struct.assign(clone, { ours: false })),
+        now,
+        hooks: [],
+        blind: O.none()
+      }),
       "it does not prove it is this repository's hook's"
     )
     assertSome(
-      legacyKeptFor({ entry: LegacyFolder.make({ ...clone, inUse: true }), now, hooks: [], blind: O.none() }),
+      legacyKeptFor({
+        entry: LegacyFolder.make(Struct.assign(clone, { inUse: true })),
+        now,
+        hooks: [],
+        blind: O.none()
+      }),
       "a process works inside it or has a path in it open"
     )
     assertSome(
       legacyKeptFor({
-        entry: LegacyFolder.make({ ...clone, modified: hoursAgo(1) }),
+        entry: LegacyFolder.make(Struct.assign(clone, { modified: hoursAgo(1) })),
         now,
         hooks: [],
         blind: O.none()
@@ -217,11 +228,18 @@ describe("the hook's old folders", () => {
       "it changed 60 min ago, under two hours"
     )
     assertSome(
-      legacyKeptFor({ entry: LegacyFolder.make({ ...clone, modified: O.none() }), now, hooks: [], blind: O.none() }),
+      legacyKeptFor({
+        entry: LegacyFolder.make(Struct.assign(clone, { modified: O.none() })),
+        now,
+        hooks: [],
+        blind: O.none()
+      }),
       "its last change could not be read"
     )
     // An empty base folder is kept while any hook runs: nothing works inside it even while its hook lives.
-    const base = LegacyFolder.make({ ...clone, kind: "Base", folder: "/work/tmp/beep-base-3F6hYV" })
+    const base = LegacyFolder.make(
+      Struct.assign(clone, { kind: "Base", folder: "/work/tmp/beep-base-3F6hYV" } as const)
+    )
     assertSome(
       legacyKeptFor({ entry: base, now, hooks: [4242], blind: O.none() }),
       "a pre-push hook is running (pid 4242)"
@@ -255,7 +273,7 @@ describe("the hook's old folders", () => {
     assertSome(legacyRefKeptFor({ ref, now, hooks: [], folderKept: true, blind: O.none() }), "its base folder is kept")
     assertSome(
       legacyRefKeptFor({
-        ref: LegacyRef.make({ ...ref, modified: hoursAgo(1) }),
+        ref: LegacyRef.make(Struct.assign(ref, { modified: hoursAgo(1) })),
         now,
         hooks: [],
         folderKept: false,

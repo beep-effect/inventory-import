@@ -12,6 +12,7 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import type * as Scope from "effect/Scope"
+import * as Struct from "effect/Struct"
 import type * as RpcClientError from "effect/rpc/RpcClientError"
 
 import type { ConsistencyTimeout } from "@alchemy.run/domain"
@@ -82,10 +83,11 @@ const staged = Effect.gen(function* () {
   const drafts = yield* Layer.build(draftRowsMemory)
   const draftStore = Context.get(drafts, DraftStore)
   const { ref } = Context.get(drafts, DraftRowsMemory)
-  yield* Ref.update(ref, (state) => ({
-    ...state,
-    compared: HashMap.set(state.compared, importId, { table, storedItems: [], createdIds: [], suggestions: [] })
-  }))
+  yield* Ref.update(ref, (state) =>
+    Struct.assign(state, {
+      compared: HashMap.set(state.compared, importId, { table, storedItems: [], createdIds: [], suggestions: [] })
+    })
+  )
   const model = yield* Layer.build(
     Catalog.layer(CatalogHandlers).pipe(
       Layer.provide(memory.layer),

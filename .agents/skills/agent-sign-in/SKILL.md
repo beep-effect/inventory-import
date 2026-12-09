@@ -135,6 +135,28 @@ sign-in, not sudo mode: see above.
 
 If "Use your password" is missing, stop and ask Benjamin. Name the options the page shows.
 
+## Use an agent-owned passkey
+
+This route is for a passkey the agent registered itself, whose key it holds in 1Password. It never applies to
+Benjamin's own passkeys, such as the one on the GitHub owner item. Proven on the webauthn.io demo on 2026-12-05:
+`goals/agent-sign-in/history/2026-12-05-step-4-virtual-authenticator.md`. Adding a passkey to a real account adds a
+credential to it: ask Benjamin first.
+
+1. On the hidden page's DevTools session, send `WebAuthn.enable`, then `WebAuthn.addVirtualAuthenticator` with
+   `protocol: "ctap2"`, `transport: "internal"` and `hasResidentKey`, `hasUserVerification`, `isUserVerified` and
+   `automaticPresenceSimulation` all true. The authenticator lives only as long as that DevTools session.
+2. **To register,** use the site's own button, then read the credential with `WebAuthn.getCredentials`. Send it to
+   1Password at once as an item JSON template on stdin, with the fields `username`, `credentialId`, `rpId`,
+   `userHandle`, `signCount` and a concealed `privateKey`. `op` reads a template only from a real pipe: run it as
+   `cat | op item create --vault <vault> -` (or `cat | op item edit <id> --vault <vault>`) behind a shell, never with
+   a runtime's socket as its stdin, and never put the key in an argument or a file. Print no field but the count of
+   credentials.
+3. **To sign in,** read each field with `op read "op://<vault>/<item>/<field>"` into the client's memory and load it
+   with `WebAuthn.addCredential` (`isResidentCredential: true`), then use the site's own sign-in button.
+4. After each use, read `signCount` from `WebAuthn.getCredentials` and write it back to the item
+   (`op item edit <item> signCount=<n>`; the count is not secret). A site may refuse a counter that does not grow.
+5. Close the DevTools session or remove the authenticator when done.
+
 ## When the browser needs Benjamin
 
 Stop on the screen and ask in any of these cases:
@@ -144,8 +166,8 @@ Stop on the screen and ask in any of these cases:
 - **A device approval.** For example, GitHub Mobile, or an email or phone approval.
 - **A CAPTCHA, or any check meant for a person.**
 
-Never use a second factor the item does not hold, never attempt the passkey from the hidden profile, and never solve a
-CAPTCHA. Ask with the harness's ask tool, or under **Needs Benjamin** in a headless hand-back. Give the screen's exact
+Never use a second factor the item does not hold, never attempt Benjamin's passkey from the hidden profile (only an
+agent-owned one, as above), and never solve a CAPTCHA. Ask with the harness's ask tool, or under **Needs Benjamin** in a headless hand-back. Give the screen's exact
 title and prompt and the specific action you need. Keep every secret value out of the request. Give him a browser
 action, never a script to run.
 
