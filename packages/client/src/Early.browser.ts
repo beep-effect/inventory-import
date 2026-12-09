@@ -18,7 +18,7 @@ import * as HttpClientError from "effect/http/HttpClientError"
 import { pageRuntime } from "@beep/browser/PageRuntime"
 import { browserZoneHeaders } from "@beep/locale/ReaderRequest"
 
-import { request } from "./Http.browser.ts"
+import { cancelBody, request } from "./Http.browser.ts"
 
 /** An early GET on its way: the fiber that sends it, joined by whoever takes the answer. */
 type Started = { readonly path: string; readonly response: Fiber.Fiber<Response, HttpClientError.HttpClientError> }
@@ -50,10 +50,7 @@ const discard = (response: Started["response"]): Effect.Effect<void> =>
       Exit.isSuccess(exit)
         ? O.match(O.fromNullishOr(exit.value.body), {
             onNone: () => Effect.void,
-            onSome: (body) =>
-              Effect.tryPromise({ try: () => body.cancel(), catch: (cause) => new Cause.UnknownError(cause) }).pipe(
-                Effect.catch(() => Effect.logDebug("Could not cancel the early response body"))
-              )
+            onSome: cancelBody("Could not cancel the early response body")
           })
         : Cause.hasInterruptsOnly(exit.cause)
           ? Effect.void

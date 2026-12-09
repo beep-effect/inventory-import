@@ -1,7 +1,6 @@
 import { expect, it } from "@effect/vitest"
 import { assertDefined, assertSome, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
-import * as Cause from "effect/Cause"
 import * as Clock from "effect/Clock"
 import * as Context from "effect/Context"
 import * as Deferred from "effect/Deferred"
@@ -9,7 +8,6 @@ import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
 import * as Layer from "effect/Layer"
-import * as Match from "effect/Match"
 import * as MutableRef from "effect/MutableRef"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
@@ -41,7 +39,7 @@ import {
   testSettings
 } from "./support/app.ts"
 import { dana } from "./support/members.ts"
-import { recordingTracer } from "./support/spans.ts"
+import { endedInterrupted, recordingTracer } from "./support/spans.ts"
 
 // Tracing that leaves the Worker is built per request: each request gets its own
 // exporters, its handler's spans go to them, and they are closed (which sends what they hold) only after the answer,
@@ -406,13 +404,6 @@ it.live("a request whose exporters cannot be built closes the scope they were be
     })
   )
 )
-
-/** Whether a span ended because its fiber was interrupted, and for no other reason. */
-const endedInterrupted = (span: Tracer.NativeSpan): boolean =>
-  Match.valueTags(span.status, {
-    Started: () => false,
-    Ended: ({ exit }) => Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause)
-  })
 
 /** A client that can leave: its `signal` goes on a request, and `abort` is the client closing the connection. */
 const aClient = (): AbortController => new AbortController()

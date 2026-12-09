@@ -10,7 +10,7 @@ import * as Effect from "effect/Effect"
 
 import type { StoryFailure } from "@alchemy.run/domain/Story"
 
-import { sample, stage } from "../support/files.ts"
+import { sample } from "../support/files.ts"
 import {
   Picks,
   Presses,
@@ -22,6 +22,7 @@ import {
   walk,
   walkStart
 } from "../support/reviewModelFold.ts"
+import { stage } from "../support/stage.ts"
 
 // ---------------------------------------------------------------------------------------------------------------
 // 4. Two people on live screens

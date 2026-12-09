@@ -8,11 +8,10 @@ import { sql } from "drizzle-orm"
 import { check, foreignKey, index, integer, primaryKey, sqliteTable, text, unique } from "drizzle-orm/sqlite-core"
 
 import { member } from "@inventory/access-host/Member.table"
-import { organization } from "@inventory/access-host/Organization.table"
 
-import { importBatch } from "./ImportBatch.table.ts"
-import { importDraft } from "./ImportDraft.table.ts"
+import { batchLinks } from "./internal/batchLinks.ts"
 import { catalogChecks } from "./internal/catalogChecks.ts"
+import { itemValueColumns } from "./internal/sharedColumns.ts"
 
 /**
  * An organization's stock item, including its file origin, revision and last editor.
@@ -26,11 +25,7 @@ export const item = sqliteTable(
     organizationId: text("organizationId").notNull(),
     sku: text("sku").notNull(),
     skuKey: text("skuKey").notNull(),
-    name: text("name").notNull(),
-    description: text("description"),
-    category: text("category").notNull(),
-    uom: text("uom").notNull(),
-    unitCost: text("unitCost").notNull(),
+    ...itemValueColumns(),
     quantityOnHand: integer("quantityOnHand").notNull().default(0),
     reorderPoint: integer("reorderPoint"),
     isActive: integer("isActive").notNull().default(1),
@@ -57,15 +52,7 @@ export const item = sqliteTable(
     primaryKey({ columns: [t.organizationId, t.id] }),
     foreignKey({ columns: [t.organizationId, t.updatedById], foreignColumns: [member.organizationId, member.id] }),
     foreignKey({ columns: [t.organizationId, t.createdById], foreignColumns: [member.organizationId, member.id] }),
-    foreignKey({
-      columns: [t.organizationId, t.batchId],
-      foreignColumns: [importBatch.organizationId, importBatch.id]
-    }),
-    foreignKey({
-      columns: [t.organizationId, t.importId],
-      foreignColumns: [importDraft.organizationId, importDraft.id]
-    }),
-    foreignKey({ columns: [t.organizationId], foreignColumns: [organization.id] }),
+    ...batchLinks(t),
     index("item_org_sku").on(t.organizationId, sql`${t.sku} COLLATE NOCASE`, t.id),
     index("item_batch").on(t.organizationId, t.batchId, t.sourceRow, t.sourcePart),
     index("item_import").on(t.organizationId, t.importId, t.sourceRow, t.sourcePart),

@@ -37,6 +37,7 @@ import type { PromiseFinding } from "../src/commands/Laws/Promises.check.ts"
 import { PropsTypesFinding } from "../src/commands/Laws/PropsTypes.check.ts"
 import { ScreensFinding } from "../src/commands/Laws/Screens.check.ts"
 import type { TryFinding } from "../src/commands/Laws/Try.check.ts"
+import { TypedLintFinding } from "../src/commands/Laws/TypedLint.check.ts"
 import { WordsFinding } from "../src/commands/Laws/Words.check.ts"
 import { Standing } from "../src/commands/Laws/internal/ledger.ts"
 import type { PromiseUse } from "../src/commands/Laws/internal/promiseCode.ts"
@@ -443,6 +444,41 @@ members<MisusedSpreadFinding>("laws misused-spread", MisusedSpreadFinding, Misus
   Silenced: [
     MisusedSpreadFinding.cases.Silenced.make({ place: "a.ts:3", directive: "oxlint-disable-next-line" }),
     "err: misused-spread:check FAIL  a.ts:3 turns the rule off (oxlint-disable-next-line): no comment does. Copy with Struct.assign instead"
+  ]
+})
+
+members<TypedLintFinding>("laws typed-lint", TypedLintFinding, TypedLintFinding.typedLintSentence, {
+  Clean: [
+    TypedLintFinding.cases.Clean.make({}),
+    "out: typed-lint:check OK  typescript/no-base-to-string found nothing (.agents/ is not read)"
+  ],
+  Refused: [
+    TypedLintFinding.cases.Refused.make({}),
+    "err: typed-lint:check FAIL  a typed lint rule found a site. Fix the code, never turn the rule off: a value is written by its own text, a field of it or JSON.stringify, never as [object Object]:"
+  ],
+  At: [
+    TypedLintFinding.cases.At.make({
+      rule: "typescript/no-base-to-string",
+      place: "a.ts:1:2",
+      note: "'point' will use Object's default stringification format ('[object Object]') when stringified."
+    }),
+    "err: a.ts:1:2  typescript/no-base-to-string  'point' will use Object's default stringification format ('[object Object]') when stringified."
+  ],
+  Unlisted: [
+    TypedLintFinding.cases.Unlisted.make({ why: "not a git repository" }),
+    "err: typed-lint:check FAIL  git could not list the files, so none was checked: not a git repository"
+  ],
+  Unread: [
+    TypedLintFinding.cases.Unread.make({ listed: 2, read: 1 }),
+    "err: typed-lint:check FAIL  oxlint read 1 of the 2 files it was handed: none may be passed over"
+  ],
+  Loosened: [
+    TypedLintFinding.cases.Loosened.make({ why: 'Unexpected key with value [] at ["overrides"]' }),
+    'err: typed-lint:check FAIL  .oxlintrc.typed-lint.jsonc must be its rules as errors and nothing else (no allow list, overrides, ignorePatterns or extends), so nothing was checked: Unexpected key with value [] at ["overrides"]'
+  ],
+  Silenced: [
+    TypedLintFinding.cases.Silenced.make({ place: "a.ts:3", directive: "oxlint-disable-next-line" }),
+    "err: typed-lint:check FAIL  a.ts:3 turns a typed lint rule off (oxlint-disable-next-line): no comment does. Fix the code instead"
   ]
 })
 

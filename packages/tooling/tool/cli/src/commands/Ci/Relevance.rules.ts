@@ -24,6 +24,7 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import { alignedRows, groupedCount } from "../../internal/reportFormatting.ts"
 import type { ProfilePackage, TaskRead } from "../Check/CheckProfile.schema.ts"
@@ -488,7 +489,7 @@ export const jobPart = (input: {
     Planning: () => part({ planning: billed }),
     Gate: () => part({}),
     Unmapped: () => part({ unmapped: O.some(input.job.name) }),
-    NotReached: () => part({ causes: Causes.make({ ...Causes.none, jobNotReached: billed }) }),
+    NotReached: () => part({ causes: Causes.make(Struct.assign(Causes.none, { jobNotReached: billed })) }),
     Reached: () =>
       O.match(input.times, {
         onNone: () => part({ timesUnread: input.timesWanted && billed > 0 ? 1 : 0 }),

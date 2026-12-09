@@ -25,12 +25,11 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Result from "effect/Result"
 
-import type { Stopped, Unread } from "./budget.ts"
+import type { Unread } from "./budget.ts"
 import { bare } from "./idiomsCode.ts"
-import { linesOf } from "./lines.ts"
 import { nodesOf } from "./shapesCode.ts"
 import type { Node } from "./tryCode.ts"
-import { identifierName, readProgram } from "./tryCode.ts"
+import { identifierName, lawReadOf } from "./tryCode.ts"
 
 /**
  * What reading one file gives: the lines of its places, or where and why the law stopped.
@@ -75,15 +74,18 @@ const byLine: Order.Order<number> = Order.Number
  */
 export const readOrDie = (input: { readonly file: string; readonly source: string }): OrDieRead => {
   const { file, source } = input
-  const lineAt = linesOf(source)
-  const unreadAt = (stopped: Stopped): OrDieRead => ({
-    found: [],
-    unread: O.some({ line: lineAt(stopped.at), unread: stopped.unread })
+  return lawReadOf({
+    file,
+    source,
+    stopped: (at): OrDieRead => ({
+      found: [],
+      unread: O.some(at)
+    }),
+    read: ({ program, lineAt }): OrDieRead => {
+      const found = A.filterMap(nodesOf(program), (node) =>
+        isOrDie(node) ? Result.succeed(lineAt(node.start)) : Result.failVoid
+      )
+      return { found: A.sort(found, byLine), unread: O.none() }
+    }
   })
-  const whole = readProgram({ file, source })
-  if (Result.isFailure(whole)) return unreadAt(whole.failure)
-  const found = A.filterMap(nodesOf(whole.success.program), (node) =>
-    isOrDie(node) ? Result.succeed(lineAt(node.start)) : Result.failVoid
-  )
-  return { found: A.sort(found, byLine), unread: O.none() }
 }

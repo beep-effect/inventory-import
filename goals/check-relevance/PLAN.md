@@ -13,7 +13,7 @@ The report comes first, by Benjamin's choice: it records the week every later st
 
 | # | Step | Returns | Waits on | Status |
 | --- | --- | --- | --- | --- |
-| 0 | The report: the schema of a pull request's relevance, then `bun run beep ci relevance` over a window of merged pull requests (jobs by ci-plan's plan, tasks by turbo's kept times, the whole-tree column), and the "before" week | the number, and the causes ranked | nothing | [doing](history/2026-12-09-step-0-report.md) |
+| 0 | The report: the schema of a pull request's relevance, then `bun run beep ci relevance` over a window of merged pull requests (jobs by ci-plan's plan, tasks by turbo's kept times, the whole-tree column), and the "before" week | the number, and the causes ranked | nothing | doing [history](history/2026-12-09-step-0-report.md) |
 | 1 | The local record gains the changed paths, and the report prints local runs | the local half of the number | nothing | todo |
 | 2 | Root settings by task kind: every tracked root file outside a workspace is in a table with the task kinds it reaches or on the run-everything list by name, replayed first | a settings change such as #1438 runs its own kind of task | step 0's week; check-selection step 4, which changes the same list | todo |
 | 3 | Tasks by declared inputs in the plan: each task kind's inputs declared, and the plan allocating inside a partition by them, replayed first | a change to one package's tests runs no build or proof it does not reach | ci-plan step 3b; step 2; check-selection step 1 before the merge group skips by task | todo |

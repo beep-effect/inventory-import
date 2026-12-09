@@ -41,11 +41,11 @@ import {
   timesArtifactOf,
   timesPlanOf
 } from "../src/commands/Ci/Relevance.rules.ts"
-import type { TaskVerdict } from "../src/commands/Ci/Relevance.schema.ts"
 import {
   JobTimes,
   RunTimes,
   TaskFacts,
+  TaskVerdict,
   TurboGlobalInputs,
   TurboRunCommand,
   TurboRunTimes,
@@ -136,8 +136,11 @@ const taskOf = (fields: {
     span: O.map(O.fromUndefinedOr(fields.span), ([startTime, endTime]) => TurboTaskSpan.make({ startTime, endTime }))
   })
 
-const tagOf = (verdict: TaskVerdict): string =>
-  verdict._tag === "Irrelevant" ? `Irrelevant:${verdict.cause}` : verdict._tag
+const tagOf = (verdict: TaskVerdict): string => {
+  if (TaskVerdict.guards.Irrelevant(verdict)) return `Irrelevant:${verdict.cause}`
+  if (TaskVerdict.guards.WholeTree(verdict)) return "WholeTree"
+  return TaskVerdict.guards.Replayed(verdict) ? "Replayed" : "Reached"
+}
 
 const span = CensusSpan.make({ since: at("2026-12-01T00:00:00Z"), until: at("2026-12-02T00:00:00Z") })
 

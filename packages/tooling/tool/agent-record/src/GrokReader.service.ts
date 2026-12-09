@@ -14,11 +14,11 @@ import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
 import { SourceUnreadable } from "@beep/agent-record-model/AgentRecord"
-import { AppendOnly, CaptureMethod, Cursor, Rewritten, Source, WholeFile } from "@beep/agent-record-model/Evidence"
+import { AppendOnly, CaptureMethod, Rewritten, Source, WholeFile } from "@beep/agent-record-model/Evidence"
 import type { SourceReaderShape } from "@beep/agent-record-model/SourceReader"
 import { Chunk, SourceFiles } from "@beep/agent-record-model/SourceReader"
 
-import { readLines } from "./CaptureFile.task.ts"
+import { bytesCaptured, readLines } from "./CaptureFile.task.ts"
 import { GrokSessionId, GrokSummary } from "./GrokCapture.schema.ts"
 import type { LocalEnrollment } from "./LocalEnrollment.schema.ts"
 
@@ -173,11 +173,7 @@ export const makeGrokReader = Effect.fn("makeGrokReader")(function* (input: {
     const full = path.join(source.root, file)
     yield* mayRead(full)
     if (append) {
-      const from = after.pipe(
-        O.filter(Cursor.guards.Bytes),
-        O.map((cursor) => cursor.to),
-        O.getOrElse(() => 0)
-      )
+      const from = bytesCaptured(after)
       return yield* readLines({ file: full, from }).pipe(Effect.provideService(FileSystem.FileSystem, fs))
     }
     const bytes = yield* fs
