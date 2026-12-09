@@ -11,7 +11,7 @@ options:
   - "Grok 4.7 lane now"
 recommended: "Wait for Opus on 12 Dec"
 answer: "Wait for Opus on 12 Dec"
-decides: goals/ci-plan#3b
+decides: goals/ci-plan
 ---
 
 Step 3b rewrites `ci.yml` around the plan job and the partition table. On 2026-12-09 the usual builders were
