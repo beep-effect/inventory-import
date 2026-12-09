@@ -16,7 +16,8 @@
  * beep-effect's kit that `vendor:check` holds by their hashes (`kit.ts`), its copied tests among them.
  *
  * Two lists. `waitsExceptions`: each path that keeps its waits on purpose, with why; each is given by the repository's
- * owner, and an exception that names no file fails the run. It holds none yet. `ledgers/waits.json`: the files that
+ * owner, and an exception that names no file fails the run; the waits test pins how many places each excepted file
+ * holds, so a further wait in one is refused there. `ledgers/waits.json`: the files that
  * held places when the law came, each with how many, which only falls (`internal/ledger.ts`, compared with the ledger
  * where the branch left main); a file not listed is refused for its first place. A file's line comes off in the commit
  * that fixes it.
