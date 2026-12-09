@@ -436,19 +436,18 @@ const firstGroup = (at: ReturnType<typeof world>) => {
 }
 
 describe("the review region's atoms", () => {
-  it.effect("leaves frames and the key listener to the case that mounted them", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const at = yield* Effect.acquireRelease(
-          Effect.sync(() => attach(makeWorld(startWorld))),
-          (at) => at.dispose()
-        )
-        at.release.push(at.registry.mount(at.regionTable.keys))
-        requestAnimationFrame(() => expect.unreachable("a finished case's frame ran"))
-        expect(page.frames.length).toBeGreaterThan(0)
-        expect(page.keys).toHaveLength(1)
-      })
-    )
+  it.effect(
+    "leaves frames and the key listener to the case that mounted them",
+    Effect.fnUntraced(function* () {
+      const at = yield* Effect.acquireRelease(
+        Effect.sync(() => attach(makeWorld(startWorld))),
+        (at) => at.dispose()
+      )
+      at.release.push(at.registry.mount(at.regionTable.keys))
+      requestAnimationFrame(() => expect.unreachable("a finished case's frame ran"))
+      expect(page.frames.length).toBeGreaterThan(0)
+      expect(page.keys).toHaveLength(1)
+    }, Effect.scoped)
   )
 
   it("starts the next case with no queued frames or inherited key listener", () => {
@@ -762,30 +761,29 @@ describe("the review region's atoms", () => {
     expect(at.registry.get(at.region.opened)).toBe(opening)
   })
 
-  it.effect("selects the three layouts at the existing breakpoints", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const width = window.innerWidth
-        yield* Effect.addFinalizer(() =>
-          Effect.sync(() => {
-            window.innerWidth = width
-          })
+  it.effect(
+    "selects the three layouts at the existing breakpoints",
+    Effect.fnUntraced(function* () {
+      const width = window.innerWidth
+      yield* Effect.addFinalizer(() =>
+        Effect.sync(() => {
+          window.innerWidth = width
+        })
+      )
+      for (const [pixels, layout] of [
+        [1357, "Wide"],
+        [1356, "Medium"],
+        [1024, "Medium"],
+        [1023, "Narrow"]
+      ] as const) {
+        window.innerWidth = pixels
+        const registry = yield* Effect.acquireRelease(
+          Effect.sync(() => AtomRegistry.make()),
+          (registry) => Effect.sync(() => registry.dispose())
         )
-        for (const [pixels, layout] of [
-          [1357, "Wide"],
-          [1356, "Medium"],
-          [1024, "Medium"],
-          [1023, "Narrow"]
-        ] as const) {
-          window.innerWidth = pixels
-          const registry = yield* Effect.acquireRelease(
-            Effect.sync(() => AtomRegistry.make()),
-            (registry) => Effect.sync(() => registry.dispose())
-          )
-          expect(registry.get(regionLayout)).toBe(layout)
-        }
-      })
-    )
+        expect(registry.get(regionLayout)).toBe(layout)
+      }
+    }, Effect.scoped)
   )
 
   it("does nothing before its section is on the page either", () => {

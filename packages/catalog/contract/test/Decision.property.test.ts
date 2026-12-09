@@ -8,7 +8,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import { assertTrue } from "@effect/vitest/utils"
+import { assertFalse, assertTrue } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -289,16 +289,16 @@ describe("the decisions of a draft", () => {
       `${name} that clears a row it also sets, or clears one twice, is refused`,
       [Arbitrary.schema(schema)],
       ([request]) => {
-        expect(S.is(schema)(request)).toBe(true)
+        assertTrue(S.is(schema)(request))
         const set = A.head(R.keys(request.set))
         if (A.isReadonlyArrayNonEmpty(R.keys(request.set))) {
           assertTrue(O.isSome(set), "expected the tested value to be present")
-          expect(S.is(schema)(Struct.assign(request, { clear: [...request.clear, set.value] }))).toBe(false)
+          assertFalse(S.is(schema)(Struct.assign(request, { clear: [...request.clear, set.value] })))
         }
         const cleared = A.head(request.clear)
         if (A.isReadonlyArrayNonEmpty(request.clear)) {
           assertTrue(O.isSome(cleared), "expected the tested value to be present")
-          expect(S.is(schema)(Struct.assign(request, { clear: [...request.clear, cleared.value] }))).toBe(false)
+          assertFalse(S.is(schema)(Struct.assign(request, { clear: [...request.clear, cleared.value] })))
         }
       },
       runs

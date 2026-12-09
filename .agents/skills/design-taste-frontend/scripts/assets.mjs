@@ -282,9 +282,9 @@ function licenceUrl(it) {
 const creditRequired = (it) => it.license !== 'cc0' && it.license !== 'pd';
 function licenceNotes(it) {
   const n = [];
-  if (/-sa$/.test(it.license)) n.push('Share-alike: an altered version (recoloured, combined with other pictures) must be shared under the same licence.');
+  if (it.license.endsWith('-sa')) n.push('Share-alike: an altered version (recoloured, combined with other pictures) must be shared under the same licence.');
   if (/-nc/.test(it.license)) n.push('Non-commercial only: not for a business, a shop or a client site.');
-  if (/-nd$/.test(it.license)) n.push('No derivatives: show it whole and unaltered, no crops or treatments.');
+  if (it.license.endsWith('-nd')) n.push('No derivatives: show it whole and unaltered, no crops or treatments.');
   if (it.license === 'other') n.push('A licence outside the usual set: read the source page before using it.');
   return n;
 }
@@ -399,7 +399,7 @@ function fromCommons(pg) {
 function commonsLicence(license, shortName) {
   const l = String(license || '').toLowerCase(); const s = String(shortName || '').toLowerCase();
   const version = (shortName.match(/\b(\d\.\d)\b/) || l.match(/(\d\.\d)/) || [])[1] || null;
-  if (/^cc0|^cc-zero/.test(l) || /^cc0/.test(s)) return { code: 'cc0', version: '1.0' };
+  if (/^cc0|^cc-zero/.test(l) || s.startsWith('cc0')) return { code: 'cc0', version: '1.0' };
   if (/^pd|public domain/.test(l) || /public domain/.test(s)) return { code: 'pd', version: null };
   // Flickr Commons and similar archives: no formal licence, the institution states it knows of no copyright
   if (/^no (known copyright )?restrictions/.test(s)) return { code: 'pd', version: null, name: 'no known copyright restrictions', informal: true };

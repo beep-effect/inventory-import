@@ -864,7 +864,7 @@ export function app() {
       const cs = getComputedStyle(el); if (cs.visibility === 'hidden' || +cs.opacity < 0.05) continue;
       const size = parseFloat(cs.fontSize); if (!best || size > best.size) best = { el, size };
     }
-    if (best) { heroEl = best.el; for (let p = heroEl; p && p !== B; p = p.parentElement) if (!/^inline/.test(getComputedStyle(p).display)) { heroEl = p; break; } }
+    if (best) { heroEl = best.el; for (let p = heroEl; p && p !== B; p = p.parentElement) if (!getComputedStyle(p).display.startsWith('inline')) { heroEl = p; break; } }
   }
   let hero = null;
   if (heroEl) {

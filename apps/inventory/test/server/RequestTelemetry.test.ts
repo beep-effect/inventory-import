@@ -384,27 +384,26 @@ it.live(
 // The scope a request's exporters live in is opened by hand, since it is closed after the request's fiber has ended
 // (`RequestTelemetry`). So each way a request can end without an answer is checked to close it.
 
-it.live("a request whose exporters cannot be built closes the scope they were being built into", () =>
-  Effect.scoped(
-    Effect.gen(function* () {
-      const closed = MutableRef.make(false)
-      const served = yield* serving(
-        O.some((scope) =>
-          Scope.addFinalizer(
-            scope,
-            Effect.sync(() => {
-              MutableRef.set(closed, true)
-            })
-          ).pipe(Effect.andThen(Effect.die(Invariant.make({ message: "The exporters could not be built" }))))
-        )
+it.live(
+  "a request whose exporters cannot be built closes the scope they were being built into",
+  Effect.fnUntraced(function* () {
+    const closed = MutableRef.make(false)
+    const served = yield* serving(
+      O.some((scope) =>
+        Scope.addFinalizer(
+          scope,
+          Effect.sync(() => {
+            MutableRef.set(closed, true)
+          })
+        ).pipe(Effect.andThen(Effect.die(Invariant.make({ message: "The exporters could not be built" }))))
       )
-      const answer = yield* served.serve(new Request(`${testOrigin}/api/v1/identity/me`))
-      // Nothing was served, and nothing was handed on: the scope was closed where it was opened.
-      expect(answer.status).toBe(500)
-      expect(served.pending.length).toBe(0)
-      expect(MutableRef.get(closed)).toBe(true)
-    })
-  )
+    )
+    const answer = yield* served.serve(new Request(`${testOrigin}/api/v1/identity/me`))
+    // Nothing was served, and nothing was handed on: the scope was closed where it was opened.
+    expect(answer.status).toBe(500)
+    expect(served.pending.length).toBe(0)
+    expect(MutableRef.get(closed)).toBe(true)
+  }, Effect.scoped)
 )
 
 /** Whether a span ended because its fiber was interrupted, and for no other reason. */
@@ -454,23 +453,22 @@ const servingUntil = Effect.fnUntraced(function* (at: string): Effect.fn.Return<
 // A read whose client leaves is in WhenLeft.slow.test.ts, on the real store: the in-memory one answers a read in one
 // turn, before the request's `signal` is listened to, so there is nothing here to stop.
 
-it.live("a write whose client leaves runs to its end and answers as it would have", () =>
-  Effect.scoped(
-    Effect.gen(function* () {
-      const { closed, served, signal, spans } = yield* servingUntil("people.add")
-      const answer = yield* served.serve(
-        new Request(`${testOrigin}/api/v1/people`, {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: '{"email":"someone@example.com","role":"editor"}',
-          signal
-        })
-      )
-      expect(signal.aborted).toBe(true)
-      expect(A.filter(spans, endedInterrupted)).toEqual([])
-      expect(answer.status).toBe(200)
-      yield* settled(served.pending)
-      expect(MutableRef.get(closed)).toBe(true)
-    })
-  )
+it.live(
+  "a write whose client leaves runs to its end and answers as it would have",
+  Effect.fnUntraced(function* () {
+    const { closed, served, signal, spans } = yield* servingUntil("people.add")
+    const answer = yield* served.serve(
+      new Request(`${testOrigin}/api/v1/people`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: '{"email":"someone@example.com","role":"editor"}',
+        signal
+      })
+    )
+    expect(signal.aborted).toBe(true)
+    expect(A.filter(spans, endedInterrupted)).toEqual([])
+    expect(answer.status).toBe(200)
+    yield* settled(served.pending)
+    expect(MutableRef.get(closed)).toBe(true)
+  }, Effect.scoped)
 )
