@@ -254,13 +254,22 @@ const captureRequest = Effect.fn("Map.captureHttpRequest")(function* ({
   const type = headers["content-type"] ?? ""
   reframe(headers)
 
-  // A sign-in form, and an identity provider's, is sent as written; it is never recorded.
-  const body =
-    identity || signingInAt(target, { signingIn }, url)
-      ? yield* signInBody({ raw, method })
-      : yield* decodeBody({ raw, method, type, graphql })
+  const asWritten = identity || signingInAt(target, { signingIn }, url)
+  const body = yield* requestBody({ raw, method, type, graphql, asWritten })
   return guardRequest({ url, method, headers, body, signingIn })
 })
+
+// A sign-in form, and an identity provider's, is sent as written; it is never recorded.
+const requestBody = ({
+  asWritten,
+  ...input
+}: {
+  readonly raw: Buffer | null
+  readonly method: string
+  readonly type: string
+  readonly graphql: boolean
+  readonly asWritten: boolean
+}) => (asWritten ? signInBody(input) : decodeBody(input))
 
 const unsupportedBody = ({ raw, method }: { readonly raw: Buffer; readonly method: string }) =>
   readMethod(method) || raw.length > bodyLimit
