@@ -56,6 +56,10 @@ export const authPlugins = (input: {
   readonly operators?: ReadonlyArray<string>
   /** Google One Tap, present only when the Google client is configured. */
   readonly oneTap?: O.Option<AuthPluginDeclaration>
+  /** Organization billing, present only when a test key and webhook secret are configured. */
+  readonly billing?: O.Option<AuthPluginDeclaration>
+  /** Dub lead tracking, present only when a token is configured. */
+  readonly dub?: O.Option<AuthPluginDeclaration>
 }): ReadonlyArray<AuthPluginDeclaration> => [
   oauthAndMcp(O.fromUndefinedOr(input.issuer).pipe(mcpIssuer)),
   organizationKeys,
@@ -71,5 +75,7 @@ export const authPlugins = (input: {
   ...input.signInCodes.pipe(O.map(signInCodes), O.toArray),
   ...O.toArray(input.directory),
   organizationSso,
-  ...O.fromUndefinedOr(input.oneTap).pipe(O.flatten, O.toArray)
+  ...O.fromUndefinedOr(input.oneTap).pipe(O.flatten, O.toArray),
+  ...O.fromUndefinedOr(input.billing).pipe(O.flatten, O.toArray),
+  ...O.fromUndefinedOr(input.dub).pipe(O.flatten, O.toArray)
 ]
