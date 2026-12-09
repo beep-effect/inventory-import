@@ -1,7 +1,7 @@
 /**
  * What the merge gate decides, with no GitHub and no git: a job's state from what GitHub says of it, the `main` a run
- * names in its step, the jobs a body says it mends, what a pull request's standing in the merge queue settles, and the
- * gate's answer for one pull request at one moment.
+ * names in its step, the jobs a body says it mends, what a pull request's standing in the merge queue settles, which
+ * attempt of `main`'s runs speaks for it, and the gate's answer for one pull request at one moment.
  *
  * **Details**
  *
@@ -19,7 +19,7 @@ import * as Str from "effect/String"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../../internal/identity.ts"
-import type { CiJob, JobState, MergeInput, MergeTarget, QueueStanding } from "./PrMerge.schema.ts"
+import type { CiJob, JobState, MergeInput, MergeTarget, QueueStanding, RunAttempt } from "./PrMerge.schema.ts"
 import { MainLanding, MainRun, MergeSubmission, MergeVerdict, PrRun } from "./PrMerge.schema.ts"
 
 /**
@@ -107,6 +107,38 @@ export const settledByStanding = (read: {
   read.standing.head !== read.head
     ? O.some(MergeSubmission.cases.HeadMoved.make({ head: read.standing.head }))
     : O.map(read.standing.position, (position) => MergeSubmission.cases.Queued.make({ position: O.some(position) }))
+
+/** The ends of an attempt that say nothing of `main`: it was cancelled, or skipped, before its jobs could. */
+const NO_VERDICT = ["cancelled", "skipped"]
+
+/**
+ * Whether an attempt of a run of `main` settled: it finished and was not cancelled or skipped, so its jobs say how
+ * `main` stands. One still running, or one whose rerun was cancelled, did not.
+ *
+ * @category predicates
+ */
+export const settled = (attempt: RunAttempt): boolean =>
+  attempt.finished && O.exists(attempt.conclusion, (conclusion) => !A.contains(NO_VERDICT, conclusion))
+
+/**
+ * The attempts of an attempt's run before it, latest first: where the run stood before it ran again. None for a
+ * first attempt.
+ *
+ * @category getters
+ */
+export const earlierAttempts = (attempt: RunAttempt): ReadonlyArray<number> =>
+  attempt.attempt > 1 ? A.reverse(A.range(1, attempt.attempt - 1)) : A.empty()
+
+/**
+ * The attempt that speaks for `main`: of its runs, newest first, and of each run's attempts, latest first, the first
+ * that settled. A red run that is running again, or whose rerun was cancelled, still speaks through the red attempt
+ * before it, so only a run that settled green after it clears it; a first run still running speaks for nothing, and
+ * the run before it does.
+ *
+ * @category getters
+ */
+export const speakingAttempt = (attempts: ReadonlyArray<RunAttempt>): O.Option<RunAttempt> =>
+  A.findFirst(attempts, settled)
 
 /**
  * Why a pull request is not one the gate merges, before any run is read.

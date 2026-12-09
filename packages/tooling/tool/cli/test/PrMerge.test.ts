@@ -26,8 +26,10 @@ import {
   TESTED_MAIN_STEP,
   jobStateOf,
   mendsOf,
+  earlierAttempts,
   mergeVerdict,
   settledByStanding,
+  speakingAttempt,
   testedMainOf
 } from "../src/commands/Pr/PrMerge.rules.ts"
 import type { MainLanding } from "../src/commands/Pr/PrMerge.schema.ts"
@@ -40,7 +42,8 @@ import {
   MergeVerdict,
   PrRun,
   QueueStanding,
-  RecheckOutcome
+  RecheckOutcome,
+  RunAttempt
 } from "../src/commands/Pr/PrMerge.schema.ts"
 import { mergeThroughGate } from "../src/commands/Pr/PrMerge.task.ts"
 
@@ -108,6 +111,7 @@ interface Seen {
   readonly enqueues: ReadonlyArray<string>
   readonly rechecks: ReadonlyArray<string>
   readonly watches: number
+  readonly reads: ReadonlyArray<string>
 }
 
 const gate = Effect.fn("gate")(function* (run: {
@@ -125,6 +129,8 @@ const gate = Effect.fn("gate")(function* (run: {
   const checked = yield* Ref.make(A.empty<string>())
   const watched = yield* Ref.make(0)
   const nights = yield* Ref.make(0)
+  const reads = yield* Ref.make(A.empty<string>())
+  const read = (what: string) => Ref.update(reads, A.append(what))
   const nth = <T>(answers: { readonly list: ReadonlyArray<T>; readonly counter: Ref.Ref<number> }) =>
     Ref.getAndUpdate(answers.counter, Num.increment).pipe(
       Effect.map((n) =>
@@ -142,15 +148,18 @@ const gate = Effect.fn("gate")(function* (run: {
       MergeGitHub.of({
         target: Effect.fn("target")(() => Effect.succeed(world.target)),
         prRun: Effect.fn("prRun")(() => nth({ list: world.runs, counter: runs })),
-        mainRun: Effect.succeed(world.mainRun),
-        nightRun: nth({
-          list: O.fromUndefinedOr(world.nights).pipe(
-            O.getOrElse((): ReadonlyArray<MainRun> => [
-              O.fromUndefinedOr(world.nightRun).pipe(O.getOrElse((): MainRun => MainRun.cases.None.make({})))
-            ])
-          ),
-          counter: nights
-        }),
+        mainRun: read("main's push run").pipe(Effect.as(world.mainRun)),
+        nightRun: Effect.andThen(
+          read("main's night"),
+          nth({
+            list: O.fromUndefinedOr(world.nights).pipe(
+              O.getOrElse((): ReadonlyArray<MainRun> => [
+                O.fromUndefinedOr(world.nightRun).pipe(O.getOrElse((): MainRun => MainRun.cases.None.make({})))
+              ])
+            ),
+            counter: nights
+          })
+        ),
         landing: Effect.fn("landing")(() =>
           O.fromUndefinedOr(world.landing).pipe(
             O.getOrElse((): MainLanding => "Direct"),
@@ -198,7 +207,7 @@ const gate = Effect.fn("gate")(function* (run: {
     Effect.provideService(
       MergeCheck,
       MergeCheck.of({
-        mainNow: nth({ list: world.mains, counter: mains }),
+        mainNow: Effect.andThen(read("main"), nth({ list: world.mains, counter: mains })),
         recheck: Effect.fn("recheck")(({ from, to }) =>
           Ref.update(checked, A.append(`${O.getOrElse(from, () => "none")} to ${to}`)).pipe(Effect.as(world.recheck))
         )
@@ -210,7 +219,8 @@ const gate = Effect.fn("gate")(function* (run: {
     merges: yield* Ref.get(merges),
     enqueues: yield* Ref.get(enqueues),
     rechecks: yield* Ref.get(checked),
-    watches: yield* Ref.get(watched)
+    watches: yield* Ref.get(watched),
+    reads: yield* Ref.get(reads)
   }
 })
 
@@ -299,6 +309,19 @@ describe("the merge gate", () => {
       })
       expect(seen.merges).toEqual([`#452 at ${HEAD}`])
       expect(seen.rechecks).toEqual([`${MAIN_A} to ${MAIN_B}`])
+    })
+  )
+
+  it.effect(
+    "after the check here, reads main's push run and its night again before main itself, then merges",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const seen = yield* gate({
+        world: { target: target(), mains: [MAIN_B], mainRun: greenMain, runs: [passedOn(MAIN_A)], recheck: passed },
+        wait: false,
+        head: O.none()
+      })
+      expect(seen.merges).toEqual([`#452 at ${HEAD}`])
+      expect(A.takeRight(seen.reads, 3)).toEqual(["main's push run", "main's night", "main"])
     })
   )
 
@@ -837,5 +860,52 @@ describe("what the gate reads", () => {
     expect(
       mendsOf("Fixes it.\r\nMends main: The root laws\n  Mends main:  The model's proofs  \nmends main: no")
     ).toEqual(["The root laws", "The model's proofs"])
+  })
+})
+
+/** An attempt of a night of `main`: still running, or ended as named. */
+const night = (fields: {
+  readonly runId: number
+  readonly attempt: number
+  readonly state: "running" | "success" | "failure" | "cancelled"
+}): RunAttempt =>
+  RunAttempt.make({
+    runId: fields.runId,
+    head: MAIN_A,
+    attempt: fields.attempt,
+    finished: fields.state !== "running",
+    conclusion: fields.state === "running" ? O.none() : O.some(fields.state)
+  })
+
+describe("the attempt that speaks for main, of its runs newest first and their attempts latest first", () => {
+  it("keeps a red night red while it runs again: the red attempt before the rerun speaks", () => {
+    const rerun = night({ runId: 10, attempt: 2, state: "running" })
+    expect(earlierAttempts(rerun)).toEqual([1])
+    const red = night({ runId: 10, attempt: 1, state: "failure" })
+    expect(speakingAttempt([rerun, red, night({ runId: 9, attempt: 1, state: "success" })])).toEqual(O.some(red))
+  })
+
+  it("keeps a red night red after its rerun was cancelled, through every cancelled attempt", () => {
+    const third = night({ runId: 10, attempt: 3, state: "cancelled" })
+    expect(earlierAttempts(third)).toEqual([2, 1])
+    const red = night({ runId: 10, attempt: 1, state: "failure" })
+    const attempts = [third, night({ runId: 10, attempt: 2, state: "cancelled" }), red]
+    expect(speakingAttempt([...attempts, night({ runId: 9, attempt: 1, state: "success" })])).toEqual(O.some(red))
+  })
+
+  it("clears a red night with a green night that settled after it", () => {
+    const green = night({ runId: 11, attempt: 1, state: "success" })
+    expect(speakingAttempt([green, night({ runId: 10, attempt: 1, state: "failure" })])).toEqual(O.some(green))
+  })
+
+  it("lets the green night before a first night still running speak, so the gate does not refuse on it", () => {
+    const first = night({ runId: 11, attempt: 1, state: "running" })
+    expect(earlierAttempts(first)).toEqual([])
+    const green = night({ runId: 10, attempt: 1, state: "success" })
+    expect(speakingAttempt([first, green])).toEqual(O.some(green))
+  })
+
+  it("speaks for nothing when no attempt settled", () => {
+    expect(speakingAttempt([night({ runId: 11, attempt: 1, state: "cancelled" })])).toEqual(O.none())
   })
 })

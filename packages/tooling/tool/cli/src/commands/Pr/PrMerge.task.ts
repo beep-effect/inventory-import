@@ -125,9 +125,9 @@ const waitedFor = Effect.fn("Pr.merge.waitedFor")(function* (input: {
 })
 
 /**
- * The check here of the head merged with the current `main`: refuses a conflict or a red task, and, when `main` has
- * not moved, reads `main`'s push run and its night again, which can have turned red during it. True when `main`
- * moved, so the gate checks again.
+ * The check here of the head merged with the current `main`: refuses a conflict or a red task, then reads `main`'s
+ * push run and its night again, which can have turned red during it, and `main` itself last. True when `main` moved,
+ * so the gate checks again.
  */
 const movedDuringCheck = Effect.fn("Pr.merge.movedDuringCheck")(function* (input: {
   readonly target: MergeTarget
@@ -145,13 +145,14 @@ const movedDuringCheck = Effect.fn("Pr.merge.movedDuringCheck")(function* (input
     return yield* refused(
       `#${target.number} merged with main (${short(verdict.to)}) fails the check here (exit ${outcome.code}); the output above names the task. Merge main into the branch, fix it, push, and run this again.`
     )
+  // `main`'s runs are read before `main` itself, so `main` moving during those reads is seen too.
+  const red = yield* redSince({ number: target.number, mends: input.mends })
+  if (O.isSome(red)) return yield* refused(red.value)
   const after = yield* check.mainNow
   if (after !== verdict.to) {
     yield* Console.log(`pr merge: main moved to ${short(after)} during the check; checking again.`)
     return true
   }
-  const red = yield* redSince({ number: target.number, mends: input.mends })
-  if (O.isSome(red)) return yield* refused(red.value)
   return false
 })
 
