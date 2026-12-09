@@ -43,7 +43,7 @@ import { RowKey } from "../values/RowKey.id.ts"
 import { HeldItems } from "./HeldItems.port.ts"
 import { Item } from "./Item.aggregate.ts"
 import type { ItemNotFound } from "./Item.rejection.ts"
-import { ItemRows, receiptsOf } from "./ItemRows.projection.ts"
+import { ItemRows } from "./ItemRows.projection.ts"
 import { Fields, SkuKey, Version, itemKeyOf } from "./ItemText.schema.ts"
 import * as RemoveItem from "./commands/RemoveItem.command.ts"
 import * as RestoreItem from "./commands/RestoreItem.command.ts"
@@ -70,8 +70,6 @@ const pieceSize = 64
 // How many items of a piece are sent side by side. Each item is its own instance, so their sends and their rows'
 // writes do not wait on one another; a waited-for row costs one round of the projection, not one round an item.
 const sendsAtOnce = 16
-// How long a piece waits for `ItemRows` to have written every row it sent: the library's 10 s is for one row.
-const piecePatience = "60 seconds"
 
 /**
  * Take out and put back the items a take-back reaches, and record on the import what was done
@@ -322,12 +320,6 @@ export const TakeBackItemsLive = TakeBackItems.toLayer(
           { concurrency: sendsAtOnce }
         )
         const sent = A.flatten(byItemSent)
-        yield* Effect.forEach(receiptsOf(sent), (receipt) => itemRows.caughtUp(receipt, { timeout: piecePatience }), {
-          concurrency: sendsAtOnce,
-          discard: true
-        }).pipe(
-          stepDefect({ step: "TakeBackItems.walkPiece", why: "ItemRows had not written the piece's rows in time" })
-        )
         return A.map(A.sort(sent, byPlace), ([, one]) => one.walked)
       })
 
