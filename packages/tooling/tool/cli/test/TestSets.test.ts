@@ -38,11 +38,9 @@ layer(here)("the CLI's two sets of fast tests", (it) => {
     "holds every fast test file of the package in exactly one set, and leaves neither set empty",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const repo = yield* Repo
+      const tree = yield* repo.tree(repo.join(repo.root, "packages/tooling/tool/cli/test"))
       const files = A.map(
-        A.filter(
-          yield* repo.tree(repo.join(repo.root, "packages/tooling/tool/cli/test")),
-          (file) => Str.endsWith(".test.ts")(file) && !Str.endsWith(".slow.test.ts")(file)
-        ),
+        A.filter(tree, (file) => Str.endsWith(".test.ts")(file) && !Str.endsWith(".slow.test.ts")(file)),
         (file) => `test/${file}`
       )
       const said = (file: string) => {

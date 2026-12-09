@@ -18,8 +18,8 @@ import type { LawsShard, Partition, PartitionId, RequiredName } from "./CiPartit
 import {
   Allocation,
   CiPlan,
-  LeftOut,
   LawSelection,
+  LeftOut,
   LeftOutReason,
   MatrixJob,
   MatrixRow,

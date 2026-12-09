@@ -115,7 +115,7 @@ export const lawsOfParts = Effect.fn("Check.lawsOfParts")(function* (input: {
       })
     return found.value
   })
-  const held = yield* Effect.forEach(input.parts, heldByPart)
+  const held = yield* Effect.forEach(input.parts, heldByPart, { concurrency: 1 })
   return A.filter(input.laws, (law) => A.some(held, (one) => A.contains(one, law)))
 })
 

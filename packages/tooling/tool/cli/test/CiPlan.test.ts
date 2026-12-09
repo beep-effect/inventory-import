@@ -211,14 +211,14 @@ describe("the root laws' partitions", () => {
   })
 
   it("refuses a law named by two partitions, a law no partition takes, and a name that is no law", () => {
-    const named = (id: PartitionId, names: ReadonlyArray<string>) =>
+    const named = (input: { readonly id: PartitionId; readonly names: ReadonlyArray<string> }) =>
       A.map(partitions, (partition) =>
-        partition.id === id
+        partition.id === input.id
           ? Partition.make(
               Struct.assign(partition, {
                 work: PartitionWork.cases.Laws.make({
                   shard: "Root",
-                  laws: LawSelection.cases.Named.make({ laws: names })
+                  laws: LawSelection.cases.Named.make({ laws: input.names })
                 })
               })
             )
@@ -228,7 +228,7 @@ describe("the root laws' partitions", () => {
       partitionFindings({
         packages,
         laws,
-        table: named("laws-heavy", ["@beep/repo-cli#configs:check", "@beep/repo-cli#tags:check"])
+        table: named({ id: "laws-heavy", names: ["@beep/repo-cli#configs:check", "@beep/repo-cli#tags:check"] })
       }),
       CiPartitionsFinding.guards.Twice
     )
@@ -244,7 +244,7 @@ describe("the root laws' partitions", () => {
       CiPartitionsFinding.guards.Missing
     )
     expect(A.map(missing, (finding) => finding.unit)).toEqual(unnamed)
-    const gone = named("laws-ledgers", ["@beep/repo-cli#promises:check", "@beep/repo-cli#gone:check"])
+    const gone = named({ id: "laws-ledgers", names: ["@beep/repo-cli#promises:check", "@beep/repo-cli#gone:check"] })
     const unknown = A.filter(partitionFindings({ packages, laws, table: gone }), CiPartitionsFinding.guards.UnknownName)
     expect(unknown).toEqual([
       CiPartitionsFinding.cases.UnknownName.make({ partition: "laws-ledgers", name: "@beep/repo-cli#gone:check" })
@@ -339,14 +339,14 @@ describe("the jobs of the workflow", () => {
     ])
   })
 
-  it("packs within a job by weight, heaviest first: only the CLI's second set and the reviewers share", () => {
-    // 265 s and 207 s, 472 s together: under the ceiling, so the two share a runner.
+  it("packs within a job by weight, heaviest first: at the table's weights no two of a job fit under the ceiling", () => {
     expect(A.map(rowsOf({ plan: all, job: "parts" }), (row) => row.partitions)).toEqual([
       ["slow-grid"],
       ["rest-others"],
       ["web"],
+      ["two-reviewers"],
+      ["cli-tests-second"],
       ["rest-longest"],
-      ["cli-tests-second", "two-reviewers"],
       ["slow-app-first"]
     ])
     expect(A.map(rowsOf({ plan: all, job: "model" }), (row) => row.partitions)).toEqual([
@@ -364,8 +364,8 @@ describe("the jobs of the workflow", () => {
       ["laws-documentation"]
     ])
     const runners = A.flatMap(jobs, (job) => rowsOf({ plan: all, job: job }))
-    // Sixteen runners for seventeen partitions: one runner holds two.
-    expect(runners).toHaveLength(16)
+    // Seventeen runners for seventeen partitions: a runner a partition.
+    expect(runners).toHaveLength(17)
   })
 
   it("keeps a lone partition's name, timeout and artifact, and names, adds and joins a packed row's", () => {
@@ -373,8 +373,8 @@ describe("the jobs of the workflow", () => {
     expect(root).toEqual(
       O.some(expect.objectContaining({ name: "The root laws", timeoutMinutes: 15, times: "turbo-runs-laws" }))
     )
-    // A ceiling with room for the screens and the two reviewers, 322 s and 207 s, packs them.
-    const roomy = matrixFor({ plan: all, table: partitions, job: "parts", ceiling: 529 })
+    // A ceiling with room for the screens and the two reviewers, 322 s and 273 s, packs them.
+    const roomy = matrixFor({ plan: all, table: partitions, job: "parts", ceiling: 595 })
     const packed = A.findFirst(roomy, (row) => row.partitions.length > 1)
     expect(packed).toEqual(
       O.some(
@@ -461,9 +461,9 @@ describe("packing by weight", () => {
 
   it("packs short work together up to the ceiling, and apart past it", () => {
     const short = A.filter(partitions, (partition) => A.contains(["web", "two-reviewers"], partition.id))
-    const together = packByWeight({ partitions: short, ceiling: 529 })
+    const together = packByWeight({ partitions: short, ceiling: 595 })
     expect(A.map(together, (bin) => bin.partitions)).toEqual([["web", "two-reviewers"]])
-    expect(A.map(together, (bin) => bin.weight)).toEqual([529])
+    expect(A.map(together, (bin) => bin.weight)).toEqual([595])
     const apart = packByWeight({ partitions: short, ceiling: 480 })
     expect(A.map(apart, (bin) => bin.partitions)).toEqual([["web"], ["two-reviewers"]])
   })

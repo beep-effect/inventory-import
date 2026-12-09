@@ -118,10 +118,9 @@ const namedRootLaws = (names: ReadonlyArray<string>) =>
 /**
  * Every partition of CI's check, in the order the workflow lists its jobs. Each weight is the job's work in seconds at
  * p95 on a pull request in the census of the baseline week, the run's own work without the runner's setup. The CLI's
- * tests are cut in two by their files (its vitest.config.ts): each half's weight is its files' share of the CLI's test
- * task in a forced merge group, and the first half's partition keeps the catalog's domain and the CLI's type-check
- * beside it. The root
- * laws' four parts are cut from one job by their turbo times in a forced merge group, where they shared four cores:
+ * tests are cut in two by their files (its vitest.config.ts). The CLI's two halves and the two reviewers are weighed
+ * as each one's own job took on a pull request after that cut, its setup included: their work alone, 224 s and 241 s,
+ * let the two share a runner whose job took 497 s, over the ceiling. The root laws' four parts are cut from one job by their turbo times in a forced merge group, where they shared four cores:
  * each weight is its longest task's time there over the run's ratio of its tasks' times to its CPU seconds (about
  * 2.45), which is the part's forced work once it has a runner of its own.
  *
@@ -138,7 +137,7 @@ export const partitions: ReadonlyArray<Partition> = [
     }),
     runner: packageChecks("turbo-runs-rest-longest"),
     reach: profiled("rest"),
-    weight: 300,
+    weight: 246,
     alone: O.none()
   }),
   Partition.make({
@@ -153,7 +152,7 @@ export const partitions: ReadonlyArray<Partition> = [
     }),
     runner: packageChecks("turbo-runs-cli-tests-second"),
     reach: profiled("rest"),
-    weight: 265,
+    weight: 256,
     alone: O.none()
   }),
   Partition.make({
@@ -292,7 +291,7 @@ export const partitions: ReadonlyArray<Partition> = [
     }),
     runner: plain(15),
     reach: profiled("two-reviewers"),
-    weight: 207,
+    weight: 273,
     alone: O.none()
   }),
   Partition.make({

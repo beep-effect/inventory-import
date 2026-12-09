@@ -344,10 +344,11 @@ const holdingsOf =
       Laws: ({ shard }) =>
         shard === "Documentation"
           ? A.of<Holding>({ unit: documentationUnit, partition: partition.id, part: O.none() })
-          : A.map(
-              lawsHeldBy({ table, laws, partition }),
-              (law): Holding => ({ unit: law, partition: partition.id, part: O.none() })
-            ),
+          : A.map(lawsHeldBy({ table, laws, partition }), (law): Holding => ({
+              unit: law,
+              partition: partition.id,
+              part: O.none()
+            })),
       Journeys: () => A.empty<Holding>()
     })(partition.work)
   }
