@@ -997,7 +997,7 @@ const answeredBy: {
   (declared: string): (specifier: string) => boolean
   (specifier: string, declared: string): boolean
 } = dual(2, (specifier: string, declared: string): boolean => {
-  const [before = "", after] = Str.split("*")(declared)
+  const [before, after] = Str.split("*")(declared)
   return after === undefined
     ? declared === specifier
     : specifier.length >= before.length + after.length &&

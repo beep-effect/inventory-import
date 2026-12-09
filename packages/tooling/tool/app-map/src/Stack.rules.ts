@@ -199,7 +199,7 @@ interface Pattern {
 
 const separator = "\\;"
 const parsePattern = (raw: string): O.Option<Pattern> => {
-  const [source = "", ...tags] = Str.split(separator)(raw)
+  const [source, ...tags] = Str.split(separator)(raw)
   const version = O.map(A.findFirst(tags, Str.startsWith("version:")), Str.slice(8))
   return O.map(O.liftThrowable(() => new RegExp(source, "i"))(), (regex): Pattern => ({ regex, version }))
 }

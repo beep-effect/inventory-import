@@ -317,7 +317,7 @@ const isHookModule =
   (source: string): boolean =>
     A.contains(hookLibraries, source) ||
     A.some(hookModules, (module) => {
-      const [start = "", end, ...more] = Str.split("*")(module)
+      const [start, end, ...more] = Str.split("*")(module)
       return P.isUndefined(end) || A.isReadonlyArrayNonEmpty(more)
         ? module === source
         : source.length >= start.length + end.length && Str.startsWith(start)(source) && Str.endsWith(end)(source)
