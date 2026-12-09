@@ -84,8 +84,8 @@ function DataGridSelectHeader<TData extends RowData>({
   readOnly,
   debug
 }: DataGridSelectHeaderProps<TData>) {
-  function onCheckedChange(value: boolean) {
-    table.toggleAllPageRowsSelected(value)
+  function onCheckedChange(checked: boolean | "indeterminate") {
+    table.toggleAllPageRowsSelected(checked === true)
   }
 
   if (readOnly === true) {
@@ -150,7 +150,7 @@ function DataGridSelectCheckbox({
           tabIndex={-1}
           className={cn(
             "relative translate-y-[3.5px] transition-none hover:border-primary/40",
-            "opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=checked]:opacity-100",
+            "opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-checked:opacity-100 data-indeterminate:opacity-100",
             className
           )}
           checked={checked}
@@ -234,8 +234,8 @@ function DataGridSelectCell<TData extends RowData>({
     row.getToggleSelectedHandler()({ target: { checked }, shiftKey })
   })
 
-  function onCheckedChange(value: boolean) {
-    onToggle(value, false)
+  function onCheckedChange(checked: boolean | "indeterminate") {
+    onToggle(checked === true, false)
   }
 
   function onClick(event: React.MouseEvent<HTMLButtonElement>) {

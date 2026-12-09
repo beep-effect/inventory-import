@@ -7,8 +7,9 @@
 
 import * as DateTime from "effect/DateTime"
 import { dual } from "effect/Function"
-import type * as O from "effect/Option"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
 
@@ -24,6 +25,33 @@ const BrowserDateText = S.DateFromString.pipe(
  * @category converting
  */
 export const readBrowserDateText = (text: string): O.Option<DateTime.Utc> => BrowserDateText.decodeOption(text)
+
+const padded = (length: number) => (value: number) => Str.padStart(length, "0")(String(value))
+
+/**
+ * The day a `Date` falls on in the browser's local calendar, written `YYYY-MM-DD`: what a calendar's value holds.
+ * Read from the local year, month and day, so an evening in a zone west of UTC keeps its own day.
+ *
+ * @category converting
+ */
+export const isoDayOf = (date: Date): string =>
+  `${padded(4)(date.getFullYear())}-${padded(2)(date.getMonth() + 1)}-${padded(2)(date.getDate())}`
+
+const IsoDay = /^\d{4}-\d{2}-\d{2}$/
+
+/**
+ * Local midnight of a `YYYY-MM-DD` day, as a calendar's value hands it back; none for text that is not a real day
+ * (`2026-02-30`, `2026-3-8`). The day is read in the browser's local calendar, never as UTC.
+ *
+ * @category converting
+ */
+export const dateOfIsoDay = (iso: string): O.Option<Date> =>
+  IsoDay.test(iso)
+    ? readBrowserDateText(`${iso}T00:00:00`).pipe(
+        O.map(DateTime.toDateUtc),
+        O.filter((date) => isoDayOf(date) === iso)
+      )
+    : O.none()
 
 const dateTime = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" })
 

@@ -7,6 +7,7 @@
 "use client"
 
 import * as A from "effect/Array"
+import * as P from "effect/Predicate"
 
 import type { ReactTable, RowData } from "@tanstack/react-table"
 import { Subscribe } from "@tanstack/react-table"
@@ -78,12 +79,21 @@ export function DataTableViewOptions<TData extends RowData>({
             A.filter(columns, (column) => columnVisibility[column.id] !== false),
             (column) => column.id
           )}
+          // The chosen values are the visible columns: each column whose place in the choice changed is shown or hidden.
+          onValueChange={(value) => {
+            const visible = A.isArray(value) ? A.filter(value, P.isString) : []
+            A.forEach(columns, (column) => {
+              const show = A.contains(visible, column.id)
+              if (show !== (columnVisibility[column.id] !== false)) column.toggleVisibility(show)
+            })
+          }}
         >
-          <FacetedTrigger asChild>
-            <Button aria-label={labels.trigger} variant="outline" className="ms-auto" disabled={disabled}>
-              <Settings2 className="text-muted-foreground" />
-              {labels.view}
-            </Button>
+          <FacetedTrigger
+            aria-label={labels.trigger}
+            render={<Button variant="outline" className="ms-auto" disabled={disabled} />}
+          >
+            <Settings2 className="text-muted-foreground" />
+            {labels.view}
           </FacetedTrigger>
           <FacetedContent
             aria-label={labels.dialog}
@@ -97,7 +107,7 @@ export function DataTableViewOptions<TData extends RowData>({
               <FacetedEmpty>{labels.empty}</FacetedEmpty>
               <FacetedGroup>
                 {A.map(columns, (column) => (
-                  <FacetedItem key={column.id} value={column.id} onSelect={() => column.toggleVisibility()}>
+                  <FacetedItem key={column.id} value={column.id}>
                     <bdi className="truncate">{column.columnDef.meta?.label ?? column.id}</bdi>
                     <FacetedItemIndicator />
                   </FacetedItem>

@@ -1,6 +1,7 @@
 "use client"
 
 import * as A from "effect/Array"
+import * as P from "effect/Predicate"
 import * as Str from "effect/String"
 
 import type { Column, RowData } from "@tanstack/react-table"
@@ -83,8 +84,13 @@ function DataTableFacetedFilterContent<TData extends RowData, TValue>({
     : []
   const hasSelection = A.isReadonlyArrayNonEmpty(selectedValues)
 
-  function onValueChange(value: string | string[] | undefined) {
-    const values = A.isArray(value) ? value : value !== undefined && Str.isNonEmpty(value) ? [value] : []
+  // An array with `multiple`, one value or `null` without; an empty choice clears the filter.
+  function onValueChange(value: unknown) {
+    const values = A.isArray(value)
+      ? A.filter(value, P.isString)
+      : P.isString(value) && Str.isNonEmpty(value)
+        ? [value]
+        : []
     column?.setFilterValue(A.isReadonlyArrayNonEmpty(values) ? values : undefined)
   }
 
@@ -95,48 +101,50 @@ function DataTableFacetedFilterContent<TData extends RowData, TValue>({
 
   return (
     <Faceted
-      value={multiple ? selectedValues : selectedValues[0]}
+      value={multiple ? selectedValues : (selectedValues[0] ?? null)}
       onValueChange={onValueChange}
-      items={options}
+      // The choices as data, so the trigger shows their labels before the list first opens.
+      items={A.map(options, ({ value, label }) => ({ value, label }))}
       multiple={multiple}
     >
-      <FacetedTrigger asChild>
-        <Button variant="outline" className="max-w-full shrink">
-          {hasSelection ? (
-            <span
-              aria-hidden="true"
-              className="rounded-sm opacity-70 transition-opacity hover:opacity-100"
-              onClick={onReset}
-            >
-              <XCircle />
-            </span>
-          ) : (
-            <PlusCircle />
-          )}
-          <bdi className="truncate">{title}</bdi>
-          {hasSelection && (
-            <>
-              <Separator orientation="vertical" className="mx-0.5 data-vertical:h-4 data-vertical:self-center" />
-              <FacetedValue>
-                {(selected) => (
-                  <FacetedBadgeList className="min-w-0 flex-nowrap">
-                    {selected.length > 2 ? (
-                      <FacetedBadge>
-                        <bdi>{labels?.selected(selected.length) ?? `${selected.length} selected`}</bdi>
+      <FacetedTrigger render={<Button variant="outline" className="max-w-full shrink" />}>
+        {hasSelection ? (
+          <span
+            aria-hidden="true"
+            className="rounded-sm opacity-70 transition-opacity hover:opacity-100"
+            onClick={onReset}
+          >
+            <XCircle />
+          </span>
+        ) : (
+          <PlusCircle />
+        )}
+        <bdi className="truncate">{title}</bdi>
+        {hasSelection && (
+          <>
+            <Separator
+              orientation="vertical"
+              className="mx-0.5 data-[orientation=vertical]:h-4 data-[orientation=vertical]:self-center"
+            />
+            <FacetedValue>
+              {(selected) => (
+                <FacetedBadgeList className="min-w-0 flex-nowrap">
+                  {selected.labels.length > 2 ? (
+                    <FacetedBadge>
+                      <bdi>{labels?.selected(selected.labels.length) ?? `${selected.labels.length} selected`}</bdi>
+                    </FacetedBadge>
+                  ) : (
+                    A.map(selected.labels, (label) => (
+                      <FacetedBadge key={label} className="max-w-40" title={label}>
+                        <bdi className="truncate">{label}</bdi>
                       </FacetedBadge>
-                    ) : (
-                      A.map(selected, (item) => (
-                        <FacetedBadge key={item.value} className="max-w-40" title={item.label}>
-                          <bdi className="truncate">{item.label}</bdi>
-                        </FacetedBadge>
-                      ))
-                    )}
-                  </FacetedBadgeList>
-                )}
-              </FacetedValue>
-            </>
-          )}
-        </Button>
+                    ))
+                  )}
+                </FacetedBadgeList>
+              )}
+            </FacetedValue>
+          </>
+        )}
       </FacetedTrigger>
       <FacetedContent aria-label={labels?.dialog ?? `${title} filter`} dir={dir} className="w-auto max-w-80 min-w-50">
         <FacetedInput placeholder={title} />

@@ -19,17 +19,17 @@ import { dual, pipe } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as Atom from "effect/reactivity/Atom"
 
 import type { RowData } from "@tanstack/react-table"
+import type { ToastOptions } from "@ui-sdk/react/toast"
 import { cn } from "cn"
 import { Upload, X } from "lucide-react"
 import * as React from "react"
-import type { ExternalToast } from "sonner"
-import { toast } from "sonner"
 
 // Local change: run file-cell actions on the page runtime.
 import { pageRuntime } from "@beep/browser/PageRuntime"
@@ -70,6 +70,7 @@ import {
   getDateCellValue,
   getFileIcon,
   getFilesCellValue,
+  getIsInPopover,
   getLineCount,
   getNumberCellValue,
   getOptionCellValue,
@@ -89,14 +90,15 @@ import {
 // in each draw and so kept nothing; `oneTimer` where upstream called `useDebouncedCallback`.
 import { getBadgeOverflow } from "@inventory/ui/components/data-grid/use-badge-overflow"
 import { oneTimer } from "@inventory/ui/components/data-table/data-table-state"
-import { Popover, PopoverAnchor, PopoverContent } from "@inventory/ui/components/popover"
+import { Popover, PopoverContent } from "@inventory/ui/components/popover"
 import { Skeleton } from "@inventory/ui/components/skeleton"
 import { Switch } from "@inventory/ui/components/switch"
 import { Textarea } from "@inventory/ui/components/textarea"
+import { toast } from "@inventory/ui/components/toast"
 
 const CELL_BORDER_WIDTH = 1
 const CELL_EDITOR_CLASS_NAME =
-  "max-w-(--radix-popover-content-available-width) rounded-none p-0 ring-inset data-open:animate-none data-closed:animate-none"
+  "max-w-(--available-width) rounded-none p-0 ring-inset transition-none"
 const CELL_BADGE_CLASS_NAME = "mt-0.5 mb-px h-4.25 px-1.5 py-0"
 
 /**
@@ -477,7 +479,7 @@ export function BooleanCell<TData extends RowData>(props: Omit<DataGridCellProps
           tabIndex={-1}
           className="border-primary"
           checked={value}
-          onCheckedChange={onCheckedChange}
+          onCheckedChange={(checked) => onCheckedChange(checked === true)}
           onClick={stopPropagation}
           onMouseDown={onControlMouseDown}
           onDoubleClick={stopPropagation}
@@ -522,7 +524,7 @@ export function SelectCell<TData extends RowData>(props: DataGridCellProps<TData
         readOnly={readOnly}
         rowHeight={rowHeight}
         containerRef={containerRef}
-        className="w-(--radix-popover-trigger-width) min-w-36"
+        className="w-(--anchor-width) min-w-36"
         onOpenFocus={onOpenFocus}
       >
         <Command
@@ -540,7 +542,7 @@ export function SelectCell<TData extends RowData>(props: DataGridCellProps<TData
                   value={option.value}
                   keywords={[option.label]}
                   data-checked={option.value === value}
-                  onSelect={onValueChange}
+                  onSelect={() => onValueChange(option.value)}
                 >
                   <span>{option.label}</span>
                 </CommandItem>
@@ -685,12 +687,16 @@ export function MultiSelectCell<TData extends RowData>(props: DataGridCellProps<
           readOnly={readOnly}
           rowHeight={rowHeight}
           containerRef={containerRef}
-          className="w-75 min-w-(--radix-popover-trigger-width)"
+          className="w-75 min-w-(--anchor-width)"
           onOpenChange={onOpenChange}
           onOpenFocus={onOpenFocus}
           overlap
         >
-          <Command className="bg-transparent p-px **:data-[slot=command-input-wrapper]:min-w-16 **:data-[slot=command-input-wrapper]:flex-1 **:data-[slot=command-input-wrapper]:p-0 **:data-[slot=input-group]:h-auto! **:data-[slot=input-group]:rounded-none! **:data-[slot=input-group]:border-none **:data-[slot=input-group]:bg-transparent **:data-[slot=input-group-addon]:hidden **:data-[slot=input-group]:dark:bg-transparent">
+          <Command
+            query={searchValue}
+            onQueryChange={onSearchValueChange}
+            className="bg-transparent p-px **:data-[slot=command-input-wrapper]:min-w-16 **:data-[slot=command-input-wrapper]:flex-1 **:data-[slot=command-input-wrapper]:p-0 **:data-[slot=input-group]:h-auto! **:data-[slot=input-group]:rounded-none! **:data-[slot=input-group]:border-none **:data-[slot=input-group]:bg-transparent **:data-[slot=input-group-addon]:hidden **:data-[slot=input-group]:dark:bg-transparent"
+          >
             <div className="flex flex-wrap items-center gap-1 border-b px-3.5 py-2 has-data-[slot=badge]:px-1.75">
               {A.map(selectedValues, (value) => {
                 const label = getOptionLabel(value, options)
@@ -715,8 +721,6 @@ export function MultiSelectCell<TData extends RowData>(props: DataGridCellProps<
               <CommandInput
                 aria-label={`Search ${getColumnLabel(cell.column)}`}
                 ref={inputRef}
-                value={searchValue}
-                onValueChange={onSearchValueChange}
                 onKeyDown={onInputKeyDown}
                 placeholder={A.isReadonlyArrayNonEmpty(selectedValues) ? undefined : "Search..."}
                 className="p-0! placeholder:text-muted-foreground pointer-coarse:text-base"
@@ -789,12 +793,15 @@ export function DateCell<TData extends RowData>(props: DataGridCellProps<TData>)
   const containerRef = React.useRef<HTMLDivElement>(null)
   const isInvalidDate = Str.isNonEmpty(value) && parseLocalDate(value) === null
 
-  const selectedDate = Str.isNonEmpty(value) ? (parseLocalDate(value) ?? undefined) : undefined
+  // The calendar reads and writes ISO days. A stored day it can read is shown as that day, written the ISO way.
+  const selectedDay = Str.isNonEmpty(value)
+    ? pipe(O.fromNullishOr(parseLocalDate(value)), O.map(formatDateToString), O.getOrNull)
+    : null
 
-  const onDateSelect = (date: Date | undefined) => {
-    if (date === undefined || readOnly) return
+  const onDateSelect = (day: unknown) => {
+    if (!P.isString(day) || readOnly) return
 
-    cell.setValue(formatDateToString(date))
+    cell.setValue(day)
     cell.table.stopEditing()
   }
 
@@ -807,14 +814,14 @@ export function DateCell<TData extends RowData>(props: DataGridCellProps<TData>)
         rowHeight={rowHeight}
         containerRef={containerRef}
         className="w-auto"
+        initialFocus="[data-slot=calendar-day][tabindex='0']"
       >
         <Calendar
-          autoFocus
           captionLayout="dropdown"
           mode="single"
-          {...(selectedDate !== undefined ? { defaultMonth: selectedDate } : {})}
-          selected={selectedDate}
-          onSelect={onDateSelect}
+          {...(selectedDay !== null ? { defaultMonth: Str.slice(0, 7)(selectedDay) } : {})}
+          value={selectedDay}
+          onValueChange={onDateSelect}
         />
       </CellEditorPopover>
       <span
@@ -878,9 +885,9 @@ export function FileCell<TData extends RowData>(props: DataGridCellProps<TData>)
     accept !== undefined && Str.isNonEmpty(accept) ? A.map(Str.split(accept, ","), (t) => Str.trim(t)) : null
 
   const flashError: {
-    (toastOptions: ExternalToast): (message: string) => void
-    (message: string, toastOptions: ExternalToast): void
-  } = dual(2, (message: string, toastOptions: ExternalToast): void => {
+    (toastOptions: ToastOptions): (message: string) => void
+    (message: string, toastOptions: ToastOptions): void
+  } = dual(2, (message: string, toastOptions: ToastOptions): void => {
     setError(message)
     toast(message, toastOptions)
     errorTimer.start(clearError, Duration.seconds(2))
@@ -1100,7 +1107,7 @@ export function FileCell<TData extends RowData>(props: DataGridCellProps<TData>)
           className="w-100"
           onOpenChange={onOpenChange}
           onOpenFocus={onOpenFocus}
-          onEscapeKeyDown={stopPropagation}
+          onKeyDown={stopEscape}
           overlap
         >
           <div className="flex flex-col gap-2 p-3">
@@ -1296,27 +1303,34 @@ function CellEditorPopover<TData extends RowData>({
     }
   }
 
-  const { onPointerDownOutside, onCloseAutoFocus } = getCellEditorDismiss(containerRef)
-
-  const onOpenAutoFocus = (event: Event) => {
-    event.preventDefault()
+  // The editor's own opening focus: `onOpenFocus` focuses (and places the caret), and the popover keeps that element.
+  // An editor that focuses later (the file cell, after a microtask) gives the popover nothing to move.
+  const focusEditor = (): HTMLElement | undefined => {
     onOpenFocus?.()
+    const active = document.activeElement
+    return active instanceof HTMLElement && active.closest("[data-grid-cell-editor]") !== null ? active : undefined
   }
 
   return (
-    <Popover open={open} onOpenChange={onEditorOpenChange}>
-      <PopoverAnchor asChild>
-        <div className="absolute inset-0" />
-      </PopoverAnchor>
+    <Popover
+      open={open}
+      onOpenChange={(nextOpen, details) => {
+        if (!nextOpen && details.reason === "outside-press" && getIsOnCell(containerRef, details.event?.target)) {
+          details.cancel()
+          return
+        }
+        onEditorOpenChange(nextOpen)
+      }}
+    >
       <PopoverContent
         aria-label={getColumnLabel(cell.column)}
         data-grid-cell-editor=""
+        anchor={cellAnchor(containerRef)}
         align="start"
         sideOffset={overlap === true ? getOverlapOffset(rowHeight) : 0}
         className={cn(CELL_EDITOR_CLASS_NAME, className)}
-        onOpenAutoFocus={onOpenFocus != null ? onOpenAutoFocus : undefined}
-        onPointerDownOutside={onPointerDownOutside}
-        onCloseAutoFocus={onCloseAutoFocus}
+        initialFocus={onOpenFocus != null ? focusEditor : "auto"}
+        finalFocus={() => getCellEditorFinalFocus(containerRef)}
         {...props}
       />
     </Popover>
@@ -1583,25 +1597,32 @@ function filesOf(value: unknown): FileCellData[] {
   return files
 }
 
-// Local change: a plain function where upstream had a hook of two memoised callbacks; both go to Radix, which keeps
-// its own handlers by reference.
-function getCellEditorDismiss(containerRef: React.RefObject<HTMLDivElement | null>) {
-  const onPointerDownOutside = (event: Event) => {
-    const container = containerRef.current
-    if (event.target instanceof Node && container?.contains(event.target) === true) {
-      event.preventDefault()
-    }
-  }
+// Local change: plain functions where upstream had a hook of two memoised callbacks. The editor renders in place, inside
+// the cell, so "on the cell" means inside the cell's container and not inside the editor.
 
-  const onCloseAutoFocus = (event: Event) => {
-    event.preventDefault()
-    const container = containerRef.current
-    if (container?.closest('[role="grid"]')?.contains(document.activeElement) !== true) {
-      container?.focus()
-    }
+/** The editor sits on its cell: a rectangle read from the cell's container at each check. */
+function cellAnchor(containerRef: React.RefObject<HTMLDivElement | null>) {
+  return {
+    getBoundingClientRect: () =>
+      containerRef.current?.getBoundingClientRect() ?? { x: 0, y: 0, width: 0, height: 0 }
   }
+}
 
-  return { onPointerDownOutside, onCloseAutoFocus }
+/** A press on the cell itself keeps its editor open, as a press on Radix's anchor did. */
+function getIsOnCell(containerRef: React.RefObject<HTMLDivElement | null>, target: unknown): boolean {
+  return (
+    target instanceof Element &&
+    containerRef.current?.contains(target) === true &&
+    target.closest("[data-grid-cell-editor]") === null
+  )
+}
+
+/** Focus goes back to the cell when the editor closes, unless it is already on another part of the grid. */
+function getCellEditorFinalFocus(containerRef: React.RefObject<HTMLDivElement | null>): HTMLElement | null {
+  const container = containerRef.current
+  const active = document.activeElement
+  const isOnGrid = container?.closest('[role="grid"]')?.contains(active) === true && !getIsInPopover(active)
+  return isOnGrid ? null : container
 }
 
 function getOverlapOffset(rowHeight: RowHeightValue) {
@@ -1728,4 +1749,9 @@ function toastDangerousUrl() {
 // Local change: one handler where upstream memoised the same body in each cell.
 function stopPropagation(event: { readonly stopPropagation: () => void }) {
   event.stopPropagation()
+}
+
+/** Escape in the file editor closes the editor only; the popover closes itself, and the cell does not see the key. */
+function stopEscape(event: React.KeyboardEvent) {
+  if (event.key === "Escape") event.stopPropagation()
 }
