@@ -119,8 +119,8 @@ A decision reaching outside its own packet may name a goal, a numbered step or a
 - [data-table](data-table/README.md): a data table derived from the model, to replace the one in the UI package:
   columns, cell values, faceted filters, sorting, aggregation and grouping matched from `@alchemy.run/domain` blocks
   through a port of OSDK's core, drawn by new React primitives, with the Signalt table as the reference for look and
-  feel. Captured on 2026-12-04; six research reports, twenty-nine decisions and a draft brief, with a scratchpad
-  experiment whose first slice of five is built.
+  feel. Eleven research reports, a scratchpad experiment of seven slices and forty-eight decisions in the packet.
+  Graduated to the goal `data-table` (2026-12-05), not yet begun; `data-table-items` follows it.
 
 - [agent-autonomy](agent-autonomy/README.md): the routine waits agents brought to Benjamin and the guidance
   that sent them there. Three reports and twelve decisions. Graduated to `onepassword-write-route`,
