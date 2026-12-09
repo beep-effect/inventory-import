@@ -24,7 +24,9 @@ import { encodeRehearsalSnapshot, rehearsalSnapshotByteLimit } from "./rehearsal
 const maxEntries = 4096
 const maxRows = 4096
 const maxSchemaEntries = 64
-const maxColumns = 64
+// A capture reads a rowid and two cells a column, and workerd's SQLite answers at most 100 columns: 49 columns is the
+// widest table one capture statement can read, so a wider one is refused before it reaches SQLite.
+const maxColumns = 49
 const kvPageSize = 8
 const utf8 = new TextEncoder()
 

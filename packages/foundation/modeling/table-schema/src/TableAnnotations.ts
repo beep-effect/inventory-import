@@ -12,10 +12,10 @@ import * as Struct from "effect/Struct"
 
 import type { FormatParameters } from "./FormatChoice.ts"
 import { PropertyApiName } from "./Identifier.ts"
+import type {} from "./SchemaAnnotations.d.ts"
 import type { ColumnDrawing, ColumnOpening, OfferRemovals } from "./TableDefinition.ts"
 import { ColumnDefinition, TableOpening } from "./TableDefinition.ts"
 import { $I } from "./internal/identity.ts"
-import type {} from "./internal/schemaAnnotations.d.ts"
 
 /**
  * The keys of a row that hold a symbol: an `S.Opaque` class's `brand`, which is a type and never a field.

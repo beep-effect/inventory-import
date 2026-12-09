@@ -2,7 +2,7 @@
  * What `pr merge` reads and decides, as schemas: a job of a CI run and its state, the pull request's own run on its
  * head and the `main` it tested, `main`'s last finished run, how `main` takes a merge, everything the gate weighs, its
  * answer, what the check of the head merged with the current `main` found, where the pull request stands in the merge
- * queue, and what GitHub said to the merge request.
+ * queue, what GitHub said to the merge request, and an attempt of a run of `main`.
  *
  * **Details**
  *
@@ -331,6 +331,10 @@ export class MergeInput extends S.Opaque<MergeInput, { readonly brand: unique sy
     ),
     run: PrRun.pipe(S.annotateKey({ description: "Its own run of CI on its head" })),
     main: MainRun.pipe(S.annotateKey({ description: "main's last finished push run" })),
+    night: MainRun.pipe(
+      S.annotateKey({ description: "main's last finished nightly run of everything, forced" }),
+      S.withConstructorDefault(Effect.sync((): MainRun => MainRun.cases.None.make({})))
+    ),
     mainNow: commit("The commit `origin/main` names now"),
     landing: MainLanding.pipe(
       S.annotateKey({ description: "How main takes a merge: through its merge queue or directly" })
@@ -350,6 +354,7 @@ export declare namespace MergeInput {
     readonly mends: ReadonlyArray<string>
     readonly run: PrRun.Encoded
     readonly main: MainRun.Encoded
+    readonly night: MainRun.Encoded
     readonly mainNow: string
     readonly landing: MainLanding.Encoded
   }
@@ -690,6 +695,46 @@ export declare namespace QueueStanding {
   export interface Encoded {
     readonly head: string
     readonly position?: number
+  }
+}
+
+/**
+ * One attempt of a run of `ci.yml` on `main`, as the gate weighs it: the run and the commit it checked, which attempt
+ * it is, whether it has finished and how it ended. A rerun keeps its run's id and adds an attempt, so a run that is
+ * running again, or whose rerun was cancelled, still has the attempt before it.
+ *
+ * @category models
+ */
+export class RunAttempt extends S.Opaque<RunAttempt, { readonly brand: unique symbol }>()(
+  S.Struct({
+    runId,
+    head: commit("The commit of `main` the run checked"),
+    attempt: place("Which attempt of the run it is, the first being 1"),
+    finished: S.Boolean.pipe(S.annotateKey({ description: "Whether the attempt has finished" })),
+    conclusion: S.String.pipe(
+      S.annotateKey({ description: "How the attempt ended, once it has, as GitHub words it" }),
+      S.OptionFromOptionalKey
+    )
+  }).pipe(
+    $I.annotate("RunAttempt", {
+      description:
+        "One attempt of a run of `ci.yml` on `main`, as the gate weighs it: the run and the commit it checked, which attempt it is, whether it has finished and how it ended. A rerun keeps its run's id and adds an attempt, so a run that is running again, or whose rerun was cancelled, still has the attempt before it."
+    })
+  )
+) {}
+
+export declare namespace RunAttempt {
+  /**
+   * `RunAttempt` on the wire.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly runId: number
+    readonly head: string
+    readonly attempt: number
+    readonly finished: boolean
+    readonly conclusion?: string
   }
 }
 

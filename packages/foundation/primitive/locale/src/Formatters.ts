@@ -181,23 +181,34 @@ export declare namespace NumberStyle {
 export const numberDigitFields = {
   minimumIntegerDigits: S.OptionFromOptionalKey(S.Int).pipe(
     S.withConstructorDefault(Effect.succeedNone),
-    S.annotateKey({ description: "Least number of digits before the decimal point, padded with zeros." })
+    S.annotateKey({ description: "Least number of digits before the decimal point, padded with zeros." }),
+    $I.annotate("MinimumIntegerDigits", {
+      description: "Least number of digits before the decimal point, padded with zeros."
+    })
   ),
   minimumFractionDigits: S.OptionFromOptionalKey(S.Int).pipe(
     S.withConstructorDefault(Effect.succeedNone),
-    S.annotateKey({ description: "Least number of digits after the decimal point, padded with zeros." })
+    S.annotateKey({ description: "Least number of digits after the decimal point, padded with zeros." }),
+    $I.annotate("MinimumFractionDigits", {
+      description: "Least number of digits after the decimal point, padded with zeros."
+    })
   ),
   maximumFractionDigits: S.OptionFromOptionalKey(S.Int).pipe(
     S.withConstructorDefault(Effect.succeedNone),
-    S.annotateKey({ description: "Most digits after the decimal point; the rest is rounded away." })
+    S.annotateKey({ description: "Most digits after the decimal point; the rest is rounded away." }),
+    $I.annotate("MaximumFractionDigits", {
+      description: "Most digits after the decimal point; the rest is rounded away."
+    })
   ),
   minimumSignificantDigits: S.OptionFromOptionalKey(S.Int).pipe(
     S.withConstructorDefault(Effect.succeedNone),
-    S.annotateKey({ description: "Least number of significant digits, padded with zeros." })
+    S.annotateKey({ description: "Least number of significant digits, padded with zeros." }),
+    $I.annotate("MinimumSignificantDigits", { description: "Least number of significant digits, padded with zeros." })
   ),
   maximumSignificantDigits: S.OptionFromOptionalKey(S.Int).pipe(
     S.withConstructorDefault(Effect.succeedNone),
-    S.annotateKey({ description: "Most significant digits; the rest is rounded away." })
+    S.annotateKey({ description: "Most significant digits; the rest is rounded away." }),
+    $I.annotate("MaximumSignificantDigits", { description: "Most significant digits; the rest is rounded away." })
   )
 } as const
 

@@ -165,7 +165,7 @@ export class ObjectType extends S.Class<ObjectType, { readonly brand: unique sym
      * import { ObjectType } from "@beep/table-schema/ObjectType"
      *
      * const office = await Effect.runPromise(
-     *   S.decodeUnknownEffect(ObjectType)({
+     *   S.decodeEffect(ObjectType)({
      *     apiName: "Office",
      *     displayName: "Office",
      *     primaryKey: "officeId",
@@ -190,7 +190,7 @@ export class ObjectType extends S.Class<ObjectType, { readonly brand: unique sym
      * import { ObjectType } from "@beep/table-schema/ObjectType"
      *
      * const office = await Effect.runPromise(
-     *   S.decodeUnknownEffect(ObjectType)({
+     *   S.decodeEffect(ObjectType)({
      *     apiName: "Office",
      *     displayName: "Office",
      *     primaryKey: "officeId",
@@ -226,7 +226,7 @@ export class ObjectType extends S.Class<ObjectType, { readonly brand: unique sym
    * import { ObjectType } from "@beep/table-schema/ObjectType"
    *
    * const employee = await Effect.runPromise(
-   *   S.decodeUnknownEffect(ObjectType)({
+   *   S.decodeEffect(ObjectType)({
    *     apiName: "Employee",
    *     displayName: "Employee",
    *     primaryKey: "employeeId",
@@ -266,7 +266,7 @@ export class ObjectType extends S.Class<ObjectType, { readonly brand: unique sym
    * import { ObjectType } from "@beep/table-schema/ObjectType"
    *
    * const employee = await Effect.runPromise(
-   *   S.decodeUnknownEffect(ObjectType)({
+   *   S.decodeEffect(ObjectType)({
    *     apiName: "Employee",
    *     displayName: "Employee",
    *     primaryKey: "employeeId",

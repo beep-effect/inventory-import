@@ -44,8 +44,8 @@ export const unitCostType = ValueType.of(UnitCost, { dataType: "Decimal" }).with
   unread: (column) => `${column} ${catalogUnreadWords.cost}`
 })
 
-// This bridge rests on the day's brand, which `CalendarDay` of @beep/schema carries
-// (explorations/data-table/decisions/2026-12-05-the-day-brand-moves-into-beep-schema.md): the catalog's IsoDate decodes
+// decision: 2026-12-05-the-day-brand-moves-into-beep-schema
+// This bridge rests on the day's brand, which `CalendarDay` of @beep/schema carries: the catalog's IsoDate decodes
 // to midnight UTC on the written day (a `DateTime.Utc`), and the table's Date is the branded CalendarDay. So the
 // catalog's day is read as a CalendarDay here, under IsoDate's own identifier read from its decoded side: a field of
 // IsoDate derives as Date, and the table reads each value it holds through this codec. It goes when the catalog's day

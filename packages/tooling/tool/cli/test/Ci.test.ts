@@ -36,7 +36,7 @@ import type { CiGitHubShape } from "../src/commands/Ci/CiGitHub.service.ts"
 import { CiGitHub } from "../src/commands/Ci/CiGitHub.service.ts"
 import { PullRequestLabels } from "../src/commands/Ci/Hold.schema.ts"
 import { RunnerLive } from "../src/commands/Ci/Runner.service.ts"
-import { ciGitHubStandIn } from "./support/ciGitHub.ts"
+import { ciGitHubStandIn, jobOf } from "./support/ciGitHub.ts"
 import { inTree, json, repoRunLayer, testHost } from "./support/tree.ts"
 
 const ci = Command.runWith(Command.make("ci").pipe(Command.withSubcommands(ciSteps)), { version: "0.0.0" })
@@ -876,6 +876,76 @@ layer(TestConsole.layer)("ci nightly-failed", (it) => {
           ended: "GITHUB_REPOSITORY is not set: this step reads it from GitHub Actions' runner",
           writes: []
         })
+      })
+    )
+  )
+})
+
+/** A job of the red night as GitHub lists it, ended as given. */
+const nightJob = (job: { readonly name: string; readonly end: "success" | "failure" }) =>
+  jobOf({
+    name: job.name,
+    made: "2026-12-09T03:00:00Z",
+    started: "2026-12-09T03:01:00Z",
+    completed: "2026-12-09T03:20:00Z",
+    conclusion: job.end
+  })
+
+const nightJobs = [
+  nightJob({ name: "The plan of this run", end: "success" }),
+  nightJob({ name: "The root laws", end: "failure" })
+]
+
+layer(TestConsole.layer)("ci night-red", (it) => {
+  it.effect("opens the issue with the red jobs and the pull requests merged since the last green night", () =>
+    inTree(
+      {},
+      Effect.gen(function* () {
+        yield* git("init", "-q", "-b", "main")
+        const green = yield* commit("chore: the last green night")
+        yield* commit("Merge pull request #7 from o/first")
+        yield* commit("docs: a note pushed straight to main")
+        yield* commit("Merge pull request #9 from o/second")
+        const ran = yield* step({
+          args: ["night-red"],
+          vars: run,
+          github: {
+            jobsOf: (asked) => Effect.succeed(asked.id === 42 && asked.repository === "o/r" ? nightJobs : []),
+            greenNightHead: (branch) => Effect.succeed(branch === "main" ? O.some(green) : O.none()),
+            openWithLabel: (query) =>
+              Effect.succeed(query.label === "main-nightly" ? [OpenIssue.make({ number: 3, pullRequest: true })] : [])
+          }
+        })
+        expect(ran.ended).toBe("ok")
+        expect(ran.writes).toHaveLength(1)
+        const [written] = ran.writes
+        expect(written).toContain(
+          'open "The nightly run of everything on main is red" labelled main-nightly in o/r: The nightly run of everything on main, every task forced, is red: https://github.com/o/r/actions/runs/42'
+        )
+        expect(written).toContain('Red: "The root laws".')
+        expect(written).toContain(`Merged since the last green night (${Str.slice(0, 8)(green)}): #9, #7.`)
+      })
+    )
+  )
+
+  it.effect("comments on the open issue, and says when no green night is known yet", () =>
+    inTree(
+      {},
+      Effect.gen(function* () {
+        const ran = yield* step({
+          args: ["night-red"],
+          vars: run,
+          github: {
+            jobsOf: () => Effect.succeed(nightJobs),
+            greenNightHead: () => Effect.succeedNone,
+            openWithLabel: () => Effect.succeed([OpenIssue.make({ number: 11, pullRequest: false })])
+          }
+        })
+        expect(ran.ended).toBe("ok")
+        expect(ran.writes).toHaveLength(1)
+        const [written] = ran.writes
+        expect(written).toContain("comment on #11 in o/r: ")
+        expect(written).toContain("No green night of everything on main is known yet")
       })
     )
   )

@@ -15939,6 +15939,168 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "decide routes any request to its judge by where it goes (an identity host, a sign-in host, off the target, a denied path, an endpoint). signInHostAtOnce is one judge's first step: it settles a sign-in host's request before its type is read. Both are early returns over a request; they decide different things."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:5dcef2ea956c54cf1cacdac9f9f29885a25af7ec78cb20221ca0592e2c60693a",
+      "review_key": "similar-code:review:v1:a534af3f348429adb21bac28c289159cd18fc7d62862edaa17ea316d0d95197a",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Both fold an effect's exit inside a test. said, in the app-map debug test, turns any run into the words it ended with (the refusal's text or \"went on\") so the test can compare them. refused, in the rehearsal envelope test, fails the test when the effect succeeds and discards the failure: an assertion, not a reading. They answer different questions."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:442cb905e482b16850c0a9123b733b2e177d1dfcf501ee801f635d91ef57a98a",
+      "review_key": "similar-code:review:v1:8cdfbbad79867b8885ce5856e54ea6f341f8cd5254db221af06713b29956817a",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "planLines prints the whole plan as lines (a heading, each allocated partition with its runner facts, each left-out one); skippedFor joins into one sentence only the left-out partitions of one required name, or says nothing. Different selections and different output for different readers."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:960f0b3a4bb1a9eb529037822302b94d0995bd0ea720c43583c9123214a73f23",
+      "review_key": "similar-code:review:v1:66bff7e221f4488327ec291f4704c1803b3ef0da95ac29774cf2a86159e110e7",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "allocatedTo returns the partitions a plan gives one matrix job; jobsFor calls it for each MatrixJob and returns the jobs that get any. One is built on the other: a filter over partitions versus a filter over jobs."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:d814f61fc8602e89977a8413007684bd4e6905cfe80595748ba22ad8dd9ef3a9",
+      "review_key": "similar-code:review:v1:5944417a9515136ed3700a7d613dd038db5900aa247813cc34f2a89bdde6aa4b",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "lawsHeldBy already calls namedLaws: namedLaws lists the laws the other partitions of one half name; lawsHeldBy answers one partition's laws, filtering by its own names or, for the rest, removing what namedLaws returned. One is the helper of the other, not a second implementation."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:65503986d467354cc3f03374d987896f48559a5ee6e308030b4cca69bc3ccf75",
+      "review_key": "similar-code:review:v1:052d593dc48bf25369988ddf9d4e8ece2bb4b8c88516d775b56f647b7e4eb49f",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "allocatedFor already calls planFor: it turns a pull request read by the census into a ChangeRead (unread when its paths were not all read), asks planFor as a pull request is asked, and keeps the allocated partition ids. planFor is the plan of any event. One is an adapter over the other, not a second implementation."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:c63761ed799b6ce838ea744f08624d613054eb9bafde389553a49036c0dfd84a",
+      "review_key": "similar-code:review:v1:a3bf70d351dc02ec12531eba9081e600bffba8d3a795a55317b71ea61a7d9928",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "holdingsOf already calls holdingsOfTasks: holdingsOfTasks lists the tasks the selected workspaces have a script for as holds of one partition; holdingsOf chooses the workspaces, tasks and shard part by the kind of the partition's work, and answers laws and journeys itself. One is the helper of the other, not a second implementation."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:3ea6dfba058583456a5ad0f14067e420862a65f4419b87e596af5088097b6bb2",
+      "review_key": "similar-code:review:v1:88f743c9621aa8552afe963345bd5e26ca891564b20a9a19052c557759a5ba52",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": true,
+      "refactor_safe": false,
+      "outcome": "intentional-duplication",
+      "rationale": "Both read the localized preset of a Date or Timestamp rule. The package's copy is private to ValueFormatPolicy and serves its own policy; the experiment's test reads the same field to list what a Format menu reaches. Exporting the package helper only for a test would widen its public surface for a two-line read."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:8ab644f9f07963e7f109e4157ac03bc700b2ed10d7c504e696c3dddd7a28f7f1",
+      "review_key": "similar-code:review:v1:bf049cc1476595420dd5e1bc7fff5dc21f038bbcb1aa78315092c38d8caabe9f",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "DataTableColumnHeaderEntries renders the content of a heading's menu, the entries the rule lists. DataTableColumnHeader chooses between the plain label and the whole menu (its trigger and these entries). One renders the other."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:a6d795b036592a79a831ccba61a76f801c2e324937a9c336db90bbb578b9e5b4",
+      "review_key": "similar-code:review:v1:9a7095b4e05d63d96d0509c7cf6e72088514b892af15e59e66b69f330e888590",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "atLeast states only the shortest length; exactly states both ends as one length, through between. Named constructors of one schema that make different constraints."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:f406ed2d04d9acfd6de9308e05ef383d426346f3aa8acc8137a548ac8d8f633a",
+      "review_key": "similar-code:review:v1:59ab2d455115c73a5189e1ffaa867924226ed209cbe897a882799351d700495d",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "LengthConstraint.between bounds a value's length with whole numbers; ValueRangeConstraint.between bounds the value itself with scalars of its base type, under other field names and another tag. Each makes its own schema's record."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:f87a64e844b912db91f264b8793c0b65b11031533356017ac885b622cb0d4c30",
+      "review_key": "similar-code:review:v1:07eb5ab0f2f08e0b32fdcc31f9881e0a73a5acc69e79575010bfbcaeb9047fe6",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "DataTableColumnHeaderTrigger is the button that opens a heading's menu: the label, its type icon and the sort's mark. DataTableColumnHeaderEntries is the menu that button opens. Two parts of one dropdown."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:778bdb5891296ab5b2bd95ee6d29793ca6f42ab7af8254306cdfed8e3ba1213d",
+      "review_key": "similar-code:review:v1:4773c0bb1f5d8d5e9a533d8922ac5a03318c1909becb9441e495fe61240169a0",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "DataTableColumnHeaderSort renders the Asc and Desc items, each ticked while the column sorts that way. DataTableColumnHeaderEntries places it among the menu's other entries. One renders the other."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:62344717f23260a6b1d9e7a19a3c0a02e94d6b2e9e1a5e6769d1cb268e63410e",
+      "review_key": "similar-code:review:v1:acdb6b82827a7bb0b69832234ff39bb8e4398f0724261be639499893a19a0582",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "exactly takes one length and calls between with it as both ends; between takes two. One is already written in terms of the other."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:447db3c5071d379b99ce11943084e89c61ba5b075694b6499f4c5aea1d56d07a",
+      "review_key": "similar-code:review:v1:ec5415f5fc7c7eda9cc76358f58911c4cf8c49da76771982a80d377928e66e77",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "atLeast states only the shortest length; between states the shortest and the longest. Named constructors of one schema that make different constraints."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:3de038a241ea70cbdfc139f157fb0eb186b0c7fb0dfcc111e83f746a48f9be74",
+      "review_key": "similar-code:review:v1:bbcf04a14eaecb6f4aeecabfcd4390a8ec2c1c7b08455778dad54d670e270ebd",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "literalsOf reads one schema node, a literal or a union of them, and keeps any primitive (text, number or boolean) to pick an XSD datatype. stringLiterals reads a list of union members and refuses the list unless every member is a text literal. Different inputs and a different answer for a number, in two separate experiments."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:52073d397b6d8f5fbb8cb2d042fc2d2fe534e3ddf63064dcf9640fe04fd8a1b5",
+      "review_key": "similar-code:review:v1:ad3d50d840084068e38d5045923a0339bdbee3a33f2e269924f166bf91890081",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "DataTableColumnHeaderTrigger is the button that opens a heading's menu. DataTableColumnHeader chooses between the plain label and the menu, and renders this trigger inside it. One renders the other."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:62cfd570699352e8c708c3cb4acc3ad5d5d4c579ca7eaf06864446281879785b",
+      "review_key": "similar-code:review:v1:a24f2499489c02568b4ca0bc8b3aed543c0f523283fd0abff7c644151d04b87e",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "ReorderedColumns lists the columns in runs, each with a grip to drag them. DataTableViewOptionsColumns chooses between the plain ticked list and ReorderedColumns by whether the columns can be reordered. One renders the other."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:572db5da223d372567794981b48b87f4056e361d05c4dfd83e26d106fa2800ba",
+      "review_key": "similar-code:review:v1:542a9687920ef2a68eaf8741d5cdcca9d90cb2fbfab4847e305f80b7830eef40",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Both split a calendar day's text into its parts. dayMoment keeps them as two-digit text with a midnight clock, for the table's date patterns to print; calendarDayToParts reads them as numbers, private to the vendored @beep/schema, for LocalDate's checks. Different results for different readers, and the vendored copy is not ours to export."
     }
   ]
 }
