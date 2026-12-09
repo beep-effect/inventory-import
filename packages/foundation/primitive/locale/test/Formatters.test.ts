@@ -111,8 +111,8 @@ describe("Formatters.number", () => {
       ])
     ).toEqual([
       [O.some("12.5 kg"), O.some("€1,234.50"), O.some("1.2K")],
-      [O.some("12,5 kg"), O.some("1234,50 €"), O.some("1,2 mil")],
-      [O.some("12.5 kg"), O.some("EUR 1,234.50"), O.some("1.2 k")]
+      [O.some("12,5 kg"), O.some("1234,50\u00a0€"), O.some("1,2\u00a0mil")],
+      [O.some("12.5 kg"), O.some("EUR\u00a01,234.50"), O.some("1.2\u00a0k")]
     ])
   })
 
