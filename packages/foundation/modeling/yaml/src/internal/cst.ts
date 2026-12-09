@@ -13,7 +13,25 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "./identity.ts"
 
-const CstNodeType = LiteralKit([
+/**
+ * The fifteen categories produced by the YAML CST parser.
+ *
+ * **When to use**
+ *
+ * Tell a CST node's category with the kit's guards, `CstNodeType.is.comment(node.type)`, in place of comparing the
+ * word by hand.
+ *
+ * **Example** (Test a node's category)
+ *
+ * ```ts
+ * import { CstNodeType } from "./cst.ts"
+ *
+ * console.log(CstNodeType.is["block-map"]("block-map")) // true
+ * ```
+ *
+ * @category models
+ */
+export const CstNodeType = LiteralKit([
   "document",
   "directive",
   "comment",

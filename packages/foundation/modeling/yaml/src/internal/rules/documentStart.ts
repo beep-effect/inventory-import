@@ -17,6 +17,7 @@ import type { LintContext } from "../../YamlLintRule.schema.ts"
 import { StyleVote, YamlLintDiagnostic, YamlLintSeverity, YamlRule } from "../../YamlLintRule.schema.ts"
 import type { YamlToken } from "../../YamlToken.ts"
 import { $I } from "../identity.ts"
+import { YamlTokenKind } from "../token.ts"
 
 /**
  * **Example** (Decode document-start options)
@@ -53,7 +54,7 @@ export class documentStartOptions extends S.Opaque<documentStartOptions, { reado
 const TRIVIA = HashSet.fromIterable(["newline", "whitespace", "comment", "byte-order-mark", "directive"])
 
 const hasDirectivesThatRequireStartMarker = (ctx: LintContext): boolean =>
-  A.some(ctx.tokens, (t) => t.kind === "directive")
+  A.some(ctx.tokens, (t) => YamlTokenKind.is.directive(t.kind))
 
 const firstNonTriviaToken = (ctx: LintContext): O.Option<YamlToken> =>
   A.findFirst(ctx.tokens, (t) => !HashSet.has(TRIVIA, t.kind))
@@ -66,7 +67,11 @@ const missingStartMarker: {
   (ctx: LintContext, first: O.Option<YamlToken>): ReadonlyArray<YamlLintDiagnostic>
   (first: O.Option<YamlToken>): (ctx: LintContext) => ReadonlyArray<YamlLintDiagnostic>
 } = dual(2, (ctx: LintContext, first: O.Option<YamlToken>): ReadonlyArray<YamlLintDiagnostic> => {
-  if (O.exists(first, (token) => token.kind === "document-start") || isBlankByTrimWhitespaceSet(ctx.text)) return []
+  if (
+    O.exists(first, (token) => YamlTokenKind.is["document-start"](token.kind)) ||
+    isBlankByTrimWhitespaceSet(ctx.text)
+  )
+    return []
   return [
     YamlLintDiagnostic.make({
       rule: "document-start",
@@ -152,7 +157,7 @@ export const documentStart = YamlRule.make({
     const first = firstNonTriviaToken(ctx)
     if (present) return missingStartMarker(ctx, first)
     return first.pipe(
-      O.filter((token) => token.kind === "document-start"),
+      O.filter((token) => YamlTokenKind.is["document-start"](token.kind)),
       O.match({ onNone: () => [], onSome: (marker) => [forbiddenStartMarker(ctx, marker)] })
     )
   }),
@@ -161,7 +166,7 @@ export const documentStart = YamlRule.make({
     const head = firstNonTriviaToken(ctx)
     if (O.isNone(head)) return []
     const first = head.value
-    const headed = first.kind === "document-start"
+    const headed = YamlTokenKind.is["document-start"](first.kind)
     const malformedUnmarkedDirectiveStream = !headed && hasDirectivesThatRequireStartMarker(ctx)
     if (malformedUnmarkedDirectiveStream) return []
     return [

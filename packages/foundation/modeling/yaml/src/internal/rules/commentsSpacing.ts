@@ -15,6 +15,7 @@ import type { LintContext } from "../../YamlLintRule.schema.ts"
 import { StyleVote, YamlLintDiagnostic, YamlLintSeverity, YamlRule } from "../../YamlLintRule.schema.ts"
 import type { YamlToken } from "../../YamlToken.ts"
 import { $I } from "../identity.ts"
+import { YamlTokenKind } from "../token.ts"
 import { nonNegativeIntegerOption } from "./util.ts"
 
 /**
@@ -83,7 +84,7 @@ const readCommentOptions = (options: unknown): { readonly minBefore: number; rea
 }
 
 const lintableComments = (ctx: LintContext): ReadonlyArray<YamlToken> =>
-  A.filter(ctx.tokens, (token) => token.kind === "comment" && !isShebang(token))
+  A.filter(ctx.tokens, (token) => YamlTokenKind.is.comment(token.kind) && !isShebang(token))
 
 const hasSpaceAfterHash = (token: YamlToken): boolean => /[ \t]/.test(Str.slice(1, 2)(token.text))
 

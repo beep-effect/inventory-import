@@ -17,6 +17,7 @@ import type { YamlScalar } from "../../YamlNode.ts"
 import type { YamlToken } from "../../YamlToken.ts"
 import { hasWidth } from "../cst.ts"
 import { $I } from "../identity.ts"
+import { YamlTokenKind } from "../token.ts"
 import { coveringToken, isScalarContinuationLine, nonNegativeIntegerOption, walkScalars } from "./util.ts"
 
 /**
@@ -168,7 +169,7 @@ const insideMultilineScalarBegunOnEarlierLine: {
 })
 
 const isDocumentMarker = (token: YamlToken | undefined): boolean =>
-  token?.kind === "document-start" || token?.kind === "document-end"
+  YamlTokenKind.is["document-start"](token?.kind) || YamlTokenKind.is["document-end"](token?.kind)
 
 const isNodeProperty = (kind: YamlToken["kind"]): boolean => kind === "anchor" || kind === "tag"
 
@@ -180,7 +181,8 @@ const recordCompactEntryOrPendingKeyColumn: {
   (token: YamlToken): (line: PerLineTokenScan) => void
 } = dual(2, (line: PerLineTokenScan, token: YamlToken): void => {
   const column = token.character - line.prefixWidth
-  if (token.kind === "block-seq-entry" || token.kind === "block-map-key") line.indents.push(column)
+  if (YamlTokenKind.is["block-seq-entry"](token.kind) || YamlTokenKind.is["block-map-key"](token.kind))
+    line.indents.push(column)
   else line.compactKeyIndent = column
 })
 
@@ -198,8 +200,8 @@ const trackBlockIndicator: {
   (line: PerLineTokenScan, token: YamlToken): (scan: CrossLineContentScan) => void
 } = dual(3, (scan: CrossLineContentScan, line: PerLineTokenScan, token: YamlToken): void => {
   if (line.inlineFlowDepth !== 0) return
-  if (token.kind === "block-map-key") scan.explicitKeyColumn = token.character - line.prefixWidth
-  if (token.kind === "block-map-value") scan.explicitKeyColumn = undefined
+  if (YamlTokenKind.is["block-map-key"](token.kind)) scan.explicitKeyColumn = token.character - line.prefixWidth
+  if (YamlTokenKind.is["block-map-value"](token.kind)) scan.explicitKeyColumn = undefined
   if (isBlockIndicator(token.kind)) line.hasBlockIndicator = true
 })
 
@@ -215,13 +217,13 @@ const stepLineToken: {
   (scan: CrossLineContentScan, line: PerLineTokenScan, token: YamlToken): void
   (line: PerLineTokenScan, token: YamlToken): (scan: CrossLineContentScan) => void
 } = dual(3, (scan: CrossLineContentScan, line: PerLineTokenScan, token: YamlToken): void => {
-  if (!hasWidth(token) || token.kind === "whitespace" || token.kind === "comment") return
+  if (!hasWidth(token) || YamlTokenKind.is.whitespace(token.kind) || YamlTokenKind.is.comment(token.kind)) return
   if (!isNodeProperty(token.kind)) line.propertiesOnly = false
   line.inlineFlowDepth += flowDepthDelta(token.kind)
   if (line.afterEntry) recordCompactEntryOrPendingKeyColumn(line, token)
   confirmPendingCompactKeyAsLevel(line, token.kind)
   trackBlockIndicator(scan, line, token)
-  line.afterEntry = token.kind === "block-seq-entry"
+  line.afterEntry = YamlTokenKind.is["block-seq-entry"](token.kind)
   line.opensKey = nextOpensKey(line, token.kind)
 })
 
@@ -273,7 +275,7 @@ const isDeeperExplicitKeyFragment: {
   ): boolean =>
     P.isNotUndefined(continuationKeyColumn) &&
     indent > continuationKeyColumn &&
-    firstToken?.kind === "scalar" &&
+    YamlTokenKind.is.scalar(firstToken?.kind) &&
     !lineScan.hasBlockIndicator
 )
 
@@ -430,8 +432,9 @@ const isKeyThenSeqEntry: {
   (prev: ContentLine, curr: ContentLine, unit: number): (ctx: LintContext) => boolean
 } = dual(4, (ctx: LintContext, prev: ContentLine, curr: ContentLine, unit: number): boolean => {
   if (curr.firstChar !== "-") return false
-  const lexedAsSeqEntryNotDashScalar =
-    coveringToken(ctx.tokens, curr.line.offset + curr.prefixWidth + curr.indent)?.kind === "block-seq-entry"
+  const lexedAsSeqEntryNotDashScalar = YamlTokenKind.is["block-seq-entry"](
+    coveringToken(ctx.tokens, curr.line.offset + curr.prefixWidth + curr.indent)?.kind
+  )
   if (!lexedAsSeqEntryNotDashScalar) return false
   if (!prev.opensKey) return false
   const keyIndent = A.getUnsafe(prev.indents, prev.indents.length - 1)

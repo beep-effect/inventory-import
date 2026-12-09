@@ -12,6 +12,7 @@ import * as Str from "effect/String"
 
 import type { CstNode } from "./cst.ts"
 import { childrenOf } from "./cst.ts"
+import { CstNodeType } from "./cst.ts"
 import { parseCSTAll } from "./cstParser.ts"
 import { $I } from "./identity.ts"
 
@@ -150,23 +151,28 @@ export type CstErrorEvent = typeof CstVisitorEvent.cases.CstErrorEvent.Type
 export type CstVisitorEvent = typeof CstVisitorEvent.Type
 
 function isTriviaCstNode(node: CstNode): boolean {
-  return node.type === "whitespace" || node.type === "newline" || node.type === "anchor" || node.type === "tag"
+  return (
+    CstNodeType.is.whitespace(node.type) ||
+    CstNodeType.is.newline(node.type) ||
+    CstNodeType.is.anchor(node.type) ||
+    CstNodeType.is.tag(node.type)
+  )
 }
 
 function isScalarCstNode(node: CstNode): boolean {
-  return node.type === "flow-scalar" || node.type === "block-scalar"
+  return CstNodeType.is["flow-scalar"](node.type) || CstNodeType.is["block-scalar"](node.type)
 }
 
 function isBlockMapCstNode(node: CstNode): boolean {
-  return node.type === "block-map"
+  return CstNodeType.is["block-map"](node.type)
 }
 
 function isMapCstNode(node: CstNode): boolean {
-  return node.type === "block-map" || node.type === "flow-map"
+  return CstNodeType.is["block-map"](node.type) || CstNodeType.is["flow-map"](node.type)
 }
 
 function isSeqCstNode(node: CstNode): boolean {
-  return node.type === "block-seq" || node.type === "flow-seq"
+  return CstNodeType.is["block-seq"](node.type) || CstNodeType.is["flow-seq"](node.type)
 }
 
 function hasLineBreak(source: string): boolean {
@@ -177,7 +183,10 @@ function hasLineBreak(source: string): boolean {
 const isIndicatorNode: {
   (node: CstNode, indicator: string): boolean
   (indicator: string): (node: CstNode) => boolean
-} = dual(2, (node: CstNode, indicator: string): boolean => node.type === "whitespace" && node.source === indicator)
+} = dual(
+  2,
+  (node: CstNode, indicator: string): boolean => CstNodeType.is.whitespace(node.type) && node.source === indicator
+)
 
 type LeafEventTag = (CstCommentEvent | CstDirectiveEvent | CstErrorEvent | CstAliasEvent)["_tag"]
 
@@ -308,7 +317,7 @@ const findNextContent: {
 } = dual(2, (nodes: ReadonlyArray<CstNode>, startIdx: number): CstNode | undefined => {
   for (let i = startIdx; i < nodes.length; i++) {
     const node = A.getUnsafe(nodes, i)
-    if (!isTriviaCstNode(node) && node.type !== "comment") {
+    if (!isTriviaCstNode(node) && !CstNodeType.is.comment(node.type)) {
       return node
     }
   }
@@ -321,7 +330,7 @@ function isLineBreakTrivia(node: CstNode): boolean {
 
 function endsMapContentScan(node: CstNode): boolean {
   if (isLineBreakTrivia(node) || isIndicatorNode(node, ":") || isIndicatorNode(node, "?")) return true
-  return !isTriviaCstNode(node) && node.type !== "comment"
+  return !isTriviaCstNode(node) && !CstNodeType.is.comment(node.type)
 }
 
 // decision: first-key-outside-block-map
@@ -342,7 +351,7 @@ const applyBlockMapIndicator: {
   (child: CstNode, walk: MapWalkState): boolean
   (walk: MapWalkState): (child: CstNode) => boolean
 } = dual(2, (child: CstNode, walk: MapWalkState): boolean => {
-  if (child.type === "newline") walk.crossedNewline = true
+  if (CstNodeType.is.newline(child.type)) walk.crossedNewline = true
   if (isIndicatorNode(child, "?")) openKey(walk)
   if (!isIndicatorNode(child, ":")) return false
   if (walk.crossedNewline && !walk.expectingKey) openKey(walk)
@@ -390,7 +399,7 @@ const walkBlockMapChild: {
     walk: MapWalkState
   ): Generator<CstVisitorEvent> {
     const child = A.getUnsafe(children, i)
-    if (child.type === "comment") {
+    if (CstNodeType.is.comment(child.type)) {
       yield { _tag: "CstCommentEvent", path, depth, source: child.source }
       return
     }
@@ -438,13 +447,13 @@ const walkFlowMapChild: {
   (path: Path, depth: number, walk: MapWalkState): (child: CstNode) => Generator<CstVisitorEvent>
   (child: CstNode, path: Path, depth: number, walk: MapWalkState): Generator<CstVisitorEvent>
 } = dual(4, function* (child: CstNode, path: Path, depth: number, walk: MapWalkState): Generator<CstVisitorEvent> {
-  if (child.type === "comment") {
+  if (CstNodeType.is.comment(child.type)) {
     yield { _tag: "CstCommentEvent", path, depth, source: child.source }
     return
   }
   if (applyFlowMapIndicator(child, walk)) yield { _tag: "CstKeyEvent", path, depth, source: "" }
   if (isTriviaCstNode(child)) return
-  if (child.type === "error") {
+  if (CstNodeType.is.error(child.type)) {
     yield { _tag: "CstErrorEvent", path, depth, source: child.source }
     return
   }

@@ -16,6 +16,7 @@ import type { YamlNode, YamlScalar } from "../../YamlNode.ts"
 import { YamlScalar as Scalar, YamlMap, YamlSeq } from "../../YamlNode.ts"
 import type { YamlToken } from "../../YamlToken.ts"
 import { $I } from "../identity.ts"
+import { YamlTokenKind } from "../token.ts"
 
 const isScalar = S.is(Scalar)
 const isMap = S.is(YamlMap)
@@ -238,7 +239,7 @@ export const isScalarContinuationLine: {
   (tokens: ReadonlyArray<YamlToken>, lineOffset: number, probeOffset: number): boolean
 } = dual(3, (tokens: ReadonlyArray<YamlToken>, lineOffset: number, probeOffset: number): boolean => {
   const token = coveringToken(tokens, probeOffset)
-  return P.isNotUndefined(token) && token.kind === "scalar" && token.offset < lineOffset
+  return P.isNotUndefined(token) && YamlTokenKind.is.scalar(token.kind) && token.offset < lineOffset
 })
 
 /**
@@ -311,9 +312,8 @@ export const coveringToken: {
 export const insideScalarSpan: {
   (offset: number): (tokens: ReadonlyArray<YamlToken>) => boolean
   (tokens: ReadonlyArray<YamlToken>, offset: number): boolean
-} = dual(
-  2,
-  (tokens: ReadonlyArray<YamlToken>, offset: number): boolean => coveringToken(tokens, offset)?.kind === "scalar"
+} = dual(2, (tokens: ReadonlyArray<YamlToken>, offset: number): boolean =>
+  YamlTokenKind.is.scalar(coveringToken(tokens, offset)?.kind)
 )
 
 /**

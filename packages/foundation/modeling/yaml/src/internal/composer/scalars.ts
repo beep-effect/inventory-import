@@ -17,6 +17,7 @@ import { YamlScalar } from "../../YamlNode.ts"
 import { findKeyIndent, foldBlockLines, hasBlockContent } from "../blockScalar.ts"
 import type { CstNode } from "../cst.ts"
 import { childrenOf } from "../cst.ts"
+import { CstNodeType } from "../cst.ts"
 import { RawDiagnostic } from "../diagnostics.ts"
 import { isBlank, trimmed, trimmedStart } from "../text.ts"
 import { registerAnchor, registerMetaAnchor } from "./anchors.ts"
@@ -182,7 +183,7 @@ export const resolveScalar: {
  * @category parsing
  */
 export function getScalarStyle(node: CstNode): ScalarStyle {
-  if (node.type === "block-scalar") {
+  if (CstNodeType.is["block-scalar"](node.type)) {
     const ch = trimmedStart(node.source)[0]
     return ch === ">" ? "block-folded" : "block-literal"
   }
@@ -214,7 +215,7 @@ export function getScalarStyle(node: CstNode): ScalarStyle {
  * @category parsing
  */
 export function getBlockChomp(node: CstNode): O.Option<"strip" | "clip" | "keep"> {
-  if (node.type !== "block-scalar") return O.none()
+  if (!CstNodeType.is["block-scalar"](node.type)) return O.none()
   const headerIndicatorRun = blockHeaderIndicators(node)
   if (O.exists(headerIndicatorRun, Str.includes("+"))) return O.some("keep")
   if (O.exists(headerIndicatorRun, Str.includes("-"))) return O.some("strip")
@@ -252,7 +253,7 @@ const blockHeaderIndicators = (node: CstNode): O.Option<string> =>
  * @category parsing
  */
 export function getBlockIndent(node: CstNode): O.Option<number> {
-  if (node.type !== "block-scalar") return O.none()
+  if (!CstNodeType.is["block-scalar"](node.type)) return O.none()
   return pipe(blockHeaderIndicators(node), O.flatMap(Str.match(/[1-9]/)), O.flatMap(A.head), O.map(Number))
 }
 
@@ -294,7 +295,7 @@ export const getScalarValue: {
 } = dual(
   (args) => P.hasProperty(args[0], "source"),
   (node: CstNode, fullText?: string): string => {
-    if (node.type === "block-scalar") return decodeBlockScalar(node.source, fullText, node.offset)
+    if (CstNodeType.is["block-scalar"](node.type)) return decodeBlockScalar(node.source, fullText, node.offset)
     const style = getScalarStyle(node)
     if (style === "single-quoted") return decodeSingleQuoted(node.source)
     if (style === "double-quoted") return decodeDoubleQuoted(node.source)
@@ -492,7 +493,7 @@ export const collectMultilineKey: {
   (children: ReadonlyArray<CstNode>, startIdx: number): { value: string; nextIdx: number }
 } = dual(2, (children: ReadonlyArray<CstNode>, startIdx: number): { value: string; nextIdx: number } => {
   const firstChild = A.get(children, startIdx)
-  if (O.isNone(firstChild) || firstChild.value.type !== "flow-scalar") {
+  if (O.isNone(firstChild) || !CstNodeType.is["flow-scalar"](firstChild.value.type)) {
     return {
       value: O.match(firstChild, { onNone: () => "", onSome: (child) => trimmed(child.source) }),
       nextIdx: startIdx + 1
@@ -508,11 +509,14 @@ export const collectMultilineKey: {
   return { value: parts.length === 1 && !plain ? seed : foldFlowLines(A.join(parts, "\n")), nextIdx: idx }
 })
 
-const isPlainFlowScalar = (c: CstNode): boolean => c.type === "flow-scalar" && getScalarStyle(c) === "plain"
+const isPlainFlowScalar = (c: CstNode): boolean =>
+  CstNodeType.is["flow-scalar"](c.type) && getScalarStyle(c) === "plain"
 
-const isBlankTrivia = (c: CstNode): boolean => c.type === "newline" || (c.type === "whitespace" && isBlank(c.source))
+const isBlankTrivia = (c: CstNode): boolean =>
+  CstNodeType.is.newline(c.type) || (CstNodeType.is.whitespace(c.type) && isBlank(c.source))
 
-const isSegmentBoundary = (c: CstNode): boolean => c.type === "whitespace" && (c.source === ":" || c.source === ",")
+const isSegmentBoundary = (c: CstNode): boolean =>
+  CstNodeType.is.whitespace(c.type) && (c.source === ":" || c.source === ",")
 
 const collectKeyContinuation: {
   (children: ReadonlyArray<CstNode>, startIdx: number, parts: string[]): number
@@ -551,7 +555,7 @@ const skipChildrenOnLine: {
   while (idx < children.length) {
     const c = children[idx]
     if (P.isUndefined(c)) break
-    const newlineEndingThisLine = c.type === "newline" && c.offset >= lineEndOffset
+    const newlineEndingThisLine = CstNodeType.is.newline(c.type) && c.offset >= lineEndOffset
     if (newlineEndingThisLine) break
     const startsPastLineEnd = c.offset > lineEndOffset
     if (startsPastLineEnd) break
@@ -654,7 +658,7 @@ const singleScalarFragment: {
   ): { value: string; nextIdx: number; partsCount: number; endOffset: number } => {
     if (P.isUndefined(first)) return { value: "", nextIdx: startIdx + 1, partsCount: 1, endOffset: 0 }
     const endOffset = first.offset + first.length
-    const value = first.type === "flow-scalar" ? getScalarValue(first) : trimmed(first.source)
+    const value = CstNodeType.is["flow-scalar"](first.type) ? getScalarValue(first) : trimmed(first.source)
     return { value, nextIdx: startIdx + 1, partsCount: 1, endOffset }
   }
 )
@@ -689,18 +693,18 @@ const stepPlainContinuation: {
   (cur: PlainScalarCursor, child: CstNode): boolean
   (child: CstNode): (cur: PlainScalarCursor) => boolean
 } = dual(2, (cur: PlainScalarCursor, child: CstNode): boolean => {
-  if (child.type === "newline") {
+  if (CstNodeType.is.newline(child.type)) {
     cur.emptyLines++
     cur.sawNewline = true
     cur.idx++
     return true
   }
-  if (child.type === "whitespace") {
+  if (CstNodeType.is.whitespace(child.type)) {
     if (A.contains(plainRunTerminators, child.source)) return false
     cur.idx++
     return true
   }
-  if (child.type === "comment") return false
+  if (CstNodeType.is.comment(child.type)) return false
   return isPlainFlowScalar(child) ? mergePlainScalar(cur, child) : absorbMistokenizedLine(cur, child)
 })
 
@@ -746,8 +750,8 @@ const continuationSourceText: {
   (child: CstNode): (cur: PlainScalarCursor) => string | undefined
 } = dual(2, (cur: PlainScalarCursor, child: CstNode): string | undefined =>
   cur.sawNewline &&
-  child.type !== "flow-scalar" &&
-  child.type !== "block-scalar" &&
+  !CstNodeType.is["flow-scalar"](child.type) &&
+  !CstNodeType.is["block-scalar"](child.type) &&
   (P.isUndefined(cur.sourceText) || Str.isNonEmpty(cur.sourceText))
     ? cur.sourceText
     : undefined
@@ -757,7 +761,7 @@ const isContinuationColumn: {
   (cur: PlainScalarCursor, child: CstNode, childCol: number): boolean
   (child: CstNode, childCol: number): (cur: PlainScalarCursor) => boolean
 } = dual(3, (cur: PlainScalarCursor, child: CstNode, childCol: number): boolean => {
-  if (child.type === "directive") return true
+  if (CstNodeType.is.directive(child.type)) return true
   if (P.isNotUndefined(cur.minContinuationColumn) && childCol < cur.minContinuationColumn) return false
   return childCol > 0
 })
@@ -803,7 +807,9 @@ const isSkippedTrivia: {
 } = dual(
   2,
   (c: CstNode, stopAt: (whitespace: CstNode) => boolean): boolean =>
-    c.type === "newline" || c.type === "comment" || (c.type === "whitespace" && !stopAt(c))
+    CstNodeType.is.newline(c.type) ||
+    CstNodeType.is.comment(c.type) ||
+    (CstNodeType.is.whitespace(c.type) && !stopAt(c))
 )
 
 const isValueSepChild = (c: CstNode): boolean => c.source === ":"
@@ -835,7 +841,7 @@ export const findNextSignificantChild: {
   (args) => A.isArray(args[0]),
   (children: ReadonlyArray<CstNode>, startIdx: number, stopAtDash?: boolean): number | null => {
     const j = scanPastTrivia(children, startIdx, (c) => stopAtDash === true && trimmed(c.source) === "-")
-    return j < 0 || children[j]?.type === "whitespace" ? null : j
+    return j < 0 || CstNodeType.is.whitespace(children[j]?.type) ? null : j
   }
 )
 
@@ -886,10 +892,8 @@ export const hasValueSepAfterInList: {
 export const hasBlockMapAfterInList: {
   (startIdx: number): (children: ReadonlyArray<CstNode>) => boolean
   (children: ReadonlyArray<CstNode>, startIdx: number): boolean
-} = dual(
-  2,
-  (children: ReadonlyArray<CstNode>, startIdx: number): boolean =>
-    children[scanPastTrivia(children, startIdx, isValueSepChild)]?.type === "block-map"
+} = dual(2, (children: ReadonlyArray<CstNode>, startIdx: number): boolean =>
+  CstNodeType.is["block-map"](children[scanPastTrivia(children, startIdx, isValueSepChild)]?.type)
 )
 
 /**
@@ -912,7 +916,7 @@ export const findValueSepOffset: {
   (children: ReadonlyArray<CstNode>, startIdx: number): number
 } = dual(2, (children: ReadonlyArray<CstNode>, startIdx: number): number => {
   const c = children[scanPastTrivia(children, startIdx, isValueSepChild)]
-  return c?.type === "whitespace" ? c.offset : -1
+  return CstNodeType.is.whitespace(c?.type) ? c.offset : -1
 })
 
 /**
@@ -937,7 +941,7 @@ export const hasValueSepBetween: {
   for (let j = startIdx; j < endIdx; j++) {
     const c = children[j]
     if (P.isUndefined(c)) continue
-    if (c.type === "whitespace" && c.source === ":") return true
+    if (CstNodeType.is.whitespace(c.type) && c.source === ":") return true
   }
   return false
 })
@@ -967,7 +971,7 @@ export const hasValueSepBetween: {
 export function blockMapStartsWithValueSep(blockMap: CstNode): boolean {
   const children = childrenOf(blockMap)
   const first = children[scanPastTrivia(children, 0, isNonBlankChild)]
-  return first?.type === "whitespace" && first.source === ":"
+  return CstNodeType.is.whitespace(first?.type) && first.source === ":"
 }
 
 const isNonBlankChild = (c: CstNode): boolean => !isBlank(c.source)
@@ -1007,7 +1011,7 @@ export const hasValueSepThroughPlainScalars: {
   let sawNewline = false
   for (let j = startIdx; j < children.length; j++) {
     const c = children[j]
-    if (c?.type === "newline") sawNewline = true
+    if (CstNodeType.is.newline(c?.type)) sawNewline = true
     const verdict = P.isUndefined(c) ? undefined : valueSepThroughPlainVerdict(c, sawNewline)
     if (P.isNotUndefined(verdict)) return verdict
   }
@@ -1018,8 +1022,8 @@ const valueSepThroughPlainVerdict: {
   (c: CstNode, sawNewline: boolean): boolean | undefined
   (sawNewline: boolean): (c: CstNode) => boolean | undefined
 } = dual(2, (c: CstNode, sawNewline: boolean): boolean | undefined => {
-  if (c.type === "newline" || c.type === "comment") return undefined
-  if (c.type === "whitespace") return whitespaceSepVerdict(c.source)
+  if (CstNodeType.is.newline(c.type) || CstNodeType.is.comment(c.type)) return undefined
+  if (CstNodeType.is.whitespace(c.type)) return whitespaceSepVerdict(c.source)
   return sawNewline && isPlainFlowScalar(c) ? undefined : false
 })
 
@@ -1050,7 +1054,7 @@ export const findNextContentInList: {
   for (let j = startIdx; j < children.length; j++) {
     const c = children[j]
     if (P.isUndefined(c)) continue
-    if (c.type === "whitespace" || c.type === "newline" || c.type === "comment") continue
+    if (CstNodeType.is.whitespace(c.type) || CstNodeType.is.newline(c.type) || CstNodeType.is.comment(c.type)) continue
     return { node: c, idx: j }
   }
   return null
@@ -1079,8 +1083,8 @@ export const findNextContentInList: {
 export function findFirstContent(children: ReadonlyArray<CstNode>): O.Option<CstNode> {
   for (const c of children) {
     if (P.isUndefined(c)) continue
-    if (c.type === "whitespace" && isBlank(c.source)) continue
-    if (c.type === "newline") continue
+    if (CstNodeType.is.whitespace(c.type) && isBlank(c.source)) continue
+    if (CstNodeType.is.newline(c.type)) continue
     return O.some(c)
   }
   return O.none()
@@ -1110,8 +1114,8 @@ export function findLastContent(children: ReadonlyArray<CstNode>): O.Option<CstN
   for (let i = children.length - 1; i >= 0; i--) {
     const c = children[i]
     if (P.isUndefined(c)) continue
-    if (c.type === "whitespace" && isBlank(c.source)) continue
-    if (c.type === "newline") continue
+    if (CstNodeType.is.whitespace(c.type) && isBlank(c.source)) continue
+    if (CstNodeType.is.newline(c.type)) continue
     return O.some(c)
   }
   return O.none()
@@ -1144,11 +1148,11 @@ export const findNextContentChild: {
     const c = children[i]
     if (P.isUndefined(c)) continue
     if (
-      c.type === "whitespace" ||
-      c.type === "newline" ||
-      c.type === "comment" ||
-      c.type === "anchor" ||
-      c.type === "tag"
+      CstNodeType.is.whitespace(c.type) ||
+      CstNodeType.is.newline(c.type) ||
+      CstNodeType.is.comment(c.type) ||
+      CstNodeType.is.anchor(c.type) ||
+      CstNodeType.is.tag(c.type)
     )
       continue
     return c
@@ -1212,8 +1216,8 @@ export const hasValueSepAfter: {
 })
 
 const valueSepAfterVerdict = (c: CstNode | undefined): boolean | undefined => {
-  if (P.isUndefined(c) || c.type === "newline") return undefined
-  if (c.type !== "whitespace") return false
+  if (P.isUndefined(c) || CstNodeType.is.newline(c.type)) return undefined
+  if (!CstNodeType.is.whitespace(c.type)) return false
   return c.source === ":" ? true : undefined
 }
 

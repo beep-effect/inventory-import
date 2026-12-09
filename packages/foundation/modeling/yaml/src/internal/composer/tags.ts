@@ -15,6 +15,7 @@ import * as Str from "effect/String"
 
 import type { CstNode } from "../cst.ts"
 import { childrenOf } from "../cst.ts"
+import { CstNodeType } from "../cst.ts"
 import { parseCSTAll } from "../cstParser.ts"
 import { RawDiagnostic } from "../diagnostics.ts"
 import { RawDirective } from "../rawDocument.ts"
@@ -145,7 +146,7 @@ const tagNodesInDocumentOrder = (text: string): CstNode[] => {
   const tags: CstNode[] = []
   const stack = A.reverse(parseCSTAll(text))
   for (let node = stack.pop(); P.isNotUndefined(node); node = stack.pop()) {
-    if (node.type === "tag") tags.push(node)
+    if (CstNodeType.is.tag(node.type)) tags.push(node)
     for (const child of A.reverse(childrenOf(node))) stack.push(child)
   }
   return tags
@@ -248,7 +249,7 @@ export function parseDirective(source: string): O.Option<RawDirective> {
 }
 
 const declaredTagHandle = (child: CstNode): O.Option<string> =>
-  child.type !== "directive"
+  !CstNodeType.is.directive(child.type)
     ? O.none()
     : O.flatMap(parseDirective(child.source), (directive) =>
         directive.name === "TAG" && directive.parameters.length >= 2
@@ -372,7 +373,7 @@ export function validateTagHandlesInDocument(
   const localHandles = collectLocalHandles(childrenOf(docCst))
   const stack: CstNode[] = [docCst]
   for (let node = stack.pop(); P.isNotUndefined(node); node = stack.pop()) {
-    if (node.type === "tag") validateTagNode(node, state, mode, localHandles)
+    if (CstNodeType.is.tag(node.type)) validateTagNode(node, state, mode, localHandles)
     for (const c of childrenOf(node)) stack.push(c)
   }
 }

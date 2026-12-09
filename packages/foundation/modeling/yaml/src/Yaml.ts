@@ -47,6 +47,7 @@ import { lexAll } from "./internal/lexer.ts"
 import { IndentWidth, ParseOptionsInput, StringifyOptionsInput } from "./internal/options.ts"
 import type { RawYamlDocument } from "./internal/rawDocument.ts"
 import { stringifyErrorDiagnostic, stringifyValueResult } from "./internal/stringifier.ts"
+import { YamlTokenKind } from "./internal/token.ts"
 
 /**
  * **Details**
@@ -560,12 +561,12 @@ export interface YamlBoundCodec<T, RD = never, RE = never> {
 type CommentSpan = { readonly offset: number; readonly length: number }
 
 const isBlockScalarToken: {
-  (text: string, token: CommentSpan & { readonly kind: string }): boolean
-  (token: CommentSpan & { readonly kind: string }): (text: string) => boolean
+  (text: string, token: CommentSpan & { readonly kind: YamlTokenKind }): boolean
+  (token: CommentSpan & { readonly kind: YamlTokenKind }): (text: string) => boolean
 } = dual(
   2,
-  (text: string, token: CommentSpan & { readonly kind: string }): boolean =>
-    token.kind === "scalar" && (text[token.offset] === "|" || text[token.offset] === ">")
+  (text: string, token: CommentSpan & { readonly kind: YamlTokenKind }): boolean =>
+    YamlTokenKind.is.scalar(token.kind) && (text[token.offset] === "|" || text[token.offset] === ">")
 )
 
 const blockHeaderCommentSpans: {
@@ -576,16 +577,16 @@ const blockHeaderCommentSpans: {
   const header = A.headNonEmpty(Str.split(/[\r\n]/)(headerAndBodyOwnedByBlockToken))
   const spans: Array<CommentSpan> = []
   for (const part of lexAll(header)) {
-    if (part.kind === "comment") spans.push({ offset: token.offset + 1 + part.offset, length: part.length })
+    if (YamlTokenKind.is.comment(part.kind)) spans.push({ offset: token.offset + 1 + part.offset, length: part.length })
   }
   return spans
 })
 
 const commentSpans: {
-  (text: string, token: CommentSpan & { readonly kind: string }): ReadonlyArray<CommentSpan>
-  (token: CommentSpan & { readonly kind: string }): (text: string) => ReadonlyArray<CommentSpan>
-} = dual(2, (text: string, token: CommentSpan & { readonly kind: string }): ReadonlyArray<CommentSpan> => {
-  if (token.kind === "comment") return [token]
+  (text: string, token: CommentSpan & { readonly kind: YamlTokenKind }): ReadonlyArray<CommentSpan>
+  (token: CommentSpan & { readonly kind: YamlTokenKind }): (text: string) => ReadonlyArray<CommentSpan>
+} = dual(2, (text: string, token: CommentSpan & { readonly kind: YamlTokenKind }): ReadonlyArray<CommentSpan> => {
+  if (YamlTokenKind.is.comment(token.kind)) return [token]
   return isBlockScalarToken(text, token) ? blockHeaderCommentSpans(text, token) : []
 })
 

@@ -16,6 +16,7 @@ import type { LintContext } from "../../YamlLintRule.schema.ts"
 import { YamlLintDiagnostic, YamlLintSeverity, YamlRule } from "../../YamlLintRule.schema.ts"
 import type { YamlToken } from "../../YamlToken.ts"
 import { $I } from "../identity.ts"
+import { YamlTokenKind } from "../token.ts"
 import { positiveIntegerOption } from "./util.ts"
 
 /**
@@ -91,9 +92,9 @@ const hasExplicitScalarChild: {
 } = dual(
   3,
   (tokens: ReadonlyArray<YamlToken>, token: YamlToken, previousContentIndex: number): boolean =>
-    token.kind === "scalar" &&
+    YamlTokenKind.is.scalar(token.kind) &&
     previousContentIndex >= 0 &&
-    A.getUnsafe(tokens, previousContentIndex).kind === "block-seq-entry" &&
+    YamlTokenKind.is["block-seq-entry"](A.getUnsafe(tokens, previousContentIndex).kind) &&
     O.isSome(Str.match(blockHeaderWithExplicitIndentIndicator)(token.text))
 )
 
@@ -279,7 +280,7 @@ export const hyphenSpacing = YamlRule.make({
     const out: Array<YamlLintDiagnostic> = []
     for (let tokenIndex = 0; tokenIndex < ctx.tokens.length; tokenIndex++) {
       const token = A.getUnsafe(ctx.tokens, tokenIndex)
-      if (token.kind !== "block-seq-entry") continue
+      if (!YamlTokenKind.is["block-seq-entry"](token.kind)) continue
       const finding = hyphenFinding(
         ctx.text,
         token,

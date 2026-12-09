@@ -20,6 +20,7 @@ import { composeFirstDocument } from "../composer/document.ts"
 import { $I } from "../identity.ts"
 import { ParseOptionsInput } from "../options.ts"
 import { isBlank, trimmed } from "../text.ts"
+import { YamlTokenKind } from "../token.ts"
 
 /**
  * **Example** (Decode document-end options)
@@ -58,7 +59,8 @@ const TRIVIA = HashSet.fromIterable(["newline", "whitespace", "comment", "byte-o
 const lastNonTriviaToken = (ctx: LintContext): O.Option<YamlToken> =>
   A.findLast(ctx.tokens, (t) => !HashSet.has(TRIVIA, t.kind))
 
-const endsDocument = (tail: O.Option<YamlToken>): boolean => O.exists(tail, (token) => token.kind === "document-end")
+const endsDocument = (tail: O.Option<YamlToken>): boolean =>
+  O.exists(tail, (token) => YamlTokenKind.is["document-end"](token.kind))
 
 const endOfStreamPosition = (
   ctx: LintContext
@@ -97,7 +99,8 @@ const missingEndMarker: {
   ]
 })
 
-const isDocumentMarker = (token: YamlToken): boolean => token.kind === "document-start" || token.kind === "document-end"
+const isDocumentMarker = (token: YamlToken): boolean =>
+  YamlTokenKind.is["document-start"](token.kind) || YamlTokenKind.is["document-end"](token.kind)
 
 const finalDocumentStart: {
   (ctx: LintContext, tail: YamlToken): number
@@ -108,7 +111,7 @@ const finalDocumentStart: {
     {
       onNone: () => 0,
       onSome: (boundary) => {
-        const endMarkerClosesPriorDocument = boundary.kind === "document-end"
+        const endMarkerClosesPriorDocument = YamlTokenKind.is["document-end"](boundary.kind)
         return boundary.offset + (endMarkerClosesPriorDocument ? boundary.length : 0)
       }
     }
@@ -178,7 +181,7 @@ export const documentEnd = YamlRule.make({
     const tail = lastNonTriviaToken(ctx)
     if (present) return missingEndMarker(ctx, tail)
     return tail.pipe(
-      O.filter((token) => token.kind === "document-end"),
+      O.filter((token) => YamlTokenKind.is["document-end"](token.kind)),
       O.match({ onNone: () => [], onSome: (marker) => [forbiddenEndMarker(ctx, marker)] })
     )
   }),
@@ -187,7 +190,7 @@ export const documentEnd = YamlRule.make({
     return O.match(lastNonTriviaToken(ctx), {
       onNone: () => [],
       onSome: (tail) =>
-        tail.kind === "document-end"
+        YamlTokenKind.is["document-end"](tail.kind)
           ? [
               StyleVote.make({
                 dimension: "present",

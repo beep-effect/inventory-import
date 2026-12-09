@@ -15,9 +15,9 @@ import * as O from "@beep/utils/Option"
 
 import type { YamlPair } from "../../YamlNode.ts"
 import { YamlMap, YamlNode, YamlSeq } from "../../YamlNode.ts"
-import type { CstNodeType } from "../cst.ts"
 import { childrenOf, hasWidth } from "../cst.ts"
 import { CstNode } from "../cst.ts"
+import { CstNodeType } from "../cst.ts"
 import { RawDiagnostic } from "../diagnostics.ts"
 import { $I } from "../identity.ts"
 import { isBlank } from "../text.ts"
@@ -59,19 +59,22 @@ const isPunctuation: {
   (source: string): (node: CstNode | undefined) => boolean
 } = dual(
   2,
-  (node: CstNode | undefined, source: string): boolean => node?.type === "whitespace" && node.source === source
+  (node: CstNode | undefined, source: string): boolean =>
+    CstNodeType.is.whitespace(node?.type) && node.source === source
 )
 
-const isBlankWhitespace = (node: CstNode | undefined): boolean => node?.type === "whitespace" && isBlank(node.source)
+const isBlankWhitespace = (node: CstNode | undefined): boolean =>
+  CstNodeType.is.whitespace(node?.type) && isBlank(node.source)
 
-const isPlainFlowScalar = (node: CstNode): boolean => node.type === "flow-scalar" && getScalarStyle(node) === "plain"
+const isPlainFlowScalar = (node: CstNode): boolean =>
+  CstNodeType.is["flow-scalar"](node.type) && getScalarStyle(node) === "plain"
 
 const isFlowContent = (node: CstNode): boolean =>
-  node.type === "flow-scalar" ||
-  node.type === "block-scalar" ||
-  node.type === "flow-map" ||
-  node.type === "flow-seq" ||
-  node.type === "alias"
+  CstNodeType.is["flow-scalar"](node.type) ||
+  CstNodeType.is["block-scalar"](node.type) ||
+  CstNodeType.is["flow-map"](node.type) ||
+  CstNodeType.is["flow-seq"](node.type) ||
+  CstNodeType.is.alias(node.type)
 
 const FlowSeparatorScan = S.Struct({
   index: S.mutableKey(S.Finite).pipe(S.annotateKey({ description: "Cursor into the flow collection's children." })),
@@ -122,7 +125,7 @@ const isSeparatorNoise: {
 } = dual(
   3,
   (child: CstNode, openBracket: string, closeBracket: string): boolean =>
-    child.type === "newline" ||
+    CstNodeType.is.newline(child.type) ||
     isPunctuation(child, openBracket) ||
     isPunctuation(child, closeBracket) ||
     isBlankWhitespace(child)
@@ -247,11 +250,11 @@ const scanSeparatorToken: {
     closeBracket: string,
     state: ComposerState
   ): void => {
-    if (child.type === "comment") {
+    if (CstNodeType.is.comment(child.type)) {
       if (scan.sawContent) scan.separatorRequired = true
       return
     }
-    if (child.type === "whitespace") {
+    if (CstNodeType.is.whitespace(child.type)) {
       scanSeparatorPunctuation(scan, child, state)
       return
     }
@@ -541,7 +544,7 @@ const flushPendingFlowMeta: {
 
 const lastNonCommentIndex = (items: readonly SemanticItem[]): number => {
   let keyIndex = items.length - 1
-  while (keyIndex >= 0 && items[keyIndex]?.kind === "comment") keyIndex--
+  while (keyIndex >= 0 && SemanticItem.guards.comment(items[keyIndex])) keyIndex--
   return keyIndex
 }
 
@@ -551,7 +554,7 @@ const materializeEmptyExplicitKey: {
 } = dual(2, (scan: FlattenScan, state: ComposerState): void => {
   const keyIndex = lastNonCommentIndex(scan.items)
   const last = scan.items[keyIndex]
-  if (last?.kind !== "key" || P.isNotUndefined(last.node)) return
+  if (!SemanticItem.guards.key(last) || P.isNotUndefined(last.node)) return
   const scalar = plainScalarWithMeta("", scan.pendingMeta, state, scan.explicitKeyOffset, 0)
   scan.pendingMeta = NodeMeta.make({})
   scan.items[keyIndex] = SemanticKey.make({ kind: "key", node: scalar })
@@ -568,7 +571,7 @@ const pushExplicitKeyMarker: {
 const closeEmptyFlowValue = (scan: FlattenScan): void => {
   const index = lastNonCommentIndex(scan.items)
   const last = scan.items[index]
-  if (last?.kind === "value-sep") scan.items[index] = SemanticValueSep.make({ ...last, closed: true })
+  if (SemanticItem.guards["value-sep"](last)) scan.items[index] = SemanticValueSep.make({ ...last, closed: true })
 }
 
 const flattenComma: {
@@ -605,13 +608,13 @@ const flattenPunctuation: {
 })
 
 const isFlowTrivia = (node: CstNode | undefined): boolean =>
-  node?.type === "newline" || node?.type === "comment" || isBlankWhitespace(node)
+  CstNodeType.is.newline(node?.type) || CstNodeType.is.comment(node?.type) || isBlankWhitespace(node)
 
 const isTerminalExplicitKeyScalar: {
   (children: readonly CstNode[], index: number, child: CstNode): boolean
   (index: number, child: CstNode): (children: readonly CstNode[]) => boolean
 } = dual(3, (children: readonly CstNode[], index: number, child: CstNode): boolean => {
-  if (child.type !== "flow-scalar" || child.source !== "?") return false
+  if (!CstNodeType.is["flow-scalar"](child.type) || child.source !== "?") return false
   let next = index + 1
   while (isFlowTrivia(children[next])) next++
   return isPunctuation(children[next], "}")
@@ -807,7 +810,7 @@ export const composeFlowSeq: {
 )
 
 const isFlowSeqContent = (c: CstNode): boolean =>
-  c.type !== "whitespace" && c.type !== "newline" && c.type !== "comment"
+  !CstNodeType.is.whitespace(c.type) && !CstNodeType.is.newline(c.type) && !CstNodeType.is.comment(c.type)
 
 const FlowSeqSegmenter = S.Struct({
   segments: CstNode.pipe(
@@ -994,11 +997,11 @@ const acceptFlowSeqSemanticItem: {
   (attr: FlowSeqAttribution, si: SemanticItem): void
   (si: SemanticItem): (attr: FlowSeqAttribution) => void
 } = dual(2, (attr: FlowSeqAttribution, si: SemanticItem): void => {
-  if (si.kind === "comment") {
+  if (SemanticItem.guards.comment(si)) {
     attributeFlowSeqComment(attr, si.comment, si.offset)
     return
   }
-  if (si.kind !== "node") return
+  if (!SemanticItem.guards.node(si)) return
   const fields = takePendingFields(attr, hasWidth(si.node) ? si.node.offset : -1)
   const node = hasPendingFields(fields) ? withCommentFields(si.node, fields) : si.node
   pushFlowSeqItem(attr, node, si.node.offset + si.node.length)

@@ -13,6 +13,7 @@ import type { LintContext } from "../../YamlLintRule.schema.ts"
 import { YamlLintDiagnostic, YamlLintSeverity, YamlRule } from "../../YamlLintRule.schema.ts"
 import type { YamlToken } from "../../YamlToken.ts"
 import { $I } from "../identity.ts"
+import { YamlTokenKind } from "../token.ts"
 import { nonNegativeIntegerOption, positiveIntegerOption } from "./util.ts"
 
 /**
@@ -151,7 +152,7 @@ export const colonSpacing = YamlRule.make({
     const { maxBefore, maxAfter } = readColonLimits(options)
     const out: Array<YamlLintDiagnostic> = []
     for (const token of ctx.tokens) {
-      if (token.kind !== "block-map-value") continue
+      if (!YamlTokenKind.is["block-map-value"](token.kind)) continue
       const before = spacesBeforeFinding(ctx.text, token, maxBefore)
       if (P.isNotUndefined(before)) out.push(before)
       const after = spacesAfterFinding(ctx.text, token, maxAfter)
