@@ -41,7 +41,7 @@ packet's decisions do not cover, are asked with the ask tool, and the step waits
 None.
 
 The packet merged as #1373, so `modeling-ports/port` stacks on `main`; it was merged with `main` at `b5aa5a2ab`
-(#1412) on 2026-12-09. jsonc, jsonl, toml and glob are ported, and the branch was merged with `main` at `4fb54c45a` on 2026-12-09; the laws `main` widened since the jsonc lane (`tags` in every
+(#1412) on 2026-12-09. jsonc, jsonl, toml and glob are ported, yaml is ported but owes literal-case, one internals place, one unions place and its documentation laws (its census note lists them), and the branch was merged with `main` at `4fb54c45a` on 2026-12-09; the laws `main` widened since the jsonc lane (`tags` in every
 test, `schema-operations`, `readonly`, `unchecked`) are met in them by rewriting. Hosted CI is their full check:
 while the host is shared with a priority lane, only package-scoped checks run here.
 
