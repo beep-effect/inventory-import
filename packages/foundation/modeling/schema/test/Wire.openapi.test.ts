@@ -17,6 +17,7 @@ import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint"
 import * as HttpApiGroup from "effect/http-api/HttpApiGroup"
 import * as OpenApi from "effect/http-api/OpenApi"
 
+import { documentAt } from "@beep/schema/OpenApiDocument"
 import { absentAsNone } from "@beep/schema/Wire"
 
 const plain = { description: "A note the person typed, left out when there is none" }
@@ -35,11 +36,7 @@ const document = OpenApi.fromApi(
   )
 )
 
-/** What the document holds at a path of keys, if anything. */
-const at = (...keys: ReadonlyArray<string>): O.Option<unknown> =>
-  A.reduce(keys, O.some<unknown>(document), (node, key) =>
-    O.flatMap(node, (found) => (P.hasProperty(found, key) ? O.some(found[key]) : O.none()))
-  )
+const at = documentAt(document)
 
 /** The descriptions a field of the document carries, on itself or beside a schema it points at (`allOf`). */
 const descriptionsOf = (node: unknown): ReadonlyArray<unknown> =>

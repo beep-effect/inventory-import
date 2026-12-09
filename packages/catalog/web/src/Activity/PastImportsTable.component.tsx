@@ -5,17 +5,12 @@
  * @packageDocumentation
  */
 
-import { useAtomValue } from "@effect/atom-react"
-import type * as DateTime from "effect/DateTime"
-
 import type { PastImport } from "@inventory/catalog-contract/Import/values/PastImport.value"
-import { registryOf } from "@inventory/client/Api.atoms"
-import { apiNow } from "@inventory/client/Api.runtime"
-import { whenShort } from "@inventory/ui/Dates.rules"
 import type { Tone } from "@inventory/ui/StatusPill.component"
 import { StatusPill } from "@inventory/ui/StatusPill.component"
 
 import { importAddress } from "../Import/ImportAddress.rules.ts"
+import { ActivityDate } from "./ActivityDate.component.tsx"
 
 /**
  * What the file cell takes: its row, one confirmed import.
@@ -53,13 +48,6 @@ export function PastImportsTableStatus({ words, tone }: PastImportsTableStatusPr
   return <StatusPill tone={tone}>{words}</StatusPill>
 }
 
-type PastImportsTableDateProps = { readonly at: DateTime.Utc }
-
-function PastImportsTableDate({ at }: PastImportsTableDateProps) {
-  const registry = useAtomValue(registryOf)
-  return whenShort(at, apiNow(registry))
-}
-
 /**
  * What the when cell takes: its row, one confirmed import.
  *
@@ -73,5 +61,5 @@ export type PastImportsTableWhenProps = PastImport
  * @category constructors
  */
 export function PastImportsTableWhen(past: PastImportsTableWhenProps) {
-  return <PastImportsTableDate at={past.confirmedAt} />
+  return <ActivityDate at={past.confirmedAt} />
 }

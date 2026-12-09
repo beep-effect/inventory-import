@@ -170,6 +170,20 @@ export declare namespace LawRefused {
   }
 }
 
+/** How the fixing of an edit ended, and how many passes it ran: what the hook says and what its record keeps. */
+const fixStage = {
+  fixEnd: FixStageEnd.pipe(S.annotateKey({ description: "How the fixing ended" })),
+  passes: S.Natural.pipe(S.annotateKey({ description: "How many passes the safe fixes ran" }))
+}
+
+/** What the fixing of an edit left: the rewrites left unwritten and the laws whose fix stopped. */
+const fixLeft = {
+  deferred: S.Natural.pipe(S.annotateKey({ description: "The rewrites the last pass left unwritten" })),
+  failed: S.Array(S.NonEmptyString.pipe(S.annotateKey({ description: "One law whose fix stopped" }))).pipe(
+    S.annotateKey({ description: "The laws whose fix stopped on the text" })
+  )
+}
+
 /**
  * What hook edit did with one edit
  *
@@ -184,16 +198,12 @@ export class EditDone extends S.Opaque<EditDone, { readonly brand: unique symbol
   S.Struct({
     written: EditWrite.pipe(S.annotateKey({ description: "What the hook did to the file it read" })),
     formatted: S.Boolean.pipe(S.annotateKey({ description: "Whether oxfmt changed the text it was given" })),
-    fixEnd: FixStageEnd.pipe(S.annotateKey({ description: "How the fixing ended" })),
-    passes: S.Natural.pipe(S.annotateKey({ description: "How many passes the safe fixes ran" })),
+    ...fixStage,
     fixed: S.Array(LawFixed).pipe(S.annotateKey({ description: "The laws whose fixes the written text carries" })),
     repaired: S.Array(ImportRepair.pipe(S.annotateKey({ description: "One repair of the imports law" }))).pipe(
       S.annotateKey({ description: "The repairs of the imports law the written text carries" })
     ),
-    deferred: S.Natural.pipe(S.annotateKey({ description: "The rewrites the last pass left unwritten" })),
-    failed: S.Array(S.NonEmptyString.pipe(S.annotateKey({ description: "One law whose fix stopped" }))).pipe(
-      S.annotateKey({ description: "The laws whose fix stopped on the text" })
-    ),
+    ...fixLeft,
     fixMs: S.Natural.pipe(
       S.annotateKey({ description: "How long the fixing stage took, in whole milliseconds; 0 when it did not run" })
     )
@@ -308,12 +318,8 @@ export class EditRecord extends S.Opaque<EditRecord, { readonly brand: unique sy
       S.OptionFromOptionalKey
     ),
     outcome: EditOutcome.pipe(S.annotateKey({ description: "How the call ended" })),
-    fixEnd: FixStageEnd.pipe(S.annotateKey({ description: "How the fixing ended" })),
-    passes: S.Natural.pipe(S.annotateKey({ description: "How many passes the safe fixes ran" })),
-    deferred: S.Natural.pipe(S.annotateKey({ description: "The rewrites the last pass left unwritten" })),
-    failed: S.Array(S.NonEmptyString.pipe(S.annotateKey({ description: "One law whose fix stopped" }))).pipe(
-      S.annotateKey({ description: "The laws whose fix stopped on the text" })
-    ),
+    ...fixStage,
+    ...fixLeft,
     laws: S.Array(LawCount).pipe(
       S.annotateKey({ description: "Each law that fixed or refused something, with its counts" })
     ),

@@ -28,7 +28,6 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
-import * as Str from "effect/String"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
 
@@ -36,11 +35,9 @@ import type { RepoError } from "../../Cli.errors.ts"
 import type { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
-import { CodeFile } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { silencedBy } from "./internal/directives.ts"
-import { committedFiles } from "./internal/listed.ts"
-import { loosenedProfile, typedRuleReport, typedRuleSilencings } from "./internal/typedRule.ts"
+import { typedRuleCases, typedRuleFiles, typedRuleRead, typedRuleSentences } from "./internal/typedRule.ts"
 
 /** The profile, from the root. */
 const profile = ".oxlintrc.misused-spread.jsonc"
@@ -57,6 +54,9 @@ const leftOut: ReadonlyArray<string> = [".agents/"]
  * names no rule at all.
  */
 const silences = silencedBy(/(?:^|\/)no-misused-spread$/)
+
+/** A refusal of the law, as its line starts. */
+const fail = (message: string): Line => err(`misused-spread:check FAIL  ${message}`)
 
 /**
  * No spread loses what it copies, or each that does, or why that could not be told
@@ -75,20 +75,7 @@ export const MisusedSpreadFinding = S.TaggedUnion({
     place: S.String.pipe(S.annotateKey({ description: "The file, line and column, as file:line:column" })),
     note: S.String.pipe(S.annotateKey({ description: "What oxlint says the spread loses" }))
   },
-  Unlisted: {
-    why: S.String.pipe(S.annotateKey({ description: "What git said when it could not list the files" }))
-  },
-  Unread: {
-    listed: S.Int.pipe(S.annotateKey({ description: "How many files git would commit" })),
-    read: S.Int.pipe(S.annotateKey({ description: "How many of them oxlint read" }))
-  },
-  Loosened: {
-    why: S.String.pipe(S.annotateKey({ description: "Where the profile is not the one rule as an error" }))
-  },
-  Silenced: {
-    place: S.String.pipe(S.annotateKey({ description: "The file and line of the comment, as file:line" })),
-    directive: S.String.pipe(S.annotateKey({ description: "The comment's directive, as written" }))
-  }
+  ...typedRuleCases()
 }).pipe(
   $I.annotate("MisusedSpreadFinding", {
     description: "No spread loses what it copies, or each that does, or why that could not be told"
@@ -105,10 +92,7 @@ export const MisusedSpreadFinding = S.TaggedUnion({
         fail(
           "a spread loses what it copies. Copy a class instance with Struct.assign from effect/Struct, never a spread (docs/standards/misused-spread.md):"
         ),
-      At: ({ note, place }) => err(`${place}  ${note}`),
-      Unlisted: ({ why }) => fail(`git could not list the files, so none was checked: ${why}`),
-      Unread: ({ listed, read }) =>
-        fail(`oxlint read ${read} of the ${listed} files it was handed: none may be passed over`),
+      ...typedRuleSentences(fail),
       Loosened: ({ why }) =>
         fail(
           `${profile} must be the one rule as an error and nothing else (no allow list, overrides, ignorePatterns or extends), so nothing was checked: ${why}`
@@ -292,8 +276,6 @@ export declare namespace MisusedSpreadFinding {
     | Silenced.Encoded
 }
 
-const fail = (message: string): Line => err(`misused-spread:check FAIL  ${message}`)
-
 /**
  * Reads every code file git would commit, from the repository's root.
  *
@@ -304,28 +286,19 @@ export const misusedSpread = Effect.fn("MisusedSpread.misusedSpread")(function* 
   RepoError,
   Repo
 > {
-  // The profile first: one that leaves a file out or turns the rule off answers nothing about the files.
-  const loosened = yield* loosenedProfile({ profile, rules: ["typescript/no-misused-spread"] })
-  if (O.isSome(loosened)) {
-    return A.of<MisusedSpreadFinding>(MisusedSpreadFinding.cases.Loosened.make({ why: loosened.value }))
-  }
-  const listed = yield* committedFiles(
-    (file) => CodeFile.is(file) && !A.some(leftOut, (folder) => Str.startsWith(folder)(file))
+  const listed = yield* typedRuleFiles({
+    profile,
+    rules: ["typescript/no-misused-spread"],
+    leftOut,
+    loosened: (why): MisusedSpreadFinding => MisusedSpreadFinding.cases.Loosened.make({ why }),
+    unlisted: (why): MisusedSpreadFinding => MisusedSpreadFinding.cases.Unlisted.make({ why })
+  })
+  if (Result.isFailure(listed)) return A.of<MisusedSpreadFinding>(listed.failure)
+  const { report, comments, unread: passedOver } = yield* typedRuleRead({ profile, files: listed.success, silences })
+  const unread = passedOver.pipe(
+    O.map((counts) => MisusedSpreadFinding.cases.Unread.make(counts)),
+    A.fromOption
   )
-  if (Result.isFailure(listed)) {
-    return A.of<MisusedSpreadFinding>(MisusedSpreadFinding.cases.Unlisted.make({ why: listed.failure }))
-  }
-  const files = listed.success
-  const [report, comments] = yield* Effect.all(
-    [typedRuleReport({ profile, files }), typedRuleSilencings({ files, silences })],
-    { concurrency: "unbounded" }
-  )
-  const unread =
-    report.read === A.length(files)
-      ? A.empty<MisusedSpreadFinding>()
-      : A.of<MisusedSpreadFinding>(
-          MisusedSpreadFinding.cases.Unread.make({ listed: A.length(files), read: report.read })
-        )
   const uses = A.map(report.uses, (use) => MisusedSpreadFinding.cases.At.make({ place: use.place, note: use.note }))
   const problems = A.flatten<ReadonlyArray<ReadonlyArray<MisusedSpreadFinding>>>([
     unread,

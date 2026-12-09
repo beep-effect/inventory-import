@@ -43,7 +43,21 @@ interface Group {
 }
 
 const digest = (text: string) => bytesToHex(sha256(utf8ToBytes(text)))
-const at =
+/**
+ * The value under one key of something read from a capture, or undefined when it is no object or has no such key.
+ *
+ * **Example** (Reading a field of a HAR entry)
+ *
+ * ```ts
+ * import { fieldAt } from "./Operations.rules.ts"
+ *
+ * fieldAt("method")({ method: "POST" }) // => "POST"
+ * fieldAt("method")("not an object") // => undefined
+ * ```
+ *
+ * @category getters
+ */
+export const fieldAt =
   (key: string) =>
   (value: unknown): unknown =>
     P.isObject(value) && P.hasProperty(value, key) ? value[key] : undefined
@@ -53,9 +67,9 @@ const parse = (source: string) => Result.try(() => G.parse(source))
 const envelopeOf = (value: unknown): O.Option<Envelope> =>
   P.isObject(value)
     ? O.some({
-        query: text(at("query")(value)),
-        hash: text(at("sha256Hash")(at("persistedQuery")(at("extensions")(value)))),
-        operationName: text(at("operationName")(value))
+        query: text(fieldAt("query")(value)),
+        hash: text(fieldAt("sha256Hash")(fieldAt("persistedQuery")(fieldAt("extensions")(value)))),
+        operationName: text(fieldAt("operationName")(value))
       })
     : O.none()
 
@@ -77,15 +91,15 @@ const fromSearch = (url: URL): ReadonlyArray<unknown> => {
 
 /** Each GraphQL request body in the capture that went to one of the target's GraphQL paths. */
 const capturedEnvelopes = ({ target, har }: { readonly target: Target; readonly har: unknown }) => {
-  const entries = at("entries")(at("log")(har))
+  const entries = fieldAt("entries")(fieldAt("log")(har))
   if (!A.isArray(entries)) return []
   return A.flatMap(entries, (entry) => {
-    const request = at("request")(entry)
-    const url = URL.parse(O.getOrElse(text(at("url")(request)), () => ""))
+    const request = fieldAt("request")(entry)
+    const url = URL.parse(O.getOrElse(text(fieldAt("url")(request)), () => ""))
     if (url === null || !A.contains(target.hosts, url.host) || !A.contains(target.graphqlPaths, url.pathname)) return []
-    const posted = O.flatMap(text(at("text")(at("postData")(request))), JsonValue.FromJson.decodeOption)
+    const posted = O.flatMap(text(fieldAt("text")(fieldAt("postData")(request))), JsonValue.FromJson.decodeOption)
     const bodies =
-      at("method")(request) === "POST"
+      fieldAt("method")(request) === "POST"
         ? O.match(posted, { onNone: () => [], onSome: (body) => (A.isArray(body) ? body : [body]) })
         : fromSearch(url)
     return A.getSomes(A.map(bodies, envelopeOf))

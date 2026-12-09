@@ -45,6 +45,7 @@ import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
+import { namesSaid } from "../../internal/reportFormatting.ts"
 import type { Document, DocumentGraph } from "./Corpus.schema.ts"
 import { CorpusFolder, FileLine, Frontmatter, RootPath } from "./Corpus.schema.ts"
 import { Corpus } from "./Corpus.service.ts"
@@ -209,7 +210,7 @@ export const TypeFinding = S.TaggedUnion({
       UndeclaredKey: ({ file, line, type, key, carries, may }) =>
         fail(
           `${file}:${line} gives ${aType(type)} the key \`${key || '""'}\`, which the type does not declare: ${aType(type)} carries\n` +
-            `    ${said(ticked(carries))}${A.isReadonlyArrayNonEmpty(may) ? ` and may carry ${choicesSaid(ticked(may))}` : ", and nothing else"}; take \`${key || '""'}\` out, or spell it as one of those (docs/laws.md).`
+            `    ${namesSaid(ticked(carries))}${A.isReadonlyArrayNonEmpty(may) ? ` and may carry ${choicesSaid(ticked(may))}` : ", and nothing else"}; take \`${key || '""'}\` out, or spell it as one of those (docs/laws.md).`
         ),
       MissingKey: ({ file, line, type, key, expected }) =>
         fail(
@@ -456,10 +457,6 @@ export declare namespace TypeFinding {
 }
 
 const fail = (text: string): Line => err(`docs:check FAIL  ${text}`)
-
-/** Names in a sentence: `a`, `a and b`, `a, b and c`. */
-const said = (names: A.NonEmptyReadonlyArray<string>): string =>
-  names.length === 1 ? A.headNonEmpty(names) : `${A.join(A.initNonEmpty(names), ", ")} and ${A.lastNonEmpty(names)}`
 
 /** A type with its article: "a Goal", "an Exploration". */
 const aType = (type: DocumentTypeName): string => `${/^[AEIOU]/.test(type) ? "an" : "a"} ${type}`

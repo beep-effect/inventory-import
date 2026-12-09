@@ -4,11 +4,11 @@
  * @packageDocumentation
  */
 
-import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
 
+import { evolveBy } from "../../internal/evolveBy.ts"
 import { $I } from "../../internal/identity.ts"
 import { Change } from "../../values/Change.value.ts"
 import * as ImportState from "../Import.state.ts"
@@ -60,50 +60,7 @@ export class Event extends Domain.Event(
  *
  * @category combinators
  */
-export const evolve: {
-  /**
-   * Data-last. Set the other arguments before supplying the input.
-   *
-   * **Example** (Carry unwritten creates into review)
-   *
-   * ```ts
-   * import { Event, evolve } from "@inventory/catalog-domain/Import/events/ImportReopened.event"
-   * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
-   * import * as ImportConfirmed from "@inventory/catalog-domain/Import/events/ImportConfirmed.event"
-   *
-   * const open = ImportState.Open.make({ organizationId: "org-1", rows: 2, columns: "{}" })
-   * const before = ImportConfirmed.evolve(open, ImportConfirmed.Event.make({
-   *   change: 4, plan: "plan-1", created: 2, updated: 0, already: 0, notImported: 0, by: "ana"
-   * }))
-   * const event = Event.make({change: 5, by: "ana"})
-   * const after = evolve(event)(before)
-   *
-   * ImportState.guards.Open(after) && after.pendingCreates // => 2
-   * ```
-   */
-  (e: Event): (s: ImportState.State) => ImportState.State
-  /**
-   * Data-first. Pass the input before the other arguments.
-   *
-   * **Example** (Carry unwritten creates into review)
-   *
-   * ```ts
-   * import { Event, evolve } from "@inventory/catalog-domain/Import/events/ImportReopened.event"
-   * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
-   * import * as ImportConfirmed from "@inventory/catalog-domain/Import/events/ImportConfirmed.event"
-   *
-   * const open = ImportState.Open.make({ organizationId: "org-1", rows: 2, columns: "{}" })
-   * const before = ImportConfirmed.evolve(open, ImportConfirmed.Event.make({
-   *   change: 4, plan: "plan-1", created: 2, updated: 0, already: 0, notImported: 0, by: "ana"
-   * }))
-   * const event = Event.make({change: 5, by: "ana"})
-   * const after = evolve(before, event)
-   *
-   * ImportState.guards.Open(after) && after.pendingCreates // => 2
-   * ```
-   */
-  (s: ImportState.State, e: Event): ImportState.State
-} = dual(2, (s: ImportState.State, e: Event): ImportState.State =>
+export const evolve = evolveBy((s: ImportState.State, e: Event): ImportState.State =>
   ImportState.guards.Imported(s) || ImportState.guards.TakenBack(s)
     ? ImportState.Open.make({
         organizationId: s.organizationId,

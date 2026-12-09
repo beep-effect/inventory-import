@@ -73,6 +73,7 @@ import { beforeOwnSwitch } from "@inventory/client/Member.atoms"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"
+import { StorageTwin } from "@inventory/ui/StorageTwin"
 
 import { makeRegistry } from "../Fixtures.ts"
 
@@ -151,27 +152,14 @@ vi.mock("@inventory/client/Http.browser", () => ({
     })
 }))
 
-/** A storage that keeps what it is given in `kept`, as the browser's does. */
-const storageOf = (kept: Record<string, string>): Storage => ({
-  getItem: (key: string) => O.match(R.get(kept, key), { onNone: () => null, onSome: (value) => value }),
-  setItem: (key: string, value: string) => {
-    kept[key] = value
-  },
-  removeItem: (key: string) => {
-    delete kept[key]
-  },
-  key: (index: number) => O.match(A.get(R.keys(kept), index), { onNone: () => null, onSome: (key) => key }),
-  get length() {
-    return R.size(kept)
-  },
-  clear: () => undefined
-})
-
 /** A page whose browser keeps `shared` for every tab and `tab` for this one. */
 const openPage = (page: { readonly shared: Record<string, string>; readonly tab: Record<string, string> }) => {
   vi.stubGlobal(
     "window",
-    Object.assign(new EventTarget(), { localStorage: storageOf(page.shared), sessionStorage: storageOf(page.tab) })
+    Object.assign(new EventTarget(), {
+      localStorage: StorageTwin.storageOf(page.shared),
+      sessionStorage: StorageTwin.storageOf(page.tab)
+    })
   )
 }
 

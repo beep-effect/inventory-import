@@ -8,6 +8,7 @@ import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
+import { codecStatics } from "@beep/schema/Wire"
 
 import { RequestId } from "@inventory/kernel/Ids"
 
@@ -42,9 +43,7 @@ export class QueuedReviewAct extends S.Opaque<QueuedReviewAct, { readonly brand:
     })
   }).pipe($I.annotate("QueuedReviewAct", { description: "A review act with its original command id and model input" }))
 ) {
-  static readonly FromJson = S.fromJsonString(this).pipe(
-    withStatics((schema) => ({ decodeEffect: S.decodeEffect(schema), encodeEffect: S.encodeEffect(schema) }))
-  )
+  static readonly FromJson = S.fromJsonString(this).pipe(withStatics(codecStatics))
 }
 
 export declare namespace QueuedReviewAct {
