@@ -184,11 +184,10 @@ one `bun run beep check profile <job> <base>` answers, and gives no runner to a 
 the change is documents only, or reaches nothing the partition runs. The root laws (`bun run beep check laws`) run on
 every change; on documents only no package task runs (`bun run beep check packages`). The two required checks pass a
 partition the plan left out and say so. A merge group and a push read no change: main and a release branch run
-everything. The always-run list (the install's files, a workflow, the classifier's rule files) and the documents
+everything. The always-run list (the install's files, every `package.json`, a workflow, the classifier's rule files) and the documents
 table are written once, in
 `packages/tooling/tool/cli/src/commands/Check/CheckProfile.schema.ts`, and `check changed`, `check affects` and
-`check profile` all read them; each job's subjects are in that file's `jobs` table. A workspace's `package.json` is
-that workspace's change, and `bun.lock` the change of the workspaces whose resolved packages it changed
+`check profile` all read them; each job's subjects are in that file's `jobs` table. `bun.lock` is the change of the workspaces whose resolved packages it changed
 (`LockReach.rules.ts`), which only `check profile` and `ci plan` read: `check changed` takes the lockfile as a change to every
 package, and `check affects` as a match.
 

@@ -56,10 +56,10 @@ const label = (path: string) =>
   )
 
 describe("the always-run list", () => {
-  it("holds a file by its exact path and a folder by what is under it, and a workspace's manifest not at all", () => {
+  it("holds a file by its exact path, a folder by what is under it, and a manifest in any folder", () => {
     expect(label("turbo.json")).toBe("turbo.json")
     expect(label("vendor/alchemy/a.tgz")).toBe("vendor/")
-    expect(label("packages/catalog/domain/package.json")).toBe("none")
+    expect(label("packages/catalog/domain/package.json")).toBe("a package.json")
     expect(label(".github/workflows/fallow.yml")).toBe(".github/workflows/")
     expect(label("packages/tooling/tool/cli/src/commands/Check/CheckProfile.schema.ts")).toBe(
       "packages/tooling/tool/cli/src/commands/Check/CheckProfile.schema.ts"
@@ -70,9 +70,9 @@ describe("the always-run list", () => {
       expect(label(path), path).toBe("none")
     }
   })
-  it("reads the root manifest as what every install reads, and no workspace's manifest", () => {
+  it("reads the root manifest as what every install reads, before the rule for every manifest", () => {
     expect(O.map(alwaysRunMatch("package.json"), (entry) => entry.kind)).toEqual(O.some("Install"))
-    expect(alwaysRunMatch("apps/inventory/package.json")).toEqual(O.none())
+    expect(O.map(alwaysRunMatch("apps/inventory/package.json"), (entry) => entry.kind)).toEqual(O.some("Rules"))
   })
   it("every folder entry ends with a slash, so a folder never holds a neighbour that starts alike", () => {
     for (const entry of A.filter(alwaysRun, AlwaysRunPath.guards.Folder)) {
@@ -245,21 +245,13 @@ describe("the profile of a change", () => {
     for (const job of every) expect(profile(job, []).run, job).toBe(true)
     expect(ChangeKind.guards.Unreadable(profile("web", []).change)).toBe(true)
   })
-  it("a workspace's manifest is a change to that workspace, and the root's still runs every job", () => {
-    expect(profile("prove", ["packages/catalog/domain/package.json"]).run).toBe(true)
-    expect(profile("prove", ["packages/review/package.json"]).run).toBe(false)
-    expect(profile("web", ["packages/review/package.json"]).run).toBe(true)
-    expect(profile("web", ["packages/review/package.json"]).change).toEqual(ChangeKind.cases.Code.make({ files: 1 }))
+  it("a workspace's manifest still runs every job, and the root's as what every install reads", () => {
     for (const job of every) {
+      expect(profile(job, ["packages/review/package.json"]).change, job).toEqual(
+        ChangeKind.cases.Rules.make({ file: "packages/review/package.json", entry: "a package.json", kind: "Rules" })
+      )
       expect(profile(job, ["package.json"]).change, job).toEqual(
         ChangeKind.cases.Rules.make({ file: "package.json", entry: "package.json", kind: "Install" })
-      )
-    }
-  })
-  it("a manifest in no workspace is a path it does not know, and runs every job", () => {
-    for (const job of every) {
-      expect(profile(job, ["scratchpad/package.json"]).change, job).toEqual(
-        ChangeKind.cases.Unknown.make({ file: "scratchpad/package.json" })
       )
     }
   })
@@ -397,7 +389,7 @@ describe("the union of the base's graph and the change's", () => {
     ).toEqual(O.some(["test", "prove"]))
   })
   it("so a branch that drops a script is still judged by the job it ran in main", () => {
-    expect(decided("prove", ["packages/catalog/domain/package.json"]).run).toBe(true)
+    expect(decided("prove", ["packages/catalog/domain/src/A.ts"]).run).toBe(true)
   })
   it("and a deleted workspace's files are its change, not a path nobody knows", () => {
     const answer = decided("prove", ["packages/gone/src/A.ts"])

@@ -215,9 +215,8 @@ export const ruleFiles: ReadonlyArray<string> = A.map(
 /**
  * The always-run list, the only one. `Install`: the root manifest, the shared compiler and turbo
  * settings, turbo's global inputs (the tool pins, bun's settings, the patches bun applies to installed packages) and
- * the Alchemy packages kept as files. `Rules`: the workflows that ask for a profile, and the rule files. A
- * workspace's own manifest is on no list: it is a change to that workspace, read on the union of the base's graph and
- * the change's (`unionPackages`), so a branch that drops an edge or a script is still judged by what `main` had.
+ * the Alchemy packages kept as files. `Rules`: every workspace's manifest (the dependency graph a skip is read
+ * from), the workflows that ask for a profile, and the rule files.
  *
  * @category constants
  */
@@ -230,6 +229,7 @@ export const alwaysRun: ReadonlyArray<AlwaysRunPath> = [
   file("bunfig.toml", "Install"),
   folder("vendor/", "Install"),
   folder("packages/patches/", "Install"),
+  AlwaysRunPath.cases.Named.make({ name: "package.json", kind: "Rules" }),
   folder(".github/workflows/", "Rules"),
   ...A.map(ruleFiles, file("Rules"))
 ]

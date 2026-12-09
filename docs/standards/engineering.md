@@ -110,8 +110,7 @@ My engineering rules are in `CLAUDE.md` and [patterns](../patterns.md). This pag
   command does not know is code. On documents only no package task runs and no preview is deployed; the root laws
   run on every change, in the `laws` job. A change to the install, a workflow or the rule files themselves
   (`ruleFiles` in `CheckProfile.schema.ts`, held true by a test of their imports) runs everything, and so does every
-  push to main. A workspace's `package.json` is a change to that workspace, read on the base's graph and the
-  branch's together; the root's runs everything. `bun.lock` reaches the workspaces whose resolved packages changed,
+  push to main, and so does every `package.json`. `bun.lock` reaches the workspaces whose resolved packages changed,
   and runs everything when it reaches the root's own tools or a section the root manifest writes changed
   (`goals/check-selection`, step 4). A job added to a workflow is added to the `jobs` table in
   `CheckProfile.schema.ts`, and a rule that skips more is replayed over merged history first

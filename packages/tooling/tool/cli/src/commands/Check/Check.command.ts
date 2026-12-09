@@ -175,7 +175,7 @@ export const checkProfileCommand = Command.make(
     "Say whether the change since a commit is documents only and whether it reaches what a CI job runs"
   ),
   Command.withDescription(
-    "Say whether the change since a commit is documents only and whether it reaches what a CI job runs: what CI asks before a job's work on a pull request (`goals/change-classification`). The jobs are `rest`, `web`, `slow`, `prove`, `verify`, `fold`, `reason`, `two-reviewers`, `preview` and `fallow`. It prints one sentence naming the first file that decided it, then `documents=true` or `false`, then `run=true` or `false`. A change it cannot read, a change to the install, to a workflow or to its own rule files, and a file it does not know all run the job. A workspace's manifest is a change to that workspace, on the base's graph and the change's as one, and `bun.lock` a change to the workspaces whose resolved packages it changed, or to every job when that cannot be told."
+    "Say whether the change since a commit is documents only and whether it reaches what a CI job runs: what CI asks before a job's work on a pull request (`goals/change-classification`). The jobs are `rest`, `web`, `slow`, `prove`, `verify`, `fold`, `reason`, `two-reviewers`, `preview` and `fallow`. It prints one sentence naming the first file that decided it, then `documents=true` or `false`, then `run=true` or `false`. A change it cannot read, a change to the install, to a workflow or to its own rule files, and a file it does not know all run the job. Every workspace's manifest runs every job, and `bun.lock` is a change to the workspaces whose resolved packages it changed, or to every job when that cannot be told."
   ),
   example({
     words: "web origin/main",
