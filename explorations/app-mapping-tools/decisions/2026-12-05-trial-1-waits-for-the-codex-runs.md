@@ -2,7 +2,7 @@
 type: Decision
 title: "Trial 1 waits for its Codex runs"
 date: 2026-12-05
-state: answered
+state: superseded
 chose: benjamin
 asked: dialog
 options:
@@ -12,6 +12,8 @@ options:
 recommended: "Wait for Dec 12"
 answer: "Wait for Dec 12"
 decides: goals/app-mapping-tools#10
+superseded_by:
+  - "explorations/app-mapping-tools/decisions/2026-12-08-trial-1-drops-its-codex-runs"
 ---
 
 # Trial 1 waits for its Codex runs

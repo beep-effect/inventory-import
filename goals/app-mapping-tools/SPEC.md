@@ -79,7 +79,7 @@ Pull request 2:
 
 - [ ] `history/` holds trial 1's record (the driver, with tool calls counted per driver and harness), trial 2's
       (each MCP server under bunx) and trial 6's (every tool, and whether it asked for a `.map` file).
-- [ ] The `explorer` skill, walked on the own app from Claude Code and from Codex, writes a state graph that
+- [ ] The `explorer` skill, walked on the own app from Claude Code, writes a state graph that
       `bun run beep map validate` accepts.
 - [ ] `@playwright/mcp` reads 0.0.86 in `.mcp.json`, `.codex/config.toml`, `.claude/agents/qa.md` and
       `docs/kit.md`; `bun run beep config-sync --check` passes.
@@ -123,4 +123,5 @@ In [the exploration's decisions](../../explorations/app-mapping-tools/decisions/
 [the brief matches](../../explorations/app-mapping-tools/decisions/2026-12-04-the-app-mapping-tools-brief-matches.md),
 [Firecrawl is set up in the goal](../../explorations/app-mapping-tools/decisions/2026-12-04-firecrawl-is-set-up-in-the-goal.md),
 [the session check waits for the first real session](../../explorations/app-mapping-tools/decisions/2026-12-04-the-session-check-waits-for-the-first-real-session.md)
-and [the name](../../explorations/app-mapping-tools/decisions/2026-12-04-the-packet-and-goal-are-named-app-mapping-tools.md).
+[the name](../../explorations/app-mapping-tools/decisions/2026-12-04-the-packet-and-goal-are-named-app-mapping-tools.md)
+and [trial 1 drops its Codex runs](../../explorations/app-mapping-tools/decisions/2026-12-08-trial-1-drops-its-codex-runs.md).

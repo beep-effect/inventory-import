@@ -24,7 +24,7 @@ authorized the browser and local server work required by this goal. Routine vali
 | 7 | The capture itself: HAR and streams, recording only after sign-in | 1b | 6 | done [own-app capture](history/2026-12-05-own-app-capture.md#the-passing-run) |
 | 8 | `map cleanup` | 1b | 6 | done [own-app cleanup](history/2026-12-05-cleanup-inspection.md#own-app-cleanup-command) |
 | 9 | Trial 4: the streaming fixture | 1b | 7 | done [trial 4](history/trial-4-streams.md#result) |
-| 10 | Trial 1: the driver | 2 | PR 1b merged | doing [trial 1](history/trial-1-driver.md#result) |
+| 10 | Trial 1: the driver | 2 | PR 1b merged | done [trial 1](history/trial-1-driver.md#result) |
 | 11 | Trial 2: the MCP servers under bunx | 2 | PR 1b merged | done [trial 2](history/trial-2-bunx.md) |
 | 12 | Trial 6: who asks for a source map, Firecrawl against a preview deploy among them | 2 | 10, 11 | todo |
 | 13 | The `explorer` skill and `map routes` | 2 | 10 | todo |
@@ -49,5 +49,6 @@ trial's attack gets past the guard and cannot be closed in the browser, whether 
 
 Each trial leaves a record in `history/` named for it, which the SPEC's Acceptance cites. Step 6's session lifetime is
 proved in [its own record](history/2026-12-05-session-lifetime.md); steps 18 to 20 passed on [hosted
-CI](https://github.com/beep-effect/inventory-import/actions/runs/47546626740). Step 10's Claude Code runs are done; its
-Codex runs wait on Codex's usage limit, which resets on December 12.
+CI](https://github.com/beep-effect/inventory-import/actions/runs/47546626740). Step 10 is decided on its Claude Code runs: Benjamin
+[dropped the Codex runs](../../explorations/app-mapping-tools/decisions/2026-12-08-trial-1-drops-its-codex-runs.md) on
+December 8, and the Playwright CLI is the driver.
