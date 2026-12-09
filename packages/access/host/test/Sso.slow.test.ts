@@ -326,6 +326,8 @@ const oidcBody = {
   organizationId: prairie,
   oidcConfig: {
     issuer,
+    // Every endpoint is given, so registration reads no discovery document; the callback still uses the stub.
+    skipDiscovery: true,
     pkce: true,
     clientId: "prairie-client",
     clientSecret: "prairie-secret",
