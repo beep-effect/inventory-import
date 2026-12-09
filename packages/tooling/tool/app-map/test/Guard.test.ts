@@ -1,9 +1,15 @@
-import { describe, expect, it } from "@effect/vitest"
 /**
  * Policy fixtures for the pure guard. Requests are data and never leave this test.
  * @packageDocumentation
  */
+
+import * as NodeServices from "@effect/platform-node/NodeServices"
+import { describe, expect, it, layer } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
+import * as Path from "effect/Path"
+import type * as PlatformError from "effect/PlatformError"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -15,7 +21,7 @@ import { JsonValue } from "@beep/schema/Wire"
 
 import { Decision } from "../src/Guard.rules.ts"
 import { GuardRequest } from "../src/Guard.schema.ts"
-import { guard } from "../src/RequestGuard.rules.ts"
+import { guard, signInHostHeld } from "../src/RequestGuard.rules.ts"
 import { RecordList, Target } from "../src/Target.schema.ts"
 
 const json = (input: S.Json) => Result.getOrThrow(JsonValue.FromJson.encodeResult(input))
@@ -66,7 +72,7 @@ const target = Target.make({
     },
     {
       address: Target.address.cases.Http.make({ method: "POST", route: "/refresh" }),
-      action: Target.action.cases.Call.make({}),
+      action: Target.action.cases.Call.make({ effect: "Write" }),
       fields: [],
       idFields: []
     },
@@ -121,13 +127,60 @@ const signIn = Target.make(
       ...target.rules,
       {
         address: Target.address.cases.Http.make({ method: "POST", route: "/oauth/token", host: "auth.fixture.test" }),
-        action: Target.action.cases.Call.make({}),
+        action: Target.action.cases.Call.make({ effect: "Write" }),
         fields: [],
+        idFields: []
+      },
+      // The sign-in post on a sign-in host that is not one of the target's hosts.
+      {
+        address: Target.address.cases.Http.make({ method: "POST", route: "/session", host: "login.fixture.test" }),
+        action: Target.action.cases.Call.make({ effect: "SignIn" }),
+        fields: ["body.user"],
         idFields: []
       }
     ]
   })
 )
+// A call rule listing an empty array, an empty object and a selector-like key, and a create rule on the same route
+// shape, for the empty-field and line-stream cases.
+const calls = Target.make(
+  Struct.assign(target, {
+    rules: [
+      ...target.rules,
+      {
+        address: Target.address.cases.Http.make({ method: "POST", route: "/notes" }),
+        action: Target.action.cases.Call.make({ effect: "Write" }),
+        fields: ["body.notes", "body.madeOn", "body.where"],
+        idFields: []
+      },
+      {
+        address: Target.address.cases.Http.make({ method: "POST", route: "/rpc" }),
+        action: Target.action.cases.Call.make({ effect: "Write" }),
+        fields: ["body.tag", "body.id"],
+        idFields: []
+      },
+      {
+        address: Target.address.cases.Http.make({ method: "POST", route: "/items" }),
+        action: Target.action.cases.Create.make({ nameField: "body.name" }),
+        fields: ["body.name"],
+        idFields: []
+      }
+    ]
+  })
+)
+const reasonOf = (decision: Decision.Encoded): string => (Decision.guards.Refuse(decision) ? decision.reason : "Pass")
+const post = ({
+  route,
+  body,
+  type = "application/json"
+}: {
+  readonly route: string
+  readonly body: string
+  readonly type?: string
+}) => ({
+  changes: { url: "https://fixture.test" + route, headers: { "content-type": type }, body },
+  policy: calls
+})
 const form = { "content-type": "application/x-www-form-urlencoded" }
 const foreignEdit = 'mutation { edit(ids:["other"]) }'
 
@@ -349,14 +402,31 @@ describe("request policy", () => {
     expect(Decision.guards.Pass(socket("subscription { items }"))).toBe(true)
     expect(Decision.guards.Refuse(socket('mutation { remove(id:"own") }'))).toBe(true)
   })
-  it("passes any sign-in request to a sign-in host only while the person signs in", () => {
-    const login = { url: "https://login.fixture.test/session", headers: form, body: "user=a" }
+  it("passes only reads and the target's sign-in calls to a sign-in host, and only while the person signs in", () => {
+    const login = { url: "https://login.fixture.test/session", body: json({ user: "a" }) }
     expect(Decision.guards.Pass(run({ changes: { ...login, signingIn: true }, policy: signIn }))).toBe(true)
     expect(Decision.guards.Refuse(run({ changes: login, policy: signIn }))).toBe(true)
     const page = { url: "https://login.fixture.test/", method: "GET" }
     expect(Decision.guards.Pass(run({ changes: { ...page, signingIn: true }, policy: signIn }))).toBe(true)
     expect(Decision.guards.Refuse(run({ changes: page, policy: signIn }))).toBe(true)
     expect(Decision.guards.Refuse(run({ changes: { ...login, signingIn: true } }))).toBe(true)
+  })
+  // The "Reads and SignIn rules only" choice: every other method to a sign-in host is held, listed or not.
+  it("holds an unlisted post, a listed write call and a form post to a sign-in host while the person signs in", () => {
+    const signingIn = (changes: Partial<GuardRequest>) =>
+      reasonOf(run({ changes: { ...changes, signingIn: true, writesHeld: true }, policy: signIn }))
+    expect(signingIn({ url: "https://auth.fixture.test/oauth/revoke", body: "{}" })).toBe(signInHostHeld)
+    expect(signingIn({ url: "https://login.fixture.test/elsewhere", body: "{}" })).toBe(signInHostHeld)
+    // The token call is listed, as a write: held until recording, not sent while the person signs in.
+    expect(signingIn({ url: "https://auth.fixture.test/oauth/token", body: "{}" })).toBe(signInHostHeld)
+    expect(signingIn({ url: "https://login.fixture.test/session", headers: form, body: "user=a" })).toBe(signInHostHeld)
+    expect(signingIn({ url: "https://login.fixture.test/session", method: "PUT", body: json({ user: "a" }) })).toBe(
+      signInHostHeld
+    )
+    expect(signingIn({ url: "https://login.fixture.test/session", body: json({ user: "a", other: "b" }) })).toBe(
+      "Unlisted argument or selector"
+    )
+    expect(signingIn({ url: "https://login.fixture.test/session", body: json({ user: "a" }) })).toBe("Pass")
   })
   it("keeps a sign-in host that is also a target host to its reads and call rules after sign-in", () => {
     const auth = (route: string) => ({ url: "https://auth.fixture.test" + route, body: "{}" })
@@ -382,12 +452,210 @@ describe("request policy", () => {
         rules: [
           {
             address: Target.address.cases.Http.make({ method: "POST", route: "/token", host: "elsewhere.test" }),
-            action: Target.action.cases.Call.make({}),
+            action: Target.action.cases.Call.make({ effect: "Write" }),
             fields: [],
             idFields: []
           }
         ]
       })
     ).toBe(false)
+    // A sign-in host that is not a target host carries sign-in calls only.
+    expect(
+      decodes({
+        rules: [
+          {
+            address: Target.address.cases.Http.make({ method: "POST", route: "/token", host: "login.fixture.test" }),
+            action: Target.action.cases.Call.make({ effect: "Write" }),
+            fields: [],
+            idFields: []
+          }
+        ]
+      })
+    ).toBe(false)
+  })
+  it("passes an empty array or object only at a field the rule lists, never at a selector-like key", () => {
+    expect(Decision.guards.Pass(run(post({ route: "/notes", body: '{"notes":[],"madeOn":{}}' })))).toBe(true)
+    expect(reasonOf(run(post({ route: "/notes", body: '{"notes":[],"other":[]}' })))).toBe(
+      "Unlisted argument or selector"
+    )
+    expect(reasonOf(run(post({ route: "/notes", body: '{"madeOn":{},"other":{}}' })))).toBe(
+      "Unlisted argument or selector"
+    )
+    // Listed or not, a selector-like key is refused, empty or full.
+    expect(reasonOf(run(post({ route: "/notes", body: '{"notes":[],"where":{}}' })))).toBe(
+      "Unlisted argument or selector"
+    )
+    expect(reasonOf(run(post({ route: "/notes", body: '{"where":[]}' })))).toBe("Unlisted argument or selector")
+    // A listed empty object holds no unlisted member.
+    expect(reasonOf(run(post({ route: "/notes", body: '{"madeOn":{"x":1}}' })))).toBe("Unlisted argument or selector")
+  })
+  it("passes a stream of JSON lines only under a call rule naming its route, each line judged", () => {
+    const ndjson = "application/x-ndjson"
+    expect(
+      Decision.guards.Pass(run(post({ route: "/rpc", body: '{"tag":"A","id":0}\n{"tag":"B","id":1}\n', type: ndjson })))
+    ).toBe(true)
+    expect(
+      reasonOf(run(post({ route: "/rpc", body: '{"tag":"A","id":0}\n{"tag":"B","where":"all"}\n', type: ndjson })))
+    ).toBe("Unlisted argument or selector")
+    expect(reasonOf(run(post({ route: "/rpc", body: '{"tag":"A"}\nnot json\n', type: ndjson })))).toBe(
+      "Invalid HTTP body"
+    )
+    expect(reasonOf(run(post({ route: "/rpc", body: "\n", type: ndjson })))).toBe("Invalid HTTP body")
+    expect(reasonOf(run(post({ route: "/items", body: '{"name":"Fixture1-a"}\n', type: ndjson })))).toBe(
+      "Unsupported HTTP write"
+    )
+    expect(reasonOf(run(post({ route: "/unlisted", body: '{"tag":"A"}\n', type: ndjson })))).toBe(
+      "Unlisted HTTP request"
+    )
+  })
+})
+
+// The own app's calls as the preview target names them: what each one does on the server, not its route, decides
+// whether a browser that is not recording may send it.
+const ownApp = Target.make(
+  Struct.assign(target, {
+    rules: [
+      ...target.rules,
+      {
+        address: Target.address.cases.Http.make({ method: "POST", route: "/api/auth/sign-in/email" }),
+        action: Target.action.cases.Call.make({ effect: "SignIn" }),
+        fields: ["body.email", "body.password"],
+        idFields: []
+      },
+      {
+        address: Target.address.cases.Http.make({ method: "POST", route: "/api/model/catalog/member/" }),
+        action: Target.action.cases.Call.make({ effect: "Read" }),
+        fields: ["body._tag", "body.id", "body.tag", "body.payload.input.importId"],
+        idFields: []
+      },
+      {
+        address: Target.address.cases.Http.make({ method: "POST", route: "/api/v1/imports/uploads" }),
+        action: Target.action.cases.Call.make({ effect: "Write" }),
+        fields: ["body.key", "body.chunkCount"],
+        idFields: []
+      }
+    ]
+  })
+)
+const held = (changes: Partial<GuardRequest>) =>
+  reasonOf(run({ policy: ownApp, list: RecordList.make({ target: ownApp.id, entries: [] }), changes }))
+// Frames of the model's RPC transport, written as the JSON text the page sends.
+const memberRead = '{"_tag":"Request","id":"1","tag":"ImportStatus.get","payload":{"input":{"importId":"i"}}}'
+
+describe("a browser that is not recording", () => {
+  it("sends a read call, and a sign-in call only while the person signs in", () => {
+    expect(held({ ...post({ route: "/api/model/catalog/member/", body: memberRead }).changes, writesHeld: true })).toBe(
+      "Pass"
+    )
+    const signIn = post({ route: "/api/auth/sign-in/email", body: json({ email: "a@b.test", password: "x" }) }).changes
+    expect(held({ ...signIn, writesHeld: true, signingIn: true })).toBe("Pass")
+    expect(held({ ...signIn, writesHeld: true })).toBe("A listed write is held until recording")
+  })
+  it("holds a write call, and every create, update, delete and child", () => {
+    const upload = post({ route: "/api/v1/imports/uploads", body: json({ key: "k", chunkCount: 1 }) }).changes
+    expect(held({ ...upload, writesHeld: true, signingIn: true })).toBe("A listed write is held until recording")
+    expect(held({ ...upload })).toBe("Pass")
+    expect(held({ ...post({ route: "/refresh", body: "{}" }).changes, writesHeld: true })).toBe(
+      "A listed write is held until recording"
+    )
+    expect(held({ ...document('mutation { add(input: { name: "Fixture1-a" }) }'), writesHeld: true })).toBe(
+      "A listed write is held until recording"
+    )
+  })
+  it("still sends a plain read and a GraphQL query", () => {
+    expect(held({ url: "https://fixture.test/items", method: "GET", writesHeld: true })).toBe("Pass")
+    expect(held({ ...document("{ items }"), writesHeld: true })).toBe("Pass")
+  })
+})
+
+// The member route carries the Api's queries and its commands alike, told apart by `tag`. Each shipped own-app target
+// lists the queries only, so a command whose other fields are all listed is still refused, before recording or during.
+// A frame of the model's RPC transport as the JSON text the page sends, one a line.
+const memberLine = (frame: string): string => frame + "\n"
+const ownTargets = ["inventory-preview.json", "inventory-dev-import.json"]
+layer(NodeServices.layer)("a read rule that lists the operations it allows", (it) => {
+  const member = Effect.fnUntraced(function* (
+    file: string
+  ): Effect.fn.Return<
+    (body: string, changes: Partial<GuardRequest>) => string,
+    PlatformError.PlatformError | S.SchemaError,
+    FileSystem.FileSystem | Path.Path
+  > {
+    const fs = yield* FileSystem.FileSystem
+    const paths = yield* Path.Path
+    const text = yield* fs.readFileString(paths.join(import.meta.dirname, "..", "targets", file))
+    const policy = yield* S.decodeEffect(S.fromJsonString(Target))(text)
+    return (body: string, changes: Partial<GuardRequest>) =>
+      reasonOf(
+        guard({
+          target: policy,
+          records: RecordList.make({ target: policy.id, entries: [] }),
+          req: GuardRequest.make({
+            ...base,
+            url: "http://" + policy.hosts[0] + "/api/model/catalog/member/",
+            headers: { "content-type": "application/x-ndjson" },
+            body,
+            ...changes
+          })
+        })
+      )
+  })
+  const signInBrowser = { writesHeld: true, signingIn: true }
+  const recording = {}
+  it.effect("passes a query tag, from the sign-in browser and while recording", () =>
+    Effect.forEach(
+      ownTargets,
+      (file) =>
+        Effect.map(member(file), (send) => {
+          const query = memberLine(
+            '{"_tag":"Request","id":0,"tag":"ImportReview","payload":{"input":{"importId":"i"},"atLeast":[]},"headers":[]}'
+          )
+          expect([file, send(query, signInBrowser), send(query, recording)]).toEqual([file, "Pass", "Pass"])
+        }),
+      { concurrency: 1 }
+    )
+  )
+  it.effect("refuses a command tag sent with only listed fields, naming the path and the value", () =>
+    Effect.forEach(
+      ownTargets,
+      (file) =>
+        Effect.map(member(file), (send) => {
+          const command = memberLine(
+            '{"_tag":"Request","id":1,"tag":"ReopenImport","payload":{"input":{"importId":"i"}},"headers":[]}'
+          )
+          const reason = 'The value "ReopenImport" at body.tag, which the rule does not allow'
+          expect([file, send(command, signInBrowser), send(command, recording)]).toEqual([file, reason, reason])
+        }),
+      { concurrency: 1 }
+    )
+  )
+  it.effect("refuses a line with no tag, and one whose tag is not a name", () =>
+    Effect.forEach(
+      ownTargets,
+      (file) =>
+        Effect.map(member(file), (send) => {
+          const untagged = memberLine('{"_tag":"Request","id":2,"payload":{"input":{"importId":"i"}},"headers":[]}')
+          const listed = memberLine('{"_tag":"Request","id":3,"tag":["ImportReview"],"headers":[]}')
+          expect([file, send(untagged, recording), send(listed, signInBrowser)]).toEqual([
+            file,
+            "No value at body.tag, which must name an allowed operation",
+            'The value ["ImportReview"] at body.tag, which the rule does not allow'
+          ])
+        }),
+      { concurrency: 1 }
+    )
+  )
+  it("decodes no rule whose discriminator is missing its path or is not one of its fields", () => {
+    const [rule] = encoded.rules
+    const decode = (discriminator: unknown) =>
+      Result.isSuccess(
+        S.decodeUnknownResult(Target)({ ...encoded, rules: [{ ...rule, discriminator }, ...A.drop(encoded.rules, 1)] })
+      )
+    expect([
+      decode({ path: "input.name", values: ["A"] }),
+      decode({ values: ["A"] }),
+      decode({ path: "input.elsewhere", values: ["A"] }),
+      decode({ path: "input.name", values: [] })
+    ]).toEqual([true, false, false, false])
   })
 })

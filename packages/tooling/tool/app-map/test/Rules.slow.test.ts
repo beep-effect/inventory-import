@@ -86,7 +86,7 @@ const targetFor = (origin: string) => {
         action: Child.make({ parentField: "recordId" }),
         fields: ["recordId", "text"]
       }),
-      rule({ address: graphql("refreshSession"), action: Call.make({}), fields: [] }),
+      rule({ address: graphql("refreshSession"), action: Call.make({ effect: "Write" }), fields: [] }),
       rule({
         address: http({ method: "POST", route: "/records" }),
         action: Create.make({ nameField: "body.name" }),
@@ -112,7 +112,11 @@ const targetFor = (origin: string) => {
         action: Child.make({ parentField: "route.id" }),
         fields: ["route.id", "body.text"]
       }),
-      rule({ address: http({ method: "POST", route: "/session/refresh" }), action: Call.make({}), fields: [] })
+      rule({
+        address: http({ method: "POST", route: "/session/refresh" }),
+        action: Call.make({ effect: "Write" }),
+        fields: []
+      })
     ]
   })
 }

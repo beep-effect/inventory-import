@@ -49,6 +49,7 @@ import {
 import { IncompleteCacheSettings } from "@beep/infra/TurboCache"
 
 import ciWorkflow from "../../../.github/workflows/ci.yml?raw"
+import fallowWorkflow from "../../../.github/workflows/fallow.yml?raw"
 import holdWorkflow from "../../../.github/workflows/hold.yml?raw"
 import {
   integrationSiteWorker,
@@ -288,6 +289,12 @@ layer(
         O.map(holdJob, ([, name]) => name),
         holdName
       )
+      const reviewName = "Fallow similar code review"
+      const reviewJob = Str.match(/^  similar-code-review:\r?\n    name: ([^\r\n]+)/m)(fallowWorkflow)
+      assertSome(
+        O.map(reviewJob, ([, name]) => name),
+        reviewName
+      )
       expect([checkName, proofsName]).toEqual(["Check, test and build", "Proofs and search of the model"])
       expect(resourceProps(stack, "Main")).toMatchObject({
         target: "branch",
@@ -295,7 +302,9 @@ layer(
         conditions: { include: ["~DEFAULT_BRANCH"] },
         pullRequest: { requiredApprovingReviewCount: 0 },
         mergeQueue: { mergeMethod: "MERGE", maxEntriesToBuild: 5, groupingStrategy: "ALLGREEN" },
-        requiredStatusChecks: { checks: [{ context: checkName }, { context: proofsName }, { context: holdName }] },
+        requiredStatusChecks: {
+          checks: [{ context: checkName }, { context: proofsName }, { context: holdName }, { context: reviewName }]
+        },
         deletion: true,
         nonFastForward: true
       })

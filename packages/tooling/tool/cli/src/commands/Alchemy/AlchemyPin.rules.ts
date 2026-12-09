@@ -595,7 +595,7 @@ export const lockWritten = ({
  */
 export const oneDecimal = (value: number): string => {
   const exact = value.toFixed(70)
-  const [whole = "0", fraction = ""] = Str.split(exact, ".")
+  const [whole, fraction = ""] = Str.split(exact, ".")
   const digit = Number(fraction[0] ?? "0")
   const rest = Str.slice(1)(fraction)
   const half = `5${Str.repeat(rest.length - 1)("0")}`

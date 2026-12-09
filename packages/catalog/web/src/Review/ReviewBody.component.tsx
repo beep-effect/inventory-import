@@ -4,54 +4,37 @@
  * @packageDocumentation
  */
 
-import { useAtom, useAtomMount, useAtomSet, useAtomValue } from "@effect/atom-react"
+import { useAtomMount, useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
-import * as BigDecimal from "effect/BigDecimal"
-import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
-import * as Exit from "effect/Exit"
-import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
-import * as Struct from "effect/Struct"
-import * as AsyncResult from "effect/reactivity/AsyncResult"
 
 import { toast } from "sonner"
 
-import { focusReturned } from "@beep/browser/Focus"
 import { catalogEditionOf } from "@beep/locale/Catalog"
 import type { WordsShape } from "@beep/locale/Words"
 
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { ReviewNotice, reviewNotices } from "@inventory/catalog-contract/Import/ReviewNotice.catalog"
-import { suggestionAnswer, suggestionLine } from "@inventory/catalog-contract/Import/Suggestion.catalog"
 import { CatalogStamp, importCatalogBooks } from "@inventory/catalog-contract/Import/values/CatalogStamp.value"
-import { matchedColumn } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
-import { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import { Field } from "@inventory/catalog-contract/values/Field.value"
-import { shownDifferences } from "@inventory/catalog-domain/Review/Review.rules"
+import type { Review } from "@inventory/catalog-domain/Review/Review.rules"
 import { offersSuggestions } from "@inventory/catalog-domain/Suggestion/Suggest.rules"
 import { registryOf } from "@inventory/client/Api.atoms"
-import { press } from "@inventory/client/Api.runtime"
 import { readerFormatters, readerWording } from "@inventory/client/Reader.atoms"
-import { toastCause } from "@inventory/client/Toast.browser"
 import { rowName } from "@inventory/review/Draft/DraftWords.rules"
 import { reviewReasonCatalogs } from "@inventory/review/Draft/DraftWords.rules"
 import { ReviewRegion } from "@inventory/review/Region/ReviewRegion.component"
 import { RegionMode } from "@inventory/review/Region/ReviewRegion.rules"
-import { Activity } from "@inventory/review/Region/values/Activity.value"
 import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
 import { navigate } from "@inventory/ui/Route.browser"
 import { Button } from "@inventory/ui/components/button"
-import { Spinner } from "@inventory/ui/components/spinner"
 
-import { catalogRuntime } from "../Catalog.runtime.ts"
 import { importAddress } from "../Import/ImportAddress.rules.ts"
-import { importViewOf } from "../Import/ImportView.atoms.ts"
-import { importRefusalFor } from "../Import/ImportWords.rules.ts"
-import { followMatchReviewOf, importReviewOf, suggestFixes } from "../Import/Imports.atoms.ts"
-import { useColumnMatch } from "../Match/ColumnMatch.hook.ts"
+import { followMatchReviewOf } from "../Import/Imports.atoms.ts"
+import type { useColumnMatch } from "../Match/ColumnMatch.hook.ts"
 import { AboveReview } from "./AboveReview.component.tsx"
 import { DimensionsForm } from "./DimensionsForm.component.tsx"
 import {
@@ -59,9 +42,7 @@ import {
   liveReviewHistoryOf,
   liveReviewNotSavedOf,
   liveReviewPressOf,
-  liveReviewReadyOf,
   liveReviewStateOf,
-  liveReviewWaitingOf,
   retryLiveReviewOf,
   settleLiveReviewOf
 } from "./LiveReview.atoms.ts"
@@ -70,13 +51,22 @@ import { MatchTakeBacks } from "./MatchTakeBacks.component.tsx"
 import { NotImportedYet } from "./NotImportedYet.component.tsx"
 import { NotSavedYet } from "./NotSavedYet.component.tsx"
 import { ReaderWarnings } from "./ReaderWarnings.component.tsx"
-import { replacingSentence } from "./ReplacedItems.rules.ts"
+import {
+  columnSuggestionsOf,
+  moneyText,
+  replacingSentences,
+  reviewActivity,
+  suggestionsShown,
+  summarySentences
+} from "./ReviewBody.rules.ts"
+import { commitReview, importBlocked } from "./ReviewBody.runtime.ts"
 import { confirmHeldBackOf, confirmOnScreenOf, confirmingOf, pressConfirmOf } from "./ReviewConfirm.atoms.ts"
 import { saveReviewCsv } from "./ReviewDownload.atoms.ts"
 import { reviewLocalOf, reviewReader, reviewUntickedOf } from "./ReviewDraft.atoms.ts"
 import { ReviewLines } from "./ReviewLines.component.tsx"
+import { useReviewMatch } from "./ReviewMatch.hook.ts"
 import { ReviewRefusals } from "./ReviewRefusals.component.tsx"
-import { ReviewScreen, reviewFieldLabel, reviewScreen } from "./ReviewScreen.catalog.ts"
+import { ReviewScreen, reviewScreen } from "./ReviewScreen.catalog.ts"
 import {
   currentLiveReviewOf,
   kinds,
@@ -88,9 +78,9 @@ import {
   words
 } from "./ReviewStep.atoms.ts"
 import { ReviewStepSkeleton } from "./ReviewStepSkeleton.component.tsx"
+import { ReviewSuggestions } from "./ReviewSuggestions.component.tsx"
 import { VendorsForm } from "./VendorsForm.component.tsx"
 import { WhyFlagged } from "./WhyFlagged.component.tsx"
-import { ReviewLocal } from "./values/ReviewLocal.value.ts"
 
 /** The two cells that hold JSON are fixed in a form of their own, not as raw text in one box. */
 
@@ -120,19 +110,28 @@ const cellEditor = (words: WordsShape) => {
     )
 }
 
-/** Takes the person to a line: where a press of Import stopped, or the next one once that is settled. */
-const goThere = (found: O.Option<HTMLElement>): void => {
-  if (O.isNone(found)) return
-  const line = found.value
-  const go = () => {
-    line.focus({ preventScroll: true })
-    line.scrollIntoView({ block: "nearest" })
-  }
-  go()
-  // Pressed in the import's own confirm step, which gives the Import button its focus back once it has closed (after
-  // this is drawn): that one move is taken back, so the person lands on the line.
-  catalogRuntime().runFork(focusReturned({ marked: "data-import-button", move: go, within: Duration.seconds(1) }))
-}
+/**
+ * Matches a column the person dragged onto a field in the review, saying so while it is sent.
+ */
+const columnMatcher = (input: {
+  readonly table: StagedTable
+  readonly reader: WordsShape
+  readonly match: ReturnType<typeof useColumnMatch>["match"]
+}) =>
+  dual(2, (columnId: string, source: string): void => {
+    O.map(
+      O.all({
+        column: A.findFirst(input.table.columns, (candidate) => candidate.label === source),
+        field: Field.decodeUnknownOption(columnId)
+      }),
+      ({ column, field }) => {
+        const working = toast.loading(
+          input.reader.say(reviewScreen)(ReviewScreen.cases.Matching.make({ label: column.label }))
+        )
+        input.match({ field, column: O.some(column.index), done: () => toast.dismiss(working) })
+      }
+    )
+  })
 
 const reviewDownloadCatalogHash = catalogEditionOf({
   ...importCatalogBooks,
@@ -148,296 +147,195 @@ const reviewDownloadCatalogHash = catalogEditionOf({
 export type ReviewBodyProps = { readonly view: ImportView; readonly table: StagedTable; readonly canImport: boolean }
 
 /**
- * Render the review for a staged file using the reader’s current permissions.
+ * The loaded review: its import, staged table, permissions and the review worked out from them.
  *
- * @category constructors
+ * @category models
  */
-export function ReviewBody(props: ReviewBodyProps) {
-  const { view, table } = props
+type LoadedProps = ReviewBodyProps & { readonly current: Review }
+
+/**
+ * The lines above the review: what to settle, what was refused or held back, what was not saved, the matches taken
+ * back and the reader's warnings.
+ */
+function Lines(props: LoadedProps) {
+  const { view } = props
   const reader = useAtomValue(readerWording)
-  const formatters = useAtomValue(readerFormatters)
-  const totalText = (text: string) =>
-    O.match(BigDecimal.fromString(text), {
-      onNone: () => text,
-      onSome: (total) => formatters.money(BigDecimal.round(total, { scale: 2, mode: "half-from-zero" }), "USD")
-    })
-  const say = reader.say(reviewScreen)
-  const c = ReviewScreen.cases
-  const notImportedColumn = (column: { readonly label: string; readonly filled: number }) =>
-    say(c.UnusedColumn.make({ label: column.label, count: column.filled }))
-  const [local, setLocal] = useAtom(reviewLocalOf(view.id))
-  const pressConfirm = useAtomSet(pressConfirmOf(view.id))
-  const saveHeld = useAtomSet(saveReviewCsv, { mode: "promise" })
-  const worked = useAtomValue(currentLiveReviewOf(view.id))
-  const recheckRead = useAtomValue(recheckOf(view.id))
-
-  // While this screen is open, a confirm made takes the person to its result.
-  useAtomMount(confirmOnScreenOf(view.id))
-  useAtomMount(followLiveReviewOf(view.id))
-  useAtomMount(followMatchReviewOf(view.id))
-  const modelWaiting = useAtomValue(liveReviewWaitingOf(view.id))
-  const modelReady = useAtomValue(liveReviewReadyOf(view.id))
-  const retryModel = useAtomSet(retryLiveReviewOf(view.id))
   const settleModel = useAtomSet(settleLiveReviewOf(view.id))
-
-  const registry = useAtomValue(registryOf)
-  const { open, matching, match } = useColumnMatch({ id: view.id, table })
-  const reviewMatching = useAtomValue(importReviewOf(view.id)).pipe(
-    AsyncResult.value,
-    O.flatMap((read) => A.last(read.columnsAt))
-  )
-  const canMatch =
-    props.canImport &&
-    modelReady &&
-    !matching &&
-    modelWaiting === 0 &&
-    O.exists(open, (state) => O.exists(reviewMatching, ({ matching }) => state.matching === matching))
-  // Asks for suggestions where the rules have none. Nothing it returns changes a row: each waits for the person.
-  const suggesting = useAtomValue(suggestFixes).waiting
-  const suggest = () =>
-    press({
-      registry,
-      write: suggestFixes,
-      value: view.id,
-      ended: (exit) =>
-        Exit.match(exit, {
-          onSuccess: (suggested) =>
-            setLocal((now) => ReviewLocal.make(Struct.assign(now, { suggested: O.some(suggested) }))),
-          onFailure: (cause) =>
-            toastCause(cause, {
-              lead: O.some(say(c.SuggestionFailed.make({}))),
-              reader,
-              refusal: importRefusalFor(reader)
-            })
-        })
-    })
-  const suggested = local.suggested
-
-  // The confirm names the picture this screen holds (`pressConfirmOf`). Made on a picture somebody has changed since,
-  // it is refused and nothing is written; the screen then takes the newer picture and says so above the review, until
-  // the person confirms again.
-  const committing = useAtomValue(confirmingOf(view.id))
+  const retryModel = useAtomSet(retryLiveReviewOf(view.id))
   const heldBack = useAtomValue(confirmHeldBackOf(view.id))
   const notSaved = useAtomValue(liveReviewNotSavedOf(view.id))
   const notices = useAtomValue(modelMatchNoticesOf(view.id))
   const dismissNotice = useAtomSet(dismissModelMatchNoticeOf(view.id))
   const matchNotices = A.map(notices, ({ key, text }) => ({ key, text, dismiss: () => dismissNotice(key) }))
-  const importBlocked = () => {
-    if (registry.get(liveReviewWaitingOf(view.id)) === 0) return false
-    goThere(O.fromNullOr(document.querySelector<HTMLElement>(`[data-review-waiting="${CSS.escape(view.id)}"]`)))
-    return true
-  }
-  const commit = () => {
-    if (!registry.get(liveReviewReadyOf(view.id)) || registry.get(liveReviewWaitingOf(view.id)) > 0) return
-    const aligned = O.all({
-      read: importReviewOf(view.id).peek(registry),
-      press: O.flatMap(importViewOf(view.id).peek(registry), (view) => view.press)
-    })
-    if (!O.exists(aligned, ({ read, press }) => read.place.change === press.seen)) {
-      importViewOf(view.id).askAgain(registry, O.none())
-      return
-    }
-    pressConfirm()
-  }
+  return (
+    <>
+      <ReviewLines id={view.id} canDecide={props.canImport} onSettle={(picks) => settleModel(picks)} />
+      <ReviewRefusals id={view.id} />
+      <NotImportedYet why={heldBack} replacing={replacingSentences({ current: props.current, reader })} />
+      <NotSavedYet rows={notSaved} onSaveAgain={() => retryModel()} />
+      <MatchTakeBacks taken={matchNotices} />
+      <ReaderWarnings table={props.table} />
+    </>
+  )
+}
 
-  if (O.isNone(worked) || O.isNone(recheckRead))
-    return <ReviewStepSkeleton title={say(c.Title.make({ fileName: view.fileName }))} />
-  const { current } = worked.value
-  const { sums, counts, fixed } = current
-  // What a confirm would write over stored items, as Items holds them now: said beside a refusal for a changed item.
-  const replacing = A.filterMap(
-    A.filter(current.rows, (row) => row.update && A.isReadonlyArrayNonEmpty(row.stored)),
-    Filter.fromPredicateOption((row) =>
-      O.map(row.item, (item) =>
-        replacingSentence({ sku: item.sku, stored: shownDifferences(row.stored, row.values.uom), words: reader })
-      )
-    )
-  )
-  // How many are already there is the region's to say (its tag and its count, in `importWords`), once.
-  // Rows are what the person finds in the file, items what they decide on: two counts when a row holds several.
-  const read =
-    counts.rows === counts.fileRows
-      ? say(c.Read.make({ rows: counts.rows }))
-      : say(c.FileRows.make({ fileRows: counts.fileRows, rows: counts.rows }))
-  // What the form-only rules changed without the person, each listed on its row and undoable there.
-  // A column of the file no field reads is said here, with how many rows hold a value: it is left out, never stored.
-  const summary = [
-    read,
-    ...(fixed.cells === 0 ? [] : [say(c.Fixed.make({ count: fixed.cells }))]),
-    ...A.map(current.unusedColumns, notImportedColumn)
-  ]
+/**
+ * The buttons beside the summary, when there is something to offer.
+ *
+ * @category models
+ */
+type SummaryActionProps = LoadedProps & {
+  readonly canMatch: boolean
+  readonly match: ReturnType<typeof useReviewMatch>["match"]
+}
+
+function SummaryAction(props: SummaryActionProps) {
+  const { view, current } = props
+  const local = useAtomValue(reviewLocalOf(view.id))
   // A file column suggested for a field that still has none: offered, matched only when the person presses it.
-  const columnSuggestions = A.filter(A.filter(view.suggestions, Suggestion.guards.Column), (suggestion) =>
-    A.some(current.mapping, (matched) => matched.field === suggestion.field && O.isNone(matchedColumn(matched)))
-  )
+  const columnSuggestions = columnSuggestionsOf({ suggestions: view.suggestions, mapping: current.mapping })
   // Offered for a row that cannot be imported, and for a heading no field reads while a field has no column.
   const canSuggest = offersSuggestions({
-    cannot: counts.cannot,
+    cannot: current.counts.cannot,
     mapping: current.mapping,
     unusedColumns: current.unusedColumns
   })
-  const summaryAction =
-    !props.canImport || (!canSuggest && A.isReadonlyArrayEmpty(columnSuggestions) && O.isNone(suggested)) ? null : (
-      <>
-        {!canSuggest ? null : (
-          <Button variant="outline" size="xs" disabled={suggesting} onClick={suggest}>
-            {suggesting ? <Spinner aria-hidden /> : null}
-            {suggesting ? say(c.Suggesting.make({})) : say(c.Suggest.make({}))}
-          </Button>
-        )}
-        {A.map(columnSuggestions, (suggestion) => (
-          <Button
-            key={suggestion.id}
-            variant="outline"
-            size="xs"
-            disabled={!canMatch}
-            onClick={() => match({ field: suggestion.field, column: O.some(suggestion.column) })}
-          >
-            {say(c.UseColumn.make({ heading: suggestion.heading, field: reviewFieldLabel(reader)(suggestion.field) }))}
-          </Button>
-        ))}
-        {suggested.pipe(
-          O.filter(() => !suggesting),
-          O.match({
-            onNone: () => null,
-            onSome: (suggested) => (
-              <span role="status" className="min-w-0 text-foreground">
-                {A.join(
-                  [
-                    ...A.map(suggested.lines, reader.say(suggestionLine)),
-                    reader.say(suggested.answeredBy, suggestionAnswer)
-                  ],
-                  ". "
-                )}
-              </span>
-            )
-          })
-        )}
-      </>
-    )
-  const activity: Activity = Activity.make({
-    steps: [
-      ...A.map(table.notes, (note, index) => ({ id: `note-${index}`, by: "Read" as const, label: note.message })),
-      // A column of the file no field of an item reads: said here, never stored.
-      ...A.map(current.unusedColumns, (column) => ({
-        id: `unused-${column.index}`,
-        by: "Read" as const,
-        label: notImportedColumn(column)
-      }))
-    ],
-    allowed: [
-      say(c.ReadFile.make({})),
-      say(c.FixValue.make({})),
-      say(c.Propose.make({})),
-      say(c.Save.make({})),
-      say(c.Settled.make({}))
-    ],
-    facts: [
-      { label: say(c.File.make({})), value: view.fileName },
-      ...O.match(table.sheet, {
-        onNone: () => [],
-        onSome: (sheet) => [{ label: say(c.Sheet.make({})), value: sheet }]
-      }),
-      { label: say(c.UploadedBy.make({})), value: view.startedBy },
-      { label: say(c.PreparedBy.make({})), value: say(c.Rules.make({})) },
-      { label: say(c.FileStock.make({})), value: totalText(sums.fileStockValue) }
-    ]
+  const shown = suggestionsShown({
+    canImport: props.canImport,
+    canSuggest,
+    columnSuggestions,
+    answered: O.isSome(local.suggested)
   })
+  return shown ? (
+    <ReviewSuggestions
+      importId={view.id}
+      canSuggest={canSuggest}
+      columnSuggestions={columnSuggestions}
+      canMatch={props.canMatch}
+      onMatch={props.match}
+    />
+  ) : null
+}
 
+/**
+ * The review region of a loaded review, with its summary, totals, activity and Import press.
+ */
+function Region(props: LoadedProps) {
+  const { view, table, current } = props
+  const { sums, counts, fixed } = current
+  const reader = useAtomValue(readerWording)
+  const formatters = useAtomValue(readerFormatters)
+  const say = reader.say(reviewScreen)
+  const c = ReviewScreen.cases
+  const registry = useAtomValue(registryOf)
+  const pressConfirm = useAtomSet(pressConfirmOf(view.id))
+  const saveHeld = useAtomSet(saveReviewCsv, { mode: "promise" })
+  // The confirm names the picture this screen holds (`pressConfirmOf`). Made on a picture somebody has changed since,
+  // it is refused and nothing is written; the screen then takes the newer picture and says so above the review, until
+  // the person confirms again.
+  const committing = useAtomValue(confirmingOf(view.id))
+  const { canMatch, match } = useReviewMatch({ id: view.id, table, canImport: props.canImport })
+  // How many are already there is the region's to say (its tag and its count, in `importWords`), once.
+  // What the form-only rules changed without the person, each listed on its row and undoable there.
+  const summary = summarySentences({ reader, counts, fixedCells: fixed.cells, unusedColumns: current.unusedColumns })
   return (
-    <AboveReview
-      lines={
-        <>
-          <ReviewLines id={view.id} canDecide={props.canImport} onSettle={(picks) => settleModel(picks)} />
-          <ReviewRefusals id={view.id} />
-          <NotImportedYet why={heldBack} replacing={replacing} />
-          <NotSavedYet rows={notSaved} onSaveAgain={() => retryModel()} />
-          <MatchTakeBacks taken={matchNotices} />
-          <ReaderWarnings table={table} />
-        </>
+    <ReviewRegion
+      reader={reviewReader}
+      deliverHeldCsv={(file) =>
+        Effect.promise(() =>
+          saveHeld({
+            view,
+            file,
+            stamp: CatalogStamp.make({ locale: reader.tag, catalogHash: reviewDownloadCatalogHash })
+          })
+        )
       }
-    >
-      <ReviewRegion
-        reader={reviewReader}
-        deliverHeldCsv={(file) =>
-          Effect.promise(() =>
-            saveHeld({
-              view,
-              file,
-              stamp: CatalogStamp.make({ locale: reader.tag, catalogHash: reviewDownloadCatalogHash })
-            })
-          )
-        }
-        heldCsvHeadings={[
-          reader.say(ReviewNotice.cases.ReviewDownloadRow.make({}), reviewNotices),
-          reader.say(ReviewNotice.cases.ReviewDownloadReason.make({}), reviewNotices)
-        ]}
-        // A live review updates its rows in place.
-        key={view.id}
-        title={say(c.Title.make({ fileName: view.fileName }))}
-        noun={[say(c.Item.make({})), say(c.Items.make({}))]}
-        columns={liveColumnsOf(view.id)}
-        rows={liveRowsOf(view.id)}
-        // The decisions with their undo are this import's own atom: the region hands it the state after every press,
-        // and the write saves them.
-        decisions={liveReviewStateOf(view.id)}
-        keepState={liveReviewStateOf(view.id)}
-        keepAct={liveReviewPressOf(view.id)}
-        history={liveReviewHistoryOf(view.id)}
-        unticked={reviewUntickedOf(view.id)}
-        problemKinds={kinds}
-        words={words}
-        summary={summary}
-        summaryAction={summaryAction}
-        mode={RegionMode.Standalone({
-          onImport: commit,
-          onImportBlocked: importBlocked,
-          // The sums of the rows that will be imported, as the domain reads them from the digits: unit cost times
-          // quantity on hand, and each unit of measure's quantity on its own (quantities in different units are never
-          // added). The same value over every row of the file is in the activity.
-          totals: [
-            { label: say(c.Stock.make({})), value: totalText(sums.readyStockValue) },
-            ...A.map(sums.readyQuantities, (total) => ({ label: total.unit, value: formatters.count(total.quantity) }))
-          ],
-          importNote: say(c.ImportNote.make({})),
-          // Reopened after it created its items: with nothing more to add, the person can still close it again.
-          ...(A.isReadonlyArrayNonEmpty(view.createdRows) ? { closingLabel: say(c.Close.make({})) } : {}),
-          importing: committing
-        })}
-        activity={activity}
-        recheck={recheckOf(view.id)}
-        cellEditor={cellEditor(reader)}
-        explain={(flagged) => <WhyFlagged rows={flagged} current={current} />}
-        ruleFixes={ruleFixesShown}
-        readOnly={modelLookingOnlyOf(view.id)}
-        readOnlyNote={say(c.ViewOnly.make({}))}
-        {...(canMatch
-          ? {
-              onMatchColumn: dual(2, (columnId: string, source: string): void => {
-                O.map(
-                  O.all({
-                    column: A.findFirst(table.columns, (candidate) => candidate.label === source),
-                    field: Field.decodeUnknownOption(columnId)
-                  }),
-                  ({ column, field }) => {
-                    const working = toast.loading(say(c.Matching.make({ label: column.label })))
-                    match({ field, column: O.some(column.index), done: () => toast.dismiss(working) })
-                  }
-                )
-              })
-            }
-          : {})}
-        onShowMatching={() => navigate(importAddress(view.id, "match"), { replace: false })}
-        emptyAction={
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => navigate(importAddress(view.id, "upload"), { replace: false })}
-          >
-            {say(c.AnotherFile.make({}))}
-          </Button>
-        }
+      heldCsvHeadings={[
+        reader.say(ReviewNotice.cases.ReviewDownloadRow.make({}), reviewNotices),
+        reader.say(ReviewNotice.cases.ReviewDownloadReason.make({}), reviewNotices)
+      ]}
+      // A live review updates its rows in place.
+      key={view.id}
+      title={say(c.Title.make({ fileName: view.fileName }))}
+      noun={[say(c.Item.make({})), say(c.Items.make({}))]}
+      columns={liveColumnsOf(view.id)}
+      rows={liveRowsOf(view.id)}
+      // The decisions with their undo are this import's own atom: the region hands it the state after every press,
+      // and the write saves them.
+      decisions={liveReviewStateOf(view.id)}
+      keepState={liveReviewStateOf(view.id)}
+      keepAct={liveReviewPressOf(view.id)}
+      history={liveReviewHistoryOf(view.id)}
+      unticked={reviewUntickedOf(view.id)}
+      problemKinds={kinds}
+      words={words}
+      summary={summary}
+      summaryAction={<SummaryAction {...props} canMatch={canMatch} match={match} />}
+      mode={RegionMode.Standalone({
+        onImport: () => commitReview({ registry, id: view.id, pressConfirm: () => pressConfirm() }),
+        onImportBlocked: () => importBlocked({ registry, id: view.id }),
+        // The sums of the rows that will be imported, as the domain reads them from the digits: unit cost times
+        // quantity on hand, and each unit of measure's quantity on its own (quantities in different units are never
+        // added). The same value over every row of the file is in the activity.
+        totals: [
+          { label: say(c.Stock.make({})), value: moneyText({ formatters, text: sums.readyStockValue }) },
+          ...A.map(sums.readyQuantities, (total) => ({ label: total.unit, value: formatters.count(total.quantity) }))
+        ],
+        importNote: say(c.ImportNote.make({})),
+        // Reopened after it created its items: with nothing more to add, the person can still close it again.
+        ...(A.isReadonlyArrayNonEmpty(view.createdRows) ? { closingLabel: say(c.Close.make({})) } : {}),
+        importing: committing
+      })}
+      activity={reviewActivity({ reader, formatters, view, table, current })}
+      recheck={recheckOf(view.id)}
+      cellEditor={cellEditor(reader)}
+      explain={(flagged) => <WhyFlagged rows={flagged} current={current} />}
+      ruleFixes={ruleFixesShown}
+      readOnly={modelLookingOnlyOf(view.id)}
+      readOnlyNote={say(c.ViewOnly.make({}))}
+      {...(canMatch
+        ? {
+            onMatchColumn: columnMatcher({ table, reader, match })
+          }
+        : {})}
+      onShowMatching={() => navigate(importAddress(view.id, "match"), { replace: false })}
+      emptyAction={
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => navigate(importAddress(view.id, "upload"), { replace: false })}
+        >
+          {say(c.AnotherFile.make({}))}
+        </Button>
+      }
+    />
+  )
+}
+
+/**
+ * Render the review for a staged file using the reader’s current permissions.
+ *
+ * @category constructors
+ */
+export function ReviewBody(props: ReviewBodyProps) {
+  const { view } = props
+  const reader = useAtomValue(readerWording)
+  const worked = useAtomValue(currentLiveReviewOf(view.id))
+  const recheckRead = useAtomValue(recheckOf(view.id))
+  // While this screen is open, a confirm made takes the person to its result.
+  useAtomMount(confirmOnScreenOf(view.id))
+  useAtomMount(followLiveReviewOf(view.id))
+  useAtomMount(followMatchReviewOf(view.id))
+  if (O.isNone(worked) || O.isNone(recheckRead))
+    return (
+      <ReviewStepSkeleton
+        title={reader.say(reviewScreen)(ReviewScreen.cases.Title.make({ fileName: view.fileName }))}
       />
+    )
+  const current = worked.value.current
+  return (
+    <AboveReview lines={<Lines {...props} current={current} />}>
+      <Region {...props} current={current} />
     </AboveReview>
   )
 }

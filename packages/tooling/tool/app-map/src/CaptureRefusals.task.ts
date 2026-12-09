@@ -6,7 +6,6 @@
 import * as A from "effect/Array"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
-import { dual } from "effect/Function"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
@@ -16,6 +15,8 @@ import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils.js"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
 
+import { offTargetReason } from "./RequestGuard.rules.ts"
+
 const report = S.fromJsonString(
   S.Struct({
     refusals: S.Array(S.Struct({ signature: S.String, count: S.Int })),
@@ -24,7 +25,21 @@ const report = S.fromJsonString(
 ).pipe(withStatics((codec) => ({ encodeEffect: S.encodeEffect(codec) })))
 
 /**
- * Count one refusal under a fixed label and its reason.
+ * One refusal as capture counts it: its fixed label, its reason and the address refused
+ *
+ * @category models
+ */
+export interface CaptureRefusal {
+  readonly key: string
+  readonly reason: string
+  /** The refused address; its origin and path, never its query, are part of what is counted. */
+  readonly url: string
+  /** The refused request's method, when it was a request: a read refused only for its host is not counted. */
+  readonly method?: string | undefined
+}
+
+/**
+ * Count one refusal by its label, its reason and the origin and path it was refused at.
  *
  * @category models
  */
@@ -37,51 +52,76 @@ export type Refusal = CaptureRefusals["onRefusal"]
  */
 export interface CaptureRefusals {
   /**
-   * Count one refusal under a fixed label and its reason; the third of one kind stops the session.
+   * Count one refusal by its label, its reason and the origin and path it was refused at; the third of one kind
+   * stops the session.
+   *
+   * **Example** (Counting one refused request)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import type { CaptureRefusals } from "./CaptureRefusals.task.ts"
+   * import { captureRefusals } from "./CaptureRefusals.task.ts"
+   *
+   * const refusals: CaptureRefusals = Effect.runSync(captureRefusals({ hosts: ["app.example.test"] }))
+   * refusals.onRefusal({ key: "HTTP", reason: "Denied path", url: "https://app.example.test/admin" })
+   * ```
    */
-  readonly onRefusal: {
-    /**
-     * Data-last: the reason first, for refusals under one label.
-     *
-     * **Example** (Counting a refusal by its reason first)
-     *
-     * ```ts
-     * import * as Effect from "effect/Effect"
-     * import { pipe } from "effect/Function"
-     * import type { CaptureRefusals } from "./CaptureRefusals.task.ts"
-     * import { captureRefusals } from "./CaptureRefusals.task.ts"
-     *
-     * const refusals: CaptureRefusals = Effect.runSync(captureRefusals())
-     * pipe("HTTP", refusals.onRefusal("Denied path"))
-     * ```
-     */
-    (reason: string): (key: string) => void
-    /**
-     * Data-first: the label and the reason.
-     *
-     * **Example** (Counting one refused request)
-     *
-     * ```ts
-     * import * as Effect from "effect/Effect"
-     * import type { CaptureRefusals } from "./CaptureRefusals.task.ts"
-     * import { captureRefusals } from "./CaptureRefusals.task.ts"
-     *
-     * const refusals: CaptureRefusals = Effect.runSync(captureRefusals())
-     * refusals.onRefusal("HTTP", "Denied path")
-     * ```
-     */
-    (key: string, reason: string): void
-  }
+  readonly onRefusal: (refused: CaptureRefusal) => void
   readonly stop: (reason: string) => void
   readonly untilStopped: <A, E, R>(work: Effect.Effect<A, E, R>) => Effect.Effect<A, E | string, R>
   readonly isStopped: () => boolean
   readonly receipt: Effect.Effect<string, S.SchemaError>
 }
 
-/** Keep request bodies, credentials and raw URLs out of the refusal receipt. A third identical refusal ends the run.
+/**
+ * The label of a refused socket the target lists in `capture.ignoredSockets`: logged like any refusal, never counted
+ * toward the session's stop
+ *
+ * @category constants
+ */
+export const ignoredSocket = "socket-ignored"
+
+/**
+ * The label of a request the sign-in browser sends after its landing check passed: that browser is offline and
+ * closing, releases nothing more, and records nothing, so its refusals are logged and never counted
+ *
+ * @category constants
+ */
+export const signInClosed = "sign-in-closed"
+
+// The labels of a socket's upgrade refusal: a socket to a host the target does not list is refused for that alone.
+const upgradeKeys = ["socket-upgrade"]
+const readMethods = ["GET", "HEAD"]
+
+// A read, or a socket's upgrade, refused only because its host is not the target's: a page's fonts, a dev tool's
+// script, a dev server's fallback socket. A write, and any refusal on the target's own hosts, still counts.
+const offTarget = ({
+  refused,
+  hosts
+}: {
+  readonly refused: CaptureRefusal
+  readonly hosts: ReadonlyArray<string>
+}): boolean => {
+  const parsed = URL.parse(refused.url)
+  if (parsed === null || A.contains(hosts, parsed.host)) return false
+  if (A.contains(upgradeKeys, refused.key)) return true
+  return refused.reason === offTargetReason && A.contains(readMethods, refused.method ?? "")
+}
+
+// Whether a refusal of this kind, repeated, ends the session: an ignored socket, the closing sign-in browser and an
+// off-target read or upgrade are logged, never counted.
+const endsSession = (input: { readonly refused: CaptureRefusal; readonly hosts: ReadonlyArray<string> }): boolean =>
+  !A.contains([ignoredSocket, signInClosed], input.refused.key) && !offTarget(input)
+
+/** Keep request bodies, credentials and raw URLs out of the refusal receipt: each refusal is a hash of its label, reason,
+ * origin and path. A third identical refusal ends the run, unless it is a read or a socket's upgrade refused only
+ * because its host is not one of the target's.
  * @category programs
  */
-export const captureRefusals = Effect.fn("Map.captureRefusals")(function* (): Effect.fn.Return<CaptureRefusals> {
+export const captureRefusals = Effect.fn("Map.captureRefusals")(function* (input: {
+  /** The target's own hosts: a read refused only because it went to any other host is logged, never counted. */
+  readonly hosts: ReadonlyArray<string>
+}): Effect.fn.Return<CaptureRefusals> {
   const counts = MutableHashMap.empty<string, number>()
   // The receipt lists signatures in the order they were first refused.
   let order: ReadonlyArray<string> = []
@@ -91,15 +131,19 @@ export const captureRefusals = Effect.fn("Map.captureRefusals")(function* (): Ef
     stopped = true
     Deferred.doneUnsafe(ended, Effect.fail(reason))
   }
-  /** Count a refusal by the hash of its label and reason; the third of one kind stops the session. */
-  const onRefusal: Refusal = dual(2, (key: string, reason: string): void => {
-    const signature = bytesToHex(sha256(utf8ToBytes(key + "\0" + reason)))
+  /** Count a refusal by the hash of its label, reason, origin and path; the third of one kind stops the session. */
+  const onRefusal = (refused: CaptureRefusal): void => {
+    const { key, reason, url } = refused
+    const parsed = URL.parse(url)
+    const address = parsed === null ? url : parsed.origin + parsed.pathname
+    const signature = bytesToHex(sha256(utf8ToBytes(key + "\0" + reason + "\0" + address)))
     const previous = MutableHashMap.get(counts, signature)
     if (O.isNone(previous)) order = A.append(order, signature)
     const count = O.getOrElse(previous, () => 0) + 1
     MutableHashMap.set(counts, signature, count)
-    if (count >= 3) stop("The same request was refused three times. The session ended.")
-  })
+    if (count >= 3 && endsSession({ refused, hosts: input.hosts }))
+      stop("The same request was refused three times. The session ended.")
+  }
   return {
     onRefusal,
     stop,

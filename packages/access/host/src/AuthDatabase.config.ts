@@ -4,6 +4,7 @@ import { drizzle } from "drizzle-orm/d1"
 
 import { apikey } from "./Apikey.table.ts"
 import { authRelations, authTables } from "./Auth.relations.ts"
+import { deviceCode } from "./DeviceCode.table.ts"
 import { jwks } from "./Jwks.table.ts"
 import { oauthAccessToken } from "./OauthAccessToken.table.ts"
 import { oauthClient } from "./OauthClient.table.ts"
@@ -31,7 +32,8 @@ export const authAdapterOptions = {
     oauthAccessToken,
     oauthConsent,
     oauthClientAssertion,
-    apikey
+    apikey,
+    deviceCode
   },
   transaction: false
 } as const

@@ -4,8 +4,8 @@
  *
  * **Details**
  *
- * A census lists a window's runs, then reads the jobs of each run it measures, one call a run. The jobs of a run
- * attempt that has ended never change, so they are kept on disk and a run already kept costs no call. The plan is
+ * A census lists a window's runs, then reads the jobs of each run it measures, one call a run. The jobs of an
+ * attempt of a completed run never change, so they are kept on disk and a run already kept costs no call. The plan is
  * made from the quota read before the listing: a census takes at most half of what remained, or the `--budget` it was
  * given.
  *
@@ -63,7 +63,9 @@ export declare namespace CoreQuota {
  */
 export class CallCount extends S.Opaque<CallCount, { readonly brand: unique symbol }>()(
   S.Struct({
-    listing: count.pipe(S.annotateKey({ description: "The listing's pages, one call each" })),
+    listing: count.pipe(
+      S.annotateKey({ description: "The call that counts the window's runs and the listing's pages, one call each" })
+    ),
     cached: count.pipe(S.annotateKey({ description: "The runs whose jobs are kept on disk" })),
     uncached: count.pipe(S.annotateKey({ description: "The runs whose jobs cost a call each" })),
     quota: CoreQuota,
