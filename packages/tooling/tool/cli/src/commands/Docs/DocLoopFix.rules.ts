@@ -166,28 +166,34 @@ const spliced = (input: { readonly source: string; readonly stretches: ReadonlyA
     (source, { start, end, replacement }) => Str.slice(0, start)(source) + replacement + Str.slice(end)(source)
   )
 
+// A prose comment's replacement: removed, or one `//` line that is not protected.
+const validProse = (after: string): boolean =>
+  Str.isEmpty(after) || (Str.startsWith("//")(after) && !lineEnding.test(after) && !protectedLine.test(after))
+
+// A block comment removed whole: only when it holds no gotchas line, preserved section or compiler tag.
+const removable = (text: string): boolean =>
+  !gotchasLine.test(text) &&
+  A.isReadonlyArrayEmpty(preservedSections(text)) &&
+  A.isReadonlyArrayEmpty(compilerTags(text))
+
+const sameTexts = A.makeEquivalence<string>((left, right) => left === right)
+
+// Whether a text is one whole doc block, opened with `/**` and closed only at its end.
+const isOneBlock = (after: string): boolean =>
+  Str.startsWith("/**")(after) && O.getOrElse(Str.indexOf("*/", 2)(after), () => -1) === after.length - 2
+
+// A block comment's replacement keeps its gotchas, preserved sections and compiler tags.
+const keepsBlock = ({ after, text }: { readonly text: string; readonly after: string }): boolean =>
+  isOneBlock(after) &&
+  readBlock(after).description.gotchas === readBlock(text).description.gotchas &&
+  sameTexts(preservedSections(text), preservedSections(after)) &&
+  sameTexts(compilerTags(text), compilerTags(after))
+
 const validComment = (input: { readonly comment: LoopComment; readonly after: string }) => {
   const { comment, after } = input
-  if (comment.kind === "ProseComment")
-    return Str.isEmpty(after) || (Str.startsWith("//")(after) && !lineEnding.test(after) && !protectedLine.test(after))
-
-  const gotchas = readBlock(comment.text).description.gotchas
-  if (Str.isEmpty(after))
-    return (
-      !gotchasLine.test(comment.text) &&
-      A.isReadonlyArrayEmpty(preservedSections(comment.text)) &&
-      A.isReadonlyArrayEmpty(compilerTags(comment.text))
-    )
-  return (
-    Str.startsWith("/**")(after) &&
-    O.getOrElse(Str.indexOf("*/", 2)(after), () => -1) === after.length - 2 &&
-    readBlock(after).description.gotchas === gotchas &&
-    A.makeEquivalence<string>((left, right) => left === right)(
-      preservedSections(comment.text),
-      preservedSections(after)
-    ) &&
-    A.makeEquivalence<string>((left, right) => left === right)(compilerTags(comment.text), compilerTags(after))
-  )
+  if (comment.kind === "ProseComment") return validProse(after)
+  if (Str.isEmpty(after)) return removable(comment.text)
+  return keepsBlock({ text: comment.text, after })
 }
 
 const replacementText = (input: { readonly comment: LoopComment; readonly stretches: ReadonlyArray<Stretch> }) => {

@@ -35,9 +35,9 @@ import type { ProfileJob, ProfilePackage } from "../Check/CheckProfile.schema.ts
 import { JobRule, jobs } from "../Check/CheckProfile.schema.ts"
 import { CheckTier } from "../Check/CheckTier.schema.ts"
 import type { Partition, PartitionId } from "../Check/CiPartition.schema.ts"
-import { LawSelection, PackageSelection, PartitionReach, PartitionWork } from "../Check/CiPartition.schema.ts"
+import { PackageSelection, PartitionReach, PartitionWork } from "../Check/CiPartition.schema.ts"
 import { partitions } from "../Check/CiPartitions.data.ts"
-import { lawsHeldBy } from "../Check/CiPlan.rules.ts"
+import { lawNamesOf, lawsHeldBy } from "../Check/CiPlan.rules.ts"
 
 const named = (held: ReadonlyArray<string>): string =>
   A.isReadonlyArrayNonEmpty(held) ? A.join(held, ", ") : "no partition"
@@ -398,12 +398,6 @@ const namesOf = (partition: Partition): ReadonlyArray<string> => {
     Started: () => A.empty<string>()
   })(partition.work)
 }
-
-/** The laws a partition names, none where it takes the rest of its half or runs no laws. */
-const lawNamesOf = (partition: Partition): ReadonlyArray<string> =>
-  PartitionWork.guards.Laws(partition.work) && LawSelection.guards.Named(partition.work.laws)
-    ? partition.work.laws.laws
-    : A.empty<string>()
 
 /** What is wrong with a partition's names and rule, among the workspace names and the root laws given. */
 const namingFindings =

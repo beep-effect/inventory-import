@@ -16,7 +16,7 @@ import * as Struct from "effect/Struct"
 import { expectTypeOf } from "vitest"
 
 import { ChangeRead, ProfilePackage } from "../src/commands/Check/CheckProfile.schema.ts"
-import type { PartitionId } from "../src/commands/Check/CiPartition.schema.ts"
+import type { PartitionId, PlanEvent } from "../src/commands/Check/CiPartition.schema.ts"
 import {
   CiPlan,
   LawSelection,
@@ -28,6 +28,7 @@ import {
 } from "../src/commands/Check/CiPartition.schema.ts"
 import { packingCeiling, partitions } from "../src/commands/Check/CiPartitions.data.ts"
 import {
+  MAIN_BASE,
   jobOf,
   jobsFor,
   lawsHeldBy,
@@ -35,6 +36,7 @@ import {
   matrixFor,
   packByWeight,
   packageFilters,
+  planBase,
   planFor,
   planLines,
   skippedFor,
@@ -131,6 +133,8 @@ const leftIds = (plan: CiPlan): ReadonlyArray<PartitionId> => A.map(plan.leftOut
 const everyId = A.map(partitions, (partition) => partition.id)
 const startedIds: ReadonlyArray<PartitionId> = ["preview", "fallow-audit", "similar-code-review"]
 const matrixIds = A.filter(everyId, (id) => !A.contains(startedIds, id))
+const pullRequestIds: ReadonlyArray<PartitionId> = ["preview", "fallow-audit"]
+const unchangedEvents: ReadonlyArray<PlanEvent> = ["push", "schedule", "workflow_dispatch"]
 const jobs = MatrixJob.literals
 
 describe("the partition table", () => {
@@ -311,12 +315,17 @@ describe("the plan of a run", () => {
     expect(startedFor({ plan: app, table: partitions })).toEqual(["preview", "audit", "similar-code-review"])
   })
 
-  it("a push allocates every partition, whatever the change, but the pull request's own jobs", () => {
-    const plan = planFor({ event: "push", change: changeOf(["docs/ci.md"]), table: partitions })
-    expect(ids(plan)).toEqual(A.filter(everyId, (id) => id !== "preview" && id !== "fallow-audit"))
-    expect(leftIds(plan)).toEqual(["preview", "fallow-audit"])
-    expect(A.every(plan.leftOut, (entry) => LeftOutReason.guards.PullRequestsOnly(entry.reason))).toBe(true)
-    expect(startedFor({ plan, table: partitions })).toEqual(["similar-code-review"])
+  it("a push and the nightly run, scheduled or asked for again, allocate every partition, whatever the change, but the pull request's own jobs", () => {
+    for (const event of unchangedEvents) {
+      const plan = planFor({ event, change: changeOf(["docs/ci.md"]), table: partitions })
+      expect(ids(plan), event).toEqual(A.filter(everyId, (id) => !A.contains(pullRequestIds, id)))
+      expect(leftIds(plan), event).toEqual(pullRequestIds)
+      expect(
+        A.every(plan.leftOut, (entry) => LeftOutReason.guards.PullRequestsOnly(entry.reason)),
+        event
+      ).toBe(true)
+      expect(startedFor({ plan, table: partitions }), event).toEqual(["similar-code-review"])
+    }
   })
 
   it("a documents-only merge group leaves the similar code review out, saying why, and runs every other partition", () => {
@@ -351,6 +360,16 @@ describe("the plan of a run", () => {
       table: partitions
     })
     expect(startedFor({ plan, table: partitions })).toEqual(["similar-code-review"])
+  })
+
+  it("a merge group stacked on another plans against main, never against the group ahead of it", () => {
+    // The queue builds the second group as its pull request merged onto the first group's head: its `HEAD^1`, the base
+    // ci.yml gives, is that head.
+    expect(planBase({ event: "merge_group", given: "HEAD^1" })).toBe(MAIN_BASE)
+    expect(MAIN_BASE).toBe("origin/main")
+    expect(planBase({ event: "pull_request", given: "HEAD^1" })).toBe("HEAD^1")
+    const stacked = planFor({ event: "merge_group", change: changeOf(["docs/ci.md"]), table: partitions })
+    expect(ids(stacked)).toEqual(matrixIds)
   })
 
   it("prints one line a partition under a heading, and every partition a matrix holds in one job's matrix", () => {

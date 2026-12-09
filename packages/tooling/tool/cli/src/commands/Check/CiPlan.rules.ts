@@ -11,10 +11,9 @@ import * as Order from "effect/Order"
 import * as Result from "effect/Result"
 
 import { isDocLedgerTask } from "../../Turbo.schema.ts"
-import type { CiEvent } from "../Ci/Census.schema.ts"
 import type { ChangeRead, ProfileJob } from "./CheckProfile.schema.ts"
 import { ChangeKind, profileOfRead, skipsWork } from "./CheckProfile.schema.ts"
-import type { LawsShard, Partition, PartitionId, RequiredName } from "./CiPartition.schema.ts"
+import type { LawsShard, Partition, PartitionId, PlanEvent, RequiredName } from "./CiPartition.schema.ts"
 import {
   Allocation,
   CiPlan,
@@ -57,11 +56,11 @@ const onPullRequest =
     })(partition.reach)
 
 /**
- * The allocation of one partition on a merge group or a push: every one, but those that start on a pull request alone,
- * and on a merge group a partition its rule asks of the group's whole change.
+ * The allocation of one partition on a merge group, a push or the nightly run: every one, but those that start on a
+ * pull request alone, and on a merge group a partition its rule asks of the group's whole change.
  */
 const onOtherEvent =
-  (input: { readonly event: CiEvent; readonly change: ChangeRead }) =>
+  (input: { readonly event: PlanEvent; readonly change: ChangeRead }) =>
   (partition: Partition): Result.Result<Allocation, LeftOut> => {
     const { event, change } = input
     if (PartitionReach.guards.PullRequests(partition.reach))
@@ -74,15 +73,47 @@ const onOtherEvent =
   }
 
 /**
+ * `main` as the checkout fetched it: the base of a merge group's change.
+ *
+ * @category constants
+ */
+export const MAIN_BASE = "origin/main"
+
+/**
+ * The commit a run's change is read against: the base the step gives, except for a merge group, whose base is `main`
+ * (`MAIN_BASE`), never the group ahead of it.
+ *
+ * **Details**
+ *
+ * The queue builds a group stacked on another as the merge of its pull request onto the group ahead, so the group's
+ * `HEAD^1` is that group's head. Read against it, the change would leave out what the group ahead changed, and that
+ * group may yet leave the queue without landing. Read against `main`, it holds both.
+ *
+ * **Example** (A stacked group's base)
+ *
+ * ```ts
+ * import { planBase } from "./CiPlan.rules.ts"
+ *
+ * planBase({ event: "merge_group", given: "HEAD^1" }) // => "origin/main"
+ * planBase({ event: "pull_request", given: "HEAD^1" }) // => "HEAD^1"
+ * ```
+ *
+ * @category getters
+ */
+export const planBase = (input: { readonly event: PlanEvent; readonly given: string }): string =>
+  input.event === "merge_group" ? MAIN_BASE : input.given
+
+/**
  * The plan of one run: a pull request allocates each partition its change reaches by the partition's profile rule,
- * the rule `check profile` answers each job with today, and leaves out the rest with the reason; a merge group and a
- * push allocate every partition, whatever the change, but those that start on a pull request alone; a merge group
- * asks a partition that reads the group's whole change (`GroupChange`) its rule.
+ * the rule `check profile` answers each job with today, and leaves out the rest with the reason; a merge group, a
+ * push and the nightly run (`schedule`, or `workflow_dispatch` when asked for again) allocate every partition,
+ * whatever the change, but those that start on a pull request alone; a merge group asks a partition that reads the
+ * group's whole change (`GroupChange`) its rule.
  *
  * @category getters
  */
 export const planFor = (input: {
-  readonly event: CiEvent
+  readonly event: PlanEvent
   readonly change: ChangeRead
   readonly table: ReadonlyArray<Partition>
 }): CiPlan => {
@@ -402,6 +433,16 @@ export const documentsOnlyFor = (input: { readonly plan: CiPlan; readonly partit
     (entry) => entry.partition === input.partition && LeftOutReason.guards.DocumentsOnly(entry.reason)
   )
 
+/**
+ * The laws a partition names: none where it takes the rest of its half or runs no laws.
+ *
+ * @category getters
+ */
+export const lawNamesOf = (partition: Partition): ReadonlyArray<string> =>
+  PartitionWork.guards.Laws(partition.work) && LawSelection.guards.Named(partition.work.laws)
+    ? partition.work.laws.laws
+    : A.empty<string>()
+
 /** The laws the partitions of one half name, but the one partition given. */
 const namedLaws = (input: {
   readonly table: ReadonlyArray<Partition>
@@ -409,11 +450,8 @@ const namedLaws = (input: {
   readonly except: PartitionId
 }): ReadonlyArray<string> =>
   A.flatMap(input.table, (partition) =>
-    PartitionWork.guards.Laws(partition.work) &&
-    partition.work.shard === input.shard &&
-    partition.id !== input.except &&
-    LawSelection.guards.Named(partition.work.laws)
-      ? partition.work.laws.laws
+    PartitionWork.guards.Laws(partition.work) && partition.work.shard === input.shard && partition.id !== input.except
+      ? lawNamesOf(partition)
       : A.empty<string>()
   )
 
