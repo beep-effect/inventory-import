@@ -5,7 +5,7 @@
  */
 
 import * as A from "effect/Array"
-import { dual } from "effect/Function"
+import { dual, identity, pipe } from "effect/Function"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
@@ -61,10 +61,11 @@ export const tagPrefixFor: {
  *
  * @category parsing
  */
-export const splitNamedHandle = (tag: string): O.Option<readonly [handle: string, suffix: string]> => {
-  const namedMatch = O.getOrNull(Str.match(/^(![\w-]*!)(.*)$/)(tag))
-  return P.isNull(namedMatch) ? O.none() : O.some([A.getUnsafe(namedMatch, 1), A.getUnsafe(namedMatch, 2)] as const)
-}
+export const splitNamedHandle = (tag: string): O.Option<readonly [handle: string, suffix: string]> =>
+  O.map(
+    Str.match(/^(![\w-]*!)(.*)$/)(tag),
+    (namedMatch) => [A.getUnsafe(namedMatch, 1), A.getUnsafe(namedMatch, 2)] as const
+  )
 
 /**
  * True for a primary-handle tag: `!suffix` with a non-empty suffix (not `!!`).
@@ -117,7 +118,11 @@ export function resolveTagHandle(
   }
   if (Str.startsWith("!!")(tag)) {
     const prefix = tagPrefixFor(state.tagMap, "!!")
-    return O.getOrElse(prefix, () => defaultSecondaryPrefix) + decodeTagSuffix(Str.slice(2)(tag), tag, state, span)
+    const decoded = decodeTagSuffix(Str.slice(2)(tag), tag, state, span)
+    return O.match(prefix, {
+      onNone: () => `${defaultSecondaryPrefix}${decoded}`,
+      onSome: (declared) => `${declared}${decoded}`
+    })
   }
   const named = splitNamedHandle(tag)
   if (O.isSome(named)) {
@@ -127,7 +132,11 @@ export function resolveTagHandle(
   }
   if (isPrimaryHandleTag(tag)) {
     const primaryPrefix = tagPrefixFor(state.tagMap, "!")
-    return O.getOrElse(primaryPrefix, () => localTagPrefix) + decodeTagSuffix(Str.slice(1)(tag), tag, state, span)
+    const decoded = decodeTagSuffix(Str.slice(1)(tag), tag, state, span)
+    return O.match(primaryPrefix, {
+      onNone: () => `${localTagPrefix}${decoded}`,
+      onSome: (declared) => `${declared}${decoded}`
+    })
   }
   return tag
 }
@@ -156,11 +165,11 @@ const isUnflaggedTagOccurrence: {
 )
 
 const standaloneTagSpan: {
-  (tag: string, state: ComposerState): NodeMeta["tagSpan"]
-  (state: ComposerState): (tag: string) => NodeMeta["tagSpan"]
-} = dual(2, (tag: string, state: ComposerState): NodeMeta["tagSpan"] => {
+  (tag: string, state: ComposerState): O.Option<CstNode>
+  (state: ComposerState): (tag: string) => O.Option<CstNode>
+} = dual(2, (tag: string, state: ComposerState): O.Option<CstNode> => {
   if (P.isUndefined(state.tagCstCache)) state.tagCstCache = tagNodesInDocumentOrder(state.text)
-  return O.getOrUndefined(A.findFirst(state.tagCstCache, (node) => isUnflaggedTagOccurrence(node, tag, state)))
+  return A.findFirst(state.tagCstCache, (node) => isUnflaggedTagOccurrence(node, tag, state))
 })
 
 const decodeTagSuffix: {
@@ -169,31 +178,35 @@ const decodeTagSuffix: {
 } = dual(
   (args) => P.isString(args[1]),
   (suffix: string, tag: string, state: ComposerState, span?: NodeMeta["tagSpan"]): string =>
-    Result.getOrElse(
+    Result.match(
       Result.try(() => decodeURIComponent(suffix)),
-      () => {
-        const provenance = span ?? standaloneTagSpan(tag, state)
-        if (
-          P.isNotUndefined(provenance) &&
-          !A.some(
-            state.errors,
-            (e) =>
-              e.code === "UnresolvedTag" &&
-              e.offset === provenance.offset &&
-              e.length === provenance.length &&
-              e.message === `Malformed percent encoding in tag ${tag}`
-          )
-        ) {
-          state.errors.push(
-            RawDiagnostic.make({
-              code: "UnresolvedTag",
-              message: `Malformed percent encoding in tag ${tag}`,
-              offset: provenance.offset,
-              length: provenance.length
-            })
-          )
+      {
+        onSuccess: identity,
+        onFailure: () => {
+          const foundProvenance = O.orElse(O.fromUndefinedOr(span), () => standaloneTagSpan(tag, state))
+          if (O.isNone(foundProvenance)) return suffix
+          const provenance = foundProvenance.value
+          if (
+            !A.some(
+              state.errors,
+              (e) =>
+                e.code === "UnresolvedTag" &&
+                e.offset === provenance.offset &&
+                e.length === provenance.length &&
+                e.message === `Malformed percent encoding in tag ${tag}`
+            )
+          ) {
+            state.errors.push(
+              RawDiagnostic.make({
+                code: "UnresolvedTag",
+                message: `Malformed percent encoding in tag ${tag}`,
+                offset: provenance.offset,
+                length: provenance.length
+              })
+            )
+          }
+          return suffix
         }
-        return suffix
       }
     )
 )
@@ -257,8 +270,10 @@ const namedHandlePattern = /^(![\w-]*!)/
 
 const percentEncodedSuffixOf = (src: string): string => {
   if (Str.startsWith("!!")(src)) return Str.slice(2)(src)
-  const named = O.getOrNull(Str.match(namedTagPattern)(src))
-  return P.isNotNull(named) ? A.getUnsafe(named, 2) : Str.slice(1)(src)
+  return O.match(Str.match(namedTagPattern)(src), {
+    onNone: () => Str.slice(1)(src),
+    onSome: (named) => A.getUnsafe(named, 2)
+  })
 }
 
 const isAlwaysDeclaredTag = (src: string): boolean =>
@@ -269,8 +284,13 @@ const reportUndeclaredHandle: {
   (state: ComposerState, localHandles: MutableHashSet.MutableHashSet<string>): (node: CstNode) => void
 } = dual(3, (node: CstNode, state: ComposerState, localHandles: MutableHashSet.MutableHashSet<string>): void => {
   if (isAlwaysDeclaredTag(node.source)) return
-  const handle = O.getOrNull(Str.match(namedHandlePattern)(node.source))?.[1]
-  if (P.isUndefined(handle) || handle === "" || MutableHashSet.has(localHandles, handle)) return
+  const foundHandle = pipe(
+    Str.match(namedHandlePattern)(node.source),
+    O.flatMap((match) => A.get(match, 1)),
+    O.filter(Str.isNonEmpty)
+  )
+  if (O.isNone(foundHandle) || MutableHashSet.has(localHandles, foundHandle.value)) return
+  const handle = foundHandle.value
   state.errors.push(
     RawDiagnostic.make({
       code: "UnresolvedTag",
@@ -339,7 +359,7 @@ const validateTagNode: {
  * const text = "!app!value hello"
  * const state = createState(text, { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
  * for (const document of parseCSTAll(text)) {
- *   validateTagHandlesInDocument(document, state)
+ *   validateTagHandlesInDocument(document, state, "all")
  * }
  * console.log(state.errors[0]?.code) // UnresolvedTag
  * ```
@@ -347,11 +367,7 @@ const validateTagNode: {
  * @category validation
  */
 export function validateTagHandlesInDocument(
-  ...[docCst, state, mode = "all"]: [
-    docCst: CstNode,
-    state: ComposerState,
-    mode?: "all" | "handles" | "percent" | "properties"
-  ]
+  ...[docCst, state, mode]: [docCst: CstNode, state: ComposerState, mode: "all" | "handles" | "percent" | "properties"]
 ): void {
   const localHandles = collectLocalHandles(childrenOf(docCst))
   const stack: CstNode[] = [docCst]

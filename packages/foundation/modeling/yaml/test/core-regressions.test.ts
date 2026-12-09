@@ -268,7 +268,7 @@ describe("g1 core regressions", () => {
         { type: "tag", offset: 14, length: 3, source: "!!%" }
       ]
     }
-    validateTagHandlesInDocument(cst, state)
+    validateTagHandlesInDocument(cst, state, "all")
     assert.strictEqual(state.errors.length, 2)
     for (const offset of [3, 14]) {
       const diagnostic = A.findFirst(state.errors, (error) => error.offset === offset)
@@ -332,7 +332,11 @@ describe("g8 tag diagnostic provenance", () => {
     const tag: CstNode = { type: "tag", source: "!missing!bad%GG", offset: 0, length: 14 }
     assert.strictEqual(resolveTagHandle(tag.source, state, tag), "urn:bad%GG")
     assert.strictEqual(resolveTagHandle(tag.source, state, tag), "urn:bad%GG")
-    validateTagHandlesInDocument({ type: "document", source, offset: 0, length: source.length, children: [tag] }, state)
+    validateTagHandlesInDocument(
+      { type: "document", source, offset: 0, length: source.length, children: [tag] },
+      state,
+      "all"
+    )
     assert.strictEqual(state.errors.length, 2)
     assert.deepStrictEqual(
       A.map(state.errors, (error) => error.message),

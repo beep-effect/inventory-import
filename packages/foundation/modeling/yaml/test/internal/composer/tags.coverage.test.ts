@@ -85,7 +85,7 @@ describe("tag composer coverage", () => {
   it.effect("document validation handles empty CSTs, local directives and nested malformed tags", () =>
     Effect.sync(() => {
       const state = stateFor()
-      validateTagHandlesInDocument(token("document", "", 0), state)
+      validateTagHandlesInDocument(token("document", "", 0), state, "all")
       const children = [
         token("directive", "plain", 0),
         token("directive", "%YAML 1.2", 0),
@@ -96,7 +96,7 @@ describe("tag composer coverage", () => {
           (source, index) => token("tag", source, index * 20)
         )
       ]
-      validateTagHandlesInDocument({ ...token("document", "", 0), children }, state)
+      validateTagHandlesInDocument({ ...token("document", "", 0), children }, state, "all")
       assert.deepStrictEqual(
         A.map(state.errors, (error) => [error.code, error.offset]),
         [
@@ -106,11 +106,16 @@ describe("tag composer coverage", () => {
         ]
       )
       const second = stateFor()
-      validateTagHandlesInDocument({ ...token("document", "", 0), children: [token("tag", "!app!x", 0)] }, second)
+      validateTagHandlesInDocument(
+        { ...token("document", "", 0), children: [token("tag", "!app!x", 0)] },
+        second,
+        "all"
+      )
       assert.strictEqual(second.errors[0]?.message, "Tag handle !app! is not declared in this document")
       validateTagHandlesInDocument(
         { ...token("document", "", 0), children: [{ ...token("flow-seq", "", 0), children: Array<CstNode>(1) }] },
-        second
+        second,
+        "all"
       )
       assert.strictEqual(second.errors.length, 1)
     })
