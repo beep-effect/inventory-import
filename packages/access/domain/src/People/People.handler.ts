@@ -46,7 +46,6 @@ const refuseOperator = Effect.fn("People.operator")(function* (): Effect.fn.Retu
   })
 })
 
-/** The audit line of something `actor` did to their organization's people, stamped now. */
 // A write refused for leaving the organization with no admin, named for the person and the organization.
 const leavesNoAdmin = (input: { readonly person: string; readonly organization: string }) =>
   Effect.fail(LastAdmin.make({ reason: lastAdminSentence(input) }))
@@ -54,6 +53,7 @@ const leavesNoAdmin = (input: { readonly person: string; readonly organization: 
 // A write refused for a person no longer in the organization.
 const missingPerson = () => Effect.fail(PersonNotFound.make({ reason: personNotFoundSentence }))
 
+/** The audit line of something `actor` did to their organization's people, stamped now. */
 const auditLine: {
   (said: Said): (actor: Member) => Effect.Effect<Activity, never, SecureRandom.SecureRandom>
   (actor: Member, said: Said): Effect.Effect<Activity, never, SecureRandom.SecureRandom>
