@@ -63,7 +63,7 @@ const hosted = (overrides: Readonly<Record<number, () => Response>> = {}) => {
   ]
   const fetch = vi.fn<typeof globalThis.fetch>()
   A.forEach(answers, (answer, index) => {
-    fetch.mockImplementationOnce(() => Promise.resolve((overrides[index] ?? answer)()))
+    fetch.mockResolvedValueOnce((overrides[index] ?? answer)())
   })
   return fetch
 }
