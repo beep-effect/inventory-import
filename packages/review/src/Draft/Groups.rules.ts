@@ -23,7 +23,7 @@ import { CountStart } from "./values/CountStart.value.ts"
 import type { Counts } from "./values/Counts.value.ts"
 import { FixGroup } from "./values/FixGroup.value.ts"
 import type { GroupHeading } from "./values/GroupHeading.value.ts"
-import { RowView, countedCannot } from "./values/RowView.value.ts"
+import { RowView } from "./values/RowView.value.ts"
 import { originText } from "./values/TotalCells.value.ts"
 
 /**
@@ -83,7 +83,7 @@ export function visible(input: {
     All: () => views,
     Auto: () => A.filter(views, (view) => RowView.guards.Ready(view) && O.contains(view.decided, "Auto")),
     // A row that must have a value typed first is listed under "cannot", though it still takes answers.
-    Cannot: () => A.filter(views, countedCannot),
+    Cannot: () => A.filter(views, RowView.countedCannot),
     Needs: () =>
       A.filter(
         views,

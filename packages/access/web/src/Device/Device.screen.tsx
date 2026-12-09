@@ -20,7 +20,11 @@ import { decideDevice, deviceReview, draftCode, requestedCode, submittedCode } f
 import { deviceWords } from "./Device.data.ts"
 
 const reviewLine = (review: AsyncResult.AsyncResult<O.Option<{ readonly name: string }>, string>): ReactNode => {
-  if (AsyncResult.isFailure(review)) return <p className="text-sm text-destructive">{String(review.failure)}</p>
+  if (AsyncResult.isFailure(review)) return (
+      <p className="text-sm text-destructive">
+        {review.pipe(AsyncResult.error, O.getOrElse(() => deviceWords.unreadable))}
+      </p>
+    )
   if (!AsyncResult.isSuccess(review) || review.waiting)
     return <Skeleton className="h-6 w-40" aria-label="Loading the code" />
   if (O.isNone(review.value)) return <p>{deviceWords.missing}</p>
@@ -68,7 +72,9 @@ export function DeviceApproval() {
         ) : null}
         {AsyncResult.isSuccess(decision) && !decision.waiting ? <p>{decision.value}</p> : null}
         {AsyncResult.isFailure(decision) ? (
-          <p className="text-sm text-destructive">{String(decision.failure)}</p>
+          <p className="text-sm text-destructive">
+            {decision.pipe(AsyncResult.error, O.getOrElse(() => deviceWords.unsaved))}
+          </p>
         ) : null}
       </CardContent>
       <CardFooter className="justify-end gap-2">

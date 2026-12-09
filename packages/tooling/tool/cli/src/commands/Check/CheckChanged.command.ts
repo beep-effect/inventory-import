@@ -9,13 +9,13 @@ import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import type * as PlatformError from "effect/PlatformError"
-import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { readLine } from "../../Text.schema.ts"
+import type { TurboCache } from "../Cache/TurboCache.service.ts"
 import { changedSince, workspacePackages } from "./CheckChange.task.ts"
 import { ChangedCheckInput, CheckPackage, TurboPackages, changedCheckPlan } from "./CheckChanged.schema.ts"
 import { lawTasks } from "./CheckLaws.command.ts"
@@ -35,7 +35,7 @@ export const checkChanged = Effect.fn("Check.changed")(function* (options: {
 }): Effect.fn.Return<
   void,
   RepoError | CheckRunFailed | PlatformError.PlatformError,
-  Repo | HostBudget | ChildProcessSpawner.ChildProcessSpawner
+  Repo | HostBudget | TurboCache | ChildProcessSpawner.ChildProcessSpawner
 > {
   const repo = yield* Repo
   const main = yield* repo.run("git", ["rev-parse", "--verify", "origin/main^{commit}"])
@@ -55,7 +55,7 @@ export const checkChanged = Effect.fn("Check.changed")(function* (options: {
   const base = yield* readLine(merge.stdout)
   const listed = yield* repo.run("turbo", ["ls", `--filter=[${base}]`, "--output=json"])
   if (listed.code !== 0) return yield* RepoError.make({ path: "turbo ls", message: listed.stderr })
-  const selected = yield* S.decodeEffect(S.fromJsonString(TurboPackages))(listed.stdout).pipe(
+  const selected = yield* TurboPackages.FromJson.decodeEffect(listed.stdout).pipe(
     Effect.mapError((cause) => RepoError.make({ path: "turbo ls", message: cause.message }))
   )
   const changedFiles = yield* changedSince(base)

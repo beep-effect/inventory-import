@@ -167,6 +167,23 @@ const ownerOf: {
 const targetPath = (target: unknown): O.Option<string> =>
   P.isString(target) ? O.some(target) : P.isObject(target) ? A.findFirst(R.values(target), P.isString) : O.none()
 
+/** The name a pattern key gives a file its one `*` matches, ranked after an exact key's. */
+const patternNamed = ({
+  parts,
+  file,
+  key
+}: {
+  readonly parts: ReadonlyArray<string>
+  readonly file: string
+  readonly key: string
+}): ReadonlyArray<readonly [number, string]> => {
+  const [prefix = "", suffix = ""] = parts
+  if (parts.length !== 2 || !Str.startsWith(prefix)(file) || !Str.endsWith(suffix)(file)) return []
+  if (file.length <= prefix.length + suffix.length) return []
+  const middle = Str.slice(prefix.length, file.length - suffix.length)(file)
+  return Str.includes("*")(key) ? [[1, Str.replace("*", middle)(key)] as const] : []
+}
+
 /**
  * The name a consumer imports one file of a package by, when the package exports it: an exact key first, then a
  * pattern, the shortest name first, and only a name that resolves back to the same file.
@@ -183,11 +200,7 @@ const exportedAs: {
         const full = normalize(`${owner.dir}/${written}`)
         const parts = Str.split("*")(full)
         if (parts.length === 1) return full === file ? [[0, key] as const] : []
-        const [prefix = "", suffix = ""] = parts
-        if (parts.length !== 2 || !Str.startsWith(prefix)(file) || !Str.endsWith(suffix)(file)) return []
-        if (file.length <= prefix.length + suffix.length) return []
-        const middle = Str.slice(prefix.length, file.length - suffix.length)(file)
-        return Str.includes("*")(key) ? [[1, Str.replace("*", middle)(key)] as const] : []
+        return patternNamed({ parts, file, key })
       }
     })
   })

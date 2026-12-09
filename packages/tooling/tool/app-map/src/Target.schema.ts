@@ -5,7 +5,10 @@
  */
 
 import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
+
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "./internal/identity.ts"
 
@@ -14,6 +17,7 @@ const path = text.check(S.isPattern(/^\/(?!\/)/))
 const field = text.check(S.isPattern(/^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*$/))
 const positive = S.Int.check(S.isGreaterThan(0))
 const hash = text.check(S.isPattern(/^[a-f0-9]{64}$/))
+const attribute = text.check(S.isPattern(/^[a-z][a-z0-9-]*$/))
 const requestHeader = text.check(
   S.isPattern(
     /^(?!.*(?:forward|override|original|rewrite|method|real-ip|host|proxy|upgrade|transfer|trailer|keep-alive|connection|expect|cookie))(?!(?:te|via)$)[a-z0-9]+(?:-[a-z0-9]+)*$/
@@ -250,7 +254,18 @@ export class Target extends S.Opaque<Target, { readonly brand: unique symbol }>(
     components: S.Array(
       S.Struct({
         pattern: text.pipe(S.annotateKey({ description: "Selector identifying a component" })),
-        name: text.pipe(S.annotateKey({ description: "Name recorded for the component" }))
+        name: text.pipe(S.annotateKey({ description: "Name recorded for the component" })),
+        nameFrom: attribute.pipe(
+          S.annotateKey({
+            description: "Attribute whose value names each component the rule finds; absent, the rule's name is used"
+          }),
+          S.OptionFromOptionalKey
+        ),
+        // One entry per value set of these attributes: the variants a target's components declare in their markup.
+        variants: S.Array(attribute).pipe(
+          S.annotateKey({ description: "Attributes whose values tell one variant of the component from another" }),
+          S.withDecodingDefaultTypeKey(Effect.succeed<ReadonlyArray<string>>([]))
+        )
       })
     ).pipe(S.annotateKey({ description: "Target component identification rules" })),
     secrets: S.Array(text.check(S.isPattern(/^op:\/\/[^/\s]+\/[^/\s]+\/[^/\s]+$/))).pipe(
@@ -306,6 +321,19 @@ export class Target extends S.Opaque<Target, { readonly brand: unique symbol }>(
    * @category models
    */
   static readonly action = action
+
+  static readonly decodeEffect = S.decodeEffect(Target)
+
+  static readonly decodeResult = S.decodeResult(Target)
+
+  static readonly encodeResult = S.encodeResult(Target)
+
+  static readonly FromJson = S.fromJsonString(Target).pipe(
+    withStatics((codec) => ({
+      decodeEffect: S.decodeEffect(codec),
+      encodeEffect: S.encodeEffect(codec)
+    }))
+  )
 }
 
 /**
@@ -327,7 +355,50 @@ export class CaptureManifest extends S.Opaque<CaptureManifest, { readonly brand:
       })
     ).pipe(S.annotateKey({ description: "Capture artifact references" }))
   }).pipe($I.annotate("CaptureManifest", { description: "References to files held outside the repository" }))
-) {}
+) {
+  static readonly FromJson = S.fromJsonString(CaptureManifest).pipe(
+    withStatics((codec) => ({
+      decodeEffect: S.decodeEffect(codec),
+      encodeEffect: S.encodeEffect(codec)
+    }))
+  )
+}
+
+/**
+ * An HTTP archive written by the browser
+ *
+ * **Details**
+ *
+ * A capture merges its entries and keeps every other log field as written.
+ *
+ * @category models
+ */
+export class NetworkArchive extends S.Opaque<NetworkArchive, { readonly brand: unique symbol }>()(
+  S.Struct({
+    log: S.StructWithRest(
+      S.Struct({ entries: S.Array(S.JsonObject).pipe(S.annotateKey({ description: "Recorded requests" })) }),
+      [S.Record(S.String, S.Json)]
+    ).pipe(S.annotateKey({ description: "The archive's log, its other fields kept as written" }))
+  }).pipe($I.annotate("NetworkArchive", { description: "An HTTP archive written by the browser" }))
+) {
+  static readonly FromJson = S.fromJsonString(NetworkArchive).pipe(
+    withStatics((codec) => ({
+      decodeEffect: S.decodeEffect(codec),
+      encodeUnknownEffect: S.encodeUnknownEffect(codec)
+    }))
+  )
+}
+
+export declare namespace NetworkArchive {
+  /**
+   * Fields carried by the encoded representation.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly log: { readonly entries: ReadonlyArray<S.JsonObject>; readonly [key: string]: S.Json }
+  }
+}
 
 /**
  * Pending writes and the record IDs and versions confirmed by the server
@@ -350,6 +421,13 @@ export class RecordList extends S.Opaque<RecordList, { readonly brand: unique sy
    * @category models
    */
   static readonly entry = entry
+
+  static readonly FromJson = S.fromJsonString(RecordList).pipe(
+    withStatics((codec) => ({
+      decodeEffect: S.decodeEffect(codec),
+      encodeEffect: S.encodeEffect(codec)
+    }))
+  )
 }
 
 export declare namespace Target {
@@ -418,7 +496,12 @@ export declare namespace Target {
       readonly denyDialogs: ReadonlyArray<string>
       readonly maskFields: ReadonlyArray<string>
     }
-    readonly components: ReadonlyArray<{ readonly pattern: string; readonly name: string }>
+    readonly components: ReadonlyArray<{
+      readonly pattern: string
+      readonly name: string
+      readonly nameFrom?: string
+      readonly variants?: ReadonlyArray<string>
+    }>
     readonly secrets: ReadonlyArray<string>
     readonly folders: { readonly raw: string; readonly records?: string; readonly lock: string; readonly map: string }
   }

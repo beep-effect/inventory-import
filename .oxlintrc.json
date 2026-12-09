@@ -1,0 +1,40 @@
+{
+  // The lint of every package without its own `.oxlintrc.json`, and the rules every config turns off.
+  // `typescript/unbound-method` is off: Effect's `make`, `makeOption` and `makeEffect` are getters that return a closure
+  // built from the schema, so `PatchFile.make` passed on its own is safe, and the rule, reading only the method
+  // signature, flags every such use. A package config does not inherit this file, so each one repeats the line
+  // (explorations/ideal-architecture/decisions/2026-12-05-unbound-method-is-off-in-every-lint.md).
+  // The twelve rules after it are off by Benjamin's answers to the type-aware lint audit, one decision per rule, each
+  // with its reason (explorations/ideal-architecture/decisions/, 2026-12-06 and 2026-12-08, "...-is-off-in-every-lint").
+  "$schema": "./node_modules/@effect/tsgo/oxlint-schema.json",
+  "rules": {
+    "typescript/unbound-method": "off",
+    "typescript/restrict-template-expressions": "off",
+    "typescript/no-redundant-type-constituents": "off",
+    "typescript/no-duplicate-type-constituents": "off",
+    "typescript/no-meaningless-void-operator": "off",
+    "unicorn/no-thenable": "off",
+    "unicorn/no-useless-spread": "off",
+    "unicorn/no-new-array": "off",
+    "react/no-children-prop": "off",
+    "react/refs": "off",
+    "eslint/no-control-regex": "off",
+    "eslint/require-yield": "off",
+    "oxc/number-arg-out-of-range": "off",
+    // These four are errors by Benjamin's answers to the same audit, one decision per rule
+    // (explorations/ideal-architecture/decisions/2026-12-08-*-is-a-ci-law.md). A package config does not inherit this
+    // file, so each one repeats them; names starting `_` stay allowed for no-unused-vars.
+    "eslint/no-unused-vars": [
+      "error",
+      {
+        "argsIgnorePattern": "^_",
+        "varsIgnorePattern": "^_",
+        "caughtErrorsIgnorePattern": "^_",
+        "destructuredArrayIgnorePattern": "^_"
+      }
+    ],
+    "eslint/no-useless-escape": "error",
+    "eslint/no-loss-of-precision": "error",
+    "eslint/no-extra-boolean-cast": "error"
+  }
+}

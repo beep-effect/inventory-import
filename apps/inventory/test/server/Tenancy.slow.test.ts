@@ -33,10 +33,29 @@ const refused = <A, R>(statement: Effect.Effect<A, SqlError.SqlError, R>) =>
 
 // Tables that are not one organization's data: the tenants themselves, Better Auth's own, and the search index's
 // shadow tables (the index rows carry organizationId and are only ever queried with it).
-const notTenantData = ["organization", "user", "session", "account", "verification", "invitation", "rateLimit"]
+const notTenantData = [
+  "organization",
+  "user",
+  "session",
+  "account",
+  "verification",
+  "invitation",
+  "rateLimit",
+  "operatorActivity",
+  "teamMember",
+  "jwks",
+  "oauthClient",
+  "oauthResource",
+  "oauthClientResource",
+  "oauthRefreshToken",
+  "oauthAccessToken",
+  "oauthConsent",
+  "oauthClientAssertion",
+  "apikey"
+]
 // The one index of a tenant table that does not start with organizationId: Better Auth finds a person's memberships
 // before any organization is known.
-const crossTenantIndexes = ["member_userId_idx", "member_userId_createdAt_idx"]
+const crossTenantIndexes = ["member_userId_idx", "member_userId_createdAt_idx", "organizationRole_role_idx"]
 
 layer(TestDatabase)("tenancy in the database", (it) => {
   it.effect(
@@ -78,7 +97,9 @@ layer(TestDatabase)("tenancy in the database", (it) => {
         "itemRowCopy",
         "member",
         "modelCall",
-        "projectionMarker"
+        "organizationRole",
+        "projectionMarker",
+        "team"
       ])
       for (const table of tenant) {
         const columns = yield* SqlSchema.findAll({
@@ -101,7 +122,12 @@ layer(TestDatabase)("tenancy in the database", (it) => {
           })(index.name)
           // A table's own primary key on `id` alone (member) is the plugin's; every other key starts with the tenant.
           const leads = A.map(first, (column) => column.name)
-          if (table.name === "member" && Str.startsWith("sqlite_autoindex_member_1")(index.name)) continue
+          if (
+            (table.name === "member" && Str.startsWith("sqlite_autoindex_member_1")(index.name)) ||
+            (table.name === "team" && Str.startsWith("sqlite_autoindex_team_1")(index.name)) ||
+            (table.name === "organizationRole" && Str.startsWith("sqlite_autoindex_organizationRole_1")(index.name))
+          )
+            continue
           expect([table.name, index.name, leads]).toEqual([table.name, index.name, ["organizationId"]])
         }
       }

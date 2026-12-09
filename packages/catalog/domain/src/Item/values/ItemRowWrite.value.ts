@@ -8,6 +8,8 @@
 import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "../../internal/identity.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
 import { Fields, Version } from "../ItemText.schema.ts"
@@ -58,7 +60,12 @@ export const ItemRowWrite = S.TaggedUnion({
     place: WritePlace,
     item: ItemInstance.pipe(S.annotateKey({ description: "The item removed" }))
   }
-}).pipe($I.annotate("ItemRowWrite", { description: "What one event of an item writes where its rows are stored" }))
+}).pipe(
+  $I.annotate("ItemRowWrite", { description: "What one event of an item writes where its rows are stored" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
+)
 export type ItemRowWrite = typeof ItemRowWrite.Type
 export declare namespace ItemRowWrite {
   /**

@@ -103,8 +103,16 @@ const turboFiles = Effect.gen(function* () {
   )
 })
 
-/** The files that hold a machine's secrets, wherever a build copies them under `dist`. */
-const secretFiles = ["!dist/**/.dev.vars", "!dist/**/.dev.vars.*", "!dist/**/.env", "!dist/**/.env.*"]
+/** The folders a build stores its files in: a package's `dist`, and the Cloudflare plugin's output for a Worker. */
+const storedFolders = ["dist", ".cloudflare/output"]
+
+/** The files that hold a machine's secrets, wherever a build copies them under one of those folders. */
+const secretFiles = (folder: string) => [
+  `!${folder}/**/.dev.vars`,
+  `!${folder}/**/.dev.vars.*`,
+  `!${folder}/**/.env`,
+  `!${folder}/**/.env.*`
+]
 
 layer(here)("turbo's results, shared between machines", (it) => {
   // A worktree of this repository, in the folder the Claude app keeps them in, is a whole second checkout inside the
@@ -210,19 +218,32 @@ layer(here)("turbo's results, shared between machines", (it) => {
   )
 
   it.effect(
-    "no task that stores files under dist stores a .dev.vars or a .env with them",
+    "no task that stores a build's files stores a .dev.vars or a .env with them",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const files = yield* turboFiles
       const storing = A.flatMap(files, ({ file, decoded }) =>
         A.flatMap(R.toEntries(decoded.tasks), ([name, task]) => {
           const outputs = task.outputs.pipe(O.toArray, A.flatten)
-          return A.some(outputs, (output) => !Str.startsWith("!")(output) && Str.includes("dist")(output))
-            ? [{ task: `${file} ${name}`, missing: A.filter(secretFiles, (line) => !A.contains(outputs, line)) }]
-            : []
+          return A.flatMap(storedFolders, (folder) =>
+            A.some(outputs, (output) => !Str.startsWith("!")(output) && Str.includes(folder)(output))
+              ? [
+                  {
+                    task: `${file} ${name}`,
+                    folder,
+                    missing: A.filter(secretFiles(folder), (line) => !A.contains(outputs, line))
+                  }
+                ]
+              : []
+          )
         })
       )
-      // The app's build is one of them: were the list empty, the rule would hold nothing.
-      expect(A.map(storing, (one) => one.task)).toContain("turbo.json build")
+      // The app's build is one of them, under both folders: were the list empty, the rule would hold nothing.
+      expect(
+        A.map(
+          A.filter(storing, (one) => one.task === "turbo.json build"),
+          (one) => one.folder
+        )
+      ).toEqual(storedFolders)
       expect(A.filter(storing, (one) => A.isReadonlyArrayNonEmpty(one.missing))).toEqual([])
     })
   )
@@ -241,7 +262,7 @@ layer(here)("turbo's results, shared between machines", (it) => {
   )
 
   it.effect(
-    "the Node and the bun every task runs under are in every task's hash",
+    "the Node and the bun every task runs under, and the shared compiler profile, are in every task's hash",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const repo = yield* Repo
       const files = yield* turboFiles
@@ -254,7 +275,10 @@ layer(here)("turbo's results, shared between machines", (it) => {
             )
           : []
       )
-      expect(A.filter([".tool-versions", ".bun-version"], (pin) => !A.contains(inputs, pin))).toEqual([])
+      // The shared compiler profile too: it sets every Effect diagnostic's severity, outside any package's files.
+      expect(
+        A.filter([".tool-versions", ".bun-version", "tsconfig.base.json"], (pin) => !A.contains(inputs, pin))
+      ).toEqual([])
       // One exact version: a range or a major would let two machines run two Nodes under one hash.
       const pin = yield* repo.text(repo.join(repo.root, ".tool-versions"))
       expect(pin).toMatch(/^node \d+\.\d+\.\d+\n$/)
@@ -419,7 +443,7 @@ layer(here)("turbo's results, shared between machines", (it) => {
     })
   )
 
-  it.effect.each([{ law: "promises:check" }, { law: "deprecated:check" }])(
+  it.effect.each([{ law: "promises:check" }, { law: "deprecated:check" }, { law: "misused-spread:check" }])(
     "$law is cached on what is installed: the lockfile and every installed manifest are inputs, and none is taken out",
     Effect.fnUntraced(function* ({ law }): Effect.fn.Return<void, RepoError, Repo> {
       const files = yield* turboFiles
@@ -496,6 +520,66 @@ layer(here)("turbo's results, shared between machines", (it) => {
       expect(A.filter(named, (task) => A.contains(run, task))).toEqual([])
       expect(run).toContain("@beep/repo-cli#ledger-laws:check")
       expect(A.length(run)).toBe(A.length(laws) - A.length(named))
+    })
+  )
+
+  // The laws that read no ledger and nothing of main leave the one uncached task and are each replayed while the files they read are unchanged. A code law reads the code git would commit, the kit's
+  // manifests and the ignore files that decide what git lists; a law that reads any file's name or existence names
+  // every file. Each waits for the CLI's `transit`, which folds in the kit and libraries it imports.
+  it.effect.each([
+    { law: "cause-string", reads: "code" },
+    { law: "decision-pointers", reads: "every file" },
+    { law: "die", reads: "code" },
+    { law: "dual", reads: "code" },
+    { law: "empty-checks", reads: "code" },
+    { law: "fn-return", reads: "code" },
+    { law: "hazards", reads: "code" },
+    { law: "loggers", reads: "code" },
+    { law: "metrics", reads: "code" },
+    { law: "module-headers", reads: "code" },
+    { law: "native-arrays", reads: "code" },
+    { law: "opaque-structs", reads: "code" },
+    { law: "reporting", reads: "code" },
+    { law: "runs", reads: "code" },
+    { law: "schema-types", reads: "code" },
+    { law: "scopes", reads: "code" },
+    { law: "scripts", reads: "every file" },
+    { law: "service-shape", reads: "code" },
+    { law: "span-keys", reads: "code" },
+    { law: "squash", reads: "code" },
+    { law: "swallow", reads: "code" }
+  ])(
+    "$law reads nothing from main, so it is a task of its own, cached on the files it reads ($reads)",
+    Effect.fnUntraced(function* ({ law, reads }): Effect.fn.Return<void, RepoError, Repo> {
+      const name = `${law}:check`
+      const files = yield* turboFiles
+      const task = A.flatMap(files, ({ file, decoded }) =>
+        file === "packages/tooling/tool/cli/turbo.json" ? O.toArray(R.get(decoded.tasks, name)) : []
+      )
+      expect(task).toHaveLength(1)
+      // Replayed when nothing it reads changed: no `cache: false`.
+      expect(A.flatMap(task, (one) => O.toArray(one.cache))).toEqual([])
+      expect(A.flatMap(task, (one) => one.dependsOn.pipe(O.toArray, A.flatten))).toContain("transit")
+      const inputs = A.flatMap(task, (one) =>
+        A.flatMap(one.inputs.pipe(O.toArray, A.flatten), (entry) => (typeof entry === "string" ? [entry] : entry.globs))
+      )
+      expect(inputs).toContain("src/**")
+      expect(inputs).toEqual(
+        expect.arrayContaining(
+          reads === "code"
+            ? [
+                "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+                "$TURBO_ROOT$/packages/foundation/**/vendor.json",
+                "$TURBO_ROOT$/**/.gitignore",
+                "$TURBO_ROOT$/bun.lock"
+              ]
+            : ["$TURBO_ROOT$/**"]
+        )
+      )
+      // It is no longer run with the ledger laws, but as a law of its own.
+      expect(LedgerLaw.literals).not.toContain(law)
+      const run = yield* lawTasks()
+      expect(run).toContain(`@beep/repo-cli#${name}`)
     })
   )
 

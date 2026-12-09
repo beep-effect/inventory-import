@@ -18,6 +18,8 @@ import * as Str from "effect/String"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { CaptureFinalizerDefect } from "./Capture.errors.ts"
 import { externalDirectory } from "./RawFolder.task.ts"
 import { $I } from "./internal/identity.ts"
@@ -38,9 +40,9 @@ declare namespace ProcessIdentity {
     readonly startTicks: string
   }
 }
-const receipt = S.fromJsonString(
+const LockReceiptFromJson = S.fromJsonString(
   S.Struct({ boot: S.NonEmptyString, owner: ProcessIdentity, browser: S.optionalKey(ProcessIdentity) })
-)
+).pipe(withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec), encodeEffect: S.encodeEffect(codec) })))
 type Failure = PlatformError.PlatformError | string
 type Services = FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner | Scope.Scope
 
@@ -83,7 +85,7 @@ const checkPreviousSession = Effect.fnUntraced(function* ({
 }): Effect.fn.Return<void, Failure, FileSystem.FileSystem> {
   const fs = yield* FileSystem.FileSystem
   const saved = yield* fs.readFileString(file)
-  const previous = yield* S.decodeEffect(receipt)(saved).pipe(
+  const previous = yield* LockReceiptFromJson.decodeEffect(saved).pipe(
     Effect.mapError(() => "Inspect the unreadable session lock receipt.")
   )
   if (previous.boot !== boot) return
@@ -142,9 +144,11 @@ export const sessionLock = Effect.fn("Map.sessionLock")(function* (input: {
     browser?: ProcessIdentity
   ): Effect.fn.Return<void, Failure, Scope.Scope> {
     const temp = yield* fs.makeTempFileScoped({ directory, prefix: "owner-" })
-    const encoded = yield* S.encodeEffect(receipt)({ boot, owner, ...(browser === undefined ? {} : { browser }) }).pipe(
-      Effect.mapError(() => "Invalid session process identity.")
-    )
+    const encoded = yield* LockReceiptFromJson.encodeEffect({
+      boot,
+      owner,
+      ...(browser === undefined ? {} : { browser })
+    }).pipe(Effect.mapError(() => "Invalid session process identity."))
     yield* fs.writeFileString(temp, encoded)
     yield* fs.rename(temp, file)
   })

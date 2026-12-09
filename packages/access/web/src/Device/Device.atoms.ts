@@ -5,9 +5,16 @@
  * @packageDocumentation
  */
 
+import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as FetchHttpClient from "effect/http/FetchHttpClient"
+import * as HttpBody from "effect/http/HttpBody"
+import * as HttpClient from "effect/http/HttpClient"
+import * as HttpClientResponse from "effect/http/HttpClientResponse"
+import * as HttpIncomingMessage from "effect/http/HttpIncomingMessage"
 import * as Atom from "effect/reactivity/Atom"
 
 import { location } from "@inventory/ui/Route.atoms"
@@ -74,36 +81,39 @@ export const requestedCode = Atom.readable((get) => {
 const named = (client: { readonly client_name?: string }): string =>
   O.match(O.fromNullishOr(client.client_name), { onNone: () => deviceWords.unnamed, onSome: (name) => name })
 
-const clientName = (id: string) =>
-  Effect.tryPromise({
-    try: async () => {
-      const response = await fetch(`/api/auth/oauth2/public-client?client_id=${encodeURIComponent(id)}`, {
-        credentials: "include"
-      })
-      if (!response.ok) return deviceWords.unnamed
-      return await response.json()
-    },
-    catch: () => deviceWords.unnamed
-  }).pipe(
-    Effect.orElseSucceed(() => deviceWords.unnamed),
-    Effect.map((body) =>
-      O.match(S.decodeUnknownOption(PublicClient)(body), {
-        onNone: () => deviceWords.unnamed,
-        onSome: (client) => named(client)
-      })
+const browserClient = Effect.fnUntraced(function* (): Effect.fn.Return<HttpClient.HttpClient, never> {
+  const context = yield* FetchHttpClient.layer.pipe(Layer.build, Effect.scoped)
+  return Context.get(context, HttpClient.HttpClient)
+})
+
+const withCookies = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+  effect.pipe(Effect.provideService(FetchHttpClient.RequestInit, { credentials: "include" }))
+
+const decodeBody =
+  <CS extends S.Constraint>(expected: { readonly schema: CS; readonly failure: string }) =>
+  (response: HttpClientResponse.HttpClientResponse) =>
+    response.pipe(
+      HttpClientResponse.filterStatusOk,
+      Effect.flatMap(HttpIncomingMessage.schemaBodyJson(expected.schema)),
+      Effect.mapError(() => expected.failure)
     )
+
+const clientName = (id: string) =>
+  browserClient().pipe(
+    Effect.flatMap((client) =>
+      client.get(`/api/auth/oauth2/public-client?client_id=${encodeURIComponent(id)}`).pipe(withCookies)
+    ),
+    Effect.flatMap(decodeBody({ schema: PublicClient, failure: deviceWords.unnamed })),
+    Effect.map(named),
+    Effect.orElseSucceed(() => deviceWords.unnamed)
   )
 
 const reviewOf = Effect.fn("device.reviewOf")(function* (code: string): Effect.fn.Return<DeviceReview, string> {
-  const body = yield* Effect.tryPromise({
-    try: async () => {
-      const response = await fetch(`/api/auth/device?user_code=${encodeURIComponent(code)}`, { credentials: "include" })
-      if (!response.ok) throw new Error("missing")
-      return await response.json()
-    },
-    catch: () => deviceWords.unreadable
-  })
-  const review = yield* S.decodeUnknownEffect(ReviewBody)(body).pipe(Effect.mapError(() => deviceWords.unreadable))
+  const client = yield* browserClient()
+  const response = yield* client
+    .get(`/api/auth/device?user_code=${encodeURIComponent(code)}`)
+    .pipe(withCookies, Effect.mapError(() => deviceWords.unreadable))
+  const review = yield* decodeBody({ schema: ReviewBody, failure: deviceWords.unreadable })(response)
   const name = yield* O.match(O.fromNullishOr(review.client_id), {
     onNone: () => Effect.succeed(deviceWords.unnamed),
     onSome: clientName
@@ -119,14 +129,15 @@ const reviewOf = Effect.fn("device.reviewOf")(function* (code: string): Effect.f
 export const deviceReview = Atom.make((get) => {
   const code = get(requestedCode)
   if (code.length === 0) return Effect.succeed(O.none<DeviceReview>())
-  return reviewOf(code).pipe(Effect.map(O.some))
+  return reviewOf(code).pipe(Effect.asSome)
 })
 
-const refusalOf = (body: unknown): string =>
-  O.match(S.decodeUnknownOption(Refusal)(body), {
-    onNone: () => deviceWords.unsaved,
-    onSome: (refusal) => refusal.message
-  })
+const refusalOf = (response: HttpClientResponse.HttpClientResponse) =>
+  HttpIncomingMessage.schemaBodyJson(Refusal)(response).pipe(
+    Effect.map((refusal) => refusal.message),
+    Effect.orElseSucceed(() => deviceWords.unsaved),
+    Effect.flatMap(Effect.fail)
+  )
 
 /**
  * Posts Approve or Deny for the code on the page. The result is the sentence the page shows.
@@ -136,20 +147,18 @@ const refusalOf = (body: unknown): string =>
 export const decideDevice = Atom.fn((approve: boolean, get) => {
   const code = get(requestedCode)
   if (code.length === 0) return Effect.fail(deviceWords.missing)
-  return Effect.tryPromise({
-    try: async () => {
-      const response = await fetch(`/api/auth/device/${approve ? "approve" : "deny"}`, {
-        method: "POST",
-        credentials: "include",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ userCode: code })
-      })
-      if (!response.ok) throw await response.json()
-      return await response.json()
-    },
-    catch: (body) => refusalOf(body)
-  }).pipe(
-    Effect.flatMap((body) => S.decodeUnknownEffect(Saved)(body).pipe(Effect.mapError(() => deviceWords.unsaved))),
-    Effect.map(() => (approve ? deviceWords.approved : deviceWords.denied))
+  return browserClient().pipe(
+    Effect.flatMap((client) =>
+      client
+        .post(`/api/auth/device/${approve ? "approve" : "deny"}`, { body: HttpBody.jsonUnsafe({ userCode: code }) })
+        .pipe(withCookies)
+    ),
+    Effect.mapError(() => deviceWords.unsaved),
+    Effect.flatMap((response) =>
+      response.status >= 200 && response.status < 300
+        ? decodeBody({ schema: Saved, failure: deviceWords.unsaved })(response)
+        : refusalOf(response)
+    ),
+    Effect.as(approve ? deviceWords.approved : deviceWords.denied)
   )
 })

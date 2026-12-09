@@ -7,7 +7,6 @@
 import { expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { BriefingEvidence } from "@beep/agent-record-model/Briefing"
@@ -73,8 +72,7 @@ it.effect("emits agree, against and unknown once per decision from the enrolled 
       )
       yield* repo.write(repo.join(repo.root, agreed), decision("answered")("recommended: Fields\nanswer: Other\n"))
       const rows = yield* decisionOutcomes({ repository, enrollment })
-      const decode = S.decodeEffect(S.fromJsonString(DecisionOutcome))
-      const read = yield* Effect.forEach(rows, (row) => decode(row), { concurrency: 1 })
+      const read = yield* Effect.forEach(rows, (row) => DecisionOutcome.FromJson.decodeEffect(row), { concurrency: 1 })
       expect(A.map(read, (row) => [row.decision, row.agreement])).toEqual([
         [agreed, "Agree"],
         [legacy, "Unknown"],
@@ -83,7 +81,7 @@ it.effect("emits agree, against and unknown once per decision from the enrolled 
       ])
       expect(A.every(read, (row) => row.through === through && row.repository === repository)).toBe(true)
       const evidenceJson = yield* briefingEvidence({ repository, enrollment, through })
-      const evidence = yield* S.decodeEffect(S.fromJsonString(BriefingEvidence))(evidenceJson)
+      const evidence = yield* BriefingEvidence.FromJson.decodeEffect(evidenceJson)
       expect(evidence.subjects).toEqual([
         { kind: "Package", name: "root" },
         { kind: "Package", name: "@example/model" },

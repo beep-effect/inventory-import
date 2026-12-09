@@ -1,13 +1,14 @@
-import * as Effect from "effect/Effect"
-import * as S from "effect/Schema"
-import * as Tuple from "effect/Tuple"
-
 /**
  * Value types: named, versioned, reusable constrained base types that properties reference by API name.
  *
  * @packageDocumentation
- * @since 0.0.0
  */
+
+import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
+import * as S from "effect/Schema"
+import * as Tuple from "effect/Tuple"
+
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import * as A from "@beep/utils/Array"
 import * as O from "@beep/utils/Option"
@@ -31,10 +32,35 @@ import { PropertyApiName, ValueTypeApiName } from "../Identifier/Identifier.mode
 import { ScalarValue } from "../Value/Value.model.ts"
 import { RecursiveArraySizeHint } from "../internal/RecursionHint.ts"
 
-const suspendedFieldType = S.suspend((): S.Codec<ValueTypeFieldType, ValueTypeFieldType.Encoded> => ValueTypeFieldType)
+type RecursiveValueTypeFieldType =
+  | BooleanType
+  | ByteType
+  | ShortType
+  | IntegerType
+  | LongType
+  | FloatType
+  | DoubleType
+  | ValueTypeDecimal
+  | StringType
+  | DateType
+  | TimestampType
+  | ValueTypeArray
+  | ValueTypeStruct
+
+type RecursiveValueTypeConstraint =
+  | StructConstraint
+  | RegexConstraint
+  | ArrayConstraint
+  | LengthConstraint
+  | ValueRangeConstraint
+  | EnumConstraint
+
+const suspendedFieldType = S.suspend(
+  (): S.Codec<RecursiveValueTypeFieldType, ValueTypeFieldType.Encoded> => ValueTypeFieldType
+)
 
 const suspendedConstraint = S.suspend(
-  (): S.Codec<ValueTypeConstraint, ValueTypeConstraint.Encoded> => ValueTypeConstraint
+  (): S.Codec<RecursiveValueTypeConstraint, ValueTypeConstraint.Encoded> => ValueTypeConstraint
 )
 
 // -----------------------------------------------------------------------------
@@ -86,7 +112,7 @@ export declare namespace StructFieldName {
    * @category type-level
    * @since 0.0.0
    */
-  export type Encoded = typeof StructFieldName.Encoded
+  export type Encoded = string
 }
 
 /**
@@ -139,7 +165,7 @@ export declare namespace ValueTypeVersion {
    * @category type-level
    * @since 0.0.0
    */
-  export type Encoded = typeof ValueTypeVersion.Encoded
+  export type Encoded = string
 }
 
 /**
@@ -350,20 +376,7 @@ export const ValueTypeFieldType = ValueTypeKind.mapMembers(() =>
  * @category models
  * @since 0.0.0
  */
-export type ValueTypeFieldType =
-  | BooleanType
-  | ByteType
-  | ShortType
-  | IntegerType
-  | LongType
-  | FloatType
-  | DoubleType
-  | ValueTypeDecimal
-  | StringType
-  | DateType
-  | TimestampType
-  | ValueTypeArray
-  | ValueTypeStruct
+export type ValueTypeFieldType = typeof ValueTypeFieldType.Type
 
 /**
  * Companion namespace for {@link ValueTypeFieldType}.
@@ -440,7 +453,7 @@ export declare namespace ValueTypeConstraintKind {
    * @category type-level
    * @since 0.0.0
    */
-  export type Encoded = typeof ValueTypeConstraintKind.Encoded
+  export type Encoded = "Struct" | "Regex" | "Array" | "Length" | "Range" | "Enum"
 }
 
 /**
@@ -587,6 +600,7 @@ export declare namespace ArrayConstraint {
  *
  * ```ts import.meta.vitest name="Bound a length from one side or both"
  * import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
  * import * as S from "effect/Schema"
  * import { LengthConstraint } from "./index.ts"
  *
@@ -642,9 +656,12 @@ export class LengthConstraint extends S.Opaque<LengthConstraint, { readonly bran
    * @category constructors
    * @since 0.0.0
    */
-  static between(minimum: number, maximum: number): LengthConstraint {
-    return LengthConstraint.make({ minimumLength: O.some(minimum), maximumLength: O.some(maximum) })
-  }
+  static readonly between: {
+    (maximum: number): (minimum: number) => LengthConstraint
+    (minimum: number, maximum: number): LengthConstraint
+  } = dual(2, (minimum: number, maximum: number): LengthConstraint =>
+    LengthConstraint.make({ minimumLength: O.some(minimum), maximumLength: O.some(maximum) })
+  )
 
   /**
    * A length of exactly `length`.
@@ -693,6 +710,7 @@ export declare namespace LengthConstraint {
  *
  * ```ts import.meta.vitest name="Bound a value from one side or both"
  * import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
  * import * as S from "effect/Schema"
  * import { ValueRangeConstraint } from "./index.ts"
  *
@@ -720,15 +738,11 @@ export class ValueRangeConstraint extends S.Opaque<ValueRangeConstraint, { reado
     )
   })
     .check(
-      S.makeFilter(
-        ({ minimumValue, maximumValue }) => O.isSome(minimumValue) || O.isSome(maximumValue),
-        {
-          title: "Value Range Bound",
-          description: "A range that states a smallest value, a largest value or both.",
-          expected: "a range with at least one bound",
-          message: "A range constraint needs a minimum value, a maximum value or both"
-        }
-      )
+      S.makeFilter(({ minimumValue, maximumValue }) => O.isSome(minimumValue) || O.isSome(maximumValue), {
+        title: "Value Range Bound",
+        description: "A range that states a smallest value, a largest value or both.",
+        expected: "a range with at least one bound"
+      })
     )
     .pipe(
       $I.annotate("ValueRangeConstraint", {
@@ -762,9 +776,12 @@ export class ValueRangeConstraint extends S.Opaque<ValueRangeConstraint, { reado
    * @category constructors
    * @since 0.0.0
    */
-  static between(minimum: ScalarValue, maximum: ScalarValue): ValueRangeConstraint {
-    return ValueRangeConstraint.make({ minimumValue: O.some(minimum), maximumValue: O.some(maximum) })
-  }
+  static readonly between: {
+    (maximum: ScalarValue): (minimum: ScalarValue) => ValueRangeConstraint
+    (minimum: ScalarValue, maximum: ScalarValue): ValueRangeConstraint
+  } = dual(2, (minimum: ScalarValue, maximum: ScalarValue): ValueRangeConstraint =>
+    ValueRangeConstraint.make({ minimumValue: O.some(minimum), maximumValue: O.some(maximum) })
+  )
 }
 
 /**
@@ -850,13 +867,7 @@ export const ValueTypeConstraint = ValueTypeConstraintKind.mapMembers(() =>
  * @category models
  * @since 0.0.0
  */
-export type ValueTypeConstraint =
-  | StructConstraint
-  | RegexConstraint
-  | ArrayConstraint
-  | LengthConstraint
-  | ValueRangeConstraint
-  | EnumConstraint
+export type ValueTypeConstraint = typeof ValueTypeConstraint.Type
 
 /**
  * Companion namespace for {@link ValueTypeConstraint}.

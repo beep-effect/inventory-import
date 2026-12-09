@@ -40,8 +40,11 @@ import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import type * as Digest from "effect/crypto/Digest"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
+
+import { UnknownValue } from "@beep/schema/Wire"
 
 import { CheckFailed, RepoError } from "../../Cli.errors.ts"
 import { readRemoteRefs, readStatusEntries } from "../../GitAnswer.schema.ts"
@@ -73,7 +76,6 @@ import type { RefusingProxy } from "./RefusingProxy.service.ts"
 const cli = "packages/tooling/tool/cli/src/bin.main.ts"
 const encoder = new TextEncoder()
 const decoder = new TextDecoder()
-const json = S.fromJsonString(S.Unknown)
 
 /** Everything a move needs. */
 type Needs =
@@ -129,7 +131,7 @@ const fetchOne = Effect.fn("AlchemyRepin.fetchOne")(function* ({
   if (O.isNone(member) || O.isNone(member.value.content))
     return yield* stop(`${name}: its archive holds no package/package.json`)
   const raw = decoder.decode(member.value.content.value)
-  const manifest = yield* S.decodeEffect(json)(raw).pipe(
+  const manifest = yield* UnknownValue.FromJson.decodeEffect(raw).pipe(
     Effect.mapError(() => stop(`${name}: its package.json is not JSON`))
   )
   return { name, address, data, members, raw, manifest }
@@ -217,7 +219,7 @@ const fetchPin = Effect.fn("AlchemyRepin.fetchPin")(function* ({
       const body = encoder.encode(edit.raw)
       const rewritten = A.map(entry.members, (member) =>
         member.name === "package/package.json"
-          ? TarMember.make({ ...member, size: body.length, content: O.some(body) })
+          ? TarMember.make(Struct.assign(member, { size: body.length, content: O.some(body) }))
           : member
       )
       const raw = edit.rewritten === 0 ? new Uint8Array(0) : tarArchive(rewritten)
@@ -249,7 +251,7 @@ const fetchPin = Effect.fn("AlchemyRepin.fetchPin")(function* ({
     concurrency: 1,
     discard: true
   })
-  const encoded = yield* S.encodeEffect(Pin)(pin).pipe(
+  const encoded = yield* Pin.encodeEffect(pin).pipe(
     Effect.mapError(() => stop("sources.json: the pin does not encode"))
   )
   yield* repo.write(sourcesFile, `${pythonJson({ value: encoded, indent: 2 })}\n`)
@@ -277,13 +279,18 @@ const fetchPin = Effect.fn("AlchemyRepin.fetchPin")(function* ({
 const licenceOf = (manifest: unknown): string | null =>
   S.is(S.Struct({ license: S.String }))(manifest) ? manifest.license : null
 
-/** Step 2: the root's `overrides` name the new files, and every workspace asks for the new version. */
+/** Step 2: the root's `overrides` name the new files, and the root and every workspace ask for the new version. */
 const wire = Effect.fn("AlchemyRepin.wire")(function* (pin: Pin): Effect.fn.Return<void, RepoError, Repo> {
   const repo = yield* Repo
   const rootFile = repo.join(repo.root, "package.json")
   const written = overridesWritten({ raw: yield* repo.text(rootFile), pin })
   if (Result.isFailure(written)) return yield* stop(written.failure)
-  yield* repo.write(rootFile, written.success)
+  const rootWritten = workspaceWritten({ raw: written.success, pin })
+  yield* UnknownValue.FromJson.decodeEffect(rootWritten).pipe(
+    Effect.mapError(() => stop("package.json: not JSON once rewritten"))
+  )
+  yield* repo.write(rootFile, rootWritten)
+  if (rootWritten !== written.success) yield* Console.error("  package.json: asks for the new build")
   const paths = yield* workspaceManifests
   yield* Effect.forEach(
     paths,
@@ -292,7 +299,9 @@ const wire = Effect.fn("AlchemyRepin.wire")(function* (pin: Pin): Effect.fn.Retu
       const raw = yield* repo.text(file)
       const changed = workspaceWritten({ raw, pin })
       if (changed === raw) return
-      yield* S.decodeEffect(json)(changed).pipe(Effect.mapError(() => stop(`${path}: not JSON once rewritten`)))
+      yield* UnknownValue.FromJson.decodeEffect(changed).pipe(
+        Effect.mapError(() => stop(`${path}: not JSON once rewritten`))
+      )
       yield* repo.write(file, changed)
       yield* Console.error(`  ${path}: asks for the new build`)
     }),
@@ -488,7 +497,7 @@ const moved = Effect.fn("AlchemyRepin.moved")(function* ({
   )
   yield* Console.error(`1. The build of commit ${commit}, checked against the hashes in its addresses`)
   const pin = yield* fetchPin({ commit, pinnedOn })
-  yield* Console.error("2. The overrides in the root package.json and the version each workspace asks for")
+  yield* Console.error("2. The overrides in the root package.json and the version the root and each workspace ask for")
   yield* wire(pin)
   yield* Console.error("3. The patches to these packages, carried to the new files")
   yield* ran(["bun", cli, "patches", "carry"])
@@ -584,7 +593,7 @@ export const alchemyRepin = Effect.fn("AlchemyRepin.alchemyRepin")(function* ({
   const sourcesFile = repo.join(repo.root, vendorFolder, "sources.json")
   const pinned = (yield* repo.exists(sourcesFile)) ? O.some((yield* readPin).commit) : O.none()
   const named = asked === "main" ? yield* headOfMain : asked
-  if (!S.is(CommitSha)(named))
+  if (!CommitSha.is(named))
     return yield* stop(`${pythonRepr(named)} is not a commit: give at least its first seven characters, or "main"`)
   const commit = Str.slice(0, 7)(named)
   if (O.isSome(pinned) && pinned.value !== commit)

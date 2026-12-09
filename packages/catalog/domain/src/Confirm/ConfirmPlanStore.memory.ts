@@ -14,7 +14,10 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
+
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { StoredJsonChange } from "@inventory/catalog-contract/Import/values/Change.value"
 import type { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
@@ -46,17 +49,24 @@ const expiryOrder = Order.combineAll([
   Order.mapInput(Order.String, (key: ExpiringConfirmPlan) => key.commandId)
 ])
 
-const storedChanges = S.Array(StoredJsonChange)
+const storedChanges = S.Array(StoredJsonChange).pipe(
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema),
+    encodeEffect: S.encodeEffect(schema)
+  }))
+)
 const storedRows = Effect.fn("ConfirmPlanStore.storedRows")(function* (row: PlannedRow): Effect.fn.Return<PlannedRow> {
   if (PlannedRow.guards.Already(row) || PlannedRow.guards.NotImported(row)) return row
-  const changes = yield* S.encodeEffect(storedChanges)(A.map(row.changes, ({ change }) => change)).pipe(
-    Effect.flatMap(S.decodeEffect(storedChanges)),
-    ownValue("ConfirmPlanStore.stage: the plan's changes did not round-trip through the D1 change codec")
-  )
-  const saved = A.zipWith(row.changes, changes, (entry, change) => PlannedChange.make({ ...entry, change }))
+  const changes = yield* storedChanges
+    .encodeEffect(A.map(row.changes, ({ change }) => change))
+    .pipe(
+      Effect.flatMap(storedChanges.decodeEffect),
+      ownValue("ConfirmPlanStore.stage: the plan's changes did not round-trip through the D1 change codec")
+    )
+  const saved = A.zipWith(row.changes, changes, (entry, change) => PlannedChange.make(Struct.assign(entry, { change })))
   return PlannedRow.guards.Ready(row)
-    ? PlannedRow.cases.Ready.make({ ...row, changes: saved })
-    : PlannedRow.cases.Update.make({ ...row, changes: saved })
+    ? PlannedRow.cases.Ready.make(Struct.assign(row, { changes: saved }))
+    : PlannedRow.cases.Update.make(Struct.assign(row, { changes: saved }))
 })
 
 /**
@@ -94,7 +104,9 @@ export const ConfirmPlanStoreMemory: Layer.Layer<ConfirmPlanStore> = Layer.effec
         generation
       })
       const rows = yield* Effect.forEach(plan.plan.rows, storedRows, { concurrency: 1 })
-      const saved = StagedConfirmPlan.make({ ...plan, plan: ConfirmPlan.make({ ...plan.plan, rows }) })
+      const saved = StagedConfirmPlan.make(
+        Struct.assign(plan, { plan: ConfirmPlan.make(Struct.assign(plan.plan, { rows })) })
+      )
       return yield* Ref.modify(plans, (stored) => {
         const organization = HashMap.get(stored, organizationId)
         const first = O.flatMap(organization, HashMap.get(plan.commandId))

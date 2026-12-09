@@ -22,7 +22,7 @@ import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 
 import * as English from "@beep/locale/English"
 import { LiteralKit } from "@beep/schema/LiteralKit"
@@ -47,7 +47,7 @@ import type { ReviewActionNotice } from "./values/ReviewActionNotice.value.ts"
 import { ReviewDecision } from "./values/ReviewDecision.value.ts"
 import type { ReviewState } from "./values/ReviewState.value.ts"
 import { isLeftOut, kept, putBack } from "./values/RowPlace.value.ts"
-import { RowView, openProblem } from "./values/RowView.value.ts"
+import { RowView } from "./values/RowView.value.ts"
 import type { Step } from "./values/Step.value.ts"
 import type { UndoStep } from "./values/UndoStep.value.ts"
 import { undoStepsKept } from "./values/UndoStep.value.ts"
@@ -293,15 +293,17 @@ const decide: {
             onNone: () => ReviewDecision.make({ accepted: [fix.column] }),
             onSome: (decision) =>
               wasApplied
-                ? ReviewDecision.make({
-                    ...decision,
-                    reverted: without(decision.reverted, fix.column),
-                    accepted: [...without(decision.accepted, fix.column), fix.column]
-                  })
-                : ReviewDecision.make({
-                    ...decision,
-                    accepted: [...without(decision.accepted, fix.column), fix.column]
-                  })
+                ? ReviewDecision.make(
+                    Struct.assign(decision, {
+                      reverted: without(decision.reverted, fix.column),
+                      accepted: [...without(decision.accepted, fix.column), fix.column]
+                    })
+                  )
+                : ReviewDecision.make(
+                    Struct.assign(decision, {
+                      accepted: [...without(decision.accepted, fix.column), fix.column]
+                    })
+                  )
           }),
           patch: Patch.cases.Accept.make({ kind: "Accept", column: fix.column, lift: wasApplied })
         }
@@ -348,11 +350,12 @@ const reverting: {
   O.match(decision, {
     onNone: () => ReviewDecision.make({ reverted: [column] }),
     onSome: (decision) =>
-      ReviewDecision.make({
-        ...decision,
-        reverted: [...without(decision.reverted, column), column],
-        accepted: without(decision.accepted, column)
-      })
+      ReviewDecision.make(
+        Struct.assign(decision, {
+          reverted: [...without(decision.reverted, column), column],
+          accepted: without(decision.accepted, column)
+        })
+      )
   })
 )
 
@@ -392,7 +395,8 @@ const editWrite = (input: {
     row: rowId,
     decision: O.match(deciding.decisionOf(rowId), {
       onNone: () => ReviewDecision.make({ edits: { [column]: value } }),
-      onSome: (decision) => ReviewDecision.make({ ...decision, edits: R.set(decision.edits, column, value) })
+      onSome: (decision) =>
+        ReviewDecision.make(Struct.assign(decision, { edits: R.set(decision.edits, column, value) }))
     }),
     patch: Patch.cases.Edit.make({ kind: "Edit", column, value })
   }
@@ -441,7 +445,7 @@ export function act(input: ActInput): Outcome {
               row: rowId,
               decision: O.match(d.decisionOf(rowId), {
                 onNone: () => ReviewDecision.make({ place: kept }),
-                onSome: (decision) => ReviewDecision.make({ ...decision, place: kept })
+                onSome: (decision) => ReviewDecision.make(Struct.assign(decision, { place: kept }))
               }),
               patch: keeping()
             }
@@ -458,7 +462,7 @@ export function act(input: ActInput): Outcome {
           except,
           write: ({ view, group }) => {
             // Each row's own proposal: under a label the rows of one group can end in different values.
-            const proposed = O.flatMap(openProblem(view), Problem.fixOf)
+            const proposed = O.flatMap(RowView.openProblem(view), Problem.fixOf)
             if (O.exists(proposed, (fix) => value === fix.to)) return d.accept(view)
             const column = O.match(proposed, { onNone: () => group.column, onSome: (fix) => columnFor(fix, value) })
             return O.some(editWrite({ deciding: d, rowId: view.row.id, column, value }))
@@ -487,7 +491,7 @@ export function act(input: ActInput): Outcome {
           writes: [
             {
               row: rowId,
-              decision: ReviewDecision.make({ ...decision.value, place: putBack(decision.value.place) }),
+              decision: ReviewDecision.make(Struct.assign(decision.value, { place: putBack(decision.value.place) })),
               patch: Patch.cases.PutBack.make({ kind: "PutBack" })
             }
           ],
@@ -601,18 +605,17 @@ export const isGroupAct: {
  * @category getters
  */
 export const partsOf = (written: ReadonlyArray<Pick<Written, "row" | "patch">>): ReadonlyArray<ActPart> => {
-  const samePatch = S.toEquivalence(Patch)
   // The distinct patches in the order the press first wrote each: few, however many rows the press wrote.
   const patches = A.dedupeWith(
     A.map(written, (one) => one.patch),
-    samePatch
+    Patch.equivalence
   )
   // Checked: each patch was first written to some row, so every part has a row, as `ActPart` asks.
   return A.map(patches, (patch) =>
     ActPart.make({
       patch,
       rows: A.map(
-        A.filter(written, (one) => samePatch(one.patch, patch)),
+        A.filter(written, (one) => Patch.equivalence(one.patch, patch)),
         (one) => one.row
       )
     })

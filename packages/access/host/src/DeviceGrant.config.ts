@@ -126,9 +126,7 @@ const DevicePoll = S.Struct({
 const textList = (value: unknown): O.Option<ReadonlyArray<string>> =>
   O.firstSomeOf([
     S.decodeUnknownOption(S.Array(S.String))(value),
-    O.flatMap(S.decodeUnknownOption(S.String)(value), (text) =>
-      S.decodeUnknownOption(S.fromJsonString(S.Array(S.String)))(text)
-    )
+    S.decodeUnknownOption(S.String)(value).pipe(O.flatMap(S.decodeOption(S.fromJsonString(S.Array(S.String)))))
   ])
 
 const resourceMatches = (resources: unknown, resource: string): boolean =>
@@ -143,8 +141,9 @@ const clientOf = (row: { readonly oauthClientId?: string; readonly clientId?: st
 const expiresAtOf = (value: unknown): O.Option<Date> =>
   O.firstSomeOf([
     S.decodeUnknownOption(S.Date)(value),
-    O.flatMap(S.decodeUnknownOption(S.String)(value), (text) =>
-      O.map(S.decodeUnknownOption(S.DateTimeUtcFromString)(text), DateTime.toDateUtc)
+    S.decodeUnknownOption(S.String)(value).pipe(
+      O.flatMap(S.decodeOption(S.DateTimeUtcFromString)),
+      O.map(DateTime.toDateUtc)
     )
   ])
 
@@ -218,7 +217,8 @@ const recordGrant = Effect.fn("device.recordGrant")(function* (
   const member = yield* requireMember(ctx)
   const device = yield* requireDevice(ctx, expected)
   if (O.isNone(member) || O.isNone(device)) return yield* refused(deviceUnreadable)
-  const now = new Date()
+  const current = yield* DateTime.now
+  const now = DateTime.toDateUtc(current)
   yield* Effect.tryPromise({
     try: () =>
       ctx.context.adapter.create({

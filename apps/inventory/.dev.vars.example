@@ -10,9 +10,9 @@
 # A plain file is the simplest thing that works on one machine. On a team project these values would not live on
 # disk: they would come from a secrets manager at start-up (for example `op run -- bun run dev` with references into a
 # password manager), and the deployed Worker reads them from the platform's encrypted store, put there by the stack
-# (packages/infra/src/Inventory.stack.ts), never from a file or from wrangler.jsonc.
+# (packages/infra/src/Inventory.stack.ts), never from a file or from cloudflare.config.ts.
 #
-# Non-secret settings have their defaults in wrangler.jsonc `vars`, where they are reviewed like code. A line here
+# Non-secret settings have their defaults in cloudflare.config.ts `env`, where they are reviewed like code. A line here
 # overrides that default locally. An empty value counts as not set.
 
 # --- Model (AI) ---------------------------------------------------------------------------------------------------
@@ -22,9 +22,9 @@ OPENROUTER_API_KEY=
 # true or false (also yes/no, on/off, 1/0). Default true. false turns AI off even with a key set, to see the non-AI
 # path without removing the key.
 # AI_ENABLED=false
-# The vendor/model id asked first. Default in wrangler.jsonc (anthropic/claude-haiku-5.5).
+# The vendor/model id asked first. Default in cloudflare.config.ts (anthropic/claude-haiku-5.5).
 # AI_MODEL=anthropic/claude-haiku-5.5
-# Comma-separated vendor/model ids OpenRouter tries, in order, when AI_MODEL fails. Default in wrangler.jsonc.
+# Comma-separated vendor/model ids OpenRouter tries, in order, when AI_MODEL fails. Default in cloudflare.config.ts.
 # Empty means no fallback model.
 # AI_FALLBACK_MODELS=google/gemini-3.8-flash
 
@@ -65,6 +65,12 @@ OPENROUTER_API_KEY=
 # build, open in development. A value that is not exactly `open` never opens it. The person whose email is named signs
 # up and is the admin of the organization they create; nobody else can make an account.
 # SIGN_UP=you@example.com
+# Google and Microsoft sign-in. Set both lines of a provider, or leave them unset: either one missing leaves that
+# provider off, including One Tap. The secret stays on the server. The page receives only the Google client id.
+# GOOGLE_CLIENT_ID=
+# GOOGLE_CLIENT_SECRET=
+# MICROSOFT_CLIENT_ID=
+# MICROSOFT_CLIENT_SECRET=
 # --- Developer tools ----------------------------------------------------------------------------------------------
 
 # The Effect DevTools server's WebSocket address, for the Worker's spans in development (one client per request).

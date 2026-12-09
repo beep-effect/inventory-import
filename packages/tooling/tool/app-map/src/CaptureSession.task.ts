@@ -12,6 +12,7 @@ import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import type * as G from "graphql"
@@ -21,6 +22,7 @@ import { CaptureFinalizerDefect } from "./Capture.errors.ts"
 import type { Refusal } from "./CaptureRefusals.task.ts"
 import { captureRefusals } from "./CaptureRefusals.task.ts"
 import { readCaptureSchema } from "./CaptureSchema.task.ts"
+import { DriverEndpointReceipt } from "./DriverEndpoint.schema.ts"
 import { Decision } from "./Guard.rules.ts"
 import { GuardRequest } from "./Guard.schema.ts"
 import { harUrlFilter } from "./Har.rules.ts"
@@ -47,6 +49,18 @@ interface CapturePolicy {
 }
 
 type Session = NonNullable<Target["capture"]["session"]>
+
+/**
+ * The recording page of a verified session, on its landing surface
+ *
+ * @category models
+ */
+export interface RecordedPage {
+  readonly page: Page
+  readonly pace: SessionPace
+  /** The run's raw folder, outside every repository. */
+  readonly directory: string
+}
 
 const tab = (context: BrowserContext) =>
   Effect.try({ try: () => context.pages(), catch: () => "Could not open the capture page" }).pipe(
@@ -169,8 +183,11 @@ export const captureSession = Effect.fn("Map.captureSession")(function* <E, R>(i
   readonly target: Target
   readonly targetDirectory: string
   readonly headless: boolean
+  /** Publish a loopback debugging address on standard output once recording starts, for one driver to attach. */
+  readonly driverEndpoint?: boolean
   readonly install: (policy: CapturePolicy) => Effect.Effect<void, string>
-  readonly finish: Effect.Effect<void, E, R>
+  /** What runs while the verified session records: the page on its landing surface, its pace and the run's folder. */
+  readonly finish: (session: RecordedPage) => Effect.Effect<void, E, R>
 }): Effect.fn.Return<
   { readonly receipt: string; readonly result: CaptureManifest },
   E | string | ReadonlyArray<string> | PlatformError.PlatformError | RecordJournalError,
@@ -203,26 +220,37 @@ export const captureSession = Effect.fn("Map.captureSession")(function* <E, R>(i
   let recording = false
   // Sign-in hosts and sign-in redirects pass only on the first launch, until the landing check succeeds.
   let signingIn = false
+  // The sign-in browser closes once its landing check passes. A request it leaves unsettled as it closes, cut off by
+  // the close, stops nothing: that browser records nothing and may not write, and its handler releases nothing more.
+  let signedIn = false
+  let launches = 0
   let run: string | undefined
   return yield* withVerifiedSession({
     target,
     targetDirectory,
     headless: input.headless,
+    ...(input.driverEndpoint === undefined ? {} : { driverEndpoint: input.driverEndpoint }),
     onDirectory: (directory) => {
       run = directory
     },
-    installGuard: ({ context, pace, journal }) =>
-      input.install({
+    installGuard: ({ context, pace, journal }) => {
+      launches += 1
+      const signInBrowser = launches === 1
+      return input.install({
         context,
         target,
         pace,
         ...(journal === undefined ? {} : { journal }),
         ...(schema === undefined ? {} : { schema }),
-        stop: control.stop,
+        stop: (reason) => {
+          if (signInBrowser && signedIn) return
+          control.stop(reason)
+        },
         onRefusal: control.onRefusal,
         mayWrite: () => recording && !control.isStopped(),
         signingIn: () => signingIn && !control.isStopped()
-      }),
+      })
+    },
     signIn: ({ context, pace }) =>
       control.untilStopped(
         Effect.gen(function* () {
@@ -235,6 +263,7 @@ export const captureSession = Effect.fn("Map.captureSession")(function* <E, R>(i
           const landed = yield* landing({ page, session, timeout: input.headless ? 30000 : 0 })
           signingIn = false
           if (!landed) return yield* Effect.fail("The signed-in page changed during verification.")
+          signedIn = true
         }).pipe(
           Effect.ensuring(
             Effect.sync(() => {
@@ -254,10 +283,10 @@ export const captureSession = Effect.fn("Map.captureSession")(function* <E, R>(i
           }
         })
       ),
-    record: ({ context, directory, pace }) =>
+    record: ({ context, directory, pace, driverEndpoint }) =>
       recordNetwork({
         context,
-        target: Target.make({ ...target, folders: { ...target.folders, raw: directory } }),
+        target: Target.make(Struct.assign(target, { folders: { ...target.folders, raw: directory } })),
         targetDirectory,
         during: (attach) =>
           control.untilStopped(
@@ -271,8 +300,13 @@ export const captureSession = Effect.fn("Map.captureSession")(function* <E, R>(i
                   yield* navigate({ page, url: session.landingUrl, pace })
                   if (!(yield* landing({ page, session, timeout: 15000 })))
                     return yield* Effect.fail("The recorded landing surface was lost.")
-                  yield* Console.error("Recording the verified session. Press Enter or close standard input to finish.")
-                  yield* input.finish
+                  if (O.isSome(driverEndpoint)) {
+                    const published = yield* S.encodeEffect(DriverEndpointReceipt)({
+                      driverEndpoint: driverEndpoint.value
+                    }).pipe(Effect.mapError(() => "The driver endpoint could not be published."))
+                    yield* Console.log(published)
+                  }
+                  yield* input.finish({ page, pace, directory })
                   if (control.isStopped())
                     return yield* Effect.fail("The capture session ended after a policy refusal.")
                 },

@@ -17,9 +17,10 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as TestSchema from "effect/testing/TestSchema"
 
-import { RowDecision, decisionOf } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { RowPlace } from "@inventory/catalog-contract/Import/values/RowPlace.value"
 import { StoredChoice } from "@inventory/catalog-contract/Import/values/StoredChoice.value"
 import {
@@ -37,8 +38,8 @@ import { GroupRows } from "@inventory/catalog-domain/Review/values/GroupRows.val
 import { Part } from "@inventory/catalog-domain/Review/values/Part.value"
 import { Patch } from "@inventory/catalog-domain/Review/values/Patch.value"
 
-const typedSku = decisionOf({ edits: { sku: "HB-8" } })
-const typed = (uom: string) => decisionOf({ edits: { uom } })
+const typedSku = RowDecision.fromParts({ edits: { sku: "HB-8" } })
+const typed = (uom: string) => RowDecision.fromParts({ edits: { uom } })
 const typeUom = (value: string) => Patch.cases.Edit.make({ kind: "Edit", column: "uom", value })
 const acceptUom = Patch.cases.Accept.make({ kind: "Accept", column: "uom", lift: false })
 const revertUom = Patch.cases.Revert.make({ kind: "Revert", column: "uom" })
@@ -65,8 +66,8 @@ describe("the fold, one example a rule", () => {
       groups: [groupOf(5, [Part.make({ patch: acceptUom, rows: ["row-1", "row-2"] })], 0)]
     })
     expect(fold(instances)).toEqual({
-      "row-1": decisionOf({ accepted: ["uom"], edits: { sku: "HB-8" } }),
-      "row-2": decisionOf({ accepted: ["uom"] })
+      "row-1": RowDecision.fromParts({ accepted: ["uom"], edits: { sku: "HB-8" } }),
+      "row-2": RowDecision.fromParts({ accepted: ["uom"] })
     })
     expect(coveredIn(instances, "row-1")).toBe(true)
   })
@@ -106,8 +107,10 @@ describe("the fold, one example a rule", () => {
       own: {},
       groups: [groupOf(2, [Part.make({ patch: leaveOut, rows: ["row-1", "row-1"] })], 0)]
     })
-    expect(fold(instances)).toEqual({ "row-1": decisionOf({ place: RowPlace.cases.Kept.make({}) }) })
-    expect(fold(twice)).toEqual({ "row-1": decisionOf({ place: RowPlace.cases.LeftOut.make({ wasKept: false }) }) })
+    expect(fold(instances)).toEqual({ "row-1": RowDecision.fromParts({ place: RowPlace.cases.Kept.make({}) }) })
+    expect(fold(twice)).toEqual({
+      "row-1": RowDecision.fromParts({ place: RowPlace.cases.LeftOut.make({ wasKept: false }) })
+    })
     expect(patchesOver(twice, "row-1")).toEqual([leaveOut])
   })
 })
@@ -116,20 +119,20 @@ describe("one patch on a row's decision", () => {
   it("an accept is the field's last word: it is no longer among the undone ones, whatever `lift` says", () => {
     const undone = applyPatch(O.none(), revertUom)
     const lifting = Patch.cases.Accept.make({ kind: "Accept", column: "uom", lift: true })
-    expect(undone).toEqual(decisionOf({ reverted: ["uom"] }))
-    expect(applyPatch(O.some(undone), acceptUom)).toEqual(decisionOf({ accepted: ["uom"] }))
-    expect(applyPatch(O.some(undone), lifting)).toEqual(decisionOf({ accepted: ["uom"] }))
+    expect(undone).toEqual(RowDecision.fromParts({ reverted: ["uom"] }))
+    expect(applyPatch(O.some(undone), acceptUom)).toEqual(RowDecision.fromParts({ accepted: ["uom"] }))
+    expect(applyPatch(O.some(undone), lifting)).toEqual(RowDecision.fromParts({ accepted: ["uom"] }))
   })
 
   it("an undo of a field takes it out of the accepted ones", () => {
-    expect(applyPatch(O.some(decisionOf({ accepted: ["uom", "name"] })), revertUom)).toEqual(
-      decisionOf({ accepted: ["name"], reverted: ["uom"] })
+    expect(applyPatch(O.some(RowDecision.fromParts({ accepted: ["uom", "name"] })), revertUom)).toEqual(
+      RowDecision.fromParts({ accepted: ["name"], reverted: ["uom"] })
     )
   })
 
   it("a typed value replaces the one typed before, and leaves the other fields", () => {
-    expect(applyPatch(O.some(decisionOf({ edits: { uom: "EA", sku: "HB-8" } })), typeUom("KG"))).toEqual(
-      decisionOf({ edits: { sku: "HB-8", uom: "KG" } })
+    expect(applyPatch(O.some(RowDecision.fromParts({ edits: { uom: "EA", sku: "HB-8" } })), typeUom("KG"))).toEqual(
+      RowDecision.fromParts({ edits: { sku: "HB-8", uom: "KG" } })
     )
   })
 
@@ -137,32 +140,34 @@ describe("one patch on a row's decision", () => {
     const out = O.none().pipe(applyPatch(keep), O.some, applyPatch(leaveOut))
     expect(out.place).toEqual(RowPlace.cases.LeftOut.make({ wasKept: true }))
     expect(applyPatch(O.some(out), putBack).place).toEqual(RowPlace.cases.Kept.make({}))
-    expect(applyPatch(O.some(applyPatch(O.none(), leaveOut)), putBack)).toEqual(decisionOf({}))
+    expect(applyPatch(O.some(applyPatch(O.none(), leaveOut)), putBack)).toEqual(RowDecision.fromParts({}))
   })
 
   it("a row put back that was never left out stays where it is", () => {
-    expect(applyPatch(O.some(decisionOf({ place: RowPlace.cases.Kept.make({}) })), putBack).place).toEqual(
+    expect(applyPatch(O.some(RowDecision.fromParts({ place: RowPlace.cases.Kept.make({}) })), putBack).place).toEqual(
       RowPlace.cases.Kept.make({})
     )
   })
 
   it("the answer for a stored item is held apart from the typed values", () => {
     const answered = applyPatch(O.some(typedSku), Patch.cases.Stored.make({ kind: "Stored", choice: "Keep" }))
-    expect(answered).toEqual(decisionOf({ edits: { sku: "HB-8" }, stored: StoredChoice.cases.Keep.make({}) }))
+    expect(answered).toEqual(
+      RowDecision.fromParts({ edits: { sku: "HB-8" }, stored: StoredChoice.cases.Keep.make({}) })
+    )
   })
 
   it("a patch that names no field of an item is no patch", () => {
-    expect(S.is(Patch)({ kind: "Edit", column: "storedItem", value: "keep" })).toBe(false)
-    expect(S.is(Patch)({ kind: "Edit", column: "uom", value: "KG" })).toBe(true)
+    expect(Patch.is({ kind: "Edit", column: "storedItem", value: "keep" })).toBe(false)
+    expect(Patch.is({ kind: "Edit", column: "uom", value: "KG" })).toBe(true)
   })
 
   it("an edit's value is bounded as a decision's typed value is, so a patch that decodes can be laid", () => {
     const longest = Str.repeat(32767)("x")
-    expect(S.is(Patch)({ kind: "Edit", column: "description", value: longest })).toBe(true)
-    expect(S.is(Patch)({ kind: "Edit", column: "description", value: `${longest}x` })).toBe(false)
+    expect(Patch.is({ kind: "Edit", column: "description", value: longest })).toBe(true)
+    expect(Patch.is({ kind: "Edit", column: "description", value: `${longest}x` })).toBe(false)
     expect(
       applyPatch(O.none(), Patch.cases.Edit.make({ kind: "Edit", column: "description", value: longest }))
-    ).toEqual(decisionOf({ edits: { description: longest } }))
+    ).toEqual(RowDecision.fromParts({ edits: { description: longest } }))
   })
 })
 
@@ -192,7 +197,7 @@ class Generated extends S.Opaque<Generated, { readonly brand: unique symbol }>()
 ) {}
 
 const laid = (patches: ReadonlyArray<Patch>): RowDecision =>
-  A.reduce(patches, decisionOf({}), (decision, patch) => applyPatch(O.some(decision), patch))
+  A.reduce(patches, RowDecision.fromParts({}), (decision, patch) => applyPatch(O.some(decision), patch))
 
 const instancesOf = (generated: Generated): Instances =>
   Instances.make({
@@ -227,13 +232,13 @@ describe("the fold, over any instances", () => {
 
   it.prop("reads the same however the groups are listed", [Generated], ([generated]) => {
     const instances = instancesOf(Generated.make(generated))
-    expect(fold({ ...instances, groups: A.reverse(instances.groups) })).toEqual(fold(instances))
+    expect(fold(Struct.assign(instances, { groups: A.reverse(instances.groups) }))).toEqual(fold(instances))
   })
 
   it.prop("reads a group taken back as if it had never been made", [Generated], ([generated]) => {
     const instances = instancesOf(Generated.make(generated))
     const inForce = A.filter(instances.groups, (group) => group.undoneAt === 0)
-    expect(fold({ ...instances, groups: inForce })).toEqual(fold(instances))
+    expect(fold(Struct.assign(instances, { groups: inForce }))).toEqual(fold(instances))
   })
 
   it.prop(
@@ -241,8 +246,8 @@ describe("the fold, over any instances", () => {
     [Generated],
     ([generated]) => {
       const instances = instancesOf(Generated.make(generated))
-      const own = R.map(instances.own, (held) => ({ ...held, change: instances.groups.length }))
-      expect(R.filter(fold({ ...instances, own }), (_decision, row) => R.has(own, row))).toEqual(
+      const own = R.map(instances.own, (held) => Struct.assign(held, { change: instances.groups.length }))
+      expect(R.filter(fold(Struct.assign(instances, { own })), (_decision, row) => R.has(own, row))).toEqual(
         R.map(own, (held) => held.decision)
       )
     }
@@ -253,8 +258,8 @@ describe("the fold, over any instances", () => {
     [Generated],
     Effect.fnUntraced(function* ([generated]): Effect.fn.Return<void, S.SchemaError> {
       for (const decision of R.values(fold(instancesOf(Generated.make(generated))))) {
-        const stored = yield* S.encodeEffect(RowDecision)(decision)
-        const read = yield* S.decodeEffect(RowDecision)(stored)
+        const stored = yield* RowDecision.encodeEffect(decision)
+        const read = yield* RowDecision.decodeEffect(stored)
         expect(read).toEqual(decision)
         expect(A.intersection(decision.accepted, decision.reverted)).toEqual([])
       }

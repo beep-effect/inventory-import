@@ -32,7 +32,6 @@ import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { ConfigFile, TestFile, TypeScriptFile } from "../../../Text.schema.ts"
@@ -121,15 +120,15 @@ const readsLength = (value: unknown): boolean => {
   const node = bare(value)
   if (!isNode(node)) return false
   if (node.type === "MemberExpression") return node["computed"] !== true && isNamed(node["property"], ["length"])
-  if (node.type !== "CallExpression") return false
-  const callee = bare(node["callee"])
-  return (
-    isNode(callee) &&
-    callee.type === "MemberExpression" &&
-    isNamed(callee["object"], lengthModules) &&
-    isNamed(callee["property"], ["length"])
-  )
+  return node.type === "CallExpression" && callsLength(bare(node["callee"]))
 }
+
+/** Whether a callee is the length function of `effect/Array` or `effect/String`: `A.length`, `Str.length`. */
+const callsLength = (callee: unknown): boolean =>
+  isNode(callee) &&
+  callee.type === "MemberExpression" &&
+  isNamed(callee["object"], lengthModules) &&
+  isNamed(callee["property"], ["length"])
 
 const isNumber: {
   (number: number): (value: unknown) => boolean
@@ -152,12 +151,24 @@ const comparesLength = (node: Node): boolean => {
   const left = node["left"]
   const right = node["right"]
   if (!A.contains(comparisons, operator)) return false
-  if ((readsLength(left) && isNumber(right, 0)) || (isNumber(left, 0) && readsLength(right))) return true
   return (
-    (readsLength(left) && isNumber(right, 1) && (operator === ">=" || operator === "<")) ||
-    (isNumber(left, 1) && readsLength(right) && (operator === "<=" || operator === ">"))
+    lengthAgainst({ length: left, number: right, bound: 0 }) ||
+    lengthAgainst({ length: right, number: left, bound: 0 }) ||
+    (lengthAgainst({ length: left, number: right, bound: 1 }) && A.contains([">=", "<"], operator)) ||
+    (lengthAgainst({ length: right, number: left, bound: 1 }) && A.contains(["<=", ">"], operator))
   )
 }
+
+/** Whether one side of a comparison reads a length and the other is the given number. */
+const lengthAgainst = ({
+  length,
+  number,
+  bound
+}: {
+  readonly length: unknown
+  readonly number: unknown
+  readonly bound: number
+}): boolean => readsLength(length) && isNumber(number, bound)
 
 /** The values a node uses as a condition: a statement's or a `?:`'s test, `&&` and `||` operands, `Boolean(…)`. */
 const conditionsOf = (node: Node): ReadonlyArray<unknown> =>
@@ -197,20 +208,25 @@ const conditionsOf = (node: Node): ReadonlyArray<unknown> =>
  *
  * @category getters
  */
-export const emptinessTests = (program: Node): ReadonlyArray<number> =>
-  A.flatMap(nodesOf(program), (node): ReadonlyArray<number> => {
-    if (node.type === "BinaryExpression") {
-      const emptyText =
-        A.contains(equalities, operatorOf(node)) && (isEmptyText(node["left"]) || isEmptyText(node["right"]))
-      return comparesLength(node) || emptyText ? [node.start] : []
-    }
-    if (node.type === "UnaryExpression")
-      return operatorOf(node) === "!" && readsLength(node["argument"]) ? [node.start] : []
-    return A.flatMap(conditionsOf(node), (condition): ReadonlyArray<number> => {
-      const tested = bare(condition)
-      return isNode(tested) && readsLength(tested) ? [tested.start] : []
-    })
-  })
+export const emptinessTests = (program: Node): ReadonlyArray<number> => A.flatMap(nodesOf(program), emptinessTestsAt)
+
+/** Whether a comparison tests text against the empty string by equality. */
+const comparesEmptyText = (node: Node): boolean =>
+  A.contains(equalities, operatorOf(node)) && (isEmptyText(node["left"]) || isEmptyText(node["right"]))
+
+/** The offset of a condition that tests a length for truth, if it does. */
+const lengthCondition = (condition: unknown): ReadonlyArray<number> => {
+  const tested = bare(condition)
+  return isNode(tested) && readsLength(tested) ? [tested.start] : []
+}
+
+/** The emptiness tests one node of the tree makes: a comparison, a `!` of a length, or a length as a condition. */
+const emptinessTestsAt = (node: Node): ReadonlyArray<number> => {
+  if (node.type === "BinaryExpression") return comparesLength(node) || comparesEmptyText(node) ? [node.start] : []
+  if (node.type === "UnaryExpression")
+    return operatorOf(node) === "!" && readsLength(node["argument"]) ? [node.start] : []
+  return A.flatMap(conditionsOf(node), lengthCondition)
+}
 
 /** The array methods `preferEffectArray` leaves alone, each with its `effect/Array` twin. */
 const nativeArrayMethods: ReadonlyArray<string> = [
@@ -228,7 +244,6 @@ const nativeArrayMethods: ReadonlyArray<string> = [
 const nativeArrayStatics: ReadonlyArray<string> = ["from", "of"]
 
 /** A TypeScript file, the only kind ID-3 reads: the `.mjs` scripts are outside the type-check. */
-const isTypeScript = S.is(TypeScriptFile)
 
 /**
  * The offsets of every call of a native array method `@effect/tsgo` does not flag (ID-3): `xs.includes(x)`,
@@ -278,7 +293,7 @@ export const nativeArrayCalls: {
    */
   (program: Node, read: ListedSource): ReadonlyArray<number>
 } = dual(2, (program: Node, read: ListedSource): ReadonlyArray<number> => {
-  if (!isTypeScript(read.file)) return []
+  if (!TypeScriptFile.is(read.file)) return []
   const modules = namespaceImports(program)
   return A.flatMap(nodesOf(program), (node): ReadonlyArray<number> =>
     A.some(memberCallees(node), (callee) => isNativeArrayMember(callee, modules)) ? [node.start] : []
@@ -324,29 +339,112 @@ const namespaceImports = (program: Node): ReadonlyArray<string> =>
     statement.type === "ImportDeclaration" ? A.flatMap(nodes(statement["specifiers"]), namespaceName) : []
   )
 
-/** One comment, as `oxc-parser` gives it. */
-interface Comment {
+/**
+ * One comment of a file, as `oxc-parser` gives it.
+ *
+ * **Details**
+ *
+ * `type` is `Line` for a `//` comment and `Block` for a `/* *\/` one. `value` is the text between the markers, the
+ * line end left out. `start` and `end` are offsets into the text that was parsed, `end` the offset after the comment.
+ *
+ * @category models
+ */
+export interface SourceComment {
+  /** `Line` or `Block`. */
   readonly type: string
+  /** The text between the markers. */
   readonly value: string
+  /** Where the comment starts. */
   readonly start: number
+  /** The offset after its last character. */
+  readonly end: number
 }
 
-const asComment = (value: unknown): O.Option<Comment> =>
-  P.isObject(value) && P.isString(value["type"]) && P.isString(value["value"]) && P.isNumber(value["start"])
-    ? O.some({ type: value["type"], value: value["value"], start: value["start"] })
+const asComment = (value: unknown): O.Option<SourceComment> =>
+  P.isObject(value) &&
+  P.isString(value["type"]) &&
+  P.isString(value["value"]) &&
+  P.isNumber(value["start"]) &&
+  P.isNumber(value["end"])
+    ? O.some({ type: value["type"], value: value["value"], start: value["start"], end: value["end"] })
     : O.none()
 
-/** A tool's directive comment, which may come before a header: a TypeScript directive, `/// <reference …>`, `// oxlint-…`. */
-const isToolDirective = (comment: Comment): boolean =>
+/**
+ * Every comment the parser gave for a file, in the order of the source.
+ *
+ * **Example** (Reading a file's comments in order)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+ * import { commentsOf } from "./idiomsCode.ts"
+ * import { parsedAs } from "./tryCode.ts"
+ *
+ * const file = "a.ts"
+ * const source = "// a\n/* b *\/\nexport {}"
+ * const parsed = parsedAs({ file, source })
+ * A.map(commentsOf({ file, source, comments: parsed.comments }), (comment) => comment.type) // => ["Line", "Block"]
+ * ```
+ *
+ * @category getters
+ */
+export const commentsOf = (read: ListedSource): ReadonlyArray<SourceComment> =>
+  A.sort(
+    A.filterMap(read.comments, Filter.fromPredicateOption(asComment)),
+    Order.mapInput(Order.Number, (comment: SourceComment) => comment.start)
+  )
+
+/**
+ * Whether a comment is a tool's directive, which may come before a header: a TypeScript directive,
+ * `/// <reference …>`, `// oxlint-…`, `// eslint-…`.
+ *
+ * **Example** (Telling a TypeScript directive from a plain comment)
+ *
+ * ```ts
+ * import { isToolDirective } from "./idiomsCode.ts"
+ *
+ * isToolDirective({ type: "Line", value: " @ts-nocheck", start: 0, end: 14 }) // => true
+ * isToolDirective({ type: "Line", value: " The module.", start: 0, end: 14 }) // => false
+ * ```
+ *
+ * @category predicates
+ */
+export const isToolDirective = (comment: SourceComment): boolean =>
   /^\s*(?:@ts-|oxlint-|eslint-)/.test(comment.value) ||
   (comment.type === "Line" && /^\/\s*<(?:reference|amd-module)\b/.test(comment.value))
 
-/** A JSDoc block: `/** … *\/`. */
-const isJsDoc = (comment: Comment): boolean =>
+/**
+ * Whether a comment is a JSDoc block: `/** … *\/`.
+ *
+ * **Example** (Telling a JSDoc block from a plain block)
+ *
+ * ```ts
+ * import { isJsDoc } from "./idiomsCode.ts"
+ *
+ * isJsDoc({ type: "Block", value: "* A doc. ", start: 0, end: 13 }) // => true
+ * isJsDoc({ type: "Block", value: " A note. ", start: 0, end: 13 }) // => false
+ * ```
+ *
+ * @category predicates
+ */
+export const isJsDoc = (comment: SourceComment): boolean =>
   comment.type === syntaxNodeTypes.Block && Str.startsWith("*")(comment.value)
 
-/** A JSDoc block in I3's form, closed by `@packageDocumentation`. */
-const isHeader = (comment: Comment): boolean => isJsDoc(comment) && /@packageDocumentation\b/.test(comment.value)
+/**
+ * Whether a comment is a header in I3's form: a JSDoc block closed by `@packageDocumentation`.
+ *
+ * **Example** (Telling a module header from a declaration's doc)
+ *
+ * ```ts
+ * import { isHeader } from "./idiomsCode.ts"
+ *
+ * isHeader({ type: "Block", value: "* A lead.\n * @packageDocumentation ", start: 0, end: 40 }) // => true
+ * isHeader({ type: "Block", value: "* A doc. ", start: 0, end: 13 }) // => false
+ * ```
+ *
+ * @category predicates
+ */
+export const isHeader = (comment: SourceComment): boolean =>
+  isJsDoc(comment) && /@packageDocumentation\b/.test(comment.value)
 
 /** Whether a statement is a directive, such as `"use client"`. */
 const isDirectiveStatement = (statement: Node): boolean => P.isString(statement["directive"])
@@ -364,10 +462,9 @@ const isDirectiveStatement = (statement: Node): boolean => P.isString(statement[
  *
  * @category predicates
  */
-export const isTest = S.is(TestFile)
+export const isTest = TestFile.is
 
 /** A tool's configuration file: `vite.config.ts`, `vitest.config.ts`, `oxlint.config.ts` and the like. */
-const isConfig = S.is(ConfigFile)
 
 /**
  * Whether a file is one of our own source modules, which must open with a header (I3): not a test, a config file or
@@ -383,7 +480,7 @@ const isConfig = S.is(ConfigFile)
  *
  * @category predicates
  */
-export const isSourceModule = (file: string): boolean => !isTest(file) && !isConfig(file) && !isVendoredUi(file)
+export const isSourceModule = (file: string): boolean => !isTest(file) && !ConfigFile.is(file) && !isVendoredUi(file)
 
 /**
  * The offset of a file's header that breaks I3, of its first line when a source module has none, or of the header's
@@ -429,13 +526,7 @@ export const headersBroken: {
    */
   (program: Node, read: ListedSource): ReadonlyArray<number>
 } = dual(2, (program: Node, read: ListedSource): ReadonlyArray<number> => {
-  const statements = A.isArray(program["body"]) ? A.filter(program["body"], isNode) : []
-  const comments = A.sort(
-    A.filter(A.filterMap(read.comments, Filter.fromPredicateOption(asComment)), (comment) => !isToolDirective(comment)),
-    Order.mapInput(Order.Number, (comment: Comment) => comment.start)
-  )
-  const before = (at: number) => A.filter(comments, (comment) => comment.start < at)
-  const firstStatement = O.match(A.head(statements), { onNone: () => read.source.length, onSome: (s) => s.start })
+  const { statements, before, firstStatement } = headerFacts({ program, read })
   const source = isSourceModule(read.file)
   return O.match(A.head(before(firstStatement)), {
     onSome: (opening) =>
@@ -444,20 +535,82 @@ export const headersBroken: {
   })
 })
 
+/** What I3 reads of a file: its statements, its comments before an offset (no tool's directive), its first statement. */
+interface HeaderFacts {
+  readonly statements: ReadonlyArray<Node>
+  readonly before: (at: number) => ReadonlyArray<SourceComment>
+  readonly firstStatement: number
+}
+
+/** What I3 reads of a file, read once for the law and for the header it names. */
+const headerFacts = (file: { readonly program: Node; readonly read: ListedSource }): HeaderFacts => {
+  const statements = A.isArray(file.program["body"]) ? A.filter(file.program["body"], isNode) : []
+  const comments = A.filter(commentsOf(file.read), (comment) => !isToolDirective(comment))
+  const before = (at: number) => A.filter(comments, (comment) => comment.start < at)
+  const firstStatement = O.match(A.head(statements), { onNone: () => file.read.source.length, onSome: (s) => s.start })
+  return { statements, before, firstStatement }
+}
+
+/**
+ * The comment I3 reads as a file's header: the first before the first statement, past a hashbang and the tool's
+ * directive comments; none when no comment comes before the first statement.
+ *
+ * **Example** (Reading the header past a TypeScript directive)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { openingComment } from "./idiomsCode.ts"
+ * import { parsedAs } from "./tryCode.ts"
+ *
+ * const file = "a.ts"
+ * const source = "// @ts-nocheck\n// The module.\n\nexport {}"
+ * const parsed = parsedAs({ file, source })
+ * const read = { file, source, comments: parsed.comments }
+ * O.map(openingComment({ program: O.getOrThrow(parsed.program), read }), (comment) => comment.value) // => O.some(" The module.")
+ * ```
+ *
+ * @category getters
+ */
+export const openingComment = (file: {
+  readonly program: Node
+  readonly read: ListedSource
+}): O.Option<SourceComment> => {
+  const { before, firstStatement } = headerFacts(file)
+  return A.head(before(firstStatement))
+}
+
+/**
+ * Whether a blank line follows an offset of a text, or only white space does (IM-2).
+ *
+ * **Example** (Telling a header a blank line follows)
+ *
+ * ```ts
+ * import { followedByBlank } from "./idiomsCode.ts"
+ *
+ * followedByBlank({ source: "// a\n\nexport {}", end: 4 }) // => true
+ * followedByBlank({ source: "// a\nexport {}", end: 4 }) // => false
+ * ```
+ *
+ * @category predicates
+ */
+export const followedByBlank = (at: { readonly source: string; readonly end: number }): boolean => {
+  const rest = Str.slice(at.end)(at.source)
+  return Str.isEmpty(Str.trim(rest)) || /^[ \t]*\r?\n[ \t]*\r?\n/.test(rest)
+}
+
 /** A header's end, when the line after it is not blank and the file goes on (IM-2). */
 const blankAfter: {
-  (source: string): (header: Comment) => ReadonlyArray<number>
-  (header: Comment, source: string): ReadonlyArray<number>
-} = dual(2, (header: Comment, source: string): ReadonlyArray<number> => {
+  (source: string): (header: SourceComment) => ReadonlyArray<number>
+  (header: SourceComment, source: string): ReadonlyArray<number>
+} = dual(2, (header: SourceComment, source: string): ReadonlyArray<number> => {
   const end = header.start + Str.length(header.value) + 4
-  const rest = Str.slice(end)(source)
-  return Str.isEmpty(Str.trim(rest)) || /^[ \t]*\r?\n[ \t]*\r?\n/.test(rest) ? [] : [end]
+  return followedByBlank({ source, end }) ? [] : [end]
 })
 
 /** No comment before the first statement: one that follows an opening "use client" is a header in the wrong place. */
 const misplacedHeader = (file: {
   readonly statements: ReadonlyArray<Node>
-  readonly comments: (at: number) => ReadonlyArray<Comment>
+  readonly comments: (at: number) => ReadonlyArray<SourceComment>
   readonly firstStatement: number
   readonly source: boolean
   readonly length: number

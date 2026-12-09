@@ -14,15 +14,17 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
+import * as Struct from "effect/Struct"
 
 import { SaveAnswer } from "../primitives/CellEdit.state.ts"
-import { cannotHoldWords, conflictWords, logWords } from "../primitives/EditWords.data.ts"
+import { conflictWords, logWords, refusedWords } from "../primitives/EditWords.data.ts"
 import type { RecordKey, Revision } from "./Edit.ts"
 import { CellEdit, EditLog, EditValue, LogNote, SavedEdit, SentEdit, UndoRefused } from "./Edit.ts"
 
@@ -36,15 +38,19 @@ export interface AfterSent {
   readonly notes: ReadonlyArray<LogNote>
 }
 
-const withEdits = (
-  log: EditLog,
-  change: {
-    readonly edits?: ReadonlyArray<SavedEdit>
-    readonly wrote?: HashMap.HashMap<RecordKey, Revision>
-    readonly out?: HashSet.HashSet<RecordKey>
-  }
-): EditLog =>
+// What a change to the log sets: any of its entries, its rows' revisions this visit wrote, and its rows out.
+interface LogChange {
+  readonly edits?: ReadonlyArray<SavedEdit>
+  readonly wrote?: HashMap.HashMap<RecordKey, Revision>
+  readonly out?: HashSet.HashSet<RecordKey>
+}
+
+const withEdits: {
+  (change: LogChange): (log: EditLog) => EditLog
+  (log: EditLog, change: LogChange): EditLog
+} = dual(2, (log: EditLog, change: LogChange): EditLog =>
   EditLog.make({ edits: log.edits, wrote: log.wrote, out: log.out, ...change })
+)
 
 /**
  * The log with every entry of `row` taken out: an undo of it was refused, so that record will not be unchanged again.
@@ -69,26 +75,37 @@ export const sending: {
 } = dual(2, (log: EditLog, row: RecordKey): EditLog => withEdits(log, { out: HashSet.add(log.out, row) }))
 
 // The row's earlier entries out, with the note when there were any.
-const dropRow = (log: EditLog, row: RecordKey, note: LogNote): AfterSent => {
+const dropRow: {
+  (row: RecordKey, note: LogNote): (log: EditLog) => AfterSent
+  (log: EditLog, row: RecordKey, note: LogNote): AfterSent
+} = dual(3, (log: EditLog, row: RecordKey, note: LogNote): AfterSent => {
   const kept = forgetRow(log, row)
   return { log: kept, notes: kept.edits.length < log.edits.length ? [note] : [] }
-}
+})
 
-const afterSave = (log: EditLog, edit: CellEdit, answer: SaveAnswer): AfterSent => {
+const afterSave: {
+  (edit: CellEdit, answer: SaveAnswer): (log: EditLog) => AfterSent
+  (log: EditLog, edit: CellEdit, answer: SaveAnswer): AfterSent
+} = dual(3, (log: EditLog, edit: CellEdit, answer: SaveAnswer): AfterSent => {
   if (!SaveAnswer.guards.Saved(answer)) return { log, notes: [] }
   const { saved } = answer
   // Written by this save: answered one revision on from the one it was sent at, and sent at the one this visit last
   // wrote (or at the first this visit saw of the row).
   const wroteIt = saved === edit.revision + 1
-  const chained = O.match(HashMap.get(log.wrote, edit.row), {
-    onNone: () => true,
-    onSome: (wrote) => wrote === edit.revision
-  })
+  const chained = log.wrote.pipe(
+    HashMap.get(edit.row),
+    O.match({
+      onNone: () => true,
+      onSome: (wrote) => wrote === edit.revision
+    })
+  )
   const dropped =
-    wroteIt && chained ? { log, notes: [] } : dropRow(log, edit.row, LogNote.cases.EarlierDropped.make({ row: edit.row }))
+    wroteIt && chained
+      ? { log, notes: [] }
+      : dropRow(log, edit.row, LogNote.cases.EarlierDropped.make({ row: edit.row }))
   const wrote = HashMap.set(dropped.log.wrote, edit.row, saved)
   if (!wroteIt) return { log: withEdits(dropped.log, { wrote }), notes: dropped.notes }
-  const entry = SavedEdit.make({ ...edit, saved })
+  const entry = SavedEdit.make(Struct.assign(edit, { saved }))
   // The value it replaced is not one its column can hold: nothing is written back, so the edit is not undone.
   if (EditValue.guards.NotOwn(edit.before))
     return {
@@ -96,9 +113,12 @@ const afterSave = (log: EditLog, edit: CellEdit, answer: SaveAnswer): AfterSent 
       notes: A.append(dropped.notes, LogNote.cases.CannotUndo.make({ edit: entry }))
     }
   return { log: withEdits(dropped.log, { wrote, edits: A.prepend(dropped.log.edits, entry) }), notes: dropped.notes }
-}
+})
 
-const afterUndo = (log: EditLog, edit: CellEdit, answer: SaveAnswer): AfterSent => {
+const afterUndo: {
+  (edit: CellEdit, answer: SaveAnswer): (log: EditLog) => AfterSent
+  (log: EditLog, edit: CellEdit, answer: SaveAnswer): AfterSent
+} = dual(3, (log: EditLog, edit: CellEdit, answer: SaveAnswer): AfterSent => {
   const refused = dropRow(log, edit.row, LogNote.cases.NotUndone.make({ row: edit.row }))
   if (!SaveAnswer.guards.Saved(answer) || answer.saved !== edit.revision + 1)
     return { log: refused.log, notes: [LogNote.cases.NotUndone.make({ row: edit.row })] }
@@ -111,7 +131,7 @@ const afterUndo = (log: EditLog, edit: CellEdit, answer: SaveAnswer): AfterSent 
     }),
     notes: []
   }
-}
+})
 
 /**
  * The log after the source answered what this visit sent, and what the line says of it.
@@ -154,20 +174,22 @@ export const afterSent: {
 export const undoOf: {
   (rows: HashMap.HashMap<RecordKey, Revision>): (log: EditLog) => Result.Result<CellEdit, UndoRefused>
   (log: EditLog, rows: HashMap.HashMap<RecordKey, Revision>): Result.Result<CellEdit, UndoRefused>
-} = dual(
-  2,
-  (log: EditLog, rows: HashMap.HashMap<RecordKey, Revision>): Result.Result<CellEdit, UndoRefused> =>
-    O.match(A.head(log.edits), {
-      onNone: () => Result.fail(UndoRefused.cases.Nothing.make({})),
-      onSome: (entry) =>
-        O.match(log.out.pipe(A.fromIterable, A.head), {
-          onSome: (row) => Result.fail(UndoRefused.cases.StillSaving.make({ row })),
-          onNone: () => {
-            const wrote = O.getOrElse(HashMap.get(log.wrote, entry.row), () => entry.saved)
-            const changed = O.match(HashMap.get(rows, entry.row), {
-              onNone: () => true,
-              onSome: (held) => held > wrote
-            })
+} = dual(2, (log: EditLog, rows: HashMap.HashMap<RecordKey, Revision>): Result.Result<CellEdit, UndoRefused> =>
+  O.match(A.head(log.edits), {
+    onNone: () => Result.fail(UndoRefused.cases.Nothing.make({})),
+    onSome: (entry) =>
+      O.match(log.out.pipe(A.fromIterable, A.head), {
+        onSome: (row) => Result.fail(UndoRefused.cases.StillSaving.make({ row })),
+        onNone: () => {
+          // The undo, against the revision this visit last wrote to the row.
+          const undoAt = (wrote: Revision): Result.Result<CellEdit, UndoRefused> => {
+            const changed = rows.pipe(
+              HashMap.get(entry.row),
+              O.match({
+                onNone: () => true,
+                onSome: (held) => held > wrote
+              })
+            )
             return changed
               ? Result.fail(UndoRefused.cases.ChangedSince.make({ row: entry.row }))
               : Result.succeed(
@@ -180,8 +202,11 @@ export const undoOf: {
                   })
                 )
           }
-        })
-    })
+          // A row this visit wrote since the entry's save is undone against that write; else against the save.
+          return log.wrote.pipe(HashMap.get(entry.row), O.match({ onNone: () => undoAt(entry.saved), onSome: undoAt }))
+        }
+      })
+  })
 )
 
 // -----------------------------------------------------------------------------
@@ -208,7 +233,7 @@ export const cannotUndoSentence = (input: {
   readonly old: string
   readonly now: string
 }): string =>
-  `${input.title} · ${input.label}: ${logWords.setTo} ${input.now} · ${input.label} ${cannotHoldWords} ${input.old}, ${logWords.cannotUndo}`
+  `${input.title} · ${input.label}: ${logWords.setTo} ${input.now} · ${input.label} ${refusedWords.cannotHold} ${input.old}, ${logWords.cannotUndo}`
 
 /**
  * What the line says when no undo is sent, naming the record where there is one.

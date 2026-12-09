@@ -1,0 +1,262 @@
+/**
+ * The partition table and the plan read from it: a pull request allocates what its change reaches by the profile
+ * rules, a merge group and a push allocate everything, a plan with a partition removed fails the check a job runs on
+ * it, packing by weight keeps a partition that runs alone apart, and the law refuses a table that leaves a package
+ * out or names one twice. Every fixture is in memory: no git, no process.
+ *
+ * @packageDocumentation
+ */
+
+import { describe, expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
+import * as O from "effect/Option"
+import * as Struct from "effect/Struct"
+
+import { ChangeRead, ProfilePackage } from "../src/commands/Check/CheckProfile.schema.ts"
+import type { PartitionId } from "../src/commands/Check/CiPartition.schema.ts"
+import {
+  CiPlan,
+  LeftOutReason,
+  PackageSelection,
+  Partition,
+  PartitionWork
+} from "../src/commands/Check/CiPartition.schema.ts"
+import { partitions } from "../src/commands/Check/CiPartitions.data.ts"
+import { leftOut, matrixRows, packByWeight, planFor, planLines } from "../src/commands/Check/CiPlan.rules.ts"
+import type { CiEvent } from "../src/commands/Ci/Census.schema.ts"
+import { CiPartitionsFinding, partitionFindings } from "../src/commands/Laws/CiPartitions.check.ts"
+
+const pkg = (input: {
+  readonly name: string
+  readonly dir: string
+  readonly scripts: ReadonlyArray<string>
+  readonly dependencies: ReadonlyArray<string>
+}) => ProfilePackage.make(input)
+
+const checks = ["check", "lint", "test"]
+
+// A small repository with every workspace a partition or a profile rule names.
+const packages: ReadonlyArray<ProfilePackage> = [
+  pkg({
+    name: "@beep/schema",
+    dir: "packages/foundation/modeling/schema",
+    scripts: ["check", "test"],
+    dependencies: []
+  }),
+  pkg({
+    name: "@beep/repo-cli",
+    dir: "packages/tooling/tool/cli",
+    scripts: [...checks, "test:slow"],
+    dependencies: ["@beep/schema"]
+  }),
+  pkg({ name: "@inventory/docs", dir: "apps/docs", scripts: [...checks, "build"], dependencies: [] }),
+  pkg({ name: "@inventory/ontology", dir: "packages/ontology", scripts: [...checks, "reason"], dependencies: [] }),
+  pkg({
+    name: "@inventory/catalog-contract",
+    dir: "packages/catalog/contract",
+    scripts: [...checks, "mutants:sample"],
+    dependencies: ["@beep/schema"]
+  }),
+  pkg({
+    name: "@inventory/catalog-domain",
+    dir: "packages/catalog/domain",
+    scripts: [...checks, "prove", "verify", "mutants:sample"],
+    dependencies: ["@inventory/catalog-contract"]
+  }),
+  pkg({
+    name: "@inventory/catalog-host",
+    dir: "packages/catalog/host",
+    scripts: [...checks, "test:slow"],
+    dependencies: ["@inventory/catalog-domain"]
+  }),
+  pkg({
+    name: "@inventory/catalog-web",
+    dir: "packages/catalog/web",
+    scripts: [...checks, "fold"],
+    dependencies: ["@inventory/catalog-domain"]
+  }),
+  pkg({ name: "@inventory/access-contract", dir: "packages/access/contract", scripts: checks, dependencies: [] }),
+  pkg({ name: "@inventory/access-domain", dir: "packages/access/domain", scripts: checks, dependencies: [] }),
+  pkg({ name: "@inventory/access-host", dir: "packages/access/host", scripts: checks, dependencies: [] }),
+  pkg({ name: "@inventory/access-web", dir: "packages/access/web", scripts: checks, dependencies: [] }),
+  pkg({ name: "@inventory/review", dir: "packages/review", scripts: [...checks, "mutants:sample"], dependencies: [] }),
+  pkg({ name: "@inventory/model-app", dir: "apps/model", scripts: checks, dependencies: [] }),
+  pkg({ name: "@beep/infra", dir: "packages/infra", scripts: checks, dependencies: [] }),
+  pkg({
+    name: "@inventory/app",
+    dir: "apps/inventory",
+    scripts: [...checks, "build", "test:slow", "test:live"],
+    dependencies: ["@inventory/catalog-web", "@inventory/catalog-host", "@inventory/review"]
+  }),
+  pkg({ name: "@inventory/scratchpad", dir: "scratchpad", scripts: [], dependencies: [] })
+]
+
+const changeOf = (changedFiles: ReadonlyArray<string>) =>
+  ChangeRead.cases.Read.make({ base: "0123456789abcdef", packages, taskReads: [], changedFiles })
+
+const ids = (plan: CiPlan): ReadonlyArray<PartitionId> => A.map(plan.allocated, (entry) => entry.partition)
+const leftIds = (plan: CiPlan): ReadonlyArray<PartitionId> => A.map(plan.leftOut, (entry) => entry.partition)
+const everyId = A.map(partitions, (partition) => partition.id)
+const events: ReadonlyArray<CiEvent> = ["merge_group", "push"]
+
+describe("the partition table", () => {
+  it("holds the 13 jobs of the check, each id once", () => {
+    expect(everyId).toHaveLength(13)
+    expect(A.dedupe(everyId)).toHaveLength(13)
+  })
+
+  it("holds each unit of work of the fixture repository once", () => {
+    const findings = partitionFindings({ packages, table: partitions })
+    expect(findings).toHaveLength(1)
+    expect(A.every(findings, CiPartitionsFinding.guards.Held)).toBe(true)
+  })
+
+  it("refuses a table with a package's partition removed, naming its tasks", () => {
+    const table = A.filter(partitions, (partition) => partition.id !== "web")
+    const findings = partitionFindings({ packages, table })
+    expect(A.head(findings).pipe(O.exists(CiPartitionsFinding.guards.Refused))).toBe(true)
+    const missing = A.filter(findings, CiPartitionsFinding.guards.Missing)
+    expect(A.map(missing, (finding) => finding.unit)).toEqual([
+      "@inventory/catalog-web#check",
+      "@inventory/catalog-web#lint",
+      "@inventory/catalog-web#test"
+    ])
+  })
+
+  it("refuses a table that names a package twice", () => {
+    const table = A.map(partitions, (partition) =>
+      partition.id === "rest-longest"
+        ? Partition.make(
+            Struct.assign(partition, {
+              work: PartitionWork.cases.Packages.make({
+                selection: PackageSelection.cases.Named.make({
+                  packages: ["@beep/repo-cli", "@inventory/catalog-domain", "@inventory/catalog-web"]
+                }),
+                extras: []
+              })
+            })
+          )
+        : partition
+    )
+    const twice = A.filter(partitionFindings({ packages, table }), CiPartitionsFinding.guards.Twice)
+    expect(A.map(twice, (finding) => finding.unit)).toEqual([
+      "@inventory/catalog-web#check",
+      "@inventory/catalog-web#lint",
+      "@inventory/catalog-web#test"
+    ])
+    expect(A.flatMap(twice, (finding) => finding.held)).toContain("rest-longest")
+  })
+
+  it("refuses a half of the app's slow tests left out, and a name no workspace has", () => {
+    const table = A.filter(partitions, (partition) => partition.id !== "slow-app-first")
+    const missing = A.filter(partitionFindings({ packages, table }), CiPartitionsFinding.guards.Missing)
+    expect(missing).toEqual([
+      CiPartitionsFinding.cases.Missing.make({ unit: "@inventory/app#test:slow", held: ["slow-grid"] })
+    ])
+    const unknown = A.filter(
+      partitionFindings({
+        packages: A.filter(packages, (one) => one.name !== "@inventory/ontology"),
+        table: partitions
+      }),
+      CiPartitionsFinding.guards.UnknownName
+    )
+    expect(unknown).toEqual([
+      CiPartitionsFinding.cases.UnknownName.make({ partition: "reason", name: "@inventory/ontology" })
+    ])
+  })
+})
+
+describe("the plan of a run", () => {
+  it("a documents-only pull request allocates the root laws alone, the rest left out as documents", () => {
+    const plan = planFor({
+      event: "pull_request",
+      change: changeOf(["docs/ci.md", "goals/x/PLAN.md"]),
+      table: partitions
+    })
+    expect(ids(plan)).toEqual(["laws-root", "laws-documentation"])
+    expect(A.every(plan.leftOut, (entry) => LeftOutReason.guards.DocumentsOnly(entry.reason))).toBe(true)
+    expect(A.appendAll(ids(plan), leftIds(plan))).toHaveLength(13)
+  })
+
+  it("a pull request changing one package allocates only what that package reaches", () => {
+    const plan = planFor({
+      event: "pull_request",
+      change: changeOf(["packages/tooling/tool/cli/src/Repo.service.ts"]),
+      table: partitions
+    })
+    expect(ids(plan)).toEqual([
+      "rest-longest",
+      "rest-others",
+      "laws-root",
+      "laws-documentation",
+      "slow-grid",
+      "slow-app-first"
+    ])
+    expect(leftIds(plan)).toEqual(["web", "two-reviewers", "prove", "verify", "fold", "mutants", "reason"])
+    expect(A.every(plan.leftOut, (entry) => LeftOutReason.guards.NotReached(entry.reason))).toBe(true)
+  })
+
+  it("a merge group and a push allocate every partition, whatever the change", () => {
+    for (const event of events) {
+      const plan = planFor({ event, change: changeOf(["docs/ci.md"]), table: partitions })
+      expect(ids(plan), event).toEqual(everyId)
+      expect(plan.leftOut, event).toEqual([])
+    }
+  })
+
+  it("prints one line a partition under a heading, and a matrix row for each it allocates", () => {
+    const plan = planFor({ event: "merge_group", change: changeOf(["docs/ci.md"]), table: partitions })
+    const lines = planLines({ plan, table: partitions })
+    expect(A.head(lines)).toEqual(O.some("ci plan (merge_group): 13 of 13 partitions allocated"))
+    expect(lines).toHaveLength(14)
+    expect(A.map(matrixRows({ plan, table: partitions }), (row) => row.partition)).toEqual(everyId)
+  })
+})
+
+describe("the check an allocated job runs on its plan", () => {
+  const change = changeOf(["packages/tooling/tool/cli/src/Repo.service.ts"])
+
+  it("passes the plan it was given, derived again from the same event and change", () => {
+    const plan = planFor({ event: "pull_request", change, table: partitions })
+    expect(leftOut({ plan, partition: "rest-longest", change, table: partitions })).toEqual([])
+  })
+
+  it("fails a plan with a partition removed, naming it", () => {
+    const plan = planFor({ event: "pull_request", change, table: partitions })
+    const removed = CiPlan.make(
+      Struct.assign(plan, {
+        allocated: A.filter(plan.allocated, (entry) => entry.partition !== "slow-app-first")
+      })
+    )
+    const gaps = leftOut({ plan: removed, partition: "rest-longest", change, table: partitions })
+    expect(A.map(gaps, (gap) => `${gap._tag} ${gap.partition}`)).toEqual(["LeftOutWithWork slow-app-first"])
+  })
+
+  it("fails a job whose partition the plan does not hold", () => {
+    const plan = planFor({ event: "pull_request", change, table: partitions })
+    const gaps = leftOut({ plan, partition: "web", change, table: partitions })
+    expect(A.map(gaps, (gap) => `${gap._tag} ${gap.partition}`)).toEqual(["NotHeld web"])
+  })
+})
+
+describe("packing by weight", () => {
+  it("bins heaviest first under the ceiling and keeps a partition with a reason to run alone apart", () => {
+    const bins = packByWeight({ partitions, ceiling: 480 })
+    expect(A.every(bins, (bin) => bin.weight <= 480 || bin.partitions.length === 1)).toBe(true)
+    const alone = A.filter(partitions, (partition) => O.isSome(partition.alone))
+    for (const partition of alone) {
+      expect(
+        A.filter(bins, (bin) => A.contains(bin.partitions, partition.id)),
+        partition.id
+      ).toEqual([expect.objectContaining({ partitions: [partition.id] })])
+    }
+    expect(A.flatMap(bins, (bin) => bin.partitions)).toHaveLength(13)
+  })
+
+  it("packs short work together: the screens, the two reviewers and the proofs share a runner under eight minutes", () => {
+    const short = A.filter(partitions, (partition) => A.contains(["web", "two-reviewers", "prove"], partition.id))
+    const bins = packByWeight({ partitions: short, ceiling: 480 })
+    expect(A.map(bins, (bin) => bin.partitions)).toEqual([["two-reviewers", "web", "prove"]])
+    expect(A.map(bins, (bin) => bin.weight)).toEqual([264])
+  })
+})

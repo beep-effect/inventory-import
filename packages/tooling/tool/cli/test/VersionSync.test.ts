@@ -5,7 +5,7 @@ import { dual } from "effect/Function"
 import * as Str from "effect/String"
 
 import type { RepoError } from "../src/Cli.errors.ts"
-import { syncSentence } from "../src/Sync.schema.ts"
+import { SyncFinding } from "../src/Sync.schema.ts"
 import { asWritten, named, versionSync } from "../src/commands/VersionSync/VersionSync.task.ts"
 import { cycle, lines } from "./support/sync.ts"
 import { json } from "./support/tree.ts"
@@ -16,7 +16,7 @@ const run: {
   (options: RunOptions): (tree: Record<string, string>) => ReturnType<typeof cycle>
   (tree: Record<string, string>, options: RunOptions): ReturnType<typeof cycle>
 } = dual(2, (tree: Record<string, string>, { files = [] }: RunOptions): ReturnType<typeof cycle> =>
-  cycle({ tree, command: versionSync, sentence: syncSentence, files })
+  cycle({ tree, command: versionSync, sentence: SyncFinding.syncSentence, files })
 )
 
 const workflow: {
@@ -485,7 +485,7 @@ describe("version-sync", () => {
   )
 
   it.effect(
-    "the compatibility date follows the app's wrangler.jsonc, and Alchemy's packages follow `alchemy`",
+    "the compatibility date follows the app's wrangler.jsonc, so does its cloudflare.config.ts, and Alchemy's packages follow `alchemy`",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const stack = (date: string) =>
         lines([
@@ -498,6 +498,11 @@ describe("version-sync", () => {
           "package.json": json({ name: "root", workspaces: ["apps/*", "packages/*"] }),
           "apps/shop/package.json": json({ name: "@x/shop" }),
           "apps/shop/wrangler.jsonc": lines(["{", "  // the date", '  "compatibility_date": "2026-11-01"', "}"]),
+          "apps/shop/cloudflare.config.ts": lines([
+            "export default defineConfig({",
+            '  worker: { compatibilityDate: "2026-10-15" }',
+            "})"
+          ]),
           "packages/d1/package.json": json({ name: "@x/d1" }),
           "packages/d1/wrangler.d1-test.jsonc": lines(["{", '  "compatibility_date": "2026-10-01"', "}"]),
           "packages/infra/package.json": lines([
@@ -514,6 +519,7 @@ describe("version-sync", () => {
         },
         {
           files: [
+            "apps/shop/cloudflare.config.ts",
             "packages/d1/wrangler.d1-test.jsonc",
             "packages/infra/package.json",
             "packages/infra/src/Shop.stack.ts",
@@ -522,13 +528,19 @@ describe("version-sync", () => {
         }
       )
       expect(result.before).toEqual([
-        "err: version-sync FAIL  4 places differ from what they are derived from (`bun run version-sync -- --write` writes them)",
+        "err: version-sync FAIL  5 places differ from what they are derived from (`bun run version-sync -- --write` writes them)",
+        "err:   apps/shop/cloudflare.config.ts:2  the compatibility date, from apps/shop/wrangler.jsonc: found 2026-10-15, expected 2026-11-01",
         "err:   docs/infra.md:1  Alchemy's version, from the `alchemy` the package.json files state: found 2.0.0-beta.80, expected 2.0.0-beta.87",
         "err:   packages/d1/wrangler.d1-test.jsonc:2  the compatibility date, from apps/shop/wrangler.jsonc: found 2026-10-01, expected 2026-11-01",
         "err:   packages/infra/package.json:4  an Alchemy package's version, from `alchemy`: found 2.0.0-beta.86, expected 2.0.0-beta.87",
         "err:   packages/infra/src/Shop.stack.ts:2  the compatibility date, from apps/shop/wrangler.jsonc: found 2026-09-15, expected 2026-11-01"
       ])
       expect(result.files).toEqual({
+        "apps/shop/cloudflare.config.ts": lines([
+          "export default defineConfig({",
+          '  worker: { compatibilityDate: "2026-11-01" }',
+          "})"
+        ]),
         "packages/d1/wrangler.d1-test.jsonc": lines(["{", '  "compatibility_date": "2026-11-01"', "}"]),
         "packages/infra/package.json": lines([
           "{",

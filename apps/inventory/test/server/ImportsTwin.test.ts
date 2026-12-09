@@ -25,9 +25,9 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import type { SchemaError } from "effect/Schema"
-import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import type { BadRequestProblem, InternalServerErrorProblem } from "effect/http-api/HttpApiError"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
 import type { HttpClientError } from "effect/http/HttpClientError"
@@ -53,8 +53,8 @@ import type {
 import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
 import { ProposalEvidence } from "@inventory/catalog-contract/Import/values/ProposalEvidence.value"
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
-import { OutcomeReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
+import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { OutcomeReason, RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { RowReason } from "@inventory/catalog-contract/Import/values/RowReason.value"
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { ItemFilter } from "@inventory/catalog-contract/Item/values/ItemFilter.value"
@@ -179,8 +179,8 @@ layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("NoKey", ModelId
             revision: staged.revision,
             madeOn: { "row-55": staged.revision, "row-18": staged.revision },
             set: {
-              "row-55": decisionFromFlags({ accepted: ["unitCost"] }),
-              "row-18": decisionFromFlags({ reverted: ["uom"] })
+              "row-55": RowDecision.fromFlags({ accepted: ["unitCost"] }),
+              "row-18": RowDecision.fromFlags({ reverted: ["uom"] })
             },
             clear: []
           })
@@ -191,7 +191,7 @@ layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("NoKey", ModelId
         expect([result.created, result.updated, result.already, result.notImported]).toEqual([155, 0, 0, 45])
         expect(result.fixed).toEqual({ rows: 16, cells: 19 })
         const row18 = A.findFirst(result.rows, (row) => row.rowNumber === 18)
-        expect(O.map(row18, (row) => (row.outcome === "NotImported" ? [row.decidedBy, row.reason] : row))).toEqual(
+        expect(O.map(row18, (row) => (RowOutcome.guards.NotImported(row) ? [row.decidedBy, row.reason] : row))).toEqual(
           O.some([
             { kind: "Nobody" },
             OutcomeReason.cases.RowReasons.make({
@@ -280,7 +280,6 @@ layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("NoKey", ModelId
 )
 
 const organizationId = marcus.organizationId
-const itemText = S.fromJsonString(ItemFields)
 const firstImport = ImportId.make("00000000-0000-4000-8000-000000000025")
 const firstConfirm = ConfirmId.make("00000000-0000-4000-8000-000000000026")
 const secondImport = ImportId.make("00000000-0000-4000-8000-000000000027")
@@ -316,14 +315,15 @@ const storedItemsOf = Effect.fnUntraced(function* (
   return yield* Effect.forEach(
     rows,
     (row, at) =>
-      Effect.map(S.decodeEffect(itemText)(row.fields), (fields) =>
-        StoredItem.make({
-          ...fields,
-          id: ItemId.make(`00000000-0000-4000-8000-${Str.padStart(12, "0")(`${at + 1}`)}`),
-          createdAt: DateTime.makeUnsafe("2026-01-01T00:00:00Z"),
-          createdBy: marcus.name,
-          revision: 1
-        })
+      Effect.map(ItemFields.FromJson.decodeEffect(row.fields), (fields) =>
+        StoredItem.make(
+          Struct.assign(fields, {
+            id: ItemId.make(`00000000-0000-4000-8000-${Str.padStart(12, "0")(`${at + 1}`)}`),
+            createdAt: DateTime.makeUnsafe("2026-01-01T00:00:00Z"),
+            createdBy: marcus.name,
+            revision: 1
+          })
+        )
       ),
     { concurrency: 1 }
   )
@@ -382,10 +382,11 @@ it.effect(
       readonly storedItems: ReadonlyArray<StoredItem>
     }): Effect.fn.Return<Opened> {
       const compared = { table, storedItems: A.map(input.storedItems, fieldsOf), createdIds: [], suggestions: [] }
-      yield* Ref.update(Context.get(drafts, DraftRowsMemory).ref, (state) => ({
-        ...state,
-        compared: HashMap.set(state.compared, input.importId, compared)
-      }))
+      yield* Ref.update(Context.get(drafts, DraftRowsMemory).ref, (state) =>
+        Struct.assign(state, {
+          compared: HashMap.set(state.compared, input.importId, compared)
+        })
+      )
       const initial = review({
         formatters: englishReviewFormatters,
         ...compared,
@@ -393,7 +394,7 @@ it.effect(
         choices: [],
         decisions: {}
       })
-      const columns = yield* S.encodeEffect(ColumnsText)(fieldColumnsOf(initial.mapping)).pipe(Effect.orDie)
+      const columns = yield* ColumnsText.encodeEffect(fieldColumnsOf(initial.mapping)).pipe(Effect.orDie)
       const staged = yield* server
         .StageImport({ importId: input.importId, fileName: table.fileName, rows: table.rows.length, columns })
         .pipe(Effect.orDie)
@@ -441,7 +442,7 @@ it.effect(
       const first = yield* imports
         .send(prepared, { commandId: input.commandId })
         .pipe(Effect.provideService(CurrentActor, actor), Effect.orDie)
-      const said = yield* A.findFirst(first.events, S.is(ImportConfirmed.Event)).pipe(Effect.fromOption, Effect.orDie)
+      const said = yield* A.findFirst(first.events, ImportConfirmed.Event.is).pipe(Effect.fromOption, Effect.orDie)
       const result = yield* member
         .ImportResultCounts({ importId: input.importId }, { atLeast: receipt.commits })
         .pipe(Effect.orDie)
@@ -474,9 +475,9 @@ it.effect(
           notice: ""
         })
         .pipe(Effect.orDie)
-    const accepted = yield* S.encodeEffect(FlagsText)(decisionFromFlags({ accepted: ["unitCost"] })).pipe(Effect.orDie)
+    const accepted = yield* FlagsText.encodeEffect(RowDecision.fromFlags({ accepted: ["unitCost"] })).pipe(Effect.orDie)
     yield* decide({ row: "row-55", step: "accept-55", flags: accepted, label: "Accept row 55 cost" })
-    const reverted = yield* S.encodeEffect(FlagsText)(decisionFromFlags({ reverted: ["uom"] })).pipe(Effect.orDie)
+    const reverted = yield* FlagsText.encodeEffect(RowDecision.fromFlags({ reverted: ["uom"] })).pipe(Effect.orDie)
     const decided = yield* decide({ row: "row-18", step: "revert-18", flags: reverted, label: "Revert row 18 unit" })
     yield* memory.control.drain
     const read = yield* member.ImportReview({ importId: firstImport }, { atLeast: decided.commits }).pipe(Effect.orDie)
@@ -520,7 +521,7 @@ it.effect(
     const recorded = yield* imports
       .send(pressed, { commandId: "take-back-25" })
       .pipe(Effect.provideService(CurrentActor, actor), Effect.orDie)
-    const taken = yield* A.findFirst(recorded.events, S.is(ImportTakenBack.Event)).pipe(Effect.fromOption, Effect.orDie)
+    const taken = yield* A.findFirst(recorded.events, ImportTakenBack.Event.is).pipe(Effect.fromOption, Effect.orDie)
     expect([taken.removed, taken.kept, taken.restored, taken.keptReplaced]).toEqual([155, 0, 0, 0])
     const walked = yield* imports.get(Import.ref(firstImport))
     expect(walked).toMatchObject({ status: "TakenBack", removed: 155, kept: 0 })

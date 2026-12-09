@@ -129,7 +129,7 @@ export declare namespace PatternReading {
 }
 
 /** The kind a key of the form `./*.<kind>` names; none for any other form. */
-const kindOfKey = (key: string): O.Option<string> => S.decodeOption(KindKey)(key)
+const kindOfKey = (key: string): O.Option<string> => KindKey.decodeOption(key)
 
 /**
  * What a pattern key of a package of layer `layer` is to the registry: `Opened` only when the key is `./*.<kind>`,
@@ -454,6 +454,27 @@ const bareFolder = (dir: string): string => (Str.endsWith("/")(dir) ? Str.slice(
 export const targetFile = ({ dir, target }: { readonly dir: string; readonly target: string }): string =>
   `${bareFolder(dir)}/${Str.startsWith("./")(target) ? Str.slice(2)(target) : target}`
 
+/** Why a key is kept as it is written, if it is: the manifest's own key, an exception, or a denied internal folder. */
+const keptAs = ({
+  folder,
+  key,
+  target
+}: {
+  readonly folder: string
+  readonly key: string
+  readonly target: unknown
+}): O.Option<KeptAs> => {
+  if (key === "./package.json" && target === "./package.json") return O.some(KeptAs.Enum.PackageJson)
+  if (
+    A.some(
+      patternKeysExceptions,
+      (exception) => exception.dir === folder && exception.key === key && exception.target === target
+    )
+  )
+    return O.some(KeptAs.Enum.Exception)
+  return P.isNull(target) && isInternalDeny(key) ? O.some(KeptAs.Enum.Denied) : O.none()
+}
+
 /**
  * What one export key of the UI package in `dir` (from the root), of layer `layer`, is to the law.
  *
@@ -480,17 +501,9 @@ export const readKey = ({
   readonly key: string
   readonly target: unknown
 }): KeyReading => {
-  if (key === "./package.json" && target === "./package.json")
-    return KeyReading.cases.Kept.make({ as: KeptAs.Enum.PackageJson })
   const folder = bareFolder(dir)
-  if (
-    A.some(
-      patternKeysExceptions,
-      (exception) => exception.dir === folder && exception.key === key && exception.target === target
-    )
-  )
-    return KeyReading.cases.Kept.make({ as: KeptAs.Enum.Exception })
-  if (P.isNull(target) && isInternalDeny(key)) return KeyReading.cases.Kept.make({ as: KeptAs.Enum.Denied })
+  const kept = keptAs({ folder, key, target })
+  if (O.isSome(kept)) return KeyReading.cases.Kept.make({ as: kept.value })
   if (!P.isString(target)) return KeyReading.cases.NotAPath.make({})
   // A target that climbs out (`..`) is never into the vendored folders, whatever folder it passes through.
   if (!Str.includes("..")(target) && isVendoredUi(targetFile({ dir: folder, target })))

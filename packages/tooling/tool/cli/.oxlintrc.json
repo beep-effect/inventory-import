@@ -3,5 +3,33 @@
   "plugins": ["typescript", "oxc"],
   // Effect's collections, never the native Map or Set, are held by `collections:check` over every file
   // (`bun run beep laws collections`), not here.
-  "rules": {}
+  "rules": {
+    // Off in every config, as the root .oxlintrc.json says why.
+    "typescript/unbound-method": "off",
+    "typescript/restrict-template-expressions": "off",
+    "typescript/no-redundant-type-constituents": "off",
+    "typescript/no-duplicate-type-constituents": "off",
+    "typescript/no-meaningless-void-operator": "off",
+    "unicorn/no-thenable": "off",
+    "unicorn/no-useless-spread": "off",
+    "unicorn/no-new-array": "off",
+    "react/no-children-prop": "off",
+    "react/refs": "off",
+    "eslint/no-control-regex": "off",
+    "eslint/require-yield": "off",
+    "oxc/number-arg-out-of-range": "off",
+    // Errors in every config, as the root .oxlintrc.json says why.
+    "eslint/no-unused-vars": [
+      "error",
+      {
+        "argsIgnorePattern": "^_",
+        "varsIgnorePattern": "^_",
+        "caughtErrorsIgnorePattern": "^_",
+        "destructuredArrayIgnorePattern": "^_"
+      }
+    ],
+    "eslint/no-useless-escape": "error",
+    "eslint/no-loss-of-precision": "error",
+    "eslint/no-extra-boolean-cast": "error"
+  }
 }

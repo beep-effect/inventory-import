@@ -20,4 +20,4 @@ import { ConsistencyTimeout } from "./ConsistencyTimeout.schema.ts"
  * @category predicates
  */
 export const liveReadMayPass = (error: unknown): boolean =>
-  S.is(RpcClientError.RpcClientError)(error) || S.is(ConsistencyTimeout)(error)
+  S.is(RpcClientError.RpcClientError)(error) || ConsistencyTimeout.is(error)

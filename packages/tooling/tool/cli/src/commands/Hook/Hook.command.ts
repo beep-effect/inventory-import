@@ -5,8 +5,10 @@
  * **Details**
  *
  * The Bash hook checks pull request provenance, reserved pushes and obsolete root scripts. It loads the guard
- * only for commands that could match. The edit hooks check defaults, shapes, unions, idioms and failures against
- * the edited file’s checkout. Match suggestions and schema-idiom hints are advisory.
+ * only for commands that could match. The ask hook refuses a question whose first option is not the one
+ * marked "(Recommended)". The edit hook formats the edited file once and checks defaults, shapes, unions, idioms
+ * and failures against the edited file’s checkout; the three older edit hooks stay for checkouts that still call
+ * them. Match suggestions and schema-idiom hints are advisory.
  *
  * Each hook loads its laws on demand. A missing or unreadable payload exits successfully without output.
  * Hook command names appear as literals so an invocation from another checkout can discover them.
@@ -15,6 +17,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import type * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
@@ -59,6 +62,14 @@ const bashHook = Effect.fn("Hook.bash")(function* (): Effect.fn.Return<void, Hoo
   if (O.isSome(said)) return yield* refuse(said.value)
 })
 
+/** `hook ask`'s program: the rule is loaded when it runs. */
+const askHook = Effect.fn("Hook.ask")(function* (): Effect.fn.Return<void, HookRefused, Stdio.Stdio> {
+  const payload = yield* hookPayload
+  const { askRefusal } = yield* Effect.promise(() => import("./AskHook.rules.ts"))
+  const said = askRefusal(payload)
+  if (O.isSome(said)) return yield* refuse(said.value)
+})
+
 /** A hook after an edit that runs laws: they are loaded when it runs. */
 const lawHook = (hook: LawHook) =>
   Effect.fn("Hook.law")(function* (): Effect.fn.Return<void, HookRefused, HookServices> {
@@ -67,11 +78,26 @@ const lawHook = (hook: LawHook) =>
     yield* edit.lawHookMain({ hook, payload })
   })
 
+/** `hook edit`'s program: the formatter and the laws are loaded when it runs. */
+const editHook = Effect.fn("Hook.edit")(function* (): Effect.fn.Return<void, HookRefused, HookServices> {
+  const payload = yield* hookPayload
+  const edit = yield* Effect.promise(() => import("./EditOnce.task.ts"))
+  yield* edit.editHookMain(payload)
+})
+
 /** `hook schema-idiom`'s program: the scanner is loaded when it runs. */
 const schemaIdiomHook = Effect.fn("Hook.schemaIdiom")(function* (): Effect.fn.Return<void, never, HookServices> {
   const payload = yield* hookPayload
   const edit = yield* Effect.promise(() => import("./EditHook.task.ts"))
   yield* edit.schemaIdiomHookSaid(payload)
+})
+
+/** `hook redact`'s program: the patterns are loaded when it runs, and it never fails a tool call. */
+const redactHook = Effect.fn("Hook.redact")(function* (): Effect.fn.Return<void, never, Stdio.Stdio> {
+  const payload = yield* hookPayload
+  const { redactedAnswer } = yield* Effect.promise(() => import("./Redact.rules.ts"))
+  const answer = yield* redactedAnswer(payload)
+  if (O.isSome(answer)) yield* Console.log(answer.value)
 })
 
 /**
@@ -89,6 +115,42 @@ export const hookBashCommand = Command.make("bash", {}, () => bashHook()).pipe(
   example({
     words: "< payload.json",
     does: "Refuses with exit 2 a saved payload's pull request body without its footer, or a push kept for Benjamin"
+  })
+)
+
+/**
+ * `hook edit`.
+ *
+ * @category programs
+ */
+export const hookEditCommand = Command.make("edit", {}, () => editHook()).pipe(
+  Command.withShortDescription(
+    "After an edit: apply the safe fixes and the Effect-import repair to the file Claude Code's payload names, format it with its checkout's oxfmt, write it once, then run the defaults, shapes and idioms laws on it and refuse with exit 2 when one refuses"
+  ),
+  Command.withDescription(
+    "After an edit: read a Claude Code PostToolUse payload for an edit on standard input and read the file once. For a code file, apply the safe fixes of every law that has one and then the imports law's Effect-import repair (never its path repair) to the text, within 5 seconds; a fix that stops, fixing that does not settle, text that no longer parses, the bound passing and any failure of the fixing keep the text read, and a law's fix leaves a file that law's ledger holds places for. Format the text with its checkout's oxfmt on standard input, and write it only when it changed and the file still holds, byte for byte, what was read. Then run the laws of `hook defaults`, `hook shapes` and `hook idioms` on the file as written, in that order, within what is left of 15 seconds from the read, and say what those three say: their refusals on standard error with exit 2, then, when the write held more than formatting, a notice that the file on disk differs, then the idioms hint, each past a blank line; with no refusal, the notice and the idioms hint on standard output. Every call appends one line of counts, with no path and no code, to `beep/edit-hook.ndjson` in the git common dir. A payload it cannot read, a file that is gone, outside a checkout or of an ending oxfmt does not format, a file that changed under it, an oxfmt that fails, laws past the deadline and a failure of the hook itself say nothing but the notice and exit 0. A file in another checkout is judged by that checkout's own `hook edit`, or, where it has none or it exits with neither 0 nor 2, by its oxfmt and its three hooks; this checkout's fixes never run on it. `.claude/settings.json` calls it after every Edit, Write and MultiEdit, in place of `laws format-hook` and the three hooks, which ran at once, the formatter writing the file while the laws read it."
+  ),
+  example({
+    words: "< payload.json",
+    does: "Fixes and formats the file a saved payload names and runs the defaults, shapes and idioms laws on it"
+  })
+)
+
+/**
+ * `hook ask`.
+ *
+ * @category programs
+ */
+export const hookAskCommand = Command.make("ask", {}, () => askHook()).pipe(
+  Command.withShortDescription(
+    'Before AskUserQuestion: refuse, with exit 2, a question whose first option is not the only one whose label ends "(Recommended)". Says nothing otherwise'
+  ),
+  Command.withDescription(
+    'Before AskUserQuestion: read a Claude Code PreToolUse payload for AskUserQuestion on standard input and refuse it, with the questions at fault on standard error and exit 2, when a question has no option whose label ends "(Recommended)", more than one, or that option is not the first (CLAUDE.md, "Decisions by dialog"). A payload it cannot read says nothing and exits 0. `.claude/settings.json` calls it before every AskUserQuestion call'
+  ),
+  example({
+    words: "< payload.json",
+    does: "Refuses with exit 2 a saved payload's question whose recommended option is missing or not first"
   })
 )
 
@@ -156,6 +218,24 @@ export const hookSchemaIdiomCommand = Command.make("schema-idiom", {}, () => sch
 )
 
 /**
+ * `hook redact`.
+ *
+ * @category programs
+ */
+export const hookRedactCommand = Command.make("redact", {}, () => redactHook()).pipe(
+  Command.withShortDescription(
+    "After any tool: replace secret-shaped values in Claude Code's tool output before the model reads it. Says nothing when there are none"
+  ),
+  Command.withDescription(
+    "After any tool: read a Claude Code PostToolUse payload on standard input and, when its tool output holds a value of a known secret shape (a private key block, a GitHub, 1Password, OpenAI or Anthropic, Stripe, AWS, Slack or Google token, a JWT or an otpauth enrollment URI), print an answer whose updatedToolOutput is the same output with each such value replaced by [redacted <shape>]. A receipt's reference, length, prefix and hash pass unchanged. It prints nothing when nothing matches or the payload cannot be read, and always exits 0. A failed tool call is not covered: Claude Code sends it to PostToolUseFailure, whose answer cannot replace output, so a command that exits non-zero shows its output unredacted. A hygiene backstop, not a boundary"
+  ),
+  example({
+    words: "< payload.json",
+    does: "Prints the redacted output of a saved payload whose tool output holds a token, and nothing otherwise"
+  })
+)
+
+/**
  * The `hook` group.
  *
  * @category programs
@@ -164,6 +244,15 @@ export const hookCommand = Command.make("hook").pipe(
   Command.withDescription("The checks Claude Code's hooks run around a tool call, as commands"),
   example({ words: "--help", does: "Lists the hooks" }),
   Command.withSubcommands(
-    A.make(hookBashCommand, hookDefaultsCommand, hookShapesCommand, hookIdiomsCommand, hookSchemaIdiomCommand)
+    A.make(
+      hookBashCommand,
+      hookAskCommand,
+      hookEditCommand,
+      hookDefaultsCommand,
+      hookShapesCommand,
+      hookIdiomsCommand,
+      hookSchemaIdiomCommand,
+      hookRedactCommand
+    )
   )
 )

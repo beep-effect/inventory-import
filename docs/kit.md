@@ -501,7 +501,7 @@ starts in that worktree, not in the main checkout.
 does. Its local database has the test accounts all the same (migrate applies `seeds/accounts.sql`): sign in
 with the first one's email and the test password (`README.md` lists them all). The dev server opens signed in.
 
-It is pinned (`0.0.85`) and started through `bunx` from bun's cache like the shadcn server: 0.2 to 0.4 s to answer
+It is pinned (`0.0.86`) and started through `bunx` from bun's cache like the shadcn server: 0.2 to 0.4 s to answer
 `tools/list`, also with the network cut off.
 It downloads no browser. Without Google Chrome it cannot start, and the `qa` agent then says so and stops: the Claude
 in Chrome tools are never used for testing. To update, change the version in `.mcp.json` and `.codex/config.toml`

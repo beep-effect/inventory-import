@@ -24,6 +24,7 @@ import * as TestClock from "effect/testing/TestClock"
 
 import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
+import { UnknownValue } from "@beep/schema/Wire"
 
 import { ItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"
 import { Invariant } from "@inventory/kernel/Invariant"
@@ -246,7 +247,7 @@ it.live(
   Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Scope.Scope> {
     const recording = recordingTracer()
     const served = yield* serving(O.some(() => Effect.succeed(recording.tracer)))
-    const query = yield* S.encodeEffect(ItemQueryParams)(
+    const query = yield* ItemQueryParams.encodeEffect(
       ItemQueryParams.make({
         page: 1,
         perPage: 20,
@@ -312,7 +313,7 @@ it.live(
     const served = yield* serving(O.some(() => Effect.succeed(recording.tracer)))
     const supplied = "private-live-read"
     const rejectedMember = "mem_private_address"
-    const read = yield* S.encodeEffect(S.fromJsonString(S.Unknown))({ id: "request", tag: supplied, payload: {} })
+    const read = yield* UnknownValue.FromJson.encodeEffect({ id: "request", tag: supplied, payload: {} })
     const unknownModel = "private-undeclared-model"
     const memberPath = "/api/model/usage/member"
     const legacyPath = `${memberPath}/REDACTED`

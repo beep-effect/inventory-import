@@ -12,6 +12,7 @@ import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
+import * as Struct from "effect/Struct"
 
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 
@@ -400,7 +401,7 @@ export const editing: {
 } = dual(2, (draft: State, edit: (book: Book) => void): State => {
   const book: Book = { unsent: { ...draft.unsent }, lines: { ...draft.lines }, sentBefore: { ...draft.sentBefore } }
   edit(book)
-  return State.make({ ...draft, ...book })
+  return State.make(Struct.assign(draft, book))
 })
 
 /**
@@ -723,10 +724,10 @@ export const holdsNothing = (draft: State): boolean => settled(draft) && R.isEmp
  *
  * @category combinators
  */
-export const noneLive = (draft: State): State => ({
-  ...draft,
-  unsent: R.map(draft.unsent, (side) => Side.make({ ...side, live: false }))
-})
+export const noneLive = (draft: State): State =>
+  Struct.assign(draft, {
+    unsent: R.map(draft.unsent, (side) => Side.make(Struct.assign(side, { live: false })))
+  })
 
 /**
  * A newer picture came: none of the rows that wait or are on their way is live any more. A decision she makes over one
@@ -736,13 +737,14 @@ export const noneLive = (draft: State): State => ({
  *
  * @category combinators
  */
-export const noneLiveSince = (draft: State): State => ({
-  ...noneLive(draft),
-  flight: O.map(draft.flight, (flight) => ({
-    ...flight,
-    rows: R.map(flight.rows, (side) => Side.make({ ...side, live: false }))
-  }))
-})
+export const noneLiveSince = (draft: State): State =>
+  Struct.assign(noneLive(draft), {
+    flight: O.map(draft.flight, (flight) =>
+      Struct.assign(flight, {
+        rows: R.map(flight.rows, (side) => Side.make(Struct.assign(side, { live: false })))
+      })
+    )
+  })
 
 /**
  * She decided these rows again: a stray's answer owes nothing of them any more, whatever became of that decision.
@@ -785,13 +787,13 @@ export const decidedAgain: {
 } = dual(2, (draft: State, rows: ReadonlyArray<string>): State =>
   R.isEmptyReadonlyRecord(draft.strays)
     ? draft
-    : {
-        ...draft,
-        strays: R.map(draft.strays, (stray) => ({
-          ...stray,
-          owed: A.filter(stray.owed, (rowId) => !A.contains(rows, rowId))
-        }))
-      }
+    : Struct.assign(draft, {
+        strays: R.map(draft.strays, (stray) =>
+          Struct.assign(stray, {
+            owed: A.filter(stray.owed, (rowId) => !A.contains(rows, rowId))
+          })
+        )
+      })
 )
 
 // -- What the screen shows -------------------------------------------------------------------------------------------
@@ -837,30 +839,35 @@ export interface LineShown extends Pick<Line, "sides" | "theirs"> {
  * @category getters
  */
 export const linesShown = (draft: State): Readonly<Record<string, LineShown>> =>
-  R.map(draft.lines, (line, rowId) => ({
-    ...line,
-    going: O.map(R.get(flying(draft), rowId), (side) => side.decision),
-    // Said as somebody else's or another tab's only against a decision of this tab's that does not stand over it, over
-    // a picture that says what the matches took back: with none, this tab may have written it itself, and the line
-    // says what is saved. An answer newer than the picture held says what is stored, not what a match in between took
-    // back of hers: until a picture of that revision is read, the line says what is saved too.
-    since: O.exists(line.theirs, (theirs) => {
-      const own = A.filter(line.sides, (side) => side.here && Side.isGood(side))
-      return (
-        O.isSome(draft.held) &&
-        rowSaidAt(draft, rowId) <= heldAt(draft) &&
-        A.isReadonlyArrayNonEmpty(own) &&
-        !A.some(own, (side) =>
-          ownEarlier(
-            draft,
-            rowId,
-            Side.make({
-              ...side,
-              seen: [...side.seen, ...O.match(R.get(draft.sentBefore, rowId), { onNone: A.empty, onSome: identity })]
-            }),
-            theirs
+  R.map(draft.lines, (line, rowId) =>
+    Struct.assign(line, {
+      going: O.map(R.get(flying(draft), rowId), (side) => side.decision),
+      // Said as somebody else's or another tab's only against a decision of this tab's that does not stand over it, over
+      // a picture that says what the matches took back: with none, this tab may have written it itself, and the line
+      // says what is saved. An answer newer than the picture held says what is stored, not what a match in between took
+      // back of hers: until a picture of that revision is read, the line says what is saved too.
+      since: O.exists(line.theirs, (theirs) => {
+        const own = A.filter(line.sides, (side) => side.here && Side.isGood(side))
+        return (
+          O.isSome(draft.held) &&
+          rowSaidAt(draft, rowId) <= heldAt(draft) &&
+          A.isReadonlyArrayNonEmpty(own) &&
+          !A.some(own, (side) =>
+            ownEarlier(
+              draft,
+              rowId,
+              Side.make(
+                Struct.assign(side, {
+                  seen: [
+                    ...side.seen,
+                    ...O.match(R.get(draft.sentBefore, rowId), { onNone: A.empty, onSome: identity })
+                  ]
+                })
+              ),
+              theirs
+            )
           )
         )
-      )
+      })
     })
-  }))
+  )
