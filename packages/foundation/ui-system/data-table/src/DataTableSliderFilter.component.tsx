@@ -54,6 +54,46 @@ const readableEnds =
   (ends: readonly [O.Option<number>, O.Option<number>]): boolean =>
     !A.some(ends, O.exists((bound) => !readable(bound)))
 
+interface RangeBoxProps {
+  readonly id: string
+  readonly label: string
+  readonly min: number
+  readonly max: number
+  readonly placeholder: number
+  readonly invalid: true | undefined
+  readonly value: string
+  readonly onChange: (text: string) => void
+  readonly onEnter: () => void
+}
+
+// One end's box, its label read to a screen reader only; Enter commits what the boxes hold.
+const RangeBox = (props: RangeBoxProps) => (
+  <>
+    <Label htmlFor={props.id} className="sr-only">
+      {props.label}
+    </Label>
+    <InputGroup className="w-24">
+      <InputGroupInput
+        id={props.id}
+        type="number"
+        aria-valuemin={props.min}
+        aria-valuemax={props.max}
+        aria-invalid={props.invalid}
+        inputMode="numeric"
+        pattern="[0-9]*"
+        placeholder={props.placeholder.toString()}
+        min={props.min}
+        max={props.max}
+        value={props.value}
+        onChange={(event) => props.onChange(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") props.onEnter()
+        }}
+      />
+    </InputGroup>
+  </>
+)
+
 /**
  * What {@link DataTableSliderFilter} takes.
  *
@@ -153,10 +193,6 @@ export const DataTableSliderFilter = ({
     onDraftCommit()
   }
 
-  function onInputKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
-    if (event.key === "Enter") onDraftCommit()
-  }
-
   function onSliderValueChange(next: ReadonlyArray<number>) {
     O.match(readSliderEnds(next), {
       onNone: () => undefined,
@@ -217,46 +253,28 @@ export const DataTableSliderFilter = ({
             {O.match(unit, { onNone: () => "", onSome: (said) => ` (${said})` })}
           </p>
           <div className="flex items-center gap-4" onBlur={onInputsBlur}>
-            <Label htmlFor={`${id}-from`} className="sr-only">
-              From
-            </Label>
-            <InputGroup className="w-24">
-              <InputGroupInput
-                id={`${id}-from`}
-                type="number"
-                aria-valuemin={min}
-                aria-valuemax={max}
-                aria-invalid={invalidMark(draft.showInvalid, draft.start)}
-                inputMode="numeric"
-                pattern="[0-9]*"
-                placeholder={min.toString()}
-                min={min}
-                max={max}
-                value={boxText(draft.start, heldText(0))}
-                onChange={(event) => onDraftChange(0, event.target.value)}
-                onKeyDown={onInputKeyDown}
-              />
-            </InputGroup>
-            <Label htmlFor={`${id}-to`} className="sr-only">
-              to
-            </Label>
-            <InputGroup className="w-24">
-              <InputGroupInput
-                id={`${id}-to`}
-                type="number"
-                aria-valuemin={min}
-                aria-valuemax={max}
-                aria-invalid={invalidMark(draft.showInvalid, draft.end)}
-                inputMode="numeric"
-                pattern="[0-9]*"
-                placeholder={max.toString()}
-                min={min}
-                max={max}
-                value={boxText(draft.end, heldText(1))}
-                onChange={(event) => onDraftChange(1, event.target.value)}
-                onKeyDown={onInputKeyDown}
-              />
-            </InputGroup>
+            <RangeBox
+              id={`${id}-from`}
+              label="From"
+              min={min}
+              max={max}
+              placeholder={min}
+              invalid={invalidMark(draft.showInvalid, draft.start)}
+              value={boxText(draft.start, heldText(0))}
+              onChange={(text) => onDraftChange(0, text)}
+              onEnter={onDraftCommit}
+            />
+            <RangeBox
+              id={`${id}-to`}
+              label="to"
+              min={min}
+              max={max}
+              placeholder={max}
+              invalid={invalidMark(draft.showInvalid, draft.end)}
+              value={boxText(draft.end, heldText(1))}
+              onChange={(text) => onDraftChange(1, text)}
+              onEnter={onDraftCommit}
+            />
           </div>
           <Label htmlFor={`${id}-slider`} className="sr-only">
             {title} slider
