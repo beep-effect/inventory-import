@@ -1,7 +1,8 @@
 import { assert, describe, it } from "@effect/vitest"
-import { assertFailure, assertSuccess } from "@effect/vitest/utils"
+import { assertFailure, assertInstanceOf, assertSuccess } from "@effect/vitest/utils"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 
 import {
   JsoncEdit,
@@ -36,9 +37,10 @@ describe("JsoncEdit", () => {
           edit
         )
         assertSuccess(
-          Result.map(
-            S.decodeResult(JsoncEditOverlapError)({ _tag: "JsoncEditOverlapError", ...overlap }),
-            (decoded) => [decoded.lower, decoded.upper]
+          JsoncEditOverlapError.make(overlap).pipe(
+            S.encodeResult(JsoncEditOverlapError),
+            Result.flatMap(S.decodeResult(JsoncEditOverlapError)),
+            Result.map((decoded) => [decoded.lower, decoded.upper])
           ),
           [value, value]
         )
@@ -49,23 +51,29 @@ describe("JsoncEdit", () => {
           assert.throws(() => JsoncRange.make(span))
           assert.throws(() => JsoncEdit.make({ ...span, content: "" }))
           assertFailure(
-            Result.mapError(S.decodeResult(JsoncRange)(span), (error) => error._tag),
-            "SchemaError"
+            Result.mapError(S.decodeResult(JsoncRange)(span), (error) => error instanceof S.SchemaError),
+            true
           )
           assertFailure(
-            Result.mapError(S.decodeResult(JsoncEdit)({ ...span, content: "" }), (error) => error._tag),
-            "SchemaError"
+            Result.mapError(
+              S.decodeResult(JsoncEdit)({ ...span, content: "" }),
+              (error) => error instanceof S.SchemaError
+            ),
+            true
           )
         }
         for (const field of ["lower", "upper"] as const) {
           const overlap = { lower: 0, upper: 0, [field]: value }
           assert.throws(() => JsoncEditOverlapError.make(overlap))
           assertFailure(
-            Result.mapError(
-              S.decodeResult(JsoncEditOverlapError)({ _tag: "JsoncEditOverlapError", ...overlap }),
-              (error) => error._tag
+            JsoncEditOverlapError.make({ lower: 0, upper: 0 }).pipe(
+              S.encodeResult(JsoncEditOverlapError),
+              Result.flatMap((encoded) =>
+                S.decodeUnknownResult(JsoncEditOverlapError)(Struct.assign(encoded, overlap))
+              ),
+              Result.mapError((error) => error instanceof S.SchemaError)
             ),
-            "SchemaError"
+            true
           )
         }
       }
@@ -90,7 +98,7 @@ describe("JsoncEdit", () => {
 
     it("JsoncEditOverlapError names both offsets", () => {
       const error = JsoncEditOverlapError.make({ lower: 0, upper: 2 })
-      assert.strictEqual(error._tag, "JsoncEditOverlapError")
+      assertInstanceOf(error, JsoncEditOverlapError)
       assert.strictEqual(error.message, "JsoncEdit.applyAll received overlapping edits at offsets 0 and 2")
     })
   })

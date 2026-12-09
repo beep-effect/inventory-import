@@ -27,7 +27,7 @@ import type {
   UnknownEvent,
   UnserializableData
 } from "@beep/jsonl/JsonlError"
-import { InvalidUtf8 } from "@beep/jsonl/JsonlError"
+import { InvalidUtf8, JsonlError } from "@beep/jsonl/JsonlError"
 import { ByteCount, LineSlice } from "@beep/jsonl/LineSlice"
 import { CursoredSlice, Slice, matchesFrame } from "@beep/jsonl/Slice"
 
@@ -279,10 +279,7 @@ describe("strict byte decoding", () => {
       const committed = yield* Effect.result(readRangeWindow(fs, "/journal", 0, 4, 0, false))
       const tail = yield* Effect.result(readTail(fs, "/journal", 100, 0, false))
       for (const result of [committed, tail]) {
-        assertFailure(
-          Result.mapError(result, (error) => error._tag),
-          "InvalidUtf8"
-        )
+        assertFailure(Result.mapError(result, JsonlError.guards.InvalidUtf8), true)
         const error = result.pipe(Result.getFailure, O.getOrThrow)
         if (!S.is(InvalidUtf8)(error)) return assert.fail("expected InvalidUtf8")
         assert.strictEqual(error.path, "/journal")
@@ -303,9 +300,9 @@ describe("strict byte decoding", () => {
       yield* fs.writeFile("/journal", new Uint8Array([0x34, 0x32, 0x0a, 0xff, 0x0a]))
       assertFailure(
         (yield* Effect.result(readRangeWindow(fs, "/journal", 0, 5, 0, false))).pipe(
-          Result.mapError((error) => error._tag)
+          Result.mapError(JsonlError.guards.InvalidUtf8)
         ),
-        "InvalidUtf8"
+        true
       )
     })
   )
@@ -320,9 +317,9 @@ describe("strict byte decoding", () => {
       )
       assertFailure(
         (yield* Effect.result(readTail(legalShortReadHandles(fs, 1), "/journal", 100, 0, false))).pipe(
-          Result.mapError((error) => error._tag)
+          Result.mapError(JsonlError.guards.InvalidUtf8)
         ),
-        "InvalidUtf8"
+        true
       )
       yield* fs.writeFile("/journal", new Uint8Array([0x34, 0x32, 0x0a, 0xe2, 0x82, 0xac, 0x0a]))
       assert.strictEqual(

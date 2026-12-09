@@ -205,7 +205,7 @@ export const ActivityPreimage = definePreimage({
   golden: {
     preimage: [
       "https://example.org/ops/extract",
-      { _tag: "Model", model: "claude-opus-5-5", version: "2026-11-01" },
+      ActivityPin.cases.Model.make({ model: "claude-opus-5-5", version: "2026-11-01" }),
       "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       [
         "sha256:2c26b46b68ffc68ff99b453c1d30413413422d706483bfa0f98a5e886266e7ae",

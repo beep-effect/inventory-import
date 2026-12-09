@@ -92,8 +92,8 @@ describe("JsoncNode", () => {
           const input = { type: "property", offset: 0, length: 0, [field]: value } as const
           assert.throws(() => JsoncNode.make(input))
           assertFailure(
-            Result.mapError(S.decodeResult(JsoncNode)(input), (error) => error._tag),
-            "SchemaError"
+            Result.mapError(S.decodeResult(JsoncNode)(input), (error) => error instanceof S.SchemaError),
+            true
           )
         }
       }
@@ -112,9 +112,9 @@ describe("JsoncNode", () => {
       assertFailure(
         Result.mapError(
           S.decodeResult(JsoncNode)({ type: "array", offset: Number.NEGATIVE_INFINITY, length: 0 }),
-          (error) => error._tag
+          (error) => error instanceof S.SchemaError
         ),
-        "SchemaError"
+        true
       )
     })
   })

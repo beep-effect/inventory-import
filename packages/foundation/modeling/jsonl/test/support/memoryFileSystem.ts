@@ -24,7 +24,7 @@ import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 
 /** The three events a watch reports, each built by its case's constructor. */
-const WatchEventCase = S.TaggedUnion({
+export const WatchEventCase = S.TaggedUnion({
   Create: { path: S.String },
   Update: { path: S.String },
   Remove: { path: S.String }

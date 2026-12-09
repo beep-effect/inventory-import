@@ -10,6 +10,7 @@ import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import {
   InvalidData,
@@ -33,7 +34,6 @@ import { LineSlice } from "@beep/jsonl/LineSlice"
 import { fcRuns } from "./support/fcRuns.ts"
 
 const slice = LineSlice.make({ offset: 12, end: 20, length: 7, text: '{"a":1}', terminated: true })
-const encodedSlice = { offset: 12, end: 20, length: 7, text: '{"a":1}', terminated: true }
 
 const decodedSchemaError = S.decodeUnknownResult(S.Struct({ n: S.Finite }))({ n: "no" }).pipe(
   Result.getFailure,
@@ -61,8 +61,9 @@ describe("D23: UnknownEvent.known and InvalidData.event are required, as upstrea
 
   it("UnknownEvent decoding requires known", () => {
     const decode = S.decodeUnknownResult(UnknownEvent)
-    decode({ _tag: "UnknownEvent", line: encodedSlice, event: "ghost" }).pipe(Result.isFailure, assertTrue)
-    const decoded = decode({ _tag: "UnknownEvent", line: encodedSlice, event: "ghost", known: [] })
+    const encoded = S.encodeResult(UnknownEvent)(UnknownEvent.make({ line: slice, event: "ghost", known: [] }))
+    Result.flatMap(encoded, (whole) => decode(Struct.omit(whole, ["known"]))).pipe(Result.isFailure, assertTrue)
+    const decoded = Result.flatMap(encoded, decode)
     decoded.pipe(Result.isSuccess, assertTrue)
     assertSuccess(decoded.pipe(Result.map((error) => error.known)), [])
   })
@@ -72,19 +73,20 @@ describe("D23: UnknownEvent.known and InvalidData.event are required, as upstrea
     [LineSlice, S.String],
     ([line, event]) => {
       const decode = S.decodeUnknownResult(UnknownEvent)
-      decode({ _tag: "UnknownEvent", line, event }).pipe(Result.isFailure, assertTrue)
-      assertSuccess(
-        decode({ _tag: "UnknownEvent", line, event, known: [event] }).pipe(Result.map((error) => error.known)),
-        [event]
-      )
+      const encoded = S.encodeResult(UnknownEvent)(UnknownEvent.make({ line, event, known: [event] }))
+      Result.flatMap(encoded, (whole) => decode(Struct.omit(whole, ["known"]))).pipe(Result.isFailure, assertTrue)
+      assertSuccess(Result.flatMap(encoded, decode).pipe(Result.map((error) => error.known)), [event])
     },
     { arbitrary: fcRuns(100) }
   )
 
   it("InvalidData decoding requires event", () => {
     const decode = S.decodeUnknownResult(InvalidData)
-    decode({ _tag: "InvalidData", line: encodedSlice, error: decodedSchemaError }).pipe(Result.isFailure, assertTrue)
-    const decoded = decode({ _tag: "InvalidData", line: encodedSlice, event: O.none(), error: decodedSchemaError })
+    const encoded = S.encodeResult(InvalidData)(
+      InvalidData.make({ line: slice, event: O.none(), error: decodedSchemaError })
+    )
+    Result.flatMap(encoded, (whole) => decode(Struct.omit(whole, ["event"]))).pipe(Result.isFailure, assertTrue)
+    const decoded = Result.flatMap(encoded, decode)
     decoded.pipe(Result.isSuccess, assertTrue)
     assertSuccess(decoded.pipe(Result.map((error) => error.event)), O.none())
   })
@@ -95,7 +97,7 @@ describe("D24: error names carry the $JsonlId identity (law:D5)", () => {
     const error = MalformedLine.make({ line: slice })
     const identity = "@beep/jsonl/MalformedLine"
     const rendered = `${identity}: JSONL malformed line at byte offset 12`
-    assert.strictEqual(error._tag, "MalformedLine")
+    assert.isTrue(JsonlError.isAnyOf(["MalformedLine"])(error), "the identity renames the error, never its tag")
     assert.strictEqual(error.name, identity)
     assert.strictEqual(String(error), rendered)
     assert.deepStrictEqual(pipe(Cause.fail(error), Cause.pretty, Str.split("\n"), A.head), O.some(rendered))
@@ -104,7 +106,11 @@ describe("D24: error names carry the $JsonlId identity (law:D5)", () => {
 
 describe("D25: message is an own field on every member (upstream-bug: Bun prepareStackTrace, probes 25b, 25c, 29)", () => {
   const torn = LineSlice.make({ offset: 12, end: 15, length: 3, text: '{"a', terminated: false })
-  const members: ReadonlyArray<{ readonly tag: string; readonly error: JsonlError; readonly message: string }> = [
+  const members: ReadonlyArray<{
+    readonly tag: keyof typeof JsonlError.cases
+    readonly error: JsonlError
+    readonly message: string
+  }> = [
     {
       tag: "MalformedLine",
       error: MalformedLine.make({ line: slice }),
@@ -196,7 +202,7 @@ describe("D25: message is an own field on every member (upstream-bug: Bun prepar
   })
 
   it.each(members)("$tag owns its exact message", ({ tag, error, message }) => {
-    assert.strictEqual(error._tag, tag)
+    assert.isTrue(JsonlError.isAnyOf([tag])(error), "the table names the error's own tag")
     assert.isTrue(R.has<"message", string>(error, "message"), "message is an own field, not a prototype getter")
     assert.isTrue(
       P.isUndefined(Object.getOwnPropertyDescriptor(Object.getPrototypeOf(error), "message")),

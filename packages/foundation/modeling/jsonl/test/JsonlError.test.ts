@@ -1,6 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
-import { assertFailure } from "@effect/vitest/utils"
+import { assertFailure, assertSuccess } from "@effect/vitest/utils"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
@@ -100,15 +101,8 @@ describe("UnserializableData renders a CIRCULAR cause safely", () => {
 
   it("returns without throwing, because the cause is the very value that could not be serialized", () => {
     const error = UnserializableData.make({ event: "noted", cause: circular() })
-    let threw: unknown
-    let rendered = ""
-    try {
-      rendered = error.message
-    } catch (caught) {
-      threw = caught
-    }
-    assert.isUndefined(threw, "message must not throw")
-    assert.isString(rendered)
+    const rendered = Result.try(() => error.message)
+    assertSuccess(Result.map(rendered, P.isString), true)
   })
 
   it("does NOT include the cause", () => {

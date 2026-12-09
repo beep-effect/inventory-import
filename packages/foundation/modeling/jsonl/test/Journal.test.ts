@@ -34,7 +34,6 @@ import type { EnvelopeUnion } from "@beep/jsonl/Envelope"
 import type { JournalShape, JournalWriteError } from "@beep/jsonl/Journal"
 import { Journal } from "@beep/jsonl/Journal"
 import type {
-  InvalidData,
   InvalidJournalConfig,
   InvalidSlice,
   InvalidUtf8,
@@ -45,7 +44,7 @@ import type {
   UnknownEvent,
   UnserializableData
 } from "@beep/jsonl/JsonlError"
-import { JournalClosed, JournalNotFound, TerminalViolation } from "@beep/jsonl/JsonlError"
+import { InvalidData, JournalClosed, JournalNotFound, TerminalViolation } from "@beep/jsonl/JsonlError"
 import { JsonlEvent } from "@beep/jsonl/JsonlEvent"
 import { Line } from "@beep/jsonl/Line"
 import type { LineSlice } from "@beep/jsonl/LineSlice"
@@ -441,7 +440,7 @@ it.effect(
     const persisted = yield* fs.readFileString(path)
     assert.strictEqual(Line.split(persisted).length, 2)
     const failure = yield* Effect.flip(journal.appendPatch("boxed", { round: Number.NaN }))
-    assert.strictEqual(failure._tag, "InvalidData")
+    assertInstanceOf(failure, InvalidData)
     const readFileString13 = yield* fs.readFileString(path)
     assert.strictEqual(readFileString13, persisted)
   })
@@ -480,13 +479,13 @@ it.effect(
     assert.strictEqual(Line.split(persisted).length, 2)
     assert.include(persisted, '"round":"0.5"')
     const failure = yield* Effect.flip(journal.appendPatch("boxed", { round: Number.NaN }))
-    assert.strictEqual(failure._tag, "InvalidData")
+    assertInstanceOf(failure, InvalidData)
     const readFileString14 = yield* fs.readFileString(path)
     assert.strictEqual(readFileString14, persisted)
     const decodedFailure = yield* Effect.flip(journal.appendPatch("boxed", { round: Number.POSITIVE_INFINITY }))
-    assert.strictEqual(
-      decodedFailure._tag,
-      "InvalidData",
+    assertInstanceOf(
+      decodedFailure,
+      InvalidData,
       'Infinity encodes to "0" but decodes back to Infinity, which Boxed\'s finite field rejects'
     )
     const readFileString15 = yield* fs.readFileString(path)
@@ -554,7 +553,8 @@ for (const [name, data, seedRound, encodedRound] of composedBoxCases) {
       assert.strictEqual(Line.split(persisted).length, 2)
       assert.include(persisted, encodedRound)
       assert.notInclude(persisted, "~effect/Schema/Class/")
-      assert.strictEqual((yield* Effect.flip(journal.appendPatch("boxed", { round: Number.NaN })))._tag, "InvalidData")
+      const refused = yield* Effect.flip(journal.appendPatch("boxed", { round: Number.NaN }))
+      assertInstanceOf(refused, InvalidData)
       const readFileString16 = yield* fs.readFileString(path)
       assert.strictEqual(readFileString16, persisted)
     })
@@ -612,7 +612,8 @@ for (const [name, data] of [
       assert.include(persisted, '"n":"2"')
       assert.include(persisted, '"extra":"z"')
       assert.notInclude(persisted, "~effect/Schema/Class/")
-      assert.strictEqual((yield* Effect.flip(journal.appendPatch("ambiguous", { n: Number.NaN })))._tag, "InvalidData")
+      const refused = yield* Effect.flip(journal.appendPatch("ambiguous", { n: Number.NaN }))
+      assertInstanceOf(refused, InvalidData)
       const readFileString17 = yield* fs.readFileString(path)
       assert.strictEqual(readFileString17, persisted)
     })

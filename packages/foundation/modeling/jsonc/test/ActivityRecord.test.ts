@@ -1,9 +1,11 @@
 import { describe, expect, it } from "@effect/vitest"
+import { assertFailure } from "@effect/vitest/utils"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
@@ -94,8 +96,11 @@ describe("ActivityRecord", () => {
       Effect.fnUntraced(function* (): Effect.fn.Return<void, JsoncCanonicalizeError | S.SchemaError, Digest.Digest> {
         const record = yield* recordFor(startAt(10), 20)
         const encoded = yield* encodeRecord(record)
-        const refused = yield* Effect.exit(decodeRecord({ ...encoded, ended: 5 }))
-        expect(refused._tag).toBe("Failure")
+        const refused = yield* Effect.result(decodeRecord({ ...encoded, ended: 5 }))
+        assertFailure(
+          Result.mapError(refused, (error) => error instanceof S.SchemaError),
+          true
+        )
       })
     )
 
@@ -104,11 +109,14 @@ describe("ActivityRecord", () => {
       Effect.fnUntraced(function* (): Effect.fn.Return<void, JsoncCanonicalizeError | S.SchemaError, Digest.Digest> {
         const record = yield* recordFor(startAt(10), 20)
         const encoded = yield* encodeRecord(record)
-        const failedWithOutput = yield* Effect.exit(
+        const failedWithOutput = yield* Effect.result(
           decodeRecord({ ...encoded, outcome: "Failed", generated: [entity] })
         )
         const failedEmpty = yield* decodeRecord({ ...encoded, outcome: "Failed" })
-        expect(failedWithOutput._tag).toBe("Failure")
+        assertFailure(
+          Result.mapError(failedWithOutput, (error) => error instanceof S.SchemaError),
+          true
+        )
         expect(failedEmpty.outcome).toBe("Failed")
       })
     )

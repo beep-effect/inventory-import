@@ -32,15 +32,20 @@ import type {
   UnknownEvent,
   UnserializableData
 } from "@beep/jsonl/JsonlError"
+import { JournalResyncReason, JsonlError } from "@beep/jsonl/JsonlError"
 
-import { JournalResyncReason } from "@beep/jsonl/JsonlError"
 import type { TestJournal } from "./fixtures.ts"
 import { externalAppend, labelledLine, line, memory, open, openWith, path } from "./fixtures.ts"
+import { WatchEventCase } from "./support/memoryFileSystem.ts"
 
 const watched = Effect.fn("JsonlTest.watched")(function* (
   seed: O.Option<string>
 ): Effect.fn.Return<
-  { readonly fs: FileSystem.FileSystem; readonly journal: TestJournal["Service"]; readonly registrations: Queue.Queue<string, never> },
+  {
+    readonly fs: FileSystem.FileSystem
+    readonly journal: TestJournal["Service"]
+    readonly registrations: Queue.Queue<string, never>
+  },
   PlatformError.PlatformError | InvalidUtf8 | InvalidJournalConfig,
   Scope.Scope
 > {
@@ -186,7 +191,7 @@ for (const reason of [JournalResyncReason.Enum.Truncated, JournalResyncReason.En
       }
       const result = yield* Fiber.join(reader)
       assertFailure(
-        Result.mapError(result, (error) => (error._tag === "JournalResync" ? error.reason : error._tag)),
+        Result.mapError(result, (error) => (JsonlError.guards.JournalResync(error) ? error.reason : error)),
         reason
       )
     })
@@ -398,7 +403,7 @@ it.effect(
       Stream.runHead
     )
     yield* externalAppend(fs, line(3))
-    yield* Queue.offer(directoryEvents, { _tag: "Create", path })
+    yield* Queue.offer(directoryEvents, WatchEventCase.cases.Create.make({ path }))
     yield* SubscriptionRef.changes(journal.latest).pipe(
       Stream.filter((value) => O.exists(value, (row) => row.event === "noted" && row.data.round === 3)),
       Stream.runHead

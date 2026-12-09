@@ -1,5 +1,5 @@
 import { assert, it } from "@effect/vitest"
-import { assertFailure, assertTrue } from "@effect/vitest/utils"
+import { assertFailure, assertInstanceOf, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import type * as DateTime from "effect/DateTime"
 import * as Deferred from "effect/Deferred"
@@ -10,6 +10,7 @@ import * as Fiber from "effect/Fiber"
 import * as FileSystem from "effect/FileSystem"
 import { dual, identity } from "effect/Function"
 import * as Logger from "effect/Logger"
+import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import type * as PlatformError from "effect/PlatformError"
 import * as P from "effect/Predicate"
@@ -35,7 +36,7 @@ import type {
   UnknownEvent,
   UnserializableData
 } from "@beep/jsonl/JsonlError"
-import { InvalidSlice, JournalResync, JournalResyncReason } from "@beep/jsonl/JsonlError"
+import { InvalidSlice, JournalResync, JournalResyncReason, JsonlError } from "@beep/jsonl/JsonlError"
 import type { LineSlice } from "@beep/jsonl/LineSlice"
 
 import { externalAppend, labelledLine, line, memory, open, openWith, path } from "./fixtures.ts"
@@ -93,10 +94,7 @@ it.effect(
     const journal = yield* open({ ...fs, watch: () => Stream.never })
     for (const cursor of [0, first]) {
       const failure = yield* journal.query({ cursor }).pipe(Stream.runCollect, Effect.flip)
-      assert.deepStrictEqual(failure._tag === "MalformedLine" ? [failure._tag, failure.line.offset] : failure._tag, [
-        "MalformedLine",
-        first
-      ])
+      assert.deepStrictEqual(JsonlError.guards.MalformedLine(failure) ? failure.line.offset : failure, first)
     }
   })
 )
@@ -192,9 +190,9 @@ for (const [label, timeout] of [["a template-typed string Effect cannot parse", 
       const fs = yield* memory()
       assertFailure(
         (yield* Effect.result(openWith(fs, { path, shutdownPublishTimeout: timeout }))).pipe(
-          Result.mapError((error) => error._tag)
+          Result.mapError(JsonlError.guards.InvalidJournalConfig)
         ),
-        "InvalidJournalConfig"
+        true
       )
     })
   )
@@ -297,7 +295,7 @@ it.effect(
       yield* Deferred.await(stopped)
       yield* fs.writeFileString(path, line(1))
       const refusal = yield* Effect.flip(journal.append("noted", { round: 3, label: "refused" }))
-      assert.strictEqual(refusal._tag, "JournalResync")
+      assertInstanceOf(refusal, JournalResync)
     }).pipe(Effect.withLogger(capture))
     assert.deepStrictEqual(logged, [
       ["Warn", "Journal watcher stopped after immediate completions", undefined],
@@ -337,7 +335,7 @@ it.effect(
       Effect.flip
     )
     assert.deepStrictEqual(
-      failure._tag === "JournalResync" ? [failure.reason, failure.expected, failure.actual] : failure._tag,
+      JsonlError.guards.JournalResync(failure) ? [failure.reason, failure.expected, failure.actual] : failure,
       ["Truncated", byteLength(history), 0]
     )
     assert.isAbove(seen.length, 10, "the first page was emitted before the short page")
@@ -362,7 +360,7 @@ it.effect(
       Effect.flip
     )
     assert.deepStrictEqual(
-      failure._tag === "JournalResync" ? [failure.reason, failure.expected, failure.actual] : failure._tag,
+      JsonlError.guards.JournalResync(failure) ? [failure.reason, failure.expected, failure.actual] : failure,
       ["Truncated", byteLength(history), 0]
     )
   })
@@ -462,44 +460,47 @@ it.effect(
     armed = true
     const failure = yield* journal.query().pipe(Stream.runCollect, Effect.flip)
     assert.deepStrictEqual(
-      failure._tag === "JournalResync" ? [failure.reason, failure.expected, failure.actual] : failure._tag,
+      JsonlError.guards.JournalResync(failure) ? [failure.reason, failure.expected, failure.actual] : failure,
       ["Replaced", byteLength(sampled), byteLength(replacement)]
     )
   })
 )
 
 const replacingAfterBomProbeRead: {
-  (replacement: string, trigger: { readonly armed: boolean }): (fs: FileSystem.FileSystem) => FileSystem.FileSystem
-  (fs: FileSystem.FileSystem, replacement: string, trigger: { readonly armed: boolean }): FileSystem.FileSystem
-} = dual(3, (fs: FileSystem.FileSystem, replacement: string, trigger: { readonly armed: boolean }): FileSystem.FileSystem => ({
-  ...fs,
-  watch: () => Stream.never,
-  open: (target, options) =>
-    fs.open(target, options).pipe(
-      Effect.map((handle): FileSystem.File => ({
-        [FileSystem.FileTypeId]: FileSystem.FileTypeId,
-        stat: handle.stat,
-        sync: handle.sync,
-        seek: (offset, from) => handle.seek(offset, from),
-        read: (buffer) => handle.read(buffer),
-        write: (buffer) => handle.write(buffer),
-        writeAll: (bytes) => handle.writeAll(bytes),
-        truncate: (length) => handle.truncate(length),
-        readAlloc: Effect.fn("JsonlTest.replaceAfterBomProbe")(function* (size): Effect.fn.Return<
-          O.Option<Uint8Array<ArrayBufferLike>>,
-          PlatformError.PlatformError
-        > {
-          const bytes = yield* handle.readAlloc(size)
-          if (trigger.armed) {
-            trigger.armed = false
-            yield* fs.writeFileString(next, replacement)
-            yield* fs.rename(next, path)
-          }
-          return bytes
-        })
-      }))
-    )
-}))
+  (replacement: string, trigger: MutableRef.MutableRef<boolean>): (fs: FileSystem.FileSystem) => FileSystem.FileSystem
+  (fs: FileSystem.FileSystem, replacement: string, trigger: MutableRef.MutableRef<boolean>): FileSystem.FileSystem
+} = dual(
+  3,
+  (fs: FileSystem.FileSystem, replacement: string, trigger: MutableRef.MutableRef<boolean>): FileSystem.FileSystem => ({
+    ...fs,
+    watch: () => Stream.never,
+    open: (target, options) =>
+      fs.open(target, options).pipe(
+        Effect.map((handle): FileSystem.File => ({
+          [FileSystem.FileTypeId]: FileSystem.FileTypeId,
+          stat: handle.stat,
+          sync: handle.sync,
+          seek: (offset, from) => handle.seek(offset, from),
+          read: (buffer) => handle.read(buffer),
+          write: (buffer) => handle.write(buffer),
+          writeAll: (bytes) => handle.writeAll(bytes),
+          truncate: (length) => handle.truncate(length),
+          readAlloc: Effect.fn("JsonlTest.replaceAfterBomProbe")(function* (size): Effect.fn.Return<
+            O.Option<Uint8Array<ArrayBufferLike>>,
+            PlatformError.PlatformError
+          > {
+            const bytes = yield* handle.readAlloc(size)
+            if (MutableRef.get(trigger)) {
+              MutableRef.set(trigger, false)
+              yield* fs.writeFileString(next, replacement)
+              yield* fs.rename(next, path)
+            }
+            return bytes
+          })
+        }))
+      )
+  })
+)
 it.effect(
   "a BOM file replaced by a BOM-less one after its BOM probe fails JournalResync, then reads logically",
   Effect.fnUntraced(function* (): Effect.fn.Return<
@@ -543,16 +544,16 @@ it.effect(
     const fs = yield* memory()
     const replacement = line(7)
     yield* fs.writeFileString(path, `\ufeff${line(1)}`)
-    const trigger = { armed: false }
+    const trigger = MutableRef.make(false)
     const journal = yield* open(replacingAfterBomProbeRead(fs, replacement, trigger))
-    trigger.armed = true
+    MutableRef.set(trigger, true)
     const failure = yield* journal.query().pipe(Stream.runCollect, Effect.flip)
     assert.isFalse(
-      trigger.armed,
+      MutableRef.get(trigger),
       "the replacement landed between the BOM probe and the rest of the sample, which must share one handle"
     )
     assert.deepStrictEqual(
-      failure._tag === "JournalResync" ? [failure.reason, failure.expected, failure.actual] : failure._tag,
+      JsonlError.guards.JournalResync(failure) ? [failure.reason, failure.expected, failure.actual] : failure,
       ["Replaced", byteLength(line(1)), byteLength(replacement)]
     )
     const pipe3 = yield* journal.query({ events: ["noted"] }).pipe(Stream.runCollect)
@@ -588,7 +589,7 @@ it.effect(
     yield* fs.writeFileString(path, `\ufeff${line(1)}`)
     const catchUpParkedBeforeReporting = yield* Deferred.make<void>()
     const releaseParkedCatchUp = yield* Deferred.make<void>()
-    const trigger = { armed: true }
+    const trigger = MutableRef.make(true)
     let watching = false
     let gated = false
     const replacing = replacingAfterBomProbeRead(fs, replacement, trigger)
@@ -615,7 +616,7 @@ it.effect(
         return yield* fs.stat(target)
       })
     })
-    assert.isFalse(trigger.armed, "the replacement landed inside the seed's sample")
+    assert.isFalse(MutableRef.get(trigger), "the replacement landed inside the seed's sample")
     yield* Deferred.await(catchUpParkedBeforeReporting)
     const reader = yield* journal
       .changes()
@@ -625,7 +626,7 @@ it.effect(
     const catchUpAgainstSeedIdentity = yield* Fiber.join(reader)
     assertFailure(
       Result.mapError(catchUpAgainstSeedIdentity, (error) =>
-        error._tag === "JournalResync" ? [error.reason, error.expected, error.actual] : error._tag
+        JsonlError.guards.JournalResync(error) ? [error.reason, error.expected, error.actual] : error
       ),
       ["Replaced", 0, byteLength(replacement)]
     )

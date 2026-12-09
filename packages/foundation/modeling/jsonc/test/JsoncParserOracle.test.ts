@@ -20,8 +20,7 @@ import type { JsoncStringifyError } from "@beep/jsonc/Jsonc"
 import { Jsonc, JsoncStringifyOptions } from "@beep/jsonc/Jsonc"
 import { JsoncEdit, JsoncRange } from "@beep/jsonc/JsoncEdit"
 import { JsoncFormatter } from "@beep/jsonc/JsoncFormatter"
-import type { JsoncModificationError } from "@beep/jsonc/JsoncModifier"
-import { JsoncModifier, JsoncPlacementError } from "@beep/jsonc/JsoncModifier"
+import { JsoncModificationError, JsoncModifier, JsoncPlacementError } from "@beep/jsonc/JsoncModifier"
 
 const formatting = { tabSize: 2, insertSpaces: true } as const
 
@@ -64,8 +63,9 @@ const corpus = [
   '{"a":"\\q", "b":1}'
 ]
 
-const triples = (edits: ReadonlyArray<{ readonly offset: number; readonly length: number; readonly content: string }>) =>
-  A.map(edits, (edit) => [edit.offset, edit.length, edit.content] as const)
+const triples = (
+  edits: ReadonlyArray<{ readonly offset: number; readonly length: number; readonly content: string }>
+) => A.map(edits, (edit) => [edit.offset, edit.length, edit.content] as const)
 
 const triplesToEdits = (edits: ReadonlyArray<JsoncEdit>): Array<jsoncParser.Edit> =>
   A.map(edits, (edit) => ({ offset: edit.offset, length: edit.length, content: edit.content }))
@@ -145,7 +145,13 @@ const kitModify: {
   ): Result.Result<string, string> =>
     JsoncModifier.modifyWithFormattingResult(text, path, value, { formattingOptions: formatting, ...options }).pipe(
       Result.map((edits) => JsoncEdit.applyAll(text, edits)),
-      Result.mapError((error) => error._tag)
+      Result.mapError((error) =>
+        S.is(JsoncModificationError)(error)
+          ? "JsoncModificationError"
+          : S.is(JsoncPlacementError)(error)
+            ? "JsoncPlacementError"
+            : "JsoncStringifyError"
+      )
     )
 )
 

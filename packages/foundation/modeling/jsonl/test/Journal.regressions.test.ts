@@ -7,7 +7,7 @@ import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
 import * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
-import type * as PlatformError from "effect/PlatformError"
+import * as PlatformError from "effect/PlatformError"
 import * as PubSub from "effect/PubSub"
 import * as Result from "effect/Result"
 import * as Scope from "effect/Scope"
@@ -33,6 +33,7 @@ import type {
   UnknownEvent,
   UnserializableData
 } from "@beep/jsonl/JsonlError"
+import { JsonlError } from "@beep/jsonl/JsonlError"
 
 import { AfterTerminalCheck } from "../src/internal/changesSeam.ts"
 import { at, events, externalAppend, labelledLine, line, memory, open, openWith, path } from "./fixtures.ts"
@@ -102,9 +103,9 @@ it.effect(
     yield* externalAppend(fs, terminal)
     assertFailure(
       (yield* Effect.result(journal.append("noted", { round: 1, label: "refused" }))).pipe(
-        Result.mapError((error) => error._tag)
+        Result.mapError(JsonlError.guards.TerminalViolation)
       ),
-      "TerminalViolation"
+      true
     )
     const readFileString2 = yield* fs.readFileString(path)
     assert.strictEqual(readFileString2, terminal)
@@ -144,9 +145,9 @@ it.effect(
     yield* externalAppend(fs, labelledLine(10, "foreign"))
     assertFailure(
       (yield* Effect.result(journal.appendPatch("noted", { round: Number.NaN }))).pipe(
-        Result.mapError((error) => error._tag)
+        Result.mapError(JsonlError.guards.InvalidData)
       ),
-      "InvalidData"
+      true
     )
     const readFileString5 = yield* fs.readFileString(path)
     assert.strictEqual(readFileString5, labelledLine(10, "foreign"))
@@ -181,9 +182,9 @@ for (const tail of ["{", "4", Str.slice(0, -1)(line(2))]) {
       const journal = yield* open({ ...fs, watch: () => Stream.never })
       assertFailure(
         (yield* Effect.result(journal.append("noted", { round: 3, label: "refused" }))).pipe(
-          Result.mapError((error) => error._tag)
+          Result.mapError(JsonlError.guards.JournalUnterminated)
         ),
-        "JournalUnterminated"
+        true
       )
       const readFileString7 = yield* fs.readFileString(path)
       assert.strictEqual(readFileString7, seed)
@@ -201,8 +202,10 @@ for (const capacity of [0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY]) {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError.PlatformError, Scope.Scope> {
       const fs = yield* memory()
       assertFailure(
-        (yield* Effect.result(openWith(fs, { path, capacity }))).pipe(Result.mapError((error) => error._tag)),
-        "InvalidJournalConfig"
+        (yield* Effect.result(openWith(fs, { path, capacity }))).pipe(
+          Result.mapError(JsonlError.guards.InvalidJournalConfig)
+        ),
+        true
       )
     })
   )
@@ -224,8 +227,8 @@ for (const cursor of [-1, 1.5, Number.NaN, Number.POSITIVE_INFINITY]) {
         journal.projection(0, (state) => state, { cursor }).pipe(Stream.as(undefined))
       ]) {
         assertFailure(
-          (yield* reading.pipe(Stream.runCollect, Effect.result)).pipe(Result.mapError((error) => error._tag)),
-          "InvalidSlice"
+          (yield* reading.pipe(Stream.runCollect, Effect.result)).pipe(Result.mapError(JsonlError.guards.InvalidSlice)),
+          true
         )
       }
     })
@@ -376,9 +379,9 @@ it.effect(
     inject = true
     assertFailure(
       (yield* Effect.result(journal.append("noted", { round: 1, label: "ours" }))).pipe(
-        Result.mapError((error) => error._tag)
+        Result.mapError(JsonlError.guards.JournalWriteConflict)
       ),
-      "JournalWriteConflict"
+      true
     )
     yield* journal.append("noted", { round: 3, label: "ours" })
     const rows = yield* Fiber.join(reader)
@@ -427,9 +430,9 @@ for (const bom of ["", "\ufeff"]) {
       inject = true
       assertFailure(
         (yield* Effect.result(journal.append("noted", { round: Number.NaN, label: "invalid" }))).pipe(
-          Result.mapError((error) => error._tag)
+          Result.mapError(JsonlError.guards.InvalidData)
         ),
-        "InvalidData"
+        true
       )
       const got = yield* SubscriptionRef.get(journal.latest)
       assertSome(
@@ -445,14 +448,14 @@ for (const bom of ["", "\ufeff"]) {
       const failure = yield* Effect.result(journal.append("noted", { round: 4, label: "refused" }))
       assertFailure(
         Result.mapError(failure, (error) =>
-          error._tag === "JournalResync" ? [error.reason, error.expected, error.actual] : error._tag
+          JsonlError.guards.JournalResync(error) ? [error.reason, error.expected, error.actual] : error
         ),
         ["Truncated", retainedSize, encoder.encode(first).length]
       )
       const join11 = yield* Fiber.join(reader)
       assertFailure(
         Result.mapError(join11, (error) =>
-          error._tag === "JournalResync" ? [error.reason, error.expected, error.actual] : error._tag
+          JsonlError.guards.JournalResync(error) ? [error.reason, error.expected, error.actual] : error
         ),
         ["Truncated", retainedSize, encoder.encode(first).length]
       )
@@ -511,7 +514,7 @@ for (const bom of ["", "\ufeff"]) {
       assert.isAbove(appendedSize, 0)
       assertFailure(
         Result.mapError(conflict, (error) =>
-          error._tag === "JournalWriteConflict" ? [error.path, error.expected, error.actual] : error._tag
+          JsonlError.guards.JournalWriteConflict(error) ? [error.path, error.expected, error.actual] : error
         ),
         [path, encoder.encode(sampled).length + appendedSize, written.length]
       )
@@ -684,16 +687,16 @@ it.effect(
     fail = true
     assertFailure(
       (yield* Effect.result(journal.append("noted", { round: 1, label: "partial" }))).pipe(
-        Result.mapError((error) => error._tag)
+        Result.mapError(PlatformError.isPlatformError)
       ),
-      "PlatformError"
+      true
     )
     const prefix = yield* fs.readFileString(path)
     assertFailure(
       (yield* Effect.result(journal.append("noted", { round: 2, label: "refused" }))).pipe(
-        Result.mapError((error) => error._tag)
+        Result.mapError(JsonlError.guards.JournalUnterminated)
       ),
-      "JournalUnterminated"
+      true
     )
     const readFileString19 = yield* fs.readFileString(path)
     assert.strictEqual(readFileString19, prefix)
@@ -735,7 +738,7 @@ it.effect(
     const result = yield* Effect.result(journal.append("noted", { round: 2, label: "refused" }))
     assertFailure(
       Result.mapError(result, (error) =>
-        error._tag === "JournalResync" ? { reason: error.reason, actual: error.actual } : error._tag
+        JsonlError.guards.JournalResync(error) ? { reason: error.reason, actual: error.actual } : error
       ),
       { reason: "Replaced", actual: 0 }
     )
@@ -825,7 +828,7 @@ it.effect(
     yield* Deferred.succeed(release, undefined)
     const join20 = yield* Fiber.join(reader)
     assertFailure(
-      Result.mapError(join20, (error) => (error._tag === "JournalResync" ? error.reason : error._tag)),
+      Result.mapError(join20, (error) => (JsonlError.guards.JournalResync(error) ? error.reason : error)),
       "Replaced"
     )
     yield* journal.append("noted", { round: 4, label: "current file" })
@@ -848,7 +851,7 @@ it.effect(
     const fs = yield* memory()
     const bytes = invalidRecord()
     yield* fs.writeFile(path, bytes)
-    assertFailure((yield* Effect.result(open(fs))).pipe(Result.mapError((error) => error._tag)), "InvalidUtf8")
+    assertFailure((yield* Effect.result(open(fs))).pipe(Result.mapError(JsonlError.guards.InvalidUtf8)), true)
     const readFile22 = yield* fs.readFile(path)
     assert.deepStrictEqual(readFile22, bytes)
   })
@@ -864,15 +867,17 @@ it.effect(
     const journal = yield* open({ ...fs, watch: () => Stream.never })
     yield* fs.writeFile(path, invalidRecord())
     assertFailure(
-      (yield* journal.query().pipe(Stream.runCollect, Effect.result)).pipe(Result.mapError((error) => error._tag)),
-      "InvalidUtf8"
+      (yield* journal.query().pipe(Stream.runCollect, Effect.result)).pipe(
+        Result.mapError(JsonlError.guards.InvalidUtf8)
+      ),
+      true
     )
     const bytes = yield* fs.readFile(path)
     assertFailure(
       (yield* Effect.result(journal.append("noted", { round: 3, label: "refused" }))).pipe(
-        Result.mapError((error) => error._tag)
+        Result.mapError(JsonlError.guards.InvalidUtf8)
       ),
-      "InvalidUtf8"
+      true
     )
     const readFile23 = yield* fs.readFile(path)
     assert.deepStrictEqual(readFile23, bytes)
@@ -906,10 +911,7 @@ it.effect(
       .pipe(Stream.runCollect, Effect.result, Effect.forkChild({ startImmediately: true }))
     yield* fs.writeFile(path, invalidRecord())
     const join24 = yield* Fiber.join(reader)
-    assertFailure(
-      Result.mapError(join24, (error) => error._tag),
-      "InvalidUtf8"
-    )
+    assertFailure(Result.mapError(join24, JsonlError.guards.InvalidUtf8), true)
   })
 )
 it.effect(
@@ -989,7 +991,7 @@ it.effect(
     const refusal = yield* Effect.result(journal.append("noted", { round: 3, label: "refused" }))
     assertFailure(
       Result.mapError(refusal, (error) =>
-        error._tag === "JournalUnterminated" ? [error.offset, error.end] : error._tag
+        JsonlError.guards.JournalUnterminated(error) ? [error.offset, error.end] : error
       ),
       [first.length, first.length + cut]
     )
@@ -1084,14 +1086,16 @@ it.effect(
     )
     assertFailure(
       (yield* Effect.result(journal.append("noted", { round: 3, label: "refused" }))).pipe(
-        Result.mapError((error) => error._tag)
+        Result.mapError(JsonlError.guards.JournalUnterminated)
       ),
-      "JournalUnterminated"
+      true
     )
     yield* externalAppend(fs, "\n")
     assertFailure(
-      (yield* journal.query().pipe(Stream.runCollect, Effect.result)).pipe(Result.mapError((error) => error._tag)),
-      "InvalidUtf8"
+      (yield* journal.query().pipe(Stream.runCollect, Effect.result)).pipe(
+        Result.mapError(JsonlError.guards.InvalidUtf8)
+      ),
+      true
     )
   })
 )
@@ -1105,10 +1109,7 @@ it.effect(
       ...fs,
       open: (target, options) => fs.open(target === path ? "/unavailable" : target, options)
     }
-    assertFailure(
-      (yield* Effect.result(open(unavailable))).pipe(Result.mapError((error) => error._tag)),
-      "PlatformError"
-    )
+    assertFailure((yield* Effect.result(open(unavailable))).pipe(Result.mapError(PlatformError.isPlatformError)), true)
   })
 )
 
@@ -1352,10 +1353,7 @@ it.effect(
       Stream.runDrain,
       Effect.result
     )
-    assertFailure(
-      Result.mapError(reading, (error) => error._tag),
-      "MalformedLine"
-    )
+    assertFailure(Result.mapError(reading, JsonlError.guards.MalformedLine), true)
     assert.deepStrictEqual(
       delivered,
       A.makeBy(200, (index) => index)

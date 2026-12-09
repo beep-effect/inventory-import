@@ -24,6 +24,7 @@ import type { JournalWriteError } from "@beep/jsonl/Journal"
 import { Journal } from "@beep/jsonl/Journal"
 import type { InvalidJournalConfig, InvalidUtf8 } from "@beep/jsonl/JsonlError"
 import type { InvalidData, MalformedLine, UnknownEvent, UnserializableData } from "@beep/jsonl/JsonlError"
+import { JsonlError } from "@beep/jsonl/JsonlError"
 import { JsonlEvent } from "@beep/jsonl/JsonlEvent"
 import { Line } from "@beep/jsonl/Line"
 import { LineSlice } from "@beep/jsonl/LineSlice"
@@ -208,21 +209,12 @@ describe("JSONL schema and facade types", () => {
     const selected = Envelope.decodeSelectedResult(invalid, events, () => true)
     assertSome(
       selected.pipe(
-        O.map((result) =>
-          result.pipe(
-            Result.getFailure,
-            O.map((error) => error._tag),
-            O.getOrThrow
-          )
-        )
+        O.map((result) => result.pipe(Result.getFailure, O.map(JsonlError.guards.InvalidData), O.getOrThrow))
       ),
-      "InvalidData"
+      true
     )
     const unknown = Envelope.decodeResult(line('{"at":"2026-10-06T00:00:00Z","event":"foreign","data":null}'), events)
-    assertFailure(
-      Result.mapError(unknown, (error) => error._tag),
-      "UnknownEvent"
-    )
+    assertFailure(Result.mapError(unknown, JsonlError.guards.UnknownEvent), true)
   })
 
   it("decodes a transformed payload once and keeps its decoded type", () => {
@@ -240,10 +232,7 @@ describe("JSONL schema and facade types", () => {
   it("reports serializability failures in the typed Result channel", () => {
     const permissive = Tuple.make(JsonlEvent.make("unknown", { data: S.Unknown }))
     const encoded = Envelope.encodeResult({ at, event: "unknown", data: 1n }, permissive)
-    assertFailure(
-      Result.mapError(encoded, (error) => error._tag),
-      "UnserializableData"
-    )
+    assertFailure(Result.mapError(encoded, JsonlError.guards.UnserializableData), true)
   })
 
   it("round-trips payloadless events through JSON null", () => {
@@ -321,10 +310,7 @@ describe("JSONL generic engine", () => {
         const quiescent4 = yield* journal.quiescent
         expect(quiescent4).toBe(true)
         const rejected = yield* Effect.result(journal.append("updated", { count: 4, label: "b" }))
-        assertFailure(
-          Result.mapError(rejected, (error) => error._tag),
-          "TerminalViolation"
-        )
+        assertFailure(Result.mapError(rejected, JsonlError.guards.TerminalViolation), true)
         const projected = yield* journal
           .projection(0, (sum, envelope) => sum + envelope.data.count, { events: ["updated"], cursor: 0 })
           .pipe(Stream.runCollect)

@@ -13,6 +13,7 @@
 
 import { dual } from "effect/Function"
 import * as Match from "effect/Match"
+import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
@@ -178,14 +179,14 @@ const leadingIndentLevel: {
 })
 
 interface FormatRun {
-  readonly edits: ReadonlyArray<JsoncEdit>
+  readonly edits: Array<JsoncEdit>
   readonly eol: string
   readonly formatTextStart: number
-  readonly hasError: boolean
-  readonly indentLevel: number
+  readonly hasError: MutableRef.MutableRef<boolean>
+  readonly indentLevel: MutableRef.MutableRef<number>
   readonly indentUnit: string
   readonly initialIndentLevel: number
-  readonly lineBreaks: number
+  readonly lineBreaks: MutableRef.MutableRef<number>
   readonly options: JsoncFormattingOptions
   readonly ranged: boolean
   readonly rangeEnd: number
@@ -216,9 +217,9 @@ const makeRun: {
     options,
     scanner: createScanner(formatText, false),
     edits: [],
-    hasError: false,
-    lineBreaks: 0,
-    indentLevel: 0
+    hasError: MutableRef.make(false),
+    lineBreaks: MutableRef.make(0),
+    indentLevel: MutableRef.make(0)
   }
 })
 
@@ -228,19 +229,19 @@ const indentOf: {
 } = dual(2, (run: FormatRun, level: number): string => Str.repeat(level)(run.indentUnit))
 
 const newLinesAndIndent = (run: FormatRun): string =>
-  (run.lineBreaks > 1 ? Str.repeat(run.lineBreaks)(run.eol) : run.eol) +
-  indentOf(run, run.initialIndentLevel + run.indentLevel)
+  (MutableRef.get(run.lineBreaks) > 1 ? Str.repeat(MutableRef.get(run.lineBreaks))(run.eol) : run.eol) +
+  indentOf(run, run.initialIndentLevel + MutableRef.get(run.indentLevel))
 
 const scanNext = (run: FormatRun): SyntaxKind => {
   let token = run.scanner.scan()
-  run.lineBreaks = 0
+  MutableRef.set(run.lineBreaks, 0)
   while (isSkipped(token)) {
     if (SyntaxKind.is.LineBreak(token)) {
-      run.lineBreaks = run.options.keepLines ? run.lineBreaks + 1 : 1
+      MutableRef.set(run.lineBreaks, run.options.keepLines ? MutableRef.get(run.lineBreaks) + 1 : 1)
     }
     token = run.scanner.scan()
   }
-  run.hasError = SyntaxKind.is.Unknown(token) || run.scanner.getTokenError() !== "None"
+  MutableRef.set(run.hasError, SyntaxKind.is.Unknown(token) || run.scanner.getTokenError() !== "None")
   return token
 }
 
@@ -256,14 +257,14 @@ const addEdit: {
   (content: string, start: number, end: number): (run: FormatRun) => void
   (run: FormatRun, content: string, start: number, end: number): void
 } = dual(4, (run: FormatRun, content: string, start: number, end: number): void => {
-  if (!run.hasError && inRange(run, start, end) && Str.substring(start, end)(run.text) !== content) {
+  if (!MutableRef.get(run.hasError) && inRange(run, start, end) && Str.substring(start, end)(run.text) !== content) {
     accumulation.append(run.edits, JsoncEdit.make({ offset: start, length: end - start, content }))
   }
 })
 
 const tokenStart = (run: FormatRun): number => run.scanner.getTokenOffset() + run.formatTextStart
 const tokenEnd = (run: FormatRun): number => tokenStart(run) + run.scanner.getTokenLength()
-const keptBreak = (run: FormatRun): boolean => run.options.keepLines && run.lineBreaks > 0
+const keptBreak = (run: FormatRun): boolean => run.options.keepLines && MutableRef.get(run.lineBreaks) > 0
 
 interface Gap {
   readonly contentChosenSoFar: string
@@ -281,7 +282,7 @@ const closerGap: {
 } = dual(2, (run: FormatRun, gap: Gap): string => {
   const isMatchedEmptyContainer = opensIt(gap)
   if (!isMatchedEmptyContainer) {
-    run.indentLevel--
+    MutableRef.decrement(run.indentLevel)
   }
   if (keptBreak(run) || (!run.options.keepLines && !isMatchedEmptyContainer)) {
     return newLinesAndIndent(run)
@@ -290,7 +291,7 @@ const closerGap: {
 })
 
 const breakOrSpace = (run: FormatRun): string =>
-  !run.options.keepLines || run.lineBreaks > 0 ? newLinesAndIndent(run) : " "
+  !run.options.keepLines || MutableRef.get(run.lineBreaks) > 0 ? newLinesAndIndent(run) : " "
 const keptBreakOr: {
   (otherwise: () => string): (run: FormatRun) => string
   (run: FormatRun, otherwise: () => string): string
@@ -305,12 +306,14 @@ const tokenGap: {
 } = dual(2, (run: FormatRun, gap: Gap): string =>
   Match.value(gap.first).pipe(
     Match.when(isOpener, () => {
-      run.indentLevel++
+      MutableRef.increment(run.indentLevel)
       return breakOrSpace(run)
     }),
     Match.when(SyntaxKind.is.Comma, () => breakOrSpace(run)),
     Match.when(SyntaxKind.is.LineComment, () => newLinesAndIndent(run)),
-    Match.when(SyntaxKind.is.BlockComment, () => (run.lineBreaks > 0 ? newLinesAndIndent(run) : spaceUnlessBreak(gap))),
+    Match.when(SyntaxKind.is.BlockComment, () =>
+      MutableRef.get(run.lineBreaks) > 0 ? newLinesAndIndent(run) : spaceUnlessBreak(gap)
+    ),
     Match.when(SyntaxKind.is.Colon, () => keptBreakOr(run, () => spaceUnlessBreak(gap))),
     Match.when(SyntaxKind.is.String, () =>
       keptBreakOr(run, () => (SyntaxKind.is.Colon(gap.second) && !gap.needsLineBreak ? "" : gap.contentChosenSoFar))
@@ -341,8 +344,8 @@ const openGap: {
   (run: FormatRun, gap: Gap): string
 } = dual(2, (run: FormatRun, gap: Gap): string => {
   const content = tokenGap(run, gap)
-  run.hasError = run.hasError || isStructuralError(run, gap)
-  return run.lineBreaks > 0 && isComment(gap.second) ? newLinesAndIndent(run) : content
+  MutableRef.set(run.hasError, MutableRef.get(run.hasError) || isStructuralError(run, gap))
+  return MutableRef.get(run.lineBreaks) > 0 && isComment(gap.second) ? newLinesAndIndent(run) : content
 })
 
 const finalGap = (run: FormatRun): string => {
@@ -434,7 +437,7 @@ const sameLineComments: {
     let second = scanNext(run)
     let needsLineBreak = false
     let contentChosenSoFar = ""
-    while (run.lineBreaks === 0 && isComment(second)) {
+    while (MutableRef.get(run.lineBreaks) === 0 && isComment(second)) {
       addEdit(run, " ", end, tokenStart(run))
       end = tokenEnd(run)
       needsLineBreak = SyntaxKind.is.LineComment(second)
@@ -463,7 +466,7 @@ const formatImpl: {
   const run = makeRun(text, range, options)
   let token = scanNext(run)
   if (keptBreak(run)) {
-    addEdit(run, Str.repeat(run.lineBreaks)(run.eol), 0, 0)
+    addEdit(run, Str.repeat(MutableRef.get(run.lineBreaks))(run.eol), 0, 0)
   }
   if (!SyntaxKind.is.EOF(token)) {
     addEdit(run, indentOf(run, run.initialIndentLevel), run.formatTextStart, tokenStart(run))

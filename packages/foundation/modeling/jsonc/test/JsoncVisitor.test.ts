@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest"
-import { assertDefined, assertFailure, assertSuccess } from "@effect/vitest/utils"
+import { assertDefined, assertFailure, assertInstanceOf, assertSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
@@ -8,9 +8,9 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
-import type { JsoncParseError } from "@beep/jsonc/Jsonc"
-import { Jsonc, JsoncParseOptions } from "@beep/jsonc/Jsonc"
+import { Jsonc, JsoncParseError, JsoncParseOptions } from "@beep/jsonc/Jsonc"
 import { JsoncVisitor, JsoncVisitorEvent } from "@beep/jsonc/JsoncVisitor"
 
 const lenient = JsoncParseOptions.make({})
@@ -18,12 +18,22 @@ const collect: {
   (options: JsoncParseOptions): (text: string) => Effect.Effect<Array<JsoncVisitorEvent>>
   (text: string, options: JsoncParseOptions): Effect.Effect<Array<JsoncVisitorEvent>>
 } = dual(2, (text: string, options: JsoncParseOptions) => Stream.runCollect(JsoncVisitor.visit(text, options)))
+const kindOf = JsoncVisitorEvent.match({
+  ObjectBegin: () => "ObjectBegin",
+  ObjectEnd: () => "ObjectEnd",
+  ObjectProperty: () => "ObjectProperty",
+  ArrayBegin: () => "ArrayBegin",
+  ArrayEnd: () => "ArrayEnd",
+  LiteralValue: () => "LiteralValue",
+  Separator: () => "Separator",
+  Comment: () => "Comment",
+  Error: () => "Error"
+})
+const kinds = (events: ReadonlyArray<JsoncVisitorEvent>): Array<string> => A.map(events, kindOf)
 const tags: {
-  (options: JsoncParseOptions): (text: string) => Effect.Effect<Array<JsoncVisitorEvent["_tag"]>>
-  (text: string, options: JsoncParseOptions): Effect.Effect<Array<JsoncVisitorEvent["_tag"]>>
-} = dual(2, (text: string, options: JsoncParseOptions) =>
-  Effect.map(collect(text, options), (events) => A.map(events, (e) => e._tag))
-)
+  (options: JsoncParseOptions): (text: string) => Effect.Effect<Array<string>>
+  (text: string, options: JsoncParseOptions): Effect.Effect<Array<string>>
+} = dual(2, (text: string, options: JsoncParseOptions) => Effect.map(collect(text, options), kinds))
 const errorCodes = (text: string) =>
   Effect.map(collect(text, lenient), (events) => A.map(A.filter(events, JsoncVisitorEvent.guards.Error), (e) => e.code))
 
@@ -32,12 +42,11 @@ describe("JsoncVisitor", () => {
     it("constructs and decodes finite event spans, rejecting non-finite fields", () => {
       for (const value of [-1, 0.5, -0.5, Number.MAX_SAFE_INTEGER + 1]) {
         const input = { offset: value, length: value }
-        assert.deepStrictEqual({ ...JsoncVisitorEvent.cases.Comment.make(input) }, { _tag: "Comment", ...input })
+        const made = JsoncVisitorEvent.cases.Comment.make(input)
+        assert.isTrue(JsoncVisitorEvent.guards.Comment(made))
+        assert.deepStrictEqual([made.offset, made.length], [value, value])
         assertSuccess(
-          Result.map(S.decodeResult(JsoncVisitorEvent)({ _tag: "Comment", ...input }), (event) => [
-            event.offset,
-            event.length
-          ]),
+          Result.map(S.decodeResult(JsoncVisitorEvent)(made), (event) => [event.offset, event.length]),
           [value, value]
         )
       }
@@ -46,8 +55,13 @@ describe("JsoncVisitor", () => {
           const input = { offset: 0, length: 0, [field]: value }
           assert.throws(() => JsoncVisitorEvent.cases.Comment.make(input))
           assertFailure(
-            Result.mapError(S.decodeResult(JsoncVisitorEvent)({ _tag: "Comment", ...input }), (error) => error._tag),
-            "SchemaError"
+            Result.mapError(
+              S.decodeUnknownResult(JsoncVisitorEvent)(
+                Struct.assign(JsoncVisitorEvent.cases.Comment.make({ offset: 0, length: 0 }), input)
+              ),
+              (error) => error instanceof S.SchemaError
+            ),
+            true
           )
         }
       }
@@ -55,11 +69,12 @@ describe("JsoncVisitor", () => {
 
     it("builds tagged, structurally-equal events with guards", () => {
       const event = JsoncVisitorEvent.cases.Comment.make({ offset: 0, length: 3 })
-      assert.strictEqual(event._tag, "Comment")
       assert.isTrue(JsoncVisitorEvent.guards.Comment(event))
       assert.isFalse(JsoncVisitorEvent.guards.Error(event))
       assert.isTrue(S.is(JsoncVisitorEvent)(event))
-      assert.isFalse(S.is(JsoncVisitorEvent)({ _tag: "Separator", character: ";", offset: 0, length: 1 }))
+      const separator = JsoncVisitorEvent.cases.Separator.make({ character: ",", offset: 0, length: 1 })
+      assert.isTrue(S.is(JsoncVisitorEvent)(separator))
+      assert.isFalse(S.is(JsoncVisitorEvent)(Struct.assign(separator, { character: ";" })))
     })
   })
 
@@ -130,21 +145,18 @@ describe("JsoncVisitor", () => {
         const stream = JsoncVisitor.visit('{ "a": [1, 2] } // c')
         const first = yield* Stream.runCollect(stream)
         const second = yield* Stream.runCollect(stream)
-        assert.deepStrictEqual(
-          A.map(first, (e) => e._tag),
-          [
-            "ObjectBegin",
-            "ObjectProperty",
-            "Separator",
-            "ArrayBegin",
-            "LiteralValue",
-            "Separator",
-            "LiteralValue",
-            "ArrayEnd",
-            "ObjectEnd",
-            "Comment"
-          ]
-        )
+        assert.deepStrictEqual(kinds(first), [
+          "ObjectBegin",
+          "ObjectProperty",
+          "Separator",
+          "ArrayBegin",
+          "LiteralValue",
+          "Separator",
+          "LiteralValue",
+          "ArrayEnd",
+          "ObjectEnd",
+          "Comment"
+        ])
         assert.deepStrictEqual(
           second,
           first,
@@ -174,10 +186,7 @@ describe("JsoncVisitor", () => {
       "terminates with bounded events on an invalid array element",
       Effect.fnUntraced(function* (): Effect.fn.Return<void> {
         const events = yield* collect("[@]", lenient)
-        assert.deepStrictEqual(
-          A.map(events, (e) => e._tag),
-          ["ArrayBegin", "Error", "Error", "ArrayEnd"]
-        )
+        assert.deepStrictEqual(kinds(events), ["ArrayBegin", "Error", "Error", "ArrayEnd"])
       })
     )
 
@@ -238,7 +247,7 @@ describe("JsoncVisitor", () => {
         const errorCodes16 = yield* errorCodes(objects)
         assert.deepStrictEqual(errorCodes16, ["NestingDepthExceeded"])
         const parsed = yield* Jsonc.parse(deep).pipe(Effect.asVoid, Effect.flip)
-        assert.strictEqual(parsed._tag, "JsoncParseError")
+        assertInstanceOf(parsed, JsoncParseError)
       })
     )
 

@@ -1,5 +1,12 @@
 import { assert, describe, it } from "@effect/vitest"
-import { assertExitFailure, assertFailure, assertNone, assertSome, assertSuccess } from "@effect/vitest/utils"
+import {
+  assertExitFailure,
+  assertFailure,
+  assertInstanceOf,
+  assertNone,
+  assertSome,
+  assertSuccess
+} from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
@@ -15,7 +22,7 @@ import * as Tuple from "effect/Tuple"
 
 import type { EnvelopeInput } from "@beep/jsonl/Envelope"
 import { Envelope } from "@beep/jsonl/Envelope"
-import { InvalidData, MalformedLine, UnknownEvent, UnserializableData } from "@beep/jsonl/JsonlError"
+import { InvalidData, JsonlError, MalformedLine, UnknownEvent, UnserializableData } from "@beep/jsonl/JsonlError"
 import { JsonlEvent } from "@beep/jsonl/JsonlEvent"
 import { Line } from "@beep/jsonl/Line"
 
@@ -72,14 +79,8 @@ describe("Envelope boundaries", () => {
     assertNone(Envelope.decodeSelectedResult(source, events, () => false))
     const selected = Envelope.decodeSelectedResult(source, events, () => true)
     assertSome(
-      O.map(selected, (result) =>
-        result.pipe(
-          Result.getFailure,
-          O.map((error) => error._tag),
-          O.getOrThrow
-        )
-      ),
-      "InvalidData"
+      O.map(selected, (result) => result.pipe(Result.getFailure, O.map(JsonlError.guards.InvalidData), O.getOrThrow)),
+      true
     )
   })
   it("keeps date and omission semantics", () => {
@@ -186,10 +187,7 @@ describe("Envelope boundaries", () => {
       Result.map(one, (row) => row.data),
       Payload.make({ round: 1, from: "silk" })
     )
-    assertFailure(
-      Result.mapError(bad, (error) => error._tag),
-      "MalformedLine"
-    )
+    assertFailure(Result.mapError(bad, JsonlError.guards.MalformedLine), true)
     assertSuccess(
       Result.map(two, (row) => row.data),
       Payload.make({ round: 2, from: "silk" })
@@ -234,10 +232,9 @@ describe("Envelope boundaries", () => {
             Cause.annotate(Exit.match(exit, { onFailure: Cause.annotations, onSuccess: Context.empty }))
           )
         )
-        assert.strictEqual(error._tag, "UnserializableData")
+        assertInstanceOf(error, UnserializableData)
         assert.include(error.message, "unknown")
         assert.notInclude(error.message, "loop")
-        if (!S.is(UnserializableData)(error)) return assert.fail("expected UnserializableData")
         if (!S.isSchemaError(error.cause))
           return assert.fail("expected the JSON codec's SchemaError as the cause, where upstream has a TypeError (D20)")
         assert.strictEqual(error.cause.message, "Expected a JSON-serializable value")
@@ -257,18 +254,12 @@ describe("encoder validation boundaries", () => {
   it("reports an unregistered tag without attempting payload encoding", () => {
     const registry: JsonlEvent.Registry = Tuple.make(Mail)
     const encoded = Envelope.encodeResult({ at, event: "missing", data: null }, registry)
-    assertFailure(
-      Result.mapError(encoded, (error) => error._tag),
-      "UnknownEvent"
-    )
+    assertFailure(Result.mapError(encoded, JsonlError.guards.UnknownEvent), true)
   })
   it("rejects invalid payloads introduced by an untyped caller", () => {
     const input: EnvelopeInput<"mail", Payload> = { at, event: "mail", data: Payload.make({ round: 7, from: "silk" }) }
     Reflect.set(input.data, "round", "invalid")
-    assertFailure(
-      Result.mapError(Envelope.encodeResult(input, events), (error) => error._tag),
-      "InvalidData"
-    )
+    assertFailure(Result.mapError(Envelope.encodeResult(input, events), JsonlError.guards.InvalidData), true)
   })
   it("rejects an untyped scope before emitting an unreadable wire frame", () => {
     const result: unknown = Reflect.apply(Envelope.encodeResult, undefined, [
@@ -303,10 +294,7 @@ describe("encoder validation boundaries", () => {
   it("rejects invalid timestamps introduced by an untyped caller", () => {
     const input: EnvelopeInput<"mail", Payload> = { at, event: "mail", data: Payload.make({ round: 7, from: "silk" }) }
     Reflect.set(input, "at", "invalid")
-    assertFailure(
-      Result.mapError(Envelope.encodeResult(input, events), (error) => error._tag),
-      "InvalidData"
-    )
+    assertFailure(Result.mapError(Envelope.encodeResult(input, events), JsonlError.guards.InvalidData), true)
   })
   it("walks back over blank lines after the last valid envelope", () => {
     assertSome(
@@ -318,11 +306,5 @@ describe("encoder validation boundaries", () => {
 
 it("returns malformed frame errors before applying selection", () => {
   const selected = Envelope.decodeSelectedResult(line("{"), events, () => false)
-  assertSome(
-    selected.pipe(
-      O.flatMap(Result.getFailure),
-      O.map((error) => error._tag)
-    ),
-    "MalformedLine"
-  )
+  assertSome(selected.pipe(O.flatMap(Result.getFailure), O.map(JsonlError.guards.MalformedLine)), true)
 })

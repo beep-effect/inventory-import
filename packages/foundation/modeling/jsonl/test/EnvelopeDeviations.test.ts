@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest"
-import { assertNone, assertSome, assertSuccess } from "@effect/vitest/utils"
+import { assertInstanceOf, assertNone, assertSome, assertSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -9,6 +9,7 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as SchemaIssue from "effect/SchemaIssue"
 import * as Tuple from "effect/Tuple"
 
 import type { EnvelopeInput } from "@beep/jsonl/Envelope"
@@ -17,9 +18,9 @@ import type { UnknownEvent, UnserializableData } from "@beep/jsonl/JsonlError"
 import { InvalidData } from "@beep/jsonl/JsonlError"
 import { JsonlEvent } from "@beep/jsonl/JsonlEvent"
 import { Line } from "@beep/jsonl/Line"
+import { throwInTest } from "@beep/test-throw"
 
 import { fcRuns } from "./support/fcRuns.ts"
-import { throwInTest } from "@beep/test-throw"
 
 const at = DateTime.makeUnsafe("2026-01-01T00:00:00.000Z")
 class Round extends S.Opaque<Round, { readonly brand: unique symbol }>()(
@@ -68,32 +69,32 @@ describe("D19: payload failures are rooted at the payload, with issue roots and 
       name: "a struct payload field",
       text: `{${AT},"event":"noted","data":{"round":"x","label":"y"}}`,
       issue: 'Expected number\n  at ["round"]',
-      root: "Composite"
+      root: SchemaIssue.Composite
     },
     {
       name: "the first of two bad struct fields",
       text: `{${AT},"event":"noted","data":{"round":"x","label":1}}`,
       issue: 'Expected number\n  at ["round"]',
-      root: "Composite"
+      root: SchemaIssue.Composite
     },
     {
       name: "a scalar payload",
       text: `{${AT},"event":"text","data":42}`,
       issue: "Expected string",
-      root: "InvalidType"
+      root: SchemaIssue.InvalidType
     },
     {
       name: "a nested payload field",
       text: `{${AT},"event":"nested","data":{"inner":{"n":"x"}}}`,
       issue: 'Expected number\n  at ["inner"]["n"]',
-      root: "Composite"
+      root: SchemaIssue.Composite
     }
   ])("decodes $name with a data-relative issue", ({ text, issue, root }) => {
     const source = line(text)
     const error = invalidData(Envelope.decodeResult(source, events))
     const event = O.getOrThrow(error.event)
     assert.strictEqual(error.error.message, issue)
-    assert.strictEqual(error.error.issue._tag, root)
+    assertInstanceOf(error.error.issue, root)
     assert.strictEqual(error.message, `invalid JSONL payload for event "${event}" at byte offset 0: ${issue}`)
     assertSome(
       O.map(
@@ -118,43 +119,43 @@ describe("D19: payload failures are rooted at the payload, with issue roots and 
       name: "an invalid timestamp, with no path",
       input: typedInputCorruptedByUntypedCaller({ at: "not-a-date" }, {}),
       issue: "Expected DateTime.Utc",
-      root: "Encoding"
+      root: SchemaIssue.Encoding
     },
     {
       name: "a null timestamp, with no path",
       input: typedInputCorruptedByUntypedCaller({ at: null }, {}),
       issue: "Expected DateTime.Utc",
-      root: "Encoding"
+      root: SchemaIssue.Encoding
     },
     {
       name: "an invalid payload, relative to data",
       input: typedInputCorruptedByUntypedCaller({}, { round: "1" }),
       issue: 'Expected number\n  at ["round"]',
-      root: "Composite"
+      root: SchemaIssue.Composite
     },
     {
       name: "the payload before the timestamp",
       input: typedInputCorruptedByUntypedCaller({ at: "not-a-date" }, { round: "1" }),
       issue: 'Expected number\n  at ["round"]',
-      root: "Composite"
+      root: SchemaIssue.Composite
     },
     {
       name: "the timestamp before an untyped scope",
       input: typedInputCorruptedByUntypedCaller({ at: "not-a-date", scope: 42 }, {}),
       issue: "Expected DateTime.Utc",
-      root: "Encoding"
+      root: SchemaIssue.Encoding
     },
     {
       name: "the payload before an untyped scope",
       input: typedInputCorruptedByUntypedCaller({ scope: 42 }, { round: "1" }),
       issue: 'Expected number\n  at ["round"]',
-      root: "Composite"
+      root: SchemaIssue.Composite
     }
   ])("encodes $name", ({ input, issue, root }) => {
     const error = invalidData(Envelope.encodeResult(input, events))
     assertSome(error.event, "noted")
     assert.strictEqual(error.error.message, issue)
-    assert.strictEqual(error.error.issue._tag, root)
+    assertInstanceOf(error.error.issue, root)
     assert.strictEqual(error.message, `invalid JSONL payload for event "noted" at byte offset 0: ${issue}`)
   })
 
@@ -163,7 +164,7 @@ describe("D19: payload failures are rooted at the payload, with issue roots and 
     Reflect.set(input, "data", 42)
     const error = invalidData(Envelope.encodeResult(input, events))
     assert.strictEqual(error.message, 'invalid JSONL payload for event "text" at byte offset 0: Expected string')
-    assert.strictEqual(error.error.issue._tag, "InvalidType")
+    assertInstanceOf(error.error.issue, SchemaIssue.InvalidType)
   })
 })
 

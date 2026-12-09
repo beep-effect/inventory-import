@@ -9,6 +9,7 @@ import * as SchemaGetter from "effect/SchemaGetter"
 import * as Tuple from "effect/Tuple"
 
 import { Envelope } from "@beep/jsonl/Envelope"
+import { JsonlError } from "@beep/jsonl/JsonlError"
 import { JsonlEvent } from "@beep/jsonl/JsonlEvent"
 
 import { $I } from "../src/internal/identity.ts"
@@ -24,10 +25,7 @@ describe("patch encoder declaration boundaries", () => {
     const events = Tuple.make(JsonlEvent.make("patched", { data: Payload }))
     const input = { at, event: "patched", data: Payload.make({ count: 1 }) } as const
     Reflect.set(input, "data", null)
-    assertFailure(
-      Result.mapError(Envelope.encodePatchResult(input, events), (error) => error._tag),
-      "InvalidData"
-    )
+    assertFailure(Result.mapError(Envelope.encodePatchResult(input, events), JsonlError.guards.InvalidData), true)
   })
 
   it("retains declarations without an encoding", () => {
@@ -64,10 +62,7 @@ describe("patch encoder declaration boundaries", () => {
     const events = Tuple.make(JsonlEvent.make("patched", { data: codec }))
     const input = { at, event: "patched", data: Payload.make({ count: 1 }) } as const
     Reflect.set(input, "data", null)
-    assertFailure(
-      Result.mapError(Envelope.encodePatchResult(input, events), (error) => error._tag),
-      "InvalidData"
-    )
+    assertFailure(Result.mapError(Envelope.encodePatchResult(input, events), JsonlError.guards.InvalidData), true)
   })
 })
 
@@ -96,10 +91,7 @@ for (const [name, data] of [
       '{"at":"1970-01-01T00:00:00.000Z","event":"patched","data":{"count":"2","extra":"keep"}}\n'
     )
     Reflect.set(input, "data", shallowMerge(base, { count: Number.NaN }))
-    assertFailure(
-      Result.mapError(Envelope.encodePatchResult(input, events), (error) => error._tag),
-      "InvalidData"
-    )
+    assertFailure(Result.mapError(Envelope.encodePatchResult(input, events), JsonlError.guards.InvalidData), true)
   })
 }
 
@@ -107,10 +99,7 @@ it("delegates unmarked class records to the original parser", () => {
   const input = { at, event: "patched", data: Payload.make({ count: 1 }) } as const
   Reflect.set(input, "data", { count: 2 })
   const events = Tuple.make(JsonlEvent.make("patched", { data: S.suspend(() => Payload) }))
-  assertFailure(
-    Result.mapError(Envelope.encodePatchResult(input, events), (error) => error._tag),
-    "InvalidData"
-  )
+  assertFailure(Result.mapError(Envelope.encodePatchResult(input, events), JsonlError.guards.InvalidData), true)
 })
 
 class wire extends S.Opaque<wire, { readonly brand: unique symbol }>()(S.Struct({ count: S.FiniteFromString })) {}
@@ -142,10 +131,7 @@ for (const [name, data, encodedCount] of [
     assert.notInclude(text, "~effect/Schema/Class/")
     assert.strictEqual(text, `{"at":"1970-01-01T00:00:00.000Z","event":"patched","data":{"count":${encodedCount}}}\n`)
     Reflect.set(input, "data", shallowMerge(base, { count: Number.NaN }))
-    assertFailure(
-      Result.mapError(Envelope.encodePatchResult(input, events), (error) => error._tag),
-      "InvalidData"
-    )
+    assertFailure(Result.mapError(Envelope.encodePatchResult(input, events), JsonlError.guards.InvalidData), true)
   })
 }
 
@@ -158,10 +144,7 @@ it("retains scalar declaration parsers behind a suspension and union", () => {
       '{"at":"1970-01-01T00:00:00.000Z","event":"patched","data":"1970-01-01T00:00:00.000Z"}\n'
     )
     Reflect.set(input, "data", { epochMilliseconds: 0 })
-    assertFailure(
-      Result.mapError(Envelope.encodePatchResult(input, events), (error) => error._tag),
-      "InvalidData"
-    )
+    assertFailure(Result.mapError(Envelope.encodePatchResult(input, events), JsonlError.guards.InvalidData), true)
   }
 })
 

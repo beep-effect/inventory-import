@@ -1,5 +1,12 @@
 import { assert, describe, it } from "@effect/vitest"
-import { assertDefined, assertExitFailure, assertFailure, assertNone, assertSuccess } from "@effect/vitest/utils"
+import {
+  assertDefined,
+  assertExitFailure,
+  assertFailure,
+  assertInstanceOf,
+  assertNone,
+  assertSuccess
+} from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
@@ -27,11 +34,11 @@ import {
 } from "@beep/jsonc/Jsonc"
 import { JsoncFormatter } from "@beep/jsonc/JsoncFormatter"
 import { JsoncNode } from "@beep/jsonc/JsoncNode"
+import { throwInTest } from "@beep/test-throw"
 import * as Text from "@beep/utils/Text"
 
 import { accumulation } from "../src/internal/accumulation.ts"
 import { ParseFlags, parseTree as parseTreeRaw, parseValue as parseValueRaw } from "../src/internal/parser.ts"
-import { throwInTest } from "@beep/test-throw"
 
 const deeplyNested = `${Str.repeat(20000)("[")}1${Str.repeat(20000)("]")}`
 
@@ -103,8 +110,8 @@ describe("Jsonc", () => {
           const input = { code: "ValueExpected", offset: 0, length: 0, line: 0, character: 0, [field]: value } as const
           assert.throws(() => JsoncParseErrorDetail.make(input))
           assertFailure(
-            Result.mapError(S.decodeResult(JsoncParseErrorDetail)(input), (error) => error._tag),
-            "SchemaError"
+            Result.mapError(S.decodeResult(JsoncParseErrorDetail)(input), (error) => error instanceof S.SchemaError),
+            true
           )
         }
       }
@@ -145,8 +152,7 @@ describe("Jsonc", () => {
       "fails with an aggregate JsoncParseError carrying positioned details",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, void> {
         const error = yield* failureOf(Jsonc.parse("{ bad }"))
-        assert.instanceOf(error, JsoncParseError)
-        assert.strictEqual(error._tag, "JsoncParseError")
+        assertInstanceOf(error, JsoncParseError)
         assert.strictEqual(error.input, "{ bad }")
         const detail = error.errors[0]
         assertDefined(detail)
@@ -395,7 +401,7 @@ describe("Jsonc", () => {
       const value: Record<string, unknown> = { a: 1 }
       value.self = value
       const error = failure(Jsonc.stringifyResult(value))
-      assert.strictEqual(error._tag, "JsoncStringifyError")
+      assertInstanceOf(error, JsoncStringifyError)
       assert.strictEqual(error.code, "CircularReference")
       assert.strictEqual(error.value, value)
       const shared = { leaf: 1 }
@@ -719,8 +725,11 @@ describe("Jsonc", () => {
         assert.deepStrictEqual(config, Config.make({ name: "app", version: 1 }))
         const strict = Jsonc.schema(Config, JsoncParseOptions.make({ allowTrailingComma: false }))
         assertFailure(
-          Result.mapError(S.decodeResult(strict)('{ "name": "app", "version": 1, }'), (error) => error._tag),
-          "SchemaError"
+          Result.mapError(
+            S.decodeResult(strict)('{ "name": "app", "version": 1, }'),
+            (error) => error instanceof S.SchemaError
+          ),
+          true
         )
       })
     )
@@ -731,7 +740,7 @@ describe("Jsonc", () => {
         const value: Record<string, unknown> = {}
         value.self = value
         const error = yield* failureOf(S.encodeUnknownEffect(Jsonc.JsoncFromString)(value))
-        assert.strictEqual(error._tag, "SchemaError")
+        assertInstanceOf(error, S.SchemaError)
         assert.include(String(error), "JSONC stringify failed")
       })
     )
@@ -740,12 +749,12 @@ describe("Jsonc", () => {
       "decode surfaces a SchemaError carrying the aggregate parse message, distinct from target failures",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, void> {
         const parseError = yield* failureOf(S.decodeEffect(Jsonc.JsoncFromString)("{ bad }"))
-        assert.strictEqual(parseError._tag, "SchemaError")
+        assertInstanceOf(parseError, S.SchemaError)
         assert.include(String(parseError), "JSONC parse failed")
         const targetError = yield* failureOf(
           S.decodeEffect(Jsonc.schema(Config))('{ "name": "app", "version": "not-a-number" }')
         )
-        assert.strictEqual(targetError._tag, "SchemaError")
+        assertInstanceOf(targetError, S.SchemaError)
         assert.notInclude(String(targetError), "JSONC parse failed")
       })
     )
@@ -798,7 +807,7 @@ describe("Jsonc", () => {
         const parseError = yield* failureOf(config.decode("{ bad }"))
         assert.include(String(parseError), "JSONC parse failed")
         const targetError = yield* failureOf(config.decode('{ "name": "app", "version": "x" }'))
-        assert.strictEqual(targetError._tag, "SchemaError")
+        assertInstanceOf(targetError, S.SchemaError)
         assert.notInclude(String(targetError), "JSONC parse failed")
       })
     )
@@ -976,8 +985,8 @@ describe("Jsonc", () => {
       ]
       for (const tabSize of nonFiniteWidthsUpstreamSchemaNumberDecodesAndStringifyReadsAs0And10And0) {
         assertFailure(
-          Result.mapError(decodeOptions({ tabSize }), (error) => error._tag),
-          "SchemaError"
+          Result.mapError(decodeOptions({ tabSize }), (error) => error instanceof S.SchemaError),
+          true
         )
         assert.throws(() => JsoncStringifyOptions.make({ tabSize }))
       }

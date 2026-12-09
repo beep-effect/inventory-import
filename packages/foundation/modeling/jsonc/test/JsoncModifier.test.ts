@@ -6,12 +6,12 @@ import { dual } from "effect/Function"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import type { JsoncParseError } from "@beep/jsonc/Jsonc"
 import { Jsonc, JsoncStringifyError } from "@beep/jsonc/Jsonc"
 import { JsoncEdit, JsoncFormattingOptions } from "@beep/jsonc/JsoncEdit"
 import { JsoncModificationError, JsoncModifier, JsoncModifyOptions } from "@beep/jsonc/JsoncModifier"
-
 import { NavigateContainer } from "@beep/jsonc/JsoncNode"
 import { throwInTest } from "@beep/test-throw"
 
@@ -41,9 +41,10 @@ describe("JsoncModifier", () => {
         assert.deepStrictEqual(error.path, input.path)
         assert.strictEqual(error.depth, value)
         assertSuccess(
-          Result.map(
-            S.decodeResult(JsoncModificationError)({ _tag: "JsoncModificationError", ...input }),
-            (decoded) => [decoded.path, decoded.depth]
+          error.pipe(
+            S.encodeResult(JsoncModificationError),
+            Result.flatMap(S.decodeResult(JsoncModificationError)),
+            Result.map((decoded) => [decoded.path, decoded.depth])
           ),
           [input.path, value]
         )
@@ -54,11 +55,12 @@ describe("JsoncModifier", () => {
         for (const input of [pathInput, depthInput]) {
           assert.throws(() => JsoncModificationError.make(input))
           assertFailure(
-            Result.mapError(
-              S.decodeResult(JsoncModificationError)({ _tag: "JsoncModificationError", ...input }),
-              (error) => error._tag
+            JsoncModificationError.make({ path: [], expected: "array", depth: 1 }).pipe(
+              S.encodeResult(JsoncModificationError),
+              Result.flatMap((valid) => S.decodeResult(JsoncModificationError)(Struct.assign(valid, input))),
+              Result.mapError((error) => error instanceof S.SchemaError)
             ),
-            "SchemaError"
+            true
           )
         }
       }
@@ -77,10 +79,10 @@ describe("JsoncModifier", () => {
         "Modification failed at path [] (offset 0): expected object at depth 1",
         "upstream parity: a present offset, 0 included, renders byte-identical to upstream"
       )
-      const decode = S.decodeUnknownResult(JsoncModificationError)
-      const decoded = Result.map(
-        decode({ _tag: "JsoncModificationError", path: ["a"], expected: "object", depth: 1, offset: 3 }),
-        (value) => value.offset
+      const decoded = JsoncModificationError.make({ path: ["a"], expected: "object", depth: 1, offset: 3 }).pipe(
+        S.encodeResult(JsoncModificationError),
+        Result.flatMap(S.decodeResult(JsoncModificationError)),
+        Result.map((value) => value.offset)
       )
       assertSuccess(decoded, 3)
     })
@@ -89,10 +91,13 @@ describe("JsoncModifier", () => {
       const decode = S.decodeUnknownResult(JsoncModificationError)
       const offsetsUpstreamSchemaNumberWouldRenderAsOffsetInfinity = [Number.POSITIVE_INFINITY, Number.NaN]
       for (const offset of offsetsUpstreamSchemaNumberWouldRenderAsOffsetInfinity) {
-        const decoded = decode({ _tag: "JsoncModificationError", path: ["a"], expected: "object", depth: 1, offset })
+        const decoded = JsoncModificationError.make({ path: ["a"], expected: "object", depth: 1, offset: 0 }).pipe(
+          S.encodeResult(JsoncModificationError),
+          Result.flatMap((valid) => decode(Struct.assign(valid, { offset })))
+        )
         assertFailure(
-          Result.mapError(decoded, (error) => error._tag),
-          "SchemaError"
+          Result.mapError(decoded, (error) => error instanceof S.SchemaError),
+          true
         )
       }
     })
@@ -478,11 +483,21 @@ describe("JsoncModifier", () => {
 
   describe("tabSize", () => {
     const widthWith: {
-      (insertSpaces: boolean): (tabSize: number) => { readonly formattingOptions: { readonly tabSize: number; readonly insertSpaces: boolean } }
-      (tabSize: number, insertSpaces: boolean): { readonly formattingOptions: { readonly tabSize: number; readonly insertSpaces: boolean } }
+      (
+        insertSpaces: boolean
+      ): (tabSize: number) => {
+        readonly formattingOptions: { readonly tabSize: number; readonly insertSpaces: boolean }
+      }
+      (
+        tabSize: number,
+        insertSpaces: boolean
+      ): { readonly formattingOptions: { readonly tabSize: number; readonly insertSpaces: boolean } }
     } = dual(
       2,
-      (tabSize: number, insertSpaces: boolean): { readonly formattingOptions: { readonly tabSize: number; readonly insertSpaces: boolean } } => ({
+      (
+        tabSize: number,
+        insertSpaces: boolean
+      ): { readonly formattingOptions: { readonly tabSize: number; readonly insertSpaces: boolean } } => ({
         formattingOptions: { tabSize, insertSpaces }
       })
     )

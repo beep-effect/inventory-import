@@ -36,10 +36,12 @@ import type {
   UnknownEvent,
   UnserializableData
 } from "@beep/jsonl/JsonlError"
+import { JsonlError } from "@beep/jsonl/JsonlError"
 import { JsonlEvent } from "@beep/jsonl/JsonlEvent"
 
 import { $I } from "../src/internal/identity.ts"
 import { externalAppend, line, memory, open, openWith, path } from "./fixtures.ts"
+import { WatchEventCase } from "./support/memoryFileSystem.ts"
 
 it.effect(
   "patches initialize empty state, replace scalar state and retain the last snapshot",
@@ -57,9 +59,9 @@ it.effect(
     assert.deepStrictEqual(replaced.data, { round: 2, label: "replacement" })
     assertFailure(
       (yield* Effect.result(journal.appendPatch("noted", { round: Number.NaN }))).pipe(
-        Result.mapError((error) => error._tag)
+        Result.mapError(JsonlError.guards.InvalidData)
       ),
-      "InvalidData"
+      true
     )
     const got = yield* SubscriptionRef.get(journal.latest)
     assertSome(
@@ -219,9 +221,9 @@ it.effect(
     yield* journal.create
     assertFailure(
       (yield* Effect.result(journal.append("binary", new Uint8Array([1, 2])))).pipe(
-        Result.mapError((error) => error._tag)
+        Result.mapError(JsonlError.guards.InvalidData)
       ),
-      "InvalidData"
+      true
     )
     const readFileString8 = yield* fs.readFileString(path)
     assert.strictEqual(readFileString8, "")
@@ -243,7 +245,7 @@ it.effect(
           Effect.gen(function* () {
             count++
             yield* Queue.offer(registrations, undefined)
-            return { _tag: "Update", path } satisfies FileSystem.WatchEvent
+            return WatchEventCase.cases.Update.make({ path }) satisfies FileSystem.WatchEvent
           })
         ).pipe(
           Stream.onEnd(
@@ -327,10 +329,7 @@ it.effect(
     yield* Deferred.succeed(release, undefined)
     yield* Fiber.join(writing)
     const join10 = yield* Fiber.join(queued)
-    assertFailure(
-      Result.mapError(join10, (error) => error._tag),
-      "JournalClosed"
-    )
+    assertFailure(Result.mapError(join10, JsonlError.guards.JournalClosed), true)
     yield* Fiber.join(closing)
     assert.strictEqual((yield* Stream.runCollect(journal.query())).length, 1)
   })
@@ -358,9 +357,9 @@ it.effect(
     assertNone(got11)
     assertFailure(
       (yield* Effect.result(journal.append("noted", { round: 1, label: "missing" }))).pipe(
-        Result.mapError((error) => error._tag)
+        Result.mapError(JsonlError.guards.JournalNotFound)
       ),
-      "JournalNotFound"
+      true
     )
     yield* journal.create
     assert.strictEqual((yield* journal.append("noted", { round: 1, label: "recreated" })).line.offset, 0)
@@ -442,7 +441,7 @@ const endingWatch: {
             const firstRegistrationEndsAfterMutation = watchRegistrations === 1
             if (firstRegistrationEndsAfterMutation) {
               yield* mutate
-              return Stream.succeed({ _tag: "Update", path } satisfies FileSystem.WatchEvent)
+              return Stream.succeed(WatchEventCase.cases.Update.make({ path }) satisfies FileSystem.WatchEvent)
             }
             assert.strictEqual(target, nextTarget)
             yield* Deferred.succeed(bothIngestionPassesCompleted, undefined)
@@ -477,9 +476,9 @@ it.effect(
     yield* journal.create
     assertFailure(
       (yield* Effect.result(journal.append("noted", { round: 1, label: "recreated" }))).pipe(
-        Result.mapError((error) => error._tag)
+        Result.mapError(JsonlError.guards.JournalResync)
       ),
-      "JournalResync"
+      true
     )
     yield* journal.append("noted", { round: 1, label: "recreated" })
   })
@@ -582,9 +581,9 @@ for (const [seedStep, removeBeforeOpenNumber, removeBeforeStatNumber] of [
       assertNone(got18)
       assertFailure(
         (yield* Effect.result(journal.append("noted", { round: 1, label: "missing" }))).pipe(
-          Result.mapError((error) => error._tag)
+          Result.mapError(JsonlError.guards.JournalNotFound)
         ),
-        "JournalNotFound"
+        true
       )
       yield* journal.create
       assert.strictEqual((yield* journal.append("noted", { round: 1, label: "recreated" })).line.offset, 0)

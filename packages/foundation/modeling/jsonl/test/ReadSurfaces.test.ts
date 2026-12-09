@@ -29,6 +29,7 @@ import type {
   UnknownEvent,
   UnserializableData
 } from "@beep/jsonl/JsonlError"
+import { JsonlError } from "@beep/jsonl/JsonlError"
 
 import { externalAppend, line, memory, open, path } from "./fixtures.ts"
 
@@ -149,8 +150,10 @@ it.effect(
     const resultCollect2 = yield* Stream.runCollect(journal.query({ scopes: ["absent"] }))
     assert.deepStrictEqual(resultCollect2, [])
     assertFailure(
-      (yield* journal.query().pipe(Stream.runCollect, Effect.result)).pipe(Result.mapError((error) => error._tag)),
-      "InvalidData"
+      (yield* journal.query().pipe(Stream.runCollect, Effect.result)).pipe(
+        Result.mapError(JsonlError.guards.InvalidData)
+      ),
+      true
     )
   })
 )

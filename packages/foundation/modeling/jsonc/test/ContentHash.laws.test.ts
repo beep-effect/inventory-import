@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest"
-import { assertFailure, assertSuccess, assertTrue } from "@effect/vitest/utils"
+import { assertFailure, assertInstanceOf, assertSuccess, assertTrue } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
@@ -311,7 +311,7 @@ describe("ContentHash laws: RFC 8785 sorts object keys only, so set order rests 
         .verifyGolden()
         .pipe(
           Effect.flip,
-          Effect.map((error) => assert.strictEqual(error._tag, "PreimageGoldenNotCanonical"))
+          Effect.map((error) => assertInstanceOf(error, PreimageGoldenNotCanonical))
         )
     )
   })
