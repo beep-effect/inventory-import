@@ -28,6 +28,8 @@
  *   request, and the time from a push to both required gates by class of change.
  * - `ci plan [--github] [--verify <partition>]... <base>`: the partitions a run allocates from the partition table, and
  *   the check an allocated job runs on the plan it was given.
+ * - `ci relevance [--since <instant>] [--until <instant>] [--json]`: for each merged pull request, the billed minutes
+ *   spent on jobs and tasks its change could not fail, by event and cause.
  *
  * @packageDocumentation
  */
@@ -64,6 +66,7 @@ import { fallowTestsStep } from "./FallowTests.task.ts"
 import { ciNotHeldCommand } from "./Hold.command.ts"
 import { prePush, preflight } from "./PrePush.task.ts"
 import { PrePushLeases, ciLeftovers } from "./PrePushLeases.service.ts"
+import { ciRelevanceCommand } from "./Relevance.command.ts"
 import { RunnerLive } from "./Runner.service.ts"
 import { similarCodeStep, verdictsFile } from "./SimilarCode.task.ts"
 
@@ -389,7 +392,8 @@ export const ciSteps = A.make(
   ciLeftoversCommand,
   ciCensusCommand,
   ciCensusPullsCommand,
-  ciPlanCommand
+  ciPlanCommand,
+  ciRelevanceCommand
 )
 
 /**

@@ -4,7 +4,8 @@
  * and its three counts together and only after a take-back; on `item`, a discontinued item never active. Each property
  * writes a row on a fresh D1 with the migrations applied, every value valid on its own and only which ones are NULL
  * drawn, and says the table takes it exactly when the rule says so, and otherwise dies as `D1CheckRefused` by the
- * rule's own name. `importBatchRow`'s rule is its row schema's; the other two are written here in TypeScript.
+ * rule's own name. `importBatchRow`'s rule is its row schema's; the other two are written here in TypeScript. Last, an
+ * item's aisle label is held exactly when its schema takes it, white space at either end refused by its trimmed check.
  *
  * @packageDocumentation
  */
@@ -25,6 +26,7 @@ import type { D1Error } from "@beep/d1/D1Error"
 import { D1CheckRefused } from "@beep/d1/D1Error"
 import { Drizzle } from "@beep/d1/Drizzle"
 
+import { AisleLabel } from "@inventory/catalog-contract/Item/values/AisleLabel.value"
 import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 
 import { catalogRows } from "../src/internal/catalogRows.ts"
@@ -117,6 +119,9 @@ const parents = Effect.all(
   ],
   { concurrency: 1 }
 )
+
+/** What may stand at either end of an aisle label: nothing, or a character JavaScript's `trim` removes. */
+const labelEnds = ["", " ", "\t", "\n", "\r", "\u00a0", "\u2028", "\u3000", "\ufeff"]
 
 /** The name of the check that refused a row, as `<table>_<column>_<rule>`. */
 const refusedName = (outcome: O.Option<D1CheckRefused>) =>
@@ -218,6 +223,26 @@ layer(databaseServices, { timeout: "120 seconds" })("catalog's hand-written chec
       expect(refusedName(outcome)).toEqual(
         S.is(StoredItem.fields.revision)(revision) ? O.none() : O.some("item_revision_encoded")
       )
+    }),
+    runs
+  )
+
+  it.effect.prop(
+    "item holds an aisle label exactly when the label's schema takes it",
+    [
+      Arbitrary.schema(S.Int.check(S.isBetween({ minimum: 0, maximum: A.length(labelEnds) - 1 }))),
+      Arbitrary.schema(S.Boolean),
+      Arbitrary.schema(S.Int.check(S.isBetween({ minimum: 0, maximum: A.length(labelEnds) - 1 })))
+    ],
+    Effect.fnUntraced(function* ([before, spaced, after]): Effect.fn.Return<
+      void,
+      D1Error | S.SchemaError,
+      D1 | Drizzle
+    > {
+      yield* parents
+      const aisleLabel = `${A.getUnsafe(labelEnds, before)}${spaced ? "Aisle 12, bay 4" : "A3"}${A.getUnsafe(labelEnds, after)}`
+      const outcome = yield* written({ table: tables.item, key: tables.item.id, row: { ...rows.item, id, aisleLabel } })
+      expect(refusedName(outcome)).toEqual(S.is(AisleLabel)(aisleLabel) ? O.none() : O.some("item_aisleLabel_trimmed"))
     }),
     runs
   )

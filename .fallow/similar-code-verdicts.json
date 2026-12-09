@@ -425,6 +425,15 @@
       "rationale": "Group.AGroupTakenBackStaysTakenBack requires an undone group's standing to keep its undo change; UndoingGroup.AGroupsUndoDoesNotReachPastAConfirm requires a group's decided change to be after the import's confirmedAt. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:05f25cb377f7e1af30f626e2852d5ece61926aff4d326f2a897a092ba3bc9d88",
+      "review_key": "similar-code:review:v1:332aef40ad1b36a786af12999eeacc78e3b6a1aacd3db32144a0584a0ce32dea",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Endpoints.test request is the catalog domain's non-searchable request over its own test columns; Assistant.slow.test searchable flips searchable to true on the app's items request. Different packages' tests and different search cases."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:0623f0bcd7e8e6b281c1bc5a4d723390be531eb0cd9a2f8b78a2306dfeb6b896",
       "review_key": "similar-code:review:v1:728fce8a63a88b809c1546cd0f636ac91d2ecc8aae5042e0da06bb45309ad72f",
       "candidate_worthy": true,
@@ -5310,6 +5319,15 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "llmsTxt (scratchpad documentation-site experiment) lists one package's modules and APIs as links; rootLlms (apps/docs) lists the packages of the whole reference with absolute llms.txt links under an origin. Different documents from different reference shapes."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:525c5326b3204e2cd9c4f3d68538036bad880745ac097f5d0cf652d5b149f1f8",
+      "review_key": "similar-code:review:v1:7c34cbe143ccd00bbe15adbe62877495f4bcdc36e27b4212fbdf5049feacb7cf",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Endpoints.test wideRequest is a non-searchable request over wideColumns (the wide-table limits case); Assistant.slow.test searchable flips searchable to true on the app's items request."
     },
     {
       "candidate_id": "similar-code:candidate:v1:526bb4853426a500ab3567fc9c6417d9ed0a4b7891b4db920627aa632708ae13",
@@ -15842,24 +15860,6 @@
       "rationale": "pullOf (test support) already calls pullRequestRead: it fills a PullRequestNode from a test's few fields and defaults (branch, opened, paths, file count) and hands it to the census's constructor. One is a fixture builder over the other, not a second implementation."
     },
     {
-      "candidate_id": "similar-code:candidate:v1:530c67124aaee9de8cc2607d9e27e495501608e33127c897f05788b4a47e093e",
-      "review_key": "similar-code:review:v1:7863161290a4018d486beaada6a354de8aa05890913ec63a9d2dccee5063a9e5",
-      "candidate_worthy": true,
-      "behaviorally_equivalent": false,
-      "refactor_safe": false,
-      "outcome": "related-but-distinct",
-      "rationale": "Census.test fixture builds seven runs (pull requests, a rerun, pushes to main and a release, a dispatch) with their jobs for the census of run outcomes; CensusPulls.test fixture builds four pull requests (code, documents, open, merged before the window) and eight runs with their jobs for the census by pull request. Different data for different programs; the record builders they share (runOf, jobOf, pullOf) are already one."
-    },
-    {
-      "candidate_id": "similar-code:candidate:v1:ea14a12b6e2922e73d1d761dc56cbc6a623c593b3e90dac7676c7033fcd77f23",
-      "review_key": "similar-code:review:v1:9642f198bb5774436e76d7dfe29455d543153c9e6970cc2de7156904ddbe8176",
-      "candidate_worthy": true,
-      "behaviorally_equivalent": false,
-      "refactor_safe": false,
-      "outcome": "related-but-distinct",
-      "rationale": "runOf makes a WorkflowRun (id, event, branch, attempt, made); jobOf makes a WorkflowJob (name, made, started, completed). Two different records with different fields and defaults; they share only the success default for a conclusion."
-    },
-    {
       "candidate_id": "similar-code:candidate:v1:076444f4e356bfed06526647ea80f8202f94d2a1c2d609a11ad96e269cbb7e5b",
       "review_key": "similar-code:review:v1:e6296d7611fefb458f9aa975d6ca0c4762ab37581f97d1ded354fc4e5ebc2434",
       "candidate_worthy": true,
@@ -15876,6 +15876,42 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "mergedPullOf makes the census's PullRequestRead (branch, instants, paths, file count) through pullOf; GoalDone.test's pull makes an OpenPullRequest (title, url, body, head) for the goal's done check. Two different records for two different programs; they share only a pull request's number."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:46a95017888c02b720f77b6e8983f18639b0d0a4f4ffdeadc331bd57cace3a10",
+      "review_key": "similar-code:review:v1:7863161290a4018d486beaada6a354de8aa05890913ec63a9d2dccee5063a9e5",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Census.test fixture builds seven runs (pull requests, a rerun, pushes to main and a release, a dispatch) with their jobs for the census of run outcomes; CensusPulls.test fixture builds four pull requests (code, documents, open, merged before the window) and eight runs with their jobs for the census by pull request. Different data for different programs; the record builders they share (runOf, jobOf, pullOf) are already one."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:924894266c13723ac2ee51db448db67982f140f2f89f6badcda13d71ab2d51c3",
+      "review_key": "similar-code:review:v1:9642f198bb5774436e76d7dfe29455d543153c9e6970cc2de7156904ddbe8176",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "runOf makes a WorkflowRun (id, event, branch, attempt, made); jobOf makes a WorkflowJob (name, made, started, completed). Two different records with different fields and defaults; they share only the success default for a conclusion."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:530c67124aaee9de8cc2607d9e27e495501608e33127c897f05788b4a47e093e",
+      "review_key": "similar-code:review:v1:7863161290a4018d486beaada6a354de8aa05890913ec63a9d2dccee5063a9e5",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Census.test fixture builds seven runs (pull requests, a rerun, pushes to main and a release, a dispatch) with their jobs for the census of run outcomes; CensusPulls.test fixture builds four pull requests (code, documents, open, merged before the window) and eight runs with their jobs for the census by pull request. Different data for different programs; the record builders they share (runOf, jobOf, pullOf) are already one."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:ea14a12b6e2922e73d1d761dc56cbc6a623c593b3e90dac7676c7033fcd77f23",
+      "review_key": "similar-code:review:v1:9642f198bb5774436e76d7dfe29455d543153c9e6970cc2de7156904ddbe8176",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "runOf makes a WorkflowRun (id, event, branch, attempt, made); jobOf makes a WorkflowJob (name, made, started, completed). Two different records with different fields and defaults; they share only the success default for a conclusion."
     },
     {
       "candidate_id": "similar-code:candidate:v1:944edfdf7834edc7e013dc6bbb93d1360228457e3165b4e25d978fad47bd2056",

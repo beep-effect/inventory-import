@@ -22,10 +22,10 @@ import * as English from "@beep/locale/English"
 import type { WordsShape } from "@beep/locale/Words"
 
 import { ItemEdit, maxDescriptionLength } from "@inventory/catalog-contract/Item/Item.read"
+import { maxAisleLabelLength } from "@inventory/catalog-contract/Item/values/AisleLabel.value"
 import { Count } from "@inventory/catalog-contract/Item/values/Count.value"
 import { IsoDate } from "@inventory/catalog-contract/Item/values/IsoDate.value"
 import { maxNameLength } from "@inventory/catalog-contract/Item/values/ItemFields.value"
-import type { Stocking } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import { discontinuedOn, isActive, stockingOf } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { UnitCost, costDigits } from "@inventory/catalog-contract/Item/values/UnitCost.value"
@@ -79,6 +79,14 @@ export const nameTooLong = `Name is longer than ${maxNameLength} characters. Sho
  */
 export const descriptionTooLong = (length: number): string =>
   `Description is ${count.format(length)} characters long. It can hold ${count.format(maxDescriptionLength)}: shorten it.`
+
+/**
+ * What the aisle label box says of a label longer than an item's may be: its length and the limit.
+ *
+ * @category formatting
+ */
+export const aisleLabelTooLong = (length: number): string =>
+  `Aisle label is ${count.format(length)} characters long. It can hold ${count.format(maxAisleLabelLength)}: shorten it.`
 
 /**
  * What the unit cost box says of what is not an amount.
@@ -155,6 +163,17 @@ const DescriptionField = fieldCodec(S.Option(S.String))({
   show: shownOrBlank
 })
 
+/** The aisle label as typed, its spaces off; none when the box is empty. */
+const AisleLabelField = fieldCodec(S.Option(S.String))({
+  read: (text) => {
+    const label = cellValue(text)
+    return label.length > maxAisleLabelLength
+      ? Result.fail(aisleLabelTooLong(label.length))
+      : Result.succeed(Str.isEmpty(label) ? O.none() : O.some(label))
+  },
+  show: shownOrBlank
+})
+
 /** A cost typed as digits, read as the import reads a cell: the digits it holds. */
 const CostField = fieldCodec(S.toType(UnitCost))({
   read: (text) => Result.fromOption(readUnitCost(text), () => costUnread),
@@ -191,7 +210,7 @@ const DiscontinuedField = fieldCodec(IsoDate.pipe(S.toType, S.Option))({
  *
  * **Details**
  *
- * The item editor's eleven boxes, each read on its own.
+ * The item editor's twelve boxes, each read on its own.
  *
  * @category models
  */
@@ -213,7 +232,8 @@ export class ItemBoxes extends S.Opaque<ItemBoxes, { readonly brand: unique symb
     description: DescriptionField.annotateKey({ description: "The description, blank for none" }),
     reorderPoint: ReorderPointField.annotateKey({ description: "The reorder point, blank for none" }),
     firstReceivedOn: FirstReceivedField.annotateKey({ description: "The received date, blank for none" }),
-    discontinuedOn: DiscontinuedField.annotateKey({ description: "The discontinued date, blank for none" })
+    discontinuedOn: DiscontinuedField.annotateKey({ description: "The discontinued date, blank for none" }),
+    aisleLabel: AisleLabelField.annotateKey({ description: "The aisle label, blank for none" })
   }).pipe($I.annotate("ItemBoxes", { description: "The item editor's boxes, each read as the import reads a cell" }))
 ) {
   static readonly encodeResult = S.encodeResult(this)
@@ -237,6 +257,7 @@ export declare namespace ItemBoxes {
     readonly reorderPoint: string
     readonly firstReceivedOn: string
     readonly discontinuedOn: string
+    readonly aisleLabel: string
   }
 }
 
@@ -263,18 +284,7 @@ export declare namespace EditedItem {
    *
    * @category models
    */
-  export interface Encoded {
-    readonly name: string
-    readonly description: string | null
-    readonly category: Category.Encoded
-    readonly uom: Uom.Encoded
-    readonly unitCost: string
-    readonly quantityOnHand: number
-    readonly reorderPoint: number | null
-    readonly stocking: Stocking.Encoded
-    readonly lotTracked: boolean
-    readonly firstReceivedOn: string | null
-  }
+  export interface Encoded extends Omit<ItemEdit.Encoded, "revision"> {}
 }
 
 /**
@@ -356,7 +366,8 @@ export const encodeBoxesOf = (item: StoredItem): Result.Result<ItemBoxes.Encoded
       isActive: isActive(item.stocking),
       lotTracked: item.lotTracked,
       firstReceivedOn: item.firstReceivedOn,
-      discontinuedOn: discontinuedOn(item.stocking)
+      discontinuedOn: discontinuedOn(item.stocking),
+      aisleLabel: item.aisleLabel
     })
   )
 
@@ -381,7 +392,7 @@ export const keepChangedBoxes: {
    *
    * ```ts
    * import { keepChangedBoxes, itemEditForm } from "./ItemEdit.form.ts"
-   * const opened = itemEditForm.blank({ name: "Bolts", category: "Components", uom: "BX", unitCost: "2", quantityOnHand: "5", isActive: true, lotTracked: false, description: "", reorderPoint: "", firstReceivedOn: "", discontinuedOn: "" })
+   * const opened = itemEditForm.blank({ name: "Bolts", category: "Components", uom: "BX", unitCost: "2", quantityOnHand: "5", isActive: true, lotTracked: false, description: "", reorderPoint: "", firstReceivedOn: "", discontinuedOn: "", aisleLabel: "" })
    *
    * keepChangedBoxes(opened, { ...opened, quantityOnHand: "8" })(opened).quantityOnHand // => "8"
    * ```
@@ -394,7 +405,7 @@ export const keepChangedBoxes: {
    *
    * ```ts
    * import { keepChangedBoxes, itemEditForm } from "./ItemEdit.form.ts"
-   * const opened = itemEditForm.blank({ name: "Bolts", category: "Components", uom: "BX", unitCost: "2", quantityOnHand: "5", isActive: true, lotTracked: false, description: "", reorderPoint: "", firstReceivedOn: "", discontinuedOn: "" })
+   * const opened = itemEditForm.blank({ name: "Bolts", category: "Components", uom: "BX", unitCost: "2", quantityOnHand: "5", isActive: true, lotTracked: false, description: "", reorderPoint: "", firstReceivedOn: "", discontinuedOn: "", aisleLabel: "" })
    *
    * keepChangedBoxes({ ...opened, name: "Bolts M6" }, opened, { ...opened, name: "Fasteners" }).name // => "Bolts M6"
    * ```
@@ -414,7 +425,8 @@ export const keepChangedBoxes: {
     description: keep("description"),
     reorderPoint: keep("reorderPoint"),
     firstReceivedOn: keep("firstReceivedOn"),
-    discontinuedOn: keep("discontinuedOn")
+    discontinuedOn: keep("discontinuedOn"),
+    aisleLabel: keep("aisleLabel")
   }
 })
 
