@@ -244,6 +244,24 @@ const workerSettings = Effect.gen(function* () {
 })
 
 /**
+ * Production sends a plain-HTTP request for its address to the same address over HTTPS, path and query kept. The
+ * zone is looked up, never managed. A Page Rule matches the production host alone and is a record of its own: the
+ * zone's redirect phase holds the beep-effect website's rule for www, which a Ruleset would own and overwrite, and
+ * the zone-wide setting would change the zone's other hosts too. Every other stage declares nothing.
+ */
+const httpsRedirect = Effect.gen(function* () {
+  // decision: 2026-12-06-the-https-redirect-is-added-as-code-and-benjamin-approves-the-apply
+  const plan = yield* InfraStage
+  if (!StagePlan.guards.Production(plan)) return
+  const zone = Cloudflare.Zone.Zone.lookup({ name: plan.address.zone })
+  yield* Cloudflare.PageRule.PageRule("HttpsRedirect", {
+    zoneId: zone.zoneId,
+    target: `http://${plan.address.hostname}/*`,
+    actions: [{ id: "always_use_https" }]
+  })
+})
+
+/**
  * What the app is made of, for the stage whose plan it is given: the database, the sign-in secret, and the website and model Workers. The deployed stack below gives it a deployed stage's plan; the trial of `alchemy dev`
  * (`InventoryDev.stack.ts`) gives it a personal stage's, on a person's own machine.
  *
@@ -494,19 +512,7 @@ export const inventory = Effect.gen(function* () {
         assets
       })
 
-  // Production sends a plain-HTTP request for its address to the same address over HTTPS, path and query kept. The
-  // zone is looked up, never managed. A Page Rule matches the production host alone and is a record of its own: the
-  // zone's redirect phase holds the beep-effect website's rule for www, which a Ruleset would own and overwrite, and
-  // the zone-wide setting would change the zone's other hosts too.
-  // decision: 2026-12-06-the-https-redirect-is-added-as-code-and-benjamin-approves-the-apply
-  if (StagePlan.guards.Production(plan)) {
-    const zone = Cloudflare.Zone.Zone.lookup({ name: plan.address.zone })
-    yield* Cloudflare.PageRule.PageRule("HttpsRedirect", {
-      zoneId: zone.zoneId,
-      target: `http://${plan.address.hostname}/*`,
-      actions: [{ id: "always_use_https" }]
-    })
-  }
+  yield* httpsRedirect
 
   const docsHost = StagePlan.guards.Staging(plan) ? yield* textOf("DOCS_PUBLIC_HOSTNAME") : O.none()
   const docs = yield* docsHost.pipe(

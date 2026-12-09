@@ -8,6 +8,7 @@ import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import type * as FileSystem from "effect/FileSystem"
 import type * as Path from "effect/Path"
+import type * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
@@ -35,6 +36,21 @@ const ReceiptJson = S.fromJsonString(SecretReceipt).pipe(
     encodeEffect: S.encodeEffect(schema)
   }))
 )
+
+/** Prints the four-field JSON receipt of a stored secret, or fails naming the command whose receipt it was. */
+const printReceipt =
+  (command: string) =>
+  (reference: string) =>
+  (secret: Redacted.Redacted<string>): Effect.Effect<void, RepoError, Digest.Digest> =>
+    Effect.suspend(() => receiptOf(reference)(secret)).pipe(
+      Effect.flatMap(ReceiptJson.encodeEffect),
+      secretFailure({
+        path: command,
+        message:
+          "The item was written, but its receipt could not be encoded. Inspect the requested vault before retrying."
+      }),
+      Effect.flatMap((document) => Console.log(document))
+    )
 
 /**
  * Mints, stores and verifies one token before printing the four-field JSON receipt.
@@ -76,15 +92,7 @@ export const mintGitHub = Effect.fnUntraced(function* (
       )
     )
   )
-  const document = yield* Effect.suspend(() => receiptOf(reference)(token)).pipe(
-    Effect.flatMap(ReceiptJson.encodeEffect),
-    secretFailure({
-      path: "secrets mint-github",
-      message:
-        "The item was written, but its receipt could not be encoded. Inspect the requested vault before retrying."
-    })
-  )
-  yield* Console.log(document)
+  yield* printReceipt("secrets mint-github")(reference)(token)
 }, Effect.withTracerEnabled(false))
 
 /**
@@ -127,15 +135,7 @@ export const mintCloudflare = Effect.fnUntraced(function* (
       )
     )
   )
-  const document = yield* Effect.suspend(() => receiptOf(reference)(minted.token)).pipe(
-    Effect.flatMap(ReceiptJson.encodeEffect),
-    secretFailure({
-      path: "secrets mint-cloudflare",
-      message:
-        "The item was written, but its receipt could not be encoded. Inspect the requested vault before retrying."
-    })
-  )
-  yield* Console.log(document)
+  yield* printReceipt("secrets mint-cloudflare")(reference)(minted.token)
 }, Effect.withTracerEnabled(false))
 
 /**
