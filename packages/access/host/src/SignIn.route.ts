@@ -42,7 +42,6 @@ import { AuthStore, composeAuth } from "./AuthComposition.config.ts"
 import { authAdapterOptions, authDatabase } from "./AuthDatabase.config.ts"
 import { authOptions } from "./AuthOptions.config.ts"
 import { authPlugins } from "./AuthPlugins.config.ts"
-import { mcpIssuer } from "./McpIssuer.config.ts"
 import { configuredProviders, googleOneTap } from "./SocialSignIn.config.ts"
 import { testAccountPassword } from "./TestAccounts.config.ts"
 
@@ -118,7 +117,7 @@ export const signIn = (options: {
               usernames: O.map(registry, ({ client }) => client),
               signInCodes: options.signInCodes,
               directory: O.none(),
-              issuer: mcpIssuer(resolved.baseURL),
+              issuer: resolved.issuer,
               operators,
               oneTap: googleOneTap(providers.google)
             })
