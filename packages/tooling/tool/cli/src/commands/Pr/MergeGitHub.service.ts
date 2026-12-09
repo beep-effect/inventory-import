@@ -31,7 +31,7 @@ import { ghOf } from "../../Gh.task.ts"
 import { Repo } from "../../Repo.service.ts"
 import { collapsedLine } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
-import { earlierAttempts, jobStateOf, settled, speakingAttempt, testedMainOf } from "./PrMerge.rules.ts"
+import { earlierAttempts, isCompleted, jobStateOf, settled, speakingAttempt, testedMainOf } from "./PrMerge.rules.ts"
 import type { MainLanding } from "./PrMerge.schema.ts"
 import { CiJob, MainRun, MergeSubmission, MergeTarget, PrRun, QueueStanding, RunAttempt } from "./PrMerge.schema.ts"
 import type { PrNumber } from "./Provenance.schema.ts"
@@ -362,7 +362,7 @@ export const MergeGitHubLive: Layer.Layer<MergeGitHub, never, Repo> = Layer.effe
         runId: run.id,
         head: run.head_sha,
         attempt: run.run_attempt,
-        finished: run.status === "completed",
+        finished: isCompleted(run.status),
         conclusion: run.conclusion
       })
 

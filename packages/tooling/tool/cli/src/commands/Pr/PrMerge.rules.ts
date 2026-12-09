@@ -37,6 +37,13 @@ const CompletedJobStatus = LiteralKit(["completed"]).pipe(
 )
 
 /**
+ * Whether GitHub's `status` of a job, a run or an attempt of one says it has finished.
+ *
+ * @category predicates
+ */
+export const isCompleted = (status: string): boolean => CompletedJobStatus.is.completed(status)
+
+/**
  * A job's state from GitHub's `status` and `conclusion`: running until it is completed, then passed or red.
  *
  * **Example** (Treating a skipped job as complete)
@@ -50,7 +57,7 @@ const CompletedJobStatus = LiteralKit(["completed"]).pipe(
  * @category getters
  */
 export const jobStateOf = (job: { readonly status: string; readonly conclusion: string }): JobState =>
-  !CompletedJobStatus.is.completed(job.status) ? "Running" : A.contains(PASSING, job.conclusion) ? "Passed" : "Red"
+  !isCompleted(job.status) ? "Running" : A.contains(PASSING, job.conclusion) ? "Passed" : "Red"
 
 /**
  * The `main` a run names, read from its steps' names: the step `TESTED_MAIN_STEP` followed by a full commit.
