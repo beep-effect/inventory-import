@@ -11,13 +11,12 @@ import * as Config from "effect/Config"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
-import * as Str from "effect/String"
 import * as Command from "effect/cli/Command"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 
 import { $I } from "../../../../src/internal/identity.ts"
 import { example } from "../../Door.data.ts"
-import { decoded, holds, reviewer, send, signIn, trialOrigin } from "./TrialSite.task.ts"
+import { decoded, failed, holds, reviewer, send, signIn, trialOrigin } from "./TrialSite.task.ts"
 
 /** A JSON Web Key Set, as far as this check reads it. */
 class KeySet extends S.Opaque<KeySet, { readonly brand: unique symbol }>()(
@@ -88,8 +87,9 @@ const verify = Effect.gen(function* () {
     status: 200,
     what: "The MCP authorization server's metadata"
   }).pipe(Effect.flatMap((response) => decoded({ response, schema: ServerMetadata, what: "The server metadata" })))
+  if (!URL.canParse(metadata.token_endpoint)) return yield* failed("The MCP token endpoint is not a URL.")
   yield* holds({
-    ok: Str.startsWith(origin)(metadata.token_endpoint),
+    ok: new URL(metadata.token_endpoint).origin === new URL(origin).origin,
     message: "The MCP token endpoint is not on the stage's own origin."
   })
   yield* Console.log(`The MCP authorization server names its token endpoint on ${origin}.`)

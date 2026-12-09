@@ -111,10 +111,18 @@ const pluginPrefixes = [
 ]
 const pluginPaths = HashSet.fromIterable(["/api/auth/jwks", "/api/auth/token", "/api/auth/change-password"])
 
-/** The browser list always; the plugin routes too while the stage's switch is on. */
+/**
+ * Organization writes the trial keeps closed under the plugin prefix: the browser driver writes an organization to
+ * PostgreSQL but reads organizations from D1, so a renamed or removed organization would not read back.
+ */
+const closedPaths = HashSet.fromIterable(["/api/auth/organization/update", "/api/auth/organization/delete"])
+
+/** The browser list always; the plugin routes too while the stage's switch is on, but the closed writes. */
 const servedPaths = (pluginRoutes: boolean) => (path: string) =>
   HashSet.has(browserPaths, path) ||
-  (pluginRoutes && (HashSet.has(pluginPaths, path) || A.some(pluginPrefixes, (prefix) => Str.startsWith(prefix)(path))))
+  (pluginRoutes &&
+    !HashSet.has(closedPaths, path) &&
+    (HashSet.has(pluginPaths, path) || A.some(pluginPrefixes, (prefix) => Str.startsWith(prefix)(path))))
 
 /** The SCIM directory routes, which the directory driver answers. */
 const isDirectoryPath = Str.startsWith("/api/auth/scim/v2/")

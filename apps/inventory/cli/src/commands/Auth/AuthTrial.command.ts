@@ -225,7 +225,10 @@ const prepare = Effect.fn("auth.prepareTrial")(function* (input: {
   yield* Effect.tryPromise({
     try: () =>
       pool.query(
-        `WITH people AS (
+        `WITH prairie AS (
+      INSERT INTO organization(id,name,slug,"createdAt") VALUES ('org_prairie','Prairie','prairie',now())
+        ON CONFLICT(id) DO NOTHING
+    ), people AS (
       INSERT INTO "user"(id,name,email,"emailVerified","createdAt","updatedAt")
         VALUES ('usr_dana','Dana',$1,true,now(),now()),('usr_reviewer','Trial reviewer',$2,true,now(),now()),
           ('usr_operator','Trial operator',$5,true,now(),now())
