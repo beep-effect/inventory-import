@@ -10,6 +10,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
+import * as Struct from "effect/Struct"
 
 import { ChangeRead, ProfilePackage } from "../src/commands/Check/CheckProfile.schema.ts"
 import type { PartitionId } from "../src/commands/Check/CiPartition.schema.ts"
@@ -125,15 +126,16 @@ describe("the partition table", () => {
   it("refuses a table that names a package twice", () => {
     const table = A.map(partitions, (partition) =>
       partition.id === "rest-longest"
-        ? Partition.make({
-            ...partition,
-            work: PartitionWork.cases.Packages.make({
-              selection: PackageSelection.cases.Named.make({
-                packages: ["@beep/repo-cli", "@inventory/catalog-domain", "@inventory/catalog-web"]
-              }),
-              extras: []
+        ? Partition.make(
+            Struct.assign(partition, {
+              work: PartitionWork.cases.Packages.make({
+                selection: PackageSelection.cases.Named.make({
+                  packages: ["@beep/repo-cli", "@inventory/catalog-domain", "@inventory/catalog-web"]
+                }),
+                extras: []
+              })
             })
-          })
+          )
         : partition
     )
     const twice = A.filter(partitionFindings({ packages, table }), CiPartitionsFinding.guards.Twice)
@@ -221,10 +223,11 @@ describe("the check an allocated job runs on its plan", () => {
 
   it("fails a plan with a partition removed, naming it", () => {
     const plan = planFor({ event: "pull_request", change, table: partitions })
-    const removed = CiPlan.make({
-      ...plan,
-      allocated: A.filter(plan.allocated, (entry) => entry.partition !== "slow-app-first")
-    })
+    const removed = CiPlan.make(
+      Struct.assign(plan, {
+        allocated: A.filter(plan.allocated, (entry) => entry.partition !== "slow-app-first")
+      })
+    )
     const gaps = leftOut({ plan: removed, partition: "rest-longest", change, table: partitions })
     expect(A.map(gaps, (gap) => `${gap._tag} ${gap.partition}`)).toEqual(["LeftOutWithWork slow-app-first"])
   })

@@ -25,45 +25,26 @@
   ],
   "files": {
     "apps/inventory/src/api/v1/Document.rules.ts": [3, 0, 0, 0],
-    "apps/inventory/src/web/Activity/ActivityPage.screen.tsx": [1, 0, 0, 0],
     "apps/inventory/src/web/Shell/AppSidebar.component.tsx": [1, 0, 0, 0],
     "apps/inventory/test/server/AddressLimit.test.ts": [1, 0, 0, 0],
     "apps/inventory/test/stack/Stack.slow.test.ts": [1, 0, 0, 0],
     "apps/inventory/test/web/Shell/session.test.ts": [1, 0, 0, 0],
     "apps/inventory/test/web/support/page.ts": [1, 0, 0, 0],
-    "packages/access/host/src/Auth.config.ts": [2, 0, 0, 0],
+    "packages/access/host/src/Auth.config.ts": [1, 0, 0, 0],
     "packages/access/web/src/AuditEvents/AuditEvents.atoms.ts": {
       "held": [1, 0, 0, 0],
       "from": ["packages/access/web/src/AuditEvents.screen.tsx"]
     },
     "packages/access/web/src/People/People.atoms.ts": [1, 0, 0, 0],
-    "packages/access/web/src/People/PeopleTable.atoms.ts": {
-      "held": [2, 0, 0, 0],
-      "from": ["packages/access/web/src/People.screen.tsx"]
-    },
-    "packages/access/web/src/People/PeopleTable.component.tsx": {
-      "held": [1, 0, 0, 0],
-      "from": ["packages/access/web/src/People.screen.tsx"]
-    },
-    "packages/access/web/src/Session/Session.atoms.ts": {
-      "held": [1, 0, 0, 0],
-      "from": ["packages/access/web/src/Session.atoms.ts"]
-    },
     "packages/access/web/src/Session/Session.browser.ts": {
       "held": [2, 0, 0, 0],
       "from": ["packages/access/web/src/Session.atoms.ts"]
     },
-    "packages/access/web/src/SignIn/SignIn.rules.ts": {
-      "held": [1, 0, 0, 0],
-      "from": ["packages/access/web/src/internal/authWords.ts"]
-    },
     "packages/access/web/test/Session/Session.storedKeys.test.ts": [2, 0, 0, 0],
     "packages/catalog/contract/src/Import/Press.payload.ts": [1, 0, 0, 0],
-    "packages/catalog/contract/src/Import/values/Change.value.ts": [1, 0, 0, 0],
     "packages/catalog/contract/src/Import/values/SavedDecisions.value.ts": [1, 0, 0, 0],
     "packages/catalog/contract/src/Staging/values/StagedCell.value.ts": [1, 0, 0, 0],
     "packages/catalog/domain/src/Assistant/Assistant.handler.ts": [1, 0, 0, 0],
-    "packages/catalog/domain/src/Catalog.memory.ts": [2, 0, 0, 0],
     "packages/catalog/domain/src/Confirm/Confirm.rules.ts": [1, 0, 0, 0],
     "packages/catalog/domain/src/Confirm/ConfirmPress.rules.ts": [1, 0, 0, 0],
     "packages/catalog/domain/src/Draft/DecisionHistory.rules.ts": [2, 0, 0, 0],
@@ -74,20 +55,12 @@
     "packages/catalog/domain/src/Reading/SheetLayout.rules.ts": [2, 0, 0, 0],
     "packages/catalog/domain/src/Review/CellReading.rules.ts": [1, 0, 0, 0],
     "packages/catalog/domain/src/Review/CellRules.rules.ts": [2, 0, 0, 0],
-    "packages/catalog/domain/src/Review/Review.rules.ts": [4, 0, 0, 0],
+    "packages/catalog/domain/src/Review/Review.rules.ts": [3, 0, 0, 0],
     "packages/catalog/domain/src/Review/ReviewFold.rules.ts": [1, 0, 0, 0],
     "packages/catalog/domain/src/Review/internal/context.ts": [1, 0, 0, 0],
     "packages/catalog/domain/src/Row/Row.state.ts": [1, 0, 0, 0],
-    "packages/catalog/domain/src/internal/memoryDrafts.ts": [1, 0, 0, 0],
     "packages/catalog/domain/test/Catalog.verify.test.ts": [1, 0, 0, 0],
     "packages/catalog/host/src/DraftStore.adapter.ts": [1, 0, 0, 0],
-    "packages/catalog/host/src/SuggestionStore.adapter.ts": [1, 0, 0, 0],
-    "packages/catalog/host/src/internal/importColumns.ts": [1, 0, 0, 0],
-    "packages/catalog/host/src/internal/importRows.ts": [1, 0, 0, 0],
-    "packages/catalog/web/src/Activity/PastImports.component.tsx": {
-      "held": [1, 0, 0, 0],
-      "from": ["packages/catalog/web/src/UploadStep.screen.tsx"]
-    },
     "packages/catalog/web/src/Activity/ImportDecisions.atoms.ts": {
       "held": [1, 0, 0, 0],
       "from": ["packages/catalog/web/src/ImportDecisions.screen.tsx"]
@@ -96,13 +69,13 @@
       "held": [1, 0, 0, 0],
       "from": ["packages/catalog/web/src/ImportDecisions.screen.tsx"]
     },
-    "packages/catalog/web/src/Activity/ImportDecisionsTable.data.ts": {
-      "held": [1, 0, 0, 0],
-      "from": ["packages/catalog/web/src/ImportDecisions.screen.tsx"]
-    },
     "packages/catalog/web/src/Activity/PastImports.atoms.ts": {
       "held": [1, 0, 0, 0],
       "from": ["packages/catalog/web/src/PastImports.screen.tsx"]
+    },
+    "packages/catalog/web/src/Activity/PastImports.component.tsx": {
+      "held": [1, 0, 0, 0],
+      "from": ["packages/catalog/web/src/UploadStep.screen.tsx"]
     },
     "packages/catalog/web/src/Assistant/Conversation.browser.ts": {
       "held": [1, 0, 0, 0],
@@ -121,29 +94,21 @@
       "from": ["packages/catalog/web/src/internal/view.ts"]
     },
     "packages/catalog/web/src/Catalog.runtime.ts": [1, 0, 0, 0],
-    "packages/catalog/web/src/Draft/Draft.rules.ts": {
-      "held": [1, 0, 0, 0],
-      "from": ["packages/catalog/web/src/Draft/Draft.state.ts"]
-    },
-    "packages/catalog/web/src/Draft/Draft.runtime.ts": [1, 0, 0, 0],
     "packages/catalog/web/src/Draft/DraftHolds.rules.ts": [3, 0, 0, 0],
     "packages/catalog/web/src/Draft/DraftNaming.rules.ts": [2, 0, 0, 0],
     "packages/catalog/web/src/Draft/DraftParts.rules.ts": [2, 0, 0, 0],
-    "packages/catalog/web/src/Draft/LeftOver.rules.ts": [2, 0, 0, 0],
+    "packages/catalog/web/src/Draft/LeftOver.rules.ts": [1, 0, 0, 0],
     "packages/catalog/web/src/Draft/ReviewPressAct.rules.ts": [2, 0, 0, 0],
     "packages/catalog/web/src/Draft/StoredWaiting.rules.ts": [1, 0, 0, 0],
-    "packages/catalog/web/src/Review/ImportReview.rules.ts": [2, 0, 0, 0],
     "packages/catalog/web/src/Import/Imports.atoms.ts": [1, 0, 0, 0],
-    "packages/catalog/web/src/Items/ItemsPage.screen.tsx": {
-      "held": [1, 0, 0, 0],
-      "from": ["packages/catalog/web/src/ItemsPage.screen.tsx"]
-    },
     "packages/catalog/web/src/Items/ItemColumns.rules.ts": {
       "held": [4, 0, 0, 0],
       "from": ["packages/catalog/web/src/ItemsPage.screen.tsx"]
     },
-    "packages/catalog/web/src/Review/LiveReview.atoms.ts": [4, 0, 0, 0],
-    "packages/catalog/web/src/Review/MatchNotices.atoms.ts": [1, 0, 0, 0],
+    "packages/catalog/web/src/Items/ItemsPage.screen.tsx": {
+      "held": [1, 0, 0, 0],
+      "from": ["packages/catalog/web/src/ItemsPage.screen.tsx"]
+    },
     "packages/catalog/web/src/Match/MatchStep.screen.tsx": [1, 0, 0, 0],
     "packages/catalog/web/src/Notices/Notices.rules.ts": [3, 0, 0, 0],
     "packages/catalog/web/src/Reading/Reader.browser.ts": {
@@ -159,17 +124,11 @@
       "held": [2, 0, 0, 0],
       "from": ["packages/catalog/web/src/ResultStep.screen.tsx"]
     },
-    "packages/catalog/web/src/Review/ReviewDraft.atoms.ts": [3, 0, 0, 0],
-    "packages/catalog/web/src/Review/ReviewDraft.rules.ts": {
-      "held": [1, 0, 0, 0],
-      "from": ["packages/catalog/web/src/ReviewDraft.atoms.ts"]
-    },
+    "packages/catalog/web/src/Review/ImportReview.rules.ts": [1, 0, 0, 0],
+    "packages/catalog/web/src/Review/LiveReview.atoms.ts": [3, 0, 0, 0],
+    "packages/catalog/web/src/Review/MatchNotices.atoms.ts": [1, 0, 0, 0],
     "packages/catalog/web/src/Upload/Upload.atoms.ts": [1, 0, 0, 0],
     "packages/catalog/web/src/Upload/UploadStep.screen.tsx": [1, 0, 0, 0],
-    "packages/catalog/web/src/Review/WhyFlagged.rules.ts": {
-      "held": [1, 0, 0, 0],
-      "from": ["packages/catalog/web/src/internal/WhyFlagged.tsx"]
-    },
     "packages/catalog/web/test/Draft/DraftModel.test.ts": [2, 0, 0, 0],
     "packages/catalog/web/test/Match/ModelColumnMatch.test.ts": [1, 0, 0, 0],
     "packages/catalog/web/test/support/reviewModelFold.ts": [3, 0, 0, 0],
@@ -252,7 +211,7 @@
       "from": ["packages/review/src/internal/GridBands.tsx"]
     },
     "packages/review/src/Grid/GridRow.component.tsx": {
-      "held": [6, 0, 0, 0],
+      "held": [5, 0, 0, 0],
       "from": ["packages/review/src/internal/GridRow.tsx"]
     },
     "packages/review/src/Grid/GridWidths.rules.ts": {
@@ -263,7 +222,7 @@
       "held": [2, 0, 0, 0],
       "from": ["packages/review/src/internal/ReviewGrid.atoms.ts"]
     },
-    "packages/review/src/Queue/ReviewQueue.component.tsx": [6, 0, 0, 0],
+    "packages/review/src/Queue/ReviewQueue.component.tsx": [5, 0, 0, 0],
     "packages/review/src/Region/RegionTable.runtime.ts": [1, 0, 0, 0],
     "packages/review/src/Region/ReviewRegion.component.tsx": [2, 0, 0, 0],
     "packages/review/src/Region/ReviewRegion.runtime.ts": [5, 0, 0, 0],

@@ -34,7 +34,10 @@ import { maxFixPasses } from "./SafeFixes.data.ts"
  *
  * The law reads the file as `readsFileOf` says: code, in no folder of `leftOut`, not a file the kit holds by its hash
  * when the law leaves the kit out, and passing `readsFile` when the law has one. A file the law's exceptions name is
- * not fixed either: an exception holds an exact number of places, which a fix would leave wrong.
+ * not fixed either: an exception holds an exact number of places, which a fix would leave wrong. Nor is a file the
+ * subject's `ledgered` names the law for: its ledger holds a number of places for the file, which the whole tree's
+ * check would refuse as fallen once the fix lowered it; a sweep, which lowers the ledger, gives a subject with no
+ * `ledgered`.
  *
  * @category predicates
  */
@@ -80,7 +83,10 @@ export const fixesFile: {
 } = dual(
   2,
   (spec: ListedSpec, subject: FixSubject): boolean =>
-    spec.fix !== undefined && readsFileOf(spec, subject) && exceptedIn(spec)(subject.file) === 0
+    spec.fix !== undefined &&
+    readsFileOf(spec, subject) &&
+    exceptedIn(spec)(subject.file) === 0 &&
+    !A.contains(subject.ledgered, spec.check)
 )
 
 /**
@@ -261,7 +267,8 @@ const settled = (settling: Settling): FixOutcome => {
             subject: FixSubject.make({
               file: settling.subject.file,
               source: written.text,
-              hashedKit: settling.subject.hashedKit
+              hashedKit: settling.subject.hashedKit,
+              ledgered: settling.subject.ledgered
             }),
             fixings: settling.fixings,
             program: tree.program,

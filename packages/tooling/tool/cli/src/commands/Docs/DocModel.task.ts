@@ -217,6 +217,7 @@ const Stored = S.fromJsonString(
     decodeOption: S.decodeOption(schema)
   }))
 )
+type Stored = typeof Stored.Type
 
 // Every link of a record, with the file it is written in.
 const linksOf = (api: DocApi.Encoded): ReadonlyArray<readonly [string, DocLink.Encoded]> =>
@@ -316,29 +317,44 @@ const writeFingerprint = Effect.fn("Docs.writeFingerprint")(function* ({
   )
 })
 
-/**
- * Reads the packages, and writes their model where it is not current.
- *
- * @category programs
- */
-export const docsModel = Effect.fn("Docs.model")(function* (
-  options: ModelOptions
-): Effect.fn.Return<ReadonlyArray<ModelFinding>, RepoError, Repo | DocExtractor | FileSystem.FileSystem> {
+/** Write the workspace's input fingerprint alone, for a run that asks for nothing else. */
+const workspaceInputs = Effect.fnUntraced(function* ({
+  options,
+  all
+}: {
+  readonly options: ModelOptions
+  readonly all: ReadonlyArray<DocPackage>
+}): Effect.fn.Return<ReadonlyArray<ModelFinding>, RepoError, Repo | DocExtractor | FileSystem.FileSystem> {
+  if (O.isSome(options.package) || options.inputsOnly === true || options.usePreparedInputs === true) {
+    return yield* RepoError.make({
+      path: "docs model",
+      message: "--workspace-inputs-only is run without package or prepared-input options"
+    })
+  }
   const repo = yield* Repo
   const extractor = yield* DocExtractor
-  const elapsed = yield* stopwatch
-  const all = yield* extractor.packages
-  if (options.workspaceInputsOnly === true) {
-    if (O.isSome(options.package) || options.inputsOnly === true || options.usePreparedInputs === true) {
-      return yield* RepoError.make({
-        path: "docs model",
-        message: "--workspace-inputs-only is run without package or prepared-input options"
-      })
-    }
-    const hash = yield* extractor.workspaceHash(all)
-    yield* writeFingerprint({ file: repo.join(repo.root, workspaceFingerprint), hash })
-    return [ModelFinding.cases.Inputs.make({ output: workspaceFingerprint })]
-  }
+  const hash = yield* extractor.workspaceHash(all)
+  yield* writeFingerprint({ file: repo.join(repo.root, workspaceFingerprint), hash })
+  return [ModelFinding.cases.Inputs.make({ output: workspaceFingerprint })]
+})
+
+/** The packages a model run reads, whether it is one package's own run, and where its model goes. */
+interface ModelTarget {
+  readonly local: boolean
+  readonly one: O.Option<DocPackage>
+  readonly chosen: ReadonlyArray<DocPackage>
+  readonly output: string
+}
+
+/** The package `--package` names, by folder or name, `.` for the one the command runs in; every package without it. */
+const targetOf = Effect.fnUntraced(function* ({
+  options,
+  all
+}: {
+  readonly options: ModelOptions
+  readonly all: ReadonlyArray<DocPackage>
+}): Effect.fn.Return<ModelTarget, RepoError, Repo> {
+  const repo = yield* Repo
   const asked = O.map(options.package, (written) => Str.replace(/\/+$/, "")(Str.replace(/^\.\//, "")(written)))
   const local = O.contains(asked, ".")
   const target = local ? O.some(repo.relative(repo.cwd, repo.root)) : asked
@@ -351,11 +367,27 @@ export const docsModel = Effect.fn("Docs.model")(function* (
   }
   const chosen = O.match(one, { onNone: () => all, onSome: (pkg) => [pkg] })
   const output = local && O.isSome(one) ? `${one.value.dir}/.data/docs/model.json` : modelOutput(one)
-  const path = repo.join(repo.root, output)
+  return { local, one, chosen, output }
+})
+
+/** The hash of the model's inputs: the prepared fingerprint, or one read from the packages now. */
+const inputHashOf = Effect.fnUntraced(function* ({
+  options,
+  target,
+  all,
+  fingerprint
+}: {
+  readonly options: ModelOptions
+  readonly target: ModelTarget
+  readonly all: ReadonlyArray<DocPackage>
+  readonly fingerprint: string
+}): Effect.fn.Return<string, RepoError, Repo | DocExtractor> {
+  const repo = yield* Repo
+  const extractor = yield* DocExtractor
   const prepared = options.usePreparedInputs === true
-  if (prepared && !local) {
+  if (prepared && !target.local) {
     return yield* RepoError.make({
-      path: output,
+      path: target.output,
       message: "--use-prepared-inputs is for the package task and needs --package ."
     })
   }
@@ -367,28 +399,89 @@ export const docsModel = Effect.fn("Docs.model")(function* (
           RepoError.make({ path: file, message: "the prepared documentation fingerprint is not a SHA-256 digest" })
         )
       )
-  const fingerprint = Str.replace(/\.json$/, ".sha256")(output)
-  const inputsOnly = options.inputsOnly === true
-  const hash =
-    prepared && !inputsOnly
-      ? yield* readFingerprint(fingerprint)
-      : yield* Effect.flatMap(
-          prepared ? readFingerprint(workspaceFingerprint) : extractor.workspaceHash(all),
-          (workspaceHash) => extractor.inputHash({ packages: chosen, workspaceHash })
-        )
-  if (inputsOnly) {
-    yield* writeFingerprint({ file: repo.join(repo.root, fingerprint), hash })
-    return [ModelFinding.cases.Inputs.make({ output: fingerprint })]
-  }
-  const present = yield* repo.exists(path)
-  const written = present ? yield* Effect.asSome(repo.text(path)) : O.none<string>()
-  const stored = written.pipe(
+  if (prepared && options.inputsOnly !== true) return yield* readFingerprint(fingerprint)
+  const workspaceHash = yield* prepared ? readFingerprint(workspaceFingerprint) : extractor.workspaceHash(all)
+  return yield* extractor.inputHash({ packages: target.chosen, workspaceHash })
+})
+
+/** The model written before, when it was made from the same inputs. */
+const storedModel = Effect.fnUntraced(function* ({
+  path,
+  hash
+}: {
+  readonly path: string
+  readonly hash: string
+}): Effect.fn.Return<O.Option<Stored>, RepoError, Repo> {
+  const repo = yield* Repo
+  const written = (yield* repo.exists(path)) ? yield* Effect.asSome(repo.text(path)) : O.none<string>()
+  return written.pipe(
     O.flatMap(Stored.decodeOption),
     O.filter(({ inputHash }) => inputHash === hash)
   )
-  if (O.isSome(stored) && !options.force) {
-    return [ModelFinding.cases.Current.make({ output })]
+})
+
+/** One package's own run also writes the link targets its records offer. */
+const writeTargets = Effect.fnUntraced(function* ({
+  target,
+  encoded
+}: {
+  readonly target: ModelTarget
+  readonly encoded: DocModel.Encoded
+}): Effect.fn.Return<void, RepoError, Repo> {
+  if (!target.local || O.isNone(target.one)) return
+  const repo = yield* Repo
+  const targets = A.map(encoded.apis, ({ id, moduleName, apiFqn, apiName, localName, source, twins }) => ({
+    id,
+    moduleName,
+    apiFqn,
+    apiName,
+    localName,
+    source,
+    twins
+  }))
+  const targetJson = yield* S.encodeEffect(DocLinkTargets.pipe(S.toEncoded, S.fromJsonString))(targets).pipe(
+    Effect.mapError(RepoError.fromDocModelEncodeError(target.output))
+  )
+  yield* repo.write(repo.join(repo.root, target.one.value.dir, ".data/docs/targets.json"), targetJson)
+})
+
+/** The links a model's records and modules write, see-tags and signatures included. */
+const linkCount = (encoded: DocModel.Encoded): number =>
+  A.length(A.flatMap(encoded.apis, linksOf)) +
+  A.reduce(
+    encoded.modules,
+    0,
+    (count, module) =>
+      count +
+      module.links.length +
+      (module.signatureLinks?.length ?? 0) +
+      A.flatMap(module.see, (see) => see.links).length
+  )
+
+/**
+ * Reads the packages, and writes their model where it is not current.
+ *
+ * @category programs
+ */
+export const docsModel = Effect.fn("Docs.model")(function* (
+  options: ModelOptions
+): Effect.fn.Return<ReadonlyArray<ModelFinding>, RepoError, Repo | DocExtractor | FileSystem.FileSystem> {
+  const repo = yield* Repo
+  const extractor = yield* DocExtractor
+  const elapsed = yield* stopwatch
+  const all = yield* extractor.packages
+  if (options.workspaceInputsOnly === true) return yield* workspaceInputs({ options, all })
+  const target = yield* targetOf({ options, all })
+  const { chosen, output } = target
+  const fingerprint = Str.replace(/\.json$/, ".sha256")(output)
+  const hash = yield* inputHashOf({ options, target, all, fingerprint })
+  if (options.inputsOnly === true) {
+    yield* writeFingerprint({ file: repo.join(repo.root, fingerprint), hash })
+    return [ModelFinding.cases.Inputs.make({ output: fingerprint })]
   }
+  const path = repo.join(repo.root, output)
+  const stored = yield* storedModel({ path, hash })
+  if (O.isSome(stored) && !options.force) return [ModelFinding.cases.Current.make({ output })]
   // A model of unchanged inputs written again keeps the time it was first taken, so its bytes are the same.
   const generatedAt = O.flatMap(stored, ({ generatedAt }) => O.fromUndefinedOr(generatedAt))
   const model = yield* extractor.model({ packages: chosen, generatedAt, inputHash: hash })
@@ -397,41 +490,16 @@ export const docsModel = Effect.fn("Docs.model")(function* (
     Effect.mapError(RepoError.fromDocModelEncodeError(output))
   )
   yield* repo.write(path, `${json}\n`)
-  if (local && O.isSome(one)) {
-    const targets = A.map(encoded.apis, ({ id, moduleName, apiFqn, apiName, localName, source, twins }) => ({
-      id,
-      moduleName,
-      apiFqn,
-      apiName,
-      localName,
-      source,
-      twins
-    }))
-    const targetJson = yield* S.encodeEffect(DocLinkTargets.pipe(S.toEncoded, S.fromJsonString))(targets).pipe(
-      Effect.mapError(RepoError.fromDocModelEncodeError(output))
-    )
-    yield* repo.write(repo.join(repo.root, one.value.dir, ".data/docs/targets.json"), targetJson)
-  }
+  yield* writeTargets({ target, encoded })
   const unresolved = yield* unresolvedFindings(encoded)
   const millis = yield* elapsed
-  const links =
-    A.length(A.flatMap(encoded.apis, linksOf)) +
-    A.reduce(
-      encoded.modules,
-      0,
-      (count, module) =>
-        count +
-        module.links.length +
-        (module.signatureLinks?.length ?? 0) +
-        A.flatMap(module.see, (see) => see.links).length
-    )
   return [
     ModelFinding.cases.Written.make({
       output,
       packages: A.length(chosen),
       modules: A.length(encoded.modules),
       records: A.length(encoded.apis),
-      links,
+      links: linkCount(encoded),
       unresolved: A.length(unresolved),
       millis
     }),
