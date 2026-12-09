@@ -1,5 +1,6 @@
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem"
 import { assert, expect, layer } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import type * as FileSystem from "effect/FileSystem"
@@ -8,7 +9,6 @@ import * as O from "effect/Option"
 import type * as PlatformError from "effect/PlatformError"
 import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
-import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
@@ -22,6 +22,7 @@ import type { SCIMOptions } from "@better-auth/scim"
 import { BetterAuth } from "@beep/better-auth/BetterAuth"
 import { BetterAuthSettings } from "@beep/better-auth/BetterAuthConfig"
 import { D1, D1Binding } from "@beep/d1/D1"
+import { UnknownValue } from "@beep/schema/Wire"
 
 import {
   directoryLink,
@@ -38,7 +39,7 @@ import { trialSignIn } from "@inventory/access-host/TrialSignIn"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
-import { memberPathOf } from "@inventory/model-app/HostedModel"
+import { HostedModel } from "@inventory/model-app/HostedModel"
 
 import { temporaryPostgres } from "../../cli/src/commands/Auth/TemporaryPostgres.resource.ts"
 import { AddressLimit } from "../../src/server/AddressLimit.service.ts"
@@ -76,7 +77,7 @@ const sendScim = Effect.fnUntraced(function* (input: {
   readonly path: string
   readonly resource: O.Option<unknown>
 }): Effect.fn.Return<Response, S.SchemaError> {
-  const encoded = yield* O.map(input.resource, S.encodeEffect(S.fromJsonString(S.Unknown))).pipe(Effect.transposeOption)
+  const encoded = yield* O.map(input.resource, UnknownValue.FromJson.encodeEffect).pipe(Effect.transposeOption)
   return yield* input.serve(
     new Request(testOrigin + "/api/auth/scim/v2/" + input.path, {
       method: input.method,
@@ -90,6 +91,10 @@ const sendScim = Effect.fnUntraced(function* (input: {
   )
 })
 
+class ScimResource extends S.Opaque<ScimResource, { readonly brand: unique symbol }>()(S.Struct({ id: S.String })) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
+}
+
 const prairieMembership = Effect.fnUntraced(function* (): Effect.fn.Return<
   { readonly userId: string | null; readonly role: string; readonly removedAt: string | null },
   never,
@@ -101,7 +106,7 @@ const prairieMembership = Effect.fnUntraced(function* (): Effect.fn.Return<
       .prepare("SELECT userId, role, removedAt FROM member WHERE id='mem_dana'")
       .first<{ readonly userId: string | null; readonly role: string; readonly removedAt: string | null }>()
   )
-  assert.isDefined(row)
+  assert.isNotNull(row)
   return row
 })
 
@@ -166,189 +171,206 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))(
           ),
           (server) => server.dispose
         )
-        const authed = (path: string, cookie: string, method = "GET", body?: string) =>
+        const authed = (request: {
+          readonly path: string
+          readonly cookie: string
+          readonly method: "GET" | "POST"
+          readonly body: O.Option<string>
+        }) =>
           site.serve(
-            new Request(testOrigin + path, {
-              method,
+            new Request(testOrigin + request.path, {
+              method: request.method,
               headers: {
-                cookie,
+                cookie: request.cookie,
                 origin: testOrigin,
                 "content-type": "application/json",
                 "sec-fetch-site": "same-origin"
               },
-              body
+              ...R.getSomes({ body: request.body })
             })
           )
-        const signed = yield* authed(
-          "/api/auth/sign-in/email",
-          "",
-          "POST",
-          yield* S.encodeEffect(S.fromJsonString(S.Unknown))({
-            email: "dana@example-works.test",
-            password: testAccountPassword
-          })
-        )
+        const danaCredentials = yield* UnknownValue.FromJson.encodeEffect({
+          email: "dana@example-works.test",
+          password: testAccountPassword
+        })
+        const signIn = () =>
+          authed({ path: "/api/auth/sign-in/email", cookie: "", method: "POST", body: O.some(danaCredentials) })
+        const identity = (cookie: string) =>
+          authed({ path: "/api/v1/identity/me", cookie, method: "GET", body: O.none() })
+        const signed = yield* signIn()
         expect(signed.status).toBe(200)
         const prairieCookie = cookieOf(signed)
-        const northlineSigned = yield* authed(
-          "/api/auth/sign-in/email",
-          "",
-          "POST",
-          yield* S.encodeEffect(S.fromJsonString(S.Unknown))({
-            email: "dana@example-works.test",
-            password: testAccountPassword
-          })
-        )
+        const northlineSigned = yield* signIn()
         expect(northlineSigned.status).toBe(200)
         const northlineCookie = cookieOf(northlineSigned)
-        const switched = yield* authed(
-          "/api/auth/organization/set-active",
-          northlineCookie,
-          "POST",
-          '{"organizationId":"org_northline"}'
-        )
+        const switched = yield* authed({
+          path: "/api/auth/organization/set-active",
+          cookie: northlineCookie,
+          method: "POST",
+          body: O.some('{"organizationId":"org_northline"}')
+        })
         expect(switched.status).toBe(200)
-        const send = (method: "GET" | "POST" | "PATCH" | "DELETE", path: string, resource: O.Option<unknown>) =>
-          sendScim({ serve: site.serve, credential, method, path, resource })
-        const created = yield* send(
-          "POST",
-          "Users",
-          O.some({
+        const send = (request: {
+          readonly method: "GET" | "POST" | "PATCH" | "DELETE"
+          readonly path: string
+          readonly resource: O.Option<unknown>
+        }) =>
+          sendScim({
+            serve: site.serve,
+            credential,
+            method: request.method,
+            path: request.path,
+            resource: request.resource
+          })
+        const created = yield* send({
+          method: "POST",
+          path: "Users",
+          resource: O.some({
             schemas: [coreUser],
             externalId: "employee-1",
             userName: "directory-user@example.test",
             emails: [{ value: "directory-user@example.test", primary: true }]
           })
-        )
+        })
         expect(created.status).toBe(201)
-        const person: { readonly id?: string } = yield* Effect.promise(() => created.json())
-        assert.isDefined(person.id)
+        const createdBody: unknown = yield* Effect.promise(() => created.json())
+        const person = yield* ScimResource.decodeUnknownEffect(createdBody)
         const userPath = "Users/" + person.id
-        const held = yield* authed("/api/v1/identity/me", prairieCookie)
+        const held = yield* identity(prairieCookie)
         expect(held.status).toBe(401)
-        const grouped = yield* send(
-          "POST",
-          "Groups",
-          O.some({
+        const grouped = yield* send({
+          method: "POST",
+          path: "Groups",
+          resource: O.some({
             schemas: [coreGroup],
             externalId: "inventory-viewers",
             displayName: "Inventory viewers",
             members: [{ value: person.id }]
           })
-        )
+        })
         expect(grouped.status).toBe(201)
-        const group: { readonly id?: string } = yield* Effect.promise(() => grouped.json())
-        assert.isDefined(group.id)
+        const groupedBody: unknown = yield* Effect.promise(() => grouped.json())
+        const group = yield* ScimResource.decodeUnknownEffect(groupedBody)
         const groupPath = "Groups/" + group.id
-        const viewer = yield* authed("/api/v1/identity/me", prairieCookie)
+        const viewer = yield* identity(prairieCookie)
         expect(viewer.status).toBe(200)
         const viewerBody: unknown = yield* Effect.promise(() => viewer.json())
         expect(viewerBody).toMatchObject({ id: "mem_dana", organizationId: "org_prairie", role: "viewer" })
-        const renamed = yield* send(
-          "PATCH",
-          groupPath,
-          O.some({
+        const renamed = yield* send({
+          method: "PATCH",
+          path: groupPath,
+          resource: O.some({
             schemas: [patch],
             Operations: [{ op: "replace", path: "displayName", value: "Prairie viewers" }]
           })
-        )
+        })
         expect(renamed.status).toBe(200)
         const renamedBody: unknown = yield* Effect.promise(() => renamed.json())
         expect(renamedBody).toMatchObject({ id: group.id, displayName: "Prairie viewers" })
-        const removedMember = yield* send(
-          "PATCH",
-          groupPath,
-          O.some({
+        const removedMember = yield* send({
+          method: "PATCH",
+          path: groupPath,
+          resource: O.some({
             schemas: [patch],
             Operations: [{ op: "remove", path: "members", value: [{ value: person.id }] }]
           })
-        )
+        })
         expect(removedMember.status).toBe(200)
-        expect((yield* authed("/api/v1/identity/me", prairieCookie)).status).toBe(401)
-        expect(yield* prairieMembership).toMatchObject({ userId: "usr_dana", role: "viewer", removedAt: null })
-        const addedMember = yield* send(
-          "PATCH",
-          groupPath,
-          O.some({
+        const me1 = yield* identity(prairieCookie)
+        expect(me1.status).toBe(401)
+        const membership1 = yield* prairieMembership()
+        expect(membership1).toMatchObject({ userId: "usr_dana", role: "viewer", removedAt: null })
+        const addedMember = yield* send({
+          method: "PATCH",
+          path: groupPath,
+          resource: O.some({
             schemas: [patch],
             Operations: [{ op: "add", path: "members", value: [{ value: person.id }] }]
           })
-        )
+        })
         expect(addedMember.status).toBe(200)
-        expect((yield* authed("/api/v1/identity/me", prairieCookie)).status).toBe(200)
-        const deletedGroup = yield* send("DELETE", groupPath, O.none())
+        const me2 = yield* identity(prairieCookie)
+        expect(me2.status).toBe(200)
+        const deletedGroup = yield* send({ method: "DELETE", path: groupPath, resource: O.none() })
         expect(deletedGroup.status).toBe(204)
-        expect((yield* authed("/api/v1/identity/me", prairieCookie)).status).toBe(401)
-        const restoredGroup = yield* send(
-          "POST",
-          "Groups",
-          O.some({
+        const me3 = yield* identity(prairieCookie)
+        expect(me3.status).toBe(401)
+        const restoredGroup = yield* send({
+          method: "POST",
+          path: "Groups",
+          resource: O.some({
             schemas: [coreGroup],
             externalId: "inventory-viewers",
             displayName: "Inventory viewers",
             members: [{ value: person.id }]
           })
-        )
+        })
         expect(restoredGroup.status).toBe(201)
-        expect((yield* authed("/api/v1/identity/me", prairieCookie)).status).toBe(200)
-        const deactivated = yield* send(
-          "PATCH",
-          userPath,
-          O.some({ schemas: [patch], Operations: [{ op: "replace", path: "active", value: false }] })
-        )
+        const me4 = yield* identity(prairieCookie)
+        expect(me4.status).toBe(200)
+        const deactivated = yield* send({
+          method: "PATCH",
+          path: userPath,
+          resource: O.some({ schemas: [patch], Operations: [{ op: "replace", path: "active", value: false }] })
+        })
         expect(deactivated.status).toBe(200)
-        expect((yield* authed("/api/v1/identity/me", prairieCookie)).status).toBe(401)
-        expect((yield* authed("/api/v1/identity/me", northlineCookie)).status).toBe(200)
-        expect(yield* prairieMembership).toMatchObject({ userId: null, removedAt: expect.any(String) })
-        const reactivated = yield* send(
-          "PATCH",
-          userPath,
-          O.some({ schemas: [patch], Operations: [{ op: "replace", path: "active", value: true }] })
-        )
+        const me5 = yield* identity(prairieCookie)
+        expect(me5.status).toBe(401)
+        const me6 = yield* identity(northlineCookie)
+        expect(me6.status).toBe(200)
+        const membership2 = yield* prairieMembership()
+        expect(membership2).toMatchObject({ userId: null, removedAt: expect.any(String) })
+        const reactivated = yield* send({
+          method: "PATCH",
+          path: userPath,
+          resource: O.some({ schemas: [patch], Operations: [{ op: "replace", path: "active", value: true }] })
+        })
         expect(reactivated.status).toBe(200)
-        const returned = yield* authed(
-          "/api/auth/sign-in/email",
-          "",
-          "POST",
-          yield* S.encodeEffect(S.fromJsonString(S.Unknown))({
-            email: "dana@example-works.test",
-            password: testAccountPassword
-          })
-        )
+        const returned = yield* signIn()
         expect(returned.status).toBe(200)
         const returnedCookie = cookieOf(returned)
-        const again = yield* authed("/api/v1/identity/me", returnedCookie)
+        const again = yield* identity(returnedCookie)
         expect(again.status).toBe(200)
         const againBody: unknown = yield* Effect.promise(() => again.json())
         expect(againBody).toMatchObject({ id: "mem_dana", organizationId: "org_prairie", role: "viewer" })
-        expect(yield* prairieMembership).toMatchObject({ userId: "usr_dana", role: "viewer", removedAt: null })
+        const membership3 = yield* prairieMembership()
+        expect(membership3).toMatchObject({ userId: "usr_dana", role: "viewer", removedAt: null })
         const transport = yield* modelTransport({
           database: D1.layer({ db: source }),
           settings,
           auth: Drizzle(db, trialAdapterOptions),
           directory: guarded
         })
-        const readModel = CatalogMemberApi.clientHttp("http://model" + memberPathOf("catalog") + "/mem_dana").pipe(
+        const readModel = CatalogMemberApi.clientHttp(
+          "http://model" + HostedModel.memberPath("catalog") + "/mem_dana"
+        ).pipe(
           Effect.provideService(HttpClient.HttpClient, transport),
           Effect.flatMap((client) =>
             client.MySteps({ importId: draftId }, { headers: { cookie: returnedCookie }, atLeast: [] })
-          ),
-          Effect.result
+          )
         )
-        expect(Result.isSuccess(yield* readModel)).toBe(true)
-        const deleted = yield* send("DELETE", userPath, O.none())
+        yield* Effect.orDie(readModel)
+        const deleted = yield* send({ method: "DELETE", path: userPath, resource: O.none() })
         expect(deleted.status).toBe(204)
-        expect((yield* authed("/api/v1/identity/me", returnedCookie)).status).toBe(401)
-        const staleWrite = yield* authed("/api/v1/imports/" + draftId + "/commit", returnedCookie, "POST", "{}")
+        const me7 = yield* identity(returnedCookie)
+        expect(me7.status).toBe(401)
+        const staleWrite = yield* authed({
+          path: "/api/v1/imports/" + draftId + "/commit",
+          cookie: returnedCookie,
+          method: "POST",
+          body: O.some("{}")
+        })
         expect(staleWrite.status).toBe(401)
-        expect((yield* authed("/api/v1/identity/me", northlineCookie)).status).toBe(200)
-        const afterDeletion = yield* readModel
-        expect(Result.isFailure(afterDeletion) && S.is(NotSignedIn)(afterDeletion.failure)).toBe(true)
+        const me8 = yield* identity(northlineCookie)
+        expect(me8.status).toBe(200)
+        const afterDeletion = yield* readModel.pipe(Effect.flip, Effect.orDie)
+        assertTrue(NotSignedIn.is(afterDeletion))
         const northlineMembership = yield* Effect.promise(() =>
           source.prepare("SELECT userId, role, removedAt FROM member WHERE id='mem_dana_northline'").first()
         )
         expect(northlineMembership).toEqual({ userId: "usr_dana", role: "viewer", removedAt: null })
-        expect(yield* prairieMembership).toMatchObject({ userId: null, removedAt: expect.any(String) })
+        const membership4 = yield* prairieMembership()
+        expect(membership4).toMatchObject({ userId: null, removedAt: expect.any(String) })
       }, Effect.scoped),
       120000
     )
@@ -461,8 +483,8 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))(
           resource: O.some(user)
         })
         expect(created.status).toBe(201)
-        const person: { readonly id?: string } = yield* Effect.promise(() => created.json())
-        assert.isDefined(person.id)
+        const createdBody: unknown = yield* Effect.promise(() => created.json())
+        const person = yield* ScimResource.decodeUnknownEffect(createdBody)
         const hidden = yield* sendScim({
           serve: site.serve,
           credential: second,

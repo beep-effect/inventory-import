@@ -10,11 +10,12 @@ import * as S from "effect/Schema"
 import { $I } from "./internal/identity.ts"
 
 /**
- * The two lines Chrome writes to `DevToolsActivePort` in its profile once its debugging port is open
+ * The port and path Chrome wrote to its profile
  *
  * **Details**
  *
- * The first line is the port Chrome chose for `--remote-debugging-port=0`, the second the path of the browser's
+ * They are the two lines Chrome writes to `DevToolsActivePort` in its profile once its debugging port is open. The
+ * first line is the port Chrome chose for `--remote-debugging-port=0`, the second the path of the browser's
  * WebSocket. Nothing else is read from the profile.
  *
  * @category models
@@ -74,7 +75,11 @@ export declare namespace DriverEndpoint {
 }
 
 /**
- * The line `map capture --driver-endpoint` prints on standard output once recording starts
+ * The published driver endpoint, as one JSON line
+ *
+ * **Details**
+ *
+ * It is the line `map capture --driver-endpoint` prints on standard output once recording starts.
  *
  * @category models
  */
