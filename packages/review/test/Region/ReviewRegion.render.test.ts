@@ -29,6 +29,13 @@ vi.hoisted(() => {
     "document",
     Object.assign(new EventTarget(), { cookie: "", createElement: () => ({ getContext: () => null }) })
   )
+  // ui-sdk asks whether the browser has the top layer before it draws a popup: this one has, so it draws in place.
+  vi.stubGlobal(
+    "HTMLElement",
+    class {
+      showPopover() {}
+    }
+  )
 })
 vi.mock("@inventory/ui/components/toast", () => ({
   toast: Object.assign(

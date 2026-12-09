@@ -192,6 +192,11 @@ export const openPage = (input: {
   Object.assign(globalThis, {
     window,
     location,
+    // ui-sdk asks whether the browser has the top layer before it draws a popup: this one has, so a popup is drawn in
+    // place, as in a browser.
+    HTMLElement: class {
+      showPopover() {}
+    },
     document: Object.assign(new EventTarget(), {
       cookie: "",
       visibilityState: "visible",

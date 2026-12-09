@@ -13,7 +13,7 @@ import { ReviewStepSkeleton } from "@inventory/catalog-web/Review/ReviewStepSkel
 import { readerLanguage } from "@inventory/client/Reader.atoms"
 
 vi.hoisted(() => {
-  vi.stubGlobal("document", { cookie: "" })
+  vi.stubGlobal("document", Object.assign(new EventTarget(), { cookie: "" }))
   vi.stubGlobal("window", Object.assign(new EventTarget(), { innerWidth: 1440 }))
 })
 afterAll(() => vi.unstubAllGlobals())
@@ -36,13 +36,22 @@ const drawn: {
 /**
  * The markup, as its length and hash, captured from the kit's `ReviewSkeleton` before it left the kit, with these
  * same inputs: the title row, the 'Rows of the file' grid of 10 columns and 20 rows on a desk, the
- * queue on a phone.
+ * queue on a phone. The desk's drawing was captured again once ui-sdk marked a selected row `data-selected` (the
+ * kit's `data-[state=selected]:` classes became `data-selected:`); the four are compared at once, so a change shows
+ * every drawing's new numbers.
  */
 it("draws the review step's skeleton as the kit drew it, on a desk and on a phone, with and without a title", () => {
-  expect(drawn(h(ReviewStepSkeleton, {}), 1440)).toEqual([124096, -487348290])
-  expect(drawn(h(ReviewStepSkeleton, { title: "Review items_messy.csv" }), 1440)).toEqual([124112, -567953712])
-  expect(drawn(h(ReviewStepSkeleton, {}), 390)).toEqual([1243, 165089309])
-  expect(drawn(h(ReviewStepSkeleton, { title: "Review items_messy.csv" }), 390)).toEqual([1259, -801894285])
+  expect([
+    drawn(h(ReviewStepSkeleton, {}), 1440),
+    drawn(h(ReviewStepSkeleton, { title: "Review items_messy.csv" }), 1440),
+    drawn(h(ReviewStepSkeleton, {}), 390),
+    drawn(h(ReviewStepSkeleton, { title: "Review items_messy.csv" }), 390)
+  ]).toEqual([
+    [123928, 151787154],
+    [124112, -567953712],
+    [1243, 165089309],
+    [1259, -801894285]
+  ])
 })
 
 it.each([

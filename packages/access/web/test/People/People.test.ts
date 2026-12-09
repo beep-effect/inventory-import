@@ -68,7 +68,7 @@ vi.mock("@inventory/access-web/Session/Session.atoms", () => ({ actor: Atom.make
 // The page header's grey line reads how much room the page has (`isNarrow`), from the window and the sidebar's cookie:
 // a desk's 1440 pixels here.
 vi.hoisted(() => {
-  vi.stubGlobal("document", { cookie: "" })
+  vi.stubGlobal("document", Object.assign(new EventTarget(), { cookie: "" }))
   vi.stubGlobal("window", Object.assign(new EventTarget(), { innerWidth: 1440 }))
 })
 

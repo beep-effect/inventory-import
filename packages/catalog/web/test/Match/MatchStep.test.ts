@@ -23,7 +23,7 @@ import type { RenderBodyFailed, RenderFailed } from "../support/render.ts"
 import { rendered } from "../support/render.ts"
 
 vi.hoisted(() => {
-  vi.stubGlobal("document", { cookie: "" })
+  vi.stubGlobal("document", Object.assign(new EventTarget(), { cookie: "" }))
   vi.stubGlobal(
     "window",
     Object.assign(new EventTarget(), { innerWidth: 1440, location: { pathname: "/", search: "" } })

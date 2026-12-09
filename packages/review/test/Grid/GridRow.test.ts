@@ -21,7 +21,7 @@ import { ReviewColumn } from "@inventory/review/Region/values/ReviewColumn.value
 import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
 
 vi.hoisted(() => {
-  vi.stubGlobal("document", { cookie: "" })
+  vi.stubGlobal("document", Object.assign(new EventTarget(), { cookie: "" }))
   vi.stubGlobal("window", Object.assign(new EventTarget(), { innerWidth: 1440 }))
 })
 afterAll(() => vi.unstubAllGlobals())
