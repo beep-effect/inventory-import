@@ -204,17 +204,15 @@ export const sweepPlaces = Effect.fn("Sweep.places")(function* (
 })
 
 /**
- * `laws lower`: each swept ledger lowered to what the tree holds, never raised; a file that rose is named, not written.
+ * Each ledger of `specs` lowered to what the tree holds, never raised; a file that rose is named, not written.
  *
  * @category programs
  */
-export const sweepLower = Effect.fn("Sweep.lower")(function* (): Effect.fn.Return<
-  ReadonlyArray<SweepFinding>,
-  RepoError,
-  Repo
-> {
+export const ledgersLowered = Effect.fn("Sweep.ledgersLowered")(function* (
+  specs: ReadonlyArray<ListedSpec>
+): Effect.fn.Return<ReadonlyArray<SweepFinding>, RepoError, Repo> {
   const each = yield* Effect.forEach(
-    sweptSpecs,
+    specs,
     Effect.fnUntraced(function* (spec: ListedSpec): Effect.fn.Return<ReadonlyArray<SweepFinding>, RepoError, Repo> {
       if (O.isNone(spec.ledger)) return []
       const path = spec.ledger.value
@@ -251,10 +249,17 @@ export const sweepLower = Effect.fn("Sweep.lower")(function* (): Effect.fn.Retur
   return [
     ...found,
     SweepFinding.cases.Done.make({
-      said: `${A.length(A.filter(found, SweepFinding.guards.Lowered))} files lowered in ${A.length(A.filter(sweptSpecs, (spec) => O.isSome(spec.ledger)))} ledgers`
+      said: `${A.length(A.filter(found, SweepFinding.guards.Lowered))} files lowered in ${A.length(A.filter(specs, (spec) => O.isSome(spec.ledger)))} ledgers`
     })
   ]
 })
+
+/**
+ * `laws lower`: each swept ledger lowered to what the tree holds, never raised.
+ *
+ * @category programs
+ */
+export const sweepLower = (): Effect.Effect<ReadonlyArray<SweepFinding>, RepoError, Repo> => ledgersLowered(sweptSpecs)
 
 /**
  * `laws shapes <file…>`: each file that now holds more places than its ledger (none once deleted) and exceptions allow
