@@ -38,10 +38,18 @@ packet's decisions do not cover, are asked with the ask tool, and the step waits
 
 ## Current blocker
 
-None. The packet merged as #1373, so `modeling-ports/port` now stacks on `main`; it was merged with `main` at
-`b5aa5a2ab` (#1412) on 2026-12-09. Laws that `main` widened since the jsonc lane (`tags` in every test,
-`schema-operations`, `readonly`, `unchecked`) are met in jsonc and jsonl by rewriting; their full re-check is the
-next step. toml is being ported.
+A question for Benjamin: the format law (oxfmt, which now reads `.toml`, `.yaml` and `.json`) refuses the
+conformance fixtures copied byte for byte: toml's `test/fixtures/toml-test/` (897 files, many invalid on purpose,
+which oxfmt cannot parse), and the same will hold for yaml's 9,220 fixtures (`.yaml`, `.json`, `.event`). The
+recommended answer is an `ignorePatterns` entry in `.oxfmtrc.json` for each package's `test/fixtures/**`, as
+`apps/inventory/test/fixtures/csv-expected/**` and `packages/catalog/web/test/fixtures/xlsx-expected/**` already have;
+the alternatives are reformatting them (impossible for the invalid ones, and it changes the suites) or moving them
+where the formatter does not read. yaml waits on the answer.
+
+The packet merged as #1373, so `modeling-ports/port` stacks on `main`; it was merged with `main` at `b5aa5a2ab`
+(#1412) on 2026-12-09. jsonc, jsonl and toml are ported; the laws `main` widened since the jsonc lane (`tags` in every
+test, `schema-operations`, `readonly`, `unchecked`) are met in them by rewriting. Hosted CI is their full check:
+while the host is shared with a priority lane, only package-scoped checks run here.
 
 ## Choices made
 

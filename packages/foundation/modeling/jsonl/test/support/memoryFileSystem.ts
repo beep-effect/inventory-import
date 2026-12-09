@@ -30,6 +30,9 @@ export const WatchEventCase = S.TaggedUnion({
   Remove: { path: S.String }
 })
 
+/** One event a watch reports. */
+export type WatchEventCase = typeof WatchEventCase.Type
+
 /** One file or folder: its inode number and, for a file, its bytes. */
 interface MemoryNode {
   readonly ino: bigint
