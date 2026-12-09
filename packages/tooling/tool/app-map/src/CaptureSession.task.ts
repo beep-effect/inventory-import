@@ -8,6 +8,7 @@ import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as FileSystem from "effect/FileSystem"
+import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
@@ -47,6 +48,8 @@ interface CapturePolicy {
   readonly journal?: RecordJournalShape
   readonly schema?: G.GraphQLSchema
   readonly onRefusal: Refusal
+  /** Say a line in the terminal, such as a read that passed on its shape alone. */
+  readonly say: (line: string) => void
   readonly stop: (reason: string) => void
   readonly isStopped: () => boolean
   readonly mayWrite: () => boolean
@@ -191,25 +194,10 @@ const writeRefusals = Effect.fnUntraced(function* (input: {
   yield* fs.writeFileString(paths.join(input.directory, "refusals.json"), report, { flag: "wx", mode: 0o600 })
 })
 
-/** Orchestrate the authenticated capture lifecycle using the supplied offline-installed request policy.
- * @category programs
- */
-export const captureSession = Effect.fn("Map.captureSession")(function* <E, R>(input: {
-  readonly target: Target
-  readonly targetDirectory: string
-  readonly headless: boolean
-  readonly signInOnScreen?: boolean
-  /** Publish a loopback debugging address on standard output once recording starts, for one driver to attach. */
-  readonly driverEndpoint?: boolean
-  readonly install: (policy: CapturePolicy) => Effect.Effect<void, string>
-  /** What runs while the verified session records: the page on its landing surface, its pace and the run's folder. */
-  readonly finish: (session: RecordedPage) => Effect.Effect<void, E, R>
-}): Effect.fn.Return<
-  { readonly receipt: string; readonly result: CaptureManifest },
-  E | string | ReadonlyArray<string> | PlatformError.PlatformError | RecordJournalError,
-  FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner | R
-> {
-  const { target, targetDirectory } = input
+// The target's session settings, once its landing is eligible for recording and its start and landing pass the policy.
+const sessionSettings = Effect.fn("Map.sessionSettings")(function* (
+  target: Target
+): Effect.fn.Return<NonNullable<Target["capture"]["session"]>, string> {
   const session = target.capture.session
   if (session === undefined) return yield* Effect.fail("Configure the target's capture.session landing check.")
   const filter = harUrlFilter(target)
@@ -228,11 +216,44 @@ export const captureSession = Effect.fn("Map.captureSession")(function* <E, R>(i
     if (!Decision.guards.Pass(decision))
       return yield* Effect.fail("A configured session URL is outside the target policy.")
   }
+  return session
+})
+
+/** Orchestrate the authenticated capture lifecycle using the supplied offline-installed request policy.
+ * @category programs
+ */
+export const captureSession = Effect.fn("Map.captureSession")(function* <E, R>(input: {
+  readonly target: Target
+  readonly targetDirectory: string
+  readonly headless: boolean
+  readonly signInOnScreen?: boolean
+  /** Publish a loopback debugging address on standard output once recording starts, for one driver to attach. */
+  readonly driverEndpoint?: boolean
+  /** An earlier run of the same target whose browser profile, and the session it holds, this run starts from. */
+  readonly resume?: string | undefined
+  readonly install: (policy: CapturePolicy) => Effect.Effect<void, string>
+  /** What runs while the verified session records: the page on its landing surface, its pace and the run's folder. */
+  readonly finish: (session: RecordedPage) => Effect.Effect<void, E, R>
+}): Effect.fn.Return<
+  { readonly receipt: string; readonly result: CaptureManifest },
+  E | string | ReadonlyArray<string> | PlatformError.PlatformError | RecordJournalError,
+  FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner | R
+> {
+  const { target, targetDirectory } = input
+  const session = yield* sessionSettings(target)
   const schema =
     session.schemaFile === undefined
       ? undefined
       : yield* readCaptureSchema({ directory: targetDirectory, file: session.schemaFile })
-  const control = yield* captureRefusals({ hosts: target.hosts })
+  const services = yield* Effect.context<never>()
+  const runFork = Effect.runForkWith(services)
+  const control = yield* captureRefusals({
+    hosts: target.hosts,
+    quietHosts: target.capture.quietHosts ?? [],
+    say: (line) => {
+      runFork(Console.error(line))
+    }
+  })
   let recording = false
   // Sign-in hosts and sign-in redirects pass only on the first launch, until the landing check succeeds.
   let signingIn = false
@@ -245,8 +266,7 @@ export const captureSession = Effect.fn("Map.captureSession")(function* <E, R>(i
   const signInScope = yield* Scope.make()
   const signInReleases = yield* Effect.abortSignal.pipe(Scope.provide(signInScope))
   let observer: Observer | undefined
-  const services = yield* Effect.context<never>()
-  const runFork = Effect.runForkWith(services)
+  const said = MutableHashSet.empty<string>()
   let run: string | undefined
   return yield* withVerifiedSession({
     target,
@@ -254,6 +274,7 @@ export const captureSession = Effect.fn("Map.captureSession")(function* <E, R>(i
     headless: input.headless,
     signInOnScreen: input.signInOnScreen ?? false,
     ...(input.driverEndpoint === undefined ? {} : { driverEndpoint: input.driverEndpoint }),
+    resume: input.resume,
     onDirectory: (directory) => {
       run = directory
     },
@@ -283,6 +304,13 @@ export const captureSession = Effect.fn("Map.captureSession")(function* <E, R>(i
           if (signInBrowser && signedIn) return
           control.stop(reason)
           offline()
+        },
+        say: (text) => {
+          // Each line once, named by its browser: a page asks the same read again and again.
+          const line = (signInBrowser ? "Sign-in browser: " : "Recording browser: ") + text
+          if (MutableHashSet.has(said, line)) return
+          MutableHashSet.add(said, line)
+          runFork(Console.error(line))
         },
         onRefusal: (refused) => {
           if (signInBrowser && signedIn) return control.onRefusal({ ...refused, key: signInClosed })
