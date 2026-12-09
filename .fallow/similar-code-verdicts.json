@@ -4502,6 +4502,15 @@
       "rationale": "sectionAt reads a When to use/Details style section body with heading and spacing problems; exampleAt reads an **Example** (Title) section with its fenced code and example-specific problems."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:442cb905e482b16850c0a9123b733b2e177d1dfcf501ee801f635d91ef57a98a",
+      "review_key": "similar-code:review:v1:8cdfbbad79867b8885ce5856e54ea6f341f8cd5254db221af06713b29956817a",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "planLines prints the whole plan as lines (a heading, each allocated partition with its runner facts, each left-out one); skippedFor joins into one sentence only the left-out partitions of one required name, or says nothing. Different selections and different output for different readers."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:448f3c58ba21c405177e4f30d1092a68dbb341594c03dd683cb8c776d161dd6e",
       "review_key": "similar-code:review:v1:2f8224dbe0084f41fc25d4deaf94b155d1f269a0cc9e6de18929864c7816632a",
       "candidate_worthy": true,
@@ -5355,6 +5364,15 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "Deciding.AnActThatChangesNothingLeavesTheImport requires the import's change number unchanged when a row act changes nothing; Import.TheRestNameEveryChangeToo requires take-back, reopen and remove commands to have seen the import's last change. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:530c67124aaee9de8cc2607d9e27e495501608e33127c897f05788b4a47e093e",
+      "review_key": "similar-code:review:v1:7863161290a4018d486beaada6a354de8aa05890913ec63a9d2dccee5063a9e5",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Census.test fixture builds seven runs (pull requests, a rerun, pushes to main and a release, a dispatch) with their jobs for the census of run outcomes; CensusPulls.test fixture builds four pull requests (code, documents, open, merged before the window) and eight runs with their jobs for the census by pull request. Different data for different programs; the record builders they share (runOf, jobOf, pullOf) are already one."
     },
     {
       "candidate_id": "similar-code:candidate:v1:530dde3c838054a5902b7414ff06bb526487ad8b00982ed6c07d57e6874ce4bf",
@@ -9243,6 +9261,15 @@
       "refactor_safe": false,
       "outcome": "intentional-duplication",
       "rationale": "DropdownMenuSubTrigger (dropdown-menu.tsx) renders `dropdown-menu-sub-trigger` as <DropdownMenuPrimitive.SubTrigger> with \"flex cursor-default items-center gap-2\"; ContextMenuSubTrigger (context-menu.tsx) renders `context-menu-sub-trigger` as <ContextMenuPrimitive.SubTrigger> with \"flex cursor-default items-center rounded-sm\". The same SubTrigger part in two vendored components with different primitives or classes, kept as shadcn ships them."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:960f0b3a4bb1a9eb529037822302b94d0995bd0ea720c43583c9123214a73f23",
+      "review_key": "similar-code:review:v1:66bff7e221f4488327ec291f4704c1803b3ef0da95ac29774cf2a86159e110e7",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "allocatedTo returns the partitions a plan gives one matrix job; jobsFor calls it for each MatrixJob and returns the jobs that get any. One is built on the other: a filter over partitions versus a filter over jobs."
     },
     {
       "candidate_id": "similar-code:candidate:v1:961a743385038d5e60037945382b74c72de653af5d833d1861f8e7b6a2b18e63",
@@ -14436,6 +14463,15 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "literalCaseCode callMembers reads the members a schema or Data call declares; taggedEnumMembers reads the cases of a Data.TaggedEnum type. Sibling readers of two syntaxes, split out of one function."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:ea14a12b6e2922e73d1d761dc56cbc6a623c593b3e90dac7676c7033fcd77f23",
+      "review_key": "similar-code:review:v1:9642f198bb5774436e76d7dfe29455d543153c9e6970cc2de7156904ddbe8176",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "runOf makes a WorkflowRun (id, event, branch, attempt, made); jobOf makes a WorkflowJob (name, made, started, completed). Two different records with different fields and defaults; they share only the success default for a conclusion."
     },
     {
       "candidate_id": "similar-code:candidate:v1:ea26c9cb4963220aa9a75baab79b24d20f283c1f73511f03be10a7b059a53b02",

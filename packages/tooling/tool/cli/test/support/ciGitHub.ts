@@ -6,6 +6,7 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
@@ -13,10 +14,11 @@ import * as S from "effect/Schema"
 
 import type { Conclusion } from "../../src/commands/Ci/Census.schema.ts"
 import { WorkflowJob, WorkflowRun } from "../../src/commands/Ci/Census.schema.ts"
-import { PullRequestRead } from "../../src/commands/Ci/CensusPulls.schema.ts"
+import { pullRequestRead } from "../../src/commands/Ci/CensusPulls.rules.ts"
+import type { PullRequestRead } from "../../src/commands/Ci/CensusPulls.schema.ts"
+import { FilesPage, PageInfo, PullRequestNode } from "../../src/commands/Ci/CensusPulls.schema.ts"
 import { CoreQuota } from "../../src/commands/Ci/CensusQuota.schema.ts"
 import type { CiGitHubShape } from "../../src/commands/Ci/CiGitHub.service.ts"
-import { CiGitHub } from "../../src/commands/Ci/CiGitHub.service.ts"
 
 /** The stand-in was asked what the test gave it no answer for: a defect with a tag. */
 class Unexpected extends S.TaggedError<Unexpected, { readonly brand: unique symbol }>()("Unexpected", {
@@ -77,7 +79,7 @@ export const ciGitHubStandIn = (input: {
   const jobsOf: CiGitHubShape["jobsOf"] = answer("jobsOf")(dies("jobsOf"))
   const attemptJobs: CiGitHubShape["attemptJobs"] = answer("attemptJobs")(dies("attemptJobs"))
   const coreQuota: CiGitHubShape["coreQuota"] = answer("coreQuota")(Effect.succeed(plentyLeft))
-  return CiGitHub.of({
+  return {
     passingPushHeads,
     greenNightHead,
     pullRequestLabels,
@@ -92,7 +94,7 @@ export const ciGitHubStandIn = (input: {
     jobsOf,
     attemptJobs,
     coreQuota
-  })
+  }
 }
 
 /** A run of `ci.yml` made at `made`, a first attempt of a pull request that passed unless the test says otherwise. */
@@ -118,7 +120,7 @@ export const runOf = (fields: {
 
 /**
  * A job made, started and completed at these times, which passed unless the test says otherwise. Made when it started
- * where the test names no time it was made, and at the start of 2026-12-01 where it names neither.
+ * where the test names no time it was made, and at one fixed midnight where it names neither.
  */
 export const jobOf = (fields: {
   readonly name: string
@@ -145,7 +147,7 @@ export const jobOf = (fields: {
 /**
  * A pull request as the census reads it: on `branch` (`topic` unless the test says otherwise), opened at `opened`
  * (the last day of November unless it says otherwise), closed and merged when the test says so, with these paths
- * (`src/a.ts` unless it says otherwise) and a count of its files that is the paths' own unless the test gives one.
+ * (one source file unless it says otherwise) and a count of its files that is the paths' own unless the test gives one.
  */
 export const pullOf = (fields: {
   readonly number: number
@@ -157,19 +159,23 @@ export const pullOf = (fields: {
   readonly fileCount?: number
 }): PullRequestRead => {
   const paths = O.getOrElse(O.fromUndefinedOr(fields.paths), () => ["src/a.ts"])
-  return PullRequestRead.make({
+  const opened = O.fromUndefinedOr(fields.opened).pipe(
+    O.getOrElse(() => "2026-11-30T00:00:00Z"),
+    at
+  )
+  const files = FilesPage.make({
+    totalCount: O.getOrElse(O.fromUndefinedOr(fields.fileCount), () => paths.length),
+    pageInfo: PageInfo.make({ hasNextPage: false, endCursor: O.none() }),
+    nodes: A.empty()
+  })
+  const node = PullRequestNode.make({
     number: fields.number,
     headRefName: O.getOrElse(O.fromUndefinedOr(fields.branch), () => "topic"),
-    createdAt: O.fromUndefinedOr(fields.opened).pipe(
-      O.getOrElse(() => "2026-11-30T00:00:00Z"),
-      at
-    ),
+    createdAt: opened,
+    updatedAt: opened,
     closedAt: O.map(O.fromUndefinedOr(fields.closed), at),
     mergedAt: O.map(O.fromUndefinedOr(fields.merged), at),
-    paths,
-    fileCount: O.fromUndefinedOr(fields.fileCount).pipe(
-      O.getOrElse(() => paths.length),
-      O.some
-    )
+    files: O.some(files)
   })
+  return pullRequestRead({ node, paths })
 }

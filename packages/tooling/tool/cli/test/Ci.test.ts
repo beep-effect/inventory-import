@@ -50,16 +50,6 @@ const emptyCache = () => {
   return Layer.succeed(CensusCache, CensusCache.of({ kept, through }))
 }
 
-/** A GitHub that answers only what it is given, and keeps each write it is asked for. */
-const standIn = (input: { readonly given: Partial<CiGitHubShape>; readonly writes: Ref.Ref<ReadonlyArray<string>> }) =>
-  Layer.succeed(
-    CiGitHub,
-    ciGitHubStandIn({
-      given: input.given,
-      kept: O.some((said: string) => Ref.update(input.writes, A.append(said)))
-    })
-  ).pipe(Layer.merge(emptyCache()))
-
 /** What one run of a step did: its lines on each stream, the runner's two files, and how it ended. */
 interface Ran {
   readonly out: ReadonlyArray<string>
@@ -105,7 +95,7 @@ const step = Effect.fn("CiTest.step")(function* (
   }
   const given = O.getOrElse(O.fromUndefinedOr(run.github), () => ({}))
   // The host of a run alone, counted by nobody: no test writes under the real home.
-  const services = Layer.mergeAll(RunnerLive, standIn({ given, writes }), HostBudget.layerOf(testHost))
+  const services = Layer.mergeAll(RunnerLive, emptyCache(), HostBudget.layerOf(testHost))
   const context = yield* O.fromUndefinedOr(run.tools).pipe(
     O.match({
       onNone: () => services,
@@ -113,8 +103,11 @@ const step = Effect.fn("CiTest.step")(function* (
     }),
     Layer.build
   )
+  // A GitHub that answers only what it is given, and keeps each write it is asked for.
+  const github = ciGitHubStandIn({ given, kept: O.some((said: string) => Ref.update(writes, A.append(said))) })
   const result = yield* ci(run.args).pipe(
     Effect.provideContext(context),
+    Effect.provideService(CiGitHub, github),
     Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromUnknown(vars)),
     Effect.result
   )
