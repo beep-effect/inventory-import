@@ -1,5 +1,5 @@
 /**
- * The rule files (goals/check-selection, step 4): of the CLI, only the modules that decide which jobs a change runs
+ * The rule files: of the CLI, only the modules that decide which jobs a change runs
  * are on the always-run list, and the list is held true by their imports. Every module a rule file imports inside the
  * CLI is a rule file too, or is named below with the reason it decides nothing; a new import fails here until it is
  * one or the other.

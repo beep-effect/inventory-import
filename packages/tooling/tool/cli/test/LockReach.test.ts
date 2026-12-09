@@ -1,5 +1,5 @@
 /**
- * `bun.lock` read by workspace (goals/check-selection, step 4): a change to the lock reaches the workspaces whose
+ * `bun.lock` read by workspace: a change to the lock reaches the workspaces whose
  * resolved packages changed, and every job when the root's tools are reached, a section the root manifest writes
  * changed, or a side does not read.
  *
