@@ -201,10 +201,7 @@ function DataTableSortMenuContent<TData extends RowData>({
           dir={dir}
           aria-labelledby={labelId}
           aria-describedby={descriptionId}
-          className={cn(
-            "flex w-full max-w-(--available-width) flex-col gap-3.5 p-4 sm:min-w-95",
-            className
-          )}
+          className={cn("flex w-full max-w-(--available-width) flex-col gap-3.5 p-4 sm:min-w-95", className)}
           {...props}
         >
           <div className="flex flex-col gap-1">
@@ -316,16 +313,14 @@ function DataTableSortItem({
           onSortUpdate(sort.id, { id: columnId })
         }}
       >
-        <FacetedTrigger
-          render={<Button variant="outline" title={label} className="w-44 min-w-0 shrink" />}
-        >
+        <FacetedTrigger render={<Button variant="outline" title={label} className="w-44 min-w-0 shrink" />}>
           <bdi className="truncate">{label}</bdi>
           <ChevronsUpDown className="opacity-50" />
         </FacetedTrigger>
         <FacetedContent dir={dir} className="w-auto max-w-80 min-w-(--anchor-width)">
           <FacetedInput placeholder="Search fields..." />
+          <FacetedEmpty>No fields found.</FacetedEmpty>
           <FacetedList>
-            <FacetedEmpty>No fields found.</FacetedEmpty>
             <FacetedGroup>
               {A.map(columns, (column) => (
                 <FacetedItem key={column.id} value={column.id} label={column.label}>

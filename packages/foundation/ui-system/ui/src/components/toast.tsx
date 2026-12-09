@@ -1,8 +1,11 @@
 "use client"
 
-import type { ToastOptions } from "@ui-sdk/react/toast"
+import type { ToastOptions as ToastOptionsOf } from "@ui-sdk/react/toast"
 import { Toast, ToastAction, ToastClose, ToastDescription, ToastRegion, ToastTitle, toast } from "@ui-sdk/react/toast"
 import { CircleCheckIcon, InfoIcon, Loader2Icon, OctagonXIcon, TriangleAlertIcon, XIcon } from "lucide-react"
+
+// What one toast says and does, its title and description being anything React draws.
+type ToastOptions = ToastOptionsOf<React.ReactNode>
 
 // ui-sdk's toast: one queue (`toast()` from anywhere), drawn by the one region the app's root places. The region sits
 // at the top centre, 64px down, under the header. Toasts stack with the newest in front; the stack expands under the

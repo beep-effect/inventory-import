@@ -117,7 +117,10 @@ function selectSelectAllState(state: TableState<DataGridFeatures>) {
   }
 }
 
-interface DataGridSelectCheckboxProps extends Omit<React.ComponentProps<typeof Checkbox>, "id"> {
+interface DataGridSelectCheckboxProps extends Omit<
+  React.ComponentProps<typeof Checkbox>,
+  "id" | "debug" | "rowNumber" | "hitboxSize"
+> {
   rowNumber?: number | undefined
   hitboxSize?: HitboxSize | undefined
   debug?: boolean | undefined
@@ -153,7 +156,7 @@ function DataGridSelectCheckbox({
             "opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-checked:opacity-100 data-indeterminate:opacity-100",
             className
           )}
-          checked={checked}
+          {...(checked === undefined ? {} : { checked })}
           {...props}
         />
       </DataGridSelectHitbox>
@@ -166,7 +169,7 @@ function DataGridSelectCheckbox({
         id={id}
         tabIndex={-1}
         className={cn("relative translate-y-[3.5px] transition-none hover:border-primary/40", className)}
-        checked={checked}
+        {...(checked === undefined ? {} : { checked })}
         {...props}
       />
     </DataGridSelectHitbox>

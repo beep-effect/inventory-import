@@ -97,8 +97,7 @@ import { Textarea } from "@inventory/ui/components/textarea"
 import { toast } from "@inventory/ui/components/toast"
 
 const CELL_BORDER_WIDTH = 1
-const CELL_EDITOR_CLASS_NAME =
-  "max-w-(--available-width) rounded-none p-0 ring-inset transition-none"
+const CELL_EDITOR_CLASS_NAME = "max-w-(--available-width) rounded-none p-0 ring-inset transition-none"
 const CELL_BADGE_CLASS_NAME = "mt-0.5 mb-px h-4.25 px-1.5 py-0"
 
 /**
@@ -885,9 +884,9 @@ export function FileCell<TData extends RowData>(props: DataGridCellProps<TData>)
     accept !== undefined && Str.isNonEmpty(accept) ? A.map(Str.split(accept, ","), (t) => Str.trim(t)) : null
 
   const flashError: {
-    (toastOptions: ToastOptions): (message: string) => void
-    (message: string, toastOptions: ToastOptions): void
-  } = dual(2, (message: string, toastOptions: ToastOptions): void => {
+    (toastOptions: ToastOptions<React.ReactNode>): (message: string) => void
+    (message: string, toastOptions: ToastOptions<React.ReactNode>): void
+  } = dual(2, (message: string, toastOptions: ToastOptions<React.ReactNode>): void => {
     setError(message)
     toast(message, toastOptions)
     errorTimer.start(clearError, Duration.seconds(2))
@@ -1603,8 +1602,7 @@ function filesOf(value: unknown): FileCellData[] {
 /** The editor sits on its cell: a rectangle read from the cell's container at each check. */
 function cellAnchor(containerRef: React.RefObject<HTMLDivElement | null>) {
   return {
-    getBoundingClientRect: () =>
-      containerRef.current?.getBoundingClientRect() ?? { x: 0, y: 0, width: 0, height: 0 }
+    getBoundingClientRect: () => containerRef.current?.getBoundingClientRect() ?? { x: 0, y: 0, width: 0, height: 0 }
   }
 }
 

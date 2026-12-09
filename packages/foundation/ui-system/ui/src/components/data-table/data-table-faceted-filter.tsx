@@ -99,14 +99,9 @@ function DataTableFacetedFilterContent<TData extends RowData, TValue>({
     column?.setFilterValue(undefined)
   }
 
-  return (
-    <Faceted
-      value={multiple ? selectedValues : (selectedValues[0] ?? null)}
-      onValueChange={onValueChange}
-      // The choices as data, so the trigger shows their labels before the list first opens.
-      items={A.map(options, ({ value, label }) => ({ value, label }))}
-      multiple={multiple}
-    >
+  // One body for both kinds: ui-sdk's Select types `value` by `multiple`, so each kind gets its own root.
+  const facetedBody = (
+    <>
       <FacetedTrigger render={<Button variant="outline" className="max-w-full shrink" />}>
         {hasSelection ? (
           <span
@@ -148,8 +143,8 @@ function DataTableFacetedFilterContent<TData extends RowData, TValue>({
       </FacetedTrigger>
       <FacetedContent aria-label={labels?.dialog ?? `${title} filter`} dir={dir} className="w-auto max-w-80 min-w-50">
         <FacetedInput placeholder={title} />
+        <FacetedEmpty>{labels?.empty ?? "No results found."}</FacetedEmpty>
         <FacetedList className="max-h-full">
-          <FacetedEmpty>{labels?.empty ?? "No results found."}</FacetedEmpty>
           <FacetedGroup className="max-h-75 scroll-py-1 overflow-x-hidden overflow-y-auto">
             {A.map(options, (option) => (
               <FacetedItem key={option.value} value={option.value}>
@@ -168,6 +163,27 @@ function DataTableFacetedFilterContent<TData extends RowData, TValue>({
           <FacetedClear>{labels?.clear ?? "Clear filters"}</FacetedClear>
         </FacetedList>
       </FacetedContent>
+    </>
+  )
+
+  return multiple ? (
+    <Faceted
+      multiple
+      value={selectedValues}
+      onValueChange={onValueChange}
+      // The choices as data, so the trigger shows their labels before the list first opens.
+      items={A.map(options, ({ value, label }) => ({ value, label }))}
+    >
+      {facetedBody}
+    </Faceted>
+  ) : (
+    <Faceted
+      value={selectedValues[0] ?? null}
+      onValueChange={onValueChange}
+      // The choices as data, so the trigger shows their labels before the list first opens.
+      items={A.map(options, ({ value, label }) => ({ value, label }))}
+    >
+      {facetedBody}
     </Faceted>
   )
 }

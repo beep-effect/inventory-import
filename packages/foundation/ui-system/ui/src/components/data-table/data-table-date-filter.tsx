@@ -81,8 +81,7 @@ function DataTableDateFilterContent<TData extends RowData>({
     }
     O.match(O.all([dateOfIsoDay(start), dateOfIsoDay(end)]), {
       onNone: () => undefined,
-      onSome: ([from, to]) =>
-        column.setFilterValue(start === end ? from.getTime() : [from.getTime(), to.getTime()])
+      onSome: ([from, to]) => column.setFilterValue(start === end ? from.getTime() : [from.getTime(), to.getTime()])
     })
   }
 
@@ -158,7 +157,7 @@ function DataTableDateFilterContent<TData extends RowData>({
           <Calendar
             captionLayout="dropdown"
             mode="single"
-            value={!getIsDateRange(selectedDates) ? O.getOrNull(O.map(A.head(selectedDates), isoDayOf)) : null}
+            value={!getIsDateRange(selectedDates) ? A.head(selectedDates).pipe(O.map(isoDayOf), O.getOrNull) : null}
             onValueChange={onDayChange}
           />
         )}

@@ -340,41 +340,41 @@ function DataTableFilterItem<TData extends RowData>({
         />
       }
     >
-        <div className="min-w-18 text-center">
-          <FilterJoinOperator index={index} joinOperator={joinOperator} onJoinOperatorChange={onJoinOperatorChange} />
-        </div>
-        <FilterFieldSelector
+      <div className="min-w-18 text-center">
+        <FilterJoinOperator index={index} joinOperator={joinOperator} onJoinOperatorChange={onJoinOperatorChange} />
+      </div>
+      <FilterFieldSelector
+        filter={filter}
+        column={column}
+        columns={columns}
+        onFilterUpdate={onFilterUpdate}
+        {...getSelectorProps("field")}
+      />
+      <FilterOperatorSelector
+        filter={filter}
+        label={label}
+        onFilterUpdate={onFilterUpdate}
+        {...getSelectorProps("operator")}
+      />
+      <div className="w-full min-w-0 max-md:col-span-3 max-md:col-start-2 max-md:row-start-3">
+        <FilterValueInput
           filter={filter}
           column={column}
-          columns={columns}
+          inputId={`${filterItemId}-input`}
           onFilterUpdate={onFilterUpdate}
-          {...getSelectorProps("field")}
+          {...getSelectorProps("value")}
         />
-        <FilterOperatorSelector
-          filter={filter}
-          label={label}
-          onFilterUpdate={onFilterUpdate}
-          {...getSelectorProps("operator")}
-        />
-        <div className="w-full min-w-0 max-md:col-span-3 max-md:col-start-2 max-md:row-start-3">
-          <FilterValueInput
-            filter={filter}
-            column={column}
-            inputId={`${filterItemId}-input`}
-            onFilterUpdate={onFilterUpdate}
-            {...getSelectorProps("value")}
-          />
-        </div>
-        <Button
-          aria-controls={filterItemId}
-          aria-label={`Remove ${label} filter`}
-          variant="outline"
-          size="icon"
-          className="max-md:col-start-3 max-md:row-start-1"
-          onClick={() => onFilterRemove(filter.filterId)}
-        >
-          <Trash2 />
-        </Button>
+      </div>
+      <Button
+        aria-controls={filterItemId}
+        aria-label={`Remove ${label} filter`}
+        variant="outline"
+        size="icon"
+        className="max-md:col-start-3 max-md:row-start-1"
+        onClick={() => onFilterRemove(filter.filterId)}
+      >
+        <Trash2 />
+      </Button>
       <SortableItemHandle
         aria-label={`Reorder ${label} filter`}
         render={<Button variant="outline" size="icon" className="max-md:col-start-4 max-md:row-start-1" />}
@@ -475,8 +475,8 @@ function FilterFieldSelector<TData extends RowData>({
       </FacetedTrigger>
       <FacetedContent dir={dir} className="w-auto max-w-80 min-w-40">
         <FacetedInput placeholder="Search fields..." />
+        <FacetedEmpty>No fields found.</FacetedEmpty>
         <FacetedList>
-          <FacetedEmpty>No fields found.</FacetedEmpty>
           <FacetedGroup>
             {A.map(columns, (column) => (
               <FacetedItem key={column.id} value={column.id}>
@@ -495,13 +495,7 @@ interface FilterOperatorSelectorProps extends FilterSelectorProps {
   label: string
 }
 
-function FilterOperatorSelector({
-  filter,
-  label,
-  open,
-  onOpenChange,
-  onFilterUpdate
-}: FilterOperatorSelectorProps) {
+function FilterOperatorSelector({ filter, label, open, onOpenChange, onFilterUpdate }: FilterOperatorSelectorProps) {
   return (
     <Select
       open={open}
@@ -579,7 +573,7 @@ function FilterValueInput<TData extends RowData>(props: FilterValueInputProps<TD
         aria-label={`${columnMeta?.label ?? column.id} filter value`}
         inputMode={filter.variant === "text" ? undefined : "numeric"}
         placeholder={columnMeta?.placeholder ?? "Enter a value..."}
-        defaultValue={typeof filter.value === "string" ? filter.value : undefined}
+        {...(typeof filter.value === "string" ? { defaultValue: filter.value } : {})}
         onChange={(event) => onFilterUpdate(filter.filterId, { value: event.target.value })}
       />
     )
@@ -642,20 +636,10 @@ function SelectFilterValue<TData extends RowData>({
   const columnMeta = column.columnDef.meta
   const multiple = filter.operator === "inArray" || filter.operator === "notInArray"
 
-  return (
-    <Faceted
-      open={open}
-      onOpenChange={onOpenChange}
-      value={getSelectFilterValue(filter) ?? null}
-      // An array with `multiple`, one value or `null` without; nothing chosen is the empty text, as before.
-      onValueChange={(value) =>
-        onFilterUpdate(filter.filterId, {
-          value: A.isArray(value) ? A.filter(value, P.isString) : P.isString(value) ? value : ""
-        })
-      }
-      items={A.map(getColumnSelectOptions(columnMeta), ({ value, label }) => ({ value, label }))}
-      multiple={multiple}
-    >
+  const selected = getSelectFilterValue(filter)
+  // One body for both kinds: ui-sdk's Select types `value` by `multiple`, so each kind gets its own root.
+  const facetedBody = (
+    <>
       <FacetedTrigger
         render={
           <Button
@@ -673,8 +657,8 @@ function SelectFilterValue<TData extends RowData>({
           aria-label={`Search ${columnMeta?.label ?? column.id} options`}
           placeholder={columnMeta?.placeholder ?? "Search options..."}
         />
+        <FacetedEmpty>No options found.</FacetedEmpty>
         <FacetedList>
-          <FacetedEmpty>No options found.</FacetedEmpty>
           <FacetedGroup>
             {A.map(getColumnSelectOptions(columnMeta), (option) => (
               <FacetedItem key={option.value} value={option.value}>
@@ -686,6 +670,39 @@ function SelectFilterValue<TData extends RowData>({
           </FacetedGroup>
         </FacetedList>
       </FacetedContent>
+    </>
+  )
+
+  return multiple ? (
+    <Faceted
+      multiple
+      value={A.isArray(selected) ? selected : []}
+      open={open}
+      onOpenChange={onOpenChange}
+      // An array with `multiple`, one value or `null` without; nothing chosen is the empty text, as before.
+      onValueChange={(value: unknown) =>
+        onFilterUpdate(filter.filterId, {
+          value: A.isArray(value) ? A.filter(value, P.isString) : P.isString(value) ? value : ""
+        })
+      }
+      items={A.map(getColumnSelectOptions(columnMeta), ({ value, label }) => ({ value, label }))}
+    >
+      {facetedBody}
+    </Faceted>
+  ) : (
+    <Faceted
+      value={P.isString(selected) ? selected : null}
+      open={open}
+      onOpenChange={onOpenChange}
+      // An array with `multiple`, one value or `null` without; nothing chosen is the empty text, as before.
+      onValueChange={(value: unknown) =>
+        onFilterUpdate(filter.filterId, {
+          value: A.isArray(value) ? A.filter(value, P.isString) : P.isString(value) ? value : ""
+        })
+      }
+      items={A.map(getColumnSelectOptions(columnMeta), ({ value, label }) => ({ value, label }))}
+    >
+      {facetedBody}
     </Faceted>
   )
 }

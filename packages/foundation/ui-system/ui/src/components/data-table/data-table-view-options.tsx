@@ -103,8 +103,8 @@ export function DataTableViewOptions<TData extends RowData>({
             {...props}
           >
             <FacetedInput placeholder={labels.search} />
+            <FacetedEmpty>{labels.empty}</FacetedEmpty>
             <FacetedList>
-              <FacetedEmpty>{labels.empty}</FacetedEmpty>
               <FacetedGroup>
                 {A.map(columns, (column) => (
                   <FacetedItem key={column.id} value={column.id}>

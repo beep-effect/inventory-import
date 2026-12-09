@@ -13,9 +13,12 @@ import { ChevronDown, ChevronUp, ChevronsUpDown, EyeOff } from "lucide-react"
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 import { Menu, MenuCheckboxItem, MenuContent, MenuTrigger } from "@inventory/ui/components/menu"
 
-interface DataTableColumnHeaderProps<TData extends RowData, TValue> extends React.ComponentProps<
-  typeof MenuTrigger
+interface DataTableColumnHeaderProps<TData extends RowData, TValue> extends Omit<
+  React.ComponentProps<typeof MenuTrigger>,
+  "className"
 > {
+  // Callers pass a class only for some columns, so an absent one may arrive as `undefined`.
+  readonly className?: string | undefined
   column: Column<DataTableFeatures, TData, TValue>
   label?: string
   // Local addition: a second, quieter line under the label (the unit the values are in), and the label at the

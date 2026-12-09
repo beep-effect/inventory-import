@@ -11,7 +11,9 @@ type Direction = "ltr" | "rtl"
 function useDirection(dir?: Direction): Direction {
   if (dir !== undefined) return dir
   if (typeof document === "undefined") return "ltr"
-  return document.documentElement.dir === "rtl" ? "rtl" : "ltr"
+  // A server render's stand-in document may have no root element.
+  const root: HTMLElement | undefined = document.documentElement
+  return root?.dir === "rtl" ? "rtl" : "ltr"
 }
 
 export {
