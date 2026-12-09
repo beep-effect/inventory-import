@@ -30,7 +30,8 @@ billed minutes, and most of that waste is already held by [check-selection](../c
 4. **One plan for every workflow a pull request starts.** The preview and the Fallow audit start only when the plan
    allocates them. A documents-only pull request starts one runner in all, the hold check aside.
 5. **The numbers.** Over a week of merged pull requests, at most 10% of billed minutes are irrelevant, and a
-   documents-only change costs at most 5 billed minutes from its push to `main`, the merge queue included.
+   documents-only change costs at most 5 billed minutes from its push to `main`, the merge queue included, at
+   the week's median.
 6. **The line is kept.** Once a week the nightly workflow runs the report and opens, or comments on, one issue when
    the week is over the line.
 
@@ -99,3 +100,5 @@ Answered by Benjamin by dialog on 2026-12-09, in
 6. [A whole-tree task counts as reached](../../explorations/check-selection/decisions/2026-12-09-a-whole-tree-task-counts-as-reached-and-is-shown-apart.md) and is shown apart.
 7. [Local runs are reported, with no line yet](../../explorations/check-selection/decisions/2026-12-09-local-runs-are-reported-with-no-line-yet.md).
 8. [A weekly report and an issue keep the line](../../explorations/check-selection/decisions/2026-12-09-a-weekly-report-and-an-issue-keep-the-line.md).
+9. [The documents line is judged at the median](../../explorations/check-selection/decisions/2026-12-09-the-documents-line-is-judged-at-the-median.md).
+10. [The SPEC matches](../../explorations/check-selection/decisions/2026-12-09-the-check-relevance-spec-matches.md).
