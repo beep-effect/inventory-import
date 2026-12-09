@@ -155,6 +155,24 @@ const redOn = (input: {
   })
 
 /**
+ * Why `main` is red for a pull request: its push run, then its nightly run of everything (a red night is `main` red),
+ * each passed over when the pull request mends one of its red jobs. None when both are green or mended.
+ *
+ * @category getters
+ */
+export const mainRedFor = (input: {
+  readonly main: MainRun
+  readonly night: MainRun
+  readonly number: number
+  readonly mends: ReadonlyArray<string>
+}): O.Option<string> => {
+  const { number, mends } = input
+  return redOn({ run: input.main, words: "main", number, mends }).pipe(
+    O.orElse(() => redOn({ run: input.night, words: "main's nightly run of everything", number, mends }))
+  )
+}
+
+/**
  * The gate's answer for one pull request at one moment. `main` red refuses unless the pull request mends one of its red
  * jobs, and so does `main`'s nightly run of everything when it is red (a red night is `main` red); then the pull
  * request's own run: none or red refuses, running waits; then the `main` it tested: the current one merges; any other
@@ -165,9 +183,7 @@ const redOn = (input: {
  */
 export const mergeVerdict = (input: MergeInput): MergeVerdict => {
   const { number, head, mends, mainNow } = input
-  const mainRed = redOn({ run: input.main, words: "main", number, mends }).pipe(
-    O.orElse(() => redOn({ run: input.night, words: "main's nightly run of everything", number, mends }))
-  )
+  const mainRed = mainRedFor({ main: input.main, night: input.night, number, mends })
   if (O.isSome(mainRed)) return MergeVerdict.cases.Refuse.make({ sentence: mainRed.value })
   return PrRun.match(input.run, {
     None: () =>

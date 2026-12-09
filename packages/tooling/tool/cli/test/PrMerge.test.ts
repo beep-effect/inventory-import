@@ -74,6 +74,7 @@ interface World {
   readonly mains: ReadonlyArray<string>
   readonly mainRun: MainRun
   readonly nightRun?: MainRun
+  readonly nights?: ReadonlyArray<MainRun>
   readonly runs: ReadonlyArray<PrRun>
   readonly recheck: RecheckOutcome
   readonly landing?: MainLanding
@@ -123,6 +124,7 @@ const gate = Effect.fn("gate")(function* (run: {
   const enqueues = yield* Ref.make(A.empty<string>())
   const checked = yield* Ref.make(A.empty<string>())
   const watched = yield* Ref.make(0)
+  const nights = yield* Ref.make(0)
   const nth = <T>(answers: { readonly list: ReadonlyArray<T>; readonly counter: Ref.Ref<number> }) =>
     Ref.getAndUpdate(answers.counter, Num.increment).pipe(
       Effect.map((n) =>
@@ -141,9 +143,14 @@ const gate = Effect.fn("gate")(function* (run: {
         target: Effect.fn("target")(() => Effect.succeed(world.target)),
         prRun: Effect.fn("prRun")(() => nth({ list: world.runs, counter: runs })),
         mainRun: Effect.succeed(world.mainRun),
-        nightRun: Effect.succeed(
-          O.getOrElse(O.fromUndefinedOr(world.nightRun), (): MainRun => MainRun.cases.None.make({}))
-        ),
+        nightRun: nth({
+          list: O.fromUndefinedOr(world.nights).pipe(
+            O.getOrElse((): ReadonlyArray<MainRun> => [
+              O.fromUndefinedOr(world.nightRun).pipe(O.getOrElse((): MainRun => MainRun.cases.None.make({})))
+            ])
+          ),
+          counter: nights
+        }),
         landing: Effect.fn("landing")(() =>
           O.fromUndefinedOr(world.landing).pipe(
             O.getOrElse((): MainLanding => "Direct"),
@@ -292,6 +299,29 @@ describe("the merge gate", () => {
       })
       expect(seen.merges).toEqual([`#452 at ${HEAD}`])
       expect(seen.rechecks).toEqual([`${MAIN_A} to ${MAIN_B}`])
+    })
+  )
+
+  it.effect(
+    "refuses after the check here passes when main's night went red during it, and merges nothing",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const redNight = MainRun.cases.Found.make({ runId: 3, head: MAIN_B, jobs: [...required, red("The root laws")] })
+      const seen = yield* gate({
+        world: {
+          target: target(),
+          mains: [MAIN_B],
+          mainRun: greenMain,
+          nights: [greenMain, redNight],
+          runs: [passedOn(MAIN_A)],
+          recheck: passed
+        },
+        wait: false,
+        head: O.none()
+      })
+      expect(seen.rechecks).toEqual([`${MAIN_A} to ${MAIN_B}`])
+      expect(seen.accepted).toBe(false)
+      expect(seen.said).toContain("main's nightly run of everything is red")
+      expect(seen.merges).toEqual([])
     })
   )
 

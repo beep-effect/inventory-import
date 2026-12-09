@@ -1000,7 +1000,7 @@ layer(TestConsole.layer)("ci night-red", (it) => {
           vars: run,
           github: {
             jobsOf: () => Effect.succeed(nightJobs),
-            greenNightHead: () => Effect.succeed(O.none()),
+            greenNightHead: () => Effect.succeedNone,
             openWithLabel: () => Effect.succeed([OpenIssue.make({ number: 11, pullRequest: false })])
           }
         })

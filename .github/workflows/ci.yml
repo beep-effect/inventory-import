@@ -17,7 +17,12 @@ on:
   # main's last nightly run beside its last push run and refuses while either is red (`bun run beep pr merge`), and
   # the job `night` below opens or adds to the issue that names the red jobs and the merges since the last green night.
   # It reads the shared cache and never writes it, as a pull request does: its runs are forced, so it reads nothing
-  # from it either. Its `schedule:` (the hour of the night) waits on Benjamin's answer; until then it runs on request.
+  # from it either. It starts at 08:23 UTC, the minute the proofs' nightly starts (Benjamin, 2026-12-09:
+  # explorations/check-selection/decisions/2026-12-09-the-night-starts-at-08-23-utc-beside-the-proofs-nightly.md): the
+  # two heavy runs compete for runners, and there is one window to watch. GitHub turns a schedule off, without a word,
+  # after 60 days in which a public repository had no commit.
+  schedule:
+    - cron: "23 8 * * *"
   workflow_dispatch:
 
 permissions:
@@ -530,9 +535,9 @@ jobs:
           echo "Left out by the plan: ${SKIPPED:-not known, the plan did not finish}."
           for result in "$PLAN" "$MODEL"; do case "$result" in success | "skipped by the plan") ;; *) exit 1 ;; esac; done
 
-  # A red night of everything on main, every task forced (the `workflow_dispatch` and, once its hour is decided, the
-  # `schedule` above): the issue labelled `main-nightly` gets the red jobs and the pull requests merged since the last
-  # green night (`bun run beep ci night-red`), opened when none is open. The merge gate reads the night itself, so the
+  # A red night of everything on main, every task forced (the `schedule` and the `workflow_dispatch` above): the issue
+  # labelled `main-nightly` gets the red jobs and the pull requests merged since the last green night
+  # (`bun run beep ci night-red`), opened when none is open. The merge gate reads the night itself, so the
   # issue says why merges stop; it does not stop them. The whole history, so git can list the merges since that night.
   night:
     name: A red night opens its issue

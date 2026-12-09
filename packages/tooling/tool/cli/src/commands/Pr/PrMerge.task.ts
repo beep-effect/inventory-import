@@ -23,7 +23,7 @@ import * as Str from "effect/String"
 import { RepoError } from "../../Cli.errors.ts"
 import { MergeCheck } from "./MergeCheck.service.ts"
 import { MergeGitHub } from "./MergeGitHub.service.ts"
-import { mendsOf, mergeVerdict, notMergeable, settledByStanding } from "./PrMerge.rules.ts"
+import { mainRedFor, mendsOf, mergeVerdict, notMergeable, settledByStanding } from "./PrMerge.rules.ts"
 import type { MergeTarget } from "./PrMerge.schema.ts"
 import { MainLanding, MergeInput, MergeSubmission, MergeVerdict, RecheckOutcome } from "./PrMerge.schema.ts"
 import type { PrNumber } from "./Provenance.schema.ts"
@@ -63,6 +63,20 @@ const enqueued = Effect.fn("Pr.merge.enqueue")(function* (
   const since = O.flatMap(after, (standing) => settledByStanding({ standing, head: target.head }))
   if (O.isSome(since)) return since.value
   return yield* asked.failure
+})
+
+/**
+ * `main`'s push run and its nightly run read again after the check here, which can take minutes: why `main` went red
+ * meanwhile, unless the pull request mends it, or none.
+ */
+const redSince = Effect.fn("Pr.merge.redSince")(function* (input: {
+  readonly number: number
+  readonly mends: ReadonlyArray<string>
+}): Effect.fn.Return<O.Option<string>, RepoError, MergeGitHub> {
+  const github = yield* MergeGitHub
+  const main = yield* github.mainRun
+  const night = yield* github.nightRun
+  return mainRedFor({ main, night, number: input.number, mends: input.mends })
 })
 
 /**
@@ -123,6 +137,8 @@ export const mergeThroughGate = Effect.fn("Pr.merge")(function* (request: {
         yield* Console.log(`pr merge: main moved to ${short(after)} during the check; checking again.`)
         continue
       }
+      const red = yield* redSince({ number: target.number, mends })
+      if (O.isSome(red)) return yield* refused(red.value)
     }
     // `Merge`, `Queue`, or a `Recheck` whose check here passed on the `main` there is now: submit the head, to the
     // merge queue where `main` has one, which decides how it lands, and directly where it has none.

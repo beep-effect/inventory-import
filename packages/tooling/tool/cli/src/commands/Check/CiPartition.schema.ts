@@ -777,7 +777,7 @@ export declare namespace LeftOut {
 }
 
 /**
- * An event a plan of `ci.yml` is made for
+ * An event a plan of ci.yml is made for: a pull request, a merge group, a push or the nightly run
  *
  * **Details**
  *
