@@ -374,44 +374,71 @@ export const readLiteralCase = (input: { readonly file: string; readonly source:
   const datas = importedAs({ imports, module: "effect/Data", name: O.none() })
   const kits = importedAs({ imports, module: "@beep/schema/LiteralKit", name: O.some("LiteralKit") })
 
+  /** Whether a type's name is `Data.TaggedEnum`, by a name the file imports `effect/Data` under. */
+  const isTaggedEnumName = (typeName: unknown): boolean =>
+    isNode(typeName) &&
+    typeName.type === "TSQualifiedName" &&
+    O.exists(identifierName(typeName["left"]), (owner) => A.contains(datas, owner)) &&
+    O.exists(identifierName(typeName["right"]), (name) => name === "TaggedEnum")
+
+  /** The cases a `Data.TaggedEnum<{ … }>` type declares, each with where its key starts. */
+  const taggedEnumMembers = (node: Node): ReadonlyArray<{ readonly member: string; readonly at: number }> => {
+    if (!isTaggedEnumName(node["typeName"])) return []
+    const cases = isNode(node["typeArguments"]) ? A.head(nodes(node["typeArguments"]["params"])) : O.none()
+    return O.match(cases, {
+      onNone: () => [],
+      onSome: (literal) =>
+        literal.type === "TSTypeLiteral"
+          ? A.filterMap(nodes(literal["members"]), (member) =>
+              member.type === "TSPropertySignature"
+                ? Result.fromOption(keyOf(member), () => undefined)
+                : Result.failVoid
+            )
+          : []
+    })
+  }
+
+  /** The calls the law reads, each by what its callee is, with how its members are read, in the order they are tried. */
+  const callRules: ReadonlyArray<{
+    readonly when: (callee: unknown) => boolean
+    readonly read: (call: Node) => ReadonlyArray<{ readonly member: string; readonly at: number }>
+  }> = [
+    { when: (callee) => O.exists(identifierName(callee), (name) => A.contains(kits, name)), read: listed },
+    {
+      when: (callee) => O.exists(memberOn({ node: callee, owners: schemas }), (name) => name === "Literals"),
+      read: listed
+    },
+    {
+      when: (callee) => O.exists(memberOn({ node: callee, owners: schemas }), (name) => A.contains(onceCalls, name)),
+      read: first
+    },
+    {
+      when: (callee) => O.exists(memberOn({ node: callee, owners: schemas }), (name) => name === "TaggedUnion"),
+      read: keyed
+    },
+    {
+      when: (callee) => O.exists(memberOn({ node: callee, owners: datas }), (name) => A.contains(dataCalls, name)),
+      read: first
+    },
+    {
+      when: (callee) =>
+        isNode(callee) &&
+        callee.type === "CallExpression" &&
+        O.exists(memberOn({ node: callee["callee"], owners: schemas }), (name) => A.contains(twiceCalls, name)),
+      read: first
+    }
+  ]
+
+  /** The members a call declares, by the first rule its callee meets. */
+  const callMembers = (node: Node): ReadonlyArray<{ readonly member: string; readonly at: number }> => {
+    const callee = bare(node["callee"])
+    return A.flatMap(O.toArray(A.findFirst(callRules, (rule) => rule.when(callee))), (rule) => rule.read(node))
+  }
+
   /** The members a node declares, when it is one of the calls or the type the law reads. */
   const membersOf = (node: Node): ReadonlyArray<{ readonly member: string; readonly at: number }> => {
-    if (node.type === "TSTypeReference") {
-      const typeName = node["typeName"]
-      const isTaggedEnum =
-        isNode(typeName) &&
-        typeName.type === "TSQualifiedName" &&
-        O.exists(identifierName(typeName["left"]), (owner) => A.contains(datas, owner)) &&
-        O.exists(identifierName(typeName["right"]), (name) => name === "TaggedEnum")
-      if (!isTaggedEnum) return []
-      const cases = isNode(node["typeArguments"]) ? A.head(nodes(node["typeArguments"]["params"])) : O.none()
-      return O.match(cases, {
-        onNone: () => [],
-        onSome: (literal) =>
-          literal.type === "TSTypeLiteral"
-            ? A.filterMap(nodes(literal["members"]), (member) =>
-                member.type === "TSPropertySignature"
-                  ? Result.fromOption(keyOf(member), () => undefined)
-                  : Result.failVoid
-              )
-            : []
-      })
-    }
-    if (node.type !== "CallExpression") return []
-    const callee = bare(node["callee"])
-    if (O.exists(identifierName(callee), (name) => A.contains(kits, name))) return listed(node)
-    const onSchema = memberOn({ node: callee, owners: schemas })
-    if (O.exists(onSchema, (name) => name === "Literals")) return listed(node)
-    if (O.exists(onSchema, (name) => A.contains(onceCalls, name))) return first(node)
-    if (O.exists(onSchema, (name) => name === "TaggedUnion")) return keyed(node)
-    if (O.exists(memberOn({ node: callee, owners: datas }), (name) => A.contains(dataCalls, name))) return first(node)
-    if (
-      isNode(callee) &&
-      callee.type === "CallExpression" &&
-      O.exists(memberOn({ node: callee["callee"], owners: schemas }), (name) => A.contains(twiceCalls, name))
-    )
-      return first(node)
-    return []
+    if (node.type === "TSTypeReference") return taggedEnumMembers(node)
+    return node.type === "CallExpression" ? callMembers(node) : []
   }
 
   // Each call the law reads that has a member to refuse, in the order of the source.
