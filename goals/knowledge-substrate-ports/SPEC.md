@@ -1,7 +1,7 @@
 ---
 type: Goal
 title: "knowledge-substrate-ports"
-description: Thirty-six beep-effect packages ported in as owned code, in six waves with one pull request each. They are Benjamin's six drivers (exiftool, github, github-actions, libpff, n3, nlp-mcp), their modeling and capability closure, the core ingestion, NLP, semantic-web and model drivers, and the media and enterprise connectors. Together they are the substrate for provenance-grounded agent memory, ontology and ingestion.
+description: Thirty-six beep-effect packages ported in as owned code, in six waves, all in one pull request. They are Benjamin's six drivers (exiftool, github, github-actions, libpff, n3, nlp-mcp), their modeling and capability closure, the core ingestion, NLP, semantic-web and model drivers, and the media and enterprise connectors. Together they are the substrate for provenance-grounded agent memory, ontology and ingestion.
 status: active
 from: explorations/ideal-architecture
 ---
@@ -11,8 +11,8 @@ from: explorations/ideal-architecture
 Benjamin asked for this goal on 2026-12-09. His brief: bring over "the foundation packages and drivers" from
 beep-effect that support "the provenance-grounded, bitemporal, offline-first agent memory, ontology, ingestion, and
 dreaming architecture". It starts from his six drivers and their dependency closure, adds a list of complementary
-drivers, and asks for "phased, independently verifiable waves so partial progress can land cleanly". One round of
-four decisions settled the route (see Decisions).
+drivers, and asks for "phased, independently verifiable waves". One round of four decisions settled the route, and
+Benjamin then asked for the whole goal in one pull request (see Decisions).
 
 ## Objective
 
@@ -85,8 +85,9 @@ Measured at `4ea81404b8e`, the thirty-six hold about 180,000 lines of source and
 - Commands only: nothing is added as a script (`docs/standards/commands-only.md`).
 - Proof is hosted CI or a linked worker, never a local run on DankStation (Benjamin's compute rule of 2026-12-09).
   Use bun only.
-- Branch rule: each wave's pull request starts from `main` once the wave it imports has merged. No pull request is
-  stacked on an unmerged branch. Wave A starts after the modeling-ports porting pull request has merged.
+- One pull request, #1509 on `knowledge-substrate-ports/packet`, holds the packet and every wave. It carries no port
+  commit until the modeling-ports porting pull request has merged and `main` is merged into the branch, so it is
+  never stacked on an unmerged branch.
 
 ## Acceptance
 
@@ -105,11 +106,11 @@ Measured at `4ea81404b8e`, the thirty-six hold about 180,000 lines of source and
 - [ ] Every new npm dependency is a root catalog entry, and `bun run version-sync` and `bun run config-sync` leave
       the tree unchanged.
 - [ ] Every upstream test of every ported module is present. The census history lists each test file with its
-      ported path, and each wave's hosted CI run passes them. Any test that needs a native binary is settled by
+      ported path, and the pull request's hosted CI run passes them. Any test that needs a native binary is settled by
       Benjamin's answer.
-- [ ] `bun run check:full` and `bun run beep docs check` pass on each wave's head in hosted CI, with no `tsconfig`
+- [ ] `bun run check:full` and `bun run beep docs check` pass on the pull request's head in hosted CI, with no `tsconfig`
       override and no ledger line added.
-- [ ] The packet pull request and the six wave pull requests are merged into `main` through
+- [ ] The one pull request (#1509) is merged into `main` through
       `bun run beep pr merge <n> --wait --head <sha>`, and `bun run beep goals done knowledge-substrate-ports`
       prints `goals/knowledge-substrate-ports: complete`.
 
@@ -122,6 +123,8 @@ In [the exploration's decisions](../../explorations/ideal-architecture/decisions
   chosen against the recommendation
 - [create-package gains a capability kind](../../explorations/ideal-architecture/decisions/2026-12-09-create-package-gains-a-capability-kind.md)
 - [Ported NLP code uses this repository's observability](../../explorations/ideal-architecture/decisions/2026-12-09-ported-nlp-uses-this-repositorys-observability.md)
+- [The goal is one pull request](../../explorations/ideal-architecture/decisions/2026-12-09-the-knowledge-substrate-goal-is-one-pull-request.md),
+  chosen against the plan's seven
 
 Carried from modeling-ports, and binding here as there:
 
