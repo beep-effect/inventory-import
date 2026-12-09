@@ -31,6 +31,9 @@ selects (its step 1) and its plan stage runs the laws a change touches (its step
 
 One that turns out to be a product or architecture choice is asked of Benjamin by dialog.
 
+- Step 0: how a job's billed minutes are shared among its tasks, and how a forced run, a task whose inputs are too
+  wide and a result nobody wrote to the cache are told apart from turbo's kept times.
+- Step 0: whether a run cancelled by a newer push counts in a pull request's minutes, as the census counts it.
 - Step 3: which task kinds can name their inputs from `turbo.json` as it stands, and which need a narrower list.
 - Step 4: how a job of `ci.yml` starts a job of `deploy.yml` or `fallow.yml` without a new workflow file, and what
   becomes of the preview's removal when a pull request closes.

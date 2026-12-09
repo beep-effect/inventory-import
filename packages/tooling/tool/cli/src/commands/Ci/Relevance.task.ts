@@ -23,7 +23,7 @@ import { profileFacts } from "../Check/CheckProfile.command.ts"
 import { partitions } from "../Check/CiPartitions.data.ts"
 import type { RunRead, WorkflowJob, WorkflowRun } from "./Census.schema.ts"
 import { CensusSpan } from "./Census.schema.ts"
-import { ghAtOnce, runsWithJobs } from "./Census.task.ts"
+import { censusWindow, ghAtOnce, runsWithJobs } from "./Census.task.ts"
 import type { CensusCache } from "./CensusCache.service.ts"
 import { AttemptRef } from "./CensusCache.service.ts"
 import type { PullRequestRead } from "./CensusPulls.schema.ts"
@@ -85,16 +85,8 @@ export const relevance = Effect.fn("Relevance.relevance")(function* (
   const pullsGitHub = yield* CensusPullsGitHub
   const timesService = yield* RelevanceTimes
   const now = yield* DateTime.now
-  const until = O.getOrElse(options.until, () => now)
-  const since = O.getOrElse(options.since, () => DateTime.subtract(until, { days: 7 }))
-  if (DateTime.isGreaterThan(since, until)) {
-    return yield* RepoError.make({
-      path: "ci relevance",
-      message: `--since (${DateTime.formatIso(since)}) is after --until (${DateTime.formatIso(until)})`
-    })
-  }
-  const repository = yield* O.match(options.repo, { onNone: () => github.repository, onSome: Effect.succeed })
-  const span = CensusSpan.make({ since, until })
+  const { repository, span } = yield* censusWindow({ command: "ci relevance", options })
+  const { since, until } = span
   const say = options.json ? Console.error : Console.log
 
   const pulls = yield* pullsGitHub.pullRequestsSince(PullsQuery.make({ repository, since }))

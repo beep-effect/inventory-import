@@ -9,7 +9,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import { assertNone } from "@effect/vitest/utils"
 import * as A from "effect/Array"
-import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
@@ -32,8 +31,7 @@ import {
   spanQuery,
   toMeasure
 } from "../src/commands/Ci/Census.rules.ts"
-import type { Conclusion } from "../src/commands/Ci/Census.schema.ts"
-import { Census, CensusSpan, RunRead, SpanListing, WorkflowJob, WorkflowRun } from "../src/commands/Ci/Census.schema.ts"
+import { Census, CensusSpan, RunRead, SpanListing, WorkflowJob } from "../src/commands/Ci/Census.schema.ts"
 import { censusIn, ghAtOnce, runsWithJobs } from "../src/commands/Ci/Census.task.ts"
 import type { AttemptRef, CensusCacheShape } from "../src/commands/Ci/CensusCache.service.ts"
 import { CensusCache } from "../src/commands/Ci/CensusCache.service.ts"
@@ -41,59 +39,18 @@ import type { CensusTake } from "../src/commands/Ci/CensusQuota.schema.ts"
 import { CoreQuota } from "../src/commands/Ci/CensusQuota.schema.ts"
 import type { CiGitHubShape } from "../src/commands/Ci/CiGitHub.service.ts"
 import { CiGitHub, RunsQuery } from "../src/commands/Ci/CiGitHub.service.ts"
+import { at, jobOf, runOf } from "./support/ciRuns.ts"
 
 /** The stand-in was asked what the test gave it no answer for. */
 class Unexpected extends S.TaggedError<Unexpected, { readonly brand: unique symbol }>()("Unexpected", {
   message: S.String
 }) {}
 
-const at = (iso: string): DateTime.Utc => DateTime.makeUnsafe(iso)
-
 const seconds = (values: ReadonlyArray<number>): ReadonlyArray<Duration.Duration> => A.map(values, Duration.seconds)
 
 const secondsOf = (time: O.Option<Duration.Duration>): O.Option<number> => O.map(time, Duration.toSeconds)
 
 const span = CensusSpan.make({ since: at("2026-12-01T00:00:00Z"), until: at("2026-12-02T00:00:00Z") })
-
-/** A run made at `made`, a first attempt of a pull request that passed unless the test says otherwise. */
-const runOf = (fields: {
-  readonly id: number
-  readonly made: string
-  readonly event?: string
-  readonly conclusion?: Conclusion
-  readonly branch?: string
-  readonly attempt?: number
-}): WorkflowRun =>
-  WorkflowRun.make({
-    id: fields.id,
-    event: O.getOrElse(O.fromUndefinedOr(fields.event), () => "pull_request"),
-    conclusion: O.fromUndefinedOr(fields.conclusion).pipe(
-      O.getOrElse((): Conclusion => "success"),
-      O.some
-    ),
-    head_branch: O.fromUndefinedOr(fields.branch),
-    run_attempt: O.getOrElse(O.fromUndefinedOr(fields.attempt), () => 1),
-    created_at: at(fields.made)
-  })
-
-/** A job made, started and completed at these times, which passed unless the test says otherwise. */
-const jobOf = (fields: {
-  readonly name: string
-  readonly made: string
-  readonly started?: string
-  readonly completed?: string
-  readonly conclusion?: Conclusion
-}): WorkflowJob =>
-  WorkflowJob.make({
-    name: fields.name,
-    conclusion: O.fromUndefinedOr(fields.conclusion).pipe(
-      O.getOrElse((): Conclusion => "success"),
-      O.some
-    ),
-    created_at: at(fields.made),
-    started_at: O.map(O.fromUndefinedOr(fields.started), at),
-    completed_at: O.map(O.fromUndefinedOr(fields.completed), at)
-  })
 
 /** A quota with far more left than any test's census needs. */
 const plentyLeft = CoreQuota.make({ limit: 5000, remaining: 5000, resetsAt: at("2026-12-02T01:00:00Z") })

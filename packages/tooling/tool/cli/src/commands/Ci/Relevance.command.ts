@@ -12,6 +12,7 @@ import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 
 import { examples } from "../../Door.data.ts"
+import { censusFlags } from "./Census.command.ts"
 import { CensusPullsGitHubLive } from "./CensusPulls.service.ts"
 import { relevance } from "./Relevance.task.ts"
 import { RelevanceTimesLive } from "./RelevanceTimes.service.ts"
@@ -25,20 +26,9 @@ import { RelevanceTimesLive } from "./RelevanceTimes.service.ts"
 export const ciRelevanceCommand = Command.make(
   "relevance",
   {
-    since: Flag.String("since").pipe(
-      Flag.withDescription("The first instant of the window, ISO 8601 (default: seven days before --until)"),
-      Flag.withSchema(S.DateTimeUtcFromString),
-      Flag.optional
-    ),
-    until: Flag.String("until").pipe(
-      Flag.withDescription("The last instant of the window, ISO 8601 (default: now)"),
-      Flag.withSchema(S.DateTimeUtcFromString),
-      Flag.optional
-    ),
-    repo: Flag.String("repo").pipe(
-      Flag.withDescription("The repository, <owner>/<name> (default: the checkout's, as gh repo view names it)"),
-      Flag.optional
-    ),
+    since: censusFlags.since,
+    until: censusFlags.until,
+    repo: censusFlags.repo,
     budget: Flag.Int("budget").pipe(
       Flag.withDescription(
         "The most calls to GitHub's REST API the report may make, jobs and kept times together, in place of half of what remains; the oldest runs not in the cache that fit are read and kept, and no table is printed until every run is read"

@@ -195,6 +195,32 @@ export const censusIn = Effect.fn("Census.censusIn")(function* (input: {
 })
 
 /**
+ * The window and repository a census reads, from its options: `--until` or now, `--since` or seven days before it, and
+ * `--repo` or the checkout's repository. Fails in words, under the command's name, when the window starts after it
+ * ends.
+ *
+ * @category programs
+ */
+export const censusWindow = Effect.fn("Census.censusWindow")(function* (input: {
+  readonly command: string
+  readonly options: Pick<CensusOptions, "since" | "until" | "repo">
+}): Effect.fn.Return<RunsQuery, RepoError, CiGitHub> {
+  const { options } = input
+  const github = yield* CiGitHub
+  const now = yield* DateTime.now
+  const until = O.getOrElse(options.until, () => now)
+  const since = O.getOrElse(options.since, () => DateTime.subtract(until, { days: 7 }))
+  if (DateTime.isGreaterThan(since, until)) {
+    return yield* RepoError.make({
+      path: input.command,
+      message: `--since (${DateTime.formatIso(since)}) is after --until (${DateTime.formatIso(until)})`
+    })
+  }
+  const repository = yield* O.match(options.repo, { onNone: () => github.repository, onSome: Effect.succeed })
+  return RunsQuery.make({ repository, span: CensusSpan.make({ since, until }) })
+})
+
+/**
  * A census command's run: the window from the options (the last seven days by default), the repository from `--repo`
  * or the checkout, the census `take` reads of that window, printed by `lines` as tables or by `json` as one JSON
  * document with `--json`, then the line on its calls (on standard error with `--json`). A read that left runs for the
@@ -212,18 +238,8 @@ export const censusRun = Effect.fn("Census.censusRun")(function* <A, R>(input: {
   readonly lines: (census: A) => ReadonlyArray<string>
 }): Effect.fn.Return<void, RepoError, CiGitHub | R> {
   const { options } = input
-  const github = yield* CiGitHub
-  const now = yield* DateTime.now
-  const until = O.getOrElse(options.until, () => now)
-  const since = O.getOrElse(options.since, () => DateTime.subtract(until, { days: 7 }))
-  if (DateTime.isGreaterThan(since, until)) {
-    return yield* RepoError.make({
-      path: input.command,
-      message: `--since (${DateTime.formatIso(since)}) is after --until (${DateTime.formatIso(until)})`
-    })
-  }
-  const repository = yield* O.match(options.repo, { onNone: () => github.repository, onSome: Effect.succeed })
-  const take = yield* input.take(RunsQuery.make({ repository, span: CensusSpan.make({ since, until }) }))
+  const query = yield* censusWindow({ command: input.command, options })
+  const take = yield* input.take(query)
   const summary = summaryLine({ made: take.read.made, fromCache: take.read.fromCache, quota: take.read.quota })
   const say = options.json ? Console.error : Console.log
   if (O.isNone(take.census)) {

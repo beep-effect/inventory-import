@@ -15,7 +15,6 @@
  */
 
 import * as A from "effect/Array"
-import * as Config from "effect/Config"
 import * as Console from "effect/Console"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
@@ -29,6 +28,7 @@ import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { $I } from "../../internal/identity.ts"
 import type { AttemptRef } from "./CensusCache.service.ts"
+import { attemptStoreOf } from "./CensusCache.service.ts"
 import { taskFactsOf } from "./Relevance.rules.ts"
 import { JobTimes, RunTimes, TurboRunTimes } from "./Relevance.schema.ts"
 
@@ -61,18 +61,6 @@ export interface RelevanceTimesShape {
  */
 export class RelevanceTimes extends Context.Service<RelevanceTimes, RelevanceTimesShape>()($I.id("RelevanceTimes")) {}
 
-/** A variable's value when it is set and names an absolute folder; none when not, or when it cannot be read. */
-const folderVariable = (name: string) =>
-  Config.String(name).pipe(
-    Config.option,
-    Effect.map(O.filter((value: string) => Str.startsWith("/")(value))),
-    Effect.orElseSucceed(() => O.none<string>())
-  )
-
-/** A repository name that is safe as two folders: `<owner>/<name>`, letters, digits, `.`, `_` and `-`, no `..`. */
-const safeRepository = (repository: string): boolean =>
-  /^[\w.-]+\/[\w.-]+$/.test(repository) && !Str.includes("..")(repository)
-
 /** What `gh run download` says when the run holds none of the artifacts named: GitHub no longer has them. */
 const noneHeld = (said: string): boolean =>
   Str.includes("no valid artifacts")(said) || Str.includes("no artifact matches")(said)
@@ -89,31 +77,10 @@ export const RelevanceTimesLive: Layer.Layer<RelevanceTimes, never, Repo | FileS
       const repo = yield* Repo
       const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
-      const cacheHome = yield* folderVariable("XDG_CACHE_HOME")
-      const home = yield* folderVariable("HOME")
-      const folder = cacheHome.pipe(
-        O.orElse(() => O.map(home, (dir) => path.join(dir, ".cache"))),
-        O.map((cache) => path.join(cache, "beep", "ci-relevance"))
-      )
+      const { fileOf, read: readKept } = yield* attemptStoreOf("ci-relevance")
 
-      /** The file a run attempt's facts are kept in; none without a cache home or for a name that is not safe. */
-      const fileOf = (attempt: AttemptRef): O.Option<string> =>
-        folder.pipe(
-          O.filter(() => safeRepository(attempt.repository)),
-          O.map((root) => path.join(root, attempt.repository, `${attempt.id}-${attempt.attempt}.json`))
-        )
-
-      const kept: RelevanceTimesShape["kept"] = Effect.fn("RelevanceTimes.kept")(function* (
-        attempt: AttemptRef
-      ): Effect.fn.Return<O.Option<RunTimes>> {
-        const file = fileOf(attempt)
-        if (O.isNone(file)) return O.none()
-        return yield* fs.readFileString(file.value).pipe(
-          Effect.flatMap(RunTimes.FromJson.decodeEffect),
-          Effect.asSome,
-          Effect.orElseSucceed(() => O.none<RunTimes>())
-        )
-      })
+      const kept: RelevanceTimesShape["kept"] = (attempt: AttemptRef) =>
+        readKept({ attempt, decode: RunTimes.FromJson.decodeEffect })
 
       /** Writes a run attempt's facts, said on standard error when they cannot be. */
       const keep = Effect.fn("RelevanceTimes.keep")(function* (stored: {

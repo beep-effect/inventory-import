@@ -15,9 +15,9 @@ import * as O from "effect/Option"
 import * as Str from "effect/String"
 
 import { partitions } from "../src/commands/Check/CiPartitions.data.ts"
-import type { Conclusion } from "../src/commands/Ci/Census.schema.ts"
-import { CensusSpan, RunRead, WorkflowJob, WorkflowRun } from "../src/commands/Ci/Census.schema.ts"
-import { PullRequestRead } from "../src/commands/Ci/CensusPulls.schema.ts"
+import type { WorkflowJob } from "../src/commands/Ci/Census.schema.ts"
+import { CensusSpan, RunRead } from "../src/commands/Ci/Census.schema.ts"
+import type { PullRequestRead } from "../src/commands/Ci/CensusPulls.schema.ts"
 import {
   allocatedFor,
   billedShares,
@@ -53,65 +53,25 @@ import {
   TurboTaskSpan,
   TurboTimedTask
 } from "../src/commands/Ci/Relevance.schema.ts"
+import { at, jobOf, pullOf, runOf } from "./support/ciRuns.ts"
 
-const at = (iso: string): DateTime.Utc => DateTime.makeUnsafe(iso)
-
-/** A run of `ci.yml`, a first attempt that passed unless the test says otherwise. */
-const runOf = (fields: {
-  readonly id: number
-  readonly made: string
-  readonly event: string
-  readonly branch: string
-  readonly conclusion?: Conclusion
-}): WorkflowRun =>
-  WorkflowRun.make({
-    id: fields.id,
-    event: fields.event,
-    conclusion: O.fromUndefinedOr(fields.conclusion).pipe(
-      O.getOrElse((): Conclusion => "success"),
-      O.some
-    ),
-    head_branch: O.some(fields.branch),
-    run_attempt: 1,
-    created_at: at(fields.made)
-  })
-
-/** A merged pull request on `topic`, opened on the first of December, with the paths given, all of them read. */
-const pullOf = (fields: {
+/** A merged pull request on `topic-<number>`, opened on the first of December, with the paths given, all of them read. */
+const mergedPullOf = (fields: {
   readonly number: number
   readonly paths: ReadonlyArray<string>
   readonly merged?: string
   readonly fileCount?: number
-}): PullRequestRead =>
-  PullRequestRead.make({
-    number: fields.number,
-    headRefName: `topic-${fields.number}`,
-    createdAt: at("2026-12-01T00:00:00Z"),
-    closedAt: O.fromUndefinedOr(fields.merged).pipe(
-      O.getOrElse(() => "2026-12-01T12:00:00Z"),
-      at,
-      O.some
-    ),
-    mergedAt: O.fromUndefinedOr(fields.merged).pipe(
-      O.getOrElse(() => "2026-12-01T12:00:00Z"),
-      at,
-      O.some
-    ),
-    paths: fields.paths,
-    fileCount: O.fromUndefinedOr(fields.fileCount).pipe(
-      O.getOrElse(() => fields.paths.length),
-      O.some
-    )
-  })
+}): PullRequestRead => {
+  const merged = O.getOrElse(O.fromUndefinedOr(fields.merged), () => "2026-12-01T12:00:00Z")
+  return pullOf({ ...fields, branch: `topic-${fields.number}`, opened: "2026-12-01T00:00:00Z", closed: merged, merged })
+}
 
-/** A job that ran for the minutes and seconds given from ten o'clock. */
-const jobOf = (fields: { readonly name: string; readonly seconds: number }): WorkflowJob =>
-  WorkflowJob.make({
+/** A job that ran for the seconds given from ten o'clock. */
+const jobFor = (fields: { readonly name: string; readonly seconds: number }): WorkflowJob =>
+  jobOf({
     name: fields.name,
-    conclusion: O.some("success"),
-    created_at: at("2026-12-01T10:00:00Z"),
-    started_at: O.some(at("2026-12-01T10:00:00Z")),
-    completed_at: at("2026-12-01T10:00:00Z").pipe(DateTime.add({ seconds: fields.seconds }), O.some)
+    started: "2026-12-01T10:00:00Z",
+    completed: at("2026-12-01T10:00:00Z").pipe(DateTime.add({ seconds: fields.seconds }), DateTime.formatIso)
   })
 
 /** A timed task's facts, run from `start` to `end` milliseconds unless it never started. */
@@ -159,7 +119,7 @@ describe("the runs of a merged pull request", () => {
   })
 
   it("takes the first push run on main made from a minute before the merge to fifteen after", () => {
-    const pull = pullOf({ number: 7, paths: ["a.md"] })
+    const pull = mergedPullOf({ number: 7, paths: ["a.md"] })
     const runs = [
       runOf({ id: 1, made: "2026-12-01T11:58:00Z", event: "push", branch: "main" }),
       runOf({ id: 2, made: "2026-12-01T12:00:10Z", event: "push", branch: "main" }),
@@ -171,16 +131,16 @@ describe("the runs of a merged pull request", () => {
   })
 
   it("gives a push run to the latest merge before it, so two merges never count one push twice", () => {
-    const first = pullOf({ number: 7, paths: ["a.md"], merged: "2026-12-01T12:00:00Z" })
-    const second = pullOf({ number: 8, paths: ["b.md"], merged: "2026-12-01T12:00:30Z" })
+    const first = mergedPullOf({ number: 7, paths: ["a.md"], merged: "2026-12-01T12:00:00Z" })
+    const second = mergedPullOf({ number: 8, paths: ["b.md"], merged: "2026-12-01T12:00:30Z" })
     const runs = [runOf({ id: 2, made: "2026-12-01T12:00:40Z", event: "push", branch: "main" })]
     expect(pushRunOf({ pull: first, runs, pulls: [first, second] })).toStrictEqual(O.none())
     expect(O.map(pushRunOf({ pull: second, runs, pulls: [first, second] }), (run) => run.id)).toStrictEqual(O.some(2))
   })
 
   it("gathers its own runs, its merge groups' and its push, and no other pull request's", () => {
-    const pull = pullOf({ number: 7, paths: ["a.md"] })
-    const other = pullOf({ number: 8, paths: ["b.md"] })
+    const pull = mergedPullOf({ number: 7, paths: ["a.md"] })
+    const other = mergedPullOf({ number: 8, paths: ["b.md"] })
     const runs = [
       runOf({ id: 1, made: "2026-12-01T09:00:00Z", event: "pull_request", branch: "topic-7" }),
       runOf({ id: 2, made: "2026-12-01T09:30:00Z", event: "pull_request", branch: "topic-8" }),
@@ -225,13 +185,13 @@ describe("what a job is to a change", () => {
 
   it("allocates the laws alone for documents, and everything when the paths were not all read", () => {
     const facts = { packages: [], taskReads: [], table: partitions }
-    expect(allocatedFor({ pull: pullOf({ number: 1, paths: ["docs/a.md"] }), ...facts })).toStrictEqual([
+    expect(allocatedFor({ pull: mergedPullOf({ number: 1, paths: ["docs/a.md"] }), ...facts })).toStrictEqual([
       "laws-root",
       "laws-documentation"
     ])
-    expect(allocatedFor({ pull: pullOf({ number: 1, paths: ["docs/a.md"], fileCount: 200 }), ...facts })).toHaveLength(
-      partitions.length
-    )
+    expect(
+      allocatedFor({ pull: mergedPullOf({ number: 1, paths: ["docs/a.md"], fileCount: 200 }), ...facts })
+    ).toHaveLength(partitions.length)
   })
 })
 
@@ -318,12 +278,12 @@ describe("the sharing of a job's billed minutes", () => {
   })
 
   it("counts a job the plan leaves out whole, and the planning job as billed, never irrelevant", () => {
-    const job = jobOf({ name: "The search of the model", seconds: 150 })
+    const job = jobFor({ name: "The search of the model", seconds: 150 })
     const left = jobPart({ job, verdict: "NotReached", times: O.none(), timesWanted: true, forced: false })
     expect(left.billed).toBe(3)
     expect(left.causes.jobNotReached).toBe(3)
     const plan = jobPart({
-      job: jobOf({ name: "The plan of this run", seconds: 30 }),
+      job: jobFor({ name: "The plan of this run", seconds: 30 }),
       verdict: "Planning",
       times: O.none(),
       timesWanted: false,
@@ -344,7 +304,7 @@ describe("the sharing of a job's billed minutes", () => {
       ]
     })
     const part = jobPart({
-      job: jobOf({ name: "The root laws", seconds: 220 }),
+      job: jobFor({ name: "The root laws", seconds: 220 }),
       verdict: "Reached",
       times: O.some(times),
       timesWanted: true,
@@ -358,7 +318,7 @@ describe("the sharing of a job's billed minutes", () => {
 
   it("counts a reached job whose times were not found as reached, and says so", () => {
     const part = jobPart({
-      job: jobOf({ name: "The root laws", seconds: 60 }),
+      job: jobFor({ name: "The root laws", seconds: 60 }),
       verdict: "Reached",
       times: O.none(),
       timesWanted: true,
@@ -370,7 +330,7 @@ describe("the sharing of a job's billed minutes", () => {
 })
 
 describe("a pull request's relevance and the window's totals", () => {
-  const docs = pullOf({ number: 1436, paths: ["goals/x/PLAN.md"] })
+  const docs = mergedPullOf({ number: 1436, paths: ["goals/x/PLAN.md"] })
   const pullRun = runOf({ id: 10, made: "2026-12-01T09:00:00Z", event: "pull_request", branch: "topic-1436" })
   const group = runOf({
     id: 11,
@@ -400,9 +360,9 @@ describe("a pull request's relevance and the window's totals", () => {
         read: RunRead.make({
           run: pullRun,
           jobs: [
-            jobOf({ name: "The plan of this run", seconds: 40 }),
-            jobOf({ name: "The root laws", seconds: 240 }),
-            jobOf({ name: "Check, test and build", seconds: 5 })
+            jobFor({ name: "The plan of this run", seconds: 40 }),
+            jobFor({ name: "The root laws", seconds: 240 }),
+            jobFor({ name: "Check, test and build", seconds: 5 })
           ]
         }),
         times: O.some(lawsTimes)
@@ -411,8 +371,8 @@ describe("a pull request's relevance and the window's totals", () => {
         read: RunRead.make({
           run: group,
           jobs: [
-            jobOf({ name: "The root laws", seconds: 600 }),
-            jobOf({ name: "The search of the model", seconds: 700 })
+            jobFor({ name: "The root laws", seconds: 600 }),
+            jobFor({ name: "The search of the model", seconds: 700 })
           ]
         }),
         times: O.none()
@@ -437,14 +397,14 @@ describe("a pull request's relevance and the window's totals", () => {
   })
 
   it("totals the window against the lines, documents at the median and p90", () => {
-    const code = pullOf({ number: 9, paths: ["packages/a/src/a.ts"] })
+    const code = mergedPullOf({ number: 9, paths: ["packages/a/src/a.ts"] })
     const codeRelevance = pullRelevanceOf({
       pull: code,
       allocated: ["laws-root"],
       table: partitions,
       runs: [
         {
-          read: RunRead.make({ run: pullRun, jobs: [jobOf({ name: "The root laws", seconds: 3540 })] }),
+          read: RunRead.make({ run: pullRun, jobs: [jobFor({ name: "The root laws", seconds: 3540 })] }),
           times: O.none()
         }
       ]
