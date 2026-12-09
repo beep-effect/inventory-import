@@ -201,6 +201,8 @@ export const captureSession = Effect.fn("Map.captureSession")(function* <E, R>(i
   readonly signInOnScreen?: boolean
   /** Publish a loopback debugging address on standard output once recording starts, for one driver to attach. */
   readonly driverEndpoint?: boolean
+  /** An earlier run of the same target whose browser profile, and the session it holds, this run starts from. */
+  readonly resume?: string | undefined
   readonly install: (policy: CapturePolicy) => Effect.Effect<void, string>
   /** What runs while the verified session records: the page on its landing surface, its pace and the run's folder. */
   readonly finish: (session: RecordedPage) => Effect.Effect<void, E, R>
@@ -232,7 +234,15 @@ export const captureSession = Effect.fn("Map.captureSession")(function* <E, R>(i
     session.schemaFile === undefined
       ? undefined
       : yield* readCaptureSchema({ directory: targetDirectory, file: session.schemaFile })
-  const control = yield* captureRefusals({ hosts: target.hosts, quietHosts: target.capture.quietHosts ?? [] })
+  const services = yield* Effect.context<never>()
+  const runFork = Effect.runForkWith(services)
+  const control = yield* captureRefusals({
+    hosts: target.hosts,
+    quietHosts: target.capture.quietHosts ?? [],
+    say: (line) => {
+      runFork(Console.error(line))
+    }
+  })
   let recording = false
   // Sign-in hosts and sign-in redirects pass only on the first launch, until the landing check succeeds.
   let signingIn = false
@@ -245,8 +255,6 @@ export const captureSession = Effect.fn("Map.captureSession")(function* <E, R>(i
   const signInScope = yield* Scope.make()
   const signInReleases = yield* Effect.abortSignal.pipe(Scope.provide(signInScope))
   let observer: Observer | undefined
-  const services = yield* Effect.context<never>()
-  const runFork = Effect.runForkWith(services)
   let run: string | undefined
   return yield* withVerifiedSession({
     target,
@@ -254,6 +262,7 @@ export const captureSession = Effect.fn("Map.captureSession")(function* <E, R>(i
     headless: input.headless,
     signInOnScreen: input.signInOnScreen ?? false,
     ...(input.driverEndpoint === undefined ? {} : { driverEndpoint: input.driverEndpoint }),
+    resume: input.resume,
     onDirectory: (directory) => {
       run = directory
     },

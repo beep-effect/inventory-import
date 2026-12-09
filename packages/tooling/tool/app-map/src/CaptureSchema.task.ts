@@ -30,10 +30,20 @@ const introspected = Effect.fnUntraced(function* (input: {
   if (doc.errors !== undefined || !isIntrospection(data)) return yield* Effect.fail(invalid)
   // graphql-js constructs all types and relationships before validating the resulting schema.
   return yield* Effect.try({
-    try: () => G.buildClientSchema(data, { assumeValid: input.assumeValid }),
+    try: () => withSpecifiedDirectives(G.buildClientSchema(data, { assumeValid: input.assumeValid })),
     catch: () => invalid
   })
 })
+
+// A server may leave GraphQL's own directives (`@include`, `@skip` and the rest) out of its introspection answer;
+// every server supports them all the same, so a schema read from one holds each it does not list.
+const withSpecifiedDirectives = (schema: G.GraphQLSchema): G.GraphQLSchema => {
+  const listed = A.map(schema.getDirectives(), (directive) => directive.name)
+  const missing = A.filter(G.specifiedDirectives, (directive) => !A.contains(listed, directive.name))
+  return A.isReadonlyArrayEmpty(missing)
+    ? schema
+    : new G.GraphQLSchema({ ...schema.toConfig(), directives: [...missing, ...schema.getDirectives()] })
+}
 
 // An enum with no values admits no value, so an operation that sends one is refused all the same; graphql-js counts
 // such an enum as invalid, and a server may still list one.

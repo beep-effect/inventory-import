@@ -406,9 +406,33 @@ const fulfill = ({
     .fulfill(reply)
     .pipe(Effect.ignore({ log: "Debug", message: "The page let go of a request before its reply was delivered" }))
 
-const jsonReply = ({ status, json }: { readonly status: number; readonly json: S.Json }): HeldReply => ({
+// A reply capture makes up for a page on another origin names that origin, as its server's own replies do: without
+// it the browser hides the reply from the page, which never learns it was refused or asked for its full query.
+const crossOrigin = (request: HeldRequest): Record<string, string> => {
+  const origin = A.findFirst(R.toEntries(request.headers), ([name]) => Str.toLowerCase(name) === "origin").pipe(
+    O.map(([, value]) => value)
+  )
+  const own = URL.parse(request.url)?.origin
+  return O.isNone(origin) || origin.value === own || origin.value === "null"
+    ? {}
+    : {
+        "access-control-allow-origin": origin.value,
+        "access-control-allow-credentials": "true",
+        vary: "Origin"
+      }
+}
+
+const jsonReply = ({
   status,
-  headers: { "content-type": "application/json" },
+  json,
+  request
+}: {
+  readonly status: number
+  readonly json: S.Json
+  readonly request: HeldRequest
+}): HeldReply => ({
+  status,
+  headers: { "content-type": "application/json", ...crossOrigin(request) },
   body: encoder.encode(
     JsonValue.FromJson.encodeResult(json).pipe(
       Result.getSuccess,
@@ -484,6 +508,7 @@ export const installCaptureHttp = Effect.fn("Map.installCaptureHttp")(function* 
         ? fulfill({
             request,
             reply: jsonReply({
+              request,
               status: 403,
               json: { errors: [{ message: "Request refused", extensions: { code: "FORBIDDEN" } }] }
             })
@@ -619,6 +644,7 @@ export const installCaptureHttp = Effect.fn("Map.installCaptureHttp")(function* 
         return yield* fulfill({
           request,
           reply: jsonReply({
+            request,
             status: 200,
             json: { errors: [{ message: "PersistedQueryNotFound", extensions: { code: "PERSISTED_QUERY_NOT_FOUND" } }] }
           })

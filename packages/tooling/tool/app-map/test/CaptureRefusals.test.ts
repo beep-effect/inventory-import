@@ -76,4 +76,23 @@ describe("a capture's refusals", () => {
       expect(control.isStopped()).toBe(true)
     })
   )
+
+  it.effect(
+    "say each refusal in one line, with its origin and path and whether it counts, never its query",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const lines: Array<string> = []
+      const control = yield* captureRefusals({ hosts, quietHosts, say: (line) => lines.push(line) })
+      control.onRefusal({
+        key: "HTTP",
+        reason: "Denied path",
+        url: "https://app.example.test/admin?token=x",
+        method: "GET"
+      })
+      control.onRefusal({ key: "HTTP", reason: "Refused", url: "https://errors.example.test/envelope", method: "POST" })
+      expect(lines).toEqual([
+        "Refused HTTP GET https://app.example.test/admin: Denied path (1 of 3)",
+        "Refused HTTP POST https://errors.example.test/envelope: Refused (1, not counted)"
+      ])
+    })
+  )
 })

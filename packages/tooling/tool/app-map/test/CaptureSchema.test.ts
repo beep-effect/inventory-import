@@ -1,5 +1,6 @@
 /**
- * A saved schema with an enum of no values still authorizes operations; any other invalid schema does not.
+ * A saved schema with an enum of no values still authorizes operations; any other invalid schema does not. An
+ * introspection answer that lists none of GraphQL's own directives still admits them.
  *
  * @packageDocumentation
  */
@@ -39,6 +40,27 @@ layer(NodeServices.layer)("saved capture schemas", (it) => {
       expect(unknown).toHaveLength(1)
       const failure = yield* Effect.flip(readCaptureSchema({ directory, file: "object.graphql" }))
       expect(failure).toBe("The saved GraphQL schema is invalid. Capture cannot authorize GraphQL operations with it.")
+    })
+  )
+
+  it.effect(
+    "admits GraphQL's own directives when an introspection answer lists none",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      string | PlatformError.PlatformError,
+      FileSystem.FileSystem | Path.Path | Scope.Scope
+    > {
+      const fs = yield* FileSystem.FileSystem
+      const paths = yield* Path.Path
+      const directory = yield* fs.makeTempDirectoryScoped()
+      const answer = G.introspectionFromSchema(G.buildSchema("type Query { name: String, size: Int }"))
+      const bare = { __schema: { ...answer.__schema, directives: [] } }
+      yield* fs.writeFileString(paths.join(directory, "bare.json"), JSON.stringify({ data: bare }))
+      const schema = yield* readCaptureSchema({ directory, file: "bare.json" })
+      const kept = G.validate(schema, G.parse("query ($all: Boolean!) { name size @include(if: $all) }"))
+      expect(kept).toHaveLength(0)
+      const unknown = G.validate(schema, G.parse("{ name @unknown }"))
+      expect(unknown).toHaveLength(1)
     })
   )
 })

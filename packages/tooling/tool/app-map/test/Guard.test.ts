@@ -395,6 +395,18 @@ describe("request policy", () => {
     expect(Decision.guards.Pass(run({ changes: { method: "OPTIONS", headers: {} } }))).toBe(true)
     expect(Decision.guards.Refuse(run({ changes: { method: "OPTIONS", body: json({ query: "{items}" }) } }))).toBe(true)
   })
+  it("passes a client's name and version beside a query, and names any other extension it refuses", () => {
+    const clientLibrary = { name: "a-client", version: "4.0.0" }
+    expect(
+      Decision.guards.Pass(run({ changes: { body: json({ query: "{items}", extensions: { clientLibrary } }) } }))
+    ).toBe(true)
+    expect(reasonOf(run({ changes: { body: json({ query: "{items}", extensions: { tracing: true } }) } }))).toBe(
+      "A GraphQL request's envelope has a field or value the guard does not read: extensions.tracing"
+    )
+    expect(reasonOf(run({ changes: { body: json({ extensions: { clientLibrary } }) } }))).toBe(
+      "A GraphQL request carries no query"
+    )
+  })
   it("accepts socket subscriptions and refuses socket writes", () => {
     const socket = (query: string) =>
       run({
