@@ -241,15 +241,20 @@ export const recordSettings = Effect.fn("Map.recordSettings")(function* (input: 
   )
 })
 
-// The values of `PWDEBUG` with which Playwright opens nothing: unset, empty, "0" or "false".
+// The values of `PWDEBUG` with which Playwright opens nothing, compared as written: unset, empty, "0" or "false".
 const debugOff = ["", "0", "false"]
+// Where Playwright reads `PWDEBUG`, in its order: the first that is set, even to nothing, is the one it uses. Config
+// reads an empty value as unset, so an empty one here passes to the next: that can only refuse more, never less.
+const debugVariables = ["PWDEBUG", "npm_config_pwdebug", "npm_package_config_pwdebug"]
 
 /**
  * Refuse a run while `PWDEBUG` asks Playwright for a debug mode
  *
  * **Details**
  *
- * Playwright reads `PWDEBUG` once, as it loads. Any value but empty, `0` or `false` makes every launch headed and opens
+ * Playwright reads `PWDEBUG` once, as it loads, falling back to `npm_config_pwdebug` and then
+ * `npm_package_config_pwdebug` while the one before is unset, and compares the value as written. Any value but empty,
+ * `0` or `false` (so `" 0"` too) makes every launch headed and opens
  * its inspector on the person's own display when the context starts; `console` instead puts a `playwright` object in
  * every page. Both act past the guard, and removing the variable at launch is too late, so a guarded launch and the
  * runner `map test` starts are refused while it is set, before anything starts.
@@ -257,14 +262,28 @@ const debugOff = ["", "0", "false"]
  * @category programs
  */
 export const refuseDebugMode = Effect.fn("Map.refuseDebugMode")(function* (): Effect.fn.Return<void, string> {
-  const debug = yield* Config.option(Config.String("PWDEBUG")).pipe(
-    Effect.mapError(() => "Could not read the PWDEBUG setting")
+  const settings = yield* Effect.forEach(
+    debugVariables,
+    (name) =>
+      Config.option(Config.String(name)).pipe(
+        Effect.mapBoth({
+          onSuccess: O.map((value) => ({ name, value })),
+          onFailure: () => "Could not read the " + name + " setting"
+        })
+      ),
+    { concurrency: 1 }
   )
-  if (O.isSome(debug) && !A.contains(debugOff, Str.trim(debug.value)))
+  const debug = A.findFirst(settings, O.isSome).pipe(O.flatten)
+  if (O.isSome(debug) && !A.contains(debugOff, debug.value.value))
     return yield* Effect.fail(
-      "PWDEBUG is set to " +
-        debug.value +
-        ": Playwright would open its inspector on your screen, or its console API in the page, past the mapping guard. Unset PWDEBUG and run again."
+      debug.value.name +
+        " is set to " +
+        '"' +
+        debug.value.value +
+        '"' +
+        ": Playwright would open its inspector on your screen, or its console API in the page, past the mapping guard. Unset " +
+        debug.value.name +
+        " and run again."
     )
 })
 

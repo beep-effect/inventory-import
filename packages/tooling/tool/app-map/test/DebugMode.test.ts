@@ -33,10 +33,13 @@ const said = <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<string, ne
     })
   )
 
-const refusedWith = (value: string) =>
-  "PWDEBUG is set to " +
+const refusedWith = (value: string, name = "PWDEBUG") =>
+  name +
+  ' is set to "' +
   value +
-  ": Playwright would open its inspector on your screen, or its console API in the page, past the mapping guard. Unset PWDEBUG and run again."
+  '": Playwright would open its inspector on your screen, or its console API in the page, past the mapping guard. Unset ' +
+  name +
+  " and run again."
 
 it.effect(
   "refuses PWDEBUG set to open the inspector, or the console API",
@@ -44,6 +47,39 @@ it.effect(
     const inspector = yield* said(refuseDebugMode()).pipe(withDebug({ PWDEBUG: "1" }))
     const console = yield* said(refuseDebugMode()).pipe(withDebug({ PWDEBUG: "console" }))
     expect([inspector, console]).toEqual([refusedWith("1"), refusedWith("console")])
+  })
+)
+
+it.effect(
+  "reads PWDEBUG's npm fallbacks in Playwright's order, and compares each value as written",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const runs = yield* Effect.forEach(
+      [
+        { npm_config_pwdebug: "1" },
+        { npm_package_config_pwdebug: "console" },
+        // The first one set wins, even when the next would open the inspector.
+        { PWDEBUG: "0", npm_config_pwdebug: "1" },
+        // Config reads an empty value as unset, so the next is read: refused, where Playwright would open nothing.
+        { npm_config_pwdebug: "", npm_package_config_pwdebug: "1" },
+        { npm_config_pwdebug: "1", npm_package_config_pwdebug: "0" },
+        // Playwright does not trim: these open the inspector.
+        { PWDEBUG: " 0" },
+        { PWDEBUG: " " },
+        { PWDEBUG: "false " }
+      ],
+      (settings) => said(refuseDebugMode()).pipe(withDebug(settings)),
+      { concurrency: 1 }
+    )
+    expect(runs).toEqual([
+      refusedWith("1", "npm_config_pwdebug"),
+      refusedWith("console", "npm_package_config_pwdebug"),
+      "went on",
+      refusedWith("1", "npm_package_config_pwdebug"),
+      refusedWith("1", "npm_config_pwdebug"),
+      refusedWith(" 0"),
+      refusedWith(" "),
+      refusedWith("false ")
+    ])
   })
 )
 
