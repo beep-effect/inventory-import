@@ -20,7 +20,7 @@ import { err, out } from "../../Report.schema.ts"
 import { readLine } from "../../Text.schema.ts"
 import { Runner } from "../Ci/Runner.service.ts"
 import { advancesOfBranch, changeClassesOf, preparedMessage, refusalsOf, reportOf, stepsOf } from "./Commits.rules.ts"
-import type { MessagedCommit } from "./Commits.schema.ts"
+import type { ChangeClass, MessagedCommit } from "./Commits.schema.ts"
 import { CheckPlaces, CommitHeader, GoalPlan, messagedFormat, readMessagedCommits } from "./Commits.schema.ts"
 
 /** The header commitlint's parser reads from a message; a message it cannot read has no type and no scope. */
@@ -144,6 +144,23 @@ export const report = Effect.fn("Commits.report")(function* (input: {
 /** Commit message sources that carry an existing or generated message we leave untouched. */
 const skippedSources: ReadonlyArray<string> = ["merge", "squash", "commit"]
 
+/** The change classes of the currently staged paths, empty when git cannot list them. */
+const stagedClasses = Effect.fnUntraced(function* (): Effect.fn.Return<ReadonlyArray<ChangeClass>, RepoError, Repo> {
+  const repo = yield* Repo
+  const staged = yield* repo.run("git", ["diff", "--cached", "--name-only", "-z"])
+  const paths = staged.code === 0 ? A.filter(Str.split("\u0000")(staged.stdout), Str.isNonEmpty) : []
+  return changeClassesOf(paths)
+})
+
+/** The `Advances` trailer value implied by the current branch, none on detached HEAD or non-goal branches. */
+const branchAdvances = Effect.fnUntraced(function* (): Effect.fn.Return<O.Option<string>, RepoError, Repo> {
+  const repo = yield* Repo
+  const branchRun = yield* repo.run("git", ["symbolic-ref", "--short", "HEAD"])
+  if (branchRun.code !== 0) return O.none()
+  const goalSlugs = yield* foldersOf("goals")
+  return advancesOfBranch({ branch: Str.trim(branchRun.stdout), goals: goalSlugs })
+})
+
 /**
  * Pre-fills a commit message file with `Change-Class:` derived from the staged paths and `Advances:` from a goal
  * branch (`<goal>/...`), leaving any trailer already written untouched. Leaves merge, squash and amend messages
@@ -159,13 +176,8 @@ export const prepare = Effect.fn("Commits.prepare")(function* (input: {
   const repo = yield* Repo
   const file = repo.resolve(input.file)
   if (!(yield* repo.exists(file))) return
-  const staged = yield* repo.run("git", ["diff", "--cached", "--name-only", "-z"])
-  const paths = staged.code === 0 ? A.filter(Str.split("\u0000")(staged.stdout), Str.isNonEmpty) : []
-  const classes = changeClassesOf(paths)
-  const branchRun = yield* repo.run("git", ["symbolic-ref", "--short", "HEAD"])
-  const goalSlugs = branchRun.code === 0 ? yield* foldersOf("goals") : []
-  const advances =
-    branchRun.code === 0 ? advancesOfBranch({ branch: Str.trim(branchRun.stdout), goals: goalSlugs }) : O.none()
+  const classes = yield* stagedClasses()
+  const advances = yield* branchAdvances()
   if (A.isReadonlyArrayEmpty(classes) && O.isNone(advances)) return
   const current = yield* repo.text(file)
   const next = preparedMessage({ message: current, classes, advances })

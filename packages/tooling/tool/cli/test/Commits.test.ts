@@ -315,7 +315,8 @@ describe("preparedMessage", () => {
   })
 
   it("leaves trailers already written by the author untouched", () => {
-    const existing = "feat(repo-cli): add prepare\n\nChange-Class: tooling, doc-comment\nAdvances: goals/commit-record#4\n"
+    const existing =
+      "feat(repo-cli): add prepare\n\nChange-Class: tooling, doc-comment\nAdvances: goals/commit-record#4\n"
     expect(
       preparedMessage({
         message: existing,

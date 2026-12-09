@@ -422,8 +422,8 @@ const endsWithTrailerBlock = (body: ReadonlyArray<string>): boolean => {
 }
 
 /**
- * The `Advances` trailer value a branch name implies: `goals/<slug>` when the branch is `<slug>/...` and `<slug>` is
- * a goal's folder under `goals/`, none for any other branch.
+ * The `Advances` trailer value a branch name implies: the goal reference when the branch begins with a known goal's
+ * slug and a slash, none for any other branch.
  *
  * **Example** (A goal branch gives its Advances value)
  *
@@ -444,6 +444,28 @@ export const advancesOfBranch = (input: {
   const parts = Str.split("/")(input.branch)
   if (A.length(parts) < 2 || !O.exists(A.get(parts, 1), Str.isNonEmpty)) return O.none()
   return O.filter(A.head(parts), (slug) => A.contains(input.goals, slug)).pipe(O.map((slug) => `goals/${slug}`))
+}
+
+/** The trailers missing from `body` that should be added to the commit message. */
+const missingTrailers = (input: {
+  readonly body: ReadonlyArray<string>
+  readonly classes: ReadonlyArray<ChangeClass>
+  readonly advances: O.Option<string>
+}): ReadonlyArray<string> =>
+  A.getSomes([
+    A.isReadonlyArrayNonEmpty(input.classes) && !hasTrailer({ body: input.body, key: "Change-Class" })
+      ? O.some(`Change-Class: ${A.join(input.classes, ", ")}`)
+      : O.none(),
+    O.filter(input.advances, () => !hasTrailer({ body: input.body, key: "Advances" })).pipe(
+      O.map((value) => `Advances: ${value}`)
+    )
+  ])
+
+/** The trailing newline or comment block written after the added trailers. */
+const commentSuffix = (comments: ReadonlyArray<string>): string => {
+  if (A.isReadonlyArrayEmpty(comments)) return "\n"
+  const block = `\n\n${A.join(comments, "\n")}`
+  return Str.endsWith("\n")(block) ? block : `${block}\n`
 }
 
 /**
@@ -473,27 +495,11 @@ export const preparedMessage = (input: {
   readonly advances: O.Option<string>
 }): string => {
   const { body, comments } = splitMessage(input.message)
-  const toAdd = A.getSomes([
-    A.isReadonlyArrayNonEmpty(input.classes) && !hasTrailer({ body, key: "Change-Class" })
-      ? O.some(`Change-Class: ${A.join(input.classes, ", ")}`)
-      : O.none(),
-    O.filter(input.advances, () => !hasTrailer({ body, key: "Advances" })).pipe(
-      O.map((value) => `Advances: ${value}`)
-    )
-  ])
+  const toAdd = missingTrailers({ body, classes: input.classes, advances: input.advances })
   if (A.isReadonlyArrayEmpty(toAdd)) return input.message
-
-  const commentText = A.isReadonlyArrayEmpty(comments) ? "" : `\n${A.join(comments, "\n")}`
-  const suffix = A.isReadonlyArrayEmpty(comments)
-    ? "\n"
-    : Str.endsWith("\n")(commentText)
-      ? commentText
-      : `${commentText}\n`
-
-  if (A.isReadonlyArrayEmpty(body)) {
-    return `\n\n${A.join(toAdd, "\n")}\n${suffix}`
-  }
+  const added = A.join(toAdd, "\n")
+  const suffix = commentSuffix(comments)
+  if (A.isReadonlyArrayEmpty(body)) return `\n\n${added}${suffix}`
   const joiner = endsWithTrailerBlock(body) ? "\n" : "\n\n"
-  const afterTrailers = A.isReadonlyArrayEmpty(comments) ? "" : "\n"
-  return `${A.join(body, "\n")}${joiner}${A.join(toAdd, "\n")}${afterTrailers}${suffix}`
+  return `${A.join(body, "\n")}${joiner}${added}${suffix}`
 }
