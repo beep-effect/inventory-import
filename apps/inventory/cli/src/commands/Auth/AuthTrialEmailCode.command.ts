@@ -58,8 +58,10 @@ const unread = () => failed("Resend could not read the stage's sent mail with th
 
 /** The ids of the mail Resend lists now: a later lookup takes only a message that is not among them. */
 const listedIds = Resend.listEmails({ limit: 20 }).pipe(
-  Effect.mapError(unread),
-  Effect.map(({ data }) => HashSet.fromIterable(A.map(data, (mail) => mail.id)))
+  Effect.mapBoth({
+    onFailure: unread,
+    onSuccess: ({ data }) => HashSet.fromIterable(A.map(data, (mail) => mail.id))
+  })
 )
 
 /**

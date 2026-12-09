@@ -63,7 +63,9 @@ const recordedDeployment = Effect.gen(function* () {
       message: "Removal unverified: deployment identifiers differ from the live readback."
     })
   if (site !== integrationSiteWorker)
-    return yield* CommandFailed.make({ message: `The receipt must name the pinned site Worker ${integrationSiteWorker}.` })
+    return yield* CommandFailed.make({
+      message: `The receipt must name the pinned site Worker ${integrationSiteWorker}.`
+    })
   if (site === model || child === parent)
     return yield* CommandFailed.make({
       message: "The receipt must identify distinct Workers and distinct Neon branches."
