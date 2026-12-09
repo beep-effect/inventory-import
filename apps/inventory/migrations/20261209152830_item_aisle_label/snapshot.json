@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "0edfb9a6-5d8d-47ba-9d26-2cbf5e0fb34f",
+  "id": "b103cf96-8efb-4ff7-82dc-863cef96c31e",
   "prevIds": [
-    "7ee1cf48-561d-4b81-a68c-774d30dde9d3"
+    "9491337e-6bbf-4dfd-9053-04dfbc0755e6"
   ],
   "ddl": [
     {
@@ -16,6 +16,10 @@
     },
     {
       "name": "apikey",
+      "entityType": "tables"
+    },
+    {
+      "name": "deviceCode",
       "entityType": "tables"
     },
     {
@@ -647,6 +651,126 @@
     {
       "table": "apikey",
       "name": "metadata",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "deviceCode",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "deviceCode",
+      "name": "deviceCode",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "deviceCode",
+      "name": "userCode",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "deviceCode",
+      "name": "userId",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "deviceCode",
+      "name": "expiresAt",
+      "type": "date",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "deviceCode",
+      "name": "status",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "deviceCode",
+      "name": "lastPolledAt",
+      "type": "date",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "deviceCode",
+      "name": "pollingInterval",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "deviceCode",
+      "name": "clientId",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "deviceCode",
+      "name": "scope",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "deviceCode",
+      "name": "oauthClientId",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "deviceCode",
+      "name": "resources",
       "type": "text",
       "notNull": false,
       "autoincrement": false,
@@ -5489,6 +5613,34 @@
       "entityType": "indexes"
     },
     {
+      "table": "deviceCode",
+      "name": "deviceCode_deviceCode_uidx",
+      "columns": [
+        {
+          "value": "deviceCode",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "deviceCode",
+      "name": "deviceCode_userCode_uidx",
+      "columns": [
+        {
+          "value": "userCode",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
       "table": "invitation",
       "name": "invitation_organizationId_idx",
       "columns": [
@@ -7856,6 +8008,15 @@
       "entityType": "pks"
     },
     {
+      "table": "deviceCode",
+      "name": "deviceCode_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
       "table": "invitation",
       "name": "invitation_pk",
       "columns": [
@@ -8421,6 +8582,78 @@
       "table": "apikey",
       "name": "apikey_metadata_text",
       "value": "\"metadata\" IS NULL OR typeof(\"metadata\") = 'text'",
+      "entityType": "checks"
+    },
+    {
+      "table": "deviceCode",
+      "name": "deviceCode_id_shape",
+      "value": "\"id\" IS NULL OR (typeof(\"id\") = 'text' AND length(\"id\") BETWEEN 1 AND 64 AND instr(\"id\", char(0)) = 0 AND \"id\" NOT GLOB '*[^A-Za-z0-9_-]*')",
+      "entityType": "checks"
+    },
+    {
+      "table": "deviceCode",
+      "name": "deviceCode_deviceCode_text",
+      "value": "\"deviceCode\" IS NULL OR typeof(\"deviceCode\") = 'text'",
+      "entityType": "checks"
+    },
+    {
+      "table": "deviceCode",
+      "name": "deviceCode_userCode_text",
+      "value": "\"userCode\" IS NULL OR typeof(\"userCode\") = 'text'",
+      "entityType": "checks"
+    },
+    {
+      "table": "deviceCode",
+      "name": "deviceCode_userId_text",
+      "value": "\"userId\" IS NULL OR typeof(\"userId\") = 'text'",
+      "entityType": "checks"
+    },
+    {
+      "table": "deviceCode",
+      "name": "deviceCode_expiresAt_instant",
+      "value": "\"expiresAt\" IS NULL OR strftime('%Y-%m-%dT%H:%M:%fZ', \"expiresAt\", '+0 days') IS \"expiresAt\"",
+      "entityType": "checks"
+    },
+    {
+      "table": "deviceCode",
+      "name": "deviceCode_status_text",
+      "value": "\"status\" IS NULL OR typeof(\"status\") = 'text'",
+      "entityType": "checks"
+    },
+    {
+      "table": "deviceCode",
+      "name": "deviceCode_lastPolledAt_instant",
+      "value": "\"lastPolledAt\" IS NULL OR strftime('%Y-%m-%dT%H:%M:%fZ', \"lastPolledAt\", '+0 days') IS \"lastPolledAt\"",
+      "entityType": "checks"
+    },
+    {
+      "table": "deviceCode",
+      "name": "deviceCode_pollingInterval_integer",
+      "value": "\"pollingInterval\" IS NULL OR typeof(\"pollingInterval\") = 'integer'",
+      "entityType": "checks"
+    },
+    {
+      "table": "deviceCode",
+      "name": "deviceCode_clientId_text",
+      "value": "\"clientId\" IS NULL OR typeof(\"clientId\") = 'text'",
+      "entityType": "checks"
+    },
+    {
+      "table": "deviceCode",
+      "name": "deviceCode_scope_text",
+      "value": "\"scope\" IS NULL OR typeof(\"scope\") = 'text'",
+      "entityType": "checks"
+    },
+    {
+      "table": "deviceCode",
+      "name": "deviceCode_oauthClientId_text",
+      "value": "\"oauthClientId\" IS NULL OR typeof(\"oauthClientId\") = 'text'",
+      "entityType": "checks"
+    },
+    {
+      "table": "deviceCode",
+      "name": "deviceCode_resources_text",
+      "value": "\"resources\" IS NULL OR typeof(\"resources\") = 'text'",
       "entityType": "checks"
     },
     {

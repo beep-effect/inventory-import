@@ -284,7 +284,7 @@ export declare namespace EditedItem {
    *
    * @category models
    */
-  export type Encoded = Omit<ItemEdit.Encoded, "revision">
+  export interface Encoded extends Omit<ItemEdit.Encoded, "revision"> {}
 }
 
 /**
