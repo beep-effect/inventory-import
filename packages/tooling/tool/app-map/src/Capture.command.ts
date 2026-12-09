@@ -7,6 +7,7 @@
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as S from "effect/Schema"
@@ -90,24 +91,34 @@ export const captureCommand = Command.make(
     headless: Flag.Boolean("headless").pipe(
       Flag.withDescription(
         "Run a preconfigured fixture without a visible browser; without it, the browser opens only on the hidden X display APP_MAP_HIDDEN_DISPLAY names"
-      )
+      ),
+      Flag.withDefault(false)
     ),
     signInOnScreen: Flag.Boolean("sign-in-on-screen").pipe(
       Flag.withDescription(
         "Open the sign-in browser on your own screen so you can sign in yourself; the recording browser stays on the hidden display"
-      )
+      ),
+      Flag.withDefault(false)
     ),
     driverEndpoint: Flag.Boolean("driver-endpoint").pipe(
       Flag.withDescription(
         "Open a debugging port on 127.0.0.1 in the recording browser and print it as one JSON line once recording starts, so one driver acts inside the guarded browser. The port closes with the session."
-      )
+      ),
+      Flag.withDefault(false)
+    ),
+    resume: Flag.String("resume").pipe(
+      Flag.withDescription(
+        "Start from the browser profile an earlier run of this target left, named by its run folder (run-AbC123), and the session it holds"
+      ),
+      Flag.optional
     )
   },
   Effect.fn("Map.captureCommand")(function* ({
     target,
     headless,
     signInOnScreen,
-    driverEndpoint
+    driverEndpoint,
+    resume
   }): Effect.fn.Return<
     void,
     string | ReadonlyArray<string> | PlatformError.PlatformError | RecordJournalError | S.SchemaError,
@@ -124,6 +135,7 @@ export const captureCommand = Command.make(
       headless,
       signInOnScreen,
       driverEndpoint,
+      resume: O.getOrUndefined(resume),
       // Sockets first: the page guard refuses a socket kind no route can hold, and capture's own socket route, the later
       // one, takes every WebSocket. Then the browser-wide hold, which installs only on a browser with no page yet.
       install: (input) =>

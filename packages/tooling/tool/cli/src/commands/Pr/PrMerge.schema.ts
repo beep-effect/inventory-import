@@ -1,8 +1,9 @@
 /**
  * What `pr merge` reads and decides, as schemas: a job of a CI run and its state, the pull request's own run on its
  * head and the `main` it tested, `main`'s last finished run, how `main` takes a merge, everything the gate weighs, its
- * answer, what the check of the head merged with the current `main` found, where the pull request stands in the merge
- * queue, what GitHub said to the merge request, and an attempt of a run of `main`.
+ * answer, what the check of the head merged with the current `main` found, why the checks the base requires hold it
+ * back, where the pull request stands in the merge queue, what GitHub said to the merge request, and an attempt of a
+ * run of `main`.
  *
  * **Details**
  *
@@ -666,22 +667,122 @@ export declare namespace RecheckOutcome {
   export type Encoded = Passed.Encoded | Conflict.Encoded | Red.Encoded
 }
 
+const HoldKind = LiteralKit(["Running", "Red"])
+
+/** A check the base requires is still running on the head. */
+class HoldRunning extends S.Opaque<HoldRunning, { readonly brand: unique symbol }>()(
+  S.Struct({ kind: S.tag("Running"), sentence }).pipe(
+    $I.annotate("HoldRunning", { description: "A check the base requires is still running on the head" })
+  )
+) {}
+
+/** A check the base requires ended red on the head. */
+class HoldRed extends S.Opaque<HoldRed, { readonly brand: unique symbol }>()(
+  S.Struct({ kind: S.tag("Red"), sentence }).pipe(
+    $I.annotate("HoldRed", { description: "A check the base requires ended red on the head" })
+  )
+) {}
+
+/**
+ * Why the checks the base requires hold the pull request back
+ *
+ * **Details**
+ *
+ * The checks `main` requires come from more than the pull request's own run (the similar-code review is the Fallow
+ * workflow's). While one has not passed, GitHub does not queue the pull request: it makes the enqueue an auto-merge
+ * request, which queues it later without the gate. So the gate waits while one is running and refuses while one is red,
+ * and submits nothing until every one has passed.
+ *
+ * @category models
+ */
+export const RequiredHold = HoldKind.mapMembers(() => Tuple.make(HoldRunning, HoldRed)).pipe(
+  S.toTaggedUnion("kind"),
+  $I.annotate("RequiredHold", { description: "Why the checks the base requires hold the pull request back" })
+)
+
+export type RequiredHold = typeof RequiredHold.Type
+export declare namespace RequiredHold {
+  /**
+   * A check the base requires is still running on the head.
+   *
+   * @category models
+   */
+  export type Running = Extract<RequiredHold, { readonly kind: "Running" }>
+  /**
+   * The `Running` hold's wire form.
+   *
+   * @category models
+   */
+  export namespace Running {
+    /**
+     * The `Running` hold on the wire.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly kind: "Running"
+      readonly sentence: string
+    }
+  }
+  /**
+   * A check the base requires ended red on the head.
+   *
+   * @category models
+   */
+  export type Red = Extract<RequiredHold, { readonly kind: "Red" }>
+  /**
+   * The `Red` hold's wire form.
+   *
+   * @category models
+   */
+  export namespace Red {
+    /**
+     * The `Red` hold on the wire.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly kind: "Red"
+      readonly sentence: string
+    }
+  }
+  /**
+   * `RequiredHold` on the wire.
+   *
+   * @category models
+   */
+  export type Encoded = Running.Encoded | Red.Encoded
+}
+
 /** A place in the merge queue, the first being 1, as GitHub counts them. */
 const place = (description: string) => S.Int.check(S.isGreaterThanOrEqualTo(1)).pipe(S.annotateKey({ description }))
 
 /**
- * Where a pull request stands as GitHub has it now: its head, and its place in the merge queue when it is in it.
+ * Where a pull request stands as GitHub has it now: its head, its place in the merge queue when it is in it, and
+ * whether GitHub holds an auto-merge request for it.
+ *
+ * **Details**
+ *
+ * GitHub makes an enqueue an auto-merge request while a check it requires has not passed, and that request queues the
+ * pull request later without the gate.
  *
  * @category models
  */
 export class QueueStanding extends S.Opaque<QueueStanding, { readonly brand: unique symbol }>()(
   S.Struct({
     head: commit("Its head commit as GitHub has it now"),
-    position: place("Its place in the merge queue, when it is in it").pipe(S.OptionFromOptionalKey)
+    position: place("Its place in the merge queue, when it is in it").pipe(S.OptionFromOptionalKey),
+    autoMerge: S.Boolean.pipe(
+      S.annotateKey({
+        description:
+          "Whether GitHub holds an auto-merge request for it, which queues it on its own once its required checks pass"
+      }),
+      S.withConstructorDefault(Effect.succeed(false))
+    )
   }).pipe(
     $I.annotate("QueueStanding", {
       description:
-        "Where a pull request stands as GitHub has it now: its head, and its place in the merge queue when it is in it."
+        "Where a pull request stands as GitHub has it now: its head, its place in the merge queue when it is in it, and whether GitHub holds an auto-merge request for it."
     })
   )
 ) {}
@@ -695,6 +796,7 @@ export declare namespace QueueStanding {
   export interface Encoded {
     readonly head: string
     readonly position?: number
+    readonly autoMerge: boolean
   }
 }
 
