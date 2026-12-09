@@ -11,8 +11,10 @@ import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import * as Formatter from "effect/Formatter"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
@@ -168,7 +170,13 @@ layer(NodeServices.layer)("recording handoff", (it) => {
             })
           })
         )
-        expect(landingCounts).toHaveLength(2)
+        // A session that stopped before the landing page says where, in the phases it reached and its failure.
+        const stoppedAt =
+          "phases " +
+          A.join(phases, ", ") +
+          "; " +
+          Result.match(outcomeResult, { onFailure: Formatter.format, onSuccess: () => "the session completed" })
+        expect(landingCounts, stoppedAt).toHaveLength(2)
         expect(landingCounts[1]).toBeGreaterThan(landingCounts[0] ?? 0)
         const runs = yield* fs.readDirectory(target.folders.raw)
         expect(runs).toHaveLength(1)
