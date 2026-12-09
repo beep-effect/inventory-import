@@ -136,7 +136,7 @@ export declare namespace Pin {
    */
   export interface Encoded {
     readonly commit: string
-    readonly pullRequest?: number
+    readonly pullRequest?: PullRequestNumber.Encoded
     readonly pinnedOn: string
     readonly packages: ReadonlyArray<PinnedPackage.Encoded>
   }
