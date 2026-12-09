@@ -62,9 +62,10 @@ module confirmWalk {
   pure def writerMayRun(st: State): bool =
     st.phase == "Confirmed" or st.phase == "Written" or broken("NoRunGuard")
 
-  // Every row the writer sent has its stored row: the piece's wait on `ItemRows`.
+  // Every create the writer sent has its stored row: the piece's wait on `ItemRows`, which an edit made since does
+  // not answer (the replay found the first version of this rule, which asked only of unchanged items, wrong).
   pure def writerCaughtUp(st: State): bool =
-    broken("NoWait") or ITEMS.forall(i => st.item.get(i) == "Stored" implies st.rows.get(i))
+    broken("NoWait") or ITEMS.forall(i => (st.item.get(i) == "Stored" or st.item.get(i) == "Edited") implies st.rows.get(i))
 
   pure def writerStep(st: State, k: int): State = {
     val r = st.writers[k]
