@@ -353,3 +353,147 @@ export const reportOf = (input: { readonly range: string; readonly lines: Readon
     A.map(input.lines, (line) => line.text),
     "\n"
   )}\n~~~\n`
+
+/** Whether a line starts a git scissors cut, after which git ignores everything. */
+const isScissors = (line: string): boolean => /^#\s*-{8,}\s*>8\s*-{8,}\s*$/.test(line)
+
+/** Whether a line is a git trailer (`Key: value`). */
+const isTrailerLine = (line: string): boolean => /^[A-Za-z][A-Za-z0-9-]*:\s/.test(line)
+
+/** Whether the body already holds a trailer with the given key (case-insensitive). */
+const hasTrailer = (input: { readonly body: ReadonlyArray<string>; readonly key: string }): boolean => {
+  const prefix = `${Str.toLowerCase(input.key)}:`
+  return A.some(input.body, (line) => Str.startsWith(prefix)(Str.toLowerCase(line)))
+}
+
+/** Splits a commit message into its body lines and any trailing git comment or scissors block. */
+const splitMessage = (
+  message: string
+): { readonly body: ReadonlyArray<string>; readonly comments: ReadonlyArray<string> } => {
+  const lines = Str.split("\n")(message)
+  const scissorsAt = A.findFirstIndex(lines, isScissors)
+  const beforeScissors = O.match(scissorsAt, {
+    onNone: () => lines,
+    onSome: (index) => A.take(lines, index)
+  })
+  const afterScissors = O.match(scissorsAt, {
+    onNone: (): ReadonlyArray<string> => [],
+    onSome: (index) => A.drop(lines, index)
+  })
+  const lastBodyIndex = A.findLastIndex(
+    beforeScissors,
+    (line) => Str.isNonEmpty(Str.trim(line)) && !Str.startsWith("#")(line)
+  )
+  return O.match(lastBodyIndex, {
+    onNone: () => {
+      const firstComment = A.findFirstIndex(beforeScissors, (line) => Str.startsWith("#")(line))
+      const leadingComments = O.match(firstComment, {
+        onNone: (): ReadonlyArray<string> => [],
+        onSome: (index) => A.drop(beforeScissors, index)
+      })
+      return { body: [], comments: [...leadingComments, ...afterScissors] }
+    },
+    onSome: (index) => {
+      const body = A.take(beforeScissors, index + 1)
+      const tail = A.drop(beforeScissors, index + 1)
+      const firstComment = A.findFirstIndex(tail, (line) => Str.startsWith("#")(line))
+      const trailingComments = O.match(firstComment, {
+        onNone: (): ReadonlyArray<string> => [],
+        onSome: (commentIndex) => A.drop(tail, commentIndex)
+      })
+      return { body, comments: [...trailingComments, ...afterScissors] }
+    }
+  })
+}
+
+/** Whether `body` ends with a trailer paragraph separated from the subject by at least one blank line. */
+const endsWithTrailerBlock = (body: ReadonlyArray<string>): boolean => {
+  const lastBlank = A.findLastIndex(body, (line) => Str.isEmpty(Str.trim(line)))
+  return O.match(lastBlank, {
+    onNone: () => false,
+    onSome: (index) => {
+      const lastParagraph = A.drop(body, index + 1)
+      return (
+        A.isReadonlyArrayNonEmpty(lastParagraph) &&
+        A.every(lastParagraph, (line) => isTrailerLine(line) || Str.startsWith(" ")(line) || Str.startsWith("\t")(line))
+      )
+    }
+  })
+}
+
+/**
+ * The `Advances` trailer value a branch name implies: `goals/<slug>` when the branch is `<slug>/...` and `<slug>` is
+ * a goal's folder under `goals/`, none for any other branch.
+ *
+ * **Example** (A goal branch gives its Advances value)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { advancesOfBranch } from "./Commits.rules.ts"
+ *
+ * advancesOfBranch({ branch: "commit-record/step-4-prepare", goals: ["commit-record"] })
+ * // => O.some("goals/commit-record")
+ * ```
+ *
+ * @category getters
+ */
+export const advancesOfBranch = (input: {
+  readonly branch: string
+  readonly goals: ReadonlyArray<string>
+}): O.Option<string> => {
+  const parts = Str.split("/")(input.branch)
+  if (A.length(parts) < 2 || !O.exists(A.get(parts, 1), Str.isNonEmpty)) return O.none()
+  return O.filter(A.head(parts), (slug) => A.contains(input.goals, slug)).pipe(O.map((slug) => `goals/${slug}`))
+}
+
+/**
+ * A commit message with the missing `Change-Class` and `Advances` trailers added before any git comment block:
+ * leaves any trailer the author already wrote untouched, appends to an existing trailer block when one is there,
+ * or opens a new one after a blank line.
+ *
+ * **Example** (Adding both trailers to a subject)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { preparedMessage } from "./Commits.rules.ts"
+ *
+ * preparedMessage({
+ *   message: "feat(repo-cli): add prepare\n",
+ *   classes: ["tooling"],
+ *   advances: O.some("goals/commit-record")
+ * })
+ * // => "feat(repo-cli): add prepare\n\nChange-Class: tooling\nAdvances: goals/commit-record\n"
+ * ```
+ *
+ * @category formatting
+ */
+export const preparedMessage = (input: {
+  readonly message: string
+  readonly classes: ReadonlyArray<ChangeClass>
+  readonly advances: O.Option<string>
+}): string => {
+  const { body, comments } = splitMessage(input.message)
+  const toAdd = A.getSomes([
+    A.isReadonlyArrayNonEmpty(input.classes) && !hasTrailer({ body, key: "Change-Class" })
+      ? O.some(`Change-Class: ${A.join(input.classes, ", ")}`)
+      : O.none(),
+    O.filter(input.advances, () => !hasTrailer({ body, key: "Advances" })).pipe(
+      O.map((value) => `Advances: ${value}`)
+    )
+  ])
+  if (A.isReadonlyArrayEmpty(toAdd)) return input.message
+
+  const commentText = A.isReadonlyArrayEmpty(comments) ? "" : `\n${A.join(comments, "\n")}`
+  const suffix = A.isReadonlyArrayEmpty(comments)
+    ? "\n"
+    : Str.endsWith("\n")(commentText)
+      ? commentText
+      : `${commentText}\n`
+
+  if (A.isReadonlyArrayEmpty(body)) {
+    return `\n\n${A.join(toAdd, "\n")}\n${suffix}`
+  }
+  const joiner = endsWithTrailerBlock(body) ? "\n" : "\n\n"
+  const afterTrailers = A.isReadonlyArrayEmpty(comments) ? "" : "\n"
+  return `${A.join(body, "\n")}${joiner}${A.join(toAdd, "\n")}${afterTrailers}${suffix}`
+}

@@ -20,3 +20,10 @@ pre-commit:
     # commit changes nothing. It never refuses a commit; hosted CI's `lockfile:check` stays the check.
     - name: lockfile
       run: bun run --silent beep deps lockfile --staged || true
+prepare-commit-msg:
+  follow: true
+  jobs:
+    # Pre-fills Change-Class from the staged paths and Advances from a <goal>/... branch, keeping any trailer already
+    # written. Never refuses a commit; hosted CI's commit check is the check.
+    - name: trailers
+      run: bun run --silent beep commits prepare "{1}" {2} || true
