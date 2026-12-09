@@ -136,20 +136,28 @@ const translate = Effect.fn("I18n.translate")(function* (input: {
 const descendants = (input: { readonly node: ts.Node; readonly file: ts.SourceFile }): ReadonlyArray<ts.Node> =>
   A.flatMap(input.node.getChildren(input.file), (node) => A.prepend(descendants({ node, file: input.file }), node))
 
+/** The text an expression binds when it is a `bindings.text("...")` call. */
+const boundText = (expression: ts.Expression): O.Option<string> => {
+  if (!ts.isCallExpression(expression) || !ts.isPropertyAccessExpression(expression.expression)) return O.none()
+  if (expression.expression.name.text !== "text") return O.none()
+  const value = expression.arguments[0]
+  return value !== undefined && ts.isStringLiteral(value) ? O.some(value.text) : O.none()
+}
+
+/** One `NAME: bindings.text("...")` property as its name and text, or nothing for any other node. */
+const textBinding = (node: ts.Node): ReadonlyArray<readonly [string, string]> => {
+  if (!ts.isPropertyAssignment(node) || !ts.isIdentifier(node.name)) return []
+  const name = node.name.text
+  return boundText(node.initializer).pipe(
+    O.map((text) => [name, text] as const),
+    O.toArray
+  )
+}
+
 /** The settings cloudflare.config.ts binds as text (`AI_MODEL: bindings.text("...")`), by name; read, never run. */
 const textBindings = (input: { readonly path: string; readonly source: string }): Record<string, string> => {
   const file = ts.createSourceFile(input.path, input.source, ts.ScriptTarget.Latest, true)
-  return R.fromEntries(
-    A.flatMap(descendants({ node: file, file }), (node) => {
-      if (!ts.isPropertyAssignment(node) || !ts.isIdentifier(node.name)) return []
-      const call = node.initializer
-      if (!ts.isCallExpression(call) || !ts.isPropertyAccessExpression(call.expression)) return []
-      const value = call.arguments[0]
-      return call.expression.name.text === "text" && value !== undefined && ts.isStringLiteral(value)
-        ? [[node.name.text, value.text] as const]
-        : []
-    })
-  )
+  return R.fromEntries(A.flatMap(descendants({ node: file, file }), textBinding))
 }
 
 const configuredModel = Effect.fn("I18n.configuredModel")(function* (): Effect.fn.Return<

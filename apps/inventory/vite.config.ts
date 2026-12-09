@@ -214,13 +214,35 @@ const usedSourcesOnly = (): Plugin => ({
   }
 })
 
+/** The dev server's HTTPS options, when the certificate and its key are both set. */
+const httpsOptions = (settings: BuildSettings): { readonly https?: { cert: string; key: string } } =>
+  settings.httpsCertificate !== undefined && settings.httpsKey !== undefined
+    ? { https: { cert: settings.httpsCertificate, key: settings.httpsKey } }
+    : {}
+
+/** The preview server's proxy, when the preview forwards to a deployed origin. */
+const previewProxy = (settings: BuildSettings): Pick<NonNullable<UserConfig["preview"]>, "proxy"> =>
+  settings.previewOrigin === undefined ? {} : { proxy: { "/": { target: settings.previewOrigin, ws: true } } }
+
+/**
+ * The Cloudflare plugin that runs the Worker, unless Alchemy injects its own or the preview forwards elsewhere.
+ * The Worker is the app's Cloudflare config, typed by the app's own `Env`, so the plugin writes no types. Its local
+ * database is the one `bun run db migrate` writes, in the folder `wrangler d1` keeps it.
+ */
+const workerPlugins = (settings: BuildSettings, local: ReadonlyArray<string>): ReadonlyArray<PluginOption> =>
+  settings.servedByAlchemy || settings.previewOrigin !== undefined
+    ? []
+    : [
+        cloudflare({
+          types: { generate: false },
+          config: withLocalSettings(local),
+          persistState: { path: settings.localState ?? ".wrangler/state" }
+        })
+      ]
+
 /** The configuration for one run of Vite, given the names `.dev.vars` sets. */
 const configFor = ({ mode, local }: { readonly mode: string; readonly local: ReadonlyArray<string> }): UserConfig => {
   const settings = buildSettings(mode)
-  const https =
-    settings.httpsCertificate !== undefined && settings.httpsKey !== undefined
-      ? { cert: settings.httpsCertificate, key: settings.httpsKey }
-      : undefined
   return {
     plugins: [
       ...bundleReport(settings),
@@ -229,17 +251,7 @@ const configFor = ({ mode, local }: { readonly mode: string; readonly local: Rea
       compressPreview(settings),
       react(),
       tailwindcss(),
-      ...(settings.servedByAlchemy || settings.previewOrigin !== undefined
-        ? []
-        : [
-            // The Worker is the app's Cloudflare config, typed by the app's own `Env`, so the plugin writes no types.
-            // Its local database is the one `bun run db migrate` writes, in the folder `wrangler d1` keeps it.
-            cloudflare({
-              types: { generate: false },
-              config: withLocalSettings(local),
-              persistState: { path: settings.localState ?? ".wrangler/state" }
-            })
-          ])
+      ...workerPlugins(settings, local)
     ],
     resolve: {
       alias: { "@": fileURLToPath(new URL("./src/web", import.meta.url)) }
@@ -247,11 +259,8 @@ const configFor = ({ mode, local }: { readonly mode: string; readonly local: Rea
     // `cors: false`: Vite's dev and preview servers otherwise answer any localhost origin with
     // Access-Control-Allow-Origin, so another app on this machine could read this API's answers. The Worker grants no
     // origin access, and neither do the servers in front of it.
-    server: { port: 5173, strictPort: false, cors: false, ...(https === undefined ? {} : { https }) },
-    preview: {
-      cors: false,
-      ...(settings.previewOrigin === undefined ? {} : { proxy: { "/": { target: settings.previewOrigin, ws: true } } })
-    },
+    server: { port: 5173, strictPort: false, cors: false, ...httpsOptions(settings) },
+    preview: { cors: false, ...previewProxy(settings) },
     // The file reader's worker is reached only through `new URL(..., import.meta.url)`, which Vite's scan of the page
     // does not follow, so its modules were found on the first file, optimised and the page reloaded: the first file
     // on a cold dev server stopped before it was saved. The worker is a scan entry beside the page, so whatever it
