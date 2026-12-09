@@ -24,6 +24,7 @@ import * as G from "graphql"
 
 import { JsonValue, UnknownValue } from "@beep/schema/Wire"
 
+import { fieldAt } from "../../src/Operations.rules.ts"
 import { originFor } from "./Loopback.fixture.ts"
 
 /** The record store's GraphQL schema: records, lines under a record, an invite and a setting. */
@@ -78,10 +79,6 @@ interface Rec {
 export const seededId = "seed-1"
 
 const text = (value: unknown): string => (P.isString(value) ? value : "")
-const field =
-  (key: string) =>
-  (value: unknown): unknown =>
-    P.isObject(value) && P.hasProperty(value, key) ? value[key] : undefined
 
 const makeStore = () => {
   const records = MutableHashMap.empty<string, Rec>()
@@ -113,31 +110,31 @@ const makeStore = () => {
 type Store = ReturnType<typeof makeStore>
 
 const renameAll = ({ store, input }: { readonly store: Store; readonly input: unknown }) => {
-  const ids = field("ids")(input)
-  const name = text(field("name")(input))
+  const ids = fieldAt("ids")(input)
+  const name = text(fieldAt("name")(input))
   return A.isArray(ids) ? A.getSomes(A.map(ids, (id) => store.rename({ id: text(id), name }))) : []
 }
 
 const rootValue = (store: Store) => ({
   records: () => store.all(),
-  record: (args: unknown) => O.getOrNull(store.get(text(field("id")(args)))),
+  record: (args: unknown) => O.getOrNull(store.get(text(fieldAt("id")(args)))),
   settings: () => [{ key: "theme", value: "plain" }],
-  createRecord: (args: unknown) => store.create(text(field("name")(field("input")(args)))),
+  createRecord: (args: unknown) => store.create(text(fieldAt("name")(fieldAt("input")(args)))),
   renameRecords: (args: unknown) => renameAll({ store, input: args }),
-  deleteRecord: (args: unknown) => store.remove(text(field("id")(args))),
+  deleteRecord: (args: unknown) => store.remove(text(fieldAt("id")(args))),
   addLine: (args: unknown) =>
-    O.getOrNull(store.addLine({ recordId: text(field("recordId")(args)), body: text(field("text")(args)) })),
+    O.getOrNull(store.addLine({ recordId: text(fieldAt("recordId")(args)), body: text(fieldAt("text")(args)) })),
   refreshSession: () => true,
-  inviteMember: (args: unknown) => ({ id: store.fresh("invite"), email: text(field("email")(args)) }),
-  updateSetting: (args: unknown) => ({ key: text(field("key")(args)), value: text(field("value")(args)) })
+  inviteMember: (args: unknown) => ({ id: store.fresh("invite"), email: text(fieldAt("email")(args)) }),
+  updateSetting: (args: unknown) => ({ key: text(fieldAt("key")(args)), value: text(fieldAt("value")(args)) })
 })
 
 const execute = ({ store, envelope }: { readonly store: Store; readonly envelope: unknown }): G.ExecutionResult => {
   const outcome = Result.try(() => {
-    const document = G.parse(text(field("query")(envelope)))
+    const document = G.parse(text(fieldAt("query")(envelope)))
     const invalid = G.validate(recordsSchema, document)
     if (A.isReadonlyArrayNonEmpty(invalid)) return { errors: invalid }
-    const variables = field("variables")(envelope)
+    const variables = fieldAt("variables")(envelope)
     return G.executeSync({
       schema: recordsSchema,
       document,
@@ -163,7 +160,7 @@ const answerGraphql = ({
   readonly mode: (typeof introspectionModes)[number]
 }) => {
   const envelope = O.getOrUndefined(JsonValue.FromJson.decodeOption(body))
-  if (Str.includes("__schema")(text(field("query")(envelope)))) {
+  if (Str.includes("__schema")(text(fieldAt("query")(envelope)))) {
     if (mode === "Unauthorized") return Effect.succeed(HttpServerResponse.empty({ status: 401 }))
     if (mode === "Disabled")
       return HttpServerResponse.json({ data: null, errors: [{ message: "Introspection is not allowed" }] })
@@ -190,7 +187,7 @@ const routes: ReadonlyArray<RestRoute> = [
   {
     method: "POST",
     path: /^\/records$/,
-    answer: ({ store, input }) => HttpServerResponse.json(store.create(text(field("name")(input))), created)
+    answer: ({ store, input }) => HttpServerResponse.json(store.create(text(fieldAt("name")(input))), created)
   },
   {
     method: "PATCH",
@@ -201,7 +198,7 @@ const routes: ReadonlyArray<RestRoute> = [
     method: "PATCH",
     path: /^\/records\/([^/]+)$/,
     answer: ({ store, input, id }) =>
-      HttpServerResponse.json(store.rename({ id, name: text(field("name")(input)) }).pipe(O.getOrNull))
+      HttpServerResponse.json(store.rename({ id, name: text(fieldAt("name")(input)) }).pipe(O.getOrNull))
   },
   {
     method: "DELETE",
@@ -213,7 +210,7 @@ const routes: ReadonlyArray<RestRoute> = [
     path: /^\/records\/([^/]+)\/lines$/,
     answer: ({ store, input, id }) =>
       HttpServerResponse.json(
-        store.addLine({ recordId: id, body: text(field("text")(input)) }).pipe(O.getOrNull),
+        store.addLine({ recordId: id, body: text(fieldAt("text")(input)) }).pipe(O.getOrNull),
         created
       )
   },
@@ -222,12 +219,12 @@ const routes: ReadonlyArray<RestRoute> = [
     method: "POST",
     path: /^\/invites$/,
     answer: ({ store, input }) =>
-      HttpServerResponse.json({ id: store.fresh("invite"), email: text(field("email")(input)) }, created)
+      HttpServerResponse.json({ id: store.fresh("invite"), email: text(fieldAt("email")(input)) }, created)
   },
   {
     method: "PUT",
     path: /^\/settings\/([^/]+)$/,
-    answer: ({ input, id }) => HttpServerResponse.json({ key: id, value: text(field("value")(input)) })
+    answer: ({ input, id }) => HttpServerResponse.json({ key: id, value: text(fieldAt("value")(input)) })
   }
 ]
 
@@ -278,9 +275,9 @@ const serveSocket = Effect.fnUntraced(function* ({
       const body = P.isString(frame) ? frame : new TextDecoder().decode(frame)
       arrive({ transport: "Socket", method: "FRAME", path: "/graphql", body, authorization: "" })
       const message = O.getOrUndefined(JsonValue.FromJson.decodeOption(body))
-      const id = text(field("id")(message))
-      if (field("type")(message) !== "subscribe") continue
-      const result = plainResult(execute({ store, envelope: field("payload")(message) }))
+      const id = text(fieldAt("id")(message))
+      if (fieldAt("type")(message) !== "subscribe") continue
+      const result = plainResult(execute({ store, envelope: fieldAt("payload")(message) }))
       const next = yield* UnknownValue.FromJson.encodeUnknownEffect({ id, type: "next", payload: result })
       yield* writer.write(next)
       const complete = yield* JsonValue.FromJson.encodeEffect({ id, type: "complete" })

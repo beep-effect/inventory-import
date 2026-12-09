@@ -12,8 +12,9 @@ import * as S from "effect/Schema"
 
 import { TakeBackWalk } from "../../Import/values/TakeBackWalk.value.ts"
 import { $I } from "../../internal/identity.ts"
-import { Change } from "../../values/Change.value.ts"
+import type { Change } from "../../values/Change.value.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
+import { takenBackBy } from "./BatchTookBack.value.ts"
 import { InputPlace } from "./InputPlace.value.ts"
 
 /**
@@ -31,13 +32,7 @@ export class BatchWalked extends S.Opaque<BatchWalked, { readonly brand: unique 
   S.Struct({
     place: InputPlace,
     importId: ImportKey.pipe(S.annotateKey({ description: "The import taken back" })),
-    change: Change.pipe(S.annotateKey({ description: "The change of the import the take-back was recorded at" })),
-    by: S.String.pipe(S.annotateKey({ description: "The id of the member who took it back" })),
-    byName: S.String.check(S.isMinLength(1)).pipe(
-      S.annotateKey({
-        description: 'Their name, read from the member record now; "A former member" once there is none'
-      })
-    ),
+    ...takenBackBy(),
     at: S.DateTimeUtc.pipe(S.annotateKey({ description: "When the walk of the take-back's items was recorded" })),
     walk: TakeBackWalk.annotateKey({ description: "What the walk removed, put back and kept, and each kept row" })
   }).pipe(

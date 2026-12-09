@@ -20,6 +20,25 @@
     "react/refs": "off",
     "eslint/no-control-regex": "off",
     "eslint/require-yield": "off",
-    "oxc/number-arg-out-of-range": "off"
-  }
+    "oxc/number-arg-out-of-range": "off",
+    // These four are errors by Benjamin's answers to the same audit, one decision per rule
+    // (explorations/ideal-architecture/decisions/2026-12-08-*-is-a-ci-law.md). A package config does not inherit this
+    // file, so each one repeats them; names starting `_` stay allowed for no-unused-vars.
+    "eslint/no-unused-vars": [
+      "error",
+      {
+        "argsIgnorePattern": "^_",
+        "varsIgnorePattern": "^_",
+        "caughtErrorsIgnorePattern": "^_",
+        "destructuredArrayIgnorePattern": "^_"
+      }
+    ],
+    "eslint/no-useless-escape": "error",
+    "eslint/no-loss-of-precision": "error",
+    "eslint/no-extra-boolean-cast": "error"
+  },
+  // The skills under `.agents/` carry their own scripts, which no package's lint reads; without this line
+  // `lint:fix --full` lints them by this file and fails on code this repository does not own
+  // (apps/inventory/.oxlintrc.json ignores the same folder).
+  "ignorePatterns": [".agents/**"]
 }

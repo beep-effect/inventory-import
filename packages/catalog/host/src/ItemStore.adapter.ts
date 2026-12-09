@@ -33,7 +33,7 @@ import { D1, NoRows } from "@beep/d1/D1"
 import type { D1Error } from "@beep/d1/D1Error"
 import { D1Instant } from "@beep/d1/D1Instant"
 import type { DrizzleBuilders } from "@beep/d1/Drizzle"
-import { Drizzle } from "@beep/d1/Drizzle"
+import { Drizzle, drizzleReads } from "@beep/d1/Drizzle"
 import * as Span from "@beep/observability/Span"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
@@ -58,7 +58,7 @@ import { ItemStore } from "@inventory/catalog-domain/Item/ItemStore.port"
 import { sameAsEdit } from "@inventory/catalog-domain/Item/StoredItemEdit.rules"
 import { EditOutcome } from "@inventory/catalog-domain/Item/values/EditOutcome.value"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
-import { Invariant } from "@inventory/kernel/Invariant"
+import { Invariant, ownValue } from "@inventory/kernel/Invariant"
 import { Member } from "@inventory/kernel/Member"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
@@ -67,8 +67,6 @@ import { actingOperatorName, activityColumns } from "./internal/auditLine.ts"
 import { $I } from "./internal/identity.ts"
 import { StoredItemFromRow } from "./internal/itemRow.ts"
 import { itemSelection } from "./internal/itemSelection.ts"
-import { ownValue } from "./internal/ownValue.ts"
-import { drizzleReads } from "./internal/reads.ts"
 import { stockingColumns, stockingToColumns } from "./internal/stockingColumns.ts"
 import type { StorageFailure } from "./internal/storage.ts"
 import { storageRefused } from "./internal/storage.ts"
@@ -550,18 +548,28 @@ export const ItemStoreD1 = Layer.effect(
           : sql`0`
       })
     )
+    // The organization's items counted by the value of one column, a row for each value.
+    const countedBy = ({
+      db,
+      column,
+      org
+    }: {
+      readonly db: DrizzleBuilders
+      // literal-case: names of the D1 columns whose options are counted
+      readonly column: "category" | "uom" | "isActive" | "lotTracked"
+      readonly org: string
+    }) =>
+      db
+        .select({ value: sql`${item[column]}`.as("value"), count: sql<number>`COUNT(*)`.as("count") })
+        .from(item)
+        .where(eq(item.organizationId, org))
+        .groupBy(item[column])
     // literal-case: names of the D1 columns whose options are counted
     const countsOf = (column: "category" | "uom") =>
       Drizzle.statement({
         Request: OrganizationId,
         Result: Counts,
-        build: ({ request: org, db }) =>
-          db
-            .select({ value: sql<string>`${item[column]}`.as("value"), count: sql<number>`COUNT(*)`.as("count") })
-            .from(item)
-            .where(eq(item.organizationId, org))
-            .groupBy(item[column])
-            .orderBy(item[column])
+        build: ({ request: org, db }) => countedBy({ db, column, org }).orderBy(item[column])
       })
     // Active and lot tracked are stored as 1 and 0 and offered as "true" and "false", the words a filter sends back.
     // literal-case: names of the D1 flag columns whose options are counted
@@ -569,13 +577,7 @@ export const ItemStoreD1 = Layer.effect(
       Drizzle.statement({
         Request: OrganizationId,
         Result: S.Array(S.Struct({ ...Counts.value.fields, value: S.flip(FlagOperand) })),
-        build: ({ request: org, db }) =>
-          db
-            .select({ value: sql<number>`${item[column]}`.as("value"), count: sql<number>`COUNT(*)`.as("count") })
-            .from(item)
-            .where(eq(item.organizationId, org))
-            .groupBy(item[column])
-            .orderBy(desc(item[column]))
+        build: ({ request: org, db }) => countedBy({ db, column, org }).orderBy(desc(item[column]))
       })
     const categoryCounts = yield* countsOf("category")
     const uomCounts = yield* countsOf("uom")

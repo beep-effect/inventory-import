@@ -17,6 +17,8 @@
  *   to the commit it checked.
  * - `ci security <base> [<pr>]` (fallow.yml, `audit`): fallow's security candidates, in the summary and a sticky
  *   comment.
+ * - `ci similar-code <candidates>...` (fallow.yml, `similar-code-review`): complete similar-code discoveries, each of
+ *   their candidates with a verdict.
  * - `ci nightly-failed <sentence>` (proofs-nightly.yml, five jobs): the issue a failed night opens or comments on.
  * - `ci pre-push` and `ci preflight`: the publication check of a push, in a lease folder on disk.
  * - `ci leftovers [--remove] [--legacy-in <folder>]…`: what the publication check left, and its removal.
@@ -24,7 +26,7 @@
  *   for a runner and their work.
  * - `ci census-pulls [--since <instant>] [--until <instant>] [--json]`: runs and billed job-minutes for each merged pull
  *   request, and the time from a push to both required gates by class of change.
- * - `ci plan [--github] [--verify <partition>] <base>`: the partitions a run allocates from the partition table, and
+ * - `ci plan [--github] [--verify <partition>]... <base>`: the partitions a run allocates from the partition table, and
  *   the check an allocated job runs on the plan it was given.
  *
  * @packageDocumentation
@@ -63,6 +65,7 @@ import { ciNotHeldCommand } from "./Hold.command.ts"
 import { prePush, preflight } from "./PrePush.task.ts"
 import { PrePushLeases, ciLeftovers } from "./PrePushLeases.service.ts"
 import { RunnerLive } from "./Runner.service.ts"
+import { similarCodeStep, verdictsFile } from "./SimilarCode.task.ts"
 
 const commit = Argument.String("commit").pipe(Argument.withDescription("The commit CI checked, its full hash"))
 
@@ -81,7 +84,7 @@ export const ciLedgerBaseCommand = Command.make("ledger-base", {}, () => ledgerB
     "On a push: an earlier passing push that holds every ledger, or where it and HEAD meet, as the step's `ledger_base`"
   ),
   Command.withDescription(
-    "`ci.yml`, job `rest`, on a push: the base the bans' ledgers are compared with, as the step's `ledger_base`. On main, try recent passing pushes and then the push's `BEFORE`. On release branches, try the last passing push. Take the first candidate that holds every ledger and is an ancestor of HEAD, or an earlier merge base that holds them. HEAD itself cannot be the base. If no candidate works, the laws take their own base. A failed `gh` lookup emits a warning."
+    "`ci.yml`, job `laws`, on a push: the base the bans' ledgers are compared with, as the step's `ledger_base`. On main, try recent passing pushes and then the push's `BEFORE`. On release branches, try the last passing push. Take the first candidate that holds every ledger and is an ancestor of HEAD, or an earlier merge base that holds them. HEAD itself cannot be the base. If no candidate works, the laws take their own base. A failed `gh` lookup emits a warning."
   ),
   example({ does: "Writes the step's ledger_base from an earlier push that holds every ledger" })
 )
@@ -96,7 +99,7 @@ export const ciSharedCacheCommand = Command.make("shared-cache", {}, () => share
     "Turbo's shared cache for the job from API, TEAM, TOKEN and MODE: TURBO_API, TURBO_TEAM, TURBO_TOKEN and TURBO_CACHE for its later steps, or none when one is not given"
   ),
   Command.withDescription(
-    "`ci.yml`, five jobs (`rest`, `laws`, `web`, `slow`, `model`): turbo's shared cache from `API`, `TEAM`, `TOKEN` and `MODE`, written as `TURBO_API`, `TURBO_TEAM`, `TURBO_TOKEN` and `TURBO_CACHE` for the job's later steps, or the sentence that turbo keeps its local cache when one is empty."
+    "`ci.yml`, three jobs (`laws`, `parts`, `model`): turbo's shared cache from `API`, `TEAM`, `TOKEN` and `MODE`, written as `TURBO_API`, `TURBO_TEAM`, `TURBO_TOKEN` and `TURBO_CACHE` for the job's later steps, or the sentence that turbo keeps its local cache when one is empty."
   ),
   example({ does: "Sets turbo's shared cache for the job's later steps, or none when a setting is missing" })
 )
@@ -126,7 +129,7 @@ export const ciTestedMainCommand = Command.make("tested-main", {}, () => testedM
     "On a pull request: the main the run merged the head with (the checkout's first parent), as the step's `main`, which the next step's name shows the merge gate"
   ),
   Command.withDescription(
-    "`ci.yml`, job `rest`, on a pull request: the `main` the run merged the head with, the checkout's first parent (`HEAD^1`), as the step's `main`; the next step's name, \"The main this run tested, <sha>\", is where the merge gate, `pr merge`, reads it. A checkout with no first parent stops the job."
+    "`ci.yml`, job `plan`, on a pull request: the `main` the run merged the head with, the checkout's first parent (`HEAD^1`), as the step's `main`; the next step's name, \"The main this run tested, <sha>\", is where the merge gate, `pr merge`, reads it. A checkout with no first parent stops the job."
   ),
   example({ does: "Writes the step's main: the main this pull request's run merged its head with" })
 )
@@ -231,6 +234,35 @@ export const ciSecurityCommand = Command.make(
   example({
     words: "origin/main 812",
     does: "Writes the security candidates on the lines changed since origin/main to the summary and pull request 812's comment"
+  })
+)
+
+/**
+ * `ci similar-code <candidates>...`.
+ *
+ * @category programs
+ */
+export const ciSimilarCodeCommand = Command.make(
+  "similar-code",
+  {
+    candidates: Argument.String("candidates").pipe(
+      Argument.withDescription(
+        "Each JSON file `fallow similar-code --format json` wrote, one for each shard of the scan"
+      ),
+      Argument.atLeast(1)
+    )
+  },
+  ({ candidates }) => similarCodeStep(candidates)
+).pipe(
+  Command.withShortDescription(
+    `Each similar-code discovery is complete and each of its candidates has a verdict in ${verdictsFile}; exit 1 with what is open`
+  ),
+  Command.withDescription(
+    `\`fallow.yml\`, job \`similar-code-review\`: reads one or more discovery files, one for each shard of the scan; warns, without failing, when a discovery's completion is partial (fallow fixes its run limits), naming each unfinished phase and the work it skipped; and runs \`fallow similar-code review --require-verdict-for-each-candidate\` on each against ${verdictsFile}, failing on each candidate with no verdict, printing its id, review key, score and both functions, and how to record a verdict. fallow refuses a verdict for a candidate a discovery does not list, so each discovery is reviewed against the verdicts that name one of its candidates, written beside it as \`<file>.verdicts.json\`.`
+  ),
+  example({
+    words: '"$RUNNER_TEMP/similar-code.json"',
+    does: "Checks that the discovery is complete and that every candidate has a verdict"
   })
 )
 
@@ -350,6 +382,7 @@ export const ciSteps = A.make(
   ciReferenceCommand,
   ciSecurityCommand,
   ciFallowTestsCommand,
+  ciSimilarCodeCommand,
   ciNightlyFailedCommand,
   ciPrePushCommand,
   ciPreflightCommand,

@@ -103,18 +103,22 @@ class MergeReadback extends S.Opaque<MergeReadback, { readonly brand: unique sym
   }).pipe($I.annotate("MergeReadback", { description: "The pull request's state and merge commit after submission" }))
 ) {}
 
-/** Whether a pull request's base has a merge queue, as `gh api graphql` gives it. */
-class MergeQueueOnWire extends S.Opaque<MergeQueueOnWire, { readonly brand: unique symbol }>()(
+/** GraphQL's answer about one pull request of a repository, its fields `fields`. */
+const pullRequestAnswer = <Fields extends S.Struct.Fields>(fields: Fields) =>
   S.Struct({
     data: S.Struct({
       repository: S.Struct({
-        pullRequest: S.Struct({
-          isMergeQueueEnabled: S.Boolean.pipe(
-            S.annotateKey({ description: "Whether the pull request's base has a merge queue" })
-          )
-        }).pipe(S.annotateKey({ description: "The pull request" }))
+        pullRequest: S.Struct(fields).pipe(S.annotateKey({ description: "The pull request" }))
       }).pipe(S.annotateKey({ description: "The repository" }))
     }).pipe(S.annotateKey({ description: "GraphQL's answer" }))
+  })
+
+/** Whether a pull request's base has a merge queue, as `gh api graphql` gives it. */
+class MergeQueueOnWire extends S.Opaque<MergeQueueOnWire, { readonly brand: unique symbol }>()(
+  pullRequestAnswer({
+    isMergeQueueEnabled: S.Boolean.pipe(
+      S.annotateKey({ description: "Whether the pull request's base has a merge queue" })
+    )
   }).pipe(
     $I.annotate("MergeQueueOnWire", {
       description: "Whether a pull request's base has a merge queue, as gh api graphql gives it"
@@ -134,19 +138,13 @@ const queuePlace = S.Int.check(S.isGreaterThanOrEqualTo(1))
 
 /** Where a pull request stands, as `gh api graphql` gives it: its head, and its merge queue entry or null. */
 class StandingOnWire extends S.Opaque<StandingOnWire, { readonly brand: unique symbol }>()(
-  S.Struct({
-    data: S.Struct({
-      repository: S.Struct({
-        pullRequest: S.Struct({
-          headRefOid: S.String.pipe(S.annotateKey({ description: "Its head commit" })),
-          mergeQueueEntry: S.OptionFromNullOr(
-            S.Struct({
-              position: queuePlace.pipe(S.annotateKey({ description: "Its place in the merge queue" }))
-            }).pipe(S.annotateKey({ description: "Its entry in the merge queue" }))
-          ).pipe(S.annotateKey({ description: "Its entry in the merge queue, null when it is not in it" }))
-        }).pipe(S.annotateKey({ description: "The pull request" }))
-      }).pipe(S.annotateKey({ description: "The repository" }))
-    }).pipe(S.annotateKey({ description: "GraphQL's answer" }))
+  pullRequestAnswer({
+    headRefOid: S.String.pipe(S.annotateKey({ description: "Its head commit" })),
+    mergeQueueEntry: S.OptionFromNullOr(
+      S.Struct({
+        position: queuePlace.pipe(S.annotateKey({ description: "Its place in the merge queue" }))
+      }).pipe(S.annotateKey({ description: "Its entry in the merge queue" }))
+    ).pipe(S.annotateKey({ description: "Its entry in the merge queue, null when it is not in it" }))
   }).pipe(
     $I.annotate("StandingOnWire", {
       description: "Where a pull request stands, as gh api graphql gives it"

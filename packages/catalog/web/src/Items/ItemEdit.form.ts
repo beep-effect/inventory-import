@@ -44,19 +44,16 @@ import { EditorNumber, editorNumbers } from "./EditorNumber.catalog.ts"
 
 const count = new Intl.NumberFormat("en-US")
 
-/** A reader's value, or the sentence said when it finds none. */
-const orSay: {
-  (sentence: string): <A>(found: O.Option<A>) => Result.Result<A, string>
-  <A>(found: O.Option<A>, sentence: string): Result.Result<A, string>
-} = dual(2, <A>(found: O.Option<A>, sentence: string): Result.Result<A, string> =>
-  O.match(found, { onNone: () => Result.fail(sentence), onSome: Result.succeed })
-)
-
 /** A box that may be left empty: none when it is, read when something is typed, else the sentence. */
 const emptyOr =
   <A>(reading: { readonly read: (text: string) => O.Option<A>; readonly sentence: string }) =>
   (text: string): Result.Result<O.Option<A>, string> =>
-    isBlank(text) ? Result.succeed(O.none()) : reading.read(text).pipe(orSay(reading.sentence), Result.map(O.some))
+    isBlank(text)
+      ? Result.succeed(O.none())
+      : reading.read(text).pipe(
+          Result.fromOption(() => reading.sentence),
+          Result.map(O.some)
+        )
 
 /** What a box that may be empty shows: nothing for none. */
 const shownOrBlank = <A>(value: O.Option<A>): string =>
@@ -180,13 +177,14 @@ const AisleLabelField = fieldCodec(S.Option(S.String))({
 
 /** A cost typed as digits, read as the import reads a cell: the digits it holds. */
 const CostField = fieldCodec(S.toType(UnitCost))({
-  read: (text) => orSay(readUnitCost(text), costUnread),
+  read: (text) => Result.fromOption(readUnitCost(text), () => costUnread),
   show: costDigits
 })
 
 /** The quantity on hand: an empty box is refused, never read as 0. */
 const QuantityField = fieldCodec(Count)({
-  read: (text) => (isBlank(text) ? Result.fail(quantityEmpty) : orSay(readCount(text), quantityUnread)),
+  read: (text) =>
+    isBlank(text) ? Result.fail(quantityEmpty) : Result.fromOption(readCount(text), () => quantityUnread),
   show: (quantity) => `${quantity}`
 })
 
@@ -496,11 +494,12 @@ export const itemEditFormFor = (words: WordsShape) => {
       : ItemBoxes.mapFields((fields) => ({
           ...fields,
           unitCost: fieldCodec(S.toType(UnitCost))({
-            read: (text) => orSay(readUnitCost(text), say(EditorNumber.cases.Cost.make({ example: "8.5" }))),
+            read: (text) =>
+              Result.fromOption(readUnitCost(text), () => say(EditorNumber.cases.Cost.make({ example: "8.5" }))),
             show: costDigits
           }),
           quantityOnHand: fieldCodec(Count)({
-            read: (text) => orSay(readCount(text), say(EditorNumber.cases.Quantity.make({}))),
+            read: (text) => Result.fromOption(readCount(text), () => say(EditorNumber.cases.Quantity.make({}))),
             show: String
           }),
           reorderPoint: fieldCodec(S.Option(Count))({

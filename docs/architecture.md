@@ -353,7 +353,9 @@ apps/taxonomy/          The standalone Effect UI reference app. Its build runs t
                         embeds that snapshot. Hash links open a selected term without an API or an ERP session.
 apps/model/             @inventory/model-app: the model's Worker (Benjamin, 2026-11-26), a second Worker that hosts the
                         Usage and Catalog models on Durable Objects. `src/ModelWorker.main.ts` is the Worker, its one
-                        export to the stack (`@inventory/model-app/Worker`); `src/Model.route.ts` sends a path under
+                        export to the stack (`@inventory/model-app/Worker`). It holds only the class and its bindings:
+                        its first event loads `src/ModelRuntime.host.ts`, the models, the sweep and the sign-in code, so
+                        Cloudflare's one second of startup CPU never evaluates them. `src/Model.route.ts` sends a path under
                         `/<model>/member` to that model's member Api and one under `/<model>/server` to its server's,
                         for each model of `src/HostedModel.schema.ts`, and any other to a 404. The
                         site's Worker forwards a page's `/api/model/<model>/member` there.

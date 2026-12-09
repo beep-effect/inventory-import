@@ -23,6 +23,7 @@ import { Badge } from "@inventory/ui/components/badge"
 import { Button } from "@inventory/ui/components/button"
 import { Calendar } from "@inventory/ui/components/calendar"
 import { oneTimer } from "@inventory/ui/components/data-table/data-table-state"
+import { formatFilterDate } from "@inventory/ui/components/data-table/data-table-utils"
 import { useDirection } from "@inventory/ui/components/direction"
 import {
   Faceted,
@@ -70,7 +71,7 @@ import {
 import { DataTableRangeFilter } from "./DataTableRangeFilter.component.tsx"
 import { getIsEditableTarget, getIsRemoveKey } from "./MenuKeys.rules.ts"
 import { joinWords } from "./QueryWords.data.ts"
-import { dateOfDay, dayOfDate, daysLabel } from "./RangeFilter.rules.ts"
+import { dateOfDay, daysLabel } from "./RangeFilter.rules.ts"
 import { readerLocale } from "./ReaderLocale.atoms.ts"
 
 // The pause after the last key before a typed value filters the rows, as today's table waits (`use-data-table.ts`).
@@ -806,8 +807,8 @@ function DateFilterValue({
                   texts: P.isUndefined(range)
                     ? []
                     : [
-                        P.isUndefined(range.from) ? "" : dayOfDate(range.from),
-                        P.isUndefined(range.to) ? "" : dayOfDate(range.to)
+                        P.isUndefined(range.from) ? "" : formatFilterDate(range.from),
+                        P.isUndefined(range.to) ? "" : formatFilterDate(range.to)
                       ]
                 }
               })
@@ -823,7 +824,7 @@ function DateFilterValue({
             onSelect={(date) => {
               onFilterUpdate({
                 key: filterKey,
-                draft: { ...draft, texts: P.isUndefined(date) ? [] : [dayOfDate(date)] }
+                draft: { ...draft, texts: P.isUndefined(date) ? [] : [formatFilterDate(date)] }
               })
               onOpenChange(false)
             }}

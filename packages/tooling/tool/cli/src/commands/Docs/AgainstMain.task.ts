@@ -29,6 +29,7 @@ import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
+import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
 import type { RepoError } from "../../Cli.errors.ts"
@@ -78,17 +79,13 @@ const changedSince = Effect.fnUntraced(function* (base: string): Effect.fn.Retur
   })
 })
 
-/**
- * Where this branch left `main`, and every file changed since.
- *
- * @category programs
- */
-export const againstMain = Effect.fn("AgainstMain.base")(function* (): Effect.fn.Return<MainBase, RepoError, Repo> {
+/** Main's commit, or why this checkout cannot be compared with it: not a git checkout, no main, or shallow. */
+const mainHere = Effect.fnUntraced(function* (): Effect.fn.Return<Result.Result<string, MainBase>, RepoError, Repo> {
   const repo = yield* Repo
   const git = (args: ReadonlyArray<string>) => repo.run("git", args)
   const inside = yield* git(["rev-parse", "--is-inside-work-tree"])
   if (inside.code !== 0 || Str.trim(inside.stdout) !== "true") {
-    return MainBase.cases.NotCompared.make({ why: "this folder is not a git checkout" })
+    return Result.fail(MainBase.cases.NotCompared.make({ why: "this folder is not a git checkout" }))
   }
   const mains = yield* Effect.forEach(
     ["origin/main", "main"],
@@ -97,32 +94,53 @@ export const againstMain = Effect.fn("AgainstMain.base")(function* (): Effect.fn
   )
   const main = A.findFirst(mains, (answer) => answer.code === 0)
   if (O.isNone(main)) {
-    return MainBase.cases.Uncompared.make({
-      problem: "neither origin/main nor main is here. Fetch it (git fetch origin main)."
-    })
+    return Result.fail(
+      MainBase.cases.Uncompared.make({
+        problem: "neither origin/main nor main is here. Fetch it (git fetch origin main)."
+      })
+    )
   }
   const shallow = yield* git(["rev-parse", "--is-shallow-repository"])
   if (Str.trim(shallow.stdout) === "true") {
-    return MainBase.cases.Uncompared.make({
-      problem:
-        "the checkout is shallow, so where this branch left main may be missing. Fetch main's history (git fetch --unshallow origin main)."
-    })
+    return Result.fail(
+      MainBase.cases.Uncompared.make({
+        problem:
+          "the checkout is shallow, so where this branch left main may be missing. Fetch main's history (git fetch --unshallow origin main)."
+      })
+    )
   }
-  const head = yield* git(["rev-parse", "--verify", "--quiet", "HEAD^{commit}"])
-  if (head.code !== 0) return MainBase.cases.NotCompared.make({ why: "this checkout has no commit yet" })
-  const group = yield* groupBaseHere()
-  if (O.isSome(group)) return yield* changedSince(group.value)
-  const mainSha = Str.trim(main.value.stdout)
-  const merged = yield* git(["merge-base", "--all", "HEAD", mainSha])
+  return Result.succeed(Str.trim(main.value.stdout))
+})
+
+/** The files changed since the merge base of HEAD and main on main's own line (its first parents). */
+const sinceMain = Effect.fnUntraced(function* (mainSha: string): Effect.fn.Return<MainBase, RepoError, Repo> {
+  const repo = yield* Repo
+  const merged = yield* repo.run("git", ["merge-base", "--all", "HEAD", mainSha])
   const bases = A.filter(A.map(Str.split("\n")(merged.stdout), Str.trim), Str.isNonEmpty)
   if (merged.code !== 0 || !A.isReadonlyArrayNonEmpty(bases)) {
     return MainBase.cases.NotCompared.make({ why: "HEAD shares no history with main" })
   }
-  const line = yield* git(["rev-list", "--first-parent", mainSha])
+  const line = yield* repo.run("git", ["rev-list", "--first-parent", mainSha])
   const onLine = HashSet.fromIterable(A.map(Str.split("\n")(line.stdout), Str.trim))
   const base = pipe(
     A.findFirst(bases, (candidate) => HashSet.has(onLine, candidate)),
     O.getOrElse(() => A.headNonEmpty(bases))
   )
   return yield* changedSince(base)
+})
+
+/**
+ * Where this branch left `main`, and every file changed since.
+ *
+ * @category programs
+ */
+export const againstMain = Effect.fn("AgainstMain.base")(function* (): Effect.fn.Return<MainBase, RepoError, Repo> {
+  const repo = yield* Repo
+  const main = yield* mainHere()
+  if (Result.isFailure(main)) return main.failure
+  const head = yield* repo.run("git", ["rev-parse", "--verify", "--quiet", "HEAD^{commit}"])
+  if (head.code !== 0) return MainBase.cases.NotCompared.make({ why: "this checkout has no commit yet" })
+  const group = yield* groupBaseHere()
+  if (O.isSome(group)) return yield* changedSince(group.value)
+  return yield* sinceMain(main.success)
 })

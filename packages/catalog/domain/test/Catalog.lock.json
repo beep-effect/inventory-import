@@ -24,15 +24,15 @@
       },
       "Import.AConfirmNamesEveryChange": {
         "kind": "transition",
-        "source": "({ before, after, command }) =>\n        !ImportCommand.guards.ConfirmImport(command) ||\n        !ImportState.guards.Open(before) ||\n        !ImportState.guards.Imported(after) ||\n        command.seen === before.changes"
+        "source": "ofAConfirmThatCloses(\n  ({ before, command }) => command.seen === before.changes\n)"
       },
       "Import.APlanIsOfEveryChange": {
         "kind": "transition",
-        "source": "({ before, after, command }) =>\n        !ImportCommand.guards.ConfirmImport(command) ||\n        !ImportState.guards.Open(before) ||\n        !ImportState.guards.Imported(after) ||\n        command.planAt === before.changes"
+        "source": "ofAConfirmThatCloses(\n  ({ before, command }) => command.planAt === before.changes\n)"
       },
       "Import.APlanDoesWhatWasShown": {
         "kind": "transition",
-        "source": "({ before, after, command }) =>\n        !ImportCommand.guards.ConfirmImport(command) ||\n        !ImportState.guards.Open(before) ||\n        !ImportState.guards.Imported(after) ||\n        command.plan === command.shown"
+        "source": "ofAConfirmThatCloses(({ command }) => command.plan === command.shown)"
       },
       "Import.TheRestNameEveryChangeToo": {
         "kind": "transition",
@@ -60,7 +60,7 @@
       },
       "Import.AMatchIsOfThisOpening": {
         "kind": "transition",
-        "source": "({ before, after, command }) =>\n        !ImportCommand.guards.MatchColumn(command) ||\n        !ImportState.guards.Open(before) ||\n        !ImportState.guards.Open(after) ||\n        command.opening === before.confirms"
+        "source": "ofAMatch(({ before, command }) => command.opening === before.confirms)"
       },
       "Import.ASuggestionWritesNothing": {
         "kind": "transition",
@@ -68,15 +68,15 @@
       },
       "Import.AMatchIsMadeOnTheLastOne": {
         "kind": "transition",
-        "source": "({ before, after, command }) =>\n        !ImportCommand.guards.MatchColumn(command) ||\n        !ImportState.guards.Open(before) ||\n        !ImportState.guards.Open(after) ||\n        command.saw === before.matching"
+        "source": "ofAMatch(({ before, command }) => command.saw === before.matching)"
       },
       "Import.AMatchHoldsTheColumnsItSays": {
         "kind": "transition",
-        "source": "({ before, after, command }) =>\n        !ImportCommand.guards.MatchColumn(command) ||\n        !ImportState.guards.Open(before) ||\n        !ImportState.guards.Open(after) ||\n        after.columns === command.columns"
+        "source": "ofAMatch(({ after, command }) => after.columns === command.columns)"
       },
       "Import.AMatchIsTheNextOne": {
         "kind": "transition",
-        "source": "({ before, after, command }) =>\n        !ImportCommand.guards.MatchColumn(command) ||\n        !ImportState.guards.Open(before) ||\n        !ImportState.guards.Open(after) ||\n        after.matching === before.matching + 1"
+        "source": "ofAMatch(({ before, after }) => after.matching === before.matching + 1)"
       },
       "Import.AnImportIsOpenedAgainOnlyByReopen": {
         "kind": "transition",
@@ -216,47 +216,47 @@
       },
       "DecideRow.TheImportsEventSaysWhichDecisionTheRowHolds": {
         "kind": "transition",
-        "source": "({ after, events }) =>\n  A.every(\n    events,\n    (e) => !ImportEvent.guards.ActCounted(e) || !RowState.guards.Decided(after.row) || O.contains(e.holds, after.row.change)\n  )"
+        "source": "theImportsEventSays((event, holds) =>\n  O.contains(event.holds, holds.change)\n)"
       },
       "DecideRow.TheImportsEventSaysWhose": {
         "kind": "transition",
-        "source": "({ after, events }) =>\n        A.every(\n          events,\n          (e) => !ImportEvent.guards.ActCounted(e) || !RowState.guards.Decided(after.row) || e.by === after.row.by\n        )"
+        "source": "theImportsEventSaysWhose"
       },
       "DecideRow.TheImportsEventSaysItsText": {
         "kind": "transition",
-        "source": "({ after, events }) =>\n        A.every(\n          events,\n          (e) => !ImportEvent.guards.ActCounted(e) || !RowState.guards.Decided(after.row) || e.flags === after.row.flags\n        )"
+        "source": "theImportsEventSaysItsText"
       },
       "DecideRow.TheImportsEventSaysWhoActed": {
         "kind": "transition",
-        "source": "Effect.fn(\"Deciding.TheImportsEventSaysWhoActed\")(function* ({ events }) {\n        const actor = yield* CurrentActor\n        return A.every(events, (e) => !ImportEvent.guards.ActCounted(e) || e.actor === actor.memberId)\n      })"
+        "source": "theImportsEventSaysWhoActed(\"Deciding.TheImportsEventSaysWhoActed\")"
       },
       "DecideRow.AnActKeepsWhichDecisionItReplaces": {
         "kind": "transition",
-        "source": "({ before, after, command }) =>\n        !RowState.guards.Decided(before.row) ||\n        changesNothing({ row: before.row, command }) ||\n        !RowState.guards.Decided(after.row) ||\n        after.row.under.change === before.row.change"
+        "source": "keptUnder(\n  (replaced, now) => now.under.change === replaced.change\n)"
       },
       "DecideRow.AndWhose": {
         "kind": "transition",
-        "source": "({ before, after, command }) =>\n        !RowState.guards.Decided(before.row) ||\n        changesNothing({ row: before.row, command }) ||\n        !RowState.guards.Decided(after.row) ||\n        after.row.under.by === before.row.by"
+        "source": "keptUnder((replaced, now) => now.under.by === replaced.by)"
       },
       "DecideRow.AndItsText": {
         "kind": "transition",
-        "source": "({ before, after, command }) =>\n        !RowState.guards.Decided(before.row) ||\n        changesNothing({ row: before.row, command }) ||\n        !RowState.guards.Decided(after.row) ||\n        after.row.under.flags === before.row.flags"
+        "source": "keptUnder((replaced, now) => now.under.flags === replaced.flags)"
       },
       "DecideRow.AndItsMatching": {
         "kind": "transition",
-        "source": "({ before, after, command }) =>\n        !RowState.guards.Decided(before.row) ||\n        changesNothing({ row: before.row, command }) ||\n        !RowState.guards.Decided(after.row) ||\n        after.row.under.madeOn === before.row.madeOn"
+        "source": "keptUnder((replaced, now) => now.under.madeOn === replaced.madeOn)"
       },
       "DecideRow.AndWhatWasBelowStaysBelow": {
         "kind": "transition",
-        "source": "({ before, after, command }) =>\n  !RowState.guards.Decided(before.row)\n  || changesNothing({ row: before.row, command })\n  || !RowState.guards.Decided(after.row)\n  || after.row.below\n    === (before.row.under.change === 0\n      ? \"\"\n      : before.row.belowSize > MOST_BELOW\n        ? CUT\n        : seal({ level: before.row.under, below: before.row.below }))"
+        "source": "keptUnder(\n  (replaced, now) =>\n    now.below\n    === (replaced.under.change === 0\n      ? \"\"\n      : replaced.belowSize > MOST_BELOW\n        ? CUT\n        : seal({ level: replaced.under, below: replaced.below }))\n)"
       },
       "DecideRow.OnlyItsOwnOrganizationChangesTheRow": {
         "kind": "transition",
-        "source": "Effect.fn(\"Deciding.OnlyItsOwnOrganizationChangesTheRow\")(function* ({\n        before\n      }) {\n        if (RowState.guards.Untouched(before.row)) return true\n        const actor = yield* CurrentActor\n        return actor.organizationId === before.row.organizationId\n      })"
+        "source": "onlyItsOwnOrganization({\n  span: \"Deciding.OnlyItsOwnOrganizationChangesTheRow\",\n  changed: ({ before }: Transition) => before.row\n})"
       },
       "DecideRow.AViewerChangesNoRow": {
         "kind": "transition",
-        "source": "Effect.fn(\"Deciding.AViewerChangesNoRow\")(function* () {\n        const actor = yield* CurrentActor\n        return actor.role !== \"viewer\"\n      })"
+        "source": "aViewerChangesNothing(\"Deciding.AViewerChangesNoRow\")"
       },
       "UndoRowStep.AnUndoTakesBackOnlyItsSendersOwnStep": {
         "kind": "transition",
@@ -284,23 +284,23 @@
       },
       "UndoRowStep.AnUndoPutsBackTheDecisionThatWasThere": {
         "kind": "transition",
-        "source": "({ before, after }) =>\n        !RowState.guards.Decided(before.row) ||\n        before.row.under.change === 0 ||\n        !RowState.guards.Decided(after.row) ||\n        after.row.change === before.row.under.change"
+        "source": "putBack((undone, now) => now.change === undone.under.change)"
       },
       "UndoRowStep.AsTheirsWhoMadeIt": {
         "kind": "transition",
-        "source": "({ before, after }) =>\n        !RowState.guards.Decided(before.row) ||\n        before.row.under.change === 0 ||\n        !RowState.guards.Decided(after.row) ||\n        after.row.by === before.row.under.by"
+        "source": "putBack((undone, now) => now.by === undone.under.by)"
       },
       "UndoRowStep.WithItsTextAsItWas": {
         "kind": "transition",
-        "source": "({ before, after }) =>\n        !RowState.guards.Decided(before.row) ||\n        before.row.under.change === 0 ||\n        !RowState.guards.Decided(after.row) ||\n        after.row.flags === before.row.under.flags"
+        "source": "putBack((undone, now) => now.flags === undone.under.flags)"
       },
       "UndoRowStep.OnItsMatchingAsItWas": {
         "kind": "transition",
-        "source": "({ before, after }) =>\n        !RowState.guards.Decided(before.row) ||\n        before.row.under.change === 0 ||\n        !RowState.guards.Decided(after.row) ||\n        after.row.madeOn === before.row.under.madeOn"
+        "source": "putBack((undone, now) => now.madeOn === undone.under.madeOn)"
       },
       "UndoRowStep.UnderItsStepAsItWas": {
         "kind": "transition",
-        "source": "({ before, after }) =>\n        !RowState.guards.Decided(before.row) ||\n        before.row.under.change === 0 ||\n        !RowState.guards.Decided(after.row) ||\n        after.row.step === before.row.under.step"
+        "source": "putBack((undone, now) => now.step === undone.under.step)"
       },
       "UndoRowStep.NothingIsBelowWhatWasTheLastKept": {
         "kind": "transition",
@@ -308,7 +308,7 @@
       },
       "UndoRowStep.WhatLiesUnderIsWhatWasRecorded": {
         "kind": "transition",
-        "source": "({ before, after }) =>\n  !RowState.guards.Decided(before.row) ||\n  before.row.under.change === 0 ||\n  !RowState.guards.Decided(after.row) ||\n  (Str.isEmpty(before.row.below)\n    ? after.row.under.change === 0\n    : before.row.below === CUT\n      ? after.row.under.change === -1\n      : seal({ level: after.row.under, below: after.row.below }) === before.row.below)"
+        "source": "putBack((undone, now) =>\n  Str.isEmpty(undone.below)\n    ? now.under.change === 0\n    : undone.below === CUT\n      ? now.under.change === -1\n      : seal({ level: now.under, below: now.below }) === undone.below\n)"
       },
       "UndoRowStep.TheImportsEventSaysWhichDecisionTheRowHolds": {
         "kind": "transition",
@@ -316,19 +316,19 @@
       },
       "UndoRowStep.TheImportsEventSaysWhose": {
         "kind": "transition",
-        "source": "({ after, events }) =>\n        A.every(\n          events,\n          (e) => !ImportEvent.guards.ActCounted(e) || !RowState.guards.Decided(after.row) || e.by === after.row.by\n        )"
+        "source": "theImportsEventSaysWhose"
       },
       "UndoRowStep.TheImportsEventSaysItsText": {
         "kind": "transition",
-        "source": "({ after, events }) =>\n        A.every(\n          events,\n          (e) => !ImportEvent.guards.ActCounted(e) || !RowState.guards.Decided(after.row) || e.flags === after.row.flags\n        )"
+        "source": "theImportsEventSaysItsText"
       },
       "UndoRowStep.TheImportsEventSaysWhoActed": {
         "kind": "transition",
-        "source": "Effect.fn(\"Undoing.TheImportsEventSaysWhoActed\")(function* ({ events }) {\n        const actor = yield* CurrentActor\n        return A.every(events, (e) => !ImportEvent.guards.ActCounted(e) || e.actor === actor.memberId)\n      })"
+        "source": "theImportsEventSaysWhoActed(\"Undoing.TheImportsEventSaysWhoActed\")"
       },
       "UndoRowStep.AnUndoIsNumbered": {
         "kind": "transition",
-        "source": "({ before, after }) =>\n        ImportState.guards.Open(before.life) &&\n        ImportState.guards.Open(after.life) &&\n        after.life.changes === before.life.changes + 1"
+        "source": "isOneChangeMore"
       },
       "UndoRowStep.NobodyClearsAnotherPersonsDecision": {
         "kind": "transition",
@@ -336,11 +336,11 @@
       },
       "UndoRowStep.OnlyItsOwnOrganizationChangesTheRow": {
         "kind": "transition",
-        "source": "Effect.fn(\"Undoing.OnlyItsOwnOrganizationChangesTheRow\")(function* ({\n        before\n      }) {\n        if (RowState.guards.Untouched(before.row)) return true\n        const actor = yield* CurrentActor\n        return actor.organizationId === before.row.organizationId\n      })"
+        "source": "onlyItsOwnOrganization({\n  span: \"Undoing.OnlyItsOwnOrganizationChangesTheRow\",\n  changed: ({ before }: Transition) => before.row\n})"
       },
       "UndoRowStep.AViewerChangesNoRow": {
         "kind": "transition",
-        "source": "Effect.fn(\"Undoing.AViewerChangesNoRow\")(function* () {\n        const actor = yield* CurrentActor\n        return actor.role !== \"viewer\"\n      })"
+        "source": "aViewerChangesNothing(\"Undoing.AViewerChangesNoRow\")"
       },
       "DecideGroup.AGroupIsDecidedOnlyOnAnOpenImport": {
         "kind": "transition",
@@ -400,7 +400,7 @@
       },
       "DecideGroup.TheImportHoldsItAsItsLastGroupAct": {
         "kind": "transition",
-        "source": "({ after }) =>\n        !ImportState.guards.Open(after.life) || after.life.lastGroup === after.life.changes"
+        "source": "isTheLastGroupAct"
       },
       "DecideGroup.AGroupDecidedIsTheLastInForce": {
         "kind": "transition",
@@ -416,11 +416,11 @@
       },
       "DecideGroup.OnlyItsOwnOrganizationChangesTheGroup": {
         "kind": "transition",
-        "source": "Effect.fn(\"DecidingGroup.OnlyItsOwnOrganizationChangesTheGroup\")(\n        function* ({ before }) {\n          if (GroupState.guards.Untouched(before.group)) return true\n          const actor = yield* CurrentActor\n          return actor.organizationId === before.group.organizationId\n        }\n      )"
+        "source": "onlyItsOwnOrganization({\n  span: \"DecidingGroup.OnlyItsOwnOrganizationChangesTheGroup\",\n  changed: ({ before }: Transition) => before.group\n})"
       },
       "DecideGroup.AViewerChangesNoGroup": {
         "kind": "transition",
-        "source": "Effect.fn(\"DecidingGroup.AViewerChangesNoGroup\")(function* () {\n        const actor = yield* CurrentActor\n        return actor.role !== \"viewer\"\n      })"
+        "source": "aViewerChangesNothing(\"DecidingGroup.AViewerChangesNoGroup\")"
       },
       "UndoGroup.AGroupsUndoTakesBackOnlyItsSendersOwn": {
         "kind": "transition",
@@ -448,7 +448,7 @@
       },
       "UndoGroup.AGroupsUndoIsOneChange": {
         "kind": "transition",
-        "source": "({ before, after }) =>\n        ImportState.guards.Open(before.life) &&\n        ImportState.guards.Open(after.life) &&\n        after.life.changes === before.life.changes + 1"
+        "source": "isOneChangeMore"
       },
       "UndoGroup.AndTheGroupSaysWhen": {
         "kind": "transition",
@@ -456,7 +456,7 @@
       },
       "UndoGroup.TheImportHoldsItAsItsLastGroupAct": {
         "kind": "transition",
-        "source": "({ after }) =>\n        !ImportState.guards.Open(after.life) || after.life.lastGroup === after.life.changes"
+        "source": "isTheLastGroupAct"
       },
       "UndoGroup.TheImportsEventSaysHowManyRows": {
         "kind": "transition",
@@ -468,11 +468,11 @@
       },
       "UndoGroup.OnlyItsOwnOrganizationChangesTheGroup": {
         "kind": "transition",
-        "source": "Effect.fn(\"UndoingGroup.OnlyItsOwnOrganizationChangesTheGroup\")(\n        function* ({ before }) {\n          if (GroupState.guards.Untouched(before.group)) return true\n          const actor = yield* CurrentActor\n          return actor.organizationId === before.group.organizationId\n        }\n      )"
+        "source": "onlyItsOwnOrganization({\n  span: \"UndoingGroup.OnlyItsOwnOrganizationChangesTheGroup\",\n  changed: ({ before }: Transition) => before.group\n})"
       },
       "UndoGroup.AViewerChangesNoGroup": {
         "kind": "transition",
-        "source": "Effect.fn(\"UndoingGroup.AViewerChangesNoGroup\")(function* () {\n        const actor = yield* CurrentActor\n        return actor.role !== \"viewer\"\n      })"
+        "source": "aViewerChangesNothing(\"UndoingGroup.AViewerChangesNoGroup\")"
       },
       "Catalog.NoTwoRowsHoldTheSameChange": {
         "kind": "model invariant",
