@@ -104,3 +104,4 @@ Answered by Benjamin by dialog on 2026-12-09, in
 10. [The SPEC matches](../../explorations/check-selection/decisions/2026-12-09-the-check-relevance-spec-matches.md).
 11. [A job's minutes are shared equally among the tasks running](../../explorations/check-selection/decisions/2026-12-09-a-jobs-minutes-are-shared-equally-among-the-tasks-running.md).
 12. [The planning job is billed and never irrelevant](../../explorations/check-selection/decisions/2026-12-09-the-planning-job-is-billed-and-never-irrelevant.md).
+13. [A local run's time is its task time only](../../explorations/check-selection/decisions/2026-12-09-a-local-runs-time-is-its-task-time-only.md).
