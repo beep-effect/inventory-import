@@ -43,10 +43,7 @@ import { AuthStores, authStoresOver } from "./AuthStores.service.ts"
 const failed = (message: string) => CommandFailed.make({ message })
 
 // No provider response is attached to the CLI error: it can carry a connection string.
-const read =
-  (operation: string) =>
-  <A, E, R>(task: Effect.Effect<A, E, R>) =>
-    Effect.mapError(task, () => failed(operation))
+const read = (operation: string) => Effect.mapError(() => failed(operation))
 
 /** The stage's identifiers, as its deploy printed them. */
 const stageIds = Config.all({

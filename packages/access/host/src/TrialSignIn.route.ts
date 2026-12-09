@@ -118,6 +118,16 @@ export const trialSignIn = (input: {
         Layer.provideMerge(D1.layer({ db: input.d1 }))
       )
       const services = yield* Layer.build(authority)
+      // As on D1: a stage with its own test-account password refuses the repository's, which the seeded accounts'
+      // hashes hold. Staging keeps that rule when its accounts move to PostgreSQL; a stage without one (the
+      // integration stage) verifies what was typed, as before.
+      const verifiedPassword = O.some((typed: string) =>
+        passwordToVerify({
+          stage: O.map(settings.testAccountPassword, Redacted.value),
+          repository: testAccountPassword,
+          typed
+        })
+      )
       const make = ({ pool, directory }: { readonly pool: Pool; readonly directory: boolean }) =>
         BetterAuth.layer(keys, (resolved: ResolvedAuth) => {
           const rules = authOptions({
@@ -130,16 +140,7 @@ export const trialSignIn = (input: {
             rateLimit: true,
             pwnedPasswordCheck: false,
             mayCreateAccount: O.some(() => false),
-            // As on D1: a stage with its own test-account password refuses the repository's, which the seeded
-            // accounts' hashes hold. Staging keeps that rule when its accounts move to PostgreSQL; a stage without
-            // one (the integration stage) verifies what was typed, as before.
-            passwordToVerify: O.some((typed) =>
-              passwordToVerify({
-                stage: O.map(settings.testAccountPassword, Redacted.value),
-                repository: testAccountPassword,
-                typed
-              })
-            ),
+            passwordToVerify: verifiedPassword,
             backgroundTasks: O.none(),
             outbound: directory ? O.none() : input.delivery,
             logContext,

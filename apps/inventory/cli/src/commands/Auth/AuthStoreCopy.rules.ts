@@ -90,6 +90,19 @@ const asBoolean = (value: unknown): O.Option<boolean> =>
 const asInstant = (value: unknown): O.Option<DateTime.Utc> =>
   P.isString(value) || P.isDate(value) ? O.map(DateTime.make(value), DateTime.toUtc) : O.none()
 
+const asInteger = (value: unknown): O.Option<unknown> =>
+  P.isNumber(value) && Number.isInteger(value) ? O.some(value) : O.none()
+
+/** How a present D1 value reads as each PostgreSQL kind, or none when it does not. */
+const readAs: Readonly<Record<PostgresKind, (value: unknown) => O.Option<unknown>>> = {
+  text: (value) => (P.isString(value) ? O.some(value) : O.none()),
+  bool: asBoolean,
+  int4: asInteger,
+  int8: asInteger,
+  jsonb: (value) => (P.isString(value) ? readJson(value) : O.some(value)),
+  timestamp: (value) => O.map(asInstant(value), DateTime.formatIso)
+}
+
 /** What one D1 value becomes for PostgreSQL's column of this kind, or none when it does not read as that kind. */
 const postgresValueOf = ({
   kind,
@@ -97,14 +110,7 @@ const postgresValueOf = ({
 }: {
   readonly kind: PostgresKind
   readonly value: unknown
-}): O.Option<unknown> => {
-  if (P.isNullish(value)) return O.some(null)
-  if (kind === "bool") return asBoolean(value)
-  if (kind === "jsonb") return P.isString(value) ? readJson(value) : O.some(value)
-  if (kind === "timestamp") return O.map(asInstant(value), DateTime.formatIso)
-  if (kind === "int4" || kind === "int8") return P.isNumber(value) && Number.isInteger(value) ? O.some(value) : O.none()
-  return P.isString(value) ? O.some(value) : O.none()
-}
+}): O.Option<unknown> => (P.isNullish(value) ? O.some(null) : readAs[kind](value))
 
 /**
  * A D1 row as PostgreSQL's `jsonb_populate_recordset` takes it, column by column. Refuses with the table, the column
@@ -130,18 +136,22 @@ export const postgresRow = (input: {
     )
   )
 
-/** One value, normalised so the same stored meaning prints alike in either store. */
-const normalised = ({ kind, value }: { readonly kind: PostgresKind; readonly value: unknown }): string => {
-  if (P.isNullish(value)) return "null"
-  if (kind === "bool") return O.match(asBoolean(value), { onNone: () => "unreadable", onSome: String })
-  if (kind === "timestamp") return O.match(asInstant(value), { onNone: () => "unreadable", onSome: DateTime.formatIso })
-  if (kind === "jsonb")
-    return P.isString(value)
-      ? O.match(readJson(value), { onNone: () => "unreadable", onSome: canonicalJson })
-      : canonicalJson(value)
-  if (kind === "int4" || kind === "int8") return String(value)
-  return canonicalJson(value)
+const unreadable = () => "unreadable"
+
+/** How a present value of each PostgreSQL kind prints, so the same stored meaning prints alike in either store. */
+const printAs: Readonly<Record<PostgresKind, (value: unknown) => string>> = {
+  text: canonicalJson,
+  bool: (value) => O.match(asBoolean(value), { onNone: unreadable, onSome: String }),
+  int4: String,
+  int8: String,
+  jsonb: (value) =>
+    P.isString(value) ? O.match(readJson(value), { onNone: unreadable, onSome: canonicalJson }) : canonicalJson(value),
+  timestamp: (value) => O.match(asInstant(value), { onNone: unreadable, onSome: DateTime.formatIso })
 }
+
+/** One value, normalised so the same stored meaning prints alike in either store. */
+const normalised = ({ kind, value }: { readonly kind: PostgresKind; readonly value: unknown }): string =>
+  P.isNullish(value) ? "null" : printAs[kind](value)
 
 /** The identifiers of one row: its id and the ids it points at, a missing one as "-". */
 const identityOf = ({ table, row }: { readonly table: AuthStoreTable; readonly row: StoredRow }) =>
