@@ -15966,6 +15966,33 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "Both fold an effect's exit inside a test. said, in the app-map debug test, turns any run into the words it ended with (the refusal's text or \"went on\") so the test can compare them. refused, in the rehearsal envelope test, fails the test when the effect succeeds and discards the failure: an assertion, not a reading. They answer different questions."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:48b8deb00d701d6ce8ee12dd13ce6ff9ea5bf5c4740a0413438c8de0b5468bef",
+      "review_key": "similar-code:review:v1:6a4515522b09afcdb62a4534b052d9b2b01cf65e5237d95047ef70f344cbaf43",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "created and asserted in AuthTrialPasskey.command.ts are the two WebAuthn ceremonies over one shared ceremony helper: created calls navigator.credentials.create with the stage registration options, asserted calls navigator.credentials.get with its authentication options. Each already delegates to ceremony; only the page source and the refusal differ."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:5e6afff1f4e44ade320165835a2f14840cd4fd3b67d1bbf6c44f5bb69b157199",
+      "review_key": "similar-code:review:v1:a6f04199fbf0dad3576bfe938b78bbe2065cf37ef3f4653391cee1c923897882",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": true,
+      "refactor_safe": false,
+      "outcome": "intentional-duplication",
+      "rationale": "cookieOf in the inventory app SCIM slow test (takes a Response) and in the model app test support (takes Headers) both turn set-cookie lines into a cookie header. They are test-only helpers in two apps whose tests share no support package; a shared module for a three-line test helper would couple the two apps tests."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:f1f9ed76ec233d345b97382a4bb916f9ab21ab93901994c68479e6f2414aa4a1",
+      "review_key": "similar-code:review:v1:3b0d0421e391a6df473ccf6654a3bc61461d41714d3c12db0275a36bde973d26",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Both start from authStartup and compose the shared plugin set. signIn builds the D1 Better Auth layer for the ordinary site (rate limit, reference page in development); trialSignIn builds the trial PostgreSQL browser and directory drivers with the SCIM handoff to D1, the closed organization writes and the integration stage plugin routes. Their stores and handlers differ."
     }
   ]
 }

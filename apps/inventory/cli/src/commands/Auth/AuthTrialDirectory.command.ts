@@ -32,6 +32,7 @@ import { IntegrationHost } from "@inventory/access-host/IntegrationStage"
 import { $I } from "../../../../src/internal/identity.ts"
 import { CommandFailed } from "../../Cli.errors.ts"
 import { example } from "../../Door.data.ts"
+import { decoded } from "./TrialSite.task.ts"
 
 const failed = (message: string) => CommandFailed.make({ message })
 
@@ -98,15 +99,6 @@ const northlineKept = ({ northline }: Held) => northline.userId === "usr_dana" &
 /** Succeed when the observation holds, otherwise stop with what was expected. */
 const holds = (input: { readonly ok: boolean; readonly message: string }) =>
   input.ok ? Effect.void : Effect.fail(failed(input.message))
-
-const decoded = <A>(input: {
-  readonly response: HttpClientResponse.HttpClientResponse
-  readonly schema: S.Codec<A>
-  readonly what: string
-}) =>
-  HttpClientResponse.schemaBodyJson(input.schema)(input.response).pipe(
-    Effect.mapError(() => failed(`${input.what} returned an unexpected body.`))
-  )
 
 /** The deployed site's SCIM routes and Dana's two memberships on its D1 roster, from the run's settings. */
 const trial = Effect.gen(function* () {
