@@ -425,6 +425,15 @@
       "rationale": "Group.AGroupTakenBackStaysTakenBack requires an undone group's standing to keep its undo change; UndoingGroup.AGroupsUndoDoesNotReachPastAConfirm requires a group's decided change to be after the import's confirmedAt. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:05f25cb377f7e1af30f626e2852d5ece61926aff4d326f2a897a092ba3bc9d88",
+      "review_key": "similar-code:review:v1:332aef40ad1b36a786af12999eeacc78e3b6a1aacd3db32144a0584a0ce32dea",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Endpoints.test request is the catalog domain's non-searchable request over its own test columns; Assistant.slow.test searchable flips searchable to true on the app's items request. Different packages' tests and different search cases."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:0623f0bcd7e8e6b281c1bc5a4d723390be531eb0cd9a2f8b78a2306dfeb6b896",
       "review_key": "similar-code:review:v1:728fce8a63a88b809c1546cd0f636ac91d2ecc8aae5042e0da06bb45309ad72f",
       "candidate_worthy": true,
@@ -5310,6 +5319,15 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "llmsTxt (scratchpad documentation-site experiment) lists one package's modules and APIs as links; rootLlms (apps/docs) lists the packages of the whole reference with absolute llms.txt links under an origin. Different documents from different reference shapes."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:525c5326b3204e2cd9c4f3d68538036bad880745ac097f5d0cf652d5b149f1f8",
+      "review_key": "similar-code:review:v1:7c34cbe143ccd00bbe15adbe62877495f4bcdc36e27b4212fbdf5049feacb7cf",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Endpoints.test wideRequest is a non-searchable request over wideColumns (the wide-table limits case); Assistant.slow.test searchable flips searchable to true on the app's items request."
     },
     {
       "candidate_id": "similar-code:candidate:v1:526bb4853426a500ab3567fc9c6417d9ed0a4b7891b4db920627aa632708ae13",
