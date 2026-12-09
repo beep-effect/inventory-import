@@ -535,19 +535,19 @@ export function renderSingleQuoted(s: string): string {
 
 /**
  * The quote character the plain-scalar fallback uses for `s` under
- * `quoteStyle`: `"single"` and `"double"` name it outright, while `"auto"`
+ * `quoteStyle`: `"Single"` and `"Double"` name it outright, while `"Auto"`
  * picks it per value like the `yaml` npm package's default
  * (`singleQuote: null`), single quotes for a value holding `"` and no `'` and double quotes
  * otherwise, so neither quote has to be escaped where one choice avoids it.
  *
- * **Example** (Pick the quote for a value under `auto`)
+ * **Example** (Pick the quote for a value under `Auto`)
  *
  * ```ts
  * import { fallbackQuoteStyle } from "./stringifier.ts"
  *
- * console.log(fallbackQuoteStyle('say "hi"', "auto")) // single
- * console.log(fallbackQuoteStyle("it's", "auto")) // double
- * console.log(fallbackQuoteStyle("it's", "single")) // single
+ * console.log(fallbackQuoteStyle('say "hi"', "Auto")) // single
+ * console.log(fallbackQuoteStyle("it's", "Auto")) // double
+ * console.log(fallbackQuoteStyle("it's", "Single")) // single
  * ```
  *
  * @category formatting
@@ -557,13 +557,13 @@ export const fallbackQuoteStyle: {
   (s: string, quoteStyle: QuoteStyle): "single" | "double"
 } = dual(2, (s: string, quoteStyle: QuoteStyle): "single" | "double" =>
   QuoteStyle.match(quoteStyle, {
-    single: () => "single" as const,
-    double: () => "double" as const,
-    auto: () => (Str.includes('"')(s) && !Str.includes("'")(s) ? ("single" as const) : ("double" as const))
+    Single: () => "single" as const,
+    Double: () => "double" as const,
+    Auto: () => (Str.includes('"')(s) && !Str.includes("'")(s) ? ("single" as const) : ("double" as const))
   })
 )
 
-const ParentPosition = LiteralKit(["block-map-value", "block-seq-item"]).pipe(
+const ParentPosition = LiteralKit(["BlockMapValue", "BlockSeqItem"]).pipe(
   $I.annotate("ParentPosition", { description: "The block parent position that controls scalar header rendering." })
 )
 type ParentPosition = typeof ParentPosition.Type
@@ -614,9 +614,9 @@ class StringRenderContext extends S.Opaque<StringRenderContext, { readonly brand
 
 const stringStyleRenderers: Record<ScalarStyle, (input: StringRenderContext) => string> = {
   plain: ({ s, ignoreType, quoteCompat, inFlow, canonical, quoteStyle }) => {
-    if (requiresQuoting(s, ignoreType, quoteCompat, inFlow, quoteStyle === "auto")) {
+    if (requiresQuoting(s, ignoreType, quoteCompat, inFlow, quoteStyle === "Auto")) {
       // decision: quote-fallback-defaults
-      if (quoteStyle !== "auto" && Str.includes("\t")(s)) {
+      if (quoteStyle !== "Auto" && Str.includes("\t")(s)) {
         return renderDoubleQuoted(s, canonical)
       }
       return fallbackQuoteStyle(s, quoteStyle) === "double" ? renderDoubleQuoted(s, canonical) : renderSingleQuoted(s)
@@ -2126,7 +2126,7 @@ const pushBlockMapValue: {
     pad: string
   ): Result.Result<void, StringifyError> => {
     const valCtx: StringifyContext = StringifyContext.make(
-      Struct.assign(ctx, { parentPosition: "block-map-value" as const })
+      Struct.assign(ctx, { parentPosition: "BlockMapValue" as const })
     )
     return Result.map(stringifyNodeLines(valNode, valCtx, depth + 1), (valLines) => {
       const v: MapValueEmit = {
@@ -2328,7 +2328,7 @@ const stringifySeqNodeLines: {
     const pad = Str.repeat(ctx.indent)(" ")
     const lines: string[] = []
     const itemCtx: StringifyContext = StringifyContext.make(
-      Struct.assign(ctx, { parentPosition: "block-seq-item" as const })
+      Struct.assign(ctx, { parentPosition: "BlockSeqItem" as const })
     )
     for (const item of items) {
       yield* pushBlockSeqNodeItem(lines, item, itemCtx, depth, pad)

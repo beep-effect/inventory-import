@@ -32,7 +32,7 @@ it.effect.prop(
         text,
         RequoteScalarInput.make({ value, style: "single-quoted", offset: 0, length: text.length }),
         '"',
-        "escaping"
+        "Escaping"
       )
     )
     assert.isDefined(converted)
@@ -47,7 +47,7 @@ it.effect.prop(
           converted,
           RequoteScalarInput.make({ value, style: "double-quoted", offset: 0, length: converted.length }),
           '"',
-          "escaping"
+          "Escaping"
         ),
         { onNone: () => true, onSome: (again) => again === converted }
       )
@@ -57,7 +57,7 @@ it.effect.prop(
         converted,
         RequoteScalarInput.make({ value, style: "double-quoted", offset: 0, length: converted.length }),
         "'",
-        "escaping"
+        "Escaping"
       )
     )
     assert.strictEqual(restored, text)
@@ -79,7 +79,7 @@ it.effect.prop(
         value,
         RequoteScalarInput.make({ value, style: "plain", offset: 0, length: value.length }),
         "'",
-        "conservative"
+        "Conservative"
       )
     )
     assert.isDefined(converted)
@@ -89,7 +89,7 @@ it.effect.prop(
         converted,
         RequoteScalarInput.make({ value, style: "single-quoted", offset: 0, length: converted.length }),
         "'",
-        "conservative"
+        "Conservative"
       ),
       converted
     )
@@ -132,7 +132,7 @@ it.effect.prop(
         ]
       ]
       for (const [text, scalar] of inputs) {
-        assertNone(requoteScalarText(text, scalar, '"', "escaping"))
+        assertNone(requoteScalarText(text, scalar, '"', "Escaping"))
       }
     }),
   runs

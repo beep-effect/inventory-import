@@ -54,23 +54,23 @@ const sampleCst: {
     const text = `${prefix}${sample.value} # ${sample.comment}\n`
     const children: CstNode[] = sequence
       ? [
-          CstNode.make({ type: "whitespace", source: "-", offset: 0, length: 1 }),
-          CstNode.make({ type: "flow-scalar", source: `${sample.value}`, offset: 2, length: `${sample.value}`.length })
+          CstNode.make({ type: "Whitespace", source: "-", offset: 0, length: 1 }),
+          CstNode.make({ type: "FlowScalar", source: `${sample.value}`, offset: 2, length: `${sample.value}`.length })
         ]
       : [
-          CstNode.make({ type: "whitespace", source: ":", offset: 3, length: 1 }),
-          CstNode.make({ type: "flow-scalar", source: `${sample.value}`, offset: 5, length: `${sample.value}`.length })
+          CstNode.make({ type: "Whitespace", source: ":", offset: 3, length: 1 }),
+          CstNode.make({ type: "FlowScalar", source: `${sample.value}`, offset: 5, length: `${sample.value}`.length })
         ]
     children.push(
       CstNode.make({
-        type: "comment",
+        type: "Comment",
         source: `# ${sample.comment}`,
         offset: prefix.length + `${sample.value}`.length + 1,
         length: sample.comment.length + 2
       })
     )
     const cst: CstNode = CstNode.make({
-      type: sequence ? "block-seq" : "block-map",
+      type: sequence ? "BlockSeq" : "BlockMap",
       source: text,
       offset: 0,
       length: text.length,
@@ -110,7 +110,7 @@ const assertFlatMapAgreement: {
       tokens
     )
     const pairs: YamlPair[] = []
-    buildPairs([SemanticKey.make({ kind: "key", node: sampleKey }), ...tokens], pairs, text)
+    buildPairs([SemanticKey.make({ kind: "Key", node: sampleKey }), ...tokens], pairs, text)
     assert.deepStrictEqual(pairs, YamlNode.guards.YamlMap(first) ? first.items : [])
   }
 )

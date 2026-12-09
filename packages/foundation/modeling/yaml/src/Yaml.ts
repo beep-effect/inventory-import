@@ -128,12 +128,12 @@ export declare namespace YamlParseOptions {
  * at column zero in both modes.
  *
  * `quoteStyle` selects the quote character used when a `plain`-styled scalar
- * (the `defaultScalarStyle` default) turns out to require quoting: `"single"`
- * (the default) emits `'@parcel/watcher'`, while `"double"` emits `"@parcel/watcher"`, matching the `yaml` npm
+ * (the `defaultScalarStyle` default) turns out to require quoting: `"Single"`
+ * (the default) emits `'@parcel/watcher'`, while `"Double"` emits `"@parcel/watcher"`, matching the `yaml` npm
  * package's `singleQuote: false` output. It is a fallback selector only:
  * scalars that need no quoting stay plain, and an explicit
  * `defaultScalarStyle` of `"single-quoted"` or `"double-quoted"` still wins.
- * `"auto"` reproduces the `yaml` npm package's default choice per value:
+ * `"Auto"` reproduces the `yaml` npm package's default choice per value:
  * single quotes for a value holding `"` and no `'` (`'say "hi"'`), double
  * quotes otherwise, and an interior tab left plain (`a<TAB>b`), or kept
  * literal inside single quotes when the value needs them. One difference
@@ -142,7 +142,7 @@ export declare namespace YamlParseOptions {
  * fallback path, values carrying a carriage return or any other C0 control
  * character are always emitted double-quoted whichever `quoteStyle` is set,
  * since only double quotes can escape them into a form that round-trips
- * exactly; under `"single"` and `"double"` a tab is escaped the same way.
+ * exactly; under `"Single"` and `"Double"` a tab is escaped the same way.
  *
  * Construct with the validated `YamlStringifyOptions.make({ ... })` static —
  * the kit convention (never `new`). Call sites that take a
@@ -217,9 +217,9 @@ export class YamlStringifyOptions extends S.Opaque<YamlStringifyOptions, { reado
     ),
     /**
      * Quote style used when a `plain`-styled scalar requires quoting. Default
-     * `"single"`. `"double"` renders
+     * `"Single"`. `"Double"` renders
      * the same scalars double-quoted instead, matching the `yaml` npm
-     * package's `singleQuote: false` output, and `"auto"` picks the quote per
+     * package's `singleQuote: false` output, and `"Auto"` picks the quote per
      * value like that package's default.
      *
      * **Details**
@@ -233,7 +233,7 @@ export class YamlStringifyOptions extends S.Opaque<YamlStringifyOptions, { reado
     quoteStyle: S.optionalKey(QuoteStyle).pipe(
       S.annotateKey({
         description:
-          'Quote style used when a `plain`-styled scalar requires quoting. Default `"single"`. `"double"` renders the same scalars double-quoted instead, matching the `yaml` npm package\'s `singleQuote: false` output; `"auto"` picks per value like that package\'s default (single quotes for a value holding a double quote and no single quote, double otherwise) and leaves an interior tab plain.'
+          'Quote style used when a `plain`-styled scalar requires quoting. Default `"Single"`. `"Double"` renders the same scalars double-quoted instead, matching the `yaml` npm package\'s `singleQuote: false` output; `"Auto"` picks per value like that package\'s default (single quotes for a value holding a double quote and no single quote, double otherwise) and leaves an interior tab plain.'
       })
     ),
     /**
@@ -286,7 +286,7 @@ export class YamlStringifyOptions extends S.Opaque<YamlStringifyOptions, { reado
   }).pipe(
     $I.annotate("YamlStringifyOptions", {
       description:
-        'Options controlling stringify behavior. All fields are omissible; absent fields resolve to `indent` `2`, `lineWidth` `0`, `defaultScalarStyle` `"plain"`, `defaultCollectionStyle` `"block"`, `sortKeys` `false`, `indentSequences` `false`, `quoteStyle` `"single"`, `quoteCompat` absent (no dialect-compat quoting), `finalNewline` `true` and `forceDefaultStyles` `false`.'
+        'Options controlling stringify behavior. All fields are omissible; absent fields resolve to `indent` `2`, `lineWidth` `0`, `defaultScalarStyle` `"plain"`, `defaultCollectionStyle` `"block"`, `sortKeys` `false`, `indentSequences` `false`, `quoteStyle` `"Single"`, `quoteCompat` absent (no dialect-compat quoting), `finalNewline` `true` and `forceDefaultStyles` `false`.'
     })
   )
 ) {}
@@ -304,7 +304,7 @@ export declare namespace YamlStringifyOptions {
     readonly defaultCollectionStyle?: "block" | "flow"
     readonly sortKeys?: boolean
     readonly indentSequences?: boolean
-    readonly quoteStyle?: "single" | "double" | "auto"
+    readonly quoteStyle?: "Single" | "Double" | "Auto"
     readonly quoteCompat?: "yaml-1.1"
     readonly finalNewline?: boolean
     readonly forceDefaultStyles?: boolean
@@ -628,7 +628,7 @@ const isBlockScalarToken: {
 } = dual(
   2,
   (text: string, token: CommentSpan & { readonly kind: YamlTokenKind }): boolean =>
-    YamlTokenKind.is.scalar(token.kind) && (text[token.offset] === "|" || text[token.offset] === ">")
+    YamlTokenKind.is.Scalar(token.kind) && (text[token.offset] === "|" || text[token.offset] === ">")
 )
 
 const blockHeaderCommentSpans: {
@@ -639,7 +639,7 @@ const blockHeaderCommentSpans: {
   const header = A.headNonEmpty(Str.split(/[\r\n]/)(headerAndBodyOwnedByBlockToken))
   const spans: Array<CommentSpan> = []
   for (const part of lexAll(header)) {
-    if (YamlTokenKind.is.comment(part.kind)) spans.push({ offset: token.offset + 1 + part.offset, length: part.length })
+    if (YamlTokenKind.is.Comment(part.kind)) spans.push({ offset: token.offset + 1 + part.offset, length: part.length })
   }
   return spans
 })
@@ -648,7 +648,7 @@ const commentSpans: {
   (text: string, token: CommentSpan & { readonly kind: YamlTokenKind }): ReadonlyArray<CommentSpan>
   (token: CommentSpan & { readonly kind: YamlTokenKind }): (text: string) => ReadonlyArray<CommentSpan>
 } = dual(2, (text: string, token: CommentSpan & { readonly kind: YamlTokenKind }): ReadonlyArray<CommentSpan> => {
-  if (YamlTokenKind.is.comment(token.kind)) return [token]
+  if (YamlTokenKind.is.Comment(token.kind)) return [token]
   return isBlockScalarToken(text, token) ? blockHeaderCommentSpans(text, token) : []
 })
 

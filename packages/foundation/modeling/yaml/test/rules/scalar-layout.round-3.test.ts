@@ -323,21 +323,21 @@ describe("scalar traversal mode compatibility", () => {
     })
     const node = YamlMap.make({ items: [YamlPair.make({ key, value: scalar })], style: "block", offset: 0, length: 1 })
     const roles: Array<string> = []
-    walkScalars(node, "root", (_scalar, role) => roles.push(role))
-    assert.deepStrictEqual(roles, ["item", "key", "value", "value"])
+    walkScalars(node, "Root", (_scalar, role) => roles.push(role))
+    assert.deepStrictEqual(roles, ["Item", "Key", "Value", "Value"])
     const direct: Array<string> = []
-    walkScalars(node, "root", (_scalar, role) => direct.push(role), true)
-    assert.deepStrictEqual(direct, ["value"])
+    walkScalars(node, "Root", (_scalar, role) => direct.push(role), true)
+    assert.deepStrictEqual(direct, ["Value"])
     const piped: Array<string> = []
     pipe(
       node,
-      walkScalars("root", (_scalar, role) => piped.push(role), true)
+      walkScalars("Root", (_scalar, role) => piped.push(role), true)
     )
     assert.deepStrictEqual(piped, direct)
     const defaultPiped: Array<string> = []
     pipe(
       node,
-      walkScalars("root", (_scalar, role) => defaultPiped.push(role))
+      walkScalars("Root", (_scalar, role) => defaultPiped.push(role))
     )
     assert.deepStrictEqual(defaultPiped, roles)
   })

@@ -99,8 +99,8 @@ export declare namespace CollectionStyle {
 /**
  * **Details**
  *
- * `"single"` and `"double"` name one quote character for every scalar.
- * `"auto"` picks per value the way the `yaml` npm package does by default:
+ * `"Single"` and `"Double"` name one quote character for every scalar.
+ * `"Auto"` picks per value the way the `yaml` npm package does by default:
  * single quotes for a value holding `"` and no `'`, double quotes otherwise,
  * and it leaves an interior tab plain where a plain scalar keeps it. A
  * value that starts with a document marker (`---`, `...`) stays quoted, where
@@ -118,10 +118,10 @@ export declare namespace CollectionStyle {
  *
  * @category schemas
  */
-export const QuoteStyle = LiteralKit(["single", "double", "auto"]).pipe(
+export const QuoteStyle = LiteralKit(["Single", "Double", "Auto"]).pipe(
   $I.annotate("QuoteStyle", {
     description:
-      "Quote characters available to the stringifier's plain-scalar fallback: the style a `plain`-styled scalar is rendered in when it turns out to require quoting. `auto` picks per value like the `yaml` npm package's default (single quotes for a value holding a double quote and no single quote, double quotes otherwise) and leaves an interior tab plain. Referenced by the `quoteStyle` field of `YamlStringifyOptions`; unlike `ScalarStyle` it is a stringify-option vocabulary, never a property of a composed node."
+      "Quote characters available to the stringifier's plain-scalar fallback: the style a `plain`-styled scalar is rendered in when it turns out to require quoting. `Auto` picks per value like the `yaml` npm package's default (single quotes for a value holding a double quote and no single quote, double quotes otherwise) and leaves an interior tab plain. Referenced by the `quoteStyle` field of `YamlStringifyOptions`; unlike `ScalarStyle` it is a stringify-option vocabulary, never a property of a composed node."
   })
 )
 
@@ -136,7 +136,7 @@ export declare namespace QuoteStyle {
    *
    * @category models
    */
-  export type Encoded = "single" | "double" | "auto"
+  export type Encoded = "Single" | "Double" | "Auto"
 }
 
 /**

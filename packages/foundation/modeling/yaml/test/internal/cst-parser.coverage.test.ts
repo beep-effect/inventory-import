@@ -64,7 +64,7 @@ describe("CST parser coverage", () => {
         )}`
         const documents = parseCSTAll(text)
         const errors = (node: CstNode): readonly CstNode[] =>
-          node.type === "error" ? [node] : A.flatMap(childrenOf(node), errors)
+          node.type === "Error" ? [node] : A.flatMap(childrenOf(node), errors)
         assert.isAbove(A.flatMap(documents, errors).length, 0)
         assert.strictEqual(A.join(A.map(documents, leaves), ""), text)
       })
@@ -76,7 +76,7 @@ describe("CST parser coverage", () => {
         const documents = parseCSTAll(text)
         assert.strictEqual(A.join(A.map(documents, leaves), ""), text)
         for (const document of documents) {
-          assert.strictEqual(document.type, "document")
+          assert.strictEqual(document.type, "Document")
           assert.strictEqual(document.source, Str.substring(document.offset, document.offset + document.length)(text))
         }
       })
@@ -100,7 +100,7 @@ describe("CST parser coverage", () => {
       const text = `${Str.repeat(280)("[")}x${Str.repeat(280)("]")}`
       const documents = parseCSTAll(text)
       const errors = (node: CstNode): readonly CstNode[] =>
-        node.type === "error" ? [node] : A.flatMap(childrenOf(node), errors)
+        node.type === "Error" ? [node] : A.flatMap(childrenOf(node), errors)
       const found = A.flatMap(documents, errors)
       assert.isAbove(found.length, 0)
       assert.strictEqual(A.join(A.map(documents, leaves), ""), text)

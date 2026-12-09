@@ -16,7 +16,7 @@ describe("CST explicit mapping indentation regressions", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const source = "a: 1\nb: 2\n"
       const tokens = Lexer.lexAll(source)
-      const marker = A.findFirst(tokens, (token) => token.kind === "block-map-start")
+      const marker = A.findFirst(tokens, (token) => token.kind === "BlockMapStart")
       const bIndex = A.findFirstIndex(tokens, (token) => token.value === "b")
       const markerToken = O.getOrThrow(marker)
       const second = O.getOrThrow(bIndex)
@@ -33,10 +33,10 @@ describe("CST explicit mapping indentation regressions", () => {
         () =>
           Effect.sync(() => {
             const document = A.getUnsafe(parseCSTAll(source), 0)
-            const maps = A.filter(childrenOf(document), (node) => node.type === "block-map")
+            const maps = A.filter(childrenOf(document), (node) => node.type === "BlockMap")
             assert.strictEqual(maps.length, 1)
             assert.deepStrictEqual(
-              A.filter(childrenOf(A.getUnsafe(maps, 0)), (node) => node.type === "block-map"),
+              A.filter(childrenOf(A.getUnsafe(maps, 0)), (node) => node.type === "BlockMap"),
               []
             )
             assert.include(A.getUnsafe(maps, 0).source, "b: 2")
@@ -51,7 +51,7 @@ describe("CST explicit mapping indentation regressions", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError> {
       const source = " ? a\n : 1\n? b\n: 2\n"
       const document = A.getUnsafe(parseCSTAll(source), 0)
-      const maps = A.filter(childrenOf(document), (node) => node.type === "block-map")
+      const maps = A.filter(childrenOf(document), (node) => node.type === "BlockMap")
       assert.strictEqual(maps.length, 2)
       assert.deepStrictEqual(
         A.map(maps, (node) => node.source),
@@ -59,7 +59,7 @@ describe("CST explicit mapping indentation regressions", () => {
       )
       for (const map of maps) {
         assert.deepStrictEqual(
-          A.filter(childrenOf(map), (node) => node.type === "block-map"),
+          A.filter(childrenOf(map), (node) => node.type === "BlockMap"),
           []
         )
       }
@@ -75,9 +75,9 @@ describe("CST explicit mapping indentation regressions", () => {
       const parsed1 = yield* Yaml.parse(source)
       assert.deepStrictEqual(parsed1, { a: { b: 1, c: 2 }, d: 3 })
       const document = A.getUnsafe(parseCSTAll(source), 0)
-      const maps = A.filter(childrenOf(document), (node) => node.type === "block-map")
+      const maps = A.filter(childrenOf(document), (node) => node.type === "BlockMap")
       assert.strictEqual(maps.length, 1)
-      const nested = A.filter(childrenOf(A.getUnsafe(maps, 0)), (node) => node.type === "block-map")
+      const nested = A.filter(childrenOf(A.getUnsafe(maps, 0)), (node) => node.type === "BlockMap")
       assert.strictEqual(nested.length, 1)
     })
   )

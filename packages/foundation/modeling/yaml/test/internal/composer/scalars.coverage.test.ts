@@ -31,12 +31,12 @@ const node: {
 } = dual(4, (type: CstNodeType, source: string, offset: number, children: ReadonlyArray<CstNode>): CstNode =>
   CstNode.make(Struct.assign(leaf(type, source, offset), { children }))
 )
-const scalar = (source: string) => C.getScalarValue(leaf("flow-scalar", source, 0))
+const scalar = (source: string) => C.getScalarValue(leaf("FlowScalar", source, 0))
 const block: {
   (text: string | undefined, offset: number): (source: string) => string
   (source: string, text: string | undefined, offset: number): string
 } = dual(3, (source: string, text: string | undefined, offset: number): string =>
-  C.getScalarValue(leaf("block-scalar", source, offset), text)
+  C.getScalarValue(leaf("BlockScalar", source, offset), text)
 )
 const state = (text: string) => createState(text, { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
 
@@ -81,42 +81,42 @@ describe("scalar seam coverage", () => {
       ] as const)
         expect(scalar(source)).toBe(value)
       expect(C.foldFlowLines("\n\n")).toBe("\n")
-      assertSome(C.getBlockChomp(leaf("block-scalar", "invalid", 0)), "clip")
-      assertNone(C.getBlockIndent(leaf("block-scalar", "invalid", 0)))
+      assertSome(C.getBlockChomp(leaf("BlockScalar", "invalid", 0)), "clip")
+      assertNone(C.getBlockIndent(leaf("BlockScalar", "invalid", 0)))
       expect(block("invalid", undefined, 0)).toBe("")
       expect(block("|2\n  x", "", 4)).toBe("x\n")
-      expect(C.makeScalar(leaf("flow-scalar", "0x10", 0), state("0x10")).raw).toBe("0x10")
+      expect(C.makeScalar(leaf("FlowScalar", "0x10", 0), state("0x10")).raw).toBe("0x10")
     })
   )
 
   it.effect("collects fragments and respects CST boundaries and absent nodes", () =>
     Effect.sync(() => {
-      const first = leaf("flow-scalar", "one", 0)
-      const second = leaf("flow-scalar", "two", 5)
+      const first = leaf("FlowScalar", "one", 0)
+      const second = leaf("FlowScalar", "two", 5)
       expect(C.collectMultilineKey([], 0)).toEqual({ value: "", nextIdx: 1 })
-      expect(C.collectMultilineKey([leaf("tag", "  !x ", 0)], 0)).toEqual({ value: "!x", nextIdx: 1 })
-      expect(C.collectMultilineKey([first, leaf("tag", "!x", 0)], 0)).toEqual({ value: "one", nextIdx: 1 })
+      expect(C.collectMultilineKey([leaf("Tag", "  !x ", 0)], 0)).toEqual({ value: "!x", nextIdx: 1 })
+      expect(C.collectMultilineKey([first, leaf("Tag", "!x", 0)], 0)).toEqual({ value: "one", nextIdx: 1 })
       expect(C.collectMultilineKey([first, second], 0)).toEqual({ value: "one two", nextIdx: 2 })
-      expect(C.collectMultilineKey([first, leaf("whitespace", ",", 0)], 0)).toEqual({ value: "one", nextIdx: 1 })
+      expect(C.collectMultilineKey([first, leaf("Whitespace", ",", 0)], 0)).toEqual({ value: "one", nextIdx: 1 })
       const holes = new Array<CstNode>(1)
       expect(C.collectMultilineKey([first, ...holes], 0)).toEqual({ value: "one", nextIdx: 1 })
       expect(C.collectMultilinePlainScalar([], 0)).toEqual({ value: "", nextIdx: 1, partsCount: 1, endOffset: 0 })
-      expect(C.collectMultilinePlainScalar([leaf("tag", "!x", 0)], 0).value).toBe("!x")
-      expect(C.collectMultilinePlainScalar([leaf("flow-scalar", "'x'", 0)], 0).value).toBe("x")
+      expect(C.collectMultilinePlainScalar([leaf("Tag", "!x", 0)], 0).value).toBe("!x")
+      expect(C.collectMultilinePlainScalar([leaf("FlowScalar", "'x'", 0)], 0).value).toBe("x")
       expect(C.collectMultilinePlainScalar([first, ...holes], 0).nextIdx).toBe(1)
       const text = "one\n\n  &x  \t\r\nend"
       const list = [
         first,
-        leaf("newline", "\n", 3),
-        leaf("newline", "\n", 4),
-        leaf("anchor", "&x", 7),
-        leaf("tag", "!x", 20)
+        leaf("Newline", "\n", 3),
+        leaf("Newline", "\n", 4),
+        leaf("Anchor", "&x", 7),
+        leaf("Tag", "!x", 20)
       ]
       expect(C.collectMultilinePlainScalar([...A.take(list, 4), ...holes], 0, 1, text).value).toBe("one\n&x")
       const collected = C.collectMultilinePlainScalar(list, 0, 1, text)
       expect(collected).toEqual({ value: "one\n&x", nextIdx: 4, partsCount: 3, endOffset: 9 })
       expect(
-        C.collectMultilinePlainScalar([first, leaf("newline", "\n", 3), leaf("anchor", "", 5)], 0, 0, "one\n  ").value
+        C.collectMultilinePlainScalar([first, leaf("Newline", "\n", 3), leaf("Anchor", "", 5)], 0, 0, "one\n  ").value
       ).toBe("one")
     })
   )
@@ -124,11 +124,11 @@ describe("scalar seam coverage", () => {
   it.effect("scans sparse child lists and distinguishes trivia from structure", () =>
     Effect.sync(() => {
       const holes = new Array<CstNode>(1)
-      const nl = leaf("newline", "\n", 0)
-      const comment = leaf("comment", "# c", 0)
-      const blank = leaf("whitespace", " ", 0)
-      const colon = leaf("whitespace", ":", 4)
-      const content = leaf("flow-scalar", "x", 0)
+      const nl = leaf("Newline", "\n", 0)
+      const comment = leaf("Comment", "# c", 0)
+      const blank = leaf("Whitespace", " ", 0)
+      const colon = leaf("Whitespace", ":", 4)
+      const content = leaf("FlowScalar", "x", 0)
       const trivia = [...holes, nl, comment, blank]
       expect(C.findNextSignificantChild([...trivia, content], 0)).toBe(4)
       expect(C.hasBlockMapAfterInList([...trivia, colon], 0)).toBe(false)
@@ -148,12 +148,12 @@ describe("scalar seam coverage", () => {
         [undefined, false],
         [solidTrivia, false],
         [[...solidTrivia, colon], true],
-        [[blank, leaf("whitespace", "?", 0)], false],
+        [[blank, leaf("Whitespace", "?", 0)], false],
         [[content], false]
       ] as const) {
         const cst = O.match(O.fromUndefinedOr(children), {
-          onNone: () => leaf("block-map", "", 0),
-          onSome: (some) => node("block-map", "", 0, some)
+          onNone: () => leaf("BlockMap", "", 0),
+          onSome: (some) => node("BlockMap", "", 0, some)
         })
         expect(C.blockMapStartsWithValueSep(cst)).toBe(expected)
       }
@@ -189,7 +189,7 @@ describe("scalar seam coverage", () => {
       }
       for (const raw of ["|#bad\n  x", "|\t# yes\n  x", "|", "|\r\n   \r\n  x", "|\r   \r  x", "|\n   "]) {
         const s = state(raw)
-        const result = C.makeScalar(leaf("block-scalar", raw, 0), s)
+        const result = C.makeScalar(leaf("BlockScalar", raw, 0), s)
         expect(result.value).toBe(block(raw, raw, 0))
         expect(s.errors.items().length).toBe(Str.includes("   \r")(raw) ? 1 : 0)
       }

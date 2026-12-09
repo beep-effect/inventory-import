@@ -85,7 +85,7 @@ const safeQuoteFix: {
   (ctx: LintContext, scalar: YamlScalar, quote: '"' | "'"): O.Option<YamlEdit>
   (scalar: YamlScalar, quote: '"' | "'"): (ctx: LintContext) => O.Option<YamlEdit>
 } = dual(3, (ctx: LintContext, scalar: YamlScalar, quote: '"' | "'"): O.Option<YamlEdit> =>
-  requoteScalarText(ctx.text, scalar, quote, "conservative").pipe(
+  requoteScalarText(ctx.text, scalar, quote, "Conservative").pipe(
     O.map((content) => YamlEdit.make({ offset: scalar.offset, length: scalar.length, content }))
   )
 )
@@ -130,7 +130,7 @@ export const quotedStrings = YamlRule.make({
     const out: Array<YamlLintDiagnostic> = []
     walkScalars(
       ctx.document.contents,
-      "root",
+      "Root",
       (scalar) => {
         if (!P.isString(scalar.value)) return
         if (scalar.style === wrongStyle) {
@@ -175,7 +175,7 @@ export const quotedStrings = YamlRule.make({
     const out: Array<StyleVote> = []
     walkScalars(
       ctx.document.contents,
-      "root",
+      "Root",
       (scalar) => {
         if (!P.isString(scalar.value)) return
         if (scalar.style !== "single-quoted" && scalar.style !== "double-quoted") return

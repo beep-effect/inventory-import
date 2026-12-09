@@ -24,12 +24,12 @@ const invalidHeaderTokens: {
   (newline: string): (header: string) => Array<YamlToken>
 } = dual(2, (header: string, newline: string): Array<YamlToken> => {
   const expected: Array<YamlToken> = [
-    YamlToken.make({ kind: "error", value: header, offset: 0, length: header.length, line: 0, column: 0 })
+    YamlToken.make({ kind: "Error", value: header, offset: 0, length: header.length, line: 0, column: 0 })
   ]
   if (Str.isNonEmpty(newline))
     expected.push(
       YamlToken.make({
-        kind: "newline",
+        kind: "Newline",
         value: newline,
         offset: header.length,
         length: newline.length,
@@ -69,9 +69,9 @@ describe("invalid block-scalar header quoted hashes", () => {
           const comment = "# real"
           const source = `${header}${comment}${newline}`
           const expected: Array<YamlToken> = [
-            YamlToken.make({ kind: "error", value: header, offset: 0, length: header.length, line: 0, column: 0 }),
+            YamlToken.make({ kind: "Error", value: header, offset: 0, length: header.length, line: 0, column: 0 }),
             YamlToken.make({
-              kind: "comment",
+              kind: "Comment",
               value: comment,
               offset: header.length,
               length: comment.length,
@@ -82,7 +82,7 @@ describe("invalid block-scalar header quoted hashes", () => {
           if (Str.isNonEmpty(newline))
             expected.push(
               YamlToken.make({
-                kind: "newline",
+                kind: "Newline",
                 value: newline,
                 offset: header.length + comment.length,
                 length: newline.length,
@@ -107,7 +107,7 @@ describe("invalid block-scalar header quoted hashes", () => {
           assert.deepStrictEqual(
             lexAll(source)[0],
             YamlToken.make({
-              kind: "error",
+              kind: "Error",
               value: header,
               offset: 0,
               length: header.length,
@@ -126,9 +126,9 @@ describe("invalid block-scalar header quoted hashes", () => {
     Effect.sync(() => {
       const header = "> hello "
       assert.deepStrictEqual(lexAll(`${header}# comment\n`), [
-        YamlToken.make({ kind: "error", value: header, offset: 0, length: header.length, line: 0, column: 0 }),
-        YamlToken.make({ kind: "comment", value: "# comment", offset: 8, length: 9, line: 0, column: 8 }),
-        YamlToken.make({ kind: "newline", value: "\n", offset: 17, length: 1, line: 0, column: 17 })
+        YamlToken.make({ kind: "Error", value: header, offset: 0, length: header.length, line: 0, column: 0 }),
+        YamlToken.make({ kind: "Comment", value: "# comment", offset: 8, length: 9, line: 0, column: 8 }),
+        YamlToken.make({ kind: "Newline", value: "\n", offset: 17, length: 1, line: 0, column: 17 })
       ])
       assert.strictEqual(Yaml.stripComments(`${header}# comment\n`), `${header}\n`)
       for (const tail of quotedTails) {

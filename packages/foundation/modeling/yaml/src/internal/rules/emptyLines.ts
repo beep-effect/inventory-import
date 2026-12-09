@@ -85,7 +85,7 @@ export declare namespace emptyLinesOptions {
 // decision: layout-rules-skip-scalar-content
 const layoutBlankPredicateGuardingComposedScalars = (ctx: LintContext): ((line: LintLine) => boolean) => {
   const spans: Array<YamlScalar> = []
-  walkScalars(ctx.document.contents, "root", (scalar) => {
+  walkScalars(ctx.document.contents, "Root", (scalar) => {
     if (scalar.sourceMultiline === true) spans.push(scalar)
   })
   return (line) =>

@@ -110,7 +110,7 @@ const isYamlScalar = S.is(YamlScalar)
  * import { composeFlowMap, composeFlowSeq } from "./flow.ts"
  *
  * const state = createState("&a &b value", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
- * validatePendingProperty({ type: "anchor", source: "&b", offset: 3, length: 2 }, { anchor: "a" }, state)
+ * validatePendingProperty({ type: "Anchor", source: "&b", offset: 3, length: 2 }, { anchor: "a" }, state)
  * console.log(state.errors[0]?.code) // UnexpectedToken
  * ```
  *
@@ -120,13 +120,13 @@ export function validatePendingProperty(
   ...[child, meta, state]: [child: CstNode, meta: NodeMeta, state: ComposerState]
 ): void {
   if (
-    (CstNodeType.is.anchor(child.type) && P.isNotUndefined(meta.anchor)) ||
-    (CstNodeType.is.tag(child.type) && P.isNotUndefined(meta.tag))
+    (CstNodeType.is.Anchor(child.type) && P.isNotUndefined(meta.anchor)) ||
+    (CstNodeType.is.Tag(child.type) && P.isNotUndefined(meta.tag))
   ) {
     state.errors.push(
       RawDiagnostic.make({
         code: "UnexpectedToken",
-        message: `Node cannot have two ${child.type} declarations`,
+        message: `Node cannot have two ${CstNodeType.is.Anchor(child.type) ? "anchor" : "tag"} declarations`,
         offset: child.offset,
         length: child.length
       })
@@ -155,7 +155,7 @@ export function validatePendingProperty(
  * import type { CstNode } from "../cst.ts"
  *
  * const state = createState("", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
- * const source: CstNode = { type: "block-map", source: "", offset: 0, length: 0 }
+ * const source: CstNode = { type: "BlockMap", source: "", offset: 0, length: 0 }
  * const map = composeBlockMap(source, state, undefined, NodeMeta.make({ anchor: "config" }))
  * console.log(`${map.style}:${map.items.length}:${map.anchor}`) // block:0:config
  * ```
@@ -196,7 +196,7 @@ const composeBlockMapInner: {
     const items = flattenBlockMapChildren(children, state, extKeyCol, extKeyOffset)
 
     if (P.isNotUndefined(externalFirstKey)) {
-      items.unshift(SemanticKey.make({ kind: "key", node: externalFirstKey }))
+      items.unshift(SemanticKey.make({ kind: "Key", node: externalFirstKey }))
     }
 
     const trailingComment = buildPairs(items, pairs, state.text, state.escapedComments)
@@ -353,7 +353,7 @@ export class SemanticKey extends S.Opaque<
   }
 >()(
   S.Struct({
-    kind: S.tag("key").pipe(S.annotateKey({ description: "Explicit or external key marker." })),
+    kind: S.tag("Key").pipe(S.annotateKey({ description: "Explicit or external key marker." })),
     node: YamlNode.pipe(
       S.optionalKey,
       S.annotateKey({ description: "Optional key node; an explicit-key marker may be empty." })
@@ -372,7 +372,7 @@ export declare namespace SemanticKey {
    * @category models
    */
   export interface Encoded {
-    readonly kind: "key"
+    readonly kind: "Key"
     readonly node?: YamlScalar.Encoded | YamlAlias.Encoded | YamlMap.Encoded | YamlSeq.Encoded
   }
 }
@@ -391,7 +391,7 @@ export declare namespace SemanticKey {
  * ```ts
  * import { SemanticValueSep } from "./block.ts"
  *
- * const item = SemanticValueSep.make({ kind: "value-sep", offset: 4 })
+ * const item = SemanticValueSep.make({ kind: "ValueSep", offset: 4 })
  * console.log(item.kind) // value-sep
  * ```
  *
@@ -404,7 +404,7 @@ export class SemanticValueSep extends S.Opaque<
   }
 >()(
   S.Struct({
-    kind: S.tag("value-sep").pipe(S.annotateKey({ description: "Mapping value separator." })),
+    kind: S.tag("ValueSep").pipe(S.annotateKey({ description: "Mapping value separator." })),
     offset: S.Finite.pipe(S.annotateKey({ description: "Source offset of the structural colon." })),
     closed: S.Boolean.pipe(
       S.optionalKey,
@@ -427,7 +427,7 @@ export declare namespace SemanticValueSep {
    */
   export interface Encoded {
     readonly offset: number
-    readonly kind: "value-sep"
+    readonly kind: "ValueSep"
     readonly closed?: boolean
   }
 }
@@ -454,7 +454,7 @@ export class SemanticNode extends S.Opaque<
   }
 >()(
   S.Struct({
-    kind: S.tag("node").pipe(S.annotateKey({ description: "Composed content node." })),
+    kind: S.tag("Node").pipe(S.annotateKey({ description: "Composed content node." })),
     node: YamlNode.pipe(S.annotateKey({ description: "Composed YAML node." }))
   }).pipe($I.annotate("SemanticNode", { description: "A composed content node awaiting pairing." }))
 ) {}
@@ -466,7 +466,7 @@ export declare namespace SemanticNode {
    * @category models
    */
   export interface Encoded {
-    readonly kind: "node"
+    readonly kind: "Node"
     readonly node: YamlNode.Encoded
   }
 }
@@ -492,7 +492,7 @@ export class SemanticComment extends S.Opaque<
   }
 >()(
   S.Struct({
-    kind: S.tag("comment").pipe(S.annotateKey({ description: "Comment awaiting attribution." })),
+    kind: S.tag("Comment").pipe(S.annotateKey({ description: "Comment awaiting attribution." })),
     comment: S.String.pipe(S.annotateKey({ description: "Raw post-indicator comment text." })),
     offset: S.Finite.pipe(S.annotateKey({ description: "Source offset of the comment." }))
   }).pipe(
@@ -511,7 +511,7 @@ export declare namespace SemanticComment {
   export interface Encoded {
     readonly offset: number
     readonly comment: string
-    readonly kind: "comment"
+    readonly kind: "Comment"
   }
 }
 
@@ -532,7 +532,7 @@ export declare namespace SemanticComment {
  */
 export const commentItem = (child: CstNode): SemanticComment =>
   SemanticComment.make({
-    kind: "comment",
+    kind: "Comment",
     comment: rawCommentText(child.source),
     offset: child.offset
   })
@@ -552,7 +552,7 @@ export const commentItem = (child: CstNode): SemanticComment =>
  * import { SemanticItem } from "./block.ts"
  * import * as S from "effect/Schema"
  *
- * const item = S.decodeUnknownSync(SemanticItem)({ kind: "value-sep", offset: 4 })
+ * const item = S.decodeUnknownSync(SemanticItem)({ kind: "ValueSep", offset: 4 })
  * console.log(item.kind) // value-sep
  * ```
  *
@@ -617,14 +617,14 @@ const isPunctuationToken: {
 } = dual(
   2,
   (node: CstNode | undefined, source: string): boolean =>
-    CstNodeType.is.whitespace(node?.type) && node.source === source
+    CstNodeType.is.Whitespace(node?.type) && node.source === source
 )
 
 const isBlankWhitespaceToken = (node: CstNode | undefined): boolean =>
-  CstNodeType.is.whitespace(node?.type) && isBlank(node.source)
+  CstNodeType.is.Whitespace(node?.type) && isBlank(node.source)
 
 const isPlainFlowScalarNode = (node: CstNode): boolean =>
-  CstNodeType.is["flow-scalar"](node.type) && getScalarStyle(node) === "plain"
+  CstNodeType.is.FlowScalar(node.type) && getScalarStyle(node) === "plain"
 
 const metaOrUndefined = (meta: NodeMeta): NodeMeta | undefined => (hasMeta(meta) ? meta : undefined)
 
@@ -634,7 +634,7 @@ const precedingSignificantChild: {
 } = dual(2, (children: readonly CstNode[], index: number): CstNode | undefined => {
   for (let p = index - 1; p >= 0; p--) {
     const prev = children[p]
-    if (P.isUndefined(prev) || CstNodeType.is.newline(prev.type) || isBlankWhitespaceToken(prev)) continue
+    if (P.isUndefined(prev) || CstNodeType.is.Newline(prev.type) || isBlankWhitespaceToken(prev)) continue
     return prev
   }
   return undefined
@@ -746,14 +746,14 @@ const diagnoseOuterPropertyCollision: {
 } = dual(3, (scan: BlockMapScan, nextProperty: CstNode, state: ComposerState): void => {
   if (P.isNotUndefined(scan.pendingMeta.anchor))
     validatePendingProperty(
-      CstNode.make(Struct.assign(nextProperty, { type: "anchor" as const })),
+      CstNode.make(Struct.assign(nextProperty, { type: "Anchor" as const })),
       scan.outerMeta,
       state
     )
   if (P.isNotUndefined(scan.pendingMeta.tag))
     validatePendingProperty(
       CstNode.make(
-        pipe(Struct.assign(nextProperty, { type: "tag" as const }), (tag) =>
+        pipe(Struct.assign(nextProperty, { type: "Tag" as const }), (tag) =>
           P.isNotUndefined(scan.pendingMeta.tagSpan) ? Struct.assign(tag, scan.pendingMeta.tagSpan) : tag
         )
       ),
@@ -813,7 +813,7 @@ const reinjectEscapedComments: {
   for (const ec of state.escapedComments.items()) {
     items.push(
       SemanticComment.make({
-        kind: "comment",
+        kind: "Comment",
         comment: ec.text,
         offset: ec.offset
       })
@@ -831,7 +831,7 @@ const pushBlockMapNode: {
     scan.lastKeyOffset = nodeOffset
   }
   scan.pendingExplicitKeyCol = -1
-  scan.items.push(SemanticNode.make({ kind: "node", node }))
+  scan.items.push(SemanticNode.make({ kind: "Node", node }))
   reinjectEscapedComments(scan.items, state)
   scan.afterValueSep = false
 })
@@ -902,7 +902,7 @@ const flattenBlockValueSep: {
   flushCombinedMetaAsEmpty(scan, state, child.offset)
   scan.items.push(
     SemanticValueSep.make({
-      kind: "value-sep",
+      kind: "ValueSep",
       offset: child.offset
     })
   )
@@ -979,7 +979,7 @@ const reportSameLineNestedKey: {
   (scan: BlockMapScan, child: CstNode, state: ComposerState): void
   (child: CstNode, state: ComposerState): (scan: BlockMapScan) => void
 } = dual(3, (scan: BlockMapScan, child: CstNode, state: ComposerState): void => {
-  if (!CstNodeType.is["flow-scalar"](child.type) || !isAfterImplicitValueSep(scan, state.text)) return
+  if (!CstNodeType.is.FlowScalar(child.type) || !isAfterImplicitValueSep(scan, state.text)) return
   const nextValueSepOffset = findValueSepOffset(scan.children, scan.index + 1)
   if (nextValueSepOffset < 0) return
   if (
@@ -995,7 +995,7 @@ const composeNestedMapFromScalarKey: {
   (child: CstNode, state: ComposerState): (scan: BlockMapScan) => boolean
 } = dual(3, (scan: BlockMapScan, child: CstNode, state: ComposerState): boolean => {
   const nextContent = findNextContentInList(scan.children, scan.index + 1)
-  if (P.isNull(nextContent) || !CstNodeType.is["block-map"](nextContent.node.type)) return false
+  if (P.isNull(nextContent) || !CstNodeType.is.BlockMap(nextContent.node.type)) return false
   if (hasValueSepBetween(scan.children, scan.index + 1, nextContent.idx)) return false
   if (!scan.afterValueSep && scan.hasExternalKeyColumn) {
     validateKeyColumn(scan, state, entryColumn(scan, state.text, child.offset), child)
@@ -1008,7 +1008,7 @@ const composeNestedMapFromScalarKey: {
 })
 
 const isLayoutChild = (c: CstNode | undefined): boolean =>
-  P.isUndefined(c) || CstNodeType.is.newline(c.type) || isBlankWhitespaceToken(c)
+  P.isUndefined(c) || CstNodeType.is.Newline(c.type) || isBlankWhitespaceToken(c)
 
 const nextNonLayoutIndex: {
   (children: readonly CstNode[], from: number): number
@@ -1023,7 +1023,7 @@ const hasNewlineBetween: {
   (children: readonly CstNode[], from: number, to: number): boolean
   (from: number, to: number): (children: readonly CstNode[]) => boolean
 } = dual(3, (children: readonly CstNode[], from: number, to: number): boolean => {
-  for (let j = from; j < to; j++) if (CstNodeType.is.newline(children[j]?.type)) return true
+  for (let j = from; j < to; j++) if (CstNodeType.is.Newline(children[j]?.type)) return true
   return false
 })
 
@@ -1033,7 +1033,7 @@ const nextLineScalarColumn: {
 } = dual(3, (children: readonly CstNode[], index: number, text: string): number => {
   const j = nextNonLayoutIndex(children, index + 1)
   const c = children[j]
-  if (!CstNodeType.is["flow-scalar"](c?.type) || !hasNewlineBetween(children, index + 1, j)) return -1
+  if (!CstNodeType.is.FlowScalar(c?.type) || !hasNewlineBetween(children, index + 1, j)) return -1
   return lineCol(text, c.offset).column
 })
 
@@ -1169,10 +1169,10 @@ const opensTrailingMapping: {
   (children: readonly CstNode[], idx: number, node: CstNode): boolean
   (idx: number, node: CstNode): (children: readonly CstNode[]) => boolean
 } = dual(3, (children: readonly CstNode[], idx: number, node: CstNode): boolean => {
-  if (CstNodeType.is["block-map"](node.type)) return true
+  if (CstNodeType.is.BlockMap(node.type)) return true
   if (!isPlainFlowScalarNode(node)) return false
   if (hasValueSepAfterInList(children, idx + 1)) return true
-  return CstNodeType.is["block-map"](findNextContentInList(children, idx + 1)?.node.type)
+  return CstNodeType.is.BlockMap(findNextContentInList(children, idx + 1)?.node.type)
 })
 
 const reportKeyAfterMultilineValue: {
@@ -1245,7 +1245,7 @@ const flattenBlockMapAlias: {
 } = dual(3, (scan: BlockMapScan, child: CstNode, state: ComposerState): void => {
   commitOuterIfNewlineSeen(scan, state)
   const nextAlias = findNextContentInList(scan.children, scan.index + 1)
-  if (P.isNotNull(nextAlias) && CstNodeType.is["block-map"](nextAlias.node.type)) {
+  if (P.isNotNull(nextAlias) && CstNodeType.is.BlockMap(nextAlias.node.type)) {
     const alias = makeAlias(child, state)
     const map = composeBlockMap(nextAlias.node, state, alias, metaOrUndefined(scan.outerMeta))
     pushConsumedBlockMapNode(scan, state, map)
@@ -1318,32 +1318,32 @@ interface BlockMapStep {
 type BlockMapHandler = (step: BlockMapStep) => void
 
 const BLOCK_MAP_HANDLERS: Partial<Record<CstNodeType, BlockMapHandler>> = {
-  error: ({ child, state }) => reportUnexpectedContent(state, child),
-  newline: ({ scan }) => {
+  Error: ({ child, state }) => reportUnexpectedContent(state, child),
+  Newline: ({ scan }) => {
     if (hasMeta(scan.pendingMeta)) scan.sawNewlineSincePending = true
   },
-  whitespace: ({ scan, child, state }) => flattenBlockPunctuation(scan, child, state),
-  comment: ({ scan, child }) => {
+  Whitespace: ({ scan, child, state }) => flattenBlockPunctuation(scan, child, state),
+  Comment: ({ scan, child }) => {
     scan.items.push(commentItem(child))
   },
-  anchor: ({ scan, child, state }) => {
+  Anchor: ({ scan, child, state }) => {
     acceptBlockMapProperty(scan, child, state)
     scan.pendingMeta = NodeMeta.make(Struct.assign(scan.pendingMeta, { anchor: getAnchorName(child, state.text) }))
   },
-  tag: ({ scan, child, state }) => {
+  Tag: ({ scan, child, state }) => {
     acceptBlockMapProperty(scan, child, state)
     scan.pendingMeta = recordPendingTag(scan.pendingMeta, child, state)
   },
-  "flow-scalar": ({ scan, child, state }) => flattenBlockMapScalar(scan, child, state),
-  "block-scalar": ({ scan, child, state }) => flattenBlockMapScalar(scan, child, state),
-  alias: ({ scan, child, state }) => flattenBlockMapAlias(scan, child, state),
-  "block-map": ({ scan, child, state }) => flattenNestedBlockMap(scan, child, state),
-  "block-seq": ({ scan, child, state }) => flattenNestedBlockSeq(scan, child, state),
-  "flow-map": ({ scan, child, state }) =>
+  FlowScalar: ({ scan, child, state }) => flattenBlockMapScalar(scan, child, state),
+  BlockScalar: ({ scan, child, state }) => flattenBlockMapScalar(scan, child, state),
+  Alias: ({ scan, child, state }) => flattenBlockMapAlias(scan, child, state),
+  BlockMap: ({ scan, child, state }) => flattenNestedBlockMap(scan, child, state),
+  BlockSeq: ({ scan, child, state }) => flattenNestedBlockSeq(scan, child, state),
+  FlowMap: ({ scan, child, state }) =>
     flattenNestedFlowCollection(scan, child, state, (at) =>
       at.state.flow.composeFlowMap(at.child, at.state, at.meta, at.parentBlockColumn)
     ),
-  "flow-seq": ({ scan, child, state }) =>
+  FlowSeq: ({ scan, child, state }) =>
     flattenNestedFlowCollection(scan, child, state, (at) =>
       at.state.flow.composeFlowSeq(at.child, at.state, at.meta, at.parentBlockColumn)
     )
@@ -1368,7 +1368,7 @@ const BLOCK_MAP_HANDLERS: Partial<Record<CstNodeType, BlockMapHandler>> = {
  * import type { CstNode } from "../cst.ts"
  *
  * const state = createState("name", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
- * const children: CstNode[] = [{ type: "flow-scalar", source: "name", offset: 0, length: 4 }]
+ * const children: CstNode[] = [{ type: "FlowScalar", source: "name", offset: 0, length: 4 }]
  * const items = flattenBlockMapChildren(children, state)
  * console.log(items.map((item) => item.kind).join(",")) // node
  * ```
@@ -1403,7 +1403,7 @@ export const flattenBlockMapChildren: {
     const trailingMeta = combinedPending(scan)
     if (hasMeta(trailingMeta)) {
       const scalar = plainScalarWithMeta("", trailingMeta, state, 0, 0)
-      scan.items.push(SemanticNode.make({ kind: "node", node: scalar }))
+      scan.items.push(SemanticNode.make({ kind: "Node", node: scalar }))
     }
     return scan.items
   }
@@ -1622,16 +1622,16 @@ const buildNullKeyPair: {
 })
 
 const takeExplicitKeyNode = (build: PairBuild): YamlNode | undefined => {
-  while (build.index < build.items.length && SemanticItem.guards.comment(build.items[build.index])) build.index++
+  while (build.index < build.items.length && SemanticItem.guards.Comment(build.items[build.index])) build.index++
   const next = build.items[build.index]
-  if (!SemanticItem.guards.node(next)) return undefined
+  if (!SemanticItem.guards.Node(next)) return undefined
   build.index++
   return next.node
 }
 
 const takeKeyComments = (build: PairBuild): string | undefined => {
   let pairTrailing: string | undefined
-  for (let item = build.items[build.index]; SemanticItem.guards.comment(item); item = build.items[build.index]) {
+  for (let item = build.items[build.index]; SemanticItem.guards.Comment(item); item = build.items[build.index]) {
     pairTrailing = joinComments(pairTrailing, item.comment)
     build.index++
   }
@@ -1698,7 +1698,7 @@ const buildKeyedPair: {
   const pendingFields = takePairPendingFields(build, P.isNotUndefined(keyNode) ? keyNode.offset : -1)
   const pairTrailing = takeKeyComments(build)
   const separator = build.items[build.index]
-  if (SemanticItem.guards["value-sep"](separator)) {
+  if (SemanticItem.guards.ValueSep(separator)) {
     build.index++
     completeKeyedPair(build, keyNode, pendingFields, pairTrailing, separator)
     return
@@ -1723,11 +1723,11 @@ const stepPairBuild: {
   (build: PairBuild, item: SemanticItem): void
   (item: SemanticItem): (build: PairBuild) => void
 } = dual(2, (build: PairBuild, item: SemanticItem): void => {
-  if (SemanticItem.guards.comment(item)) {
+  if (SemanticItem.guards.Comment(item)) {
     acceptPairComment(build, item)
     return
   }
-  if (SemanticItem.guards["value-sep"](item)) {
+  if (SemanticItem.guards.ValueSep(item)) {
     buildNullKeyPair(build, item)
     return
   }
@@ -1839,7 +1839,7 @@ const partitionEscapedComments: {
  *
  * const key = YamlScalar.make({ value: "name", style: "plain", offset: 0, length: 4 })
  * const pairs: YamlPair[] = []
- * buildPairs([SemanticNode.make({ kind: "node", node: key }), SemanticValueSep.make({ kind: "value-sep", offset: 4 })], pairs, "name:")
+ * buildPairs([SemanticNode.make({ kind: "node", node: key }), SemanticValueSep.make({ kind: "ValueSep", offset: 4 })], pairs, "name:")
  * console.log(pairs[0]?.value === null) // true
  * ```
  *
@@ -1921,7 +1921,7 @@ const consumeValueNode: {
   })
   const firstOwnLineIdx = gatherValueComments(consumed, items, text, sepOffset)
   const item = items[consumed.nextIdx]
-  if (SemanticItem.guards.node(item)) {
+  if (SemanticItem.guards.Node(item)) {
     consumed.node = item.node
     consumed.nextIdx++
     return consumed
@@ -1940,7 +1940,7 @@ const startsNextPairKey: {
 } = dual(4, (items: SemanticItem[], startIdx: number, text: string, sepOffset: number): boolean => {
   const peek = nextNonCommentIndex(items, startIdx)
   const candidate = items[peek]
-  if (!SemanticItem.guards.node(candidate) || !SemanticItem.guards["value-sep"](items[peek + 1])) return false
+  if (!SemanticItem.guards.Node(candidate) || !SemanticItem.guards.ValueSep(items[peek + 1])) return false
   return !sameLine(text, sepOffset, candidate.node.offset)
 })
 
@@ -1949,7 +1949,7 @@ const gatherValueComments: {
   (items: SemanticItem[], text: string, sepOffset: number): (consumed: ConsumedValue) => number
 } = dual(4, (consumed: ConsumedValue, items: SemanticItem[], text: string, sepOffset: number): number => {
   let firstOwnLineIdx = -1
-  for (let item = items[consumed.nextIdx]; SemanticItem.guards.comment(item); item = items[consumed.nextIdx]) {
+  for (let item = items[consumed.nextIdx]; SemanticItem.guards.Comment(item); item = items[consumed.nextIdx]) {
     if (sameLineSpan(text, sepOffset, item.offset)) {
       consumed.sameLineComments.push(item.comment)
     } else {
@@ -2114,7 +2114,7 @@ const classifyExplicitKeyToken: {
 } = dual(
   4,
   (c: CstNode | undefined, qCol: number, qLine: number, text: string): "terminate" | "inline" | "sibling" | "none" => {
-    if (!CstNodeType.is.whitespace(c?.type)) return "none"
+    if (!CstNodeType.is.Whitespace(c?.type)) return "none"
     if (c.source === ":") {
       const { line, column } = lineCol(text, c.offset)
       if (column === qCol) return "terminate"
@@ -2187,7 +2187,7 @@ const checkImplicitKeySpan: {
 })
 
 const scalarKeyCandidate = (item: SemanticItem | undefined): YamlNode | undefined => {
-  if (!SemanticItem.guards.node(item) && !SemanticItem.guards.key(item)) return undefined
+  if (!SemanticItem.guards.Node(item) && !SemanticItem.guards.Key(item)) return undefined
   const node = item.node
   return YamlNode.guards.YamlScalar(node) && hasWidth(node) ? node : undefined
 }
@@ -2197,7 +2197,7 @@ const nextNonCommentIndex: {
   (from: number): (items: readonly SemanticItem[]) => number
 } = dual(2, (items: readonly SemanticItem[], from: number): number => {
   let j = from
-  while (j < items.length && SemanticItem.guards.comment(items[j])) j++
+  while (j < items.length && SemanticItem.guards.Comment(items[j])) j++
   return j
 })
 
@@ -2208,7 +2208,7 @@ const checkImplicitKeySeparatorLine: {
   const node = scalarKeyCandidate(items[i])
   if (P.isUndefined(node)) return
   const next = items[nextNonCommentIndex(items, i + 1)]
-  if (!SemanticItem.guards["value-sep"](next)) return
+  if (!SemanticItem.guards.ValueSep(next)) return
   const keyEndLine = lineCol(state.text, node.offset + node.length - 1).line
   if (keyEndLine !== lineCol(state.text, next.offset).line) {
     reportSpan(state, "UnexpectedToken", "Implicit mapping key and value indicator must be on the same line", node)
@@ -2234,8 +2234,8 @@ const checkImplicitKeySeparatorLine: {
  * import type { CstNode } from "../cst.ts"
  *
  * const state = createState("'a' b", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
- * const value: CstNode = { type: "flow-scalar", source: "'a'", offset: 0, length: 3 }
- * const next: CstNode = { type: "flow-scalar", source: "b", offset: 4, length: 1 }
+ * const value: CstNode = { type: "FlowScalar", source: "'a'", offset: 0, length: 3 }
+ * const next: CstNode = { type: "FlowScalar", source: "b", offset: 4, length: 1 }
  * checkTrailingContentOnSameLine([next], 0, value, state)
  * console.log(state.errors[0]?.message) // Trailing content after value on same line
  * ```
@@ -2258,7 +2258,7 @@ export const checkTrailingContentOnSameLine: {
 })
 
 const endsTrailingContentScan = (next: CstNode): boolean =>
-  CstNodeType.is.newline(next.type) || CstNodeType.is.comment(next.type) || isPunctuationToken(next, ":")
+  CstNodeType.is.Newline(next.type) || CstNodeType.is.Comment(next.type) || isPunctuationToken(next, ":")
 
 const validateQuotedScalarContinuationIndent: {
   (scalar: CstNode, state: ComposerState, parentKeyColumn: number): void
@@ -2337,10 +2337,7 @@ const validateNoDoubleAnchorOnScalar: {
     if (!duplicateAnchor && !duplicateTag) return
     if (hasValueSepAfterInList(children, idx + 1)) return
     const nextContent = findNextContentInList(children, idx + 1)
-    if (
-      CstNodeType.is["block-map"](nextContent?.node.type) &&
-      !hasValueSepBetween(children, idx + 1, nextContent.idx)
-    ) {
+    if (CstNodeType.is.BlockMap(nextContent?.node.type) && !hasValueSepBetween(children, idx + 1, nextContent.idx)) {
       return
     }
     state.errors.push(
@@ -2367,7 +2364,7 @@ const validateNoTabAfterContinuationValueSep: {
   for (let j = idx + 1; j < children.length; j++) {
     const c = children[j]
     if (P.isUndefined(c)) continue
-    if (!CstNodeType.is.whitespace(c.type)) {
+    if (!CstNodeType.is.Whitespace(c.type)) {
       reportTabBeforeValue(colonChild, c, sawTab, state)
       return
     }
@@ -2379,7 +2376,7 @@ const reportTabBeforeValue: {
   (colonChild: CstNode, next: CstNode, sawTab: boolean, state: ComposerState): void
   (next: CstNode, sawTab: boolean, state: ComposerState): (colonChild: CstNode) => void
 } = dual(4, (colonChild: CstNode, next: CstNode, sawTab: boolean, state: ComposerState): void => {
-  if (CstNodeType.is.newline(next.type) || !sawTab || !sameLine(state.text, colonChild.offset, next.offset)) return
+  if (CstNodeType.is.Newline(next.type) || !sawTab || !sameLine(state.text, colonChild.offset, next.offset)) return
   reportSpan(state, "TabIndentation", "Tab character cannot be used as indentation after a value indicator", colonChild)
 })
 
@@ -2390,8 +2387,8 @@ const precededByExplicitKeyMarker: {
   const c = precedingNonTriviaChild(children, idx)
   if (P.isUndefined(c)) return false
   return (
-    (CstNodeType.is["block-seq"](c.type) && !hasWidth(c)) ||
-    (CstNodeType.is["block-map"](c.type) && trimmedEnd(c.source) === "?")
+    (CstNodeType.is.BlockSeq(c.type) && !hasWidth(c)) ||
+    (CstNodeType.is.BlockMap(c.type) && trimmedEnd(c.source) === "?")
   )
 })
 
@@ -2403,9 +2400,9 @@ const precedingNonTriviaChild: {
     const c = children[j]
     if (
       P.isNotUndefined(c) &&
-      !CstNodeType.is.whitespace(c.type) &&
-      !CstNodeType.is.newline(c.type) &&
-      !CstNodeType.is.comment(c.type)
+      !CstNodeType.is.Whitespace(c.type) &&
+      !CstNodeType.is.Newline(c.type) &&
+      !CstNodeType.is.Comment(c.type)
     )
       return c
   }
@@ -2473,7 +2470,7 @@ const validatePropertyContinuationColumn: {
  * import type { CstNode } from "../cst.ts"
  *
  * const state = createState("", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
- * const source: CstNode = { type: "block-seq", source: "", offset: 0, length: 0 }
+ * const source: CstNode = { type: "BlockSeq", source: "", offset: 0, length: 0 }
  * const seq = composeBlockSeq(source, state, { tag: "!!seq" })
  * console.log(`${seq.style}:${seq.items.length}:${seq.tag}`) // block:0:!!seq
  * ```
@@ -2664,7 +2661,7 @@ const composeSeqImplicitMap: {
 } = dual(3, (scan: BlockSeqScan, child: CstNode, state: ComposerState): boolean => {
   const nextSig = findNextSignificantChild(scan.children, scan.index + 1, true)
   const nextSigChild = P.isNotNull(nextSig) ? scan.children[nextSig] : undefined
-  if (P.isNull(nextSig) || P.isUndefined(nextSigChild) || !CstNodeType.is["block-map"](nextSigChild.type)) return false
+  if (P.isNull(nextSig) || P.isUndefined(nextSigChild) || !CstNodeType.is.BlockMap(nextSigChild.type)) return false
   const detached = scan.sawNewlineSincePending && hasMeta(scan.pendingMeta)
   const keyMeta = detached ? undefined : metaOrUndefined(scan.pendingMeta)
   const mapMeta: NodeMeta | undefined = detached
@@ -2750,39 +2747,39 @@ interface BlockSeqStep {
 type BlockSeqHandler = (step: BlockSeqStep) => void
 
 const BLOCK_SEQ_HANDLERS: Partial<Record<CstNodeType, BlockSeqHandler>> = {
-  newline: ({ scan }) => {
+  Newline: ({ scan }) => {
     if (hasMeta(scan.pendingMeta)) scan.sawNewlineSincePending = true
   },
-  comment: ({ scan, child, state }) => acceptSeqComment(scan, child, state),
-  whitespace: ({ scan, child, state }) => acceptSeqEntryIndicator(scan, child, state),
-  error: ({ child, state }) => reportUnexpectedContent(state, child),
-  anchor: ({ scan, child, state }) => {
+  Comment: ({ scan, child, state }) => acceptSeqComment(scan, child, state),
+  Whitespace: ({ scan, child, state }) => acceptSeqEntryIndicator(scan, child, state),
+  Error: ({ child, state }) => reportUnexpectedContent(state, child),
+  Anchor: ({ scan, child, state }) => {
     commitSeqOuterIfNewlineSeen(scan)
     validatePendingProperty(child, scan.pendingMeta, state)
     scan.pendingMeta = NodeMeta.make(Struct.assign(scan.pendingMeta, { anchor: getAnchorName(child, state.text) }))
   },
-  tag: ({ scan, child, state }) => {
+  Tag: ({ scan, child, state }) => {
     commitSeqOuterIfNewlineSeen(scan)
     validatePendingProperty(child, scan.pendingMeta, state)
     scan.pendingMeta = recordPendingTag(scan.pendingMeta, child, state)
   },
-  "flow-scalar": ({ scan, child, state }) => composeSeqScalar(scan, child, state),
-  "block-scalar": ({ scan, child, state }) => composeSeqScalar(scan, child, state),
-  alias: ({ scan, child, state }) => {
+  FlowScalar: ({ scan, child, state }) => composeSeqScalar(scan, child, state),
+  BlockScalar: ({ scan, child, state }) => composeSeqScalar(scan, child, state),
+  Alias: ({ scan, child, state }) => {
     mergeSeqOuterMeta(scan)
     checkAnchorOnAlias(scan.pendingMeta, child, state)
     pushConsumedSeqItem(scan, state, makeAlias(child, state))
   },
-  "block-map": ({ scan, child, state }) => composeSeqBlockMap(scan, child, state),
-  "block-seq": ({ scan, child, state }) => {
+  BlockMap: ({ scan, child, state }) => composeSeqBlockMap(scan, child, state),
+  BlockSeq: ({ scan, child, state }) => {
     mergeSeqOuterMeta(scan)
     pushConsumedSeqItem(scan, state, composeBlockSeq(child, state, metaOrUndefined(scan.pendingMeta)))
   },
-  "flow-map": ({ scan, child, state }) =>
+  FlowMap: ({ scan, child, state }) =>
     composeSeqFlowCollection(scan, child, state, (at) =>
       at.state.flow.composeFlowMap(at.child, at.state, at.meta, at.parentBlockColumn)
     ),
-  "flow-seq": ({ scan, child, state }) =>
+  FlowSeq: ({ scan, child, state }) =>
     composeSeqFlowCollection(scan, child, state, (at) =>
       at.state.flow.composeFlowSeq(at.child, at.state, at.meta, at.parentBlockColumn)
     )
@@ -2931,7 +2928,7 @@ export const composeFlatBlockMap: {
   ): YamlMap => {
     const remainingChildren = A.drop(children, startIdx)
     const items = flattenBlockMapChildren(remainingChildren, state)
-    items.unshift(SemanticKey.make({ kind: "key", node: externalFirstKey }))
+    items.unshift(SemanticKey.make({ kind: "Key", node: externalFirstKey }))
 
     const pairs = A.empty<YamlPair>()
     const trailingComment = buildPairs(items, pairs, state.text, state.escapedComments)

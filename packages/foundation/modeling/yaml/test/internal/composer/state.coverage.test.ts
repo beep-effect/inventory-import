@@ -69,7 +69,7 @@ describe("composer state coverage", () => {
         { composeFlowMap, composeFlowSeq },
         ParseOptionsInput.make({ strict: false, uniqueKeys: false, maxAliasCount: 0 })
       )
-      const cst = CstNode.make({ type: "flow-seq", source: "[]", offset: 7, length: 2 })
+      const cst = CstNode.make({ type: "FlowSeq", source: "[]", offset: 7, length: 2 })
       assert.deepStrictEqual(state.options, { strict: false, uniqueKeys: false, maxAliasCount: 0 })
       assert.strictEqual(enterNesting(state, cst), true)
       exitNesting(state)

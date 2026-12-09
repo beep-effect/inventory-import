@@ -40,7 +40,7 @@ const node: {
 )
 const composeEmpty = (text: string): RawYamlDocument =>
   composeDocument(
-    leaf("document", text, 0),
+    leaf("Document", text, 0),
     createState(text, { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({})),
     false
   )
@@ -49,7 +49,7 @@ const compose: {
   (text: string, children: ReadonlyArray<CstNode>): RawYamlDocument
 } = dual(2, (text: string, children: ReadonlyArray<CstNode>): RawYamlDocument =>
   composeDocument(
-    node("document", text, 0, children),
+    node("Document", text, 0, children),
     createState(text, { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({})),
     false
   )
@@ -59,7 +59,7 @@ const composeBefore: {
   (text: string, children: ReadonlyArray<CstNode>, subsequent: boolean, next: CstNode): RawYamlDocument
 } = dual(4, (text: string, children: ReadonlyArray<CstNode>, subsequent: boolean, next: CstNode): RawYamlDocument =>
   composeDocument(
-    node("document", text, 0, children),
+    node("Document", text, 0, children),
     createState(text, { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({})),
     subsequent,
     next
@@ -75,17 +75,17 @@ const expectOuterAnchoredKey = (key: unknown) => {
 }
 
 const checkFlowCollectionKey: {
-  (inner: ReadonlyArray<CstNode>): (type: "flow-map" | "flow-seq") => void
-  (type: "flow-map" | "flow-seq", inner: ReadonlyArray<CstNode>): void
-} = dual(2, (type: "flow-map" | "flow-seq", inner: ReadonlyArray<CstNode>): void => {
-  const source = type === "flow-map" ? "{}" : "[]"
+  (inner: ReadonlyArray<CstNode>): (type: "FlowMap" | "FlowSeq") => void
+  (type: "FlowMap" | "FlowSeq", inner: ReadonlyArray<CstNode>): void
+} = dual(2, (type: "FlowMap" | "FlowSeq", inner: ReadonlyArray<CstNode>): void => {
+  const source = type === "FlowMap" ? "{}" : "[]"
   const document = compose(`&outer\n &key ${source}: v`, [
-    leaf("anchor", "&outer", 0),
-    leaf("newline", "\n", 6),
+    leaf("Anchor", "&outer", 0),
+    leaf("Newline", "\n", 6),
     ...inner,
     node(type, source, 13, []),
-    leaf("whitespace", " ", 15),
-    node("block-map", ": v", 15, [leaf("whitespace", ":", 15), leaf("flow-scalar", "v", 17)])
+    leaf("Whitespace", " ", 15),
+    node("BlockMap", ": v", 15, [leaf("Whitespace", ":", 15), leaf("FlowScalar", "v", 17)])
   ])
   assertTrue(S.is(YamlMap)(document.contents))
   if (!S.is(YamlMap)(document.contents)) return
@@ -98,9 +98,9 @@ describe("document composition coverage", () => {
   it.effect("recovers an absent child list and malformed directive tokens", () =>
     Effect.sync(() => {
       expect(composeEmpty("").contents).toBeNull()
-      expect(compose("?", [leaf("error", "?", 0)]).contents).toBeNull()
-      expect(compose("%", [leaf("directive", "%", 0)]).directives).toEqual([])
-      expect(messages(compose("%YAML", [leaf("directive", "%YAML", 0)]))).toContain(
+      expect(compose("?", [leaf("Error", "?", 0)]).contents).toBeNull()
+      expect(compose("%", [leaf("Directive", "%", 0)]).directives).toEqual([])
+      expect(messages(compose("%YAML", [leaf("Directive", "%YAML", 0)]))).toContain(
         "%YAML directive requires a version parameter"
       )
     })
@@ -108,14 +108,14 @@ describe("document composition coverage", () => {
 
   it.effect("rejects content after an end marker in the same and following CST document", () =>
     Effect.sync(() => {
-      const marker = leaf("whitespace", "...", 0)
+      const marker = leaf("Whitespace", "...", 0)
       for (const offset of [4, 5]) {
         const text = offset === 4 ? "... x" : "...\n x"
-        const document = compose(text, [marker, leaf("whitespace", " ", 3), leaf("flow-scalar", "x", offset)])
+        const document = compose(text, [marker, leaf("Whitespace", " ", 3), leaf("FlowScalar", "x", offset)])
         expect(A.contains(messages(document), "Content on same line as document-end marker")).toBe(offset === 4)
       }
-      for (const children of [[leaf("newline", "\n", 3)], [leaf("whitespace", " ", 3), leaf("flow-scalar", "x", 4)]]) {
-        const document = composeBefore("... x", [marker], false, node("document", " x", 3, children))
+      for (const children of [[leaf("Newline", "\n", 3)], [leaf("Whitespace", " ", 3), leaf("FlowScalar", "x", 4)]]) {
+        const document = composeBefore("... x", [marker], false, node("Document", " x", 3, children))
         expect(A.contains(messages(document), "Content on same line as document-end marker")).toBe(
           children.length === 2
         )
@@ -136,25 +136,25 @@ describe("document composition coverage", () => {
 
   it.effect("assigns outer and inner metadata on flat mapping keys", () =>
     Effect.sync(() => {
-      for (const keyMeta of [[], [leaf("anchor", "&key", 10)]]) {
+      for (const keyMeta of [[], [leaf("Anchor", "&key", 10)]]) {
         const document = compose("&outer\n   &key k: v", [
-          leaf("anchor", "&outer", 0),
-          leaf("newline", "\n", 6),
+          leaf("Anchor", "&outer", 0),
+          leaf("Newline", "\n", 6),
           ...keyMeta,
-          leaf("tag", "!!str", 15),
-          leaf("flow-scalar", "k", 15),
-          leaf("whitespace", ":", 16),
-          leaf("flow-scalar", "v", 18)
+          leaf("Tag", "!!str", 15),
+          leaf("FlowScalar", "k", 15),
+          leaf("Whitespace", ":", 16),
+          leaf("FlowScalar", "v", 18)
         ])
         assertTrue(S.is(YamlMap)(document.contents))
         if (S.is(YamlMap)(document.contents)) expect(document.contents.anchor).toBe("outer")
       }
-      for (const prefix of [[leaf("anchor", "&key", 0)], [leaf("whitespace", "---", 0), leaf("anchor", "&map", 4)]]) {
+      for (const prefix of [[leaf("Anchor", "&key", 0)], [leaf("Whitespace", "---", 0), leaf("Anchor", "&map", 4)]]) {
         const document = compose("--- &map k: v", [
           ...prefix,
-          leaf("flow-scalar", "k", 9),
-          leaf("whitespace", ":", 10),
-          leaf("flow-scalar", "v", 12)
+          leaf("FlowScalar", "k", 9),
+          leaf("Whitespace", ":", 10),
+          leaf("FlowScalar", "v", 12)
         ])
         assertTrue(S.is(YamlMap)(document.contents))
       }
@@ -163,15 +163,15 @@ describe("document composition coverage", () => {
 
   it.effect("composes flow collection keys with outer metadata and optional inner metadata", () =>
     Effect.sync(() => {
-      for (const type of ["flow-map", "flow-seq"] as const) {
-        for (const inner of [[], [leaf("anchor", "&key", 8)]]) {
+      for (const type of ["FlowMap", "FlowSeq"] as const) {
+        for (const inner of [[], [leaf("Anchor", "&key", 8)]]) {
           checkFlowCollectionKey(type, inner)
         }
       }
       const tagged = composeFirstDocument("!!map &root {}\n", ParseOptionsInput.make({}))
       assertTrue(S.is(YamlMap)(tagged.contents))
       if (S.is(YamlMap)(tagged.contents)) expect(tagged.contents.anchor).toBe("root")
-      const taggedSequence = compose("!!seq []", [leaf("tag", "!!seq", 0), node("flow-seq", "[]", 6, [])])
+      const taggedSequence = compose("!!seq []", [leaf("Tag", "!!seq", 0), node("FlowSeq", "[]", 6, [])])
       assertTrue(S.is(YamlSeq)(taggedSequence.contents))
       if (S.is(YamlSeq)(taggedSequence.contents)) expect(taggedSequence.contents.tag).toBe("!!seq")
     })
@@ -180,24 +180,20 @@ describe("document composition coverage", () => {
   it.effect("handles block sequence siblings, mapping-like trailing nodes and aliases", () =>
     Effect.sync(() => {
       const sequence = compose("x\n- y", [
-        leaf("flow-scalar", '"x"', 0),
-        node("block-seq", "- y", 2, [leaf("flow-scalar", "y", 4)])
+        leaf("FlowScalar", '"x"', 0),
+        node("BlockSeq", "- y", 2, [leaf("FlowScalar", "y", 4)])
       ])
       assertTrue(S.is(YamlSeq)(sequence.contents))
-      for (const next of [leaf("whitespace", ":", 3), leaf("flow-scalar", "k", 3)]) {
+      for (const next of [leaf("Whitespace", ":", 3), leaf("FlowScalar", "k", 3)]) {
         const rest =
-          next.type === "flow-scalar" ? [next, leaf("whitespace", ":", 4), leaf("flow-scalar", "v", 6)] : [next]
-        expect(messages(compose("[] k: v", [node("flow-seq", "[]", 0, []), ...rest]))).not.toContain(
+          next.type === "FlowScalar" ? [next, leaf("Whitespace", ":", 4), leaf("FlowScalar", "v", 6)] : [next]
+        expect(messages(compose("[] k: v", [node("FlowSeq", "[]", 0, []), ...rest]))).not.toContain(
           "Trailing content after document value"
         )
       }
       expect(
         messages(
-          compose("[] k: v", [
-            node("flow-seq", "[]", 0, []),
-            leaf("flow-scalar", "k", 3),
-            node("block-map", ": v", 4, [])
-          ])
+          compose("[] k: v", [node("FlowSeq", "[]", 0, []), leaf("FlowScalar", "k", 3), node("BlockMap", ": v", 4, [])])
         )
       ).not.toContain("Trailing content after document value")
       expect(composeFirstDocument("&a *missing", ParseOptionsInput.make({})).errors.length).toBeGreaterThan(0)
@@ -207,20 +203,20 @@ describe("document composition coverage", () => {
   it.effect("reports directives after an unterminated preceding document", () =>
     Effect.sync(() => {
       for (const previous of [
-        leaf("document", "x", 0),
-        node("document", "x # c", 0, [leaf("flow-scalar", "x", 0), leaf("comment", "# c", 2)])
+        leaf("Document", "x", 0),
+        node("Document", "x # c", 0, [leaf("FlowScalar", "x", 0), leaf("Comment", "# c", 2)])
       ]) {
         const state = createState("x\n%YAML 1.2", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
         validateCrossDocumentDirectives(state)([
           previous,
-          node("document", "%YAML 1.2", 2, [leaf("comment", "# c", 0), leaf("directive", "%YAML 1.2", 2)])
+          node("Document", "%YAML 1.2", 2, [leaf("Comment", "# c", 0), leaf("Directive", "%YAML 1.2", 2)])
         ])
         expect(A.map(state.errors.items(), (error) => error.message)).toContain(
           "Directive between documents requires a document-end marker (...) after the previous document"
         )
       }
       const state = createState("", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
-      validateCrossDocumentDirectives([leaf("document", "", 0), leaf("document", "", 0)], state)
+      validateCrossDocumentDirectives([leaf("Document", "", 0), leaf("Document", "", 0)], state)
       expect(state.errors.items()).toEqual([])
       expect(composeAllDocuments(ParseOptionsInput.make({}))("---\n1\n---\n2").documents).toHaveLength(2)
     })
@@ -229,11 +225,11 @@ describe("document composition coverage", () => {
   it.effect("keeps a multiline scalar followed by a non-mapping collection recoverable", () =>
     Effect.sync(() => {
       const document = compose("a\nb\n[]", [
-        leaf("flow-scalar", "a", 0),
-        leaf("newline", "\n", 1),
-        leaf("flow-scalar", "b", 2),
-        leaf("newline", "\n", 3),
-        node("flow-seq", "[]", 4, [])
+        leaf("FlowScalar", "a", 0),
+        leaf("Newline", "\n", 1),
+        leaf("FlowScalar", "b", 2),
+        leaf("Newline", "\n", 3),
+        node("FlowSeq", "[]", 4, [])
       ])
       expect(messages(document)).not.toContain("Trailing content after document value")
       assertTrue(S.is(YamlSeq)(document.contents))

@@ -113,7 +113,7 @@ describe("composer review regressions", () => {
   })
 
   it("dispatches CST helpers with omitted and supplied optional arguments", () => {
-    const scalar = CstNode.make({ type: "flow-scalar", source: "123", offset: 0, length: 3 })
+    const scalar = CstNode.make({ type: "FlowScalar", source: "123", offset: 0, length: 3 })
     assert.strictEqual(getScalarValue(scalar), "123")
     assert.strictEqual(pipe(scalar, getScalarValue()), "123")
     assert.strictEqual(pipe(scalar, getScalarValue("123")), "123")
@@ -197,10 +197,10 @@ describe("composer review regressions", () => {
 
   it("keeps explicit node-less keys and absent values in the semantic model", () => {
     const isSemanticItem = S.is(SemanticItem)
-    assert.isTrue(isSemanticItem({ kind: "key" }))
-    assert.isFalse(isSemanticItem({ kind: "node" }))
-    assert.isFalse(isSemanticItem({ kind: "comment", offset: 0 }))
-    assert.isFalse(isSemanticItem({ kind: "value-sep" }))
+    assert.isTrue(isSemanticItem({ kind: "Key" }))
+    assert.isFalse(isSemanticItem({ kind: "Node" }))
+    assert.isFalse(isSemanticItem({ kind: "Comment", offset: 0 }))
+    assert.isFalse(isSemanticItem({ kind: "ValueSep" }))
     const document = composeFirstDocument("{? , empty: }", ParseOptionsInput.make({}))
     assert.deepStrictEqual(document.errors, [])
     assert.ok(S.is(YamlMap)(document.contents))
@@ -356,7 +356,7 @@ describe("g8 required composer regressions", () => {
     const readsAt = (count: number): number => {
       const text = `{k: ${Str.repeat(count)("x [b] ")}}`
       const cst = O.getOrThrow(
-        A.findFirst(A.flatMap(A.take(parseCSTAll(text), 1), childrenOf), (child) => child.type === "flow-map")
+        A.findFirst(A.flatMap(A.take(parseCSTAll(text), 1), childrenOf), (child) => child.type === "FlowMap")
       )
       assert.ok(cst)
       let reads = 0

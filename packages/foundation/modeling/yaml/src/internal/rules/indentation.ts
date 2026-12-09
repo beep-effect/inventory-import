@@ -113,8 +113,8 @@ class ContentLine extends S.Opaque<ContentLine, { readonly brand: unique symbol 
 ) {}
 
 const flowDepthDelta = (kind: YamlToken["kind"]): number => {
-  if (kind === "flow-map-start" || kind === "flow-seq-start") return 1
-  if (kind === "flow-map-end" || kind === "flow-seq-end") return -1
+  if (kind === "FlowMapStart" || kind === "FlowSeqStart") return 1
+  if (kind === "FlowMapEnd" || kind === "FlowSeqEnd") return -1
   return 0
 }
 
@@ -186,20 +186,19 @@ const insideMultilineScalarBegunOnEarlierLine: {
 })
 
 const isDocumentMarker = (token: YamlToken | undefined): boolean =>
-  YamlTokenKind.is["document-start"](token?.kind) || YamlTokenKind.is["document-end"](token?.kind)
+  YamlTokenKind.is.DocumentStart(token?.kind) || YamlTokenKind.is.DocumentEnd(token?.kind)
 
-const isNodeProperty = (kind: YamlToken["kind"]): boolean => kind === "anchor" || kind === "tag"
+const isNodeProperty = (kind: YamlToken["kind"]): boolean => kind === "Anchor" || kind === "Tag"
 
 const isBlockIndicator = (kind: YamlToken["kind"]): boolean =>
-  kind === "block-map-key" || kind === "block-map-value" || kind === "block-seq-entry"
+  kind === "BlockMapKey" || kind === "BlockMapValue" || kind === "BlockSeqEntry"
 
 const recordCompactEntryOrPendingKeyColumn: {
   (line: PerLineTokenScan, token: YamlToken): void
   (token: YamlToken): (line: PerLineTokenScan) => void
 } = dual(2, (line: PerLineTokenScan, token: YamlToken): void => {
   const column = token.character - line.prefixWidth
-  if (YamlTokenKind.is["block-seq-entry"](token.kind) || YamlTokenKind.is["block-map-key"](token.kind))
-    line.indents.push(column)
+  if (YamlTokenKind.is.BlockSeqEntry(token.kind) || YamlTokenKind.is.BlockMapKey(token.kind)) line.indents.push(column)
   else MutableRef.set(line.compactKeyIndent, column)
 })
 
@@ -208,8 +207,7 @@ const confirmPendingCompactKeyAsLevel: {
   (kind: YamlToken["kind"]): (line: PerLineTokenScan) => void
 } = dual(2, (line: PerLineTokenScan, kind: YamlToken["kind"]): void => {
   const compactKeyIndent = MutableRef.get(line.compactKeyIndent)
-  if (kind !== "block-map-value" || MutableRef.get(line.inlineFlowDepth) !== 0 || P.isUndefined(compactKeyIndent))
-    return
+  if (kind !== "BlockMapValue" || MutableRef.get(line.inlineFlowDepth) !== 0 || P.isUndefined(compactKeyIndent)) return
   line.indents.push(compactKeyIndent)
   MutableRef.set(line.compactKeyIndent, undefined)
 })
@@ -219,9 +217,9 @@ const trackBlockIndicator: {
   (line: PerLineTokenScan, token: YamlToken): (scan: CrossLineContentScan) => void
 } = dual(3, (scan: CrossLineContentScan, line: PerLineTokenScan, token: YamlToken): void => {
   if (MutableRef.get(line.inlineFlowDepth) !== 0) return
-  if (YamlTokenKind.is["block-map-key"](token.kind))
+  if (YamlTokenKind.is.BlockMapKey(token.kind))
     MutableRef.set(scan.explicitKeyColumn, token.character - line.prefixWidth)
-  if (YamlTokenKind.is["block-map-value"](token.kind)) MutableRef.set(scan.explicitKeyColumn, undefined)
+  if (YamlTokenKind.is.BlockMapValue(token.kind)) MutableRef.set(scan.explicitKeyColumn, undefined)
   if (isBlockIndicator(token.kind)) MutableRef.set(line.hasBlockIndicator, true)
 })
 
@@ -229,7 +227,7 @@ const nextOpensKey: {
   (line: PerLineTokenScan, kind: YamlToken["kind"]): boolean
   (kind: YamlToken["kind"]): (line: PerLineTokenScan) => boolean
 } = dual(2, (line: PerLineTokenScan, kind: YamlToken["kind"]): boolean => {
-  if (kind === "block-map-value" && MutableRef.get(line.inlineFlowDepth) === 0) return true
+  if (kind === "BlockMapValue" && MutableRef.get(line.inlineFlowDepth) === 0) return true
   return isNodeProperty(kind) ? MutableRef.get(line.opensKey) : false
 })
 
@@ -237,13 +235,13 @@ const stepLineToken: {
   (scan: CrossLineContentScan, line: PerLineTokenScan, token: YamlToken): void
   (line: PerLineTokenScan, token: YamlToken): (scan: CrossLineContentScan) => void
 } = dual(3, (scan: CrossLineContentScan, line: PerLineTokenScan, token: YamlToken): void => {
-  if (!hasWidth(token) || YamlTokenKind.is.whitespace(token.kind) || YamlTokenKind.is.comment(token.kind)) return
+  if (!hasWidth(token) || YamlTokenKind.is.Whitespace(token.kind) || YamlTokenKind.is.Comment(token.kind)) return
   if (!isNodeProperty(token.kind)) MutableRef.set(line.propertiesOnly, false)
   MutableRef.update(line.inlineFlowDepth, (current) => current + flowDepthDelta(token.kind))
   if (MutableRef.get(line.afterEntry)) recordCompactEntryOrPendingKeyColumn(line, token)
   confirmPendingCompactKeyAsLevel(line, token.kind)
   trackBlockIndicator(scan, line, token)
-  MutableRef.set(line.afterEntry, YamlTokenKind.is["block-seq-entry"](token.kind))
+  MutableRef.set(line.afterEntry, YamlTokenKind.is.BlockSeqEntry(token.kind))
   MutableRef.set(line.opensKey, nextOpensKey(line, token.kind))
 })
 
@@ -299,7 +297,7 @@ const isDeeperExplicitKeyFragment: {
   ): boolean =>
     P.isNotUndefined(continuationKeyColumn) &&
     indent > continuationKeyColumn &&
-    YamlTokenKind.is.scalar(firstToken?.kind) &&
+    YamlTokenKind.is.Scalar(firstToken?.kind) &&
     !MutableRef.get(lineScan.hasBlockIndicator)
 )
 
@@ -384,7 +382,7 @@ const contentLine: {
 
 const multilineScalarSpans = (ctx: LintContext): ReadonlyArray<YamlScalar> => {
   const multilineScalars: Array<YamlScalar> = []
-  walkScalars(ctx.document.contents, "root", (scalar) => {
+  walkScalars(ctx.document.contents, "Root", (scalar) => {
     if (scalar.sourceMultiline === true) multilineScalars.push(scalar)
   })
   return A.sortWith(multilineScalars, (scalar) => scalar.offset, Num.Order)
@@ -459,7 +457,7 @@ const isKeyThenSeqEntry: {
   (prev: ContentLine, curr: ContentLine, unit: number): (ctx: LintContext) => boolean
 } = dual(4, (ctx: LintContext, prev: ContentLine, curr: ContentLine, unit: number): boolean => {
   if (curr.firstChar !== "-") return false
-  const lexedAsSeqEntryNotDashScalar = YamlTokenKind.is["block-seq-entry"](
+  const lexedAsSeqEntryNotDashScalar = YamlTokenKind.is.BlockSeqEntry(
     coveringToken(ctx.tokens, curr.line.offset + curr.prefixWidth + curr.indent)?.kind
   )
   if (!lexedAsSeqEntryNotDashScalar) return false

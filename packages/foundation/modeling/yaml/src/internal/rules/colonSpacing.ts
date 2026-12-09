@@ -165,7 +165,7 @@ export const colonSpacing = YamlRule.make({
     const { maxBefore, maxAfter } = readColonLimits(options)
     const out: Array<YamlLintDiagnostic> = []
     for (const token of ctx.tokens) {
-      if (!YamlTokenKind.is["block-map-value"](token.kind)) continue
+      if (!YamlTokenKind.is.BlockMapValue(token.kind)) continue
       const before = spacesBeforeFinding(ctx.text, token, maxBefore)
       if (P.isNotUndefined(before)) out.push(before)
       const after = spacesAfterFinding(ctx.text, token, maxAfter)

@@ -143,7 +143,7 @@ export declare namespace positiveIntegerOption {
  *
  * @category schemas
  */
-export const ScalarRole = LiteralKit(["key", "value", "item", "root"]).pipe(
+export const ScalarRole = LiteralKit(["Key", "Value", "Item", "Root"]).pipe(
   $I.annotate("ScalarRole", {
     description: "The structural role of a scalar in its parent mapping, sequence or document."
   })
@@ -162,7 +162,7 @@ export declare namespace ScalarRole {
    *
    * @category models
    */
-  export type Encoded = "value" | "key" | "item" | "root"
+  export type Encoded = "Value" | "Key" | "Item" | "Root"
 }
 
 /**
@@ -209,7 +209,7 @@ export const walkScalars: {
     visit: (scalar: YamlScalar, role: ScalarRole) => void,
     excludeMappingKeys?: boolean
   ): void => {
-    if (P.isNull(node) || (excludeMappingKeys === true && role === "key")) return
+    if (P.isNull(node) || (excludeMappingKeys === true && role === "Key")) return
     if (isScalar(node)) {
       visit(node, role)
       return
@@ -226,13 +226,13 @@ const walkScalarChildren: {
   (node: YamlNode, visit: (scalar: YamlScalar, role: ScalarRole) => void, excludeMappingKeys: boolean): void => {
     if (isMap(node)) {
       for (const pair of node.items) {
-        walkScalars(pair.key, "key", visit, excludeMappingKeys)
-        walkScalars(pair.value, "value", visit, excludeMappingKeys)
+        walkScalars(pair.key, "Key", visit, excludeMappingKeys)
+        walkScalars(pair.value, "Value", visit, excludeMappingKeys)
       }
       return
     }
     if (isSeq(node)) {
-      for (const item of node.items) walkScalars(item, "item", visit, excludeMappingKeys)
+      for (const item of node.items) walkScalars(item, "Item", visit, excludeMappingKeys)
     }
   }
 )
@@ -266,7 +266,7 @@ export const isScalarContinuationLine: {
   (tokens: ReadonlyArray<YamlToken>, lineOffset: number, probeOffset: number): boolean
 } = dual(3, (tokens: ReadonlyArray<YamlToken>, lineOffset: number, probeOffset: number): boolean => {
   const token = coveringToken(tokens, probeOffset)
-  return P.isNotUndefined(token) && YamlTokenKind.is.scalar(token.kind) && token.offset < lineOffset
+  return P.isNotUndefined(token) && YamlTokenKind.is.Scalar(token.kind) && token.offset < lineOffset
 })
 
 /**
@@ -340,7 +340,7 @@ export const insideScalarSpan: {
   (offset: number): (tokens: ReadonlyArray<YamlToken>) => boolean
   (tokens: ReadonlyArray<YamlToken>, offset: number): boolean
 } = dual(2, (tokens: ReadonlyArray<YamlToken>, offset: number): boolean =>
-  YamlTokenKind.is.scalar(coveringToken(tokens, offset)?.kind)
+  YamlTokenKind.is.Scalar(coveringToken(tokens, offset)?.kind)
 )
 
 /**

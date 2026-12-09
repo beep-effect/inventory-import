@@ -16,8 +16,8 @@ describe("anchor-name parser properties", () => {
       Effect.sync(() => {
         const name = scanName(input, 0)
         assert.strictEqual(scanName(name, 0), name)
-        const anchor = CstNode.make({ type: "anchor", source: `&${name}`, offset: 0, length: name.length + 1 })
-        const alias = CstNode.make({ type: "alias", source: `*${name}`, offset: 0, length: name.length + 1 })
+        const anchor = CstNode.make({ type: "Anchor", source: `&${name}`, offset: 0, length: name.length + 1 })
+        const alias = CstNode.make({ type: "Alias", source: `*${name}`, offset: 0, length: name.length + 1 })
         assert.strictEqual(getAnchorName(anchor, anchor.source), name)
         assert.strictEqual(getAliasName(alias, alias.source), name)
         const parsedAnchor = getAnchorName(anchor, `&${input}`)

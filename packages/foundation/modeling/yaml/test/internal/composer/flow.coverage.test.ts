@@ -31,16 +31,16 @@ const token: {
 )
 const stateFor = (text: string) => createState(text, { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
 const collection: {
-  (children: ReadonlyArray<CstNode>, source: string): (type: "flow-map" | "flow-seq") => CstNode
-  (type: "flow-map" | "flow-seq", children: ReadonlyArray<CstNode>, source: string): CstNode
-} = dual(3, (type: "flow-map" | "flow-seq", children: ReadonlyArray<CstNode>, source: string): CstNode =>
+  (children: ReadonlyArray<CstNode>, source: string): (type: "FlowMap" | "FlowSeq") => CstNode
+  (type: "FlowMap" | "FlowSeq", children: ReadonlyArray<CstNode>, source: string): CstNode
+} = dual(3, (type: "FlowMap" | "FlowSeq", children: ReadonlyArray<CstNode>, source: string): CstNode =>
   CstNode.make(Struct.assign(token(type, source, 0), { children }))
 )
 const findFlow = (text: string): CstNode =>
   O.getOrThrowWith(
     A.findFirst(
       A.flatMap(A.take(parseCSTAll(text), 1), childrenOf),
-      (child) => child.type === "flow-map" || child.type === "flow-seq"
+      (child) => child.type === "FlowMap" || child.type === "FlowSeq"
     ),
     () => Error(`Missing flow CST: ${text}`)
   )
@@ -48,8 +48,8 @@ const findFlow = (text: string): CstNode =>
 type FlowItem = ReturnType<typeof flattenFlowChildren>[number]
 
 const assertEmptyTaggedNode = (first: FlowItem | undefined) => {
-  assert.strictEqual(first?.kind, "node")
-  if (first?.kind !== "node") return
+  assert.strictEqual(first?.kind, "Node")
+  if (first?.kind !== "Node") return
   assert.strictEqual(first.node?.toValue(), "")
   if (P.isNotUndefined(first.node) && "tag" in first.node) assert.strictEqual(first.node.tag, "!!str")
 }
@@ -60,9 +60,9 @@ const assertPendingMetadataBoundary: {
 } = dual(2, (separator: string, anchor: string): void => {
   const state = stateFor("")
   const children = [
-    token("tag", "!!str", 0),
-    token("anchor", anchor, 0),
-    ...(Str.isEmpty(separator) ? [] : [token("whitespace", separator, 0)])
+    token("Tag", "!!str", 0),
+    token("Anchor", anchor, 0),
+    ...(Str.isEmpty(separator) ? [] : [token("Whitespace", separator, 0)])
   ]
   const items = flattenFlowChildren(state)(children)
   assertEmptyTaggedNode(items[0])
@@ -70,14 +70,14 @@ const assertPendingMetadataBoundary: {
 })
 
 const assertEmptyExplicitKey = (item: FlowItem | undefined) => {
-  assert.strictEqual(item?.kind, "key")
-  if (item?.kind === "key") assert.strictEqual(item.node?.toValue(), null)
+  assert.strictEqual(item?.kind, "Key")
+  if (item?.kind === "Key") assert.strictEqual(item.node?.toValue(), null)
 }
 
 const assertSingleRegisteredEntry = (text: string) => {
   const cst = findFlow(text)
   const state = stateFor(text)
-  const node = cst.type === "flow-map" ? composeFlowMap(cst, state) : composeFlowSeq(cst, state)
+  const node = cst.type === "FlowMap" ? composeFlowMap(cst, state) : composeFlowSeq(cst, state)
   assert.strictEqual(node.items.length, 1)
   assert.deepStrictEqual(state.errors.items(), [])
   if (text !== "[&value value]") return
@@ -86,7 +86,7 @@ const assertSingleRegisteredEntry = (text: string) => {
 }
 
 const assertTaggedEmptyValue = (item: FlowItem | undefined) => {
-  if (item?.kind === "node") assert.strictEqual(item.node.toValue(), "")
+  if (item?.kind === "Node") assert.strictEqual(item.node.toValue(), "")
 }
 
 describe("flow composer recovery and metadata", () => {
@@ -94,7 +94,7 @@ describe("flow composer recovery and metadata", () => {
     Effect.sync(() => {
       for (const compose of [composeFlowMap, composeFlowSeq]) {
         const state = stateFor("")
-        const cst = token("flow-seq", "[]", 0)
+        const cst = token("FlowSeq", "[]", 0)
         assert.strictEqual(compose(state)(cst).items.length, 0)
         assert.strictEqual(MutableRef.get(state.depth), 0)
         MutableRef.set(state.depth, MAX_NESTING_DEPTH)
@@ -114,7 +114,7 @@ describe("flow composer recovery and metadata", () => {
       }
       assertEmptyExplicitKey(
         flattenFlowChildren(
-          [token("whitespace", "?", 0), token("comment", "# c", 0), token("whitespace", ",", 0)],
+          [token("Whitespace", "?", 0), token("Comment", "# c", 0), token("Whitespace", ",", 0)],
           stateFor("")
         )[0]
       )
@@ -124,9 +124,9 @@ describe("flow composer recovery and metadata", () => {
   it.effect("error tokens and illegal indicator scalars produce observable diagnostics", () =>
     Effect.sync(() => {
       const state = stateFor("x#bad")
-      flattenFlowChildren([token("error", " ", 0), token("error", "bad", 0)], state)
+      flattenFlowChildren([token("Error", " ", 0), token("Error", "bad", 0)], state)
       for (const source of ["#bad", "-", "?"]) {
-        const items = flattenFlowChildren([token("flow-scalar", source, 1)], state)
+        const items = flattenFlowChildren([token("FlowScalar", source, 1)], state)
         assert.strictEqual(items.length, 1)
       }
       assert.deepStrictEqual(
@@ -142,7 +142,7 @@ describe("flow composer recovery and metadata", () => {
       for (const text of ["{\n# tail\n}", "[\n# tail\n]"]) {
         const cst = findFlow(text)
         const state = stateFor(text)
-        const compose = cst.type === "flow-map" ? composeFlowMap : composeFlowSeq
+        const compose = cst.type === "FlowMap" ? composeFlowMap : composeFlowSeq
         const node = compose(cst, state, NodeMeta.make({ comment: "outer", anchor: "root", tag: "!custom" }))
         assert.strictEqual(node.comment, "outer\n tail")
         assert.strictEqual(node.anchor, "root")
@@ -153,7 +153,7 @@ describe("flow composer recovery and metadata", () => {
         )
         assert.strictEqual(
           compose(
-            collection(cst.type === "flow-map" ? "flow-map" : "flow-seq", [], ""),
+            collection(cst.type === "FlowMap" ? "FlowMap" : "FlowSeq", [], ""),
             stateFor(""),
             NodeMeta.make({ comment: "outer" })
           ).comment,
@@ -166,32 +166,32 @@ describe("flow composer recovery and metadata", () => {
     Effect.sync(() => {
       const state = stateFor("")
       assert.strictEqual(
-        composeFlowMap(collection("flow-map", [token("whitespace", "{", 0)], ""), state).items.length,
+        composeFlowMap(collection("FlowMap", [token("Whitespace", "{", 0)], ""), state).items.length,
         0
       )
       assert.strictEqual(state.errors.items()[0]?.message, "Unclosed flow mapping (missing `}`)")
       assert.deepStrictEqual(flattenFlowChildren(Array<CstNode>(1), stateFor("")), [])
-      assert.deepStrictEqual(flattenFlowChildren([token("directive", "%YAML 1.2", 0)], stateFor("")), [])
-      const tagged = flattenFlowChildren([token("tag", "!!str", 0), token("flow-map", "{}", 1)], stateFor(""))
-      assert.strictEqual(tagged[0]?.kind, "node")
-      const emptyAnchor = flattenFlowChildren([token("anchor", "&", 0)], stateFor(""))
-      if (emptyAnchor[0]?.kind === "node" && "anchor" in emptyAnchor[0].node)
+      assert.deepStrictEqual(flattenFlowChildren([token("Directive", "%YAML 1.2", 0)], stateFor("")), [])
+      const tagged = flattenFlowChildren([token("Tag", "!!str", 0), token("FlowMap", "{}", 1)], stateFor(""))
+      assert.strictEqual(tagged[0]?.kind, "Node")
+      const emptyAnchor = flattenFlowChildren([token("Anchor", "&", 0)], stateFor(""))
+      if (emptyAnchor[0]?.kind === "Node" && "anchor" in emptyAnchor[0].node)
         assert.strictEqual(emptyAnchor[0].node.anchor, "&")
       for (const prefix of [" ", "\t", "\n", "\r"]) {
         const local = stateFor(`${prefix}#x`)
-        flattenFlowChildren([token("flow-scalar", "#x", 1)], local)
+        flattenFlowChildren([token("FlowScalar", "#x", 1)], local)
         assert.deepStrictEqual(local.errors.items(), [])
       }
       const commas = stateFor("[,,]")
       assert.strictEqual(
         composeFlowSeq(
           collection(
-            "flow-seq",
+            "FlowSeq",
             [
-              token("whitespace", "[", 0),
-              token("whitespace", ",", 0),
-              token("whitespace", ",", 0),
-              token("whitespace", "]", 0)
+              token("Whitespace", "[", 0),
+              token("Whitespace", ",", 0),
+              token("Whitespace", ",", 0),
+              token("Whitespace", "]", 0)
             ],
             ""
           ),
@@ -207,14 +207,14 @@ describe("flow composer recovery and metadata", () => {
     Effect.sync(() => {
       for (const text of ["[\n]\n]", "[\n], \t\r", "[\n\t0]", "[\n \n]"]) {
         const local = stateFor(text)
-        const cst = collection("flow-seq", [], text)
+        const cst = collection("FlowSeq", [], text)
         composeFlowSeq(cst, local, undefined, 0)
         assert.strictEqual(MutableRef.get(local.depth), 0)
         assert.strictEqual(local.errors.items().length, 0)
       }
       const text = "[\n]x"
       const local = stateFor(text)
-      composeFlowSeq(collection("flow-seq", [], text), local, undefined, 0)
+      composeFlowSeq(collection("FlowSeq", [], text), local, undefined, 0)
       assert.strictEqual(local.errors.items()[0]?.code, "InvalidIndentation")
     })
   )
@@ -243,11 +243,11 @@ describe("flow composer recovery and metadata", () => {
         const node = composeFlowSeq(findFlow(text), stateFor(text))
         assert.strictEqual(node.comment, Str.includes("# a\n\n")(text) ? " a\n\n b" : " a\n b")
       }
-      const node = composeFlowSeq(collection("flow-seq", [token("comment", "#x", -1)], ""), stateFor(""))
+      const node = composeFlowSeq(collection("FlowSeq", [token("Comment", "#x", -1)], ""), stateFor(""))
       assert.strictEqual(node.comment, "x")
       const state = stateFor("&")
-      const items = flattenFlowChildren([token("anchor", "&", 0)], state)
-      if (items[0]?.kind === "node" && "anchor" in items[0].node) assert.strictEqual(items[0].node.anchor, "")
+      const items = flattenFlowChildren([token("Anchor", "&", 0)], state)
+      if (items[0]?.kind === "Node" && "anchor" in items[0].node) assert.strictEqual(items[0].node.anchor, "")
     })
   )
 
@@ -258,7 +258,7 @@ describe("flow composer recovery and metadata", () => {
       }
       for (const separator of [",", ":"]) {
         assertTaggedEmptyValue(
-          flattenFlowChildren([token("tag", "!!str", 0), token("whitespace", separator, 0)], stateFor(""))[0]
+          flattenFlowChildren([token("Tag", "!!str", 0), token("Whitespace", separator, 0)], stateFor(""))[0]
         )
       }
       const state = createState(
@@ -269,7 +269,7 @@ describe("flow composer recovery and metadata", () => {
       assert.strictEqual(composeFlowMap(findFlow(state.text), state).items.length, 2)
       assert.deepStrictEqual(state.errors.items(), [])
       const unclosed = stateFor("[")
-      composeFlowSeq(collection("flow-seq", [token("whitespace", "[", 0)], ""), unclosed)
+      composeFlowSeq(collection("FlowSeq", [token("Whitespace", "[", 0)], ""), unclosed)
       assert.strictEqual(unclosed.errors.items()[0]?.message, "Unclosed flow sequence (missing `]`)")
       const text = "[1,\n\n# a\n\n2]"
       const node = composeFlowSeq(findFlow(text), stateFor(text))

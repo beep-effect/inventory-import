@@ -74,15 +74,15 @@ describe("scalar folding boundaries", () => {
   it.effect("renders chomp and explicit-indent boundaries", () =>
     Effect.sync(() => {
       assertSome(
-        renderBlockLiteral("\n", { indent: "  ", explicitChomp: "keep", parentPosition: "block-map-value" }),
+        renderBlockLiteral("\n", { indent: "  ", explicitChomp: "keep", parentPosition: "BlockMapValue" }),
         "|2+\n"
       )
       assertSome(
-        renderBlockLiteral("\n", { indent: "", explicitChomp: "keep", parentPosition: "block-map-value" }),
+        renderBlockLiteral("\n", { indent: "", explicitChomp: "keep", parentPosition: "BlockMapValue" }),
         "|+\n"
       )
       assertSome(
-        renderBlockLiteral("\n", { indent: "  ", explicitChomp: "keep", parentPosition: "block-seq-item" }),
+        renderBlockLiteral("\n", { indent: "  ", explicitChomp: "keep", parentPosition: "BlockSeqItem" }),
         "|+\n"
       )
       assertSome(renderBlockLiteral("\n\nx", { indent: "  " }), "|2-\n\n\n  x")

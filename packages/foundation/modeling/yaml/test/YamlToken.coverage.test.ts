@@ -12,7 +12,7 @@ describe("YamlTokens runtime API", () => {
       const tokens = yield* Stream.runCollect(YamlTokens.stream("a\rb\r\nc\nd"))
       assert.deepStrictEqual(
         A.map(
-          A.filter(tokens, (t) => t.kind === "scalar"),
+          A.filter(tokens, (t) => t.kind === "Scalar"),
           (t) => [t.text, t.line, t.character]
         ),
         [

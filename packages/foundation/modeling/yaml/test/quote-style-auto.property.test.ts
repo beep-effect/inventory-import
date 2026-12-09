@@ -16,7 +16,7 @@ import { fcRuns } from "./support/fcRuns.ts"
 
 const runs = { arbitrary: fcRuns(500) }
 
-const autoInOracleSequenceLayout = YamlStringifyOptions.make({ indentSequences: true, quoteStyle: "auto" })
+const autoInOracleSequenceLayout = YamlStringifyOptions.make({ indentSequences: true, quoteStyle: "Auto" })
 
 // literal-case: YAML source text the generator writes, read by the parser as written
 const QuotingChar = S.Literals([

@@ -45,9 +45,9 @@ describe("shared rule schemas", () => {
     assert.isFalse(S.is(positiveIntegerOption)(0))
   })
   it("ScalarRole keeps the walker literals and LiteralKit helpers", () => {
-    assert.deepStrictEqual(ScalarRole.literals, ["key", "value", "item", "root"])
-    assert.strictEqual(ScalarRole.Enum.key, "key")
-    assert.isTrue(ScalarRole.is.root("root"))
+    assert.deepStrictEqual(ScalarRole.literals, ["Key", "Value", "Item", "Root"])
+    assert.strictEqual(ScalarRole.Enum.Key, "Key")
+    assert.isTrue(ScalarRole.is.Root("Root"))
     assert.isFalse(S.is(ScalarRole)("other"))
     assert.isString(ScalarRole.ast.annotations?.identifier)
   })

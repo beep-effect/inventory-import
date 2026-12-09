@@ -405,7 +405,7 @@ describe("YamlFormat", () => {
           text,
           ["deps", "a"],
           "*",
-          YamlStringifyOptions.make({ quoteStyle: "double" })
+          YamlStringifyOptions.make({ quoteStyle: "Double" })
         )
         assert.strictEqual(modifyToString9, 'deps:\n  a: "*"\n')
       })
@@ -419,14 +419,14 @@ describe("YamlFormat", () => {
           text,
           ["deps", "a"],
           "beta",
-          YamlStringifyOptions.make({ quoteStyle: "double" })
+          YamlStringifyOptions.make({ quoteStyle: "Double" })
         )
         assert.strictEqual(modifyToString10, "deps:\n  a: beta\n")
       })
     )
 
     it("formatting preserves an existing scalar's own quote style rather than restyling it", () => {
-      const options = YamlFormattingOptions.make({ quoteStyle: "double" })
+      const options = YamlFormattingOptions.make({ quoteStyle: "Double" })
       assert.strictEqual(
         YamlFormat.formatToString("k: '*'\n", undefined, options),
         "k: '*'\n",
@@ -435,16 +435,16 @@ describe("YamlFormat", () => {
     })
 
     it("YamlFormattingOptions.make constructs a validated instance carrying the derived field", () => {
-      const options = YamlFormattingOptions.make({ quoteStyle: "double", preserveComments: false })
+      const options = YamlFormattingOptions.make({ quoteStyle: "Double", preserveComments: false })
       assert.isTrue(S.is(YamlFormattingOptions)(options))
-      assert.strictEqual(options.quoteStyle, "double")
-      assert.throws(() => YamlFormattingOptions.make({ quoteStyle: deliberatelyInvalid<"single">("backtick") }))
+      assert.strictEqual(options.quoteStyle, "Double")
+      assert.throws(() => YamlFormattingOptions.make({ quoteStyle: deliberatelyInvalid<"Single">("backtick") }))
     })
   })
 
   describe("requoteScalars (#347)", () => {
-    const requoteDouble = YamlFormattingOptions.make({ quoteStyle: "double", requoteScalars: true })
-    const requoteSingle = YamlFormattingOptions.make({ quoteStyle: "single", requoteScalars: true })
+    const requoteDouble = YamlFormattingOptions.make({ quoteStyle: "Double", requoteScalars: true })
+    const requoteSingle = YamlFormattingOptions.make({ quoteStyle: "Single", requoteScalars: true })
 
     it("single→double: a simple single-quoted scalar is re-quoted", () => {
       assert.strictEqual(YamlFormat.formatToString("k: 'a'\n", undefined, requoteDouble), 'k: "a"\n')
@@ -478,7 +478,7 @@ describe("YamlFormat", () => {
     })
 
     it("auto: picks the target quote per scalar from its value", () => {
-      const requoteAuto = YamlFormattingOptions.make({ quoteStyle: "auto", requoteScalars: true })
+      const requoteAuto = YamlFormattingOptions.make({ quoteStyle: "Auto", requoteScalars: true })
       assert.strictEqual(
         YamlFormat.formatToString("a: 'x'\nb: \"say \\\"hi\\\"\"\nc: 'it''s'\n", undefined, requoteAuto),
         'a: "x"\nb: \'say "hi"\'\nc: "it\'s"\n'
@@ -570,14 +570,14 @@ describe("YamlFormat", () => {
       const text = "a: 'x'\nb: \"y\"\nc: z\n"
       assert.strictEqual(YamlFormat.formatToString(text), text)
       assert.strictEqual(
-        YamlFormat.formatToString(text, undefined, YamlFormattingOptions.make({ quoteStyle: "double" })),
+        YamlFormat.formatToString(text, undefined, YamlFormattingOptions.make({ quoteStyle: "Double" })),
         text
       )
       assert.strictEqual(
         YamlFormat.formatToString(
           text,
           undefined,
-          YamlFormattingOptions.make({ quoteStyle: "double", requoteScalars: false })
+          YamlFormattingOptions.make({ quoteStyle: "Double", requoteScalars: false })
         ),
         text
       )

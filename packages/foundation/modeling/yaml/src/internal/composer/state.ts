@@ -674,7 +674,7 @@ export const MAX_NESTING_DEPTH = 256
  *
  * const state = createState("", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
  * state.depth = MAX_NESTING_DEPTH
- * console.log(enterNesting(state, { type: "flow-seq", source: "[]", offset: 0, length: 2 })) // false
+ * console.log(enterNesting(state, { type: "FlowSeq", source: "[]", offset: 0, length: 2 })) // false
  * console.log(state.errors[0]?.code) // NestingDepthExceeded
  * ```
  *
@@ -714,7 +714,7 @@ export function enterNesting(...[state, cst]: [state: ComposerState, cst: CstNod
  * import { composeFlowMap, composeFlowSeq } from "./flow.ts"
  *
  * const state = createState("", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
- * if (enterNesting(state, { type: "flow-seq", source: "[]", offset: 0, length: 2 })) {
+ * if (enterNesting(state, { type: "FlowSeq", source: "[]", offset: 0, length: 2 })) {
  *   exitNesting(state)
  * }
  * console.log(state.depth) // 0

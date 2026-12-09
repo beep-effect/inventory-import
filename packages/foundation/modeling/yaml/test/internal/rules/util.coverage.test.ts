@@ -16,8 +16,8 @@ import {
 
 it.effect("span queries respect gaps, boundaries and multiline content", () =>
   Effect.sync(() => {
-    const scalar = YamlToken.make({ kind: "scalar", text: "a\nb", offset: 2, length: 3, line: 0, character: 2 })
-    const space = YamlToken.make({ kind: "whitespace", text: " ", offset: 7, length: 1, line: 1, character: 3 })
+    const scalar = YamlToken.make({ kind: "Scalar", text: "a\nb", offset: 2, length: 3, line: 0, character: 2 })
+    const space = YamlToken.make({ kind: "Whitespace", text: " ", offset: 7, length: 1, line: 1, character: 3 })
     const tokens = [scalar, space]
     assert.strictEqual(coveringToken(tokens, 0), undefined)
     assert.strictEqual(coveringToken(tokens, 2), scalar)
@@ -50,9 +50,9 @@ it.effect("scalar traversal skips aliases and null while retaining the supplied 
     } = dual(2, (_scalar: YamlScalar, role: string): void => {
       visited.push(role)
     })
-    walkScalars(YamlAlias.make({ name: "a", offset: 0, length: 2 }), "root", visit)
-    walkScalars(null, "root", visit)
-    walkScalars("item", visit)(YamlScalar.make({ value: "x", style: "plain", offset: 0, length: 1 }))
-    assert.deepStrictEqual(visited, ["item"])
+    walkScalars(YamlAlias.make({ name: "a", offset: 0, length: 2 }), "Root", visit)
+    walkScalars(null, "Root", visit)
+    walkScalars("Item", visit)(YamlScalar.make({ value: "x", style: "plain", offset: 0, length: 1 }))
+    assert.deepStrictEqual(visited, ["Item"])
   })
 )

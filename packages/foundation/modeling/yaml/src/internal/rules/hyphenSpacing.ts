@@ -80,18 +80,18 @@ export declare namespace hyphenSpacingOptions {
 
 const blockHeaderWithExplicitIndentIndicator = /^[|>](?:[1-9][+-]?|[+-][1-9])(?:[ \t\r\n]|$)/
 
-const isFlowStart = (kind: YamlToken["kind"]): boolean => kind === "flow-map-start" || kind === "flow-seq-start"
+const isFlowStart = (kind: YamlToken["kind"]): boolean => kind === "FlowMapStart" || kind === "FlowSeqStart"
 
-const isFlowEnd = (kind: YamlToken["kind"]): boolean => kind === "flow-map-end" || kind === "flow-seq-end"
+const isFlowEnd = (kind: YamlToken["kind"]): boolean => kind === "FlowMapEnd" || kind === "FlowSeqEnd"
 
 const isBlockIndicator = (kind: YamlToken["kind"]): boolean =>
-  kind === "block-seq-entry" || kind === "block-map-key" || kind === "block-map-value"
+  kind === "BlockSeqEntry" || kind === "BlockMapKey" || kind === "BlockMapValue"
 
 const isTransparentToken = (kind: YamlToken["kind"]): boolean =>
-  kind === "whitespace" || kind === "tag" || kind === "anchor"
+  kind === "Whitespace" || kind === "Tag" || kind === "Anchor"
 
 const isLayoutToken = (kind: YamlToken["kind"]): boolean =>
-  kind === "whitespace" || kind === "newline" || kind === "comment"
+  kind === "Whitespace" || kind === "Newline" || kind === "Comment"
 
 type SameLineStructureByTokenIndex = {
   readonly compactEntries: MutableHashSet.MutableHashSet<number>
@@ -110,9 +110,9 @@ const hasExplicitScalarChild: {
 } = dual(
   3,
   (tokens: ReadonlyArray<YamlToken>, token: YamlToken, previousContentIndex: number): boolean =>
-    YamlTokenKind.is.scalar(token.kind) &&
+    YamlTokenKind.is.Scalar(token.kind) &&
     previousContentIndex >= 0 &&
-    YamlTokenKind.is["block-seq-entry"](A.getUnsafe(tokens, previousContentIndex).kind) &&
+    YamlTokenKind.is.BlockSeqEntry(A.getUnsafe(tokens, previousContentIndex).kind) &&
     O.isSome(Str.match(blockHeaderWithExplicitIndentIndicator)(token.text))
 )
 
@@ -306,7 +306,7 @@ export const hyphenSpacing = YamlRule.make({
     const out: Array<YamlLintDiagnostic> = []
     for (let tokenIndex = 0; tokenIndex < ctx.tokens.length; tokenIndex++) {
       const token = A.getUnsafe(ctx.tokens, tokenIndex)
-      if (!YamlTokenKind.is["block-seq-entry"](token.kind)) continue
+      if (!YamlTokenKind.is.BlockSeqEntry(token.kind)) continue
       const finding = hyphenFinding(
         ctx.text,
         token,

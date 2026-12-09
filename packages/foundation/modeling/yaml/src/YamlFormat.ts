@@ -105,7 +105,7 @@ export type YamlRangeLike = YamlRange | { readonly offset: number; readonly leng
  * double-quote escaping, double→single is skipped whenever the value carries
  * characters single quotes cannot express (newlines, tabs, control and other
  * non-printable characters — single-quoted style can escape nothing but
- * `'`). Under `quoteStyle` `"auto"` the target quote is chosen per scalar
+ * `'`). Under `quoteStyle` `"Auto"` the target quote is chosen per scalar
  * from its value, the same way the stringifier chooses it. Plain scalars
  * stay plain, block scalars stay block, and scalars
  * carrying a tag or anchor — or spanning multiple source lines — are left
@@ -172,7 +172,7 @@ export declare namespace YamlFormattingOptions {
     readonly defaultCollectionStyle?: "block" | "flow"
     readonly sortKeys?: boolean
     readonly indentSequences?: boolean
-    readonly quoteStyle?: "single" | "double" | "auto"
+    readonly quoteStyle?: "Single" | "Double" | "Auto"
     readonly quoteCompat?: "yaml-1.1"
     readonly finalNewline?: boolean
     readonly forceDefaultStyles?: boolean
@@ -464,7 +464,7 @@ const requoteNode: {
 } = dual(3, (node: YamlNode, text: string, quoteStyle: QuoteStyle): YamlNode => {
   if (isYamlScalar(node)) {
     const target = requoteTarget(node, quoteStyle)
-    if (O.isNone(requoteScalarText(text, node, target.quote, "escaping"))) return node
+    if (O.isNone(requoteScalarText(text, node, target.quote, "Escaping"))) return node
     return YamlScalar.make({
       value: node.value,
       style: target.style,

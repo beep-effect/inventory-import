@@ -37,7 +37,7 @@ describe("round 2 integration seams", () => {
       assert.isTrue(S.is(ParseOptionsInput)({ strict: false, maxAliasCount: 4, uniqueKeys: true }))
       assert.isFalse(S.is(ParseOptionsInput)({ strict: "false" }))
       assert.isTrue(
-        S.is(StringifyOptionsInput)(StringifyOptionsInput.make({ indent: 2, quoteStyle: "double", inFlow: true }))
+        S.is(StringifyOptionsInput)(StringifyOptionsInput.make({ indent: 2, quoteStyle: "Double", inFlow: true }))
       )
       assert.isFalse(S.is(StringifyOptionsInput)({ quoteStyle: "invalid" }))
       assert.isTrue(S.is(RawDirective)({ name: "YAML", parameters: ["1.2"] }))
@@ -90,15 +90,15 @@ describe("round 2 integration seams", () => {
       const state = createState("", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
       const items = flattenFlowChildren(
         [
-          node("flow-scalar", "?"),
-          node("newline", "\n"),
-          node("comment", "# c"),
-          node("whitespace", " "),
-          node("whitespace", "}")
+          node("FlowScalar", "?"),
+          node("Newline", "\n"),
+          node("Comment", "# c"),
+          node("Whitespace", " "),
+          node("Whitespace", "}")
         ],
         state
       )
-      assert.strictEqual(items[0]?.kind, "key")
+      assert.strictEqual(items[0]?.kind, "Key")
     })
   )
 
@@ -108,7 +108,7 @@ describe("round 2 integration seams", () => {
         const source = "|2\n  x\n"
         assert.strictEqual(
           getScalarValue(
-            CstNode.make(Struct.assign(node("block-scalar", source), { offset: prefix.length })),
+            CstNode.make(Struct.assign(node("BlockScalar", source), { offset: prefix.length })),
             prefix + source
           ),
           "x\n"

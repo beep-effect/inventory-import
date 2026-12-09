@@ -64,13 +64,13 @@ const isYamlMap = S.is(YamlMap)
 const isYamlScalar = S.is(YamlScalar)
 const isYamlSeq = S.is(YamlSeq)
 
-const isDocStartMarker = (c: CstNode): boolean => CstNodeType.is.whitespace(c.type) && c.source === "---"
+const isDocStartMarker = (c: CstNode): boolean => CstNodeType.is.Whitespace(c.type) && c.source === "---"
 
-const isDocEndMarker = (c: CstNode): boolean => CstNodeType.is.whitespace(c.type) && c.source === "..."
+const isDocEndMarker = (c: CstNode): boolean => CstNodeType.is.Whitespace(c.type) && c.source === "..."
 
-const isBlankWhitespace = (c: CstNode): boolean => CstNodeType.is.whitespace(c.type) && isBlank(c.source)
+const isBlankWhitespace = (c: CstNode): boolean => CstNodeType.is.Whitespace(c.type) && isBlank(c.source)
 
-const isDirectiveChild = (c: CstNode): boolean => CstNodeType.is.directive(c.type)
+const isDirectiveChild = (c: CstNode): boolean => CstNodeType.is.Directive(c.type)
 
 const pushUnexpectedToken: {
   (state: ComposerState, node: CstNode, message: string): void
@@ -92,11 +92,11 @@ const isSameLineSeqDash: {
 } = dual(
   3,
   (state: ComposerState, meta: CstNode, c: CstNode): boolean =>
-    CstNodeType.is.whitespace(c.type) && c.source === "-" && sameLine(state.text, meta.offset, c.offset)
+    CstNodeType.is.Whitespace(c.type) && c.source === "-" && sameLine(state.text, meta.offset, c.offset)
 )
 
 const isSkippedAfterProperty = (c: CstNode): boolean =>
-  CstNodeType.is.whitespace(c.type) || (CstNodeType.is["block-seq"](c.type) && !hasWidth(c))
+  CstNodeType.is.Whitespace(c.type) || (CstNodeType.is.BlockSeq(c.type) && !hasWidth(c))
 
 const validateAnchorTagNotFollowedBySeqDashOnSameLine: {
   (meta: CstNode, children: readonly CstNode[], idx: number, state: ComposerState): void
@@ -131,7 +131,7 @@ const checkContentAfterDocEnd: {
 } = dual(4, (state: ComposerState, marker: CstNode, children: readonly CstNode[], start: number): boolean => {
   for (let j = start; j < children.length; j++) {
     const next = A.getUnsafe(children, j)
-    if (CstNodeType.is.newline(next.type) || CstNodeType.is.comment(next.type)) return false
+    if (CstNodeType.is.Newline(next.type) || CstNodeType.is.Comment(next.type)) return false
     if (isBlankWhitespace(next)) continue
     reportSameLineAsDocEnd(state, marker, next)
     return true
@@ -144,7 +144,7 @@ const checkNextDocumentAfterDocEnd: {
   (marker: CstNode, nextDocChildren: readonly CstNode[]): (state: ComposerState) => void
 } = dual(3, (state: ComposerState, marker: CstNode, nextDocChildren: readonly CstNode[]): void => {
   for (const next of nextDocChildren) {
-    if (CstNodeType.is.newline(next.type)) return
+    if (CstNodeType.is.Newline(next.type)) return
     if (isBlankWhitespace(next)) continue
     reportSameLineAsDocEnd(state, marker, next)
     return
@@ -167,24 +167,24 @@ const checkDocumentEndMarkerSameLine: {
 )
 
 const TRAILING_CONTENT_TYPES: ReadonlyArray<CstNodeType> = [
-  "flow-scalar",
-  "block-scalar",
-  "block-map",
-  "block-seq",
-  "flow-map",
-  "flow-seq",
-  "anchor",
-  "tag",
-  "alias"
+  "FlowScalar",
+  "BlockScalar",
+  "BlockMap",
+  "BlockSeq",
+  "FlowMap",
+  "FlowSeq",
+  "Anchor",
+  "Tag",
+  "Alias"
 ]
 
-const MAPPING_KEY_TYPES: ReadonlyArray<CstNodeType> = ["flow-scalar", "block-scalar", "flow-map", "flow-seq"]
+const MAPPING_KEY_TYPES: ReadonlyArray<CstNodeType> = ["FlowScalar", "BlockScalar", "FlowMap", "FlowSeq"]
 
 const isDocValueBoundary = (c: CstNode): boolean =>
-  CstNodeType.is.whitespace(c.type) && (c.source === "---" || c.source === "..." || c.source === ":")
+  CstNodeType.is.Whitespace(c.type) && (c.source === "---" || c.source === "..." || c.source === ":")
 
 const isTrailingTrivia = (c: CstNode): boolean =>
-  CstNodeType.is.newline(c.type) || CstNodeType.is.comment(c.type) || isBlankWhitespace(c)
+  CstNodeType.is.Newline(c.type) || CstNodeType.is.Comment(c.type) || isBlankWhitespace(c)
 
 const findTrailingCandidate: {
   (children: readonly CstNode[], startIdx: number): number
@@ -203,7 +203,7 @@ const isSiblingMappingKey: {
   (j: number, next: CstNode): (children: readonly CstNode[]) => boolean
 } = dual(3, (children: readonly CstNode[], j: number, next: CstNode): boolean => {
   if (!A.contains(MAPPING_KEY_TYPES, next.type)) return false
-  return hasValueSepAfter(children, j + 1) || CstNodeType.is["block-map"](findNextContentChild(children, j + 1)?.type)
+  return hasValueSepAfter(children, j + 1) || CstNodeType.is.BlockMap(findNextContentChild(children, j + 1)?.type)
 })
 
 const checkTrailingContentAfterDocValue: {
@@ -318,11 +318,11 @@ const validateMetaMerge: {
   const meta = MutableRef.get(walk.meta)
   const outerMeta = MutableRef.get(walk.outerMeta)
   if (P.isNotUndefined(meta.anchor))
-    validatePendingProperty(CstNode.make(Struct.assign(child, { type: "anchor" as const })), outerMeta, state)
+    validatePendingProperty(CstNode.make(Struct.assign(child, { type: "Anchor" as const })), outerMeta, state)
   if (P.isNotUndefined(meta.tag))
     validatePendingProperty(
       CstNode.make(
-        pipe(Struct.assign(child, { type: "tag" as const }), (tag) =>
+        pipe(Struct.assign(child, { type: "Tag" as const }), (tag) =>
           P.isNotUndefined(meta.tagSpan) ? Struct.assign(tag, meta.tagSpan) : tag
         )
       ),
@@ -484,7 +484,7 @@ const composePropertyChild: {
   const meta = MutableRef.get(walk.meta)
   MutableRef.set(
     walk.meta,
-    CstNodeType.is.anchor(child.type)
+    CstNodeType.is.Anchor(child.type)
       ? NodeMeta.make(Struct.assign(meta, { anchor: getAnchorName(child, walk.state.text) }))
       : recordPendingTag(meta, child, walk.state)
   )
@@ -532,8 +532,8 @@ const isTrailingMapping: {
   (children: readonly CstNode[], next: CstNode): boolean
   (next: CstNode): (children: readonly CstNode[]) => boolean
 } = dual(2, (children: readonly CstNode[], next: CstNode): boolean => {
-  if (CstNodeType.is["block-map"](next.type)) return true
-  if (!CstNodeType.is["flow-scalar"](next.type)) return false
+  if (CstNodeType.is.BlockMap(next.type)) return true
+  if (!CstNodeType.is.FlowScalar(next.type)) return false
   const after = indexOfChild(children, next) + 1
   return hasValueSepAfter(children, after) || hasBlockMapAfterInList(children, after)
 })
@@ -568,7 +568,7 @@ const composeScalarChild: {
   (child: CstNode): (walk: DocumentWalk) => void
 } = dual(2, (walk: DocumentWalk, child: CstNode): void => {
   const nextContent = findNextContentChild(walk.children, MutableRef.get(walk.i) + 1)
-  if (P.isNotNull(nextContent) && CstNodeType.is["block-map"](nextContent.type)) {
+  if (P.isNotNull(nextContent) && CstNodeType.is.BlockMap(nextContent.type)) {
     composeScalarKeyedBlockMap(walk, child, nextContent)
     return
   }
@@ -577,7 +577,7 @@ const composeScalarChild: {
     return
   }
   validateMetaMerge(walk, child)
-  if (CstNodeType.is["flow-scalar"](child.type) && getScalarStyle(child) === "plain") {
+  if (CstNodeType.is.FlowScalar(child.type) && getScalarStyle(child) === "plain") {
     composeRootPlainScalar(walk, child)
     return
   }
@@ -612,7 +612,7 @@ const composeFlowCollectionChild =
   (compose: (cst: CstNode, state: ComposerState, meta: NodeMeta | undefined) => YamlNode) =>
   (walk: DocumentWalk, child: CstNode): void => {
     const next = findNextContentChild(walk.children, MutableRef.get(walk.i) + 1)
-    const keyedMap = P.isNotNull(next) && CstNodeType.is["block-map"](next.type) ? next : null
+    const keyedMap = P.isNotNull(next) && CstNodeType.is.BlockMap(next.type) ? next : null
     const { flowMeta, mapMeta } = splitFlowMeta(walk, child, P.isNotNull(keyedMap))
     const flow = compose(child, walk.state, flowMeta)
     consumeMeta(walk)
@@ -629,19 +629,19 @@ const composeFlowCollectionChild =
 const DOCUMENT_CHILD_COMPOSERS: {
   readonly [type: string]: (walk: DocumentWalk, child: CstNode) => void
 } = {
-  directive: composeDirectiveChild,
-  newline: composeNewlineChild,
-  whitespace: composeWhitespaceChild,
-  comment: composeCommentChild,
-  error: composeErrorChild,
-  anchor: composePropertyChild,
-  tag: composePropertyChild,
-  "flow-scalar": composeScalarChild,
-  "block-scalar": composeScalarChild,
-  "block-map": composeBlockMapChild,
-  "block-seq": composeBlockSeqChild,
-  "flow-map": composeFlowCollectionChild((cst, state, meta) => composeFlowMap(cst, state, meta)),
-  "flow-seq": composeFlowCollectionChild((cst, state, meta) => composeFlowSeq(cst, state, meta))
+  Directive: composeDirectiveChild,
+  Newline: composeNewlineChild,
+  Whitespace: composeWhitespaceChild,
+  Comment: composeCommentChild,
+  Error: composeErrorChild,
+  Anchor: composePropertyChild,
+  Tag: composePropertyChild,
+  FlowScalar: composeScalarChild,
+  BlockScalar: composeScalarChild,
+  BlockMap: composeBlockMapChild,
+  BlockSeq: composeBlockSeqChild,
+  FlowMap: composeFlowCollectionChild((cst, state, meta) => composeFlowMap(cst, state, meta)),
+  FlowSeq: composeFlowCollectionChild((cst, state, meta) => composeFlowSeq(cst, state, meta))
 }
 
 const composeAliasChild: {
@@ -903,15 +903,15 @@ const reportDirectiveWithoutDocStart: {
 })
 
 const DIRECTIVE_CONTENT_TYPES: ReadonlyArray<CstNodeType> = [
-  "flow-scalar",
-  "block-scalar",
-  "block-map",
-  "block-seq",
-  "flow-map",
-  "flow-seq",
-  "alias",
-  "anchor",
-  "tag"
+  "FlowScalar",
+  "BlockScalar",
+  "BlockMap",
+  "BlockSeq",
+  "FlowMap",
+  "FlowSeq",
+  "Alias",
+  "Anchor",
+  "Tag"
 ]
 
 const reportDirectiveInContent: {
@@ -963,7 +963,7 @@ const validateDirectives: {
 )
 
 function findNestedDirective(node: CstNode): CstNode | null {
-  if (CstNodeType.is.directive(node.type)) return node
+  if (CstNodeType.is.Directive(node.type)) return node
   if (P.isNotUndefined(node.children)) {
     for (const child of node.children) {
       const found = findNestedDirective(child)
@@ -978,7 +978,7 @@ const endsWithDocEnd = (cst: CstNode): boolean => {
   for (let i = children.length - 1; i >= 0; i--) {
     const c = A.getUnsafe(children, i)
     if (c.source === "...") return true
-    if (!CstNodeType.is.newline(c.type) && !CstNodeType.is.whitespace(c.type) && !CstNodeType.is.comment(c.type))
+    if (!CstNodeType.is.Newline(c.type) && !CstNodeType.is.Whitespace(c.type) && !CstNodeType.is.Comment(c.type))
       return false
   }
   return false

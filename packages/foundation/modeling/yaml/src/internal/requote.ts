@@ -73,7 +73,7 @@ export declare namespace RequoteScalarInput {
  *
  * **Details**
  *
- * See the decision `shared-requote-modes`: `"conservative"` = lint-fix semantics, `"escaping"` = format-path semantics.
+ * See the decision `shared-requote-modes`: `"Conservative"` = lint-fix semantics, `"Escaping"` = format-path semantics.
  *
  * **Example** (Choose value-based quote escaping)
  *
@@ -85,7 +85,7 @@ export declare namespace RequoteScalarInput {
  *
  * @category schemas
  */
-export const RequoteMode = LiteralKit(["conservative", "escaping"]).pipe(
+export const RequoteMode = LiteralKit(["Conservative", "Escaping"]).pipe(
   $I.annotate("RequoteMode", {
     description: "Safety policies for byte-preserving or value-preserving quote conversion."
   })
@@ -104,7 +104,7 @@ export declare namespace RequoteMode {
    *
    * @category models
    */
-  export type Encoded = "conservative" | "escaping"
+  export type Encoded = "Conservative" | "Escaping"
 }
 
 function isSingleQuotable(value: string): boolean {
@@ -129,7 +129,7 @@ const c0DelOrC1ThatSingleQuotedStyleCannotSpell = /[\x00-\x1f\x7f-\x9f]/
  * import { RequoteScalarInput } from "./requote.ts"
  *
  * const scalar = RequoteScalarInput.make({ value: "hello", style: "single-quoted", offset: 0, length: 7 })
- * console.log(O.getOrUndefined(requoteScalarText("'hello'", scalar, '"', "escaping"))) // "hello"
+ * console.log(O.getOrUndefined(requoteScalarText("'hello'", scalar, '"', "Escaping"))) // "hello"
  * ```
  *
  * @category formatting
@@ -158,7 +158,7 @@ export const requoteScalarText: {
     const raw = Str.slice(scalar.offset, scalar.offset + scalar.length)(text)
     const foldsOnLfOrBareCrBreak = Str.includes("\n")(raw) || Str.includes("\r")(raw)
     if (foldsOnLfOrBareCrBreak) return O.none()
-    return mode === "conservative"
+    return mode === "Conservative"
       ? requoteConservative(raw, scalar.style, scalar.value, quote)
       : requoteEscaping(scalar.style, scalar.value, quote)
   }

@@ -40,13 +40,13 @@ describe("Requote structural schema regressions", () => {
         length: 7
       })
       assert.isTrue(S.is(RequoteScalarInput)(scalar))
-      assertSome(requoteScalarText("'hello'", scalar, '"', "conservative"), '"hello"')
-      assertSome(requoteScalarText("'hello'", scalar, '"', "escaping"), '"hello"')
+      assertSome(requoteScalarText("'hello'", scalar, '"', "Conservative"), '"hello"')
+      assertSome(requoteScalarText("'hello'", scalar, '"', "Escaping"), '"hello"')
       assert.isFalse(S.is(RequoteScalarInput)(Struct.assign(scalar, { tag: undefined, anchor: undefined })))
       assert.isTrue(S.is(RequoteScalarInput)(Struct.assign(scalar, { value: { arbitrary: [1, "x"] } })))
       for (const input of [Struct.assign(scalar, { tag: "!str" }), Struct.assign(scalar, { anchor: "ref" })]) {
         assert.isTrue(S.is(RequoteScalarInput)(input))
-        assertNone(requoteScalarText("'hello'", input, '"', "escaping"))
+        assertNone(requoteScalarText("'hello'", input, '"', "Escaping"))
       }
     })
   )
@@ -70,9 +70,9 @@ describe("Requote structural schema regressions", () => {
 
   it.effect("the named policy vocabulary keeps both conversion modes", () =>
     Effect.sync(() => {
-      assert.deepStrictEqual(RequoteMode.literals, ["conservative", "escaping"])
-      assert.isTrue(S.is(RequoteMode)("conservative"))
-      assert.isTrue(S.is(RequoteMode)("escaping"))
+      assert.deepStrictEqual(RequoteMode.literals, ["Conservative", "Escaping"])
+      assert.isTrue(S.is(RequoteMode)("Conservative"))
+      assert.isTrue(S.is(RequoteMode)("Escaping"))
       assert.isFalse(S.is(RequoteMode)("unknown"))
       const scalar: RequoteScalarInput = RequoteScalarInput.make({
         value: "it's",
@@ -80,8 +80,8 @@ describe("Requote structural schema regressions", () => {
         offset: 0,
         length: 7
       })
-      assertNone(requoteScalarText("'it''s'", scalar, '"', "conservative"))
-      assertSome(requoteScalarText("'it''s'", scalar, '"', "escaping"), '"it\'s"')
+      assertNone(requoteScalarText("'it''s'", scalar, '"', "Conservative"))
+      assertSome(requoteScalarText("'it''s'", scalar, '"', "Escaping"), '"it\'s"')
     })
   )
 })

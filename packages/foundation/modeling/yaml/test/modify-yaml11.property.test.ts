@@ -167,7 +167,7 @@ describe("YamlFormat.modify under %YAML 1.1", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlModificationError> {
       for (const value of SPELLINGS) {
         yield* roundTrips(value, YamlStringifyOptions.make({}))
-        yield* roundTrips(value, YamlStringifyOptions.make({ quoteStyle: "auto" }))
+        yield* roundTrips(value, YamlStringifyOptions.make({ quoteStyle: "Auto" }))
       }
     })
   )

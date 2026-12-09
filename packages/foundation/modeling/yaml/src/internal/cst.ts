@@ -26,27 +26,27 @@ import { $I } from "./identity.ts"
  * ```ts
  * import { CstNodeType } from "./cst.ts"
  *
- * console.log(CstNodeType.is["block-map"]("block-map")) // true
+ * console.log(CstNodeType.is["BlockMap"]("BlockMap")) // true
  * ```
  *
  * @category models
  */
 export const CstNodeType = LiteralKit([
-  "document",
-  "directive",
-  "comment",
-  "block-map",
-  "block-seq",
-  "flow-map",
-  "flow-seq",
-  "block-scalar",
-  "flow-scalar",
-  "alias",
-  "anchor",
-  "tag",
-  "whitespace",
-  "newline",
-  "error"
+  "Document",
+  "Directive",
+  "Comment",
+  "BlockMap",
+  "BlockSeq",
+  "FlowMap",
+  "FlowSeq",
+  "BlockScalar",
+  "FlowScalar",
+  "Alias",
+  "Anchor",
+  "Tag",
+  "Whitespace",
+  "Newline",
+  "Error"
 ]).pipe($I.annotate("CstNodeType", { description: "The fifteen categories produced by the YAML CST parser." }))
 
 /**
@@ -61,21 +61,21 @@ export declare namespace CstNodeType {
    * @category models
    */
   export type Encoded =
-    | "tag"
-    | "anchor"
-    | "comment"
-    | "document"
-    | "directive"
-    | "block-map"
-    | "block-seq"
-    | "flow-map"
-    | "flow-seq"
-    | "block-scalar"
-    | "flow-scalar"
-    | "alias"
-    | "whitespace"
-    | "newline"
-    | "error"
+    | "Tag"
+    | "Anchor"
+    | "Comment"
+    | "Document"
+    | "Directive"
+    | "BlockMap"
+    | "BlockSeq"
+    | "FlowMap"
+    | "FlowSeq"
+    | "BlockScalar"
+    | "FlowScalar"
+    | "Alias"
+    | "Whitespace"
+    | "Newline"
+    | "Error"
 }
 
 const cstNodeFields = {

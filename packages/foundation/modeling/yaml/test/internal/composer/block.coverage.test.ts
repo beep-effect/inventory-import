@@ -76,7 +76,7 @@ const wrapper: {
 )
 
 // literal-case: the property names of a YAML node, as the composer's metadata spells them
-const PropertyType = LiteralKit(["tag", "anchor"])
+const PropertyType = LiteralKit(["Tag", "Anchor"])
 type PropertyType = typeof PropertyType.Type
 
 const nestedEmptyKeyChildren: {
@@ -85,23 +85,23 @@ const nestedEmptyKeyChildren: {
 } = dual(
   2,
   (type: PropertyType, prefix: string): { readonly source: string; readonly children: ReadonlyArray<CstNode> } => {
-    const isTag = type === "tag"
+    const isTag = type === "Tag"
     const offset = prefix.length + (isTag ? 6 : 7)
     const nested: CstNode = CstNode.make({
-      type: "block-map",
+      type: "BlockMap",
       source: ": value",
       offset,
       length: 7,
       children: [
-        CstNode.make({ type: "whitespace", source: ":", offset, length: 1 }),
-        CstNode.make({ type: "flow-scalar", source: "value", offset: offset + 2, length: 5 })
+        CstNode.make({ type: "Whitespace", source: ":", offset, length: 1 }),
+        CstNode.make({ type: "FlowScalar", source: "value", offset: offset + 2, length: 5 })
       ]
     })
     const children: CstNode[] = Str.isEmpty(prefix)
       ? []
       : [
-          CstNode.make({ type: "anchor", source: "&outer", offset: 0, length: 6 }),
-          CstNode.make({ type: "newline", source: "\n", offset: 6, length: 1 })
+          CstNode.make({ type: "Anchor", source: "&outer", offset: 0, length: 6 }),
+          CstNode.make({ type: "Newline", source: "\n", offset: 6, length: 1 })
         ]
     children.push(
       CstNode.make({
@@ -110,7 +110,7 @@ const nestedEmptyKeyChildren: {
         offset: prefix.length,
         length: isTag ? 5 : 6
       }),
-      CstNode.make({ type: "whitespace", source: " ", offset: offset - 1, length: 1 }),
+      CstNode.make({ type: "Whitespace", source: " ", offset: offset - 1, length: 1 }),
       nested
     )
     return { source: `${prefix}${isTag ? "!!str" : "&inner"} : value`, children }
@@ -122,16 +122,16 @@ const assertNestedKeyProperties: {
   (key: YamlMap["items"][number]["key"] | undefined, type: PropertyType): void
 } = dual(2, (key: YamlMap["items"][number]["key"] | undefined, type: PropertyType): void => {
   if (!YamlNode.guards.YamlScalar(key)) return assert.fail("expected a scalar key")
-  assert.strictEqual(key.tag, type === "tag" ? "!!str" : undefined)
-  assert.strictEqual(key.anchor, type === "anchor" ? "inner" : undefined)
+  assert.strictEqual(key.tag, type === "Tag" ? "!!str" : undefined)
+  assert.strictEqual(key.anchor, type === "Anchor" ? "inner" : undefined)
 })
 
 const assertNestedEmptyKeyItem: {
   (type: PropertyType, prefix: string): (item: SemanticItem | undefined) => void
   (item: SemanticItem | undefined, type: PropertyType, prefix: string): void
 } = dual(3, (item: SemanticItem | undefined, type: PropertyType, prefix: string): void => {
-  assert.strictEqual(item?.kind, "node")
-  if (item?.kind !== "node" || !YamlNode.guards.YamlMap(item.node)) return
+  assert.strictEqual(item?.kind, "Node")
+  if (item?.kind !== "Node" || !YamlNode.guards.YamlMap(item.node)) return
   assertNestedKeyProperties(item.node.items[0]?.key, type)
   assert.strictEqual(item.node.anchor, Str.isEmpty(prefix) ? undefined : "outer")
 })
@@ -144,7 +144,7 @@ const checkNestedEmptyKey: {
   const items = flattenBlockMapChildren(children, createState(source, flow, ParseOptionsInput.make({})))
   assertNestedEmptyKeyItem(items[0], type, prefix)
   const seq = composeBlockSeq(
-    wrapper("block-seq", source, children),
+    wrapper("BlockSeq", source, children),
     createState(source, flow, ParseOptionsInput.make({}))
   )
   assert.isTrue(YamlNode.guards.YamlMap(A.getUnsafe(seq.items, 0)))
@@ -152,7 +152,7 @@ const checkNestedEmptyKey: {
 
 const composeSeqFrom = (parts: ReadonlyArray<readonly [CstNodeType, string]>) => {
   const { text, children } = tokens(parts)
-  return composeBlockSeq(wrapper("block-seq", text, children), createState(text, flow, ParseOptionsInput.make({})))
+  return composeBlockSeq(wrapper("BlockSeq", text, children), createState(text, flow, ParseOptionsInput.make({})))
 }
 
 const assertScalarAnchor: {
@@ -165,10 +165,10 @@ const assertScalarAnchor: {
 
 const assertAnchoredSeqValue = () => {
   const seq = composeSeqFrom([
-    ["anchor", "&a "],
-    ["flow-scalar", "x"],
-    ["newline", "\n"],
-    ["flow-scalar", "y"]
+    ["Anchor", "&a "],
+    ["FlowScalar", "x"],
+    ["Newline", "\n"],
+    ["FlowScalar", "y"]
   ])
   assertScalarAnchor(seq.items[0], "a")
   assert.deepStrictEqual(seq.toValue(), ["x y"])
@@ -176,17 +176,17 @@ const assertAnchoredSeqValue = () => {
 
 const assertTrailingEmptyAnchor = () => {
   const empty = composeSeqFrom([
-    ["anchor", "& "],
-    ["newline", "\n"]
+    ["Anchor", "& "],
+    ["Newline", "\n"]
   ])
   assertScalarAnchor(empty.items[0], "")
 }
 
 const assertLeadingSeqComment = () => {
   const leading = composeSeqFrom([
-    ["comment", "#lead"],
-    ["newline", "\n"],
-    ["flow-scalar", "a"]
+    ["Comment", "#lead"],
+    ["Newline", "\n"],
+    ["FlowScalar", "a"]
   ])
   const first = leading.items[0]
   assert.strictEqual(first?.commentBefore, "lead")
@@ -233,31 +233,31 @@ describe("block composer edge coverage", () => {
         NodeMeta.make({ anchor: "root", tag: "!map", comment: "head" })
       ]) {
         const state = createState("# tail", flow, ParseOptionsInput.make({ uniqueKeys: false }))
-        const children: CstNode[] = [CstNode.make({ type: "comment", source: "# tail", offset: 0, length: 6 })]
-        const map = composeBlockMap(state, undefined, meta)(wrapper("block-map", "# tail", children))
-        const seq = composeBlockSeq(state, meta)(wrapper("block-seq", "# tail", children))
+        const children: CstNode[] = [CstNode.make({ type: "Comment", source: "# tail", offset: 0, length: 6 })]
+        const map = composeBlockMap(state, undefined, meta)(wrapper("BlockMap", "# tail", children))
+        const seq = composeBlockSeq(state, meta)(wrapper("BlockSeq", "# tail", children))
         assert.strictEqual(map.comment, "comment" in meta ? "head\n tail" : " tail")
         assert.strictEqual(seq.comment, map.comment)
         assert.deepStrictEqual(map.toValue(), {})
         assert.deepStrictEqual(seq.toValue(), [])
         if (meta.anchor === "root") assert.strictEqual(state.anchors.pipe(MutableHashMap.get("root"), O.isSome), true)
-        const flat = composeFlatBlockMap(0, leaf("document", "# tail"), state, scalar("key", 0, 1), meta)(children)
+        const flat = composeFlatBlockMap(0, leaf("Document", "# tail"), state, scalar("key", 0, 1), meta)(children)
         assert.strictEqual(flat.items[0]?.key.comment, " tail")
         assert.strictEqual(flat.comment, "comment" in meta ? "head" : undefined)
       }
       {
         const state = createState("", flow, ParseOptionsInput.make({}))
         MutableRef.set(state.depth, MAX_NESTING_DEPTH)
-        assert.deepStrictEqual(composeBlockMap(leaf("block-map", ""), state).items, [])
+        assert.deepStrictEqual(composeBlockMap(leaf("BlockMap", ""), state).items, [])
         assert.strictEqual(state.errors.items()[0]?.code, "NestingDepthExceeded")
-        assert.deepStrictEqual(composeBlockSeq(leaf("block-seq", ""), state).items, [])
+        assert.deepStrictEqual(composeBlockSeq(leaf("BlockSeq", ""), state).items, [])
       }
       assert.deepStrictEqual(
-        composeBlockMap(leaf("block-map", ""), createState("", flow, ParseOptionsInput.make({}))).items,
+        composeBlockMap(leaf("BlockMap", ""), createState("", flow, ParseOptionsInput.make({}))).items,
         []
       )
       assert.deepStrictEqual(
-        composeBlockSeq(leaf("block-seq", ""), createState("", flow, ParseOptionsInput.make({}))).items,
+        composeBlockSeq(leaf("BlockSeq", ""), createState("", flow, ParseOptionsInput.make({}))).items,
         []
       )
     })
@@ -267,38 +267,38 @@ describe("block composer edge coverage", () => {
     Effect.sync(() => {
       const cases: ReadonlyArray<ReadonlyArray<readonly [CstNodeType, string]>> = [
         [
-          ["anchor", "& "],
-          ["whitespace", ":"]
+          ["Anchor", "& "],
+          ["Whitespace", ":"]
         ],
         [
-          ["tag", "!!str"],
-          ["whitespace", ":"]
+          ["Tag", "!!str"],
+          ["Whitespace", ":"]
         ],
         [
-          ["whitespace", ":"],
-          ["anchor", "& "],
-          ["flow-scalar", "key"],
-          ["whitespace", ":"]
+          ["Whitespace", ":"],
+          ["Anchor", "& "],
+          ["FlowScalar", "key"],
+          ["Whitespace", ":"]
         ],
         [
-          ["whitespace", ":"],
-          ["tag", "!!str"],
-          ["flow-scalar", "key"],
-          ["whitespace", ":"]
+          ["Whitespace", ":"],
+          ["Tag", "!!str"],
+          ["FlowScalar", "key"],
+          ["Whitespace", ":"]
         ],
         [
-          ["whitespace", "?"],
-          ["anchor", "&a "],
-          ["flow-scalar", "x"],
-          ["newline", "\n"],
-          ["whitespace", "  "],
-          ["flow-scalar", "y"],
-          ["whitespace", ":"]
+          ["Whitespace", "?"],
+          ["Anchor", "&a "],
+          ["FlowScalar", "x"],
+          ["Newline", "\n"],
+          ["Whitespace", "  "],
+          ["FlowScalar", "y"],
+          ["Whitespace", ":"]
         ],
         [
-          ["whitespace", ":"],
-          ["tag", "!!str"],
-          ["flow-scalar", "01"]
+          ["Whitespace", ":"],
+          ["Tag", "!!str"],
+          ["FlowScalar", "01"]
         ]
       ]
       for (const parts of cases) {
@@ -317,51 +317,51 @@ describe("block composer edge coverage", () => {
       const cases: ReadonlyArray<readonly [ReadonlyArray<readonly [CstNodeType, string]>, ReadonlyArray<unknown>]> = [
         [
           [
-            ["whitespace", "-"],
-            ["anchor", "& "],
-            ["newline", "\n"],
-            ["whitespace", "-"]
+            ["Whitespace", "-"],
+            ["Anchor", "& "],
+            ["Newline", "\n"],
+            ["Whitespace", "-"]
           ],
           [null, null]
         ],
         [
           [
-            ["whitespace", "-"],
-            ["tag", "!!str"]
+            ["Whitespace", "-"],
+            ["Tag", "!!str"]
           ],
           [""]
         ],
         [
           [
-            ["anchor", "& "],
-            ["flow-scalar", "a"],
-            ["newline", "\n"],
-            ["flow-scalar", "b"]
+            ["Anchor", "& "],
+            ["FlowScalar", "a"],
+            ["Newline", "\n"],
+            ["FlowScalar", "b"]
           ],
           ["a b"]
         ],
         [
           [
-            ["tag", "!!str"],
-            ["flow-map", "{}"],
-            ["tag", "!!str"],
-            ["flow-seq", "[]"]
+            ["Tag", "!!str"],
+            ["FlowMap", "{}"],
+            ["Tag", "!!str"],
+            ["FlowSeq", "[]"]
           ],
           [{}, []]
         ],
         [
           [
-            ["tag", "!!str"],
-            ["block-map", ""],
-            ["tag", "!!str"],
-            ["block-seq", ""]
+            ["Tag", "!!str"],
+            ["BlockMap", ""],
+            ["Tag", "!!str"],
+            ["BlockSeq", ""]
           ],
           [{}, []]
         ],
         [
           [
-            ["error", ""],
-            ["error", "bad"]
+            ["Error", ""],
+            ["Error", "bad"]
           ],
           []
         ]
@@ -369,20 +369,20 @@ describe("block composer edge coverage", () => {
       for (const [parts, expected] of cases) {
         const { text, children } = tokens(parts)
         const state = createState(text, flow, ParseOptionsInput.make({}))
-        const seq = composeBlockSeq(wrapper("block-seq", text, children), state)
+        const seq = composeBlockSeq(wrapper("BlockSeq", text, children), state)
         assert.deepStrictEqual(seq.toValue(), expected)
       }
       const { text, children } = tokens([
-        ["flow-scalar", "a"],
-        ["newline", "\n\n"],
-        ["comment", "# first"],
-        ["newline", "\n\n"],
-        ["comment", "# second"],
-        ["newline", "\n\n"],
-        ["flow-scalar", "b"]
+        ["FlowScalar", "a"],
+        ["Newline", "\n\n"],
+        ["Comment", "# first"],
+        ["Newline", "\n\n"],
+        ["Comment", "# second"],
+        ["Newline", "\n\n"],
+        ["FlowScalar", "b"]
       ])
       const seq = composeBlockSeq(
-        wrapper("block-seq", text, children),
+        wrapper("BlockSeq", text, children),
         createState(text, flow, ParseOptionsInput.make({}))
       )
       assert.strictEqual(seq.items[1]?.commentBefore, " first\n\n second\n")
@@ -392,79 +392,79 @@ describe("block composer edge coverage", () => {
   it.effect("semantic pairing handles empty explicit keys, null keys, and orphan comments", () =>
     Effect.sync(() => {
       const cases: ReadonlyArray<readonly [SemanticItem[], string, number]> = [
-        [[SemanticKey.make({ kind: "key" })], "", 1],
+        [[SemanticKey.make({ kind: "Key" })], "", 1],
         [
           [
-            SemanticKey.make({ kind: "key" }),
-            SemanticComment.make({ kind: "comment", comment: "c", offset: -1 }),
-            SemanticNode.make({ kind: "node", node: scalar("x", 0, 1) })
+            SemanticKey.make({ kind: "Key" }),
+            SemanticComment.make({ kind: "Comment", comment: "c", offset: -1 }),
+            SemanticNode.make({ kind: "Node", node: scalar("x", 0, 1) })
           ],
           "x",
           1
         ],
         [
           [
-            SemanticKey.make({ kind: "key" }),
-            SemanticValueSep.make({ kind: "value-sep", offset: 0 }),
-            SemanticKey.make({ kind: "key" })
+            SemanticKey.make({ kind: "Key" }),
+            SemanticValueSep.make({ kind: "ValueSep", offset: 0 }),
+            SemanticKey.make({ kind: "Key" })
           ],
           ":",
           2
         ],
         [
           [
-            SemanticValueSep.make({ kind: "value-sep", offset: 0 }),
-            SemanticComment.make({ kind: "comment", comment: "inline", offset: 2 }),
-            SemanticKey.make({ kind: "key" })
+            SemanticValueSep.make({ kind: "ValueSep", offset: 0 }),
+            SemanticComment.make({ kind: "Comment", comment: "inline", offset: 2 }),
+            SemanticKey.make({ kind: "Key" })
           ],
           ": #inline",
           2
         ],
         [
           [
-            SemanticValueSep.make({ kind: "value-sep", offset: 0 }),
-            SemanticComment.make({ kind: "comment", comment: "a", offset: 2 }),
-            SemanticComment.make({ kind: "comment", comment: "b", offset: 5 })
+            SemanticValueSep.make({ kind: "ValueSep", offset: 0 }),
+            SemanticComment.make({ kind: "Comment", comment: "a", offset: 2 }),
+            SemanticComment.make({ kind: "Comment", comment: "b", offset: 5 })
           ],
           ":\n#a\n#b",
           1
         ],
         [
           [
-            SemanticComment.make({ kind: "comment", comment: "c", offset: -1 }),
-            SemanticNode.make({ kind: "node", node: scalar("x", -1, 1) })
+            SemanticComment.make({ kind: "Comment", comment: "c", offset: -1 }),
+            SemanticNode.make({ kind: "Node", node: scalar("x", -1, 1) })
           ],
           "",
           1
         ],
         [
           [
-            SemanticNode.make({ kind: "node", node: YamlAlias.make({ name: "a", offset: 0, length: 2 }) }),
-            SemanticValueSep.make({ kind: "value-sep", offset: 2 }),
-            SemanticComment.make({ kind: "comment", comment: "tail", offset: 4 })
+            SemanticNode.make({ kind: "Node", node: YamlAlias.make({ name: "a", offset: 0, length: 2 }) }),
+            SemanticValueSep.make({ kind: "ValueSep", offset: 2 }),
+            SemanticComment.make({ kind: "Comment", comment: "tail", offset: 4 })
           ],
           "*a: #tail",
           1
         ],
         [
           [
-            SemanticNode.make({ kind: "node", node: scalar("x", 0, 1) }),
-            SemanticComment.make({ kind: "comment", comment: "a", offset: 2 }),
-            SemanticComment.make({ kind: "comment", comment: "b", offset: 5 })
+            SemanticNode.make({ kind: "Node", node: scalar("x", 0, 1) }),
+            SemanticComment.make({ kind: "Comment", comment: "a", offset: 2 }),
+            SemanticComment.make({ kind: "Comment", comment: "b", offset: 5 })
           ],
           "x #a #b",
           1
         ],
         [
           [
-            SemanticNode.make({ kind: "node", node: scalar("x", 0, 1) }),
-            SemanticValueSep.make({ kind: "value-sep", offset: 1 }),
-            SemanticKey.make({ kind: "key" })
+            SemanticNode.make({ kind: "Node", node: scalar("x", 0, 1) }),
+            SemanticValueSep.make({ kind: "ValueSep", offset: 1 }),
+            SemanticKey.make({ kind: "Key" })
           ],
           "x:",
           2
         ],
-        [[SemanticComment.make({ kind: "comment", comment: "orphan", offset: -1 })], "", 0]
+        [[SemanticComment.make({ kind: "Comment", comment: "orphan", offset: -1 })], "", 0]
       ]
       for (const [items, text, size] of cases) {
         const pairs: YamlPair[] = []
@@ -473,7 +473,7 @@ describe("block composer edge coverage", () => {
         if (size === 0) assert.strictEqual(trailing, "orphan")
       }
       const pairs: YamlPair[] = [YamlPair.make({ key: scalar("x", 0, 1), value: null })]
-      buildPairs([SemanticComment.make({ kind: "comment", comment: "tail", offset: 2 })], pairs, "x #tail")
+      buildPairs([SemanticComment.make({ kind: "Comment", comment: "tail", offset: 2 })], pairs, "x #tail")
       assert.strictEqual(pairs[0]?.key.comment, "tail")
     })
   )
@@ -481,22 +481,22 @@ describe("block composer edge coverage", () => {
   it.effect("diagnostic helpers accept trivia and distinguish explicit and multiline keys", () =>
     Effect.sync(() => {
       const { text, children } = tokens([
-        ["whitespace", " "],
-        ["whitespace", ":"],
-        ["comment", "#ok"],
-        ["newline", "\n"],
-        ["flow-scalar", "later"]
+        ["Whitespace", " "],
+        ["Whitespace", ":"],
+        ["Comment", "#ok"],
+        ["Newline", "\n"],
+        ["FlowScalar", "later"]
       ])
       for (let start = 0; start < children.length; start++) {
         const state = createState(text, flow, ParseOptionsInput.make({}))
-        checkTrailingContentOnSameLine(start, leaf("flow-scalar", "x"), state)(children)
+        checkTrailingContentOnSameLine(start, leaf("FlowScalar", "x"), state)(children)
         assert.deepStrictEqual(state.errors.items(), [])
       }
       const state = createState("key\n:\n", flow, ParseOptionsInput.make({}))
       checkMultilineImplicitKeys(state, [
-        SemanticNode.make({ kind: "node", node: scalar("key", 0, 3) }),
-        SemanticComment.make({ kind: "comment", comment: "c", offset: 3 }),
-        SemanticValueSep.make({ kind: "value-sep", offset: 4 })
+        SemanticNode.make({ kind: "Node", node: scalar("key", 0, 3) }),
+        SemanticComment.make({ kind: "Comment", comment: "c", offset: 3 }),
+        SemanticValueSep.make({ kind: "ValueSep", offset: 4 })
       ])([])
       assert.strictEqual(
         state.errors.items()[0]?.message,
@@ -518,14 +518,14 @@ describe("block composer edge coverage", () => {
 
   it.effect("sparse CST and semantic arrays skip absent entries", () =>
     Effect.sync(() => {
-      const children: CstNode[] = [leaf("flow-scalar", "x"), leaf("whitespace", ":"), leaf("flow-scalar", "y")]
+      const children: CstNode[] = [leaf("FlowScalar", "x"), leaf("Whitespace", ":"), leaf("FlowScalar", "y")]
       delete children[0]
       const state = createState("x:y", flow, ParseOptionsInput.make({}))
-      assert.strictEqual(flattenBlockMapChildren(children, state)[0]?.kind, "value-sep")
-      checkTrailingContentOnSameLine(children, 0, leaf("flow-scalar", "x"), state)
+      assert.strictEqual(flattenBlockMapChildren(children, state)[0]?.kind, "ValueSep")
+      checkTrailingContentOnSameLine(children, 0, leaf("FlowScalar", "x"), state)
       const items: SemanticItem[] = [
-        SemanticNode.make({ kind: "node", node: scalar("x", 0, 1) }),
-        SemanticNode.make({ kind: "node", node: scalar("y", 0, 1) })
+        SemanticNode.make({ kind: "Node", node: scalar("x", 0, 1) }),
+        SemanticNode.make({ kind: "Node", node: scalar("y", 0, 1) })
       ]
       delete items[0]
       const pairs: YamlPair[] = []
@@ -533,9 +533,9 @@ describe("block composer edge coverage", () => {
       assert.strictEqual(pairs.length, 1)
       checkMultilineImplicitKeys(pairs, state, items)
       const afterSep: SemanticItem[] = [
-        SemanticNode.make({ kind: "node", node: scalar("x", 0, 1) }),
-        SemanticValueSep.make({ kind: "value-sep", offset: 1 }),
-        SemanticNode.make({ kind: "node", node: scalar("y", 0, 1) })
+        SemanticNode.make({ kind: "Node", node: scalar("x", 0, 1) }),
+        SemanticValueSep.make({ kind: "ValueSep", offset: 1 }),
+        SemanticNode.make({ kind: "Node", node: scalar("y", 0, 1) })
       ]
       delete afterSep[2]
       const nullPairs: YamlPair[] = []
@@ -550,23 +550,23 @@ describe("block composer edge coverage", () => {
     Effect.sync(() => {
       const edge = createState("\n", flow, ParseOptionsInput.make({}))
       edge.escapedComments.push(EscapedComment.make({ text: "stale", offset: 0 }))
-      assert.strictEqual(composeBlockMap(leaf("block-map", "\n"), edge).length, 1)
+      assert.strictEqual(composeBlockMap(leaf("BlockMap", "\n"), edge).length, 1)
       const text = "x\n\n  a\n# tail\n"
       const state = createState(text, flow, ParseOptionsInput.make({}))
       state.escapedComments.push(EscapedComment.make({ text: "before", offset: -1 }))
       state.escapedComments.push(EscapedComment.make({ text: "first", offset: 0 }))
       state.escapedComments.push(EscapedComment.make({ text: "after", offset: text.length }))
-      const map = composeBlockMap(leaf("block-map", text), state)
+      const map = composeBlockMap(leaf("BlockMap", text), state)
       assert.strictEqual(map.length, text.length)
       const seqState = createState(text, flow, ParseOptionsInput.make({}))
       seqState.escapedComments.push(EscapedComment.make({ text: " tail", offset: 7 }))
       const seq = composeBlockSeq(
         CstNode.make({
-          type: "block-seq",
+          type: "BlockSeq",
           source: Str.slice(4)(text),
           offset: 4,
           length: text.length - 4,
-          children: [CstNode.make({ type: "flow-scalar", source: "a", offset: 5, length: 1 })]
+          children: [CstNode.make({ type: "FlowScalar", source: "a", offset: 5, length: 1 })]
         }),
         seqState
       )
@@ -577,7 +577,7 @@ describe("block composer edge coverage", () => {
 
   it.effect("nested empty keys retain their properties while metadata belongs to containers across newlines", () =>
     Effect.sync(() => {
-      for (const type of ["tag", "anchor"] as const) {
+      for (const type of ["Tag", "Anchor"] as const) {
         for (const prefix of ["", "&outer\n"]) {
           checkNestedEmptyKey(type, prefix)
         }
@@ -588,29 +588,29 @@ describe("block composer edge coverage", () => {
   it.effect("property-only entries and containers combine outer and pending metadata", () =>
     Effect.sync(() => {
       for (const suffix of [
-        ["whitespace", ":"],
-        ["flow-seq", "[]"],
-        ["flow-map", "{}"],
-        ["alias", "*missing"]
+        ["Whitespace", ":"],
+        ["FlowSeq", "[]"],
+        ["FlowMap", "{}"],
+        ["Alias", "*missing"]
       ] as const) {
         const { text, children } = tokens([
-          ["anchor", "&one "],
-          ["newline", "\n"],
-          ["tag", "!!str"],
-          ["newline", "\n"],
-          ["anchor", "&two "],
+          ["Anchor", "&one "],
+          ["Newline", "\n"],
+          ["Tag", "!!str"],
+          ["Newline", "\n"],
+          ["Anchor", "&two "],
           suffix
         ])
         const state = createState(text, flow, ParseOptionsInput.make({}))
         const items = flattenBlockMapChildren(children, state)
-        assert.strictEqual(items[0]?.kind, "node")
-        if (items[0]?.kind === "node" && !YamlNode.guards.YamlAlias(items[0].node))
+        assert.strictEqual(items[0]?.kind, "Node")
+        if (items[0]?.kind === "Node" && !YamlNode.guards.YamlAlias(items[0].node))
           assert.strictEqual(items[0].node.anchor, "two")
       }
-      for (const suffix of ["flow-map", "flow-seq"] as const) {
-        const { text, children } = tokens([[suffix, suffix === "flow-map" ? "{}" : "[]"]])
+      for (const suffix of ["FlowMap", "FlowSeq"] as const) {
+        const { text, children } = tokens([[suffix, suffix === "FlowMap" ? "{}" : "[]"]])
         const state = createState(text, flow, ParseOptionsInput.make({}))
-        assert.strictEqual(flattenBlockMapChildren(children, state)[0]?.kind, "node")
+        assert.strictEqual(flattenBlockMapChildren(children, state)[0]?.kind, "Node")
         assert.deepStrictEqual(state.errors.items(), [])
       }
     })
@@ -621,92 +621,92 @@ describe("block composer edge coverage", () => {
       const cases: ReadonlyArray<readonly [ReadonlyArray<readonly [CstNodeType, string]>, string | undefined]> = [
         [
           [
-            ["whitespace", "?"],
-            ["whitespace", " "],
-            ["flow-scalar", "a"],
-            ["whitespace", ":"],
-            ["flow-scalar", "b"],
-            ["newline", "\n"],
-            ["whitespace", "?"],
-            ["flow-scalar", "c"]
+            ["Whitespace", "?"],
+            ["Whitespace", " "],
+            ["FlowScalar", "a"],
+            ["Whitespace", ":"],
+            ["FlowScalar", "b"],
+            ["Newline", "\n"],
+            ["Whitespace", "?"],
+            ["FlowScalar", "c"]
           ],
           undefined
         ],
         [
           [
-            ["whitespace", "?"],
-            ["whitespace", " "],
-            ["whitespace", ":"]
+            ["Whitespace", "?"],
+            ["Whitespace", " "],
+            ["Whitespace", ":"]
           ],
           undefined
         ],
         [
           [
-            ["whitespace", ":"],
-            ["newline", "\n"],
-            ["comment", "#c"],
-            ["newline", "\n"],
-            ["whitespace", "-"]
+            ["Whitespace", ":"],
+            ["Newline", "\n"],
+            ["Comment", "#c"],
+            ["Newline", "\n"],
+            ["Whitespace", "-"]
           ],
           "Block sequence entry indicator outside any sequence"
         ],
         [
           [
-            ["whitespace", ":"],
-            ["newline", "\n"],
-            ["block-seq", ""],
-            ["whitespace", "-"]
+            ["Whitespace", ":"],
+            ["Newline", "\n"],
+            ["BlockSeq", ""],
+            ["Whitespace", "-"]
           ],
           undefined
         ],
         [
           [
-            ["whitespace", ":"],
-            ["newline", "\n"],
-            ["block-map", "?"],
-            ["whitespace", "-"]
+            ["Whitespace", ":"],
+            ["Newline", "\n"],
+            ["BlockMap", "?"],
+            ["Whitespace", "-"]
           ],
           undefined
         ],
         [
           [
-            ["whitespace", ":"],
-            ["newline", "\n"],
-            ["flow-scalar", "x"],
-            ["newline", "\n"],
-            ["whitespace", "-"]
+            ["Whitespace", ":"],
+            ["Newline", "\n"],
+            ["FlowScalar", "x"],
+            ["Newline", "\n"],
+            ["Whitespace", "-"]
           ],
           "Block sequence entry indicator outside any sequence"
         ],
         [
           [
-            ["whitespace", ":"],
-            ["flow-scalar", "'a'"]
+            ["Whitespace", ":"],
+            ["FlowScalar", "'a'"]
           ],
           undefined
         ],
         [
           [
-            ["whitespace", ":"],
-            ["whitespace", "\t"]
+            ["Whitespace", ":"],
+            ["Whitespace", "\t"]
           ],
           undefined
         ],
         [
           [
-            ["whitespace", ":"],
-            ["newline", "\n"],
-            ["tag", "!!str"]
+            ["Whitespace", ":"],
+            ["Newline", "\n"],
+            ["Tag", "!!str"]
           ],
           undefined
         ],
         [
           [
-            ["anchor", "&one "],
-            ["newline", "\n"],
-            ["anchor", "&two "],
-            ["flow-scalar", "a"],
-            ["block-map", ":b"]
+            ["Anchor", "&one "],
+            ["Newline", "\n"],
+            ["Anchor", "&two "],
+            ["FlowScalar", "a"],
+            ["BlockMap", ":b"]
           ],
           undefined
         ]
@@ -727,18 +727,18 @@ describe("block composer edge coverage", () => {
   it.effect("metadata on merged explicit keys and sequence values is preserved", () =>
     Effect.sync(() => {
       const { text, children } = tokens([
-        ["whitespace", "?"],
-        ["whitespace", " "],
-        ["anchor", "&a "],
-        ["flow-scalar", "x"],
-        ["newline", "\n"],
-        ["whitespace", "   "],
-        ["flow-scalar", "y"],
-        ["newline", "\n"],
-        ["whitespace", ":"]
+        ["Whitespace", "?"],
+        ["Whitespace", " "],
+        ["Anchor", "&a "],
+        ["FlowScalar", "x"],
+        ["Newline", "\n"],
+        ["Whitespace", "   "],
+        ["FlowScalar", "y"],
+        ["Newline", "\n"],
+        ["Whitespace", ":"]
       ])
       const items = flattenBlockMapChildren(children, createState(text, flow, ParseOptionsInput.make({})))
-      assert.strictEqual(items[0]?.kind, "node")
+      assert.strictEqual(items[0]?.kind, "Node")
       assertAnchoredSeqValue()
       assertTrailingEmptyAnchor()
       assertLeadingSeqComment()
@@ -749,16 +749,16 @@ describe("block composer edge coverage", () => {
     Effect.sync(() => {
       const meta = NodeMeta.make({ comment: "head", anchor: "named" })
       const map = composeBlockMap(
-        leaf("block-map", ""),
+        leaf("BlockMap", ""),
         createState("", flow, ParseOptionsInput.make({})),
         undefined,
         meta
       )
-      const seq = composeBlockSeq(leaf("block-seq", ""), createState("", flow, ParseOptionsInput.make({})), meta)
+      const seq = composeBlockSeq(leaf("BlockSeq", ""), createState("", flow, ParseOptionsInput.make({})), meta)
       const flat = composeFlatBlockMap(
         [],
         0,
-        leaf("document", ""),
+        leaf("Document", ""),
         createState("", flow, ParseOptionsInput.make({})),
         scalar("key", 0, 1),
         meta
@@ -767,14 +767,14 @@ describe("block composer edge coverage", () => {
       assert.strictEqual(seq.comment, "head")
       assert.strictEqual(flat.comment, "head")
       const children: CstNode[] = [
-        CstNode.make({ type: "whitespace", source: ":", offset: 1, length: 1 }),
-        CstNode.make({ type: "comment", source: "#tail", offset: 3, length: 5 })
+        CstNode.make({ type: "Whitespace", source: ":", offset: 1, length: 1 }),
+        CstNode.make({ type: "Comment", source: "#tail", offset: 3, length: 5 })
       ]
       assert.strictEqual(
         composeFlatBlockMap(
           children,
           0,
-          leaf("document", "k:\n#tail"),
+          leaf("Document", "k:\n#tail"),
           createState("k:\n#tail", flow, ParseOptionsInput.make({})),
           scalar("k", 0, 1),
           meta
@@ -787,38 +787,38 @@ describe("block composer edge coverage", () => {
   it.effect("anchored multiline explicit keys use the question-mark column", () =>
     Effect.sync(() => {
       const { text, children } = tokens([
-        ["anchor", "&a "],
-        ["whitespace", "?"],
-        ["whitespace", " "],
-        ["flow-scalar", "x"],
-        ["newline", "\n"],
-        ["whitespace", "       "],
-        ["flow-scalar", "y"],
-        ["newline", "\n"],
-        ["whitespace", ":"]
+        ["Anchor", "&a "],
+        ["Whitespace", "?"],
+        ["Whitespace", " "],
+        ["FlowScalar", "x"],
+        ["Newline", "\n"],
+        ["Whitespace", "       "],
+        ["FlowScalar", "y"],
+        ["Newline", "\n"],
+        ["Whitespace", ":"]
       ])
       const items = flattenBlockMapChildren(children, createState(text, flow, ParseOptionsInput.make({})))
       const key = items[0]
-      assert.strictEqual(key?.kind, "node")
-      if (key?.kind === "node" && YamlNode.guards.YamlScalar(key.node)) {
+      assert.strictEqual(key?.kind, "Node")
+      if (key?.kind === "Node" && YamlNode.guards.YamlScalar(key.node)) {
         assert.strictEqual(key.node.value, "x y")
         assert.strictEqual(key.node.anchor, "a")
       }
       const nested: CstNode = CstNode.make({
-        type: "block-map",
+        type: "BlockMap",
         source: ":v",
         offset: 3,
         length: 2,
         children: [
-          CstNode.make({ type: "whitespace", source: ":", offset: 3, length: 1 }),
-          CstNode.make({ type: "flow-scalar", source: "v", offset: 4, length: 1 })
+          CstNode.make({ type: "Whitespace", source: ":", offset: 3, length: 1 }),
+          CstNode.make({ type: "FlowScalar", source: "v", offset: 4, length: 1 })
         ]
       })
       const state = createState("? x:v", flow, ParseOptionsInput.make({}))
       flattenBlockMapChildren(
         [
-          CstNode.make({ type: "whitespace", source: "?", offset: 0, length: 1 }),
-          CstNode.make({ type: "flow-scalar", source: "x", offset: 2, length: 1 }),
+          CstNode.make({ type: "Whitespace", source: "?", offset: 0, length: 1 }),
+          CstNode.make({ type: "FlowScalar", source: "x", offset: 2, length: 1 }),
           nested
         ],
         state,
@@ -827,67 +827,67 @@ describe("block composer edge coverage", () => {
       )
       assert.deepStrictEqual(state.errors.items(), [])
       const anchored = tokens([
-        ["whitespace", ":"],
-        ["anchor", "&a "],
-        ["flow-scalar", "plain"]
+        ["Whitespace", ":"],
+        ["Anchor", "&a "],
+        ["FlowScalar", "plain"]
       ])
       const anchoredItems = flattenBlockMapChildren(
         anchored.children,
         createState(anchored.text, flow, ParseOptionsInput.make({}))
       )
       const value = anchoredItems[1]
-      assert.strictEqual(value?.kind, "node")
-      if (value?.kind === "node" && YamlNode.guards.YamlScalar(value.node)) assert.strictEqual(value.node.anchor, "a")
+      assert.strictEqual(value?.kind, "Node")
+      if (value?.kind === "Node" && YamlNode.guards.YamlScalar(value.node)) assert.strictEqual(value.node.anchor, "a")
     })
   )
 
   it.effect("holes in lookahead trivia leave explicit keys and indentation diagnostics intact", () =>
     Effect.sync(() => {
       const { text, children } = tokens([
-        ["whitespace", "?"],
-        ["whitespace", " "],
-        ["newline", "\n"],
-        ["whitespace", " "],
-        ["flow-scalar", "x"],
-        ["newline", "\n"],
-        ["whitespace", " "],
-        ["whitespace", " "],
-        ["flow-scalar", "y"],
-        ["newline", "\n"],
-        ["whitespace", ":"]
+        ["Whitespace", "?"],
+        ["Whitespace", " "],
+        ["Newline", "\n"],
+        ["Whitespace", " "],
+        ["FlowScalar", "x"],
+        ["Newline", "\n"],
+        ["Whitespace", " "],
+        ["Whitespace", " "],
+        ["FlowScalar", "y"],
+        ["Newline", "\n"],
+        ["Whitespace", ":"]
       ])
       delete children[3]
       delete children[6]
       const items = flattenBlockMapChildren(children, createState(text, flow, ParseOptionsInput.make({})))
       const key = items[0]
-      assert.strictEqual(key?.kind, "node")
-      if (key?.kind === "node" && YamlNode.guards.YamlScalar(key.node)) assert.strictEqual(key.node.value, "x")
+      assert.strictEqual(key?.kind, "Node")
+      if (key?.kind === "Node" && YamlNode.guards.YamlScalar(key.node)) assert.strictEqual(key.node.value, "x")
       const trailing = tokens([
-        ["whitespace", "?"],
-        ["whitespace", " "],
-        ["newline", "\n"],
-        ["flow-scalar", "z"]
+        ["Whitespace", "?"],
+        ["Whitespace", " "],
+        ["Newline", "\n"],
+        ["FlowScalar", "z"]
       ])
       delete trailing.children[1]
       const state = createState(trailing.text, flow, ParseOptionsInput.make({}))
       flattenBlockMapChildren(trailing.children, state)
       assert.deepStrictEqual(state.errors.items(), [])
       const tabs = tokens([
-        ["whitespace", ":"],
-        ["whitespace", " "],
-        ["whitespace", "\t"],
-        ["flow-scalar", "a"]
+        ["Whitespace", ":"],
+        ["Whitespace", " "],
+        ["Whitespace", "\t"],
+        ["FlowScalar", "a"]
       ])
       delete tabs.children[1]
       const tabState = createState(tabs.text, flow, ParseOptionsInput.make({}))
       flattenBlockMapChildren(tabs.children, tabState)
       assert.strictEqual(tabState.errors.items()[0]?.code, "TabIndentation")
       const stray = tokens([
-        ["whitespace", ":"],
-        ["newline", "\n"],
-        ["comment", "#x"],
-        ["newline", "\n"],
-        ["whitespace", "-"]
+        ["Whitespace", ":"],
+        ["Newline", "\n"],
+        ["Comment", "#x"],
+        ["Newline", "\n"],
+        ["Whitespace", "-"]
       ])
       delete stray.children[2]
       const strayState = createState(stray.text, flow, ParseOptionsInput.make({}))
@@ -900,23 +900,23 @@ describe("block composer edge coverage", () => {
     Effect.sync(() => {
       for (const nested of [false, true]) {
         const { text, children } = tokens([
-          ["flow-scalar", "k"],
-          ["whitespace", ":"],
-          ["whitespace", " "],
-          ["flow-scalar", "a"],
-          ["newline", "\n"],
-          ["whitespace", "   "],
-          ["flow-scalar", "b"],
-          ["newline", "\n"],
-          ["whitespace", "   "],
-          ["flow-scalar", "c"],
-          ["whitespace", ":"],
-          ["flow-scalar", "d"]
+          ["FlowScalar", "k"],
+          ["Whitespace", ":"],
+          ["Whitespace", " "],
+          ["FlowScalar", "a"],
+          ["Newline", "\n"],
+          ["Whitespace", "   "],
+          ["FlowScalar", "b"],
+          ["Newline", "\n"],
+          ["Whitespace", "   "],
+          ["FlowScalar", "c"],
+          ["Whitespace", ":"],
+          ["FlowScalar", "d"]
         ])
         if (nested) {
           const tail = children.splice(10)
           children.push(
-            CstNode.make({ type: "block-map", source: ":d", offset: text.length - 2, length: 2, children: tail })
+            CstNode.make({ type: "BlockMap", source: ":d", offset: text.length - 2, length: 2, children: tail })
           )
         }
         const state = createState(text, flow, ParseOptionsInput.make({}))
@@ -927,15 +927,15 @@ describe("block composer edge coverage", () => {
         )
       }
       const { text, children } = tokens([
-        ["flow-scalar", "k"],
-        ["whitespace", ":"],
-        ["newline", "\n"],
-        ["flow-scalar", "a"],
-        ["newline", "\n"],
-        ["whitespace", " "],
-        ["flow-scalar", "b"],
-        ["newline", "\n"],
-        ["block-map", ":d"]
+        ["FlowScalar", "k"],
+        ["Whitespace", ":"],
+        ["Newline", "\n"],
+        ["FlowScalar", "a"],
+        ["Newline", "\n"],
+        ["Whitespace", " "],
+        ["FlowScalar", "b"],
+        ["Newline", "\n"],
+        ["BlockMap", ":d"]
       ])
       const state = createState(text, flow, ParseOptionsInput.make({}))
       flattenBlockMapChildren(children, state)
@@ -949,10 +949,10 @@ describe("block composer edge coverage", () => {
   it.effect("two tags split across lines on a scalar report duplicate declarations", () =>
     Effect.sync(() => {
       const { text, children } = tokens([
-        ["tag", "!!str"],
-        ["newline", "\n"],
-        ["tag", "!!str "],
-        ["flow-scalar", "value"]
+        ["Tag", "!!str"],
+        ["Newline", "\n"],
+        ["Tag", "!!str "],
+        ["FlowScalar", "value"]
       ])
       const state = createState(text, flow, ParseOptionsInput.make({}))
       flattenBlockMapChildren(children, state)
@@ -966,16 +966,16 @@ describe("block composer edge coverage", () => {
   it.effect("two anchors on a mapping key are split across its containing map", () =>
     Effect.sync(() => {
       const { text, children } = tokens([
-        ["anchor", "&outer "],
-        ["newline", "\n"],
-        ["anchor", "&inner "],
-        ["flow-scalar", "k"],
-        ["whitespace", ":"],
-        ["flow-scalar", "v"]
+        ["Anchor", "&outer "],
+        ["Newline", "\n"],
+        ["Anchor", "&inner "],
+        ["FlowScalar", "k"],
+        ["Whitespace", ":"],
+        ["FlowScalar", "v"]
       ])
       const state = createState(text, flow, ParseOptionsInput.make({}))
       const items = flattenBlockMapChildren(children, state)
-      assert.strictEqual(items[0]?.kind, "node")
+      assert.strictEqual(items[0]?.kind, "Node")
       assert.strictEqual(
         A.some(state.errors.items(), (error) => error.message === "Scalar cannot have two anchor declarations"),
         false
@@ -986,37 +986,37 @@ describe("block composer edge coverage", () => {
   it.effect("sequence blank entry separation and terminal anchors are observable", () =>
     Effect.sync(() => {
       const parts = tokens([
-        ["whitespace", "-"],
-        ["flow-scalar", "a"],
-        ["newline", "\n\n"],
-        ["whitespace", "-"],
-        ["flow-scalar", "b"]
+        ["Whitespace", "-"],
+        ["FlowScalar", "a"],
+        ["Newline", "\n\n"],
+        ["Whitespace", "-"],
+        ["FlowScalar", "b"]
       ])
       const seq = composeBlockSeq(
-        wrapper("block-seq", parts.text, parts.children),
+        wrapper("BlockSeq", parts.text, parts.children),
         createState(parts.text, flow, ParseOptionsInput.make({}))
       )
       assert.deepStrictEqual(seq.toValue(), ["a", "b"])
       assert.strictEqual(seq.items[1]?.spaceBefore, true)
       const anchor = tokens([
-        ["whitespace", "-"],
-        ["anchor", "&a"]
+        ["Whitespace", "-"],
+        ["Anchor", "&a"]
       ])
       const state = createState(anchor.text, flow, ParseOptionsInput.make({}))
-      const anchored = composeBlockSeq(wrapper("block-seq", anchor.text, anchor.children), state)
+      const anchored = composeBlockSeq(wrapper("BlockSeq", anchor.text, anchor.children), state)
       assert.deepStrictEqual(anchored.toValue(), [null])
       assert.strictEqual(state.anchors.pipe(MutableHashMap.get("a"), O.isSome), true)
       const leading = tokens([
-        ["flow-scalar", "a"],
-        ["whitespace", "-"],
-        ["comment", "#one"],
-        ["newline", "\n"],
-        ["comment", "#two"],
-        ["newline", "\n"],
-        ["flow-scalar", "b"]
+        ["FlowScalar", "a"],
+        ["Whitespace", "-"],
+        ["Comment", "#one"],
+        ["Newline", "\n"],
+        ["Comment", "#two"],
+        ["Newline", "\n"],
+        ["FlowScalar", "b"]
       ])
       const comments = composeBlockSeq(
-        wrapper("block-seq", leading.text, leading.children),
+        wrapper("BlockSeq", leading.text, leading.children),
         createState(leading.text, flow, ParseOptionsInput.make({}))
       )
       assert.strictEqual(comments.items[1]?.commentBefore, "two")
@@ -1026,62 +1026,62 @@ describe("block composer edge coverage", () => {
   it.effect("remaining sparse scans preserve trivia and ignore non-content nodes", () =>
     Effect.sync(() => {
       const parts = tokens([
-        ["whitespace", "?"],
-        ["whitespace", " "],
-        ["newline", "\n"],
-        ["flow-scalar", "z"]
+        ["Whitespace", "?"],
+        ["Whitespace", " "],
+        ["Newline", "\n"],
+        ["FlowScalar", "z"]
       ])
       delete parts.children[1]
       const state = createState(parts.text, flow, ParseOptionsInput.make({}))
       const result = flattenBlockMapChildren(parts.children, state)
       assert.deepStrictEqual(state.errors.items(), [])
-      assert.strictEqual(result[0]?.kind, "node")
+      assert.strictEqual(result[0]?.kind, "Node")
       const tab = tokens([
-        ["whitespace", ":"],
-        ["whitespace", " "],
-        ["whitespace", "\t"],
-        ["flow-scalar", "a"]
+        ["Whitespace", ":"],
+        ["Whitespace", " "],
+        ["Whitespace", "\t"],
+        ["FlowScalar", "a"]
       ])
       delete tab.children[1]
       const tabState = createState(tab.text, flow, ParseOptionsInput.make({}))
       flattenBlockMapChildren(tab.children, tabState)
       assert.strictEqual(tabState.errors.items()[0]?.code, "TabIndentation")
       const stray = tokens([
-        ["whitespace", ":"],
-        ["newline", "\n"],
-        ["comment", "#x"],
-        ["newline", "\n"],
-        ["whitespace", "-"]
+        ["Whitespace", ":"],
+        ["Newline", "\n"],
+        ["Comment", "#x"],
+        ["Newline", "\n"],
+        ["Whitespace", "-"]
       ])
       delete stray.children[2]
       const strayState = createState(stray.text, flow, ParseOptionsInput.make({}))
       flattenBlockMapChildren(stray.children, strayState)
       assert.strictEqual(strayState.errors.items()[0]?.code, "InvalidIndentation")
-      const ignored = [leaf("directive", "%YAML")]
+      const ignored = [leaf("Directive", "%YAML")]
       assert.deepStrictEqual(
         flattenBlockMapChildren(ignored, createState("%YAML", flow, ParseOptionsInput.make({}))),
         []
       )
       assert.deepStrictEqual(
-        composeBlockSeq(wrapper("block-seq", "%YAML", ignored), createState("%YAML", flow, ParseOptionsInput.make({})))
+        composeBlockSeq(wrapper("BlockSeq", "%YAML", ignored), createState("%YAML", flow, ParseOptionsInput.make({})))
           .items,
         []
       )
       const trailing = createState("x #c", flow, ParseOptionsInput.make({}))
-      checkTrailingContentOnSameLine([leaf("comment", "#c")], 0, leaf("flow-scalar", "x"), trailing)
+      checkTrailingContentOnSameLine([leaf("Comment", "#c")], 0, leaf("FlowScalar", "x"), trailing)
       assert.deepStrictEqual(trailing.errors.items(), [])
       const pairs = [YamlPair.make({ key: scalar("x", 0, 1), value: null })]
       delete pairs[0]
-      buildPairs([SemanticComment.make({ kind: "comment", comment: "c", offset: 2 })], pairs, "x #c")
+      buildPairs([SemanticComment.make({ kind: "Comment", comment: "c", offset: 2 })], pairs, "x #c")
       assert.strictEqual(pairs.length, 1)
       const leadingPairs: YamlPair[] = []
       buildPairs(
         [
-          SemanticNode.make({ kind: "node", node: scalar("x", 0, 1) }),
-          SemanticValueSep.make({ kind: "value-sep", offset: 1 }),
-          SemanticComment.make({ kind: "comment", comment: "a", offset: 3 }),
-          SemanticComment.make({ kind: "comment", comment: "b", offset: 6 }),
-          SemanticNode.make({ kind: "node", node: scalar("v", 9, 1) })
+          SemanticNode.make({ kind: "Node", node: scalar("x", 0, 1) }),
+          SemanticValueSep.make({ kind: "ValueSep", offset: 1 }),
+          SemanticComment.make({ kind: "Comment", comment: "a", offset: 3 }),
+          SemanticComment.make({ kind: "Comment", comment: "b", offset: 6 }),
+          SemanticNode.make({ kind: "Node", node: scalar("v", 9, 1) })
         ],
         leadingPairs,
         "x:\n#a\n#b\nv"
@@ -1093,55 +1093,55 @@ describe("block composer edge coverage", () => {
   it.effect("direct mapping metadata and differently indented explicit markers retain their nodes", () =>
     Effect.sync(() => {
       const tagged = tokens([
-        ["tag", "!!map"],
-        ["block-map", ""]
+        ["Tag", "!!map"],
+        ["BlockMap", ""]
       ])
       const result = flattenBlockMapChildren(
         tagged.children,
         createState(tagged.text, flow, ParseOptionsInput.make({}))
       )
-      assert.strictEqual(result[0]?.kind, "node")
-      if (result[0]?.kind === "node" && YamlNode.guards.YamlMap(result[0].node))
+      assert.strictEqual(result[0]?.kind, "Node")
+      if (result[0]?.kind === "Node" && YamlNode.guards.YamlMap(result[0].node))
         assert.strictEqual(result[0].node.tag, "!!map")
       const explicit = tokens([
-        ["whitespace", "?"],
-        ["whitespace", " "],
-        ["flow-scalar", "a"],
-        ["newline", "\n"],
-        ["whitespace", " "],
-        ["whitespace", "?"],
-        ["whitespace", " "],
-        ["flow-scalar", "b"]
+        ["Whitespace", "?"],
+        ["Whitespace", " "],
+        ["FlowScalar", "a"],
+        ["Newline", "\n"],
+        ["Whitespace", " "],
+        ["Whitespace", "?"],
+        ["Whitespace", " "],
+        ["FlowScalar", "b"]
       ])
       const items = flattenBlockMapChildren(
         explicit.children,
         createState(explicit.text, flow, ParseOptionsInput.make({}))
       )
       assert.deepStrictEqual(
-        A.flatMap(items, (item) => (item.kind === "node" ? [item.node.toValue()] : [])),
+        A.flatMap(items, (item) => (item.kind === "Node" ? [item.node.toValue()] : [])),
         ["a", "b"]
       )
       const state = createState("'a'-", flow, ParseOptionsInput.make({}))
       checkTrailingContentOnSameLine(
-        [CstNode.make({ type: "whitespace", source: "-", offset: 3, length: 1 })],
+        [CstNode.make({ type: "Whitespace", source: "-", offset: 3, length: 1 })],
         0,
-        leaf("flow-scalar", "'a'"),
+        leaf("FlowScalar", "'a'"),
         state
       )
       assert.strictEqual(state.errors.items()[0]?.message, "Trailing content after value on same line")
       const comments = tokens([
-        ["whitespace", "-"],
-        ["flow-scalar", "a"],
-        ["newline", "\n"],
-        ["comment", "#one"],
-        ["newline", "\n"],
-        ["comment", "#two"],
-        ["newline", "\n"],
-        ["whitespace", "-"],
-        ["flow-scalar", "b"]
+        ["Whitespace", "-"],
+        ["FlowScalar", "a"],
+        ["Newline", "\n"],
+        ["Comment", "#one"],
+        ["Newline", "\n"],
+        ["Comment", "#two"],
+        ["Newline", "\n"],
+        ["Whitespace", "-"],
+        ["FlowScalar", "b"]
       ])
       const seq = composeBlockSeq(
-        wrapper("block-seq", comments.text, comments.children),
+        wrapper("BlockSeq", comments.text, comments.children),
         createState(comments.text, flow, ParseOptionsInput.make({}))
       )
       assert.strictEqual(seq.items[1]?.commentBefore, "one\ntwo")

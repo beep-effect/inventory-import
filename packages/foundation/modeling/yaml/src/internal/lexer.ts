@@ -412,7 +412,7 @@ export function createScanner(text: string): YamlScanner {
     (kind: YamlTokenKind, column: number): void
   } = dual(2, (kind: YamlTokenKind, column: number): void => {
     if (flowDepth > 0) return
-    openCollectionAt(kind === "block-map-value" ? nodeStartCol : column)
+    openCollectionAt(kind === "BlockMapValue" ? nodeStartCol : column)
     nodeStartCol = -1
   })
 
@@ -547,7 +547,7 @@ export function createScanner(text: string): YamlScanner {
       return
     }
     MutableHashMap.set(blockStartByIndent, indent, "map")
-    pending.push(makeToken("block-map-start", "", offset, tokLine, indent))
+    pending.push(makeToken("BlockMapStart", "", offset, tokLine, indent))
   })
 
   const ensureBlockSeq: {
@@ -557,7 +557,7 @@ export function createScanner(text: string): YamlScanner {
     const started = blockStartByIndent.pipe(MutableHashMap.get(indent), O.getOrUndefined)
     if (started === "seq") return
     MutableHashMap.set(blockStartByIndent, indent, "seq")
-    pending.push(makeToken("block-seq-start", "", offset, tokLine, indent))
+    pending.push(makeToken("BlockSeqStart", "", offset, tokLine, indent))
   })
 
   function openQuotedScalar(): { readonly start: number; readonly sLine: number; readonly sCol: number } {
@@ -572,21 +572,21 @@ export function createScanner(text: string): YamlScanner {
     (value: string, start: number, sLine: number, sCol: number): YamlToken.Data
   } = dual(4, (value: string, start: number, sLine: number, sCol: number): YamlToken.Data => {
     advance()
-    return makeToken("scalar", value, start, sLine, sCol, pos - start)
+    return makeToken("Scalar", value, start, sLine, sCol, pos - start)
   })
 
   const errorSince: {
     (sLine: number, sCol: number): (start: number) => YamlToken.Data
     (start: number, sLine: number, sCol: number): YamlToken.Data
   } = dual(3, (start: number, sLine: number, sCol: number): YamlToken.Data =>
-    makeToken("error", Str.slice(start, pos)(text), start, sLine, sCol)
+    makeToken("Error", Str.slice(start, pos)(text), start, sLine, sCol)
   )
 
   const whitespaceSince: {
     (sLine: number, sCol: number): (start: number) => YamlToken.Data
     (start: number, sLine: number, sCol: number): YamlToken.Data
   } = dual(3, (start: number, sLine: number, sCol: number): YamlToken.Data =>
-    makeToken("whitespace", Str.slice(start, pos)(text), start, sLine, sCol)
+    makeToken("Whitespace", Str.slice(start, pos)(text), start, sLine, sCol)
   )
 
   function consumeCharToken(kind: YamlTokenKind): YamlToken.Data {
@@ -617,7 +617,7 @@ export function createScanner(text: string): YamlScanner {
   // decision: block-collection-scopes
   function blockIndicatorIndent(kind: YamlTokenKind): number {
     const prefix = Str.slice(pos - (col - lineIndent), pos)(text)
-    return kind === "block-map-key" && compactKeyPrefix.test(prefix) ? col : lineIndent
+    return kind === "BlockMapKey" && compactKeyPrefix.test(prefix) ? col : lineIndent
   }
 
   // decision: tabs-as-indentation
@@ -654,7 +654,7 @@ export function createScanner(text: string): YamlScanner {
         while (pos < firstTab) advance()
         ensure(indent, start, sLine, sCol)
         pending.push(makeToken(kind, indicator, start, sLine, sCol))
-        pending.push(consumeCharToken("error"))
+        pending.push(consumeCharToken("Error"))
         return takeNonemptyPending()
       }
       ensure(indent, start, sLine, sCol)
@@ -701,9 +701,9 @@ export function createScanner(text: string): YamlScanner {
     const sCol = col
     if (peek() === "\r" && peek(1) === "\n") {
       advance(2)
-      return makeToken("newline", "\r\n", start, sLine, sCol)
+      return makeToken("Newline", "\r\n", start, sLine, sCol)
     }
-    return consumeCharToken("newline")
+    return consumeCharToken("Newline")
   }
 
   // decision: tabs-as-indentation
@@ -748,7 +748,7 @@ export function createScanner(text: string): YamlScanner {
     const sLine = line
     const sCol = col
     consumeToLineEnd()
-    return makeToken("comment", Str.slice(start, pos)(text), start, sLine, sCol)
+    return makeToken("Comment", Str.slice(start, pos)(text), start, sLine, sCol)
   }
 
   function scanDocumentStartOrEnd(): YamlToken.Data | null {
@@ -761,7 +761,7 @@ export function createScanner(text: string): YamlScanner {
       return null
     }
     advance(3)
-    const kind = marker === "---" ? "document-start" : "document-end"
+    const kind = marker === "---" ? "DocumentStart" : "DocumentEnd"
     // decision: block-collection-scopes
     MutableHashMap.clear(blockStartByIndent)
     collectionIndents.length = 0
@@ -805,7 +805,7 @@ export function createScanner(text: string): YamlScanner {
     col -= pos - end
     pos = end
     const value = Str.slice(start, end)(text)
-    return makeToken("scalar", value, start, sLine, sCol)
+    return makeToken("Scalar", value, start, sLine, sCol)
   }
 
   const scanQuotedScalar: {
@@ -994,10 +994,10 @@ export function createScanner(text: string): YamlScanner {
   } = dual(4, (chomp: ScalarChomp, start: number, sLine: number, sCol: number): YamlToken.Data => {
     if (chomp === "keep") {
       const value = Str.repeat(consumeKeptEmptyLines())("\n")
-      return makeToken("scalar", value, start, sLine, sCol, pos - start)
+      return makeToken("Scalar", value, start, sLine, sCol, pos - start)
     }
     afterEmptyBlockScalar = true
-    return makeToken("scalar", "", start, sLine, sCol, pos - start)
+    return makeToken("Scalar", "", start, sLine, sCol, pos - start)
   })
 
   function consumeRawBlanks(): void {
@@ -1084,10 +1084,10 @@ export function createScanner(text: string): YamlScanner {
     }
 
     const body = isFolded ? foldBlockLines(lines) : A.join(lines, "\n")
-    return makeToken("scalar", chompBlockValue(body, chomp, trailingNewlines.length), start, sLine, sCol, pos - start)
+    return makeToken("Scalar", chompBlockValue(body, chomp, trailingNewlines.length), start, sLine, sCol, pos - start)
   }
 
-  function scanNodeName(kind: "anchor" | "alias"): YamlToken.Data {
+  function scanNodeName(kind: "Anchor" | "Alias"): YamlToken.Data {
     lockLineIndent()
     const start = pos
     const sLine = line
@@ -1113,7 +1113,7 @@ export function createScanner(text: string): YamlScanner {
     }
     if (peek() !== ">") return errorSince(start, sLine, sCol)
     advance()
-    return makeToken("tag", Str.slice(start, pos)(text), start, sLine, sCol)
+    return makeToken("Tag", Str.slice(start, pos)(text), start, sLine, sCol)
   })
 
   function scanTag(): YamlToken.Data {
@@ -1131,7 +1131,7 @@ export function createScanner(text: string): YamlScanner {
 
     consumeNameChars()
 
-    return makeToken("tag", Str.slice(start, pos)(text), start, sLine, sCol)
+    return makeToken("Tag", Str.slice(start, pos)(text), start, sLine, sCol)
   }
 
   function scanDirective(): YamlToken.Data {
@@ -1140,13 +1140,13 @@ export function createScanner(text: string): YamlScanner {
     const sLine = line
     const sCol = col
     consumeToLineEnd()
-    return makeToken("directive", Str.slice(start, pos)(text), start, sLine, sCol)
+    return makeToken("Directive", Str.slice(start, pos)(text), start, sLine, sCol)
   }
 
   // decision: flow-adjacent-value-indicator
   function scanHash(): YamlToken.Data | null {
     if (followsSeparation()) return scanComment()
-    return prevWasQuoted ? consumeCharToken("error") : null
+    return prevWasQuoted ? consumeCharToken("Error") : null
   }
 
   function scanMarkerAtLineStart(marker: string): YamlToken.Data | null {
@@ -1158,7 +1158,7 @@ export function createScanner(text: string): YamlScanner {
     const marker = scanMarkerAtLineStart("---")
     if (marker !== null) return marker
     if (!isSeparatorOrEnd(peek(1)) || flowDepth !== 0) return null
-    return scanBlockIndicator("block-seq-entry", ensureBlockSeq, true, isBlockIndicatorAt)
+    return scanBlockIndicator("BlockSeqEntry", ensureBlockSeq, true, isBlockIndicatorAt)
   }
 
   function scanDot(): YamlToken.Data | null {
@@ -1190,13 +1190,13 @@ export function createScanner(text: string): YamlScanner {
   function scanComma(): YamlToken.Data {
     lockLineIndent()
     const malformedOutsideFlow = flowDepth === 0
-    return consumeCharToken(malformedOutsideFlow ? "error" : "flow-separator")
+    return consumeCharToken(malformedOutsideFlow ? "Error" : "FlowSeparator")
   }
 
   // decision: tabs-as-indentation
   function scanQuestion(): YamlToken.Data | null {
     if (!isSeparatorOrEnd(peek(1))) return null
-    return scanBlockIndicator("block-map-key", ensureBlockMap, flowDepth === 0, isContentAt)
+    return scanBlockIndicator("BlockMapKey", ensureBlockMap, flowDepth === 0, isContentAt)
   }
 
   // decision: flow-adjacent-value-indicator
@@ -1209,7 +1209,7 @@ export function createScanner(text: string): YamlScanner {
   // decision: tabs-as-indentation
   function scanColon(): YamlToken.Data | null {
     if (!isValueIndicator()) return null
-    return scanBlockIndicator("block-map-value", ensureBlockMap, flowDepth === 0, isBlockIndicatorAt)
+    return scanBlockIndicator("BlockMapValue", ensureBlockMap, flowDepth === 0, isBlockIndicatorAt)
   }
 
   function scanSingleQuoted(): YamlToken.Data {
@@ -1229,13 +1229,13 @@ export function createScanner(text: string): YamlScanner {
     "%": scanPercent,
     "|": scanBlockScalarIndicator,
     ">": scanBlockScalarIndicator,
-    "{": () => scanFlowOpen("flow-map-start"),
-    "}": () => scanFlowClose("flow-map-end"),
-    "[": () => scanFlowOpen("flow-seq-start"),
-    "]": () => scanFlowClose("flow-seq-end"),
+    "{": () => scanFlowOpen("FlowMapStart"),
+    "}": () => scanFlowClose("FlowMapEnd"),
+    "[": () => scanFlowOpen("FlowSeqStart"),
+    "]": () => scanFlowClose("FlowSeqEnd"),
     ",": scanComma,
-    "&": () => scanNodeName("anchor"),
-    "*": () => scanNodeName("alias"),
+    "&": () => scanNodeName("Anchor"),
+    "*": () => scanNodeName("Alias"),
     "!": scanTag,
     "?": scanQuestion,
     ":": scanColon,
@@ -1265,7 +1265,7 @@ export function createScanner(text: string): YamlScanner {
   function scanByteOrderMark(): YamlToken.Data {
     const start = pos
     pos++
-    return makeToken("byte-order-mark", "﻿", start, line, col)
+    return makeToken("ByteOrderMark", "﻿", start, line, col)
   }
 
   // decision: flow-adjacent-value-indicator

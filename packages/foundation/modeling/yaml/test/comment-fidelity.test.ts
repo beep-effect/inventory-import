@@ -1188,9 +1188,9 @@ describe("comment fidelity (#127)", () => {
         assert.deepStrictEqual(
           A.map(comments, (c) => [c.placement, c.text]),
           [
-            ["leading", " header\n section"],
-            ["trailing", " trailing"],
-            ["trailing", " tail"]
+            ["Leading", " header\n section"],
+            ["Trailing", " trailing"],
+            ["Trailing", " tail"]
           ]
         )
       })

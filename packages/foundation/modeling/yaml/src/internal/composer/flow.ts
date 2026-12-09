@@ -61,21 +61,21 @@ const isPunctuation: {
 } = dual(
   2,
   (node: CstNode | undefined, source: string): boolean =>
-    CstNodeType.is.whitespace(node?.type) && node.source === source
+    CstNodeType.is.Whitespace(node?.type) && node.source === source
 )
 
 const isBlankWhitespace = (node: CstNode | undefined): boolean =>
-  CstNodeType.is.whitespace(node?.type) && isBlank(node.source)
+  CstNodeType.is.Whitespace(node?.type) && isBlank(node.source)
 
 const isPlainFlowScalar = (node: CstNode): boolean =>
-  CstNodeType.is["flow-scalar"](node.type) && getScalarStyle(node) === "plain"
+  CstNodeType.is.FlowScalar(node.type) && getScalarStyle(node) === "plain"
 
 const isFlowContent = (node: CstNode): boolean =>
-  CstNodeType.is["flow-scalar"](node.type) ||
-  CstNodeType.is["block-scalar"](node.type) ||
-  CstNodeType.is["flow-map"](node.type) ||
-  CstNodeType.is["flow-seq"](node.type) ||
-  CstNodeType.is.alias(node.type)
+  CstNodeType.is.FlowScalar(node.type) ||
+  CstNodeType.is.BlockScalar(node.type) ||
+  CstNodeType.is.FlowMap(node.type) ||
+  CstNodeType.is.FlowSeq(node.type) ||
+  CstNodeType.is.Alias(node.type)
 
 const CstNodeList = S.declare((u: unknown): u is ReadonlyArray<CstNode> => A.isArray(u)).pipe(
   $I.annotate("FlowCstNodeList", { description: "CST nodes, held by reference." })
@@ -148,7 +148,7 @@ const isSeparatorNoise: {
 } = dual(
   3,
   (child: CstNode, openBracket: string, closeBracket: string): boolean =>
-    CstNodeType.is.newline(child.type) ||
+    CstNodeType.is.Newline(child.type) ||
     isPunctuation(child, openBracket) ||
     isPunctuation(child, closeBracket) ||
     isBlankWhitespace(child)
@@ -273,11 +273,11 @@ const scanSeparatorToken: {
     closeBracket: string,
     state: ComposerState
   ): void => {
-    if (CstNodeType.is.comment(child.type)) {
+    if (CstNodeType.is.Comment(child.type)) {
       if (scan.sawContent) scan.separatorRequired = true
       return
     }
-    if (CstNodeType.is.whitespace(child.type)) {
+    if (CstNodeType.is.Whitespace(child.type)) {
       scanSeparatorPunctuation(scan, child, state)
       return
     }
@@ -415,7 +415,7 @@ const isClosersOnly: {
  * import { createState } from "./state.ts"
  *
  * const text = "{answer: 42}"
- * const cst = O.getOrThrow(O.fromUndefinedOr(parseCSTAll(text)[0]?.children?.find(child => child.type === "flow-map")))
+ * const cst = O.getOrThrow(O.fromUndefinedOr(parseCSTAll(text)[0]?.children?.find(child => child.type === "FlowMap")))
  * const state = createState(text, { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
  * const collection = composeFlowMap(cst, state)
  * console.log(collection.items.length) // 1
@@ -553,7 +553,7 @@ const pushFlowNode: {
   (node: YamlNode): (scan: FlattenScan) => void
 } = dual(2, (scan: FlattenScan, node: YamlNode): void => {
   scan.pendingMeta = NodeMeta.make({})
-  scan.items.push(SemanticNode.make({ kind: "node", node }))
+  scan.items.push(SemanticNode.make({ kind: "Node", node }))
 })
 
 const pendingMetaOrUndefined = (scan: FlattenScan): NodeMeta | undefined =>
@@ -568,7 +568,7 @@ const flushPendingFlowMeta: {
 
 const lastNonCommentIndex = (items: readonly SemanticItem[]): number => {
   let keyIndex = items.length - 1
-  while (keyIndex >= 0 && SemanticItem.guards.comment(items[keyIndex])) keyIndex--
+  while (keyIndex >= 0 && SemanticItem.guards.Comment(items[keyIndex])) keyIndex--
   return keyIndex
 }
 
@@ -578,10 +578,10 @@ const materializeEmptyExplicitKey: {
 } = dual(2, (scan: FlattenScan, state: ComposerState): void => {
   const keyIndex = lastNonCommentIndex(scan.items)
   const last = scan.items[keyIndex]
-  if (!SemanticItem.guards.key(last) || P.isNotUndefined(last.node)) return
+  if (!SemanticItem.guards.Key(last) || P.isNotUndefined(last.node)) return
   const scalar = plainScalarWithMeta("", scan.pendingMeta, state, scan.explicitKeyOffset, 0)
   scan.pendingMeta = NodeMeta.make({})
-  scan.items[keyIndex] = SemanticKey.make({ kind: "key", node: scalar })
+  scan.items[keyIndex] = SemanticKey.make({ kind: "Key", node: scalar })
 })
 
 const pushExplicitKeyMarker: {
@@ -589,13 +589,13 @@ const pushExplicitKeyMarker: {
   (offset: number): (scan: FlattenScan) => void
 } = dual(2, (scan: FlattenScan, offset: number): void => {
   scan.explicitKeyOffset = offset
-  scan.items.push(SemanticKey.make({ kind: "key" }))
+  scan.items.push(SemanticKey.make({ kind: "Key" }))
 })
 
 const closeEmptyFlowValue = (scan: FlattenScan): void => {
   const index = lastNonCommentIndex(scan.items)
   const last = scan.items[index]
-  if (SemanticItem.guards["value-sep"](last))
+  if (SemanticItem.guards.ValueSep(last))
     scan.items[index] = SemanticValueSep.make(Struct.assign(last, { closed: true }))
 }
 
@@ -614,7 +614,7 @@ const flattenValueSep: {
 } = dual(3, (scan: FlattenScan, child: CstNode, state: ComposerState): void => {
   if (!hasMeta(scan.pendingMeta)) materializeEmptyExplicitKey(scan, state)
   flushPendingFlowMeta(scan, state, child.offset)
-  scan.items.push(SemanticValueSep.make({ kind: "value-sep", offset: child.offset }))
+  scan.items.push(SemanticValueSep.make({ kind: "ValueSep", offset: child.offset }))
 })
 
 const flattenPunctuation: {
@@ -633,13 +633,13 @@ const flattenPunctuation: {
 })
 
 const isFlowTrivia = (node: CstNode | undefined): boolean =>
-  CstNodeType.is.newline(node?.type) || CstNodeType.is.comment(node?.type) || isBlankWhitespace(node)
+  CstNodeType.is.Newline(node?.type) || CstNodeType.is.Comment(node?.type) || isBlankWhitespace(node)
 
 const isTerminalExplicitKeyScalar: {
   (children: readonly CstNode[], index: number, child: CstNode): boolean
   (index: number, child: CstNode): (children: readonly CstNode[]) => boolean
 } = dual(3, (children: readonly CstNode[], index: number, child: CstNode): boolean => {
-  if (!CstNodeType.is["flow-scalar"](child.type) || child.source !== "?") return false
+  if (!CstNodeType.is.FlowScalar(child.type) || child.source !== "?") return false
   let next = index + 1
   while (isFlowTrivia(children[next])) next++
   return isPunctuation(children[next], "}")
@@ -725,28 +725,27 @@ interface FlattenStep {
 type FlattenHandler = (step: FlattenStep) => void
 
 const FLATTEN_HANDLERS: Partial<Record<CstNodeType, FlattenHandler>> = {
-  whitespace: ({ scan, child, state }) => flattenPunctuation(scan, child, state),
-  comment: ({ scan, child }) => {
+  Whitespace: ({ scan, child, state }) => flattenPunctuation(scan, child, state),
+  Comment: ({ scan, child }) => {
     scan.items.push(commentItem(child))
   },
-  error: ({ child, state }) => reportUnexpectedContent(state, child),
-  anchor: ({ scan, child, state }) => {
+  Error: ({ child, state }) => reportUnexpectedContent(state, child),
+  Anchor: ({ scan, child, state }) => {
     validatePendingProperty(child, scan.pendingMeta, state)
     scan.pendingMeta = NodeMeta.make(Struct.assign(scan.pendingMeta, { anchor: getAnchorName(child, state.text) }))
   },
-  tag: ({ scan, child, state }) => {
+  Tag: ({ scan, child, state }) => {
     validatePendingProperty(child, scan.pendingMeta, state)
     scan.pendingMeta = recordPendingTag(scan.pendingMeta, child, state)
   },
-  "flow-scalar": ({ scan, children, child, state }) => flattenScalar(scan, children, child, state),
-  "block-scalar": ({ scan, children, child, state }) => flattenScalar(scan, children, child, state),
-  alias: ({ scan, child, state }) => {
+  FlowScalar: ({ scan, children, child, state }) => flattenScalar(scan, children, child, state),
+  BlockScalar: ({ scan, children, child, state }) => flattenScalar(scan, children, child, state),
+  Alias: ({ scan, child, state }) => {
     checkAnchorOnAlias(scan.pendingMeta, child, state)
     pushFlowNode(scan, makeAlias(child, state))
   },
-  "flow-map": ({ scan, child, state }) =>
-    pushFlowNode(scan, composeFlowMap(child, state, pendingMetaOrUndefined(scan))),
-  "flow-seq": ({ scan, child, state }) => pushFlowNode(scan, composeFlowSeq(child, state, pendingMetaOrUndefined(scan)))
+  FlowMap: ({ scan, child, state }) => pushFlowNode(scan, composeFlowMap(child, state, pendingMetaOrUndefined(scan))),
+  FlowSeq: ({ scan, child, state }) => pushFlowNode(scan, composeFlowSeq(child, state, pendingMetaOrUndefined(scan)))
 }
 
 /**
@@ -769,7 +768,7 @@ const FLATTEN_HANDLERS: Partial<Record<CstNodeType, FlattenHandler>> = {
  * import { createState } from "./state.ts"
  *
  * const text = "{answer: 42}"
- * const cst = O.getOrThrow(O.fromUndefinedOr(parseCSTAll(text)[0]?.children?.find(child => child.type === "flow-map")))
+ * const cst = O.getOrThrow(O.fromUndefinedOr(parseCSTAll(text)[0]?.children?.find(child => child.type === "FlowMap")))
  * const state = createState(text, { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
  * const items = flattenFlowChildren(childrenOf(cst), state)
  * console.log(items.map(item => item.kind).join(",")) // node,value-sep,node
@@ -816,7 +815,7 @@ export const flattenFlowChildren: {
  * import { createState } from "./state.ts"
  *
  * const text = "[1, 2]"
- * const cst = O.getOrThrow(O.fromUndefinedOr(parseCSTAll(text)[0]?.children?.find(child => child.type === "flow-seq")))
+ * const cst = O.getOrThrow(O.fromUndefinedOr(parseCSTAll(text)[0]?.children?.find(child => child.type === "FlowSeq")))
  * const state = createState(text, { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
  * const collection = composeFlowSeq(cst, state)
  * console.log(collection.items.length) // 2
@@ -840,7 +839,7 @@ export const composeFlowSeq: {
 )
 
 const isFlowSeqContent = (c: CstNode): boolean =>
-  !CstNodeType.is.whitespace(c.type) && !CstNodeType.is.newline(c.type) && !CstNodeType.is.comment(c.type)
+  !CstNodeType.is.Whitespace(c.type) && !CstNodeType.is.Newline(c.type) && !CstNodeType.is.Comment(c.type)
 
 class FlowSeqSegmenter extends S.Opaque<FlowSeqSegmenter, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -1021,11 +1020,11 @@ const acceptFlowSeqSemanticItem: {
   (attr: FlowSeqAttribution, si: SemanticItem): void
   (si: SemanticItem): (attr: FlowSeqAttribution) => void
 } = dual(2, (attr: FlowSeqAttribution, si: SemanticItem): void => {
-  if (SemanticItem.guards.comment(si)) {
+  if (SemanticItem.guards.Comment(si)) {
     attributeFlowSeqComment(attr, si.comment, si.offset)
     return
   }
-  if (!SemanticItem.guards.node(si)) return
+  if (!SemanticItem.guards.Node(si)) return
   const fields = takePendingFields(attr, hasWidth(si.node) ? si.node.offset : -1)
   const node = hasPendingFields(fields) ? withCommentFields(si.node, fields) : si.node
   pushFlowSeqItem(attr, node, si.node.offset + si.node.length)

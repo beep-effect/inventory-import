@@ -42,8 +42,8 @@ describe("YamlVisitor event fidelity", () => {
       assert.deepStrictEqual(
         A.map(A.filter(events, YamlVisitorEvent.$is("Comment")), (e) => [e.text, e.placement]),
         [
-          [" scalar lead", "leading"],
-          [" scalar tail", "trailing"]
+          [" scalar lead", "Leading"],
+          [" scalar tail", "Trailing"]
         ]
       )
       assert.strictEqual(A.filter(events, YamlVisitorEvent.$is("Alias")).length, 1)
@@ -63,9 +63,9 @@ describe("YamlVisitor event fidelity", () => {
       assert.deepStrictEqual(
         A.map(A.filter(events, YamlVisitorEvent.$is("Comment")), (e) => [e.text, e.placement, e.path]),
         [
-          [" header", "leading", []],
-          [" root", "leading", []],
-          [" tail", "trailing", []]
+          [" header", "Leading", []],
+          [" root", "Leading", []],
+          [" tail", "Trailing", []]
         ]
       )
       assert.strictEqual(A.filter(events, YamlVisitorEvent.$is("DocumentStart")).length, 2)
@@ -87,8 +87,8 @@ describe("YamlVisitor event fidelity", () => {
         assert.deepStrictEqual(
           A.map(comments, (e) => [e.text, e.placement, e.path, e.depth]),
           [
-            [" lead", "leading", ["root"], 2],
-            [" tail", "trailing", ["root"], 2]
+            [" lead", "Leading", ["root"], 2],
+            [" tail", "Trailing", ["root"], 2]
           ]
         )
         assert.isTrue(A.some(events, (e) => yamlVisitorKind(e) === kind && e.path[0] === "root"))

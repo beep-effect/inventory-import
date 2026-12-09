@@ -53,7 +53,7 @@ describe("plain data-first rendering helpers", () => {
         "'hello'",
         RequoteScalarInput.make({ value: "hello", style: "single-quoted", offset: 0, length: 7 }),
         '"',
-        "escaping"
+        "Escaping"
       ),
       '"hello"'
     )

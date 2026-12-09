@@ -141,7 +141,7 @@ export const truthy = YamlRule.make({
     const out: Array<YamlLintDiagnostic> = []
     walkScalars(
       ctx.document.contents,
-      "root",
+      "Root",
       (scalar) => {
         if (scalar.style !== "plain" || P.isNotUndefined(scalar.tag)) return
         const raw = Str.slice(scalar.offset, scalar.offset + scalar.length)(ctx.text)

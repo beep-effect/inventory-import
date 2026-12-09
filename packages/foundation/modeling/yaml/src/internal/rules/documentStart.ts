@@ -63,10 +63,10 @@ export declare namespace documentStartOptions {
   }
 }
 
-const TRIVIA = HashSet.fromIterable(["newline", "whitespace", "comment", "byte-order-mark", "directive"])
+const TRIVIA = HashSet.fromIterable(["Newline", "Whitespace", "Comment", "ByteOrderMark", "Directive"])
 
 const hasDirectivesThatRequireStartMarker = (ctx: LintContext): boolean =>
-  A.some(ctx.tokens, (t) => YamlTokenKind.is.directive(t.kind))
+  A.some(ctx.tokens, (t) => YamlTokenKind.is.Directive(t.kind))
 
 const firstNonTriviaToken = (ctx: LintContext): O.Option<YamlToken> =>
   A.findFirst(ctx.tokens, (t) => !HashSet.has(TRIVIA, t.kind))
@@ -79,10 +79,7 @@ const missingStartMarker: {
   (ctx: LintContext, first: O.Option<YamlToken>): ReadonlyArray<YamlLintDiagnostic>
   (first: O.Option<YamlToken>): (ctx: LintContext) => ReadonlyArray<YamlLintDiagnostic>
 } = dual(2, (ctx: LintContext, first: O.Option<YamlToken>): ReadonlyArray<YamlLintDiagnostic> => {
-  if (
-    O.exists(first, (token) => YamlTokenKind.is["document-start"](token.kind)) ||
-    isBlankByTrimWhitespaceSet(ctx.text)
-  )
+  if (O.exists(first, (token) => YamlTokenKind.is.DocumentStart(token.kind)) || isBlankByTrimWhitespaceSet(ctx.text))
     return []
   return [
     YamlLintDiagnostic.make({
@@ -169,7 +166,7 @@ export const documentStart = YamlRule.make({
     const first = firstNonTriviaToken(ctx)
     if (present) return missingStartMarker(ctx, first)
     return first.pipe(
-      O.filter((token) => YamlTokenKind.is["document-start"](token.kind)),
+      O.filter((token) => YamlTokenKind.is.DocumentStart(token.kind)),
       O.match({ onNone: () => [], onSome: (marker) => [forbiddenStartMarker(ctx, marker)] })
     )
   }),
@@ -178,7 +175,7 @@ export const documentStart = YamlRule.make({
     const head = firstNonTriviaToken(ctx)
     if (O.isNone(head)) return []
     const first = head.value
-    const headed = YamlTokenKind.is["document-start"](first.kind)
+    const headed = YamlTokenKind.is.DocumentStart(first.kind)
     const malformedUnmarkedDirectiveStream = !headed && hasDirectivesThatRequireStartMarker(ctx)
     if (malformedUnmarkedDirectiveStream) return []
     return [

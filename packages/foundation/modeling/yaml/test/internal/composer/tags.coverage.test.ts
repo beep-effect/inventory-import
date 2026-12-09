@@ -89,18 +89,18 @@ describe("tag composer coverage", () => {
   it.effect("document validation handles empty CSTs, local directives and nested malformed tags", () =>
     Effect.sync(() => {
       const state = stateFor("")
-      validateTagHandlesInDocument(token("document", "", 0), state, "all")
+      validateTagHandlesInDocument(token("Document", "", 0), state, "all")
       const children = [
-        token("directive", "plain", 0),
-        token("directive", "%YAML 1.2", 0),
-        token("directive", "%TAG !short!", 0),
-        token("directive", "%TAG !app! urn:app", 0),
+        token("Directive", "plain", 0),
+        token("Directive", "%YAML 1.2", 0),
+        token("Directive", "%TAG !short!", 0),
+        token("Directive", "%TAG !app! urn:app", 0),
         ...A.map(
           ["!<uri>", "!!str", "!", "!local", "!app!x", "!missing!x", "!!bad%ZZ", "!app!bad%ZZ"],
-          (source, index) => token("tag", source, index * 20)
+          (source, index) => token("Tag", source, index * 20)
         )
       ]
-      validateTagHandlesInDocument(CstNode.make(Struct.assign(token("document", "", 0), { children })), state, "all")
+      validateTagHandlesInDocument(CstNode.make(Struct.assign(token("Document", "", 0), { children })), state, "all")
       assert.deepStrictEqual(
         A.map(state.errors.items(), (error) => [error.code, error.offset]),
         [
@@ -111,15 +111,15 @@ describe("tag composer coverage", () => {
       )
       const second = stateFor("")
       validateTagHandlesInDocument(
-        CstNode.make(Struct.assign(token("document", "", 0), { children: [token("tag", "!app!x", 0)] })),
+        CstNode.make(Struct.assign(token("Document", "", 0), { children: [token("Tag", "!app!x", 0)] })),
         second,
         "all"
       )
       assert.strictEqual(second.errors.items()[0]?.message, "Tag handle !app! is not declared in this document")
       validateTagHandlesInDocument(
         CstNode.make(
-          Struct.assign(token("document", "", 0), {
-            children: [CstNode.make(Struct.assign(token("flow-seq", "", 0), { children: [] }))]
+          Struct.assign(token("Document", "", 0), {
+            children: [CstNode.make(Struct.assign(token("FlowSeq", "", 0), { children: [] }))]
           })
         ),
         second,

@@ -773,7 +773,7 @@ describe("Yaml", () => {
     })
 
     describe("quoteStyle", () => {
-      const double = YamlStringifyOptions.make({ quoteStyle: "double" })
+      const double = YamlStringifyOptions.make({ quoteStyle: "Double" })
 
       it.effect(
         "default falls back to single quotes for a scalar requiring quoting",
@@ -841,7 +841,7 @@ describe("Yaml", () => {
           assert.strictEqual(stringify41, "{'@types/acorn': '*'}\n")
           const stringify42 = yield* Yaml.stringifyWith(
             value,
-            YamlStringifyOptions.make({ ...flow, quoteStyle: "double" })
+            YamlStringifyOptions.make({ ...flow, quoteStyle: "Double" })
           )
           assert.strictEqual(stringify42, '{"@types/acorn": "*"}\n')
         })
@@ -852,7 +852,7 @@ describe("Yaml", () => {
         Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlStringifyError> {
           const stringify43 = yield* Yaml.stringifyWith(
             { name: "alice" },
-            YamlStringifyOptions.make({ defaultScalarStyle: "single-quoted", quoteStyle: "double" })
+            YamlStringifyOptions.make({ defaultScalarStyle: "single-quoted", quoteStyle: "Double" })
           )
           assert.strictEqual(stringify43, "name: 'alice'\n")
         })
@@ -903,7 +903,7 @@ describe("Yaml", () => {
         Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError | YamlStringifyError> {
           const doc = yield* YamlDocument.parse("date: 2024-01-15\n")
           const stringify49 = yield* doc.stringify(
-            YamlStringifyOptions.make({ quoteCompat: "yaml-1.1", quoteStyle: "double" })
+            YamlStringifyOptions.make({ quoteCompat: "yaml-1.1", quoteStyle: "Double" })
           )
           assert.strictEqual(
             stringify49,
@@ -914,13 +914,13 @@ describe("Yaml", () => {
       )
 
       it("validates the field and reads back off the options class", () => {
-        const options = YamlStringifyOptions.make({ quoteStyle: "double", sortKeys: true })
-        assert.strictEqual(options.quoteStyle, "double")
-        assert.throws(() => YamlStringifyOptions.make({ quoteStyle: deliberatelyInvalid<"single">("backtick") }))
+        const options = YamlStringifyOptions.make({ quoteStyle: "Double", sortKeys: true })
+        assert.strictEqual(options.quoteStyle, "Double")
+        assert.throws(() => YamlStringifyOptions.make({ quoteStyle: deliberatelyInvalid<"Single">("backtick") }))
       })
 
       describe('"auto"', () => {
-        const auto = YamlStringifyOptions.make({ quoteStyle: "auto" })
+        const auto = YamlStringifyOptions.make({ quoteStyle: "Auto" })
         const cases: ReadonlyArray<readonly [string, string]> = [
           ['Effect: "v4" release', "k: 'Effect: \"v4\" release'\n"],
           ['"', "k: '\"'\n"],
@@ -1102,7 +1102,7 @@ describe("Yaml", () => {
         Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlStringifyError> {
           const stringify59 = yield* Yaml.stringifyWith(
             { d: "2024-01-15" },
-            YamlStringifyOptions.make({ quoteCompat: "yaml-1.1", quoteStyle: "double" })
+            YamlStringifyOptions.make({ quoteCompat: "yaml-1.1", quoteStyle: "Double" })
           )
           assert.strictEqual(stringify59, 'd: "2024-01-15"\n')
         })

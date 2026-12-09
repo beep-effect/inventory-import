@@ -114,7 +114,7 @@ const completingAddsContentBreak: {
   (lastLine: LintLine): (ctx: LintContext) => boolean
 } = dual(2, (ctx: LintContext, lastLine: LintLine): boolean => {
   let lastDecidingScalarInWalkOrderWins = false
-  walkScalars(ctx.document.contents, "root", (scalar) => {
+  walkScalars(ctx.document.contents, "Root", (scalar) => {
     const effect = contentBreakDecidedByScalarOrUndefined(ctx, lastLine, scalar)
     if (P.isNotUndefined(effect)) lastDecidingScalarInWalkOrderWins = effect
   })

@@ -101,7 +101,7 @@ const VisitorEvent = S.TaggedUnion({
   Comment: {
     ...eventContext,
     text: S.String.pipe(S.annotateKey({ description: "Comment text attached to the visited construct." })),
-    placement: S.Literals(["leading", "trailing"]).pipe(
+    placement: S.Literals(["Leading", "Trailing"]).pipe(
       S.annotateKey({
         description: "Own-line comment before the construct or same-line comment after it."
       })
@@ -277,7 +277,7 @@ const walkDocument: {
     }
 
     if (P.isNotUndefined(doc.commentBefore)) {
-      yield YamlVisitorEvent.Comment({ path, depth, text: doc.commentBefore, placement: "leading" })
+      yield YamlVisitorEvent.Comment({ path, depth, text: doc.commentBefore, placement: "Leading" })
     }
 
     if (P.isNotNull(doc.contents)) {
@@ -285,7 +285,7 @@ const walkDocument: {
     }
 
     if (P.isNotUndefined(doc.comment)) {
-      yield YamlVisitorEvent.Comment({ path, depth, text: doc.comment, placement: "trailing" })
+      yield YamlVisitorEvent.Comment({ path, depth, text: doc.comment, placement: "Trailing" })
     }
 
     yield YamlVisitorEvent.DocumentEnd({ path, depth })
@@ -322,10 +322,10 @@ const walkCommentsBeforeNodeEvent: {
   (node: YamlNode, path: YamlPath, depth: number): Generator<YamlVisitorEvent>
 } = dual(3, function* (node: YamlNode, path: YamlPath, depth: number): Generator<YamlVisitorEvent> {
   if (P.isNotUndefined(node.commentBefore)) {
-    yield YamlVisitorEvent.Comment({ path, depth, text: node.commentBefore, placement: "leading" })
+    yield YamlVisitorEvent.Comment({ path, depth, text: node.commentBefore, placement: "Leading" })
   }
   if (P.isNotUndefined(node.comment)) {
-    yield YamlVisitorEvent.Comment({ path, depth, text: node.comment, placement: "trailing" })
+    yield YamlVisitorEvent.Comment({ path, depth, text: node.comment, placement: "Trailing" })
   }
 })
 

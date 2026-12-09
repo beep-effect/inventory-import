@@ -11,7 +11,7 @@ it.effect("rejects escape-producing conservative swaps and unrepresentable singl
         "'a\\b'",
         RequoteScalarInput.make({ value: "a\\b", style: "single-quoted", offset: 0, length: 5 }),
         '"',
-        "conservative"
+        "Conservative"
       )
     )
     assertNone(
@@ -19,7 +19,7 @@ it.effect("rejects escape-producing conservative swaps and unrepresentable singl
         "plain",
         RequoteScalarInput.make({ value: "plain", style: "plain", offset: 0, length: 5 }),
         "'",
-        "escaping"
+        "Escaping"
       )
     )
     assertNone(
@@ -27,7 +27,7 @@ it.effect("rejects escape-producing conservative swaps and unrepresentable singl
         '"a\\nb"',
         RequoteScalarInput.make({ value: "a\nb", style: "double-quoted", offset: 0, length: 6 }),
         "'",
-        "conservative"
+        "Conservative"
       )
     )
     assertNone(
@@ -35,7 +35,7 @@ it.effect("rejects escape-producing conservative swaps and unrepresentable singl
         '"already"',
         RequoteScalarInput.make({ value: "already", style: "double-quoted", offset: 0, length: 9 }),
         '"',
-        "escaping"
+        "Escaping"
       )
     )
     for (const value of ["\t", "\n", "\r", "\u0001", "\u007f", "\u0080", "\u009f"]) {
@@ -44,7 +44,7 @@ it.effect("rejects escape-producing conservative swaps and unrepresentable singl
           '"escaped"',
           RequoteScalarInput.make({ value, style: "double-quoted", offset: 0, length: 9 }),
           "'",
-          "escaping"
+          "Escaping"
         )
       )
     }

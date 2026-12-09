@@ -25,7 +25,7 @@ const registerBlockScalarContentCases = (): void => {
   ] as const) {
     it.effect(`block scalar content for ${source}`, () =>
       Effect.sync(() => {
-        const scalars = A.filter(lexAll(source), (token) => token.kind === "scalar")
+        const scalars = A.filter(lexAll(source), (token) => token.kind === "Scalar")
         assertSome(
           O.map(A.last(scalars), (token) => token.value),
           value
@@ -40,13 +40,13 @@ const registerDocumentBoundaryCases = (): void => {
     for (const suffix of ["", " ", "\t", "\n", "\r"]) {
       it.effect(`document boundary ${marker} with separation ${suffix} terminates quoted and block scalars`, () =>
         Effect.sync(() => {
-          for (const quote of ["'", '"']) assert.strictEqual(lexAll(`${quote}a\n${marker}${suffix}`)[0]?.kind, "error")
+          for (const quote of ["'", '"']) assert.strictEqual(lexAll(`${quote}a\n${marker}${suffix}`)[0]?.kind, "Error")
           const tokens = lexAll(`|\n${marker}${suffix}`)
           assert.strictEqual(tokens[0]?.value, "")
-          assert.strictEqual(tokens[1]?.kind, marker === "---" ? "document-start" : "document-end")
+          assert.strictEqual(tokens[1]?.kind, marker === "---" ? "DocumentStart" : "DocumentEnd")
           const content = lexAll(`|\n  a\n${marker}${suffix}`)
           assert.strictEqual(content[0]?.value, "a\n")
-          assert.strictEqual(content[1]?.kind, marker === "---" ? "document-start" : "document-end")
+          assert.strictEqual(content[1]?.kind, marker === "---" ? "DocumentStart" : "DocumentEnd")
         })
       )
     }
@@ -60,7 +60,7 @@ const registerTabIndentationCases = (): void => {
         const source = `${prefix} \t\t${indicator}${suffix}`
         it.effect(`tab indentation before nested block syntax is an error: ${source}`, () =>
           Effect.sync(() => {
-            assert.strictEqual(A.filter(lexAll(source), (token) => token.kind === "error")[0]?.value, "\t")
+            assert.strictEqual(A.filter(lexAll(source), (token) => token.kind === "Error")[0]?.value, "\t")
           })
         )
       }
@@ -90,7 +90,7 @@ describe("lexer scanner boundaries", () => {
       ] as const) {
         scanner.setPosition(position)
         empty()
-        assert.strictEqual(scanner.scan(), "scalar")
+        assert.strictEqual(scanner.scan(), "Scalar")
         assert.strictEqual(scanner.getTokenValue(), value)
         assert.strictEqual(scanner.getTokenLine(), line)
         assert.strictEqual(scanner.getTokenColumn(), 0)
@@ -101,7 +101,7 @@ describe("lexer scanner boundaries", () => {
       empty()
       scanner.setPosition(-1)
       assert.strictEqual(scanner.getPosition(), 0)
-      assert.strictEqual(scanner.scan(), "byte-order-mark")
+      assert.strictEqual(scanner.scan(), "ByteOrderMark")
     })
   )
 
@@ -111,7 +111,7 @@ describe("lexer scanner boundaries", () => {
     Effect.sync(() => {
       assert.deepStrictEqual(
         A.map(
-          A.filter(lexAll("a: |+\nnext"), (token) => token.kind === "scalar"),
+          A.filter(lexAll("a: |+\nnext"), (token) => token.kind === "Scalar"),
           (token) => token.value
         ),
         ["a", "", "next"]
@@ -123,7 +123,7 @@ describe("lexer scanner boundaries", () => {
     it.effect(`non-header punctuation remains plain scalar content: ${source}`, () =>
       Effect.sync(() => {
         assert.strictEqual(lexAll(source)[0]?.value, source)
-        assert.strictEqual(lexAll(source)[0]?.kind, "scalar")
+        assert.strictEqual(lexAll(source)[0]?.kind, "Scalar")
       })
     )
   }
@@ -131,7 +131,7 @@ describe("lexer scanner boundaries", () => {
   for (const source of ["&", "*", "&\n", "*\r", "!<tag\n", "!<tag", '"\\U0000000G"', '"\\U0"']) {
     it.effect(`malformed scalar or sigil produces an error token: ${source}`, () =>
       Effect.sync(() => {
-        assert.strictEqual(lexAll(source)[0]?.kind, "error")
+        assert.strictEqual(lexAll(source)[0]?.kind, "Error")
       })
     )
   }
@@ -142,15 +142,15 @@ describe("lexer scanner boundaries", () => {
 
   it.effect("explicit keys reject tab indentation after intervening spaces", () =>
     Effect.sync(() => {
-      assert.strictEqual(A.filter(lexAll("?  \t\tkey"), (token) => token.kind === "error")[0]?.value, "\t")
+      assert.strictEqual(A.filter(lexAll("?  \t\tkey"), (token) => token.kind === "Error")[0]?.value, "\t")
     })
   )
 
   for (const source of ["[\n\t", "a:\n \t", "a:\n \t\r", "a:\n \t\n"]) {
     it.effect(`EOF and blank-line tab separation stays whitespace: ${source}`, () =>
       Effect.sync(() => {
-        assert.strictEqual(A.filter(lexAll(source), (token) => token.kind === "error").length, 0)
-        assert.strictEqual(A.filter(lexAll(source), (token) => token.kind === "whitespace").length, 1)
+        assert.strictEqual(A.filter(lexAll(source), (token) => token.kind === "Error").length, 0)
+        assert.strictEqual(A.filter(lexAll(source), (token) => token.kind === "Whitespace").length, 1)
       })
     )
   }

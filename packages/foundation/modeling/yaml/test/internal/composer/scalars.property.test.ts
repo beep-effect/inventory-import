@@ -18,8 +18,7 @@ import { renderDoubleQuoted } from "../../../src/internal/stringifier.ts"
 import { fcRuns } from "../../support/fcRuns.ts"
 
 const runs = { arbitrary: fcRuns(100) }
-const node = (source: string): CstNode =>
-  CstNode.make({ type: "flow-scalar", source, offset: 0, length: source.length })
+const node = (source: string): CstNode => CstNode.make({ type: "FlowScalar", source, offset: 0, length: source.length })
 
 describe("scalar parser properties", () => {
   it.effect.prop(
@@ -112,7 +111,7 @@ describe("scalar parser properties", () => {
           A.map(words, (word) => `  ${word}`),
           "\n"
         )}\n`
-        const cst: CstNode = CstNode.make({ type: "block-scalar", source, offset: 0, length: source.length })
+        const cst: CstNode = CstNode.make({ type: "BlockScalar", source, offset: 0, length: source.length })
         const state = createState(source, { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
         const composed = C.makeScalar(cst, state)
         const expected = A.join(words, indicator === "|" ? "\n" : " ")

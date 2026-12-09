@@ -24,7 +24,7 @@ const todoRule = YamlRule.make({
   id: "no-todo",
   check: dual(2, (ctx: LintContext, _options: unknown): Iterable<YamlLintDiagnostic> =>
     A.map(
-      A.filter(ctx.tokens, (t) => t.kind === "scalar" && t.text === "TODO"),
+      A.filter(ctx.tokens, (t) => t.kind === "Scalar" && t.text === "TODO"),
       (t) =>
         YamlLintDiagnostic.make({
           rule: "no-todo",
@@ -204,7 +204,7 @@ describe("YamlLint.fix", () => {
       id: "rival",
       check: dual(2, (ctx: LintContext, _options: unknown): Iterable<YamlLintDiagnostic> =>
         A.map(
-          A.filter(ctx.tokens, (t) => t.kind === "scalar" && t.text === "TODO"),
+          A.filter(ctx.tokens, (t) => t.kind === "Scalar" && t.text === "TODO"),
           (t) =>
             YamlLintDiagnostic.make({
               rule: "rival",

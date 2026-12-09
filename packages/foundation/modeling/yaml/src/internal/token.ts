@@ -25,28 +25,28 @@ import { $I } from "./identity.ts"
  * @category schemas
  */
 export const YamlTokenKind = LiteralKit([
-  "document-start",
-  "document-end",
-  "directive",
-  "tag",
-  "anchor",
-  "alias",
-  "scalar",
-  "block-map-start",
-  "block-map-key",
-  "block-map-value",
-  "block-seq-start",
-  "block-seq-entry",
-  "flow-map-start",
-  "flow-map-end",
-  "flow-seq-start",
-  "flow-seq-end",
-  "flow-separator",
-  "newline",
-  "whitespace",
-  "comment",
-  "byte-order-mark",
-  "error"
+  "DocumentStart",
+  "DocumentEnd",
+  "Directive",
+  "Tag",
+  "Anchor",
+  "Alias",
+  "Scalar",
+  "BlockMapStart",
+  "BlockMapKey",
+  "BlockMapValue",
+  "BlockSeqStart",
+  "BlockSeqEntry",
+  "FlowMapStart",
+  "FlowMapEnd",
+  "FlowSeqStart",
+  "FlowSeqEnd",
+  "FlowSeparator",
+  "Newline",
+  "Whitespace",
+  "Comment",
+  "ByteOrderMark",
+  "Error"
 ]).pipe($I.annotate("YamlTokenKind", { description: "Lexical categories shared by raw and public YAML tokens." }))
 /**
  * @category type-level
@@ -60,28 +60,28 @@ export declare namespace YamlTokenKind {
    * @category models
    */
   export type Encoded =
-    | "tag"
-    | "anchor"
-    | "comment"
-    | "directive"
-    | "alias"
-    | "whitespace"
-    | "newline"
-    | "error"
-    | "document-start"
-    | "document-end"
-    | "scalar"
-    | "block-map-start"
-    | "block-map-key"
-    | "block-map-value"
-    | "block-seq-start"
-    | "block-seq-entry"
-    | "flow-map-start"
-    | "flow-map-end"
-    | "flow-seq-start"
-    | "flow-seq-end"
-    | "flow-separator"
-    | "byte-order-mark"
+    | "Tag"
+    | "Anchor"
+    | "Comment"
+    | "Directive"
+    | "Alias"
+    | "Whitespace"
+    | "Newline"
+    | "Error"
+    | "DocumentStart"
+    | "DocumentEnd"
+    | "Scalar"
+    | "BlockMapStart"
+    | "BlockMapKey"
+    | "BlockMapValue"
+    | "BlockSeqStart"
+    | "BlockSeqEntry"
+    | "FlowMapStart"
+    | "FlowMapEnd"
+    | "FlowSeqStart"
+    | "FlowSeqEnd"
+    | "FlowSeparator"
+    | "ByteOrderMark"
 }
 
 /**

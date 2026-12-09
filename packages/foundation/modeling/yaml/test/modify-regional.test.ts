@@ -281,7 +281,7 @@ describe("YamlFormat.modify region-confined scalar replacement (#659)", () => {
         "a: &an x\nb: *an\n",
         ["a"],
         "",
-        YamlStringifyOptions.make({ indentSequences: true, quoteStyle: "auto" })
+        YamlStringifyOptions.make({ indentSequences: true, quoteStyle: "Auto" })
       )
       assert.strictEqual(
         rewritten,

@@ -16,7 +16,7 @@ describe("lexer", () => {
     const text = "a: &anc 1\nb: *anc\n"
 
     it("anchor token span covers the & sigil and the full name", () => {
-      const anchor = O.getOrThrow(A.findFirst(lexAll(text), (t) => t.kind === "anchor"))
+      const anchor = O.getOrThrow(A.findFirst(lexAll(text), (t) => t.kind === "Anchor"))
       if (P.isUndefined(anchor)) {
         assert.fail("expected an anchor token")
       }
@@ -26,7 +26,7 @@ describe("lexer", () => {
     })
 
     it("alias token span covers the * sigil and the full name", () => {
-      const alias = O.getOrThrow(A.findFirst(lexAll(text), (t) => t.kind === "alias"))
+      const alias = O.getOrThrow(A.findFirst(lexAll(text), (t) => t.kind === "Alias"))
       if (P.isUndefined(alias)) {
         assert.fail("expected an alias token")
       }
@@ -37,26 +37,26 @@ describe("lexer", () => {
 
     it("anchor and alias token values stay the bare name without the sigil", () => {
       const tokens = lexAll(text)
-      assert.strictEqual(O.getOrThrow(A.findFirst(tokens, (t) => t.kind === "anchor"))?.value, "anc")
-      assert.strictEqual(O.getOrThrow(A.findFirst(tokens, (t) => t.kind === "alias"))?.value, "anc")
+      assert.strictEqual(O.getOrThrow(A.findFirst(tokens, (t) => t.kind === "Anchor"))?.value, "anc")
+      assert.strictEqual(O.getOrThrow(A.findFirst(tokens, (t) => t.kind === "Alias"))?.value, "anc")
     })
   })
 
   describe("leading byte-order mark (#694)", () => {
     it("the BOM occupies no column, so the first line lexes at the same indent as the rest", () => {
       const tokens = lexAll("\uFEFFa: 1\nb: 2\n")
-      const scalars = A.filter(tokens, (t) => t.kind === "scalar" && (t.value === "a" || t.value === "b"))
+      const scalars = A.filter(tokens, (t) => t.kind === "Scalar" && (t.value === "a" || t.value === "b"))
       assert.deepStrictEqual(
         A.map(scalars, (t) => t.column),
         [0, 0]
       )
-      assert.strictEqual(A.filter(tokens, (t) => t.kind === "block-map-start").length, 1)
+      assert.strictEqual(A.filter(tokens, (t) => t.kind === "BlockMapStart").length, 1)
     })
 
     it("setPosition replays the BOM without a column, matching scan", () => {
       const scanner = createScanner("\uFEFF---\na: 1\n")
       scanner.setPosition(1)
-      assert.strictEqual(scanner.scan(), "document-start")
+      assert.strictEqual(scanner.scan(), "DocumentStart")
       assert.strictEqual(scanner.getTokenColumn(), 0)
     })
   })
@@ -81,16 +81,16 @@ describe("newline positions and scanner reset", () => {
       while (P.isNotNull(tokenBeforeReset)) tokenBeforeReset = scanner.scan()
       scanner.setPosition(O.getOrThrow(Str.indexOf("b")(source)))
       assert.strictEqual(scanner.getToken(), null)
-      assert.strictEqual(scanner.scan(), "scalar")
+      assert.strictEqual(scanner.scan(), "Scalar")
       assert.strictEqual(scanner.getTokenValue(), "b")
       assert.strictEqual(scanner.getTokenLine(), 1)
       assert.strictEqual(scanner.getTokenColumn(), 2)
       scanner.setPosition(O.getOrThrow(Str.indexOf("d")(source)))
-      assert.strictEqual(scanner.scan(), "scalar")
+      assert.strictEqual(scanner.scan(), "Scalar")
       assert.strictEqual(scanner.getTokenValue(), "d")
       assert.strictEqual(scanner.getTokenLine(), 3)
       assert.strictEqual(scanner.getTokenColumn(), 0)
-      assert.strictEqual(scanner.scan(), "block-map-start")
+      assert.strictEqual(scanner.scan(), "BlockMapStart")
       assert.strictEqual(scanner.getTokenColumn(), 0)
     })
   }
@@ -99,33 +99,33 @@ describe("newline positions and scanner reset", () => {
 describe("compact explicit key start markers", () => {
   const structure = (source: string) =>
     A.filterMap(lexAll(source), (token) =>
-      token.kind === "whitespace" || token.kind === "newline"
+      token.kind === "Whitespace" || token.kind === "Newline"
         ? Result.failVoid
         : Result.succeed(`${token.kind}@${token.column}`)
     )
 
   it("opens the key's mapping at a `?` behind a sequence indicator", () => {
     assert.deepStrictEqual(structure("- ? k\n"), [
-      "block-seq-start@0",
-      "block-seq-entry@0",
-      "block-map-start@2",
-      "block-map-key@2",
-      "scalar@4"
+      "BlockSeqStart@0",
+      "BlockSeqEntry@0",
+      "BlockMapStart@2",
+      "BlockMapKey@2",
+      "Scalar@4"
     ])
   })
 
   it("opens a nested mapping at a `?` behind another `?`", () => {
     assert.deepStrictEqual(structure("? ? k\n"), [
-      "block-map-start@0",
-      "block-map-key@0",
-      "block-map-start@2",
-      "block-map-key@2",
-      "scalar@4"
+      "BlockMapStart@0",
+      "BlockMapKey@0",
+      "BlockMapStart@2",
+      "BlockMapKey@2",
+      "Scalar@4"
     ])
   })
 
   it("keeps the line indent for a `?` that starts its line", () => {
-    assert.deepStrictEqual(structure("  ? k\n"), ["block-map-start@2", "block-map-key@2", "scalar@4"])
+    assert.deepStrictEqual(structure("  ? k\n"), ["BlockMapStart@2", "BlockMapKey@2", "Scalar@4"])
   })
 })
 
@@ -136,7 +136,7 @@ describe("plain scalar trailing whitespace", () => {
       const scalar = O.getOrThrow(A.findFirst(tokens, (token) => token.value === "hello"))
       assert.strictEqual(scalar.length, 5)
       const whitespace = O.getOrThrow(
-        A.findFirst(tokens, (token) => token.kind === "whitespace" && token.offset === scalar.offset + 5)
+        A.findFirst(tokens, (token) => token.kind === "Whitespace" && token.offset === scalar.offset + 5)
       )
       assert.strictEqual(whitespace.column, scalar.column + 5)
       assert.strictEqual(
@@ -179,7 +179,7 @@ describe("double quoted escape dispatch", () => {
     )}"`
     const tokens = lexAll(source)
     assert.strictEqual(tokens.length, 1)
-    assert.strictEqual(tokens[0]?.kind, "scalar")
+    assert.strictEqual(tokens[0]?.kind, "Scalar")
     assert.strictEqual(tokens[0]?.value, A.join(expected, ""))
     assert.strictEqual(tokens[0]?.length, source.length)
   })
@@ -187,7 +187,7 @@ describe("double quoted escape dispatch", () => {
     const source = '"\\x41\\u0042\\U00000043\\\n  D\\\r\n  E\\\r  F"'
     assert.strictEqual(lexAll(source)[0]?.value, "ABCDEF")
     for (const invalid of ['"\\q"', '"\\xGG"', '"\\u00GG"', '"\\U00110000"']) {
-      assert.strictEqual(lexAll(invalid)[0]?.kind, "error")
+      assert.strictEqual(lexAll(invalid)[0]?.kind, "Error")
     }
   })
 })
@@ -200,7 +200,7 @@ describe("block-scalar header recovery", () => {
         assert.deepStrictEqual(
           lexAll(`${header}\n  a\n`)[0],
           YamlToken.make({
-            kind: "error",
+            kind: "Error",
             value: header,
             offset: 0,
             length: 3,
@@ -211,9 +211,9 @@ describe("block-scalar header recovery", () => {
       }
       for (const modifiers of ["2+", "+2", "2-", "-2"]) {
         const tokens = lexAll(`${indicator}${modifiers}\n  a\n`)
-        assert.strictEqual(tokens[0]?.kind, "scalar")
+        assert.strictEqual(tokens[0]?.kind, "Scalar")
         assert.strictEqual(tokens[0]?.value, Str.includes("-")(modifiers) ? "a" : "a\n")
-        assert.isFalse(A.some(tokens, (token) => token.kind === "error"))
+        assert.isFalse(A.some(tokens, (token) => token.kind === "Error"))
       }
     }
   })
@@ -223,9 +223,9 @@ describe("block-scalar header recovery", () => {
       for (const newline of ["\n", "\r", "\r\n"]) {
         const tokens = lexAll(`${header}# comment${newline}`)
         assert.deepStrictEqual(A.take(tokens, 2), [
-          YamlToken.make({ kind: "error", value: header, offset: 0, length: header.length, line: 0, column: 0 }),
+          YamlToken.make({ kind: "Error", value: header, offset: 0, length: header.length, line: 0, column: 0 }),
           YamlToken.make({
-            kind: "comment",
+            kind: "Comment",
             value: "# comment",
             offset: header.length,
             length: 9,
@@ -233,7 +233,7 @@ describe("block-scalar header recovery", () => {
             column: header.length
           })
         ])
-        assert.strictEqual(tokens[2]?.kind, "newline")
+        assert.strictEqual(tokens[2]?.kind, "Newline")
         assert.strictEqual(tokens[2]?.offset, header.length + 9)
         assert.strictEqual(tokens[2]?.value, newline)
       }
@@ -245,10 +245,10 @@ describe("quoted physical line breaks", () => {
   it("folds lone CR and preserves the following token's physical position", () => {
     for (const quote of ['"', "'"]) {
       const source = `${quote}a\rb${quote}\rc`
-      const scalars = A.filter(lexAll(source), (token) => token.kind === "scalar")
+      const scalars = A.filter(lexAll(source), (token) => token.kind === "Scalar")
       assert.deepStrictEqual(scalars, [
-        YamlToken.make({ kind: "scalar", value: "a b", offset: 0, length: 5, line: 0, column: 0 }),
-        YamlToken.make({ kind: "scalar", value: "c", offset: 6, length: 1, line: 2, column: 0 })
+        YamlToken.make({ kind: "Scalar", value: "a b", offset: 0, length: 5, line: 0, column: 0 }),
+        YamlToken.make({ kind: "Scalar", value: "c", offset: 6, length: 1, line: 2, column: 0 })
       ])
     }
   })
@@ -260,7 +260,7 @@ describe("quoted physical line breaks", () => {
         assert.deepStrictEqual(
           tokens[0],
           YamlToken.make({
-            kind: "error",
+            kind: "Error",
             value: `${quote}a\r`,
             offset: 0,
             length: 3,
@@ -271,7 +271,7 @@ describe("quoted physical line breaks", () => {
         assert.deepStrictEqual(
           tokens[1],
           YamlToken.make({
-            kind: marker === "---" ? "document-start" : "document-end",
+            kind: marker === "---" ? "DocumentStart" : "DocumentEnd",
             value: marker,
             offset: 3,
             length: 3,

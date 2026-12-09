@@ -404,7 +404,7 @@ export interface BlockFoldedLayout {
  * @category models
  */
 export interface BlockLiteralLayout extends BlockFoldedLayout {
-  readonly parentPosition?: "block-map-value" | "block-seq-item" | undefined
+  readonly parentPosition?: "BlockMapValue" | "BlockSeqItem" | undefined
   readonly preserveKeep?: boolean | undefined
 }
 
@@ -522,13 +522,13 @@ const literalIndentIndicator: {
   (
     lines: ReadonlyArray<string>,
     chomp: string,
-    parentPosition: "block-map-value" | "block-seq-item" | undefined,
+    parentPosition: "BlockMapValue" | "BlockSeqItem" | undefined,
     indent: string,
     explicitIndent: number | undefined
   ): string
   (
     chomp: string,
-    parentPosition: "block-map-value" | "block-seq-item" | undefined,
+    parentPosition: "BlockMapValue" | "BlockSeqItem" | undefined,
     indent: string,
     explicitIndent: number | undefined
   ): (lines: ReadonlyArray<string>) => string
@@ -537,13 +537,13 @@ const literalIndentIndicator: {
   (
     lines: ReadonlyArray<string>,
     chomp: string,
-    parentPosition: "block-map-value" | "block-seq-item" | undefined,
+    parentPosition: "BlockMapValue" | "BlockSeqItem" | undefined,
     indent: string,
     explicitIndent: number | undefined
   ): string => {
     const needsIndicator =
       needsLeadingIndentIndicator(lines, 1) ||
-      (chomp === "+" && parentPosition === "block-map-value" && Str.isNonEmpty(indent) && A.every(lines, isEmptyLine))
+      (chomp === "+" && parentPosition === "BlockMapValue" && Str.isNonEmpty(indent) && A.every(lines, isEmptyLine))
     return needsIndicator ? String(indent.length) : fidelityIndentIndicator(explicitIndent, indent)
   }
 )

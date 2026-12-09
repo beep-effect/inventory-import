@@ -40,12 +40,12 @@ const compose = (text: string) => {
   const cst = O.getOrThrowWith(
     A.findFirst(
       A.flatMap(A.take(parseCSTAll(text), 1), childrenOf),
-      (child) => child.type === "flow-map" || child.type === "flow-seq"
+      (child) => child.type === "FlowMap" || child.type === "FlowSeq"
     ),
     () => Error("Expected flow collection")
   )
   const state = createState(text, { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
-  return { cst, state, node: cst.type === "flow-map" ? composeFlowMap(cst, state) : composeFlowSeq(cst, state) }
+  return { cst, state, node: cst.type === "FlowMap" ? composeFlowMap(cst, state) : composeFlowSeq(cst, state) }
 }
 
 describe("flow composer properties", () => {
@@ -92,7 +92,7 @@ describe("flow composer properties", () => {
         )
         assert.deepStrictEqual(
           A.flatMap(first, (item) =>
-            item.kind === "node" && P.isNotUndefined(item.node) ? [item.node.toValue()] : []
+            item.kind === "Node" && P.isNotUndefined(item.node) ? [item.node.toValue()] : []
           ),
           node.toValue()
         )

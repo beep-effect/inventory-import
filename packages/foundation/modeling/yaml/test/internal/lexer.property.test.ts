@@ -65,7 +65,7 @@ describe("lexer property floor", () => {
           end = token.offset + token.length
           assert.isAtMost(end, source.length)
         }
-        const noRecoveryConsumedSeparationSpaces = A.every(tokens, (token) => token.kind !== "error")
+        const noRecoveryConsumedSeparationSpaces = A.every(tokens, (token) => token.kind !== "Error")
         if (noRecoveryConsumedSeparationSpaces) {
           const rendered = reconstruct(source, tokens)
           assert.strictEqual(render(rendered), rendered)
@@ -81,10 +81,10 @@ describe("lexer property floor", () => {
       const source = "? \t? "
       const tokens = lexAll(source)
       assert.deepStrictEqual(
-        A.filter(tokens, (token) => token.kind === "error"),
+        A.filter(tokens, (token) => token.kind === "Error"),
         [
           YamlToken.make({
-            kind: "error",
+            kind: "Error",
             value: "\t",
             offset: 2,
             length: 1,
@@ -95,7 +95,7 @@ describe("lexer property floor", () => {
       )
       assert.deepStrictEqual(
         A.map(
-          A.filter(tokens, (token) => token.kind === "block-map-key"),
+          A.filter(tokens, (token) => token.kind === "BlockMapKey"),
           (token) => token.offset
         ),
         [0, 3]
@@ -144,7 +144,7 @@ describe("lexer property floor", () => {
         const source = stringify(value)
         const tokens = lexAll(source)
         assert.strictEqual(tokens.length, 1)
-        assert.strictEqual(tokens[0]?.kind, "scalar")
+        assert.strictEqual(tokens[0]?.kind, "Scalar")
         assert.strictEqual(tokens[0]?.value, value)
         const rendered = stringify(A.getUnsafe(tokens, 0).value)
         assert.strictEqual(rendered, source)

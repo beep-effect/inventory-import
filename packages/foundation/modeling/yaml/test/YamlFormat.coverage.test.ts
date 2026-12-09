@@ -154,7 +154,7 @@ describe("formatting navigation and regional fallbacks", () => {
       const formatted = YamlFormat.formatToString(
         text,
         undefined,
-        YamlFormattingOptions.make({ requoteScalars: true, quoteStyle: "double" })
+        YamlFormattingOptions.make({ requoteScalars: true, quoteStyle: "Double" })
       )
       assert.isTrue(Yaml.equals(text, formatted))
       assert.include(formatted, '"a"')

@@ -57,7 +57,7 @@ describe("YamlTokens", () => {
     })
 
     it("tokenizes comments as comment-kind tokens carrying the raw # slice", () => {
-      const comment = O.getOrThrow(A.findFirst(tokensOf("a: 1 # note\n"), (t) => t.kind === "comment"))
+      const comment = O.getOrThrow(A.findFirst(tokensOf("a: 1 # note\n"), (t) => t.kind === "Comment"))
       assert.isDefined(comment)
       assert.strictEqual(comment?.text, "# note")
     })
@@ -93,7 +93,7 @@ describe("YamlTokens", () => {
 
   describe("YamlToken schema", () => {
     it("decodes and re-encodes through the class codec", () => {
-      const token = YamlToken.make({ kind: "scalar", text: "a", offset: 0, length: 1, line: 0, character: 0 })
+      const token = YamlToken.make({ kind: "Scalar", text: "a", offset: 0, length: 1, line: 0, character: 0 })
       const encoded = Result.getOrThrow(S.encodeResult(YamlToken)(token))
       const decoded = Result.getOrThrow(S.decodeResult(YamlToken)(encoded))
       assert.deepStrictEqual(decoded, token)
@@ -114,7 +114,7 @@ describe("public token CR positions", () => {
           ["c", 2, 0]
         ]
       )
-      assert.strictEqual(A.filter(tokensOf(source), (token) => token.kind === "newline").length, 3)
+      assert.strictEqual(A.filter(tokensOf(source), (token) => token.kind === "Newline").length, 3)
     })
   }
   it("indexes adjacent lone CR and CRLF breaks separately", () => {

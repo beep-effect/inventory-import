@@ -97,7 +97,7 @@ const readCommentOptions = (options: unknown): { readonly minBefore: number; rea
 }
 
 const lintableComments = (ctx: LintContext): ReadonlyArray<YamlToken> =>
-  A.filter(ctx.tokens, (token) => YamlTokenKind.is.comment(token.kind) && !isShebang(token))
+  A.filter(ctx.tokens, (token) => YamlTokenKind.is.Comment(token.kind) && !isShebang(token))
 
 const hasSpaceAfterHash = (token: YamlToken): boolean => /[ \t]/.test(Str.slice(1, 2)(token.text))
 

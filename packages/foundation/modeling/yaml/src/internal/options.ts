@@ -201,15 +201,15 @@ export class StringifyOptionsInput extends S.Opaque<StringifyOptionsInput, { rea
     ),
     /**
      * Quote style for a `plain`-styled scalar that requires quoting. Default
-     * `"single"`; `"auto"` picks per value. Values needing YAML escapes still
+     * `"Single"`; `"Auto"` picks per value. Values needing YAML escapes still
      * render double-quoted.
      *
      */
     quoteStyle: QuoteStyle.pipe(
-      S.withConstructorDefault(Effect.succeed<QuoteStyle>("single")),
+      S.withConstructorDefault(Effect.succeed<QuoteStyle>("Single")),
       S.annotateKey({
         description:
-          'Quote style for a `plain`-styled scalar that requires quoting. Default `"single"`; `"auto"` picks per value. Values needing YAML escapes still render double-quoted.'
+          'Quote style for a `plain`-styled scalar that requires quoting. Default `"Single"`; `"Auto"` picks per value. Values needing YAML escapes still render double-quoted.'
       })
     ),
     /**
