@@ -120,6 +120,18 @@ change.
   plan without a runner, and asking whether the stage exists takes the same install the removal does (33 s on
   #1487), so nothing cheaper was found. A documents-only pull request's close therefore still bills one minute.
 
+## The night
+
+After `main` gained the nightly run of everything (`schedule`, or `workflow_dispatch` when asked for again), the plan
+of a night allocates every partition but the preview and the Fallow audit, which start on a pull request alone: the
+preview is a deploy of a pull request, and the audit reads a pull request's diff. The similar code review is
+allocated at night as on a push, and its job still starts on a pull request and a merge group only.
+
+So `ci.yml`'s night backs none of the three. When the plan leaves the similar code review out of a pull request, the
+only run over the whole tree is `fallow.yml`'s own nightly discovery ("Fallow similar code"), which keeps its JSON
+and never fails (`continue-on-error`), so a candidate it finds reaches no gate: the merge gate reads `ci.yml`'s night
+and push run only. The Fallow audit has no nightly run at all. Both are left to check-selection's step 2.
+
 ## What was checked
 
 - The CLI's type check (`bun run check` in `packages/tooling/tool/cli`): passes.
