@@ -1048,11 +1048,11 @@ describe("what a file is", () => {
 
 // The fixture boundary has the same arbitrary contract as the workbook models it feeds.
 it.prop("Recipe generates only valid values", [Arbitrary.schema(Recipe)], ([value]) => {
-  expect(S.is(Recipe)(value)).toBe(true)
+  assertTrue(S.is(Recipe)(value))
 })
 
 it.prop("SheetWrapper generates only valid values", [Arbitrary.schema(SheetWrapper)], ([value]) => {
-  expect(S.is(SheetWrapper)(value)).toBe(true)
+  assertTrue(S.is(SheetWrapper)(value))
 })
 
 it.effect(

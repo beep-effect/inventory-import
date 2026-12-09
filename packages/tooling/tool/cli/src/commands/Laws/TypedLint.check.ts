@@ -9,6 +9,10 @@
  *
  * - `typescript/no-base-to-string`: no value is written as its default string, which for an object is
  *   `[object Object]`: a message a person reads names the value's own text.
+ * - `typescript/no-useless-default-assignment`: no default is given where the types say the value is always there:
+ *   the code says only what can happen.
+ * - `typescript/no-implied-eval`: no code is run from text (`new Function`, a string handed to `setTimeout`), which
+ *   guards the Worker's code.
  *
  * What the law adds is that nothing is left unread and nothing is turned off, as for the other typed laws:
  *
@@ -20,7 +24,9 @@
  * That each file is read with its package's types is the deprecated-API law's to hold: it refuses a file no tsconfig
  * includes, so this law does not ask again.
  *
- * One folder is left out, by name (`leftOut`): `.agents/`, the agent skills, vendored as they were published.
+ * One folder is left out, by name (`leftOut`): `.agents/`, the agent skills, vendored as they were published. One
+ * file is left out for one rule, by name (`shapesTestRunsPrintedCode`): app-map's `Shapes.test.ts` for
+ * `no-implied-eval`, after the run, so the other rules still read it.
  *
  * @packageDocumentation
  */
@@ -40,6 +46,7 @@ import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { silencedBy } from "./internal/directives.ts"
+import type { TypedRuleUse } from "./internal/typedRule.ts"
 import { typedRuleCases, typedRuleFiles, typedRuleRead } from "./internal/typedRule.ts"
 
 /** The profile, from the root. */
@@ -50,7 +57,11 @@ const profile = ".oxlintrc.typed-lint.jsonc"
  *
  * @category constants
  */
-export const typedLintRules: A.NonEmptyReadonlyArray<string> = ["typescript/no-base-to-string"]
+export const typedLintRules: A.NonEmptyReadonlyArray<string> = [
+  "typescript/no-base-to-string",
+  "typescript/no-useless-default-assignment",
+  "typescript/no-implied-eval"
+]
 
 /**
  * The folders that are not read, each from the root with its closing slash. `.agents/` holds the agent skills, copied
@@ -58,6 +69,23 @@ export const typedLintRules: A.NonEmptyReadonlyArray<string> = ["typescript/no-b
  * The scratchpad is read: an experiment writes a value the way the package it graduates into will.
  */
 const leftOut: ReadonlyArray<string> = [".agents/"]
+
+/**
+ * The one file left out for one rule, from the root: it runs the Effect Schema source `map shapes` printed, to prove
+ * each decodes what was captured. Its findings of that rule are dropped after the run; the other rules' findings in it
+ * still count.
+ *
+ * decision: 2026-12-08-no-implied-eval-is-a-ci-law-with-app-map-shapes-test-exempt
+ */
+const shapesTestRunsPrintedCode = {
+  file: "packages/tooling/tool/app-map/test/Shapes.test.ts",
+  rule: "typescript/no-implied-eval"
+} as const
+
+/** Whether a finding is the exempt file's, of the rule it is left out for. */
+const exempt = (use: TypedRuleUse): boolean =>
+  use.rule === shapesTestRunsPrintedCode.rule &&
+  (use.place === shapesTestRunsPrintedCode.file || Str.startsWith(`${shapesTestRunsPrintedCode.file}:`)(use.place))
 
 /** A rule's own name, its plugin's spelling taken off: `no-base-to-string`. */
 const bareName = (rule: string): string => Str.replace(/^.*\//, "")(rule)
@@ -98,10 +126,13 @@ export const TypedLintFinding = S.TaggedUnion({
      * @category rendering
      */
     typedLintSentence: schema.match({
-      Clean: () => out(`typed-lint:check OK  ${A.join(typedLintRules, ", ")} found nothing (.agents/ is not read)`),
+      Clean: () =>
+        out(
+          `typed-lint:check OK  ${A.join(typedLintRules, ", ")} found nothing (.agents/ is not read; ${shapesTestRunsPrintedCode.file} is not read for ${shapesTestRunsPrintedCode.rule})`
+        ),
       Refused: () =>
         fail(
-          "a typed lint rule found a site. Fix the code, never turn the rule off: a value is written by its own text, a field of it or JSON.stringify, never as [object Object]:"
+          "a typed lint rule found a site. Fix the code, never turn the rule off: a value is written by its own text, a field of it or JSON.stringify, never as [object Object]; a default is given only where a value can be missing; no code is run from text:"
         ),
       At: ({ note, place, rule }) => err(`${place}  ${rule}  ${note}`),
       Unlisted: ({ why }) => fail(`git could not list the files, so none was checked: ${why}`),
@@ -316,7 +347,10 @@ export const typedLint = Effect.fn("TypedLint.typedLint")(function* (): Effect.f
     O.map((counts) => TypedLintFinding.cases.Unread.make(counts)),
     A.fromOption
   )
-  const uses = A.map(read.report.uses, (use) => TypedLintFinding.cases.At.make(use))
+  const uses = A.map(
+    A.filter(read.report.uses, (use) => !exempt(use)),
+    (use) => TypedLintFinding.cases.At.make(use)
+  )
   const problems = A.flatten<ReadonlyArray<ReadonlyArray<TypedLintFinding>>>([
     unread,
     A.map(read.comments, (comment) => TypedLintFinding.cases.Silenced.make(comment)),

@@ -584,7 +584,7 @@ export const PacketFromPath = S.String.check(
 ).pipe(
   S.decodeTo(PathHead, {
     decode: SchemaGetter.transform((path: string) => {
-      const [root = "", slug = ""] = Str.split("/")(path)
+      const [root, slug = ""] = Str.split("/")(path)
       return { root, slug }
     }),
     encode: SchemaGetter.forbidden(() => "a packet is not written back as a path")

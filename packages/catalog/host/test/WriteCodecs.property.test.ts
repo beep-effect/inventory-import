@@ -71,7 +71,7 @@ const shrunk = { kind: "Fact", payload: { ...unnamed.payload, byName: undefined 
 it.effect(
   "holds a name not recorded as none, never as an explicit undefined that JSON drops",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-    expect(S.is(JournalEntry.cases.Fact)(shrunk)).toBe(false)
+    assertFalse(S.is(JournalEntry.cases.Fact)(shrunk))
     const stored = yield* S.encodeEffect(JournalEntry.cases.Fact)(unnamed)
     expect(stored.payload).toBe('{"_tag":"Matched","matching":0,"change":0,"columns":""}')
     const back = yield* S.decodeEffect(JournalEntry.cases.Fact)(stored)

@@ -8,6 +8,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import { assertNone } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import type * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
@@ -200,7 +201,7 @@ describe("the mutants' Vitest service", () => {
         yield* TestClock.adjust("2 seconds")
         const answer = yield* Fiber.join(fiber)
         expect(Vitest.Answer.guards.Stopped(answer)).toBe(true)
-        expect(O.isNone(answer.report)).toBe(true)
+        assertNone(answer.report)
         expect(Str.includes("ran test/hang.test.ts")(answer.tail)).toBe(true)
         expect(Str.includes("still proving the rule")(answer.tail)).toBe(true)
         const log = yield* repo.text(repo.join(copy, "vitest.log"))

@@ -326,82 +326,96 @@ describe("StageImport through CatalogServerApi", () => {
   const upload = { importId, fileName: "November stock.csv", rows: 3, columns: columnsByHeading }
   const finish = { commandId: importId }
 
-  it.effect("the same command id returns the original receipt and records one staging event", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const host = yield* hostedOn(drafts)
-        const { member, server } = yield* host.clientsAs(sessionAs(ana))
-        const withPadding = { ...upload, fileName: `  ${upload.fileName}  ` }
-        const first = yield* server.StageImport(withPadding, { ...finish, consistency: "strong" })
-        const again = yield* server.StageImport(withPadding, finish)
-        expect(again).toEqual(first)
-        const history = yield* member.ImportStatus.list(importId, { atLeast: again.commits })
-        expect(A.map(history.entries, (entry) => entry.event)).toEqual([
-          ImportStaged.Event.make({
-            organizationId: ana.organizationId,
-            fileName: upload.fileName,
-            rows: upload.rows,
-            columns: upload.columns,
-            by: ana.memberId
+  it.effect(
+    "the same command id returns the original receipt and records one staging event",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | Effect.Error<ReturnType<Clients["server"]["StageImport"]>>
+      | Effect.Error<ReturnType<Clients["member"]["ImportStatus"]["list"]>>,
+      Scope.Scope
+    > {
+      const host = yield* hostedOn(drafts)
+      const { member, server } = yield* host.clientsAs(sessionAs(ana))
+      const withPadding = { ...upload, fileName: `  ${upload.fileName}  ` }
+      const first = yield* server.StageImport(withPadding, { ...finish, consistency: "strong" })
+      const again = yield* server.StageImport(withPadding, finish)
+      expect(again).toEqual(first)
+      const history = yield* member.ImportStatus.list(importId, { atLeast: again.commits })
+      expect(A.map(history.entries, (entry) => entry.event)).toEqual([
+        ImportStaged.Event.make({
+          organizationId: ana.organizationId,
+          fileName: upload.fileName,
+          rows: upload.rows,
+          columns: upload.columns,
+          by: ana.memberId
+        })
+      ])
+      expect(host.commits()).toBe(1)
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "a viewer cannot stage a file",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Effect.Success<ReturnType<Clients["server"]["StageImport"]>>,
+      Scope.Scope
+    > {
+      const host = yield* hostedOn(drafts)
+      const { server } = yield* host.clientsAs(sessionAs(priya))
+      const refused = yield* Effect.flip(server.StageImport(upload, finish))
+      expect(refused).toEqual(NotPermitted.make({ required: "editor" }))
+      expect(host.commits()).toBe(0)
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "a second command id for the same import is refused",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | Effect.Error<ReturnType<Clients["server"]["StageImport"]>>
+      | Effect.Success<ReturnType<Clients["server"]["StageImport"]>>,
+      Scope.Scope
+    > {
+      const host = yield* hostedOn(drafts)
+      const { server } = yield* host.clientsAs(sessionAs(ana))
+      yield* server.StageImport(upload, finish)
+      const refused = yield* Effect.flip(server.StageImport(upload, { commandId: "second-finish" }))
+      expect(refused).toEqual(AlreadyStaged.make({}))
+      expect(host.commits()).toBe(1)
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "staging opens the named draft at change 0 with the initial count and one upload Activity line",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Effect.Error<ReturnType<Clients["server"]["StageImport"]>> | QueryError<typeof ImportReview>,
+      Scope.Scope
+    > {
+      const host = yield* hostedOn(drafts)
+      const { member, server } = yield* host.clientsAs(sessionAs(ana))
+      const receipt = yield* server.StageImport(upload, finish)
+      const read = yield* member.ImportReview({ importId }, { atLeast: receipt.commits })
+      expect(read.place).toEqual(DraftPlace.make({ standing: "Open", change: 0 }))
+      expect(read.fileName).toBe("November stock.csv")
+      expect(read.progress.needsAtStart).toBe(3)
+      const written = yield* Ref.get(host.written)
+      expect(HashMap.get(written.starts, importId)).toMatchObject({
+        value: { fileName: "November stock.csv", needsAtStart: 3 }
+      })
+      expect(HashMap.get(written.places, importId)).toEqual(O.some(read.place))
+      expect(HashMap.get(written.activity, importId)).toEqual(
+        O.some([
+          DraftUploadActivity.make({
+            by: ana.memberId,
+            action: "UploadedAFile",
+            fact: O.some(ActivityFact.cases.Uploaded.make({ fileName: "November stock.csv", rows: 3 })),
+            detail: "November stock.csv: 3 rows staged, nothing imported yet"
           })
         ])
-        expect(host.commits()).toBe(1)
-      })
-    )
-  )
-
-  it.effect("a viewer cannot stage a file", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const host = yield* hostedOn(drafts)
-        const { server } = yield* host.clientsAs(sessionAs(priya))
-        const refused = yield* Effect.flip(server.StageImport(upload, finish))
-        expect(refused).toEqual(NotPermitted.make({ required: "editor" }))
-        expect(host.commits()).toBe(0)
-      })
-    )
-  )
-
-  it.effect("a second command id for the same import is refused", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const host = yield* hostedOn(drafts)
-        const { server } = yield* host.clientsAs(sessionAs(ana))
-        yield* server.StageImport(upload, finish)
-        const refused = yield* Effect.flip(server.StageImport(upload, { commandId: "second-finish" }))
-        expect(refused).toEqual(AlreadyStaged.make({}))
-        expect(host.commits()).toBe(1)
-      })
-    )
-  )
-
-  it.effect("staging opens the named draft at change 0 with the initial count and one upload Activity line", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const host = yield* hostedOn(drafts)
-        const { member, server } = yield* host.clientsAs(sessionAs(ana))
-        const receipt = yield* server.StageImport(upload, finish)
-        const read = yield* member.ImportReview({ importId }, { atLeast: receipt.commits })
-        expect(read.place).toEqual(DraftPlace.make({ standing: "Open", change: 0 }))
-        expect(read.fileName).toBe("November stock.csv")
-        expect(read.progress.needsAtStart).toBe(3)
-        const written = yield* Ref.get(host.written)
-        expect(HashMap.get(written.starts, importId)).toMatchObject({
-          value: { fileName: "November stock.csv", needsAtStart: 3 }
-        })
-        expect(HashMap.get(written.places, importId)).toEqual(O.some(read.place))
-        expect(HashMap.get(written.activity, importId)).toEqual(
-          O.some([
-            DraftUploadActivity.make({
-              by: ana.memberId,
-              action: "UploadedAFile",
-              fact: O.some(ActivityFact.cases.Uploaded.make({ fileName: "November stock.csv", rows: 3 })),
-              detail: "November stock.csv: 3 rows staged, nothing imported yet"
-            })
-          ])
-        )
-      })
-    )
+      )
+    }, Effect.scoped)
   )
 })
 
