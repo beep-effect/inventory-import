@@ -104,7 +104,7 @@ describe("a request's earlier tries, held", () => {
     rowId: "row-3",
     fields: [{ field: "unitCost" as const, made: 4 }],
     decided: 3,
-    asMade: replace,
+    then: replace,
     now: replace
   })
 
