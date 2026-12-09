@@ -41,7 +41,7 @@ const append: {
   (character: string): (word: O.Option<string>) => O.Option<string>
   (word: O.Option<string>, character: string): O.Option<string>
 } = dual(2, (word: O.Option<string>, character: string): O.Option<string> =>
-  O.some(`${O.match(word, { onNone: () => "", onSome: (text) => text })}${character}`)
+  O.some(`${O.getOrElse(word, () => "")}${character}`)
 )
 
 const endWord = (state: Lexing): Lexing =>
@@ -163,9 +163,9 @@ const createRefusal = (args: Words): string => {
 
 /** The refusal of `gh pr edit … --body…`, with the line that does the same through `pr body`. */
 const editRefusal = (args: Words): string => {
-  const target = O.match(
+  const target = O.getOrElse(
     A.findFirst(args, (word) => O.isSome(Str.match(/^\d+$/)(word))),
-    { onNone: () => "<number>", onSome: (number) => number }
+    () => "<number>"
   )
   const bodyFile = O.match(flagValue(args, "--body-file", "-F"), {
     onNone: () => "<file.md>",
@@ -179,9 +179,9 @@ const editRefusal = (args: Words): string => {
  * through the gate instead.
  */
 const mergeRefusal = (args: Words): string => {
-  const target = O.match(
+  const target = O.getOrElse(
     A.findFirst(args, (word) => O.isSome(Str.match(/^\d+$/)(word))),
-    { onNone: () => "<number>", onSome: (number) => number }
+    () => "<number>"
   )
   const auto = A.contains(args, "--auto")
     ? "\n--auto is gone for gated merges: it merges later, on a main nobody checked. --wait waits for the run instead."

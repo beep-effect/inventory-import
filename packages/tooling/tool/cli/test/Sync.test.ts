@@ -98,8 +98,8 @@ describe("the text a sync command reads and repairs", () => {
     expect(A.map(stringsIn(list)(config), (one) => one.value)).toEqual(["a", "b // not a comment", "nested"])
     const scripts = O.getOrThrow(objectOf("scripts")(config))
     expect(Str.slice(scripts.start, scripts.end)(config)).toBe('{ "check": "tsrs -p \\"x\\"" }')
-    expect(O.isNone(arrayOf("absent")(config))).toBe(true)
-    expect(O.isNone(arrayOf("open")('{ "open": ["never closed" }'))).toBe(true)
+    assertNone(arrayOf("absent")(config))
+    assertNone(arrayOf("open")('{ "open": ["never closed" }'))
     expect(lineAt(config)(list.start)).toBe(4)
   })
 

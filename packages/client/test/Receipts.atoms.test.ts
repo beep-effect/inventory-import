@@ -98,75 +98,72 @@ const answer: {
 )
 
 describe("a model read after a write", () => {
-  it.effect("waits for the write by its receipt, and drops the receipt from that read alone once it answered", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const memory = InMemory.make({ manual: true })
-        const host = yield* Layer.build(
-          Layer.mergeAll(countingOn(memory.layer), judging(O.none()).layer, signing(true))
-        )
-        const api = Layer.mergeAll(
-          CountingApi.layerClientInProcess.pipe(Layer.provide(Layer.succeedContext(host))),
-          Layer.succeedContext(host)
-        )
-        const signedIn = Atom.make(memberOf("mem_dana"))
-        const dana = yield* registryOnTestClock({ api, initialValues: [provideMember(signedIn)], idleTTL: O.none() })
-        const samSession = Atom.make(memberOf("mem_sam"))
-        const sam = yield* registryOnTestClock({ api, initialValues: [provideMember(samSession)], idleTTL: O.none() })
-        const received: Array<ReadonlyArray<Commit>> = []
-        const somethingElse = counting.queried(
-          (client, _get, atLeast) =>
-            Effect.suspend(() => {
-              received.push(atLeast)
-              return client.CounterRow({ counterId: counter }, { atLeast })
-            }),
-          { reactivityKeys: ["something else"], keep: "Unwatched" }
-        )
-        dana.mount(bump)
-        // The first bump, and the store has caught up with it.
-        dana.set(bump, { counterId: counter, by: 1 })
-        const first = yield* answer(dana, bump)
-        yield* memory.control.drain
-        dana.mount(row)
-        dana.mount(rowAtOnce)
-        dana.mount(rowUnwaited)
-        const before = yield* Effect.all([answer(dana, row), answer(dana, rowAtOnce), answer(dana, rowUnwaited)], {
-          concurrency: 1
-        })
-        expect(before).toEqual([1, 1, 1])
-        // The second bump, and the store is held one event behind it.
-        dana.set(bump, { counterId: counter, by: 2 })
-        const second = yield* answer(dana, bump)
-        expect(second).not.toEqual(first)
-        // Asked again under the bump's keys: without the receipt, or from a query that waits for nothing, the old row.
-        const stale = yield* Effect.all([answer(dana, rowAtOnce), answer(dana, rowUnwaited)], {
-          concurrency: 1
-        })
-        expect(stale).toEqual([1, 1])
-        dana.mount(somethingElse)
-        const unrelated = yield* answer(dana, somethingElse)
-        expect([unrelated, received]).toEqual([1, [[]]])
-        // With it: waiting until the store holds the write, then the new row, the first time it answers.
-        expect(dana.get(row).waiting).toBe(true)
-        yield* memory.control.drain
-        yield* TestClock.adjust("100 millis")
-        const after = yield* answer(dana, row)
-        expect(after).toBe(3)
-        yield* settle
-        // Gone from the read that answered with it; still owed by the read that has not asked; never owed by a read
-        // under other keys; and none on another member's page.
-        expect(row.receiptsOf(dana)).toEqual([])
-        expect([
-          rowElsewhere.receiptsOf(dana),
-          somethingElse.receiptsOf(dana),
-          row.receiptsOf(sam),
-          rowElsewhere.receiptsOf(sam)
-        ]).toEqual([[...first.commits, ...second.commits], [], [], []])
-        // The same page signed in as somebody else: what was owed for Dana is not theirs.
-        dana.set(signedIn, memberOf("mem_lee"))
-        expect(rowElsewhere.receiptsOf(dana)).toEqual([])
+  it.effect(
+    "waits for the write by its receipt, and drops the receipt from that read alone once it answered",
+    Effect.fnUntraced(function* () {
+      const memory = InMemory.make({ manual: true })
+      const host = yield* Layer.build(Layer.mergeAll(countingOn(memory.layer), judging(O.none()).layer, signing(true)))
+      const api = Layer.mergeAll(
+        CountingApi.layerClientInProcess.pipe(Layer.provide(Layer.succeedContext(host))),
+        Layer.succeedContext(host)
+      )
+      const signedIn = Atom.make(memberOf("mem_dana"))
+      const dana = yield* registryOnTestClock({ api, initialValues: [provideMember(signedIn)], idleTTL: O.none() })
+      const samSession = Atom.make(memberOf("mem_sam"))
+      const sam = yield* registryOnTestClock({ api, initialValues: [provideMember(samSession)], idleTTL: O.none() })
+      const received: Array<ReadonlyArray<Commit>> = []
+      const somethingElse = counting.queried(
+        (client, _get, atLeast) =>
+          Effect.suspend(() => {
+            received.push(atLeast)
+            return client.CounterRow({ counterId: counter }, { atLeast })
+          }),
+        { reactivityKeys: ["something else"], keep: "Unwatched" }
+      )
+      dana.mount(bump)
+      // The first bump, and the store has caught up with it.
+      dana.set(bump, { counterId: counter, by: 1 })
+      const first = yield* answer(dana, bump)
+      yield* memory.control.drain
+      dana.mount(row)
+      dana.mount(rowAtOnce)
+      dana.mount(rowUnwaited)
+      const before = yield* Effect.all([answer(dana, row), answer(dana, rowAtOnce), answer(dana, rowUnwaited)], {
+        concurrency: 1
       })
-    )
+      expect(before).toEqual([1, 1, 1])
+      // The second bump, and the store is held one event behind it.
+      dana.set(bump, { counterId: counter, by: 2 })
+      const second = yield* answer(dana, bump)
+      expect(second).not.toEqual(first)
+      // Asked again under the bump's keys: without the receipt, or from a query that waits for nothing, the old row.
+      const stale = yield* Effect.all([answer(dana, rowAtOnce), answer(dana, rowUnwaited)], {
+        concurrency: 1
+      })
+      expect(stale).toEqual([1, 1])
+      dana.mount(somethingElse)
+      const unrelated = yield* answer(dana, somethingElse)
+      expect([unrelated, received]).toEqual([1, [[]]])
+      // With it: waiting until the store holds the write, then the new row, the first time it answers.
+      expect(dana.get(row).waiting).toBe(true)
+      yield* memory.control.drain
+      yield* TestClock.adjust("100 millis")
+      const after = yield* answer(dana, row)
+      expect(after).toBe(3)
+      yield* settle
+      // Gone from the read that answered with it; still owed by the read that has not asked; never owed by a read
+      // under other keys; and none on another member's page.
+      expect(row.receiptsOf(dana)).toEqual([])
+      expect([
+        rowElsewhere.receiptsOf(dana),
+        somethingElse.receiptsOf(dana),
+        row.receiptsOf(sam),
+        rowElsewhere.receiptsOf(sam)
+      ]).toEqual([[...first.commits, ...second.commits], [], [], []])
+      // The same page signed in as somebody else: what was owed for Dana is not theirs.
+      dana.set(signedIn, memberOf("mem_lee"))
+      expect(rowElsewhere.receiptsOf(dana)).toEqual([])
+    }, Effect.scoped)
   )
 })
 

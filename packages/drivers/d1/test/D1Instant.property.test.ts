@@ -6,6 +6,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -35,8 +36,8 @@ describe("a moment as D1 stores it", () => {
     Effect.fnUntraced(function* (text: string): Effect.fn.Return<void, DateTime.Utc | string> {
       const unread = yield* Effect.flip(D1Instant.decodeEffect(text))
       const unbound = yield* DateTime.makeUnsafe(text).pipe(D1Instant.encodeEffect, Effect.flip)
-      expect(S.isSchemaError(unread)).toBe(true)
-      expect(S.isSchemaError(unbound)).toBe(true)
+      assertTrue(S.isSchemaError(unread))
+      assertTrue(S.isSchemaError(unbound))
     })
   )
 

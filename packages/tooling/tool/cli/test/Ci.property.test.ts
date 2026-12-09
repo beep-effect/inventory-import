@@ -6,6 +6,7 @@
  */
 
 import { expect, prop } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
@@ -29,7 +30,7 @@ import {
 
 const generates = (named: { readonly name: string; readonly schema: S.Constraint }) =>
   prop(`${named.name} generates only valid values`, [Arbitrary.schema(named.schema)], ([value]) => {
-    expect(S.is(named.schema)(value)).toBe(true)
+    assertTrue(S.is(named.schema)(value))
   })
 
 generates({ name: "RunnerLine", schema: RunnerLine })

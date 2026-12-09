@@ -454,430 +454,407 @@ const lookingAt = Effect.fn("lookingAt")(function* (
 })
 
 describe("a model's command", () => {
-  it.effect("is one command per press: each press is decided once, under its own command id", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const host = yield* hosted(noExpiry.pipe(judging))
-        const client = recording(host, false)
-        const { registry } = yield* page(client.layer, memberOf("mem_dana", "org_prairie"), letGoAtOnce)
-        registry.mount(bump)
-        const counter = CounterIds.press
-        registry.set(bump, { counterId: counter, by: 2 })
-        yield* settle
-        const first = yield* answered(registry, O.none(), bump)
-        registry.set(bump, { counterId: counter, by: 3 })
-        yield* settle
-        const second = yield* answered(registry, O.some(first), bump)
-        // Two presses, two ids, two events: the view folded both.
-        expect([first.version, second.version, A.dedupe(client.sent.current).length]).toEqual([1, 2, 2])
-        const held = yield* totalHeld(host, counter, second)
-        expect(held).toEqual({ total: 5 })
-      })
-    )
+  it.effect(
+    "is one command per press: each press is decided once, under its own command id",
+    Effect.fnUntraced(function* () {
+      const host = yield* hosted(noExpiry.pipe(judging))
+      const client = recording(host, false)
+      const { registry } = yield* page(client.layer, memberOf("mem_dana", "org_prairie"), letGoAtOnce)
+      registry.mount(bump)
+      const counter = CounterIds.press
+      registry.set(bump, { counterId: counter, by: 2 })
+      yield* settle
+      const first = yield* answered(registry, O.none(), bump)
+      registry.set(bump, { counterId: counter, by: 3 })
+      yield* settle
+      const second = yield* answered(registry, O.some(first), bump)
+      // Two presses, two ids, two events: the view folded both.
+      expect([first.version, second.version, A.dedupe(client.sent.current).length]).toEqual([1, 2, 2])
+      const held = yield* totalHeld(host, counter, second)
+      expect(held).toEqual({ total: 5 })
+    }, Effect.scoped)
   )
 
-  it.effect("is sent again with the same command id after a failure that may pass, and decided once", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const host = yield* hosted(noExpiry.pipe(judging))
-        const client = recording(host, true)
-        const { registry } = yield* page(client.layer, memberOf("mem_dana", "org_prairie"), letGoAtOnce)
-        registry.mount(bump)
-        const counter = CounterIds.resend
-        registry.set(bump, { counterId: counter, by: 7 })
-        yield* sentAgain
-        const receipt = yield* answered(registry, O.none(), bump)
-        // Sent twice, with one id: the second answer is the first receipt, of the one event.
-        expect([client.sent.current.length, A.dedupe(client.sent.current).length, receipt.version]).toEqual([2, 1, 1])
-        const held = yield* totalHeld(host, counter, receipt)
-        expect(held).toEqual({ total: 7 })
-      })
-    )
+  it.effect(
+    "is sent again with the same command id after a failure that may pass, and decided once",
+    Effect.fnUntraced(function* () {
+      const host = yield* hosted(noExpiry.pipe(judging))
+      const client = recording(host, true)
+      const { registry } = yield* page(client.layer, memberOf("mem_dana", "org_prairie"), letGoAtOnce)
+      registry.mount(bump)
+      const counter = CounterIds.resend
+      registry.set(bump, { counterId: counter, by: 7 })
+      yield* sentAgain
+      const receipt = yield* answered(registry, O.none(), bump)
+      // Sent twice, with one id: the second answer is the first receipt, of the one event.
+      expect([client.sent.current.length, A.dedupe(client.sent.current).length, receipt.version]).toEqual([2, 1, 1])
+      const held = yield* totalHeld(host, counter, receipt)
+      expect(held).toEqual({ total: 7 })
+    }, Effect.scoped)
   )
 
-  it.effect("asks again the HTTP reads that show what it changed, once it succeeds", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const host = yield* hosted(noExpiry.pipe(judging))
-        const { registry } = yield* page(served(host).layer, memberOf("mem_dana", "org_prairie"), letGoAtOnce)
-        // A read that shows the counter totals, counting how often it is asked.
-        const asked = MutableRef.make(0)
-        const totals = counting.query(() => Effect.sync(() => MutableRef.incrementAndGet(asked)), {
-          keep: "Unwatched",
-          reactivityKeys: O.some(["counter totals"])
-        })
-        registry.mount(totals)
-        registry.mount(bumpShown)
-        yield* settle
-        const askedFirst = yield* found(() => AsyncResult.value(registry.get(totals)))
-        registry.set(bumpShown, { counterId: CounterIds.asked, by: 1 })
-        yield* settle
-        yield* answered(registry, O.none(), bumpShown)
-        yield* settle
-        const askedAfter = yield* found(() =>
-          registry.get(totals).pipe(
-            AsyncResult.value,
-            O.filter((now) => now > 1)
-          )
+  it.effect(
+    "asks again the HTTP reads that show what it changed, once it succeeds",
+    Effect.fnUntraced(function* () {
+      const host = yield* hosted(noExpiry.pipe(judging))
+      const { registry } = yield* page(served(host).layer, memberOf("mem_dana", "org_prairie"), letGoAtOnce)
+      // A read that shows the counter totals, counting how often it is asked.
+      const asked = MutableRef.make(0)
+      const totals = counting.query(() => Effect.sync(() => MutableRef.incrementAndGet(asked)), {
+        keep: "Unwatched",
+        reactivityKeys: O.some(["counter totals"])
+      })
+      registry.mount(totals)
+      registry.mount(bumpShown)
+      yield* settle
+      const askedFirst = yield* found(() => AsyncResult.value(registry.get(totals)))
+      registry.set(bumpShown, { counterId: CounterIds.asked, by: 1 })
+      yield* settle
+      yield* answered(registry, O.none(), bumpShown)
+      yield* settle
+      const askedAfter = yield* found(() =>
+        registry.get(totals).pipe(
+          AsyncResult.value,
+          O.filter((now) => now > 1)
         )
-        expect([askedFirst, askedAfter]).toEqual([1, 2])
-      })
-    )
+      )
+      expect([askedFirst, askedAfter]).toEqual([1, 2])
+    }, Effect.scoped)
   )
 })
 
 describe("a watched key", () => {
-  it.effect("changes on another member's open page when a command changes it, with nothing asked again", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const host = yield* hosted(noExpiry.pipe(judging))
-        const dana = yield* page(served(host).layer, memberOf("mem_dana", "org_prairie"), letGoAtOnce)
-        const observer = served(host)
-        const sam = yield* page(observer.layer, memberOf("mem_sam", "org_prairie"), letGoAtOnce)
-        const counter = CounterIds.shared
-        dana.registry.mount(bump)
-        const looking = sam.registry.mount(total(counter))
-        yield* readJudged
-        yield* firstSnapshot(sam.registry, counter)
-        dana.registry.set(bump, { counterId: counter, by: 4 })
-        yield* settle
-        const four = yield* showsTotal(sam.registry, counter, 4)
-        expect([observer.opened.current, observer.closed.current]).toEqual([[keyOf("mem_sam/org_prairie")], []])
-        dana.registry.set(bump, { counterId: counter, by: 6 })
-        yield* settle
-        const ten = yield* showsTotal(sam.registry, counter, 10)
-        expect([four, ten]).toEqual([4, 10])
-        expect([observer.opened.current, observer.closed.current]).toEqual([[keyOf("mem_sam/org_prairie")], []])
-        looking()
-      })
-    )
+  it.effect(
+    "changes on another member's open page when a command changes it, with nothing asked again",
+    Effect.fnUntraced(function* () {
+      const host = yield* hosted(noExpiry.pipe(judging))
+      const dana = yield* page(served(host).layer, memberOf("mem_dana", "org_prairie"), letGoAtOnce)
+      const observer = served(host)
+      const sam = yield* page(observer.layer, memberOf("mem_sam", "org_prairie"), letGoAtOnce)
+      const counter = CounterIds.shared
+      dana.registry.mount(bump)
+      const looking = sam.registry.mount(total(counter))
+      yield* readJudged
+      yield* firstSnapshot(sam.registry, counter)
+      dana.registry.set(bump, { counterId: counter, by: 4 })
+      yield* settle
+      const four = yield* showsTotal(sam.registry, counter, 4)
+      expect([observer.opened.current, observer.closed.current]).toEqual([[keyOf("mem_sam/org_prairie")], []])
+      dana.registry.set(bump, { counterId: counter, by: 6 })
+      yield* settle
+      const ten = yield* showsTotal(sam.registry, counter, 10)
+      expect([four, ten]).toEqual([4, 10])
+      expect([observer.opened.current, observer.closed.current]).toEqual([[keyOf("mem_sam/org_prairie")], []])
+      looking()
+    }, Effect.scoped)
   )
 
-  it.effect("ends in the view's own refusal once the key may no longer be read", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const host = yield* hosted(noExpiry.pipe(judging))
-        const { registry } = yield* page(served(host).layer, memberOf("mem_dana", "org_prairie"), letGoAtOnce)
-        const counter = CounterIds.refused
-        registry.mount(bump)
-        const looking = registry.mount(total(counter))
-        registry.set(bump, { counterId: counter, by: 60 })
-        yield* readJudged
-        yield* showsTotal(registry, counter, 60)
-        registry.set(bump, { counterId: counter, by: 50 })
-        yield* settle
-        const refused = yield* found(() => {
-          const now = registry.get(total(counter))
-          return AsyncResult.isFailure(now) ? O.some(now.cause.pipe(Cause.squash)) : O.none()
-        })
-        expect(refused).toBeInstanceOf(TooHigh)
-        looking()
+  it.effect(
+    "ends in the view's own refusal once the key may no longer be read",
+    Effect.fnUntraced(function* () {
+      const host = yield* hosted(noExpiry.pipe(judging))
+      const { registry } = yield* page(served(host).layer, memberOf("mem_dana", "org_prairie"), letGoAtOnce)
+      const counter = CounterIds.refused
+      registry.mount(bump)
+      const looking = registry.mount(total(counter))
+      registry.set(bump, { counterId: counter, by: 60 })
+      yield* readJudged
+      yield* showsTotal(registry, counter, 60)
+      registry.set(bump, { counterId: counter, by: 50 })
+      yield* settle
+      const refused = yield* found(() => {
+        const now = registry.get(total(counter))
+        return AsyncResult.isFailure(now) ? O.some(now.cause.pipe(Cause.squash)) : O.none()
       })
-    )
+      expect(refused).toBeInstanceOf(TooHigh)
+      looking()
+    }, Effect.scoped)
   )
 
   it.effect(
     "is opened for the page's member, closed at once for the organization it left, and starts from nothing",
-    () =>
-      Effect.scoped(
-        Effect.gen(function* () {
-          const host = yield* hosted(noExpiry.pipe(judging))
-          const client = served(host)
-          const { registry, signedIn } = yield* page(client.layer, memberOf("mem_lee", "org_prairie"), appIdle)
-          const counter = CounterIds.switched
-          registry.mount(bump)
-          const looking = registry.mount(total(counter))
-          registry.set(bump, { counterId: counter, by: 9 })
-          yield* readJudged
-          yield* showsTotal(registry, counter, 9)
-          registry.set(signedIn, memberOf("mem_lee", "org_harbor"))
-          // The other organization's read: waiting, with nothing of the last one's state.
-          const switched = registry.get(total(counter))
-          expect([switched.waiting, switched.pipe(AsyncResult.value, O.isNone)]).toEqual([true, true])
-          // With no real time passed, so well within the 400 ms the registry keeps an atom nobody reads: the left
-          // organization's watch is closed.
-          yield* settle
-          expect([client.opened.current, client.closed.current]).toEqual([
-            [keyOf("mem_lee/org_prairie"), keyOf("mem_lee/org_harbor")],
-            [keyOf("mem_lee/org_prairie")]
-          ])
-          expect(heldReadMembers()).not.toContainEqual(keyOf("mem_lee/org_prairie"))
-          yield* readJudged
-          const again = yield* showsTotal(registry, counter, 9)
-          expect(again).toBe(9)
-          looking()
-          forgetReads()
-        })
-      )
+    Effect.fnUntraced(function* () {
+      const host = yield* hosted(noExpiry.pipe(judging))
+      const client = served(host)
+      const { registry, signedIn } = yield* page(client.layer, memberOf("mem_lee", "org_prairie"), appIdle)
+      const counter = CounterIds.switched
+      registry.mount(bump)
+      const looking = registry.mount(total(counter))
+      registry.set(bump, { counterId: counter, by: 9 })
+      yield* readJudged
+      yield* showsTotal(registry, counter, 9)
+      registry.set(signedIn, memberOf("mem_lee", "org_harbor"))
+      // The other organization's read: waiting, with nothing of the last one's state.
+      const switched = registry.get(total(counter))
+      expect([switched.waiting, switched.pipe(AsyncResult.value, O.isNone)]).toEqual([true, true])
+      // With no real time passed, so well within the 400 ms the registry keeps an atom nobody reads: the left
+      // organization's watch is closed.
+      yield* settle
+      expect([client.opened.current, client.closed.current]).toEqual([
+        [keyOf("mem_lee/org_prairie"), keyOf("mem_lee/org_harbor")],
+        [keyOf("mem_lee/org_prairie")]
+      ])
+      expect(heldReadMembers()).not.toContainEqual(keyOf("mem_lee/org_prairie"))
+      yield* readJudged
+      const again = yield* showsTotal(registry, counter, 9)
+      expect(again).toBe(9)
+      looking()
+      forgetReads()
+    }, Effect.scoped)
   )
 
-  it.effect("kept while nobody looks, is closed at once when the person signs out or another signs in", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const { client, registry, signedIn, leave } = yield* lookingAt(CounterIds.left)
-        const counter = CounterIds.left
-        const dana = memberOf("mem_dana", "org_prairie")
-        // The person leaves the screen: for the same member the watch is kept open.
-        leave()
-        yield* sweptAfterLeave
-        expect([client.closed.current, heldReadMembers()]).toEqual([[], [keyOf("mem_dana/org_prairie")]])
-        // Signed out: the watch nobody looks at is closed, without waiting for its five minutes or a `forgetReads`.
-        registry.set(signedIn, O.none())
-        yield* settle
-        expect([client.closed.current, heldReadMembers()]).toEqual([[keyOf("mem_dana/org_prairie")], []])
-        // Signed in again as somebody else and back: each member's is opened anew and closed when the page leaves them.
-        registry.set(signedIn, memberOf("mem_sam", "org_prairie"))
-        const looking = registry.mount(total(counter))
-        yield* readJudged
-        yield* showsTotal(registry, counter, 1)
-        registry.set(signedIn, dana)
-        yield* readJudged
-        looking()
-        expect([client.opened.current, client.closed.current]).toEqual([
-          [keyOf("mem_dana/org_prairie"), keyOf("mem_sam/org_prairie"), keyOf("mem_dana/org_prairie")],
-          [keyOf("mem_dana/org_prairie"), keyOf("mem_sam/org_prairie")]
-        ])
-        forgetReads()
-      })
-    )
+  it.effect(
+    "kept while nobody looks, is closed at once when the person signs out or another signs in",
+    Effect.fnUntraced(function* () {
+      const { client, registry, signedIn, leave } = yield* lookingAt(CounterIds.left)
+      const counter = CounterIds.left
+      const dana = memberOf("mem_dana", "org_prairie")
+      // The person leaves the screen: for the same member the watch is kept open.
+      leave()
+      yield* sweptAfterLeave
+      expect([client.closed.current, heldReadMembers()]).toEqual([[], [keyOf("mem_dana/org_prairie")]])
+      // Signed out: the watch nobody looks at is closed, without waiting for its five minutes or a `forgetReads`.
+      registry.set(signedIn, O.none())
+      yield* settle
+      expect([client.closed.current, heldReadMembers()]).toEqual([[keyOf("mem_dana/org_prairie")], []])
+      // Signed in again as somebody else and back: each member's is opened anew and closed when the page leaves them.
+      registry.set(signedIn, memberOf("mem_sam", "org_prairie"))
+      const looking = registry.mount(total(counter))
+      yield* readJudged
+      yield* showsTotal(registry, counter, 1)
+      registry.set(signedIn, dana)
+      yield* readJudged
+      looking()
+      expect([client.opened.current, client.closed.current]).toEqual([
+        [keyOf("mem_dana/org_prairie"), keyOf("mem_sam/org_prairie"), keyOf("mem_dana/org_prairie")],
+        [keyOf("mem_dana/org_prairie"), keyOf("mem_sam/org_prairie")]
+      ])
+      forgetReads()
+    }, Effect.scoped)
   )
 
-  it.effect("kept while nobody looks, is closed when `forgetReads` lets go of every read", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const { client, leave } = yield* lookingAt(CounterIds.forgotten)
-        leave()
-        yield* sweptAfterLeave
-        expect([client.closed.current, heldReadMembers()]).toEqual([[], [keyOf("mem_dana/org_prairie")]])
-        // What a sign-out from the page does (`leavePage`): the watch kept for the same member is closed now.
-        forgetReads()
-        yield* settle
-        expect([client.closed.current, heldReadMembers()]).toEqual([[keyOf("mem_dana/org_prairie")], []])
-      })
-    )
+  it.effect(
+    "kept while nobody looks, is closed when `forgetReads` lets go of every read",
+    Effect.fnUntraced(function* () {
+      const { client, leave } = yield* lookingAt(CounterIds.forgotten)
+      leave()
+      yield* sweptAfterLeave
+      expect([client.closed.current, heldReadMembers()]).toEqual([[], [keyOf("mem_dana/org_prairie")]])
+      // What a sign-out from the page does (`leavePage`): the watch kept for the same member is closed now.
+      forgetReads()
+      yield* settle
+      expect([client.closed.current, heldReadMembers()]).toEqual([[keyOf("mem_dana/org_prairie")], []])
+    }, Effect.scoped)
   )
 
-  it.effect("let go by `forgetReads` while it is looked at, is not kept when the screen then leaves it", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const dana = keyOf("mem_dana/org_prairie")
-        const { client, leave } = yield* lookingAt(CounterIds.forgottenLooked)
-        // `leavePage` lets go of every read, and then the screen leaves: the watch let go is closed, and none is opened
-        // again for the person the page is leaving, so nothing is kept.
-        forgetReads()
-        leave()
-        yield* sweptAfterLeave
-        expect([client.opened.current, client.closed.current, heldReadMembers()]).toEqual([[dana], [dana], []])
-      })
-    )
+  it.effect(
+    "let go by `forgetReads` while it is looked at, is not kept when the screen then leaves it",
+    Effect.fnUntraced(function* () {
+      const dana = keyOf("mem_dana/org_prairie")
+      const { client, leave } = yield* lookingAt(CounterIds.forgottenLooked)
+      // `leavePage` lets go of every read, and then the screen leaves: the watch let go is closed, and none is opened
+      // again for the person the page is leaving, so nothing is kept.
+      forgetReads()
+      leave()
+      yield* sweptAfterLeave
+      expect([client.opened.current, client.closed.current, heldReadMembers()]).toEqual([[dana], [dana], []])
+    }, Effect.scoped)
   )
 
   it.effect(
     "let go by `forgetReads` while the screen shows it, is closed, and none is opened until it is refreshed",
-    () =>
-      Effect.scoped(
-        Effect.gen(function* () {
-          const counter = CounterIds.forgottenShown
-          const dana = keyOf("mem_dana/org_prairie")
-          const { client, registry, leave } = yield* lookingAt(counter)
-          // The screen still shows it: the watch is closed all the same, and the screen waits, with nothing of its state.
-          forgetReads()
-          yield* settle
-          const waiting = registry.get(total(counter))
-          expect([client.opened.current, client.closed.current, AsyncResult.isInitial(waiting)]).toEqual([
-            [dana],
-            [dana],
-            true
-          ])
-          // A change pushed meanwhile opens nothing for the member the page is leaving.
-          registry.set(bump, { counterId: counter, by: 2 })
-          yield* settle
-          yield* answered(registry, O.none(), bump)
-          yield* readJudged
-          expect([client.opened.current, shown(registry, counter)]).toEqual([[dana], O.none()])
-          // A refresh opens one watch again, which shows the state as it is now.
-          registry.refresh(total(counter))
-          yield* readJudged
-          const again = yield* showsTotal(registry, counter, 3)
-          expect([again, client.opened.current, client.closed.current]).toEqual([3, [dana, dana], [dana]])
-          leave()
-          forgetReads()
-        })
-      )
+    Effect.fnUntraced(function* () {
+      const counter = CounterIds.forgottenShown
+      const dana = keyOf("mem_dana/org_prairie")
+      const { client, registry, leave } = yield* lookingAt(counter)
+      // The screen still shows it: the watch is closed all the same, and the screen waits, with nothing of its state.
+      forgetReads()
+      yield* settle
+      const waiting = registry.get(total(counter))
+      expect([client.opened.current, client.closed.current, AsyncResult.isInitial(waiting)]).toEqual([
+        [dana],
+        [dana],
+        true
+      ])
+      // A change pushed meanwhile opens nothing for the member the page is leaving.
+      registry.set(bump, { counterId: counter, by: 2 })
+      yield* settle
+      yield* answered(registry, O.none(), bump)
+      yield* readJudged
+      expect([client.opened.current, shown(registry, counter)]).toEqual([[dana], O.none()])
+      // A refresh opens one watch again, which shows the state as it is now.
+      registry.refresh(total(counter))
+      yield* readJudged
+      const again = yield* showsTotal(registry, counter, 3)
+      expect([again, client.opened.current, client.closed.current]).toEqual([3, [dana, dana], [dana]])
+      leave()
+      forgetReads()
+    }, Effect.scoped)
   )
 
-  it.effect("let go by `forgetReads` while the screen shows it, opens a watch for the next member the page has", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const counter = CounterIds.forgottenShown
-        const { client, registry, signedIn, leave } = yield* lookingAt(counter)
-        forgetReads()
-        yield* settle
-        registry.set(signedIn, memberOf("mem_sam", "org_prairie"))
-        yield* readJudged
-        const now = yield* showsTotal(registry, counter, 1)
-        expect([now, client.opened.current, client.closed.current]).toEqual([
-          1,
-          [keyOf("mem_dana/org_prairie"), keyOf("mem_sam/org_prairie")],
-          [keyOf("mem_dana/org_prairie")]
-        ])
-        leave()
-        forgetReads()
-      })
-    )
+  it.effect(
+    "let go by `forgetReads` while the screen shows it, opens a watch for the next member the page has",
+    Effect.fnUntraced(function* () {
+      const counter = CounterIds.forgottenShown
+      const { client, registry, signedIn, leave } = yield* lookingAt(counter)
+      forgetReads()
+      yield* settle
+      registry.set(signedIn, memberOf("mem_sam", "org_prairie"))
+      yield* readJudged
+      const now = yield* showsTotal(registry, counter, 1)
+      expect([now, client.opened.current, client.closed.current]).toEqual([
+        1,
+        [keyOf("mem_dana/org_prairie"), keyOf("mem_sam/org_prairie")],
+        [keyOf("mem_dana/org_prairie")]
+      ])
+      leave()
+      forgetReads()
+    }, Effect.scoped)
   )
 
-  it.effect("kept while nobody looks, is closed when its five minutes run out, and a return opens it anew", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const counter = CounterIds.expired
-        const { client, registry, leave } = yield* lookingAt(counter)
-        leave()
-        yield* sweptAfterLeave
-        expect([client.closed.current, heldReadMembers()]).toEqual([[], [keyOf("mem_dana/org_prairie")]])
-        yield* fiveMinutesPass
-        // Nothing holds it any more, and nothing names the member it was held for.
-        expect([client.closed.current, heldReadMembers()]).toEqual([[keyOf("mem_dana/org_prairie")], []])
-        const back = registry.mount(total(counter))
-        yield* readJudged
-        yield* showsTotal(registry, counter, 1)
-        back()
-        expect(client.opened.current).toEqual([keyOf("mem_dana/org_prairie"), keyOf("mem_dana/org_prairie")])
-        forgetReads()
-      })
-    )
+  it.effect(
+    "kept while nobody looks, is closed when its five minutes run out, and a return opens it anew",
+    Effect.fnUntraced(function* () {
+      const counter = CounterIds.expired
+      const { client, registry, leave } = yield* lookingAt(counter)
+      leave()
+      yield* sweptAfterLeave
+      expect([client.closed.current, heldReadMembers()]).toEqual([[], [keyOf("mem_dana/org_prairie")]])
+      yield* fiveMinutesPass
+      // Nothing holds it any more, and nothing names the member it was held for.
+      expect([client.closed.current, heldReadMembers()]).toEqual([[keyOf("mem_dana/org_prairie")], []])
+      const back = registry.mount(total(counter))
+      yield* readJudged
+      yield* showsTotal(registry, counter, 1)
+      back()
+      expect(client.opened.current).toEqual([keyOf("mem_dana/org_prairie"), keyOf("mem_dana/org_prairie")])
+      forgetReads()
+    }, Effect.scoped)
   )
 
-  it.effect("looked at again, is no longer held: its five minutes run only while nobody looks", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const counter = CounterIds.returned
-        const { client, registry, leave } = yield* lookingAt(counter)
-        leave()
-        yield* sweptAfterLeave
-        const back = registry.mount(total(counter))
-        yield* settle
-        // Five minutes on a screen that shows it: the watch is the same one, still the member's.
-        yield* fiveMinutesPass
-        expect([client.closed.current, heldReadMembers()]).toEqual([[], [keyOf("mem_dana/org_prairie")]])
-        // The screen leaves it again: kept, as on the first leave.
-        back()
-        yield* sweptAfterLeave
-        expect([client.opened.current, client.closed.current, heldReadMembers()]).toEqual([
-          [keyOf("mem_dana/org_prairie")],
-          [],
-          [keyOf("mem_dana/org_prairie")]
-        ])
-        forgetReads()
-      })
-    )
+  it.effect(
+    "looked at again, is no longer held: its five minutes run only while nobody looks",
+    Effect.fnUntraced(function* () {
+      const counter = CounterIds.returned
+      const { client, registry, leave } = yield* lookingAt(counter)
+      leave()
+      yield* sweptAfterLeave
+      const back = registry.mount(total(counter))
+      yield* settle
+      // Five minutes on a screen that shows it: the watch is the same one, still the member's.
+      yield* fiveMinutesPass
+      expect([client.closed.current, heldReadMembers()]).toEqual([[], [keyOf("mem_dana/org_prairie")]])
+      // The screen leaves it again: kept, as on the first leave.
+      back()
+      yield* sweptAfterLeave
+      expect([client.opened.current, client.closed.current, heldReadMembers()]).toEqual([
+        [keyOf("mem_dana/org_prairie")],
+        [],
+        [keyOf("mem_dana/org_prairie")]
+      ])
+      forgetReads()
+    }, Effect.scoped)
   )
 
   it.effect(
     "is kept open while nobody looks, so a return shows its state at once, with the watch not opened again",
-    () =>
-      Effect.scoped(
-        Effect.gen(function* () {
-          // The library's wall clock, for the idle sweep the test crosses, faked before the registry sets a timer.
-          yield* libraryClockFaked
-          const judge = noExpiry.pipe(judging)
-          const host = yield* hosted(judge)
-          // The registry lets an atom nobody reads go 50 ms later (the app's: 400 ms).
-          const { registry } = yield* page(served(host).layer, memberOf("mem_dana", "org_prairie"), O.some(50))
-          const counter = CounterIds.kept
-          registry.mount(bump)
-          const leave = registry.mount(total(counter))
-          registry.set(bump, { counterId: counter, by: 5 })
-          yield* readJudged
-          yield* showsTotal(registry, counter, 5)
-          const judgedBefore = judge.judged.current
-          // The person leaves the screen; meanwhile someone changes the counter; the person comes back.
-          leave()
-          yield* sweptAfterLeave
-          const before = registry.get(bump)
-          registry.set(bump, { counterId: counter, by: 2 })
-          yield* settle
-          yield* answered(registry, AsyncResult.value(before), bump)
-          yield* readJudged
-          const back = registry.mount(total(counter))
-          // At once: the state the watch kept following while nobody looked, never a skeleton, from the same watch.
-          expect([shown(registry, counter), judge.judged.current - judgedBefore]).toEqual([O.some(7), 0])
-          back()
-          forgetReads()
-        })
-      )
+    Effect.fnUntraced(function* () {
+      // The library's wall clock, for the idle sweep the test crosses, faked before the registry sets a timer.
+      yield* libraryClockFaked
+      const judge = noExpiry.pipe(judging)
+      const host = yield* hosted(judge)
+      // The registry lets an atom nobody reads go 50 ms later (the app's: 400 ms).
+      const { registry } = yield* page(served(host).layer, memberOf("mem_dana", "org_prairie"), O.some(50))
+      const counter = CounterIds.kept
+      registry.mount(bump)
+      const leave = registry.mount(total(counter))
+      registry.set(bump, { counterId: counter, by: 5 })
+      yield* readJudged
+      yield* showsTotal(registry, counter, 5)
+      const judgedBefore = judge.judged.current
+      // The person leaves the screen; meanwhile someone changes the counter; the person comes back.
+      leave()
+      yield* sweptAfterLeave
+      const before = registry.get(bump)
+      registry.set(bump, { counterId: counter, by: 2 })
+      yield* settle
+      yield* answered(registry, AsyncResult.value(before), bump)
+      yield* readJudged
+      const back = registry.mount(total(counter))
+      // At once: the state the watch kept following while nobody looked, never a skeleton, from the same watch.
+      expect([shown(registry, counter), judge.judged.current - judgedBefore]).toEqual([O.some(7), 0])
+      back()
+      forgetReads()
+    }, Effect.scoped)
   )
 
   it.effect(
     "carries on when the server closes it to judge it again, every socket with the member's id in its address",
-    () =>
-      Effect.scoped(
-        Effect.gen(function* () {
-          // The model served over HTTP and WebSockets on a local port, its reads judged with a verdict that holds for
-          // one second (the server's floor), so the server closes each open read every second with code 4000.
-          const judge = judging(everySecond)
-          const host = yield* hosted(judge)
-          const { fetch } = yield* CountingApi.pipe(Effect.provideContext(host))
-          // The address of every socket the server is asked to open, and each one as it is asked: the server judges
-          // the read in that same request, so once it is here the judging has begun.
-          const upgrades = MutableRef.make<ReadonlyArray<string>>([])
-          const upgraded = yield* Queue.unbounded<string>()
-          const recorded = Effect.gen(function* () {
-            const request = yield* HttpServerRequest.HttpServerRequest
-            if (Headers.has(request.headers, "upgrade")) {
-              MutableRef.update(upgrades, A.append(request.url))
-              yield* Queue.offer(upgraded, request.url)
-            }
-            return yield* fetch
-          })
-          const server = yield* Layer.build(NodeHttpServer.layerTest)
-          yield* HttpServer.serveEffect()(recorded.pipe(Effect.interruptible)).pipe(Effect.provideContext(server))
-          const url: ServedShape["url"] = yield* HttpServer.addressFormattedWith(Effect.succeed).pipe(
-            Effect.provideContext(server)
-          )
-          const sockets = Layer.merge(modelHttpClient, Socket.layerWebSocketConstructorGlobal)
-          // The page's own client, for its commands, is at the address every member shares.
-          const clientLayer = Layer.mergeAll(
-            CountingApi.layerClientWebSocket(url).pipe(Layer.provide(sockets)),
-            sockets,
-            Layer.sync(Served, () => Served.of({ url }))
-          )
-          const { registry } = yield* page(clientLayer, memberOf("mem_dana", "org_prairie"), letGoAtOnce)
-          const counter = CounterIds.judged
-          const seen: Array<AsyncResult.AsyncResult<unknown, unknown>> = []
-          registry.mount(bump)
-          const looking = registry.subscribe(totalOverSockets(counter), (now) => seen.push(now), { immediate: true })
-          // A socket is asked for, its read judged: the server's verdict holds from now for its second.
-          const judgedOnOpen = Effect.andThen(Queue.take(upgraded), readJudged)
-          yield* judgedOnOpen
-          yield* seenOverSockets(registry, totalOverSockets(counter), AsyncResult.value)
-          const judgedAtOpen = judge.judged.current
-          // Two verdicts later: the server closed the read twice, once each second, and the client opened it again
-          // each time.
-          yield* passes("1 second")
-          yield* judgedOnOpen
-          yield* passes("1 second")
-          yield* judgedOnOpen
-          const judgedAgain = yield* found(() =>
-            O.liftPredicate(judge.judged.current - judgedAtOpen, (again) => again >= 2)
-          )
-          registry.set(bump, { counterId: counter, by: 3 })
-          const after = yield* seenOverSockets(registry, totalOverSockets(counter), (now) =>
-            now.pipe(
-              AsyncResult.value,
-              O.flatMap((snapshot) => O.map(O.fromNullishOr(snapshot.state), (state) => state.total)),
-              O.filter((total) => total === 3)
-            )
-          )
-          expect([judgedAgain >= 2, after, A.filter(seen, AsyncResult.isFailure)]).toEqual([true, 3, []])
-          // Every socket, the first and each one opened again, at the member's own address.
-          expect([
-            upgrades.current.length >= 3,
-            A.filter(upgrades.current, (address) => !Str.startsWith("/mem_dana?")(address))
-          ]).toEqual([true, []])
-          looking()
-        })
+    Effect.fnUntraced(function* () {
+      // The model served over HTTP and WebSockets on a local port, its reads judged with a verdict that holds for
+      // one second (the server's floor), so the server closes each open read every second with code 4000.
+      const judge = judging(everySecond)
+      const host = yield* hosted(judge)
+      const { fetch } = yield* CountingApi.pipe(Effect.provideContext(host))
+      // The address of every socket the server is asked to open, and each one as it is asked: the server judges
+      // the read in that same request, so once it is here the judging has begun.
+      const upgrades = MutableRef.make<ReadonlyArray<string>>([])
+      const upgraded = yield* Queue.unbounded<string>()
+      const recorded = Effect.gen(function* () {
+        const request = yield* HttpServerRequest.HttpServerRequest
+        if (Headers.has(request.headers, "upgrade")) {
+          MutableRef.update(upgrades, A.append(request.url))
+          yield* Queue.offer(upgraded, request.url)
+        }
+        return yield* fetch
+      })
+      const server = yield* Layer.build(NodeHttpServer.layerTest)
+      yield* HttpServer.serveEffect()(recorded.pipe(Effect.interruptible)).pipe(Effect.provideContext(server))
+      const url: ServedShape["url"] = yield* HttpServer.addressFormattedWith(Effect.succeed).pipe(
+        Effect.provideContext(server)
       )
+      const sockets = Layer.merge(modelHttpClient, Socket.layerWebSocketConstructorGlobal)
+      // The page's own client, for its commands, is at the address every member shares.
+      const clientLayer = Layer.mergeAll(
+        CountingApi.layerClientWebSocket(url).pipe(Layer.provide(sockets)),
+        sockets,
+        Layer.sync(Served, () => Served.of({ url }))
+      )
+      const { registry } = yield* page(clientLayer, memberOf("mem_dana", "org_prairie"), letGoAtOnce)
+      const counter = CounterIds.judged
+      const seen: Array<AsyncResult.AsyncResult<unknown, unknown>> = []
+      registry.mount(bump)
+      const looking = registry.subscribe(totalOverSockets(counter), (now) => seen.push(now), { immediate: true })
+      // A socket is asked for, its read judged: the server's verdict holds from now for its second.
+      const judgedOnOpen = Effect.andThen(Queue.take(upgraded), readJudged)
+      yield* judgedOnOpen
+      yield* seenOverSockets(registry, totalOverSockets(counter), AsyncResult.value)
+      const judgedAtOpen = judge.judged.current
+      // Two verdicts later: the server closed the read twice, once each second, and the client opened it again
+      // each time.
+      yield* passes("1 second")
+      yield* judgedOnOpen
+      yield* passes("1 second")
+      yield* judgedOnOpen
+      const judgedAgain = yield* found(() =>
+        O.liftPredicate(judge.judged.current - judgedAtOpen, (again) => again >= 2)
+      )
+      registry.set(bump, { counterId: counter, by: 3 })
+      const after = yield* seenOverSockets(registry, totalOverSockets(counter), (now) =>
+        now.pipe(
+          AsyncResult.value,
+          O.flatMap((snapshot) => O.map(O.fromNullishOr(snapshot.state), (state) => state.total)),
+          O.filter((total) => total === 3)
+        )
+      )
+      expect([judgedAgain >= 2, after, A.filter(seen, AsyncResult.isFailure)]).toEqual([true, 3, []])
+      // Every socket, the first and each one opened again, at the member's own address.
+      expect([
+        upgrades.current.length >= 3,
+        A.filter(upgrades.current, (address) => !Str.startsWith("/mem_dana?")(address))
+      ]).toEqual([true, []])
+      looking()
+    }, Effect.scoped)
   )
 })
 
@@ -1052,22 +1029,21 @@ const askedYet = (asks: MutableRef.MutableRef<number>) =>
   )
 
 describe("a model call refused for want of a member", () => {
-  it.effect("two refused watches ask once and end when the same member's retry is refused again", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const host = yield* hosted(noExpiry.pipe(judging))
-        const t = yield* askingPage(served(host).layer)
-        t.registry.mount(guardedTotal(CounterIds.unsigned))
-        t.registry.mount(guardedTotal(CounterIds.unsignedToo))
-        yield* settle
-        expect(MutableRef.get(t.asks)).toBe(1)
-        t.answer(memberOf("mem_dana", "org_prairie"))
-        yield* settle
-        const first = yield* failureOf(t.registry, guardedTotal(CounterIds.unsigned))
-        const second = yield* failureOf(t.registry, guardedTotal(CounterIds.unsignedToo))
-        expect([first, second, MutableRef.get(t.asks)]).toEqual([nobodyAsNamed, nobodyAsNamed, 1])
-      })
-    )
+  it.effect(
+    "two refused watches ask once and end when the same member's retry is refused again",
+    Effect.fnUntraced(function* () {
+      const host = yield* hosted(noExpiry.pipe(judging))
+      const t = yield* askingPage(served(host).layer)
+      t.registry.mount(guardedTotal(CounterIds.unsigned))
+      t.registry.mount(guardedTotal(CounterIds.unsignedToo))
+      yield* settle
+      expect(MutableRef.get(t.asks)).toBe(1)
+      t.answer(memberOf("mem_dana", "org_prairie"))
+      yield* settle
+      const first = yield* failureOf(t.registry, guardedTotal(CounterIds.unsigned))
+      const second = yield* failureOf(t.registry, guardedTotal(CounterIds.unsignedToo))
+      expect([first, second, MutableRef.get(t.asks)]).toEqual([nobodyAsNamed, nobodyAsNamed, 1])
+    }, Effect.scoped)
   )
 
   it.effect(
@@ -1118,56 +1094,53 @@ describe("a model call refused for want of a member", () => {
     })
   )
 
-  it.effect("a watched read that lost its connection asks nothing: it was not refused", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const host = yield* hosted(noExpiry.pipe(judging))
-        const t = yield* askingPage(served(host).layer)
-        t.registry.mount(guardedTotal(CounterIds.lost))
-        yield* settle
-        const lost = yield* failureOf(t.registry, guardedTotal(CounterIds.lost))
-        expect([lost, MutableRef.get(t.asks)]).toEqual([lostConnection, 0])
-      })
-    )
+  it.effect(
+    "a watched read that lost its connection asks nothing: it was not refused",
+    Effect.fnUntraced(function* () {
+      const host = yield* hosted(noExpiry.pipe(judging))
+      const t = yield* askingPage(served(host).layer)
+      t.registry.mount(guardedTotal(CounterIds.lost))
+      yield* settle
+      const lost = yield* failureOf(t.registry, guardedTotal(CounterIds.lost))
+      expect([lost, MutableRef.get(t.asks)]).toEqual([lostConnection, 0])
+    }, Effect.scoped)
   )
 
-  it.effect("a command: asks once, waits for the answer, and is sent once more for the same member", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const host = yield* hosted(noExpiry.pipe(judging))
-        const t = yield* askingPage(served(host).layer)
-        const { sent, press } = refusedFirst(1)
-        t.registry.mount(press)
-        t.registry.set(press, { counterId: CounterIds.unsigned, by: 1 })
-        yield* settle
-        yield* askedYet(t.asks)
-        // Asked, and held: not sent again until who is signed in is known.
-        yield* settle
-        expect([MutableRef.get(t.asks), MutableRef.get(sent), t.registry.get(press).waiting]).toEqual([1, 1, true])
-        t.answer(memberOf("mem_dana", "org_prairie"))
-        yield* settle
-        const receipt = yield* answered(t.registry, O.none(), press)
-        expect([MutableRef.get(sent), receipt.version]).toEqual([2, 1])
-      })
-    )
+  it.effect(
+    "a command: asks once, waits for the answer, and is sent once more for the same member",
+    Effect.fnUntraced(function* () {
+      const host = yield* hosted(noExpiry.pipe(judging))
+      const t = yield* askingPage(served(host).layer)
+      const { sent, press } = refusedFirst(1)
+      t.registry.mount(press)
+      t.registry.set(press, { counterId: CounterIds.unsigned, by: 1 })
+      yield* settle
+      yield* askedYet(t.asks)
+      // Asked, and held: not sent again until who is signed in is known.
+      yield* settle
+      expect([MutableRef.get(t.asks), MutableRef.get(sent), t.registry.get(press).waiting]).toEqual([1, 1, true])
+      t.answer(memberOf("mem_dana", "org_prairie"))
+      yield* settle
+      const receipt = yield* answered(t.registry, O.none(), press)
+      expect([MutableRef.get(sent), receipt.version]).toEqual([2, 1])
+    }, Effect.scoped)
   )
 
-  it.effect("a command, after the person's own switch of organization: not sent there, and said so", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const host = yield* hosted(noExpiry.pipe(judging))
-        const t = yield* askingPage(served(host).layer)
-        const { sent, press } = refusedFirst(1)
-        t.registry.mount(press)
-        t.registry.set(press, { counterId: CounterIds.unsignedToo, by: 1 })
-        yield* settle
-        yield* askedYet(t.asks)
-        t.answer(memberOf("mem_dana", "org_northline"))
-        yield* settle
-        const failed = yield* failureOf(t.registry, press)
-        expect([NotSentElsewhere.is(failed), MutableRef.get(sent)]).toEqual([true, 1])
-      })
-    )
+  it.effect(
+    "a command, after the person's own switch of organization: not sent there, and said so",
+    Effect.fnUntraced(function* () {
+      const host = yield* hosted(noExpiry.pipe(judging))
+      const t = yield* askingPage(served(host).layer)
+      const { sent, press } = refusedFirst(1)
+      t.registry.mount(press)
+      t.registry.set(press, { counterId: CounterIds.unsignedToo, by: 1 })
+      yield* settle
+      yield* askedYet(t.asks)
+      t.answer(memberOf("mem_dana", "org_northline"))
+      yield* settle
+      const failed = yield* failureOf(t.registry, press)
+      expect([NotSentElsewhere.is(failed), MutableRef.get(sent)]).toEqual([true, 1])
+    }, Effect.scoped)
   )
 })
 
@@ -1200,62 +1173,59 @@ const commitsOn: {
 )
 
 describe("the kit's atoms on a real model in process", () => {
-  it.effect("a press whose answer was lost is sent again under its command id and stored once", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const { control, host } = yield* hostedWithControl(true)
-        const client = recording(host, true)
-        const { registry } = yield* page(client.layer, memberOf("mem_dana", "org_prairie"), letGoAtOnce)
-        registry.mount(bump)
-        registry.set(bump, { counterId: CounterIds.taken, by: 3 })
-        yield* sentAgain
-        yield* answered(registry, O.none(), bump)
-        // Sent twice under one id; the model stored one event.
-        expect([client.sent.current.length, A.dedupe(client.sent.current).length]).toEqual([2, 1])
-        expect(commitsOn(control, CounterIds.taken).length).toBe(1)
-      })
-    )
+  it.effect(
+    "a press whose answer was lost is sent again under its command id and stored once",
+    Effect.fnUntraced(function* () {
+      const { control, host } = yield* hostedWithControl(true)
+      const client = recording(host, true)
+      const { registry } = yield* page(client.layer, memberOf("mem_dana", "org_prairie"), letGoAtOnce)
+      registry.mount(bump)
+      registry.set(bump, { counterId: CounterIds.taken, by: 3 })
+      yield* sentAgain
+      yield* answered(registry, O.none(), bump)
+      // Sent twice under one id; the model stored one event.
+      expect([client.sent.current.length, A.dedupe(client.sent.current).length]).toEqual([2, 1])
+      expect(commitsOn(control, CounterIds.taken).length).toBe(1)
+    }, Effect.scoped)
   )
 
-  it.effect("a refused command leaves the atom holding the refusal's own class, and stores nothing", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const { control, host } = yield* hostedWithControl(true)
-        const { registry } = yield* page(served(host).layer, memberOf("mem_dana", "org_prairie"), letGoAtOnce)
-        registry.mount(take)
-        registry.set(take, { counterId: CounterIds.overdrawn, by: 5 })
-        yield* settle
-        const refused = yield* failureOf(registry, take)
-        const cause = yield* found(() => {
-          const now = registry.get(take)
-          return AsyncResult.isFailure(now) ? O.some(now.cause) : O.none()
-        })
-        expect([BelowZero.is(refused), Cause.hasDies(cause), commitsOn(control, CounterIds.overdrawn)]).toEqual([
-          true,
-          false,
-          []
-        ])
+  it.effect(
+    "a refused command leaves the atom holding the refusal's own class, and stores nothing",
+    Effect.fnUntraced(function* () {
+      const { control, host } = yield* hostedWithControl(true)
+      const { registry } = yield* page(served(host).layer, memberOf("mem_dana", "org_prairie"), letGoAtOnce)
+      registry.mount(take)
+      registry.set(take, { counterId: CounterIds.overdrawn, by: 5 })
+      yield* settle
+      const refused = yield* failureOf(registry, take)
+      const cause = yield* found(() => {
+        const now = registry.get(take)
+        return AsyncResult.isFailure(now) ? O.some(now.cause) : O.none()
       })
-    )
+      expect([BelowZero.is(refused), Cause.hasDies(cause), commitsOn(control, CounterIds.overdrawn)]).toEqual([
+        true,
+        false,
+        []
+      ])
+    }, Effect.scoped)
   )
 
-  it.effect("a command its session refuses leaves the atom holding the session's error, and stores nothing", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const { control, host } = yield* hostedWithControl(false)
-        const t = yield* askingPage(served(host).layer)
-        t.registry.mount(take)
-        t.registry.set(take, { counterId: CounterIds.nobody, by: 0 })
-        // Refused for want of a member: the page asks who is signed in once, is told the same member, and sends it
-        // once more, which the session refuses again.
-        yield* settle
-        yield* askedYet(t.asks)
-        t.answer(memberOf("mem_dana", "org_prairie"))
-        yield* settle
-        const refused = yield* failureOf(t.registry, take)
-        expect([NotSignedIn.is(refused), commitsOn(control, CounterIds.nobody)]).toEqual([true, []])
-      })
-    )
+  it.effect(
+    "a command its session refuses leaves the atom holding the session's error, and stores nothing",
+    Effect.fnUntraced(function* () {
+      const { control, host } = yield* hostedWithControl(false)
+      const t = yield* askingPage(served(host).layer)
+      t.registry.mount(take)
+      t.registry.set(take, { counterId: CounterIds.nobody, by: 0 })
+      // Refused for want of a member: the page asks who is signed in once, is told the same member, and sends it
+      // once more, which the session refuses again.
+      yield* settle
+      yield* askedYet(t.asks)
+      t.answer(memberOf("mem_dana", "org_prairie"))
+      yield* settle
+      const refused = yield* failureOf(t.registry, take)
+      expect([NotSignedIn.is(refused), commitsOn(control, CounterIds.nobody)]).toEqual([true, []])
+    }, Effect.scoped)
   )
 
   const provideApiRequiresSession = () => {
