@@ -35,7 +35,7 @@ const OrganizationCeiling = LiteralKit(["viewer", "editor"])
 
 const refused = (message: string) => HookRefused.make({ message })
 
-const record = (value: unknown): O.Option<Record<string, unknown>> => (P.isRecord(value) ? O.some(value) : O.none())
+const record = (value: unknown): O.Option<Record<string, unknown>> => (P.isObject(value) ? O.some(value) : O.none())
 
 const text = (row: Record<string, unknown>, key: string): O.Option<string> => {
   const value = row[key]
@@ -65,9 +65,9 @@ const withMetadata = (body: Record<string, unknown>, metadata: Record<string, st
 })
 
 const guardOrganization = (body: Record<string, unknown>) => {
-  const ceiling = O.flatMap(
-    O.flatMap(record(body["metadata"]), (row) => text(row, "ceiling")),
-    (value) => S.decodeUnknownOption(OrganizationCeiling)(value)
+  const ceiling = record(body["metadata"]).pipe(
+    O.flatMap((row) => text(row, "ceiling")),
+    O.flatMap((value) => S.decodeUnknownOption(OrganizationCeiling)(value))
   )
   if (O.isNone(ceiling)) return Effect.fail(refused(pickCeiling))
   return Effect.succeed(withMetadata(body, { ceiling: ceiling.value }))
@@ -88,14 +88,14 @@ const guardPersonal = Effect.fnUntraced(function* (
     catch: () => refused(signInFirst)
   })
   const signedIn = O.fromNullishOr(session)
-  if (O.isNone(signedIn)) return yield* Effect.fail(refused(signInFirst))
+  if (O.isNone(signedIn)) return yield* refused(signInFirst)
   const organizationId = text(body, "organizationId")
-  if (O.isNone(organizationId)) return yield* Effect.fail(refused(notAMember))
+  if (O.isNone(organizationId)) return yield* refused(notAMember)
   const member = yield* membership(ctx, signedIn.value.user.id, organizationId.value)
   const role = roleOf(member)
-  if (O.isNone(role)) return yield* Effect.fail(refused(notAMember))
+  if (O.isNone(role)) return yield* refused(notAMember)
   const asked = O.flatMap(record(body["metadata"]), (row) => text(row, "ceiling"))
-  if (O.isSome(asked) && aboveMember(asked.value, role.value)) return yield* Effect.fail(refused(aboveRole))
+  if (O.isSome(asked) && aboveMember(asked.value, role.value)) return yield* refused(aboveRole)
   const actorName = typeof signedIn.value.user.name === "string" ? signedIn.value.user.name : ""
   return withMetadata(body, {
     ceiling: role.value,
@@ -126,7 +126,7 @@ interface StoredKey {
 const organizationOfKey = (metadata: unknown): O.Option<string> => {
   const row =
     typeof metadata === "string"
-      ? O.flatMap(S.decodeUnknownOption(S.fromJsonString(S.Record(S.String, S.Unknown)))(metadata), record)
+      ? O.flatMap(S.decodeOption(S.fromJsonString(S.Record(S.String, S.Unknown)))(metadata), record)
       : record(metadata)
   return O.flatMap(row, (fields) => text(fields, "organizationId"))
 }
@@ -159,11 +159,11 @@ const adminRevoke = Effect.fnUntraced(function* (
   const configId = text(body.value, "configId")
   const keyId = text(body.value, "keyId")
   if (O.isNone(configId) || O.isNone(keyId) || configId.value !== personalKeyConfigId) return
-  const session = O.fromNullishOr(
-    yield* Effect.tryPromise({ try: () => getSessionFromCtx(ctx), catch: () => refused(signInFirst) })
-  )
+  const value_1 = yield* Effect.tryPromise({ try: () => getSessionFromCtx(ctx), catch: () => refused(signInFirst) })
+  const session = O.fromNullishOr(value_1)
   if (O.isNone(session)) return
-  const key = O.fromNullishOr(yield* findKey(ctx, keyId.value))
+  const value_2 = yield* findKey(ctx, keyId.value)
+  const key = O.fromNullishOr(value_2)
   if (O.isNone(key) || key.value.referenceId === session.value.user.id) return
   if (key.value.configId !== personalKeyConfigId) return
   const organizationId = organizationOfKey(key.value.metadata)

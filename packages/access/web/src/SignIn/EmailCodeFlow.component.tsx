@@ -6,7 +6,7 @@
 
 import * as O from "effect/Option"
 
-import type { ReactNode } from "react"
+import type * as React from "react"
 
 import { Button } from "@inventory/ui/components/button"
 import { Field, FieldLabel } from "@inventory/ui/components/field"
@@ -29,6 +29,19 @@ export type EmailCodeCopy = {
   readonly done: string
 }
 
+type EmailCodeFlowProps = {
+  readonly copy: EmailCodeCopy
+  readonly awaitingCode: boolean
+  readonly done: boolean
+  readonly waiting: boolean
+  readonly alert: O.Option<string>
+  readonly secondField?: undefined | React.ReactNode
+  readonly plain?: undefined | boolean
+  readonly onSend: (email: string) => void
+  readonly onCode: (code: string, form: HTMLFormElement) => void
+  readonly onAgain: () => void
+}
+
 /**
  * Ask for an address, then a six-digit code. `secondField` is shown with the code, for a new password.
  *
@@ -45,21 +58,10 @@ export function EmailCodeFlow({
   onSend,
   onCode,
   onAgain
-}: {
-  readonly copy: EmailCodeCopy
-  readonly awaitingCode: boolean
-  readonly done: boolean
-  readonly waiting: boolean
-  readonly alert: O.Option<string>
-  readonly secondField?: ReactNode
-  readonly plain?: boolean
-  readonly onSend: (email: string) => void
-  readonly onCode: (code: string, form: HTMLFormElement) => void
-  readonly onAgain: () => void
-}) {
+}: EmailCodeFlowProps) {
   return (
     <form
-      className={plain ? "grid gap-3" : "mt-5 grid gap-3 border-t pt-5"}
+      className={plain === true ? "grid gap-3" : "mt-5 grid gap-3 border-t pt-5"}
       onSubmit={(event) => {
         event.preventDefault()
         const form = event.currentTarget

@@ -33,5 +33,5 @@ const sentenceOf = (step: AuthStep) => (error: unknown) =>
  */
 export const codeAlert = (step: AuthStep) => (result: AsyncResult.AsyncResult<unknown, unknown>) => {
   if (!AsyncResult.isFailure(result) || result.waiting) return O.none<string>()
-  return O.map(Cause.findErrorOption(result.cause), sentenceOf(step))
+  return result.cause.pipe(Cause.findErrorOption, O.map(sentenceOf(step)))
 }

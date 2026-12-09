@@ -33,12 +33,14 @@ const copy = {
   done: emailCodeWords.verifyDone
 }
 
+type VerifyAddressProps = { readonly plain?: undefined | boolean }
+
 /**
  * Ask for a verification code, then enter it.
  *
  * @category constructors
  */
-export function VerifyAddress({ plain }: { readonly plain?: boolean }) {
+export function VerifyAddress({ plain }: VerifyAddressProps) {
   const [destination, setDestination] = useAtom(verifyDestination)
   const done = useAtomValue(verifyDone)
   const send = useAtomSet(askVerification)

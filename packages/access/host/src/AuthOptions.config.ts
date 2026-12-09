@@ -52,10 +52,8 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { authRefusalBook } from "@inventory/access-contract/Session/AuthRefusal.catalog"
 import { AuthRefusalCode } from "@inventory/access-contract/Session/values/AuthRefusalCode.value"
 import { ReaderSettings, ZoneName } from "@inventory/access-contract/Session/values/ReaderSettings.value"
-import {
-  SignInCodeUndelivered,
-  type SignInCodeDeliveryShape
-} from "@inventory/access-domain/Session/SignInCodeDelivery.port"
+import type { SignInCodeDeliveryShape } from "@inventory/access-domain/Session/SignInCodeDelivery.port"
+import { SignInCodeUndelivered } from "@inventory/access-domain/Session/SignInCodeDelivery.port"
 import { signUpClosedMessage } from "@inventory/access-domain/Session/SignUp.rules"
 import { InvitationMessage } from "@inventory/access-domain/Session/values/InvitationMessage.value"
 import { SignInCodeMessage } from "@inventory/access-domain/Session/values/SignInCode.value"
@@ -66,7 +64,8 @@ import { Role } from "@inventory/kernel/Role"
 import type { AuthPluginDeclaration } from "./AuthComposition.config.ts"
 import { PluginStores, withDeclared } from "./AuthComposition.config.ts"
 import { definedRoleLimits } from "./DefinedRole.config.ts"
-import { type SocialProviders, socialAuthOptions } from "./SocialSignIn.config.ts"
+import type { SocialProviders } from "./SocialSignIn.config.ts"
+import { socialAuthOptions } from "./SocialSignIn.config.ts"
 import { isHandoffSession } from "./internal/handoffSession.ts"
 import { $I } from "./internal/identity.ts"
 
@@ -661,7 +660,7 @@ export const authRules = (input: AuthRulesInput) => {
         organizationHooks: {
           beforeAddMember: ({ member, user }) => hook(Effect.succeed({ data: { ...member, name: user.name } }))
         },
-        ...invitationSender(O.flatten(O.fromUndefinedOr(settings.outbound)))
+        ...O.fromUndefinedOr(settings.outbound).pipe(O.flatten, invitationSender)
       }),
       definedRoleLimits,
       // The way a person last signed in, in a cookie the sign-in page reads: written only by a request that opened a

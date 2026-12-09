@@ -320,7 +320,7 @@ const relinkRemoved = Effect.fn("Access.relinkRemoved")(function* (
 /** The directory connection, as a current member of the organization the intent names. */
 const directoryActor = Effect.fn("Access.directoryActor")(function* (
   row: Link
-): Effect.fn.Return<Member, APIError, MemberDirectory> {
+): Effect.fn.Return<Member, APIError | StorageUnavailable, MemberDirectory> {
   const directory = yield* MemberDirectory
   return yield* directory
     .stillIn({

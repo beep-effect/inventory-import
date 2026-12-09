@@ -165,7 +165,7 @@ export function ChangeEmailDialog() {
         {open
           ? O.match(email, {
               onNone: () => <p role="status">{emailCodeWords.changeUnavailable}</p>,
-              onSome: (current) => <ChangeEmailSteps email={Redacted.make(Redacted.value(current))} />
+              onSome: (current) => <ChangeEmailSteps email={current.pipe(Redacted.value, Redacted.make)} />
             })
           : null}
       </DialogContent>

@@ -73,16 +73,16 @@ const VerifyResult = S.Struct({
 const expired = "KEY_EXPIRED"
 
 const invalidReason = (error: O.Option<{ readonly code: string }>): "Invalid" | "Expired" =>
-  O.match(
-    O.map(error, ({ code }) => code),
-    {
+  error.pipe(
+    O.map(({ code }) => code),
+    O.match({
       onNone: () => "Invalid",
       onSome: (code) => (code === expired ? "Expired" : "Invalid")
-    }
+    })
   )
 
 const refused = (verified: typeof VerifyResult.Type): O.Option<ApiKeyRefused["reason"]> => {
-  if (!verified.valid) return O.some(invalidReason(O.fromNullishOr(verified.error)))
+  if (!verified.valid) return O.fromNullishOr(verified.error).pipe(invalidReason, O.some)
   const referenceId = O.map(O.fromNullishOr(verified.key), (row) => row.referenceId)
   if (O.isNone(referenceId)) return O.some("Invalid")
   return O.none()
@@ -136,17 +136,17 @@ export const readOrganizationItems = Effect.fn("apiKey.readOrganizationItems")(f
     )
   )
   const reason = refused(verified)
-  if (O.isSome(reason)) return yield* Effect.fail(ApiKeyRefused.make({ reason: reason.value }))
+  if (O.isSome(reason)) return yield* ApiKeyRefused.make({ reason: reason.value })
   const bound = boundRefusal(verified, input.organizationId)
-  if (O.isSome(bound)) return yield* Effect.fail(ApiKeyRefused.make({ reason: bound.value }))
+  if (O.isSome(bound)) return yield* ApiKeyRefused.make({ reason: bound.value })
   if (isPersonal(verified)) {
     const userId = organizationOf(verified)
-    if (O.isNone(userId)) return yield* Effect.fail(ApiKeyRefused.make({ reason: "Invalid" }))
+    if (O.isNone(userId)) return yield* ApiKeyRefused.make({ reason: "Invalid" })
     const remains = yield* Effect.tryPromise({
       try: () => input.memberRemains(userId.value, input.organizationId),
       catch: () => ApiKeyRefused.make({ reason: "MemberRemoved" })
     })
-    if (!remains) return yield* Effect.fail(ApiKeyRefused.make({ reason: "MemberRemoved" }))
+    if (!remains) return yield* ApiKeyRefused.make({ reason: "MemberRemoved" })
   }
   return yield* input.list(input.organizationId)
 })
