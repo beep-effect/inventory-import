@@ -23,7 +23,7 @@ import * as Struct from "effect/Struct"
 import type { RepoError } from "../src/Cli.errors.ts"
 import { requiredNames } from "../src/commands/Ci/Census.rules.ts"
 import type { Conclusion } from "../src/commands/Ci/Census.schema.ts"
-import { CensusSpan, RunRead, SpanListing, WorkflowJob, WorkflowRun } from "../src/commands/Ci/Census.schema.ts"
+import { CensusSpan, RunRead, SpanListing, WorkflowJob } from "../src/commands/Ci/Census.schema.ts"
 import { ghAtOnce } from "../src/commands/Ci/Census.task.ts"
 import type { AttemptRef, CensusCacheShape } from "../src/commands/Ci/CensusCache.service.ts"
 import { CensusCache } from "../src/commands/Ci/CensusCache.service.ts"
@@ -50,93 +50,13 @@ import {
 import type { CensusPullsGitHubShape } from "../src/commands/Ci/CensusPulls.service.ts"
 import { CensusPullsGitHub } from "../src/commands/Ci/CensusPulls.service.ts"
 import { pullsCensusIn } from "../src/commands/Ci/CensusPulls.task.ts"
-import { CoreQuota } from "../src/commands/Ci/CensusQuota.schema.ts"
 import type { CiGitHubShape } from "../src/commands/Ci/CiGitHub.service.ts"
 import { CiGitHub, RunsQuery } from "../src/commands/Ci/CiGitHub.service.ts"
-
-/** The stand-in was asked what the test gave it no answer for. */
-class Unexpected extends S.TaggedError<Unexpected, { readonly brand: unique symbol }>()("Unexpected", {
-  message: S.String
-}) {}
-
-const at = (iso: string): DateTime.Utc => DateTime.makeUnsafe(iso)
+import { at, ciGitHubStandIn, jobOf, mergedPullOf, pullOf, runOf } from "./support/ciGitHub.ts"
 
 const secondsOf = (time: O.Option<Duration.Duration>): O.Option<number> => O.map(time, Duration.toSeconds)
 
 const span = CensusSpan.make({ since: at("2026-12-01T00:00:00Z"), until: at("2026-12-02T00:00:00Z") })
-
-/** A run made at `made`, a first attempt of a pull request on `topic` that passed unless the test says otherwise. */
-const runOf = (fields: {
-  readonly id: number
-  readonly made: string
-  readonly event?: string
-  readonly conclusion?: Conclusion
-  readonly branch?: string
-  readonly attempt?: number
-}): WorkflowRun =>
-  WorkflowRun.make({
-    id: fields.id,
-    event: O.getOrElse(O.fromUndefinedOr(fields.event), () => "pull_request"),
-    conclusion: O.fromUndefinedOr(fields.conclusion).pipe(
-      O.getOrElse((): Conclusion => "success"),
-      O.some
-    ),
-    head_branch: O.fromUndefinedOr(fields.branch).pipe(
-      O.getOrElse(() => "topic"),
-      O.some
-    ),
-    run_attempt: O.getOrElse(O.fromUndefinedOr(fields.attempt), () => 1),
-    created_at: at(fields.made)
-  })
-
-/** A job started and completed at these times, which passed unless the test says otherwise. */
-const jobOf = (fields: {
-  readonly name: string
-  readonly started?: string
-  readonly completed?: string
-  readonly conclusion?: Conclusion
-}): WorkflowJob =>
-  WorkflowJob.make({
-    name: fields.name,
-    conclusion: O.fromUndefinedOr(fields.conclusion).pipe(
-      O.getOrElse((): Conclusion => "success"),
-      O.some
-    ),
-    created_at: O.fromUndefinedOr(fields.started).pipe(
-      O.map(at),
-      O.getOrElse(() => at("2026-12-01T00:00:00Z"))
-    ),
-    started_at: O.map(O.fromUndefinedOr(fields.started), at),
-    completed_at: O.map(O.fromUndefinedOr(fields.completed), at)
-  })
-
-/** A pull request on `branch`, open from `opened`, with these paths, whole unless the test says otherwise. */
-const pullOf = (fields: {
-  readonly number: number
-  readonly branch?: string
-  readonly opened?: string
-  readonly closed?: string
-  readonly merged?: string
-  readonly paths?: ReadonlyArray<string>
-  readonly fileCount?: number
-}): PullRequestRead => {
-  const paths = O.getOrElse(O.fromUndefinedOr(fields.paths), () => ["src/a.ts"])
-  return PullRequestRead.make({
-    number: fields.number,
-    headRefName: O.getOrElse(O.fromUndefinedOr(fields.branch), () => "topic"),
-    createdAt: O.fromUndefinedOr(fields.opened).pipe(
-      O.getOrElse(() => "2026-11-30T00:00:00Z"),
-      at
-    ),
-    closedAt: O.map(O.fromUndefinedOr(fields.closed), at),
-    mergedAt: O.map(O.fromUndefinedOr(fields.merged), at),
-    paths,
-    fileCount: O.fromUndefinedOr(fields.fileCount).pipe(
-      O.getOrElse(() => paths.length),
-      O.some
-    )
-  })
-}
 
 /** Both required names, ended at these times with these conclusions. */
 const gatesOf = (ends: {
@@ -164,44 +84,6 @@ const gatesOf = (ends: {
       conclusion: O.getOrElse(O.fromUndefinedOr(ends.secondAs), (): Conclusion => "success")
     })
   ]
-}
-
-/** A quota with far more left than any test's census needs. */
-const plentyLeft = CoreQuota.make({ limit: 5000, remaining: 5000, resetsAt: at("2026-12-02T01:00:00Z") })
-
-/** A GitHub that answers only what the test gives it, with plenty of its quota left. */
-const ciStandIn = (given: Partial<CiGitHubShape>) => {
-  const unexpected = (name: string) => () => Effect.die(Unexpected.make({ message: `${name} was not expected` }))
-  const passingPushHeads: CiGitHubShape["passingPushHeads"] = unexpected("passingPushHeads")
-  const pullRequestLabels: CiGitHubShape["pullRequestLabels"] = unexpected("pullRequestLabels")
-  const comments: CiGitHubShape["comments"] = unexpected("comments")
-  const editComment: CiGitHubShape["editComment"] = unexpected("editComment")
-  const addComment: CiGitHubShape["addComment"] = unexpected("addComment")
-  const openWithLabel: CiGitHubShape["openWithLabel"] = unexpected("openWithLabel")
-  const openIssue: CiGitHubShape["openIssue"] = unexpected("openIssue")
-  const repository: CiGitHubShape["repository"] = unexpected("repository")()
-  const runsIn: CiGitHubShape["runsIn"] = O.getOrElse(O.fromUndefinedOr(given.runsIn), () => unexpected("runsIn"))
-  const runsCount: CiGitHubShape["runsCount"] = () => Effect.succeed(0)
-  const jobsOf: CiGitHubShape["jobsOf"] = unexpected("jobsOf")
-  const attemptJobs: CiGitHubShape["attemptJobs"] = O.getOrElse(O.fromUndefinedOr(given.attemptJobs), () =>
-    unexpected("attemptJobs")
-  )
-  const coreQuota: CiGitHubShape["coreQuota"] = Effect.succeed(plentyLeft)
-  return CiGitHub.of({
-    passingPushHeads,
-    pullRequestLabels,
-    comments,
-    editComment,
-    addComment,
-    openWithLabel,
-    openIssue,
-    repository,
-    runsIn,
-    runsCount,
-    jobsOf,
-    attemptJobs,
-    coreQuota
-  })
 }
 
 /** A cache that keeps nothing: every attempt is read fresh. */
@@ -275,7 +157,7 @@ describe("a pull request's class of change", () => {
 })
 
 describe("a run's pull request", () => {
-  const run = runOf({ id: 1, made: "2026-12-01T10:00:00Z" })
+  const run = runOf({ id: 1, made: "2026-12-01T10:00:00Z", branch: "topic" })
 
   it("is the one of its branch whose life holds the run, open-ended while open", () => {
     const pulls = [
@@ -291,6 +173,14 @@ describe("a run's pull request", () => {
     assertNone(pullRequestOf({ run, pulls: two }))
     expect(runClass({ run, pulls: two })).toBe("Unread")
     expect(runClass({ run, pulls: [pullOf({ number: 3, opened: "2026-12-01T11:00:00Z" })] })).toBe("Unread")
+  })
+
+  it("holds a merged pull request's runs up to the instant it merged, and none after", () => {
+    const pull = mergedPullOf({ number: 7, paths: ["src/a.ts"] })
+    const atMerge = runOf({ id: 2, made: "2026-12-01T12:00:00Z", branch: "topic-7" })
+    const after = runOf({ id: 3, made: "2026-12-01T12:00:01Z", branch: "topic-7" })
+    expect(O.map(pullRequestOf({ run: atMerge, pulls: [pull] }), (found) => found.number)).toEqual(O.some(7))
+    assertNone(pullRequestOf({ run: after, pulls: [pull] }))
   })
 })
 
@@ -490,6 +380,7 @@ describe("the census program, against stand-in GitHubs", () => {
       id: index + 1,
       made: "2026-12-01T01:00:00Z",
       event: index % 2 === 0 ? "pull_request" : "workflow_dispatch",
+      branch: "topic",
       attempt: index === 0 ? 2 : 1
     })
   )
@@ -520,7 +411,7 @@ describe("the census program, against stand-in GitHubs", () => {
         query: RunsQuery.make({ repository: "owner/name", span }),
         budget: O.none()
       }).pipe(
-        Effect.provideService(CiGitHub, ciStandIn({ runsIn, attemptJobs })),
+        Effect.provideService(CiGitHub, ciGitHubStandIn({ given: { runsIn, attemptJobs }, kept: O.none() })),
         Effect.provideService(CensusCache, emptyCache),
         Effect.provideService(CensusPullsGitHub, CensusPullsGitHub.of({ pullRequestsSince }))
       )
@@ -550,7 +441,7 @@ describe("the census program, against stand-in GitHubs", () => {
         query: RunsQuery.make({ repository: "owner/name", span }),
         budget: O.some(3)
       }).pipe(
-        Effect.provideService(CiGitHub, ciStandIn({ runsIn, attemptJobs })),
+        Effect.provideService(CiGitHub, ciGitHubStandIn({ given: { runsIn, attemptJobs }, kept: O.none() })),
         Effect.provideService(CensusCache, emptyCache),
         Effect.provideService(CensusPullsGitHub, CensusPullsGitHub.of({ pullRequestsSince }))
       )

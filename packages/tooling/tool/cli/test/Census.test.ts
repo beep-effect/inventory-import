@@ -9,7 +9,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import { assertNone } from "@effect/vitest/utils"
 import * as A from "effect/Array"
-import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
@@ -32,8 +31,7 @@ import {
   spanQuery,
   toMeasure
 } from "../src/commands/Ci/Census.rules.ts"
-import type { Conclusion } from "../src/commands/Ci/Census.schema.ts"
-import { Census, CensusSpan, RunRead, SpanListing, WorkflowJob, WorkflowRun } from "../src/commands/Ci/Census.schema.ts"
+import { Census, CensusSpan, RunRead, SpanListing, WorkflowJob } from "../src/commands/Ci/Census.schema.ts"
 import { censusIn, ghAtOnce, runsWithJobs } from "../src/commands/Ci/Census.task.ts"
 import type { AttemptRef, CensusCacheShape } from "../src/commands/Ci/CensusCache.service.ts"
 import { CensusCache } from "../src/commands/Ci/CensusCache.service.ts"
@@ -41,104 +39,13 @@ import type { CensusTake } from "../src/commands/Ci/CensusQuota.schema.ts"
 import { CoreQuota } from "../src/commands/Ci/CensusQuota.schema.ts"
 import type { CiGitHubShape } from "../src/commands/Ci/CiGitHub.service.ts"
 import { CiGitHub, RunsQuery } from "../src/commands/Ci/CiGitHub.service.ts"
-
-/** The stand-in was asked what the test gave it no answer for. */
-class Unexpected extends S.TaggedError<Unexpected, { readonly brand: unique symbol }>()("Unexpected", {
-  message: S.String
-}) {}
-
-const at = (iso: string): DateTime.Utc => DateTime.makeUnsafe(iso)
+import { at, ciGitHubStandIn, jobOf, runOf } from "./support/ciGitHub.ts"
 
 const seconds = (values: ReadonlyArray<number>): ReadonlyArray<Duration.Duration> => A.map(values, Duration.seconds)
 
 const secondsOf = (time: O.Option<Duration.Duration>): O.Option<number> => O.map(time, Duration.toSeconds)
 
 const span = CensusSpan.make({ since: at("2026-12-01T00:00:00Z"), until: at("2026-12-02T00:00:00Z") })
-
-/** A run made at `made`, a first attempt of a pull request that passed unless the test says otherwise. */
-const runOf = (fields: {
-  readonly id: number
-  readonly made: string
-  readonly event?: string
-  readonly conclusion?: Conclusion
-  readonly branch?: string
-  readonly attempt?: number
-}): WorkflowRun =>
-  WorkflowRun.make({
-    id: fields.id,
-    event: O.getOrElse(O.fromUndefinedOr(fields.event), () => "pull_request"),
-    conclusion: O.fromUndefinedOr(fields.conclusion).pipe(
-      O.getOrElse((): Conclusion => "success"),
-      O.some
-    ),
-    head_branch: O.fromUndefinedOr(fields.branch),
-    run_attempt: O.getOrElse(O.fromUndefinedOr(fields.attempt), () => 1),
-    created_at: at(fields.made)
-  })
-
-/** A job made, started and completed at these times, which passed unless the test says otherwise. */
-const jobOf = (fields: {
-  readonly name: string
-  readonly made: string
-  readonly started?: string
-  readonly completed?: string
-  readonly conclusion?: Conclusion
-}): WorkflowJob =>
-  WorkflowJob.make({
-    name: fields.name,
-    conclusion: O.fromUndefinedOr(fields.conclusion).pipe(
-      O.getOrElse((): Conclusion => "success"),
-      O.some
-    ),
-    created_at: at(fields.made),
-    started_at: O.map(O.fromUndefinedOr(fields.started), at),
-    completed_at: O.map(O.fromUndefinedOr(fields.completed), at)
-  })
-
-/** A quota with far more left than any test's census needs. */
-const plentyLeft = CoreQuota.make({ limit: 5000, remaining: 5000, resetsAt: at("2026-12-02T01:00:00Z") })
-
-/** A GitHub that answers only what the test gives it. */
-const standIn = (given: Partial<CiGitHubShape>) => {
-  const unexpected = (name: string) => () => Effect.die(Unexpected.make({ message: `${name} was not expected` }))
-  const passingPushHeads: CiGitHubShape["passingPushHeads"] = unexpected("passingPushHeads")
-  const pullRequestLabels: CiGitHubShape["pullRequestLabels"] = unexpected("pullRequestLabels")
-  const comments: CiGitHubShape["comments"] = unexpected("comments")
-  const editComment: CiGitHubShape["editComment"] = unexpected("editComment")
-  const addComment: CiGitHubShape["addComment"] = unexpected("addComment")
-  const openWithLabel: CiGitHubShape["openWithLabel"] = unexpected("openWithLabel")
-  const openIssue: CiGitHubShape["openIssue"] = unexpected("openIssue")
-  const repository: CiGitHubShape["repository"] = O.getOrElse(O.fromUndefinedOr(given.repository), () =>
-    unexpected("repository")()
-  )
-  const runsIn: CiGitHubShape["runsIn"] = O.getOrElse(O.fromUndefinedOr(given.runsIn), () => unexpected("runsIn"))
-  const runsCount: CiGitHubShape["runsCount"] = O.getOrElse(
-    O.fromUndefinedOr(given.runsCount),
-    () => () => Effect.succeed(0)
-  )
-  const jobsOf: CiGitHubShape["jobsOf"] = O.getOrElse(O.fromUndefinedOr(given.jobsOf), () => unexpected("jobsOf"))
-  const attemptJobs: CiGitHubShape["attemptJobs"] = O.getOrElse(O.fromUndefinedOr(given.attemptJobs), () =>
-    unexpected("attemptJobs")
-  )
-  const coreQuota: CiGitHubShape["coreQuota"] = O.getOrElse(O.fromUndefinedOr(given.coreQuota), () =>
-    Effect.succeed(plentyLeft)
-  )
-  return CiGitHub.of({
-    passingPushHeads,
-    pullRequestLabels,
-    comments,
-    editComment,
-    addComment,
-    openWithLabel,
-    openIssue,
-    repository,
-    runsIn,
-    runsCount,
-    jobsOf,
-    attemptJobs,
-    coreQuota
-  })
-}
 
 /** A cache that keeps nothing: every attempt is read fresh. */
 const emptyCache = CensusCache.of({
@@ -403,7 +310,10 @@ describe("the census program, against a stand-in GitHub", () => {
       const found = yield* censusIn({
         query: RunsQuery.make({ repository: "owner/name", span }),
         budget: O.none()
-      }).pipe(Effect.provideService(CiGitHub, standIn({ runsIn })), Effect.provideService(CensusCache, emptyCache))
+      }).pipe(
+        Effect.provideService(CiGitHub, ciGitHubStandIn({ given: { runsIn }, kept: O.none() })),
+        Effect.provideService(CensusCache, emptyCache)
+      )
       const listedSpans = yield* Ref.get(asked)
       expect(listedSpans).toEqual([
         "2026-12-01T00:00:00Z..2026-12-02T00:00:00Z",
@@ -440,7 +350,7 @@ describe("the census program, against a stand-in GitHub", () => {
         query: RunsQuery.make({ repository: "owner/name", span }),
         budget: O.none()
       }).pipe(
-        Effect.provideService(CiGitHub, standIn({ runsIn, attemptJobs })),
+        Effect.provideService(CiGitHub, ciGitHubStandIn({ given: { runsIn, attemptJobs }, kept: O.none() })),
         Effect.provideService(CensusCache, emptyCache)
       )
       const readIds = yield* Ref.get(read)
@@ -470,7 +380,7 @@ describe("the census program, against a stand-in GitHub", () => {
         choose: toMeasure,
         budget: O.some(3)
       }).pipe(
-        Effect.provideService(CiGitHub, standIn({ runsIn, attemptJobs })),
+        Effect.provideService(CiGitHub, ciGitHubStandIn({ given: { runsIn, attemptJobs }, kept: O.none() })),
         Effect.provideService(CensusCache, emptyCache)
       )
       const readIds = yield* Ref.get(read)
@@ -482,7 +392,7 @@ describe("the census program, against a stand-in GitHub", () => {
         query: RunsQuery.make({ repository: "owner/name", span }),
         budget: O.some(3)
       }).pipe(
-        Effect.provideService(CiGitHub, standIn({ runsIn, attemptJobs })),
+        Effect.provideService(CiGitHub, ciGitHubStandIn({ given: { runsIn, attemptJobs }, kept: O.none() })),
         Effect.provideService(CensusCache, emptyCache)
       )
       assertNone(take.census)
@@ -500,7 +410,7 @@ describe("the census program, against a stand-in GitHub", () => {
         query: RunsQuery.make({ repository: "owner/name", span }),
         budget: O.none()
       }).pipe(
-        Effect.provideService(CiGitHub, standIn({ runsCount, coreQuota })),
+        Effect.provideService(CiGitHub, ciGitHubStandIn({ given: { runsCount, coreQuota }, kept: O.none() })),
         Effect.provideService(CensusCache, emptyCache),
         Effect.flip
       )
@@ -522,7 +432,7 @@ describe("the census program, against a stand-in GitHub", () => {
         query: RunsQuery.make({ repository: "owner/name", span }),
         budget: O.none()
       }).pipe(
-        Effect.provideService(CiGitHub, standIn({ runsIn, coreQuota })),
+        Effect.provideService(CiGitHub, ciGitHubStandIn({ given: { runsIn, coreQuota }, kept: O.none() })),
         Effect.provideService(CensusCache, emptyCache),
         Effect.flip
       )

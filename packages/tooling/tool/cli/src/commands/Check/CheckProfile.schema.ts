@@ -6,6 +6,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -174,17 +175,53 @@ const folder: {
   AlwaysRunPath.cases.Folder.make({ path, kind: why })
 )
 
+/** The CLI's source folder, where the rule files are. */
+const cliSource = "packages/tooling/tool/cli/src/"
+
 /**
- * The always-run list, the only one. `Install`: the root manifest and lockfile, the shared compiler and turbo
+ * The rule files: the modules of the CLI that decide which jobs a change runs (the profile, the plan and its
+ * partition table, and what they read the change, the workspaces and the turbo inputs with), and the two commands that
+ * answer a workflow with them. A test of imports holds the list true: every module a rule file imports inside the CLI
+ * is a rule file or is named there as one that decides nothing.
+ *
+ * @category constants
+ */
+export const ruleFiles: ReadonlyArray<string> = A.map(
+  [
+    "commands/Check/Check.command.ts",
+    "commands/Check/CheckProfile.schema.ts",
+    "commands/Check/CheckProfile.command.ts",
+    "commands/Check/CheckChange.task.ts",
+    "commands/Check/CiPartition.schema.ts",
+    "commands/Check/CiPartitions.data.ts",
+    "commands/Check/CiPlan.rules.ts",
+    "commands/Check/LockReach.rules.ts",
+    "commands/Ci/CiPlan.command.ts",
+    "commands/Ci/CiPlan.task.ts",
+    "commands/Ci/Census.schema.ts",
+    "commands/Ci/Ci.schema.ts",
+    "commands/Ci/Runner.service.ts",
+    "commands/Laws/ModelInputs.check.ts",
+    "Turbo.schema.ts",
+    "Repo.service.ts",
+    "Repo.schema.ts",
+    "Text.schema.ts",
+    "Sync.rules.ts",
+    "internal/toolThreads.ts"
+  ],
+  (path) => `${cliSource}${path}`
+)
+
+/**
+ * The always-run list, the only one. `Install`: the root manifest, the shared compiler and turbo
  * settings, turbo's global inputs (the tool pins, bun's settings, the patches bun applies to installed packages) and
  * the Alchemy packages kept as files. `Rules`: every workspace's manifest (the dependency graph a skip is read
- * from), the workflows that ask for a profile, and the commands that answer.
+ * from), the workflows that ask for a profile, and the rule files.
  *
  * @category constants
  */
 export const alwaysRun: ReadonlyArray<AlwaysRunPath> = [
   file("package.json", "Install"),
-  file("bun.lock", "Install"),
   file("tsconfig.base.json", "Install"),
   file("turbo.json", "Install"),
   file(".bun-version", "Install"),
@@ -194,8 +231,16 @@ export const alwaysRun: ReadonlyArray<AlwaysRunPath> = [
   folder("packages/patches/", "Install"),
   AlwaysRunPath.cases.Named.make({ name: "package.json", kind: "Rules" }),
   folder(".github/workflows/", "Rules"),
-  folder("packages/tooling/tool/cli/src/commands/Check/", "Rules")
+  ...A.map(ruleFiles, file("Rules"))
 ]
+
+/**
+ * The lockfile. It is on no list: a change to it reaches the workspaces whose resolved packages changed, read from the
+ * lock on both sides (`LockReach`), and every job when that cannot be told.
+ *
+ * @category constants
+ */
+export const lockfile = "bun.lock"
 
 /** The last part of a path. */
 const baseName = (path: string): string => O.getOrElse(A.last(Str.split("/")(path)), () => path)
@@ -226,13 +271,16 @@ export const alwaysRunWhy = (entry: AlwaysRunPath): string =>
 export const alwaysRunMatch = (path: string): O.Option<AlwaysRunPath> => A.findFirst(alwaysRun, holds(path))
 
 /**
- * True when some changed file is what every install reads: turbo's own selection of packages is then not enough.
+ * True when some changed file is what every install reads, the lockfile among them: turbo's own selection of packages
+ * is then not enough.
  *
  * @category predicates
  */
 export const installChanged = (changedFiles: ReadonlyArray<string>): boolean =>
-  A.some(changedFiles, (path) =>
-    A.some(alwaysRun, (entry) => AlwaysRunKind.is.Install(entry.kind) && holds(path)(entry))
+  A.some(
+    changedFiles,
+    (path) =>
+      path === lockfile || A.some(alwaysRun, (entry) => AlwaysRunKind.is.Install(entry.kind) && holds(path)(entry))
   )
 
 /**
@@ -271,12 +319,14 @@ export declare namespace DocumentsTable {
 
 /**
  * The documents table, the only one. Markdown alone: the folders also hold data the ontology's tasks read (`.yaml`,
- * `.ttl`, `.rq`, `.json`), which is code.
+ * `.ttl`, `.rq`, `.json`), which is code, and `.agents/` holds the skills' scripts and settings. The root's
+ * `decisions/` and the agents' guidance under `.agents/` are read by laws and by agents, and by no package task but
+ * the two idiom indexes the CLI's tests name as inputs, which a task read makes code before this table is asked.
  *
  * @category constants
  */
 export const documents: DocumentsTable = DocumentsTable.make({
-  folders: ["docs/", "goals/", "explorations/"],
+  folders: ["docs/", "goals/", "explorations/", "decisions/", ".agents/"],
   extensions: [".md"]
 })
 
@@ -355,7 +405,8 @@ const files = S.Int.pipe(S.annotateKey({ description: "How many files changed" }
  * **Details**
  *
  * The kind of a change. `Unreadable`, `Rules` and `Unknown` each run every job: the change could not be read, it
- * touches the always-run list, or it holds a path that is neither a document nor in any workspace. `Documents` runs
+ * touches the always-run list or changes the lockfile in a way not told by workspace, or it holds a path that is
+ * neither a document nor in any workspace. `Documents` runs
  * the root laws and no package task. `Code` runs the jobs its files reach.
  *
  * @category models
@@ -666,6 +717,113 @@ export declare namespace TaskRead {
 }
 
 /**
+ * What a change to the lockfile reaches
+ *
+ * **Details**
+ *
+ * `bun.lock` read on both sides of a change. `Workspaces` names the workspaces whose resolved packages changed (each
+ * one's own entry, or a package its dependencies reach, peers and optional ones included); the workspace graph then
+ * widens them to their dependants. `Everything` says why it cannot be told by workspace: a side does not read, a
+ * section the root manifest writes changed, or the change reaches the root's own tools. `NotRead` is a profile asked
+ * without the lock read, and runs every job when the lockfile changed.
+ *
+ * @category models
+ */
+export const LockReach = S.TaggedUnion({
+  NotRead: {},
+  Workspaces: {
+    names: S.Array(S.NonEmptyString).pipe(
+      S.annotateKey({ description: "The workspaces whose resolved packages changed, by package name" })
+    )
+  },
+  Everything: {
+    why: S.NonEmptyString.pipe(S.annotateKey({ description: "Why the change cannot be told by workspace, in words" }))
+  }
+}).pipe($I.annotate("LockReach", { description: "What a change to the lockfile reaches" }))
+
+export type LockReach = typeof LockReach.Type
+
+export declare namespace LockReach {
+  /**
+   * Narrows `LockReach` to records whose `_tag` is `"NotRead"`.
+   *
+   * @category models
+   */
+  export type NotRead = Extract<LockReach, { readonly _tag: "NotRead" }>
+  /**
+   * The wire representation of the `NotRead` case of `LockReach` is available as `Encoded`.
+   *
+   * @category models
+   */
+  export namespace NotRead {
+    /**
+     * The `NotRead` case of `LockReach` in its serialized form.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "NotRead"
+    }
+  }
+  /**
+   * Narrows `LockReach` to records whose `_tag` is `"Workspaces"`. Read the decoded payload from `names`.
+   *
+   * @category models
+   */
+  export type Workspaces = Extract<LockReach, { readonly _tag: "Workspaces" }>
+  /**
+   * The wire representation of the `Workspaces` case of `LockReach` is available as `Encoded`.
+   *
+   * @category models
+   */
+  export namespace Workspaces {
+    /**
+     * The `Workspaces` case of `LockReach` in its serialized form, with `names`.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "Workspaces"
+      readonly names: ReadonlyArray<string>
+    }
+  }
+  /**
+   * Narrows `LockReach` to records whose `_tag` is `"Everything"`. Read the decoded payload from `why`.
+   *
+   * @category models
+   */
+  export type Everything = Extract<LockReach, { readonly _tag: "Everything" }>
+  /**
+   * The wire representation of the `Everything` case of `LockReach` is available as `Encoded`.
+   *
+   * @category models
+   */
+  export namespace Everything {
+    /**
+     * The `Everything` case of `LockReach` in its serialized form, with `why`.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "Everything"
+      readonly why: string
+    }
+  }
+  /**
+   * The encoded form accepted by the `LockReach` schema.
+   *
+   * @category models
+   */
+  export type Encoded = NotRead.Encoded | Workspaces.Encoded | Everything.Encoded
+}
+
+/** The lock's reach a profile is given when nobody read it: every job runs when the lockfile changed. */
+const lockField = LockReach.pipe(
+  S.annotateKey({ description: "What a change to bun.lock reaches; not read unless the lockfile changed" }),
+  S.withConstructorDefault(Effect.succeed(LockReach.cases.NotRead.make({})))
+)
+
+/**
  * Which workspaces a job exercises
  *
  * **Details**
@@ -800,16 +958,19 @@ export const jobs: Readonly<Record<ProfileJob, JobRule>> = {
   preview: named("@inventory/app", "@inventory/model-app", "@beep/infra")
 }
 
-/** What a change is read as: its base, the workspaces, the inputs tasks read from outside their own and its paths. */
+/** A change as the profile reads it: the fields a job's input and a change read once share. */
 const changeFields = {
   base: S.NonEmptyString.pipe(S.annotateKey({ description: "The commit the change is compared with" })),
-  packages: S.Array(ProfilePackage).pipe(S.annotateKey({ description: "Every workspace" })),
+  packages: S.Array(ProfilePackage).pipe(
+    S.annotateKey({ description: "Every workspace of the change and of the base, as one graph" })
+  ),
   taskReads: S.Array(TaskRead).pipe(
     S.annotateKey({ description: "Every input a task reads from outside its workspace" })
   ),
   changedFiles: S.Array(S.String).pipe(
     S.annotateKey({ description: "Paths changed since the base, from the repository's root" })
-  )
+  ),
+  lock: lockField
 }
 
 /**
@@ -840,6 +1001,7 @@ export declare namespace ProfileInput {
     readonly packages: ReadonlyArray<ProfilePackage.Encoded>
     readonly taskReads: ReadonlyArray<TaskRead.Encoded>
     readonly changedFiles: ReadonlyArray<string>
+    readonly lock: LockReach.Encoded
   }
 }
 
@@ -864,6 +1026,76 @@ export const ownerOf =
         Order.mapInput(Order.Number, (pkg: P) => -pkg.dir.length)
       )
     )
+
+/**
+ * Every workspace a path is in at the longest folder that holds it: one, but two on a union of graphs where a folder
+ * was renamed or a name moved, and a change to the path is a change to each.
+ */
+const ownersOf =
+  <P extends Placeable>(packages: ReadonlyArray<P>) =>
+  (path: string): ReadonlyArray<P> =>
+    O.match(ownerOf(packages)(path), {
+      onNone: () => A.empty<P>(),
+      onSome: (owner) => A.filter(packages, (pkg) => pkg.dir === owner.dir)
+    })
+
+/**
+ * The workspaces of two graphs as one: the change's and the base's. A workspace of the same name and folder on both
+ * sides is one, with the dependencies and scripts of both; one on a side only, or moved, is kept as each side has it.
+ * A branch that removes an edge or a script, or a workspace, is placed and reached as `main` had it too.
+ *
+ * @category combinators
+ */
+export const unionPackages: {
+  /**
+   * Data-last: the base's workspaces first, for a pipe from the change's.
+   *
+   * **Example** (Keeping a workspace the branch deleted)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import { ProfilePackage, unionPackages } from "./CheckProfile.schema.ts"
+   *
+   * const gone = ProfilePackage.make({ name: "@x/gone", dir: "packages/gone", dependencies: [], scripts: [] })
+   * pipe([], unionPackages([gone]))
+   * // => [gone]
+   * ```
+   */
+  (base: ReadonlyArray<ProfilePackage>): (head: ReadonlyArray<ProfilePackage>) => ReadonlyArray<ProfilePackage>
+  /**
+   * Data-first: the change's workspaces, then the base's.
+   *
+   * **Example** (Keeping an edge the branch removed)
+   *
+   * ```ts
+   * import { ProfilePackage, unionPackages } from "./CheckProfile.schema.ts"
+   *
+   * const head = ProfilePackage.make({ name: "@x/a", dir: "packages/a", dependencies: [], scripts: [] })
+   * const base = ProfilePackage.make({ name: "@x/a", dir: "packages/a", dependencies: ["@x/b"], scripts: [] })
+   * unionPackages([head], [base])[0]?.dependencies
+   * // => ["@x/b"]
+   * ```
+   */
+  (head: ReadonlyArray<ProfilePackage>, base: ReadonlyArray<ProfilePackage>): ReadonlyArray<ProfilePackage>
+} = dual(
+  2,
+  (head: ReadonlyArray<ProfilePackage>, base: ReadonlyArray<ProfilePackage>): ReadonlyArray<ProfilePackage> => {
+    const same = (one: ProfilePackage) => (other: ProfilePackage) => one.name === other.name && one.dir === other.dir
+    const merged = A.map(head, (pkg) =>
+      O.match(A.findFirst(base, same(pkg)), {
+        onNone: () => pkg,
+        onSome: (old) =>
+          ProfilePackage.make({
+            name: pkg.name,
+            dir: pkg.dir,
+            dependencies: A.dedupe([...pkg.dependencies, ...old.dependencies]),
+            scripts: A.dedupe([...pkg.scripts, ...old.scripts])
+          })
+      })
+    )
+    return [...merged, ...A.filter(base, (old) => !A.some(head, (pkg) => same(pkg)(old)))]
+  }
+)
 
 /**
  * The named workspaces and every workspace they depend on, at any depth, in the order they are reached.
@@ -896,17 +1128,53 @@ type Placed = typeof Placed.Type
 const place =
   (input: ProfileInput) =>
   (path: string): Placed => {
+    if (path === lockfile && LockReach.guards.Workspaces(input.lock))
+      return Placed.cases.Code.make({ path, everyone: false, touches: input.lock.names })
     const reads = A.filter(input.taskReads, (read) => globFits(read.glob)(path))
     const readers = A.map(A.filter(reads, TaskRead.guards.One), (read) => read.reader)
     const everyone = A.some(reads, TaskRead.guards.Every)
-    const owned = ownerOf(input.packages)(path).pipe(
-      O.toArray,
-      A.map((pkg) => pkg.name)
-    )
+    const owned = A.map(ownersOf(input.packages)(path), (pkg) => pkg.name)
     const touches = A.dedupe([...owned, ...readers])
     if (everyone || A.isReadonlyArrayNonEmpty(touches)) return Placed.cases.Code.make({ path, everyone, touches })
     return isDocument(path) ? Placed.cases.Document.make({ path }) : Placed.cases.Unknown.make({ path })
   }
+
+/**
+ * Why a change to the lockfile runs every job, or none when it reaches workspaces the profile knows: the lock was not
+ * read, it cannot be told by workspace, or it reaches a workspace no manifest here names.
+ */
+const lockfileRuns = (input: ProfileInput): O.Option<string> => {
+  if (!A.contains(input.changedFiles, lockfile)) return O.none()
+  const names = A.map(input.packages, (pkg) => pkg.name)
+  return LockReach.match(input.lock, {
+    NotRead: () => O.some("what it reaches was not read"),
+    Everything: ({ why }) => O.some(why),
+    Workspaces: ({ names: reached }) =>
+      O.map(
+        A.head(A.filter(reached, (name) => !A.contains(names, name))),
+        (stray) => `it reaches ${stray}, which no workspace here is named`
+      )
+  })
+}
+
+/**
+ * The first changed path on the always-run list, or else the lockfile when what it reaches cannot be told, with why
+ * that runs every job.
+ */
+const runsEverything = (input: ProfileInput): O.Option<{ readonly rule: ChangeKind.Rules; readonly why: string }> =>
+  O.orElse(
+    A.findFirst(input.changedFiles, (path) =>
+      O.map(alwaysRunMatch(path), (entry) => ({
+        rule: ChangeKind.cases.Rules.make({ file: path, entry: AlwaysRunPath.alwaysRunLabel(entry), kind: entry.kind }),
+        why: alwaysRunWhy(entry)
+      }))
+    ),
+    () =>
+      O.map(lockfileRuns(input), (why) => ({
+        rule: ChangeKind.cases.Rules.make({ file: lockfile, entry: lockfile, kind: "Install" }),
+        why
+      }))
+  )
 
 /** "1 changed file", "2 changed files". */
 const changed = (count: number): string => `${count} changed file${count === 1 ? "" : "s"}`
@@ -933,15 +1201,10 @@ export const changeProfile = (input: ProfileInput): ChangeProfile => {
       true,
       `runs: no file changed ${since}, which cannot be told from a change that was not read.`
     )
-  const listed = A.findFirst(input.changedFiles, (path) => O.map(alwaysRunMatch(path), (entry) => ({ path, entry })))
+  const listed = runsEverything(input)
   if (O.isSome(listed)) {
-    const { path, entry } = listed.value
-    const label = AlwaysRunPath.alwaysRunLabel(entry)
-    return answer(
-      ChangeKind.cases.Rules.make({ file: path, entry: label, kind: entry.kind }),
-      true,
-      `runs: ${path} changed ${since}, and ${alwaysRunWhy(entry)}.`
-    )
+    const { rule, why } = listed.value
+    return answer(rule, true, `runs: ${rule.file} changed ${since}, and ${why}.`)
   }
   const placed = A.map(input.changedFiles, place(input))
   const unknown = A.findFirst(placed, Placed.guards.Unknown)
@@ -1069,7 +1332,8 @@ export declare namespace ChangeRead {
    */
   export namespace Read {
     /**
-     * The `Read` case of `ChangeRead` in its serialized form, with `base`, `packages`, `taskReads`, `changedFiles`.
+     * The `Read` case of `ChangeRead` in its serialized form, with `base`, `packages`, `taskReads`, `changedFiles`,
+     * `lock`.
      *
      * @category models
      */
@@ -1079,6 +1343,7 @@ export declare namespace ChangeRead {
       readonly packages: ReadonlyArray<ProfilePackage.Encoded>
       readonly taskReads: ReadonlyArray<TaskRead.Encoded>
       readonly changedFiles: ReadonlyArray<string>
+      readonly lock: LockReach.Encoded
     }
   }
   /**
@@ -1121,7 +1386,7 @@ export const profileOfRead =
   (job: ProfileJob) =>
   (read: ChangeRead): ChangeProfile =>
     ChangeRead.match({
-      Read: ({ base, packages, taskReads, changedFiles }) =>
-        changeProfile(ProfileInput.make({ job, base, packages, taskReads, changedFiles })),
+      Read: ({ base, packages, taskReads, changedFiles, lock }) =>
+        changeProfile(ProfileInput.make({ job, base, packages, taskReads, changedFiles, lock })),
       Unread: ({ why }) => unreadableProfile({ job, why })
     })(read)

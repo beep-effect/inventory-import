@@ -310,7 +310,7 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
   const selected = {
     documents: documentsOnlyFor({ plan, partition: "rest-longest" }),
     web: runs("web"),
-    slow: A.some(["slow-grid", "slow-app-first"] as const, runs),
+    slow: A.some(["slow-grid", "slow-others", "slow-app-first"] as const, runs),
     reviewers: runs("two-reviewers"),
     prove: runs("prove"),
     verify: runs("verify"),
@@ -328,9 +328,12 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
   const longestFilters = yield* filtersOf("rest-longest")
   const cliSecondFilters = yield* filtersOf("cli-tests-second")
   const othersFilters = yield* filtersOf("rest-others")
+  const docsFilters = yield* filtersOf("rest-docs")
+  const appFilters = yield* filtersOf("rest-app")
   const webFilters = yield* filtersOf("web")
   const firstHalfFilters = yield* filtersOf("slow-app-first")
   const secondHalfFilters = yield* filtersOf("slow-grid")
+  const slowOthersFilters = yield* filtersOf("slow-others")
   const firstHalf = yield* slowShardOf("slow-app-first")
   const secondHalf = yield* slowShardOf("slow-grid")
   const groups: ReadonlyArray<readonly [boolean, ReadonlyArray<PrePushStep>]> = [
@@ -347,6 +350,18 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
         {
           name: "CI CLI tests (second set)",
           args: checked(["test:second", ...cliSecondFilters, ...packageOptions]),
+          ceilings: oneWorker,
+          draftable: true
+        },
+        {
+          name: "CI packages (the app and the longest tests)",
+          args: beep("check", "packages", "--", ...appFilters, ...packageOptions),
+          ceilings: oneWorker,
+          draftable: true
+        },
+        {
+          name: "CI packages (documentation site)",
+          args: beep("check", "packages", "--", ...docsFilters, ...packageOptions),
           ceilings: oneWorker,
           draftable: true
         },
@@ -382,6 +397,11 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
           name: `CI slow tests (${secondHalf})`,
           args: checked(["test:slow", ...secondHalfFilters, ...slowOptions]),
           env: { SLOW_SHARD: secondHalf },
+          ceilings: twoWorkers
+        },
+        {
+          name: "CI slow tests (other workspaces)",
+          args: checked(["test:slow", ...slowOthersFilters, ...slowOptions]),
           ceilings: twoWorkers
         },
         { name: "CI data grid", args: ["run", "--cwd", "apps/inventory", "grid:keys"] }
