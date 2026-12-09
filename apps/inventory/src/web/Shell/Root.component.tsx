@@ -9,7 +9,7 @@
 import { RegistryContext } from "@effect/atom-react"
 
 import { ThemeProvider } from "@inventory/ui/Theme.component"
-import { Toaster } from "@inventory/ui/components/sonner"
+import { Toaster } from "@inventory/ui/components/toast"
 import { TooltipProvider } from "@inventory/ui/components/tooltip"
 
 import { pageRegistry } from "@/Runtime/Inventory.runtime"
@@ -29,7 +29,7 @@ export function Root() {
           <App />
           {/* Top centre, under the bar: between a page's title and its buttons, so a message never covers the table's
               page controls or a confirm button. */}
-          <Toaster position="top-center" offset={64} richColors closeButton />
+          <Toaster />
         </TooltipProvider>
       </ThemeProvider>
     </RegistryContext>

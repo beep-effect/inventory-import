@@ -1,6 +1,9 @@
 /* The design system's stylesheet: the Tailwind entry, the theme's tokens (colour, type, radius, table sizes), the
    faces and the base layer. The app imports it and names the files Tailwind reads classes from (`@source`). */
+/* ui-sdk's layer comes first, so every Tailwind layer and every unlayered rule wins over its behaviour CSS. */
+@import "@ui-sdk/core/layer.css";
 @import "tailwindcss" source(none);
+/* Until every animation is on data-starting-style / data-ending-style (goals/ui-sdk-migration, LZ removes it). */
 @import "tw-animate-css";
 @import "./utilities.css";
 
