@@ -43,7 +43,7 @@ export const tagPrefixFor: {
 } = dual(2, (tagMap: MutableHashMap.MutableHashMap<string, string>, handle: string): O.Option<string> =>
   tagMap.pipe(
     MutableHashMap.get(handle),
-    O.filter((prefix) => prefix !== "")
+    O.filter((prefix) => Str.isNonEmpty(prefix))
   )
 )
 
@@ -238,7 +238,7 @@ export function parseDirective(source: string): O.Option<RawDirective> {
   if (!Str.startsWith("%")(directive)) return O.none()
   const parts = Str.split(/\s+/)(Str.slice(1)(directive))
   const name = parts[0]
-  if (!(P.isNotUndefined(name) && name !== "")) return O.none()
+  if (!(P.isNotUndefined(name) && Str.isNonEmpty(name))) return O.none()
   const parametersBeforeComment: string[] = []
   for (const p of parts.slice(1)) {
     if (Str.startsWith("#")(p)) break

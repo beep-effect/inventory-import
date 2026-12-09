@@ -48,7 +48,7 @@ export function parseDocument(
       return Effect.suspend(() => {
         const doc = composeFirstDocument(text, ParseOptionsInput.fromOptions(options))
         const fatal = A.filter(doc.errors, (e) => isFatalCode(e.code))
-        return fatal.length > 0 ? Effect.fail({ errors: fatal }) : Effect.succeed(doc)
+        return A.isReadonlyArrayNonEmpty(fatal) ? Effect.fail({ errors: fatal }) : Effect.succeed(doc)
       })
     }
   )(...args)
@@ -86,7 +86,7 @@ export function parseAllDocuments(
           ...A.filter(streamErrors, (e) => e.code === "InvalidDirective"),
           ...A.flatMap(documents, (d) => A.filter(d.errors, (e) => isFatalCode(e.code)))
         ]
-        return fatal.length > 0 ? Effect.fail({ errors: fatal }) : Effect.succeed(documents)
+        return A.isReadonlyArrayNonEmpty(fatal) ? Effect.fail({ errors: fatal }) : Effect.succeed(documents)
       })
     }
   )(...args)
@@ -111,7 +111,7 @@ export function parse(
         Effect.flatMap((doc) => {
           if (uniqueKeys) {
             const dupErrors = A.filter(doc.warnings, (w) => w.code === "DuplicateKey")
-            if (dupErrors.length > 0) {
+            if (A.isReadonlyArrayNonEmpty(dupErrors)) {
               return Effect.fail({ errors: dupErrors })
             }
           }

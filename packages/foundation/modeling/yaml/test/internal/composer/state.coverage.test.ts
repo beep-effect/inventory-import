@@ -1,4 +1,5 @@
 import { assert, describe, it } from "@effect/vitest"
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as P from "effect/Predicate"
 import * as Struct from "effect/Struct"
@@ -25,7 +26,7 @@ describe("composer state coverage", () => {
     Effect.sync(() => {
       for (const meta of [{}, { anchor: "" }, { tag: "" }, { comment: "" }]) {
         const pending = NodeMeta.make(meta)
-        assert.strictEqual(hasMeta(pending), Struct.keys(pending).length > 0)
+        assert.strictEqual(hasMeta(pending), A.isReadonlyArrayNonEmpty(Struct.keys(pending)))
         clearMeta(pending)
         assert.deepStrictEqual(pending, NodeMeta.make({}))
         assert.strictEqual(hasMeta(pending), false)

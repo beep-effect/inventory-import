@@ -58,7 +58,7 @@ const assertPendingMetadataBoundary: {
   const children = [
     token("tag", "!!str", 0),
     token("anchor", anchor, 0),
-    ...(separator === "" ? [] : [token("whitespace", separator, 0)])
+    ...(Str.isEmpty(separator) ? [] : [token("whitespace", separator, 0)])
   ]
   const items = flattenFlowChildren(state)(children)
   assertEmptyTaggedNode(items[0])

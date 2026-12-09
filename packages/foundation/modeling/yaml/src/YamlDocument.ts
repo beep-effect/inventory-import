@@ -183,7 +183,7 @@ export class YamlDocument extends S.Class<YamlDocument, { readonly brand: unique
       const index = YamlDiagnostic.positionIndex(text)
       const raw = composeFirstDocument(text, ParseOptionsInput.fromOptions(options))
       const fatal = A.filter(raw.errors, (e) => isFatalCode(e.code))
-      if (fatal.length > 0) {
+      if (A.isReadonlyArrayNonEmpty(fatal)) {
         return yield* YamlParseError.make({
           diagnostics: YamlDiagnostic.fromRawBatch(fatal, text, index),
           input: text
@@ -230,7 +230,7 @@ export class YamlDocument extends S.Class<YamlDocument, { readonly brand: unique
         ...A.filter(streamErrors, (e) => isFatalCode(e.code)),
         ...A.flatMap(documents, (d) => A.filter(d.errors, (e) => isFatalCode(e.code)))
       ]
-      if (fatal.length > 0) {
+      if (A.isReadonlyArrayNonEmpty(fatal)) {
         return yield* YamlParseError.make({
           diagnostics: YamlDiagnostic.fromRawBatch(fatal, text, index),
           input: text

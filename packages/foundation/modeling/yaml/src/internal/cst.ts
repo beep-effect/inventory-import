@@ -5,6 +5,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Num from "effect/Number"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 
@@ -105,3 +106,24 @@ export type CstNode = typeof CstNode.Type
  */
 export const childrenOf = (node: CstNode): ReadonlyArray<CstNode> =>
   P.isUndefined(node.children) ? A.empty() : node.children
+
+/**
+ * Whether a source span covers at least one character: a CST node, a YAML
+ * node or a token whose `length` is above zero.
+ *
+ * **Details**
+ *
+ * A span's `length` is a count of source characters, never a collection, so
+ * the test reads it as a number.
+ *
+ * **Example** (Tell a synthetic node from a written one)
+ *
+ * ```ts
+ * import { hasWidth } from "./cst.ts"
+ *
+ * console.log(hasWidth({ offset: 3, length: 0 }), hasWidth({ offset: 3, length: 2 })) // false true
+ * ```
+ *
+ * @category predicates
+ */
+export const hasWidth = (span: { readonly length: number }): boolean => Num.isGreaterThan(span.length, 0)

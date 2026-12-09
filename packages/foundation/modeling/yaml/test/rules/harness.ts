@@ -151,7 +151,7 @@ export const testRule: {
     })
 
     const fixing = A.filter(fixtures, (f) => P.isNotUndefined(f.fixed) && f.fixed !== f.input)
-    if (fixing.length > 0) {
+    if (A.isReadonlyArrayNonEmpty(fixing)) {
       it("mutation proof: the unfixing mutant fails the fixed expectations", () => {
         const unfixing = YamlRule.make({
           id: rule.id,
@@ -313,7 +313,11 @@ export const testRuleInference: {
       const dead = YamlRule.make({ id: rule.id, check: rule.check, infer: () => [] })
       const discriminates = A.some(fixtures, (fixture) => {
         const evidence = evidenceFor(dead, fixture.inputs)
-        if (P.isNotUndefined(fixture.floors) && R.keys(fixture.floors).length > 0 && evidence.floors.length === 0) {
+        if (
+          P.isNotUndefined(fixture.floors) &&
+          A.isReadonlyArrayNonEmpty(R.keys(fixture.floors)) &&
+          A.isReadonlyArrayEmpty(evidence.floors)
+        ) {
           return true
         }
         const strict = YamlLint.resolveStrictWith(evidence, emptyBase)

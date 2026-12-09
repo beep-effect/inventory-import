@@ -195,7 +195,7 @@ export function registerAnchor(
 export function registerMetaAnchor(
   ...[node, meta, state, offset]: [node: YamlNode, meta: NodeMeta | undefined, state: ComposerState, offset: number]
 ): void {
-  if (P.isNotUndefined(meta?.anchor) && meta.anchor !== "") registerAnchor(node, meta.anchor, state, offset)
+  if (P.isNotUndefined(meta?.anchor) && Str.isNonEmpty(meta.anchor)) registerAnchor(node, meta.anchor, state, offset)
 }
 
 /**

@@ -16,6 +16,7 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
+import * as Str from "effect/String"
 
 import { ParseOptionsInput, StringifyOptionsInput } from "../../src/internal/options.ts"
 import { applyMultiDocCanonical, applySingleDocCanonical } from "./support/canonical.ts"
@@ -168,7 +169,7 @@ function registerValidCase(tc: TestCase): void {
 
 describe("yaml-test-suite compliance", () => {
   for (const tc of allCases) {
-    if (P.isNotUndefined(SKIP[tc.id]) && SKIP[tc.id] !== "") {
+    if (O.exists(R.get(SKIP, tc.id), Str.isNonEmpty)) {
       it.skip(`[${tc.id}] ${tc.name} (SKIP: ${SKIP[tc.id]})`, () => {})
       continue
     }

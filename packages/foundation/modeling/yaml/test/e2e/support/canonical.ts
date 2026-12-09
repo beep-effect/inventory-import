@@ -54,7 +54,7 @@ const isYamlScalar = S.is(YamlScalar)
 const isYamlSeq = S.is(YamlSeq)
 const isYamlMap = S.is(YamlMap)
 
-const isNonEmpty = (value: string | undefined): boolean => P.isNotUndefined(value) && value !== ""
+const isNonEmpty = (value: string | undefined): boolean => P.isNotUndefined(value) && Str.isNonEmpty(value)
 
 const isBlockScalarStyle = (style: YamlScalar["style"]): boolean =>
   style === "block-literal" || style === "block-folded"
@@ -313,7 +313,7 @@ function sourceHasFlowAtRoot(source: string): boolean {
   const lines = Str.split("\n")(source)
   for (const line of lines) {
     const trimmed = Str.replace(/^\s+/, "")(line)
-    if (trimmed === "" || Str.startsWith("#")(trimmed) || trimmed === "---" || Str.startsWith("%")(trimmed)) {
+    if (Str.isEmpty(trimmed) || Str.startsWith("#")(trimmed) || trimmed === "---" || Str.startsWith("%")(trimmed)) {
       continue
     }
     return Str.startsWith("{")(trimmed) || Str.startsWith("[")(trimmed)
@@ -409,7 +409,7 @@ function sourceHasMultipleTrailingBlanks(source: string): boolean {
 const PLAIN_UNSAFE_FIRST_CHARS = "?:-{}[],#&*!|>'\"%@`"
 
 function isPlainSafe(s: string): boolean {
-  if (s.length === 0) return false
+  if (Str.isEmpty(s)) return false
   if (/^[ \t]|[ \t]$/.test(s)) return false
   if (Str.includes(Str.slice(0, 1)(s))(PLAIN_UNSAFE_FIRST_CHARS)) return false
   const parsesAsKeyOrComment = /:(?: |$)/.test(s) || Str.includes(" #")(s)

@@ -18,7 +18,7 @@ import * as O from "@beep/utils/Option"
 
 import { YamlAlias, YamlMap, YamlNode, YamlPair, YamlScalar, YamlSeq } from "../../YamlNode.ts"
 import type { CstNodeType } from "../cst.ts"
-import { childrenOf } from "../cst.ts"
+import { childrenOf, hasWidth } from "../cst.ts"
 import { CstNode } from "../cst.ts"
 import type { YamlErrorCode } from "../diagnostics.ts"
 import { RawDiagnostic } from "../diagnostics.ts"
@@ -1072,7 +1072,7 @@ const makeMergedPlainScalar: {
       ...O.getSomesStruct({ anchor: O.fromUndefinedOr(plainMeta.anchor) }),
       ...preservedRawField(value, resolved)
     })
-    if (P.isNotUndefined(plainMeta.anchor) && plainMeta.anchor !== "")
+    if (P.isNotUndefined(plainMeta.anchor) && Str.isNonEmpty(plainMeta.anchor))
       registerAnchor(scalar, plainMeta.anchor, state, child.offset)
     return scalar
   }
@@ -1190,7 +1190,7 @@ const flattenNestedBlockSeq: {
 } = dual(3, (scan: BlockMapScan, child: CstNode, state: ComposerState): void => {
   commitOuterIfNewlineSeen(scan, state)
   const seqMeta = combinedPending(scan)
-  const parserPlaceholderSeq = child.length === 0
+  const parserPlaceholderSeq = !hasWidth(child)
   if (!scan.afterValueSep && scan.pendingExplicitKeyCol < 0 && !parserPlaceholderSeq) {
     reportSpan(state, "InvalidIndentation", "Sequence in mapping key position", child)
   }
@@ -1381,13 +1381,12 @@ const finishPair: {
 } = dual(
   4,
   (pair: YamlPair, leading: CommentFields, trailing: string | undefined, trailingOnKey: boolean): YamlPair => {
-    const withLeading =
-      R.keys<string, unknown>({ ...leading }).length === 0
-        ? pair
-        : YamlPair.make({
-            key: withCommentFields(pair.key, leading),
-            value: pair.value
-          })
+    const withLeading = A.isReadonlyArrayEmpty(R.keys<string, unknown>({ ...leading }))
+      ? pair
+      : YamlPair.make({
+          key: withCommentFields(pair.key, leading),
+          value: pair.value
+        })
     return P.isUndefined(trailing) ? withLeading : withTrailingComment(withLeading, trailing, trailingOnKey)
   }
 )
@@ -1427,7 +1426,7 @@ const acceptPendingPairComment: {
 } = dual(3, (build: PairBuild, cText: string, cOff: number): void => {
   const blankAbove =
     cOff >= 0 && hasBlankLineAbove(build.text, cOff) && !blankAboveIsKeepChompContent(build.text, cOff, build.lastNode)
-  const firstOfRun = build.pending.length === 0
+  const firstOfRun = A.isReadonlyArrayEmpty(build.pending)
   if (blankAbove && firstOfRun && build.lastEnd >= 0) build.pendingSpace = true
   build.pending.push(
     PendingComment.make({
@@ -1465,7 +1464,7 @@ const joinCommentRun: {
 
 const leadConsumedValue = (consumed: ConsumedValue): YamlNode | null => {
   const valNode = consumed.node
-  if (P.isNull(valNode) || consumed.leadingComments.length === 0) return valNode
+  if (P.isNull(valNode) || A.isReadonlyArrayEmpty(consumed.leadingComments)) return valNode
   return withCommentFields(valNode, CommentFields.make({ commentBefore: A.join(consumed.leadingComments, "\n") }))
 }
 
@@ -1773,7 +1772,7 @@ export const buildPairs: {
       if (P.isUndefined(item)) build.index++
       else stepPairBuild(build, item)
     }
-    if (build.pending.length === 0) return undefined
+    if (A.isReadonlyArrayEmpty(build.pending)) return undefined
     const parts =
       P.isNotUndefined(escaped) && build.contentColumn > 0
         ? partitionEscapedComments(text, build.pending, build.contentColumn, escaped)
@@ -2101,7 +2100,7 @@ const checkImplicitKeySpan: {
   (key: YamlNode, state: ComposerState): void
   (state: ComposerState): (key: YamlNode) => void
 } = dual(2, (key: YamlNode, state: ComposerState): void => {
-  const isSyntheticNullKey = key.length === 0
+  const isSyntheticNullKey = !hasWidth(key)
   if (isSyntheticNullKey) return
   if (wasIntroducedByExplicitKeyIndicator(state.text, key.offset)) return
   if (keySpanRevealsLineBreak(key)) reportMultilineImplicitKey(state, key)
@@ -2110,7 +2109,7 @@ const checkImplicitKeySpan: {
 const scalarKeyCandidate = (item: SemanticItem | undefined): YamlNode | undefined => {
   if (item?.kind !== "node" && item?.kind !== "key") return undefined
   const node = item.node
-  return node?._tag === "YamlScalar" && node.length > 0 ? node : undefined
+  return node?._tag === "YamlScalar" && hasWidth(node) ? node : undefined
 }
 
 const nextNonCommentIndex: {
@@ -2307,7 +2306,7 @@ const precededByExplicitKeyMarker: {
 } = dual(2, (children: readonly CstNode[], idx: number): boolean => {
   const c = precedingNonTriviaChild(children, idx)
   if (P.isUndefined(c)) return false
-  return (c.type === "block-seq" && c.length === 0) || (c.type === "block-map" && trimmedEnd(c.source) === "?")
+  return (c.type === "block-seq" && !hasWidth(c)) || (c.type === "block-map" && trimmedEnd(c.source) === "?")
 })
 
 const precedingNonTriviaChild: {
@@ -2461,7 +2460,7 @@ const acceptSeqOwnLineComment: {
 } = dual(4, (scan: BlockSeqScan, text: string, cText: string, cOff: number): void => {
   const blankAbove =
     cOff >= 0 && hasBlankLineAbove(text, cOff) && !blankAboveIsKeepChompContent(text, cOff, scan.lastItemNode)
-  const firstOfRun = scan.pending.length === 0
+  const firstOfRun = A.isReadonlyArrayEmpty(scan.pending)
   if (blankAbove && firstOfRun && scan.lastItemEnd >= 0) scan.pendingSpace = true
   scan.pending.push(
     PendingComment.make({
@@ -2477,7 +2476,7 @@ const takeSeqCommentBefore: {
   (text: string, node: YamlNode): (scan: BlockSeqScan) => O.Option<string>
 } = dual(3, (scan: BlockSeqScan, text: string, node: YamlNode): O.Option<string> => {
   const commentBefore = joinPendingComments(scan.pending)
-  if (node.length === 0 || !hasBlankLineAbove(text, node.offset)) return commentBefore
+  if (!hasWidth(node) || !hasBlankLineAbove(text, node.offset)) return commentBefore
   if (O.isSome(commentBefore)) return O.some(`${commentBefore.value}\n`)
   if (
     !scan.pendingSpace &&
@@ -2603,7 +2602,8 @@ const pushMergedSeqScalar: {
     ...O.getSomesStruct({ tag: O.fromUndefinedOr(meta.tag) }),
     ...O.getSomesStruct({ anchor: O.fromUndefinedOr(meta.anchor) })
   })
-  if (P.isNotUndefined(meta.anchor) && meta.anchor !== "") registerAnchor(scalar, meta.anchor, state, child.offset)
+  if (P.isNotUndefined(meta.anchor) && Str.isNonEmpty(meta.anchor))
+    registerAnchor(scalar, meta.anchor, state, child.offset)
   pushSeqValue(scan, state, scalar)
   scan.index = mergeEnd - 1
   return true
@@ -2717,7 +2717,7 @@ const seqTrailingComment: {
   (scan: BlockSeqScan, state: ComposerState): string | undefined
   (state: ComposerState): (scan: BlockSeqScan) => string | undefined
 } = dual(2, (scan: BlockSeqScan, state: ComposerState): string | undefined => {
-  if (scan.pending.length === 0) return undefined
+  if (A.isReadonlyArrayEmpty(scan.pending)) return undefined
   const parts =
     scan.seqIndent > 0
       ? partitionEscapedComments(state.text, scan.pending, scan.seqIndent, state.escapedComments)

@@ -19,7 +19,7 @@ import * as O from "@beep/utils/Option"
 import type { YamlNode } from "../../YamlNode.ts"
 import { YamlAlias, YamlMap, YamlPair, YamlScalar, YamlSeq } from "../../YamlNode.ts"
 import type { CstNode, CstNodeType } from "../cst.ts"
-import { childrenOf } from "../cst.ts"
+import { childrenOf, hasWidth } from "../cst.ts"
 import { parseCSTAll } from "../cstParser.ts"
 import { RawDiagnostic } from "../diagnostics.ts"
 import type { ParseOptionsInput } from "../options.ts"
@@ -93,7 +93,7 @@ const isSameLineSeqDash: {
 )
 
 const isSkippedAfterProperty = (c: CstNode): boolean =>
-  c.type === "whitespace" || (c.type === "block-seq" && c.length === 0)
+  c.type === "whitespace" || (c.type === "block-seq" && !hasWidth(c))
 
 const validateAnchorTagNotFollowedBySeqDashOnSameLine: {
   (meta: CstNode, children: readonly CstNode[], idx: number, state: ComposerState): void
@@ -847,7 +847,7 @@ const directiveParameterError: {
 } = dual(2, (directiveName: string, params: readonly string[]): string | undefined => {
   if (directiveName === "%TAG")
     return params.length === 2 ? undefined : "%TAG directive requires exactly two parameters"
-  if (params.length === 0) return "%YAML directive requires a version parameter"
+  if (A.isReadonlyArrayEmpty(params)) return "%YAML directive requires a version parameter"
   if (params.length > 1) return `%YAML directive has extra parameters: ${A.join(params.slice(1), " ")}`
   return /^\d+\.\d+$/.test(A.getUnsafe(params, 0))
     ? undefined
@@ -1302,7 +1302,7 @@ const attachHeaderToFirstEntry: {
   (contents: YamlNode, header: string): YamlNode
   (header: string): (contents: YamlNode) => YamlNode
 } = dual(2, (contents: YamlNode, header: string): YamlNode => {
-  if (isYamlMap(contents) && contents.items.length > 0) {
+  if (isYamlMap(contents) && A.isReadonlyArrayNonEmpty(contents.items)) {
     const first = A.getUnsafe(contents.items, 0)
     const items = [...contents.items]
     items[0] = YamlPair.make({
@@ -1319,7 +1319,7 @@ const attachHeaderToFirstEntry: {
       length: contents.length
     })
   }
-  if (isYamlSeq(contents) && contents.items.length > 0) {
+  if (isYamlSeq(contents) && A.isReadonlyArrayNonEmpty(contents.items)) {
     const items = [...contents.items]
     const first = A.getUnsafe(items, 0)
     items[0] = withCommentFields(first, CommentFields.make({ commentBefore: header }))

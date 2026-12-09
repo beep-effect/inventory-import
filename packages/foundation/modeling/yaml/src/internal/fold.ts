@@ -55,7 +55,7 @@ export const foldScalarLine: {
 } = dual(4, (text: string, indent: string, lineWidth: number, indentAtStart: number): string => {
   if (lineWidth <= 0) return text
   const folds = findFoldPoints(text, lineWidth, indentAtStart, indent.length)
-  return folds.length === 0 ? text : applyFolds(text, folds, indent)
+  return A.isReadonlyArrayEmpty(folds) ? text : applyFolds(text, folds, indent)
 })
 
 const isBlankOrEnd = (ch: string | undefined): boolean => P.isUndefined(ch) || ch === " " || ch === "\t"
@@ -139,7 +139,7 @@ export const foldRenderedScalar: {
   (indent: string, lineWidth: number): (rendered: string) => string
   (rendered: string, indent: string, lineWidth: number): string
 } = dual(3, (rendered: string, indent: string, lineWidth: number): string => {
-  if (lineWidth <= 0 || rendered.length === 0) return rendered
+  if (lineWidth <= 0 || Str.isEmpty(rendered)) return rendered
   const first = rendered[0]
   if (first === "|" || first === "'") return rendered
   if (first === ">") return foldBlockFoldedBody(rendered, indent, lineWidth)
@@ -382,7 +382,7 @@ const indicatorOutOfRange: {
 } = dual(
   2,
   (indicator: string, indent: string): boolean =>
-    indicator !== "" && !Num.between(indent.length, { minimum: 1, maximum: 9 })
+    Str.isNonEmpty(indicator) && !Num.between(indent.length, { minimum: 1, maximum: 9 })
 )
 
 /**
@@ -495,7 +495,7 @@ export const formatBlockLiteral: {
   (header: string, s: string, indent: string): string =>
     `${header}\n${pipe(
       bodyLinesWithoutFinalBreakLine(s),
-      A.map((l) => (l === "" ? "" : `${indent}${l}`)),
+      A.map((l) => (Str.isEmpty(l) ? "" : `${indent}${l}`)),
       A.join("\n")
     )}`
 )
@@ -504,7 +504,7 @@ const blockChomp: {
   (s: string, explicitKeep: boolean): string
   (explicitKeep: boolean): (s: string) => string
 } = dual(2, (s: string, explicitKeep: boolean): string => {
-  if (Str.endsWith("\n\n")(s) || (s.length > 0 && /^\n+$/.test(s))) return "+"
+  if (Str.endsWith("\n\n")(s) || (Str.isNonEmpty(s) && /^\n+$/.test(s))) return "+"
   if (!Str.endsWith("\n")(s)) return "-"
   return explicitKeep ? "+" : ""
 })
@@ -515,7 +515,7 @@ function bodyLinesWithoutFinalBreakLine(s: string): string[] {
   return lines
 }
 
-const isEmptyLine = (l: string): boolean => l === ""
+const isEmptyLine = (l: string): boolean => Str.isEmpty(l)
 const startsWithSpace = (l: string): boolean => Str.startsWith(" ")(l)
 
 const literalIndentIndicator: {
@@ -543,7 +543,7 @@ const literalIndentIndicator: {
   ): string => {
     const needsIndicator =
       needsLeadingIndentIndicator(lines, 1) ||
-      (chomp === "+" && parentPosition === "block-map-value" && indent.length > 0 && A.every(lines, isEmptyLine))
+      (chomp === "+" && parentPosition === "block-map-value" && Str.isNonEmpty(indent) && A.every(lines, isEmptyLine))
     return needsIndicator ? String(indent.length) : fidelityIndentIndicator(explicitIndent, indent)
   }
 )
@@ -552,7 +552,7 @@ const needsLeadingIndentIndicator: {
   (lines: ReadonlyArray<string>, leadingBlanks: number): boolean
   (leadingBlanks: number): (lines: ReadonlyArray<string>) => boolean
 } = dual(2, (lines: ReadonlyArray<string>, leadingBlanks: number): boolean => {
-  const firstContent = A.findFirst(lines, (l) => l !== "")
+  const firstContent = A.findFirst(lines, (l) => Str.isNonEmpty(l))
   if (O.exists(firstContent, startsWithSpace)) return true
   return O.isSome(firstContent) && lines.length >= leadingBlanks && A.every(lines.slice(0, leadingBlanks), isEmptyLine)
 })
@@ -648,7 +648,7 @@ const foldedOutputLines: {
   const outputLines: string[] = []
   let prevContentNormal = false
   for (const line of valueLines) {
-    if (line === "") {
+    if (Str.isEmpty(line)) {
       outputLines.push("")
       continue
     }

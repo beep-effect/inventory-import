@@ -89,7 +89,7 @@ const makeContainerNode: {
   (type: CstNodeType, children: CstNode[], text: string): ContainerNode
   (children: CstNode[], text: string): (type: CstNodeType) => ContainerNode
 } = dual(3, (type: CstNodeType, children: CstNode[], text: string): ContainerNode => {
-  if (children.length === 0) {
+  if (A.isReadonlyArrayEmpty(children)) {
     return { type, source: "", offset: 0, length: 0, children }
   }
   const first = A.getUnsafe(children, 0)
@@ -324,7 +324,12 @@ const blockMapSeqStops: {
   (indent: number, children: readonly CstNode[], sawExplicitKey: boolean): (token: YamlToken.Data) => boolean
 } = dual(4, (token: YamlToken.Data, indent: number, children: readonly CstNode[], sawExplicitKey: boolean): boolean => {
   if (token.kind === "block-seq-start") {
-    return token.column <= indent && children.length > 0 && !lastNonTriviaIsValueSep(children) && !sawExplicitKey
+    return (
+      token.column <= indent &&
+      A.isReadonlyArrayNonEmpty(children) &&
+      !lastNonTriviaIsValueSep(children) &&
+      !sawExplicitKey
+    )
   }
   if (token.kind !== "block-seq-entry" || token.column > indent) return false
   return token.column < indent || !lastNonTriviaIsValueSep(children)
@@ -336,7 +341,7 @@ const blockMapStops: {
   (indent: number, children: readonly CstNode[], sawExplicitKey: boolean): (token: YamlToken.Data) => boolean
 } = dual(4, (token: YamlToken.Data, indent: number, children: readonly CstNode[], sawExplicitKey: boolean): boolean => {
   if (isDocumentBoundary(token)) return true
-  if (HashSet.has(blockMapEntryKinds, token.kind)) return token.column < indent && children.length > 0
+  if (HashSet.has(blockMapEntryKinds, token.kind)) return token.column < indent && A.isReadonlyArrayNonEmpty(children)
   if (token.kind === "block-map-start") return token.column < indent
   return blockMapSeqStops(token, indent, children, sawExplicitKey)
 })
@@ -672,7 +677,10 @@ const parseImplicitBlockMappingInner: {
   const children: CstNode[] = []
   let entryIndent = -1
 
-  while (!atEnd(state) && !implicitMapStops(state, peek(state), seqIndent, children.length > 0, entryIndent)) {
+  while (
+    !atEnd(state) &&
+    !implicitMapStops(state, peek(state), seqIndent, A.isReadonlyArrayNonEmpty(children), entryIndent)
+  ) {
     entryIndent = parseImplicitMapToken(state, peek(state), seqIndent, children, entryIndent)
   }
 
@@ -760,7 +768,7 @@ const parseDocuments: {
       docChildren,
       (c) => c.type !== "whitespace" && c.type !== "newline" && c.type !== "comment" && c.type !== "error"
     )
-    if (hasDocStart || hasContent || documents.length === 0) {
+    if (hasDocStart || hasContent || A.isReadonlyArrayEmpty(documents)) {
       documents.push(doc)
     }
   }

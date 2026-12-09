@@ -1,5 +1,6 @@
 import { assert, describe, it } from "@effect/vitest"
 import { assertExitFailure } from "@effect/vitest/utils"
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as O from "effect/Option"
@@ -171,7 +172,8 @@ describe("YamlFormat.modify region-confined scalar replacement (#659)", () => {
         Str.includes("has\\ttab")(out),
         "a tab cannot live in single-quoted style; the whole-document pipeline picks a style that can express it (double-quoted)"
       )
-      assert.ok((yield* modify(text, ["a"], "has\ttab")).length >= 1)
+      const edits = yield* modify(text, ["a"], "has\ttab")
+      assert.ok(A.isReadonlyArrayNonEmpty(edits))
     })
   )
 
@@ -181,7 +183,8 @@ describe("YamlFormat.modify region-confined scalar replacement (#659)", () => {
       const text = "a: 'x'\nb: 1\n"
       const out = yield* modifyToString(text, ["a"], { nested: true })
       assert.ok(Str.includes("nested: true")(out))
-      assert.ok((yield* modify(text, ["a"], { nested: true })).length >= 1)
+      const edits = yield* modify(text, ["a"], { nested: true })
+      assert.ok(A.isReadonlyArrayNonEmpty(edits))
     })
   )
 

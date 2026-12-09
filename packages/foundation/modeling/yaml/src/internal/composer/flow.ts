@@ -16,7 +16,7 @@ import * as O from "@beep/utils/Option"
 import type { YamlPair } from "../../YamlNode.ts"
 import { YamlMap, YamlNode, YamlSeq } from "../../YamlNode.ts"
 import type { CstNodeType } from "../cst.ts"
-import { childrenOf } from "../cst.ts"
+import { childrenOf, hasWidth } from "../cst.ts"
 import { CstNode } from "../cst.ts"
 import { RawDiagnostic } from "../diagnostics.ts"
 import { $I } from "../identity.ts"
@@ -734,7 +734,7 @@ const FLATTEN_HANDLERS: Partial<Record<CstNodeType, FlattenHandler>> = {
  *
  * ```ts
  * import { ParseOptionsInput } from "../options.ts"
- * import { childrenOf } from "../cst.ts"
+ * import { childrenOf, hasWidth } from "../cst.ts"
  * import { composeFlowMap, composeFlowSeq, flattenFlowChildren } from "./flow.ts"
  * import { parseCSTAll } from "../cstParser.ts"
  * import * as O from "effect/Option"
@@ -849,7 +849,7 @@ const splitFlowSeqAtComma: {
       })
     )
   }
-  if (seg.current.length > 0) seg.segments.push(seg.current)
+  if (A.isReadonlyArrayNonEmpty(seg.current)) seg.segments.push(seg.current)
   seg.current = []
   seg.lastWasComma = true
 })
@@ -876,7 +876,7 @@ const splitFlowSeqSegments: {
 } = dual(2, (children: readonly CstNode[], state: ComposerState): CstNode[][] => {
   const seg: FlowSeqSegmenter = { segments: [], current: [], seenContent: false, lastWasComma: false }
   for (const child of children) acceptFlowSeqChild(seg, child, state)
-  if (seg.current.length > 0) seg.segments.push(seg.current)
+  if (A.isReadonlyArrayNonEmpty(seg.current)) seg.segments.push(seg.current)
   return seg.segments
 })
 
@@ -916,7 +916,7 @@ const acceptOwnLineComment: {
   (cText: string, cOff: number): (attr: FlowSeqAttribution) => void
 } = dual(3, (attr: FlowSeqAttribution, cText: string, cOff: number): void => {
   const blankAbove = cOff >= 0 && hasBlankLineAbove(attr.text, cOff)
-  const firstOfRun = attr.pending.length === 0
+  const firstOfRun = A.isReadonlyArrayEmpty(attr.pending)
   if (blankAbove && firstOfRun && isBlankBetweenItems(attr, cOff)) attr.pendingSpace = true
   attr.pending.push(PendingComment.make({ text: cText, offset: cOff, blankAbove: blankAbove && !firstOfRun }))
 })
@@ -999,7 +999,7 @@ const acceptFlowSeqSemanticItem: {
     return
   }
   if (si.kind !== "node") return
-  const fields = takePendingFields(attr, si.node.length > 0 ? si.node.offset : -1)
+  const fields = takePendingFields(attr, hasWidth(si.node) ? si.node.offset : -1)
   const node = hasPendingFields(fields) ? withCommentFields(si.node, fields) : si.node
   pushFlowSeqItem(attr, node, si.node.offset + si.node.length)
 })

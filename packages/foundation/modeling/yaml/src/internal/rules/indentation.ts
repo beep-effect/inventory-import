@@ -15,6 +15,7 @@ import type { LintContext } from "../../YamlLintRule.schema.ts"
 import { LintLine, StyleVote, YamlLintDiagnostic, YamlLintSeverity, YamlRule } from "../../YamlLintRule.schema.ts"
 import type { YamlScalar } from "../../YamlNode.ts"
 import type { YamlToken } from "../../YamlToken.ts"
+import { hasWidth } from "../cst.ts"
 import { $I } from "../identity.ts"
 import { coveringToken, isScalarContinuationLine, nonNegativeIntegerOption, walkScalars } from "./util.ts"
 
@@ -214,7 +215,7 @@ const stepLineToken: {
   (scan: CrossLineContentScan, line: PerLineTokenScan, token: YamlToken): void
   (line: PerLineTokenScan, token: YamlToken): (scan: CrossLineContentScan) => void
 } = dual(3, (scan: CrossLineContentScan, line: PerLineTokenScan, token: YamlToken): void => {
-  if (token.length === 0 || token.kind === "whitespace" || token.kind === "comment") return
+  if (!hasWidth(token) || token.kind === "whitespace" || token.kind === "comment") return
   if (!isNodeProperty(token.kind)) line.propertiesOnly = false
   line.inlineFlowDepth += flowDepthDelta(token.kind)
   if (line.afterEntry) recordCompactEntryOrPendingKeyColumn(line, token)

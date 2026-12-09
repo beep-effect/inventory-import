@@ -96,7 +96,7 @@ export const foldBlockLines = (lines: ReadonlyArray<string>): string => {
   let lastContentLineMoreIndented = false
   let hadContent = false
   for (const ln of lines) {
-    if (ln === "") {
+    if (Str.isEmpty(ln)) {
       result += "\n"
       continue
     }
@@ -125,4 +125,4 @@ export const foldBlockLines = (lines: ReadonlyArray<string>): string => {
  *
  * @category predicates
  */
-export const hasBlockContent = (lines: ReadonlyArray<string>): boolean => A.some(lines, (ln) => ln !== "")
+export const hasBlockContent = (lines: ReadonlyArray<string>): boolean => A.some(lines, (ln) => Str.isNonEmpty(ln))

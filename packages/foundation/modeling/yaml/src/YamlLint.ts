@@ -199,7 +199,7 @@ export class YamlLintConfig extends S.Opaque<YamlLintConfig, { readonly brand: u
 }
 
 const buildLines = (text: string): ReadonlyArray<LintLine> => {
-  if (text === "") return []
+  if (Str.isEmpty(text)) return []
   const lines: Array<LintLine> = []
   let offset = 0
   let number = 0
@@ -843,7 +843,7 @@ const resolveStrictEvidence: {
       setPick(picks, ruleId, dimension, soleTallyGroupVotesInserted.value)
     }
   }
-  if (conflicts.length > 0) return Result.fail(YamlStyleConflictError.make({ conflicts }))
+  if (A.isReadonlyArrayNonEmpty(conflicts)) return Result.fail(YamlStyleConflictError.make({ conflicts }))
   return Result.succeed(overlayConfig(base, picks))
 })
 
@@ -1071,7 +1071,7 @@ export class YamlLint {
     (text: string, rules: ReadonlyArray<YamlRule>, config: YamlLintConfig): Result.Result<string, YamlParseError> => {
       const gateAndRulesContext = buildContext(text)
       const fatalEvenWithUniqueKeysOff = A.filter(gateAndRulesContext.document.errors, (e) => isFatalCode(e.code))
-      if (fatalEvenWithUniqueKeysOff.length > 0) {
+      if (A.isReadonlyArrayNonEmpty(fatalEvenWithUniqueKeysOff)) {
         return Result.fail(YamlParseError.make({ diagnostics: fatalEvenWithUniqueKeysOff, input: text }))
       }
       const fixes: Array<YamlEdit> = []

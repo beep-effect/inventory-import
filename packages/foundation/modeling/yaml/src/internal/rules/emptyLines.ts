@@ -8,6 +8,7 @@ import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 
 import { YamlEdit } from "../../YamlEdit.schema.ts"
 import type { LintContext, LintLine } from "../../YamlLintRule.schema.ts"
@@ -74,7 +75,7 @@ const layoutBlankPredicateGuardingComposedScalars = (ctx: LintContext): ((line: 
     if (scalar.sourceMultiline === true) spans.push(scalar)
   })
   return (line) =>
-    line.text === "" &&
+    Str.isEmpty(line.text) &&
     !insideScalarSpan(ctx.tokens, line.offset) &&
     !A.some(spans, (scalar) => scalar.offset < line.offset && line.offset < scalar.offset + scalar.length)
 }

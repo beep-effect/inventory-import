@@ -14,6 +14,7 @@ import { YamlEdit } from "../../YamlEdit.schema.ts"
 import type { LintContext } from "../../YamlLintRule.schema.ts"
 import { StyleVote, YamlLintDiagnostic, YamlLintSeverity, YamlRule } from "../../YamlLintRule.schema.ts"
 import type { YamlScalar } from "../../YamlNode.ts"
+import { hasWidth } from "../cst.ts"
 import { $I } from "../identity.ts"
 import { requoteScalarText } from "../requote.ts"
 import { positionAt, walkScalars } from "./util.ts"
@@ -135,7 +136,7 @@ export const quotedStrings = YamlRule.make({
           )
           return
         }
-        if (required && scalar.style === "plain" && scalar.length > 0) {
+        if (required && scalar.style === "plain" && hasWidth(scalar)) {
           const fix = safeQuoteFix(ctx, scalar, quote)
           const pos = positionAt(ctx.lines, scalar.offset)
           out.push(

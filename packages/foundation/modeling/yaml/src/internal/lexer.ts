@@ -122,7 +122,7 @@ const toggledQuote: {
   (quote: string): (ch: string) => string
 } = dual(2, (ch: string, quote: string): string => {
   if (ch !== "'" && ch !== '"') return quote
-  if (quote === "") return ch
+  if (Str.isEmpty(quote)) return ch
   return quote === ch ? "" : quote
 })
 
@@ -659,7 +659,7 @@ export function createScanner(text: string): YamlScanner {
       }
       ensure(indent, start, sLine, sCol)
       const token = makeToken(kind, indicator, start, sLine, sCol)
-      if (pending.length > 0) {
+      if (A.isReadonlyArrayNonEmpty(pending)) {
         pending.push(token)
         return takeNonemptyPending()
       }
@@ -922,7 +922,7 @@ export function createScanner(text: string): YamlScanner {
     let quote = ""
     while (!isLineEnd(peek())) {
       const ch = peek()
-      if (quote === "" && ch === "#" && isWhitespace(charAt(pos - 1))) return
+      if (Str.isEmpty(quote) && ch === "#" && isWhitespace(charAt(pos - 1))) return
       const width = headerTextWidth(ch, quote)
       if (width === 1) quote = toggledQuote(ch, quote)
       advance(width)
@@ -1096,7 +1096,7 @@ export function createScanner(text: string): YamlScanner {
     const nameStart = pos
     consumeNameChars()
     const name = Str.slice(nameStart, pos)(text)
-    if (name.length === 0) {
+    if (Str.isEmpty(name)) {
       return errorSince(start, sLine, sCol)
     }
     return makeToken(kind, name, start, sLine, sCol, pos - start)
@@ -1280,7 +1280,7 @@ export function createScanner(text: string): YamlScanner {
   }
 
   function scanNext(): YamlToken.Data | null {
-    if (pending.length > 0) return takeNonemptyPending()
+    if (A.isReadonlyArrayNonEmpty(pending)) return takeNonemptyPending()
     if (pos >= text.length) return null
 
     const ch = peek()

@@ -138,7 +138,7 @@ const completingAddsContentBreak: {
 export const eofNewline = YamlRule.make({
   id: "eof-newline",
   check: dual(2, (ctx: LintContext, _options: unknown): Iterable<YamlLintDiagnostic> => {
-    if (ctx.text.length === 0 || Str.endsWith("\n")(ctx.text)) return []
+    if (Str.isEmpty(ctx.text) || Str.endsWith("\n")(ctx.text)) return []
     const lastLine = ctx.lines[ctx.lines.length - 1]
     if (P.isUndefined(lastLine)) return []
     const addsContentBreak = /^ +$/.test(lastLine.text) && completingAddsContentBreak(ctx, lastLine)

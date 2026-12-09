@@ -43,6 +43,7 @@ import type { QuoteStyle, YamlNode } from "./YamlNode.ts"
 import { YamlMap, YamlPair, YamlScalar, YamlSeq } from "./YamlNode.ts"
 import { composeAllDocuments, composeFirstDocumentCounted } from "./internal/composer/document.ts"
 import { MAX_NESTING_DEPTH } from "./internal/composer/state.ts"
+import { hasWidth } from "./internal/cst.ts"
 import type { RawDiagnostic } from "./internal/diagnostics.ts"
 import { isFatalCode } from "./internal/diagnostics.ts"
 import { computeEdits } from "./internal/diff.ts"
@@ -455,7 +456,7 @@ const formatDocument: {
   if (documents.length > 1) return formatStream(text, documents, crossDocumentErrors, options)
   const documentEvenForEmptyInput = A.getUnsafe(documents, 0)
   if (A.some(documentEvenForEmptyInput.errors, (e) => isFatalCode(e.code))) return undefined
-  if (documentEvenForEmptyInput.directives.length > 0) return undefined
+  if (A.isReadonlyArrayNonEmpty(documentEvenForEmptyInput.directives)) return undefined
 
   return stringifyDocument(
     toOutputDocument(
@@ -488,7 +489,7 @@ const formatStream: {
   ): string | undefined => {
     if (A.some(streamErrors, (e) => isFatalCode(e.code))) return undefined
     if (A.some(documents, (d) => A.some(d.errors, (e) => isFatalCode(e.code)))) return undefined
-    if (A.some(documents, (d) => d.directives.length > 0)) return undefined
+    if (A.some(documents, (d) => A.isReadonlyArrayNonEmpty(d.directives))) return undefined
 
     const { preserveComments } = FormatSettings.fromOptions(options)
     const base = StringifyOptionsInput.fromOptions(options)
@@ -605,7 +606,7 @@ const modifyDocument: {
   (doc: RawYamlDocument, path: YamlPath, value: unknown): Modified<YamlNode | null>
   (path: YamlPath, value: unknown): (doc: RawYamlDocument) => Modified<YamlNode | null>
 } = dual(3, (doc: RawYamlDocument, path: YamlPath, value: unknown): Modified<YamlNode | null> => {
-  if (path.length === 0) {
+  if (A.isReadonlyArrayEmpty(path)) {
     return P.isUndefined(value) ? Result.succeed(null) : lowerValue(value)
   }
   if (P.isNull(doc.contents)) {
@@ -837,7 +838,7 @@ const findExistingTarget: {
   (contents: YamlNode | null, path: YamlPath): RegionalTarget | undefined
   (path: YamlPath): (contents: YamlNode | null) => RegionalTarget | undefined
 } = dual(2, (contents: YamlNode | null, path: YamlPath): RegionalTarget | undefined => {
-  if (P.isNull(contents) || path.length === 0) return undefined
+  if (P.isNull(contents) || A.isReadonlyArrayEmpty(path)) return undefined
   return locatePath(contents, path, 0)
 })
 
@@ -953,7 +954,7 @@ const isRegionalStyle = (style: YamlScalar["style"]): boolean =>
 
 const isSpliceableScalar = (target: YamlNode | null): target is YamlScalar =>
   isYamlScalar(target) &&
-  target.length > 0 &&
+  hasWidth(target) &&
   P.isUndefined(target.tag) &&
   isRegionalStyle(target.style) &&
   target.sourceMultiline !== true
@@ -1025,7 +1026,7 @@ const declaredYamlVersion = (directives: ReadonlyArray<RawDirective>): O.Option<
   )
 
 const isCoercedFreshScalar11 = (scalar: YamlScalar): boolean =>
-  scalar.length === 0 &&
+  !hasWidth(scalar) &&
   P.isUndefined(scalar.tag) &&
   scalar.style === "plain" &&
   P.isString(scalar.value) &&
@@ -1487,7 +1488,7 @@ export class YamlFormat {
         })
       }
       const fatal = A.filter(doc.errors, (e) => isFatalCode(e.code))
-      if (fatal.length > 0) {
+      if (A.isReadonlyArrayNonEmpty(fatal)) {
         return yield* YamlModificationError.make({
           path: echoErrorPath(path),
           diagnostics: YamlDiagnostic.fromRawBatch(fatal, text, index)

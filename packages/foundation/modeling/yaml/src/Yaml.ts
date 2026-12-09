@@ -449,7 +449,7 @@ const parseResultImpl: {
     const parseOptions = ParseOptionsInput.fromOptions(options)
     const doc = composeFirstDocument(text, parseOptions)
     const failures = failureRecords(doc, parseOptions.uniqueKeys)
-    if (failures.length > 0) {
+    if (A.isReadonlyArrayNonEmpty(failures)) {
       return Result.fail(YamlParseError.make({ diagnostics: toDiagnostics(text, failures), input: text }))
     }
     const anchors = MutableHashMap.empty<string, YamlNode>()
@@ -471,7 +471,7 @@ const parseAllResultImpl: {
       ...A.filter(streamErrors, (e) => isFatalCode(e.code)),
       ...A.flatMap(documents, failureRecords(parseOptions.uniqueKeys))
     ]
-    if (failures.length > 0) {
+    if (A.isReadonlyArrayNonEmpty(failures)) {
       return Result.fail(YamlParseError.make({ diagnostics: toDiagnostics(text, failures), input: text }))
     }
     const values: Array<unknown> = []
@@ -517,7 +517,7 @@ const failureRecords: {
   (uniqueKeys: boolean): (doc: RawYamlDocument) => ReadonlyArray<RawDiagnostic>
 } = dual(2, (doc: RawYamlDocument, uniqueKeys: boolean): ReadonlyArray<RawDiagnostic> => {
   const fatal = A.filter(doc.errors, (e) => isFatalCode(e.code))
-  if (fatal.length > 0) return fatal
+  if (A.isReadonlyArrayNonEmpty(fatal)) return fatal
   return uniqueKeys ? A.filter(doc.warnings, (w) => w.code === "DuplicateKey") : []
 })
 
@@ -1138,7 +1138,7 @@ export class Yaml {
           encode: Effect.fn("Yaml.encodeAll")(function* (
             values: ReadonlyArray<unknown>
           ): Effect.fn.Return<string, SchemaIssue.InvalidValue> {
-            if (values.length === 0) return ""
+            if (A.isReadonlyArrayEmpty(values)) return ""
             const parts: Array<string> = []
             for (let index = 0; index < values.length; index++) {
               const yaml = yield* stringifyOrFail(values[index], StringifyOptionsInput.make({})).pipe(
@@ -1239,7 +1239,7 @@ export class Yaml {
 
 function parseForEquality(text: string): { readonly malformed: boolean; readonly value: unknown } {
   const doc = composeFirstDocument(text, ParseOptionsInput.make({}))
-  if (doc.errors.length > 0 || A.some(doc.warnings, (w) => w.code === "DuplicateKey")) {
+  if (A.isReadonlyArrayNonEmpty(doc.errors) || A.some(doc.warnings, (w) => w.code === "DuplicateKey")) {
     return { malformed: true, value: undefined }
   }
   const anchors = MutableHashMap.empty<string, YamlNode>()

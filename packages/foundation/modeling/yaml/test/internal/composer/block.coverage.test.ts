@@ -91,13 +91,12 @@ const nestedEmptyKeyChildren: {
         { type: "flow-scalar", source: "value", offset: offset + 2, length: 5 }
       ]
     }
-    const children: CstNode[] =
-      prefix === ""
-        ? []
-        : [
-            { type: "anchor", source: "&outer", offset: 0, length: 6 },
-            { type: "newline", source: "\n", offset: 6, length: 1 }
-          ]
+    const children: CstNode[] = Str.isEmpty(prefix)
+      ? []
+      : [
+          { type: "anchor", source: "&outer", offset: 0, length: 6 },
+          { type: "newline", source: "\n", offset: 6, length: 1 }
+        ]
     children.push(
       {
         type,
@@ -129,7 +128,7 @@ const assertNestedEmptyKeyItem: {
   assert.strictEqual(item?.kind, "node")
   if (item?.kind !== "node" || item.node._tag !== "YamlMap") return
   assertNestedKeyProperties(item.node.items[0]?.key, type)
-  assert.strictEqual(item.node.anchor, prefix === "" ? undefined : "outer")
+  assert.strictEqual(item.node.anchor, Str.isEmpty(prefix) ? undefined : "outer")
 })
 
 const checkNestedEmptyKey: {
@@ -301,7 +300,7 @@ describe("block composer edge coverage", () => {
         const { text, children } = tokens(parts)
         const state = createState(text, flow, ParseOptionsInput.make({}))
         const items = flattenBlockMapChildren(state)(children)
-        assert.strictEqual(items.length > 0, true)
+        assert.strictEqual(A.isReadonlyArrayNonEmpty(items), true)
         assert.strictEqual(state.depth, 0)
         assert.strictEqual(MutableHashMap.has(state.anchors, ""), false)
       }

@@ -1,6 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import * as Str from "effect/String"
 
 import { Yaml } from "@beep/yaml/Yaml"
 
@@ -25,7 +26,7 @@ const invalidHeaderTokens: {
   const expected: Array<YamlToken> = [
     YamlToken.make({ kind: "error", value: header, offset: 0, length: header.length, line: 0, column: 0 })
   ]
-  if (newline !== "")
+  if (Str.isNonEmpty(newline))
     expected.push(
       YamlToken.make({
         kind: "newline",
@@ -78,7 +79,7 @@ describe("invalid block-scalar header quoted hashes", () => {
               column: header.length
             })
           ]
-          if (newline !== "")
+          if (Str.isNonEmpty(newline))
             expected.push(
               YamlToken.make({
                 kind: "newline",

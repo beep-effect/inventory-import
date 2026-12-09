@@ -87,7 +87,7 @@ const checkFlowCollectionKey: {
   assertTrue(S.is(YamlMap)(document.contents))
   if (!S.is(YamlMap)(document.contents)) return
   expect(document.contents.items).toHaveLength(1)
-  if (inner.length === 0) expectOuterAnchoredKey(document.contents.items[0]?.key)
+  if (A.isReadonlyArrayEmpty(inner)) expectOuterAnchoredKey(document.contents.items[0]?.key)
   else expect(document.contents.anchor).toBe("outer")
 })
 

@@ -92,7 +92,7 @@ const PLAIN_SCALAR_RULES_IN_ORDER: ReadonlyArray<readonly [pattern: RegExp, reso
 ]
 
 function resolvePlainScalar(value: string): unknown {
-  if (value === "") return null
+  if (Str.isEmpty(value)) return null
   for (const [pattern, resolve] of PLAIN_SCALAR_RULES_IN_ORDER) {
     if (pattern.test(value)) return resolve(value)
   }
@@ -158,7 +158,7 @@ export const resolveScalar: {
   ([style, tag, state, tagSpan]: ResolveScalarContext): (rawValue: string) => unknown
   (rawValue: string, [style, tag, state, tagSpan]: ResolveScalarContext): unknown
 } = dual(2, (rawValue: string, [style, tag, state, tagSpan]: ResolveScalarContext): unknown => {
-  if (P.isNotUndefined(tag) && tag !== "") {
+  if (P.isNotUndefined(tag) && Str.isNonEmpty(tag)) {
     const resolvedTag = P.isNotUndefined(state) ? resolveTagHandle(tag, state, tagSpan) : tag
     return resolveTaggedScalar(rawValue, resolvedTag)
   }
@@ -460,7 +460,8 @@ const foldContinuationLine: {
 } = dual(3, (result: string, line: string, isClosingDelimiterLine: boolean): string => {
   const content = isClosingDelimiterLine ? trimmedStart(line) : trimmed(line)
   const endsInEmptyLineBreak = result[result.length - 1] === "\n"
-  if (content !== "") return (result.length > 0 && !endsInEmptyLineBreak ? `${result} ` : result) + content
+  if (Str.isNonEmpty(content))
+    return (Str.isNonEmpty(result) && !endsInEmptyLineBreak ? `${result} ` : result) + content
   if (!isClosingDelimiterLine) return `${result}\n`
   return endsInEmptyLineBreak ? result : `${result} `
 })
@@ -723,7 +724,7 @@ const isBelowContinuationColumn: {
   (cur: PlainScalarCursor, child: CstNode): boolean =>
     P.isNotUndefined(cur.minContinuationColumn) &&
     P.isNotUndefined(cur.sourceText) &&
-    cur.sourceText !== "" &&
+    Str.isNonEmpty(cur.sourceText) &&
     lineCol(cur.sourceText, child.offset).column < cur.minContinuationColumn
 )
 
@@ -744,7 +745,10 @@ const continuationSourceText: {
   (cur: PlainScalarCursor, child: CstNode): string | undefined
   (child: CstNode): (cur: PlainScalarCursor) => string | undefined
 } = dual(2, (cur: PlainScalarCursor, child: CstNode): string | undefined =>
-  cur.sawNewline && child.type !== "flow-scalar" && child.type !== "block-scalar" && cur.sourceText !== ""
+  cur.sawNewline &&
+  child.type !== "flow-scalar" &&
+  child.type !== "block-scalar" &&
+  (P.isUndefined(cur.sourceText) || Str.isNonEmpty(cur.sourceText))
     ? cur.sourceText
     : undefined
 )
@@ -776,7 +780,7 @@ const absorbMistokenizedLine: {
   if (P.isUndefined(sourceText)) return false
   if (!isContinuationColumn(cur, child, lineCol(sourceText, child.offset).column)) return false
   const { lineText, lineEndOffset } = extractLineContent(sourceText, child.offset)
-  if (lineText.length === 0) return false
+  if (Str.isEmpty(lineText)) return false
   pushPlainScalarPart(cur, lineText, trimTrailingBlanks(sourceText, lineEndOffset))
   cur.idx = skipChildrenOnLine(cur.children, cur.idx, lineEndOffset)
   return true
@@ -1520,7 +1524,7 @@ const decodeBlockScalar: {
   }
   const { lines, trailing } = collectBlockBody(raw, header.i, contentIndent)
   if (isFolded) return foldBlockLines(lines) + chompSuffix(header.chomp, hasBlockContent(lines), trailing)
-  return A.join(lines, "\n") + chompSuffix(header.chomp, lines.length > 0, trailing)
+  return A.join(lines, "\n") + chompSuffix(header.chomp, A.isReadonlyArrayNonEmpty(lines), trailing)
 })
 
 const validateBlockScalarLeadingEmpties: {
@@ -1607,7 +1611,7 @@ export const scalarWithMeta: {
     length,
     ...O.getSomesStruct({ tag: O.fromUndefinedOr(meta.tag), anchor: O.fromUndefinedOr(meta.anchor) })
   })
-  if (P.isNotUndefined(meta.anchor) && meta.anchor !== "") registerAnchor(scalar, meta.anchor, state, offset)
+  if (P.isNotUndefined(meta.anchor) && Str.isNonEmpty(meta.anchor)) registerAnchor(scalar, meta.anchor, state, offset)
   return scalar
 })
 

@@ -61,7 +61,7 @@ describe("CST parser property floor", () => {
           A.join("")
         )
         const documents = parseCSTAll(text)
-        assert.strictEqual(documents.length, contents.length === 0 ? 1 : contents.length)
+        assert.strictEqual(documents.length, A.isReadonlyArrayEmpty(contents) ? 1 : contents.length)
         assert.strictEqual(stringify(documents), text)
         assert.deepStrictEqual(parseCSTAll(stringify(documents)), documents)
         for (const document of documents) assertSpans(document, text)
