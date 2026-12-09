@@ -2148,8 +2148,8 @@ export const checkMultilineImplicitKeys: {
 )
 
 const keySpanRevealsLineBreak = (key: YamlNode): boolean => {
-  if (key._tag === "YamlScalar") return key.style === "single-quoted" || key.style === "double-quoted"
-  return (key._tag === "YamlMap" || key._tag === "YamlSeq") && key.style === "flow"
+  if (YamlNode.guards.YamlScalar(key)) return key.style === "single-quoted" || key.style === "double-quoted"
+  return YamlNode.isAnyOf(["YamlMap", "YamlSeq"])(key) && key.style === "flow"
 }
 
 const checkImplicitKeySpan: {
@@ -2165,7 +2165,7 @@ const checkImplicitKeySpan: {
 const scalarKeyCandidate = (item: SemanticItem | undefined): YamlNode | undefined => {
   if (!SemanticItem.guards.node(item) && !SemanticItem.guards.key(item)) return undefined
   const node = item.node
-  return node?._tag === "YamlScalar" && hasWidth(node) ? node : undefined
+  return YamlNode.guards.YamlScalar(node) && hasWidth(node) ? node : undefined
 }
 
 const nextNonCommentIndex: {

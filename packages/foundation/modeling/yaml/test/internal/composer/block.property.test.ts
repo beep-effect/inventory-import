@@ -8,7 +8,7 @@ import * as Str from "effect/String"
 import type { YamlParseError, YamlStringifyError } from "@beep/yaml/Yaml"
 import { YamlDocument } from "@beep/yaml/YamlDocument"
 import type { YamlPair } from "@beep/yaml/YamlNode"
-import { YamlScalar } from "@beep/yaml/YamlNode"
+import { YamlNode, YamlScalar } from "@beep/yaml/YamlNode"
 
 import {
   SemanticItem,
@@ -109,7 +109,7 @@ const assertFlatMapAgreement: {
     )
     const pairs: YamlPair[] = []
     buildPairs([SemanticKey.make({ kind: "key", node: sampleKey }), ...tokens], pairs, text)
-    assert.deepStrictEqual(pairs, first._tag === "YamlMap" ? first.items : [])
+    assert.deepStrictEqual(pairs, YamlNode.guards.YamlMap(first) ? first.items : [])
   }
 )
 

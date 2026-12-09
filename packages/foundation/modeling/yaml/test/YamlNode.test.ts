@@ -1,5 +1,6 @@
 import { assert, describe, it } from "@effect/vitest"
 import { assertNone, assertSome } from "@effect/vitest/utils"
+import { assertInstanceOf } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
 import * as Eq from "effect/Equal"
 import { dual } from "effect/Function"
@@ -46,7 +47,7 @@ describe("YamlNode", () => {
       const c = scalar("y", 0, 1)
       assert.isTrue(Eq.equals(a, b))
       assert.isFalse(Eq.equals(a, c))
-      assert.strictEqual(a._tag, "YamlScalar")
+      assertInstanceOf(a, YamlScalar)
     })
   })
 

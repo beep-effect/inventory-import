@@ -329,7 +329,9 @@ export class StyleVote extends S.Opaque<StyleVote, { readonly brand: unique symb
         "One categorical style observation: a single occurrence of a style choice in the source, voting a `value` for an inference `dimension`."
     })
   )
-) {}
+) {
+  static readonly is = S.is(this)
+}
 
 export declare namespace StyleVote {
   /**

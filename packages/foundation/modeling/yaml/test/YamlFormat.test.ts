@@ -1,5 +1,6 @@
 import { assert, describe, it } from "@effect/vitest"
 import { assertSuccess } from "@effect/vitest/utils"
+import { assertInstanceOf } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
 import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
@@ -12,7 +13,7 @@ import { UnknownValue } from "@beep/schema/Wire"
 import type { YamlParseError, YamlStringifyError } from "@beep/yaml/Yaml"
 import { Yaml, YamlStringifyOptions } from "@beep/yaml/Yaml"
 import { YamlEdit, YamlRange } from "@beep/yaml/YamlEdit"
-import { YamlFormat, YamlFormattingOptions, YamlModificationError } from "@beep/yaml/YamlFormat"
+import { NonFiniteIndex, YamlFormat, YamlFormattingOptions, YamlModificationError } from "@beep/yaml/YamlFormat"
 
 import { composeAllDocuments } from "../src/internal/composer/document.ts"
 import { ParseOptionsInput } from "../src/internal/options.ts"
@@ -975,7 +976,7 @@ describe("YamlFormat", () => {
       Effect.fnUntraced(function* (): Effect.fn.Return<void, ReadonlyArray<YamlEdit>> {
         const error = yield* Effect.flip(YamlFormat.modify("a: *undefined_alias\n", ["a"], 1))
         assert.instanceOf(error, YamlModificationError)
-        assert.strictEqual(error._tag, "YamlModificationError")
+        assertInstanceOf(error, YamlModificationError)
         assert.isAbove(error.diagnostics.length, 0)
         assert.deepStrictEqual(error.path, ["a"])
       })
@@ -1040,7 +1041,7 @@ describe("YamlFormat", () => {
             assert.strictEqual(error.path[0], "xs")
             assert.strictEqual(error.path[2], "k")
             const echoed = error.path[1]
-            if (!P.isTagged(echoed, "NonFiniteIndex")) assert.fail("Expected a tagged non-finite index")
+            if (!NonFiniteIndex.is(echoed)) assert.fail("Expected a tagged non-finite index")
             assert.strictEqual(echoed.kind, kind)
             assert.include(error.message, `Modification failed at path [xs, ${spelling}, k]:`)
             assert.deepStrictEqual(path, ["xs", index, "k"])

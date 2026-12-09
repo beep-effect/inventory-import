@@ -1,4 +1,5 @@
 import { assert, describe, it } from "@effect/vitest"
+import { assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Eq from "effect/Equal"
@@ -12,6 +13,8 @@ import type { YamlParseError } from "@beep/yaml/Yaml"
 import { Yaml, YamlParseOptions } from "@beep/yaml/Yaml"
 import { YamlVisitor, YamlVisitorEvent } from "@beep/yaml/YamlVisitor"
 
+import { yamlVisitorKind } from "./support/eventKinds.ts"
+
 const Path = S.Array(S.Union([S.String, S.Finite])).pipe(withStatics((schema) => ({ is: S.is(schema) })))
 
 describe("YamlVisitor", () => {
@@ -20,7 +23,7 @@ describe("YamlVisitor", () => {
       "emits a well-formed event sequence for a mapping",
       Effect.fnUntraced(function* (): Effect.fn.Return<void> {
         const events = yield* Stream.runCollect(YamlVisitor.visit("a: 1\n"))
-        const tags = A.map(events, (e) => e._tag)
+        const tags = A.map(events, yamlVisitorKind)
         assert.deepStrictEqual(tags, ["DocumentStart", "MapStart", "Pair", "Scalar", "Scalar", "MapEnd", "DocumentEnd"])
       })
     )
@@ -114,7 +117,7 @@ describe("YamlVisitor", () => {
         const errors = A.filter(events, YamlVisitorEvent.$is("Error"))
         assert.isAbove(errors.length, 0)
         assert.isTrue(A.some(errors, (e) => e.diagnostic.code === "UndefinedAlias"))
-        assert.strictEqual(events[events.length - 1]?._tag, "DocumentEnd", "the stream must still complete normally")
+        assertSome(O.map(A.last(events), yamlVisitorKind), "DocumentEnd")
       })
     )
 
@@ -158,7 +161,7 @@ describe("YamlVisitor", () => {
   describe("event constructors", () => {
     it("build tagged, structurally-equal events", () => {
       const event = YamlVisitorEvent.SeqEnd({ path: [], depth: 0 })
-      assert.strictEqual(event._tag, "SeqEnd")
+      assert.isTrue(YamlVisitorEvent.$is("SeqEnd")(event))
       assert.strictEqual(event.depth, 0)
     })
   })

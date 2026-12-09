@@ -1,9 +1,13 @@
 import { assert, describe, it } from "@effect/vitest"
+import { assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 import * as Stream from "effect/Stream"
 
 import { YamlVisitor, YamlVisitorEvent } from "@beep/yaml/YamlVisitor"
+
+import { yamlVisitorKind } from "./support/eventKinds.ts"
 
 describe("YamlVisitor event fidelity", () => {
   it.effect(
@@ -11,10 +15,15 @@ describe("YamlVisitor event fidelity", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const stream = YamlVisitor.visit("a: 1\n")
       const first = yield* Stream.runCollect(stream)
-      assert.deepStrictEqual(
-        A.map(first, (event) => event._tag),
-        ["DocumentStart", "MapStart", "Pair", "Scalar", "Scalar", "MapEnd", "DocumentEnd"]
-      )
+      assert.deepStrictEqual(A.map(first, yamlVisitorKind), [
+        "DocumentStart",
+        "MapStart",
+        "Pair",
+        "Scalar",
+        "Scalar",
+        "MapEnd",
+        "DocumentEnd"
+      ])
       const resultCollect = yield* Stream.runCollect(stream)
       assert.deepStrictEqual(resultCollect, first)
       const resultCollect1 = yield* stream.pipe(Stream.take(1), Stream.runCollect)
@@ -43,7 +52,7 @@ describe("YamlVisitor event fidelity", () => {
         A.map(A.filter(malformed, YamlVisitorEvent.$is("Error")), (e) => e.diagnostic.code),
         ["UndefinedAlias"]
       )
-      assert.strictEqual(malformed[malformed.length - 1]?._tag, "DocumentEnd")
+      assertSome(O.map(A.last(malformed), yamlVisitorKind), "DocumentEnd")
     })
   )
 
@@ -82,7 +91,7 @@ describe("YamlVisitor event fidelity", () => {
             [" tail", "trailing", ["root"], 2]
           ]
         )
-        assert.isTrue(A.some(events, (e) => e._tag === kind && e.path[0] === "root"))
+        assert.isTrue(A.some(events, (e) => yamlVisitorKind(e) === kind && e.path[0] === "root"))
       }
     })
   )
@@ -93,11 +102,11 @@ describe("YamlVisitor event fidelity", () => {
       const events = yield* Stream.runCollect(
         YamlVisitor.visit("%YAML 1.2\n---\na: &x 1\nb: &x 2\n---\n%YAML 1.2\n---\nc: 3\n")
       )
-      assert.strictEqual(events[0]?._tag, "Error")
+      assertSome(O.map(A.head(events), yamlVisitorKind), "Error")
       const errors = A.filter(events, YamlVisitorEvent.$is("Error"))
       assert.isTrue(A.some(errors, (e) => e.diagnostic.code === "InvalidDirective"))
       assert.isTrue(A.some(errors, (e) => e.diagnostic.code === "DuplicateAnchor"))
-      assert.strictEqual(events[events.length - 1]?._tag, "DocumentEnd")
+      assertSome(O.map(A.last(events), yamlVisitorKind), "DocumentEnd")
     })
   )
 

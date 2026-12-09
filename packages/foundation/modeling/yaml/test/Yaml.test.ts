@@ -1,5 +1,6 @@
 import { assert, describe, it } from "@effect/vitest"
 import { assertExitFailure, assertExitSuccess, assertFailure } from "@effect/vitest/utils"
+import { assertInstanceOf } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
@@ -100,7 +101,7 @@ describe("Yaml", () => {
           onSuccess: Effect.die
         })
         assert.instanceOf(error, YamlParseError)
-        assert.strictEqual(error._tag, "YamlParseError")
+        assertInstanceOf(error, YamlParseError)
         assert.isAbove(error.diagnostics.length, 0)
         assert.strictEqual(error.input, "a: *missing")
         const d = error.diagnostics[0]
@@ -529,7 +530,7 @@ describe("Yaml", () => {
         value.self = value
         const error = yield* Effect.flip(Yaml.stringify(value))
         assert.instanceOf(error, YamlStringifyError)
-        assert.strictEqual(error._tag, "YamlStringifyError")
+        assertInstanceOf(error, YamlStringifyError)
         assert.strictEqual(error.diagnostics[0]?.code, "CircularReference")
         assert.notProperty(error, "reason")
         assert.strictEqual(error.value, value)
@@ -1560,9 +1561,9 @@ describe("Yaml", () => {
           onFailure: Effect.succeed,
           onSuccess: Effect.die
         })
-        assert.strictEqual(
-          error._tag,
-          "YamlParseError",
+        assertInstanceOf(
+          error,
+          YamlParseError,
           "the largest valid Unicode code point is U+10FFFF and \\U00110000 is one past it: it must surface as a YamlParseError, not a RangeError defect from String.fromCodePoint escaping the typed error channel"
         )
         const valid = yield* Yaml.parse('"\\U0001F600"')
@@ -1706,7 +1707,7 @@ describe("Yaml", () => {
           onFailure: Effect.succeed,
           onSuccess: Effect.die
         })
-        assert.strictEqual(error._tag, "YamlParseError")
+        assertInstanceOf(error, YamlParseError)
       })
     )
 
@@ -1717,7 +1718,7 @@ describe("Yaml", () => {
           onFailure: Effect.succeed,
           onSuccess: Effect.die
         })
-        assert.strictEqual(error._tag, "SchemaError")
+        assertInstanceOf(error, S.SchemaError)
         assert.include(String(error), "YAML parse failed")
       })
     )
@@ -1739,7 +1740,7 @@ describe("Yaml", () => {
       "decode surfaces a SchemaError carrying the aggregate parse message on malformed text",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, { readonly host: string; readonly port: number }> {
         const error = yield* Effect.flip(config.decode("host: *missing"))
-        assert.strictEqual(error._tag, "SchemaError")
+        assertInstanceOf(error, S.SchemaError)
         assert.include(String(error), "YAML parse failed")
       })
     )
@@ -1748,7 +1749,7 @@ describe("Yaml", () => {
       "decode surfaces a SchemaError from the target schema, distinct from a parse failure",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, { readonly host: string; readonly port: number }> {
         const error = yield* Effect.flip(config.decode("host: localhost\nport: not-a-number"))
-        assert.strictEqual(error._tag, "SchemaError")
+        assertInstanceOf(error, S.SchemaError)
         assert.notInclude(String(error), "YAML parse failed")
       })
     )

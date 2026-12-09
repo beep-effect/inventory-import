@@ -39,8 +39,8 @@ import { YamlStringifyOptions } from "./Yaml.ts"
 import { YamlDiagnostic } from "./YamlDiagnostic.schema.ts"
 import type { YamlPath } from "./YamlEdit.schema.ts"
 import { YamlEdit, YamlRange } from "./YamlEdit.schema.ts"
-import type { QuoteStyle, YamlNode } from "./YamlNode.ts"
-import { YamlMap, YamlPair, YamlScalar, YamlSeq } from "./YamlNode.ts"
+import type { QuoteStyle } from "./YamlNode.ts"
+import { YamlMap, YamlNode, YamlPair, YamlScalar, YamlSeq } from "./YamlNode.ts"
 import { composeAllDocuments, composeFirstDocumentCounted } from "./internal/composer/document.ts"
 import { MAX_NESTING_DEPTH } from "./internal/composer/state.ts"
 import { hasWidth } from "./internal/cst.ts"
@@ -217,7 +217,33 @@ const NonFiniteIndexKind = LiteralKit(["NaN", "PositiveInfinity", "NegativeInfin
   })
 )
 
-class NonFiniteIndex extends S.TaggedClass<NonFiniteIndex, { readonly brand: unique symbol }>($I.id("NonFiniteIndex"))(
+/**
+ * NaN or a signed infinity, as a failed modification's echoed `path` holds it in place of the number.
+ *
+ * **When to use**
+ *
+ * Use to tell a non-finite index apart from a key or a finite index when reading `YamlModificationError.path`.
+ *
+ * **Details**
+ *
+ * Only the error's payload carries this form; navigation still receives the original number. Its `toString` is the
+ * number's own spelling (`NaN`, `Infinity`, `-Infinity`).
+ *
+ * **Example** (Read a non-finite index)
+ *
+ * ```ts
+ * import { NonFiniteIndex } from "@beep/yaml/YamlFormat"
+ *
+ * const index = NonFiniteIndex.make({ kind: "NaN" })
+ * NonFiniteIndex.is(index) // => true
+ * String(index) // => "NaN"
+ * ```
+ *
+ * @category models
+ */
+export class NonFiniteIndex extends S.TaggedClass<NonFiniteIndex, { readonly brand: unique symbol }>(
+  $I.id("NonFiniteIndex")
+)(
   "NonFiniteIndex",
   {
     kind: NonFiniteIndexKind.pipe(S.annotateKey({ description: "The original non-finite numeric index's IEEE kind" }))
@@ -227,12 +253,26 @@ class NonFiniteIndex extends S.TaggedClass<NonFiniteIndex, { readonly brand: uni
       "Tagged representation of NaN or signed infinity in a failed modification's echoed path; only the error payload is normalized, navigation still receives the original number."
   }
 ) {
+  static readonly is = S.is(this)
+
   override toString(): string {
     return NonFiniteIndexKind.match(this.kind, {
       NaN: () => "NaN",
       PositiveInfinity: () => "Infinity",
       NegativeInfinity: () => "-Infinity"
     })
+  }
+}
+
+export declare namespace NonFiniteIndex {
+  /**
+   * `NonFiniteIndex` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly _tag: "NonFiniteIndex"
+    readonly kind: "NaN" | "PositiveInfinity" | "NegativeInfinity"
   }
 }
 
@@ -628,7 +668,7 @@ const lowerReplacementKeepingAnchor: {
   (previous: YamlNode | null, value: unknown): Modified<YamlNode>
   (value: unknown): (previous: YamlNode | null) => Modified<YamlNode>
 } = dual(2, (previous: YamlNode | null, value: unknown): Modified<YamlNode> => {
-  const anchor = P.isNull(previous) || previous._tag === "YamlAlias" ? undefined : previous.anchor
+  const anchor = P.isNull(previous) || YamlNode.guards.YamlAlias(previous) ? undefined : previous.anchor
   return Result.map(lowerValue(value), (lowered) =>
     P.isUndefined(anchor)
       ? lowered

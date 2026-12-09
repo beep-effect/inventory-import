@@ -11,7 +11,7 @@ import { isMap, isScalar, isSeq, parseDocument } from "yaml"
 
 import { YamlVisitor, YamlVisitorEvent } from "@beep/yaml/YamlVisitor"
 
-import { cstEvents } from "../src/internal/cstVisitor.ts"
+import { CstVisitorEvent, cstEvents } from "../src/internal/cstVisitor.ts"
 
 const isCollection = (node: unknown): node is Node => isMap(node) || isSeq(node)
 
@@ -77,14 +77,8 @@ describe("CST key/value projections", () => {
       name,
       Effect.fnUntraced(function* (): Effect.fn.Return<void> {
         const events = [...cstEvents(source)]
-        const cstKeys = A.map(
-          A.filter(events, (event) => event._tag === "CstKeyEvent"),
-          (event) => event.source
-        )
-        const cstValues = A.map(
-          A.filter(events, (event) => event._tag === "CstValueEvent"),
-          (event) => event.source
-        )
+        const cstKeys = A.map(A.filter(events, CstVisitorEvent.guards.CstKeyEvent), (event) => event.source)
+        const cstValues = A.map(A.filter(events, CstVisitorEvent.guards.CstValueEvent), (event) => event.source)
         assert.deepStrictEqual(cstKeys, keys)
         assert.deepStrictEqual(cstValues, values)
         const oracle = parseDocument(source)
@@ -153,17 +147,11 @@ describe("CST raw mapping role regressions", () => {
       Effect.sync(() => {
         const events = [...cstEvents(source)]
         assert.deepStrictEqual(
-          A.map(
-            A.filter(events, (event) => event._tag === "CstKeyEvent"),
-            (event) => event.source
-          ),
+          A.map(A.filter(events, CstVisitorEvent.guards.CstKeyEvent), (event) => event.source),
           keys
         )
         assert.deepStrictEqual(
-          A.map(
-            A.filter(events, (event) => event._tag === "CstValueEvent"),
-            (event) => event.source
-          ),
+          A.map(A.filter(events, CstVisitorEvent.guards.CstValueEvent), (event) => event.source),
           values
         )
         assert.deepStrictEqual(parseDocument(source).errors, [])

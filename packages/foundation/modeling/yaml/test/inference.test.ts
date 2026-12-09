@@ -288,19 +288,18 @@ describe("YamlLint.resolveStrict", () => {
   })
 
   it("a PLAIN-OBJECT vote from a custom rule tallies as a vote, never as a floor", () => {
-    const plainVote = {
-      _tag: "StyleVote",
+    const plainVote = StyleVote.make({
       dimension: "style",
       value: "x",
       offset: 0,
       length: 0,
       line: 0,
       character: 0
-    } as StyleVote
+    })
     assert.strictEqual(
       Object.getPrototypeOf(plainVote),
       Object.prototype,
-      "the fixture is a plain object literal cast to StyleVote, as a custom rule may yield instead of StyleVote.make"
+      "the fixture is a plain object, as a custom rule may yield"
     )
     assert.isTrue(
       S.is(StyleVote)(plainVote),

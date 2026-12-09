@@ -1,5 +1,6 @@
 import { assert, describe, it } from "@effect/vitest"
 import { assertSome } from "@effect/vitest/utils"
+import { assertInstanceOf } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -222,7 +223,7 @@ describe("YamlDocument", () => {
       "decode failures surface as SchemaError carrying the aggregate message",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlDocument> {
         const error = yield* Effect.flip(S.decodeEffect(YamlDocument.schema())("a: *missing"))
-        assert.strictEqual(error._tag, "SchemaError")
+        assertInstanceOf(error, S.SchemaError)
         assert.include(String(error), "YAML parse failed")
       })
     )

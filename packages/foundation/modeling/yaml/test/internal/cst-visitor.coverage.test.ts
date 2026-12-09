@@ -5,12 +5,21 @@ import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
-import { cstEvents } from "../../src/internal/cstVisitor.ts"
+import { CstVisitorEvent, cstEvents } from "../../src/internal/cstVisitor.ts"
+import { cstVisitorKind } from "../support/eventKinds.ts"
 
 const leaves = (text: string) =>
   A.filterMap([...cstEvents(text)], (event) =>
-    "source" in event && event._tag !== "CstMapStartEvent" && event._tag !== "CstSeqStartEvent"
-      ? Result.succeed([event._tag, event.depth, event.source])
+    CstVisitorEvent.isAnyOf([
+      "CstKeyEvent",
+      "CstValueEvent",
+      "CstScalarEvent",
+      "CstAliasEvent",
+      "CstCommentEvent",
+      "CstDirectiveEvent",
+      "CstErrorEvent"
+    ])(event)
+      ? Result.succeed([cstVisitorKind(event), event.depth, event.source])
       : Result.failVoid
   )
 
@@ -194,8 +203,8 @@ describe("CST visitor coverage", () => {
     it.effect(`surfaces lexical or depth errors for ${Str.slice(0, 24)(text)}`, () =>
       Effect.sync(() => {
         const events = [...cstEvents(text)]
-        assert.isAbove(A.filter(events, (event) => event._tag === "CstErrorEvent").length, 0)
-        assertSome(A.last(events), { _tag: "CstDocumentEndEvent", path: [], depth: 0 })
+        assert.isAbove(A.filter(events, CstVisitorEvent.guards.CstErrorEvent).length, 0)
+        assertSome(A.last(events), CstVisitorEvent.cases.CstDocumentEndEvent.make({ path: [], depth: 0 }))
       })
     )
   }

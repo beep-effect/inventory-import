@@ -1,5 +1,6 @@
 import { assert, describe, it } from "@effect/vitest"
 import { assertFailure, assertSome, assertSuccess } from "@effect/vitest/utils"
+import { assertInstanceOf } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -138,7 +139,7 @@ describe("g1 core regressions", () => {
       const error = AliasExpansionBudgetExceeded.make({ message: "Alias expansion exceeded budget of 0 nodes" })
       assert.isTrue(AliasExpansionBudgetExceeded.is(error))
       assert.strictEqual(error.name, "AliasExpansionBudgetExceeded")
-      assert.strictEqual(error._tag, "AliasExpansionBudgetExceeded")
+      assertInstanceOf(error, AliasExpansionBudgetExceeded)
       const caught = yield* Effect.fail(error).pipe(Effect.catchTag("AliasExpansionBudgetExceeded", Effect.succeed))
       assert.strictEqual(caught, error)
       const encoded = yield* AliasExpansionBudgetExceeded.encodeEffect(error)

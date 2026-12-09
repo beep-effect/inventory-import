@@ -14,7 +14,7 @@ import { getScalarValue } from "../../src/internal/composer/scalars.ts"
 import { createState } from "../../src/internal/composer/state.ts"
 import { CstNode } from "../../src/internal/cst.ts"
 import { parseCSTAll } from "../../src/internal/cstParser.ts"
-import { cstEvents } from "../../src/internal/cstVisitor.ts"
+import { CstVisitorEvent, cstEvents } from "../../src/internal/cstVisitor.ts"
 import { ParseOptionsInput, StringifyOptionsInput } from "../../src/internal/options.ts"
 import { RawDirective, RawYamlDocument } from "../../src/internal/rawDocument.ts"
 import { stringifyValue } from "../../src/internal/stringifier.ts"
@@ -64,13 +64,10 @@ describe("round 2 integration seams", () => {
     it.effect(`collection and alias keys remain keys: ${text}`, () =>
       Effect.sync(() => {
         const events = [...cstEvents(text)]
-        assert.strictEqual(A.getUnsafe(events, 0)._tag, "CstDocumentStartEvent")
-        assert.strictEqual(A.getUnsafe(events, events.length - 1)._tag, "CstDocumentEndEvent")
+        assert.isTrue(CstVisitorEvent.guards.CstDocumentStartEvent(A.getUnsafe(events, 0)))
+        assert.isTrue(CstVisitorEvent.guards.CstDocumentEndEvent(A.getUnsafe(events, events.length - 1)))
         assert.deepStrictEqual(
-          A.map(
-            A.filter(events, (event) => event._tag === "CstValueEvent"),
-            (event) => event.source
-          ),
+          A.map(A.filter(events, CstVisitorEvent.guards.CstValueEvent), (event) => event.source),
           Str.includes("a: b")(text) ? ["b", "c"] : ["c"]
         )
       })

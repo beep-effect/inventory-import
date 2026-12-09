@@ -1,5 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
+import { assertInstanceOf } from "@effect/vitest/utils"
 import * as S from "effect/Schema"
+import * as SchemaAST from "effect/SchemaAST"
 
 import { ScalarRole, nonNegativeIntegerOption, positiveIntegerOption } from "../../src/internal/rules/util.ts"
 
@@ -16,8 +18,8 @@ const assertCheckAnnotations = (annotations: IntegerOptionCheck["annotations"] |
 }
 
 const assertAbortingFilter = (check: IntegerOptionCheck | undefined): void => {
-  assert.strictEqual(check?._tag, "Filter")
-  if (check?._tag === "Filter") assert.isTrue(check.aborted)
+  assertInstanceOf(check, SchemaAST.Filter)
+  assert.isTrue(check.aborted)
 }
 
 describe("shared rule schemas", () => {

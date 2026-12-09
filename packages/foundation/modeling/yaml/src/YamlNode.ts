@@ -370,8 +370,7 @@ export declare namespace YamlNodeBase {
 export class YamlScalar extends YamlNodeBase.extend<YamlScalar, {}, { readonly brand: unique symbol }>(
   $I.id("YamlScalar")
 )(
-  {
-    _tag: S.tag("YamlScalar"),
+  S.TaggedStruct("YamlScalar", {
     value: S.Unknown.pipe(
       S.annotateKey({
         description: "Resolved scalar content used when reconstructing the document's plain JavaScript value"
@@ -441,7 +440,7 @@ export class YamlScalar extends YamlNodeBase.extend<YamlScalar, {}, { readonly b
         description: "Extent of the scalar's source span, measured in UTF-16 code units"
       })
     )
-  },
+  }).fields,
   {
     description: "A YAML scalar AST node, representing a leaf value such as a string, number, boolean, or null."
   }
@@ -472,8 +471,7 @@ import * as MutableRef from "effect/MutableRef"
 export class YamlAlias extends YamlNodeBase.extend<YamlAlias, {}, { readonly brand: unique symbol }>(
   $I.id("YamlAlias")
 )(
-  {
-    _tag: S.tag("YamlAlias"),
+  S.TaggedStruct("YamlAlias", {
     name: S.String.pipe(
       S.annotateKey({
         description: "Identifier of the previously defined anchor referenced by this alias, without the leading `*`"
@@ -500,7 +498,7 @@ export class YamlAlias extends YamlNodeBase.extend<YamlAlias, {}, { readonly bra
         description: "Whether a blank line precedes the alias and any leading comment block in the source"
       })
     )
-  },
+  }).fields,
   {
     description: "A YAML alias AST node, referencing a previously defined anchor by name (without the leading `*`)."
   }
@@ -681,8 +679,7 @@ export declare namespace YamlPair {
  * @category models
  */
 export class YamlMap extends YamlNodeBase.extend<YamlMap, {}, { readonly brand: unique symbol }>($I.id("YamlMap"))(
-  {
-    _tag: S.tag("YamlMap"),
+  S.TaggedStruct("YamlMap", {
     items: S.Array(S.suspend((): typeof YamlPair => YamlPair)).pipe(
       S.annotateKey({ description: "Key-value entries in their stored order within the YAML mapping" })
     ),
@@ -734,7 +731,7 @@ export class YamlMap extends YamlNodeBase.extend<YamlMap, {}, { readonly brand: 
         description: "Extent of the mapping's source span, measured in UTF-16 code units"
       })
     )
-  },
+  }).fields,
   { description: "A YAML mapping AST node, representing a collection of YamlPair entries." }
 ) {}
 
@@ -759,8 +756,7 @@ export class YamlMap extends YamlNodeBase.extend<YamlMap, {}, { readonly brand: 
  * @category models
  */
 export class YamlSeq extends YamlNodeBase.extend<YamlSeq, {}, { readonly brand: unique symbol }>($I.id("YamlSeq"))(
-  {
-    _tag: S.tag("YamlSeq"),
+  S.TaggedStruct("YamlSeq", {
     items: S.Array(S.suspend((): S.Codec<YamlValueNode, YamlNode.Encoded> => YamlNode)).pipe(
       S.annotateKey({
         description: "Child nodes in YAML sequence order, addressed by their zero-based positions"
@@ -814,7 +810,7 @@ export class YamlSeq extends YamlNodeBase.extend<YamlSeq, {}, { readonly brand: 
         description: "Extent of the sequence's source span, measured in UTF-16 code units"
       })
     )
-  },
+  }).fields,
   {
     description: "A YAML sequence AST node, representing an ordered list of (YamlNode:type) values."
   }
@@ -1277,7 +1273,8 @@ const registerLiveAnchor: {
   (walk: ValueWalk, node: YamlNode): void
   (node: YamlNode): (walk: ValueWalk) => void
 } = dual(2, (walk: ValueWalk, node: YamlNode): void => {
-  if (walk.counting || P.isUndefined(walk.anchors) || node._tag === "YamlAlias" || P.isUndefined(node.anchor)) return
+  if (walk.counting || P.isUndefined(walk.anchors) || YamlNode.guards.YamlAlias(node) || P.isUndefined(node.anchor))
+    return
   MutableHashMap.set(walk.anchors, node.anchor, node)
 })
 
@@ -1289,9 +1286,9 @@ const walkTypedNode: {
   Result.gen(function* () {
     if (walk.counting) yield* tickBudget(walk.budget)
     registerLiveAnchor(walk, node)
-    if (node._tag === "YamlScalar") return node.value
-    if (node._tag === "YamlMap") return yield* mapToValue(node, walk)
-    if (node._tag === "YamlSeq") {
+    if (YamlNode.guards.YamlScalar(node)) return node.value
+    if (YamlNode.guards.YamlMap(node)) return yield* mapToValue(node, walk)
+    if (YamlNode.guards.YamlSeq(node)) {
       const items: Array<unknown> = []
       for (const item of node.items) {
         items.push(yield* nodeToValue(item, walk))
@@ -1306,13 +1303,13 @@ const pairKeyRegisteringAnchor: {
   (key: YamlNode, walk: ValueWalk): Result.Result<string, AliasExpansionBudgetExceeded>
   (walk: ValueWalk): (key: YamlNode) => Result.Result<string, AliasExpansionBudgetExceeded>
 } = dual(2, (key: YamlNode, walk: ValueWalk): Result.Result<string, AliasExpansionBudgetExceeded> => {
-  if (key._tag === "YamlScalar") {
+  if (YamlNode.guards.YamlScalar(key)) {
     if (!walk.counting && P.isNotUndefined(walk.anchors) && P.isNotUndefined(key.anchor)) {
       MutableHashMap.set(walk.anchors, key.anchor, key)
     }
     return Result.succeed(P.isNullish(key.value) ? "" : String(key.value))
   }
-  if (key._tag === "YamlAlias") {
+  if (YamlNode.guards.YamlAlias(key)) {
     return Result.map(nodeToValue(key, { ...walk, counting: false }), (value) =>
       P.isNullish(value) ? "" : String(value)
     )

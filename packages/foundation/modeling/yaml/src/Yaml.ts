@@ -351,6 +351,8 @@ export class YamlParseError extends S.TaggedError<YamlParseError, { readonly bra
       "Error-recovery parse failure: aggregates every fatal YamlDiagnostic encountered, so a single failure reports the whole batch. Raised by Yaml.parse, Yaml.parseAll, `YamlDocument.parse`/`parseAll` and the decode direction of the schema factories. The error itself has no `code` field: read the code from the diagnostics — `error.diagnostics[0].code` is the primary failure."
   }
 ) {
+  static readonly is = S.is(this)
+
   /**
    * Summarizes the failure diagnostics for human-readable reporting.
    *

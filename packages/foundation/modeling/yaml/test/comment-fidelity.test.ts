@@ -14,7 +14,7 @@ import { Yaml, YamlStringifyOptions } from "@beep/yaml/Yaml"
 import { YamlDocument } from "@beep/yaml/YamlDocument"
 import { YamlFormat, YamlFormattingOptions } from "@beep/yaml/YamlFormat"
 import { YamlMap, YamlScalar, YamlSeq } from "@beep/yaml/YamlNode"
-import { YamlVisitor } from "@beep/yaml/YamlVisitor"
+import { YamlVisitor, YamlVisitorEvent } from "@beep/yaml/YamlVisitor"
 
 import { fixtureText } from "./fixture-text.ts"
 
@@ -1184,7 +1184,7 @@ describe("comment fidelity (#127)", () => {
         const events = yield* Stream.runCollect(
           YamlVisitor.visit("# header\n# section\na: 1 # trailing\n...\n# tail\n")
         )
-        const comments = A.filter([...events], (e) => e._tag === "Comment")
+        const comments = A.filter([...events], YamlVisitorEvent.$is("Comment"))
         assert.deepStrictEqual(
           A.map(comments, (c) => [c.placement, c.text]),
           [

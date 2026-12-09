@@ -9,17 +9,14 @@ import type { YamlParseError, YamlStringifyError } from "@beep/yaml/Yaml"
 import { Yaml } from "@beep/yaml/Yaml"
 import { YamlFormat } from "@beep/yaml/YamlFormat"
 
-import { cstEvents } from "../../src/internal/cstVisitor.ts"
+import { CstVisitorEvent, cstEvents } from "../../src/internal/cstVisitor.ts"
 import { fcRuns } from "../support/fcRuns.ts"
 
 const runs = { arbitrary: fcRuns(100) }
 const Word = S.Array(S.Literals(["a", "b", "c", "0", "1", " ", "#", ":", "'", "é"]))
 const words = Word.pipe(S.Array, Arbitrary.schema)
 const projection = (text: string) =>
-  A.map(
-    A.filter([...cstEvents(text)], (event) => event._tag === "CstScalarEvent"),
-    (event) => event.source
-  )
+  A.map(A.filter([...cstEvents(text)], CstVisitorEvent.guards.CstScalarEvent), (event) => event.source)
 
 describe("CST visitor property floor", () => {
   it.effect.prop(
@@ -34,10 +31,7 @@ describe("CST visitor property floor", () => {
         assert.deepStrictEqual(projection(source), quoted)
         assert.deepStrictEqual(projection(formatted), quoted)
         assert.deepStrictEqual(
-          A.map(
-            A.filter([...cstEvents(formatted)], (event) => event._tag === "CstCommentEvent"),
-            (event) => event.source
-          ),
+          A.map(A.filter([...cstEvents(formatted)], CstVisitorEvent.guards.CstCommentEvent), (event) => event.source),
           ["# retained"]
         )
       }),
@@ -71,17 +65,11 @@ describe("CST visitor property floor", () => {
         for (const source of [`a: ${head}\n ${tail}\nb: 2\n`, `{a: ${head}\n ${tail}, b: 2}`]) {
           const events = [...cstEvents(source)]
           assert.deepStrictEqual(
-            A.map(
-              A.filter(events, (event) => event._tag === "CstKeyEvent"),
-              (event) => event.source
-            ),
+            A.map(A.filter(events, CstVisitorEvent.guards.CstKeyEvent), (event) => event.source),
             ["a", "b"]
           )
           assert.deepStrictEqual(
-            A.map(
-              A.filter(events, (event) => event._tag === "CstValueEvent"),
-              (event) => event.source
-            ),
+            A.map(A.filter(events, CstVisitorEvent.guards.CstValueEvent), (event) => event.source),
             [head, tail, "2"]
           )
         }

@@ -31,7 +31,13 @@ const sourceEventFields = {
   ...eventFields,
   source: S.String.pipe(S.annotateKey({ description: "Raw source content associated with the event." }))
 }
-const CstVisitorEvent = S.TaggedUnion({
+/**
+ * The thirteen CST visitor events as one tagged union, each case built with `CstVisitorEvent.cases.<Case>.make`
+ * and told apart with `CstVisitorEvent.guards`.
+ *
+ * @category schemas
+ */
+export const CstVisitorEvent = S.TaggedUnion({
   CstDocumentStartEvent: eventFields,
   CstDocumentEndEvent: eventFields,
   CstMapStartEvent: sourceEventFields,
@@ -150,6 +156,271 @@ export type CstErrorEvent = Extract<CstVisitorEvent, { readonly _tag: "CstErrorE
  */
 export type CstVisitorEvent = typeof CstVisitorEvent.Type
 
+export declare namespace CstVisitorEvent {
+  /**
+   * The `CstDocumentStartEvent` case.
+   *
+   * @category models
+   */
+  export type CstDocumentStartEvent = Extract<CstVisitorEvent, { readonly _tag: "CstDocumentStartEvent" }>
+  export namespace CstDocumentStartEvent {
+    /**
+     * `CstDocumentStartEvent` as it is encoded.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "CstDocumentStartEvent"
+      readonly path: ReadonlyArray<string | number>
+      readonly depth: number
+    }
+  }
+  /**
+   * The `CstDocumentEndEvent` case.
+   *
+   * @category models
+   */
+  export type CstDocumentEndEvent = Extract<CstVisitorEvent, { readonly _tag: "CstDocumentEndEvent" }>
+  export namespace CstDocumentEndEvent {
+    /**
+     * `CstDocumentEndEvent` as it is encoded.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "CstDocumentEndEvent"
+      readonly path: ReadonlyArray<string | number>
+      readonly depth: number
+    }
+  }
+  /**
+   * The `CstMapStartEvent` case.
+   *
+   * @category models
+   */
+  export type CstMapStartEvent = Extract<CstVisitorEvent, { readonly _tag: "CstMapStartEvent" }>
+  export namespace CstMapStartEvent {
+    /**
+     * `CstMapStartEvent` as it is encoded.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "CstMapStartEvent"
+      readonly path: ReadonlyArray<string | number>
+      readonly depth: number
+      readonly source: string
+    }
+  }
+  /**
+   * The `CstMapEndEvent` case.
+   *
+   * @category models
+   */
+  export type CstMapEndEvent = Extract<CstVisitorEvent, { readonly _tag: "CstMapEndEvent" }>
+  export namespace CstMapEndEvent {
+    /**
+     * `CstMapEndEvent` as it is encoded.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "CstMapEndEvent"
+      readonly path: ReadonlyArray<string | number>
+      readonly depth: number
+    }
+  }
+  /**
+   * The `CstSeqStartEvent` case.
+   *
+   * @category models
+   */
+  export type CstSeqStartEvent = Extract<CstVisitorEvent, { readonly _tag: "CstSeqStartEvent" }>
+  export namespace CstSeqStartEvent {
+    /**
+     * `CstSeqStartEvent` as it is encoded.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "CstSeqStartEvent"
+      readonly path: ReadonlyArray<string | number>
+      readonly depth: number
+      readonly source: string
+    }
+  }
+  /**
+   * The `CstSeqEndEvent` case.
+   *
+   * @category models
+   */
+  export type CstSeqEndEvent = Extract<CstVisitorEvent, { readonly _tag: "CstSeqEndEvent" }>
+  export namespace CstSeqEndEvent {
+    /**
+     * `CstSeqEndEvent` as it is encoded.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "CstSeqEndEvent"
+      readonly path: ReadonlyArray<string | number>
+      readonly depth: number
+    }
+  }
+  /**
+   * The `CstKeyEvent` case.
+   *
+   * @category models
+   */
+  export type CstKeyEvent = Extract<CstVisitorEvent, { readonly _tag: "CstKeyEvent" }>
+  export namespace CstKeyEvent {
+    /**
+     * `CstKeyEvent` as it is encoded.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "CstKeyEvent"
+      readonly path: ReadonlyArray<string | number>
+      readonly depth: number
+      readonly source: string
+    }
+  }
+  /**
+   * The `CstValueEvent` case.
+   *
+   * @category models
+   */
+  export type CstValueEvent = Extract<CstVisitorEvent, { readonly _tag: "CstValueEvent" }>
+  export namespace CstValueEvent {
+    /**
+     * `CstValueEvent` as it is encoded.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "CstValueEvent"
+      readonly path: ReadonlyArray<string | number>
+      readonly depth: number
+      readonly source: string
+    }
+  }
+  /**
+   * The `CstScalarEvent` case.
+   *
+   * @category models
+   */
+  export type CstScalarEvent = Extract<CstVisitorEvent, { readonly _tag: "CstScalarEvent" }>
+  export namespace CstScalarEvent {
+    /**
+     * `CstScalarEvent` as it is encoded.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "CstScalarEvent"
+      readonly path: ReadonlyArray<string | number>
+      readonly depth: number
+      readonly source: string
+    }
+  }
+  /**
+   * The `CstAliasEvent` case.
+   *
+   * @category models
+   */
+  export type CstAliasEvent = Extract<CstVisitorEvent, { readonly _tag: "CstAliasEvent" }>
+  export namespace CstAliasEvent {
+    /**
+     * `CstAliasEvent` as it is encoded.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "CstAliasEvent"
+      readonly path: ReadonlyArray<string | number>
+      readonly depth: number
+      readonly source: string
+    }
+  }
+  /**
+   * The `CstCommentEvent` case.
+   *
+   * @category models
+   */
+  export type CstCommentEvent = Extract<CstVisitorEvent, { readonly _tag: "CstCommentEvent" }>
+  export namespace CstCommentEvent {
+    /**
+     * `CstCommentEvent` as it is encoded.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "CstCommentEvent"
+      readonly path: ReadonlyArray<string | number>
+      readonly depth: number
+      readonly source: string
+    }
+  }
+  /**
+   * The `CstDirectiveEvent` case.
+   *
+   * @category models
+   */
+  export type CstDirectiveEvent = Extract<CstVisitorEvent, { readonly _tag: "CstDirectiveEvent" }>
+  export namespace CstDirectiveEvent {
+    /**
+     * `CstDirectiveEvent` as it is encoded.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "CstDirectiveEvent"
+      readonly path: ReadonlyArray<string | number>
+      readonly depth: number
+      readonly source: string
+    }
+  }
+  /**
+   * The `CstErrorEvent` case.
+   *
+   * @category models
+   */
+  export type CstErrorEvent = Extract<CstVisitorEvent, { readonly _tag: "CstErrorEvent" }>
+  export namespace CstErrorEvent {
+    /**
+     * `CstErrorEvent` as it is encoded.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "CstErrorEvent"
+      readonly path: ReadonlyArray<string | number>
+      readonly depth: number
+      readonly source: string
+    }
+  }
+  /**
+   * `CstVisitorEvent` as it is encoded.
+   *
+   * @category models
+   */
+  export type Encoded =
+    | CstDocumentStartEvent.Encoded
+    | CstDocumentEndEvent.Encoded
+    | CstMapStartEvent.Encoded
+    | CstMapEndEvent.Encoded
+    | CstSeqStartEvent.Encoded
+    | CstSeqEndEvent.Encoded
+    | CstKeyEvent.Encoded
+    | CstValueEvent.Encoded
+    | CstScalarEvent.Encoded
+    | CstAliasEvent.Encoded
+    | CstCommentEvent.Encoded
+    | CstDirectiveEvent.Encoded
+    | CstErrorEvent.Encoded
+}
+
 function isTriviaCstNode(node: CstNode): boolean {
   return (
     CstNodeType.is.whitespace(node.type) ||
@@ -205,12 +476,9 @@ const blockMapLeafTags: Readonly<Partial<Record<CstNode["type"], LeafEventTag>>>
 const leafEvent: {
   (tag: LeafEventTag, node: CstNode, path: Path, depth: number): CstVisitorEvent
   (node: CstNode, path: Path, depth: number): (tag: LeafEventTag) => CstVisitorEvent
-} = dual(4, (tag: LeafEventTag, node: CstNode, path: Path, depth: number): CstVisitorEvent => ({
-  _tag: tag,
-  path,
-  depth,
-  source: node.source
-}))
+} = dual(4, (tag: LeafEventTag, node: CstNode, path: Path, depth: number): CstVisitorEvent =>
+  CstVisitorEvent.cases[tag].make({ path, depth, source: node.source })
+)
 
 const MapWalkState = S.Struct({
   expectingKey: S.mutableKey(S.Boolean).pipe(S.annotateKey({ description: "Whether the next scalar is a key." })),
@@ -249,9 +517,9 @@ const scalarRoleEvent: {
   (node: CstNode, path: Path, depth: number, walk: MapWalkState): (isKey: boolean) => CstVisitorEvent
   (isKey: boolean, node: CstNode, path: Path, depth: number, walk: MapWalkState): CstVisitorEvent
 } = dual(5, (isKey: boolean, node: CstNode, path: Path, depth: number, walk: MapWalkState): CstVisitorEvent => {
-  if (!isKey) return { _tag: "CstValueEvent", path, depth, source: node.source }
+  if (!isKey) return CstVisitorEvent.cases.CstValueEvent.make({ path, depth, source: node.source })
   walk.keyHasContent = true
-  return { _tag: "CstKeyEvent", path, depth, source: node.source }
+  return CstVisitorEvent.cases.CstKeyEvent.make({ path, depth, source: node.source })
 })
 
 const walkCollection: {
@@ -259,15 +527,15 @@ const walkCollection: {
   (node: CstNode, path: Path, depth: number, inFlow: boolean): Generator<CstVisitorEvent>
 } = dual(4, function* (node: CstNode, path: Path, depth: number, inFlow: boolean): Generator<CstVisitorEvent> {
   if (!isMapCstNode(node)) {
-    yield { _tag: "CstSeqStartEvent", path, depth, source: node.source }
+    yield CstVisitorEvent.cases.CstSeqStartEvent.make({ path, depth, source: node.source })
     yield* walkSiblings(childrenOf(node), path, depth + 1)
-    yield { _tag: "CstSeqEndEvent", path, depth }
+    yield CstVisitorEvent.cases.CstSeqEndEvent.make({ path, depth })
     return
   }
-  yield { _tag: "CstMapStartEvent", path, depth, source: node.source }
+  yield CstVisitorEvent.cases.CstMapStartEvent.make({ path, depth, source: node.source })
   const walkChildren = !inFlow && isBlockMapCstNode(node) ? walkBlockMapChildren : walkFlowMapChildren
   yield* walkChildren(childrenOf(node), path, depth + 1)
-  yield { _tag: "CstMapEndEvent", path, depth }
+  yield CstVisitorEvent.cases.CstMapEndEvent.make({ path, depth })
 })
 
 const walkCollectionOrAlias: {
@@ -275,7 +543,7 @@ const walkCollectionOrAlias: {
   (node: CstNode, path: Path, depth: number, inFlow: boolean): Generator<CstVisitorEvent>
 } = dual(4, function* (node: CstNode, path: Path, depth: number, inFlow: boolean): Generator<CstVisitorEvent> {
   if (isMapCstNode(node) || isSeqCstNode(node)) yield* walkCollection(node, path, depth, inFlow)
-  else yield { _tag: "CstAliasEvent", path, depth, source: node.source }
+  else yield CstVisitorEvent.cases.CstAliasEvent.make({ path, depth, source: node.source })
 })
 
 // decision: first-key-outside-block-map
@@ -304,7 +572,11 @@ const walkSibling: {
     if (isScalarCstNode(node)) {
       const nextContent = findNextContent(nodes, i + 1)
       const isKey = P.isNotUndefined(nextContent) && isBlockMapCstNode(nextContent)
-      yield { _tag: isKey ? "CstKeyEvent" : "CstScalarEvent", path, depth, source: node.source }
+      yield (isKey ? CstVisitorEvent.cases.CstKeyEvent : CstVisitorEvent.cases.CstScalarEvent).make({
+        path,
+        depth,
+        source: node.source
+      })
       return
     }
     yield* walkCollection(node, path, depth, false)
@@ -400,10 +672,10 @@ const walkBlockMapChild: {
   ): Generator<CstVisitorEvent> {
     const child = A.getUnsafe(children, i)
     if (CstNodeType.is.comment(child.type)) {
-      yield { _tag: "CstCommentEvent", path, depth, source: child.source }
+      yield CstVisitorEvent.cases.CstCommentEvent.make({ path, depth, source: child.source })
       return
     }
-    if (applyBlockMapIndicator(child, walk)) yield { _tag: "CstKeyEvent", path, depth, source: "" }
+    if (applyBlockMapIndicator(child, walk)) yield CstVisitorEvent.cases.CstKeyEvent.make({ path, depth, source: "" })
     if (isTriviaCstNode(child)) return
     const leafTag = blockMapLeafTags[child.type]
     if (P.isNotUndefined(leafTag)) {
@@ -448,13 +720,13 @@ const walkFlowMapChild: {
   (child: CstNode, path: Path, depth: number, walk: MapWalkState): Generator<CstVisitorEvent>
 } = dual(4, function* (child: CstNode, path: Path, depth: number, walk: MapWalkState): Generator<CstVisitorEvent> {
   if (CstNodeType.is.comment(child.type)) {
-    yield { _tag: "CstCommentEvent", path, depth, source: child.source }
+    yield CstVisitorEvent.cases.CstCommentEvent.make({ path, depth, source: child.source })
     return
   }
-  if (applyFlowMapIndicator(child, walk)) yield { _tag: "CstKeyEvent", path, depth, source: "" }
+  if (applyFlowMapIndicator(child, walk)) yield CstVisitorEvent.cases.CstKeyEvent.make({ path, depth, source: "" })
   if (isTriviaCstNode(child)) return
   if (CstNodeType.is.error(child.type)) {
-    yield { _tag: "CstErrorEvent", path, depth, source: child.source }
+    yield CstVisitorEvent.cases.CstErrorEvent.make({ path, depth, source: child.source })
     return
   }
   if (isScalarCstNode(child)) {
@@ -480,9 +752,9 @@ function* walkDocument(doc: CstNode): Generator<CstVisitorEvent> {
   const path: Path = []
   const depth = 0
 
-  yield { _tag: "CstDocumentStartEvent", path, depth }
+  yield CstVisitorEvent.cases.CstDocumentStartEvent.make({ path, depth })
   yield* walkSiblings(childrenOf(doc), path, depth + 1)
-  yield { _tag: "CstDocumentEndEvent", path, depth }
+  yield CstVisitorEvent.cases.CstDocumentEndEvent.make({ path, depth })
 }
 
 /**

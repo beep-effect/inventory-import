@@ -9,7 +9,7 @@ import * as P from "effect/Predicate"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
-import { YamlAlias, YamlMap, YamlPair, YamlScalar, YamlSeq } from "@beep/yaml/YamlNode"
+import { YamlAlias, YamlMap, YamlNode, YamlPair, YamlScalar, YamlSeq } from "@beep/yaml/YamlNode"
 
 import type { SemanticItem } from "../../../src/internal/composer/block.ts"
 import {
@@ -116,8 +116,7 @@ const assertNestedKeyProperties: {
   (type: PropertyType): (key: YamlMap["items"][number]["key"] | undefined) => void
   (key: YamlMap["items"][number]["key"] | undefined, type: PropertyType): void
 } = dual(2, (key: YamlMap["items"][number]["key"] | undefined, type: PropertyType): void => {
-  assert.strictEqual(key?._tag, "YamlScalar")
-  if (key?._tag !== "YamlScalar") return
+  if (!YamlNode.guards.YamlScalar(key)) return assert.fail("expected a scalar key")
   assert.strictEqual(key.tag, type === "tag" ? "!!str" : undefined)
   assert.strictEqual(key.anchor, type === "anchor" ? "inner" : undefined)
 })
@@ -127,7 +126,7 @@ const assertNestedEmptyKeyItem: {
   (item: SemanticItem | undefined, type: PropertyType, prefix: string): void
 } = dual(3, (item: SemanticItem | undefined, type: PropertyType, prefix: string): void => {
   assert.strictEqual(item?.kind, "node")
-  if (item?.kind !== "node" || item.node._tag !== "YamlMap") return
+  if (item?.kind !== "node" || !YamlNode.guards.YamlMap(item.node)) return
   assertNestedKeyProperties(item.node.items[0]?.key, type)
   assert.strictEqual(item.node.anchor, Str.isEmpty(prefix) ? undefined : "outer")
 })
@@ -143,7 +142,7 @@ const checkNestedEmptyKey: {
     wrapper("block-seq", source, children),
     createState(source, flow, ParseOptionsInput.make({}))
   )
-  assert.strictEqual(seq.items[0]?._tag, "YamlMap")
+  assert.isTrue(YamlNode.guards.YamlMap(A.getUnsafe(seq.items, 0)))
 })
 
 const composeSeqFrom = (parts: ReadonlyArray<readonly [CstNodeType, string]>) => {
@@ -155,8 +154,8 @@ const assertScalarAnchor: {
   (anchor: string): (node: YamlSeq["items"][number] | undefined) => void
   (node: YamlSeq["items"][number] | undefined, anchor: string): void
 } = dual(2, (node: YamlSeq["items"][number] | undefined, anchor: string): void => {
-  assert.strictEqual(node?._tag, "YamlScalar")
-  if (node?._tag === "YamlScalar") assert.strictEqual(node.anchor, anchor)
+  if (!YamlNode.guards.YamlScalar(node)) return assert.fail("expected a scalar")
+  assert.strictEqual(node.anchor, anchor)
 })
 
 const assertAnchoredSeqValue = () => {
@@ -607,7 +606,7 @@ describe("block composer edge coverage", () => {
         const state = createState(text, flow, ParseOptionsInput.make({}))
         const items = flattenBlockMapChildren(children, state)
         assert.strictEqual(items[0]?.kind, "node")
-        if (items[0]?.kind === "node" && items[0].node._tag !== "YamlAlias")
+        if (items[0]?.kind === "node" && !YamlNode.guards.YamlAlias(items[0].node))
           assert.strictEqual(items[0].node.anchor, "two")
       }
       for (const suffix of ["flow-map", "flow-seq"] as const) {
@@ -803,7 +802,7 @@ describe("block composer edge coverage", () => {
       const items = flattenBlockMapChildren(children, createState(text, flow, ParseOptionsInput.make({})))
       const key = items[0]
       assert.strictEqual(key?.kind, "node")
-      if (key?.kind === "node" && key.node._tag === "YamlScalar") {
+      if (key?.kind === "node" && YamlNode.guards.YamlScalar(key.node)) {
         assert.strictEqual(key.node.value, "x y")
         assert.strictEqual(key.node.anchor, "a")
       }
@@ -840,7 +839,7 @@ describe("block composer edge coverage", () => {
       )
       const value = anchoredItems[1]
       assert.strictEqual(value?.kind, "node")
-      if (value?.kind === "node" && value.node._tag === "YamlScalar") assert.strictEqual(value.node.anchor, "a")
+      if (value?.kind === "node" && YamlNode.guards.YamlScalar(value.node)) assert.strictEqual(value.node.anchor, "a")
     })
   )
 
@@ -864,7 +863,7 @@ describe("block composer edge coverage", () => {
       const items = flattenBlockMapChildren(children, createState(text, flow, ParseOptionsInput.make({})))
       const key = items[0]
       assert.strictEqual(key?.kind, "node")
-      if (key?.kind === "node" && key.node._tag === "YamlScalar") assert.strictEqual(key.node.value, "x")
+      if (key?.kind === "node" && YamlNode.guards.YamlScalar(key.node)) assert.strictEqual(key.node.value, "x")
       const trailing = tokens([
         ["whitespace", "?"],
         ["whitespace", " "],
@@ -1102,7 +1101,7 @@ describe("block composer edge coverage", () => {
         createState(tagged.text, flow, ParseOptionsInput.make({}))
       )
       assert.strictEqual(result[0]?.kind, "node")
-      if (result[0]?.kind === "node" && result[0].node._tag === "YamlMap")
+      if (result[0]?.kind === "node" && YamlNode.guards.YamlMap(result[0].node))
         assert.strictEqual(result[0].node.tag, "!!map")
       const explicit = tokens([
         ["whitespace", "?"],

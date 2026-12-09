@@ -31,7 +31,7 @@ import { YamlParseError } from "./Yaml.ts"
 import { documentFromRaw } from "./YamlDocument.ts"
 import { YamlEdit } from "./YamlEdit.schema.ts"
 import type { StyleObservation, YamlLintSeverity, YamlRule } from "./YamlLintRule.schema.ts"
-import { LintContext, LintLine, YamlLintDiagnostic } from "./YamlLintRule.schema.ts"
+import { LintContext, LintLine, StyleVote, YamlLintDiagnostic } from "./YamlLintRule.schema.ts"
 import { YamlTokens } from "./YamlToken.ts"
 import { composeFirstDocument } from "./internal/composer/document.ts"
 import { isFatalCode } from "./internal/diagnostics.ts"
@@ -454,7 +454,7 @@ const accumulateObservations: {
     observations: Iterable<StyleObservation>
   ): void => {
     for (const observation of observations) {
-      if (observation._tag === "StyleVote") {
+      if (StyleVote.is(observation)) {
         accumulateVote(
           votes,
           StyleVoteTally.make({

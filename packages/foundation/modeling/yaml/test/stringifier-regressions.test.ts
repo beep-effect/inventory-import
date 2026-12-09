@@ -1,4 +1,5 @@
 import { assert, describe, it } from "@effect/vitest"
+import { assertInstanceOf } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
 import * as Eq from "effect/Equal"
 import { dual, identity } from "effect/Function"
@@ -252,7 +253,7 @@ describe("ancestor identity and tagged errors", () => {
         assert.strictEqual(error.reason, "Circular reference detected")
         assert.strictEqual(error.message, error.reason)
         assert.strictEqual(error.name, "StringifyFailure")
-        assert.strictEqual(error._tag, "StringifyFailure")
+        assertInstanceOf(error, StringifyFailure)
       }
     }
     assert.strictEqual(stringifyValue({ okay: true }, StringifyOptionsInput.make({})), "okay: true\n")
@@ -262,9 +263,9 @@ describe("ancestor identity and tagged errors", () => {
     assert.isTrue(S.isSchema(StringifyDepthExceeded))
     assert.isTrue(StringifyFailure.is(StringifyFailure.new("test reason")))
     assert.isTrue(StringifyDepthExceeded.is(StringifyDepthExceeded.new()))
-    const decoded = Result.getOrThrow(
-      StringifyFailure.decodeResult({ _tag: "StringifyFailure", message: "decoded", reason: "decoded" })
-    )
+    const failure = StringifyFailure.new("decoded")
+    const encoded = failure.pipe(StringifyFailure.encodeResult, Result.getOrThrow)
+    const decoded = Result.getOrThrow(StringifyFailure.decodeResult(encoded))
     assert.isTrue(StringifyFailure.is(decoded))
     assert.strictEqual(decoded.name, "StringifyFailure")
     assert.strictEqual(decoded.reason, "decoded")

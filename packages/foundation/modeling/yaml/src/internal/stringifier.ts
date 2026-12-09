@@ -88,6 +88,7 @@ export class StringifyFailure extends S.TaggedError<StringifyFailure, { readonly
   static readonly decodeEffect = S.decodeEffect(this)
   static readonly encodeEffect = S.encodeEffect(this)
   static readonly decodeResult = S.decodeResult(this)
+  static readonly encodeResult = S.encodeResult(this)
   static readonly equivalence = S.toEquivalence(this)
   /**
    * Identifies this failure by its stable error name.

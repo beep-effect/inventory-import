@@ -9,8 +9,8 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import type { YamlParseError, YamlStringifyError } from "@beep/yaml/Yaml"
-import { YamlParseOptions } from "@beep/yaml/Yaml"
+import type { YamlStringifyError } from "@beep/yaml/Yaml"
+import { YamlParseError, YamlParseOptions } from "@beep/yaml/Yaml"
 import { Yaml } from "@beep/yaml/Yaml"
 import { YamlDocument } from "@beep/yaml/YamlDocument"
 import { YamlFormat } from "@beep/yaml/YamlFormat"
@@ -86,10 +86,7 @@ describe("round-3 explicit empty flow keys", () => {
     assert.strictEqual(key.offset, O.getOrThrow(Str.indexOf(":")(source)))
     assert.strictEqual(map.items.length, 1)
     assertSuccess(Yaml.parseResult(source), { "": 1 })
-    assertFailure(
-      Result.mapError(Yaml.parseResult("{?: 1}"), (error) => error._tag),
-      "YamlParseError"
-    )
+    assertFailure(Result.mapError(Yaml.parseResult("{?: 1}"), YamlParseError.is), true)
   })
 
   for (const [source, expected, count, anchor, tag, emptyValue] of [
@@ -124,10 +121,7 @@ describe("round-3 alias properties and explicit multiline keys", () => {
       const alias = S.is(YamlSeq)(contents) ? contents.items[1] : mapOf(contents).items[1]?.value
       assert.ok(S.is(YamlAlias)(alias))
       assert.strictEqual(alias.name, "a")
-      assertFailure(
-        Result.mapError(Yaml.parseResult(source), (error) => error._tag),
-        "YamlParseError"
-      )
+      assertFailure(Result.mapError(Yaml.parseResult(source), YamlParseError.is), true)
     })
   }
 
@@ -148,10 +142,7 @@ describe("round-3 alias properties and explicit multiline keys", () => {
       assert.ok(
         A.some(implicit.errors, (error) => error.message === "Implicit mapping key must not span multiple lines")
       )
-      assertFailure(
-        Result.mapError(Yaml.parseResult(`${key}: 1\n`), (error) => error._tag),
-        "YamlParseError"
-      )
+      assertFailure(Result.mapError(Yaml.parseResult(`${key}: 1\n`), YamlParseError.is), true)
     })
   }
 })
@@ -224,8 +215,8 @@ describe("round-3 duplicate node properties", () => {
       assert.ok(S.is(YamlScalar)(scalar))
       assert.strictEqual(scalar[property], last)
       assertFailure(
-        Result.mapError(Yaml.parseResult(source, YamlParseOptions.make({ strict: true })), (error) => error._tag),
-        "YamlParseError"
+        Result.mapError(Yaml.parseResult(source, YamlParseOptions.make({ strict: true })), YamlParseError.is),
+        true
       )
     })
   }
@@ -351,10 +342,7 @@ describe("round-3 flow comments before values", () => {
           (error) => error.code === "MalformedFlowCollection"
         )
       )
-      assertFailure(
-        Result.mapError(Yaml.parseResult(source), (error) => error._tag),
-        "YamlParseError"
-      )
+      assertFailure(Result.mapError(Yaml.parseResult(source), YamlParseError.is), true)
     }
   })
 })
@@ -369,10 +357,7 @@ describe("round-3 consumed tag-handle validation", () => {
           A.map(document.errors, (error) => [error.code, error.offset]),
           [["UnresolvedTag", O.getOrThrow(Str.indexOf("!missing!")(source))]]
         )
-        assertFailure(
-          Result.mapError(Yaml.parseResult(source), (error) => error._tag),
-          "YamlParseError"
-        )
+        assertFailure(Result.mapError(Yaml.parseResult(source), YamlParseError.is), true)
         const result = yield* Effect.result(YamlDocument.parseAll(source))
         assertFailure(
           Result.mapError(result, (error) => error.diagnostics[0]?.code),
@@ -397,10 +382,7 @@ describe("round-3 consumed tag-handle validation", () => {
         A.map(composeFirstDocument(source, ParseOptionsInput.make({})).errors, (error) => [error.code, error.offset]),
         [["UnresolvedTag", 54]]
       )
-      assertFailure(
-        Result.mapError(Yaml.parseResult(source), (error) => error._tag),
-        "YamlParseError"
-      )
+      assertFailure(Result.mapError(Yaml.parseResult(source), YamlParseError.is), true)
       const result = yield* Effect.result(YamlDocument.parseAll(source))
       assertFailure(
         Result.mapError(result, (error) =>
