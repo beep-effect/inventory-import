@@ -10,6 +10,7 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 
+import * as Formatters from "@beep/locale/Formatters"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 import * as R from "@beep/utils/Record"
@@ -187,26 +188,7 @@ export class NumberFormatOptions extends S.Opaque<NumberFormatOptions, { readonl
       S.withConstructorDefault(Effect.succeedNone),
       S.annotateKey({ description: "Whether a negative number is wrapped in parentheses instead of signed." })
     ),
-    minimumIntegerDigits: S.OptionFromOptionalKey(S.Int).pipe(
-      S.withConstructorDefault(Effect.succeedNone),
-      S.annotateKey({ description: "Least number of digits before the decimal point, padded with zeros." })
-    ),
-    minimumFractionDigits: S.OptionFromOptionalKey(S.Int).pipe(
-      S.withConstructorDefault(Effect.succeedNone),
-      S.annotateKey({ description: "Least number of digits after the decimal point, padded with zeros." })
-    ),
-    maximumFractionDigits: S.OptionFromOptionalKey(S.Int).pipe(
-      S.withConstructorDefault(Effect.succeedNone),
-      S.annotateKey({ description: "Most digits after the decimal point; the rest is rounded away." })
-    ),
-    minimumSignificantDigits: S.OptionFromOptionalKey(S.Int).pipe(
-      S.withConstructorDefault(Effect.succeedNone),
-      S.annotateKey({ description: "Least number of significant digits, padded with zeros." })
-    ),
-    maximumSignificantDigits: S.OptionFromOptionalKey(S.Int).pipe(
-      S.withConstructorDefault(Effect.succeedNone),
-      S.annotateKey({ description: "Most significant digits; the rest is rounded away." })
-    ),
+    ...Formatters.numberDigitFields,
     notation: S.OptionFromOptionalKey(NumberNotation).pipe(
       S.withConstructorDefault(Effect.succeedNone),
       S.annotateKey({ description: "How the magnitude is written, absent for the locale's default." })

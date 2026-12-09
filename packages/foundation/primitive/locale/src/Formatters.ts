@@ -168,6 +168,40 @@ export declare namespace NumberStyle {
 }
 
 /**
+ * The digit limits of a number, each only where set: the least integer digits, the least and most fraction digits,
+ * and the least and most significant digits.
+ *
+ * **When to use**
+ *
+ * To declare a number format's digit limits in a schema of its own that is written through {@link NumberOptions}: both
+ * then hold the same fields under the same names on the wire.
+ *
+ * @category models
+ */
+export const numberDigitFields = {
+  minimumIntegerDigits: S.OptionFromOptionalKey(S.Int).pipe(
+    S.withConstructorDefault(Effect.succeedNone),
+    S.annotateKey({ description: "Least number of digits before the decimal point, padded with zeros." })
+  ),
+  minimumFractionDigits: S.OptionFromOptionalKey(S.Int).pipe(
+    S.withConstructorDefault(Effect.succeedNone),
+    S.annotateKey({ description: "Least number of digits after the decimal point, padded with zeros." })
+  ),
+  maximumFractionDigits: S.OptionFromOptionalKey(S.Int).pipe(
+    S.withConstructorDefault(Effect.succeedNone),
+    S.annotateKey({ description: "Most digits after the decimal point; the rest is rounded away." })
+  ),
+  minimumSignificantDigits: S.OptionFromOptionalKey(S.Int).pipe(
+    S.withConstructorDefault(Effect.succeedNone),
+    S.annotateKey({ description: "Least number of significant digits, padded with zeros." })
+  ),
+  maximumSignificantDigits: S.OptionFromOptionalKey(S.Int).pipe(
+    S.withConstructorDefault(Effect.succeedNone),
+    S.annotateKey({ description: "Most significant digits; the rest is rounded away." })
+  )
+} as const
+
+/**
  * How one number is written: its style, its grouping, its digits, its notation and its rounding, each only where set.
  *
  * **Details**
@@ -197,26 +231,7 @@ export class NumberOptions extends S.Opaque<NumberOptions, { readonly brand: uni
       S.withConstructorDefault(Effect.succeedNone),
       S.annotateKey({ description: "Whether digits are grouped with the language's separators." })
     ),
-    minimumIntegerDigits: S.OptionFromOptionalKey(S.Int).pipe(
-      S.withConstructorDefault(Effect.succeedNone),
-      S.annotateKey({ description: "Least number of digits before the decimal point, padded with zeros." })
-    ),
-    minimumFractionDigits: S.OptionFromOptionalKey(S.Int).pipe(
-      S.withConstructorDefault(Effect.succeedNone),
-      S.annotateKey({ description: "Least number of digits after the decimal point, padded with zeros." })
-    ),
-    maximumFractionDigits: S.OptionFromOptionalKey(S.Int).pipe(
-      S.withConstructorDefault(Effect.succeedNone),
-      S.annotateKey({ description: "Most digits after the decimal point; the rest is rounded away." })
-    ),
-    minimumSignificantDigits: S.OptionFromOptionalKey(S.Int).pipe(
-      S.withConstructorDefault(Effect.succeedNone),
-      S.annotateKey({ description: "Least number of significant digits, padded with zeros." })
-    ),
-    maximumSignificantDigits: S.OptionFromOptionalKey(S.Int).pipe(
-      S.withConstructorDefault(Effect.succeedNone),
-      S.annotateKey({ description: "Most significant digits; the rest is rounded away." })
-    ),
+    ...numberDigitFields,
     notation: S.OptionFromOptionalKey(NumberNotation).pipe(
       S.withConstructorDefault(Effect.succeedNone),
       S.annotateKey({ description: "How the magnitude is written." })
