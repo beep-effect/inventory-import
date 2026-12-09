@@ -53,9 +53,21 @@ on dankserver (`bun run dev`, the Alchemy stack, AI turned off), in a headless b
 - Items: "157 items"; typed `Cutting` in Search items, it read "5 of 157 items, best matches first", one row
   "Oak Cutting Oil | OCO-9001 | supplies | L | $21.37 | 0 L".
 
-No console error. Seen and not from this round: the Result step's "Not imported 43" has no named parts beside it,
-and the lightweight `bun run --cwd apps/inventory dev` leaves the review read-only (its member socket gets 400). Both
-are passed to the orchestrator.
+No console error.
+
+### Residuals seen on screen
+
+- The Result step's "Not imported 43" has no named parts beside it: a follow-up splits it
+  ([decision](../../../decisions/2026-12-09-the-result-step-names-the-not-imported-parts.md)).
+- The lightweight `bun run --cwd apps/inventory dev` leaves the review read-only (its member socket gets 400 in
+  memory): `docs/commands.md` now says the review's edits need the Alchemy stack, and #1484 tracks the socket
+  ([decision](../../../decisions/2026-12-09-the-review-needs-the-alchemy-stack-until-the-member-socket-is-fixed.md)).
+- The upload's progress bar has an empty `aria-valuenow`: #1485.
+- The upload reads "Reading 202 of 202 rows", then "Saving 0 of 200 rows"; the two counts differ without a word.
+- Confirm took about 37 seconds for 157 rows, and the table switched to the Cannot import rows meanwhile.
+- An edited row's pill says "Edited", not one of the five outcome words.
+- The Alchemy stack's printed plain-http address refuses the test password with a 403; only the HTTPS address signs
+  in.
 
 ## Measured on merged main
 
