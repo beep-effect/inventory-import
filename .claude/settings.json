@@ -138,6 +138,16 @@
             "statusMessage": "Checking schema idioms"
           }
         ]
+      },
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "PATH=\"$HOME/.local/share/mise/shims:$PATH\" bun \"$CLAUDE_PROJECT_DIR\"/packages/tooling/tool/cli/src/bin.main.ts hook redact",
+            "timeout": 10
+          }
+        ]
       }
     ]
   }

@@ -18,6 +18,7 @@ import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import type { RepoError } from "../src/Cli.errors.ts"
 import { CheckFailed } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
+import type { TurboCache } from "../src/commands/Cache/TurboCache.service.ts"
 import type { CheckRunFailed } from "../src/commands/Check/CheckSummary.schema.ts"
 import type { HostBudget } from "../src/commands/Check/HostBudget.service.ts"
 import { DocExtractor, DocExtractorLive } from "../src/commands/Docs/DocExtract.service.ts"
@@ -36,7 +37,13 @@ const extractFindings = Effect.fn("DocMaintenanceTest.extractFindings")(function
 ): Effect.fn.Return<
   DocPackageFindings,
   CheckFailed | CheckRunFailed | RepoError,
-  Repo | DocExtractor | FileSystem.FileSystem | HostBudget | Scope.Scope | ChildProcessSpawner.ChildProcessSpawner
+  | Repo
+  | DocExtractor
+  | FileSystem.FileSystem
+  | HostBudget
+  | TurboCache
+  | Scope.Scope
+  | ChildProcessSpawner.ChildProcessSpawner
 > {
   const repo = yield* Repo
   yield* docsModel({ package: O.some("."), force: true })

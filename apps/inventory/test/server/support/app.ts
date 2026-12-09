@@ -92,7 +92,7 @@ import { CatalogStoresD1 } from "@inventory/model-app/CatalogHost"
 import type { Api } from "../../../src/api/v1/Api.contract.ts"
 import { AddressLimit } from "../../../src/server/AddressLimit.service.ts"
 import { Handlers } from "../../../src/server/App.handlers.ts"
-import { McpItemSourceLive, makeApp, makeRoutes, servicesWith, toServe } from "../../../src/server/App.layer.ts"
+import { McpItemsFromImports, makeApp, makeRoutes, servicesWith, toServe } from "../../../src/server/App.layer.ts"
 import { ImportCommandsOverCatalog, ModelAllowanceOverUsage, Models } from "../../../src/server/Models.service.ts"
 import * as Observability from "../../../src/server/Observability.layer.ts"
 import { SameOriginLive } from "../../../src/server/SameOrigin.layer.ts"
@@ -284,6 +284,7 @@ const InMemoryStores = Layer.mergeAll(
  */
 const InMemoryStorage = Layer.mergeAll(
   InMemoryStores,
+  McpItemsFromImports.pipe(Layer.provide(InMemoryStores)),
   ImportCommandsOverCatalog.pipe(Layer.provide(Layer.merge(InMemoryStores, CatalogTwins))),
   AnswererOpenRouter,
   ModelAllowanceViaUsage
@@ -316,7 +317,6 @@ export const inMemoryAppLimited = <E, R>({
   const models = InMemoryModels.pipe(Layer.provide(access))
   return makeRoutes({ development: false, docs, identity: HeaderIdentity, limit }).pipe(
     Layer.provide(http),
-    Layer.provide(McpItemSourceLive.pipe(Layer.provide(InMemoryStores))),
     Layer.provide(InMemoryStorage.pipe(Layer.provide(Layer.mergeAll(access, ai, models)))),
     Layer.provide(models),
     Layer.provide(access),

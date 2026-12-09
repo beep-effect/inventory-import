@@ -276,7 +276,7 @@ const decodeSettings = S.decodeUnknownEffect(
 
 layer(NodeServices.layer)("the project's settings", (it) => {
   it.effect(
-    "call each hook after an edit straight from the repository CLI, with no script between",
+    "call each hook after an edit or a tool straight from the repository CLI, with no script between",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       PlatformError.PlatformError | S.SchemaError,
@@ -291,7 +291,8 @@ layer(NodeServices.layer)("the project's settings", (it) => {
         `${cli} hook defaults`,
         `${cli} hook shapes`,
         `${cli} hook idioms`,
-        `${cli} hook schema-idiom`
+        `${cli} hook schema-idiom`,
+        `${cli} hook redact`
       ])
       expect(A.filter(commands, Str.includes(".sh"))).toEqual([])
     })
