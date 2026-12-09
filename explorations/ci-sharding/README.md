@@ -18,8 +18,8 @@ Benjamin asked for CI to be sharded as beep-effect's is, because runs take long 
 
 ## Decisions
 
-Sixteen, all answered: fourteen by Benjamin, each as recommended, and two by the orchestrating session on his
-delegation, each as recommended.
+Seventeen, all answered: fifteen by Benjamin, each as recommended, and two by the orchestrating session on his
+delegation, each as recommended and since confirmed by him.
 
 - [Both waits, queue time counted](decisions/2026-12-05-the-wait-is-both-work-and-queue.md)
 - [15 minutes at p95](decisions/2026-12-05-fifteen-minutes-at-p95.md)
@@ -37,6 +37,7 @@ delegation, each as recommended.
 - [A task over the ceiling is split by sets of files](decisions/2026-12-09-a-task-over-the-ceiling-is-split-by-sets-of-files.md)
 - [A pull request runs the full search](decisions/2026-12-09-a-pull-request-runs-the-full-search-of-the-model.md)
 - [The search of the model stays whole](decisions/2026-12-09-the-search-of-the-model-stays-whole.md)
+- [The two delegated choices of step 4 are kept](decisions/2026-12-09-the-two-delegated-choices-of-step-4-are-kept.md)
 
 ## Goal
 
