@@ -511,6 +511,7 @@ The lint's fixers
 | Command | What it does |
 | --- | --- |
 | `bun run beep lint fix` | Repair what the lint and the import laws can repair, then format, over the files changed since `HEAD` (staged or not) and the untracked ones: the laws' safe fixes (each code file a law with a safe fix reads, fixed to its fixed point and written once; a law's fix leaves a file that law's ledger holds places for, for a person or a sweep, while the file's other laws fix it, and a file a fix could not finish is named and left as it was), then the imports law's repair (`laws imports --write`: each Effect import from its own path under its one name, and the paths of `docs/standards/imports.md`), then missedPipeableOpportunity suggestions until overlapping fixes settle, then oxlint `--fix` with each package's own config, then the `type-imports` and `sort-imports` configs, then oxfmt. With nothing changed it says so and does nothing; `--full` (`bun run lint:fix -- --full`) takes every file git knows. Every step runs even when one fails; what it cannot fix is printed and it exits 1. `--staged` is the pre-commit hook's run (`lefthook.yml`): the same fixes over the staged files whose working copy is the staged one, added to the commit; a partially staged file is named and left alone, a merge being committed is left alone, and it never fails the commit. It is beep-effect's `lint:fix` (`biome check --write` on the changed files) for oxlint and oxfmt |
+| `bun run beep lint sweep` | A sweep: run `lint fix --full` with each law's safe fix applied to the files that law's ledger holds places for too, which `lint fix` and the edit hook leave alone, then lower the ledger of each law with a safe fix to what the tree now holds, never raising one. Its output, committed alone on fresh `main`, is a sweep's pull request (`docs/standards/sweeps.md`) |
 
 ### `bun run beep mutants`
 
@@ -609,6 +610,7 @@ Write secrets directly to 1Password and print their receipts.
 | `bun run beep secrets generate-password` | Generate and store a password in 1Password, then print its receipt after read-back. |
 | `bun run beep secrets import-qr` | Store a TOTP enrollment QR from a local image, then print its receipt after read-back. |
 | `bun run beep secrets mint-github` | Mint a one-hour GitHub App installation token for one repository, narrowed to the permissions given (metadata read by default), then store and verify it in 1Password. |
+| `bun run beep secrets mint-cloudflare` | Mint an expiring Cloudflare token for one account and the permission groups given, then store and verify it in 1Password. |
 | `bun run beep secrets paste` | Accept one copy and paste on a private display in a masked KDE dialog, then print its receipt. |
 
 ### `bun run beep scripts`
