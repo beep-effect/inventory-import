@@ -1353,3 +1353,38 @@ const aliasToValue: {
   }
   return nodeToValue(resolved, { ...walk, counting: true, ancestors: A.append(walk.ancestors, resolved) })
 })
+
+/**
+ * Validates the spaces-per-level `indent` stringify option.
+ *
+ * **Details**
+ *
+ * A non-negative integer: `0` stays valid (a multiline plain scalar then falls
+ * back to quotes), while negatives and fractions are rejected when options are
+ * decoded instead of reaching the indentation renderer.
+ *
+ * **Example** (Validate an indent width)
+ *
+ * ```ts
+ * import { IndentWidth } from "@beep/yaml/YamlNode"
+ * import * as S from "effect/Schema"
+ *
+ * console.log(S.is(IndentWidth)(4)) // true
+ * console.log(S.is(IndentWidth)(-2)) // false
+ * ```
+ *
+ * @category schemas
+ */
+export const IndentWidth = S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(
+  $I.annotate("IndentWidth", { description: "Spaces per indentation level: a non-negative integer." })
+)
+
+export type IndentWidth = typeof IndentWidth.Type
+export declare namespace IndentWidth {
+  /**
+   * `IndentWidth` as it is encoded.
+   *
+   * @category models
+   */
+  export type Encoded = number
+}

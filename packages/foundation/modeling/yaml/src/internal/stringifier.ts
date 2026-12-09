@@ -34,6 +34,7 @@ import {
   YamlScalar,
   YamlSeq
 } from "../YamlNode.ts"
+import { IndentWidth } from "../YamlNode.ts"
 import { MAX_NESTING_DEPTH } from "./composer/state.ts"
 import { isPrimaryHandleTag, splitNamedHandle, tagPrefixFor } from "./composer/tags.ts"
 import { hasWidth } from "./cst.ts"
@@ -51,7 +52,6 @@ import {
 } from "./fold.ts"
 import { $I } from "./identity.ts"
 import type { StringifyOptionsInput } from "./options.ts"
-import { IndentWidth } from "./options.ts"
 import type { RawDirective, RawYamlDocument } from "./rawDocument.ts"
 import { capitals, trimmed } from "./text.ts"
 

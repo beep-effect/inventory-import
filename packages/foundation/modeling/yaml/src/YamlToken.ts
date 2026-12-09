@@ -112,7 +112,7 @@ export declare namespace YamlToken {
    * @category models
    */
   export interface Encoded {
-    readonly kind: InternalTokenKind.Encoded
+    readonly kind: YamlTokenKind
     readonly text: string
     readonly offset: number
     readonly length: number

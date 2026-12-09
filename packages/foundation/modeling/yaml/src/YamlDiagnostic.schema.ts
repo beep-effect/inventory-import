@@ -25,7 +25,6 @@ import * as S from "effect/Schema"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import * as Text from "@beep/utils/Text"
 
-import type { RawDiagnostic } from "./internal/diagnostics.ts"
 import {
   YAML_COMPOSE_ERROR_CODES,
   YAML_LEX_ERROR_CODES,
@@ -476,16 +475,33 @@ export class YamlDiagnostic extends S.Opaque<YamlDiagnostic, { readonly brand: u
     (
       text: string,
       index: ReturnType<typeof YamlDiagnostic.positionIndex>
-    ): (records: ReadonlyArray<RawDiagnostic>) => ReadonlyArray<YamlDiagnostic>
+    ): (
+      records: ReadonlyArray<{
+        readonly code: YamlErrorCode
+        readonly message: string
+        readonly offset: number
+        readonly length: number
+      }>
+    ) => ReadonlyArray<YamlDiagnostic>
     (
-      records: ReadonlyArray<RawDiagnostic>,
+      records: ReadonlyArray<{
+        readonly code: YamlErrorCode
+        readonly message: string
+        readonly offset: number
+        readonly length: number
+      }>,
       text: string,
       index: ReturnType<typeof YamlDiagnostic.positionIndex>
     ): ReadonlyArray<YamlDiagnostic>
   } = dual(
     3,
     (
-      records: ReadonlyArray<RawDiagnostic>,
+      records: ReadonlyArray<{
+        readonly code: YamlErrorCode
+        readonly message: string
+        readonly offset: number
+        readonly length: number
+      }>,
       text: string,
       index: ReturnType<typeof YamlDiagnostic.positionIndex>
     ): ReadonlyArray<YamlDiagnostic> => A.map(records, YamlDiagnostic.fromRaw(text, index))
