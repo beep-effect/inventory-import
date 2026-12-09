@@ -352,7 +352,7 @@ layer(SignInCodeDelivery.synthetic, { buildPerTest: true })("sign-in by emailed 
       }
       const mailbox = yield* SyntheticMailbox
       const received = yield* mailbox.received
-      const kept = A.map(received, (message) => `${String(message)} ${Formatter.format(message)}`)
+      const kept = A.map(received, (message) => `${Formatter.formatJson(message)} ${Formatter.format(message)}`)
       expect(kept).toHaveLength(1)
       for (const shown of kept) {
         expect(shown).not.toContain(answers.code)

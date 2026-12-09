@@ -132,6 +132,7 @@
         "$TURBO_ROOT$/vitest.shared.ts",
         "$TURBO_ROOT$/.oxlintrc.deprecated-apis.jsonc",
         "$TURBO_ROOT$/.oxlintrc.misused-spread.jsonc",
+        "$TURBO_ROOT$/.oxlintrc.typed-lint.jsonc",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/package.json",
         "$TURBO_ROOT$/node_modules/*/package.json",
