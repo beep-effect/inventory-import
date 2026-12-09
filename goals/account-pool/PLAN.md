@@ -10,13 +10,13 @@ The [specification](SPEC.md) lists the acceptance checks.
 
 | # | Step | Status |
 | --- | --- | --- |
-| 1 | The fork: the `usageLimitFailover` setting, the selection function, the rule beside the recovery worker, the credit and ACP classification; merged and published | building |
+| 1 | The fork: the `usageLimitFailover` setting, the selection function, the rule beside the recovery worker, the credit and ACP classification; merged and published | in review |
 | 2 | beep-effect: the manifest schema and `accounts pool plan`, `token`, `enroll`, `status`; merged | building |
 | 3 | This repository: the skill, `docs/account-pool.md`, the packet | building |
 | 4 | DankStation: `grokc <account> agent stdio` as a Local ACP command instance answers in a thread | done |
 | 5 | Benjamin: four `accounts pool token <plan>` sign-ins | his |
 | 5a | Benjamin: the API credits claimed for both ChatGPT plans, an API key each into 1Password | his |
-| 5b | DankStation: Grok Build on the OpenAI API as a Local ACP command instance answers in a thread; the wrapper and the two instances join the manifest | open |
+| 5b | DankStation: Grok Build on the OpenAI API as a Local ACP command instance answers in a thread; the wrapper and the two instances join the manifest | answers; manifest building |
 | 6 | DankStation enrolled; ten instances, the commands and the MCP servers read back | open |
 | 7 | DankStation: a forced `usage_limit` continues on the next account; an all-spent pool arms the wait | open |
 | 8 | The four other machines enrolled and on the new fork build | open |
@@ -41,8 +41,23 @@ The [specification](SPEC.md) lists the acceptance checks.
   the token command is merged, the ten ChatGPT connections once the machines are enrolled.
 - 2026-12-09. Benjamin added the OpenAI API credits as a fourth pool, tonight, the way the Console credits are set
   up.
+- 2026-12-09. The fork lane handed back five commits on `account-pool/usage-limit-failover`: its type check of the
+  touched packages and 183 targeted tests passed; nothing was run against a live server. Four reviewers read it
+  before it is pushed.
+- 2026-12-09. The beep-effect lane handed back `accounts pool plan | token | enroll | status`; `plan --host local`
+  printed the ten instances, two MCP servers, the failover setting, the wrappers and the key files, secrets
+  redacted. It found no Ansible inventory or Alchemy stack for the fleet's hosts, so the command is the
+  declaration: `plan` prints the difference, `enroll` applies it. Its hand-back says what adopting either would take.
+- 2026-12-09. The OpenAI credits: the `gmail` plan's billing page shows no offer (its Pro 500 charge is dated today;
+  OpenAI asks for seven days). Benjamin claimed the `gmail-2` plan's and gave its API key through a private card; it
+  is in 1Password. Seen on DankStation: `grokx gmail-2 -p` on `gpt-6.2-sol` answered "ok", and a T3 Code thread on
+  the instance `openai_credits_gmail_2` completed with "ok". The pool starts with one account.
 
 ## Account changes
 
 - 2026-12-09, DankStation: `~/.t3/userdata/settings.json` gained the provider instance `credits_pm`; the file before
-  it is `settings.json.bak-20261209-account-pool` beside it.
+  it is `settings.json.bak-20261209-account-pool` beside it. It later gained `openai_credits_gmail_2`.
+- 2026-12-09, DankStation: `~/.local/bin/grokx` and `~/.grok-openai/config.toml` created.
+- 2026-12-09, 1Password `BEEP_SECRETS`: the item `openai-api-credits-gmail-2` created.
+- 2026-12-09, OpenAI: Benjamin linked an API organization to the `gmail-2` plan's API credits benefit, which
+  disables Codex through that organization's API keys.
