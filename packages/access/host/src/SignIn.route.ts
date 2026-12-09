@@ -104,6 +104,7 @@ export const signIn = (options: {
             ),
             backgroundTasks: options.backgroundTasks,
             rateLimit: options.rateLimit,
+            outbound: options.signInCodes,
             logContext: context,
             providers
           })
