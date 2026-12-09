@@ -1,7 +1,8 @@
 /**
  * `bun run beep check replay`: every commit of the pull requests merged into main, the latest ones with `--last`,
- * classified by the profile of the code it runs from, with each commit's own workspaces, and set beside how each job
- * ended on it. Reads git for the changed files and the manifests and GitHub for the checks; writes nothing.
+ * classified by the profile of the code it runs from, with the workspaces of each commit and its base, and set beside
+ * how each job ended on it. Reads git for the changed files, the manifests and the lockfile, and GitHub for the
+ * checks; writes nothing.
  *
  * @packageDocumentation
  */
@@ -18,7 +19,15 @@ import { Repo } from "../../Repo.service.ts"
 import { readEntries, readLine, readLines } from "../../Text.schema.ts"
 import { gitBlob, lockAt, packagesAt } from "./CheckChange.task.ts"
 import { profileFacts } from "./CheckProfile.command.ts"
-import { LockReach, ProfileInput, ProfileJob, changeProfile, lockfile, skipsWork } from "./CheckProfile.schema.ts"
+import {
+  LockReach,
+  ProfileInput,
+  ProfileJob,
+  changeProfile,
+  lockfile,
+  skipsWork,
+  unionPackages
+} from "./CheckProfile.schema.ts"
 import { CheckRunsPage, ReplayRow, lastConclusion, replayLines, replaySentence } from "./CheckReplay.schema.ts"
 import { lockReach } from "./LockReach.rules.ts"
 
@@ -84,7 +93,10 @@ export const checkReplay = Effect.fn("Check.replay")(function* (options: {
       const base = yield* readLine(merge)
       const diff = yield* git(["diff", "--name-only", "-z", base, commit, "--"])
       const changedFiles = yield* readEntries(diff)
-      const packages = yield* packagesAt({ rev: commit, blobText }).pipe(Effect.provideService(Repo, repo))
+      const packages = unionPackages(
+        yield* packagesAt({ rev: commit, blobText }).pipe(Effect.provideService(Repo, repo)),
+        yield* packagesAt({ rev: base, blobText }).pipe(Effect.provideService(Repo, repo))
+      )
       const lock = A.contains(changedFiles, lockfile)
         ? lockReach({
             before: yield* lockAt(base).pipe(Effect.provideService(Repo, repo)),
@@ -111,7 +123,7 @@ export const checkReplay = Effect.fn("Check.replay")(function* (options: {
     onSome: ([first, latest]) => ` (#${first.pull} to #${latest.pull})`
   })
   yield* Console.log(
-    `check:replay: ${merges.length} merged pull requests${span}, ${commits.length} commits, ${A.dedupe(A.map(rows, (row) => row.commit)).length} with checks; classified with each commit's workspaces and today's turbo inputs.`
+    `check:replay: ${merges.length} merged pull requests${span}, ${commits.length} commits, ${A.dedupe(A.map(rows, (row) => row.commit)).length} with checks; classified with the workspaces of each commit and its base as one graph, and today's turbo inputs.`
   )
   yield* Effect.forEach(lines, (line) => Console.log(`  ${replaySentence(line)}`), { concurrency: 1 })
   const misses = A.dedupe(A.flatMap(lines, (line) => line.skippedRed))

@@ -134,9 +134,14 @@ describe("check affects, on a small graph", () => {
     }
     expect(AffectsVerdict.affectsRun(verdict(["vendorish/file"], {}))).toBe(false)
   })
-  it("selects what decides a skip: a workspace's manifest, a workflow and the commands that answer", () => {
+  it("reads a workspace's manifest as a change to that workspace", () => {
+    expect(matchesOf(verdict(["packages/middle/package.json"], {}))[0]?.why).toBe(
+      "@x/middle, which a subject depends on"
+    )
+    expect(AffectsVerdict.affectsRun(verdict(["packages/other/package.json"], {}))).toBe(false)
+  })
+  it("selects what decides a skip: a workflow and the rule files", () => {
     for (const file of [
-      "packages/other/package.json",
       ".github/workflows/ci.yml",
       ".github/workflows/deploy.yml",
       "packages/tooling/tool/cli/src/commands/Check/CheckProfile.schema.ts"

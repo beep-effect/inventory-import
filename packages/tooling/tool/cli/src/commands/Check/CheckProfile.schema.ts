@@ -214,8 +214,9 @@ export const ruleFiles: ReadonlyArray<string> = A.map(
 /**
  * The always-run list, the only one. `Install`: the root manifest, the shared compiler and turbo
  * settings, turbo's global inputs (the tool pins, bun's settings, the patches bun applies to installed packages) and
- * the Alchemy packages kept as files. `Rules`: every workspace's manifest (the dependency graph a skip is read
- * from), the workflows that ask for a profile, and the rule files.
+ * the Alchemy packages kept as files. `Rules`: the workflows that ask for a profile, and the rule files. A
+ * workspace's own manifest is on no list: it is a change to that workspace, read on the union of the base's graph and
+ * the change's (`unionPackages`), so a branch that drops an edge or a script is still judged by what `main` had.
  *
  * @category constants
  */
@@ -228,7 +229,6 @@ export const alwaysRun: ReadonlyArray<AlwaysRunPath> = [
   file("bunfig.toml", "Install"),
   folder("vendor/", "Install"),
   folder("packages/patches/", "Install"),
-  AlwaysRunPath.cases.Named.make({ name: "package.json", kind: "Rules" }),
   folder(".github/workflows/", "Rules"),
   ...A.map(ruleFiles, file("Rules"))
 ]
@@ -1020,6 +1020,48 @@ export const ownerOf =
     )
 
 /**
+ * Every workspace a path is in at the longest folder that holds it: one, but two on a union of graphs where a folder
+ * was renamed or a name moved, and a change to the path is a change to each.
+ */
+const ownersOf =
+  <P extends Placeable>(packages: ReadonlyArray<P>) =>
+  (path: string): ReadonlyArray<P> =>
+    O.match(ownerOf(packages)(path), {
+      onNone: () => A.empty<P>(),
+      onSome: (owner) => A.filter(packages, (pkg) => pkg.dir === owner.dir)
+    })
+
+/**
+ * The workspaces of two graphs as one: the change's and the base's. A workspace of the same name and folder on both
+ * sides is one, with the dependencies and scripts of both; one on a side only, or moved, is kept as each side has it.
+ * A branch that removes an edge or a script, or a workspace, is placed and reached as `main` had it too.
+ *
+ * @category combinators
+ */
+export const unionPackages: {
+  (base: ReadonlyArray<ProfilePackage>): (head: ReadonlyArray<ProfilePackage>) => ReadonlyArray<ProfilePackage>
+  (head: ReadonlyArray<ProfilePackage>, base: ReadonlyArray<ProfilePackage>): ReadonlyArray<ProfilePackage>
+} = dual(
+  2,
+  (head: ReadonlyArray<ProfilePackage>, base: ReadonlyArray<ProfilePackage>): ReadonlyArray<ProfilePackage> => {
+    const same = (one: ProfilePackage) => (other: ProfilePackage) => one.name === other.name && one.dir === other.dir
+    const merged = A.map(head, (pkg) =>
+      O.match(A.findFirst(base, same(pkg)), {
+        onNone: () => pkg,
+        onSome: (old) =>
+          ProfilePackage.make({
+            name: pkg.name,
+            dir: pkg.dir,
+            dependencies: A.dedupe([...pkg.dependencies, ...old.dependencies]),
+            scripts: A.dedupe([...pkg.scripts, ...old.scripts])
+          })
+      })
+    )
+    return [...merged, ...A.filter(base, (old) => !A.some(head, (pkg) => same(pkg)(old)))]
+  }
+)
+
+/**
  * The named workspaces and every workspace they depend on, at any depth, in the order they are reached.
  *
  * @category getters
@@ -1055,10 +1097,7 @@ const place =
     const reads = A.filter(input.taskReads, (read) => globFits(read.glob)(path))
     const readers = A.map(A.filter(reads, TaskRead.guards.One), (read) => read.reader)
     const everyone = A.some(reads, TaskRead.guards.Every)
-    const owned = ownerOf(input.packages)(path).pipe(
-      O.toArray,
-      A.map((pkg) => pkg.name)
-    )
+    const owned = A.map(ownersOf(input.packages)(path), (pkg) => pkg.name)
     const touches = A.dedupe([...owned, ...readers])
     if (everyone || A.isReadonlyArrayNonEmpty(touches)) return Placed.cases.Code.make({ path, everyone, touches })
     return isDocument(path) ? Placed.cases.Document.make({ path }) : Placed.cases.Unknown.make({ path })
@@ -1227,7 +1266,9 @@ export const skipsWork = (profile: ChangeProfile): boolean =>
 export const ChangeRead = S.TaggedUnion({
   Read: {
     base: S.NonEmptyString.pipe(S.annotateKey({ description: "The commit the change is compared with" })),
-    packages: S.Array(ProfilePackage).pipe(S.annotateKey({ description: "Every workspace" })),
+    packages: S.Array(ProfilePackage).pipe(
+      S.annotateKey({ description: "Every workspace of the change and of the base, as one graph" })
+    ),
     taskReads: S.Array(TaskRead).pipe(
       S.annotateKey({ description: "Every input a task reads from outside its workspace" })
     ),

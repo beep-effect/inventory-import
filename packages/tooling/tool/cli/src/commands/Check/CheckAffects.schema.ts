@@ -246,7 +246,7 @@ export const affectsVerdict = (input: AffectsInput): AffectsVerdict => {
       ],
       onNone: () =>
         file === lockfile
-          ? [AffectsMatch.make({ file, why: `this command does not read what ${lockfile} reaches` })]
+          ? [AffectsMatch.make({ file, why: `every install reads ${lockfile}, and this command does not read what it reaches` })]
           : ownerOf(input.packages)(file).pipe(
           O.filter((pkg) => A.contains(reached, pkg.name)),
           O.match({

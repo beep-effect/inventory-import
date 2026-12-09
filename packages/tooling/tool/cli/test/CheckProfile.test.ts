@@ -38,6 +38,7 @@ import {
   isDocument,
   isDocumentIn,
   jobs,
+  unionPackages,
   unreadableProfile
 } from "../src/commands/Check/CheckProfile.schema.ts"
 import { prePushPlan } from "../src/commands/Ci/PrePushPlan.task.ts"
@@ -50,10 +51,10 @@ const label = (path: string) =>
   )
 
 describe("the always-run list", () => {
-  it("holds a file by its exact path, a folder by what is under it, and a manifest in any folder", () => {
+  it("holds a file by its exact path and a folder by what is under it, and a workspace's manifest not at all", () => {
     expect(label("turbo.json")).toBe("turbo.json")
     expect(label("vendor/alchemy/a.tgz")).toBe("vendor/")
-    expect(label("packages/catalog/domain/package.json")).toBe("a package.json")
+    expect(label("packages/catalog/domain/package.json")).toBe("none")
     expect(label(".github/workflows/fallow.yml")).toBe(".github/workflows/")
     expect(label("packages/tooling/tool/cli/src/commands/Check/CheckProfile.schema.ts")).toBe(
       "packages/tooling/tool/cli/src/commands/Check/CheckProfile.schema.ts"
@@ -64,9 +65,9 @@ describe("the always-run list", () => {
       expect(label(path), path).toBe("none")
     }
   })
-  it("reads the root manifest as what every install reads, before the rule for every manifest", () => {
+  it("reads the root manifest as what every install reads, and no workspace's manifest", () => {
     expect(O.map(alwaysRunMatch("package.json"), (entry) => entry.kind)).toEqual(O.some("Install"))
-    expect(O.map(alwaysRunMatch("apps/inventory/package.json"), (entry) => entry.kind)).toEqual(O.some("Rules"))
+    expect(alwaysRunMatch("apps/inventory/package.json")).toEqual(O.none())
   })
   it("every folder entry ends with a slash, so a folder never holds a neighbour that starts alike", () => {
     for (const entry of A.filter(alwaysRun, AlwaysRunPath.guards.Folder)) {
@@ -239,6 +240,24 @@ describe("the profile of a change", () => {
     for (const job of every) expect(profile(job, []).run, job).toBe(true)
     expect(ChangeKind.guards.Unreadable(profile("web", []).change)).toBe(true)
   })
+  it("a workspace's manifest is a change to that workspace, and the root's still runs every job", () => {
+    expect(profile("prove", ["packages/catalog/domain/package.json"]).run).toBe(true)
+    expect(profile("prove", ["packages/review/package.json"]).run).toBe(false)
+    expect(profile("web", ["packages/review/package.json"]).run).toBe(true)
+    expect(profile("web", ["packages/review/package.json"]).change).toEqual(ChangeKind.cases.Code.make({ files: 1 }))
+    for (const job of every) {
+      expect(profile(job, ["package.json"]).change, job).toEqual(
+        ChangeKind.cases.Rules.make({ file: "package.json", entry: "package.json", kind: "Install" })
+      )
+    }
+  })
+  it("a manifest in no workspace is a path it does not know, and runs every job", () => {
+    for (const job of every) {
+      expect(profile(job, ["scratchpad/package.json"]).change, job).toEqual(
+        ChangeKind.cases.Unknown.make({ file: "scratchpad/package.json" })
+      )
+    }
+  })
   it("a new decision or an agent's guidance is a documents run", () => {
     for (const path of ["decisions/2026-12-09-a-choice.md", ".agents/skills/shadcn/SKILL.md"]) {
       for (const job of every) {
@@ -327,6 +346,70 @@ describe("the profile of a change", () => {
     const answer = unreadableProfile({ job: "fold", why: "HEAD has no merge base with main" })
     expect(answer.run).toBe(true)
     expect(answer.sentence).toBe("runs: HEAD has no merge base with main, so the change could not be read.")
+  })
+})
+
+describe("the union of the base's graph and the change's", () => {
+  const head = [
+    pkg("@beep/types", "packages/types", {}),
+    pkg("@inventory/review", "packages/review", { dependencies: [], scripts: ["test"] }),
+    pkg("@inventory/catalog-domain", "packages/catalog/domain", { dependencies: ["@beep/types"], scripts: ["test"] })
+  ]
+  const base = [
+    pkg("@beep/types", "packages/types", {}),
+    pkg("@inventory/review", "packages/review", { dependencies: ["@beep/types"], scripts: ["test"] }),
+    pkg("@inventory/catalog-domain", "packages/catalog/domain", {
+      dependencies: ["@beep/types"],
+      scripts: ["test", "prove"]
+    }),
+    pkg("@inventory/gone", "packages/gone", { dependencies: [], scripts: ["prove"] })
+  ]
+  const union = unionPackages(head, base)
+  const decided: {
+    (changedFiles: ReadonlyArray<string>): (job: ProfileJob) => ChangeProfile
+    (job: ProfileJob, changedFiles: ReadonlyArray<string>): ChangeProfile
+  } = dual(2, (job: ProfileJob, changedFiles: ReadonlyArray<string>) =>
+    changeProfile(ProfileInput.make({ job, base: "1234567890abcdef", packages: union, taskReads: [], changedFiles }))
+  )
+  it("keeps an edge and a script the branch removed, and a workspace it deleted", () => {
+    expect(A.map(union, (each) => each.name)).toEqual([
+      "@beep/types",
+      "@inventory/review",
+      "@inventory/catalog-domain",
+      "@inventory/gone"
+    ])
+    expect(A.findFirst(union, (each) => each.name === "@inventory/review").pipe(O.map((each) => each.dependencies))).toEqual(
+      O.some(["@beep/types"])
+    )
+    expect(
+      A.findFirst(union, (each) => each.name === "@inventory/catalog-domain").pipe(O.map((each) => each.scripts))
+    ).toEqual(O.some(["test", "prove"]))
+  })
+  it("so a branch that drops a script is still judged by the job it ran in main", () => {
+    expect(decided("prove", ["packages/catalog/domain/package.json"]).run).toBe(true)
+  })
+  it("and a deleted workspace's files are its change, not a path nobody knows", () => {
+    const answer = decided("prove", ["packages/gone/src/A.ts"])
+    expect(answer.change).toEqual(ChangeKind.cases.Code.make({ files: 1 }))
+    expect(answer.run).toBe(true)
+    expect(decided("web", ["packages/gone/src/A.ts"]).run).toBe(true)
+  })
+  it("a workspace moved or renamed is kept as each side has it, and a file in its folder touches both names", () => {
+    const moved = unionPackages(
+      [pkg("@inventory/renamed", "packages/review", {})],
+      [pkg("@inventory/review", "packages/review", {})]
+    )
+    expect(A.map(moved, (each) => each.name)).toEqual(["@inventory/renamed", "@inventory/review"])
+    const answer = changeProfile(
+      ProfileInput.make({
+        job: "web",
+        base: "1234567890abcdef",
+        packages: [...moved, ...A.filter(graph, (each) => each.name !== "@inventory/review")],
+        taskReads: [],
+        changedFiles: ["packages/review/src/A.ts"]
+      })
+    )
+    expect(answer.sentence).toContain("@inventory/renamed, @inventory/review")
   })
 })
 

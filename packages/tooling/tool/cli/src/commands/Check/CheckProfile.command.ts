@@ -29,7 +29,7 @@ import {
   lawsOf
 } from "../../Turbo.schema.ts"
 import { $I } from "../../internal/identity.ts"
-import { changedSince, lockAt, workspacePackages } from "./CheckChange.task.ts"
+import { changedSince, gitBlob, lockAt, packagesAt, workspacePackages } from "./CheckChange.task.ts"
 import type { ChangeProfile, ProfileJob } from "./CheckProfile.schema.ts"
 import {
   ChangeRead,
@@ -38,7 +38,8 @@ import {
   TaskRead,
   documentsOnly,
   lockfile,
-  profileOfRead
+  profileOfRead,
+  unionPackages
 } from "./CheckProfile.schema.ts"
 import { lockReach } from "./LockReach.rules.ts"
 
@@ -194,8 +195,20 @@ export const readChange = Effect.fn("Check.profile.readChange")(function* (
     return ChangeRead.cases.Unread.make({
       why: `${facts.failure.path} could not be read (${facts.failure.message})`
     })
+  // The base's workspaces too: a branch is judged by `main`'s graph as well as its own, never by its own alone.
+  const based = yield* packagesAt({ rev: from.value, blobText: gitBlob }).pipe(Effect.result)
+  if (Result.isFailure(based))
+    return ChangeRead.cases.Unread.make({
+      why: `the workspaces of ${Str.slice(0, 8)(from.value)} could not be read (${based.failure.message})`
+    })
   const lock = A.contains(changed.value, lockfile) ? yield* lockSince(from.value) : LockReach.cases.NotRead.make({})
-  return ChangeRead.cases.Read.make({ base: from.value, ...facts.success, changedFiles: changed.value, lock })
+  return ChangeRead.cases.Read.make({
+    base: from.value,
+    packages: unionPackages(facts.success.packages, based.success),
+    taskReads: facts.success.taskReads,
+    changedFiles: changed.value,
+    lock
+  })
 })
 
 /** What the working tree's lockfile reaches against the one at a commit; every job when a side cannot be read. */

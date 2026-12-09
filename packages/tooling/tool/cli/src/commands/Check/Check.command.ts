@@ -175,7 +175,7 @@ export const checkProfileCommand = Command.make(
     "Say whether the change since a commit is documents only and whether it reaches what a CI job runs"
   ),
   Command.withDescription(
-    "Say whether the change since a commit is documents only and whether it reaches what a CI job runs: what CI asks before a job's work on a pull request (`goals/change-classification`). The jobs are `rest`, `web`, `slow`, `prove`, `verify`, `fold`, `reason`, `two-reviewers`, `preview` and `fallow`. It prints one sentence naming the first file that decided it, then `documents=true` or `false`, then `run=true` or `false`. A change it cannot read, a change to the install, to a workflow or to its own rules, and a file it does not know all run the job."
+    "Say whether the change since a commit is documents only and whether it reaches what a CI job runs: what CI asks before a job's work on a pull request (`goals/change-classification`). The jobs are `rest`, `web`, `slow`, `prove`, `verify`, `fold`, `reason`, `two-reviewers`, `preview` and `fallow`. It prints one sentence naming the first file that decided it, then `documents=true` or `false`, then `run=true` or `false`. A change it cannot read, a change to the install, to a workflow or to its own rule files, and a file it does not know all run the job. A workspace's manifest is a change to that workspace, on the base's graph and the change's as one, and `bun.lock` a change to the workspaces whose resolved packages it changed, or to every job when that cannot be told."
   ),
   example({
     words: "web origin/main",
@@ -262,7 +262,7 @@ export const checkReplayCommand = Command.make(
     "Set today's change profile beside how each CI job ended on merged pull requests, and count what it would skip"
   ),
   Command.withDescription(
-    "Classify every commit of the merged pull requests (the latest ones with --last) with the change profile of the code it runs from, and set it beside how each CI job ended on it: for each job, how many runs the profile would have skipped and which of those were red. Each commit is placed with its own workspaces, read from git, and today's turbo inputs. One request to GitHub for each commit, about nine for each pull request, against the 5,000 an hour the tools share; run it from the branch that holds a rule before that rule skips anything."
+    "Classify every commit of the merged pull requests (the latest ones with --last) with the change profile of the code it runs from, and set it beside how each CI job ended on it: for each job, how many runs the profile would have skipped and which of those were red. Each commit is placed with the workspaces it and its base held, read from git as one graph, and today's turbo inputs. One request to GitHub for each commit, about nine for each pull request, against the 5,000 an hour the tools share; run it from the branch that holds a rule before that rule skips anything."
   ),
   examples([
     { words: "--last 100", does: "Replays the latest 100 merged pull requests; about 900 requests to GitHub" },
