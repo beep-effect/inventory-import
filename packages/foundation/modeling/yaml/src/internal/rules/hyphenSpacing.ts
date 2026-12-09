@@ -43,7 +43,7 @@ import { positiveIntegerOption } from "./util.ts"
  * import { hyphenSpacingOptions } from "./hyphenSpacing.ts";
  *
  * const options = S.decodeUnknownSync(hyphenSpacingOptions)({ maxSpacesAfter: 1 });
- * console.log(options.maxSpacesAfter) // 1
+ * options.maxSpacesAfter // => 1
  * ```
  *
  * @category schemas
@@ -295,7 +295,7 @@ const hyphenFinding: {
  *   rules: { "hyphen-spacing": { maxSpacesAfter: 1 } },
  * });
  * const diagnostics = YamlLint.run("-   item\n", [hyphenSpacing], config);
- * console.log(diagnostics.length) // 1
+ * diagnostics.length // => 1
  * ```
  *
  * @category validation

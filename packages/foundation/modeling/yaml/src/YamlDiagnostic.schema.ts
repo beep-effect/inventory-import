@@ -44,7 +44,7 @@ import { $I } from "./internal/identity.ts"
  * import { YamlLexErrorCode } from "@beep/yaml/YamlDiagnostic"
  * import * as S from "effect/Schema"
  *
- * console.log(S.is(YamlLexErrorCode)("UnexpectedCharacter")) // true
+ * S.is(YamlLexErrorCode)("UnexpectedCharacter") // => true
  * ```
  *
  * @category models
@@ -83,7 +83,7 @@ export declare namespace YamlLexErrorCode {
  * import { YamlParseErrorCode } from "@beep/yaml/YamlDiagnostic"
  * import * as S from "effect/Schema"
  *
- * console.log(S.is(YamlParseErrorCode)("DuplicateKey")) // true
+ * S.is(YamlParseErrorCode)("DuplicateKey") // => true
  * ```
  *
  * @category models
@@ -121,7 +121,7 @@ export declare namespace YamlParseErrorCode {
  * import { YamlComposerErrorCode } from "@beep/yaml/YamlDiagnostic"
  * import * as S from "effect/Schema"
  *
- * console.log(S.is(YamlComposerErrorCode)("UndefinedAlias")) // true
+ * S.is(YamlComposerErrorCode)("UndefinedAlias") // => true
  * ```
  *
  * @category models
@@ -157,7 +157,7 @@ export declare namespace YamlComposerErrorCode {
  * import { YamlStringifyErrorCode } from "@beep/yaml/YamlDiagnostic"
  * import * as S from "effect/Schema"
  *
- * console.log(S.is(YamlStringifyErrorCode)("CircularReference")) // true
+ * S.is(YamlStringifyErrorCode)("CircularReference") // => true
  * ```
  *
  * @category models
@@ -192,7 +192,7 @@ export declare namespace YamlStringifyErrorCode {
  * import { YamlModifyErrorCode } from "@beep/yaml/YamlDiagnostic"
  * import * as S from "effect/Schema"
  *
- * console.log(S.is(YamlModifyErrorCode)("PathNotFound")) // true
+ * S.is(YamlModifyErrorCode)("PathNotFound") // => true
  * ```
  *
  * @category models
@@ -237,7 +237,7 @@ export declare namespace YamlModifyErrorCode {
  * import { YamlErrorCode } from "@beep/yaml/YamlDiagnostic"
  * import * as S from "effect/Schema"
  *
- * console.log(S.is(YamlErrorCode)("UnexpectedToken")) // true
+ * S.is(YamlErrorCode)("UnexpectedToken") // => true
  * ```
  *
  * @category models
@@ -319,7 +319,7 @@ export declare namespace YamlErrorCode {
  *   code: "DuplicateKey", message: "Repeated mapping key",
  *   offset: 8, length: 4, line: 1, character: 0
  * })
- * console.log(diagnostic.message) // Repeated mapping key
+ * diagnostic.message // => "Repeated mapping key"
  * ```
  *
  * @category models
@@ -371,8 +371,8 @@ export class YamlDiagnostic extends S.Opaque<YamlDiagnostic, { readonly brand: u
    * ```ts
    * import { YamlDiagnostic } from "@beep/yaml/YamlDiagnostic"
    *
-   * console.log(YamlDiagnostic.isFatal("UndefinedAlias")) // true
-   * console.log(YamlDiagnostic.isFatal("DuplicateKey")) // false
+   * YamlDiagnostic.isFatal("UndefinedAlias") // => true
+   * YamlDiagnostic.isFatal("DuplicateKey") // => false
    * ```
    *
    * @category predicates
@@ -401,7 +401,8 @@ export class YamlDiagnostic extends S.Opaque<YamlDiagnostic, { readonly brand: u
    * const diagnostic = YamlDiagnostic.fromRaw({
    *   code: "DuplicateKey", message: "Repeated key", offset: 5, length: 1
    * }, "a: 1\nb: 2\n")
-   * console.log(diagnostic.line, diagnostic.character) // 1 0
+   * diagnostic.line // => 1
+   * diagnostic.character // => 0
    * ```
    *
    * @category constructors
@@ -421,7 +422,7 @@ export class YamlDiagnostic extends S.Opaque<YamlDiagnostic, { readonly brand: u
      *   { code: "DuplicateKey" as const, message: "Repeated key", offset: 5, length: 1 },
      *   YamlDiagnostic.fromRaw(text, YamlDiagnostic.positionIndex(text))
      * )
-     * console.log(diagnostic.line) // 1
+     * diagnostic.line // => 1
      * ```
      */
     (
@@ -447,7 +448,8 @@ export class YamlDiagnostic extends S.Opaque<YamlDiagnostic, { readonly brand: u
      *   text,
      *   YamlDiagnostic.positionIndex(text)
      * )
-     * console.log(diagnostic.line, diagnostic.character) // 1 0
+     * diagnostic.line // => 1
+     * diagnostic.character // => 0
      * ```
      */
     (
@@ -491,7 +493,7 @@ export class YamlDiagnostic extends S.Opaque<YamlDiagnostic, { readonly brand: u
    * ```ts
    * import { YamlDiagnostic } from "@beep/yaml/YamlDiagnostic"
    * const position = YamlDiagnostic.positionIndex("a\nb")
-   * console.log(position(2).line) // 1
+   * position(2).line // => 1
    * ```
    *
    * @category constructors
@@ -518,7 +520,7 @@ export class YamlDiagnostic extends S.Opaque<YamlDiagnostic, { readonly brand: u
    * const diagnostics = YamlDiagnostic.fromRawBatch([
    *   { code: "DuplicateKey", message: "Repeated key", offset: 2, length: 1 }
    * ], "a\nb", YamlDiagnostic.positionIndex("a\nb"))
-   * console.log(diagnostics[0]?.line) // 1
+   * diagnostics[0]?.line // => 1
    * ```
    *
    * @category constructors
@@ -537,7 +539,7 @@ export class YamlDiagnostic extends S.Opaque<YamlDiagnostic, { readonly brand: u
      *   [{ code: "DuplicateKey" as const, message: "Repeated key", offset: 2, length: 1 }],
      *   YamlDiagnostic.fromRawBatch("a\nb", YamlDiagnostic.positionIndex("a\nb"))
      * )
-     * console.log(diagnostics[0]?.line) // 1
+     * diagnostics[0]?.line // => 1
      * ```
      */
     (
@@ -564,7 +566,7 @@ export class YamlDiagnostic extends S.Opaque<YamlDiagnostic, { readonly brand: u
      *   "a\nb",
      *   YamlDiagnostic.positionIndex("a\nb")
      * )
-     * console.log(diagnostics[0]?.line) // 1
+     * diagnostics[0]?.line // => 1
      * ```
      */
     (

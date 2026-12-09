@@ -6,7 +6,7 @@ import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 
 import type { YamlParseError, YamlStringifyError } from "@beep/yaml/Yaml"
-// decision: comment-oracle-literal-parity
+// https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-26-comment-oracle-literal-parity.md
 import { YamlDocument } from "@beep/yaml/YamlDocument"
 import type { YamlNode } from "@beep/yaml/YamlNode"
 import { YamlAlias, YamlMap, YamlScalar, YamlSeq } from "@beep/yaml/YamlNode"
@@ -79,7 +79,7 @@ describe("node-level comment model — oracle contract (yaml@2.9.0)", () => {
     )
   })
 
-  // decision: comments-on-nodes
+  // https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-25-comments-on-nodes.md
   describe("attribution: which node owns which comment", () => {
     it.effect(
       "a trailing comment belongs to the VALUE node",

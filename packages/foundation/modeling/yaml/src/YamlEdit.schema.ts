@@ -69,7 +69,7 @@ export type YamlPath = ReadonlyArray<YamlSegment>
  * import { YamlRange } from "@beep/yaml/YamlEdit";
  *
  * const range = YamlRange.make({ offset: 5, length: 3 });
- * console.log(range.offset + range.length) // 8
+ * range.offset + range.length // => 8
  * ```
  *
  * @category models
@@ -123,7 +123,7 @@ export declare namespace YamlRange {
  * import { YamlEdit } from "@beep/yaml/YamlEdit";
  *
  * const edit = YamlEdit.make({ offset: 3, length: 1, content: "2" });
- * console.log(YamlEdit.applyAll("a: 1", [edit])) // a: 2
+ * YamlEdit.applyAll("a: 1", [edit]) // => "a: 2"
  * ```
  *
  * @category models
@@ -180,7 +180,7 @@ export class YamlEdit extends S.Opaque<YamlEdit, { readonly brand: unique symbol
    *   YamlEdit.make({ offset: 3, length: 1, content: "2" }),
    *   YamlEdit.make({ offset: 8, length: 1, content: "4" }),
    * ];
-   * console.log(JSON.stringify(YamlEdit.applyAll("a: 1\nb: 3\n", edits))) // "a: 2\nb: 4\n"
+   * YamlEdit.applyAll("a: 1\nb: 3\n", edits) // => "a: 2\nb: 4\n"
    * ```
    *
    * @category utilities
@@ -195,7 +195,7 @@ export class YamlEdit extends S.Opaque<YamlEdit, { readonly brand: unique symbol
      * import { YamlEdit } from "@beep/yaml/YamlEdit"
      *
      * const edits = [YamlEdit.make({ offset: 3, length: 1, content: "2" }), YamlEdit.make({ offset: 8, length: 1, content: "4" })]
-     * console.log(JSON.stringify(YamlEdit.applyAll("a: 1\nb: 3\n", edits))) // "a: 2\nb: 4\n"
+     * YamlEdit.applyAll("a: 1\nb: 3\n", edits) // => "a: 2\nb: 4\n"
      * ```
      */
     (text: string, edits: ReadonlyArray<YamlEdit>): string
@@ -209,7 +209,7 @@ export class YamlEdit extends S.Opaque<YamlEdit, { readonly brand: unique symbol
      * import { pipe } from "effect/Function"
      *
      * const edits = [YamlEdit.make({ offset: 3, length: 1, content: "2" }), YamlEdit.make({ offset: 8, length: 1, content: "4" })]
-     * console.log(JSON.stringify(pipe("a: 1\nb: 3\n", YamlEdit.applyAll(edits)))) // "a: 2\nb: 4\n"
+     * pipe("a: 1\nb: 3\n", YamlEdit.applyAll(edits)) // => "a: 2\nb: 4\n"
      * ```
      */
     (edits: ReadonlyArray<YamlEdit>): (text: string) => string

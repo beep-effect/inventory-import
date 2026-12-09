@@ -20,7 +20,7 @@ const isIndentChar = (char: string | undefined): boolean => char === " " || char
  * ```ts
  * import { lineStartOf } from "./blockScalar.ts"
  *
- * console.log(lineStartOf("a: 1\nb: 2", 7)) // 5
+ * lineStartOf("a: 1\nb: 2", 7) // => 5
  * ```
  *
  * @category getters
@@ -34,7 +34,7 @@ export const lineStartOf: {
    * ```ts
    * import { lineStartOf } from "./blockScalar.ts"
    *
-   * console.log(lineStartOf("a: 1\nb: 2", 7)) // 5
+   * lineStartOf("a: 1\nb: 2", 7) // => 5
    * ```
    */
   (text: string, pos: number): number
@@ -47,7 +47,7 @@ export const lineStartOf: {
    * import { lineStartOf } from "./blockScalar.ts"
    * import { pipe } from "effect/Function"
    *
-   * console.log(pipe("a: 1\nb: 2", lineStartOf(7))) // 5
+   * pipe("a: 1\nb: 2", lineStartOf(7)) // => 5
    * ```
    */
   (pos: number): (text: string) => number
@@ -85,8 +85,8 @@ const isCompactEntryAt: {
  * ```ts
  * import { findKeyIndent } from "./blockScalar.ts"
  *
- * console.log(findKeyIndent("  - key: |", 7)) // 4
- * console.log(findKeyIndent(3)("key: |")) // 0
+ * findKeyIndent("  - key: |", 7) // => 4
+ * findKeyIndent(3)("key: |") // => 0
  * ```
  *
  * @category utilities
@@ -100,8 +100,8 @@ export const findKeyIndent: {
    * ```ts
    * import { findKeyIndent } from "./blockScalar.ts"
    *
-   * console.log(findKeyIndent("  - key: |", 7)) // 4
-   * console.log(findKeyIndent(3)("key: |")) // 0
+   * findKeyIndent("  - key: |", 7) // => 4
+   * findKeyIndent(3)("key: |") // => 0
    * ```
    */
   (text: string, colonPos: number): number
@@ -114,8 +114,8 @@ export const findKeyIndent: {
    * import { findKeyIndent } from "./blockScalar.ts"
    * import { pipe } from "effect/Function"
    *
-   * console.log(pipe("  - key: |", findKeyIndent(7))) // 4
-   * console.log(findKeyIndent(3)("key: |")) // 0
+   * pipe("  - key: |", findKeyIndent(7)) // => 4
+   * findKeyIndent(3)("key: |") // => 0
    * ```
    */
   (colonPos: number): (text: string) => number
@@ -147,7 +147,7 @@ const separatorBeforeLaterContentLine: {
  * ```ts
  * import { foldBlockLines } from "./blockScalar.ts"
  *
- * console.log(JSON.stringify(foldBlockLines(["a", "b", "", "  c"]))) // "a b\n\n  c"
+ * foldBlockLines(["a", "b", "", "  c"]) // => "a b\n\n  c"
  * ```
  *
  * @category utilities
@@ -181,7 +181,8 @@ export const foldBlockLines = (lines: ReadonlyArray<string>): string => {
  * ```ts
  * import { hasBlockContent } from "./blockScalar.ts"
  *
- * console.log(hasBlockContent(["", ""]), hasBlockContent(["", "a"])) // false true
+ * hasBlockContent(["", ""]) // => false
+ * hasBlockContent(["", "a"]) // => true
  * ```
  *
  * @category predicates

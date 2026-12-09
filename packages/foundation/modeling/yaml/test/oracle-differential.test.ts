@@ -5,7 +5,7 @@ import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
 
 import type { YamlParseError } from "@beep/yaml/Yaml"
-// decision: oracle-differential-expectations
+// https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-26-oracle-differential-expectations.md
 import { Yaml } from "@beep/yaml/Yaml"
 import { YamlFormat } from "@beep/yaml/YamlFormat"
 

@@ -33,7 +33,8 @@ import type { ComposerState, NodeMeta } from "./state.ts"
  * import { tagPrefixFor } from "./tags.ts"
  *
  * const tagMap = MutableHashMap.make(["!e!", "tag:example.com,2000:"], ["!x!", ""])
- * console.log(O.getOrNull(tagPrefixFor(tagMap, "!e!")), O.isNone(tagPrefixFor(tagMap, "!x!"))) // tag:example.com,2000: true
+ * O.getOrNull(tagPrefixFor(tagMap, "!e!")) // => "tag:example.com,2000:"
+ * O.isNone(tagPrefixFor(tagMap, "!x!")) // => true
  * ```
  *
  * @category parsing
@@ -51,7 +52,8 @@ export const tagPrefixFor: {
    * import { pipe } from "effect/Function"
    *
    * const tagMap = MutableHashMap.make(["!e!", "tag:example.com,2000:"], ["!x!", ""])
-   * console.log(O.getOrNull(pipe(tagMap, tagPrefixFor("!e!"))), O.isNone(tagPrefixFor(tagMap, "!x!"))) // tag:example.com,2000: true
+   * O.getOrNull(pipe(tagMap, tagPrefixFor("!e!"))) // => "tag:example.com,2000:"
+   * O.isNone(tagPrefixFor(tagMap, "!x!")) // => true
    * ```
    */
   (handle: string): (tagMap: MutableHashMap.MutableHashMap<string, string>) => O.Option<string>
@@ -66,7 +68,8 @@ export const tagPrefixFor: {
    * import { tagPrefixFor } from "./tags.ts"
    *
    * const tagMap = MutableHashMap.make(["!e!", "tag:example.com,2000:"], ["!x!", ""])
-   * console.log(O.getOrNull(tagPrefixFor(tagMap, "!e!")), O.isNone(tagPrefixFor(tagMap, "!x!"))) // tag:example.com,2000: true
+   * O.getOrNull(tagPrefixFor(tagMap, "!e!")) // => "tag:example.com,2000:"
+   * O.isNone(tagPrefixFor(tagMap, "!x!")) // => true
    * ```
    */
   (tagMap: MutableHashMap.MutableHashMap<string, string>, handle: string): O.Option<string>
@@ -86,7 +89,7 @@ export const tagPrefixFor: {
  * import * as O from "effect/Option"
  * import { splitNamedHandle } from "./tags.ts"
  *
- * console.log(O.getOrNull(splitNamedHandle("!e!widget"))) // ["!e!", "widget"]
+ * O.getOrNull(splitNamedHandle("!e!widget")) // => ["!e!", "widget"]
  * ```
  *
  * @category parsing
@@ -105,7 +108,9 @@ export const splitNamedHandle = (tag: string): O.Option<readonly [handle: string
  * ```ts
  * import { isPrimaryHandleTag } from "./tags.ts"
  *
- * console.log(isPrimaryHandleTag("!local"), isPrimaryHandleTag("!!str"), isPrimaryHandleTag("!")) // true false false
+ * isPrimaryHandleTag("!local") // => true
+ * isPrimaryHandleTag("!!str") // => false
+ * isPrimaryHandleTag("!") // => false
  * ```
  *
  * @category predicates
@@ -134,7 +139,7 @@ export const isPrimaryHandleTag = (tag: string): boolean =>
  *
  * const state = createState("", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
  * MutableHashMap.set(state.tagMap, "!!", "tag:example.com,2000:app/")
- * console.log(resolveTagHandle("!!int", state)) // tag:example.com,2000:app/int
+ * resolveTagHandle("!!int", state) // => "tag:example.com,2000:app/int"
  * ```
  *
  * @category parsing
@@ -266,9 +271,9 @@ const decodeTagSuffix: {
  * import * as O from "effect/Option"
  *
  * const directive = O.getOrUndefined(parseDirective("%YAML 1.2 # version"))
- * console.log(directive?.name) // YAML
- * console.log(directive?.parameters.join(",")) // 1.2
- * console.log(O.isNone(parseDirective("plain scalar"))) // true
+ * directive?.name // => "YAML"
+ * directive?.parameters.join(",") // => "1.2"
+ * O.isNone(parseDirective("plain scalar")) // => true
  * ```
  *
  * @category parsing
@@ -401,7 +406,7 @@ const validateTagNode: {
  * for (const document of parseCSTAll(text)) {
  *   validateTagHandlesInDocument(document, state, "all")
  * }
- * console.log(state.errors[0]?.code) // UnresolvedTag
+ * state.errors.items()[0]?.code // => "UnresolvedTag"
  * ```
  *
  * @category validation

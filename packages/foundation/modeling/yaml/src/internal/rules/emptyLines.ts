@@ -36,7 +36,7 @@ import { insideScalarSpan, nonNegativeIntegerOption, walkScalars } from "./util.
  * import { emptyLinesOptions } from "./emptyLines.ts";
  *
  * const options = S.decodeUnknownSync(emptyLinesOptions)({ max: 1, maxStart: 0, maxEnd: 0 });
- * console.log(options.max) // 1
+ * options.max // => 1
  * ```
  *
  * @category schemas
@@ -85,7 +85,7 @@ export declare namespace emptyLinesOptions {
   }
 }
 
-// decision: layout-rules-skip-scalar-content
+// https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-26-layout-rules-skip-scalar-content.md
 const layoutBlankPredicateGuardingComposedScalars = (ctx: LintContext): ((line: LintLine) => boolean) => {
   const spans: Array<YamlScalar> = []
   walkScalars(ctx.document.contents, "Root", (scalar) => {
@@ -189,7 +189,7 @@ const runFinding: {
  *   rules: { "empty-lines": { max: 1 } },
  * });
  * const diagnostics = YamlLint.run("name: Ada\n\n\n\nnext: item\n", [emptyLines], config);
- * console.log(diagnostics.length) // 1
+ * diagnostics.length // => 1
  * ```
  *
  * @category validation

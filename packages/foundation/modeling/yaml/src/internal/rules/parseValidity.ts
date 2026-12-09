@@ -29,7 +29,7 @@ import { $I } from "../identity.ts"
  * import { parseValidityOptions } from "./parseValidity.ts"
  * import * as S from "effect/Schema"
  *
- * console.log(S.is(parseValidityOptions)({})) // true
+ * S.is(parseValidityOptions)({}) // => true
  * ```
  *
  * @category schemas
@@ -66,7 +66,7 @@ export declare namespace parseValidityOptions {
  * ```ts
  * import { parseValidity } from "./parseValidity.ts"
  *
- * console.log(parseValidity.id) // parse-validity
+ * parseValidity.id // => "parse-validity"
  * ```
  *
  * @category validation

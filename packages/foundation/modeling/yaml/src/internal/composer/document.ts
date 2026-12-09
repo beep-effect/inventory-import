@@ -348,7 +348,7 @@ const copyPendingProperties: {
   )
 )
 
-// decision: properties-split-at-newline
+// https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-25-properties-split-at-newline.md
 const commitMetaAcrossNewline: {
   (walk: DocumentWalk, child: CstNode): void
   (child: CstNode): (walk: DocumentWalk) => void
@@ -373,7 +373,7 @@ const combinedMeta = (walk: DocumentWalk): NodeMeta =>
 
 const metaIfPresent = (meta: NodeMeta): NodeMeta | undefined => (hasMeta(meta) ? meta : undefined)
 
-// decision: properties-split-at-newline
+// https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-25-properties-split-at-newline.md
 const splitKeyMeta = (
   walk: DocumentWalk
 ): { readonly mapMeta: NodeMeta | undefined; readonly keyMeta: NodeMeta | undefined } => {
@@ -449,7 +449,7 @@ const composeWhitespaceChild: {
   MutableRef.increment(walk.i)
 })
 
-// decision: document-comment-scopes
+// https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-25-document-comment-scopes.md
 const composeCommentChild: {
   (walk: DocumentWalk, child: CstNode): void
   (child: CstNode): (walk: DocumentWalk) => void
@@ -678,7 +678,7 @@ const withBlankLineBelow: {
 const isBlockCollection = (node: YamlNode): node is YamlMap | YamlSeq =>
   (isYamlMap(node) || isYamlSeq(node)) && node.style !== "flow"
 
-// decision: document-comment-scopes
+// https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-25-document-comment-scopes.md
 const escapeRootTerminalComment = (walk: DocumentWalk): void => {
   const contents = MutableRef.get(walk.contents)
   if (
@@ -804,7 +804,7 @@ const finishDocument = (walk: DocumentWalk): RawYamlDocument => {
  * const cst = O.getOrThrow(O.fromUndefinedOr(parseCSTAll(text)[0]))
  * const state = createState(text, { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
  * const document = composeDocument(cst, state, false)
- * console.log(S.is(YamlScalar)(document.contents)) // true
+ * S.is(YamlScalar)(document.contents) // => true
  * ```
  *
  * @category parsing
@@ -830,7 +830,7 @@ export const composeDocument: {
    * const cst = O.getOrThrow(O.fromUndefinedOr(parseCSTAll(text)[0]))
    * const state = createState(text, { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
    * const document = pipe(cst, composeDocument(state, false, undefined))
-   * console.log(S.is(YamlScalar)(document.contents)) // true
+   * S.is(YamlScalar)(document.contents) // => true
    * ```
    */
   (state: ComposerState, hasSubsequentDocuments: boolean, nextDocCst?: CstNode): (cst: CstNode) => RawYamlDocument
@@ -853,7 +853,7 @@ export const composeDocument: {
    * const cst = O.getOrThrow(O.fromUndefinedOr(parseCSTAll(text)[0]))
    * const state = createState(text, { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
    * const document = composeDocument(cst, state, false, undefined)
-   * console.log(S.is(YamlScalar)(document.contents)) // true
+   * S.is(YamlScalar)(document.contents) // => true
    * ```
    */
   (cst: CstNode, state: ComposerState, hasSubsequentDocuments: boolean, nextDocCst?: CstNode): RawYamlDocument
@@ -1035,22 +1035,23 @@ const endsWithDocEnd = (cst: CstNode): boolean => {
  *
  * ```ts
  * import { ParseOptionsInput } from "../options.ts"
+ * import * as A from "effect/Array"
  * import { validateCrossDocumentDirectives } from "./document.ts"
- * import type { CstNode } from "../cst.ts"
+ * import { CstNode } from "../cst.ts"
  * import { createState } from "./state.ts"
  * import { composeFlowMap, composeFlowSeq } from "./flow.ts"
  *
  * const text = "first\n%YAML 1.2\n---\nsecond\n"
  * const documents: ReadonlyArray<CstNode> = [
- *   { type: "Document", source: "first\n", offset: 0, length: 6, children: [] },
- *   {
+ *   CstNode.make({ type: "Document", source: "first\n", offset: 0, length: 6, children: [] }),
+ *   CstNode.make({
  *     type: "Document", source: text.slice(6), offset: 6, length: text.length - 6,
- *     children: [{ type: "Directive", source: "%YAML 1.2", offset: 6, length: 9 }]
- *   }
+ *     children: [CstNode.make({ type: "Directive", source: "%YAML 1.2", offset: 6, length: 9 })]
+ *   })
  * ]
  * const state = createState(text, { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
  * validateCrossDocumentDirectives(documents, state)
- * console.log(state.errors.some(error => error.code === "InvalidDirective")) // true
+ * A.some(state.errors.items(), error => error.code === "InvalidDirective") // => true
  * ```
  *
  * @category validation
@@ -1063,23 +1064,24 @@ export const validateCrossDocumentDirectives: {
    *
    * ```ts
    * import { ParseOptionsInput } from "../options.ts"
+   * import * as A from "effect/Array"
    * import { validateCrossDocumentDirectives } from "./document.ts"
-   * import type { CstNode } from "../cst.ts"
+   * import { CstNode } from "../cst.ts"
    * import { createState } from "./state.ts"
    * import { composeFlowMap, composeFlowSeq } from "./flow.ts"
    * import { pipe } from "effect/Function"
    *
    * const text = "first\n%YAML 1.2\n---\nsecond\n"
    * const documents: ReadonlyArray<CstNode> = [
-   *   { type: "Document", source: "first\n", offset: 0, length: 6, children: [] },
-   *   {
+   *   CstNode.make({ type: "Document", source: "first\n", offset: 0, length: 6, children: [] }),
+   *   CstNode.make({
    *     type: "Document", source: text.slice(6), offset: 6, length: text.length - 6,
-   *     children: [{ type: "Directive", source: "%YAML 1.2", offset: 6, length: 9 }]
-   *   }
+   *     children: [CstNode.make({ type: "Directive", source: "%YAML 1.2", offset: 6, length: 9 })]
+   *   })
    * ]
    * const state = createState(text, { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
    * pipe(documents, validateCrossDocumentDirectives(state))
-   * console.log(state.errors.some(error => error.code === "InvalidDirective")) // true
+   * A.some(state.errors.items(), error => error.code === "InvalidDirective") // => true
    * ```
    */
   (state: ComposerState): (cstNodes: readonly CstNode[]) => void
@@ -1090,22 +1092,23 @@ export const validateCrossDocumentDirectives: {
    *
    * ```ts
    * import { ParseOptionsInput } from "../options.ts"
+   * import * as A from "effect/Array"
    * import { validateCrossDocumentDirectives } from "./document.ts"
-   * import type { CstNode } from "../cst.ts"
+   * import { CstNode } from "../cst.ts"
    * import { createState } from "./state.ts"
    * import { composeFlowMap, composeFlowSeq } from "./flow.ts"
    *
    * const text = "first\n%YAML 1.2\n---\nsecond\n"
    * const documents: ReadonlyArray<CstNode> = [
-   *   { type: "Document", source: "first\n", offset: 0, length: 6, children: [] },
-   *   {
+   *   CstNode.make({ type: "Document", source: "first\n", offset: 0, length: 6, children: [] }),
+   *   CstNode.make({
    *     type: "Document", source: text.slice(6), offset: 6, length: text.length - 6,
-   *     children: [{ type: "Directive", source: "%YAML 1.2", offset: 6, length: 9 }]
-   *   }
+   *     children: [CstNode.make({ type: "Directive", source: "%YAML 1.2", offset: 6, length: 9 })]
+   *   })
    * ]
    * const state = createState(text, { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
    * validateCrossDocumentDirectives(documents, state)
-   * console.log(state.errors.some(error => error.code === "InvalidDirective")) // true
+   * A.some(state.errors.items(), error => error.code === "InvalidDirective") // => true
    * ```
    */
   (cstNodes: readonly CstNode[], state: ComposerState): void
@@ -1135,7 +1138,7 @@ const isSourceMultiline: {
   return false
 })
 
-// decision: source-multiline-post-pass
+// https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-25-source-multiline-post-pass.md
 const decorateSourceMultiline: {
   (node: YamlNode, text: string): YamlNode
   (node: YamlNode | null, text: string): YamlNode | null
@@ -1252,8 +1255,8 @@ const decorateDocumentSourceMultiline: {
  * import * as S from "effect/Schema"
  *
  * const document = composeFirstDocument("---\nfirst\n---\nsecond\n", ParseOptionsInput.make({}))
- * console.log(S.is(YamlScalar)(document.contents)) // true
- * console.log(document.errors.length) // 0
+ * S.is(YamlScalar)(document.contents) // => true
+ * document.errors.length // => 0
  * ```
  *
  * @category parsing
@@ -1272,8 +1275,8 @@ export const composeFirstDocument: {
    * import { pipe } from "effect/Function"
    *
    * const document = pipe("---\nfirst\n---\nsecond\n", composeFirstDocument(ParseOptionsInput.make({})))
-   * console.log(S.is(YamlScalar)(document.contents)) // true
-   * console.log(document.errors.length) // 0
+   * S.is(YamlScalar)(document.contents) // => true
+   * document.errors.length // => 0
    * ```
    */
   (options: ParseOptionsInput): (text: string) => RawYamlDocument
@@ -1289,8 +1292,8 @@ export const composeFirstDocument: {
    * import * as S from "effect/Schema"
    *
    * const document = composeFirstDocument("---\nfirst\n---\nsecond\n", ParseOptionsInput.make({}))
-   * console.log(S.is(YamlScalar)(document.contents)) // true
-   * console.log(document.errors.length) // 0
+   * S.is(YamlScalar)(document.contents) // => true
+   * document.errors.length // => 0
    * ```
    */
   (text: string, options: ParseOptionsInput): RawYamlDocument
@@ -1317,7 +1320,7 @@ export const composeFirstDocument: {
  * import { composeFirstDocumentCounted } from "./document.ts"
  *
  * const result = composeFirstDocumentCounted("---\n|\n  ---\n---\nsecond\n", ParseOptionsInput.make({}))
- * console.log(result.documentCount) // 2
+ * result.documentCount // => 2
  * ```
  *
  * @category parsing
@@ -1334,7 +1337,7 @@ export const composeFirstDocumentCounted: {
    * import { pipe } from "effect/Function"
    *
    * const result = pipe("---\n|\n  ---\n---\nsecond\n", composeFirstDocumentCounted(ParseOptionsInput.make({})))
-   * console.log(result.documentCount) // 2
+   * result.documentCount // => 2
    * ```
    */
   (options: ParseOptionsInput): (text: string) => { readonly document: RawYamlDocument; readonly documentCount: number }
@@ -1348,7 +1351,7 @@ export const composeFirstDocumentCounted: {
    * import { composeFirstDocumentCounted } from "./document.ts"
    *
    * const result = composeFirstDocumentCounted("---\n|\n  ---\n---\nsecond\n", ParseOptionsInput.make({}))
-   * console.log(result.documentCount) // 2
+   * result.documentCount // => 2
    * ```
    */
   (text: string, options: ParseOptionsInput): { readonly document: RawYamlDocument; readonly documentCount: number }
@@ -1406,8 +1409,8 @@ export const composeFirstDocumentCounted: {
  * import { composeAllDocuments } from "./document.ts"
  *
  * const result = composeAllDocuments("---\nfirst\n---\nsecond\n", ParseOptionsInput.make({}))
- * console.log(result.documents.length) // 2
- * console.log(result.streamErrors.length) // 0
+ * result.documents.length // => 2
+ * result.streamErrors.length // => 0
  * ```
  *
  * @category parsing
@@ -1424,8 +1427,8 @@ export const composeAllDocuments: {
    * import { pipe } from "effect/Function"
    *
    * const result = pipe("---\nfirst\n---\nsecond\n", composeAllDocuments(ParseOptionsInput.make({})))
-   * console.log(result.documents.length) // 2
-   * console.log(result.streamErrors.length) // 0
+   * result.documents.length // => 2
+   * result.streamErrors.length // => 0
    * ```
    */
   (options: ParseOptionsInput): (text: string) => {
@@ -1442,8 +1445,8 @@ export const composeAllDocuments: {
    * import { composeAllDocuments } from "./document.ts"
    *
    * const result = composeAllDocuments("---\nfirst\n---\nsecond\n", ParseOptionsInput.make({}))
-   * console.log(result.documents.length) // 2
-   * console.log(result.streamErrors.length) // 0
+   * result.documents.length // => 2
+   * result.streamErrors.length // => 0
    * ```
    */
   (

@@ -35,7 +35,7 @@ import { walkScalars } from "./util.ts"
  * import { eofNewlineOptions } from "./eofNewline.ts";
  *
  * const options = S.decodeUnknownSync(eofNewlineOptions)({ severity: "warning" });
- * console.log(options.severity) // warning
+ * options.severity // => "warning"
  * ```
  *
  * @category schemas
@@ -143,7 +143,7 @@ const completingAddsContentBreak: {
  *   rules: { "eof-newline": {} },
  * });
  * const diagnostics = YamlLint.run("name: Ada", [eofNewline], config);
- * console.log(diagnostics.length) // 1
+ * diagnostics.length // => 1
  * ```
  *
  * @category validation

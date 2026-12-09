@@ -29,7 +29,7 @@ import { insideScalarSpan } from "./util.ts"
  * import { trailingSpacesOptions } from "./trailingSpaces.ts"
  * import * as S from "effect/Schema"
  *
- * console.log(S.is(trailingSpacesOptions)({ severity: "warning" })) // true
+ * S.is(trailingSpacesOptions)({ severity: "warning" }) // => true
  * ```
  *
  * @category schemas
@@ -77,7 +77,7 @@ export declare namespace trailingSpacesOptions {
  * ```ts
  * import { trailingSpaces } from "./trailingSpaces.ts"
  *
- * console.log(trailingSpaces.id) // trailing-spaces
+ * trailingSpaces.id // => "trailing-spaces"
  * ```
  *
  * @category validation
@@ -90,7 +90,7 @@ export const trailingSpaces = YamlRule.make({
       const match = /[ \t]+$/.exec(line.text)
       if (P.isNull(match)) continue
       const runOffset = line.offset + match.index
-      // decision: layout-rules-skip-scalar-content
+      // https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-26-layout-rules-skip-scalar-content.md
       if (insideScalarSpan(ctx.tokens, runOffset)) continue
       out.push(
         YamlLintDiagnostic.make({

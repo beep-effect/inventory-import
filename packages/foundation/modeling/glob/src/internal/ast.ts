@@ -131,7 +131,7 @@ export declare namespace ExtglobType {
 const isExtglobType = S.is(ExtglobType)
 const isExtglobAST = (c: AST): c is AST & { readonly type: ExtglobType } => isExtglobType(c.type)
 
-// decision: ast-extglob-adoption-tables
+// https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/glob/decisions/2026-11-23-ast-extglob-adoption-tables.md
 const adoptionMap = HashMap.fromIterable<ExtglobType, ReadonlyArray<ExtglobType>>([
   ["!", ["@"]],
   ["?", ["?", "@"]],

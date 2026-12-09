@@ -49,7 +49,7 @@ const GLOBSTAR_DOTDOT_REWRITE_NEEDS_TWO_TRAILING_PORTIONS_ELSE_DOTDOT_STAYS_LITE
     ["a/**/../b", "a/x/b", false, { optimizationLevel: 2 }]
   ]
 
-// decision: tests-compliance-oracle-gate
+// https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/glob/decisions/2026-11-23-tests-compliance-oracle-gate.md
 const table: ReadonlyArray<Row> = [
   ["*", "abc", true],
   ["*", ".abc", false],
@@ -206,7 +206,7 @@ describe("engine compliance: behavioral table", () => {
   })
 })
 
-// decision: tests-prop-array-form
+// https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/glob/decisions/2026-11-23-tests-prop-array-form.md
 const printableAsciiMinusSlashAndBackslashSpelledAsTheFourSpansAroundThemArb = Arbitrary.schema(
   S.String.check(S.isPattern(/^[ -.0-9:-@A-Z[\]-~]{1,30}$/))
 )

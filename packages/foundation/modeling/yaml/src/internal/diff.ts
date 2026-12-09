@@ -26,7 +26,7 @@ const lineSeparator = "\n"
  * import * as S from "effect/Schema"
  * import { RawEdit } from "./diff.ts"
  *
- * console.log(S.is(RawEdit)({ offset: 0, length: 3, content: "new" })) // true
+ * S.is(RawEdit)({ offset: 0, length: 3, content: "new" }) // => true
  * ```
  *
  * @category models
@@ -78,8 +78,8 @@ export declare namespace RawEdit {
  * ```ts
  * import { computeEdits } from "./diff.ts"
  *
- * console.log(JSON.stringify(computeEdits("name: Ada", "name: Eva"))) // [{"offset":6,"length":2,"content":"Ev"}]
- * console.log(computeEdits("name: Ada", "name: Ada").length) // 0
+ * computeEdits("name: Ada", "name: Eva") // => [{"offset":6,"length":2,"content":"Ev"}]
+ * computeEdits("name: Ada", "name: Ada").length // => 0
  * ```
  *
  * @category utilities
@@ -94,8 +94,8 @@ export const computeEdits: {
    * import { computeEdits } from "./diff.ts"
    * import { pipe } from "effect/Function"
    *
-   * console.log(JSON.stringify(pipe("name: Ada", computeEdits("name: Eva")))) // [{"offset":6,"length":2,"content":"Ev"}]
-   * console.log(computeEdits("name: Ada", "name: Ada").length) // 0
+   * pipe("name: Ada", computeEdits("name: Eva")) // => [{"offset":6,"length":2,"content":"Ev"}]
+   * computeEdits("name: Ada", "name: Ada").length // => 0
    * ```
    */
   (modified: string): (original: string) => ReadonlyArray<RawEdit>
@@ -107,8 +107,8 @@ export const computeEdits: {
    * ```ts
    * import { computeEdits } from "./diff.ts"
    *
-   * console.log(JSON.stringify(computeEdits("name: Ada", "name: Eva"))) // [{"offset":6,"length":2,"content":"Ev"}]
-   * console.log(computeEdits("name: Ada", "name: Ada").length) // 0
+   * computeEdits("name: Ada", "name: Eva") // => [{"offset":6,"length":2,"content":"Ev"}]
+   * computeEdits("name: Ada", "name: Ada").length // => 0
    * ```
    */
   (original: string, modified: string): ReadonlyArray<RawEdit>

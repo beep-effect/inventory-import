@@ -31,7 +31,7 @@ type OptionsBag<A> = { readonly [K in keyof A]?: A[K] | undefined }
  * ```ts
  * import { ParseOptionsInput } from "./options.ts"
  * const options = ParseOptionsInput.make({ maxAliasCount: 10 })
- * console.log(options.maxAliasCount) // 10
+ * options.maxAliasCount // => 10
  * ```
  *
  * @category schemas
@@ -91,7 +91,8 @@ export class ParseOptionsInput extends S.Opaque<ParseOptionsInput, { readonly br
    * import { ParseOptionsInput } from "./options.ts"
    *
    * const options = ParseOptionsInput.fromOptions({ maxAliasCount: 10, strict: undefined })
-   * console.log(options.maxAliasCount, options.strict) // 10 true
+   * options.maxAliasCount // => 10
+   * options.strict // => true
    * ```
    *
    * @category constructors
@@ -139,7 +140,7 @@ export declare namespace ParseOptionsInput {
  * ```ts
  * import { StringifyOptionsInput } from "./options.ts"
  * const options = StringifyOptionsInput.make({ lineWidth: 80 })
- * console.log(options.lineWidth) // 80
+ * options.lineWidth // => 80
  * ```
  *
  * @category schemas
@@ -291,7 +292,7 @@ export class StringifyOptionsInput extends S.Opaque<StringifyOptionsInput, { rea
    * import { StringifyOptionsInput } from "./options.ts"
    *
    * const options = StringifyOptionsInput.fromOptions({ indent: 4, sortKeys: undefined })
-   * console.log(options) // { indent: 4 }
+   * options.indent // => 4
    * ```
    *
    * @category constructors

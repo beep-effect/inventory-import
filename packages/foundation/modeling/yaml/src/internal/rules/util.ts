@@ -39,8 +39,8 @@ const isSeq = S.is(YamlSeq)
  * import { nonNegativeIntegerOption } from "./util.ts"
  * import * as S from "effect/Schema"
  *
- * console.log(S.decodeUnknownSync(nonNegativeIntegerOption)(0)) // 0
- * console.log(S.is(nonNegativeIntegerOption)(-1)) // false
+ * S.decodeUnknownSync(nonNegativeIntegerOption)(0) // => 0
+ * S.is(nonNegativeIntegerOption)(-1) // => false
  * ```
  *
  * @category schemas
@@ -97,8 +97,8 @@ export declare namespace nonNegativeIntegerOption {
  * import { positiveIntegerOption } from "./util.ts"
  * import * as S from "effect/Schema"
  *
- * console.log(S.decodeUnknownSync(positiveIntegerOption)(1)) // 1
- * console.log(S.is(positiveIntegerOption)(0)) // false
+ * S.decodeUnknownSync(positiveIntegerOption)(1) // => 1
+ * S.is(positiveIntegerOption)(0) // => false
  * ```
  *
  * @category schemas
@@ -148,7 +148,7 @@ export declare namespace positiveIntegerOption {
  * import { ScalarRole } from "./util.ts"
  * import * as S from "effect/Schema"
  *
- * console.log(S.decodeUnknownSync(ScalarRole)("Key")) // Key
+ * S.decodeUnknownSync(ScalarRole)("Key") // => "Key"
  * ```
  *
  * @category schemas
@@ -194,7 +194,7 @@ export declare namespace ScalarRole {
  * const node = YamlScalar.make({ value: "hello", style: "plain", offset: 0, length: 5 })
  * let visitedRole = ""
  * walkScalars(node, "Root", (_scalar, role) => { visitedRole = role })
- * console.log(visitedRole) // Root
+ * visitedRole // => "Root"
  * ```
  *
  * @category utilities
@@ -213,7 +213,7 @@ export const walkScalars: {
    * const node = YamlScalar.make({ value: "hello", style: "plain", offset: 0, length: 5 })
    * let visitedRole = ""
    * pipe(node, walkScalars("Root", (_scalar, role) => { visitedRole = role }, undefined))
-   * console.log(visitedRole) // Root
+   * visitedRole // => "Root"
    * ```
    */
   (
@@ -233,7 +233,7 @@ export const walkScalars: {
    * const node = YamlScalar.make({ value: "hello", style: "plain", offset: 0, length: 5 })
    * let visitedRole = ""
    * walkScalars(node, "Root", (_scalar, role) => { visitedRole = role }, undefined)
-   * console.log(visitedRole) // Root
+   * visitedRole // => "Root"
    * ```
    */
   (
@@ -296,8 +296,8 @@ const walkScalarChildren: {
  * const token = YamlToken.make({
  *   kind: "Scalar", text: '"a\nb"', offset: 0, length: 5, line: 0, character: 0
  * })
- * console.log(isScalarContinuationLine([token], 3, 3)) // true
- * console.log(isScalarContinuationLine([token], 0, 0)) // false
+ * isScalarContinuationLine([token], 3, 3) // => true
+ * isScalarContinuationLine([token], 0, 0) // => false
  * ```
  *
  * @category predicates
@@ -316,8 +316,8 @@ export const isScalarContinuationLine: {
    * const token = YamlToken.make({
    *   kind: "Scalar", text: '"a\nb"', offset: 0, length: 5, line: 0, character: 0
    * })
-   * console.log(pipe([token], isScalarContinuationLine(3, 3))) // true
-   * console.log(isScalarContinuationLine([token], 0, 0)) // false
+   * pipe([token], isScalarContinuationLine(3, 3)) // => true
+   * isScalarContinuationLine([token], 0, 0) // => false
    * ```
    */
   (lineOffset: number, probeOffset: number): (tokens: ReadonlyArray<YamlToken>) => boolean
@@ -333,8 +333,8 @@ export const isScalarContinuationLine: {
    * const token = YamlToken.make({
    *   kind: "Scalar", text: '"a\nb"', offset: 0, length: 5, line: 0, character: 0
    * })
-   * console.log(isScalarContinuationLine([token], 3, 3)) // true
-   * console.log(isScalarContinuationLine([token], 0, 0)) // false
+   * isScalarContinuationLine([token], 3, 3) // => true
+   * isScalarContinuationLine([token], 0, 0) // => false
    * ```
    */
   (tokens: ReadonlyArray<YamlToken>, lineOffset: number, probeOffset: number): boolean
@@ -360,8 +360,8 @@ export const isScalarContinuationLine: {
  * const token = YamlToken.make({
  *   kind: "Scalar", text: "hello", offset: 0, length: 5, line: 0, character: 0
  * })
- * console.log(coveringToken([token], 2)?.text) // hello
- * console.log(coveringToken([token], 5)) // undefined
+ * coveringToken([token], 2)?.text // => "hello"
+ * coveringToken([token], 5) // => undefined
  * ```
  *
  * @category getters
@@ -380,8 +380,8 @@ export const coveringToken: {
    * const token = YamlToken.make({
    *   kind: "Scalar", text: "hello", offset: 0, length: 5, line: 0, character: 0
    * })
-   * console.log(pipe([token], coveringToken(2))?.text) // hello
-   * console.log(coveringToken([token], 5)) // undefined
+   * pipe([token], coveringToken(2))?.text // => "hello"
+   * coveringToken([token], 5) // => undefined
    * ```
    */
   (offset: number): (tokens: ReadonlyArray<YamlToken>) => YamlToken | undefined
@@ -397,8 +397,8 @@ export const coveringToken: {
    * const token = YamlToken.make({
    *   kind: "Scalar", text: "hello", offset: 0, length: 5, line: 0, character: 0
    * })
-   * console.log(coveringToken([token], 2)?.text) // hello
-   * console.log(coveringToken([token], 5)) // undefined
+   * coveringToken([token], 2)?.text // => "hello"
+   * coveringToken([token], 5) // => undefined
    * ```
    */
   (tokens: ReadonlyArray<YamlToken>, offset: number): YamlToken | undefined
@@ -437,8 +437,8 @@ export const coveringToken: {
  * const token = YamlToken.make({
  *   kind: "Scalar", text: "hello", offset: 0, length: 5, line: 0, character: 0
  * })
- * console.log(insideScalarSpan([token], 2)) // true
- * console.log(insideScalarSpan([token], 5)) // false
+ * insideScalarSpan([token], 2) // => true
+ * insideScalarSpan([token], 5) // => false
  * ```
  *
  * @category predicates
@@ -457,8 +457,8 @@ export const insideScalarSpan: {
    * const token = YamlToken.make({
    *   kind: "Scalar", text: "hello", offset: 0, length: 5, line: 0, character: 0
    * })
-   * console.log(pipe([token], insideScalarSpan(2))) // true
-   * console.log(insideScalarSpan([token], 5)) // false
+   * pipe([token], insideScalarSpan(2)) // => true
+   * insideScalarSpan([token], 5) // => false
    * ```
    */
   (offset: number): (tokens: ReadonlyArray<YamlToken>) => boolean
@@ -474,8 +474,8 @@ export const insideScalarSpan: {
    * const token = YamlToken.make({
    *   kind: "Scalar", text: "hello", offset: 0, length: 5, line: 0, character: 0
    * })
-   * console.log(insideScalarSpan([token], 2)) // true
-   * console.log(insideScalarSpan([token], 5)) // false
+   * insideScalarSpan([token], 2) // => true
+   * insideScalarSpan([token], 5) // => false
    * ```
    */
   (tokens: ReadonlyArray<YamlToken>, offset: number): boolean
@@ -503,8 +503,8 @@ export const insideScalarSpan: {
  *   LintLine.make({ text: "hello", offset: 2, number: 1 })
  * ]
  * const position = positionAt(lines, 4)
- * console.log(position.line) // 1
- * console.log(position.character) // 2
+ * position.line // => 1
+ * position.character // => 2
  * ```
  *
  * @category getters
@@ -525,8 +525,8 @@ export const positionAt: {
    *   LintLine.make({ text: "hello", offset: 2, number: 1 })
    * ]
    * const position = pipe(lines, positionAt(4))
-   * console.log(position.line) // 1
-   * console.log(position.character) // 2
+   * position.line // => 1
+   * position.character // => 2
    * ```
    */
   (offset: number): (lines: ReadonlyArray<LintLine>) => { readonly line: number; readonly character: number }
@@ -544,8 +544,8 @@ export const positionAt: {
    *   LintLine.make({ text: "hello", offset: 2, number: 1 })
    * ]
    * const position = positionAt(lines, 4)
-   * console.log(position.line) // 1
-   * console.log(position.character) // 2
+   * position.line // => 1
+   * position.character // => 2
    * ```
    */
   (lines: ReadonlyArray<LintLine>, offset: number): { readonly line: number; readonly character: number }

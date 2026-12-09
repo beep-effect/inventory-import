@@ -26,7 +26,7 @@ import { $I } from "./identity.ts"
  * ```ts
  * import { CstNodeType } from "./cst.ts"
  *
- * console.log(CstNodeType.is["BlockMap"]("BlockMap")) // true
+ * CstNodeType.is["BlockMap"]("BlockMap") // => true
  * ```
  *
  * @category models
@@ -98,7 +98,7 @@ const cstNodeFields = {
  * ```ts
  * import * as S from "effect/Schema"
  * import { CstNode } from "./cst.ts"
- * console.log(S.is(CstNode)(CstNode.make({ type: "Document", source: "", offset: 0, length: 0, children: [] }))) // true
+ * S.is(CstNode)(CstNode.make({ type: "Document", source: "", offset: 0, length: 0, children: [] })) // => true
  * ```
  *
  * @category schemas
@@ -145,9 +145,9 @@ export declare namespace CstNode {
  * **Example** (Read a leaf's children)
  *
  * ```ts
- * import { childrenOf } from "./cst.ts"
+ * import { childrenOf, CstNode } from "./cst.ts"
  *
- * console.log(childrenOf({ type: "Comment", source: "# a", offset: 0, length: 3 }).length) // 0
+ * childrenOf(CstNode.make({ type: "Comment", source: "# a", offset: 0, length: 3 })).length // => 0
  * ```
  *
  * @category accessors
@@ -169,7 +169,8 @@ export const childrenOf = (node: CstNode): ReadonlyArray<CstNode> =>
  * ```ts
  * import { hasWidth } from "./cst.ts"
  *
- * console.log(hasWidth({ offset: 3, length: 0 }), hasWidth({ offset: 3, length: 2 })) // false true
+ * hasWidth({ length: 0 }) // => false
+ * hasWidth({ length: 2 }) // => true
  * ```
  *
  * @category predicates

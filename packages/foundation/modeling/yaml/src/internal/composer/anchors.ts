@@ -37,14 +37,15 @@ const isSeq = S.is(YamlSeq)
  * **Example** (Reject an anchor attached to an alias)
  *
  * ```ts
+ * import { CstNode } from "../cst.ts"
  * import { ParseOptionsInput } from "../options.ts"
  * import { checkAnchorOnAlias } from "./anchors.ts"
- * import { createState } from "./state.ts"
+ * import { createState, NodeMeta } from "./state.ts"
  * import { composeFlowMap, composeFlowSeq } from "./flow.ts"
  *
  * const state = createState("*name", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
- * checkAnchorOnAlias({ anchor: "other" }, { type: "Alias", source: "*name", offset: 0, length: 5 }, state)
- * console.log(state.errors[0]?.message) // Anchor &other cannot be applied to alias *name
+ * checkAnchorOnAlias(NodeMeta.make({ anchor: "other" }), CstNode.make({ type: "Alias", source: "*name", offset: 0, length: 5 }), state)
+ * state.errors.items()[0]?.message // => "Anchor &other cannot be applied to alias *name"
  * ```
  *
  * @category validation
@@ -86,16 +87,17 @@ export function checkAnchorOnAlias(
  * **Example** (Report an undefined alias)
  *
  * ```ts
+ * import { CstNode } from "../cst.ts"
  * import { ParseOptionsInput } from "../options.ts"
  * import { makeAlias } from "./anchors.ts"
  * import { createState } from "./state.ts"
  * import { composeFlowMap, composeFlowSeq } from "./flow.ts"
  *
  * const state = createState("*missing", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
- * const alias = makeAlias({ type: "Alias", source: "*missing", offset: 0, length: 8 }, state)
- * console.log(alias.name) // missing
- * console.log(state.errors[0]?.code) // UndefinedAlias
- * console.log(state.aliasCount) // 0
+ * const alias = makeAlias(CstNode.make({ type: "Alias", source: "*missing", offset: 0, length: 8 }), state)
+ * alias.name // => "missing"
+ * state.errors.items()[0]?.code // => "UndefinedAlias"
+ * state.aliasCount // => 0
  * ```
  *
  * @category constructors
@@ -149,7 +151,7 @@ export function makeAlias(...[cst, state]: [cst: CstNode, state: ComposerState])
  * const node = YamlScalar.make({ value: "hello", style: "plain", offset: 6, length: 5 })
  * registerAnchor(node, "name", state, 0)
  * registerAnchor(node, "name", state, 0)
- * console.log(state.warnings[0]?.code) // DuplicateAnchor
+ * state.warnings.items()[0]?.code // => "DuplicateAnchor"
  * ```
  *
  * @category utilities
@@ -187,7 +189,7 @@ export function registerAnchor(
  * const state = createState("&s []", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
  * const seq = YamlSeq.make({ items: [], style: "flow", offset: 3, length: 2 })
  * registerMetaAnchor(seq, NodeMeta.make({ anchor: "s" }), state, 0)
- * console.log(MutableHashMap.has(state.anchors, "s")) // true
+ * MutableHashMap.has(state.anchors, "s") // => true
  * ```
  *
  * @category utilities
@@ -209,9 +211,10 @@ export function registerMetaAnchor(
  * **Example** (Read an anchor name independently of span length)
  *
  * ```ts
+ * import { CstNode } from "../cst.ts"
  * import { getAnchorName } from "./anchors.ts"
  *
- * console.log(getAnchorName({ type: "Anchor", source: "&name", offset: 0, length: 1 }, "&name value")) // name
+ * getAnchorName(CstNode.make({ type: "Anchor", source: "&name", offset: 0, length: 1 }), "&name value") // => "name"
  * ```
  *
  * @category parsing
@@ -235,9 +238,10 @@ export function getAnchorName(...[cst, text]: [cst: CstNode, text: string]): str
  * **Example** (Read an alias name independently of span length)
  *
  * ```ts
+ * import { CstNode } from "../cst.ts"
  * import { getAliasName } from "./anchors.ts"
  *
- * console.log(getAliasName({ type: "Alias", source: "*name", offset: 0, length: 1 }, "*name value")) // name
+ * getAliasName(CstNode.make({ type: "Alias", source: "*name", offset: 0, length: 1 }), "*name value") // => "name"
  * ```
  *
  * @category parsing
@@ -268,7 +272,7 @@ const isOutsideNsAnchorChar = (ch: string | undefined): boolean =>
  * ```ts
  * import { scanName } from "./anchors.ts"
  *
- * console.log(scanName("&name, next", 1)) // name
+ * scanName("&name, next", 1) // => "name"
  * ```
  *
  * @category parsing
@@ -301,7 +305,7 @@ export function scanName(...[text, start]: [text: string, start: number]): strin
  *
  * const node = YamlScalar.make({ value: "hello", style: "plain", anchor: "name", offset: 0, length: 5 })
  * const anchors = buildAnchorMap(node)
- * console.log(MutableHashMap.has(anchors, "name")) // true
+ * MutableHashMap.has(anchors, "name") // => true
  * ```
  *
  * @category utilities
@@ -353,8 +357,8 @@ const collectChildAnchors: {
  *
  * const node = YamlScalar.make({ value: "hello", style: "plain", anchor: "name", offset: 0, length: 5 })
  * const alias = YamlAlias.make({ name: "name", offset: 6, length: 5 })
- * console.log(getNodeValue(alias, buildAnchorMap(node))) // hello
- * console.log(getNodeValue(null)) // null
+ * getNodeValue(alias, buildAnchorMap(node)) // => "hello"
+ * getNodeValue(null) // => null
  * ```
  *
  * @category decoding

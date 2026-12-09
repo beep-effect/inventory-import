@@ -153,7 +153,7 @@ describe("Yaml", () => {
       })
     )
 
-    // decision: explicit-key-value-forms
+    // https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-26-explicit-key-value-forms.md
     describe("explicit keys with compact collection values (regression)", () => {
       it.effect(
         "parses a compact mapping starting on the ':' line",
@@ -555,7 +555,7 @@ describe("Yaml", () => {
       })
     )
 
-    // decision: explicit-key-spill
+    // https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-26-explicit-key-spill.md
     describe("explicit-key spill past the 1024-char implicit-key limit (#323)", () => {
       const k1 = `pkg-a@1.0.0(${Str.repeat(1100)("a")})`
       const k2 = `pkg-b@2.0.0(${Str.repeat(1100)("b")})`
@@ -992,7 +992,7 @@ describe("Yaml", () => {
       })
     })
 
-    // decision: yaml-1-1-compat-quotes-the-union
+    // https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-26-yaml-1-1-compat-quotes-the-union.md
     describe('quoteCompat: "yaml-1.1"', () => {
       const compat = YamlStringifyOptions.make({ quoteCompat: "yaml-1.1" })
 

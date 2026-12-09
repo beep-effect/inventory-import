@@ -61,7 +61,7 @@ const isNsAnchorChar = (ch: string): boolean => !isWhitespace(ch) && !isNewline(
 
 const isIndentIndicator = (ch: string): boolean => ch.length === 1 && ch >= "1" && ch <= "9"
 
-// decision: block-scalar-header-recovery
+// https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-25-block-scalar-header-recovery.md
 const blockHeaderCharacter = /[-+#0-9]/
 
 const isBlockScalarHeaderStart = (next: string): boolean =>
@@ -149,7 +149,7 @@ const chompBlockValue: {
  * import type { YamlScanner } from "./lexer.ts"
  * import { createScanner } from "./lexer.ts"
  * const scanner: YamlScanner = createScanner("hello")
- * console.log(scanner.scan()) // Scalar
+ * scanner.scan() // => "Scalar"
  * ```
  *
  * @category type-level
@@ -165,7 +165,7 @@ export interface YamlScanner {
    *
    * const scanner = createScanner("hello")
    * scanner.scan()
-   * console.log(scanner.getPosition()) // 5
+   * scanner.getPosition() // => 5
    * ```
    *
    */
@@ -180,7 +180,7 @@ export interface YamlScanner {
    *
    * const scanner = createScanner("hello")
    * scanner.scan()
-   * console.log(scanner.getToken()) // Scalar
+   * scanner.getToken() // => "Scalar"
    * ```
    *
    */
@@ -195,7 +195,7 @@ export interface YamlScanner {
    *
    * const scanner = createScanner("hello")
    * scanner.scan()
-   * console.log(scanner.getTokenColumn()) // 0
+   * scanner.getTokenColumn() // => 0
    * ```
    *
    */
@@ -210,7 +210,7 @@ export interface YamlScanner {
    *
    * const scanner = createScanner("hello")
    * scanner.scan()
-   * console.log(scanner.getTokenLength()) // 5
+   * scanner.getTokenLength() // => 5
    * ```
    *
    */
@@ -225,7 +225,7 @@ export interface YamlScanner {
    *
    * const scanner = createScanner("hello")
    * scanner.scan()
-   * console.log(scanner.getTokenLine()) // 0
+   * scanner.getTokenLine() // => 0
    * ```
    *
    */
@@ -240,7 +240,7 @@ export interface YamlScanner {
    *
    * const scanner = createScanner("hello")
    * scanner.scan()
-   * console.log(scanner.getTokenOffset()) // 0
+   * scanner.getTokenOffset() // => 0
    * ```
    *
    */
@@ -255,7 +255,7 @@ export interface YamlScanner {
    *
    * const scanner = createScanner("hello")
    * scanner.scan()
-   * console.log(scanner.getTokenValue()) // hello
+   * scanner.getTokenValue() // => "hello"
    * ```
    *
    */
@@ -269,7 +269,7 @@ export interface YamlScanner {
    * import { createScanner } from "./lexer.ts"
    *
    * const scanner = createScanner("hello")
-   * console.log(scanner.scan()) // Scalar
+   * scanner.scan() // => "Scalar"
    * ```
    *
    */
@@ -293,7 +293,7 @@ export interface YamlScanner {
    * scanner.scan()
    * const offset = scanner.getTokenOffset()
    * scanner.setPosition(offset)
-   * console.log(scanner.scan()) // Scalar
+   * scanner.scan() // => "Scalar"
    * ```
    *
    */
@@ -314,8 +314,8 @@ export interface YamlScanner {
  * import { createScanner } from "./lexer.ts"
  *
  * const scanner = createScanner("hello")
- * console.log(scanner.scan()) // Scalar
- * console.log(scanner.getTokenValue()) // hello
+ * scanner.scan() // => "Scalar"
+ * scanner.getTokenValue() // => "hello"
  * ```
  *
  * @category parsing
@@ -328,17 +328,17 @@ export function createScanner(text: string): YamlScanner {
   let lineIndentLocked = false
   let flowDepth = 0
   const blockStartByIndent = MutableHashMap.empty<number, "map" | "seq">()
-  // decision: tabs-as-indentation
+  // https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-25-tabs-as-indentation.md
   let afterEmptyBlockScalar = false
   let afterQuotedScalar = false
   let afterFlowCollectionEnd = false
-  // decision: flow-adjacent-value-indicator
+  // https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-25-flow-adjacent-value-indicator.md
   let prevWasQuoted = false
   let prevWasFlowEnd = false
-  // decision: block-collection-scopes
+  // https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-25-block-collection-scopes.md
   const collectionIndents: number[] = []
   let nodeStartCol = -1
-  // decision: plain-continuation-lines
+  // https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-25-plain-continuation-lines.md
   let plainFloor: number | undefined
   const pending: YamlToken.Data[] = []
   let currentToken: YamlToken.Data | null = null
@@ -383,7 +383,7 @@ export function createScanner(text: string): YamlScanner {
     if (!lineIndentLocked) {
       lineIndent = col
       lineIndentLocked = true
-      // decision: block-collection-scopes
+      // https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-25-block-collection-scopes.md
       for (const key of MutableHashMap.keys(blockStartByIndent)) {
         if (key > lineIndent) {
           MutableHashMap.remove(blockStartByIndent, key)
@@ -406,7 +406,7 @@ export function createScanner(text: string): YamlScanner {
     if (innermostIndent() !== indent) collectionIndents.push(indent)
   }
 
-  // decision: block-collection-scopes
+  // https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-25-block-collection-scopes.md
   const recordIndicatorCollection: {
     (column: number): (kind: YamlTokenKind) => void
     (kind: YamlTokenKind, column: number): void
@@ -423,7 +423,7 @@ export function createScanner(text: string): YamlScanner {
     )
   }
 
-  // decision: plain-continuation-lines
+  // https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-25-plain-continuation-lines.md
   const continuesPlainAt: {
     (at: number): (ch: string) => boolean
     (ch: string, at: number): boolean
@@ -535,7 +535,7 @@ export function createScanner(text: string): YamlScanner {
     return end
   }
 
-  // decision: block-collection-scopes
+  // https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-25-block-collection-scopes.md
   const ensureBlockMap: {
     (indent: number, offset: number, tokLine: number, _tokCol: number): void
     (offset: number, tokLine: number, _tokCol: number): (indent: number) => void
@@ -614,13 +614,13 @@ export function createScanner(text: string): YamlScanner {
     return (nc === "-" || nc === "?") && isSeparatorOrEnd(charAt(at + 1))
   }
 
-  // decision: block-collection-scopes
+  // https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-25-block-collection-scopes.md
   function blockIndicatorIndent(kind: YamlTokenKind): number {
     const prefix = Str.slice(pos - (col - lineIndent), pos)(text)
     return kind === "BlockMapKey" && compactKeyPrefix.test(prefix) ? col : lineIndent
   }
 
-  // decision: tabs-as-indentation
+  // https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-25-tabs-as-indentation.md
   const scanBlockIndicator: {
     (
       ensure: typeof ensureBlockMap,
@@ -706,7 +706,7 @@ export function createScanner(text: string): YamlScanner {
     return consumeCharToken("Newline")
   }
 
-  // decision: tabs-as-indentation
+  // https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-25-tabs-as-indentation.md
   function leadingTabIsIndent(): boolean {
     const next = charAt(blankRunEnd(pos))
     if (!afterEmptyBlockScalar && isLineEnd(next)) return false
@@ -766,7 +766,7 @@ export function createScanner(text: string): YamlScanner {
     }
     advance(3)
     const kind = marker === "---" ? "DocumentStart" : "DocumentEnd"
-    // decision: block-collection-scopes
+    // https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-25-block-collection-scopes.md
     MutableHashMap.clear(blockStartByIndent)
     collectionIndents.length = 0
     return makeToken(kind, marker, start, sLine, sCol)
@@ -790,7 +790,7 @@ export function createScanner(text: string): YamlScanner {
     return at
   }
 
-  // decision: plain-continuation-lines
+  // https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-25-plain-continuation-lines.md
   function scanPlainScalar(): YamlToken.Data {
     lockLineIndent()
     const start = pos
@@ -882,7 +882,7 @@ export function createScanner(text: string): YamlScanner {
     return ""
   }
 
-  // decision: tabs-as-indentation
+  // https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-25-tabs-as-indentation.md
   const doubleQuotedLineFold: {
     (sCol: number): (ch: string) => string | null
     (ch: string, sCol: number): string | null
@@ -921,7 +921,7 @@ export function createScanner(text: string): YamlScanner {
     return { chomp, explicitIndent }
   }
 
-  // decision: block-scalar-header-recovery
+  // https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-25-block-scalar-header-recovery.md
   function skipInvalidHeaderText(): void {
     let quote = ""
     while (!isLineEnd(peek())) {
@@ -957,7 +957,7 @@ export function createScanner(text: string): YamlScanner {
     return error
   })
 
-  // decision: block-scalar-indentation
+  // https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-25-block-scalar-indentation.md
   function blockParentIndent(start: number): number {
     let scanBack = start - 1
     while (scanBack >= 0 && (text[scanBack] === " " || text[scanBack] === "\t")) {
@@ -1085,7 +1085,7 @@ export function createScanner(text: string): YamlScanner {
     return makeToken("Scalar", chompBlockValue(body, chomp, trailingNewlines.length), start, sLine, sCol, pos - start)
   }
 
-  // decision: block-scalar-indentation
+  // https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-25-block-scalar-indentation.md
   function isEmptyBlockBody(contentIndent: number): boolean {
     return contentIndent < 0 || (contentIndent === 0 && MutableHashMap.size(blockStartByIndent) > 0)
   }
@@ -1159,7 +1159,7 @@ export function createScanner(text: string): YamlScanner {
     return makeToken("Directive", Str.slice(start, pos)(text), start, sLine, sCol)
   }
 
-  // decision: flow-adjacent-value-indicator
+  // https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-25-flow-adjacent-value-indicator.md
   function scanHash(): YamlToken.Data | null {
     if (followsSeparation()) return scanComment()
     return prevWasQuoted ? consumeCharToken("Error") : null
@@ -1169,7 +1169,7 @@ export function createScanner(text: string): YamlScanner {
     return col === 0 && Str.slice(pos, pos + marker.length)(text) === marker ? scanDocumentStartOrEnd() : null
   }
 
-  // decision: tabs-as-indentation
+  // https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-25-tabs-as-indentation.md
   function scanDash(): YamlToken.Data | null {
     const marker = scanMarkerAtLineStart("---")
     if (marker !== null) return marker
@@ -1185,7 +1185,7 @@ export function createScanner(text: string): YamlScanner {
     return col === 0 && flowDepth === 0 ? scanDirective() : null
   }
 
-  // decision: block-scalar-header-recovery
+  // https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-25-block-scalar-header-recovery.md
   function scanBlockScalarIndicator(): YamlToken.Data | null {
     return flowDepth === 0 && isBlockScalarHeaderStart(peek(1)) ? scanBlockScalar() : null
   }
@@ -1209,20 +1209,20 @@ export function createScanner(text: string): YamlScanner {
     return consumeCharToken(malformedOutsideFlow ? "Error" : "FlowSeparator")
   }
 
-  // decision: tabs-as-indentation
+  // https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-25-tabs-as-indentation.md
   function scanQuestion(): YamlToken.Data | null {
     if (!isSeparatorOrEnd(peek(1))) return null
     return scanBlockIndicator("BlockMapKey", ensureBlockMap, flowDepth === 0, isContentAt)
   }
 
-  // decision: flow-adjacent-value-indicator
+  // https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-25-flow-adjacent-value-indicator.md
   function isValueIndicator(): boolean {
     const next = peek(1)
     if (isSeparatorOrEnd(next)) return true
     return flowDepth > 0 && (isFlowIndicator(next) || prevWasQuoted || prevWasFlowEnd)
   }
 
-  // decision: tabs-as-indentation
+  // https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-25-tabs-as-indentation.md
   function scanColon(): YamlToken.Data | null {
     if (!isValueIndicator()) return null
     return scanBlockIndicator("BlockMapValue", ensureBlockMap, flowDepth === 0, isBlockIndicatorAt)
@@ -1259,7 +1259,7 @@ export function createScanner(text: string): YamlScanner {
     '"': scanDoubleQuoted
   }
 
-  // decision: plain-continuation-lines
+  // https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-25-plain-continuation-lines.md
   function scanContent(ch: string): YamlToken.Data {
     if (continuesPlainScalar(ch)) return scanPlainFallback()
     if (ch !== "#" && nodeStartCol < 0) nodeStartCol = col
@@ -1277,14 +1277,14 @@ export function createScanner(text: string): YamlScanner {
     return scanPlainScalar()
   }
 
-  // decision: bom-occupies-no-column
+  // https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-25-bom-occupies-no-column.md
   function scanByteOrderMark(): YamlToken.Data {
     const start = pos
     pos++
     return makeToken("ByteOrderMark", "﻿", start, line, col)
   }
 
-  // decision: flow-adjacent-value-indicator
+  // https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-25-flow-adjacent-value-indicator.md
   function rollTokenFlags(ch: string): void {
     prevWasQuoted = afterQuotedScalar
     prevWasFlowEnd = afterFlowCollectionEnd
@@ -1305,12 +1305,12 @@ export function createScanner(text: string): YamlScanner {
     if (isNewline(ch)) return scanNewline()
     if (isWhitespace(ch)) return scanWhitespace()
 
-    // decision: tabs-as-indentation
+    // https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-25-tabs-as-indentation.md
     afterEmptyBlockScalar = false
     return scanContent(ch)
   }
 
-  // decision: bom-occupies-no-column
+  // https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-25-bom-occupies-no-column.md
   function replayChar(): void {
     const ch = text[pos]
     if (ch === "\r" || ch === "\n") {
@@ -1388,8 +1388,8 @@ export function createScanner(text: string): YamlScanner {
  * import { lexAll } from "./lexer.ts"
  *
  * const tokens = lexAll("hello")
- * console.log(tokens.length) // 1
- * console.log(tokens[0]?.value) // hello
+ * tokens.length // => 1
+ * tokens[0]?.value // => "hello"
  * ```
  *
  * @category parsing

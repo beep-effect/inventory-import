@@ -28,9 +28,9 @@ import * as R from "effect/Record"
  * ```ts
  * import { deepEqual } from "./equal.ts"
  *
- * console.log(deepEqual({ name: "Ada", age: 30 }, { age: 30, name: "Ada" })) // true
- * console.log(deepEqual([1, 2], [2, 1])) // false
- * console.log(deepEqual(Number.NaN, Number.NaN)) // true
+ * deepEqual({ name: "Ada", age: 30 }, { age: 30, name: "Ada" }) // => true
+ * deepEqual([1, 2], [2, 1]) // => false
+ * deepEqual(Number.NaN, Number.NaN) // => true
  * ```
  *
  * @category predicates
@@ -45,9 +45,9 @@ export const deepEqual: {
    * import { deepEqual } from "./equal.ts"
    * import { pipe } from "effect/Function"
    *
-   * console.log(pipe({ name: "Ada", age: 30 }, deepEqual({ age: 30, name: "Ada" }))) // true
-   * console.log(deepEqual([1, 2], [2, 1])) // false
-   * console.log(deepEqual(Number.NaN, Number.NaN)) // true
+   * pipe({ name: "Ada", age: 30 }, deepEqual({ age: 30, name: "Ada" })) // => true
+   * deepEqual([1, 2], [2, 1]) // => false
+   * deepEqual(Number.NaN, Number.NaN) // => true
    * ```
    */
   (b: unknown): (a: unknown) => boolean
@@ -59,9 +59,9 @@ export const deepEqual: {
    * ```ts
    * import { deepEqual } from "./equal.ts"
    *
-   * console.log(deepEqual({ name: "Ada", age: 30 }, { age: 30, name: "Ada" })) // true
-   * console.log(deepEqual([1, 2], [2, 1])) // false
-   * console.log(deepEqual(Number.NaN, Number.NaN)) // true
+   * deepEqual({ name: "Ada", age: 30 }, { age: 30, name: "Ada" }) // => true
+   * deepEqual([1, 2], [2, 1]) // => false
+   * deepEqual(Number.NaN, Number.NaN) // => true
    * ```
    */
   (a: unknown, b: unknown): boolean

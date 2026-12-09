@@ -23,7 +23,7 @@ import { $I } from "./identity.ts"
  * import { YamlTokenKind } from "./token.ts"
  * import * as S from "effect/Schema"
  *
- * console.log(S.is(YamlTokenKind)("Scalar")) // true
+ * S.is(YamlTokenKind)("Scalar") // => true
  * ```
  *
  * @category schemas
@@ -97,9 +97,9 @@ export declare namespace YamlTokenKind {
  * ```ts
  * import { flowDepthDelta } from "./token.ts"
  *
- * console.log(flowDepthDelta("FlowSeqStart")) // 1
- * console.log(flowDepthDelta("FlowMapEnd")) // -1
- * console.log(flowDepthDelta("Scalar")) // 0
+ * flowDepthDelta("FlowSeqStart") // => 1
+ * flowDepthDelta("FlowMapEnd") // => -1
+ * flowDepthDelta("Scalar") // => 0
  * ```
  *
  * @category utilities
@@ -129,7 +129,7 @@ export const flowDepthDelta = (kind: YamlTokenKind): number => {
  * import * as S from "effect/Schema"
  *
  * const token = { kind: "Scalar", value: "hello", offset: 0, length: 5, line: 0, column: 0 }
- * console.log(S.is(YamlToken)(token)) // true
+ * S.is(YamlToken)(token) // => true
  * ```
  *
  * @category schemas
@@ -181,7 +181,7 @@ export declare namespace YamlToken {
  * import type { YamlToken } from "./token.ts"
  *
  * const tokens: ReadonlyArray<YamlToken.Data> = lexAll("a: 1")
- * console.log(tokens[0]?.kind)
+ * tokens[0]?.kind // => "Scalar"
  * ```
  *
  * @category type-level

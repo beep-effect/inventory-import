@@ -49,7 +49,7 @@ const schemaPairedRuleCatalog: ReadonlyArray<readonly [YamlRule, S.Codec<unknown
  * ```ts
  * import { builtinRules } from "./catalog.ts";
  *
- * console.log(builtinRules[0]?.id); // parse-validity
+ * builtinRules[0]?.id // => "parse-validity"
  * ```
  *
  * @category constants
@@ -64,7 +64,7 @@ export const builtinRules: ReadonlyArray<YamlRule> = A.map(schemaPairedRuleCatal
  * ```ts
  * import { builtinOptionsEntries } from "./catalog.ts";
  *
- * console.log(builtinOptionsEntries[0]?.[0]); // parse-validity
+ * builtinOptionsEntries[0]?.[0] // => "parse-validity"
  * ```
  *
  * @category constants
@@ -88,7 +88,7 @@ export const builtinOptionsEntries: ReadonlyArray<readonly [string, S.Codec<unkn
  * import { builtinOptionsSchemas } from "./catalog.ts";
  * import * as HashMap from "effect/HashMap";
  *
- * console.log(HashMap.has(builtinOptionsSchemas, "colon-spacing")); // true
+ * HashMap.has(builtinOptionsSchemas, "colon-spacing") // => true
  * ```
  *
  * @category constants

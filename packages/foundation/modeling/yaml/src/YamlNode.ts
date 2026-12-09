@@ -39,7 +39,7 @@ import { $I } from "./internal/identity.ts"
  * import { ScalarStyle } from "@beep/yaml/YamlNode"
  * import * as S from "effect/Schema"
  *
- * console.log(S.decodeUnknownSync(ScalarStyle)("block-literal")) // block-literal
+ * S.decodeUnknownSync(ScalarStyle)("block-literal") // => "block-literal"
  * ```
  *
  * @category models
@@ -73,7 +73,7 @@ export declare namespace ScalarStyle {
  * import { CollectionStyle } from "@beep/yaml/YamlNode"
  * import * as S from "effect/Schema"
  *
- * console.log(S.decodeUnknownSync(CollectionStyle)("flow")) // flow
+ * S.decodeUnknownSync(CollectionStyle)("flow") // => "flow"
  * ```
  *
  * @category models
@@ -116,8 +116,8 @@ export declare namespace CollectionStyle {
  * import { QuoteStyle } from "@beep/yaml/YamlNode"
  * import * as S from "effect/Schema"
  *
- * console.log(S.decodeUnknownSync(QuoteStyle)("Double")) // Double
- * console.log(S.decodeUnknownSync(QuoteStyle)("Auto")) // Auto
+ * S.decodeUnknownSync(QuoteStyle)("Double") // => "Double"
+ * S.decodeUnknownSync(QuoteStyle)("Auto") // => "Auto"
  * ```
  *
  * @category models
@@ -154,7 +154,7 @@ export declare namespace QuoteStyle {
  * import { QuoteCompat } from "@beep/yaml/YamlNode"
  * import * as S from "effect/Schema"
  *
- * console.log(S.decodeUnknownSync(QuoteCompat)("yaml-1.1")) // yaml-1.1
+ * S.decodeUnknownSync(QuoteCompat)("yaml-1.1") // => "yaml-1.1"
  * ```
  *
  * @category models
@@ -188,7 +188,7 @@ export declare namespace QuoteCompat {
  * import { ScalarChomp } from "@beep/yaml/YamlNode"
  * import * as S from "effect/Schema"
  *
- * console.log(S.decodeUnknownSync(ScalarChomp)("strip")) // strip
+ * S.decodeUnknownSync(ScalarChomp)("strip") // => "strip"
  * ```
  *
  * @category models
@@ -228,7 +228,8 @@ export declare namespace ScalarChomp {
  * import * as O from "effect/Option"
  *
  * const node = YamlScalar.make({ value: "hello", style: "plain", offset: 0, length: 5 })
- * console.log(O.isSome(node.find([])), node.toValue()) // true hello
+ * O.isSome(node.find([])) // => true
+ * node.toValue() // => "hello"
  * ```
  *
  * @category models
@@ -251,7 +252,7 @@ export class YamlNodeBase extends S.Class<YamlNodeBase, { readonly yamlNode: uni
    * import * as O from "effect/Option"
    *
    * const node = YamlScalar.make({ value: "hello", style: "plain", offset: 0, length: 5 })
-   * console.log(O.isSome(node.find([]))) // true
+   * O.isSome(node.find([])) // => true
    * ```
    * @category getters
    */
@@ -270,7 +271,7 @@ export class YamlNodeBase extends S.Class<YamlNodeBase, { readonly yamlNode: uni
    * import * as O from "effect/Option"
    *
    * const node = YamlScalar.make({ value: "hello", style: "plain", offset: 0, length: 5 })
-   * console.log(O.isNone(node.findAtOffset(node.offset + node.length))) // true
+   * O.isNone(node.findAtOffset(node.offset + node.length)) // => true
    * ```
    * @category getters
    */
@@ -293,7 +294,7 @@ export class YamlNodeBase extends S.Class<YamlNodeBase, { readonly yamlNode: uni
    * import * as O from "effect/Option"
    *
    * const node = YamlScalar.make({ value: "hello", style: "plain", offset: 0, length: 5 })
-   * console.log(JSON.stringify(O.getOrNull(node.pathOf(node)))) // []
+   * O.getOrNull(node.pathOf(node)) // => []
    * ```
    * @category getters
    */
@@ -323,7 +324,7 @@ export class YamlNodeBase extends S.Class<YamlNodeBase, { readonly yamlNode: uni
    * import { YamlScalar } from "@beep/yaml/YamlNode"
    *
    * const node = YamlScalar.make({ value: "hello", style: "plain", offset: 0, length: 5 })
-   * console.log(node.toValue()) // hello
+   * node.toValue() // => "hello"
    * ```
    * @category decoding
    */
@@ -377,7 +378,7 @@ export declare namespace YamlNodeBase {
  * import { YamlScalar } from "@beep/yaml/YamlNode"
  *
  * const scalar = YamlScalar.make({ value: "hello", style: "plain", offset: 0, length: 5 })
- * console.log(scalar.toValue()) // hello
+ * scalar.toValue() // => "hello"
  * ```
  *
  * @category models
@@ -480,7 +481,7 @@ export class YamlScalar extends YamlNodeBase.extend<YamlScalar, {}, { readonly b
  * const anchors = MutableHashMap.empty<string, YamlNode>()
  * MutableHashMap.set(anchors, "greeting", YamlScalar.make({ value: "hello", style: "plain", offset: 0, length: 5 }))
  * const alias = YamlAlias.make({ name: "greeting", offset: 0, length: 9 })
- * console.log(alias.toValue(anchors)) // hello
+ * alias.toValue(anchors) // => "hello"
  * ```
  *
  * @category models
@@ -529,7 +530,7 @@ export class YamlAlias extends YamlNodeBase.extend<YamlAlias, {}, { readonly bra
    * ```ts
    * import { YamlAlias } from "@beep/yaml/YamlNode"
    * const alias = YamlAlias.make({ name: "missing", offset: 0, length: 8 })
-   * console.log(alias.toValue()) // null
+   * alias.toValue() // => null
    * ```
    *
    * @category decoding
@@ -545,7 +546,7 @@ export class YamlAlias extends YamlNodeBase.extend<YamlAlias, {}, { readonly bra
    *
    * ```ts
    * import { YamlAlias } from "@beep/yaml/YamlNode"
-   * console.log(YamlAlias.make({ name: "missing", offset: 0, length: 8 }).toValue()) // null
+   * YamlAlias.make({ name: "missing", offset: 0, length: 8 }).toValue() // => null
    * ```
    *
    * @category decoding
@@ -635,7 +636,7 @@ type YamlValueNode = YamlScalar | YamlMap | YamlSeq | YamlAlias
  * import { YamlPair, YamlScalar } from "@beep/yaml/YamlNode"
  *
  * const pair = YamlPair.make({ key: YamlScalar.make({ value: "hello", style: "plain", offset: 0, length: 5 }), value: null })
- * console.log(pair.value) // null
+ * pair.value // => null
  * ```
  *
  * @category models
@@ -693,7 +694,7 @@ export declare namespace YamlPair {
  * import { YamlMap } from "@beep/yaml/YamlNode"
  *
  * const mapping = YamlMap.make({ items: [], style: "block", offset: 0, length: 2 })
- * console.log(JSON.stringify(mapping.toValue())) // {}
+ * mapping.toValue() // => {}
  * ```
  *
  * @category models
@@ -772,7 +773,7 @@ export class YamlMap extends YamlNodeBase.extend<YamlMap, {}, { readonly brand: 
  * import { YamlSeq, YamlScalar } from "@beep/yaml/YamlNode"
  *
  * const sequence = YamlSeq.make({ items: [YamlScalar.make({ value: "hello", style: "plain", offset: 0, length: 5 })], style: "flow", offset: 0, length: 7 })
- * console.log(JSON.stringify(sequence.toValue())) // ["hello"]
+ * sequence.toValue() // => ["hello"]
  * ```
  *
  * @category models
@@ -903,7 +904,7 @@ export declare namespace YamlSeq {
  * import * as S from "effect/Schema"
  *
  * const scalar = YamlScalar.make({ value: "hello", style: "plain", offset: 0, length: 5 })
- * console.log(S.is(YamlNode)(scalar)) // true
+ * S.is(YamlNode)(scalar) // => true
  * ```
  * @category models
  */
@@ -1098,7 +1099,7 @@ const setOwnProperty: {
  * import { AliasExpansionBudgetExceeded } from "@beep/yaml/YamlNode"
  *
  * const error = AliasExpansionBudgetExceeded.make({ message: "Alias expansion exceeded budget of 10000 nodes" })
- * console.log(error.message) // Alias expansion exceeded budget of 10000 nodes
+ * error.message // => "Alias expansion exceeded budget of 10000 nodes"
  * ```
  * @category errors
  */
@@ -1130,7 +1131,7 @@ export class AliasExpansionBudgetExceeded extends S.TaggedError<
    * import { AliasExpansionBudgetExceeded } from "@beep/yaml/YamlNode"
    *
    * const error = AliasExpansionBudgetExceeded.make({ message: "Expansion budget exceeded" })
-   * console.log(error.name) // AliasExpansionBudgetExceeded
+   * error.name // => "AliasExpansionBudgetExceeded"
    * ```
    *
    * @category errors
@@ -1160,7 +1161,7 @@ const ALIAS_EXPANSION_FACTOR = 10_000
  * ```ts
  * import { aliasExpansionLimit } from "@beep/yaml/YamlNode"
  *
- * console.log(aliasExpansionLimit(100)) // 1010000
+ * aliasExpansionLimit(100) // => 1010000
  * ```
  * @category getters
  */
@@ -1210,7 +1211,7 @@ function defaultBudget(): CountedBudget {
  *
  * const anchors = MutableHashMap.empty<string, YamlNode>()
  * const scalar = YamlScalar.make({ value: "hello", style: "plain", offset: 0, length: 5 })
- * console.log(nodeToJsValue(scalar, anchors, 100)) // hello
+ * nodeToJsValue(scalar, anchors, 100) // => "hello"
  * ```
  * @category converting
  */
@@ -1225,7 +1226,7 @@ export const nodeToJsValue: {
    * import * as MutableHashMap from "effect/MutableHashMap"
    *
    * const scalar = YamlScalar.make({ value: "hello", style: "plain", offset: 0, length: 5 })
-   * console.log(nodeToJsValue(scalar, MutableHashMap.empty<string, YamlNode>(), 100)) // hello
+   * nodeToJsValue(scalar, MutableHashMap.empty<string, YamlNode>(), 100) // => "hello"
    * ```
    */
   (node: YamlNode | null, anchors: MutableHashMap.MutableHashMap<string, YamlNode>, maxAliasCount: number): unknown
@@ -1240,7 +1241,7 @@ export const nodeToJsValue: {
    * import * as MutableHashMap from "effect/MutableHashMap"
    *
    * const scalar = YamlScalar.make({ value: "hello", style: "plain", offset: 0, length: 5 })
-   * console.log(pipe(scalar, nodeToJsValue(MutableHashMap.empty<string, YamlNode>(), 100))) // hello
+   * pipe(scalar, nodeToJsValue(MutableHashMap.empty<string, YamlNode>(), 100)) // => "hello"
    * ```
    */
   (anchors: MutableHashMap.MutableHashMap<string, YamlNode>, maxAliasCount: number): (node: YamlNode | null) => unknown
@@ -1279,7 +1280,7 @@ export const nodeToJsValueResult: {
    * import * as Result from "effect/Result"
    *
    * const scalar = YamlScalar.make({ value: "hello", style: "plain", offset: 0, length: 5 })
-   * console.log(Result.getOrThrow(nodeToJsValueResult(scalar, MutableHashMap.empty<string, YamlNode>(), 100))) // hello
+   * Result.getOrThrow(nodeToJsValueResult(scalar, MutableHashMap.empty<string, YamlNode>(), 100)) // => "hello"
    * ```
    */
   (
@@ -1299,7 +1300,7 @@ export const nodeToJsValueResult: {
    * import * as Result from "effect/Result"
    *
    * const scalar = YamlScalar.make({ value: "hello", style: "plain", offset: 0, length: 5 })
-   * console.log(Result.getOrThrow(pipe(scalar, nodeToJsValueResult(MutableHashMap.empty<string, YamlNode>(), 100)))) // hello
+   * Result.getOrThrow(pipe(scalar, nodeToJsValueResult(MutableHashMap.empty<string, YamlNode>(), 100))) // => "hello"
    * ```
    */
   (
@@ -1357,7 +1358,7 @@ const registerLiveAnchor: {
   MutableHashMap.set(walk.anchors, node.anchor, node)
 })
 
-// decision: value-walk-dispatches-on-node-tag
+// https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-25-value-walk-dispatches-on-node-tag.md
 const walkTypedNode: {
   (node: YamlNode, walk: ValueWalk): Walked
   (walk: ValueWalk): (node: YamlNode) => Walked
@@ -1445,8 +1446,8 @@ const aliasToValue: {
  * import { IndentWidth } from "@beep/yaml/YamlNode"
  * import * as S from "effect/Schema"
  *
- * console.log(S.is(IndentWidth)(4)) // true
- * console.log(S.is(IndentWidth)(-2)) // false
+ * S.is(IndentWidth)(4) // => true
+ * S.is(IndentWidth)(-2) // => false
  * ```
  *
  * @category models

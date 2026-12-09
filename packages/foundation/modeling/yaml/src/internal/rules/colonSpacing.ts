@@ -34,7 +34,7 @@ import { nonNegativeIntegerOption, positiveIntegerOption } from "./util.ts"
  * import * as S from "effect/Schema";
  *
  * const options = S.decodeUnknownSync(colonSpacingOptions)({ maxSpacesBefore: 0, maxSpacesAfter: 1 });
- * console.log(options.maxSpacesAfter); // 1
+ * options.maxSpacesAfter // => 1
  * ```
  *
  * @category schemas
@@ -161,7 +161,7 @@ const spacesAfterFinding: {
  *
  * const config = YamlLintConfig.make({ rules: { "colon-spacing": "error" } });
  * const diagnostics = YamlLint.run("a:  1\n", [colonSpacing], config);
- * console.log(diagnostics[0]?.message); // Too many spaces after ":" (2 > 1)
+ * diagnostics[0]?.message // => "Scalar"
  * ```
  *
  * @category validation

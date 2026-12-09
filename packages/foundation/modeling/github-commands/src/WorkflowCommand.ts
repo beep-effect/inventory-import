@@ -190,7 +190,7 @@ export class WorkflowCommand {
    * Use a name the runner registers (`error`, `warning`, `notice`, `debug`, `group`, `endgroup`, `add-mask` and the
    * rest of its list). The runner tries its V2 parser first and, if the name is not registered, rejects the line, and
    * its legacy parser then reads the line for `##[` ANYWHERE in it: a `##[` in the data of a command with an
-   * unregistered name is therefore a command. {@link CommandNeutralizer} is the tool for text that is only data.
+   * unregistered name is therefore a command. `CommandNeutralizer` is the tool for text that is only data.
    *
    * @category formatting
    */

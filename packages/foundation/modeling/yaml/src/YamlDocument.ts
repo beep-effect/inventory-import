@@ -47,7 +47,7 @@ import { stringifyDocumentResult, stringifyErrorDiagnostic } from "./internal/st
  * import { YamlDirective } from "@beep/yaml/YamlDocument"
  *
  * const directive = YamlDirective.make({ name: "YAML", parameters: ["1.2"] })
- * console.log(directive.parameters[0]) // 1.2
+ * directive.parameters[0] // => "1.2"
  * ```
  *
  * @category models
@@ -111,7 +111,7 @@ export declare namespace YamlDirective {
  *   const doc = yield* YamlDocument.parse("# header\nname: Alice\n")
  *   return doc.errors.length; // 0 — no recovered errors
  * })
- * console.log(Effect.runSync(program)) // 0
+ * Effect.runSync(program) // => 0
  * ```
  *
  * @category models
@@ -188,7 +188,7 @@ export class YamlDocument extends S.Class<YamlDocument, { readonly brand: unique
    * import * as Effect from "effect/Effect"
    *
    * const document = Effect.runSync(YamlDocument.parse("---\nname: Alice\n"))
-   * console.log(document.hasDocumentStart) // true
+   * document.hasDocumentStart // => true
    * ```
    *
    * @category parsing
@@ -206,7 +206,7 @@ export class YamlDocument extends S.Class<YamlDocument, { readonly brand: unique
      * import { pipe } from "effect/Function"
      *
      * const document = Effect.runSync(pipe("---\nname: Alice\n", YamlDocument.parse(YamlParseOptions.make({}))))
-     * console.log(document.hasDocumentStart) // true
+     * document.hasDocumentStart // => true
      * ```
      */
     (options?: YamlParseOptions): (text: string) => Effect.Effect<YamlDocument, YamlParseError>
@@ -221,7 +221,7 @@ export class YamlDocument extends S.Class<YamlDocument, { readonly brand: unique
      * import * as Effect from "effect/Effect"
      *
      * const document = Effect.runSync(YamlDocument.parse("---\nname: Alice\n", YamlParseOptions.make({})))
-     * console.log(document.hasDocumentStart) // true
+     * document.hasDocumentStart // => true
      * ```
      */
     (text: string, options?: YamlParseOptions): Effect.Effect<YamlDocument, YamlParseError>
@@ -263,7 +263,7 @@ export class YamlDocument extends S.Class<YamlDocument, { readonly brand: unique
    * import * as Effect from "effect/Effect"
    *
    * const documents = Effect.runSync(YamlDocument.parseAll("---\na: 1\n---\nb: 2\n"))
-   * console.log(documents.length) // 2
+   * documents.length // => 2
    * ```
    *
    * @category parsing
@@ -281,7 +281,7 @@ export class YamlDocument extends S.Class<YamlDocument, { readonly brand: unique
      * import { pipe } from "effect/Function"
      *
      * const documents = Effect.runSync(pipe("---\na: 1\n---\nb: 2\n", YamlDocument.parseAll(YamlParseOptions.make({}))))
-     * console.log(documents.length) // 2
+     * documents.length // => 2
      * ```
      */
     (options?: YamlParseOptions): (text: string) => Effect.Effect<ReadonlyArray<YamlDocument>, YamlParseError>
@@ -296,7 +296,7 @@ export class YamlDocument extends S.Class<YamlDocument, { readonly brand: unique
      * import * as Effect from "effect/Effect"
      *
      * const documents = Effect.runSync(YamlDocument.parseAll("---\na: 1\n---\nb: 2\n", YamlParseOptions.make({})))
-     * console.log(documents.length) // 2
+     * documents.length // => 2
      * ```
      */
     (text: string, options?: YamlParseOptions): Effect.Effect<ReadonlyArray<YamlDocument>, YamlParseError>
@@ -345,7 +345,7 @@ export class YamlDocument extends S.Class<YamlDocument, { readonly brand: unique
    *
    * const schema = YamlDocument.schema()
    * const document = S.decodeUnknownSync(schema)("name: Alice\n")
-   * console.log(document.errors.length) // 0
+   * document.errors.length // => 0
    * ```
    *
    * @category schemas
@@ -386,8 +386,8 @@ export class YamlDocument extends S.Class<YamlDocument, { readonly brand: unique
    *
    * `YamlStringifyOptions.lineWidth` is not honored here: column-based
    * scalar folding exists only on the value path, through the entry points
-   * that accept stringify options ({@link Yaml.stringify} and
-   * {@link Yaml.stringifyResult}). The
+   * that accept stringify options (`Yaml.stringify` and
+   * `Yaml.stringifyResult`). The
    * document/node path threads `lineWidth` into its render context but
    * never reads it, so long scalars are emitted unfolded regardless of the
    * option. Callers that need folding should render the plain value
@@ -401,7 +401,7 @@ export class YamlDocument extends S.Class<YamlDocument, { readonly brand: unique
    * import * as Effect from "effect/Effect"
    *
    * const document = Effect.runSync(YamlDocument.parse("---\nname: Alice\n"))
-   * console.log(JSON.stringify(Effect.runSync(document.stringify()))) // "---\nname: Alice\n"
+   * Effect.runSync(document.stringify()) // => "---\nname: Alice\n"
    * ```
    *
    * @category serialization
@@ -430,7 +430,7 @@ export class YamlDocument extends S.Class<YamlDocument, { readonly brand: unique
    * const document = YamlDocument.make({
    *   contents: null, errors: [], warnings: [], directives: []
    * })
-   * console.log(document.toValue()) // null
+   * document.toValue() // => null
    * ```
    *
    * @category destructors
@@ -472,12 +472,13 @@ export declare namespace YamlDocument {
  *
  * ```ts
  * import { documentFromRaw } from "@beep/yaml/YamlDocument"
+ * import { RawYamlDocument } from "@beep/yaml/YamlRawDocument"
  *
- * const document = documentFromRaw({
+ * const document = documentFromRaw(RawYamlDocument.make({
  *   contents: null, errors: [], warnings: [], directives: [],
  *   hasDocumentStart: false, hasDocumentEnd: false, hasDocumentStartTab: false
- * }, "")
- * console.log(document.contents) // null
+ * }), "")
+ * document.contents // => null
  * ```
  *
  * @category constructors
@@ -496,7 +497,7 @@ export const documentFromRaw: {
    *   contents: null, errors: [], warnings: [], directives: [],
    *   hasDocumentStart: false, hasDocumentEnd: false, hasDocumentStartTab: false
    * })
-   * console.log(documentFromRaw(raw, "").contents) // null
+   * documentFromRaw(raw, "").contents // => null
    * ```
    */
   (raw: RawYamlDocument, text: string): YamlDocument
@@ -514,7 +515,7 @@ export const documentFromRaw: {
    *   contents: null, errors: [], warnings: [], directives: [],
    *   hasDocumentStart: false, hasDocumentEnd: false, hasDocumentStartTab: false
    * })
-   * console.log(pipe(raw, documentFromRaw("")).contents) // null
+   * pipe(raw, documentFromRaw("")).contents // => null
    * ```
    */
   (text: string): (raw: RawYamlDocument) => YamlDocument

@@ -66,7 +66,7 @@ const safeParseInt: {
  * import * as O from "effect/Option";
  *
  * const kinds = ["1", "1.0", "0x1"].map((raw) => O.getOrUndefined(classifyPlainNumeric(raw)))
- * console.log(kinds) // ["int", "float", "int"]
+ * kinds // => ["int", "float", "int"]
  * ```
  *
  * @category parsing
@@ -151,7 +151,8 @@ type ResolveScalarContext = readonly [
  * ```ts
  * import { resolveScalar } from "./scalars.ts";
  *
- * console.log(resolveScalar("42", ["plain"]), resolveScalar("42", ["double-quoted"])) // 42 42
+ * resolveScalar("42", ["plain"]) // => 42
+ * resolveScalar("42", ["double-quoted"]) // => "42"
  * ```
  *
  * @category parsing
@@ -166,7 +167,8 @@ export const resolveScalar: {
    * import { resolveScalar } from "./scalars.ts";
    * import { pipe } from "effect/Function"
    *
-   * console.log(pipe("42", resolveScalar(["plain"])), resolveScalar("42", ["double-quoted"])) // 42 42
+   * pipe("42", resolveScalar(["plain"])) // => 42
+   * resolveScalar("42", ["double-quoted"]) // => "42"
    * ```
    */
   ([style, tag, state, tagSpan]: ResolveScalarContext): (rawValue: string) => unknown
@@ -178,7 +180,8 @@ export const resolveScalar: {
    * ```ts
    * import { resolveScalar } from "./scalars.ts";
    *
-   * console.log(resolveScalar("42", ["plain"]), resolveScalar("42", ["double-quoted"])) // 42 42
+   * resolveScalar("42", ["plain"]) // => 42
+   * resolveScalar("42", ["double-quoted"]) // => "42"
    * ```
    */
   (rawValue: string, [style, tag, state, tagSpan]: ResolveScalarContext): unknown
@@ -198,10 +201,10 @@ export const resolveScalar: {
  *
  * ```ts
  * import { getScalarStyle } from "./scalars.ts";
- * import type { CstNode } from "../cst.ts";
+ * import { CstNode } from "../cst.ts";
  *
- * const node: CstNode = { type: "FlowScalar", source: "'hello'", offset: 0, length: 7 };
- * console.log(getScalarStyle(node)) // single-quoted
+ * const node: CstNode = CstNode.make({ type: "FlowScalar", source: "'hello'", offset: 0, length: 7 });
+ * getScalarStyle(node) // => "single-quoted"
  * ```
  *
  * @category parsing
@@ -230,10 +233,10 @@ export function getScalarStyle(node: CstNode): ScalarStyle {
  * ```ts
  * import { getBlockChomp } from "./scalars.ts";
  * import * as O from "effect/Option";
- * import type { CstNode } from "../cst.ts";
+ * import { CstNode } from "../cst.ts";
  *
- * const node: CstNode = { type: "BlockScalar", source: "|+", offset: 0, length: 2 };
- * console.log(O.getOrUndefined(getBlockChomp(node))) // keep
+ * const node: CstNode = CstNode.make({ type: "BlockScalar", source: "|+", offset: 0, length: 2 });
+ * O.getOrUndefined(getBlockChomp(node)) // => "keep"
  * ```
  *
  * @category parsing
@@ -268,10 +271,10 @@ const blockHeaderIndicators = (node: CstNode): O.Option<string> =>
  * ```ts
  * import { getBlockIndent } from "./scalars.ts";
  * import * as O from "effect/Option";
- * import type { CstNode } from "../cst.ts";
+ * import { CstNode } from "../cst.ts";
  *
- * const node: CstNode = { type: "BlockScalar", source: "|2", offset: 0, length: 2 };
- * console.log(O.getOrUndefined(getBlockIndent(node))) // 2
+ * const node: CstNode = CstNode.make({ type: "BlockScalar", source: "|2", offset: 0, length: 2 });
+ * O.getOrUndefined(getBlockIndent(node)) // => 2
  * ```
  *
  * @category parsing
@@ -305,10 +308,10 @@ function blockScalarHeaderComment(cst: CstNode): string | undefined {
  *
  * ```ts
  * import { getScalarValue } from "./scalars.ts";
- * import type { CstNode } from "../cst.ts";
+ * import { CstNode } from "../cst.ts";
  *
- * const node: CstNode = { type: "FlowScalar", source: " hello ", offset: 0, length: 7 };
- * console.log(getScalarValue(node)) // hello
+ * const node: CstNode = CstNode.make({ type: "FlowScalar", source: " hello ", offset: 0, length: 7 });
+ * getScalarValue(node) // => "hello"
  * ```
  *
  * @category parsing
@@ -321,11 +324,11 @@ export const getScalarValue: {
    *
    * ```ts
    * import { getScalarValue } from "./scalars.ts";
-   * import type { CstNode } from "../cst.ts";
+   * import { CstNode } from "../cst.ts";
    * import { pipe } from "effect/Function"
    *
-   * const node: CstNode = { type: "FlowScalar", source: " hello ", offset: 0, length: 7 };
-   * console.log(pipe(node, getScalarValue(undefined))) // hello
+   * const node: CstNode = CstNode.make({ type: "FlowScalar", source: " hello ", offset: 0, length: 7 });
+   * pipe(node, getScalarValue(undefined)) // => "hello"
    * ```
    */
   (fullText?: string): (node: CstNode) => string
@@ -336,10 +339,10 @@ export const getScalarValue: {
    *
    * ```ts
    * import { getScalarValue } from "./scalars.ts";
-   * import type { CstNode } from "../cst.ts";
+   * import { CstNode } from "../cst.ts";
    *
-   * const node: CstNode = { type: "FlowScalar", source: " hello ", offset: 0, length: 7 };
-   * console.log(getScalarValue(node, undefined)) // hello
+   * const node: CstNode = CstNode.make({ type: "FlowScalar", source: " hello ", offset: 0, length: 7 });
+   * getScalarValue(node, undefined) // => "hello"
    * ```
    */
   (node: CstNode, fullText?: string): string
@@ -493,7 +496,7 @@ function decodeDoubleQuoted(raw: string): string {
  * ```ts
  * import { foldFlowLines } from "./scalars.ts";
  *
- * console.log(foldFlowLines("hello\n  world")) // hello world
+ * foldFlowLines("hello\n  world") // => "hello world"
  * ```
  *
  * @category parsing
@@ -531,10 +534,10 @@ const foldContinuationLine: {
  *
  * ```ts
  * import { collectMultilineKey } from "./scalars.ts";
- * import type { CstNode } from "../cst.ts";
+ * import { CstNode } from "../cst.ts";
  *
- * const node: CstNode = { type: "FlowScalar", source: "hello", offset: 0, length: 5 };
- * console.log(collectMultilineKey([node], 0).value) // hello
+ * const node: CstNode = CstNode.make({ type: "FlowScalar", source: "hello", offset: 0, length: 5 });
+ * collectMultilineKey([node], 0).value // => "hello"
  * ```
  *
  * @category parsing
@@ -547,11 +550,11 @@ export const collectMultilineKey: {
    *
    * ```ts
    * import { collectMultilineKey } from "./scalars.ts";
-   * import type { CstNode } from "../cst.ts";
+   * import { CstNode } from "../cst.ts";
    * import { pipe } from "effect/Function"
    *
-   * const node: CstNode = { type: "FlowScalar", source: "hello", offset: 0, length: 5 };
-   * console.log(pipe([node], collectMultilineKey(0)).value) // hello
+   * const node: CstNode = CstNode.make({ type: "FlowScalar", source: "hello", offset: 0, length: 5 });
+   * pipe([node], collectMultilineKey(0)).value // => "hello"
    * ```
    */
   (startIdx: number): (children: ReadonlyArray<CstNode>) => { readonly value: string; readonly nextIdx: number }
@@ -562,10 +565,10 @@ export const collectMultilineKey: {
    *
    * ```ts
    * import { collectMultilineKey } from "./scalars.ts";
-   * import type { CstNode } from "../cst.ts";
+   * import { CstNode } from "../cst.ts";
    *
-   * const node: CstNode = { type: "FlowScalar", source: "hello", offset: 0, length: 5 };
-   * console.log(collectMultilineKey([node], 0).value) // hello
+   * const node: CstNode = CstNode.make({ type: "FlowScalar", source: "hello", offset: 0, length: 5 });
+   * collectMultilineKey([node], 0).value // => "hello"
    * ```
    */
   (children: ReadonlyArray<CstNode>, startIdx: number): { readonly value: string; readonly nextIdx: number }
@@ -581,7 +584,7 @@ export const collectMultilineKey: {
     }
     const first = firstChild.value
 
-    // decision: plain-continuation-lines
+    // https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-25-plain-continuation-lines.md
     const plain = isPlainFlowScalar(first)
     const seed = plain ? plainSourceText(first.source) : trimmed(first.source)
     const parts: string[] = [seed]
@@ -672,10 +675,10 @@ const skipChildrenOnLine: {
  *
  * ```ts
  * import { collectMultilinePlainScalar } from "./scalars.ts";
- * import type { CstNode } from "../cst.ts";
+ * import { CstNode } from "../cst.ts";
  *
- * const node: CstNode = { type: "FlowScalar", source: "hello", offset: 0, length: 5 };
- * console.log(collectMultilinePlainScalar([node], 0).value) // hello
+ * const node: CstNode = CstNode.make({ type: "FlowScalar", source: "hello", offset: 0, length: 5 });
+ * collectMultilinePlainScalar([node], 0).value // => "hello"
  * ```
  *
  * @category parsing
@@ -688,11 +691,11 @@ export const collectMultilinePlainScalar: {
    *
    * ```ts
    * import { collectMultilinePlainScalar } from "./scalars.ts";
-   * import type { CstNode } from "../cst.ts";
+   * import { CstNode } from "../cst.ts";
    * import { pipe } from "effect/Function"
    *
-   * const node: CstNode = { type: "FlowScalar", source: "hello", offset: 0, length: 5 };
-   * console.log(pipe([node], collectMultilinePlainScalar(0, undefined, undefined)).value) // hello
+   * const node: CstNode = CstNode.make({ type: "FlowScalar", source: "hello", offset: 0, length: 5 });
+   * pipe([node], collectMultilinePlainScalar(0, undefined, undefined)).value // => "hello"
    * ```
    */
   (
@@ -712,10 +715,10 @@ export const collectMultilinePlainScalar: {
    *
    * ```ts
    * import { collectMultilinePlainScalar } from "./scalars.ts";
-   * import type { CstNode } from "../cst.ts";
+   * import { CstNode } from "../cst.ts";
    *
-   * const node: CstNode = { type: "FlowScalar", source: "hello", offset: 0, length: 5 };
-   * console.log(collectMultilinePlainScalar([node], 0, undefined, undefined).value) // hello
+   * const node: CstNode = CstNode.make({ type: "FlowScalar", source: "hello", offset: 0, length: 5 });
+   * collectMultilinePlainScalar([node], 0, undefined, undefined).value // => "hello"
    * ```
    */
   (
@@ -890,7 +893,7 @@ const trimTrailingBlanks: {
   return contentEnd
 })
 
-// decision: plain-continuation-lines
+// https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-25-plain-continuation-lines.md
 const absorbMistokenizedLine: {
   (cur: PlainScalarCursor, child: CstNode): boolean
   (child: CstNode): (cur: PlainScalarCursor) => boolean
@@ -941,10 +944,10 @@ const isValueSepChild = (c: CstNode): boolean => c.source === ":"
  *
  * ```ts
  * import { findNextSignificantChild } from "./scalars.ts";
- * import type { CstNode } from "../cst.ts";
+ * import { CstNode } from "../cst.ts";
  *
- * const node: CstNode = { type: "FlowScalar", source: "hello", offset: 0, length: 5 };
- * console.log(findNextSignificantChild([{ type: "Newline", source: "\n", offset: 0, length: 1 }, node], 0)) // 1
+ * const node: CstNode = CstNode.make({ type: "FlowScalar", source: "hello", offset: 0, length: 5 });
+ * findNextSignificantChild([CstNode.make({ type: "Newline", source: "\n", offset: 0, length: 1 }), node], 0) // => 1
  * ```
  *
  * @category utilities
@@ -957,11 +960,11 @@ export const findNextSignificantChild: {
    *
    * ```ts
    * import { findNextSignificantChild } from "./scalars.ts";
-   * import type { CstNode } from "../cst.ts";
+   * import { CstNode } from "../cst.ts";
    * import { pipe } from "effect/Function"
    *
-   * const node: CstNode = { type: "FlowScalar", source: "hello", offset: 0, length: 5 };
-   * console.log(pipe([{ type: "Newline" as const, source: "\n", offset: 0, length: 1 }, node], findNextSignificantChild(0, undefined))) // 1
+   * const node: CstNode = CstNode.make({ type: "FlowScalar", source: "hello", offset: 0, length: 5 });
+   * pipe([CstNode.make({ type: "Newline" as const, source: "\n", offset: 0, length: 1 }), node], findNextSignificantChild(0, undefined)) // => 1
    * ```
    */
   (startIdx: number, stopAtDash?: boolean): (children: ReadonlyArray<CstNode>) => number | null
@@ -972,10 +975,10 @@ export const findNextSignificantChild: {
    *
    * ```ts
    * import { findNextSignificantChild } from "./scalars.ts";
-   * import type { CstNode } from "../cst.ts";
+   * import { CstNode } from "../cst.ts";
    *
-   * const node: CstNode = { type: "FlowScalar", source: "hello", offset: 0, length: 5 };
-   * console.log(findNextSignificantChild([{ type: "Newline", source: "\n", offset: 0, length: 1 }, node], 0, undefined)) // 1
+   * const node: CstNode = CstNode.make({ type: "FlowScalar", source: "hello", offset: 0, length: 5 });
+   * findNextSignificantChild([CstNode.make({ type: "Newline", source: "\n", offset: 0, length: 1 }), node], 0, undefined) // => 1
    * ```
    */
   (children: ReadonlyArray<CstNode>, startIdx: number, stopAtDash?: boolean): number | null
@@ -994,10 +997,10 @@ export const findNextSignificantChild: {
  *
  * ```ts
  * import { hasValueSepAfterInList } from "./scalars.ts";
- * import type { CstNode } from "../cst.ts";
+ * import { CstNode } from "../cst.ts";
  *
- * const node: CstNode = { type: "Whitespace", source: ":", offset: 0, length: 1 };
- * console.log(hasValueSepAfterInList([node], 0)) // true
+ * const node: CstNode = CstNode.make({ type: "Whitespace", source: ":", offset: 0, length: 1 });
+ * hasValueSepAfterInList([node], 0) // => true
  * ```
  *
  * @category predicates
@@ -1010,11 +1013,11 @@ export const hasValueSepAfterInList: {
    *
    * ```ts
    * import { hasValueSepAfterInList } from "./scalars.ts";
-   * import type { CstNode } from "../cst.ts";
+   * import { CstNode } from "../cst.ts";
    * import { pipe } from "effect/Function"
    *
-   * const node: CstNode = { type: "Whitespace", source: ":", offset: 0, length: 1 };
-   * console.log(pipe([node], hasValueSepAfterInList(0))) // true
+   * const node: CstNode = CstNode.make({ type: "Whitespace", source: ":", offset: 0, length: 1 });
+   * pipe([node], hasValueSepAfterInList(0)) // => true
    * ```
    */
   (startIdx: number): (children: ReadonlyArray<CstNode>) => boolean
@@ -1025,10 +1028,10 @@ export const hasValueSepAfterInList: {
    *
    * ```ts
    * import { hasValueSepAfterInList } from "./scalars.ts";
-   * import type { CstNode } from "../cst.ts";
+   * import { CstNode } from "../cst.ts";
    *
-   * const node: CstNode = { type: "Whitespace", source: ":", offset: 0, length: 1 };
-   * console.log(hasValueSepAfterInList([node], 0)) // true
+   * const node: CstNode = CstNode.make({ type: "Whitespace", source: ":", offset: 0, length: 1 });
+   * hasValueSepAfterInList([node], 0) // => true
    * ```
    */
   (children: ReadonlyArray<CstNode>, startIdx: number): boolean
@@ -1050,10 +1053,10 @@ export const hasValueSepAfterInList: {
  *
  * ```ts
  * import { hasBlockMapAfterInList } from "./scalars.ts";
- * import type { CstNode } from "../cst.ts";
+ * import { CstNode } from "../cst.ts";
  *
- * const node: CstNode = { type: "BlockMap", source: "", offset: 0, length: 0 };
- * console.log(hasBlockMapAfterInList([node], 0)) // true
+ * const node: CstNode = CstNode.make({ type: "BlockMap", source: "", offset: 0, length: 0 });
+ * hasBlockMapAfterInList([node], 0) // => true
  * ```
  *
  * @category predicates
@@ -1066,11 +1069,11 @@ export const hasBlockMapAfterInList: {
    *
    * ```ts
    * import { hasBlockMapAfterInList } from "./scalars.ts";
-   * import type { CstNode } from "../cst.ts";
+   * import { CstNode } from "../cst.ts";
    * import { pipe } from "effect/Function"
    *
-   * const node: CstNode = { type: "BlockMap", source: "", offset: 0, length: 0 };
-   * console.log(pipe([node], hasBlockMapAfterInList(0))) // true
+   * const node: CstNode = CstNode.make({ type: "BlockMap", source: "", offset: 0, length: 0 });
+   * pipe([node], hasBlockMapAfterInList(0)) // => true
    * ```
    */
   (startIdx: number): (children: ReadonlyArray<CstNode>) => boolean
@@ -1081,10 +1084,10 @@ export const hasBlockMapAfterInList: {
    *
    * ```ts
    * import { hasBlockMapAfterInList } from "./scalars.ts";
-   * import type { CstNode } from "../cst.ts";
+   * import { CstNode } from "../cst.ts";
    *
-   * const node: CstNode = { type: "BlockMap", source: "", offset: 0, length: 0 };
-   * console.log(hasBlockMapAfterInList([node], 0)) // true
+   * const node: CstNode = CstNode.make({ type: "BlockMap", source: "", offset: 0, length: 0 });
+   * hasBlockMapAfterInList([node], 0) // => true
    * ```
    */
   (children: ReadonlyArray<CstNode>, startIdx: number): boolean
@@ -1099,10 +1102,10 @@ export const hasBlockMapAfterInList: {
  *
  * ```ts
  * import { findValueSepOffset } from "./scalars.ts";
- * import type { CstNode } from "../cst.ts";
+ * import { CstNode } from "../cst.ts";
  *
- * const node: CstNode = { type: "Whitespace", source: ":", offset: 4, length: 1 };
- * console.log(findValueSepOffset([node], 0)) // 4
+ * const node: CstNode = CstNode.make({ type: "Whitespace", source: ":", offset: 4, length: 1 });
+ * findValueSepOffset([node], 0) // => 4
  * ```
  *
  * @category utilities
@@ -1115,11 +1118,11 @@ export const findValueSepOffset: {
    *
    * ```ts
    * import { findValueSepOffset } from "./scalars.ts";
-   * import type { CstNode } from "../cst.ts";
+   * import { CstNode } from "../cst.ts";
    * import { pipe } from "effect/Function"
    *
-   * const node: CstNode = { type: "Whitespace", source: ":", offset: 4, length: 1 };
-   * console.log(pipe([node], findValueSepOffset(0))) // 4
+   * const node: CstNode = CstNode.make({ type: "Whitespace", source: ":", offset: 4, length: 1 });
+   * pipe([node], findValueSepOffset(0)) // => 4
    * ```
    */
   (startIdx: number): (children: ReadonlyArray<CstNode>) => number
@@ -1130,10 +1133,10 @@ export const findValueSepOffset: {
    *
    * ```ts
    * import { findValueSepOffset } from "./scalars.ts";
-   * import type { CstNode } from "../cst.ts";
+   * import { CstNode } from "../cst.ts";
    *
-   * const node: CstNode = { type: "Whitespace", source: ":", offset: 4, length: 1 };
-   * console.log(findValueSepOffset([node], 0)) // 4
+   * const node: CstNode = CstNode.make({ type: "Whitespace", source: ":", offset: 4, length: 1 });
+   * findValueSepOffset([node], 0) // => 4
    * ```
    */
   (children: ReadonlyArray<CstNode>, startIdx: number): number
@@ -1149,10 +1152,10 @@ export const findValueSepOffset: {
  *
  * ```ts
  * import { hasValueSepBetween } from "./scalars.ts";
- * import type { CstNode } from "../cst.ts";
+ * import { CstNode } from "../cst.ts";
  *
- * const node: CstNode = { type: "Whitespace", source: ":", offset: 0, length: 1 };
- * console.log(hasValueSepBetween([node], 0, 1)) // true
+ * const node: CstNode = CstNode.make({ type: "Whitespace", source: ":", offset: 0, length: 1 });
+ * hasValueSepBetween([node], 0, 1) // => true
  * ```
  *
  * @category predicates
@@ -1165,11 +1168,11 @@ export const hasValueSepBetween: {
    *
    * ```ts
    * import { hasValueSepBetween } from "./scalars.ts";
-   * import type { CstNode } from "../cst.ts";
+   * import { CstNode } from "../cst.ts";
    * import { pipe } from "effect/Function"
    *
-   * const node: CstNode = { type: "Whitespace", source: ":", offset: 0, length: 1 };
-   * console.log(pipe([node], hasValueSepBetween(0, 1))) // true
+   * const node: CstNode = CstNode.make({ type: "Whitespace", source: ":", offset: 0, length: 1 });
+   * pipe([node], hasValueSepBetween(0, 1)) // => true
    * ```
    */
   (startIdx: number, endIdx: number): (children: ReadonlyArray<CstNode>) => boolean
@@ -1180,10 +1183,10 @@ export const hasValueSepBetween: {
    *
    * ```ts
    * import { hasValueSepBetween } from "./scalars.ts";
-   * import type { CstNode } from "../cst.ts";
+   * import { CstNode } from "../cst.ts";
    *
-   * const node: CstNode = { type: "Whitespace", source: ":", offset: 0, length: 1 };
-   * console.log(hasValueSepBetween([node], 0, 1)) // true
+   * const node: CstNode = CstNode.make({ type: "Whitespace", source: ":", offset: 0, length: 1 });
+   * hasValueSepBetween([node], 0, 1) // => true
    * ```
    */
   (children: ReadonlyArray<CstNode>, startIdx: number, endIdx: number): boolean
@@ -1209,11 +1212,11 @@ export const hasValueSepBetween: {
  *
  * ```ts
  * import { blockMapStartsWithValueSep } from "./scalars.ts";
- * import type { CstNode } from "../cst.ts";
+ * import { CstNode } from "../cst.ts";
  *
- * const node: CstNode = { type: "Whitespace", source: ":", offset: 0, length: 1 };
- * const map: CstNode = { type: "BlockMap", source: ":", offset: 0, length: 1, children: [node] };
- * console.log(blockMapStartsWithValueSep(map)) // true
+ * const node: CstNode = CstNode.make({ type: "Whitespace", source: ":", offset: 0, length: 1 });
+ * const map: CstNode = CstNode.make({ type: "BlockMap", source: ":", offset: 0, length: 1, children: [node] });
+ * blockMapStartsWithValueSep(map) // => true
  * ```
  *
  * @category predicates
@@ -1241,15 +1244,15 @@ const isNonBlankChild = (c: CstNode): boolean => !isBlank(c.source)
  *
  * ```ts
  * import { hasValueSepThroughPlainScalars } from "./scalars.ts";
- * import type { CstNode } from "../cst.ts";
+ * import { CstNode } from "../cst.ts";
  *
- * const node: CstNode = { type: "FlowScalar", source: "line", offset: 0, length: 4 };
+ * const node: CstNode = CstNode.make({ type: "FlowScalar", source: "line", offset: 0, length: 4 });
  * const children: CstNode[] = [
- *   { type: "Newline", source: "\n", offset: 0, length: 1 },
+ *   CstNode.make({ type: "Newline", source: "\n", offset: 0, length: 1 }),
  *   node,
- *   { type: "Whitespace", source: ":", offset: 5, length: 1 },
+ *   CstNode.make({ type: "Whitespace", source: ":", offset: 5, length: 1 }),
  * ];
- * console.log(hasValueSepThroughPlainScalars(children, 0)) // true
+ * hasValueSepThroughPlainScalars(children, 0) // => true
  * ```
  *
  * @category predicates
@@ -1262,16 +1265,16 @@ export const hasValueSepThroughPlainScalars: {
    *
    * ```ts
    * import { hasValueSepThroughPlainScalars } from "./scalars.ts";
-   * import type { CstNode } from "../cst.ts";
+   * import { CstNode } from "../cst.ts";
    * import { pipe } from "effect/Function"
    *
-   * const node: CstNode = { type: "FlowScalar", source: "line", offset: 0, length: 4 };
+   * const node: CstNode = CstNode.make({ type: "FlowScalar", source: "line", offset: 0, length: 4 });
    * const children: CstNode[] = [
-   *   { type: "Newline", source: "\n", offset: 0, length: 1 },
+   *   CstNode.make({ type: "Newline", source: "\n", offset: 0, length: 1 }),
    *   node,
-   *   { type: "Whitespace", source: ":", offset: 5, length: 1 },
+   *   CstNode.make({ type: "Whitespace", source: ":", offset: 5, length: 1 }),
    * ];
-   * console.log(pipe(children, hasValueSepThroughPlainScalars(0))) // true
+   * pipe(children, hasValueSepThroughPlainScalars(0)) // => true
    * ```
    */
   (startIdx: number): (children: ReadonlyArray<CstNode>) => boolean
@@ -1282,15 +1285,15 @@ export const hasValueSepThroughPlainScalars: {
    *
    * ```ts
    * import { hasValueSepThroughPlainScalars } from "./scalars.ts";
-   * import type { CstNode } from "../cst.ts";
+   * import { CstNode } from "../cst.ts";
    *
-   * const node: CstNode = { type: "FlowScalar", source: "line", offset: 0, length: 4 };
+   * const node: CstNode = CstNode.make({ type: "FlowScalar", source: "line", offset: 0, length: 4 });
    * const children: CstNode[] = [
-   *   { type: "Newline", source: "\n", offset: 0, length: 1 },
+   *   CstNode.make({ type: "Newline", source: "\n", offset: 0, length: 1 }),
    *   node,
-   *   { type: "Whitespace", source: ":", offset: 5, length: 1 },
+   *   CstNode.make({ type: "Whitespace", source: ":", offset: 5, length: 1 }),
    * ];
-   * console.log(hasValueSepThroughPlainScalars(children, 0)) // true
+   * hasValueSepThroughPlainScalars(children, 0) // => true
    * ```
    */
   (children: ReadonlyArray<CstNode>, startIdx: number): boolean
@@ -1353,10 +1356,10 @@ const contentIndex = ({
  *
  * ```ts
  * import { findNextContentInList } from "./scalars.ts";
- * import type { CstNode } from "../cst.ts";
+ * import { CstNode } from "../cst.ts";
  *
- * const node: CstNode = { type: "FlowScalar", source: "hello", offset: 0, length: 5 };
- * console.log(findNextContentInList([node], 0)?.idx) // 0
+ * const node: CstNode = CstNode.make({ type: "FlowScalar", source: "hello", offset: 0, length: 5 });
+ * findNextContentInList([node], 0)?.idx // => 0
  * ```
  *
  * @category utilities
@@ -1369,11 +1372,11 @@ export const findNextContentInList: {
    *
    * ```ts
    * import { findNextContentInList } from "./scalars.ts";
-   * import type { CstNode } from "../cst.ts";
+   * import { CstNode } from "../cst.ts";
    * import { pipe } from "effect/Function"
    *
-   * const node: CstNode = { type: "FlowScalar", source: "hello", offset: 0, length: 5 };
-   * console.log(pipe([node], findNextContentInList(0))?.idx) // 0
+   * const node: CstNode = CstNode.make({ type: "FlowScalar", source: "hello", offset: 0, length: 5 });
+   * pipe([node], findNextContentInList(0))?.idx // => 0
    * ```
    */
   (startIdx: number): (children: ReadonlyArray<CstNode>) => { readonly node: CstNode; readonly idx: number } | null
@@ -1384,10 +1387,10 @@ export const findNextContentInList: {
    *
    * ```ts
    * import { findNextContentInList } from "./scalars.ts";
-   * import type { CstNode } from "../cst.ts";
+   * import { CstNode } from "../cst.ts";
    *
-   * const node: CstNode = { type: "FlowScalar", source: "hello", offset: 0, length: 5 };
-   * console.log(findNextContentInList([node], 0)?.idx) // 0
+   * const node: CstNode = CstNode.make({ type: "FlowScalar", source: "hello", offset: 0, length: 5 });
+   * findNextContentInList([node], 0)?.idx // => 0
    * ```
    */
   (children: ReadonlyArray<CstNode>, startIdx: number): { readonly node: CstNode; readonly idx: number } | null
@@ -1412,10 +1415,10 @@ export const findNextContentInList: {
  * ```ts
  * import { findFirstContent } from "./scalars.ts";
  * import * as O from "effect/Option";
- * import type { CstNode } from "../cst.ts";
+ * import { CstNode } from "../cst.ts";
  *
- * const node: CstNode = { type: "FlowScalar", source: "hello", offset: 0, length: 5 };
- * console.log(findFirstContent([node]).pipe(O.map((c) => c.source), O.getOrUndefined)) // hello
+ * const node: CstNode = CstNode.make({ type: "FlowScalar", source: "hello", offset: 0, length: 5 });
+ * findFirstContent([node]).pipe(O.map((c) => c.source), O.getOrUndefined) // => "hello"
  * ```
  *
  * @category utilities
@@ -1436,10 +1439,10 @@ export function findFirstContent(children: ReadonlyArray<CstNode>): O.Option<Cst
  * ```ts
  * import { findLastContent } from "./scalars.ts";
  * import * as O from "effect/Option";
- * import type { CstNode } from "../cst.ts";
+ * import { CstNode } from "../cst.ts";
  *
- * const node: CstNode = { type: "FlowScalar", source: "hello", offset: 0, length: 5 };
- * console.log(findLastContent([node]).pipe(O.map((c) => c.source), O.getOrUndefined)) // hello
+ * const node: CstNode = CstNode.make({ type: "FlowScalar", source: "hello", offset: 0, length: 5 });
+ * findLastContent([node]).pipe(O.map((c) => c.source), O.getOrUndefined) // => "hello"
  * ```
  *
  * @category utilities
@@ -1461,10 +1464,10 @@ export function findLastContent(children: ReadonlyArray<CstNode>): O.Option<CstN
  *
  * ```ts
  * import { findNextContentChild } from "./scalars.ts";
- * import type { CstNode } from "../cst.ts";
+ * import { CstNode } from "../cst.ts";
  *
- * const node: CstNode = { type: "FlowScalar", source: "hello", offset: 0, length: 5 };
- * console.log(findNextContentChild([node], 0)?.source) // hello
+ * const node: CstNode = CstNode.make({ type: "FlowScalar", source: "hello", offset: 0, length: 5 });
+ * findNextContentChild([node], 0)?.source // => "hello"
  * ```
  *
  * @category utilities
@@ -1477,11 +1480,11 @@ export const findNextContentChild: {
    *
    * ```ts
    * import { findNextContentChild } from "./scalars.ts";
-   * import type { CstNode } from "../cst.ts";
+   * import { CstNode } from "../cst.ts";
    * import { pipe } from "effect/Function"
    *
-   * const node: CstNode = { type: "FlowScalar", source: "hello", offset: 0, length: 5 };
-   * console.log(pipe([node], findNextContentChild(0))?.source) // hello
+   * const node: CstNode = CstNode.make({ type: "FlowScalar", source: "hello", offset: 0, length: 5 });
+   * pipe([node], findNextContentChild(0))?.source // => "hello"
    * ```
    */
   (startIdx: number): (children: ReadonlyArray<CstNode>) => CstNode | null
@@ -1492,10 +1495,10 @@ export const findNextContentChild: {
    *
    * ```ts
    * import { findNextContentChild } from "./scalars.ts";
-   * import type { CstNode } from "../cst.ts";
+   * import { CstNode } from "../cst.ts";
    *
-   * const node: CstNode = { type: "FlowScalar", source: "hello", offset: 0, length: 5 };
-   * console.log(findNextContentChild([node], 0)?.source) // hello
+   * const node: CstNode = CstNode.make({ type: "FlowScalar", source: "hello", offset: 0, length: 5 });
+   * findNextContentChild([node], 0)?.source // => "hello"
    * ```
    */
   (children: ReadonlyArray<CstNode>, startIdx: number): CstNode | null
@@ -1511,10 +1514,10 @@ export const findNextContentChild: {
  *
  * ```ts
  * import { indexOfChild } from "./scalars.ts";
- * import type { CstNode } from "../cst.ts";
+ * import { CstNode } from "../cst.ts";
  *
- * const node: CstNode = { type: "FlowScalar", source: "hello", offset: 0, length: 5 };
- * console.log(indexOfChild([node], node)) // 0
+ * const node: CstNode = CstNode.make({ type: "FlowScalar", source: "hello", offset: 0, length: 5 });
+ * indexOfChild([node], node) // => 0
  * ```
  *
  * @category utilities
@@ -1527,11 +1530,11 @@ export const indexOfChild: {
    *
    * ```ts
    * import { indexOfChild } from "./scalars.ts";
-   * import type { CstNode } from "../cst.ts";
+   * import { CstNode } from "../cst.ts";
    * import { pipe } from "effect/Function"
    *
-   * const node: CstNode = { type: "FlowScalar", source: "hello", offset: 0, length: 5 };
-   * console.log(pipe([node], indexOfChild(node))) // 0
+   * const node: CstNode = CstNode.make({ type: "FlowScalar", source: "hello", offset: 0, length: 5 });
+   * pipe([node], indexOfChild(node)) // => 0
    * ```
    */
   (target: CstNode): (children: ReadonlyArray<CstNode>) => number
@@ -1542,10 +1545,10 @@ export const indexOfChild: {
    *
    * ```ts
    * import { indexOfChild } from "./scalars.ts";
-   * import type { CstNode } from "../cst.ts";
+   * import { CstNode } from "../cst.ts";
    *
-   * const node: CstNode = { type: "FlowScalar", source: "hello", offset: 0, length: 5 };
-   * console.log(indexOfChild([node], node)) // 0
+   * const node: CstNode = CstNode.make({ type: "FlowScalar", source: "hello", offset: 0, length: 5 });
+   * indexOfChild([node], node) // => 0
    * ```
    */
   (children: ReadonlyArray<CstNode>, target: CstNode): number
@@ -1567,10 +1570,10 @@ export const indexOfChild: {
  *
  * ```ts
  * import { hasValueSepAfter } from "./scalars.ts";
- * import type { CstNode } from "../cst.ts";
+ * import { CstNode } from "../cst.ts";
  *
- * const node: CstNode = { type: "Whitespace", source: ":", offset: 0, length: 1 };
- * console.log(hasValueSepAfter([node], 0)) // true
+ * const node: CstNode = CstNode.make({ type: "Whitespace", source: ":", offset: 0, length: 1 });
+ * hasValueSepAfter([node], 0) // => true
  * ```
  *
  * @category predicates
@@ -1583,11 +1586,11 @@ export const hasValueSepAfter: {
    *
    * ```ts
    * import { hasValueSepAfter } from "./scalars.ts";
-   * import type { CstNode } from "../cst.ts";
+   * import { CstNode } from "../cst.ts";
    * import { pipe } from "effect/Function"
    *
-   * const node: CstNode = { type: "Whitespace", source: ":", offset: 0, length: 1 };
-   * console.log(pipe([node], hasValueSepAfter(0))) // true
+   * const node: CstNode = CstNode.make({ type: "Whitespace", source: ":", offset: 0, length: 1 });
+   * pipe([node], hasValueSepAfter(0)) // => true
    * ```
    */
   (startIdx: number): (children: ReadonlyArray<CstNode>) => boolean
@@ -1598,10 +1601,10 @@ export const hasValueSepAfter: {
    *
    * ```ts
    * import { hasValueSepAfter } from "./scalars.ts";
-   * import type { CstNode } from "../cst.ts";
+   * import { CstNode } from "../cst.ts";
    *
-   * const node: CstNode = { type: "Whitespace", source: ":", offset: 0, length: 1 };
-   * console.log(hasValueSepAfter([node], 0)) // true
+   * const node: CstNode = CstNode.make({ type: "Whitespace", source: ":", offset: 0, length: 1 });
+   * hasValueSepAfter([node], 0) // => true
    * ```
    */
   (children: ReadonlyArray<CstNode>, startIdx: number): boolean
@@ -1619,7 +1622,7 @@ const valueSepAfterVerdict = (c: CstNode | undefined): boolean | undefined => {
   return c.source === ":" ? true : undefined
 }
 
-// decision: block-scalar-indentation
+// https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-25-block-scalar-indentation.md
 /**
  * A backward scan's place: the offset it reads next and the start of the line it stands on.
  *
@@ -1768,7 +1771,7 @@ const findColOnLine: {
  * import { scanWhile } from "./scalars.ts"
  *
  * const skipSpaces = scanWhile((ch) => ch === " ")
- * console.log(skipSpaces("   a", 0, 4)) // 3
+ * skipSpaces("   a", 0, 4) // => 3
  * ```
  *
  * @category constructors
@@ -2080,7 +2083,8 @@ const reportOverIndentedEmpty: {
  *
  * const state = createState("&a", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
  * const scalar = scalarWithMeta(null, NodeMeta.make({ anchor: "a" }), state, 2, 0)
- * console.log(scalar.anchor, scalar.value) // a null
+ * scalar.anchor // => "a"
+ * scalar.value // => null
  * ```
  *
  * @category constructors
@@ -2100,7 +2104,8 @@ export const scalarWithMeta: {
    *
    * const state = createState("&a", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
    * const scalar = pipe(null, scalarWithMeta(NodeMeta.make({ anchor: "a" }), state, 2, 0))
-   * console.log(scalar.anchor, scalar.value) // a null
+   * scalar.anchor // => "a"
+   * scalar.value // => null
    * ```
    */
   (meta: NodeMeta, state: ComposerState, offset: number, length: number): (value: unknown) => YamlScalar
@@ -2117,7 +2122,8 @@ export const scalarWithMeta: {
    *
    * const state = createState("&a", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
    * const scalar = scalarWithMeta(null, NodeMeta.make({ anchor: "a" }), state, 2, 0)
-   * console.log(scalar.anchor, scalar.value) // a null
+   * scalar.anchor // => "a"
+   * scalar.value // => null
    * ```
    */
   (value: unknown, meta: NodeMeta, state: ComposerState, offset: number, length: number): YamlScalar
@@ -2147,7 +2153,8 @@ export const scalarWithMeta: {
  *
  * const state = createState("!!str", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
  * const scalar = plainScalarWithMeta("", NodeMeta.make({ tag: "!!str" }), state, 5, 0)
- * console.log(JSON.stringify(scalar.value), scalar.tag) // "" !!str
+ * scalar.value // => ""
+ * scalar.tag // => "!!str"
  * ```
  *
  * @category constructors
@@ -2167,7 +2174,8 @@ export const plainScalarWithMeta: {
    *
    * const state = createState("!!str", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
    * const scalar = pipe("", plainScalarWithMeta(NodeMeta.make({ tag: "!!str" }), state, 5, 0))
-   * console.log(JSON.stringify(scalar.value), scalar.tag) // "" !!str
+   * scalar.value // => ""
+   * scalar.tag // => "!!str"
    * ```
    */
   (meta: NodeMeta, state: ComposerState, offset: number, length: number): (raw: string) => YamlScalar
@@ -2184,7 +2192,8 @@ export const plainScalarWithMeta: {
    *
    * const state = createState("!!str", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
    * const scalar = plainScalarWithMeta("", NodeMeta.make({ tag: "!!str" }), state, 5, 0)
-   * console.log(JSON.stringify(scalar.value), scalar.tag) // "" !!str
+   * scalar.value // => ""
+   * scalar.tag // => "!!str"
    * ```
    */
   (raw: string, meta: NodeMeta, state: ComposerState, offset: number, length: number): YamlScalar
@@ -2206,13 +2215,13 @@ export const plainScalarWithMeta: {
  * ```ts
  * import { ParseOptionsInput } from "../options.ts"
  * import { makeScalar } from "./scalars.ts";
- * import type { CstNode } from "../cst.ts";
+ * import { CstNode } from "../cst.ts";
  * import { createState } from "./state.ts";
  * import { composeFlowMap, composeFlowSeq } from "./flow.ts";
  *
- * const node: CstNode = { type: "FlowScalar", source: "42", offset: 0, length: 2 };
+ * const node: CstNode = CstNode.make({ type: "FlowScalar", source: "42", offset: 0, length: 2 });
  * const state = createState("42", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}));
- * console.log(makeScalar(node, state).value) // 42
+ * makeScalar(node, state).value // => 42
  * ```
  *
  * @category constructors
@@ -2226,14 +2235,14 @@ export const makeScalar: {
    * ```ts
    * import { ParseOptionsInput } from "../options.ts"
    * import { makeScalar } from "./scalars.ts";
-   * import type { CstNode } from "../cst.ts";
+   * import { CstNode } from "../cst.ts";
    * import { createState } from "./state.ts";
    * import { composeFlowMap, composeFlowSeq } from "./flow.ts";
    * import { pipe } from "effect/Function"
    *
-   * const node: CstNode = { type: "FlowScalar", source: "42", offset: 0, length: 2 };
+   * const node: CstNode = CstNode.make({ type: "FlowScalar", source: "42", offset: 0, length: 2 });
    * const state = createState("42", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}));
-   * console.log(pipe(node, makeScalar(state, undefined)).value) // 42
+   * pipe(node, makeScalar(state, undefined)).value // => 42
    * ```
    */
   (state: ComposerState, meta?: NodeMeta): (cst: CstNode) => YamlScalar
@@ -2245,13 +2254,13 @@ export const makeScalar: {
    * ```ts
    * import { ParseOptionsInput } from "../options.ts"
    * import { makeScalar } from "./scalars.ts";
-   * import type { CstNode } from "../cst.ts";
+   * import { CstNode } from "../cst.ts";
    * import { createState } from "./state.ts";
    * import { composeFlowMap, composeFlowSeq } from "./flow.ts";
    *
-   * const node: CstNode = { type: "FlowScalar", source: "42", offset: 0, length: 2 };
+   * const node: CstNode = CstNode.make({ type: "FlowScalar", source: "42", offset: 0, length: 2 });
    * const state = createState("42", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}));
-   * console.log(makeScalar(node, state, undefined).value) // 42
+   * makeScalar(node, state, undefined).value // => 42
    * ```
    */
   (cst: CstNode, state: ComposerState, meta?: NodeMeta): YamlScalar
@@ -2276,7 +2285,7 @@ export const makeScalar: {
   }
 )
 
-// decision: comments-on-nodes
+// https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-25-comments-on-nodes.md
 const scalarDecorations = ({
   cst,
   meta,
@@ -2322,7 +2331,8 @@ const rawSpelling: {
  * ```ts
  * import { shouldPreserveRaw } from "./scalars.ts";
  *
- * console.log(shouldPreserveRaw("0x10", 16), shouldPreserveRaw("16", 16)) // true false
+ * shouldPreserveRaw("0x10", 16) // => true
+ * shouldPreserveRaw("16", 16) // => false
  * ```
  *
  * @category predicates
@@ -2337,7 +2347,8 @@ export const shouldPreserveRaw: {
    * import { shouldPreserveRaw } from "./scalars.ts";
    * import { pipe } from "effect/Function"
    *
-   * console.log(pipe("0x10", shouldPreserveRaw(16)), shouldPreserveRaw("16", 16)) // true false
+   * pipe("0x10", shouldPreserveRaw(16)) // => true
+   * shouldPreserveRaw("16", 16) // => false
    * ```
    */
   (value: unknown): (rawValue: string) => boolean
@@ -2349,7 +2360,8 @@ export const shouldPreserveRaw: {
    * ```ts
    * import { shouldPreserveRaw } from "./scalars.ts";
    *
-   * console.log(shouldPreserveRaw("0x10", 16), shouldPreserveRaw("16", 16)) // true false
+   * shouldPreserveRaw("0x10", 16) // => true
+   * shouldPreserveRaw("16", 16) // => false
    * ```
    */
   (rawValue: string, value: unknown): boolean

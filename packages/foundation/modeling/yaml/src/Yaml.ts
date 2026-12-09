@@ -68,7 +68,7 @@ import { YamlTokenKind } from "./internal/token.ts"
  *
  * const options = YamlParseOptions.make({ maxAliasCount: 50 });
  * const parsed = Yaml.parse("a: 1", options);
- * console.log(JSON.stringify(Effect.runSync(parsed))) // {"a":1}
+ * Effect.runSync(parsed) // => {"a":1}
  * ```
  *
  * @category models
@@ -167,7 +167,7 @@ export declare namespace YamlParseOptions {
  * // key:
  * //   - a
  * //   - b
- * console.log(Effect.runSync(yaml) === "key:\n  - a\n  - b\n") // true
+ * Effect.runSync(yaml) === "key:\n  - a\n  - b\n" // => true
  * ```
  *
  * @category models
@@ -341,9 +341,9 @@ export declare namespace YamlStringifyOptions {
  *
  * const result = Yaml.parseResult("a: [");
  * if (Result.isFailure(result)) {
- *   console.log(result.failure instanceof YamlParseError) // true
+ *   result.failure instanceof YamlParseError // => true
  * }
- * console.log(Result.isFailure(result)) // true
+ * Result.isFailure(result) // => true
  * ```
  *
  * @category errors
@@ -385,7 +385,7 @@ export class YamlParseError extends S.TaggedError<YamlParseError, { readonly bra
    *   offset: 0, length: 0, line: 0, character: 0
    * });
    * const error = YamlParseError.make({ diagnostics: [diagnostic], input: "" });
-   * console.log(error.message) // YAML parse failed with 1 error: UnexpectedToken at 1:1
+   * error.message // => "YAML parse failed with 1 error: UnexpectedToken at 1:1"
    * ```
    *
    * @category getters
@@ -431,7 +431,7 @@ export declare namespace YamlParseError {
  *   offset: 0, length: 0, line: 0, character: 0
  * });
  * const error = YamlStringifyError.make({ diagnostics: [diagnostic], value: {} });
- * console.log(error.message) // YAML stringify failed: Circular reference
+ * error.message // => "YAML stringify failed: Circular reference"
  * ```
  *
  * @category errors
@@ -475,7 +475,7 @@ export class YamlStringifyError extends S.TaggedError<YamlStringifyError, { read
    *   offset: 0, length: 0, line: 0, character: 0
    * });
    * const error = YamlStringifyError.make({ diagnostics: [diagnostic], value: {} });
-   * console.log(error.message) // YAML stringify failed: Circular reference
+   * error.message // => "YAML stringify failed: Circular reference"
    * ```
    *
    * @category getters
@@ -692,7 +692,7 @@ const commentSpans: {
  *   const value = yield* Yaml.parse("name: Alice\nage: 30");
  *   return value; // { name: "Alice", age: 30 }
  * });
- * console.log(JSON.stringify(Effect.runSync(program))) // {"name":"Alice","age":30}
+ * Effect.runSync(program) // => {"name":"Alice","age":30}
  * ```
  *
  * @category converting
@@ -728,7 +728,7 @@ export class Yaml {
    * import * as Effect from "effect/Effect";
    *
    * const parsed = Effect.runSync(Yaml.parse("a: &value 1\nb: *value"));
-   * console.log(JSON.stringify(parsed)) // {"a":1,"b":1}
+   * parsed // => {"a":1,"b":1}
    * ```
    *
    * @category parsing
@@ -745,7 +745,7 @@ export class Yaml {
      * import { pipe } from "effect/Function"
      *
      * const parsed = Effect.runSync(pipe("a: 1", Yaml.parse(YamlParseOptions.make({}))))
-     * console.log(JSON.stringify(parsed)) // {"a":1}
+     * parsed // => {"a":1}
      * ```
      */
     (options?: YamlParseOptions): (text: string) => Effect.Effect<unknown, YamlParseError>
@@ -759,7 +759,7 @@ export class Yaml {
      * import * as Effect from "effect/Effect"
      *
      * const parsed = Effect.runSync(Yaml.parse("a: &value 1\nb: *value", YamlParseOptions.make({ strict: true })))
-     * console.log(JSON.stringify(parsed)) // {"a":1,"b":1}
+     * parsed // => {"a":1,"b":1}
      * ```
      */
     (text: string, options?: YamlParseOptions): Effect.Effect<unknown, YamlParseError>
@@ -797,7 +797,7 @@ export class Yaml {
    * import * as Effect from "effect/Effect";
    *
    * const values = Effect.runSync(Yaml.parseAll("a: 1\n---\nb: 2\n"));
-   * console.log(JSON.stringify(values)) // [{"a":1},{"b":2}]
+   * values // => [{"a":1},{"b":2}]
    * ```
    *
    * @category parsing
@@ -814,7 +814,7 @@ export class Yaml {
      * import { pipe } from "effect/Function"
      *
      * const values = Effect.runSync(pipe("a: 1\n---\nb: 2\n", Yaml.parseAll(YamlParseOptions.make({}))))
-     * console.log(values.length) // 2
+     * values.length // => 2
      * ```
      */
     (options?: YamlParseOptions): (text: string) => Effect.Effect<ReadonlyArray<unknown>, YamlParseError>
@@ -828,7 +828,7 @@ export class Yaml {
      * import * as Effect from "effect/Effect"
      *
      * const values = Effect.runSync(Yaml.parseAll("a: 1\n---\nb: 2\n", YamlParseOptions.make({})))
-     * console.log(JSON.stringify(values)) // [{"a":1},{"b":2}]
+     * values // => [{"a":1},{"b":2}]
      * ```
      */
     (text: string, options?: YamlParseOptions): Effect.Effect<ReadonlyArray<unknown>, YamlParseError>
@@ -849,7 +849,7 @@ export class Yaml {
    * **Details**
    *
    * A `"<<"` object key is emitted **quoted** (`'<<': …`). This is the
-   * opposite of the document path ({@link YamlFormat.format} and
+   * opposite of the document path (`YamlFormat.format` and
    * `YamlDocument#stringify`), which leaves a parsed plain `<<` key unquoted
    * so it keeps its merge-key meaning, and the asymmetry is deliberate: a
    * `"<<"` key on a plain JavaScript object is an ordinary string key that
@@ -867,7 +867,7 @@ export class Yaml {
    * import * as Effect from "effect/Effect";
    *
    * const text = Effect.runSync(Yaml.stringify({ "<<": "value" }));
-   * console.log(text === "'<<': value\n") // true
+   * text === "'<<': value\n" // => true
    * ```
    *
    * @category serialization
@@ -896,7 +896,7 @@ export class Yaml {
    * import * as Effect from "effect/Effect";
    *
    * const text = Effect.runSync(Yaml.stringifyWith({ key: ["a"] }, YamlStringifyOptions.make({ indentSequences: true })));
-   * console.log(text === "key:\n  - a\n") // true
+   * text === "key:\n  - a\n" // => true
    * ```
    *
    * @category serialization
@@ -913,7 +913,7 @@ export class Yaml {
      * import { pipe } from "effect/Function"
      *
      * const text = Effect.runSync(pipe({ key: ["a"] }, Yaml.stringifyWith(YamlStringifyOptions.make({ indentSequences: true }))))
-     * console.log(text === "key:\n  - a\n") // true
+     * text === "key:\n  - a\n" // => true
      * ```
      */
     (options: YamlStringifyOptions): (value: unknown) => Effect.Effect<string, YamlStringifyError>
@@ -927,7 +927,7 @@ export class Yaml {
      * import * as Effect from "effect/Effect"
      *
      * const text = Effect.runSync(Yaml.stringifyWith({ key: ["a"] }, YamlStringifyOptions.make({ indentSequences: true })))
-     * console.log(text === "key:\n  - a\n") // true
+     * text === "key:\n  - a\n" // => true
      * ```
      */
     (value: unknown, options: YamlStringifyOptions): Effect.Effect<string, YamlStringifyError>
@@ -961,11 +961,11 @@ export class Yaml {
    *
    * const result = Yaml.parseResult("name: Alice\nage: 30");
    * if (Result.isSuccess(result)) {
-   *   console.log(JSON.stringify(result.success)) // {"name":"Alice","age":30}
+   *   result.success // => {"name":"Alice","age":30}
    * } else {
-   *   console.log(result.failure.message); // YamlParseError summary on failure
+   *   result.failure.message.length > 0 // => true
    * }
-   * console.log(Result.isSuccess(result)) // true
+   * Result.isSuccess(result) // => true
    * ```
    *
    * @category parsing
@@ -982,7 +982,7 @@ export class Yaml {
      * import * as Result from "effect/Result"
      *
      * const result = pipe("name: Alice", Yaml.parseResult(YamlParseOptions.make({})))
-     * console.log(Result.isSuccess(result)) // true
+     * Result.isSuccess(result) // => true
      * ```
      */
     (options?: YamlParseOptions): (text: string) => Result.Result<unknown, YamlParseError>
@@ -996,7 +996,7 @@ export class Yaml {
      * import * as Result from "effect/Result"
      *
      * const result = Yaml.parseResult("name: Alice", YamlParseOptions.make({}))
-     * console.log(Result.isSuccess(result)) // true
+     * Result.isSuccess(result) // => true
      * ```
      */
     (text: string, options?: YamlParseOptions): Result.Result<unknown, YamlParseError>
@@ -1038,11 +1038,11 @@ export class Yaml {
    * // Whole-stream validity check: fails if a document is invalid.
    * const result = Yaml.parseAllResult("a: 1\n---\nb: 2\n");
    * if (Result.isSuccess(result)) {
-   *   console.log(JSON.stringify(result.success)) // [{"a":1},{"b":2}]
+   *   result.success // => [{"a":1},{"b":2}]
    * } else {
-   *   console.log(result.failure.message); // YamlParseError aggregating every fatal diagnostic
+   *   result.failure.message.length > 0 // => true
    * }
-   * console.log(Result.isSuccess(result)) // true
+   * Result.isSuccess(result) // => true
    * ```
    *
    * @category parsing
@@ -1059,7 +1059,7 @@ export class Yaml {
      * import * as Result from "effect/Result"
      *
      * const result = pipe("a: 1\n---\nb: 2\n", Yaml.parseAllResult(YamlParseOptions.make({})))
-     * console.log(Result.isSuccess(result)) // true
+     * Result.isSuccess(result) // => true
      * ```
      */
     (options?: YamlParseOptions): (text: string) => Result.Result<ReadonlyArray<unknown>, YamlParseError>
@@ -1073,7 +1073,7 @@ export class Yaml {
      * import * as Result from "effect/Result"
      *
      * const result = Yaml.parseAllResult("a: 1\n---\nb: 2\n", YamlParseOptions.make({}))
-     * console.log(Result.isSuccess(result)) // true
+     * Result.isSuccess(result) // => true
      * ```
      */
     (text: string, options?: YamlParseOptions): Result.Result<ReadonlyArray<unknown>, YamlParseError>
@@ -1103,11 +1103,11 @@ export class Yaml {
    *
    * const result = Yaml.stringifyResult({ name: "Alice" });
    * if (Result.isFailure(result)) {
-   *   console.log(result.failure.message); // YamlStringifyError summary on failure
+   *   result.failure.message.length > 0 // => true
    * } else {
-   *   console.log(result.success === "name: Alice\n") // true
+   *   result.success === "name: Alice\n" // => true
    * }
-   * console.log(Result.isSuccess(result)) // true
+   * Result.isSuccess(result) // => true
    * ```
    *
    * @category serialization
@@ -1134,7 +1134,7 @@ export class Yaml {
    * import * as Result from "effect/Result";
    *
    * const result = Yaml.stringifyResultWith([1, 2], YamlStringifyOptions.make({ defaultCollectionStyle: "flow" }));
-   * console.log(Result.isSuccess(result)) // true
+   * Result.isSuccess(result) // => true
    * ```
    *
    * @category serialization
@@ -1151,7 +1151,7 @@ export class Yaml {
      * import * as Result from "effect/Result"
      *
      * const result = pipe([1, 2], Yaml.stringifyResultWith(YamlStringifyOptions.make({ defaultCollectionStyle: "flow" })))
-     * console.log(Result.isSuccess(result)) // true
+     * Result.isSuccess(result) // => true
      * ```
      */
     (options: YamlStringifyOptions): (value: unknown) => Result.Result<string, YamlStringifyError>
@@ -1165,7 +1165,7 @@ export class Yaml {
      * import * as Result from "effect/Result"
      *
      * const result = Yaml.stringifyResultWith([1, 2], YamlStringifyOptions.make({ defaultCollectionStyle: "flow" }))
-     * console.log(Result.isSuccess(result)) // true
+     * Result.isSuccess(result) // => true
      * ```
      */
     (value: unknown, options: YamlStringifyOptions): Result.Result<string, YamlStringifyError>
@@ -1192,7 +1192,7 @@ export class Yaml {
    * import { Yaml } from "@beep/yaml/Yaml";
    *
    * const text = Yaml.stripComments('name: "# content" # comment\n');
-   * console.log(text === 'name: "# content" \n') // true
+   * text === 'name: "# content" \n' // => true
    * ```
    *
    * @category utilities
@@ -1218,7 +1218,7 @@ export class Yaml {
    * ```ts
    * import { Yaml } from "@beep/yaml/Yaml";
    *
-   * console.log(Yaml.stripCommentsWith("a: 1 # c\n", " ") === "a: 1    \n") // true
+   * Yaml.stripCommentsWith("a: 1 # c\n", " ") === "a: 1    \n" // => true
    * ```
    *
    * @category utilities
@@ -1233,7 +1233,7 @@ export class Yaml {
      * import { Yaml } from "@beep/yaml/Yaml"
      * import { pipe } from "effect/Function"
      *
-     * console.log(pipe("a: 1 # c\n", Yaml.stripCommentsWith(" ")) === "a: 1    \n") // true
+     * pipe("a: 1 # c\n", Yaml.stripCommentsWith(" ")) === "a: 1    \n" // => true
      * ```
      */
     (replaceCh: string): (text: string) => string
@@ -1245,7 +1245,7 @@ export class Yaml {
      * ```ts
      * import { Yaml } from "@beep/yaml/Yaml"
      *
-     * console.log(Yaml.stripCommentsWith("a: 1 # c\n", " ") === "a: 1    \n") // true
+     * Yaml.stripCommentsWith("a: 1 # c\n", " ") === "a: 1    \n" // => true
      * ```
      */
     (text: string, replaceCh: string): string
@@ -1272,7 +1272,7 @@ export class Yaml {
    * ```ts
    * import { Yaml } from "@beep/yaml/Yaml";
    *
-   * console.log(Yaml.equals("a: 1\nb: 2", "b: 2 # second\na: 1")) // true
+   * Yaml.equals("a: 1\nb: 2", "b: 2 # second\na: 1") // => true
    * ```
    *
    * @category predicates
@@ -1286,7 +1286,7 @@ export class Yaml {
      * ```ts
      * import { Yaml } from "@beep/yaml/Yaml"
      *
-     * console.log(Yaml.equals("a: 1\nb: 2", "b: 2 # second\na: 1")) // true
+     * Yaml.equals("a: 1\nb: 2", "b: 2 # second\na: 1") // => true
      * ```
      */
     (a: string, b: string): boolean
@@ -1299,7 +1299,7 @@ export class Yaml {
      * import { Yaml } from "@beep/yaml/Yaml"
      * import { pipe } from "effect/Function"
      *
-     * console.log(pipe("a: 1\nb: 2", Yaml.equals("b: 2 # second\na: 1"))) // true
+     * pipe("a: 1\nb: 2", Yaml.equals("b: 2 # second\na: 1")) // => true
      * ```
      */
     (b: string): (a: string) => boolean
@@ -1327,7 +1327,7 @@ export class Yaml {
    * ```ts
    * import { Yaml } from "@beep/yaml/Yaml";
    *
-   * console.log(Yaml.equalsValue("a: 1 # comment", { a: 1 })) // true
+   * Yaml.equalsValue("a: 1 # comment", { a: 1 }) // => true
    * ```
    *
    * @category predicates
@@ -1341,7 +1341,7 @@ export class Yaml {
      * ```ts
      * import { Yaml } from "@beep/yaml/Yaml"
      *
-     * console.log(Yaml.equalsValue("a: 1 # comment", { a: 1 })) // true
+     * Yaml.equalsValue("a: 1 # comment", { a: 1 }) // => true
      * ```
      */
     (text: string, value: unknown): boolean
@@ -1354,7 +1354,7 @@ export class Yaml {
      * import { Yaml } from "@beep/yaml/Yaml"
      * import { pipe } from "effect/Function"
      *
-     * console.log(pipe("a: 1 # comment", Yaml.equalsValue({ a: 1 }))) // true
+     * pipe("a: 1 # comment", Yaml.equalsValue({ a: 1 })) // => true
      * ```
      */
     (value: unknown): (text: string) => boolean
@@ -1384,7 +1384,7 @@ export class Yaml {
    *
    * const codec = Yaml.fromString();
    * const value = Effect.runSync(S.decodeUnknownEffect(codec)("a: 1"));
-   * console.log(JSON.stringify(value)) // {"a":1}
+   * value // => {"a":1}
    * ```
    *
    * @category schemas
@@ -1420,7 +1420,7 @@ export class Yaml {
    * import * as S from "effect/Schema";
    *
    * const value = Effect.runSync(S.decodeUnknownEffect(Yaml.YamlFromString)("a: 1"));
-   * console.log(JSON.stringify(value)) // {"a":1}
+   * value // => {"a":1}
    * ```
    *
    * @category schemas
@@ -1452,7 +1452,7 @@ export class Yaml {
    *
    * const codec = Yaml.allFromString();
    * const values = Effect.runSync(S.decodeUnknownEffect(codec)("a: 1\n---\nb: 2"));
-   * console.log(JSON.stringify(values)) // [{"a":1},{"b":2}]
+   * values // => [{"a":1},{"b":2}]
    * ```
    *
    * @category schemas
@@ -1509,7 +1509,7 @@ export class Yaml {
    * const Config = S.Struct({ port: S.Finite });
    * const ConfigFromYaml = Yaml.schema(Config);
    * const config = Effect.runSync(S.decodeUnknownEffect(ConfigFromYaml)("port: 3000"));
-   * console.log(config.port) // 3000
+   * config.port // => 3000
    * ```
    *
    * @category schemas
@@ -1555,8 +1555,8 @@ export class Yaml {
    *   return { value, text };
    * });
    * const result = Effect.runSync(program);
-   * console.log(result.value.port) // 3000
-   * console.log(result.text === "port: 3000\n") // true
+   * result.value.port // => 3000
+   * result.text === "port: 3000\n" // => true
    * ```
    *
    * @category codecs

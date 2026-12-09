@@ -18,7 +18,7 @@ import type { YamlErrorCode } from "../YamlDiagnostic.schema.ts"
  * ```ts
  * import { YAML_LEX_ERROR_CODES } from "./diagnostics.ts"
  *
- * console.log(YAML_LEX_ERROR_CODES[0]) // UnexpectedCharacter
+ * YAML_LEX_ERROR_CODES[0] // => "UnexpectedCharacter"
  * ```
  *
  * @category constants
@@ -44,7 +44,7 @@ export const YAML_LEX_ERROR_CODES = [
  * ```ts
  * import { YAML_PARSE_ERROR_CODES } from "./diagnostics.ts"
  *
- * console.log(YAML_PARSE_ERROR_CODES[0]) // InvalidIndentation
+ * YAML_PARSE_ERROR_CODES[0] // => "InvalidIndentation"
  * ```
  *
  * @category constants
@@ -69,7 +69,7 @@ export const YAML_PARSE_ERROR_CODES = [
  * ```ts
  * import { YAML_COMPOSE_ERROR_CODES } from "./diagnostics.ts"
  *
- * console.log(YAML_COMPOSE_ERROR_CODES[0]) // UndefinedAlias
+ * YAML_COMPOSE_ERROR_CODES[0] // => "UndefinedAlias"
  * ```
  *
  * @category constants
@@ -98,7 +98,7 @@ export const YAML_COMPOSE_ERROR_CODES = [
  * ```ts
  * import { YAML_STRINGIFY_ERROR_CODES } from "./diagnostics.ts"
  *
- * console.log(YAML_STRINGIFY_ERROR_CODES[0]) // CircularReference
+ * YAML_STRINGIFY_ERROR_CODES[0] // => "CircularReference"
  * ```
  *
  * @category constants
@@ -138,7 +138,7 @@ export const YAML_STRINGIFY_ERROR_CODES = ["CircularReference"] as const
  * ```ts
  * import { YAML_MODIFY_ERROR_CODES } from "./diagnostics.ts"
  *
- * console.log(YAML_MODIFY_ERROR_CODES[0]) // EmptyDocument
+ * YAML_MODIFY_ERROR_CODES[0] // => "EmptyDocument"
  * ```
  *
  * @category constants
@@ -165,8 +165,8 @@ export const YAML_MODIFY_ERROR_CODES = [
  * import { FATAL_CODES } from "./diagnostics.ts"
  * import * as HashSet from "effect/HashSet"
  *
- * console.log(HashSet.has(FATAL_CODES, "UndefinedAlias")) // true
- * console.log(HashSet.has(FATAL_CODES, "DuplicateKey")) // false
+ * HashSet.has(FATAL_CODES, "UndefinedAlias") // => true
+ * HashSet.has(FATAL_CODES, "DuplicateKey") // => false
  * ```
  *
  * @category constants
@@ -193,7 +193,7 @@ export const FATAL_CODES: HashSet.HashSet<YamlErrorCode> = HashSet.fromIterable(
  * ```ts
  * import { isFatalCode } from "./diagnostics.ts"
  *
- * console.log(isFatalCode("UndefinedAlias")) // true
+ * isFatalCode("UndefinedAlias") // => true
  * ```
  *
  * @category predicates

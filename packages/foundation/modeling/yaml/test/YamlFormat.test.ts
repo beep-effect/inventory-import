@@ -1116,7 +1116,7 @@ describe("YamlFormat", () => {
     )
   })
 
-  // decision: plain-merge-key-stays-plain
+  // https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-26-plain-merge-key-stays-plain.md
   describe("merge key", () => {
     it("leaves a plain merge key unquoted", () => {
       const text = "base: &base\n  a: 1\nderived:\n  <<: *base\n  b: 2\n"

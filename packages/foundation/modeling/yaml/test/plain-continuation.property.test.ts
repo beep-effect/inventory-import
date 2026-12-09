@@ -12,7 +12,7 @@ import { parse } from "yaml"
 
 import { Yaml } from "@beep/yaml/Yaml"
 
-// decision: plain-continuation-lines
+// https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-25-plain-continuation-lines.md
 import { fcRuns } from "./support/fcRuns.ts"
 
 const runs = { arbitrary: fcRuns(200) }

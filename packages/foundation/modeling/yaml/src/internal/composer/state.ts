@@ -47,7 +47,7 @@ let singleEntryMemoLineStarts: ReadonlyArray<number> = []
  * ```ts
  * import { getLineStarts } from "./state.ts"
  *
- * console.log(getLineStarts("a\nb\n").join(",")) // 0,2,4
+ * getLineStarts("a\nb\n").join(",") // => "0,2,4"
  * ```
  *
  * @category utilities
@@ -79,7 +79,7 @@ export function getLineStarts(text: string): ReadonlyArray<number> {
  * import { LineColumn } from "./state.ts"
  *
  * const position = LineColumn.make({ line: 0, column: 1 })
- * console.log(position.column) // 1
+ * position.column // => 1
  * ```
  *
  * @category schemas
@@ -123,7 +123,7 @@ export declare namespace LineColumn {
  * import { lineCol } from "./state.ts"
  *
  * const position = lineCol("\uFEFFabc", 2)
- * console.log(`${position.line}:${position.column}`) // 0:1
+ * `${position.line}:${position.column}` // => "0:1"
  * ```
  *
  * @category utilities
@@ -156,8 +156,8 @@ export function lineCol(...[text, offset]: [text: string, offset: number]): Line
  * ```ts
  * import { sameLine } from "./state.ts"
  *
- * console.log(sameLine("ab\ncd", 0, 1)) // true
- * console.log(sameLine("ab\ncd", 0, 3)) // false
+ * sameLine("ab\ncd", 0, 1) // => true
+ * sameLine("ab\ncd", 0, 3) // => false
  * ```
  *
  * @category predicates
@@ -183,8 +183,8 @@ export function sameLine(...[text, offsetA, offsetB]: [text: string, offsetA: nu
  * ```ts
  * import { hasNonWhitespaceBeforeOnLine } from "./state.ts"
  *
- * console.log(hasNonWhitespaceBeforeOnLine("  key: value", 7)) // true
- * console.log(hasNonWhitespaceBeforeOnLine("  value", 2)) // false
+ * hasNonWhitespaceBeforeOnLine("  key: value", 7) // => true
+ * hasNonWhitespaceBeforeOnLine("  value", 2) // => false
  * ```
  *
  * @category predicates
@@ -213,7 +213,7 @@ export function hasNonWhitespaceBeforeOnLine(...[text, offset]: [text: string, o
  * ```ts
  * import { lineIndentColumn } from "./state.ts"
  *
- * console.log(lineIndentColumn("  &name value", 8)) // 2
+ * lineIndentColumn("  &name value", 8) // => 2
  * ```
  *
  * @category utilities
@@ -242,7 +242,7 @@ export function lineIndentColumn(...[text, offset]: [text: string, offset: numbe
  * import { NodeMeta } from "./state.ts"
  *
  * const meta = S.decodeUnknownSync(NodeMeta)({ anchor: "config" })
- * console.log(meta.anchor) // config
+ * meta.anchor // => "config"
  * ```
  *
  * @category schemas
@@ -292,10 +292,10 @@ export declare namespace NodeMeta {
  * **Example** (Detect pending metadata)
  *
  * ```ts
- * import { hasMeta } from "./state.ts"
+ * import { hasMeta, NodeMeta } from "./state.ts"
  *
- * console.log(hasMeta({ anchor: "config" })) // true
- * console.log(hasMeta({})) // false
+ * hasMeta(NodeMeta.make({ anchor: "config" })) // => true
+ * hasMeta(NodeMeta.make({})) // => false
  * ```
  *
  * @category predicates
@@ -320,7 +320,7 @@ export function hasMeta(m: NodeMeta): boolean {
  *
  * const meta = MutableRef.make(NodeMeta.make({ anchor: "config", comment: "settings" }))
  * clearMeta(meta)
- * console.log(hasMeta(MutableRef.get(meta))) // false
+ * hasMeta(MutableRef.get(meta)) // => false
  * ```
  *
  * @category utilities
@@ -345,9 +345,9 @@ export function clearMeta(m: MutableRef.MutableRef<NodeMeta>): void {
  * import { commentProps } from "./state.ts"
  *
  * const copied = commentProps({ comment: "settings", spaceBefore: false })
- * console.log(copied.comment) // settings
- * console.log(copied.spaceBefore) // false
- * console.log(Object.hasOwn(copied, "commentBefore")) // false
+ * copied.comment // => "settings"
+ * copied.spaceBefore // => false
+ * Object.hasOwn(copied, "commentBefore") // => false
  * ```
  *
  * @category utilities
@@ -366,13 +366,14 @@ export function commentProps(n: CommentFieldsView): CommentFieldsView {
  * **Example** (Report an error node)
  *
  * ```ts
+ * import { CstNode } from "../cst.ts"
  * import { ParseOptionsInput } from "../options.ts"
  * import { reportUnexpectedContent, createState } from "./state.ts"
  * import { composeFlowMap, composeFlowSeq } from "./flow.ts"
  *
  * const state = createState("\t", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
- * reportUnexpectedContent(state, { type: "Error", source: "\t", offset: 0, length: 1 })
- * console.log(state.errors[0]?.message) // Unexpected content: (empty)
+ * reportUnexpectedContent(state, CstNode.make({ type: "Error", source: "\t", offset: 0, length: 1 }))
+ * state.errors.items()[0]?.message // => "Scalar"
  * ```
  *
  * @category diagnostics
@@ -384,14 +385,15 @@ export const reportUnexpectedContent: {
    * **Example** (Report an error node in a pipe)
    *
    * ```ts
+   * import { CstNode } from "../cst.ts"
    * import { ParseOptionsInput } from "../options.ts"
    * import { reportUnexpectedContent, createState } from "./state.ts"
    * import { composeFlowMap, composeFlowSeq } from "./flow.ts"
    * import { pipe } from "effect/Function"
    *
    * const state = createState("\t", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
-   * pipe(state, reportUnexpectedContent({ type: "Error", source: "\t", offset: 0, length: 1 }))
-   * console.log(state.errors[0]?.message) // Unexpected content: (empty)
+   * pipe(state, reportUnexpectedContent(CstNode.make({ type: "Error", source: "\t", offset: 0, length: 1 })))
+   * state.errors.items()[0]?.message // => "Scalar"
    * ```
    */
   (child: CstNode): (state: ComposerState) => void
@@ -401,13 +403,14 @@ export const reportUnexpectedContent: {
    * **Example** (Report an error node)
    *
    * ```ts
+   * import { CstNode } from "../cst.ts"
    * import { ParseOptionsInput } from "../options.ts"
    * import { reportUnexpectedContent, createState } from "./state.ts"
    * import { composeFlowMap, composeFlowSeq } from "./flow.ts"
    *
    * const state = createState("\t", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
-   * reportUnexpectedContent(state, { type: "Error", source: "\t", offset: 0, length: 1 })
-   * console.log(state.errors[0]?.message) // Unexpected content: (empty)
+   * reportUnexpectedContent(state, CstNode.make({ type: "Error", source: "\t", offset: 0, length: 1 }))
+   * state.errors.items()[0]?.message // => "Scalar"
    * ```
    */
   (state: ComposerState, child: CstNode): void
@@ -429,13 +432,15 @@ export const reportUnexpectedContent: {
  * **Example** (Record a pending tag)
  *
  * ```ts
+ * import { CstNode } from "../cst.ts"
  * import { ParseOptionsInput } from "../options.ts"
  * import { createState, NodeMeta, recordPendingTag } from "./state.ts"
  * import { composeFlowMap, composeFlowSeq } from "./flow.ts"
  *
  * const state = createState("!!str a", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
- * const meta = recordPendingTag(NodeMeta.make({}), { type: "Tag", source: "!!str", offset: 0, length: 5 }, state)
- * console.log(meta.tag, meta.tagSpan?.length) // !!str 5
+ * const meta = recordPendingTag(NodeMeta.make({}), CstNode.make({ type: "Tag", source: "!!str", offset: 0, length: 5 }), state)
+ * meta.tag // => "!!str"
+ * meta.tagSpan?.length // => 5
  * ```
  *
  * @category utilities
@@ -447,14 +452,16 @@ export const recordPendingTag: {
    * **Example** (Record a pending tag in a pipe)
    *
    * ```ts
+   * import { CstNode } from "../cst.ts"
    * import { ParseOptionsInput } from "../options.ts"
    * import { createState, NodeMeta, recordPendingTag } from "./state.ts"
    * import { composeFlowMap, composeFlowSeq } from "./flow.ts"
    * import { pipe } from "effect/Function"
    *
    * const state = createState("!!str a", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
-   * const meta = pipe(NodeMeta.make({}), recordPendingTag({ type: "Tag", source: "!!str", offset: 0, length: 5 }, state))
-   * console.log(meta.tag, meta.tagSpan?.length) // !!str 5
+   * const meta = pipe(NodeMeta.make({}), recordPendingTag(CstNode.make({ type: "Tag", source: "!!str", offset: 0, length: 5 }), state))
+   * meta.tag // => "!!str"
+   * meta.tagSpan?.length // => 5
    * ```
    */
   (child: CstNode, state: ComposerState): (meta: NodeMeta) => NodeMeta
@@ -464,13 +471,15 @@ export const recordPendingTag: {
    * **Example** (Record a pending tag)
    *
    * ```ts
+   * import { CstNode } from "../cst.ts"
    * import { ParseOptionsInput } from "../options.ts"
    * import { createState, NodeMeta, recordPendingTag } from "./state.ts"
    * import { composeFlowMap, composeFlowSeq } from "./flow.ts"
    *
    * const state = createState("!!str a", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
-   * const meta = recordPendingTag(NodeMeta.make({}), { type: "Tag", source: "!!str", offset: 0, length: 5 }, state)
-   * console.log(meta.tag, meta.tagSpan?.length) // !!str 5
+   * const meta = recordPendingTag(NodeMeta.make({}), CstNode.make({ type: "Tag", source: "!!str", offset: 0, length: 5 }), state)
+   * meta.tag // => "!!str"
+   * meta.tagSpan?.length // => 5
    * ```
    */
   (meta: NodeMeta, child: CstNode, state: ComposerState): NodeMeta
@@ -501,7 +510,8 @@ type CollectionPropsView = Pick<YamlMap, "tag" | "anchor" | "commentBefore" | "c
  *
  * const seq = YamlSeq.make({ items: [], style: "flow", anchor: "list", offset: 0, length: 2 })
  * const copied = collectionProps(seq)
- * console.log(copied.anchor, Object.hasOwn(copied, "tag")) // list false
+ * copied.anchor // => "list"
+ * Object.hasOwn(copied, "tag") // => false
  * ```
  *
  * @category utilities
@@ -672,13 +682,14 @@ export declare namespace ComposerState {
  * **Example** (Inspect default parsing options)
  *
  * ```ts
+ * import * as MutableRef from "effect/MutableRef"
  * import { ParseOptionsInput } from "../options.ts"
  * import { createState } from "./state.ts"
  * import { composeFlowMap, composeFlowSeq } from "./flow.ts"
  *
  * const state = createState("", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
- * console.log(state.options.maxAliasCount) // 100
- * console.log(state.depth) // 0
+ * state.options.maxAliasCount // => 100
+ * MutableRef.get(state.depth) // => 0
  * ```
  *
  * @category constructors
@@ -719,7 +730,7 @@ export function createState(
  * ```ts
  * import { MAX_NESTING_DEPTH } from "./state.ts"
  *
- * console.log(MAX_NESTING_DEPTH) // 256
+ * MAX_NESTING_DEPTH // => 256
  * ```
  *
  * @category constants
@@ -739,14 +750,16 @@ export const MAX_NESTING_DEPTH = 256
  * **Example** (Reject recursion beyond the depth limit)
  *
  * ```ts
+ * import { CstNode } from "../cst.ts"
  * import { ParseOptionsInput } from "../options.ts"
+ * import * as MutableRef from "effect/MutableRef"
  * import { createState, enterNesting, MAX_NESTING_DEPTH } from "./state.ts"
  * import { composeFlowMap, composeFlowSeq } from "./flow.ts"
  *
  * const state = createState("", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
- * state.depth = MAX_NESTING_DEPTH
- * console.log(enterNesting(state, { type: "FlowSeq", source: "[]", offset: 0, length: 2 })) // false
- * console.log(state.errors[0]?.code) // NestingDepthExceeded
+ * MutableRef.set(state.depth, MAX_NESTING_DEPTH)
+ * enterNesting(state, CstNode.make({ type: "FlowSeq", source: "[]", offset: 0, length: 2 })) // => false
+ * state.errors.items()[0]?.code // => "NestingDepthExceeded"
  * ```
  *
  * @category utilities
@@ -780,15 +793,17 @@ export function enterNesting(...[state, cst]: [state: ComposerState, cst: CstNod
  * **Example** (Balance successful collection entry)
  *
  * ```ts
+ * import * as MutableRef from "effect/MutableRef"
+ * import { CstNode } from "../cst.ts"
  * import { ParseOptionsInput } from "../options.ts"
  * import { createState, enterNesting, exitNesting } from "./state.ts"
  * import { composeFlowMap, composeFlowSeq } from "./flow.ts"
  *
  * const state = createState("", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
- * if (enterNesting(state, { type: "FlowSeq", source: "[]", offset: 0, length: 2 })) {
+ * if (enterNesting(state, CstNode.make({ type: "FlowSeq", source: "[]", offset: 0, length: 2 }))) {
  *   exitNesting(state)
  * }
- * console.log(state.depth) // 0
+ * MutableRef.get(state.depth) // => 0
  * ```
  *
  * @category utilities

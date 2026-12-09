@@ -36,7 +36,7 @@ import { positionAt, walkScalars } from "./util.ts"
  * import { truthyOptions } from "./truthy.ts"
  * import * as S from "effect/Schema"
  *
- * console.log(S.is(truthyOptions)({ allowed: ["true", "false"], checkKeys: false })) // true
+ * S.is(truthyOptions)({ allowed: ["true", "false"], checkKeys: false }) // => true
  * ```
  *
  * @category schemas
@@ -125,7 +125,7 @@ const TRUE_SET = HashSet.fromIterable(["yes", "on", "true"])
  * ```ts
  * import { truthy } from "./truthy.ts"
  *
- * console.log(truthy.id) // truthy
+ * truthy.id // => "truthy"
  * ```
  *
  * @category validation

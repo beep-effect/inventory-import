@@ -33,7 +33,7 @@ import { $I } from "./internal/identity.ts"
  * import { YamlLintSeverity } from "@beep/yaml/YamlLintRule"
  * import * as S from "effect/Schema"
  *
- * console.log(S.decodeUnknownSync(YamlLintSeverity)("warning")) // warning
+ * S.decodeUnknownSync(YamlLintSeverity)("warning") // => "warning"
  * ```
  *
  * @category models
@@ -83,7 +83,7 @@ export declare namespace YamlLintSeverity {
  *   character: 8
  * })
  *
- * console.log(diagnostic.message) // Remove trailing spaces
+ * diagnostic.message // => "Remove trailing spaces"
  * ```
  *
  * @category models
@@ -163,7 +163,7 @@ export declare namespace YamlLintDiagnostic {
  * import { LintLine } from "@beep/yaml/YamlLintRule";
  * import * as S from "effect/Schema";
  *
- * console.log(S.is(LintLine)({ text: "a: 1", offset: 0, number: 0 })); // true
+ * S.is(LintLine)({ text: "a: 1", offset: 0, number: 0 }) // => true
  * ```
  *
  * @category models
@@ -221,7 +221,7 @@ export declare namespace LintLine {
  * import * as S from "effect/Schema";
  *
  * const probe = YamlRule.make({ id: "context", check: dual(2, (ctx: LintContext, _options: unknown): Iterable<YamlLintDiagnostic> => {
- *   console.log(S.is(LintContext)(ctx)); // true
+ *   S.is(LintContext)(ctx) // => true
  *   return [];
  * }) });
  * YamlLint.run("a: 1\n", [probe], YamlLintConfig.make({ rules: { context: "error" } }));
@@ -298,7 +298,7 @@ export declare namespace LintContext {
  *   character: 0
  * })
  *
- * console.log(vote.value) // 2
+ * vote.value // => 2
  * ```
  *
  * @category models
@@ -386,7 +386,7 @@ export declare namespace StyleVote {
  *
  * const floor = StyleFloor.make({ dimension: "max", value: 80 })
  *
- * console.log(floor.value) // 80
+ * floor.value // => 80
  * ```
  *
  * @category models
@@ -482,7 +482,7 @@ const RuleInfer = S.declare((u: unknown): u is RuleInfer => P.isFunction(u)).pip
  *   id: "silent",
  *   check: dual(2, (_ctx: LintContext, _options: unknown): Iterable<YamlLintDiagnostic> => []),
  * })
- * console.log(YamlLint.run("a: 1\n", [silent], YamlLintConfig.make({ rules: { silent: "error" } })).length) // 0
+ * YamlLint.run("a: 1\n", [silent], YamlLintConfig.make({ rules: { silent: "error" } })).length // => 0
  * ```
  *
  * @category models

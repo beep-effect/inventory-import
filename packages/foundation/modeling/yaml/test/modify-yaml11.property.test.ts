@@ -15,7 +15,7 @@ import type { YamlEdit } from "@beep/yaml/YamlEdit"
 import type { YamlModificationError } from "@beep/yaml/YamlFormat"
 import { YamlFormat } from "@beep/yaml/YamlFormat"
 
-// decision: yaml-1-1-compat-quotes-the-union
+// https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-26-yaml-1-1-compat-quotes-the-union.md
 import { fcRuns } from "./support/fcRuns.ts"
 
 const runs = { arbitrary: fcRuns(500) }

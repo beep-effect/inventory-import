@@ -28,7 +28,7 @@ import { $I } from "./internal/identity.ts"
  * import * as S from "effect/Schema"
  * import { RawDiagnostic } from "@beep/yaml/YamlRawDocument"
  *
- * console.log(S.is(RawDiagnostic)({ code: "UnexpectedToken", message: "Unexpected token", offset: 0, length: 1 })) // true
+ * S.is(RawDiagnostic)({ code: "UnexpectedToken", message: "Unexpected token", offset: 0, length: 1 }) // => true
  * ```
  *
  * @category models
@@ -68,7 +68,7 @@ export declare namespace RawDiagnostic {
  * ```ts
  * import { RawDirective } from "@beep/yaml/YamlRawDocument"
  * const directive = RawDirective.make({ name: "YAML", parameters: ["1.2"] })
- * console.log(directive.parameters[0]) // 1.2
+ * directive.parameters[0] // => "1.2"
  * ```
  *
  * @category models
@@ -111,7 +111,7 @@ export declare namespace RawDirective {
  *   contents: null, errors: [], warnings: [], directives: [],
  *   hasDocumentStart: false, hasDocumentEnd: false, hasDocumentStartTab: false
  * })
- * console.log(document.contents) // null
+ * document.contents // => null
  * ```
  *
  * @category models

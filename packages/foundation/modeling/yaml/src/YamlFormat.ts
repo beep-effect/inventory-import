@@ -130,7 +130,7 @@ export type YamlRangeLike = YamlRange | { readonly offset: number; readonly leng
  *
  * const options = YamlFormattingOptions.make({ indentSequences: true });
  * const formatted = YamlFormat.formatToString("key:\n- a\n- b\n", undefined, options);
- * console.log(JSON.stringify(formatted)) // "key:\n  - a\n  - b\n"
+ * formatted // => "key:\n  - a\n  - b\n"
  * ```
  *
  * @category models
@@ -407,7 +407,7 @@ export declare namespace FiniteIndex {
  *   FiniteIndex: (segment) => String(segment.index),
  *   NonFiniteIndex: (segment) => segment.kind
  * })
- * console.log(spelled) // port
+ * spelled // => "port"
  * ```
  *
  * @category models
@@ -468,7 +468,7 @@ const echoErrorPath = (path: YamlPath): ReadonlyArray<EchoedPathSegment> => A.ma
  *     code: "PathNotFound", message: "Missing port", offset: 0, length: 0,
  *   }, "")],
  * });
- * console.log(error.message) // Modification failed at path [port]: Missing port
+ * error.message // => "Modification failed at path [port]: Missing port"
  * ```
  *
  * @category errors
@@ -506,7 +506,7 @@ export class YamlModificationError extends S.TaggedError<YamlModificationError, 
    * import { PathKey, YamlModificationError } from "@beep/yaml/YamlFormat";
    *
    * const error = YamlModificationError.make({ path: [PathKey.make({ key: "port" })], diagnostics: [] });
-   * console.log(JSON.stringify(error.message)) // "Modification failed at path [port]: "
+   * error.message // => "Modification failed at path [port]: "
    * ```
    *
    * @category getters
@@ -1463,7 +1463,7 @@ const rewriteWholeDocument = Effect.fnUntraced(function* ({
  * {@link YamlPath} carries no document index, so which document of a stream
  * a path names is a rule the format does not define, and a multi-document
  * stream fails typed with a `MultiDocumentStream` diagnostic rather than
- * guessing. Parse a stream with {@link Yaml.parseAll} /
+ * guessing. Parse a stream with `Yaml.parseAll` /
  * `Yaml.parseAllResult`.
  *
  * **Directive-carrying input keeps its prologue.** The stringifier does not
@@ -1483,12 +1483,12 @@ const rewriteWholeDocument = Effect.fnUntraced(function* ({
  * import * as Effect from "effect/Effect";
  *
  * const formatted = YamlFormat.formatToString("a:   1\nb:\n    - x\n    - y # c\n");
- * console.log(JSON.stringify(formatted)) // "a: 1\nb:\n- x\n- y # c\n"
+ * formatted // => "a: 1\nb:\n- x\n- y # c\n"
  *
  * const program = Effect.gen(function* () {
  *   return yield* YamlFormat.modifyToString("port: 3000 # dev\n", ["port"], 8080);
  * });
- * console.log(JSON.stringify(Effect.runSync(program))) // "port: 8080 # dev\n"
+ * Effect.runSync(program) // => "port: 8080 # dev\n"
  * ```
  *
  * @category formatting
@@ -1544,7 +1544,7 @@ export class YamlFormat {
    * an ordinary string key that merges nothing, changing what the document
    * means with no error raised. A key the author quoted explicitly keeps its
    * quotes, since that is a literal string key they wrote deliberately. Note
-   * that {@link Yaml.stringify} is deliberately the other way round for a
+   * that `Yaml.stringify` is deliberately the other way round for a
    * `"<<"` key on a plain JavaScript object.
    *
    * **Example** (Apply computed formatting edits)
@@ -1555,7 +1555,7 @@ export class YamlFormat {
    *
    * const source = "a:   1\n";
    * const edits = YamlFormat.format(source);
-   * console.log(JSON.stringify(YamlEdit.applyAll(source, edits))) // "a: 1\n"
+   * YamlEdit.applyAll(source, edits) // => "a: 1\n"
    * ```
    *
    * @category formatting
@@ -1573,7 +1573,7 @@ export class YamlFormat {
      *
      * const source = "a:   1\n"
      * const edits = pipe(source, YamlFormat.format({ offset: 0, length: source.length }, YamlFormattingOptions.make({})))
-     * console.log(JSON.stringify(YamlEdit.applyAll(source, edits))) // "a: 1\n"
+     * YamlEdit.applyAll(source, edits) // => "a: 1\n"
      * ```
      */
     (range?: YamlRangeLike, options?: YamlFormattingOptions): (text: string) => ReadonlyArray<YamlEdit>
@@ -1588,7 +1588,7 @@ export class YamlFormat {
      *
      * const source = "a:   1\n"
      * const edits = YamlFormat.format(source, { offset: 0, length: source.length }, YamlFormattingOptions.make({}))
-     * console.log(JSON.stringify(YamlEdit.applyAll(source, edits))) // "a: 1\n"
+     * YamlEdit.applyAll(source, edits) // => "a: 1\n"
      * ```
      */
     (text: string, range?: YamlRangeLike, options?: YamlFormattingOptions): ReadonlyArray<YamlEdit>
@@ -1637,7 +1637,7 @@ export class YamlFormat {
    * ```ts
    * import { YamlFormat } from "@beep/yaml/YamlFormat";
    *
-   * console.log(JSON.stringify(YamlFormat.formatToString("a:   1\n"))) // "a: 1\n"
+   * YamlFormat.formatToString("a:   1\n") // => "a: 1\n"
    * ```
    *
    * @category formatting
@@ -1653,7 +1653,7 @@ export class YamlFormat {
      * import { pipe } from "effect/Function"
      *
      * const source = "a:   1\n"
-     * console.log(JSON.stringify(pipe(source, YamlFormat.formatToString({ offset: 0, length: source.length }, YamlFormattingOptions.make({}))))) // "a: 1\n"
+     * pipe(source, YamlFormat.formatToString({ offset: 0, length: source.length }, YamlFormattingOptions.make({}))) // => "a: 1\n"
      * ```
      */
     (range?: YamlRangeLike, options?: YamlFormattingOptions): (text: string) => string
@@ -1666,7 +1666,7 @@ export class YamlFormat {
      * import { YamlFormat, YamlFormattingOptions } from "@beep/yaml/YamlFormat"
      *
      * const source = "a:   1\n"
-     * console.log(JSON.stringify(YamlFormat.formatToString(source, { offset: 0, length: source.length }, YamlFormattingOptions.make({})))) // "a: 1\n"
+     * YamlFormat.formatToString(source, { offset: 0, length: source.length }, YamlFormattingOptions.make({})) // => "a: 1\n"
      * ```
      */
     (text: string, range?: YamlRangeLike, options?: YamlFormattingOptions): string
@@ -1688,7 +1688,7 @@ export class YamlFormat {
    * **`value` may be a whole object graph.** An array is written as a block
    * sequence and any other non-null object as a block mapping over its own
    * enumerable string keys, recursively — the same lowering
-   * {@link Yaml.stringify} applies to the same value, so `modify` and
+   * `Yaml.stringify` applies to the same value, so `modify` and
    * `stringify` agree on what a given JavaScript value means. For a synthesized
    * subtree (an object/array value) only the surrounding document is
    * preserved byte-for-byte; the subtree carries no comments and takes the
@@ -1770,7 +1770,7 @@ export class YamlFormat {
    *
    * const source = "port: 3000 # dev\n";
    * const edits = Effect.runSync(YamlFormat.modify(source, ["port"], 8080));
-   * console.log(JSON.stringify(YamlEdit.applyAll(source, edits))) // "port: 8080 # dev\n"
+   * YamlEdit.applyAll(source, edits) // => "port: 8080 # dev\n"
    * ```
    *
    * @category utilities
@@ -1790,7 +1790,7 @@ export class YamlFormat {
      *
      * const source = "port: 3000 # dev\n"
      * const edits = Effect.runSync(pipe(source, YamlFormat.modify(["port"], 8080, YamlStringifyOptions.make({}))))
-     * console.log(JSON.stringify(YamlEdit.applyAll(source, edits))) // "port: 8080 # dev\n"
+     * YamlEdit.applyAll(source, edits) // => "port: 8080 # dev\n"
      * ```
      */
     (
@@ -1811,7 +1811,7 @@ export class YamlFormat {
      *
      * const source = "port: 3000 # dev\n"
      * const edits = Effect.runSync(YamlFormat.modify(source, ["port"], 8080, YamlStringifyOptions.make({})))
-     * console.log(JSON.stringify(YamlEdit.applyAll(source, edits))) // "port: 8080 # dev\n"
+     * YamlEdit.applyAll(source, edits) // => "port: 8080 # dev\n"
      * ```
      */
     (
@@ -1898,7 +1898,7 @@ export class YamlFormat {
    * import * as Effect from "effect/Effect";
    *
    * const result = Effect.runSync(YamlFormat.modifyToString("port: 3000 # dev\n", ["port"], 8080));
-   * console.log(JSON.stringify(result)) // "port: 8080 # dev\n"
+   * result // => "port: 8080 # dev\n"
    * ```
    *
    * @category utilities
@@ -1916,7 +1916,7 @@ export class YamlFormat {
      * import { pipe } from "effect/Function"
      *
      * const result = Effect.runSync(pipe("port: 3000 # dev\n", YamlFormat.modifyToString(["port"], 8080, YamlStringifyOptions.make({}))))
-     * console.log(JSON.stringify(result)) // "port: 8080 # dev\n"
+     * result // => "port: 8080 # dev\n"
      * ```
      */
     (
@@ -1935,7 +1935,7 @@ export class YamlFormat {
      * import * as Effect from "effect/Effect"
      *
      * const result = Effect.runSync(YamlFormat.modifyToString("port: 3000 # dev\n", ["port"], 8080, YamlStringifyOptions.make({})))
-     * console.log(JSON.stringify(result)) // "port: 8080 # dev\n"
+     * result // => "port: 8080 # dev\n"
      * ```
      */
     (

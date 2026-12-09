@@ -44,7 +44,7 @@ import { replaceWith } from "@beep/utils/Str"
  * ```ts
  * import { foldScalarLine } from "./fold.ts"
  *
- * console.log(JSON.stringify(foldScalarLine("hello world", "  ", 8, 0))) // "hello\n  world"
+ * foldScalarLine("hello world", "  ", 8, 0) // => "hello\n  world"
  * ```
  *
  * @category formatting
@@ -59,7 +59,7 @@ export const foldScalarLine: {
    * import { foldScalarLine } from "./fold.ts"
    * import { pipe } from "effect/Function"
    *
-   * console.log(JSON.stringify(pipe("hello world", foldScalarLine("  ", 8, 0)))) // "hello\n  world"
+   * pipe("hello world", foldScalarLine("  ", 8, 0)) // => "hello\n  world"
    * ```
    */
   (indent: string, lineWidth: number, indentAtStart: number): (text: string) => string
@@ -71,7 +71,7 @@ export const foldScalarLine: {
    * ```ts
    * import { foldScalarLine } from "./fold.ts"
    *
-   * console.log(JSON.stringify(foldScalarLine("hello world", "  ", 8, 0))) // "hello\n  world"
+   * foldScalarLine("hello world", "  ", 8, 0) // => "hello\n  world"
    * ```
    */
   (text: string, indent: string, lineWidth: number, indentAtStart: number): string
@@ -153,7 +153,7 @@ const applyFolds: {
  * ```ts
  * import { foldRenderedScalar } from "./fold.ts"
  *
- * console.log(JSON.stringify(foldRenderedScalar("|-\n  hello world", "  ", 8))) // "|-\n  hello world"
+ * foldRenderedScalar("|-\n  hello world", "  ", 8) // => "|-\n  hello world"
  * ```
  *
  * @category formatting
@@ -168,7 +168,7 @@ export const foldRenderedScalar: {
    * import { foldRenderedScalar } from "./fold.ts"
    * import { pipe } from "effect/Function"
    *
-   * console.log(JSON.stringify(pipe("|-\n  hello world", foldRenderedScalar("  ", 8)))) // "|-\n  hello world"
+   * pipe("|-\n  hello world", foldRenderedScalar("  ", 8)) // => "|-\n  hello world"
    * ```
    */
   (indent: string, lineWidth: number): (rendered: string) => string
@@ -180,7 +180,7 @@ export const foldRenderedScalar: {
    * ```ts
    * import { foldRenderedScalar } from "./fold.ts"
    *
-   * console.log(JSON.stringify(foldRenderedScalar("|-\n  hello world", "  ", 8))) // "|-\n  hello world"
+   * foldRenderedScalar("|-\n  hello world", "  ", 8) // => "|-\n  hello world"
    * ```
    */
   (rendered: string, indent: string, lineWidth: number): string
@@ -230,8 +230,8 @@ const foldBlockFoldedBody: {
  * ```ts
  * import { isControlChar } from "./fold.ts"
  *
- * console.log(isControlChar(0x00)) // true
- * console.log(isControlChar(0x09)) // false
+ * isControlChar(0x00) // => true
+ * isControlChar(0x09) // => false
  * ```
  *
  * @category predicates
@@ -257,8 +257,8 @@ export function isControlChar(code: number): boolean {
  * ```ts
  * import { hasInteriorTrailingWhitespace } from "./fold.ts"
  *
- * console.log(hasInteriorTrailingWhitespace("a \nb")) // true
- * console.log(hasInteriorTrailingWhitespace("a \n")) // false
+ * hasInteriorTrailingWhitespace("a \nb") // => true
+ * hasInteriorTrailingWhitespace("a \n") // => false
  * ```
  *
  * @category predicates
@@ -296,8 +296,8 @@ function trailingNewlinesStart(s: string): number {
  * ```ts
  * import { hasNewlineSpacesTab } from "./fold.ts"
  *
- * console.log(hasNewlineSpacesTab("a\n \tb")) // true
- * console.log(hasNewlineSpacesTab("a\n\tb")) // false
+ * hasNewlineSpacesTab("a\n \tb") // => true
+ * hasNewlineSpacesTab("a\n\tb") // => false
  * ```
  *
  * @category predicates
@@ -344,7 +344,7 @@ const isSpacesThenTab: {
  * import { renderSingleQuotedMultiline } from "./fold.ts"
  * import * as O from "effect/Option"
  *
- * console.log(JSON.stringify(O.getOrNull(renderSingleQuotedMultiline("a\nb", "  ")))) // "'a\n\n  b'"
+ * O.getOrNull(renderSingleQuotedMultiline("a\nb", "  ")) // => "'a\n\n  b'"
  * ```
  *
  * @category formatting
@@ -360,7 +360,7 @@ export const renderSingleQuotedMultiline: {
    * import * as O from "effect/Option"
    * import { pipe } from "effect/Function"
    *
-   * console.log(JSON.stringify(O.getOrNull(pipe("a\nb", renderSingleQuotedMultiline("  "))))) // "'a\n\n  b'"
+   * O.getOrNull(pipe("a\nb", renderSingleQuotedMultiline("  "))) // => "'a\n\n  b'"
    * ```
    */
   (indent: string): (s: string) => O.Option<string>
@@ -373,7 +373,7 @@ export const renderSingleQuotedMultiline: {
    * import { renderSingleQuotedMultiline } from "./fold.ts"
    * import * as O from "effect/Option"
    *
-   * console.log(JSON.stringify(O.getOrNull(renderSingleQuotedMultiline("a\nb", "  ")))) // "'a\n\n  b'"
+   * O.getOrNull(renderSingleQuotedMultiline("a\nb", "  ")) // => "'a\n\n  b'"
    * ```
    */
   (s: string, indent: string): O.Option<string>
@@ -392,7 +392,7 @@ export const renderSingleQuotedMultiline: {
  * import { singleQuotedMultilineSource } from "./fold.ts"
  * import * as O from "effect/Option"
  *
- * console.log(O.isNone(singleQuotedMultilineSource("a\rb"))) // true
+ * O.isNone(singleQuotedMultilineSource("a\rb")) // => true
  * ```
  *
  * @category formatting
@@ -410,7 +410,7 @@ export const singleQuotedMultilineSource = (s: string): O.Option<string> =>
  * ```ts
  * import { formatSingleQuotedMultiline } from "./fold.ts"
  *
- * console.log(JSON.stringify(formatSingleQuotedMultiline("a\nb", "  "))) // "'a\n\n  b'"
+ * formatSingleQuotedMultiline("a\nb", "  ") // => "'a\n\n  b'"
  * ```
  *
  * @category formatting
@@ -425,7 +425,7 @@ export const formatSingleQuotedMultiline: {
    * import { formatSingleQuotedMultiline } from "./fold.ts"
    * import { pipe } from "effect/Function"
    *
-   * console.log(JSON.stringify(pipe("a\nb", formatSingleQuotedMultiline("  ")))) // "'a\n\n  b'"
+   * pipe("a\nb", formatSingleQuotedMultiline("  ")) // => "'a\n\n  b'"
    * ```
    */
   (indent: string): (s: string) => string
@@ -437,7 +437,7 @@ export const formatSingleQuotedMultiline: {
    * ```ts
    * import { formatSingleQuotedMultiline } from "./fold.ts"
    *
-   * console.log(JSON.stringify(formatSingleQuotedMultiline("a\nb", "  "))) // "'a\n\n  b'"
+   * formatSingleQuotedMultiline("a\nb", "  ") // => "'a\n\n  b'"
    * ```
    */
   (s: string, indent: string): string
@@ -462,7 +462,7 @@ function hasSingleQuoteUnsafeChar(s: string): boolean {
   return false
 }
 
-// decision: block-scalar-header-emission
+// https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-26-block-scalar-header-emission.md
 const fidelityIndentIndicator: {
   (explicitIndent: number | undefined, indent: string): string
   (indent: string): (explicitIndent: number | undefined) => string
@@ -522,7 +522,7 @@ export interface BlockLiteralLayout extends BlockFoldedLayout {
  * import { renderBlockLiteral } from "./fold.ts"
  * import * as O from "effect/Option"
  *
- * console.log(JSON.stringify(O.getOrNull(renderBlockLiteral("hello", { indent: "  " })))) // "|-\n  hello"
+ * O.getOrNull(renderBlockLiteral("hello", { indent: "  " })) // => "|-\n  hello"
  * ```
  * `keep` (`+`) and `strip` (`-`) preserve trailing-newline semantics that
  * cannot be inferred from the resolved value alone.
@@ -542,7 +542,7 @@ export const renderBlockLiteral: {
    * import * as O from "effect/Option"
    * import { pipe } from "effect/Function"
    *
-   * console.log(JSON.stringify(O.getOrNull(pipe("hello", renderBlockLiteral({ indent: "  " }))))) // "|-\n  hello"
+   * O.getOrNull(pipe("hello", renderBlockLiteral({ indent: "  " }))) // => "|-\n  hello"
    * ```
    */
   (layout: BlockLiteralLayout): (s: string) => O.Option<string>
@@ -555,7 +555,7 @@ export const renderBlockLiteral: {
    * import { renderBlockLiteral } from "./fold.ts"
    * import * as O from "effect/Option"
    *
-   * console.log(JSON.stringify(O.getOrNull(renderBlockLiteral("hello", { indent: "  " })))) // "|-\n  hello"
+   * O.getOrNull(renderBlockLiteral("hello", { indent: "  " })) // => "|-\n  hello"
    * ```
    */
   (s: string, layout: BlockLiteralLayout): O.Option<string>
@@ -573,7 +573,7 @@ export const renderBlockLiteral: {
  * import { blockLiteralHeader } from "./fold.ts"
  * import * as O from "effect/Option"
  *
- * console.log(O.getOrThrow(blockLiteralHeader("hello", { indent: "  " }))) // |-
+ * O.getOrThrow(blockLiteralHeader("hello", { indent: "  " })) // => "|-"
  * ```
  *
  * @category formatting
@@ -589,7 +589,7 @@ export const blockLiteralHeader: {
    * import * as O from "effect/Option"
    * import { pipe } from "effect/Function"
    *
-   * console.log(O.getOrThrow(pipe("hello", blockLiteralHeader({ indent: "  " })))) // |-
+   * O.getOrThrow(pipe("hello", blockLiteralHeader({ indent: "  " }))) // => "|-"
    * ```
    */
   (layout: BlockLiteralLayout): (s: string) => O.Option<string>
@@ -602,7 +602,7 @@ export const blockLiteralHeader: {
    * import { blockLiteralHeader } from "./fold.ts"
    * import * as O from "effect/Option"
    *
-   * console.log(O.getOrThrow(blockLiteralHeader("hello", { indent: "  " }))) // |-
+   * O.getOrThrow(blockLiteralHeader("hello", { indent: "  " })) // => "|-"
    * ```
    */
   (s: string, layout: BlockLiteralLayout): O.Option<string>
@@ -612,7 +612,7 @@ export const blockLiteralHeader: {
     s: string,
     { indent, explicitChomp, parentPosition, preserveKeep, explicitIndent }: BlockLiteralLayout
   ): O.Option<string> => {
-    // decision: block-scalar-header-emission
+    // https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-26-block-scalar-header-emission.md
     const chomp = blockChomp(s, preserveKeep === true && explicitChomp === "keep")
     const lines = bodyLinesWithoutFinalBreakLine(s)
     const indentIndicator = literalIndentIndicator(lines, chomp, parentPosition, indent, explicitIndent)
@@ -629,7 +629,7 @@ export const blockLiteralHeader: {
  * ```ts
  * import { formatBlockLiteral } from "./fold.ts"
  *
- * console.log(JSON.stringify(formatBlockLiteral("|-", "hello", "  "))) // "|-\n  hello"
+ * formatBlockLiteral("|-", "hello", "  ") // => "|-\n  hello"
  * ```
  *
  * @category formatting
@@ -644,7 +644,7 @@ export const formatBlockLiteral: {
    * import { formatBlockLiteral } from "./fold.ts"
    * import { pipe } from "effect/Function"
    *
-   * console.log(JSON.stringify(pipe("|-", formatBlockLiteral("hello", "  ")))) // "|-\n  hello"
+   * pipe("|-", formatBlockLiteral("hello", "  ")) // => "|-\n  hello"
    * ```
    */
   (s: string, indent: string): (header: string) => string
@@ -656,7 +656,7 @@ export const formatBlockLiteral: {
    * ```ts
    * import { formatBlockLiteral } from "./fold.ts"
    *
-   * console.log(JSON.stringify(formatBlockLiteral("|-", "hello", "  "))) // "|-\n  hello"
+   * formatBlockLiteral("|-", "hello", "  ") // => "|-\n  hello"
    * ```
    */
   (header: string, s: string, indent: string): string
@@ -748,7 +748,7 @@ const needsLeadingIndentIndicator: {
  * import { renderBlockFolded } from "./fold.ts"
  * import * as O from "effect/Option"
  *
- * console.log(JSON.stringify(O.getOrNull(renderBlockFolded("a\nb", { indent: "  " })))) // ">-\n  a\n\n  b"
+ * O.getOrNull(renderBlockFolded("a\nb", { indent: "  " })) // => ">-\n  a\n\n  b"
  * ```
  *
  * @category formatting
@@ -764,7 +764,7 @@ export const renderBlockFolded: {
    * import * as O from "effect/Option"
    * import { pipe } from "effect/Function"
    *
-   * console.log(JSON.stringify(O.getOrNull(pipe("a\nb", renderBlockFolded({ indent: "  " }))))) // ">-\n  a\n\n  b"
+   * O.getOrNull(pipe("a\nb", renderBlockFolded({ indent: "  " }))) // => ">-\n  a\n\n  b"
    * ```
    */
   (layout: BlockFoldedLayout): (s: string) => O.Option<string>
@@ -777,7 +777,7 @@ export const renderBlockFolded: {
    * import { renderBlockFolded } from "./fold.ts"
    * import * as O from "effect/Option"
    *
-   * console.log(JSON.stringify(O.getOrNull(renderBlockFolded("a\nb", { indent: "  " })))) // ">-\n  a\n\n  b"
+   * O.getOrNull(renderBlockFolded("a\nb", { indent: "  " })) // => ">-\n  a\n\n  b"
    * ```
    */
   (s: string, layout: BlockFoldedLayout): O.Option<string>
@@ -795,7 +795,7 @@ export const renderBlockFolded: {
  * import { blockFoldedHeader } from "./fold.ts"
  * import * as O from "effect/Option"
  *
- * console.log(O.getOrThrow(blockFoldedHeader("a", { indent: "  " }))) // >-
+ * O.getOrThrow(blockFoldedHeader("a", { indent: "  " })) // => ">-"
  * ```
  *
  * @category formatting
@@ -811,7 +811,7 @@ export const blockFoldedHeader: {
    * import * as O from "effect/Option"
    * import { pipe } from "effect/Function"
    *
-   * console.log(O.getOrThrow(pipe("a", blockFoldedHeader({ indent: "  " })))) // >-
+   * O.getOrThrow(pipe("a", blockFoldedHeader({ indent: "  " }))) // => ">-"
    * ```
    */
   (layout: BlockFoldedLayout): (s: string) => O.Option<string>
@@ -824,12 +824,12 @@ export const blockFoldedHeader: {
    * import { blockFoldedHeader } from "./fold.ts"
    * import * as O from "effect/Option"
    *
-   * console.log(O.getOrThrow(blockFoldedHeader("a", { indent: "  " }))) // >-
+   * O.getOrThrow(blockFoldedHeader("a", { indent: "  " })) // => ">-"
    * ```
    */
   (s: string, layout: BlockFoldedLayout): O.Option<string>
 } = dual(2, (s: string, { indent, explicitChomp, explicitIndent }: BlockFoldedLayout): O.Option<string> => {
-  // decision: block-scalar-header-emission
+  // https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-26-block-scalar-header-emission.md
   const chomp = blockChomp(s, explicitChomp === "keep")
   const indentIndicator = needsLeadingIndentIndicator(bodyLinesWithoutFinalBreakLine(s), 2)
     ? String(indent.length)
@@ -846,7 +846,7 @@ export const blockFoldedHeader: {
  * ```ts
  * import { formatBlockFolded } from "./fold.ts"
  *
- * console.log(JSON.stringify(formatBlockFolded(">-", "a\nb", "  "))) // ">-\n  a\n\n  b"
+ * formatBlockFolded(">-", "a\nb", "  ") // => ">-\n  a\n\n  b"
  * ```
  *
  * @category formatting
@@ -860,7 +860,7 @@ export const formatBlockFolded: {
    * ```ts
    * import { formatBlockFolded } from "./fold.ts"
    *
-   * console.log(JSON.stringify(formatBlockFolded(">-", "a\nb", "  "))) // ">-\n  a\n\n  b"
+   * formatBlockFolded(">-", "a\nb", "  ") // => ">-\n  a\n\n  b"
    * ```
    */
   (header: string, s: string, indent: string): string
@@ -873,7 +873,7 @@ export const formatBlockFolded: {
    * import { formatBlockFolded } from "./fold.ts"
    * import { pipe } from "effect/Function"
    *
-   * console.log(JSON.stringify(pipe(">-", formatBlockFolded("a\nb", "  ")))) // ">-\n  a\n\n  b"
+   * pipe(">-", formatBlockFolded("a\nb", "  ")) // => ">-\n  a\n\n  b"
    * ```
    */
   (s: string, indent: string): (header: string) => string
@@ -883,7 +883,7 @@ export const formatBlockFolded: {
     `${header}\n${A.join(foldedOutputLines(bodyLinesWithoutFinalBreakLine(s), indent), "\n")}`
 )
 
-// decision: block-scalar-header-emission
+// https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-26-block-scalar-header-emission.md
 const foldedOutputLines: {
   (valueLines: ReadonlyArray<string>, indent: string): string[]
   (indent: string): (valueLines: ReadonlyArray<string>) => string[]

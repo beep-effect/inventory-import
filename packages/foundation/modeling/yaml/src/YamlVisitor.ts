@@ -143,7 +143,7 @@ export type YamlVisitorEvent = VisitorEvent
  * import { YamlVisitorEvent } from "@beep/yaml/YamlVisitor";
  *
  * const event = YamlVisitorEvent.Scalar({ path: [], depth: 0, value: "hello", style: "plain" });
- * console.log(YamlVisitorEvent.$is("Scalar")(event)) // true
+ * YamlVisitorEvent.$is("Scalar")(event) // => true
  * ```
  *
  * @category constructors
@@ -168,7 +168,7 @@ export const YamlVisitorEvent = Data.taggedEnum<YamlVisitorEvent>()
  *   Stream.map((event) => event.value),
  *   Stream.runCollect,
  * );
- * console.log(JSON.stringify(await Effect.runPromise(scalars))) // ["a",1,"b","x"]
+ * await Effect.runPromise(scalars) // => ["a",1,"b","x"]
  * ```
  *
  * @category converting
@@ -208,7 +208,7 @@ export class YamlVisitor {
    * const events = await Effect.runPromise(
    *   YamlVisitor.visit("a: 1\n").pipe(Stream.take(1), Stream.runCollect),
    * );
-   * console.log(JSON.stringify(A.map(events, (event) => event._tag))) // ["DocumentStart"]
+   * A.map(events, (event) => event._tag) // => ["DocumentStart"]
    * ```
    *
    * @category streams
@@ -227,7 +227,7 @@ export class YamlVisitor {
      * import * as Stream from "effect/Stream"
      *
      * const events = await Effect.runPromise(pipe("a: 1\n", YamlVisitor.visit(YamlParseOptions.make({})), Stream.take(1), Stream.runCollect))
-     * console.log(events[0]?._tag) // DocumentStart
+     * events[0]?._tag // => "DocumentStart"
      * ```
      */
     (options?: YamlParseOptions): (text: string) => Stream.Stream<YamlVisitorEvent>
@@ -243,7 +243,7 @@ export class YamlVisitor {
      * import * as Stream from "effect/Stream"
      *
      * const events = await Effect.runPromise(YamlVisitor.visit("a: 1\n", YamlParseOptions.make({})).pipe(Stream.take(1), Stream.runCollect))
-     * console.log(events[0]?._tag) // DocumentStart
+     * events[0]?._tag // => "DocumentStart"
      * ```
      */
     (text: string, options?: YamlParseOptions): Stream.Stream<YamlVisitorEvent>

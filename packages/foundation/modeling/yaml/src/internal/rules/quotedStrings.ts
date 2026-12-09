@@ -37,7 +37,7 @@ import { positionAt, walkScalars } from "./util.ts"
  * import { quotedStringsOptions } from "./quotedStrings.ts"
  * import * as S from "effect/Schema"
  *
- * console.log(S.is(quotedStringsOptions)({ quoteType: "single", required: true })) // true
+ * S.is(quotedStringsOptions)({ quoteType: "single", required: true }) // => true
  * ```
  *
  * @category schemas
@@ -83,7 +83,7 @@ export declare namespace quotedStringsOptions {
   }
 }
 
-// decision: shared-requote-modes
+// https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-26-shared-requote-modes.md
 const safeQuoteFix: {
   (ctx: LintContext, scalar: YamlScalar, quote: '"' | "'"): O.Option<YamlEdit>
   (scalar: YamlScalar, quote: '"' | "'"): (ctx: LintContext) => O.Option<YamlEdit>
@@ -112,7 +112,7 @@ const safeQuoteFix: {
  * ```ts
  * import { quotedStrings } from "./quotedStrings.ts"
  *
- * console.log(quotedStrings.id) // quoted-strings
+ * quotedStrings.id // => "quoted-strings"
  * ```
  *
  * @category validation

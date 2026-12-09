@@ -390,7 +390,7 @@ function hasLineBreak(source: string): boolean {
   return Str.includes("\n")(source) || Str.includes("\r")(source)
 }
 
-// decision: punctuation-leaves-as-whitespace
+// https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-26-punctuation-leaves-as-whitespace.md
 const isIndicatorNode: {
   (node: CstNode, indicator: string): boolean
   (indicator: string): (node: CstNode) => boolean
@@ -499,14 +499,14 @@ const walkCollectionOrAlias: NodeWalk = nodeWalk(function* (node, path, depth, i
   else yield CstVisitorEvent.cases.CstAliasEvent.make({ path, depth, source: node.source })
 })
 
-// decision: first-key-outside-block-map
+// https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-26-first-key-outside-block-map.md
 const walkSiblings: ChildrenWalk = childrenWalk(function* (nodes, path, depth) {
   for (const [i, node] of nodes.entries()) {
     if (!isTriviaCstNode(node)) yield* walkSibling(nodes, i, path, depth)
   }
 })
 
-// decision: first-key-outside-block-map
+// https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-26-first-key-outside-block-map.md
 const walkSibling: {
   (i: number, path: Path, depth: number): (nodes: ReadonlyArray<CstNode>) => Generator<CstVisitorEvent>
   (nodes: ReadonlyArray<CstNode>, i: number, path: Path, depth: number): Generator<CstVisitorEvent>
@@ -555,7 +555,7 @@ function endsMapContentScan(node: CstNode): boolean {
   return !isTriviaCstNode(node) && !CstNodeType.is.Comment(node.type)
 }
 
-// decision: first-key-outside-block-map
+// https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-26-first-key-outside-block-map.md
 const findMapContent: {
   (nodes: ReadonlyArray<CstNode>, startIdx: number): CstNode | undefined
   (startIdx: number): (nodes: ReadonlyArray<CstNode>) => CstNode | undefined
@@ -568,7 +568,7 @@ const findMapContent: {
   return undefined
 })
 
-// decision: first-key-outside-block-map
+// https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-26-first-key-outside-block-map.md
 const applyBlockMapIndicator: {
   (child: CstNode, walk: MapWalkState): boolean
   (walk: MapWalkState): (child: CstNode) => boolean
@@ -581,7 +581,7 @@ const applyBlockMapIndicator: {
   return closeKey(walk)
 })
 
-// decision: first-key-outside-block-map
+// https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-26-first-key-outside-block-map.md
 const blockMapScalarEvent: {
   (i: number, path: Path, depth: number, walk: MapWalkState): (children: ReadonlyArray<CstNode>) => CstVisitorEvent
   (children: ReadonlyArray<CstNode>, i: number, path: Path, depth: number, walk: MapWalkState): CstVisitorEvent
@@ -641,7 +641,7 @@ const walkBlockMapChild: {
   }
 )
 
-// decision: first-key-outside-block-map
+// https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-26-first-key-outside-block-map.md
 const walkBlockMapChildren: ChildrenWalk = childrenWalk(function* (children, path, depth) {
   const firstKeyExternal = findMapContent(children, 0)?.source === ":"
   const walk: MapWalkState = MapWalkState.make({
@@ -656,7 +656,7 @@ const walkBlockMapChildren: ChildrenWalk = childrenWalk(function* (children, pat
   }
 })
 
-// decision: first-key-outside-block-map
+// https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-26-first-key-outside-block-map.md
 const applyFlowMapIndicator: {
   (child: CstNode, walk: MapWalkState): boolean
   (walk: MapWalkState): (child: CstNode) => boolean
@@ -665,7 +665,7 @@ const applyFlowMapIndicator: {
   return isIndicatorNode(child, ":") && closeKey(walk)
 })
 
-// decision: punctuation-leaves-as-whitespace
+// https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-26-punctuation-leaves-as-whitespace.md
 const walkFlowMapChild: {
   (path: Path, depth: number, walk: MapWalkState): (child: CstNode) => Generator<CstVisitorEvent>
   (child: CstNode, path: Path, depth: number, walk: MapWalkState): Generator<CstVisitorEvent>
@@ -688,7 +688,7 @@ const walkFlowMapChild: {
   markKeyContent(walk)
 })
 
-// decision: first-key-outside-block-map
+// https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-26-first-key-outside-block-map.md
 const walkFlowMapChildren: ChildrenWalk = childrenWalk(function* (children, path, depth) {
   const walk: MapWalkState = MapWalkState.make({ expectingKey: true, keyHasContent: false, crossedNewline: false })
   for (const child of children) {
@@ -726,7 +726,7 @@ function* walkDocument(doc: CstNode): Generator<CstVisitorEvent> {
  * import { cstEvents } from "./cstVisitor.ts"
  *
  * const tags = Array.from(cstEvents("true"), event => event._tag)
- * console.log(tags.join(",")) // CstDocumentStartEvent,CstScalarEvent,CstDocumentEndEvent
+ * tags.join(",") // => "CstDocumentStartEvent,CstScalarEvent,CstDocumentEndEvent"
  * ```
  *
  * @category parsing

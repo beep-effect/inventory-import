@@ -27,7 +27,7 @@ import type { JsoncNode } from "../JsoncNode.ts"
  * import { valueOfProperty } from "./property.ts"
  *
  * const root = Jsonc.parseTreeResult('{"a": 1}').pipe(Result.getOrThrow, O.getOrThrow)
- * const property = O.getOrThrow(O.flatMap(O.fromUndefinedOr(root.children), A.get(0)))
+ * const property = O.fromUndefinedOr(root.children).pipe(O.flatMap(A.get(0)), O.getOrThrow)
  * valueOfProperty(property).pipe(O.map((value) => value.value)) // => O.some(1)
  * ```
  *

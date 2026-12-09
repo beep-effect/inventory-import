@@ -30,7 +30,7 @@ import { renderDoubleQuoted, renderSingleQuoted } from "./stringifier.ts"
  * ```ts
  * import { RequoteScalarInput } from "./requote.ts"
  * const scalar = RequoteScalarInput.make({ value: "hello", style: "plain", offset: 0, length: 5 })
- * console.log(scalar.length) // 5
+ * scalar.length // => 5
  * ```
  *
  * @category schemas
@@ -86,7 +86,7 @@ export declare namespace RequoteScalarInput {
  * ```ts
  * import type { RequoteMode } from "./requote.ts"
  * const mode: RequoteMode = "Escaping"
- * console.log(mode) // Escaping
+ * mode // => "Escaping"
  * ```
  *
  * @category schemas
@@ -135,7 +135,7 @@ const c0DelOrC1ThatSingleQuotedStyleCannotSpell = /[\x00-\x1f\x7f-\x9f]/
  * import { RequoteScalarInput } from "./requote.ts"
  *
  * const scalar = RequoteScalarInput.make({ value: "hello", style: "single-quoted", offset: 0, length: 7 })
- * console.log(O.getOrUndefined(requoteScalarText("'hello'", scalar, '"', "Escaping"))) // "hello"
+ * O.getOrUndefined(requoteScalarText("'hello'", scalar, '"', "Escaping")) // => "\"hello\""
  * ```
  *
  * @category formatting
@@ -153,7 +153,7 @@ export const requoteScalarText: {
    * import { pipe } from "effect/Function"
    *
    * const scalar = RequoteScalarInput.make({ value: "hello", style: "single-quoted", offset: 0, length: 7 })
-   * console.log(O.getOrUndefined(pipe("'hello'", requoteScalarText(scalar, '"', "Escaping")))) // "hello"
+   * O.getOrUndefined(pipe("'hello'", requoteScalarText(scalar, '"', "Escaping"))) // => "\"hello\""
    * ```
    */
   (
@@ -172,7 +172,7 @@ export const requoteScalarText: {
    * import { RequoteScalarInput } from "./requote.ts"
    *
    * const scalar = RequoteScalarInput.make({ value: "hello", style: "single-quoted", offset: 0, length: 7 })
-   * console.log(O.getOrUndefined(requoteScalarText("'hello'", scalar, '"', "Escaping"))) // "hello"
+   * O.getOrUndefined(requoteScalarText("'hello'", scalar, '"', "Escaping")) // => "\"hello\""
    * ```
    */
   (

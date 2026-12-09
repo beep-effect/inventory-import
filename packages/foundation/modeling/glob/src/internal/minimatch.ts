@@ -432,7 +432,7 @@ const dedupeGlobstarRun: {
   if (redundantGlobstarsAfterFirst > 0) parts.splice(gs + 1, redundantGlobstarsAfterFirst)
 })
 
-// decision: minimatch-optimizer-rewrites
+// https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/glob/decisions/2026-11-23-minimatch-optimizer-rewrites.md
 interface SplitCellBudget {
   readonly copiedCells: MutableRef.MutableRef<number>
 }
@@ -1781,7 +1781,7 @@ export class Minimatch {
     )
   }
 
-  // decision: minimatch-optimizer-rewrites
+  // https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/glob/decisions/2026-11-23-minimatch-optimizer-rewrites.md
   /**
    * Simplifies split pattern alternatives using the configured optimization level.
    *

@@ -37,7 +37,7 @@ const isSeq = S.is(YamlSeq)
  * import { keyDuplicatesOptions } from "./keyDuplicates.ts";
  *
  * const options = S.decodeUnknownSync(keyDuplicatesOptions)({ severity: "warning" });
- * console.log(options.severity) // warning
+ * options.severity // => "warning"
  * ```
  *
  * @category schemas
@@ -151,7 +151,7 @@ const walk: {
  *   rules: { "key-duplicates": {} },
  * });
  * const diagnostics = YamlLint.run("name: Ada\nname: Grace\n", [keyDuplicates], config);
- * console.log(diagnostics.length) // 1
+ * diagnostics.length // => 1
  * ```
  *
  * @category validation

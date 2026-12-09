@@ -137,7 +137,7 @@ const multiLineQuotedDrop: ScalarRootRule = ({ root, output, firstAfter }) =>
     ? Str.slice(4)(output)
     : undefined
 
-// decision: canonical-normalizer-emulates-libyaml
+// https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-25-canonical-normalizer-emulates-libyaml.md
 const SCALAR_ROOT_RULES: ReadonlyArray<ScalarRootRule> = [
   tabbedBlockScalarToDoubleQuoted,
   singleQuotedDashesDrop,
@@ -155,7 +155,7 @@ const scalarRootCanonical: SingleDocRule = ({ output, root }) => {
   return undefined
 }
 
-// decision: canonical-normalizer-emulates-libyaml
+// https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-25-canonical-normalizer-emulates-libyaml.md
 const SINGLE_DOC_RULES: ReadonlyArray<SingleDocRule> = [
   reservedDirectiveOwnLineStart,
   explicitIndentBlockSeqStart,
@@ -211,7 +211,7 @@ export function applyMultiDocCanonical(
 const hasLocalTagDirective = (doc: RawYamlDocument): boolean =>
   A.some(doc.directives, (dir) => dir.name === "TAG" && dir.parameters[0] === "!")
 
-// decision: canonical-normalizer-emulates-libyaml
+// https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-25-canonical-normalizer-emulates-libyaml.md
 const needsTaggedStartSplit = (docs: ReadonlyArray<RawYamlDocument>): boolean =>
   docs.length >= 2 && A.every(docs, (d) => d.hasDocumentStart) && A.some(docs, hasLocalTagDirective)
 

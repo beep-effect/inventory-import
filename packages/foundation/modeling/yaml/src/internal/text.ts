@@ -64,7 +64,7 @@ const SmallLetters = S.String.pipe(
  * ```ts
  * import { trimmed } from "./text.ts"
  *
- * console.log(trimmed("  %YAML 1.2  ")) // "%YAML 1.2"
+ * trimmed("  %YAML 1.2  ") // => "%YAML 1.2"
  * ```
  *
  * @category transformations
@@ -88,7 +88,7 @@ export const trimmed = (text: string): string =>
  * ```ts
  * import { trimmedStart } from "./text.ts"
  *
- * console.log(trimmedStart("  |-\n")) // "|-\n"
+ * trimmedStart("  |-\n") // => "|-\n"
  * ```
  *
  * @category transformations
@@ -112,7 +112,7 @@ export const trimmedStart = (text: string): string =>
  * ```ts
  * import { trimmedEnd } from "./text.ts"
  *
- * console.log(trimmedEnd("%TAG ! tag:x,2000:  ")) // "%TAG ! tag:x,2000:"
+ * trimmedEnd("%TAG ! tag:x,2000:  ") // => "%TAG ! tag:x,2000:"
  * ```
  *
  * @category transformations
@@ -136,7 +136,7 @@ export const trimmedEnd = (text: string): string =>
  * ```ts
  * import { capitals } from "./text.ts"
  *
- * console.log(capitals((255).toString(16))) // "FF"
+ * capitals((255).toString(16)) // => "FF"
  * ```
  *
  * @category transformations
@@ -160,7 +160,7 @@ export const capitals = (text: string): string =>
  * ```ts
  * import { smallLetters } from "./text.ts"
  *
- * console.log(smallLetters("TRUE")) // "true"
+ * smallLetters("TRUE") // => "true"
  * ```
  *
  * @category transformations
@@ -184,8 +184,8 @@ export const smallLetters = (text: string): string =>
  * ```ts
  * import { isBlank } from "./text.ts"
  *
- * console.log(isBlank(" \t")) // true
- * console.log(isBlank(" a ")) // false
+ * isBlank(" \t") // => true
+ * isBlank(" a ") // => false
  * ```
  *
  * @category predicates

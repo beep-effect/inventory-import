@@ -32,7 +32,7 @@ import { YamlTokenKind } from "../token.ts"
  * import * as S from "effect/Schema";
  *
  * const options = S.decodeUnknownSync(documentEndOptions)({ present: false });
- * console.log(options.present); // false
+ * options.present // => false
  * ```
  *
  * @category schemas
@@ -182,7 +182,7 @@ const forbiddenEndMarker: {
  *
  * const config = YamlLintConfig.make({ rules: { "document-end": "error" } });
  * const diagnostics = YamlLint.run("a: 1\n", [documentEnd], config);
- * console.log(diagnostics[0]?.message); // Missing "..." document end marker
+ * diagnostics[0]?.message // => "Missing \"...\" document end marker"
  * ```
  *
  * @category validation

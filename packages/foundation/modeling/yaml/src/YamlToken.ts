@@ -39,7 +39,7 @@ import { YamlTokenKind as InternalTokenKind } from "./internal/token.ts"
  * import { YamlTokenKind } from "@beep/yaml/YamlToken";
  * import * as S from "effect/Schema";
  *
- * console.log(S.is(YamlTokenKind)("Scalar")) // true
+ * S.is(YamlTokenKind)("Scalar") // => true
  * ```
  *
  * @category models
@@ -73,7 +73,7 @@ export type YamlTokenKind = typeof YamlTokenKind.Type
  * const token = YamlToken.make({
  *   kind: "Scalar", text: "hello", offset: 0, length: 5, line: 0, character: 0,
  * });
- * console.log(token.text) // hello
+ * token.text // => "hello"
  * ```
  *
  * @category models
@@ -161,7 +161,7 @@ const promoteAll: {
  * import { YamlTokens } from "@beep/yaml/YamlToken";
  * import * as Result from "effect/Result";
  *
- * console.log(Result.isSuccess(YamlTokens.tokenize('"unterminated'))) // true
+ * Result.isSuccess(YamlTokens.tokenize('"unterminated')) // => true
  * ```
  *
  * @category converting
@@ -198,7 +198,7 @@ export class YamlTokens {
    *
    * const result = YamlTokens.tokenize("a: 1\n");
    * if (Result.isSuccess(result)) {
-   *   console.log(JSON.stringify(A.map(result.success, (token) => token.text).join(""))) // "a: 1\n"
+   *   A.map(result.success, (token) => token.text).join("") // => "a: 1\n"
    * }
    * ```
    *
@@ -228,7 +228,7 @@ export class YamlTokens {
    * import * as Stream from "effect/Stream";
    *
    * const tokens = await Effect.runPromise(Stream.runCollect(YamlTokens.stream("hello")));
-   * console.log(A.map(tokens, (token) => token.text).join("")) // hello
+   * A.map(tokens, (token) => token.text).join("") // => "hello"
    * ```
    *
    * @category streams

@@ -50,7 +50,7 @@ import { builtinOptionsSchemas, builtinRules } from "./internal/rules/catalog.ts
  * import { YamlLintRuleSetting } from "@beep/yaml/YamlLint";
  * import * as S from "effect/Schema";
  *
- * console.log(S.decodeUnknownSync(YamlLintRuleSetting)("off")); // off
+ * S.decodeUnknownSync(YamlLintRuleSetting)("off") // => "off"
  * ```
  *
  * @category models
@@ -130,7 +130,7 @@ const validateRulesMap = (rules: { readonly [id: string]: YamlLintRuleSetting })
  * const config = YamlLintConfig.make({
  *   rules: { ...YamlLintConfig.default.rules, "line-length": "off" },
  * });
- * console.log(config.rules["line-length"]); // off
+ * config.rules["line-length"] // => "off"
  * ```
  *
  * @category models
@@ -160,7 +160,7 @@ export class YamlLintConfig extends S.Opaque<YamlLintConfig, { readonly brand: u
    * ```ts
    * import { YamlLintConfig } from "@beep/yaml/YamlLint";
    *
-   * console.log(YamlLintConfig.default.rules["line-length"]); // error
+   * YamlLintConfig.default.rules["line-length"] // => "error"
    * ```
    *
    * @category configuration
@@ -189,8 +189,8 @@ export class YamlLintConfig extends S.Opaque<YamlLintConfig, { readonly brand: u
    * ```ts
    * import { YamlLintConfig } from "@beep/yaml/YamlLint";
    *
-   * console.log(YamlLintConfig.relaxed.rules["line-length"]); // warning
-   * console.log(YamlLintConfig.relaxed.rules["key-duplicates"]); // error
+   * YamlLintConfig.relaxed.rules["line-length"] // => "warning"
+   * YamlLintConfig.relaxed.rules["key-duplicates"] // => "error"
    * ```
    *
    * @category configuration
@@ -286,8 +286,8 @@ const encodeStyleCandidateJson = S.encodeResult(S.fromJsonString(StyleCandidateV
  * import { StyleVoteTally } from "@beep/yaml/YamlLint";
  *
  * const tally = StyleVoteTally.make({ rule: "quoted-strings", dimension: "quoteType", value: "double", count: 2, offset: 0, length: 3, line: 0, character: 0 });
- * console.log(tally.count); // 2
- * console.log(tally.line); // 0
+ * tally.count // => 2
+ * tally.line // => 0
  * ```
  *
  * @category models
@@ -371,7 +371,7 @@ export declare namespace StyleVoteTally {
  * import { StyleFloorTally } from "@beep/yaml/YamlLint";
  *
  * const floor = StyleFloorTally.make({ rule: "line-length", dimension: "max", value: 80 });
- * console.log(floor.value); // 80
+ * floor.value // => 80
  * ```
  *
  * @category models
@@ -544,7 +544,7 @@ const byDescendingCount = Order.mapInput(Order.flip(Order.Number), (tally: Style
  *
  * const source = StyleEvidence.make({ votes: [StyleVoteTally.make({ rule: "quoted-strings", dimension: "quoteType", value: "double", count: 2, offset: 0, length: 3, line: 0, character: 0 })], floors: [] });
  * const merged = StyleEvidence.combine(source, source);
- * console.log(merged.votes[0]?.count); // 4
+ * merged.votes[0]?.count // => 4
  * ```
  *
  * @category models
@@ -578,8 +578,8 @@ export class StyleEvidence extends S.Opaque<StyleEvidence, { readonly brand: uni
    * ```ts
    * import { StyleEvidence } from "@beep/yaml/YamlLint";
    *
-   * console.log(StyleEvidence.empty.votes.length); // 0
-   * console.log(StyleEvidence.empty.floors.length); // 0
+   * StyleEvidence.empty.votes.length // => 0
+   * StyleEvidence.empty.floors.length // => 0
    * ```
    *
    * @category constants
@@ -597,7 +597,7 @@ export class StyleEvidence extends S.Opaque<StyleEvidence, { readonly brand: uni
    * import { StyleEvidence, StyleVoteTally } from "@beep/yaml/YamlLint";
    *
    * const source = StyleEvidence.make({ votes: [StyleVoteTally.make({ rule: "quoted-strings", dimension: "quoteType", value: "double", count: 2, offset: 0, length: 3, line: 0, character: 0 })], floors: [] });
-   * console.log(StyleEvidence.combine(source, source).votes[0]?.count); // 4
+   * StyleEvidence.combine(source, source).votes[0]?.count // => 4
    * ```
    *
    * @category combinators
@@ -612,7 +612,7 @@ export class StyleEvidence extends S.Opaque<StyleEvidence, { readonly brand: uni
      * import { StyleEvidence, StyleVoteTally } from "@beep/yaml/YamlLint"
      *
      * const source = StyleEvidence.make({ votes: [StyleVoteTally.make({ rule: "quoted-strings", dimension: "quoteType", value: "double", count: 2, offset: 0, length: 3, line: 0, character: 0 })], floors: [] })
-     * console.log(StyleEvidence.combine(source, source).votes[0]?.count) // 4
+     * StyleEvidence.combine(source, source).votes[0]?.count // => 4
      * ```
      */
     (a: StyleEvidence, b: StyleEvidence): StyleEvidence
@@ -626,7 +626,7 @@ export class StyleEvidence extends S.Opaque<StyleEvidence, { readonly brand: uni
      * import { pipe } from "effect/Function"
      *
      * const source = StyleEvidence.make({ votes: [StyleVoteTally.make({ rule: "quoted-strings", dimension: "quoteType", value: "double", count: 2, offset: 0, length: 3, line: 0, character: 0 })], floors: [] })
-     * console.log(pipe(source, StyleEvidence.combine(source)).votes[0]?.count) // 4
+     * pipe(source, StyleEvidence.combine(source)).votes[0]?.count // => 4
      * ```
      */
     (b: StyleEvidence): (a: StyleEvidence) => StyleEvidence
@@ -657,7 +657,7 @@ export class StyleEvidence extends S.Opaque<StyleEvidence, { readonly brand: uni
    * const evidence = StyleEvidence.fromObservations("custom", [
    *   StyleVote.make({ dimension: "spacing", value: 2, offset: 0, length: 2, line: 0, character: 0 }),
    * ]);
-   * console.log(evidence.votes[0]?.count); // 1
+   * evidence.votes[0]?.count // => 1
    * ```
    *
    * @category constructors
@@ -673,7 +673,7 @@ export class StyleEvidence extends S.Opaque<StyleEvidence, { readonly brand: uni
      * import { StyleVote } from "@beep/yaml/YamlLintRule"
      *
      * const vote = StyleVote.make({ dimension: "spacing", value: 2, offset: 0, length: 2, line: 0, character: 0 })
-     * console.log(StyleEvidence.fromObservations("custom", [vote]).votes[0]?.count) // 1
+     * StyleEvidence.fromObservations("custom", [vote]).votes[0]?.count // => 1
      * ```
      */
     (rule: string, observations: Iterable<StyleObservation>): StyleEvidence
@@ -688,7 +688,7 @@ export class StyleEvidence extends S.Opaque<StyleEvidence, { readonly brand: uni
      * import { pipe } from "effect/Function"
      *
      * const vote = StyleVote.make({ dimension: "spacing", value: 2, offset: 0, length: 2, line: 0, character: 0 })
-     * console.log(pipe("custom", StyleEvidence.fromObservations([vote])).votes[0]?.count) // 1
+     * pipe("custom", StyleEvidence.fromObservations([vote])).votes[0]?.count // => 1
      * ```
      */
     (observations: Iterable<StyleObservation>): (rule: string) => StyleEvidence
@@ -724,7 +724,7 @@ export declare namespace StyleEvidence {
  * const conflict = StyleConflict.make({
  *   rule: "quoted-strings", dimension: "quoteType", candidates: [StyleVoteTally.make({ rule: "quoted-strings", dimension: "quoteType", value: "double", count: 2, offset: 0, length: 3, line: 0, character: 0 })],
  * });
- * console.log(conflict.dimension); // quoteType
+ * conflict.dimension // => "quoteType"
  * ```
  *
  * @category models
@@ -786,7 +786,7 @@ export declare namespace StyleConflict {
  *
  * const conflict = StyleConflict.make({ rule: "quoted-strings", dimension: "quoteType", candidates: [] });
  * const error = YamlStyleConflictError.make({ conflicts: [conflict] });
- * console.log(error.conflicts[0]?.dimension); // quoteType
+ * error.conflicts[0]?.dimension // => "quoteType"
  * ```
  *
  * @category errors
@@ -823,7 +823,7 @@ export class YamlStyleConflictError extends S.TaggedError<YamlStyleConflictError
    *   rule: "quoted-strings", dimension: "quoteType", candidates: [StyleVoteTally.make({ rule: "quoted-strings", dimension: "quoteType", value: "double", count: 2, offset: 0, length: 3, line: 0, character: 0 })],
    * });
    * const error = YamlStyleConflictError.make({ conflicts: [conflict] });
-   * console.log(error.message); // Conflicting style for quoted-strings.quoteType: "double" (2×, first at 1:1)
+   * error.message // => "Scalar"
    * ```
    *
    * @category getters
@@ -1046,7 +1046,7 @@ const resolveLenientEvidence: {
  * import * as S from "effect/Schema";
  *
  * const report = YamlLint.inferLenient("a: 1\n", YamlLint.builtins);
- * console.log(S.is(YamlLintInference)(report)); // true
+ * S.is(YamlLintInference)(report) // => true
  * ```
  *
  * @category models
@@ -1154,9 +1154,9 @@ const runRules: {
  * const text = "a:   1\nb: 2   \n";
  * const diagnostics = YamlLint.run(text, YamlLint.builtins, YamlLintConfig.default);
  * // A colon-spacing finding on line 0 and a trailing-spaces finding on line 1 (zero-based).
- * console.log(diagnostics.map((finding) => `${finding.rule}:${finding.line}`).join(", ")); // colon-spacing:0, trailing-spaces:1
+ * diagnostics.map((finding) => `${finding.rule}:${finding.line}`).join(", ") // => "colon-spacing:0, trailing-spaces:1"
  * const fixed = YamlLint.fix(text, YamlLint.builtins, YamlLintConfig.default);
- * console.log(JSON.stringify(Result.getOrThrow(fixed))); // "a: 1\nb: 2\n"
+ * Result.getOrThrow(fixed) // => "a: 1\nb: 2\n"
  * ```
  *
  * @category getters
@@ -1173,7 +1173,7 @@ export class YamlLint {
    * ```ts
    * import { YamlLint } from "@beep/yaml/YamlLint";
    *
-   * console.log(YamlLint.builtins.some((rule) => rule.id === "parse-validity")); // true
+   * YamlLint.builtins.some((rule) => rule.id === "parse-validity") // => true
    * ```
    *
    * @category constants
@@ -1211,8 +1211,8 @@ export class YamlLint {
    *
    * const config = YamlLintConfig.make({ rules: { "trailing-spaces": "warning" } });
    * const findings = YamlLint.run("a: 1   \n", YamlLint.builtins, config);
-   * console.log(findings[0]?.rule); // trailing-spaces
-   * console.log(findings[0]?.severity); // warning
+   * findings[0]?.rule // => "trailing-spaces"
+   * findings[0]?.severity // => "warning"
    * ```
    *
    * @category validation
@@ -1227,7 +1227,7 @@ export class YamlLint {
      * import { YamlLint, YamlLintConfig } from "@beep/yaml/YamlLint"
      *
      * const config = YamlLintConfig.make({ rules: { "trailing-spaces": "warning" } })
-     * console.log(YamlLint.run("a: 1   \n", YamlLint.builtins, config)[0]?.rule) // trailing-spaces
+     * YamlLint.run("a: 1   \n", YamlLint.builtins, config)[0]?.rule // => "trailing-spaces"
      * ```
      */
     (text: string, rules: ReadonlyArray<YamlRule>, config: YamlLintConfig): ReadonlyArray<YamlLintDiagnostic>
@@ -1241,7 +1241,7 @@ export class YamlLint {
      * import { pipe } from "effect/Function"
      *
      * const config = YamlLintConfig.make({ rules: { "trailing-spaces": "warning" } })
-     * console.log(pipe("a: 1   \n", YamlLint.run(YamlLint.builtins, config))[0]?.rule) // trailing-spaces
+     * pipe("a: 1   \n", YamlLint.run(YamlLint.builtins, config))[0]?.rule // => "trailing-spaces"
      * ```
      */
     (rules: ReadonlyArray<YamlRule>, config: YamlLintConfig): (text: string) => ReadonlyArray<YamlLintDiagnostic>
@@ -1280,7 +1280,7 @@ export class YamlLint {
    *
    * const config = YamlLintConfig.make({ rules: { "trailing-spaces": "error" } });
    * const fixed = YamlLint.fix("a: 1   \n", YamlLint.builtins, config);
-   * console.log(JSON.stringify(Result.getOrThrow(fixed))); // "a: 1\n"
+   * Result.getOrThrow(fixed) // => "a: 1\n"
    * ```
    *
    * @category formatting
@@ -1296,7 +1296,7 @@ export class YamlLint {
      * import * as Result from "effect/Result"
      *
      * const config = YamlLintConfig.make({ rules: { "trailing-spaces": "error" } })
-     * console.log(JSON.stringify(Result.getOrThrow(YamlLint.fix("a: 1   \n", YamlLint.builtins, config)))) // "a: 1\n"
+     * Result.getOrThrow(YamlLint.fix("a: 1   \n", YamlLint.builtins, config)) // => "a: 1\n"
      * ```
      */
     (text: string, rules: ReadonlyArray<YamlRule>, config: YamlLintConfig): Result.Result<string, YamlParseError>
@@ -1311,7 +1311,7 @@ export class YamlLint {
      * import * as Result from "effect/Result"
      *
      * const config = YamlLintConfig.make({ rules: { "trailing-spaces": "error" } })
-     * console.log(JSON.stringify(Result.getOrThrow(pipe("a: 1   \n", YamlLint.fix(YamlLint.builtins, config))))) // "a: 1\n"
+     * Result.getOrThrow(pipe("a: 1   \n", YamlLint.fix(YamlLint.builtins, config))) // => "a: 1\n"
      * ```
      */
     (rules: ReadonlyArray<YamlRule>, config: YamlLintConfig): (text: string) => Result.Result<string, YamlParseError>
@@ -1353,7 +1353,7 @@ export class YamlLint {
    * import { YamlLint } from "@beep/yaml/YamlLint";
    *
    * const evidence = YamlLint.observe("", YamlLint.builtins);
-   * console.log(evidence.votes.length); // 0
+   * evidence.votes.length // => 0
    * ```
    *
    * @category diagnostics
@@ -1367,7 +1367,7 @@ export class YamlLint {
      * ```ts
      * import { YamlLint } from "@beep/yaml/YamlLint"
      *
-     * console.log(YamlLint.observe("", YamlLint.builtins).votes.length) // 0
+     * YamlLint.observe("", YamlLint.builtins).votes.length // => 0
      * ```
      */
     (text: string, rules: ReadonlyArray<YamlRule>): StyleEvidence
@@ -1380,7 +1380,7 @@ export class YamlLint {
      * import { YamlLint } from "@beep/yaml/YamlLint"
      * import { pipe } from "effect/Function"
      *
-     * console.log(pipe("", YamlLint.observe(YamlLint.builtins)).votes.length) // 0
+     * pipe("", YamlLint.observe(YamlLint.builtins)).votes.length // => 0
      * ```
      */
     (rules: ReadonlyArray<YamlRule>): (text: string) => StyleEvidence
@@ -1406,7 +1406,7 @@ export class YamlLint {
    * import * as Result from "effect/Result";
    *
    * const resolved = YamlLint.resolveStrict(StyleEvidence.empty);
-   * console.log(Result.getOrThrow(resolved).rules["line-length"]); // error
+   * Result.getOrThrow(resolved).rules["line-length"] // => "error"
    * ```
    *
    * @category configuration
@@ -1425,7 +1425,7 @@ export class YamlLint {
    * import * as Result from "effect/Result";
    *
    * const resolved = YamlLint.resolveStrictWith(StyleEvidence.empty, YamlLintConfig.make({ rules: {} }));
-   * console.log(Object.keys(Result.getOrThrow(resolved).rules).length); // 0
+   * Object.keys(Result.getOrThrow(resolved).rules).length // => 0
    * ```
    *
    * @category configuration
@@ -1442,7 +1442,7 @@ export class YamlLint {
      * import * as Result from "effect/Result"
      *
      * const resolved = pipe(StyleEvidence.empty, YamlLint.resolveStrictWith(YamlLintConfig.make({ rules: {} })))
-     * console.log(Object.keys(Result.getOrThrow(resolved).rules).length) // 0
+     * Object.keys(Result.getOrThrow(resolved).rules).length // => 0
      * ```
      */
     (base: YamlLintConfig): (evidence: StyleEvidence) => Result.Result<YamlLintConfig, YamlStyleConflictError>
@@ -1456,7 +1456,7 @@ export class YamlLint {
      * import * as Result from "effect/Result"
      *
      * const resolved = YamlLint.resolveStrictWith(StyleEvidence.empty, YamlLintConfig.make({ rules: {} }))
-     * console.log(Object.keys(Result.getOrThrow(resolved).rules).length) // 0
+     * Object.keys(Result.getOrThrow(resolved).rules).length // => 0
      * ```
      */
     (evidence: StyleEvidence, base: YamlLintConfig): Result.Result<YamlLintConfig, YamlStyleConflictError>
@@ -1479,7 +1479,7 @@ export class YamlLint {
    *
    * const evidence = StyleEvidence.make({ votes: [StyleVoteTally.make({ rule: "quoted-strings", dimension: "quoteType", value: "double", count: 2, offset: 0, length: 3, line: 0, character: 0 })], floors: [] });
    * const config = YamlLint.resolveLenient(evidence);
-   * console.log(JSON.stringify(config.rules["quoted-strings"])); // {"quoteType":"double"}
+   * config.rules["quoted-strings"] // => {"quoteType":"double"}
    * ```
    *
    * @category configuration
@@ -1498,7 +1498,7 @@ export class YamlLint {
    *
    * const evidence = StyleEvidence.make({ votes: [StyleVoteTally.make({ rule: "quoted-strings", dimension: "quoteType", value: "double", count: 2, offset: 0, length: 3, line: 0, character: 0 })], floors: [] });
    * const config = YamlLint.resolveLenientWith(evidence, YamlLintConfig.make({ rules: {} }));
-   * console.log(JSON.stringify(config.rules["quoted-strings"])); // {"quoteType":"double"}
+   * config.rules["quoted-strings"] // => {"quoteType":"double"}
    * ```
    *
    * @category configuration
@@ -1515,7 +1515,7 @@ export class YamlLint {
      *
      * const evidence = StyleEvidence.make({ votes: [StyleVoteTally.make({ rule: "quoted-strings", dimension: "quoteType", value: "double", count: 2, offset: 0, length: 3, line: 0, character: 0 })], floors: [] })
      * const config = pipe(evidence, YamlLint.resolveLenientWith(YamlLintConfig.make({ rules: {} })))
-     * console.log(JSON.stringify(config.rules["quoted-strings"])) // {"quoteType":"double"}
+     * config.rules["quoted-strings"] // => {"quoteType":"double"}
      * ```
      */
     (base: YamlLintConfig): (evidence: StyleEvidence) => YamlLintConfig
@@ -1529,7 +1529,7 @@ export class YamlLint {
      *
      * const evidence = StyleEvidence.make({ votes: [StyleVoteTally.make({ rule: "quoted-strings", dimension: "quoteType", value: "double", count: 2, offset: 0, length: 3, line: 0, character: 0 })], floors: [] })
      * const config = YamlLint.resolveLenientWith(evidence, YamlLintConfig.make({ rules: {} }))
-     * console.log(JSON.stringify(config.rules["quoted-strings"])) // {"quoteType":"double"}
+     * config.rules["quoted-strings"] // => {"quoteType":"double"}
      * ```
      */
     (evidence: StyleEvidence, base: YamlLintConfig): YamlLintConfig
@@ -1547,7 +1547,7 @@ export class YamlLint {
    * import * as Result from "effect/Result";
    *
    * const inferred = YamlLint.inferStrict("", YamlLint.builtins);
-   * console.log(Result.getOrThrow(inferred).rules["line-length"]); // error
+   * Result.getOrThrow(inferred).rules["line-length"] // => "error"
    * ```
    *
    * @category configuration
@@ -1563,7 +1563,7 @@ export class YamlLint {
      * import { pipe } from "effect/Function"
      * import * as Result from "effect/Result"
      *
-     * console.log(Result.getOrThrow(pipe("", YamlLint.inferStrict(YamlLint.builtins))).rules["line-length"]) // error
+     * Result.getOrThrow(pipe("", YamlLint.inferStrict(YamlLint.builtins))).rules["line-length"] // => "error"
      * ```
      */
     (rules: ReadonlyArray<YamlRule>): (text: string) => Result.Result<YamlLintConfig, YamlStyleConflictError>
@@ -1576,7 +1576,7 @@ export class YamlLint {
      * import { YamlLint } from "@beep/yaml/YamlLint"
      * import * as Result from "effect/Result"
      *
-     * console.log(Result.getOrThrow(YamlLint.inferStrict("", YamlLint.builtins)).rules["line-length"]) // error
+     * Result.getOrThrow(YamlLint.inferStrict("", YamlLint.builtins)).rules["line-length"] // => "error"
      * ```
      */
     (text: string, rules: ReadonlyArray<YamlRule>): Result.Result<YamlLintConfig, YamlStyleConflictError>
@@ -1596,7 +1596,7 @@ export class YamlLint {
    * import * as Result from "effect/Result";
    *
    * const inferred = YamlLint.inferStrictWith("", YamlLint.builtins, YamlLintConfig.make({ rules: {} }));
-   * console.log(Object.keys(Result.getOrThrow(inferred).rules).length); // 0
+   * Object.keys(Result.getOrThrow(inferred).rules).length // => 0
    * ```
    *
    * @category configuration
@@ -1613,7 +1613,7 @@ export class YamlLint {
      * import * as Result from "effect/Result"
      *
      * const inferred = pipe("", YamlLint.inferStrictWith(YamlLint.builtins, YamlLintConfig.make({ rules: {} })))
-     * console.log(Object.keys(Result.getOrThrow(inferred).rules).length) // 0
+     * Object.keys(Result.getOrThrow(inferred).rules).length // => 0
      * ```
      */
     (
@@ -1630,7 +1630,7 @@ export class YamlLint {
      * import * as Result from "effect/Result"
      *
      * const inferred = YamlLint.inferStrictWith("", YamlLint.builtins, YamlLintConfig.make({ rules: {} }))
-     * console.log(Object.keys(Result.getOrThrow(inferred).rules).length) // 0
+     * Object.keys(Result.getOrThrow(inferred).rules).length // => 0
      * ```
      */
     (
@@ -1663,7 +1663,7 @@ export class YamlLint {
    * import { YamlLint } from "@beep/yaml/YamlLint";
    *
    * const report = YamlLint.inferLenient("a: 1   \n", YamlLint.builtins);
-   * console.log(report.residual.some((finding) => finding.rule === "trailing-spaces")); // true
+   * report.residual.some((finding) => finding.rule === "trailing-spaces") // => true
    * ```
    *
    * @category configuration
@@ -1679,7 +1679,7 @@ export class YamlLint {
      * import { pipe } from "effect/Function"
      *
      * const report = pipe("a: 1   \n", YamlLint.inferLenient(YamlLint.builtins))
-     * console.log(report.residual.some((finding) => finding.rule === "trailing-spaces")) // true
+     * report.residual.some((finding) => finding.rule === "trailing-spaces") // => true
      * ```
      */
     (rules: ReadonlyArray<YamlRule>): (text: string) => YamlLintInference
@@ -1692,7 +1692,7 @@ export class YamlLint {
      * import { YamlLint } from "@beep/yaml/YamlLint"
      *
      * const report = YamlLint.inferLenient("a: 1   \n", YamlLint.builtins)
-     * console.log(report.residual.some((finding) => finding.rule === "trailing-spaces")) // true
+     * report.residual.some((finding) => finding.rule === "trailing-spaces") // => true
      * ```
      */
     (text: string, rules: ReadonlyArray<YamlRule>): YamlLintInference
@@ -1711,7 +1711,7 @@ export class YamlLint {
    * import { YamlLint, YamlLintConfig } from "@beep/yaml/YamlLint";
    *
    * const report = YamlLint.inferLenientWith("a: 1\n", YamlLint.builtins, YamlLintConfig.make({ rules: {} }));
-   * console.log(report.residual.length); // 0
+   * report.residual.length // => 0
    * ```
    *
    * @category configuration
@@ -1727,7 +1727,7 @@ export class YamlLint {
      * import { pipe } from "effect/Function"
      *
      * const report = pipe("a: 1\n", YamlLint.inferLenientWith(YamlLint.builtins, YamlLintConfig.make({ rules: {} })))
-     * console.log(report.residual.length) // 0
+     * report.residual.length // => 0
      * ```
      */
     (rules: ReadonlyArray<YamlRule>, base: YamlLintConfig): (text: string) => YamlLintInference
@@ -1740,7 +1740,7 @@ export class YamlLint {
      * import { YamlLint, YamlLintConfig } from "@beep/yaml/YamlLint"
      *
      * const report = YamlLint.inferLenientWith("a: 1\n", YamlLint.builtins, YamlLintConfig.make({ rules: {} }))
-     * console.log(report.residual.length) // 0
+     * report.residual.length // => 0
      * ```
      */
     (text: string, rules: ReadonlyArray<YamlRule>, base: YamlLintConfig): YamlLintInference

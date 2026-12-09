@@ -10,7 +10,7 @@ import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-// decision: comments-on-nodes
+// https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-25-comments-on-nodes.md
 import * as O from "@beep/utils/Option"
 
 import type { YamlNode } from "../../YamlNode.ts"
@@ -37,7 +37,8 @@ const isYamlSeq = S.is(YamlSeq)
  * import { CommentFields } from "./comments.ts"
  *
  * const fields = S.decodeUnknownSync(CommentFields)({ commentBefore: " heading", spaceBefore: true })
- * console.log(fields.commentBefore, fields.spaceBefore) //  heading true
+ * fields.commentBefore // => " heading"
+ * fields.spaceBefore // => true
  * ```
  *
  * @category schemas
@@ -77,7 +78,8 @@ export declare namespace CommentFields {
  * import { leadingCommentFields } from "./comments.ts"
  *
  * const fields = leadingCommentFields(O.some(" head"), false)
- * console.log(fields.commentBefore, Object.hasOwn(fields, "spaceBefore")) //  head false
+ * fields.commentBefore // => " head"
+ * Object.hasOwn(fields, "spaceBefore") // => false
  * ```
  *
  * @category constructors
@@ -94,7 +96,8 @@ export const leadingCommentFields: {
    * import { pipe } from "effect/Function"
    *
    * const fields = pipe(O.some(" head"), leadingCommentFields(false))
-   * console.log(fields.commentBefore, Object.hasOwn(fields, "spaceBefore")) //  head false
+   * fields.commentBefore // => " head"
+   * Object.hasOwn(fields, "spaceBefore") // => false
    * ```
    */
   (spaceBefore: boolean): (commentBefore: O.Option<string>) => CommentFields
@@ -108,7 +111,8 @@ export const leadingCommentFields: {
    * import { leadingCommentFields } from "./comments.ts"
    *
    * const fields = leadingCommentFields(O.some(" head"), false)
-   * console.log(fields.commentBefore, Object.hasOwn(fields, "spaceBefore")) //  head false
+   * fields.commentBefore // => " head"
+   * Object.hasOwn(fields, "spaceBefore") // => false
    * ```
    */
   (commentBefore: O.Option<string>, spaceBefore: boolean): CommentFields
@@ -132,7 +136,7 @@ export const leadingCommentFields: {
  * import { PendingComment } from "./comments.ts"
  *
  * const pending = PendingComment.make({ text: " note", offset: 4, blankAbove: false })
- * console.log(pending.text) //  note
+ * pending.text // => " note"
  * ```
  *
  * @category schemas
@@ -176,7 +180,7 @@ export declare namespace PendingComment {
  *   PendingComment.make({ text: " a", offset: 0, blankAbove: false }),
  *   PendingComment.make({ text: " b", offset: 5, blankAbove: true }),
  * ])
- * console.log(JSON.stringify(O.getOrNull(joined))) // " a\n\n b"
+ * O.getOrNull(joined) // => " a\n\n b"
  * ```
  *
  * @category formatting
@@ -214,8 +218,8 @@ const spanPredicate = (test: (gap: string) => boolean): SpanPredicate =>
  * import { hasBlankLineBetween } from "./comments.ts"
  *
  * const text = "a: 1\n \n b: 2"
- * console.log(hasBlankLineBetween(text, 4, 8)) // true
- * console.log(hasBlankLineBetween(text, 0, 4)) // false
+ * hasBlankLineBetween(text, 4, 8) // => true
+ * hasBlankLineBetween(text, 0, 4) // => false
  * ```
  *
  * @category predicates
@@ -231,8 +235,8 @@ export const hasBlankLineBetween: {
    * import { pipe } from "effect/Function"
    *
    * const text = "a: 1\n \n b: 2"
-   * console.log(pipe(text, hasBlankLineBetween(4, 8))) // true
-   * console.log(hasBlankLineBetween(text, 0, 4)) // false
+   * pipe(text, hasBlankLineBetween(4, 8)) // => true
+   * hasBlankLineBetween(text, 0, 4) // => false
    * ```
    */
   (start: number, end: number): (text: string) => boolean
@@ -245,8 +249,8 @@ export const hasBlankLineBetween: {
    * import { hasBlankLineBetween } from "./comments.ts"
    *
    * const text = "a: 1\n \n b: 2"
-   * console.log(hasBlankLineBetween(text, 4, 8)) // true
-   * console.log(hasBlankLineBetween(text, 0, 4)) // false
+   * hasBlankLineBetween(text, 4, 8) // => true
+   * hasBlankLineBetween(text, 0, 4) // => false
    * ```
    */
   (text: string, start: number, end: number): boolean
@@ -261,8 +265,8 @@ export const hasBlankLineBetween: {
  * import { sameLineSpan } from "./comments.ts"
  *
  * const text = "a: 1\nb: 2"
- * console.log(sameLineSpan(text, 0, 4)) // true
- * console.log(sameLineSpan(text, 0, 6)) // false
+ * sameLineSpan(text, 0, 4) // => true
+ * sameLineSpan(text, 0, 6) // => false
  * ```
  *
  * @category predicates
@@ -278,8 +282,8 @@ export const sameLineSpan: {
    * import { pipe } from "effect/Function"
    *
    * const text = "a: 1\nb: 2"
-   * console.log(pipe(text, sameLineSpan(0, 4))) // true
-   * console.log(sameLineSpan(text, 0, 6)) // false
+   * pipe(text, sameLineSpan(0, 4)) // => true
+   * sameLineSpan(text, 0, 6) // => false
    * ```
    */
   (start: number, end: number): (text: string) => boolean
@@ -292,8 +296,8 @@ export const sameLineSpan: {
    * import { sameLineSpan } from "./comments.ts"
    *
    * const text = "a: 1\nb: 2"
-   * console.log(sameLineSpan(text, 0, 4)) // true
-   * console.log(sameLineSpan(text, 0, 6)) // false
+   * sameLineSpan(text, 0, 4) // => true
+   * sameLineSpan(text, 0, 6) // => false
    * ```
    */
   (text: string, start: number, end: number): boolean
@@ -309,7 +313,8 @@ export const sameLineSpan: {
  * ```ts
  * import { lastNonBlankBefore } from "./comments.ts"
  *
- * console.log(lastNonBlankBefore("a:\n  b", 5, false), lastNonBlankBefore("a:\n  b", 5, true)) // 2 1
+ * lastNonBlankBefore("a:\n  b", 5, false) // => 2
+ * lastNonBlankBefore("a:\n  b", 5, true) // => 1
  * ```
  *
  * @category utilities
@@ -324,7 +329,8 @@ export const lastNonBlankBefore: {
    * import { lastNonBlankBefore } from "./comments.ts"
    * import { pipe } from "effect/Function"
    *
-   * console.log(pipe("a:\n  b", lastNonBlankBefore(5, false)), lastNonBlankBefore("a:\n  b", 5, true)) // 2 1
+   * pipe("a:\n  b", lastNonBlankBefore(5, false)) // => 2
+   * lastNonBlankBefore("a:\n  b", 5, true) // => 1
    * ```
    */
   (offset: number, acrossLines: boolean): (text: string) => number
@@ -336,7 +342,8 @@ export const lastNonBlankBefore: {
    * ```ts
    * import { lastNonBlankBefore } from "./comments.ts"
    *
-   * console.log(lastNonBlankBefore("a:\n  b", 5, false), lastNonBlankBefore("a:\n  b", 5, true)) // 2 1
+   * lastNonBlankBefore("a:\n  b", 5, false) // => 2
+   * lastNonBlankBefore("a:\n  b", 5, true) // => 1
    * ```
    */
   (text: string, offset: number, acrossLines: boolean): number
@@ -367,8 +374,8 @@ export const lastNonBlankBefore: {
  * ```ts
  * import { isOwnLineAt } from "./comments.ts"
  *
- * console.log(isOwnLineAt("  # heading", 2)) // true
- * console.log(isOwnLineAt("a: 1 # tail", 5)) // false
+ * isOwnLineAt("  # heading", 2) // => true
+ * isOwnLineAt("a: 1 # tail", 5) // => false
  * ```
  *
  * @category predicates
@@ -383,8 +390,8 @@ export const isOwnLineAt: {
    * import { isOwnLineAt } from "./comments.ts"
    * import { pipe } from "effect/Function"
    *
-   * console.log(pipe("  # heading", isOwnLineAt(2))) // true
-   * console.log(isOwnLineAt("a: 1 # tail", 5)) // false
+   * pipe("  # heading", isOwnLineAt(2)) // => true
+   * isOwnLineAt("a: 1 # tail", 5) // => false
    * ```
    */
   (offset: number): (text: string) => boolean
@@ -396,8 +403,8 @@ export const isOwnLineAt: {
    * ```ts
    * import { isOwnLineAt } from "./comments.ts"
    *
-   * console.log(isOwnLineAt("  # heading", 2)) // true
-   * console.log(isOwnLineAt("a: 1 # tail", 5)) // false
+   * isOwnLineAt("  # heading", 2) // => true
+   * isOwnLineAt("a: 1 # tail", 5) // => false
    * ```
    */
   (text: string, offset: number): boolean
@@ -422,8 +429,8 @@ export const isOwnLineAt: {
  * ```ts
  * import { isAfterIndicatorOnly } from "./comments.ts"
  *
- * console.log(isAfterIndicatorOnly("? # key comment", 2)) // true
- * console.log(isAfterIndicatorOnly("a: # value comment", 3)) // false
+ * isAfterIndicatorOnly("? # key comment", 2) // => true
+ * isAfterIndicatorOnly("a: # value comment", 3) // => false
  * ```
  *
  * @category predicates
@@ -438,8 +445,8 @@ export const isAfterIndicatorOnly: {
    * import { isAfterIndicatorOnly } from "./comments.ts"
    * import { pipe } from "effect/Function"
    *
-   * console.log(pipe("? # key comment", isAfterIndicatorOnly(2))) // true
-   * console.log(isAfterIndicatorOnly("a: # value comment", 3)) // false
+   * pipe("? # key comment", isAfterIndicatorOnly(2)) // => true
+   * isAfterIndicatorOnly("a: # value comment", 3) // => false
    * ```
    */
   (offset: number): (text: string) => boolean
@@ -451,8 +458,8 @@ export const isAfterIndicatorOnly: {
    * ```ts
    * import { isAfterIndicatorOnly } from "./comments.ts"
    *
-   * console.log(isAfterIndicatorOnly("? # key comment", 2)) // true
-   * console.log(isAfterIndicatorOnly("a: # value comment", 3)) // false
+   * isAfterIndicatorOnly("? # key comment", 2) // => true
+   * isAfterIndicatorOnly("a: # value comment", 3) // => false
    * ```
    */
   (text: string, offset: number): boolean
@@ -490,8 +497,8 @@ const isLineBreakChar = (ch: string | undefined): boolean => ch === "\n" || ch =
  * ```ts
  * import { hasBlankLineAbove } from "./comments.ts"
  *
- * console.log(hasBlankLineAbove("a: 1\n \n# next", 8)) // true
- * console.log(hasBlankLineAbove("a: 1\n# next", 5)) // false
+ * hasBlankLineAbove("a: 1\n \n# next", 8) // => true
+ * hasBlankLineAbove("a: 1\n# next", 5) // => false
  * ```
  *
  * @category predicates
@@ -506,8 +513,8 @@ export const hasBlankLineAbove: {
    * import { hasBlankLineAbove } from "./comments.ts"
    * import { pipe } from "effect/Function"
    *
-   * console.log(pipe("a: 1\n \n# next", hasBlankLineAbove(8))) // true
-   * console.log(hasBlankLineAbove("a: 1\n# next", 5)) // false
+   * pipe("a: 1\n \n# next", hasBlankLineAbove(8)) // => true
+   * hasBlankLineAbove("a: 1\n# next", 5) // => false
    * ```
    */
   (offset: number): (text: string) => boolean
@@ -519,8 +526,8 @@ export const hasBlankLineAbove: {
    * ```ts
    * import { hasBlankLineAbove } from "./comments.ts"
    *
-   * console.log(hasBlankLineAbove("a: 1\n \n# next", 8)) // true
-   * console.log(hasBlankLineAbove("a: 1\n# next", 5)) // false
+   * hasBlankLineAbove("a: 1\n \n# next", 8) // => true
+   * hasBlankLineAbove("a: 1\n# next", 5) // => false
    * ```
    */
   (text: string, offset: number): boolean
@@ -537,8 +544,8 @@ export const hasBlankLineAbove: {
  * ```ts
  * import { blankLineAboveStart } from "./comments.ts"
  *
- * console.log(blankLineAboveStart("a: 1\n \n# next", 8)) // 5
- * console.log(blankLineAboveStart("a: 1\n# next", 5)) // -1
+ * blankLineAboveStart("a: 1\n \n# next", 8) // => 5
+ * blankLineAboveStart("a: 1\n# next", 5) // => -1
  * ```
  *
  * @category getters
@@ -553,8 +560,8 @@ export const blankLineAboveStart: {
    * import { blankLineAboveStart } from "./comments.ts"
    * import { pipe } from "effect/Function"
    *
-   * console.log(pipe("a: 1\n \n# next", blankLineAboveStart(8))) // 5
-   * console.log(blankLineAboveStart("a: 1\n# next", 5)) // -1
+   * pipe("a: 1\n \n# next", blankLineAboveStart(8)) // => 5
+   * blankLineAboveStart("a: 1\n# next", 5) // => -1
    * ```
    */
   (offset: number): (text: string) => number
@@ -566,8 +573,8 @@ export const blankLineAboveStart: {
    * ```ts
    * import { blankLineAboveStart } from "./comments.ts"
    *
-   * console.log(blankLineAboveStart("a: 1\n \n# next", 8)) // 5
-   * console.log(blankLineAboveStart("a: 1\n# next", 5)) // -1
+   * blankLineAboveStart("a: 1\n \n# next", 8) // => 5
+   * blankLineAboveStart("a: 1\n# next", 5) // => -1
    * ```
    */
   (text: string, offset: number): number
@@ -626,8 +633,8 @@ function lastCollectionChild(node: YamlMap | YamlSeq): YamlNode | undefined {
  * const scalar = YamlScalar.make({
  *   value: "value\n\n", style: "block-literal", chomp: "keep", offset: 3, length: 12
  * })
- * console.log(blankAboveIsKeepChompContent(text, 15, scalar)) // true
- * console.log(blankAboveIsKeepChompContent(text, 15, undefined)) // false
+ * blankAboveIsKeepChompContent(text, 15, scalar) // => true
+ * blankAboveIsKeepChompContent(text, 15, undefined) // => false
  * ```
  *
  * @category predicates
@@ -647,8 +654,8 @@ export const blankAboveIsKeepChompContent: {
    * const scalar = YamlScalar.make({
    *   value: "value\n\n", style: "block-literal", chomp: "keep", offset: 3, length: 12
    * })
-   * console.log(pipe(text, blankAboveIsKeepChompContent(15, scalar))) // true
-   * console.log(blankAboveIsKeepChompContent(text, 15, undefined)) // false
+   * pipe(text, blankAboveIsKeepChompContent(15, scalar)) // => true
+   * blankAboveIsKeepChompContent(text, 15, undefined) // => false
    * ```
    */
   (offset: number, prev: YamlNode | undefined): (text: string) => boolean
@@ -665,8 +672,8 @@ export const blankAboveIsKeepChompContent: {
    * const scalar = YamlScalar.make({
    *   value: "value\n\n", style: "block-literal", chomp: "keep", offset: 3, length: 12
    * })
-   * console.log(blankAboveIsKeepChompContent(text, 15, scalar)) // true
-   * console.log(blankAboveIsKeepChompContent(text, 15, undefined)) // false
+   * blankAboveIsKeepChompContent(text, 15, scalar) // => true
+   * blankAboveIsKeepChompContent(text, 15, undefined) // => false
    * ```
    */
   (text: string, offset: number, prev: YamlNode | undefined): boolean
@@ -708,8 +715,8 @@ const lineBreakWidthAt =
  * ```ts
  * import { hasBlankLineBelow } from "./comments.ts"
  *
- * console.log(hasBlankLineBelow("# heading\n\na: 1", 0)) // true
- * console.log(hasBlankLineBelow("# heading\n", 0)) // false
+ * hasBlankLineBelow("# heading\n\na: 1", 0) // => true
+ * hasBlankLineBelow("# heading\n", 0) // => false
  * ```
  *
  * @category predicates
@@ -724,8 +731,8 @@ export const hasBlankLineBelow: {
    * import { hasBlankLineBelow } from "./comments.ts"
    * import { pipe } from "effect/Function"
    *
-   * console.log(pipe("# heading\n\na: 1", hasBlankLineBelow(0))) // true
-   * console.log(hasBlankLineBelow("# heading\n", 0)) // false
+   * pipe("# heading\n\na: 1", hasBlankLineBelow(0)) // => true
+   * hasBlankLineBelow("# heading\n", 0) // => false
    * ```
    */
   (offset: number): (text: string) => boolean
@@ -737,8 +744,8 @@ export const hasBlankLineBelow: {
    * ```ts
    * import { hasBlankLineBelow } from "./comments.ts"
    *
-   * console.log(hasBlankLineBelow("# heading\n\na: 1", 0)) // true
-   * console.log(hasBlankLineBelow("# heading\n", 0)) // false
+   * hasBlankLineBelow("# heading\n\na: 1", 0) // => true
+   * hasBlankLineBelow("# heading\n", 0) // => false
    * ```
    */
   (text: string, offset: number): boolean
@@ -770,8 +777,8 @@ export const hasBlankLineBelow: {
  * ```ts
  * import { rawCommentText } from "./comments.ts"
  *
- * console.log(JSON.stringify(rawCommentText("# section"))) // " section"
- * console.log(JSON.stringify(rawCommentText("#"))) // " "
+ * rawCommentText("# section") // => " section"
+ * rawCommentText("#") // => " "
  * ```
  *
  * @category parsing
@@ -789,8 +796,8 @@ export function rawCommentText(source: string): string {
  * ```ts
  * import { joinComments } from "./comments.ts"
  *
- * console.log(JSON.stringify(joinComments(" first", " second"))) // " first\n second"
- * console.log(joinComments(undefined, " heading")) //  heading
+ * joinComments(" first", " second") // => " first\n second"
+ * joinComments(undefined, " heading") // => " heading"
  * ```
  *
  * @category formatting
@@ -805,8 +812,8 @@ export const joinComments: {
    * import { joinComments } from "./comments.ts"
    * import { pipe } from "effect/Function"
    *
-   * console.log(JSON.stringify(pipe(" first", joinComments(" second")))) // " first\n second"
-   * console.log(joinComments(undefined, " heading")) //  heading
+   * pipe(" first", joinComments(" second")) // => " first\n second"
+   * joinComments(undefined, " heading") // => " heading"
    * ```
    */
   (b: string): (a: string | undefined) => string
@@ -818,8 +825,8 @@ export const joinComments: {
    * ```ts
    * import { joinComments } from "./comments.ts"
    *
-   * console.log(JSON.stringify(joinComments(" first", " second"))) // " first\n second"
-   * console.log(joinComments(undefined, " heading")) //  heading
+   * joinComments(" first", " second") // => " first\n second"
+   * joinComments(undefined, " heading") // => " heading"
    * ```
    */
   (a: string | undefined, b: string): string
@@ -840,8 +847,8 @@ export const joinComments: {
  * ```ts
  * import { columnAt } from "./comments.ts"
  *
- * console.log(columnAt("\uFEFFa: 1", 1)) // 0
- * console.log(columnAt("a: 1\n  b: 2", 7)) // 2
+ * columnAt("\uFEFFa: 1", 1) // => 0
+ * columnAt("a: 1\n  b: 2", 7) // => 2
  * ```
  *
  * @category getters
@@ -856,8 +863,8 @@ export const columnAt: {
    * import { columnAt } from "./comments.ts"
    * import { pipe } from "effect/Function"
    *
-   * console.log(pipe("\uFEFFa: 1", columnAt(1))) // 0
-   * console.log(columnAt("a: 1\n  b: 2", 7)) // 2
+   * pipe("\uFEFFa: 1", columnAt(1)) // => 0
+   * columnAt("a: 1\n  b: 2", 7) // => 2
    * ```
    */
   (offset: number): (text: string) => number
@@ -869,8 +876,8 @@ export const columnAt: {
    * ```ts
    * import { columnAt } from "./comments.ts"
    *
-   * console.log(columnAt("\uFEFFa: 1", 1)) // 0
-   * console.log(columnAt("a: 1\n  b: 2", 7)) // 2
+   * columnAt("\uFEFFa: 1", 1) // => 0
+   * columnAt("a: 1\n  b: 2", 7) // => 2
    * ```
    */
   (text: string, offset: number): number
@@ -902,7 +909,8 @@ export const columnAt: {
  * import { EscapedComment } from "./comments.ts"
  *
  * const comment = S.decodeUnknownSync(EscapedComment)({ text: " tail", offset: 24 })
- * console.log(JSON.stringify(comment.text), comment.offset) // " tail" 24
+ * comment.text // => " tail"
+ * comment.offset // => 24
  * ```
  *
  * @category schemas
@@ -942,8 +950,9 @@ export declare namespace EscapedComment {
  *   value: "value", style: "plain", comment: " first", offset: 0, length: 5
  * })
  * const rebuilt = withCommentFields(scalar, CommentFields.make({ comment: " second", spaceBefore: true }))
- * console.log(JSON.stringify(rebuilt.comment), rebuilt.spaceBefore) // " first\n second" true
- * console.log(scalar.comment) //  first
+ * rebuilt.comment // => " first\n second"
+ * rebuilt.spaceBefore // => true
+ * scalar.comment // => " first"
  * ```
  *
  * @category mapping
@@ -963,8 +972,9 @@ export const withCommentFields: {
    *   value: "value", style: "plain", comment: " first", offset: 0, length: 5
    * })
    * const rebuilt = pipe(scalar, withCommentFields(CommentFields.make({ comment: " second", spaceBefore: true })))
-   * console.log(JSON.stringify(rebuilt.comment), rebuilt.spaceBefore) // " first\n second" true
-   * console.log(scalar.comment) //  first
+   * rebuilt.comment // => " first\n second"
+   * rebuilt.spaceBefore // => true
+   * scalar.comment // => " first"
    * ```
    */
   (fields: CommentFields): (node: YamlNode) => YamlNode
@@ -981,8 +991,9 @@ export const withCommentFields: {
    *   value: "value", style: "plain", comment: " first", offset: 0, length: 5
    * })
    * const rebuilt = withCommentFields(scalar, CommentFields.make({ comment: " second", spaceBefore: true }))
-   * console.log(JSON.stringify(rebuilt.comment), rebuilt.spaceBefore) // " first\n second" true
-   * console.log(scalar.comment) //  first
+   * rebuilt.comment // => " first\n second"
+   * rebuilt.spaceBefore // => true
+   * scalar.comment // => " first"
    * ```
    */
   (node: YamlNode, fields: CommentFields): YamlNode
@@ -1088,7 +1099,7 @@ const mergedCommentFields: {
  *
  * ```ts
  * import { lineBreakBefore } from "./comments.ts"
- * console.log(lineBreakBefore("a\nb", 2)) // 1
+ * lineBreakBefore("a\nb", 2) // => 1
  * ```
  *
  * @category getters
@@ -1101,7 +1112,7 @@ export const lineBreakBefore: {
    *
    * ```ts
    * import { lineBreakBefore } from "./comments.ts"
-   * console.log(lineBreakBefore("a\nb", 2)) // 1
+   * lineBreakBefore("a\nb", 2) // => 1
    * ```
    */
   (text: string, from: number): number
@@ -1113,7 +1124,7 @@ export const lineBreakBefore: {
    * ```ts
    * import { lineBreakBefore } from "./comments.ts"
    * import { pipe } from "effect/Function"
-   * console.log(pipe("a\nb", lineBreakBefore(2))) // 1
+   * pipe("a\nb", lineBreakBefore(2)) // => 1
    * ```
    */
   (from: number): (text: string) => number

@@ -22,7 +22,7 @@ const filesUnder: {
   )
 )
 
-// decision: raw-corpus-loading
+// https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/toml/decisions/2026-11-22-raw-corpus-loading.md
 const tomlCases = (root: string): ReadonlyArray<string> =>
   A.sort(A.filter(filesUnder(root, ""), Str.endsWith(".toml")), Order.String)
 

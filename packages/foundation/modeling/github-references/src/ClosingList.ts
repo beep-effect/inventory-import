@@ -370,7 +370,7 @@ const parseItems: {
  * whether `#1, #1` means one issue or two is the caller's business.
  *
  * An item whose digits exceed `Number.MAX_SAFE_INTEGER` rejects the **whole
- * line**, where {@link harvestIssueReferences} merely skips the one match: a
+ * line**, where `harvestIssueReferences` merely skips the one match: a
  * list line is a single claim about a set of issues, and returning the
  * parseable subset would misrepresent it. Parsing is a single left-to-right
  * scan with no regular expressions, so time is linear in the line length and

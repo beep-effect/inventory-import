@@ -32,7 +32,7 @@ import { nonNegativeIntegerOption } from "./util.ts"
  * import { lineLengthOptions } from "./lineLength.ts";
  *
  * const options = S.decodeUnknownSync(lineLengthOptions)({ max: 80 });
- * console.log(options.max) // 80
+ * options.max // => 80
  * ```
  *
  * @category schemas
@@ -95,7 +95,7 @@ const DEFAULT_MAX = 120
  *   rules: { "line-length": { max: 5 } },
  * });
  * const diagnostics = YamlLint.run("name: Ada\n", [lineLength], config);
- * console.log(diagnostics.length) // 1
+ * diagnostics.length // => 1
  * ```
  *
  * @category validation

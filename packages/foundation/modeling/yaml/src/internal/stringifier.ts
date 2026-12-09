@@ -75,7 +75,7 @@ const isYamlAlias = S.is(YamlAlias)
  * import { StringifyFailure } from "./stringifier.ts"
  *
  * const failure = StringifyFailure.new("Circular reference detected")
- * console.log(failure.reason) // Circular reference detected
+ * failure.reason // => "Circular reference detected"
  * ```
  *
  * @category errors
@@ -104,7 +104,7 @@ export class StringifyFailure extends S.TaggedError<StringifyFailure, { readonly
    * ```ts
    * import { StringifyFailure } from "./stringifier.ts"
    *
-   * console.log(StringifyFailure.new("Circular reference detected").name) // StringifyFailure
+   * StringifyFailure.new("Circular reference detected").name // => "StringifyFailure"
    * ```
    *
    * @category getters
@@ -119,7 +119,7 @@ export class StringifyFailure extends S.TaggedError<StringifyFailure, { readonly
    * import { StringifyFailure } from "./stringifier.ts"
    *
    * const failure = StringifyFailure.new("Circular reference detected")
-   * console.log(failure.message === failure.reason) // true
+   * failure.message === failure.reason // => true
    * ```
    *
    * @category constructors
@@ -162,7 +162,7 @@ export declare namespace StringifyFailure {
  * ```ts
  * import { StringifyDepthExceeded } from "./stringifier.ts"
  *
- * console.log(StringifyDepthExceeded.new().message) // Nesting depth exceeded maximum of 256
+ * StringifyDepthExceeded.new().message // => "Nesting depth exceeded maximum of 256"
  * ```
  *
  * @category errors
@@ -191,7 +191,7 @@ export class StringifyDepthExceeded extends S.TaggedError<StringifyDepthExceeded
    * ```ts
    * import { StringifyDepthExceeded } from "./stringifier.ts"
    *
-   * console.log(StringifyDepthExceeded.new().name) // StringifyDepthExceeded
+   * StringifyDepthExceeded.new().name // => "StringifyDepthExceeded"
    * ```
    *
    * @category getters
@@ -205,7 +205,7 @@ export class StringifyDepthExceeded extends S.TaggedError<StringifyDepthExceeded
    * ```ts
    * import { StringifyDepthExceeded } from "./stringifier.ts"
    *
-   * console.log(StringifyDepthExceeded.new().name) // StringifyDepthExceeded
+   * StringifyDepthExceeded.new().name // => "StringifyDepthExceeded"
    * ```
    *
    * @category constructors
@@ -305,7 +305,7 @@ export const stringifyErrorDiagnostic = (error: StringifyError): YamlDiagnostic 
 
 type Rendered = Result.Result<ReadonlyArray<string>, StringifyError>
 
-// decision: explicit-key-spill
+// https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-26-explicit-key-spill.md
 const IMPLICIT_KEY_MAX_LENGTH = 1024
 const EXPLICIT_COMPACT_PAD = "  "
 
@@ -347,7 +347,7 @@ const matchesAny: {
   return false
 })
 
-// decision: yaml-1-1-compat-quotes-the-union
+// https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-26-yaml-1-1-compat-quotes-the-union.md
 const BOOL_11_RE = /^(?:y|Y|yes|Yes|YES|n|N|no|No|NO|true|True|TRUE|false|False|FALSE|on|On|ON|off|Off|OFF)$/
 const INT_11_RE = /^[-+]?(?:0b[0-1_]+|0o?[0-7_]+|[0-9][0-9_]*|0x[0-9a-fA-F_]+|[1-9][0-9_]*(?::[0-5]?[0-9])+)$/
 const FLOAT_11_RE =
@@ -370,7 +370,9 @@ const TIMESTAMP_11_RE =
  * ```ts
  * import { wouldBeResolved11 } from "./stringifier.ts"
  *
- * console.log(wouldBeResolved11("on"), wouldBeResolved11("1:30"), wouldBeResolved11("redis")) // true true false
+ * wouldBeResolved11("on") // => true
+ * wouldBeResolved11("1:30") // => true
+ * wouldBeResolved11("redis") // => false
  * ```
  *
  * @category predicates
@@ -444,7 +446,7 @@ function hasAmbiguousPlainSyntax(s: string): boolean {
   )
 }
 
-// decision: quote-fallback-defaults
+// https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-26-quote-fallback-defaults.md
 const c0ExceptLf = /[\x00-\x09\x0b-\x1f]/
 const c0ExceptLfAndTab = /[\x00-\x08\x0b-\x1f]/
 
@@ -481,7 +483,7 @@ function hasNonAscii(s: string): boolean {
  * ```ts
  * import { renderDoubleQuoted } from "./stringifier.ts"
  *
- * console.log(renderDoubleQuoted("hello\nworld", false)) // "hello\nworld"
+ * renderDoubleQuoted("hello\nworld", false) // => "\"hello\\nworld\""
  * ```
  *
  * @category formatting
@@ -496,7 +498,7 @@ export const renderDoubleQuoted: {
    * import { renderDoubleQuoted } from "./stringifier.ts"
    * import { pipe } from "effect/Function"
    *
-   * console.log(pipe("hello\nworld", renderDoubleQuoted(false))) // "hello\nworld"
+   * pipe("hello\nworld", renderDoubleQuoted(false)) // => "\"hello\\nworld\""
    * ```
    */
   (canonical: boolean): (s: string) => string
@@ -508,7 +510,7 @@ export const renderDoubleQuoted: {
    * ```ts
    * import { renderDoubleQuoted } from "./stringifier.ts"
    *
-   * console.log(renderDoubleQuoted("hello\nworld", false)) // "hello\nworld"
+   * renderDoubleQuoted("hello\nworld", false) // => "\"hello\\nworld\""
    * ```
    */
   (s: string, canonical: boolean): string
@@ -565,7 +567,7 @@ const escapeCharCode: {
  * ```ts
  * import { renderSingleQuoted } from "./stringifier.ts"
  *
- * console.log(renderSingleQuoted("it's YAML")) // 'it''s YAML'
+ * renderSingleQuoted("it's YAML") // => "'it''s YAML'"
  * ```
  *
  * @category formatting
@@ -586,9 +588,9 @@ export function renderSingleQuoted(s: string): string {
  * ```ts
  * import { fallbackQuoteStyle } from "./stringifier.ts"
  *
- * console.log(fallbackQuoteStyle('say "hi"', "Auto")) // single
- * console.log(fallbackQuoteStyle("it's", "Auto")) // double
- * console.log(fallbackQuoteStyle("it's", "Single")) // single
+ * fallbackQuoteStyle('say "hi"', "Auto") // => "single"
+ * fallbackQuoteStyle("it's", "Auto") // => "double"
+ * fallbackQuoteStyle("it's", "Single") // => "single"
  * ```
  *
  * @category formatting
@@ -603,9 +605,9 @@ export const fallbackQuoteStyle: {
    * import { fallbackQuoteStyle } from "./stringifier.ts"
    * import { pipe } from "effect/Function"
    *
-   * console.log(pipe('say "hi"', fallbackQuoteStyle("Auto"))) // single
-   * console.log(fallbackQuoteStyle("it's", "Auto")) // double
-   * console.log(fallbackQuoteStyle("it's", "Single")) // single
+   * pipe('say "hi"', fallbackQuoteStyle("Auto")) // => "single"
+   * fallbackQuoteStyle("it's", "Auto") // => "double"
+   * fallbackQuoteStyle("it's", "Single") // => "single"
    * ```
    */
   (quoteStyle: QuoteStyle): (s: string) => "single" | "double"
@@ -617,9 +619,9 @@ export const fallbackQuoteStyle: {
    * ```ts
    * import { fallbackQuoteStyle } from "./stringifier.ts"
    *
-   * console.log(fallbackQuoteStyle('say "hi"', "Auto")) // single
-   * console.log(fallbackQuoteStyle("it's", "Auto")) // double
-   * console.log(fallbackQuoteStyle("it's", "Single")) // single
+   * fallbackQuoteStyle('say "hi"', "Auto") // => "single"
+   * fallbackQuoteStyle("it's", "Auto") // => "double"
+   * fallbackQuoteStyle("it's", "Single") // => "single"
    * ```
    */
   (s: string, quoteStyle: QuoteStyle): "single" | "double"
@@ -683,7 +685,7 @@ class StringRenderContext extends S.Opaque<StringRenderContext, { readonly brand
 const stringStyleRenderers: Record<ScalarStyle, (input: StringRenderContext) => string> = {
   plain: ({ s, ignoreType, quoteCompat, inFlow, canonical, quoteStyle }) => {
     if (requiresQuoting(s, ignoreType, quoteCompat, inFlow, quoteStyle === "Auto")) {
-      // decision: quote-fallback-defaults
+      // https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-26-quote-fallback-defaults.md
       if (quoteStyle !== "Auto" && Str.includes("\t")(s)) {
         return renderDoubleQuoted(s, canonical)
       }
@@ -760,7 +762,7 @@ const renderString: {
     nestedArg?: boolean
   ): string => {
     const nested = nestedArg === true
-    // decision: block-scalar-header-emission
+    // https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-26-block-scalar-header-emission.md
     const fidelity = !canonical
     const input: StringRenderContext = StringRenderContext.make({
       s,
@@ -797,7 +799,7 @@ const mustDoubleQuoteString: {
   return false
 })
 
-// decision: canonical-mode-libyaml-scalars
+// https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-26-canonical-mode-libyaml-scalars.md
 const multilineNeedsDoubleQuote: {
   (s: string, style: ScalarStyle, canonical: boolean): boolean
   (style: ScalarStyle, canonical: boolean): (s: string) => boolean
@@ -934,7 +936,7 @@ class StringifyContext extends S.Opaque<StringifyContext, { readonly brand: uniq
   )
 ) {}
 
-// decision: quote-fallback-defaults
+// https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-26-quote-fallback-defaults.md
 function createContext(options: StringifyOptionsInput): StringifyContext {
   return StringifyContext.make({
     indent: options.indent,
@@ -1086,7 +1088,7 @@ const stringifyObjectLines: {
   })
 )
 
-// decision: quote-fallback-defaults
+// https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-26-quote-fallback-defaults.md
 const renderPlainKey: {
   (k: string, ctx: StringifyContext, inFlow: boolean): string
   (ctx: StringifyContext, inFlow: boolean): (k: string) => string
@@ -1379,7 +1381,7 @@ const normalizeNodeTags: {
  *   value: "hello", style: "plain", offset: 0, length: 5, comment: " note"
  * })
  * const stripped = stripNodeComments(node, 0)
- * console.log(stripped.comment) // undefined
+ * stripped.comment // => undefined
  * ```
  * @category formatting
  */
@@ -1398,7 +1400,7 @@ export const stripNodeComments: {
    *   value: "hello", style: "plain", offset: 0, length: 5, comment: " note"
    * })
    * const stripped = pipe(node, stripNodeComments(0))
-   * console.log(stripped.comment) // undefined
+   * stripped.comment // => undefined
    * ```
    */
   (depth: number): (node: YamlNode) => YamlNode
@@ -1415,7 +1417,7 @@ export const stripNodeComments: {
    *   value: "hello", style: "plain", offset: 0, length: 5, comment: " note"
    * })
    * const stripped = stripNodeComments(node, 0)
-   * console.log(stripped.comment) // undefined
+   * stripped.comment // => undefined
    * ```
    */
   (node: YamlNode, depth: number): YamlNode
@@ -1572,7 +1574,7 @@ const prefixAnchorBeforeTag: {
   return isNonEmptyText(node.anchor) ? `&${node.anchor} ${tagged}` : tagged
 })
 
-// decision: canonical-mode-libyaml-scalars
+// https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-26-canonical-mode-libyaml-scalars.md
 const renderScalarNodeValueLines: {
   (node: YamlScalar, ctx: StringifyContext, depth: number, isEmpty: boolean): string[]
   (ctx: StringifyContext, depth: number, isEmpty: boolean): (node: YamlScalar) => string[]
@@ -1610,7 +1612,7 @@ const renderNonStringScalarKeepingSourceNumeral: {
 
 const MERGE_KEY = "<<"
 
-// decision: plain-merge-key-stays-plain
+// https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-26-plain-merge-key-stays-plain.md
 function isPlainMergeKey(node: YamlNode | null | undefined): boolean {
   return (
     isYamlScalar(node) &&
@@ -1628,7 +1630,7 @@ const stringifyMappingKeyLines: {
   isPlainMergeKey(node) ? Result.succeed([MERGE_KEY]) : stringifyNodeLines(node, ctx, depth)
 )
 
-// decision: comments-on-nodes
+// https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-25-comments-on-nodes.md
 function unescapeCommentLine(line: string): string {
   return /^ +$/.test(line) ? Str.slice(0, -1)(line) : line
 }
@@ -1704,7 +1706,7 @@ function renderTrailingComment(comment: string): string {
   return ` #${flat}`
 }
 
-// decision: explicit-key-spill
+// https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-26-explicit-key-spill.md
 const pushExplicitKeyValueLines: {
   (
     lines: string[],
@@ -1955,7 +1957,7 @@ const seqFlowEntry: {
   commented: P.isNotUndefined(item.commentBefore) || P.isNotUndefined(item.comment) || item.spaceBefore === true
 }))
 
-// decision: comments-on-nodes
+// https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-25-comments-on-nodes.md
 const renderFlowCollectionLines: {
   (
     node: YamlMap | YamlSeq,
@@ -2153,7 +2155,7 @@ const explicitKeyContinuationPad: {
   return firstIsMetaOnly || keyIsBlockScalar ? "" : EXPLICIT_COMPACT_PAD
 })
 
-// decision: canonical-mode-libyaml-scalars
+// https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-26-canonical-mode-libyaml-scalars.md
 const resolveBlockKeyText: {
   (key: YamlNode, node: YamlMap, ctx: StringifyContext, depth: number): Result.Result<string, StringifyError>
   (node: YamlMap, ctx: StringifyContext, depth: number): (key: YamlNode) => Result.Result<string, StringifyError>
@@ -2342,7 +2344,7 @@ const pushNestedBlockMapValue: {
   pushPadded(lines, A.drop(v.valLines, startIdx), v.pad)
 })
 
-// decision: comments-on-nodes
+// https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-25-comments-on-nodes.md
 const pushSingleLineMapValue: {
   (lines: Array<string>, v: MapValueEmit, only: string): void
   (v: MapValueEmit, only: string): (lines: Array<string>) => void
@@ -2518,7 +2520,7 @@ const pushBlockSeqNodeItem: {
 
 const dashLine = (first: string): string => (Str.isEmpty(first) ? "-" : `- ${first}`)
 
-// decision: comments-on-nodes
+// https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-25-comments-on-nodes.md
 const pushSeqItemLines: {
   (lines: string[], item: YamlNode, itemLines: ReadonlyArray<string>, pad: string): number
   (item: YamlNode, itemLines: ReadonlyArray<string>, pad: string): (lines: string[]) => number
@@ -2556,7 +2558,7 @@ const pushSeqItemLines: {
  * import { StringifyOptionsInput } from "./options.ts"
  * import { stringifyValue } from "./stringifier.ts"
  *
- * console.log(stringifyValue({ greeting: "hello" }, StringifyOptionsInput.make({ finalNewline: false }))) // greeting: hello
+ * stringifyValue({ greeting: "hello" }, StringifyOptionsInput.make({ finalNewline: false })) // => "greeting: hello"
  * ```
  *
  * @category formatting
@@ -2572,7 +2574,7 @@ export const stringifyValue: {
    * import { stringifyValue } from "./stringifier.ts"
    * import { pipe } from "effect/Function"
    *
-   * console.log(pipe({ greeting: "hello" }, stringifyValue(StringifyOptionsInput.make({ finalNewline: false })))) // greeting: hello
+   * pipe({ greeting: "hello" }, stringifyValue(StringifyOptionsInput.make({ finalNewline: false }))) // => "greeting: hello"
    * ```
    */
   (options: StringifyOptionsInput): (value: unknown) => string
@@ -2585,7 +2587,7 @@ export const stringifyValue: {
    * import { StringifyOptionsInput } from "./options.ts"
    * import { stringifyValue } from "./stringifier.ts"
    *
-   * console.log(stringifyValue({ greeting: "hello" }, StringifyOptionsInput.make({ finalNewline: false }))) // greeting: hello
+   * stringifyValue({ greeting: "hello" }, StringifyOptionsInput.make({ finalNewline: false })) // => "greeting: hello"
    * ```
    */
   (value: unknown, options: StringifyOptionsInput): string
@@ -2660,7 +2662,8 @@ export const stringifyValueResult: {
  *
  * ```ts
  * import { StringifyOptionsInput } from "./options.ts"
- *  * import { stringifyDocument } from "./stringifier.ts"
+ * import { RawYamlDocument } from "../YamlRawDocument.schema.ts"
+ * import { stringifyDocument } from "./stringifier.ts"
  * import { YamlScalar, YamlSeq } from "@beep/yaml/YamlNode"
  *
  * const doc = RawYamlDocument.make({
@@ -2671,7 +2674,7 @@ export const stringifyValueResult: {
  *   errors: [], warnings: [], directives: [],
  *   hasDocumentStart: false, hasDocumentEnd: false, hasDocumentStartTab: false
  * })
- * console.log(stringifyDocument(doc, StringifyOptionsInput.make({ finalNewline: false }))) // [hello]
+ * stringifyDocument(doc, StringifyOptionsInput.make({ finalNewline: false })) // => "[hello]"
  * ```
  *
  * @category formatting
@@ -2685,7 +2688,8 @@ export const stringifyDocument: {
    * ```ts
    * import { StringifyOptionsInput } from "./options.ts"
    * import { pipe } from "effect/Function"
-   *  * import { stringifyDocument } from "./stringifier.ts"
+   * import { RawYamlDocument } from "../YamlRawDocument.schema.ts"
+   * import { stringifyDocument } from "./stringifier.ts"
    * import { YamlScalar, YamlSeq } from "@beep/yaml/YamlNode"
    *
    * const doc = RawYamlDocument.make({
@@ -2696,7 +2700,7 @@ export const stringifyDocument: {
    *   errors: [], warnings: [], directives: [],
    *   hasDocumentStart: false, hasDocumentEnd: false, hasDocumentStartTab: false
    * })
-   * console.log(pipe(doc, stringifyDocument(StringifyOptionsInput.make({ finalNewline: false })))) // [hello]
+   * pipe(doc, stringifyDocument(StringifyOptionsInput.make({ finalNewline: false }))) // => "[hello]"
    * ```
    */
   (options: StringifyOptionsInput): (doc: RawYamlDocument) => string
@@ -2707,7 +2711,8 @@ export const stringifyDocument: {
    *
    * ```ts
    * import { StringifyOptionsInput } from "./options.ts"
-   *  * import { stringifyDocument } from "./stringifier.ts"
+   * import { RawYamlDocument } from "../YamlRawDocument.schema.ts"
+   * import { stringifyDocument } from "./stringifier.ts"
    * import { YamlScalar, YamlSeq } from "@beep/yaml/YamlNode"
    *
    * const doc = RawYamlDocument.make({
@@ -2718,7 +2723,7 @@ export const stringifyDocument: {
    *   errors: [], warnings: [], directives: [],
    *   hasDocumentStart: false, hasDocumentEnd: false, hasDocumentStartTab: false
    * })
-   * console.log(stringifyDocument(doc, StringifyOptionsInput.make({ finalNewline: false }))) // [hello]
+   * stringifyDocument(doc, StringifyOptionsInput.make({ finalNewline: false })) // => "[hello]"
    * ```
    */
   (doc: RawYamlDocument, options: StringifyOptionsInput): string
@@ -2734,7 +2739,8 @@ export const stringifyDocument: {
  *
  * ```ts
  * import * as Result from "effect/Result"
- *  * import { StringifyOptionsInput } from "./options.ts"
+ * import { RawYamlDocument } from "../YamlRawDocument.schema.ts"
+ * import { StringifyOptionsInput } from "./options.ts"
  * import { stringifyDocumentResult } from "./stringifier.ts"
  *
  * const doc = RawYamlDocument.make({
@@ -2755,7 +2761,8 @@ export const stringifyDocumentResult: {
    *
    * ```ts
    * import * as Result from "effect/Result"
-   *  * import { StringifyOptionsInput } from "./options.ts"
+   * import { RawYamlDocument } from "../YamlRawDocument.schema.ts"
+   * import { StringifyOptionsInput } from "./options.ts"
    * import { stringifyDocumentResult } from "./stringifier.ts"
    *
    * const doc = RawYamlDocument.make({
@@ -2775,7 +2782,8 @@ export const stringifyDocumentResult: {
    * ```ts
    * import * as Result from "effect/Result"
    * import { pipe } from "effect/Function"
-   *  * import { StringifyOptionsInput } from "./options.ts"
+   * import { RawYamlDocument } from "../YamlRawDocument.schema.ts"
+   * import { StringifyOptionsInput } from "./options.ts"
    * import { stringifyDocumentResult } from "./stringifier.ts"
    *
    * const doc = RawYamlDocument.make({
@@ -2816,7 +2824,7 @@ const applyFinalNewline: {
   (finalNewline: boolean): (out: string) => string
 } = dual(2, (out: string, finalNewline: boolean): string => (finalNewline ? out : Str.replace(/\n$/, "")(out)))
 
-// decision: document-comment-scopes
+// https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-25-document-comment-scopes.md
 const stringifyEmptyDocument: {
   (doc: RawYamlDocument, ctx: StringifyContext, docComment: string | undefined, finalNewline: boolean): string
   (ctx: StringifyContext, docComment: string | undefined, finalNewline: boolean): (doc: RawYamlDocument) => string
@@ -2831,7 +2839,7 @@ const stringifyEmptyDocument: {
   }
 )
 
-// decision: canonical-mode-libyaml-scalars
+// https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-26-canonical-mode-libyaml-scalars.md
 const canonicalEmptyDocument: {
   (doc: RawYamlDocument, finalNewline: boolean): string
   (finalNewline: boolean): (doc: RawYamlDocument) => string
@@ -2900,7 +2908,7 @@ const renderDocumentBody: {
     const bodyKeepsNewlineBeforeMarkerOrTrailer = finalNewline || Str.isNonEmpty(docEndFull)
     const body = bodyKeepsNewlineBeforeMarkerOrTrailer ? `${rendered}\n` : rendered
     const docEnd = Str.isEmpty(docEndFull) ? docEndFull : applyFinalNewline(docEndFull, finalNewline)
-    // decision: document-comment-scopes
+    // https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-25-document-comment-scopes.md
     const rootLeadingText = ctx.forceDefaultStyles ? undefined : commentBlockText(contents.commentBefore)
     const rootLeading = P.isUndefined(rootLeadingText) ? "" : `${rootLeadingText}\n`
     return doc.hasDocumentStart
@@ -2909,7 +2917,7 @@ const renderDocumentBody: {
   }
 )
 
-// decision: document-comment-scopes
+// https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-25-document-comment-scopes.md
 const withRootHeaderComment: {
   (result: string, contents: YamlNode, ctx: StringifyContext): string
   (contents: YamlNode, ctx: StringifyContext): (result: string) => string
@@ -2927,7 +2935,7 @@ const documentEndText: {
   return P.isNotUndefined(docCommentAfter) ? `${docEndMarker}${docCommentAfter}\n` : docEndMarker
 })
 
-// decision: canonical-mode-libyaml-scalars
+// https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-26-canonical-mode-libyaml-scalars.md
 const needsCanonicalTerminator: {
   (doc: RawYamlDocument, contents: YamlNode, ctx: StringifyContext, result: string): boolean
   (contents: YamlNode, ctx: StringifyContext, result: string): (doc: RawYamlDocument) => boolean

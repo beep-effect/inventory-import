@@ -73,10 +73,10 @@ const isFlowContent = (node: CstNode): boolean =>
 const CstNodeList = S.declare((u: unknown): u is ReadonlyArray<CstNode> => A.isArray(u)).pipe(
   $I.annotate("FlowCstNodeList", { description: "CST nodes, held by reference." })
 )
-const CstNodeBuffer = S.declare((u: unknown): u is Array<CstNode> => A.isArray(u)).pipe(
+const FlowCstNodeBuffer = S.declare((u: unknown): u is Array<CstNode> => A.isArray(u)).pipe(
   $I.annotate("FlowCstNodeBuffer", { description: "CST nodes a walk fills, held by reference." })
 )
-const CstSegmentList = S.declare((u: unknown): u is Array<Array<CstNode>> => A.isArray(u)).pipe(
+const FlowCstSegmentList = S.declare((u: unknown): u is Array<Array<CstNode>> => A.isArray(u)).pipe(
   $I.annotate("FlowCstSegmentList", { description: "Comma-delimited segments a walk fills, held by reference." })
 )
 const SemanticItemList = S.declare((u: unknown): u is Array<SemanticItem> => A.isArray(u)).pipe(
@@ -374,7 +374,7 @@ const isClosersOnly: {
  * const cst = O.getOrThrow(O.fromUndefinedOr(parseCSTAll(text)[0]?.children?.find(child => child.type === "FlowMap")))
  * const state = createState(text, { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
  * const collection = composeFlowMap(cst, state)
- * console.log(collection.items.length) // 1
+ * collection.items.length // => 1
  * ```
  *
  * @category parsing
@@ -397,7 +397,7 @@ export const composeFlowMap: {
    * const cst = O.getOrThrow(O.fromUndefinedOr(parseCSTAll(text)[0]?.children?.find(child => child.type === "FlowMap")))
    * const state = createState(text, { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
    * const collection = pipe(cst, composeFlowMap(state, undefined, undefined))
-   * console.log(collection.items.length) // 1
+   * collection.items.length // => 1
    * ```
    */
   (state: ComposerState, meta?: NodeMeta, parentBlockColumn?: number): (cst: CstNode) => YamlMap
@@ -417,7 +417,7 @@ export const composeFlowMap: {
    * const cst = O.getOrThrow(O.fromUndefinedOr(parseCSTAll(text)[0]?.children?.find(child => child.type === "FlowMap")))
    * const state = createState(text, { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
    * const collection = composeFlowMap(cst, state, undefined, undefined)
-   * console.log(collection.items.length) // 1
+   * collection.items.length // => 1
    * ```
    */
   (cst: CstNode, state: ComposerState, meta?: NodeMeta, parentBlockColumn?: number): YamlMap
@@ -739,7 +739,7 @@ const FLATTEN_HANDLERS: Partial<Record<CstNodeType, FlattenHandler>> = {
  *
  * ```ts
  * import { ParseOptionsInput } from "../options.ts"
- * import { childrenOf, hasWidth } from "../cst.ts"
+ * import { childrenOf } from "../cst.ts"
  * import { composeFlowMap, composeFlowSeq, flattenFlowChildren } from "./flow.ts"
  * import { parseCSTAll } from "../cstParser.ts"
  * import * as O from "effect/Option"
@@ -749,7 +749,7 @@ const FLATTEN_HANDLERS: Partial<Record<CstNodeType, FlattenHandler>> = {
  * const cst = O.getOrThrow(O.fromUndefinedOr(parseCSTAll(text)[0]?.children?.find(child => child.type === "FlowMap")))
  * const state = createState(text, { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
  * const items = flattenFlowChildren(childrenOf(cst), state)
- * console.log(items.map(item => item.kind).join(",")) // Node,ValueSep,Node
+ * items.map(item => item.kind).join(",") // => "Node,ValueSep,Node"
  * ```
  *
  * @category parsing
@@ -762,7 +762,7 @@ export const flattenFlowChildren: {
    *
    * ```ts
    * import { ParseOptionsInput } from "../options.ts"
-   * import { childrenOf, hasWidth } from "../cst.ts"
+   * import { childrenOf } from "../cst.ts"
    * import { composeFlowMap, composeFlowSeq, flattenFlowChildren } from "./flow.ts"
    * import { parseCSTAll } from "../cstParser.ts"
    * import * as O from "effect/Option"
@@ -773,7 +773,7 @@ export const flattenFlowChildren: {
    * const cst = O.getOrThrow(O.fromUndefinedOr(parseCSTAll(text)[0]?.children?.find(child => child.type === "FlowMap")))
    * const state = createState(text, { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
    * const items = pipe(childrenOf(cst), flattenFlowChildren(state))
-   * console.log(items.map(item => item.kind).join(",")) // Node,ValueSep,Node
+   * items.map(item => item.kind).join(",") // => "Node,ValueSep,Node"
    * ```
    */
   (state: ComposerState): (children: readonly CstNode[]) => SemanticItem[]
@@ -784,7 +784,7 @@ export const flattenFlowChildren: {
    *
    * ```ts
    * import { ParseOptionsInput } from "../options.ts"
-   * import { childrenOf, hasWidth } from "../cst.ts"
+   * import { childrenOf } from "../cst.ts"
    * import { composeFlowMap, composeFlowSeq, flattenFlowChildren } from "./flow.ts"
    * import { parseCSTAll } from "../cstParser.ts"
    * import * as O from "effect/Option"
@@ -794,7 +794,7 @@ export const flattenFlowChildren: {
    * const cst = O.getOrThrow(O.fromUndefinedOr(parseCSTAll(text)[0]?.children?.find(child => child.type === "FlowMap")))
    * const state = createState(text, { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
    * const items = flattenFlowChildren(childrenOf(cst), state)
-   * console.log(items.map(item => item.kind).join(",")) // Node,ValueSep,Node
+   * items.map(item => item.kind).join(",") // => "Node,ValueSep,Node"
    * ```
    */
   (children: readonly CstNode[], state: ComposerState): SemanticItem[]
@@ -837,7 +837,7 @@ export const flattenFlowChildren: {
  * const cst = O.getOrThrow(O.fromUndefinedOr(parseCSTAll(text)[0]?.children?.find(child => child.type === "FlowSeq")))
  * const state = createState(text, { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
  * const collection = composeFlowSeq(cst, state)
- * console.log(collection.items.length) // 2
+ * collection.items.length // => 2
  * ```
  *
  * @category parsing
@@ -860,7 +860,7 @@ export const composeFlowSeq: {
    * const cst = O.getOrThrow(O.fromUndefinedOr(parseCSTAll(text)[0]?.children?.find(child => child.type === "FlowSeq")))
    * const state = createState(text, { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
    * const collection = pipe(cst, composeFlowSeq(state, undefined, undefined))
-   * console.log(collection.items.length) // 2
+   * collection.items.length // => 2
    * ```
    */
   (state: ComposerState, meta?: NodeMeta, parentBlockColumn?: number): (cst: CstNode) => YamlSeq
@@ -880,7 +880,7 @@ export const composeFlowSeq: {
    * const cst = O.getOrThrow(O.fromUndefinedOr(parseCSTAll(text)[0]?.children?.find(child => child.type === "FlowSeq")))
    * const state = createState(text, { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
    * const collection = composeFlowSeq(cst, state, undefined, undefined)
-   * console.log(collection.items.length) // 2
+   * collection.items.length // => 2
    * ```
    */
   (cst: CstNode, state: ComposerState, meta?: NodeMeta, parentBlockColumn?: number): YamlSeq
@@ -901,8 +901,8 @@ const isFlowSeqContent = (c: CstNode): boolean =>
 
 class FlowSeqSegmenter extends S.Opaque<FlowSeqSegmenter, { readonly brand: unique symbol }>()(
   S.Struct({
-    segments: CstSegmentList.pipe(S.annotateKey({ description: "Completed comma-delimited segments." })),
-    current: CstNodeBuffer.pipe(S.mutableKey, S.annotateKey({ description: "Segment under construction." })),
+    segments: FlowCstSegmentList.pipe(S.annotateKey({ description: "Completed comma-delimited segments." })),
+    current: FlowCstNodeBuffer.pipe(S.mutableKey, S.annotateKey({ description: "Segment under construction." })),
     seenContent: S.mutableKey(S.Boolean).pipe(
       S.annotateKey({ description: "Whether any entry content has been seen." })
     ),
@@ -967,7 +967,7 @@ const splitFlowSeqSegments: {
   return seg.segments
 })
 
-// decision: comments-on-nodes
+// https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-25-comments-on-nodes.md
 class FlowSeqAttribution extends S.Opaque<FlowSeqAttribution, { readonly brand: unique symbol }>()(
   S.Struct({
     text: S.String.pipe(S.annotateKey({ description: "Source text of the document." })),

@@ -29,7 +29,7 @@ import { nonNegativeIntegerOption } from "./util.ts"
  * import * as S from "effect/Schema";
  *
  * const options = S.decodeUnknownSync(commentsSpacingOptions)({ minSpacesBefore: 2, requireSpaceAfter: true });
- * console.log(options.minSpacesBefore); // 2
+ * options.minSpacesBefore // => 2
  * ```
  *
  * @category schemas
@@ -191,7 +191,7 @@ const spacingBeforeVote: {
  *
  * const config = YamlLintConfig.make({ rules: { "comments-spacing": "error" } });
  * const diagnostics = YamlLint.run("a: 1 #text\n", [commentsSpacing], config);
- * console.log(diagnostics[0]?.message); // Missing space after "#"
+ * diagnostics[0]?.message // => "Missing space after \"#\""
  * ```
  *
  * @category validation

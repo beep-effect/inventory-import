@@ -132,7 +132,7 @@ function consumeTrivia(state: ParserState): CstNode[] {
   return nodes
 }
 
-// decision: punctuation-leaves-as-whitespace
+// https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-26-punctuation-leaves-as-whitespace.md
 const leafNodeTypes: Readonly<Record<YamlTokenKind, CstNodeType>> = {
   Whitespace: "Whitespace",
   Newline: "Newline",
@@ -173,7 +173,7 @@ function parseFlowSequence(state: ParserState): CstNode {
   return parseFlowCollection(state, "FlowSeqEnd", "FlowSeq")
 }
 
-// decision: punctuation-leaves-as-whitespace
+// https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-26-punctuation-leaves-as-whitespace.md
 const parseFlowCollection: {
   (endKind: "FlowMapEnd" | "FlowSeqEnd", type: "FlowMap" | "FlowSeq"): (state: ParserState) => CstNode
   (state: ParserState, endKind: "FlowMapEnd" | "FlowSeqEnd", type: "FlowMap" | "FlowSeq"): CstNode
@@ -270,13 +270,13 @@ function isKeyIndicatorNode(c: CstNode): boolean {
   return CstNodeType.is.Whitespace(c.type) && c.source === "?"
 }
 
-// decision: explicit-key-value-forms
+// https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-26-explicit-key-value-forms.md
 function hasOpenExplicitKey(children: readonly CstNode[]): boolean {
   const last = A.findLast(children, (c) => isValueSepNode(c) || isKeyIndicatorNode(c))
   return O.isSome(last) && isKeyIndicatorNode(last.value)
 }
 
-// decision: block-collection-scopes
+// https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-25-block-collection-scopes.md
 const isDeeperValueMarker: {
   (state: ParserState, token: YamlToken.Data, children: readonly CstNode[]): boolean
   (token: YamlToken.Data, children: readonly CstNode[]): (state: ParserState) => boolean
@@ -287,19 +287,19 @@ const isDeeperValueMarker: {
   return hasOpenExplicitKey(children) && O.isSome(last) && !isKeyIndicatorNode(last.value)
 })
 
-// decision: column-decided-block-ends
+// https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-26-column-decided-block-ends.md
 function lastNonTriviaIsValueSep(children: readonly CstNode[]): boolean {
   const last = A.findLast(children, (c) => isValueSepNode(c) || !HashSet.has(valueSepSkippedTypes, c.type))
   return O.isSome(last) && isValueSepNode(last.value)
 }
 
-// decision: block-collection-scopes
+// https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-25-block-collection-scopes.md
 function findFirstSeqEntryColumn(state: ParserState): number {
   const entryIndex = state.pos + (YamlTokenKind.is.BlockSeqStart(peek(state).kind) ? 1 : 0)
   return A.getUnsafe(state.tokens, entryIndex).column
 }
 
-// decision: block-collection-scopes
+// https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-25-block-collection-scopes.md
 function skipScopeMarker(state: ParserState): O.Option<CstNode> {
   advance(state)
   return O.none()
@@ -336,14 +336,14 @@ const seqStartStopsBlockMap: BlockMapStopRule = blockMapStopRule(
     !sawExplicitKey
 )
 
-// decision: column-decided-block-ends
+// https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-26-column-decided-block-ends.md
 const blockMapSeqStops: BlockMapStopRule = blockMapStopRule((token, indent, children, sawExplicitKey) => {
   if (YamlTokenKind.is.BlockSeqStart(token.kind)) return seqStartStopsBlockMap(token, indent, children, sawExplicitKey)
   if (!YamlTokenKind.is.BlockSeqEntry(token.kind) || token.column > indent) return false
   return token.column < indent || !lastNonTriviaIsValueSep(children)
 })
 
-// decision: column-decided-block-ends
+// https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-26-column-decided-block-ends.md
 const blockMapStops: BlockMapStopRule = blockMapStopRule((token, indent, children, sawExplicitKey) => {
   if (isDocumentBoundary(token)) return true
   if (HashSet.has(blockMapEntryKinds, token.kind)) return token.column < indent && A.isReadonlyArrayNonEmpty(children)
@@ -351,7 +351,7 @@ const blockMapStops: BlockMapStopRule = blockMapStopRule((token, indent, childre
   return blockMapSeqStops(token, indent, children, sawExplicitKey)
 })
 
-// decision: column-decided-block-ends
+// https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-26-column-decided-block-ends.md
 const parseCompactSeqValue: {
   (state: ParserState, indent: number): CstNode
   (indent: number): (state: ParserState) => CstNode
@@ -365,8 +365,8 @@ const parseCompactSeqValue: {
   return makeContainerNode("BlockSeq", seqChildren, state.text)
 })
 
-// decision: block-collection-scopes
-// decision: explicit-key-value-forms
+// https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-25-block-collection-scopes.md
+// https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-26-explicit-key-value-forms.md
 const parseBlockMapNode: {
   (state: ParserState, token: YamlToken.Data, indent: number, sawExplicitKey: boolean): O.Option<CstNode>
   (token: YamlToken.Data, indent: number, sawExplicitKey: boolean): (state: ParserState) => O.Option<CstNode>
@@ -402,7 +402,7 @@ function startsCompactMappingKey(state: ParserState): boolean {
   return startsNode && !isBlockScalarToken(state) && hasImplicitMapAhead(state)
 }
 
-// decision: explicit-key-value-forms
+// https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-26-explicit-key-value-forms.md
 const parseExplicitKeyIndicator: {
   (state: ParserState, indent: number): CstNode[]
   (indent: number): (state: ParserState) => CstNode[]
@@ -412,7 +412,7 @@ const parseExplicitKeyIndicator: {
   return startsCompactMappingKey(state) ? [...nodes, parseImplicitBlockMapping(state, indent)] : nodes
 })
 
-// decision: explicit-key-value-forms
+// https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-26-explicit-key-value-forms.md
 const parseBlockMapToken: {
   (state: ParserState, token: YamlToken.Data, indent: number, children: CstNode[], sawExplicitKey: boolean): boolean
   (token: YamlToken.Data, indent: number, children: CstNode[], sawExplicitKey: boolean): (state: ParserState) => boolean
@@ -463,7 +463,7 @@ const parseBlockMappingInner: {
   return makeContainerNode("BlockMap", children, state.text)
 })
 
-// decision: explicit-key-value-forms
+// https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-26-explicit-key-value-forms.md
 const parseBlockValueEnd: {
   (state: ParserState, token: YamlToken.Data, parentIndent: number, explicitKey: boolean): O.Option<CstNode>
   (token: YamlToken.Data, parentIndent: number, explicitKey: boolean): (state: ParserState) => O.Option<CstNode>
@@ -496,7 +496,7 @@ const parseExplicitKeyValueEnd = ({
     : O.none()
 }
 
-// decision: column-decided-block-ends
+// https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-26-column-decided-block-ends.md
 const parseBlockValue: {
   (parentIndent: number, explicitKey?: boolean): (state: ParserState) => CstNode[]
   (state: ParserState, parentIndent: number, explicitKey?: boolean): CstNode[]
@@ -525,8 +525,8 @@ const parseBlockSequence: {
   nested(state, () => parseBlockSequenceInner(state, indent))
 )
 
-// decision: block-collection-scopes
-// decision: column-decided-block-ends
+// https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-25-block-collection-scopes.md
+// https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-26-column-decided-block-ends.md
 const parseBlockSequenceInner: {
   (state: ParserState, indent: number): CstNode
   (indent: number): (state: ParserState) => CstNode
@@ -552,7 +552,7 @@ const parseBlockSequenceInner: {
   return makeContainerNode("BlockSeq", children, state.text)
 })
 
-// decision: column-decided-block-ends
+// https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-26-column-decided-block-ends.md
 const implicitMapVerdict: {
   (t: YamlToken.Data, text: string): O.Option<boolean>
   (text: string): (t: YamlToken.Data) => O.Option<boolean>
@@ -561,7 +561,7 @@ const implicitMapVerdict: {
   return YamlTokenKind.is.BlockMapValue(t.kind) ? O.some(true) : O.none()
 })
 
-// decision: column-decided-block-ends
+// https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-26-column-decided-block-ends.md
 function hasImplicitMapAhead(state: ParserState): boolean {
   let flowDepth = 0
   for (let i = state.pos; i < state.tokens.length; i++) {
@@ -574,7 +574,7 @@ function hasImplicitMapAhead(state: ParserState): boolean {
   return false
 }
 
-// decision: column-decided-block-ends
+// https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-26-column-decided-block-ends.md
 const seqEntryContentStops: {
   (state: ParserState, token: YamlToken.Data, seqIndent: number): boolean
   (token: YamlToken.Data, seqIndent: number): (state: ParserState) => boolean
@@ -584,7 +584,7 @@ const seqEntryContentStops: {
   return !HashSet.has(seqEntryAnyColumnKinds, token.kind)
 })
 
-// decision: block-collection-scopes
+// https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-25-block-collection-scopes.md
 const entryIsImplicitMap: {
   (state: ParserState, seqIndent: number): boolean
   (seqIndent: number): (state: ParserState) => boolean
@@ -594,7 +594,7 @@ const entryIsImplicitMap: {
   return !nestedSeqFirst && !YamlTokenKind.is.BlockMapStart(nextToken?.kind) && hasImplicitMapAhead(state)
 })
 
-// decision: block-collection-scopes
+// https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-25-block-collection-scopes.md
 const parseSequenceEntryContent: {
   (state: ParserState, seqIndent: number): CstNode[]
   (seqIndent: number): (state: ParserState) => CstNode[]
@@ -611,7 +611,7 @@ const parseSequenceEntryContent: {
   return nodes
 })
 
-// decision: block-collection-scopes
+// https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-25-block-collection-scopes.md
 const parseImplicitBlockMapping: {
   (state: ParserState, seqIndent: number): CstNode
   (seqIndent: number): (state: ParserState) => CstNode
@@ -629,7 +629,7 @@ const implicitMapValueKinds: HashSet.HashSet<YamlTokenKind> = HashSet.make<Reado
   "BlockSeqStart"
 )
 
-// decision: column-decided-block-ends
+// https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-26-column-decided-block-ends.md
 const implicitMapStops: {
   (state: ParserState, token: YamlToken.Data, seqIndent: number, hasChildren: boolean, entryIndent: number): boolean
   (token: YamlToken.Data, seqIndent: number, hasChildren: boolean, entryIndent: number): (state: ParserState) => boolean
@@ -650,7 +650,7 @@ const implicitMapStops: {
   }
 )
 
-// decision: block-collection-scopes
+// https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-25-block-collection-scopes.md
 const parseImplicitMapNode: {
   (state: ParserState, token: YamlToken.Data, entryIndent: number, children: readonly CstNode[]): O.Option<CstNode>
   (token: YamlToken.Data, entryIndent: number, children: readonly CstNode[]): (state: ParserState) => O.Option<CstNode>
@@ -671,7 +671,7 @@ const parseImplicitMapNode: {
   }
 )
 
-// decision: explicit-key-value-forms
+// https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-26-explicit-key-value-forms.md
 const parseImplicitMapIndicator: {
   (state: ParserState, token: YamlToken.Data, seqIndent: number, children: CstNode[], entryIndent: number): boolean
   (token: YamlToken.Data, seqIndent: number, children: CstNode[], entryIndent: number): (state: ParserState) => boolean
@@ -694,7 +694,7 @@ const parseImplicitMapIndicator: {
   }
 )
 
-// decision: block-collection-scopes
+// https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-25-block-collection-scopes.md
 const parseImplicitMapToken: {
   (state: ParserState, token: YamlToken.Data, seqIndent: number, children: CstNode[], entryIndent: number): number
   (token: YamlToken.Data, seqIndent: number, children: CstNode[], entryIndent: number): (state: ParserState) => number
@@ -732,7 +732,7 @@ const parseImplicitBlockMappingInner: {
   return makeContainerNode("BlockMap", children, state.text)
 })
 
-// decision: document-comment-scopes
+// https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-25-document-comment-scopes.md
 const isPrologueTrivia: {
   (state: ParserState, token: YamlToken.Data): boolean
   (token: YamlToken.Data): (state: ParserState) => boolean
@@ -841,9 +841,9 @@ const parseDocuments: {
  * import { parseCSTAll } from "./cstParser.ts"
  *
  * const documents = parseCSTAll("true")
- * console.log(documents.length) // 1
- * console.log(documents[0]?.children?.[0]?.type) // FlowScalar
- * console.log(documents[0]?.children?.[0]?.source) // true
+ * documents.length // => 1
+ * documents[0]?.children?.[0]?.type // => "FlowScalar"
+ * documents[0]?.children?.[0]?.source // => true
  * ```
  *
  * @category parsing

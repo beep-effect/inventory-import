@@ -29,7 +29,7 @@ import { YamlTokenKind } from "../token.ts"
  * import * as S from "effect/Schema";
  *
  * const options = S.decodeUnknownSync(documentStartOptions)({ present: false });
- * console.log(options.present); // false
+ * options.present // => false
  * ```
  *
  * @category schemas
@@ -155,7 +155,7 @@ const forbiddenStartMarker: {
  *
  * const config = YamlLintConfig.make({ rules: { "document-start": "error" } });
  * const diagnostics = YamlLint.run("a: 1\n", [documentStart], config);
- * console.log(diagnostics[0]?.message); // Missing "---" document start marker
+ * diagnostics[0]?.message // => "Missing \"---\" document start marker"
  * ```
  *
  * @category validation

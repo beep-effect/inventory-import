@@ -40,7 +40,7 @@ import { coveringToken, isScalarContinuationLine, nonNegativeIntegerOption, walk
  * import { indentationOptions } from "./indentation.ts";
  *
  * const options = S.decodeUnknownSync(indentationOptions)({ spaces: 2, indentSequences: true });
- * console.log(options.spaces) // 2
+ * options.spaces // => 2
  * ```
  *
  * @category schemas
@@ -577,7 +577,7 @@ const sequenceFindings: {
  *   rules: { "indentation": { spaces: 2 } },
  * });
  * const diagnostics = YamlLint.run("parent:\n    child: value\n", [indentation], config);
- * console.log(diagnostics.length) // 1
+ * diagnostics.length // => 1
  * ```
  *
  * @category validation
