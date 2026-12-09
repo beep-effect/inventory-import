@@ -78,29 +78,65 @@ const exampleCalls = (input: {
       if (ts.isQualifiedName(node))
         return node.right.text === path[path.length - 1] && matches(node.left)(A.dropRight(path, 1))
       if (!ts.isIdentifier(node)) return false
-      const declaration = declaredBy(node)
-      if (declaration === undefined) return path.length === 1 && node.text === path[0]
-      if (ts.isNamespaceImport(declaration))
-        return A.isReadonlyArrayEmpty(path) && importedFrom(declaration.parent.parent)
-      if (path.length !== 1) return false
-      if (ts.isImportSpecifier(declaration))
-        return (
-          (declaration.propertyName ?? declaration.name).text === path[0] &&
-          importedFrom(declaration.parent.parent.parent)
-        )
-      return ts.isImportClause(declaration) && path[0] === "default" && importedFrom(declaration.parent)
+      return identifierMatches({ node, path })
     }
-  const callsTarget = (node: ts.Expression): boolean => {
-    if (target.instanceMember === undefined) return matches(node)(target.path)
-    const member = memberAccess(node)
-    if (member === undefined || member.name !== target.instanceMember) return false
-    const receiver = declaredBy(member.receiver)
+  /** A name matches a path by what declares it: the path's one name itself, a namespace import, or an import. */
+  const identifierMatches = ({
+    node,
+    path
+  }: {
+    readonly node: ts.Identifier
+    readonly path: ReadonlyArray<string>
+  }): boolean => {
+    const declaration = declaredBy(node)
+    if (declaration === undefined) return path.length === 1 && node.text === path[0]
+    if (ts.isNamespaceImport(declaration))
+      return A.isReadonlyArrayEmpty(path) && importedFrom(declaration.parent.parent)
+    if (path.length !== 1) return false
+    return importMatches({ declaration, name: path[0] })
+  }
+  /** A named or default import of the target's module, under the path's one name. */
+  const importMatches = ({
+    declaration,
+    name
+  }: {
+    readonly declaration: ts.Declaration
+    readonly name: string | undefined
+  }): boolean => {
+    if (ts.isImportSpecifier(declaration))
+      return (
+        (declaration.propertyName ?? declaration.name).text === name && importedFrom(declaration.parent.parent.parent)
+      )
+    return ts.isImportClause(declaration) && name === "default" && importedFrom(declaration.parent)
+  }
+  /** Whether a receiver is a variable or a parameter typed as the target. */
+  const receiverIsTarget = (expression: ts.Expression): boolean => {
+    const receiver = declaredBy(expression)
     if (receiver === undefined || !(ts.isVariableDeclaration(receiver) || ts.isParameter(receiver))) return false
     return (
       receiver.type !== undefined &&
       ts.isTypeReferenceNode(receiver.type) &&
       matches(receiver.type.typeName)(target.path)
     )
+  }
+  const callsTarget = (node: ts.Expression): boolean => {
+    if (target.instanceMember === undefined) return matches(node)(target.path)
+    const member = memberAccess(node)
+    if (member === undefined || member.name !== target.instanceMember) return false
+    return receiverIsTarget(member.receiver)
+  }
+  /** How many values a spread tuple of required elements gives, when it is one. */
+  const tupleLength = (expression: ts.Expression): O.Option<number> => {
+    const type = checker.getTypeAtLocation(expression)
+    if (!checker.isTupleType(type) || !P.hasProperty(type, "target")) return O.none()
+    const tuple = type.target
+    if (
+      !P.hasProperty(tuple, "elementFlags") ||
+      !A.isArray(tuple.elementFlags) ||
+      !A.every(tuple.elementFlags, (flag) => flag === ts.ElementFlags.Required)
+    )
+      return O.none()
+    return O.some(tuple.elementFlags.length)
   }
   const knownArity = (args: ReadonlyArray<ts.Expression>): boolean => {
     let count = 0
@@ -109,16 +145,9 @@ const exampleCalls = (input: {
         count += 1
         continue
       }
-      const type = checker.getTypeAtLocation(arg.expression)
-      if (!checker.isTupleType(type) || !P.hasProperty(type, "target")) return false
-      const target = type.target
-      if (
-        !P.hasProperty(target, "elementFlags") ||
-        !A.isArray(target.elementFlags) ||
-        !A.every(target.elementFlags, (flag) => flag === ts.ElementFlags.Required)
-      )
-        return false
-      count += target.elementFlags.length
+      const length = tupleLength(arg.expression)
+      if (O.isNone(length)) return false
+      count += length.value
     }
     return count === arity
   }
@@ -324,99 +353,148 @@ export const memberOverloads = (input: {
           programBindings.set(program, found)
           return found
         })
+  /** Whether a declaration is exported. */
+  const isExported = (node: ts.Node): boolean =>
+    ts.canHaveModifiers(node) && A.some(ts.getModifiers(node) ?? [], (m) => m.kind === ts.SyntaxKind.ExportKeyword)
+  /** A namespace with a body of statements. */
+  const isNamespaceBlock = (node: ts.Node): node is ts.ModuleDeclaration & { readonly body: ts.ModuleBlock } =>
+    ts.isModuleDeclaration(node) && node.body !== undefined && ts.isModuleBlock(node.body)
+  /** The name members are read under: `default` for a default export, else the declaration's own. */
+  const ownerOf = (node: ts.ClassDeclaration | ts.InterfaceDeclaration): string | undefined =>
+    A.some(ts.getModifiers(node) ?? [], (m) => m.kind === ts.SyntaxKind.DefaultKeyword) ? "default" : node.name?.text
+  /** A static property that is private, protected or named privately, or a property that is not static. */
+  const isHiddenProperty = (member: ts.ClassElement | ts.TypeElement): boolean =>
+    ts.isPropertyDeclaration(member) &&
+    (!A.some(member.modifiers ?? [], (m) => m.kind === ts.SyntaxKind.StaticKeyword) ||
+      A.some(
+        member.modifiers ?? [],
+        (m) => m.kind === ts.SyntaxKind.PrivateKeyword || m.kind === ts.SyntaxKind.ProtectedKeyword
+      ) ||
+      ts.isPrivateIdentifier(member.name))
+  /** A property or method signature, or a public static property: the members a dual can be. */
+  const readsMember = (
+    member: ts.ClassElement | ts.TypeElement
+  ): member is ts.PropertySignature | ts.MethodSignature | ts.PropertyDeclaration =>
+    (ts.isPropertySignature(member) || ts.isMethodSignature(member) || ts.isPropertyDeclaration(member)) &&
+    !isHiddenProperty(member)
+  /** The `dual` call a member is: a static property's initializer, or what a signature is bound to. */
+  const dualOf = (member: ts.PropertySignature | ts.MethodSignature | ts.PropertyDeclaration) =>
+    ts.isPropertyDeclaration(member) ? effectDual(member.initializer) : O.fromNullishOr(bindings.get(member))
+  /** Whether a method's one JSDoc is its shared block: it names no data-first or data-last form. */
+  const firstShared = ({
+    member,
+    docs
+  }: {
+    readonly member: ts.PropertySignature | ts.MethodSignature | ts.PropertyDeclaration
+    readonly docs: ReadonlyArray<ts.JSDoc>
+  }): boolean =>
+    ts.isMethodSignature(member) && docs.length === 1 && !/data-(?:first|last)/i.test(docs[0]?.getText() ?? "")
+  /** The member's shared block: its own, or for an overloaded method the JSDoc comment just before its last one. */
+  const sharedBlock = ({
+    member,
+    docs,
+    firstIsShared
+  }: {
+    readonly member: ts.PropertySignature | ts.MethodSignature | ts.PropertyDeclaration
+    readonly docs: ReadonlyArray<ts.JSDoc>
+    readonly firstIsShared: boolean
+  }) =>
+    ts.isMethodSignature(member) && !firstIsShared
+      ? O.flatMap(A.last(docs), (signature) => {
+          // TypeScript may expose only the last JSDoc on an overloaded method. The immediately preceding
+          // leading comment is its shared block if that comment is also JSDoc.
+          const preceding = A.filter(
+            ts.getLeadingCommentRanges(source.text, member.getFullStart()) ?? [],
+            (range) => range.end <= signature.getStart()
+          )
+          return O.flatMap(A.last(preceding), (range) => {
+            const raw = Str.slice(range.pos, range.end)(source.text)
+            return Str.startsWith("/**")(raw) ? O.some(readBlock(raw)) : O.none()
+          })
+        })
+      : blockOf(member)
+  /** Each call signature of a member with the form it has, and its own block. */
+  const signatureBlocks = ({
+    member,
+    calls,
+    call: dual,
+    firstIsShared
+  }: {
+    readonly member: ts.PropertySignature | ts.MethodSignature | ts.PropertyDeclaration
+    readonly calls: ReadonlyArray<ts.Signature>
+    readonly call: ts.CallExpression
+    readonly firstIsShared: boolean
+  }): ReadonlyArray<SignatureBlock> => {
+    const formOf = dualForms({ checker, call: dual })
+    const classified = A.filterMap(
+      calls,
+      Filter.fromPredicateOption((call) => O.map(formOf(call), (form) => ({ call, form })))
+    )
+    return A.map(classified, ({ call, form }): SignatureBlock => {
+      const declaration = call.getDeclaration()
+      const block =
+        firstIsShared && declaration === member ? O.none() : O.flatMap(O.fromNullishOr(declaration), blockOf)
+      return {
+        form,
+        arity: call.getParameters().length,
+        offset: declaration?.getSourceFile() === source ? declaration.getStart() : member.getStart(),
+        lead: block.pipe(
+          O.flatMap((b) => O.fromNullishOr(b.description.lead)),
+          O.getOrNull
+        ),
+        examples: O.match(block, { onSome: (b) => b.examples, onNone: () => [] })
+      }
+    })
+  }
+  /** Each call signature a member declares is read for its own block. */
+  const readSignatures = (calls: ReadonlyArray<ts.Signature>): void =>
+    A.forEach(calls, (call) => {
+      const declaration = call.getDeclaration()
+      if (declaration !== undefined && ts.isCallSignatureDeclaration(declaration)) input.readSignature(declaration)
+    })
+  /** A member's name as written. */
+  const memberName = (member: ts.PropertySignature | ts.MethodSignature | ts.PropertyDeclaration): string =>
+    ts.isStringLiteralLike(member.name) ? member.name.text : member.name.getText()
+  /** One member read as a dual: its shared block and each calling form's. */
+  const memberPlaces =
+    ({ namespace, owner }: { readonly namespace: ReadonlyArray<string>; readonly owner: string }) =>
+    (member: ts.ClassElement | ts.TypeElement): ReadonlyArray<DocPlace.Encoded> => {
+      if (!readsMember(member)) return []
+      const name = memberName(member)
+      const dual = dualOf(member)
+      if (O.isNone(dual)) return []
+      const calls = checker.getNonNullableType(checker.getTypeAtLocation(member.name)).getCallSignatures()
+      if (ts.isMethodSignature(member) && calls[0]?.getDeclaration() !== member) return []
+      const docs = A.filter(ts.getJSDocCommentsAndTags(member), ts.isJSDoc)
+      const firstIsShared = firstShared({ member, docs })
+      const shared = sharedBlock({ member, docs, firstIsShared })
+      const signatures = signatureBlocks({ member, calls, call: dual.value, firstIsShared })
+      readSignatures(calls)
+      return checkDual({
+        file,
+        name,
+        target: ts.isPropertyDeclaration(member)
+          ? { moduleName, path: [...namespace, owner, name] }
+          : { moduleName, path: [...namespace, owner], instanceMember: name },
+        offset: member.getStart(),
+        lead: shared.pipe(
+          O.flatMap((b) => O.fromNullishOr(b.description.lead)),
+          O.getOrNull
+        ),
+        signatures,
+        requireForms: true
+      })
+    }
   const visit =
     (namespace: ReadonlyArray<string>) =>
     (node: ts.Node): ReadonlyArray<DocPlace.Encoded> => {
-      if (
-        !ts.canHaveModifiers(node) ||
-        !A.some(ts.getModifiers(node) ?? [], (m) => m.kind === ts.SyntaxKind.ExportKeyword)
-      )
-        return []
-      if (ts.isModuleDeclaration(node) && node.body !== undefined && ts.isModuleBlock(node.body))
-        return A.flatMap(node.body.statements, visit(A.append(namespace, node.name.text)))
+      if (!isExported(node)) return []
+      if (isNamespaceBlock(node)) return A.flatMap(node.body.statements, visit(A.append(namespace, node.name.text)))
       if (!(ts.isClassDeclaration(node) || ts.isInterfaceDeclaration(node))) return []
-      const owner = A.some(ts.getModifiers(node) ?? [], (m) => m.kind === ts.SyntaxKind.DefaultKeyword)
-        ? "default"
-        : node.name?.text
+      const owner = ownerOf(node)
       if (owner === undefined) return []
       const members: ReadonlyArray<ts.ClassElement | ts.TypeElement> = node.members
-      return A.flatMap(members, (member) => {
-        if (!ts.isPropertySignature(member) && !ts.isMethodSignature(member) && !ts.isPropertyDeclaration(member))
-          return []
-        if (
-          ts.isPropertyDeclaration(member) &&
-          (!A.some(member.modifiers ?? [], (m) => m.kind === ts.SyntaxKind.StaticKeyword) ||
-            A.some(
-              member.modifiers ?? [],
-              (m) => m.kind === ts.SyntaxKind.PrivateKeyword || m.kind === ts.SyntaxKind.ProtectedKeyword
-            ) ||
-            ts.isPrivateIdentifier(member.name))
-        )
-          return []
-        const name = ts.isStringLiteralLike(member.name) ? member.name.text : member.name.getText()
-        const dual = ts.isPropertyDeclaration(member)
-          ? effectDual(member.initializer)
-          : O.fromNullishOr(bindings.get(member))
-        if (O.isNone(dual)) return []
-        const calls = checker.getNonNullableType(checker.getTypeAtLocation(member.name)).getCallSignatures()
-        if (ts.isMethodSignature(member) && calls[0]?.getDeclaration() !== member) return []
-        const docs = A.filter(ts.getJSDocCommentsAndTags(member), ts.isJSDoc)
-        const firstIsShared =
-          ts.isMethodSignature(member) && docs.length === 1 && !/data-(?:first|last)/i.test(docs[0]?.getText() ?? "")
-        const shared =
-          ts.isMethodSignature(member) && !firstIsShared
-            ? O.flatMap(A.last(docs), (signature) => {
-                // TypeScript may expose only the last JSDoc on an overloaded method. The immediately preceding
-                // leading comment is its shared block if that comment is also JSDoc.
-                const preceding = A.filter(
-                  ts.getLeadingCommentRanges(source.text, member.getFullStart()) ?? [],
-                  (range) => range.end <= signature.getStart()
-                )
-                return O.flatMap(A.last(preceding), (range) => {
-                  const raw = Str.slice(range.pos, range.end)(source.text)
-                  return Str.startsWith("/**")(raw) ? O.some(readBlock(raw)) : O.none()
-                })
-              })
-            : blockOf(member)
-        const formOf = dualForms({ checker, call: dual.value })
-        const classified = A.filterMap(
-          calls,
-          Filter.fromPredicateOption((call) => O.map(formOf(call), (form) => ({ call, form })))
-        )
-        const signatures = A.map(classified, ({ call, form }): SignatureBlock => {
-          const declaration = call.getDeclaration()
-          const block =
-            firstIsShared && declaration === member ? O.none() : O.flatMap(O.fromNullishOr(declaration), blockOf)
-          return {
-            form,
-            arity: call.getParameters().length,
-            offset: declaration?.getSourceFile() === source ? declaration.getStart() : member.getStart(),
-            lead: block.pipe(
-              O.flatMap((b) => O.fromNullishOr(b.description.lead)),
-              O.getOrNull
-            ),
-            examples: O.match(block, { onSome: (b) => b.examples, onNone: () => [] })
-          }
-        })
-        A.forEach(calls, (call) => {
-          const declaration = call.getDeclaration()
-          if (declaration !== undefined && ts.isCallSignatureDeclaration(declaration)) input.readSignature(declaration)
-        })
-        return checkDual({
-          file,
-          name,
-          target: ts.isPropertyDeclaration(member)
-            ? { moduleName, path: [...namespace, owner, name] }
-            : { moduleName, path: [...namespace, owner], instanceMember: name },
-          offset: member.getStart(),
-          lead: shared.pipe(
-            O.flatMap((b) => O.fromNullishOr(b.description.lead)),
-            O.getOrNull
-          ),
-          signatures,
-          requireForms: true
-        })
-      })
+      return A.flatMap(members, memberPlaces({ namespace, owner }))
     }
   return A.map(A.flatMap(source.statements, visit([])), (place) => ({
     code: "member-overload",
