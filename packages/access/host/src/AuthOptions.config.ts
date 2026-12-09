@@ -35,6 +35,7 @@ import { verifyPassword } from "better-auth/crypto"
 import { lastLoginMethod } from "better-auth/plugins"
 import { emailOTP } from "better-auth/plugins/email-otp"
 import { haveIBeenPwned } from "better-auth/plugins/haveibeenpwned"
+import type { OrganizationOptions } from "better-auth/plugins/organization"
 import { organization } from "better-auth/plugins/organization"
 import { memberAc, ownerAc } from "better-auth/plugins/organization/access"
 
@@ -449,10 +450,6 @@ export const authRules = (input: AuthRulesInput) => {
     backgroundTasks: O.map(settings.backgroundTasks, (handler) => ({ handler }))
   })
   const window = Duration.toSeconds(sharedRateLimit.window)
-  const providers = O.match(O.fromUndefinedOr(settings.providers), {
-    onNone: () => ({ google: O.none(), microsoft: O.none() }),
-    onSome: (configured) => configured
-  })
   return {
     appName: "Inventory",
     // SDK messages can embed an email, and their arguments can hold raw driver errors.
@@ -514,7 +511,7 @@ export const authRules = (input: AuthRulesInput) => {
     // OpenTelemetry instrumentation does nothing inside a Worker (the `workerd` build of @better-auth/core has no
     // tracer), so the spans the telemetry sees around sign-in are the app's own (`BetterAuth.handle`, `BetterAuth.session`).
     telemetry: { enabled: false },
-    ...socialAuthOptions(providers),
+    ...socialAuthOptions(O.fromUndefinedOr(settings.providers)),
     emailAndPassword: {
       enabled: true,
       autoSignIn: true,
@@ -660,7 +657,7 @@ export const authRules = (input: AuthRulesInput) => {
         organizationHooks: {
           beforeAddMember: ({ member, user }) => hook(Effect.succeed({ data: { ...member, name: user.name } }))
         },
-        ...O.fromUndefinedOr(settings.outbound).pipe(O.flatten, invitationSender)
+        ...invitationSender(O.fromUndefinedOr(settings.outbound).pipe(O.flatten))
       }),
       definedRoleLimits,
       // The way a person last signed in, in a cookie the sign-in page reads: written only by a request that opened a
@@ -779,13 +776,15 @@ const invitationMail = ({
   )
 
 /** `sendInvitationEmail` when a delivery is configured, and nothing when this construction sends no mail. */
-const invitationSender = (outbound: O.Option<SignInCodeDeliveryShape>) =>
-  O.match(outbound, {
-    onNone: () => ({}),
-    onSome: (delivery) => ({
-      sendInvitationEmail: (data: InvitationMail) => hook(invitationMail({ delivery, data }))
-    })
-  })
+const sendInvitation =
+  (delivery: SignInCodeDeliveryShape): NonNullable<OrganizationOptions["sendInvitationEmail"]> =>
+  (data) =>
+    hook(invitationMail({ delivery, data }))
+
+const invitationSender = (
+  outbound: O.Option<SignInCodeDeliveryShape>
+): Pick<OrganizationOptions, "sendInvitationEmail"> =>
+  R.getSomes({ sendInvitationEmail: O.map(outbound, sendInvitation) })
 
 const whenVerified = ({
   delivery,
@@ -796,18 +795,22 @@ const whenVerified = ({
   readonly delivery: SignInCodeDeliveryShape
   readonly data: { readonly email: string; readonly otp: string }
   readonly accounts: O.Option<AccountLookup>
-  readonly withheld: string
+  readonly withheld: Effect.Effect<void>
 }) =>
   O.match(accounts, {
     onNone: () => Effect.logWarning("A code was asked for outside a request; nothing was sent"),
     onSome: (lookup) =>
       verifiedAccount({ accounts: lookup, email: data.email }).pipe(
-        Effect.flatMap((verified) => (verified ? handedCode({ delivery, data }) : Effect.logInfo(withheld)))
+        Effect.flatMap((verified) => (verified ? handedCode({ delivery, data }) : withheld))
       )
   })
 
-const signInWithheld = "A sign-in code was asked for an account whose address is not verified; nothing was sent"
-const resetWithheld = "A reset code was asked for an account whose address is not verified; nothing was sent"
+const signInWithheld = Effect.logInfo(
+  "A sign-in code was asked for an account whose address is not verified; nothing was sent"
+)
+const resetWithheld = Effect.logInfo(
+  "A reset code was asked for an account whose address is not verified; nothing was sent"
+)
 
 const signInCodeSent = ({
   delivery,

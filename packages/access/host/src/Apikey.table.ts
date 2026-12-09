@@ -1,5 +1,5 @@
 /**
- * Better Auth's `apikey` table: one organization key, stored hashed. The plaintext is returned only when the key
+ * Better Auth's `apikey` table: one organization or personal key, stored hashed. The plaintext is returned only when the key
  * is created.
  *
  * @packageDocumentation
@@ -12,7 +12,7 @@ import { date } from "@beep/d1/DrizzleColumn"
 import { oauthChecks } from "./internal/oauthChecks.ts"
 
 /**
- * `apikey`: one organization key.
+ * `apikey`: one organization or personal key, stored hashed.
  *
  * @category models
  */
@@ -49,6 +49,3 @@ export const apikey = sqliteTable(
     index("apikey_key_idx").on(table.key)
   ]
 )
-
-/** The API key tables the Drizzle adapter addresses by model name. */
-export const apiKeyTables = { apikey }
