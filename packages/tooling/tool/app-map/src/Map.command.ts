@@ -29,6 +29,7 @@ import { CaptureInput } from "./Scrub.schema.ts"
 import { scrub } from "./Scrub.task.ts"
 import { shapesCommand } from "./Shapes.command.ts"
 import { stackCommand } from "./Stack.command.ts"
+import { routesCommand, stateCommand } from "./State.command.ts"
 import { Target } from "./Target.schema.ts"
 
 const door = "bun run beep map"
@@ -91,9 +92,11 @@ export const mapCommand = Command.make("map").pipe(
     componentsCommand,
     introspectCommand,
     operationsCommand,
+    routesCommand,
     scrubCommand,
     shapesCommand,
     stackCommand,
+    stateCommand,
     helpTreeCommand({ root: (): Command.Command.Any => mapCommand, door })
   ])
 )

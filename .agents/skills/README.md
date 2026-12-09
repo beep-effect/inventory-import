@@ -11,6 +11,9 @@
 `stack-evidence`: this repository's own, for `bun run beep map stack` (goals/app-mapping-tools): the public records to read
 about a target app's stack and how each finding cites its evidence.
 
+`explorer`: this repository's own, for `bun run beep map state` and `bun run beep map routes` (goals/app-mapping-tools):
+how an agent walks a target app inside the guarded browser and writes its state graph.
+
 `documentation`: this repository's own, written here. It teaches the documentation standard
 (`docs/standards/documentation.md`) with worked examples from `packages/catalog/domain`, and that standard wins where
 the two disagree.

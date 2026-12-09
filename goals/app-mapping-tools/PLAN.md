@@ -27,7 +27,7 @@ authorized the browser and local server work required by this goal. Routine vali
 | 10 | Trial 1: the driver | 2 | PR 1b merged | done [trial 1](history/trial-1-driver.md#result) |
 | 11 | Trial 2: the MCP servers under bunx | 2 | PR 1b merged | done [trial 2](history/trial-2-bunx.md) |
 | 12 | Trial 6: who asks for a source map, Firecrawl against a preview deploy among them | 2 | 10, 11 | todo |
-| 13 | The `explorer` skill and `map routes` | 2 | 10 | todo |
+| 13 | The `explorer` skill and `map routes` | 2 | 10 | doing: the [skill](../../.agents/skills/explorer/SKILL.md), `map state` and `map routes` built; the [Claude Code walk](history/2026-12-05-explorer-walk.md#result) on the own app wrote 16 states and 28 transitions; the Codex walk waits for December 12, and `map validate` is step 26's |
 | 14 | Firecrawl's MCP server pinned; the skill's public-site section | 2 | 12 | todo |
 | 15 | Playwright MCP 0.0.86 in its four places | 2 | 11 | done [trial 2](history/trial-2-bunx.md) |
 | 16 | `map components`; trial 5 | 3 | PR 2 merged | doing: built and walked on the own app's preview, signed out and [signed in](history/trial-5-fibers.md#the-signed-in-walk) (449 entries, 67 components); [trial 5](history/trial-5-fibers.md#result) answered no. The review and Result screens wait on trial-7's guard (the model service's NDJSON read and the import's sockets). `test/Components.test.ts` passed once locally (7) before its hover case was added; nothing has run on hosted CI |
