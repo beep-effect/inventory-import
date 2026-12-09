@@ -131,8 +131,12 @@ const place = extract((state) => {
   if (document.querySelector('input[type="password"]') !== null) return "sign-in"
   const panel = document.querySelector('[role="tabpanel"]')
   if (panel === null) return "other"
-  if (panel.querySelector('[role="progressbar"]') !== null) return "reading"
-  const sample = Array.from(panel.querySelectorAll("button")).find(
+  // A finished upload keeps its bar; only its words say a file is still being read or prepared.
+  const status = panel.querySelector('[role="status"]')?.textContent ?? ""
+  if (panel.querySelector('[role="progressbar"]') !== null && /Reading|Preparing/.test(status)) return "reading"
+  const buttons = Array.from(panel.querySelectorAll("button"))
+  if (buttons.some((button) => (button.textContent ?? "").trim() === "Continue" && !button.disabled)) return "waiting"
+  const sample = buttons.find(
     (button) => (button.textContent ?? "").trim() === "Use items_messy.csv" && !button.disabled
   )
   if (sample !== undefined) return "upload"
@@ -168,6 +172,15 @@ const useSample = registerCustomAction("useSample", async (document) => {
   sample.click()
 })
 
+
+/** Press "Continue" on a draft the upload step lists: the way back into a review already started. */
+const continueDraft = registerCustomAction("continueDraft", async (document) => {
+  const button = Array.from(document.querySelectorAll("button")).find(
+    (candidate) => (candidate.textContent ?? "").trim() === "Continue"
+  )
+  if (button === undefined) throw new Error("No Continue button on the page")
+  button.click()
+})
 /**
  * A click that explores nothing of the import: the development-only element picker and its toolbar, the theme switch,
  * a sample's download link (a download leaves nothing to explore), and, while a review or result is open, the
@@ -194,6 +207,7 @@ export const steps = weighted([
   [100, actions(() => (place.current === "reading" ? ["Wait" as const] : []))],
   [100, actions(() => (place.current === "sign-in" ? [signIn()] : []))],
   [60, actions(() => (place.current === "upload" ? [useSample()] : []))],
+  [60, actions(() => (place.current === "waiting" ? [continueDraft()] : []))],
   [100, clicks.filter((action) => !isNoise(action)).when(free)],
   [30, inputs.when(free)],
   [10, scroll.when(free)],
