@@ -172,10 +172,33 @@ export declare namespace BraceExpansionOptions {
  * expand("part{01..03}") // => ["part01", "part02", "part03"]
  * ```
  *
- * @category parsing
+ * @category converting
  */
 export const expand: {
+  /**
+   * Data-last: the options first, for a pipe.
+   *
+   * **Example** (Expand alternatives in a pipe)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import { expand } from "./braceExpansion.ts"
+   *
+   * pipe("file.{ts,js}", expand({ max: 10 })) // => ["file.ts", "file.js"]
+   * ```
+   */
   (options?: BraceExpansionOptions.Encoded): (str: string) => Array<string>
+  /**
+   * Data-first: the pattern, then the options.
+   *
+   * **Example** (Expand a padded sequence)
+   *
+   * ```ts
+   * import { expand } from "./braceExpansion.ts"
+   *
+   * expand("part{01..03}", { max: 10 }) // => ["part01", "part02", "part03"]
+   * ```
+   */
   (str: string, options?: BraceExpansionOptions.Encoded): Array<string>
 } = dual(
   (args) => P.isString(args[0]),

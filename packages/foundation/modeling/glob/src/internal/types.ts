@@ -56,10 +56,6 @@ export const Platform = LiteralKit([
     description: "The twelve accepted glob platforms; only win32 changes matching behavior, and posix is the default."
   })
 )
-/**
- * @see {@link Platform} for the runtime schema of accepted platform names.
- * @category type-level
- */
 export type Platform = typeof Platform.Type
 
 export declare namespace Platform {
@@ -190,7 +186,7 @@ export declare namespace EngineOptions {
 
 /**
  * The plain option bag accepted by the engine entry points before
- * {@link EngineOptions.make} canonicalizes it.
+ * `EngineOptions.make` canonicalizes it.
  *
  * **Example** (Pass plain options to the engine)
  *
@@ -202,14 +198,14 @@ export declare namespace EngineOptions {
  * ```
  *
  * @see {@link EngineOptions} for the schema that owns these fields.
- * @category type-level
+ * @category models
  */
 export type EngineOptionsInput = EngineOptions.Encoded
 
 /**
  * A compiled part regexp carrying its source and original glob text.
  *
- * @category type-level
+ * @category models
  */
 export type MMRegExp = RegExp & {
   _src?: string
@@ -230,7 +226,7 @@ export type MMRegExp = RegExp & {
  * GLOBSTAR.description // => "globstar **"
  * ```
  *
- * @category symbols
+ * @category constants
  */
 export const GLOBSTAR: unique symbol = Symbol("globstar **")
 
@@ -239,13 +235,13 @@ export const GLOBSTAR: unique symbol = Symbol("globstar **")
  * or the globstar marker.
  *
  * @see {@link ParseReturn} for the result type that also represents parsing failure.
- * @category type-level
+ * @category models
  */
 export type ParseReturnFiltered = string | MMRegExp | typeof GLOBSTAR
 /**
  * Describes a parsed pattern segment, with `false` indicating parsing failure.
  *
  * @see {@link ParseReturnFiltered} for the successful segment representations.
- * @category type-level
+ * @category models
  */
 export type ParseReturn = ParseReturnFiltered | false

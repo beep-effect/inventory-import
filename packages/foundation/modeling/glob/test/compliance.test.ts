@@ -11,8 +11,9 @@ import { Minimatch as OracleMinimatch, minimatch as oracle } from "minimatch"
 
 import { JsonValue, UnknownValue } from "@beep/schema/Wire"
 
+import { escape as escapePattern } from "../src/internal/escape.ts"
 import type { EngineOptionsInput } from "../src/internal/minimatch.ts"
-import { Minimatch, escape as escapePattern } from "../src/internal/minimatch.ts"
+import { Minimatch } from "../src/internal/minimatch.ts"
 import { Platform } from "../src/internal/types.ts"
 import { legacyOracle, legacySamples } from "./legacyOracle.ts"
 

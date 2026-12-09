@@ -130,10 +130,33 @@ export type ParseClassResult = [src: string, uFlag: boolean, consumed: number, h
  * parseClass("[a-c]", 0) // => ["[a-c]", false, 5, true]
  * ```
  *
- * @category parsing
+ * @category converting
  */
 export const parseClass: {
+  /**
+   * Data-last: the position first, for a pipe.
+   *
+   * **Example** (Parse a class in a pipe)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import { parseClass } from "./braceExpressions.ts"
+   *
+   * pipe("[a-c]", parseClass(0)) // => ["[a-c]", false, 5, true]
+   * ```
+   */
   (position: number): (glob: string) => ParseClassResult
+  /**
+   * Data-first: the glob, then the position of its `[`.
+   *
+   * **Example** (Inspect a character range)
+   *
+   * ```ts
+   * import { parseClass } from "./braceExpressions.ts"
+   *
+   * parseClass("[a-c]", 0) // => ["[a-c]", false, 5, true]
+   * ```
+   */
   (glob: string, position: number): ParseClassResult
 } = dual(2, (glob: string, position: number): ParseClassResult => {
   const pos = position

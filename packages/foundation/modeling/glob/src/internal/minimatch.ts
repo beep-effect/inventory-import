@@ -51,18 +51,42 @@ import { EXPANSION_MAX, GuardExceeded, MAX_GLOBSTAR_RECURSION, MAX_SPLIT_CELLS, 
 import type { EngineOptionsInput, MMRegExp, ParseReturn, ParseReturnFiltered, Platform } from "./types.ts"
 import { GLOBSTAR } from "./types.ts"
 
-export { escape } from "./escape.ts"
-export { unescape } from "./unescape.ts"
+/**
+ * The marker that stands for a `**` segment in a parsed pattern.
+ *
+ * @category constants
+ */
 export { GLOBSTAR }
-export type {
-  EngineOptionsInput,
-  MMRegExp,
-  ParseReturn,
-  ParseReturnFiltered /** The twelve accepted glob platforms; only win32 changes matching behavior, and posix is the default.
-   *
-   * @category models */,
-  Platform
-} from "./types.ts"
+/**
+ * The engine options a caller may pass, in their encoded form.
+ *
+ * @category models
+ */
+export type { EngineOptionsInput } from "./types.ts"
+/**
+ * A regular expression compiled from a glob, carrying the source glob and its parts.
+ *
+ * @category models
+ */
+export type { MMRegExp } from "./types.ts"
+/**
+ * One parsed segment of a pattern: a literal, the globstar marker or a compiled expression.
+ *
+ * @category models
+ */
+export type { ParseReturn } from "./types.ts"
+/**
+ * One parsed segment of a pattern once the empty results are filtered out.
+ *
+ * @category models
+ */
+export type { ParseReturnFiltered } from "./types.ts"
+/**
+ * The twelve accepted glob platforms; only win32 changes matching behavior, and posix is the default.
+ *
+ * @category models
+ */
+export type { Platform } from "./types.ts"
 
 /**
  * Programmer error raised when the internal matcher reaches an impossible state while matching a path against a compiled pattern.
@@ -209,10 +233,33 @@ const escapeBracketedBraces = Str.replace(/\[([{}])\]/g, "[\\$1]")
  * braceExpand("file.{ts,js}") // => ["file.ts", "file.js"]
  * ```
  *
- * @category parsing
+ * @category converting
  */
 export const braceExpand: {
+  /**
+   * Data-last: the options first, for a pipe.
+   *
+   * **Example** (Expand extensions in a pipe)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import { braceExpand } from "./minimatch.ts"
+   *
+   * pipe("file.{ts,js}", braceExpand({ nobrace: false })) // => ["file.ts", "file.js"]
+   * ```
+   */
   (options?: EngineOptionsInput): (pattern: string) => Array<string>
+  /**
+   * Data-first: the pattern, then the options.
+   *
+   * **Example** (Keep braces with nobrace)
+   *
+   * ```ts
+   * import { braceExpand } from "./minimatch.ts"
+   *
+   * braceExpand("file.{ts,js}", { nobrace: true }) // => ["file.{ts,js}"]
+   * ```
+   */
   (pattern: string, options?: EngineOptionsInput): Array<string>
 } = dual(
   (args) => P.isString(args[0]),
@@ -1092,7 +1139,7 @@ export class Minimatch {
    * matcher.match("file.js") // => true
    * ```
    *
-   * @category parsing
+   * @category converting
    */
   make() {
     if (this.#markTrivial()) return
@@ -1432,7 +1479,30 @@ export class Minimatch {
    * @category normalization
    */
   static readonly partsMatch: {
+    /**
+     * Data-first: the matcher, both segment arrays and the options.
+     *
+     * **Example** (Cover a literal with a wildcard pattern)
+     *
+     * ```ts
+     * import { Minimatch } from "./minimatch.ts"
+     *
+     * Minimatch.partsMatch(new Minimatch("*"), ["src", "*"], ["src", "file.ts"], { emptyGSMatch: false }) // => ["src", "*"]
+     * ```
+     */
     (self: Minimatch, a: Array<string>, b: Array<string>, options: PartsMatchOptions): false | Array<string>
+    /**
+     * Data-last: both segment arrays and the options, then the matcher.
+     *
+     * **Example** (Find no cover for different literals)
+     *
+     * ```ts
+     * import { pipe } from "effect/Function"
+     * import { Minimatch } from "./minimatch.ts"
+     *
+     * pipe(new Minimatch("*"), Minimatch.partsMatch(["src"], ["lib"], { emptyGSMatch: false })) // => false
+     * ```
+     */
     (a: Array<string>, b: Array<string>, options: PartsMatchOptions): (self: Minimatch) => false | Array<string>
   } = dual(
     4,
@@ -1506,7 +1576,7 @@ export class Minimatch {
    * matcher.negate // => true
    * ```
    *
-   * @category parsing
+   * @category converting
    */
   parseNegate() {
     if (this.nonegate) return
@@ -1544,7 +1614,30 @@ export class Minimatch {
    * @category predicates
    */
   static readonly matchOne: {
+    /**
+     * Data-first: the matcher, the path segments, the pattern alternative and the options.
+     *
+     * **Example** (Match literal path segments)
+     *
+     * ```ts
+     * import { Minimatch } from "./minimatch.ts"
+     *
+     * Minimatch.matchOne(new Minimatch("src/file.ts"), ["src", "file.ts"], ["src", "file.ts"], { partial: false }) // => true
+     * ```
+     */
     (self: Minimatch, fileInput: Array<string>, pattern: Array<ParseReturn>, options: MatchOptions): boolean
+    /**
+     * Data-last: the path segments, the pattern alternative and the options, then the matcher.
+     *
+     * **Example** (Match a partial path in a pipe)
+     *
+     * ```ts
+     * import { pipe } from "effect/Function"
+     * import { Minimatch } from "./minimatch.ts"
+     *
+     * pipe(new Minimatch("src/file.ts"), Minimatch.matchOne(["src"], ["src", "file.ts"], { partial: true })) // => true
+     * ```
+     */
     (fileInput: Array<string>, pattern: Array<ParseReturn>, options: MatchOptions): (self: Minimatch) => boolean
   } = dual(
     4,
@@ -1917,7 +2010,7 @@ export class Minimatch {
    * matcher.braceExpand() // => ["file.ts", "file.js"]
    * ```
    *
-   * @category parsing
+   * @category converting
    */
   braceExpand() {
     return braceExpand(this.pattern, this.options)
@@ -1940,7 +2033,7 @@ export class Minimatch {
    * matcher.parse("**") === GLOBSTAR // => true
    * ```
    *
-   * @category parsing
+   * @category converting
    */
   parse(pattern: string): ParseReturn {
     assertValidPattern(pattern)
@@ -1978,7 +2071,7 @@ export class Minimatch {
    * regexp === false ? false : regexp.test("file.ts") // => true
    * ```
    *
-   * @category parsing
+   * @category converting
    */
   makeRe() {
     if (this.regexp !== null) return this.regexp
@@ -2084,7 +2177,7 @@ export class Minimatch {
    * matcher.slashSplit("src//file.ts") // => ["src", "file.ts"]
    * ```
    *
-   * @category parsing
+   * @category converting
    */
   slashSplit(p: string) {
     if (this.preserveMultipleSlashes) {
@@ -2129,7 +2222,30 @@ export class Minimatch {
    * @category predicates
    */
   static readonly matchWith: {
+    /**
+     * Data-first: the matcher, the path and the options.
+     *
+     * **Example** (Match a whole path)
+     *
+     * ```ts
+     * import { Minimatch } from "./minimatch.ts"
+     *
+     * Minimatch.matchWith(new Minimatch("src/*.ts"), "src/a.ts", { partial: false }) // => true
+     * ```
+     */
     (self: Minimatch, fInput: string, options: MatchOptions): boolean
+    /**
+     * Data-last: the path and the options, then the matcher.
+     *
+     * **Example** (Match a partial path in a pipe)
+     *
+     * ```ts
+     * import { pipe } from "effect/Function"
+     * import { Minimatch } from "./minimatch.ts"
+     *
+     * pipe(new Minimatch("src/*.ts"), Minimatch.matchWith("src", { partial: true })) // => true
+     * ```
+     */
     (fInput: string, options: MatchOptions): (self: Minimatch) => boolean
   } = dual(3, (self: Minimatch, fInput: string, how: MatchOptions): boolean => {
     const partial = how.partial

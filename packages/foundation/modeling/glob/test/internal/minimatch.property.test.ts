@@ -6,8 +6,10 @@ import * as Effect from "effect/Effect"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 
+import { escape } from "../../src/internal/escape.ts"
 import type { ParseReturn } from "../../src/internal/minimatch.ts"
-import { GLOBSTAR, Minimatch, MinimatchError, braceExpand, escape, unescape } from "../../src/internal/minimatch.ts"
+import { GLOBSTAR, Minimatch, MinimatchError, braceExpand } from "../../src/internal/minimatch.ts"
+import { unescape } from "../../src/internal/unescape.ts"
 import { legacySamples } from "../legacyOracle.ts"
 import { fcRuns } from "../support/fcRuns.ts"
 

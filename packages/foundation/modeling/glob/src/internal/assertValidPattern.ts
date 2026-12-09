@@ -80,7 +80,7 @@ export declare namespace InvalidPattern {
  * assertValidPattern("packages/*") // => undefined
  * ```
  *
- * @category assertions
+ * @category predicates
  */
 export const assertValidPattern: (pattern: unknown) => void = (pattern: unknown): asserts pattern is string => {
   if (!P.isString(pattern)) {

@@ -334,7 +334,30 @@ export class GuardExceeded extends S.TaggedError<GuardExceeded, { readonly brand
    * @category constructors
    */
   static readonly fromReason: {
+    /**
+     * Data-first: the reason, the limit and the value that passed it.
+     *
+     * **Example** (Name a passed limit)
+     *
+     * ```ts
+     * import { GuardExceeded } from "./limits.ts"
+     *
+     * GuardExceeded.fromReason("PatternTooLong", 10, 12).message // => "PatternTooLong: limit 10, actual 12"
+     * ```
+     */
     (reason: GuardReason, limit: number, actual: number): GuardExceeded
+    /**
+     * Data-last: the limit and the value, then the reason.
+     *
+     * **Example** (Name a passed limit in a pipe)
+     *
+     * ```ts
+     * import { pipe } from "effect/Function"
+     * import { GuardExceeded } from "./limits.ts"
+     *
+     * pipe("PatternTooLong", GuardExceeded.fromReason(10, 12)).limit // => 10
+     * ```
+     */
     (limit: number, actual: number): (reason: GuardReason) => GuardExceeded
   } = dual(3, (reason: GuardReason, limit: number, actual: number): GuardExceeded =>
     GuardExceeded.make({ reason, limit, actual, message: `${reason}: limit ${limit}, actual ${actual}` })
@@ -394,7 +417,7 @@ export const isGuardExceeded: (u: unknown) => u is GuardExceeded = (u) => GuardE
  * assertCap("expansion", 100_000) // => 100000
  * ```
  *
- * @category assertions
+ * @category predicates
  */
 export const assertCap: N.CapAssertion = N.makeCapAssertion("@beep/glob", (message) => InvalidCap.make({ message }))
 

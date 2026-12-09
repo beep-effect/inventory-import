@@ -27,11 +27,13 @@ import * as Struct from "effect/Struct"
 import { withStatics } from "@beep/schema/SchemaUtils"
 import { UnknownValue } from "@beep/schema/Wire"
 
+import { escape as engineEscape } from "./internal/escape.ts"
 import { $I } from "./internal/identity.ts"
 import { EXPANSION_MAX, GuardMeasurement, GuardReason, isGuardExceeded, rethrowForeign } from "./internal/limits.ts"
-import { GLOBSTAR, Minimatch, escape as engineEscape, unescape as engineUnescape } from "./internal/minimatch.ts"
+import { GLOBSTAR, Minimatch } from "./internal/minimatch.ts"
 import type { EngineOptionsInput, ParseReturnFiltered } from "./internal/types.ts"
 import { Platform } from "./internal/types.ts"
+import { unescape as engineUnescape } from "./internal/unescape.ts"
 
 /**
  * Typed failure raised when a glob pattern trips a compile-time guard: over-length, brace-expansion budget exhaustion, or nesting past the depth cap. Malformed input is never a defect — this is the only failure the package's fallible boundaries (GlobPattern.compile and `GlobSet.compile`) can produce.
@@ -471,8 +473,7 @@ export class GlobPattern extends S.Class<GlobPattern, { readonly brand: unique s
    * **Example** (Retain explicit matching options)
    *
    * ```ts
-   * import { GlobPattern } from "@beep/glob/GlobPattern";
-   * import { GlobPatternOptions } from "@beep/glob/GlobPattern";
+   * import { GlobPattern, GlobPatternOptions } from "@beep/glob/GlobPattern";
    * import * as Effect from "effect/Effect";
    *
    * const options = GlobPatternOptions.make({ dot: true });
@@ -542,7 +543,32 @@ export class GlobPattern extends S.Class<GlobPattern, { readonly brand: unique s
    * @category constructors
    */
   static readonly compileResult: {
+    /**
+     * Data-first: the glob, then the options.
+     *
+     * **Example** (Compile a glob into a Result)
+     *
+     * ```ts
+     * import * as Result from "effect/Result"
+     * import { GlobPattern, GlobPatternOptions } from "@beep/glob/GlobPattern"
+     *
+     * Result.isSuccess(GlobPattern.compileResult("src/*.ts", GlobPatternOptions.make({}))) // => true
+     * ```
+     */
     (source: string, options?: GlobPatternOptions): Result.Result<GlobPattern, GlobPatternError>
+    /**
+     * Data-last: the options first, for a pipe.
+     *
+     * **Example** (Compile a glob into a Result in a pipe)
+     *
+     * ```ts
+     * import { pipe } from "effect/Function"
+     * import * as Result from "effect/Result"
+     * import { GlobPattern, GlobPatternOptions } from "@beep/glob/GlobPattern"
+     *
+     * Result.isSuccess(pipe("src/*.ts", GlobPattern.compileResult(GlobPatternOptions.make({})))) // => true
+     * ```
+     */
     (options?: GlobPatternOptions): (source: string) => Result.Result<GlobPattern, GlobPatternError>
   } = dual(
     (args) => P.isString(args[0]),
@@ -593,16 +619,39 @@ export class GlobPattern extends S.Class<GlobPattern, { readonly brand: unique s
    * @category constructors
    */
   static readonly compile: {
+    /**
+     * Data-first: the glob, then the options.
+     *
+     * **Example** (Compile a glob in an Effect)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { GlobPattern, GlobPatternOptions } from "@beep/glob/GlobPattern"
+     *
+     * Effect.runSync(GlobPattern.compile("src/*.ts", GlobPatternOptions.make({}))).source // => "src/*.ts"
+     * ```
+     */
     (source: string, options?: GlobPatternOptions): Effect.Effect<GlobPattern, GlobPatternError>
+    /**
+     * Data-last: the options first, for a pipe.
+     *
+     * **Example** (Compile a glob in a pipe)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { pipe } from "effect/Function"
+     * import { GlobPattern, GlobPatternOptions } from "@beep/glob/GlobPattern"
+     *
+     * Effect.runSync(pipe("src/*.ts", GlobPattern.compile(GlobPatternOptions.make({})))).source // => "src/*.ts"
+     * ```
+     */
     (options?: GlobPatternOptions): (source: string) => Effect.Effect<GlobPattern, GlobPatternError>
   } = dual(
     (args) => P.isString(args[0]),
-    Effect.fn("GlobPattern.compile")(function* (
-      source: string,
-      options?: GlobPatternOptions
-    ): Effect.fn.Return<GlobPattern, GlobPatternError> {
-      return yield* Effect.fromResult(GlobPattern.compileResult(source, options))
-    })
+    (source: string, options?: GlobPatternOptions): Effect.Effect<GlobPattern, GlobPatternError> =>
+      Effect.suspend(() => Effect.fromResult(GlobPattern.compileResult(source, options))).pipe(
+        Effect.withSpan("GlobPattern.compile")
+      )
   )
 
   /**
@@ -821,7 +870,30 @@ export class GlobPattern extends S.Class<GlobPattern, { readonly brand: unique s
    * @category encoding
    */
   static readonly escape: {
+    /**
+     * Data-first: the literal text, then the options.
+     *
+     * **Example** (Escape a wildcard)
+     *
+     * ```ts
+     * import { GlobPattern, GlobPatternOptions } from "@beep/glob/GlobPattern"
+     *
+     * GlobPattern.escape("*.ts", GlobPatternOptions.make({})) // => "\\*.ts"
+     * ```
+     */
     (literal: string, options?: GlobPatternOptions): string
+    /**
+     * Data-last: the options first, for a pipe.
+     *
+     * **Example** (Escape a wildcard in a pipe)
+     *
+     * ```ts
+     * import { pipe } from "effect/Function"
+     * import { GlobPattern, GlobPatternOptions } from "@beep/glob/GlobPattern"
+     *
+     * pipe("*.ts", GlobPattern.escape(GlobPatternOptions.make({}))) // => "\\*.ts"
+     * ```
+     */
     (options?: GlobPatternOptions): (literal: string) => string
   } = dual(
     (args) => P.isString(args[0]),
@@ -843,7 +915,30 @@ export class GlobPattern extends S.Class<GlobPattern, { readonly brand: unique s
    * @category decoding
    */
   static readonly unescape: {
+    /**
+     * Data-first: the escaped glob, then the options.
+     *
+     * **Example** (Unescape a wildcard)
+     *
+     * ```ts
+     * import { GlobPattern, GlobPatternOptions } from "@beep/glob/GlobPattern"
+     *
+     * GlobPattern.unescape("\\*.ts", GlobPatternOptions.make({})) // => "*.ts"
+     * ```
+     */
     (pattern: string, options?: GlobPatternOptions): string
+    /**
+     * Data-last: the options first, for a pipe.
+     *
+     * **Example** (Unescape a wildcard in a pipe)
+     *
+     * ```ts
+     * import { pipe } from "effect/Function"
+     * import { GlobPattern, GlobPatternOptions } from "@beep/glob/GlobPattern"
+     *
+     * pipe("\\*.ts", GlobPattern.unescape(GlobPatternOptions.make({}))) // => "*.ts"
+     * ```
+     */
     (options?: GlobPatternOptions): (pattern: string) => string
   } = dual(
     (args) => P.isString(args[0]),

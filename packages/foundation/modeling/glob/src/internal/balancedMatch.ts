@@ -95,10 +95,33 @@ const maybeMatch: {
  * balanced("{", "}", "plain") // => false
  * ```
  *
- * @category parsing
+ * @category converting
  */
 export const balanced: {
+  /**
+   * Data-last: the closing delimiter and the text, then the opening delimiter.
+   *
+   * **Example** (Find a brace body from the opening delimiter)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import { balanced } from "./balancedMatch.ts"
+   *
+   * pipe("{", balanced("}", "plain")) // => false
+   * ```
+   */
   (b: string | RegExp, str: string): (a: string | RegExp) => BalancedResult | false
+  /**
+   * Data-first: the opening delimiter, the closing delimiter and the text.
+   *
+   * **Example** (Find no pair in plain text)
+   *
+   * ```ts
+   * import { balanced } from "./balancedMatch.ts"
+   *
+   * balanced("{", "}", "plain") // => false
+   * ```
+   */
   (a: string | RegExp, b: string | RegExp, str: string): BalancedResult | false
 } = dual(3, (a: string | RegExp, b: string | RegExp, str: string): BalancedResult | false => {
   const ma = a instanceof RegExp ? maybeMatch(a, str) : a
@@ -133,10 +156,33 @@ export const balanced: {
  * range("{", "}", "plain") // => undefined
  * ```
  *
- * @category parsing
+ * @category converting
  */
 export const range: {
+  /**
+   * Data-last: the closing delimiter and the text, then the opening delimiter.
+   *
+   * **Example** (Locate a pair in a pipe)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import { range } from "./balancedMatch.ts"
+   *
+   * pipe("{", range("}", "a{b}c")) // => [1, 3]
+   * ```
+   */
   (b: string, str: string): (a: string) => undefined | [number, number]
+  /**
+   * Data-first: the opening delimiter, the closing delimiter and the text.
+   *
+   * **Example** (Locate opening and closing braces)
+   *
+   * ```ts
+   * import { range } from "./balancedMatch.ts"
+   *
+   * range("{", "}", "a{b}c") // => [1, 3]
+   * ```
+   */
   (a: string, b: string, str: string): undefined | [number, number]
 } = dual(3, (a: string, b: string, str: string): undefined | [number, number] => {
   const opening = new RegExp(Regex.escape(a), "g")

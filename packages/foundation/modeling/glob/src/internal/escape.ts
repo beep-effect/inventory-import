@@ -54,20 +54,32 @@ const bracketMode = {
  * comment or a negated pattern. In `windowsPathsNoEscape` mode, a leading `!`
  * is written as `@(!)`, because `[!` starts a negated class.
  *
- * **Example** (Escape wildcard characters in both path modes)
- *
- * ```ts
- * import { escape } from "./escape.ts"
- *
- * escape("*.ts") // => "\\*.ts"
- * escape("*.ts", { windowsPathsNoEscape: true }) // => "[*].ts"
- * escape("{a,b}", { magicalBraces: true, windowsPathsNoEscape: true }) // => "[{]a,b[}]"
- * ```
- *
- * @category encoding
+ * @category converting
  */
-const escapeWithoutShadowingGlobalEscape: {
+export const escape: {
+  /**
+   * Data-last: the options first, for a pipe.
+   *
+   * **Example** (Escape braces in Windows path mode)
+   *
+   * ```ts
+   * import { escape } from "./escape.ts"
+   *
+   * escape({ magicalBraces: true, windowsPathsNoEscape: true })("{a,b}") // => "[{]a,b[}]"
+   * ```
+   */
   (options?: Pick<EngineOptions, "windowsPathsNoEscape" | "magicalBraces">): (s: string) => string
+  /**
+   * Data-first: the glob, then the options.
+   *
+   * **Example** (Escape a wildcard with a backslash)
+   *
+   * ```ts
+   * import { escape } from "./escape.ts"
+   *
+   * escape("*.ts", { windowsPathsNoEscape: false }) // => "\\*.ts"
+   * ```
+   */
   (s: string, options?: Pick<EngineOptions, "windowsPathsNoEscape" | "magicalBraces">): string
 } = dual(
   (args) => P.isString(args[0]),
@@ -81,5 +93,3 @@ const escapeWithoutShadowingGlobalEscape: {
     return Str.isEmpty(leading) ? escaped : `${leading}${Str.slice(1)(escaped)}`
   }
 )
-
-export { escapeWithoutShadowingGlobalEscape as escape }

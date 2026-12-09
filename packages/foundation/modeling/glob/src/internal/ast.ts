@@ -8,9 +8,9 @@
  * 1. #parseAST gains a STRUCTURAL depth backstop at MAX_NESTING_DEPTH,
  *    independent of maxExtglobRecursion. Upstream increments its extDepth
  *    counter only for non-coalescible nestings (depthAdd = 0 on adoption),
- *    so a long @(@(@(... chain recurses unboundedly at DEFAULT options —
+ *    so a long `@(@(@(...` chain recurses unboundedly at DEFAULT options —
  *    verified: real minimatch 10.2.5 dies with RangeError (stack overflow)
- *    on "@(".repeat(20000) + "a" + ")".repeat(20000), which is under its own
+ *    on `"@(".repeat(20000) + "a" + ")".repeat(20000)`, which is under its own
  *    64KB cap. The backstop throws GuardExceeded("NestingDepthExceeded").
  *    The maxExtglobRecursion cap and its degrade-to-literal on-limit
  *    behavior are otherwise kept exactly.
@@ -114,12 +114,6 @@ export const ExtglobType = LiteralKit(["!", "?", "+", "*", "@"]).pipe(
     description: "The negation, optional, one-or-more, zero-or-more and exactly-one extglob operators."
   })
 )
-/**
- * An operator accepted by the extended-glob syntax tree.
- *
- * @see {@link ExtglobType} for the runtime operator schema.
- * @category type-level
- */
 export type ExtglobType = typeof ExtglobType.Type
 
 export declare namespace ExtglobType {
@@ -1130,7 +1124,34 @@ export class AST {
    * @category utilities
    */
   static readonly copyIn: {
+    /**
+     * Data-first: the target node, the piece and the nesting depth.
+     *
+     * **Example** (Copy a literal into a node)
+     *
+     * ```ts
+     * import { AST } from "./ast.ts"
+     *
+     * const target = new AST(null)
+     * AST.copyIn(target, "cat", { depth: 0 })
+     * target.toString() // => "cat"
+     * ```
+     */
     (self: AST, part: AST | string, at: NestingDepth): void
+    /**
+     * Data-last: the piece and the nesting depth, then the target node.
+     *
+     * **Example** (Copy a subtree in a pipe)
+     *
+     * ```ts
+     * import { pipe } from "effect/Function"
+     * import { AST } from "./ast.ts"
+     *
+     * const target = new AST(null)
+     * pipe(target, AST.copyIn(AST.fromGlob("cat"), { depth: 0 }))
+     * target.toString() // => "cat"
+     * ```
+     */
     (part: AST | string, at: NestingDepth): (self: AST) => void
   } = dual(3, (self: AST, part: AST | string, at: NestingDepth): void => {
     guardDepth(at.depth)
@@ -1160,7 +1181,30 @@ export class AST {
    * @category constructors
    */
   static readonly clone: {
+    /**
+     * Data-first: the node, its new parent and the nesting depth.
+     *
+     * **Example** (Clone beneath a new root)
+     *
+     * ```ts
+     * import { AST } from "./ast.ts"
+     *
+     * AST.clone(AST.fromGlob("cat"), new AST(null), { depth: 0 }).toString() // => "cat"
+     * ```
+     */
     (self: AST, parent: AST, at: NestingDepth): AST
+    /**
+     * Data-last: the new parent and the nesting depth, then the node.
+     *
+     * **Example** (Clone in a pipe)
+     *
+     * ```ts
+     * import { pipe } from "effect/Function"
+     * import { AST } from "./ast.ts"
+     *
+     * pipe(AST.fromGlob("cat"), AST.clone(new AST(null), { depth: 0 })).toString() // => "cat"
+     * ```
+     */
     (parent: AST, at: NestingDepth): (self: AST) => AST
   } = dual(3, (self: AST, parent: AST, at: NestingDepth): AST => {
     guardDepth(at.depth)
@@ -1182,7 +1226,7 @@ export class AST {
    * AST.fromGlob("@(cat|@(dog|fox))").toString() // => "@(cat|@(dog|fox))"
    * ```
    *
-   * @category parsing
+   * @category converting
    */
   static readonly #parseAST: {
     (str: string, ast: AST, pos: number, opt: EngineOptionsInput, extDepth: number, structDepth: number): number
@@ -1531,10 +1575,33 @@ export class AST {
    * AST.fromGlob("@(cat|dog)").toString() // => "@(cat|dog)"
    * ```
    *
-   * @category parsing
+   * @category converting
    */
   static readonly fromGlob: {
+    /**
+     * Data-first: the glob, then the options.
+     *
+     * **Example** (Parse an extglob)
+     *
+     * ```ts
+     * import { AST } from "./ast.ts"
+     *
+     * AST.fromGlob("@(cat|dog)", {}).toString() // => "@(cat|dog)"
+     * ```
+     */
     (pattern: string, options?: EngineOptionsInput): AST
+    /**
+     * Data-last: the options first, for a pipe.
+     *
+     * **Example** (Parse an extglob in a pipe)
+     *
+     * ```ts
+     * import { pipe } from "effect/Function"
+     * import { AST } from "./ast.ts"
+     *
+     * pipe("@(cat|dog)", AST.fromGlob({})).toString() // => "@(cat|dog)"
+     * ```
+     */
     (options?: EngineOptionsInput): (pattern: string) => AST
   } = dual(
     (args) => P.isString(args[0]),
@@ -1568,7 +1635,7 @@ export class AST {
    * pattern instanceof RegExp && pattern.test("cat") // => true
    * ```
    *
-   * @category parsing
+   * @category converting
    */
   toMMPattern(): MMRegExp | string {
     if (this !== this.#root) return this.#root.toMMPattern()
@@ -1644,7 +1711,7 @@ export class AST {
    * pattern.match("aaaac") // => false
    * ```
    *
-   * @category parsing
+   * @category converting
    */
   #makeSegmentMatcher(): (candidate: string) => boolean {
     const ids: SegmentIds = { next: 0 }
@@ -1925,7 +1992,7 @@ export class AST {
    * AST.fromGlob("cat").toRegExpSource() // => ["cat", "cat", false, false]
    * ```
    *
-   * @category parsing
+   * @category converting
    */
   toRegExpSource(options: RegExpSourceOptions = {}): RegExpSourceResult {
     const allowDot = options.allowDot
@@ -2186,7 +2253,7 @@ export class AST {
    * pattern instanceof RegExp && pattern.test("dog") // => true
    * ```
    *
-   * @category parsing
+   * @category converting
    */
   static readonly #partsToRegExp: {
     (self: AST, dot: boolean, depth: number): string
@@ -2225,7 +2292,7 @@ export class AST {
    * pattern instanceof RegExp && pattern.test("cat") // => true
    * ```
    *
-   * @category parsing
+   * @category converting
    */
   static readonly #parseGlob: {
     (glob: string, hasMagicInput: boolean | undefined, noEmpty: boolean | undefined): RegExpSourceResult

@@ -93,18 +93,6 @@ export const GlobString = S.String.check(GlobStringChecks).pipe(
   })
 )
 
-/**
- * **Example** (Annotate a decoded glob string)
- *
- * ```ts
- * import { GlobString } from "@beep/glob/GlobString";
- *
- * const pattern: GlobString = GlobString.make("packages/*");
- * pattern // => "packages/*"
- * ```
- *
- * @category models
- */
 export type GlobString = typeof GlobString.Type
 
 export declare namespace GlobString {

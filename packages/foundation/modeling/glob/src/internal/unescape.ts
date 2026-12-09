@@ -6,7 +6,7 @@
  * Ported from minimatch@11.0.8 (https://github.com/isaacs/minimatch, BlueOak-1.0.0); its notice is in the package's LICENSE.
  *
  * the options type comes from the extracted types leaf, and
- * leading @(!) prefixes are stripped by one anchored match instead of
+ * leading `@(!)` prefixes are stripped by one anchored match instead of
  * upstream's recursion per prefix, so long prefix runs cannot exhaust the
  * call stack; output is identical to upstream.
  *
@@ -62,29 +62,32 @@ const removeEscapes: {
  * Here, disabling `magicalBraces` means passing `false`; omitting the option
  * uses its default of `true`.
  *
- * **Example** (Remove bracket and backslash escapes)
- *
- * ```ts
- * import { unescape } from "./unescape.ts"
- *
- * unescape("[*]") // => "*"
- * unescape("\\*") // => "*"
- * unescape({ magicalBraces: false })("[{]") // => "[{]"
- * ```
- *
- * **Example** (Preserve Windows path separators)
- *
- * ```ts
- * import { unescape } from "./unescape.ts"
- *
- * unescape("[*]", { windowsPathsNoEscape: true }) // => "*"
- * unescape("\\*", { windowsPathsNoEscape: true }) // => "\\*"
- * ```
- *
- * @category formatting
+ * @category converting
  */
-const unescapeWithoutShadowingGlobalUnescape: {
+export const unescape: {
+  /**
+   * Data-last: the options first, for a pipe.
+   *
+   * **Example** (Keep a brace escape when braces are not magical)
+   *
+   * ```ts
+   * import { unescape } from "./unescape.ts"
+   *
+   * unescape({ magicalBraces: false })("[{]") // => "[{]"
+   * ```
+   */
   (options?: Pick<EngineOptions, "windowsPathsNoEscape" | "magicalBraces">): (s: string) => string
+  /**
+   * Data-first: the escaped glob, then the options.
+   *
+   * **Example** (Remove bracket escapes, keeping Windows separators)
+   *
+   * ```ts
+   * import { unescape } from "./unescape.ts"
+   *
+   * unescape("[*]", { windowsPathsNoEscape: true }) // => "*"
+   * ```
+   */
   (s: string, options?: Pick<EngineOptions, "windowsPathsNoEscape" | "magicalBraces">): string
 } = dual(
   (args) => P.isString(args[0]),
@@ -98,5 +101,3 @@ const unescapeWithoutShadowingGlobalUnescape: {
     return `${Str.repeat(prefixLength / 4)("!")}${removeEscapes(Str.slice(prefixLength)(s), windowsPathsNoEscape, magicalBraces)}`
   }
 )
-
-export { unescapeWithoutShadowingGlobalUnescape as unescape }
