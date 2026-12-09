@@ -34,11 +34,13 @@ Product changes, production telemetry, and changes to package ownership fall out
       the cleanup scope, how exceptions are reviewed and what a pull request must pass.
 - [ ] Comparable `fallow dead-code` reports account for the selected findings. Each removed symbol has a trace and
       passing consumer checks. Each retained public or required symbol has its contract recorded.
-- [ ] `fallow dupes` prints zero clone groups on merged main. Each traced exception is a reasoned entry under
+- [x] `fallow dupes` prints zero clone groups on merged main. Each traced exception is a reasoned entry under
       `duplicates.ignore`, and traces and behavior tests cover each shared implementation.
+      [0 groups on `39ca0fe91`](history/2026-12-09-clone-and-similar-code-gate.md#zero-clone-groups-on-merged-main)
 - [ ] A full `fallow similar-code` scan, with no phase partial, leaves no candidate open: each one is consolidated
       or recorded as reviewed with its reason.
-- [ ] A pull request that adds a clone group or an unreviewed similar-code candidate fails its checks.
+- [x] A pull request that adds a clone group or an unreviewed similar-code candidate fails its checks.
+      [The gate](history/2026-12-09-clone-and-similar-code-gate.md)
 - [ ] `fallow health --complexity` at the agreed limits accounts for every in-scope exceedance of either maximum.
       Focused behavior tests pass for refactored functions.
 - [ ] `fallow health --coverage <path>` records which high-CRAP functions received measured scores, which scores fell

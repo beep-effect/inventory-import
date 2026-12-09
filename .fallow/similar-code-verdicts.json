@@ -15912,6 +15912,24 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "allocatedTo returns the partitions a plan gives one matrix job; jobsFor calls it for each MatrixJob and returns the jobs that get any. One is built on the other: a filter over partitions versus a filter over jobs."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:89b8baa3c14cbf343da4ed428a83d99bb17adbc15d95dcb12c28f706039b0201",
+      "review_key": "similar-code:review:v1:c82cbd3fbdf414629c1bc9ede7c1c5ae934f9ed8c85e41e6d02b089905d1cbe2",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "lawsHeldBy already calls namedLaws: namedLaws lists the laws the other partitions of one half name; lawsHeldBy answers one partition's laws, filtering by its own names or, for the rest, removing what namedLaws returned. One is the helper of the other, not a second implementation."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:65503986d467354cc3f03374d987896f48559a5ee6e308030b4cca69bc3ccf75",
+      "review_key": "similar-code:review:v1:052d593dc48bf25369988ddf9d4e8ece2bb4b8c88516d775b56f647b7e4eb49f",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "allocatedFor already calls planFor: it turns a pull request read by the census into a ChangeRead (unread when its paths were not all read), asks planFor as a pull request is asked, and keeps the allocated partition ids. planFor is the plan of any event. One is an adapter over the other, not a second implementation."
     }
   ]
 }
