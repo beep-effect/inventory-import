@@ -37,18 +37,18 @@ const coreGroup = "urn:ietf:params:scim:schemas:core:2.0:Group"
 const patchOp = "urn:ietf:params:scim:api:messages:2.0:PatchOp"
 
 class Resource extends S.Opaque<Resource, { readonly brand: unique symbol }>()(
-  S.Struct({ id: S.String }).pipe($I.annotate("ScimResource", { description: "A SCIM resource the directory made" }))
+  S.Struct({ id: S.String }).pipe($I.annotate("Resource", { description: "A SCIM resource the directory made" }))
 ) {}
 
 class NamedGroup extends S.Opaque<NamedGroup, { readonly brand: unique symbol }>()(
   S.Struct({ id: S.String, displayName: S.String }).pipe(
-    $I.annotate("ScimNamedGroup", { description: "A SCIM group with its display name" })
+    $I.annotate("NamedGroup", { description: "A SCIM group with its display name" })
   )
 ) {}
 
 class Person extends S.Opaque<Person, { readonly brand: unique symbol }>()(
   S.Struct({ id: S.String, active: S.Boolean }).pipe(
-    $I.annotate("ScimPerson", { description: "A SCIM person with their active flag" })
+    $I.annotate("Person", { description: "A SCIM person with their active flag" })
   )
 ) {}
 
@@ -59,7 +59,7 @@ class Membership extends S.Opaque<Membership, { readonly brand: unique symbol }>
     role: S.String,
     // D1 keeps the removal instant as text; only its presence is read here.
     removedAt: S.NullOr(S.String)
-  }).pipe($I.annotate("TrialMembership", { description: "One of Dana's memberships on the trial's D1 roster" }))
+  }).pipe($I.annotate("Membership", { description: "One of Dana's memberships on the trial's D1 roster" }))
 ) {}
 const Memberships = S.Array(Membership)
 
@@ -72,7 +72,7 @@ type Scim = (input: {
   readonly path: string
   readonly status: number
   readonly body: O.Option<unknown>
-  readonly credential?: string
+  readonly credential?: Redacted.Redacted<string>
   readonly what: string
 }) => Effect.Effect<HttpClientResponse.HttpClientResponse, CommandFailed, HttpClient.HttpClient>
 
@@ -115,11 +115,8 @@ const trial = Effect.gen(function* () {
   > {
     const refused = () => failed(`${input.what} did not return HTTP ${input.status}.`)
     const request = HttpClientRequest.make(input.method)(`${site}/api/auth/scim/v2/${input.path}`, {
-      headers: {
-        authorization: `Bearer ${input.credential ?? Redacted.value(token)}`,
-        accept: "application/scim+json"
-      }
-    })
+      headers: { accept: "application/scim+json" }
+    }).pipe(HttpClientRequest.bearerToken(input.credential ?? token))
     const body = yield* O.map(input.body, S.encodeEffect(Json)).pipe(Effect.transposeOption, Effect.mapError(refused))
     const sent = O.match(body, {
       onNone: () => request,
@@ -164,7 +161,7 @@ const enrol = Effect.fn("TrialDirectory.enrol")(function* ({
     path: "Users",
     status: 401,
     body: O.none(),
-    credential: "inventory-trial-unknown-directory",
+    credential: Redacted.make("inventory-trial-unknown-directory"),
     what: "A request with another directory's credential"
   })
   yield* Console.log("A credential of no configured directory was refused (HTTP 401).")
