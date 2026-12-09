@@ -12,6 +12,8 @@ options:
   - "Formal methods left out"
 recommended: "One packet, three trials"
 answer: "One packet, three trials"
+superseded_by:
+  - "explorations/verification-ladder/decisions/2026-12-09-trial-1-models-only-what-verify-leaves-out#a TLA+ model of confirm, take-back and reopen"
 ---
 
 # One packet and three trials
