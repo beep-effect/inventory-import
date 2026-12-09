@@ -184,9 +184,12 @@ work when the answer ends `run=false`: the change is documents only, or reaches 
 nothing and always runs the root laws (`bun run beep check laws`); on documents only `rest` runs no package task
 (`bun run beep check packages`). Each job still ends green, so the
 two required checks are as before. A push asks nothing: main and a release branch run everything. The always-run
-list (the install's files, a workflow, the check commands' own rules) and the documents table are written once, in
+list (the install's files, a workflow, the classifier's rule files) and the documents table are written once, in
 `packages/tooling/tool/cli/src/commands/Check/CheckProfile.schema.ts`, and `check changed`, `check affects` and
-`check profile` all read them; each job's subjects are in that file's `jobs` table.
+`check profile` all read them; each job's subjects are in that file's `jobs` table. A workspace's `package.json` is
+that workspace's change, and `bun.lock` the change of the workspaces whose resolved packages it changed
+(`LockReach.rules.ts`), which only `check profile` reads: `check changed` takes the lockfile as a change to every
+package, and `check affects` as a match.
 
 
 `bun run check` runs the loop tier and `bun run check:full` runs the full tier. For the CI tier, run
