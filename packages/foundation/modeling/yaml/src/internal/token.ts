@@ -86,6 +86,30 @@ export declare namespace YamlTokenKind {
 }
 
 /**
+ * The change in flow-collection depth a token of the given kind makes.
+ *
+ * **Details**
+ *
+ * A flow map or sequence start opens one level, its end closes one, and every other kind leaves the depth unchanged.
+ *
+ * **Example** (Track flow depth across token kinds)
+ *
+ * ```ts
+ * import { flowDepthDelta } from "./token.ts"
+ *
+ * console.log(flowDepthDelta("FlowSeqStart")) // 1
+ * console.log(flowDepthDelta("FlowMapEnd")) // -1
+ * console.log(flowDepthDelta("Scalar")) // 0
+ * ```
+ *
+ * @category utilities
+ */
+export const flowDepthDelta = (kind: YamlTokenKind): number => {
+  if (kind === "FlowMapStart" || kind === "FlowSeqStart") return 1
+  return kind === "FlowMapEnd" || kind === "FlowSeqEnd" ? -1 : 0
+}
+
+/**
  * The plain record shape of a lexer token, read on the lexer's hot path.
  *
  * Raw lexer token payload, constructed without per-token decoding.

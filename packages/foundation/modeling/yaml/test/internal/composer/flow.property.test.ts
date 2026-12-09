@@ -13,11 +13,9 @@ import { YamlFormat } from "@beep/yaml/YamlFormat"
 import type { YamlNode, YamlPair } from "@beep/yaml/YamlNode"
 
 import { composeFlowMap, composeFlowSeq, flattenFlowChildren } from "../../../src/internal/composer/flow.ts"
-import { createState } from "../../../src/internal/composer/state.ts"
 import { childrenOf } from "../../../src/internal/cst.ts"
-import { parseCSTAll } from "../../../src/internal/cstParser.ts"
-import { ParseOptionsInput } from "../../../src/internal/options.ts"
 import { fcRuns } from "../../support/fcRuns.ts"
+import { findFlow, stateFor } from "../../support/flowCst.ts"
 
 const runs = { arbitrary: fcRuns(100) }
 class Sample extends S.Opaque<Sample, { readonly brand: unique symbol }>()(
@@ -37,14 +35,8 @@ const sourceOf = (sample: Sample): string =>
         ", "
       )}]`
 const compose = (text: string) => {
-  const cst = O.getOrThrowWith(
-    A.findFirst(
-      A.flatMap(A.take(parseCSTAll(text), 1), childrenOf),
-      (child) => child.type === "FlowMap" || child.type === "FlowSeq"
-    ),
-    () => Error("Expected flow collection")
-  )
-  const state = createState(text, { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
+  const cst = findFlow(text)
+  const state = stateFor(text)
   return { cst, state, node: cst.type === "FlowMap" ? composeFlowMap(cst, state) : composeFlowSeq(cst, state) }
 }
 
@@ -79,17 +71,8 @@ describe("flow composer properties", () => {
         )}]`
         const { cst, node } = compose(text)
         const children = childrenOf(cst)
-        const first = flattenFlowChildren(
-          children,
-          createState(text, { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
-        )
-        assert.deepStrictEqual(
-          flattenFlowChildren(
-            children,
-            createState(text, { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
-          ),
-          first
-        )
+        const first = flattenFlowChildren(children, stateFor(text))
+        assert.deepStrictEqual(flattenFlowChildren(children, stateFor(text)), first)
         assert.deepStrictEqual(
           A.flatMap(first, (item) =>
             item.kind === "Node" && P.isNotUndefined(item.node) ? [item.node.toValue()] : []

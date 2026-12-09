@@ -3,7 +3,6 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as MutableRef from "effect/MutableRef"
-import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
@@ -14,9 +13,8 @@ import { composeFlowMap, composeFlowSeq, flattenFlowChildren } from "../../../sr
 import { MAX_NESTING_DEPTH, NodeMeta, createState } from "../../../src/internal/composer/state.ts"
 import type { CstNodeType } from "../../../src/internal/cst.ts"
 import { CstNode } from "../../../src/internal/cst.ts"
-import { childrenOf } from "../../../src/internal/cst.ts"
-import { parseCSTAll } from "../../../src/internal/cstParser.ts"
 import { ParseOptionsInput } from "../../../src/internal/options.ts"
+import { findFlow, stateFor } from "../../support/flowCst.ts"
 
 const token: {
   (source: string, offset: number): (type: CstNodeType) => CstNode
@@ -29,21 +27,12 @@ const token: {
     length: source.length
   })
 )
-const stateFor = (text: string) => createState(text, { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
 const collection: {
   (children: ReadonlyArray<CstNode>, source: string): (type: "FlowMap" | "FlowSeq") => CstNode
   (type: "FlowMap" | "FlowSeq", children: ReadonlyArray<CstNode>, source: string): CstNode
 } = dual(3, (type: "FlowMap" | "FlowSeq", children: ReadonlyArray<CstNode>, source: string): CstNode =>
   CstNode.make(Struct.assign(token(type, source, 0), { children }))
 )
-const findFlow = (text: string): CstNode =>
-  O.getOrThrowWith(
-    A.findFirst(
-      A.flatMap(A.take(parseCSTAll(text), 1), childrenOf),
-      (child) => child.type === "FlowMap" || child.type === "FlowSeq"
-    ),
-    () => Error(`Missing flow CST: ${text}`)
-  )
 
 type FlowItem = ReturnType<typeof flattenFlowChildren>[number]
 

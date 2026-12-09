@@ -17,12 +17,7 @@ import { YamlMap, YamlScalar, YamlSeq } from "@beep/yaml/YamlNode"
 import { YamlVisitor, YamlVisitorEvent } from "@beep/yaml/YamlVisitor"
 
 import { fixtureText } from "./fixture-text.ts"
-
-const firstMap = (doc: YamlDocument): YamlMap => {
-  assert.instanceOf(doc.contents, YamlMap)
-  assert.ok(S.is(YamlMap)(doc.contents))
-  return doc.contents
-}
+import { rootMap } from "./support/yamlMap.ts"
 
 const JsonString = S.fromJsonString(S.String).pipe(withStatics((schema) => ({ encodeEffect: S.encodeEffect(schema) })))
 
@@ -57,7 +52,7 @@ describe("comment fidelity (#127)", () => {
       "attributes an own-line comment FORWARD to the following pair",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError> {
         const doc = yield* YamlDocument.parse("a: 1\n\n# section\nb: 2\n")
-        const map = firstMap(doc)
+        const map = rootMap(doc)
         const [a, b] = map.items
         assert.isUndefined(a?.key.commentBefore)
         assert.isUndefined(a?.value?.comment)
@@ -74,7 +69,7 @@ describe("comment fidelity (#127)", () => {
       "attributes a same-line comment as the pair's trailing comment",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError> {
         const doc = yield* YamlDocument.parse("a: 1 # trailing a\nb: 2\n")
-        const map = firstMap(doc)
+        const map = rootMap(doc)
         assert.strictEqual(map.items[0]?.value?.comment, " trailing a")
         assert.isUndefined(map.items[1]?.value?.comment)
       })
@@ -84,7 +79,7 @@ describe("comment fidelity (#127)", () => {
       "joins consecutive leading comment lines with a newline",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError> {
         const doc = yield* YamlDocument.parse("a: 1\n# line one\n# line two\nb: 2\n")
-        const map = firstMap(doc)
+        const map = rootMap(doc)
         assert.strictEqual(map.items[1]?.key.commentBefore, " line one\n line two")
       })
     )
@@ -93,7 +88,7 @@ describe("comment fidelity (#127)", () => {
       "preserves a blank line without comments as spaceBefore",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError> {
         const doc = yield* YamlDocument.parse("a: 1\n\nb: 2\n")
-        const map = firstMap(doc)
+        const map = rootMap(doc)
         assert.isUndefined(map.items[0]?.key.spaceBefore)
         assert.strictEqual(map.items[1]?.key.spaceBefore, true)
         assert.isUndefined(map.items[1]?.key.commentBefore)
@@ -104,7 +99,7 @@ describe("comment fidelity (#127)", () => {
       "own-line comments after a mapping's last entry become the mapping's trailing comment",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError> {
         const doc = yield* YamlDocument.parse("a:\n  b: 1\n  # end of a\nc: 2\n")
-        const map = firstMap(doc)
+        const map = rootMap(doc)
         const aValue = map.items[0]?.value
         assert.instanceOf(aValue, YamlMap)
         assert.ok(S.is(YamlMap)(aValue))
@@ -117,7 +112,7 @@ describe("comment fidelity (#127)", () => {
       "attributes seq item comments: own-line forward, same-line trailing",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError> {
         const doc = yield* YamlDocument.parse("steps:\n  # first step\n  - build\n  # mid\n  - test # inline\n")
-        const map = firstMap(doc)
+        const map = rootMap(doc)
         const seq = map.items[0]?.value
         assert.instanceOf(seq, YamlSeq)
         assert.ok(S.is(YamlSeq)(seq))
@@ -141,7 +136,7 @@ describe("comment fidelity (#127)", () => {
       Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError | YamlStringifyError | S.SchemaError> {
         const source = "a: # kc\n  1 # vc\n"
         const doc = yield* YamlDocument.parse(source)
-        const pair = firstMap(doc).items[0]
+        const pair = rootMap(doc).items[0]
         assert.strictEqual(
           pair?.key.comment,
           " kc",
@@ -163,15 +158,15 @@ describe("comment fidelity (#127)", () => {
       Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError> {
         const doc = yield* YamlDocument.parse("a: # c\n  b: 1\n")
         assert.strictEqual(
-          firstMap(doc).items[0]?.key.comment,
+          rootMap(doc).items[0]?.key.comment,
           " c",
           "it was written on the key's line and it stays there"
         )
 
         const spilled = yield* YamlDocument.parse("a:\n  # c\n  b: 1\n")
-        assert.isUndefined(firstMap(spilled).items[0]?.key.comment)
+        assert.isUndefined(rootMap(spilled).items[0]?.key.comment)
         assert.strictEqual(
-          firstMap(spilled).items[0]?.value?.commentBefore,
+          rootMap(spilled).items[0]?.value?.commentBefore,
           " c",
           "the own-line form below the key is a different shape and keeps its own line, so both round-trip byte-intact"
         )
@@ -182,7 +177,7 @@ describe("comment fidelity (#127)", () => {
       "an own-line comment between `:` and the value leads the value node",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError> {
         const doc = yield* YamlDocument.parse("a:\n  # note\n  1\n")
-        const map = firstMap(doc)
+        const map = rootMap(doc)
         const value = map.items[0]?.value
         assert.instanceOf(value, YamlScalar)
         assert.ok(S.is(YamlScalar)(value))
@@ -194,7 +189,7 @@ describe("comment fidelity (#127)", () => {
       "stores RAW post-# text: alignment, no-space and bare # survive",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError> {
         const doc = yield* YamlDocument.parse("#no-space\n#   aligned\n#\na: 1\n")
-        const map = firstMap(doc)
+        const map = rootMap(doc)
         assert.strictEqual(
           map.items[0]?.key.commentBefore,
           "no-space\n   aligned\n ",
@@ -211,17 +206,17 @@ describe("comment fidelity (#127)", () => {
       "embeds a blank line WITHIN a comment run; blank BEFORE the run is spaceBefore",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError> {
         const interior = yield* YamlDocument.parse("a: 1\n# one\n\n# two\nb: 2\n")
-        const im = firstMap(interior)
+        const im = rootMap(interior)
         assert.strictEqual(im.items[1]?.key.commentBefore, " one\n\n two")
         assert.isUndefined(im.items[1]?.key.spaceBefore)
 
         const before = yield* YamlDocument.parse("a: 1\n\n# one\n# two\nb: 2\n")
-        const bm = firstMap(before)
+        const bm = rootMap(before)
         assert.strictEqual(bm.items[1]?.key.commentBefore, " one\n two")
         assert.strictEqual(bm.items[1]?.key.spaceBefore, true)
 
         const after = yield* YamlDocument.parse("a: 1\n# one\n\nb: 2\n")
-        const am = firstMap(after)
+        const am = rootMap(after)
         assert.strictEqual(am.items[1]?.key.commentBefore, " one\n")
         assert.isUndefined(am.items[1]?.key.spaceBefore)
       })
@@ -231,7 +226,7 @@ describe("comment fidelity (#127)", () => {
       "a shallow terminal comment escapes the nested block to the next outer key",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError> {
         const doc = yield* YamlDocument.parse("c:\n  d: 1\n# tail\n\ne: 3\n")
-        const map = firstMap(doc)
+        const map = rootMap(doc)
         const cValue = map.items[0]?.value
         assert.instanceOf(cValue, YamlMap)
         assert.ok(S.is(YamlMap)(cValue))
@@ -251,7 +246,7 @@ describe("comment fidelity (#127)", () => {
       "joins a multi-line header comment onto the first key",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError> {
         const doc = yield* YamlDocument.parse("# one\n# two\na: 1\n")
-        assert.strictEqual(firstMap(doc).items[0]?.key.commentBefore, " one\n two")
+        assert.strictEqual(rootMap(doc).items[0]?.key.commentBefore, " one\n two")
       })
     )
 
@@ -499,7 +494,7 @@ describe("comment fidelity (#127)", () => {
         Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError> {
           const source = "a: [\n  1,\n\n  # c\n  2\n  ]\n"
           const doc = yield* YamlDocument.parse(source)
-          const seq = firstMap(doc).items[0]?.value
+          const seq = rootMap(doc).items[0]?.value
           assert.instanceOf(seq, YamlSeq)
           assert.ok(S.is(YamlSeq)(seq))
           const second = seq.items[1]
@@ -521,7 +516,7 @@ describe("comment fidelity (#127)", () => {
         Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError> {
           const source = "m: {\n  a: 1,\n\n  # c\n  b: 2\n  }\n"
           const doc = yield* YamlDocument.parse(source)
-          const map = firstMap(doc).items[0]?.value
+          const map = rootMap(doc).items[0]?.value
           assert.instanceOf(map, YamlMap)
           assert.ok(S.is(YamlMap)(map))
           assert.strictEqual(map.items[1]?.key.commentBefore, " c")
@@ -537,7 +532,7 @@ describe("comment fidelity (#127)", () => {
         Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError> {
           const source = "a: [\n  1,\n  2\n\n  # tail\n  ]\n"
           const doc = yield* YamlDocument.parse(source)
-          const seq = firstMap(doc).items[0]?.value
+          const seq = rootMap(doc).items[0]?.value
           assert.instanceOf(seq, YamlSeq)
           assert.ok(S.is(YamlSeq)(seq))
           assert.strictEqual(seq.comment, "\n tail")
@@ -552,7 +547,7 @@ describe("comment fidelity (#127)", () => {
         Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError> {
           const source = "a: [\n  1,\n\n  # c1\n\n  # c2\n  2\n  ]\n"
           const doc = yield* YamlDocument.parse(source)
-          const seq = firstMap(doc).items[0]?.value
+          const seq = rootMap(doc).items[0]?.value
           assert.instanceOf(seq, YamlSeq)
           assert.ok(S.is(YamlSeq)(seq))
           const second = seq.items[1]
@@ -570,7 +565,7 @@ describe("comment fidelity (#127)", () => {
         Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError> {
           const source = "a: {b: 1} # t\n"
           const parsed9 = yield* YamlDocument.parse(source)
-          const map = firstMap(parsed9).items[0]?.value
+          const map = rootMap(parsed9).items[0]?.value
           assert.instanceOf(map, YamlMap)
           assert.ok(S.is(YamlMap)(map))
           assert.strictEqual(map.comment, " t")
@@ -665,7 +660,7 @@ describe("comment fidelity (#127)", () => {
         "captures the header comment on the SCALAR node",
         Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError> {
           const doc = yield* YamlDocument.parse("a: | # hdr\n  body\n")
-          const pair = firstMap(doc).items[0]
+          const pair = rootMap(doc).items[0]
           assert.isUndefined(pair?.key.commentBefore)
           const scalar = pair?.value
           assert.instanceOf(scalar, YamlScalar)
@@ -711,7 +706,7 @@ describe("comment fidelity (#127)", () => {
         Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError | YamlStringifyError> {
           const source = "a: # pair\n  | # hdr\n  body\n"
           const doc = yield* YamlDocument.parse(source)
-          const pair = firstMap(doc).items[0]
+          const pair = rootMap(doc).items[0]
           assert.strictEqual(pair?.key.comment, " pair")
           const scalar = pair?.value
           assert.instanceOf(scalar, YamlScalar)
@@ -749,13 +744,13 @@ describe("comment fidelity (#127)", () => {
         "captures the explicit indicators on the scalar: chomp keep and blockIndent",
         Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError> {
           const doc = yield* YamlDocument.parse("a: |2+ # hdr\n  body\n")
-          const scalar = firstMap(doc).items[0]?.value
+          const scalar = rootMap(doc).items[0]?.value
           assert.ok(S.is(YamlScalar)(scalar))
           assert.strictEqual(scalar.chomp, "keep")
           assert.strictEqual(scalar.blockIndent, 2)
           assert.strictEqual(scalar.value, "body\n")
           const doc2 = yield* YamlDocument.parse("a: |\n  body\n")
-          const scalar2 = firstMap(doc2).items[0]?.value
+          const scalar2 = rootMap(doc2).items[0]?.value
           assert.ok(S.is(YamlScalar)(scalar2))
           assert.isUndefined(scalar2.blockIndent, "no explicit indicator, no captured field")
         })
@@ -765,7 +760,7 @@ describe("comment fidelity (#127)", () => {
         "an explicit indicator that no longer matches the rendered indent normalizes away",
         Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError | YamlStringifyError> {
           const doc = yield* YamlDocument.parse("a: |4\n    body\n")
-          const scalar = firstMap(doc).items[0]?.value
+          const scalar = rootMap(doc).items[0]?.value
           assert.ok(S.is(YamlScalar)(scalar))
           assert.strictEqual(scalar.blockIndent, 4)
           assert.strictEqual(scalar.value, "body\n")
@@ -782,7 +777,7 @@ describe("comment fidelity (#127)", () => {
         "a +/- inside the header comment is not a chomp indicator (regression)",
         Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError | YamlStringifyError> {
           const doc = yield* YamlDocument.parse("a: | # x+y\n  body\n")
-          const scalar = firstMap(doc).items[0]?.value
+          const scalar = rootMap(doc).items[0]?.value
           assert.ok(S.is(YamlScalar)(scalar))
           assert.strictEqual(
             scalar.chomp,
@@ -793,7 +788,7 @@ describe("comment fidelity (#127)", () => {
           assert.strictEqual(stringify17, "a: | # x+y\n  body\n")
 
           const doc2 = yield* YamlDocument.parse("a: | # strip-me\n  body\n")
-          const scalar2 = firstMap(doc2).items[0]?.value
+          const scalar2 = rootMap(doc2).items[0]?.value
           assert.ok(S.is(YamlScalar)(scalar2))
           assert.strictEqual(scalar2.chomp, "clip")
         })
@@ -926,7 +921,7 @@ describe("comment fidelity (#127)", () => {
         Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError | YamlStringifyError> {
           const source = "? - seq1\n: # lala\n  #lala\n  - seq2\n"
           const doc = yield* YamlDocument.parse(source)
-          const value = firstMap(doc).items[0]?.value
+          const value = rootMap(doc).items[0]?.value
           assert.instanceOf(value, YamlSeq)
           assert.ok(S.is(YamlSeq)(value))
           assert.isString(value.commentBefore)
@@ -960,7 +955,7 @@ describe("comment fidelity (#127)", () => {
         Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError | YamlStringifyError> {
           const source = "? - seq1\n:\n  #lead\n  - seq2\n"
           const doc = yield* YamlDocument.parse(source)
-          const seq = firstMap(doc).items[0]?.value
+          const seq = rootMap(doc).items[0]?.value
           assert.ok(S.is(YamlSeq)(seq))
           assert.strictEqual(seq.commentBefore, "lead")
           const stringify20 = yield* doc.stringify()
@@ -1128,7 +1123,7 @@ describe("comment fidelity (#127)", () => {
       Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError> {
         const doc = yield* YamlDocument.parse("# hdr\n\nversion: 2\n")
         assert.strictEqual(
-          firstMap(doc).items[0]?.key.commentBefore,
+          rootMap(doc).items[0]?.key.commentBefore,
           " hdr\n",
           "a blank line adjacent to a comment run is a CAPTURE-side embed, an empty line in the joined comment string (trailing for the document header, leading for a collection's terminal run), so emission needs no new state"
         )

@@ -14,7 +14,6 @@ import { YamlParseError, YamlParseOptions } from "@beep/yaml/Yaml"
 import { Yaml } from "@beep/yaml/Yaml"
 import { YamlDocument } from "@beep/yaml/YamlDocument"
 import { YamlFormat } from "@beep/yaml/YamlFormat"
-import type { YamlNode } from "@beep/yaml/YamlNode"
 import { YamlAlias, YamlMap, YamlScalar, YamlSeq } from "@beep/yaml/YamlNode"
 
 import {
@@ -29,11 +28,7 @@ import {
 } from "../src/internal/composer/comments.ts"
 import { composeAllDocuments, composeFirstDocument } from "../src/internal/composer/document.ts"
 import { ParseOptionsInput } from "../src/internal/options.ts"
-
-const mapOf = (node: YamlNode | null | undefined): YamlMap => {
-  assert.ok(S.is(YamlMap)(node))
-  return node
-}
+import { mapOf } from "./support/yamlMap.ts"
 
 const withLineEnding: {
   (text: string, newline: string): string

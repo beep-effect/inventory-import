@@ -18,7 +18,7 @@ import type { YamlScalar } from "../../YamlNode.ts"
 import type { YamlToken } from "../../YamlToken.ts"
 import { hasWidth } from "../cst.ts"
 import { $I } from "../identity.ts"
-import { YamlTokenKind } from "../token.ts"
+import { YamlTokenKind, flowDepthDelta } from "../token.ts"
 import { coveringToken, isScalarContinuationLine, nonNegativeIntegerOption, walkScalars } from "./util.ts"
 
 /**
@@ -114,12 +114,6 @@ class ContentLine extends S.Opaque<ContentLine, { readonly brand: unique symbol 
     })
   )
 ) {}
-
-const flowDepthDelta = (kind: YamlToken["kind"]): number => {
-  if (kind === "FlowMapStart" || kind === "FlowSeqStart") return 1
-  if (kind === "FlowMapEnd" || kind === "FlowSeqEnd") return -1
-  return 0
-}
 
 type FlowCursor = { readonly index: MutableRef.MutableRef<number>; readonly depth: MutableRef.MutableRef<number> }
 

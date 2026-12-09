@@ -16,7 +16,7 @@ import { CstNode, childrenOf } from "./cst.ts"
 import { CstNodeType } from "./cst.ts"
 import { $I } from "./identity.ts"
 import { lexAll } from "./lexer.ts"
-import { YamlToken, YamlTokenKind } from "./token.ts"
+import { YamlToken, YamlTokenKind, flowDepthDelta } from "./token.ts"
 
 class ParserState extends S.Opaque<ParserState, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -261,11 +261,6 @@ const valueSepSkippedTypes: HashSet.HashSet<CstNodeType> = HashSet.make<Readonly
   "Anchor",
   "Tag"
 )
-
-const flowDepthDelta = (kind: YamlTokenKind): number => {
-  if (kind === "FlowMapStart" || kind === "FlowSeqStart") return 1
-  return kind === "FlowMapEnd" || kind === "FlowSeqEnd" ? -1 : 0
-}
 
 function isValueSepNode(c: CstNode): boolean {
   return CstNodeType.is.Whitespace(c.type) && c.source === ":"

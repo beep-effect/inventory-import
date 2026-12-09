@@ -11,6 +11,8 @@ import { YamlDocument } from "@beep/yaml/YamlDocument"
 import type { YamlNode } from "@beep/yaml/YamlNode"
 import { YamlAlias, YamlMap, YamlScalar, YamlSeq } from "@beep/yaml/YamlNode"
 
+import { rootMap } from "./support/yamlMap.ts"
+
 interface Comments {
   readonly comment?: string
   readonly commentBefore?: string
@@ -24,12 +26,6 @@ const commentsOf = (node: YamlNode | null): Comments => {
     ...(P.isNotUndefined(node.comment) ? { comment: node.comment } : {}),
     ...(P.isNotUndefined(node.spaceBefore) ? { spaceBefore: node.spaceBefore } : {})
   }
-}
-
-const rootMap = (doc: YamlDocument): YamlMap => {
-  assert.instanceOf(doc.contents, YamlMap)
-  assert.ok(S.is(YamlMap)(doc.contents))
-  return doc.contents
 }
 
 const pairComments: {
