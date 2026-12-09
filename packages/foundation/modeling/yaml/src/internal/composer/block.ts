@@ -639,48 +639,71 @@ const precedingSignificantChild: {
   }
   return undefined
 })
+const CstNodeList = S.declare((u: unknown): u is ReadonlyArray<CstNode> => A.isArray(u)).pipe(
+  $I.annotate("CstNodeList", { description: "CST nodes, held by reference." })
+)
+const SemanticItemList = S.declare((u: unknown): u is Array<SemanticItem> => A.isArray(u)).pipe(
+  $I.annotate("SemanticItemList", { description: "Semantic items a walk fills, held by reference." })
+)
+const YamlPairList = S.declare((u: unknown): u is Array<YamlPair> => A.isArray(u)).pipe(
+  $I.annotate("YamlPairList", { description: "Pairs a walk fills, held by reference." })
+)
+const YamlNodeList = S.declare((u: unknown): u is Array<YamlNode> => A.isArray(u)).pipe(
+  $I.annotate("YamlNodeList", { description: "Nodes a walk fills, held by reference." })
+)
+const PendingCommentList = S.declare((u: unknown): u is Array<PendingComment> => A.isArray(u)).pipe(
+  $I.annotate("PendingCommentList", { description: "Comments awaiting attribution, held by reference." })
+)
+const StringList = S.declare((u: unknown): u is Array<string> => A.isArray(u)).pipe(
+  $I.annotate("StringList", { description: "Comment texts a walk fills, held by reference." })
+)
 
-const BlockMapScan = S.Struct({
-  children: S.Array(CstNode).pipe(S.annotateKey({ description: "Block-map CST children being flattened." })),
-  items: SemanticItem.pipe(S.Array, S.mutable, S.annotateKey({ description: "Semantic items emitted so far." })),
-  index: S.mutableKey(S.Finite).pipe(S.annotateKey({ description: "Cursor into the CST children." })),
-  pendingMeta: NodeMeta.pipe(
-    S.mutableKey,
-    S.annotateKey({ description: "Anchor and tag awaiting the upcoming content." })
-  ),
-  outerMeta: NodeMeta.pipe(
-    S.mutableKey,
-    S.annotateKey({
-      description: "Anchor and tag that came before a newline in value position; they apply to the container."
-    })
-  ),
-  sawNewlineSincePending: S.mutableKey(S.Boolean).pipe(
-    S.annotateKey({
-      description: "Whether a newline followed the most recent pending property."
-    })
-  ),
-  afterValueSep: S.mutableKey(S.Boolean).pipe(S.annotateKey({ description: "Whether the walk is in value position." })),
-  lastValueSepOffset: S.mutableKey(S.Finite).pipe(S.annotateKey({ description: "Offset of the latest `:`, or -1." })),
-  lastKeyColumn: S.mutableKey(S.Finite).pipe(S.annotateKey({ description: "Entry column of the latest key, or -1." })),
-  lastKeyOffset: S.mutableKey(S.Finite).pipe(S.annotateKey({ description: "Offset of the latest key, or -1." })),
-  hasExternalKeyColumn: S.Boolean.pipe(
-    S.annotateKey({
-      description:
-        "Whether the key column came from an externally-provided first key; only such a column validates key indentation, since an internally tracked one can come from a malformed CST."
-    })
-  ),
-  pendingExplicitKeyCol: S.mutableKey(S.Finite).pipe(
-    S.annotateKey({
-      description:
-        "Column of a `?` indicator awaiting its key, or -1; it is the entry column for key indentation until the key is consumed."
+class BlockMapScan extends S.Opaque<BlockMapScan, { readonly brand: unique symbol }>()(
+  S.Struct({
+    children: CstNodeList.pipe(S.annotateKey({ description: "Block-map CST children being flattened." })),
+    items: SemanticItemList.pipe(S.annotateKey({ description: "Semantic items emitted so far." })),
+    index: S.mutableKey(S.Finite).pipe(S.annotateKey({ description: "Cursor into the CST children." })),
+    pendingMeta: NodeMeta.pipe(
+      S.mutableKey,
+      S.annotateKey({ description: "Anchor and tag awaiting the upcoming content." })
+    ),
+    outerMeta: NodeMeta.pipe(
+      S.mutableKey,
+      S.annotateKey({
+        description: "Anchor and tag that came before a newline in value position; they apply to the container."
+      })
+    ),
+    sawNewlineSincePending: S.mutableKey(S.Boolean).pipe(
+      S.annotateKey({
+        description: "Whether a newline followed the most recent pending property."
+      })
+    ),
+    afterValueSep: S.mutableKey(S.Boolean).pipe(
+      S.annotateKey({ description: "Whether the walk is in value position." })
+    ),
+    lastValueSepOffset: S.mutableKey(S.Finite).pipe(S.annotateKey({ description: "Offset of the latest `:`, or -1." })),
+    lastKeyColumn: S.mutableKey(S.Finite).pipe(
+      S.annotateKey({ description: "Entry column of the latest key, or -1." })
+    ),
+    lastKeyOffset: S.mutableKey(S.Finite).pipe(S.annotateKey({ description: "Offset of the latest key, or -1." })),
+    hasExternalKeyColumn: S.Boolean.pipe(
+      S.annotateKey({
+        description:
+          "Whether the key column came from an externally-provided first key; only such a column validates key indentation, since an internally tracked one can come from a malformed CST."
+      })
+    ),
+    pendingExplicitKeyCol: S.mutableKey(S.Finite).pipe(
+      S.annotateKey({
+        description:
+          "Column of a `?` indicator awaiting its key, or -1; it is the entry column for key indentation until the key is consumed."
+      })
+    )
+  }).pipe(
+    $I.annotate("BlockMapScan", {
+      description: "Structural state of the block-map flattening walk, constructed directly."
     })
   )
-}).pipe(
-  $I.annotate("BlockMapScan", {
-    description: "Structural state of the block-map flattening walk, constructed directly."
-  })
-)
-type BlockMapScan = typeof BlockMapScan.Type
+) {}
 
 const isBlockMapScanFirst = (args: IArguments): boolean => P.hasProperty(args[0], "sawNewlineSincePending")
 
@@ -700,20 +723,21 @@ const makeBlockMapScan: {
     children: readonly CstNode[],
     externalKeyColumn: number | undefined,
     externalKeyOffset: number | undefined
-  ): BlockMapScan => ({
-    children,
-    items: [],
-    index: 0,
-    pendingMeta: NodeMeta.make({}),
-    outerMeta: NodeMeta.make({}),
-    sawNewlineSincePending: false,
-    afterValueSep: false,
-    lastValueSepOffset: -1,
-    lastKeyColumn: P.isUndefined(externalKeyColumn) ? -1 : externalKeyColumn,
-    lastKeyOffset: P.isUndefined(externalKeyOffset) ? -1 : externalKeyOffset,
-    hasExternalKeyColumn: P.isNotUndefined(externalKeyColumn),
-    pendingExplicitKeyCol: -1
-  })
+  ): BlockMapScan =>
+    BlockMapScan.make({
+      children,
+      items: [],
+      index: 0,
+      pendingMeta: NodeMeta.make({}),
+      outerMeta: NodeMeta.make({}),
+      sawNewlineSincePending: false,
+      afterValueSep: false,
+      lastValueSepOffset: -1,
+      lastKeyColumn: P.isUndefined(externalKeyColumn) ? -1 : externalKeyColumn,
+      lastKeyOffset: P.isUndefined(externalKeyOffset) ? -1 : externalKeyOffset,
+      hasExternalKeyColumn: P.isNotUndefined(externalKeyColumn),
+      pendingExplicitKeyCol: -1
+    })
 )
 
 const diagnoseOuterPropertyCollision: {
@@ -1389,38 +1413,41 @@ export const flattenBlockMapChildren: {
 )
 
 // decision: comments-on-nodes
-const PairBuild = S.Struct({
-  items: SemanticItem.pipe(S.Array, S.mutable, S.annotateKey({ description: "Semantic item stream being paired." })),
-  pairs: YamlPair.pipe(S.Array, S.mutable, S.annotateKey({ description: "Caller-owned output pairs." })),
-  text: S.String.pipe(S.annotateKey({ description: "Source text of the document." })),
-  index: S.mutableKey(S.Finite).pipe(S.annotateKey({ description: "Cursor into the items." })),
-  pending: PendingComment.pipe(
-    S.Array,
-    S.mutable,
-    S.mutableKey,
-    S.annotateKey({
-      description: "Own-line comments awaiting the next pair, with offsets kept for the terminal column partition."
-    })
-  ),
-  pendingSpace: S.mutableKey(S.Boolean).pipe(
-    S.annotateKey({ description: "Whether the next pair gets `spaceBefore`." })
-  ),
-  lastEnd: S.mutableKey(S.Finite).pipe(S.annotateKey({ description: "End offset of the last pair's content, or -1." })),
-  lastNode: YamlNode.pipe(
-    S.UndefinedOr,
-    S.mutableKey,
-    S.annotateKey({
-      description:
-        "Content node the last pair ended with; a blank line inside a keep-chomped scalar's span is content, not spaceBefore."
-    })
-  ),
-  contentColumn: S.mutableKey(S.Finite).pipe(
-    S.annotateKey({
-      description: "Column of the mapping's first key, the yardstick of the terminal column partition, or -1."
-    })
+class PairBuild extends S.Opaque<PairBuild, { readonly brand: unique symbol }>()(
+  S.Struct({
+    items: SemanticItemList.pipe(S.annotateKey({ description: "Semantic item stream being paired." })),
+    pairs: YamlPairList.pipe(S.annotateKey({ description: "Caller-owned output pairs." })),
+    text: S.String.pipe(S.annotateKey({ description: "Source text of the document." })),
+    index: S.mutableKey(S.Finite).pipe(S.annotateKey({ description: "Cursor into the items." })),
+    pending: PendingCommentList.pipe(
+      S.mutableKey,
+      S.annotateKey({
+        description: "Own-line comments awaiting the next pair, with offsets kept for the terminal column partition."
+      })
+    ),
+    pendingSpace: S.mutableKey(S.Boolean).pipe(
+      S.annotateKey({ description: "Whether the next pair gets `spaceBefore`." })
+    ),
+    lastEnd: S.mutableKey(S.Finite).pipe(
+      S.annotateKey({ description: "End offset of the last pair's content, or -1." })
+    ),
+    lastNode: YamlNode.pipe(
+      S.UndefinedOr,
+      S.mutableKey,
+      S.annotateKey({
+        description:
+          "Content node the last pair ended with; a blank line inside a keep-chomped scalar's span is content, not spaceBefore."
+      })
+    ),
+    contentColumn: S.mutableKey(S.Finite).pipe(
+      S.annotateKey({
+        description: "Column of the mapping's first key, the yardstick of the terminal column partition, or -1."
+      })
+    )
+  }).pipe(
+    $I.annotate("PairBuild", { description: "Structural state of the pair-building walk, constructed directly." })
   )
-}).pipe($I.annotate("PairBuild", { description: "Structural state of the pair-building walk, constructed directly." }))
-type PairBuild = typeof PairBuild.Type
+) {}
 
 const nodeEnd = (n: YamlNode): number => n.offset + n.length
 
@@ -1827,7 +1854,7 @@ export const buildPairs: {
 } = dual(
   (args) => A.isArray(args[1]),
   (items: SemanticItem[], pairs: YamlPair[], text: string, escaped?: Buffer<EscapedComment>): string | undefined => {
-    const build: PairBuild = {
+    const build: PairBuild = PairBuild.make({
       items,
       pairs,
       text,
@@ -1837,7 +1864,7 @@ export const buildPairs: {
       lastEnd: -1,
       lastNode: undefined,
       contentColumn: -1
-    }
+    })
     while (build.index < items.length) {
       const item = items[build.index]
       if (P.isUndefined(item)) build.index++
@@ -1859,43 +1886,42 @@ function keyIsSimple(keyNode: YamlNode | undefined): boolean {
   return keyNode.style !== "block-literal" && keyNode.style !== "block-folded"
 }
 
-const ConsumedValue = S.Struct({
-  node: YamlNode.pipe(
-    S.NullOr,
-    S.mutableKey,
-    S.annotateKey({ description: "Consumed value node, or null for an absent value." })
-  ),
-  nextIdx: S.mutableKey(S.Finite).pipe(S.annotateKey({ description: "Cursor immediately after the consumed value." })),
-  sameLineComments: S.String.pipe(
-    S.Array,
-    S.mutable,
-    S.mutableKey,
-    S.annotateKey({
-      description: "Comments on the value separator's line before the value."
-    })
-  ),
-  leadingComments: S.String.pipe(
-    S.Array,
-    S.mutable,
-    S.mutableKey,
-    S.annotateKey({ description: "Own-line comments between the separator and value." })
+class ConsumedValue extends S.Opaque<ConsumedValue, { readonly brand: unique symbol }>()(
+  S.Struct({
+    node: YamlNode.pipe(
+      S.NullOr,
+      S.mutableKey,
+      S.annotateKey({ description: "Consumed value node, or null for an absent value." })
+    ),
+    nextIdx: S.mutableKey(S.Finite).pipe(
+      S.annotateKey({ description: "Cursor immediately after the consumed value." })
+    ),
+    sameLineComments: StringList.pipe(
+      S.mutableKey,
+      S.annotateKey({
+        description: "Comments on the value separator's line before the value."
+      })
+    ),
+    leadingComments: StringList.pipe(
+      S.mutableKey,
+      S.annotateKey({ description: "Own-line comments between the separator and value." })
+    )
+  }).pipe(
+    $I.annotate("ConsumedValue", { description: "Structural value-consumption result with writable comment arrays." })
   )
-}).pipe(
-  $I.annotate("ConsumedValue", { description: "Structural value-consumption result with writable comment arrays." })
-)
-type ConsumedValue = typeof ConsumedValue.Type
+) {}
 
 const consumeValueNode: {
   (items: SemanticItem[], startIdx: number, text: string, sepOffset: number): ConsumedValue | null
   (startIdx: number, text: string, sepOffset: number): (items: SemanticItem[]) => ConsumedValue | null
 } = dual(4, (items: SemanticItem[], startIdx: number, text: string, sepOffset: number): ConsumedValue | null => {
   if (startsNextPairKey(items, startIdx, text, sepOffset)) return null
-  const consumed: ConsumedValue = {
+  const consumed: ConsumedValue = ConsumedValue.make({
     node: null,
     nextIdx: startIdx,
     sameLineComments: [],
     leadingComments: []
-  }
+  })
   const firstOwnLineIdx = gatherValueComments(consumed, items, text, sepOffset)
   const item = items[consumed.nextIdx]
   if (SemanticItem.guards.node(item)) {
@@ -2478,50 +2504,52 @@ export const composeBlockSeq: {
 )
 
 // decision: comments-on-nodes
-const BlockSeqScan = S.Struct({
-  children: S.Array(CstNode).pipe(S.annotateKey({ description: "Block-sequence CST children being composed." })),
-  index: S.mutableKey(S.Finite).pipe(S.annotateKey({ description: "Cursor into the children." })),
-  items: YamlNode.pipe(S.Array, S.mutable, S.annotateKey({ description: "Sequence items composed so far." })),
-  seqIndent: S.Finite.pipe(S.annotateKey({ description: "Indent column of the sequence's first line." })),
-  pendingMeta: NodeMeta.pipe(
-    S.mutableKey,
-    S.annotateKey({ description: "Anchor and tag awaiting the upcoming entry content." })
-  ),
-  outerMeta: NodeMeta.pipe(S.mutableKey, S.annotateKey({ description: "Anchor and tag committed across a newline." })),
-  sawEntry: S.mutableKey(S.Boolean).pipe(
-    S.annotateKey({ description: "Whether a `-` indicator still awaits its content." })
-  ),
-  sawNewlineSincePending: S.mutableKey(S.Boolean).pipe(
-    S.annotateKey({
-      description: "Whether a newline followed the most recent pending property."
-    })
-  ),
-  pending: PendingComment.pipe(
-    S.Array,
-    S.mutable,
-    S.mutableKey,
-    S.annotateKey({ description: "Own-line comments awaiting the next item." })
-  ),
-  pendingSpace: S.mutableKey(S.Boolean).pipe(
-    S.annotateKey({ description: "Whether the next item gets `spaceBefore`." })
-  ),
-  lastItemEnd: S.mutableKey(S.Finite).pipe(
-    S.annotateKey({ description: "End offset of the last pushed item, or -1." })
-  ),
-  lastItemNode: YamlNode.pipe(
-    S.UndefinedOr,
-    S.mutableKey,
-    S.annotateKey({
-      description:
-        "The last pushed item node; a blank line inside a keep-chomped item's span is content, not spaceBefore."
+class BlockSeqScan extends S.Opaque<BlockSeqScan, { readonly brand: unique symbol }>()(
+  S.Struct({
+    children: CstNodeList.pipe(S.annotateKey({ description: "Block-sequence CST children being composed." })),
+    index: S.mutableKey(S.Finite).pipe(S.annotateKey({ description: "Cursor into the children." })),
+    items: YamlNodeList.pipe(S.annotateKey({ description: "Sequence items composed so far." })),
+    seqIndent: S.Finite.pipe(S.annotateKey({ description: "Indent column of the sequence's first line." })),
+    pendingMeta: NodeMeta.pipe(
+      S.mutableKey,
+      S.annotateKey({ description: "Anchor and tag awaiting the upcoming entry content." })
+    ),
+    outerMeta: NodeMeta.pipe(
+      S.mutableKey,
+      S.annotateKey({ description: "Anchor and tag committed across a newline." })
+    ),
+    sawEntry: S.mutableKey(S.Boolean).pipe(
+      S.annotateKey({ description: "Whether a `-` indicator still awaits its content." })
+    ),
+    sawNewlineSincePending: S.mutableKey(S.Boolean).pipe(
+      S.annotateKey({
+        description: "Whether a newline followed the most recent pending property."
+      })
+    ),
+    pending: PendingCommentList.pipe(
+      S.mutableKey,
+      S.annotateKey({ description: "Own-line comments awaiting the next item." })
+    ),
+    pendingSpace: S.mutableKey(S.Boolean).pipe(
+      S.annotateKey({ description: "Whether the next item gets `spaceBefore`." })
+    ),
+    lastItemEnd: S.mutableKey(S.Finite).pipe(
+      S.annotateKey({ description: "End offset of the last pushed item, or -1." })
+    ),
+    lastItemNode: YamlNode.pipe(
+      S.UndefinedOr,
+      S.mutableKey,
+      S.annotateKey({
+        description:
+          "The last pushed item node; a blank line inside a keep-chomped item's span is content, not spaceBefore."
+      })
+    )
+  }).pipe(
+    $I.annotate("BlockSeqScan", {
+      description: "Structural state of the block-sequence composition walk, constructed directly."
     })
   )
-}).pipe(
-  $I.annotate("BlockSeqScan", {
-    description: "Structural state of the block-sequence composition walk, constructed directly."
-  })
-)
-type BlockSeqScan = typeof BlockSeqScan.Type
+) {}
 
 const acceptSeqOwnLineComment: {
   (scan: BlockSeqScan, text: string, cText: string, cOff: number): void
@@ -2810,7 +2838,7 @@ const composeBlockSeqInner: {
   (args) => P.hasProperty(args[0], "source"),
   (cst: CstNode, state: ComposerState, meta?: NodeMeta): YamlSeq => {
     const children = childrenOf(cst)
-    const scan: BlockSeqScan = {
+    const scan: BlockSeqScan = BlockSeqScan.make({
       children,
       index: 0,
       items: [],
@@ -2823,7 +2851,7 @@ const composeBlockSeqInner: {
       pendingSpace: false,
       lastItemEnd: -1,
       lastItemNode: undefined
-    }
+    })
     for (scan.index = 0; scan.index < children.length; scan.index++) {
       const child = children[scan.index]
       if (P.isNotUndefined(child)) BLOCK_SEQ_HANDLERS[child.type]?.({ scan, child, state })

@@ -34,7 +34,9 @@ import type { YamlParseError, YamlStringifyError } from "@beep/yaml/Yaml"
 import { Yaml } from "@beep/yaml/Yaml"
 import { YamlDirective, YamlDocument } from "@beep/yaml/YamlDocument"
 
-const Value = S.Struct({ text: S.String, items: S.Array(S.Int.check(S.isGreaterThanOrEqualTo(1))) })
+class Value extends S.Opaque<Value, { readonly brand: unique symbol }>()(
+  S.Struct({ text: S.String, items: S.Array(S.Int.check(S.isGreaterThanOrEqualTo(1))) })
+) {}
 describe("document properties", () => {
   roundTrips("directives", YamlDirective)
   roundTrips("document model", YamlDocument)

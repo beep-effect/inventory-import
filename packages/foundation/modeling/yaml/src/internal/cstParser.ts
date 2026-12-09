@@ -18,25 +18,26 @@ import { $I } from "./identity.ts"
 import { lexAll } from "./lexer.ts"
 import { YamlToken, YamlTokenKind } from "./token.ts"
 
-const ParserState = S.Struct({
-  tokens: S.Array(S.Struct(YamlToken.fields)).pipe(
-    S.annotateKey({ description: "Dense lexer token stream being consumed." })
-  ),
-  text: S.String.pipe(S.annotateKey({ description: "Original YAML source used to preserve exact CST spans." })),
-  pos: S.mutableKey(S.Finite).pipe(
-    S.annotateKey({
-      description: "Writable cursor pointing to the next token; callers check atEnd before reading it."
+class ParserState extends S.Opaque<ParserState, { readonly brand: unique symbol }>()(
+  S.Struct({
+    tokens: S.Array(S.Struct(YamlToken.fields)).pipe(
+      S.annotateKey({ description: "Dense lexer token stream being consumed." })
+    ),
+    text: S.String.pipe(S.annotateKey({ description: "Original YAML source used to preserve exact CST spans." })),
+    pos: S.mutableKey(S.Finite).pipe(
+      S.annotateKey({
+        description: "Writable cursor pointing to the next token; callers check atEnd before reading it."
+      })
+    ),
+    depth: S.mutableKey(S.Finite).pipe(
+      S.annotateKey({ description: "Writable collection-nesting depth checked by nested." })
+    )
+  }).pipe(
+    $I.annotate("ParserState", {
+      description: "Structural parser state constructed directly without per-step validation."
     })
-  ),
-  depth: S.mutableKey(S.Finite).pipe(
-    S.annotateKey({ description: "Writable collection-nesting depth checked by nested." })
   )
-}).pipe(
-  $I.annotate("ParserState", {
-    description: "Structural parser state constructed directly without per-step validation."
-  })
-)
-type ParserState = typeof ParserState.Type
+) {}
 
 const MAX_CST_DEPTH = 256 + 8
 
@@ -766,7 +767,7 @@ const parseDocuments: {
   (tokens: ReadonlyArray<YamlToken.Data>, text: string): CstNode[]
   (text: string): (tokens: ReadonlyArray<YamlToken.Data>) => CstNode[]
 } = dual(2, (tokens: ReadonlyArray<YamlToken.Data>, text: string): CstNode[] => {
-  const state: ParserState = { tokens, text, pos: 0, depth: 0 }
+  const state: ParserState = ParserState.make({ tokens, text, pos: 0, depth: 0 })
   const documents: CstNode[] = []
 
   if (atEnd(state)) {

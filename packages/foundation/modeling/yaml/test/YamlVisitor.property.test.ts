@@ -13,7 +13,9 @@ import { YamlVisitor, YamlVisitorEvent } from "@beep/yaml/YamlVisitor"
 import { fcRuns } from "./support/fcRuns.ts"
 
 const runs = { arbitrary: fcRuns(100) }
-const values = S.Struct({ message: S.String, count: S.Int, enabled: S.Boolean, items: S.Array(S.String) })
+class values extends S.Opaque<values, { readonly brand: unique symbol }>()(
+  S.Struct({ message: S.String, count: S.Int, enabled: S.Boolean, items: S.Array(S.String) })
+) {}
 describe("YamlVisitor parsing properties", () => {
   it.effect.prop(
     "formatting is idempotent and visitor semantics survive parse/stringify",

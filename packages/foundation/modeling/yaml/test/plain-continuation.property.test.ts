@@ -19,21 +19,22 @@ const runs = { arbitrary: fcRuns(200) }
 
 const Word = S.Array(S.Literals(["a", "b", "x", "y", "z"])).check(S.isMinLength(1), S.isMaxLength(4))
 
-const ContinuationLine = S.Struct({
-  lead: S.Literals(['"', "'", "|", ">"]),
-  body: Word,
-  closes: S.Boolean,
-  tail: S.Array(Word).check(S.isMaxLength(2)),
-  blankBefore: S.Boolean,
-  extraIndent: S.Literals([0, 1, 2]),
-  separation: S.Literals(["", "\t", " \t"]).annotate({
-    description: "Separation blanks after the indentation: YAML 1.2 allows tabs there."
+class ContinuationLine extends S.Opaque<ContinuationLine, { readonly brand: unique symbol }>()(
+  S.Struct({
+    lead: S.Literals(['"', "'", "|", ">"]),
+    body: Word,
+    closes: S.Boolean,
+    tail: S.Array(Word).check(S.isMaxLength(2)),
+    blankBefore: S.Boolean,
+    extraIndent: S.Literals([0, 1, 2]),
+    separation: S.Literals(["", "\t", " \t"]).annotate({
+      description: "Separation blanks after the indentation: YAML 1.2 allows tabs there."
+    })
   })
-})
+) {}
 
 const Layout = S.Literals(["map", "nested-map", "seq", "compact-map", "root", "flow-seq"])
 
-type ContinuationLine = typeof ContinuationLine.Type
 type Layout = typeof Layout.Type
 
 const layouts: Readonly<

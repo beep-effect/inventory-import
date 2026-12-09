@@ -1647,7 +1647,9 @@ describe("Yaml", () => {
   })
 
   describe("schema pipeline", () => {
-    const Config = S.Struct({ host: S.String, port: S.Finite })
+    class Config extends S.Opaque<Config, { readonly brand: unique symbol }>()(
+      S.Struct({ host: S.String, port: S.Finite })
+    ) {}
 
     it.effect(
       "YamlFromString decodes YAML to unknown",
@@ -1662,7 +1664,7 @@ describe("Yaml", () => {
       Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
         const ConfigFromYaml = Yaml.schema(Config)
         const config = yield* S.decodeEffect(ConfigFromYaml)("host: localhost\nport: 3000")
-        assert.deepStrictEqual(config, { host: "localhost", port: 3000 })
+        assert.deepStrictEqual(config, Config.make({ host: "localhost", port: 3000 }))
       })
     )
 
@@ -1725,7 +1727,9 @@ describe("Yaml", () => {
   })
 
   describe("bind", () => {
-    const Config = S.Struct({ host: S.String, port: S.Finite })
+    class Config extends S.Opaque<Config, { readonly brand: unique symbol }>()(
+      S.Struct({ host: S.String, port: S.Finite })
+    ) {}
     const config = Yaml.bind(Config)
 
     it.effect(
@@ -1774,12 +1778,14 @@ describe("Yaml", () => {
   })
 
   describe("stringify ∘ parse roundtrip (property)", () => {
-    const Sample = S.Struct({
-      name: S.String,
-      count: S.Int.check(S.makeFilter((n) => !Object.is(n, -0))),
-      enabled: S.Boolean,
-      tags: S.Array(S.String)
-    })
+    class Sample extends S.Opaque<Sample, { readonly brand: unique symbol }>()(
+      S.Struct({
+        name: S.String,
+        count: S.Int.check(S.makeFilter((n) => !Object.is(n, -0))),
+        enabled: S.Boolean,
+        tags: S.Array(S.String)
+      })
+    ) {}
 
     it.effect.prop(
       "parse recovers what stringify produced",

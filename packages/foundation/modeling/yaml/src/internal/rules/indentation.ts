@@ -82,32 +82,33 @@ export declare namespace indentationOptions {
   }
 }
 
-const ContentLine = S.Struct({
-  line: LintLine.pipe(S.annotateKey({ description: "Positioned source line contributing block structure" })),
-  prefixWidth: nonNegativeIntegerOption.pipe(
-    S.annotateKey({ description: "Initial stream BOM width excluded from indentation" })
-  ),
-  propertiesOnly: S.Boolean.pipe(
-    S.annotateKey({ description: "Whether the line contains only node anchors and tags" })
-  ),
-  indent: nonNegativeIntegerOption.pipe(S.annotateKey({ description: "Leading indentation column of the line" })),
-  firstChar: S.String.pipe(S.annotateKey({ description: "First non-whitespace character on the line" })),
-  indents: S.NonEmptyArray(nonNegativeIntegerOption).pipe(
-    S.annotateKey({
-      description: "Line indentation followed by the innermost same-line compact collection columns"
-    })
-  ),
-  opensKey: S.Boolean.pipe(
-    S.annotateKey({
-      description: "Whether the mapping separator has no same-line value content"
+class ContentLine extends S.Opaque<ContentLine, { readonly brand: unique symbol }>()(
+  S.Struct({
+    line: LintLine.pipe(S.annotateKey({ description: "Positioned source line contributing block structure" })),
+    prefixWidth: nonNegativeIntegerOption.pipe(
+      S.annotateKey({ description: "Initial stream BOM width excluded from indentation" })
+    ),
+    propertiesOnly: S.Boolean.pipe(
+      S.annotateKey({ description: "Whether the line contains only node anchors and tags" })
+    ),
+    indent: nonNegativeIntegerOption.pipe(S.annotateKey({ description: "Leading indentation column of the line" })),
+    firstChar: S.String.pipe(S.annotateKey({ description: "First non-whitespace character on the line" })),
+    indents: S.NonEmptyArray(nonNegativeIntegerOption).pipe(
+      S.annotateKey({
+        description: "Line indentation followed by the innermost same-line compact collection columns"
+      })
+    ),
+    opensKey: S.Boolean.pipe(
+      S.annotateKey({
+        description: "Whether the mapping separator has no same-line value content"
+      })
+    )
+  }).pipe(
+    $I.annotate("ContentLine", {
+      description: "A structural line with a nonempty progression of nonnegative indentation columns"
     })
   )
-}).pipe(
-  $I.annotate("ContentLine", {
-    description: "A structural line with a nonempty progression of nonnegative indentation columns"
-  })
-)
-type ContentLine = typeof ContentLine.Type
+) {}
 
 const flowDepthDelta = (kind: YamlToken["kind"]): number => {
   if (kind === "flow-map-start" || kind === "flow-seq-start") return 1
@@ -375,7 +376,7 @@ const contentLine: {
     const { indents } = lineScan
     const opensKey = MutableRef.get(lineScan.opensKey)
     const propertiesOnly = MutableRef.get(lineScan.propertiesOnly)
-    return { line, indent, firstChar, indents, opensKey, prefixWidth, propertiesOnly }
+    return ContentLine.make({ line, indent, firstChar, indents, opensKey, prefixWidth, propertiesOnly })
   }
 )
 

@@ -77,34 +77,56 @@ const isFlowContent = (node: CstNode): boolean =>
   CstNodeType.is["flow-seq"](node.type) ||
   CstNodeType.is.alias(node.type)
 
-const FlowSeparatorScan = S.Struct({
-  index: S.mutableKey(S.Finite).pipe(S.annotateKey({ description: "Cursor into the flow collection's children." })),
-  colonCount: S.mutableKey(S.Finite).pipe(S.annotateKey({ description: "Colons seen since the last comma." })),
-  contentAfterColon: S.mutableKey(S.Finite).pipe(
-    S.annotateKey({
-      description: "Content tokens seen after the most recent colon."
-    })
-  ),
-  sawContent: S.mutableKey(S.Boolean).pipe(
-    S.annotateKey({ description: "Whether content followed the last separator." })
-  ),
-  separatorRequired: S.mutableKey(S.Boolean).pipe(
-    S.annotateKey({
-      description: "Whether a comment ended a scalar, so following content needs a comma."
-    })
-  ),
-  segmentStart: S.mutableKey(S.Finite).pipe(S.annotateKey({ description: "Start index of the cached comma segment." })),
-  segmentEnd: S.mutableKey(S.Finite).pipe(S.annotateKey({ description: "End index of the cached comma segment." })),
-  segment: S.Array(CstNode).pipe(
-    S.mutableKey,
-    S.annotateKey({ description: "Cached children of the current comma segment." })
-  )
-}).pipe(
-  $I.annotate("FlowSeparatorScan", {
-    description: "Structural state of the flow-separator validation walk, constructed directly."
-  })
+const CstNodeList = S.declare((u: unknown): u is ReadonlyArray<CstNode> => A.isArray(u)).pipe(
+  $I.annotate("FlowCstNodeList", { description: "CST nodes, held by reference." })
 )
-type FlowSeparatorScan = typeof FlowSeparatorScan.Type
+const CstNodeBuffer = S.declare((u: unknown): u is Array<CstNode> => A.isArray(u)).pipe(
+  $I.annotate("FlowCstNodeBuffer", { description: "CST nodes a walk fills, held by reference." })
+)
+const CstSegmentList = S.declare((u: unknown): u is Array<Array<CstNode>> => A.isArray(u)).pipe(
+  $I.annotate("FlowCstSegmentList", { description: "Comma-delimited segments a walk fills, held by reference." })
+)
+const SemanticItemList = S.declare((u: unknown): u is Array<SemanticItem> => A.isArray(u)).pipe(
+  $I.annotate("FlowSemanticItemList", { description: "Semantic items a walk fills, held by reference." })
+)
+const YamlNodeList = S.declare((u: unknown): u is Array<YamlNode> => A.isArray(u)).pipe(
+  $I.annotate("FlowYamlNodeList", { description: "Nodes a walk fills, held by reference." })
+)
+const PendingCommentList = S.declare((u: unknown): u is Array<PendingComment> => A.isArray(u)).pipe(
+  $I.annotate("FlowPendingCommentList", { description: "Comments awaiting attribution, held by reference." })
+)
+
+class FlowSeparatorScan extends S.Opaque<FlowSeparatorScan, { readonly brand: unique symbol }>()(
+  S.Struct({
+    index: S.mutableKey(S.Finite).pipe(S.annotateKey({ description: "Cursor into the flow collection's children." })),
+    colonCount: S.mutableKey(S.Finite).pipe(S.annotateKey({ description: "Colons seen since the last comma." })),
+    contentAfterColon: S.mutableKey(S.Finite).pipe(
+      S.annotateKey({
+        description: "Content tokens seen after the most recent colon."
+      })
+    ),
+    sawContent: S.mutableKey(S.Boolean).pipe(
+      S.annotateKey({ description: "Whether content followed the last separator." })
+    ),
+    separatorRequired: S.mutableKey(S.Boolean).pipe(
+      S.annotateKey({
+        description: "Whether a comment ended a scalar, so following content needs a comma."
+      })
+    ),
+    segmentStart: S.mutableKey(S.Finite).pipe(
+      S.annotateKey({ description: "Start index of the cached comma segment." })
+    ),
+    segmentEnd: S.mutableKey(S.Finite).pipe(S.annotateKey({ description: "End index of the cached comma segment." })),
+    segment: CstNodeList.pipe(
+      S.mutableKey,
+      S.annotateKey({ description: "Cached children of the current comma segment." })
+    )
+  }).pipe(
+    $I.annotate("FlowSeparatorScan", {
+      description: "Structural state of the flow-separator validation walk, constructed directly."
+    })
+  )
+) {}
 
 const reportMissingComma: {
   (state: ComposerState, node: CstNode): void
@@ -267,7 +289,7 @@ const validateFlowSeparators: {
   (children: readonly CstNode[], state: ComposerState, openBracket: string, closeBracket: string): void
   (state: ComposerState, openBracket: string, closeBracket: string): (children: readonly CstNode[]) => void
 } = dual(4, (children: readonly CstNode[], state: ComposerState, openBracket: string, closeBracket: string): void => {
-  const scan: FlowSeparatorScan = {
+  const scan: FlowSeparatorScan = FlowSeparatorScan.make({
     index: 0,
     colonCount: 0,
     contentAfterColon: 0,
@@ -276,7 +298,7 @@ const validateFlowSeparators: {
     segmentStart: 0,
     segmentEnd: 0,
     segment: []
-  }
+  })
   for (scan.index = 0; scan.index < children.length; scan.index++) {
     const child = children[scan.index]
     if (P.isUndefined(child) || isSeparatorNoise(child, openBracket, closeBracket)) continue
@@ -508,22 +530,23 @@ const composeFlowMapInner: {
   }
 )
 
-const FlattenScan = S.Struct({
-  items: SemanticItem.pipe(S.Array, S.mutable, S.annotateKey({ description: "Semantic items emitted so far." })),
-  pendingMeta: NodeMeta.pipe(
-    S.mutableKey,
-    S.annotateKey({ description: "Anchor and tag awaiting the following node." })
-  ),
-  explicitKeyOffset: S.mutableKey(S.Finite).pipe(
-    S.annotateKey({ description: "Offset of the latest explicit-key indicator." })
-  ),
-  index: S.mutableKey(S.Finite).pipe(S.annotateKey({ description: "Cursor into the flow children being flattened." }))
-}).pipe(
-  $I.annotate("FlattenScan", {
-    description: "Structural state of the flow-children flattening walk, constructed directly."
-  })
-)
-type FlattenScan = typeof FlattenScan.Type
+class FlattenScan extends S.Opaque<FlattenScan, { readonly brand: unique symbol }>()(
+  S.Struct({
+    items: SemanticItemList.pipe(S.annotateKey({ description: "Semantic items emitted so far." })),
+    pendingMeta: NodeMeta.pipe(
+      S.mutableKey,
+      S.annotateKey({ description: "Anchor and tag awaiting the following node." })
+    ),
+    explicitKeyOffset: S.mutableKey(S.Finite).pipe(
+      S.annotateKey({ description: "Offset of the latest explicit-key indicator." })
+    ),
+    index: S.mutableKey(S.Finite).pipe(S.annotateKey({ description: "Cursor into the flow children being flattened." }))
+  }).pipe(
+    $I.annotate("FlattenScan", {
+      description: "Structural state of the flow-children flattening walk, constructed directly."
+    })
+  )
+) {}
 
 const pushFlowNode: {
   (scan: FlattenScan, node: YamlNode): void
@@ -758,7 +781,12 @@ export const flattenFlowChildren: {
   (state: ComposerState): (children: readonly CstNode[]) => SemanticItem[]
   (children: readonly CstNode[], state: ComposerState): SemanticItem[]
 } = dual(2, (children: readonly CstNode[], state: ComposerState): SemanticItem[] => {
-  const scan: FlattenScan = { items: [], pendingMeta: NodeMeta.make({}), explicitKeyOffset: 0, index: 0 }
+  const scan: FlattenScan = FlattenScan.make({
+    items: [],
+    pendingMeta: NodeMeta.make({}),
+    explicitKeyOffset: 0,
+    index: 0
+  })
   for (scan.index = 0; scan.index < children.length; scan.index++) {
     const child = children[scan.index]
     if (P.isNotUndefined(child)) FLATTEN_HANDLERS[child.type]?.({ scan, children, child, state })
@@ -814,30 +842,22 @@ export const composeFlowSeq: {
 const isFlowSeqContent = (c: CstNode): boolean =>
   !CstNodeType.is.whitespace(c.type) && !CstNodeType.is.newline(c.type) && !CstNodeType.is.comment(c.type)
 
-const FlowSeqSegmenter = S.Struct({
-  segments: CstNode.pipe(
-    S.Array,
-    S.mutable,
-    S.Array,
-    S.mutable,
-    S.annotateKey({ description: "Completed comma-delimited segments." })
-  ),
-  current: CstNode.pipe(
-    S.Array,
-    S.mutable,
-    S.mutableKey,
-    S.annotateKey({ description: "Segment under construction." })
-  ),
-  seenContent: S.mutableKey(S.Boolean).pipe(S.annotateKey({ description: "Whether any entry content has been seen." })),
-  lastWasComma: S.mutableKey(S.Boolean).pipe(
-    S.annotateKey({ description: "Whether the latest significant token was a comma." })
+class FlowSeqSegmenter extends S.Opaque<FlowSeqSegmenter, { readonly brand: unique symbol }>()(
+  S.Struct({
+    segments: CstSegmentList.pipe(S.annotateKey({ description: "Completed comma-delimited segments." })),
+    current: CstNodeBuffer.pipe(S.mutableKey, S.annotateKey({ description: "Segment under construction." })),
+    seenContent: S.mutableKey(S.Boolean).pipe(
+      S.annotateKey({ description: "Whether any entry content has been seen." })
+    ),
+    lastWasComma: S.mutableKey(S.Boolean).pipe(
+      S.annotateKey({ description: "Whether the latest significant token was a comma." })
+    )
+  }).pipe(
+    $I.annotate("FlowSeqSegmenter", {
+      description: "Structural state of the flow-sequence comma split, constructed directly."
+    })
   )
-}).pipe(
-  $I.annotate("FlowSeqSegmenter", {
-    description: "Structural state of the flow-sequence comma split, constructed directly."
-  })
-)
-type FlowSeqSegmenter = typeof FlowSeqSegmenter.Type
+) {}
 
 const splitFlowSeqAtComma: {
   (seg: FlowSeqSegmenter, comma: CstNode, state: ComposerState): void
@@ -879,35 +899,39 @@ const splitFlowSeqSegments: {
   (children: readonly CstNode[], state: ComposerState): CstNode[][]
   (state: ComposerState): (children: readonly CstNode[]) => CstNode[][]
 } = dual(2, (children: readonly CstNode[], state: ComposerState): CstNode[][] => {
-  const seg: FlowSeqSegmenter = { segments: [], current: [], seenContent: false, lastWasComma: false }
+  const seg: FlowSeqSegmenter = FlowSeqSegmenter.make({
+    segments: [],
+    current: [],
+    seenContent: false,
+    lastWasComma: false
+  })
   for (const child of children) acceptFlowSeqChild(seg, child, state)
   if (A.isReadonlyArrayNonEmpty(seg.current)) seg.segments.push(seg.current)
   return seg.segments
 })
 
 // decision: comments-on-nodes
-const FlowSeqAttribution = S.Struct({
-  text: S.String.pipe(S.annotateKey({ description: "Source text of the document." })),
-  items: YamlNode.pipe(S.Array, S.mutable, S.annotateKey({ description: "Sequence items composed so far." })),
-  pending: PendingComment.pipe(
-    S.Array,
-    S.mutable,
-    S.mutableKey,
-    S.annotateKey({ description: "Own-line comments awaiting the next item." })
-  ),
-  pendingSpace: S.mutableKey(S.Boolean).pipe(
-    S.annotateKey({ description: "Whether the next item gets `spaceBefore`." })
-  ),
-  lastItemEnd: S.mutableKey(S.Finite).pipe(
-    S.annotateKey({ description: "End offset of the last pushed item, or -1." })
-  ),
-  pushedIdx: S.mutableKey(S.Finite).pipe(S.annotateKey({ description: "Index of the last pushed item, or -1." }))
-}).pipe(
-  $I.annotate("FlowSeqAttribution", {
-    description: "Comment-attribution state of the flow-sequence walk, constructed directly."
-  })
-)
-type FlowSeqAttribution = typeof FlowSeqAttribution.Type
+class FlowSeqAttribution extends S.Opaque<FlowSeqAttribution, { readonly brand: unique symbol }>()(
+  S.Struct({
+    text: S.String.pipe(S.annotateKey({ description: "Source text of the document." })),
+    items: YamlNodeList.pipe(S.annotateKey({ description: "Sequence items composed so far." })),
+    pending: PendingCommentList.pipe(
+      S.mutableKey,
+      S.annotateKey({ description: "Own-line comments awaiting the next item." })
+    ),
+    pendingSpace: S.mutableKey(S.Boolean).pipe(
+      S.annotateKey({ description: "Whether the next item gets `spaceBefore`." })
+    ),
+    lastItemEnd: S.mutableKey(S.Finite).pipe(
+      S.annotateKey({ description: "End offset of the last pushed item, or -1." })
+    ),
+    pushedIdx: S.mutableKey(S.Finite).pipe(S.annotateKey({ description: "Index of the last pushed item, or -1." }))
+  }).pipe(
+    $I.annotate("FlowSeqAttribution", {
+      description: "Comment-attribution state of the flow-sequence walk, constructed directly."
+    })
+  )
+) {}
 
 const isBlankBetweenItems: {
   (attr: FlowSeqAttribution, anchorOffset: number): boolean
@@ -1043,14 +1067,14 @@ const composeFlowSeqInner: {
 
     reportUnclosedFlow(cst, children, state, ["[", "]"], "Unclosed flow sequence (missing `]`)")
 
-    const attr: FlowSeqAttribution = {
+    const attr: FlowSeqAttribution = FlowSeqAttribution.make({
       text: state.text,
       items: [],
       pending: [],
       pendingSpace: false,
       lastItemEnd: -1,
       pushedIdx: -1
-    }
+    })
     for (const segment of splitFlowSeqSegments(children, state)) {
       if (A.some(segment, (c) => isPunctuation(c, ":"))) composeImplicitPairSegment(attr, segment, state)
       else composePlainItemsSegment(attr, segment, state)

@@ -1146,28 +1146,29 @@ export function aliasExpansionLimit(maxAliasCount: number): number {
 
 const DEFAULT_ALIAS_EXPANSION_LIMIT = aliasExpansionLimit(100)
 
-const ExpansionBudget = S.Struct({
-  count: S.Finite.pipe(
-    S.annotateKey({
-      description: "Number of output nodes materialized through alias expansion during this walk."
-    })
-  ),
-  limit: S.declare(P.isNumber).pipe(
-    S.annotateKey({
-      description:
-        "Calculated output-node cap; retains the full numeric domain of the existing budget calculation, including overflow."
+class ExpansionBudget extends S.Opaque<ExpansionBudget, { readonly brand: unique symbol }>()(
+  S.Struct({
+    count: S.Finite.pipe(
+      S.annotateKey({
+        description: "Number of output nodes materialized through alias expansion during this walk."
+      })
+    ),
+    limit: S.declare(P.isNumber).pipe(
+      S.annotateKey({
+        description:
+          "Calculated output-node cap; retains the full numeric domain of the existing budget calculation, including overflow."
+      })
+    )
+  }).pipe(
+    $I.annotate("ExpansionBudget", {
+      description: "Shared output-node budget for one recursive value-extraction walk."
     })
   )
-}).pipe(
-  $I.annotate("ExpansionBudget", {
-    description: "Shared output-node budget for one recursive value-extraction walk."
-  })
-)
-type ExpansionBudget = typeof ExpansionBudget.Type
+) {}
 type CountedBudget = Omit<ExpansionBudget, "count"> & Mutable<Pick<ExpansionBudget, "count">>
 
 function defaultBudget(): CountedBudget {
-  return { count: 0, limit: DEFAULT_ALIAS_EXPANSION_LIMIT }
+  return ExpansionBudget.make({ count: 0, limit: DEFAULT_ALIAS_EXPANSION_LIMIT })
 }
 
 /**
@@ -1236,7 +1237,7 @@ export const nodeToJsValueResult: {
   ): Result.Result<unknown, AliasExpansionBudgetExceeded> =>
     nodeToValue(node, {
       anchors,
-      budget: { count: 0, limit: aliasExpansionLimit(maxAliasCount) },
+      budget: ExpansionBudget.make({ count: 0, limit: aliasExpansionLimit(maxAliasCount) }),
       counting: false,
       ancestors: []
     })

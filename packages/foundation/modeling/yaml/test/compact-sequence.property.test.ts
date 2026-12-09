@@ -19,18 +19,19 @@ const runs = { arbitrary: fcRuns(200) }
 
 const Item = S.Literals(["0", "false", "x", "{x: 1}", "[y]", "map", "|", "|+", ">-"])
 
-const Entry = S.Struct({
-  value: S.Literals(["scalar", "flow", "compact-seq", "deeper-seq"]),
-  items: S.Array(Item).check(S.isMinLength(1), S.isMaxLength(3)),
-  commentBefore: S.Boolean
-})
+class Entry extends S.Opaque<Entry, { readonly brand: unique symbol }>()(
+  S.Struct({
+    value: S.Literals(["scalar", "flow", "compact-seq", "deeper-seq"]),
+    items: S.Array(Item).check(S.isMinLength(1), S.isMaxLength(3)),
+    commentBefore: S.Boolean
+  })
+) {}
 
 const Layout = S.Literals(["root", "nested-map", "nested-seq", "wide-entry"])
 
 const Trailer = S.Literals(["none", "next-item", "outer-key"])
 
 type Item = typeof Item.Type
-type Entry = typeof Entry.Type
 type Layout = typeof Layout.Type
 type Trailer = typeof Trailer.Type
 

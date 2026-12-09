@@ -480,22 +480,23 @@ const leafEvent: {
   CstVisitorEvent.cases[tag].make({ path, depth, source: node.source })
 )
 
-const MapWalkState = S.Struct({
-  expectingKey: S.mutableKey(S.Boolean).pipe(S.annotateKey({ description: "Whether the next scalar is a key." })),
-  keyHasContent: S.mutableKey(S.Boolean).pipe(
-    S.annotateKey({ description: "Whether the open key already has content." })
-  ),
-  crossedNewline: S.mutableKey(S.Boolean).pipe(
-    S.annotateKey({
-      description: "Whether a physical entry boundary was crossed since the last value indicator."
+class MapWalkState extends S.Opaque<MapWalkState, { readonly brand: unique symbol }>()(
+  S.Struct({
+    expectingKey: S.mutableKey(S.Boolean).pipe(S.annotateKey({ description: "Whether the next scalar is a key." })),
+    keyHasContent: S.mutableKey(S.Boolean).pipe(
+      S.annotateKey({ description: "Whether the open key already has content." })
+    ),
+    crossedNewline: S.mutableKey(S.Boolean).pipe(
+      S.annotateKey({
+        description: "Whether a physical entry boundary was crossed since the last value indicator."
+      })
+    )
+  }).pipe(
+    $I.annotate("MapWalkState", {
+      description: "Writable key/value alternation state of a mapping walk, constructed without per-step validation."
     })
   )
-}).pipe(
-  $I.annotate("MapWalkState", {
-    description: "Writable key/value alternation state of a mapping walk, constructed without per-step validation."
-  })
-)
-type MapWalkState = typeof MapWalkState.Type
+) {}
 
 function openKey(walk: MapWalkState): void {
   walk.expectingKey = true
@@ -697,7 +698,11 @@ const walkBlockMapChildren: {
   (children: ReadonlyArray<CstNode>, path: Path, depth: number): Generator<CstVisitorEvent>
 } = dual(3, function* (children: ReadonlyArray<CstNode>, path: Path, depth: number): Generator<CstVisitorEvent> {
   const firstKeyExternal = findMapContent(children, 0)?.source === ":"
-  const walk: MapWalkState = { expectingKey: !firstKeyExternal, keyHasContent: false, crossedNewline: false }
+  const walk: MapWalkState = MapWalkState.make({
+    expectingKey: !firstKeyExternal,
+    keyHasContent: false,
+    crossedNewline: false
+  })
 
   for (let i = 0; i < children.length; i++) {
     if (i > 0 && hasLineBreak(A.getUnsafe(children, i - 1).source)) walk.crossedNewline = true
@@ -742,7 +747,7 @@ const walkFlowMapChildren: {
   (path: Path, depth: number): (children: ReadonlyArray<CstNode>) => Generator<CstVisitorEvent>
   (children: ReadonlyArray<CstNode>, path: Path, depth: number): Generator<CstVisitorEvent>
 } = dual(3, function* (children: ReadonlyArray<CstNode>, path: Path, depth: number): Generator<CstVisitorEvent> {
-  const walk: MapWalkState = { expectingKey: true, keyHasContent: false, crossedNewline: false }
+  const walk: MapWalkState = MapWalkState.make({ expectingKey: true, keyHasContent: false, crossedNewline: false })
   for (const child of children) {
     yield* walkFlowMapChild(child, path, depth, walk)
   }

@@ -567,48 +567,49 @@ const ParentPosition = LiteralKit(["block-map-value", "block-seq-item"]).pipe(
 )
 type ParentPosition = typeof ParentPosition.Type
 
-const StringRenderContext = S.Struct({
-  s: S.String.pipe(S.annotateKey({ description: "The resolved scalar value to render." })),
-  indent: S.String.pipe(S.annotateKey({ description: "Whitespace prepended to scalar continuation lines." })),
-  ignoreType: S.Boolean.pipe(
-    S.annotateKey({
-      description: "Whether an explicit tag prevents implicit type coercion."
-    })
-  ),
-  canonical: S.Boolean.pipe(S.annotateKey({ description: "Whether canonical presentation rules apply." })),
-  explicitChomp: S.UndefinedOr(ScalarChomp).pipe(
-    S.annotateKey({
-      description: "The source block chomping indicator, when present."
-    })
-  ),
-  parentPosition: S.UndefinedOr(ParentPosition).pipe(
-    S.annotateKey({
-      description: "The enclosing block entry position, when present."
-    })
-  ),
-  quoteStyle: QuoteStyle.pipe(S.annotateKey({ description: "The preferred quoting fallback for plain scalars." })),
-  fidelity: S.Boolean.pipe(
-    S.annotateKey({
-      description: "Whether redundant source header indicators are preserved."
-    })
-  ),
-  fidelityIndent: S.UndefinedOr(S.Finite).pipe(
-    S.annotateKey({
-      description: "The source indentation indicator preserved in fidelity mode."
-    })
-  ),
-  quoteCompat: S.UndefinedOr(QuoteCompat).pipe(
-    S.annotateKey({
-      description: "The optional foreign dialect whose implicit coercions require quoting."
-    })
-  ),
-  inFlow: S.Boolean.pipe(
-    S.annotateKey({
-      description: "Whether flow collection syntax constrains scalar rendering."
-    })
-  )
-}).pipe($I.annotate("StringRenderContext", { description: "Resolved presentation settings for one string scalar." }))
-type StringRenderContext = typeof StringRenderContext.Type
+class StringRenderContext extends S.Opaque<StringRenderContext, { readonly brand: unique symbol }>()(
+  S.Struct({
+    s: S.String.pipe(S.annotateKey({ description: "The resolved scalar value to render." })),
+    indent: S.String.pipe(S.annotateKey({ description: "Whitespace prepended to scalar continuation lines." })),
+    ignoreType: S.Boolean.pipe(
+      S.annotateKey({
+        description: "Whether an explicit tag prevents implicit type coercion."
+      })
+    ),
+    canonical: S.Boolean.pipe(S.annotateKey({ description: "Whether canonical presentation rules apply." })),
+    explicitChomp: S.UndefinedOr(ScalarChomp).pipe(
+      S.annotateKey({
+        description: "The source block chomping indicator, when present."
+      })
+    ),
+    parentPosition: S.UndefinedOr(ParentPosition).pipe(
+      S.annotateKey({
+        description: "The enclosing block entry position, when present."
+      })
+    ),
+    quoteStyle: QuoteStyle.pipe(S.annotateKey({ description: "The preferred quoting fallback for plain scalars." })),
+    fidelity: S.Boolean.pipe(
+      S.annotateKey({
+        description: "Whether redundant source header indicators are preserved."
+      })
+    ),
+    fidelityIndent: S.UndefinedOr(S.Finite).pipe(
+      S.annotateKey({
+        description: "The source indentation indicator preserved in fidelity mode."
+      })
+    ),
+    quoteCompat: S.UndefinedOr(QuoteCompat).pipe(
+      S.annotateKey({
+        description: "The optional foreign dialect whose implicit coercions require quoting."
+      })
+    ),
+    inFlow: S.Boolean.pipe(
+      S.annotateKey({
+        description: "Whether flow collection syntax constrains scalar rendering."
+      })
+    )
+  }).pipe($I.annotate("StringRenderContext", { description: "Resolved presentation settings for one string scalar." }))
+) {}
 
 const stringStyleRenderers: Record<ScalarStyle, (input: StringRenderContext) => string> = {
   plain: ({ s, ignoreType, quoteCompat, inFlow, canonical, quoteStyle }) => {
@@ -692,7 +693,7 @@ const renderString: {
     const nested = nestedArg === true
     // decision: block-scalar-header-emission
     const fidelity = !canonical
-    const input: StringRenderContext = {
+    const input: StringRenderContext = StringRenderContext.make({
       s,
       indent,
       ignoreType,
@@ -704,7 +705,7 @@ const renderString: {
       fidelityIndent: fidelity ? explicitIndent : undefined,
       quoteCompat,
       inFlow
-    }
+    })
     if (mustDoubleQuoteString(s, style, inFlow)) return renderDoubleQuoted(s, canonical)
     return Str.includes("\n")(s) ? renderMultilineString(input, style, nested) : renderSingleLineString(input, style)
   }
@@ -807,63 +808,66 @@ const detectCircular: {
     : Result.void
 )
 
-const StringifyContext = S.Struct({
-  indent: IndentWidth.pipe(S.annotateKey({ description: "The number of spaces per indentation level." })),
-  lineWidth: S.Finite.pipe(
-    S.annotateKey({
-      description: "The preferred output width, with nonpositive values disabling folding."
-    })
-  ),
-  defaultScalarStyle: ScalarStyle.pipe(
-    S.annotateKey({
-      description: "The presentation style for value-path string scalars."
-    })
-  ),
-  defaultCollectionStyle: CollectionStyle.pipe(
-    S.annotateKey({
-      description: "The default block or flow collection presentation."
-    })
-  ),
-  sortKeys: S.Boolean.pipe(S.annotateKey({ description: "Whether mapping entries are sorted lexically." })),
-  indentSequences: S.Boolean.pipe(
-    S.annotateKey({
-      description: "Whether sequences under mappings receive an extra indentation level."
-    })
-  ),
-  quoteStyle: QuoteStyle.pipe(S.annotateKey({ description: "The quoting fallback for plain scalars." })),
-  quoteCompat: S.UndefinedOr(QuoteCompat).pipe(
-    S.annotateKey({
-      description: "The optional foreign dialect whose coercions require quoting."
-    })
-  ),
-  forceDefaultStyles: S.Boolean.pipe(
-    S.annotateKey({
-      description: "Whether canonical rendering replaces source presentation."
-    })
-  ),
-  seen: S.ObjectKeyword.pipe(
-    S.Array,
-    S.mutable,
-    S.annotateKey({
-      description: "The mutable ancestor stack scanned by reference for cycle detection."
-    })
-  ),
-  parentPosition: S.optionalKey(ParentPosition).pipe(
-    S.annotateKey({
-      description: "The current node's enclosing block entry position."
-    })
-  ),
-  inFlow: S.Boolean.pipe(S.annotateKey({ description: "Whether the current node is inside a flow collection." }))
-}).pipe(
-  $I.annotate("StringifyContext", {
-    description: "Resolved stringify options and traversal state shared by recursive renderers."
-  })
+const SeenStack = S.declare((u: unknown): u is Array<object> => A.isArray(u)).pipe(
+  $I.annotate("SeenStack", { description: "Ancestor objects scanned for cycles, held by reference." })
 )
-type StringifyContext = typeof StringifyContext.Type
+
+class StringifyContext extends S.Opaque<StringifyContext, { readonly brand: unique symbol }>()(
+  S.Struct({
+    indent: IndentWidth.pipe(S.annotateKey({ description: "The number of spaces per indentation level." })),
+    lineWidth: S.Finite.pipe(
+      S.annotateKey({
+        description: "The preferred output width, with nonpositive values disabling folding."
+      })
+    ),
+    defaultScalarStyle: ScalarStyle.pipe(
+      S.annotateKey({
+        description: "The presentation style for value-path string scalars."
+      })
+    ),
+    defaultCollectionStyle: CollectionStyle.pipe(
+      S.annotateKey({
+        description: "The default block or flow collection presentation."
+      })
+    ),
+    sortKeys: S.Boolean.pipe(S.annotateKey({ description: "Whether mapping entries are sorted lexically." })),
+    indentSequences: S.Boolean.pipe(
+      S.annotateKey({
+        description: "Whether sequences under mappings receive an extra indentation level."
+      })
+    ),
+    quoteStyle: QuoteStyle.pipe(S.annotateKey({ description: "The quoting fallback for plain scalars." })),
+    quoteCompat: S.UndefinedOr(QuoteCompat).pipe(
+      S.annotateKey({
+        description: "The optional foreign dialect whose coercions require quoting."
+      })
+    ),
+    forceDefaultStyles: S.Boolean.pipe(
+      S.annotateKey({
+        description: "Whether canonical rendering replaces source presentation."
+      })
+    ),
+    seen: SeenStack.pipe(
+      S.annotateKey({
+        description: "The mutable ancestor stack scanned by reference for cycle detection."
+      })
+    ),
+    parentPosition: S.optionalKey(ParentPosition).pipe(
+      S.annotateKey({
+        description: "The current node's enclosing block entry position."
+      })
+    ),
+    inFlow: S.Boolean.pipe(S.annotateKey({ description: "Whether the current node is inside a flow collection." }))
+  }).pipe(
+    $I.annotate("StringifyContext", {
+      description: "Resolved stringify options and traversal state shared by recursive renderers."
+    })
+  )
+) {}
 
 // decision: quote-fallback-defaults
 function createContext(options: StringifyOptionsInput): StringifyContext {
-  return {
+  return StringifyContext.make({
     indent: options.indent,
     lineWidth: options.lineWidth,
     defaultScalarStyle: options.defaultScalarStyle,
@@ -875,7 +879,7 @@ function createContext(options: StringifyOptionsInput): StringifyContext {
     forceDefaultStyles: options.forceDefaultStyles,
     seen: [],
     inFlow: options.inFlow
-  }
+  })
 }
 
 const stringifyUnindentedLines: {

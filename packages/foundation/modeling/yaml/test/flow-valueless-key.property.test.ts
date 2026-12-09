@@ -15,16 +15,17 @@ import { fcRuns } from "./support/fcRuns.ts"
 
 const runs = { arbitrary: fcRuns(200) }
 
-const Entry = S.Struct({
-  key: S.Literals(["plain", "double", "single", "tagged", "explicit"]),
-  value: S.Literals(["none", "empty", "plain", "quoted", "flow-seq", "flow-map"])
-})
+class Entry extends S.Opaque<Entry, { readonly brand: unique symbol }>()(
+  S.Struct({
+    key: S.Literals(["plain", "double", "single", "tagged", "explicit"]),
+    value: S.Literals(["none", "empty", "plain", "quoted", "flow-seq", "flow-map"])
+  })
+) {}
 
 const Separator = S.Literals([", ", ",", " , ", ",\n  ", ", # note\n  "])
 
 const Layout = S.Literals(["root", "map-value", "seq-item", "flow-seq", "nested-flow-map"])
 
-type Entry = typeof Entry.Type
 type Layout = typeof Layout.Type
 
 const renderKey: {

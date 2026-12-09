@@ -29,12 +29,14 @@ import { assertSuccess } from "@effect/vitest/utils"
 
 import { Yaml, YamlParseError, YamlParseOptions, YamlStringifyError, YamlStringifyOptions } from "@beep/yaml/Yaml"
 
-const Value = S.Struct({
-  text: S.String,
-  count: S.Int.check(S.isGreaterThanOrEqualTo(1)),
-  enabled: S.Boolean,
-  items: S.Array(S.String)
-})
+class Value extends S.Opaque<Value, { readonly brand: unique symbol }>()(
+  S.Struct({
+    text: S.String,
+    count: S.Int.check(S.isGreaterThanOrEqualTo(1)),
+    enabled: S.Boolean,
+    items: S.Array(S.String)
+  })
+) {}
 const Single = Yaml.fromString().pipe(S.decodeTo(Value))
 const Default = Yaml.YamlFromString.pipe(S.decodeTo(Value))
 const All = Yaml.allFromString().pipe(S.decodeTo(S.NonEmptyArray(Value)))

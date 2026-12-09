@@ -25,12 +25,14 @@ import { stringifyDocument, stringifyValue } from "../../../src/internal/stringi
 import { fcRuns } from "../../support/fcRuns.ts"
 
 const runs = { arbitrary: fcRuns(100) }
-const Sample = S.Struct({
-  name: S.String,
-  count: S.Int.check(S.isBetween({ minimum: -10000, maximum: 10000 })),
-  enabled: S.Boolean,
-  tags: S.Array(S.String)
-})
+class Sample extends S.Opaque<Sample, { readonly brand: unique symbol }>()(
+  S.Struct({
+    name: S.String,
+    count: S.Int.check(S.isBetween({ minimum: -10000, maximum: 10000 })),
+    enabled: S.Boolean,
+    tags: S.Array(S.String)
+  })
+) {}
 const direct = (text: string): RawYamlDocument => {
   const [cst] = parseCSTAll(text)
   if (P.isUndefined(cst)) return composeFirstDocument(text, ParseOptionsInput.make({}))
