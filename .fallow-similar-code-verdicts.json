@@ -19134,6 +19134,24 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "holdingsOf already calls holdingsOfTasks: holdingsOfTasks lists the tasks the selected workspaces have a script for as holds of one partition; holdingsOf chooses the workspaces, tasks and shard part by the kind of the partition's work, and answers laws and journeys itself. One is the helper of the other, not a second implementation."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:abec63cfa0280956cef0197e254b1291465197d0339b790b61fc689f056e0545",
+      "review_key": "similar-code:review:v1:6fe06fed74f9278121bfa78d46d05b243e210dd96617bfd3f01571bbe818b933",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "followsRedirect decides whether a redirect may be followed (sign-in or read destinations); unsupportedReply composes it with the stream check to decide whether a reply is withheld. One is a part of the other, not a copy."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:cf9641e366a3fe166fb9ae4bc1efc262573dfdedef6f997f0beb010b21015cb5",
+      "review_key": "similar-code:review:v1:d5f9528afd595bf88997dedcb5628e7819e4a909c73a9ad504d86c2e6b533cc8",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "sessionRefusal judges the display number against the desktop session before any server is read; ownerRefusal judges the X server that holds the display's lock. Different inputs and different reasons; both return an optional refusal."
     }
   ]
 }

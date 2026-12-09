@@ -148,6 +148,31 @@ the same result each time. What the first break leads to, the model's `noWait` c
 `ItemRows` has the rows, a take-back is then accepted, its walk reads no items, and the walk is recorded with both
 items still stored. The replay stops at the first step that differs, so it names the cause (step 5), not that end.
 
+### The same two breaks, on the existing tests and Verify
+
+Benjamin chose that the two deletions be tried against what the repository already has
+([decision](../decisions/2026-12-09-trial-1s-two-breaks-are-tried-on-the-existing-tests-first.md)). Local checks were
+off on every machine that day, so each deletion was pushed as one commit off `main` in a draft pull request that was
+never to merge (#1521 the writer's, #1522 the walk's), with the import and the constant the deletion leaves unused
+taken out too, so that only a test or Verify could object. Hosted CI ran every partition on each; both were read on
+2026-12-09 and then closed, and their branches deleted.
+
+| Break | The catalog domain's tests | The model's proofs | Verify's search | Every other job |
+| --- | --- | --- | --- | --- |
+| The wait deleted from `CreateItems.writePiece` (#1521) | Passed: 168 test files, `CreateItems.test.ts`, `TakeBackItems.test.ts` and `TakeBackHosted.test.ts` among them | Passed | Passed (9m38s) | Passed |
+| The wait deleted from `TakeBackItems.walkPiece` (#1522) | Passed: the same 168 files | Passed | Passed (13m57s) | Passed |
+
+The three saga tests were read by name in each run's log; the other jobs were read as passed from the pull request's
+checks. Before the rule, the lane had also run the eight test files that name either saga on the code as it is
+(`CreateItems`, `TakeBackItems`, `TakeBackHosted`, `ImportBatches`, `PolicyRetries.story`,
+`ImportPredict.property`, `Review.story`, `CatalogHandlers.api`): 83 tests passed in 48 seconds.
+
+So nothing the repository holds catches either deletion: the replay found a gap, not a second witness. Without the
+writer's wait an import is marked written before `ItemRows` has its rows, a take-back is then accepted, and its
+walk can be recorded with the items still stored. Benjamin chose how to close it
+([decision](../decisions/2026-12-09-the-two-waits-get-plain-tests-in-the-domain-package.md)): one plain test for
+each saga in the domain package, and no goal for the replay.
+
 ## How far the model's actions map onto real handlers
 
 - **One to one:** `press` is `Import.send(ConfirmImport, { commandId: confirm })`; `edit` is `Item.send(ReplaceItem)`
@@ -199,8 +224,6 @@ items still stored. The replay stops at the first step that differs, so it names
 - The model is checked to depth 12 over every state TLC reaches from its bounds (two presses, two runs started
   again); nothing past those bounds is checked.
 - Each planted break in the model was chosen knowing what it would break, and each in the code is one deletion.
-  Whether the existing tests (`CreateItems.test.ts`, `TakeBackItems.test.ts`, `TakeBackHosted.test.ts`) or Verify's
-  search catch the same two deletions was not run: this lane ran only its own experiment's tests. Not verified.
 - The replay runs on the memory host only. Not on D1, not on two Workers, and not in the Workers runtime.
 - CI does not have the JVM or Quint: the replay test runs there from the committed traces, but the model is checked
   only where someone runs TLC by hand.
@@ -218,18 +241,17 @@ that rule fall out of "the walk leaves nothing unchanged" and to show which guar
 
 ## Recommendation
 
-**Not worth a goal now.** The protocol as coded holds every rule, and the trial found no fault in the code. Its real
-yield is smaller: the two waits on `ItemRows` are what orders the writer and the walk, and the replay catches either
-one removed, in about six seconds.
+**Not worth a goal; worth two tests.** The protocol as coded holds every rule, and the trial found no fault in the
+code. What it found is that the two waits on `ItemRows`, which are what orders the writer and the walk, are guarded
+by no test and by no rule Verify reads: either can be deleted and every job passes.
 
-What would have to be true first:
+The lane's recommendation, written before that was known, was that the deletions be tried against the existing
+tests first, and that a narrow goal for the replay could follow if they were missed. Benjamin chose the smaller
+thing: a plain test for each wait in the domain package, which CI runs with no JVM and no trace files. The replay
+stays a scratch experiment. What would bring it back as a goal:
 
-1. The two planted deletions are tried against the existing tests and Verify's search. If those already fail on
-   them, the replay adds a second witness and little else.
-2. The model is widened where Verify's guards stop ordering the sagas: a reopen and a second confirm, replacements
-   restored, a second take-back with `since`. That is where a fault is still possible.
-3. A JVM is accepted on CI, or the model is checked only by hand, which would let it drift from five files that change
+1. The model widened where Verify's guards stop ordering the sagas: a reopen and a second confirm, replacements
+   restored, a second take-back with `since`. That is where a fault is still possible, and a plain test does not
+   look there by itself.
+2. A JVM accepted on CI, or the model checked only by hand, which would let it drift from five files that change
    weekly.
-
-If 1 shows the tests miss the deletions, a narrow goal would be the replay alone kept as a test, with the model
-widened as in 2. Until then the experiment can stay open as it is, or be dropped with its one line.
