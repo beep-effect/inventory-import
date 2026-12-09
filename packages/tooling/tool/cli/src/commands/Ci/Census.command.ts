@@ -13,41 +13,45 @@ import { examples } from "../../Door.data.ts"
 import { census } from "./Census.task.ts"
 
 /**
+ * The flags of a census of `ci.yml`'s runs: the window, the repository, the most calls it may make, and JSON in place
+ * of the tables. `ci census` and `ci census-pulls` read the same window the same way.
+ *
+ * @category constants
+ */
+export const censusFlags = {
+  since: Flag.String("since").pipe(
+    Flag.withDescription("The first instant of the window, ISO 8601 (default: seven days before --until)"),
+    Flag.withSchema(S.DateTimeUtcFromString),
+    Flag.optional
+  ),
+  until: Flag.String("until").pipe(
+    Flag.withDescription("The last instant of the window, ISO 8601 (default: now)"),
+    Flag.withSchema(S.DateTimeUtcFromString),
+    Flag.optional
+  ),
+  repo: Flag.String("repo").pipe(
+    Flag.withDescription("The repository, <owner>/<name> (default: the checkout's, as gh repo view names it)"),
+    Flag.optional
+  ),
+  budget: Flag.Int("budget").pipe(
+    Flag.withDescription(
+      "The most calls to GitHub this census may make, in place of half of what remains; the oldest runs not in the cache that fit are read and kept, and no table is printed until every run is read"
+    ),
+    Flag.withSchema(S.Int.check(S.isGreaterThanOrEqualTo(1))),
+    Flag.optional
+  ),
+  json: Flag.Boolean("json").pipe(
+    Flag.withDescription("The census as one JSON document, times in milliseconds, in place of the tables"),
+    Flag.withDefault(false)
+  )
+}
+
+/**
  * `ci census [--since <instant>] [--until <instant>] [--repo <owner/name>] [--budget <calls>] [--json]`.
  *
  * @category programs
  */
-export const ciCensusCommand = Command.make(
-  "census",
-  {
-    since: Flag.String("since").pipe(
-      Flag.withDescription("The first instant of the window, ISO 8601 (default: seven days before --until)"),
-      Flag.withSchema(S.DateTimeUtcFromString),
-      Flag.optional
-    ),
-    until: Flag.String("until").pipe(
-      Flag.withDescription("The last instant of the window, ISO 8601 (default: now)"),
-      Flag.withSchema(S.DateTimeUtcFromString),
-      Flag.optional
-    ),
-    repo: Flag.String("repo").pipe(
-      Flag.withDescription("The repository, <owner>/<name> (default: the checkout's, as gh repo view names it)"),
-      Flag.optional
-    ),
-    budget: Flag.Int("budget").pipe(
-      Flag.withDescription(
-        "The most calls to GitHub this census may make, in place of half of what remains; the oldest runs not in the cache that fit are read and kept, and no table is printed until every run is read"
-      ),
-      Flag.withSchema(S.Int.check(S.isGreaterThanOrEqualTo(1))),
-      Flag.optional
-    ),
-    json: Flag.Boolean("json").pipe(
-      Flag.withDescription("The census as one JSON document, times in milliseconds, in place of the tables"),
-      Flag.withDefault(false)
-    )
-  },
-  (options) => census(options)
-).pipe(
+export const ciCensusCommand = Command.make("census", censusFlags, (options) => census(options)).pipe(
   Command.withShortDescription(
     "A census of ci.yml's runs in a window: each event's runs, each job's wait for a runner and work at p50 and p95, and the time to each required name's answer"
   ),

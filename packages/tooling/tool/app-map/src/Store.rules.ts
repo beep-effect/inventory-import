@@ -166,6 +166,31 @@ export const storePartOf = (file: string): O.Option<StorePart> =>
       ? O.none()
       : A.findFirst(partRules, (rule) => rule.matches(file)).pipe(O.map(({ part }) => part))
 
+const lockFile = /^\.(.+)\.lock$/
+const stagingFile = /^\.(.+?)(?:\.[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?\.writing$/
+
+/**
+ * True for a file a map command keeps beside a part while it works on it, which is neither a part nor unknown
+ *
+ * **Details**
+ *
+ * A state graph's lock, `.<graph>.lock`, which `map state` keeps beside the graph for good; and a write cut off
+ * before its rename: `.<file>.writing` beside a part or a table, and `.<graph>.<uuid>.writing` beside a graph. The
+ * next write of the same part replaces the cut-off one, so a rerun goes on.
+ *
+ * @category predicates
+ */
+export const isWorkingFile = (file: string): boolean => {
+  const name = baseName(file)
+  const folder = Str.slice(0, file.length - name.length)(file)
+  const part = (base: string) => storePartOf(`${folder}${base}`)
+  const named = (pattern: RegExp) => O.flatMap(O.fromNullishOr(pattern.exec(name)), ([, base]) => O.fromNullishOr(base))
+  return (
+    O.exists(named(lockFile), (base) => Str.isEmpty(folder) && O.contains(part(base), "StateGraph")) ||
+    O.exists(named(stagingFile), (base) => O.isSome(part(base)))
+  )
+}
+
 /**
  * True for the parts `map validate` writes itself, which it rebuilds instead of reading
  *

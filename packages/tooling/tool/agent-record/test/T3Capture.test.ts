@@ -4,8 +4,6 @@
  * @packageDocumentation
  */
 
-import { DatabaseSync } from "node:sqlite"
-
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
@@ -39,6 +37,7 @@ import { rebuild } from "../src/Rebuild.task.ts"
 import { repositorySessions } from "../src/RepositorySessions.task.ts"
 import { T3Page } from "../src/T3Capture.schema.ts"
 import { makeT3CodeReader } from "../src/T3CodeReader.service.ts"
+import { databaseFixture } from "./support/Database.fixture.ts"
 
 const repository = RepositoryName.make("example/widgets")
 const enrollment = LocalEnrollment.make({
@@ -47,12 +46,6 @@ const enrollment = LocalEnrollment.make({
   repositories: [EnrolledRepository.make({ repository, clones: ["/fixture/widgets"] })]
 })
 const canary = 'invented"machine\\secret'
-
-const databaseFixture = (file: string) =>
-  Effect.acquireRelease(
-    Effect.sync(() => new DatabaseSync(file)),
-    (db) => Effect.sync(() => db.close())
-  )
 
 const runCapture = (input: { readonly database: string; readonly data: string }) =>
   capture({

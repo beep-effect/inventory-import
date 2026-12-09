@@ -19,6 +19,7 @@ import type * as PlatformError from "effect/PlatformError"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import * as Struct from "effect/Struct"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import { sha256 } from "@noble/hashes/sha2.js"
@@ -120,6 +121,28 @@ layer(NodeServices.layer)("cutClip", (it) => {
       expect(refused.message).toBe("The video must be inside the target's raw folder")
       const ranAfter = yield* Ref.get(calls)
       expect(ranAfter).toBe(1)
+
+      // A raw folder whose path is a link into a repository: the link's own path is outside every repository.
+      const repository = paths.join(home, "repository")
+      yield* fs.makeDirectory(paths.join(repository, ".git"), { recursive: true })
+      yield* fs.makeDirectory(paths.join(repository, "raw", "run-b"), { recursive: true })
+      const inside = paths.join(repository, "raw", "run-b", "walk.webm")
+      yield* fs.writeFileString(inside, "video")
+      const linked = paths.join(home, "linked-raw")
+      yield* fs.symlink(paths.join(repository, "raw"), linked)
+      const linkedTarget = Target.make(
+        Struct.assign(target, { folders: Struct.assign(target.folders, { raw: linked }) })
+      )
+      const inRepository = yield* Effect.flip(
+        cutClip({
+          target: linkedTarget,
+          targetDirectory: home,
+          request: request(paths.join(linked, "run-b", "walk.webm"))
+        }).pipe(Effect.provideService(Ffmpeg, service))
+      )
+      expect(inRepository.message).toBe("The video must be outside every Git repository")
+      const ranLast = yield* Ref.get(calls)
+      expect(ranLast).toBe(1)
     }, Effect.scoped)
   )
 })

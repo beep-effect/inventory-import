@@ -1,16 +1,18 @@
 name: Fallow
 
-# fallow's reports (goals/fallow; the decisions are explorations/fallow/DECISIONS.md). On a pull request the audit
-# fails the run when the pull request adds dead code, an unused or unlisted dependency or an import cycle (decision 2,
-# `gate: new-only`): what was there before it only shows. Complexity and clones it adds are warnings
-# (`.fallowrc.jsonc`, "rules"). The audit is reported in fallow's sticky comment and check run, and the security
-# candidates in a sticky comment of their own, which this workflow writes because the Action posts none for
-# `security`; those never fail (decision 8). A push to main writes the health badge to the
-# `badges` branch (decision 7), since the rule on main takes no commit but a pull request's. Each night, and on
-# request, fallow's mutation testing samples the two domain packages (decision 5; `beep-cli mutants` stays the gate)
-# and similar-code discovery runs over the repository (decision 6). Both keep their JSON as an artifact and never
-# fail. The fallow version is the one the root's catalog pins, for the Action and for `bunx` alike. Telemetry is off
-# everywhere.
+# fallow's reports (goals/fallow; the decisions are explorations/fallow/DECISIONS.md). On a pull request the audit fails
+# the run when the pull request adds dead code, an unused or unlisted dependency or an import cycle (decision 2, `gate:
+# new-only`): what was there before it only shows. Complexity above the per-function limits and a clone group it adds
+# are errors too, CRAP a warning (`.fallowrc.jsonc`, "rules"). The audit is reported in fallow's sticky comment and
+# check run, and the security candidates in a sticky comment of their own, which this workflow writes because the Action
+# posts none for `security`; those never fail (decision 8). A push to main writes the health badge to the `badges`
+# branch (decision 7), since the rule on main takes no commit but a pull request's. Each night, and on request, fallow's
+# mutation testing samples the two domain packages (decision 5; `beep-cli mutants` stays the gate) and similar-code
+# discovery runs over the repository (decision 6). Both keep their JSON as an artifact and never fail. On a pull
+# request, similar-code discovery is a gate (decision 2026-12-05-fallow-gate-clones-and-similar-code): the job
+# `similar-code-review` fails on any candidate of a changed function with no verdict in
+# .fallow/similar-code-verdicts.json, and warns of a discovery fallow left partial at its fixed limits. The fallow version is the one the root's catalog pins, for the Action and for
+# `bunx` alike. Telemetry is off everywhere.
 on:
   pull_request:
   push:
@@ -102,6 +104,80 @@ jobs:
           BASE: HEAD^1
           PR: ${{ github.event.pull_request.number }}
         run: bun run beep ci security "$BASE" "$PR"
+
+  # Similar functions on the pull request (decision 2026-12-05-fallow-gate-clones-and-similar-code): every candidate
+  # of a pair with a function the pull request changed must have a verdict in .fallow/similar-code-verdicts.json, or
+  # the job fails; a discovery fallow left partial at the run limits it fixes is a warning. `--changed-since` keeps every pair with one function in a
+  # changed file, the other anywhere, so a new function like an old one is reported; the nightly job scans the whole.
+  similar-code-review:
+    name: Fallow similar code review
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .tool-versions
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+      - run: bun install --frozen-lockfile
+      # What the change is, as for the audit: `run=false` when it reaches nothing fallow reads.
+      - name: What the change is
+        id: profile
+        env:
+          BASE: HEAD^1
+        run: |
+          bun run --silent beep check profile fallow "$BASE" > "$RUNNER_TEMP/profile.txt"
+          cat "$RUNNER_TEMP/profile.txt"
+          head -n -2 "$RUNNER_TEMP/profile.txt" >> "$GITHUB_STEP_SUMMARY"
+          tail -n 2 "$RUNNER_TEMP/profile.txt" >> "$GITHUB_OUTPUT"
+      # The pinned local model, from the cache the nightly job keeps, under the same key (decision 6).
+      - uses: actions/cache/restore@v6
+        if: ${{ steps.profile.outputs.run != 'false' }}
+        id: model
+        with:
+          path: ~/.cache/fallow/similar-code/models
+          key: fallow-similar-code-model-${{ hashFiles('bun.lock') }}
+          restore-keys: fallow-similar-code-model-
+      - if: ${{ steps.profile.outputs.run != 'false' }}
+        run: bunx fallow similar-code setup --local --yes
+      - uses: actions/cache/save@v6
+        if: ${{ steps.profile.outputs.run != 'false' && steps.model.outputs.cache-hit != 'true' }}
+        with:
+          path: ~/.cache/fallow/similar-code/models
+          key: fallow-similar-code-model-${{ hashFiles('bun.lock') }}
+      # fallow's vectors of each function, keyed by its source, kept between runs: a function the base already had
+      # reuses its vector, so only the changed ones go through the model.
+      - uses: actions/cache/restore@v6
+        if: ${{ steps.profile.outputs.run != 'false' }}
+        id: vectors
+        with:
+          path: ~/.cache/fallow/similar-code/vectors
+          key: fallow-similar-code-vectors-${{ hashFiles('bun.lock') }}-${{ github.event.pull_request.base.sha }}
+          restore-keys: fallow-similar-code-vectors-${{ hashFiles('bun.lock') }}-
+      - name: Similar functions
+        if: ${{ steps.profile.outputs.run != 'false' }}
+        run: bunx fallow similar-code --changed-since HEAD^1 --format json --quiet --output-file "$RUNNER_TEMP/similar-code.json"
+      - uses: actions/cache/save@v6
+        if: ${{ !cancelled() && steps.profile.outputs.run != 'false' && steps.vectors.outputs.cache-hit != 'true' }}
+        with:
+          path: ~/.cache/fallow/similar-code/vectors
+          key: fallow-similar-code-vectors-${{ hashFiles('bun.lock') }}-${{ github.event.pull_request.base.sha }}
+      # Fails on each candidate with no verdict, naming its two functions and how to record one; warns of a partial
+      # discovery, naming what stopped it.
+      - name: Every candidate has a verdict
+        if: ${{ steps.profile.outputs.run != 'false' }}
+        run: bun run beep ci similar-code "$RUNNER_TEMP/similar-code.json"
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && steps.profile.outputs.run != 'false' }}
+        with:
+          name: fallow-similar-code-review
+          path: ${{ runner.temp }}/similar-code.json
+          if-no-files-found: warn
 
   badge:
     name: Fallow health badge

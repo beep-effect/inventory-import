@@ -7,11 +7,13 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import * as Formatter from "effect/Formatter"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
+import * as P from "effect/Predicate"
 import type * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -35,6 +37,9 @@ const readArchive = (file: string) =>
       )
     )
   )
+
+/** An entry's start as the sort compares it: its ISO time as written, anything else written out. */
+const startedText = (started: unknown): string => (P.isString(started) ? started : Formatter.format(started))
 
 interface ArchiveRun<A, E, R> {
   readonly path: string
@@ -101,7 +106,7 @@ const capture = Effect.fn("Map.captureArtifacts")(function* <E, R>(input: {
   const entries = A.sort(
     [...A.filter(browser.log.entries, (entry) => entry._wasFulfilled !== true), ...transport.log.entries],
     Order.make((left: S.JsonObject, right: S.JsonObject) =>
-      Str.localeCompare(String(left.startedDateTime), String(right.startedDateTime))
+      Str.localeCompare(startedText(left.startedDateTime), startedText(right.startedDateTime))
     )
   )
   const joined = paths.join(runFolder, "incomplete-network.har")

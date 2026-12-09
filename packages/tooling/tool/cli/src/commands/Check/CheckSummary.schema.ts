@@ -11,6 +11,7 @@ import * as Runtime from "effect/Runtime"
 import * as S from "effect/Schema"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
+import { jsonCollection } from "@beep/schema/Wire"
 
 import { $I } from "../../internal/identity.ts"
 
@@ -363,11 +364,7 @@ export class TurboLogLine extends S.Opaque<TurboLogLine, { readonly brand: uniqu
 ) {
   static readonly is = S.is(TurboLogLine)
 
-  static readonly Collection = S.Array(TurboLogLine).pipe(
-    withStatics((collection) => ({
-      FromJson: S.fromJsonString(collection).pipe(withStatics((codec) => ({ encodeResult: S.encodeResult(codec) })))
-    }))
-  )
+  static readonly Collection = jsonCollection(TurboLogLine)
 }
 export declare namespace TurboLogLine {
   /**

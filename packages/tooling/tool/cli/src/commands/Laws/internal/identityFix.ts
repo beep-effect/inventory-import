@@ -14,27 +14,30 @@ import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
 import { parseSync } from "oxc-parser"
 
+import { normalizedPath } from "../../../Specifier.schema.ts"
 import {
-  blockMakers,
   classMakers,
   contextModule,
   describedIn,
   domainModules,
   folderOf,
   functionModule,
+  isBlockCall as isBlockCallOf,
+  isLiteralKitCall,
   lastSegment,
   middlewareModules,
   modelModule,
-  normalised,
   preservesName,
   relativePath,
   schemaMakers,
   schemaMethods,
-  schemaModule
+  schemaModule,
+  stepName
 } from "./identityChains.ts"
 import { readIdentityFile } from "./identityCode.ts"
 import type { PackageOf } from "./identityModels.ts"
@@ -43,21 +46,29 @@ import {
   bare,
   bareAt,
   bindingsOf,
+  callPartsOf,
   chainRoot,
-  identifierOf,
   importsOf,
   list,
   localNamedExports,
   memberNames,
   ordinaryReceiver,
   propertyIn,
-  propertyOf,
   rootOf,
-  textOf,
   wrappers
 } from "./identitySyntax.ts"
+import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
-import { children, child as field, isNode, preorder, syntaxNodeTypes } from "./tryCode.ts"
+import {
+  children,
+  child as field,
+  identifierName,
+  isNode,
+  memberProperty,
+  preorder,
+  syntaxNodeTypes,
+  textOf
+} from "./tryCode.ts"
 
 /**
  * The source, package identity and conflict information used to plan identity repairs for one file.
@@ -228,12 +239,7 @@ export const fixIdentity = (input: FixInput): FixOutput => {
   const identityPath = `${input.package.root}/src/internal/identity.ts`
 
   const lines = Str.split(source, "\n")
-  const starts = A.scan(lines, 0, (start, line) => start + line.length + 1)
-  const lineOf = (offset: number): number =>
-    O.getOrElse(
-      A.findLastIndex(starts, (start) => start <= offset),
-      () => 0
-    ) + 1
+  const lineOf = linesOf(source)
   const textAt = (offset: number): string =>
     A.get(lines, lineOf(offset) - 1).pipe(
       O.getOrElse(() => ""),
@@ -277,7 +283,7 @@ export const fixIdentity = (input: FixInput): FixOutput => {
   const ownIdentity = `${input.package.root}/src/internal/identity`
   const isOwnIdentity = (module: string): boolean =>
     Str.startsWith(".")(module)
-      ? Str.replace(/\.ts$/, "")(normalised(`${folderOf(file)}/${module}`)) === ownIdentity
+      ? Str.replace(/\.ts$/, "")(normalizedPath(`${folderOf(file)}/${module}`)) === ownIdentity
       : false
   const isNewImport = (statement: Node): boolean =>
     field(statement, "source").pipe(O.flatMap(textOf), O.exists(isOwnIdentity)) &&
@@ -286,7 +292,7 @@ export const fixIdentity = (input: FixInput): FixOutput => {
       (specifier) =>
         specifier.type === "ImportSpecifier" &&
         field(specifier, "imported").pipe(
-          O.flatMap(identifierOf),
+          O.flatMap(identifierName),
           O.exists((name) => name === "$I")
         )
     )
@@ -305,7 +311,7 @@ export const fixIdentity = (input: FixInput): FixOutput => {
   const oldImportNames = A.flatMap(oldImports, (statement) =>
     A.filterMap(
       list(statement, "specifiers"),
-      Filter.fromPredicateOption((specifier) => O.flatMap(field(specifier, "local"), identifierOf))
+      Filter.fromPredicateOption((specifier) => O.flatMap(field(specifier, "local"), identifierName))
     )
   )
   const composerLike = (name: string): boolean => /^\$[A-Za-z0-9]*$/.test(name)
@@ -317,10 +323,10 @@ export const fixIdentity = (input: FixInput): FixOutput => {
   } = dual(2, (node: Node, names: ReadonlyArray<string>): O.Option<Node> => {
     const at = bare(node)
     if (at.type === syntaxNodeTypes.Identifier)
-      return O.exists(identifierOf(at), (name) => A.contains(names, name)) ? O.some(at) : O.none()
+      return O.exists(identifierName(at), (name) => A.contains(names, name)) ? O.some(at) : O.none()
     if (at.type !== "CallExpression") return O.none()
     return O.flatMap(bareAt(at, "callee"), (callee) =>
-      callee.type === "MemberExpression" && O.contains(propertyOf(callee), "create")
+      callee.type === "MemberExpression" && O.contains(memberProperty(callee), "create")
         ? O.flatMap(bareAt(callee, "object"), (object) => createRoot(object, names))
         : O.none()
     )
@@ -335,7 +341,7 @@ export const fixIdentity = (input: FixInput): FixOutput => {
       if (A.length(declarators) !== 1) return O.none()
       return O.flatMap(A.head(declarators), (declarator) =>
         field(declarator, "id").pipe(
-          O.flatMap(identifierOf),
+          O.flatMap(identifierName),
           O.flatMap((name) =>
             O.flatMap(bareAt(declarator, "init"), (init) =>
               init.type === "CallExpression" && O.isSome(createRoot(init, oldImportNames))
@@ -424,7 +430,7 @@ export const fixIdentity = (input: FixInput): FixOutput => {
           object.type === "CallExpression" &&
           O.exists(
             bareAt(object, "callee"),
-            (c) => c.type === "MemberExpression" && O.contains(propertyOf(c), "pipe")
+            (c) => c.type === "MemberExpression" && O.contains(memberProperty(c), "pipe")
           ) &&
           !A.isReadonlyArrayEmpty(argumentsOf(object))
       )
@@ -445,7 +451,7 @@ export const fixIdentity = (input: FixInput): FixOutput => {
       O.flatMap((member) =>
         member.type === "MemberExpression" &&
         O.exists(bareAt(member, "object"), (object) => object.start === call.start && object.end === call.end) &&
-        O.contains(propertyOf(member), "pipe")
+        O.contains(memberProperty(member), "pipe")
           ? parentOf(member)
           : O.none()
       ),
@@ -500,21 +506,11 @@ export const fixIdentity = (input: FixInput): FixOutput => {
     readonly form: "method" | "argument"
   }
 
-  const stepName = (node: Node): string => {
-    const at = bare(node)
-    if (at.type !== "CallExpression") return at.type
-    return bareAt(at, "callee").pipe(
-      O.flatMap((callee) => (callee.type === "MemberExpression" ? propertyOf(callee) : identifierOf(callee))),
-      O.getOrElse(() => "call")
-    )
-  }
-
   const chainOf = (node: Node): { readonly base: Node; readonly steps: ReadonlyArray<Step> } => {
-    const at = bare(node)
-    if (at.type !== "CallExpression") return { base: at, steps: [] }
-    const callee = O.getOrElse(bareAt(at, "callee"), () => at)
-    const args = argumentsOf(at)
-    const isPipe = O.exists(identifierOf(callee), (name) =>
+    const parts = callPartsOf(node)
+    if (Result.isFailure(parts)) return { base: parts.failure, steps: [] }
+    const { args, at, callee } = parts.success
+    const isPipe = O.exists(identifierName(callee), (name) =>
       imports.pipe(
         HashMap.get(name),
         O.exists((imported) => imported.module === functionModule && O.contains(imported.imported, "pipe"))
@@ -535,10 +531,10 @@ export const fixIdentity = (input: FixInput): FixOutput => {
         }
       })
     if (callee.type !== "MemberExpression") return { base: at, steps: [] }
-    const method = O.getOrElse(propertyOf(callee), () => "call")
+    const method = O.getOrElse(memberProperty(callee), () => "call")
     const object = O.getOrElse(bareAt(callee, "object"), () => callee)
     const onModule = O.exists(
-      identifierOf(object),
+      identifierName(object),
       (name) =>
         imports.pipe(
           HashMap.get(name),
@@ -581,14 +577,6 @@ export const fixIdentity = (input: FixInput): FixOutput => {
     return A.some(argumentsOf(at), (arg) => hasIdentifier(arg) || byComposer(arg))
   }
 
-  /** Whether a node is a call of `LiteralKit`. */
-  const isLiteralKit = (base: Node): boolean =>
-    base.type === "CallExpression" &&
-    bareAt(base, "callee").pipe(
-      O.flatMap(identifierOf),
-      O.exists((name) => name === "LiteralKit")
-    )
-
   /** Whether a chain's base or one of its steps names the schema already. */
   const chainNamed = (chain: { readonly base: Node; readonly steps: ReadonlyArray<Step> }): boolean =>
     baseNamed(chain.base) || A.some(chain.steps, (step) => namesIt(step.node))
@@ -602,7 +590,7 @@ export const fixIdentity = (input: FixInput): FixOutput => {
         isModule({ name: object, modules: [schemaModule] }) &&
         (/^[A-Z]/.test(property) || A.contains(schemaMakers, property))
     )
-    const literalKit = isLiteralKit(chain.base)
+    const literalKit = isLiteralKitCall(chain.base)
     const named = chainNamed(chain)
     const schemaStep = A.some(chain.steps, (step) =>
       bareAt(step.node, "callee").pipe(
@@ -665,7 +653,7 @@ export const fixIdentity = (input: FixInput): FixOutput => {
     readonly where: Node
   }): Finding | undefined => {
     const chain = chainOf(at.value)
-    if (baseNamed(chain.base) || A.some(chain.steps, (step) => namesIt(step.node))) return
+    if (chainNamed(chain)) return
     if (importedReceiver(at.value))
       return leave({
         node: at.where,
@@ -790,7 +778,7 @@ export const fixIdentity = (input: FixInput): FixOutput => {
             ]
           })
       })
-    if (O.exists(holderCallee, (c) => c.type === "MemberExpression" && O.contains(propertyOf(c), "annotate")))
+    if (O.exists(holderCallee, (c) => c.type === "MemberExpression" && O.contains(memberProperty(c), "annotate")))
       return holderCallee.pipe(
         O.flatMap((c) => field(c, "property")),
         O.match({
@@ -884,7 +872,7 @@ export const fixIdentity = (input: FixInput): FixOutput => {
     if (callee.type !== "MemberExpression") return
     const root = O.flatMap(bareAt(callee, "object"), (object) => createRoot(object, oldNames))
     if (O.isNone(root)) return
-    const verb = O.getOrElse(propertyOf(callee), () => "")
+    const verb = O.getOrElse(memberProperty(callee), () => "")
     if (verb === "create") return // A `create` the aliases did not take is left whole: the root stays, and the file with it.
     MutableHashSet.add(taken, node.start)
     return oldCall({ node, parent, callee, root: root.value, verb })
@@ -893,7 +881,7 @@ export const fixIdentity = (input: FixInput): FixOutput => {
   const isOldMake = (node: Node): boolean => {
     if (node.type !== "CallExpression") return false
     const callee = O.filter(bareAt(node, "callee"), (callee) => callee.type === "MemberExpression")
-    if (!callee.pipe(O.flatMap(propertyOf), O.contains("make"))) return false
+    if (!callee.pipe(O.flatMap(memberProperty), O.contains("make"))) return false
     return callee.pipe(
       O.flatMap(bareAt("object")),
       O.exists((object) => O.isSome(createRoot(object, oldNames)))
@@ -1208,7 +1196,7 @@ export const fixIdentity = (input: FixInput): FixOutput => {
     const first = outer.pipe(O.flatMap(bareAt("callee")), O.filter(call))
     return O.all({
       className: field(node, "id").pipe(
-        O.flatMap(identifierOf),
+        O.flatMap(identifierName),
         O.orElse(() => scope.binding)
       ),
       outer,
@@ -1323,27 +1311,15 @@ export const fixIdentity = (input: FixInput): FixOutput => {
 
   /** A block of `@alchemy.run/domain`, whose bare record takes `$I.named` with the block's own literal. */
   const isBlockCall = (call: Node): boolean =>
-    !A.isReadonlyArrayEmpty(argumentsOf(call)) &&
-    O.exists(bareAt(call, "callee"), (callee) => {
-      const picked = O.flatMap(identifierOf(callee), (n) => HashMap.get(imports, n))
-      if (
-        O.exists(
-          picked,
-          (imported) =>
-            A.contains(domainModules, imported.module) && O.exists(imported.imported, (n) => A.contains(blockMakers, n))
+    isBlockCallOf({
+      call,
+      imports,
+      isDomain: (name: string) => isModule({ name, modules: domainModules }),
+      moduleOf: (name: string) =>
+        imports.pipe(
+          HashMap.get(name),
+          O.map((imported) => imported.module)
         )
-      )
-        return true
-      return O.exists(
-        memberNames(callee),
-        ({ object, property }) =>
-          (isModule({ name: object, modules: domainModules }) && A.contains(blockMakers, property)) ||
-          (property === "make" &&
-            imports.pipe(
-              HashMap.get(object),
-              O.exists((imported) => A.some(blockMakers, (maker) => imported.module === `@alchemy.run/domain/${maker}`))
-            ))
-      )
     })
 
   const canNameBlockRecord = (record: Node): boolean =>
@@ -1377,12 +1353,12 @@ export const fixIdentity = (input: FixInput): FixOutput => {
   const methodAnnotation = (node: Node): O.Option<Node> => {
     if (node.type !== "CallExpression") return O.none()
     const callee = O.filter(bareAt(node, "callee"), (node) => node.type === "MemberExpression")
-    if (!callee.pipe(O.flatMap(propertyOf), O.contains("annotate"))) return O.none()
+    if (!callee.pipe(O.flatMap(memberProperty), O.contains("annotate"))) return O.none()
     const object = O.flatMap(callee, bareAt("object"))
     if (object.pipe(O.map(resolve), O.exists(ordinaryReceiver))) return O.none()
     if (
       object.pipe(
-        O.flatMap(identifierOf),
+        O.flatMap(identifierName),
         O.exists((name) => HashMap.has(imports, name) || isComposer(name))
       )
     )
@@ -1462,14 +1438,14 @@ export const fixIdentity = (input: FixInput): FixOutput => {
       inFunction: scope.inFunction || runsPerCaller(node),
       binding: O.none()
     }
-    const binding = O.flatMap(field(node, "id"), identifierOf)
+    const binding = O.flatMap(field(node, "id"), identifierName)
     if (node.type === "VariableDeclarator") return { ...scope, binding }
     if (A.contains(classNodes, node.type)) return { ...inner, binding: O.orElse(binding, () => scope.binding) }
     return inner
   }
   type Location = { readonly node: Node; readonly parent: O.Option<Node>; readonly scope: Scope }
   const variableRule = ({ node, scope }: Location): Iterable<Finding> =>
-    O.all({ name: O.flatMap(field(node, "id"), identifierOf), init: bareAt(node, "init") }).pipe(
+    O.all({ name: O.flatMap(field(node, "id"), identifierName), init: bareAt(node, "init") }).pipe(
       O.match({
         onNone: () => undefined,
         onSome: ({ name, init }) => constRule({ name, init, scope, exported: HashSet.has(exported, name) })
@@ -1502,7 +1478,7 @@ export const fixIdentity = (input: FixInput): FixOutput => {
       !A.contains(["VariableDeclarator", "ClassDeclaration", "ClassExpression"], node.type)
     )
       return O.none()
-    const name = field(node, "id").pipe(O.flatMap(identifierOf), O.map(Str.capitalize))
+    const name = field(node, "id").pipe(O.flatMap(identifierName), O.map(Str.capitalize))
     return O.flatMap(name, (name) => HashMap.get(conflicts, name))
   }
 
@@ -1557,7 +1533,7 @@ export const fixIdentity = (input: FixInput): FixOutput => {
     )
   )
   const oldUse = ([node, parent]: readonly [Node, O.Option<Node>]): boolean => {
-    if (node.type !== syntaxNodeTypes.Identifier || !O.exists(identifierOf(node), isOld)) return false
+    if (node.type !== syntaxNodeTypes.Identifier || !O.exists(identifierName(node), isOld)) return false
     const propertyKey = O.flatMap(parent, (above) => {
       if (above["computed"] === true) return O.none()
       if (above.type === "MemberExpression") return field(above, "property")
@@ -1611,7 +1587,7 @@ export const fixIdentity = (input: FixInput): FixOutput => {
     const mixed = A.filter(oldImports, (statement) =>
       A.some(
         list(statement, "specifiers"),
-        (specifier) => !field(specifier, "local").pipe(O.flatMap(identifierOf), O.exists(composerLike))
+        (specifier) => !field(specifier, "local").pipe(O.flatMap(identifierName), O.exists(composerLike))
       )
     )
     return O.map(A.head(mixed), (first) => ({

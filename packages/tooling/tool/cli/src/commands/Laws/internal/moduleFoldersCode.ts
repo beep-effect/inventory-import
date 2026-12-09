@@ -431,139 +431,150 @@ const misplaced =
   (goes: string): O.Option<Misplaced> =>
     O.some(Misplaced.make({ fault, goes }))
 
-/**
- * Where a source file sits wrong in its package, if it does: none for a file in its place. The file is one
- * `readsSource` reads.
- *
- * @category getters
- */
-export const placeSource: {
-  /**
-   * Data-last. Check a file against the package layout.
-   *
-   * **Example** (Allowing a context file at the source root)
-   *
-   * ```ts
-   * import * as O from "effect/Option"
-   * import { ModulePackage, placeSource } from "./moduleFoldersCode.ts"
-   *
-   * const pkg = ModulePackage.make({
-   *   dir: "", sourceRoot: "src/", testRoot: "test/",
-   *   modules: ["Notices"], rootStems: ["Catalog"], entry: []
-   * })
-   * O.isNone(placeSource(pkg)("src/Catalog.data.ts")) // => true
-   * ```
-   */
-  (pkg: ModulePackage): (file: string) => O.Option<Misplaced>
-  /**
-   * Data-first. Check a file against the package layout.
-   *
-   * **Example** (Reporting an unrelated source at the root)
-   *
-   * ```ts
-   * import * as O from "effect/Option"
-   * import { ModulePackage, placeSource } from "./moduleFoldersCode.ts"
-   *
-   * const pkg = ModulePackage.make({
-   *   dir: "", sourceRoot: "src/", testRoot: "test/",
-   *   modules: ["Notices"], rootStems: ["Catalog"], entry: []
-   * })
-   * O.getOrThrow(placeSource("src/LazyScreen.atoms.ts", pkg)).fault // => "Root"
-   * ```
-   */
-  (file: string, pkg: ModulePackage): O.Option<Misplaced>
-} = dual(2, (file: string, pkg: ModulePackage): O.Option<Misplaced> => {
-  const segments = O.getOrElse(below(file, pkg.sourceRoot), A.empty<string>)
-  const name = nameOf(file)
-  const [first = "", second = "", ...rest] = segments
-  const listed = A.contains(pkg.modules, first)
-  if (A.length(segments) === 1) return rootPlace({ pkg, name })
-  if (!listed) return misplaced(ModuleFault.Enum.Stray)(byStem(pkg)(name))
-  return modulePlace({ name, module: `${pkg.sourceRoot}${first}/`, depth: A.length(segments), second, rest })
-})
+/** One source file of a package: the folders below its source root, and its name. */
+type SourceAt = { readonly segments: ReadonlyArray<string>; readonly name: string; readonly pkg: ModulePackage }
 
-/** Where a file at the source root sits wrong, if it does: none for an entry or a stem the root keeps. */
-const rootPlace = ({ pkg, name }: { readonly pkg: ModulePackage; readonly name: string }): O.Option<Misplaced> =>
+/** Where a source directly in the source root sits wrong, if it does: none for an entry or a root stem. */
+const rootSourcePlace = ({ name, pkg }: Omit<SourceAt, "segments">): O.Option<Misplaced> =>
   A.contains(pkg.entry, name) || A.contains(pkg.rootStems, stemOf(name))
     ? O.none()
     : misplaced(ModuleFault.Enum.Root)(byStem(pkg)(name))
 
-/** Where a file in a listed module sits wrong, if it does: a value loose in it, a non-value in its values, or deeper. */
-const modulePlace = ({
-  name,
-  module,
-  depth,
-  second,
-  rest
-}: {
-  readonly name: string
-  readonly module: string
-  readonly depth: number
-  readonly second: string
-  readonly rest: ReadonlyArray<string>
-}): O.Option<Misplaced> => {
-  if (depth === 2) {
-    return isValue(name) ? misplaced(ModuleFault.Enum.LooseValue)(`to ${module}${valuesFolder}/${name}`) : O.none()
-  }
-  if (second === valuesFolder && A.isReadonlyArrayEmpty(A.dropRight(rest, 1))) {
-    return isValue(name) ? O.none() : misplaced(ModuleFault.Enum.NotAValue)(`to ${module}${name}`)
-  }
-  return misplaced(ModuleFault.Enum.Deep)(isValue(name) ? `to ${module}${valuesFolder}/${name}` : `to ${module}${name}`)
+/** The fault of a misplaced source in a listed module: loose in its folder, not a value in `values/`, or deeper. */
+const moduleFaultOf = ({ loose, inValues }: { readonly loose: boolean; readonly inValues: boolean }): ModuleFault =>
+  loose ? ModuleFault.Enum.LooseValue : inValues ? ModuleFault.Enum.NotAValue : ModuleFault.Enum.Deep
+
+/** Where a source in a listed module goes: a value to the module's `values/`, anything else to the module's folder. */
+const moduleTargetOf = ({ segments, name, pkg }: SourceAt): string => {
+  const module = `${pkg.sourceRoot}${O.getOrElse(A.head(segments), () => "")}/`
+  return isValue(name) ? `to ${module}${valuesFolder}/${name}` : `to ${module}${name}`
 }
+
+/**
+ * Where a source in a listed module's folder sits wrong, if it does: a value belongs in the module's `values/`, and
+ * anything else directly in the module's folder.
+ */
+const moduleSourcePlace = (at: SourceAt): O.Option<Misplaced> => {
+  const loose = A.length(at.segments) === 2
+  const inValues = A.length(at.segments) === 3 && O.exists(A.get(at.segments, 1), (second) => second === valuesFolder)
+  const fits = loose ? !isValue(at.name) : inValues && isValue(at.name)
+  return fits ? O.none() : misplaced(moduleFaultOf({ loose, inValues }))(moduleTargetOf(at))
+}
+
+/**
+ * Where a file sits wrong in its package, if it does: none for a file in its place.
+ *
+ * @category models
+ */
+export interface Placement {
+  /** Data-last: the package first, for every file of it. */
+  (pkg: ModulePackage): (file: string) => O.Option<Misplaced>
+  /** Data-first: the file and its package. */
+  (file: string, pkg: ModulePackage): O.Option<Misplaced>
+}
+
+/** A placement that judges a file by its folders below the package's `root` and its name. */
+const placement = ({
+  root,
+  judge
+}: {
+  readonly root: "sourceRoot" | "testRoot"
+  readonly judge: (where: {
+    readonly segments: ReadonlyArray<string>
+    readonly name: string
+    readonly pkg: ModulePackage
+  }) => O.Option<Misplaced>
+}): Placement =>
+  dual(2, (file: string, pkg: ModulePackage): O.Option<Misplaced> =>
+    judge({ segments: O.getOrElse(below(file, pkg[root]), A.empty<string>), name: nameOf(file), pkg })
+  )
+
+/**
+ * Where a source file sits wrong in its package, if it does: none for a file in its place. The file is one
+ * `readsSource` reads.
+ *
+ * **Example** (Allowing a context file at the source root)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { ModulePackage, placeSource } from "./moduleFoldersCode.ts"
+ *
+ * const pkg = ModulePackage.make({
+ *   dir: "", sourceRoot: "src/", testRoot: "test/",
+ *   modules: ["Notices"], rootStems: ["Catalog"], entry: []
+ * })
+ * O.isNone(placeSource(pkg)("src/Catalog.data.ts")) // => true
+ * ```
+ *
+ * **Example** (Reporting an unrelated source at the root)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { ModulePackage, placeSource } from "./moduleFoldersCode.ts"
+ *
+ * const pkg = ModulePackage.make({
+ *   dir: "", sourceRoot: "src/", testRoot: "test/",
+ *   modules: ["Notices"], rootStems: ["Catalog"], entry: []
+ * })
+ * O.getOrThrow(placeSource("src/LazyScreen.atoms.ts", pkg)).fault // => "Root"
+ * ```
+ *
+ * @category getters
+ */
+export const placeSource: Placement = placement({
+  root: "sourceRoot",
+  judge: ({ segments, name, pkg }): O.Option<Misplaced> =>
+    A.length(segments) === 1
+      ? rootSourcePlace({ name, pkg })
+      : O.exists(A.head(segments), (first) => A.contains(pkg.modules, first))
+        ? moduleSourcePlace({ segments, name, pkg })
+        : misplaced(ModuleFault.Enum.Stray)(byStem(pkg)(name))
+})
 
 /**
  * Where a test sits wrong in its package, if it does: none for a test in `test/<Module>/` of a listed module. The
  * file is one `readsTest` reads.
  *
+ * **Example** (Accepting a test under its module)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { ModulePackage, placeTest } from "./moduleFoldersCode.ts"
+ *
+ * const pkg = ModulePackage.make({
+ *   dir: "", sourceRoot: "src/", testRoot: "test/",
+ *   modules: ["Notices"], rootStems: ["Catalog"], entry: []
+ * })
+ * O.isNone(placeTest(pkg)("test/Notices/Notice.test.ts")) // => true
+ * ```
+ *
+ * **Example** (Reporting a test outside its module)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { ModulePackage, placeTest } from "./moduleFoldersCode.ts"
+ *
+ * const pkg = ModulePackage.make({
+ *   dir: "", sourceRoot: "src/", testRoot: "test/",
+ *   modules: ["Notices"], rootStems: ["Catalog"], entry: []
+ * })
+ * O.getOrThrow(placeTest("test/LazyScreen.test.ts", pkg)).fault // => "Test"
+ * ```
+ *
  * @category getters
  */
-export const placeTest: {
-  /**
-   * Data-last. Check a file against the package layout.
-   *
-   * **Example** (Accepting a test under its module)
-   *
-   * ```ts
-   * import * as O from "effect/Option"
-   * import { ModulePackage, placeTest } from "./moduleFoldersCode.ts"
-   *
-   * const pkg = ModulePackage.make({
-   *   dir: "", sourceRoot: "src/", testRoot: "test/",
-   *   modules: ["Notices"], rootStems: ["Catalog"], entry: []
-   * })
-   * O.isNone(placeTest(pkg)("test/Notices/Notice.test.ts")) // => true
-   * ```
-   */
-  (pkg: ModulePackage): (file: string) => O.Option<Misplaced>
-  /**
-   * Data-first. Check a file against the package layout.
-   *
-   * **Example** (Reporting a test outside its module)
-   *
-   * ```ts
-   * import * as O from "effect/Option"
-   * import { ModulePackage, placeTest } from "./moduleFoldersCode.ts"
-   *
-   * const pkg = ModulePackage.make({
-   *   dir: "", sourceRoot: "src/", testRoot: "test/",
-   *   modules: ["Notices"], rootStems: ["Catalog"], entry: []
-   * })
-   * O.getOrThrow(placeTest("test/LazyScreen.test.ts", pkg)).fault // => "Test"
-   * ```
-   */
-  (file: string, pkg: ModulePackage): O.Option<Misplaced>
-} = dual(2, (file: string, pkg: ModulePackage): O.Option<Misplaced> => {
-  const segments = O.getOrElse(below(file, pkg.testRoot), A.empty<string>)
-  const name = nameOf(file)
-  return A.length(segments) > 1 && O.exists(A.head(segments), (first) => A.contains(pkg.modules, first))
-    ? O.none()
-    : moduleByStem(pkg.modules, stemOf(name)).pipe(
-        O.match({
-          onNone: () => chooseTestModule(pkg),
-          onSome: (module) => `to ${pkg.testRoot}${module}/${name}`
-        }),
-        misplaced(ModuleFault.Enum.Test)
-      )
+export const placeTest: Placement = placement({
+  root: "testRoot",
+  judge: ({ segments, name, pkg }): O.Option<Misplaced> =>
+    A.length(segments) > 1 && O.exists(A.head(segments), (first) => A.contains(pkg.modules, first))
+      ? O.none()
+      : moduleByStem(pkg.modules, stemOf(name)).pipe(
+          O.match({
+            onNone: () => chooseTestModule(pkg),
+            onSome: (module) => `to ${pkg.testRoot}${module}/${name}`
+          }),
+          misplaced(ModuleFault.Enum.Test)
+        )
 })
 
 /**
