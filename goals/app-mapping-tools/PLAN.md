@@ -26,9 +26,9 @@ authorized the browser and local server work required by this goal. Routine vali
 | 9 | Trial 4: the streaming fixture | 1b | 7 | done [trial 4](history/trial-4-streams.md#result) |
 | 10 | Trial 1: the driver | 2 | PR 1b merged | done [trial 1](history/trial-1-driver.md#result) |
 | 11 | Trial 2: the MCP servers under bunx | 2 | PR 1b merged | done [trial 2](history/trial-2-bunx.md) |
-| 12 | Trial 6: who asks for a source map, Firecrawl against a preview deploy among them | 2 | 10, 11 | doing [trial 6](history/trial-6-source-maps.md#result) |
+| 12 | Trial 6: who asks for a source map, Firecrawl against a preview deploy among them | 2 | 10, 11 | done [trial 6](history/trial-6-source-maps.md#result) |
 | 13 | The `explorer` skill and `map routes` | 2 | 10 | doing [Claude Code walk](history/2026-12-05-explorer-walk.md#result) |
-| 14 | Firecrawl's MCP server pinned; the skill's public-site section | 2 | 12 | doing [pinned](history/2026-12-08-firecrawl-pinned.md#step-14) |
+| 14 | Firecrawl's MCP server pinned; the skill's public-site section | 2 | 12 | done [pinned](history/2026-12-08-firecrawl-pinned.md#step-14) |
 | 15 | Playwright MCP 0.0.86 in its four places | 2 | 11 | done [trial 2](history/trial-2-bunx.md) |
 | 16 | `map components`; trial 5 | 3 | PR 2 merged | doing [trial 5](history/trial-5-fibers.md#result) |
 | 17 | Clips; design tokens | 3 | 12, 16 | done [clips](history/trial-5-fibers.md#clips) |

@@ -1,7 +1,7 @@
 ---
 type: History
 title: Trial 6, who asks for a source map
-description: On the own app's local preview built with source maps, no tool of the set asked for a .map file in the runs made; Lighthouse does when an audit that needs them runs, by a browser fetch that passes no route. Firecrawl, sent a preview's Access service token, listed no .map address, but the deploy has no source maps and its asset requests are not logged by path, so whether its browser asks for one where maps exist is not witnessed.
+description: On the own app's local preview built with source maps, no tool of the set asked for a .map file in the runs made; Lighthouse does when an audit that needs them runs, by a browser fetch that passes no route. Firecrawl, served the production build with its maps through a short tunnel, asked for none either.
 ---
 
 # Trial 6, who asks for a source map
@@ -26,7 +26,8 @@ Two findings bear on how the tools are used:
   (`dist/index.js`, `fetchRobotsRules` before the browser opens). It also opens a browser context of its own
   (`browser.newContext()`), which stayed under the guard's route, as trial 1 found for any client's context.
 
-**Firecrawl ran against a preview deploy, and the run cannot settle the question.** Its hosted crawler cannot reach
+**Firecrawl asked for no `.map` file either**, in a second run where the maps were served and every path logged
+(below, "Firecrawl through a tunnel"). Its first run, against a preview deploy, could not settle it. Its hosted crawler cannot reach
 this machine, and a preview deploy answers every path with a 302 to the Cloudflare Access login of the previews'
 account. Benjamin chose a preview service token
 ([decision](../../../explorations/app-mapping-tools/decisions/2026-12-08-firecrawl-reaches-a-preview-by-a-service-token.md)),
@@ -47,9 +48,10 @@ written anywhere but 1Password):
   from `Chrome/158` twice.
 - **05:52:07**, the policy and then the token were deleted through the API. The application's policies are back to
   its one email `allow` policy, neither token is in the account's list, and a curl with the old headers gets 401.
-  The 1Password item is left in place: deleting a vault item is Benjamin's.
+  The 1Password item is kept, as Benjamin chose, and its title now begins "REVOKED 2026-12-08" (his date; the
+  times here are UTC, already December 9): item `3ft6aljwoifsjmurq43de2oy7a` in the agent vault, no value printed.
 
-What the run shows, and what it does not:
+What the preview run shows, and what it does not:
 
 - **Firecrawl's crawler queued no `.map` address** (scrape links and crawl pages above).
 - **The deploy has no source maps.** `/assets/index-3k9jv8m8.js` carries no `sourceMappingURL`, and
@@ -60,10 +62,49 @@ What the run shows, and what it does not:
   account's `workersAssetsRequestsAdaptiveGroups` has no path and counted one request in the minute Firecrawl
   loaded the page and its bundle.
 
-So the brief's question, does Firecrawl ask for a source map where one is served, is still open. Answering it
-needs a target that serves maps and logs every path: the local logging preview reached through a tunnel, or a
-preview built with maps whose Worker sees every request. Either changes what is exposed or deployed, and is handed
-back to Benjamin.
+So that run left open whether Firecrawl asks for a source map where one is served, and Benjamin chose a short tunnel
+to a static server ([decision](../../../explorations/app-mapping-tools/decisions/2026-12-09-firecrawl-meets-source-maps-through-a-short-tunnel.md)).
+
+### Firecrawl through a tunnel
+
+The production build (`vite build --sourcemap` in `apps/inventory`, copied out of the worktree and the build removed)
+was served by a throwaway Bun server on `127.0.0.1:4190` that served only those static files, answered 404 for
+`/api/*` and for any missing file, fell back to `index.html` for paths with no extension, and logged every request.
+No API, Worker, sign-in or database stood behind it. A cloudflared quick tunnel with a random address exposed it.
+Times UTC, December 9:
+
+- **05:56:05**, the first tunnel request was refused by trycloudflare (429); nothing was exposed, Firecrawl's two
+  calls went to an empty address and failed with 400, and the server was stopped.
+- **06:03:17**, the second tunnel opened. **06:04:18**, Firecrawl's `/v2/scrape` of `/` (`maxAge: 0`), then a
+  `/v2/crawl` with `limit: 5`, no `excludePaths`. **06:04:37**, both finished.
+- **06:04:57**, the tunnel closed and the server stopped: open 1 minute 40 seconds.
+
+Every path the server logged (13 requests, none before Firecrawl's):
+
+| Time | Path | Status | Who |
+| --- | --- | --- | --- |
+| 06:04:19.436 | `/` | 200 | Firecrawl's browser (`Chrome/158`), document |
+| 06:04:19.636 | `/api/v1/identity/session` | 404 | browser, fetch |
+| 06:04:19.640 | `/assets/rolldown-runtime-BLXQ4ufn.js` | 200 | browser, script |
+| 06:04:19.643 | `/assets/index-DbsPBNfJ.js` | 200 | browser, script |
+| 06:04:19.644 | `/assets/index-B6UyX4TR.css` | 200 | browser, style |
+| 06:04:19.645 | `/theme-init.js` | 200 | browser, script |
+| 06:04:20.149 | `/api/auth/browser-accounts/remaining` | 404 | browser, fetch |
+| 06:04:20.154 | `/assets/SessionDecode.rules-diZQwcMY.js` | 200 | browser, script |
+| 06:04:20.154 | `/api/otlp/status` | 404 | browser, fetch |
+| 06:04:20.228 | `/assets/ibm-plex-sans-latin-wght-normal-IvpUvPa2.woff2` | 200 | browser, font |
+| 06:04:20.304 | `/api/v1/identity/session` | 404 | browser, fetch |
+| 06:04:21.882 | `/robots.txt` | 200 | crawler (`undici`) |
+| 06:04:22.644 | `/sitemap.xml` | 404 | crawler (`undici`) |
+
+**No `.map` path was asked**, although `index-DbsPBNfJ.js` and `SessionDecode.rules-diZQwcMY.js`, both loaded, end
+in a `sourceMappingURL` comment and both maps were there to serve. The scrape returned status 200 with the app's
+"Could not open the app" screen (its API answered 404) and the link `/#main` only. The crawl read `robots.txt` and
+`sitemap.xml`, then finished with no page and no credit, with Firecrawl's warning that `robots.txt` disallowed pages,
+though the file allows everything (`Disallow:` empty); so the crawl's own page fetch did not run, and its discovery
+asked for no map.
+
+So Firecrawl stays and Crawlee does not replace it (the brief's condition for `map crawl` is not met).
 
 ## What ran
 
@@ -97,6 +138,7 @@ Requests are the logged lines between one tool's marker and the next.
 | Lighthouse 13.6.0, library audit | `bunx lighthouse@13.6.0 --only-audits=js-libraries`, system Chrome headless | 11 | 0 | `js-libraries` was "notApplicable": js-library-detector found no library in this build |
 | Lighthouse 13.6.0, `valid-source-maps` (contrast) | the same with `--only-audits=valid-source-maps` | 13 | **2** | The browser fetched both maps; see the Result |
 | Firecrawl (hosted API, the MCP server's backend) | `/v2/scrape` and `/v2/crawl` (`limit: 5`) of preview `pr-1412`, Access service-token headers | not logged by path | 0 queued | The deploy has no maps and serves assets without the Worker; see the Result |
+| Firecrawl, through a tunnel | the same calls on the production build with its maps, behind a static server and a quick tunnel | 13 | 0 | The browser loaded two scripts naming their maps; the crawl read only `robots.txt` and `sitemap.xml` |
 
 ## What it means for each tool
 
@@ -110,8 +152,8 @@ Requests are the logged lines between one tool's marker and the next.
   or not at all") tokens come from computed styles in `map components`, and dembrandt is left for public pages.
 - **designlang** cannot work inside the guarded browser from its CLI; public pages only.
 - **Lighthouse**: the library audit only.
-- **Firecrawl**: stays, on public pages with `.map` excluded, as the explorer skill says; whether Crawlee replaces it
-  stays open until a run against a target that serves maps and logs every path.
+- **Firecrawl**: stays, on public pages with `.map` excluded all the same, as the explorer skill says; Crawlee does
+  not replace it.
 
 ## Evidence
 
@@ -137,11 +179,17 @@ repository. SHA-256:
 | `firecrawl-tail.jsonl`, `wrangler tail` of the preview's Worker | `bb212f6827e9ac789605d85c877179ea6f593fef274be749748b7eb70698ec2d` |
 | `assets-requests-0540-0600.json`, the account's asset-request counts | `dd84290a83204d5705a4feef85e1def9d1189029a064871d37595a94a2f91a41` |
 | `deploy-map-probe.txt` | `92021b63f97dcf373623e8aaea912823b921cd2abec12c1445404ec6ef949031` |
+| `tunnel-requests.jsonl`, the static server's log | `02d377c0b2445cc7135928a9f8ccacd8beee89db468f68a4dcf42ca5abd56440` |
+| `static-log.ts.txt`, the throwaway static server | `15a84879a7dc1f2e8cffe90599fe04331db9d71f7858f7f5403a3f686d8466a2` |
+| `tunnel-firecrawl-scrape.json` | `63afc83368ef0985907c99388b72858841f5688624a5b11b231f58023d5e5152` |
+| `tunnel-firecrawl-crawl.json` | `1865fe78bdc44ef92ec4dd9dc9dd9587d0b7c763a33b32c06e4cf78836c7b212` |
+| `tunnel-attempt-1/`, the refused tunnel's output | |
 
 ## Not checked
 
-- Firecrawl against a target that serves source maps and logs every path; its browser's own requests for static
-  files were not seen.
+- Firecrawl's crawl fetching a page: it stopped at `robots.txt`, so only the scrape rendered the page. The crawl
+  scrapes each page with the same engine, which was not seen doing so here.
+- Firecrawl on a signed-in page, or with a stack trace for a map to resolve.
 - Firecrawl through its MCP server: the hosted API it calls was used directly, since the server's tools take no
   request headers.
 - A console error thrown from the app's own bundle: the only error raised was from `evaluate_script`, whose stack has

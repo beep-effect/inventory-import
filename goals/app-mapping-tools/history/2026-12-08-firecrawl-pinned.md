@@ -1,7 +1,7 @@
 ---
 type: History
 title: Firecrawl's MCP server pinned, and where steps 12, 14, 17 and 22 stand
-description: Firecrawl's MCP server is pinned through bunx with its key as a 1Password reference and the explorer skill has its public-site section; trial 6's Firecrawl run, through a preview service token minted and revoked on December 9, queued no .map but met a deploy that serves none, so whether Crawlee replaces it stays open.
+description: Firecrawl's MCP server is pinned through bunx with its key as a 1Password reference and the explorer skill has its public-site section; trial 6 found Firecrawl asking for no .map file where maps were served and every path logged, so Crawlee does not replace it.
 ---
 
 # Firecrawl's MCP server pinned, and where steps 12, 14, 17 and 22 stand
@@ -26,11 +26,13 @@ sign-in host, a staging host or a support system, plain reads at the target's pa
 `docs/agents.md` names the server beside the skill. `bun run beep config-sync` was run in its write form; it added
 `@better-auth/api-key` to `.syncpackrc.json`'s catalog list, a gap the base already had.
 
-**Left:** the brief's condition, "if trial 6 shows Firecrawl asking for a source map, Crawlee 4.0.0 replaces it
-behind a `map crawl` command", cannot be read yet. [Trial 6](trial-6-source-maps.md#result) ran Firecrawl's hosted
-API on preview `pr-1412` with a service token (Benjamin's choice): its crawler queued no `.map` address, but the
-deploy serves no source maps and its static files are not logged by path, so whether Firecrawl's browser asks for a
-map where one is served was not witnessed. Firecrawl stays, and the skill says the question is open.
+**The brief's condition**, "if trial 6 shows Firecrawl asking for a source map, Crawlee 4.0.0 replaces it behind a
+`map crawl` command", is not met. [Trial 6](trial-6-source-maps.md#result) ran Firecrawl's hosted API twice. On
+preview `pr-1412`, reached with a service token (Benjamin's choice), its crawler queued no `.map` address, but that
+deploy serves no maps and logs no static path. Then, as Benjamin chose next, on the production build with its maps
+behind a static server that logged every path and a quick tunnel open 1 minute 40 seconds: its browser loaded two
+scripts naming their maps and asked for neither, and the crawl read only `robots.txt` and `sitemap.xml`. Firecrawl
+stays, and the skill says so.
 
 **The preview token, without values** (UTC, December 9, from the Cloudflare API):
 
@@ -42,15 +44,16 @@ map where one is served was not witnessed. Firecrawl stays, and the skill says t
   account-wide, nothing on staging or production.
 - 05:48:03 to 05:48:05, Firecrawl's scrape and crawl, the token sent as request headers from `op run`.
 - 05:52:07, the policy and the token deleted through the API; the application keeps only its email policy, neither
-  token is listed, and the old headers get 401. The 1Password item stays: deleting a vault item is Benjamin's.
+  token is listed, and the old headers get 401. The 1Password item (`3ft6aljwoifsjmurq43de2oy7a`) is kept, as
+  Benjamin chose, with a title that begins "REVOKED 2026-12-08".
 
 ## Where the four steps stand
 
 - **12, trial 6.** Eight tools run on the own app's local preview with source maps; none asked for a `.map` file.
-  Firecrawl, run on a preview deploy, queued none, but that deploy serves no maps and logs no static path. Left: a
-  Firecrawl run against a target that serves maps and logs every path, which changes what is exposed or deployed
-  and is Benjamin's. [Record](trial-6-source-maps.md).
-- **14.** Above. Left: the Crawlee condition, after that run.
+  Firecrawl asked for none either, served the production build with its maps through a short tunnel. Done.
+  [Record](trial-6-source-maps.md).
+- **14.** Above. Done: Firecrawl stays and no `map crawl` is built. Not seen: Firecrawl's crawl rendering a page
+  (it stopped at `robots.txt`).
 - **17.** A clip filmed by the Playwright CLI inside the browser `map capture` owns, cut to GIF by `map clip`; design
   tokens stay from computed styles, because dembrandt fetches `robots.txt` outside the browser.
   [Clips](trial-5-fibers.md#clips). `test/Clip.test.ts` has not run.

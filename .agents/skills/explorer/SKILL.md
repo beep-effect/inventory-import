@@ -128,10 +128,10 @@ fetches the pages from its own machines, so nothing here passes the guard: what 
   needs; a crawl of a whole site is asked of Benjamin first.
 - **Where the output goes.** Pages and links go to the target's map folder (`folders.map`), outside every repository.
 
-Whether Firecrawl itself asks for a `.map` file is still open: in trial 6
-(`goals/app-mapping-tools/history/trial-6-source-maps.md`) its crawler queued none on a preview deploy of this
-repository's app, but that deploy serves no source maps and does not log static requests by path. If it does ask,
-Crawlee 4.0.0 replaces it behind a `map crawl` command, and this section changes with it.
+Firecrawl itself asked for no `.map` file in trial 6 (`goals/app-mapping-tools/history/trial-6-source-maps.md`):
+served this repository's production build with its maps and every path logged, its browser loaded two scripts that
+name their maps and fetched neither. The exclusions above stay all the same. If a later run shows it asking, Crawlee
+4.0.0 replaces it behind a `map crawl` command, and this section changes with it.
 
 Other tools on public pages only, never on a signed-in target (trial 6): dembrandt (it fetches `robots.txt` from
 outside the browser), designlang (it opens a browser of its own), Playwright MCP and chrome-devtools-mcp (each opens

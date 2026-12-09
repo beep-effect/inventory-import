@@ -77,8 +77,9 @@ Pull request 1b:
 
 Pull request 2:
 
-- [ ] `history/` holds trial 1's record (the driver, with tool calls counted per driver and harness), trial 2's
+- [x] `history/` holds trial 1's record (the driver, with tool calls counted per driver and harness), trial 2's
       (each MCP server under bunx) and trial 6's (every tool, and whether it asked for a `.map` file).
+      [Trial 1](history/trial-1-driver.md), [trial 2](history/trial-2-bunx.md), [trial 6](history/trial-6-source-maps.md#result).
 - [ ] The `explorer` skill, walked on the own app from Claude Code, writes a state graph that
       `bun run beep map validate` accepts.
 - [ ] `@playwright/mcp` reads 0.0.86 in `.mcp.json`, `.codex/config.toml`, `.claude/agents/qa.md` and
