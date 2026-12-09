@@ -38,18 +38,18 @@ const sources: Record<string, string> = R.fromEntries(
 )
 
 /**
- * The raw text of a checked-in fixture, addressed relative to `test/fixtures/`
- * (for example `"multi-doc/pnpm-lock-shape.yaml"`).
+ * The raw text of a checked-in fixture, addressed by its folder and file name
+ * under the fixtures (a multi-document lockfile shape, for example).
  */
 export const fixtureText = (relative: string): string => O.getOrThrow(R.get(fixtures, `./fixtures/${relative}`))
 
 /**
- * The raw text of a package source module, addressed relative to `src/`
- * (for example `"YamlLint.ts"` or `"internal/rules/truthy.ts"`).
+ * The raw text of a package source module, addressed by its path under the
+ * package's sources (the lint facade or one built-in rule, for example).
  */
 export const sourceText = (relative: string): string => O.getOrThrow(R.get(sources, `../src/${relative}`))
 
-/** Every `.ts` module under `src/internal/rules/`, as `internal/rules/<file>` paths. */
+/** Every built-in rule module, as its path under the package's sources. */
 export const ruleSourcePaths: ReadonlyArray<string> = A.map(
   A.filter(R.keys(sources), Str.startsWith("../src/internal/rules/")),
   Str.slice("../src/".length)

@@ -5,6 +5,7 @@ import * as Str from "effect/String"
 
 import { parse } from "yaml"
 
+import { LiteralKit } from "@beep/schema/LiteralKit"
 import type { YamlNode } from "@beep/yaml/YamlNode"
 import { YamlMap, YamlPair, YamlScalar, YamlSeq } from "@beep/yaml/YamlNode"
 
@@ -32,7 +33,9 @@ const document = (
 const map = (key: YamlNode, value: YamlNode | null, extra: Partial<YamlMap> = {}) =>
   YamlMap.make({ items: [YamlPair.make({ key, value })], style: "block", offset: 0, length: 1, ...extra })
 
-type CollectionStyle = "block" | "flow"
+// literal-case: YAML's own names for the two collection styles
+const CollectionStyle = LiteralKit(["block", "flow"])
+type CollectionStyle = typeof CollectionStyle.Type
 type CollectionMetadata = { readonly tag?: string; readonly anchor?: string }
 
 const metadataPrefix = (extra: CollectionMetadata): string =>

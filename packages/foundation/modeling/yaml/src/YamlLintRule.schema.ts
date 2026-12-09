@@ -7,8 +7,8 @@
  * Cycle firewall: built-in rules must construct `YamlLintDiagnostic` while the
  * facade must import the built-in catalog — one module owning both would close the cycle
  * `YamlLint → rules → YamlLint` (`noImportCycles` is error-level). So the
- * model lives here, `src/internal/rules/*` import it, and `YamlLint.ts`
- * (config + facade) imports both. Nothing imports this module back.
+ * model lives here, the built-in rules import it, and the `YamlLint`
+ * module (config + facade) imports both. Nothing imports this module back.
  *
  * @packageDocumentation
  */

@@ -1,9 +1,8 @@
 /**
  * Test data loader for the official yaml-test-suite.
  *
- * Reads raw fixture files from the vendored corpus at
- * `test/fixtures/yaml-test-suite/` (pinned to one data release; VENDORED.md
- * there names it), as bytes, so no line ending is rewritten.
+ * Reads raw fixture files from the vendored yaml-test-suite corpus among the
+ * package's fixtures (pinned to one data release, which its notes name), as bytes, so no line ending is rewritten.
  */
 
 import * as A from "effect/Array"
@@ -181,8 +180,8 @@ function loadCase(id: string, yaml: string): TestCase {
 /**
  * Load all test cases from the yaml-test-suite data directory.
  *
- * Handles both flat test directories (e.g., `229Q/in.yaml`) and
- * multi-case directories with numbered subdirectories (e.g., `3RLN/00/`, `3RLN/01/`).
+ * Handles both flat test directories (a case id holding its input) and
+ * multi-case directories with numbered subdirectories, one per case.
  */
 export function loadAllTestCases(): TestCase[] {
   const cases = A.map(

@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest"
-import { assertSuccess, assertTrue } from "@effect/vitest/utils"
+import { assertSuccess } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -125,7 +125,10 @@ describe("compact block sequences in sequence-item mappings", () => {
     Effect.sync(() => {
       for (const input of ["- a:\n  - 0\n  b: 1\n  - 2\n", "- a: 1\n  - 0\n", "- a:\n  - 0\n  b:\n  - 1\n - 2\n"]) {
         assert.throws(() => parse(input))
-        assertTrue(Result.isFailure(Yaml.parseResult(input)), input)
+        Result.match(Yaml.parseResult(input), {
+          onFailure: () => assert.isTrue(true),
+          onSuccess: () => assert.fail(`expected ${input} to be refused`)
+        })
       }
     })
   )

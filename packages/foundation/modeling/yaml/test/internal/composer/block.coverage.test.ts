@@ -5,6 +5,7 @@ import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 
+import { LiteralKit } from "@beep/schema/LiteralKit"
 import { YamlAlias, YamlMap, YamlPair, YamlScalar, YamlSeq } from "@beep/yaml/YamlNode"
 
 import type { SemanticItem } from "../../../src/internal/composer/block.ts"
@@ -54,7 +55,9 @@ const wrapper = (type: CstNodeType, text: string, children?: ReadonlyArray<CstNo
   ...(children === undefined ? {} : { children })
 })
 
-type PropertyType = "tag" | "anchor"
+// literal-case: the property names of a YAML node, as the composer's metadata spells them
+const PropertyType = LiteralKit(["tag", "anchor"])
+type PropertyType = typeof PropertyType.Type
 
 const nestedEmptyKeyChildren = (type: PropertyType, prefix: string) => {
   const isTag = type === "tag"

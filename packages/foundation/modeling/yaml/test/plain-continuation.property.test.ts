@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest"
-import { assertSuccess, assertTrue } from "@effect/vitest/utils"
+import { assertSuccess } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -90,7 +90,10 @@ describe("plain-scalar continuation lines", () => {
     Effect.sync(() => {
       for (const input of ['a: x\n  "y": 1\n', "a: x\n  'y': 1\n", 'a: x\n\t"y"\nb: 1\n']) {
         assert.throws(() => parse(input))
-        assertTrue(Result.isFailure(Yaml.parseResult(input)), input)
+        Result.match(Yaml.parseResult(input), {
+          onFailure: () => assert.isTrue(true),
+          onSuccess: () => assert.fail(`expected ${input} to be refused`)
+        })
       }
     })
   )

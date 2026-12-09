@@ -63,7 +63,7 @@ export class RawYamlDocument extends S.Opaque<RawYamlDocument, { readonly brand:
     /**
      * Leading document comment: own-line comments AHEAD of a `---` marker. A
      * header with no marker, or one after the marker, belongs to the content
-     * instead — see `attachHeaderToFirstEntry` in composer/document.ts.
+     * instead — see `attachHeaderToFirstEntry`.
      *
      */
     commentBefore: S.optionalKey(S.String).pipe(
