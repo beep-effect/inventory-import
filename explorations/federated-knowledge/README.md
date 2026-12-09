@@ -4,7 +4,7 @@ title: Federated knowledge
 description: A knowledge domain where a person or an agent proposes an evidence-backed claim about a work item, a reviewer publishes it for a team, and a correction keeps both what was true and what was known.
 status: active
 stage: shape
-next: "the design documents in design/ are being written and put through a review-and-fix loop; then a review by the other providers, Benjamin's answers to what the documents leave open, and the brief."
+next: "the seven design documents in design/ are written and checked once by one model; owed: the five-lens review by other providers, Benjamin's answers to the open questions (reason codes first), then the brief."
 ---
 
 # Federated knowledge
@@ -77,9 +77,22 @@ prints them):
 - [The primitives are built in the first goal, after the brief](decisions/2026-12-09-the-primitives-are-built-in-the-first-goal.md).
 - [The review load is measured before it is capped](decisions/2026-12-09-the-review-load-is-measured-before-it-is-capped.md).
 
+## Design
+
+[The spine](design/00-spine.md) holds the one set of names every design document uses. The six documents built on
+it: [architecture](design/01-architecture.md), [domain design](design/02-domain-design.md),
+[product requirements](design/03-product-requirements.md),
+[entity model and data dictionary](design/04-entity-model-and-data-dictionary.md),
+[taxonomy and words](design/05-taxonomy-and-words.md) and
+[build, vendor and the phased plan](design/06-build-vendor-and-phased-plan.md), which lists goal 1's first forty
+tests in order. One model wrote and checked them; the review by the other providers has not run.
+
 ## Open questions
 
-What the design documents leave open is collected when their review loop ends, and goes to Benjamin.
+Each design document ends with "Open, for Benjamin". Those marked "before goal 1" in
+[the plan](design/06-build-vendor-and-phased-plan.md#open-for-benjamin) come first: the reason codes, Unknown as a
+claimed state, and what happens to a row's other proposals when one is accepted. The spine's list of ten is the
+full set.
 
 ## Trail
 
@@ -94,3 +107,6 @@ What the design documents leave open is collected when their review loop ends, a
   `apps/model`, a witness for every Cleared, publications as fields with a closed reason, no caps before a month of
   measurement, reads only when asked, one labelled support set, no offline queue, and numbers per agent on a
   private page. The design documents started.
+- 2026-12-09: the spine and the six design documents written. The planned workflow stopped after the spine on the
+  Claude weekly limit; the six documents were then written and checked for links, line length and consistency in one
+  session, and three defects fixed. The review by the other providers is owed.
