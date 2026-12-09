@@ -923,18 +923,23 @@ describe("what the gate reads", () => {
     ])
   })
 
-  it("holds back on a red required check before a running one, and on nothing once every one has passed", () => {
-    const encode = S.encodeSync(RequiredHold)
-    const kindOf = (checks: ReadonlyArray<CiJob>) =>
-      O.map(
-        requiredHold({ number: 452, head: HEAD, checks }),
-        (hold): RequiredHold.Encoded["kind"] => encode(hold).kind
-      )
-    expect(kindOf([running("Check, test and build"), red(SIMILAR_CODE)])).toEqual(O.some("Red"))
-    expect(kindOf([passing("Check, test and build"), running(SIMILAR_CODE)])).toEqual(O.some("Running"))
-    expect(kindOf([passing("Check, test and build"), passing(SIMILAR_CODE)])).toEqual(O.none())
-    expect(kindOf([])).toEqual(O.none())
-  })
+  it.effect(
+    "holds back on a red required check before a running one, and on nothing once every one has passed",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const kindOf = Effect.fnUntraced(function* (
+        checks: ReadonlyArray<CiJob>
+      ): Effect.fn.Return<O.Option<RequiredHold.Encoded["kind"]>, S.SchemaError> {
+        const hold = requiredHold({ number: 452, head: HEAD, checks })
+        if (O.isNone(hold)) return O.none()
+        const wire: RequiredHold.Encoded = yield* S.encodeEffect(RequiredHold)(hold.value)
+        return O.some(wire.kind)
+      })
+      expect(yield* kindOf([running("Check, test and build"), red(SIMILAR_CODE)])).toEqual(O.some("Red"))
+      expect(yield* kindOf([passing("Check, test and build"), running(SIMILAR_CODE)])).toEqual(O.some("Running"))
+      expect(yield* kindOf([passing("Check, test and build"), passing(SIMILAR_CODE)])).toEqual(O.none())
+      expect(yield* kindOf([])).toEqual(O.none())
+    })
+  )
 
   it("reads the main a run tested from its step's name, and only a full commit", () => {
     expect(testedMainOf(["Run actions/checkout@v4", `${TESTED_MAIN_STEP}${MAIN_A}`])).toEqual(O.some(MAIN_A))
