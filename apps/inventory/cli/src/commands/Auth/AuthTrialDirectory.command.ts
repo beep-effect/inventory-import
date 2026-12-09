@@ -27,15 +27,14 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 import { UnknownValue } from "@beep/schema/Wire"
 
+import { IntegrationHost } from "@inventory/access-host/IntegrationStage"
+
 import { $I } from "../../../../src/internal/identity.ts"
 import { CommandFailed } from "../../Cli.errors.ts"
 import { example } from "../../Door.data.ts"
 
 const failed = (message: string) => CommandFailed.make({ message })
 
-const trialHost = S.String.check(
-  S.isPattern(/^inventory-website-auth-integration-[a-z0-9-]+\.[a-z0-9-]+\.workers\.dev$/)
-)
 const coreUser = "urn:ietf:params:scim:schemas:core:2.0:User"
 const coreGroup = "urn:ietf:params:scim:schemas:core:2.0:Group"
 const patchOp = "urn:ietf:params:scim:api:messages:2.0:PatchOp"
@@ -111,7 +110,7 @@ const decoded = <A>(input: {
 
 /** The deployed site's SCIM routes and Dana's two memberships on its D1 roster, from the run's settings. */
 const trial = Effect.gen(function* () {
-  const host = yield* Config.schema(trialHost, "AUTH_INTEGRATION_TURNSTILE_HOST")
+  const host = yield* Config.schema(IntegrationHost, "AUTH_INTEGRATION_TURNSTILE_HOST")
   const token = yield* Config.Redacted("AUTH_INTEGRATION_SCIM_TOKEN")
   const accountId = yield* Config.NonEmptyString("CLOUDFLARE_ACCOUNT_ID")
   const databaseId = yield* Config.NonEmptyString("AUTH_INTEGRATION_ROSTER_ID")

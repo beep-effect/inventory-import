@@ -9,7 +9,7 @@ on:
         default: providers
         options:
           - providers
-          - widget-bindings
+          - plugin-checks
 
 permissions:
   contents: read
@@ -43,9 +43,9 @@ jobs:
           AUTH_INTEGRATION_NEON_ORG: ${{ vars.AUTH_INTEGRATION_NEON_ORG }}
           NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
 
-  widget:
-    name: Apply and read the dedicated widget stage
-    if: github.ref == 'refs/heads/main' && inputs.proof == 'widget-bindings'
+  stage:
+    name: Apply the integration stage and run its plugin checks
+    if: github.ref == 'refs/heads/main' && inputs.proof == 'plugin-checks'
     needs: providers
     environment: auth-integration
     runs-on: ubuntu-latest
@@ -60,6 +60,8 @@ jobs:
       AUTH_INTEGRATION_RESEND_FROM: ${{ secrets.AUTH_INTEGRATION_RESEND_FROM }}
       AUTH_INTEGRATION_MAILBOX: ${{ secrets.AUTH_INTEGRATION_MAILBOX }}
       AUTH_INTEGRATION_RESEND_SEND_KEY: ${{ secrets.AUTH_INTEGRATION_RESEND_SEND_KEY }}
+      # The stage's one named operator, a seeded account; the deploy binds it as AUTH_OPERATOR_EMAILS.
+      AUTH_INTEGRATION_OPERATOR_EMAILS: operator@inventory-trial.invalid
       NO_COLOR: "1"
     steps:
       - uses: actions/checkout@v7
@@ -89,26 +91,20 @@ jobs:
           printf '::add-mask::%s\n' "$scim"
           printf 'AUTH_INTEGRATION_SCIM_TOKEN=%s\n' "$scim" >> "$GITHUB_ENV"
           echo "started=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
-      - name: Create the isolated stores and workers.dev site
-        timeout-minutes: 40
-        run: |
-          bunx --no-install alchemy deploy --stage auth-integration --yes
-          bunx --no-install alchemy state read inventory/auth-integration/output > "$RUNNER_TEMP/first.json"
-          bun run --silent beep app auth trial-outputs --file "$RUNNER_TEMP/first.json" >> "$GITHUB_ENV"
-      - name: Bind the managed widget to the site's assigned hostname
-        timeout-minutes: 40
-        run: |
-          bunx --no-install alchemy deploy --stage auth-integration --yes
-          bunx --no-install alchemy state read inventory/auth-integration/output > "$RUNNER_TEMP/second.json"
-          mkdir "$RUNNER_TEMP/trial-receipt"
-          bun run --silent beep app auth trial-outputs --file "$RUNNER_TEMP/second.json" --widget > "$RUNNER_TEMP/trial-receipt/ids.env"
-      - name: Verify both applies identify the same stores and site
+      - name: Mask the seeded reviewer's and operator's passwords
         shell: bash
         run: |
           set -euo pipefail
-          # The second apply must retain the entire first deployment and add only its widget.
-          bun run --silent beep app auth trial-outputs --file "$RUNNER_TEMP/first.json" > "$RUNNER_TEMP/first.env"
-          grep -v '^AUTH_INTEGRATION_TURNSTILE_SITE_KEY=' "$RUNNER_TEMP/trial-receipt/ids.env" | diff - "$RUNNER_TEMP/first.env"
+          reviewer=$(openssl rand -hex 24) operator=$(openssl rand -hex 24)
+          printf '::add-mask::%s\n' "$reviewer" "$operator"
+          printf 'AUTH_INTEGRATION_REVIEWER_PASSWORD=%s\nAUTH_INTEGRATION_OPERATOR_PASSWORD=%s\n' "$reviewer" "$operator" >> "$GITHUB_ENV"
+      - name: Create the isolated stores and the pinned workers.dev site
+        timeout-minutes: 40
+        run: |
+          bunx --no-install alchemy deploy --stage auth-integration --yes
+          ALCHEMY_LOG_LEVEL=error bunx --no-install alchemy state read inventory/auth-integration/output > "$RUNNER_TEMP/outputs.json"
+          mkdir "$RUNNER_TEMP/trial-receipt"
+          bun run --silent beep app auth trial-outputs --file "$RUNNER_TEMP/outputs.json" > "$RUNNER_TEMP/trial-receipt/ids.env"
           cat "$RUNNER_TEMP/trial-receipt/ids.env" >> "$GITHUB_ENV"
       - name: Verify provider ownership and retain the observed deployment
         run: |
@@ -128,11 +124,26 @@ jobs:
         run: bun run --silent beep app auth trial --prepare
       - name: Run the directory lifecycle and read the roster back (step 14)
         run: bun run --silent beep app auth trial-directory
+      - name: Read the reference documents, the refusal languages and the last login mark (step 2)
+        run: bun run --silent beep app auth trial-reference
+      - name: Read the JWT key set, the closed token route and the MCP metadata (step 15)
+        run: bun run --silent beep app auth trial-tokens
+      - name: Issue, read back and remove a Prairie organization key (step 17)
+        run: bun run --silent beep app auth trial-keys
+      - name: Refuse an organization admin and record the operator's sign-in as Dana (step 12)
+        run: bun run --silent beep app auth trial-operators
+      - name: Add, use and remove a passkey through a virtual authenticator (step 8)
+        run: bun run --silent beep app auth trial-passkey
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+      - name: Redeem, reuse and expire email codes read back from Resend (step 7)
+        timeout-minutes: 15
+        run: bun run --silent beep app auth trial-email-code
 
-  remove-widget:
+  remove-stage:
     name: Remove the dedicated stage and verify its resource IDs
-    if: always() && github.ref == 'refs/heads/main' && needs.widget.outputs.started == format('{0}-{1}', github.run_id, github.run_attempt)
-    needs: widget
+    if: always() && github.ref == 'refs/heads/main' && needs.stage.outputs.started == format('{0}-{1}', github.run_id, github.run_attempt)
+    needs: stage
     environment: auth-integration
     runs-on: ubuntu-latest
     timeout-minutes: 45

@@ -11,6 +11,8 @@ options:
 recommended: "Pin the Worker name"
 answer: "Pin the Worker name"
 decides: goals/better-auth-plugins#4
+governs:
+  - packages/infra/src/Inventory.stack.ts
 ---
 
 # The integration stage's site Worker has a pinned name on workers.dev

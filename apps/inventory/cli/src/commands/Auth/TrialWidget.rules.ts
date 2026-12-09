@@ -1,5 +1,5 @@
 /**
- * Compare a deployed trial widget and its Worker bindings with the expected public site.
+ * Compare the trial's Turnstile bindings with the key the integration stage binds.
  *
  * @packageDocumentation
  */
@@ -7,7 +7,6 @@
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 
-import type * as Turnstile from "@distilled.cloud/cloudflare/turnstile"
 import type * as Workers from "@distilled.cloud/cloudflare/workers"
 
 type Bindings = Workers.ScriptsScriptAndVersionSettingsGetResponseBindingsList
@@ -41,23 +40,3 @@ export const trialWidgetBindingProblem = (input: {
     ? O.none()
     : O.some("The site requires the stage widget's public key and secret binding.")
 }
-
-/**
- * Whether the provider accepts this single site with managed challenges and pre-clearance off.
- *
- * @category rules
- */
-export const matchesTrialWidget = ({
-  widget,
-  hostname,
-  sitekey
-}: {
-  readonly widget: Pick<Turnstile.GetWidgetResponse, "domains" | "mode" | "clearanceLevel" | "sitekey">
-  readonly hostname: string
-  readonly sitekey: string
-}): boolean =>
-  widget.sitekey === sitekey &&
-  widget.mode === "managed" &&
-  widget.clearanceLevel === "no_clearance" &&
-  widget.domains.length === 1 &&
-  widget.domains[0] === hostname

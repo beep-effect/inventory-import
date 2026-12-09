@@ -37,6 +37,7 @@ import type { AuthPluginDeclaration } from "./AuthComposition.config.ts"
 import { AuthStore, composeAuth } from "./AuthComposition.config.ts"
 import { authOptions } from "./AuthOptions.config.ts"
 import { authPlugins } from "./AuthPlugins.config.ts"
+import { withAuthReference } from "./AuthReference.config.ts"
 import { applyDirectoryIntent, directoryPlugins } from "./DirectoryHandoff.adapter.ts"
 import { configuredProviders, googleOneTap } from "./SocialSignIn.config.ts"
 import { directoryAdapterOptions, trialBrowserDatabase, trialDatabase } from "./TrialPostgres.config.ts"
@@ -95,6 +96,27 @@ const browserPaths = HashSet.fromIterable([
 ])
 
 /**
+ * The plugin routes the integration stage serves when its own config turns them on (`AUTH_TRIAL_PLUGIN_ROUTES`):
+ * OpenAPI, teams and defined roles, admin, OAuth and MCP with the JWT key set, API keys, and the password routes HIBP
+ * guards. Sign-up and the reset by link stay closed.
+ */
+const pluginPrefixes = [
+  "/api/auth/open-api/",
+  "/api/auth/organization/",
+  "/api/auth/admin/",
+  "/api/auth/mcp/",
+  "/api/auth/oauth2/",
+  "/api/auth/.well-known/",
+  "/api/auth/api-key/"
+]
+const pluginPaths = HashSet.fromIterable(["/api/auth/jwks", "/api/auth/token", "/api/auth/change-password"])
+
+/** The browser list always; the plugin routes too while the stage's switch is on. */
+const servedPaths = (pluginRoutes: boolean) => (path: string) =>
+  HashSet.has(browserPaths, path) ||
+  (pluginRoutes && (HashSet.has(pluginPaths, path) || A.some(pluginPrefixes, (prefix) => Str.startsWith(prefix)(path))))
+
+/**
  * Runs the installed SCIM plugin against the session view and applies acknowledged directory writes through
  * D1 Access. A failed handoff returns a retryable error while both Workers withhold the pending grant.
  *
@@ -107,6 +129,8 @@ export const trialSignIn = (input: {
   readonly delivery: O.Option<SignInCodeDeliveryShape>
   readonly challenge: O.Option<AuthPluginDeclaration>
   readonly production: boolean
+  /** The integration stage's own switch: serve the plugin routes and check passwords against HIBP. */
+  readonly pluginRoutes: boolean
 }) =>
   Layer.effect(
     BetterAuth,
@@ -135,7 +159,7 @@ export const trialSignIn = (input: {
             baseURL: resolved.baseURL,
             secureCookies: resolved.secureCookies,
             rateLimit: true,
-            pwnedPasswordCheck: false,
+            pwnedPasswordCheck: input.pluginRoutes,
             mayCreateAccount: O.some(() => false),
             passwordToVerify: O.none(),
             backgroundTasks: O.none(),
@@ -143,7 +167,7 @@ export const trialSignIn = (input: {
             logContext,
             providers
           })
-          return composeAuth({
+          const composed = composeAuth({
             rules,
             store: AuthStore.Enum.Postgres,
             declared: authPlugins({
@@ -158,6 +182,7 @@ export const trialSignIn = (input: {
               oneTap: googleOneTap(providers.google)
             })
           })
+          return input.pluginRoutes && !directory ? withAuthReference(composed) : composed
         })
       const authFor = (target: Parameters<typeof make>[0]) =>
         Layer.build(make(target)).pipe(
@@ -183,7 +208,7 @@ export const trialSignIn = (input: {
         const path = new URL(request.url).pathname
         const directory = Str.startsWith("/api/auth/scim/v2/")(path)
         const sso = path === "/api/auth/sign-in/sso" || Str.startsWith("/api/auth/sso/")(path)
-        if (!directory && !sso && !HashSet.has(browserPaths, path)) return new Response(null, { status: 404 })
+        if (!directory && !sso && !servedPaths(input.pluginRoutes)(path)) return new Response(null, { status: 404 })
         const pool = yield* input.connection
         const auth = yield* authFor({ pool, directory })
         const response = yield* auth.handle(request)

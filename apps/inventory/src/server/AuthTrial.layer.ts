@@ -17,6 +17,7 @@ import { BetterAuth } from "@beep/better-auth/BetterAuth"
 import { trialDirectory } from "@inventory/access-host/DirectoryHandoff"
 import type { AccessLive } from "@inventory/access-host/Host"
 import { AccessAdaptersD1, accessServices } from "@inventory/access-host/Host"
+import { integrationSwitches } from "@inventory/access-host/IntegrationStage"
 import { trialConnection } from "@inventory/access-host/TrialPostgres"
 import { trialSignIn } from "@inventory/access-host/TrialSignIn"
 import { trialTurnstile } from "@inventory/access-host/TrialTurnstile"
@@ -49,6 +50,7 @@ export const trialSite = ({
     | "AUTH_RESEND_TO"
     | "AUTH_SCIM_TOKEN"
     | "AUTH_TRIAL_ACCESS_ONLY"
+    | "AUTH_TRIAL_PLUGIN_ROUTES"
   >
   readonly http: HttpClient.HttpClient
   readonly hyperdrive: Hyperdrive
@@ -62,19 +64,28 @@ export const trialSite = ({
     recipient: bindings.AUTH_RESEND_TO,
     http
   })
+  // The integration stage's own config turns on the test keys and the plugin routes; anywhere else either is refused.
+  const switches = integrationSwitches({
+    baseURL: bindings.BETTER_AUTH_URL,
+    sitekey: bindings.AUTH_TURNSTILE_SITE_KEY,
+    secret: bindings.AUTH_TURNSTILE_SECRET,
+    pluginRoutes: bindings.AUTH_TRIAL_PLUGIN_ROUTES
+  })
   const widget = trialTurnstile({
+    testKeys: Result.isSuccess(switches) && switches.success.testKeys,
     baseURL: bindings.BETTER_AUTH_URL,
     sitekey: bindings.AUTH_TURNSTILE_SITE_KEY,
     secret: O.map(O.fromUndefinedOr(bindings.AUTH_TURNSTILE_SECRET), Redacted.make)
   })
   const auth =
-    ready && Result.isSuccess(widget) && hasText(bindings.AUTH_SCIM_TOKEN)
+    ready && Result.isSuccess(widget) && Result.isSuccess(switches) && hasText(bindings.AUTH_SCIM_TOKEN)
       ? trialSignIn({
           connection,
           d1: bindings.DB,
           production: import.meta.env.PROD,
           credential: Redacted.make(bindings.AUTH_SCIM_TOKEN),
           challenge: widget.success,
+          pluginRoutes: switches.success.pluginRoutes,
           delivery
         })
       : Invariant.make({ message: "The authentication trial is missing a required binding." }).pipe(

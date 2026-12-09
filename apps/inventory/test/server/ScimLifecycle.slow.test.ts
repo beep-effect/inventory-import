@@ -159,6 +159,7 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))(
                 http: noNetwork,
                 limit: AddressLimit.open,
                 auth: trialSignIn({
+                  pluginRoutes: false,
                   challenge: O.none(),
                   d1: source,
                   connection: Effect.succeed(pool),

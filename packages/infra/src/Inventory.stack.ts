@@ -16,6 +16,7 @@
 
 import * as A from "effect/Array"
 import * as Config from "effect/Config"
+import * as ConfigProvider from "effect/ConfigProvider"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
@@ -70,7 +71,14 @@ import {
   testPasswordOf,
   withoutModelKeyFlag
 } from "./StagePlan.rules.ts"
-import { authIntegration, trialEmail, trialResend, trialTurnstile } from "./internal/authIntegration.ts"
+import {
+  authIntegration,
+  integrationSiteWorker,
+  integrationSwitchRefusal,
+  integrationSwitches,
+  trialEmail,
+  trialResend
+} from "./internal/authIntegration.ts"
 import { exactTrueOf, inWorkflow, refusalsAsConfig, secretOf, signUpListOf, textOf } from "./internal/deployment.ts"
 import { $I } from "./internal/identity.ts"
 import {
@@ -187,8 +195,9 @@ const trialResources = Effect.gen(function* () {
   const email = inbox && O.isNone(resend) ? yield* Effect.asSome(trialEmail) : O.none()
   const accessOnly = StagePlan.guards.AuthAccess(plan)
   const trial = accessOnly || inbox ? yield* Effect.asSome(authIntegration) : O.none()
-  const widget = O.isSome(resend) ? yield* trialTurnstile : O.none()
-  return { resend, widget, email, accessOnly, trial }
+  // The integration stage on workers.dev turns on its own two switches: the Turnstile test keys and the plugin routes.
+  const switches = O.isSome(resend)
+  return { resend, switches, email, accessOnly, trial }
 })
 
 const workerSignInSecret = Effect.gen(function* () {
@@ -273,7 +282,7 @@ export const inventory = Effect.gen(function* () {
   const path = yield* Path.Path
   const app = path.resolve(import.meta.dirname, "../../../apps/inventory")
 
-  const { resend, widget, email, accessOnly, trial } = yield* trialResources
+  const { resend, switches, email, accessOnly, trial } = yield* trialResources
 
   const database = yield* Cloudflare.D1.Database("Database", {
     migrations: path.join(app, "migrations"),
@@ -404,8 +413,10 @@ export const inventory = Effect.gen(function* () {
     )
   )
 
+  // decision: 2026-12-09-pin-the-integration-worker-name
+  const websiteName = switches ? O.some(integrationSiteWorker) : named("website")
   const websiteProps = {
-    ...O.match(named("website"), { onNone: () => ({}), onSome: (name) => ({ name }) }),
+    ...O.match(websiteName, { onNone: () => ({}), onSome: (name) => ({ name }) }),
     // Written out: `enable_request_signal` exposes client disconnects through `Request.signal`. Better Auth's password hashing needs `nodejs_compat`, and Alchemy does not add it for this date.
     compatibility: { date: "2026-11-01", flags: ["nodejs_compat" as const, "enable_request_signal" as const] },
     observability: O.match(destinations, {
@@ -467,10 +478,8 @@ export const inventory = Effect.gen(function* () {
         onNone: () => ({}),
         onSome: ({ from, mailbox, key }) => ({ AUTH_EMAIL_FROM: from, AUTH_RESEND_TO: mailbox, AUTH_RESEND_KEY: key })
       }),
-      ...O.match(widget, {
-        onNone: () => ({}),
-        onSome: (widget) => ({ AUTH_TURNSTILE_SITE_KEY: widget.sitekey, AUTH_TURNSTILE_SECRET: widget.secret })
-      }),
+      // decision: 2026-12-09-integration-stage-test-keys-and-routes
+      ...(switches ? integrationSwitches : {}),
       BETTER_AUTH_SECRET: signInSecret,
       ...googleEnv,
       ...microsoftEnv,
@@ -495,6 +504,12 @@ export const inventory = Effect.gen(function* () {
       ...localSettings
     }
   }
+  const refused = integrationSwitchRefusal({
+    integration: StagePlan.guards.AuthIntegration(plan),
+    bindings: websiteProps.env
+  })
+  if (O.isSome(refused))
+    return yield* Effect.fail(new Config.ConfigError(new ConfigProvider.SourceError({ message: refused.value })))
   const assets = { notFoundHandling: "single-page-application" as const, runWorkerFirst: ["/api/*"] }
   const website = yield* previewBuild
     ? Cloudflare.Worker("Website", {
@@ -539,7 +554,7 @@ export const inventory = Effect.gen(function* () {
     stage: plan.stage,
     url: website.url,
     ...O.match(docs, { onNone: () => ({}), onSome: ({ url }) => ({ docs: url }) }),
-    ...O.getSomesStruct({ authTurnstileSiteKey: O.map(widget, (widget) => widget.sitekey) }),
+    ...(switches ? { authTurnstileSiteKey: integrationSwitches.AUTH_TURNSTILE_SITE_KEY } : {}),
     ...O.match(trial, {
       onNone: () => ({}),
       onSome: ({ branch, project, connection }) => ({

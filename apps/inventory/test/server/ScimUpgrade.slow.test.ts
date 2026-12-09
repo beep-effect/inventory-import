@@ -323,6 +323,7 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
                     Layer.provideMerge(Layer.merge(AccessAdaptersD1, guarded))
                   ),
                 auth: trialSignIn({
+                  pluginRoutes: false,
                   challenge: O.none(),
                   d1: source,
                   connection: Effect.succeed(pool),

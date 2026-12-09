@@ -15,7 +15,7 @@ import { CommandFailed } from "../src/Cli.errors.ts"
 import { authTrialDirectoryCommand } from "../src/commands/Auth/AuthTrialDirectory.command.ts"
 import { ranAgainst } from "./support/folder.ts"
 
-const host = "inventory-website-auth-integration-proof.account.workers.dev"
+const host = "inventory-website-auth-integration.account.workers.dev"
 const env = {
   AUTH_INTEGRATION_TURNSTILE_HOST: host,
   AUTH_INTEGRATION_SCIM_TOKEN: "trial-directory-token",
@@ -63,7 +63,7 @@ const hosted = (overrides: Readonly<Record<number, () => Response>> = {}) => {
   ]
   const fetch = vi.fn<typeof globalThis.fetch>()
   A.forEach(answers, (answer, index) => {
-    fetch.mockImplementationOnce(() => Promise.resolve((overrides[index] ?? answer)()))
+    fetch.mockResolvedValueOnce((overrides[index] ?? answer)())
   })
   return fetch
 }

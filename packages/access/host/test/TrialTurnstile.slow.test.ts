@@ -24,10 +24,15 @@ import { Invariant } from "@inventory/kernel/Invariant"
 import { choices, secret } from "./support/authOptions.ts"
 
 const baseURL = "https://inventory.example.test"
-const binding = { baseURL, sitekey: "trial-public-key", secret: O.some(Redacted.make("trial-widget-secret")) }
+const binding = {
+  baseURL,
+  testKeys: false,
+  sitekey: "trial-public-key",
+  secret: O.some(Redacted.make("trial-widget-secret"))
+}
 
 it("refuses partial widget bindings and an insecure or missing verification origin", () => {
-  assertSuccess(trialTurnstile({ baseURL: undefined, sitekey: undefined, secret: O.none() }), O.none())
+  assertSuccess(trialTurnstile({ baseURL: undefined, testKeys: false, sitekey: undefined, secret: O.none() }), O.none())
   for (const invalid of [
     { sitekey: "" },
     { sitekey: undefined },

@@ -12,6 +12,9 @@ options:
 recommended: "Test keys and routes"
 answer: "Test keys and routes"
 decides: goals/better-auth-plugins#4
+governs:
+  - apps/inventory/cli/src/commands/Auth/AuthTrial.command.ts
+  - packages/infra/src/Inventory.stack.ts
 ---
 
 # The integration stage serves Turnstile's test keys and the plugin routes

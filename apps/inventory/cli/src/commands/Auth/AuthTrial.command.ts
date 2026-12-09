@@ -15,7 +15,6 @@ import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
-import * as Str from "effect/String"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 import * as SecureRandom from "effect/crypto/SecureRandom"
@@ -28,7 +27,6 @@ import { CredentialsFromEnv as cloudflareCredentials } from "@distilled.cloud/cl
 import * as D1 from "@distilled.cloud/cloudflare/d1"
 import * as EmailSending from "@distilled.cloud/cloudflare/email-sending"
 import * as Hyperdrive from "@distilled.cloud/cloudflare/hyperdrive"
-import * as Turnstile from "@distilled.cloud/cloudflare/turnstile"
 import * as Workers from "@distilled.cloud/cloudflare/workers"
 import * as Neon from "@distilled.cloud/neon"
 import type { Credentials as NeonCredentials } from "@distilled.cloud/neon/Credentials"
@@ -38,11 +36,13 @@ import { Pool } from "pg"
 
 import { Email } from "@beep/schema/Email"
 
+import { integrationSiteWorker, turnstileTestKeys } from "@inventory/access-host/IntegrationStage"
+
 import { CommandFailed } from "../../Cli.errors.ts"
 import { example } from "../../Door.data.ts"
 import { trialMailProblem } from "./TrialMailBindings.rules.ts"
 import { RemovalRecord, trialRun } from "./TrialRemoval.task.ts"
-import { matchesTrialWidget, trialWidgetBindingProblem } from "./TrialWidget.rules.ts"
+import { trialWidgetBindingProblem } from "./TrialWidget.rules.ts"
 
 const failed = (message: string) => CommandFailed.make({ message })
 
@@ -52,14 +52,20 @@ const read =
   <A, E, R>(task: Effect.Effect<A, E, R>) =>
     Effect.mapError(task, () => failed(operation))
 
-// The hosted run never signs in as the reviewer, so without a supplied password it gets 32 random bytes nobody sees.
-const reviewerSecret = Effect.gen(function* () {
-  const supplied = yield* Config.option(Config.Redacted("AUTH_INTEGRATION_REVIEWER_PASSWORD"))
+// The workflow supplies each seeded password as a masked random value; without one, an account gets 32 random bytes
+// nobody sees.
+const fixtureSecret = Effect.fn("auth.fixtureSecret")(function* (
+  variable: string
+): Effect.fn.Return<Redacted.Redacted<string>, Config.ConfigError, SecureRandom.SecureRandom> {
+  const supplied = yield* Config.option(Config.Redacted(variable))
   if (O.isSome(supplied)) return supplied.value
   const random = yield* SecureRandom.SecureRandom
   const bytes = yield* random.randomBytes(32)
   return Redacted.make(Base64.encode(bytes))
 })
+
+/** The stage's one named operator: a seeded account in no organization (AUTH_INTEGRATION_OPERATOR_EMAILS). */
+const operatorEmail = "operator@inventory-trial.invalid"
 
 const fixturePassword = Effect.fn("auth.fixturePassword")(function* (input: {
   readonly variable: string
@@ -84,8 +90,11 @@ const prepare = Effect.fn("auth.prepareTrial")(function* (input: {
   CommandFailed | Config.ConfigError,
   Scope.Scope | CfCredentials | HttpClient.HttpClient | SecureRandom.SecureRandom
 > {
-  const reviewerPassword = yield* reviewerSecret
+  const reviewerPassword = yield* fixtureSecret("AUTH_INTEGRATION_REVIEWER_PASSWORD")
   const password = yield* fixturePassword({ variable: "AUTH_INTEGRATION_REVIEWER_PASSWORD", secret: reviewerPassword })
+  const operatorPassword = yield* fixtureSecret("AUTH_INTEGRATION_OPERATOR_PASSWORD").pipe(
+    Effect.flatMap((secret) => fixturePassword({ variable: "AUTH_INTEGRATION_OPERATOR_PASSWORD", secret }))
+  )
   const danaPassword = input.accessOnly
     ? yield* Config.Redacted("AUTH_INTEGRATION_DANA_PASSWORD").pipe(
         Effect.flatMap((secret) => fixturePassword({ variable: "AUTH_INTEGRATION_DANA_PASSWORD", secret })),
@@ -103,7 +112,8 @@ const prepare = Effect.fn("auth.prepareTrial")(function* (input: {
   })
   const mailbox = Redacted.value(input.mailbox)
   const reviewer = "reviewer@inventory-trial.invalid"
-  if (mailbox === reviewer) return yield* failed("The controlled recipient must differ from the reviewer account.")
+  if (mailbox === reviewer || mailbox === operatorEmail)
+    return yield* failed("The controlled recipient must differ from the reviewer and operator accounts.")
   const roster = yield* D1.queryDatabase({
     accountId: input.accountId,
     databaseId: input.databaseId,
@@ -113,8 +123,18 @@ const prepare = Effect.fn("auth.prepareTrial")(function* (input: {
         params: ["org_prairie", "Prairie", "prairie", "org_northline", "Northline", "northline"]
       },
       {
-        sql: `INSERT INTO "user"(id,name,email,emailVerified,createdAt,updatedAt) VALUES (?,?,?,1,strftime('%Y-%m-%dT%H:%M:%fZ','now'),strftime('%Y-%m-%dT%H:%M:%fZ','now')),(?,?,?,1,strftime('%Y-%m-%dT%H:%M:%fZ','now'),strftime('%Y-%m-%dT%H:%M:%fZ','now')) ON CONFLICT(id) DO NOTHING`,
-        params: ["usr_dana", "Dana", mailbox, "usr_reviewer", "Trial reviewer", reviewer]
+        sql: `INSERT INTO "user"(id,name,email,emailVerified,createdAt,updatedAt) VALUES (?,?,?,1,strftime('%Y-%m-%dT%H:%M:%fZ','now'),strftime('%Y-%m-%dT%H:%M:%fZ','now')),(?,?,?,1,strftime('%Y-%m-%dT%H:%M:%fZ','now'),strftime('%Y-%m-%dT%H:%M:%fZ','now')),(?,?,?,1,strftime('%Y-%m-%dT%H:%M:%fZ','now'),strftime('%Y-%m-%dT%H:%M:%fZ','now')) ON CONFLICT(id) DO NOTHING`,
+        params: [
+          "usr_dana",
+          "Dana",
+          mailbox,
+          "usr_reviewer",
+          "Trial reviewer",
+          reviewer,
+          "usr_operator",
+          "Trial operator",
+          operatorEmail
+        ]
       },
       {
         sql: `INSERT INTO member(id,organizationId,userId,name,role,createdAt) VALUES
@@ -126,14 +146,14 @@ const prepare = Effect.fn("auth.prepareTrial")(function* (input: {
         ON CONFLICT(id) DO NOTHING`
       },
       {
-        sql: 'SELECT 1 AS present FROM "user" WHERE (id=? AND email=?) OR (id=? AND email=?)',
-        params: ["usr_dana", mailbox, "usr_reviewer", reviewer]
+        sql: 'SELECT 1 AS present FROM "user" WHERE (id=? AND email=?) OR (id=? AND email=?) OR (id=? AND email=?)',
+        params: ["usr_dana", mailbox, "usr_reviewer", reviewer, "usr_operator", operatorEmail]
       }
     ]
   }).pipe(read("The integration roster could not be prepared."))
   if (
     roster.result.length !== 4 ||
-    roster.result[3]?.results?.length !== 2 ||
+    roster.result[3]?.results?.length !== 3 ||
     !A.every(roster.result, (result) => result.success === true)
   ) {
     return yield* failed("D1 did not acknowledge every fixture statement.")
@@ -145,33 +165,33 @@ const prepare = Effect.fn("auth.prepareTrial")(function* (input: {
       pool.query(
         `WITH people AS (
       INSERT INTO "user"(id,name,email,"emailVerified","createdAt","updatedAt")
-        VALUES ('usr_dana','Dana',$1,true,now(),now()),('usr_reviewer','Trial reviewer',$2,true,now(),now())
+        VALUES ('usr_dana','Dana',$1,true,now(),now()),('usr_reviewer','Trial reviewer',$2,true,now(),now()),
+          ('usr_operator','Trial operator',$5,true,now(),now())
         ON CONFLICT(id) DO NOTHING RETURNING id
     ), credential AS (
       INSERT INTO account(id,"accountId","userId","providerId",password,"createdAt","updatedAt")
         SELECT id,who,who,'credential',hash,now(),now()
-        FROM (VALUES ('trial_reviewer_password','usr_reviewer',$3::text), ('trial_dana_password','usr_dana',$4::text)) AS fixture(id,who,hash)
+        FROM (VALUES ('trial_reviewer_password','usr_reviewer',$3::text), ('trial_dana_password','usr_dana',$4::text),
+          ('trial_operator_password','usr_operator',$6::text)) AS fixture(id,who,hash)
         WHERE hash IS NOT NULL
         ON CONFLICT(id) DO NOTHING
     ) INSERT INTO "directoryLink"(id,"connectionId","organizationId","externalId","userId","memberId","actorId",active,"desiredRole",revision,applied)
       VALUES ('prairie-staff-1','prairie-directory','org_prairie','employee-1','usr_dana','mem_dana','mem_directory',true,'editor',0,0)
       ON CONFLICT(id) DO NOTHING`,
-        [mailbox, reviewer, password, O.getOrNull(danaPassword)]
+        [mailbox, reviewer, password, O.getOrNull(danaPassword), operatorEmail, operatorPassword]
       ),
     catch: () => failed("PostgreSQL could not prepare the trial identities. The D1 fixture can be replayed.")
   })
   const existing = yield* Effect.tryPromise({
     try: () =>
-      pool.query('SELECT id FROM "user" WHERE (id=$1 AND email=$2 AND "emailVerified") OR (id=$3 AND email=$4)', [
-        "usr_dana",
-        mailbox,
-        "usr_reviewer",
-        reviewer
-      ]),
+      pool.query(
+        'SELECT id FROM "user" WHERE (id=$1 AND email=$2 AND "emailVerified") OR (id=$3 AND email=$4) OR (id=$5 AND email=$6)',
+        ["usr_dana", mailbox, "usr_reviewer", reviewer, "usr_operator", operatorEmail]
+      ),
     catch: () => failed("The trial identities could not be read back.")
   })
-  if (existing.rowCount !== 2) return yield* failed("The existing trial identities differ from the requested fixture.")
-  yield* Console.log("Prepared the two synthetic identities and the Prairie directory binding.")
+  if (existing.rowCount !== 3) return yield* failed("The existing trial identities differ from the requested fixture.")
+  yield* Console.log("Prepared the three synthetic identities and the Prairie directory binding.")
 }, Effect.scoped)
 
 type TrialSite = {
@@ -245,18 +265,16 @@ const hasTrialStores = ({
 
 type TrialBindings = Workers.ScriptsScriptAndVersionSettingsGetResponseBindingsList
 
-/** Compare the two site bindings and the provider's allowlist with the deployed Worker route. */
+/** Compare the two site bindings with the integration stage's test keys on the deployed Worker route. */
 const checkWidget = Effect.fn("auth.checkTrialWidget")(function* ({
-  accountId,
   hostname,
   siteBindings,
   modelBindings
 }: {
-  readonly accountId: string
   readonly hostname: string
   readonly siteBindings: TrialBindings
   readonly modelBindings: TrialBindings
-}): Effect.fn.Return<void, CommandFailed | Config.ConfigError, CfCredentials | HttpClient.HttpClient> {
+}): Effect.fn.Return<void, CommandFailed | Config.ConfigError> {
   const expected = yield* Config.NonEmptyString("AUTH_INTEGRATION_TURNSTILE_HOST").pipe(Config.option)
   const key = O.isSome(expected)
     ? yield* Config.NonEmptyString("AUTH_INTEGRATION_TURNSTILE_SITE_KEY").pipe(Config.map(O.some))
@@ -265,15 +283,10 @@ const checkWidget = Effect.fn("auth.checkTrialWidget")(function* ({
   if (O.isSome(problem)) return yield* failed(problem.value)
   if (O.isNone(key)) return
   if (!O.contains(expected, hostname)) return yield* failed("The Turnstile hostname differs from the deployed site.")
-  const sitekey = key.value
-  const widget = yield* Turnstile.getWidget({ accountId, sitekey }).pipe(
-    read("Cloudflare could not read the trial widget.")
-  )
-  if (!matchesTrialWidget({ widget, sitekey, hostname }))
-    return yield* failed(
-      "The trial widget must use managed challenges on the deployed hostname with pre-clearance disabled."
-    )
-  yield* Console.log(`Verified the managed Turnstile widget for ${hostname}.`)
+  // decision: 2026-12-09-integration-stage-test-keys-and-routes
+  if (key.value !== turnstileTestKeys.siteKey)
+    return yield* failed("The integration stage binds Cloudflare's always-pass test site key and no other.")
+  yield* Console.log(`Verified ${hostname} binds Cloudflare's always-pass Turnstile test keys; no widget exists.`)
 })
 
 /** Follow the site's model binding and verify both Workers before preparing a fixture. */
@@ -323,7 +336,7 @@ const checkWorkers = Effect.fn("auth.checkTrialWorkers")(function* ({
   if (route.enabled) return yield* failed("The integration model must remain private.")
   const problem = trialMailProblem({ siteBindings, modelBindings, accessOnly, hostname, mailbox, resendFrom })
   if (O.isSome(problem)) return yield* failed(problem.value)
-  yield* checkWidget({ accountId, hostname, siteBindings, modelBindings })
+  yield* checkWidget({ hostname, siteBindings, modelBindings })
   return model.value.service
 })
 
@@ -418,8 +431,8 @@ const recordDeployment = Effect.fn("auth.recordDeployment")(function* ({
 }): Effect.fn.Return<void, CommandFailed | Config.ConfigError, CfCredentials | HttpClient.HttpClient> {
   const sitekey = yield* Config.NonEmptyString("AUTH_INTEGRATION_TURNSTILE_SITE_KEY")
   const hostname = yield* Config.NonEmptyString("AUTH_INTEGRATION_TURNSTILE_HOST")
-  if (!inbox || hostname !== ids.hostname || !Str.startsWith(ids.site, "inventory-website-auth-integration-"))
-    return yield* failed("Removal evidence requires the deployed Turnstile inbox stage.")
+  if (!inbox || hostname !== ids.hostname || ids.site !== integrationSiteWorker)
+    return yield* failed("Removal evidence requires the deployed integration stage on its pinned site Worker.")
   const roster = yield* D1.getDatabase({ accountId: ids.accountId, databaseId: ids.databaseId }).pipe(
     read("Could not read the deployed D1 roster.")
   )
@@ -496,7 +509,7 @@ const trial = Effect.fn("auth.trial")(function* ({
 })
 
 /**
- * Read provider state for the integration stage and optionally initialize its two synthetic accounts.
+ * Read provider state for the integration stage and optionally initialize its three synthetic accounts.
  *
  * @category constants
  */
