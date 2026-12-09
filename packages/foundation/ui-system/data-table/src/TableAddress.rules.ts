@@ -1190,6 +1190,30 @@ const namedBefore: {
   A.some(A.take(parts, index), (part) => Str.startsWith(`${name}.`)(part))
 )
 
+// One part of a `<column>.<offer>` list (`format`, `total`): refused when it names no column, a column named before it,
+// or an offer the column does not list; read as the column and its offer otherwise. A part with no dot after its first
+// character names a column and no offer.
+const offeredPart =
+  <Offer extends string>(list: {
+    readonly key: string
+    readonly noun: string
+    readonly parts: ReadonlyArray<string>
+    readonly known: (name: string) => boolean
+    readonly offersOf: (name: string) => ReadonlyArray<Offer>
+  }) =>
+  (part: string, index: number): Result.Result<readonly [string, Offer], string> => {
+    const split = atFirstDot(part)
+    const name = O.match(split, { onNone: () => part, onSome: ([column]) => column })
+    return !list.known(name)
+      ? Result.fail(`${list.key}: no column "${name}"`)
+      : namedBefore(list.parts, index, name)
+        ? Result.fail(`${list.key}: "${part}" is a second ${list.noun} of ${name}`)
+        : O.match(split.pipe(O.flatMap(([, id]) => A.findFirst(list.offersOf(name), (offer) => offer === id))), {
+            onNone: () => Result.fail(`${list.key}: "${part}" is not a ${list.noun} of ${name}`),
+            onSome: (offer) => Result.succeed([name, offer] as const)
+          })
+  }
+
 // The values one column's entry lists among the options (its formats, its totals); none where it has no entry.
 const listedFor = <Entry extends { readonly property: string }, Value>(input: {
   readonly entries: ReadonlyArray<Entry> | undefined
@@ -1299,43 +1323,17 @@ export const readView: {
   const pinned = O.map(pins, A.getSuccesses)
   const choicesOf = (name: string): ReadonlyArray<FormatChoiceId> =>
     listedFor({ entries: options.formats, name, listed: (column) => column.choices })
-  const formats = O.map(at("format"), (text) =>
-    A.map(readList(text), (part, index): Result.Result<readonly [string, FormatChoiceId], string> => {
-      // A part with no dot after its first character names a column and no format.
-      const split = atFirstDot(part)
-      const name = O.match(split, { onNone: () => part, onSome: ([column]) => column })
-      return !known(name)
-        ? Result.fail(`format: no column "${name}"`)
-        : namedBefore(readList(text), index, name)
-          ? Result.fail(`format: "${part}" is a second format of ${name}`)
-          : O.match(split.pipe(O.flatMap(([, id]) => A.findFirst(choicesOf(name), (choice) => choice === id))), {
-              onNone: () => Result.fail(`format: "${part}" is not a format of ${name}`),
-              onSome: (choice) => Result.succeed([name, choice] as const)
-            })
-    })
-  )
+  const formats = O.map(at("format"), (text) => {
+    const parts = readList(text)
+    return A.map(parts, offeredPart({ key: "format", noun: "format", parts, known, offersOf: choicesOf }))
+  })
   const formatted = O.map(formats, A.getSuccesses)
   const calculationsOf = (name: string): ReadonlyArray<Calculation> =>
     listedFor({ entries: options.totals, name, listed: (column) => column.calculations })
-  const totals = O.map(at("total"), (text) =>
-    A.map(namesOf(text), (part, index): Result.Result<readonly [string, Calculation], string> => {
-      const split = atFirstDot(part)
-      const name = O.match(split, { onNone: () => part, onSome: ([column]) => column })
-      return !known(name)
-        ? Result.fail(`total: no column "${name}"`)
-        : namedBefore(namesOf(text), index, name)
-          ? Result.fail(`total: "${part}" is a second calculation of ${name}`)
-          : O.match(
-              split.pipe(
-                O.flatMap(([, calculation]) => A.findFirst(calculationsOf(name), (offered) => offered === calculation))
-              ),
-              {
-                onNone: () => Result.fail(`total: "${part}" is not a calculation of ${name}`),
-                onSome: (offered) => Result.succeed([name, offered] as const)
-              }
-            )
-    })
-  )
+  const totals = O.map(at("total"), (text) => {
+    const parts = namesOf(text)
+    return A.map(parts, offeredPart({ key: "total", noun: "calculation", parts, known, offersOf: calculationsOf }))
+  })
   const totalled = O.map(totals, A.getSuccesses)
   const coverage = O.map(at("coverage"), (text) =>
     text === coverageOn ? Result.succeed(true) : Result.fail(`coverage: "${text}"`)
