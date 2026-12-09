@@ -206,7 +206,8 @@ My engineering rules are in `CLAUDE.md` and [patterns](../patterns.md). This pag
   the shared Turbo task count using a budget of 3 GiB per task. The estimate includes the task's test workers.
   A caller can set the floor in GiB with `BEEP_MEMORY_FLOOR_GIB`. A hook step uses its push's host budget and
   waits up to ten minutes. A hosted CI job uses its explicit widths and has no workstation floor by default.
-  The hook runs the checks selected for the prospective merge in a lease-owned clone. Its short temporary
+  The hook runs the first stage of the plan for the prospective merge, its law partitions, and `ci preflight` every
+  check selected, in a lease-owned clone. Its short temporary
   directory holds Turbo's restore manifests when the hook replays shared archives. The receipt records each
   step's replay count and the total for the push. [Publication checks](../publication.md)
   Every such run also leaves a record, on a workstation and on GitHub's runner alike: `bun run check`, `check:changed`, `check run`, `check laws`,

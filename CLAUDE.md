@@ -60,8 +60,8 @@ the line to write; `bun run beep laws imports --write` repairs code, and so do `
   ported every script it listed. An exception is Benjamin's to give: ask, never add one.
 - **Commit at each working step** with a conventional message (`feat:`, `fix:`, `test:`, `docs:`, `chore:`,
   `refactor:`) that describes the change to the app. Run `bun run check:changed` before every commit and
-  the [publication checks](docs/publication.md) before publishing. The pre-push hook covers `bun run check` and the
-  checks CI selects for the prospective merge. Run `bun run format -- <your files>` if the format check fails. If you commit while the check fails, say so with the
+  the [publication checks](docs/publication.md) before publishing. The pre-push hook runs the first stage of CI's plan for the
+  prospective merge, the laws the change touches; the heavier checks are CI's. Run `bun run format -- <your files>` if the format check fails. If you commit while the check fails, say so with the
   reason in the commit message.
 - **Prove it, then say it.** Check a change in the running app or with a test before calling it done. Report what you
   checked and what you did not. "Not verified" is an acceptable sentence. A claim you did not check is not.
