@@ -12,6 +12,7 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
@@ -424,7 +425,7 @@ const planLedger = Effect.fn("Docs.planLoopLedger")(function* (input: {
   const files = receipt.writtenCategories
     ? yield* planCategoryLedger({ pkg, receipt, files: fingerprintFiles })
     : fingerprintFiles
-  const checkpoint = ReviewReceipt.make({ ...receipt, files, planned: true })
+  const checkpoint = ReviewReceipt.make(Struct.assign(receipt, { files, planned: true }))
   yield* putReceipt({ path, receipt: checkpoint, first: false })
   return checkpoint
 })

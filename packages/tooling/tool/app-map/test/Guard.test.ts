@@ -3,9 +3,11 @@ import { describe, expect, it } from "@effect/vitest"
  * Policy fixtures for the pure guard. Requests are data and never leave this test.
  * @packageDocumentation
  */
+import * as A from "effect/Array"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import { buildSchema } from "graphql"
 
@@ -101,30 +103,31 @@ const run = ({
 const document = (query: string) => ({ body: json({ query }) })
 const encoded = Result.getOrThrow(Target.encodeResult(target))
 // The auth host is also one of the target's hosts, so after sign-in it keeps reads and its one call rule.
-const signIn = Target.make({
-  ...target,
-  hosts: [...target.hosts, "auth.fixture.test"],
-  capture: {
-    ...target.capture,
-    recordHosts: ["fixture.test"],
-    session: {
-      startUrl: "https://fixture.test/",
-      landingUrl: "https://fixture.test/home",
-      signedInSelector: "main",
-      landingSurface: "Fixture home",
-      signInHosts: ["auth.fixture.test", "login.fixture.test"]
-    }
-  },
-  rules: [
-    ...target.rules,
-    {
-      address: Target.address.cases.Http.make({ method: "POST", route: "/oauth/token", host: "auth.fixture.test" }),
-      action: Target.action.cases.Call.make({}),
-      fields: [],
-      idFields: []
-    }
-  ]
-})
+const signIn = Target.make(
+  Struct.assign(target, {
+    hosts: A.append(target.hosts, "auth.fixture.test"),
+    capture: {
+      ...target.capture,
+      recordHosts: ["fixture.test"],
+      session: {
+        startUrl: "https://fixture.test/",
+        landingUrl: "https://fixture.test/home",
+        signedInSelector: "main",
+        landingSurface: "Fixture home",
+        signInHosts: ["auth.fixture.test", "login.fixture.test"]
+      }
+    },
+    rules: [
+      ...target.rules,
+      {
+        address: Target.address.cases.Http.make({ method: "POST", route: "/oauth/token", host: "auth.fixture.test" }),
+        action: Target.action.cases.Call.make({}),
+        fields: [],
+        idFields: []
+      }
+    ]
+  })
+)
 const form = { "content-type": "application/x-www-form-urlencoded" }
 const foreignEdit = 'mutation { edit(ids:["other"]) }'
 
@@ -224,7 +227,7 @@ describe("request policy", () => {
       id: "own",
       version: "2"
     })
-    const list = RecordList.make({ ...records, entries: [...records.entries, pending, unrelated] })
+    const list = RecordList.make(Struct.assign(records, { entries: [...records.entries, pending, unrelated] }))
     const create = document('mutation { add(input:{name:"Fixture1-next"}) }')
     const patch = { method: "PATCH", url: "https://fixture.test/items/own", body: json({ link: "own" }) }
     expect(Decision.guards.Pass(run({ changes: patch }))).toBe(true)
@@ -245,7 +248,7 @@ describe("request policy", () => {
     const removed = RecordList.entry.cases.Removed.make({ requestId: "second", id: "own" })
     const create = document('mutation { add(input:{name:"Fixture1-next"}) }')
     const judge = (entries: RecordList["entries"]) =>
-      run({ changes: create, list: RecordList.make({ ...records, entries }) })
+      run({ changes: create, list: RecordList.make(Struct.assign(records, { entries })) })
     expect(Decision.guards.Refuse(judge([first, second, confirmed]))).toBe(true)
     expect(Decision.guards.Pass(judge([first, second, confirmed, removed]))).toBe(true)
     expect(Decision.guards.Refuse(judge([confirmed, first]))).toBe(true)
@@ -254,7 +257,7 @@ describe("request policy", () => {
     const remove = document('mutation { remove(id:"own") }')
     expect(
       Decision.guards.Refuse(
-        run({ changes: remove, policy: target, list: RecordList.make({ ...records, target: "other" }) })
+        run({ changes: remove, policy: target, list: RecordList.make(Struct.assign(records, { target: "other" })) })
       )
     ).toBe(true)
     expect(
@@ -262,10 +265,11 @@ describe("request policy", () => {
         run({
           changes: remove,
           policy: target,
-          list: RecordList.make({
-            ...records,
-            entries: [...records.entries, RecordList.entry.cases.Removed.make({ requestId: "b", id: "own" })]
-          })
+          list: RecordList.make(
+            Struct.assign(records, {
+              entries: [...records.entries, RecordList.entry.cases.Removed.make({ requestId: "b", id: "own" })]
+            })
+          )
         })
       )
     ).toBe(true)
@@ -298,7 +302,7 @@ describe("request policy", () => {
       expect(accepts(name)).toBe(false)
   })
   it("holds only the named API paths when the API host also serves assets", () => {
-    const scoped = Target.make({ ...target, apiPaths: ["/graphql"] })
+    const scoped = Target.make(Struct.assign(target, { apiPaths: ["/graphql"] } as const))
     const script = { url: "https://fixture.test/assets/index.js", method: "GET", apiRequestsLastMinute: 2 }
     expect(Decision.guards.Pass(run({ changes: script, policy: scoped }))).toBe(true)
     expect(Decision.guards.Hold(run({ changes: script }))).toBe(true)

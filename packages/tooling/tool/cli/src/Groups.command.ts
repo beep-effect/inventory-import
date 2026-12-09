@@ -157,6 +157,11 @@ const groups = {
   map: forwarded("map"),
   // The check also reads the host, for how wide a turbo run may go (`HostBudget.service.ts`), and records each run
   // (`CheckRecorder.service.ts`).
+  changes: (call: Call) =>
+    Effect.promise(() => import("./commands/Changes/Changes.command.ts")).pipe(
+      Effect.flatMap(({ changesCommand }) => alone(changesCommand)(call)),
+      withRepo
+    ),
   check: (call: Call) =>
     Effect.flatMap(
       Effect.all(
