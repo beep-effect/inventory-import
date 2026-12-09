@@ -36,15 +36,17 @@ const count = (description: string) => S.Int.check(S.isGreaterThanOrEqualTo(0)).
  *
  * @category models
  */
-export const ChangeClass = LiteralKit(["Code", "Documents", "Unread"]).pipe(
-  $I.annotate("ChangeClass", { description: "What a pull request's files make it: code, documents only, or not known" })
+export const PullChangeClass = LiteralKit(["Code", "Documents", "Unread"]).pipe(
+  $I.annotate("PullChangeClass", {
+    description: "What a pull request's files make it: code, documents only, or not known"
+  })
 )
 
-export type ChangeClass = typeof ChangeClass.Type
+export type PullChangeClass = typeof PullChangeClass.Type
 
-export declare namespace ChangeClass {
+export declare namespace PullChangeClass {
   /**
-   * `ChangeClass` on the wire.
+   * `PullChangeClass` on the wire.
    *
    * @category models
    */
@@ -491,7 +493,7 @@ export declare namespace GateTimes {
  */
 export class ClassGates extends S.Opaque<ClassGates, { readonly brand: unique symbol }>()(
   S.Struct({
-    changeClass: ChangeClass.pipe(S.annotateKey({ description: "The class of change" })),
+    changeClass: PullChangeClass.pipe(S.annotateKey({ description: "The class of change" })),
     gates: GateTimes
   }).pipe($I.annotate("ClassGates", { description: "The time to both required gates for one class of change" }))
 ) {}
@@ -503,7 +505,7 @@ export declare namespace ClassGates {
    * @category models
    */
   export interface Encoded {
-    readonly changeClass: ChangeClass.Encoded
+    readonly changeClass: PullChangeClass.Encoded
     readonly gates: GateTimes.Encoded
   }
 }
