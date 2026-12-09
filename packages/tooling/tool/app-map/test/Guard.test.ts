@@ -109,61 +109,65 @@ const run = ({
 const document = (query: string) => ({ body: json({ query }) })
 const encoded = Result.getOrThrow(Target.encodeResult(target))
 // The auth host is also one of the target's hosts, so after sign-in it keeps reads and its one call rule.
-const signIn = Target.make(Struct.assign(target, {
-  hosts: A.append(target.hosts, "auth.fixture.test"),
-  capture: {
-    ...target.capture,
-    recordHosts: ["fixture.test"],
-    session: {
-      startUrl: "https://fixture.test/",
-      landingUrl: "https://fixture.test/home",
-      signedInSelector: "main",
-      landingSurface: "Fixture home",
-      signInHosts: ["auth.fixture.test", "login.fixture.test"]
-    }
-  },
-  rules: [
-    ...target.rules,
-    {
-      address: Target.address.cases.Http.make({ method: "POST", route: "/oauth/token", host: "auth.fixture.test" }),
-      action: Target.action.cases.Call.make({ effect: "Write" }),
-      fields: [],
-      idFields: []
+const signIn = Target.make(
+  Struct.assign(target, {
+    hosts: A.append(target.hosts, "auth.fixture.test"),
+    capture: {
+      ...target.capture,
+      recordHosts: ["fixture.test"],
+      session: {
+        startUrl: "https://fixture.test/",
+        landingUrl: "https://fixture.test/home",
+        signedInSelector: "main",
+        landingSurface: "Fixture home",
+        signInHosts: ["auth.fixture.test", "login.fixture.test"]
+      }
     },
-    // The sign-in post on a sign-in host that is not one of the target's hosts.
-    {
-      address: Target.address.cases.Http.make({ method: "POST", route: "/session", host: "login.fixture.test" }),
-      action: Target.action.cases.Call.make({ effect: "SignIn" }),
-      fields: ["body.user"],
-      idFields: []
-    }
-  ]
-}))
+    rules: [
+      ...target.rules,
+      {
+        address: Target.address.cases.Http.make({ method: "POST", route: "/oauth/token", host: "auth.fixture.test" }),
+        action: Target.action.cases.Call.make({ effect: "Write" }),
+        fields: [],
+        idFields: []
+      },
+      // The sign-in post on a sign-in host that is not one of the target's hosts.
+      {
+        address: Target.address.cases.Http.make({ method: "POST", route: "/session", host: "login.fixture.test" }),
+        action: Target.action.cases.Call.make({ effect: "SignIn" }),
+        fields: ["body.user"],
+        idFields: []
+      }
+    ]
+  })
+)
 // A call rule listing an empty array, an empty object and a selector-like key, and a create rule on the same route
 // shape, for the empty-field and line-stream cases.
-const calls = Target.make(Struct.assign(target, {
-  rules: [
-    ...target.rules,
-    {
-      address: Target.address.cases.Http.make({ method: "POST", route: "/notes" }),
-      action: Target.action.cases.Call.make({ effect: "Write" }),
-      fields: ["body.notes", "body.madeOn", "body.where"],
-      idFields: []
-    },
-    {
-      address: Target.address.cases.Http.make({ method: "POST", route: "/rpc" }),
-      action: Target.action.cases.Call.make({ effect: "Write" }),
-      fields: ["body.tag", "body.id"],
-      idFields: []
-    },
-    {
-      address: Target.address.cases.Http.make({ method: "POST", route: "/items" }),
-      action: Target.action.cases.Create.make({ nameField: "body.name" }),
-      fields: ["body.name"],
-      idFields: []
-    }
-  ]
-}))
+const calls = Target.make(
+  Struct.assign(target, {
+    rules: [
+      ...target.rules,
+      {
+        address: Target.address.cases.Http.make({ method: "POST", route: "/notes" }),
+        action: Target.action.cases.Call.make({ effect: "Write" }),
+        fields: ["body.notes", "body.madeOn", "body.where"],
+        idFields: []
+      },
+      {
+        address: Target.address.cases.Http.make({ method: "POST", route: "/rpc" }),
+        action: Target.action.cases.Call.make({ effect: "Write" }),
+        fields: ["body.tag", "body.id"],
+        idFields: []
+      },
+      {
+        address: Target.address.cases.Http.make({ method: "POST", route: "/items" }),
+        action: Target.action.cases.Create.make({ nameField: "body.name" }),
+        fields: ["body.name"],
+        idFields: []
+      }
+    ]
+  })
+)
 const reasonOf = (decision: Decision.Encoded): string => (Decision.guards.Refuse(decision) ? decision.reason : "Pass")
 const post = ({
   route,

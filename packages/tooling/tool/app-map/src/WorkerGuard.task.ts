@@ -62,7 +62,8 @@ export const withWorkerGuard = Effect.fn("Map.withWorkerGuard")(function* <B, E,
   // Under capture, a dedicated worker the browser-wide guard paused and set up before it ran is admitted: every request
   // it sends is held and recorded by capture's own transport. Any other worker, and every worker elsewhere, is refused.
   const admitted = answeredByCapture(context)
-  const fork = Effect.runForkWith(yield* Effect.context<never>())
+  const services = yield* Effect.context<never>()
+  const fork = Effect.runForkWith(services)
   const confirm = Effect.fnUntraced(function* (input: {
     readonly targetId: string
     readonly type: string

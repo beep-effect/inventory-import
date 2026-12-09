@@ -123,13 +123,8 @@ export const recordFlow = Effect.fn("Map.recordFlow")(function* (input: {
     try: () => context.tracing.stop({ path: trace }),
     catch: () => "The trace was lost with the browser"
   }).pipe(Effect.ignore({ log: "Warn", message: "The trace was not saved: the browser closed before it stopped" }))
-  yield* fs.writeFileString(
-    paths.join(raw, "refusals.json"),
-    yield* S.encodeEffect(refusalsJson)(A.map(refusals, (refused) => RecordedRefusal.make(refused))),
-    {
-      mode: 0o600
-    }
-  )
+  const refusalsText = yield* S.encodeEffect(refusalsJson)(A.map(refusals, (refused) => RecordedRefusal.make(refused)))
+  yield* fs.writeFileString(paths.join(raw, "refusals.json"), refusalsText, { mode: 0o600 })
   yield* Console.error(
     A.isReadonlyArrayNonEmpty(refusals)
       ? refusals.length + " requests refused by the guard; see refusals.json"

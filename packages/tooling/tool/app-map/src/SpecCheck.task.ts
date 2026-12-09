@@ -34,10 +34,14 @@ export const checkSpecFolder = Effect.fn("Map.checkSpecFolder")(function* (
   const paths = yield* Path.Path
   const names = yield* fs.readDirectory(folder, { recursive: true })
   const specs = A.filter(names, Str.endsWith(".spec.ts"))
-  const findings = yield* Effect.forEach(specs, (name) => {
-    const file = paths.join(folder, name)
-    return Effect.map(fs.readFileString(file), (source) => checkSpec({ file, source }))
-  })
+  const findings = yield* Effect.forEach(
+    specs,
+    (name) => {
+      const file = paths.join(folder, name)
+      return Effect.map(fs.readFileString(file), (source) => checkSpec({ file, source }))
+    },
+    { concurrency: 1 }
+  )
   const refused = A.flatten(findings)
   if (A.isReadonlyArrayNonEmpty(refused))
     return yield* Effect.fail(

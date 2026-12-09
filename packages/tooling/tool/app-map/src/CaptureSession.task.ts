@@ -6,12 +6,14 @@
 import * as A from "effect/Array"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
@@ -226,9 +228,12 @@ export const captureSession = Effect.fn("Map.captureSession")(function* <E, R>(i
   // request it leaves unsettled as it closes stops nothing, and what it is refused then is logged, never counted.
   let signedIn = false
   let launches = 0
-  // The sign-in browser's own signal, aborted with its landing check.
-  const signInReleases = new AbortController()
+  // The sign-in browser's own signal, aborted when its scope closes with the landing check, or with the session.
+  const signInScope = yield* Scope.make()
+  const signInReleases = yield* Effect.abortSignal.pipe(Scope.provide(signInScope))
   let observer: Observer | undefined
+  const services = yield* Effect.context<never>()
+  const runFork = Effect.runForkWith(services)
   let run: string | undefined
   return yield* withVerifiedSession({
     target,
@@ -248,10 +253,11 @@ export const captureSession = Effect.fn("Map.captureSession")(function* <E, R>(i
       const offline = () => {
         if (takenOffline || !control.isStopped()) return
         takenOffline = true
-        Effect.runFork(
-          Effect.tryPromise(() => context.setOffline(true)).pipe(
-            Effect.ignore({ log: "Debug", message: "The stopped session's browser was already closed" })
-          )
+        runFork(
+          Effect.tryPromise({
+            try: () => context.setOffline(true),
+            catch: () => "The browser could not go offline"
+          }).pipe(Effect.ignore({ log: "Debug", message: "The stopped session's browser was already closed" }))
         )
       }
       return input.install({
@@ -276,7 +282,7 @@ export const captureSession = Effect.fn("Map.captureSession")(function* <E, R>(i
         mayWrite: () => !signInBrowser && recording && !control.isStopped(),
         signingIn: () => signingIn && !control.isStopped(),
         observe: (request) => (observer === undefined ? Effect.void : observer(request)),
-        ...(signInBrowser ? { released: signInReleases.signal } : {})
+        ...(signInBrowser ? { released: signInReleases } : {})
       })
     },
     signIn: ({ context, pace }) =>
@@ -294,10 +300,11 @@ export const captureSession = Effect.fn("Map.captureSession")(function* <E, R>(i
           // Its handler releases nothing from here on, and a request it is still carrying to its server is cancelled;
           // offline, the browser cannot send what it has not yet sent.
           signedIn = true
-          signInReleases.abort(signInClosed)
-          yield* Effect.tryPromise(() => context.setOffline(true)).pipe(
-            Effect.ignore({ log: "Debug", message: "The sign-in browser closed before it was taken offline" })
-          )
+          yield* Scope.close(signInScope, Exit.void)
+          yield* Effect.tryPromise({
+            try: () => context.setOffline(true),
+            catch: () => "The sign-in browser could not go offline"
+          }).pipe(Effect.ignore({ log: "Debug", message: "The sign-in browser closed before it was taken offline" }))
         }).pipe(
           Effect.ensuring(
             Effect.sync(() => {
@@ -358,6 +365,7 @@ export const captureSession = Effect.fn("Map.captureSession")(function* <E, R>(i
           )
       })
   }).pipe(
+    Effect.ensuring(Scope.close(signInScope, Exit.void)),
     Effect.ensuring(
       Effect.suspend(() =>
         run === undefined

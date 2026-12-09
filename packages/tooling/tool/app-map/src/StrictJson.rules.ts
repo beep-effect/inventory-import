@@ -61,7 +61,7 @@ export const hasDuplicateKeys = (text: string): boolean => {
     } else if (char === "}" || char === "]") {
       open = A.dropRight(open, 1)
       expectKey = false
-    } else if (char === ",") expectKey = O.isSome(O.flatten(A.last(open)))
+    } else if (char === ",") expectKey = A.last(open).pipe(O.flatten, O.isSome)
     index += 1
   }
   return false

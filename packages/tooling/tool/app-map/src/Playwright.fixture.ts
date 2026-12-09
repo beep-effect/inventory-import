@@ -6,9 +6,13 @@
  */
 
 import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as S from "effect/Schema"
 
-import { expect, test as base } from "@playwright/test"
+import { test as base, expect } from "@playwright/test"
+
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import type { Refused } from "./BrowserGuard.task.ts"
 import { GuardBypassRefused, workerGuard } from "./GuardLock.task.ts"
@@ -32,30 +36,36 @@ import { GuardBypassRefused, workerGuard } from "./GuardLock.task.ts"
  *
  * @category programs
  */
-export const test = base.extend<{ readonly _guardRefusals: void }, { readonly _mapGuard: Array<Refused> }>({
+// The refusals attached to a test, as the report shows them.
+const RefusalsReport = S.fromJsonString(S.Array(S.Struct({ method: S.String, url: S.String, reason: S.String })), {
+  space: 2
+}).pipe(withStatics((codec) => ({ encodeEffect: S.encodeEffect(codec) })))
+
+const test = base.extend<{ readonly _guardRefusals: void }, { readonly _mapGuard: Array<Refused> }>({
   _mapGuard: [
-    async ({}, use) => {
+    ({}, use) => {
       const guard = workerGuard()
-      if (O.isNone(guard))
-        throw GuardBypassRefused.make({
-          message: "This worker is not guarded: run specs with `bun run beep map test --target <file>`"
-        })
-      await use(guard.value.refusals)
+      return O.isNone(guard)
+        ? Promise.reject(
+            GuardBypassRefused.make({
+              message: "This worker is not guarded: run specs with `bun run beep map test --target <file>`"
+            })
+          )
+        : use(guard.value.refusals)
     },
     { scope: "worker", auto: true }
   ],
   _guardRefusals: [
-    async ({ _mapGuard }, use, testInfo) => {
+    ({ _mapGuard }, use, testInfo) => {
       const from = _mapGuard.length
-      await use()
-      const refusals = A.drop(_mapGuard, from)
-      if (A.isReadonlyArrayNonEmpty(refusals)) {
+      return use().then(() => {
+        const refusals = A.drop(_mapGuard, from)
+        if (!A.isReadonlyArrayNonEmpty(refusals)) return
         testInfo.annotations.push({ type: "guard", description: refusals.length + " requests refused by the guard" })
-        await testInfo.attach("guard-refusals.json", {
-          body: JSON.stringify(refusals, null, 2),
-          contentType: "application/json"
-        })
-      }
+        return Effect.runPromise(RefusalsReport.encodeEffect(refusals)).then((body) =>
+          testInfo.attach("guard-refusals.json", { body, contentType: "application/json" })
+        )
+      })
     },
     { auto: true }
   ]
@@ -66,4 +76,4 @@ export const test = base.extend<{ readonly _guardRefusals: void }, { readonly _m
  *
  * @category programs
  */
-export { expect }
+export { expect, test }

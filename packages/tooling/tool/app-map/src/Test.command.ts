@@ -20,6 +20,7 @@ import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { examplesAt } from "@beep/cli-help/Mount"
+import { UnknownValue } from "@beep/schema/Wire"
 import { findSystemChrome } from "@beep/system-chrome/SystemChrome"
 
 import { makeRawFolder, outsideGit } from "./RawFolder.task.ts"
@@ -88,12 +89,10 @@ export const guardedRun = Effect.fn("Map.guardedRun")(function* (input: {
   const fixture = yield* fileOf("./Playwright.fixture.ts")
   const config = input.unchecked === undefined ? yield* fileOf("../playwright.config.ts") : input.unchecked.config
   const cli = yield* fileOf(import.meta.resolve("@playwright/test/cli"))
-  yield* fs.writeFileString(
-    paths.join(output, "tsconfig.json"),
-    yield* S.encodeEffect(S.fromJsonString(S.Unknown))({
-      compilerOptions: { paths: { "@beep/app-map/playwright": [fixture] } }
-    })
-  )
+  const tsconfig = yield* UnknownValue.FromJson.encodeEffect({
+    compilerOptions: { paths: { "@beep/app-map/playwright": [fixture] } }
+  })
+  yield* fs.writeFileString(paths.join(output, "tsconfig.json"), tsconfig)
   const run = yield* S.encodeEffect(TestRunJson)(
     TestRun.make({ target: paths.resolve(input.target), specs, output, chrome })
   )

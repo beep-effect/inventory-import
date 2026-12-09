@@ -25,6 +25,7 @@ import * as G from "graphql"
 import { JsonValue, UnknownValue } from "@beep/schema/Wire"
 
 import { originFor } from "./Loopback.fixture.ts"
+import { wallClock } from "./WallClock.fixture.ts"
 
 /** The record store's GraphQL schema: records, lines under a record, an invite and a setting. */
 export const recordsSdl = `
@@ -196,10 +197,7 @@ const routes: ReadonlyArray<RestRoute> = [
     // A read that answers after a pause, so a page can let go of it while capture holds it.
     method: "GET",
     path: /^\/slow$/,
-    answer: ({ store }) =>
-      Effect.promise(() => new Promise((resolve) => setTimeout(resolve, 400))).pipe(
-        Effect.andThen(HttpServerResponse.json(store.all()))
-      )
+    answer: ({ store }) => wallClock(400).pipe(Effect.andThen(HttpServerResponse.json(store.all())))
   },
   {
     method: "GET",
@@ -328,7 +326,13 @@ const serveLiveSocket = Effect.fnUntraced(function* ({
   const socket = yield* request.upgrade
   const reader = yield* socket.reader
   const writer = yield* socket.writer
-  yield* writer.write(JSON.stringify({ _tag: "Chunk", requestId: "1", values: ["ready"], cursor: 1 }))
+  const ready = yield* JsonValue.FromJson.encodeEffect({
+    _tag: "Chunk",
+    requestId: "1",
+    values: ["ready"],
+    cursor: 1
+  }).pipe(Effect.orDie)
+  yield* writer.write(ready)
   const turn = Effect.gen(function* () {
     for (const frame of yield* reader.pull)
       arrive({

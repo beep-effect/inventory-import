@@ -197,6 +197,9 @@ const lockObject = (object: unknown): void => {
     lock({ owner: Object.getPrototypeOf(launcher), methods: lockedMethods.ServerLauncher, refused: connectRefused })
 }
 
+// The same messages, looked up by a type read off an object at run time.
+const refusedByType: Readonly<Record<string, ReadonlyArray<string>>> = refusedMessages
+
 const isRefusedMessage = (input: {
   readonly type: string
   readonly method: string
@@ -204,9 +207,7 @@ const isRefusedMessage = (input: {
 }): boolean =>
   input.type === "BrowserContext" && input.method === "setWebSocketInterceptionPatterns"
     ? !isInstalling(input.object)
-    : O.exists(R.get(refusedMessages, input.type), (methods: ReadonlyArray<string>) =>
-        A.contains(methods, input.method)
-      )
+    : O.exists(R.get(refusedByType, input.type), (methods) => A.contains(methods, input.method))
 
 // The client connections already locked, compared by reference.
 let lockedConnections: ReadonlyArray<object> = []
@@ -223,12 +224,9 @@ const lockConnection = (connection: object): Effect.Effect<void, string> => {
   const create: unknown = Reflect.get(connection, "_createRemoteObject")
   const send: unknown = Reflect.get(connection, "onmessage")
   const objects: unknown = Reflect.get(connection, "_objects")
-  if (
-    !P.isFunction(create) ||
-    !P.isFunction(send) ||
-    !P.isObject(objects) ||
-    !P.isFunction(Reflect.get(objects, "values"))
-  )
+  const values: unknown = P.isObject(objects) ? Reflect.get(objects, "values") : undefined
+  const existing: unknown = P.isFunction(values) ? Reflect.apply(values, objects, []) : undefined
+  if (!P.isFunction(create) || !P.isFunction(send) || !P.isIterable(existing))
     return Effect.fail("This Playwright's client connection has no hooks; the mapping guard cannot be installed")
   lockedConnections = A.append(lockedConnections, connection)
   holdServerAccess(connection)
@@ -241,7 +239,7 @@ const lockConnection = (connection: object): Effect.Effect<void, string> => {
     const type = typeOf(object)
     if (P.isString(guid) && O.isSome(type)) MutableHashMap.set(types, guid, { type: type.value, object })
   }
-  for (const object of Reflect.apply(Reflect.get(objects, "values"), objects, [])) {
+  for (const object of existing) {
     lockObject(object)
     remember(object)
   }
@@ -351,7 +349,7 @@ const isInstrumentation = (value: unknown): value is Instrumentation =>
  * The client's connection is locked (each object's class as it is created, the messages of {@link refusedMessages},
  * the server side kept for the guard), and each new context blocks service workers and gets the target's read guard
  * (`installReadGuard`: its browser intercepted browser-wide, its pages' sockets refused) before it is handed out.
- * The returned effect stops guarding new contexts; the locks last as long as the process.
+ * The returned function's effect stops guarding new contexts; the locks last as long as the process.
  *
  * @category programs
  */
@@ -359,13 +357,14 @@ export const guardClient = Effect.fn("Map.guardClient")(function* (input: {
   readonly client: object
   readonly target: Target
   readonly onRefusal: (refused: Refused) => void
-}): Effect.fn.Return<Effect.Effect<void>, string> {
+}): Effect.fn.Return<() => Effect.Effect<void>, string> {
   const { client, target, onRefusal } = input
   const connection: unknown = Reflect.get(client, "_connection")
   const instrumentation: unknown = Reflect.get(client, "_instrumentation")
   if (!P.isObject(connection) || !isInstrumentation(instrumentation))
     return yield* Effect.fail("This Playwright has no context hooks; the mapping guard cannot be installed")
   yield* lockConnection(connection)
+  const services = yield* Effect.context<never>()
   const install = (context: BrowserContext) =>
     Effect.acquireUseRelease(
       Effect.sync(() => {
@@ -381,15 +380,18 @@ export const guardClient = Effect.fn("Map.guardClient")(function* (input: {
     // A service worker's requests leave no page, so no context may allow one, whatever a spec asks.
     // Every context is made offline, whatever a spec asks, so the guard installs with no window: it puts the context
     // online once it holds the browser.
-    runBeforeCreateBrowserContext: async (options) => {
+    runBeforeCreateBrowserContext: (options) => {
       options.serviceWorkers = "block"
       options.offline = true
+      return Promise.resolve()
     },
     runAfterCreateBrowserContext: (context) =>
-      Effect.runPromise(Effect.sync(() => nameOfflineContext(context)).pipe(Effect.andThen(install(context))))
+      Effect.runPromiseWith(services)(
+        Effect.sync(() => nameOfflineContext(context)).pipe(Effect.andThen(install(context)))
+      )
   }
   instrumentation.addListener(hooks)
-  return Effect.sync(() => instrumentation.removeListener(hooks))
+  return () => Effect.sync(() => instrumentation.removeListener(hooks))
 })
 
 /**
@@ -434,7 +436,7 @@ export const guardBrowser = Effect.fn("Map.guardBrowser")(function* (input: {
   readonly browser: Browser
   readonly target: Target
   readonly onRefusal: (refused: Refused) => void
-}): Effect.fn.Return<Effect.Effect<void>, string> {
+}): Effect.fn.Return<() => Effect.Effect<void>, string> {
   const { browser, target, onRefusal } = input
   if (!A.some(lockedBrowsers, (entry) => entry === browser)) {
     yield* Effect.promise(() => browser.close().catch(() => undefined))

@@ -12,9 +12,12 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
 import type { Browser, BrowserContext, Frame } from "playwright-core"
+
+import { JsonValue } from "@beep/schema/Wire"
 
 import type { FailReason } from "./BrowserGuard.schema.ts"
 import {
@@ -138,6 +141,11 @@ export const socketConstructors: ReadonlyArray<string> = ["WebSocket", "WebSocke
 const socketsMessage = "Sockets are refused under the mapping guard"
 const peersMessage = "Peer connections are refused under the mapping guard"
 
+// A string or a list of strings written as a JavaScript literal in a script the guard runs in a realm. Strings always
+// encode as JSON, so this never throws.
+const scriptLiteral = (value: string | ReadonlyArray<string>): string =>
+  Result.getOrThrow(JsonValue.FromJson.encodeResult(value))
+
 /**
  * A script that makes each named global constructor a refusal that cannot be deleted or replaced
  *
@@ -153,11 +161,11 @@ export const refuseConstructors = (input: {
   readonly message: string
 }): string =>
   "for (const name of " +
-  JSON.stringify(input.names) +
+  scriptLiteral(input.names) +
   ")\n  if (Object.getOwnPropertyDescriptor(globalThis, name) !== undefined)\n" +
   "    Object.defineProperty(globalThis, name, {\n" +
   "      value: function () { throw new DOMException(" +
-  JSON.stringify(input.message) +
+  scriptLiteral(input.message) +
   ', "SecurityError") },\n      writable: false,\n      configurable: false\n    })'
 
 /**
@@ -179,11 +187,11 @@ export const refuseWorkerSockets =
 // and `RTCPeerConnection`, which every page realm has, must be present and refused.
 const socketsRefused =
   "(() => { const core = " +
-  JSON.stringify(["WebSocket", "RTCPeerConnection"]) +
+  scriptLiteral(["WebSocket", "RTCPeerConnection"]) +
   "; const said = " +
-  JSON.stringify([socketsMessage, peersMessage]) +
+  scriptLiteral([socketsMessage, peersMessage]) +
   "; return " +
-  JSON.stringify([...socketConstructors, ...peerConstructors]) +
+  scriptLiteral([...socketConstructors, ...peerConstructors]) +
   ".every((name) => { const found = Object.getOwnPropertyDescriptor(globalThis, name); " +
   "if (found === undefined) return !core.includes(name); " +
   'if (found.configurable !== false || typeof found.value !== "function") return false; ' +
@@ -795,6 +803,9 @@ const installHold = Effect.fnUntraced(function* (input: {
   readonly contexts: ReadonlyArray<BrowserContext>
   readonly closeBrowser: Effect.Effect<void>
 }): Effect.fn.Return<void, string> {
+  // The guard's callbacks run outside any fiber: each runs its work with this install's services.
+  const services = yield* Effect.context<never>()
+  const runFork = Effect.runForkWith(services)
   const { install, root, contexts, closeBrowser } = input
   // Each refusal goes to the judge's `onRefusal`, or waits for the judge.
   const onRefusal = (refused: Refused): void =>
@@ -885,7 +896,7 @@ const installHold = Effect.fnUntraced(function* (input: {
       // A request the guard cannot read stays held: it is never sent.
       if (O.isNone(paused)) return
       const { requestId, request } = paused.value
-      Effect.runFork(
+      runFork(
         held({ session, paused: paused.value }).pipe(
           Effect.flatMap(handle),
           Effect.catch((reason) =>
@@ -908,7 +919,7 @@ const installHold = Effect.fnUntraced(function* (input: {
     // Chrome's own interface (an omnibox popup, a tab strip) runs no page of the mapped app and loads nothing the
     // Fetch domain does not hold: it is resumed as it is, and never closed, which could close the browser.
     if (!isDocument(type) && !isWorker(type)) {
-      Effect.runFork(
+      runFork(
         send({ session: child, method: "Runtime.runIfWaitingForDebugger" }).pipe(
           Effect.ignore({ log: "Debug", message: "A target of Chrome's own interface did not wait to be resumed" })
         )
@@ -932,7 +943,7 @@ const installHold = Effect.fnUntraced(function* (input: {
       })
       yield* send({ session: child, method: "Runtime.runIfWaitingForDebugger" })
     })
-    Effect.runFork(
+    runFork(
       steps.pipe(
         Effect.catch(() =>
           Effect.sync(() =>
@@ -961,7 +972,7 @@ const installHold = Effect.fnUntraced(function* (input: {
       if (!event.value.waitingForDebugger && (isDocument(type) || isWorker(type)) && !replaced) {
         ranBefore = A.append(ranBefore, type + " " + url)
         onRefusal({ method: "TARGET", url, reason: "A " + type + " ran before the guard; the browser was closed" })
-        Effect.runFork(closeBrowser)
+        runFork(closeBrowser)
         return
       }
       // The startup page is replaced once the guard holds everything; it is never resumed or set up.
@@ -974,7 +985,7 @@ const installHold = Effect.fnUntraced(function* (input: {
         (contextId === undefined || !A.contains(install.allowed, contextId))
       ) {
         onRefusal({ method: "TARGET", url, reason: unnamedContextReason(type) })
-        Effect.runFork(
+        runFork(
           send({ session, method: "Target.closeTarget", params: { targetId } }).pipe(Effect.catch(() => closeBrowser))
         )
         return
@@ -1011,7 +1022,7 @@ const installHold = Effect.fnUntraced(function* (input: {
     session: root,
     event: "Target.detachedFromTarget",
     listener: (params) => {
-      if (O.exists(decodeDetached(params), (event) => event.sessionId === sessionId)) Effect.runFork(closeBrowser)
+      if (O.exists(decodeDetached(params), (event) => event.sessionId === sessionId)) runFork(closeBrowser)
     }
   })
   listenTo({ session: created, event: "Fetch.requestPaused", listener: onPaused(created) })

@@ -56,7 +56,7 @@ class LiveRead extends S.Opaque<LiveRead, { readonly brand: unique symbol }>()(
     id: S.Union([S.Int, S.NonEmptyString]).pipe(S.annotateKey({ description: "The read's request id" })),
     tag: S.NonEmptyString.pipe(S.annotateKey({ description: "The read's RPC tag, such as ImportStatus.watch" })),
     payload: S.Json.pipe(S.annotateKey({ description: "The read's payload, as sent" })),
-    cursor: S.optionalKey(S.Number).pipe(S.annotateKey({ description: "The position to resume after" })),
+    cursor: S.optionalKey(S.Finite).pipe(S.annotateKey({ description: "The position to resume after" })),
     traceId: S.optionalKey(S.String).pipe(S.annotateKey({ description: "The trace the read belongs to" })),
     spanId: S.optionalKey(S.String).pipe(S.annotateKey({ description: "The span the read belongs to" })),
     sampled: S.optionalKey(S.Boolean).pipe(S.annotateKey({ description: "Whether the trace is sampled" }))
@@ -104,13 +104,13 @@ const liveReadFrame = (input: {
   readonly reads: ReadonlyArray<string>
   readonly named: LiveRead
 }): O.Option<string> =>
-  O.flatMap(
-    O.filter(listedRead(input), (read) =>
+  listedRead(input).pipe(
+    O.filter((read) =>
       O.exists(payloadShape(read.payload), (shape) =>
         O.exists(payloadShape(input.named.payload), (named) => named === shape)
       )
     ),
-    encodeLiveRead
+    O.flatMap(encodeLiveRead)
   )
 
 const decode = S.decodeOption(GraphqlFrame.FromJson, { onExcessProperty: "error" })
@@ -349,7 +349,7 @@ export const installCaptureSocket = Effect.fn("Map.installCaptureSocket")(functi
       const named = listedRead({ text: parsed.searchParams.get(liveReadParam), reads })
       if (O.isNone(named)) return yield* refuse("socket-read", "The socket's live read is not one the target lists.")
       // The upgrade is the read's GET, judged and paced as one.
-      const address = parsed.href.replace(/^ws/, "http")
+      const address = Str.replace(/^ws/, "http")(parsed.href)
       const opened = yield* pace
         .request(address, (apiRequestsLastMinute) =>
           guard({
@@ -547,17 +547,15 @@ export const installCaptureSocket = Effect.fn("Map.installCaptureSocket")(functi
   // Capture answers every page request from Node, so a page of a loopback or private target has no address of its own
   // and Chrome's local network checks would block the socket it opens to its own host. Only the target's hosts get
   // the permission; every socket still meets this route.
-  yield* Effect.tryPromise({
-    try: () =>
-      Promise.all(
-        A.flatMap(target.hosts, (host) =>
-          A.map(["http://", "https://"], (scheme) =>
-            context.grantPermissions(["local-network-access"], { origin: scheme + host })
-          )
-        )
-      ),
-    catch: () => "Could not let the target's pages reach their own host's sockets."
-  })
+  yield* Effect.forEach(
+    A.flatMap(target.hosts, (host) => A.map(["http://", "https://"], (scheme) => scheme + host)),
+    (origin) =>
+      Effect.tryPromise({
+        try: () => context.grantPermissions(["local-network-access"], { origin }),
+        catch: () => "Could not let the target's pages reach their own host's sockets."
+      }),
+    { discard: true, concurrency: "unbounded" }
+  )
   yield* routeWebSockets({
     context,
     failure: "Could not install the capture WebSocket guard.",

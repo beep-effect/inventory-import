@@ -51,22 +51,16 @@ export declare namespace SpecFinding {
   }
 }
 
-const kit = <const L extends ReadonlyArray<string>>(input: {
-  readonly name: string
-  readonly literals: L
-  readonly description: string
-}) => LiteralKit(input.literals).pipe($I.annotate(input.name, { description: input.description }))
-
 /**
  * The names a spec may import from the fixture, `@beep/app-map/playwright`: its test and its assertions
  *
  * @category models
  */
-export const SpecImport = kit({
-  name: "SpecImport",
-  literals: ["test", "expect"],
-  description: "The names a spec may import from the fixture, @beep/app-map/playwright: its test and its assertions"
-})
+export const SpecImport = LiteralKit(["test", "expect"]).pipe(
+  $I.annotate("SpecImport", {
+    description: "The names a spec may import from the fixture, @beep/app-map/playwright: its test and its assertions"
+  })
+)
 export type SpecImport = typeof SpecImport.Type
 export declare namespace SpecImport {
   /**
@@ -83,12 +77,12 @@ export declare namespace SpecImport {
  *
  * @category models
  */
-export const SpecFixture = kit({
-  name: "SpecFixture",
-  literals: ["page"],
-  description:
-    "The fixtures a test may take: the guarded page alone. context, request, browser and playwright reach routes, API requests and new browsers"
-})
+export const SpecFixture = LiteralKit(["page"]).pipe(
+  $I.annotate("SpecFixture", {
+    description:
+      "The fixtures a test may take: the guarded page alone. context, request, browser and playwright reach routes, API requests and new browsers"
+  })
+)
 export type SpecFixture = typeof SpecFixture.Type
 export declare namespace SpecFixture {
   /**
@@ -104,11 +98,11 @@ export declare namespace SpecFixture {
  *
  * @category models
  */
-export const SpecGlobal = kit({
-  name: "SpecGlobal",
-  literals: ["console", "JSON", "undefined"],
-  description: "The global names a spec may use: printing a line and reading or writing JSON send nothing"
-})
+export const SpecGlobal = LiteralKit(["console", "JSON", "undefined"]).pipe(
+  $I.annotate("SpecGlobal", {
+    description: "The global names a spec may use: printing a line and reading or writing JSON send nothing"
+  })
+)
 export type SpecGlobal = typeof SpecGlobal.Type
 export declare namespace SpecGlobal {
   /**
@@ -135,151 +129,151 @@ export declare namespace SpecGlobal {
  *
  * @category models
  */
-export const SpecMember = kit({
-  name: "SpecMember",
-  literals: [
-    // test
-    "describe",
-    "step",
-    "beforeEach",
-    "afterEach",
-    "skip",
-    "fixme",
-    "slow",
-    "only",
-    "setTimeout",
-    // the page
-    "goto",
-    "reload",
-    "goBack",
-    "goForward",
-    "waitForURL",
-    "waitForLoadState",
-    "waitForTimeout",
-    "url",
-    "title",
-    "content",
-    "evaluate",
-    "keyboard",
-    "mouse",
-    "setViewportSize",
-    "bringToFront",
-    // finding an element, on the page or a locator
-    "getByRole",
-    "getByText",
-    "getByLabel",
-    "getByPlaceholder",
-    "getByTestId",
-    "getByAltText",
-    "getByTitle",
-    "locator",
-    "first",
-    "last",
-    "nth",
-    "filter",
-    "and",
-    "or",
-    "all",
-    // acting on an element, the keyboard or the mouse
-    "click",
-    "dblclick",
-    "tap",
-    "fill",
-    "clear",
-    "press",
-    "pressSequentially",
-    "type",
-    "insertText",
-    "down",
-    "up",
-    "move",
-    "wheel",
-    "check",
-    "uncheck",
-    "setChecked",
-    "selectOption",
-    "selectText",
-    "hover",
-    "focus",
-    "blur",
-    "scrollIntoViewIfNeeded",
-    "waitFor",
-    // reading an element
-    "textContent",
-    "innerText",
-    "innerHTML",
-    "inputValue",
-    "getAttribute",
-    "isVisible",
-    "isHidden",
-    "isEnabled",
-    "isDisabled",
-    "isChecked",
-    "isEditable",
-    "count",
-    "allTextContents",
-    "allInnerTexts",
-    "ariaSnapshot",
-    // expect
-    "not",
-    "soft",
-    "toBeVisible",
-    "toBeHidden",
-    "toBeAttached",
-    "toBeEnabled",
-    "toBeDisabled",
-    "toBeEditable",
-    "toBeChecked",
-    "toBeFocused",
-    "toBeEmpty",
-    "toBeInViewport",
-    "toHaveText",
-    "toContainText",
-    "toHaveValue",
-    "toHaveValues",
-    "toHaveAttribute",
-    "toHaveClass",
-    "toHaveCount",
-    "toHaveURL",
-    "toHaveTitle",
-    "toHaveAccessibleName",
-    "toHaveAccessibleDescription",
-    "toHaveRole",
-    "toMatchAriaSnapshot",
-    "toBe",
-    "toEqual",
-    "toStrictEqual",
-    "toContain",
-    "toMatch",
-    "toHaveLength",
-    "toBeTruthy",
-    "toBeFalsy",
-    "toBeNull",
-    "toBeDefined",
-    "toBeUndefined",
-    "toBeGreaterThan",
-    "toBeGreaterThanOrEqual",
-    "toBeLessThan",
-    "toBeLessThanOrEqual",
-    // strings, arrays, the console and JSON
-    "length",
-    "includes",
-    "startsWith",
-    "endsWith",
-    "trim",
-    "split",
-    "join",
-    "map",
-    "some",
-    "every",
-    "find",
-    "log",
-    "stringify",
-    "parse"
-  ],
-  description:
-    "The member names a spec may read or call: Playwright's test, page, locator and expect methods that send nothing from Node and remove no route"
-})
+export const SpecMember = LiteralKit([
+  // test
+  "describe",
+  "step",
+  "beforeEach",
+  "afterEach",
+  "skip",
+  "fixme",
+  "slow",
+  "only",
+  "setTimeout",
+  // the page
+  "goto",
+  "reload",
+  "goBack",
+  "goForward",
+  "waitForURL",
+  "waitForLoadState",
+  "waitForTimeout",
+  "url",
+  "title",
+  "content",
+  "evaluate",
+  "keyboard",
+  "mouse",
+  "setViewportSize",
+  "bringToFront",
+  // finding an element, on the page or a locator
+  "getByRole",
+  "getByText",
+  "getByLabel",
+  "getByPlaceholder",
+  "getByTestId",
+  "getByAltText",
+  "getByTitle",
+  "locator",
+  "first",
+  "last",
+  "nth",
+  "filter",
+  "and",
+  "or",
+  "all",
+  // acting on an element, the keyboard or the mouse
+  "click",
+  "dblclick",
+  "tap",
+  "fill",
+  "clear",
+  "press",
+  "pressSequentially",
+  "type",
+  "insertText",
+  "down",
+  "up",
+  "move",
+  "wheel",
+  "check",
+  "uncheck",
+  "setChecked",
+  "selectOption",
+  "selectText",
+  "hover",
+  "focus",
+  "blur",
+  "scrollIntoViewIfNeeded",
+  "waitFor",
+  // reading an element
+  "textContent",
+  "innerText",
+  "innerHTML",
+  "inputValue",
+  "getAttribute",
+  "isVisible",
+  "isHidden",
+  "isEnabled",
+  "isDisabled",
+  "isChecked",
+  "isEditable",
+  "count",
+  "allTextContents",
+  "allInnerTexts",
+  "ariaSnapshot",
+  // expect
+  "not",
+  "soft",
+  "toBeVisible",
+  "toBeHidden",
+  "toBeAttached",
+  "toBeEnabled",
+  "toBeDisabled",
+  "toBeEditable",
+  "toBeChecked",
+  "toBeFocused",
+  "toBeEmpty",
+  "toBeInViewport",
+  "toHaveText",
+  "toContainText",
+  "toHaveValue",
+  "toHaveValues",
+  "toHaveAttribute",
+  "toHaveClass",
+  "toHaveCount",
+  "toHaveURL",
+  "toHaveTitle",
+  "toHaveAccessibleName",
+  "toHaveAccessibleDescription",
+  "toHaveRole",
+  "toMatchAriaSnapshot",
+  "toBe",
+  "toEqual",
+  "toStrictEqual",
+  "toContain",
+  "toMatch",
+  "toHaveLength",
+  "toBeTruthy",
+  "toBeFalsy",
+  "toBeNull",
+  "toBeDefined",
+  "toBeUndefined",
+  "toBeGreaterThan",
+  "toBeGreaterThanOrEqual",
+  "toBeLessThan",
+  "toBeLessThanOrEqual",
+  // strings, arrays, the console and JSON
+  "length",
+  "includes",
+  "startsWith",
+  "endsWith",
+  "trim",
+  "split",
+  "join",
+  "map",
+  "some",
+  "every",
+  "find",
+  "log",
+  "stringify",
+  "parse"
+]).pipe(
+  $I.annotate("SpecMember", {
+    description:
+      "The member names a spec may read or call: Playwright's test, page, locator and expect methods that send nothing from Node and remove no route"
+  })
+)
 export type SpecMember = typeof SpecMember.Type
 export declare namespace SpecMember {
   /**
@@ -295,11 +289,11 @@ export declare namespace SpecMember {
  *
  * @category models
  */
-export const SpecBinding = kit({
-  name: "SpecBinding",
-  literals: ["const", "let"],
-  description: "The declarations a spec may bind a name with: var is hoisted out of its block"
-})
+export const SpecBinding = LiteralKit(["const", "let"]).pipe(
+  $I.annotate("SpecBinding", {
+    description: "The declarations a spec may bind a name with: var is hoisted out of its block"
+  })
+)
 export type SpecBinding = typeof SpecBinding.Type
 export declare namespace SpecBinding {
   /**

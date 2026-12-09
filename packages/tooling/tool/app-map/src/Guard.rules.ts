@@ -12,6 +12,8 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { UnknownValue } from "@beep/schema/Wire"
+
 import { openRequests } from "./RecordList.rules.ts"
 import { CallEffect, RecordList, Target } from "./Target.schema.ts"
 import { $I } from "./internal/identity.ts"
@@ -222,7 +224,8 @@ const outsideDiscriminator = ({
     return O.some("No value at " + discriminator.path + ", which must name an allowed operation")
   const [value, ...others] = found
   if (A.isReadonlyArrayEmpty(others) && P.isString(value) && A.contains(discriminator.values, value)) return O.none()
-  const shown = JSON.stringify(A.isReadonlyArrayEmpty(others) ? value : found)
+  const named = A.isReadonlyArrayEmpty(others) ? value : found
+  const shown = O.getOrElse(UnknownValue.FromJson.encodeOption(named), () => String(named))
   return O.some("The value " + shown + " at " + discriminator.path + ", which the rule does not allow")
 }
 

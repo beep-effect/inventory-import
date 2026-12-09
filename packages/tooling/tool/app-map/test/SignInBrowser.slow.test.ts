@@ -179,13 +179,12 @@ layer(NodeServices.layer, { excludeTestServices: true })("the sign-in browser", 
       expect(A.filter(posts, (arrival) => arrival.path === "/api/auth/sign-in/email")).toHaveLength(1)
       // The member reads before the landing check passed; not the command, and not the read the page sent once its
       // browser went offline.
-      const reads = A.flatMap(
-        A.filter(posts, (arrival) => arrival.path === "/api/model/catalog/member/"),
-        (arrival) =>
-          decodeMemberRead(arrival.body).pipe(
-            O.map((read) => read.id),
-            O.toArray
-          )
+      const memberReads = A.filter(posts, (arrival) => arrival.path === "/api/model/catalog/member/")
+      const reads = A.flatMap(memberReads, (arrival) =>
+        decodeMemberRead(arrival.body).pipe(
+          O.map((read) => read.id),
+          O.toArray
+        )
       )
       expect(A.sort(reads, Str.Order)).toEqual(["before", "slow"])
     }, Effect.scoped),

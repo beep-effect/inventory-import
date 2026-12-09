@@ -67,15 +67,16 @@ const isNode = (value: unknown): value is Node =>
 
 // Every code child of a node, in source order.
 const childrenOf = (node: Node): ReadonlyArray<Node> =>
-  A.flatMap(Object.entries(node), ([key, value]: [string, unknown]) =>
-    HashSet.has(typeKeys, key)
+  A.flatMap(Reflect.ownKeys(node), (key) => {
+    const value: unknown = Reflect.get(node, key)
+    return !P.isString(key) || HashSet.has(typeKeys, key)
       ? []
       : P.isIterable(value) && !P.isString(value)
         ? A.filter(A.fromIterable(value), isNode)
         : isNode(value)
           ? [value]
           : []
-  )
+  })
 
 // The name an identifier or a string literal writes.
 const nameOf: (node: Node) => O.Option<string> = Match.type<Node>().pipe(
@@ -154,7 +155,10 @@ export const checkSpec = ({
   const walkAll = ({ nodes, scope }: { readonly nodes: ReadonlyArray<Node>; readonly scope: Scope }): void =>
     A.forEach(nodes, (node) => walk({ node, scope }))
   const block = ({ statements, scope }: { readonly statements: ReadonlyArray<Node>; readonly scope: Scope }): void =>
-    walkAll({ nodes: statements, scope: A.reduce(declaredIn(statements), scope, HashSet.add) })
+    walkAll({
+      nodes: statements,
+      scope: A.reduce(declaredIn(statements), scope, (bound, name) => HashSet.add(bound, name))
+    })
   const isLocal = ({ node, scope }: { readonly node: Node; readonly scope: Scope }): boolean =>
     O.exists(identifierName(node), (name) => HashSet.has(scope, name))
 
@@ -168,7 +172,7 @@ export const checkSpec = ({
             ? HashSet.add(scope, name.value)
             : (refuse({
                 node,
-                construct: "a fixture not on the list (only " + A.join(SpecFixture.literals, ", ") + ")"
+                construct: "a fixture not on the list (only " + A.join(A.map(SpecFixture.literals, String), ", ") + ")"
               }),
               scope)
         }
@@ -193,10 +197,12 @@ export const checkSpec = ({
           walk({ node: binding.right, scope })
           return bind({ node: binding.left, scope, fixtures })
         },
-        ObjectPattern: (binding) =>
-          fixtures
-            ? A.reduce(binding.properties, scope, (bound, property) => fixture({ property, scope: bound }))
+        ObjectPattern: (binding) => {
+          const properties: ReadonlyArray<Node> = binding.properties
+          return fixtures
+            ? A.reduce(properties, scope, (bound, property) => fixture({ property, scope: bound }))
             : (refuse({ node: binding, construct: "a destructured binding" }), scope)
+        }
       }),
       Match.orElse((binding) => (refuse({ node: binding, construct: "a " + binding.type + " binding" }), scope))
     )

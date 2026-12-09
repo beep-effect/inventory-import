@@ -10,6 +10,7 @@ import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
+import type * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
@@ -268,9 +269,7 @@ const decodeBody = Effect.fn("Map.decodeCaptureHttpBody")(function* (input: {
   if (graphql && graphqlType.test(type)) return text
   // A stream of JSON lines: each line canonical, as the guard judges it line by line under a call rule naming the route.
   if (ndjsonMedia.test(type)) {
-    const lines = A.map(A.filter(Str.split(text, "\n"), Str.isNonEmpty), (line) =>
-      canonicalJson(line)
-    )
+    const lines = A.map(A.filter(Str.split(text, "\n"), Str.isNonEmpty), (line) => canonicalJson(line))
     return A.isReadonlyArrayNonEmpty(lines) && A.every(lines, O.isSome)
       ? A.join(A.getSomes(lines), "\n") + "\n"
       : yield* Effect.fail("Invalid HTTP NDJSON body")
@@ -378,7 +377,12 @@ const fulfill = ({
 const jsonReply = ({ status, json }: { readonly status: number; readonly json: S.Json }): HeldReply => ({
   status,
   headers: { "content-type": "application/json" },
-  body: encoder.encode(O.getOrElse(Result.getSuccess(JsonValue.FromJson.encodeResult(json)), () => "{}"))
+  body: encoder.encode(
+    JsonValue.FromJson.encodeResult(json).pipe(
+      Result.getSuccess,
+      O.getOrElse(() => "{}")
+    )
+  )
 })
 
 const replyBytes = (response: APIResponse) =>

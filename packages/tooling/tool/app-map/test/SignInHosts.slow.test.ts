@@ -13,13 +13,14 @@ import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
 import * as FileSystem from "effect/FileSystem"
 import { dual } from "effect/Function"
 import type * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as S from "effect/Schema"
-import type * as Scope from "effect/Scope"
+import * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import type * as HttpServerError from "effect/http/HttpServerError"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
@@ -35,6 +36,7 @@ import { makeSessionPace } from "../src/SessionPace.task.ts"
 import { Target } from "../src/Target.schema.ts"
 import { fixtureBrowser } from "./fixtures/Browser.fixture.ts"
 import { originFor } from "./fixtures/Loopback.fixture.ts"
+import { wallClock } from "./fixtures/WallClock.fixture.ts"
 
 const archive = S.fromJsonString(
   S.Struct({ log: S.Struct({ entries: S.Array(S.Struct({ request: S.Struct({ url: S.String }) })) }) })
@@ -43,9 +45,6 @@ const cookie: {
   (value: string): (header: string | undefined) => boolean
   (header: string | undefined, value: string): boolean
 } = dual(2, (header: string | undefined, value: string): boolean => Str.includes(header ?? "", value))
-
-// Effect's sleep runs on the test clock here; the browser and the server run on the wall clock.
-const wallClock = (ms: number) => Effect.promise(() => new Promise<void>((resolve) => setTimeout(resolve, ms)))
 
 layer(NodeServices.layer)("sign-in hosts", (it) => {
   it.effect(
@@ -274,7 +273,8 @@ layer(NodeServices.layer)("sign-in hosts", (it) => {
         folders: { raw: "~/data-home/app-map/fixture", lock: "~/data-home/app-map/fixture/lock", map: "~/map" }
       })
       // The sign-in browser's landing check, as capture signals it.
-      const landed = new AbortController()
+      const landedScope = yield* Scope.make()
+      const landed = yield* Effect.abortSignal.pipe(Scope.provide(landedScope))
       yield* installCaptureHttp({
         context,
         target,
@@ -283,7 +283,7 @@ layer(NodeServices.layer)("sign-in hosts", (it) => {
         signingIn: () => true,
         onRefusal: () => undefined,
         stop: () => undefined,
-        released: landed.signal
+        released: landed
       })
       const page = yield* Effect.promise(() => context.newPage())
       yield* Effect.promise(() => page.goto(app + "/"))
@@ -294,7 +294,7 @@ layer(NodeServices.layer)("sign-in hosts", (it) => {
       )
       // The read is on the server, inside capture's transport, when the landing check passes.
       yield* Deferred.await(arrived)
-      landed.abort("landed")
+      yield* Scope.close(landedScope, Exit.void)
       yield* wallClock(300)
       yield* Deferred.succeed(finish, undefined)
       const said = yield* Fiber.join(reading)

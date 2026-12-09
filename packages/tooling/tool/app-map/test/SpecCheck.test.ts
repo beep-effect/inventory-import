@@ -4,10 +4,12 @@
  * @packageDocumentation
  */
 
-import { readFileSync } from "node:fs"
-
-import { describe, expect, it } from "@effect/vitest"
+import * as NodeServices from "@effect/platform-node/NodeServices"
+import { describe, expect, it, layer } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
+import * as Path from "effect/Path"
 
 import { checkSpec } from "../src/SpecCheck.rules.ts"
 
@@ -37,13 +39,6 @@ const constructs = (body: string) =>
 describe("checkSpec", () => {
   it("passes a spec of the fixture's names, page and locator methods, literals, const, let and arrows", () => {
     expect(checkSpec({ file: "a.spec.ts", source: allowed })).toEqual([])
-  })
-
-  it("passes the own app's specs", () => {
-    for (const name of ["seed.spec.ts", "refused-sign-in.spec.ts"]) {
-      const file = new URL("../targets/specs/" + name, import.meta.url)
-      expect(checkSpec({ file: name, source: readFileSync(file, "utf8") })).toEqual([])
-    }
   })
 
   it.each([
@@ -105,4 +100,19 @@ describe("checkSpec", () => {
       "a spec that does not parse"
     ])
   })
+})
+
+layer(NodeServices.layer)("checkSpec on files", (it) => {
+  it.effect(
+    "passes the own app's specs",
+    Effect.fnUntraced(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const paths = yield* Path.Path
+      const folder = yield* paths.fromFileUrl(new URL("../targets/specs/", import.meta.url))
+      for (const name of ["seed.spec.ts", "refused-sign-in.spec.ts"]) {
+        const source = yield* fs.readFileString(paths.join(folder, name))
+        expect(checkSpec({ file: name, source })).toEqual([])
+      }
+    })
+  )
 })
