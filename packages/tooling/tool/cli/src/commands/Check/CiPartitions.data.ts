@@ -415,7 +415,7 @@ export const partitions: ReadonlyArray<Partition> = [
   // The jobs of their own a pull request starts, each by the profile rule its job asked before the plan. They were
   // never in the census of the workflow's jobs: each weight is the longest of its job's runs on six code pull
   // requests, setup included.
-  // decision: 2026-12-09-the-preview-and-the-fallow-jobs-move-into-ci
+  // decision: the-preview-and-the-fallow-jobs-move-into-ci
   Partition.make({
     id: "preview",
     name: "Preview",
@@ -438,7 +438,7 @@ export const partitions: ReadonlyArray<Partition> = [
   }),
   // A pull request and a merge group skip it with no runner when their whole change is documents only: the one row
   // a merge group reads its change for, until a merge group's selection reads it for every row.
-  // decision: 2026-12-09-a-documents-only-change-skips-the-similar-code-review-with-no-runner
+  // decision: a-documents-only-change-skips-the-similar-code-review-with-no-runner
   Partition.make({
     id: "similar-code-review",
     name: "Fallow similar code review",
