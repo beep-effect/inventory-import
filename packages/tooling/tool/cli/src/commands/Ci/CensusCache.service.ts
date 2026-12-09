@@ -104,6 +104,56 @@ const safeRepository = (repository: string): boolean =>
   /^[\w.-]+\/[\w.-]+$/.test(repository) && !Str.includes("..")(repository)
 
 /**
+ * One file for each run attempt, under a folder of the cache home: where an attempt's file is, and what it holds.
+ *
+ * @category models
+ */
+export interface AttemptStore {
+  /** The file an attempt is kept in; none without a cache home or for a repository name that is not safe. */
+  readonly fileOf: (attempt: AttemptRef) => O.Option<string>
+  /** What an attempt's file holds, decoded; none when there is no file, or it cannot be read or decoded. */
+  readonly read: <A, E>(input: {
+    readonly attempt: AttemptRef
+    readonly decode: (text: string) => Effect.Effect<A, E>
+  }) => Effect.Effect<O.Option<A>>
+}
+
+/**
+ * The store of one file for each run attempt under `beep/<folder>/<owner>/<name>/<run id>-<attempt>.json` of the cache
+ * home: `XDG_CACHE_HOME` when it names a folder, `$HOME/.cache` when not, and nowhere when neither does.
+ *
+ * @category constructors
+ */
+export const attemptStoreOf = Effect.fn("CensusCache.attemptStoreOf")(function* (
+  folderName: string
+): Effect.fn.Return<AttemptStore, never, FileSystem.FileSystem | Path.Path> {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  const cacheHome = yield* folderVariable("XDG_CACHE_HOME")
+  const home = yield* folderVariable("HOME")
+  const folder = cacheHome.pipe(
+    O.orElse(() => O.map(home, (dir) => path.join(dir, ".cache"))),
+    O.map((cache) => path.join(cache, "beep", folderName))
+  )
+  const fileOf: AttemptStore["fileOf"] = (attempt) =>
+    folder.pipe(
+      O.filter(() => safeRepository(attempt.repository)),
+      O.map((root) => path.join(root, attempt.repository, `${attempt.id}-${attempt.attempt}.json`))
+    )
+  const read: AttemptStore["read"] = ({ attempt, decode }) =>
+    O.match(fileOf(attempt), {
+      onNone: () => Effect.succeedNone,
+      onSome: (file) =>
+        fs.readFileString(file).pipe(
+          Effect.flatMap(decode),
+          Effect.asSome,
+          Effect.orElseSucceed(() => O.none())
+        )
+    })
+  return { fileOf, read }
+})
+
+/**
  * The cache on disk, under the cache home the environment names, made over a file system and paths.
  *
  * @category constructors
@@ -112,31 +162,10 @@ export const makeCensusCache: Effect.Effect<CensusCacheShape, never, FileSystem.
   function* () {
     const fs = yield* FileSystem.FileSystem
     const path = yield* Path.Path
-    const cacheHome = yield* folderVariable("XDG_CACHE_HOME")
-    const home = yield* folderVariable("HOME")
-    const folder = cacheHome.pipe(
-      O.orElse(() => O.map(home, (dir) => path.join(dir, ".cache"))),
-      O.map((cache) => path.join(cache, "beep", "ci-census"))
-    )
+    const { fileOf, read } = yield* attemptStoreOf("ci-census")
 
-    /** The file an attempt's jobs are kept in; none without a cache home or for a name that is not safe. */
-    const fileOf = (attempt: AttemptRef): O.Option<string> =>
-      folder.pipe(
-        O.filter(() => safeRepository(attempt.repository)),
-        O.map((root) => path.join(root, attempt.repository, `${attempt.id}-${attempt.attempt}.json`))
-      )
-
-    const kept: CensusCacheShape["kept"] = Effect.fn("CensusCache.kept")(function* (
-      attempt: AttemptRef
-    ): Effect.fn.Return<O.Option<ReadonlyArray<WorkflowJob>>> {
-      const file = fileOf(attempt)
-      if (O.isNone(file)) return O.none()
-      return yield* fs.readFileString(file.value).pipe(
-        Effect.flatMap(JobsPage.FromJson.decodeEffect),
-        Effect.map((page) => O.some(page.jobs)),
-        Effect.orElseSucceed(() => O.none<ReadonlyArray<WorkflowJob>>())
-      )
-    })
+    const kept: CensusCacheShape["kept"] = (attempt: AttemptRef) =>
+      read({ attempt, decode: (text) => JobsPage.FromJson.decodeEffect(text).pipe(Effect.map((page) => page.jobs)) })
 
     /** Writes an attempt's jobs to its file, the folders made first. */
     const keep = Effect.fn("CensusCache.keep")(function* (stored: {
