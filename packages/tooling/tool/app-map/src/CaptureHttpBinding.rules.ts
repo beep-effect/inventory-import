@@ -12,16 +12,18 @@ import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
+
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import type { GuardRequest } from "./Guard.schema.ts"
 import { matchHttpRule } from "./RequestGuard.rules.ts"
 import { RecordList, Target } from "./Target.schema.ts"
 
-const json = S.fromJsonString(S.JsonObject)
-const decodeObject = S.decodeOption(json)
-const encodeObject = S.encodeOption(json)
-const identifier = S.NonEmptyString.check(S.isPattern(/^[A-Za-z0-9_-]+$/))
-const isId = S.is(identifier)
+const json = S.fromJsonString(S.JsonObject).pipe(
+  withStatics((codec) => ({ decodeOption: S.decodeOption(codec), encodeOption: S.encodeOption(codec) }))
+)
+const identifier = S.NonEmptyString.check(S.isPattern(/^[A-Za-z0-9_-]+$/)).pipe(withStatics((id) => ({ is: S.is(id) })))
 const isVersion = S.is(S.NonEmptyString.check(S.isMaxLength(256)))
 const integerVersion = S.is(S.Int.check(S.isBetween({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER })))
 const own: {
@@ -52,8 +54,8 @@ const setName: {
   const [key, ...rest] = path
   if (key === undefined) return object
   const child = object[key]
-  if (A.isReadonlyArrayEmpty(rest)) return { ...object, [key]: name }
-  return S.is(S.JsonObject)(child) ? { ...object, [key]: setName(child, rest, name) } : object
+  if (A.isReadonlyArrayEmpty(rest)) return Struct.assign(object, { [key]: name })
+  return S.is(S.JsonObject)(child) ? Struct.assign(object, { [key]: setName(child, rest, name) }) : object
 })
 
 type Match = NonNullable<ReturnType<typeof matchHttpRule>>
@@ -107,7 +109,7 @@ const declaredReply = ({ reply, action }: { readonly reply: Reply | undefined; r
     : O.none()
 
 const businessBody = (req: GuardRequest): O.Option<S.JsonObject> =>
-  O.filter(req.body === undefined ? O.some({}) : decodeObject(req.body), simpleBody)
+  O.filter(req.body === undefined ? O.some({}) : json.decodeOption(req.body), simpleBody)
 
 const selectedField = (action: Action): string | undefined => {
   if (Target.action.guards.Create(action)) return undefined
@@ -126,7 +128,8 @@ const selectedId = ({
 }): Effect.Effect<unknown, string> => {
   const selected = selectedField(action)
   const id = selected === undefined ? undefined : at(args, selected)
-  return Target.action.guards.Create(action) || (isId(id) && selected !== undefined && A.contains(fields, selected))
+  return Target.action.guards.Create(action) ||
+    (identifier.is(id) && selected !== undefined && A.contains(fields, selected))
     ? Effect.succeed(id)
     : Effect.fail("Unsupported selected record ID binding")
 }
@@ -169,10 +172,10 @@ const confirmReply = ({
   readonly text: string
 }): Receipt | undefined => {
   if (status !== reply.status) return undefined
-  const decoded = decodeObject(text)
+  const decoded = json.decodeOption(text)
   if (O.isNone(decoded)) return undefined
   const returned = at(decoded.value, reply.id)
-  if (!isId(returned)) return undefined
+  if (!identifier.is(returned)) return undefined
   if (creates && knownRecord({ records, id: returned })) return undefined
   if (reply.version === undefined) return [{ id: returned }]
   return versioned({ id: returned, version: at(decoded.value, reply.version) })
@@ -217,11 +220,11 @@ export const bindBusinessRoute = Effect.fn("Map.bindBusinessRoute")(function* (i
 
   return {
     action,
-    ids: isId(id) ? [id] : [],
+    ids: identifier.is(id) ? [id] : [],
     operation: address.method + " " + address.route,
     bodyFor: (name) => {
       if (namePath === undefined) return O.some(req.body)
-      return name === undefined ? O.none() : encodeObject(setName(body.value, Str.split(namePath, "."), name))
+      return name === undefined ? O.none() : json.encodeOption(setName(body.value, Str.split(namePath, "."), name))
     },
     receipt: ({ records, status, text }) => confirmReply({ reply, creates, records, status, text })
   }

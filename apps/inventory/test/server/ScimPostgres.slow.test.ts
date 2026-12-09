@@ -22,6 +22,7 @@ import { drizzle } from "drizzle-orm/node-postgres"
 
 import { BetterAuth } from "@beep/better-auth/BetterAuth"
 import { BetterAuthSettings } from "@beep/better-auth/BetterAuthConfig"
+import { UnknownValue } from "@beep/schema/Wire"
 
 import { AuthStore, composeAuth } from "@inventory/access-host/AuthComposition"
 import { authPlugins } from "@inventory/access-host/AuthPlugins"
@@ -109,7 +110,7 @@ layer(NodeFileSystem.layer)("PostgreSQL SCIM on the site Worker", (it) => {
           A.map(["id", ...R.keys(shape.fields)], (column) => table + "." + column)
         )
       )
-      expect(R.keys(requested)).toHaveLength(17)
+      expect(R.keys(requested)).toHaveLength(30)
       // Inventory owns the account recovery history. Better Auth only declares the fields it reads.
       const stored = HashSet.union(
         expected,
@@ -172,7 +173,7 @@ layer(NodeFileSystem.layer)("PostgreSQL SCIM on the site Worker", (it) => {
         readonly body?: unknown
       }): Effect.fn.Return<Response, S.SchemaError> {
         const encoded = yield* O.fromUndefinedOr(body).pipe(
-          O.map(S.encodeEffect(S.fromJsonString(S.Unknown))),
+          O.map(UnknownValue.FromJson.encodeEffect),
           Effect.transposeOption
         )
         return yield* site.serve(
@@ -199,7 +200,7 @@ layer(NodeFileSystem.layer)("PostgreSQL SCIM on the site Worker", (it) => {
         new Request(testOrigin + "/api/auth/sign-up/email", {
           method: "POST",
           headers: { "content-type": "application/json", origin: testOrigin },
-          body: yield* S.encodeEffect(S.fromJsonString(S.Unknown))({
+          body: yield* UnknownValue.FromJson.encodeEffect({
             name: "Trial Editor",
             email: "editor@example.test",
             password: SecureRandom.uuidV4Unsafe()

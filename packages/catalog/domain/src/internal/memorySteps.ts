@@ -52,7 +52,7 @@ const withFields: {
   (fields: ItemFields): (item: StoredItem) => StoredItem
   (item: StoredItem, fields: ItemFields): StoredItem
 } = dual(2, (item: StoredItem, fields: ItemFields): StoredItem =>
-  StoredItem.make({ ...item, ...Struct.omit(fields, ["sku"]) })
+  StoredItem.make(Struct.assign(item, Struct.omit(fields, ["sku"])))
 )
 
 // -- The confirm, as one step -----------------------------------------------------------------------------------
@@ -220,7 +220,13 @@ export const commitStep: {
             items,
             MemItem.make({
               organizationId: org,
-              item: StoredItem.make({ id, ...row.item, createdAt: at, createdBy: audit.actorName, revision: 1 }),
+              item: StoredItem.make(
+                Struct.assign(Struct.assign({ id }, row.item), {
+                  createdAt: at,
+                  createdBy: audit.actorName,
+                  revision: 1
+                })
+              ),
               importId: write.draft,
               confirm: write.confirm,
               rowNumber: row.rowNumber,
@@ -261,11 +267,10 @@ export const commitStep: {
     const items = A.reduce(replacing, created, (list, row) =>
       A.map(list, (entry) =>
         entry.organizationId === org && ownedKey(entry) === skuKey(row.item)
-          ? {
-              ...entry,
-              item: { ...withFields(entry.item, row.item), revision: entry.item.revision + 1 },
+          ? Struct.assign(entry, {
+              item: Struct.assign(withFields(entry.item, row.item), { revision: entry.item.revision + 1 }),
               updated: O.some(MemUpdate.make({ by: audit.actorName, at }))
-            }
+            })
           : entry
       )
     )
@@ -388,45 +393,44 @@ export const commitStep: {
       notImported: count("NotImported"),
       takeBack: O.none()
     })
-    const said = Activity.make({
-      ...audit,
-      action: "ImportedItems",
-      detail: `Created ${confirm.created} items${confirm.updated === 0 ? "" : ` and replaced ${confirm.updated}`} from ${write.fileName}`
-    })
+    const said = Activity.make(
+      Struct.assign(audit, {
+        action: "ImportedItems",
+        detail: `Created ${confirm.created} items${confirm.updated === 0 ? "" : ` and replaced ${confirm.updated}`} from ${write.fileName}`
+      })
+    )
     const next = mapDraft(
-      {
-        ...state,
+      Struct.assign(state, {
         items,
         replaced: copies,
         outcomes,
         changes,
         confirms: A.append(state.confirms, confirm),
         activity: A.append(state.activity, said)
-      },
+      }),
       org,
       write.draft,
-      (entry) => ({
-        ...entry,
-        // The confirming person's own decisions not saved yet, in the confirm's own write.
-        decisions: withSaved(entry.decisions, {
-          sets: unsaved,
-          clear: write.unsaved.clear,
-          author: audit.actorName,
-          authorId: audit.actorId,
-          savedAt: entry.draft.revision + 1,
-          savedOn: entry.draft.revision
-        }),
-        draft: {
-          ...entry.draft,
-          status: "Imported",
-          // One revision on: a confirmed import is never taken for the open one of the same revision.
-          revision: entry.draft.revision + 1,
-          // What its matches took back is let go: there is nothing left to name, and from this revision on it is kept again.
-          takenBack: [],
-          takenBackFrom: entry.draft.revision + 1,
-          confirmed: O.some(DraftStamp.make({ by: audit.actorName, at }))
-        }
-      })
+      (entry) =>
+        Struct.assign(entry, {
+          // The confirming person's own decisions not saved yet, in the confirm's own write.
+          decisions: withSaved(entry.decisions, {
+            sets: unsaved,
+            clear: write.unsaved.clear,
+            author: audit.actorName,
+            authorId: audit.actorId,
+            savedAt: entry.draft.revision + 1,
+            savedOn: entry.draft.revision
+          }),
+          draft: Struct.assign(entry.draft, {
+            status: "Imported",
+            // One revision on: a confirmed import is never taken for the open one of the same revision.
+            revision: entry.draft.revision + 1,
+            // What its matches took back is let go: there is nothing left to name, and from this revision on it is kept again.
+            takenBack: [],
+            takenBackFrom: entry.draft.revision + 1,
+            confirmed: O.some(DraftStamp.make({ by: audit.actorName, at }))
+          } as const)
+        })
     )
     return [Confirmed.cases.Confirmed.make({}), next]
   }
@@ -440,10 +444,10 @@ export const commitStep: {
  * **Example** (The same decision sent again keeps its author and moves who saved it last)
  *
  * ```ts
- * import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+ * import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
  * import { withSaved } from "./memorySteps.ts"
  *
- * const decision = decisionFromFlags({ kept: true })
+ * const decision = RowDecision.fromFlags({ kept: true })
  * const set = { rowId: "row-2", json: '{"kept":true}', decision }
  * const first = withSaved([], { sets: [set], clear: [], author: "Ana", authorId: "ana", savedAt: 1, savedOn: 0 })
  * const again = withSaved(first, { sets: [set], clear: [], author: "Ben", authorId: "ben", savedAt: 2, savedOn: 1 })
@@ -461,10 +465,10 @@ export const withSaved: {
    * **Example** (Record who saved a new row decision)
    *
    * ```ts
-   * import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+   * import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
    * import { withSaved } from "./memorySteps.ts"
    *
-   * const decision = decisionFromFlags({ kept: true })
+   * const decision = RowDecision.fromFlags({ kept: true })
    * const save = {
    *   sets: [{ rowId: "row-2", json: '{"kept":true}', decision }],
    *   clear: [], author: "Ana", authorId: "ana", savedAt: 1, savedOn: 0
@@ -489,10 +493,10 @@ export const withSaved: {
    * **Example** (Record who saved a new row decision)
    *
    * ```ts
-   * import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+   * import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
    * import { withSaved } from "./memorySteps.ts"
    *
-   * const decision = decisionFromFlags({ kept: true })
+   * const decision = RowDecision.fromFlags({ kept: true })
    * const save = {
    *   sets: [{ rowId: "row-2", json: '{"kept":true}', decision }],
    *   clear: [], author: "Ana", authorId: "ana", savedAt: 1, savedOn: 0
@@ -535,7 +539,7 @@ export const withSaved: {
           onNone: () => old,
           onSome: (set) =>
             set.json === old.json
-              ? { ...old, ...last }
+              ? Struct.assign(old, last)
               : MemDecision.make({
                   ...set,
                   author: save.author,
@@ -694,7 +698,7 @@ export const takeBackStep: {
     )
     const replaced = A.map(from.replaced, (copy) =>
       copy.organizationId === org && !copy.restored && isMarked(copy.confirm) && usable(copy, from.items)
-        ? { ...copy, restored: true }
+        ? Struct.assign(copy, { restored: true })
         : copy
     )
     const items = A.map(from.items, (entry) =>
@@ -710,11 +714,13 @@ export const takeBackStep: {
         ),
         {
           onNone: () => entry,
-          onSome: (copy) => ({
-            ...entry,
-            item: { ...withFields(entry.item, fieldsOf(copy.before.item)), revision: copy.before.item.revision },
-            updated: copy.before.updated
-          })
+          onSome: (copy) =>
+            Struct.assign(entry, {
+              item: Struct.assign(withFields(entry.item, fieldsOf(copy.before.item)), {
+                revision: copy.before.item.revision
+              }),
+              updated: copy.before.updated
+            })
         }
       )
     )
@@ -730,8 +736,7 @@ export const takeBackStep: {
   const takenBackBy: string = audit.actorName
   const confirms = A.map(state.confirms, (confirm) =>
     isMarked(confirm.id) && confirm.organizationId === org
-      ? {
-          ...confirm,
+      ? Struct.assign(confirm, {
           takeBack: O.some(
             MemTakeBack.make({
               id: write.takeBack,
@@ -744,7 +749,7 @@ export const takeBackStep: {
                 A.countBy(put.replaced, (copy) => copiesOf(confirm.id)(copy) && !copy.restored)
             })
           )
-        }
+        })
       : confirm
   )
   const { removed, restored, kept } = takeBackCounts(
@@ -753,17 +758,18 @@ export const takeBackStep: {
       Filter.fromPredicateOption((confirm) => confirm.takeBack)
     )
   )
-  const said = Activity.make({
-    ...audit,
-    action: "TookBackAnImport",
-    detail: `${write.fileName}: removed ${removed}${removed === 1 ? " item" : " items"}${
-      restored === 0
-        ? ""
-        : restored === 1
-          ? ", restored 1 item it had replaced"
-          : `, restored ${restored} items it had replaced`
-    }${kept === 0 ? "" : kept === 1 ? ", kept 1 that had changed since" : `, kept ${kept} that had changed since`}`
-  })
+  const said = Activity.make(
+    Struct.assign(audit, {
+      action: "TookBackAnImport",
+      detail: `${write.fileName}: removed ${removed}${removed === 1 ? " item" : " items"}${
+        restored === 0
+          ? ""
+          : restored === 1
+            ? ", restored 1 item it had replaced"
+            : `, restored ${restored} items it had replaced`
+      }${kept === 0 ? "" : kept === 1 ? ", kept 1 that had changed since" : `, kept ${kept} that had changed since`}`
+    })
+  )
   // The rows whose items go, while the items are still there to say which rows they are.
   const outcomes = A.map(state.outcomes, (row): MemOutcome => {
     if (row.organizationId !== org || row.importId !== write.draft) return row
@@ -792,7 +798,7 @@ export const takeBackStep: {
           isMarked(copy.confirm)
       )
     return going || undone
-      ? { ...row, outcome: "TakenBack", reason: "", decidedBy: DecidedBy.cases.Nobody.make({}) }
+      ? Struct.assign(row, { outcome: "TakenBack", reason: "", decidedBy: DecidedBy.cases.Nobody.make({}) } as const)
       : row
   })
   const items = A.filter(
@@ -804,17 +810,22 @@ export const takeBackStep: {
     (confirm) => confirm.organizationId === org && confirm.importId === write.draft && inForce(confirm)
   )
   const next = mapDraft(
-    { ...state, items, replaced: put.replaced, confirms, outcomes, activity: A.append(state.activity, said) },
+    Struct.assign(state, {
+      items,
+      replaced: put.replaced,
+      confirms,
+      outcomes,
+      activity: A.append(state.activity, said)
+    }),
     org,
     write.draft,
-    (entry) => ({
-      ...entry,
-      draft: {
-        ...entry.draft,
-        revision: entry.draft.revision + 1,
-        status: DraftStatus.is.Imported(entry.draft.status) && !anyInForce ? "TakenBack" : entry.draft.status
-      }
-    })
+    (entry) =>
+      Struct.assign(entry, {
+        draft: Struct.assign(entry.draft, {
+          revision: entry.draft.revision + 1,
+          status: DraftStatus.is.Imported(entry.draft.status) && !anyInForce ? "TakenBack" : entry.draft.status
+        })
+      })
   )
   return [TookBack.cases.TookBack.make({}), next]
 })

@@ -12,6 +12,7 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as O from "effect/Option"
 
 import type { SignInCodeDeliveryShape } from "@inventory/access-domain/Session/SignInCodeDelivery.port"
@@ -21,8 +22,10 @@ import type { AuthPluginDeclaration } from "./AuthComposition.config.ts"
 import { signInCodes } from "./AuthOptions.config.ts"
 import { authenticator } from "./Authenticator.config.ts"
 import { browserHandoff } from "./BrowserHandoff.config.ts"
-import { loopbackIssuer, oauthAndMcp } from "./McpIssuer.config.ts"
+import { keyRuleDeclaration } from "./KeyRules.config.ts"
+import { mcpIssuer, oauthAndMcp } from "./McpIssuer.config.ts"
 import { accountOperators } from "./Operators.config.ts"
+import { organizationKeys } from "./OrganizationKeys.config.ts"
 import { stagePasskeys } from "./Passkey.config.ts"
 import { organizationSso } from "./Sso.config.ts"
 import { memberUsernames } from "./Username.config.ts"
@@ -43,7 +46,7 @@ export const authPlugins = (input: {
   readonly challenge: O.Option<AuthPluginDeclaration>
   /** The private registry for this browser authentication handler. */
   readonly usernames: O.Option<UsernameClient>
-  /** Where sign-in codes go; none offers no sign-in by code. */
+  /** Where email codes and invitations go; none offers no email code and sends no invitation. */
   readonly signInCodes: O.Option<SignInCodeDeliveryShape>
   /** The configured directory declaration for the directory adapter. */
   readonly directory: O.Option<AuthPluginDeclaration>
@@ -54,10 +57,12 @@ export const authPlugins = (input: {
   /** Google One Tap, present only when the Google client is configured. */
   readonly oneTap?: O.Option<AuthPluginDeclaration>
 }): ReadonlyArray<AuthPluginDeclaration> => [
-  oauthAndMcp(input.issuer ?? loopbackIssuer),
+  oauthAndMcp(O.fromUndefinedOr(input.issuer).pipe(mcpIssuer)),
+  organizationKeys,
+  keyRuleDeclaration,
   ...O.toArray(input.challenge),
   authenticator,
-  accountOperators({ operators: input.operators ?? [] }),
+  accountOperators({ operators: O.fromUndefinedOr(input.operators).pipe(O.toArray, A.flatten) }),
   ...O.toArray(O.fromUndefinedOr(input.recovery)),
   ...input.passkeySite.pipe(O.map(stagePasskeys), O.toArray),
   ...input.usernames.pipe(O.map(memberUsernames), O.toArray),
@@ -66,5 +71,5 @@ export const authPlugins = (input: {
   ...input.signInCodes.pipe(O.map(signInCodes), O.toArray),
   ...O.toArray(input.directory),
   organizationSso,
-  ...O.toArray(O.flatten(O.fromUndefinedOr(input.oneTap)))
+  ...O.fromUndefinedOr(input.oneTap).pipe(O.flatten, O.toArray)
 ]

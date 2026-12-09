@@ -24,7 +24,7 @@ import type { XlsxParseError } from "@beep/xlsx/XlsxError"
 import { XlsxStringifyError } from "@beep/xlsx/XlsxError"
 import { XlsxFirstSheet, XlsxLimits, XlsxReadOptions, XlsxWriteOptions } from "@beep/xlsx/XlsxOptions"
 import type { XlsxRead } from "@beep/xlsx/XlsxRead"
-import { XlsxCalendar, maxSerialOf } from "@beep/xlsx/XlsxSerial"
+import { XlsxCalendar, XlsxDateSystem } from "@beep/xlsx/XlsxSerial"
 import { XlsxRow, XlsxSheetInfo, XlsxWorkbook, XlsxWorksheet } from "@beep/xlsx/XlsxWorkbook"
 
 import type { Part, RecipeInput } from "./support/workbooks.ts"
@@ -45,8 +45,6 @@ const readOf = Effect.fnUntraced(function* (
 
 /** What an effect failed with; its success is a defect, so a test that expected a failure cannot pass on one. */
 const failureOf = <A, E>(effect: Effect.Effect<A, E>): Effect.Effect<E> => Effect.flip(effect).pipe(Effect.orDie)
-
-const isWorkbook = S.is(S.toType(XlsxWorkbook))
 
 /** The first sheet's cells in order, each as its value's kind and what it holds. */
 const cellsOf = (found: XlsxRead): ReadonlyArray<string> =>
@@ -186,13 +184,13 @@ describe("a cell the reader cannot read faithfully is unreadable, with its reaso
         workbookPr: '<workbookPr date1904="1"/>'
       })
       deepStrictEqual(cellsOf(found), ["number 2958000"])
-      strictEqual(maxSerialOf("Date1904"), maxSerialOf("Date1900") - 1462)
+      strictEqual(XlsxDateSystem.maxSerial("Date1904"), XlsxDateSystem.maxSerial("Date1900") - 1462)
       assertNone(XlsxCalendar.fromSerialOption(2_958_000, "Date1904"))
-      expect(XlsxCalendar.fromSerialOption(maxSerialOf("Date1904"), "Date1904")).toMatchObject({
+      expect(XlsxCalendar.fromSerialOption(XlsxDateSystem.maxSerial("Date1904"), "Date1904")).toMatchObject({
         value: { year: 9999, month: 12, day: 31 }
       })
-      assertTrue(!isWorkbook({ dateSystem: "Date1904", sheets: [datedSheet], dropped: [] }))
-      assertTrue(isWorkbook({ dateSystem: "Date1900", sheets: [datedSheet], dropped: [] }))
+      assertTrue(!XlsxWorkbook.Decoded.is({ dateSystem: "Date1904", sheets: [datedSheet], dropped: [] }))
+      assertTrue(XlsxWorkbook.Decoded.is({ dateSystem: "Date1900", sheets: [datedSheet], dropped: [] }))
     })
   )
 

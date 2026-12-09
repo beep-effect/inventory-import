@@ -80,6 +80,17 @@
         ]
       },
       {
+        "matcher": "AskUserQuestion",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "PATH=\"$HOME/.local/share/mise/shims:$PATH\" bun \"$CLAUDE_PROJECT_DIR\"/packages/tooling/tool/cli/src/bin.main.ts hook ask",
+            "timeout": 10,
+            "statusMessage": "Checking the question marks its recommended option first"
+          }
+        ]
+      },
+      {
         "matcher": "Write",
         "hooks": [
           {
@@ -97,22 +108,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "PATH=\"$HOME/.local/share/mise/shims:$PATH\" bun \"$CLAUDE_PROJECT_DIR\"/packages/tooling/tool/cli/src/bin.main.ts laws format-hook",
-            "timeout": 20
-          },
-          {
-            "type": "command",
-            "command": "PATH=\"$HOME/.local/share/mise/shims:$PATH\" bun \"$CLAUDE_PROJECT_DIR\"/packages/tooling/tool/cli/src/bin.main.ts hook defaults",
-            "timeout": 20
-          },
-          {
-            "type": "command",
-            "command": "PATH=\"$HOME/.local/share/mise/shims:$PATH\" bun \"$CLAUDE_PROJECT_DIR\"/packages/tooling/tool/cli/src/bin.main.ts hook shapes",
-            "timeout": 20
-          },
-          {
-            "type": "command",
-            "command": "PATH=\"$HOME/.local/share/mise/shims:$PATH\" bun \"$CLAUDE_PROJECT_DIR\"/packages/tooling/tool/cli/src/bin.main.ts hook idioms",
+            "command": "PATH=\"$HOME/.local/share/mise/shims:$PATH\" bun \"$CLAUDE_PROJECT_DIR\"/packages/tooling/tool/cli/src/bin.main.ts hook edit",
             "timeout": 20
           }
         ]
@@ -125,6 +121,16 @@
             "command": "PATH=\"$HOME/.local/share/mise/shims:$PATH\" bun \"$CLAUDE_PROJECT_DIR\"/packages/tooling/tool/cli/src/bin.main.ts hook schema-idiom",
             "timeout": 5,
             "statusMessage": "Checking schema idioms"
+          }
+        ]
+      },
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "PATH=\"$HOME/.local/share/mise/shims:$PATH\" bun \"$CLAUDE_PROJECT_DIR\"/packages/tooling/tool/cli/src/bin.main.ts hook redact",
+            "timeout": 10
           }
         ]
       }

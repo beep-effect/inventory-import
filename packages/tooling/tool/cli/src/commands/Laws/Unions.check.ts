@@ -26,12 +26,13 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
-import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
-import { unreadSentence } from "./internal/budget.ts"
+import { Unread } from "./internal/budget.ts"
 import { isTest } from "./internal/idiomsCode.ts"
 import { hashedKitFiles } from "./internal/kit.ts"
 import type { Ledger } from "./internal/ledger.ts"
@@ -71,7 +72,7 @@ const standard = "docs/standards/schema-first.md"
  *
  * @category constants
  */
-export const unionsRead: ReadonlyArray<string> = ["apps/", "packages/"]
+export const unionsRead: ReadonlyArray<string> = ["apps/", "packages/", "scratchpad/"]
 
 /**
  * No union told apart by hand or left open, or a refusal and each place
@@ -95,7 +96,31 @@ export const UnionsFinding = S.TaggedUnion({
 }).pipe(
   $I.annotate("UnionsFinding", {
     description: "No union told apart by hand or left open, or a refusal and each place"
-  })
+  }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints.
+     *
+     * @category rendering
+     */
+    unionsSentence: schema.match({
+      // While the ledger lists a file, its places are still there: the sentence says how many files hold them.
+      Clean: ({ listed }) =>
+        out(
+          listed === 0
+            ? `unions:check OK  no union is told apart by hand or left open (${notRead})`
+            : `unions:check OK  no new union told apart by hand or left open: ${unionsLedger} still lists ${listed === 1 ? "1 file that holds one" : `${listed} files that hold one`}, each at its number (${notRead})`
+        ),
+      Broken: () =>
+        err(
+          `unions:check FAIL  a union is told apart by hand or left open. Write what each line says instead (${notRead}):`
+        ),
+      Unheld: () => err(`unions:check FAIL  its ledger, or what it reads, does not hold (${notRead}):`),
+      Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
+      At: ({ place, form }) => err(`${place}  ${instead(form)}`),
+      ...ledgerFindingLines
+    })
+  }))
 )
 
 export type UnionsFinding = typeof UnionsFinding.Type
@@ -127,29 +152,6 @@ const instead: (form: UnionsForm) => string = UnionsForm.match({
 
 /** What the law reads, and what it leaves, as the output names them each time. */
 const notRead = `${A.join(unionsRead, " and ")} are read but tests, the vendored ui components and hooks and the kit's hashed files; the files in ${unionsLedger} are listed`
-
-/**
- * The line each finding prints.
- *
- * @category formatting
- */
-export const unionsSentence: (finding: UnionsFinding) => Line = UnionsFinding.match({
-  // While the ledger lists a file, its places are still there: the sentence says how many files hold them.
-  Clean: ({ listed }) =>
-    out(
-      listed === 0
-        ? `unions:check OK  no union is told apart by hand or left open (${notRead})`
-        : `unions:check OK  no new union told apart by hand or left open: ${unionsLedger} still lists ${listed === 1 ? "1 file that holds one" : `${listed} files that hold one`}, each at its number (${notRead})`
-    ),
-  Broken: () =>
-    err(
-      `unions:check FAIL  a union is told apart by hand or left open. Write what each line says instead (${notRead}):`
-    ),
-  Unheld: () => err(`unions:check FAIL  its ledger, or what it reads, does not hold (${notRead}):`),
-  Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
-  At: ({ place, form }) => err(`${place}  ${instead(form)}`),
-  ...ledgerFindingLines
-})
 
 /** A refusal and its problems, or a clean answer, with how many files the ledger lists, when there are none. */
 const answered = (input: {
@@ -213,7 +215,7 @@ const placesIn = (input: {
       ),
     onSome: ({ line, unread }) =>
       A.of<UnionsFinding>(
-        UnionsFinding.cases.Unread.make({ place: `${input.file}:${line}`, why: unreadSentence(unread) })
+        UnionsFinding.cases.Unread.make({ place: `${input.file}:${line}`, why: Unread.unreadSentence(unread) })
       )
   })
 

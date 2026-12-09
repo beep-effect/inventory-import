@@ -22,7 +22,6 @@ import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
-import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
@@ -55,8 +54,6 @@ import { MemberRef } from "./values/MemberRef.value.ts"
 import type { Named } from "./values/Named.value.ts"
 import type { StoredWaiting } from "./values/StoredWaiting.value.ts"
 import type { Waiting } from "./values/Waiting.value.ts"
-
-const sameMember = S.toEquivalence(MemberRef)
 
 /** One import's draft in one registry: what the helpers below look at. */
 interface DraftIn {
@@ -137,16 +134,16 @@ const takeEntry: {
   take(text.pipe(O.flatten, storedFromText))
 })
 
-/** The entry's own claim, and where its tab is gone, `then` done under it and the claim kept `claimKept` longer. */
+/** The entry's own claim, and where its tab is gone, `afterward` done under it and the claim kept `claimKept` longer. */
 const claimOne = Effect.fn("Draft.claimOne")(function* (input: {
   readonly locks: LockManager
   readonly entry: Entry
-  readonly then: () => void
+  readonly afterward: () => void
 }): Effect.fn.Return<void, LockRefused, Scope.Scope> {
   if (!(yield* holdLock({ locks: input.locks, name: claimOf(input.entry), options: { ifAvailable: true } }))) return
   const held = yield* heldLocks(input.locks)
   if (O.exists(input.entry.tab, (tab) => A.contains(held, lockOf(tab)))) return
-  yield* Effect.sync(input.then)
+  yield* Effect.sync(input.afterward)
   yield* Effect.sleep(claimKept)
 }, Effect.scoped)
 
@@ -154,7 +151,7 @@ const claimOne = Effect.fn("Draft.claimOne")(function* (input: {
 const claimTaking = Effect.fn("Draft.claimTaking")(function* (input: {
   readonly locks: LockManager
   readonly entry: Entry
-  readonly then: () => void
+  readonly afterward: () => void
   readonly tab: string
 }): Effect.fn.Return<void, LockRefused, Scope.Scope> {
   const taking = holdLock({
@@ -167,7 +164,7 @@ const claimTaking = Effect.fn("Draft.claimTaking")(function* (input: {
 }, Effect.scoped)
 
 /**
- * Claims one entry of another tab and, where that tab is gone, does `then` with it. The claim is a lock of the entry's
+ * Claims one entry of another tab and, where that tab is gone, does `afterward` with it. The claim is a lock of the entry's
  * own, so of two tabs that find the same tab gone at once only one gets it; it is not the gone tab's own lock (a tab
  * loading meanwhile would find that held, and take another id). What keeps a tab that loads at that moment (the browser
  * had discarded it) from reading what is being taken:
@@ -181,12 +178,12 @@ const claimTaking = Effect.fn("Draft.claimTaking")(function* (input: {
  * later (a reload, then a close) is taken up again, by this page or another.
  */
 const claiming: {
-  (locks: LockManager, then: () => void): (entry: Entry) => void
-  (entry: Entry, locks: LockManager, then: () => void): void
-} = dual(3, (entry: Entry, locks: LockManager, then: () => void): void => {
+  (locks: LockManager, afterward: () => void): (entry: Entry) => void
+  (entry: Entry, locks: LockManager, afterward: () => void): void
+} = dual(3, (entry: Entry, locks: LockManager, afterward: () => void): void => {
   const claim = O.match(entry.tab, {
-    onNone: () => claimOne({ locks, entry, then }),
-    onSome: (tab) => claimTaking({ locks, entry, then, tab })
+    onNone: () => claimOne({ locks, entry, afterward }),
+    onSome: (tab) => claimTaking({ locks, entry, afterward, tab })
   })
   // A lock the browser refuses to ask for: nothing is taken up, as if another tab had claimed it.
   catalogRuntime().runFork(
@@ -223,7 +220,7 @@ const sends = (waits: Waiting): boolean => !R.isEmptyReadonlyRecord(waits.rows)
 
 /** The members whose rows of one import this page may hold: the person signed in now, and `also`. */
 const membersHere = ({ also, registry }: DraftIn & { readonly also: O.Option<MemberRef> }): ReadonlyArray<MemberRef> =>
-  A.dedupeWith(A.getSomes([O.map(registry.get(member), MemberRef.of), also]), sameMember)
+  A.dedupeWith(A.getSomes([O.map(registry.get(member), MemberRef.of), also]), MemberRef.equivalence)
 
 /** Rows let go with their import: whose they were, and what was kept of them. */
 interface LetGo {
@@ -348,7 +345,7 @@ export const entriesOfThisTab = (input: {
     keys.value,
     Filter.fromPredicateOption((key) =>
       O.flatMap(screenParts(key), ([kind, id, entry, owner, ...rest]) =>
-        kind === "import" && entry === "waiting" && owner === tab && A.isReadonlyArrayEmpty(rest) && S.is(ImportId)(id)
+        kind === "import" && entry === "waiting" && owner === tab && A.isReadonlyArrayEmpty(rest) && ImportId.is(id)
           ? O.some({
               key,
               id,
@@ -391,7 +388,7 @@ export const forgetIfRemoved = ({ id, of, registry }: DraftIn & { readonly of: M
         O.match(
           cause.pipe(
             Cause.findErrorOption,
-            O.filter(S.is(ImportNotFound)),
+            O.filter(ImportNotFound.is),
             O.filter((error) => error.organizationId === of.organizationId)
           ),
           {

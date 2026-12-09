@@ -28,6 +28,8 @@ import * as TestConsole from "effect/testing/TestConsole"
 import { CheckFailed, RepoError } from "../src/Cli.errors.ts"
 import { Repo, toolAnswer } from "../src/Repo.service.ts"
 import { HostBudget } from "../src/commands/Check/HostBudget.service.ts"
+import type { CensusCacheShape } from "../src/commands/Ci/CensusCache.service.ts"
+import { CensusCache } from "../src/commands/Ci/CensusCache.service.ts"
 import { ciSteps } from "../src/commands/Ci/Ci.command.ts"
 import { securityMarker, sharedCache } from "../src/commands/Ci/Ci.rules.ts"
 import { IssueComment, OpenIssue } from "../src/commands/Ci/Ci.schema.ts"
@@ -43,6 +45,15 @@ const ci = Command.runWith(Command.make("ci").pipe(Command.withSubcommands(ciSte
 class Unexpected extends S.TaggedError<Unexpected, { readonly brand: unique symbol }>()("Unexpected", {
   message: S.String
 }) {}
+
+/** A cache that keeps nothing: every attempt is read fresh. */
+const emptyCache = () => {
+  const kept: CensusCacheShape["kept"] = Effect.fn("CensusCache.kept")(() => Effect.succeedNone)
+  const through: CensusCacheShape["through"] = Effect.fn("CensusCache.through")(
+    (read: Parameters<CensusCacheShape["through"]>[0]) => read.fresh
+  )
+  return Layer.succeed(CensusCache, CensusCache.of({ kept, through }))
+}
 
 /** A GitHub that answers only what it is given, and keeps each write it is asked for. */
 const standIn = (input: {
@@ -76,6 +87,12 @@ const standIn = (input: {
   )
   const runsIn: CiGitHubShape["runsIn"] = O.getOrElse(O.fromUndefinedOr(input.given.runsIn), () => unexpected("runsIn"))
   const jobsOf: CiGitHubShape["jobsOf"] = O.getOrElse(O.fromUndefinedOr(input.given.jobsOf), () => unexpected("jobsOf"))
+  const attemptJobs: CiGitHubShape["attemptJobs"] = O.getOrElse(O.fromUndefinedOr(input.given.attemptJobs), () =>
+    unexpected("attemptJobs")
+  )
+  const coreQuota: CiGitHubShape["coreQuota"] = O.getOrElse(O.fromUndefinedOr(input.given.coreQuota), () =>
+    unexpected("coreQuota")()
+  )
   return Layer.succeed(
     CiGitHub,
     CiGitHub.of({
@@ -88,9 +105,11 @@ const standIn = (input: {
       openIssue,
       repository,
       runsIn,
-      jobsOf
+      jobsOf,
+      attemptJobs,
+      coreQuota
     })
-  )
+  ).pipe(Layer.merge(emptyCache()))
 }
 
 /** What one run of a step did: its lines on each stream, the runner's two files, and how it ended. */
@@ -153,7 +172,7 @@ const step = Effect.fn("CiTest.step")(function* (
   )
   const ended = Result.match(result, {
     onSuccess: () => "ok",
-    onFailure: (error) => (S.is(CheckFailed)(error) ? "stopped" : S.is(RepoError)(error) ? error.message : `${error}`)
+    onFailure: (error) => (CheckFailed.is(error) ? "stopped" : RepoError.is(error) ? error.message : `${error}`)
   })
   const logs = yield* TestConsole.logLines
   const errors = yield* TestConsole.errorLines

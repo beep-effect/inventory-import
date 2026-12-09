@@ -2,7 +2,6 @@
  * The shared vocabulary of ontology type tags and the tag records reused across type universes.
  *
  * @packageDocumentation
- * @since 0.0.0
  */
 
 /**

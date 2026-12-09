@@ -8,6 +8,7 @@
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
 import { nullAsNone } from "@beep/schema/Wire"
 
 import { $I } from "../../internal/identity.ts"
@@ -37,7 +38,18 @@ export class MappingChoice extends S.Opaque<MappingChoice, { readonly brand: uni
       description: "A column the person chose for a field; column null means none, on purpose"
     })
   )
-) {}
+) {
+  /** The saved choices for the mapping. */
+  static readonly Collection = this.pipe(
+    S.Array,
+    withStatics((items) => ({
+      FromJson: items.pipe(
+        S.fromJsonString,
+        withStatics((wire) => ({ decodeEffect: S.decodeEffect(wire) }))
+      )
+    }))
+  )
+}
 export declare namespace MappingChoice {
   /**
    * `MappingChoice` on the wire.

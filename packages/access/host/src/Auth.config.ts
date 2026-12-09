@@ -21,12 +21,18 @@ import { testAccountPassword } from "./TestAccounts.config.ts"
 import { $I } from "./internal/identity.ts"
 
 const emptyUrl = ""
+
+/** The encoded side of a setting that may be left blank: the value it holds, or `blank` for none. */
+const orBlank =
+  <E>(blank: E) =>
+  (value: O.Option<E>): E =>
+    O.match(value, { onNone: () => blank, onSome: (held) => held })
 const OptionalPublicUrl = S.Union([S.Literal(emptyUrl), PublicUrl]).pipe(
   S.decodeTo(
     S.Option(PublicUrl),
     SchemaTransformation.transform({
-      decode: (url) => (P.isString(url) ? O.none() : O.some(url)),
-      encode: (url): "" | URL => O.match(url, { onNone: () => emptyUrl, onSome: (value) => value })
+      decode: (url): O.Option<URL> => (P.isString(url) ? O.none() : O.some(url)),
+      encode: orBlank<"" | URL>(emptyUrl)
     })
   ),
   $I.annotate("OptionalPublicUrl", { description: "The public sign-in origin, or none for an empty setting" })
@@ -75,14 +81,14 @@ const optionalSecret = ({
   readonly value: typeof S.String
   readonly nonBlank: typeof S.String
 }) => {
-  const redactedNonBlank = S.Redacted(nonBlank)
+  const redactedNonBlank = S.Redacted(nonBlank).pipe(withStatics((schema) => ({ is: S.is(schema) })))
   return value.pipe(
     S.Redacted,
     S.decodeTo(
       S.Option(redactedNonBlank),
       SchemaTransformation.transform({
-        decode: O.liftPredicate(S.is(redactedNonBlank)),
-        encode: O.match({ onNone: () => Redacted.make(""), onSome: (value) => value })
+        decode: O.liftPredicate(redactedNonBlank.is),
+        encode: orBlank(Redacted.make(""))
       })
     )
   )
@@ -97,7 +103,7 @@ const OptionalClientId = S.String.pipe(
     S.Option(NonBlankSecret),
     SchemaTransformation.transform({
       decode: O.liftPredicate(S.is(NonBlankSecret)),
-      encode: O.match({ onNone: () => "", onSome: (value) => value })
+      encode: orBlank("")
     })
   ),
   $I.annotate("OptionalClientId", { description: "A provider client id, or none for a blank setting" })
@@ -169,3 +175,4 @@ export const authSettings = (build: { readonly production: boolean }) =>
  * @category models
  */
 export type AuthSettings = Config.Success<ReturnType<typeof authSettings>>
+import { withStatics } from "@beep/schema/SchemaUtils"

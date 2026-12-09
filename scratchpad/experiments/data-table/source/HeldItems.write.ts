@@ -6,23 +6,30 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 import * as SubscriptionRef from "effect/SubscriptionRef"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 
-import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
 import { itemsDerived } from "../ItemsDerived.data.ts"
-import { cannotHoldWords, unreadWords } from "../primitives/EditWords.data.ts"
+import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
+import { $I } from "../internal/identity.ts"
+import { refusedWords, unreadWords } from "../primitives/EditWords.data.ts"
 import { heldRepresentation } from "../table/Classify.rules.ts"
 import type { CellAt, RecordKey, Revision } from "../table/Edit.ts"
 import { CellEdit, ColumnAccess, EditProblem, EditValue } from "../table/Edit.ts"
 import { floorReading, heldOf, rowValueOf } from "../table/EditReading.rules.ts"
+import { HeldRepresentation } from "../table/HeldRepresentation.ts"
 import type { ResolvedColumn } from "../table/Resolve.ts"
 import type { DefinedTable } from "../table/Table.ts"
 import type { TableWrite } from "../table/TableWrite.ts"
@@ -41,60 +48,124 @@ interface Found {
 
 const sameValue = S.toEquivalence(EditValue)
 const checkItem = S.decodeUnknownEffect(S.toType(StoredItem))
+// A value a field holds as null, or as left out, when the edit holds none: the schema writes the absence.
+const heldAsNull = S.encodeEffect(S.OptionFromNullOr(S.Unknown))
+const heldAsUndefined = S.encodeEffect(S.OptionFromUndefinedOr(S.Unknown))
 
-const findItem = (held: Held, row: string): O.Option<Found> => {
+const findItem: {
+  (row: string): (held: Held) => O.Option<Found>
+  (held: Held, row: string): O.Option<Found>
+} = dual(2, (held: Held, row: string): O.Option<Found> => {
   const places = A.getSomes(
     A.map(ItemSample.literals, (sample) =>
-      O.map(A.findFirstIndex(held[sample], (item) => item.id === row), (index) => [sample, index] as const)
+      O.map(
+        A.findFirstIndex(held[sample], (item) => item.id === row),
+        (index) => [sample, index] as const
+      )
     )
   )
   return A.isReadonlyArrayNonEmpty(places)
     ? O.map(A.get(held[A.headNonEmpty(places)[0]], A.headNonEmpty(places)[1]), (item) => ({ places, item }))
     : O.none()
-}
+})
 
 // The item written in every sample that holds it, so the long sample's first copy stays the messy items themselves.
-const replaced = (held: Held, { places }: Found, item: StoredItem): Held =>
-  A.reduce(places, held, (next, [sample, index]) => ({
-    ...next,
-    [sample]: O.getOrElse(A.replace(next[sample], index, item), () => next[sample])
-  }))
+const replaced: {
+  (found: Found, item: StoredItem): (held: Held) => Held
+  (held: Held, found: Found, item: StoredItem): Held
+} = dual(3, (held: Held, { places }: Found, item: StoredItem): Held =>
+  A.reduce(places, held, (next, [sample, index]) =>
+    O.match(A.replace(next[sample], index, item), {
+      onNone: () => next,
+      onSome: (items) => ({ ...next, [sample]: items })
+    })
+  )
+)
 
-const removed = (held: Held, { places }: Found): Held =>
+const removed: {
+  (found: Found): (held: Held) => Held
+  (held: Held, found: Found): Held
+} = dual(2, (held: Held, { places }: Found): Held =>
   A.reduce(places, held, (next, [sample, index]) => ({ ...next, [sample]: A.remove(next[sample], index) }))
+)
 
-const problemOf = (column: ResolvedColumn<ItemRow>, words: string) =>
+const problemOf: {
+  (words: string): (column: ResolvedColumn<ItemRow>) => EditProblem
+  (column: ResolvedColumn<ItemRow>, words: string): EditProblem
+} = dual(2, (column: ResolvedColumn<ItemRow>, words: string): EditProblem =>
   EditProblem.make({ property: PropertyApiName.make(column.property.name), words })
+)
+
+// How a save is checked against the stored item: at the edit's own revision, as the table sends it, or at the stored
+// one, as someone else saving now would.
+const At = LiteralKit(["Edit", "Stored"]).pipe(
+  $I.annotate("SaveAt", { description: "The revision a held save is checked at: the edit's own, or the stored one." })
+)
+
+type At = typeof At.Type
+
+/** What a save is checked with: the item where it is held, its column, the edit, and the revision it is checked at. */
+interface SaveFound {
+  readonly found: Found
+  readonly column: ResolvedColumn<ItemRow>
+  readonly edit: CellEdit
+  readonly at: At
+}
 
 /**
- * How a save is checked against the stored item: at the edit's own revision, as the table sends it, or at the stored
- * one, as someone else saving now would.
+ * The harness's meddling: a save as someone else, and a removal, each the store's other writer.
  *
  * @category models
  */
-type At = "Edit" | "Stored"
+export interface HeldMeddle {
+  /** Saves one value at the stored revision, as another person would. */
+  readonly saveAsSomeoneElse: {
+    (after: EditValue): (cell: CellAt) => Effect.Effect<ItemRow, SaveRefused<ItemRow>>
+    (cell: CellAt, after: EditValue): Effect.Effect<ItemRow, SaveRefused<ItemRow>>
+  }
+  /** Removes the record from the store. */
+  readonly remove: (row: RecordKey) => Effect.Effect<void, SaveRefused<ItemRow>>
+}
+
+/**
+ * The write service over the held items, and the harness's meddling.
+ *
+ * @category models
+ */
+export interface HeldWrite {
+  readonly write: TableWrite<ItemRow>
+  readonly meddle: HeldMeddle
+}
 
 /**
  * The write service over the held items for a table that shows them: what `save` writes, and the harness's meddling.
  *
  * @category constructors
  */
-export const heldItemsWrite = Effect.fnUntraced(function* (table: DefinedTable<ItemRow>) {
+export const heldItemsWrite = Effect.fnUntraced(function* (
+  table: DefinedTable<ItemRow>
+): Effect.fn.Return<HeldWrite, never, HeldItems> {
   const store = yield* HeldItems
   const { metadata } = table
 
   const columnOf = (property: string) => A.findFirst(table.columns, (column) => column.property.name === property)
 
-  const storedValue = (column: ResolvedColumn<ItemRow>, row: ItemRow): EditValue => rowValueOf(metadata, column, row)
+  const storedValue: {
+    (row: ItemRow): (column: ResolvedColumn<ItemRow>) => EditValue
+    (column: ResolvedColumn<ItemRow>, row: ItemRow): EditValue
+  } = dual(2, (column: ResolvedColumn<ItemRow>, row: ItemRow): EditValue => rowValueOf(metadata, column, row))
 
   // The edit's value written back as the item holds it: through the value type's write where the column's value type
   // reads what it holds, then absent as the field holds absence. None for a value it cannot write.
-  const heldValue = (column: ResolvedColumn<ItemRow>, after: EditValue): O.Option<unknown> => {
+  const heldValue: {
+    (after: EditValue): (column: ResolvedColumn<ItemRow>) => O.Option<Effect.Effect<unknown, S.SchemaError>>
+    (column: ResolvedColumn<ItemRow>, after: EditValue): O.Option<Effect.Effect<unknown, S.SchemaError>>
+  } = dual(2, (column: ResolvedColumn<ItemRow>, after: EditValue): O.Option<Effect.Effect<unknown, S.SchemaError>> => {
     if (EditValue.guards.NotOwn(after)) return O.none()
     const definition = column.property.definition
-    const write = O.flatMap(
-      O.flatMap(definition.valueTypeApiName, (name) => HashMap.get(metadata.valueTypes.known, name)),
-      (type) => type.write
+    const write = definition.valueTypeApiName.pipe(
+      O.flatMap((name) => HashMap.get(metadata.valueTypes.known, name)),
+      O.flatMap((type) => type.write)
     )
     const written = O.match(heldOf(after), {
       onNone: () => O.some(O.none()),
@@ -105,17 +176,25 @@ export const heldItemsWrite = Effect.fnUntraced(function* (table: DefinedTable<I
         })
     })
     const representation = O.match(R.get(metadata.held, PropertyApiName.make(column.property.name)), {
-      onNone: () => "Plain" as const,
+      onNone: () => HeldRepresentation.Enum.Plain,
       onSome: heldRepresentation
     })
     return O.map(written, (value) =>
-      representation === "Option"
-        ? value
-        : O.getOrElse(value, () => (representation === "Nullable" || representation === "Nullish" ? null : undefined))
+      HeldRepresentation.match(representation, {
+        Option: (): Effect.Effect<unknown, S.SchemaError> => Effect.succeed(value),
+        Nullable: () => heldAsNull(value),
+        Nullish: () => heldAsNull(value),
+        Plain: () => heldAsUndefined(value),
+        Undefinable: () => heldAsUndefined(value),
+        Unknown: () => heldAsUndefined(value)
+      })
     )
-  }
+  })
 
-  const write = (edit: CellEdit, at: At): Effect.Effect<ItemRow, SaveRefused<ItemRow>> =>
+  const write: {
+    (at: At): (edit: CellEdit) => Effect.Effect<ItemRow, SaveRefused<ItemRow>>
+    (edit: CellEdit, at: At): Effect.Effect<ItemRow, SaveRefused<ItemRow>>
+  } = dual(2, (edit: CellEdit, at: At): Effect.Effect<ItemRow, SaveRefused<ItemRow>> =>
     O.match(columnOf(edit.property), {
       onNone: () =>
         Effect.fail(
@@ -129,57 +208,68 @@ export const heldItemsWrite = Effect.fnUntraced(function* (table: DefinedTable<I
           : SubscriptionRef.modifySomeEffect(store, (held) =>
               O.match(findItem(held, edit.row), {
                 onNone: () => Effect.fail(SaveRefused.Gone({ row: edit.row })),
-                onSome: (found) => saveFound(held, found, column, edit, at)
+                onSome: (found) => saveFound(held, { found, column, edit, at })
               })
             )
     })
+  )
 
-  const saveFound = Effect.fnUntraced(function* (
-    held: Held,
-    found: Found,
-    column: ResolvedColumn<ItemRow>,
-    edit: CellEdit,
-    at: At
-  ): Effect.fn.Return<readonly [ItemRow, O.Option<Held>], SaveRefused<ItemRow>> {
-    const row = itemsDerived.row(found.item)
-    const revision = at === "Edit" ? edit.revision : found.item.revision
-    if (revision !== found.item.revision) {
-      // Safe to send twice: an older revision whose value is already stored answers the row and writes nothing.
-      if (sameValue(storedValue(column, row), edit.after)) return [row, O.none()] as const
-      return yield* Effect.fail(SaveRefused.ChangedMeanwhile({ stored: row, revision: found.item.revision }))
-    }
-    const cannotHold = SaveRefused.Invalid({
-      problem: problemOf(column, `${column.label} ${cannotHoldWords} ${floorReading(column).show(edit.after)}.`)
+  const saveFound: {
+    (save: SaveFound): (held: Held) => Effect.Effect<readonly [ItemRow, O.Option<Held>], SaveRefused<ItemRow>>
+    (held: Held, save: SaveFound): Effect.Effect<readonly [ItemRow, O.Option<Held>], SaveRefused<ItemRow>>
+  } = dual(
+    2,
+    Effect.fnUntraced(function* (
+      held: Held,
+      { at, column, edit, found }: SaveFound
+    ): Effect.fn.Return<readonly [ItemRow, O.Option<Held>], SaveRefused<ItemRow>> {
+      const row = itemsDerived.row(found.item)
+      const revision = At.is.Edit(at) ? edit.revision : found.item.revision
+      if (revision !== found.item.revision) {
+        // Safe to send twice: an older revision whose value is already stored answers the row and writes nothing.
+        if (sameValue(storedValue(column, row), edit.after)) return [row, O.none()] as const
+        return yield* Effect.fail(SaveRefused.ChangedMeanwhile({ stored: row, revision: found.item.revision }))
+      }
+      const cannotHold = SaveRefused.Invalid({
+        problem: problemOf(
+          column,
+          `${column.label} ${refusedWords.cannotHold} ${floorReading(column).show(edit.after)}.`
+        )
+      })
+      const value = heldValue(column, edit.after)
+      if (O.isNone(value)) return yield* Effect.fail(cannotHold)
+      const fieldValue = yield* value.value.pipe(Effect.mapError(() => cannotHold))
+      const stored = yield* checkItem(
+        Struct.assign(found.item, {
+          [column.property.name]: fieldValue,
+          revision: found.item.revision + 1
+        })
+      ).pipe(Effect.mapError(() => cannotHold))
+      return [itemsDerived.row(stored), O.some(replaced(held, found, stored))] as const
     })
-    const value = heldValue(column, edit.after)
-    if (O.isNone(value)) return yield* Effect.fail(cannotHold)
-    const stored = yield* checkItem({
-      ...found.item,
-      [column.property.name]: value.value,
-      revision: found.item.revision + 1
-    }).pipe(Effect.mapError(() => cannotHold))
-    return [itemsDerived.row(stored), O.some(replaced(held, found, stored))] as const
-  })
+  )
 
   const write_: TableWrite<ItemRow> = {
     revisionOf: (row): Revision => row.revision,
-    save: (edit) => write(edit, "Edit")
+    save: (edit) => write(edit, At.Enum.Edit)
   }
 
-  return {
-    write: write_,
-    meddle: {
-      /** Saves one value at the stored revision, as another person would. */
-      saveAsSomeoneElse: (cell: CellAt, after: EditValue) =>
-        write(CellEdit.make({ row: cell.row, property: cell.property, before: after, after, revision: 1 }), "Stored"),
-      /** Removes the record from the store. */
-      remove: (row: RecordKey): Effect.Effect<void, SaveRefused<ItemRow>> =>
-        SubscriptionRef.modifySomeEffect(store, (held) =>
-          O.match(findItem(held, row), {
-            onNone: () => Effect.fail(SaveRefused.Gone({ row })),
-            onSome: (found) => Effect.succeed([undefined, O.some(removed(held, found))] as const)
-          })
-        )
-    }
-  }
+  const saveAsSomeoneElse: HeldMeddle["saveAsSomeoneElse"] = dual(
+    2,
+    (cell: CellAt, after: EditValue): Effect.Effect<ItemRow, SaveRefused<ItemRow>> =>
+      write(
+        CellEdit.make({ row: cell.row, property: cell.property, before: after, after, revision: 1 }),
+        At.Enum.Stored
+      )
+  )
+
+  const remove: HeldMeddle["remove"] = (row) =>
+    SubscriptionRef.modifySomeEffect(store, (held) =>
+      O.match(findItem(held, row), {
+        onNone: () => Effect.fail(SaveRefused.Gone({ row })),
+        onSome: (found) => Effect.succeed([undefined, O.some(removed(held, found))] as const)
+      })
+    )
+
+  return { write: write_, meddle: { saveAsSomeoneElse, remove } }
 })

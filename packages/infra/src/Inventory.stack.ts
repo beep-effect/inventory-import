@@ -33,6 +33,7 @@ import * as Alchemy from "alchemy"
 import * as Output from "alchemy/Output"
 import * as Secrets from "alchemy/Secrets"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
 import * as O from "@beep/utils/Option"
 
 import ModelWorker, {
@@ -78,6 +79,15 @@ import {
   stagingCloudflareConfigLayer,
   stagingTokenVariable
 } from "./internal/staging.ts"
+
+const DocumentationHostname = Hostname.pipe(
+  S.check(
+    S.makeFilter((name) => Str.endsWith(".beep-effect.com")(name) && name !== "inventory.beep-effect.com", {
+      expected: "DOCS_PUBLIC_HOSTNAME to be an available subdomain of beep-effect.com"
+    })
+  ),
+  withStatics((schema) => ({ decodeEffect: S.decodeEffect(schema) }))
+)
 
 /**
  * The primary and fallback models for deployed stages. The local Worker configuration uses the same pair.
@@ -126,8 +136,8 @@ export const GivenSignInSecret = Context.Reference<O.Option<Redacted.Redacted<st
 /**
  * The settings a personal stage's site is given from the app's `.dev.vars` (`localSettingNames`), each as a secret,
  * since some are: the local stack (`InventoryLocal.stack.ts`) reads them, and they are held in memory, never in
- * Alchemy's state on disk. Each one given wins over the stack's own setting of that name, as `.dev.vars` won over
- * `wrangler.jsonc` when Vite ran the Worker alone. A deployed stage never reads them.
+ * Alchemy's state on disk. Each one given wins over the stack's own setting of that name, as `.dev.vars` wins over
+ * `cloudflare.config.ts` when Vite runs the Worker alone. A deployed stage never reads them.
  *
  * @category services
  */
@@ -411,7 +421,7 @@ export const inventory = Effect.gen(function* () {
       // Standalone Vite development uses in-memory models when the binding is absent.
       MODEL: models,
       // The coarse limit in front of sign-in and the model (the app's `AddressLimit.service.ts`): the same two numbers as
-      // `wrangler.jsonc`. The namespace is one for the account, so the app keys each count by its own host.
+      // `cloudflare.config.ts`. The namespace is one for the account, so the app keys each count by its own host.
       ABUSE_LIMIT: Cloudflare.RateLimit("ABUSE_LIMIT", { namespaceId: 1001, simple: { limit: 30, period: 60 } }),
       // Each stage trusts its own address; none is kept by hand.
       BETTER_AUTH_URL: O.match(email, {
@@ -471,8 +481,9 @@ export const inventory = Effect.gen(function* () {
   const website = yield* previewBuild
     ? Cloudflare.Worker("Website", {
         ...websiteProps,
-        main: path.join(app, "dist/inventory/index.js"),
-        assets: { ...assets, directory: path.join(app, "dist/client") },
+        // What the app's `vite build` wrote: the Cloudflare plugin's build output, the Worker's code and its assets.
+        main: path.join(app, ".cloudflare/output/v1/workers/default/bundle/index.js"),
+        assets: { ...assets, directory: path.join(app, ".cloudflare/output/v1/workers/default/assets") },
         dev: { port: 4174 }
       })
     : Cloudflare.Website.Vite("Website", {
@@ -486,13 +497,7 @@ export const inventory = Effect.gen(function* () {
   const docsHost = StagePlan.guards.Staging(plan) ? yield* textOf("DOCS_PUBLIC_HOSTNAME") : O.none()
   const docs = yield* docsHost.pipe(
     O.map((hostname) =>
-      S.decodeEffect(
-        Hostname.check(
-          S.makeFilter((name) => Str.endsWith(".beep-effect.com")(name) && name !== "inventory.beep-effect.com", {
-            expected: "DOCS_PUBLIC_HOSTNAME to be an available subdomain of beep-effect.com"
-          })
-        )
-      )(hostname).pipe(
+      DocumentationHostname.decodeEffect(hostname).pipe(
         Effect.flatMap((domain) =>
           Cloudflare.Website.StaticSite("Documentation", {
             cwd: path.resolve(import.meta.dirname, "../../.."),
@@ -561,9 +566,7 @@ export const stackProviders = Layer.mergeAll(Cloudflare.providers(), DomainCloud
   Layer.provideMerge(
     Alchemy.Stage.pipe(
       Effect.map((stage) =>
-        S.is(AuthIntegrationStageName)(stage) || S.is(AuthAccessPlan.fields.stage)(stage)
-          ? Neon.providers()
-          : Layer.empty
+        AuthIntegrationStageName.is(stage) || AuthAccessPlan.isStage(stage) ? Neon.providers() : Layer.empty
       ),
       Layer.unwrap
     )

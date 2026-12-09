@@ -10,7 +10,6 @@ import { assertFailure, assertSome, assertTrue } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 import * as Scope from "effect/Scope"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
@@ -37,6 +36,12 @@ vi.mock("@beep/better-auth/Client", () => {
       signInUsername: () => notLoaded,
       requestCode: () => notLoaded,
       redeemCode: () => notLoaded,
+      requestVerification: () => notLoaded,
+      verifyEmail: () => notLoaded,
+      requestPasswordReset: () => notLoaded,
+      resetPassword: () => notLoaded,
+      requestEmailChange: () => notLoaded,
+      changeEmail: () => notLoaded,
       signIn: () => notLoaded,
       signUp: () => notLoaded,
       signOut: notLoaded,
@@ -53,7 +58,7 @@ describe("a Better Auth client that did not load", () => {
       const steps = [
         auth.signIn(
           Result.getOrThrow(
-            S.decodeResult(Credentials)({ email: "dana@example-works.test", password: "local-test-password" })
+            Credentials.decodeResult({ email: "dana@example-works.test", password: "local-test-password" })
           )
         ),
         auth.signOut,

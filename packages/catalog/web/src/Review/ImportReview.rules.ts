@@ -14,6 +14,7 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
+import * as Struct from "effect/Struct"
 
 import type { Formatters } from "@beep/locale/Formatters"
 import type { WordsShape } from "@beep/locale/Words"
@@ -25,8 +26,7 @@ import { matchedColumn } from "@inventory/catalog-contract/Import/values/ColumnM
 import type { Confidence } from "@inventory/catalog-contract/Import/values/Confidence.value"
 import { proposalTraits } from "@inventory/catalog-contract/Import/values/Proposal.value"
 import { proposalGroupKey } from "@inventory/catalog-contract/Import/values/ProposalGroup.value"
-import type { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
-import { decisionFromFlags, decisionToFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { hasKeep } from "@inventory/catalog-contract/Import/values/RowPlace.value"
 import { RowReason } from "@inventory/catalog-contract/Import/values/RowReason.value"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
@@ -481,15 +481,19 @@ const toRegionRow: {
   )
   const problem = open.pipe(
     O.map((open) =>
-      RegionProblem.make({
-        ...readerRegionProblem({
-          problem: open,
-          words,
-          withoutRivals: stricter,
-          stored: shownDifferences(row.stored, row.values.uom)
-        }),
-        reason: O.some(reasonShownFor(words.say(open.reason, rowReasons), row.reasons.length, words))
-      })
+      RegionProblem.make(
+        Struct.assign(
+          readerRegionProblem({
+            problem: open,
+            words,
+            withoutRivals: stricter,
+            stored: shownDifferences(row.stored, row.values.uom)
+          }),
+          {
+            reason: O.some(reasonShownFor(words.say(open.reason, rowReasons), row.reasons.length, words))
+          }
+        )
+      )
     ),
     O.orElse(
       // What such a row still offers: the kept row side by
@@ -599,19 +603,19 @@ export const toRegionRows: {
  */
 export const toServerDecision = (decision: ReviewDecision): RowDecision => {
   // Decode the review library's encoded flags once, so edited fields are required from here on.
-  const row = decisionFromFlags(toFlags(decision))
+  const row = RowDecision.fromFlags(toFlags(decision))
   return R.get(decision.edits, storedChoice).pipe(
     O.filter(isStoredAnswer),
     O.match({
       onNone: () => row,
-      onSome: (answer) => ({
-        ...row,
-        edits: R.remove(row.edits, storedChoice),
-        stored: StoredAnswer.match(answer, {
-          Keep: (): StoredChoice => StoredChoice.cases.Keep.make({}),
-          Replace: (): StoredChoice => StoredChoice.cases.Replace.make({})
+      onSome: (answer) =>
+        Struct.assign(row, {
+          edits: R.remove(row.edits, storedChoice),
+          stored: StoredAnswer.match(answer, {
+            Keep: (): StoredChoice => StoredChoice.cases.Keep.make({}),
+            Replace: (): StoredChoice => StoredChoice.cases.Replace.make({})
+          })
         })
-      })
     })
   )
 }
@@ -630,7 +634,7 @@ export const toServerDecisions = (decisions: RegionDecisions): SavedDecisions =>
  */
 export const toRegionDecisions = (decisions: SavedDecisions): RegionDecisions =>
   R.map(decisions, (decision) => {
-    const { stored, ...flags } = decisionToFlags(decision)
+    const { stored, ...flags } = RowDecision.toFlags(decision)
     return fromFlags(
       DecisionFlags.make(
         stored === "Undecided" ? flags : { ...flags, edits: { ...flags.edits, [storedChoice]: stored } }
@@ -818,7 +822,7 @@ export const readerColumns = (input: {
     const field = A.findFirst(fields, (field) => field === column.id)
     if (O.isNone(field))
       return column.id === storedChoice
-        ? ReviewColumn.make({ ...column, label: input.words.say(c.StoredItem.make({}), reviewScreen) })
+        ? ReviewColumn.make(Struct.assign(column, { label: input.words.say(c.StoredItem.make({}), reviewScreen) }))
         : column
     const label = reviewFieldLabel(input.words)(field.value)
     const display = (text: string) => {
@@ -831,5 +835,5 @@ export const readerColumns = (input: {
         return O.match(readCount(text), { onNone: () => text, onSome: input.formatters.count })
       return column.display(text)
     }
-    return ReviewColumn.make({ ...column, label, display })
+    return ReviewColumn.make(Struct.assign(column, { label, display }))
   })

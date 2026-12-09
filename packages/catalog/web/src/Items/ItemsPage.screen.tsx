@@ -8,7 +8,6 @@ import { useAtomRefresh, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 
 import { maxSearch, maxSearchWords } from "@inventory/catalog-contract/Item/values/ItemSearchText.value"
 import { discontinuedOn } from "@inventory/catalog-contract/Item/values/Stocking.value"
@@ -178,7 +177,7 @@ export function ItemsPage() {
     (item: StoredItem): (columnId: string) => boolean
     (columnId: string, item: StoredItem): boolean
   } = dual(2, (columnId: string, item: StoredItem): boolean =>
-    O.exists(S.decodeUnknownOption(Field)(columnId), (field) =>
+    O.exists(Field.decodeUnknownOption(columnId), (field) =>
       Field.matchOrElse(
         field,
         {

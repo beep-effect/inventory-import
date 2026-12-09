@@ -7,6 +7,7 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import * as Struct from "effect/Struct"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as HttpBody from "effect/http/HttpBody"
 import * as HttpClient from "effect/http/HttpClient"
@@ -56,19 +57,19 @@ vi.hoisted(() => {
 const dana = Person.make({
   memberId: MemberId.make("mem_dana"),
   name: "Dana Whitfield",
-  email: S.decodeOption(AccountEmail)("dana@example.test"),
+  email: AccountEmail.decodeOption("dana@example.test"),
   role: "admin",
   joinedAt: O.none()
 })
 const sam = Person.make({
   memberId: MemberId.make("mem_sam"),
   name: "Sam Okafor",
-  email: S.decodeOption(AccountEmail)("sam@example.test"),
+  email: AccountEmail.decodeOption("sam@example.test"),
   role: "viewer",
   joinedAt: O.none()
 })
-const reconciledSam = Person.make({ ...sam, name: "Samuel Okafor" })
-const danaAsEditor = Person.make({ ...dana, role: "editor" })
+const reconciledSam = Person.make(Struct.assign(sam, { name: "Samuel Okafor" }))
+const danaAsEditor = Person.make(Struct.assign(dana, { role: "editor" } as const))
 const admin = Member.make({
   id: dana.memberId,
   name: DisplayName.make(dana.name),
@@ -93,10 +94,6 @@ const textOf = (node: unknown): string =>
         : ""
 
 const lastAdmin = LastAdmin.make({ reason: Sentence.make("This organization must have an admin.") })
-const encodeList = S.encodeEffect(S.toCodecJson(S.Array(Person)))
-const encodePerson = S.encodeEffect(S.toCodecJson(Person))
-const encodeRefusal = S.encodeEffect(S.toCodecJson(LastAdmin))
-const readChange = S.decodeOption(S.fromJsonString(ChangeRole))
 
 const cases = [
   { operation: "role", outcome: "refusal" },
@@ -129,7 +126,7 @@ it.effect.each(cases)(
       ): Effect.fn.Return<HttpClientResponse.HttpClientResponse> {
         if (request.method === "GET" && url.pathname === "/api/v1/people") {
           reads.people += 1
-          const json = yield* encodeList(stored.list).pipe(Effect.orDie)
+          const json = yield* Person.Collection.JsonValue.encodeEffect(stored.list).pipe(Effect.orDie)
           return HttpClientResponse.fromWeb(request, Response.json(json))
         }
         if (request.method === "GET" && url.pathname === "/api/v1/activity") {
@@ -139,7 +136,7 @@ it.effect.each(cases)(
         }
         const payload =
           request.body instanceof HttpBody.Uint8Array
-            ? readChange(new TextDecoder().decode(request.body.body))
+            ? ChangeRole.FromJson.decodeOption(new TextDecoder().decode(request.body.body))
             : O.none()
         // Whether it went as the browser keeps it when the page is left (`keepalive`).
         const init = yield* Effect.serviceOption(FetchHttpClient.RequestInit)
@@ -179,11 +176,11 @@ it.effect.each(cases)(
     }
 
     if (outcome === "refusal") {
-      const problem = yield* encodeRefusal(lastAdmin)
+      const problem = yield* LastAdmin.JsonValue.encodeEffect(lastAdmin)
       yield* Deferred.succeed(write, Response.json(problem, { status: 409 }))
     } else if (operation === "role") {
       stored.list = [danaAsEditor, reconciledSam]
-      const json = yield* encodePerson(danaAsEditor)
+      const json = yield* Person.JsonValue.encodeEffect(danaAsEditor)
       yield* Deferred.succeed(write, Response.json(json))
     } else {
       stored.list = [reconciledSam]
@@ -233,9 +230,11 @@ it.effect.each([
     readonly canEdit: boolean
   }): Effect.fn.Return<void, S.SchemaError, Scope.Scope> {
     table.mockClear()
-    const actor = Member.make({ ...admin, role })
-    const withoutEmail = Person.make({ ...sam, memberId: MemberId.make("mem_lee"), name: "Lee", email: O.none() })
-    const body = yield* encodeList([sam, dana, withoutEmail])
+    const actor = Member.make(Struct.assign(admin, { role }))
+    const withoutEmail = Person.make(
+      Struct.assign(sam, { memberId: MemberId.make("mem_lee"), name: "Lee", email: O.none() })
+    )
+    const body = yield* Person.Collection.JsonValue.encodeEffect([sam, dana, withoutEmail])
     const arrived = yield* Deferred.make<string>()
     const answer = yield* Deferred.make<Response>()
     const network = HttpClient.make(
@@ -322,7 +321,7 @@ it.effect.each([
       expect(selectorFor(sam)).toMatchObject({ value: "editor", disabled: true })
       expect(selectorFor(dana)).toMatchObject({ value: "admin", disabled: false })
 
-      const refused = yield* encodeRefusal(lastAdmin)
+      const refused = yield* LastAdmin.JsonValue.encodeEffect(lastAdmin)
       yield* Deferred.succeed(answer, Response.json(refused, { status: 409 }))
       const result = yield* AtomRegistry.getResult(registry, setRole, { suspendOnWaiting: true }).pipe(Effect.result)
       assertFailure(result, lastAdmin)

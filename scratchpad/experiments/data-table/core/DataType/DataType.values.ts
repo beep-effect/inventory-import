@@ -1,4 +1,9 @@
-/** The type tags and subsets used by the table. */
+/**
+ * The type tags and subsets used by the table.
+ *
+ * @packageDocumentation
+ */
+
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../../internal/identity.ts"
@@ -59,7 +64,20 @@ export declare namespace DataTypeKind {
    * @category type-level
    * @since 0.0.0
    */
-  export type Encoded = typeof DataTypeKind.Encoded
+  export type Encoded =
+    | "Boolean"
+    | "Byte"
+    | "Short"
+    | "Integer"
+    | "Long"
+    | "Float"
+    | "Double"
+    | "Decimal"
+    | "String"
+    | "Date"
+    | "Timestamp"
+    | "Array"
+    | "Struct"
 }
 
 // -----------------------------------------------------------------------------
@@ -113,7 +131,20 @@ export declare namespace PropertyTypeKind {
    * @category type-level
    * @since 0.0.0
    */
-  export type Encoded = typeof PropertyTypeKind.Encoded
+  export type Encoded =
+    | "Boolean"
+    | "Byte"
+    | "Short"
+    | "Integer"
+    | "Long"
+    | "Float"
+    | "Double"
+    | "Decimal"
+    | "String"
+    | "Date"
+    | "Timestamp"
+    | "Array"
+    | "Struct"
 }
 
 /**
@@ -163,7 +194,20 @@ export declare namespace ValueTypeKind {
    * @category type-level
    * @since 0.0.0
    */
-  export type Encoded = typeof ValueTypeKind.Encoded
+  export type Encoded =
+    | "Boolean"
+    | "Byte"
+    | "Short"
+    | "Integer"
+    | "Long"
+    | "Float"
+    | "Double"
+    | "Decimal"
+    | "String"
+    | "Date"
+    | "Timestamp"
+    | "Array"
+    | "Struct"
 }
 
 /**
@@ -218,7 +262,7 @@ export declare namespace NumericKind {
    * @category type-level
    * @since 0.0.0
    */
-  export type Encoded = typeof NumericKind.Encoded
+  export type Encoded = "Byte" | "Short" | "Integer" | "Long" | "Float" | "Double" | "Decimal"
 }
 
 /**
@@ -265,7 +309,7 @@ export declare namespace TemporalKind {
    * @category type-level
    * @since 0.0.0
    */
-  export type Encoded = typeof TemporalKind.Encoded
+  export type Encoded = "Date" | "Timestamp"
 }
 
 /**
@@ -328,7 +372,7 @@ export declare namespace PrimaryKeyKind {
    * @category type-level
    * @since 0.0.0
    */
-  export type Encoded = typeof PrimaryKeyKind.Encoded
+  export type Encoded = "String" | "Integer" | "Long" | "Short" | "Byte" | "Double" | "Boolean" | "Date" | "Timestamp"
 }
 
 /**
@@ -397,7 +441,18 @@ export declare namespace SharedValueKind {
    * @category type-level
    * @since 0.0.0
    */
-  export type Encoded = typeof SharedValueKind.Encoded
+  export type Encoded =
+    | "Boolean"
+    | "Byte"
+    | "Short"
+    | "Integer"
+    | "Long"
+    | "Float"
+    | "Double"
+    | "Decimal"
+    | "String"
+    | "Date"
+    | "Timestamp"
 }
 
 // -----------------------------------------------------------------------------

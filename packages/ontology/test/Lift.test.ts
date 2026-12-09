@@ -36,6 +36,7 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import { absentAsNone, nullAsNone } from "@beep/schema/Wire"
 import { Vocabulary } from "@beep/vocabulary/Model"
@@ -170,10 +171,8 @@ const copyProperty = pointerFor<{
 /** The thread context using the fixture vocabulary. */
 const copyContext = Effect.gen(function* () {
   const context = yield* threadContext
-  const vocabulary = yield* S.decodeEffect(Vocabulary, { onExcessProperty: "error", errors: "all" })(
-    constructsVocabulary
-  )
-  return LiftContext.make({ ...context, vocabulary })
+  const vocabulary = yield* Vocabulary.decodeEffect(constructsVocabulary, { onExcessProperty: "error", errors: "all" })
+  return LiftContext.make(Struct.assign(context, { vocabulary }))
 })
 
 /** `Member` with a boolean `onHold` beside its fields: a struct planted where no record has a boolean. */
@@ -182,7 +181,9 @@ class heldMember extends S.Opaque<heldMember, { readonly brand: unique symbol }>
     ...Member.fields,
     onHold: S.Boolean.pipe(S.annotateKey(copyProperty("inv:onHold")))
   }).pipe(S.annotate(aboutClass("inv:Member")))
-) {}
+) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
+}
 
 /** The same, its `onHold` a text: the planted mistake, a boolean's words where its value belongs. */
 class wordedMember extends S.Opaque<wordedMember, { readonly brand: unique symbol }>()(
@@ -190,9 +191,11 @@ class wordedMember extends S.Opaque<wordedMember, { readonly brand: unique symbo
     ...Member.fields,
     onHold: S.String.pipe(S.annotateKey(copyProperty("inv:onHold")))
   }).pipe(S.annotate(aboutClass("inv:Member")))
-) {}
+) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
+}
 
-const ravi = S.decodeEffect(Member)({
+const ravi = Member.decodeEffect({
   id: "test_RaviWorks",
   name: "Ravi Example",
   role: "admin",
@@ -217,7 +220,7 @@ describe("the lift", () => {
     "refuses missing, duplicate and invalid record IDs",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const context = yield* threadContext
-      const encoded = yield* Effect.flatMap(ravi, S.encodeEffect(Member))
+      const encoded = yield* Effect.flatMap(ravi, Member.encodeEffect)
       const none = memberWith({ id: MemberId })
       const duplicate = memberWith({ name: DisplayName.pipe(S.annotateKey(aboutClass("inv:Member"))) })
       const spaced = memberWith({ id: S.String.pipe(S.annotateKey(aboutClass("inv:Member"))) })
@@ -243,7 +246,7 @@ describe("the lift", () => {
     "refuses a two-node path on a decoded record",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const context = yield* threadContext
-      const encoded = yield* Effect.flatMap(ravi, S.encodeEffect(Member))
+      const encoded = yield* Effect.flatMap(ravi, Member.encodeEffect)
       const planted = memberWith({ name: DisplayName.pipe(S.annotateKey(twoNodePath)) })
       const member = yield* S.decodeEffect(planted)(encoded)
       const refused = yield* Effect.flip(lift(context, planted, member)).pipe(Effect.orDie)
@@ -259,7 +262,7 @@ describe("the lift", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const context = yield* threadContext
       const value = yield* ravi
-      const encoded = yield* S.encodeEffect(Member)(value)
+      const encoded = yield* Member.encodeEffect(value)
       // literal-case: the notation used in the planted AccessLevelScheme concept
       const role = S.Literals(["synthetic"]).pipe(
         S.annotate(aboutScheme("inv:MemberRoleScheme")),
@@ -278,16 +281,16 @@ describe("the lift", () => {
         "the field's value is no notation of MemberRoleScheme"
       ])
 
-      const vocabulary = yield* S.decodeEffect(Vocabulary)({
+      const vocabulary = yield* Vocabulary.decodeEffect({
         ...kernelTerms,
         objectProperties: {
           ...kernelTerms.objectProperties,
           grantsRole: { ...kernelTerms.objectProperties.grantsRole, range: { kind: "Class", key: "Person" } }
         }
       })
-      const wrong = yield* Effect.flip(lift(LiftContext.make({ ...context, vocabulary }), Member, value)).pipe(
-        Effect.orDie
-      )
+      const wrong = yield* Effect.flip(
+        lift(LiftContext.make(Struct.assign(context, { vocabulary })), Member, value)
+      ).pipe(Effect.orDie)
       expect([wrong.field, wrong.reason]).toEqual([
         O.some("role"),
         "grantsRole's range does not admit the concept MemberRoleScheme-admin"
@@ -300,7 +303,7 @@ describe("the lift", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | LiftRefused> {
       const context = yield* threadContext
       const value = yield* ravi
-      const encoded = yield* S.encodeEffect(Member)(value)
+      const encoded = yield* Member.encodeEffect(value)
       const { inv, data } = yield* names
       const grant = `${data(value.organizationId, "Member", value.id)}/role`
       const path = aboutPath([
@@ -363,7 +366,7 @@ describe("the lift", () => {
           ...aboutClass("inv:ModelCall")
         })
       ) {}
-      const withinTenant = LiftContext.make({ ...context, organization: O.some(organization) })
+      const withinTenant = LiftContext.make(Struct.assign(context, { organization: O.some(organization) }))
       yield* Effect.forEach(
         purposes,
         Effect.fnUntraced(function* (
@@ -385,7 +388,7 @@ describe("the lift", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const context = yield* threadContext
       const value = yield* ravi
-      const encoded = yield* S.encodeEffect(Member)(value)
+      const encoded = yield* Member.encodeEffect(value)
       const { data } = yield* names
       const path = aboutPath([
         { property: "inv:grantedTo", node: "inv:Grant", reverse: true, fixed: [] },
@@ -463,7 +466,7 @@ describe("the lift", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | LiftRefused> {
       const context = yield* threadContext
       const value = yield* ravi
-      const encoded = yield* S.encodeEffect(Member)(value)
+      const encoded = yield* Member.encodeEffect(value)
       const schema = memberWith({ name: DisplayName.annotateKey(aboutProperty("inv:name")) })
       const record = yield* S.decodeEffect(schema)(encoded)
       const { data, inv } = yield* names
@@ -471,8 +474,10 @@ describe("the lift", () => {
       const triples = yield* lift(context, schema, record)
       expect(triples).toContainEqual(literal(member, inv("name"), encoded.name, xsd("string")))
       const { name: _removed, ...datatypeProperties } = context.vocabulary.datatypeProperties
-      const vocabulary = Vocabulary.make({ ...context.vocabulary, datatypeProperties })
-      const refused = yield* Effect.result(lift(LiftContext.make({ ...context, vocabulary }), schema, record))
+      const vocabulary = Vocabulary.make(Struct.assign(context.vocabulary, { datatypeProperties }))
+      const refused = yield* Effect.result(
+        lift(LiftContext.make(Struct.assign(context, { vocabulary })), schema, record)
+      )
       assertFailure(
         refused,
         LiftRefused.make({ field: O.some("name"), reason: "inv:name is no property of the vocabulary" })
@@ -485,7 +490,7 @@ describe("the lift", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const context = yield* threadContext
       const value = yield* ravi
-      const encoded = yield* S.encodeEffect(Member)(value)
+      const encoded = yield* Member.encodeEffect(value)
       const schema = memberWith({ name: S.String.annotateKey(aboutProperty("inv:name")) })
       const record = yield* S.decodeEffect(schema)({ ...encoded, name: Str.repeat(4001)("a") })
       const refused = yield* Effect.result(lift(context, schema, record))
@@ -529,7 +534,7 @@ describe("the lift's literals", () => {
       const { inv, data } = yield* names
       const { entry, head } = yield* entryNames
       // Written without its fraction: the literal is the schema's encoded text, which writes the milliseconds.
-      const activity = yield* S.decodeEffect(Activity)({
+      const activity = yield* Activity.decodeEffect({
         id: entryId,
         organizationId: "test_ExampleWorks",
         actorId: "test_RaviWorks",
@@ -653,8 +658,8 @@ describe("the lift's literals", () => {
       const { inv, lifted } = yield* names
       const member = `${context.vocabulary.base}/data/test_ExampleWorks/Member/test_RaviWorks`
       const seven = lifted("test_ExampleWorks", "test_RaviWorks", "admin")
-      const held = yield* S.decodeUnknownEffect(heldMember)({ ...raviRow, onHold: true })
-      const free = yield* S.decodeUnknownEffect(heldMember)({ ...raviRow, onHold: false })
+      const held = yield* heldMember.decodeUnknownEffect({ ...raviRow, onHold: true })
+      const free = yield* heldMember.decodeUnknownEffect({ ...raviRow, onHold: false })
       const heldTriples = yield* lift(context, heldMember, held)
       const freeTriples = yield* lift(context, heldMember, free)
       expect(linesOf(heldTriples)).toStrictEqual(
@@ -663,7 +668,7 @@ describe("the lift's literals", () => {
       expect(linesOf(freeTriples)).toStrictEqual(
         linesOf([...seven, literal(member, inv("onHold"), "false", xsd("boolean"))])
       )
-      const worded = yield* S.decodeUnknownEffect(wordedMember)({ ...raviRow, onHold: "true" })
+      const worded = yield* wordedMember.decodeUnknownEffect({ ...raviRow, onHold: "true" })
       const refusal = yield* Effect.flip(lift(context, wordedMember, worded))
       expect(refusal.field).toStrictEqual(O.some("onHold"))
       expect(refusal.reason).toBe("the field's value is no xsd:boolean the lift writes")
@@ -691,7 +696,7 @@ describe("the lift's literals", () => {
       const encodable = yield* lift(context, record, timed)
       expect(linesOf(encodable)).toStrictEqual(linesOf(head))
       // Built in code, not decoded: an endless duration has no count of nanoseconds to encode to.
-      const endless = yield* Effect.flip(lift(context, record, { ...timed, elapsed: Duration.infinity }))
+      const endless = yield* Effect.flip(lift(context, record, Struct.assign(timed, { elapsed: Duration.infinity })))
       expect(endless.field).toStrictEqual(O.none())
       expect(endless.reason).toBe("the value does not encode through the record's schema")
     })
@@ -699,7 +704,7 @@ describe("the lift's literals", () => {
 })
 
 describe("the tenant given beside the rows", () => {
-  const person = S.decodeEffect(Person)({
+  const person = Person.decodeEffect({
     memberId: "test_RaviWorks",
     name: "Ravi Example",
     email: null,
@@ -713,7 +718,7 @@ describe("the tenant given beside the rows", () => {
       const context = yield* threadContext
       const { inv, data, lifted, tenantName } = yield* names
       const row = yield* person
-      const triples = yield* lift({ ...context, organization: O.some("test_ExampleWorks") }, Person, row)
+      const triples = yield* lift(Struct.assign(context, { organization: O.some("test_ExampleWorks") }), Person, row)
       const member = data("test_ExampleWorks", "Member", "test_RaviWorks")
       const tenant = link(member, inv("membershipIn"), data("test_ExampleWorks", "Tenant", "test_ExampleWorks"))
       // Member's seven triples less the two its organization's fields state: Person names no tenant, so it states
@@ -732,14 +737,14 @@ describe("the tenant given beside the rows", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | LiftRefused> {
       const context = yield* threadContext
       const { inv, data, lifted, tenantName } = yield* names
-      const row = yield* S.decodeEffect(Person)({
+      const row = yield* Person.decodeEffect({
         memberId: "test_RaviWorks",
         name: "Ravi Example",
         email: "test_ravi@example.org",
         role: "admin",
         joinedAt: "2026-11-01T09:00:00.000Z"
       })
-      const triples = yield* lift({ ...context, organization: O.some("test_ExampleWorks") }, Person, row)
+      const triples = yield* lift(Struct.assign(context, { organization: O.some("test_ExampleWorks") }), Person, row)
       const member = data("test_ExampleWorks", "Member", "test_RaviWorks")
       const tenant = link(member, inv("membershipIn"), data("test_ExampleWorks", "Tenant", "test_ExampleWorks"))
       expect(linesOf(triples)).toStrictEqual(
@@ -760,7 +765,9 @@ describe("the tenant given beside the rows", () => {
       expect(alone.reason).toBe(
         "0 fields name a property ranging over the tenant, and none is given beside the record; the lift needs one"
       )
-      const spaced = yield* Effect.flip(lift({ ...context, organization: O.some("Example Works") }, Person, row))
+      const spaced = yield* Effect.flip(
+        lift(Struct.assign(context, { organization: O.some("Example Works") }), Person, row)
+      )
       expect(spaced.field).toStrictEqual(O.none())
       expect(spaced.reason).toBe("the organization given beside the record is no id")
     })
@@ -771,7 +778,9 @@ describe("the tenant given beside the rows", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | readonly Triple[] | LiftRefused> {
       const context = yield* threadContext
       const member = yield* ravi
-      const twice = yield* Effect.flip(lift({ ...context, organization: O.some("test_ExampleWorks") }, Member, member))
+      const twice = yield* Effect.flip(
+        lift(Struct.assign(context, { organization: O.some("test_ExampleWorks") }), Member, member)
+      )
       expect(twice.field).toStrictEqual(O.some("organizationId"))
       expect(twice.reason).toBe("the record names its tenant here, and another is given beside it")
       const once = yield* lift(context, Member, member)
@@ -878,8 +887,8 @@ describe("a path that ends in an attribute (decisions 155 and 161)", () => {
         reference: null,
         createdAt: "2026-11-01T09:00:00Z"
       }
-      const byPerson = yield* S.decodeEffect(Activity)({ ...row, agent: null })
-      const byAgent = yield* S.decodeEffect(Activity)({ ...row, agent: "Table assistant" })
+      const byPerson = yield* Activity.decodeEffect({ ...row, agent: null })
+      const byAgent = yield* Activity.decodeEffect({ ...row, agent: "Table assistant" })
       const alone = yield* lift(context, Activity, byPerson)
       const helped = yield* lift(context, Activity, byAgent)
       expect(alone).toHaveLength(5)
@@ -1052,11 +1061,14 @@ const storingNoId = Effect.fn("storingNoId")(function* (
   local: keyof typeof kernelTerms.classes
 ): Effect.fn.Return<LiftContext, S.SchemaError> {
   const context = yield* threadContext
-  const copy = yield* S.decodeEffect(Vocabulary, { onExcessProperty: "error", errors: "all" })({
-    ...kernelTerms,
-    classes: { ...kernelTerms.classes, [local]: { ...kernelTerms.classes[local], storesId: false } }
-  })
-  return LiftContext.make({ ...context, vocabulary: copy })
+  const copy = yield* Vocabulary.decodeEffect(
+    {
+      ...kernelTerms,
+      classes: { ...kernelTerms.classes, [local]: { ...kernelTerms.classes[local], storesId: false } }
+    },
+    { onExcessProperty: "error", errors: "all" }
+  )
+  return LiftContext.make(Struct.assign(context, { vocabulary: copy }))
 })
 
 /** An audit entry whose `actorId` links it to the member who acted, as `Activity`'s does. */
@@ -1066,9 +1078,11 @@ class actedEntry extends S.Opaque<actedEntry, { readonly brand: unique symbol }>
     organizationId: OrganizationId.pipe(S.annotateKey(aboutProperty("inv:inTenant"))),
     actorId: MemberId.pipe(S.annotateKey(aboutProperty("inv:recordedActor")))
   }).pipe(S.annotate(aboutClass("inv:AuditEntry")))
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(this)
+}
 
-const actedValue = S.decodeEffect(actedEntry)({
+const actedValue = actedEntry.decodeEffect({
   id: entryId,
   organizationId: "test_ExampleWorks",
   actorId: "test_RaviWorks"
@@ -1116,7 +1130,7 @@ describe("record links require an ID that fits one IRI segment", () => {
         organizationId: "test_ExampleWorks",
         actorId: "test_RaviWorks"
       })
-      const invalid = yield* S.decodeEffect(PlantedActor)({ ...valid, actorId: "a/b" })
+      const invalid = yield* S.decodeEffect(PlantedActor)(Struct.assign(valid, { actorId: "a/b" }))
       const refusal = yield* lift(context, PlantedActor, invalid).pipe(Effect.flip, Effect.orDie)
       expect([refusal.field, refusal.reason]).toStrictEqual([O.some("actorId"), "the field's value is no id"])
       const { inv, data } = yield* names
@@ -1135,7 +1149,7 @@ describe("a class that stores no id (decision 135)", () => {
     "refuses the kernel's AgentRun, whose class stores no id, naming no field",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | readonly Triple[]> {
       const context = yield* threadContext
-      const run = yield* S.decodeEffect(AgentRun)({ agent: "Assistant", maxRole: "editor" })
+      const run = yield* AgentRun.decodeEffect({ agent: "Assistant", maxRole: "editor" })
       const refusal = yield* Effect.flip(lift(context, AgentRun, run))
       expect(refusal.field).toStrictEqual(O.none())
       expect(refusal.reason).toBe("AgentRun stores no id, so the lift makes no node of it (decision 135)")

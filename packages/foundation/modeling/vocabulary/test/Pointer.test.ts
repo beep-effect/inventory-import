@@ -215,7 +215,7 @@ describe("reading a struct", () => {
     const reading = readKeyMark(S.String.annotateKey(forward).ast)
     assertTrue(MarkReading.guards.Path(reading))
     const [step] = reading.path.nodes
-    assertTrue(S.is(NodeStepRead)(step))
+    assertTrue(NodeStepRead.is(step))
     expect(step.direction).toBe("Forward")
     expect(step.fixed).toEqual([])
   })
@@ -415,7 +415,7 @@ describe("reading marks that are not well formed", () => {
 
   it("rejects empty, singleton and repeated several-mark keys", () => {
     for (const keys of [[], ["term"], ["term", "term"]]) {
-      expect(S.is(SeveralMarks)({ kind: "Several", keys })).toBe(false)
+      expect(SeveralMarks.is({ kind: "Several", keys })).toBe(false)
     }
   })
 
@@ -426,9 +426,9 @@ describe("reading marks that are not well formed", () => {
       ["noTerm", "path"],
       ["term", "noTerm", "path"]
     ]) {
-      assertFalse(S.is(SeveralMarks)({ kind: "Several", keys }))
+      assertFalse(SeveralMarks.is({ kind: "Several", keys }))
     }
-    assertTrue(S.is(SeveralMarks)({ kind: "Several", keys: ["term", "noTerm"] }))
+    assertTrue(SeveralMarks.is({ kind: "Several", keys: ["term", "noTerm"] }))
   })
 
   it("reports a hand-written term that is not a CURIE", () => {
@@ -456,7 +456,7 @@ describe("reading marks that are not well formed", () => {
       | DeferredNoTermRead
     > {
       const noTerm = { reason: "Screen", slice: "party" }
-      const refusal = yield* Effect.flip(S.decodeUnknownEffect(NoTermRead, { onExcessProperty: "error" })(noTerm))
+      const refusal = yield* Effect.flip(NoTermRead.decodeUnknownEffect(noTerm, { onExcessProperty: "error" }))
       const message = 'Expected no excess property\n  at ["slice"]'
       expect(refusal.message).toBe(message)
       const expected = MalformedMark.make({ key: "noTerm", message })
@@ -481,7 +481,7 @@ describe("reading marks that are not well formed", () => {
     "rejects a final node step with strict decoding and in both mark readers",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, readonly [...NodeStepRead[], ValueStepRead]> {
       const path = [{ property: "lib:loanOf", node: "lib:Loan" }]
-      const refusal = yield* Effect.flip(S.decodeUnknownEffect(LiftPathRead, { onExcessProperty: "error" })(path))
+      const refusal = yield* Effect.flip(LiftPathRead.decodeUnknownEffect(path, { onExcessProperty: "error" }))
       const message = 'Expected no excess property\n  at [0]["node"]'
       expect(refusal.message).toBe(message)
       const expected = MalformedMark.make({ key: "path", message })
@@ -550,7 +550,7 @@ describe("reading marks that are not well formed", () => {
 describe("the no-term reasons, read", () => {
   it("every reason of the closed list decodes as a case of NoTermRead", () => {
     for (const reason of NoTermReason.literals) {
-      expect(S.is(NoTermRead)({ reason })).toBe(true)
+      expect(NoTermRead.is({ reason })).toBe(true)
     }
   })
 })

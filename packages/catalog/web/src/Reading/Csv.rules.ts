@@ -14,7 +14,7 @@ import * as Str from "effect/String"
 
 import * as Csv from "@beep/csv/Csv"
 import { CsvFatalFinding, CsvWarningFinding } from "@beep/csv/CsvDiagnostic"
-import { CsvReadOptions, delimiterName } from "@beep/csv/CsvOptions"
+import { CsvDelimiter, CsvReadOptions } from "@beep/csv/CsvOptions"
 import { CsvRead } from "@beep/csv/CsvRead"
 
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
@@ -77,7 +77,7 @@ export const readCsv = Effect.fn("Spreadsheet.readCsv")(function* (input: {
       Note.make({
         kind: "Delimiter",
         level: "Info",
-        message: `Columns are separated by ${delimiterName(delimiter)}.`,
+        message: `Columns are separated by ${CsvDelimiter.delimiterName(delimiter)}.`,
         rows: []
       })
   )
@@ -85,7 +85,7 @@ export const readCsv = Effect.fn("Spreadsheet.readCsv")(function* (input: {
     O.liftPredicate(encoding, (encoding) => encoding === "windows-1252"),
     () => {
       const rows = A.map(
-        A.filter(grid, (row) => A.some(row.cells, (cell) => /[^\x00-\x7f]/.test(cell.text))),
+        A.filter(grid, (row) => A.some(row.cells, (cell) => /\P{ASCII}/u.test(cell.text))),
         (row) => row.rowNumber
       )
       return Note.make({

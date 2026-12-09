@@ -9,6 +9,7 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import {
   anchorless,
@@ -216,12 +217,12 @@ describe("a plan's repairs, generated from the schema", () => {
       found: "old",
       expected: "new"
     })
-    const plan = (second: Drift) => S.decodeOption(Plan)({ checked: 1, drifts: [first, second], problems: [] })
-    assertNone(plan(Drift.make({ ...first, text: "different" })))
-    expect(plan(Drift.make({ ...first }))).toEqual(
+    const plan = (second: Drift) => Plan.decodeOption({ checked: 1, drifts: [first, second], problems: [] })
+    assertNone(plan(Drift.make(Struct.assign(first, { text: "different" }))))
+    expect(plan(Drift.make(Struct.assign(first, {})))).toEqual(
       O.some(Plan.make({ checked: 1, drifts: [first, first], problems: [] }))
     )
-    const adjacent = Drift.make({ ...first, start: 2, end: 4 })
+    const adjacent = Drift.make(Struct.assign(first, { start: 2, end: 4 }))
     expect(plan(adjacent)).toEqual(O.some(Plan.make({ checked: 1, drifts: [first, adjacent], problems: [] })))
   })
 
@@ -231,7 +232,7 @@ describe("a plan's repairs, generated from the schema", () => {
     ([candidates, offset]) => {
       const valid = A.filterMap(
         candidates,
-        Filter.fromPredicateOption((candidate) => S.decodeOption(Drift)(candidate))
+        Filter.fromPredicateOption((candidate) => Drift.decodeOption(candidate))
       )
       const start = offset % 10
       const at: {
@@ -246,7 +247,7 @@ describe("a plan's repairs, generated from the schema", () => {
         [at(start, start, "same"), at(start, start, "same")],
         [at(start, start, "first"), at(start, start, "second")]
       ]) {
-        const plan = S.decodeOption(Plan)({ checked: drifts.length, drifts, problems: [] })
+        const plan = Plan.decodeOption({ checked: drifts.length, drifts, problems: [] })
         expect(O.isSome(plan)).toBe(permitted(drifts))
       }
     }

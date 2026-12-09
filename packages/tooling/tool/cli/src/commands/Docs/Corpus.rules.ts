@@ -51,7 +51,7 @@ import { planSteps } from "./PlanChanges.check.ts"
  */
 export const corpusFolderOf = (path: string): O.Option<CorpusFolder> =>
   Str.endsWith(".md")(path)
-    ? O.flatMap(A.head(Str.split("/")(path)), (first) => S.decodeUnknownOption(CorpusFolder)(first))
+    ? O.flatMap(A.head(Str.split("/")(path)), (first) => CorpusFolder.decodeUnknownOption(first))
     : O.none()
 
 /**
@@ -136,23 +136,33 @@ const fieldsOf = (toJs: () => unknown): Result.Result<O.Option<{ readonly [key: 
     Result.map((value) => S.decodeUnknownOption(S.Record(S.String, S.Unknown))(value))
   )
 
+/** What a scalar key's value is, said, in the order the kinds are tried. */
+const scalarKinds: ReadonlyArray<readonly [P.Predicate<unknown>, string]> = [
+  [P.isNullish, "nothing"],
+  [P.isNumber, "a number"],
+  [P.isBoolean, "true or false"]
+]
+
+/** What a key that is no scalar is, said, in the order the kinds are tried. */
+const nodeKinds: ReadonlyArray<readonly [P.Predicate<unknown>, string]> = [
+  [isAlias, "an alias"],
+  [isSeq, "a list"],
+  [isMap, "a mapping"]
+]
+
+const saidBy =
+  (kinds: ReadonlyArray<readonly [P.Predicate<unknown>, string]>) =>
+  (value: unknown): O.Option<string> =>
+    O.map(
+      A.findFirst(kinds, ([is]) => is(value)),
+      ([, said]) => said
+    )
+
 /** What a key that is not text is, said. */
 const keySaid = (key: unknown): string =>
   isScalar(key)
-    ? key.value === null || key.value === undefined
-      ? "nothing"
-      : P.isNumber(key.value)
-        ? "a number"
-        : P.isBoolean(key.value)
-          ? "true or false"
-          : "a value that is not text"
-    : isAlias(key)
-      ? "an alias"
-      : isSeq(key)
-        ? "a list"
-        : isMap(key)
-          ? "a mapping"
-          : "nothing"
+    ? O.getOrElse(saidBy(scalarKinds)(key.value), () => "a value that is not text")
+    : O.getOrElse(saidBy(nodeKinds)(key), () => "nothing")
 
 /** The first offset of a YAML node, when the parser gave it one. */
 const startOf = (node: unknown): O.Option<number> =>

@@ -8,7 +8,7 @@ import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import type { Report } from "../src/Report.schema.ts"
 import { render } from "../src/Report.schema.ts"
-import { trySentence, tryStatements } from "../src/commands/Laws/Try.check.ts"
+import { TryFinding, tryStatements } from "../src/commands/Laws/Try.check.ts"
 import { scanWords } from "../src/commands/Laws/internal/tryCode.ts"
 import { inTree, json, printed } from "./support/tree.ts"
 
@@ -17,7 +17,7 @@ const inRepository = Effect.gen(function* () {
   const repo = yield* Repo
   yield* repo.run("git", ["init", "-q"])
   const found = yield* tryStatements()
-  return render(trySentence)(found)
+  return render(TryFinding.trySentence)(found)
 })
 
 // The same, with `paths` tracked: added to git's index, as a committed file is.
@@ -28,10 +28,10 @@ const tracking = Effect.fn("tracking")(function* (
   yield* repo.run("git", ["init", "-q"])
   yield* repo.run("git", ["add", "--", ...paths])
   const found = yield* tryStatements()
-  return render(trySentence)(found)
+  return render(TryFinding.trySentence)(found)
 })
 
-const notRead = ".agents/, scratchpad/ and apps/inventory/public/theme-init.js are not read"
+const notRead = ".agents/ and apps/inventory/public/theme-init.js are not read"
 const clean = `out: try:check OK  no try statement is written (${notRead})`
 const refused = `err: try:check FAIL  a try statement is written. Write what each line says instead (${notRead}):`
 const forCatch =
@@ -386,12 +386,11 @@ describe("laws try", () => {
   )
 
   it.effect(
-    "does not read .agents/, the scratchpad or theme-init.js, and says so; a file beside them is read",
+    "does not read .agents/ or theme-init.js, and says so; a file beside them is read",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         {
           ".agents/skills/probe/scripts/probe.mjs": script,
-          "scratchpad/src/idea.ts": script,
           "apps/inventory/public/theme-init.js": script
         },
         inRepository
@@ -402,6 +401,7 @@ describe("laws try", () => {
         {
           "apps/inventory/public/theme-init.js": script,
           "apps/inventory/public/other.js": script,
+          "scratchpad/src/idea.ts": script,
           "packages/notes/scratchpad/Idea.ts": script,
           "docs/.agents/Note.ts": script
         },
@@ -411,7 +411,8 @@ describe("laws try", () => {
         refused,
         `err: apps/inventory/public/other.js:2  ${caught}`,
         `err: docs/.agents/Note.ts:2  ${caught}`,
-        `err: packages/notes/scratchpad/Idea.ts:2  ${caught}`
+        `err: packages/notes/scratchpad/Idea.ts:2  ${caught}`,
+        `err: scratchpad/src/idea.ts:2  ${caught}`
       ])
     })
   )
@@ -521,7 +522,7 @@ try { go() } catch {}
           )
           yield* repo.run("git", ["update-index", "--index-info"], { stdin: stages })
           const found = yield* tryStatements()
-          return render(trySentence)(found)
+          return render(TryFinding.trySentence)(found)
         })
       )
       expect(printed(report)).toEqual([refused, `err: ${both}:2  ${caught}`])
@@ -533,7 +534,7 @@ try { go() } catch {}
     Effect.fnUntraced(
       function* (): Effect.fn.Return<Report, RepoError, Repo> {
         const found = yield* tryStatements()
-        return render(trySentence)(found)
+        return render(TryFinding.trySentence)(found)
       },
       (rule) => inTree({ "packages/catalog/web/src/Step.ts": script }, rule),
       Effect.map((report) => {

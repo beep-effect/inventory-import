@@ -24,11 +24,14 @@ import { betterAuth } from "better-auth"
 import { memoryAdapter } from "better-auth/adapters/memory"
 import { hashPassword } from "better-auth/crypto"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import type { SignInCodeDeliveryShape } from "@inventory/access-domain/Session/SignInCodeDelivery.port"
 import {
   SignInCodeDelivery,
   SignInCodeUndelivered,
-  SyntheticMailbox
+  SyntheticMailbox,
+  quietDelivery
 } from "@inventory/access-domain/Session/SignInCodeDelivery.port"
 import { authOptions, signInCodeClosedPaths, withSignInCodes } from "@inventory/access-host/AuthOptions"
 
@@ -77,7 +80,11 @@ interface Answer {
   readonly cookie: O.Option<string>
 }
 
-const RequestBody = S.fromJsonString(S.Record(S.String, S.String))
+const RequestBody = S.fromJsonString(S.Record(S.String, S.String)).pipe(
+  withStatics((schema) => ({
+    encodeEffect: S.encodeEffect(schema)
+  }))
+)
 
 /** One POST to a Better Auth route, as the browser sends it from the site's own origin. */
 const post = (auth: Pick<ReturnType<typeof betterAuth>, "handler">) =>
@@ -88,7 +95,7 @@ const post = (auth: Pick<ReturnType<typeof betterAuth>, "handler">) =>
     readonly path: string
     readonly body: Record<string, string>
   }): Effect.fn.Return<Answer, AuthCallFailed> {
-    const json = yield* S.encodeEffect(RequestBody)(body).pipe(Effect.mapError(rejectedAuthCall))
+    const json = yield* RequestBody.encodeEffect(body).pipe(Effect.mapError(rejectedAuthCall))
     const request = new Request(`${origin}/api/auth${path}`, {
       method: "POST",
       headers: { "content-type": "application/json", origin },
@@ -148,20 +155,24 @@ const later: {
 
 describe("sign-in by emailed code, its routes", () => {
   it("offers only asking for a code and signing in with it", () => {
-    const delivery: SignInCodeDeliveryShape = { deliver: () => Effect.void }
+    const delivery: SignInCodeDeliveryShape = quietDelivery
     const built = withSignInCodes(authOptions({ ...choices, database: memoryAdapter({}), secret }), delivery)
     expect(built.disabledPaths).toEqual(expect.arrayContaining([...signInCodeClosedPaths, "/update-user"]))
     expect(built.disabledPaths).not.toContain("/sign-in/email-otp")
     expect(built.disabledPaths).not.toContain("/email-otp/send-verification-otp")
+    expect(built.disabledPaths).not.toContain("/email-otp/verify-email")
+    expect(built.disabledPaths).not.toContain("/email-otp/request-password-reset")
+    expect(built.disabledPaths).not.toContain("/email-otp/reset-password")
+    expect(built.disabledPaths).not.toContain("/email-otp/request-email-change")
+    expect(built.disabledPaths).not.toContain("/email-otp/change-email")
   })
 
   it.effect(
     "answers a provider refusal as any other request and logs it naming neither the address nor the code",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed> {
       const store = yield* makeStore()
-      const refusing: SignInCodeDeliveryShape = {
-        deliver: () => Effect.fail(SignInCodeUndelivered.make({ provider: "synthetic-refusal" }))
-      }
+      const undelivered = Effect.fail(SignInCodeUndelivered.make({ provider: "synthetic-refusal" }))
+      const refusing: SignInCodeDeliveryShape = { deliver: () => undelivered, deliverInvitation: () => undelivered }
       const call = codeRoutes({ store, delivery: refusing })
       const { value: refused, lines } = yield* consoleLines(
         call({ path: "/email-otp/send-verification-otp", body: { email: approved.email, type: "sign-in" } })
@@ -252,25 +263,19 @@ layer(SignInCodeDelivery.synthetic, { buildPerTest: true })("sign-in by emailed 
   )
 
   it.effect(
-    "sends no code for the closed kinds and serves none of their routes",
+    "serves none of the closed email-code routes",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed, SignInCodeDelivery | SyntheticMailbox> {
       const { call } = yield* synthetic
-      yield* call({
-        path: "/email-otp/send-verification-otp",
-        body: { email: approved.email, type: "forget-password" }
+      const checked = yield* call({
+        path: "/email-otp/check-verification-otp",
+        body: { email: approved.email, otp: "000000", type: "sign-in" }
       })
-      yield* call({
-        path: "/email-otp/send-verification-otp",
-        body: { email: approved.email, type: "email-verification" }
+      const deprecated = yield* call({
+        path: "/forget-password/email-otp",
+        body: { email: approved.email }
       })
-      const mailbox = yield* SyntheticMailbox
-      const received = yield* mailbox.received
-      expect(received).toEqual([])
-      const reset = yield* call({
-        path: "/email-otp/reset-password",
-        body: { email: approved.email, otp: "000000", password: "a-new-long-password" }
-      })
-      expect(reset.status).toBe(404)
+      expect(checked.status).toBe(404)
+      expect(deprecated.status).toBe(404)
     })
   )
 

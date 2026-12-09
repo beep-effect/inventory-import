@@ -42,11 +42,13 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { RepoError } from "../src/Cli.errors.ts"
 import { sayEnding } from "../src/Ending.rules.ts"
+import type { GitHubPermissions } from "../src/commands/Secrets/SecretCapture.schema.ts"
 import { GitHubMint } from "../src/commands/Secrets/SecretCapture.schema.ts"
 import type { GitHubSecretProviderShape, SecretVault } from "../src/commands/Secrets/SecretCapture.service.ts"
 import {
   GitHubSecretProvider,
   gitHubSecretProvider,
+  pipedOp,
   secretVaultLive
 } from "../src/commands/Secrets/SecretCapture.service.ts"
 import { generatePassword, importLocalSecret, mintGitHub } from "../src/commands/Secrets/Secrets.command.ts"
@@ -190,6 +192,8 @@ const fakeVaultCommand = Effect.fnUntraced(function* ({
     expect(command.options.stdin).toBe("ignore")
     return answer({ stdout: output, diagnostic: planted, code: createCode })
   }
+  expect(command.command).toBe("sh")
+  expect(A.take(command.args, 3)).toEqual([...pipedOp])
   const stdin = command.options.stdin
   if (!Stream.isStream(stdin))
     return yield* Effect.die(RepoError.make({ path: "secret capture test", message: "Expected a stdin stream" }))
@@ -214,9 +218,9 @@ const exercise = Effect.fnUntraced(function* ({
   output,
   verifyCode,
   createCode = 0,
-  readBack = "",
-  program = mintGitHub(input),
   planted = canary,
+  readBack = Str.startsWith("otpauth://")(planted) ? "123456" : planted,
+  program = mintGitHub(input),
   local,
   agentService
 }: {
@@ -259,7 +263,7 @@ const exercise = Effect.fnUntraced(function* ({
       yield* Ref.update(calls, A.append(args))
       expect(A.some(args, Str.includes(planted))).toBe(false)
       expect(command.options.stderr).toBe("ignore")
-      if (command.command === "op") {
+      if (command.command === "op" || command.command === "sh") {
         return yield* fakeVaultCommand({ command, output, planted, createCode, readBack, verifyCode, local })
       }
       if (agentService !== undefined && command.command === "/usr/bin/systemctl")
@@ -428,6 +432,7 @@ it.effect.each([
     expect(run.calls).toHaveLength(command === "zbarimg" ? 3 : 5)
     expect(A.takeRight(run.calls, 2)).toEqual([
       [
+        ...pipedOp,
         "item",
         "create",
         "-",
@@ -440,7 +445,7 @@ it.effect.each([
         "--format",
         "json"
       ],
-      ["read", expectedRef]
+      ["read", expectedRef, "--no-newline"]
     ])
   })
 )
@@ -502,6 +507,7 @@ it.effect(
     expect(run.revoked).toBe(0)
     expect(run.calls).toEqual([
       [
+        ...pipedOp,
         "item",
         "create",
         "-",
@@ -514,8 +520,25 @@ it.effect(
         "--format",
         "json"
       ],
-      ["read", reference]
+      ["read", reference, "--no-newline"]
     ])
+  })
+)
+
+it.effect.each([{ administration: "admin" }, { Administration: "read" }, {}])(
+  "refuses a permission GitHub cannot grant before minting or invoking op",
+  Effect.fnUntraced(function* (permissions: Readonly<Record<string, string>>): Effect.fn.Return<void> {
+    const run = yield* exercise({
+      mint: Effect.die(RepoError.make({ path: "secret capture test", message: "Unexpected GitHub mint" })),
+      output: created,
+      verifyCode: 0,
+      program: mintGitHub({ ...input, permissions })
+    })
+    const message =
+      "Supply numeric App and installation IDs, one repository name, an op:// key reference, permissions as name=read or name=write, a vault, and an item title."
+    assertExitFailure(run.exit, Cause.fail(RepoError.make({ path: "secrets mint-github", message })))
+    expect(run.stdout).toEqual([])
+    expect(run.calls).toEqual([])
   })
 )
 
@@ -545,20 +568,24 @@ it.effect.each([
 )
 
 it.effect.each([
-  { output: canary, code: 0, calls: 1 },
-  { output: created, code: 1, calls: 2 }
+  { output: canary, code: 0, readBack: canary, calls: 1 },
+  { output: created, code: 1, readBack: canary, calls: 2 },
+  { output: created, code: 0, readBack: "", calls: 2 },
+  { output: created, code: 0, readBack: `${canary}x`, calls: 2 }
 ])(
   "suppresses op diagnostics and revokes the token when storage cannot be verified",
   Effect.fnUntraced(function* ({
     output,
     code,
+    readBack,
     calls
   }: {
     readonly output: string
     readonly code: number
+    readonly readBack: string
     readonly calls: number
   }): Effect.fn.Return<void> {
-    const run = yield* exercise({ mint: Effect.succeed(token), output, verifyCode: code })
+    const run = yield* exercise({ mint: Effect.succeed(token), output, readBack, verifyCode: code })
     assertExitFailure(
       run.exit,
       Cause.fail(
@@ -653,9 +680,21 @@ it.effect.each([
   })
 )
 
-it.effect(
-  "exchanges an in-memory RSA-signed JWT and revokes the token on GitHub",
-  Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | CryptoError.CryptoError, Scope.Scope> {
+it.effect.each([
+  { permissions: { metadata: "read" as const }, body: '{"metadata":"read"}' },
+  {
+    permissions: { administration: "read" as const, metadata: "read" as const },
+    body: '{"administration":"read","metadata":"read"}'
+  }
+])(
+  "exchanges an in-memory RSA-signed JWT for a token narrowed to $body and revokes it on GitHub",
+  Effect.fnUntraced(function* ({
+    permissions,
+    body
+  }: {
+    readonly permissions: GitHubPermissions
+    readonly body: string
+  }): Effect.fn.Return<void, RepoError | CryptoError.CryptoError, Scope.Scope> {
     const crypto = yield* Layer.build(Signature.layerWebCrypto.pipe(Layer.provide(SecureRandom.layerWebCrypto)))
     const signature = Context.get(crypto, Signature.Signature)
     const pair = yield* signature.generateKeyPair(Signature.rsaPkcs1v15Sha256)
@@ -681,7 +720,7 @@ it.effect(
       if (!(request.body instanceof HttpBody.Uint8Array))
         return Effect.die(RepoError.make({ path: "secret capture test", message: "Expected a JSON request body" }))
       expect(new TextDecoder().decode(request.body.body)).toBe(
-        '{"repositories":["inventory-import"],"permissions":{"metadata":"read"}}'
+        `{"repositories":["inventory-import"],"permissions":${body}}`
       )
       return Effect.succeed(HttpClientResponse.fromWeb(request, Response.json({ token: canary }, { status: 201 })))
     })
@@ -694,7 +733,7 @@ it.effect(
       )
     ).pipe(Effect.provideContext(crypto))
     const value = yield* GitHubSecretProvider.use(({ mint, revoke }) =>
-      mint(GitHubMint.make(input)).pipe(Effect.tap(revoke))
+      mint(GitHubMint.make({ ...input, permissions })).pipe(Effect.tap(revoke))
     ).pipe(Effect.provideContext(provider))
     expect(Redacted.value(value) === canary).toBe(true)
   })

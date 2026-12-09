@@ -20,7 +20,7 @@ import { onTestFinished, vi } from "vitest"
 
 import { throwInTest } from "@beep/test-throw"
 
-import { emptyConversation } from "@inventory/catalog-web/Assistant/values/Conversation.value"
+import { Conversation } from "@inventory/catalog-web/Assistant/values/Conversation.value"
 import { askBeforeLeaving } from "@inventory/catalog-web/Draft/Leaving.atoms"
 import { MemberRef } from "@inventory/catalog-web/Draft/values/MemberRef.value"
 import { notices } from "@inventory/catalog-web/Notices/Notices.atoms"
@@ -100,8 +100,8 @@ const dana = memberOf({ ...memberStart, account: "mem_dana", id: "mem_dana" })
 describe.each(windows)("when %s", (_, { storage }) => {
   it("the table assistant's conversation starts empty, and a write is dropped", () => {
     inWindow(storage)
-    expect(readConversation("assistant")).toEqual(emptyConversation)
-    expect(() => writeConversation("assistant", emptyConversation)).not.toThrow()
+    expect(readConversation("assistant")).toEqual(Conversation.empty)
+    expect(() => writeConversation("assistant", Conversation.empty)).not.toThrow()
   })
 
   it.live(

@@ -146,7 +146,9 @@ export class UserRow extends S.Opaque<UserRow, { readonly brand: unique symbol }
     banReason: optionalText("Why the account was banned, or none"),
     banExpires: optionalMoment("When a ban ends. None: the ban does not expire, or the account is not banned")
   }).pipe($I.annotate("UserRow", { description: "One user row as D1 stores it" }))
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(this)
+}
 
 export declare namespace UserRow {
   /**
@@ -199,7 +201,9 @@ export class SessionRow extends S.Opaque<SessionRow, { readonly brand: unique sy
     impersonatedBy: optionalText("The operator signed in as this person. None: the person signed in themselves"),
     impersonatorName: optionalText("The operator's name on a marked session. None: the person signed in themselves")
   }).pipe($I.annotate("SessionRow", { description: "One session row as D1 stores it" }))
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(this)
+}
 
 export declare namespace SessionRow {
   /**
@@ -248,7 +252,10 @@ export class AuthAccountRow extends S.Opaque<AuthAccountRow, { readonly brand: u
     createdAt: D1Instant.pipe(S.annotateKey({ description: "When the account was linked" })),
     updatedAt: D1Instant.pipe(S.annotateKey({ description: "When it last changed" }))
   }).pipe($I.annotate("AuthAccountRow", { description: "One account row as D1 stores it" }))
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(this)
+  static readonly encodeEffect = S.encodeEffect(this)
+}
 
 export declare namespace AuthAccountRow {
   /**
@@ -291,7 +298,9 @@ export class VerificationRow extends S.Opaque<VerificationRow, { readonly brand:
     createdAt: D1Instant.pipe(S.annotateKey({ description: "When it was made" })),
     updatedAt: D1Instant.pipe(S.annotateKey({ description: "When it last changed" }))
   }).pipe($I.annotate("VerificationRow", { description: "One verification row as D1 stores it" }))
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(this)
+}
 
 export declare namespace VerificationRow {
   /**
@@ -369,7 +378,10 @@ export class RateLimitRow extends S.Opaque<RateLimitRow, { readonly brand: uniqu
       S.annotateKey({ description: "The last request, stored in milliseconds since 1970" })
     )
   }).pipe($I.annotate("RateLimitRow", { description: "One rateLimit row as D1 stores it" }))
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(this)
+  static readonly encodeEffect = S.encodeEffect(this)
+}
 
 export declare namespace RateLimitRow {
   /**
@@ -386,7 +398,7 @@ export declare namespace RateLimitRow {
 }
 
 /**
- * One team row as D1 stores it.
+ * One team row as D1 stores it
  *
  * @category models
  */
@@ -420,7 +432,7 @@ export declare namespace TeamRow {
 }
 
 /**
- * One team member row as D1 stores it.
+ * One team member row as D1 stores it
  *
  * @category models
  */
@@ -450,7 +462,7 @@ export declare namespace TeamMemberRow {
 }
 
 /**
- * One defined role row as D1 stores it.
+ * One defined role row as D1 stores it
  *
  * @category models
  */

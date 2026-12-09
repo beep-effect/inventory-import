@@ -16,6 +16,7 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import { englishEvidence } from "@inventory/catalog-contract/Import/ProposalEvidence.catalog"
 import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
@@ -23,7 +24,7 @@ import { matchedColumn } from "@inventory/catalog-contract/Import/values/ColumnM
 import { ProposalReading, proposalTraits } from "@inventory/catalog-contract/Import/values/Proposal.value"
 import { proposalGroupKey } from "@inventory/catalog-contract/Import/values/ProposalGroup.value"
 import type { RowDecisionFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { RowReason } from "@inventory/catalog-contract/Import/values/RowReason.value"
 import type { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { Vendor } from "@inventory/catalog-contract/Item/values/Vendor.value"
@@ -36,7 +37,7 @@ import messy from "../fixtures/samples/items_messy.csv?raw"
 import { cost, digits } from "../support/cost.ts"
 import { stage } from "../support/files.ts"
 
-// Decisions are written here as the flags a draft stores, and read through `decisionFromFlags`.
+// Decisions are written here as the flags a draft stores, and read through `RowDecision.fromFlags`.
 const reviewOf: {
   (
     decisions: Readonly<Record<string, RowDecisionFlags.Encoded>>,
@@ -59,7 +60,7 @@ const reviewOf: {
       ...noHistory,
       table,
       choices: [],
-      decisions: R.map(decisions, decisionFromFlags),
+      decisions: R.map(decisions, RowDecision.fromFlags),
       storedItems
     })
 )
@@ -152,12 +153,11 @@ describe("items_messy.csv", () => {
       const proposalOf = (n: number) => {
         const expectedSome4 = O.flatMap(A.head(rowOf(result, n).problems), (p) => p.proposal)
         assertTrue(O.isSome(expectedSome4), "expected O.flatMap(A.head(rowOf(result, n).problems), (p) => p.proposal)")
-        return {
-          ...expectedSome4.value,
+        return Struct.assign(expectedSome4.value, {
           ...proposalTraits(expectedSome4.value.reading),
           group: proposalGroupKey(expectedSome4.value.group),
           labels: A.map(proposalTraits(expectedSome4.value.reading).labels, englishEvidence)
-        }
+        })
       }
       expect(head(49)).toMatchObject({ kind: "Missing", field: O.some("sku"), tone: "Blocker", proposal: O.none() })
       expect(head(25)?.reason).toEqual(RowReason.cases.NegativeCost.make({ cell: "-2.44" }))
@@ -203,7 +203,7 @@ describe("items_messy.csv", () => {
       ).toBe(true)
       expect(
         A.map(rowOf(result, 18).changes, (change) =>
-          change.how === "Typed" ? change : { ...change, basis: englishEvidence(change.basis) }
+          change.how === "Typed" ? change : Struct.assign(change, { basis: englishEvidence(change.basis) })
         )
       ).toEqual([
         {
@@ -287,12 +287,11 @@ describe("a row discontinued yet active", () => {
         const expectedSome13 = O.flatMap(A.head(about), (p) => p.proposal)
         assertTrue(O.isSome(expectedSome13), "expected O.flatMap(A.head(about), (p) => p.proposal)")
         expect(
-          {
-            ...expectedSome13.value,
+          Struct.assign(expectedSome13.value, {
             ...proposalTraits(expectedSome13.value.reading),
             group: proposalGroupKey(expectedSome13.value.group),
             labels: A.map(proposalTraits(expectedSome13.value.reading).labels, englishEvidence)
-          },
+          }),
           `row ${line}`
         ).toMatchObject({
           field: "isActive",
@@ -344,7 +343,7 @@ describe("a second import", () => {
       expect([again.counts.already, again.counts.ready, again.counts.needs]).toEqual([25, 0, 0])
       // The stored SHH-9574 has another name and cost than the file's row 2: the row waits, and says where.
       const other = A.map(stored, (item) =>
-        item.sku === "SHH-9574" ? { ...item, name: "Oak Insert", unitCost: cost("11") } : item
+        item.sku === "SHH-9574" ? Struct.assign(item, { name: "Oak Insert", unitCost: cost("11") }) : item
       )
       const asked = reviewOf(table, {}, other)
       expect([asked.counts.already, asked.counts.decision]).toEqual([24, 1])

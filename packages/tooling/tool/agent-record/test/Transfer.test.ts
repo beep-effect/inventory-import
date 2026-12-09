@@ -19,6 +19,7 @@ import type * as PlatformError from "effect/PlatformError"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as McpClient from "effect/ai/McpClient"
 import type { McpClientError } from "effect/ai/McpClientError"
 import * as McpProtocol from "effect/ai/McpProtocol"
@@ -41,7 +42,8 @@ import { Briefing, BriefingCandidate, buildBriefing } from "@beep/agent-record-m
 import { WitnessSqlResult } from "@beep/agent-record-model/WitnessSql"
 import type { RebuildStopped } from "@beep/agent-record/AgentRecordTool"
 import { TransferStopped } from "@beep/agent-record/AgentRecordTool"
-import { LocalEnrollmentFromJson } from "@beep/agent-record/LocalEnrollment"
+import { LocalEnrollment } from "@beep/agent-record/LocalEnrollment"
+import { UnknownValue } from "@beep/schema/Wire"
 
 import { publishSharedRebuild } from "../src/SharedRebuild.task.ts"
 import { enrollCommand, sendCommand, urlOf } from "../src/Transfer.command.ts"
@@ -150,7 +152,7 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer))("local ingest", (i
       ]).pipe(Effect.provideService(ConfigProvider.ConfigProvider, config))
       strictEqual((yield* fs.stat(tokenFile)).mode & 0o777, 0o600)
       const saved = yield* fs.readFileString(enrollmentFile)
-      const enrolled = yield* S.decodeEffect(LocalEnrollmentFromJson)(saved)
+      const enrolled = yield* LocalEnrollment.FromJson.decodeEffect(saved)
       strictEqual(enrolled.worker, url)
       strictEqual(enrolled.repositories[0].repository, "example/project")
       const token = yield* fs.readFileString(tokenFile)
@@ -250,7 +252,7 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer))("local ingest", (i
           .status,
         204
       )
-      const manifestText = yield* S.encodeEffect(S.fromJsonString(S.Unknown))(manifest)
+      const manifestText = yield* UnknownValue.FromJson.encodeEffect(manifest)
       strictEqual(
         (yield* call({ method: "PUT", target: `${sharedRun}manifest.json`, credential: token, body: manifestText }))
           .status,
@@ -261,7 +263,7 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer))("local ingest", (i
       yield* Effect.promise(() => bucket.put(`${replica}000001/manifest.json`, manifestText))
       yield* Effect.promise(() => bucket.put(`${replica}000002/manifest.json`, manifestText))
       yield* Effect.promise(() => bucket.put(`${replica}000002/segments/${sha256}.seg`, "damaged"))
-      const unreadReceipt = yield* S.encodeEffect(S.fromJsonString(S.Unknown))([
+      const unreadReceipt = yield* UnknownValue.FromJson.encodeEffect([
         {
           writer,
           ranAt: capturedAt,
@@ -281,7 +283,7 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer))("local ingest", (i
       const firstSummary = yield* shared
       assertTrue(Str.includes("Read 1 session")(firstSummary))
       const subject = { kind: "Package", name: "@example/widgets" } as const
-      const stamp = yield* S.decodeEffect(Briefing)({
+      const stamp = yield* Briefing.decodeEffect({
         repository: "example/project",
         through: "c6e126596ab38cc5545ce99b0dad57cc33101517",
         builtAt: capturedAt,
@@ -291,7 +293,7 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer))("local ingest", (i
         coverage: { unreadSessions: 0, unlinkedMerges: 2 }
       })
       const candidate = ({ link, reference }: { readonly link: "Stated" | "Inferred"; readonly reference: string }) =>
-        S.decodeEffect(BriefingCandidate)({
+        BriefingCandidate.decodeEffect({
           repository: "example/project",
           subject,
           link,
@@ -306,11 +308,12 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer))("local ingest", (i
         url,
         build: ({ publish, unread }) =>
           publish(
-            buildBriefing({
-              ...stamp,
-              candidates,
-              coverage: { ...stamp.coverage, unreadSessions: unread(stamp.repository) }
-            })
+            buildBriefing(
+              Struct.assign(stamp, {
+                candidates,
+                coverage: { ...stamp.coverage, unreadSessions: unread(stamp.repository) }
+              })
+            )
           )
       }).pipe(
         Effect.provide([Digest.layerWebCrypto, SecureRandom.layerWebCrypto]),

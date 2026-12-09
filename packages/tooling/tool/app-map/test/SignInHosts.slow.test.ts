@@ -23,6 +23,8 @@ import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { installCaptureHttp } from "../src/CaptureHttp.task.ts"
 import { recordNetwork } from "../src/Har.task.ts"
 import { makeSessionPace } from "../src/SessionPace.task.ts"
@@ -32,7 +34,7 @@ import { originFor } from "./fixtures/Loopback.fixture.ts"
 
 const archive = S.fromJsonString(
   S.Struct({ log: S.Struct({ entries: S.Array(S.Struct({ request: S.Struct({ url: S.String }) })) }) })
-)
+).pipe(withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec) })))
 const cookie: {
   (value: string): (header: string | undefined) => boolean
   (header: string | undefined, value: string): boolean
@@ -89,7 +91,7 @@ layer(NodeServices.layer)("sign-in hosts", (it) => {
       const { context } = yield* fixtureBrowser()
       const appHost = new URL(app).host
       const authHost = new URL(auth).host
-      const target = yield* S.decodeEffect(Target)({
+      const target = yield* Target.decodeEffect({
         id: "sign-in-fixture",
         hosts: [appHost, authHost],
         apiHost: appHost,
@@ -138,7 +140,10 @@ layer(NodeServices.layer)("sign-in hosts", (it) => {
       yield* Effect.promise(() => context.setOffline(false))
       // The refused attempt has a page of its own: its error page may still be loading and would interrupt a later visit.
       const refusedPage = yield* Effect.promise(() => context.newPage())
-      const early = yield* Effect.tryPromise({ try: () => refusedPage.goto(app + "/start"), catch: () => "refused" }).pipe(
+      const early = yield* Effect.tryPromise({
+        try: () => refusedPage.goto(app + "/start"),
+        catch: () => "refused"
+      }).pipe(
         Effect.as("opened"),
         Effect.orElseSucceed(() => "refused")
       )
@@ -184,7 +189,7 @@ layer(NodeServices.layer)("sign-in hosts", (it) => {
       expect(refusals).toContainEqual(["HTTP", "Unsupported HTTP response routing or stream"])
       const [har] = manifest.files
       assertTrue(har !== undefined)
-      const saved = yield* fs.readFileString(har.path).pipe(Effect.flatMap(S.decodeEffect(archive)))
+      const saved = yield* fs.readFileString(har.path).pipe(Effect.flatMap(archive.decodeEffect))
       const urls = A.map(saved.log.entries, (entry) => entry.request.url)
       expect(urls).toContain(app + "/home")
       expect(A.filter(urls, (url) => new URL(url).host === authHost)).toEqual([])

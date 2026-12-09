@@ -49,6 +49,7 @@ import { RequestValidationLive } from "@beep/locale/RequestValidationLayer"
 import { OpenRouter } from "@beep/openrouter/OpenRouter"
 import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
+import { UnknownValue } from "@beep/schema/Wire"
 
 import { HeaderIdentity, HeaderSessions, actingAs, directoryFollowing } from "@inventory/access-host/AccessTest"
 import { withAuthReference } from "@inventory/access-host/AuthReference"
@@ -88,10 +89,11 @@ import type { Member } from "@inventory/kernel/Member"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { CatalogStoresD1 } from "@inventory/model-app/CatalogHost"
 
+import worker from "../../../cloudflare.config.ts"
 import type { Api } from "../../../src/api/v1/Api.contract.ts"
 import { AddressLimit } from "../../../src/server/AddressLimit.service.ts"
 import { Handlers } from "../../../src/server/App.handlers.ts"
-import { makeApp, makeRoutes, servicesWith, toServe } from "../../../src/server/App.layer.ts"
+import { McpItemsFromImports, makeApp, makeRoutes, servicesWith, toServe } from "../../../src/server/App.layer.ts"
 import { ImportCommandsOverCatalog, ModelAllowanceOverUsage, Models } from "../../../src/server/Models.service.ts"
 import * as Observability from "../../../src/server/Observability.layer.ts"
 import { SameOriginLive } from "../../../src/server/SameOrigin.layer.ts"
@@ -102,9 +104,9 @@ const migrations = new URL("../../../migrations/", import.meta.url)
 // The two test organizations and their people: a seed, not a migration, so a production database starts empty.
 const organizations = new URL("../../../seeds/organizations.sql", import.meta.url)
 
-/** Settings as the tests see them: no AI key, the model id wrangler.jsonc sets, a sign-in secret, and quiet logs. */
+/** Settings as the tests see them: no AI key, the model id cloudflare.config.ts sets, a sign-in secret, and quiet logs. */
 export const testSettings = {
-  AI_MODEL: "anthropic/claude-haiku-5.5",
+  AI_MODEL: worker.worker.env.AI_MODEL.value,
   LOG_LEVEL: "Warn",
   BETTER_AUTH_SECRET: "a-test-secret-that-is-at-least-32-characters"
 } as const
@@ -283,6 +285,7 @@ const InMemoryStores = Layer.mergeAll(
  */
 const InMemoryStorage = Layer.mergeAll(
   InMemoryStores,
+  McpItemsFromImports.pipe(Layer.provide(InMemoryStores)),
   ImportCommandsOverCatalog.pipe(Layer.provide(Layer.merge(InMemoryStores, CatalogTwins))),
   AnswererOpenRouter,
   ModelAllowanceViaUsage
@@ -599,7 +602,9 @@ export const textOf = (response: Response): Effect.Effect<string> => Effect.prom
 
 /** A response's body as JSON, or its text when it is not JSON. */
 export const jsonOf = (response: Response): Effect.Effect<unknown> =>
-  Effect.flatMap(textOf(response), (text) => fromJson(text).pipe(Effect.orElseSucceed(() => text)))
+  Effect.flatMap(textOf(response), (text) =>
+    UnknownValue.FromJson.decodeUnknownEffect(text).pipe(Effect.orElseSucceed(() => text))
+  )
 
 /**
  * What a request hands the platform after its answer, started at once as `waitUntil` starts it, and kept in `pending`
@@ -615,9 +620,6 @@ export const afterAnswerInto =
       })
     )
 
-const toJson = S.encodeEffect(S.fromJsonString(S.Unknown))
-const fromJson = S.decodeUnknownEffect(S.fromJsonString(S.Unknown))
-
 /** The address the tests send to. Its origin is the app's own. */
 export const testOrigin = "http://localhost:5320"
 
@@ -631,7 +633,7 @@ export const settled = (pending: ReadonlyArray<Fiber.Fiber<void>>): Effect.Effec
 interface TestResponse {
   readonly status: number
   readonly headers: Headers
-  readonly json: Effect.Success<ReturnType<typeof fromJson>>
+  readonly json: Effect.Success<ReturnType<typeof UnknownValue.FromJson.decodeUnknownEffect>>
   readonly text: string
 }
 
@@ -662,7 +664,7 @@ export const send = Effect.fn("test.send")(function* (options: {
 }): Effect.fn.Return<TestResponse, never, TestFetch> {
   const { handle } = yield* TestFetch
   const body = yield* options.body.pipe(
-    O.map((value) => Effect.orDie(toJson(value))),
+    O.map((value) => Effect.orDie(UnknownValue.FromJson.encodeEffect(value))),
     Effect.transposeOption
   )
   const headers = new Headers({
@@ -677,7 +679,9 @@ export const send = Effect.fn("test.send")(function* (options: {
     })
   )
   const text = yield* textOf(response)
-  const json = Str.isEmpty(text) ? undefined : yield* fromJson(text).pipe(Effect.orElseSucceed(() => text))
+  const json = Str.isEmpty(text)
+    ? undefined
+    : yield* UnknownValue.FromJson.decodeUnknownEffect(text).pipe(Effect.orElseSucceed(() => text))
   return { status: response.status, headers: response.headers, json, text }
 })
 
@@ -780,7 +784,7 @@ export const browser = (address: string) => {
         ...extra
       }
       const payload = yield* body.pipe(
-        O.map((value) => Effect.orDie(toJson(value))),
+        O.map((value) => Effect.orDie(UnknownValue.FromJson.encodeEffect(value))),
         Effect.transposeOption
       )
       const response = yield* handle(
@@ -801,7 +805,9 @@ export const browser = (address: string) => {
         )
       )
       const text = yield* textOf(response)
-      const json = Str.isEmpty(text) ? undefined : yield* fromJson(text).pipe(Effect.orElseSucceed(() => text))
+      const json = Str.isEmpty(text)
+        ? undefined
+        : yield* UnknownValue.FromJson.decodeUnknownEffect(text).pipe(Effect.orElseSucceed(() => text))
       return { status: response.status, json, setCookie, headers: response.headers }
     })
   )

@@ -45,6 +45,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../../internal/identity.ts"
 import type { Stopped } from "./budget.ts"
@@ -348,7 +349,10 @@ const wrappers = Wrapper.literals
  * @category models
  */
 export const CapitalName = S.String.check(S.isPattern(/^[A-Z]/)).pipe(
-  $I.annotate("CapitalName", { description: "A name that starts with a capital letter" })
+  $I.annotate("CapitalName", { description: "A name that starts with a capital letter" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
 )
 export type CapitalName = typeof CapitalName.Type
 export declare namespace CapitalName {
@@ -361,7 +365,6 @@ export declare namespace CapitalName {
 }
 
 /** Whether a name is a component's: it starts with a capital letter. */
-const isCapitalised = S.is(CapitalName)
 
 /** Whether a node is a function: an arrow, a function expression or a declaration. */
 const isFunction = (node: Node): boolean =>
@@ -421,6 +424,8 @@ interface Declared {
   readonly props: PropsType
   /** Its first parameter's type node, which `props` is written from: none when it has no type. */
   readonly propsNode: O.Option<Node>
+  /** The function it is, the one `memo` or `forwardRef` wraps included: none for a value the file draws. */
+  readonly fn: O.Option<Node>
   /** How the declaration itself exports it: none when it is not an export. */
   readonly inline: ReadonlyArray<ComponentExport>
 }
@@ -504,7 +509,7 @@ const declarationsOf = ({ source, drawn }: { readonly source: string; readonly d
   }): O.Option<Declared> => {
     const name = idOf(declarator)
     const init = O.flatMap(child(declarator, "init"), (value) => O.liftPredicate(bare(value), isNode))
-    if (!isCapitalised(name) || O.isNone(init)) return O.none()
+    if (!CapitalName.is(name) || O.isNone(init)) return O.none()
     const value = init.value
     if (isFunction(value))
       return isComponent({ fn: value, name, top })
@@ -514,6 +519,7 @@ const declarationsOf = ({ source, drawn }: { readonly source: string; readonly d
             start: declarator.start,
             props: propsOf({ fn: value, call: O.none() }),
             propsNode: propsNodeOf({ fn: value, call: O.none() }),
+            fn: O.some(value),
             inline
           })
         : O.none()
@@ -528,6 +534,7 @@ const declarationsOf = ({ source, drawn }: { readonly source: string; readonly d
                 start: declarator.start,
                 props: propsOf({ fn, call: O.some(value) }),
                 propsNode: propsNodeOf({ fn, call: O.some(value) }),
+                fn: O.some(fn),
                 inline
               }))
             )
@@ -542,6 +549,7 @@ const declarationsOf = ({ source, drawn }: { readonly source: string; readonly d
             start: declarator.start,
             props: PropsType.cases.None.make({}),
             propsNode: O.none(),
+            fn: O.none(),
             inline
           })
         : O.none()
@@ -581,12 +589,13 @@ const declarationsOf = ({ source, drawn }: { readonly source: string; readonly d
             start: unnamed.start,
             props: propsOf({ fn: unnamed, call: O.none() }),
             propsNode: propsNodeOf({ fn: unnamed, call: O.none() }),
+            fn: O.some(unnamed),
             inline: [ComponentExport.cases.Default.make({})]
           }
         ]
       if (declaration.type === "FunctionDeclaration") {
         const name = idOf(declaration)
-        return isCapitalised(name) && isComponent({ fn: declaration, name, top })
+        return CapitalName.is(name) && isComponent({ fn: declaration, name, top })
           ? [
               {
                 name,
@@ -594,6 +603,7 @@ const declarationsOf = ({ source, drawn }: { readonly source: string; readonly d
                 start: declaration.start,
                 props: propsOf({ fn: declaration, call: O.none() }),
                 propsNode: propsNodeOf({ fn: declaration, call: O.none() }),
+                fn: O.some(declaration),
                 inline: inline(name)
               }
             ]
@@ -620,14 +630,24 @@ const heldBy = (statement: Node): O.Option<Node> =>
 const byStart: Order.Order<Declared> = Order.mapInput(Order.Number, (found: Declared) => found.start)
 
 /**
- * A component, with its first parameter's type node from the tree it was read in: none when it has no type.
+ * A component, with what the tree it was read in holds of it: its first parameter's type node (none when it has no
+ * type), the function it is (none for a value the file draws), and the statement that declares it (at the top of the
+ * module, the module's own statement, an export included).
  *
  * @category models
  */
 export interface UiComponentWithProps {
   readonly component: UiComponent
   readonly propsNode: O.Option<Node>
+  readonly fn: O.Option<Node>
+  readonly statement: Node
 }
+
+/** The components one statement declares, each with that statement. */
+const withStatement =
+  (declare: (statement: Node) => ReadonlyArray<Declared>) =>
+  (statement: Node): ReadonlyArray<Declared & { readonly statement: Node }> =>
+    A.map(declare(statement), (found) => ({ ...found, statement }))
 
 /**
  * Every component a module's tree declares, as `uiComponentsOf` gives them, each with its first parameter's type node,
@@ -664,7 +684,7 @@ export const uiComponentsWithPropsOf = ({
   const lineAt = linesOf(source)
   const exportsOf = exportsIn(body)
   const declared = declarationsOf({ source, drawn: drawnIn(program) })
-  const top = A.map(A.flatMap(body, declared(true)), (found) => ({
+  const top = A.map(A.flatMap(body, withStatement(declared(true))), (found) => ({
     ...found,
     inline: A.appendAll(found.inline, exportsOf(found.name))
   }))
@@ -677,9 +697,9 @@ export const uiComponentsWithPropsOf = ({
             (node.type === "FunctionDeclaration" || node.type === "VariableDeclaration") &&
             !A.contains(topStarts, node.start)
         ),
-        declared(false)
+        withStatement(declared(false))
       )
-    : A.empty<Declared>()
+    : A.empty<Declared & { readonly statement: Node }>()
   return A.map(A.sort(A.appendAll(top, inner), byStart), (found) => ({
     component: UiComponent.make({
       name: found.name,
@@ -688,7 +708,9 @@ export const uiComponentsWithPropsOf = ({
       line: lineAt(found.start),
       props: found.props
     }),
-    propsNode: found.propsNode
+    propsNode: found.propsNode,
+    fn: found.fn,
+    statement: found.statement
   }))
 }
 

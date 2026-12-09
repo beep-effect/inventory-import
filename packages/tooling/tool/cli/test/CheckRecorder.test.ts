@@ -29,6 +29,7 @@ import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as Command from "effect/cli/Command"
 import * as TestClock from "effect/testing/TestClock"
 
@@ -134,7 +135,7 @@ const linesOf = Effect.fnUntraced(function* (
   const text = yield* fs.readFileString(file)
   return yield* Effect.forEach(
     A.filter(Str.split("\n")(text), Str.isNonEmpty),
-    (line) => S.decodeEffect(CheckRecordText)(line),
+    (line) => CheckRecordText.decodeEffect(line),
     { concurrency: 1 }
   )
 })
@@ -259,7 +260,9 @@ describe("the check recorder", () => {
       {},
       Effect.gen(function* () {
         const { recorder, file } = yield* recorderIn({})
-        const many = TurboNote.make({ ...note, words: A.makeBy(12, (n) => `task-${n}-${Str.repeat(60)("x")}`) })
+        const many = TurboNote.make(
+          Struct.assign(note, { words: A.makeBy(12, (n) => `task-${n}-${Str.repeat(60)("x")}`) })
+        )
         yield* Effect.forEach(
           A.makeBy(20, (n) => n),
           (n) =>
@@ -585,7 +588,7 @@ describe("the check recorder", () => {
             /^run test prove verify test:slow test:live --filter=@x\/a --continue --summarize --concurrency=/
           )
           expect(words[1]).toMatch(
-            /^run lint @beep\/repo-cli#cycles:check --filter=@x\/a --continue --summarize --concurrency=/
+            /^run lint @beep\/repo-cli#cycles:check @beep\/repo-cli#scratch-lint:check --filter=@x\/a --continue --summarize --concurrency=/
           )
           expect(words[2]).toMatch(/^run build --filter=@x\/a --continue --summarize --concurrency=/)
           const lines = yield* linesOf(file)

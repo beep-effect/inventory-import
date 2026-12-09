@@ -6,6 +6,7 @@
 
 import { dual } from "effect/Function"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 
 import * as Domain from "@alchemy.run/domain"
 
@@ -41,7 +42,9 @@ export class Event extends Domain.Event(
     description:
       "One act on a group of rows, or its undo, was taken: how many rows, who acted, which group is last in force"
   })
-) {}
+) {
+  static readonly is = S.is(this)
+}
 
 export declare namespace Event {
   /**
@@ -127,6 +130,6 @@ export const evolve: {
   (s: ImportState.State, e: Event): ImportState.State
 } = dual(2, (s: ImportState.State, e: Event): ImportState.State =>
   ImportState.guards.Open(s)
-    ? ImportState.Open.make({ ...s, changes: e.change, lastGroup: e.change, topGroup: e.top })
+    ? ImportState.Open.make(Struct.assign(s, { changes: e.change, lastGroup: e.change, topGroup: e.top }))
     : s
 )

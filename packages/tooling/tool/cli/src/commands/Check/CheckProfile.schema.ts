@@ -13,6 +13,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../internal/identity.ts"
 import { globFits } from "../Laws/ModelInputs.check.ts"
@@ -68,7 +69,17 @@ export const AlwaysRunPath = S.TaggedUnion({
     name: S.NonEmptyString.pipe(S.annotateKey({ description: "The file's name, in whichever folder it is" })),
     kind
   }
-}).pipe($I.annotate("AlwaysRunPath", { description: "A path whose change runs every job" }))
+}).pipe(
+  $I.annotate("AlwaysRunPath", { description: "A path whose change runs every job" }),
+  withStatics((schema) => ({
+    /** The path an entry names, as a person reads it. */
+    alwaysRunLabel: schema.match({
+      File: (entry) => entry.path,
+      Folder: (entry) => entry.path,
+      Named: (entry) => `a ${entry.name}`
+    })
+  }))
+)
 
 export type AlwaysRunPath = typeof AlwaysRunPath.Type
 
@@ -197,25 +208,14 @@ const holds: (path: string) => (entry: AlwaysRunPath) => boolean = (path) =>
   })
 
 /**
- * The path an entry names, as a person reads it.
- *
- * @category formatting
- */
-export const alwaysRunLabel: (entry: AlwaysRunPath) => string = AlwaysRunPath.match({
-  File: (entry) => entry.path,
-  Folder: (entry) => entry.path,
-  Named: (entry) => `a ${entry.name}`
-})
-
-/**
  * Why a change to an entry's path runs everything, as a person reads it: every install reads it, or it decides a skip.
  *
  * @category formatting
  */
 export const alwaysRunWhy = (entry: AlwaysRunPath): string =>
   AlwaysRunKind.match(entry.kind, {
-    Install: () => `every install reads ${alwaysRunLabel(entry)}`,
-    Rules: () => `a skip is decided by ${alwaysRunLabel(entry)}`
+    Install: () => `every install reads ${AlwaysRunPath.alwaysRunLabel(entry)}`,
+    Rules: () => `a skip is decided by ${AlwaysRunPath.alwaysRunLabel(entry)}`
   })
 
 /**
@@ -319,7 +319,12 @@ export const ProfileJob = LiteralKit([
   "two-reviewers",
   "preview",
   "fallow"
-]).pipe($I.annotate("ProfileJob", { description: "A job that runs or skips by the change's profile" }))
+]).pipe(
+  $I.annotate("ProfileJob", { description: "A job that runs or skips by the change's profile" }),
+  withStatics((schema) => ({
+    decodeUnknownEffect: S.decodeUnknownEffect(schema)
+  }))
+)
 
 export type ProfileJob = typeof ProfileJob.Type
 
@@ -371,7 +376,19 @@ export const ChangeKind = S.TaggedUnion({
   },
   Documents: { files },
   Code: { files }
-}).pipe($I.annotate("ChangeKind", { description: "What a change is, for the checks" }))
+}).pipe(
+  $I.annotate("ChangeKind", { description: "What a change is, for the checks" }),
+  withStatics((schema) => ({
+    /** True for the kinds that run every job whatever it is. */
+    runsEverything: schema.match({
+      Unreadable: () => true,
+      Rules: () => true,
+      Unknown: () => true,
+      Documents: () => false,
+      Code: () => false
+    })
+  }))
+)
 
 export type ChangeKind = typeof ChangeKind.Type
 
@@ -497,19 +514,6 @@ export declare namespace ChangeKind {
 }
 
 /**
- * True for the kinds that run every job whatever it is.
- *
- * @category predicates
- */
-export const runsEverything: (change: ChangeKind) => boolean = ChangeKind.match({
-  Unreadable: () => true,
-  Rules: () => true,
-  Unknown: () => true,
-  Documents: () => false,
-  Code: () => false
-})
-
-/**
  * A change's kind and what one job does about it
  *
  * **Details**
@@ -526,7 +530,11 @@ export class ChangeProfile extends S.Opaque<ChangeProfile, { readonly brand: uni
     run: S.Boolean.pipe(S.annotateKey({ description: "Whether the job's own work runs" })),
     sentence: S.String.pipe(S.annotateKey({ description: "What the job prints before it runs or skips" }))
   }).pipe($I.annotate("ChangeProfile", { description: "A change's kind and what one job does about it" }))
-) {}
+) {
+  static readonly decodeOption = S.decodeOption(ChangeProfile)
+  static readonly decodeUnknownOption = S.decodeUnknownOption(ChangeProfile)
+  static readonly encodeEffect = S.encodeEffect(ChangeProfile)
+}
 
 export declare namespace ChangeProfile {
   /**
@@ -562,7 +570,9 @@ export class ProfilePackage extends S.Opaque<ProfilePackage, { readonly brand: u
     ),
     scripts: S.Array(S.String).pipe(S.annotateKey({ description: "The names of its scripts" }))
   }).pipe($I.annotate("ProfilePackage", { description: "A workspace's folder, scripts and dependency edges" }))
-) {}
+) {
+  static readonly is = S.is(ProfilePackage)
+}
 
 export declare namespace ProfilePackage {
   /**
@@ -921,7 +931,7 @@ export const changeProfile = (input: ProfileInput): ChangeProfile => {
   const listed = A.findFirst(input.changedFiles, (path) => O.map(alwaysRunMatch(path), (entry) => ({ path, entry })))
   if (O.isSome(listed)) {
     const { path, entry } = listed.value
-    const label = alwaysRunLabel(entry)
+    const label = AlwaysRunPath.alwaysRunLabel(entry)
     return answer(
       ChangeKind.cases.Rules.make({ file: path, entry: label, kind: entry.kind }),
       true,
@@ -1017,3 +1027,105 @@ export const documentsOnly = (profile: ChangeProfile): boolean => ChangeKind.gua
  */
 export const skipsWork = (profile: ChangeProfile): boolean =>
   !profile.run || (ProfileJob.is.rest(profile.job) && documentsOnly(profile))
+
+/**
+ * A change as git and the manifests gave it, or why it could not be read
+ *
+ * **Details**
+ *
+ * What every job's profile is read from, once for a whole run: `Read` holds the base, the workspaces, the inputs
+ * tasks read from outside their own and the changed paths; `Unread` says which part could not be read, and runs
+ * every job.
+ *
+ * @category models
+ */
+export const ChangeRead = S.TaggedUnion({
+  Read: {
+    base: S.NonEmptyString.pipe(S.annotateKey({ description: "The commit the change is compared with" })),
+    packages: S.Array(ProfilePackage).pipe(S.annotateKey({ description: "Every workspace" })),
+    taskReads: S.Array(TaskRead).pipe(
+      S.annotateKey({ description: "Every input a task reads from outside its workspace" })
+    ),
+    changedFiles: S.Array(S.String).pipe(
+      S.annotateKey({ description: "Paths changed since the base, from the repository's root" })
+    )
+  },
+  Unread: {
+    why: S.NonEmptyString.pipe(S.annotateKey({ description: "What could not be read, in words" }))
+  }
+}).pipe(
+  $I.annotate("ChangeRead", { description: "A change as git and the manifests gave it, or why it could not be read" })
+)
+
+export type ChangeRead = typeof ChangeRead.Type
+
+export declare namespace ChangeRead {
+  /**
+   * Narrows `ChangeRead` to records whose `_tag` is `"Read"`.
+   *
+   * @category models
+   */
+  export type Read = Extract<ChangeRead, { readonly _tag: "Read" }>
+  /**
+   * The wire representation of the `Read` case of `ChangeRead` is available as `Encoded`.
+   *
+   * @category models
+   */
+  export namespace Read {
+    /**
+     * The `Read` case of `ChangeRead` in its serialized form, with `base`, `packages`, `taskReads`, `changedFiles`.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "Read"
+      readonly base: string
+      readonly packages: ReadonlyArray<ProfilePackage.Encoded>
+      readonly taskReads: ReadonlyArray<TaskRead.Encoded>
+      readonly changedFiles: ReadonlyArray<string>
+    }
+  }
+  /**
+   * Narrows `ChangeRead` to records whose `_tag` is `"Unread"`. Read the decoded payload from `why`.
+   *
+   * @category models
+   */
+  export type Unread = Extract<ChangeRead, { readonly _tag: "Unread" }>
+  /**
+   * The wire representation of the `Unread` case of `ChangeRead` is available as `Encoded`.
+   *
+   * @category models
+   */
+  export namespace Unread {
+    /**
+     * The `Unread` case of `ChangeRead` in its serialized form, with `why`.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "Unread"
+      readonly why: string
+    }
+  }
+  /**
+   * The encoded form accepted by the `ChangeRead` schema.
+   *
+   * @category models
+   */
+  export type Encoded = Read.Encoded | Unread.Encoded
+}
+
+/**
+ * The profile of a change that was read, or of one that was not, for one job: the same answer `check profile` gives
+ * the job, from a change read once.
+ *
+ * @category converting
+ */
+export const profileOfRead =
+  (job: ProfileJob) =>
+  (read: ChangeRead): ChangeProfile =>
+    ChangeRead.match({
+      Read: ({ base, packages, taskReads, changedFiles }) =>
+        changeProfile(ProfileInput.make({ job, base, packages, taskReads, changedFiles })),
+      Unread: ({ why }) => unreadableProfile({ job, why })
+    })(read)

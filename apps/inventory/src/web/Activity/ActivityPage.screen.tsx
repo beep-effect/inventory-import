@@ -10,7 +10,6 @@ import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
-import * as S from "effect/Schema"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 
 import { auditEvents } from "@inventory/access-web/AuditEvents/AuditEvents.atoms"
@@ -57,7 +56,7 @@ type Shaped<A> = {
  */
 export function ActivityPage() {
   const { path, params } = useAtomValue(location)
-  const chosen = O.filter(O.fromNullOr(params.get("view")), S.is(ActivityView))
+  const chosen = O.filter(O.fromNullOr(params.get("view")), ActivityView.is)
   const setView = (view: ActivityView) => {
     const next = new URLSearchParams(params)
     next.set("view", view)

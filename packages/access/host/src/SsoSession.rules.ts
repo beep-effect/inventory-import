@@ -28,7 +28,7 @@ const noProvider = "This organization has no identity provider by that name."
 const hostLabel = S.NonEmptyString.pipe(
   S.decode(SchemaTransformation.trim()),
   S.decode(SchemaTransformation.toLowerCase()),
-  S.pattern(/^[a-z0-9.-]+$/)
+  S.check(S.isPattern(/^[a-z0-9.-]+$/))
 )
 
 const providerHosts = S.String.pipe(

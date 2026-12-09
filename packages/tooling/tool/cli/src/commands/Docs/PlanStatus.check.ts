@@ -20,10 +20,10 @@ import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
-import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { MarkdownTableRow } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
@@ -78,7 +78,24 @@ export const PlanStatusFinding = S.TaggedUnion({
 }).pipe(
   $I.annotate("PlanStatusFinding", {
     description: "A status cell that is more than its word, or that every cell holds"
-  })
+  }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints.
+     *
+     * @category rendering
+     */
+    planStatusSentence: schema.match({
+      NotOneWord: ({ file, line, cell }) =>
+        err(
+          `docs:check FAIL  ${file}:${line} has ${Str.isEmpty(cell) ? "an empty status" : `the status '${cell}'`}. A status cell is one of ${A.join(words, ", ")},\n` +
+            "    and may be followed by one link. What the step needs said beyond its word goes in a file of the goal's\n" +
+            "    history/ folder, named <date>-<lane>.md, which the cell may link to (goals/README.md)."
+        ),
+      Held: ({ plans, rows }) =>
+        out(`docs:check OK  the ${rows} status cells of ${plans} plans are each one word of ${A.join(words, ", ")}`)
+    })
+  }))
 )
 
 export type PlanStatusFinding = typeof PlanStatusFinding.Type
@@ -138,24 +155,7 @@ export declare namespace PlanStatusFinding {
   export type Encoded = NotOneWord.Encoded | Held.Encoded
 }
 
-/**
- * The line each finding prints.
- *
- * @category formatting
- */
-export const planStatusSentence: (finding: PlanStatusFinding) => Line = PlanStatusFinding.match({
-  NotOneWord: ({ file, line, cell }) =>
-    err(
-      `docs:check FAIL  ${file}:${line} has ${Str.isEmpty(cell) ? "an empty status" : `the status '${cell}'`}. A status cell is one of ${A.join(words, ", ")},\n` +
-        "    and may be followed by one link. What the step needs said beyond its word goes in a file of the goal's\n" +
-        "    history/ folder, named <date>-<lane>.md, which the cell may link to (goals/README.md)."
-    ),
-  Held: ({ plans, rows }) =>
-    out(`docs:check OK  the ${rows} status cells of ${plans} plans are each one word of ${A.join(words, ", ")}`)
-})
-
 /** The cells of a table's row (`MarkdownTableRow`); nothing when the line is not a row. */
-const cellsOf = S.decodeOption(MarkdownTableRow)
 
 /**
  * The line under a table's heading: `| --- | :-: |`.
@@ -179,7 +179,10 @@ const StatusCell = S.String.check(S.isPattern(/^\S+(?: \[[^\]]+\]\([^)\s]+\))?$/
       decode: (cell: string) => A.headNonEmpty(Str.split(" ")(cell)),
       encode: (status: string) => status
     })
-  )
+  ),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
 )
 
 /**
@@ -187,7 +190,7 @@ const StatusCell = S.String.check(S.isPattern(/^\S+(?: \[[^\]]+\]\([^)\s]+\))?$/
  *
  * @category predicates
  */
-export const holds = (cell: string): boolean => O.exists(S.decodeOption(StatusCell)(cell), S.is(PlanStatus))
+export const holds = (cell: string): boolean => O.exists(StatusCell.decodeOption(cell), PlanStatus.is)
 
 /**
  * Every status cell of a plan's text with the line of its row: the cells under a heading named `Status`, whatever the
@@ -213,12 +216,15 @@ export function* planTables({ text, first }: { readonly text: string; readonly f
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i] ?? ""
     if (!isRule(lines[i + 1] ?? "")) continue
-    const heading = cellsOf(line)
+    const heading = MarkdownTableRow.decodeOption(line)
     if (O.isNone(heading)) continue
     const start = i + first
     const rows = A.unfold(i + 2, (index) =>
       index < lines.length
-        ? O.map(cellsOf(lines[index] ?? ""), (cells) => [{ line: index + first, cells }, index + 1])
+        ? O.map(MarkdownTableRow.decodeOption(lines[index] ?? ""), (cells) => [
+            { line: index + first, cells },
+            index + 1
+          ])
         : O.none()
     )
     i += 1 + rows.length

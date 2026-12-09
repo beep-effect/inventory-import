@@ -42,7 +42,9 @@ export class Event extends Domain.Event(
     label: Label
   },
   $I.named("RowDecided", { description: "A row's decision was recorded, over the one it replaces" })
-) {}
+) {
+  static readonly is = S.is(this)
+}
 
 /**
  * What a row is after `RowDecided`: the decision, over the one it replaces.

@@ -26,10 +26,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .tool-versions
       - uses: oven-sh/setup-bun@v2
@@ -62,10 +62,10 @@ jobs:
       AUTH_INTEGRATION_RESEND_SEND_KEY: ${{ secrets.AUTH_INTEGRATION_RESEND_SEND_KEY }}
       NO_COLOR: "1"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .tool-versions
       - uses: oven-sh/setup-bun@v2
@@ -116,7 +116,7 @@ jobs:
           sed -n 's/^removalRecord=//p' "$RUNNER_TEMP/live-readback" > "$RUNNER_TEMP/trial-receipt/removal.json"
           jq -es 'length == 1 and (.[0].identifiers.stage == "auth-integration")' "$RUNNER_TEMP/trial-receipt/removal.json" >/dev/null
           sed '/^removalRecord=/d' "$RUNNER_TEMP/live-readback"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: trial-readback-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/trial-receipt/
@@ -138,10 +138,10 @@ jobs:
       AUTH_INTEGRATION_NEON_ORG: ${{ vars.AUTH_INTEGRATION_NEON_ORG }}
       NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .tool-versions
       - uses: oven-sh/setup-bun@v2
@@ -150,7 +150,7 @@ jobs:
       - run: bun install --frozen-lockfile
       - name: Destroy the stage reserved by this run
         run: bunx --no-install alchemy destroy --stage auth-integration --yes
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: trial-readback-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/trial-receipt

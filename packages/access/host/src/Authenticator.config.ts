@@ -26,6 +26,7 @@ import { generateRandomString } from "better-auth/crypto"
 import { twoFactor } from "better-auth/plugins/two-factor"
 
 import { hook } from "@beep/better-auth/Hooks"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import type { AuthPluginDeclaration } from "./AuthComposition.config.ts"
 import { PluginStores } from "./AuthComposition.config.ts"
@@ -40,9 +41,11 @@ const enrollmentRefused = () =>
     message: "Confirm your account with a fresh sign-in code before setting up an authenticator."
   })
 
-const address = S.String.pipe(S.decode(SchemaTransformation.toLowerCase()))
+const address = S.String.pipe(
+  S.decode(SchemaTransformation.toLowerCase()),
+  withStatics((schema) => ({ decodeUnknownOption: S.decodeUnknownOption(schema) }))
+)
 const requestedAddress = S.decodeUnknownOption(S.Struct({ email: S.RedactedFromValue(address) }))
-const memberAddress = S.decodeUnknownOption(address)
 // literal-case: Better Auth's email OTP type, which it sends and reads as written
 const signInCodeRequest = S.decodeUnknownOption(S.Struct({ type: S.Literal("sign-in") }))
 
@@ -78,7 +81,10 @@ const memberRequest = Effect.fnUntraced(function* (
 ): Effect.fn.Return<{ readonly context: { readonly context: { readonly session: ConfirmedMember } } }, APIError> {
   const member = yield* Effect.promise(() => getAuthoritativeSessionFromCtx(ctx))
   if (member?.user.emailVerified !== true) return yield* Effect.fail(enrollmentRefused())
-  const addresses = O.all({ requested: requestedAddress(ctx.body), own: memberAddress(member.user.email) })
+  const addresses = O.all({
+    requested: requestedAddress(ctx.body),
+    own: address.decodeUnknownOption(member.user.email)
+  })
   if (!O.exists(addresses, ({ own, requested }) => Redacted.value(requested.email) === own))
     return yield* Effect.fail(enrollmentRefused())
   if (ctx.path === sendCode && O.isNone(signInCodeRequest(ctx.body))) return yield* Effect.fail(enrollmentRefused())
@@ -140,7 +146,7 @@ const rememberConfirmation = createAuthMiddleware((ctx) => savedConfirmation(ctx
 
 /** A member may set up an authenticator once the address is verified and none is on yet. */
 const mayEnroll = (member: ConfirmedMember | null): member is ConfirmedMember =>
-  member?.user.emailVerified === true && !Boolean(member.user.twoFactorEnabled)
+  member?.user.emailVerified === true && member.user.twoFactorEnabled !== true
 
 /** A credential account that holds a password, which Better Auth checks itself. */
 const holdsPassword = (account: { readonly password?: string | null | undefined } | null): boolean =>

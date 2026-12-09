@@ -9,11 +9,13 @@
 import type * as A from "effect/Array"
 import * as ByteSize from "effect/ByteSize"
 import * as Effect from "effect/Effect"
-import { dual } from "effect/Function"
+import { dual, identity } from "effect/Function"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { CsvDiagnostic, RaggedRecord, StrayQuote, TextAfterClosingQuote } from "./CsvDiagnostic.schema.ts"
 import { CsvRecordEnd, MAX_TEXT_UNITS } from "./CsvPosition.schema.ts"
@@ -33,7 +35,15 @@ import { $I } from "./internal/identity.ts"
  */
 // literal-case: the delimiter characters themselves, written into and read from the file
 export const CsvDelimiter = LiteralKit([",", ";", "\t", "|"]).pipe(
-  $I.annotate("CsvDelimiter", { description: "A field separator the reader knows" })
+  $I.annotate("CsvDelimiter", { description: "A field separator the reader knows" }),
+  withStatics((schema) => ({
+    delimiterName: schema.match({
+      ",": () => "commas",
+      ";": () => "semicolons",
+      "\t": () => "tabs",
+      "|": () => "vertical bars"
+    })
+  }))
 )
 
 export type CsvDelimiter = typeof CsvDelimiter.Type
@@ -47,18 +57,6 @@ export declare namespace CsvDelimiter {
   // literal-case: the delimiter characters themselves, written into and read from the file
   export type Encoded = "," | ";" | "\t" | "|"
 }
-
-/**
- * The plural a person reads for each delimiter ("Columns are separated by semicolons").
- *
- * @category formatting
- */
-export const delimiterName = CsvDelimiter.match({
-  ",": () => "commas",
-  ";": () => "semicolons",
-  "\t": () => "tabs",
-  "|": () => "vertical bars"
-})
 
 const defaultCandidates: readonly [CsvDelimiter, ...Array<CsvDelimiter>] = [",", "\t", "|", ";"]
 
@@ -470,11 +468,9 @@ export const applyTrim: {
    */
   (rule: CsvTrimRule, cell: string, quoted: boolean): string
 } = dual(3, (rule: CsvTrimRule, cell: string, quoted: boolean): string =>
-  CsvTrimRule.match(rule, {
-    None: () => cell,
-    Unquoted: () => (quoted ? cell : CsvText.apply(cell)),
-    All: () => CsvText.apply(cell)
-  })
+  CsvTrimRule.is.None(rule) || (quoted && CsvTrimRule.is.Unquoted(rule))
+    ? cell
+    : Result.match(CsvText.decodeResult(cell), { onFailure: () => cell, onSuccess: identity })
 )
 
 const count: {
@@ -782,6 +778,8 @@ export class CsvWriteOptions extends S.Opaque<CsvWriteOptions, { readonly brand:
 ) {
   /** Every default. */
   static readonly default: CsvWriteOptions = CsvWriteOptions.make({})
+
+  static readonly decodeUnknownOption = S.decodeUnknownOption(CsvWriteOptions)
 }
 
 export declare namespace CsvWriteOptions {

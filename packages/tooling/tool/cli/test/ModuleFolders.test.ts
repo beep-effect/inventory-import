@@ -13,11 +13,12 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as Struct from "effect/Struct"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
-import { moduleFolders, moduleFoldersLedger, moduleFoldersSentence } from "../src/commands/Laws/ModuleFolders.check.ts"
+import { ModuleFoldersFinding, moduleFolders, moduleFoldersLedger } from "../src/commands/Laws/ModuleFolders.check.ts"
 import {
   ModulePackage,
   contextStem,
@@ -111,7 +112,7 @@ describe("laws module-folders, one path", () => {
   })
 
   it("names the longest listed module a stem starts with", () => {
-    const pkg = ModulePackage.make({ ...catalogWeb, modules: ["Item", "Items"] })
+    const pkg = ModulePackage.make(Struct.assign(catalogWeb, { modules: ["Item", "Items"] }))
     expect(placed(pkg)("packages/catalog/web/src/ItemsPage.screen.tsx")).toBe(
       "Root to packages/catalog/web/src/Items/ItemsPage.screen.tsx"
     )
@@ -129,7 +130,7 @@ describe("laws module-folders, one path", () => {
     ])
     expect(at("App.component.tsx")).toBe(`Root ${choose}`)
     // The review region has no context, so nothing sits at its root.
-    const review = ModulePackage.make({ ...catalogWeb, dir: "packages/review/", rootStems: [] })
+    const review = ModulePackage.make(Struct.assign(catalogWeb, { dir: "packages/review/", rootStems: [] }))
     expect(placed(review)("packages/catalog/web/src/Catalog.runtime.ts")).toBe(`Root ${choose}`)
   })
 
@@ -179,7 +180,9 @@ describe("laws module-folders, one path", () => {
   })
 
   it("refuses a list whose names are no folders, that names one twice, or that names a module with no file", () => {
-    const pkg = ModulePackage.make({ ...catalogWeb, modules: ["Notices", "Notices", "values", "a/b", "Upload"] })
+    const pkg = ModulePackage.make(
+      Struct.assign(catalogWeb, { modules: ["Notices", "Notices", "values", "a/b", "Upload"] })
+    )
     expect(listFaults(pkg, ["packages/catalog/web/src/Notices/Notices.rules.ts"])).toEqual([
       'lists the module "Notices" twice: write it once',
       'lists "values" as a module, which is no folder name of its own (one name, no slash or dot, never values or internal): write the module\'s folder name',
@@ -250,7 +253,7 @@ const inRepository = Effect.fn("inRepository")(function* (
     discard: true
   })
   const found = yield* moduleFolders()
-  return printed(render(moduleFoldersSentence)(found))
+  return printed(render(ModuleFoldersFinding.moduleFoldersSentence)(found))
 })
 
 const notRead = `the packages with module folders are read (a slice's web package, the review region, the app's src/web/ and test/web/), from their paths and package.json alone; internal/ folders are block-files', a file under test/ that is no *.test.ts(x) is no test, nor is the drift test encoded:write writes, and a flat package (the client, the kit, the form package) is not read; the files in ${moduleFoldersLedger} are listed`
@@ -354,7 +357,7 @@ describe("laws module-folders, over a repository", () => {
           yield* onMain()
           yield* repo.run("git", ["rm", "-q", file])
           const found = yield* moduleFolders()
-          return printed(render(moduleFoldersSentence)(found))
+          return printed(render(ModuleFoldersFinding.moduleFoldersSentence)(found))
         })
       )
       expect(gone).toContain(
@@ -380,7 +383,7 @@ describe("laws module-folders, over a repository", () => {
             yield* repo.run("git", ["mv", file, to])
             yield* repo.write(repo.join(repo.root, ledgerPart), json(ledger))
             const found = yield* moduleFolders()
-            return printed(render(moduleFoldersSentence)(found))
+            return printed(render(ModuleFoldersFinding.moduleFoldersSentence)(found))
           })
         )
       )

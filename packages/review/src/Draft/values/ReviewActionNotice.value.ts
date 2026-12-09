@@ -7,6 +7,8 @@
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { RegionControl } from "../../Region/RegionControls.catalog.ts"
 import { $I } from "../../internal/identity.ts"
 
@@ -25,7 +27,12 @@ export const ReviewActionNotice = S.Union([
   RegionControl.cases.ActionFixUndone,
   RegionControl.cases.ActionProposalRejected,
   RegionControl.cases.ActionFixesUndone
-]).pipe($I.annotate("ReviewActionNotice", { description: "The outcome of one Review decision." }))
+]).pipe(
+  $I.annotate("ReviewActionNotice", { description: "The outcome of one Review decision." }),
+  withStatics((schema) => ({
+    decodeUnknownOption: S.decodeUnknownOption(schema)
+  }))
+)
 
 export type ReviewActionNotice = typeof ReviewActionNotice.Type
 

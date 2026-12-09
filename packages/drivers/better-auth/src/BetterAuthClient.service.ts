@@ -17,24 +17,22 @@ import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 
-import type { Credentials, NewAccount, NewOrganization } from "./BetterAuthClient.schema.ts"
+import type { Credentials, NewAccount, NewOrganization, SocialProviderName } from "./BetterAuthClient.schema.ts"
 import {
   BetterAuthClientNotLoaded,
   BetterAuthRefused,
   ChallengeResponse,
   ClientAnswer
 } from "./BetterAuthClient.schema.ts"
+import { $I } from "./internal/identity.ts"
 
-/** No answer came, or one that could not be read: nothing to say but that it failed. */
-const unanswered = () => BetterAuthRefused.make({ status: O.none(), sentence: O.none() })
-
-const decodeAnswer = S.decodeUnknownEffect(ClientAnswer)
-
-const decodeSessionUsername = S.decodeUnknownEffect(
+class CurrentUsernameAnswer extends S.Opaque<CurrentUsernameAnswer, { readonly brand: unique symbol }>()(
   S.Struct({
     data: S.Struct({ username: S.String.pipe(S.RedactedFromValue, S.OptionFromNullOr) })
-  })
-)
+  }).pipe($I.annotate("CurrentUsernameAnswer", { description: "The current username returned by Better Auth" }))
+) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
+}
 
 /** A call of Better Auth's client, as `Effect.promise` takes one: the type is the library's, so none is named here. */
 type ClientCall = Parameters<typeof Effect.promise>[0]
@@ -72,8 +70,17 @@ export interface BrowserClient {
   }
   readonly emailOtp: {
     readonly sendVerificationOtp: (
-      body: { readonly email: string; readonly type: "sign-in" } & WithChallenge
+      body: { readonly email: string; readonly type: "sign-in" | "email-verification" } & WithChallenge
     ) => ClientReply
+    readonly verifyEmail: (body: { readonly email: string; readonly otp: string } & WithChallenge) => ClientReply
+    readonly requestPasswordReset: (body: { readonly email: string } & WithChallenge) => ClientReply
+    readonly resetPassword: (
+      body: { readonly email: string; readonly otp: string; readonly password: string } & WithChallenge
+    ) => ClientReply
+    readonly requestEmailChange: (
+      body: { readonly newEmail: string; readonly otp: string } & WithChallenge
+    ) => ClientReply
+    readonly changeEmail: (body: { readonly newEmail: string; readonly otp: string } & WithChallenge) => ClientReply
   }
   readonly signIn: {
     readonly username: (body: { readonly username: string; readonly password: string } & WithChallenge) => ClientReply
@@ -97,8 +104,8 @@ export interface BrowserClient {
 
 /** One call of the client: its Promise taken in here, its answer decoded, an error in it a `BetterAuthRefused`. */
 const asked = Effect.fnUntraced(function* (call: ClientCall): Effect.fn.Return<void, BetterAuthRefused> {
-  const answer = yield* Effect.tryPromise({ try: call, catch: unanswered })
-  const { error } = yield* decodeAnswer(answer).pipe(Effect.mapError(unanswered))
+  const answer = yield* Effect.tryPromise({ try: call, catch: BetterAuthRefused.unanswered })
+  const { error } = yield* ClientAnswer.decodeUnknownEffect(answer).pipe(Effect.mapError(BetterAuthRefused.unanswered))
   if (O.isSome(error)) return yield* error.value
 })
 
@@ -133,6 +140,33 @@ export interface BetterAuthClient<NotLoaded = BetterAuthClientNotLoaded> {
   readonly requestCode: (email: Redacted.Redacted<string>) => Effect.Effect<void, BetterAuthRefused | NotLoaded>
   /** Exchanges the code for a browser session. */
   readonly redeemCode: (input: {
+    readonly email: Redacted.Redacted<string>
+    readonly code: Redacted.Redacted<string>
+  }) => Effect.Effect<void, BetterAuthRefused | NotLoaded>
+  /** Asks for a code that marks the address verified. */
+  readonly requestVerification: (email: Redacted.Redacted<string>) => Effect.Effect<void, BetterAuthRefused | NotLoaded>
+  /** Marks the address verified when the code matches. */
+  readonly verifyEmail: (input: {
+    readonly email: Redacted.Redacted<string>
+    readonly code: Redacted.Redacted<string>
+  }) => Effect.Effect<void, BetterAuthRefused | NotLoaded>
+  /** Asks for a code that can set a new password. */
+  readonly requestPasswordReset: (
+    email: Redacted.Redacted<string>
+  ) => Effect.Effect<void, BetterAuthRefused | NotLoaded>
+  /** Sets a new password when the code matches. */
+  readonly resetPassword: (input: {
+    readonly email: Redacted.Redacted<string>
+    readonly code: Redacted.Redacted<string>
+    readonly password: Redacted.Redacted<string>
+  }) => Effect.Effect<void, BetterAuthRefused | NotLoaded>
+  /** Asks for a code at the new address after the current address's code matches. */
+  readonly requestEmailChange: (input: {
+    readonly email: Redacted.Redacted<string>
+    readonly code: Redacted.Redacted<string>
+  }) => Effect.Effect<void, BetterAuthRefused | NotLoaded>
+  /** Changes the signed-in account's address when the code matches. */
+  readonly changeEmail: (input: {
     readonly email: Redacted.Redacted<string>
     readonly code: Redacted.Redacted<string>
   }) => Effect.Effect<void, BetterAuthRefused | NotLoaded>
@@ -201,9 +235,11 @@ export const makeBetterAuthClient = <NotLoaded>(
     const client = yield* load
     const reply = yield* Effect.tryPromise({
       try: () => client.$fetch("/username/current", { method: "GET" }),
-      catch: unanswered
+      catch: BetterAuthRefused.unanswered
     })
-    const { data } = yield* decodeSessionUsername(reply).pipe(Effect.mapError(unanswered))
+    const { data } = yield* CurrentUsernameAnswer.decodeUnknownEffect(reply).pipe(
+      Effect.mapError(BetterAuthRefused.unanswered)
+    )
     return data.username
   }),
   claimUsername: Effect.fn("BetterAuthClient.claimUsername")(function* ({
@@ -239,6 +275,74 @@ export const makeBetterAuthClient = <NotLoaded>(
     const options = yield* challengeOptions
     return yield* asked(() =>
       client.signIn.emailOtp({ email: Redacted.value(email), otp: Redacted.value(code), ...options })
+    )
+  }),
+  requestVerification: Effect.fn("BetterAuthClient.requestVerification")(function* (email): Effect.fn.Return<
+    void,
+    BetterAuthRefused | NotLoaded
+  > {
+    const client = yield* load
+    const options = yield* challengeOptions
+    return yield* asked(() =>
+      client.emailOtp.sendVerificationOtp({ email: Redacted.value(email), type: "email-verification", ...options })
+    )
+  }),
+  verifyEmail: Effect.fn("BetterAuthClient.verifyEmail")(function* ({
+    email,
+    code
+  }): Effect.fn.Return<void, BetterAuthRefused | NotLoaded> {
+    const client = yield* load
+    const options = yield* challengeOptions
+    return yield* asked(() =>
+      client.emailOtp.verifyEmail({ email: Redacted.value(email), otp: Redacted.value(code), ...options })
+    )
+  }),
+  requestPasswordReset: Effect.fn("BetterAuthClient.requestPasswordReset")(function* (email): Effect.fn.Return<
+    void,
+    BetterAuthRefused | NotLoaded
+  > {
+    const client = yield* load
+    const options = yield* challengeOptions
+    return yield* asked(() => client.emailOtp.requestPasswordReset({ email: Redacted.value(email), ...options }))
+  }),
+  resetPassword: Effect.fn("BetterAuthClient.resetPassword")(function* ({
+    email,
+    code,
+    password
+  }): Effect.fn.Return<void, BetterAuthRefused | NotLoaded> {
+    const client = yield* load
+    const options = yield* challengeOptions
+    return yield* asked(() =>
+      client.emailOtp.resetPassword({
+        email: Redacted.value(email),
+        otp: Redacted.value(code),
+        password: Redacted.value(password),
+        ...options
+      })
+    )
+  }),
+  requestEmailChange: Effect.fn("BetterAuthClient.requestEmailChange")(function* ({
+    email,
+    code
+  }): Effect.fn.Return<void, BetterAuthRefused | NotLoaded> {
+    const client = yield* load
+    const options = yield* challengeOptions
+    return yield* asked(() =>
+      client.emailOtp.requestEmailChange({
+        newEmail: Redacted.value(email),
+        otp: Redacted.value(code),
+        ...options
+      })
+    )
+  }),
+  changeEmail: Effect.fn("BetterAuthClient.changeEmail")(function* ({
+    email,
+    code
+  }): Effect.fn.Return<void, BetterAuthRefused | NotLoaded> {
+    const client = yield* load
+    const options = yield* challengeOptions
+    return yield* asked(() =>
+      client.emailOtp.changeEmail({ newEmail: Redacted.value(email), otp: Redacted.value(code), ...options })
     )
   }),
   signUp: Effect.fn("BetterAuthClient.signUp")(function* ({
@@ -277,26 +381,30 @@ export const makeBetterAuthClient = <NotLoaded>(
 
 const browserModule = Effect.tryPromise({
   try: () => import("./internal/browserClient.ts"),
-  catch: (cause) => BetterAuthClientNotLoaded.make({ cause })
+  catch: BetterAuthClientNotLoaded.fromCause
 })
 
-const decodePasskeys = S.decodeUnknownEffect(
+class PasskeyListAnswer extends S.Opaque<PasskeyListAnswer, { readonly brand: unique symbol }>()(
   S.Struct({
     data: S.Array(S.Struct({ id: S.NonEmptyString, name: S.OptionFromOptionalNullOr(S.NonEmptyString) }))
-  })
-)
-
-const socialProvider = S.Literal("google", "microsoft")
+  }).pipe(
+    $I.annotate("PasskeyListAnswer", { description: "The passkeys Better Auth returns for the signed-in member" })
+  )
+) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
+}
 
 /**
  * Start Google or Microsoft sign-in in the browser. The server decides whether that provider is configured.
  *
  * @category programs
  */
-export const signInSocial = (provider: typeof socialProvider.Type) =>
+export const signInSocial = (provider: SocialProviderName) =>
   browserModule.pipe(
     Effect.flatMap(({ socialSignIn }) =>
-      asked(() => socialSignIn.start(provider)).pipe(Effect.withSpan("BetterAuthClient.signInSocial"))
+      asked(() => socialSignIn.start({ provider, callbackURL: "/", errorCallbackURL: "/" })).pipe(
+        Effect.withSpan("BetterAuthClient.signInSocial")
+      )
     )
   )
 
@@ -307,9 +415,18 @@ export const signInSocial = (provider: typeof socialProvider.Type) =>
  */
 export const promptOneTap = (clientId: string) =>
   browserModule.pipe(
-    Effect.flatMap(({ promptGoogle }) =>
-      Effect.tryPromise({ try: () => promptGoogle(clientId), catch: unanswered }).pipe(Effect.ignore)
-    )
+    Effect.flatMap(({ googleOneTapClient }) =>
+      Effect.tryPromise({
+        try: () =>
+          googleOneTapClient(clientId).oneTap({
+            callbackURL: "/",
+            cancelOnTapOutside: true,
+            onPromptNotification: () => undefined
+          }),
+        catch: BetterAuthRefused.unanswered
+      })
+    ),
+    Effect.ignore({ log: "Debug", message: "Google One Tap did not prompt; the sign-in form stays" })
   )
 
 /**
@@ -322,8 +439,12 @@ export const memberPasskeys = {
   signIn: browserModule.pipe(Effect.flatMap(({ passkeys }) => asked(() => passkeys.signIn()))),
   remove: (id: string) => browserModule.pipe(Effect.flatMap(({ passkeys }) => asked(() => passkeys.remove({ id })))),
   list: browserModule.pipe(
-    Effect.flatMap(({ passkeys }) => Effect.tryPromise({ try: () => passkeys.list(), catch: unanswered })),
-    Effect.flatMap((answer) => decodePasskeys(answer).pipe(Effect.mapError(unanswered))),
+    Effect.flatMap(({ passkeys }) =>
+      Effect.tryPromise({ try: () => passkeys.list(), catch: BetterAuthRefused.unanswered })
+    ),
+    Effect.flatMap((answer) =>
+      PasskeyListAnswer.decodeUnknownEffect(answer).pipe(Effect.mapError(BetterAuthRefused.unanswered))
+    ),
     Effect.map(({ data }) => data)
   )
 }

@@ -3,5 +3,16 @@
   "plugins": ["typescript", "oxc"],
   // Effect's collections, never the native Map or Set, are held by `collections:check` over every file
   // (`bun run beep laws collections`), not here.
-  "rules": {}
+  "rules": {
+    // Off in every config, as the root .oxlintrc.json says why.
+    "typescript/unbound-method": "off"
+  },
+  "overrides": [
+    {
+      // `oneDecimal` reads a number's exact value with `toFixed(70)`. ES2018 allows `toFixed` 0 to 100 digits;
+      // the rule still holds the older limit of 20.
+      "files": ["src/commands/Alchemy/AlchemyPin.rules.ts"],
+      "rules": { "oxc/number-arg-out-of-range": "off" }
+    }
+  ]
 }

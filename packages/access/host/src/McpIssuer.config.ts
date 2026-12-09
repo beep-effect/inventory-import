@@ -6,22 +6,22 @@
  * @packageDocumentation
  */
 
+import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
+import * as R from "effect/Record"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
 
 import { mcp } from "@better-auth/mcp"
 import { jwt } from "better-auth/plugins"
 
+import { loopbackIssuer } from "@beep/better-auth/BetterAuth"
+
 import type { AuthPluginDeclaration } from "./AuthComposition.config.ts"
 import { PluginStores } from "./AuthComposition.config.ts"
 import { mcpRegistration } from "./McpRegistration.config.ts"
-
-/**
- * The issuer used when no public origin is configured. Loopback HTTP is the only non-HTTPS resource the MCP plugin
- * accepts, and it is the audience the development tokens carry.
- *
- * @category constants
- */
-export const loopbackIssuer = "http://127.0.0.1"
+import { $I } from "./internal/identity.ts"
 
 /**
  * The one scope a registered MCP client may be granted: read the items of the consenting member's organization.
@@ -30,12 +30,22 @@ export const loopbackIssuer = "http://127.0.0.1"
  */
 export const itemsReadScope = "items:read"
 
+class McpIssuerOrigin extends S.Opaque<McpIssuerOrigin, { readonly brand: unique symbol }>()(
+  S.Struct({
+    issuer: S.String.pipe(
+      S.withConstructorDefault(Effect.succeed(loopbackIssuer)),
+      S.annotateKey({ description: "The origin that signs MCP tokens; the loopback issuer when none is configured" })
+    )
+  }).pipe($I.annotate("McpIssuerOrigin", { description: "The origin that signs MCP access tokens" }))
+) {}
+
 /**
  * The origin that signs MCP tokens: the configured public origin, or the loopback issuer when none is set.
  *
  * @category getters
  */
-export const mcpIssuer = (origin: O.Option<string>): string => O.getOrElse(origin, () => loopbackIssuer)
+export const mcpIssuer = (origin: O.Option<string>): string =>
+  McpIssuerOrigin.make(R.getSomes({ issuer: origin })).issuer
 
 /**
  * The protected resource identifier access tokens are bound to.
@@ -72,9 +82,10 @@ export const oauthAndMcp = (issuer: string): AuthPluginDeclaration => {
     postLogin: {
       page: consentPath,
       shouldRedirect: () => false,
+      // Better Auth stores the consent against the text it is handed, or against nothing for no active organization.
       consentReferenceId: ({ session }) => {
-        const organizationId = (session as { readonly activeOrganizationId?: unknown }).activeOrganizationId
-        return typeof organizationId === "string" && organizationId.length > 0 ? organizationId : undefined
+        const organizationId = session.activeOrganizationId
+        return P.isString(organizationId) && Str.isNonEmpty(organizationId) ? organizationId : undefined
       }
     },
     customAccessTokenClaims: ({ user, referenceId }) => ({

@@ -555,9 +555,7 @@ export const accessEmailsFor = (input: {
       const stoppedError = (reason: AccessRefusal) =>
         MissingPreviewAccess.make({ stage: input.stage, variable, reason })
       return Result.fromOption(input.given, () => stoppedError("Unset")).pipe(
-        Result.flatMap((text) =>
-          Result.fromOption(S.decodeOption(AccessEmails)(text), () => stoppedError("Unreadable"))
-        ),
+        Result.flatMap((text) => Result.fromOption(AccessEmails.decodeOption(text), () => stoppedError("Unreadable"))),
         Result.map(O.some)
       )
     }
@@ -692,7 +690,7 @@ export const telemetryFor = <Secret>(input: {
       O.match(input.address, {
         onNone: () => Result.succeed(O.none()),
         onSome: (given) =>
-          S.decodeOption(CollectorAddress)(given).pipe(
+          CollectorAddress.decodeOption(given).pipe(
             Result.fromOption(() => UnreadableCollector.make({ stage: input.stage, variable })),
             Result.map((address) =>
               O.some({ collector: address, ...collectorEndpoints(address), authorization: input.authorization })

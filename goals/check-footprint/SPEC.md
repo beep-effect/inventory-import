@@ -112,8 +112,9 @@ The numbers are proposed with the packet and are Benjamin's to change.
 - [x] Between two pushes of branches that differ in one package and whose mains differ by a merge that touched only
       the CLI, at least half of the cacheable tasks have the same hash: shown with `turbo run ... --dry=json`, against
       none today: [the whole push, in CI](history/2026-12-05-what-every-task-hangs-from.md#the-whole-push-in-ci).
-- [ ] A pull request's CI replays at least a quarter of its tasks at the median of ten runs, against 3%, and a job
-      waits under a minute for a runner at the median while the merge queue is busy.
+- [x] A pull request's CI replays at least a quarter of its tasks at the median of ten runs, against 3%, and a job
+      waits under a minute for a runner at the median while the merge queue is busy:
+      [49.1% and 10.5 s](history/2026-12-05-merge-queue.md#the-runner-wait-resampled).
 - [x] `bun run beep` lists the hook's leftovers, the dev stacks and the worktrees that are merged and clean, and
       removes on request only what the constraint above allows.
 - [x] `docs/standards/engineering.md` says what a workstation check now carries and what bounds it.

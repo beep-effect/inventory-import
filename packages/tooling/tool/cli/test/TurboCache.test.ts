@@ -103,8 +103,16 @@ const turboFiles = Effect.gen(function* () {
   )
 })
 
-/** The files that hold a machine's secrets, wherever a build copies them under `dist`. */
-const secretFiles = ["!dist/**/.dev.vars", "!dist/**/.dev.vars.*", "!dist/**/.env", "!dist/**/.env.*"]
+/** The folders a build stores its files in: a package's `dist`, and the Cloudflare plugin's output for a Worker. */
+const storedFolders = ["dist", ".cloudflare/output"]
+
+/** The files that hold a machine's secrets, wherever a build copies them under one of those folders. */
+const secretFiles = (folder: string) => [
+  `!${folder}/**/.dev.vars`,
+  `!${folder}/**/.dev.vars.*`,
+  `!${folder}/**/.env`,
+  `!${folder}/**/.env.*`
+]
 
 layer(here)("turbo's results, shared between machines", (it) => {
   // A worktree of this repository, in the folder the Claude app keeps them in, is a whole second checkout inside the
@@ -210,19 +218,32 @@ layer(here)("turbo's results, shared between machines", (it) => {
   )
 
   it.effect(
-    "no task that stores files under dist stores a .dev.vars or a .env with them",
+    "no task that stores a build's files stores a .dev.vars or a .env with them",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const files = yield* turboFiles
       const storing = A.flatMap(files, ({ file, decoded }) =>
         A.flatMap(R.toEntries(decoded.tasks), ([name, task]) => {
           const outputs = task.outputs.pipe(O.toArray, A.flatten)
-          return A.some(outputs, (output) => !Str.startsWith("!")(output) && Str.includes("dist")(output))
-            ? [{ task: `${file} ${name}`, missing: A.filter(secretFiles, (line) => !A.contains(outputs, line)) }]
-            : []
+          return A.flatMap(storedFolders, (folder) =>
+            A.some(outputs, (output) => !Str.startsWith("!")(output) && Str.includes(folder)(output))
+              ? [
+                  {
+                    task: `${file} ${name}`,
+                    folder,
+                    missing: A.filter(secretFiles(folder), (line) => !A.contains(outputs, line))
+                  }
+                ]
+              : []
+          )
         })
       )
-      // The app's build is one of them: were the list empty, the rule would hold nothing.
-      expect(A.map(storing, (one) => one.task)).toContain("turbo.json build")
+      // The app's build is one of them, under both folders: were the list empty, the rule would hold nothing.
+      expect(
+        A.map(
+          A.filter(storing, (one) => one.task === "turbo.json build"),
+          (one) => one.folder
+        )
+      ).toEqual(storedFolders)
       expect(A.filter(storing, (one) => A.isReadonlyArrayNonEmpty(one.missing))).toEqual([])
     })
   )
@@ -241,7 +262,7 @@ layer(here)("turbo's results, shared between machines", (it) => {
   )
 
   it.effect(
-    "the Node and the bun every task runs under are in every task's hash",
+    "the Node and the bun every task runs under, and the shared compiler profile, are in every task's hash",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const repo = yield* Repo
       const files = yield* turboFiles
@@ -254,7 +275,10 @@ layer(here)("turbo's results, shared between machines", (it) => {
             )
           : []
       )
-      expect(A.filter([".tool-versions", ".bun-version"], (pin) => !A.contains(inputs, pin))).toEqual([])
+      // The shared compiler profile too: it sets every Effect diagnostic's severity, outside any package's files.
+      expect(
+        A.filter([".tool-versions", ".bun-version", "tsconfig.base.json"], (pin) => !A.contains(inputs, pin))
+      ).toEqual([])
       // One exact version: a range or a major would let two machines run two Nodes under one hash.
       const pin = yield* repo.text(repo.join(repo.root, ".tool-versions"))
       expect(pin).toMatch(/^node \d+\.\d+\.\d+\n$/)
@@ -419,7 +443,7 @@ layer(here)("turbo's results, shared between machines", (it) => {
     })
   )
 
-  it.effect.each([{ law: "promises:check" }, { law: "deprecated:check" }])(
+  it.effect.each([{ law: "promises:check" }, { law: "deprecated:check" }, { law: "misused-spread:check" }])(
     "$law is cached on what is installed: the lockfile and every installed manifest are inputs, and none is taken out",
     Effect.fnUntraced(function* ({ law }): Effect.fn.Return<void, RepoError, Repo> {
       const files = yield* turboFiles

@@ -11,10 +11,10 @@ import * as S from "effect/Schema"
 import * as Command from "effect/cli/Command"
 import * as OpenApi from "effect/http-api/OpenApi"
 
+import { UnknownValue } from "@beep/schema/Wire"
+
 import { Api } from "../../../../src/api/v1/Api.contract.ts"
 import { example } from "../../Door.data.ts"
-
-const documentJson = S.fromJsonString(S.Unknown)
 
 /**
  * `api document`: prints the OpenAPI document generated from the API contract.
@@ -25,7 +25,7 @@ export const documentCommand = Command.make(
   "document",
   {},
   Effect.fn("api.document")(function* (): Effect.fn.Return<void, S.SchemaError> {
-    const text = yield* Api.pipe(OpenApi.fromApi, S.encodeEffect(documentJson))
+    const text = yield* Api.pipe(OpenApi.fromApi, UnknownValue.FromJson.encodeEffect)
     yield* Console.log(text)
   })
 ).pipe(

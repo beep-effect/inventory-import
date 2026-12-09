@@ -105,4 +105,4 @@ const declaredRead = (table: SQLiteTable) => {
  * @category converting
  */
 export const declaredShape = (table: SQLiteTable): Effect.Effect<StoredTable, S.SchemaError> =>
-  Effect.map(S.decodeUnknownEffect(StoredTable)(declaredRead(table)), inOrder)
+  Effect.map(StoredTable.decodeUnknownEffect(declaredRead(table)), inOrder)
