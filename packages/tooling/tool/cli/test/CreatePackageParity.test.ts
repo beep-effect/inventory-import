@@ -145,6 +145,7 @@ const cases: ReadonlyArray<Case> = [
     sibling: "packages/tooling/tool/cli",
     siblingFiles: {
       ".oxlintrc.json": "the CLI's own lint settings",
+      "by-file-comparisons.json": "the both-ways comparisons the laws run by file are held to",
       "turbo.json": "the files across the repository the CLI's own tests read, and the laws' tasks, named as inputs",
       "vitest.slow.config.ts": "comes with the first slow test"
     },

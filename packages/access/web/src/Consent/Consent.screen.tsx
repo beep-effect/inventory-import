@@ -15,20 +15,12 @@ import { Button } from "@inventory/ui/components/button"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@inventory/ui/components/card"
 import { Skeleton } from "@inventory/ui/components/skeleton"
 
+import { FailureLine } from "../Access/FailureLine.component.tsx"
 import { consentClientName, decideConsent } from "./Consent.atoms.ts"
-
-const failureLine = (failure: { readonly error: O.Option<string>; readonly fallback: string }): React.ReactNode => (
-  <p className="text-sm text-destructive">
-    {O.match(failure.error, {
-      onNone: () => failure.fallback,
-      onSome: (sentence) => <>{sentence}</>
-    })}
-  </p>
-)
 
 const clientLine = (name: AsyncResult.AsyncResult<O.Option<string>, string>): React.ReactNode => {
   if (AsyncResult.isFailure(name))
-    return failureLine({ error: AsyncResult.error(name), fallback: "This client could not be read." })
+    return <FailureLine error={AsyncResult.error(name)} fallback="This client could not be read." />
   if (!AsyncResult.isSuccess(name) || name.waiting)
     return <Skeleton className="h-6 w-40" aria-label="Loading the client" />
   return (
@@ -65,9 +57,9 @@ export function Consent() {
       <CardContent>
         <div className="flex flex-col gap-3">
           {clientLine(name)}
-          {AsyncResult.isFailure(decision)
-            ? failureLine({ error: AsyncResult.error(decision), fallback: "The choice could not be saved." })
-            : null}
+          {AsyncResult.isFailure(decision) ? (
+            <FailureLine error={AsyncResult.error(decision)} fallback="The choice could not be saved." />
+          ) : null}
         </div>
       </CardContent>
       <CardFooter>

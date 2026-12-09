@@ -1,0 +1,170 @@
+{
+  "id": "inventory-dev-import",
+  "hosts": ["localhost:5173"],
+  "apiHost": "localhost:5173",
+  "graphqlPaths": [],
+  "denyPaths": [],
+  "rules": [
+    {
+      "address": {
+        "_tag": "Http",
+        "method": "POST",
+        "route": "/api/auth/sign-in/email"
+      },
+      "action": {
+        "_tag": "Call",
+        "effect": "SignIn"
+      },
+      "fields": ["body.email", "body.password"],
+      "idFields": []
+    },
+    {
+      "address": {
+        "_tag": "Http",
+        "method": "POST",
+        "route": "/api/v1/imports/uploads"
+      },
+      "action": {
+        "_tag": "Call",
+        "effect": "Write"
+      },
+      "fields": [
+        "body.key",
+        "body.chunkCount",
+        "body.rowCount",
+        "body.head.fileName",
+        "body.head.kind",
+        "body.head.sheet",
+        "body.head.headerRowNumber",
+        "body.head.notes",
+        "body.head.notes.kind",
+        "body.head.notes.level",
+        "body.head.notes.message",
+        "body.head.notes.rows",
+        "body.head.columns.index",
+        "body.head.columns.letter",
+        "body.head.columns.label"
+      ],
+      "idFields": []
+    },
+    {
+      "address": {
+        "_tag": "Http",
+        "method": "PUT",
+        "route": "/api/v1/imports/uploads/:id/chunks"
+      },
+      "action": {
+        "_tag": "Call",
+        "effect": "Write"
+      },
+      "fields": ["route.id", "body.seq", "body.rows.rowNumber", "body.rows.cells.text"],
+      "idFields": []
+    },
+    {
+      "address": {
+        "_tag": "Http",
+        "method": "POST",
+        "route": "/api/v1/imports/uploads/:id/finish"
+      },
+      "action": {
+        "_tag": "Call",
+        "effect": "Write"
+      },
+      "fields": ["route.id"],
+      "idFields": []
+    },
+    {
+      "address": {
+        "_tag": "Http",
+        "method": "POST",
+        "route": "/api/model/catalog/member/"
+      },
+      "action": {
+        "_tag": "Call",
+        "effect": "Read"
+      },
+      "fields": [
+        "body._tag",
+        "body.id",
+        "body.tag",
+        "body.headers",
+        "body.payload.input.importId",
+        "body.payload.atLeast"
+      ],
+      "discriminator": {
+        "path": "body.tag",
+        "values": ["ImportReview", "MySteps", "MyStepUnder", "ImportResultCounts", "ImportOutcomes", "TakeBackPreview"]
+      },
+      "idFields": []
+    },
+    {
+      "address": {
+        "_tag": "Http",
+        "method": "POST",
+        "route": "/api/v1/imports/:id/commit"
+      },
+      "action": {
+        "_tag": "Call",
+        "effect": "Write"
+      },
+      "fields": [
+        "route.id",
+        "body.commandId",
+        "body.seen",
+        "body.shown",
+        "body.revision",
+        "body.madeOn",
+        "body.set",
+        "body.clear"
+      ],
+      "emptyFields": ["body.set", "body.clear"],
+      "idFields": []
+    },
+    {
+      "address": {
+        "_tag": "Http",
+        "method": "POST",
+        "route": "/api/v1/imports/:id/take-back"
+      },
+      "action": {
+        "_tag": "Call",
+        "effect": "Write"
+      },
+      "fields": ["route.id", "body.seen", "body.commandId"],
+      "idFields": []
+    }
+  ],
+  "pace": {
+    "requestsPerMinute": 6000,
+    "actionIntervalMs": 1000
+  },
+  "capture": {
+    "recordHosts": ["localhost:5173"],
+    "requestHeaders": ["x-reader-time-zone", "x-page-member"],
+    "denyRoutes": [],
+    "denyDialogs": [],
+    "maskFields": ["input[type=password]", "input[autocomplete=one-time-code]"],
+    "session": {
+      "startUrl": "http://localhost:5173/",
+      "landingUrl": "http://localhost:5173/",
+      "signedInSelector": "text=dana@example-works.test",
+      "landingSurface": "The import's first step, signed in as the first test account"
+    },
+    "ignoredSockets": ["/"],
+    "readSockets": [
+      {
+        "path": "/api/model/catalog/member",
+        "reads": ["ImportStatus.watch", "ImportStatus.events", "ImportActs.watch"]
+      }
+    ]
+  },
+  "components": [],
+  "secrets": [],
+  "folders": {
+    "raw": "~/data-home/app-map/own-app-import/raw",
+    "lock": "~/data-home/app-map/own-app-import/session.lock",
+    "map": "~/data-home/app-map/own-app-import/map",
+    "records": "~/data-home/app-map/own-app-import/raw/records.json"
+  },
+  "prefix": "InventoryDev-"
+}

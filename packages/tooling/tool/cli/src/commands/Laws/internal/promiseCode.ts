@@ -20,19 +20,15 @@ import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
-import * as R from "effect/Record"
-import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../../internal/identity.ts"
-import type { Stopped } from "./budget.ts"
 import { Unread } from "./budget.ts"
-import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
-import { identifierName, isNode, readProgram, syntaxNodeTypes } from "./tryCode.ts"
+import { identifierName, isNode, keyedChildren, lawReadOf, memberProperty, syntaxNodeTypes } from "./tryCode.ts"
 
 /**
  * What use of a Promise appeared
@@ -139,28 +135,19 @@ const specifierName = (node: unknown): O.Option<string> =>
     ? O.some(node["value"])
     : identifierName(node)
 
-/** A member's name: an identifier after a dot, or a string in brackets (`x["then"]`). */
-const propertyOf = (member: Node): O.Option<string> => {
-  const property = member["property"]
-  if (member["computed"] !== true) return identifierName(property)
-  return isNode(property) && property.type === syntaxNodeTypes.Literal && P.isString(property["value"])
-    ? O.some(property["value"])
-    : O.none()
-}
-
 /** Whether a node is `Promise` itself: its name, or a member of the global object that is it. */
 const isPromise = (node: unknown): boolean =>
   O.exists(identifierName(node), (name) => name === "Promise") ||
   (isNode(node) &&
     node.type === "MemberExpression" &&
     O.exists(identifierName(node["object"]), (name) => A.contains(globalObjects, name)) &&
-    O.exists(propertyOf(node), (name) => name === "Promise"))
+    O.exists(memberProperty(node), (name) => name === "Promise"))
 
 /** The member a call is made on: `x.name(…)` or `x["name"](…)`, its object and its name; none for any other call. */
 const memberCalled = (call: Node): O.Option<{ readonly object: unknown; readonly name: string }> => {
   const callee = call["callee"]
   if (!isNode(callee) || callee.type !== "MemberExpression") return O.none()
-  return O.map(propertyOf(callee), (name) => ({ object: callee["object"], name }))
+  return O.map(memberProperty(callee), (name) => ({ object: callee["object"], name }))
 }
 
 /** The nodes a field holds, when it holds a list. */
@@ -185,14 +172,7 @@ interface Placed {
 
 /** A node's children, each with the field it stands in. */
 const placedUnder = (parent: Node): ReadonlyArray<Placed> =>
-  A.flatMap(R.toEntries(parent), ([key, value]) =>
-    key === "parent"
-      ? []
-      : A.map(A.isArray(value) ? A.filter(value, isNode) : isNode(value) ? [value] : [], (node) => ({
-          node,
-          within: O.some({ parent, key })
-        }))
-  )
+  A.map(keyedChildren(parent), ([key, node]) => ({ node, within: O.some({ parent, key }) }))
 
 /**
  * What a reference to `Promise` is, by where it stands: made (`new`), asked a member of (`Promise.all`, called or
@@ -228,7 +208,7 @@ const useOf: {
   const { node } = placed
   if (isPromise(node)) return referenceUse(placed)
   // `runPromise` itself, called or not: `pipe(effect, Effect.runPromise)`, `const run = Effect.runPromise`.
-  if (node.type === "MemberExpression" && O.exists(propertyOf(node), (name) => isPromiseRunner(name))) {
+  if (node.type === "MemberExpression" && O.exists(memberProperty(node), (name) => isPromiseRunner(name))) {
     return O.some(PromiseUse.Enum.Run)
   }
   if (
@@ -305,27 +285,28 @@ const byLine: Order.Order<PromiseAt> = Order.mapInput(Order.Number, (found: Prom
  */
 export const readPromises = (input: { readonly file: string; readonly source: string }): PromiseRead => {
   const { file, source } = input
-  const lineAt = linesOf(source)
-  const unreadAt = (stopped: Stopped): PromiseRead =>
-    PromiseRead.cases.Unread.make({ line: lineAt(stopped.at), unread: stopped.unread })
-  const whole = readProgram({ file, source })
-  if (Result.isFailure(whole)) return unreadAt(whole.failure)
-  const program = whole.success.program
-  const imported = importedNames(program)
-  const walk = function* (): IterableIterator<Placed> {
-    const pending: Array<Placed> = [{ node: program, within: O.none() }]
-    while (A.isArrayNonEmpty(pending)) {
-      const placed = A.lastNonEmpty(pending)
-      pending.pop()
-      yield placed
-      for (const next of A.reverse(placedUnder(placed.node))) pending.push(next)
+  return lawReadOf({
+    file,
+    source,
+    stopped: (at): PromiseRead => PromiseRead.cases.Unread.make(at),
+    read: ({ program, lineAt }): PromiseRead => {
+      const imported = importedNames(program)
+      const walk = function* (): IterableIterator<Placed> {
+        const pending: Array<Placed> = [{ node: program, within: O.none() }]
+        while (A.isArrayNonEmpty(pending)) {
+          const placed = A.lastNonEmpty(pending)
+          pending.pop()
+          yield placed
+          for (const next of A.reverse(placedUnder(placed.node))) pending.push(next)
+        }
+      }
+      const found = Iterable.filterMap(
+        walk(),
+        Filter.fromPredicateOption((placed: Placed) =>
+          O.map(useOf(placed, imported), (use) => PromiseAt.make({ line: lineAt(placed.node.start), use }))
+        )
+      )
+      return PromiseRead.cases.Read.make({ found: A.sort(found, byLine) })
     }
-  }
-  const found = Iterable.filterMap(
-    walk(),
-    Filter.fromPredicateOption((placed: Placed) =>
-      O.map(useOf(placed, imported), (use) => PromiseAt.make({ line: lineAt(placed.node.start), use }))
-    )
-  )
-  return PromiseRead.cases.Read.make({ found: A.sort(found, byLine) })
+  })
 }

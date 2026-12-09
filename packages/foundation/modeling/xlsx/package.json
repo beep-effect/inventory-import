@@ -16,7 +16,8 @@
     "./XlsxOptions": "./src/XlsxOptions.schema.ts",
     "./XlsxDiagnostic": "./src/XlsxDiagnostic.schema.ts",
     "./XlsxRead": "./src/XlsxRead.schema.ts",
-    "./XlsxError": "./src/XlsxError.errors.ts"
+    "./XlsxError": "./src/XlsxError.errors.ts",
+    "./XlsxWorkbooks": "./test/support/workbooks.ts"
   },
   "scripts": {
     "check": "tsrs -p tsconfig.test.json",

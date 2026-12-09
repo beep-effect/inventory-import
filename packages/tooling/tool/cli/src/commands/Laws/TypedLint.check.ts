@@ -9,6 +9,10 @@
  *
  * - `typescript/no-base-to-string`: no value is written as its default string, which for an object is
  *   `[object Object]`: a message a person reads names the value's own text.
+ * - `typescript/no-useless-default-assignment`: no default is given where the types say the value is always there:
+ *   the code says only what can happen.
+ * - `typescript/no-implied-eval`: no code is run from text (`new Function`, a string handed to `setTimeout`), which
+ *   guards the Worker's code.
  *
  * What the law adds is that nothing is left unread and nothing is turned off, as for the other typed laws:
  *
@@ -20,7 +24,9 @@
  * That each file is read with its package's types is the deprecated-API law's to hold: it refuses a file no tsconfig
  * includes, so this law does not ask again.
  *
- * One folder is left out, by name (`leftOut`): `.agents/`, the agent skills, vendored as they were published.
+ * One folder is left out, by name (`leftOut`): `.agents/`, the agent skills, vendored as they were published. One
+ * file is left out for one rule, by name (`shapesTestRunsPrintedCode`): app-map's `Shapes.test.ts` for
+ * `no-implied-eval`, after the run, so the other rules still read it.
  *
  * @packageDocumentation
  */
@@ -38,11 +44,10 @@ import type { RepoError } from "../../Cli.errors.ts"
 import type { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
-import { CodeFile } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { silencedBy } from "./internal/directives.ts"
-import { committedFiles } from "./internal/listed.ts"
-import { loosenedProfile, typedRuleReport, typedRuleSilencings } from "./internal/typedRule.ts"
+import type { TypedRuleUse } from "./internal/typedRule.ts"
+import { typedRuleCases, typedRuleFiles, typedRuleRead } from "./internal/typedRule.ts"
 
 /** The profile, from the root. */
 const profile = ".oxlintrc.typed-lint.jsonc"
@@ -52,7 +57,11 @@ const profile = ".oxlintrc.typed-lint.jsonc"
  *
  * @category constants
  */
-export const typedLintRules: A.NonEmptyReadonlyArray<string> = ["typescript/no-base-to-string"]
+export const typedLintRules: A.NonEmptyReadonlyArray<string> = [
+  "typescript/no-base-to-string",
+  "typescript/no-useless-default-assignment",
+  "typescript/no-implied-eval"
+]
 
 /**
  * The folders that are not read, each from the root with its closing slash. `.agents/` holds the agent skills, copied
@@ -60,6 +69,23 @@ export const typedLintRules: A.NonEmptyReadonlyArray<string> = ["typescript/no-b
  * The scratchpad is read: an experiment writes a value the way the package it graduates into will.
  */
 const leftOut: ReadonlyArray<string> = [".agents/"]
+
+/**
+ * The one file left out for one rule, from the root: it runs the Effect Schema source `map shapes` printed, to prove
+ * each decodes what was captured. Its findings of that rule are dropped after the run; the other rules' findings in it
+ * still count.
+ *
+ * decision: 2026-12-08-no-implied-eval-is-a-ci-law-with-app-map-shapes-test-exempt
+ */
+const shapesTestRunsPrintedCode = {
+  file: "packages/tooling/tool/app-map/test/Shapes.test.ts",
+  rule: "typescript/no-implied-eval"
+} as const
+
+/** Whether a finding is the exempt file's, of the rule it is left out for. */
+const exempt = (use: TypedRuleUse): boolean =>
+  use.rule === shapesTestRunsPrintedCode.rule &&
+  (use.place === shapesTestRunsPrintedCode.file || Str.startsWith(`${shapesTestRunsPrintedCode.file}:`)(use.place))
 
 /** A rule's own name, its plugin's spelling taken off: `no-base-to-string`. */
 const bareName = (rule: string): string => Str.replace(/^.*\//, "")(rule)
@@ -88,20 +114,7 @@ export const TypedLintFinding = S.TaggedUnion({
     place: S.String.pipe(S.annotateKey({ description: "The file, line and column, as file:line:column" })),
     note: S.String.pipe(S.annotateKey({ description: "What oxlint says of it" }))
   },
-  Unlisted: {
-    why: S.String.pipe(S.annotateKey({ description: "What git said when it could not list the files" }))
-  },
-  Unread: {
-    listed: S.Int.pipe(S.annotateKey({ description: "How many files git would commit" })),
-    read: S.Int.pipe(S.annotateKey({ description: "How many of them oxlint read" }))
-  },
-  Loosened: {
-    why: S.String.pipe(S.annotateKey({ description: "Where the profile is not the law's rules as errors" }))
-  },
-  Silenced: {
-    place: S.String.pipe(S.annotateKey({ description: "The file and line of the comment, as file:line" })),
-    directive: S.String.pipe(S.annotateKey({ description: "The comment's directive, as written" }))
-  }
+  ...typedRuleCases()
 }).pipe(
   $I.annotate("TypedLintFinding", {
     description: "No typed rule finds a site, or each site it finds, or why that could not be told"
@@ -113,10 +126,13 @@ export const TypedLintFinding = S.TaggedUnion({
      * @category rendering
      */
     typedLintSentence: schema.match({
-      Clean: () => out(`typed-lint:check OK  ${A.join(typedLintRules, ", ")} found nothing (.agents/ is not read)`),
+      Clean: () =>
+        out(
+          `typed-lint:check OK  ${A.join(typedLintRules, ", ")} found nothing (.agents/ is not read; ${shapesTestRunsPrintedCode.file} is not read for ${shapesTestRunsPrintedCode.rule})`
+        ),
       Refused: () =>
         fail(
-          "a typed lint rule found a site. Fix the code, never turn the rule off: a value is written by its own text, a field of it or JSON.stringify, never as [object Object]:"
+          "a typed lint rule found a site. Fix the code, never turn the rule off: a value is written by its own text, a field of it or JSON.stringify, never as [object Object]; a default is given only where a value can be missing; no code is run from text:"
         ),
       At: ({ note, place, rule }) => err(`${place}  ${rule}  ${note}`),
       Unlisted: ({ why }) => fail(`git could not list the files, so none was checked: ${why}`),
@@ -318,30 +334,26 @@ export const typedLint = Effect.fn("TypedLint.typedLint")(function* (): Effect.f
   RepoError,
   Repo
 > {
-  // The profile first: one that leaves a file out or turns a rule off answers nothing about the files.
-  const loosened = yield* loosenedProfile({ profile, rules: typedLintRules })
-  if (O.isSome(loosened)) {
-    return A.of<TypedLintFinding>(TypedLintFinding.cases.Loosened.make({ why: loosened.value }))
-  }
-  const listed = yield* committedFiles(
-    (file) => CodeFile.is(file) && !A.some(leftOut, (folder) => Str.startsWith(folder)(file))
+  const listed = yield* typedRuleFiles({
+    profile,
+    rules: typedLintRules,
+    leftOut,
+    loosened: (why): TypedLintFinding => TypedLintFinding.cases.Loosened.make({ why }),
+    unlisted: (why): TypedLintFinding => TypedLintFinding.cases.Unlisted.make({ why })
+  })
+  if (Result.isFailure(listed)) return A.of<TypedLintFinding>(listed.failure)
+  const read = yield* typedRuleRead({ profile, files: listed.success, silences })
+  const unread = read.unread.pipe(
+    O.map((counts) => TypedLintFinding.cases.Unread.make(counts)),
+    A.fromOption
   )
-  if (Result.isFailure(listed)) {
-    return A.of<TypedLintFinding>(TypedLintFinding.cases.Unlisted.make({ why: listed.failure }))
-  }
-  const files = listed.success
-  const [report, comments] = yield* Effect.all(
-    [typedRuleReport({ profile, files }), typedRuleSilencings({ files, silences })],
-    { concurrency: "unbounded" }
+  const uses = A.map(
+    A.filter(read.report.uses, (use) => !exempt(use)),
+    (use) => TypedLintFinding.cases.At.make(use)
   )
-  const unread =
-    report.read === A.length(files)
-      ? A.empty<TypedLintFinding>()
-      : A.of<TypedLintFinding>(TypedLintFinding.cases.Unread.make({ listed: A.length(files), read: report.read }))
-  const uses = A.map(report.uses, (use) => TypedLintFinding.cases.At.make(use))
   const problems = A.flatten<ReadonlyArray<ReadonlyArray<TypedLintFinding>>>([
     unread,
-    A.map(comments, (comment) => TypedLintFinding.cases.Silenced.make(comment)),
+    A.map(read.comments, (comment) => TypedLintFinding.cases.Silenced.make(comment)),
     A.isReadonlyArrayNonEmpty(uses) ? [TypedLintFinding.cases.Refused.make({}), ...uses] : []
   ])
   return A.isReadonlyArrayNonEmpty(problems) ? problems : A.of<TypedLintFinding>(TypedLintFinding.cases.Clean.make({}))

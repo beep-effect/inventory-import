@@ -285,7 +285,7 @@ const revertsOn = Effect.fn("replay.revertsOn")(function* (input: {
   const entries = yield* Effect.forEach(
     A.filter(Str.split(log, "\0"), Str.isNonEmpty),
     Effect.fnUntraced(function* (record): Effect.fn.Return<O.Option<readonly [string, CommitId]>, S.SchemaError> {
-      const [sha = ""] = Str.split(Str.trim(record), "\n")
+      const [sha] = Str.split(Str.trim(record), "\n")
       const target = /^This reverts commit ([a-f0-9]{40})(?:\.|,|$)/m.exec(record)?.[1]
       if (target === undefined || target === sha) return O.none()
       return O.some([target, yield* CommitId.decodeEffect(sha)] as const)

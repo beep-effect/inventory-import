@@ -1,7 +1,8 @@
 /**
- * `ci census`'s program: reads the account's core quota, lists the completed runs of `ci.yml` made in a window through
- * `gh` (halving a window whose listing reached GitHub's cap until each half fits), counts the calls the jobs reads
- * would take, refuses a census that would take more than half of what remained (or reads part of it under `--budget`),
+ * `ci census`'s program: reads the account's core quota, counts the completed runs of `ci.yml` made in a window and
+ * refuses a listing that alone would take more than the census may make, lists them through `gh` (halving a window
+ * whose listing reached GitHub's cap until each half fits), counts the calls the jobs reads would take, refuses a
+ * census that would take more than half of what remained (or reads part of it under `--budget`),
  * reads the jobs of each run not in the cache four runs at a time (each `gh` call tried again twice on a failure), and
  * prints the census (`Census.rules.ts`) as tables or as JSON, with a line on the calls it made.
  *
@@ -22,7 +23,15 @@ import { censusLines, censusOf, halves, spanFits, toMeasure } from "./Census.rul
 import type { SpanListing, WorkflowJob, WorkflowRun } from "./Census.schema.ts"
 import { Census, CensusSpan, RunRead } from "./Census.schema.ts"
 import { AttemptRef, CensusCache } from "./CensusCache.service.ts"
-import { listingCalls, partialText, planOf, refusalText, summaryLine } from "./CensusQuota.rules.ts"
+import {
+  countingCalls,
+  listingCalls,
+  listingRefusal,
+  partialText,
+  planOf,
+  refusalText,
+  summaryLine
+} from "./CensusQuota.rules.ts"
 import { CallCount, CensusTake, RunsWithJobs } from "./CensusQuota.schema.ts"
 import { CiGitHub, RunsQuery } from "./CiGitHub.service.ts"
 
@@ -42,8 +51,12 @@ export const ghAtOnce = 4
 export const ghAgain = <A, R>(call: Effect.Effect<A, RepoError, R>): Effect.Effect<A, RepoError, R> =>
   Effect.retry(call, { times: 2, schedule: Schedule.exponential("1 second") })
 
-/** What `ci census` is given on its command line. */
-interface CensusOptions {
+/**
+ * What a census command is given on its command line.
+ *
+ * @category models
+ */
+export interface CensusOptions {
   readonly since: O.Option<DateTime.Utc>
   readonly until: O.Option<DateTime.Utc>
   readonly repo: O.Option<string>
@@ -111,9 +124,11 @@ const byMade: Order.Order<WorkflowRun> = Order.mapInput(DateTime.Order, (run: Wo
  *
  * **Details**
  *
- * Reads the core quota (which costs no call of it), lists the window, and reads from the cache the jobs of each run
- * `choose` picks, at the attempt the listing gave. It then counts the calls left to make, the listing's and one for
- * each run not kept, and fails in words when they would take more than half of what remained before the listing.
+ * Reads the core quota (which costs no call of it), counts the window's runs with one call, and fails in words,
+ * listing nothing, when the listing alone would take more than the census may make. It then lists the window and
+ * reads from the cache the jobs of each run `choose` picks, at the attempt the listing gave, counts the calls left to
+ * make, the listing's and one for each run not kept, and fails in words when they would take more than half of what
+ * remained before the listing.
  * With a budget it reads the oldest runs not kept that fit in it and leaves the rest, saying so in `plan.left`.
  * Every read from GitHub goes through the cache, so a completed run is kept for the next read.
  *
@@ -125,6 +140,9 @@ export const runsWithJobs = Effect.fn("Census.runsWithJobs")(function* (
   const github = yield* CiGitHub
   const cache = yield* CensusCache
   const before = yield* github.coreQuota.pipe(ghAgain)
+  const expected = yield* github.runsCount(options.query).pipe(ghAgain)
+  const tooMany = listingRefusal({ runs: expected, quota: before, budget: options.budget })
+  if (O.isSome(tooMany)) return yield* RepoError.make({ path: "ci census", message: tooMany.value })
   const listings = yield* listingsOf(options.query)
   const listed = runsListed(listings)
   const repository = options.query.repository
@@ -144,7 +162,7 @@ export const runsWithJobs = Effect.fn("Census.runsWithJobs")(function* (
     A.map((one) => one.run)
   )
   const count = CallCount.make({
-    listing: listingCalls(listings),
+    listing: countingCalls + listingCalls(listings),
     cached: hits.length,
     uncached: misses.length,
     quota: before,
@@ -191,30 +209,35 @@ export const censusIn = Effect.fn("Census.censusIn")(function* (input: {
 })
 
 /**
- * `ci census`: the window from the options (the last seven days by default), the repository from `--repo` or the
- * checkout, and the census printed as tables, or as one JSON document with `--json`, then the line on its calls (on
- * standard error with `--json`). A read that left runs for the next census prints what it read instead of the census.
+ * A census command's run: the window from the options (the last seven days by default), the repository from `--repo`
+ * or the checkout, the census `take` reads of that window, printed by `lines` as tables or by `json` as one JSON
+ * document with `--json`, then the line on its calls (on standard error with `--json`). A read that left runs for the
+ * next census prints what it read instead of the census. `command` names the command in a refusal.
  *
  * @category programs
  */
-export const census = Effect.fn("Census.census")(function* (
-  options: CensusOptions
-): Effect.fn.Return<void, RepoError, CiGitHub | CensusCache> {
+export const censusRun = Effect.fn("Census.censusRun")(function* <A, R>(input: {
+  readonly command: string
+  readonly options: CensusOptions
+  readonly take: (
+    query: RunsQuery
+  ) => Effect.Effect<{ readonly census: O.Option<A>; readonly read: RunsWithJobs }, RepoError, R>
+  readonly json: (census: A) => Effect.Effect<string, { readonly message: string }>
+  readonly lines: (census: A) => ReadonlyArray<string>
+}): Effect.fn.Return<void, RepoError, CiGitHub | R> {
+  const { options } = input
   const github = yield* CiGitHub
   const now = yield* DateTime.now
   const until = O.getOrElse(options.until, () => now)
   const since = O.getOrElse(options.since, () => DateTime.subtract(until, { days: 7 }))
   if (DateTime.isGreaterThan(since, until)) {
     return yield* RepoError.make({
-      path: "ci census",
+      path: input.command,
       message: `--since (${DateTime.formatIso(since)}) is after --until (${DateTime.formatIso(until)})`
     })
   }
   const repository = yield* O.match(options.repo, { onNone: () => github.repository, onSome: Effect.succeed })
-  const take = yield* censusIn({
-    query: RunsQuery.make({ repository, span: CensusSpan.make({ since, until }) }),
-    budget: options.budget
-  })
+  const take = yield* input.take(RunsQuery.make({ repository, span: CensusSpan.make({ since, until }) }))
   const summary = summaryLine({ made: take.read.made, fromCache: take.read.fromCache, quota: take.read.quota })
   const say = options.json ? Console.error : Console.log
   if (O.isNone(take.census)) {
@@ -222,13 +245,27 @@ export const census = Effect.fn("Census.census")(function* (
     yield* say(summary)
     return
   }
-  if (options.json) {
-    const text = yield* Census.FromJson.encodeEffect(take.census.value).pipe(
-      Effect.mapError((cause) => RepoError.make({ path: "ci census", message: cause.message }))
-    )
-    yield* Console.log(text)
-  } else {
-    yield* Console.log(A.join(censusLines(take.census.value), "\n"))
-  }
+  const printed = options.json
+    ? input
+        .json(take.census.value)
+        .pipe(Effect.mapError((cause) => RepoError.make({ path: input.command, message: cause.message })))
+    : Effect.succeed(A.join(input.lines(take.census.value), "\n"))
+  const text = yield* printed
+  yield* Console.log(text)
   yield* say(summary)
 })
+
+/**
+ * `ci census`: the census of a window's runs, printed as tables, or as one JSON document with `--json`
+ * (`censusRun`).
+ *
+ * @category programs
+ */
+export const census = (options: CensusOptions): Effect.Effect<void, RepoError, CiGitHub | CensusCache> =>
+  censusRun({
+    command: "ci census",
+    options,
+    take: (query) => censusIn({ query, budget: options.budget }),
+    json: Census.FromJson.encodeEffect,
+    lines: censusLines
+  })

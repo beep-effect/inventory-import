@@ -30,28 +30,18 @@ import { Project, ts } from "ts-morph"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../internal/identity.ts"
-import { syntaxNodeTypes, stringField as textOf } from "../Laws/internal/tryCode.ts"
+import type { Node } from "../Laws/internal/tryCode.ts"
+import { child, children, nodes, syntaxNodeTypes, stringField as textOf } from "../Laws/internal/tryCode.ts"
 import type { AlchemyRelease, BlockMissing } from "./AlchemyCeiling.schema.ts"
 import { AlchemyBlock, CeilingGap } from "./AlchemyCeiling.schema.ts"
 
-/** A node of the syntax tree, as the parser hands it: plain data. */
-type Node = Readonly<Record<string, unknown>> & { readonly type: string }
-
-const isNode = (value: unknown): value is Node => P.isObject(value) && P.isString(value["type"])
-const childOf: {
-  (key: string): (node: Node) => O.Option<Node>
-  (node: Node, key: string): O.Option<Node>
-} = dual(2, (node: Node, key: string): O.Option<Node> => O.liftPredicate(node[key], isNode))
-const nodesOf = (value: unknown): ReadonlyArray<Node> => (A.isArray(value) ? A.filter(value, isNode) : [])
-const childrenOf = (node: Node): ReadonlyArray<Node> =>
-  A.flatMap(R.values(node), (value) => (isNode(value) ? [value] : nodesOf(value)))
 /** Walk the AST in preorder with each node's immediate parent. */
 const walk = function* (program: Node): Iterable<{ readonly node: Node; readonly parent: O.Option<Node> }> {
   const pending = [{ node: program, parent: O.none<Node>() }]
   for (let current = pending.pop(); current !== undefined; current = pending.pop()) {
     yield current
     const parent = O.some(current.node)
-    for (const node of A.reverse(childrenOf(current.node))) pending.push({ node, parent })
+    for (const node of A.reverse(children(current.node))) pending.push({ node, parent })
   }
 }
 
@@ -190,13 +180,13 @@ const memberPaths = ({
           O.liftPredicate(node, (candidate) => candidate.type === "MemberExpression" && candidate["computed"] !== true),
           (member) =>
             O.all({
-              from: childOf(member, "object"),
-              name: nameIn(childOf(member, "property"))
+              from: child(member, "object"),
+              name: nameIn(child(member, "property"))
             })
         )
         const qualified = O.flatMap(
           O.liftPredicate(node, (candidate) => candidate.type === "TSQualifiedName"),
-          (name) => O.all({ from: childOf(name, "left"), name: nameIn(childOf(name, "right")) })
+          (name) => O.all({ from: child(name, "left"), name: nameIn(child(name, "right")) })
         )
         return pair.pipe(
           O.orElse(() => qualified),
@@ -210,7 +200,7 @@ const memberPaths = ({
                     const inner = above.type === "MemberExpression" ? above["object"] : above["left"]
                     return inner === node && (above.type === "TSQualifiedName" || above["computed"] !== true)
                   }),
-                  O.flatMap((above) => nameIn(childOf(above, above.type === "MemberExpression" ? "property" : "right")))
+                  O.flatMap((above) => nameIn(child(above, above.type === "MemberExpression" ? "property" : "right")))
                 )
                 return { module, path: O.match(next, { onNone: () => [name], onSome: (second) => [name, second] }) }
               })
@@ -241,9 +231,9 @@ export const blocksIn = ({ file, source }: { readonly file: string; readonly sou
   const program: Node = { ...parsed.program, type: "Program" }
   const named = A.filter(
     A.filterMap(
-      nodesOf(program["body"]),
+      nodes(program["body"]),
       Filter.fromPredicateOption((statement) =>
-        childOf(statement, "source").pipe(
+        child(statement, "source").pipe(
           O.flatMap(textOf("value")),
           O.map((module) => ({ statement, module }))
         )
@@ -251,7 +241,7 @@ export const blocksIn = ({ file, source }: { readonly file: string; readonly sou
     ),
     ({ module }) => O.isSome(alchemyModule(module))
   )
-  const specifiersOf = ({ statement }: (typeof named)[number]) => nodesOf(statement["specifiers"])
+  const specifiersOf = ({ statement }: (typeof named)[number]) => nodes(statement["specifiers"])
   const namespaces = R.fromEntries(
     A.flatMap(named, (entry) =>
       entry.statement.type === "ExportAllDeclaration"
@@ -260,7 +250,7 @@ export const blocksIn = ({ file, source }: { readonly file: string; readonly sou
             specifiersOf(entry),
             Filter.fromPredicateOption((specifier): O.Option<readonly [string, string]> =>
               specifier.type === "ImportNamespaceSpecifier"
-                ? childOf(specifier, "local").pipe(
+                ? child(specifier, "local").pipe(
                     nameIn,
                     O.filter((local) => local !== "__proto__"),
                     O.map((local) => [local, entry.module])
@@ -280,7 +270,7 @@ export const blocksIn = ({ file, source }: { readonly file: string; readonly sou
         if (specifier.type === "ImportNamespaceSpecifier") return O.some({ module, path: [] })
         if (specifier.type === "ImportDefaultSpecifier") return O.some({ module, path: ["default"] })
         const key = statement.type === "ImportDeclaration" ? "imported" : "local"
-        return childOf(specifier, key).pipe(
+        return child(specifier, key).pipe(
           nameIn,
           O.map((name) => ({ module, path: [name] }))
         )
@@ -291,7 +281,7 @@ export const blocksIn = ({ file, source }: { readonly file: string; readonly sou
     walk(program),
     Filter.fromPredicateOption(({ node }): O.Option<Read> =>
       node.type === "ImportExpression"
-        ? childOf(node, "source").pipe(
+        ? child(node, "source").pipe(
             O.flatMap(textOf("value")),
             O.filter((module) => O.isSome(alchemyModule(module))),
             O.map((module) => ({ module, path: [] }))

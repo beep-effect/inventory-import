@@ -42,7 +42,7 @@
  * What stays open is said in that module: a slot a generic parameter types, and a Promise a library names otherwise.
  * A file needs a project and a successful checker read to pass. The law requires the profile as written.
  *
- * Two lists govern what the law reads and what it allows. `promisesLeftOut` names the folders it leaves out.
+ * Two lists govern what the law reads and what it allows. `promisesLeftOut` names the folders and files it leaves out.
  * `promiseEntryPoints` names where a platform calls in and takes a Promise. Only those files may run an Effect as a
  * Promise and name its type. All three halves read every code file in scope, including the components and hooks
  * under `packages/foundation/ui-system/ui/`.
@@ -68,21 +68,30 @@ import { Repo } from "../../Repo.service.ts"
 import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { Unread } from "./internal/budget.ts"
-import { silencings } from "./internal/directives.ts"
-import { codeFiles, unreadFindingCase } from "./internal/listed.ts"
+import { silencingsIn } from "./internal/directives.ts"
+import { codeFiles, silencedCase, unlistedCase, unreadFindingCase } from "./internal/listed.ts"
 import { oxlintReport } from "./internal/oxlintReport.ts"
 import { PromiseUse, promiseReadIs, readPromises, useField } from "./internal/promiseCode.ts"
 import type { CheckedRead } from "./internal/promiseTypes.ts"
 import { checkedPromises } from "./internal/promiseTypes.ts"
 
 /**
- * What is not read, each from the root, a folder with its closing slash: the agent skills, copied as published and run
- * by nothing; and the Alchemy
- * packages kept as files, held byte for byte to their source by `bun run beep vendor alchemy check` (`vendor/`).
+ * What is not read, each from the root, a folder with its closing slash or one file: the agent skills, copied as
+ * published and run by nothing; the Alchemy packages kept as files, held byte for byte to their source by
+ * `bun run beep vendor alchemy check` (`vendor/`); and the app map's Playwright Test files, written in the runner's
+ * own language: its configurations (the one `map test` runs, and the slow test's unchecked one), whose default export
+ * Playwright Test imports without awaiting, so each awaits its run at the top, and the specs, whose async tests the
+ * spec check (`checkSpec`) holds to the fixture's names and Playwright's page methods.
  *
  * @category constants
  */
-export const promisesLeftOut: ReadonlyArray<string> = [".agents/", "vendor/"]
+export const promisesLeftOut: ReadonlyArray<string> = [
+  ".agents/",
+  "vendor/",
+  "packages/tooling/tool/app-map/playwright.config.ts",
+  "packages/tooling/tool/app-map/test/fixtures/Unchecked.config.ts",
+  "packages/tooling/tool/app-map/targets/specs/"
+]
 
 /**
  * Where a platform calls in and takes a Promise, with what calls it: the only files that may run an Effect as a
@@ -104,6 +113,8 @@ export const promiseEntryPoints: Readonly<Record<string, string>> = {
     "the slow test's stand-in source Worker, whose methods Cloudflare calls and awaits",
   "apps/model/test/fixtures/RehearsalStorageWorker.ts":
     "the slow test's stand-in storage Worker, whose methods Cloudflare calls and awaits",
+  "packages/tooling/tool/app-map/test/Attack.slow.test.ts":
+    "the test's Playwright route handlers, which Playwright calls and awaits",
   "packages/tooling/tool/app-map/test/Har.slow.test.ts":
     "the test's Playwright route handler, which Playwright calls and awaits",
   "packages/tooling/tool/app-map/test/RecordedStreams.slow.test.ts":
@@ -120,6 +131,9 @@ export const promiseEntryPoints: Readonly<Record<string, string>> = {
     "the slow project's global setup, which Vitest calls and awaits",
   "packages/catalog/web/test/support/webLocks.adapter.ts":
     "the test's Web Locks stand-in, whose request and query the app's Web Locks edge calls and awaits",
+  "packages/tooling/tool/app-map/src/Playwright.fixture.ts": "Playwright Test's fixtures, which it calls and awaits",
+  "packages/tooling/tool/app-map/src/internal/locked.ts":
+    "the guard's locked methods and context hooks, which Playwright's client and server call and await",
   "packages/tooling/tool/app-map/src/internal/routes.ts":
     "Playwright's route handlers, which it calls and awaits before it releases the request or opens the WebSocket",
   "packages/client/src/Locks.browser.ts":
@@ -200,9 +214,7 @@ export const PromiseFinding = S.TaggedUnion({
   Broken: {},
   // No Promise was found, but the law could not finish its checks.
   Unfinished: {},
-  Unlisted: {
-    why: S.String.pipe(S.annotateKey({ description: "What git said when it could not list the files" }))
-  },
+  Unlisted: unlistedCase(),
   At: {
     place: S.String.pipe(S.annotateKey({ description: "The file and line, as file:line" })),
     ...useField
@@ -219,10 +231,7 @@ export const PromiseFinding = S.TaggedUnion({
     file: S.String.pipe(S.annotateKey({ description: "The file TypeScript's checker could not read, from the root" })),
     why: S.String.pipe(S.annotateKey({ description: "Why it could not" }))
   },
-  Silenced: {
-    place: S.String.pipe(S.annotateKey({ description: "The file and line of the comment, as file:line" })),
-    directive: S.String.pipe(S.annotateKey({ description: "The comment's directive, as written" }))
-  },
+  Silenced: silencedCase(),
   Loosened: {
     why: S.String.pipe(S.annotateKey({ description: "How the typed profile differs from the one the law holds" }))
   },
@@ -586,17 +595,12 @@ const typedUses = Effect.fn("Promises.typedUses")(function* (
       )
     }
   }
-  const comments = yield* Effect.forEach(
+  const comments = yield* silencingsIn({
     files,
-    (file) =>
-      Effect.map(repo.text(repo.join(repo.root, file)), (text) =>
-        A.map(silencings({ text, silences: silencesTyped }), ({ directive, line }) =>
-          PromiseFinding.cases.Silenced.make({ place: `${file}:${line}`, directive })
-        )
-      ),
-    { concurrency: 16 }
-  )
-  if (A.isReadonlyArrayEmpty(files)) return { places: none, problems: A.flatten(comments) }
+    silences: silencesTyped,
+    silenced: (at): PromiseFinding => PromiseFinding.cases.Silenced.make(at)
+  })
+  if (A.isReadonlyArrayEmpty(files)) return { places: none, problems: comments }
   const tool = (name: string) => repo.join(repo.root, "node_modules", ".bin", name)
   const answer = yield* repo.run(
     tool("oxlint"),
@@ -623,7 +627,7 @@ const typedUses = Effect.fn("Promises.typedUses")(function* (
     line: A.match(diagnostic.labels, { onEmpty: () => 0, onNonEmpty: ([first]) => first.span.line }),
     note: `${Str.trim(diagnostic.message)}${O.match(diagnostic.code, { onNone: () => "", onSome: (code) => ` (${code})` })}`
   }))
-  return { places, problems: A.appendAll(skipped, A.flatten(comments)) }
+  return { places, problems: A.appendAll(skipped, comments) }
 })
 
 /**

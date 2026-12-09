@@ -134,7 +134,8 @@ const store = Effect.fnUntraced(function* (): Effect.fn.Return<MemoryDB, AuthCal
     oauthClientAssertion: [],
     oauthConsent: [],
     oauthAccessToken: [],
-    oauthRefreshToken: []
+    oauthRefreshToken: [],
+    deviceCode: []
   }
 })
 

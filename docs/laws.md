@@ -13,8 +13,13 @@ whose row for a law is written beside the law's command (`docs/standards/command
 take of each law and each standard, its reach, is a column of [the map](map.md#laws).
 
 The Fallow pull-request audit fails newly introduced functions above 7 cyclomatic or 10 cognitive complexity.
-The limit applies to each function, including individual tagged-union handlers. Clones and CRAP scores remain
-review findings. The [Fallow goal](../goals/fallow-burndown/SPEC.md) records the thresholds and exceptions.
+The limit applies to each function, including individual tagged-union handlers. A clone group the pull request
+introduces fails the same audit, and `bun run beep laws clones` (part of `bun run check` and of CI's laws) fails on any
+clone group `fallow dupes` finds in the repository: consolidate it, or, where a trace shows the copies must stay apart,
+give it a reasoned `duplicates.ignore` entry in `.fallowrc.jsonc`. The pull request's similar-code job fails on any
+candidate with no verdict in `.fallow/similar-code-verdicts.json` (`bun run beep ci similar-code`); a discovery fallow
+left partial at its fixed run limits is reported as a warning. CRAP scores remain review findings. The
+[Fallow goal](../goals/fallow-burndown/SPEC.md) records the thresholds and exceptions.
 
 ## What the type-check enforces
 
@@ -140,6 +145,28 @@ copied tests included, with no override.
   hand-written glossary and preserves each entry’s label, definition, section and mistake. A term defines itself
   with `description` or cites an exact ERP entry name with `vocabulary`. The glossary reads the cited definition from
   `bun run beep ontology definitions`.
+- **A ledger law that judges one file at a time checks the changed files against main's ledger**
+  ([check-selection](../goals/check-selection/SPEC.md), step 3c; Benjamin, 2026-12-06,
+  explorations/check-selection/decisions/2026-12-06-a-file-law-checks-changed-files-against-mains-ledger.md): in
+  `ledger-laws:check`, a law on `ByFileLaw` (`packages/tooling/tool/cli/src/commands/Check/LawsByFile.schema.ts`)
+  reads only the files changed since the commit its ledger is compared with (where the branch left main; on a push,
+  `LEDGER_BASE`), holds each as the whole run holds it, a number that fell included, and compares the ledger's lines
+  for those files, a deleted or moved file among them, with main's. It runs whole when the change touches anything
+  else it reads: its ledger, the CLI's code or a workspace the CLI imports, a `package.json`, a `.gitignore`, a kit's
+  `vendor.json` or `bun.lock` (`LawsByFile.rules.ts`), or when no base can be read (no main, a shallow checkout). The
+  verdict line says which, and why. `bun run beep check ledger-laws --mode whole` runs every law whole. Seven laws
+  have the mode (`FileLaw`: the listed laws whose ledger is compared with main's); the other eighteen read across files
+  or have a shape of their own, and run whole. A law joins `ByFileLaw` only after `bun run beep check by-file`
+  ran it both ways on recent merges into main and found no differing verdict; the counts are kept in
+  `packages/tooling/tool/cli/by-file-comparisons.json`, and `packages/tooling/tool/cli/test/LawsByFile.test.ts` holds
+  the list to them: a law joins on the latest 50 merges, run by file at least once where main passed it before the
+  merge, with no verdict that differs there; a difference where main already failed the law is kept and does not count
+  (Benjamin, 2026-12-09,
+  explorations/check-selection/decisions/2026-12-09-a-by-file-difference-counts-only-where-main-passed-the-law.md and
+  explorations/check-selection/decisions/2026-12-09-the-both-ways-comparison-covers-the-latest-fifty-merges.md). All
+  seven are on it (goals/check-selection/history/2026-12-09-step-3c-laws-by-file.md). While main fails a law, the
+  by-file run passes a change that adds nothing wrong, which the whole run refuses: a red main is found only by a whole
+  run (`--mode whole`), and until step 1's nightly run exists nothing runs one on a schedule.
 - **A literal member and a tag are PascalCase** (Benjamin, 2026-12-03, "Law + trait";
   `docs/standards/schema-first.md`, SF-12; goals/pascal-case-literals, step 4): in any code file under `apps/` and
   `packages/`, tests included, every string member of a `LiteralKit`, `S.Literals` or `S.Literal`, every tag of

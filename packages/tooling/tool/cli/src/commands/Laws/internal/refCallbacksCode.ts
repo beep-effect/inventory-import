@@ -15,7 +15,6 @@ import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as Iterable from "effect/Iterable"
 import * as MutableHashSet from "effect/MutableHashSet"
-import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
@@ -23,11 +22,10 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { parseSync } from "oxc-parser"
-
 import { $I } from "../../../internal/identity.ts"
 import type { Stopped } from "./budget.ts"
-import { Unread, budgetOf, parseFailure, refsStepsPerCharacter, scanSpent, scanStopped, unreadable } from "./budget.ts"
+import { Unread, budgetOf, refsStepsPerCharacter, scanSpent, scanStopped } from "./budget.ts"
+import { fileReading } from "./fileReading.ts"
 import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
 import {
@@ -35,27 +33,16 @@ import {
   children,
   functionBodyNodes,
   isFunction,
-  isNode,
   nameOf,
   nodes,
+  readProgram,
   syntaxNodeTypes,
   typeIs
 } from "./tryCode.ts"
 
 /** The budget of the file being read: one file at a time, read from start to end without a pause. */
-const reading = MutableRef.make(budgetOf({ length: 0, perCharacter: refsStepsPerCharacter }))
-/** `read()` as one read inside another of the file being read, at `node`. */
-const nestedIn: {
-  <A>(fallback: A, read: () => A): (node: Node) => A
-  <A>(node: Node, fallback: A, read: () => A): A
-} = dual(3, <A>(node: Node, fallback: A, read: () => A): A => reading.current.within(node.start, fallback, read))
-/** `judge()` as one judgement of the file being read that follows a name, at `node`. */
-const following: {
-  <A>(fallback: A, judge: () => A): (node: Node) => A
-  <A>(node: Node, fallback: A, judge: () => A): A
-} = dual(3, <A>(node: Node, fallback: A, judge: () => A): A => reading.current.following(node.start, fallback, judge))
-/** Counts one step of the file being read. */
-const tick = (options: { readonly count?: number; readonly at?: number }): boolean => reading.current.tick(options)
+const refsReading = fileReading(refsStepsPerCharacter)
+const { following, reading, tick, within: nestedIn } = refsReading
 
 /** How a file binds a name. */
 type Binding = Data.TaggedEnum<{
@@ -128,6 +115,25 @@ const namesInNow = (pattern: Node): ReadonlyArray<{ readonly name: string; reado
   // `(props: Props)` with a type, as the parser wraps a parameter that has an accessibility modifier.
   return O.match(child(pattern, "parameter"), { onNone: () => [], onSome: namesIn })
 }
+
+/** What each declarator of a `const`, `let` or `var` declaration binds, each name as `bind` makes it of its declarator. */
+const declaratorBindings = ({
+  declaration,
+  bind
+}: {
+  readonly declaration: Node
+  readonly bind: (found: {
+    readonly declarator: Node
+    readonly name: string
+    readonly prop: O.Option<string>
+  }) => readonly [string, Binding]
+}): ReadonlyArray<readonly [string, Binding]> =>
+  A.flatMap(nodes(declaration["declarations"]), (declarator) =>
+    O.match(child(declarator, "id"), {
+      onNone: () => [],
+      onSome: (id) => A.map(namesIn(id), (found) => bind({ declarator, name: found.name, prop: found.prop }))
+    })
+  )
 
 /**
  * Every node of a function's body, not looking inside the functions written in it, that `keep` holds, in the order
@@ -205,24 +211,13 @@ const scopeOf: {
               onSome: (id) => [[nameOf(id), Binding.InnerFunction()] as const]
             })
           }
-          return A.flatMap(nodes(declaration["declarations"]), (declarator) =>
-            O.match(child(declarator, "id"), {
-              onNone: () => [],
-              onSome: (id) =>
-                A.map(
-                  namesIn(id),
-                  (found) =>
-                    [
-                      found.name,
-                      Binding.Inner({
-                        init: child(declarator, "init"),
-                        prop: found.prop,
-                        also: assignedTo(found.name)
-                      })
-                    ] as const
-                )
-            })
-          )
+          return declaratorBindings({
+            declaration,
+            bind: ({ declarator, ...found }) => [
+              found.name,
+              Binding.Inner({ init: child(declarator, "init"), prop: found.prop, also: assignedTo(found.name) })
+            ]
+          })
         })
     })
   ])
@@ -237,15 +232,7 @@ const wrappers = [
 ]
 
 /** The value under the wrappers that do not change it: a type assertion, a non-null mark, parentheses. A step each. */
-const unwrapped = (node: Node): Node => {
-  let inner = node
-  while (A.contains(wrappers, inner.type) && tick({})) {
-    const next = child(inner, "expression")
-    if (O.isNone(next)) return inner
-    inner = next.value
-  }
-  return inner
-}
+const unwrapped = refsReading.unwrapped(wrappers)
 
 /** A member read (`a.b.c`): the name it starts from and each property after it, a step each. */
 const memberOf = (node: Node): O.Option<{ readonly root: Node; readonly path: ReadonlyArray<string> }> => {
@@ -317,7 +304,7 @@ const isHookModule =
   (source: string): boolean =>
     A.contains(hookLibraries, source) ||
     A.some(hookModules, (module) => {
-      const [start = "", end, ...more] = Str.split("*")(module)
+      const [start, end, ...more] = Str.split("*")(module)
       return P.isUndefined(end) || A.isReadonlyArrayNonEmpty(more)
         ? module === source
         : source.length >= start.length + end.length && Str.startsWith(start)(source) && Str.endsWith(end)(source)
@@ -797,23 +784,20 @@ const topLevel: {
       }
       if (declared.type === "VariableDeclaration") {
         const constant = declared["kind"] === "const"
-        return A.flatMap(nodes(declared["declarations"]), (declarator) =>
-          O.match(child(declarator, "id"), {
-            onNone: () => [],
-            onSome: (id) =>
-              A.map(namesIn(id), (found): readonly [string, Binding] => [
-                found.name,
-                Binding.Module({
-                  hooks: false,
-                  fn: child(declarator, "init").pipe(O.map(unwrapped), O.filter(isFunction)),
-                  init: child(declarator, "init"),
-                  prop: found.prop,
-                  reassigned: !constant && A.contains(written.reassigned, found.name),
-                  filled: filled(found.name)
-                })
-              ])
-          })
-        )
+        return declaratorBindings({
+          declaration: declared,
+          bind: ({ declarator, ...found }) => [
+            found.name,
+            Binding.Module({
+              hooks: false,
+              fn: child(declarator, "init").pipe(O.map(unwrapped), O.filter(isFunction)),
+              init: child(declarator, "init"),
+              prop: found.prop,
+              reassigned: !constant && A.contains(written.reassigned, found.name),
+              filled: filled(found.name)
+            })
+          ]
+        })
       }
       return O.match(child(declared, "id"), {
         onNone: () => [],
@@ -1325,13 +1309,9 @@ export const readScreen = (input: {
         nestedMost
       })
   )
-  const refusedUnparsed = unreadable(source)
-  if (refusedUnparsed !== undefined) return unreadAt(refusedUnparsed, {})
-  const parsed = parseSync(file, source)
-  const failed = parseFailure(parsed.errors)
-  if (O.isSome(failed)) return unreadAt(failed.value, {})
-  const program: unknown = parsed.program
-  if (!isNode(program)) return unreadAt({ at: 0, unread: Unread.cases.Unparsed.make({ message: "no program" }) }, {})
+  const whole = readProgram({ file, source })
+  if (Result.isFailure(whole)) return unreadAt(whole.failure, {})
+  const program = whole.success.program
   const budget = budgetOf({ length: source.length, perCharacter: refsStepsPerCharacter })
   reading.current = budget
   const top = topLevel(

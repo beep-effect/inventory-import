@@ -80,6 +80,7 @@ A file's ending says what it is. Each row is one ending: what a file of it decla
 | `.browser.ts` | a browser API, as calls that answer an Option or an Effect | web, client, review, app, library | [`packages/access/web/src/Session/Session.browser.ts`](../packages/access/web/src/Session/Session.browser.ts) | `block-files`, `boundaries`, `runs` |
 | `.check.ts` | one check of the repository: its finding's schema, the Effect that reports and its sentence | tool | [`packages/tooling/tool/cli/src/commands/Docs/Help.check.ts`](../packages/tooling/tool/cli/src/commands/Docs/Help.check.ts) | `block-files`, `boundaries` |
 | `.task.ts` | the Effects a command of the terminal runs, with the schemas of what they report | tool | [`packages/tooling/tool/cli/src/commands/Alchemy/AlchemyCeiling.task.ts`](../packages/tooling/tool/cli/src/commands/Alchemy/AlchemyCeiling.task.ts) | `block-files`, `boundaries` |
+| `.fixture.ts` | a third-party test runner's fixtures, adapted so its tests run behind the tool's own checks; only under a package's src/, so a test's own fixtures keep no kind | tool | [`packages/tooling/tool/app-map/src/Playwright.fixture.ts`](../packages/tooling/tool/app-map/src/Playwright.fixture.ts) | `block-files`, `boundaries` |
 
 ## Laws
 
@@ -94,6 +95,7 @@ Each law of `bun run beep laws`, what it checks and its reach: what another proj
 | `boundaries` | Every workspace imports only what it declares and what its family and layer allow | offered to beep-effect |
 | `cause-string` | No String(cause) or ${cause} outside a test: a cause is made text by Formatter.format | offered to beep-effect |
 | `ci-partitions` | Every workspace's task of the full tier and each half of the root laws is held exactly once by the partition table (CiPartitions.data.ts), whole or in every part, and every name and profile rule a partition gives exists | own |
+| `clones` | fallow dupes finds no clone group in the repository | own |
 | `collections` | Every collection is HashMap, HashSet, MutableHashMap or MutableHashSet, never the native Map or Set | offered to beep-effect |
 | `comment-paths` | No comment names a repository path: code is named in backticks or linked with {@link} | offered to beep-effect |
 | `component-names` | A .screen.tsx declares one component named for its stem; every component a .component.tsx exports starts with its stem | own |
