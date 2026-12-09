@@ -12,6 +12,7 @@ import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 
 import { CheckFailed, RepoError } from "../../Cli.errors.ts"
 import type { Repo } from "../../Repo.service.ts"
@@ -61,7 +62,7 @@ const changeOf = Effect.fn("Ci.plan.change")(function* (input: {
   // is read with it; read for the one partition that asks it (`GroupChange`), every other runs whatever the change.
   // With no base named, the base given.
   const base = yield* groupBase.pipe(Effect.mapError(unreadSetting))
-  return yield* readChange(base === "" ? input.base : base)
+  return yield* readChange(Str.isEmpty(base) ? input.base : base)
 })
 
 /** One job's matrix, as `strategy.matrix` takes it: its rows under `include`. */

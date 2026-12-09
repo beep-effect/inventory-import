@@ -693,7 +693,7 @@ export declare namespace RunnerSettings {
  * (`check profile <job>`), the same rule the job asks today; `PullRequests` is that rule on a pull request and no
  * other event, as the preview and the Fallow audit start on a pull request alone; `GroupChange` is that rule on a
  * pull request and on a merge group's whole change, and a push runs it: the similar code review's, the one row a
- * merge group reads its change for until check-selection's merge-group selection (its step 1).
+ * merge group reads its change for, until a merge group's selection reads it for every row.
  *
  * @category models
  */

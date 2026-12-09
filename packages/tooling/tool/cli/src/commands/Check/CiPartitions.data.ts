@@ -412,9 +412,10 @@ export const partitions: ReadonlyArray<Partition> = [
     weight: 79,
     alone: O.some("the reasoner needs Java and its jar")
   }),
-  // The jobs of their own a pull request starts (goals/check-relevance, step 4), each by the profile rule its job asked
-  // before the plan. They were never in the census of `ci.yml`: each weight is the longest of its job's six runs on
-  // the code pull requests #1410, #1435, #1452, #1465, #1476 and #1480, setup included.
+  // The jobs of their own a pull request starts, each by the profile rule its job asked before the plan. They were
+  // never in the census of the workflow's jobs: each weight is the longest of its job's runs on six code pull
+  // requests, setup included.
+  // decision: 2026-12-09-the-preview-and-the-fallow-jobs-move-into-ci
   Partition.make({
     id: "preview",
     name: "Preview",
@@ -435,9 +436,9 @@ export const partitions: ReadonlyArray<Partition> = [
     weight: 80,
     alone: O.some("it writes the pull request's comments and check run")
   }),
-  // A pull request and a merge group skip it with no runner when their whole change is documents only (decision
-  // 2026-12-09-a-documents-only-change-skips-the-similar-code-review-with-no-runner): the one row a merge group reads
-  // its change for, until check-selection's merge-group selection (its step 1).
+  // A pull request and a merge group skip it with no runner when their whole change is documents only: the one row
+  // a merge group reads its change for, until a merge group's selection reads it for every row.
+  // decision: 2026-12-09-a-documents-only-change-skips-the-similar-code-review-with-no-runner
   Partition.make({
     id: "similar-code-review",
     name: "Fallow similar code review",

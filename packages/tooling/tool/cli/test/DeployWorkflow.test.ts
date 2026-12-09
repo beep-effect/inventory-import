@@ -82,7 +82,7 @@ const text = Effect.fn("text")(function* (name: string): Effect.fn.Return<string
   return yield* repo.text(repo.join(repo.root, workflowsFolder, name))
 })
 
-/** The pull request's preview, a job of ci.yml that its plan starts (goals/check-relevance, step 4), parsed alone. */
+/** The pull request's preview, a job of CI's workflow that its plan starts, parsed alone. */
 const ciPreview = Effect.gen(function* () {
   const source = yield* text("ci.yml")
   const parsed = yield* S.decodeUnknownEffect(S.Struct({ jobs: S.Struct({ preview: S.Unknown }) }))(parse(source))
