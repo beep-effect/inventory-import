@@ -3,14 +3,12 @@ import { assertDefined } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import { dual, identity } from "effect/Function"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { CommandNeutralizer } from "@beep/github-commands/CommandNeutralizer"
+import { UnknownValue } from "@beep/schema/Wire"
 
 import { LINE_BREAK, commandLines, isCommand, isDotNetWhitespace } from "./helpers/runnerCommands.ts"
-
-const UnknownJson = S.fromJsonString(S.Unknown)
 
 const ZWSP = String.fromCodePoint(0x200b)
 
@@ -70,17 +68,27 @@ describe("CommandNeutralizer: the runner's two parsers", () => {
     ]
     for (const ch of whitespace) {
       const line = `${ch}::error::x`
-      assert.isTrue(isDotNetWhitespace(ch), Result.getOrThrowWith(S.encodeUnknownResult(UnknownJson)(ch), identity))
-      assert.isTrue(isCommand(line), Result.getOrThrowWith(S.encodeUnknownResult(UnknownJson)(ch), identity))
+      assert.isTrue(
+        isDotNetWhitespace(ch),
+        Result.getOrThrowWith(UnknownValue.FromJson.encodeUnknownResult(ch), identity)
+      )
+      assert.isTrue(isCommand(line), Result.getOrThrowWith(UnknownValue.FromJson.encodeUnknownResult(ch), identity))
       const expected = ch === "\r" || ch === "\n" ? ["", `${ZWSP}::error::x`] : [`${ZWSP}${line}`]
       const out = CommandNeutralizer.lines(line)
-      assert.deepStrictEqual(out, expected, Result.getOrThrowWith(S.encodeUnknownResult(UnknownJson)(ch), identity))
+      assert.deepStrictEqual(
+        out,
+        expected,
+        Result.getOrThrowWith(UnknownValue.FromJson.encodeUnknownResult(ch), identity)
+      )
       for (const outputLine of out)
-        assert.isFalse(isCommand(outputLine), Result.getOrThrowWith(S.encodeUnknownResult(UnknownJson)(ch), identity))
+        assert.isFalse(
+          isCommand(outputLine),
+          Result.getOrThrowWith(UnknownValue.FromJson.encodeUnknownResult(ch), identity)
+        )
       assert.strictEqual(
         CommandNeutralizer.text(line),
         A.join(expected, "\n"),
-        Result.getOrThrowWith(S.encodeUnknownResult(UnknownJson)(ch), identity)
+        Result.getOrThrowWith(UnknownValue.FromJson.encodeUnknownResult(ch), identity)
       )
     }
   })
@@ -95,10 +103,16 @@ describe("CommandNeutralizer: the runner's two parsers", () => {
       "##[group]x",
       "x##[y"
     ]) {
-      assert.isTrue(isCommand(command), Result.getOrThrowWith(S.encodeUnknownResult(UnknownJson)(command), identity))
+      assert.isTrue(
+        isCommand(command),
+        Result.getOrThrowWith(UnknownValue.FromJson.encodeUnknownResult(command), identity)
+      )
     }
     for (const quiet of ["## Heading", "a :: b", ": :x", `${ZWSP}::x`, `##${ZWSP}[x`, "# [x]", "##", "#[x]", "﻿::x"]) {
-      assert.isFalse(isCommand(quiet), Result.getOrThrowWith(S.encodeUnknownResult(UnknownJson)(quiet), identity))
+      assert.isFalse(
+        isCommand(quiet),
+        Result.getOrThrowWith(UnknownValue.FromJson.encodeUnknownResult(quiet), identity)
+      )
     }
   })
 
@@ -109,9 +123,9 @@ describe("CommandNeutralizer: the runner's two parsers", () => {
       assert.strictEqual(
         out,
         `${ZWSP}${line}`,
-        Result.getOrThrowWith(S.encodeUnknownResult(UnknownJson)(line), identity)
+        Result.getOrThrowWith(UnknownValue.FromJson.encodeUnknownResult(line), identity)
       )
-      assert.isFalse(isCommand(out), Result.getOrThrowWith(S.encodeUnknownResult(UnknownJson)(line), identity))
+      assert.isFalse(isCommand(out), Result.getOrThrowWith(UnknownValue.FromJson.encodeUnknownResult(line), identity))
     }
   })
 
@@ -122,7 +136,7 @@ describe("CommandNeutralizer: the runner's two parsers", () => {
       assert.deepStrictEqual(
         CommandNeutralizer.lines(bare),
         [bare],
-        Result.getOrThrowWith(S.encodeUnknownResult(UnknownJson)(bare), identity)
+        Result.getOrThrowWith(UnknownValue.FromJson.encodeUnknownResult(bare), identity)
       )
     }
   })
@@ -145,7 +159,7 @@ describe("CommandNeutralizer: the runner's two parsers", () => {
       assert.strictEqual(
         CommandNeutralizer.text(once),
         once,
-        Result.getOrThrowWith(S.encodeUnknownResult(UnknownJson)(text), identity)
+        Result.getOrThrowWith(UnknownValue.FromJson.encodeUnknownResult(text), identity)
       )
     }
   })
@@ -159,7 +173,7 @@ describe("CommandNeutralizer: exhaustive over a small alphabet, judged by the in
       assert.deepStrictEqual(
         commandLines(CommandNeutralizer.text(text)),
         [],
-        Result.getOrThrowWith(S.encodeUnknownResult(UnknownJson)(text), identity)
+        Result.getOrThrowWith(UnknownValue.FromJson.encodeUnknownResult(text), identity)
       )
     }
   })
@@ -170,7 +184,7 @@ describe("CommandNeutralizer: exhaustive over a small alphabet, judged by the in
       assert.deepStrictEqual(
         out,
         Str.split(LINE_BREAK)(text),
-        Result.getOrThrowWith(S.encodeUnknownResult(UnknownJson)(text), identity)
+        Result.getOrThrowWith(UnknownValue.FromJson.encodeUnknownResult(text), identity)
       )
     }
   })
@@ -184,7 +198,7 @@ describe("CommandNeutralizer: exhaustive over a small alphabet, judged by the in
           assert.strictEqual(
             out[index],
             line,
-            Result.getOrThrowWith(S.encodeUnknownResult(UnknownJson)(text), identity)
+            Result.getOrThrowWith(UnknownValue.FromJson.encodeUnknownResult(text), identity)
           )
       })
     }
@@ -196,7 +210,7 @@ describe("CommandNeutralizer: exhaustive over a small alphabet, judged by the in
       assert.strictEqual(
         CommandNeutralizer.text(once),
         once,
-        Result.getOrThrowWith(S.encodeUnknownResult(UnknownJson)(text), identity)
+        Result.getOrThrowWith(UnknownValue.FromJson.encodeUnknownResult(text), identity)
       )
     }
   })
@@ -206,7 +220,7 @@ describe("CommandNeutralizer: exhaustive over a small alphabet, judged by the in
       assert.deepStrictEqual(
         commandLines(CommandNeutralizer.text(text)),
         [],
-        Result.getOrThrowWith(S.encodeUnknownResult(UnknownJson)(text), identity)
+        Result.getOrThrowWith(UnknownValue.FromJson.encodeUnknownResult(text), identity)
       )
     }
   })

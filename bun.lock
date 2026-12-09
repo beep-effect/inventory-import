@@ -626,6 +626,7 @@
         "effect": "catalog:",
       },
       "devDependencies": {
+        "@beep/schema": "workspace:*",
         "@effect/vitest": "catalog:",
         "@types/node": "catalog:",
         "vitest": "catalog:",
