@@ -8,21 +8,23 @@ asked: chat
 options:
   - "Keep each hook's bare Effect.runPromise"
   - "A dedicated managed runtime for every Better Auth boundary"
-recommended: "Keep each hook's bare Effect.runPromise"
-answer: "for better auth hooks & other similar callbacks we should create a dedicated managed runtime and yield our runtime with the layer requirements like database etc so we get telemetry & other effect benefits on the boundaries."
+recommended: "A dedicated managed runtime for every Better Auth boundary"
+answer: "A dedicated managed runtime for every Better Auth boundary"
 decides: goals/better-auth-api#2
 ---
 
 # Auth callbacks run on a managed runtime
 
-**Question.** No question was put; I gave this direction in chat. The options above frame it against the standing
-design (each hook an Effect run with a bare `Effect.runPromise`, from part 4 of the
-[2026-11-26 decision](../../../explorations/ideal-architecture/DECISIONS.md)), which is why my answer is in my own
-words.
+**Question.** Asked in chat, not by dialog: how do Better Auth's hooks and callbacks run? The two labels above
+were written down afterwards for the record.
 
-**Answer.** "for better auth hooks & other similar callbacks we should create a dedicated managed runtime and yield
-our runtime with the layer requirements like database etc so we get telemetry & other effect benefits on the
-boundaries."
+**Answer.** I chose "A dedicated managed runtime for every Better Auth boundary"; the agent agreed after checking
+the hook runner (`hook` in `packages/drivers/better-auth/src/BetterAuth.hook.ts`, line 86) and confirming the gap. In my words: "for better
+auth hooks & other similar callbacks we should create a dedicated managed runtime and yield our runtime with the
+layer requirements like database etc so we get telemetry & other effect benefits on the boundaries."
+
+**Not chosen.** "Keep each hook's bare Effect.runPromise", the way hooks run under part 4 of the
+[2026-11-26 decision](../../../explorations/ideal-architecture/DECISIONS.md). Nobody recommended keeping it.
 
 **What it changes.** Today `hook` (`packages/drivers/better-auth/src/BetterAuth.hook.ts`, line 86) runs each hook
 with a bare `Effect.runPromise`, so a hook's Effect must need nothing (`R = never`): no tracer, no logger and no
