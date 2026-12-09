@@ -47,14 +47,14 @@ export declare namespace SpecFinding {
 }
 
 /**
- * The names a spec may import from the fixture, @beep/app-map/playwright: its test and its assertions
+ * The names a spec may import from the fixture, `@beep/app-map/playwright`: its test and its assertions
  *
  * @category models
  */
 // literal-case: names a spec imports from the fixture, matched against its source
 export const SpecImport = LiteralKit(["test", "expect"]).pipe(
   $I.annotate("SpecImport", {
-    description: "The names a spec may import from the fixture, @beep/app-map/playwright: its test and its assertions"
+    description: "The names a spec may import from the fixture, `@beep/app-map/playwright`: its test and its assertions"
   })
 )
 export type SpecImport = typeof SpecImport.Type
