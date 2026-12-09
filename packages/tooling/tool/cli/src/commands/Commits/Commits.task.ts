@@ -18,7 +18,8 @@ import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { readLine } from "../../Text.schema.ts"
-import { refusalsOf, stepsOf } from "./Commits.rules.ts"
+import { Runner } from "../Ci/Runner.service.ts"
+import { refusalsOf, reportOf, stepsOf } from "./Commits.rules.ts"
 import type { MessagedCommit } from "./Commits.schema.ts"
 import { CheckPlaces, CommitHeader, GoalPlan, messagedFormat, readMessagedCommits } from "./Commits.schema.ts"
 
@@ -124,4 +125,18 @@ export const check = Effect.fn("Commits.check")(function* (input: {
   )
   const refused = A.length(A.filter(lines, (one) => A.some(one, (line) => line.to === "Err")))
   return [...A.flatten(lines), out(`commits check ${input.range}: ${A.length(commits)} commits, ${refused} refused`)]
+})
+
+/**
+ * The check of `range`, written to the run's summary as a report, which never fails: how CI runs it on the commits a
+ * pull request adds while the check reports and does not yet enforce.
+ *
+ * @category programs
+ */
+export const report = Effect.fn("Commits.report")(function* (input: {
+  readonly range: string
+}): Effect.fn.Return<void, RepoError, Repo | Runner> {
+  const lines = yield* check(input)
+  const runner = yield* Runner
+  yield* runner.summary(reportOf({ range: input.range, lines }))
 })

@@ -107,6 +107,12 @@ jobs:
         env:
           BASE: HEAD^1
         run: bun run beep ci plan --github "$BASE"
+      # The commits a pull request adds (the merge's second parent's, beyond main), each checked for its type, its scope
+      # and its trailers and written to the run's summary. It reports and never fails the run until a week of reports
+      # reads clean.
+      - name: The commits this pull request adds, reported
+        if: github.event_name == 'pull_request'
+        run: bun run beep commits check --report HEAD^1..HEAD^2
 
   # Every root law of `bun run check` (`check laws`), on every change, documents included:
   # nothing a document can fail is left out (the format check, the documents' own check, the key scan, the private
