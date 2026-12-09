@@ -2,7 +2,7 @@
 type: Goal
 title: "app-mapping-tools"
 description: A guarded capture browser and the map commands around it, for mapping a web app whose code cannot be read (pages, components and states, requests and shapes, stack, regression flows), built for "a target app" and proved on this repository's own app and on fixtures.
-status: active
+status: done
 from: explorations/app-mapping-tools
 ---
 
@@ -104,8 +104,10 @@ Pull request 2:
       [Trial 1](history/trial-1-driver.md), [trial 2](history/trial-2-bunx.md), [trial 6](history/trial-6-source-maps.md#result).
 - [x] The `explorer` skill, walked on the own app from Claude Code, writes a state graph that
       `bun run beep map validate` accepts. [Accepted on December 8](history/2026-12-05-explorer-walk.md#map-validate-on-the-graph).
-- [ ] `@playwright/mcp` reads 0.0.86 in `.mcp.json`, `.codex/config.toml`, `.claude/agents/qa.md` and
+- [x] `@playwright/mcp` reads 0.0.86 in `.mcp.json`, `.codex/config.toml`, `.claude/agents/qa.md` and
       `docs/kit.md`; `bun run beep config-sync --check` passes.
+      [Step 15](history/trial-2-bunx.md); `config-sync` passed with 847 places agreeing in
+      [#1437's run](https://github.com/beep-effect/inventory-import/actions/runs/48302576693).
 
 Pull request 3:
 
@@ -129,10 +131,11 @@ Pull request 4:
 
 Pull request 5:
 
-- [ ] `packages/tooling/tool/app-map/test/Attack.slow.test.ts` passes: every attack of the brief's trial 7 is
+- [x] `packages/tooling/tool/app-map/test/Attack.slow.test.ts` passes: every attack of the brief's trial 7 is
       refused before it reaches the server, and the record list matches what the server logged.
-- [ ] `bun run beep map test --target <own-app target>` replays the flow the test skills wrote, with one worker and
-      a trace.
+      37 tests, hosted in [#1437's run](https://github.com/beep-effect/inventory-import/actions/runs/48302576693); [trial 7](history/2026-12-09-trial-7-green.md).
+- [x] `bun run beep map test --target <own-app target>` replays the flow the test skills wrote, with one worker and
+      a trace. [The replay](history/2026-12-05-map-test.md#the-replay).
 - [x] `bun run beep map stack` on a saved capture of the own app names its stack with the evidence for each
       finding, and sends no request but the one DNS query per apex.
       [The own-app run](history/2026-12-08-own-app-stack.md#result): React 19.3.1, React DOM 19.3.1, Radix UI,
@@ -142,10 +145,11 @@ Pull request 6:
 
 - [x] `history/` holds trial 8's record: the three layouts, the five questions, the tokens read and the answers.
       [Trial 8](history/trial-8-store-layout.md#result).
-- [ ] `bun run beep map validate --target <own-app target>` passes on the own app's map, and fails in a test when a
+- [x] `bun run beep map validate --target <own-app target>` passes on the own app's map, and fails in a test when a
       HAR, a trace, a screenshot or a session file is planted in the store. It
       [passed on the own app's map](history/2026-12-05-explorer-walk.md#map-validate-on-the-graph);
-      `packages/tooling/tool/app-map/test/Validate.test.ts`, which plants each raw kind, has not run yet.
+      `packages/tooling/tool/app-map/test/Validate.test.ts`, which plants each raw kind, passed its 18 tests in
+      [#1437's run](https://github.com/beep-effect/inventory-import/actions/runs/48302576693).
 - [x] `git ls-files` holds no HAR, trace, video, session file or browser profile outside the package's fixture
       folder. `map validate` read all 8,322 tracked files and
       [found none](history/2026-12-05-explorer-walk.md#map-validate-on-the-graph).
