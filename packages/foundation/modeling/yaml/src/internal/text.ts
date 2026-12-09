@@ -14,26 +14,38 @@ import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
 import { defect } from "@beep/utils/Defect"
 
 /** Source text with whitespace removed from both ends. */
-const Trimmed = S.String.pipe(S.decodeTo(S.String, SchemaTransformation.trim()))
+const Trimmed = S.String.pipe(
+  S.decodeTo(S.String, SchemaTransformation.trim()),
+  withStatics((schema) => ({ decodeResult: S.decodeResult(schema) }))
+)
 
 /** Source text with whitespace removed from its start. */
 const TrimmedStart = S.String.pipe(
-  S.decodeTo(S.String, SchemaTransformation.transform({ decode: Str.replace(/^\s+/, ""), encode: identity }))
+  S.decodeTo(S.String, SchemaTransformation.transform({ decode: Str.replace(/^\s+/, ""), encode: identity })),
+  withStatics((schema) => ({ decodeResult: S.decodeResult(schema) }))
 )
 
 /** Source text with whitespace removed from its end. */
 const TrimmedEnd = S.String.pipe(
-  S.decodeTo(S.String, SchemaTransformation.transform({ decode: Str.replace(/\s+$/, ""), encode: identity }))
+  S.decodeTo(S.String, SchemaTransformation.transform({ decode: Str.replace(/\s+$/, ""), encode: identity })),
+  withStatics((schema) => ({ decodeResult: S.decodeResult(schema) }))
 )
 
 /** Text in capitals, as YAML escapes and diagnostics spell hexadecimal digits. */
-const Capitals = S.String.pipe(S.decodeTo(S.String, SchemaTransformation.toUpperCase()))
+const Capitals = S.String.pipe(
+  S.decodeTo(S.String, SchemaTransformation.toUpperCase()),
+  withStatics((schema) => ({ decodeResult: S.decodeResult(schema) }))
+)
 
 /** Text in small letters, as the truthy rule compares spellings. */
-const SmallLetters = S.String.pipe(S.decodeTo(S.String, SchemaTransformation.toLowerCase()))
+const SmallLetters = S.String.pipe(
+  S.decodeTo(S.String, SchemaTransformation.toLowerCase()),
+  withStatics((schema) => ({ decodeResult: S.decodeResult(schema) }))
+)
 
 /**
  * The text with whitespace removed from both ends.
@@ -58,7 +70,7 @@ const SmallLetters = S.String.pipe(S.decodeTo(S.String, SchemaTransformation.toL
  * @category transformations
  */
 export const trimmed = (text: string): string =>
-  Result.match(S.decodeResult(Trimmed)(text), { onFailure: defect, onSuccess: identity })
+  Result.match(Trimmed.decodeResult(text), { onFailure: defect, onSuccess: identity })
 
 /**
  * The text with whitespace removed from its start.
@@ -82,7 +94,7 @@ export const trimmed = (text: string): string =>
  * @category transformations
  */
 export const trimmedStart = (text: string): string =>
-  Result.match(S.decodeResult(TrimmedStart)(text), { onFailure: defect, onSuccess: identity })
+  Result.match(TrimmedStart.decodeResult(text), { onFailure: defect, onSuccess: identity })
 
 /**
  * The text with whitespace removed from its end.
@@ -106,7 +118,7 @@ export const trimmedStart = (text: string): string =>
  * @category transformations
  */
 export const trimmedEnd = (text: string): string =>
-  Result.match(S.decodeResult(TrimmedEnd)(text), { onFailure: defect, onSuccess: identity })
+  Result.match(TrimmedEnd.decodeResult(text), { onFailure: defect, onSuccess: identity })
 
 /**
  * The text in capitals.
@@ -130,7 +142,7 @@ export const trimmedEnd = (text: string): string =>
  * @category transformations
  */
 export const capitals = (text: string): string =>
-  Result.match(S.decodeResult(Capitals)(text), { onFailure: defect, onSuccess: identity })
+  Result.match(Capitals.decodeResult(text), { onFailure: defect, onSuccess: identity })
 
 /**
  * The text in small letters.
@@ -154,7 +166,7 @@ export const capitals = (text: string): string =>
  * @category transformations
  */
 export const smallLetters = (text: string): string =>
-  Result.match(S.decodeResult(SmallLetters)(text), { onFailure: defect, onSuccess: identity })
+  Result.match(SmallLetters.decodeResult(text), { onFailure: defect, onSuccess: identity })
 
 /**
  * Whether the text holds only whitespace, or nothing.
