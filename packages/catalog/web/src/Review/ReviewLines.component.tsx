@@ -9,7 +9,6 @@ import * as A from "effect/Array"
 import * as O from "effect/Option"
 
 import { TriangleAlertIcon } from "lucide-react"
-import type * as React from "react"
 
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { readerWording } from "@inventory/client/Reader.atoms"
@@ -35,7 +34,6 @@ import { linesShownOf } from "./ReviewStep.atoms.ts"
 export type ReviewLinesProps = {
   readonly id: ImportId
   readonly canDecide: boolean
-  readonly waitingRef?: React.Ref<HTMLDivElement>
   readonly onSettle: (picks: ReadonlyArray<LinePick>) => void
 }
 
@@ -54,7 +52,7 @@ export function ReviewLines(props: ReviewLinesProps) {
   if (!A.isReadonlyArrayNonEmpty(groups)) return null
   return (
     <Alert
-      ref={props.waitingRef}
+      data-review-waiting={props.id}
       tabIndex={-1}
       role="group"
       aria-label={say(ReviewScreen.cases.LinesLabel.make({}))}

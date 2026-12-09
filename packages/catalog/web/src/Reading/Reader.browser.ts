@@ -11,7 +11,6 @@ import { identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Queue from "effect/Queue"
-import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
@@ -23,11 +22,6 @@ import { ReadMessage, isLast, stoppedSentence } from "./Reader.rules.ts"
 import { ReadRequest } from "./values/ReadRequest.value.ts"
 import { ReaderCause } from "./values/ReaderCause.value.ts"
 import { ReaderReply } from "./values/ReaderReply.value.ts"
-
-const decodeReply = S.decodeUnknownOption(ReaderReply)
-const isProgress = S.is(S.TaggedStruct("Progress", {}))
-const encodeStopped = S.encodeOption(ReaderCause)
-const encodeUnloaded = S.encodeOption(ChunkNotLoaded)
 
 /**
  * What the page says when the worker itself stopped (`worker.onerror`). An error with a message is the reader crashing
@@ -41,7 +35,7 @@ const stopped = ({ event, fileName }: { readonly event: Event; readonly fileName
   if (Str.isEmpty(message)) {
     const unloaded = ChunkNotLoaded.make({ cause: { message: "The reader's code did not load", where } })
     return unloaded.pipe(
-      encodeUnloaded,
+      ChunkNotLoaded.encodeOption,
       O.match({
         onNone: () => ReadMessage.Crashed({ message: stoppedSentence(fileName), cause: [] }),
         onSome: (error) => ReadMessage.Outdated({ error })
@@ -52,7 +46,7 @@ const stopped = ({ event, fileName }: { readonly event: Event; readonly fileName
   const defect = O.match(error, { onNone: () => ({ message: `${message} (${where}:${line})` }), onSome: identity })
   return ReadMessage.Crashed({
     message: stoppedSentence(fileName),
-    cause: Cause.die(defect).pipe(encodeStopped, O.match({ onNone: () => [], onSome: identity }))
+    cause: Cause.die(defect).pipe(ReaderCause.encodeOption, O.match({ onNone: () => [], onSome: identity }))
   })
 }
 
@@ -64,7 +58,7 @@ const stopped = ({ event, fileName }: { readonly event: Event; readonly fileName
 export const reader = (request: ReadRequest) =>
   Stream.callback<ReadMessage>(
     Effect.fnUntraced(function* (queue): Effect.fn.Return<void, never, Scope.Scope> {
-      const wire = yield* S.encodeEffect(ReadRequest)(request).pipe(
+      const wire = yield* ReadRequest.encodeEffect(request).pipe(
         Effect.catchTag("SchemaError", () =>
           Effect.die(Invariant.make({ message: "The request to the file reader did not encode" }))
         )
@@ -82,10 +76,10 @@ export const reader = (request: ReadRequest) =>
       yield* Effect.sync(() => {
         let lastRead = 0
         worker.onmessage = (event: MessageEvent<unknown>) => {
-          const reply = decodeReply(event.data)
+          const reply = ReaderReply.decodeUnknownOption(event.data)
           const message = O.isSome(reply)
             ? reply.value
-            : isProgress(event.data)
+            : ReaderReply.hasProgressTag(event.data)
               ? ReadMessage.Progress({ rowsRead: lastRead, rowsAbout: null, exact: false })
               : ReadMessage.Crashed({
                   message: "The file reader returned an invalid response. Choose the file again.",

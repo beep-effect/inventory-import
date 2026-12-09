@@ -117,6 +117,8 @@ export class MatchTakeBack extends S.Opaque<MatchTakeBack, { readonly brand: uni
    * decision: 2026-12-01-stored-import-records-new-writes-checked-old-read-leniently
    */
   static readonly toWrite = MatchTakeBack.check(namesItsRowsOnce)
+
+  static readonly decodeEffect = S.decodeEffect(this)
 }
 export declare namespace MatchTakeBack {
   /**

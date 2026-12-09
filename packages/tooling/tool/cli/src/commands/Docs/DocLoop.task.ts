@@ -18,6 +18,8 @@ import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { GitHub } from "../Pr/GitHub.service.ts"
@@ -35,7 +37,14 @@ import { docLoopWorkstation, docVerifierModel, reviewDocTargets, verifyDocFindin
 import type { FingerprintSource } from "./DocSource.rules.ts"
 import { stalePackage } from "./DocStale.task.ts"
 
-const proseLedger = S.String.check(S.isPattern(/^[a-f0-9]{64}$/)).pipe(S.Array, S.fromJsonString)
+const proseLedger = S.String.check(S.isPattern(/^[a-f0-9]{64}$/)).pipe(
+  S.Array,
+  S.fromJsonString,
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema),
+    encodeEffect: S.encodeEffect(schema)
+  }))
+)
 const encoder = new TextEncoder()
 const batchSize = 40
 const batchCharacters = 80_000
@@ -248,7 +257,7 @@ const pullRequestBody = (input: {
             "",
             "## Checks",
             "",
-            "- \`bun run check:changed\` passed before commit. The publication hook ran on push.",
+            "- `bun run check:changed` passed before commit. The publication hook ran on push.",
             ""
           ])
     ],
@@ -387,9 +396,9 @@ const readProseLedger = Effect.fn("Docs.readProseLedger")(function* (
   const existed = yield* repo.exists(prosePath)
   const originalLedger = existed ? yield* repo.text(prosePath) : ""
   const already = existed
-    ? yield* S.decodeEffect(proseLedger)(originalLedger).pipe(
-        Effect.mapError((error) => refused({ path: proseFile, message: error.message }))
-      )
+    ? yield* proseLedger
+        .decodeEffect(originalLedger)
+        .pipe(Effect.mapError((error) => refused({ path: proseFile, message: error.message })))
     : A.empty<string>()
   return { existed, originalLedger, already }
 })
@@ -502,9 +511,9 @@ export const runDocLoop = Effect.fn("Docs.runLoop")(function* (input: {
     { concurrency: 4 }
   )
   const hashes = A.sort(A.dedupe(A.map(A.flatten(nextProse), (target) => target.id)), Order.String)
-  const encoded = yield* S.encodeEffect(proseLedger)(hashes).pipe(
-    Effect.mapError((error) => refused({ path: proseFile, message: error.message }))
-  )
+  const encoded = yield* proseLedger
+    .encodeEffect(hashes)
+    .pipe(Effect.mapError((error) => refused({ path: proseFile, message: error.message })))
   const newLedger = `${encoded}\n`
   yield* Effect.forEach(
     modules,

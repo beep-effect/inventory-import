@@ -28,6 +28,7 @@ import {
 } from "../../Import/Import.rejection.ts"
 import * as GroupCounted from "../../Import/events/GroupCounted.event.ts"
 import { $I } from "../../internal/identity.ts"
+import { rejectionUnion } from "../../internal/rejectionUnion.ts"
 import { ActStanding } from "../../values/ActStanding.value.ts"
 import { Change } from "../../values/Change.value.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
@@ -73,7 +74,10 @@ export class Command extends Domain.Command(
   $I.named("UndoGroup", {
     description: "Take back the sender's own act on a group of rows, while it is the last group in force"
   })
-) {}
+) {
+  /** The rejection schemas this command declares, checked together at its caller. */
+  static readonly Rejection = rejectionUnion(this.rejects)
+}
 
 export declare namespace Command {
   /**

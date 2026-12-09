@@ -4,7 +4,10 @@
  * @packageDocumentation
  */
 
+import * as S from "effect/Schema"
+
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "./internal/identity.ts"
 
@@ -23,7 +26,12 @@ export const LocaleTag = LiteralKit(["en", "es", "es-MX", "en-XA"]).pipe(
   $I.annotate("LocaleTag", {
     description:
       "A language the app can be read in: English, Spanish, Spanish as written in Mexico, or the pseudo-locale made from the English"
-  })
+  }),
+  withStatics((schema) => ({
+    decodeUnknownOption: S.decodeUnknownOption(schema),
+    /** The pseudo-locale formats as English and changes only its words. */
+    intlLocale: schema.match({ en: () => "en", es: () => "es", "es-MX": () => "es-MX", "en-XA": () => "en" })
+  }))
 )
 export type LocaleTag = typeof LocaleTag.Type
 export declare namespace LocaleTag {
@@ -45,7 +53,10 @@ export const Shipped = LocaleTag.pick(["en", "es", "es-MX"]).pipe(
   $I.annotate("Shipped", {
     description:
       "A language a person can choose to read the app in: every language but the pseudo-locale, which only the development switch offers"
-  })
+  }),
+  withStatics((schema) => ({
+    decodeUnknownOption: S.decodeUnknownOption(schema)
+  }))
 )
 export type Shipped = typeof Shipped.Type
 export declare namespace Shipped {
@@ -86,8 +97,7 @@ export declare namespace Translated {
  *
  * @category converting
  */
-export const intlLocaleOf = (tag: LocaleTag): string =>
-  LocaleTag.match(tag, { en: () => "en", es: () => "es", "es-MX": () => "es-MX", "en-XA": () => "en" })
+export const intlLocaleOf = LocaleTag.intlLocale
 
 /**
  * Language tags used in requests, settings, and the development preview.

@@ -11,14 +11,14 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "./internal/identity.ts"
 
 /**
  * The scratchpad's folder, from the root: a workspace package where an idea is tried against the repository's
- * packages. The check, the build and a deploy never read it, and the laws on how code is written (tags, the form of
- * an import, a steady ref) leave it out by this name: they apply when code graduates into a package. Only the law
- * on secrets reads it, because publishing the repository also publishes the scratchpad.
+ * packages. The build and a deploy never read it; the check holds it to the same formatter, Effect diagnostics, lint
+ * and source laws as a package, so code graduates without rework.
  *
  * @category models
  */
@@ -266,6 +266,13 @@ export class Manifest extends S.Class<Manifest, { readonly brand: unique symbol 
   },
   { description: "The parts of a package.json the repository's rules read" }
 ) {
+  /** A `package.json`'s text read as its manifest. */
+  static readonly FromJson = S.fromJsonString(Manifest).pipe(
+    withStatics((codec) => ({
+      decodeEffect: S.decodeEffect(codec)
+    }))
+  )
+
   /** Dependency names in runtime, development, and peer order, including repeats. */
   static readonly dependencyNames = (manifest: Manifest): ReadonlyArray<string> =>
     A.flatMap([manifest.dependencies, manifest.devDependencies, manifest.peerDependencies], R.keys)
@@ -308,7 +315,13 @@ export class StrictCeiling extends S.Class<StrictCeiling, { readonly brand: uniq
     ceiling: S.Int.pipe(S.annotateKey({ description: "The recorded count: it only ever falls" }))
   },
   { description: "The recorded count of style findings in a package's own code" }
-) {}
+) {
+  static readonly FromJson = S.fromJsonString(StrictCeiling).pipe(
+    withStatics((codec) => ({
+      encodeResult: S.encodeResult(codec)
+    }))
+  )
+}
 
 export declare namespace StrictCeiling {
   /**

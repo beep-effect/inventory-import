@@ -7,7 +7,7 @@ import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import type { Stream } from "../src/Report.schema.ts"
 import { render } from "../src/Report.schema.ts"
-import { refCallbacks, refCallbacksSentence } from "../src/commands/Laws/RefCallbacks.check.ts"
+import { RefCallbacksFinding, refCallbacks } from "../src/commands/Laws/RefCallbacks.check.ts"
 import { inTree, json, printed } from "./support/tree.ts"
 
 // git answers "every file git would commit", so the folder is made a repository first.
@@ -15,7 +15,7 @@ const inRepository = Effect.gen(function* () {
   const repo = yield* Repo
   yield* repo.run("git", ["init", "-q"])
   const found = yield* refCallbacks()
-  return render(refCallbacksSentence)(found)
+  return render(RefCallbacksFinding.refCallbacksSentence)(found)
 })
 
 /** The places a report refuses, each as "file:line  the first words of why". */
@@ -518,7 +518,7 @@ describe("laws ref-callbacks", () => {
       // Not made a repository: git answers with an error, not with an empty list.
       const report = yield* inTree(
         { "src/List.tsx": perDraw },
-        Effect.map(refCallbacks(), render(refCallbacksSentence))
+        Effect.map(refCallbacks(), render(RefCallbacksFinding.refCallbacksSentence))
       )
       expect(report.failed).toBe(true)
       expect(printed(report)[1]).toContain("git could not list the screens")

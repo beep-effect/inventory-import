@@ -3,7 +3,8 @@
  * holds them (decision 22). The import's view, its review and its acts each ask this one rule, so each refuses the
  * same people: a member of another organization, whoever names an import no file was staged for, and a member removed
  * since their session was read. The member record is read through the kernel's `SessionLookup`, which the caller
- * resolves when its Layer is built and passes in, so the rule asks for no service.
+ * resolves when its Layer is built and passes in, so the rule asks for no service; `requireReader`, which the import's
+ * queries open with, reads the actor from `CurrentActor`.
  *
  * @packageDocumentation
  */
@@ -16,6 +17,7 @@ import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import type { Actor } from "../Actor/Actor.context.ts"
+import { CurrentActor } from "../Actor/Actor.context.ts"
 import { ImportNotFound, NoImportThere } from "./Import.rejection.ts"
 import * as ImportState from "./Import.state.ts"
 
@@ -90,4 +92,21 @@ export const mayRead = Effect.fn("ImportReader.mayRead")(function* (read: {
     organizationId: OrganizationId.make(actor.organizationId)
   })
   return O.isSome(stillIn)
+})
+
+/**
+ * The actor, read from `CurrentActor`, when they may read the import: anybody else is answered as for an import that
+ * is not there.
+ *
+ * @category predicates
+ */
+export const requireReader = Effect.fn("ImportReader.requireReader")(function* (read: {
+  readonly state: ImportState.State
+  readonly sessions: SessionLookupShape
+}): Effect.fn.Return<Actor, ImportNotFound | StorageUnavailable, CurrentActor> {
+  const actor = yield* CurrentActor
+  if (!(yield* mayRead({ organization: organizationOf(read.state), actor, sessions: read.sessions }))) {
+    return yield* notThere
+  }
+  return actor
 })

@@ -31,7 +31,9 @@ class FixerReport extends S.Opaque<FixerReport, { readonly brand: unique symbol 
       S.annotateKey({ description: "One replacement for each confirmed finding" })
     )
   }).pipe($I.annotate("FixerReport", { description: "The fixer's replacements for the confirmed findings" }))
-) {}
+) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(FixerReport)
+}
 
 /**
  * One confirmed finding with enough source and documentation to compose a replacement.
@@ -85,7 +87,7 @@ export const proposeDocFixes = Effect.fn("Docs.proposeDocFixes")(function* (inpu
     input: { findings },
     output: S.Struct(FixerReport.fields)
   })
-  const { replacements } = yield* S.decodeUnknownEffect(FixerReport)(payload).pipe(
+  const { replacements } = yield* FixerReport.decodeUnknownEffect(payload).pipe(
     Effect.mapError(() => refuse("The fixer did not return the expected replacements"))
   )
   const ids = A.map(findings, (finding) => finding.id)

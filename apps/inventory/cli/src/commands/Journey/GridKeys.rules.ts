@@ -15,6 +15,7 @@ import * as Str from "effect/String"
 
 import { diagnosticPath } from "@beep/cli-help/DiagnosticPath"
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 
 import { $I } from "../../../../src/internal/identity.ts"
 
@@ -130,7 +131,8 @@ export const caseCount = A.length(cases) * A.length(editors) * 2 * A.length(dela
 export const NamedKey = LiteralKit(["F2", "Escape", "Control+z"]).pipe(
   $I.annotate("NamedKey", {
     description: "A key the journey presses rather than types"
-  })
+  }),
+  withStatics((schema) => ({ decodeUnknownOption: S.decodeUnknownOption(schema) }))
 )
 
 /** One key of {@link NamedKey}. */
@@ -140,13 +142,6 @@ export type NamedKey = typeof NamedKey.Type
 export declare namespace NamedKey {
   export type Encoded = NamedKey
 }
-
-/**
- * The key `key` names when it is pressed (F2, Escape, Control+z); none when it is text to type.
- *
- * @category rules
- */
-export const namedKey = (key: string): O.Option<NamedKey> => S.decodeUnknownOption(NamedKey)(key)
 
 /**
  * The key that keeps an edit: Enter keeps a text, number or url editor's value; the long-text editor keeps its value
@@ -193,7 +188,7 @@ export const typedAt = (delay: Duration.Duration): ReadonlyArray<Typed> =>
   )
 
 /** What the list showed for a cell, as `null` reads when it showed nothing. */
-const shown = (after: O.Option<string>): string => O.match(after, { onNone: () => "null", onSome: (text) => text })
+const shown = (after: O.Option<string>): string => O.getOrElse(after, () => "null")
 
 /**
  * The line printed for a cell typed on: whether it holds exactly what it must, the pause, the case, the column and what

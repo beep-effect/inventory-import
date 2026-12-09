@@ -11,7 +11,7 @@ import * as A from "@beep/utils/Array";
 import * as HashSet from "effect/HashSet";
 import * as P from "effect/Predicate";
 import * as S from "effect/Schema";
-import { deriveKeys, literalKey, literalKitBuilders, makeMatch, makeMatchOrElse } from "./internal/builders.ts";
+import { deriveKeys, literalKey, literalKitBuilders, makeMatch, makeMatchOrElse, withKeyedGuards } from "./internal/builders.ts";
 import { LiteralKitEmptySubsetError, LiteralKitTaggedUnionLiteralError } from "./LiteralKit.errors.ts";
 import type * as SchemaAST from "effect/SchemaAST";
 import type * as Struct from "effect/Struct";
@@ -309,7 +309,7 @@ type LiteralKitHelpers<L extends LiteralTuple> = Pick<
 export interface LiteralKit<L extends LiteralTuple> extends S.Literals<L> {
   readonly anyOf: AnyOfFn<L[number]>;
   readonly Enum: EnumType<L>;
-  readonly is: IsGuards<L>;
+  readonly is: (<I>(input: I) => input is I & L[number]) & IsGuards<L>;
   readonly match: MatchFn<L>;
   readonly matchOrElse: MatchOrElseFn<L>;
   readonly omit: OmitFn<L>;
@@ -325,7 +325,8 @@ export interface LiteralKit<L extends LiteralTuple> extends S.Literals<L> {
  *
  * The kit is `Schema.Literals(literals)` with keyed helpers attached:
  *
- * - `Kit.Enum.key` is the member itself; `Kit.is.key` is its type guard.
+ * - `Kit.Enum.key` is the member itself and `Kit.is.key` is its type guard.
+ *   Call `Kit.is(input)` to check against the whole schema.
  * - `Kit.anyOf([a, b])` snapshots the selection. A readonly tuple of individual
  *   literals narrows a kit value in either branch. Dynamic selections return
  *   a boolean, since they can omit values allowed by their element type.
@@ -448,9 +449,9 @@ export function LiteralKit<const L extends Literals>(literals: L): LiteralKit<L>
       : defect(LiteralKitEmptySubsetError.make({ operation: "omit", literals, argument: dropped }));
   };
 
-  const helpers: LiteralKitHelpers<L> = {
+  const guards = literalKitBuilders.guards(literals, keys) as IsGuards<L>;
+  const helpers: Omit<LiteralKitHelpers<L>, "is"> = {
     Enum: literalKitBuilders.enum(literals, keys) as EnumType<L>,
-    is: literalKitBuilders.guards(literals, keys) as IsGuards<L>,
     anyOf: <const Members extends ReadonlyArray<L[number]>>(members: Members) => {
       const selected = A.copy(members);
       return (value: L[number]): value is Members[number] => A.contains(selected, value);
@@ -462,5 +463,8 @@ export function LiteralKit<const L extends Literals>(literals: L): LiteralKit<L>
     toTaggedUnion: toTaggedUnion as unknown as LiteralKit<L>["toTaggedUnion"],
   };
 
-  return literalKitBuilders.attachStatics(base, () => helpers) as LiteralKit<L>;
+  return literalKitBuilders.attachStatics(base, (schema) => ({
+    ...helpers,
+    is: withKeyedGuards({ schema, guards }),
+  })) as LiteralKit<L>;
 }

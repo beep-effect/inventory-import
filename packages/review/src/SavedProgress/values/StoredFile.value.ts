@@ -42,7 +42,9 @@ export class StoredFile extends S.Opaque<StoredFile, { readonly brand: unique sy
       S.annotateKey({ description: "The sheet the person picked; null for the first read" })
     )
   }).pipe($I.annotate("StoredFile", { description: "The file the person chose" }))
-) {}
+) {
+  static readonly decodeOption = S.decodeOption(this)
+}
 export declare namespace StoredFile {
   /**
    * `StoredFile` as it is stored.

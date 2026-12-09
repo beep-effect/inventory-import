@@ -14,6 +14,7 @@ import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
 import { XlsxContainer } from "@beep/xlsx/XlsxDiagnostic"
 
 import { FileProblem, fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
@@ -118,22 +119,28 @@ const FileHeader = S.Trim.pipe(
   S.decode(SchemaTransformation.toLowerCase()),
   $I.annotate("FileHeader", {
     description: "A file header compared without surrounding spaces or letter case"
-  })
+  }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
 )
-const readHeader = S.decodeOption(FileHeader)
 const FileExtension = S.String.pipe(
   S.decode(SchemaTransformation.toLowerCase()),
   $I.annotate("FileExtension", {
     description: "The file extension compared without letter case"
-  })
+  }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
 )
-const readExtension = S.decodeOption(FileExtension)
 const PlainTextHeading = S.Trim.check(S.isMaxLength(60)).pipe(
   $I.annotate("PlainTextHeading", {
     description: "A plain text table heading, at most sixty characters without surrounding spaces"
-  })
+  }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
 )
-const readPlainTextHeading = S.decodeOption(PlainTextHeading)
 
 /**
  * The file's real format from its first bytes: text to read as CSV, a file that is plainly something else, or an
@@ -169,7 +176,7 @@ export const sniff: {
 } = dual(2, (fileName: string, bytes: Uint8Array): Sniffed => {
   if (startsWith(bytes, zip) || startsWith(bytes, ole)) return Sniffed.cases.Archive.make({})
   for (const [magic, what] of others) if (startsWith(bytes, magic)) return refuse(fileName, what, O.none())
-  const head = readHeader(new TextDecoder("utf-8").decode(bytes.subarray(0, 512)))
+  const head = FileHeader.decodeOption(new TextDecoder("utf-8").decode(bytes.subarray(0, 512)))
   if (
     O.exists(
       head,
@@ -243,10 +250,12 @@ const formatOf: {
 )
 
 const extensionOf = (fileName: string): O.Option<string> =>
-  O.flatMap(O.fromNullOr(/\.([^.]+)$/.exec(fileName)), (parts) => O.flatMap(O.fromUndefinedOr(parts[1]), readExtension))
+  O.flatMap(O.fromNullOr(/\.([^.]+)$/.exec(fileName)), (parts) =>
+    O.flatMap(O.fromUndefinedOr(parts[1]), FileExtension.decodeOption)
+  )
 
 // The reader's notes that name rows short of the heading or past it.
-const isRaggedNote = S.is(NoteKind.pick(["ShortRows", "ExtraCells"]))
+const isRaggedNote = NoteKind.pick(["ShortRows", "ExtraCells"]).is
 
 /**
  * Whether text read as CSV holds a table: at least two columns, headings short enough to be names, and most rows
@@ -255,7 +264,7 @@ const isRaggedNote = S.is(NoteKind.pick(["ShortRows", "ExtraCells"]))
 const looksLikeTable = (table: SpreadsheetTable): boolean => {
   const width = table.columns.length
   if (A.isReadonlyArrayEmpty(table.rows) || width < 2) return false
-  if (A.some(table.columns, (column) => O.isNone(readPlainTextHeading(column.label)))) return false
+  if (A.some(table.columns, (column) => O.isNone(PlainTextHeading.decodeOption(column.label)))) return false
   // Rows come padded to the heading's width; the reader's notes name the ones that were short or too long.
   const ragged = A.dedupe(A.flatMap(table.notes, (note) => (isRaggedNote(note.kind) ? note.rows : [])))
   return (table.rows.length - ragged.length) * 2 > table.rows.length
@@ -273,7 +282,9 @@ class FileMetadata extends S.Opaque<FileMetadata, { readonly brand: unique symbo
       description: "Native file metadata used to admit a spreadsheet before reading its body"
     })
   )
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(this)
+}
 
 /**
  * Reads a chosen .csv or .xlsx into one table the rest of the app imports from. Fails with a `FileProblem` that
@@ -288,7 +299,7 @@ export const readSpreadsheet = Effect.fn("Spreadsheet.read")(function* (
 ): Effect.fn.Return<SpreadsheetTable, FileProblem | FileMoved | ChunkNotLoaded> {
   const { file } = input
   const metadata = { name: file.name, size: file.size }
-  const { name: fileName, size } = yield* S.decodeEffect(FileMetadata)(metadata).pipe(
+  const { name: fileName, size } = yield* FileMetadata.decodeEffect(metadata).pipe(
     // A browser's File has a name and a whole count of bytes: only an empty one is refused, and is the file's problem.
     Effect.catchTag("SchemaError", () =>
       metadata.size === 0

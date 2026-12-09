@@ -17,6 +17,7 @@ import type * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../internal/identity.ts"
 import { LinkField } from "./DocumentType.schema.ts"
@@ -66,7 +67,39 @@ export declare namespace FileLine {
 }
 
 const fileKey = RootPath.pipe(S.annotateKey({ description: "The document, from the repository's root" }))
+
 const lineKey = FileLine.pipe(S.annotateKey({ description: "The line, counted from 1 at the top of the file" }))
+
+/**
+ * The key of a count the corpus reader reports, with what it counts as `description`.
+ *
+ * @category constructors
+ */
+export const countKey = (description: string) =>
+  S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(S.annotateKey({ description }))
+
+/**
+ * The fields of what the corpus reader finds in one document: a frontmatter block that is no YAML mapping, a link to
+ * a path where nothing is, and a document it could not read.
+ *
+ * @category models
+ */
+export const documentFindingFields = () => ({
+  Unparsed: {
+    file: fileKey,
+    line: lineKey,
+    reason: S.NonEmptyString.pipe(S.annotateKey({ description: "Why the block is no YAML mapping" }))
+  },
+  Missing: {
+    file: fileKey,
+    line: lineKey,
+    written: S.NonEmptyString.pipe(S.annotateKey({ description: "The link's destination as written" }))
+  },
+  Unread: {
+    file: fileKey,
+    reason: S.NonEmptyString.pipe(S.annotateKey({ description: "Why it could not be read" }))
+  }
+})
 const anchorKey = S.Option(S.NonEmptyString).pipe(
   S.annotateKey({ description: "What follows the link's #, when it names a part of its target" })
 )
@@ -84,7 +117,10 @@ const anchorKey = S.Option(S.NonEmptyString).pipe(
  */
 // literal-case: the names of the repository's document folders
 export const CorpusFolder = LiteralKit(["docs", "goals", "explorations", "decisions"]).pipe(
-  $I.annotate("CorpusFolder", { description: "A folder whose Markdown files are documents of the corpus" })
+  $I.annotate("CorpusFolder", { description: "A folder whose Markdown files are documents of the corpus" }),
+  withStatics((schema) => ({
+    decodeUnknownOption: S.decodeUnknownOption(schema)
+  }))
 )
 
 export type CorpusFolder = typeof CorpusFolder.Type
@@ -108,7 +144,14 @@ export declare namespace CorpusFolder {
  * @category models
  */
 export const FrontmatterHolds = LiteralKit(["Empty", "Scalar", "List"]).pipe(
-  $I.annotate("FrontmatterHolds", { description: "Nothing, one value or a list, where a mapping was wanted" })
+  $I.annotate("FrontmatterHolds", { description: "Nothing, one value or a list, where a mapping was wanted" }),
+  withStatics((schema) => ({
+    holdsSentence: schema.match({
+      Empty: () => "it is empty",
+      Scalar: () => "YAML reads it as one value",
+      List: () => "YAML reads it as a list"
+    })
+  }))
 )
 
 export type FrontmatterHolds = typeof FrontmatterHolds.Type
@@ -797,7 +840,12 @@ export const Edge = S.TaggedUnion({
     line: lineKey,
     anchor: anchorKey
   }
-}).pipe($I.annotate("Edge", { description: "One document pointing at another" }))
+}).pipe(
+  $I.annotate("Edge", { description: "One document pointing at another" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
+)
 
 export type Edge = typeof Edge.Type
 

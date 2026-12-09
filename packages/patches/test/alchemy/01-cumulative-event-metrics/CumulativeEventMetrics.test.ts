@@ -16,6 +16,7 @@ import * as Eq from "effect/Equal"
 import * as Layer from "effect/Layer"
 import * as Metric from "effect/Metric"
 import * as O from "effect/Option"
+import * as Struct from "effect/Struct"
 import * as Tracer from "effect/Tracer"
 import * as Headers from "effect/http/Headers"
 import * as HttpBody from "effect/http/HttpBody"
@@ -49,7 +50,7 @@ const runtime = (settings: Record<string, string>) =>
 it.effect(
   "leaves the registry unset for custom or log telemetry without a bound metrics destination",
   Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-    const tracer = Tracer.make({ ...Tracer.nativeTracer })
+    const tracer = Tracer.make(Struct.assign(Tracer.nativeTracer, {}))
     const custom = Layer.succeed(Tracer.Tracer, tracer)
     const http = HttpClient.make((request) =>
       Effect.succeed(HttpClientResponse.fromWeb(request, new Response(null, { status: 200 })))

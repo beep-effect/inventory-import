@@ -28,6 +28,7 @@ import {
 } from "../../Import/Import.rejection.ts"
 import * as GroupCounted from "../../Import/events/GroupCounted.event.ts"
 import { $I } from "../../internal/identity.ts"
+import { rejectionUnion } from "../../internal/rejectionUnion.ts"
 import { Change, RedoneChange } from "../../values/Change.value.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
 import { Label } from "../../values/Label.value.ts"
@@ -96,7 +97,12 @@ export class Command extends Domain.Command(
   $I.named("DecideGroup", {
     description: "Decide a group of rows as one act, from a screen that has every change of the import"
   })
-) {}
+) {
+  /** The rejection schemas this command declares, checked together at its caller. */
+  static readonly Rejection = rejectionUnion(this.rejects)
+
+  static readonly is = S.is(this)
+}
 
 export declare namespace Command {
   /**

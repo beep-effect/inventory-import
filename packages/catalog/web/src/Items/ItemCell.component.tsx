@@ -213,6 +213,28 @@ export const ItemCellTags = ({ row }: ItemCellTagsProps) =>
       {A.join(row.original.tags, ", ")}
     </span>
   )
+/** A day of the item as its ISO date, or Not set when it has none. */
+const dayOrNotSet = (day: O.Option<DateTime.Utc>) =>
+  O.match(day, {
+    onNone: () => <NotSet />,
+    onSome: (day) => <span className="tabular-nums">{DateTime.formatIsoDateUtc(day)}</span>
+  })
+/**
+ * The inventory row supplying the aisle label cell.
+ *
+ * @category models
+ */
+export type ItemCellAisleLabelProps = ItemCellRow
+/**
+ * Show where on the floor the item is kept, or mark it as unset.
+ *
+ * @category constructors
+ */
+export const ItemCellAisleLabel = ({ row }: ItemCellAisleLabelProps) =>
+  O.match(row.original.aisleLabel, {
+    onNone: () => <NotSet />,
+    onSome: (label) => <span className="truncate">{label}</span>
+  })
 /**
  * The inventory row supplying the first receipt date cell.
  *
@@ -224,11 +246,7 @@ export type ItemCellFirstReceivedProps = ItemCellRow
  *
  * @category constructors
  */
-export const ItemCellFirstReceived = ({ row }: ItemCellFirstReceivedProps) =>
-  O.match(row.original.firstReceivedOn, {
-    onNone: () => <NotSet />,
-    onSome: (day) => <span className="tabular-nums">{DateTime.formatIsoDateUtc(day)}</span>
-  })
+export const ItemCellFirstReceived = ({ row }: ItemCellFirstReceivedProps) => dayOrNotSet(row.original.firstReceivedOn)
 /**
  * The inventory row supplying the discontinuation date cell.
  *
@@ -241,10 +259,7 @@ export type ItemCellDiscontinuedProps = ItemCellRow
  * @category constructors
  */
 export const ItemCellDiscontinued = ({ row }: ItemCellDiscontinuedProps) =>
-  O.match(discontinuedOn(row.original.stocking), {
-    onNone: () => <NotSet />,
-    onSome: (day) => <span className="tabular-nums">{DateTime.formatIsoDateUtc(day)}</span>
-  })
+  dayOrNotSet(discontinuedOn(row.original.stocking))
 /**
  * The inventory row supplying the dimensions cell.
  *

@@ -1,0 +1,823 @@
+/**
+ * What `ci relevance` decides, as pure functions: which runs of `ci.yml` belong to a merged pull request, what each of
+ * their jobs is to the change by the plan's partition rules, what each timed task is to it by the inputs turbo hashed,
+ * how a job's billed minutes are shared among its tasks, each pull request's minutes by event and cause, the window's
+ * totals against the lines, and the lines it prints.
+ *
+ * **Details**
+ *
+ * A job is reached when the plan, asked as for a pull request with the pull request's paths, allocates one of the
+ * partitions its name holds; that is the plan's rule today, over the workspaces of the checkout the report runs in. A
+ * task is reached when a changed path is among the files turbo hashed for it in that run, or a task it waits for is
+ * reached. A task listed by name as reading the whole tree counts as reached and is shown apart.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
+import * as Duration from "effect/Duration"
+import { pipe } from "effect/Function"
+import * as HashSet from "effect/HashSet"
+import * as Num from "effect/Number"
+import * as O from "effect/Option"
+import * as Order from "effect/Order"
+import * as R from "effect/Record"
+import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
+
+import { alignedRows, groupedCount } from "../../internal/reportFormatting.ts"
+import type { ProfilePackage, TaskRead } from "../Check/CheckProfile.schema.ts"
+import { ChangeRead } from "../Check/CheckProfile.schema.ts"
+import type { Partition, PartitionId } from "../Check/CiPartition.schema.ts"
+import { planFor } from "../Check/CiPlan.rules.ts"
+import { WholeTreeLaw } from "../Check/WholeTreeLaws.schema.ts"
+import { requiredNames } from "./Census.rules.ts"
+import type { CensusSpan, RunRead, WorkflowJob, WorkflowRun } from "./Census.schema.ts"
+import { CiEvent } from "./Census.schema.ts"
+import { billedMinutes, classOf, pullRequestOf } from "./CensusPulls.rules.ts"
+import type { PullRequestRead } from "./CensusPulls.schema.ts"
+import { PullChangeClass } from "./CensusPulls.schema.ts"
+import { CallPlan } from "./CensusQuota.schema.ts"
+import type { JobTimes, RunTimes, TurboRunTimes } from "./Relevance.schema.ts"
+import {
+  Causes,
+  DocumentsCost,
+  EventRelevance,
+  JobVerdict,
+  PullRelevance,
+  RelevanceReport,
+  RelevanceTotals,
+  TaskFacts,
+  TaskVerdict
+} from "./Relevance.schema.ts"
+
+/**
+ * The planning job's name in `ci.yml`: its minutes are billed and never irrelevant.
+ *
+ * @category constants
+ */
+export const planningJob = "The plan of this run"
+
+/**
+ * The share of billed minutes a week may spend on work its changes could not fail: 10%.
+ *
+ * @category constants
+ */
+export const irrelevantLine = 0.1
+
+/**
+ * The billed minutes a documents-only change may cost at the week's median: 5.
+ *
+ * @category constants
+ */
+export const documentsLine = 5
+
+/** The lockfile: a change to it changes the hash of what every task installs. */
+const lockfile = "bun.lock"
+
+/** Whether one event's verdict is one of the merged pull request's. */
+const sameNumber = (number: number) => (pull: PullRequestRead) => pull.number === number
+
+/**
+ * The pull request a merge group's run is for, read from the queue's branch, `gh-readonly-queue/<base>/pr-<n>-<sha>`.
+ *
+ * @category getters
+ */
+export const mergeGroupPull = (run: WorkflowRun): O.Option<number> =>
+  pipe(
+    run.head_branch,
+    O.flatMap((branch) => O.fromNullishOr(/^gh-readonly-queue\/.+\/pr-(\d+)-[0-9a-f]+$/.exec(branch))),
+    O.flatMap((match) => A.get(match, 1)),
+    O.map(Number)
+  )
+
+/** How long before a merge its push run may be made, the clocks of two services apart. */
+const pushBefore = Duration.minutes(1)
+
+/** How long after a merge its push run may be made. */
+const pushAfter = Duration.minutes(15)
+
+/** The merged pull request whose merge is the latest at or before a run's making, a minute's slack allowed. */
+const latestMergeBefore = (input: {
+  readonly run: WorkflowRun
+  readonly pulls: ReadonlyArray<PullRequestRead>
+}): O.Option<PullRequestRead> =>
+  pipe(
+    input.pulls,
+    A.filter((pull) =>
+      O.exists(pull.mergedAt, (merged) =>
+        DateTime.isLessThanOrEqualTo(merged, DateTime.addDuration(input.run.created_at, pushBefore))
+      )
+    ),
+    A.sort(
+      Order.mapInput(Order.flip(DateTime.Order), (pull: PullRequestRead) =>
+        O.getOrElse(pull.mergedAt, () => pull.createdAt)
+      )
+    ),
+    A.head
+  )
+
+/**
+ * The push run on `main` a merge made: the first push run on `main` made from a minute before the merge to fifteen
+ * minutes after it, when no other merge came between. None when there is none.
+ *
+ * **Details**
+ *
+ * The listing names no commit, so the merge is matched by time. A push run belongs to the latest merge at or before
+ * it, so two merges within the same minutes never count one push twice: the earlier gets none.
+ *
+ * @category getters
+ */
+export const pushRunOf = (input: {
+  readonly pull: PullRequestRead
+  readonly runs: ReadonlyArray<WorkflowRun>
+  readonly pulls: ReadonlyArray<PullRequestRead>
+}): O.Option<WorkflowRun> =>
+  O.flatMap(input.pull.mergedAt, (merged) =>
+    pipe(
+      input.runs,
+      A.filter(
+        (run) =>
+          run.event === CiEvent.Enum.push &&
+          O.contains(run.head_branch, "main") &&
+          DateTime.between(run.created_at, {
+            minimum: DateTime.subtractDuration(merged, pushBefore),
+            maximum: DateTime.addDuration(merged, pushAfter)
+          })
+      ),
+      A.sort(Order.mapInput(DateTime.Order, (run: WorkflowRun) => run.created_at)),
+      A.head,
+      O.filter((run) =>
+        O.exists(latestMergeBefore({ run, pulls: input.pulls }), (owner) => owner.number === input.pull.number)
+      )
+    )
+  )
+
+/**
+ * The runs of a merged pull request, each with its event: its own pull request runs (the census's rule: its branch,
+ * made in its life), its merge groups' runs (by the queue's branch) and the push its merge made.
+ *
+ * @category getters
+ */
+export const runsOfPull = (input: {
+  readonly pull: PullRequestRead
+  readonly runs: ReadonlyArray<WorkflowRun>
+  readonly pulls: ReadonlyArray<PullRequestRead>
+}): ReadonlyArray<WorkflowRun> => {
+  const own = A.filter(
+    input.runs,
+    (run) =>
+      run.event === CiEvent.Enum.pull_request &&
+      O.exists(pullRequestOf({ run, pulls: input.pulls }), sameNumber(input.pull.number))
+  )
+  const groups = A.filter(
+    input.runs,
+    (run) => run.event === CiEvent.Enum.merge_group && O.contains(mergeGroupPull(run), input.pull.number)
+  )
+  return pipe(own, A.appendAll(groups), A.appendAll(O.toArray(pushRunOf(input))))
+}
+
+/** The partitions a job's name holds: a matrix row names its partitions joined by " + ". */
+const partitionsNamed = (input: { readonly name: string; readonly table: ReadonlyArray<Partition> }) =>
+  A.map(Str.split(" + ")(input.name), (part) => A.findFirst(input.table, (partition) => partition.name === part))
+
+/**
+ * What a job is to a change: the planning job, a required gate, or by the partitions its name holds, reached when the
+ * plan allocates one of them, not reached when it allocates none, and unmapped when the table holds a part not.
+ *
+ * @category getters
+ */
+export const jobVerdict = (input: {
+  readonly name: string
+  readonly allocated: ReadonlyArray<PartitionId>
+  readonly table: ReadonlyArray<Partition>
+}): JobVerdict => {
+  if (input.name === planningJob) return JobVerdict.Enum.Planning
+  if (A.contains(requiredNames, input.name)) return JobVerdict.Enum.Gate
+  const named = partitionsNamed(input)
+  if (!A.every(named, O.isSome)) return JobVerdict.Enum.Unmapped
+  return A.some(A.getSomes(named), (partition) => A.contains(input.allocated, partition.id))
+    ? JobVerdict.Enum.Reached
+    : JobVerdict.Enum.NotReached
+}
+
+/**
+ * The artifact a job's turbo times are kept under, as the plan names it for the matrix row: its one partition's that
+ * keeps times, else one named by the ids of all of them. None when no partition of it keeps times, or its name is not
+ * the table's.
+ *
+ * @category getters
+ */
+export const timesArtifactOf = (input: {
+  readonly name: string
+  readonly table: ReadonlyArray<Partition>
+}): O.Option<string> => {
+  const named = partitionsNamed(input)
+  if (!A.every(named, O.isSome)) return O.none()
+  const members = A.getSomes(named)
+  const kept = A.flatMap(members, (partition) => O.toArray(partition.runner.times))
+  if (!A.isReadonlyArrayNonEmpty(kept)) return O.none()
+  return kept.length === 1
+    ? O.some(A.headNonEmpty(kept))
+    : O.some(
+        `turbo-runs-${A.join(
+          A.map(members, (partition) => partition.id),
+          "-"
+        )}`
+      )
+}
+
+/**
+ * Whether a job ran every task again whatever the cache held: a merge group's job whose partition's runner forces, as
+ * the workflow gives a merge group `--force` (a runner may pass it on without turbo writing it back in its command).
+ *
+ * @category predicates
+ */
+export const forcedJob = (input: {
+  readonly name: string
+  readonly event: string
+  readonly table: ReadonlyArray<Partition>
+}): boolean =>
+  input.event === CiEvent.Enum.merge_group &&
+  A.some(A.getSomes(partitionsNamed(input)), (partition) => partition.runner.forced)
+
+/**
+ * The partitions the plan allocates for a pull request's change, asked as a pull request is, over the workspaces and
+ * task inputs given. A change whose paths were not all read is unread, and the plan runs everything for it.
+ *
+ * @category getters
+ */
+export const allocatedFor = (input: {
+  readonly pull: PullRequestRead
+  readonly packages: ReadonlyArray<ProfilePackage>
+  readonly taskReads: ReadonlyArray<TaskRead>
+  readonly table: ReadonlyArray<Partition>
+}): ReadonlyArray<PartitionId> => {
+  const change = pathsWhole(input.pull)
+    ? ChangeRead.cases.Read.make({
+        base: `#${input.pull.number}`,
+        packages: input.packages,
+        taskReads: input.taskReads,
+        changedFiles: input.pull.paths
+      })
+    : ChangeRead.cases.Unread.make({ why: `the paths of #${input.pull.number} were not all read` })
+  return A.map(
+    planFor({ event: CiEvent.Enum.pull_request, change, table: input.table }).allocated,
+    (entry) => entry.partition
+  )
+}
+
+/**
+ * Whether every path a pull request changes was read.
+ *
+ * @category predicates
+ */
+export const pathsWhole = (pull: PullRequestRead): boolean => O.contains(pull.fileCount, pull.paths.length)
+
+/**
+ * A path from the repository's root, from a task's folder and a path relative to it, `..` and `.` resolved.
+ *
+ * @category getters
+ */
+export const fromRoot = (input: { readonly directory: string; readonly path: string }): string =>
+  A.join(
+    A.reduce(
+      A.filter(Str.split("/")(`${input.directory}/${input.path}`), (part) => Str.isNonEmpty(part) && part !== "."),
+      A.empty<string>(),
+      (parts, part) => (part === ".." ? A.dropRight(parts, 1) : A.append(parts, part))
+    ),
+    "/"
+  )
+
+/**
+ * The facts of every task of one turbo run for a change: the changed paths among its own inputs and among what every
+ * task hashed, the tasks it waits for, whether it was replayed and forced, and when it ran.
+ *
+ * @category getters
+ */
+export const taskFactsOf = (input: {
+  readonly run: TurboRunTimes
+  readonly changed: ReadonlyArray<string>
+}): ReadonlyArray<TaskFacts> => {
+  const changed = HashSet.fromIterable(input.changed)
+  const forced = Str.includes("--force")(input.run.execution.command)
+  const global = A.filter(R.keys(input.run.globalCacheInputs.files), (path) => HashSet.has(changed, path))
+  const lockChanged = A.contains(input.changed, lockfile) ? A.of(lockfile) : A.empty<string>()
+  return A.map(input.run.tasks, (task) =>
+    TaskFacts.make({
+      taskId: task.taskId,
+      task: task.task,
+      touched: A.filter(
+        A.map(R.keys(task.inputs), (path) => fromRoot({ directory: task.directory, path })),
+        (path) => HashSet.has(changed, path)
+      ),
+      globalTouched: A.dedupe(A.appendAll(global, lockChanged)),
+      dependencies: task.dependencies,
+      replayed: task.cache.status === "HIT",
+      forced,
+      span: task.execution
+    })
+  )
+}
+
+/** The ids of the tasks reached through their own inputs or, at any depth, through a task they wait for. */
+const reachedIds = (tasks: ReadonlyArray<TaskFacts>): HashSet.HashSet<string> => {
+  const step = (reached: HashSet.HashSet<string>): HashSet.HashSet<string> => {
+    const next = HashSet.fromIterable(
+      A.map(
+        A.filter(
+          tasks,
+          (task) =>
+            HashSet.has(reached, task.taskId) ||
+            A.some(task.dependencies, (dependency) => HashSet.has(reached, dependency))
+        ),
+        (task) => task.taskId
+      )
+    )
+    return HashSet.size(next) === HashSet.size(reached) ? reached : step(next)
+  }
+  return step(
+    HashSet.fromIterable(
+      A.map(
+        A.filter(tasks, (task) => A.isReadonlyArrayNonEmpty(task.touched)),
+        (task) => task.taskId
+      )
+    )
+  )
+}
+
+/**
+ * What each task of a job is to the change, in the order given.
+ *
+ * **Details**
+ *
+ * A law listed as reading the whole tree is `WholeTree`; a task with a changed path among its own inputs, or that waits
+ * for such a task at any depth, is `Reached`; a task turbo replayed is `Replayed`. Any other task ran though the change
+ * did not reach it: `ForcedRun` when its turbo run or its whole job was forced, `WiderInputs` when the change reached it only through what
+ * every task hashes, and `NoCacheResult` otherwise.
+ *
+ * @category getters
+ */
+export const taskVerdicts = (input: {
+  readonly tasks: ReadonlyArray<TaskFacts>
+  readonly forced: boolean
+}): ReadonlyArray<TaskVerdict> => {
+  const tasks = input.tasks
+  const reached = reachedIds(tasks)
+  return A.map(tasks, (task): TaskVerdict => {
+    if (WholeTreeLaw.is(task.task)) return TaskVerdict.cases.WholeTree.make({})
+    if (HashSet.has(reached, task.taskId)) return TaskVerdict.cases.Reached.make({})
+    if (task.replayed) return TaskVerdict.cases.Replayed.make({})
+    if (task.forced || input.forced) return TaskVerdict.cases.Irrelevant.make({ cause: "ForcedRun" })
+    if (A.isReadonlyArrayNonEmpty(task.globalTouched))
+      return TaskVerdict.cases.Irrelevant.make({ cause: "WiderInputs" })
+    return TaskVerdict.cases.Irrelevant.make({ cause: "NoCacheResult" })
+  })
+}
+
+/**
+ * Each task's share of the time its job's tasks ran, in milliseconds: at every moment, the tasks running then share it
+ * equally. A task that never started has none. The shares add up to the time at least one task ran.
+ *
+ * @category getters
+ */
+export const overlapShares = (tasks: ReadonlyArray<TaskFacts>): ReadonlyArray<number> => {
+  const points = A.dedupe(
+    A.sort(
+      A.flatMap(tasks, (task) =>
+        O.match(task.span, { onNone: () => A.empty<number>(), onSome: (span) => [span.startTime, span.endTime] })
+      ),
+      Order.Number
+    )
+  )
+  const pieces = A.map(A.zip(points, A.drop(points, 1)), ([from, to]) => ({
+    from,
+    to,
+    running: A.length(
+      A.filter(tasks, (task) => O.exists(task.span, (span) => span.startTime <= from && span.endTime >= to))
+    )
+  }))
+  return A.map(tasks, (task) =>
+    O.match(task.span, {
+      onNone: () => 0,
+      onSome: (own) =>
+        Num.sumAll(
+          A.map(
+            A.filter(pieces, (piece) => own.startTime <= piece.from && own.endTime >= piece.to),
+            (piece) => O.getOrElse(Num.divide(piece.to - piece.from, piece.running), () => 0)
+          )
+        )
+    })
+  )
+}
+
+/**
+ * A job's billed minutes shared among its tasks: each task's share of the time its job's tasks ran, over all of that
+ * time, of the job's billed minutes. The job's time outside its tasks (its runner's setup, the install) is shared in
+ * the same proportions, so a job whose every task the change could not fail is irrelevant whole. When no task ran,
+ * every share is 0.
+ *
+ * @category getters
+ */
+export const billedShares = (input: {
+  readonly billed: number
+  readonly tasks: ReadonlyArray<TaskFacts>
+}): ReadonlyArray<number> => {
+  const shares = overlapShares(input.tasks)
+  const busy = Num.sumAll(shares)
+  return A.map(shares, (share) => O.getOrElse(Num.divide(input.billed * share, busy), () => 0))
+}
+
+/** The sum of some causes. */
+const addCauses = (all: ReadonlyArray<Causes>): Causes =>
+  Causes.make({
+    jobNotReached: Num.sumAll(A.map(all, (one) => one.jobNotReached)),
+    forcedRun: Num.sumAll(A.map(all, (one) => one.forcedRun)),
+    widerInputs: Num.sumAll(A.map(all, (one) => one.widerInputs)),
+    noCacheResult: Num.sumAll(A.map(all, (one) => one.noCacheResult))
+  })
+
+/**
+ * The minutes some causes add up to.
+ *
+ * @category getters
+ */
+export const causesTotal = (causes: Causes): number =>
+  causes.jobNotReached + causes.forcedRun + causes.widerInputs + causes.noCacheResult
+
+/** What one job adds to its pull request's event. */
+interface JobPart {
+  readonly billed: number
+  readonly planning: number
+  readonly wholeTree: number
+  readonly causes: Causes
+  readonly unmapped: O.Option<string>
+  readonly timesUnread: number
+}
+
+/**
+ * What one job of a run adds to its pull request: its billed minutes, and of them the minutes the change could not
+ * fail by cause and those in whole-tree tasks.
+ *
+ * **Details**
+ *
+ * The planning job's minutes are billed, never irrelevant, and shown apart too. A job the plan leaves out is
+ * irrelevant whole. A reached job with kept times shares its minutes among its tasks; one whose times were not found
+ * counts as reached.
+ *
+ * @category getters
+ */
+export const jobPart = (input: {
+  readonly job: WorkflowJob
+  readonly verdict: JobVerdict
+  readonly times: O.Option<JobTimes>
+  readonly timesWanted: boolean
+  readonly forced: boolean
+}): JobPart => {
+  const billed = billedMinutes(input.job)
+  const part = (fields: Partial<JobPart>): JobPart => ({
+    billed,
+    planning: 0,
+    wholeTree: 0,
+    causes: Causes.none,
+    unmapped: O.none(),
+    timesUnread: 0,
+    ...fields
+  })
+  return JobVerdict.match(input.verdict, {
+    Planning: () => part({ planning: billed }),
+    Gate: () => part({}),
+    Unmapped: () => part({ unmapped: O.some(input.job.name) }),
+    NotReached: () => part({ causes: Causes.make(Struct.assign(Causes.none, { jobNotReached: billed })) }),
+    Reached: () =>
+      O.match(input.times, {
+        onNone: () => part({ timesUnread: input.timesWanted && billed > 0 ? 1 : 0 }),
+        onSome: (times) => {
+          const verdicts = taskVerdicts({ tasks: times.tasks, forced: input.forced })
+          const shares = billedShares({ billed, tasks: times.tasks })
+          const of = (keep: (verdict: TaskVerdict) => boolean) =>
+            Num.sumAll(A.map(A.zip(verdicts, shares), ([verdict, share]) => (keep(verdict) ? share : 0)))
+          const cause = (named: string) => (verdict: TaskVerdict) =>
+            TaskVerdict.guards.Irrelevant(verdict) && verdict.cause === named
+          return part({
+            wholeTree: of(TaskVerdict.guards.WholeTree),
+            causes: Causes.make({
+              jobNotReached: 0,
+              forcedRun: of(cause("ForcedRun")),
+              widerInputs: of(cause("WiderInputs")),
+              noCacheResult: of(cause("NoCacheResult"))
+            })
+          })
+        }
+      })
+  })
+}
+
+/** A run with what each of its jobs adds. */
+interface JudgedRun {
+  readonly run: WorkflowRun
+  readonly parts: ReadonlyArray<JobPart>
+}
+
+/** The jobs of a run read, each with its verdict and its kept times. */
+interface RunParts {
+  readonly read: RunRead
+  readonly times: O.Option<RunTimes>
+}
+
+/** The kept times of one job of a run, by the artifact its name keeps them under. */
+const timesOfJob = (input: {
+  readonly name: string
+  readonly times: O.Option<RunTimes>
+  readonly table: ReadonlyArray<Partition>
+}): O.Option<JobTimes> =>
+  O.flatMap(O.all({ artifact: timesArtifactOf(input), times: input.times }), ({ artifact, times }) =>
+    A.findFirst(times.jobs, (job) => job.artifact === artifact)
+  )
+
+/**
+ * A merged pull request's relevance: for each event, its runs, their billed minutes, the minutes in cancelled runs,
+ * the planning job's, the whole-tree tasks' and the minutes its change could not fail by cause.
+ *
+ * **Details**
+ *
+ * A cancelled run's minutes count, as the census counts them, and are shown apart; its jobs are judged as any other.
+ *
+ * @category getters
+ */
+export const pullRelevanceOf = (input: {
+  readonly pull: PullRequestRead
+  readonly runs: ReadonlyArray<RunParts>
+  readonly allocated: ReadonlyArray<PartitionId>
+  readonly table: ReadonlyArray<Partition>
+}): PullRelevance => {
+  const judged = A.map(input.runs, (one): JudgedRun => {
+    const parts = A.map(one.read.jobs, (job) => {
+      const verdict = jobVerdict({ name: job.name, allocated: input.allocated, table: input.table })
+      return jobPart({
+        job,
+        verdict,
+        times: timesOfJob({ name: job.name, times: one.times, table: input.table }),
+        timesWanted: O.isSome(timesArtifactOf({ name: job.name, table: input.table })),
+        forced: forcedJob({ name: job.name, event: one.read.run.event, table: input.table })
+      })
+    })
+    return { run: one.read.run, parts }
+  })
+  const events = A.map(CiEvent.literals, (event) => {
+    const ofEvent: ReadonlyArray<JudgedRun> = A.filter(judged, (one: JudgedRun) => one.run.event === event)
+    const parts = A.flatMap(ofEvent, (one: JudgedRun) => one.parts)
+    const cancelledParts = A.flatMap(
+      A.filter(ofEvent, (one: JudgedRun) => O.contains(one.run.conclusion, "cancelled")),
+      (one: JudgedRun) => one.parts
+    )
+    return EventRelevance.make({
+      event,
+      runs: ofEvent.length,
+      billedMinutes: Num.sumAll(A.map(parts, (part) => part.billed)),
+      cancelledMinutes: Num.sumAll(A.map(cancelledParts, (part) => part.billed)),
+      planningMinutes: Num.sumAll(A.map(parts, (part) => part.planning)),
+      wholeTree: Num.sumAll(A.map(parts, (part) => part.wholeTree)),
+      causes: addCauses(A.map(parts, (part) => part.causes))
+    })
+  })
+  const allParts = A.flatMap(judged, (one) => one.parts)
+  return PullRelevance.make({
+    number: input.pull.number,
+    changeClass: classOf(input.pull),
+    files: input.pull.paths.length,
+    pathsWhole: pathsWhole(input.pull),
+    events,
+    jobsUnmapped: A.dedupe(A.flatMap(allParts, (part) => O.toArray(part.unmapped))),
+    timesUnread: Num.sumAll(A.map(allParts, (part) => part.timesUnread))
+  })
+}
+
+/**
+ * A pull request's billed minutes over every event, the planning job's among them.
+ *
+ * @category getters
+ */
+export const pullBilled = (pull: PullRelevance): number =>
+  Num.sumAll(A.map(pull.events, (event) => event.billedMinutes))
+
+/**
+ * A pull request's minutes its change could not fail, over every event.
+ *
+ * @category getters
+ */
+export const pullIrrelevant = (pull: PullRelevance): number =>
+  Num.sumAll(A.map(pull.events, (event) => causesTotal(event.causes)))
+
+/**
+ * The value at a percentile of some numbers, by nearest rank; none when there are none.
+ *
+ * @category getters
+ */
+export const nearestRank = (input: {
+  readonly values: ReadonlyArray<number>
+  readonly at: number
+}): O.Option<number> => {
+  const sorted = A.sort(input.values, Order.Number)
+  return A.get(sorted, Math.max(0, Math.ceil((input.at / 100) * sorted.length) - 1))
+}
+
+/**
+ * The window's report: each merged pull request's relevance, the totals with the share irrelevant, and the
+ * documents-only changes' billed minutes at the median and p90.
+ *
+ * @category getters
+ */
+export const relevanceReportOf = (input: {
+  readonly span: CensusSpan
+  readonly pulls: ReadonlyArray<PullRelevance>
+}): RelevanceReport => {
+  const events = A.flatMap(input.pulls, (pull) => pull.events)
+  const billed = Num.sumAll(A.map(input.pulls, pullBilled))
+  const irrelevant = Num.sumAll(A.map(input.pulls, pullIrrelevant))
+  const documents = A.map(
+    A.filter(input.pulls, (pull) => pull.changeClass === PullChangeClass.Enum.Documents),
+    pullBilled
+  )
+  return RelevanceReport.make({
+    span: input.span,
+    pulls: input.pulls,
+    totals: RelevanceTotals.make({
+      billedMinutes: billed,
+      irrelevantMinutes: irrelevant,
+      share: billed === 0 ? O.none() : O.some(Num.clamp(irrelevant / billed, { minimum: 0, maximum: 1 })),
+      cancelledMinutes: Num.sumAll(A.map(events, (event) => event.cancelledMinutes)),
+      wholeTree: Num.sumAll(A.map(events, (event) => event.wholeTree)),
+      planningMinutes: Num.sumAll(A.map(events, (event) => event.planningMinutes)),
+      causes: addCauses(A.map(events, (event) => event.causes))
+    }),
+    documents: DocumentsCost.make({
+      pulls: documents.length,
+      p50: nearestRank({ values: documents, at: 50 }),
+      p90: nearestRank({ values: documents, at: 90 })
+    })
+  })
+}
+
+/** Minutes to one decimal. */
+const minutesCell = (value: number): string => `${Num.round(value, 1)}`
+
+/** A share as a percentage to one decimal, or a dash for none. */
+const percentCell = (share: O.Option<number>): string =>
+  O.match(share, { onNone: () => "-", onSome: (some) => `${Num.round(some * 100, 1)}%` })
+
+/** An instant to the second. */
+const secondText = (at: DateTime.Utc): string =>
+  at.pipe(DateTime.startOf("second"), DateTime.formatIso, Str.replace(/\.\d{3}Z$/, "Z"))
+
+/** A class of change as the table names it. */
+const classWord = PullChangeClass.match({ Code: () => "code", Documents: () => "documents", Unread: () => "unread" })
+
+/** One event's billed minutes of a pull request. */
+const eventMinutes = ({ pull, event }: { readonly pull: PullRelevance; readonly event: CiEvent }): number =>
+  Num.sumAll(
+    A.map(
+      A.filter(pull.events, (one) => one.event === event),
+      (one) => one.billedMinutes
+    )
+  )
+
+/** The sum of one cause over a pull request's events. */
+const causeOf = ({ pull, pick }: { readonly pull: PullRelevance; readonly pick: (causes: Causes) => number }): number =>
+  Num.sumAll(A.map(pull.events, (event) => pick(event.causes)))
+
+/** The notes of a pull request's row: paths not all read, jobs not in the table, times not found. */
+const notesOf = (pull: PullRelevance): string =>
+  A.join(
+    [
+      ...(pull.pathsWhole ? [] : ["paths not all read: every job counted reached"]),
+      ...(A.isReadonlyArrayNonEmpty(pull.jobsUnmapped) ? [`not in the table: ${A.join(pull.jobsUnmapped, ", ")}`] : []),
+      ...(pull.timesUnread > 0 ? [`${pull.timesUnread} reached jobs without kept times`] : [])
+    ],
+    "; "
+  )
+
+/** A pull request's row. */
+const pullRow = (pull: PullRelevance): ReadonlyArray<string> => {
+  const billed = pullBilled(pull)
+  const irrelevant = pullIrrelevant(pull)
+  return [
+    `#${pull.number}`,
+    classWord(pull.changeClass),
+    groupedCount(pull.files),
+    groupedCount(eventMinutes({ pull, event: "pull_request" })),
+    groupedCount(eventMinutes({ pull, event: "merge_group" })),
+    groupedCount(eventMinutes({ pull, event: "push" })),
+    groupedCount(billed),
+    minutesCell(causeOf({ pull, pick: (causes) => causes.jobNotReached })),
+    minutesCell(irrelevant - causeOf({ pull, pick: (causes) => causes.jobNotReached })),
+    minutesCell(Num.sumAll(A.map(pull.events, (event) => event.wholeTree))),
+    percentCell(billed === 0 ? O.none() : O.some(irrelevant / billed)),
+    notesOf(pull)
+  ]
+}
+
+/** Whether a measure is at or under its line, in words. */
+const againstLine = (input: { readonly value: O.Option<number>; readonly line: number }): string =>
+  O.match(input.value, {
+    onNone: () => "nothing to judge",
+    onSome: (value) => (value <= input.line ? "within the line" : "over the line")
+  })
+
+/**
+ * The report as a person reads it: the window and the rules, one row for each merged pull request, the causes ranked,
+ * the share irrelevant against the 10% line, and the documents-only changes at the median and p90 against 5 minutes.
+ *
+ * @category formatting
+ */
+export const relevanceLines = (report: RelevanceReport): ReadonlyArray<string> => {
+  const totals = report.totals
+  const causes: ReadonlyArray<readonly [string, number]> = A.sort(
+    [
+      ["a job the change did not reach", totals.causes.jobNotReached] as const,
+      ["a forced run", totals.causes.forcedRun] as const,
+      ["task inputs wider than the change", totals.causes.widerInputs] as const,
+      ["no cache result", totals.causes.noCacheResult] as const
+    ],
+    Order.mapInput(Order.flip(Order.Number), (cause: readonly [string, number]) => cause[1])
+  )
+  return [
+    `Pull requests merged from ${secondText(report.span.since)} to ${secondText(report.span.until)}: ${groupedCount(report.pulls.length)}`,
+    "Billed minutes: each job's length rounded up to a whole minute, the planning job's among them; a task's share of its job's minutes is its share of the time its job's tasks ran.",
+    "Not reached: a job the plan leaves out for the change; inside a reached job, a task no changed path reaches through its own inputs or a task it waits for, which ran (was not replayed). Whole tree: laws listed as reading everything, counted as reached.",
+    "",
+    ...alignedRows([
+      [
+        "Pull",
+        "Class",
+        "Files",
+        "PR min",
+        "Queue min",
+        "Push min",
+        "Billed",
+        "Jobs not reached",
+        "Tasks not reached",
+        "Whole tree",
+        "Irrelevant",
+        "Notes"
+      ],
+      ...A.map(report.pulls, pullRow)
+    ]),
+    "",
+    "Irrelevant minutes by cause",
+    ...alignedRows(A.map(causes, ([name, value]) => [name, minutesCell(value)])),
+    "",
+    `Billed: ${groupedCount(totals.billedMinutes)} min, ${groupedCount(totals.cancelledMinutes)} of them in cancelled runs; irrelevant: ${minutesCell(totals.irrelevantMinutes)} min, ${percentCell(totals.share)} against the ${irrelevantLine * 100}% line (${againstLine({ value: totals.share, line: irrelevantLine })}). Whole tree: ${minutesCell(totals.wholeTree)} min. Planning job: ${groupedCount(totals.planningMinutes)} min of the billed, never irrelevant.`,
+    `Documents-only changes: ${groupedCount(report.documents.pulls)}; billed minutes from the first push to main at the median ${O.match(report.documents.p50, { onNone: () => "-", onSome: minutesCell })} and p90 ${O.match(report.documents.p90, { onNone: () => "-", onSome: minutesCell })}, against the ${documentsLine}-minute line at the median (${againstLine({ value: report.documents.p50, line: documentsLine })}).`
+  ]
+}
+
+/**
+ * The calls a read of kept times costs for one run: one to list its artifacts and one for each artifact asked for.
+ *
+ * @category getters
+ */
+export const timesCalls = (artifacts: ReadonlyArray<string>): number => 1 + artifacts.length
+
+/**
+ * What the read of kept times does with its calls, as the census's plan says it: the runs not kept are read oldest
+ * first while their calls fit in what is allowed, half of what remains, or the budget less the calls the jobs took.
+ *
+ * **Details**
+ *
+ * Without a budget the read refuses when the runs not kept need more than half of what remains, and reads none; with
+ * one it reads the oldest that fit and leaves the rest for the next report. `reads` and `left` count runs.
+ *
+ * @category getters
+ */
+export const timesPlanOf = (input: {
+  readonly calls: ReadonlyArray<number>
+  readonly remaining: number
+  readonly budget: O.Option<number>
+  readonly spent: number
+}): CallPlan => {
+  const need = Num.sumAll(input.calls)
+  const allowed = O.match(input.budget, {
+    onNone: () => Math.floor(input.remaining / 2),
+    onSome: (budget) => Num.clamp(budget - input.spent, { minimum: 0, maximum: input.remaining })
+  })
+  const refused = O.isNone(input.budget) && need > allowed
+  const fit = A.reduce(input.calls, { reads: 0, used: 0, open: true }, (acc, calls) =>
+    acc.open && acc.used + calls <= allowed
+      ? { reads: acc.reads + 1, used: acc.used + calls, open: true }
+      : { ...acc, open: false }
+  )
+  const reads = refused ? 0 : fit.reads
+  return CallPlan.make({ need, allowed, reads, left: input.calls.length - reads, refused })
+}
+
+/**
+ * The sentence of a refused or partial read of kept times: the calls it needs, what was allowed, and what to do.
+ *
+ * @category formatting
+ */
+export const timesPlanText = (plan: CallPlan): string =>
+  plan.refused
+    ? `The kept turbo times need ${groupedCount(plan.need)} calls to GitHub, more than half of what remains (${groupedCount(plan.allowed)}); nothing was downloaded. Run it again after the quota resets, or give --budget <calls> to read the oldest runs that fit and keep them for the next report.`
+    : `Read and kept the turbo times of ${groupedCount(plan.reads)} of the ${groupedCount(plan.reads + plan.left)} runs not in the cache, the oldest first, within ${groupedCount(plan.allowed)} calls; ${groupedCount(plan.left)} are left for the next report. No table is printed until every run is read: part of the runs would read as the whole.`

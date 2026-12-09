@@ -4,9 +4,11 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 
 import type { UntypedField } from "@beep/table-schema/UntypedField.schema"
+
 import { leftOutSentence, untypedFieldSentence } from "./UntypedNote.rules.ts"
 
 /**
@@ -40,12 +42,14 @@ export const UntypedNote = (props: UntypedNoteProps) => (
   <Note fields={props.fields} heading="Could not type" line={untypedFieldSentence} />
 )
 
+type UntypedNoteLeftOutProps = UntypedNoteProps
+
 /**
  * "Not shown", then one line for each field the table left out and why. Shown under a working table. Nothing when
  * the table left nothing out.
  *
  * @category components
  */
-export const LeftOutNote = (props: UntypedNoteProps) => (
+export const UntypedNoteLeftOut = (props: UntypedNoteLeftOutProps) => (
   <Note fields={props.fields} heading="Not shown" line={leftOutSentence} />
 )

@@ -14,7 +14,7 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 
 import { ArrowUp, ChevronRight, MessageSquarePlus, Sparkles, Undo2, X } from "lucide-react"
 import * as React from "react"
@@ -55,8 +55,6 @@ import { Conversation } from "./values/Conversation.value.ts"
 import { Entry } from "./values/Entry.value.ts"
 import { NewEntry, savedEntry } from "./values/NewEntry.value.ts"
 import type { ViewState } from "./values/ViewState.value.ts"
-
-const readPrompt = S.decodeOption(ViewRequest.fields.prompt)
 
 /** For `lastLineOf`: brings the newest line of that table's conversation into view, a frame later, when it is drawn. */
 const bringNewest = (now: LastLine): void => {
@@ -117,16 +115,17 @@ export function TableAssistant(props: TableAssistantProps) {
     const now = registry.get(conversationAtom)
     registry.set(
       conversationAtom,
-      Conversation.make({
-        ...now,
-        entries: [...now.entries, savedEntry(entry)],
-        visibility: { ...O.match(visibility, { onNone: () => now.visibility, onSome: (visibility) => visibility }) }
-      })
+      Conversation.make(
+        Struct.assign(now, {
+          entries: [...now.entries, savedEntry(entry)],
+          visibility: { ...O.match(visibility, { onNone: () => now.visibility, onSome: (visibility) => visibility }) }
+        })
+      )
     )
   })
 
   const send = (words: string) =>
-    O.map(readPrompt(words), (typed) => {
+    O.map(ViewRequest.Prompt.decodeOption(words), (typed) => {
       if (O.isSome(pending)) return
       setUi((now) => ({ ...now, prompt: "" }))
       setOut(O.some(typed))
@@ -237,7 +236,7 @@ export function TableAssistant(props: TableAssistantProps) {
         return [done.next, done.entry]
       })
       view.write(now, next)
-      save(Conversation.make({ ...conversation, entries, visibility: { ...next.visibility } }))
+      save(Conversation.make(Struct.assign(conversation, { entries, visibility: { ...next.visibility } })))
     }
   )
 
@@ -278,10 +277,13 @@ export function TableAssistant(props: TableAssistantProps) {
           applied.removed
             ? { entry, next: now }
             : {
-                entry: Entry.make({
-                  ...entry,
-                  applied: A.map(entry.applied, (a, i) => (i === index ? Applied.make({ ...a, removed: true }) : a))
-                }),
+                entry: Entry.make(
+                  Struct.assign(entry, {
+                    applied: A.map(entry.applied, (a, i) =>
+                      i === index ? Applied.make(Struct.assign(a, { removed: true })) : a
+                    )
+                  })
+                ),
                 next: overtaken(applied.change, laterThan(id, index))
                   ? now
                   : takeBack(now, applied, earlierThan(id, index))
@@ -337,7 +339,7 @@ export function TableAssistant(props: TableAssistantProps) {
             aria-label="New conversation"
             title="New conversation"
             disabled={A.isReadonlyArrayEmpty(conversation.entries) || O.isSome(pending)}
-            onClick={() => save({ ...conversation, entries: [] })}
+            onClick={() => save(Struct.assign(conversation, { entries: [] }))}
           >
             <MessageSquarePlus />
           </Button>
@@ -455,7 +457,7 @@ export function TableAssistant(props: TableAssistantProps) {
               type="submit"
               size="icon"
               aria-label="Send"
-              disabled={O.isSome(pending) || O.isNone(readPrompt(prompt))}
+              disabled={O.isSome(pending) || O.isNone(ViewRequest.Prompt.decodeOption(prompt))}
             >
               <ArrowUp />
             </Button>

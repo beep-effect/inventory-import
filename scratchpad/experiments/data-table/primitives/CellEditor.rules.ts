@@ -1,14 +1,16 @@
 /**
  * What the harness works out, pure: the value it saves in a cell as someone else would. A day the calendar picks is
- * read and written by the date filter's own rules (`dateOfDay`, `dayOfDate`).
+ * read and written by the date filter's own rules (`dateOfDay`, and `formatFilterDate` of `@inventory/ui`'s data table).
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 
 import { EditValue } from "@beep/table-schema/Edit"
+
 import { harnessWords } from "./EditWords.data.ts"
 
 /**
@@ -34,13 +36,19 @@ export const theirValue: {
         EditValue.cases.String.make({
           value: O.match(options, {
             onNone: () => `${value} ${harnessWords.theirs}`,
+            // The option after the stored one, round to the first; a value not among the options stays.
             onSome: (listed) =>
-              O.getOrElse(
-                O.flatMap(A.findFirstIndex(listed, (option) => option === value), (index) =>
-                  A.get(listed, (index + 1) % listed.length)
-                ),
-                () => value
-              )
+              A.match(listed, {
+                onEmpty: () => value,
+                onNonEmpty: (some) =>
+                  O.match(
+                    A.findFirstIndex(some, (option) => option === value),
+                    {
+                      onNone: () => value,
+                      onSome: (index) => A.headNonEmpty(A.rotate(some, -(index + 1)))
+                    }
+                  )
+              })
           })
         })
       )

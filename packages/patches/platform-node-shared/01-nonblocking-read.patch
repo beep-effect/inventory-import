@@ -1,5 +1,5 @@
 Package: @effect/platform-node-shared
-Applies-to: 4.2.0
+Applies-to: 4.2.1
 Upstream: not yet reported
 Why: The capture journal must inspect a read-only descriptor before reading it. Opening a FIFO without a writer blocks even when noFollow is set. Expose a scoped POSIX read which combines O_NOFOLLOW and O_NONBLOCK and lets the caller check the opened inode.
 Remove-when: The shared Node and Bun platform offers this scoped open with both flags.

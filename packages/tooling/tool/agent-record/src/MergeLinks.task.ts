@@ -63,7 +63,7 @@ export const mergeLinkEvidence = Effect.fn("agents.mergeLinkEvidence")(function*
     program: "beep-cli",
     args: ["pr", "opener-claims", input.repository, "--enrollment", input.file]
   })
-  const pulls = yield* S.decodeEffect(PullEvidence.pipe(S.Array, S.fromJsonString))(raw)
+  const pulls = yield* PullEvidence.Collection.FromJson.decodeEffect(raw)
   const bySha = A.groupBy(pulls, (pull): string => pull.merge)
   const observations = yield* Effect.forEach(
     Str.split(log, "\n"),
@@ -73,7 +73,7 @@ export const mergeLinkEvidence = Effect.fn("agents.mergeLinkEvidence")(function*
         O.filter((rows) => rows.length === 1),
         O.map(A.headNonEmpty)
       )
-      return S.decodeUnknownEffect(Merge)({
+      return Merge.decodeUnknownEffect({
         kind: "Merge",
         repository: input.repository,
         merge: sha,
@@ -120,7 +120,7 @@ export const mergeLinks = Effect.fn("agents.links")(function* (
   FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner
 > {
   const { report } = yield* mergeLinkEvidence(input)
-  const links = yield* Effect.forEach(report.links, (link) => S.encodeEffect(S.fromJsonString(Link))(link), {
+  const links = yield* Effect.forEach(report.links, (link) => Link.FromJson.encodeEffect(link), {
     concurrency: 1
   })
   return [coverageLine(report), ...links]

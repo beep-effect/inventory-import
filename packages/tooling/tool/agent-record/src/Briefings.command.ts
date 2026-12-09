@@ -23,7 +23,7 @@ import { RepositoryName } from "@beep/agent-record-model/Common"
 
 import { TransferStopped } from "./AgentRecordTool.errors.ts"
 import { example } from "./Door.data.ts"
-import { LocalEnrollmentFromJson } from "./LocalEnrollment.schema.ts"
+import { LocalEnrollment } from "./LocalEnrollment.schema.ts"
 import { urlOf } from "./Transfer.command.ts"
 
 const stop = (reason: string) => TransferStopped.make({ reason })
@@ -53,7 +53,7 @@ export const briefingsCommand = Command.make(
     Config.ConfigError | S.SchemaError | TransferStopped | PlatformError.PlatformError,
     FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner | Scope.Scope
   > {
-    const repository = yield* S.decodeEffect(RepositoryName)(args.repository)
+    const repository = yield* RepositoryName.decodeEffect(args.repository)
     const fs = yield* FileSystem.FileSystem
     const path = yield* Path.Path
     const home = yield* Config.String("HOME")
@@ -61,7 +61,7 @@ export const briefingsCommand = Command.make(
       path.join(home, ".config", "agent-record", "enrollment.json")
     )
     const enrollment = yield* fs.readFileString(enrollmentFile).pipe(
-      Effect.flatMap(S.decodeEffect(LocalEnrollmentFromJson)),
+      Effect.flatMap(LocalEnrollment.FromJson.decodeEffect),
       Effect.mapError(() => stop("Could not read the local agent-record enrollment."))
     )
     if (!A.some(enrollment.repositories, (item) => item.repository === repository)) {

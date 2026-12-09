@@ -6,6 +6,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import { assertNone } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -15,6 +16,7 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SchemaIssue from "effect/SchemaIssue"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import {
@@ -99,7 +101,6 @@ import {
 } from "@beep/xlsx/XlsxWorkbook"
 import { XlsxDroppedKind, XlsxSheetNameKey } from "@beep/xlsx/XlsxWorkbook"
 
-const runs = { arbitrary: { runs: 50 } }
 const schemas: Record<string, S.Top> = {
   XlsxColumn,
   XlsxRowNumber,
@@ -181,15 +182,7 @@ const schemas: Record<string, S.Top> = {
 
 describe("every schema generates only valid values", () => {
   for (const [name, schema] of R.toEntries(schemas)) {
-    const decoded = S.toType(schema)
-    it.prop(
-      name,
-      [Arbitrary.schema(decoded)],
-      ([value]) => {
-        expect(S.is(decoded)(value)).toBe(true)
-      },
-      runs
-    )
+    it(name, () => new TestSchema.Asserts(S.toType(schema)).arbitrary().verifyGeneration({ runs: 50 }))
   }
 })
 
@@ -355,8 +348,8 @@ describe("serials", () => {
     })
   })
   it("has no DateTime for the days no calendar has", () => {
-    expect(O.isNone(XlsxCalendar.toDateTime(60, "Date1900"))).toBe(true)
-    expect(O.isNone(XlsxCalendar.toDateTime(0.5, "Date1900"))).toBe(true)
+    assertNone(XlsxCalendar.toDateTime(60, "Date1900"))
+    assertNone(XlsxCalendar.toDateTime(0.5, "Date1900"))
     expect(O.isSome(XlsxCalendar.toDateTime(61, "Date1900"))).toBe(true)
   })
   // A workbook stores 15 significant digits, so past serial 99,999 (the year 2173) a time is kept to less than a
@@ -487,7 +480,7 @@ describe("workbook shape", () => {
         rows: [
           XlsxRow.make({
             number: 1,
-            cells: A.map(codes, (code, column) => XlsxCell.make({ ...number(1, code), column }))
+            cells: A.map(codes, (code, column) => XlsxCell.make(Struct.assign(number(1, code), { column })))
           })
         ]
       })

@@ -4,13 +4,15 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 
-import { defaultLabel } from "../table/Label.rules.ts"
 import type { UntypedField } from "@beep/table-schema/UntypedField.schema"
 import { UntypedReason } from "@beep/table-schema/UntypedField.schema"
+
+import { defaultLabel } from "../table/Label.rules.ts"
 import { cellWords } from "./CellWords.data.ts"
 
 // The field by its path: each part in sentence case, an array's element read as "each" ("Vendors › each › Unit

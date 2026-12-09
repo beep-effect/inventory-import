@@ -7,7 +7,7 @@
 import { expect, it } from "@effect/vitest"
 
 import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { itemsOfRow, review } from "@inventory/catalog-domain/Review/Review.rules"
 
 import { tableOf } from "./support.ts"
@@ -33,7 +33,7 @@ it("totals file and ready stock separately, and keeps ready quantities by unit",
     formatters: englishReviewFormatters,
     table,
     choices: [],
-    decisions: { "row-5": decisionFromFlags({ out: true }) },
+    decisions: { "row-5": RowDecision.fromFlags({ out: true }) },
     storedItems: [],
     createdIds: [],
     itemsOf: itemsOfRow,

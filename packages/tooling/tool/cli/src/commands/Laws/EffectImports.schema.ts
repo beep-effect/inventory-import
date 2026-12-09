@@ -10,8 +10,8 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
-import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
 
@@ -25,7 +25,14 @@ import { $I } from "../../internal/identity.ts"
  * @category models
  */
 export const BarrelKind = LiteralKit(["RootBarrel", "NestedBarrel"]).pipe(
-  $I.annotate("BarrelKind", { description: "The root barrel, or a folder of modules" })
+  $I.annotate("BarrelKind", { description: "The root barrel, or a folder of modules" }),
+  withStatics((schema) => ({
+    /** The word each kind of barrel is printed as, at the head of its finding line. */
+    barrelWords: schema.match({
+      RootBarrel: () => "root-barrel",
+      NestedBarrel: () => "nested-barrel"
+    })
+  }))
 )
 
 export type BarrelKind = typeof BarrelKind.Type
@@ -38,12 +45,6 @@ export declare namespace BarrelKind {
    */
   export type Encoded = "RootBarrel" | "NestedBarrel"
 }
-
-/** The word each kind of barrel is printed as, at the head of its finding line. */
-const barrelWords: (kind: BarrelKind) => string = BarrelKind.match({
-  RootBarrel: () => "root-barrel",
-  NestedBarrel: () => "nested-barrel"
-})
 
 const kind = BarrelKind.pipe(S.annotateKey({ description: "The root barrel, or a folder of modules" }))
 const source = S.String.pipe(S.annotateKey({ description: "The specifier the import names" }))
@@ -104,7 +105,47 @@ export const ImportFault = S.TaggedUnion({
     name: S.String.pipe(S.annotateKey({ description: "The module's name, to reach the values through" }))
   },
   AppPath: { source, write: S.String.pipe(S.annotateKey({ description: "The specifier to write instead" })) }
-}).pipe($I.annotate("ImportFault", { description: "One way an import is not the house form" }))
+}).pipe(
+  $I.annotate("ImportFault", { description: "One way an import is not the house form" }),
+  withStatics((schema) => ({
+    /**
+     * The sentence for one fault, ending with the line to write.
+     *
+     * @category rendering
+     */
+    faultSentence: schema.match({
+      UnknownPath: (fault) => `unknown-path: "${fault.source}" is not a path of the installed ${fault.package}`,
+      BarrelBare: (fault) =>
+        `${BarrelKind.barrelWords(fault.kind)}: "${fault.source}" is a barrel. Import each module from its own path`,
+      BarrelWhole: (fault) =>
+        `${BarrelKind.barrelWords(fault.kind)}: "${fault.source}" is a barrel and cannot be imported whole. Import each module from its own path`,
+      BarrelModule: (fault) =>
+        `${BarrelKind.barrelWords(fault.kind)}: ${fault.imported} from "${fault.source}". Write: ${fault.write}`,
+      BarrelFunction: (fault) =>
+        `${BarrelKind.barrelWords(fault.kind)}: ${fault.imported} from "effect". Write: import { ${fault.imported} } from "effect/Function"`,
+      BarrelNoModule: (fault) =>
+        `${BarrelKind.barrelWords(fault.kind)}: ${fault.imported} from "${fault.source}", and "${fault.leaf}" is not a module. Find its module and import that`,
+      Alias: (fault) =>
+        `alias: "${fault.source}" as ${fault.local}. Write: ${fault.write}` +
+        (A.isReadonlyArrayNonEmpty(fault.others) ? ` (or ${A.join(fault.others, ", ")})` : ""),
+      NamedImport: (fault) =>
+        `named-import: ${fault.imported} from "${fault.source}". Write: ${fault.write} and ${fault.name}.${fault.imported}`,
+      ReExport: (fault) => `re-export from "${fault.source}", a barrel. Re-export from the module's own path`,
+      DynamicImport: (fault) => `import("${fault.source}") loads a barrel. Load the module's own path`,
+      TestRelative: (fault) =>
+        `test-relative: "${fault.source}" is a file the package exports. Write: "${fault.write}" (imports.md, IM-4)`,
+      OwnName: (fault) =>
+        `own-name: "${fault.source}" is this package's own name. ` +
+        (Str.isEmpty(fault.write)
+          ? "Write the relative path to the file (imports.md, IM-5)"
+          : `Write: "${fault.write}" (imports.md, IM-5)`),
+      ReactNamed: (fault) =>
+        `react-named: ${A.join(fault.imported, ", ")} from "${fault.source}". Write: ${fault.write} and ${fault.name}.${A.headNonEmpty(fault.imported)} (imports.md, IM-7)`,
+      AppPath: (fault) =>
+        `app-path: "${fault.source}". Write: "${fault.write}": from @/ without its extension when it leaves its folder, ./ with it beside (imports.md, IM-8)`
+    })
+  }))
+)
 
 export type ImportFault = typeof ImportFault.Type
 
@@ -462,48 +503,7 @@ export declare namespace ImportFault {
 }
 
 /**
- * The sentence for one fault, ending with the line to write.
- *
- * @category formatting
- */
-export const faultSentence: (fault: ImportFault) => string = ImportFault.match({
-  UnknownPath: (fault) => `unknown-path: "${fault.source}" is not a path of the installed ${fault.package}`,
-  BarrelBare: (fault) =>
-    `${barrelWords(fault.kind)}: "${fault.source}" is a barrel. Import each module from its own path`,
-  BarrelWhole: (fault) =>
-    `${barrelWords(fault.kind)}: "${fault.source}" is a barrel and cannot be imported whole. Import each module from its own path`,
-  BarrelModule: (fault) =>
-    `${barrelWords(fault.kind)}: ${fault.imported} from "${fault.source}". Write: ${fault.write}`,
-  BarrelFunction: (fault) =>
-    `${barrelWords(fault.kind)}: ${fault.imported} from "effect". Write: import { ${fault.imported} } from "effect/Function"`,
-  BarrelNoModule: (fault) =>
-    `${barrelWords(fault.kind)}: ${fault.imported} from "${fault.source}", and "${fault.leaf}" is not a module. Find its module and import that`,
-  Alias: (fault) =>
-    `alias: "${fault.source}" as ${fault.local}. Write: ${fault.write}` +
-    (A.isReadonlyArrayNonEmpty(fault.others) ? ` (or ${A.join(fault.others, ", ")})` : ""),
-  NamedImport: (fault) =>
-    `named-import: ${fault.imported} from "${fault.source}". Write: ${fault.write} and ${fault.name}.${fault.imported}`,
-  ReExport: (fault) => `re-export from "${fault.source}", a barrel. Re-export from the module's own path`,
-  DynamicImport: (fault) => `import("${fault.source}") loads a barrel. Load the module's own path`,
-  TestRelative: (fault) =>
-    `test-relative: "${fault.source}" is a file the package exports. Write: "${fault.write}" (imports.md, IM-4)`,
-  OwnName: (fault) =>
-    `own-name: "${fault.source}" is this package's own name. ` +
-    (Str.isEmpty(fault.write)
-      ? "Write the relative path to the file (imports.md, IM-5)"
-      : `Write: "${fault.write}" (imports.md, IM-5)`),
-  ReactNamed: (fault) =>
-    `react-named: ${A.join(fault.imported, ", ")} from "${fault.source}". Write: ${fault.write} and ${fault.name}.${A.headNonEmpty(fault.imported)} (imports.md, IM-7)`,
-  AppPath: (fault) =>
-    `app-path: "${fault.source}". Write: "${fault.write}": from @/ without its extension when it leaves its folder, ./ with it beside (imports.md, IM-8)`
-})
-
-/**
  * What a repair left for a person, and why
- *
- * **Details**
- *
- * What a repair could not do and left for a person.
  *
  * @category models
  */
@@ -515,7 +515,22 @@ export const RepairLeft = S.TaggedUnion({
     name: S.String.pipe(S.annotateKey({ description: "The name that is declared again inside the file" })),
     to: S.String.pipe(S.annotateKey({ description: "The name its uses should take" }))
   }
-}).pipe($I.annotate("RepairLeft", { description: "What a repair left for a person, and why" }))
+}).pipe(
+  $I.annotate("RepairLeft", { description: "What a repair left for a person, and why" }),
+  withStatics((schema) => ({
+    /**
+     * The sentence for what a repair left.
+     *
+     * @category rendering
+     */
+    leftSentence: schema.match({
+      SharedName: () => "two modules would share one name: repair this file by hand",
+      Overlap: () => "overlapping edits: repair this file by hand",
+      Commented: () => "a comment inside a React import would be lost: repair this file by hand",
+      DeclaredAgain: ({ name, to }) => `${name} is declared again inside the file: rename its uses to ${to} by hand`
+    })
+  }))
+)
 
 export type RepairLeft = typeof RepairLeft.Type
 
@@ -614,18 +629,6 @@ export declare namespace RepairLeft {
   export type Encoded = SharedName.Encoded | Overlap.Encoded | DeclaredAgain.Encoded | Commented.Encoded
 }
 
-/**
- * The sentence for what a repair left.
- *
- * @category formatting
- */
-export const leftSentence: (left: RepairLeft) => string = RepairLeft.match({
-  SharedName: () => "two modules would share one name: repair this file by hand",
-  Overlap: () => "overlapping edits: repair this file by hand",
-  Commented: () => "a comment inside a React import would be lost: repair this file by hand",
-  DeclaredAgain: ({ name, to }) => `${name} is declared again inside the file: rename its uses to ${to} by hand`
-})
-
 const files = S.Int.pipe(S.annotateKey({ description: "How many files were read" }))
 const file = S.String.pipe(S.annotateKey({ description: "The file, from the root" }))
 
@@ -658,7 +661,28 @@ export const EffectImportsFinding = S.TaggedUnion({
     inComment: S.Boolean.pipe(S.annotateKey({ description: "Whether the import is an example in a comment" })),
     fault: ImportFault.pipe(S.annotateKey({ description: "What is wrong with it" }))
   }
-}).pipe($I.annotate("EffectImportsFinding", { description: "Every import in the house form, or each that is not" }))
+}).pipe(
+  $I.annotate("EffectImportsFinding", { description: "Every import in the house form, or each that is not" }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints.
+     *
+     * @category rendering
+     */
+    effectImportsSentence: schema.match({
+      Wrote: ({ changed, files: read }) => out(`check-imports wrote ${changed} of ${read} files`),
+      Held: ({ files: read }) =>
+        out(`check-imports OK  ${read} files, every import by the path and the name its standard gives it`),
+      Refused: ({ problems, files: read }) =>
+        err(
+          `check-imports FAIL  ${problems} in ${read} files (docs/standards/effect-imports.md, docs/standards/imports.md)`
+        ),
+      Left: ({ file: where, left }) => err(`  ${where}  ${RepairLeft.leftSentence(left)}`),
+      Fault: ({ file: where, line, inComment, fault }) =>
+        err(`  ${where}:${line}  ${inComment ? "in a comment, " : ""}${ImportFault.faultSentence(fault)}`)
+    })
+  }))
+)
 
 export type EffectImportsFinding = typeof EffectImportsFinding.Type
 
@@ -786,21 +810,3 @@ export declare namespace EffectImportsFinding {
    */
   export type Encoded = Wrote.Encoded | Held.Encoded | Refused.Encoded | Left.Encoded | Fault.Encoded
 }
-
-/**
- * The line each finding prints.
- *
- * @category formatting
- */
-export const effectImportsSentence: (finding: EffectImportsFinding) => Line = EffectImportsFinding.match({
-  Wrote: ({ changed, files: read }) => out(`check-imports wrote ${changed} of ${read} files`),
-  Held: ({ files: read }) =>
-    out(`check-imports OK  ${read} files, every import by the path and the name its standard gives it`),
-  Refused: ({ problems, files: read }) =>
-    err(
-      `check-imports FAIL  ${problems} in ${read} files (docs/standards/effect-imports.md, docs/standards/imports.md)`
-    ),
-  Left: ({ file: where, left }) => err(`  ${where}  ${leftSentence(left)}`),
-  Fault: ({ file: where, line, inComment, fault }) =>
-    err(`  ${where}:${line}  ${inComment ? "in a comment, " : ""}${faultSentence(fault)}`)
-})

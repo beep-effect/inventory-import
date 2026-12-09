@@ -20,10 +20,14 @@ import { createOTP } from "@better-auth/utils/otp"
 import { betterAuth } from "better-auth"
 import { memoryAdapter } from "better-auth/adapters/memory"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+import { withJsonText } from "@beep/schema/Wire"
+
 import { AuthStore, composeAuth } from "@inventory/access-host/AuthComposition"
 import { authOptions } from "@inventory/access-host/AuthOptions"
 import { authPlugins } from "@inventory/access-host/AuthPlugins"
 
+import { $I } from "../src/internal/identity.ts"
 import { choices, secret } from "./support/authOptions.ts"
 
 const origin = "http://inventory.localhost"
@@ -35,7 +39,7 @@ const verify = "/two-factor/verify-totp"
 const recovery = "/two-factor/verify-backup-code"
 const enrollment = { "x-inventory-authenticator": "enroll" }
 
-const encodeBody = S.encodeEffect(S.fromJsonString(S.Record(S.String, S.Union([S.String, S.Boolean]))))
+const AuthenticatorFields = S.Record(S.String, S.Union([S.String, S.Boolean])).pipe(withJsonText)
 
 const browser = (auth: Pick<ReturnType<typeof betterAuth>, "handler">) => {
   let jar = Cookies.empty
@@ -44,7 +48,7 @@ const browser = (auth: Pick<ReturnType<typeof betterAuth>, "handler">) => {
     readonly body: Record<string, string | boolean>
     readonly headers?: Readonly<Record<string, string>>
   }): Effect.fn.Return<Response, S.SchemaError> {
-    const body = yield* encodeBody(input.body)
+    const body = yield* AuthenticatorFields.FromJson.encodeEffect(input.body)
     const request = new Request(origin + "/api/auth" + input.path, {
       method: "POST",
       headers: { origin, cookie: Cookies.toCookieHeader(jar), "content-type": "application/json", ...input.headers },
@@ -97,7 +101,8 @@ const fixture = () => {
           deliver: (message) =>
             Effect.sync(() => {
               code = Redacted.value(message.code)
-            })
+            }),
+          deliverInvitation: () => Effect.void
         })
       })
     })
@@ -105,9 +110,17 @@ const fixture = () => {
   return { db, browser: () => browser(auth), code: () => code }
 }
 
-const setup = S.decodeUnknownEffect(
-  S.fromJsonString(S.Struct({ totpURI: S.String, backupCodes: S.NonEmptyArray(S.String) }))
-)
+class TestAuthenticatorMaterial extends S.Opaque<TestAuthenticatorMaterial, { readonly brand: unique symbol }>()(
+  S.Struct({ totpURI: S.String, backupCodes: S.NonEmptyArray(S.String) }).pipe(
+    $I.annotate("TestAuthenticatorMaterial", {
+      description: "Authenticator enrollment material in the synthetic browser response"
+    })
+  )
+) {
+  static readonly FromJson = S.fromJsonString(this).pipe(
+    withStatics((wire) => ({ decodeUnknownEffect: S.decodeUnknownEffect(wire) }))
+  )
+}
 
 type TestApp = ReturnType<typeof fixture>
 const enroll = Effect.fnUntraced(function* (app: TestApp): Effect.fn.Return<
@@ -130,7 +143,9 @@ const enroll = Effect.fnUntraced(function* (app: TestApp): Effect.fn.Return<
   expect(fresh.status).toBe(200)
   const started = yield* member({ path: enable, body: {} })
   expect(started.status).toBe(200)
-  const details = yield* Effect.promise(() => started.text()).pipe(Effect.flatMap(setup))
+  const details = yield* Effect.promise(() => started.text()).pipe(
+    Effect.flatMap(TestAuthenticatorMaterial.FromJson.decodeUnknownEffect)
+  )
   expect(details.backupCodes).toHaveLength(10)
   expect(app.db["user"]).toEqual([expect.objectContaining({ twoFactorEnabled: false })])
   const reused = yield* member({ path: enable, body: {} })

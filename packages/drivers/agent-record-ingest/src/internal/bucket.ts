@@ -33,7 +33,6 @@ const refused = () => HttpApiError.Unauthorized.make({})
 const hash = (secret: string) =>
   Effect.tryPromise({ try: () => crypto.subtle.digest("SHA-256", new TextEncoder().encode(secret)), catch: failed })
 const digestOf = (secret: string) => hash(secret).pipe(Effect.map((buffer) => Hex.encode(new Uint8Array(buffer))))
-const grantJson = S.fromJsonString(WriterGrant)
 
 // Keeping grants in `R2Bucket` gives `identify` strongly consistent reads after `revoke`.
 const grantKey = (digest: string) => `tokens/${digest}.json`
@@ -54,6 +53,29 @@ export const authorizeCredential = Effect.fn("agentRecord.authorizeCredential")(
   const difference = a.reduce((difference, byte, index) => difference | (byte ^ b.getUint8(index)), 0)
   if (difference !== 0 || pipe(input.expected, Redacted.value, Str.isEmpty)) return yield* refused()
 })
+
+/**
+ * The check of a route group's bearer header against the group's own secret, traced under `name`.
+ *
+ * **Details**
+ *
+ * No secret configured, or no header, is unauthorized; otherwise the header must be `Bearer <secret>`, compared with
+ * `authorizeCredential`.
+ *
+ * @category constructors
+ */
+export const authorizeBearer = (input: { readonly name: string; readonly secret: string | undefined }) =>
+  Effect.fn(input.name)(function* (
+    header: string | undefined
+  ): Effect.fn.Return<void, HttpApiError.Unauthorized | HttpApiError.InternalServerError> {
+    const secret = O.fromUndefinedOr(input.secret).pipe(O.filter(Str.isNonEmpty))
+    const authorization = O.fromUndefinedOr(header)
+    if (O.isNone(secret) || O.isNone(authorization)) return yield* HttpApiError.Unauthorized.make({})
+    yield* authorizeCredential({
+      expected: Redacted.make(`Bearer ${secret.value}`),
+      supplied: Redacted.make(authorization.value)
+    })
+  })
 
 /**
  * List keys in bucket order, following the continuation cursor even after an empty page.
@@ -110,7 +132,7 @@ export const bucketLayer = (env: IngestBindings) =>
         )
         if (O.isNone(object)) return yield* refused()
         const text = yield* Effect.tryPromise({ try: () => object.value.text(), catch: failed })
-        const grant = yield* S.decodeEffect(grantJson)(text).pipe(Effect.mapError(failed))
+        const grant = yield* WriterGrant.FromJson.decodeEffect(text).pipe(Effect.mapError(failed))
         return Enrollment.make(grant.enrollment)
       })
       const issue: WriterTokensShape["issue"] = Effect.fnUntraced(function* ({
@@ -121,7 +143,7 @@ export const bucketLayer = (env: IngestBindings) =>
         const token = Hex.encode(crypto.getRandomValues(new Uint8Array(32)))
         const digest = yield* digestOf(token)
         const issuedAt = yield* DateTime.now
-        const text = yield* S.encodeEffect(grantJson)(
+        const text = yield* WriterGrant.FromJson.encodeEffect(
           WriterGrant.make({ enrollment, issuedAt, harnesses: [Harness.Enum.ClaudeCode] })
         ).pipe(Effect.mapError(failed))
         const stored = yield* Effect.tryPromise({

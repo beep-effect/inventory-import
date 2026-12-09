@@ -43,7 +43,6 @@ import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
 import { workerOn } from "@inventory/model-app/Models"
 import { Actor } from "@inventory/usage-domain/Actor/Actor.context"
-import { SessionSaidPerCall } from "@inventory/usage-domain/Actor/Session.middleware"
 
 import { sessionsOver } from "../../src/SignIn.layer.ts"
 import type { SignUp, SiteAuthError } from "./signIn.ts"
@@ -93,7 +92,13 @@ export const PeopleStillIn = Layer.sync(SessionLookup, () => {
       Effect.mapError(() => NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) }))
     )
     const at = yield* DateTime.now
-    return SessionVerdict.judged({ member: memberOf(named), at, sessionEnds: O.none() })
+    return SessionVerdict.judged({
+      member: memberOf(named),
+      at,
+      sessionEnds: O.none(),
+      operator: false,
+      impersonator: O.none()
+    })
   })
   const memberNow: SessionLookupShape["memberNow"] = Effect.fn("SessionLookup.memberNow")(
     function* (asked): Effect.fn.Return<O.Option<Member>> {
@@ -117,16 +122,6 @@ export const CatalogTwins = Layer.mergeAll(
   Layer.provideMerge(HeldItemsMemory, itemRowsMemory),
   Layer.provideMerge(importResultsMemory, ConfirmPlanStoreMemory)
 )
-
-/**
- * Runs `effect` with the client half of `Session` that adds nothing (`SessionSaidPerCall`): every call of these tests
- * names who acts in its own headers, a test person's or a cookie. A client cannot be built without a half.
- */
-export const saidPerCall = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-  SessionSaidPerCall.pipe(
-    Layer.build,
-    Effect.flatMap((half) => Effect.provideContext(effect, half))
-  )
 
 /** A membership as the directory holds it for a signed-in account. */
 export const membershipOf = ({
@@ -160,7 +155,7 @@ export const signedInWorker = Effect.fnUntraced(function* ({
   readonly store: MemoryDB
   readonly memberships: ReadonlyArray<MemoryMembership>
 }): Effect.fn.Return<HttpClient.HttpClient, never, Scope.Scope> {
-  const seeds = yield* S.encodeEffect(S.Array(MemoryMembership))(memberships).pipe(Effect.orDie)
+  const seeds = yield* MemoryMembership.Collection.encodeEffect(memberships).pipe(Effect.orDie)
   const { fetch } = yield* workerOn({
     platform: Domain.InMemory,
     sessions: sessionsOver({
@@ -205,7 +200,7 @@ export const at = (path: string): string => `http://model${path}`
 export const stageRequest = Effect.fnUntraced(function* (
   importId: ImportId
 ): Effect.fn.Return<StageImport.Command, S.SchemaError> {
-  const columns = yield* S.encodeEffect(ColumnsText)(
+  const columns = yield* ColumnsText.encodeEffect(
     fieldColumnsOf(A.map(fields, (field) => ColumnMatch.cases.None.make({ field })))
   )
   return yield* StageImport.Command.makeEffect({ importId, fileName: "items.csv", rows: 3, columns }).pipe(

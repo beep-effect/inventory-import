@@ -204,7 +204,15 @@ export const SessionState = SessionStatus.mapMembers(
       SignedOut: O.none<Member>,
       NoOrganization: O.none<Member>,
       Ready: ({ actor }) => O.some(actor)
-    })
+    }),
+    encodeEffect: S.encodeEffect(schema),
+    FromJson: S.fromJsonString(schema).pipe(
+      withStatics((wire) => ({
+        decodeEffect: S.decodeEffect(wire),
+        encodeEffect: S.encodeEffect(wire),
+        encodeResult: S.encodeResult(wire)
+      }))
+    )
   }))
 )
 

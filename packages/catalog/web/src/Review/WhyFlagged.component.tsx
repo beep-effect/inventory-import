@@ -13,6 +13,7 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import type { WordsShape } from "@beep/locale/Words"
 
@@ -73,7 +74,7 @@ export function WhyFlagged(props: WhyFlaggedProps) {
                   O.exists(problem.field, (field) => reviewed.values[field] === proposal.to)
               )
           )
-          return A.isReadonlyArrayEmpty(open) ? O.none() : O.some({ ...reviewed, problems: open })
+          return A.isReadonlyArrayEmpty(open) ? O.none() : O.some(Struct.assign(reviewed, { problems: open }))
         }
       )
     )

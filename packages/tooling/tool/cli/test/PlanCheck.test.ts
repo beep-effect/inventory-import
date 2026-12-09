@@ -18,7 +18,6 @@ import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
 import * as Toml from "effect/encoding/Toml"
@@ -32,6 +31,8 @@ import type { State } from "alchemy/State"
 import { inMemoryState } from "alchemy/State"
 import { ts } from "ts-morph"
 
+import { UnknownValue } from "@beep/schema/Wire"
+
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
@@ -41,8 +42,7 @@ import {
   databaseResource,
   modelWorkerResource,
   planCheck,
-  planFinding,
-  planSentence
+  planFinding
 } from "../src/commands/Infra/PlanCheck.check.ts"
 import { modelWorkerSource, stackSource } from "./support/rootSources.ts"
 import { inTree } from "./support/tree.ts"
@@ -135,13 +135,13 @@ layer(here)("project Grafana registrations", (it) => {
     "use the same pinned read-only Docker launch and contain no credential settings",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const repo = yield* Repo
-      const readJson = S.decodeOption(S.fromJsonString(S.Unknown))
+
       yield* Effect.forEach(
         [".mcp.json", ".cursor/mcp.json", ".junie/mcp/mcp.json", ".agents/mcp_config.json", ".gemini/settings.json"],
         (file) =>
           repo.text(repo.join(repo.root, file)).pipe(
             Effect.map((text) => {
-              const matches = readJson(text).pipe(
+              const matches = UnknownValue.FromJson.decodeOption(text).pipe(
                 O.flatMap(readField("mcpServers")),
                 O.flatMap(readField("grafana")),
                 O.exists(matchesStdio)
@@ -167,7 +167,7 @@ layer(here)("project Grafana registrations", (it) => {
         { concurrency: 1, discard: true }
       )
       const text = yield* repo.text(repo.join(repo.root, "opencode.jsonc"))
-      const matches = S.decodeOption(JsoncText)(text).pipe(
+      const matches = JsoncText.decodeOption(text).pipe(
         O.flatMap(readField("mcp")),
         O.flatMap(readField("servers")),
         O.flatMap(readField("grafana")),
@@ -384,7 +384,7 @@ describe("a printed plan", () => {
   })
 
   it("fails the command on a loss and on an unreadable plan, and passes one that keeps the rows", () => {
-    const failed = (text: string) => render(planSentence)([planFinding(text)]).failed
+    const failed = (text: string) => render(PlanFinding.planSentence)([planFinding(text)]).failed
     const modelsLost = printed("Plan: 1 to replace", "[ModelWorker] replace")
     expect(A.map([unchanged, update, first, replaced, deleted, orphaned, modelsLost, ""], failed)).toEqual([
       false,
@@ -485,7 +485,7 @@ layer(inMemoryState())("the pinned Alchemy formatter", (it) => {
       yield* inTree(
         { "plan.txt": rendererPlan(empty) },
         Effect.map(planCheck({ file: "plan.txt", requireExistingData: true }), (findings) =>
-          expect(render(planSentence)(findings).failed).toBe(false)
+          expect(render(PlanFinding.planSentence)(findings).failed).toBe(false)
         )
       )
     })

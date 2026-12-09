@@ -18,33 +18,31 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
-import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SqlSchema from "effect/sql/SqlSchema"
 
-import { and, eq, notExists, sql } from "drizzle-orm"
+import { and, eq, sql } from "drizzle-orm"
 
 import type { D1Query } from "@beep/d1/D1"
 import { D1, NoRows } from "@beep/d1/D1"
 import type { D1Error } from "@beep/d1/D1Error"
 import type { DrizzleBuilders } from "@beep/d1/Drizzle"
-import { Drizzle } from "@beep/d1/Drizzle"
+import { Drizzle, drizzleReads } from "@beep/d1/Drizzle"
 
 import type { ItemRowStoreShape } from "@inventory/catalog-domain/Item/ItemRowStore.port"
 import { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.port"
+import { onlyOfOrganization } from "@inventory/catalog-domain/Item/ItemRowWrite.rules"
 import { ItemInstance } from "@inventory/catalog-domain/Item/values/ItemInstance.value"
 import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
-import { ItemRowWrite, isOfOrganization, itemOfWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
+import { ItemRowWrite, itemOfWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
 import { ReplacedCopy } from "@inventory/catalog-domain/Item/values/ReplacedCopy.value"
 import { WritePlace } from "@inventory/catalog-domain/Item/values/WritePlace.value"
-import { Invariant } from "@inventory/kernel/Invariant"
 
 import { itemRow } from "./ItemRow.table.ts"
 import { itemRowCopy } from "./ItemRowCopy.table.ts"
-import { projectionMarker } from "./ProjectionMarker.table.ts"
 import { $I } from "./internal/identity.ts"
 import { jsonPieces, piece } from "./internal/pieces.ts"
-import { drizzleReads } from "./internal/reads.ts"
+import { marking, unmarked } from "./internal/projectionMarkers.ts"
 import { storageRefused } from "./internal/storage.ts"
 
 type LookupError = S.SchemaError | D1Error
@@ -131,19 +129,7 @@ export const ItemRowStoreD1: Layer.Layer<ItemRowStore, never, D1Client.D1Client 
     // Not written yet: no marker of this projection for the event. Every statement of a write is guarded by it, so an
     // event handed twice writes once.
     const fresh = ({ db, at }: { readonly db: DrizzleBuilders; readonly at: WriteAt.Encoded }) =>
-      notExists(
-        db
-          .select({ one: sql`1` })
-          .from(projectionMarker)
-          .where(
-            and(
-              eq(projectionMarker.organizationId, at.organizationId),
-              eq(projectionMarker.projection, projection),
-              eq(projectionMarker.stream, at.place.stream),
-              eq(projectionMarker.seq, at.place.seq)
-            )
-          )
-      )
+      unmarked({ db, projection, at })
 
     const record = yield* Drizzle.statement({
       Request: S.Struct({ at: WriteAt, fields: ItemRow.fields.fields, version: ItemRow.fields.version }),
@@ -247,24 +233,7 @@ export const ItemRowStoreD1: Layer.Layer<ItemRowStore, never, D1Client.D1Client 
     const mark = yield* Drizzle.statement({
       Request: WriteAt,
       Result: NoRows,
-      build: ({ request: at, db }) =>
-        db
-          .insert(projectionMarker)
-          .values({
-            organizationId: at.organizationId,
-            projection,
-            stream: at.place.stream,
-            seq: at.place.seq,
-            importId: at.item
-          })
-          .onConflictDoNothing({
-            target: [
-              projectionMarker.organizationId,
-              projectionMarker.projection,
-              projectionMarker.stream,
-              projectionMarker.seq
-            ]
-          })
+      build: ({ request: at, db }) => marking({ db, projection, at, key: at.item })
     })
 
     const statementsOf: {
@@ -292,11 +261,7 @@ export const ItemRowStoreD1: Layer.Layer<ItemRowStore, never, D1Client.D1Client 
       2,
       Effect.fn("ItemRowStore.write")(
         function* (self: ReadonlyArray<ItemRowWrite>, organizationId: string): Effect.fn.Return<void, D1Error> {
-          const stray = A.findFirst(self, (w) => !isOfOrganization(w, organizationId))
-          if (O.isSome(stray))
-            return yield* Effect.die(
-              Invariant.make({ message: `ItemRows handed ${itemOfWrite(stray.value)} under ${organizationId}` })
-            )
+          yield* onlyOfOrganization(self, organizationId)
           yield* batch(A.flatMap(self, (w) => statementsOf(w, organizationId)))
         },
         storageRefused({ step: "ItemRowStore.write", during: "Write" })

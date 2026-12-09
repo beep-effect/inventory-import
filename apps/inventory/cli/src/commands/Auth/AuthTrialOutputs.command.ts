@@ -13,27 +13,35 @@ import * as Str from "effect/String"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 
+import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
+
+import { $I } from "../../../../src/internal/identity.ts"
 import { CommandFailed } from "../../Cli.errors.ts"
 import { example } from "../../Door.data.ts"
 
 const resourceId = S.String.check(S.isPattern(/^[a-zA-Z0-9_-]{1,128}$/))
-const decodeOutputs = S.decodeUnknownEffect(
-  S.fromJsonString(
-    S.Struct({
-      // literal-case: Alchemy's deployed stage identifier.
-      stage: S.Literal("auth-integration"),
-      url: S.URLFromString,
-      authSiteWorker: S.String.check(S.isPattern(/^inventory-website-auth-integration-[a-z0-9-]+$/)),
-      authModelWorker: S.String.check(S.isPattern(/^inventory-modelworker-auth-[a-z0-9-]+$/)),
-      authProjectId: resourceId,
-      authBranchId: resourceId,
-      authParentBranchId: resourceId,
-      authHyperdriveId: resourceId,
-      authRosterId: resourceId,
-      authTurnstileSiteKey: S.OptionFromOptionalKey(resourceId)
-    })
+/** The public identifiers and URL of the deployed authentication trial. */
+class TrialOutputs extends S.Opaque<TrialOutputs, { readonly brand: unique symbol }>()(
+  S.Struct({
+    // literal-case: Alchemy's deployed stage identifier.
+    stage: S.Literal("auth-integration"),
+    url: S.URLFromString,
+    authSiteWorker: S.String.check(S.isPattern(/^inventory-website-auth-integration-[a-z0-9-]+$/)),
+    authModelWorker: S.String.check(S.isPattern(/^inventory-modelworker-auth-[a-z0-9-]+$/)),
+    authProjectId: resourceId,
+    authBranchId: resourceId,
+    authParentBranchId: resourceId,
+    authHyperdriveId: resourceId,
+    authRosterId: resourceId,
+    authTurnstileSiteKey: S.OptionFromOptionalKey(resourceId)
+  }).pipe(
+    $I.annotate("TrialOutputs", { description: "Public resource identifiers for the deployed authentication trial" })
   )
-)
+) {
+  static readonly FromJson = S.fromJsonString(TrialOutputs).pipe(
+    withStatics((schema) => ({ decodeUnknownEffect: S.decodeUnknownEffect(schema) }))
+  )
+}
 
 const invalid = () =>
   CommandFailed.make({ message: "The Alchemy outputs do not identify the expected workers.dev trial." })
@@ -47,7 +55,7 @@ export const trialOutputLines = Effect.fn("auth.trialOutputLines")(function* (in
   readonly json: string
   readonly widget: boolean
 }): Effect.fn.Return<ReadonlyArray<string>, CommandFailed> {
-  const outputs = yield* decodeOutputs(input.json).pipe(Effect.mapError(invalid))
+  const outputs = yield* TrialOutputs.FromJson.decodeUnknownEffect(input.json).pipe(Effect.mapError(invalid))
   const { url, authSiteWorker, authTurnstileSiteKey } = outputs
   const [site] = Str.split(url.hostname, ".")
   if (

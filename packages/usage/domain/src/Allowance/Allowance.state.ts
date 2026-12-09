@@ -15,6 +15,7 @@ import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { OrganizationId } from "@inventory/kernel/Ids"
 import { dailyModelCalls } from "@inventory/usage-contract/Allowance/ModelCall.payload"
@@ -63,7 +64,11 @@ export const UtcDay = EpochDay.pipe(
       encode: (day) => DateTime.distance(epoch, day).pipe(Duration.toDays)
     })
   ),
-  $I.annotate("UtcDay", { description: "The UTC day as a whole number of days since 1970-01-01." })
+  $I.annotate("UtcDay", { description: "The UTC day as a whole number of days since 1970-01-01." }),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema),
+    encodeEffect: S.encodeEffect(schema)
+  }))
 )
 
 export type UtcDay = typeof UtcDay.Type

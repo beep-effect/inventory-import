@@ -967,7 +967,7 @@ describe("the owner's side of the supervisor", () => {
       strictEqual(words[4], "--smol")
       assertInclude(words[5], "Guard/bin.main.ts")
       const encoded = A.get(words, 6).pipe(O.getOrThrow)
-      const request = yield* S.decodeEffect(S.fromJsonString(SupervisorOrder))(encoded)
+      const request = yield* SupervisorOrder.FromJson.decodeEffect(encoded)
       assertSome(request.launcher, launcherId)
       deepStrictEqual(A.drop(words, 7), ["turbo", "run", "test"])
       deepStrictEqual(
@@ -996,7 +996,7 @@ describe("the owner's side of the supervisor", () => {
       const command = A.head(spawned).pipe(O.getOrThrow)
       const words = A.filter(command.args, P.isString)
       const encoded = A.get(words, 6).pipe(O.getOrThrow)
-      const request = yield* S.decodeEffect(S.fromJsonString(SupervisorOrder))(encoded)
+      const request = yield* SupervisorOrder.FromJson.decodeEffect(encoded)
       assertNone(request.launcher)
       yield* Scope.close(watched, Exit.void)
     })

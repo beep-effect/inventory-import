@@ -22,11 +22,15 @@ const fix = Flag.Boolean("fix").pipe(
 
 /**
  * `laws configs`: type-check the repository configuration and verify Effect diagnostics cover its TypeScript files.
+ * The Effect pass runs even when the configuration's type-check fails, so one compiler error never hides the rest.
  *
  * @category programs
  */
 export const configsCommand = Command.make("configs", {}, () =>
-  runTool(tools.configsCheck).pipe(Effect.andThen(checkEffectProjects()))
+  runTool(tools.configsCheck).pipe(
+    Effect.exit,
+    Effect.flatMap((configs) => checkEffectProjects().pipe(Effect.andThen(configs)))
+  )
 ).pipe(
   Command.withDescription(
     "Type-check the root configuration files and verify Effect diagnostics across the repository"

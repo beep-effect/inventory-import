@@ -28,7 +28,9 @@ export class ItemSave extends S.Opaque<ItemSave, { readonly brand: unique symbol
     opened: S.toEncoded(ItemBoxes),
     typed: S.toEncoded(ItemBoxes)
   }).pipe($I.annotate("ItemSave", { description: "The item edit, its base item and both encoded form snapshots" }))
-) {}
+) {
+  static readonly encodeEffect = S.encodeEffect(this)
+}
 
 export declare namespace ItemSave {
   /**

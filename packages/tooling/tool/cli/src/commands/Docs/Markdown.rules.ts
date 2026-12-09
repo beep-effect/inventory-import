@@ -27,6 +27,7 @@ import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as Iterable from "effect/Iterable"
 import * as MutableHashMap from "effect/MutableHashMap"
+import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 
@@ -125,123 +126,229 @@ interface ProseBlock {
   readonly inItem: boolean
 }
 
+/** A cell of a stack built newest first, so adding to it copies nothing. */
+interface Cell<A> {
+  readonly head: A
+  readonly rest: Stack<A>
+}
+
+/** A list kept newest first: adding one is constant work, however long it grows. */
+type Stack<A> = O.Option<Cell<A>>
+
+/** Put a value on top of a stack. */
+const push = <A>({ stack, head }: { readonly stack: Stack<A>; readonly head: A }): Stack<A> =>
+  O.some({ head, rest: stack })
+
+/** A stack's values, oldest first. */
+const listOf = <A>(stack: Stack<A>): ReadonlyArray<A> =>
+  A.reverse(A.unfold(stack, (top) => O.map(top, (cell) => [cell.head, cell.rest] as const)))
+
+/** What the reader of prose blocks knows between lines, and the blocks it has finished. */
+interface Reading {
+  readonly out: Stack<ProseBlock>
+  // The block being gathered, and whether it began inside a list item.
+  readonly current: Stack<NumberedLine>
+  readonly currentInItem: boolean
+  readonly fence: O.Option<Fence>
+  readonly fenceIndent: number
+  // The quote depth an HTML comment opened in, while one is open.
+  readonly comment: O.Option<number>
+  readonly inIndented: boolean
+  readonly indentedAt: number
+  readonly listAt: number
+  readonly afterBlank: boolean
+  readonly quoteDepth: number
+}
+
+/** The reading as it stands, changed line by line. */
+type Reader = MutableRef.MutableRef<Reading>
+
+/** Change some of what the reader knows. */
+const change = ({ reader, to }: { readonly reader: Reader; readonly to: Partial<Reading> }): void => {
+  MutableRef.update(reader, (reading) => ({ ...reading, ...to }))
+}
+
+/** Add a line to the block being gathered. */
+const gather = ({ reader, line }: { readonly reader: Reader; readonly line: NumberedLine }): void =>
+  change({ reader, to: { current: push({ stack: MutableRef.get(reader).current, head: line }) } })
+
+/** The reader and the line it is reading. */
+interface LineRead {
+  readonly reader: Reader
+  readonly line: NumberedLine
+}
+
+/** The reader, and where a line's text starts and the list item it opens, if it opens one. */
+interface Placed {
+  readonly reader: Reader
+  readonly indent: number
+  readonly item: O.Option<number>
+}
+
+/** Close the block being gathered, if there is one. */
+const flush = (reader: Reader): void => {
+  const { current, currentInItem, out } = MutableRef.get(reader)
+  if (O.isNone(current)) return
+  const block = { lines: listOf(current), inItem: currentInItem }
+  change({ reader, to: { out: push({ stack: out, head: block }), current: O.none() } })
+}
+
+/** A line that opens no item, indented to the content of the list it follows, is that item's. */
+const inItem = ({ reader, indent }: { readonly reader: Reader; readonly indent: number }): boolean => {
+  const { listAt } = MutableRef.get(reader)
+  return listAt > 0 && indent >= listAt
+}
+
+/** Whether an open fence takes the line: a line with fewer quote markers than it opened in has closed the quote, and it. */
+const inFence = ({ reader, line }: LineRead): boolean => {
+  const { fence: open, fenceIndent } = MutableRef.get(reader)
+  if (O.isNone(open)) return false
+  const fence = open.value
+  const inner = unquoted({ text: line.text, most: fence.depth })
+  const indent = indentOf(inner.rest)
+  if (inner.depth !== fence.depth || (!isBlank(inner.rest) && indent < fenceIndent)) {
+    change({ reader, to: { fence: O.none() } })
+    return false
+  }
+  if (indent <= fenceIndent + 3 && closes({ fence, text: inner.rest })) change({ reader, to: { fence: O.none() } })
+  return true
+}
+
+/** Whether an open HTML comment takes the line, closing at its `-->` or where its quote ends. */
+const inComment = ({ reader, line }: LineRead): boolean => {
+  const { comment } = MutableRef.get(reader)
+  if (O.isNone(comment)) return false
+  const inner = unquoted({ text: line.text, most: comment.value })
+  if (inner.depth !== comment.value) {
+    change({ reader, to: { comment: O.none() } })
+    return false
+  }
+  if (Str.includes("-->")(inner.rest)) change({ reader, to: { comment: O.none() } })
+  return true
+}
+
+/** Whether a line opens a block of its own: a fence, a list item, a heading or table row, or an HTML comment. */
+const opensBlock = (quoted: Quoted): boolean =>
+  O.isSome(fenceOf({ text: quoted.rest, depth: quoted.depth })) ||
+  O.isSome(listItemOf(quoted.rest)) ||
+  standsAlone(quoted.rest) ||
+  opensComment(quoted.rest)
+
+/** A line of a quoted paragraph written without its markers continues it (a lazy line), unless it opens a block. */
+const continuesLazily = ({ reading, quoted }: { readonly reading: Reading; readonly quoted: Quoted }): boolean =>
+  quoted.depth < reading.quoteDepth &&
+  O.isSome(reading.current) &&
+  !reading.inIndented &&
+  !isBlank(quoted.rest) &&
+  !opensBlock(quoted)
+
+/** Move the reader to a line's quote depth; whether the line was taken as a lazy line of the block before. */
+const enterQuote = ({ reader, line, quoted }: LineRead & { readonly quoted: Quoted }): boolean => {
+  const reading = MutableRef.get(reader)
+  if (quoted.depth === reading.quoteDepth) return false
+  if (continuesLazily({ reading, quoted })) {
+    gather({ reader, line: { number: line.number, text: quoted.rest } })
+    return true
+  }
+  flush(reader)
+  change({ reader, to: { quoteDepth: quoted.depth, afterBlank: true, inIndented: false, listAt: 0 } })
+  return false
+}
+
+/** After a blank line, a line indented less than the list's content, and opening no item, has left the list. */
+const leaveList = ({ reader, indent, item }: Placed): void => {
+  const { afterBlank, listAt } = MutableRef.get(reader)
+  if (afterBlank && indent < listAt && O.isNone(item)) change({ reader, to: { listAt: 0 } })
+}
+
+/** Whether a line belongs to an indented code block, the one open or one it opens after a blank line. */
+const inIndentedCode = ({ reader, indent, item }: Placed): boolean => {
+  const { inIndented, indentedAt } = MutableRef.get(reader)
+  if (inIndented && indent >= indentedAt) return true
+  change({ reader, to: { inIndented: false } })
+  leaveList({ reader, indent, item })
+  const { afterBlank, listAt } = MutableRef.get(reader)
+  if (!afterBlank || indent < listAt + 4) return false
+  flush(reader)
+  change({ reader, to: { inIndented: true, indentedAt: listAt + 4 } })
+  return true
+}
+
+/** Whether a line opens a fenced code block, alone or as a list item's first line. */
+const opensFence = ({ reader, line, indent, item }: Placed & { readonly line: NumberedLine }): boolean => {
+  const { quoteDepth, listAt } = MutableRef.get(reader)
+  const content = O.isSome(item) ? Str.replace(/^[ \t]*(?:[-*+]|\d{1,9}[.)])[ \t]+/, "")(line.text) : line.text
+  const opened = fenceOf({ text: content, depth: quoteDepth })
+  if (O.isNone(opened) || indent > listAt + 3) return false
+  flush(reader)
+  const fenceIndent = O.getOrElse(item, () => (inItem({ reader, indent }) ? listAt : 0))
+  change({ reader, to: { fence: opened, fenceIndent, listAt: fenceIndent } })
+  return true
+}
+
+/** Place a line of prose: a comment it opens, a list item, a block of one line, or the block being gathered. */
+const placeLine = ({ reader, line, indent, item }: Placed & { readonly line: NumberedLine }): void => {
+  if (opensComment(line.text)) {
+    flush(reader)
+    if (!closesOwnComment(line.text)) change({ reader, to: { comment: O.some(MutableRef.get(reader).quoteDepth) } })
+    return
+  }
+  if (O.isSome(item)) {
+    flush(reader)
+    change({ reader, to: { listAt: item.value, currentInItem: false } })
+    gather({ reader, line })
+    return
+  }
+  if (standsAlone(line.text)) {
+    flush(reader)
+    const block = { lines: [line], inItem: inItem({ reader, indent }) }
+    change({ reader, to: { out: push({ stack: MutableRef.get(reader).out, head: block }) } })
+    return
+  }
+  if (O.isNone(MutableRef.get(reader).current)) change({ reader, to: { currentInItem: inItem({ reader, indent }) } })
+  gather({ reader, line })
+}
+
+/** Read one line of the body into the blocks. */
+const readLine = ({ reader, line }: LineRead): void => {
+  if (inFence({ reader, line }) || inComment({ reader, line })) return
+  const quoted = unquoted({ text: line.text, most: Number.POSITIVE_INFINITY })
+  if (enterQuote({ reader, line, quoted })) return
+  const own = { number: line.number, text: quoted.rest }
+  if (isBlank(own.text)) {
+    flush(reader)
+    change({ reader, to: { afterBlank: true } })
+    return
+  }
+  const indent = indentOf(own.text)
+  const item = listItemOf(own.text)
+  if (inIndentedCode({ reader, indent, item })) return
+  change({ reader, to: { afterBlank: false } })
+  if (opensFence({ reader, line: own, indent, item })) return
+  placeLine({ reader, line: own, indent, item })
+}
+
 /**
  * The body's lines that are prose, in blocks, each line's block-quote markers taken off: a paragraph, a list item, a
  * heading or a table row each its own block, and every line of a code block or an HTML comment left out.
  */
-const proseBlocks = function* (lines: ReadonlyArray<NumberedLine>): Iterable<ProseBlock> {
-  type Pending = { readonly line: NumberedLine; readonly previous: Pending | undefined }
-  let current: Pending | undefined
-  // Whether the block being gathered began inside a list item.
-  let currentInItem = false
-  let fence: O.Option<Fence> = O.none()
-  let fenceIndent = 0
-  // The quote depth an HTML comment opened in, while one is open.
-  let comment: O.Option<number> = O.none()
-  let inIndented = false
-  let indentedAt = 0
-  let listAt = 0
-  let afterBlank = true
-  let quoteDepth = 0
-  const flush = function* (): Iterable<ProseBlock> {
-    if (current === undefined) return
-    const reversed = A.unfold(current, (pending: Pending | undefined) =>
-      pending === undefined ? O.none() : O.some([pending.line, pending.previous])
-    )
-    current = undefined
-    yield { lines: A.reverse(reversed), inItem: currentInItem }
-  }
-  // A line that opens no item, indented to the content of the list it follows, is that item's.
-  const inItem = (indent: number): boolean => listAt > 0 && indent >= listAt
-  for (const line of lines) {
-    // Inside a fence or a comment, a line with fewer quote markers than it opened in has closed the quote, and it.
-    if (O.isSome(fence)) {
-      const inner = unquoted({ text: line.text, most: fence.value.depth })
-      if (inner.depth === fence.value.depth && (isBlank(inner.rest) || indentOf(inner.rest) >= fenceIndent)) {
-        if (indentOf(inner.rest) <= fenceIndent + 3 && closes({ fence: fence.value, text: inner.rest }))
-          fence = O.none()
-        continue
-      }
-      fence = O.none()
-    }
-    if (O.isSome(comment)) {
-      const inner = unquoted({ text: line.text, most: comment.value })
-      if (inner.depth === comment.value) {
-        if (Str.includes("-->")(inner.rest)) comment = O.none()
-        continue
-      }
-      comment = O.none()
-    }
-    const { depth, rest: text } = unquoted({ text: line.text, most: Number.POSITIVE_INFINITY })
-    if (depth !== quoteDepth) {
-      // A line of a quoted paragraph written without its markers continues it (a lazy line), unless it opens a block.
-      const lazy =
-        depth < quoteDepth &&
-        current !== undefined &&
-        !inIndented &&
-        !isBlank(text) &&
-        O.isNone(fenceOf({ text, depth })) &&
-        O.isNone(listItemOf(text)) &&
-        !standsAlone(text) &&
-        !opensComment(text)
-      if (lazy) {
-        current = { line: { number: line.number, text }, previous: current }
-        continue
-      }
-      yield* flush()
-      quoteDepth = depth
-      afterBlank = true
-      inIndented = false
-      listAt = 0
-    }
-    const indent = indentOf(text)
-    if (isBlank(text)) {
-      yield* flush()
-      afterBlank = true
-      continue
-    }
-    if (inIndented && indent >= indentedAt) continue
-    inIndented = false
-    const item = listItemOf(text)
-    // After a blank line, a line indented less than the list's content, and opening no item, has left the list.
-    if (afterBlank && indent < listAt && O.isNone(item)) listAt = 0
-    if (afterBlank && indent >= listAt + 4) {
-      yield* flush()
-      inIndented = true
-      indentedAt = listAt + 4
-      continue
-    }
-    afterBlank = false
-    const content = O.isSome(item) ? Str.replace(/^[ \t]*(?:[-*+]|\d{1,9}[.)])[ \t]+/, "")(text) : text
-    const opened = fenceOf({ text: content, depth })
-    if (O.isSome(opened) && indent <= listAt + 3) {
-      yield* flush()
-      fence = opened
-      fenceIndent = O.getOrElse(item, () => (inItem(indent) ? listAt : 0))
-      listAt = fenceIndent
-      continue
-    }
-    if (opensComment(text)) {
-      yield* flush()
-      if (!closesOwnComment(text)) comment = O.some(depth)
-      continue
-    }
-    if (O.isSome(item)) {
-      yield* flush()
-      listAt = item.value
-      currentInItem = false
-      current = { line: { number: line.number, text }, previous: current }
-      continue
-    }
-    if (standsAlone(text)) {
-      yield* flush()
-      yield { lines: [{ number: line.number, text }], inItem: inItem(indent) }
-      continue
-    }
-    if (current === undefined) currentInItem = inItem(indent)
-    current = { line: { number: line.number, text }, previous: current }
-  }
-  yield* flush()
+const proseBlocks = (lines: ReadonlyArray<NumberedLine>): ReadonlyArray<ProseBlock> => {
+  const reader: Reader = MutableRef.make<Reading>({
+    out: O.none(),
+    current: O.none(),
+    currentInItem: false,
+    fence: O.none(),
+    fenceIndent: 0,
+    comment: O.none(),
+    inIndented: false,
+    indentedAt: 0,
+    listAt: 0,
+    afterBlank: true,
+    quoteDepth: 0
+  })
+  for (const line of lines) readLine({ reader, line })
+  flush(reader)
+  return listOf(MutableRef.get(reader).out)
 }
 
 /** A stretch of text as spaces, its line breaks kept, so every offset after it stays where it was. */
@@ -348,6 +455,54 @@ const pastSpace = (input: { readonly text: string; readonly from: number }): num
 const titleCloser = (char: string | undefined): O.Option<string> =>
   char === '"' ? O.some('"') : char === "'" ? O.some("'") : char === "(" ? O.some(")") : O.none()
 
+/** A destination read so far, and where the text after it starts. */
+interface DestinationRead {
+  readonly destination: string
+  readonly after: number
+}
+
+/** A destination written in angle brackets, `<...>`, at `at`: none when no `>` closes it on its line. */
+const angledDestination = ({ text, at }: { readonly text: string; readonly at: number }): O.Option<DestinationRead> => {
+  const close = Str.search(/[>\n<]/)(Str.slice(at + 1)(text))
+  if (O.isNone(close) || text[at + 1 + close.value] !== ">") return O.none()
+  return O.some({ destination: Str.slice(at + 1, at + 1 + close.value)(text), after: at + 1 + close.value + 1 })
+}
+
+/** One character of a bare destination: how far to move and the parentheses' depth after it, or none at its `)`. */
+const bareStep = ({
+  char,
+  depth
+}: {
+  readonly char: string | undefined
+  readonly depth: number
+}): O.Option<{ readonly skip: number; readonly depth: number }> => {
+  if (char === "\\") return O.some({ skip: 2, depth })
+  if (char === ")" && depth === 0) return O.none()
+  return O.some({ skip: 1, depth: char === "(" ? depth + 1 : char === ")" ? depth - 1 : depth })
+}
+
+/** A bare destination from `start` to white space or the `)` that closes the link, its own parentheses balanced. */
+const bareDestination = ({ text, start }: { readonly text: string; readonly start: number }): DestinationRead => {
+  let at = start
+  let depth = 0
+  while (at < text.length && !isSpace(text[at])) {
+    const step = bareStep({ char: text[at], depth })
+    if (O.isNone(step)) break
+    at += step.value.skip
+    depth = step.value.depth
+  }
+  return { destination: Str.slice(start, at)(text), after: at }
+}
+
+/** Where a link's text resumes past an optional title at `at`: none when the title does not close. */
+const pastTitle = ({ text, at }: { readonly text: string; readonly at: number }): O.Option<number> => {
+  const closer = titleCloser(text[at])
+  if (O.isNone(closer)) return O.some(at)
+  return O.map(Str.indexOf(closer.value)(Str.slice(at + 1)(text)), (close) =>
+    pastSpace({ text, from: at + 1 + close + 1 })
+  )
+}
+
 /**
  * The destination of an inline link whose `(` is just before `from`: where it starts, what it says and where its `)`
  * is, when the parentheses close after it and an optional title. None when this is no inline link.
@@ -361,35 +516,12 @@ const destinationAt = (input: {
   // With no `)` after it the parentheses cannot close: a run of `[a](` is not read to its end once a bracket.
   if (input.from > input.lastClose) return O.none()
   const start = pastSpace({ text, from: input.from })
-  let at = start
-  let destination = ""
-  if (text[at] === "<") {
-    const close = Str.search(/[>\n<]/)(Str.slice(at + 1)(text))
-    if (O.isNone(close) || text[at + 1 + close.value] !== ">") return O.none()
-    destination = Str.slice(at + 1, at + 1 + close.value)(text)
-    at = at + 1 + close.value + 1
-  } else {
-    let depth = 0
-    while (at < text.length && !isSpace(text[at])) {
-      const char = text[at]
-      if (char === "\\") at += 2
-      else if (char === ")" && depth === 0) break
-      else {
-        if (char === "(") depth += 1
-        if (char === ")") depth -= 1
-        at += 1
-      }
-    }
-    destination = Str.slice(start, at)(text)
-  }
-  at = pastSpace({ text, from: at })
-  const closer = titleCloser(text[at])
-  if (O.isSome(closer)) {
-    const close = Str.indexOf(closer.value)(Str.slice(at + 1)(text))
-    if (O.isNone(close)) return O.none()
-    at = pastSpace({ text, from: at + 1 + close.value + 1 })
-  }
-  return text[at] === ")" ? O.some({ start, destination, end: at }) : O.none()
+  const read = text[start] === "<" ? angledDestination({ text, at: start }) : O.some(bareDestination({ text, start }))
+  return O.flatMap(read, ({ destination, after }) =>
+    O.filter(pastTitle({ text, at: pastSpace({ text, from: after }) }), (end) => text[end] === ")").pipe(
+      O.map((end) => ({ start, destination, end }))
+    )
+  )
 }
 
 /** A destination with its backslash escapes undone: `a\_b.md` names `a_b.md`. */
@@ -491,6 +623,12 @@ const lineFinder = (block: ReadonlyArray<NumberedLine>): ((offset: number) => nu
  */
 const deepestBrackets = 32
 
+/** What one construct of a block holds, and where reading goes on after it. */
+interface Step {
+  readonly taken: ReadonlyArray<Taken>
+  readonly next: number
+}
+
 /** A link taken from a block, and whether it is one a link's text may not hold (an inline or reference link). */
 interface Taken {
   readonly link: WrittenLink
@@ -522,74 +660,92 @@ const linksOfBlock = (input: {
       O.map((definition) => WrittenLink.make({ line: definition.line, destination: definition.destination }))
     )
   const lastClose = Str.lastIndexOf(")")(text).pipe(O.getOrElse(() => -1))
+  // The link a pair of brackets from `at` to `close` makes, with what follows them, and the offset just past all of it.
+  const linkAfter = ({
+    at,
+    close
+  }: {
+    readonly at: number
+    readonly close: number
+  }): O.Option<readonly [WrittenLink, number]> => {
+    const after = text[close + 1]
+    const label = Str.slice(at + 1, close)(text)
+    if (after === "(")
+      return O.map(destinationAt({ text, from: close + 2, lastClose }), (inline) => [
+        WrittenLink.make({ line: lineAt(inline.start), destination: unescaped(inline.destination) }),
+        inline.end + 1
+      ])
+    if (after === "[")
+      return pairs.pipe(
+        HashMap.get(close + 1),
+        O.flatMap((second) => {
+          const written = Str.slice(close + 2, second)(text)
+          return O.map(referenced(Str.isEmpty(labelOf(written)) ? label : written), (link) => [link, second + 1])
+        })
+      )
+    return O.map(referenced(label), (link) => [link, close + 1])
+  }
+  // An autolink at `at`, or the `<` read as text.
+  const autolinkAt = ({ at, until }: { readonly at: number; readonly until: number }): Step => {
+    const autolink = autolinkOf(Str.slice(at, until)(text))
+    if (O.isNone(autolink)) return { taken: [], next: at + 1 }
+    return {
+      taken: [{ link: WrittenLink.make({ line: lineAt(at), destination: autolink.value.destination }), nests: false }],
+      next: at + autolink.value.length
+    }
+  }
+  // A pair of brackets: the link it makes and the links its text holds, or, when it makes none or holds a link, its
+  // text's links, with what is after the brackets read on.
+  const bracketsAt = ({
+    at,
+    close,
+    depth
+  }: {
+    readonly at: number
+    readonly close: number
+    readonly depth: number
+  }): Step => {
+    const inner =
+      depth < deepestBrackets
+        ? A.fromIterable(scan({ from: at + 1, until: close, depth: depth + 1 }))
+        : A.empty<Taken>()
+    const isImage = text[at - 1] === "!" && text[at - 2] !== "\\"
+    const found = linkAfter({ at, close })
+    if (O.isSome(found) && (isImage || !A.some(inner, (held) => held.nests)))
+      return { taken: [{ link: found.value[0], nests: !isImage }, ...inner], next: found.value[1] }
+    return { taken: inner, next: close + 1 }
+  }
+  // What one construct an opener starts holds, and where reading goes on after it.
+  const stepAt = ({
+    at,
+    until,
+    depth,
+    char
+  }: {
+    readonly at: number
+    readonly until: number
+    readonly depth: number
+    readonly char: string
+  }): Step => {
+    if (char === "\\") return { taken: [], next: at + 2 }
+    if (char === "<") return autolinkAt({ at, until })
+    const close = HashMap.get(pairs, at)
+    if (O.isNone(close) || close.value >= until) return { taken: [], next: at + 1 }
+    return bracketsAt({ at, close: close.value, depth })
+  }
   // The links from `from` up to `until`, `depth` brackets in, each construct read once: past it when it is a link.
   const scan = function* (input: {
     readonly from: number
     readonly until: number
     readonly depth: number
   }): Iterable<Taken> {
-    const { from, until, depth } = input
-    let at = from
-    while (at < until) {
+    let at = input.from
+    while (at < input.until) {
       const next = nextMatch({ pattern: linkOpener, text, from: at })
-      if (O.isNone(next) || next.value.at >= until) break
-      at = next.value.at
-      const char = next.value.match
-      if (char === "\\") {
-        at += 2
-        continue
-      }
-      if (char === "<") {
-        const autolink = autolinkOf(Str.slice(at, until)(text))
-        if (O.isSome(autolink)) {
-          yield {
-            link: WrittenLink.make({ line: lineAt(at), destination: autolink.value.destination }),
-            nests: false
-          }
-          at += autolink.value.length
-        } else at += 1
-        continue
-      }
-      const close = HashMap.get(pairs, at)
-      if (O.isNone(close) || close.value >= until) {
-        at += 1
-        continue
-      }
-      const inner =
-        depth < deepestBrackets
-          ? A.fromIterable(scan({ from: at + 1, until: close.value, depth: depth + 1 }))
-          : A.empty<Taken>()
-      const isImage = text[at - 1] === "!" && text[at - 2] !== "\\"
-      const after = text[close.value + 1]
-      const label = Str.slice(at + 1, close.value)(text)
-      // The link the brackets make, and the offset just past all of it.
-      const found: O.Option<readonly [WrittenLink, number]> =
-        after === "("
-          ? O.map(destinationAt({ text, from: close.value + 2, lastClose }), (inline) => [
-              WrittenLink.make({ line: lineAt(inline.start), destination: unescaped(inline.destination) }),
-              inline.end + 1
-            ])
-          : after === "["
-            ? pairs.pipe(
-                HashMap.get(close.value + 1),
-                O.flatMap((second) => {
-                  const written = Str.slice(close.value + 2, second)(text)
-                  return O.map(referenced(Str.isEmpty(labelOf(written)) ? label : written), (link) => [
-                    link,
-                    second + 1
-                  ])
-                })
-              )
-            : O.map(referenced(label), (link) => [link, close.value + 1])
-      if (O.isSome(found) && (isImage || !A.some(inner, (held) => held.nests))) {
-        yield { link: found.value[0], nests: !isImage }
-        yield* inner
-        at = found.value[1]
-      } else {
-        // No link, or one whose text holds a link: its brackets are text, and what is after them is read on.
-        yield* inner
-        at = close.value + 1
-      }
+      if (O.isNone(next) || next.value.at >= input.until) break
+      const step = stepAt({ at: next.value.at, until: input.until, depth: input.depth, char: next.value.match })
+      yield* step.taken
+      at = step.next
     }
   }
   return A.fromIterable(Iterable.map(scan({ from: 0, until: text.length, depth: 0 }), (held) => held.link))

@@ -1,5 +1,6 @@
 /**
- * Bindings and variables from wrangler.jsonc, plus secrets from .dev.vars (local) or the stack's `env` (deployed).
+ * Bindings and variables from cloudflare.config.ts, plus secrets from .dev.vars (local) or the stack's `env`
+ * (deployed).
  * The Worker supplies its bindings to the app and builds a ConfigProvider for server settings.
  * The sample environment file documents their accepted values.
  *
@@ -20,7 +21,7 @@ interface Env {
   /** Set only on the password-only access trial. */
   readonly AUTH_TRIAL_ACCESS_ONLY?: string
   /** Mail restricted to the integration stage's controlled recipient. */
-  readonly AUTH_EMAIL?: SendEmail
+  readonly AUTH_EMAIL?: import("@cloudflare/workers-types/experimental").SendEmail
   /** Approved sender on the integration stage's sending subdomain. */
   readonly AUTH_EMAIL_FROM?: string
   /** Resend sending credential scoped to the approved trial domain. */
@@ -54,6 +55,12 @@ interface Env {
   readonly TEST_ACCOUNTS?: string
   readonly TEST_ACCOUNT_PASSWORD?: string
   readonly SIGN_UP?: string
+  /** Stripe test secret key. A live key refuses startup. Empty leaves billing off. */
+  readonly STRIPE_SECRET_KEY?: string
+  /** Stripe webhook signing secret. Set only together with the test secret key. */
+  readonly STRIPE_WEBHOOK_SECRET?: string
+  /** Dub token. Empty sends no lead. */
+  readonly DUB_API_KEY?: string
 }
 
 declare namespace Cloudflare {

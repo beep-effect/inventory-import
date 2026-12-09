@@ -13,12 +13,14 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../internal/identity.ts"
 import { ProfileJob } from "./CheckProfile.schema.ts"
 
 /**
- * The name each job's check carries on a commit, as its workflow names it.
+ * The name each job's check carries on a commit, as its workflow names it: for CI's check, the name its partition has
+ * in the partition table (`CiPartitions.data.ts`), which the plan job gives the runner.
  *
  * @category constants
  */
@@ -84,9 +86,16 @@ export declare namespace CheckRun {
  */
 export class CheckRunsPage extends S.Opaque<CheckRunsPage, { readonly brand: unique symbol }>()(
   S.Struct({
+    total_count: S.Int.pipe(S.annotateKey({ description: "How many checks the commit has, over every page" })),
     check_runs: S.Array(CheckRun).pipe(S.annotateKey({ description: "The checks of this page" }))
   }).pipe($I.annotate("CheckRunsPage", { description: "A page of a commit's checks" }))
-) {}
+) {
+  static readonly FromJson = S.fromJsonString(CheckRunsPage).pipe(
+    withStatics((codec) => ({
+      decodeEffect: S.decodeEffect(codec)
+    }))
+  )
+}
 
 export declare namespace CheckRunsPage {
   /**
@@ -95,6 +104,7 @@ export declare namespace CheckRunsPage {
    * @category models
    */
   export interface Encoded {
+    readonly total_count: number
     readonly check_runs: ReadonlyArray<CheckRun.Encoded>
   }
 }
@@ -102,7 +112,14 @@ export declare namespace CheckRunsPage {
 const byEnd = Order.mapInput(O.makeOrder(DateTime.Order), (run: CheckRun) => run.completed_at)
 
 /**
- * How a job's check last ended on a commit: the run of that name that ended latest; none when it never ran.
+ * The names of the partitions one check ran: one, or several joined by " + " where CI's plan packed them onto one
+ * runner.
+ */
+const namesIn = (run: CheckRun): ReadonlyArray<string> => Str.split(" + ")(run.name)
+
+/**
+ * How a job's check last ended on a commit: the run of that name, or a packed run that names it among its partitions,
+ * that ended latest; none when it never ran.
  *
  * @category getters
  */
@@ -113,7 +130,10 @@ export const lastConclusion = (options: {
   O.flatMap(
     A.last(
       A.sort(
-        A.filter(options.runs, (run) => run.name === jobCheckNames[options.job] && O.isSome(run.completed_at)),
+        A.filter(
+          options.runs,
+          (run) => A.contains(namesIn(run), jobCheckNames[options.job]) && O.isSome(run.completed_at)
+        ),
         byEnd
       )
     ),
@@ -203,7 +223,7 @@ export declare namespace ReplayLine {
 const Ended = LiteralKit(["success", "failure", "timed_out"])
 const Red = Ended.pick(["failure", "timed_out"])
 
-const isRed = (row: ReplayRow): boolean => O.exists(row.conclusion, S.is(Red))
+const isRed = (row: ReplayRow): boolean => O.exists(row.conclusion, Red.is)
 const isGreen = (row: ReplayRow): boolean => O.exists(row.conclusion, Ended.is.success)
 
 /**

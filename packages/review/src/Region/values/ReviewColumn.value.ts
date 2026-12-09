@@ -6,6 +6,7 @@
 
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 
 import { ColumnKey } from "../../Draft/values/ColumnKey.value.ts"
 import { $I } from "../../internal/identity.ts"
@@ -145,6 +146,6 @@ export const ReviewColumn = {
     input: Parameters<typeof ColumnData.make>[0] & { readonly display: (value: string) => string }
   ): ReviewColumn => {
     const { display, ...data } = input
-    return { ...ColumnData.make(data), display }
+    return Struct.assign(ColumnData.make(data), { display })
   }
 }

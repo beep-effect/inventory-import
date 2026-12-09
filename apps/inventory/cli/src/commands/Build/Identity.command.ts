@@ -46,17 +46,24 @@ export const foundSentence = (found: ReadonlyArray<Found>): string =>
   )}`
 
 /**
- * The sentence when `dist/` holds no Worker build, or more than one.
+ * Where the Cloudflare plugin writes each Worker's build, from the app's folder.
+ *
+ * @category rules
+ */
+export const workersFolder = ".cloudflare/output/v1/workers"
+
+/**
+ * The sentence when the build output holds no Worker build, or more than one.
  *
  * @category rules
  */
 export const notOneSentence = (count: number): string =>
-  `Production identity check FAILED: expected one Worker build in dist/, found ${count}.`
+  `Production identity check FAILED: expected one Worker build in ${workersFolder}/, found ${count}.`
 
 /**
- * The Worker's build in `dist/` scanned. The Cloudflare plugin names its folder after the Worker, with "_" for "-"
- * ("acme-app" builds to dist/acme_app/); it is found by its wrangler.json, so no name is guessed. A `dist/` that is
- * not there holds no Worker build.
+ * The Worker's build scanned: the Cloudflare plugin's build output, one folder a Worker under
+ * `.cloudflare/output/v1/workers/`, its code under `bundle/`. A Worker's folder is found by its worker.config.json, so no
+ * name is guessed. An output folder that is not there holds no Worker build.
  *
  * @category commands
  */
@@ -72,13 +79,19 @@ export const identity = Effect.fn("build.identity")(function* (): Effect.fn.Retu
       file: path,
       message: `Production identity check FAILED: ${path} could not be read: ${cause.message}`
     })
-  const dist = app.file("dist")
-  const names = (yield* app.exists(dist)) ? yield* fs.readDirectory(dist).pipe(Effect.mapError(unreadable(dist))) : []
-  const workers = yield* Effect.filter(names, (name) => app.exists(app.file("dist", name, "wrangler.json")), {
-    concurrency: 1
-  })
+  const output = app.file(workersFolder)
+  const names = (yield* app.exists(output))
+    ? yield* fs.readDirectory(output).pipe(Effect.mapError(unreadable(output)))
+    : []
+  const workers = yield* Effect.filter(
+    names,
+    (name) => app.exists(app.file(workersFolder, name, "worker.config.json")),
+    {
+      concurrency: 1
+    }
+  )
   if (A.length(workers) !== 1) return yield* CommandFailed.make({ message: notOneSentence(A.length(workers)) })
-  const dir = app.file("dist", ...workers)
+  const dir = app.file(workersFolder, ...workers, "bundle")
   const assets = yield* fs.readDirectory(`${dir}/assets`).pipe(Effect.mapError(unreadable(`${dir}/assets`)))
   const files = ["index.js", ...A.map(A.filter(assets, Str.endsWith(".js")), (name) => `assets/${name}`)]
   const found = yield* Effect.forEach(

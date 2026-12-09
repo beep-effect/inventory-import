@@ -10,7 +10,6 @@ import * as Cause from "effect/Cause"
 import * as Clock from "effect/Clock"
 import * as Effect from "effect/Effect"
 import { identity } from "effect/Function"
-import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
@@ -21,7 +20,7 @@ import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProb
 import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
 import { stageTable, stagingProblem, stagingTextProblem } from "@inventory/catalog-domain/Staging/Staging.rules"
 import { maxChunkChars, uploadChunks } from "@inventory/catalog-domain/Staging/Upload.rules"
-import type { SpreadsheetTable } from "@inventory/catalog-domain/values/SpreadsheetTable.value"
+import { SpreadsheetTable } from "@inventory/catalog-domain/values/SpreadsheetTable.value"
 import { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
 import { FileMoved } from "@inventory/client/File.browser"
 import { Invariant } from "@inventory/kernel/Invariant"
@@ -43,7 +42,7 @@ const crash = ({ cause, message }: { readonly message: string; readonly cause: C
   post(
     ReadMessage.Crashed({
       message,
-      cause: cause.pipe(S.encodeOption(ReaderCause), O.match({ onNone: () => [], onSome: identity }))
+      cause: cause.pipe(ReaderCause.encodeOption, O.match({ onNone: () => [], onSome: identity }))
     })
   )
 
@@ -97,15 +96,13 @@ const staged = Effect.fnUntraced(function* (table: SpreadsheetTable): Effect.fn.
   // Keep the staging refusals above ahead of encoding, as for chunks below.
   // The complete head crosses in its schema's encoded form, just as the chunks do. Rows the reader made always encode:
   // a head or a chunk that does not is the reader's own failure, not the file's, and crashes with its stack.
-  const head = yield* S.encodeEffect(StagedHead)(StagedHead.make(stagedHead)).pipe(
+  const head = yield* StagedHead.encodeEffect(StagedHead.make(stagedHead)).pipe(
     Effect.catch((error) => encodingDefect({ stage: "head", error }))
   )
   const chunks = yield* Effect.forEach(
     uploadChunks({ rows }),
     (chunk, index) =>
-      S.encodeEffect(StagedRows)(chunk).pipe(
-        Effect.catch((error) => encodingDefect({ stage: `chunk ${index}`, error }))
-      ),
+      StagedRows.encodeEffect(chunk).pipe(Effect.catch((error) => encodingDefect({ stage: `chunk ${index}`, error }))),
     { concurrency: 1 }
   )
   // The server refuses a chunk or a head over this size with the same words; saying it here sends nothing.
@@ -119,10 +116,10 @@ const staged = Effect.fnUntraced(function* (table: SpreadsheetTable): Effect.fn.
     ReadMessage.Head({
       head,
       chunkSizes: A.map(chunks, (chunk) => chunk.length),
-      workbook: Match.valueTags(table.format, {
+      workbook: SpreadsheetTable.Format.match({
         Xlsx: (format) => ({ sheets: format.sheets, chosen: format.chosen }),
         Csv: () => null
-      })
+      })(table.format)
     })
   )
   A.forEach(chunks, (chunk, seq) => post(ReadMessage.Chunk({ seq, rows: chunk })))
@@ -146,7 +143,7 @@ const read = Effect.fnUntraced(function* ({ file, sheet }: ReadRequest): Effect.
       FileMoved: (moved) =>
         Effect.sync(() =>
           moved.pipe(
-            S.encodeOption(FileMoved),
+            FileMoved.encodeOption,
             O.match({
               onNone: () => crash({ message: crashedSentence(file.name), cause: Cause.fail(moved) }),
               onSome: (error) => post(ReadMessage.Moved({ error }))
@@ -156,7 +153,7 @@ const read = Effect.fnUntraced(function* ({ file, sheet }: ReadRequest): Effect.
       ChunkNotLoaded: (missing) =>
         Effect.sync(() =>
           missing.pipe(
-            S.encodeOption(ChunkNotLoaded),
+            ChunkNotLoaded.encodeOption,
             O.match({
               onNone: () => crash({ message: crashedSentence(file.name), cause: Cause.fail(missing) }),
               onSome: (error) => post(ReadMessage.Outdated({ error }))
@@ -167,17 +164,15 @@ const read = Effect.fnUntraced(function* ({ file, sheet }: ReadRequest): Effect.
   )
 })
 
-const requestName = S.decodeUnknownOption(S.Struct({ file: S.Struct({ name: S.NonEmptyString }) }))
-
 self.onmessage = (event: MessageEvent<unknown>) => {
   Effect.runFork(
-    S.decodeUnknownEffect(ReadRequest)(event.data).pipe(
+    ReadRequest.decodeUnknownEffect(event.data).pipe(
       Effect.flatMap(read),
       Effect.catchCause((cause) =>
         Effect.sync(() =>
           crash({
             cause,
-            message: O.match(requestName(event.data), {
+            message: O.match(ReadRequest.FileNameHint.decodeUnknownOption(event.data), {
               onNone: () => "We couldn’t open the selected file. Choose it again.",
               onSome: ({ file }) => crashedSentence(file.name)
             })

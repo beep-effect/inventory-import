@@ -188,12 +188,20 @@ export class Ticket extends Domain.Aggregate("Ticket", {
     Note: (ticket) => (TicketState.guards.Open(ticket) && ticket.notes < 3 ? [Noted.make({})] : NotNow.make({})),
     Close: (ticket, cmd) =>
       // `Schema.is` of a plain schema, on the command's text.
-      S.is(Name)(cmd.by) && TicketState.guards.Open(ticket) ? [Closed.make({ by: cmd.by })] : NotNow.make({})
+      S.is(
+        /* schema-operation-proof: 03-a-schemas-own-guards the prover reads a guard of a plain schema on command text. */ Name
+      )(cmd.by) && TicketState.guards.Open(ticket)
+        ? [Closed.make({ by: cmd.by })]
+        : NotNow.make({})
   },
   evolve: {
     // `Schema.is` of an event's class, and the event union's own guard: each says yes to its own event only.
     Opened: (ticket, event): TicketState =>
-      S.is(Opened)(event) && TicketEvent.guards.Opened(event) && !TicketEvent.guards.Closed(event)
+      S.is(
+        /* schema-operation-proof: 03-a-schemas-own-guards the prover reads a domain event-class guard during evolve. */ Opened
+      )(event) &&
+      TicketEvent.guards.Opened(event) &&
+      !TicketEvent.guards.Closed(event)
         ? { status: "Open", title: event.title, notes: 0 }
         : ticket,
     Noted: (ticket, event): TicketState =>

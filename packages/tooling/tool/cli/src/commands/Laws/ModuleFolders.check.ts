@@ -26,16 +26,18 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
-import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { readFolderPath } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { Layer, layerOf } from "./Kinds.schema.ts"
-import type { Ledger, Standing } from "./internal/ledger.ts"
+import type { Ledger } from "./internal/ledger.ts"
 import { ledgerAgainst, ledgerFiles, ledgerShard, readLedger, standingOf, standingWords } from "./internal/ledger.ts"
-import { committedFiles, ledgerLawCases, standingFindingFields } from "./internal/listed.ts"
+import type { LedgerCasesEncoded } from "./internal/listed.ts"
+import { committedFiles, ledgerFindingLines, ledgerLawCases, standingFindingFields } from "./internal/listed.ts"
 import {
   ModuleFault,
   ModulePackage,
@@ -94,7 +96,32 @@ export const ModuleFoldersFinding = S.TaggedUnion({
   $I.annotate("ModuleFoldersFinding", {
     description:
       "Every file of a package with module folders sits in a listed module, or a refusal and each one that does not"
-  })
+  }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints.
+     *
+     * @category rendering
+     */
+    moduleFoldersSentence: schema.match({
+      Clean: ({ listed }) =>
+        out(
+          listed === 0
+            ? `module-folders:check OK  every file of a package with module folders sits in a listed module or among the context's own files, and every test in test/<Module>/ (${notRead})`
+            : `module-folders:check OK  no new file out of its module: ${moduleFoldersLedger} still lists ${listed === 1 ? "1 file" : `${listed} files`} out of place (${notRead})`
+        ),
+      Broken: () =>
+        err(
+          `module-folders:check FAIL  a file of a package with module folders is out of its module, or a list of modules does not hold. Do what each line says (${notRead}):`
+        ),
+      Unheld: () => err(`module-folders:check FAIL  its ledger, or what it reads, does not hold (${notRead}):`),
+      Unlisted: ledgerFindingLines.Unlisted,
+      At: ({ file, ...at }) => err(`${file}  ${atWords(at)}`),
+      List: ({ manifest, says }) => err(`${manifest}  ${says}; see ${standard}`),
+      Standing: ledgerFindingLines.Standing,
+      Ledger: ledgerFindingLines.Ledger
+    })
+  }))
 )
 
 export type ModuleFoldersFinding = typeof ModuleFoldersFinding.Type
@@ -106,10 +133,8 @@ export declare namespace ModuleFoldersFinding {
    * @category models
    */
   export type Encoded =
+    | LedgerCasesEncoded
     | { readonly _tag: "Clean"; readonly listed: number }
-    | { readonly _tag: "Broken" }
-    | { readonly _tag: "Unheld" }
-    | { readonly _tag: "Unlisted"; readonly why: string }
     | {
         readonly _tag: "At"
         readonly file: string
@@ -119,8 +144,6 @@ export declare namespace ModuleFoldersFinding {
         readonly listsNone: boolean
       }
     | { readonly _tag: "List"; readonly manifest: string; readonly says: string }
-    | { readonly _tag: "Standing"; readonly file: string; readonly standing: Standing.Encoded; readonly words: string }
-    | { readonly _tag: "Ledger"; readonly said: string }
 }
 
 /** What is wrong with where one file sits, and where it goes. */
@@ -149,30 +172,6 @@ const atWords = (at: {
 
 /** What the law reads, and what it leaves, as the output names them each time. */
 const notRead = `the packages with module folders are read (a slice's web package, the review region, the app's src/web/ and test/web/), from their paths and package.json alone; internal/ folders are block-files', a file under test/ that is no *.test.ts(x) is no test, nor is the drift test encoded:write writes, and a flat package (the client, the kit, the form package) is not read; the files in ${moduleFoldersLedger} are listed`
-
-/**
- * The line each finding prints.
- *
- * @category formatting
- */
-export const moduleFoldersSentence: (finding: ModuleFoldersFinding) => Line = ModuleFoldersFinding.match({
-  Clean: ({ listed }) =>
-    out(
-      listed === 0
-        ? `module-folders:check OK  every file of a package with module folders sits in a listed module or among the context's own files, and every test in test/<Module>/ (${notRead})`
-        : `module-folders:check OK  no new file out of its module: ${moduleFoldersLedger} still lists ${listed === 1 ? "1 file" : `${listed} files`} out of place (${notRead})`
-    ),
-  Broken: () =>
-    err(
-      `module-folders:check FAIL  a file of a package with module folders is out of its module, or a list of modules does not hold. Do what each line says (${notRead}):`
-    ),
-  Unheld: () => err(`module-folders:check FAIL  its ledger, or what it reads, does not hold (${notRead}):`),
-  Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
-  At: ({ file, ...at }) => err(`${file}  ${atWords(at)}`),
-  List: ({ manifest, says }) => err(`${manifest}  ${says}; see ${standard}`),
-  Standing: ({ file, words }) => err(`${file}  ${words}`),
-  Ledger: ({ said }) => err(said)
-})
 
 /** A refusal and its problems, or a clean answer, with how many files the ledger lists, when there are none. */
 const answered = (input: {

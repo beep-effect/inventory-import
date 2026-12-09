@@ -83,6 +83,13 @@ export type FacetRequest = typeof FacetRequest.Type
 
 export declare namespace FacetRequest {
   /**
+   * A request for a column's values and their counts.
+   *
+   * @category models
+   */
+  export type Values = Extract<FacetRequest, { readonly _tag: "Values" }>
+
+  /**
    * `FacetRequest` on the wire.
    *
    * @category models

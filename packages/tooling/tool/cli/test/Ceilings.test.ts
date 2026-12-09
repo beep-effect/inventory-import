@@ -5,7 +5,7 @@ import * as O from "effect/Option"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { render } from "../src/Report.schema.ts"
-import { ceilings, ceilingsSentence } from "../src/commands/Quality/Ceilings.check.ts"
+import { CeilingsFinding, ceilings } from "../src/commands/Quality/Ceilings.check.ts"
 import { inTree, json, printed } from "./support/tree.ts"
 
 const ceilingFile = (ceiling: number) =>
@@ -20,7 +20,7 @@ describe("quality ceilings", () => {
           "apps/shop/strict-ceiling.json": ceilingFile(0),
           "packages/foundation/ui-system/ui/strict-ceiling.json": ceilingFile(0)
         },
-        Effect.map(ceilings(), render(ceilingsSentence))
+        Effect.map(ceilings(), render(CeilingsFinding.ceilingsSentence))
       )
       expect(report.failed).toBe(false)
       expect(printed(report)).toEqual([
@@ -39,7 +39,7 @@ describe("quality ceilings", () => {
           "apps/shop/strict-ceiling.json": ceilingFile(0),
           "packages/foundation/ui-system/ui/strict-ceiling.json": ceilingFile(1)
         },
-        Effect.map(ceilings(), render(ceilingsSentence))
+        Effect.map(ceilings(), render(CeilingsFinding.ceilingsSentence))
       )
       expect(report.failed).toBe(true)
       expect(A.last(printed(report))).toEqual(

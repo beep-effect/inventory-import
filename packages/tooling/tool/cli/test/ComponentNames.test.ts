@@ -22,12 +22,7 @@ import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import type { Report } from "../src/Report.schema.ts"
 import { render } from "../src/Report.schema.ts"
-import {
-  ComponentNamesFinding,
-  componentNames,
-  componentNamesRead,
-  componentNamesSentence
-} from "../src/commands/Laws/ComponentNames.check.ts"
+import { ComponentNamesFinding, componentNames, componentNamesRead } from "../src/commands/Laws/ComponentNames.check.ts"
 import { foundIn } from "../src/commands/Laws/internal/budget.ts"
 import type { NameFault } from "../src/commands/Laws/internal/componentNamesCode.ts"
 import { ComponentNamesAt, namedFileOf, readComponentNames } from "../src/commands/Laws/internal/componentNamesCode.ts"
@@ -81,7 +76,7 @@ const inRepositoryAfter = Effect.fn("inRepositoryAfter")(function* (
     discard: true
   })
   const found = yield* componentNames()
-  return render(componentNamesSentence)(found)
+  return render(ComponentNamesFinding.componentNamesSentence)(found)
 })
 
 const inRepository = inRepositoryAfter({})
@@ -91,7 +86,7 @@ const places = (report: Report) =>
   A.map(printed(report), (line) => O.getOrElse(A.head(Str.split("  ")(line)), () => line))
 
 const notRead =
-  "every .screen.tsx and .component.tsx of a UI package's src/ and an app's src/web/ is read but tests and the kit's vendored folders; the files in ledgers/component-names.json are listed"
+  ".screen.tsx and .component.tsx files in UI package source and scratchpad experiment source are read but tests and the kit's vendored folders; the files in ledgers/component-names.json are listed"
 
 const see = "see docs/standards/building-screens.md"
 
@@ -302,7 +297,7 @@ export default ItemsTable
     })
   })
 
-  it("reads only the .screen.tsx and .component.tsx of a UI package's source: no other .tsx, no test, no vendored folder", () => {
+  it("reads named screens and components in UI package and experiment source", () => {
     const read = componentNamesRead([
       UiPackage.make({ dir: "packages/stock/web/", layer: "web", folder: "packages/stock/web/" }),
       UiPackage.make({
@@ -315,6 +310,10 @@ export default ItemsTable
     expect(read("packages/stock/web/src/Items/ItemsPage.screen.tsx")).toBe(true)
     expect(read("packages/stock/web/src/internal/Row.component.tsx")).toBe(true)
     expect(read("apps/shop/src/web/pages/Shop.screen.tsx")).toBe(true)
+    expect(read("scratchpad/experiments/probe/Probe.screen.tsx")).toBe(true)
+    expect(read("scratchpad/experiments/probe/parts/Row.component.tsx")).toBe(true)
+    expect(read("scratchpad/experiments/probe/parts.tsx")).toBe(false)
+    expect(read("scratchpad/experiments/probe/test/Probe.screen.tsx")).toBe(false)
     expect(read("packages/stock/web/src/internal/parts.tsx")).toBe(false)
     expect(read("packages/foundation/ui-system/ui/src/Theme.tsx")).toBe(false)
     expect(read("apps/shop/src/web/main.tsx")).toBe(false)
@@ -364,7 +363,7 @@ export default ItemsTable
       (component: string, fault: NameFault, stem: string): ReadonlyArray<string>
     } = dual(3, (component: string, fault: NameFault, stem: string) =>
       printed(
-        render(componentNamesSentence)([
+        render(ComponentNamesFinding.componentNamesSentence)([
           ComponentNamesFinding.cases.At.make({ place: "packages/stock/web/src/a.tsx:3", stem, component, fault })
         ])
       )

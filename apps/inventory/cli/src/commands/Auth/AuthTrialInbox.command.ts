@@ -21,6 +21,7 @@ import * as Resend from "@distilled.cloud/resend"
 
 import { Email } from "@beep/schema/Email"
 
+import { $I } from "../../../../src/internal/identity.ts"
 import { CommandFailed } from "../../Cli.errors.ts"
 import { examples } from "../../Door.data.ts"
 
@@ -28,13 +29,17 @@ type InboxDomain = Pick<Resend.Domain, "id" | "name" | "status" | "capabilities"
 
 // literal-case: Resend supplies these lower-case domain status and capability values.
 const enabled = S.Literal("enabled")
-const isVerifiedInbox = S.is(
+class VerifiedInbox extends S.Opaque<VerifiedInbox, { readonly brand: unique symbol }>()(
   S.Struct({
     // literal-case: Resend's verified domain status.
-    status: S.Literal("verified"),
-    capabilities: S.Struct({ sending: enabled, receiving: enabled })
-  })
-)
+    status: S.Literal("verified").pipe(S.annotateKey({ description: "A domain verified by Resend" })),
+    capabilities: S.Struct({ sending: enabled, receiving: enabled }).pipe(
+      S.annotateKey({ description: "Sending and receiving are both enabled" })
+    )
+  }).pipe($I.annotate("VerifiedInbox", { description: "A Resend inbox verified for sending and receiving" }))
+) {
+  static readonly is = S.is(VerifiedInbox)
+}
 
 /**
  * Whether the two trial addresses use the verified domain with sending and receiving enabled.
@@ -50,7 +55,7 @@ export const trialInboxMatches = (input: {
   const suffix = `@${Str.toLowerCase(domain.name)}`
   return (
     domain.id === input.id &&
-    isVerifiedInbox(domain) &&
+    VerifiedInbox.is(domain) &&
     A.every(input.addresses, flow(Redacted.value, Str.toLowerCase, Str.endsWith(suffix)))
   )
 }

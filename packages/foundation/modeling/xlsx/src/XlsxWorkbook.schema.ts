@@ -21,10 +21,11 @@ import * as SchemaAST from "effect/SchemaAST"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { MAX_COLUMN, MAX_ROW, XlsxAddress, XlsxColumn, XlsxRange, XlsxRowNumber } from "./XlsxAddress.schema.ts"
-import { XlsxCell, XlsxNumberFormat, XlsxValue, holdsSomething } from "./XlsxCell.schema.ts"
-import { XlsxDateSystem, maxSerialOf } from "./XlsxSerial.schema.ts"
+import { XlsxCell, XlsxNumberFormat, XlsxValue } from "./XlsxCell.schema.ts"
+import { XlsxDateSystem } from "./XlsxSerial.schema.ts"
 import { $I } from "./internal/identity.ts"
 import { builtinFormats } from "./internal/numberFormat.ts"
 import { isXmlSafe } from "./internal/text.ts"
@@ -40,7 +41,10 @@ import { isXmlSafe } from "./internal/text.ts"
  */
 // literal-case: SpreadsheetML ST_SheetState, read from and written to the sheet's state attribute as written
 export const XlsxSheetState = LiteralKit(["visible", "hidden", "veryHidden"]).pipe(
-  $I.annotate("XlsxSheetState", { description: "Whether a sheet is shown, hidden, or hidden from the menus too" })
+  $I.annotate("XlsxSheetState", { description: "Whether a sheet is shown, hidden, or hidden from the menus too" }),
+  withStatics((schema) => ({
+    decodeUnknownOption: S.decodeUnknownOption(schema)
+  }))
 )
 
 export type XlsxSheetState = typeof XlsxSheetState.Type
@@ -106,7 +110,7 @@ export class XlsxRow extends S.Opaque<XlsxRow, { readonly brand: unique symbol }
 ) {
   /** Whether no cell of the row holds a value a person would count as data. */
   static readonly isBlank = (row: Pick<XlsxRow, "cells">): boolean =>
-    A.every(row.cells, (cell) => !holdsSomething(cell.value))
+    A.every(row.cells, (cell) => !XlsxValue.holdsSomething(cell.value))
 
   /** The cell at a column, when the row has one there. */
   static readonly cellAt: {
@@ -177,7 +181,12 @@ export const XlsxSheetName = S.String.check(
     description: "A sheet name that can be represented in workbook XML",
     expected: "a name without control characters"
   })
-).pipe($I.annotate("XlsxSheetName", { description: "A sheet's name" }))
+).pipe(
+  $I.annotate("XlsxSheetName", { description: "A sheet's name" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
+)
 
 /**
  * A sheet name used only for case-insensitive comparison
@@ -192,7 +201,12 @@ export const XlsxSheetName = S.String.check(
  */
 export const XlsxSheetNameKey = S.String.pipe(
   S.decode(SchemaTransformation.toLowerCase()),
-  $I.annotate("XlsxSheetNameKey", { description: "A sheet name used only for case-insensitive comparison" })
+  $I.annotate("XlsxSheetNameKey", { description: "A sheet name used only for case-insensitive comparison" }),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema),
+    decodeOption: S.decodeOption(schema),
+    decodeUnknownOption: S.decodeUnknownOption(schema)
+  }))
 )
 
 export type XlsxSheetNameKey = typeof XlsxSheetNameKey.Type
@@ -240,8 +254,8 @@ export const findSheetByName: {
    */
   <T>(sheets: ReadonlyArray<T>, name: string, nameOf: (sheet: T) => string): O.Option<T>
 } = dual(3, <T>(sheets: ReadonlyArray<T>, name: string, nameOf: (sheet: T) => string): O.Option<T> => {
-  const comparison = S.decodeOption(XlsxSheetNameKey)(name)
-  return A.findFirst(sheets, (sheet) => Eq.equals(S.decodeOption(XlsxSheetNameKey)(nameOf(sheet)), comparison))
+  const comparison = XlsxSheetNameKey.decodeOption(name)
+  return A.findFirst(sheets, (sheet) => Eq.equals(XlsxSheetNameKey.decodeOption(nameOf(sheet)), comparison))
 })
 
 /**
@@ -258,7 +272,12 @@ export const XlsxExcelSheetName = XlsxSheetName.check(
   S.isPattern(/^[^:\\/?*[\]]*$/, {
     expected: "a name without any of : \\ / ? * [ ]"
   })
-).pipe($I.annotate("XlsxExcelSheetName", { description: "A sheet name Excel itself would take" }))
+).pipe(
+  $I.annotate("XlsxExcelSheetName", { description: "A sheet name Excel itself would take" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
+)
 
 export type XlsxExcelSheetName = typeof XlsxExcelSheetName.Type
 
@@ -276,7 +295,7 @@ export declare namespace XlsxExcelSheetName {
  *
  * @category predicates
  */
-export const fitsExcel = (name: XlsxSheetName): boolean => S.is(XlsxExcelSheetName)(name)
+export const fitsExcel: (name: XlsxSheetName) => boolean = XlsxExcelSheetName.is
 
 export type XlsxSheetName = typeof XlsxSheetName.Type
 
@@ -381,7 +400,7 @@ export const FIRST_CUSTOM_FORMAT = 164
 
 /**
  * Every date of a workbook has a calendar day in its date system: counted from 1904, the last day of 9999 is 1,462
- * days earlier than counted from 1900 (`maxSerialOf`), and a later serial is a number no read gives back as a date.
+ * days earlier than counted from 1900 (`XlsxDateSystem.maxSerial`), and a later serial is a number no read gives back as a date.
  */
 const datesFitSystem = S.makeFilter<{
   readonly dateSystem: XlsxDateSystem
@@ -390,7 +409,7 @@ const datesFitSystem = S.makeFilter<{
   }>
 }>(
   (workbook) => {
-    const last = maxSerialOf(workbook.dateSystem)
+    const last = XlsxDateSystem.maxSerial(workbook.dateSystem)
     for (const sheet of workbook.sheets) {
       for (const row of sheet.rows) {
         for (const cell of row.cells) {
@@ -488,7 +507,7 @@ export class XlsxWorksheet extends S.Opaque<XlsxWorksheet, { readonly brand: uni
 ) {
   /** The smallest range that holds every cell with something in it, when the sheet has one. */
   static readonly extent = (sheet: Pick<XlsxWorksheet, "rows">): O.Option<XlsxRange> =>
-    boundsOf(sheet, (cell) => holdsSomething(cell.value))
+    boundsOf(sheet, (cell) => XlsxValue.holdsSomething(cell.value))
 
   /** How much a sheet holds, counted from its rows. */
   static readonly count = (sheet: Pick<XlsxWorksheet, "info" | "rows">): XlsxSheetCount => {
@@ -496,7 +515,7 @@ export class XlsxWorksheet extends S.Opaque<XlsxWorksheet, { readonly brand: uni
       sheet.rows,
       { rowsWithValues: 0, cellsWithValues: 0, lastRow: 0 },
       (count, row) => {
-        const held = A.countBy(row.cells, (cell) => holdsSomething(cell.value))
+        const held = A.countBy(row.cells, (cell) => XlsxValue.holdsSomething(cell.value))
         return held === 0
           ? count
           : {
@@ -625,7 +644,7 @@ export class XlsxWorkbook extends S.Opaque<XlsxWorkbook, { readonly brand: uniqu
     sheets: S.NonEmptyArray(XlsxWorksheet.annotateKey({ description: "One sheet" }))
       .check(
         uniqueBy(
-          (sheet: { readonly info: { readonly name: string } }) => S.decodeOption(XlsxSheetNameKey)(sheet.info.name),
+          (sheet: { readonly info: { readonly name: string } }) => XlsxSheetNameKey.decodeOption(sheet.info.name),
           "sheets with no name twice, whatever the case"
         )
       )
@@ -741,6 +760,14 @@ export class XlsxWorkbook extends S.Opaque<XlsxWorkbook, { readonly brand: uniqu
   /** The sheets a person sees in Excel's tabs. */
   static readonly visible = (workbook: Pick<XlsxWorkbook, "sheets">): ReadonlyArray<XlsxWorkbook["sheets"][number]> =>
     A.filter(workbook.sheets, (sheet) => XlsxSheetState.is.visible(sheet.info.state))
+
+  static readonly is = S.is(XlsxWorkbook)
+
+  static readonly Decoded = S.toType(XlsxWorkbook).pipe(
+    withStatics((codec) => ({
+      is: S.is(codec)
+    }))
+  )
 }
 
 export declare namespace XlsxWorkbook {

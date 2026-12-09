@@ -54,8 +54,8 @@ const twoBegins = TwoBegins.pipe(
   Arbitrary.schema,
   Arbitrary.filter(
     (drawn) =>
-      drawn.first.pipe(DateTime.subtractDuration(abandonedAfter), S.is(D1Instant)) &&
-      drawn.first.pipe(DateTime.add({ milliseconds: drawn.gap }), S.is(D1Instant)) &&
+      drawn.first.pipe(DateTime.subtractDuration(abandonedAfter), D1Instant.is) &&
+      drawn.first.pipe(DateTime.add({ milliseconds: drawn.gap }), D1Instant.is) &&
       drawn.firstKey !== drawn.secondKey
   )
 )

@@ -58,7 +58,9 @@ import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { as, confirmPress, fiveLines, marcus, priya, stage, tableOf, takeBackPress } from "./support.ts"
 
 /** The defect a write dies with here: a bug on our side, as a D1 batch that throws would be. */
-class Broken extends S.TaggedError<Broken, { readonly brand: unique symbol }>()("Broken", { message: S.String }) {}
+class Broken extends S.TaggedError<Broken, { readonly brand: unique symbol }>()("Broken", { message: S.String }) {
+  static readonly is = S.is(this)
+}
 declare namespace Broken {
   export interface Encoded {
     readonly _tag: "Broken"
@@ -170,7 +172,7 @@ const none = { set: {}, clear: [] }
 const brokenOf = <A, E>(exit: Exit.Exit<A, E>) =>
   Exit.findDefect(exit).pipe(
     Result.getSuccess,
-    O.filter(S.is(Broken)),
+    O.filter(Broken.is),
     O.map((broken) => broken.message)
   )
 

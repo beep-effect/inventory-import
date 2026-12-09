@@ -22,6 +22,9 @@ import * as Digest from "effect/crypto/Digest"
 
 import type { ParseResult } from "oxc-parser"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+import { UnknownValue } from "@beep/schema/Wire"
+
 import type { IdiomScanner } from "../src/commands/IdiomHook/IdiomHook.rules.ts"
 import { parseIdiomSource } from "../src/commands/IdiomHook/IdiomHook.rules.ts"
 import type { IdiomScanSource } from "../src/commands/IdiomHook/IdiomHook.schema.ts"
@@ -68,23 +71,24 @@ const refusingScanner: IdiomScanner<string> = {
   render: () => "[refusing]"
 }
 
-const decodeHookOutput = S.decodeEffect(S.fromJsonString(IdiomHookOutput))
-
-const encodeJson = S.encodeEffect(S.fromJsonString(S.Unknown))
-
-const StateEntries = S.String.pipe(S.Array, S.fromJsonString)
+const StateEntries = S.String.pipe(
+  S.Array,
+  S.fromJsonString,
+  withStatics((schema) => ({ decodeEffect: S.decodeEffect(schema) }))
+)
 
 const contextOf = (output: O.Option<string>) =>
   O.match(output, {
     onNone: () => Effect.succeed(""),
-    onSome: (line) => Effect.map(decodeHookOutput(line), (decoded) => decoded.hookSpecificOutput.additionalContext)
+    onSome: (line) =>
+      Effect.map(IdiomHookOutput.FromJson.decodeEffect(line), (decoded) => decoded.hookSpecificOutput.additionalContext)
   })
 
 const writePayload: {
   (content: string): (file: string) => Effect.Effect<string, S.SchemaError, never>
   (file: string, content: string): Effect.Effect<string, S.SchemaError, never>
 } = dual(2, (file: string, content: string): Effect.Effect<string, S.SchemaError, never> =>
-  encodeJson({ session_id: "s1", tool_name: "Write", tool_input: { file_path: file, content } })
+  UnknownValue.FromJson.encodeEffect({ session_id: "s1", tool_name: "Write", tool_input: { file_path: file, content } })
 )
 
 interface SourceFile {
@@ -194,7 +198,7 @@ layer(NodeServices.layer.pipe(Layer.provideMerge(Digest.layerWebCrypto)), { time
         })
       )
       assertTrue(O.isSome(output))
-      const stored = yield* fs.readFileString(statePath).pipe(Effect.flatMap(S.decodeEffect(StateEntries)))
+      const stored = yield* fs.readFileString(statePath).pipe(Effect.flatMap(StateEntries.decodeEffect))
       expect(stored).toEqual(["d7502500279f0e5b01fd816df84d65b2d5019e2aaf97328130caa7a6da79350f"])
     })
   )

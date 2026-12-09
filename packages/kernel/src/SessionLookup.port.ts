@@ -13,12 +13,12 @@
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
-import type * as Effect from "effect/Effect"
+import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import type * as Headers from "effect/http/Headers"
 
-import type { NotSignedIn } from "./AccessError.errors.ts"
+import { AccessReason, NotSignedIn } from "./AccessError.errors.ts"
 import { Member } from "./Member.schema.ts"
 import type { StorageUnavailable } from "./Storage.errors.ts"
 import { DisplayName } from "./Text.schema.ts"
@@ -53,7 +53,13 @@ const trustedFor = Duration.minutes(1)
  * })
  * const at = DateTime.makeUnsafe("2026-11-27T09:00:00.000Z")
  *
- * const verdict = SessionVerdict.judged({ member: dana, at, sessionEnds: O.none() })
+ * const verdict = SessionVerdict.judged({
+ *   member: dana,
+ *   at,
+ *   sessionEnds: O.none(),
+ *   operator: false,
+ *   impersonator: O.none()
+ * })
  * DateTime.formatIso(verdict.until) // => "2026-11-27T09:01:00.000Z"
  * ```
  *
@@ -95,14 +101,14 @@ export class SessionVerdict extends S.Opaque<SessionVerdict, { readonly brand: u
     readonly member: Member
     readonly at: DateTime.Utc
     readonly sessionEnds: O.Option<DateTime.Utc>
-    readonly operator?: boolean
-    readonly impersonator?: O.Option<DisplayName>
+    readonly operator: boolean
+    readonly impersonator: O.Option<DisplayName>
   }): SessionVerdict => {
     const atMost = DateTime.addDuration(made.at, trustedFor)
     return SessionVerdict.make({
       member: made.member,
-      operator: made.operator ?? false,
-      impersonator: made.impersonator ?? O.none(),
+      operator: made.operator,
+      impersonator: made.impersonator,
       until: O.match(made.sessionEnds, { onNone: () => atMost, onSome: (end) => DateTime.min(end, atMost) })
     })
   }
@@ -112,6 +118,9 @@ export class SessionVerdict extends S.Opaque<SessionVerdict, { readonly brand: u
    * email.
    */
   static readonly annotations = (verdict: SessionVerdict) => Member.annotations(verdict.member)
+
+  static readonly decodeEffect = S.decodeEffect(this)
+  static readonly encodeEffect = S.encodeEffect(this)
 }
 
 export declare namespace SessionVerdict {
@@ -159,3 +168,19 @@ export interface SessionLookupShape {
  * @category services
  */
 export class SessionLookup extends Context.Service<SessionLookup, SessionLookupShape>()($I.id("SessionLookup")) {}
+
+/**
+ * A `verdictOf` that finds no session on any request: every call is refused `NotSignedIn`, asked to sign in.
+ *
+ * **When to use**
+ *
+ * In a lookup made for a story, a proof or a test whose session names who acts by another way, so that no request is
+ * ever given a member from headers.
+ *
+ * @category predicates
+ */
+export const noVerdict: SessionLookupShape["verdictOf"] = Effect.fn("SessionLookup.verdictOf")(
+  function* (): Effect.fn.Return<never, NotSignedIn> {
+    return yield* NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) })
+  }
+)

@@ -7,6 +7,8 @@
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "./internal/identity.ts"
 const row = S.Record(S.String, S.Unknown)
 
@@ -16,7 +18,11 @@ const row = S.Record(S.String, S.Unknown)
  * @category models
  */
 export const CodexThreadId = S.String.check(S.isPattern(/^[A-Za-z0-9_-]+$/)).pipe(
-  $I.annotate("CodexThreadId", { description: "A Codex thread identifier safe in an evidence path" })
+  $I.annotate("CodexThreadId", { description: "A Codex thread identifier safe in an evidence path" }),
+  withStatics((schema) => ({
+    decodeUnknownResult: S.decodeUnknownResult(schema),
+    is: S.is(schema)
+  }))
 )
 export type CodexThreadId = typeof CodexThreadId.Type
 export declare namespace CodexThreadId {
@@ -47,7 +53,9 @@ export class CodexThread extends S.Opaque<CodexThread, { readonly brand: unique 
     cli_version: S.String.pipe(S.annotateKey({ description: "Codex CLI version" })),
     model_provider: S.String.pipe(S.annotateKey({ description: "Configured provider identifier" }))
   }).pipe($I.annotate("CodexThread", { description: "Codex thread identity and its recorded settings" }))
-) {}
+) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(CodexThread)
+}
 
 export declare namespace CodexThread {
   /**
@@ -81,7 +89,12 @@ class CodexPageData extends S.Opaque<CodexPageData, { readonly brand: unique sym
  */
 export const CodexPage = CodexPageData.pipe(
   S.fromJsonString,
-  $I.annotate("CodexPage", { description: "JSON evidence for native Codex data" })
+  $I.annotate("CodexPage", { description: "JSON evidence for native Codex data" }),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema),
+    decodeUnknownOption: S.decodeUnknownOption(schema),
+    encodeEffect: S.encodeEffect(schema)
+  }))
 )
 export type CodexPage = typeof CodexPage.Type
 export declare namespace CodexPage {

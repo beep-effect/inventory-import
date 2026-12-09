@@ -23,6 +23,9 @@ import { cliOf, ranIn } from "./support/folder.ts"
 
 const dev = cliOf(devCommand)
 
+// portless 0.19 stamps each route with `registeredAt`; the launcher's claim is its host, port and owner.
+const owned = (routes: RouteStore) => A.map(routes.loadRoutes(), ({ hostname, pid, port }) => ({ hostname, port, pid }))
+
 const localHome = <A, E, R>(self: Effect.Effect<A, E, R>) =>
   Effect.flatMap(App, (app) =>
     self.pipe(Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromUnknown({ HOME: app.dir })))
@@ -38,11 +41,13 @@ describe("named local apps", () => {
           Effect.gen(function* () {
             const proxy = yield* localProxy
             const routes = new RouteStore(proxy.env.PORTLESS_STATE_DIR)
-            routes.addRoute("neighbor.localhost", 49004, process.pid)
+            yield* Effect.promise(() =>
+              routes.register({ hostnames: ["neighbor.localhost"], port: 49004, pid: process.pid })
+            )
             yield* Effect.scoped(
               Effect.gen(function* () {
                 yield* proxy.lease({ service: "taxonomy", upstream: 49006 })
-                expect(routes.loadRoutes()).toContainEqual({
+                expect(owned(routes)).toContainEqual({
                   hostname: `${proxy.name("taxonomy")}.localhost`,
                   port: 49006,
                   pid: process.pid
@@ -56,7 +61,7 @@ describe("named local apps", () => {
             )
             const free = yield* Effect.result(proxy.free("taxonomy"))
             assertSuccess(free, undefined)
-            expect(routes.loadRoutes()).toEqual([{ hostname: "neighbor.localhost", port: 49004, pid: process.pid }])
+            expect(owned(routes)).toEqual([{ hostname: "neighbor.localhost", port: 49004, pid: process.pid }])
           })
         )
       })

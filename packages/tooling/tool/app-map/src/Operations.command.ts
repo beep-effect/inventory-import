@@ -15,6 +15,7 @@ import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 
 import { examplesAt } from "@beep/cli-help/Mount"
+import { JsonValue } from "@beep/schema/Wire"
 
 import type { IntrospectError } from "./Introspect.task.ts"
 import { keptIntrospection } from "./Introspect.task.ts"
@@ -59,7 +60,7 @@ export const operationsCommand = Command.make(
       return yield* Effect.fail("No schema is kept for this target; run map introspect first")
     const schema = yield* Effect.fromResult(clientSchema(record.schema))
     const capture = yield* fs.readFileString(har)
-    const parsed = yield* S.decodeEffect(S.fromJsonString(S.Json))(capture).pipe(
+    const parsed = yield* Effect.fromResult(JsonValue.FromJson.decodeResult(capture)).pipe(
       Effect.mapError(() => "The capture is not JSON")
     )
     const sources = yield* Effect.forEach(bundles, (bundle) => fs.readFileString(bundle), { concurrency: 1 })
@@ -70,7 +71,7 @@ export const operationsCommand = Command.make(
       har: parsed,
       bundles: sources
     })
-    const encoded = yield* S.encodeEffect(S.fromJsonString(OperationsReport))(report)
+    const encoded = yield* OperationsReport.FromJson.encodeEffect(report)
     yield* Console.log(encoded)
   })
 ).pipe(

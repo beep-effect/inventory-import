@@ -100,12 +100,16 @@ const GroupActData = ActShape.cases.Group.check(
     title: "Group act rows once",
     description: "No row is named in two parts, or twice in one: a press writes one patch per row"
   })
+).pipe(
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
 )
 type GroupActData = typeof GroupActData.Type
 
 const GroupAct = GroupActData.pipe(
   S.decodeTo(
-    S.declare(S.is(GroupActData), {
+    S.declare(GroupActData.is, {
       "~sentinels": [{ key: "type", literal: ActType.Enum.Group }],
       toCodecArbitrary: () =>
         S.link<GroupActData>()(S.Struct({ type: S.tag(ActType.Enum.Group), ...groupActFields }), {
@@ -146,6 +150,10 @@ export const Act = S.Union([ActShape.cases.Row, GroupAct]).pipe(
         notice: O.flatten(O.fromUndefinedOr(input.notice)),
         count: groupRowCount(input.parts)
       })
+  })),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema),
+    encodeEffect: S.encodeEffect(schema)
   }))
 )
 

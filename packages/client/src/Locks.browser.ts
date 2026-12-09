@@ -38,7 +38,15 @@ export class LockRefused extends S.TaggedError<LockRefused, { readonly brand: un
     reason: S.String.annotateKey({ description: "Why the browser refused the lock request" })
   },
   { description: "A lock request the browser refused" }
-) {}
+) {
+  /** Translate a rejected request for the named browser lock. */
+  static readonly fromRequestError = (lock: string) => (cause: unknown) =>
+    LockRefused.make({ lock, reason: Formatter.format(cause) })
+
+  /** Translate a browser failure to query its locks. */
+  static readonly fromQueryError = (cause: unknown) =>
+    LockRefused.make({ lock: "query", reason: Formatter.format(cause) })
+}
 export declare namespace LockRefused {
   /**
    * `LockRefused` written out.
@@ -98,7 +106,7 @@ export const holdLock = Effect.fn("Locks.holdLock")(function* (
           onSome: () => granted.pipe(Deferred.succeed(true), Effect.andThen(Deferred.await(released)), run)
         })
       ),
-    catch: (cause) => LockRefused.make({ lock: asked.name, reason: Formatter.format(cause) })
+    catch: LockRefused.fromRequestError(asked.name)
   })
   yield* request.pipe(
     Effect.catch((refused) => Deferred.fail(granted, refused)),
@@ -129,7 +137,7 @@ export const heldLocks = (locks: LockManager): Effect.Effect<ReadonlyArray<strin
   Effect.map(
     Effect.tryPromise({
       try: () => locks.query(),
-      catch: (cause) => LockRefused.make({ lock: "query", reason: Formatter.format(cause) })
+      catch: LockRefused.fromQueryError
     }),
     (snapshot) =>
       O.match(O.fromUndefinedOr(snapshot.held), {

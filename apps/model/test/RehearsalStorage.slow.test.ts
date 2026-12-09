@@ -5,6 +5,7 @@ import { URL, fileURLToPath } from "node:url"
 import { expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import type * as Scope from "effect/Scope"
+import * as Struct from "effect/Struct"
 
 import type { DurableObjectNamespace } from "@cloudflare/workers-types"
 import { createTestHarness } from "wrangler"
@@ -70,7 +71,7 @@ it.effect(
     const approved = yield* schemaSha256(snapshot.schema)
     yield* Effect.promise(() => expect(target.rehearse(snapshot, "unapproved")).rejects.toThrow())
     yield* Effect.promise(() => expect(source.rehearse(snapshot, approved)).rejects.toThrow())
-    const invalid = { ...snapshot, kv: [...snapshot.kv, ["key-0", "altered"] as const] }
+    const invalid = Struct.assign(snapshot, { kv: [...snapshot.kv, ["key-0", "altered"] as const] })
     yield* Effect.promise(() => expect(target.rehearse(invalid, approved)).rejects.toThrow())
     const empty = yield* inspected(() => target.inspect())
     expect(empty.kv).toEqual([])
@@ -79,7 +80,7 @@ it.effect(
     expect(restored).toEqual({ disposition: "restored", counts: { kvEntries: 10, sqlTables: 1, sqlRows: 1 } })
     const retry = yield* Effect.promise(() => target.rehearse(snapshot, approved))
     expect(retry).toEqual({ ...restored, disposition: "already-restored" })
-    const other = { ...snapshot, kv: [] }
+    const other = Struct.assign(snapshot, { kv: [] })
     yield* Effect.promise(() => expect(target.rehearse(other, approved)).rejects.toThrow())
     const checked = yield* inspected(() => target.inspect())
     expect(checked.nativeAlarmMs).toBeNull()
@@ -87,7 +88,7 @@ it.effect(
     expect(checked.kv).toEqual(snapshot.kv)
     expect(checked.schema).toEqual(snapshot.schema)
     const sameSource = yield* inspected(() => source.inspect())
-    expect(sameSource).toEqual({ ...snapshot, bookmark: sameSource.bookmark })
+    expect(sameSource).toEqual(Struct.assign(snapshot, { bookmark: sameSource.bookmark }))
     yield* Effect.promise(() => unsupported.seedUnsupported())
     yield* Effect.promise(() => expect(unsupported.inspect()).rejects.toThrow())
   }, Effect.scoped)

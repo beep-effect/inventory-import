@@ -36,6 +36,8 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
@@ -89,7 +91,29 @@ export const PlanChangesFinding = S.TaggedUnion({
 }).pipe(
   $I.annotate("PlanChangesFinding", {
     description: "A plan that differs from main beyond its status cells and new rows, or that every plan holds"
-  })
+  }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints.
+     *
+     * @category rendering
+     */
+    planChangesSentence: schema.match({
+      RowChanged: ({ file, line, key }) =>
+        refused(`${file}:${line}, the row '${key}', differs from main outside its status cell.`),
+      RowRemoved: ({ file, key }) => refused(`${file} no longer has main's row '${key}'.`),
+      TableRemoved: ({ file, heading }) => refused(`${file} no longer has main's table headed ${heading}.`),
+      TableAdded: ({ file, line }) => refused(`${file}:${line} is a table main does not have.`),
+      ProseAdded: ({ file, line }) => refused(`${file}:${line} is a line main does not have.`),
+      ProseRemoved: ({ file, text }) => refused(`${file} changed or removed main's line '${quoted(text)}'.`),
+      Uncompared: ({ problem }) => err(`docs:check FAIL  the plans could not be compared with main: ${problem}`),
+      NotCompared: ({ why }) => out(`docs:check OK  the plans were not compared with main: ${why}`),
+      Held: ({ plans }) =>
+        out(
+          `docs:check OK  the ${plans} plans main holds that this branch changes keep main's prose and rows but their status cells`
+        )
+    })
+  }))
 )
 
 export type PlanChangesFinding = typeof PlanChangesFinding.Type
@@ -328,27 +352,6 @@ const refused = (said: string): Line => err(`docs:check FAIL  ${said}\n${instead
 
 /** A line of prose as a refusal quotes it: at most 80 characters. */
 const quoted = (text: string): string => (Str.length(text) > 80 ? `${Str.slice(0, 77)(text)}...` : text)
-
-/**
- * The line each finding prints.
- *
- * @category formatting
- */
-export const planChangesSentence: (finding: PlanChangesFinding) => Line = PlanChangesFinding.match({
-  RowChanged: ({ file, line, key }) =>
-    refused(`${file}:${line}, the row '${key}', differs from main outside its status cell.`),
-  RowRemoved: ({ file, key }) => refused(`${file} no longer has main's row '${key}'.`),
-  TableRemoved: ({ file, heading }) => refused(`${file} no longer has main's table headed ${heading}.`),
-  TableAdded: ({ file, line }) => refused(`${file}:${line} is a table main does not have.`),
-  ProseAdded: ({ file, line }) => refused(`${file}:${line} is a line main does not have.`),
-  ProseRemoved: ({ file, text }) => refused(`${file} changed or removed main's line '${quoted(text)}'.`),
-  Uncompared: ({ problem }) => err(`docs:check FAIL  the plans could not be compared with main: ${problem}`),
-  NotCompared: ({ why }) => out(`docs:check OK  the plans were not compared with main: ${why}`),
-  Held: ({ plans }) =>
-    out(
-      `docs:check OK  the ${plans} plans main holds that this branch changes keep main's prose and rows but their status cells`
-    )
-})
 
 /** One row of a table: its line, counted from 1, and its cells. */
 interface Row {

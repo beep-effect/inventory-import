@@ -30,7 +30,7 @@ import {
   strayLines
 } from "./InfraSetup.rules.ts"
 import type { Account, Call, Found, SetupOptions, SetupSize } from "./InfraSetup.schema.ts"
-import { previewChosen, previewSubdomain, roleWords, toolCall } from "./InfraSetup.schema.ts"
+import { PreviewAccount, toolCall } from "./InfraSetup.schema.ts"
 import { ReferenceState, Role, Step, TakenLine, Target } from "./InfraSetup.schema.ts"
 import type { Given } from "./Workstation.service.ts"
 
@@ -82,12 +82,6 @@ export const stepsFor = (sizes: ReadonlyArray<SetupSize>): ReadonlyArray<Step> =
   ]
 }
 
-/** Whose an account is, in the words of a step's title. */
-const whoseAccount: (role: Role) => string = Role.match({
-  Preview: () => "the previews'",
-  Production: () => "production's"
-})
-
 /**
  * What a step is about, in a few words naming the account it works in: the heading a run prints above it and the
  * line the map at the start lists it by, so `Step 4 of 8` never stands alone.
@@ -109,8 +103,8 @@ export const stepTitle: (step: Step) => string = Step.match({
     step.roles.length === 2
       ? "which Cloudflare account is the previews' and which is production's"
       : `which Cloudflare account is ${A.contains(step.roles, "Preview") ? "the previews'" : "production's"}`,
-  Profile: (step) => `the Alchemy profile for ${whoseAccount(step.role)} account`,
-  StateStore: (step) => `Alchemy's record of what is deployed, in ${whoseAccount(step.role)} account`,
+  Profile: (step) => `the Alchemy profile for ${Role.whoseAccount(step.role)} account`,
+  StateStore: (step) => `Alchemy's record of what is deployed, in ${Role.whoseAccount(step.role)} account`,
   GitHubLogin: () => "who approves a production deploy, on GitHub",
   Deploy: (step) =>
     Target.match(step.target, {
@@ -321,10 +315,10 @@ export const accountOf: {
    * ```ts
    * import { accountOf } from "./InfraSetupSteps.rules.ts"
    * import * as O from "effect/Option"
-   * import { Account, initialFound, PreviewAccount } from "./InfraSetup.schema.ts"
+   * import { Account, Found, PreviewAccount } from "./InfraSetup.schema.ts"
    *
    * const account = Account.make({ id: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", name: "Preview" })
-   * const found = initialFound({ preview: PreviewAccount.cases.Chosen.make({ account }) })
+   * const found = Found.initial({ preview: PreviewAccount.cases.Chosen.make({ account }) })
    *
    * O.isNone(accountOf("Production")(found)) // => true
    * ```
@@ -338,17 +332,17 @@ export const accountOf: {
    * ```ts
    * import { accountOf } from "./InfraSetupSteps.rules.ts"
    * import * as O from "effect/Option"
-   * import { Account, initialFound, PreviewAccount } from "./InfraSetup.schema.ts"
+   * import { Account, Found, PreviewAccount } from "./InfraSetup.schema.ts"
    *
    * const account = Account.make({ id: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", name: "Preview" })
-   * const found = initialFound({ preview: PreviewAccount.cases.Chosen.make({ account }) })
+   * const found = Found.initial({ preview: PreviewAccount.cases.Chosen.make({ account }) })
    *
    * O.map(accountOf(found, "Preview"), (chosen) => chosen.name) // => O.some("Preview")
    * ```
    */
   (found: Found, role: Role): O.Option<Account>
 } = dual(2, (found: Found, role: Role) =>
-  Role.match(role, { Preview: () => previewChosen(found.preview), Production: () => found.production })
+  Role.match(role, { Preview: () => PreviewAccount.previewChosen(found.preview), Production: () => found.production })
 )
 
 /**
@@ -366,11 +360,11 @@ export const accountSaid: {
    *
    * ```ts
    * import * as O from "effect/Option"
-   * import { PreviewAccount, initialFound } from "./InfraSetup.schema.ts"
+   * import { PreviewAccount, Found } from "./InfraSetup.schema.ts"
    * import { accountSaid } from "./InfraSetupSteps.rules.ts"
    *
    * const preview = PreviewAccount.cases.ByToken.make({ subdomain: O.some("sample.workers.dev") })
-   * const found = initialFound({ preview })
+   * const found = Found.initial({ preview })
    * accountSaid("Preview")(found) // => "the previews' account (sample.workers.dev)"
    * ```
    */
@@ -382,11 +376,11 @@ export const accountSaid: {
    *
    * ```ts
    * import * as O from "effect/Option"
-   * import { PreviewAccount, initialFound } from "./InfraSetup.schema.ts"
+   * import { PreviewAccount, Found } from "./InfraSetup.schema.ts"
    * import { accountSaid } from "./InfraSetupSteps.rules.ts"
    *
    * const preview = PreviewAccount.cases.ByToken.make({ subdomain: O.some("sample.workers.dev") })
-   * const found = initialFound({ preview })
+   * const found = Found.initial({ preview })
    * accountSaid(found, "Preview") // => "the previews' account (sample.workers.dev)"
    * ```
    */
@@ -394,7 +388,7 @@ export const accountSaid: {
 } = dual(2, (found: Found, role: Role): string => {
   const id = Role.match(role, { Preview: () => found.held.preview, Production: () => found.held.production })
   const named = O.map(accountOf(found, role), (account) => `"${account.name}"`)
-  const name = Role.is.Preview(role) ? O.orElse(named, () => previewSubdomain(found.preview)) : named
+  const name = Role.is.Preview(role) ? O.orElse(named, () => PreviewAccount.previewSubdomain(found.preview)) : named
   const which = Role.is.Preview(role) ? "the previews' account" : "production's account"
   const marks = A.getSomes([name, id])
   return A.isReadonlyArrayNonEmpty(marks) ? `${which} (${A.join(marks, ", ")})` : which
@@ -420,7 +414,7 @@ export const givenFor = (input: {
         onNone: () => ({}),
         onSome: (account) => ({ PRODUCTION_CLOUDFLARE_ACCOUNT_ID: account.id })
       }),
-      ...O.match(previewChosen(input.found.preview), {
+      ...O.match(PreviewAccount.previewChosen(input.found.preview), {
         onNone: () => ({}),
         onSome: (account) => ({ PREVIEW_CLOUDFLARE_ACCOUNT_ID: account.id })
       }),
@@ -462,7 +456,7 @@ export const described = (options: SetupOptions): ((step: Step) => ReadonlyArray
     Profile: (step) => {
       const name = profileOf(options, step.role)
       return [
-        `Alchemy profile "${name}" (${roleWords(step.role)} account), connected to Cloudflare${step.github ? ", GitHub" : ""}${step.onePassword ? " and 1Password" : ""}. One that is there and connected is left alone.`,
+        `Alchemy profile "${name}" (${Role.roleWords(step.role)} account), connected to Cloudflare${step.github ? ", GitHub" : ""}${step.onePassword ? " and 1Password" : ""}. One that is there and connected is left alone.`,
         "  bunx alchemy profile list",
         `  bunx alchemy profile show --profile ${name}   (which account it deploys into, compared with the one named before anything is made)`,
         `  bunx alchemy profile create ${name}   (only when there is none)`,
@@ -470,7 +464,7 @@ export const described = (options: SetupOptions): ((step: Step) => ReadonlyArray
       ]
     },
     StateStore: (step) => [
-      `The state store in the ${roleWords(step.role)} account: asks first, then makes it or adopts the one that is there.`,
+      `The state store in the ${Role.roleWords(step.role)} account: asks first, then makes it or adopts the one that is there.`,
       `  bunx alchemy state bootstrap --profile ${profileOf(options, step.role)}   (an account with no workers.dev subdomain yet fails here; the stop says so)`
     ],
     GitHubLogin: () => [

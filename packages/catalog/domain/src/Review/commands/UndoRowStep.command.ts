@@ -21,6 +21,7 @@ import { Row } from "../../Row/Row.aggregate.ts"
 import * as RowState from "../../Row/Row.state.ts"
 import * as StepUndone from "../../Row/events/StepUndone.event.ts"
 import { $I } from "../../internal/identity.ts"
+import { rejectionUnion } from "../../internal/rejectionUnion.ts"
 import { Below, CUT } from "../../values/Below.value.ts"
 import { Change } from "../../values/Change.value.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
@@ -56,7 +57,9 @@ export class NotWhatWasUnder extends Domain.Rejection(
   $I.named("NotWhatWasUnder", {
     description: "The level brought to go under the decision put back is not the one recorded"
   })
-) {}
+) {
+  static readonly is = S.is(this)
+}
 
 /**
  * The decisions below this one are no longer kept
@@ -72,7 +75,9 @@ export class HistoryEnds extends Domain.Rejection(
   "HistoryEnds",
   {},
   $I.named("HistoryEnds", { description: "The decisions below this one are no longer kept" })
-) {}
+) {
+  static readonly is = S.is(this)
+}
 
 /**
  * Take back the sender's own decision on one row, bringing the level it uncovers
@@ -128,7 +133,12 @@ export class Command extends Domain.Command(
   $I.named("UndoRowStep", {
     description: "Take back the sender's own decision on one row, bringing the level it uncovers"
   })
-) {}
+) {
+  /** The rejection schemas this command declares, checked together at its caller. */
+  static readonly Rejection = rejectionUnion(this.rejects)
+
+  static readonly is = S.is(this)
+}
 
 export declare namespace Command {
   /**

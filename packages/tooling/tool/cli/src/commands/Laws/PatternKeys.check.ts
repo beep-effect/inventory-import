@@ -24,10 +24,11 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import type { RepoError } from "../../Cli.errors.ts"
 import { Manifest } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
-import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { Layer } from "./Kinds.schema.ts"
@@ -40,6 +41,7 @@ import {
   standingOf,
   standingWords
 } from "./internal/ledger.ts"
+import { ledgerFindingLines, ledgerSaidCase, standingFindingFields } from "./internal/listed.ts"
 import { KeyReading, exactAdvice, keyLine, openedIn, openerOf, readKey } from "./internal/patternKeysCode.ts"
 import { uiPackages } from "./internal/uiPackages.ts"
 
@@ -95,19 +97,51 @@ export const PatternKeysFinding = S.TaggedUnion({
     source: S.String.pipe(S.annotateKey({ description: "Where the kinds it opens are written" }))
   },
   NotAPath: { place, key },
-  Standing: {
-    file: S.String.pipe(S.annotateKey({ description: "A listed file whose number of exact keys moved" })),
-    standing: Standing.pipe(S.annotateKey({ description: "How its number stands against the ledger's" })),
-    words: S.String.pipe(S.annotateKey({ description: "How it moved, and what to do" }))
-  },
-  Ledger: {
-    said: S.String.pipe(S.annotateKey({ description: "What the ledger says against the files and against main" }))
-  }
+  Standing: standingFindingFields("A listed file whose number of exact keys moved"),
+  Ledger: ledgerSaidCase()
 }).pipe(
   $I.annotate("PatternKeysFinding", {
     description:
       "Every UI package exports a pattern key for each kind it opens, or a refusal and each key that does not"
-  })
+  }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints.
+     *
+     * @category rendering
+     */
+    patternKeysSentence: schema.match({
+      Clean: ({ listed, packages }) =>
+        out(
+          `pattern-keys:check OK  every export key of the ${packages} UI packages is a pattern key of a kind its layer opens or a named exception, but the files the ${listed} lines of ${patternKeysLedger} list`
+        ),
+      Broken: () =>
+        err(
+          "pattern-keys:check FAIL  a UI package exports a key that is not the pattern key of a kind its layer opens. Write what each line says:"
+        ),
+      Unheld: () => err(`pattern-keys:check FAIL  its ledger (${patternKeysLedger} in each package) does not hold:`),
+      OneFileKey: ({ advice, key, place, target }) =>
+        err(
+          `${place}  "${key}": "${target}" names one file: a UI package exports one pattern key for each kind it opens. Instead, ${advice}`
+        ),
+      WrongTarget: ({ key, place, target, wanted }) =>
+        err(
+          `${place}  "${key}": "${target}" is not the target the registry writes for that kind: write "${key}": "${wanted}" (patternKey, Kinds.schema.ts)`
+        ),
+      NotOpened: ({ key, layer, opened, place, source, who }) =>
+        err(
+          A.isReadonlyArrayEmpty(opened)
+            ? `${place}  "${key}" opens no kind: the ${layer} layer opens none (Kinds.schema.ts, exportedBy). Take the key out`
+            : `${place}  "${key}" is not the pattern key of a kind ${who} opens (${A.join(opened, ", ")}; ${source}): write "./*.<kind>" for one of them, or take the key out`
+        ),
+      NotAPath: ({ key, place }) =>
+        err(
+          `${place}  "${key}" has a target that is not one path (a conditional export): a UI package's key names its kind's files, as "./*.component": "./src/*.component.tsx"`
+        ),
+      Standing: ledgerFindingLines.Standing,
+      Ledger: ledgerFindingLines.Ledger
+    })
+  }))
 )
 
 export type PatternKeysFinding = typeof PatternKeysFinding.Type
@@ -343,43 +377,6 @@ export declare namespace PatternKeysFinding {
     | Standing.Encoded
     | Ledger.Encoded
 }
-
-/**
- * The line each finding prints.
- *
- * @category formatting
- */
-export const patternKeysSentence: (finding: PatternKeysFinding) => Line = PatternKeysFinding.match({
-  Clean: ({ listed, packages }) =>
-    out(
-      `pattern-keys:check OK  every export key of the ${packages} UI packages is a pattern key of a kind its layer opens or a named exception, but the files the ${listed} lines of ${patternKeysLedger} list`
-    ),
-  Broken: () =>
-    err(
-      "pattern-keys:check FAIL  a UI package exports a key that is not the pattern key of a kind its layer opens. Write what each line says:"
-    ),
-  Unheld: () => err(`pattern-keys:check FAIL  its ledger (${patternKeysLedger} in each package) does not hold:`),
-  OneFileKey: ({ advice, key, place, target }) =>
-    err(
-      `${place}  "${key}": "${target}" names one file: a UI package exports one pattern key for each kind it opens. Instead, ${advice}`
-    ),
-  WrongTarget: ({ key, place, target, wanted }) =>
-    err(
-      `${place}  "${key}": "${target}" is not the target the registry writes for that kind: write "${key}": "${wanted}" (patternKey, Kinds.schema.ts)`
-    ),
-  NotOpened: ({ key, layer, opened, place, source, who }) =>
-    err(
-      A.isReadonlyArrayEmpty(opened)
-        ? `${place}  "${key}" opens no kind: the ${layer} layer opens none (Kinds.schema.ts, exportedBy). Take the key out`
-        : `${place}  "${key}" is not the pattern key of a kind ${who} opens (${A.join(opened, ", ")}; ${source}): write "./*.<kind>" for one of them, or take the key out`
-    ),
-  NotAPath: ({ key, place }) =>
-    err(
-      `${place}  "${key}" has a target that is not one path (a conditional export): a UI package's key names its kind's files, as "./*.component": "./src/*.component.tsx"`
-    ),
-  Standing: ({ file, words }) => err(`${file}  ${words}`),
-  Ledger: ({ said }) => err(said)
-})
 
 /** One exact key of a package, with where it is written. */
 interface ExactKey {

@@ -18,7 +18,7 @@ import { ImportNotFound } from "@inventory/catalog-domain/Import/Import.rejectio
 /** HTTP requests through the model Worker with a real site-issued session cookie. */
 import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
-import { memberPathOf, serverPathOf } from "@inventory/model-app/HostedModel"
+import { HostedModel } from "@inventory/model-app/HostedModel"
 import type { Session } from "@inventory/usage-domain/Actor/Session.middleware"
 import type { AllowanceToday } from "@inventory/usage-domain/Allowance/AllowanceToday.view"
 import type { DayUsedUp } from "@inventory/usage-domain/Allowance/commands/TakeCall.command"
@@ -26,9 +26,10 @@ import { NotPermitted, Command as TakeCall } from "@inventory/usage-domain/Allow
 import { UsageServerApi } from "@inventory/usage-domain/Usage.api"
 import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
 
-import { ana, as, at, saidPerCall, stageRequest, workerForMember } from "./support/binding.ts"
+import { ana, as, at, stageRequest, workerForMember } from "./support/binding.ts"
 import type { SiteAuthError } from "./support/signIn.ts"
 import { SignUp, siteSecret, withWorkerSettings } from "./support/signIn.ts"
+import { saidPerCall } from "./support/throughBinding.ts"
 
 /** What the usage model's member Api's read can fail with: its refusals, its session's, and the transport's. */
 type AllowanceReadError = Domain.Api.ReadError<(typeof AllowanceToday)["definition"]>
@@ -50,8 +51,8 @@ const vic = SignUp.make({
   role: "viewer"
 })
 
-const usageMember = memberPathOf("usage")
-const usageServer = serverPathOf("usage")
+const usageMember = HostedModel.memberPath("usage")
+const usageServer = HostedModel.serverPath("usage")
 
 describe("the model's Worker", () => {
   describe("as the Worker puts itself together, on the one session lookup", () => {
@@ -177,10 +178,10 @@ describe("the model's Worker", () => {
             name: `Member ${dana.memberId}`,
             organizationName: "Example Works (test)"
           })
-          const server = yield* CatalogServerApi.clientHttp(at(serverPathOf("catalog"))).pipe(
+          const server = yield* CatalogServerApi.clientHttp(at(HostedModel.serverPath("catalog"))).pipe(
             Effect.provideService(HttpClient.HttpClient, client)
           )
-          const member = yield* CatalogMemberApi.clientHttp(at(memberPathOf("catalog"))).pipe(
+          const member = yield* CatalogMemberApi.clientHttp(at(HostedModel.memberPath("catalog"))).pipe(
             Effect.provideService(HttpClient.HttpClient, client)
           )
           const input = yield* stageRequest(ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c62"))

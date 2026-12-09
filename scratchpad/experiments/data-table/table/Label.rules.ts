@@ -3,12 +3,26 @@
  *
  * @packageDocumentation
  */
-import { pipe } from "effect/Function"
+
+import { identity } from "effect/Function"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
 import * as Str from "effect/String"
 
-// A label made from a field's name is the name in sentence case; a field's title is shown as written and never passes
-// through here (explorations/data-table/decisions/2026-12-04-a-fields-title-is-shown-as-written.md: "SKU" stays
-// "SKU"). A column's override may relabel either.
+const readLabel = S.decodeResult(
+  S.String.pipe(
+    S.decodeTo(S.String, {
+      decode: SchemaGetter.transform(Str.replace(/([a-z0-9])([A-Z])/g, "$1 $2")).pipe(
+        SchemaGetter.compose(SchemaGetter.toLowerCase()),
+        SchemaGetter.compose(SchemaGetter.capitalize())
+      ),
+      encode: SchemaGetter.forbiddenEncoding
+    })
+  )
+)
+
+// A generated label uses sentence case. A declared title preserves its spelling and capitalization, including SKU.
 /**
  * A name in sentence case: `quantityOnHand` gives "Quantity on hand", `sku` gives "Sku", `StoredItem` gives
  * "Stored item".
@@ -25,4 +39,4 @@ import * as Str from "effect/String"
  * @category formatting
  */
 export const defaultLabel = (name: string): string =>
-  pipe(name, Str.replace(/([a-z0-9])([A-Z])/g, "$1 $2"), Str.toLowerCase, Str.capitalize)
+  Result.match(readLabel(name), { onSuccess: identity, onFailure: () => name })

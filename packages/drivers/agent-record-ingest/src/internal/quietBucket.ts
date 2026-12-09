@@ -25,6 +25,7 @@ import type { R2Bucket, R2Object, SendEmail } from "@cloudflare/workers-types"
 import { harnessNames } from "@beep/agent-record-model/Common"
 import { Receipt } from "@beep/agent-record-model/Evidence"
 import { WriterGrant } from "@beep/agent-record-model/Ingest"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { quietOnes } from "./quietRules.ts"
 import type { QuietNotice } from "./quietSchema.ts"
@@ -48,8 +49,13 @@ const claimLifetime = Duration.hours(1)
 
 const failed = () => HttpApiError.InternalServerError.make({})
 type Failed = HttpApiError.InternalServerError
-const grantsJson = S.fromJsonString(WriterGrant)
-const receiptsJson = Receipt.pipe(S.Array, S.fromJsonString)
+const receiptsJson = Receipt.pipe(
+  S.Array,
+  S.fromJsonString,
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema)
+  }))
+)
 
 const list = Effect.fnUntraced(function* (input: {
   readonly bucket: R2Bucket
@@ -93,7 +99,7 @@ const receivedHarnesses = Effect.fnUntraced(function* (input: {
   const text = yield* read(input)
   if (O.isNone(text)) return []
   // An invalid upload does not count as a receipt; keep looking at older objects for this harness.
-  return yield* S.decodeEffect(receiptsJson)(text.value).pipe(Effect.catchTag("SchemaError", () => Effect.succeed([])))
+  return yield* receiptsJson.decodeEffect(text.value).pipe(Effect.catchTag("SchemaError", () => Effect.succeed([])))
 })
 
 const arrivals = Effect.fnUntraced(function* ({
@@ -137,7 +143,7 @@ const arrivals = Effect.fnUntraced(function* ({
             const harness = receipt.source.harness
             const key = `${person}/${machine}/${harness}`
             if (!HashSet.has(state.missing, key)) return state
-            const arrival = yield* S.decodeUnknownEffect(Arrival)({
+            const arrival = yield* Arrival.decodeUnknownEffect({
               person,
               machine,
               harness,
@@ -233,7 +239,7 @@ export const quietBucketLayer = (env: QuietBindings) =>
           Effect.fnUntraced(function* (token): Effect.fn.Return<O.Option<WriterGrant>, Failed> {
             const text = yield* read({ bucket, key: token.key })
             return O.isSome(text)
-              ? yield* S.decodeEffect(grantsJson)(text.value).pipe(Effect.mapError(failed), Effect.asSome)
+              ? yield* WriterGrant.FromJson.decodeEffect(text.value).pipe(Effect.mapError(failed), Effect.asSome)
               : O.none()
           }),
           { concurrency: 1 }

@@ -10,7 +10,12 @@ import * as O from "effect/Option"
 
 import { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
 
-import { signInAsRefused, signUpClosed, tooManyAttempts } from "@inventory/access-web/Access/AuthWords.data"
+import {
+  addressTaken,
+  signInAsRefused,
+  signUpClosed,
+  tooManyAttempts
+} from "@inventory/access-web/Access/AuthWords.data"
 import { AuthStep } from "@inventory/access-web/Access/values/AuthStep.value"
 
 import { authSentence } from "../../src/Access/AuthWords.rules.ts"
@@ -35,8 +40,18 @@ describe("authSentence", () => {
     },
     {
       code: "PASSWORD_COMPROMISED",
-      step: "SignUp",
+      step: "ResetPassword",
       said: "This password has appeared in a data breach. Choose another one."
+    },
+    {
+      code: "INVALID_OTP",
+      step: "VerifyEmail",
+      said: "That code is wrong. Try again, or request another code."
+    },
+    {
+      code: "OTP_EXPIRED",
+      step: "ResetPassword",
+      said: "That code has expired. Request another code."
     },
     { code: "INVALID_EMAIL", step: "SignUp", said: "Email was not accepted. Check it and try again." },
     {
@@ -105,6 +120,16 @@ describe("authSentence", () => {
     expect(authSentence({ refused: refusal({ status: O.none(), code: O.none() }), step: "SignInAs" })).toBe(
       "The server could not be reached. Check the connection and try again."
     )
+  })
+
+  it("says an address another account already uses in the app's words", () => {
+    const refused = BetterAuthRefused.make({
+      status: O.some(400),
+      code: O.none(),
+      sentence: O.some("Email already in use")
+    })
+    expect(authSentence({ refused, step: "ChangeEmail" })).toBe(addressTaken)
+    expect(authSentence({ refused, step: "ChangeEmail" })).not.toContain("Email already in use")
   })
 
   it.each(A.filter(AuthStep.literals, (step) => !AuthStep.is.SignInAs(step)))(

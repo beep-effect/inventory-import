@@ -7,10 +7,13 @@
  *
  * @packageDocumentation
  */
+
+import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
-import { $I } from "../internal/identity.ts"
 import { CellAt } from "@beep/table-schema/Edit"
+
+import { $I } from "../internal/identity.ts"
 
 /**
  * What the line under the toolbar says: its sentence, whether Undo follows it, and the notes after.
@@ -21,10 +24,15 @@ export class EditLine extends S.Class<EditLine, { readonly brand: unique symbol 
   {
     lead: S.NonEmptyString.pipe(S.annotateKey({ description: "The sentence, naming the record." })),
     undo: S.Boolean.pipe(S.annotateKey({ description: "Whether the line offers Undo after its sentence." })),
-    after: S.Array(S.String).pipe(S.annotateKey({ description: "What else the answer meant, each a sentence." })),
+    after: S.Array(S.String).pipe(
+      S.withConstructorDefault(Effect.succeed([])),
+      S.annotateKey({ description: "What else the answer meant, each a sentence." })
+    ),
     about: S.OptionFromOptionalKey(CellAt).pipe(
+      S.withConstructorDefault(Effect.succeedNone),
       S.annotateKey({
-        description: "The cell whose refused value or conflict the line says, which leaving it with Escape or Take clears."
+        description:
+          "The cell whose refused value or conflict the line says, which leaving it with Escape or Take clears."
       })
     )
   },

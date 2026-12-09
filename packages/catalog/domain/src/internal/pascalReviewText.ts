@@ -8,12 +8,10 @@ import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
-import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 
-const Json = S.fromJsonString(S.Unknown)
-const readJson = S.decodeUnknownOption(Json)
-const writeJson = S.encodeOption(Json)
+import { UnknownValue } from "@beep/schema/Wire"
+
 const choices: Readonly<Record<string, string>> = { keep: "Keep", replace: "Replace" }
 const patches: Readonly<Record<string, string>> = {
   accept: "Accept",
@@ -47,12 +45,12 @@ const wordAt = (input: {
 const changeText =
   (convert: (value: unknown) => unknown) =>
   (text: string): string =>
-    O.match(readJson(text), {
+    O.match(UnknownValue.FromJson.decodeUnknownOption(text), {
       onNone: () => text,
       onSome: (decoded) => {
         const canonical = convert(decoded)
-        const rewritten = O.filter(writeJson(canonical), (encoded) =>
-          writeJson(decoded).pipe(
+        const rewritten = O.filter(UnknownValue.FromJson.encodeOption(canonical), (encoded) =>
+          UnknownValue.FromJson.encodeOption(decoded).pipe(
             O.filter((original) => original === encoded),
             O.isNone
           )

@@ -30,7 +30,10 @@ export class StagedHead extends S.Opaque<StagedHead, { readonly brand: unique sy
       description: "A staged file without its rows: name, sheet, columns and the reader's notes"
     })
   )
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(this)
+  static readonly encodeEffect = S.encodeEffect(this)
+}
 export declare namespace StagedHead {
   /**
    * `StagedHead` on the wire.

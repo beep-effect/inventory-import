@@ -19,7 +19,6 @@
     ".agents/**",
     ".codex/**",
     ".claude/**",
-    "scratchpad/**",
     "vendor/**",
     "packages/foundation/primitive/types/**",
     "packages/foundation/modeling/identity/**",

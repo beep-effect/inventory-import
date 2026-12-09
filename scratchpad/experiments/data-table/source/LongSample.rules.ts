@@ -5,10 +5,12 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
@@ -62,12 +64,13 @@ export const repeatSample: {
     A.flatMap(prefixes, (prefix, at) => {
       const copy = at + 2
       return A.map(rows, (row, i) =>
-        StoredItem.make({
-          ...row,
-          id: ItemId.make(`00000003-0000-4000-8000-${Str.padStart(`${copy * 1000 + i}`, 12, "0")}`),
-          name: `${row.name} (${copy})`,
-          sku: `${prefix}-${Str.padStart(`${i}`, 4, "0")}`
-        })
+        StoredItem.make(
+          Struct.assign(row, {
+            id: ItemId.make(`00000003-0000-4000-8000-${Str.padStart(`${copy * 1000 + i}`, 12, "0")}`),
+            name: `${row.name} (${copy})`,
+            sku: `${prefix}-${Str.padStart(`${i}`, 4, "0")}`
+          })
+        )
       )
     })
   )
@@ -81,7 +84,9 @@ export const repeatSample: {
  * @category rules
  */
 export const heldSamples: {
-  (copies: number): (
+  (
+    copies: number
+  ): (
     files: Readonly<Record<FileSample, ReadonlyArray<StoredItem>>>
   ) => Readonly<Record<ItemSample, ReadonlyArray<StoredItem>>>
   (

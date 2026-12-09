@@ -74,6 +74,7 @@
     "RootDeclaration:Value:@inventory/kernel/Ids.UserId": "40486781c742b7704a639c4a9bef642ea40e734ad39a6db99fb34b248b89675f:17618d1b470562e63f07b3b63e96fb0d7cd45486fa1175015eeb63497496d0dd",
     "RootDeclaration:Value:@inventory/kernel/Ids.referenceHeader": "5795f154d4a56e1aad5a411bfc4a3d3742ab4c37075f8ae97305eef4e2c5d627:79449a60cdf157490c5210798b087f5f529417f3995c61fb7739af84d316772b",
     "RootDeclaration:Value:@inventory/kernel/Invariant.Invariant": "d7283a768532f7c81e259f5be8ac4aec58fa40d98502f99d9fc280832fea249e:8c8bac6b5e00bb7ae88a5c8d819bfad485f10662d125b1c36a3b823f4813aea2",
+    "RootDeclaration:Value:@inventory/kernel/Invariant.ownValue": "c2c8fa293507e6b98d400f1d5551c11c471d4dc531b6f69f4167d1c231247cd6:ea9dd0bcdc4b24ad17a597c402a138b7db21a37543491ea36555dc73ba80a5d3",
     "RootDeclaration:Value:@inventory/kernel/Member.Member": "dd232a9c36dd73c73994da92e9343c6945252d1d7e18bc6a39a6eb7acb748a23:3345c97f3821a62f0582ad6726b8e710083d5e377f1f7c8a08b744894ff3cf7e",
     "RootDeclaration:Value:@inventory/kernel/Member.MemberKey": "5cf1b47d33f2f5980d315187a3c19b832dc9d017aa72c92e4d449c19a34c173d:092574c361e6a49cdd042f11e77b56c167d91c750216aff39d78a4fdcbf70371",
     "RootDeclaration:Value:@inventory/kernel/Member.MemberKeyOrEmpty": "9678177815478ab85f6b788aaace33cc873e01bc341962f9b37fa3ebd963c148:448394a03ab436bbbac43722c754467e24d6646496a35e827b60c17657130e9c",

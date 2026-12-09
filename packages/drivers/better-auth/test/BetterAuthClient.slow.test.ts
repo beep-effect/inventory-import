@@ -23,7 +23,7 @@ import { authServer, browser } from "./support/browser.ts"
 const sessionError = (cause: unknown) => BetterAuthError.make({ operation: "Session", cause })
 
 const dana = Result.getOrThrow(
-  S.decodeResult(NewAccount)({ name: "Dana", email: "dana@example-works.test", password: "a-long-password" })
+  NewAccount.decodeResult({ name: "Dana", email: "dana@example-works.test", password: "a-long-password" })
 )
 
 describe("Better Auth's signed-in browser client", () => {
@@ -37,7 +37,7 @@ describe("Better Auth's signed-in browser client", () => {
       expect(created.data?.user).toMatchObject({ email: Redacted.value(dana.email), name: dana.name })
 
       const fresh = browser(server)
-      const capitals = yield* S.decodeEffect(Credentials)({
+      const capitals = yield* Credentials.decodeEffect({
         email: "DANA@EXAMPLE-WORKS.TEST",
         password: Redacted.value(dana.password)
       })

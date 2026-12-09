@@ -11,6 +11,17 @@
 `stack-evidence`: this repository's own, for `bun run beep map stack` (goals/app-mapping-tools): the public records to read
 about a target app's stack and how each finding cites its evidence.
 
+`map-test-planner`, `map-test-generator` and `map-test-healer`: Playwright 1.65.2's planner, generator and healer
+agents (`playwright init-agents`), ported by hand for `bun run beep map test` (goals/app-mapping-tools, step 23): their
+tools come from the guarded test MCP server (`map test --mcp`), their pinned model is dropped, and the generated agent
+files are never committed. A Playwright update is followed by a re-port.
+
+`explorer`: this repository's own, for `bun run beep map state` and `bun run beep map routes` (goals/app-mapping-tools):
+how an agent walks a target app inside the guarded browser and writes its state graph.
+
+`map-keeper`: this repository's own, for `bun run beep map validate` and `bun run beep map query`
+(goals/app-mapping-tools): how an agent keeps a target's map store whole and questions it with DuckDB SQL.
+
 `documentation`: this repository's own, written here. It teaches the documentation standard
 (`docs/standards/documentation.md`) with worked examples from `packages/catalog/domain`, and that standard wins where
 the two disagree.
@@ -31,7 +42,7 @@ are from commit `2fb6ca05b3a` (copied again on 2026-11-29); the second holds
 They still name beep-effect's standards and paths in places; those are corrected as this repository takes on that
 layout. The `effect-first-development` and `schema-first-development` entrypoints adapt their identity examples to
 this repository's owned `@beep/identity/Identity` composer. Keep those adaptations when refreshing either skill
-from beep-effect. See the [package composer and its three verbs](../../docs/standards/identity.md).
+from beep-effect. Preserve the local SF-8 guidance for schema-owned codecs, views and presets when refreshing these skills or crispen. See the [package composer and its three verbs](../../docs/standards/identity.md).
 
 The paths they name that are not here, and what stands in (checked 2026-11-23):
 

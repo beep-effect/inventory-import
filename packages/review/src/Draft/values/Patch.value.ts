@@ -7,6 +7,7 @@
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../internal/identity.ts"
 import { CellText } from "./CellText.value.ts"
@@ -58,7 +59,13 @@ export const Patch = PatchKind.toTaggedUnion("kind")({
   Keep: {},
   PutBack: {},
   Revert: { column: patchColumn }
-}).pipe($I.annotate("Patch", { description: "What one press did to one row" }))
+}).pipe(
+  $I.annotate("Patch", { description: "What one press did to one row" }),
+  withStatics((schema) => ({
+    equivalence: S.toEquivalence(schema),
+    is: S.is(schema)
+  }))
+)
 
 export type Patch = typeof Patch.Type
 export declare namespace Patch {

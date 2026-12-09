@@ -27,6 +27,7 @@ import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as Tracer from "effect/Tracer"
 import * as HttpClientError from "effect/http/HttpClientError"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"
@@ -72,6 +73,7 @@ import { beforeOwnSwitch } from "@inventory/client/Member.atoms"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"
+import { StorageTwin } from "@inventory/ui/StorageTwin"
 
 import { makeRegistry } from "../Fixtures.ts"
 
@@ -113,6 +115,12 @@ vi.mock("@beep/better-auth/Client", () => ({
     signInUsername: () => Effect.void,
     requestCode: () => Effect.void,
     redeemCode: () => Effect.void,
+    requestVerification: () => Effect.void,
+    verifyEmail: () => Effect.void,
+    requestPasswordReset: () => Effect.void,
+    resetPassword: () => Effect.void,
+    requestEmailChange: () => Effect.void,
+    changeEmail: () => Effect.void,
     signIn: (credentials) =>
       Effect.suspend(() => {
         auth.calls.push("SignIn")
@@ -144,33 +152,19 @@ vi.mock("@inventory/client/Http.browser", () => ({
     })
 }))
 
-/** A storage that keeps what it is given in `kept`, as the browser's does. */
-const storageOf = (kept: Record<string, string>): Storage => ({
-  getItem: (key: string) => O.match(R.get(kept, key), { onNone: () => null, onSome: (value) => value }),
-  setItem: (key: string, value: string) => {
-    kept[key] = value
-  },
-  removeItem: (key: string) => {
-    delete kept[key]
-  },
-  key: (index: number) => O.match(A.get(R.keys(kept), index), { onNone: () => null, onSome: (key) => key }),
-  get length() {
-    return R.size(kept)
-  },
-  clear: () => undefined
-})
-
 /** A page whose browser keeps `shared` for every tab and `tab` for this one. */
 const openPage = (page: { readonly shared: Record<string, string>; readonly tab: Record<string, string> }) => {
   vi.stubGlobal(
     "window",
-    Object.assign(new EventTarget(), { localStorage: storageOf(page.shared), sessionStorage: storageOf(page.tab) })
+    Object.assign(new EventTarget(), {
+      localStorage: StorageTwin.storageOf(page.shared),
+      sessionStorage: StorageTwin.storageOf(page.tab)
+    })
   )
 }
 
-const encodeSession = S.encodeEffect(S.fromJsonString(SessionState))
 const features = SignInFeatures.make({ testAccounts: O.none(), pwnedPasswordCheck: false })
-const email = Result.getOrThrow(S.decodeResult(AccountEmail)("dana@example.com"))
+const email = Result.getOrThrow(AccountEmail.decodeResult("dana@example.com"))
 const organizationId = OrganizationId.make("org_prairie")
 const dana = Ready.make({
   email,
@@ -196,7 +190,7 @@ const askedOnce = Effect.fnUntraced(function* (input: {
   readonly answer: SessionState
   readonly heard: boolean
 }): Effect.fn.Return<AtomRegistry.AtomRegistry, S.SchemaError | SessionFailure, Scope.Scope> {
-  server.answer = yield* encodeSession(input.answer)
+  server.answer = yield* SessionState.FromJson.encodeEffect(input.answer)
   const registry = yield* makeRegistry()
   yield* AtomRegistry.mount(registry, session)
   if (input.heard) yield* AtomRegistry.mount(registry, askedWhenChangedElsewhere)
@@ -293,7 +287,7 @@ describe("a session found ended, kept under session-ended in the tab's own stora
       openPage({ shared: {}, tab })
       vi.stubGlobal("window", Object.assign(window, { location: { pathname: "/items", search: "?search=oak" } }))
       const registry = yield* askedOnce({ answer: dana, heard: false })
-      server.answer = yield* encodeSession(nobody)
+      server.answer = yield* SessionState.FromJson.encodeEffect(nobody)
       const subscribe = registry.subscribe.bind(registry)
       const unsubscribe = vi.fn()
       vi.spyOn(registry, "subscribe").mockImplementation((atom, listener, options) => {
@@ -323,7 +317,7 @@ describe("a session found ended, kept under session-ended in the tab's own stora
       openPage({ shared: {}, tab })
       vi.stubGlobal("window", Object.assign(window, { location: { pathname: "/items", search: "?search=oak" } }))
       const registry = yield* askedOnce({ answer: inNoOrganization, heard: false })
-      server.answer = yield* encodeSession(nobody)
+      server.answer = yield* SessionState.FromJson.encodeEffect(nobody)
       registry.refresh(session)
       yield* Effect.repeat(Effect.yieldNow, { until: () => A.isReadonlyArrayNonEmpty(route.exits) })
       expect(tab).toEqual({ "session-ended": "\n/items?search=oak" })
@@ -374,7 +368,7 @@ describe("who is signed in changed, said under inventory:signed-in-changed in th
       expect(server.asked.length).toBe(1)
       window.dispatchEvent(Object.assign(new Event("storage"), { key: "inventory:signed-in-changed" }))
       yield* Effect.repeat(Effect.yieldNow, { until: () => server.asked.length === 2 })
-      const response = yield* encodeSession(inNoOrganization)
+      const response = yield* SessionState.FromJson.encodeEffect(inNoOrganization)
       yield* Deferred.succeed(pending, new Response(response))
       const answer = yield* settled(registry)
       expect(answer).toEqual(inNoOrganization)
@@ -489,7 +483,7 @@ describe("a browser that refuses every write to its storage", () => {
       openPage({ shared: Object.freeze({}), tab })
       vi.stubGlobal("window", Object.assign(window, { location: { pathname: "/items", search: "?search=oak" } }))
       const registry = yield* askedOnce({ answer: dana, heard: false })
-      server.answer = yield* encodeSession(nobody)
+      server.answer = yield* SessionState.FromJson.encodeEffect(nobody)
       registry.refresh(session)
       const stale = yield* AtomRegistry.toStream(registry, stalePage).pipe(
         Stream.filterMap(Filter.fromPredicateOption((stale) => stale)),
@@ -579,7 +573,7 @@ it.effect(
     auth.wrongPassword = true
     const result = yield* Effect.result(
       signInAs({
-        email: Result.getOrThrow(S.decodeResult(AccountEmail)("marcus@example-works.test")),
+        email: Result.getOrThrow(AccountEmail.decodeResult("marcus@example-works.test")),
         password: Redacted.make("a password"),
         forgetProgress: Effect.void
       })
@@ -612,7 +606,9 @@ it.effect(
 
 describe("a switch of organization locks until the session answers", () => {
   const north = OrganizationId.make("org_north")
-  const inNorth = Ready.make({ ...dana, actor: Member.make({ ...dana.actor, organizationId: north }) })
+  const inNorth = Ready.make(
+    Struct.assign(dana, { actor: Member.make(Struct.assign(dana.actor, { organizationId: north })) })
+  )
   /** A page signed in as Dana, with the switch's atoms mounted and Better Auth holding its answer. */
   const heldSwitch = Effect.fnUntraced(function* (): Effect.fn.Return<
     { readonly registry: AtomRegistry.AtomRegistry; readonly gate: Deferred.Deferred<void> },
@@ -644,7 +640,7 @@ describe("a switch of organization locks until the session answers", () => {
       const before = yield* settled(registry)
       expect(before).toEqual(dana)
       expect([registry.get(switching), registry.get(signedInAsked)]).toEqual([true, true])
-      server.answer = yield* encodeSession(inNorth)
+      server.answer = yield* SessionState.FromJson.encodeEffect(inNorth)
       yield* Deferred.succeed(gate, undefined)
       yield* AtomRegistry.getResult(registry, switchOrganization, { suspendOnWaiting: true })
       const after = yield* settled(registry)
@@ -664,7 +660,7 @@ describe("a switch of organization locks until the session answers", () => {
       registry.set(switchOrganization, OrganizationId.make("org_east"))
       yield* Effect.yieldNow
       expect(auth.switches).toEqual([north])
-      server.answer = yield* encodeSession(inNorth)
+      server.answer = yield* SessionState.FromJson.encodeEffect(inNorth)
       yield* Deferred.succeed(gate, undefined)
       yield* AtomRegistry.getResult(registry, switchOrganization, { suspendOnWaiting: true })
       const after = yield* settled(registry)
@@ -739,7 +735,7 @@ it.live(
     yield* Deferred.await(reading)
 
     server.pending.length = 0
-    server.answer = yield* encodeSession(dana)
+    server.answer = yield* SessionState.FromJson.encodeEffect(dana)
     registry.set(refreshSession, undefined)
     yield* Deferred.await(cancelling)
     expect(cancel).toHaveBeenCalledTimes(1)
@@ -786,7 +782,7 @@ it.live(
     yield* Deferred.succeed(pending, new Response(stream))
     yield* Deferred.await(reading)
     server.pending.length = 0
-    server.answer = yield* encodeSession(dana)
+    server.answer = yield* SessionState.FromJson.encodeEffect(dana)
     registry.set(refreshSession, undefined)
     const replacement = yield* settled(registry)
     expect(replacement).toEqual(dana)
@@ -816,8 +812,8 @@ it.live(
     openPage({ shared: {}, tab: {} })
     const { pending, registry } = yield* pendingSession()
     const name = DisplayName.make("Dána")
-    const answer = Ready.make({ ...dana, actor: Member.make({ ...dana.actor, name }) })
-    const json = yield* encodeSession(answer)
+    const answer = Ready.make(Struct.assign(dana, { actor: Member.make(Struct.assign(dana.actor, { name })) }))
+    const json = yield* SessionState.FromJson.encodeEffect(answer)
     const encoder = new TextEncoder()
     const bytes = encoder.encode(json)
     const leadingByte = A.findFirstIndex(bytes, (byte) => byte === 0xc3)
@@ -873,8 +869,10 @@ it.live(
     const answer = yield* Deferred.make<Response, HttpClientError.HttpClientError>()
     server.pending.push(answer)
     const chosen = OrganizationId.make("org_north")
-    const switched = Ready.make({ ...dana, actor: Member.make({ ...dana.actor, organizationId: chosen }) })
-    const json = yield* encodeSession(switched)
+    const switched = Ready.make(
+      Struct.assign(dana, { actor: Member.make(Struct.assign(dana.actor, { organizationId: chosen })) })
+    )
+    const json = yield* SessionState.FromJson.encodeEffect(switched)
     yield* AtomRegistry.mount(registry, switchOrganization)
     registry.set(switchOrganization, chosen)
 
@@ -972,7 +970,7 @@ it.effect(
     expect(spans).toEqual(["Session.loadDecoder"])
     const answered = yield* Deferred.isDone(held)
     expect(answered).toBe(false)
-    const json = yield* encodeSession(dana)
+    const json = yield* SessionState.FromJson.encodeEffect(dana)
     yield* Deferred.succeed(held, new Response(json))
     const answer = yield* AtomRegistry.getResult(registry, fresh.session, { suspendOnWaiting: true })
     expect(answer).toEqual(dana)

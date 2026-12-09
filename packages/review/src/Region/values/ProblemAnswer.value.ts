@@ -8,6 +8,7 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { ColumnKey } from "../../Draft/values/ColumnKey.value.ts"
 import { $I } from "../../internal/identity.ts"
@@ -73,7 +74,12 @@ export const ProblemAnswer = AnswerKind.toTaggedUnion("kind")({
     column: ColumnKey.pipe(S.annotateKey({ description: "The cell the person types a value into" }))
   },
   None: {}
-}).pipe($I.annotate("ProblemAnswer", { description: "What would settle a problem, as the caller offers it" }))
+}).pipe(
+  $I.annotate("ProblemAnswer", { description: "What would settle a problem, as the caller offers it" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
+)
 
 export type ProblemAnswer = typeof ProblemAnswer.Type
 export declare namespace ProblemAnswer {

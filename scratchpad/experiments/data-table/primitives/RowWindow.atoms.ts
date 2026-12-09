@@ -4,11 +4,12 @@
  *
  * @packageDocumentation
  */
+
 import * as ScopedAtom from "@effect/atom-react/ScopedAtom"
 import * as Atom from "effect/reactivity/Atom"
 
-import { ScrollBand } from "../table/RowWindow.ts"
 import { estimatedPitch } from "../table/RowWindow.rules.ts"
+import { ScrollBand } from "../table/RowWindow.ts"
 import { rowWindowKit } from "./RowWindow.runtime.ts"
 
 /**

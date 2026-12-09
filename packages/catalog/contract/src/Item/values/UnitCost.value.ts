@@ -10,6 +10,8 @@ import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "../../internal/identity.ts"
 
 /**
@@ -19,8 +21,13 @@ import { $I } from "../../internal/identity.ts"
  */
 export const decimalPattern = /^\d{1,12}(?:\.\d{1,4})?$/
 
-const CostDigits = S.String.check(S.isPattern(decimalPattern)).annotate({ examples: ["12.33"] })
-const isCostDigits = S.is(CostDigits)
+const CostDigits = S.String.check(S.isPattern(decimalPattern))
+  .annotate({ examples: ["12.33"] })
+  .pipe(
+    withStatics((schema) => ({
+      is: S.is(schema)
+    }))
+  )
 
 // A cost drawn for a test is built from its whole dollars and its ten-thousandths, so every draw is a cost: a decimal
 // drawn at random and then checked would almost never have four decimals or fewer, and the draw would run out.
@@ -35,7 +42,7 @@ class CostParts extends S.Opaque<CostParts, { readonly brand: unique symbol }>()
   )
 ) {}
 const isCost = (input: unknown): input is BigDecimal.BigDecimal =>
-  BigDecimal.isBigDecimal(input) && pipe(input, BigDecimal.format, isCostDigits)
+  BigDecimal.isBigDecimal(input) && pipe(input, BigDecimal.format, CostDigits.is)
 const Cost = S.declare(isCost).pipe(
   $I.annotate("Cost", {
     description: "A cost in US dollars, exact",
@@ -85,7 +92,13 @@ export const UnitCost = CostDigits.pipe(
     $I.named("UnitCost", {
       description: "A cost in US dollars, as a decimal string read from the digits"
     })
-  )
+  ),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema),
+    decodeOption: S.decodeOption(schema),
+    encodeEffect: S.encodeEffect(schema),
+    equivalence: S.toEquivalence(schema)
+  }))
 )
 export type UnitCost = typeof UnitCost.Type
 export declare namespace UnitCost {

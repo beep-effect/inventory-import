@@ -16,6 +16,9 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
+
+import { UnknownValue } from "@beep/schema/Wire"
 
 import { costDigits } from "@inventory/catalog-contract/Item/values/UnitCost.value"
 import {
@@ -28,10 +31,10 @@ import { stringify } from "@inventory/ui/Json.rules"
 
 import { $I } from "../internal/identity.ts"
 import { DimensionsDraft } from "./values/DimensionsDraft.value.ts"
-import { VendorDraft, emptyVendor } from "./values/VendorDraft.value.ts"
+import { VendorDraft } from "./values/VendorDraft.value.ts"
 
 /** The cell's JSON, or nothing where it is not JSON (a cell cut off): then it is read piece by piece. */
-const parsed = S.decodeUnknownOption(S.fromJsonString(S.Unknown))
+
 const isObject = (value: unknown): value is Readonly<Record<string, unknown>> => P.isObject(value)
 
 /** A number or text of a parsed cell as the text a field holds; nothing for anything else. */
@@ -99,7 +102,9 @@ class RecoveredDimensions extends S.Opaque<RecoveredDimensions, { readonly brand
   }).pipe(
     $I.annotate("RecoveredDimensions", { description: "Loose JSON fields recovered into dimensions form values" })
   )
-) {}
+) {
+  static readonly decodeOption = S.decodeOption(this)
+}
 
 /**
  * Whatever of a dimensions cell can be read: the whole cell when it is JSON, else each measurement found in a cell
@@ -117,11 +122,11 @@ class RecoveredDimensions extends S.Opaque<RecoveredDimensions, { readonly brand
  * @category converting
  */
 export const dimensionsDraft = (text: string): DimensionsDraft =>
-  parsed(text).pipe(
+  UnknownValue.FromJson.decodeUnknownOption(text).pipe(
     O.filter(isObject),
     O.match({
       onSome: (value) =>
-        O.match(S.decodeOption(RecoveredDimensions)(value), {
+        O.match(RecoveredDimensions.decodeOption(value), {
           onNone: () => DimensionsDraft.make({}),
           onSome: (recovered) => DimensionsDraft.make(recovered)
         }),
@@ -159,11 +164,13 @@ class RecoveredVendor extends S.Opaque<RecoveredVendor, { readonly brand: unique
     lead_time_days: RecoveredText,
     is_preferred: RecoveredPreferred
   }).pipe($I.annotate("RecoveredVendor", { description: "Loose JSON fields recovered into vendor form values" }))
-) {}
+) {
+  static readonly decodeOption = S.decodeOption(this)
+}
 
 const vendorDraft = (value: Readonly<Record<string, unknown>>): VendorDraft =>
-  O.match(S.decodeOption(RecoveredVendor)(value), {
-    onNone: () => emptyVendor,
+  O.match(RecoveredVendor.decodeOption(value), {
+    onNone: () => VendorDraft.empty,
     onSome: (vendor) =>
       VendorDraft.make({
         name: vendor.vendor_name,
@@ -228,7 +235,9 @@ export const vendorsDraft = (text: string): ReadonlyArray<VendorDraft> => {
     3
   )
   const preferred = A.findFirstIndex(vendors, (vendor) => vendor.preferred)
-  return A.map(vendors, (vendor, index) => VendorDraft.make({ ...vendor, preferred: O.contains(preferred, index) }))
+  return A.map(vendors, (vendor, index) =>
+    VendorDraft.make(Struct.assign(vendor, { preferred: O.contains(preferred, index) }))
+  )
 }
 
 /**

@@ -7,6 +7,7 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 
 import type { ViewChange } from "@inventory/catalog-contract/Assistant/values/ViewChange.value"
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
@@ -51,8 +52,10 @@ export class Entry extends S.Opaque<Entry, { readonly brand: unique symbol }>()(
         ? view
         : takeBack(view, one, [...before, ...A.take(entry.applied, index)])
     )
-    const applied = A.map(entry.applied, (one) => (one.removed ? one : Applied.make({ ...one, removed: true })))
-    return { entry: Entry.make({ ...entry, undone: true, applied }), next }
+    const applied = A.map(entry.applied, (one) =>
+      one.removed ? one : Applied.make(Struct.assign(one, { removed: true }))
+    )
+    return { entry: Entry.make(Struct.assign(entry, { undone: true, applied })), next }
   }
 }
 export declare namespace Entry {

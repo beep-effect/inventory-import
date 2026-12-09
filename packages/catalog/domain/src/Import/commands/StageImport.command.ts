@@ -62,7 +62,9 @@ export class Command extends Domain.Command(
   $I.named("StageImport", {
     description: "Stage a file for review: its rows and the column each field reads by its heading"
   })
-) {}
+) {
+  static readonly is = S.is(this)
+}
 
 /**
  * Stages a file on an import that was never staged, recording one `ImportStaged` in the actor's organization.

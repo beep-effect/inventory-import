@@ -6,6 +6,8 @@
 
 import * as S from "effect/Schema"
 
+import { jsonCollection } from "@beep/schema/Wire"
+
 import { RepositoryName } from "./Common.schema.ts"
 import { CommitId } from "./Outcome.schema.ts"
 import { SessionKey } from "./Witness.schema.ts"
@@ -29,7 +31,11 @@ export class PullEvidence extends S.Opaque<PullEvidence, { readonly brand: uniqu
     ),
     claims: S.Array(SessionKey).pipe(S.annotateKey({ description: "Sessions claimed as openers by the footer" }))
   }).pipe($I.annotate("PullEvidence", { description: "Private evidence from an observed merged pull request" }))
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(PullEvidence)
+
+  static readonly Collection = jsonCollection(PullEvidence)
+}
 
 export declare namespace PullEvidence {
   /**

@@ -8,6 +8,6 @@ ConditionPathExists=%h/.local/share/agent-record/tables
 Type=oneshot
 EnvironmentFile=%h/.config/agent-record/loop.env
 UnsetEnvironment=AGENT_RECORD_REBUILD AGENT_RECORD_ADMIN AGENT_RECORD_ERASE
-ExecStart=/usr/bin/env bun --cwd ${AGENT_RECORD_CHECKOUT} run beep agents loop-weekly beep-effect/inventory-import
+ExecStart=/usr/bin/env bun run --cwd ${AGENT_RECORD_CHECKOUT} beep agents loop-weekly beep-effect/inventory-import
 UMask=0077
 TimeoutStartSec=45min

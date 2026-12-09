@@ -11,7 +11,6 @@ import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
-import * as S from "effect/Schema"
 
 import { createColumnHelper } from "@tanstack/react-table"
 
@@ -27,6 +26,7 @@ import type { DataTableFeatures } from "@inventory/ui/components/data-table/data
 import {
   ItemCellActive,
   ItemCellAdded,
+  ItemCellAisleLabel,
   ItemCellCategory,
   ItemCellDimensions,
   ItemCellDiscontinued,
@@ -126,12 +126,13 @@ const valuesOf = (listed: Counted) =>
     A.map((entry) => entry.value),
     A.take(100)
   )
+
 /**
- * Show the category’s display name when known and preserve an unrecognized filter value.
+ * Display the catalog label for a known category, or the original text for an older value.
  *
  * @category formatting
  */
-export const categoryLabel = (value: string): string => (S.is(Category)(value) ? categoryWords[value] : value)
+export const categoryLabel = (value: string): string => (Category.is(value) ? categoryWords[value] : value)
 
 /**
  * Build the item column catalog using the filter values available for the current results.
@@ -169,6 +170,12 @@ export const itemsCatalog = (facets: O.Option<ItemFacets>): ColumnCatalog => [
   }),
   catalogColumn("reorderPoint", "Reorder point", "Text", {
     sortable: true,
+    hideable: true,
+    filterable: false,
+    values: []
+  }),
+  catalogColumn("aisleLabel", "Aisle label", "Text", {
+    sortable: false,
     hideable: true,
     filterable: false,
     values: []
@@ -274,6 +281,13 @@ export const buildColumns = (canImport: boolean) => {
       cell: ItemCellReorderPoint,
       meta: { label: labels.reorderPoint },
       size: widths.reorderPoint[0]
+    }),
+    col.accessor("aisleLabel", {
+      id: "aisleLabel",
+      header: labels.aisleLabel,
+      cell: ItemCellAisleLabel,
+      meta: { label: labels.aisleLabel },
+      size: widths.aisleLabel[0]
     }),
     col.accessor((item) => isActive(item.stocking), {
       id: "isActive",

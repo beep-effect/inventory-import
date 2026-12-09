@@ -3,16 +3,19 @@
  *
  * @packageDocumentation
  */
+
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
+
+import { FlagWords, FormatParameters } from "@beep/table-schema/FormatChoice"
+import { PropertyApiName } from "@beep/table-schema/Identifier"
+import { TableKeep } from "@beep/table-schema/TableAddress"
+import { NumberFormat, PropertyOrConstant, ValueFormat } from "@beep/table-schema/ValueFormat"
 
 import type { ColumnId } from "@inventory/catalog-web/Items/ItemColumnLayout.data"
 import { quickFilters, widths } from "@inventory/catalog-web/Items/ItemColumnLayout.data"
 
-import { PropertyApiName } from "@beep/table-schema/Identifier"
-import { NumberFormat, PropertyOrConstant, ValueFormat } from "@beep/table-schema/ValueFormat"
-import { FlagWords, FormatParameters } from "@beep/table-schema/FormatChoice"
 import { everyDigitOptions } from "../table/FormatChoice.rules.ts"
-import { TableKeep } from "@beep/table-schema/TableAddress"
 
 const uomText = PropertyOrConstant.cases.PropertyType.make({ propertyApiName: PropertyApiName.make("uom") })
 
@@ -26,15 +29,18 @@ export const inItsUnit = FormatParameters.make({ unit: O.some(uomText) })
 export const inDollars = FormatParameters.make({
   currency: O.some(PropertyOrConstant.cases.Constant.make({ value: "USD" }))
 })
-// decisions/2026-12-04-a-yes-no-column-offers-the-words-its-table-declares.md: each yes-or-no column declares one more
-// pair of words of its own; Default stays today's Yes and No.
-const inWords = (valueIfTrue: string, valueIfFalse: string) =>
+// Each yes-or-no column can add its own pair of words. The default is Yes and No.
+const flagLabels: {
+  (valueIfFalse: string): (valueIfTrue: string) => FormatParameters
+  (valueIfTrue: string, valueIfFalse: string): FormatParameters
+} = dual(2, (valueIfTrue: string, valueIfFalse: string) =>
   FormatParameters.make({ flagWords: O.some(FlagWords.make({ valueIfTrue, valueIfFalse })) })
+)
 
 /** The additional words on the two Items flag columns. */
 export const itemsFlagParameters = {
-  isActive: inWords("Active", "Inactive"),
-  lotTracked: inWords("Lot tracked", "Not tracked")
+  isActive: flagLabels("Active", "Inactive"),
+  lotTracked: flagLabels("Lot tracked", "Not tracked")
 }
 
 /**
@@ -51,8 +57,21 @@ export const laidOut = (id: ColumnId) => ({
 
 /** The visible Items columns in display order. */
 export const itemsColumnOrder = [
-  "name", "sku", "category", "uom", "unitCost", "quantityOnHand", "reorderPoint", "isActive",
-  "lotTracked", "tags", "firstReceivedOn", "discontinuedOn", "dimensions", "vendors", "createdAt"
+  "name",
+  "sku",
+  "category",
+  "uom",
+  "unitCost",
+  "quantityOnHand",
+  "reorderPoint",
+  "isActive",
+  "lotTracked",
+  "tags",
+  "firstReceivedOn",
+  "discontinuedOn",
+  "dimensions",
+  "vendors",
+  "createdAt"
 ] as const satisfies ReadonlyArray<ColumnId>
 
 /** The Items table keeps its state at the root address. */

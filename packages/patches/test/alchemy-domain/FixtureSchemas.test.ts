@@ -1,8 +1,8 @@
 /** @packageDocumentation */
 
 import { expect, it } from "@effect/vitest"
-import * as Arbitrary from "effect/Arbitrary"
 import * as S from "effect/Schema"
+import * as TestSchema from "effect/testing/TestSchema"
 
 import { Capitals } from "./03-a-schemas-own-guards/Code.aggregate.ts"
 import { MarkEvent, OptionalPair, Pair, Whatever, Whole } from "./03-a-schemas-own-guards/Exact.aggregate.ts"
@@ -15,84 +15,84 @@ import { Enclosure } from "./05-a-structs-defaults/Clocked.aggregate.ts"
 import { Marks } from "./05-a-structs-defaults/Listed.aggregate.ts"
 import { MeterState } from "./05-a-structs-defaults/Meter.aggregate.ts"
 
-it.prop("generated ticket states satisfy their schema", [Arbitrary.schema(TicketState)], ([ticket]) => {
-  expect(S.is(TicketState)(ticket)).toBe(true)
+it("generated ticket states satisfy their schema", () => {
+  new TestSchema.Asserts(TicketState).arbitrary().verifyGeneration({ runs: 100 })
 })
 
-it.prop("generated meter states satisfy their schema", [Arbitrary.schema(MeterState)], ([meter]) => {
-  expect(S.is(MeterState)(meter)).toBe(true)
+it("generated meter states satisfy their schema", () => {
+  new TestSchema.Asserts(MeterState).arbitrary().verifyGeneration({ runs: 100 })
 })
 
-it.prop("generated tally states satisfy their schema", [Arbitrary.schema(TallyState)], ([tally]) => {
-  expect(S.is(TallyState)(tally)).toBe(true)
+it("generated tally states satisfy their schema", () => {
+  new TestSchema.Asserts(TallyState).arbitrary().verifyGeneration({ runs: 100 })
 })
 
-it.prop("generated meter enclosures satisfy their schema", [Arbitrary.schema(Enclosure)], ([enclosure]) => {
-  expect(S.is(Enclosure)(enclosure)).toBe(true)
+it("generated meter enclosures satisfy their schema", () => {
+  new TestSchema.Asserts(Enclosure).arbitrary().verifyGeneration({ runs: 100 })
 })
 
-it.prop("generated Whole values satisfy their schema", [Arbitrary.schema(Whole)], ([value]) => {
-  expect(S.is(Whole)(value)).toBe(true)
+it("generated Whole values satisfy their schema", () => {
+  new TestSchema.Asserts(Whole).arbitrary().verifyGeneration({ runs: 100 })
 })
 
-it.prop("generated Pair values satisfy their schema", [Arbitrary.schema(Pair)], ([value]) => {
-  expect(S.is(Pair)(value)).toBe(true)
+it("generated Pair values satisfy their schema", () => {
+  new TestSchema.Asserts(Pair).arbitrary().verifyGeneration({ runs: 100 })
 })
 
-it.prop("generated MarkEvent values satisfy their schema", [Arbitrary.schema(MarkEvent)], ([value]) => {
-  expect(S.is(MarkEvent)(value)).toBe(true)
+it("generated MarkEvent values satisfy their schema", () => {
+  new TestSchema.Asserts(MarkEvent).arbitrary().verifyGeneration({ runs: 100 })
 })
 
-it.prop("generated OptionalPair values satisfy their schema", [Arbitrary.schema(OptionalPair)], ([value]) => {
-  expect(S.is(OptionalPair)(value)).toBe(true)
+it("generated OptionalPair values satisfy their schema", () => {
+  new TestSchema.Asserts(OptionalPair).arbitrary().verifyGeneration({ runs: 100 })
 })
 
-it.prop("generated Capitals values satisfy their schema", [Arbitrary.schema(Capitals)], ([value]) => {
-  expect(S.is(Capitals)(value)).toBe(true)
+it("generated Capitals values satisfy their schema", () => {
+  new TestSchema.Asserts(Capitals).arbitrary().verifyGeneration({ runs: 100 })
 })
 
-it.prop("generated Name values satisfy their schema", [Arbitrary.schema(Name)], ([value]) => {
-  expect(S.is(Name)(value)).toBe(true)
+it("generated Name values satisfy their schema", () => {
+  new TestSchema.Asserts(Name).arbitrary().verifyGeneration({ runs: 100 })
 })
 
-it.prop("generated TicketEvent values satisfy their schema", [Arbitrary.schema(TicketEvent)], ([value]) => {
-  expect(S.is(TicketEvent)(value)).toBe(true)
+it("generated TicketEvent values satisfy their schema", () => {
+  new TestSchema.Asserts(TicketEvent).arbitrary().verifyGeneration({ runs: 100 })
 })
 
-it.prop("generated TicketCommand values satisfy their schema", [Arbitrary.schema(TicketCommand)], ([value]) => {
-  expect(S.is(TicketCommand)(value)).toBe(true)
+it("generated TicketCommand values satisfy their schema", () => {
+  new TestSchema.Asserts(TicketCommand).arbitrary().verifyGeneration({ runs: 100 })
 })
 
-it.prop("generated WholeOrOne values satisfy their schema", [Arbitrary.schema(WholeOrOne)], ([value]) => {
-  expect(S.is(WholeOrOne)(value)).toBe(true)
+it("generated WholeOrOne values satisfy their schema", () => {
+  new TestSchema.Asserts(WholeOrOne).arbitrary().verifyGeneration({ runs: 100 })
 })
 
-it.prop("generated JustBelowOne values satisfy their schema", [Arbitrary.schema(JustBelowOne)], ([value]) => {
-  expect(S.is(JustBelowOne)(value)).toBe(true)
+it("generated JustBelowOne values satisfy their schema", () => {
+  new TestSchema.Asserts(JustBelowOne).arbitrary().verifyGeneration({ runs: 100 })
 })
 
-it.prop("generated Anything values satisfy their schema", [Arbitrary.schema(Anything)], ([value]) => {
-  expect(S.is(Anything)(value)).toBe(true)
+it("generated Anything values satisfy their schema", () => {
+  new TestSchema.Asserts(Anything).arbitrary().verifyGeneration({ runs: 100 })
 })
 
-it.prop("generated CounterState values satisfy their schema", [Arbitrary.schema(CounterState)], ([value]) => {
-  expect(S.is(CounterState)(value)).toBe(true)
+it("generated CounterState values satisfy their schema", () => {
+  new TestSchema.Asserts(CounterState).arbitrary().verifyGeneration({ runs: 100 })
 })
 
-it.prop("generated Sized values satisfy their schema", [Arbitrary.schema(Sized)], ([value]) => {
-  expect(S.is(Sized)(value)).toBe(true)
+it("generated Sized values satisfy their schema", () => {
+  new TestSchema.Asserts(Sized).arbitrary().verifyGeneration({ runs: 100 })
 })
 
-it.prop("generated Whatever values satisfy their schema", [Arbitrary.schema(Whatever)], ([value]) => {
-  expect(S.is(Whatever)(value)).toBe(true)
+it("generated Whatever values satisfy their schema", () => {
+  new TestSchema.Asserts(Whatever).arbitrary().verifyGeneration({ runs: 100 })
 })
 
-it.prop("generated Marks values satisfy their schema", [Arbitrary.schema(Marks)], ([value]) => {
-  expect(S.is(Marks)(value)).toBe(true)
+it("generated Marks values satisfy their schema", () => {
+  new TestSchema.Asserts(Marks).arbitrary().verifyGeneration({ runs: 100 })
 })
 
-it.prop("generated IntegerTuple values satisfy their schema", [Arbitrary.schema(IntegerTuple)], ([value]) => {
-  expect(S.is(IntegerTuple)(value)).toBe(true)
+it("generated IntegerTuple values satisfy their schema", () => {
+  new TestSchema.Asserts(IntegerTuple).arbitrary().verifyGeneration({ runs: 100 })
 })
 
 it("describes the person who closed a ticket", () => {

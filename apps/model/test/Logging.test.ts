@@ -18,6 +18,8 @@ import * as Tracer from "effect/Tracer"
 import * as TestConsole from "effect/testing/TestConsole"
 import * as TestSchema from "effect/testing/TestSchema"
 
+import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
+
 import { ModelLogging } from "../src/Telemetry.layer.ts"
 
 /** The Worker's logging with `settings` as its environment, over a console that keeps its lines. */
@@ -35,6 +37,12 @@ const InfoLine = S.fromJsonString(
     span_id: S.String,
     message: S.String
   })
+).pipe(
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema),
+    decodeUnknownEffect: S.decodeUnknownEffect(schema),
+    Decoded: schema.to.pipe(withStatics((decoded) => ({ decodeUnknownEffect: S.decodeUnknownEffect(decoded) })))
+  }))
 )
 
 const DefectLine = S.fromJsonString(
@@ -47,6 +55,11 @@ const DefectLine = S.fromJsonString(
     }),
     message: S.String
   })
+).pipe(
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema),
+    decodeUnknownEffect: S.decodeUnknownEffect(schema)
+  }))
 )
 
 for (const [label, schema] of [
@@ -59,14 +72,14 @@ for (const [label, schema] of [
 }
 
 it.effect("refuses a JSON info line missing the level", () =>
-  S.decodeEffect(InfoLine)('{"message":"hello","trace_id":"trace","span_id":"span"}').pipe(
+  InfoLine.decodeEffect('{"message":"hello","trace_id":"trace","span_id":"span"}').pipe(
     Effect.result,
     Effect.map((result) => expect(result).toMatchObject(Result.fail(expect.any(S.SchemaError))))
   )
 )
 
 it.effect("refuses a JSON defect line missing error.kind", () =>
-  S.decodeEffect(DefectLine)('{"level":"ERROR","annotations":{},"message":"failed"}').pipe(
+  DefectLine.decodeEffect('{"level":"ERROR","annotations":{},"message":"failed"}').pipe(
     Effect.result,
     Effect.map((result) => expect(result).toMatchObject(Result.fail(expect.any(S.SchemaError))))
   )
@@ -81,7 +94,7 @@ layer(logging({}), { buildPerTest: true })("the model Worker's logging, with not
       yield* Effect.logInfo("A call was taken").pipe(Effect.withParentSpan(span))
       const lines = yield* TestConsole.logLines
       expect(lines.length).toBe(1)
-      const line = yield* S.decodeUnknownEffect(InfoLine)(lines[0])
+      const line = yield* InfoLine.decodeUnknownEffect(lines[0])
       expect(line).toEqual({ level: "INFO", trace_id: span.traceId, span_id: span.spanId, message: "A call was taken" })
     })
   )
@@ -92,7 +105,7 @@ layer(logging({}), { buildPerTest: true })("the model Worker's logging, with not
       yield* ErrorReporter.report(Cause.die(new Error("The usage model could not be read")))
       const lines = yield* TestConsole.logLines
       expect(lines.length).toBe(1)
-      const line = yield* S.decodeUnknownEffect(DefectLine)(lines[0])
+      const line = yield* DefectLine.decodeUnknownEffect(lines[0])
       expect(line.level).toBe("ERROR")
       expect(line.annotations["error.kind"]).toBe("defect")
       expect(line.message).toContain("    at ")
@@ -107,9 +120,9 @@ layer(logging({ LOG_FORMAT: "structured" }), { buildPerTest: true })("structured
       yield* Effect.logInfo("A call was taken").pipe(Effect.withParentSpan(span))
       const lines = yield* TestConsole.logLines
       expect(lines).toHaveLength(1)
-      const line = yield* S.decodeUnknownEffect(InfoLine.to)(lines[0])
+      const line = yield* InfoLine.Decoded.decodeUnknownEffect(lines[0])
       expect(line).toEqual({ level: "INFO", trace_id: span.traceId, span_id: span.spanId, message: "A call was taken" })
-      const rejected = yield* S.decodeUnknownEffect(InfoLine)(lines[0]).pipe(Effect.result)
+      const rejected = yield* InfoLine.decodeUnknownEffect(lines[0]).pipe(Effect.result)
       expect(rejected).toMatchObject(Result.fail(expect.any(S.SchemaError)))
     })
   )

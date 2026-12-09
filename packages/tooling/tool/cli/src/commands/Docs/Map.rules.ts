@@ -17,7 +17,6 @@ import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import type * as Command from "effect/cli/Command"
 
@@ -143,7 +142,7 @@ export const standardRow = (input: { readonly file: string; readonly text: strin
   const frontmatter = frontmatterOf(input.text)
   return StandardRow.make({
     document: documentRow({ file: input.file, frontmatter }),
-    reach: S.decodeUnknownOption(Reach)(fieldOf(frontmatter, "reach")),
+    reach: Reach.decodeUnknownOption(fieldOf(frontmatter, "reach")),
     rules: A.length(rules),
     checked: A.length(A.filter(closings, RuleClosing.guards.Check)),
     judged: A.length(A.filter(closings, RuleClosing.guards.Judged))

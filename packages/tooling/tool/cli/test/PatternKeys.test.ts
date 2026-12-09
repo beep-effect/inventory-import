@@ -15,7 +15,7 @@ import * as S from "effect/Schema"
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
-import { patternKeys, patternKeysLedger, patternKeysSentence } from "../src/commands/Laws/PatternKeys.check.ts"
+import { PatternKeysFinding, patternKeys, patternKeysLedger } from "../src/commands/Laws/PatternKeys.check.ts"
 import {
   KeyReading,
   PatternReading,
@@ -58,12 +58,12 @@ const inRepository = Effect.fn("inRepository")(function* (
     discard: true
   })
   const found = yield* patternKeys()
-  return printed(render(patternKeysSentence)(found))
+  return printed(render(PatternKeysFinding.patternKeysSentence)(found))
 })
 
 const run = Effect.gen(function* () {
   const found = yield* patternKeys()
-  return printed(render(patternKeysSentence)(found))
+  return printed(render(PatternKeysFinding.patternKeysSentence)(found))
 })
 
 const clean = ({ listed, packages }: { readonly packages: number; readonly listed: number }) =>

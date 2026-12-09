@@ -11,7 +11,6 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { RepoError } from "../../Cli.errors.ts"
@@ -22,10 +21,8 @@ import type { Install } from "../Scratch/ScratchTools.task.ts"
 import { ToolOutcome, lastLines, outcomeOf } from "../Scratch/ScratchTools.task.ts"
 import { filesOf, manifestOf } from "./CreatePackage.data.ts"
 import {
-  folderOf,
   hasScreens,
   moduleOf,
-  packageNameOf,
   targetOf,
   withFallowProjects,
   withScreenPackage,
@@ -33,7 +30,7 @@ import {
   withWorkspace
 } from "./CreatePackage.rules.ts"
 import type { PackageRequest } from "./CreatePackage.schema.ts"
-import { CreatePackageFinding, PackageJsonText, PackageTarget, isDomain } from "./CreatePackage.schema.ts"
+import { CreatePackageFinding, PackageJsonText, PackageTarget } from "./CreatePackage.schema.ts"
 
 /**
  * The formatter, run on files by their paths from the root.
@@ -103,8 +100,8 @@ const taken = Effect.fn("CreatePackage.taken")(function* (
   target: PackageTarget
 ): Effect.fn.Return<void, RepoError, Repo> {
   const repo = yield* Repo
-  const name = packageNameOf(target)
-  const folder = folderOf(target)
+  const name = PackageTarget.packageNameOf(target)
+  const folder = PackageTarget.folderOf(target)
   const workspaces = yield* repo.workspaces
   const owner = A.findFirst(workspaces, (workspace) => O.contains(workspace.manifest.name, name))
   if (O.isSome(owner)) {
@@ -160,7 +157,7 @@ const rootText = Effect.fn("CreatePackage.rootText")(function* (
 const rootEdits = Effect.fn("CreatePackage.rootEdits")(function* (
   target: PackageTarget
 ): Effect.fn.Return<ReadonlyArray<RootEdit>, RepoError, Repo> {
-  const folder = folderOf(target)
+  const folder = PackageTarget.folderOf(target)
   const root = yield* rootText(workspacesFile)
   const workspace = withWorkspace(folder)(root)
   const fallow = yield* rootText(fallowFile)
@@ -187,7 +184,7 @@ const rootEdits = Effect.fn("CreatePackage.rootEdits")(function* (
         ]
   ])
   if (!hasScreens(target)) return edits
-  const name = packageNameOf(target)
+  const name = PackageTarget.packageNameOf(target)
   const viteText = yield* rootText(viteFile)
   const vite = withScreenPackage({ name, folder })(viteText)
   if (O.isNone(vite)) {
@@ -211,8 +208,8 @@ const nextSteps = (input: {
   readonly target: PackageTarget
   readonly description: O.Option<string>
 }): ReadonlyArray<CreatePackageFinding> => {
-  const name = packageNameOf(input.target)
-  const folder = folderOf(input.target)
+  const name = PackageTarget.packageNameOf(input.target)
+  const folder = PackageTarget.folderOf(input.target)
   return A.map(
     A.flatten<ReadonlyArray<ReadonlyArray<string>>>([
       O.isNone(input.description)
@@ -227,7 +224,7 @@ const nextSteps = (input: {
       [
         `add "${name}": "workspace:*" to the dependencies of each package that imports it (apps/inventory/package.json for the app), then bun install`
       ],
-      isDomain(input.target)
+      PackageTarget.isDomain(input.target)
         ? [
             `add the prove and verify scripts to ${folder}/package.json with the package's first proof: vitest fails a project that matches no file, so an empty domain has neither`
           ]
@@ -308,9 +305,9 @@ export const createPackage: {
     yield* taken(target)
     const edits = yield* rootEdits(target)
 
-    const folder = folderOf(target)
+    const folder = PackageTarget.folderOf(target)
     const manifest = yield* Effect.mapError(
-      S.encodeEffect(PackageJsonText)(manifestOf({ target, description: request.description })),
+      PackageJsonText.encodeEffect(manifestOf({ target, description: request.description })),
       (cause) => refuse(`${folder}/package.json`)(`the package.json could not be written: ${cause.message}`)
     )
     const files = A.prepend(
@@ -319,7 +316,7 @@ export const createPackage: {
     )
     const dryRun = request.dryRun
     const planned = A.flatten<ReadonlyArray<ReadonlyArray<CreatePackageFinding>>>([
-      [CreatePackageFinding.cases.Planned.make({ name: packageNameOf(target), folder, dryRun })],
+      [CreatePackageFinding.cases.Planned.make({ name: PackageTarget.packageNameOf(target), folder, dryRun })],
       A.map(files, (file) => CreatePackageFinding.cases.File.make({ path: file.path, dryRun })),
       A.map(edits, (edit) => CreatePackageFinding.cases.Edit.make({ file: edit.file, what: edit.what, dryRun }))
     ])

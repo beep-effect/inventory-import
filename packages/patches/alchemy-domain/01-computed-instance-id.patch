@@ -1,5 +1,5 @@
 Package: @alchemy.run/domain
-Applies-to: vendor/alchemy/alchemy.run-domain-480c28e.tgz
+Applies-to: vendor/alchemy/alchemy.run-domain-bd9d55b.tgz
 Upstream: https://github.com/alchemy-run/alchemy/issues/3858
 Why: When a decision's `keyOf` builds an instance's id from two fields (`${cmd.importId}/${cmd.row}`), the prover
   replays the solver's answer under an empty id, on a stream the real `keyOf` never reads. A rule the decision

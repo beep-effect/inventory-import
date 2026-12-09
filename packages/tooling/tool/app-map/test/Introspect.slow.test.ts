@@ -88,7 +88,7 @@ const trial = Effect.fnUntraced(function* (
     folders: { raw, lock: paths.join(raw, "lock"), map: paths.join(raw, "map") }
   })
   const file = paths.join(raw, "target.json")
-  const encoded = yield* S.encodeEffect(S.fromJsonString(Target))(target)
+  const encoded = yield* Target.FromJson.encodeEffect(target)
   yield* fs.writeFileString(file, encoded)
   return { origin, arrivals, target, file, raw }
 })
@@ -98,7 +98,7 @@ const kept = Effect.fnUntraced(function* (
 ): Effect.fn.Return<{ readonly text: string; readonly record: IntrospectionRecord }, Failure, FileSystem.FileSystem> {
   const fs = yield* FileSystem.FileSystem
   const text: IntrospectionFile.Encoded = yield* fs.readFileString(raw + "/introspection.json")
-  const record = yield* S.decodeEffect(IntrospectionFile)(text)
+  const record = yield* IntrospectionFile.decodeEffect(text)
   return { text, record }
 })
 
@@ -182,8 +182,8 @@ layer(Layer.mergeAll(NodeServices.layer, FetchHttpClient.layer, fakeReader))("ma
         Effect.flip,
         Effect.mapError(() => "The unlisted reference was accepted")
       )
-      assertTrue(S.is(IntrospectError)(unlisted))
-      const said: IntrospectError.Encoded = yield* S.encodeEffect(IntrospectError)(unlisted)
+      assertTrue(IntrospectError.is(unlisted))
+      const said: IntrospectError.Encoded = yield* IntrospectError.encodeEffect(unlisted)
       expect(said.message).toContain("not one of the target's secrets")
       expect(arrivals).toHaveLength(0)
 

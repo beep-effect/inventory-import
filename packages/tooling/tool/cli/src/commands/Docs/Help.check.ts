@@ -12,8 +12,9 @@ import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 import type * as Command from "effect/cli/Command"
 
-import { HelpTree, gapSentence } from "@beep/cli-help/HelpTree"
+import { HelpGap, HelpTree } from "@beep/cli-help/HelpTree"
 import { gapsOf, helpTreeOf } from "@beep/cli-help/Walk"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { RepoError } from "../../Cli.errors.ts"
 import { door } from "../../Door.data.ts"
@@ -27,7 +28,11 @@ import { LineTarget } from "./CommandsPage.schema.ts"
 import { HelpFinding } from "./Help.schema.ts"
 
 /** A tree as the JSON `help-tree` prints. */
-const json = S.fromJsonString(HelpTree)
+const json = S.fromJsonString(HelpTree).pipe(
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema)
+  }))
+)
 
 /**
  * The line each finding prints.
@@ -35,7 +40,7 @@ const json = S.fromJsonString(HelpTree)
  * @category formatting
  */
 export const helpSentence: (finding: HelpFinding) => Line = HelpFinding.match({
-  Lacks: ({ gap }) => err(`docs:check FAIL  ${gapSentence(gap)}`),
+  Lacks: ({ gap }) => err(`docs:check FAIL  ${HelpGap.gapSentence(gap)}`),
   Whole: ({ clis, commands }) =>
     out(`docs:check OK  the help of ${clis} CLIs is whole: ${commands} commands, each described with an example`)
 })
@@ -77,7 +82,7 @@ const forwardedTree = Effect.fn("Help.forwardedTree")(function* (
       path: `${target.folder}/${target.entry}`,
       message: `${target.folder}/${target.entry} help-tree ended with ${answer.code}: ${answer.stderr}`
     })
-  return yield* S.decodeEffect(json)(answer.stdout).pipe(
+  return yield* json.decodeEffect(answer.stdout).pipe(
     Effect.mapError((cause) =>
       RepoError.make({
         path: `${target.folder}/${target.entry}`,

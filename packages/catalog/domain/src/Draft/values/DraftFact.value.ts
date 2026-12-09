@@ -9,6 +9,7 @@
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
 import { absentAsNone } from "@beep/schema/Wire"
 
 import { Columns } from "../../Import/values/Columns.value.ts"
@@ -132,7 +133,14 @@ export const DraftFact = S.TaggedUnion({
     change: Change.pipe(S.annotateKey({ description: "The change from which the import stood so" })),
     standing: DraftStanding
   }
-}).pipe($I.annotate("DraftFact", { description: "One thing an import's events said that its rows are read from" }))
+}).pipe(
+  $I.annotate("DraftFact", { description: "One thing an import's events said that its rows are read from" }),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema),
+    decodeUnknownOption: S.decodeUnknownOption(schema),
+    encodeEffect: S.encodeEffect(schema)
+  }))
+)
 export type DraftFact = typeof DraftFact.Type
 export declare namespace DraftFact {
   /**

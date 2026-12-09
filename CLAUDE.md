@@ -36,7 +36,7 @@ before calling a screen done.
 own path under its one name (`import * as O from "effect/Option"`, `import * as HttpClient from
 "effect/http/HttpClient"`), never from `"effect"` or a folder of modules such as `effect/http`; only `pipe`, `flow`,
 `identity` and `dual` are picked by name, from `effect/Function`. `bun run check` fails on anything else and prints
-the line to write; `bun run beep laws imports --write` repairs code. The order of the imports, which path reaches which file, React and the app's `@/` follow
+the line to write; `bun run beep laws imports --write` repairs code, and so do `bun run lint:fix` and the pre-commit hook. The order of the imports, which path reaches which file, React and the app's `@/` follow
 `docs/standards/imports.md` (IM-1 to IM-9).
 
 ## How we work
@@ -73,7 +73,8 @@ the line to write; `bun run beep laws imports --write` repairs code. The order o
   (git-ignored); what they showed is written down as text.
 - **Decisions by dialog.** Ask Benjamin through the harness's own ask tool (`AskUserQuestion` in Claude Code).
   Ask at most four questions a round, most consequential first, with two to four options each, within the tool's
-  limits. Put your recommendation first with its label ending "(Recommended)" where the tool allows it. Give the
+  limits. Put your recommendation first with its label ending "(Recommended)" where the tool allows it, in every question, and
+  mark no other; in Claude Code a hook refuses a question without it (`bun run beep hook ask`). Give the
   reason and what happens to the person's data. A question on the data is one rule about one kind of record, with
   the count of rows it touches and one example. Look in the files before asking how records match. Start everything
   no open decision blocks before asking, and build nothing his answer would change. Write each answer down at once,

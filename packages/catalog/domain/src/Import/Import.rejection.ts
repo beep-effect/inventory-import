@@ -43,6 +43,8 @@ export class NotPermitted extends Domain.Rejection(
    * the model's Api decodes a rejection to its schema's type, where the key is optional.
    */
   override readonly [ErrorReporter.severity]?: LogLevel.Severity = "Info"
+
+  static readonly is = S.is(this)
 }
 
 /**
@@ -80,6 +82,9 @@ export class ImportNotFound extends Domain.Rejection(
    * the model's Api decodes a rejection to its schema's type, where the key is optional.
    */
   override readonly [ErrorReporter.severity]?: LogLevel.Severity = "Info"
+
+  static readonly encodeResult = S.encodeResult(this)
+  static readonly is = S.is(this)
 }
 /**
  * The import is not open for review
@@ -108,7 +113,9 @@ export class ReviewMovedOn extends Domain.Rejection(
   "ReviewMovedOn",
   { last: Change },
   $I.named("ReviewMovedOn", { description: "The sender's screen has not received every change of the import" })
-) {}
+) {
+  static readonly is = S.is(this)
+}
 /**
  * The import was confirmed after this was made
  *
@@ -136,7 +143,9 @@ export class MatchedSince extends Domain.Rejection(
   "MatchedSince",
   { matching: S.Int },
   $I.named("MatchedSince", { description: "A column was matched again after this was made" })
-) {}
+) {
+  static readonly is = S.is(this)
+}
 
 /**
  * This import is still being taken back. Try again in a moment.

@@ -7,6 +7,7 @@
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../internal/identity.ts"
 import { CivilDay } from "../../internal/time.ts"
@@ -25,7 +26,21 @@ import { CivilDay } from "../../internal/time.ts"
 export const ConflictKind = LiteralKit(["Log", "Status", "Generated", "Registry", "Source"]).pipe(
   $I.annotate("ConflictKind", {
     description: "A conflicted file's kind: a log, a status document, a generated file, a root registry or source"
-  })
+  }),
+  withStatics((schema) => ({
+    /**
+     * What each kind is called in the report.
+     *
+     * @category models
+     */
+    kindWords: schema.match({
+      Log: () => "Append-only logs",
+      Status: () => "Status and standing documents",
+      Generated: () => "Generated files",
+      Registry: () => "Root registries",
+      Source: () => "Source and tests"
+    })
+  }))
 )
 
 export type ConflictKind = typeof ConflictKind.Type
@@ -40,25 +55,11 @@ export declare namespace ConflictKind {
 }
 
 /**
- * What each kind is called in the report.
- *
- * @category models
- */
-export const kindWords: (kind: ConflictKind) => string = ConflictKind.match({
-  Log: () => "Append-only logs",
-  Status: () => "Status and standing documents",
-  Generated: () => "Generated files",
-  Registry: () => "Root registries",
-  Source: () => "Source and tests"
-})
-
-/**
  * A merge commit replayed with git merge-tree, and its conflicted files
  *
  * **Details**
  *
- * One merge commit, replayed: its commit, the day it was made, and the files it conflicted in (none when it merged
- * clean).
+ * A clean merge has an empty file list. The record also keeps the commit and the day it was made.
  *
  * @category models
  */

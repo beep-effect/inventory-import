@@ -9,11 +9,14 @@
 import type * as A from "effect/Array"
 import * as ByteSize from "effect/ByteSize"
 import * as Effect from "effect/Effect"
-import { dual } from "effect/Function"
+import { dual, identity } from "effect/Function"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 
+import { cappedCount } from "@beep/schema/Cap"
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { CsvDiagnostic, RaggedRecord, StrayQuote, TextAfterClosingQuote } from "./CsvDiagnostic.schema.ts"
 import { CsvRecordEnd, MAX_TEXT_UNITS } from "./CsvPosition.schema.ts"
@@ -33,7 +36,15 @@ import { $I } from "./internal/identity.ts"
  */
 // literal-case: the delimiter characters themselves, written into and read from the file
 export const CsvDelimiter = LiteralKit([",", ";", "\t", "|"]).pipe(
-  $I.annotate("CsvDelimiter", { description: "A field separator the reader knows" })
+  $I.annotate("CsvDelimiter", { description: "A field separator the reader knows" }),
+  withStatics((schema) => ({
+    delimiterName: schema.match({
+      ",": () => "commas",
+      ";": () => "semicolons",
+      "\t": () => "tabs",
+      "|": () => "vertical bars"
+    })
+  }))
 )
 
 export type CsvDelimiter = typeof CsvDelimiter.Type
@@ -47,18 +58,6 @@ export declare namespace CsvDelimiter {
   // literal-case: the delimiter characters themselves, written into and read from the file
   export type Encoded = "," | ";" | "\t" | "|"
 }
-
-/**
- * The plural a person reads for each delimiter ("Columns are separated by semicolons").
- *
- * @category formatting
- */
-export const delimiterName = CsvDelimiter.match({
-  ",": () => "commas",
-  ";": () => "semicolons",
-  "\t": () => "tabs",
-  "|": () => "vertical bars"
-})
 
 const defaultCandidates: readonly [CsvDelimiter, ...Array<CsvDelimiter>] = [",", "\t", "|", ";"]
 
@@ -470,35 +469,9 @@ export const applyTrim: {
    */
   (rule: CsvTrimRule, cell: string, quoted: boolean): string
 } = dual(3, (rule: CsvTrimRule, cell: string, quoted: boolean): string =>
-  CsvTrimRule.match(rule, {
-    None: () => cell,
-    Unquoted: () => (quoted ? cell : CsvText.apply(cell)),
-    All: () => CsvText.apply(cell)
-  })
-)
-
-const count: {
-  (
-    fallback: number,
-    description: string
-  ): (maximum: number) => S.withDecodingDefaultTypeKey<S.withConstructorDefault<S.Int>, never>
-  (
-    maximum: number,
-    fallback: number,
-    description: string
-  ): S.withDecodingDefaultTypeKey<S.withConstructorDefault<S.Int>, never>
-} = dual(
-  3,
-  (
-    maximum: number,
-    fallback: number,
-    description: string
-  ): S.withDecodingDefaultTypeKey<S.withConstructorDefault<S.Int>, never> =>
-    S.Int.check(S.isBetween({ minimum: 1, maximum })).pipe(
-      S.annotateKey({ description }),
-      S.withConstructorDefault(Effect.succeed(fallback)),
-      S.withDecodingDefaultTypeKey(Effect.succeed(fallback))
-    )
+  CsvTrimRule.is.None(rule) || (quoted && CsvTrimRule.is.Unquoted(rule))
+    ? cell
+    : Result.match(CsvText.decodeResult(cell), { onFailure: () => cell, onSuccess: identity })
 )
 
 /**
@@ -512,10 +485,10 @@ const count: {
  */
 export class CsvLimits extends S.Opaque<CsvLimits, { readonly brand: unique symbol }>()(
   S.Struct({
-    maxRecords: count(2_147_483_647, 10_000_000, "Most records read"),
-    maxFieldsPerRecord: count(MAX_FIELDS, 100_000, "Most cells in one record"),
-    maxFieldLength: count(MAX_TEXT_UNITS, 16 * 1024 * 1024, "Most UTF-16 units in one cell"),
-    maxRecordLength: count(MAX_TEXT_UNITS, 64 * 1024 * 1024, "Most UTF-16 units in one record"),
+    maxRecords: cappedCount(2_147_483_647, 10_000_000, "Most records read"),
+    maxFieldsPerRecord: cappedCount(MAX_FIELDS, 100_000, "Most cells in one record"),
+    maxFieldLength: cappedCount(MAX_TEXT_UNITS, 16 * 1024 * 1024, "Most UTF-16 units in one cell"),
+    maxRecordLength: cappedCount(MAX_TEXT_UNITS, 64 * 1024 * 1024, "Most UTF-16 units in one record"),
     maxInputBytes: S.ByteSize.pipe(
       S.annotateKey({ description: "Most input bytes read" }),
       S.withConstructorDefault(Effect.sync(() => ByteSize.mebibytes(256))),
@@ -782,6 +755,8 @@ export class CsvWriteOptions extends S.Opaque<CsvWriteOptions, { readonly brand:
 ) {
   /** Every default. */
   static readonly default: CsvWriteOptions = CsvWriteOptions.make({})
+
+  static readonly decodeUnknownOption = S.decodeUnknownOption(CsvWriteOptions)
 }
 
 export declare namespace CsvWriteOptions {

@@ -58,7 +58,6 @@ const notices = {
 it.effect(
   "round-trips every notice from a Review press through the stored queue and back to Review",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-    const codec = S.fromJsonString(QueuedReviewAct)
     for (const notice of R.values(notices)) {
       const press = Act.cases.Row.make({
         type: "Row",
@@ -69,23 +68,22 @@ it.effect(
         decision: ReviewDecision.make({ edits: { [storedChoice]: "Replace" } })
       })
       const queued = yield* queueReviewPress({ ...at, press })
-      const kept = yield* S.encodeEffect(codec)(queued)
-      const restored = yield* S.decodeEffect(codec)(kept)
+      const kept = yield* QueuedReviewAct.FromJson.encodeEffect(queued)
+      const restored = yield* QueuedReviewAct.FromJson.decodeEffect(kept)
       expect(restored).toEqual(queued)
-      assertTrue(S.is(DecideRow.Command)(restored.command))
+      assertTrue(DecideRow.Command.is(restored.command))
       expect(reviewNoticeFromText(restored.command.notice)).toEqual(O.some(notice))
-      const wire = yield* S.encodeEffect(DecideRow.Command)(restored.command)
+      const wire = yield* DecideRow.Command.encodeEffect(restored.command)
       expect(wire.notice).toEqual(notice)
     }
   })
 )
 
 it("validates the persisted notice's action, count and value independently of the fallback label", () => {
-  const accepts = S.decodeUnknownOption(ActionNotice)
   expect(S.decodeOption(S.fromJsonString(ActionNotice))('{"_tag":"ActionRedone","step":"name"}')).toEqual(O.none())
-  expect(accepts({ ...notices.ActionSet, count: 50_001 })).toEqual(O.none())
-  expect(accepts({ ...notices.ActionSet, value: Str.repeat(121)("a") })).toEqual(O.none())
-  expect(accepts({ ...notices.ActionSet, value: { nested: "value" } })).toEqual(O.none())
+  expect(ActionNotice.decodeUnknownOption({ ...notices.ActionSet, count: 50_001 })).toEqual(O.none())
+  expect(ActionNotice.decodeUnknownOption({ ...notices.ActionSet, value: Str.repeat(121)("a") })).toEqual(O.none())
+  expect(ActionNotice.decodeUnknownOption({ ...notices.ActionSet, value: { nested: "value" } })).toEqual(O.none())
 })
 
 it.effect(
@@ -100,10 +98,10 @@ it.effect(
     })
     const queued = yield* queueReviewPress({ ...at, press })
     expect(queued.commandId).toBe(at.commandId)
-    assertTrue(S.is(DecideRow.Command)(queued.command))
-    const wire = yield* S.encodeEffect(DecideRow.Command)(queued.command)
+    assertTrue(DecideRow.Command.is(queued.command))
+    const wire = yield* DecideRow.Command.encodeEffect(queued.command)
     expect(wire).not.toHaveProperty("notice")
-    const legacy = yield* S.decodeEffect(DecideRow.Command)(wire)
+    const legacy = yield* DecideRow.Command.decodeEffect(wire)
     expect(legacy.notice).toBe(noActionNotice)
     expect(queued.command).toEqual(
       DecideRow.Command.make({

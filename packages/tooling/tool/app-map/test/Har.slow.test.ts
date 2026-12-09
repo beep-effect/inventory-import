@@ -19,22 +19,25 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as Hex from "effect/encoding/Hex"
 import type * as HttpServerError from "effect/http/HttpServerError"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { recordHar } from "../src/Har.task.ts"
 import { Target } from "../src/Target.schema.ts"
 import { fixtureBrowser } from "./fixtures/Browser.fixture.ts"
 import { originFor } from "./fixtures/Loopback.fixture.ts"
 
-const har = S.fromJsonString(
+const HarFromJson = S.fromJsonString(
   S.Struct({
     log: S.Struct({ entries: S.Array(S.Struct({ request: S.Struct({ url: S.String }) })) })
   })
-)
+).pipe(withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec) })))
 
 // A hung browser call fails with the name of its step, not the test's bare timeout.
 const step =
@@ -126,7 +129,7 @@ layer(NodeServices.layer)("post-sign-in recording", (it) => {
       })
       const manifest = yield* recordHar({ context, target, targetDirectory: home, during }).pipe(step("record"))
       const stoppedRoot = paths.join(raw, "stopped")
-      const stopped = Target.make({ ...target, folders: { ...target.folders, raw: stoppedRoot } })
+      const stopped = Target.make(Struct.assign(target, { folders: { ...target.folders, raw: stoppedRoot } }))
       const stoppedResult = yield* Effect.result(
         recordHar({
           context,
@@ -147,7 +150,7 @@ layer(NodeServices.layer)("post-sign-in recording", (it) => {
       const saved = yield* fs.readFileString(entry.path)
       const digest = yield* Effect.promise(() => crypto.subtle.digest("SHA-256", new TextEncoder().encode(saved)))
       expect(Hex.encode(new Uint8Array(digest))).toBe(entry.sha256)
-      const decoded = yield* S.decodeEffect(har)(saved)
+      const decoded = yield* HarFromJson.decodeEffect(saved)
       const urls = A.map(decoded.log.entries, (entry) => entry.request.url)
       expect(urls).toContain(app + "/after")
       expect(urls).not.toContain(app + "/before")

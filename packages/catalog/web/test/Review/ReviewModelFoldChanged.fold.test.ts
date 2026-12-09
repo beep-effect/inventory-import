@@ -10,8 +10,9 @@ import * as Effect from "effect/Effect"
 
 import type { StoryFailure } from "@alchemy.run/domain/Story"
 
-import { sample, stage } from "../support/files.ts"
+import { sample } from "../support/files.ts"
 import { Picks, Presses, RUNS, SEED, addUp, nothingYet, twoPeopleTally, walk } from "../support/reviewModelFold.ts"
+import { stage } from "../support/stage.ts"
 
 /*
  * Under the reference's touching "Named", a press that writes a row without changing it still names the row, so a

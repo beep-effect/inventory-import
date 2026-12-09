@@ -16,6 +16,8 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { RepoError } from "../../Cli.errors.ts"
 import type { ToolAnswer } from "../../Repo.service.ts"
 import { Repo } from "../../Repo.service.ts"
@@ -162,7 +164,11 @@ declare namespace BunLock {
 }
 
 /** `bun.lock` as it is written: JSON with trailing commas. */
-const BunLockText = jsoncOf(BunLock)
+const BunLockText = jsoncOf(BunLock).pipe(
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
+)
 
 /**
  * Every resolution `bun.lock` holds for a package, from the lockfile's text: what follows `name@` in the first item
@@ -183,7 +189,7 @@ export const resolutionsOf =
   (lock: string): ReadonlyArray<string> => {
     const named = `${name}@`
     return A.dedupe(
-      A.flatMap(O.toArray(S.decodeOption(BunLockText)(lock)), ({ packages }) =>
+      A.flatMap(O.toArray(BunLockText.decodeOption(lock)), ({ packages }) =>
         A.filterMap(R.values(packages), ([resolved]) =>
           Str.startsWith(named)(resolved) ? Result.succeed(Str.slice(named.length)(resolved)) : Result.failVoid
         )

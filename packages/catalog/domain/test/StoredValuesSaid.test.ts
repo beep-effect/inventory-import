@@ -12,6 +12,7 @@ import * as BigDecimal from "effect/BigDecimal"
 import * as DateTime from "effect/DateTime"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import { expect, it } from "vitest"
 
@@ -50,13 +51,17 @@ const reviewOf = (input: {
 
 /** An item as Items holds it: the item a file line reads as, stored before this import. */
 const storedAs = (line: Readonly<Record<string, string>>): StoredItem =>
-  StoredItem.make({
-    ...O.getOrThrow(A.getUnsafe(reviewOf({ headings, lines: [line], storedItems: [] }).rows, 0).item),
-    id: ItemId.make("00000000-0000-4000-8000-000000000001"),
-    revision: 1,
-    createdAt: DateTime.makeUnsafe("2026-01-01T00:00:00Z"),
-    createdBy: "Member ana"
-  })
+  StoredItem.make(
+    A.getUnsafe(reviewOf({ headings, lines: [line], storedItems: [] }).rows, 0).item.pipe(
+      O.getOrThrow,
+      Struct.assign({
+        id: ItemId.make("00000000-0000-4000-8000-000000000001"),
+        revision: 1,
+        createdAt: DateTime.makeUnsafe("2026-01-01T00:00:00Z"),
+        createdBy: "Member ana"
+      })
+    )
+  )
 
 const questionOf = (current: ReturnType<typeof reviewOf>) =>
   O.getOrThrow(A.findFirst(A.getUnsafe(current.rows, 0).problems, (problem) => problem.kind === "Changed")).reason

@@ -97,9 +97,9 @@ const delivering = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
  * class, so it is told apart by decoding it as that event.
  */
 const isA = {
-  ImportConfirmed: (event: unknown) => O.isSome(S.decodeUnknownOption(ImportConfirmed.Event)(event)),
-  ItemsWritten: (event: unknown) => O.isSome(S.decodeUnknownOption(ItemsWritten.Event)(event)),
-  ItemsTakenBack: (event: unknown) => O.isSome(S.decodeUnknownOption(ItemsTakenBack.Event)(event))
+  ImportConfirmed: (event: unknown) => O.isSome(ImportConfirmed.Event.decodeUnknownOption(event)),
+  ItemsWritten: (event: unknown) => O.isSome(ItemsWritten.Event.decodeUnknownOption(event)),
+  ItemsTakenBack: (event: unknown) => O.isSome(ItemsTakenBack.Event.decodeUnknownOption(event))
 }
 
 /**

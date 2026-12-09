@@ -5,8 +5,10 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
+import type * as Equivalence from "effect/Equivalence"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -17,19 +19,19 @@ import * as Str from "effect/String"
 
 import type { GroupByKind } from "@beep/table-schema/Aggregation"
 import { GroupingNotAllowed, allowedGroupings } from "@beep/table-schema/AggregationPolicy"
-import { UnknownProperty } from "@beep/table-schema/FilterPolicy"
-import type { PropertyApiName } from "@beep/table-schema/Identifier"
-import { operandCodec } from "@beep/table-schema/PropertyBehavior"
-import { PropertyByName } from "@beep/table-schema/Property"
-import { sameInItsUnit } from "./Calculate.rules.ts"
-import type { Held } from "./Facet.rules.ts"
-import { GroupedValue } from "@beep/table-schema/Group"
 import type { GroupLevel, GroupPath } from "@beep/table-schema/Group"
-import type { PropertyReader } from "./Metadata.ts"
-import { groupOrder, isBlankFor, sortable } from "./Order.rules.ts"
+import { GroupedValue } from "@beep/table-schema/Group"
+import type { PropertyApiName } from "@beep/table-schema/Identifier"
+import { PropertyByName } from "@beep/table-schema/Property"
+import { operandCodec } from "@beep/table-schema/PropertyBehavior"
 import type { Refusal } from "@beep/table-schema/QueryRefused"
 import type { ColumnTotal } from "@beep/table-schema/Totals"
 import { GroupNode } from "@beep/table-schema/Totals"
+
+import { sameInItsUnit } from "./Calculate.rules.ts"
+import type { Held } from "./Facet.rules.ts"
+import { groupOrder, isBlankFor, sortable } from "./Order.rules.ts"
+import { collect, readerOf, textOf, unknownProperty } from "./Readers.rules.ts"
 
 type Grouped<A> = Result.Result<A, A.NonEmptyReadonlyArray<Refusal>>
 
@@ -53,7 +55,10 @@ export const groups = (column: { readonly groupings: ReadonlyArray<GroupByKind> 
  * @category getters
  */
 export const groupableColumns = (
-  columns: ReadonlyArray<{ readonly property: { readonly name: string }; readonly groupings: ReadonlyArray<GroupByKind> }>
+  columns: ReadonlyArray<{
+    readonly property: { readonly name: string }
+    readonly groupings: ReadonlyArray<GroupByKind>
+  }>
 ): ReadonlyArray<string> => A.map(A.filter(columns, groups), (column) => column.property.name)
 
 // -----------------------------------------------------------------------------
@@ -84,10 +89,6 @@ export const pathOf: {
   (above: ReadonlyArray<string>, key: GroupedValue): GroupPath
 } = dual(2, (above: ReadonlyArray<string>, key: GroupedValue): GroupPath => A.append(above, groupedValueText(key)))
 
-// A sibling's text, as a format reads a unit: a present text that is not empty.
-const textOf = (value: O.Option<unknown>): O.Option<string> =>
-  O.flatMap(value, (found) => (P.isString(found) ? O.liftPredicate(found, Str.isNonEmpty) : O.none()))
-
 /**
  * How one level reads a row: its own value (none when blank, as a calculation reads it), the unit beside it, and the
  * order its groups come in.
@@ -98,16 +99,10 @@ export interface LevelReader<Row> {
   readonly property: PropertyApiName
   readonly valueOf: (row: Row) => O.Option<unknown>
   readonly unitOf: (row: Row) => O.Option<string>
-  readonly equals: (self: unknown, that: unknown) => boolean
+  readonly equals: Equivalence.Equivalence<unknown>
   readonly order: Order.Order<unknown>
   readonly encode: (value: unknown) => O.Option<GroupedValue>
 }
-
-const readerOf = <Row>(held: Held<Row>, name: string): O.Option<PropertyReader<Row, unknown>> =>
-  A.findFirst(held.metadata.ordered, (reader) => reader.name === name)
-
-const unknownProperty = (property: PropertyApiName): A.NonEmptyReadonlyArray<Refusal> =>
-  A.of(UnknownProperty.make({ property: PropertyByName.make({ apiName: property }), operator: "IsNull" }))
 
 /**
  * How one level reads the held rows, or why the rows cannot be grouped by its column: a column the table does not
@@ -125,7 +120,7 @@ export const levelReader: {
   (level: GroupLevel): <Row>(held: Held<Row>) => Grouped<LevelReader<Row>>
   <Row>(held: Held<Row>, level: GroupLevel): Grouped<LevelReader<Row>>
 } = dual(2, <Row>(held: Held<Row>, level: GroupLevel): Grouped<LevelReader<Row>> =>
-  O.match(readerOf(held, level.property), {
+  O.match(readerOf(held.metadata, level.property), {
     onNone: () => Result.fail(unknownProperty(level.property)),
     onSome: (reader) => {
       const type = reader.definition.dataType
@@ -143,7 +138,7 @@ export const levelReader: {
           )
         )
       }
-      const unitReader = O.flatMap(level.unit, (unit) => readerOf(held, unit))
+      const unitReader = O.flatMap(level.unit, (unit) => readerOf(held.metadata, unit))
       if (O.isSome(level.unit) && O.isNone(unitReader)) return Result.fail(unknownProperty(level.unit.value))
       const blank = isBlankFor(scalar.value.is)
       const encode = S.encodeUnknownOption(operandCodec(type))
@@ -176,18 +171,23 @@ interface Bucket<Row> {
   readonly rows: ReadonlyArray<Row>
 }
 
-// Grouping by a column whose own format reads a unit from a sibling keys on the value and its unit together
-// (decisions/2026-12-04-a-quantity-groups-by-its-value-and-unit.md, `sameInItsUnit` in `Calculate.rules.ts`, which
-// Distinct reads too), so 10 EA and 10 BX are two groups, each a quantity in one unit, and their subtotals add like
-// with like.
-const sameBucket = <Row>(level: LevelReader<Row>, bucket: Bucket<Row>, value: O.Option<unknown>, unit: O.Option<string>) =>
+// Grouping uses the same equality as Distinct. For a column that reads a sibling’s unit, 10 EA and 10 BX are separate
+// groups and their subtotals each add values in one unit.
+const sameBucket: {
+  <Row>(bucket: Bucket<Row>, value: O.Option<unknown>, unit: O.Option<string>): (level: LevelReader<Row>) => boolean
+  <Row>(level: LevelReader<Row>, bucket: Bucket<Row>, value: O.Option<unknown>, unit: O.Option<string>): boolean
+} = dual(4, <Row>(level: LevelReader<Row>, bucket: Bucket<Row>, value: O.Option<unknown>, unit: O.Option<string>) =>
   O.isNone(bucket.value)
     ? O.isNone(value)
     : O.isSome(value) &&
       sameInItsUnit(level.equals)({ value: bucket.value.value, unit: bucket.unit }, { value: value.value, unit })
+)
 
 // The rows of one level in buckets, each row in exactly one, the rows of a bucket in the order given.
-const bucketsOf = <Row>(level: LevelReader<Row>, rows: ReadonlyArray<Row>): ReadonlyArray<Bucket<Row>> =>
+const bucketsOf: {
+  <Row>(rows: ReadonlyArray<Row>): (level: LevelReader<Row>) => ReadonlyArray<Bucket<Row>>
+  <Row>(level: LevelReader<Row>, rows: ReadonlyArray<Row>): ReadonlyArray<Bucket<Row>>
+} = dual(2, <Row>(level: LevelReader<Row>, rows: ReadonlyArray<Row>): ReadonlyArray<Bucket<Row>> =>
   A.reduce(rows, A.empty<Bucket<Row>>(), (buckets: ReadonlyArray<Bucket<Row>>, row): ReadonlyArray<Bucket<Row>> => {
     const value = level.valueOf(row)
     const unit = O.isSome(value) ? level.unitOf(row) : O.none<string>()
@@ -196,13 +196,13 @@ const bucketsOf = <Row>(level: LevelReader<Row>, rows: ReadonlyArray<Row>): Read
       {
         onNone: (): ReadonlyArray<Bucket<Row>> => A.append(buckets, { value, unit, rows: A.of(row) }),
         onSome: (at) =>
-          O.getOrElse(
-            A.modify(buckets, at, (bucket): Bucket<Row> => ({ ...bucket, rows: A.append(bucket.rows, row) })),
-            () => buckets
+          A.map(buckets, (bucket, index): Bucket<Row> =>
+            index === at ? { ...bucket, rows: A.append(bucket.rows, row) } : bucket
           )
       }
     )
   })
+)
 
 // The column's order, then the unit's text; Not set after every value.
 const bucketOrder = <Row>(level: LevelReader<Row>): Order.Order<Bucket<Row>> =>
@@ -217,20 +217,20 @@ const notSetLast = <Row>(level: LevelReader<Row>): Order.Order<Bucket<Row>> =>
     bucketOrder(level)
   )
 
-const keyOf = <Row>(level: LevelReader<Row>, bucket: Bucket<Row>): GroupedValue =>
+const keyOf: {
+  <Row>(bucket: Bucket<Row>): (level: LevelReader<Row>) => GroupedValue
+  <Row>(level: LevelReader<Row>, bucket: Bucket<Row>): GroupedValue
+} = dual(2, <Row>(level: LevelReader<Row>, bucket: Bucket<Row>): GroupedValue =>
   O.match(bucket.value, {
     onNone: () => GroupedValue.cases.NotSet.make({}),
     onSome: (value) =>
       O.match(level.encode(value), {
         onNone: () => GroupedValue.cases.NotSet.make({}),
-        onSome: (key) => (GroupedValue.guards.Value(key) ? GroupedValue.cases.Value.make({ ...key, unit: bucket.unit }) : key)
+        onSome: (key) =>
+          GroupedValue.guards.Value(key) ? GroupedValue.cases.Value.make({ ...key, unit: bucket.unit }) : key
       })
   })
-
-const collect = <A>(results: ReadonlyArray<Grouped<A>>): Grouped<ReadonlyArray<A>> => {
-  const refused = A.flatten(A.getFailures(results))
-  return A.isReadonlyArrayNonEmpty(refused) ? Result.fail(refused) : Result.succeed(A.getSuccesses(results))
-}
+)
 
 /**
  * The groups of rows by each level in turn, outermost first: at each level a group for each value its rows hold (and
@@ -260,8 +260,8 @@ export const groupTree: {
     subtotalsOf: (rows: ReadonlyArray<Row>) => Grouped<ReadonlyArray<ColumnTotal>>,
     keyOfRow: (row: Row) => string
   ): Grouped<ReadonlyArray<GroupNode>> => {
+    if (!A.isReadonlyArrayNonEmpty(levels)) return Result.succeed(A.empty<GroupNode>())
     const [level, ...inner] = levels
-    if (level === undefined) return Result.succeed([])
     const buckets = A.sort(bucketsOf(level, rows), notSetLast(level))
     return collect(
       A.map(buckets, (bucket) =>

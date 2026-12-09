@@ -11,6 +11,7 @@ import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 import * as R from "@beep/utils/Record"
 
 import { PropertyApiName } from "./Identifier.ts"
@@ -241,8 +242,12 @@ export declare namespace NumberFormatOptions {
 }
 
 // Digit counts as a formatter accepts them: absent, or a whole number inside the engine's range.
-const IntegerDigitCount = S.Option(S.Int.check(S.isBetween({ minimum: 1, maximum: 21 })))
-const FractionDigitCount = S.Option(S.Int.check(S.isBetween({ minimum: 0, maximum: 100 })))
+const IntegerDigitCount = S.Option(S.Int.check(S.isBetween({ minimum: 1, maximum: 21 }))).pipe(
+  withStatics((schema) => ({ is: S.is(schema) }))
+)
+const FractionDigitCount = S.Option(S.Int.check(S.isBetween({ minimum: 0, maximum: 100 }))).pipe(
+  withStatics((schema) => ({ is: S.is(schema) }))
+)
 const isOrdered: {
   (minimum: O.Option<number>, maximum: O.Option<number>): boolean
   (maximum: O.Option<number>): (minimum: O.Option<number>) => boolean
@@ -287,15 +292,14 @@ const isOrdered: {
  */
 export const IntlDigitBounds = S.makeFilterGroup<NumberFormatOptions>(
   [
-    S.makeFilter((options) => S.is(IntegerDigitCount)(options.minimumIntegerDigits), {
+    S.makeFilter((options) => IntegerDigitCount.is(options.minimumIntegerDigits), {
       title: "Integer Digit Count",
       description: "A minimum integer digit count that is a whole number from 1 to 21.",
       expected: "a minimumIntegerDigits that is a whole number from 1 to 21"
     }),
     S.makeFilter(
       (options) =>
-        S.is(FractionDigitCount)(options.minimumFractionDigits) &&
-        S.is(FractionDigitCount)(options.maximumFractionDigits),
+        FractionDigitCount.is(options.minimumFractionDigits) && FractionDigitCount.is(options.maximumFractionDigits),
       {
         title: "Fraction Digit Count",
         description: "Fraction digit counts that are whole numbers from 0 to 100.",
@@ -304,8 +308,8 @@ export const IntlDigitBounds = S.makeFilterGroup<NumberFormatOptions>(
     ),
     S.makeFilter(
       (options) =>
-        S.is(IntegerDigitCount)(options.minimumSignificantDigits) &&
-        S.is(IntegerDigitCount)(options.maximumSignificantDigits),
+        IntegerDigitCount.is(options.minimumSignificantDigits) &&
+        IntegerDigitCount.is(options.maximumSignificantDigits),
       {
         title: "Significant Digit Count",
         description: "Significant digit counts that are whole numbers from 1 to 21.",

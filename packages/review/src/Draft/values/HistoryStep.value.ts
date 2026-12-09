@@ -46,14 +46,13 @@ export declare namespace HistoryStep {
   }
 }
 
-const readActionNotice = S.decodeUnknownOption(ReviewActionNotice)
-
 /**
  * Decode the message carried over the history transport.
  *
  * @category converting
  */
-export const decodeActionNotice = (input: unknown): O.Option<ReviewActionNotice> => readActionNotice(input)
+export const decodeActionNotice = (input: unknown): O.Option<ReviewActionNotice> =>
+  ReviewActionNotice.decodeUnknownOption(input)
 
 /**
  * The history press the caller should send.

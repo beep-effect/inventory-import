@@ -16,7 +16,7 @@ import * as Digest from "effect/crypto/Digest"
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import type { IdiomIndexDrift } from "../src/commands/IdiomIndex/IdiomIndex.schema.ts"
-import { IdiomIndexFile, idiomIndexDriftWords } from "../src/commands/IdiomIndex/IdiomIndex.schema.ts"
+import { IdiomIndexDriftChange, IdiomIndexFile } from "../src/commands/IdiomIndex/IdiomIndex.schema.ts"
 import type { SchemaIndex } from "../src/commands/SchemaIdioms/SchemaIdioms.schema.ts"
 import { SchemaIndexEntry } from "../src/commands/SchemaIdioms/SchemaIdioms.schema.ts"
 import {
@@ -34,6 +34,7 @@ import {
   jsDocSummary,
   normalizeTypeText
 } from "../src/commands/SchemaIdioms/SchemaIndexExtract.task.ts"
+import { failureMessage } from "./support/failures.ts"
 import { stubEffectManifest, writeStubEffect } from "./support/schemaStub.ts"
 
 const entryView = (entry: SchemaIndexEntry): string =>
@@ -43,13 +44,8 @@ const entryView = (entry: SchemaIndexEntry): string =>
     Combinator: (combinator) => `combinator ${combinator.name}`
   })
 
-const failureMessage = <A, R>(effect: Effect.Effect<A, { readonly message: string }, R>) =>
-  effect.pipe(
-    Effect.flip,
-    Effect.map((error) => error.message)
-  )
-
-const driftView = (drift: IdiomIndexDrift): string => `${drift.file} ${idiomIndexDriftWords(drift.change)}`
+const driftView = (drift: IdiomIndexDrift): string =>
+  `${drift.file} ${IdiomIndexDriftChange.idiomIndexDriftWords(drift.change)}`
 
 describe("schema index text helpers", () => {
   it("shortens imported qualifiers and whitespace", () => {

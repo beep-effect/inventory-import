@@ -7,6 +7,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Chunk from "effect/Chunk"
 import * as Filter from "effect/Filter"
 import { pipe } from "effect/Function"
 import * as Match from "effect/Match"
@@ -17,6 +18,7 @@ import * as Str from "effect/String"
 import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "./internal/identity.ts"
 
@@ -277,7 +279,7 @@ const specifierPartsOf = (text: string): ModuleSpecifierParts.Encoded => {
     Match.whenFilter(
       Filter.fromPredicateOption((name: string) =>
         O.flatMap(Str.match(/^([a-z]+):(.+)$/)(name), (found) =>
-          O.all([O.filter(A.get(found, 1), S.is(BuiltinScheme)), A.get(found, 2)])
+          O.all([O.filter(A.get(found, 1), BuiltinScheme.is), A.get(found, 2)])
         )
       ),
       ([scheme, name]) => ({ kind: "Builtin", written: text, scheme, name })
@@ -308,7 +310,10 @@ export const ModuleSpecifier = S.String.pipe(
     decode: SchemaGetter.transform(specifierPartsOf),
     encode: SchemaGetter.transform(({ written }: ModuleSpecifierParts.Encoded) => written)
   }),
-  $I.annotate("ModuleSpecifier", { description: "A module specifier, read into what it names" })
+  $I.annotate("ModuleSpecifier", { description: "A module specifier, read into what it names" }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
 )
 
 export type ModuleSpecifier = typeof ModuleSpecifier.Type
@@ -339,7 +344,7 @@ export declare namespace ModuleSpecifier {
  *
  * @category converting
  */
-export const readModuleSpecifier = (text: string): O.Option<ModuleSpecifier> => S.decodeOption(ModuleSpecifier)(text)
+export const readModuleSpecifier = (text: string): O.Option<ModuleSpecifier> => ModuleSpecifier.decodeOption(text)
 
 /**
  * The package a specifier names, by its name with its scope; none for a path, a built-in, an alias or anything else.
@@ -382,6 +387,25 @@ export const relativePathOf = (text: string): O.Option<string> =>
   O.flatMap(readModuleSpecifier(text), (parts) =>
     ModuleSpecifierParts.guards.Relative(parts) ? O.some(parts.path) : O.none()
   )
+
+/**
+ * A slash path with its `.` and empty parts dropped and each `..` taking off the part before it; a `..` with no part
+ * before it is dropped too.
+ *
+ * **Example** (Joining a folder and a relative specifier)
+ *
+ * ```ts
+ * import { normalizedPath } from "./Specifier.schema.ts"
+ *
+ * normalizedPath("a/b/../c/./d") // => "a/c/d"
+ * ```
+ *
+ * @category converting
+ */
+export const normalizedPath = (path: string): string =>
+  A.reduce(Str.split("/")(path), Chunk.empty<string>(), (so, part) =>
+    part === "." || Str.isEmpty(part) ? so : part === ".." ? Chunk.drop(so, 1) : Chunk.prepend(so, part)
+  ).pipe(Chunk.reverse, A.join("/"))
 
 /**
  * What a package.json dependency is written as
@@ -653,7 +677,7 @@ const specPartsOf = (text: string): DependencySpecParts.Encoded => {
   const version = pipe(
     Str.match(versionText)(text),
     O.flatMap((found) =>
-      O.map(A.get(found, 2), (number) => ({ lead: O.filter(A.get(found, 1), S.is(VersionLead)), number }))
+      O.map(A.get(found, 2), (number) => ({ lead: O.filter(A.get(found, 1), VersionLead.is), number }))
     )
   )
   if (O.isSome(version)) {

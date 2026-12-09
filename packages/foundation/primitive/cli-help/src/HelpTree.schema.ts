@@ -15,6 +15,8 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "./internal/identity.ts"
 
 /** A description, which the help leaves out when the command, flag or argument has none. */
@@ -177,7 +179,14 @@ export class HelpTree extends S.Opaque<HelpTree, { readonly brand: unique symbol
       S.annotateKey({ description: "Every command a person can reach, the root first, as --help lists them" })
     )
   }).pipe($I.annotate("HelpTree", { description: "The help of one CLI, every command of it, as data" }))
-) {}
+) {
+  static readonly FromJson = S.fromJsonString(HelpTree).pipe(
+    withStatics((codec) => ({
+      decodeEffect: S.decodeEffect(codec),
+      encodeEffect: S.encodeEffect(codec)
+    }))
+  )
+}
 export declare namespace HelpTree {
   /**
    * A CLI's invocation prefix and the command records sent to the help reader.
@@ -260,7 +269,26 @@ export const HelpGap = S.TaggedUnion({
   CommandExample: { line: S.String },
   FlagDescription: { line: S.String, flag: S.String },
   ArgumentDescription: { line: S.String, argument: S.String }
-}).pipe($I.annotate("HelpGap", { description: "What a command's --help lacks, named by the line that reaches it" }))
+}).pipe(
+  $I.annotate("HelpGap", { description: "What a command's --help lacks, named by the line that reaches it" }),
+  withStatics((schema) => ({
+    /**
+     * A gap as one sentence: the line, what it lacks, and the call that gives it.
+     *
+     * @param gap - The gap.
+     * @returns The sentence.
+     * @category rules
+     */
+    gapSentence: schema.match({
+      CommandDescription: ({ line }) => `\`${line}\` has no description: give it one with Command.withDescription`,
+      CommandExample: ({ line }) => `\`${line}\` has no example: give it one with example from the CLI's Door.data.ts`,
+      FlagDescription: ({ line, flag }) =>
+        `\`${line}\`'s flag --${flag} has no description: give it one with Flag.withDescription`,
+      ArgumentDescription: ({ line, argument }) =>
+        `\`${line}\`'s argument <${argument}> has no description: give it one with Argument.withDescription`
+    })
+  }))
+)
 export type HelpGap = typeof HelpGap.Type
 export declare namespace HelpGap {
   /**
@@ -364,23 +392,3 @@ export declare namespace HelpGap {
     | FlagDescription.Encoded
     | ArgumentDescription.Encoded
 }
-
-/**
- * A gap as one sentence: the line, what it lacks, and the call that gives it.
- *
- * **Details**
- *
- * `gap` — The gap.
- *
- * Returns the sentence.
- *
- * @category formatting
- */
-export const gapSentence: (gap: HelpGap) => string = HelpGap.match({
-  CommandDescription: ({ line }) => `\`${line}\` has no description: give it one with Command.withDescription`,
-  CommandExample: ({ line }) => `\`${line}\` has no example: give it one with example from the CLI's Door.data.ts`,
-  FlagDescription: ({ line, flag }) =>
-    `\`${line}\`'s flag --${flag} has no description: give it one with Flag.withDescription`,
-  ArgumentDescription: ({ line, argument }) =>
-    `\`${line}\`'s argument <${argument}> has no description: give it one with Argument.withDescription`
-})

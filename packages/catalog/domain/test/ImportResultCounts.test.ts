@@ -203,7 +203,7 @@ const realPause = (millis: number): Effect.Effect<void> => Clock.Clock.defaultVa
 
 /** What a refusal says, as plain data a test compares. */
 const told = (refusal: unknown): unknown =>
-  S.is(ImportNotFound)(refusal)
+  ImportNotFound.is(refusal)
     ? { refused: refusal._tag, reason: refusal.reason }
     : S.is(ConsistencyTimeout)(refusal)
       ? { refused: refusal._tag }
@@ -356,7 +356,7 @@ describe("ImportResultCounts, when ImportBatches does not come", () => {
 
 describe("the Result step's rules", () => {
   it("a written answer whose counts do not add up to its rows is refused", () => {
-    const decoded = S.decodeExit(ResultCounts)({
+    const decoded = ResultCounts.decodeExit({
       kind: "Written",
       importedBy: "Ana",
       importedAt: "2026-11-30T12:00:00.000Z",

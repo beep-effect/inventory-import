@@ -50,7 +50,7 @@ const read: {
   (bytes: Uint8Array, options: XlsxReadOptions): Effect.Effect<XlsxRead, XlsxParseError>
 } = dual(2, (bytes: Uint8Array, options: XlsxReadOptions): Effect.Effect<XlsxRead, XlsxParseError> =>
   Xlsx.parse(bytes, options).pipe(
-    Effect.tap((found) => Effect.sync(() => expect(S.is(XlsxWorkbook)(found.workbook)).toBe(true)))
+    Effect.tap((found) => Effect.sync(() => expect(XlsxWorkbook.is(found.workbook)).toBe(true)))
   )
 )
 
@@ -1048,11 +1048,11 @@ describe("what a file is", () => {
 
 // The fixture boundary has the same arbitrary contract as the workbook models it feeds.
 it.prop("Recipe generates only valid values", [Arbitrary.schema(Recipe)], ([value]) => {
-  expect(S.is(Recipe)(value)).toBe(true)
+  assertTrue(S.is(Recipe)(value))
 })
 
 it.prop("SheetWrapper generates only valid values", [Arbitrary.schema(SheetWrapper)], ([value]) => {
-  expect(S.is(SheetWrapper)(value)).toBe(true)
+  assertTrue(S.is(SheetWrapper)(value))
 })
 
 it.effect(

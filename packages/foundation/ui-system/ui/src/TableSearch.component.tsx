@@ -19,8 +19,14 @@ import { Kbd } from "./components/kbd.tsx"
 import { Spinner } from "./components/spinner.tsx"
 
 type TableSearchProps<Row extends RowData> = {
-  /** The table whose rows are searched: the box shows the search it holds, and asks it for the typed one. */
-  readonly table: Pick<Table<DataTableFeatures, Row>, "atoms" | "setGlobalFilter">
+  /**
+   * The table whose rows are searched, or anything that holds a search as a table does: the box shows the search it
+   * holds, and asks it for the typed one.
+   */
+  readonly table: {
+    readonly atoms: Pick<Table<DataTableFeatures, Row>["atoms"], "globalFilter">
+    readonly setGlobalFilter: Table<DataTableFeatures, Row>["setGlobalFilter"]
+  }
   readonly placeholder: string
   /**
    * The table is fetching rows (for this search, or again for a return to the page): the box shows it is working, the

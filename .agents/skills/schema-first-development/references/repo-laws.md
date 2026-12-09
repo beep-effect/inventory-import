@@ -217,8 +217,8 @@ Do not use `JSON.parse` or `JSON.stringify` in schema-first code paths.
 
 Use:
 
-- `S.fromJsonString(S.Unknown)`
-- `S.fromJsonString(...)`
+- `UnknownValue.FromJson` when the caller accepts any JSON before domain validation
+- `Row.FromJson` for a domain representation defined on its schema with `S.fromJsonString(Row)`
 - `S.decodeUnknownEffect` / `S.decodeEffect`
 - `S.encodeUnknownEffect` / `S.encodeEffect`
 - `S.decodeUnknownResult` / `S.decodeResult` or `S.decodeUnknownOption` only

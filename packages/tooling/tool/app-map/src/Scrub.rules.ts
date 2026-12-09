@@ -26,7 +26,7 @@ const sextetPattern = ({ bytes, start }: { readonly bytes: Uint8Array; readonly 
     mask |= 1 << (5 - bit)
     value |= (((bytes[Math.floor(offset / 8)] ?? 0) >> (7 - (offset % 8))) & 1) << (5 - bit)
   }
-  const options = A.flatMap(A.range(0, 63), (n) => ((n & mask) === value ? [...characters(n)] : []))
+  const options = A.flatMap(A.range(0, 63), (n) => ((n & mask) === value ? Str.split(characters(n), "") : []))
   return "(?:" + A.join(A.map(options, Regex.escape), "|") + ")"
 }
 
@@ -38,7 +38,7 @@ const base64Pattern = ({ bytes, leading }: { readonly bytes: Uint8Array; readonl
 
 const hexDigit = (c: string) => (/[a-f]/.test(c) ? "[" + c + Str.toUpperCase(c) + "]" : c)
 const encodedByte = (b: number) => {
-  const hex = A.join(A.map([...Str.padStart(b.toString(16), 2, "0")], hexDigit), "")
+  const hex = A.join(A.map(Str.split(Str.padStart(b.toString(16), 2, "0"), ""), hexDigit), "")
   const char = String.fromCharCode(b)
   const literal = /[A-Za-z0-9_.!~*'()-]/.test(char) ? "|" + Regex.escape(char) : b === 32 ? "|\\+" : ""
   return "(?:%" + hex + literal + ")"

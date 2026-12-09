@@ -9,8 +9,16 @@ import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "../../internal/identity.ts"
-import { Notice, hasNoticeTime } from "./Notice.value.ts"
+import { Notice } from "./Notice.value.ts"
+
+const OldEntries = S.Unknown.pipe(
+  S.Array,
+  S.fromJsonString,
+  withStatics((schema) => ({ decodeUnknownOption: S.decodeUnknownOption(schema) }))
+)
 
 /**
  * One tab's notices as this browser keeps them; none is no entry
@@ -22,7 +30,24 @@ export const NoticesKept = Notice.pipe(
   S.OptionFromNullOr,
   $I.annotate("NoticesKept", {
     description: "One tab's notices as this browser keeps them; none is no entry"
-  })
+  }),
+  withStatics((schema) => ({
+    FromJson: S.fromJsonString(schema).pipe(
+      withStatics((wire) => ({
+        encodeOption: S.encodeOption(wire),
+        /** Read stored notices, retaining readable entries from older releases. */
+        readStored: (text: O.Option<string>): O.Option<ReadonlyArray<Notice>> =>
+          O.flatMap(text, (value) =>
+            O.flatMap(OldEntries.decodeUnknownOption(value), (entries) => {
+              const kept = A.filter(entries, Notice.hasEncodedTime)
+              return A.isReadonlyArrayEmpty(kept) && A.isReadonlyArrayNonEmpty(entries)
+                ? O.none()
+                : Notice.Collection.decodeUnknownOption(kept)
+            })
+          )
+      }))
+    )
+  }))
 )
 export type NoticesKept = typeof NoticesKept.Type
 export declare namespace NoticesKept {
@@ -33,28 +58,3 @@ export declare namespace NoticesKept {
    */
   export type Encoded = ReadonlyArray<Notice.Encoded> | null
 }
-
-const asText = S.fromJsonString(NoticesKept)
-const readArray = S.decodeUnknownOption(S.fromJsonString(S.Array(S.Unknown)))
-const readNotices = S.decodeUnknownOption(S.Array(Notice))
-const encodeText = S.encodeOption(asText)
-
-/**
- * The notices as the text this browser keeps.
- *
- * @category formatting
- */
-export const noticesText = (stored: NoticesKept): O.Option<string> => encodeText(stored)
-
-/**
- * The notices from that text: none where there is none or it cannot be read.
- *
- * @category converting
- */
-export const noticesFromText = (text: O.Option<string>): NoticesKept =>
-  O.flatMap(text, (value) =>
-    O.flatMap(readArray(value), (entries) => {
-      const kept = A.filter(entries, hasNoticeTime)
-      return A.isReadonlyArrayEmpty(kept) && A.isReadonlyArrayNonEmpty(entries) ? O.none() : readNotices(kept)
-    })
-  )

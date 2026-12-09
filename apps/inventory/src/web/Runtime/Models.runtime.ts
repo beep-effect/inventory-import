@@ -19,7 +19,6 @@
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
-import * as Headers from "effect/http/Headers"
 import * as HttpClient from "effect/http/HttpClient"
 import type * as RpcClient from "effect/rpc/RpcClient"
 import * as RpcMiddleware from "effect/rpc/RpcMiddleware"
@@ -27,39 +26,27 @@ import * as Socket from "effect/socket/Socket"
 
 import * as Domain from "@alchemy.run/domain"
 
-import { pageMemberHeader } from "@inventory/access-contract/Access.contract"
 import { Session as CatalogSession } from "@inventory/catalog-domain/Actor/Session.middleware"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { serverAnswered } from "@inventory/client/Connection.browser"
 import { modelHttpClient } from "@inventory/client/Http.browser"
 import { makeModelAtoms } from "@inventory/client/Model.runtime"
 import type { Member } from "@inventory/kernel/Member"
-import { memberPathOf } from "@inventory/model-app/HostedModel"
+import { HostedModel } from "@inventory/model-app/HostedModel"
 import { Session } from "@inventory/usage-domain/Actor/Session.middleware"
 import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
 
 import { traceContextHeld } from "@/Telemetry/TraceContext.layer"
 
 import { modelLiveMemberParam, modelRoutePrefix } from "../../api/Model.contract.ts"
-import { pageMemberNow, withReaderHeaders } from "./OfThisPage.rules.ts"
+import { withPageMember, withReaderHeaders } from "./OfThisPage.rules.ts"
 
 /** A path under the forwarding route, as an address on the app's own origin (the library's socket needs one whole). */
 const onOwnOrigin = (path: string): string => `${globalThis.location.origin}${modelRoutePrefix}${path}`
 
-/**
- * Adds the page member's header when the RPC protocol dispatches a call. The model atoms send a command as
- * the member who pressed it or cancel it before dispatch. This middleware can refuse with `NotSignedIn`.
- * A refusal returned by the server arrives later, so `readAsPageMember` and `sentAsPageMember` handle it
- * when they read the answer.
- */
-const pageHeaders = (headers: Headers.Headers): Effect.Effect<Headers.Headers> =>
-  Effect.map(
-    pageMemberNow,
-    O.match({
-      onNone: () => headers,
-      onSome: (sentFor) => Headers.set(headers, pageMemberHeader, sentFor)
-    })
-  )
+// The page member's header is added when the RPC protocol dispatches a call. The model atoms send a command as the
+// member who pressed it or cancel it before dispatch. This middleware can refuse with `NotSignedIn`. A refusal returned
+// by the server arrives later, so `readAsPageMember` and `sentAsPageMember` handle it when they read the answer.
 
 /**
  * The usage client's requests carry the page's member header.
@@ -67,12 +54,12 @@ const pageHeaders = (headers: Headers.Headers): Effect.Effect<Headers.Headers> =
  * @category layers
  */
 export const UsageSessionClient = RpcMiddleware.layerClient(Session, ({ next, request }) =>
-  Effect.flatMap(pageHeaders(request.headers), (headers) => next({ ...request, headers }))
+  Effect.flatMap(withPageMember(request.headers), (headers) => next({ ...request, headers }))
 )
 
 /** The catalog client's requests carry the same page member header through Catalog's own session middleware. */
 const CatalogSessionClient = RpcMiddleware.layerClient(CatalogSession, ({ next, request }) =>
-  Effect.flatMap(pageHeaders(request.headers), (headers) => next({ ...request, headers }))
+  Effect.flatMap(withPageMember(request.headers), (headers) => next({ ...request, headers }))
 )
 
 /** The HTTP client a model's protocol sends its calls with: the kit's, and every answer tells the page it is back. */
@@ -106,7 +93,7 @@ export const usageClientOver = <E, R>(protocol: Layer.Layer<RpcClient.Protocol, 
 const usageAt = (address: string) => usageClientOver(Domain.protocolWebSocket(address))
 
 /** Where the page reaches the usage model's member Api: `/usage/member` under the forwarding route. */
-const usageMemberPath = memberPathOf("usage")
+const usageMemberPath = HostedModel.memberPath("usage")
 
 /**
  * The usage model's member client for the page's calls, which the app's runtime holds (`appRuntime`, Api.runtime.ts).
@@ -151,7 +138,7 @@ export const catalogClientOver = <E, R>(protocol: Layer.Layer<RpcClient.Protocol
     Layer.provide(Layer.mergeAll(ModelHttp, Socket.layerWebSocketConstructorGlobal, CatalogSessionClient))
   )
 
-const catalogMemberPath = memberPathOf("catalog")
+const catalogMemberPath = HostedModel.memberPath("catalog")
 const catalogAt = (address: string) => catalogClientOver(Domain.protocolWebSocket(address))
 
 /**

@@ -16,7 +16,7 @@ import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
+import type * as S from "effect/Schema"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
 
@@ -120,7 +120,7 @@ layer(App)("the route a page reaches the models by", (it) => {
       })
       for (const refused of [call, read, oldBrowser]) {
         expect([refused.status, refused.forwarded]).toEqual([403, []])
-        const refusal = yield* S.decodeUnknownEffect(CrossSiteRequest)(refused.body)
+        const refusal = yield* CrossSiteRequest.decodeUnknownEffect(refused.body)
         expect(refusal).toEqual(CrossSiteRequest.make({}))
       }
     })

@@ -36,6 +36,7 @@ import * as TelemetryRuntime from "alchemy/TelemetryRuntime"
 
 import * as Logging from "@beep/observability/Logging"
 import * as Span from "@beep/observability/Span"
+import { UnknownValue } from "@beep/schema/Wire"
 
 import { ModelObservability } from "../src/Telemetry.layer.ts"
 import { $I } from "../src/internal/identity.ts"
@@ -194,7 +195,7 @@ layer(TestConsole.layer)("the model collector", (it) => {
       expect(logged).toContain("A defect stopped the request")
       expect(logged).toContain("error.type")
       expect(logged).not.toContain(marker)
-      const trace = yield* S.decodeEffect(S.fromJsonString(S.Unknown))(traced)
+      const trace = yield* UnknownValue.FromJson.decodeEffect(traced)
       expect(trace).toMatchObject({
         resourceSpans: [
           {

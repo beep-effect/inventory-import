@@ -22,18 +22,23 @@ import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import type { RepoError } from "../../Cli.errors.ts"
-import type { Line } from "../../Report.schema.ts"
 import { out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import type { Document, DocumentGraph } from "./Corpus.schema.ts"
-import { CorpusFolder, Edge, FileLine, Frontmatter, FrontmatterHolds, LinkTarget, RootPath } from "./Corpus.schema.ts"
+import {
+  CorpusFolder,
+  Edge,
+  Frontmatter,
+  FrontmatterHolds,
+  LinkTarget,
+  countKey,
+  documentFindingFields
+} from "./Corpus.schema.ts"
 import { Corpus } from "./Corpus.service.ts"
 import { DocumentTypeName } from "./DocumentType.schema.ts"
-
-const countKey = (description: string) => S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(S.annotateKey({ description }))
-const fileKey = RootPath.pipe(S.annotateKey({ description: "The document, from the repository's root" }))
-const lineKey = FileLine.pipe(S.annotateKey({ description: "The line, counted from 1 at the top of the file" }))
 
 /**
  * How many documents name one type
@@ -86,21 +91,38 @@ export const GraphFinding = S.TaggedUnion({
     external: countKey("How many links point outside the repository"),
     unparsed: countKey("How many frontmatter blocks are no YAML mapping")
   },
-  Unparsed: {
-    file: fileKey,
-    line: lineKey,
-    reason: S.NonEmptyString.pipe(S.annotateKey({ description: "Why the block is no YAML mapping" }))
-  },
-  Missing: {
-    file: fileKey,
-    line: lineKey,
-    written: S.NonEmptyString.pipe(S.annotateKey({ description: "The link's destination as written" }))
-  },
-  Unread: {
-    file: fileKey,
-    reason: S.NonEmptyString.pipe(S.annotateKey({ description: "Why it could not be read" }))
-  }
-}).pipe($I.annotate("GraphFinding", { description: "What the corpus reader finds in the documents" }))
+  ...documentFindingFields()
+}).pipe(
+  $I.annotate("GraphFinding", { description: "What the corpus reader finds in the documents" }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints, every one to standard output: the command fails nothing.
+     *
+     * @category rendering
+     */
+    graphSentence: schema.match({
+      Counted: ({ documents, types, untyped, internal, edges, missing, external, unparsed }) =>
+        out(
+          A.join(
+            [
+              `docs graph  ${counted({ count: documents, one: "document", many: "documents" })} in ${foldersSaid} read as one corpus`,
+              `docs graph  ${counted({ count: A.length(types), one: "type", many: "types" })}, ${A.length(A.filter(types, (count) => count.declared))} of them of the sixteen a schema declares; ${counted({ count: untyped, one: "document names", many: "documents name" })} none`,
+              ...A.map(
+                types,
+                (count) => `    ${count.type}: ${count.documents}${count.declared ? "" : " (no schema declares it)"}`
+              ),
+              `docs graph  ${counted({ count: internal + missing + external, one: "link", many: "links" })} outside code: ${internal} to a file or folder that is there (${edges} of them to a document), ${missing} to a path where nothing is, ${external} outside the repository`,
+              `docs graph  ${counted({ count: unparsed, one: "frontmatter block is", many: "frontmatter blocks are" })} no YAML mapping; ${counted({ count: missing, one: "link names", many: "links name" })} a path where nothing is`
+            ],
+            "\n"
+          )
+        ),
+      Unparsed: ({ file, line, reason }) => out(`  frontmatter is no YAML mapping  ${file}:${line}  ${reason}`),
+      Missing: ({ file, line, written }) => out(`  link to a path where nothing is  ${file}:${line}  ${written}`),
+      Unread: ({ file, reason }) => out(`  document could not be read  ${file}  ${reason}`)
+    })
+  }))
+)
 
 export type GraphFinding = typeof GraphFinding.Type
 
@@ -213,13 +235,6 @@ export declare namespace GraphFinding {
   export type Encoded = Counted.Encoded | Unparsed.Encoded | Missing.Encoded | Unread.Encoded
 }
 
-/** What a frontmatter block that is no mapping holds, said. */
-const holdsSentence: (holds: FrontmatterHolds) => string = FrontmatterHolds.match({
-  Empty: () => "it is empty",
-  Scalar: () => "YAML reads it as one value",
-  List: () => "YAML reads it as a list"
-})
-
 /** Why a document's frontmatter is no YAML mapping; none when it has none or it is one. */
 const unparsedOf = (document: Document): O.Option<GraphFinding> =>
   Frontmatter.match(document.frontmatter, {
@@ -230,7 +245,7 @@ const unparsedOf = (document: Document): O.Option<GraphFinding> =>
         GraphFinding.cases.Unparsed.make({
           file: document.path,
           line,
-          reason: `not a mapping: ${holdsSentence(holds)}`
+          reason: `not a mapping: ${FrontmatterHolds.holdsSentence(holds)}`
         })
       ),
     Unparsed: ({ line, reason }) => O.some(GraphFinding.cases.Unparsed.make({ file: document.path, line, reason }))
@@ -260,9 +275,7 @@ export const graphFindings = (graph: DocumentGraph): ReadonlyArray<GraphFinding>
       (type) => type
     ),
     R.toEntries,
-    A.map(([type, named]) =>
-      TypeCount.make({ type, documents: A.length(named), declared: S.is(DocumentTypeName)(type) })
-    ),
+    A.map(([type, named]) => TypeCount.make({ type, documents: A.length(named), declared: DocumentTypeName.is(type) })),
     A.sort(
       Order.combine(
         Order.mapInput(Order.flip(Order.Number), (count: TypeCount) => count.documents),
@@ -301,33 +314,6 @@ const foldersSaid = A.join(
 /** A count with its noun, the noun as one or as many by the count: "1 link", "2 links". */
 const counted = (input: { readonly count: number; readonly one: string; readonly many: string }): string =>
   `${input.count} ${input.count === 1 ? input.one : input.many}`
-
-/**
- * The line each finding prints, every one to standard output: the command fails nothing.
- *
- * @category formatting
- */
-export const graphSentence: (finding: GraphFinding) => Line = GraphFinding.match({
-  Counted: ({ documents, types, untyped, internal, edges, missing, external, unparsed }) =>
-    out(
-      A.join(
-        [
-          `docs graph  ${counted({ count: documents, one: "document", many: "documents" })} in ${foldersSaid} read as one corpus`,
-          `docs graph  ${counted({ count: A.length(types), one: "type", many: "types" })}, ${A.length(A.filter(types, (count) => count.declared))} of them of the sixteen a schema declares; ${counted({ count: untyped, one: "document names", many: "documents name" })} none`,
-          ...A.map(
-            types,
-            (count) => `    ${count.type}: ${count.documents}${count.declared ? "" : " (no schema declares it)"}`
-          ),
-          `docs graph  ${counted({ count: internal + missing + external, one: "link", many: "links" })} outside code: ${internal} to a file or folder that is there (${edges} of them to a document), ${missing} to a path where nothing is, ${external} outside the repository`,
-          `docs graph  ${counted({ count: unparsed, one: "frontmatter block is", many: "frontmatter blocks are" })} no YAML mapping; ${counted({ count: missing, one: "link names", many: "links name" })} a path where nothing is`
-        ],
-        "\n"
-      )
-    ),
-  Unparsed: ({ file, line, reason }) => out(`  frontmatter is no YAML mapping  ${file}:${line}  ${reason}`),
-  Missing: ({ file, line, written }) => out(`  link to a path where nothing is  ${file}:${line}  ${written}`),
-  Unread: ({ file, reason }) => out(`  document could not be read  ${file}  ${reason}`)
-})
 
 /**
  * Reads the corpus and reports on it.

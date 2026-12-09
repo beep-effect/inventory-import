@@ -21,6 +21,7 @@ import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
+import * as Struct from "effect/Struct"
 
 import { changeFromStored, changeToStored } from "@inventory/catalog-contract/Import/values/Change.value"
 import { Invariant } from "@inventory/kernel/Invariant"
@@ -358,7 +359,10 @@ export const writtenOnce: {
           const changes = A.reduce(wrote.changes, now.changes, (list, one) =>
             A.some(list, sameChange(one))
               ? list
-              : A.append(list, BatchChange.make({ ...one, change: changeFromStored(changeToStored(one.change)) }))
+              : A.append(
+                  list,
+                  BatchChange.make(Struct.assign(one, { change: changeFromStored(changeToStored(one.change)) }))
+                )
           )
           const { counts } = wrote
           // The installed Effect always gives the digest the id is worked out by; with none, no line is written.
@@ -374,7 +378,11 @@ export const writtenOnce: {
           )
           return {
             ...now,
-            batches: HashMap.set(now.batches, write.plan.id, ImportBatch.make({ ...batch, counts: O.some(counts) })),
+            batches: HashMap.set(
+              now.batches,
+              write.plan.id,
+              ImportBatch.make(Struct.assign(batch, { counts: O.some(counts) }))
+            ),
             outcomes: HashMap.set(now.outcomes, write.importId, outcomes),
             changes,
             lines: A.appendAll(now.lines, A.fromOption(line))
@@ -458,19 +466,20 @@ export const tookBackOnce: {
     ...now,
     batches: HashMap.map(now.batches, (batch) =>
       batch.importId === write.importId && O.isNone(batch.takeBack)
-        ? ImportBatch.make({
-            ...batch,
-            takeBack: O.some(
-              BatchTakeBack.make({
-                id: write.takeBack,
-                change: write.change,
-                by: write.by,
-                byName: write.byName,
-                at: write.at,
-                counts: O.none()
-              })
-            )
-          })
+        ? ImportBatch.make(
+            Struct.assign(batch, {
+              takeBack: O.some(
+                BatchTakeBack.make({
+                  id: write.takeBack,
+                  change: write.change,
+                  by: write.by,
+                  byName: write.byName,
+                  at: write.at,
+                  counts: O.none()
+                })
+              )
+            })
+          )
         : batch
     )
   }))
@@ -610,10 +619,13 @@ export const walkedOnce: {
         HashMap.set(
           batches,
           batch.id,
-          ImportBatch.make({
-            ...batch,
-            takeBack: O.map(batch.takeBack, (takeBack) => BatchTakeBack.make({ ...takeBack, counts: O.some(counts) }))
-          })
+          ImportBatch.make(
+            Struct.assign(batch, {
+              takeBack: O.map(batch.takeBack, (takeBack) =>
+                BatchTakeBack.make(Struct.assign(takeBack, { counts: O.some(counts) }))
+              )
+            })
+          )
         )
       ),
       outcomes: O.match(outcomes, {

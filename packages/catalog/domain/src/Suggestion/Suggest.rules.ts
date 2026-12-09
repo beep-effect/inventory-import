@@ -105,7 +105,11 @@ export class SuggestDigest extends S.Opaque<SuggestDigest, { readonly brand: uni
     fieldsWithoutColumn: S.Array(S.Struct({ field: Field, label: S.String })),
     unusedHeadings: S.Array(S.Struct({ heading: S.String, filled: S.Natural, examples: S.Array(S.String) }))
   }).pipe($I.annotate("SuggestDigest", { description: "Open questions about one import, sent to the model." }))
-) {}
+) {
+  static readonly FromJson = S.fromJsonString(this).pipe(
+    withStatics((schema) => ({ encodeEffect: S.encodeEffect(schema) }))
+  )
+}
 
 export declare namespace SuggestDigest {
   /**
@@ -303,7 +307,9 @@ export declare namespace ProposedSuggestion {
     | Omit<Suggestion.Column.Encoded, "id">
 }
 
-const readSuggestedName = S.decodeResult(S.String.check(S.isMinLength(1), S.isMaxLength(maxNameLength)))
+const SuggestedName = S.String.check(S.isMinLength(1), S.isMaxLength(maxNameLength)).pipe(
+  withStatics((schema) => ({ decodeResult: S.decodeResult(schema) }))
+)
 
 /**
  * Checks every answer before it is stored, and keeps only what the file supports: a name for a row that was asked
@@ -363,7 +369,7 @@ export const guard = (input: {
         A.some(asked.rowsWithoutName, (shown) => shown.rowNumber === found.rowNumber)
       )
       if (O.isNone(row)) return no(what, "It is not a row with an empty name and a description.")
-      const name = readSuggestedName(entry.name)
+      const name = SuggestedName.decodeResult(entry.name)
       if (Result.isFailure(name)) {
         return no(
           what,
@@ -400,7 +406,7 @@ export const guard = (input: {
   const cats = A.map(
     A.dedupeWith(input.answer.categories, (a, b) => a.rowNumber === b.rowNumber),
     (entry): Judged => {
-      const picked = S.is(Category)(entry.category) ? O.some(entry.category) : categoryFromWord(entry.category)
+      const picked = Category.is(entry.category) ? O.some(entry.category) : categoryFromWord(entry.category)
       const to = O.match(picked, { onNone: () => entry.category, onSome: (category) => categoryWords[category] })
       const what = `Category "${Str.slice(0, 60)(to)}" for row ${entry.rowNumber}`
       const row = O.filter(rowOf(entry.rowNumber), (found) =>
@@ -455,7 +461,7 @@ export const guard = (input: {
     (entry): Judged => {
       const what = `Column "${Str.slice(0, 60)(entry.heading)}" for ${entry.field}`
       const field = entry.field
-      if (!S.is(Field)(field) || !A.some(asked.fieldsWithoutColumn, (open) => open.field === field)) {
+      if (!Field.is(field) || !A.some(asked.fieldsWithoutColumn, (open) => open.field === field)) {
         return no(what, "That field already has a column, or is not a field.")
       }
       const unused = source.review.unusedColumns
@@ -549,3 +555,4 @@ export const offersSuggestions = (
   review.cannot > 0
   || (A.isReadonlyArrayNonEmpty(review.unusedColumns)
     && A.some(review.mapping, (match) => O.isNone(matchedColumn(match))))
+import { withStatics } from "@beep/schema/SchemaUtils"

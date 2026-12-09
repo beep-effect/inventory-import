@@ -21,6 +21,9 @@ import * as Argument from "effect/cli/Argument"
 import * as Command from "effect/cli/Command"
 import * as NetAddress from "effect/net/NetAddress"
 
+import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
+
+import { $I } from "../../../../src/internal/identity.ts"
 import type { ToolRun } from "../../App.service.ts"
 import { App } from "../../App.service.ts"
 import type { ToolUnstarted } from "../../Cli.errors.ts"
@@ -41,11 +44,13 @@ const words = Argument.String("vite-words").pipe(
 )
 const loopback = "127.0.0.1"
 const viteOrigin = (said: string) => Str.match(/Local:\s+(http:\/\/127\.0\.0\.1:\d+)\//)(said).pipe(O.flatMap(A.get(1)))
+const LoopbackPort = S.FiniteFromString.pipe(
+  S.decodeTo(S.Port),
+  $I.annotate("LoopbackPort", { description: "The port from a local server's reported address" }),
+  withStatics((schema) => ({ decodeOption: S.decodeOption(schema) }))
+)
 const chosenPort = (origin: string) =>
-  Str.match(/:(\d+)$/)(origin).pipe(
-    O.flatMap(A.get(1)),
-    O.flatMap(S.decodeOption(S.FiniteFromString.pipe(S.decodeTo(S.Port))))
-  )
+  Str.match(/:(\d+)$/)(origin).pipe(O.flatMap(A.get(1)), O.flatMap(LoopbackPort.decodeOption))
 const availablePort = BunSocketServer.make({ host: loopback, port: 0 }).pipe(
   Effect.mapError(() => CommandFailed.make({ message: "Could not allocate an application port on IPv4 loopback." })),
   Effect.flatMap(({ address }) =>

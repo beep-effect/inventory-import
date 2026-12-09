@@ -1,0 +1,109 @@
+[
+  {
+    "law": "comment-paths",
+    "from": "#1352 3b0f939b8",
+    "to": "#1406 889fb8b31",
+    "changes": 50,
+    "byFile": 24,
+    "redBefore": 2,
+    "byFileOnGreen": 24,
+    "differed": [],
+    "differedOnRed": []
+  },
+  {
+    "law": "literal-aliases",
+    "from": "#1352 3b0f939b8",
+    "to": "#1406 889fb8b31",
+    "changes": 50,
+    "byFile": 24,
+    "redBefore": 22,
+    "byFileOnGreen": 15,
+    "differed": [],
+    "differedOnRed": [
+      "#1366 b50aa29d3",
+      "#1356 c3cb94cea",
+      "#1397 534d9b4c8",
+      "#1404 d3b21fb70",
+      "#1407 64515dec6",
+      "#1408 8582b50c3",
+      "#1409 7f12dca57",
+      "#1398 66bb925a1",
+      "#1399 534e7f997"
+    ]
+  },
+  {
+    "law": "option-identity",
+    "from": "#1352 3b0f939b8",
+    "to": "#1406 889fb8b31",
+    "changes": 50,
+    "byFile": 24,
+    "redBefore": 4,
+    "byFileOnGreen": 22,
+    "differed": [],
+    "differedOnRed": ["#1398 66bb925a1", "#1399 534e7f997"]
+  },
+  {
+    "law": "readonly",
+    "from": "#1352 3b0f939b8",
+    "to": "#1406 889fb8b31",
+    "changes": 50,
+    "byFile": 24,
+    "redBefore": 22,
+    "byFileOnGreen": 15,
+    "differed": [],
+    "differedOnRed": [
+      "#1366 b50aa29d3",
+      "#1356 c3cb94cea",
+      "#1397 534d9b4c8",
+      "#1404 d3b21fb70",
+      "#1407 64515dec6",
+      "#1408 8582b50c3",
+      "#1409 7f12dca57",
+      "#1398 66bb925a1",
+      "#1399 534e7f997"
+    ]
+  },
+  {
+    "law": "test-asserts",
+    "from": "#1352 3b0f939b8",
+    "to": "#1406 889fb8b31",
+    "changes": 50,
+    "byFile": 24,
+    "redBefore": 23,
+    "byFileOnGreen": 15,
+    "differed": [],
+    "differedOnRed": [
+      "#1366 b50aa29d3",
+      "#1356 c3cb94cea",
+      "#1397 534d9b4c8",
+      "#1404 d3b21fb70",
+      "#1407 64515dec6",
+      "#1408 8582b50c3",
+      "#1409 7f12dca57",
+      "#1398 66bb925a1",
+      "#1399 534e7f997"
+    ]
+  },
+  {
+    "law": "test-bodies",
+    "from": "#1352 3b0f939b8",
+    "to": "#1406 889fb8b31",
+    "changes": 50,
+    "byFile": 24,
+    "redBefore": 14,
+    "byFileOnGreen": 20,
+    "differed": [],
+    "differedOnRed": ["#1366 b50aa29d3", "#1356 c3cb94cea", "#1398 66bb925a1", "#1399 534e7f997"]
+  },
+  {
+    "law": "unrun-examples",
+    "from": "#1352 3b0f939b8",
+    "to": "#1406 889fb8b31",
+    "changes": 50,
+    "byFile": 24,
+    "redBefore": 0,
+    "byFileOnGreen": 24,
+    "differed": [],
+    "differedOnRed": []
+  }
+]

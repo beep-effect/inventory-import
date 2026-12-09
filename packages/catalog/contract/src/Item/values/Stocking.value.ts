@@ -83,7 +83,11 @@ export const Stocking = StockingKind.mapMembers(() => Tuple.make(Active, Inactiv
       discontinuedOn: (stocking: Cases): O.Option<IsoDate> =>
         Cases.guards.Discontinued(stocking) ? O.some(stocking.on) : O.none()
     }
-  })
+  }),
+  withStatics((schema) => ({
+    decodeUnknownEffect: S.decodeUnknownEffect(schema),
+    encodeEffect: S.encodeEffect(schema)
+  }))
 )
 export type Stocking = typeof Stocking.Type
 export declare namespace Stocking {

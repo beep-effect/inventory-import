@@ -61,10 +61,12 @@ class ConfirmWriteFields extends S.Opaque<ConfirmWriteFields, { readonly brand: 
   S.Struct(confirmWriteFields).pipe(
     $I.annotate("ConfirmWriteFields", { description: "The rows, counts and item IDs accepted for a confirmed import." })
   )
-) {}
+) {
+  static readonly is = S.is(this)
+}
 // A write as plain values, not the wire class: what `ConfirmWrite` decodes to, so the handler builds one as it is.
 type WriteShape = S.Struct.Type<typeof ConfirmWriteFields.fields>
-const isWrite: (input: unknown) => input is WriteShape = S.is(ConfirmWriteFields)
+const isWrite: (input: unknown) => input is WriteShape = ConfirmWriteFields.is
 
 // What a generated write is drawn from: every field but the ids, and some ids to start from. The rows the plan creates
 // are then counted and one id given to each (a drawn one while they last), so every write generated is one a store
@@ -123,7 +125,9 @@ export class ConfirmWrite extends S.Opaque<ConfirmWrite, { readonly brand: uniqu
       })
     )
     .pipe($I.annotate("ConfirmWrite", { description: "One confirm of an import, as it is written" }))
-) {}
+) {
+  static readonly is = S.is(this)
+}
 export declare namespace ConfirmWrite {
   /**
    * The `ConfirmWrite` shape as it is encoded.

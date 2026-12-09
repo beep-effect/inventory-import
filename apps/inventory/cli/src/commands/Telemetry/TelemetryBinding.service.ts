@@ -13,6 +13,8 @@ import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
+
 import { $I } from "../../../../src/internal/identity.ts"
 import { App } from "../../App.service.ts"
 import type { ToolUnstarted } from "../../Cli.errors.ts"
@@ -22,9 +24,9 @@ const PublishedPort = S.String.pipe(
   S.check(S.isPattern(/^[1-9][0-9]{0,4}$/)),
   S.decodeTo(S.FiniteFromString),
   S.decodeTo(S.Port),
-  $I.annotate("PublishedPort", { description: "The positive decimal port published by the local telemetry project" })
+  $I.annotate("PublishedPort", { description: "The positive decimal port published by the local telemetry project" }),
+  withStatics((schema) => ({ decodeOption: S.decodeOption(schema) }))
 )
-const readPort = S.decodeOption(PublishedPort)
 
 /** A managed worker exited before startup because the collector receipt changed. */
 export const bindingChangedExit = 75
@@ -38,7 +40,7 @@ export const telemetryBinding = Effect.gen(function* () {
   const lease = app.file(".wrangler", "private-telemetry", "exporter.lock")
   const prepare = fs.makeDirectory(directory, { recursive: true, mode: 0o700 })
   const read = fs.readFileString(file).pipe(
-    Effect.map(readPort),
+    Effect.map(PublishedPort.decodeOption),
     Effect.catchIf(
       (error) => error.reason._tag === "NotFound",
       () => Effect.succeedNone
@@ -115,7 +117,7 @@ export const telemetryBinding = Effect.gen(function* () {
 export const publishedPort = (published: string): Effect.Effect<number, CommandFailed> => {
   const host = "127.0.0.1:"
   const address = Str.trim(published)
-  const port = readPort(Str.slice(host.length)(address))
+  const port = PublishedPort.decodeOption(Str.slice(host.length)(address))
   return Str.startsWith(host)(address) && O.isSome(port)
     ? Effect.succeed(port.value)
     : Effect.fail(CommandFailed.make({ message: "Docker did not report one published IPv4 loopback port." }))

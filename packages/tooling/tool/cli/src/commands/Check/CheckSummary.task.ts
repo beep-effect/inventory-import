@@ -4,6 +4,8 @@
  * @packageDocumentation
  */
 
+import * as Util from "node:util"
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Num from "effect/Number"
@@ -13,6 +15,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import type { RepoError } from "../../Cli.errors.ts"
 import type { Entry } from "../../Repo.service.ts"
@@ -36,10 +39,13 @@ export const checkRuns = Effect.fn("Check.runs")(function* (): Effect.fn.Return<
 
 // Logs may include both ANSI colour and turbo's package prefix. Retain the whole diagnostic sentence.
 /** A line number as a log writes it, when an integer holds it: `Number` alone would pass 9007199254740993 on. */
-const lineNumber = S.decodeUnknownOption(S.FiniteFromString.pipe(S.decodeTo(S.Int)))
+const LogLineNumber = S.FiniteFromString.pipe(
+  S.decodeTo(S.Int),
+  withStatics((schema) => ({ decodeUnknownOption: S.decodeUnknownOption(schema) }))
+)
 
 const clean = (text: string) =>
-  Str.trim(Str.replace(/^[@\w/-]+:[a-z][\w:-]*: /i, "")(Str.replace(/\u001b\[[0-?]*[ -/]*[@-~]/g, "")(text)))
+  Str.trim(Str.replace(/^[@\w/-]+:[a-z][\w:-]*: /i, "")(Util.stripVTControlCharacters(text)))
 // The runner's echo of the command (`$ bun ...`) and its closing `error: script "x" exited` say nothing to fix.
 const noise = (text: string) => /^\$ |^error: script "/.test(text)
 // A runner's own verdict on what failed: Vitest's `FAIL` and `×`, an assertion, a TypeScript error, a falsified
@@ -116,10 +122,7 @@ export const checkSummary = Effect.fn("Check.summary")(function* (
         (line) => line.text
       )
       const fromFile = A.isReadonlyArrayEmpty(printed) ? task.logFile : O.none()
-      const log = O.match(fromFile, {
-        onNone: () => repo.relative(companion, repo.root),
-        onSome: (file) => file
-      })
+      const log = O.getOrElse(fromFile, () => repo.relative(companion, repo.root))
       const text = yield* O.match(fromFile, {
         onNone: () => Effect.succeed(A.join(printed, "\n")),
         onSome: () => repo.text(repo.join(repo.root, log)).pipe(Effect.orElseSucceed(() => "Log could not be read"))
@@ -152,7 +155,7 @@ export const checkSummary = Effect.fn("Check.summary")(function* (
             )
           ),
           // A run of digits past a safe integer is no line any editor opens: the diagnostic keeps its file and text.
-          line: O.flatMap(line, lineNumber),
+          line: O.flatMap(line, LogLineNumber.decodeUnknownOption),
           text
         })
       })

@@ -6,11 +6,12 @@
  *
  * @packageDocumentation
  */
+
 import { useAtom } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as Str from "effect/String"
-import * as Atom from "effect/reactivity/Atom"
 
 import { cn } from "cn"
 import { ChevronsUpDown, GripVertical, ListTree, Trash2 } from "lucide-react"
@@ -19,19 +20,8 @@ import * as React from "react"
 import { Badge } from "@inventory/ui/components/badge"
 import { Button } from "@inventory/ui/components/button"
 import { useDirection } from "@inventory/ui/components/direction"
-import {
-  Faceted,
-  FacetedContent,
-  FacetedEmpty,
-  FacetedGroup,
-  FacetedInput,
-  FacetedItem,
-  FacetedItemIndicator,
-  FacetedList,
-  FacetedTrigger
-} from "@inventory/ui/components/faceted"
+import { Faceted, FacetedTrigger } from "@inventory/ui/components/faceted"
 import { Popover, PopoverContent, PopoverTrigger } from "@inventory/ui/components/popover"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@inventory/ui/components/tooltip"
 import {
   Sortable,
   SortableContent,
@@ -39,17 +29,14 @@ import {
   SortableItemHandle,
   SortableOverlay
 } from "@inventory/ui/components/sortable"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@inventory/ui/components/tooltip"
 
+import { groupFieldOpenOf, groupOpenOf } from "./DataTableGroupMenu.atoms.ts"
+import { FieldList } from "./FieldList.component.tsx"
 import { focusAfterDraw } from "./FocusAfterDraw.runtime.ts"
 import { groupIconAlone } from "./GroupMenu.rules.ts"
 import { groupWords } from "./GroupWords.data.ts"
 import { getIsEditableTarget, getIsRemoveKey } from "./MenuKeys.rules.ts"
-
-/** Whether one group menu on screen is open, made for each menu (its `useId`). */
-const menuOpen = Atom.family((_instance: string) => Atom.make(false))
-
-/** One grouping row's field list, open or not, made for each row (its menu's `useId` and its column). */
-const fieldOpen = Atom.family((_instance: string) => Atom.make(false))
 
 /**
  * What {@link DataTableGroupMenu} takes.
@@ -76,33 +63,43 @@ export const DataTableGroupMenu = (props: DataTableGroupMenuProps) => {
   const id = React.useId()
   const labelId = React.useId()
   const descriptionId = React.useId()
-  const [open, setOpen] = useAtom(menuOpen(id))
+  const [open, setOpen] = useAtom(groupOpenOf(id))
   const grouped = !groupIconAlone(props.keys)
 
   // Worked out in each draw: the columns not grouping the rows yet, as the sort menu offers its own.
   const columns = A.filter(props.columns, (column) => !A.contains(props.keys, column.id))
+  // A column by its heading; a key no column has any more by the key itself.
   const labelOf = (key: string) =>
-    A.findFirst(props.columns, column => column.id === key).pipe(O.map(column => column.label), O.getOrElse(() => key))
+    O.match(
+      A.findFirst(props.columns, (column) => column.id === key),
+      { onNone: () => key, onSome: (column) => column.label }
+    )
+
   const removeLabel = (key: string) => `${groupWords.remove.before} ${labelOf(key)} ${groupWords.remove.after}`
 
   const contentId = `${id}-content`
   const content = () => document.getElementById(contentId)
 
   function onAdd() {
-    O.match(A.head(columns), { onNone: () => undefined, onSome: (column) => props.onChange(A.append(props.keys, column.id)) })
+    O.match(A.head(columns), {
+      onNone: () => undefined,
+      onSome: (column) => props.onChange(A.append(props.keys, column.id))
+    })
   }
 
   function onRemove(key: string) {
     const left = A.filter(props.keys, (item) => item !== key)
     // The next grouping's Remove (the one before when the last went), else "Add grouping".
-    const next = A.findFirstIndex(props.keys, item => item === key).pipe(O.flatMap(at => A.get(left, at)), O.orElse(() => A.last(left)))
+    const next = A.findFirstIndex(props.keys, (item) => item === key).pipe(
+      O.flatMap((at) => A.get(left, at)),
+      O.orElse(() => A.last(left))
+    )
     props.onChange(left)
     focusAfterDraw(
       content(),
-      A.appendAll(
-        O.match(next, { onNone: () => [], onSome: (found) => [`[aria-label="${removeLabel(found)}"]`] }),
-        ["[data-group-add]"]
-      )
+      A.appendAll(O.match(next, { onNone: () => [], onSome: (found) => [`[aria-label="${removeLabel(found)}"]`] }), [
+        "[data-group-add]"
+      ])
     )
   }
 
@@ -112,7 +109,11 @@ export const DataTableGroupMenu = (props: DataTableGroupMenuProps) => {
   }
 
   return (
-    <Sortable<string> value={A.fromIterable(props.keys)} onValueChange={props.onChange} getItemValue={(item: string) => item}>
+    <Sortable<string>
+      value={A.fromIterable(props.keys)}
+      onValueChange={props.onChange}
+      getItemValue={(item: string) => item}
+    >
       <Popover open={open} onOpenChange={setOpen}>
         {grouped ? (
           <PopoverTrigger asChild>
@@ -215,9 +216,8 @@ interface GroupItemProps {
 
 // One column of the grouping: its field list, its Remove and its grip.
 const GroupItem = (props: GroupItemProps) => {
-  const dir = useDirection()
   const listboxId = `${props.itemId}-field-listbox`
-  const [open, setOpen] = useAtom(fieldOpen(props.itemId))
+  const [open, setOpen] = useAtom(groupFieldOpenOf(props.itemId))
   return (
     <SortableItem id={props.itemId} value={props.id} asChild>
       <div
@@ -236,7 +236,7 @@ const GroupItem = (props: GroupItemProps) => {
           open={open}
           onOpenChange={setOpen}
           onValueChange={(columnId) => {
-            if (columnId === undefined || Str.isEmpty(columnId)) return
+            if (P.isUndefined(columnId) || Str.isEmpty(columnId)) return
             setOpen(false)
             props.onChange(columnId)
           }}
@@ -247,20 +247,12 @@ const GroupItem = (props: GroupItemProps) => {
               <ChevronsUpDown className="opacity-50" />
             </Button>
           </FacetedTrigger>
-          <FacetedContent dir={dir} id={listboxId} className="w-auto max-w-80 min-w-(--radix-popover-trigger-width)">
-            <FacetedInput placeholder={groupWords.searchFields} />
-            <FacetedList>
-              <FacetedEmpty>{groupWords.noFields}</FacetedEmpty>
-              <FacetedGroup>
-                {A.map(props.columns, (column) => (
-                  <FacetedItem key={column.id} value={column.id} keywords={[column.label]}>
-                    <bdi className="truncate">{column.label}</bdi>
-                    <FacetedItemIndicator />
-                  </FacetedItem>
-                ))}
-              </FacetedGroup>
-            </FacetedList>
-          </FacetedContent>
+          <FieldList
+            id={listboxId}
+            columns={props.columns}
+            searchWords={groupWords.searchFields}
+            noneWords={groupWords.noFields}
+          />
         </Faceted>
         <Button
           aria-controls={props.itemId}
@@ -272,7 +264,10 @@ const GroupItem = (props: GroupItemProps) => {
         >
           <Trash2 />
         </Button>
-        <SortableItemHandle aria-label={`${groupWords.reorder.before} ${props.label} ${groupWords.reorder.after}`} asChild>
+        <SortableItemHandle
+          aria-label={`${groupWords.reorder.before} ${props.label} ${groupWords.reorder.after}`}
+          asChild
+        >
           <Button variant="outline" size="icon" className="shrink-0">
             <GripVertical />
           </Button>

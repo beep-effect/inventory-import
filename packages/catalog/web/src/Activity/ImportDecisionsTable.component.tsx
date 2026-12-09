@@ -6,19 +6,15 @@
  * @packageDocumentation
  */
 
-import { useAtomValue } from "@effect/atom-react"
-import type * as DateTime from "effect/DateTime"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 
 import type { ChangeRecord } from "@inventory/catalog-contract/Import/values/ChangeRecord.value"
-import { registryOf } from "@inventory/client/Api.atoms"
-import { apiNow } from "@inventory/client/Api.runtime"
 import { Code } from "@inventory/ui/Code.component"
-import { whenShort } from "@inventory/ui/Dates.rules"
 import { ProposedValue } from "@inventory/ui/ProposedValue.component"
 
 import { importAddress } from "../Import/ImportAddress.rules.ts"
+import { ActivityDate } from "./ActivityDate.component.tsx"
 import { confidenceOf, proposedBy } from "./ImportDecisions.rules.ts"
 
 /**
@@ -103,13 +99,6 @@ export function ImportDecisionsTableFile(change: ImportDecisionsTableFileProps) 
   )
 }
 
-type ImportDecisionsTableDateProps = { readonly at: DateTime.Utc }
-
-function ImportDecisionsTableDate({ at }: ImportDecisionsTableDateProps) {
-  const registry = useAtomValue(registryOf)
-  return whenShort(at, apiNow(registry))
-}
-
 /**
  * What the when cell takes: its row, one changed value.
  *
@@ -123,5 +112,5 @@ export type ImportDecisionsTableWhenProps = ChangeRecord
  * @category constructors
  */
 export function ImportDecisionsTableWhen(change: ImportDecisionsTableWhenProps) {
-  return <ImportDecisionsTableDate at={change.createdAt} />
+  return <ActivityDate at={change.createdAt} />
 }

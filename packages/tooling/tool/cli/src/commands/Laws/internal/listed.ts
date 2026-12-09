@@ -12,6 +12,7 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
+import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -22,8 +23,9 @@ import type { Line } from "../../../Report.schema.ts"
 import { err, out } from "../../../Report.schema.ts"
 import { readEntries, readLine } from "../../../Text.schema.ts"
 import { $I } from "../../../internal/identity.ts"
+import type { RewriteDraft } from "../../Fix/Fix.schema.ts"
 import type { Stopped } from "./budget.ts"
-import { LawRead, Unread, unreadSentence, unreadable } from "./budget.ts"
+import { LawRead, Unread, unreadable } from "./budget.ts"
 import { hashedKitFiles } from "./kit.ts"
 import type { Ledger } from "./ledger.ts"
 import { Standing, ledgerAgainst, readLedger, standingOf, standingWords } from "./ledger.ts"
@@ -88,6 +90,11 @@ export interface ListedSpec {
   readonly leavesHashedKit: boolean
   /** A narrower source scope, such as the UI packages discovered from their manifests. */
   readonly readsFile?: (file: string) => boolean
+  /**
+   * The narrower scope of a law whose files the UI packages decide, given their source roots (`uiPackages`): whoever
+   * runs its fix reads the roots once and takes this in place of `readsFile` (`scopedToUi`).
+   */
+  readonly readsUi?: (sources: ReadonlyArray<string>) => (file: string) => boolean
   /** The offsets in a file's tree that break the rule, given the file's path, text and comments beside it. */
   readonly offsets: {
     /**
@@ -132,6 +139,81 @@ export interface ListedSpec {
      * ```
      */
     (program: Node, read: ListedSource): ReadonlyArray<number>
+  }
+  /**
+   * The rewrites that repair the places in a file's tree without changing what the code does, from the same tree and
+   * text `offsets` reads, each edit at offsets of that text. A fix drafts them without naming its law: the one-parse
+   * runner adds `check`. A law with none repairs nothing; the runner gives the tree to every law that has one.
+   */
+  readonly fix?: {
+    /**
+     * Data-last. Rewriting each `var` of a parsed file.
+     *
+     * **Example** (Rewriting each `var` of a parsed file)
+     *
+     * ```ts
+     * import * as A from "effect/Array"
+     * import { dual } from "effect/Function"
+     * import * as O from "effect/Option"
+     * import * as Str from "effect/String"
+     * import { RewriteDraft, SpanEdit } from "../../Fix/Fix.schema.ts"
+     * import { emptyChecksSpec } from "../IdiomRules.check.ts"
+     * import type { ListedSource, ListedSpec } from "./listed.ts"
+     * import type { Node } from "./tryCode.ts"
+     * import { parsedAs } from "./tryCode.ts"
+     *
+     * const lets: Exclude<ListedSpec["fix"], undefined> = dual(
+     *   2,
+     *   (_program: Node, read: ListedSource): ReadonlyArray<RewriteDraft> =>
+     *     Str.startsWith("var ")(read.source)
+     *       ? A.of(RewriteDraft.make({ at: 0, what: "let for var", edits: [SpanEdit.make({ start: 0, end: 3, text: "let" })] }))
+     *       : A.empty()
+     * )
+     * const file = "counts.ts"
+     * const source = "var count = 1"
+     * const parsed = parsedAs({ file, source })
+     * const program = O.getOrThrow(parsed.program)
+     * const read = { file, source, comments: parsed.comments }
+     * const spec: ListedSpec = { ...emptyChecksSpec, fix: lets }
+     * const drafts = spec.fix?.(read)(program) ?? []
+     * A.length(drafts) // => 1
+     * ```
+     */
+    (read: ListedSource): (program: Node) => ReadonlyArray<RewriteDraft>
+    /**
+     * Data-first. Leaving a file with no place to repair.
+     *
+     * **Example** (Leaving a file with no place to repair)
+     *
+     * ```ts
+     * import * as A from "effect/Array"
+     * import { dual } from "effect/Function"
+     * import * as O from "effect/Option"
+     * import * as Str from "effect/String"
+     * import { RewriteDraft, SpanEdit } from "../../Fix/Fix.schema.ts"
+     * import { emptyChecksSpec } from "../IdiomRules.check.ts"
+     * import type { ListedSource, ListedSpec } from "./listed.ts"
+     * import type { Node } from "./tryCode.ts"
+     * import { parsedAs } from "./tryCode.ts"
+     *
+     * const lets: Exclude<ListedSpec["fix"], undefined> = dual(
+     *   2,
+     *   (_program: Node, read: ListedSource): ReadonlyArray<RewriteDraft> =>
+     *     Str.startsWith("var ")(read.source)
+     *       ? A.of(RewriteDraft.make({ at: 0, what: "let for var", edits: [SpanEdit.make({ start: 0, end: 3, text: "let" })] }))
+     *       : A.empty()
+     * )
+     * const file = "counts.ts"
+     * const source = "let count = 1"
+     * const parsed = parsedAs({ file, source })
+     * const program = O.getOrThrow(parsed.program)
+     * const read = { file, source, comments: parsed.comments }
+     * const spec: ListedSpec = { ...emptyChecksSpec, fix: lets }
+     * const drafts = spec.fix?.(program, read) ?? []
+     * A.length(drafts) // => 0
+     * ```
+     */
+    (program: Node, read: ListedSource): ReadonlyArray<RewriteDraft>
   }
   /** The files that may hold places for good, each with its number and reason. */
   readonly exceptions: ReadonlyArray<ListedException>
@@ -195,6 +277,9 @@ export const listedPlaces = {
   )
 }
 
+/** How a listed file's number moved, and what to do. */
+const movedWords = S.String.pipe(S.annotateKey({ description: "How it moved, and what to do" }))
+
 /**
  * The file, ledger standing and explanation used by laws that count places in a file.
  *
@@ -203,7 +288,50 @@ export const listedPlaces = {
 export const standingFindingFields = (fileDescription = "A listed file whose number of places moved") => ({
   file: S.String.pipe(S.annotateKey({ description: fileDescription })),
   standing: Standing.pipe(S.annotateKey({ description: "How its number stands against the ledger's" })),
-  words: S.String.pipe(S.annotateKey({ description: "How it moved, and what to do" }))
+  words: movedWords
+})
+
+/**
+ * The file, whether its number grew, and explanation used by laws that count places in a file and say only whether
+ * the number grew.
+ *
+ * @category constructors
+ */
+export const grewFindingFields = (fileDescription: string) => ({
+  file: S.String.pipe(S.annotateKey({ description: fileDescription })),
+  grew: S.Boolean.pipe(
+    S.annotateKey({ description: "Whether its number rose above the ledger's, which is code that breaks the rule" })
+  ),
+  words: movedWords
+})
+
+/**
+ * The field of what a ledger says against the files and against main, for a law whose finding names no schema for
+ * it.
+ *
+ * @category constants
+ */
+export const ledgerSaidCase = () => ({
+  said: S.String.pipe(S.annotateKey({ description: "What the ledger says against the files and against main" }))
+})
+
+/**
+ * The field of what git said when it could not list the files, for a law whose finding names no schema for it.
+ *
+ * @category constants
+ */
+export const unlistedCase = () => ({
+  why: S.String.pipe(S.annotateKey({ description: "What git said when it could not list the files" }))
+})
+
+/**
+ * The fields of a comment that silences a rule: its place and its directive, as written.
+ *
+ * @category constants
+ */
+export const silencedCase = () => ({
+  place: S.String.pipe(S.annotateKey({ description: "The file and line of the comment, as file:line" })),
+  directive: S.String.pipe(S.annotateKey({ description: "The comment's directive, as written" }))
 })
 
 /**
@@ -217,6 +345,27 @@ export const unreadFindingCase = () => ({
 })
 
 /**
+ * The field of a place that breaks a law's rule: its file and line.
+ *
+ * @category constants
+ */
+export const placeAtCase = () => ({
+  place: S.String.pipe(S.annotateKey({ description: "The file and line, as file:line" }))
+})
+
+/**
+ * The cases every law with a ledger answers with beside its own: `ledgerLawCases`, a listed file whose number moved
+ * (`fileDescription` names that file) and a file it could not read.
+ *
+ * @category constructors
+ */
+export const ledgerLawFindingCases = (fileDescription?: string) => ({
+  ...ledgerLawCases,
+  Standing: standingFindingFields(fileDescription),
+  Unread: unreadFindingCase()
+})
+
+/**
  * What a law with a list of today's files finds
  *
  * **Details**
@@ -227,12 +376,8 @@ export const unreadFindingCase = () => ({
  */
 export const ListedFinding = S.TaggedUnion({
   Clean: {},
-  ...ledgerLawCases,
-  At: {
-    place: S.String.pipe(S.annotateKey({ description: "The file and line, as file:line" }))
-  },
-  Standing: standingFindingFields(),
-  Unread: unreadFindingCase()
+  At: placeAtCase(),
+  ...ledgerLawFindingCases()
 }).pipe($I.annotate("ListedFinding", { description: "What a law with a list of today's files finds" }))
 
 export type ListedFinding = typeof ListedFinding.Type
@@ -433,7 +578,118 @@ export declare namespace ListedFinding {
     | Unread.Encoded
 }
 
+/**
+ * The encoded cases every law with a ledger shares, whatever it reads: a heading, files git could not list, a listed
+ * file whose number moved and what the ledger says. A law's own `Encoded` adds its clean case and its places.
+ *
+ * @category models
+ */
+export type LedgerCasesEncoded =
+  | ListedFinding.Broken.Encoded
+  | ListedFinding.Unheld.Encoded
+  | ListedFinding.Unlisted.Encoded
+  | ListedFinding.Standing.Encoded
+  | ListedFinding.Ledger.Encoded
+
+/**
+ * The encoded cases of `ledgerLawFindingCases`: `LedgerCasesEncoded` and a file the law could not read.
+ *
+ * @category models
+ */
+export type LedgerLawEncoded = LedgerCasesEncoded | ListedFinding.Unread.Encoded
+
 const isCode = (file: string) => Str.match(/\.[cm]?[jt]sx?$/)(file).pipe(O.isSome)
+
+/** Whether a law's own narrower scope takes a file: every file when it has none. */
+const narrowedTo =
+  (spec: Pick<ListedSpec, "readsFile">) =>
+  (file: string): boolean =>
+    O.match(O.fromUndefinedOr(spec.readsFile), { onNone: () => true, onSome: (reads) => reads(file) })
+
+/**
+ * Whether a law reads a file: the one scope its run over the tree lists and its fix is given.
+ *
+ * **Details**
+ *
+ * The file, from the root, is code, sits in no folder of `leftOut`, is not one of `hashedKit` (the files beep-effect's
+ * kit holds by their hashes) when the law leaves the kit out, and passes `readsFile` when the law has one. The law's
+ * exceptions are not read here.
+ *
+ * @category predicates
+ */
+export const readsFileOf: {
+  /**
+   * Data-last. Leaving a folder the law leaves out.
+   *
+   * **Example** (Leaving a folder the law leaves out)
+   *
+   * ```ts
+   * import { emptyChecksSpec } from "../IdiomRules.check.ts"
+   * import { readsFileOf } from "./listed.ts"
+   *
+   * readsFileOf({ file: "vendor/a.ts", hashedKit: [] })(emptyChecksSpec) // => false
+   * ```
+   */
+  (at: { readonly file: string; readonly hashedKit: ReadonlyArray<string> }): (spec: ListedSpec) => boolean
+  /**
+   * Data-first. Reading a file of code.
+   *
+   * **Example** (Reading a file of code)
+   *
+   * ```ts
+   * import { emptyChecksSpec } from "../IdiomRules.check.ts"
+   * import { readsFileOf } from "./listed.ts"
+   *
+   * readsFileOf(emptyChecksSpec, { file: "src/a.ts", hashedKit: [] }) // => true
+   * ```
+   */
+  (spec: ListedSpec, at: { readonly file: string; readonly hashedKit: ReadonlyArray<string> }): boolean
+} = dual(
+  2,
+  (spec: ListedSpec, at: { readonly file: string; readonly hashedKit: ReadonlyArray<string> }): boolean =>
+    isCode(at.file) &&
+    !A.some(spec.leftOut, (path) => Str.startsWith(path)(at.file)) &&
+    !(spec.leavesHashedKit && A.contains(at.hashedKit, at.file)) &&
+    narrowedTo(spec)(at.file)
+)
+
+/**
+ * A law with its scope narrowed to the UI packages whose source roots are `sources`, when the UI packages decide its
+ * files: its `readsUi` given the roots, in place of `readsFile`. Any other law is given back as it is.
+ *
+ * @category combinators
+ */
+export const scopedToUi: {
+  /**
+   * Data-last. Reading a component file of a UI package.
+   *
+   * **Example** (Reading a component file of a UI package)
+   *
+   * ```ts
+   * import { propsTypesSpec } from "../PropsTypes.check.ts"
+   * import { readsFileOf, scopedToUi } from "./listed.ts"
+   *
+   * const file = "packages/review/src/Region/Panel.component.tsx"
+   * readsFileOf(scopedToUi(["packages/review/src/"])(propsTypesSpec), { file, hashedKit: [] }) // => true
+   * ```
+   */
+  (sources: ReadonlyArray<string>): (spec: ListedSpec) => ListedSpec
+  /**
+   * Data-first. Giving back a law the UI packages do not scope.
+   *
+   * **Example** (Giving back a law the UI packages do not scope)
+   *
+   * ```ts
+   * import { emptyChecksSpec } from "../IdiomRules.check.ts"
+   * import { scopedToUi } from "./listed.ts"
+   *
+   * scopedToUi(emptyChecksSpec, ["packages/review/src/"]) === emptyChecksSpec // => true
+   * ```
+   */
+  (spec: ListedSpec, sources: ReadonlyArray<string>): ListedSpec
+} = dual(2, (spec: ListedSpec, sources: ReadonlyArray<string>): ListedSpec =>
+  spec.readsUi === undefined ? spec : { ...spec, readsFile: spec.readsUi(sources) }
+)
 
 /**
  * The lines of one file that break the rule `offsets` reads, or where and why it was not read.
@@ -508,15 +764,108 @@ export const readListed: {
 )
 
 /**
- * The lines printed by ledger-backed laws for a changed standing, ledger message or unread file.
+ * The line of a law that could not ask git for its files, with what git said.
+ *
+ * @category formatting
+ */
+export const unlistedLine = ({ why }: { readonly why: string }): Line =>
+  err(`git could not list the files, so none was checked: ${why}`)
+
+/**
+ * The lines printed by ledger-backed laws for files git could not list, a changed standing, a ledger message or an
+ * unread file.
  *
  * @category constants
  */
 export const ledgerFindingLines = {
-  Standing: ({ file, words }: ListedFinding.Standing) => err(`${file}  ${words}`),
-  Ledger: ({ said }: ListedFinding.Ledger) => err(said),
+  Unlisted: unlistedLine,
+  Standing: ({ file, words }: { readonly file: string; readonly words: string }) => err(`${file}  ${words}`),
+  Ledger: ({ said }: { readonly said: string }) => err(said),
   Unread: ({ place, why }: ListedFinding.Unread) => err(`${place}  ${why}`)
 }
+
+/**
+ * The parts of a ledger law's finding union that `answeredFindings` reads: its type, which finding is a place that
+ * breaks the rule or a listed file whose number grew, and the two headings that go before them.
+ *
+ * @category models
+ */
+export interface AnsweredLaw<Finding> {
+  readonly Type: Finding
+  readonly guards: {
+    readonly At: (finding: unknown) => boolean
+    readonly Standing: (finding: unknown) => finding is { readonly standing: Standing }
+  }
+  readonly cases: {
+    readonly Broken: { readonly make: (input: {}) => Finding }
+    readonly Unheld: { readonly make: (input: {}) => Finding }
+  }
+}
+
+/**
+ * What a ledger law found: its problems, and the finding it answers with when there are none.
+ *
+ * @category models
+ */
+export interface Answered<Finding> {
+  readonly problems: ReadonlyArray<Finding>
+  readonly clean: Finding
+}
+
+/**
+ * A ledger law's answer: its problems under the heading they earn, or its clean finding when there are none. A place
+ * that breaks the rule, or a listed file whose number grew, makes the heading `Broken`; any other problem only means
+ * the ledger, or what the law reads, does not hold, so the heading is `Unheld`.
+ *
+ * @category combinators
+ */
+export const answeredFindings: {
+  /**
+   * Data-last: the law first, for a pipe over what it found.
+   *
+   * **Example** (Answering clean when nothing was found)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import { pipe } from "effect/Function"
+   * import { ListedFinding, answeredFindings } from "./listed.ts"
+   *
+   * const found = pipe({ problems: [], clean: ListedFinding.cases.Clean.make({}) }, answeredFindings(ListedFinding))
+   * A.map(found, (finding) => finding._tag) // => ["Clean"]
+   * ```
+   */
+  <Finding>(law: AnsweredLaw<Finding>): (self: Answered<Finding>) => ReadonlyArray<Finding>
+  /**
+   * Data-first: what the law found, then the law.
+   *
+   * **Example** (Heading a place that breaks the rule)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import { ListedFinding, answeredFindings } from "./listed.ts"
+   *
+   * const found = answeredFindings(
+   *   { problems: [ListedFinding.cases.At.make({ place: "a.ts:3" })], clean: ListedFinding.cases.Clean.make({}) },
+   *   ListedFinding
+   * )
+   * A.map(found, (finding) => finding._tag) // => ["Broken", "At"]
+   * ```
+   */
+  <Finding>(self: Answered<Finding>, law: AnsweredLaw<Finding>): ReadonlyArray<Finding>
+} = dual(2, <Finding>(self: Answered<Finding>, law: AnsweredLaw<Finding>): ReadonlyArray<Finding> =>
+  A.isReadonlyArrayNonEmpty(self.problems)
+    ? A.prepend(
+        self.problems,
+        A.some(
+          self.problems,
+          (problem) =>
+            law.guards.At(problem) || (law.guards.Standing(problem) && Standing.guards.Grew(problem.standing))
+        )
+          ? law.cases.Broken.make({})
+          : law.cases.Unheld.make({})
+      )
+    : A.of(self.clean)
+)
 
 /**
  * Read each file and compare its finding count with the ledger. An unread file keeps every diagnostic because its
@@ -578,7 +927,6 @@ export const listedSentence = (spec: ListedSpec): ((finding: ListedFinding) => L
     Clean: () => out(`${spec.check} OK  ${spec.rule} (${notRead})`),
     Broken: () => err(`${spec.check} FAIL  not ${spec.rule}. Write what each line says instead (${notRead}):`),
     Unheld: () => err(`${spec.check} FAIL  its ledger, or what it reads, does not hold (${notRead}):`),
-    Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
     At: ({ place }) => err(`${place}  ${spec.instead}`),
     ...ledgerFindingLines
   })
@@ -772,13 +1120,18 @@ export const listedFiles = Effect.fn("listed.listedFiles")(function* (
   spec: ListedSpec
 ): Effect.fn.Return<Result.Result<ReadonlyArray<string>, string>, RepoError, Repo> {
   const hashed = spec.leavesHashedKit ? yield* hashedKitFiles() : []
-  return yield* codeFiles(
-    (file) =>
-      !A.some(spec.leftOut, (path) => Str.startsWith(path)(file)) &&
-      !A.contains(hashed, file) &&
-      (spec.readsFile === undefined || spec.readsFile(file))
-  )
+  return yield* committedFiles((file) => readsFileOf(spec, { file, hashedKit: hashed }))
 })
+
+/** The files a run reads: the ones named, when the caller named any, else every file listed. */
+const namedIn = ({
+  asked,
+  listed
+}: {
+  readonly asked: ReadonlyArray<string>
+  readonly listed: ReadonlyArray<string>
+}): ReadonlyArray<string> =>
+  A.isReadonlyArrayNonEmpty(asked) ? A.filter(listed, (file) => A.contains(asked, file)) : listed
 
 /**
  * Runs `law.spec`'s law over the code files git would commit that `law.only` names (paths from the working directory or
@@ -788,31 +1141,97 @@ export const listedFiles = Effect.fn("listed.listedFiles")(function* (
  *
  * @category programs
  */
-export const listedLawOf = Effect.fn("listed.listedLawOf")(function* (law: {
+export const listedLawOf = (law: {
   readonly spec: ListedSpec
   readonly only: ReadonlyArray<string>
-}): Effect.fn.Return<ReadonlyArray<ListedFinding>, RepoError, Repo> {
-  const { spec, only } = law
-  const repo = yield* Repo
-  const refused = (problems: ReadonlyArray<ListedFinding>) =>
-    A.prepend<ListedFinding, ListedFinding>(
+}): Effect.Effect<ReadonlyArray<ListedFinding>, RepoError, Repo> =>
+  listedRun({ spec: law.spec, only: law.only, changed: O.none() })
+
+/**
+ * Runs `law.spec`'s law by file: over the files `law.changed` names (paths from the root, since the commit its ledger is
+ * compared with, a deleted file and both names of a move among them), against main's ledger. Each named file is held
+ * as the run over the whole tree holds it, a number that fell included, and the ledger's lines for the named files
+ * are compared with main's (`ledgerAgainst`); a file not named is not read. It gives the whole run's verdict only
+ * while nothing else it reads changed (its ledger, its source, what lists or routes its files): the caller runs it
+ * whole then (`LawsByFile.rules.ts`).
+ *
+ * @category programs
+ */
+export const listedLawByFile = (law: {
+  readonly spec: ListedSpec
+  readonly changed: ReadonlyArray<string>
+}): Effect.Effect<ReadonlyArray<ListedFinding>, RepoError, Repo> =>
+  listedRun({ spec: law.spec, only: [], changed: O.some(law.changed) })
+
+/** The findings of a refused run, under its verdict: broken where a place is new or a number grew, else unheld. */
+const refusedWith = (problems: ReadonlyArray<ListedFinding>): ReadonlyArray<ListedFinding> =>
+  A.prepend<ListedFinding, ListedFinding>(
+    problems,
+    A.some(
       problems,
-      A.some(
-        problems,
-        (problem) =>
-          ListedFinding.guards.At(problem) ||
-          (ListedFinding.guards.Standing(problem) && Standing.guards.Grew(problem.standing))
-      )
-        ? ListedFinding.cases.Broken.make({})
-        : ListedFinding.cases.Unheld.make({})
+      (problem) =>
+        ListedFinding.guards.At(problem) ||
+        (ListedFinding.guards.Standing(problem) && Standing.guards.Grew(problem.standing))
     )
+      ? ListedFinding.cases.Broken.make({})
+      : ListedFinding.cases.Unheld.make({})
+  )
+
+/** What main's ledger says against `run.now`, over the files the law reads; nothing for a law with no ledger. */
+const againstMain = (run: {
+  readonly spec: ListedSpec
+  readonly now: Ledger
+  readonly files: ReadonlyArray<string>
+}): Effect.Effect<ReadonlyArray<string>, RepoError, Repo> =>
+  O.match(run.spec.ledger, {
+    onNone: () => Effect.succeed(A.empty<string>()),
+    onSome: (path) => ledgerAgainst({ path, now: run.now, files: run.files })
+  })
+
+/**
+ * What a run reads. Named on the command line (`named`): what an edit is answered with at once. By file (`changed`):
+ * as the whole run holds each file, and a change that names no file the law reads reads none; `held` is then the
+ * ledger's lines for the changed files, and otherwise the whole ledger.
+ */
+const scopeOf = (run: {
+  readonly changed: O.Option<ReadonlyArray<string>>
+  readonly only: ReadonlyArray<string>
+  readonly listed: ReadonlyArray<string>
+}): {
+  readonly named: boolean
+  readonly files: ReadonlyArray<string>
+  readonly held: (ledger: Ledger) => Ledger
+} =>
+  O.match(run.changed, {
+    onNone: () => ({
+      named: A.isReadonlyArrayNonEmpty(run.only),
+      files: namedIn({ asked: run.only, listed: run.listed }),
+      held: (ledger: Ledger) => ledger
+    }),
+    onSome: (changed) => ({
+      named: false,
+      files: A.filter(run.listed, (file) => A.contains(changed, file)),
+      held: (ledger: Ledger) => R.filter(ledger, (_, file: string) => A.contains(changed, file))
+    })
+  })
+
+/** A listed law over the whole tree, the files named on the command line, or the files changed since main. */
+const listedRun = Effect.fn("listed.listedLawOf")(function* (law: {
+  readonly spec: ListedSpec
+  readonly only: ReadonlyArray<string>
+  readonly changed: O.Option<ReadonlyArray<string>>
+}): Effect.fn.Return<ReadonlyArray<ListedFinding>, RepoError, Repo> {
+  const { spec, only, changed } = law
+  const repo = yield* Repo
   const ledger = O.isSome(spec.ledger) ? yield* readLedger(spec.ledger.value) : Result.succeed<Ledger>({})
-  if (Result.isFailure(ledger)) return refused([ListedFinding.cases.Ledger.make({ said: ledger.failure })])
+  if (Result.isFailure(ledger)) return refusedWith([ListedFinding.cases.Ledger.make({ said: ledger.failure })])
   const listed = yield* listedFiles(spec)
-  if (Result.isFailure(listed)) return refused([ListedFinding.cases.Unlisted.make({ why: listed.failure })])
-  const asked = A.map(only, (file) => repo.relative(repo.resolve(repo.cwd, file), repo.root))
-  const named = A.isReadonlyArrayNonEmpty(asked)
-  const files = named ? A.filter(listed.success, (file) => A.contains(asked, file)) : listed.success
+  if (Result.isFailure(listed)) return refusedWith([ListedFinding.cases.Unlisted.make({ why: listed.failure })])
+  const { named, files, held } = scopeOf({
+    changed,
+    listed: listed.success,
+    only: A.map(only, (file) => repo.relative(repo.resolve(repo.cwd, file), repo.root))
+  })
   const found = yield* Effect.forEach(
     files,
     (file) =>
@@ -820,7 +1239,7 @@ export const listedLawOf = Effect.fn("listed.listedLawOf")(function* (law: {
         const read = readListed({ file, source }, spec.offsets)
         return LawRead.$match(read, {
           Stopped: ({ line, unread }) =>
-            A.of(ListedFinding.cases.Unread.make({ place: `${file}:${line}`, why: unreadSentence(unread) })),
+            A.of(ListedFinding.cases.Unread.make({ place: `${file}:${line}`, why: Unread.unreadSentence(unread) })),
           Read: ({ found }) => {
             const excepted = exceptedIn(spec)(file)
             if (A.length(found) < excepted) {
@@ -856,14 +1275,14 @@ export const listedLawOf = Effect.fn("listed.listedLawOf")(function* (law: {
       }),
     { concurrency: 1 }
   )
-  const against =
-    named || O.isNone(spec.ledger) ? [] : yield* ledgerAgainst({ path: spec.ledger.value, now: ledger.success, files })
+  // By file, the ledger's lines for the named files are compared with main's, against every file the law reads.
+  const against = named ? [] : yield* againstMain({ spec, now: held(ledger.success), files: listed.success })
   const problems = A.appendAll(
     A.map(against, (said) => ListedFinding.cases.Ledger.make({ said })),
     A.flatten(found)
   )
   return A.isReadonlyArrayNonEmpty(problems)
-    ? refused(problems)
+    ? refusedWith(problems)
     : A.of<ListedFinding>(ListedFinding.cases.Clean.make({}))
 })
 

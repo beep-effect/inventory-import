@@ -49,6 +49,7 @@ import {
 import { IncompleteCacheSettings } from "@beep/infra/TurboCache"
 
 import ciWorkflow from "../../../.github/workflows/ci.yml?raw"
+import fallowWorkflow from "../../../.github/workflows/fallow.yml?raw"
 import holdWorkflow from "../../../.github/workflows/hold.yml?raw"
 import { refusalsAsConfig } from "../src/internal/deployment.ts"
 import { StagingIsolationRefused } from "../src/internal/staging.ts"
@@ -137,6 +138,9 @@ const readSecret = (value: unknown) =>
   )
 
 const mainOnly = { customBranchPolicies: ["main"] }
+
+/** Main and the merge queue's groups of main: a merge group writes the shared cache. */
+const mainAndQueue = { customBranchPolicies: ["main", "gh-readonly-queue/main/*"] }
 
 const resourceProps: {
   (id: string): (stack: Alchemy.Stack["Service"]) => unknown
@@ -254,12 +258,12 @@ layer(
   )
 
   it.effect(
-    "gives only the main-only cache environment its write token",
+    "gives its write token only to the cache environment that main and the merge queue's groups may use",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Config.ConfigError, Effect.Services<typeof declarations>> {
       const stack = yield* declarations
       expect(resourceProps(stack, "TurboCacheWrite")).toMatchObject({
         name: "turbo-cache-write",
-        deploymentBranchPolicy: mainOnly
+        deploymentBranchPolicy: mainAndQueue
       })
     })
   )
@@ -279,18 +283,27 @@ layer(
         O.map(holdJob, ([, name]) => name),
         holdName
       )
+      const reviewName = "Fallow similar code review"
+      const reviewJob = Str.match(/^  similar-code-review:\r?\n    name: ([^\r\n]+)/m)(fallowWorkflow)
+      assertSome(
+        O.map(reviewJob, ([, name]) => name),
+        reviewName
+      )
       expect([checkName, proofsName]).toEqual(["Check, test and build", "Proofs and search of the model"])
       expect(resourceProps(stack, "Main")).toMatchObject({
         target: "branch",
         enforcement: "active",
         conditions: { include: ["~DEFAULT_BRANCH"] },
-        bypassActors: adminBypass,
         pullRequest: { requiredApprovingReviewCount: 0 },
         mergeQueue: { mergeMethod: "MERGE", maxEntriesToBuild: 5, groupingStrategy: "ALLGREEN" },
-        requiredStatusChecks: { checks: [{ context: checkName }, { context: proofsName }, { context: holdName }] },
+        requiredStatusChecks: {
+          checks: [{ context: checkName }, { context: proofsName }, { context: holdName }, { context: reviewName }]
+        },
         deletion: true,
         nonFastForward: true
       })
+      // No one bypasses the rule on main, an admin neither.
+      expect(resourceProps(stack, "Main")).not.toHaveProperty("bypassActors")
       expect(resourceProps(stack, "ReleaseTags")).toMatchObject({
         target: "tag",
         enforcement: "active",
@@ -324,6 +337,24 @@ layer(
         conditions: { include: ["refs/heads/reference"] },
         deletion: true,
         nonFastForward: true
+      })
+    })
+  )
+
+  it.effect(
+    "lets only the merge queue make or move its branches, which may use the cache's write environment",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Config.ConfigError, Effect.Services<typeof declarations>> {
+      const stack = yield* declarations
+      expect(resourceProps(stack, "MergeQueueBranches")).toEqual({
+        owner: "beep-effect",
+        repository: "inventory-import",
+        name: "merge queue branches",
+        target: "branch",
+        enforcement: "active",
+        conditions: { include: ["refs/heads/gh-readonly-queue/**/*"] },
+        bypassActors: [{ actorType: "Integration", actorId: 262318, bypassMode: "always" }],
+        creation: true,
+        update: true
       })
     })
   )

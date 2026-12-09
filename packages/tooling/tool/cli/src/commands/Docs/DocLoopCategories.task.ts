@@ -11,13 +11,19 @@ import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { DocPackage } from "./DocExtract.service.ts"
 import { DocExtractor } from "./DocExtract.service.ts"
 import type { DocReviewTarget } from "./DocLoopReview.schema.ts"
 
-const digestLedger = S.String.check(S.isPattern(/^[a-f0-9]{64}$/)).pipe(S.Array, S.fromJsonString)
+const DigestLedger = S.String.check(S.isPattern(/^[a-f0-9]{64}$/)).pipe(
+  S.Array,
+  S.fromJsonString,
+  withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec), encodeEffect: S.encodeEffect(codec) }))
+)
 const encoder = new TextEncoder()
 
 /**
@@ -39,7 +45,7 @@ export const readCategoryLedger = Effect.fn("Docs.readCategoryLedger")(function*
   const path = repo.join(repo.root, file)
   if (!(yield* repo.exists(path))) return { before: null, hashes: [] }
   const before = yield* repo.text(path)
-  const hashes = yield* S.decodeEffect(digestLedger)(before).pipe(
+  const hashes = yield* DigestLedger.decodeEffect(before).pipe(
     Effect.mapError((error) => RepoError.make({ path: file, message: error.message }))
   )
   return { before, hashes }
@@ -54,7 +60,7 @@ export const encodeCategoryLedger = Effect.fn("Docs.encodeCategoryLedger")(funct
   readonly file: string
   readonly hashes: ReadonlyArray<string>
 }): Effect.fn.Return<string, RepoError> {
-  const json = yield* S.encodeEffect(digestLedger)(A.sort(A.dedupe(input.hashes), Order.String)).pipe(
+  const json = yield* DigestLedger.encodeEffect(A.sort(A.dedupe(input.hashes), Order.String)).pipe(
     Effect.mapError((error) => RepoError.make({ path: input.file, message: error.message }))
   )
   return `${json}\n`

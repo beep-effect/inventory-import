@@ -29,8 +29,8 @@ import {
   stateStoreFailed,
   stop
 } from "./InfraSetup.rules.ts"
-import type { Found, SetupOptions, SetupStopped, Step } from "./InfraSetup.schema.ts"
-import { PreviewAccount, Provider, Role, roleWords, updateFound } from "./InfraSetup.schema.ts"
+import type { SetupOptions, SetupStopped, Step } from "./InfraSetup.schema.ts"
+import { Found, PreviewAccount, Provider, Role } from "./InfraSetup.schema.ts"
 import { accountOf, accountSaid, profileOf } from "./InfraSetupSteps.rules.ts"
 import { Workstation } from "./Workstation.service.ts"
 
@@ -57,7 +57,7 @@ const providerPick: (picked: { readonly account: string; readonly role: Role }) 
   role
 }) =>
   Provider.match({
-    Cloudflare: () => `, and if Alchemy asks which account, pick${account} (the ${roleWords(role)} account)`,
+    Cloudflare: () => `, and if Alchemy asks which account, pick${account} (the ${Role.roleWords(role)} account)`,
     GitHub: () => "; for GitHub pick gh-cli",
     "1Password": () => ". For Alchemy’s 1Password provider, choose the configured service account"
   })
@@ -293,7 +293,7 @@ const checkNamedAccount = Effect.fn("InfraSetup.checkNamedAccount")(function* ({
   const namedAccount = accountOf(found, role)
   if (O.isSome(namedAccount) && namedAccount.value.id !== id) {
     return yield* stop(
-      `Profile "${name}" deploys into the account ${id}, not "${namedAccount.value.name}" (${namedAccount.value.id}), the one named for ${roleWords(role)}: a yes to the questions would be about one account and the deploy would go into the other. ${reconnect(name)}`
+      `Profile "${name}" deploys into the account ${id}, not "${namedAccount.value.name}" (${namedAccount.value.id}), the one named for ${Role.roleWords(role)}: a yes to the questions would be about one account and the deploy would go into the other. ${reconnect(name)}`
     )
   }
 })
@@ -424,7 +424,7 @@ const profileAccountChecked: {
     const strict = has(options.sizes, "staging") || has(options.sizes, "production")
     yield* checkZoneAccount({ account, strict })
     if (strict) yield* checkOtherProfile({ account, options })
-    const checked = updateFound(found, {
+    const checked = Found.update(found, {
       held: Role.is.Preview(role) ? { ...found.held, preview: held } : { ...found.held, production: held }
     })
     yield* workstation.say(
@@ -451,10 +451,10 @@ export const profile: {
    * import * as Layer from "effect/Layer"
    * import { options } from "../../../test/support/infraOptions.ts"
    * import { profile } from "./InfraSetupProfile.task.ts"
-   * import { initialFound, PreviewAccount, Step } from "./InfraSetup.schema.ts"
+   * import { Found, PreviewAccount, Step } from "./InfraSetup.schema.ts"
    * import { Workstation, workstationAnswer } from "./Workstation.service.ts"
    *
-   * const found = initialFound({ preview: PreviewAccount.cases.Unchosen.make({}) })
+   * const found = Found.initial({ preview: PreviewAccount.cases.Unchosen.make({}) })
    * const step = Step.cases.Profile.make({ role: "Preview", github: false, onePassword: false })
    * const response = workstationAnswer({ code: 1, stdout: "", stderr: "offline" })
    * const host = Layer.mock(Workstation)({
@@ -480,10 +480,10 @@ export const profile: {
    * import * as Str from "effect/String"
    * import { options } from "../../../test/support/infraOptions.ts"
    * import { profile } from "./InfraSetupProfile.task.ts"
-   * import { initialFound, PreviewAccount, Step } from "./InfraSetup.schema.ts"
+   * import { Found, PreviewAccount, Step } from "./InfraSetup.schema.ts"
    * import { Workstation, workstationAnswer } from "./Workstation.service.ts"
    *
-   * const found = initialFound({ preview: PreviewAccount.cases.Unchosen.make({}) })
+   * const found = Found.initial({ preview: PreviewAccount.cases.Unchosen.make({}) })
    * const step = Step.cases.Profile.make({ role: "Preview", github: false, onePassword: false })
    * const host = Layer.mock(Workstation)({
    *   say: () => Effect.void,
@@ -524,10 +524,10 @@ export const stateStore: {
    * import * as Layer from "effect/Layer"
    * import { options } from "../../../test/support/infraOptions.ts"
    * import { stateStore } from "./InfraSetupProfile.task.ts"
-   * import { initialFound, PreviewAccount } from "./InfraSetup.schema.ts"
+   * import { Found, PreviewAccount } from "./InfraSetup.schema.ts"
    * import { Workstation } from "./Workstation.service.ts"
    *
-   * const found = initialFound({ preview: PreviewAccount.cases.Unchosen.make({}) })
+   * const found = Found.initial({ preview: PreviewAccount.cases.Unchosen.make({}) })
    * const host = Layer.mock(Workstation)({ say: () => Effect.void, confirm: () => Effect.succeed(false) })
    * const failure = await Effect.runPromise(stateStore(options(), found)("Preview").pipe(Effect.flip, Effect.provide(host)))
    * failure._tag // => "SetupStopped"
@@ -546,10 +546,10 @@ export const stateStore: {
    * import * as P from "effect/Predicate"
    * import { options } from "../../../test/support/infraOptions.ts"
    * import { stateStore } from "./InfraSetupProfile.task.ts"
-   * import { initialFound, PreviewAccount } from "./InfraSetup.schema.ts"
+   * import { Found, PreviewAccount } from "./InfraSetup.schema.ts"
    * import { Workstation } from "./Workstation.service.ts"
    *
-   * const found = initialFound({ preview: PreviewAccount.cases.Unchosen.make({}) })
+   * const found = Found.initial({ preview: PreviewAccount.cases.Unchosen.make({}) })
    * const host = Layer.mock(Workstation)({
    *   say: () => Effect.void, confirm: () => Effect.succeed(true),
    *   hand: dual((args) => P.isString(args[0]), (tool: string, args: ReadonlyArray<string>) =>

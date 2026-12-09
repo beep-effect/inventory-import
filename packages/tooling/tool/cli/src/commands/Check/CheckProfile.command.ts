@@ -29,16 +29,19 @@ import {
   lawsOf
 } from "../../Turbo.schema.ts"
 import { $I } from "../../internal/identity.ts"
-import { changedSince, workspacePackages } from "./CheckChange.task.ts"
+import { changedSince, gitBlob, lockAt, packagesAt, workspacePackages } from "./CheckChange.task.ts"
 import type { ChangeProfile, ProfileJob } from "./CheckProfile.schema.ts"
 import {
-  ProfileInput,
+  ChangeRead,
+  LockReach,
   ProfilePackage,
   TaskRead,
-  changeProfile,
   documentsOnly,
-  unreadableProfile
+  lockfile,
+  profileOfRead,
+  unionPackages
 } from "./CheckProfile.schema.ts"
+import { lockReach } from "./LockReach.rules.ts"
 
 const ProfileInputCases = S.TaggedUnion({
   Glob: { input: S.toType(TurboInputText) },
@@ -86,7 +89,7 @@ type RootInput = { readonly task: TurboTask; readonly glob: string }
 /** The inputs a `turbo.json` names from the repository's root, each with the task that names it. */
 const rootInputs = (turbo: TurboInputs): ReadonlyArray<RootInput> =>
   A.flatMap(R.toEntries(turbo.tasks), ([key, { inputs }]) =>
-    A.flatMap(O.toArray(S.decodeOption(TurboTaskKey)(key)), (task) =>
+    A.flatMap(O.toArray(TurboTaskKey.decodeOption(key)), (task) =>
       A.flatMap(
         A.flatMap(
           inputs,
@@ -162,12 +165,15 @@ export const profileFacts = Effect.fn("Check.profile.facts")(function* (): Effec
   return { packages, taskReads }
 })
 
-/** Reads git, the manifests and every `turbo.json`; a part that cannot be read gives the profile that runs. */
-const profileOf = Effect.fn("Check.profile.read")(function* (options: {
-  readonly job: ProfileJob
-  readonly base: string
-}): Effect.fn.Return<ChangeProfile, never, Repo> {
-  const { job, base } = options
+/**
+ * Reads the change since `base` once, from git, the manifests and every `turbo.json`: a part that cannot be read gives
+ * `Unread` with the reason, which runs every job.
+ *
+ * @category programs
+ */
+export const readChange = Effect.fn("Check.profile.readChange")(function* (
+  base: string
+): Effect.fn.Return<ChangeRead, never, Repo> {
   const repo = yield* Repo
   /** A git command's output, or none when git could not be run or refused. */
   const git = (args: ReadonlyArray<string>) =>
@@ -181,17 +187,50 @@ const profileOf = Effect.fn("Check.profile.read")(function* (options: {
   const merge = yield* git(["merge-base", "HEAD", base])
   const line = yield* merge.pipe(O.map(readLine), Effect.transposeOption)
   const from = O.filter(line, Str.isNonEmpty)
-  if (O.isNone(from)) return unreadableProfile({ job, why: `HEAD has no merge base with ${base}` })
+  if (O.isNone(from)) return ChangeRead.cases.Unread.make({ why: `HEAD has no merge base with ${base}` })
   const changed = yield* changedSince(from.value).pipe(Effect.option)
-  if (O.isNone(changed)) return unreadableProfile({ job, why: "git could not list the changed files" })
-  const changedFiles = changed.value
+  if (O.isNone(changed)) return ChangeRead.cases.Unread.make({ why: "git could not list the changed files" })
   const facts = yield* profileFacts().pipe(Effect.result)
   if (Result.isFailure(facts))
-    return unreadableProfile({
-      job,
+    return ChangeRead.cases.Unread.make({
       why: `${facts.failure.path} could not be read (${facts.failure.message})`
     })
-  return changeProfile(ProfileInput.make({ job, base: from.value, ...facts.success, changedFiles }))
+  // The base's workspaces too: a branch is judged by `main`'s graph as well as its own, never by its own alone.
+  const blobText = (blob: string) => gitBlob(blob).pipe(Effect.provideService(Repo, repo))
+  const based = yield* packagesAt({ rev: from.value, blobText }).pipe(Effect.result)
+  if (Result.isFailure(based))
+    return ChangeRead.cases.Unread.make({
+      why: `the workspaces of ${Str.slice(0, 8)(from.value)} could not be read (${based.failure.message})`
+    })
+  const lock = A.contains(changed.value, lockfile) ? yield* lockSince(from.value) : LockReach.cases.NotRead.make({})
+  return ChangeRead.cases.Read.make({
+    base: from.value,
+    packages: unionPackages(facts.success.packages, based.success),
+    taskReads: facts.success.taskReads,
+    changedFiles: changed.value,
+    lock
+  })
+})
+
+/** What the working tree's lockfile reaches against the one at a commit; every job when a side cannot be read. */
+const lockSince = Effect.fn("Check.profile.lockSince")(function* (
+  base: string
+): Effect.fn.Return<LockReach, never, Repo> {
+  const repo = yield* Repo
+  const file = repo.join(repo.root, lockfile)
+  const before = yield* lockAt(base).pipe(Effect.orElseSucceed(O.none))
+  const present = yield* repo.exists(file).pipe(Effect.orElseSucceed(() => false))
+  const after = present ? yield* repo.text(file).pipe(Effect.option) : O.none()
+  return lockReach({ before, after })
+})
+
+/** Reads the change once and gives the job's profile of it; a part that cannot be read gives the profile that runs. */
+const profileOf = Effect.fn("Check.profile.read")(function* (options: {
+  readonly job: ProfileJob
+  readonly base: string
+}): Effect.fn.Return<ChangeProfile, never, Repo> {
+  const read = yield* readChange(options.base)
+  return profileOfRead(options.job)(read)
 })
 
 /**

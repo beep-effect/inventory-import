@@ -36,6 +36,7 @@ import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { authSettings } from "./Auth.config.ts"
 import { SessionLookupLive } from "./SessionLookup.adapter.ts"
+import { configuredProviders } from "./SocialSignIn.config.ts"
 import { decodedSeededAccounts, testAccountPassword } from "./TestAccounts.config.ts"
 import { $I } from "./internal/identity.ts"
 import { requestSession, signedIn } from "./internal/signedIn.ts"
@@ -114,6 +115,7 @@ export class Sessions extends Context.Service<Sessions, SessionsShape>()($I.id("
         const auth = yield* BetterAuth
         const directory = yield* MemberDirectory
         const settings = yield* authSettings(build)
+        const providers = configuredProviders(settings)
         const userIds = A.map(decodedSeededAccounts, (account) => account.userId)
         const state: SessionsShape["state"] = Effect.fn("Sessions.state")(function* (
           headers: Headers
@@ -129,6 +131,8 @@ export class Sessions extends Context.Service<Sessions, SessionsShape>()($I.id("
               build.passkey === true ? O.map(settings.publicUrl, (site) => site.protocol === "https:") : O.none(),
             authenticator: build.authenticator === true ? O.some(true) : O.none(),
             emailCode: build.emailCode === true ? O.some(true) : O.none(),
+            googleClientId: O.map(providers.google, ({ clientId }) => clientId),
+            microsoft: O.map(providers.microsoft, () => true),
             testAccounts: O.map(accounts, (offered) =>
               TestAccountsOffer.make({ password: testAccountPassword, accounts: offered })
             ),

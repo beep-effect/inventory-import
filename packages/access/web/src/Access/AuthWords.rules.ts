@@ -14,7 +14,7 @@ import * as R from "effect/Record"
 
 import type { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
 
-import { byCode, signInAsRefused, signUpClosed, tooManyAttempts } from "./AuthWords.data.ts"
+import { addressTaken, byCode, signInAsRefused, signUpClosed, tooManyAttempts } from "./AuthWords.data.ts"
 import { AuthStep } from "./values/AuthStep.value.ts"
 
 /** Said, by the step asked, of a refusal with no code the app knows. */
@@ -24,7 +24,10 @@ const notDone = AuthStep.match({
   SignUp: () => "The account was not made. Try again.",
   SignOut: () => "You were not signed out. Try again.",
   CreateOrganization: () => "The organization was not made. Try again.",
-  Switch: () => "The organization was not opened. Try again."
+  Switch: () => "The organization was not opened. Try again.",
+  VerifyEmail: () => "The address was not verified. Try again.",
+  ResetPassword: () => "The password was not reset. Try again.",
+  ChangeEmail: () => "The address was not changed. Try again."
 })
 
 /**
@@ -60,6 +63,7 @@ export const authSentence = ({
   // A code the app has a sentence for; no code, or one it does not know, is said by the status, then by the step.
   const known = O.flatMap(refused.code, (code) => R.get(byCode, code))
   if (O.isSome(known)) return known.value
+  if (O.contains(refused.sentence, "Email already in use")) return addressTaken
   if (O.contains(refused.status, 401) && !AuthStep.is.SignIn(step) && !AuthStep.is.SignUp(step)) {
     return "You are no longer signed in. Reload the page and sign in again."
   }

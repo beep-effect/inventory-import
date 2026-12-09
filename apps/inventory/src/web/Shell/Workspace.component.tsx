@@ -9,7 +9,6 @@ import { useAtomMount, useAtomRefresh, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 
 import * as React from "react"
@@ -165,7 +164,7 @@ function SessionNotice() {
             <ReferenceLine reference={sayError(error.value, { fields: {} }).reference} />
           </p>
           {/* A piece of the page's code that did not load comes back only with a reload: asking again cannot. */}
-          {S.is(ChunkNotLoaded)(error.value) ? (
+          {ChunkNotLoaded.is(error.value) ? (
             <Button variant="outline" size="xs" onClick={reloadAction.onClick}>
               {reloadAction.label}
             </Button>

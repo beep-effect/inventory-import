@@ -63,7 +63,7 @@ export const witnessHandlers = (env: IngestBindings) => {
   })
   const writer = (key: string) =>
     text(`tokens/${key}.json`).pipe(
-      Effect.flatMap((json) => S.decodeEffect(S.fromJsonString(WriterGrant))(json).pipe(Effect.mapError(failed)))
+      Effect.flatMap((json) => WriterGrant.FromJson.decodeEffect(json).pipe(Effect.mapError(failed)))
     )
   const admin = (header: string | undefined) =>
     O.match(O.fromUndefinedOr(header), {
@@ -84,7 +84,7 @@ export const witnessHandlers = (env: IngestBindings) => {
     if (O.isNone(header) || !Str.startsWith("Bearer ")(header.value)) return yield* refused()
     const key = yield* digest(Str.slice(7)(header.value))
     const grant = yield* text(`readers/${key}`).pipe(Effect.catchTag("NotFound", () => Effect.fail(refused())))
-    const writerDigest = yield* S.decodeEffect(Sha256)(grant).pipe(Effect.mapError(failed))
+    const writerDigest = yield* Sha256.decodeEffect(grant).pipe(Effect.mapError(failed))
     const enrollment = yield* writer(writerDigest).pipe(Effect.catchTag("NotFound", () => Effect.fail(refused())))
     if (!A.contains(enrollment.enrollment.repositories, input.repository)) return yield* HttpApiError.Forbidden.make({})
     const journal = yield* Effect.tryPromise({ try: () => bucket.head("erase/current"), catch: failed })
@@ -166,7 +166,7 @@ export const witnessHandlers = (env: IngestBindings) => {
               onSome: (generation) => text(briefingKey({ ...scope, generation, subject: { kind, name } }))
             })
           ),
-          Effect.flatMap((body) => S.decodeEffect(S.fromJsonString(Briefing))(body).pipe(Effect.mapError(failed)))
+          Effect.flatMap((body) => Briefing.FromJson.decodeEffect(body).pipe(Effect.mapError(failed)))
         )
       })
       .handle(

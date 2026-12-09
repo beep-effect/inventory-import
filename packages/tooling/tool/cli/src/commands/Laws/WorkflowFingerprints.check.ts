@@ -18,20 +18,20 @@ import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
-import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { plannedWorkflows } from "../Ci/PrePushWorkflows.data.ts"
 import type { WorkflowFingerprint } from "../Ci/PrePushWorkflows.schema.ts"
-import { Sha256Hex, WorkflowDrift, WorkflowFileName } from "../Ci/PrePushWorkflows.schema.ts"
+import { WorkflowDrift, WorkflowFileName, workflowDriftCases } from "../Ci/PrePushWorkflows.schema.ts"
 
 /** The folder of the workflow files, from the root. */
 const workflowsFolder = ".github/workflows"
 
 /** A workflow file's name, read by the schema itself, so the folder's filter and the drift it makes cannot disagree. */
-const isWorkflowName = S.is(WorkflowFileName)
 
 /**
  * How the workflow files in `folder` differ from the fingerprints `planned` holds: each planned file that changed or
@@ -50,7 +50,7 @@ export const workflowDrift = Effect.fn("WorkflowFingerprints.workflowDrift")(fun
   const entries = yield* repo.entries(folder)
   const present = A.sort(
     A.map(
-      A.filter(entries, (entry) => !entry.directory && isWorkflowName(entry.name)),
+      A.filter(entries, (entry) => !entry.directory && WorkflowFileName.is(entry.name)),
       (entry) => entry.name
     ),
     Str.Order
@@ -91,21 +91,38 @@ export const WorkflowFingerprintsFinding = S.TaggedUnion({
     count: S.Int.pipe(S.annotateKey({ description: "How many workflow files match the fingerprints of the plan" }))
   },
   Refused: {},
-  Changed: {
-    file: WorkflowFileName.pipe(S.annotateKey({ description: "The file in .github/workflows" })),
-    planned: Sha256Hex.pipe(S.annotateKey({ description: "The fingerprint the plan holds" })),
-    actual: Sha256Hex.pipe(S.annotateKey({ description: "The SHA-256 of the file's bytes now" }))
-  },
-  Unplanned: {
-    file: WorkflowFileName.pipe(S.annotateKey({ description: "A workflow file the plan does not name" }))
-  },
-  Missing: {
-    file: WorkflowFileName.pipe(S.annotateKey({ description: "A file the plan names and the folder does not hold" }))
-  }
+  ...workflowDriftCases()
 }).pipe(
   $I.annotate("WorkflowFingerprintsFinding", {
     description: "Every workflow file matching the fingerprint the pre-push plan was reviewed against, or each drift"
-  })
+  }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints.
+     *
+     * @category formatting
+     */
+    workflowFingerprintsSentence: schema.match({
+      Matched: ({ count }) =>
+        out(
+          `workflow-fingerprints:check OK  the ${count} workflow files match the fingerprints the pre-push plan was reviewed against (PrePushWorkflows.data.ts)`
+        ),
+      Refused: () =>
+        err("workflow-fingerprints:check FAIL  the pre-push plan was reviewed against other workflow files:"),
+      Changed: ({ file, planned, actual }) =>
+        err(
+          `  ${workflowsFolder}/${file} changed: the plan holds ${short(planned)}, the file is ${actual}. Review its jobs and conditions against PrePushPlan.task.ts, then write ${actual} for ${file} in PrePushWorkflows.data.ts`
+        ),
+      Unplanned: ({ file }) =>
+        err(
+          `  ${workflowsFolder}/${file} is not in the plan: review it against PrePushPlan.task.ts and add it with its fingerprint`
+        ),
+      Missing: ({ file }) =>
+        err(
+          `  ${workflowsFolder}/${file} is in the plan and not in the folder: take it out of PrePushWorkflows.data.ts`
+        )
+    })
+  }))
 )
 
 export type WorkflowFingerprintsFinding = typeof WorkflowFingerprintsFinding.Type
@@ -258,28 +275,3 @@ export const workflowFingerprints = Effect.fn("WorkflowFingerprints.workflowFing
 
 /** The first digits of a fingerprint, enough to recognise it in a line. */
 const short = (sha256: string) => `${Str.slice(0, 8)(sha256)}…`
-
-/**
- * The line each finding prints.
- *
- * @category formatting
- */
-export const workflowFingerprintsSentence: (finding: WorkflowFingerprintsFinding) => Line =
-  WorkflowFingerprintsFinding.match({
-    Matched: ({ count }) =>
-      out(
-        `workflow-fingerprints:check OK  the ${count} workflow files match the fingerprints the pre-push plan was reviewed against (PrePushWorkflows.data.ts)`
-      ),
-    Refused: () =>
-      err("workflow-fingerprints:check FAIL  the pre-push plan was reviewed against other workflow files:"),
-    Changed: ({ file, planned, actual }) =>
-      err(
-        `  ${workflowsFolder}/${file} changed: the plan holds ${short(planned)}, the file is ${actual}. Review its jobs and conditions against PrePushPlan.task.ts, then write ${actual} for ${file} in PrePushWorkflows.data.ts`
-      ),
-    Unplanned: ({ file }) =>
-      err(
-        `  ${workflowsFolder}/${file} is not in the plan: review it against PrePushPlan.task.ts and add it with its fingerprint`
-      ),
-    Missing: ({ file }) =>
-      err(`  ${workflowsFolder}/${file} is in the plan and not in the folder: take it out of PrePushWorkflows.data.ts`)
-  })

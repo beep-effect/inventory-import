@@ -13,18 +13,18 @@ import * as Result from "effect/Result"
 import { testUtilsMarker } from "../../src/build/ProductionIdentity.rules.ts"
 import { CommandFailed } from "../src/Cli.errors.ts"
 import { buildCommand } from "../src/commands/Build/Build.command.ts"
-import { cleanSentence, foundSentence, notOneSentence } from "../src/commands/Build/Identity.command.ts"
+import { cleanSentence, foundSentence, notOneSentence, workersFolder } from "../src/commands/Build/Identity.command.ts"
 import type { Tree } from "./support/folder.ts"
 import { cliOf, ranIn } from "./support/folder.ts"
 
 const identity = (tree: Tree) => ranIn({ tree, run: cliOf(buildCommand)(["build", "identity"]) })
 
 const worker: Tree = {
-  "dist/inventory/wrangler.json": "{}",
-  "dist/inventory/index.js": "export default { fetch() {} }",
-  "dist/inventory/assets/a.js": "const a = 1",
-  "dist/inventory/assets/a.js.map": "x-test-person",
-  "dist/client/index.html": "<html></html>"
+  [`${workersFolder}/default/worker.config.json`]: "{}",
+  [`${workersFolder}/default/bundle/index.js`]: "export default { fetch() {} }",
+  [`${workersFolder}/default/bundle/assets/a.js`]: "const a = 1",
+  [`${workersFolder}/default/bundle/assets/a.js.map`]: "x-test-person",
+  [`${workersFolder}/default/assets/index.html`]: "<html></html>"
 }
 
 const failedWith = (message: string) => Result.fail(CommandFailed.make({ message }))
@@ -42,8 +42,8 @@ describe("build identity", () => {
   it.effect("fails on a test session's marker in the entry and in a chunk, naming each", () =>
     identity({
       ...worker,
-      "dist/inventory/index.js": `n("session given by a test, with no sign-in")`,
-      "dist/inventory/assets/zz.js": "h.get('x-test-person')"
+      [`${workersFolder}/default/bundle/index.js`]: `n("session given by a test, with no sign-in")`,
+      [`${workersFolder}/default/bundle/assets/zz.js`]: "h.get('x-test-person')"
     }).pipe(
       Effect.map((ran) => {
         expect(ran.out).toEqual([])
@@ -62,7 +62,7 @@ describe("build identity", () => {
   it.effect("fails on Better Auth's Test Utils plugin in a chunk, as it fails on the header identity", () =>
     identity({
       ...worker,
-      "dist/inventory/assets/auth.js": `const t=(e={})=>({id:"test-utils",init(n){const s=["sign-in-otp-","${testUtilsMarker}"]}})`
+      [`${workersFolder}/default/bundle/assets/auth.js`]: `const t=(e={})=>({id:"test-utils",init(n){const s=["sign-in-otp-","${testUtilsMarker}"]}})`
     }).pipe(
       Effect.map((ran) => {
         expect(ran.out).toEqual([])
@@ -71,11 +71,11 @@ describe("build identity", () => {
     )
   )
 
-  it.effect("fails when dist/ holds two Worker builds, or none, or is not there", () =>
+  it.effect("fails when the build output holds two Worker builds, or none, or is not there", () =>
     Effect.all(
       [
-        identity({ ...worker, "dist/other/wrangler.json": "{}" }),
-        identity({ "dist/client/index.html": "" }),
+        identity({ ...worker, [`${workersFolder}/other/worker.config.json`]: "{}" }),
+        identity({ [`${workersFolder}/default/assets/index.html`]: "" }),
         identity({ "package.json": "{}" })
       ],
       { concurrency: 1 }

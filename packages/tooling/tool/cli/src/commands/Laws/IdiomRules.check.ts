@@ -11,6 +11,8 @@
  *   made a schema's check, has no law: a reader cannot tell a rule on data from a branch on a result.
  * - `module-headers:check` (I3): a module opens with a JSDoc header closed by `@packageDocumentation`, never a `//`
  *   comment, and every source module has one; a blank line follows the header (`docs/standards/imports.md`, IM-2).
+ *   Its safe fix (`moduleHeaderRewrites`) writes an opening `//` run or `/* *\/` block that a blank line follows as
+ *   the header, word for word, and adds the blank line a header lacks.
  * - `native-arrays:check` (ID-3): an array method `@effect/tsgo`'s `preferEffectArray` does not flag (`.includes`,
  *   `.slice`, `.at`, `.indexOf`, `.lastIndexOf`, `.sort`, `.reverse`, `.concat`) and `Array.from`/`Array.of` are
  *   `effect/Array` calls. It reads TypeScript only, the
@@ -28,6 +30,7 @@ import { shapesLeftOut } from "./Shapes.check.ts"
 import { emptinessTests, headersBroken, nativeArrayCalls } from "./internal/idiomsCode.ts"
 import type { ListedSource, ListedSpec } from "./internal/listed.ts"
 import { listedLawOf, listedSentence } from "./internal/listed.ts"
+import { moduleHeaderRewrites } from "./internal/moduleHeadersFix.ts"
 import type { Node } from "./internal/tryCode.ts"
 
 /**
@@ -75,6 +78,7 @@ export const moduleHeadersSpec: ListedSpec = {
   leftOut: shapesLeftOut,
   leavesHashedKit: true,
   offsets: headersBroken,
+  fix: moduleHeaderRewrites,
   exceptions: []
 }
 

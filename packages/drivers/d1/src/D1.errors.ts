@@ -125,6 +125,9 @@ export class D1Error extends S.TaggedError<D1Error, { readonly brand: unique sym
       Decode: () => "answered rows its result Schema refuses"
     })}`
   }
+
+  static readonly encodeEffect = S.encodeEffect(this)
+  static readonly is = S.is(this)
 }
 
 export declare namespace D1Error {
@@ -220,6 +223,9 @@ export class D1CheckRefused extends S.TaggedError<D1CheckRefused, { readonly bra
   override get message(): string {
     return `D1 refused a write by the check ${this.check.table}_${this.check.column}_${this.check.rule} on ${this.table}`
   }
+
+  static readonly encodeEffect = S.encodeEffect(this)
+  static readonly is = S.is(this)
 }
 
 export declare namespace D1CheckRefused {

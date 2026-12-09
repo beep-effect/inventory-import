@@ -6,7 +6,7 @@
 import * as A from "effect/Array"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
-import * as FileSystem from "effect/FileSystem"
+import type * as FileSystem from "effect/FileSystem"
 import * as HashMap from "effect/HashMap"
 import * as Order from "effect/Order"
 import type * as Path from "effect/Path"
@@ -16,15 +16,17 @@ import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 
 import { examplesAt } from "@beep/cli-help/Mount"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { CleanupReport, requestCleanup } from "./CleanupControl.task.ts"
 import type { RecordJournalError } from "./RecordJournal.service.ts"
 import { RecordJournal } from "./RecordJournal.service.ts"
 import { currentRecords, openRequests } from "./RecordList.rules.ts"
 import { RecordList, Target } from "./Target.schema.ts"
+import { readTarget } from "./TargetFile.task.ts"
 
 const { example } = examplesAt("bun run beep map")
-const reportJson = S.fromJsonString(
+const JournalReportFromJson = S.fromJsonString(
   S.Struct({
     target: Target.fields.id,
     pending: S.Array(RecordList.entry.cases.Pending).pipe(
@@ -34,7 +36,7 @@ const reportJson = S.fromJsonString(
       S.annotateKey({ description: "Last confirmed versions to compare with the server before deletion" })
     )
   })
-)
+).pipe(withStatics((codec) => ({ encodeEffect: S.encodeEffect(codec) })))
 
 const inspect = Command.make(
   "inspect",
@@ -46,13 +48,9 @@ const inspect = Command.make(
     string | S.SchemaError | PlatformError.PlatformError | RecordJournalError,
     FileSystem.FileSystem | Path.Path
   > {
-    const fs = yield* FileSystem.FileSystem
-    const data = yield* fs.readFileString(target)
-    const policy = yield* S.decodeEffect(S.fromJsonString(Target))(data).pipe(
-      Effect.mapError(() => "Invalid target file")
-    )
+    const { target: policy } = yield* readTarget(target)
     const journal = yield* RecordJournal.inspect(policy)
-    const report = yield* S.encodeEffect(reportJson)({
+    const report = yield* JournalReportFromJson.encodeEffect({
       target: journal.target,
       pending: A.sortWith(HashMap.values(openRequests(journal)), (entry) => entry.requestId, Order.String),
       confirmed: A.sortWith(HashMap.values(currentRecords(journal)), (entry) => entry.id, Order.String)
@@ -80,13 +78,9 @@ export const cleanupCommand = Command.make(
     string | S.SchemaError | PlatformError.PlatformError | RecordJournalError,
     FileSystem.FileSystem | Path.Path
   > {
-    const fs = yield* FileSystem.FileSystem
-    const data = yield* fs.readFileString(target)
-    const policy = yield* S.decodeEffect(S.fromJsonString(Target))(data).pipe(
-      Effect.mapError(() => "Invalid target file")
-    )
+    const { target: policy } = yield* readTarget(target)
     const report = yield* Effect.scoped(requestCleanup(policy))
-    const encoded = yield* S.encodeEffect(S.fromJsonString(CleanupReport))(report)
+    const encoded = yield* CleanupReport.FromJson.encodeEffect(report)
     yield* Console.log(encoded)
   })
 ).pipe(

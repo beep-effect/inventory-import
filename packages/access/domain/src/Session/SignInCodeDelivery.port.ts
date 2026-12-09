@@ -12,6 +12,7 @@ import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 
 import { $I } from "../internal/identity.ts"
+import type { InvitationMessage } from "./values/InvitationMessage.value.ts"
 import type { SignInCodeMessage } from "./values/SignInCode.value.ts"
 
 /**
@@ -52,6 +53,18 @@ export declare namespace SignInCodeUndelivered {
 export interface SignInCodeDeliveryShape {
   /** Hands one code to the provider for the account's mailbox. Succeeds once the provider accepted it. */
   readonly deliver: (message: SignInCodeMessage) => Effect.Effect<void, SignInCodeUndelivered>
+  /** Hands one organization invitation through the same provider. Succeeds once the provider accepted it. */
+  readonly deliverInvitation: (message: InvitationMessage) => Effect.Effect<void, SignInCodeUndelivered>
+}
+
+/**
+ * A delivery that accepts every message and keeps nothing. Schema checks and examples use it where no mailbox is under test.
+ *
+ * @category constants
+ */
+export const quietDelivery: SignInCodeDeliveryShape = {
+  deliver: () => Effect.void,
+  deliverInvitation: () => Effect.void
 }
 
 /**
@@ -60,8 +73,10 @@ export interface SignInCodeDeliveryShape {
  * @category services
  */
 export interface SyntheticMailboxShape {
-  /** Every message handed over so far, oldest first. */
+  /** Every code handed over so far, oldest first. */
   readonly received: Effect.Effect<ReadonlyArray<SignInCodeMessage>>
+  /** Every invitation handed over so far, oldest first. */
+  readonly invitations: Effect.Effect<ReadonlyArray<InvitationMessage>>
 }
 
 /**
@@ -85,15 +100,23 @@ export class SignInCodeDelivery extends Context.Service<SignInCodeDelivery, Sign
   static readonly synthetic: Layer.Layer<SignInCodeDelivery | SyntheticMailbox> = Layer.effectContext(
     Effect.gen(function* () {
       const kept = yield* Ref.make<ReadonlyArray<SignInCodeMessage>>(A.empty())
+      const invited = yield* Ref.make<ReadonlyArray<InvitationMessage>>(A.empty())
       const deliver: SignInCodeDeliveryShape["deliver"] = Effect.fn("SignInCodeDelivery.synthetic")(function* (
         message: SignInCodeMessage
       ): Effect.fn.Return<void> {
         yield* Ref.update(kept, A.append(message))
         yield* Effect.logDebug("Kept a sign-in code in the synthetic mailbox")
       })
+      const deliverInvitation: SignInCodeDeliveryShape["deliverInvitation"] = Effect.fn(
+        "SignInCodeDelivery.syntheticInvitation"
+      )(function* (message: InvitationMessage): Effect.fn.Return<void> {
+        yield* Ref.update(invited, A.append(message))
+        yield* Effect.logDebug("Kept an invitation in the synthetic mailbox")
+      })
       const received: SyntheticMailboxShape["received"] = Ref.get(kept)
-      return Context.make(SignInCodeDelivery, SignInCodeDelivery.of({ deliver })).pipe(
-        Context.add(SyntheticMailbox, SyntheticMailbox.of({ received }))
+      const invitations: SyntheticMailboxShape["invitations"] = Ref.get(invited)
+      return Context.make(SignInCodeDelivery, SignInCodeDelivery.of({ deliver, deliverInvitation })).pipe(
+        Context.add(SyntheticMailbox, SyntheticMailbox.of({ received, invitations }))
       )
     })
   )

@@ -18,6 +18,9 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
+
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { TarMember } from "./Alchemy.schema.ts"
 
@@ -68,7 +71,10 @@ const OctalNumber = S.String.pipe(
       decode: (digits: string) => (Str.isEmpty(digits) ? 0 : Number.parseInt(digits, 8)),
       encode: (value: number) => value.toString(8)
     })
-  )
+  ),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
 )
 
 /** A number field, as `tarfile`'s `nti` reads it: base 256 after a 0o200 or 0o377 byte, otherwise octal text. */
@@ -81,7 +87,7 @@ const numberAt: {
     const value = A.reduce(A.drop(bytesAt(header, field), 1), 0, (n, byte) => n * 256 + byte)
     return O.some(first === 0o377 ? -(256 ** (field.length - 1) - value) : value)
   }
-  return S.decodeOption(OctalNumber)(textAt(header, field))
+  return OctalNumber.decodeOption(textAt(header, field))
 })
 
 /** The two sums `tarfile` accepts for a header: its bytes unsigned and signed, the checksum field read as spaces. */
@@ -205,7 +211,7 @@ const textField: { (length: number): (text: string) => Uint8Array; (text: string
   2,
   (text: string, length: number): Uint8Array => {
     const field = new Uint8Array(length)
-    field.set(encoder.encode(Str.replace(/[^\u0000-\u007f]/gu, "?")(text)).subarray(0, length))
+    field.set(encoder.encode(Str.replace(/\P{ASCII}/gu, "?")(text)).subarray(0, length))
     return field
   }
 )
@@ -289,9 +295,7 @@ const paxFields = (member: TarMember): ReadonlyArray<readonly [string, string]> 
   ]
   return [
     ...A.filterMap(strings, ([keyword, text, length]) =>
-      !/^[\u0000-\u007f]*$/u.test(text) || text.length > length
-        ? Result.succeed([keyword, text] as const)
-        : Result.failVoid
+      !/^\p{ASCII}*$/u.test(text) || text.length > length ? Result.succeed([keyword, text] as const) : Result.failVoid
     ),
     ...A.filterMap(numbers, ([keyword, value, digits]) =>
       overflows({ value, digits }) ? Result.succeed([keyword, `${value}`] as const) : Result.failVoid
@@ -339,13 +343,14 @@ const memberBytes = (member: TarMember): ReadonlyArray<Uint8Array> => {
         }),
         padded(records)
       ]
-  const header = ustarHeader({
-    ...member,
-    uid: overflows({ value: member.uid, digits: 8 }) ? 0 : member.uid,
-    gid: overflows({ value: member.gid, digits: 8 }) ? 0 : member.gid,
-    size: overflows({ value: member.size, digits: 12 }) ? 0 : member.size,
-    mtime: overflows({ value: member.mtime, digits: 12 }) ? 0 : member.mtime
-  })
+  const header = ustarHeader(
+    Struct.assign(member, {
+      uid: overflows({ value: member.uid, digits: 8 }) ? 0 : member.uid,
+      gid: overflows({ value: member.gid, digits: 8 }) ? 0 : member.gid,
+      size: overflows({ value: member.size, digits: 12 }) ? 0 : member.size,
+      mtime: overflows({ value: member.mtime, digits: 12 }) ? 0 : member.mtime
+    })
+  )
   const content = O.match(member.content, { onNone: () => [], onSome: (bytes) => [padded(bytes)] })
   return [...paxHeader, header, ...content]
 }

@@ -1,7 +1,7 @@
 /**
  * THE COARSE LIMIT. One counter for each visitor address over sign-in, sign-up and the model's endpoints: 30 in 60
- * seconds (the binding's own numbers, in the stack and in wrangler.jsonc), then a 429 before Better Auth or the model
- * is reached. It is the outer fence only. The exact limits stay behind it: Better Auth's 10 sign-ins and 5 sign-ups a
+ * seconds (the binding's own numbers, in the stack and in cloudflare.config.ts), then a 429 before Better Auth or the
+ * model is reached. It is the outer fence only. The exact limits stay behind it: Better Auth's 10 sign-ins and 5 sign-ups a
  * minute, kept in D1, and the organization's 40 model calls a day. Cloudflare counts per location and approximately,
  * so "30" is "about 30", and never a number shown to a person.
  *

@@ -108,16 +108,16 @@ what moves it; to release one, remove the group.
 | bun | `.bun-version` | `packageManager` in the root's `package.json`; a `bun-version:` in a workflow; "Bun 1.4.4" in the standing documents |
 | Node | `engines.node` in the root's `package.json` (its major) | the major of the exact version `.tool-versions` pins (the one Node every workflow sets up, through `node-version-file`, and a version manager runs on a workstation); a `node-version:` in a workflow, if one is written; "Node 22 or newer" in the documents; the major of every `@types/node` (named, not written: the newest of a major is the registry's to say) |
 | A dependency of the catalog | its entry in the root's `catalog` | every `package.json` that asks for it: `"catalog:"`, never a version of its own |
-| Effect | the `effect` every `package.json` states (the root's `catalog`, when there is one) | every `@effect/*` package released with it; "Effect 4.2" and "effect 4.2.0" in the documents; the versions `vendor sync` writes into a vendored package |
+| Effect | the `effect` every `package.json` states (the root's `catalog`, when there is one) | every `@effect/*` package released with it; "Effect 4.2" and "effect 4.2.1" in the documents; the versions `vendor sync` writes into a vendored package |
 | `@effect/tsgo`, TypeScript, Better Auth | the one version the `package.json` files state | their name followed by a version in the documents |
 | Alchemy | `alchemy` in the `package.json` files; `vendor/alchemy/sources.json` once the packages are kept as files | every `@alchemy.run/*` dependency; with kept files, each dependency's `<version>-<commit>` and each override's file |
-| The Cloudflare compatibility date | `apps/inventory/wrangler.jsonc` | every other `wrangler*.jsonc`; `compatibility: { date }` in a package that declares `alchemy` |
+| The Cloudflare compatibility date | `apps/inventory/wrangler.jsonc` | every other `wrangler*.jsonc`; `compatibilityDate` in a `cloudflare.config.ts`; `compatibility: { date }` in a package that declares `alchemy` |
 | A GitHub action's version | `.github/workflows/ci.yml` | the same action in every other workflow |
 | The CLI's version | its `package.json` | `version` in its `src/bin.main.ts` |
 | The Effect language service's schema | the installed `@effect/tsgo` | a tsconfig's `$schema` that names the library's repository instead |
 
 The standing documents are `CLAUDE.md`, `AGENTS.md`, `README.md`, `docs/` and `.claude/agents`. A version is read in
-a sentence only after its own name ("Effect 4.2", "`effect` 4.2.0's source"), and as precisely as the sentence
+a sentence only after its own name ("Effect 4.2", "`effect` 4.2.1's source"), and as precisely as the sentence
 states it: "Effect 4.2" stays two numbers. After a name written small only a whole version is read, so "no effect
 1.5 s later" is left alone.
 
@@ -179,14 +179,17 @@ push. With only root files or docs changed it runs root laws only; a change to `
 If `origin/main` is missing, run `git fetch origin refs/heads/main:refs/remotes/origin/main` first. The destination
 ref makes this work in a clone that tracks only `reference`. Both commands use the same runner and failure summary.
 
-On a pull request, each job on CI asks `bun run beep check profile <job> <base>` after its install and skips its own
-work when the answer ends `run=false`: the change is documents only, or reaches nothing the job runs. `laws` asks
-nothing and always runs the root laws (`bun run beep check laws`); on documents only `rest` runs no package task
-(`bun run beep check packages`). Each job still ends green, so the
-two required checks are as before. A push asks nothing: main and a release branch run everything. The always-run
-list (the install's files, a workflow, the check commands' own rules) and the documents table are written once, in
+On a pull request, CI's plan job (`bun run beep ci plan --github <base>`) reads each partition's profile rule, the
+one `bun run beep check profile <job> <base>` answers, and gives no runner to a partition the change does not reach:
+the change is documents only, or reaches nothing the partition runs. The root laws (`bun run beep check laws`) run on
+every change; on documents only no package task runs (`bun run beep check packages`). The two required checks pass a
+partition the plan left out and say so. A merge group and a push read no change: main and a release branch run
+everything. The always-run list (the install's files, every `package.json`, a workflow, the classifier's rule files) and the documents
+table are written once, in
 `packages/tooling/tool/cli/src/commands/Check/CheckProfile.schema.ts`, and `check changed`, `check affects` and
-`check profile` all read them; each job's subjects are in that file's `jobs` table.
+`check profile` all read them; each job's subjects are in that file's `jobs` table. `bun.lock` is the change of the workspaces whose resolved packages it changed
+(`LockReach.rules.ts`), which only `check profile` and `ci plan` read: `check changed` takes the lockfile as a change to every
+package, and `check affects` as a match.
 
 
 `bun run check` runs the loop tier and `bun run check:full` runs the full tier. For the CI tier, run

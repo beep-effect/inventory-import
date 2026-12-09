@@ -11,6 +11,8 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "../internal/identity.ts"
 
 /**
@@ -32,7 +34,15 @@ export const SearchText = S.Union([
   )
 ]).pipe(
   S.catchDecoding(() => Effect.succeedSome("")),
-  $I.annotate("SearchText", { description: "A cell or search value read as search text, none as no text." })
+  $I.annotate("SearchText", { description: "A cell or search value read as search text, none as no text." }),
+  withStatics((schema) => {
+    const decode = S.decodeUnknownResult(schema)
+    return {
+      decodeUnknownResult: decode,
+      /** Read any value as search text, using empty text for unsupported input. */
+      fromUnknown: (value: unknown): string => Result.getOrThrowWith(decode(value), identity)
+    }
+  })
 )
 
 export type SearchText = typeof SearchText.Type
@@ -45,19 +55,3 @@ export declare namespace SearchText {
    */
   export type Encoded = string | number
 }
-
-/**
- * Any value as search text: a value that is neither text nor a finite number is no text.
- *
- * **Example** (Making a numeric cell searchable)
- *
- * ```ts
- * import { searchTextOf } from "./SearchText.value.ts"
- *
- * searchTextOf(12) // => "12"
- * ```
- *
- * @category converting
- */
-export const searchTextOf = (value: unknown): string =>
-  Result.getOrThrowWith(S.decodeUnknownResult(SearchText)(value), identity)

@@ -7,7 +7,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as O from "effect/Option"
 
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { decisionSentence, leftOverLines } from "@inventory/catalog-web/Draft/LeftOver.rules"
 import { Named } from "@inventory/catalog-web/Draft/values/Named.value"
 
@@ -17,14 +17,14 @@ describe("the rows left over", () => {
       leftOverLines(
         Named.make({
           rows: {
-            "row-12": O.some(decisionFromFlags({ out: true })),
-            "row-3": O.some(decisionFromFlags({ accepted: ["unitCost"], edits: { name: "Steel Tube 1in" } })),
+            "row-12": O.some(RowDecision.fromFlags({ out: true })),
+            "row-3": O.some(RowDecision.fromFlags({ accepted: ["unitCost"], edits: { name: "Steel Tube 1in" } })),
             "row-55": O.none(),
-            "row-7": O.some(decisionFromFlags({ stored: "Replace", reverted: ["uom"] }))
+            "row-7": O.some(RowDecision.fromFlags({ stored: "Replace", reverted: ["uom"] }))
           },
-          beside: { "row-12": [O.some(decisionFromFlags({ stored: "Keep" })), O.none()] },
+          beside: { "row-12": [O.some(RowDecision.fromFlags({ stored: "Keep" })), O.none()] },
           // What the import held of a row instead, where somebody decided it since.
-          theirs: { "row-7": O.some(decisionFromFlags({ kept: true })) }
+          theirs: { "row-7": O.some(RowDecision.fromFlags({ kept: true })) }
         })
       )
     ).toEqual([
@@ -44,8 +44,8 @@ describe("the rows left over", () => {
 
   it("say typed values in the order of the item's fields, whatever order they were typed in", () => {
     // Typed Unit cost first, then Name: an unsent decision as the screen holds it, and the same one as it is stored.
-    const typed = decisionFromFlags({ edits: { unitCost: "4.58", name: "Steel Tube 1in" } })
-    const stored = decisionFromFlags({ edits: { name: "Steel Tube 1in", unitCost: "4.58" } })
+    const typed = RowDecision.fromFlags({ edits: { unitCost: "4.58", name: "Steel Tube 1in" } })
+    const stored = RowDecision.fromFlags({ edits: { name: "Steel Tube 1in", unitCost: "4.58" } })
     const said = "typed Name: Steel Tube 1in; typed Unit cost: 4.58"
     expect(decisionSentence(O.some(typed))).toBe(said)
     expect(decisionSentence(O.some(stored))).toBe(said)

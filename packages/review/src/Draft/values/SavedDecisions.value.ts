@@ -6,6 +6,8 @@
 
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "../../internal/identity.ts"
 import { ReviewDecision } from "./ReviewDecision.value.ts"
 import { RowKey } from "./RowKey.value.ts"
@@ -20,7 +22,12 @@ import { RowKey } from "./RowKey.value.ts"
  * @category models
  */
 export const SavedDecisions = S.Record(RowKey, ReviewDecision).pipe(
-  $I.annotate("SavedDecisions", { description: "The person's decisions by row id, as plain data" })
+  $I.annotate("SavedDecisions", { description: "The person's decisions by row id, as plain data" }),
+  withStatics((schema) => ({
+    FromJson: S.fromJsonString(schema).pipe(
+      withStatics((wire) => ({ decodeEffect: S.decodeEffect(wire), encodeEffect: S.encodeEffect(wire) }))
+    )
+  }))
 )
 
 export type SavedDecisions = typeof SavedDecisions.Type

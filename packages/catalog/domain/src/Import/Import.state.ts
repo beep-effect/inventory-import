@@ -10,7 +10,9 @@ import * as S from "effect/Schema"
 import type * as Types from "effect/Types"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
+import { evolveBy } from "../internal/evolveBy.ts"
 import { $I } from "../internal/identity.ts"
 import { Change } from "../values/Change.value.ts"
 import { Columns } from "./values/Columns.value.ts"
@@ -196,7 +198,9 @@ export class Open extends S.Opaque<Open, { readonly brand: unique symbol }>()(
       S.withConstructorDefault(zero)
     )
   }).pipe($I.annotate("Open", { description: "An import that is open for review" }))
-) {}
+) {
+  static readonly is = S.is(this)
+}
 export declare namespace Open {
   /**
    * The `Open` shape as it is encoded.
@@ -357,7 +361,10 @@ export const State = S.Union([Unstaged, Open, Imported, TakenBack, Removed]).pip
   $I.annotate("ImportState", {
     description: "Where one import is in its life, with its counts and the number of its last change"
   }),
-  S.toTaggedUnion("status")
+  S.toTaggedUnion("status"),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
 )
 export type State = typeof State.Type
 export declare namespace State {
@@ -394,6 +401,17 @@ export declare namespace State {
  * @category predicates
  */
 export const guards = State.guards
+
+/**
+ * An event's `evolve` that changes only an open import: `f` gives the state after the event from the open import
+ * before it, and any other state is left as it was.
+ *
+ * @category constructors
+ */
+export const whileOpen = <Event>(
+  f: (s: Open, e: Event) => State
+): { (e: Event): (s: State) => State; (s: State, e: Event): State } =>
+  evolveBy((s: State, e: Event): State => (guards.Open(s) ? f(s, e) : s))
 /**
  * The schemas of `State`'s cases, by status.
  *

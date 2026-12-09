@@ -144,7 +144,13 @@ it.live(
     const lookup = lookups.SessionLookup.of({
       verdictOf: Effect.fn("SessionLookup.verdictOf")(function* (): Effect.fn.Return<SessionVerdict, never> {
         const at = yield* DateTime.now
-        return lookups.SessionVerdict.judged({ member: dana, at, sessionEnds: O.none() })
+        return lookups.SessionVerdict.judged({
+          member: dana,
+          at,
+          sessionEnds: O.none(),
+          operator: false,
+          impersonator: O.none()
+        })
       }),
       memberNow: Effect.fn("SessionLookup.memberNow")(function* (): Effect.fn.Return<O.Option<Member>, never> {
         return yield* Effect.succeedSome(dana)
