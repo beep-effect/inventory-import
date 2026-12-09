@@ -328,7 +328,12 @@ describe("StageImport through CatalogServerApi", () => {
 
   it.effect(
     "the same command id returns the original receipt and records one staging event",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | Effect.Error<ReturnType<Clients["server"]["StageImport"]>>
+      | Effect.Error<ReturnType<Clients["member"]["ImportStatus"]["list"]>>,
+      Scope.Scope
+    > {
       const host = yield* hostedOn(drafts)
       const { member, server } = yield* host.clientsAs(sessionAs(ana))
       const withPadding = { ...upload, fileName: `  ${upload.fileName}  ` }
@@ -351,7 +356,11 @@ describe("StageImport through CatalogServerApi", () => {
 
   it.effect(
     "a viewer cannot stage a file",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Effect.Success<ReturnType<Clients["server"]["StageImport"]>>,
+      Scope.Scope
+    > {
       const host = yield* hostedOn(drafts)
       const { server } = yield* host.clientsAs(sessionAs(priya))
       const refused = yield* Effect.flip(server.StageImport(upload, finish))
@@ -362,7 +371,12 @@ describe("StageImport through CatalogServerApi", () => {
 
   it.effect(
     "a second command id for the same import is refused",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | Effect.Error<ReturnType<Clients["server"]["StageImport"]>>
+      | Effect.Success<ReturnType<Clients["server"]["StageImport"]>>,
+      Scope.Scope
+    > {
       const host = yield* hostedOn(drafts)
       const { server } = yield* host.clientsAs(sessionAs(ana))
       yield* server.StageImport(upload, finish)
@@ -374,7 +388,11 @@ describe("StageImport through CatalogServerApi", () => {
 
   it.effect(
     "staging opens the named draft at change 0 with the initial count and one upload Activity line",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Effect.Error<ReturnType<Clients["server"]["StageImport"]>> | QueryError<typeof ImportReview>,
+      Scope.Scope
+    > {
       const host = yield* hostedOn(drafts)
       const { member, server } = yield* host.clientsAs(sessionAs(ana))
       const receipt = yield* server.StageImport(upload, finish)

@@ -386,7 +386,7 @@ it.live(
 
 it.live(
   "a request whose exporters cannot be built closes the scope they were being built into",
-  Effect.fnUntraced(function* () {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
     const closed = MutableRef.make(false)
     const served = yield* serving(
       O.some((scope) =>
@@ -455,7 +455,7 @@ const servingUntil = Effect.fnUntraced(function* (at: string): Effect.fn.Return<
 
 it.live(
   "a write whose client leaves runs to its end and answers as it would have",
-  Effect.fnUntraced(function* () {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
     const { closed, served, signal, spans } = yield* servingUntil("people.add")
     const answer = yield* served.serve(
       new Request(`${testOrigin}/api/v1/people`, {

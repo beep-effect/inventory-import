@@ -12,6 +12,7 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import type { SchemaError } from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
@@ -143,7 +144,17 @@ const twoUndone = Effect.gen(function* () {
 describe("MySteps on the memory host", () => {
   it.effect(
     "pages decisions and reads the sealed level for each undo down to none",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | Effect.Error<typeof hosted>
+      | Effect.Error<ReturnType<MemberClient["DecideRow"]>>
+      | Effect.Error<ReturnType<MemberClient["MySteps"]>>
+      | Effect.Error<ReturnType<MemberClient["MyStepUnder"]>>
+      | Effect.Error<ReturnType<MemberClient["UndoRowStep"]>>
+      | Effect.Success<ReturnType<MemberClient["UndoRowStep"]>>
+      | ConsistencyTimeout,
+      Scope.Scope
+    > {
       const { as, synced } = yield* hosted
       const a = yield* as(ana)
       yield* synced(a.DecideRow(row({ step: "A" })))
@@ -205,7 +216,15 @@ describe("MySteps on the memory host", () => {
 
   it.effect(
     "a named Redo of A leaves B available and a fresh identical decision clears Redo",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | Effect.Error<typeof twoUndone>
+      | Effect.Error<ReturnType<MemberClient["DecideRow"]>>
+      | Effect.Error<ReturnType<MemberClient["MySteps"]>>
+      | Effect.Error<ReturnType<MemberClient["UndoRowStep"]>>
+      | ConsistencyTimeout,
+      Scope.Scope
+    > {
       const named = yield* twoUndone
       yield* named.synced(named.a.DecideRow(row({ step: "redo-A", sawUndone: 1, redoes: O.some(1) })))
       expect(readyToRedo((yield* named.a.MySteps({ importId })).entries)).toEqual([2])
@@ -228,7 +247,15 @@ describe("MySteps on the memory host", () => {
 
   it.effect(
     "a colleague's decision invalidates Redo even after they put the row back",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | Effect.Error<typeof twoUndone>
+      | Effect.Error<ReturnType<MemberClient["DecideRow"]>>
+      | Effect.Error<ReturnType<MemberClient["MySteps"]>>
+      | Effect.Error<ReturnType<MemberClient["MyStepUnder"]>>
+      | ConsistencyTimeout,
+      Scope.Scope
+    > {
       const { as, a, synced } = yield* twoUndone
       const d = yield* as(dana)
       yield* synced(d.DecideRow(row({ step: "Dana leaves row 1 out", sawUndone: 1 })))
@@ -247,7 +274,15 @@ describe("MySteps on the memory host", () => {
 
   it.effect(
     "marks a decision out of force under a colleague's and restores it with the undo",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | Effect.Error<typeof hosted>
+      | Effect.Error<ReturnType<MemberClient["DecideRow"]>>
+      | Effect.Error<ReturnType<MemberClient["MySteps"]>>
+      | Effect.Error<ReturnType<MemberClient["UndoRowStep"]>>
+      | ConsistencyTimeout,
+      Scope.Scope
+    > {
       const { as, synced } = yield* hosted
       const a = yield* as(ana)
       const d = yield* as(dana)
@@ -263,7 +298,15 @@ describe("MySteps on the memory host", () => {
 
   it.effect(
     "invalidates Redo when a colleague undoes the decision the actor restored",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | Effect.Error<typeof hosted>
+      | Effect.Error<ReturnType<MemberClient["DecideRow"]>>
+      | Effect.Error<ReturnType<MemberClient["MySteps"]>>
+      | Effect.Error<ReturnType<MemberClient["UndoRowStep"]>>
+      | ConsistencyTimeout,
+      Scope.Scope
+    > {
       const { as, synced } = yield* hosted
       const a = yield* as(ana)
       const d = yield* as(dana)
@@ -278,7 +321,15 @@ describe("MySteps on the memory host", () => {
 
   it.effect(
     "defaults to 50 entries and continues from the last change on the page",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | Effect.Error<typeof hosted>
+      | Effect.Error<ReturnType<MemberClient["DecideRow"]>>
+      | Effect.Error<ReturnType<MemberClient["MySteps"]>>
+      | Effect.Error<ReturnType<MemberClient["UndoRowStep"]>>
+      | ConsistencyTimeout,
+      Scope.Scope
+    > {
       const { as, synced } = yield* hosted
       const a = yield* as(ana)
       yield* synced(a.DecideRow(row({ step: "step-1" })))
@@ -313,7 +364,18 @@ describe("MySteps on the memory host", () => {
 
   it.effect(
     "a confirm clears Redo and a reopened review starts its own offers",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | Effect.Error<typeof twoUndone>
+      | Effect.Error<ReturnType<ClientOf<typeof CatalogServerApi>["ConfirmImport"]>>
+      | Effect.Error<ReturnType<ClientOf<typeof CatalogServerApi>["MarkItemsWritten"]>>
+      | Effect.Error<ReturnType<MemberClient["DecideRow"]>>
+      | Effect.Error<ReturnType<MemberClient["MySteps"]>>
+      | Effect.Error<ReturnType<MemberClient["ReopenImport"]>>
+      | Effect.Error<ReturnType<MemberClient["UndoRowStep"]>>
+      | ConsistencyTimeout,
+      Scope.Scope
+    > {
       const { as, commands, synced } = yield* twoUndone
       yield* synced(
         commands.ConfirmImport({
@@ -342,7 +404,18 @@ describe("MySteps on the memory host", () => {
 
   it.effect(
     "names a group without its rows, supports UndoGroup and invalidates Redo on a named row",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | Effect.Error<typeof hosted>
+      | Effect.Error<ReturnType<MemberClient["DecideGroup"]>>
+      | Effect.Error<ReturnType<MemberClient["DecideRow"]>>
+      | Effect.Error<ReturnType<MemberClient["MySteps"]>>
+      | Effect.Error<ReturnType<MemberClient["MyStepUnder"]>>
+      | Effect.Error<ReturnType<MemberClient["UndoGroup"]>>
+      | Effect.Error<ReturnType<MemberClient["UndoRowStep"]>>
+      | ConsistencyTimeout,
+      Scope.Scope
+    > {
       const { as, synced } = yield* hosted
       const a = yield* as(ana)
       const d = yield* as(dana)
@@ -389,7 +462,17 @@ describe("MySteps on the memory host", () => {
 
   it.effect(
     "stops with HistoryEnds at a level let go past the row's history bound",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | Effect.Error<typeof hosted>
+      | Effect.Error<ReturnType<MemberClient["DecideRow"]>>
+      | Effect.Error<ReturnType<MemberClient["MyStepUnder"]>>
+      | Effect.Error<ReturnType<MemberClient["UndoRowStep"]>>
+      | Effect.Success<ReturnType<MemberClient["UndoRowStep"]>>
+      | ConsistencyTimeout
+      | SchemaError,
+      Scope.Scope
+    > {
       const { as, synced } = yield* hosted
       const a = yield* as(ana)
       for (const index of A.range(1, 7)) {

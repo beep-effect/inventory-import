@@ -620,7 +620,7 @@ describe("a model's call that failed before its handler answered", () => {
   // the person as "Received empty HTTP response from RPC server": not asked again, and said as an unreadable answer.
   it.live(
     "over the kit's HTTP client, is asked again and said as today's for a 503, a 502 or a 429 served",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, HttpServerError.ServeError | BumpAnswer, Scope.Scope> {
       vi.spyOn(console, "log").mockImplementation(() => undefined)
       const ourSide = sayError(answered(500), { fields: {} })
       const tooMany = sayError(answered(429), { fields: {} })
@@ -649,7 +649,7 @@ describe("a model's call that failed before its handler answered", () => {
 
   it.live(
     "cancels a rejected RPC body and leaves successful model responses readable",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, BumpAnswer | HttpClientError.HttpClientError, Scope.Scope> {
       vi.spyOn(console, "log").mockImplementation(() => undefined)
       const reference = TraceId.make("7c6fb59b0e2d4a1f9c3b5d7e8f0a1b2c")
       const cancel = vi.fn()
@@ -699,7 +699,11 @@ describe("a model's call that failed before its handler answered", () => {
 
   it.live(
     "says a failure its Api does not declare as the server's own, from what the client receives",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Effect.Success<ReturnType<Effect.Success<typeof CountingApi.clientInProcess>["Break"]>>,
+      Scope.Scope
+    > {
       vi.spyOn(console, "log").mockImplementation(() => undefined)
       const host = yield* Layer.build(Layer.mergeAll(CountingHost, noExpiry.pipe(judging).layer, signing(true)))
       const api = yield* CountingApi.clientInProcess.pipe(Effect.provideContext(host))

@@ -19,6 +19,7 @@ import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import * as TestSchema from "effect/testing/TestSchema"
@@ -335,7 +336,7 @@ describe("the localStorage key of saved progress", () => {
 
   it.effect(
     "is where a write lands, as the stored text",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const { page, settle } = testPages()
       yield* fresh
       const here = yield* page
@@ -372,7 +373,7 @@ describe("the stored text of saved progress", () => {
   ] as const)
     it.effect(
       `reads ${name} as none, and the next write replaces it`,
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
         const { page, settle } = testPages()
         yield* fresh
         browser.items["progress:v1:org_prairie:mem_dana:import"] = stale
@@ -488,7 +489,7 @@ describe("the chosen file kept in IndexedDB", () => {
 describe("a value kept by another screen", () => {
   it.effect(
     "is under the key its caller gives, as is, and none is no entry",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const { page, settle } = testPages()
       yield* fresh
       const waiting = kept({
@@ -510,7 +511,7 @@ describe("a value kept by another screen", () => {
 describe("the row height kept in this browser", () => {
   it.effect(
     "is under review-density, as a JSON string of Compact or Comfortable, and reads the lower-case words kept before",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const { page, settle } = testPages()
       yield* fresh
       const here = yield* page
@@ -546,7 +547,7 @@ describe("the row height kept in this browser", () => {
   ] as const)
     it.effect(
       `reads ${name} as Compact and leaves it as it is`,
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
         const { page, settle } = testPages()
         yield* fresh
         browser.items["review-density"] = stale

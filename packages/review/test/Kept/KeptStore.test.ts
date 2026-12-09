@@ -26,7 +26,7 @@ import { StorageTwin } from "@inventory/ui/StorageTwin"
 describe("a browser that refuses its storage", () => {
   it.effect(
     "reads the default, and holds what is written for the visit",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       yield* Effect.addFinalizer(() => Effect.sync(() => vi.unstubAllGlobals()))
       vi.stubGlobal("window", {
         get localStorage(): never {
@@ -51,7 +51,7 @@ describe("a browser that refuses its storage", () => {
 
 it.effect(
   "warns without storage details when a kept atom's read is refused",
-  Effect.fnUntraced(function* () {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
     const log = vi.spyOn(console, "log").mockImplementation(() => undefined)
     yield* Effect.addFinalizer(() =>
       Effect.sync(() => {

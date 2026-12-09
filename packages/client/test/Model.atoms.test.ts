@@ -31,6 +31,7 @@ import * as Headers from "effect/http/Headers"
 import * as HttpClientError from "effect/http/HttpClientError"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"
 import * as HttpServer from "effect/http/HttpServer"
+import type * as HttpServerError from "effect/http/HttpServerError"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
@@ -456,7 +457,11 @@ const lookingAt = Effect.fn("lookingAt")(function* (
 describe("a model's command", () => {
   it.effect(
     "is one command per press: each press is decided once, under its own command id",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Cause.NoSuchElementError | Effect.Error<HeldTotal>,
+      Scope.Scope
+    > {
       const host = yield* hosted(noExpiry.pipe(judging))
       const client = recording(host, false)
       const { registry } = yield* page(client.layer, memberOf("mem_dana", "org_prairie"), letGoAtOnce)
@@ -477,7 +482,11 @@ describe("a model's command", () => {
 
   it.effect(
     "is sent again with the same command id after a failure that may pass, and decided once",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Cause.NoSuchElementError | Effect.Error<HeldTotal>,
+      Scope.Scope
+    > {
       const host = yield* hosted(noExpiry.pipe(judging))
       const client = recording(host, true)
       const { registry } = yield* page(client.layer, memberOf("mem_dana", "org_prairie"), letGoAtOnce)
@@ -495,7 +504,7 @@ describe("a model's command", () => {
 
   it.effect(
     "asks again the HTTP reads that show what it changed, once it succeeds",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Cause.NoSuchElementError, Scope.Scope> {
       const host = yield* hosted(noExpiry.pipe(judging))
       const { registry } = yield* page(served(host).layer, memberOf("mem_dana", "org_prairie"), letGoAtOnce)
       // A read that shows the counter totals, counting how often it is asked.
@@ -526,7 +535,7 @@ describe("a model's command", () => {
 describe("a watched key", () => {
   it.effect(
     "changes on another member's open page when a command changes it, with nothing asked again",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Cause.NoSuchElementError, Scope.Scope> {
       const host = yield* hosted(noExpiry.pipe(judging))
       const dana = yield* page(served(host).layer, memberOf("mem_dana", "org_prairie"), letGoAtOnce)
       const observer = served(host)
@@ -551,7 +560,7 @@ describe("a watched key", () => {
 
   it.effect(
     "ends in the view's own refusal once the key may no longer be read",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Cause.NoSuchElementError, Scope.Scope> {
       const host = yield* hosted(noExpiry.pipe(judging))
       const { registry } = yield* page(served(host).layer, memberOf("mem_dana", "org_prairie"), letGoAtOnce)
       const counter = CounterIds.refused
@@ -573,7 +582,7 @@ describe("a watched key", () => {
 
   it.effect(
     "is opened for the page's member, closed at once for the organization it left, and starts from nothing",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Cause.NoSuchElementError, Scope.Scope> {
       const host = yield* hosted(noExpiry.pipe(judging))
       const client = served(host)
       const { registry, signedIn } = yield* page(client.layer, memberOf("mem_lee", "org_prairie"), appIdle)
@@ -605,7 +614,7 @@ describe("a watched key", () => {
 
   it.effect(
     "kept while nobody looks, is closed at once when the person signs out or another signs in",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Cause.NoSuchElementError, Scope.Scope> {
       const { client, registry, signedIn, leave } = yield* lookingAt(CounterIds.left)
       const counter = CounterIds.left
       const dana = memberOf("mem_dana", "org_prairie")
@@ -635,7 +644,7 @@ describe("a watched key", () => {
 
   it.effect(
     "kept while nobody looks, is closed when `forgetReads` lets go of every read",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Cause.NoSuchElementError, Scope.Scope> {
       const { client, leave } = yield* lookingAt(CounterIds.forgotten)
       leave()
       yield* sweptAfterLeave
@@ -649,7 +658,7 @@ describe("a watched key", () => {
 
   it.effect(
     "let go by `forgetReads` while it is looked at, is not kept when the screen then leaves it",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Cause.NoSuchElementError, Scope.Scope> {
       const dana = keyOf("mem_dana/org_prairie")
       const { client, leave } = yield* lookingAt(CounterIds.forgottenLooked)
       // `leavePage` lets go of every read, and then the screen leaves: the watch let go is closed, and none is opened
@@ -663,7 +672,7 @@ describe("a watched key", () => {
 
   it.effect(
     "let go by `forgetReads` while the screen shows it, is closed, and none is opened until it is refreshed",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Cause.NoSuchElementError, Scope.Scope> {
       const counter = CounterIds.forgottenShown
       const dana = keyOf("mem_dana/org_prairie")
       const { client, registry, leave } = yield* lookingAt(counter)
@@ -694,7 +703,7 @@ describe("a watched key", () => {
 
   it.effect(
     "let go by `forgetReads` while the screen shows it, opens a watch for the next member the page has",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Cause.NoSuchElementError, Scope.Scope> {
       const counter = CounterIds.forgottenShown
       const { client, registry, signedIn, leave } = yield* lookingAt(counter)
       forgetReads()
@@ -714,7 +723,7 @@ describe("a watched key", () => {
 
   it.effect(
     "kept while nobody looks, is closed when its five minutes run out, and a return opens it anew",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Cause.NoSuchElementError, Scope.Scope> {
       const counter = CounterIds.expired
       const { client, registry, leave } = yield* lookingAt(counter)
       leave()
@@ -734,7 +743,7 @@ describe("a watched key", () => {
 
   it.effect(
     "looked at again, is no longer held: its five minutes run only while nobody looks",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Cause.NoSuchElementError, Scope.Scope> {
       const counter = CounterIds.returned
       const { client, registry, leave } = yield* lookingAt(counter)
       leave()
@@ -758,7 +767,7 @@ describe("a watched key", () => {
 
   it.effect(
     "is kept open while nobody looks, so a return shows its state at once, with the watch not opened again",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Cause.NoSuchElementError, Scope.Scope> {
       // The library's wall clock, for the idle sweep the test crosses, faked before the registry sets a timer.
       yield* libraryClockFaked
       const judge = noExpiry.pipe(judging)
@@ -790,7 +799,11 @@ describe("a watched key", () => {
 
   it.effect(
     "carries on when the server closes it to judge it again, every socket with the member's id in its address",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Cause.NoSuchElementError | HttpServerError.ServeError,
+      Scope.Scope
+    > {
       // The model served over HTTP and WebSockets on a local port, its reads judged with a verdict that holds for
       // one second (the server's floor), so the server closes each open read every second with code 4000.
       const judge = judging(everySecond)
@@ -1031,7 +1044,7 @@ const askedYet = (asks: MutableRef.MutableRef<number>) =>
 describe("a model call refused for want of a member", () => {
   it.effect(
     "two refused watches ask once and end when the same member's retry is refused again",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Cause.NoSuchElementError, Scope.Scope> {
       const host = yield* hosted(noExpiry.pipe(judging))
       const t = yield* askingPage(served(host).layer)
       t.registry.mount(guardedTotal(CounterIds.unsigned))
@@ -1096,7 +1109,7 @@ describe("a model call refused for want of a member", () => {
 
   it.effect(
     "a watched read that lost its connection asks nothing: it was not refused",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Cause.NoSuchElementError, Scope.Scope> {
       const host = yield* hosted(noExpiry.pipe(judging))
       const t = yield* askingPage(served(host).layer)
       t.registry.mount(guardedTotal(CounterIds.lost))
@@ -1108,7 +1121,7 @@ describe("a model call refused for want of a member", () => {
 
   it.effect(
     "a command: asks once, waits for the answer, and is sent once more for the same member",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Cause.NoSuchElementError, Scope.Scope> {
       const host = yield* hosted(noExpiry.pipe(judging))
       const t = yield* askingPage(served(host).layer)
       const { sent, press } = refusedFirst(1)
@@ -1128,7 +1141,7 @@ describe("a model call refused for want of a member", () => {
 
   it.effect(
     "a command, after the person's own switch of organization: not sent there, and said so",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Cause.NoSuchElementError, Scope.Scope> {
       const host = yield* hosted(noExpiry.pipe(judging))
       const t = yield* askingPage(served(host).layer)
       const { sent, press } = refusedFirst(1)
@@ -1175,7 +1188,7 @@ const commitsOn: {
 describe("the kit's atoms on a real model in process", () => {
   it.effect(
     "a press whose answer was lost is sent again under its command id and stored once",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Cause.NoSuchElementError, Scope.Scope> {
       const { control, host } = yield* hostedWithControl(true)
       const client = recording(host, true)
       const { registry } = yield* page(client.layer, memberOf("mem_dana", "org_prairie"), letGoAtOnce)
@@ -1191,7 +1204,7 @@ describe("the kit's atoms on a real model in process", () => {
 
   it.effect(
     "a refused command leaves the atom holding the refusal's own class, and stores nothing",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Cause.NoSuchElementError, Scope.Scope> {
       const { control, host } = yield* hostedWithControl(true)
       const { registry } = yield* page(served(host).layer, memberOf("mem_dana", "org_prairie"), letGoAtOnce)
       registry.mount(take)
@@ -1212,7 +1225,7 @@ describe("the kit's atoms on a real model in process", () => {
 
   it.effect(
     "a command its session refuses leaves the atom holding the session's error, and stores nothing",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Cause.NoSuchElementError, Scope.Scope> {
       const { control, host } = yield* hostedWithControl(false)
       const t = yield* askingPage(served(host).layer)
       t.registry.mount(take)

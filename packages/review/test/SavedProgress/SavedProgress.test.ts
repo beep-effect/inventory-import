@@ -195,7 +195,7 @@ describe("saved progress", () => {
 
   it.effect(
     "never reads one member's progress for another member or another organization, and a clear leaves nothing",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Effect.Services<typeof Effect.scope>> {
       const { page, settle } = testPages()
       yield* fresh
       const dana = { organizationId: "org_prairie", memberId: "mem_dana", screen: "import" }
@@ -227,7 +227,7 @@ describe("saved progress", () => {
 
   it.effect(
     "reads a version-one draft with undo saved before redo existed",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Effect.Services<typeof Effect.scope>> {
       const { page, settle } = testPages()
       yield* fresh
       const scope = { organizationId: "org_prairie", memberId: "mem_dana", screen: "import" }
@@ -248,7 +248,7 @@ describe("saved progress", () => {
 
   it.effect(
     "writes nothing until a scope is present",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Effect.Services<typeof Effect.scope>> {
       const { page, settle } = testPages()
       yield* fresh
       const here = yield* page
@@ -263,7 +263,7 @@ describe("saved progress", () => {
 
   it.effect(
     "keeps the file and the draft through successive partial saves",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Effect.Services<typeof Effect.scope>> {
       const { page, settle } = testPages()
       yield* fresh
       const here = yield* page
@@ -290,7 +290,7 @@ describe("saved progress", () => {
 
   it.effect(
     "does not offer a stored draft that no longer decodes, and the next write replaces it",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Effect.Services<typeof Effect.scope>> {
       const { page, settle } = testPages()
       yield* fresh
       const scope = { organizationId: "org_prairie", memberId: "mem_dana", screen: "import" }
@@ -305,7 +305,7 @@ describe("saved progress", () => {
 
   it.effect(
     "holds progress for the visit and warns without logging the draft or its key",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Effect.Services<typeof Effect.scope>> {
       const { page, settle } = testPages()
       const log = yield* Effect.acquireRelease(
         Effect.sync(() => vi.spyOn(console, "log").mockImplementation(() => {})),
@@ -328,7 +328,7 @@ describe("saved progress", () => {
 
   it.effect(
     "keeps the row height, and reads the bare word an older page of the app kept",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Effect.Services<typeof Effect.scope>> {
       const { page, settle } = testPages()
       yield* fresh
       browser.items["review-density"] = "comfortable"

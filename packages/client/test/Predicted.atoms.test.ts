@@ -235,7 +235,11 @@ const outcome: {
 describe("a model command's predicted change", () => {
   it.effect(
     "reads as pending at once, and settles only when the view delivers the entry carrying its command id",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Cause.NoSuchElementError | Effect.Error<ReturnType<CountingClient["CounterTotal"]["list"]>>,
+      Scope.Scope
+    > {
       const { control, host } = yield* heldBack
       const registry = yield* danasPage(host)
       const counter = CounterIds.predicted
@@ -266,7 +270,7 @@ describe("a model command's predicted change", () => {
 
   it.effect(
     "taken with nothing recorded, leaves once the view has applied the stream's version it answered with",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Cause.NoSuchElementError, Scope.Scope> {
       const { control, host } = yield* heldBack
       const registry = yield* danasPage(host)
       const counter = CounterIds.nothing
@@ -290,7 +294,11 @@ describe("a model command's predicted change", () => {
 
   it.effect(
     "refused, leaves at once, while another press still on its way keeps showing",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Cause.NoSuchElementError | Effect.Error<ReturnType<CountingClient["Take"]>>,
+      Scope.Scope
+    > {
       const { control, host } = yield* heldBack
       const registry = yield* danasPage(host)
       const counter = CounterIds.refusedBeside
@@ -325,7 +333,11 @@ describe("a model command's predicted change", () => {
 
   it.effect(
     "refused by the prediction, shows nothing and is still sent: the server decides",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Cause.NoSuchElementError | Effect.Error<ReturnType<CountingClient["Bump"]>>,
+      Scope.Scope
+    > {
       const { control, host } = yield* heldBack
       const registry = yield* danasPage(host)
       const counter = CounterIds.predictedRefused

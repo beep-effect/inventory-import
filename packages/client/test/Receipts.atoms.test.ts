@@ -100,7 +100,11 @@ const answer: {
 describe("a model read after a write", () => {
   it.effect(
     "waits for the write by its receipt, and drops the receipt from that read alone once it answered",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Atom.Failure<typeof bump> | Atom.Failure<typeof row>,
+      Scope.Scope
+    > {
       const memory = InMemory.make({ manual: true })
       const host = yield* Layer.build(Layer.mergeAll(countingOn(memory.layer), judging(O.none()).layer, signing(true)))
       const api = Layer.mergeAll(

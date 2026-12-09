@@ -15,6 +15,7 @@ import * as P from "effect/Predicate"
 import * as References from "effect/References"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
+import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 import * as Atom from "effect/reactivity/Atom"
@@ -438,7 +439,7 @@ const firstGroup = (at: ReturnType<typeof world>) => {
 describe("the review region's atoms", () => {
   it.effect(
     "leaves frames and the key listener to the case that mounted them",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const at = yield* Effect.acquireRelease(
         Effect.sync(() => attach(makeWorld(startWorld))),
         (at) => at.dispose()
@@ -763,7 +764,7 @@ describe("the review region's atoms", () => {
 
   it.effect(
     "selects the three layouts at the existing breakpoints",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const width = window.innerWidth
       yield* Effect.addFinalizer(() =>
         Effect.sync(() => {

@@ -20,13 +20,31 @@ import * as Match from "effect/Match"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import type { SchemaError } from "effect/Schema"
+import type * as Scope from "effect/Scope"
 import * as Tracer from "effect/Tracer"
 import * as HttpApiClient from "effect/http-api/HttpApiClient"
+import type { BadRequestProblem, InternalServerErrorProblem } from "effect/http-api/HttpApiError"
 import * as HttpClient from "effect/http/HttpClient"
+import type { HttpClientError } from "effect/http/HttpClientError"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
 
+import type { RequestRejected } from "@beep/locale/RequestValidation"
+
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
+import type {
+  AcceptsTakenBack,
+  AlreadyImported,
+  DraftBusy,
+  DraftMoved,
+  ImportNotFound,
+  RevisionAhead,
+  UploadNotFound
+} from "@inventory/catalog-contract/Import/Import.rejection"
+import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import messy from "../../public/samples/items_messy.csv?raw"
 import { Api } from "../../src/api/v1/Api.contract.ts"
@@ -116,7 +134,18 @@ const lastOf = (read: {
 
 it.live(
   "a read whose client leaves stops, and its span ends as interrupted",
-  Effect.fnUntraced(function* () {
+  Effect.fnUntraced(function* (): Effect.fn.Return<
+    void,
+    | BadRequestProblem
+    | CrossSiteRequest
+    | HttpClientError
+    | InternalServerErrorProblem
+    | NotSignedIn
+    | RequestRejected
+    | SchemaError
+    | StorageUnavailable,
+    Scope.Scope
+  > {
     const { api, leaveAt, left, pending, spans } = yield* serving
     // With its client there, the read answers.
     yield* api.activity.recent()
@@ -137,7 +166,27 @@ it.live(
 
 it.live(
   "a Confirm whose client leaves still writes every row and records its result",
-  Effect.fnUntraced(function* () {
+  Effect.fnUntraced(function* (): Effect.fn.Return<
+    void,
+    | AcceptsTakenBack
+    | AlreadyImported
+    | BadRequestProblem
+    | CrossSiteRequest
+    | DraftBusy
+    | DraftMoved
+    | FileProblem
+    | Forbidden
+    | HttpClientError
+    | ImportNotFound
+    | InternalServerErrorProblem
+    | NotSignedIn
+    | RequestRejected
+    | RevisionAhead
+    | SchemaError
+    | StorageUnavailable
+    | UploadNotFound,
+    Scope.Scope
+  > {
     const { api, leaveAt, left, pending, spans } = yield* serving
     const table = yield* stage(new File([messy], "items_messy.csv"))
     const staged = yield* upload({ client: api, table })
