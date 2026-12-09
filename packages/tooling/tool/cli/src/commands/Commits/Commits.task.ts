@@ -97,6 +97,7 @@ export const check = Effect.fn("Commits.check")(function* (input: {
   const repo = yield* Repo
   const listed = yield* repo.run("git", [
     "log",
+    "-z",
     "--no-merges",
     "--no-renames",
     messagedFormat,

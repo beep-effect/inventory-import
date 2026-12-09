@@ -170,12 +170,12 @@ describe("Advances", () => {
 describe("MessagedCommits", () => {
   it("reads each commit's message, its two trailers and the paths it changed", () => {
     const log =
-      "\u001eaaa\u001ffix(catalog-domain): a rule\n\nChange-Class: logic\n\u001flogic\u001f\u001f\n\npackages/catalog/domain/src/Item.rules.ts\n"
+      "\u001eaaa\u001ffix(catalog-domain): a rule\n\nChange-Class: logic\n\u001flogic\u001f\u001f\u0000\npackages/catalog/domain/src/Item.rules.ts\u0000docs/caf\u00e9.md\u0000"
     assertSome(
       O.map(S.decodeOption(MessagedCommits)(log), (commits) =>
         A.map(commits, ({ commit, changeClass, advances, paths }) => [commit, changeClass, advances, paths] as const)
       ),
-      [["aaa", O.some("logic"), O.none(), ["packages/catalog/domain/src/Item.rules.ts"]]]
+      [["aaa", O.some("logic"), O.none(), ["packages/catalog/domain/src/Item.rules.ts", "docs/caf\u00e9.md"]]]
     )
   })
 })

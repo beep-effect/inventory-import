@@ -519,6 +519,13 @@ export declare namespace MessagedCommit {
 /** The separator between the fields of one commit's record. */
 const fieldSeparator = "\u001f"
 
+/** The end of each path `git log -z` writes, unquoted; the paths begin after one of them and a line break. */
+const pathEnd = "\u0000"
+
+/** The paths of a record, without the NUL and line break `git log -z` writes before the first. */
+const pathsOf = (field: string): string =>
+  Str.startsWith(`${pathEnd}\n`)(field) ? Str.slice(Str.length(pathEnd) + 1)(field) : field
+
 /** A trailer's value as git wrote it: none when the commit has no such trailer. */
 const trailerOf = (field: string): O.Option<string> => O.filter(O.some(Str.trim(field)), Str.isNonEmpty)
 
@@ -532,13 +539,13 @@ const messagedOf = (record: string): O.Option<MessagedCommit.Encoded> => {
         message: Str.trim(message),
         changeClass: trailerOf(changeClass),
         advances: trailerOf(advances),
-        paths: A.filter(Str.split("\n")(paths), Str.isNonEmpty)
+        paths: A.filter(Str.split(pathEnd)(pathsOf(paths)), Str.isNonEmpty)
       })
 }
 
 /**
- * The format `git log --name-only` writes `MessagedCommits` in: the commit, its message and its two trailers' values,
- * each field ended by the unit separator.
+ * The format `git log -z --name-only` writes `MessagedCommits` in: the commit, its message and its two trailers'
+ * values, each field ended by the unit separator; the paths follow, unquoted, each ended by a NUL.
  *
  * @category constants
  */
@@ -550,7 +557,7 @@ export const messagedFormat =
  *
  * **Details**
  *
- * Read from a log written in `messagedFormat`, cut at the record separator; encoded, each as its record.
+ * Read from a log written with `-z` in `messagedFormat`, cut at the record separator; encoded, each as its record.
  *
  * @category models
  */
@@ -565,8 +572,8 @@ export const MessagedCommits = S.String.pipe(
             `${separator}${A.join(
               [commit, message, O.getOrElse(changeClass, () => ""), O.getOrElse(advances, () => "")],
               fieldSeparator
-            )}${fieldSeparator}\n\n${A.join(
-              A.map(paths, (path) => `${path}\n`),
+            )}${fieldSeparator}${pathEnd}\n${A.join(
+              A.map(paths, (path) => `${path}${pathEnd}`),
               ""
             )}`
         ),
