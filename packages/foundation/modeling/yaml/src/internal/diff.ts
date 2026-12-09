@@ -67,7 +67,10 @@ export class RawEdit extends S.Opaque<RawEdit, { readonly brand: unique symbol }
  *
  * @category utilities
  */
-export function computeEdits(original: string, ...[modified]: [modified: string]): ReadonlyArray<RawEdit> {
+export const computeEdits: {
+  (modified: string): (original: string) => ReadonlyArray<RawEdit>
+  (original: string, modified: string): ReadonlyArray<RawEdit>
+} = dual(2, (original: string, modified: string): ReadonlyArray<RawEdit> => {
   if (original === modified) return []
 
   const minLen = Math.min(original.length, modified.length)
@@ -94,7 +97,7 @@ export function computeEdits(original: string, ...[modified]: [modified: string]
       content: Str.substring(modStart, modEnd)(modified)
     })
   ]
-}
+})
 
 const commonPrefixLength: {
   (original: string, modified: string, limit: number): number

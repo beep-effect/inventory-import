@@ -117,7 +117,7 @@ describe("stringifier data-first defaults", () => {
     assert.strictEqual(stringifyValue(42, StringifyOptionsInput.make({ finalNewline: false })), "42")
     assert.strictEqual(stringifyDocument(document(scalar)), "leaf\n")
     assert.strictEqual(stringifyDocument(document(scalar), StringifyOptionsInput.make({ finalNewline: false })), "leaf")
-    assert.strictEqual(renderDoubleQuoted("é"), '"é"')
+    assert.strictEqual(renderDoubleQuoted("é", false), '"é"')
     assert.strictEqual(renderDoubleQuoted("é", true), '"\\u00E9"')
   })
 })

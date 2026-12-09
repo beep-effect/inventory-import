@@ -191,35 +191,52 @@ const composeBlockMapInner: {
   }
 )
 
-function finishBlockMap(
-  pairs: Array<YamlPair>,
-  ...[trailingComment, meta, state, offset, length]: [
+const finishBlockMap: {
+  (
     trailingComment: string | undefined,
     meta: NodeMeta | undefined,
     state: ComposerState,
     offset: number,
     length: number
-  ]
-): YamlMap {
-  const mapComment =
-    meta?.comment !== undefined
-      ? trailingComment !== undefined
-        ? `${meta.comment}\n${trailingComment}`
-        : meta.comment
-      : trailingComment
-  const map = YamlMap.make({
-    items: pairs,
-    style: "block",
-    offset,
-    length,
-    ...O.getSomesStruct({ tag: O.fromUndefinedOr(meta?.tag) }),
-    ...O.getSomesStruct({ anchor: O.fromUndefinedOr(meta?.anchor) }),
-    ...O.getSomesStruct({ comment: O.fromUndefinedOr(mapComment) })
-  })
+  ): (pairs: Array<YamlPair>) => YamlMap
+  (
+    pairs: Array<YamlPair>,
+    trailingComment: string | undefined,
+    meta: NodeMeta | undefined,
+    state: ComposerState,
+    offset: number,
+    length: number
+  ): YamlMap
+} = dual(
+  6,
+  (
+    pairs: Array<YamlPair>,
+    trailingComment: string | undefined,
+    meta: NodeMeta | undefined,
+    state: ComposerState,
+    offset: number,
+    length: number
+  ): YamlMap => {
+    const mapComment =
+      meta?.comment !== undefined
+        ? trailingComment !== undefined
+          ? `${meta.comment}\n${trailingComment}`
+          : meta.comment
+        : trailingComment
+    const map = YamlMap.make({
+      items: pairs,
+      style: "block",
+      offset,
+      length,
+      ...O.getSomesStruct({ tag: O.fromUndefinedOr(meta?.tag) }),
+      ...O.getSomesStruct({ anchor: O.fromUndefinedOr(meta?.anchor) }),
+      ...O.getSomesStruct({ comment: O.fromUndefinedOr(mapComment) })
+    })
 
-  registerMetaAnchor(map, meta, state, offset)
-  return map
-}
+    registerMetaAnchor(map, meta, state, offset)
+    return map
+  }
+)
 
 const reportMultilineImplicitKey: {
   (state: ComposerState, key: YamlNode): void
@@ -1155,12 +1172,14 @@ const flattenNestedBlockSeq: {
   pushConsumedBlockMapNode(scan, state, composeBlockSeq(child, state, metaOrUndefined(seqMeta)))
 })
 
-type ComposeFlowInBlock = (
-  child: CstNode,
-  state: ComposerState,
-  meta: NodeMeta | undefined,
-  parentBlockColumn: number
-) => YamlNode
+interface FlowInBlock {
+  readonly child: CstNode
+  readonly state: ComposerState
+  readonly meta: NodeMeta | undefined
+  readonly parentBlockColumn: number
+}
+
+type ComposeFlowInBlock = (at: FlowInBlock) => YamlNode
 
 const flattenNestedFlowCollection: {
   (scan: BlockMapScan, child: CstNode, state: ComposerState, compose: ComposeFlowInBlock): void
@@ -1168,39 +1187,54 @@ const flattenNestedFlowCollection: {
 } = dual(4, (scan: BlockMapScan, child: CstNode, state: ComposerState, compose: ComposeFlowInBlock): void => {
   commitOuterIfNewlineSeen(scan, state)
   const isValue = scan.afterValueSep
-  const node = compose(child, state, metaOrUndefined(combinedPending(scan)), scan.lastKeyColumn)
+  const node = compose({
+    child,
+    state,
+    meta: metaOrUndefined(combinedPending(scan)),
+    parentBlockColumn: scan.lastKeyColumn
+  })
   pushConsumedBlockMapNode(scan, state, node)
   if (isValue) checkTrailingContentOnSameLine(scan.children, scan.index + 1, child, state)
 })
 
-type BlockMapHandler = (scan: BlockMapScan, child: CstNode, state: ComposerState) => void
+interface BlockMapStep {
+  readonly scan: BlockMapScan
+  readonly child: CstNode
+  readonly state: ComposerState
+}
+
+type BlockMapHandler = (step: BlockMapStep) => void
 
 const BLOCK_MAP_HANDLERS: Partial<Record<CstNodeType, BlockMapHandler>> = {
-  error: (_scan, child, state) => reportUnexpectedContent(state, child),
-  newline: (scan) => {
+  error: ({ child, state }) => reportUnexpectedContent(state, child),
+  newline: ({ scan }) => {
     if (hasMeta(scan.pendingMeta)) scan.sawNewlineSincePending = true
   },
-  whitespace: flattenBlockPunctuation,
-  comment: (scan, child) => {
+  whitespace: ({ scan, child, state }) => flattenBlockPunctuation(scan, child, state),
+  comment: ({ scan, child }) => {
     scan.items.push(commentItem(child))
   },
-  anchor: (scan, child, state) => {
+  anchor: ({ scan, child, state }) => {
     acceptBlockMapProperty(scan, child, state)
     scan.pendingMeta.anchor = getAnchorName(child, state.text)
   },
-  tag: (scan, child, state) => {
+  tag: ({ scan, child, state }) => {
     acceptBlockMapProperty(scan, child, state)
     recordPendingTag(scan.pendingMeta, child, state)
   },
-  "flow-scalar": flattenBlockMapScalar,
-  "block-scalar": flattenBlockMapScalar,
-  alias: flattenBlockMapAlias,
-  "block-map": flattenNestedBlockMap,
-  "block-seq": flattenNestedBlockSeq,
-  "flow-map": (scan, child, state) =>
-    flattenNestedFlowCollection(scan, child, state, (c, s, m, col) => s.flow.composeFlowMap(c, s, m, col)),
-  "flow-seq": (scan, child, state) =>
-    flattenNestedFlowCollection(scan, child, state, (c, s, m, col) => s.flow.composeFlowSeq(c, s, m, col))
+  "flow-scalar": ({ scan, child, state }) => flattenBlockMapScalar(scan, child, state),
+  "block-scalar": ({ scan, child, state }) => flattenBlockMapScalar(scan, child, state),
+  alias: ({ scan, child, state }) => flattenBlockMapAlias(scan, child, state),
+  "block-map": ({ scan, child, state }) => flattenNestedBlockMap(scan, child, state),
+  "block-seq": ({ scan, child, state }) => flattenNestedBlockSeq(scan, child, state),
+  "flow-map": ({ scan, child, state }) =>
+    flattenNestedFlowCollection(scan, child, state, (at) =>
+      at.state.flow.composeFlowMap(at.child, at.state, at.meta, at.parentBlockColumn)
+    ),
+  "flow-seq": ({ scan, child, state }) =>
+    flattenNestedFlowCollection(scan, child, state, (at) =>
+      at.state.flow.composeFlowSeq(at.child, at.state, at.meta, at.parentBlockColumn)
+    )
 }
 
 /**
@@ -1251,7 +1285,7 @@ export const flattenBlockMapChildren: {
     const scan = makeBlockMapScan(children, externalKeyColumn, externalKeyOffset)
     for (scan.index = 0; scan.index < children.length; scan.index++) {
       const child = children[scan.index]
-      if (child !== undefined) BLOCK_MAP_HANDLERS[child.type]?.(scan, child, state)
+      if (child !== undefined) BLOCK_MAP_HANDLERS[child.type]?.({ scan, child, state })
     }
     const trailingMeta = combinedPending(scan)
     if (hasMeta(trailingMeta)) {
@@ -2573,45 +2607,59 @@ const composeSeqFlowCollection: {
   (child: CstNode, state: ComposerState, compose: ComposeFlowInBlock): (scan: BlockSeqScan) => void
 } = dual(4, (scan: BlockSeqScan, child: CstNode, state: ComposerState, compose: ComposeFlowInBlock): void => {
   mergeSeqOuterMeta(scan)
-  pushSeqValue(scan, state, compose(child, state, metaOrUndefined(scan.pendingMeta), scan.seqIndent))
+  pushSeqValue(
+    scan,
+    state,
+    compose({ child, state, meta: metaOrUndefined(scan.pendingMeta), parentBlockColumn: scan.seqIndent })
+  )
   checkTrailingContentOnSameLine(scan.children, scan.index + 1, child, state)
 })
 
-type BlockSeqHandler = (scan: BlockSeqScan, child: CstNode, state: ComposerState) => void
+interface BlockSeqStep {
+  readonly scan: BlockSeqScan
+  readonly child: CstNode
+  readonly state: ComposerState
+}
+
+type BlockSeqHandler = (step: BlockSeqStep) => void
 
 const BLOCK_SEQ_HANDLERS: Partial<Record<CstNodeType, BlockSeqHandler>> = {
-  newline: (scan) => {
+  newline: ({ scan }) => {
     if (hasMeta(scan.pendingMeta)) scan.sawNewlineSincePending = true
   },
-  comment: acceptSeqComment,
-  whitespace: acceptSeqEntryIndicator,
-  error: (_scan, child, state) => reportUnexpectedContent(state, child),
-  anchor: (scan, child, state) => {
+  comment: ({ scan, child, state }) => acceptSeqComment(scan, child, state),
+  whitespace: ({ scan, child, state }) => acceptSeqEntryIndicator(scan, child, state),
+  error: ({ child, state }) => reportUnexpectedContent(state, child),
+  anchor: ({ scan, child, state }) => {
     commitSeqOuterIfNewlineSeen(scan)
     validatePendingProperty(child, scan.pendingMeta, state)
     scan.pendingMeta.anchor = getAnchorName(child, state.text)
   },
-  tag: (scan, child, state) => {
+  tag: ({ scan, child, state }) => {
     commitSeqOuterIfNewlineSeen(scan)
     validatePendingProperty(child, scan.pendingMeta, state)
     recordPendingTag(scan.pendingMeta, child, state)
   },
-  "flow-scalar": composeSeqScalar,
-  "block-scalar": composeSeqScalar,
-  alias: (scan, child, state) => {
+  "flow-scalar": ({ scan, child, state }) => composeSeqScalar(scan, child, state),
+  "block-scalar": ({ scan, child, state }) => composeSeqScalar(scan, child, state),
+  alias: ({ scan, child, state }) => {
     mergeSeqOuterMeta(scan)
     checkAnchorOnAlias(scan.pendingMeta, child, state)
     pushConsumedSeqItem(scan, state, makeAlias(child, state))
   },
-  "block-map": composeSeqBlockMap,
-  "block-seq": (scan, child, state) => {
+  "block-map": ({ scan, child, state }) => composeSeqBlockMap(scan, child, state),
+  "block-seq": ({ scan, child, state }) => {
     mergeSeqOuterMeta(scan)
     pushConsumedSeqItem(scan, state, composeBlockSeq(child, state, metaOrUndefined(scan.pendingMeta)))
   },
-  "flow-map": (scan, child, state) =>
-    composeSeqFlowCollection(scan, child, state, (c, s, m, col) => s.flow.composeFlowMap(c, s, m, col)),
-  "flow-seq": (scan, child, state) =>
-    composeSeqFlowCollection(scan, child, state, (c, s, m, col) => s.flow.composeFlowSeq(c, s, m, col))
+  "flow-map": ({ scan, child, state }) =>
+    composeSeqFlowCollection(scan, child, state, (at) =>
+      at.state.flow.composeFlowMap(at.child, at.state, at.meta, at.parentBlockColumn)
+    ),
+  "flow-seq": ({ scan, child, state }) =>
+    composeSeqFlowCollection(scan, child, state, (at) =>
+      at.state.flow.composeFlowSeq(at.child, at.state, at.meta, at.parentBlockColumn)
+    )
 }
 
 const flushSeqTail: {
@@ -2677,7 +2725,7 @@ const composeBlockSeqInner: {
     }
     for (scan.index = 0; scan.index < children.length; scan.index++) {
       const child = children[scan.index]
-      if (child !== undefined) BLOCK_SEQ_HANDLERS[child.type]?.(scan, child, state)
+      if (child !== undefined) BLOCK_SEQ_HANDLERS[child.type]?.({ scan, child, state })
     }
     flushSeqTail(scan, cst, state)
     const seqComment = mergeMetaComment(meta, seqTrailingComment(scan, state))

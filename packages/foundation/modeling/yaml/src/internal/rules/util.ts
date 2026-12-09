@@ -190,22 +190,24 @@ export const walkScalars: {
   }
 )
 
-const walkScalarChildren = (
-  node: YamlNode,
-  visit: (scalar: YamlScalar, role: ScalarRole) => void,
-  excludeMappingKeys: boolean
-): void => {
-  if (isMap(node)) {
-    for (const pair of node.items) {
-      walkScalars(pair.key, "key", visit, excludeMappingKeys)
-      walkScalars(pair.value, "value", visit, excludeMappingKeys)
+const walkScalarChildren: {
+  (visit: (scalar: YamlScalar, role: ScalarRole) => void, excludeMappingKeys: boolean): (node: YamlNode) => void
+  (node: YamlNode, visit: (scalar: YamlScalar, role: ScalarRole) => void, excludeMappingKeys: boolean): void
+} = dual(
+  3,
+  (node: YamlNode, visit: (scalar: YamlScalar, role: ScalarRole) => void, excludeMappingKeys: boolean): void => {
+    if (isMap(node)) {
+      for (const pair of node.items) {
+        walkScalars(pair.key, "key", visit, excludeMappingKeys)
+        walkScalars(pair.value, "value", visit, excludeMappingKeys)
+      }
+      return
     }
-    return
+    if (isSeq(node)) {
+      for (const item of node.items) walkScalars(item, "item", visit, excludeMappingKeys)
+    }
   }
-  if (isSeq(node)) {
-    for (const item of node.items) walkScalars(item, "item", visit, excludeMappingKeys)
-  }
-}
+)
 
 /**
  * Detects when the first content of a line continues a scalar token that began on an earlier line.

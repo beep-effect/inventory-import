@@ -218,20 +218,16 @@ export class YamlVisitor {
   } = dual(
     (args) => P.isString(args[0]),
     (text: string, options?: YamlParseOptions): Stream.Stream<YamlVisitorEvent> =>
-      Stream.suspend(() => Stream.fromIterable(visitGen(text, options)))
+      Stream.suspend(() => Stream.fromIterable(visitGen(text, ParseOptionsInput.fromOptions(options))))
   )
 }
 
-function* visitGen(text: string, options?: YamlParseOptions): Generator<YamlVisitorEvent> {
+const visitGen: {
+  (options: ParseOptionsInput): (text: string) => Generator<YamlVisitorEvent>
+  (text: string, options: ParseOptionsInput): Generator<YamlVisitorEvent>
+} = dual(2, function* (text: string, options: ParseOptionsInput): Generator<YamlVisitorEvent> {
   const index = YamlDiagnostic.positionIndex(text)
-  const { documents, streamErrors } = composeAllDocuments(
-    text,
-    ParseOptionsInput.make({
-      ...O.getSomesStruct({ strict: O.fromUndefinedOr(options?.strict) }),
-      ...O.getSomesStruct({ maxAliasCount: O.fromUndefinedOr(options?.maxAliasCount) }),
-      ...O.getSomesStruct({ uniqueKeys: O.fromUndefinedOr(options?.uniqueKeys) })
-    })
-  )
+  const { documents, streamErrors } = composeAllDocuments(text, options)
 
   for (const diagnostic of YamlDiagnostic.fromRawBatch(streamErrors, text, index)) {
     yield YamlVisitorEvent.Error({ path: [], depth: 0, diagnostic })
@@ -240,52 +236,68 @@ function* visitGen(text: string, options?: YamlParseOptions): Generator<YamlVisi
   for (const doc of documents) {
     yield* walkDocument(doc, text, index)
   }
-}
+})
 
-function* walkDocument(
-  doc: RawYamlDocument,
-  text: string,
-  index: ReturnType<typeof YamlDiagnostic.positionIndex>
-): Generator<YamlVisitorEvent> {
-  const path: YamlPath = []
-  const depth = 0
+const walkDocument: {
+  (
+    text: string,
+    index: ReturnType<typeof YamlDiagnostic.positionIndex>
+  ): (doc: RawYamlDocument) => Generator<YamlVisitorEvent>
+  (
+    doc: RawYamlDocument,
+    text: string,
+    index: ReturnType<typeof YamlDiagnostic.positionIndex>
+  ): Generator<YamlVisitorEvent>
+} = dual(
+  3,
+  function* (
+    doc: RawYamlDocument,
+    text: string,
+    index: ReturnType<typeof YamlDiagnostic.positionIndex>
+  ): Generator<YamlVisitorEvent> {
+    const path: YamlPath = []
+    const depth = 0
 
-  for (const dir of doc.directives) {
-    yield YamlVisitorEvent.Directive({ path, depth, name: dir.name, parameters: A.join(dir.parameters, " ") })
+    for (const dir of doc.directives) {
+      yield YamlVisitorEvent.Directive({ path, depth, name: dir.name, parameters: A.join(dir.parameters, " ") })
+    }
+
+    yield YamlVisitorEvent.DocumentStart({
+      path,
+      depth,
+      directives: A.map(doc.directives, (d) => ({ name: d.name, parameters: d.parameters }))
+    })
+
+    for (const diagnostic of YamlDiagnostic.fromRawBatch(doc.errors, text, index)) {
+      yield YamlVisitorEvent.Error({ path, depth, diagnostic })
+    }
+    for (const diagnostic of YamlDiagnostic.fromRawBatch(doc.warnings, text, index)) {
+      yield YamlVisitorEvent.Error({ path, depth, diagnostic })
+    }
+
+    if (doc.commentBefore !== undefined) {
+      yield YamlVisitorEvent.Comment({ path, depth, text: doc.commentBefore, placement: "leading" })
+    }
+
+    if (doc.contents !== null) {
+      yield* walkNode(doc.contents, path, depth)
+    }
+
+    if (doc.comment !== undefined) {
+      yield YamlVisitorEvent.Comment({ path, depth, text: doc.comment, placement: "trailing" })
+    }
+
+    yield YamlVisitorEvent.DocumentEnd({ path, depth })
   }
-
-  yield YamlVisitorEvent.DocumentStart({
-    path,
-    depth,
-    directives: A.map(doc.directives, (d) => ({ name: d.name, parameters: d.parameters }))
-  })
-
-  for (const diagnostic of YamlDiagnostic.fromRawBatch(doc.errors, text, index)) {
-    yield YamlVisitorEvent.Error({ path, depth, diagnostic })
-  }
-  for (const diagnostic of YamlDiagnostic.fromRawBatch(doc.warnings, text, index)) {
-    yield YamlVisitorEvent.Error({ path, depth, diagnostic })
-  }
-
-  if (doc.commentBefore !== undefined) {
-    yield YamlVisitorEvent.Comment({ path, depth, text: doc.commentBefore, placement: "leading" })
-  }
-
-  if (doc.contents !== null) {
-    yield* walkNode(doc.contents, path, depth)
-  }
-
-  if (doc.comment !== undefined) {
-    yield YamlVisitorEvent.Comment({ path, depth, text: doc.comment, placement: "trailing" })
-  }
-
-  yield YamlVisitorEvent.DocumentEnd({ path, depth })
-}
+)
 
 const nodeProperties = (node: YamlScalar | YamlMap | YamlSeq) =>
   O.getSomesStruct({ tag: O.fromUndefinedOr(node.tag), anchor: O.fromUndefinedOr(node.anchor) })
 
-function* walkNode(node: YamlNode, path: YamlPath, depth: number): Generator<YamlVisitorEvent> {
+const walkNode: {
+  (path: YamlPath, depth: number): (node: YamlNode) => Generator<YamlVisitorEvent>
+  (node: YamlNode, path: YamlPath, depth: number): Generator<YamlVisitorEvent>
+} = dual(3, function* (node: YamlNode, path: YamlPath, depth: number): Generator<YamlVisitorEvent> {
   yield* walkCommentsBeforeNodeEvent(node, path, depth)
   if (isScalar(node)) {
     yield YamlVisitorEvent.Scalar({
@@ -302,18 +314,24 @@ function* walkNode(node: YamlNode, path: YamlPath, depth: number): Generator<Yam
   } else {
     yield* walkSeqNode(node, path, depth)
   }
-}
+})
 
-function* walkCommentsBeforeNodeEvent(node: YamlNode, path: YamlPath, depth: number): Generator<YamlVisitorEvent> {
+const walkCommentsBeforeNodeEvent: {
+  (path: YamlPath, depth: number): (node: YamlNode) => Generator<YamlVisitorEvent>
+  (node: YamlNode, path: YamlPath, depth: number): Generator<YamlVisitorEvent>
+} = dual(3, function* (node: YamlNode, path: YamlPath, depth: number): Generator<YamlVisitorEvent> {
   if (node.commentBefore !== undefined) {
     yield YamlVisitorEvent.Comment({ path, depth, text: node.commentBefore, placement: "leading" })
   }
   if (node.comment !== undefined) {
     yield YamlVisitorEvent.Comment({ path, depth, text: node.comment, placement: "trailing" })
   }
-}
+})
 
-function* walkMapNode(node: YamlMap, path: YamlPath, depth: number): Generator<YamlVisitorEvent> {
+const walkMapNode: {
+  (path: YamlPath, depth: number): (node: YamlMap) => Generator<YamlVisitorEvent>
+  (node: YamlMap, path: YamlPath, depth: number): Generator<YamlVisitorEvent>
+} = dual(3, function* (node: YamlMap, path: YamlPath, depth: number): Generator<YamlVisitorEvent> {
   yield YamlVisitorEvent.MapStart({
     path,
     depth,
@@ -324,9 +342,12 @@ function* walkMapNode(node: YamlMap, path: YamlPath, depth: number): Generator<Y
     yield* walkPair(pair, path, depth + 1)
   }
   yield YamlVisitorEvent.MapEnd({ path, depth })
-}
+})
 
-function* walkSeqNode(node: YamlSeq, path: YamlPath, depth: number): Generator<YamlVisitorEvent> {
+const walkSeqNode: {
+  (path: YamlPath, depth: number): (node: YamlSeq) => Generator<YamlVisitorEvent>
+  (node: YamlSeq, path: YamlPath, depth: number): Generator<YamlVisitorEvent>
+} = dual(3, function* (node: YamlSeq, path: YamlPath, depth: number): Generator<YamlVisitorEvent> {
   yield YamlVisitorEvent.SeqStart({
     path,
     depth,
@@ -337,9 +358,12 @@ function* walkSeqNode(node: YamlSeq, path: YamlPath, depth: number): Generator<Y
     yield* walkNode(item, [...path, i], depth + 1)
   }
   yield YamlVisitorEvent.SeqEnd({ path, depth })
-}
+})
 
-function* walkPair(pair: YamlPair, parentPath: YamlPath, depth: number): Generator<YamlVisitorEvent> {
+const walkPair: {
+  (parentPath: YamlPath, depth: number): (pair: YamlPair) => Generator<YamlVisitorEvent>
+  (pair: YamlPair, parentPath: YamlPath, depth: number): Generator<YamlVisitorEvent>
+} = dual(3, function* (pair: YamlPair, parentPath: YamlPath, depth: number): Generator<YamlVisitorEvent> {
   const resolvedKey = isScalar(pair.key) ? pair.key.value : null
   const resolvedValue = isScalar(pair.value) ? pair.value.value : null
 
@@ -358,4 +382,4 @@ function* walkPair(pair: YamlPair, parentPath: YamlPath, depth: number): Generat
   if (pair.value !== null) {
     yield* walkNode(pair.value, pairPath, depth + 1)
   }
-}
+})

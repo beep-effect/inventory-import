@@ -169,11 +169,11 @@ function parseFlowSequence(state: ParserState): CstNode {
 }
 
 // decision: punctuation-leaves-as-whitespace
-function parseFlowCollection(
-  state: ParserState,
-  ...[endKind, type]: [endKind: "flow-map-end" | "flow-seq-end", type: "flow-map" | "flow-seq"]
-): CstNode {
-  return nested(state, () => {
+const parseFlowCollection: {
+  (endKind: "flow-map-end" | "flow-seq-end", type: "flow-map" | "flow-seq"): (state: ParserState) => CstNode
+  (state: ParserState, endKind: "flow-map-end" | "flow-seq-end", type: "flow-map" | "flow-seq"): CstNode
+} = dual(3, (state: ParserState, endKind: "flow-map-end" | "flow-seq-end", type: "flow-map" | "flow-seq"): CstNode =>
+  nested(state, () => {
     const children: CstNode[] = []
     const open = advance(state)
     children.push(makeLeafNode("whitespace", open, state.text))
@@ -190,13 +190,16 @@ function parseFlowCollection(
 
     return makeContainerNode(type, children, state.text)
   })
-}
+)
 
-function parseFlowOrLeaf(state: ParserState, ...[kind]: [kind: YamlTokenKind]): CstNode {
+const parseFlowOrLeaf: {
+  (kind: YamlTokenKind): (state: ParserState) => CstNode
+  (state: ParserState, kind: YamlTokenKind): CstNode
+} = dual(2, (state: ParserState, kind: YamlTokenKind): CstNode => {
   if (kind === "flow-map-start") return parseFlowMapping(state)
   if (kind === "flow-seq-start") return parseFlowSequence(state)
   return consumeLeafToken(state)
-}
+})
 
 function parseBlockScalar(state: ParserState): CstNode {
   return makeLeafNode("block-scalar", advance(state), state.text)

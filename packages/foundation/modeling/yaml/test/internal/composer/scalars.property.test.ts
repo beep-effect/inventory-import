@@ -24,10 +24,10 @@ describe("scalar parser properties", () => {
     [Arbitrary.schema(S.String)],
     ([value]) =>
       Effect.gen(function* () {
-        const encoded = renderDoubleQuoted(value)
+        const encoded = renderDoubleQuoted(value, false)
         const decoded = C.getScalarValue(node(encoded))
         expect(decoded).toBe(value)
-        expect(C.getScalarValue(node(renderDoubleQuoted(decoded)))).toBe(decoded)
+        expect(C.getScalarValue(node(renderDoubleQuoted(decoded, false)))).toBe(decoded)
         const formatted = YamlFormat.formatToString(encoded)
         expect(YamlFormat.formatToString(formatted)).toBe(formatted)
         const parsed10 = yield* Yaml.parse(encoded)
@@ -66,15 +66,17 @@ describe("scalar parser properties", () => {
         expect(C.foldFlowLines(source)).toBe(expected)
         expect(C.foldFlowLines(C.foldFlowLines(source))).toBe(expected)
         expect(C.getScalarValue(node(`'${source}'`))).toBe(expected)
-        expect(C.getScalarValue(node(renderDoubleQuoted(C.getScalarValue(node(`'${source}'`)))))).toBe(expected)
+        expect(C.getScalarValue(node(renderDoubleQuoted(C.getScalarValue(node(`'${source}'`)), false)))).toBe(expected)
         const children = A.map(words, node)
         const key = C.collectMultilineKey(children, 0).value
         const plain = C.collectMultilinePlainScalar(children, 0).value
         expect(key).toBe(expected)
         expect(plain).toBe(expected)
-        expect(C.getScalarValue(node(renderDoubleQuoted(key)))).toBe(key)
-        expect(C.getScalarValue(node(renderDoubleQuoted(plain)))).toBe(plain)
-        expect(C.collectMultilineKey([node(renderDoubleQuoted(expected))], 0).value).toBe(renderDoubleQuoted(expected))
+        expect(C.getScalarValue(node(renderDoubleQuoted(key, false)))).toBe(key)
+        expect(C.getScalarValue(node(renderDoubleQuoted(plain, false)))).toBe(plain)
+        expect(C.collectMultilineKey([node(renderDoubleQuoted(expected, false))], 0).value).toBe(
+          renderDoubleQuoted(expected, false)
+        )
       }),
     runs
   )

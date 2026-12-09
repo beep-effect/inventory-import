@@ -135,7 +135,7 @@ const assertCommentedStyle = (style: CollectionStyle) => {
 describe("stringifier uncovered rendering cases", () => {
   it.effect("escapes named controls, supplementary characters and unmatched surrogates", () =>
     Effect.sync(() => {
-      assert.strictEqual(renderDoubleQuoted("\0\x07\b\v\f\x1b\x01"), '"\\0\\a\\b\\v\\f\\e\\x01"')
+      assert.strictEqual(renderDoubleQuoted("\0\x07\b\v\f\x1b\x01", false), '"\\0\\a\\b\\v\\f\\e\\x01"')
       assert.strictEqual(renderDoubleQuoted("😀\ud800x\udc00\ud800", true), '"\\U0001F600\\uD800x\\uDC00\\uD800"')
       for (const value of [
         "true",

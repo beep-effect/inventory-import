@@ -613,17 +613,23 @@ const modifyNode: {
   )
 })
 
-function replaceAt<T>(items: ReadonlyArray<T>, index: number, item: T): Array<T> {
+const replaceAt: {
+  <T>(index: number, item: T): (items: ReadonlyArray<T>) => Array<T>
+  <T>(items: ReadonlyArray<T>, index: number, item: T): Array<T>
+} = dual(3, <T>(items: ReadonlyArray<T>, index: number, item: T): Array<T> => {
   const next = [...items]
   next[index] = item
   return next
-}
+})
 
-function removeAt<T>(items: ReadonlyArray<T>, index: number): Array<T> {
+const removeAt: {
+  <T>(index: number): (items: ReadonlyArray<T>) => Array<T>
+  <T>(items: ReadonlyArray<T>, index: number): Array<T>
+} = dual(2, <T>(items: ReadonlyArray<T>, index: number): Array<T> => {
   const next = [...items]
   next.splice(index, 1)
   return next
-}
+})
 
 const modifyMapNode: {
   (node: YamlMap, path: YamlPath, depth: number, value: unknown): Modified<YamlMap>
@@ -868,7 +874,7 @@ const renderRegionalScalarText: {
       if (isSingleQuoteUnsafe(value)) return undefined
       rendered = renderSingleQuoted(value)
     } else if (P.isString(value) && target.style === "double-quoted") {
-      rendered = renderDoubleQuoted(value)
+      rendered = renderDoubleQuoted(value, false)
     } else {
       const scalarNeverDocumentOptions = StringifyOptionsInput.make({
         ...StringifyOptionsInput.fromOptions(options),

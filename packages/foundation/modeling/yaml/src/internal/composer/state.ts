@@ -5,6 +5,7 @@
  */
 
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as Num from "effect/Number"
@@ -343,7 +344,10 @@ export function commentProps(n: CommentFieldsView): CommentFieldsView {
  *
  * @category diagnostics
  */
-export function reportUnexpectedContent(state: ComposerState, ...[child]: [child: CstNode]): void {
+export const reportUnexpectedContent: {
+  (child: CstNode): (state: ComposerState) => void
+  (state: ComposerState, child: CstNode): void
+} = dual(2, (state: ComposerState, child: CstNode): void => {
   state.errors.push(
     RawDiagnostic.make({
       code: "UnexpectedToken",
@@ -352,7 +356,7 @@ export function reportUnexpectedContent(state: ComposerState, ...[child]: [child
       length: child.length
     })
   )
-}
+})
 
 /**
  * Records a `tag` CST node as the pending tag, with its source span, and marks
@@ -372,11 +376,14 @@ export function reportUnexpectedContent(state: ComposerState, ...[child]: [child
  *
  * @category utilities
  */
-export function recordPendingTag(meta: NodeMeta, ...[child, state]: [child: CstNode, state: ComposerState]): void {
+export const recordPendingTag: {
+  (child: CstNode, state: ComposerState): (meta: NodeMeta) => void
+  (meta: NodeMeta, child: CstNode, state: ComposerState): void
+} = dual(3, (meta: NodeMeta, child: CstNode, state: ComposerState): void => {
   meta.tag = child.source
   meta.tagSpan = { offset: child.offset, length: child.length }
   MutableHashSet.add(state.tagOffsets, child.offset)
-}
+})
 
 type CollectionPropsView = Pick<YamlMap, "tag" | "anchor" | "commentBefore" | "comment" | "spaceBefore">
 

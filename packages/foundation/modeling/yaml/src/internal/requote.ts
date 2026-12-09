@@ -109,22 +109,35 @@ const c0DelOrC1ThatSingleQuotedStyleCannotSpell = /[\x00-\x1f\x7f-\x9f]/
  *
  * @category formatting
  */
-export function requoteScalarText(
-  text: string,
-  ...[scalar, quote, mode]: [
+export const requoteScalarText: {
+  (
     scalar: S.Struct.Type<typeof RequoteScalarInput.fields>,
     quote: '"' | "'",
     mode: RequoteMode
-  ]
-): O.Option<string> {
-  if (!isRequoteCandidate(scalar)) return O.none()
-  const raw = Str.slice(scalar.offset, scalar.offset + scalar.length)(text)
-  const foldsOnLfOrBareCrBreak = Str.includes("\n")(raw) || Str.includes("\r")(raw)
-  if (foldsOnLfOrBareCrBreak) return O.none()
-  return mode === "conservative"
-    ? requoteConservative(raw, scalar.style, scalar.value, quote)
-    : requoteEscaping(scalar.style, scalar.value, quote)
-}
+  ): (text: string) => O.Option<string>
+  (
+    text: string,
+    scalar: S.Struct.Type<typeof RequoteScalarInput.fields>,
+    quote: '"' | "'",
+    mode: RequoteMode
+  ): O.Option<string>
+} = dual(
+  4,
+  (
+    text: string,
+    scalar: S.Struct.Type<typeof RequoteScalarInput.fields>,
+    quote: '"' | "'",
+    mode: RequoteMode
+  ): O.Option<string> => {
+    if (!isRequoteCandidate(scalar)) return O.none()
+    const raw = Str.slice(scalar.offset, scalar.offset + scalar.length)(text)
+    const foldsOnLfOrBareCrBreak = Str.includes("\n")(raw) || Str.includes("\r")(raw)
+    if (foldsOnLfOrBareCrBreak) return O.none()
+    return mode === "conservative"
+      ? requoteConservative(raw, scalar.style, scalar.value, quote)
+      : requoteEscaping(scalar.style, scalar.value, quote)
+  }
+)
 
 type RequoteCandidate = S.Struct.Type<typeof RequoteScalarInput.fields> & { readonly value: string }
 
@@ -147,7 +160,7 @@ const requoteEscaping: {
   (value: string, quote: '"' | "'"): (style: ScalarStyle) => O.Option<string>
 } = dual(3, (style: ScalarStyle, value: string, quote: '"' | "'"): O.Option<string> => {
   if (quote === '"') {
-    return style === "single-quoted" ? O.some(renderDoubleQuoted(value)) : O.none()
+    return style === "single-quoted" ? O.some(renderDoubleQuoted(value, false)) : O.none()
   }
   return style === "double-quoted" && isSingleQuotable(value) ? O.some(renderSingleQuoted(value)) : O.none()
 })

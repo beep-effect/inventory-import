@@ -73,17 +73,33 @@ describe("scalar folding boundaries", () => {
   )
   it.effect("renders chomp and explicit-indent boundaries", () =>
     Effect.sync(() => {
-      assert.strictEqual(O.getOrNull(renderBlockLiteral("\n", "  ", "keep", "block-map-value")), "|2+\n")
-      assert.strictEqual(O.getOrNull(renderBlockLiteral("\n", "", "keep", "block-map-value")), "|+\n")
-      assert.strictEqual(O.getOrNull(renderBlockLiteral("\n", "  ", "keep", "block-seq-item")), "|+\n")
-      assert.strictEqual(O.getOrNull(renderBlockLiteral("\n\nx", "  ")), "|2-\n\n\n  x")
-      assert.strictEqual(O.getOrNull(renderBlockLiteral(" x", "  ")), "|2-\n   x")
-      assert.strictEqual(O.getOrNull(renderBlockLiteral("x", "  ", undefined, undefined, false, 3)), "|-\n  x")
-      assert.strictEqual(O.getOrNull(renderBlockFolded("\n\nx", "  ")), ">2-\n\n\n  x")
-      assert.strictEqual(O.getOrNull(renderBlockFolded("x", "  ", undefined, 3)), ">-\n  x")
-      assert.strictEqual(O.getOrNull(renderBlockFolded("a\n\n b", "  ")), ">-\n  a\n\n   b")
-      assert.strictEqual(O.getOrNull(renderBlockFolded("a\n\nb", "  ")), ">-\n  a\n\n\n  b")
-      assert.strictEqual(O.getOrNull(renderBlockFolded("", "  ")), ">-\n")
+      assert.strictEqual(
+        O.getOrNull(
+          renderBlockLiteral("\n", { indent: "  ", explicitChomp: "keep", parentPosition: "block-map-value" })
+        ),
+        "|2+\n"
+      )
+      assert.strictEqual(
+        O.getOrNull(renderBlockLiteral("\n", { indent: "", explicitChomp: "keep", parentPosition: "block-map-value" })),
+        "|+\n"
+      )
+      assert.strictEqual(
+        O.getOrNull(
+          renderBlockLiteral("\n", { indent: "  ", explicitChomp: "keep", parentPosition: "block-seq-item" })
+        ),
+        "|+\n"
+      )
+      assert.strictEqual(O.getOrNull(renderBlockLiteral("\n\nx", { indent: "  " })), "|2-\n\n\n  x")
+      assert.strictEqual(O.getOrNull(renderBlockLiteral(" x", { indent: "  " })), "|2-\n   x")
+      assert.strictEqual(
+        O.getOrNull(renderBlockLiteral("x", { indent: "  ", preserveKeep: false, explicitIndent: 3 })),
+        "|-\n  x"
+      )
+      assert.strictEqual(O.getOrNull(renderBlockFolded("\n\nx", { indent: "  " })), ">2-\n\n\n  x")
+      assert.strictEqual(O.getOrNull(renderBlockFolded("x", { indent: "  ", explicitIndent: 3 })), ">-\n  x")
+      assert.strictEqual(O.getOrNull(renderBlockFolded("a\n\n b", { indent: "  " })), ">-\n  a\n\n   b")
+      assert.strictEqual(O.getOrNull(renderBlockFolded("a\n\nb", { indent: "  " })), ">-\n  a\n\n\n  b")
+      assert.strictEqual(O.getOrNull(renderBlockFolded("", { indent: "  " })), ">-\n")
     })
   )
 })

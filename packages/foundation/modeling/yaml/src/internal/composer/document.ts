@@ -118,11 +118,10 @@ const reportSameLineAsDocEnd: {
   }
 })
 
-const checkContentAfterDocEnd = (
-  state: ComposerState,
-  marker: CstNode,
-  ...[children, start]: [children: readonly CstNode[], start: number]
-): boolean => {
+const checkContentAfterDocEnd: {
+  (marker: CstNode, children: readonly CstNode[], start: number): (state: ComposerState) => boolean
+  (state: ComposerState, marker: CstNode, children: readonly CstNode[], start: number): boolean
+} = dual(4, (state: ComposerState, marker: CstNode, children: readonly CstNode[], start: number): boolean => {
   for (let j = start; j < children.length; j++) {
     const next = A.getUnsafe(children, j)
     if (next.type === "newline" || next.type === "comment") return false
@@ -131,7 +130,7 @@ const checkContentAfterDocEnd = (
     return true
   }
   return false
-}
+})
 
 const checkNextDocumentAfterDocEnd: {
   (state: ComposerState, marker: CstNode, nextDocChildren: readonly CstNode[]): void
@@ -215,13 +214,13 @@ const checkTrailingContentAfterDocValue: {
   }
 )
 
-const appendCommentLine = (
-  block: string | undefined,
-  ...[text, source, offset]: [text: string, source: string, offset: number]
-): string => {
+const appendCommentLine: {
+  (text: string, source: string, offset: number): (block: string | undefined) => string
+  (block: string | undefined, text: string, source: string, offset: number): string
+} = dual(4, (block: string | undefined, text: string, source: string, offset: number): string => {
   if (block === undefined) return text
   return hasBlankLineAbove(source, offset) ? `${block}\n\n${text}` : `${block}\n${text}`
-}
+})
 
 const unescapedNonPrintableC0 = /[\x00-\x08\x0b\x0c\x0e-\x1f]/
 
@@ -247,53 +246,102 @@ const reportFirstControlCharacter: {
   }
 })
 
-const makeDocumentWalk = (
-  cst: CstNode,
-  state: ComposerState
-): {
-  readonly cst: CstNode
-  readonly state: ComposerState
-  readonly children: ReadonlyArray<CstNode>
-  readonly hasDocStartAnywhere: boolean
-  readonly directives: RawDirective[]
-  readonly meta: NodeMeta
-  readonly outerMeta: NodeMeta
-  i: number
-  done: boolean
-  contents: YamlNode | null
-  sawNewlineSinceMeta: boolean
-  sawDocStartMarker: boolean
-  sawDocEndMarker: boolean
-  documentComment: string | undefined
-  afterMarkerComment: string | undefined
-  documentCommentAfter: string | undefined
-  firstCommentAfterOffset: number
-  lastLeadingCommentOffset: number
-  lastAfterMarkerCommentOffset: number
-} => {
-  const children = cst.children ?? []
-  return {
-    cst,
-    state,
-    children,
-    hasDocStartAnywhere: A.some(children, isDocStartMarker),
-    directives: [],
-    meta: NodeMeta.make({}),
-    outerMeta: NodeMeta.make({}),
-    i: 0,
-    done: false,
-    contents: null,
-    sawNewlineSinceMeta: false,
-    sawDocStartMarker: false,
-    sawDocEndMarker: false,
-    documentComment: undefined,
-    afterMarkerComment: undefined,
-    documentCommentAfter: undefined,
-    firstCommentAfterOffset: -1,
-    lastLeadingCommentOffset: -1,
-    lastAfterMarkerCommentOffset: -1
+const makeDocumentWalk: {
+  (state: ComposerState): (cst: CstNode) => {
+    readonly cst: CstNode
+    readonly state: ComposerState
+    readonly children: ReadonlyArray<CstNode>
+    readonly hasDocStartAnywhere: boolean
+    readonly directives: RawDirective[]
+    readonly meta: NodeMeta
+    readonly outerMeta: NodeMeta
+    i: number
+    done: boolean
+    contents: YamlNode | null
+    sawNewlineSinceMeta: boolean
+    sawDocStartMarker: boolean
+    sawDocEndMarker: boolean
+    documentComment: string | undefined
+    afterMarkerComment: string | undefined
+    documentCommentAfter: string | undefined
+    firstCommentAfterOffset: number
+    lastLeadingCommentOffset: number
+    lastAfterMarkerCommentOffset: number
   }
-}
+  (
+    cst: CstNode,
+    state: ComposerState
+  ): {
+    readonly cst: CstNode
+    readonly state: ComposerState
+    readonly children: ReadonlyArray<CstNode>
+    readonly hasDocStartAnywhere: boolean
+    readonly directives: RawDirective[]
+    readonly meta: NodeMeta
+    readonly outerMeta: NodeMeta
+    i: number
+    done: boolean
+    contents: YamlNode | null
+    sawNewlineSinceMeta: boolean
+    sawDocStartMarker: boolean
+    sawDocEndMarker: boolean
+    documentComment: string | undefined
+    afterMarkerComment: string | undefined
+    documentCommentAfter: string | undefined
+    firstCommentAfterOffset: number
+    lastLeadingCommentOffset: number
+    lastAfterMarkerCommentOffset: number
+  }
+} = dual(
+  2,
+  (
+    cst: CstNode,
+    state: ComposerState
+  ): {
+    readonly cst: CstNode
+    readonly state: ComposerState
+    readonly children: ReadonlyArray<CstNode>
+    readonly hasDocStartAnywhere: boolean
+    readonly directives: RawDirective[]
+    readonly meta: NodeMeta
+    readonly outerMeta: NodeMeta
+    i: number
+    done: boolean
+    contents: YamlNode | null
+    sawNewlineSinceMeta: boolean
+    sawDocStartMarker: boolean
+    sawDocEndMarker: boolean
+    documentComment: string | undefined
+    afterMarkerComment: string | undefined
+    documentCommentAfter: string | undefined
+    firstCommentAfterOffset: number
+    lastLeadingCommentOffset: number
+    lastAfterMarkerCommentOffset: number
+  } => {
+    const children = cst.children ?? []
+    return {
+      cst,
+      state,
+      children,
+      hasDocStartAnywhere: A.some(children, isDocStartMarker),
+      directives: [],
+      meta: NodeMeta.make({}),
+      outerMeta: NodeMeta.make({}),
+      i: 0,
+      done: false,
+      contents: null,
+      sawNewlineSinceMeta: false,
+      sawDocStartMarker: false,
+      sawDocEndMarker: false,
+      documentComment: undefined,
+      afterMarkerComment: undefined,
+      documentCommentAfter: undefined,
+      firstCommentAfterOffset: -1,
+      lastLeadingCommentOffset: -1,
+      lastAfterMarkerCommentOffset: -1
+    }
+  }
+)
 type DocumentWalk = ReturnType<typeof makeDocumentWalk>
 
 const validateMetaMerge: {

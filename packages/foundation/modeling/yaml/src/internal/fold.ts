@@ -48,14 +48,14 @@ import { replaceWith } from "@beep/utils/Str"
  *
  * @category formatting
  */
-export function foldScalarLine(
-  text: string,
-  ...[indent, lineWidth, indentAtStart]: [indent: string, lineWidth: number, indentAtStart: number]
-): string {
+export const foldScalarLine: {
+  (indent: string, lineWidth: number, indentAtStart: number): (text: string) => string
+  (text: string, indent: string, lineWidth: number, indentAtStart: number): string
+} = dual(4, (text: string, indent: string, lineWidth: number, indentAtStart: number): string => {
   if (lineWidth <= 0) return text
   const folds = findFoldPoints(text, lineWidth, indentAtStart, indent.length)
   return folds.length === 0 ? text : applyFolds(text, folds, indent)
-}
+})
 
 const isBlankOrEnd = (ch: string | undefined): boolean => ch === undefined || ch === " " || ch === "\t"
 
@@ -135,10 +135,10 @@ const applyFolds: {
  *
  * @category formatting
  */
-export function foldRenderedScalar(
-  rendered: string,
-  ...[indent, lineWidth]: [indent: string, lineWidth: number]
-): string {
+export const foldRenderedScalar: {
+  (indent: string, lineWidth: number): (rendered: string) => string
+  (rendered: string, indent: string, lineWidth: number): string
+} = dual(3, (rendered: string, indent: string, lineWidth: number): string => {
   if (lineWidth <= 0 || rendered.length === 0) return rendered
   const first = rendered[0]
   if (first === "|" || first === "'") return rendered
@@ -149,7 +149,7 @@ export function foldRenderedScalar(
     return `"${foldScalarLine(inner, indent, lineWidth, firstLineStartsPastOpeningQuote)}"`
   }
   return foldScalarLine(rendered, indent, lineWidth, indent.length)
-}
+})
 
 const isBaseIndentContentLine: {
   (line: string, indent: string): boolean
@@ -302,7 +302,10 @@ const isSpacesThenTab: {
  *
  * @category formatting
  */
-export function renderSingleQuotedMultiline(s: string, ...[indent]: [indent: string]): O.Option<string> {
+export const renderSingleQuotedMultiline: {
+  (indent: string): (s: string) => O.Option<string>
+  (s: string, indent: string): O.Option<string>
+} = dual(2, (s: string, indent: string): O.Option<string> => {
   if (hasSingleQuoteUnsafeChar(s)) return O.none()
   if (hasInteriorTrailingWhitespace(s) || /\n[ \t]/.test(s)) return O.none()
   const escaped = Str.replace(/'/g, "''")(s)
@@ -313,7 +316,7 @@ export function renderSingleQuotedMultiline(s: string, ...[indent]: [indent: str
       Str.repeat(run.length + 1)("\n") + (Number(args[0]) + run.length < escaped.length ? indent : "")
   )
   return O.some(`'${result}'`)
-}
+})
 
 const nonTabC0Control = /[\x00-\x08\x0b\x0c\x0e-\x1f]/
 
@@ -343,6 +346,29 @@ const indicatorOutOfRange: {
 )
 
 /**
+ * How a folded block scalar is laid out: its body indent, and the chomping and indentation indicator its source
+ * spelled, when it kept them.
+ *
+ * @category models
+ */
+export interface BlockFoldedLayout {
+  readonly indent: string
+  readonly explicitChomp?: "strip" | "clip" | "keep" | undefined
+  readonly explicitIndent?: number | undefined
+}
+
+/**
+ * How a literal block scalar is laid out: a folded layout, the position of its parent, and whether a `keep` chomp
+ * from the source is kept.
+ *
+ * @category models
+ */
+export interface BlockLiteralLayout extends BlockFoldedLayout {
+  readonly parentPosition?: "block-map-value" | "block-seq-item" | undefined
+  readonly preserveKeep?: boolean | undefined
+}
+
+/**
  * Renders a string scalar using block literal style (pipe `|`).
  *
  * **Gotchas**
@@ -356,7 +382,7 @@ const indicatorOutOfRange: {
  * import { renderBlockLiteral } from "./fold.ts"
  * import * as O from "effect/Option"
  *
- * console.log(JSON.stringify(O.getOrNull(renderBlockLiteral("hello", "  ")))) // "|-\n  hello"
+ * console.log(JSON.stringify(O.getOrNull(renderBlockLiteral("hello", { indent: "  " })))) // "|-\n  hello"
  * ```
  * @param explicitChomp - Original chomp indicator from the AST, when known.
  * `keep` (`+`) and `strip` (`-`) preserve trailing-newline semantics that
@@ -368,29 +394,29 @@ const indicatorOutOfRange: {
  * re-emitted only when it matches the rendered indent (fidelity path).
  * @category formatting
  */
-export function renderBlockLiteral(
-  s: string,
-  ...[indent, explicitChomp, parentPosition, preserveKeep = false, explicitIndent]: [
-    indent: string,
-    explicitChomp?: "strip" | "clip" | "keep",
-    parentPosition?: "block-map-value" | "block-seq-item",
-    preserveKeep?: boolean,
-    explicitIndent?: number
-  ]
-): O.Option<string> {
-  // decision: block-scalar-header-emission
-  const chomp = blockChomp(s, preserveKeep && explicitChomp === "keep")
-  const lines = bodyLinesWithoutFinalBreakLine(s)
-  const indentIndicator = literalIndentIndicator(lines, chomp, parentPosition, indent, explicitIndent)
-  if (indicatorOutOfRange(indentIndicator, indent)) return O.none()
-  return O.some(
-    `|${indentIndicator}${chomp}\n${pipe(
-      lines,
-      A.map((l) => (l === "" ? "" : `${indent}${l}`)),
-      A.join("\n")
-    )}`
-  )
-}
+export const renderBlockLiteral: {
+  (layout: BlockLiteralLayout): (s: string) => O.Option<string>
+  (s: string, layout: BlockLiteralLayout): O.Option<string>
+} = dual(
+  2,
+  (
+    s: string,
+    { indent, explicitChomp, parentPosition, preserveKeep, explicitIndent }: BlockLiteralLayout
+  ): O.Option<string> => {
+    // decision: block-scalar-header-emission
+    const chomp = blockChomp(s, preserveKeep === true && explicitChomp === "keep")
+    const lines = bodyLinesWithoutFinalBreakLine(s)
+    const indentIndicator = literalIndentIndicator(lines, chomp, parentPosition, indent, explicitIndent)
+    if (indicatorOutOfRange(indentIndicator, indent)) return O.none()
+    return O.some(
+      `|${indentIndicator}${chomp}\n${pipe(
+        lines,
+        A.map((l) => (l === "" ? "" : `${indent}${l}`)),
+        A.join("\n")
+      )}`
+    )
+  }
+)
 
 const blockChomp: {
   (s: string, explicitKeep: boolean): string
@@ -470,19 +496,15 @@ const needsLeadingIndentIndicator: {
  * import { renderBlockFolded } from "./fold.ts"
  * import * as O from "effect/Option"
  *
- * console.log(JSON.stringify(O.getOrNull(renderBlockFolded("a\nb", "  ")))) // ">-\n  a\n\n  b"
+ * console.log(JSON.stringify(O.getOrNull(renderBlockFolded("a\nb", { indent: "  " })))) // ">-\n  a\n\n  b"
  * ```
  *
  * @category formatting
  */
-export function renderBlockFolded(
-  s: string,
-  ...[indent, explicitChomp, explicitIndent]: [
-    indent: string,
-    explicitChomp?: "strip" | "clip" | "keep",
-    explicitIndent?: number
-  ]
-): O.Option<string> {
+export const renderBlockFolded: {
+  (layout: BlockFoldedLayout): (s: string) => O.Option<string>
+  (s: string, layout: BlockFoldedLayout): O.Option<string>
+} = dual(2, (s: string, { indent, explicitChomp, explicitIndent }: BlockFoldedLayout): O.Option<string> => {
   // decision: block-scalar-header-emission
   const chomp = blockChomp(s, explicitChomp === "keep")
 
@@ -494,7 +516,7 @@ export function renderBlockFolded(
 
   if (indicatorOutOfRange(indentIndicator, indent)) return O.none()
   return O.some(`>${indentIndicator}${chomp}\n${A.join(foldedOutputLines(valueLines, indent), "\n")}`)
-}
+})
 
 // decision: block-scalar-header-emission
 const foldedOutputLines: {

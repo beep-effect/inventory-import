@@ -905,13 +905,16 @@ const deepestInChildren: {
   return O.none<YamlNode>()
 })
 
-const firstDeepest = <C>(children: ReadonlyArray<C>, search: (child: C) => O.Option<YamlNode>): O.Option<YamlNode> => {
+const firstDeepest: {
+  <C>(search: (child: C) => O.Option<YamlNode>): (children: ReadonlyArray<C>) => O.Option<YamlNode>
+  <C>(children: ReadonlyArray<C>, search: (child: C) => O.Option<YamlNode>): O.Option<YamlNode>
+} = dual(2, <C>(children: ReadonlyArray<C>, search: (child: C) => O.Option<YamlNode>): O.Option<YamlNode> => {
   for (const child of children) {
     const result = search(child)
     if (O.isSome(result)) return result
   }
   return O.none<YamlNode>()
-}
+})
 
 const pathToNode: {
   (root: YamlNode, target: YamlNode): O.Option<YamlPath>

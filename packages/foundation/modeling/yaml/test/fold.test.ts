@@ -27,16 +27,22 @@ const nullable =
 
 describe("plain data-first rendering helpers", () => {
   it("renders block scalars with omitted optional arguments and oracle defaults", () => {
-    assert.strictEqual(O.getOrNull(renderBlockLiteral("hello", "  ")), "|-\n  hello")
-    assert.strictEqual(O.getOrNull(renderBlockLiteral("hello\n", "  ", "keep")), "|\n  hello")
-    assert.strictEqual(O.getOrNull(renderBlockLiteral("hello\n", "  ", "keep", undefined, true)), "|+\n  hello")
+    assert.strictEqual(O.getOrNull(renderBlockLiteral("hello", { indent: "  " })), "|-\n  hello")
     assert.strictEqual(
-      O.getOrNull(renderBlockLiteral("hello", "  ", undefined, undefined, undefined, 2)),
-      "|2-\n  hello"
+      O.getOrNull(renderBlockLiteral("hello\n", { indent: "  ", explicitChomp: "keep" })),
+      "|\n  hello"
     )
-    assert.strictEqual(O.getOrNull(renderBlockFolded("hello", "  ")), ">-\n  hello")
-    assert.strictEqual(O.getOrNull(renderBlockFolded("hello\n", "  ", "keep")), ">+\n  hello")
-    assert.strictEqual(O.getOrNull(renderBlockFolded("hello", "  ", undefined, 2)), ">2-\n  hello")
+    assert.strictEqual(
+      O.getOrNull(renderBlockLiteral("hello\n", { indent: "  ", explicitChomp: "keep", preserveKeep: true })),
+      "|+\n  hello"
+    )
+    assert.strictEqual(O.getOrNull(renderBlockLiteral("hello", { indent: "  ", explicitIndent: 2 })), "|2-\n  hello")
+    assert.strictEqual(O.getOrNull(renderBlockFolded("hello", { indent: "  " })), ">-\n  hello")
+    assert.strictEqual(
+      O.getOrNull(renderBlockFolded("hello\n", { indent: "  ", explicitChomp: "keep" })),
+      ">+\n  hello"
+    )
+    assert.strictEqual(O.getOrNull(renderBlockFolded("hello", { indent: "  ", explicitIndent: 2 })), ">2-\n  hello")
   })
 
   it("retains the other six direct helper contracts", () => {
@@ -64,13 +70,13 @@ describe("plain data-first rendering helpers", () => {
 describe("folded scalar more-indented transitions", () => {
   for (const value of [" a\nb", "\ta\nb", "a\n b\nc", " a\n\nb", "a\nb", "a\n\nb", " a\nb\n", " a\nb\n\n"]) {
     it(`round-trips ${Result.getOrThrowWith(S.encodeUnknownResult(UnknownJson)(value), identity)} through an independent parser`, () => {
-      const rendered = O.getOrNull(renderBlockFolded(value, "  "))
+      const rendered = O.getOrNull(renderBlockFolded(value, { indent: "  " }))
       assert.strictEqual(parse(`${rendered}\n`), value)
     })
   }
   it("emits no compensation blank after a more-indented line", () => {
     assert.strictEqual(
-      O.getOrNull(renderBlockFolded(" a\nb", "  ")),
+      O.getOrNull(renderBlockFolded(" a\nb", { indent: "  " })),
       ">2-\n   a\n  b",
       'verified against af7566a9: upstream emits ">2-\\n   a\\n\\n  b" for " a\\nb", which the independent yaml parser resolves to " a\\n\\nb"; YAML 1.2 already preserves a break following a more-indented line, so no blank is needed'
     )
@@ -81,7 +87,7 @@ describe("block and single-quoted representability regressions", () => {
   it("preserves every nonempty newline-only body with omitted chomp arguments", () => {
     for (const render of [nullable(renderBlockLiteral), nullable(renderBlockFolded)]) {
       for (const value of ["\n", "\n\n", "\n\n\n"]) {
-        const rendered = render(value, "  ")
+        const rendered = render(value, { indent: "  " })
         assert.isNotNull(rendered)
         assert.strictEqual(parse(`${rendered}\n`), value)
       }
@@ -100,14 +106,17 @@ describe("block and single-quoted representability regressions", () => {
   it("rejects out-of-range required indicators and preserves every valid width", () => {
     for (const render of [nullable(renderBlockLiteral), nullable(renderBlockFolded)]) {
       for (const indent of ["", "          "]) {
-        assert.strictEqual(render(" x", indent), null)
-        assert.strictEqual(render("\n\nx", indent), null)
+        assert.strictEqual(render(" x", { indent }), null)
+        assert.strictEqual(render("\n\nx", { indent }), null)
       }
       for (let width = 1; width <= 9; width++) {
-        assert.strictEqual(parse(`${render(" x", Str.repeat(width)(" "))}\n`), " x")
+        assert.strictEqual(parse(`${render(" x", { indent: Str.repeat(width)(" ") })}\n`), " x")
       }
     }
-    assert.strictEqual(O.getOrNull(renderBlockLiteral("x", "", undefined, undefined, false, 0)), null)
-    assert.strictEqual(O.getOrNull(renderBlockFolded("x", "          ", undefined, 10)), null)
+    assert.strictEqual(
+      O.getOrNull(renderBlockLiteral("x", { indent: "", preserveKeep: false, explicitIndent: 0 })),
+      null
+    )
+    assert.strictEqual(O.getOrNull(renderBlockFolded("x", { indent: "          ", explicitIndent: 10 })), null)
   })
 })

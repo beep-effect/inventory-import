@@ -67,14 +67,15 @@ export class CommentFields extends S.Opaque<CommentFields, { readonly brand: uni
  *
  * @category constructors
  */
-export const leadingCommentFields = (
-  commentBefore: string | undefined,
-  ...[spaceBefore]: [spaceBefore: boolean]
-): CommentFields =>
+export const leadingCommentFields: {
+  (spaceBefore: boolean): (commentBefore: string | undefined) => CommentFields
+  (commentBefore: string | undefined, spaceBefore: boolean): CommentFields
+} = dual(2, (commentBefore: string | undefined, spaceBefore: boolean): CommentFields =>
   CommentFields.make({
     ...O.getSomesStruct({ commentBefore: O.fromUndefinedOr(commentBefore) }),
     ...(spaceBefore ? { spaceBefore: true } : {})
   })
+)
 
 /**
  * An own-line comment awaiting attribution to the item that follows it.
@@ -197,10 +198,10 @@ export const sameLineSpan: {
  *
  * @category utilities
  */
-export const lastNonBlankBefore = (
-  text: string,
-  ...[offset, acrossLines]: [offset: number, acrossLines: boolean]
-): number => {
+export const lastNonBlankBefore: {
+  (offset: number, acrossLines: boolean): (text: string) => number
+  (text: string, offset: number, acrossLines: boolean): number
+} = dual(3, (text: string, offset: number, acrossLines: boolean): number => {
   let i = offset - 1
   while (i >= 0) {
     const ch = text[i]
@@ -211,7 +212,7 @@ export const lastNonBlankBefore = (
     return i
   }
   return -1
-}
+})
 
 /**
  * True when only horizontal whitespace precedes `offset` on its line — i.e.
@@ -596,10 +597,10 @@ export const withCommentFields: {
     })
   }
   if (isYamlMap(node)) {
-    return YamlMap.make({ items: node.items, ...collectionFieldsWithComments(node, fields) })
+    return YamlMap.make({ items: node.items, ...collectionFieldsWithComments({ node, fields }) })
   }
   if (isYamlSeq(node)) {
-    return YamlSeq.make({ items: node.items, ...collectionFieldsWithComments(node, fields) })
+    return YamlSeq.make({ items: node.items, ...collectionFieldsWithComments({ node, fields }) })
   }
   return YamlAlias.make({
     name: node.name,
@@ -611,7 +612,13 @@ export const withCommentFields: {
 
 type CommentFieldsView = S.Struct.Type<typeof CommentFields.fields>
 
-const collectionFieldsWithComments = (node: YamlMap | YamlSeq, fields: CommentFields) => ({
+const collectionFieldsWithComments = ({
+  node,
+  fields
+}: {
+  readonly node: YamlMap | YamlSeq
+  readonly fields: CommentFields
+}) => ({
   style: node.style,
   ...O.getSomesStruct({
     tag: O.fromUndefinedOr(node.tag),

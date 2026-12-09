@@ -421,12 +421,15 @@ function hasNonAscii(s: string): boolean {
  * ```ts
  * import { renderDoubleQuoted } from "./stringifier.ts"
  *
- * console.log(renderDoubleQuoted("hello\nworld")) // "hello\nworld"
+ * console.log(renderDoubleQuoted("hello\nworld", false)) // "hello\nworld"
  * ```
  *
  * @category formatting
  */
-export function renderDoubleQuoted(s: string, ...[canonical = false]: [canonical?: boolean]): string {
+export const renderDoubleQuoted: {
+  (canonical: boolean): (s: string) => string
+  (s: string, canonical: boolean): string
+} = dual(2, (s: string, canonical: boolean): string => {
   const escaped = pipe(
     s,
     Str.replace(/\\/g, "\\\\"),
@@ -436,7 +439,7 @@ export function renderDoubleQuoted(s: string, ...[canonical = false]: [canonical
     Str.replace(/\t/g, "\\t")
   )
   return `"${replaceWith(canonical ? CANONICAL_ESCAPED_CODE_POINT : C0_NOT_ALREADY_ESCAPED_BY_NAME, escapeDoubleQuotedChar)(escaped)}"`
-}
+})
 
 const C0_NOT_ALREADY_ESCAPED_BY_NAME = /[\x00-\x08\x0b\x0c\x0e-\x1f]/g
 
@@ -569,12 +572,24 @@ const stringStyleRenderers: Record<ScalarStyle, (input: StringRenderContext) => 
   "single-quoted": ({ s }) => renderSingleQuoted(s),
   "double-quoted": ({ s, canonical }) => renderDoubleQuoted(s, canonical),
   "block-literal": ({ s, indent, explicitChomp, parentPosition, fidelity, fidelityIndent, canonical }) =>
-    O.getOrElse(renderBlockLiteral(s, indent, explicitChomp, parentPosition, fidelity, fidelityIndent), () =>
-      renderDoubleQuoted(s, canonical)
+    O.getOrElse(
+      renderBlockLiteral(s, {
+        indent,
+        explicitChomp,
+        parentPosition,
+        preserveKeep: fidelity,
+        explicitIndent: fidelityIndent
+      }),
+      () => renderDoubleQuoted(s, canonical)
     ),
   "block-folded": ({ s, indent, explicitChomp, fidelity, fidelityIndent, canonical }) =>
-    O.getOrElse(renderBlockFolded(s, indent, fidelity ? explicitChomp : undefined, fidelityIndent), () =>
-      renderDoubleQuoted(s, canonical)
+    O.getOrElse(
+      renderBlockFolded(s, {
+        indent,
+        explicitChomp: fidelity ? explicitChomp : undefined,
+        explicitIndent: fidelityIndent
+      }),
+      () => renderDoubleQuoted(s, canonical)
     )
 }
 
@@ -812,7 +827,10 @@ function createContext(options?: StringifyOptionsInput): StringifyContext {
   }
 }
 
-const orDefault = <A>(value: A | undefined, fallback: A): A => value ?? fallback
+const orDefault: {
+  <A>(fallback: A): (value: A | undefined) => A
+  <A>(value: A | undefined, fallback: A): A
+} = dual(2, <A>(value: A | undefined, fallback: A): A => value ?? fallback)
 
 const stringifyUnindentedLines: {
   (ctx: StringifyContext, depth: number, allowFold?: boolean): (value: unknown) => Rendered
@@ -833,7 +851,7 @@ function renderPrimitiveValue(value: unknown): string {
   if (P.isBoolean(value)) return value ? "true" : "false"
   if (P.isNumber(value)) return renderNumber(value)
   if (P.isBigInt(value)) return value.toString()
-  return renderDoubleQuoted(String(value))
+  return renderDoubleQuoted(String(value), false)
 }
 
 const stringifyStringLines: {
@@ -1140,16 +1158,25 @@ const resolveHandleTag: {
   (tagMap: MutableHashMap.MutableHashMap<string, string>): (tag: string) => O.Option<string>
 } = dual(2, (tag: string, tagMap: MutableHashMap.MutableHashMap<string, string>): O.Option<string> => {
   const named = O.flatMap(splitNamedHandle(tag), ([handle, suffix]) =>
-    O.map(tagPrefixFor(tagMap, handle), (prefix) => canonicalTagUri(prefix + suffix))
+    tagMap.pipe(
+      tagPrefixFor(handle),
+      O.map((prefix) => canonicalTagUri(prefix + suffix))
+    )
   )
   if (O.isSome(named) || !isPrimaryHandleTag(tag)) return named
-  return O.map(tagPrefixFor(tagMap, "!"), (prefix) => canonicalTagUri(prefix + Str.slice(1)(tag)))
+  return tagMap.pipe(
+    tagPrefixFor("!"),
+    O.map((prefix) => canonicalTagUri(prefix + Str.slice(1)(tag)))
+  )
 })
 
-const retaggedFields = (
-  node: YamlScalar | YamlMap | YamlSeq,
-  tagMap: MutableHashMap.MutableHashMap<string, string>
-) => ({
+const retaggedFields = ({
+  node,
+  tagMap
+}: {
+  readonly node: YamlScalar | YamlMap | YamlSeq
+  readonly tagMap: MutableHashMap.MutableHashMap<string, string>
+}) => ({
   ...(node.tag !== undefined && node.tag !== "" ? { tag: normalizeTag(node.tag, tagMap) } : {}),
   ...O.getSomesStruct({
     anchor: O.fromUndefinedOr(node.anchor),
@@ -1187,7 +1214,7 @@ const normalizeNodeTags: {
     return YamlScalar.make({
       value: node.value,
       style: node.style,
-      ...retaggedFields(node, tagMap),
+      ...retaggedFields({ node, tagMap }),
       ...scalarFormFields(node)
     })
   }
@@ -1200,14 +1227,14 @@ const normalizeNodeTags: {
         })
       ),
       style: node.style,
-      ...retaggedFields(node, tagMap)
+      ...retaggedFields({ node, tagMap })
     })
   }
   if (isYamlSeq(node)) {
     return YamlSeq.make({
       items: A.map(node.items, normalizeNodeTags(tagMap)),
       style: node.style,
-      ...retaggedFields(node, tagMap)
+      ...retaggedFields({ node, tagMap })
     })
   }
   return node
@@ -1569,13 +1596,13 @@ const pushPadded: {
   for (const line of source) target.push(line === "" ? "" : `${pad}${line}`)
 })
 
-const pushLeadingCommentsPaddingEveryLine = (
-  target: Array<string>,
-  ...[leading, pad]: [leading: string | undefined, pad: string]
-): void => {
+const pushLeadingCommentsPaddingEveryLine: {
+  (leading: string | undefined, pad: string): (target: Array<string>) => void
+  (target: Array<string>, leading: string | undefined, pad: string): void
+} = dual(3, (target: Array<string>, leading: string | undefined, pad: string): void => {
   if (leading === undefined) return
   for (const cl of commentBlockLines(leading)) target.push(`${pad}${cl}`)
-}
+})
 
 const pairKeySeparator = (key: YamlNode): " :" | ":" => {
   const keyIsAnchoredOrTaggedEmpty =
@@ -1608,16 +1635,16 @@ const pushAll: {
   for (const line of source) target.push(line)
 })
 
-const pushFlowEntryLines = (
-  target: Array<string>,
-  ...[entryLines, pad, suffix]: [entryLines: ReadonlyArray<string>, pad: string, suffix: string]
-): void => {
+const pushFlowEntryLines: {
+  (entryLines: ReadonlyArray<string>, pad: string, suffix: string): (target: Array<string>) => void
+  (target: Array<string>, entryLines: ReadonlyArray<string>, pad: string, suffix: string): void
+} = dual(4, (target: Array<string>, entryLines: ReadonlyArray<string>, pad: string, suffix: string): void => {
   for (let li = 0; li < entryLines.length; li++) {
     const line = A.getUnsafe(entryLines, li)
     const lineSuffix = li === entryLines.length - 1 ? suffix : ""
     target.push(line === "" ? "" : `${pad}${line}${lineSuffix}`)
   }
-}
+})
 
 const withMetadataPrefix: {
   (rendered: string, node: YamlMap | YamlSeq): string
@@ -1627,15 +1654,15 @@ const withMetadataPrefix: {
   return prefix !== undefined && prefix !== "" ? `${prefix} ${rendered}` : rendered
 })
 
-const finishBlockCollectionLines = (
-  lines: Array<string>,
-  ...[node, emitComments]: [node: YamlMap | YamlSeq, emitComments: boolean]
-): Array<string> => {
+const finishBlockCollectionLines: {
+  (node: YamlMap | YamlSeq, emitComments: boolean): (lines: Array<string>) => Array<string>
+  (lines: Array<string>, node: YamlMap | YamlSeq, emitComments: boolean): Array<string>
+} = dual(3, (lines: Array<string>, node: YamlMap | YamlSeq, emitComments: boolean): Array<string> => {
   if (emitComments && node.comment !== undefined) pushAll(lines, commentBlockLines(node.comment))
   const prefix = buildMetadataPrefix(node.tag, node.anchor)
   if (prefix !== undefined && prefix !== "") lines.unshift(prefix)
   return lines
-}
+})
 
 const pairKeyOrder = Order.mapInput(Order.String, (pair: YamlPair) =>
   isYamlScalar(pair.key) ? String(pair.key.value) : ""

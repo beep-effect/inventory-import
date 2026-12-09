@@ -69,8 +69,8 @@ it.effect.prop(
         value,
         `"${value}"`,
         `'${value}'`,
-        O.getOrNull(renderBlockLiteral(value, "  ")),
-        O.getOrNull(renderBlockFolded(value, "  "))
+        O.getOrNull(renderBlockLiteral(value, { indent: "  " })),
+        O.getOrNull(renderBlockFolded(value, { indent: "  " }))
       ]
       for (const style of styles) {
         const source = yield* Effect.fromNullishOr(style)
@@ -93,12 +93,12 @@ it.effect.prop(
   ([value]) =>
     Effect.gen(function* () {
       for (const render of [nullable(renderBlockLiteral), nullable(renderBlockFolded)]) {
-        const rendered = render(value, "  ", "keep")
+        const rendered = render(value, { indent: "  ", explicitChomp: "keep" })
         const parsed = yield* Yaml.parse(`${rendered}\n`)
         assert.strictEqual(parsed, value)
         assert.strictEqual(parse(`${rendered}\n`), value)
         const string = yield* S.decodeUnknownEffect(S.String)(parsed)
-        assert.strictEqual(render(string, "  ", "keep"), rendered)
+        assert.strictEqual(render(string, { indent: "  ", explicitChomp: "keep" }), rendered)
         const stringify7 = yield* Yaml.stringify(parsed)
         const parsed3 = yield* Yaml.parse(stringify7)
         assert.deepStrictEqual(parsed3, parsed)

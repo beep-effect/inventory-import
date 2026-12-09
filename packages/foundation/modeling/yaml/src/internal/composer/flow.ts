@@ -451,7 +451,13 @@ const mergeMetaComment: {
   return trailing === undefined ? metaComment : `${metaComment}\n${trailing}`
 })
 
-const flowCollectionProps = (meta: NodeMeta | undefined, comment: string | undefined) =>
+const flowCollectionProps = ({
+  meta,
+  comment
+}: {
+  readonly meta: NodeMeta | undefined
+  readonly comment: string | undefined
+}) =>
   O.getSomesStruct({
     tag: O.fromUndefinedOr(meta?.tag),
     anchor: O.fromUndefinedOr(meta?.anchor),
@@ -488,7 +494,7 @@ const composeFlowMapInner: {
       style: "flow",
       offset: cst.offset,
       length: cst.length,
-      ...flowCollectionProps(meta, mergeMetaComment(meta, trailingComment))
+      ...flowCollectionProps({ meta, comment: mergeMetaComment(meta, trailingComment) })
     })
 
     registerMetaAnchor(map, meta, state, cst.offset)
@@ -679,32 +685,38 @@ const flattenScalar: {
   pushFlowNode(scan, makeScalar(child, state, pendingMetaOrUndefined(scan)))
 })
 
-type FlattenHandler = (scan: FlattenScan, children: readonly CstNode[], child: CstNode, state: ComposerState) => void
+interface FlattenStep {
+  readonly scan: FlattenScan
+  readonly children: readonly CstNode[]
+  readonly child: CstNode
+  readonly state: ComposerState
+}
+
+type FlattenHandler = (step: FlattenStep) => void
 
 const FLATTEN_HANDLERS: Partial<Record<CstNodeType, FlattenHandler>> = {
-  whitespace: (scan, _children, child, state) => flattenPunctuation(scan, child, state),
-  comment: (scan, _children, child) => {
+  whitespace: ({ scan, child, state }) => flattenPunctuation(scan, child, state),
+  comment: ({ scan, child }) => {
     scan.items.push(commentItem(child))
   },
-  error: (_scan, _children, child, state) => reportUnexpectedContent(state, child),
-  anchor: (scan, _children, child, state) => {
+  error: ({ child, state }) => reportUnexpectedContent(state, child),
+  anchor: ({ scan, child, state }) => {
     validatePendingProperty(child, scan.pendingMeta, state)
     scan.pendingMeta.anchor = getAnchorName(child, state.text)
   },
-  tag: (scan, _children, child, state) => {
+  tag: ({ scan, child, state }) => {
     validatePendingProperty(child, scan.pendingMeta, state)
     recordPendingTag(scan.pendingMeta, child, state)
   },
-  "flow-scalar": flattenScalar,
-  "block-scalar": flattenScalar,
-  alias: (scan, _children, child, state) => {
+  "flow-scalar": ({ scan, children, child, state }) => flattenScalar(scan, children, child, state),
+  "block-scalar": ({ scan, children, child, state }) => flattenScalar(scan, children, child, state),
+  alias: ({ scan, child, state }) => {
     checkAnchorOnAlias(scan.pendingMeta, child, state)
     pushFlowNode(scan, makeAlias(child, state))
   },
-  "flow-map": (scan, _children, child, state) =>
+  "flow-map": ({ scan, child, state }) =>
     pushFlowNode(scan, composeFlowMap(child, state, pendingMetaOrUndefined(scan))),
-  "flow-seq": (scan, _children, child, state) =>
-    pushFlowNode(scan, composeFlowSeq(child, state, pendingMetaOrUndefined(scan)))
+  "flow-seq": ({ scan, child, state }) => pushFlowNode(scan, composeFlowSeq(child, state, pendingMetaOrUndefined(scan)))
 }
 
 /**
@@ -740,7 +752,7 @@ export const flattenFlowChildren: {
   const scan: FlattenScan = { items: [], pendingMeta: NodeMeta.make({}), explicitKeyOffset: 0, index: 0 }
   for (scan.index = 0; scan.index < children.length; scan.index++) {
     const child = children[scan.index]
-    if (child !== undefined) FLATTEN_HANDLERS[child.type]?.(scan, children, child, state)
+    if (child !== undefined) FLATTEN_HANDLERS[child.type]?.({ scan, children, child, state })
   }
   materializeEmptyExplicitKey(scan, state)
   flushPendingFlowMeta(scan, state, 0)
@@ -1042,7 +1054,7 @@ const composeFlowSeqInner: {
       style: "flow",
       offset: cst.offset,
       length: cst.length,
-      ...flowCollectionProps(meta, mergeMetaComment(meta, flowSeqTrailingComment(attr)))
+      ...flowCollectionProps({ meta, comment: mergeMetaComment(meta, flowSeqTrailingComment(attr)) })
     })
 
     registerMetaAnchor(seq, meta, state, cst.offset)

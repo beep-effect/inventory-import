@@ -35,14 +35,15 @@ import type { ComposerState, NodeMeta } from "./state.ts"
  *
  * @category parsing
  */
-export const tagPrefixFor = (
-  tagMap: MutableHashMap.MutableHashMap<string, string>,
-  ...[handle]: [handle: string]
-): O.Option<string> =>
+export const tagPrefixFor: {
+  (handle: string): (tagMap: MutableHashMap.MutableHashMap<string, string>) => O.Option<string>
+  (tagMap: MutableHashMap.MutableHashMap<string, string>, handle: string): O.Option<string>
+} = dual(2, (tagMap: MutableHashMap.MutableHashMap<string, string>, handle: string): O.Option<string> =>
   tagMap.pipe(
     MutableHashMap.get(handle),
     O.filter((prefix) => prefix !== "")
   )
+)
 
 /**
  * Split a named-handle tag (`!name!suffix`) into its handle and suffix.

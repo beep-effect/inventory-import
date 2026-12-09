@@ -237,17 +237,19 @@ function closeKey(walk: MapWalkState): boolean {
   return emptyKey
 }
 
-function scalarRoleEvent(
-  isKey: boolean,
-  node: CstNode,
-  ...[path, depth, walk]: [path: Path, depth: number, walk: MapWalkState]
-): CstVisitorEvent {
+const scalarRoleEvent: {
+  (node: CstNode, path: Path, depth: number, walk: MapWalkState): (isKey: boolean) => CstVisitorEvent
+  (isKey: boolean, node: CstNode, path: Path, depth: number, walk: MapWalkState): CstVisitorEvent
+} = dual(5, (isKey: boolean, node: CstNode, path: Path, depth: number, walk: MapWalkState): CstVisitorEvent => {
   if (!isKey) return { _tag: "CstValueEvent", path, depth, source: node.source }
   walk.keyHasContent = true
   return { _tag: "CstKeyEvent", path, depth, source: node.source }
-}
+})
 
-function* walkCollection(node: CstNode, path: Path, depth: number, inFlow: boolean): Generator<CstVisitorEvent> {
+const walkCollection: {
+  (path: Path, depth: number, inFlow: boolean): (node: CstNode) => Generator<CstVisitorEvent>
+  (node: CstNode, path: Path, depth: number, inFlow: boolean): Generator<CstVisitorEvent>
+} = dual(4, function* (node: CstNode, path: Path, depth: number, inFlow: boolean): Generator<CstVisitorEvent> {
   if (!isMapCstNode(node)) {
     yield { _tag: "CstSeqStartEvent", path, depth, source: node.source }
     yield* walkSiblings(childrenOf(node), path, depth + 1)
@@ -258,36 +260,48 @@ function* walkCollection(node: CstNode, path: Path, depth: number, inFlow: boole
   const walkChildren = !inFlow && isBlockMapCstNode(node) ? walkBlockMapChildren : walkFlowMapChildren
   yield* walkChildren(childrenOf(node), path, depth + 1)
   yield { _tag: "CstMapEndEvent", path, depth }
-}
+})
 
-function* walkCollectionOrAlias(node: CstNode, path: Path, depth: number, inFlow: boolean): Generator<CstVisitorEvent> {
+const walkCollectionOrAlias: {
+  (path: Path, depth: number, inFlow: boolean): (node: CstNode) => Generator<CstVisitorEvent>
+  (node: CstNode, path: Path, depth: number, inFlow: boolean): Generator<CstVisitorEvent>
+} = dual(4, function* (node: CstNode, path: Path, depth: number, inFlow: boolean): Generator<CstVisitorEvent> {
   if (isMapCstNode(node) || isSeqCstNode(node)) yield* walkCollection(node, path, depth, inFlow)
   else yield { _tag: "CstAliasEvent", path, depth, source: node.source }
-}
+})
 
 // decision: first-key-outside-block-map
-function* walkSiblings(nodes: ReadonlyArray<CstNode>, path: Path, depth: number): Generator<CstVisitorEvent> {
+const walkSiblings: {
+  (path: Path, depth: number): (nodes: ReadonlyArray<CstNode>) => Generator<CstVisitorEvent>
+  (nodes: ReadonlyArray<CstNode>, path: Path, depth: number): Generator<CstVisitorEvent>
+} = dual(3, function* (nodes: ReadonlyArray<CstNode>, path: Path, depth: number): Generator<CstVisitorEvent> {
   for (const [i, node] of nodes.entries()) {
     if (!isTriviaCstNode(node)) yield* walkSibling(nodes, i, path, depth)
   }
-}
+})
 
 // decision: first-key-outside-block-map
-function* walkSibling(nodes: ReadonlyArray<CstNode>, i: number, path: Path, depth: number): Generator<CstVisitorEvent> {
-  const node = A.getUnsafe(nodes, i)
-  const leafTag = siblingLeafTags[node.type]
-  if (leafTag !== undefined) {
-    yield leafEvent(leafTag, node, path, depth)
-    return
+const walkSibling: {
+  (i: number, path: Path, depth: number): (nodes: ReadonlyArray<CstNode>) => Generator<CstVisitorEvent>
+  (nodes: ReadonlyArray<CstNode>, i: number, path: Path, depth: number): Generator<CstVisitorEvent>
+} = dual(
+  4,
+  function* (nodes: ReadonlyArray<CstNode>, i: number, path: Path, depth: number): Generator<CstVisitorEvent> {
+    const node = A.getUnsafe(nodes, i)
+    const leafTag = siblingLeafTags[node.type]
+    if (leafTag !== undefined) {
+      yield leafEvent(leafTag, node, path, depth)
+      return
+    }
+    if (isScalarCstNode(node)) {
+      const nextContent = findNextContent(nodes, i + 1)
+      const isKey = nextContent !== undefined && isBlockMapCstNode(nextContent)
+      yield { _tag: isKey ? "CstKeyEvent" : "CstScalarEvent", path, depth, source: node.source }
+      return
+    }
+    yield* walkCollection(node, path, depth, false)
   }
-  if (isScalarCstNode(node)) {
-    const nextContent = findNextContent(nodes, i + 1)
-    const isKey = nextContent !== undefined && isBlockMapCstNode(nextContent)
-    yield { _tag: isKey ? "CstKeyEvent" : "CstScalarEvent", path, depth, source: node.source }
-    return
-  }
-  yield* walkCollection(node, path, depth, false)
-}
+)
 
 const findNextContent: {
   (nodes: ReadonlyArray<CstNode>, startIdx: number): CstNode | undefined
@@ -338,50 +352,70 @@ const applyBlockMapIndicator: {
 })
 
 // decision: first-key-outside-block-map
-function blockMapScalarEvent(
-  children: ReadonlyArray<CstNode>,
-  i: number,
-  ...[path, depth, walk]: [path: Path, depth: number, walk: MapWalkState]
-): CstVisitorEvent {
-  const child = A.getUnsafe(children, i)
-  const nextContent = findMapContent(children, i + 1)
-  if (!walk.expectingKey && nextContent?.source === ":") openKey(walk)
-  walk.crossedNewline = false
-  const isKey = walk.expectingKey || (nextContent !== undefined && isBlockMapCstNode(nextContent))
-  return scalarRoleEvent(isKey, child, path, depth, walk)
-}
+const blockMapScalarEvent: {
+  (i: number, path: Path, depth: number, walk: MapWalkState): (children: ReadonlyArray<CstNode>) => CstVisitorEvent
+  (children: ReadonlyArray<CstNode>, i: number, path: Path, depth: number, walk: MapWalkState): CstVisitorEvent
+} = dual(
+  5,
+  (children: ReadonlyArray<CstNode>, i: number, path: Path, depth: number, walk: MapWalkState): CstVisitorEvent => {
+    const child = A.getUnsafe(children, i)
+    const nextContent = findMapContent(children, i + 1)
+    if (!walk.expectingKey && nextContent?.source === ":") openKey(walk)
+    walk.crossedNewline = false
+    const isKey = walk.expectingKey || (nextContent !== undefined && isBlockMapCstNode(nextContent))
+    return scalarRoleEvent(isKey, child, path, depth, walk)
+  }
+)
 
-function* walkBlockMapChild(
-  children: ReadonlyArray<CstNode>,
-  i: number,
-  ...[path, depth, walk]: [path: Path, depth: number, walk: MapWalkState]
-): Generator<CstVisitorEvent> {
-  const child = A.getUnsafe(children, i)
-  if (child.type === "comment") {
-    yield { _tag: "CstCommentEvent", path, depth, source: child.source }
-    return
+const walkBlockMapChild: {
+  (
+    i: number,
+    path: Path,
+    depth: number,
+    walk: MapWalkState
+  ): (children: ReadonlyArray<CstNode>) => Generator<CstVisitorEvent>
+  (
+    children: ReadonlyArray<CstNode>,
+    i: number,
+    path: Path,
+    depth: number,
+    walk: MapWalkState
+  ): Generator<CstVisitorEvent>
+} = dual(
+  5,
+  function* (
+    children: ReadonlyArray<CstNode>,
+    i: number,
+    path: Path,
+    depth: number,
+    walk: MapWalkState
+  ): Generator<CstVisitorEvent> {
+    const child = A.getUnsafe(children, i)
+    if (child.type === "comment") {
+      yield { _tag: "CstCommentEvent", path, depth, source: child.source }
+      return
+    }
+    if (applyBlockMapIndicator(child, walk)) yield { _tag: "CstKeyEvent", path, depth, source: "" }
+    if (isTriviaCstNode(child)) return
+    const leafTag = blockMapLeafTags[child.type]
+    if (leafTag !== undefined) {
+      yield leafEvent(leafTag, child, path, depth)
+      return
+    }
+    if (isScalarCstNode(child)) {
+      yield blockMapScalarEvent(children, i, path, depth, walk)
+      return
+    }
+    yield* walkCollectionOrAlias(child, path, depth, false)
+    markKeyContent(walk)
   }
-  if (applyBlockMapIndicator(child, walk)) yield { _tag: "CstKeyEvent", path, depth, source: "" }
-  if (isTriviaCstNode(child)) return
-  const leafTag = blockMapLeafTags[child.type]
-  if (leafTag !== undefined) {
-    yield leafEvent(leafTag, child, path, depth)
-    return
-  }
-  if (isScalarCstNode(child)) {
-    yield blockMapScalarEvent(children, i, path, depth, walk)
-    return
-  }
-  yield* walkCollectionOrAlias(child, path, depth, false)
-  markKeyContent(walk)
-}
+)
 
 // decision: first-key-outside-block-map
-function* walkBlockMapChildren(
-  children: ReadonlyArray<CstNode>,
-  path: Path,
-  depth: number
-): Generator<CstVisitorEvent> {
+const walkBlockMapChildren: {
+  (path: Path, depth: number): (children: ReadonlyArray<CstNode>) => Generator<CstVisitorEvent>
+  (children: ReadonlyArray<CstNode>, path: Path, depth: number): Generator<CstVisitorEvent>
+} = dual(3, function* (children: ReadonlyArray<CstNode>, path: Path, depth: number): Generator<CstVisitorEvent> {
   const firstKeyExternal = findMapContent(children, 0)?.source === ":"
   const walk: MapWalkState = { expectingKey: !firstKeyExternal, keyHasContent: false, crossedNewline: false }
 
@@ -389,7 +423,7 @@ function* walkBlockMapChildren(
     if (i > 0 && hasLineBreak(A.getUnsafe(children, i - 1).source)) walk.crossedNewline = true
     yield* walkBlockMapChild(children, i, path, depth, walk)
   }
-}
+})
 
 // decision: first-key-outside-block-map
 const applyFlowMapIndicator: {
@@ -401,7 +435,10 @@ const applyFlowMapIndicator: {
 })
 
 // decision: punctuation-leaves-as-whitespace
-function* walkFlowMapChild(child: CstNode, path: Path, depth: number, walk: MapWalkState): Generator<CstVisitorEvent> {
+const walkFlowMapChild: {
+  (path: Path, depth: number, walk: MapWalkState): (child: CstNode) => Generator<CstVisitorEvent>
+  (child: CstNode, path: Path, depth: number, walk: MapWalkState): Generator<CstVisitorEvent>
+} = dual(4, function* (child: CstNode, path: Path, depth: number, walk: MapWalkState): Generator<CstVisitorEvent> {
   if (child.type === "comment") {
     yield { _tag: "CstCommentEvent", path, depth, source: child.source }
     return
@@ -418,15 +455,18 @@ function* walkFlowMapChild(child: CstNode, path: Path, depth: number, walk: MapW
   }
   yield* walkCollectionOrAlias(child, path, depth, true)
   markKeyContent(walk)
-}
+})
 
 // decision: first-key-outside-block-map
-function* walkFlowMapChildren(children: ReadonlyArray<CstNode>, path: Path, depth: number): Generator<CstVisitorEvent> {
+const walkFlowMapChildren: {
+  (path: Path, depth: number): (children: ReadonlyArray<CstNode>) => Generator<CstVisitorEvent>
+  (children: ReadonlyArray<CstNode>, path: Path, depth: number): Generator<CstVisitorEvent>
+} = dual(3, function* (children: ReadonlyArray<CstNode>, path: Path, depth: number): Generator<CstVisitorEvent> {
   const walk: MapWalkState = { expectingKey: true, keyHasContent: false, crossedNewline: false }
   for (const child of children) {
     yield* walkFlowMapChild(child, path, depth, walk)
   }
-}
+})
 
 function* walkDocument(doc: CstNode): Generator<CstVisitorEvent> {
   const path: Path = []

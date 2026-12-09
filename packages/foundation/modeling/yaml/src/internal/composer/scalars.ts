@@ -607,7 +607,7 @@ export const collectMultilinePlainScalar: {
     const first = children[startIdx]
     if (first === undefined || !isPlainFlowScalar(first)) return singleScalarFragment(first, startIdx)
 
-    const cur = makePlainScalarCursor(children, first, startIdx, minContinuationColumn, sourceText)
+    const cur = makePlainScalarCursor({ children, first, startIdx, minContinuationColumn, sourceText })
     while (cur.idx < children.length) {
       const child = children[cur.idx]
       if (child === undefined || !stepPlainContinuation(cur, child)) break
@@ -647,13 +647,19 @@ const singleScalarFragment: {
   }
 )
 
-const makePlainScalarCursor = (
-  children: readonly CstNode[],
-  first: CstNode,
-  startIdx: number,
-  minContinuationColumn: number | undefined,
-  sourceText: string | undefined
-) => ({
+const makePlainScalarCursor = ({
+  children,
+  first,
+  startIdx,
+  minContinuationColumn,
+  sourceText
+}: {
+  readonly children: readonly CstNode[]
+  readonly first: CstNode
+  readonly startIdx: number
+  readonly minContinuationColumn: number | undefined
+  readonly sourceText: string | undefined
+}) => ({
   children,
   minContinuationColumn,
   sourceText,
@@ -765,16 +771,16 @@ const absorbMistokenizedLine: {
   return true
 })
 
-const scanPastTrivia = (
-  children: readonly CstNode[],
-  ...[startIdx, stopAt]: [startIdx: number, stopAt: (whitespace: CstNode) => boolean]
-): number => {
+const scanPastTrivia: {
+  (startIdx: number, stopAt: (whitespace: CstNode) => boolean): (children: readonly CstNode[]) => number
+  (children: readonly CstNode[], startIdx: number, stopAt: (whitespace: CstNode) => boolean): number
+} = dual(3, (children: readonly CstNode[], startIdx: number, stopAt: (whitespace: CstNode) => boolean): number => {
   for (let j = startIdx; j < children.length; j++) {
     const c = children[j]
     if (c !== undefined && !isSkippedTrivia(c, stopAt)) return j
   }
   return -1
-}
+})
 
 const isSkippedTrivia: {
   (c: CstNode, stopAt: (whitespace: CstNode) => boolean): boolean
@@ -1570,10 +1576,10 @@ const reportOverIndentedEmpty: {
  *
  * @category constructors
  */
-export function scalarWithMeta(
-  value: unknown,
-  ...[meta, state, offset, length]: [meta: NodeMeta, state: ComposerState, offset: number, length: number]
-): YamlScalar {
+export const scalarWithMeta: {
+  (meta: NodeMeta, state: ComposerState, offset: number, length: number): (value: unknown) => YamlScalar
+  (value: unknown, meta: NodeMeta, state: ComposerState, offset: number, length: number): YamlScalar
+} = dual(5, (value: unknown, meta: NodeMeta, state: ComposerState, offset: number, length: number): YamlScalar => {
   const scalar = YamlScalar.make({
     value,
     style: "plain",
@@ -1583,7 +1589,7 @@ export function scalarWithMeta(
   })
   if (meta.anchor !== undefined && meta.anchor !== "") registerAnchor(scalar, meta.anchor, state, offset)
   return scalar
-}
+})
 
 /**
  * Resolves plain scalar text under `meta`'s tag, then builds it with
@@ -1603,12 +1609,12 @@ export function scalarWithMeta(
  *
  * @category constructors
  */
-export function plainScalarWithMeta(
-  raw: string,
-  ...[meta, state, offset, length]: [meta: NodeMeta, state: ComposerState, offset: number, length: number]
-): YamlScalar {
-  return scalarWithMeta(resolveScalar(raw, ["plain", meta.tag, state, meta.tagSpan]), meta, state, offset, length)
-}
+export const plainScalarWithMeta: {
+  (meta: NodeMeta, state: ComposerState, offset: number, length: number): (raw: string) => YamlScalar
+  (raw: string, meta: NodeMeta, state: ComposerState, offset: number, length: number): YamlScalar
+} = dual(5, (raw: string, meta: NodeMeta, state: ComposerState, offset: number, length: number): YamlScalar =>
+  scalarWithMeta(resolveScalar(raw, ["plain", meta.tag, state, meta.tagSpan]), meta, state, offset, length)
+)
 
 /**
  * Constructs a resolved YAML scalar while retaining source metadata and recording composition diagnostics.
@@ -1650,7 +1656,7 @@ export const makeScalar: {
       style,
       offset: cst.offset,
       length: cst.length,
-      ...scalarDecorations(cst, meta, isBlock),
+      ...scalarDecorations({ cst, meta, isBlock }),
       ...rawSpelling(style, rawValue, value)
     })
     registerMetaAnchor(scalar, meta, state, cst.offset)
@@ -1659,7 +1665,15 @@ export const makeScalar: {
 )
 
 // decision: comments-on-nodes
-const scalarDecorations = (cst: CstNode, meta: NodeMeta | undefined, isBlock: boolean) => {
+const scalarDecorations = ({
+  cst,
+  meta,
+  isBlock
+}: {
+  readonly cst: CstNode
+  readonly meta: NodeMeta | undefined
+  readonly isBlock: boolean
+}) => {
   const chomp = getBlockChomp(cst)
   const blockIndent = getBlockIndent(cst)
   const headerComment = isBlock ? blockScalarHeaderComment(cst) : undefined

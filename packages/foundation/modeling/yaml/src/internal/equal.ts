@@ -35,13 +35,16 @@ import * as R from "effect/Record"
  *
  * @category predicates
  */
-export function deepEqual(a: unknown, ...[b]: [b: unknown]): boolean {
+export const deepEqual: {
+  (b: unknown): (a: unknown) => boolean
+  (a: unknown, b: unknown): boolean
+} = dual(2, (a: unknown, b: unknown): boolean => {
   if (a === b || bothNaN(a, b)) return true
   if (a === null || b === null) return false
   if (A.isArray(a)) return A.isArray(b) && arraysEqual(a, b)
   if (A.isArray(b)) return false
   return P.isObject(a) && P.isObject(b) && recordsEqual(a, b)
-}
+})
 
 const bothNaN: {
   (a: unknown, b: unknown): boolean
