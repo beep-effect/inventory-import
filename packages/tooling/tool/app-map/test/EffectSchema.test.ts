@@ -63,7 +63,10 @@ const decoderOf = Effect.fnUntraced(function* (
   const file = paths.join(folder, `${module.root}.ts`)
   const imported = Str.replace('from "effect/Schema"', `from "${import.meta.resolve("effect/Schema")}"`)(module.text)
   yield* fs.writeFileString(file, `${imported}\nexport const decode = S.decodeUnknownExit(${module.root})\n`)
-  const exported = yield* Effect.promise((): Promise<Readonly<Record<string, unknown>>> => import(file))
+  const exported = yield* Effect.map(
+    Effect.promise(() => import(file)),
+    (loaded: Readonly<Record<string, unknown>>) => loaded
+  )
   const decode = exported["decode"]
   return (value: unknown) => {
     const exit: unknown = typeof decode === "function" ? decode(value) : undefined

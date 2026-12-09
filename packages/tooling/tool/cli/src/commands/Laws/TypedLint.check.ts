@@ -74,9 +74,10 @@ const leftOut: ReadonlyArray<string> = [".agents/"]
 
 /**
  * The one file left out for one rule, from the root: it runs the Effect Schema source `map shapes` printed, to prove
- * each decodes what was captured ([Benjamin's
- * exemption](../../../../../../../explorations/ideal-architecture/decisions/2026-12-08-no-implied-eval-is-a-ci-law-with-app-map-shapes-test-exempt.md)).
- * Its findings of that rule are dropped after the run; the other rules' findings in it still count.
+ * each decodes what was captured. Its findings of that rule are dropped after the run; the other rules' findings in it
+ * still count.
+ *
+ * decision: 2026-12-08-no-implied-eval-is-a-ci-law-with-app-map-shapes-test-exempt
  */
 const shapesTestRunsPrintedCode = {
   file: "packages/tooling/tool/app-map/test/Shapes.test.ts",
