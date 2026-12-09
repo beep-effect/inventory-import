@@ -468,9 +468,7 @@ function FilterFieldSelector({
       }}
     >
       <FacetedTrigger
-        render={
-          <Button variant="outline" title={column.label} className="w-full max-w-48 min-w-32 max-md:min-w-0" />
-        }
+        render={<Button variant="outline" title={column.label} className="w-full max-w-48 min-w-32 max-md:min-w-0" />}
       >
         <bdi className="truncate">{column.label}</bdi>
         <ChevronsUpDown className="opacity-50" />
@@ -761,10 +759,18 @@ function DateFilterValue({
   const startDate = O.flatMap(startDay, dateOfDay)
   // The calendar reads and writes year-month-day strings, the draft's own texts: a range is its first and last day.
   const shownDay = O.filter(startDay, () => O.isSome(startDate))
-  const selectedRange = O.getOrNull(
-    O.map(shownDay, (from): [string, string] => [from, O.getOrElse(endDay, () => from)])
-  )
-  const selectedDay = O.getOrNull(shownDay)
+  const selectedRange = O.match(shownDay, {
+    onNone: () => null,
+    onSome: (from) =>
+      O.match(endDay, {
+        onNone: (): [string, string] => [from, from],
+        onSome: (to): [string, string] => [from, to]
+      })
+  })
+  const selectedDay = O.match(startDay, {
+    onNone: () => null,
+    onSome: (from) => O.match(startDate, { onNone: () => null, onSome: () => from })
+  })
   const dayText = O.match(startDay, {
     onNone: () => "Pick a date",
     onSome: (from) => daysLabel(from, isTwo(draft.operator) ? endDay : O.none(), locale)

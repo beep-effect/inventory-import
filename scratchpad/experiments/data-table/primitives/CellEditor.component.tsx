@@ -243,7 +243,7 @@ const BoxEditor = <Row,>(
                     captionLayout="dropdown"
                     mode="single"
                     // The calendar reads and writes year-month-day strings: the box's text, where it is a day.
-                    value={O.getOrNull(O.as(dateOfDay(props.draft), props.draft))}
+                    value={O.match(dateOfDay(props.draft), { onNone: () => null, onSome: () => props.draft })}
                     onValueChange={(next: unknown) => {
                       if (!P.isString(next)) return
                       setCalendar(false)

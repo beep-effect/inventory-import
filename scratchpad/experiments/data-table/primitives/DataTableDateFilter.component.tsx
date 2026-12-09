@@ -66,10 +66,15 @@ export const DataTableDateFilter = ({ title, multiple, value, onChange, quick }:
   const dir = useDirection()
   const locale = useAtomValue(readerLocale)
   // The calendar reads and writes year-month-day strings, the column's own days: the filter's value is its value.
-  const selectedRange = O.getOrNull(
-    O.map(value, (days): [string, string] => [days.from, O.getOrElse(days.to, () => days.from)])
-  )
-  const selectedDay = O.getOrNull(O.map(value, (days) => days.from))
+  const selectedRange = O.match(value, {
+    onNone: () => null,
+    onSome: (days) =>
+      O.match(days.to, {
+        onNone: (): [string, string] => [days.from, days.from],
+        onSome: (to): [string, string] => [days.from, to]
+      })
+  })
+  const selectedDay = O.match(value, { onNone: () => null, onSome: (days) => days.from })
 
   // A range comes back as its first and last day, or `null` once cleared; one day is the same day twice.
   function onRangeChange(next: unknown) {
@@ -111,7 +116,10 @@ export const DataTableDateFilter = ({ title, multiple, value, onChange, quick }:
       <bdi className="truncate">{title}</bdi>
       {hasValue && (
         <>
-          <Separator orientation="vertical" className="mx-0.5 data-[orientation=vertical]:h-4 data-[orientation=vertical]:self-center" />
+          <Separator
+            orientation="vertical"
+            className="mx-0.5 data-[orientation=vertical]:h-4 data-[orientation=vertical]:self-center"
+          />
           <bdi className="truncate">{O.toArray(dateText)}</bdi>
         </>
       )}

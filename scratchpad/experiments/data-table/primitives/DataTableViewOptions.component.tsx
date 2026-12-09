@@ -156,14 +156,11 @@ const reorderedBy = (
   run: ReadonlyArray<ViewColumn>,
   next: ReadonlyArray<ViewColumn>
 ): ReadonlyArray<string> => {
-  const start = O.getOrElse(
-    O.flatMap(A.head(run), (first) => A.findFirstIndex(columns, (column) => column.id === first.id)),
-    () => 0
-  )
+  const start = O.flatMap(A.head(run), (first) => A.findFirstIndex(columns, (column) => column.id === first.id))
   return A.map(columns, (column, index) =>
-    O.getOrElse(
-      O.map(A.get(next, index - start), (moved) => moved.id),
-      () => column.id
+    O.match(
+      O.flatMap(start, (first) => A.get(next, index - first)),
+      { onNone: () => column.id, onSome: (moved) => moved.id }
     )
   )
 }
@@ -224,12 +221,7 @@ const ReorderedColumns = (props: {
 }) => (
   <FacetedGroup>
     {A.map(runsOf(props.columns), (run) => (
-      <ReorderedRun
-        key={A.headNonEmpty(run).id}
-        run={run}
-        columns={props.columns}
-        onReorder={props.onReorder}
-      />
+      <ReorderedRun key={A.headNonEmpty(run).id} run={run} columns={props.columns} onReorder={props.onReorder} />
     ))}
   </FacetedGroup>
 )
