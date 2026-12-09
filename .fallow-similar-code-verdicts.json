@@ -15948,6 +15948,15 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "decide routes any request to its judge by where it goes (an identity host, a sign-in host, off the target, a denied path, an endpoint). signInHostAtOnce is one judge's first step: it settles a sign-in host's request before its type is read. Both are early returns over a request; they decide different things."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:de9f41751c68c001c14f64e73ddb8fd736ffc79220f6c1d058b4d24d8b7b8308",
+      "review_key": "similar-code:review:v1:1e79def3fed40f356764212b8d3c0aec07e8e4b8f5de4d27fa59579ae6313b86",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Both start from authStartup and compose the shared plugin set. signIn builds the D1 Better Auth layer for the ordinary site (rate limit, reference page in development); trialSignIn builds the trial's PostgreSQL browser and directory drivers with the SCIM handoff to D1, the closed organization writes and the integration stage's plugin routes. Their stores and handlers differ."
     }
   ]
 }
