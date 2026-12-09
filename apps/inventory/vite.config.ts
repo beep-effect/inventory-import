@@ -215,7 +215,7 @@ const usedSourcesOnly = (): Plugin => ({
 })
 
 /** The dev server's HTTPS options, when the certificate and its key are both set. */
-const httpsOptions = (settings: BuildSettings): { readonly https?: { cert: string; key: string } } =>
+const httpsOptions = (settings: BuildSettings): { readonly https?: { readonly cert: string; readonly key: string } } =>
   settings.httpsCertificate !== undefined && settings.httpsKey !== undefined
     ? { https: { cert: settings.httpsCertificate, key: settings.httpsKey } }
     : {}
@@ -229,7 +229,13 @@ const previewProxy = (settings: BuildSettings): Pick<NonNullable<UserConfig["pre
  * The Worker is the app's Cloudflare config, typed by the app's own `Env`, so the plugin writes no types. Its local
  * database is the one `bun run db migrate` writes, in the folder `wrangler d1` keeps it.
  */
-const workerPlugins = (settings: BuildSettings, local: ReadonlyArray<string>): ReadonlyArray<PluginOption> =>
+const workerPlugins = ({
+  settings,
+  local
+}: {
+  readonly settings: BuildSettings
+  readonly local: ReadonlyArray<string>
+}): ReadonlyArray<PluginOption> =>
   settings.servedByAlchemy || settings.previewOrigin !== undefined
     ? []
     : [
@@ -251,7 +257,7 @@ const configFor = ({ mode, local }: { readonly mode: string; readonly local: Rea
       compressPreview(settings),
       react(),
       tailwindcss(),
-      ...workerPlugins(settings, local)
+      ...workerPlugins({ settings, local })
     ],
     resolve: {
       alias: { "@": fileURLToPath(new URL("./src/web", import.meta.url)) }
