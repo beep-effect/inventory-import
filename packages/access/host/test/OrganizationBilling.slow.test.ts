@@ -8,18 +8,20 @@ import { expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
-import * as Result from "effect/Result"
-import * as S from "effect/Schema"
+import type * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { betterAuth } from "better-auth"
 import { memoryAdapter } from "better-auth/adapters/memory"
 import Stripe from "stripe"
 
+import { UnknownValue } from "@beep/schema/Wire"
+
 import { AuthStore, composeAuth } from "@inventory/access-host/AuthComposition"
 import { authOptions } from "@inventory/access-host/AuthOptions"
 import { authPlugins } from "@inventory/access-host/AuthPlugins"
-import { organizationBilling } from "@inventory/access-host/OrganizationBilling"
+import type { BillingSecretsIncomplete } from "@inventory/access-host/OrganizationBilling"
+import { configuredBilling } from "@inventory/access-host/OrganizationBilling"
 
 import { choices, secret } from "./support/authOptions.ts"
 
@@ -27,20 +29,13 @@ const baseURL = "https://inventory.example.test"
 const webhookSecret = "whsec_test_signing_secret"
 const key = `sk_test_${Str.repeat("0", 24)}`
 
-const verifier = {
-  webhooks: {
-    constructEvent: (payload: string, header: string, signingSecret: string) =>
-      Stripe.webhooks.constructEvent(payload, header, signingSecret)
-  }
-} as Stripe
-
 type SubscriptionRow = {
-  id: string
-  plan: string
-  referenceId: string
-  stripeCustomerId: string
-  stripeSubscriptionId: string
-  status: string
+  readonly id: string
+  readonly plan: string
+  readonly referenceId: string
+  readonly stripeCustomerId: string
+  readonly stripeSubscriptionId: string
+  readonly status: string
 }
 
 const row = (organization: string): SubscriptionRow => ({
@@ -53,7 +48,7 @@ const row = (organization: string): SubscriptionRow => ({
 })
 
 const eventFor = (organization: string) =>
-  S.encodeEffect(S.fromJsonString(S.Unknown))({
+  UnknownValue.FromJson.encodeEffect({
     id: `evt_${organization}`,
     object: "event",
     type: "customer.subscription.updated",
@@ -93,48 +88,49 @@ const eventFor = (organization: string) =>
     }
   })
 
+// The webhook is verified with Stripe's own client for a test key. Constructing it does not call Stripe.
 const handler = () => {
   const prairie = row("prairie")
   const northline = row("northline")
-  const billing = organizationBilling({
+  return configuredBilling({
     secretKey: O.some(Redacted.make(key)),
-    webhookSecret: O.some(Redacted.make(webhookSecret)),
-    client: () => verifier
-  })
-  if (Result.isFailure(billing)) throw new Error("Billing did not configure")
-  if (O.isNone(billing.success)) throw new Error("Billing did not configure")
-  const auth = betterAuth(
-    composeAuth({
-      rules: authOptions({
-        ...choices,
-        database: memoryAdapter({
-          user: [],
-          session: [],
-          account: [],
-          verification: [],
-          organization: [],
-          member: [],
-          subscription: [prairie, northline]
-        }),
-        secret,
-        baseURL: O.some(baseURL),
-        rateLimit: false
-      }),
-      store: AuthStore.Enum.Postgres,
-      declared: authPlugins({
-        passkeySite: O.none(),
-        challenge: O.none(),
-        usernames: O.none(),
-        signInCodes: O.none(),
-        directory: O.none(),
-        billing: billing.success
-      })
+    webhookSecret: O.some(Redacted.make(webhookSecret))
+  }).pipe(
+    Effect.map((billing) => {
+      const auth = betterAuth(
+        composeAuth({
+          rules: authOptions({
+            ...choices,
+            database: memoryAdapter({
+              user: [],
+              session: [],
+              account: [],
+              verification: [],
+              organization: [],
+              member: [],
+              subscription: [prairie, northline]
+            }),
+            secret,
+            baseURL: O.some(baseURL),
+            rateLimit: false
+          }),
+          store: AuthStore.Enum.Postgres,
+          declared: authPlugins({
+            passkeySite: O.none(),
+            challenge: O.none(),
+            usernames: O.none(),
+            signInCodes: O.none(),
+            directory: O.none(),
+            billing
+          })
+        })
+      )
+      return { auth, prairie, northline }
     })
   )
-  return { auth, prairie, northline }
 }
 
-const post = (payload: string, signature: string) =>
+const post = ({ payload, signature }: { readonly payload: string; readonly signature: string }) =>
   new Request(`${baseURL}/api/auth/stripe/webhook`, {
     method: "POST",
     headers: { "stripe-signature": signature, "content-type": "application/json" },
@@ -143,18 +139,20 @@ const post = (payload: string, signature: string) =>
 
 it.effect(
   "updates the organization named by a signed webhook and refuses a bad signature",
-  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-    const signed = handler()
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | BillingSecretsIncomplete> {
+    const signed = yield* handler()
     const payload = yield* eventFor("prairie")
     const signature = Stripe.webhooks.generateTestHeaderString({ payload, secret: webhookSecret })
-    const updated = yield* Effect.promise(() => signed.auth.handler(post(payload, signature)))
+    const updated = yield* Effect.promise(() => signed.auth.handler(post({ payload, signature })))
     expect(updated.status).toBe(200)
     expect(signed.prairie).toMatchObject({ referenceId: "prairie", status: "active" })
     expect(signed.northline).toMatchObject({ referenceId: "northline", status: "incomplete" })
 
-    const refused = handler()
+    const refused = yield* handler()
     const again = yield* eventFor("prairie")
-    const bad = yield* Effect.promise(() => refused.auth.handler(post(again, "t=1,v1=not-a-signature")))
+    const bad = yield* Effect.promise(() =>
+      refused.auth.handler(post({ payload: again, signature: "t=1,v1=not-a-signature" }))
+    )
     expect(bad.status).toBe(400)
     expect(refused.prairie.status).toBe("incomplete")
     expect(refused.northline.status).toBe("incomplete")

@@ -15,7 +15,6 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
-import * as Result from "effect/Result"
 import * as Headers from "effect/http/Headers"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
@@ -80,12 +79,10 @@ export const signIn = (options: {
       const operators = yield* namedOperators
       const settings = yield* authSettings({ production: options.production })
       const providers = configuredProviders(settings)
-      const billing = configuredBilling({
+      const organizationBillingPlugin = yield* configuredBilling({
         secretKey: settings.stripeSecretKey,
         webhookSecret: settings.stripeWebhookSecret
-      })
-      if (Result.isFailure(billing)) return yield* Effect.die(billing.failure)
-      const organizationBillingPlugin = billing.success
+      }).pipe(Effect.orDie)
       const context = yield* Effect.context()
       return BetterAuth.layer(
         BetterAuthSettings.make({

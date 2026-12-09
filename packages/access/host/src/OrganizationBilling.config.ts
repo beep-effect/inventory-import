@@ -5,6 +5,7 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
@@ -13,25 +14,33 @@ import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 
 import type { GenericEndpointContext } from "@better-auth/core"
-import { stripe, type StripePlan } from "@better-auth/stripe"
+import type { StripePlan } from "@better-auth/stripe"
 import type { BetterAuthPlugin } from "better-auth"
 import { APIError, createAuthMiddleware } from "better-auth/api"
-import Stripe from "stripe"
+import type Stripe from "stripe"
 
-import { hook } from "@beep/better-auth/Hooks"
+import { HookRefused, hook } from "@beep/better-auth/Hooks"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import type { AuthPluginDeclaration } from "./AuthComposition.config.ts"
 import { PluginStores } from "./AuthComposition.config.ts"
 import { $I } from "./internal/identity.ts"
 
-const blank = S.String.check(S.isPattern(/^\s*$/)).pipe(
-  $I.annotate("BlankSetting", { description: "An empty setting" })
+const BlankSetting = S.String.check(S.isPattern(/^\s*$/)).pipe(
+  $I.annotate("BlankSetting", { description: "An empty setting" }),
+  withStatics((schema) => ({ is: S.is(schema) }))
 )
+
+/** The encoded side of a secret that may be left blank: the secret it holds, or `blank` for none. */
+const orBlank =
+  (blank: string) =>
+  (value: O.Option<Redacted.Redacted<string>>): string =>
+    O.match(value, { onNone: () => blank, onSome: Redacted.value })
 
 const absentWhenBlank = SchemaTransformation.transform({
   decode: (text: string): O.Option<Redacted.Redacted<string>> =>
-    S.is(blank)(text) ? O.none() : O.some(Redacted.make(text)),
-  encode: (value: O.Option<Redacted.Redacted<string>>) => O.match(value, { onNone: () => "", onSome: Redacted.value })
+    BlankSetting.is(text) ? O.none() : O.some(Redacted.make(text)),
+  encode: orBlank("")
 })
 
 const liveKey = S.makeFilter((text: string) => !/^(?:sk|rk)_live_/.test(text), {
@@ -43,34 +52,62 @@ const liveKey = S.makeFilter((text: string) => !/^(?:sk|rk)_live_/.test(text), {
 const testKey = /^(?:sk|rk)_test_\S+$/
 const webhookKey = /^whsec_\S+$/
 
-const blankOr = (secret: RegExp, expected: string) =>
-  S.makeFilter((text: string) => S.is(blank)(text) || secret.test(text), {
+const blankOr = ({ secret, expected }: { readonly secret: RegExp; readonly expected: string }) =>
+  S.makeFilter((text: string) => BlankSetting.is(text) || secret.test(text), {
     title: "Billing secret",
     description: "An empty setting, or the secret billing uses",
     expected
   })
 
 /**
- * The Stripe secret key setting. Empty leaves billing off. A test key is kept. A live key does not decode.
+ * A Stripe test secret key, or none when billing is off
+ *
+ * **Details**
+ *
+ * The STRIPE_SECRET_KEY setting. Empty leaves billing off. A test key is kept. A live key does not decode.
  *
  * @category models
  */
 export const StripeSecretSetting = S.String.check(liveKey)
-  .check(blankOr(testKey, "an empty setting or a key starting with sk_test_ or rk_test_"))
+  .check(blankOr({ secret: testKey, expected: "an empty setting or a key starting with sk_test_ or rk_test_" }))
   .pipe(
     S.decodeTo(S.String.check(S.isPattern(testKey)).pipe(S.Redacted, S.Option), absentWhenBlank),
     $I.annotate("StripeSecretSetting", { description: "A Stripe test secret key, or none when billing is off" })
   )
+export type StripeSecretSetting = typeof StripeSecretSetting.Type
+export declare namespace StripeSecretSetting {
+  /**
+   * The setting's text before it is decoded: a test key, or blank.
+   *
+   * @category models
+   */
+  export type Encoded = string
+}
 
 /**
- * The webhook signing secret. Empty leaves billing off.
+ * The webhook signing secret, or none when billing is off
+ *
+ * **Details**
+ *
+ * The STRIPE_WEBHOOK_SECRET setting. Empty leaves billing off.
  *
  * @category models
  */
-export const WebhookSecretSetting = S.String.check(blankOr(webhookKey, "a whsec_ secret or an empty setting")).pipe(
+export const WebhookSecretSetting = S.String.check(
+  blankOr({ secret: webhookKey, expected: "a whsec_ secret or an empty setting" })
+).pipe(
   S.decodeTo(S.String.check(S.isPattern(webhookKey)).pipe(S.Redacted, S.Option), absentWhenBlank),
   $I.annotate("WebhookSecretSetting", { description: "The webhook signing secret, or none when billing is off" })
 )
+export type WebhookSecretSetting = typeof WebhookSecretSetting.Type
+export declare namespace WebhookSecretSetting {
+  /**
+   * The setting's text before it is decoded: a whsec_ secret, or blank.
+   *
+   * @category models
+   */
+  export type Encoded = string
+}
 
 const OpReference = S.String.check(
   S.isPattern(/^op:\/\/[^\s<>"]+$/, {
@@ -81,6 +118,10 @@ const OpReference = S.String.check(
 ).pipe($I.annotate("OpReference", { description: "A 1Password reference for a billing secret" }))
 
 /**
+ * Stripe billing was only partly configured
+ *
+ * **Details**
+ *
  * Billing was named, but not as a pair of references or a pair of test secrets.
  *
  * @category errors
@@ -131,16 +172,18 @@ export const billingReferences = (input: {
   )
 }
 
+// literal-case: Better Auth's Stripe endpoint paths, matched as it routes them
 const SubscriptionPath = S.Literals([
   "/subscription/upgrade",
   "/subscription/cancel",
   "/subscription/restore",
   "/subscription/list",
   "/subscription/billing-portal"
-])
+]).pipe(withStatics((schema) => ({ is: S.is(schema) })))
 
 class OrganizationCustomer extends S.Opaque<OrganizationCustomer, { readonly brand: unique symbol }>()(
   S.Struct({
+    // literal-case: Better Auth's Stripe customer type, sent and read as written
     customerType: S.Literal("organization").pipe(
       S.annotateKey({ description: "The organization owns the subscription" })
     )
@@ -149,6 +192,7 @@ class OrganizationCustomer extends S.Opaque<OrganizationCustomer, { readonly bra
 
 class AdminMember extends S.Opaque<AdminMember, { readonly brand: unique symbol }>()(
   S.Struct({
+    // literal-case: Better Auth's organization role, stored as written
     role: S.Literal("admin").pipe(S.annotateKey({ description: "The membership's role" }))
   }).pipe($I.annotate("AdminMember", { description: "An organization admin" }))
 ) {}
@@ -158,12 +202,15 @@ const personalSubscription = APIError.from("BAD_REQUEST", {
   message: "A subscription belongs to the organization."
 })
 
+const membershipUnreadable = () =>
+  HookRefused.make({ message: "The organization's membership could not be read. Try again." })
+
 const organizationOnly = {
   id: "organization-billing",
   hooks: {
     before: [
       {
-        matcher: (context: { readonly path?: string }) => S.is(SubscriptionPath)(context.path),
+        matcher: (context: { readonly path?: string }) => SubscriptionPath.is(context.path),
         handler: createAuthMiddleware((context) => {
           const named = O.orElse(S.decodeUnknownOption(OrganizationCustomer)(context.body), () =>
             S.decodeUnknownOption(OrganizationCustomer)(context.query)
@@ -175,24 +222,31 @@ const organizationOnly = {
   }
 } satisfies BetterAuthPlugin
 
-const adminOfOrganization = (ctx: GenericEndpointContext, userId: string, organizationId: string) =>
-  Effect.promise(() =>
-    ctx.context.adapter.findOne<unknown>({
-      model: "member",
-      where: [
-        { field: "userId", value: userId },
-        { field: "organizationId", value: organizationId }
-      ]
-    })
-  ).pipe(
-    Effect.map((row) => O.isSome(S.decodeUnknownOption(AdminMember)(row))),
-    Effect.runPromise
-  )
+const adminOfOrganization = Effect.fn("billing.adminOfOrganization")(function* (input: {
+  readonly ctx: GenericEndpointContext
+  readonly userId: string
+  readonly organizationId: string
+}): Effect.fn.Return<boolean, HookRefused> {
+  const row = yield* Effect.tryPromise({
+    try: () =>
+      input.ctx.context.adapter.findOne({
+        model: "member",
+        where: [
+          { field: "userId", value: input.userId },
+          { field: "organizationId", value: input.organizationId }
+        ]
+      }),
+    catch: membershipUnreadable
+  })
+  return O.isSome(S.decodeUnknownOption(AdminMember)(row))
+})
 
-const billingPlugin = (input: {
+// The plugin's module is loaded when billing is on, not when the Worker starts.
+const billingPlugin = Effect.fn("billing.plugin")(function* (input: {
   readonly webhookSecret: Redacted.Redacted<string>
   readonly client: Stripe
-}): AuthPluginDeclaration => {
+}): Effect.fn.Return<AuthPluginDeclaration> {
+  const { stripe } = yield* Effect.promise(() => import("@better-auth/stripe"))
   const plugin = stripe({
     stripeClient: input.client,
     stripeWebhookSecret: Redacted.value(input.webhookSecret),
@@ -200,8 +254,9 @@ const billingPlugin = (input: {
     organization: { enabled: true },
     subscription: {
       enabled: true,
-      plans: [] as Array<StripePlan>,
-      authorizeReference: ({ user, referenceId }, ctx) => adminOfOrganization(ctx, user.id, referenceId)
+      plans: A.empty<StripePlan>(),
+      authorizeReference: ({ user, referenceId }, ctx) =>
+        hook(adminOfOrganization({ ctx, userId: user.id, organizationId: referenceId }))
     }
   })
   return {
@@ -210,43 +265,40 @@ const billingPlugin = (input: {
     plugins: [plugin, organizationOnly],
     disabledPaths: []
   }
-}
+})
 
 /**
- * The Stripe client for a resolved test key. Construction does not call Stripe.
+ * The Stripe client for a resolved test key. Stripe's module is loaded here, not when the Worker starts, and
+ * construction does not call Stripe.
  *
  * @category constructors
  */
-export const stripeClient = (secretKey: Redacted.Redacted<string>): Stripe => new Stripe(Redacted.value(secretKey))
+export const stripeClient = (secretKey: Redacted.Redacted<string>): Effect.Effect<Stripe> =>
+  Effect.promise(() => import("stripe")).pipe(
+    Effect.map(({ default: StripeClient }) => new StripeClient(Redacted.value(secretKey)))
+  )
 
 /**
  * The billing plugin when both secrets are present, absent when neither is, and a failure when only one is.
  *
  * @category constructors
  */
-export const organizationBilling = (input: {
+export const organizationBilling = Effect.fn("billing.organizationBilling")(function* (input: {
   readonly secretKey: O.Option<Redacted.Redacted<string>>
   readonly webhookSecret: O.Option<Redacted.Redacted<string>>
-  readonly client: (secretKey: Redacted.Redacted<string>) => Stripe
-}): Result.Result<O.Option<AuthPluginDeclaration>, BillingSecretsIncomplete> => {
+  readonly client: (secretKey: Redacted.Redacted<string>) => Effect.Effect<Stripe>
+}): Effect.fn.Return<O.Option<AuthPluginDeclaration>, BillingSecretsIncomplete> {
   const both = O.all({ secretKey: input.secretKey, webhookSecret: input.webhookSecret })
   if (O.isSome(both)) {
-    return Result.succeed(
-      O.some(
-        billingPlugin({
-          webhookSecret: both.value.webhookSecret,
-          client: input.client(both.value.secretKey)
-        })
-      )
-    )
+    const client = yield* input.client(both.value.secretKey)
+    const plugin = yield* billingPlugin({ webhookSecret: both.value.webhookSecret, client })
+    return O.some(plugin)
   }
-  if (O.isNone(input.secretKey) && O.isNone(input.webhookSecret)) return Result.succeed(O.none())
-  return Result.fail(
-    BillingSecretsIncomplete.make({
-      message: "Stripe billing needs both a test secret key and a webhook secret."
-    })
-  )
-}
+  if (O.isNone(input.secretKey) && O.isNone(input.webhookSecret)) return O.none()
+  return yield* BillingSecretsIncomplete.make({
+    message: "Stripe billing needs both a test secret key and a webhook secret."
+  })
+})
 
 /**
  * Billing from the resolved settings, using Stripe's client for the test key.

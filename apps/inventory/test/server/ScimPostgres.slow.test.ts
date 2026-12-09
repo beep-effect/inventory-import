@@ -18,6 +18,7 @@ import type { SCIMOptions } from "@better-auth/scim"
 import { getSchema } from "better-auth/db"
 import { getMigrations } from "better-auth/db/migration"
 import { generateDrizzleJson, generateMigration } from "drizzle-kit/api-postgres"
+import { getTableColumns } from "drizzle-orm"
 import { drizzle } from "drizzle-orm/node-postgres"
 
 import { BetterAuth } from "@beep/better-auth/BetterAuth"
@@ -111,9 +112,15 @@ layer(NodeFileSystem.layer)("PostgreSQL SCIM on the site Worker", (it) => {
         )
       )
       expect(R.keys(requested)).toHaveLength(32)
-      // Inventory owns the account recovery history. Better Auth only declares the fields it reads.
+      // Inventory owns the account recovery history. Better Auth only declares the fields it reads. Billing is off here,
+      // and its subscription table and customer columns are stored whether it is on or not.
+      const billing = HashSet.fromIterable([
+        "user.stripeCustomerId",
+        "organization.stripeCustomerId",
+        ...A.map(R.keys(getTableColumns(schema.subscription)), (column) => "subscription." + column)
+      ])
       const stored = HashSet.union(
-        expected,
+        HashSet.union(expected, billing),
         HashSet.make(
           "user.username",
           "accountRecovery.id",

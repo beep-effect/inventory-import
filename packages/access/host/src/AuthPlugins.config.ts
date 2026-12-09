@@ -19,7 +19,6 @@ import type { SignInCodeDeliveryShape } from "@inventory/access-domain/Session/S
 import type { UsernameClient } from "@inventory/access-domain/Username/UsernameDirectory.port"
 
 import type { AuthPluginDeclaration } from "./AuthComposition.config.ts"
-
 import { signInCodes } from "./AuthOptions.config.ts"
 import { authenticator } from "./Authenticator.config.ts"
 import { browserHandoff } from "./BrowserHandoff.config.ts"

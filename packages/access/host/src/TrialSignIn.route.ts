@@ -12,7 +12,6 @@ import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import type * as Redacted from "effect/Redacted"
-import * as Result from "effect/Result"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as SecureRandom from "effect/crypto/SecureRandom"
@@ -119,12 +118,10 @@ export const trialSignIn = (input: {
       const operators = yield* namedOperators
       const settings = yield* authSettings({ production: input.production })
       const providers = configuredProviders(settings)
-      const billing = configuredBilling({
+      const organizationBillingPlugin = yield* configuredBilling({
         secretKey: settings.stripeSecretKey,
         webhookSecret: settings.stripeWebhookSecret
-      })
-      if (Result.isFailure(billing)) return yield* Effect.die(billing.failure)
-      const organizationBillingPlugin = billing.success
+      }).pipe(Effect.orDie)
       const dub = configuredDub(settings.dubToken)
       const keys = BetterAuthSettings.make({
         secret: settings.secret,
