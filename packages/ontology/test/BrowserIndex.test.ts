@@ -12,7 +12,9 @@ import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
+import { UnknownValue } from "@beep/schema/Wire"
 import { Vocabulary } from "@beep/vocabulary/Model"
 import { Taxonomy, Term } from "@beep/vocabulary/Taxonomy"
 
@@ -26,7 +28,7 @@ describe("public vocabulary index", () => {
   it.effect(
     "publishes each canonical term and the declared gist subset exactly once",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const source = yield* S.decodeEffect(Vocabulary, parseOptions)(vocabulary)
+      const source = yield* Vocabulary.decodeEffect(vocabulary, parseOptions)
       const index = yield* publicIndex
       const expected = [
         ...A.map(R.keys(source.classes), (key) => `Class inv:${key}`),
@@ -59,10 +61,9 @@ describe("public vocabulary index", () => {
     "encodes only public fields and every navigable target resolves",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const index = yield* publicIndex
-      const codec = S.fromJsonString(Taxonomy)
-      const json = yield* S.encodeEffect(codec)(index)
-      const published = yield* S.decodeEffect(S.fromJsonString(S.Unknown))(json)
-      expect(published).toEqual({ ...index, version: vocabulary.version })
+      const json = yield* Taxonomy.FromJson.encodeEffect(index)
+      const published = yield* UnknownValue.FromJson.decodeEffect(json)
+      expect(published).toEqual(Struct.assign(index, { version: vocabulary.version }))
       expect(R.keys(index)).toEqual(["version", "terms"])
 
       const ids = A.map(index.terms, (term) => term.id)

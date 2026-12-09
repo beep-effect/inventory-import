@@ -14,6 +14,7 @@ import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import type * as Path from "effect/Path"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
@@ -24,6 +25,7 @@ import { ts } from "ts-morph"
 import { OpenRouter } from "@beep/openrouter/OpenRouter"
 import { ModelPolicy, OpenRouterSettings } from "@beep/openrouter/OpenRouterConfig"
 import { ModelId, ModelPrompt } from "@beep/openrouter/OpenRouterModel"
+import { UnknownValue } from "@beep/schema/Wire"
 
 import { App } from "../../App.service.ts"
 import { CommandFailed } from "../../Cli.errors.ts"
@@ -108,7 +110,7 @@ const translate = Effect.fn("I18n.translate")(function* (input: {
       message: row.name,
       english: row.english
     }))
-    const prompt = yield* S.encodeEffect(S.fromJsonString(S.Unknown))({ terms: input.terms, rows })
+    const prompt = yield* UnknownValue.FromJson.encodeEffect({ terms: input.terms, rows })
     const question = ModelPrompt.make({
       name: "SpanishCatalog",
       system: O.some(
@@ -130,20 +132,45 @@ const translate = Effect.fn("I18n.translate")(function* (input: {
   }
 })
 
+/** Every node under one, in source order. */
+const descendants = (input: { readonly node: ts.Node; readonly file: ts.SourceFile }): ReadonlyArray<ts.Node> =>
+  A.flatMap(input.node.getChildren(input.file), (node) => A.prepend(descendants({ node, file: input.file }), node))
+
+/** The text an expression binds when it is a `bindings.text("...")` call. */
+const boundText = (expression: ts.Expression): O.Option<string> => {
+  if (!ts.isCallExpression(expression) || !ts.isPropertyAccessExpression(expression.expression)) return O.none()
+  if (expression.expression.name.text !== "text") return O.none()
+  const value = expression.arguments[0]
+  return value !== undefined && ts.isStringLiteral(value) ? O.some(value.text) : O.none()
+}
+
+/** One `NAME: bindings.text("...")` property as its name and text, or nothing for any other node. */
+const textBinding = (node: ts.Node): ReadonlyArray<readonly [string, string]> => {
+  if (!ts.isPropertyAssignment(node) || !ts.isIdentifier(node.name)) return []
+  const name = node.name.text
+  return boundText(node.initializer).pipe(
+    O.map((text) => [name, text] as const),
+    O.toArray
+  )
+}
+
+/** The settings cloudflare.config.ts binds as text (`AI_MODEL: bindings.text("...")`), by name; read, never run. */
+const textBindings = (input: { readonly path: string; readonly source: string }): Record<string, string> => {
+  const file = ts.createSourceFile(input.path, input.source, ts.ScriptTarget.Latest, true)
+  return R.fromEntries(A.flatMap(descendants({ node: file, file }), textBinding))
+}
+
 const configuredModel = Effect.fn("I18n.configuredModel")(function* (): Effect.fn.Return<
   Layer.Layer<OpenRouter>,
   CommandFailed,
   App | FileSystem.FileSystem
 > {
   const app = yield* App
-  const path = app.file("wrangler.jsonc")
+  const path = app.file("cloudflare.config.ts")
   const source = yield* readCatalogFile(path)
-  const config = ts.parseConfigFileTextToJson(path, source)
-  const { vars } = yield* S.decodeUnknownEffect(
-    S.Struct({ vars: S.Struct({ AI_MODEL: ModelId, AI_FALLBACK_MODELS: S.String }) })
-  )(config.config).pipe(
-    Effect.mapError(() => catalogFailure({ path, message: "The inventory model settings could not be read" }))
-  )
+  const vars = yield* S.decodeUnknownEffect(S.Struct({ AI_MODEL: ModelId, AI_FALLBACK_MODELS: S.String }))(
+    textBindings({ path, source })
+  ).pipe(Effect.mapError(() => catalogFailure({ path, message: "The inventory model settings could not be read" })))
   const key = yield* Config.Redacted("OPENROUTER_API_KEY").pipe(
     Effect.mapError(() =>
       catalogFailure({
@@ -152,7 +179,7 @@ const configuredModel = Effect.fn("I18n.configuredModel")(function* (): Effect.f
       })
     )
   )
-  const fallbackModels = yield* S.decodeEffect(S.Array(ModelId))(
+  const fallbackModels = yield* ModelId.Collection.decodeEffect(
     A.filter(A.map(Str.split(vars.AI_FALLBACK_MODELS, ","), Str.trim), Str.isNonEmpty)
   ).pipe(Effect.mapError(() => catalogFailure({ path, message: "Invalid fallback model identifier" })))
   return OpenRouter.layerFetch(

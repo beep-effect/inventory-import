@@ -26,13 +26,15 @@ import { throwInTest } from "@beep/test-throw"
 import { onceEnded } from "@inventory/client/Api.rules"
 import { press } from "@inventory/client/Api.runtime"
 
-class Refused extends S.TaggedError<Refused, { readonly brand: unique symbol }>()("Refused", {}) {}
+class Refused extends S.TaggedError<Refused, { readonly brand: unique symbol }>()("Refused", {}) {
+  static readonly is = S.is(this)
+}
 class Thrown extends S.TaggedError<Thrown, { readonly brand: unique symbol }>()("Thrown", {}) {}
 
 /** The typed failure an exit holds, if it holds one. */
 const refusedOf = <A, E>(exit: Exit.Exit<A, E>): O.Option<Refused> =>
   Exit.match(exit, {
-    onFailure: (cause) => cause.pipe(Cause.findErrorOption, O.filter(S.is(Refused))),
+    onFailure: (cause) => cause.pipe(Cause.findErrorOption, O.filter(Refused.is)),
     onSuccess: () => O.none()
   })
 
@@ -154,7 +156,7 @@ describe("press", () => {
   it.effect(
     "hands the follow-up the write's typed failure",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const write = Atom.fn((_: void) => Effect.fail(Refused.make({})))
+      const write = Atom.fn(() => Effect.fail(Refused.make({})))
       const registry = AtomRegistry.make()
       const told = yield* Deferred.make<O.Option<Refused>>()
       press({

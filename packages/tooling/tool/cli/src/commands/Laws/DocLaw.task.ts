@@ -22,6 +22,7 @@ import type { Workspace } from "../../Repo.service.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { emit, err, out } from "../../Report.schema.ts"
+import type { TurboCache } from "../Cache/TurboCache.service.ts"
 import { checkRun } from "../Check/CheckRunner.task.ts"
 import type { CheckRunFailed } from "../Check/CheckSummary.schema.ts"
 import type { HostBudget } from "../Check/HostBudget.service.ts"
@@ -83,7 +84,7 @@ const maintenancePlaces = Effect.fn("DocLaw.maintenancePlaces")(function* ({
   readonly model: DocModel.Encoded
 }): Effect.fn.Return<ReadonlyArray<DocPlace.Encoded>, RepoError, Repo> {
   const repo = yield* Repo
-  const decoded = yield* S.decodeEffect(DocModel)(model).pipe(
+  const decoded = yield* DocModel.decodeEffect(model).pipe(
     Effect.mapError((cause) => RepoError.make({ path: ".data/docs/model.json", message: cause.message }))
   )
   if (law === "doc-annotation-leads") {
@@ -195,7 +196,7 @@ const extracted = Effect.fn("DocLaw.extracted")(function* (input: {
   const { places } = findings
   const lines = list ? A.map(places, (place) => out(`${place.file}:${place.offset}  ${place.message}`)) : []
   const path = repo.join(repo.cwd, findingsPath(law))
-  const json = yield* S.encodeEffect(S.fromJsonString(DocPackageFindings))(findings).pipe(
+  const json = yield* DocPackageFindings.FromJson.encodeEffect(findings).pipe(
     Effect.mapError((cause) => RepoError.make({ path, message: cause.message }))
   )
   yield* repo.write(path, `${json}\n`)
@@ -304,7 +305,7 @@ export const documentationLaw = (law: DocLaw) =>
   }): Effect.fn.Return<
     void,
     CheckFailed | CheckRunFailed | RepoError,
-    Repo | HostBudget | Scope.Scope | ChildProcessSpawner.ChildProcessSpawner
+    Repo | HostBudget | TurboCache | Scope.Scope | ChildProcessSpawner.ChildProcessSpawner
   > {
     if (flags.local) {
       yield* Effect.flatMap(

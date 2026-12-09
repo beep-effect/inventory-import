@@ -9,7 +9,7 @@ import * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
-import * as S from "effect/Schema"
+import type * as S from "effect/Schema"
 import * as Stdio from "effect/Stdio"
 import * as Stream from "effect/Stream"
 import * as Command from "effect/cli/Command"
@@ -19,6 +19,8 @@ import { examplesAt, helpTreeCommand } from "@beep/cli-help/Mount"
 
 import { captureCommand } from "./Capture.command.ts"
 import { cleanupCommand } from "./Cleanup.command.ts"
+import { clipCommand } from "./Clip.command.ts"
+import { componentsCommand } from "./Components.command.ts"
 import { introspectCommand } from "./Introspect.command.ts"
 import { readManifestInput } from "./ManifestInput.task.ts"
 import { operationsCommand } from "./Operations.command.ts"
@@ -27,7 +29,9 @@ import { CaptureInput } from "./Scrub.schema.ts"
 import { scrub } from "./Scrub.task.ts"
 import { shapesCommand } from "./Shapes.command.ts"
 import { stackCommand } from "./Stack.command.ts"
+import { routesCommand, stateCommand } from "./State.command.ts"
 import { Target } from "./Target.schema.ts"
+import { queryCommand, validateCommand } from "./Validate.command.ts"
 
 const door = "bun run beep map"
 const { example } = examplesAt(door)
@@ -51,9 +55,7 @@ const scrubCommand = Command.make(
   > {
     const fs = yield* FileSystem.FileSystem
     const file = yield* fs.readFileString(target)
-    const policy = yield* S.decodeEffect(S.fromJsonString(Target))(file).pipe(
-      Effect.mapError(() => "Invalid target file")
-    )
+    const policy = yield* Target.FromJson.decodeEffect(file).pipe(Effect.mapError(() => "Invalid target file"))
     const stdio = yield* Stdio.Stdio
     const text = yield* stdio.stdin.pipe(Stream.decodeText(), Stream.mkString)
     const paths = yield* Path.Path
@@ -64,7 +66,7 @@ const scrubCommand = Command.make(
           manifestPath: manifest.value,
           inventory: text
         })
-      : yield* S.decodeEffect(S.fromJsonString(CaptureInput))(text).pipe(Effect.mapError(() => "Invalid capture input"))
+      : yield* CaptureInput.FromJson.decodeEffect(text).pipe(Effect.mapError(() => "Invalid capture input"))
     const bundle = yield* scrub(input)
     yield* Console.log(bundle)
   })
@@ -87,11 +89,17 @@ export const mapCommand = Command.make("map").pipe(
   Command.withSubcommands([
     captureCommand,
     cleanupCommand,
+    clipCommand,
+    componentsCommand,
     introspectCommand,
     operationsCommand,
+    queryCommand,
+    routesCommand,
     scrubCommand,
     shapesCommand,
     stackCommand,
+    stateCommand,
+    validateCommand,
     helpTreeCommand({ root: (): Command.Command.Any => mapCommand, door })
   ])
 )

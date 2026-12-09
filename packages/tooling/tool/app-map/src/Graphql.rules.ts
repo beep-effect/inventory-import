@@ -18,6 +18,7 @@ import * as G from "graphql"
 import { Decision, judgeRule, pass, refuse } from "./Guard.rules.ts"
 import type { RecordList } from "./Target.schema.ts"
 import { Target } from "./Target.schema.ts"
+import { $I } from "./internal/identity.ts"
 
 const invalid = () => refuse("Invalid or unsupported GraphQL request")
 
@@ -49,7 +50,8 @@ interface Context {
   readonly allowRecordWrite?: boolean | undefined
 }
 
-const decodeEnvelope = S.decodeUnknownOption(
+/** The fields supported in a GraphQL request envelope. */
+class GraphqlEnvelope extends S.Opaque<GraphqlEnvelope, { readonly brand: unique symbol }>()(
   S.Struct({
     query: S.optionalKey(S.String.check(S.isMaxLength(100000))),
     operationName: S.String.pipe(S.NullOr, S.optionalKey),
@@ -62,9 +64,10 @@ const decodeEnvelope = S.decodeUnknownOption(
         })
       })
     )
-  }),
-  { onExcessProperty: "error" }
-)
+  }).pipe($I.annotate("GraphqlEnvelope", { description: "Supported GraphQL request fields" }))
+) {
+  static readonly decodeUnknownOption = S.decodeUnknownOption(GraphqlEnvelope)
+}
 
 const safeDocument = (doc: G.DocumentNode): boolean => {
   let safe = true
@@ -101,7 +104,7 @@ const mutation = ({
 }: {
   readonly ctx: Context
   readonly op: G.OperationDefinitionNode
-  readonly variables: Readonly<Record<string, unknown>>
+  readonly variables: G.VariableValues
 }): Decision => {
   const root = singleRootField(op)
   if (ctx.socket || ctx.method !== "POST" || root === undefined)
@@ -137,14 +140,14 @@ const judgeDocument = ({
   readonly name: string | null | undefined
   readonly vars: S.JsonObject
 }): Decision => {
-  const doc = G.parse(query, { maxTokens: 4096 })
+  const doc = G.parse(query, { maxLexicalTokens: 4096 })
   if (A.isReadonlyArrayNonEmpty(G.validate(ctx.schema, doc)) || !safeDocument(doc)) return invalid()
   // getOperationAST requires exactly one operation when called without an operation name.
   const op = namedOperation({ doc, name })
   if (op == null) return invalid()
-  const variables = G.getVariableValues(ctx.schema, op.variableDefinitions ?? [], vars)
-  if (variables.coerced === undefined) return invalid()
-  return decideOperation({ ctx, op, variables: variables.coerced })
+  const { variableValues } = G.getVariableValues(ctx.schema, op.variableDefinitions ?? [], vars)
+  if (variableValues === undefined) return invalid()
+  return decideOperation({ ctx, op, variables: variableValues })
 }
 
 const decideOperation = (input: Parameters<typeof mutation>[0]): Decision => {
@@ -154,7 +157,7 @@ const decideOperation = (input: Parameters<typeof mutation>[0]): Decision => {
 }
 
 const inspect = ({ ctx, envelope }: { readonly ctx: Context; readonly envelope: unknown }): Decision => {
-  const decoded = decodeEnvelope(envelope)
+  const decoded = GraphqlEnvelope.decodeUnknownOption(envelope, { onExcessProperty: "error" })
   if (O.isNone(decoded)) return invalid()
   const { query, operationName, variables, extensions } = decoded.value
   if (query === undefined) return extensions === undefined ? invalid() : Decision.cases.PersistedQueryNotFound.make({})

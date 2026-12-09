@@ -9,6 +9,8 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
 
 import { betterAuth } from "better-auth"
 import { memoryAdapter } from "better-auth/adapters/memory"
@@ -23,7 +25,7 @@ import { choices, secret } from "./support/authOptions.ts"
 
 const baseURL = "https://inventory.example.test"
 const webhookSecret = "whsec_test_signing_secret"
-const key = `sk_test_${"0".repeat(24)}`
+const key = `sk_test_${Str.repeat("0", 24)}`
 
 const verifier = {
   webhooks: {
@@ -51,7 +53,7 @@ const row = (organization: string): SubscriptionRow => ({
 })
 
 const eventFor = (organization: string) =>
-  JSON.stringify({
+  S.encodeEffect(S.fromJsonString(S.Unknown))({
     id: `evt_${organization}`,
     object: "event",
     type: "customer.subscription.updated",
@@ -141,9 +143,9 @@ const post = (payload: string, signature: string) =>
 
 it.effect(
   "updates the organization named by a signed webhook and refuses a bad signature",
-  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
     const signed = handler()
-    const payload = eventFor("prairie")
+    const payload = yield* eventFor("prairie")
     const signature = Stripe.webhooks.generateTestHeaderString({ payload, secret: webhookSecret })
     const updated = yield* Effect.promise(() => signed.auth.handler(post(payload, signature)))
     expect(updated.status).toBe(200)
@@ -151,7 +153,7 @@ it.effect(
     expect(signed.northline).toMatchObject({ referenceId: "northline", status: "incomplete" })
 
     const refused = handler()
-    const again = eventFor("prairie")
+    const again = yield* eventFor("prairie")
     const bad = yield* Effect.promise(() => refused.auth.handler(post(again, "t=1,v1=not-a-signature")))
     expect(bad.status).toBe(400)
     expect(refused.prairie.status).toBe("incomplete")

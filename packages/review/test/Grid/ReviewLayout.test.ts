@@ -14,13 +14,13 @@ import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { act, focusOf, labelOf, writtenOf } from "@inventory/review/Draft/Act.rules"
 import { result } from "@inventory/review/Draft/Confirm.rules"
 import { count } from "@inventory/review/Draft/Counts.rules"
-import { emptyState } from "@inventory/review/Draft/DraftStart.rules"
 import { askFor } from "@inventory/review/Draft/DraftWords.rules"
 import { visible } from "@inventory/review/Draft/Groups.rules"
 import { heldCsv } from "@inventory/review/Draft/HeldCsv.rules"
@@ -29,7 +29,7 @@ import { decided } from "@inventory/review/Draft/Lines.rules"
 import { fixableBy } from "@inventory/review/Draft/Standing.rules"
 import { viewRows } from "@inventory/review/Draft/Standing.rules"
 import { Action } from "@inventory/review/Draft/values/Action.value"
-import type { ReviewState } from "@inventory/review/Draft/values/ReviewState.value"
+import { ReviewState } from "@inventory/review/Draft/values/ReviewState.value"
 import type { SizedColumnInput } from "@inventory/review/Grid/ColumnPlan.rules"
 import { planColumns, priorityOf, sameColumnPlan } from "@inventory/review/Grid/ColumnPlan.rules"
 import { defaultReviewWords } from "@inventory/review/Region/ReviewWords.data"
@@ -103,15 +103,15 @@ describe("column sizing", () => {
     const input = { columns: [name, sku, buy, make], fixed: 240, room: 620 }
     const plan = planColumns(input)
     expect(sameColumnPlan(plan, planColumns(input))).toBe(true)
-    const changes = [
-      { shown: A.map(plan.shown, (column) => ({ ...column, width: column.width + 1 })) },
-      { shown: A.reverse(plan.shown) },
-      { flex: O.none() },
-      { folded: [] },
-      { minWidth: plan.minWidth + 1 },
-      { scrolls: !plan.scrolls }
+    const changed = [
+      Struct.assign(plan, { shown: A.map(plan.shown, (column) => ({ ...column, width: column.width + 1 })) }),
+      Struct.assign(plan, { shown: A.reverse(plan.shown) }),
+      Struct.assign(plan, { flex: O.none() }),
+      Struct.assign(plan, { folded: [] }),
+      Struct.assign(plan, { minWidth: plan.minWidth + 1 }),
+      Struct.assign(plan, { scrolls: !plan.scrolls })
     ]
-    for (const change of changes) expect(sameColumnPlan(plan, { ...plan, ...change })).toBe(false)
+    for (const other of changed) expect(sameColumnPlan(plan, other)).toBe(false)
   })
 
   it("never cuts a fit column: what must stay and does not fit scrolls sideways instead", () => {
@@ -198,7 +198,7 @@ describe("undo and redo", () => {
     act({ columns, fixable: fixableBy([]), rejects: false, rows, state, action, recheck: O.some(recheck) })
 
   const play = (picks: ReadonlyArray<Pick>): ReviewState => {
-    const prefix = A.reduce(picks, emptyState, (state, pick) => press({ state, action: actionOf(pick) }).state)
+    const prefix = A.reduce(picks, ReviewState.empty, (state, pick) => press({ state, action: actionOf(pick) }).state)
     const row = ready[0]
     assertDefined(row)
     const appended = press({
@@ -262,7 +262,7 @@ describe("undo and redo", () => {
       fixable: fixableBy([]),
       rejects: false,
       rows,
-      state: emptyState,
+      state: ReviewState.empty,
       action: Action.cases.LeaveOut.make({ rowIds: [row.id] })
     })
     const undone = act({
@@ -307,7 +307,7 @@ describe("undo and redo", () => {
 
 describe("the work list", () => {
   it("lists each kind with rows left, keeps a finished one ticked, and its counts add up to Needs you", () => {
-    const counts = count(views(emptyState))
+    const counts = count(views(ReviewState.empty))
     const seen = HashSet.fromIterable(A.map(problemKinds, (kind) => kind.id))
     const list = workList({ counts, problemKinds, seen })
     expect(A.reduce(list, 0, (sum, item) => sum + item.left)).toBe(counts.needs)
@@ -324,7 +324,7 @@ describe("the work list", () => {
       fixable: fixableBy([]),
       rejects: false,
       rows,
-      state: emptyState,
+      state: ReviewState.empty,
       action: Action.cases.LeaveOut.make({ rowIds: ids })
     }).state
     const after = workList({ counts: count(views(state)), problemKinds, seen })
@@ -335,19 +335,19 @@ describe("the work list", () => {
   })
 
   it("next problem goes down the list to the next kind with rows left, then from the top", () => {
-    const counts = count(views(emptyState))
+    const counts = count(views(ReviewState.empty))
     const list = workList({ counts, problemKinds, seen: HashSet.empty() })
     const [a, b] = list
     assertDefined(a)
     assertDefined(b)
     expect(nextKind({ list, from: O.some(a.kind.id) })).toEqual(O.some(b.kind.id))
     expect(nextKind({ list, from: O.map(A.last(list), (item) => item.kind.id) })).toEqual(O.some(a.kind.id))
-    const done = A.map(list, (item) => ({ ...item, left: 0, done: true }))
+    const done = A.map(list, (item) => Struct.assign(item, { left: 0, done: true }))
     expect(nextKind({ list: done, from: O.some(a.kind.id) })).toEqual(O.none())
   })
 
   it("counts a group of identical fixes as one decision", () => {
-    const all = views(emptyState)
+    const all = views(ReviewState.empty)
     const needs = count(all).needs
     expect(decisionsLeft(all, [])).toBeLessThan(needs)
     expect(decisionsLeft(all, [])).toBeGreaterThan(0)
@@ -378,20 +378,28 @@ describe("a row already in the system", () => {
     viewRows({ columns, fixable: fixableBy([]), rejects: false, rows: all, state, recheck: O.some(recheck) })
 
   it("counts apart, shows under All only, and is held with its own reason", () => {
-    const counts = count(viewsOf(emptyState))
+    const counts = count(viewsOf(ReviewState.empty))
     expect(counts.stored).toBe(1)
     expect(counts.needs + counts.ready + counts.out + counts.stored).toBe(counts.total)
     const shows = (filter: "All" | "Needs" | "Ready" | "Out") =>
-      A.some(visible({ kind: O.none(), views: viewsOf(emptyState), filter }), (view) => view.row.id === stored.id)
+      A.some(
+        visible({ kind: O.none(), views: viewsOf(ReviewState.empty), filter }),
+        (view) => view.row.id === stored.id
+      )
     expect(shows("All")).toBe(true)
     for (const filter of ["Needs", "Ready", "Out"] as const) expect(shows(filter)).toBe(false)
     const held = A.findFirst(
-      result({ words: defaultReviewWords, views: viewsOf(emptyState), problemKinds }).held,
+      result({ words: defaultReviewWords, views: viewsOf(ReviewState.empty), problemKinds }).held,
       (row) => row.id === stored.id
     )
     expect(held).toEqual(O.some({ id: stored.id, line: 900, reason: "Already there", decidedBy: "Stored" }))
     expect(
-      heldCsv({ views: viewsOf(emptyState), columns, problemKinds, words: { ...defaultReviewWords, stored: "Stored" } })
+      heldCsv({
+        views: viewsOf(ReviewState.empty),
+        columns,
+        problemKinds,
+        words: Struct.assign(defaultReviewWords, { stored: "Stored" })
+      })
     ).toContain("900,Stored,Hex bolt M6")
   })
 
@@ -404,7 +412,7 @@ describe("a row already in the system", () => {
           fixable: fixableBy([]),
           rejects: false,
           rows: all,
-          state: emptyState,
+          state: ReviewState.empty,
           action: Action.cases.LeaveOut.make({ rowIds: [stored.id] })
         })
       )
@@ -417,7 +425,7 @@ describe("a row already in the system", () => {
           fixable: fixableBy([]),
           rejects: false,
           rows: all,
-          state: emptyState,
+          state: ReviewState.empty,
           action: Action.cases.Edit.make({ rowId: stored.id, column: "name", value: "X" })
         })
       )

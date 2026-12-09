@@ -4,11 +4,14 @@
  *
  * @packageDocumentation
  */
+
+import type * as A from "effect/Array"
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { GroupingNotAllowed, MetricNotAllowed } from "../core/Aggregation/Aggregation.policy.ts"
 import {
   EmptyCombinator,
   OperandMismatch,
@@ -16,7 +19,6 @@ import {
   PropertyOperator,
   UnknownProperty
 } from "../core/Filter/Filter.policy.ts"
-import { GroupingNotAllowed, MetricNotAllowed } from "../core/Aggregation/Aggregation.policy.ts"
 import { NotOrderable, UnknownSortProperty } from "../core/Ordering/Ordering.policy.ts"
 import { PropertySelector } from "../core/Property/Property.model.ts"
 import { ScalarValue } from "../core/Value/Value.model.ts"
@@ -105,6 +107,18 @@ export const Refusal = RefusalKind.mapMembers(() =>
  * @category models
  */
 export type Refusal = typeof Refusal.Type
+export declare namespace Refusal {
+  export type Encoded =
+    | UnknownProperty.Encoded
+    | OperatorNotAllowed.Encoded
+    | OperandMismatch.Encoded
+    | EmptyCombinator.Encoded
+    | UnknownSortProperty.Encoded
+    | NotOrderable.Encoded
+    | OperandUnreadable.Encoded
+    | MetricNotAllowed.Encoded
+    | GroupingNotAllowed.Encoded
+}
 
 /**
  * A table's query that was not run, with every reason; nothing of it is skipped silently.
@@ -116,3 +130,10 @@ export class QueryRefused extends S.TaggedError<QueryRefused, { readonly brand: 
   { reasons: S.NonEmptyArray(Refusal) },
   { description: "A table's query that was not run, with every reason." }
 ) {}
+
+export declare namespace QueryRefused {
+  export interface Encoded {
+    readonly _tag: "QueryRefused"
+    readonly reasons: A.NonEmptyReadonlyArray<Refusal.Encoded>
+  }
+}

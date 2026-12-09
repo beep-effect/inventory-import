@@ -17,11 +17,12 @@ import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { decodeJsonc } from "../../Text.schema.ts"
 import { isDocLedgerTask, lawPackage, lawPackageDir, lawsOf, rootTaskOf } from "../../Turbo.schema.ts"
+import type { TurboCache } from "../Cache/TurboCache.service.ts"
 import { TurboFile } from "../ConfigSync/ConfigSync.task.ts"
 import { checkRun, checkRunIn, memoryGate } from "./CheckRunner.task.ts"
 import type { CheckRunFailed } from "./CheckSummary.schema.ts"
 import type { CheckTier } from "./CheckTier.schema.ts"
-import { tierTasks } from "./CheckTier.schema.ts"
+import { CheckTier as CheckTierSchema } from "./CheckTier.schema.ts"
 import { HostBudget } from "./HostBudget.service.ts"
 import { LedgerLaw, ledgerLawTask } from "./LedgerLaws.schema.ts"
 
@@ -82,7 +83,8 @@ export const lawTasks = Effect.fn("Check.lawTasks")(function* (): Effect.fn.Retu
  */
 export const longestLaws: ReadonlyArray<string> = [
   `${lawPackage}#promises:check`, // 182 to 192 s
-  `${lawPackage}#ledger-laws:check` // the 46 ledger laws, one after another; dual alone took 105 to 164 s
+  `${lawPackage}#ledger-laws:check`, // the 25 ledger laws, one after another
+  `${lawPackage}#dual:check` // 105 to 164 s inside ledger-laws:check before it became a task of its own
 ]
 
 /**
@@ -102,7 +104,7 @@ export const checkLaws = Effect.fn("Check.laws")(function* ({
 }): Effect.fn.Return<
   void,
   RepoError | CheckRunFailed | PlatformError.PlatformError,
-  Repo | HostBudget | ChildProcessSpawner.ChildProcessSpawner | Scope.Scope
+  Repo | HostBudget | TurboCache | ChildProcessSpawner.ChildProcessSpawner | Scope.Scope
 > {
   const all = yield* lawTasks()
   const laws = shard === "all" ? all : A.filter(all, (law) => isDocLedgerTask(law) === (shard === "documentation"))
@@ -134,8 +136,8 @@ export const checkTier = Effect.fn("Check.tier")(function* (input: {
 }): Effect.fn.Return<
   void,
   RepoError | CheckRunFailed | PlatformError.PlatformError,
-  Repo | HostBudget | ChildProcessSpawner.ChildProcessSpawner | Scope.Scope
+  Repo | HostBudget | TurboCache | ChildProcessSpawner.ChildProcessSpawner | Scope.Scope
 > {
   const laws = yield* lawTasks()
-  yield* checkRun(["turbo", "run", ...tierTasks(input.tier), ...laws, ...input.args])
+  yield* checkRun(["turbo", "run", ...CheckTierSchema.tierTasks(input.tier), ...laws, ...input.args])
 })

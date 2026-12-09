@@ -4,7 +4,10 @@
  * @packageDocumentation
  */
 
+import * as S from "effect/Schema"
+
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../internal/identity.ts"
 
@@ -18,7 +21,10 @@ import { $I } from "../../internal/identity.ts"
  * @category models
  */
 export const Density = LiteralKit(["Compact", "Comfortable"]).pipe(
-  $I.annotate("Density", { description: "The table's row height: compact (36 px) or comfortable (44 px)" })
+  $I.annotate("Density", { description: "The table's row height: compact (36 px) or comfortable (44 px)" }),
+  withStatics((schema) => ({
+    decodeUnknownEffect: S.decodeUnknownEffect(schema)
+  }))
 )
 export type Density = typeof Density.Type
 export declare namespace Density {

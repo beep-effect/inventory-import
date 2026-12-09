@@ -16,7 +16,9 @@ export class WriteCard extends Domain.Command("WriteCard", {
   input: { boardId: S.String, cardId: S.String, by: S.String },
   events: [CardWritten],
   rejects: []
-}) {}
+}) {
+  static readonly is = S.is(WriteCard)
+}
 
 /** The decision behind `WriteCard`, keyed by the board and the card together. */
 export class WritingCard extends Domain.Decision(WriteCard, {

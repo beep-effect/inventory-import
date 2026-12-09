@@ -38,16 +38,16 @@ import { CheckRecorder } from "../src/commands/Check/CheckRecorder.service.ts"
 import type { CheckRunFailed } from "../src/commands/Check/CheckSummary.schema.ts"
 import { CheckFinding, FixLine } from "../src/commands/Check/CheckSummary.schema.ts"
 import { checkSentence } from "../src/commands/Check/CheckSummary.task.ts"
-import { tierTasks } from "../src/commands/Check/CheckTier.schema.ts"
+import { CheckTier } from "../src/commands/Check/CheckTier.schema.ts"
 import {
   Ceilings,
   HostBudgetFile,
   HostReadings,
   HostRun,
   PushHost,
+  Width,
   ceilingsEnv,
-  runWidths,
-  widthText
+  runWidths
 } from "../src/commands/Check/HostBudget.schema.ts"
 import { HostBudget } from "../src/commands/Check/HostBudget.service.ts"
 import { ProcessMeter } from "../src/commands/Check/ProcessMeter.service.ts"
@@ -57,6 +57,7 @@ import type { PrePushStep } from "../src/commands/Ci/PrePushPlan.task.ts"
 import {
   CurrentPush,
   asPush,
+  prePushCache,
   prePushPlan,
   prePushStepEnv,
   prePushStepLine,
@@ -117,7 +118,7 @@ const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
   const beep = (...args: ReadonlyArray<string>) => ["run", "--silent", "beep", ...args]
   const packageOptions = ["--summarize", "--continue", "--concurrency=2"]
   const slowOptions = [...packageOptions, "--", "--no-cache"]
-  const remaining = A.filter(tierTasks("loop"), (task) =>
+  const remaining = A.filter(CheckTier.tierTasks("loop"), (task) =>
     task === "prove" ? false : documents || !A.contains(["check", "lint", "test"], task)
   )
   return [
@@ -402,6 +403,18 @@ describe("a step's environment", () => {
     expect(pushCacheOf(O.some(""))).toEqual(PushCache.cases.Own.make({}))
     expect(pushCacheOf(O.none())).toEqual(PushCache.cases.Own.make({}))
   })
+
+  it.effect(
+    "reads the machine's shared folder under HOME when the shell names none, as the check runner names it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure> {
+      const unnamed = yield* prePushCache().pipe(withEnvironment({ HOME: "/people/u" }))
+      expect(unnamed).toEqual(PushCache.cases.Shared.make({ folder: "/people/u/.cache/beep/turbo" }))
+      const named = yield* prePushCache().pipe(withEnvironment({ HOME: "/people/u", TURBO_CACHE_DIR: "/shared" }))
+      expect(named).toEqual(PushCache.cases.Shared.make({ folder: "/shared" }))
+      const nowhere = yield* prePushCache().pipe(withEnvironment({}))
+      expect(nowhere).toEqual(PushCache.cases.Own.make({}))
+    })
+  )
 
   it.effect(
     "reads the seeded archive and metadata while restore manifests stay private to the lease",
@@ -928,7 +941,7 @@ describe("the push's widths on this host's budget", () => {
       run: HostRun.make({ runs, file: O.none() }),
       lanes: step.name === "CI root laws" ? 2 : 1
     })
-    return `${widthText(widths.turbo)}x${widthText(widths.vitest)}`
+    return `${Width.widthText(widths.turbo)}x${Width.widthText(widths.vitest)}`
   }
 
   it.effect(

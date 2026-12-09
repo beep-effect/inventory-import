@@ -5,9 +5,11 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import type * as Cause from "effect/Cause"
 import * as Clock from "effect/Clock"
 import * as Context from "effect/Context"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
 import * as Layer from "effect/Layer"
@@ -30,11 +32,16 @@ import type * as HttpClientError from "effect/http/HttpClientError"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
+import * as Socket from "effect/socket/Socket"
+
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { RepoError } from "../../Cli.errors.ts"
 import { $I } from "../../internal/identity.ts"
+import { devToolsLive, pageSecretSourceLive } from "./PageCapture.service.ts"
 import { receiptOf, secretFailure } from "./SecretCapture.rules.ts"
-import type { GitHubMint, PasswordDestination, SecretReceipt } from "./SecretCapture.schema.ts"
+import type { CloudflareMint, GitHubMint, PasswordDestination, SecretReceipt } from "./SecretCapture.schema.ts"
+import { GitHubPermissions } from "./SecretCapture.schema.ts"
 /**
  * Mints a GitHub installation token with access to one repository.
  *
@@ -55,6 +62,30 @@ export interface GitHubSecretProviderShape {
 export class GitHubSecretProvider extends Context.Service<GitHubSecretProvider, GitHubSecretProviderShape>()(
   $I.id("GitHubSecretProvider")
 ) {}
+
+/**
+ * Mints an expiring Cloudflare token for one account and revokes it on request.
+ *
+ * @category services
+ */
+export interface CloudflareSecretProviderShape {
+  /** Mint a token with the requested permission groups and expiry; return its value and ID. */
+  readonly mint: (
+    request: CloudflareMint
+  ) => Effect.Effect<{ readonly token: Redacted.Redacted<string>; readonly id: string }, RepoError>
+  /** Revoke a token this command minted, by its ID, with the minting credential of its request. */
+  readonly revoke: (minted: { readonly request: CloudflareMint; readonly id: string }) => Effect.Effect<void, RepoError>
+}
+
+/**
+ * The Cloudflare user-token API used by the mint command.
+ *
+ * @category services
+ */
+export class CloudflareSecretProvider extends Context.Service<
+  CloudflareSecretProvider,
+  CloudflareSecretProviderShape
+>()($I.id("CloudflareSecretProvider")) {}
 
 /**
  * Stores or generates a secret in 1Password and verifies its reference.
@@ -80,22 +111,69 @@ export interface SecretVaultShape {
 export class SecretVault extends Context.Service<SecretVault, SecretVaultShape>()($I.id("SecretVault")) {}
 
 const OpId = S.String.check(S.isPattern(/^[a-z0-9]{26}$/))
-const CreatedItem = S.fromJsonString(S.Struct({ id: OpId, vault: S.Struct({ id: OpId }) }))
-const GeneratedPassword = S.RedactedFromValue(S.String.check(S.isPattern(/^[!-~]{32}$/)))
+const CreatedItem = S.fromJsonString(S.Struct({ id: OpId, vault: S.Struct({ id: OpId }) })).pipe(
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema)
+  }))
+)
+const GeneratedPassword = S.RedactedFromValue(S.String.check(S.isPattern(/^[!-~]{32}$/))).pipe(
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema)
+  }))
+)
 const TokenAnswer = S.fromJsonString(
   S.Struct({
     token: S.RedactedFromValue(S.String.check(S.isPattern(/^ghs_[A-Za-z0-9_.-]+$/)))
   })
+).pipe(
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema)
+  }))
 )
-const JwtClaims = S.fromJsonString(S.Struct({ iss: S.String, iat: S.Int, exp: S.Int }))
+const JwtClaims = S.fromJsonString(S.Struct({ iss: S.String, iat: S.Int, exp: S.Int })).pipe(
+  withStatics((schema) => ({
+    encodeEffect: S.encodeEffect(schema)
+  }))
+)
 const MintBody = S.fromJsonString(
   S.Struct({
     repositories: S.Tuple([S.String]),
-    permissions: S.Struct({
-      // literal-case: GitHub spells this permission level read.
-      metadata: S.tag("read")
+    permissions: GitHubPermissions
+  })
+).pipe(
+  withStatics((schema) => ({
+    encodeEffect: S.encodeEffect(schema)
+  }))
+)
+const CloudflareMintBody = S.fromJsonString(
+  S.Struct({
+    name: S.String,
+    policies: S.Tuple([
+      S.Struct({
+        // literal-case: Cloudflare spells a granting policy allow.
+        effect: S.tag("allow"),
+        resources: S.Record(S.String, S.String),
+        permission_groups: S.Array(S.Struct({ id: S.String }))
+      })
+    ]),
+    expires_on: S.String
+  })
+).pipe(
+  withStatics((schema) => ({
+    encodeEffect: S.encodeEffect(schema)
+  }))
+)
+const CloudflareMintAnswer = S.fromJsonString(
+  S.Struct({
+    result: S.Struct({
+      id: S.String.check(S.isPattern(/^[0-9a-f]{32}$/)),
+      value: S.RedactedFromValue(S.String.check(S.isPattern(/^[A-Za-z0-9_-]{30,200}$/)))
     })
   })
+).pipe(
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema)
+  }))
 )
 const PasswordItem = S.fromJsonString(
   S.Struct({
@@ -111,6 +189,10 @@ const PasswordItem = S.fromJsonString(
       })
     ])
   })
+).pipe(
+  withStatics((schema) => ({
+    encodeEffect: S.encodeEffect(schema)
+  }))
 )
 const TotpItem = S.fromJsonString(
   S.Struct({
@@ -125,12 +207,24 @@ const TotpItem = S.fromJsonString(
       })
     ])
   })
+).pipe(
+  withStatics((schema) => ({
+    encodeEffect: S.encodeEffect(schema)
+  }))
 )
 const PastedSecret = S.RedactedFromValue(
-  S.String.check(S.isPattern(/^[^\u0000-\u001f\u007f]+$/u), S.isMinLength(5), S.isMaxLength(4096))
+  S.String.check(S.isPattern(/^[ -~\u0080-\u{10FFFF}]+$/u), S.isMinLength(5), S.isMaxLength(4096))
+).pipe(
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema)
+  }))
 )
 const EnrollmentUri = S.RedactedFromValue(
   S.String.check(S.isPattern(/^otpauth:\/\/totp\/[^\s?#]+\?[^\s#]+$/u), S.isMaxLength(4096))
+).pipe(
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema)
+  }))
 )
 const auth = (token: Redacted.Redacted<string>) => (request: HttpClientRequest.HttpClientRequest) =>
   pipe(
@@ -166,8 +260,15 @@ const runSecretProcess = Effect.fnUntraced(
   Effect.timeout("30 seconds")
 )
 
+/**
+ * The shell arguments that run `op` with its standard input on a real pipe; the `op` arguments follow.
+ *
+ * @category constants
+ */
+export const pipedOp = ["-c", 'cat | exec op "$@"', "sh"] as const
+
 const referenceOfCreated = (field: "password" | "otp") => (answer: string) =>
-  S.decodeEffect(CreatedItem)(answer).pipe(Effect.map((item) => `op://${item.vault.id}/${item.id}/${field}`))
+  CreatedItem.decodeEffect(answer).pipe(Effect.map((item) => `op://${item.vault.id}/${item.id}/${field}`))
 
 /**
  * Reads one TOTP enrollment QR from the supplied image and keeps the URI concealed.
@@ -194,7 +295,7 @@ export const decodeEnrollmentQr = Effect.fnUntraced(
         }
       )
     )
-    const value = yield* S.decodeEffect(EnrollmentUri)(Str.replace(/\r?\n$/u, "")(output))
+    const value = yield* EnrollmentUri.decodeEffect(Str.replace(/\r?\n$/u, "")(output))
     const uri = new URL(Redacted.value(value))
     const seeds = uri.searchParams.getAll("secret")
     const [seed] = seeds
@@ -235,7 +336,7 @@ export const readSecretPaste = (destination: PasswordDestination) =>
           { env, extendEnv: false, stdin: "ignore", stdout: "pipe", stderr: "ignore", forceKillAfter: "2 seconds" }
         )
       )
-      return yield* S.decodeEffect(PastedSecret)(Str.replace(/\r?\n$/u, "")(output))
+      return yield* PastedSecret.decodeEffect(Str.replace(/\r?\n$/u, "")(output))
     },
     secretFailure({
       path: "secrets paste",
@@ -264,14 +365,16 @@ export const secretVaultLive = Layer.effect(
       > {
         const field = kind === "Totp" ? "otp" : "password"
         const template = yield* field === "otp"
-          ? S.encodeEffect(TotpItem)({ fields: [{ id: "otp", type: "OTP", label: "one-time password", value }] })
-          : S.encodeEffect(PasswordItem)({
+          ? TotpItem.encodeEffect({ fields: [{ id: "otp", type: "OTP", label: "one-time password", value }] })
+          : PasswordItem.encodeEffect({
               fields: [{ id: "password", type: "CONCEALED", purpose: "PASSWORD", value }]
             })
+        // op reads a template only from a real pipe, so a shell's cat hands it the stream.
         const answer = yield* runSecretProcess(
           ChildProcess.make(
-            "op",
+            "sh",
             [
+              ...pipedOp,
               "item",
               "create",
               "-",
@@ -292,12 +395,16 @@ export const secretVaultLive = Layer.effect(
           )
         ).pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner))
         const reference = yield* referenceOfCreated(field)(answer)
-        const code = yield* spawner
-          .exitCode(
-            ChildProcess.make("op", ["read", reference], { stdin: "ignore", stdout: "ignore", stderr: "ignore" })
-          )
-          .pipe(Effect.timeout("30 seconds"))
-        if (code !== 0) return yield* RepoError.make({ path: "op", message: "The suppressed vault read failed." })
+        const stored = yield* runSecretProcess(
+          ChildProcess.make("op", ["read", reference, "--no-newline"], {
+            stdin: "ignore",
+            stdout: "pipe",
+            stderr: "ignore"
+          })
+        ).pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner))
+        // A TOTP field reads back as its current code, so the seed is checked by the code it yields.
+        const held = field === "otp" ? /^[0-9]{6,8}$/u.test(stored) : stored === Redacted.value(value)
+        if (!held) return yield* RepoError.make({ path: "op", message: "The vault did not hold the value written." })
         return reference
       },
       secretFailure({
@@ -345,7 +452,7 @@ export const secretVaultLive = Layer.effect(
           })
         ).pipe(
           Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
-          Effect.flatMap(S.decodeEffect(GeneratedPassword))
+          Effect.flatMap(GeneratedPassword.decodeEffect)
         )
         return yield* receiptOf(reference)(password)
       },
@@ -386,16 +493,16 @@ export const gitHubSecretProvider = Layer.effect(
           ChildProcess.make("op", ["read", request.keyRef], { stdin: "ignore", stdout: "pipe", stderr: "ignore" })
         ).pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner), Effect.map(Redacted.make))
         const now = Math.floor((yield* Clock.currentTimeMillis) / 1000)
-        const claims = yield* S.encodeEffect(JwtClaims)({ iss: request.appId, iat: now - 60, exp: now + 540 })
+        const claims = yield* JwtClaims.encodeEffect({ iss: request.appId, iat: now - 60, exp: now + 540 })
         const unsigned = `eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.${Base64Url.encode(claims)}`
         const pem = Redacted.value(key)
         const keyFormat = Str.includes("RSA PRIVATE KEY")(pem) ? KeyFormat.pkcs1 : KeyFormat.pkcs8
         const signingKey = yield* KeyFormat.decodePrivate(KeyFormat.pem(keyFormat), Signature.rsaPkcs1v15Sha256, pem)
         const signed = yield* signature.sign(signingKey, new TextEncoder().encode(unsigned))
         const jwt = Redacted.make(`${unsigned}.${Base64Url.encode(signed)}`)
-        const body = yield* S.encodeEffect(MintBody)({
+        const body = yield* MintBody.encodeEffect({
           repositories: [request.repository],
-          permissions: { metadata: "read" }
+          permissions: request.permissions
         })
         const response = yield* client.execute(
           HttpClientRequest.post(
@@ -405,7 +512,7 @@ export const gitHubSecretProvider = Layer.effect(
         if (response.status !== 201)
           return yield* RepoError.make({ path: "github", message: "GitHub refused the token request." })
         const text = yield* response.text
-        const answer = yield* S.decodeEffect(TokenAnswer)(text)
+        const answer = yield* TokenAnswer.decodeEffect(text)
         return answer.token
       },
       Effect.timeout("45 seconds"),
@@ -436,18 +543,124 @@ export const gitHubSecretProvider = Layer.effect(
 )
 
 /**
- * The live transports of the mint command, with redirects disabled for the authenticated requests.
+ * Mints an account-scoped, expiring token with the minting credential read from 1Password.
  *
  * @category layers
  */
-export const secretCaptureLive = Layer.merge(
+export const cloudflareSecretProvider = Layer.effect(
+  CloudflareSecretProvider,
+  Effect.gen(function* () {
+    const client = yield* HttpClient.HttpClient
+    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+    const minter = (request: CloudflareMint) =>
+      runSecretProcess(
+        ChildProcess.make("op", ["read", "--no-newline", request.keyRef], {
+          stdin: "ignore",
+          stdout: "pipe",
+          stderr: "ignore"
+        })
+      ).pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner), Effect.map(Redacted.make))
+    const cloudflare = (token: Redacted.Redacted<string>) => (request: HttpClientRequest.HttpClientRequest) =>
+      pipe(
+        request,
+        HttpClientRequest.bearerToken(token),
+        HttpClientRequest.setHeaders({ accept: "application/json", "user-agent": "inventory-import-cli" })
+      )
+    const mint: CloudflareSecretProviderShape["mint"] = Effect.fnUntraced(
+      function* (
+        request: CloudflareMint
+      ): Effect.fn.Return<
+        { readonly token: Redacted.Redacted<string>; readonly id: string },
+        RepoError | Cause.TimeoutError | PlatformError.PlatformError | S.SchemaError | HttpClientError.HttpClientError
+      > {
+        const key = yield* minter(request)
+        const now = yield* DateTime.now
+        const expires = now.pipe(DateTime.add({ minutes: request.minutes }))
+        const body = yield* CloudflareMintBody.encodeEffect({
+          name: request.title,
+          policies: [
+            {
+              effect: "allow",
+              resources: { [`com.cloudflare.api.account.${request.accountId}`]: "*" },
+              permission_groups: A.map(request.permissionGroups, (id) => ({ id }))
+            }
+          ],
+          expires_on: expires.pipe(DateTime.formatIso, Str.replace(/\.[0-9]{3}Z$/u, "Z"))
+        })
+        const response = yield* client.execute(
+          HttpClientRequest.post("https://api.cloudflare.com/client/v4/user/tokens").pipe(
+            cloudflare(key),
+            HttpClientRequest.bodyText(body, "application/json")
+          )
+        )
+        if (response.status !== 200)
+          return yield* RepoError.make({ path: "cloudflare", message: "Cloudflare refused the token request." })
+        const text = yield* response.text
+        const answer = yield* CloudflareMintAnswer.decodeEffect(text)
+        return { token: answer.result.value, id: answer.result.id }
+      },
+      Effect.timeout("45 seconds"),
+      secretFailure({
+        path: "cloudflare",
+        message:
+          "Cloudflare did not return a token. Check the account ID, the permission group IDs and the 1Password reference of the minting credential."
+      })
+    )
+    const revoke: CloudflareSecretProviderShape["revoke"] = Effect.fnUntraced(
+      function* ({
+        request,
+        id
+      }: {
+        readonly request: CloudflareMint
+        readonly id: string
+      }): Effect.fn.Return<
+        void,
+        RepoError | Cause.TimeoutError | PlatformError.PlatformError | HttpClientError.HttpClientError
+      > {
+        const key = yield* minter(request)
+        const response = yield* client.execute(
+          HttpClientRequest.delete(`https://api.cloudflare.com/client/v4/user/tokens/${id}`).pipe(cloudflare(key))
+        )
+        if (response.status !== 200)
+          return yield* RepoError.make({ path: "cloudflare", message: "Cloudflare did not revoke the token." })
+      },
+      Effect.timeout("30 seconds"),
+      secretFailure({
+        path: "cloudflare",
+        message: "Cloudflare could not confirm revocation. The token still expires at its set time."
+      })
+    )
+    return CloudflareSecretProvider.of({ mint, revoke })
+  })
+)
+
+/**
+ * The live transports of the secret commands, with redirects disabled for the authenticated requests.
+ *
+ * @category layers
+ */
+export const secretCaptureLive = Layer.mergeAll(
   secretVaultLive,
+  pageSecretSourceLive.pipe(
+    Layer.provide(devToolsLive),
+    Layer.provide(
+      Layer.merge(
+        FetchHttpClient.layer.pipe(Layer.provide(Layer.succeed(FetchHttpClient.RequestInit, { redirect: "error" }))),
+        Socket.layerWebSocketConstructorGlobal
+      )
+    )
+  ),
   gitHubSecretProvider.pipe(
     Layer.provide(
       Layer.merge(
         FetchHttpClient.layer.pipe(Layer.provide(Layer.succeed(FetchHttpClient.RequestInit, { redirect: "error" }))),
         Signature.layerWebCrypto.pipe(Layer.provide(SecureRandom.layerWebCrypto))
       )
+    )
+  ),
+  cloudflareSecretProvider.pipe(
+    Layer.provide(
+      FetchHttpClient.layer.pipe(Layer.provide(Layer.succeed(FetchHttpClient.RequestInit, { redirect: "error" })))
     )
   )
 )

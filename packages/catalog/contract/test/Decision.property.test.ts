@@ -18,16 +18,16 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SchemaIssue from "effect/SchemaIssue"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as TestSchema from "effect/testing/TestSchema"
+
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { ConfirmRequest, rowId } from "@inventory/catalog-contract/Import/Decision.payload"
 import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
 import {
   RowDecision,
   RowDecisionFlags,
-  decisionFromFlags,
-  decisionOf,
-  decisionToFlags,
   editsInFieldOrder
 } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { hasKeep } from "@inventory/catalog-contract/Import/values/RowPlace.value"
@@ -61,7 +61,7 @@ describe("a row's decision", () => {
         [{ stored: "Keep" }, StoredChoice.cases.Keep.make({})],
         [{ stored: "Replace" }, StoredChoice.cases.Replace.make({})]
       ] as const) {
-        const decision = decisionOf({ stored })
+        const decision = RowDecision.fromParts({ stored })
         yield* asserts.decoding().succeedEffect(wire, decision)
         yield* asserts.encoding().succeedEffect(decision, wire)
       }
@@ -75,7 +75,7 @@ describe("a row's decision", () => {
         .decoding()
         .succeedEffect(
           { accepted: ["unitCost"], reverted: ["unitCost", "uom"] },
-          decisionOf({ accepted: ["unitCost"], reverted: ["uom"] })
+          RowDecision.fromParts({ accepted: ["unitCost"], reverted: ["uom"] })
         )
     })
   )
@@ -88,7 +88,7 @@ describe("a row's decision", () => {
       `refuses a repeated field in ${list}`,
       Effect.fnUntraced(function* (): Effect.fn.Return<void, RowDecision> {
         const decoding = new TestSchema.Asserts(RowDecision).decoding()
-        yield* decoding.succeedEffect({ [list]: [field] }, decisionOf({ [list]: [field] }))
+        yield* decoding.succeedEffect({ [list]: [field] }, RowDecision.fromParts({ [list]: [field] }))
 
         const issue = yield* Effect.flip(decoding.decodeUnknownEffect({ [list]: [field, field] }))
         expect(A.map(SchemaIssue.makeFormatterStandardSchemaV1()(issue).issues, (entry) => entry.path)).toEqual([
@@ -107,7 +107,7 @@ describe("a row's decision", () => {
         [true, false, "LeftOut"],
         [true, true, "LeftOut"]
       ] as const) {
-        const decision = decisionFromFlags(RowDecisionFlags.make({ out, kept }))
+        const decision = RowDecision.fromFlags(RowDecisionFlags.make({ out, kept }))
         expect(decision.place.kind).toBe(kind)
         expect(hasKeep(decision)).toBe(kept)
         const wire = { ...(out ? { out } : {}), ...(kept ? { kept } : {}) }
@@ -137,12 +137,12 @@ describe("a row's decision", () => {
     [Arbitrary.schema(RowDecisionFlags)],
     Effect.fnUntraced(function* ([flags]): Effect.fn.Return<void, S.SchemaError> {
       const { accepted } = flags
-      const both = RowDecisionFlags.make({ ...flags, reverted: A.dedupe([...flags.reverted, ...accepted]) })
-      const sent = yield* S.encodeEffect(RowDecisionFlags)(both)
-      const read = yield* S.decodeEffect(RowDecision)(sent)
+      const both = RowDecisionFlags.make(Struct.assign(flags, { reverted: A.dedupe([...flags.reverted, ...accepted]) }))
+      const sent = yield* RowDecisionFlags.encodeEffect(both)
+      const read = yield* RowDecision.decodeEffect(sent)
       expect(read.accepted).toEqual(accepted)
       expect(A.intersection(read.reverted, accepted)).toEqual([])
-      expect(decisionFromFlags(both)).toEqual(read)
+      expect(RowDecision.fromFlags(both)).toEqual(read)
     }),
     runs
   )
@@ -151,11 +151,11 @@ describe("a row's decision", () => {
     "read from its flags in code is what decoding them reads, a value typed under no field left out by both",
     [Arbitrary.schema(RowDecisionFlags), junkField, Arbitrary.schema(S.String.check(S.isMaxLength(100)))],
     Effect.fnUntraced(function* ([flags, junk, value]): Effect.fn.Return<void, S.SchemaError> {
-      const constructed = decisionFromFlags(
-        RowDecisionFlags.make({ ...flags, edits: { ...flags.edits, [junk]: value } })
+      const constructed = RowDecision.fromFlags(
+        RowDecisionFlags.make(Struct.assign(flags, { edits: { ...flags.edits, [junk]: value } }))
       )
-      const sent = yield* S.encodeEffect(RowDecisionFlags)(flags)
-      const decoded = yield* S.decodeEffect(RowDecision)({ ...sent, edits: { ...sent.edits, [junk]: value } })
+      const sent = yield* RowDecisionFlags.encodeEffect(flags)
+      const decoded = yield* RowDecision.decodeEffect({ ...sent, edits: { ...sent.edits, [junk]: value } })
       expect(decoded).toEqual(constructed)
       expect(R.has(constructed.edits, junk)).toBe(false)
       expect(R.has(decoded.edits, junk)).toBe(false)
@@ -167,8 +167,8 @@ describe("a row's decision", () => {
     "refuses an accept or an undo of something that is no field",
     [Arbitrary.schema(RowDecisionFlags), junkField],
     ([flags, junk]) => {
-      expect(S.is(RowDecisionFlags)({ ...flags, accepted: [...flags.accepted, junk] })).toBe(false)
-      expect(S.is(RowDecisionFlags)({ ...flags, reverted: [...flags.reverted, junk] })).toBe(false)
+      expect(RowDecisionFlags.is(Struct.assign(flags, { accepted: [...flags.accepted, junk] }))).toBe(false)
+      expect(RowDecisionFlags.is(Struct.assign(flags, { reverted: [...flags.reverted, junk] }))).toBe(false)
     },
     runs
   )
@@ -177,9 +177,9 @@ describe("a row's decision", () => {
     "is not changed by a value typed under something that is no field",
     [Arbitrary.schema(RowDecisionFlags), junkField, Arbitrary.schema(S.String.check(S.isMaxLength(100)))],
     Effect.fnUntraced(function* ([flags, junk, value]): Effect.fn.Return<void, S.SchemaError> {
-      const sent = yield* S.encodeEffect(RowDecisionFlags)(flags)
-      const plain = yield* S.decodeEffect(RowDecision)(sent)
-      const withJunk = yield* S.decodeEffect(RowDecision)({ ...sent, edits: { ...sent.edits, [junk]: value } })
+      const sent = yield* RowDecisionFlags.encodeEffect(flags)
+      const plain = yield* RowDecision.decodeEffect(sent)
+      const withJunk = yield* RowDecision.decodeEffect({ ...sent, edits: { ...sent.edits, [junk]: value } })
       expect(withJunk).toEqual(plain)
     }),
     runs
@@ -187,8 +187,12 @@ describe("a row's decision", () => {
 })
 
 // The model's `sameDecision` (`Rematch.rules.ts`) is this equivalence; the contract cannot import the model.
-const sameDecision = S.toEquivalence(RowDecision)
-const DecisionText = S.fromJsonString(RowDecision)
+const DecisionText = S.fromJsonString(RowDecision).pipe(
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema),
+    encodeEffect: S.encodeEffect(schema)
+  }))
+)
 const inFieldOrder = <Entry extends readonly [string, unknown]>(entries: ReadonlyArray<Entry>): ReadonlyArray<Entry> =>
   A.flatMap(fields, (field) => A.filter(entries, ([name]) => name === field))
 
@@ -205,21 +209,21 @@ describe("a row's typed values", () => {
         Order.mapInput(Order.Number, ([rank]: readonly [number, readonly [string, string]]) => rank)
       )
       const shuffled = [...A.map(ranked, ([, entry]) => entry), ...A.drop(entries, ranks.length)]
-      const again = decisionOf({ ...decision, edits: R.fromEntries(shuffled) })
-      const backwards = decisionOf({ ...decision, edits: R.fromEntries(A.reverse(entries)) })
-      const text = yield* S.encodeEffect(DecisionText)(decision)
+      const again = RowDecision.fromParts(Struct.assign(decision, { edits: R.fromEntries(shuffled) }))
+      const backwards = RowDecision.fromParts(Struct.assign(decision, { edits: R.fromEntries(A.reverse(entries)) }))
+      const text = yield* DecisionText.encodeEffect(decision)
       for (const other of [again, backwards]) {
-        expect(sameDecision(decision, other)).toBe(true)
-        const otherText = yield* S.encodeEffect(DecisionText)(other)
+        expect(RowDecision.equivalence(decision, other)).toBe(true)
+        const otherText = yield* DecisionText.encodeEffect(other)
         expect(otherText).toBe(text)
       }
-      const written = decisionToFlags(backwards)
+      const written = RowDecision.toFlags(backwards)
       expect(R.toEntries(written.edits)).toEqual(inFieldOrder(entries))
       expect(editsInFieldOrder(backwards.edits)).toEqual(inFieldOrder(entries))
       // No value changes, and the text reads back as the same decision.
       expect(written.edits).toEqual(decision.edits)
-      const readBack = yield* S.decodeEffect(DecisionText)(text)
-      expect(sameDecision(readBack, decision)).toBe(true)
+      const readBack = yield* DecisionText.decodeEffect(text)
+      expect(RowDecision.equivalence(readBack, decision)).toBe(true)
     }),
     runs
   )
@@ -228,9 +232,9 @@ describe("a row's typed values", () => {
     "stored in the order typed still read, and are written in field order at the next save",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const stored = '{"edits":{"unitCost":"4.58","name":"Steel Tube 1in"}}'
-      const read = yield* S.decodeEffect(DecisionText)(stored)
+      const read = yield* DecisionText.decodeEffect(stored)
       expect(read.edits).toEqual({ name: "Steel Tube 1in", unitCost: "4.58" })
-      const saved = yield* S.encodeEffect(DecisionText)(read)
+      const saved = yield* DecisionText.encodeEffect(read)
       expect(saved).toBe('{"edits":{"name":"Steel Tube 1in","unitCost":"4.58"}}')
     })
   )
@@ -239,15 +243,15 @@ describe("a row's typed values", () => {
     "leave the accepted and the undone fields in the order they were pressed in: another order is another decision",
     [Arbitrary.schema(RowDecision)],
     Effect.fnUntraced(function* ([decision]): Effect.fn.Return<void, S.SchemaError> {
-      const written = decisionToFlags(decision)
+      const written = RowDecision.toFlags(decision)
       expect(written.accepted).toEqual(decision.accepted)
       expect(written.reverted).toEqual(decision.reverted)
       for (const list of ["accepted", "reverted"] as const) {
         if (decision[list].length < 2) continue
-        const turned = decisionOf({ ...decision, [list]: A.reverse(decision[list]) })
-        expect(sameDecision(decision, turned)).toBe(false)
-        const turnedText = yield* S.encodeEffect(DecisionText)(turned)
-        const text = yield* S.encodeEffect(DecisionText)(decision)
+        const turned = RowDecision.fromParts(Struct.assign(decision, { [list]: A.reverse(decision[list]) }))
+        expect(RowDecision.equivalence(decision, turned)).toBe(false)
+        const turnedText = yield* DecisionText.encodeEffect(turned)
+        const text = yield* DecisionText.encodeEffect(decision)
         expect(turnedText).not.toBe(text)
       }
     }),
@@ -289,12 +293,12 @@ describe("the decisions of a draft", () => {
         const set = A.head(R.keys(request.set))
         if (A.isReadonlyArrayNonEmpty(R.keys(request.set))) {
           assertTrue(O.isSome(set), "expected the tested value to be present")
-          expect(S.is(schema)({ ...request, clear: [...request.clear, set.value] })).toBe(false)
+          expect(S.is(schema)(Struct.assign(request, { clear: [...request.clear, set.value] }))).toBe(false)
         }
         const cleared = A.head(request.clear)
         if (A.isReadonlyArrayNonEmpty(request.clear)) {
           assertTrue(O.isSome(cleared), "expected the tested value to be present")
-          expect(S.is(schema)({ ...request, clear: [...request.clear, cleared.value] })).toBe(false)
+          expect(S.is(schema)(Struct.assign(request, { clear: [...request.clear, cleared.value] }))).toBe(false)
         }
       },
       runs
@@ -304,7 +308,7 @@ describe("the decisions of a draft", () => {
   // Each is written out by hand, so the row a refusal names and the words it says are checked too.
   const setId = RowId.make("row-7")
   const clearId = RowId.make("row-8")
-  const decision = decisionOf({ accepted: ["uom"] })
+  const decision = RowDecision.fromParts({ accepted: ["uom"] })
   for (const [name, schema] of [
     ["a change of decisions", DecisionDelta],
     ["a confirm", ConfirmRequest]
@@ -315,7 +319,7 @@ describe("the decisions of a draft", () => {
         void,
         S.SchemaError | SchemaIssue.Issue | ConfirmRequest | DecisionDelta
       > {
-        const wire = yield* S.encodeEffect(RowDecision)(decision)
+        const wire = yield* RowDecision.encodeEffect(decision)
         // A confirm's press (its id and what its screen named) rides along; the others do not read it.
         const baseline = {
           commandId: "0b5d3c0e-6a4c-4f8e-9a3e-2f6f1b7c9d10",

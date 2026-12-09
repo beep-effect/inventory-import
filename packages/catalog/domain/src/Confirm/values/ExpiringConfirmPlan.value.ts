@@ -7,6 +7,8 @@
 import * as DateTime from "effect/DateTime"
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 
@@ -43,7 +45,15 @@ export class ExpiringConfirmPlan extends S.Opaque<ExpiringConfirmPlan, { readonl
       description: "A staged confirm plan's tenant, import, command, time and generation"
     })
   )
-) {}
+) {
+  static readonly Collection = this.pipe(
+    S.Array,
+    withStatics((schema) => ({
+      decodeUnknownEffect: S.decodeUnknownEffect(schema),
+      encodeEffect: S.encodeEffect(schema)
+    }))
+  )
+}
 
 export declare namespace ExpiringConfirmPlan {
   /**
@@ -79,7 +89,15 @@ export class ConfirmPlanExpiryPage extends S.Opaque<ConfirmPlanExpiryPage, { rea
   }).pipe(
     $I.annotate("ConfirmPlanExpiryPage", { description: "One page of staged confirm plans before an expiry cutoff" })
   )
-) {}
+) {
+  /** A plan's UTC cutoff instant carried as Unix milliseconds. */
+  static readonly Cutoff = this.fields.before.pipe(
+    withStatics((schema) => ({
+      decodeUnknownEffect: S.decodeUnknownEffect(schema),
+      encodeEffect: S.encodeEffect(schema)
+    }))
+  )
+}
 
 export declare namespace ConfirmPlanExpiryPage {
   /**

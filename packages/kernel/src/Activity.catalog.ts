@@ -11,6 +11,7 @@ import type { Book } from "@beep/locale/Catalog"
 import { SourceHash, modelEntry } from "@beep/locale/Entry"
 import { LocaleTag } from "@beep/locale/LocaleTag"
 import type { WordsShape } from "@beep/locale/Words"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { Role } from "./Role.schema.ts"
 import { $I } from "./internal/identity.ts"
@@ -167,7 +168,13 @@ export const ActivityFact = S.TaggedUnion({
   ItemEdited: { sku: S.String, name: S.String },
   Imported: { fileName: S.String, created: S.Natural, updated: S.Natural },
   TookBack: { fileName: S.String, removed: S.Natural, restored: S.Natural, kept: S.Natural }
-}).pipe($I.annotate("ActivityFact", { description: "The recorded details of an action shown in Activity" }))
+}).pipe(
+  $I.annotate("ActivityFact", { description: "The recorded details of an action shown in Activity" }),
+  withStatics((schema) => ({
+    /** The fact as JSON text, as an Activity row stores it. */
+    FromJson: S.fromJsonString(schema).pipe(withStatics((wire) => ({ encodeEffect: S.encodeEffect(wire) })))
+  }))
+)
 export type MatchPart = typeof MatchPart.Type
 export declare namespace MatchPart {
   /**
@@ -275,7 +282,10 @@ export declare namespace ActivityFact {
  */
 export const DownloadFact = S.Union([ActivityFact.cases.Downloaded, ActivityFact.cases.ReviewDownload]).pipe(
   S.toTaggedUnion("_tag"),
-  $I.annotate("DownloadFact", { description: "The facts recorded for a browser-prepared or server-issued CSV" })
+  $I.annotate("DownloadFact", { description: "The facts recorded for a browser-prepared or server-issued CSV" }),
+  withStatics((schema) => ({
+    equivalence: S.toEquivalence(schema)
+  }))
 )
 export type DownloadFact = typeof DownloadFact.Type
 export declare namespace DownloadFact {

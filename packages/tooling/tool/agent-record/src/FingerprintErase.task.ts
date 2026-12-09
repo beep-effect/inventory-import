@@ -18,6 +18,7 @@ import type * as PlatformError from "effect/PlatformError"
 import * as R from "effect/Record"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import type * as Digest from "effect/crypto/Digest"
 
 import { TextSetting } from "@beep/agent-record-model/Common"
@@ -231,7 +232,7 @@ export const fingerprintEdits = Effect.fn("erase.fingerprintEdits")(function* (i
       )
       const replacement = A.match(retained, {
         onEmpty: () => ({}),
-        onNonEmpty: (segments) => ({ retained: Manifest.make({ ...manifest, segments }) })
+        onNonEmpty: (segments) => ({ retained: Manifest.make(Struct.assign(manifest, { segments })) })
       })
       return HashMap.set(blobs, key, EraseEdit.make({ key, before: old.digest, ...replacement }))
     })

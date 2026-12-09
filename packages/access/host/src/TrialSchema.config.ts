@@ -10,8 +10,6 @@ import { bigint, boolean, index, integer, jsonb, pgTable, text, timestamp, uniqu
 
 import { Shipped } from "@beep/locale/LocaleTag"
 
-import { organizationRoleColumns, teamColumns, teamMemberColumns } from "./internal/groupColumns.ts"
-import { groupRelations } from "./internal/groupRelations.ts"
 import { operatorActivityFields } from "./internal/operatorActivityColumns.ts"
 
 /**
@@ -64,7 +62,7 @@ export const accountRecovery = pgTable(
  */
 export const operatorActivity = pgTable(
   "operatorActivity",
-  operatorActivityFields(text, timestamp("createdAt").notNull()),
+  operatorActivityFields({ text: (name) => text(name), createdAt: timestamp("createdAt").notNull() }),
   (table) => [index("operatorActivity_member_created_idx").on(table.memberId, table.createdAt)]
 )
 
@@ -196,6 +194,25 @@ export const verification = pgTable(
 )
 
 /**
+ * An organization's OIDC or SAML provider. Sign-in uses it only after `domainVerified` is set.
+ *
+ * @category constants
+ */
+export const ssoProvider = pgTable("ssoProvider", {
+  id: text("id").primaryKey(),
+  issuer: text("issuer").notNull(),
+  oidcConfig: text("oidcConfig"),
+  samlConfig: text("samlConfig"),
+  userId: text("userId")
+    .notNull()
+    .references(() => user.id, { onDelete: "cascade" }),
+  providerId: text("providerId").notNull().unique(),
+  organizationId: text("organizationId"),
+  domain: text("domain").notNull(),
+  domainVerified: boolean("domainVerified")
+})
+
+/**
  * The organization model expected by the pinned auth adapter. The trial reads its product roster from D1.
  *
  * @category constants
@@ -298,19 +315,41 @@ export const invitation = pgTable(
  *
  * @category constants
  */
-export const team = pgTable("team", teamColumns(text, integer, timestamp, organization), (table) => [
-  index("team_organizationId_idx").on(table.organizationId)
-])
+export const team = pgTable(
+  "team",
+  {
+    id: text("id").primaryKey(),
+    name: text("name").notNull(),
+    memberCount: integer("memberCount").notNull().default(0),
+    organizationId: text("organizationId")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    createdAt: timestamp("createdAt").notNull(),
+    updatedAt: timestamp("updatedAt")
+  },
+  (table) => [index("team_organizationId_idx").on(table.organizationId)]
+)
 
 /**
  * One sign-in account in one team.
  *
  * @category constants
  */
-export const teamMember = pgTable("teamMember", teamMemberColumns(text, timestamp, team, user), (table) => [
-  index("teamMember_teamId_idx").on(table.teamId),
-  index("teamMember_userId_idx").on(table.userId)
-])
+export const teamMember = pgTable(
+  "teamMember",
+  {
+    id: text("id").primaryKey(),
+    teamId: text("teamId")
+      .notNull()
+      .references(() => team.id, { onDelete: "cascade" }),
+    userId: text("userId")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    membershipKey: text("membershipKey").unique(),
+    createdAt: timestamp("createdAt").notNull()
+  },
+  (table) => [index("teamMember_teamId_idx").on(table.teamId), index("teamMember_userId_idx").on(table.userId)]
+)
 
 /**
  * An admin-defined role. `base` is admin, editor or viewer. `permission` is the plugin permissions it keeps.
@@ -319,7 +358,17 @@ export const teamMember = pgTable("teamMember", teamMemberColumns(text, timestam
  */
 export const organizationRole = pgTable(
   "organizationRole",
-  organizationRoleColumns(text, organization, timestamp("createdAt").notNull().defaultNow(), timestamp("updatedAt")),
+  {
+    id: text("id").primaryKey(),
+    organizationId: text("organizationId")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    role: text("role").notNull(),
+    permission: text("permission").notNull(),
+    base: text("base").notNull(),
+    createdAt: timestamp("createdAt").notNull().defaultNow(),
+    updatedAt: timestamp("updatedAt")
+  },
   (table) => [
     index("organizationRole_organizationId_idx").on(table.organizationId),
     index("organizationRole_role_idx").on(table.role)
@@ -536,7 +585,49 @@ export const rateLimit = pgTable("rateLimit", {
   lastRequest: bigint("lastRequest", { mode: "number" }).notNull()
 })
 
-/** Better Auth model `jwks`. */
+/**
+ * Better Auth model `apikey`: one organization key, stored hashed.
+ *
+ * @category constants
+ */
+export const apikey = pgTable(
+  "apikey",
+  {
+    id: text("id").primaryKey(),
+    configId: text("configId").notNull(),
+    name: text("name"),
+    start: text("start"),
+    referenceId: text("referenceId").notNull(),
+    prefix: text("prefix"),
+    key: text("key").notNull(),
+    refillInterval: integer("refillInterval"),
+    refillAmount: integer("refillAmount"),
+    lastRefillAt: timestamp("lastRefillAt"),
+    enabled: boolean("enabled"),
+    rateLimitEnabled: boolean("rateLimitEnabled"),
+    rateLimitTimeWindow: integer("rateLimitTimeWindow"),
+    rateLimitMax: integer("rateLimitMax"),
+    requestCount: integer("requestCount"),
+    remaining: integer("remaining"),
+    lastRequest: timestamp("lastRequest"),
+    expiresAt: timestamp("expiresAt"),
+    createdAt: timestamp("createdAt").notNull(),
+    updatedAt: timestamp("updatedAt").notNull(),
+    permissions: text("permissions"),
+    metadata: text("metadata")
+  },
+  (table) => [
+    index("apikey_configId_idx").on(table.configId),
+    index("apikey_referenceId_idx").on(table.referenceId),
+    index("apikey_key_idx").on(table.key)
+  ]
+)
+
+/**
+ * Better Auth model `jwks`.
+ *
+ * @category constants
+ */
 export const jwks = pgTable("jwks", {
   id: text("id").primaryKey(),
   publicKey: text("publicKey").notNull(),
@@ -547,7 +638,11 @@ export const jwks = pgTable("jwks", {
   crv: text("crv")
 })
 
-/** Better Auth model `oauthClient`. */
+/**
+ * Better Auth model `oauthClient`.
+ *
+ * @category constants
+ */
 export const oauthClient = pgTable(
   "oauthClient",
   {
@@ -591,7 +686,11 @@ export const oauthClient = pgTable(
   (table) => [index("oauthClient_userId_idx").on(table.userId)]
 )
 
-/** Better Auth model `oauthResource`. */
+/**
+ * Better Auth model `oauthResource`.
+ *
+ * @category constants
+ */
 export const oauthResource = pgTable("oauthResource", {
   id: text("id").primaryKey(),
   identifier: text("identifier").notNull().unique(),
@@ -610,7 +709,11 @@ export const oauthResource = pgTable("oauthResource", {
   metadata: jsonb("metadata")
 })
 
-/** Better Auth model `oauthClientResource`. */
+/**
+ * Better Auth model `oauthClientResource`.
+ *
+ * @category constants
+ */
 export const oauthClientResource = pgTable(
   "oauthClientResource",
   {
@@ -631,7 +734,11 @@ export const oauthClientResource = pgTable(
   ]
 )
 
-/** Better Auth model `oauthRefreshToken`. */
+/**
+ * Better Auth model `oauthRefreshToken`.
+ *
+ * @category constants
+ */
 export const oauthRefreshToken = pgTable(
   "oauthRefreshToken",
   {
@@ -666,7 +773,11 @@ export const oauthRefreshToken = pgTable(
   ]
 )
 
-/** Better Auth model `oauthAccessToken`. */
+/**
+ * Better Auth model `oauthAccessToken`.
+ *
+ * @category constants
+ */
 export const oauthAccessToken = pgTable(
   "oauthAccessToken",
   {
@@ -697,7 +808,11 @@ export const oauthAccessToken = pgTable(
   ]
 )
 
-/** Better Auth model `oauthConsent`. */
+/**
+ * Better Auth model `oauthConsent`.
+ *
+ * @category constants
+ */
 export const oauthConsent = pgTable(
   "oauthConsent",
   {
@@ -716,7 +831,11 @@ export const oauthConsent = pgTable(
   (table) => [index("oauthConsent_clientId_idx").on(table.clientId), index("oauthConsent_userId_idx").on(table.userId)]
 )
 
-/** Better Auth model `oauthClientAssertion`. */
+/**
+ * Better Auth model `oauthClientAssertion`.
+ *
+ * @category constants
+ */
 export const oauthClientAssertion = pgTable("oauthClientAssertion", {
   id: text("id").primaryKey(),
   expiresAt: timestamp("expiresAt").notNull()
@@ -749,6 +868,7 @@ export const authRelations = defineRelationsPart(
     scimGroup,
     scimGroupMember,
     rateLimit,
+    apikey,
     jwks,
     oauthClient,
     oauthResource,
@@ -799,7 +919,36 @@ export const authRelations = defineRelationsPart(
     twoFactor: {
       user: r.one.user({ from: r.twoFactor.userId, to: r.user.id })
     },
-    ...groupRelations(r),
+    session: {
+      user: r.one.user({ from: r.session.userId, to: r.user.id })
+    },
+    account: {
+      user: r.one.user({ from: r.account.userId, to: r.user.id })
+    },
+    organization: {
+      members: r.many.member({ from: r.organization.id, to: r.member.organizationId }),
+      invitations: r.many.invitation({ from: r.organization.id, to: r.invitation.organizationId }),
+      teams: r.many.team({ from: r.organization.id, to: r.team.organizationId })
+    },
+    team: {
+      organization: r.one.organization({ from: r.team.organizationId, to: r.organization.id }),
+      teamMember: r.many.teamMember({ from: r.team.id, to: r.teamMember.teamId })
+    },
+    teamMember: {
+      team: r.one.team({ from: r.teamMember.teamId, to: r.team.id }),
+      user: r.one.user({ from: r.teamMember.userId, to: r.user.id })
+    },
+    organizationRole: {
+      organization: r.one.organization({ from: r.organizationRole.organizationId, to: r.organization.id })
+    },
+    member: {
+      organization: r.one.organization({ from: r.member.organizationId, to: r.organization.id }),
+      user: r.one.user({ from: r.member.userId, to: r.user.id })
+    },
+    invitation: {
+      organization: r.one.organization({ from: r.invitation.organizationId, to: r.organization.id }),
+      user: r.one.user({ from: r.invitation.inviterId, to: r.user.id })
+    },
     scimIdentityTombstone: {
       user: r.one.user({
         from: r.scimIdentityTombstone.userId,

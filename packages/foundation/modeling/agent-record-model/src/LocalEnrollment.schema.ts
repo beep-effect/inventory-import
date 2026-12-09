@@ -9,6 +9,8 @@
 import * as A from "effect/Array"
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { GitHubLogin, MachineName, RepositoryName } from "./Common.schema.ts"
 import { Enrollment } from "./Evidence.schema.ts"
 import { $I } from "./internal/identity.ts"
@@ -58,7 +60,26 @@ export class LocalEnrollment extends S.Opaque<LocalEnrollment, { readonly brand:
       S.annotateKey({ description: "The repositories whose sessions the machine may read" })
     )
   }).pipe($I.annotate("LocalEnrollment", { description: "The machine's enrollment, as its file holds it" }))
-) {}
+) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(LocalEnrollment)
+
+  /** The enrollment file's text. */
+  static readonly FromJson = S.fromJsonString(LocalEnrollment).pipe(
+    $I.annotate("LocalEnrollmentFromJson", { description: "The enrollment file's text" }),
+    withStatics((schema) => ({
+      decodeEffect: S.decodeEffect(schema),
+      encodeEffect: S.encodeEffect(schema)
+    }))
+  )
+
+  /** The enrollment sent to the worker omits local clone folders. */
+  static readonly toEnrollment = (self: LocalEnrollment): Enrollment =>
+    Enrollment.make({
+      person: self.person,
+      machine: self.machine,
+      repositories: A.map(self.repositories, (enrolled) => enrolled.repository)
+    })
+}
 
 export declare namespace LocalEnrollment {
   /**
@@ -73,37 +94,3 @@ export declare namespace LocalEnrollment {
     readonly repositories: A.NonEmptyReadonlyArray<EnrolledRepository.Encoded>
   }
 }
-
-/**
- * The enrollment file's text
- *
- * **Details**
- *
- * The enrollment file's text: JSON of a `LocalEnrollment`.
- *
- * @category models
- */
-export const LocalEnrollmentFromJson = S.fromJsonString(LocalEnrollment).pipe(
-  $I.annotate("LocalEnrollmentFromJson", { description: "The enrollment file's text" })
-)
-export type LocalEnrollmentFromJson = typeof LocalEnrollmentFromJson.Type
-export declare namespace LocalEnrollmentFromJson {
-  /**
-   * The JSON text read from or written to the machine's enrollment file.
-   *
-   * @category models
-   */
-  export type Encoded = string
-}
-
-/**
- * What the machine sends of its enrollment: the person, the machine and the repositories' names, never the clones.
- *
- * @category converting
- */
-export const toEnrollment = (self: LocalEnrollment): Enrollment =>
-  Enrollment.make({
-    person: self.person,
-    machine: self.machine,
-    repositories: A.map(self.repositories, (enrolled) => enrolled.repository)
-  })

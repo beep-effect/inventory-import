@@ -8,6 +8,7 @@
  * @packageDocumentation
  */
 
+import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
@@ -36,7 +37,7 @@ const tokenText = S.String.check(S.isPattern(/\S/)).pipe(
  */
 export const DubTokenSetting = S.Union([blank, tokenText]).pipe(
   S.decodeTo(
-    S.Option(S.Redacted(tokenText)),
+    tokenText.pipe(S.Redacted, S.Option),
     SchemaTransformation.transform({
       decode: (text: string) => (S.is(blank)(text) ? O.none() : O.some(Redacted.make(text))),
       encode: (value: O.Option<Redacted.Redacted<string>>) =>
@@ -77,7 +78,7 @@ const leadFrom = (user: { readonly id: string }, context: GenericEndpointContext
   if (O.isNone(request) || request.value.path !== "/sign-up/email") return O.none()
   const clickId = O.fromNullishOr(request.value.getCookie("dub_id"))
   if (O.isNone(clickId)) return O.none()
-  return S.decodeUnknownOption(DubLead)({
+  return S.decodeOption(DubLead)({
     clickId: clickId.value,
     customerExternalId: user.id,
     eventName: "Sign Up"
@@ -107,11 +108,14 @@ export const dubLead = (send: (lead: DubLead) => Promise<void>): AuthPluginDecla
         databaseHooks: {
           user: {
             create: {
-              after: async (user: { readonly id: string }, context: GenericEndpointContext | null) => {
-                const lead = leadFrom(user, context)
-                if (O.isNone(lead)) return
-                await send(lead.value).catch(() => undefined)
-              }
+              after: (user: { readonly id: string }, context: GenericEndpointContext | null) =>
+                leadFrom(user, context).pipe(
+                  O.match({
+                    onNone: () => Effect.void,
+                    onSome: (lead) => Effect.promise(() => send(lead).catch(() => undefined))
+                  }),
+                  Effect.runPromise
+                )
             }
           }
         }

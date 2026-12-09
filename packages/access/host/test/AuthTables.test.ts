@@ -70,7 +70,7 @@ describe("Better Auth's schema diff over our tables", () => {
   it("expects exactly the eight tables Better Auth declares before the operator activity", () => {
     expect(A.sort(R.keys(getExpectedSchema(options)), Str.Order)).toEqual(
       A.sort(
-        A.filter(R.keys(authTables), (name) => name !== "operatorActivity" && name !== "subscription"),
+        A.filter(R.keys(authTables), (name) => name !== "operatorActivity"),
         Str.Order
       )
     )
@@ -125,8 +125,17 @@ layer(NodeFileSystem.layer)("each table file", (it) => {
       expect(A.map(files, ({ file }) => file)).toEqual([
         "Account.table.ts",
         "Activity.table.ts",
+        "Apikey.table.ts",
         "Invitation.table.ts",
+        "Jwks.table.ts",
         "Member.table.ts",
+        "OauthAccessToken.table.ts",
+        "OauthClient.table.ts",
+        "OauthClientAssertion.table.ts",
+        "OauthClientResource.table.ts",
+        "OauthConsent.table.ts",
+        "OauthRefreshToken.table.ts",
+        "OauthResource.table.ts",
         "OperatorActivity.table.ts",
         "Organization.table.ts",
         "OrganizationRole.table.ts",

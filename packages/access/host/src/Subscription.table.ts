@@ -9,7 +9,7 @@ import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core"
 
 import { date } from "@beep/d1/DrizzleColumn"
 
-import { authChecks } from "./internal/authChecks.ts"
+import { oauthChecks } from "./internal/oauthChecks.ts"
 
 /**
  * `subscription`: one organization's plan state.
@@ -39,5 +39,5 @@ export const subscription = sqliteTable(
     createdAt: date("createdAt"),
     updatedAt: date("updatedAt")
   },
-  (t) => authChecks({ table: "subscription", columns: t })
+  (table) => oauthChecks({ table: "subscription", columns: table })
 )

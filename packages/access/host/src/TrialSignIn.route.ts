@@ -40,8 +40,8 @@ import { authOptions } from "./AuthOptions.config.ts"
 import { authPlugins } from "./AuthPlugins.config.ts"
 import { applyDirectoryIntent, directoryPlugins } from "./DirectoryHandoff.adapter.ts"
 import { configuredDub } from "./DubLead.config.ts"
-import { mcpIssuer } from "./McpIssuer.config.ts"
 import { configuredBilling } from "./OrganizationBilling.config.ts"
+import { configuredProviders, googleOneTap } from "./SocialSignIn.config.ts"
 import { directoryAdapterOptions, trialBrowserDatabase, trialDatabase } from "./TrialPostgres.config.ts"
 
 /** Browser operations used by the existing-account trial. Access owns the product roster. */
@@ -51,10 +51,20 @@ const browserPaths = HashSet.fromIterable([
   "/api/auth/browser-handoff/redeem",
   "/api/auth/organization/set-active",
   "/api/auth/sign-in/email",
+  "/api/auth/sign-in/social",
+  "/api/auth/callback/google",
+  "/api/auth/callback/microsoft",
+  "/api/auth/one-tap/callback",
   "/api/auth/sign-in/username",
   "/api/auth/username/claim",
   "/api/auth/username/current",
   "/api/auth/email-otp/send-verification-otp",
+  "/api/auth/email-otp/verify-email",
+  "/api/auth/email-otp/request-password-reset",
+  "/api/auth/email-otp/reset-password",
+  "/api/auth/email-otp/request-email-change",
+  "/api/auth/email-otp/change-email",
+  "/api/auth/organization/invite-member",
   "/api/auth/sign-in/email-otp",
   "/api/auth/passkey/generate-register-options",
   "/api/auth/passkey/verify-registration",
@@ -78,6 +88,8 @@ const browserPaths = HashSet.fromIterable([
   "/api/auth/browser-accounts/list",
   "/api/auth/browser-accounts/remember",
   "/api/auth/browser-accounts/select",
+  "/api/auth/browser-accounts/remaining",
+  "/api/auth/browser-accounts/continue",
   "/api/auth/browser-accounts/remove",
   "/api/auth/list-sessions",
   "/api/auth/revoke-session",
@@ -106,6 +118,7 @@ export const trialSignIn = (input: {
       const registry = yield* Effect.serviceOption(UsernameDirectory)
       const operators = yield* namedOperators
       const settings = yield* authSettings({ production: input.production })
+      const providers = configuredProviders(settings)
       const billing = configuredBilling({
         secretKey: settings.stripeSecretKey,
         webhookSecret: settings.stripeWebhookSecret
@@ -136,7 +149,9 @@ export const trialSignIn = (input: {
             mayCreateAccount: O.some(() => false),
             passwordToVerify: O.none(),
             backgroundTasks: O.none(),
-            logContext
+            outbound: directory ? O.none() : input.delivery,
+            logContext,
+            providers
           })
           return composeAuth({
             rules,
@@ -149,7 +164,8 @@ export const trialSignIn = (input: {
               usernames: directory ? O.none() : O.map(registry, ({ client }) => client),
               signInCodes: directory ? O.none() : input.delivery,
               directory: directory ? input.credential.pipe(directoryPlugins, O.some) : O.none(),
-              issuer: mcpIssuer(resolved.baseURL),
+              issuer: resolved.issuer,
+              oneTap: googleOneTap(providers.google),
               billing: organizationBillingPlugin,
               dub
             })
@@ -178,7 +194,8 @@ export const trialSignIn = (input: {
       ): Effect.fn.Return<Response, BetterAuthError, Scope.Scope> {
         const path = new URL(request.url).pathname
         const directory = Str.startsWith("/api/auth/scim/v2/")(path)
-        if (!directory && !HashSet.has(browserPaths, path)) return new Response(null, { status: 404 })
+        const sso = path === "/api/auth/sign-in/sso" || Str.startsWith("/api/auth/sso/")(path)
+        if (!directory && !sso && !HashSet.has(browserPaths, path)) return new Response(null, { status: 404 })
         const pool = yield* input.connection
         const auth = yield* authFor({ pool, directory })
         const response = yield* auth.handle(request)
@@ -187,7 +204,7 @@ export const trialSignIn = (input: {
           const pending = yield* Effect.promise(() =>
             pool.query<{ readonly id: string }>(
               `SELECT id FROM "directoryLink" WHERE "connectionId"=$1 AND "organizationId"=$2
-                  AND applied <> revision AND (NOT active OR "desiredRole"='viewer') ORDER BY id`,
+                  AND applied <> revision ORDER BY id`,
               ["prairie-directory", "org_prairie"]
             )
           )

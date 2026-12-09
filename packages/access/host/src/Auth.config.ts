@@ -23,12 +23,18 @@ import { testAccountPassword } from "./TestAccounts.config.ts"
 import { $I } from "./internal/identity.ts"
 
 const emptyUrl = ""
+
+/** The encoded side of a setting that may be left blank: the value it holds, or `blank` for none. */
+const orBlank =
+  <E>(blank: E) =>
+  (value: O.Option<E>): E =>
+    O.match(value, { onNone: () => blank, onSome: (held) => held })
 const OptionalPublicUrl = S.Union([S.Literal(emptyUrl), PublicUrl]).pipe(
   S.decodeTo(
     S.Option(PublicUrl),
     SchemaTransformation.transform({
-      decode: (url) => (P.isString(url) ? O.none() : O.some(url)),
-      encode: (url): "" | URL => O.match(url, { onNone: () => emptyUrl, onSome: (value) => value })
+      decode: (url): O.Option<URL> => (P.isString(url) ? O.none() : O.some(url)),
+      encode: orBlank<"" | URL>(emptyUrl)
     })
   ),
   $I.annotate("OptionalPublicUrl", { description: "The public sign-in origin, or none for an empty setting" })
@@ -77,14 +83,14 @@ const optionalSecret = ({
   readonly value: typeof S.String
   readonly nonBlank: typeof S.String
 }) => {
-  const redactedNonBlank = S.Redacted(nonBlank)
+  const redactedNonBlank = S.Redacted(nonBlank).pipe(withStatics((schema) => ({ is: S.is(schema) })))
   return value.pipe(
     S.Redacted,
     S.decodeTo(
       S.Option(redactedNonBlank),
       SchemaTransformation.transform({
-        decode: O.liftPredicate(S.is(redactedNonBlank)),
-        encode: O.match({ onNone: () => Redacted.make(""), onSome: (value) => value })
+        decode: O.liftPredicate(redactedNonBlank.is),
+        encode: orBlank(Redacted.make(""))
       })
     )
   )
@@ -92,6 +98,17 @@ const optionalSecret = ({
 
 const SigningSecret = optionalSecret({ value: S.String, nonBlank: NonBlankSecret }).pipe(
   $I.annotate("SigningSecret", { description: "The cookie signing secret, or none for a blank setting" })
+)
+
+const OptionalClientId = S.String.pipe(
+  S.decodeTo(
+    S.Option(NonBlankSecret),
+    SchemaTransformation.transform({
+      decode: O.liftPredicate(S.is(NonBlankSecret)),
+      encode: orBlank("")
+    })
+  ),
+  $I.annotate("OptionalClientId", { description: "A provider client id, or none for a blank setting" })
 )
 
 const OptionalStagePassword = optionalSecret({
@@ -104,7 +121,7 @@ const OptionalStagePassword = optionalSecret({
  *
  * @category constants
  */
-export const authSettingCodecs = { OptionalPublicUrl, SigningSecret, OptionalStagePassword }
+export const authSettingCodecs = { OptionalPublicUrl, SigningSecret, OptionalStagePassword, OptionalClientId }
 
 /**
  * The sign-in settings. The shortest secret accepted, 32 characters, is `@beep/better-auth`'s rule. `production` is
@@ -129,6 +146,10 @@ export const authSettingCodecs = { OptionalPublicUrl, SigningSecret, OptionalSta
  *   here. Unset on a developer's machine and in production.
  * - `SIGN_UP`: who may make an account. `open`, `closed`, or the emails that may, separated by commas. Default:
  *   closed in a production build, open in development. A value that is not `open` never opens it.
+ * - `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`: the Google web client's id and secret. Both set, Google sign-in
+ *   and One Tap are on. Either missing, both stay off. The secret is redacted. The id is public.
+ * - `MICROSOFT_CLIENT_ID` and `MICROSOFT_CLIENT_SECRET`: the Entra application's id and secret. Both set, Microsoft
+ *   sign-in is on. Either missing, it stays off.
  * - `STRIPE_SECRET_KEY`: secret. A Stripe test key (`sk_test_` or `rk_test_`), supplied from an `op://` reference.
  *   Empty leaves billing off. A live key (`sk_live_` or `rk_live_`) refuses to start. Set it only together with
  *   `STRIPE_WEBHOOK_SECRET`.
@@ -151,6 +172,10 @@ export const authSettings = (build: { readonly production: boolean }) =>
     signUp: Config.schema(SignUpSetting, "SIGN_UP").pipe(
       Config.withDefault(build.production ? SignUpInvited.make({ emails: [] }) : SignUpOpen.make({}))
     ),
+    googleClientId: Config.schema(OptionalClientId, "GOOGLE_CLIENT_ID").pipe(Config.withDefault(O.none())),
+    googleClientSecret: Config.schema(SigningSecret, "GOOGLE_CLIENT_SECRET").pipe(Config.withDefault(O.none())),
+    microsoftClientId: Config.schema(OptionalClientId, "MICROSOFT_CLIENT_ID").pipe(Config.withDefault(O.none())),
+    microsoftClientSecret: Config.schema(SigningSecret, "MICROSOFT_CLIENT_SECRET").pipe(Config.withDefault(O.none())),
     stripeSecretKey: Config.schema(StripeSecretSetting, "STRIPE_SECRET_KEY").pipe(Config.withDefault(O.none())),
     stripeWebhookSecret: Config.schema(WebhookSecretSetting, "STRIPE_WEBHOOK_SECRET").pipe(
       Config.withDefault(O.none())
@@ -164,3 +189,4 @@ export const authSettings = (build: { readonly production: boolean }) =>
  * @category models
  */
 export type AuthSettings = Config.Success<ReturnType<typeof authSettings>>
+import { withStatics } from "@beep/schema/SchemaUtils"

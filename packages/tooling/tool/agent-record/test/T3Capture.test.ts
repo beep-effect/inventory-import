@@ -32,6 +32,7 @@ import type {
 import { capture } from "@beep/agent-record/Capture"
 import { EnrolledRepository, LocalEnrollment } from "@beep/agent-record/LocalEnrollment"
 import { makeRedactor } from "@beep/agent-record/Redaction"
+import { UnknownValue } from "@beep/schema/Wire"
 
 import { sessionErasePlan } from "../src/Erase.rules.ts"
 import { rebuild } from "../src/Rebuild.task.ts"
@@ -103,7 +104,7 @@ layer(services)("T3 Code capture", (it) => {
           ('native-in', 'thread-in', 'codex', '{}'), ('native-out', 'thread-out', 'codex', '{}');
         INSERT INTO orchestration_v2_events VALUES (1, 'thread-out', '{"private":"outside"}');
       `)
-      const payload = yield* S.encodeEffect(S.fromJsonString(S.Unknown))({ content: canary })
+      const payload = yield* UnknownValue.FromJson.encodeEffect({ content: canary })
       db.prepare("INSERT INTO orchestration_v2_events VALUES(2, 'thread-in', ?)").run(payload)
       db.exec(`
         WITH RECURSIVE numbers(n) AS (SELECT 3 UNION ALL SELECT n + 1 FROM numbers WHERE n < 130)
@@ -114,13 +115,13 @@ layer(services)("T3 Code capture", (it) => {
       expect(first).toMatchObject({ covered: 3, segments: 5, unparsed: 0, unjudged: 0 })
       const manifest = yield* fs
         .readFileString(path.join(first.run, "manifest.json"))
-        .pipe(Effect.flatMap(S.decodeEffect(S.fromJsonString(Manifest))))
+        .pipe(Effect.flatMap(Manifest.FromJson.decodeEffect))
       const pages = yield* Effect.forEach(
         manifest.segments,
         (segment) => fs.readFileString(path.join(first.run, "segments", `${segment.sha256}.seg`)),
         { concurrency: 1 }
       )
-      const decoded = yield* Effect.forEach(pages, (page) => S.decodeEffect(T3Page)(page), { concurrency: 1 })
+      const decoded = yield* Effect.forEach(pages, (page) => T3Page.decodeEffect(page), { concurrency: 1 })
       expect(A.flatMap(decoded, (page) => page.events)).toHaveLength(130)
       const crosswalk = A.findFirst(
         decoded,
@@ -145,7 +146,7 @@ layer(services)("T3 Code capture", (it) => {
       const idle = yield* runCapture({ database, data })
       const receipts = yield* fs
         .readFileString(path.join(idle.run, "receipts.json"))
-        .pipe(Effect.flatMap(S.decodeEffect(Receipt.pipe(S.Array, S.fromJsonString))))
+        .pipe(Effect.flatMap(Receipt.Collection.FromJson.decodeEffect))
       expect(receipts).toHaveLength(3)
       expect(A.map(receipts, (receipt) => receipt.coverage.kind)).toEqual(["Idle", "Idle", "Idle"])
       expect(idle.segments).toBe(0)
@@ -154,7 +155,7 @@ layer(services)("T3 Code capture", (it) => {
       const next = yield* runCapture({ database, data })
       const resumed = yield* fs
         .readFileString(path.join(next.run, "manifest.json"))
-        .pipe(Effect.flatMap(S.decodeEffect(S.fromJsonString(Manifest))))
+        .pipe(Effect.flatMap(Manifest.FromJson.decodeEffect))
       expect(resumed.segments[0].cursor).toMatchObject({ kind: "Changes", after: 130, through: 132 })
       expect(next.segments).toBe(1)
 

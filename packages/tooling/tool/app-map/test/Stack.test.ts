@@ -25,12 +25,15 @@ import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
 import * as TestSchema from "effect/testing/TestSchema"
 
-import { apexes } from "../src/Stack.rules.ts"
+import { UnknownValue } from "@beep/schema/Wire"
+
+import { apexes, readBundle, scanMarkers } from "../src/Stack.rules.ts"
 import type { StackError } from "../src/Stack.schema.ts"
-import { Evidence, StackFinding, StackReport } from "../src/Stack.schema.ts"
+import { BundleMarker, Evidence, StackFinding, StackReport } from "../src/Stack.schema.ts"
 import { readStack } from "../src/Stack.task.ts"
 import type { StackDnsShape } from "../src/StackDns.service.ts"
 import { StackDns } from "../src/StackDns.service.ts"
+import { bundleMarkers } from "../src/StackMarkers.data.ts"
 import { StackSources } from "../src/StackSources.service.ts"
 import { Target } from "../src/Target.schema.ts"
 import * as Fixture from "./fixtures/Stack.fixture.ts"
@@ -50,15 +53,14 @@ const newLog = Effect.gen(function* () {
   return { urls, apexes } satisfies RequestLog
 })
 
-const json = S.encodeEffect(S.fromJsonString(S.Unknown))
-
 const bodyFor = (url: string): Effect.Effect<O.Option<string>, S.SchemaError> => {
-  if (url === StackSources.signaturesAddress) return Effect.asSome(json(Fixture.signatures))
+  if (url === StackSources.signaturesAddress)
+    return Effect.asSome(UnknownValue.FromJson.encodeEffect(Fixture.signatures))
   if (!Str.startsWith(StackSources.rulesAddress)(url)) return Effect.succeedNone
   const path = Str.slice(StackSources.rulesAddress.length)(url)
   return R.get(Fixture.rules, path).pipe(
     O.getOrElse(() => ({})),
-    json,
+    UnknownValue.FromJson.encodeEffect,
     Effect.asSome
   )
 }
@@ -106,7 +108,7 @@ const saved = Effect.gen(function* () {
   const folder = yield* fs.makeTempDirectoryScoped({ directory: "/tmp", prefix: "app-map-stack-" })
   const capture = paths.join(folder, "capture.har")
   const bundles = paths.join(folder, "bundles")
-  const har = yield* json(Fixture.capture)
+  const har = yield* UnknownValue.FromJson.encodeEffect(Fixture.capture)
   yield* fs.writeFileString(capture, har)
   yield* fs.makeDirectory(bundles)
   yield* fs.writeFileString(paths.join(bundles, Fixture.bundle.file), Fixture.bundle.text)
@@ -212,7 +214,7 @@ layer(NodeServices.layer)("map stack", (it) => {
       )
       expect(report.dns).toEqual([{ apex: "example.test", answers: [Fixture.txt] }])
 
-      const printed = yield* S.encodeEffect(S.fromJsonString(StackReport))(report)
+      const printed = yield* StackReport.FromJson.encodeEffect(report)
       expect(printed).not.toContain("never-read")
       expect(printed).not.toContain("pk_test_YXV0aC5leGFtcGxlLnRlc3Qk")
     }, Effect.scoped)
@@ -265,7 +267,82 @@ describe("map stack, pure parts", () => {
     expect(apexes(["inventory.example.test", "api.inventory.example.test:8443"])).toEqual(["example.test"])
   })
 
+  it("names React and React DOM with their versions from a minified build's own markers", () => {
+    const file = "/saved/bundles/index-DbsPBNfJ.js"
+    const value = A.join(
+      [
+        "var t=Symbol.for(`react.transitional.element`);",
+        "e.useTransition=function(){return ie.H.useTransition()},e.version=`19.3.1`;",
+        "e.useFormStatus=function(){return l.H.useHostTransitionStatus()},e.version=`19.3.1`;",
+        "var k=`__reactFiber$`+r;"
+      ],
+      ""
+    )
+    const findings = scanMarkers({ markers: bundleMarkers, texts: readBundle({ file, value }).texts })
+    expect(A.map(findings, (finding) => finding.name)).toEqual(["React", "React DOM"])
+    const [react, dom] = findings
+    expect(react?.source).toBe("BundleMarker")
+    expect(react?.kind).toBe("Observed")
+    expect(react?.version).toEqual(O.some("19.3.1"))
+    expect(react?.evidence).toEqual([
+      Evidence.cases.Bundle.make({
+        file,
+        part: "Script",
+        rule: "marker#React.present[0]",
+        matched: "Symbol.for(`react.transitional.element`)"
+      }),
+      Evidence.cases.Bundle.make({
+        file,
+        part: "Script",
+        rule: "marker#React.version[0]",
+        matched: "useTransition()},e.version=`19.3.1`"
+      })
+    ])
+    expect(dom?.version).toEqual(O.some("19.3.1"))
+    expect(dom?.evidence[0]).toEqual(
+      Evidence.cases.Bundle.make({
+        file,
+        part: "Script",
+        rule: "marker#React DOM.present[0]",
+        matched: "__reactFiber$"
+      })
+    )
+  })
+
+  it("reads React's version from React DOM's version check when React's own export is not in the bundle", () => {
+    const value = 'var a=Symbol.for("react.element");if(Yh!=="18.3.1")throw Error(i(527,Yh));'
+    const [react] = scanMarkers({ markers: bundleMarkers, texts: readBundle({ file: "/saved/a.js", value }).texts })
+    expect(react?.name).toBe("React")
+    expect(react?.version).toEqual(O.some("18.3.1"))
+    expect(react?.evidence[1]?.rule).toBe("marker#React.version[1]")
+  })
+
+  it("names Radix UI by its symbol, with no version", () => {
+    const value = "typeof window<`u`&&(window[Symbol.for(`radix-ui`)]=!0);"
+    const findings = scanMarkers({ markers: bundleMarkers, texts: readBundle({ file: "/saved/b.js", value }).texts })
+    expect(A.map(findings, (finding) => finding.name)).toEqual(["Radix UI"])
+    expect(findings[0]?.version).toEqual(O.none())
+    expect(findings[0]?.evidence).toHaveLength(1)
+  })
+
+  it("names nothing in a script without markers, in a page body, or for a pattern that does not compile", () => {
+    const plain = readBundle({ file: "/saved/c.js", value: "export const answer=42;" }).texts
+    expect(scanMarkers({ markers: bundleMarkers, texts: plain })).toEqual([])
+    const page = A.map(readBundle({ file: "/saved/d.html", value: "Symbol.for(`radix-ui`)" }).texts, (text) => ({
+      ...text,
+      script: false
+    }))
+    expect(scanMarkers({ markers: bundleMarkers, texts: page })).toEqual([])
+    const broken = BundleMarker.make({ name: "Broken", categories: [], present: ["("], version: [] })
+    const anything = readBundle({ file: "/saved/e.js", value: "(" }).texts
+    expect(scanMarkers({ markers: [broken], texts: anything })).toEqual([])
+  })
+
   it("StackFinding generates only valid values", () => {
     new TestSchema.Asserts(StackFinding).arbitrary().verifyGeneration()
+  })
+
+  it("BundleMarker generates only valid values", () => {
+    new TestSchema.Asserts(BundleMarker).arbitrary().verifyGeneration()
   })
 })

@@ -31,7 +31,7 @@ args = ["shadcn@4.23.0", "mcp"]
 # A headless browser for the qa agent (Playwright), pinned and started through bunx the same way (see docs/kit.md).
 [mcp_servers.playwright]
 command = "bunx"
-args = ["@playwright/mcp@0.0.85", "--headless", "--isolated", "--viewport-size", "1440x900", "--output-dir", ".scratch/playwright"]
+args = ["@playwright/mcp@0.0.86", "--headless", "--isolated", "--viewport-size", "1440x900", "--output-dir", ".scratch/playwright"]
 
 # Better Auth's hosted documentation server (search and read only). Not used unless a task needs sign-in.
 [mcp_servers.better-auth]
@@ -53,6 +53,14 @@ disabled_tools = ["fix_apply", "submit_feedback"]
 command = "sh"
 args = ["-c", "cd \"$(git rev-parse --show-toplevel)\" && PATH=\"$HOME/.local/share/mise/shims:$PATH\" exec op run -- node node_modules/traits/dist/main.js"]
 env = { OPENROUTER_API_KEY = "op://BEEP_SECRETS/BEEP_SECRETS/AI_OPENROUTER_API_KEY" }
+
+# Firecrawl's MCP server (goals/app-mapping-tools, step 14), for public sites only, pinned and started through bunx.
+# `op run` turns the key's reference into the key for this process only, as for traits. The explorer skill's
+# "Public sites" section says what it may crawl; it never crawls a signed-in app.
+[mcp_servers.firecrawl]
+command = "sh"
+args = ["-c", "PATH=\"$HOME/.local/share/mise/shims:$PATH\" exec op run -- bunx firecrawl-mcp@3.42.0"]
+env = { FIRECRAWL_API_KEY = "op://BEEP_SECRETS/BEEP_SECRETS/AI_FIRECRAWL_API_KEY" }
 
 # Skills live in .agents/skills (linked into .claude/skills and .codex/skills); each is switched on by name, as in
 # beep-effect's .codex/config.toml.
@@ -97,6 +105,14 @@ enabled = true
 
 [[skills.config]]
 name = "email-and-password-best-practices"
+enabled = true
+
+[[skills.config]]
+name = "explorer"
+enabled = true
+
+[[skills.config]]
+name = "map-keeper"
 enabled = true
 
 [[skills.config]]

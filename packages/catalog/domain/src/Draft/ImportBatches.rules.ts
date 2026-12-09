@@ -13,6 +13,7 @@ import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
 import { englishFailure } from "@inventory/catalog-contract/Import/ReviewFailure.catalog"
@@ -512,10 +513,12 @@ export const afterWalk: {
 } = dual(2, (row: BatchOutcome, walk: Pick<TakeBackWalk, "keptRows">): BatchOutcome => {
   const kept = HashSet.fromIterable(A.map(walk.keptRows, (one) => one.row))
   return HashSet.has(kept, skipKeyOf(row))
-    ? BatchOutcome.make({ ...row, reason: OutcomeReason.cases.KeptChangedSince.make({ sku: row.sku }) })
+    ? BatchOutcome.make(Struct.assign(row, { reason: OutcomeReason.cases.KeptChangedSince.make({ sku: row.sku }) }))
     : (OutcomeKind.is.Created(row.outcome) || OutcomeKind.is.Updated(row.outcome))
         && typeof row.reason === "string"
         && Str.isEmpty(row.reason)
-      ? BatchOutcome.make({ ...row, outcome: "TakenBack", reason: "", decidedBy: DecidedBy.cases.Nobody.make({}) })
+      ? BatchOutcome.make(
+          Struct.assign(row, { outcome: "TakenBack", reason: "", decidedBy: DecidedBy.cases.Nobody.make({}) } as const)
+        )
       : row
 })

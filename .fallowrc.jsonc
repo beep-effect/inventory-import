@@ -6,7 +6,6 @@
   // entries name no file: `packages/*` in the root's workspaces also matches the folders packages/foundation and
   // packages/tooling, which hold workspaces but are none, and these silence fallow's warning about them.
   "ignorePatterns": [
-    "scratchpad/**",
     ".scratch/**",
     ".claude/worktrees/**",
     "apps/inventory/public/**",
@@ -26,6 +25,8 @@
     "traits.ts",
     // `lint:fix` hands this to oxfmt by path (`-c`) for the scratchpad's files.
     "oxfmt.scratchpad.config.ts",
+    // The app's cloudflare.config.ts names the Worker's entry by path, which fallow's Wrangler plugin does not read.
+    "apps/inventory/src/server/worker.main.ts",
     // Wrangler loads these four files by path only for the isolated-staging rehearsal.
     "apps/model/src/internal/rehearsalSource.ts",
     "apps/model/src/internal/rehearsalDestination.ts",
@@ -36,16 +37,35 @@
     "packages/infra/src/AuthTrialWorkflow.stack.ts",
     "packages/infra/src/InventoryPreview.stack.ts",
     "packages/review/test/support/RenderHook.ts",
-    "packages/review/test/support/ReviewTable.ts"
+    "packages/review/test/support/ReviewTable.ts",
+    // Independent experiments run through Vite, HtmlServer and Vitest, outside the production workspace graph.
+    "scratchpad/{vite,vitest}.config.ts",
+    "scratchpad/experiments/*/{web.main,entry.server,vite.config}.{ts,tsx}",
+    // The ontology experiment ports a library whose every module is a subpath of its public surface (its core, Facts,
+    // Mention and each store and catalog adapter); nothing in the repository imports it yet.
+    "scratchpad/experiments/ontology/*.ts",
+    "scratchpad/experiments/*/test/**/*.test.{ts,tsx}"
   ],
   // A package's type tests (`test/**/*.types.ts`, at any depth of packages/) are read by the type-check, not imported;
   // the catalog's handlers are checked at compile time.
-  "dynamicallyLoaded": ["packages/**/test/**/*.types.ts", "packages/catalog/domain/src/Catalog.handlers.ts"],
+  "dynamicallyLoaded": [
+    "packages/**/test/**/*.types.ts",
+    "scratchpad/experiments/*/test/**/*.types.ts",
+    "packages/catalog/domain/src/Catalog.handlers.ts"
+  ],
   // index.html loads it by URL from public/.
   "ignoreUnresolvedImports": ["/theme-init.js"],
   // @shadcn/lint is an oxlint plugin, loaded by name from .oxlintrc.shadcn.jsonc; fallow-similar-code is the companion
   // fallow itself loads for `fallow similar-code` (decision 6).
   "ignoreDependencies": ["@shadcn/lint", "fallow-similar-code"],
+  // The scratchpad is no bun workspace: its experiments import the repository's own packages from the root's install.
+  // Fallow reads it as a workspace of its own and accepts those packages there alone, since a root `workspace:*` entry
+  // would put that package's source into every turbo task's hash. The libraries an experiment imports stay declared
+  // in the root's package.json, and a package that forgets a dependency is still named.
+  "workspaces": {
+    "patterns": ["scratchpad"],
+    "settings": { "scratchpad": { "ignoreDependencies": ["@beep/*", "@inventory/*"] } }
+  },
   // Installed on the machine, not from npm: mkcert is a Go program `dev:https` runs only to make a missing certificate,
   // and portless is a global install whose proxy is a service of the machine, shared by every project.
   "ignoreBinaries": ["mkcert", "portless"],
@@ -164,6 +184,7 @@
       "packages/usage/contract/tsconfig.test.json",
       "packages/usage/domain/tsconfig.json",
       "packages/usage/domain/tsconfig.test.json",
+      "scratchpad/tsconfig.json",
       "tsconfig.config.json"
     ]
   },

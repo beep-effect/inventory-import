@@ -5,6 +5,7 @@
  * @packageDocumentation
  */
 
+import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
@@ -17,6 +18,8 @@ import type { BetterAuthPlugin } from "better-auth"
 import { APIError, createAuthMiddleware } from "better-auth/api"
 import Stripe from "stripe"
 
+import { hook } from "@beep/better-auth/Hooks"
+
 import type { AuthPluginDeclaration } from "./AuthComposition.config.ts"
 import { PluginStores } from "./AuthComposition.config.ts"
 import { $I } from "./internal/identity.ts"
@@ -26,7 +29,8 @@ const blank = S.String.check(S.isPattern(/^\s*$/)).pipe(
 )
 
 const absentWhenBlank = SchemaTransformation.transform({
-  decode: (text: string) => (S.is(blank)(text) ? O.none() : O.some(Redacted.make(text))),
+  decode: (text: string): O.Option<Redacted.Redacted<string>> =>
+    S.is(blank)(text) ? O.none() : O.some(Redacted.make(text)),
   encode: (value: O.Option<Redacted.Redacted<string>>) => O.match(value, { onNone: () => "", onSome: Redacted.value })
 })
 
@@ -54,7 +58,7 @@ const blankOr = (secret: RegExp, expected: string) =>
 export const StripeSecretSetting = S.String.check(liveKey)
   .check(blankOr(testKey, "an empty setting or a key starting with sk_test_ or rk_test_"))
   .pipe(
-    S.decodeTo(S.Option(S.Redacted(S.String.check(S.isPattern(testKey)))), absentWhenBlank),
+    S.decodeTo(S.String.check(S.isPattern(testKey)).pipe(S.Redacted, S.Option), absentWhenBlank),
     $I.annotate("StripeSecretSetting", { description: "A Stripe test secret key, or none when billing is off" })
   )
 
@@ -64,7 +68,7 @@ export const StripeSecretSetting = S.String.check(liveKey)
  * @category models
  */
 export const WebhookSecretSetting = S.String.check(blankOr(webhookKey, "a whsec_ secret or an empty setting")).pipe(
-  S.decodeTo(S.Option(S.Redacted(S.String.check(S.isPattern(webhookKey)))), absentWhenBlank),
+  S.decodeTo(S.String.check(S.isPattern(webhookKey)).pipe(S.Redacted, S.Option), absentWhenBlank),
   $I.annotate("WebhookSecretSetting", { description: "The webhook signing secret, or none when billing is off" })
 )
 
@@ -116,8 +120,8 @@ export const billingReferences = (input: {
   BillingSecretsIncomplete
 > => {
   if (O.isNone(input.secretKey) && O.isNone(input.webhookSecret)) return Result.succeed(O.none())
-  const secretKey = O.flatMap(input.secretKey, (text) => S.decodeUnknownOption(OpReference)(text))
-  const webhookSecret = O.flatMap(input.webhookSecret, (text) => S.decodeUnknownOption(OpReference)(text))
+  const secretKey = O.flatMap(input.secretKey, (text) => S.decodeOption(OpReference)(text))
+  const webhookSecret = O.flatMap(input.webhookSecret, (text) => S.decodeOption(OpReference)(text))
   const both = O.all({ secretKey, webhookSecret })
   if (O.isSome(both)) return Result.succeed(both)
   return Result.fail(
@@ -149,6 +153,11 @@ class AdminMember extends S.Opaque<AdminMember, { readonly brand: unique symbol 
   }).pipe($I.annotate("AdminMember", { description: "An organization admin" }))
 ) {}
 
+const personalSubscription = APIError.from("BAD_REQUEST", {
+  code: "SUBSCRIPTION_ORGANIZATION_ONLY",
+  message: "A subscription belongs to the organization."
+})
+
 const organizationOnly = {
   id: "organization-billing",
   hooks: {
@@ -159,24 +168,26 @@ const organizationOnly = {
           const named = O.orElse(S.decodeUnknownOption(OrganizationCustomer)(context.body), () =>
             S.decodeUnknownOption(OrganizationCustomer)(context.query)
           )
-          if (O.isSome(named)) return
-          throw APIError.from("BAD_REQUEST", { message: "A subscription belongs to the organization." })
+          return hook(O.isSome(named) ? Effect.void : Effect.fail(personalSubscription))
         })
       }
     ]
   }
 } satisfies BetterAuthPlugin
 
-const adminOfOrganization = async (ctx: GenericEndpointContext, userId: string, organizationId: string) => {
-  const row = await ctx.context.adapter.findOne<unknown>({
-    model: "member",
-    where: [
-      { field: "userId", value: userId },
-      { field: "organizationId", value: organizationId }
-    ]
-  })
-  return O.isSome(S.decodeUnknownOption(AdminMember)(row))
-}
+const adminOfOrganization = (ctx: GenericEndpointContext, userId: string, organizationId: string) =>
+  Effect.promise(() =>
+    ctx.context.adapter.findOne<unknown>({
+      model: "member",
+      where: [
+        { field: "userId", value: userId },
+        { field: "organizationId", value: organizationId }
+      ]
+    })
+  ).pipe(
+    Effect.map((row) => O.isSome(S.decodeUnknownOption(AdminMember)(row))),
+    Effect.runPromise
+  )
 
 const billingPlugin = (input: {
   readonly webhookSecret: Redacted.Redacted<string>

@@ -6,6 +6,8 @@
 
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "../../internal/identity.ts"
 
 const pullRequestNumber = S.NumberFromString.check(S.isInt(), S.isGreaterThan(0)).pipe(
@@ -58,7 +60,13 @@ export class PullRequestLabels extends S.Opaque<PullRequestLabels, { readonly br
       }).pipe(S.annotateKey({ description: "One label attached to the pull request" }))
     ).pipe(S.annotateKey({ description: "The pull request's current labels" }))
   }).pipe($I.annotate("PullRequestLabels", { description: "The labels on a pull request returned by GitHub" }))
-) {}
+) {
+  static readonly FromJson = S.fromJsonString(PullRequestLabels).pipe(
+    withStatics((codec) => ({
+      decodeEffect: S.decodeEffect(codec)
+    }))
+  )
+}
 
 export declare namespace PullRequestLabels {
   /**

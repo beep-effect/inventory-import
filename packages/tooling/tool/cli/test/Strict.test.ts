@@ -4,7 +4,6 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import type { RepoError } from "../src/Cli.errors.ts"
@@ -13,7 +12,12 @@ import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
 import { JsoncText } from "../src/Text.schema.ts"
 import type { StrictFinding } from "../src/commands/Quality/Strict.check.ts"
-import { Finding, groupFindings, strict, strictSentence } from "../src/commands/Quality/Strict.check.ts"
+import {
+  Finding,
+  StrictFinding as StrictFindingSchema,
+  groupFindings,
+  strict
+} from "../src/commands/Quality/Strict.check.ts"
 import { inTree, json, printed } from "./support/tree.ts"
 
 const finding: {
@@ -26,13 +30,13 @@ const plugin = (extra: Record<string, unknown>) =>
 
 describe("quality strict", () => {
   it("reads a tsconfig with comments and trailing commas, and leaves strings alone", () => {
-    expect(
-      S.decodeOption(JsoncText)('{\n  // a comment\n  "a": "// not one", /* gone */ "b": [1, 2,],\n}')
-    ).toStrictEqual(O.some({ a: "// not one", b: [1, 2] }))
+    expect(JsoncText.decodeOption('{\n  // a comment\n  "a": "// not one", /* gone */ "b": [1, 2,],\n}')).toStrictEqual(
+      O.some({ a: "// not one", b: [1, 2] })
+    )
   })
 
   it("keeps a comma and a bracket inside a string, so two plugin settings that differ there are not read alike", () => {
-    expect(S.decodeOption(JsoncText)('{ "a": "x,}", "b": ["y,]",], }')).toStrictEqual(O.some({ a: "x,}", b: ["y,]"] }))
+    expect(JsoncText.decodeOption('{ "a": "x,}", "b": ["y,]",], }')).toStrictEqual(O.some({ a: "x,}", b: ["y,]"] }))
   })
 
   it("groups findings by rule, most first then by name, each finding once", () => {
@@ -60,7 +64,7 @@ describe("quality strict", () => {
           "packages/ui/package.json": json({ name: "@x/ui" }),
           "packages/ui/tsconfig.base.json": plugin({ strict: false })
         },
-        O.none().pipe(strict(false), Effect.map(render(strictSentence))),
+        O.none().pipe(strict(false), Effect.map(render(StrictFindingSchema.strictSentence))),
         "packages/ui"
       )
       expect(report.failed).toBe(true)
@@ -73,7 +77,7 @@ describe("quality strict", () => {
 
   it.effect("counts a duplicate once and excludes vendored and unledgered findings", () => {
     const rule = "preferEffectString"
-    const ceiling = S.encodeResult(S.fromJsonString(StrictCeiling))(
+    const ceiling = StrictCeiling.FromJson.encodeResult(
       StrictCeiling.make({
         project: "tsconfig.json",
         own: ["src/"],
@@ -104,7 +108,7 @@ describe("quality strict", () => {
           `process.stdout.write(${json(json({ diagnostics }))}); process.exitCode = 1`
         )
         const findings = yield* strict(O.some("strict-ceiling.json"), false)
-        const report = render(strictSentence)(findings)
+        const report = render(StrictFindingSchema.strictSentence)(findings)
         expect(report.failed).toBe(true)
         expect(printed(report)).toEqual([
           "out: Stage C ledger: preferEffectString in own code (src/).",
@@ -128,7 +132,7 @@ describe("quality strict", () => {
   ])(
     "refuses a run of the diagnostics tool that printed no report, $case",
     Effect.fnUntraced(function* ({ stderr, said }): Effect.fn.Return<void, ReadonlyArray<StrictFinding> | RepoError> {
-      const ceiling = S.encodeResult(S.fromJsonString(StrictCeiling))(
+      const ceiling = StrictCeiling.FromJson.encodeResult(
         StrictCeiling.make({
           project: "tsconfig.json",
           own: ["src/"],
@@ -165,7 +169,7 @@ describe("quality strict", () => {
           "packages/ui/package.json": json({ name: "@x/ui" }),
           "packages/ui/tsconfig.base.json": '{\n  // inherits\n  "extends": "../../tsconfig.base.json",\n}'
         },
-        O.some("strict-ceiling.json").pipe(strict(false), Effect.map(render(strictSentence))),
+        O.some("strict-ceiling.json").pipe(strict(false), Effect.map(render(StrictFindingSchema.strictSentence))),
         "packages/ui"
       )
       expect(printed(report)).toEqual([

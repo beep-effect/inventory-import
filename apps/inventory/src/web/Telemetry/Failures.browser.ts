@@ -10,7 +10,6 @@ import * as Effect from "effect/Effect"
 import * as ErrorReporter from "effect/ErrorReporter"
 import * as Exit from "effect/Exit"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 
 import type { FailureReporting } from "@inventory/client/SayError.runtime"
 import { TraceId } from "@inventory/kernel/Ids"
@@ -51,7 +50,7 @@ const defect: FailureReporting["defect"] = (cause) => {
       )
     )
   )
-  return S.decodeOption(TraceId)(span.traceId)
+  return TraceId.decodeOption(span.traceId)
 }
 
 /**

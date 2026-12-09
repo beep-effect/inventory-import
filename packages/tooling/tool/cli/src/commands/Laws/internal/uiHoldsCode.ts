@@ -83,6 +83,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../../internal/identity.ts"
 import { SpecifierKind, UiHolds } from "../Kinds.schema.ts"
@@ -149,7 +150,20 @@ export declare namespace ExportForm {
  * @category models
  */
 export const OwnForm = ExportForm.omit(["HandedOn"]).pipe(
-  $I.annotate("OwnForm", { description: "What an exported value of a UI file is by its own syntax" })
+  $I.annotate("OwnForm", { description: "What an exported value of a UI file is by its own syntax" }),
+  withStatics((schema) => ({
+    homesOf: schema.match({
+      Function: () => ["rules"],
+      Constant: () => ["data"],
+      Schema: () => ["value", "schema"],
+      Hook: () => ["hook"],
+      Context: () => ["hook"],
+      Jsx: () => ["component"],
+      Component: () => ["component"],
+      Error: () => [],
+      Value: () => []
+    })
+  }))
 )
 
 export type OwnForm = typeof OwnForm.Type
@@ -330,11 +344,14 @@ const importsOf = (statement: Node): ReadonlyArray<Imported> => {
 }
 
 /** Whether a member's name is a schema's: a capital (`Struct`, `String`, `Class`), or `suspend`. */
-const isSchemaWord = (word: string): boolean => S.is(CapitalName)(word) || word === "suspend"
+const isSchemaWord = (word: string): boolean => CapitalName.is(word) || word === "suspend"
 
 /** A hook's name: `use` and a capital letter. */
-const HookName = S.String.check(S.isPattern(/^use[A-Z]/))
-const isHookName = S.is(HookName)
+const HookName = S.String.check(S.isPattern(/^use[A-Z]/)).pipe(
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
+)
 
 /** The names a file reads schemas through: its namespaces of `effect/Schema`, and its named makers. */
 interface SchemaNames {
@@ -372,19 +389,25 @@ const isSchema: {
 } = dual(2, (node: unknown, names: SchemaNames): boolean => {
   const value = unwrapped(node)
   if (!isNode(value)) return false
-  const ofNamespace = (member: unknown): boolean =>
-    O.exists(propertyOf(member), isSchemaWord) &&
-    isNode(member) &&
-    A.contains(names.namespaces, identifierOf(unwrapped(member["object"])))
-  if (value.type === "MemberExpression") return ofNamespace(value)
+  if (value.type === "MemberExpression") return schemaMember({ member: value, names })
   if (value.type !== "CallExpression") return false
-  const callee = unwrapped(value["callee"])
+  return schemaCall({ callee: unwrapped(value["callee"]), names })
+})
+
+/** A schema word of a namespace the file imports a schema module under: `S.String`. */
+const schemaMember = ({ member, names }: { readonly member: unknown; readonly names: SchemaNames }): boolean =>
+  O.exists(propertyOf(member), isSchemaWord) &&
+  isNode(member) &&
+  A.contains(names.namespaces, identifierOf(unwrapped(member["object"])))
+
+/** A call that makes a schema: a maker, a namespace's schema word, a method that keeps a schema, or a curried one. */
+const schemaCall = ({ callee, names }: { readonly callee: unknown; readonly names: SchemaNames }): boolean => {
   if (A.contains(names.makers, identifierOf(callee))) return true
-  if (ofNamespace(callee)) return true
+  if (schemaMember({ member: callee, names })) return true
   if (isNode(callee) && O.exists(propertyOf(callee), (word) => A.contains(schemaKeeping, word)))
     return isSchema(callee["object"], names)
   return isNode(callee) && callee.type === "CallExpression" && isSchema(callee, names)
-})
+}
 
 /** Whether a class's superclass is made by a `TaggedError` (`S.TaggedError<X>()("X", {})`, `Data.TaggedError("X")`). */
 const isTaggedError = (superClass: unknown): boolean => {
@@ -447,6 +470,33 @@ const isConstant = (node: unknown): boolean => {
 const isFunctionNode = (node: Node): boolean =>
   node.type === "ArrowFunctionExpression" || node.type === "FunctionExpression" || node.type === "FunctionDeclaration"
 
+/** A value as the rules of its form read it, with the names the file gives schema modules. */
+interface FormRead {
+  readonly value: Node
+  readonly names: SchemaNames
+}
+
+/** The form a rule finds, when it finds one. */
+const formWhen = ({ found, form }: { readonly found: boolean; readonly form: OwnForm }): O.Option<OwnForm> =>
+  found ? O.some(form) : O.none()
+
+/** A class is an error, a schema or a value by what it extends. */
+const classForm = ({ value, names }: FormRead): OwnForm =>
+  isTaggedError(value["superClass"]) ? "Error" : isSchema(value["superClass"], names) ? "Schema" : "Value"
+
+/** The forms a value is read as, in the order they are tried. */
+const formRules: ReadonlyArray<(read: FormRead) => O.Option<OwnForm>> = [
+  ({ value }) => (isFunctionNode(value) ? O.some<OwnForm>(drawsJsx(value) ? "Jsx" : "Function") : O.none()),
+  (read) =>
+    read.value.type === "ClassDeclaration" || read.value.type === "ClassExpression"
+      ? O.some(classForm(read))
+      : O.none(),
+  ({ value }) => formWhen({ found: value.type === "CallExpression" && makesFunction(value), form: "Function" }),
+  ({ value }) => formWhen({ found: value.type === "CallExpression" && makesContext(value), form: "Context" }),
+  ({ value, names }) => formWhen({ found: isSchema(value, names), form: "Schema" }),
+  ({ value }) => formWhen({ found: drawsJsx(value), form: "Jsx" })
+]
+
 /** What a value is, as its syntax tells it, when it is no component, hook, error or hand-on. */
 const formOfValue: {
   (names: SchemaNames): (node: unknown) => OwnForm
@@ -454,13 +504,10 @@ const formOfValue: {
 } = dual(2, (node: unknown, names: SchemaNames): OwnForm => {
   const value = unwrapped(node)
   if (!isNode(value)) return "Value"
-  if (isFunctionNode(value)) return drawsJsx(value) ? "Jsx" : "Function"
-  if (value.type === "ClassDeclaration" || value.type === "ClassExpression")
-    return isTaggedError(value["superClass"]) ? "Error" : isSchema(value["superClass"], names) ? "Schema" : "Value"
-  if (value.type === "CallExpression" && makesFunction(value)) return "Function"
-  if (value.type === "CallExpression" && makesContext(value)) return "Context"
-  if (isSchema(value, names)) return "Schema"
-  if (drawsJsx(value)) return "Jsx"
+  for (const rule of formRules) {
+    const form = rule({ value, names })
+    if (O.isSome(form)) return form.value
+  }
   return isConstant(value) ? "Constant" : "Value"
 })
 
@@ -498,7 +545,7 @@ const localsOf: {
             id.type !== syntaxNodeTypes.Identifier &&
             isNode(init) &&
             init.type === "CallExpression" &&
-            A.some(bound, (one) => isHookName(nameOf(one)))
+            A.some(bound, (one) => HookName.is(nameOf(one)))
           return A.map(bound, (one) => ({
             name: nameOf(one),
             start: one.start,
@@ -585,7 +632,7 @@ export const uiExportsOf = ({
     (form: OwnForm): (local: string) => OwnForm
     (local: string, form: OwnForm): OwnForm
   } = dual(2, (local: string, form: OwnForm): OwnForm =>
-    S.is(SettledForm)(form) ? form : A.contains(componentNames, local) ? "Component" : isHookName(local) ? "Hook" : form
+    SettledForm.is(form) ? form : A.contains(componentNames, local) ? "Component" : HookName.is(local) ? "Hook" : form
   )
 
   /** A value this module declares, exported under `name` at `start`, as `form` says. */
@@ -703,7 +750,7 @@ export const uiExportsOf = ({
  * The kind a specifier names by its ending, written with its extension, without one (`./Draft.atoms`) or with the
  * `.js` a compiled path takes (`./Draft.atoms.js`).
  */
-const kindOfSpecifier = (written: string): O.Option<string> => O.flatten(S.decodeOption(SpecifierKind)(written))
+const kindOfSpecifier = (written: string): O.Option<string> => O.flatten(SpecifierKind.decodeOption(written))
 
 /** What each row refuses by form, beside a hand-on from another kind, which every row refuses. */
 const refusedForms: (holds: UiHolds) => ReadonlyArray<ExportForm> = UiHolds.match({
@@ -719,6 +766,26 @@ const refusedForms: (holds: UiHolds) => ReadonlyArray<ExportForm> = UiHolds.matc
   Form: (): ReadonlyArray<ExportForm> => ["Component", "Hook", "Jsx"],
   Entry: (): ReadonlyArray<ExportForm> => []
 })
+
+/** What no row of the holds table refuses: anything a machine holds, an error of its own, and the words law's names. */
+const exempt = ({ exported, holds }: { readonly exported: UiExport; readonly holds: UiHolds }): boolean =>
+  UiHolds.is.Machine(holds) ||
+  (!isHandedOn(exported) && OwnForm.is.Error(exported.form)) ||
+  // A name ending Words or Sentence is the words law's: where it sits and what it is.
+  Str.endsWith("Words")(exported.name) ||
+  Str.endsWith("Sentence")(exported.name)
+
+/** Whether a row refuses a value of the file's own, by its form. */
+const ownRefused = ({ exported, holds }: { readonly exported: UiExport.Own; readonly holds: UiHolds }): boolean => {
+  if (UiHolds.is.Hooks(holds)) return !HookForm.is(exported.form)
+  // Outside a hook file a context is the value the syntax cannot tell.
+  const form = OwnForm.is.Context(exported.form) ? unknownValue : exported.form
+  // A capitalised value a screen or a component file exports may be a component the syntax does not show: an opaque
+  // call, or a value that draws JSX the finder does not name (a flat compound, `Object.assign(() => <tr />, { Cell })`).
+  if (UiHolds.is.Components(holds) && UnseenComponentForm.is(form))
+    return !CapitalName.is(exported.name) && exported.name !== "default"
+  return A.contains(refusedForms(holds), form)
+}
 
 /**
  * Whether a file whose row says `holds`, and whose ending is `ending`, refuses one of its exports: see the header.
@@ -757,20 +824,11 @@ export const refusedIn: {
    */
   (exported: UiExport, row: { readonly holds: UiHolds; readonly ending: string }): boolean
 } = dual(2, (exported: UiExport, { holds, ending }: { readonly holds: UiHolds; readonly ending: string }): boolean => {
-  if (UiHolds.is.Machine(holds) || (!isHandedOn(exported) && OwnForm.is.Error(exported.form))) return false
-  // A name ending Words or Sentence is the words law's: where it sits and what it is.
-  if (Str.endsWith("Words")(exported.name) || Str.endsWith("Sentence")(exported.name)) return false
+  if (exempt({ exported, holds })) return false
   if (UiHolds.is.Entry(holds)) return true
   if (isHandedOn(exported))
     return O.exists(kindOfSpecifier(exported.from), (kind) => kind !== ending && kind !== "state")
-  if (UiHolds.is.Hooks(holds)) return !S.is(HookForm)(exported.form)
-  // Outside a hook file a context is the value the syntax cannot tell.
-  const form = OwnForm.is.Context(exported.form) ? unknownValue : exported.form
-  // A capitalised value a screen or a component file exports may be a component the syntax does not show: an opaque
-  // call, or a value that draws JSX the finder does not name (a flat compound, `Object.assign(() => <tr />, { Cell })`).
-  if (UiHolds.is.Components(holds) && S.is(UnseenComponentForm)(form))
-    return !S.is(CapitalName)(exported.name) && exported.name !== "default"
-  return A.contains(refusedForms(holds), form)
+  return ownRefused({ exported, holds })
 })
 
 /**

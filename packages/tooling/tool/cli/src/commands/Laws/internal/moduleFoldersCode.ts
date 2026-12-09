@@ -38,6 +38,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../../internal/identity.ts"
 import { encodedTestFile } from "../Encoded.check.ts"
@@ -217,7 +218,12 @@ export const ModuleName = S.String.check(
   S.makeFilter((module: string) => module !== valuesFolder && module !== internalFolder, {
     expected: "a name other than values or internal"
   })
-).pipe($I.annotate("ModuleName", { description: "A module's folder name, as laws module-folders reads one: Notices" }))
+).pipe(
+  $I.annotate("ModuleName", { description: "A module's folder name, as laws module-folders reads one: Notices" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
+)
 
 export type ModuleName = typeof ModuleName.Type
 
@@ -243,7 +249,7 @@ export declare namespace ModuleName {
  *
  * @category predicates
  */
-export const isModuleName = S.is(ModuleName)
+export const isModuleName = ModuleName.is
 
 /**
  * A context's name as the stem of its own files: `catalog` is `Catalog`, `stock-count` is `StockCount`.
@@ -471,21 +477,39 @@ export const placeSource: {
   const name = nameOf(file)
   const [first = "", second = "", ...rest] = segments
   const listed = A.contains(pkg.modules, first)
-  if (A.length(segments) === 1) {
-    return A.contains(pkg.entry, name) || A.contains(pkg.rootStems, stemOf(name))
-      ? O.none()
-      : misplaced(ModuleFault.Enum.Root)(byStem(pkg)(name))
-  }
+  if (A.length(segments) === 1) return rootPlace({ pkg, name })
   if (!listed) return misplaced(ModuleFault.Enum.Stray)(byStem(pkg)(name))
-  const module = `${pkg.sourceRoot}${first}/`
-  if (A.length(segments) === 2) {
+  return modulePlace({ name, module: `${pkg.sourceRoot}${first}/`, depth: A.length(segments), second, rest })
+})
+
+/** Where a file at the source root sits wrong, if it does: none for an entry or a stem the root keeps. */
+const rootPlace = ({ pkg, name }: { readonly pkg: ModulePackage; readonly name: string }): O.Option<Misplaced> =>
+  A.contains(pkg.entry, name) || A.contains(pkg.rootStems, stemOf(name))
+    ? O.none()
+    : misplaced(ModuleFault.Enum.Root)(byStem(pkg)(name))
+
+/** Where a file in a listed module sits wrong, if it does: a value loose in it, a non-value in its values, or deeper. */
+const modulePlace = ({
+  name,
+  module,
+  depth,
+  second,
+  rest
+}: {
+  readonly name: string
+  readonly module: string
+  readonly depth: number
+  readonly second: string
+  readonly rest: ReadonlyArray<string>
+}): O.Option<Misplaced> => {
+  if (depth === 2) {
     return isValue(name) ? misplaced(ModuleFault.Enum.LooseValue)(`to ${module}${valuesFolder}/${name}`) : O.none()
   }
   if (second === valuesFolder && A.isReadonlyArrayEmpty(A.dropRight(rest, 1))) {
     return isValue(name) ? O.none() : misplaced(ModuleFault.Enum.NotAValue)(`to ${module}${name}`)
   }
   return misplaced(ModuleFault.Enum.Deep)(isValue(name) ? `to ${module}${valuesFolder}/${name}` : `to ${module}${name}`)
-})
+}
 
 /**
  * Where a test sits wrong in its package, if it does: none for a test in `test/<Module>/` of a listed module. The

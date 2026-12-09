@@ -46,6 +46,7 @@
     {
       "label": "Better Auth's Drizzle adapter, its core and the SCIM trial plugin share Better Auth’s release, so each is held at better-auth's exact version and moved with it, never alone (goals/drizzle). To move: write all four at the same version in the root's catalog, then run the schema and PostgreSQL rollback tests",
       "dependencies": [
+        "@better-auth/api-key",
         "@better-auth/drizzle-adapter",
         "@better-auth/core",
         "@better-auth/scim",
@@ -90,11 +91,15 @@
       "policy": "catalog",
       "dependencies": [
         "@base-ui/react",
+        "@better-auth/api-key",
         "@better-auth/core",
         "@better-auth/drizzle-adapter",
         "@better-auth/i18n",
+        "@better-auth/mcp",
+        "@better-auth/oauth-provider",
         "@better-auth/passkey",
         "@better-auth/scim",
+        "@better-auth/sso",
         "@better-auth/stripe",
         "@cloudflare/workers-types",
         "@dnd-kit/core",

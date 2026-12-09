@@ -46,16 +46,15 @@ import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import type { RepoError } from "../../Cli.errors.ts"
-import { scratchpadFolder } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
-import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { ModuleSpecifierParts, readModuleSpecifier } from "../../Specifier.schema.ts"
 import { decodeJsonc } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
-import { unreadSentence } from "./internal/budget.ts"
+import { Unread } from "./internal/budget.ts"
 import { linesOf } from "./internal/lines.ts"
 import { helperNames, makerNames, matchOntologyTermsRead, readOntologyTerms } from "./internal/ontologyTermsCode.ts"
 
@@ -99,12 +98,11 @@ const forbiddenTexts: ReadonlyArray<readonly [string, string]> = A.flatMap(
     ])
 )
 
-/** What is not read: the agents' skills and the scratchpad, as for the other source laws, and the law itself. */
+/** What is not read: the agents' skills and the law itself. */
 const ownFiles = PathFilter.select(
   [
     "**",
     "!.agents/**",
-    `!${scratchpadFolder}/**`,
     "!packages/tooling/tool/cli/src/commands/Laws/OntologyTerms*",
     "!packages/tooling/tool/cli/test/OntologyTerms*"
   ],
@@ -113,6 +111,13 @@ const ownFiles = PathFilter.select(
 const isCode = (file: string): boolean => O.isSome(Str.match(/\.(?:tsx?|mjs)$/)(file))
 /** A file under a workspace's `src`: where the marks on records live. */
 const isWorkspaceSource = (file: string): boolean => O.isSome(Str.match(/^(?:apps|packages)\/(?:[^/]+\/)*src\//)(file))
+
+/** Whether a workspace file is one that may make no helper of its own: any but the helpers' module and package. */
+const makesNoHelpers = (file: string): boolean =>
+  isWorkspaceSource(file) && file !== helperModule && !Str.startsWith(helperPackage)(file)
+
+/** Whether a file may load the vocabulary's value: the ontology package's own, and the vocabulary itself. */
+const loadsVocabulary = (file: string): boolean => Str.startsWith(ontologyPackage)(file) || file === vocabularyModule
 
 /**
  * What an entry of the enrolment list enrols, as `@beep/ontology`'s pointers name it. `as` is read as any string and
@@ -161,7 +166,19 @@ class TsConfig extends S.Opaque<TsConfig, { readonly brand: unique symbol }>()(
  * @category models
  */
 export const OntologyRule = LiteralKit(["Rule1", "Rule1B", "Rule3", "Rule4", "Rule5", "Rule6", "Rule7"]).pipe(
-  $I.annotate("OntologyRule", { description: "A rule of report 14 section 6.7" })
+  $I.annotate("OntologyRule", { description: "A rule of report 14 section 6.7" }),
+  withStatics((schema) => ({
+    /** Each rule as report 14 section 6.7 numbers it, the way a finding line names it. */
+    ruleWords: schema.match({
+      Rule1: () => "1",
+      Rule1B: () => "1b",
+      Rule3: () => "3",
+      Rule4: () => "4",
+      Rule5: () => "5",
+      Rule6: () => "6",
+      Rule7: () => "7"
+    })
+  }))
 )
 
 export type OntologyRule = typeof OntologyRule.Type
@@ -174,17 +191,6 @@ export declare namespace OntologyRule {
    */
   export type Encoded = "Rule1" | "Rule1B" | "Rule3" | "Rule4" | "Rule5" | "Rule6" | "Rule7"
 }
-
-/** Each rule as report 14 section 6.7 numbers it, the way a finding line names it. */
-const ruleWords: (rule: OntologyRule) => string = OntologyRule.match({
-  Rule1: () => "1",
-  Rule1B: () => "1b",
-  Rule3: () => "3",
-  Rule4: () => "4",
-  Rule5: () => "5",
-  Rule6: () => "6",
-  Rule7: () => "7"
-})
 
 /**
  * The marks and the vocabulary are used as the thread's design says, or each place they are not
@@ -215,7 +221,25 @@ export const OntologyTermsFinding = S.TaggedUnion({
 }).pipe(
   $I.annotate("OntologyTermsFinding", {
     description: "The marks and the vocabulary are used as the thread's design says, or each place they are not"
-  })
+  }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints.
+     *
+     * @category rendering
+     */
+    ontologyTermsSentence: schema.match({
+      Clean: () =>
+        out(
+          "ontology-terms:check OK  every mark is a typed helper's, where a gate reads it, and only the ontology package loads the vocabulary"
+        ),
+      Refused: () =>
+        err("ontology-terms:check FAIL  the vocabulary's marks or its module are used as the design forbids:"),
+      Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
+      At: ({ file, line, rule, what }) => err(`${file}:${line}  rule ${OntologyRule.ruleWords(rule)}: ${what}`),
+      Unread: ({ file, line, why }) => err(`${file}:${line}  ${why}`)
+    })
+  }))
 )
 
 export type OntologyTermsFinding = typeof OntologyTermsFinding.Type
@@ -341,22 +365,6 @@ export declare namespace OntologyTermsFinding {
    */
   export type Encoded = Clean.Encoded | Refused.Encoded | Unlisted.Encoded | At.Encoded | Unread.Encoded
 }
-
-/**
- * The line each finding prints.
- *
- * @category formatting
- */
-export const ontologyTermsSentence: (finding: OntologyTermsFinding) => Line = OntologyTermsFinding.match({
-  Clean: () =>
-    out(
-      "ontology-terms:check OK  every mark is a typed helper's, where a gate reads it, and only the ontology package loads the vocabulary"
-    ),
-  Refused: () => err("ontology-terms:check FAIL  the vocabulary's marks or its module are used as the design forbids:"),
-  Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
-  At: ({ file, line, rule, what }) => err(`${file}:${line}  rule ${ruleWords(rule)}: ${what}`),
-  Unread: ({ file, line, why }) => err(`${file}:${line}  ${why}`)
-})
 
 /** A refusal's line; a finding with no place sorts first. */
 const lineOf = (finding: OntologyTermsFinding): number =>
@@ -631,6 +639,11 @@ export const ontologyTerms = Effect.fn("OntologyTerms.ontologyTerms")(function* 
     ),
     (folder) => A.contains(present, `${folder}package.json`)
   )
+  /** Whether a file may write an annotation key by hand: the helpers' own, their package's tests, and the kit. */
+  const writesKeys = (file: string): boolean =>
+    A.contains(helperFiles, file) ||
+    Str.startsWith(`${helperPackage}test/`)(file) ||
+    A.some(kit, (folder) => Str.startsWith(folder)(file))
   // A list that is there and cannot be read stops the law: with no list, rule 1 would pass every record.
   const enrolment = A.contains(present, enrolmentList)
     ? yield* text(enrolmentList).pipe(
@@ -707,7 +720,7 @@ export const ontologyTerms = Effect.fn("OntologyTerms.ontologyTerms")(function* 
             OntologyTermsFinding.cases.Unread.make({
               file,
               line,
-              why: unreadSentence(unread)
+              why: Unread.unreadSentence(unread)
             })
           ],
           Read: (read) => {
@@ -723,22 +736,21 @@ export const ontologyTerms = Effect.fn("OntologyTerms.ontologyTerms")(function* 
               read.uses,
               (use) => A.contains(helperNames, use.helper) && comesFrom(use, helperModule)
             )
-            const makers =
-              isWorkspaceSource(file) && file !== helperModule && !Str.startsWith(helperPackage)(file)
-                ? A.map(
-                    A.filter(
-                      read.uses,
-                      (use) => A.contains(makerNames, use.helper) && A.some(helperFiles, (made) => comesFrom(use, made))
-                    ),
-                    (use) =>
-                      at(
-                        file,
-                        use.line,
-                        OntologyRule.Enum.Rule3,
-                        `${use.helper} makes a helper of its own: the five helpers are made in ${helperModule} and nowhere else`
-                      )
-                  )
-                : []
+            const makers = makesNoHelpers(file)
+              ? A.map(
+                  A.filter(
+                    read.uses,
+                    (use) => A.contains(makerNames, use.helper) && A.some(helperFiles, (made) => comesFrom(use, made))
+                  ),
+                  (use) =>
+                    at(
+                      file,
+                      use.line,
+                      OntologyRule.Enum.Rule3,
+                      `${use.helper} makes a helper of its own: the five helpers are made in ${helperModule} and nowhere else`
+                    )
+                )
+              : []
             const here = A.filter(enrolled, (entry) => entry.file === file)
             const marked = A.filter(here, (entry) => !EntryKind.is.collection(entry.as))
             const declarationOf = (name: string) =>
@@ -798,36 +810,31 @@ export const ontologyTerms = Effect.fn("OntologyTerms.ontologyTerms")(function* 
                     )
                 )
               : []
-            const byHand =
-              A.contains(helperFiles, file) ||
-              Str.startsWith(`${helperPackage}test/`)(file) ||
-              A.some(kit, (folder) => Str.startsWith(folder)(file))
-                ? []
-                : A.map(read.handKeys, ({ key, line }) =>
+            const byHand = writesKeys(file)
+              ? []
+              : A.map(read.handKeys, ({ key, line }) =>
+                  at(
+                    file,
+                    line,
+                    OntologyRule.Enum.Rule6,
+                    `the annotation key ${key} is written by hand: a mark is made by a helper of @inventory/kernel/TermsPointer, which checks the name`
+                  )
+                )
+            const loads = loadsVocabulary(file)
+              ? []
+              : A.map(
+                  A.filter(
+                    read.imports,
+                    (imported) => !imported.typeOnly && A.contains(leadsTo(file, imported.specifier), vocabularyModule)
+                  ),
+                  (imported) =>
                     at(
                       file,
-                      line,
-                      OntologyRule.Enum.Rule6,
-                      `the annotation key ${key} is written by hand: a mark is made by a helper of @inventory/kernel/TermsPointer, which checks the name`
+                      imported.line,
+                      OntologyRule.Enum.Rule7,
+                      `"${imported.specifier}" loads ${vocabularyModule}: only ${ontologyPackage} imports the vocabulary's value; anywhere else write import type`
                     )
-                  )
-            const loads =
-              Str.startsWith(ontologyPackage)(file) || file === vocabularyModule
-                ? []
-                : A.map(
-                    A.filter(
-                      read.imports,
-                      (imported) =>
-                        !imported.typeOnly && A.contains(leadsTo(file, imported.specifier), vocabularyModule)
-                    ),
-                    (imported) =>
-                      at(
-                        file,
-                        imported.line,
-                        OntologyRule.Enum.Rule7,
-                        `"${imported.specifier}" loads ${vocabularyModule}: only ${ontologyPackage} imports the vocabulary's value; anywhere else write import type`
-                      )
-                  )
+                )
             // In the order of the file's lines, whichever rule found each.
             return A.sort(
               [...unmarked, ...stray, ...computed, ...makers, ...texts, ...bases, ...byHand, ...loads],

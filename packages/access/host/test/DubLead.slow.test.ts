@@ -8,8 +8,10 @@ import { expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 
 import { betterAuth } from "better-auth"
 import { memoryAdapter } from "better-auth/adapters/memory"
@@ -34,12 +36,12 @@ const baseURL = "https://inventory.example.test"
 
 const recorded = () => {
   const sent: Array<DubLead> = []
-  const auth = (mayCreateAccount: O.Option<(email: string) => boolean>) =>
+  const auth = (mayCreateAccount: O.Option<(email: Redacted.Redacted<string>) => boolean>) =>
     betterAuth(
       composeAuth({
         rules: authOptions({
           ...choices,
-          database: memoryAdapter({ user: [], session: [], account: [], verification: [] }),
+          database: memoryAdapter({ user: [], session: [], account: [], verification: [], member: [], organization: [] }),
           secret,
           baseURL: O.some(baseURL),
           rateLimit: false,
@@ -73,11 +75,7 @@ const signUp = (auth: ReturnType<ReturnType<typeof recorded>["auth"]>, clickId: 
         "content-type": "application/json",
         ...O.match(clickId, { onNone: () => ({}), onSome: (id) => ({ cookie: `dub_id=${id}` }) })
       },
-      body: JSON.stringify({
-        name: "Ada Lovelace",
-        email: "ada@example.test",
-        password: "my-long-password"
-      })
+      body: '{"name":"Ada Lovelace","email":"ada@example.test","password":"my-long-password"}'
     })
   )
 
@@ -88,18 +86,19 @@ it("stays off without a token", () => {
 
 it.effect(
   "sends the click id and the user id only after an admitted email sign-up",
-  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
     const open = recorded()
     const created = yield* Effect.promise(() => signUp(open.auth(O.none()), O.some("clk_prairie")))
     expect(created.status).toBe(200)
-    const user = yield* S.decodeUnknownEffect(SignedUp)(yield* Effect.promise(() => created.json()))
+    const answer = yield* Effect.promise(() => created.json())
+    const user = yield* S.decodeUnknownEffect(SignedUp)(answer)
     const lead = A.head(open.sent)
     expect(O.isSome(lead)).toBe(true)
     if (O.isNone(lead)) return
     expect(lead.value.clickId).toBe("clk_prairie")
     expect(lead.value.customerExternalId).toBe(user.user.id)
     expect(lead.value.eventName).toBe("Sign Up")
-    expect(Object.keys(lead.value).toSorted()).toEqual(["clickId", "customerExternalId", "eventName"])
+    expect(A.sort(R.keys(lead.value), Str.Order)).toEqual(["clickId", "customerExternalId", "eventName"])
 
     const quiet = recorded()
     const withoutClick = yield* Effect.promise(() => signUp(quiet.auth(O.none()), O.none()))

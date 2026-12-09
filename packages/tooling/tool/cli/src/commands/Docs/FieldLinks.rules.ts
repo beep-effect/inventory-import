@@ -9,6 +9,7 @@ import * as HashMap from "effect/HashMap"
 import * as Inspectable from "effect/Inspectable"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -24,7 +25,70 @@ type Documents = HashMap.HashMap<string, Document>
 type Definition = (typeof linkFields)[number]
 
 const missing = (reason: string) => FieldTarget.cases.Missing.make({ reason })
-const decodeId = S.decodeUnknownOption(DocumentIdentifier)
+
+/** The document a written identifier names, and the kind it must be. */
+const addressOf = (id: DocumentIdentifier): { readonly kind: string; readonly path: string } =>
+  DocumentIdentifier.match(id, {
+    Term: ({ slug }) => ({ kind: "Term", path: `docs/terms/${slug}.md` }),
+    Goal: ({ slug }) => ({ kind: "Goal", path: `goals/${slug}/SPEC.md` }),
+    Step: ({ slug }) => ({ kind: "Goal", path: `goals/${slug}/SPEC.md` }),
+    Exploration: ({ slug }) => ({
+      kind: "Exploration",
+      path: `explorations/${slug}/README.md`
+    }),
+    Decision: (reference) => ({
+      kind: "Decision",
+      path: decisionFile(reference)
+    })
+  })
+
+/** Whether the document found has the type its identifier names. */
+const hasRightType = (input: {
+  readonly id: DocumentIdentifier
+  readonly doc: Document
+  readonly kind: string
+}): boolean => {
+  const { id, doc, kind } = input
+  return DocumentIdentifier.guards.Decision(id)
+    ? O.isSome(
+        resolveDecisionFile({
+          reference: id,
+          isDecision: () => O.contains(doc.type, kind)
+        })
+      )
+    : O.contains(doc.type, kind)
+}
+
+/** The line of a numbered plan step, none for any other identifier, or why the step cannot be found. */
+const stepLine = (input: {
+  readonly id: DocumentIdentifier
+  readonly byPath: Documents
+  readonly target: string
+}): Result.Result<O.Option<number>, FieldTarget> => {
+  const { id, byPath, target } = input
+  if (!DocumentIdentifier.guards.Step(id)) return Result.succeed(O.none())
+  const rows = byPath.pipe(
+    HashMap.get(target),
+    O.flatMap((plan) => (O.contains(plan.type, "Plan") ? R.get(plan.steps, id.number) : O.none()))
+  )
+  if (O.isNone(rows)) return Result.fail(missing(`goal exists but has no step ${id.number} in ${target}`))
+  if (rows.value.length > 1)
+    return Result.fail(
+      FieldTarget.cases.Ambiguous.make({
+        reason: `step ${id.number} occurs on lines ${A.join(A.map(rows.value, String), ", ")} in ${target}`
+      })
+    )
+  return Result.succeed(O.some(rows.value[0]))
+}
+
+/** The part of its target a step or a decision part names. */
+const partOf = (id: DocumentIdentifier) => {
+  if (DocumentIdentifier.guards.Step(id)) return O.some(id.number)
+  return DocumentIdentifier.guards.Decision(id) ? id.part : O.none()
+}
+
+/** The kind written with its article, as a reason reads it. */
+const named = (kind: string): string => `names ${kind === "Exploration" ? "an" : "a"} ${kind}`
 
 /**
  * Resolve the written kind before applying the field's target restriction.
@@ -37,54 +101,91 @@ export const resolveIdentifier = (input: {
   readonly targets: ReadonlyArray<string>
 }): FieldTarget => {
   const { value, byPath, targets } = input
-  const decoded = decodeId(value)
+  const decoded = DocumentIdentifier.decodeUnknownOption(value)
   if (O.isNone(decoded)) return missing("expected a goal, exploration, decision, term or numbered plan step identifier")
   const id = decoded.value
-  const { kind, path } = DocumentIdentifier.match(id, {
-    Term: ({ slug }) => ({ kind: "Term", path: `docs/terms/${slug}.md` }),
-    Goal: ({ slug }) => ({ kind: "Goal", path: `goals/${slug}/SPEC.md` }),
-    Step: ({ slug }) => ({ kind: "Goal", path: `goals/${slug}/SPEC.md` }),
-    Exploration: ({ slug }) => ({ kind: "Exploration", path: `explorations/${slug}/README.md` }),
-    Decision: (reference) => ({ kind: "Decision", path: decisionFile(reference) })
-  })
+  const { kind, path } = addressOf(id)
   const doc = HashMap.get(byPath, path)
   if (O.isNone(doc)) return missing(`no such ${Str.toLowerCase(kind)} at ${path}`)
-  const rightType = DocumentIdentifier.guards.Decision(id)
-    ? O.isSome(resolveDecisionFile({ reference: id, isDecision: () => O.contains(doc.value.type, kind) }))
-    : O.contains(doc.value.type, kind)
-  if (!rightType)
+  if (!hasRightType({ id, doc: doc.value, kind }))
     return FieldTarget.cases.WrongKind.make({
       reason: `${path} has type ${O.getOrElse(doc.value.type, () => "(none)")}, expected ${kind}`
     })
-  const target = DocumentIdentifier.guards.Step(id) ? `goals/${id.slug}/PLAN.md` : path
-  let line = O.none<number>()
-  if (DocumentIdentifier.guards.Step(id)) {
-    const rows = byPath.pipe(
-      HashMap.get(target),
-      O.flatMap((plan) => (O.contains(plan.type, "Plan") ? R.get(plan.steps, id.number) : O.none()))
-    )
-    if (O.isNone(rows)) return missing(`goal exists but has no step ${id.number} in ${target}`)
-    if (rows.value.length > 1)
-      return FieldTarget.cases.Ambiguous.make({
-        reason: `step ${id.number} occurs on lines ${A.join(A.map(rows.value, String), ", ")} in ${target}`
-      })
-    line = O.some(rows.value[0])
-  }
-  const addressKind = DocumentIdentifier.guards.Step(id) ? "Step" : kind
-  if (!A.contains(targets, addressKind))
-    return FieldTarget.cases.WrongKind.make({
-      reason: `names ${addressKind === "Exploration" ? "an" : "a"} ${addressKind}`
-    })
+  const { target, addressKind } = DocumentIdentifier.guards.Step(id)
+    ? { target: `goals/${id.slug}/PLAN.md`, addressKind: "Step" }
+    : { target: path, addressKind: kind }
+  const line = stepLine({ id, byPath, target })
+  if (Result.isFailure(line)) return line.failure
+  if (!A.contains(targets, addressKind)) return FieldTarget.cases.WrongKind.make({ reason: named(addressKind) })
   return FieldTarget.cases.Resolved.make({
     path: target,
-    part: DocumentIdentifier.guards.Step(id)
-      ? O.some(id.number)
-      : DocumentIdentifier.guards.Decision(id)
-        ? id.part
-        : O.none(),
-    line
+    part: partOf(id),
+    line: line.success
   })
 }
+
+/** One value of a link field, with what it is read against. */
+interface Entry {
+  readonly field: Definition
+  readonly raw: unknown
+  readonly entry: unknown
+  readonly single: boolean
+}
+
+/** Why a value cannot be read as an identifier, in the order they are asked. */
+const entryChecks: ReadonlyArray<readonly [(input: Entry) => boolean, (input: Entry) => string]> = [
+  [({ field, raw }) => field.name === "terms" && !A.isArray(raw), () => "expected a list of term identifiers"],
+  [
+    ({ entry }) => typeof entry !== "string",
+    ({ single }) => (single ? "expected one text identifier" : "expected a text identifier")
+  ],
+  [
+    ({ field, raw, entry }) => field.name === "confirms" && (!A.isArray(raw) || !S.is(DecisionId)(entry)),
+    () => "expected a list of whole decision identifiers"
+  ]
+]
+
+/** Whether frozen prose keeps this value as it was written before identifiers. */
+const isLegacy = (input: {
+  readonly document: Document
+  readonly field: Definition
+  readonly raw: unknown
+  readonly written: string
+}): boolean =>
+  A.some(
+    legacyValues,
+    (one) =>
+      one.file === input.document.path &&
+      one.key === input.field.name &&
+      one.value === input.written &&
+      input.raw === input.written
+  )
+
+/** Where one value of a link field leads. */
+const entryTarget = (
+  input: Entry & {
+    readonly written: string
+    readonly document: Document
+    readonly byPath: Documents
+    readonly targets: ReadonlyArray<string>
+  }
+): FieldTarget =>
+  A.findFirst(entryChecks, ([fails]) => fails(input)).pipe(
+    O.map(([, problem]) => problem(input)),
+    O.match({
+      onSome: missing,
+      onNone: () =>
+        isLegacy(input)
+          ? FieldTarget.cases.Legacy.make({
+              reason: "frozen prose predates decision identifiers"
+            })
+          : resolveIdentifier({
+              value: input.written,
+              byPath: input.byPath,
+              targets: input.targets
+            })
+    })
+  )
 
 /** The values of a single field, retaining the original spelling on each edge. */
 const edgesOf = (input: {
@@ -94,49 +195,46 @@ const edgesOf = (input: {
   readonly mapping: Frontmatter.Mapping
   readonly byPath: Documents
 }): ReadonlyArray<Edge.Field> => {
-  const { field, document, mapping, byPath, targets } = input
+  const { field, document, mapping } = input
   const raw = mapping.fields[field.name]
   const keyLine = mapping.keys[field.name]
   if (keyLine === undefined) return []
   const single = field.schema === DocumentPath
   const values = !single && A.isArray(raw) ? raw : [raw]
+  const itemLines = mapping.itemLines[field.name] ?? []
   return A.map(values, (entry: unknown, index) => {
-    const line = single ? keyLine : (mapping.itemLines[field.name]?.[index] ?? keyLine)
-    if (field.name === "terms" && !A.isArray(raw))
-      return Edge.cases.Field.make({
-        from: document.path,
-        line,
-        field: field.name,
-        written: Inspectable.toStringUnknown(entry, 0),
-        target: missing("expected a list of term identifiers")
-      })
-    if (typeof entry !== "string")
-      return Edge.cases.Field.make({
-        from: document.path,
-        line,
-        field: field.name,
-        written: Inspectable.toStringUnknown(entry, 0),
-        target: missing(single ? "expected one text identifier" : "expected a text identifier")
-      })
-    const written = entry
-    if (field.name === "confirms" && (!A.isArray(raw) || O.isNone(S.decodeOption(DecisionId)(written))))
-      return Edge.cases.Field.make({
-        from: document.path,
-        line,
-        field: field.name,
-        written,
-        target: missing("expected a list of whole decision identifiers")
-      })
-    const kept = A.some(
-      legacyValues,
-      (one) => one.file === document.path && one.key === field.name && one.value === written && raw === written
-    )
-    const target = kept
-      ? FieldTarget.cases.Legacy.make({ reason: "frozen prose predates decision identifiers" })
-      : resolveIdentifier({ value: written, byPath, targets })
-    return Edge.cases.Field.make({ from: document.path, line, field: field.name, written, target })
+    const written = Inspectable.toStringUnknown(entry, 0)
+    return Edge.cases.Field.make({
+      from: document.path,
+      line: single ? keyLine : (itemLines[index] ?? keyLine),
+      field: field.name,
+      written,
+      target: entryTarget({ ...input, raw, entry, single, written })
+    })
   })
 }
+
+/** Whether an origin field stands where only a typed goal specification, reference or note may hold one. */
+const misplacedOrigin = (input: {
+  readonly field: Definition
+  readonly type: O.Option<DocumentTypeName>
+  readonly path: string
+}): boolean => {
+  const { field, type, path } = input
+  if (field.name !== "from" && field.name !== "about" && field.name !== "carriedFrom") return false
+  return O.isNone(type) || (O.contains(type, "Goal") && !/^goals\/[^/]+\/SPEC\.md$/.test(path))
+}
+
+/** Whether a `from` the type no longer declares still names its origin, read against a goal or exploration. */
+const historicalFrom = (input: {
+  readonly field: Definition
+  readonly type: DocumentTypeName
+  readonly mapping: Frontmatter.Mapping
+  readonly fields: Readonly<Record<string, unknown>>
+}): boolean =>
+  input.field.name === "from" &&
+  originAction({ type: input.type, value: input.mapping.fields.from }) !== undefined &&
+  !R.has(input.fields, "from")
 
 /**
  * Every declared link field written by a document.
@@ -148,17 +246,12 @@ export const fieldEdges = (input: {
   readonly byPath: Documents
 }): ReadonlyArray<Edge.Field> => {
   const mapping = input.document.frontmatter
-  const type = O.flatMap(input.document.type, S.decodeUnknownOption(DocumentTypeName))
+  const type = O.flatMap(input.document.type, DocumentTypeName.decodeUnknownOption)
   if (!Frontmatter.guards.Mapping(mapping)) return []
   const fields: Readonly<Record<string, unknown>> = O.isSome(type) ? DocumentFrontmatter.cases[type.value].fields : {}
   return A.flatMap(linkFields, (field) => {
     const line = mapping.keys[field.name]
-    const origin = field.name === "from" || field.name === "about" || field.name === "carriedFrom"
-    if (
-      origin &&
-      line !== undefined &&
-      (O.isNone(type) || (O.contains(type, "Goal") && !/^goals\/[^/]+\/SPEC\.md$/.test(input.document.path)))
-    ) {
+    if (line !== undefined && misplacedOrigin({ field, type, path: input.document.path })) {
       return [
         Edge.cases.Field.make({
           from: input.document.path,
@@ -172,12 +265,14 @@ export const fieldEdges = (input: {
       ]
     }
     if (O.isNone(type)) return []
-    const historical =
-      field.name === "from" &&
-      originAction({ type: type.value, value: mapping.fields.from }) !== undefined &&
-      !R.has(fields, "from")
+    const historical = historicalFrom({ field, type: type.value, mapping, fields })
     return R.has(fields, field.name) || historical
-      ? edgesOf({ ...input, field, mapping, targets: historical ? ["Goal", "Exploration"] : field.targets })
+      ? edgesOf({
+          ...input,
+          field,
+          mapping,
+          targets: historical ? ["Goal", "Exploration"] : field.targets
+        })
       : []
   })
 }

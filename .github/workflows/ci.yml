@@ -7,9 +7,9 @@ on:
     branches: [main, "release/**"]
   pull_request:
   # The merge queue's own event: a group is the queue's merge of a pull request with the ones ahead of it, and the
-  # queue merges it only if this run passes. No step asks what a group changes, so every job runs in full. GitHub sends
-  # no such event while the repository has no queue (it has none until it moves to an organization: reference-grade,
-  # step 3), so until then this line changes nothing.
+  # queue merges it only if this run passes. No step asks what a group changes, so every job runs in full, forced, and
+  # writes the shared cache; the queue then pushes the group's own commit to main, whose run replays it. GitHub sends
+  # no such event while the repository has no queue.
   merge_group:
 
 permissions:
@@ -57,16 +57,19 @@ jobs:
             name: Check, test and build (all but the two longest)
             filter: --filter='!@inventory/catalog-web' --filter='!@beep/repo-cli' --filter='!@inventory/catalog-domain'
             artifact: turbo-runs-rest
-    # A push to main writes the shared cache, through the environment that alone holds the write token and that only
-    # main may use; every other run only reads it. Named only once the repository's stack wrote the cache's settings,
-    # so no run makes the environment before the stack does (packages/infra/src/TurboCache.rules.ts).
-    environment: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.TURBO_CACHE_API != '' && 'turbo-cache-write' || null }}
+    # A merge group writes the shared cache, through the environment that alone holds the write token and that only
+    # main and the queue's own branches (`gh-readonly-queue/main/*`) may use; so does a push to main the queue did not
+    # make (its pusher is not `github-merge-queue[bot]`), which no group passed. Every other run only reads it, the
+    # queue's own push to main among them: it replays what its group wrote. A pusher that is missing or named otherwise
+    # writes, as the safe side. Named only once the repository's stack wrote the cache's settings, so no run makes the
+    # environment before the stack does (packages/infra/src/TurboCache.rules.ts).
+    environment: ${{ (github.event_name == 'merge_group' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && vars.TURBO_CACHE_API != '' && 'turbo-cache-write' || null }}
     steps:
       # The whole history, so the change can be compared with the commit it started from.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .tool-versions
       - uses: oven-sh/setup-bun@v2
@@ -102,15 +105,16 @@ jobs:
           bun run --silent beep check profile rest "$BASE" > "$RUNNER_TEMP/profile.txt"
           cat "$RUNNER_TEMP/profile.txt"
           tail -n 2 "$RUNNER_TEMP/profile.txt" >> "$GITHUB_OUTPUT"
-      # The shared turbo cache (goals/ci-speed, step 9): beep-effect's Worker, team `inventory`. A push to main reads
-      # and writes; a pull request and a release branch only read; a fork's run is given no token and keeps turbo's
-      # local cache, as every run does until the repository's stack has written the settings.
+      # The shared turbo cache (goals/ci-speed, step 9): beep-effect's Worker, team `inventory`. A merge group, and a
+      # push to main the queue did not make, read and write; a pull request, the queue's push to main and a release
+      # branch only read; a fork's run is given no token and keeps turbo's local cache, as every run does until the
+      # repository's stack has written the settings.
       - name: The shared cache
         env:
           API: ${{ vars.TURBO_CACHE_API }}
           TEAM: ${{ vars.TURBO_CACHE_TEAM }}
-          TOKEN: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && secrets.TURBO_CACHE_WRITE_TOKEN || secrets.TURBO_CACHE_READ_TOKEN }}
-          MODE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'local:rw,remote:rw' || 'local:rw,remote:r' }}
+          TOKEN: ${{ (github.event_name == 'merge_group' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && secrets.TURBO_CACHE_WRITE_TOKEN || secrets.TURBO_CACHE_READ_TOKEN }}
+          MODE: ${{ (github.event_name == 'merge_group' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && 'local:rw,remote:rw' || 'local:rw,remote:r' }}
         run: bun run beep ci shared-cache
       # Through turbo: type-check, lint, the fast tests and the production build: the package tasks of `check:ci`
       # (`check packages`), without the package the `web` job checks. The root laws are the `laws` job's, the slow
@@ -119,14 +123,17 @@ jobs:
       # made tests several times slower than they are and failed them on their limits; two tasks at a time with one
       # test worker each is what four cores carry (measured: docs/standards/engineering.md, "The check on CI").
       # `--continue` runs every task even after one fails, so a red run lists everything that is wrong.
-      # A push to main runs every task again with `--force`, whatever the shared cache holds, and writes its results
-      # over what was there: a result a pull request replayed from a workstation is made again on CI at the merge, so
-      # a difference between the two turns main red (decision "what a shared cache asks", 1).
+      # A merge group runs every task again with `--force`, whatever the shared cache holds, and writes its results
+      # over what was there: a result a pull request replayed from a workstation is made again on CI before the queue
+      # merges it, so a difference between the two keeps the pull request out of main. The queue pushes to main the
+      # commit its group passed, so that push replays every task; a push to main the queue did not make forces and
+      # writes as a group does.
       # The longest properties run fewer times on a pull request (vitest.shared.ts; Benjamin's decision of
-      # 2026-11-26), and only while no cache is shared. A push leaves the variable unset, as a workstation does: turbo
-      # hashes unset apart from any value, and those two are the cache's only writers, so a pull request that set it
-      # could replay no test. Once the cache exists a pull request leaves it unset too, and pays today's counts on
-      # the tests it changed (Benjamin's decision of 2026-11-26, the second).
+      # 2026-11-26), and only while no cache is shared. A merge group and a push leave the variable unset, as a
+      # workstation does: turbo hashes unset apart from any value, and the group, a push the queue did not make and the
+      # workstation are the cache's only writers, so a pull request that set it could replay no test, and the queue's
+      # push replays its group's results only because both leave it unset. Once the cache exists a pull request leaves
+      # it unset too, and pays today's counts on the tests it changed (Benjamin's decision of 2026-11-26, the second).
       - name: Fewer property runs on a pull request, while no cache is shared
         if: ${{ github.event_name == 'pull_request' && vars.TURBO_CACHE_API == '' }}
         run: echo "PROPERTY_RUNS=short" >> "$GITHUB_ENV"
@@ -138,7 +145,7 @@ jobs:
       # A change to documents only runs none of this: the `laws` job reads documents.
       - name: Check, test and build
         if: ${{ steps.profile.outputs.documents != 'true' }}
-        run: bun run beep check packages -- ${{ matrix.filter }} --summarize --continue --concurrency=2 ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && '--force' || '' }}
+        run: bun run beep check packages -- ${{ matrix.filter }} --summarize --continue --concurrency=2 ${{ (github.event_name == 'merge_group' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
         env:
           VITEST_MAX_WORKERS: 1
       - name: Install Chromium for the static reference
@@ -149,7 +156,7 @@ jobs:
         run: bun run --cwd apps/docs test:reference
       - name: Keep the static reference screenshots
         if: ${{ !cancelled() && matrix.half == 'others' && steps.profile.outputs.documents != 'true' }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: docs-reference-screenshots
           path: apps/docs/.scratch/reference-*.png
@@ -165,7 +172,7 @@ jobs:
       # out unless told.
       - name: Keep turbo's times
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.artifact }}
           path: .turbo/runs/*.json
@@ -194,23 +201,28 @@ jobs:
             artifact: turbo-runs-documentation
     name: ${{ matrix.name }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # A merge group forces, so the root laws run uncached in every group: about fourteen minutes, which the room
+    # here has to cover or no group ever passes.
+    timeout-minutes: 30
     # A job's permissions replace the workflow's: the bans' ledgers are compared, on a push, with the last commit of the
     # branch whose run passed, so this job alone reads the runs.
     permissions:
       contents: read
       actions: read
-    # A push to main writes the shared cache, through the environment that alone holds the write token and that only
-    # main may use; every other run only reads it. Named only once the repository's stack wrote the cache's settings,
-    # so no run makes the environment before the stack does (packages/infra/src/TurboCache.rules.ts).
-    environment: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.TURBO_CACHE_API != '' && 'turbo-cache-write' || null }}
+    # A merge group writes the shared cache, through the environment that alone holds the write token and that only
+    # main and the queue's own branches (`gh-readonly-queue/main/*`) may use; so does a push to main the queue did not
+    # make (its pusher is not `github-merge-queue[bot]`), which no group passed. Every other run only reads it, the
+    # queue's own push to main among them: it replays what its group wrote. A pusher that is missing or named otherwise
+    # writes, as the safe side. Named only once the repository's stack wrote the cache's settings, so no run makes the
+    # environment before the stack does (packages/infra/src/TurboCache.rules.ts).
+    environment: ${{ (github.event_name == 'merge_group' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && vars.TURBO_CACHE_API != '' && 'turbo-cache-write' || null }}
     steps:
       # The bans' ledgers may only fall, compared with where this commit left main (their merge base): the whole
       # history is fetched so git can find it (packages/tooling/tool/cli/ledgers).
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .tool-versions
       - uses: oven-sh/setup-bun@v2
@@ -240,21 +252,22 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           BEFORE: ${{ github.event.before }}
         run: bun run beep ci ledger-base
-      # The shared turbo cache, as in `rest` above: a push to main reads and writes, a pull request and a release branch
-      # only read, and a fork's run, or any run before the repository's stack wrote the settings, keeps turbo's local
-      # cache.
+      # The shared turbo cache, as in `rest` above: a merge group, and a push to main the queue did not make, read and
+      # write; a pull request, the queue's push to main and a release branch only read; and a fork's run, or any run
+      # before the repository's stack wrote the settings, keeps turbo's local cache.
       - name: The shared cache
         env:
           API: ${{ vars.TURBO_CACHE_API }}
           TEAM: ${{ vars.TURBO_CACHE_TEAM }}
-          TOKEN: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && secrets.TURBO_CACHE_WRITE_TOKEN || secrets.TURBO_CACHE_READ_TOKEN }}
-          MODE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'local:rw,remote:rw' || 'local:rw,remote:r' }}
+          TOKEN: ${{ (github.event_name == 'merge_group' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && secrets.TURBO_CACHE_WRITE_TOKEN || secrets.TURBO_CACHE_READ_TOKEN }}
+          MODE: ${{ (github.event_name == 'merge_group' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && 'local:rw,remote:rw' || 'local:rw,remote:r' }}
         run: bun run beep ci shared-cache
-      # A push to main runs every law again with `--force`, as `rest` does its tasks. Ten at once is turbo's own default,
-      # named so the check's host budget, which bounds a run that names no width, leaves it as it was. The one law that
-      # starts vitest (`patches:prove`) runs one test file at a time, so one worker is what it always used.
+      # A merge group runs every law again with `--force`, as `rest` does its tasks, and the queue's push to main
+      # replays them. Ten at once is turbo's own default, named so the check's host budget, which bounds a run that names
+      # no width, leaves it as it was. The one law that starts vitest (`patches:prove`) runs one test file at a time, so
+      # one worker is what it always used.
       - name: Run the selected laws
-        run: bun run beep check laws --shard ${{ matrix.shard }} -- --concurrency=${{ matrix.width }} ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && '--force' || '' }}
+        run: bun run beep check laws --shard ${{ matrix.shard }} -- --concurrency=${{ matrix.width }} ${{ (github.event_name == 'merge_group' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
         env:
           VITEST_MAX_WORKERS: 1
       # The laws with a ledger that this step names, again, against the base the step above named: in the check above they compared
@@ -274,7 +287,7 @@ jobs:
       # Turbo's own time for each law (the runner's `--summarize`), kept with the run (goals/ci-speed).
       - name: Keep turbo's times
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.artifact }}
           path: .turbo/runs/*.json
@@ -287,16 +300,19 @@ jobs:
     name: Check and test the catalog's screens
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    # A push to main writes the shared cache, through the environment that alone holds the write token and that only
-    # main may use; every other run only reads it. Named only once the repository's stack wrote the cache's settings,
-    # so no run makes the environment before the stack does (packages/infra/src/TurboCache.rules.ts).
-    environment: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.TURBO_CACHE_API != '' && 'turbo-cache-write' || null }}
+    # A merge group writes the shared cache, through the environment that alone holds the write token and that only
+    # main and the queue's own branches (`gh-readonly-queue/main/*`) may use; so does a push to main the queue did not
+    # make (its pusher is not `github-merge-queue[bot]`), which no group passed. Every other run only reads it, the
+    # queue's own push to main among them: it replays what its group wrote. A pusher that is missing or named otherwise
+    # writes, as the safe side. Named only once the repository's stack wrote the cache's settings, so no run makes the
+    # environment before the stack does (packages/infra/src/TurboCache.rules.ts).
+    environment: ${{ (github.event_name == 'merge_group' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && vars.TURBO_CACHE_API != '' && 'turbo-cache-write' || null }}
     steps:
       # The whole history, so the change can be compared with the commit it started from.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .tool-versions
       - uses: oven-sh/setup-bun@v2
@@ -314,27 +330,29 @@ jobs:
           bun run --silent beep check profile web "$BASE" > "$RUNNER_TEMP/profile.txt"
           cat "$RUNNER_TEMP/profile.txt"
           tail -n 2 "$RUNNER_TEMP/profile.txt" >> "$GITHUB_OUTPUT"
-      # The shared turbo cache (goals/ci-speed, step 9): beep-effect's Worker, team `inventory`. A push to main reads
-      # and writes; a pull request and a release branch only read; a fork's run is given no token and keeps turbo's
-      # local cache, as every run does until the repository's stack has written the settings.
+      # The shared turbo cache (goals/ci-speed, step 9): beep-effect's Worker, team `inventory`. A merge group, and a
+      # push to main the queue did not make, read and write; a pull request, the queue's push to main and a release
+      # branch only read; a fork's run is given no token and keeps turbo's local cache, as every run does until the
+      # repository's stack has written the settings.
       - name: The shared cache
         env:
           API: ${{ vars.TURBO_CACHE_API }}
           TEAM: ${{ vars.TURBO_CACHE_TEAM }}
-          TOKEN: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && secrets.TURBO_CACHE_WRITE_TOKEN || secrets.TURBO_CACHE_READ_TOKEN }}
-          MODE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'local:rw,remote:rw' || 'local:rw,remote:r' }}
+          TOKEN: ${{ (github.event_name == 'merge_group' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && secrets.TURBO_CACHE_WRITE_TOKEN || secrets.TURBO_CACHE_READ_TOKEN }}
+          MODE: ${{ (github.event_name == 'merge_group' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && 'local:rw,remote:rw' || 'local:rw,remote:r' }}
         run: bun run beep ci shared-cache
       # The longest properties run fewer times on a pull request (vitest.shared.ts; Benjamin's decision of
-      # 2026-11-26), and only while no cache is shared. A push leaves the variable unset, as a workstation does: turbo
-      # hashes unset apart from any value, and those two are the cache's only writers, so a pull request that set it
-      # could replay no test. Once the cache exists a pull request leaves it unset too, and pays today's counts on
-      # the tests it changed (Benjamin's decision of 2026-11-26, the second).
+      # 2026-11-26), and only while no cache is shared. A merge group and a push leave the variable unset, as a
+      # workstation does: turbo hashes unset apart from any value, and the group, a push the queue did not make and the
+      # workstation are the cache's only writers, so a pull request that set it could replay no test, and the queue's
+      # push replays its group's results only because both leave it unset. Once the cache exists a pull request leaves
+      # it unset too, and pays today's counts on the tests it changed (Benjamin's decision of 2026-11-26, the second).
       - name: Fewer property runs on a pull request, while no cache is shared
         if: ${{ github.event_name == 'pull_request' && vars.TURBO_CACHE_API == '' }}
         run: echo "PROPERTY_RUNS=short" >> "$GITHUB_ENV"
       - name: Check, lint and test
         if: ${{ steps.profile.outputs.run != 'false' }}
-        run: bunx turbo run check lint test --filter=@inventory/catalog-web --summarize --continue --concurrency=2 ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && '--force' || '' }}
+        run: bunx turbo run check lint test --filter=@inventory/catalog-web --summarize --continue --concurrency=2 ${{ (github.event_name == 'merge_group' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
         env:
           VITEST_MAX_WORKERS: 1
       # Turbo's own time for each task of this job (`--summarize` writes it), kept with the run: what a change to
@@ -342,7 +360,7 @@ jobs:
       # out unless told.
       - name: Keep turbo's times
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: turbo-runs-web
           path: .turbo/runs/*.json
@@ -377,16 +395,19 @@ jobs:
     # The app's slow tests alone took 14 min 47 s on 2026-12-01, so 15 cancelled the job after they passed and before
     # the data grid ran (Benjamin chose 25).
     timeout-minutes: 25
-    # A push to main writes the shared cache, through the environment that alone holds the write token and that only
-    # main may use; every other run only reads it. Named only once the repository's stack wrote the cache's settings,
-    # so no run makes the environment before the stack does (packages/infra/src/TurboCache.rules.ts).
-    environment: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.TURBO_CACHE_API != '' && 'turbo-cache-write' || null }}
+    # A merge group writes the shared cache, through the environment that alone holds the write token and that only
+    # main and the queue's own branches (`gh-readonly-queue/main/*`) may use; so does a push to main the queue did not
+    # make (its pusher is not `github-merge-queue[bot]`), which no group passed. Every other run only reads it, the
+    # queue's own push to main among them: it replays what its group wrote. A pusher that is missing or named otherwise
+    # writes, as the safe side. Named only once the repository's stack wrote the cache's settings, so no run makes the
+    # environment before the stack does (packages/infra/src/TurboCache.rules.ts).
+    environment: ${{ (github.event_name == 'merge_group' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && vars.TURBO_CACHE_API != '' && 'turbo-cache-write' || null }}
     steps:
       # The whole history, as these tests had it when they ran in the one check job.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .tool-versions
       - uses: oven-sh/setup-bun@v2
@@ -404,22 +425,23 @@ jobs:
           bun run --silent beep check profile slow "$BASE" > "$RUNNER_TEMP/profile.txt"
           cat "$RUNNER_TEMP/profile.txt"
           tail -n 2 "$RUNNER_TEMP/profile.txt" >> "$GITHUB_OUTPUT"
-      # The shared turbo cache (goals/ci-speed, step 9): beep-effect's Worker, team `inventory`. A push to main reads
-      # and writes; a pull request and a release branch only read; a fork's run is given no token and keeps turbo's
-      # local cache, as every run does until the repository's stack has written the settings.
+      # The shared turbo cache (goals/ci-speed, step 9): beep-effect's Worker, team `inventory`. A merge group, and a
+      # push to main the queue did not make, read and write; a pull request, the queue's push to main and a release
+      # branch only read; a fork's run is given no token and keeps turbo's local cache, as every run does until the
+      # repository's stack has written the settings.
       - name: The shared cache
         env:
           API: ${{ vars.TURBO_CACHE_API }}
           TEAM: ${{ vars.TURBO_CACHE_TEAM }}
-          TOKEN: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && secrets.TURBO_CACHE_WRITE_TOKEN || secrets.TURBO_CACHE_READ_TOKEN }}
-          MODE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'local:rw,remote:rw' || 'local:rw,remote:r' }}
+          TOKEN: ${{ (github.event_name == 'merge_group' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && secrets.TURBO_CACHE_WRITE_TOKEN || secrets.TURBO_CACHE_READ_TOKEN }}
+          MODE: ${{ (github.event_name == 'merge_group' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && 'local:rw,remote:rw' || 'local:rw,remote:r' }}
         run: bun run beep ci shared-cache
       # Two test workers, not one: the app's slow files ran one after another, 602 s of tests in a 676 s task with
       # three of the four cores idle once the CLI's slow tests ended (run 47050687871). Two tasks with two workers
       # each is the four cores (goals/ci-speed, step 15).
       - name: The slow tests and the live one
         if: ${{ steps.profile.outputs.run != 'false' }}
-        run: bunx turbo run ${{ matrix.tasks }} ${{ matrix.filter }} --summarize --continue --concurrency=2 ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && '--force' || '' }}
+        run: bunx turbo run ${{ matrix.tasks }} ${{ matrix.filter }} --summarize --continue --concurrency=2 ${{ (github.event_name == 'merge_group' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
         env:
           VITEST_MAX_WORKERS: 2
           SLOW_SHARD: ${{ matrix.half }}
@@ -441,7 +463,7 @@ jobs:
       # out unless told.
       - name: Keep turbo's times
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.artifact }}
           path: .turbo/runs/*.json
@@ -460,10 +482,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .tool-versions
       - uses: oven-sh/setup-bun@v2
@@ -532,19 +554,23 @@ jobs:
   # proofs, the search and the mutants rerun when the model's files, its stories or proofs, the mutants, the kernel,
   # the pinned library or a version the lockfile resolves for the package change; the fold reruns on any change to
   # the web package or what it imports. The four start at once, a runner each: the proofs, the search, the
-  # fold and the mutants. Their results are in the shared cache with everything else, written by main's
-  # pushes and the workstation, so a pull request that leaves those files alone, or whose commit passed them
-  # locally, replays them in seconds. The search is the exception: its hash holds `CI` (under CI it writes no lock),
-  # so it replays what a push to main wrote and never a workstation's run without `CI=true`. Main does not force
-  # them: every night they run again with nothing replayed and every mutant (proofs-nightly.yml).
+  # fold and the mutants. Their results are in the shared cache with everything else, written by merge groups (and a
+  # push to main the queue did not make) and the workstation, so a pull request that leaves those files alone, or whose
+  # commit passed them locally, replays them in seconds. The search is the exception: its hash holds `CI` (under CI it
+  # writes no lock), so it replays what a merge group wrote and never a workstation's run without `CI=true`. No run of
+  # this workflow forces them, the group included: every night they run again with nothing replayed and every mutant
+  # (proofs-nightly.yml).
   model:
     name: ${{ matrix.name }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    # A push to main writes the shared cache, through the environment that alone holds the write token and that only
-    # main may use; every other run only reads it. Named only once the repository's stack wrote the cache's settings,
-    # so no run makes the environment before the stack does (packages/infra/src/TurboCache.rules.ts).
-    environment: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.TURBO_CACHE_API != '' && 'turbo-cache-write' || null }}
+    # A merge group writes the shared cache, through the environment that alone holds the write token and that only
+    # main and the queue's own branches (`gh-readonly-queue/main/*`) may use; so does a push to main the queue did not
+    # make (its pusher is not `github-merge-queue[bot]`), which no group passed. Every other run only reads it, the
+    # queue's own push to main among them: it replays what its group wrote. A pusher that is missing or named otherwise
+    # writes, as the safe side. Named only once the repository's stack wrote the cache's settings, so no run makes the
+    # environment before the stack does (packages/infra/src/TurboCache.rules.ts).
+    environment: ${{ (github.event_name == 'merge_group' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && vars.TURBO_CACHE_API != '' && 'turbo-cache-write' || null }}
     strategy:
       # One part failing does not stop the others: a red run says everything that is wrong.
       fail-fast: false
@@ -572,10 +598,10 @@ jobs:
             profile: fold
     steps:
       # The whole history, so the change can be compared with the commit it started from.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .tool-versions
       - uses: oven-sh/setup-bun@v2
@@ -593,20 +619,22 @@ jobs:
           bun run --silent beep check profile ${{ matrix.profile }} "$BASE" > "$RUNNER_TEMP/profile.txt"
           cat "$RUNNER_TEMP/profile.txt"
           tail -n 2 "$RUNNER_TEMP/profile.txt" >> "$GITHUB_OUTPUT"
-      # The shared turbo cache (goals/ci-speed, step 9): beep-effect's Worker, team `inventory`. A push to main reads
-      # and writes; a pull request and a release branch only read; a fork's run is given no token and keeps turbo's
-      # local cache, as every run does until the repository's stack has written the settings.
+      # The shared turbo cache (goals/ci-speed, step 9): beep-effect's Worker, team `inventory`. A merge group, and a
+      # push to main the queue did not make, read and write; a pull request, the queue's push to main and a release
+      # branch only read; a fork's run is given no token and keeps turbo's local cache, as every run does until the
+      # repository's stack has written the settings.
       - name: The shared cache
         env:
           API: ${{ vars.TURBO_CACHE_API }}
           TEAM: ${{ vars.TURBO_CACHE_TEAM }}
-          TOKEN: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && secrets.TURBO_CACHE_WRITE_TOKEN || secrets.TURBO_CACHE_READ_TOKEN }}
-          MODE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'local:rw,remote:rw' || 'local:rw,remote:r' }}
+          TOKEN: ${{ (github.event_name == 'merge_group' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && secrets.TURBO_CACHE_WRITE_TOKEN || secrets.TURBO_CACHE_READ_TOKEN }}
+          MODE: ${{ (github.event_name == 'merge_group' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && 'local:rw,remote:rw' || 'local:rw,remote:r' }}
         run: bun run beep ci shared-cache
       # The search of the catalog's model walks less on a pull request (`PROPERTY_RUNS=short`, read by its test,
-      # packages/catalog/domain/test/Catalog.verify.test.ts); a push to main and the nightly leave the variable unset
-      # and search everything (Benjamin, 2026-12-03: goals/ci-speed, step 17). Only this part sets it, so the proofs'
-      # and the fold's hashes stay those main writes, and the search's own hash holds it (its `env` in turbo.json).
+      # packages/catalog/domain/test/Catalog.verify.test.ts); a merge group, a push and the nightly leave the variable
+      # unset and search everything (Benjamin, 2026-12-03: goals/ci-speed, step 17). Only this part sets it, so the
+      # proofs' and the fold's hashes stay those the merge group writes, and the search's own hash holds it (its `env`
+      # in turbo.json).
       - name: A smaller search on a pull request
         if: ${{ github.event_name == 'pull_request' && matrix.part == 'verify' }}
         run: echo "PROPERTY_RUNS=short" >> "$GITHUB_ENV"
@@ -619,7 +647,7 @@ jobs:
       # out unless told.
       - name: Keep turbo's times
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: turbo-runs-${{ matrix.part }}
           path: .turbo/runs/*.json
@@ -653,10 +681,10 @@ jobs:
     timeout-minutes: 20
     steps:
       # The whole history, so the change can be compared with the commit it started from.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .tool-versions
       - uses: oven-sh/setup-bun@v2

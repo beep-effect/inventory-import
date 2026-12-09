@@ -22,12 +22,15 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../internal/identity.ts"
 import {
   Footer,
+  Harness,
   NamedPlace,
   Packet,
   PacketFromPath,
@@ -35,10 +38,7 @@ import {
   Role,
   Session,
   SessionFacts,
-  footerWord,
-  harnessOwnName,
-  harnessWords,
-  roleWords
+  footerWord
 } from "./Provenance.schema.ts"
 
 /**
@@ -74,11 +74,12 @@ const commentSafe = (json: string): string =>
  */
 const FooterTwin = S.String.pipe(
   S.decodeTo(S.String, SchemaTransformation.transform({ decode: identity, encode: commentSafe })),
-  S.decodeTo(S.fromJsonString(Footer, { space: 2 }))
+  S.decodeTo(S.fromJsonString(Footer, { space: 2 })),
+  withStatics((schema) => ({
+    decodeUnknownOption: S.decodeUnknownOption(schema),
+    encodeEffect: S.encodeEffect(schema)
+  }))
 )
-const encodeTwin = S.encodeEffect(FooterTwin)
-const decodeTwin = S.decodeUnknownOption(FooterTwin)
-const sameSession = S.toEquivalence(Session)
 
 /**
  * A body as GitHub may hand it back after an edit in the browser: one kind of line ending.
@@ -159,13 +160,13 @@ const sessionItem = (session: Session): ReadonlyArray<string> => {
     pipe(
       session.sessionName,
       O.filter((name) => name !== title),
-      O.map((name) => `${harnessOwnName(session.harness)} "${inlineText(name)}"`)
+      O.map((name) => `${Harness.harnessOwnName(session.harness)} "${inlineText(name)}"`)
     ),
     O.some(
-      `${code(harnessWords(session.harness))} (${session.entrypoint.pipe(footerWord, entrypointText, inlineText)})`
+      `${code(Harness.harnessWords(session.harness))} (${session.entrypoint.pipe(footerWord, entrypointText, inlineText)})`
     ),
     O.some(session.model.pipe(footerWord, code)),
-    O.some(roleWords(session.role))
+    O.some(Role.roleWords(session.role))
   ])
   // The backslash is a hard line break: GitHub shows the second line under the title, inside the same item.
   return [`  - **${inlineText(title)}**\\`, `    ${A.join(parts, " · ")}`]
@@ -209,7 +210,7 @@ export const visibleLines = (footer: Footer): ReadonlyArray<string> => {
 export const renderFooter = Effect.fn("Provenance.renderFooter")(function* (
   footer: Footer
 ): Effect.fn.Return<string, S.SchemaError> {
-  const twin = yield* encodeTwin(footer)
+  const twin = yield* FooterTwin.encodeEffect(footer)
   return `${RULE}${START_MARKER}\n${A.join(visibleLines(footer), "\n")}\n\n${TWIN_OPEN}${twin}${TWIN_CLOSE}\n${END_MARKER}\n`
 })
 
@@ -270,7 +271,7 @@ export const findFooter = (raw: string): O.Option<FooterPlace> => {
  *
  * @category converting
  */
-export const readTwin = (place: FooterPlace): O.Option<Footer> => O.flatMap(place.twin, decodeTwin)
+export const readTwin = (place: FooterPlace): O.Option<Footer> => O.flatMap(place.twin, FooterTwin.decodeUnknownOption)
 
 /**
  * A body with its footer taken out: the text before it, then whatever followed the end marker.
@@ -341,9 +342,9 @@ export const packetsOf = (paths: ReadonlyArray<string>): ReadonlyArray<Packet> =
   pipe(
     A.filterMap(
       paths,
-      Filter.fromPredicateOption((path) => S.decodeOption(PacketFromPath)(path))
+      Filter.fromPredicateOption((path) => PacketFromPath.decodeOption(path))
     ),
-    A.dedupeWith(S.toEquivalence(Packet)),
+    A.dedupeWith(Packet.equivalence),
     A.sort(Order.mapInput(Order.String, packetText))
   )
 
@@ -376,7 +377,7 @@ class StampContext extends S.Opaque<StampContext, { readonly brand: unique symbo
 
 /** A line with its titles taken out, for a clone that publishes none. */
 const untitled = (session: Session): Session =>
-  Session.make({ ...session, threadTitle: O.none(), sessionName: O.none() })
+  Session.make(Struct.assign(session, { threadTitle: O.none(), sessionName: O.none() }))
 
 /**
  * The footer after a stamp: the existing one's sessions with the current session added newest first, or its line
@@ -441,7 +442,7 @@ export const merged: {
   const existing = O.match(self, { onNone: () => A.empty<Session>(), onSome: (footer) => footer.sessions })
   const key = keyOf(context.facts)
   const matches = (session: Session) => O.makeEquivalence(Str.Equivalence)(keyOf(session), key)
-  const fresh = Session.make({ ...context.facts, role: context.role, stampedAt: context.now })
+  const fresh = Session.make(Struct.assign(context.facts, { role: context.role, stampedAt: context.now }))
   const found = O.flatMap(A.findFirstIndex(existing, matches), (index) =>
     O.map(A.get(existing, index), (old) => ({ index, old }))
   )
@@ -459,9 +460,9 @@ export const merged: {
         role: old.role === "Opened" ? "Opened" : context.role,
         stampedAt: old.stampedAt
       })
-      return sameSession(refreshed, old)
+      return Session.equivalence(refreshed, old)
         ? existing
-        : A.prepend(A.remove(existing, index), Session.make({ ...refreshed, stampedAt: context.now }))
+        : A.prepend(A.remove(existing, index), Session.make(Struct.assign(refreshed, { stampedAt: context.now })))
     }
   })
   return Footer.make({

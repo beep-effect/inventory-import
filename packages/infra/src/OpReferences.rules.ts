@@ -20,6 +20,8 @@ import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { PlanSource, StagePlan, TestPassword } from "./Stage.schema.ts"
 import { previewPasswordVariable, stagingPasswordVariable, testPasswordOf } from "./StagePlan.rules.ts"
 import { $I } from "./internal/identity.ts"
@@ -71,7 +73,10 @@ export const EnvLine = S.Trim.pipe(
       encode: ({ name, value }) => `${name}=${value}`
     })
   ),
-  $I.annotate("EnvLine", { description: "An env-file line read as its name and value" })
+  $I.annotate("EnvLine", { description: "An env-file line read as its name and value" }),
+  withStatics((schema) => ({
+    decodeResult: S.decodeResult(schema)
+  }))
 )
 
 export type EnvLine = typeof EnvLine.Type
@@ -127,7 +132,12 @@ const QuotedReference = S.String.check(S.isPattern(/^"op:\/\/[^<>"/]+\/[^<>"/]+\
  * @category models
  */
 export const ReferenceValue = S.Union([BareReference, QuotedReference]).pipe(
-  $I.annotate("ReferenceValue", { description: "A bare or quoted 1Password reference from an env file" })
+  $I.annotate("ReferenceValue", { description: "A bare or quoted 1Password reference from an env file" }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema),
+    decodeResult: S.decodeResult(schema),
+    encodeResult: S.encodeResult(schema)
+  }))
 )
 
 export type ReferenceValue = typeof ReferenceValue.Type
@@ -159,13 +169,13 @@ export const referencesIn = (input: {
   readonly text: string
   readonly names: ReadonlyArray<string>
 }): Record<string, string> => {
-  const lines = A.filterMap(Str.split("\n")(input.text), (line) => S.decodeResult(EnvLine)(line))
+  const lines = A.filterMap(Str.split("\n")(input.text), (line) => EnvLine.decodeResult(line))
   return R.getSomes(
     R.fromEntries(
       A.map(input.names, (name) => [
         name,
         A.findLast(lines, (line) => line.name === name).pipe(
-          O.flatMap((line) => S.decodeOption(ReferenceValue)(line.value))
+          O.flatMap((line) => ReferenceValue.decodeOption(line.value))
         )
       ])
     )

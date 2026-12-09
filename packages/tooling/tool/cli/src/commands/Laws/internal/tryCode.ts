@@ -27,6 +27,7 @@ import * as Str from "effect/String"
 import { parseSync } from "oxc-parser"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../../internal/identity.ts"
 import type { Stopped } from "./budget.ts"
@@ -153,9 +154,9 @@ class StringValued extends S.Opaque<StringValued, { readonly brand: unique symbo
   S.Struct({ value: S.String }).pipe(
     $I.annotate("StringValued", { description: "A node of the syntax tree whose value is a text" })
   )
-) {}
-
-const decodeStringValued = S.decodeUnknownOption(StringValued)
+) {
+  static readonly decodeUnknownOption = S.decodeUnknownOption(StringValued)
+}
 
 /**
  * The text `value` of a node, read through its schema; none when the node holds no text there (goals/schema-and-unions,
@@ -163,7 +164,8 @@ const decodeStringValued = S.decodeUnknownOption(StringValued)
  *
  * @category getters
  */
-export const stringValueOf = (node: Node): O.Option<string> => O.map(decodeStringValued(node), ({ value }) => value)
+export const stringValueOf = (node: Node): O.Option<string> =>
+  O.map(StringValued.decodeUnknownOption(node), ({ value }) => value)
 
 /**
  * A module specifier's text, or "" when the node holds none.
@@ -254,7 +256,14 @@ export const children = (node: Node): ReadonlyArray<Node> =>
  * @category models
  */
 export const TryForm = LiteralKit(["Catch", "Finally", "Both"]).pipe(
-  $I.annotate("TryForm", { description: "Which clauses appear beside the try block" })
+  $I.annotate("TryForm", { description: "Which clauses appear beside the try block" }),
+  withStatics((schema) => ({
+    formWords: schema.match({
+      Catch: () => "with a catch",
+      Finally: () => "with a finally",
+      Both: () => "with a catch and a finally"
+    })
+  }))
 )
 export type TryForm = typeof TryForm.Type
 export declare namespace TryForm {
@@ -588,13 +597,17 @@ const examplesOf: {
   })
 })
 
+/** The ranges of plain characters a word is made of, each its first and last. */
+const wordRanges: ReadonlyArray<readonly [string, string]> = [
+  ["0", "9"],
+  ["A", "Z"],
+  ["a", "z"],
+  ["_", "_"],
+  ["$", "$"]
+]
+
 const isWordChar = (char: string): boolean =>
-  (char >= "0" && char <= "9") ||
-  (char >= "A" && char <= "Z") ||
-  (char >= "a" && char <= "z") ||
-  char === "_" ||
-  char === "$" ||
-  char > "\x7f"
+  A.some(wordRanges, ([first, last]) => char >= first && char <= last) || char > "\x7f"
 const isSpace = (char: string): boolean => char === " " || char === "\t" || char === "\r" || char === "\n"
 
 /** What a `/` may follow to start a regular expression, not a division: a mark that opens or joins, or a keyword. */
@@ -683,6 +696,17 @@ const pastBlock: {
     forwardTo(code, at + 2, (offset) => charAt(code, offset) === "*" && charAt(code, offset + 1) === "/") + 2
 )
 
+/** Whether a regular expression goes on at `offset`: not at the end, a line's end or a closing `/` outside a class. */
+const regexGoesOn = ({
+  code,
+  offset,
+  inClass
+}: {
+  readonly code: string
+  readonly offset: number
+  readonly inClass: boolean
+}): boolean => offset < code.length && charAt(code, offset) !== "\n" && (inClass || charAt(code, offset) !== "/")
+
 /**
  * Past a regular expression that opens at `at`: to its closing `/` outside a class (`[/]`), never past its line, so a
  * quote or a `try` in it is neither a string nor a statement.
@@ -693,7 +717,7 @@ const pastRegex: {
 } = dual(2, (code: string, at: number): number => {
   let offset = at + 1
   let inClass = false
-  while (offset < code.length && charAt(code, offset) !== "\n" && (inClass || charAt(code, offset) !== "/")) {
+  while (regexGoesOn({ code, offset, inClass })) {
     const char = charAt(code, offset)
     inClass = char === "[" || (inClass && char !== "]")
     offset += char === "\\" ? 2 : 1

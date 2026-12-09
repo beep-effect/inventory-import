@@ -1,4 +1,11 @@
+/**
+ * The properties and directions that order a table’s rows.
+ *
+ * @packageDocumentation
+ */
+
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
@@ -54,7 +61,7 @@ export declare namespace SortDirection {
    * @category type-level
    * @since 0.0.0
    */
-  export type Encoded = typeof SortDirection.Encoded
+  export type Encoded = "Asc" | "Desc"
 }
 
 /**
@@ -75,7 +82,12 @@ export class PropertyOrdering extends S.Opaque<PropertyOrdering, { readonly bran
       description: "One key of a sort: a property and, optionally, the direction to sort it in."
     })
   )
-) {}
+) {
+  /** The direction used to compare rows, ascending when the caller leaves it unspecified. */
+  static directionOf(ordering: PropertyOrdering): SortDirection {
+    return O.contains(ordering.direction, SortDirection.Enum.Desc) ? SortDirection.Enum.Desc : SortDirection.Enum.Asc
+  }
+}
 
 /**
  * Companion namespace for {@link PropertyOrdering}.

@@ -19,12 +19,11 @@ import {
   AuthAccountRow,
   InvitationRow,
   MemberRow,
+  OperatorActionRow,
   OrganizationRoleRow,
   OrganizationRow,
   RateLimitRow,
-  OperatorActionRow,
   SessionRow,
-  SubscriptionRow,
   TeamMemberRow,
   TeamRow,
   UserRow,
@@ -42,7 +41,6 @@ const rows = {
   teamMember: TeamMemberRow,
   rateLimit: RateLimitRow,
   session: SessionRow,
-  subscription: SubscriptionRow,
   user: UserRow,
   verification: VerificationRow
 }

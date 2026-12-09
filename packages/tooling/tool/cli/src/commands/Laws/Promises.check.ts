@@ -61,13 +61,13 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import type { RepoError } from "../../Cli.errors.ts"
-import { scratchpadFolder } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
-import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
-import { unreadSentence } from "./internal/budget.ts"
+import { Unread } from "./internal/budget.ts"
 import { silencings } from "./internal/directives.ts"
 import { codeFiles, unreadFindingCase } from "./internal/listed.ts"
 import { oxlintReport } from "./internal/oxlintReport.ts"
@@ -77,12 +77,12 @@ import { checkedPromises } from "./internal/promiseTypes.ts"
 
 /**
  * What is not read, each from the root, a folder with its closing slash: the agent skills, copied as published and run
- * by nothing; the scratchpad, where this law applies when an experiment graduates into a package; and the Alchemy
+ * by nothing; and the Alchemy
  * packages kept as files, held byte for byte to their source by `bun run beep vendor alchemy check` (`vendor/`).
  *
  * @category constants
  */
-export const promisesLeftOut: ReadonlyArray<string> = [".agents/", `${scratchpadFolder}/`, "vendor/"]
+export const promisesLeftOut: ReadonlyArray<string> = [".agents/", "vendor/"]
 
 /**
  * Where a platform calls in and takes a Promise, with what calls it: the only files that may run an Effect as a
@@ -169,6 +169,10 @@ const Profile = S.fromJsonString(
       "typescript/no-misused-promises": S.Literal("error")
     }).pipe(S.annotateKey({ description: "The three typed rules, each an error" }))
   }).pipe($I.annotate("PromisesProfile", { description: "The typed half of the Promise ban, as it must be" }))
+).pipe(
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
 )
 
 /** Whether a directive turns one of the typed rules off: it names one, under either plugin's spelling, or none. */
@@ -230,7 +234,35 @@ export const PromiseFinding = S.TaggedUnion({
 }).pipe(
   $I.annotate("PromiseFinding", {
     description: "No Promise is written, or a refusal and each place one is, or why that could not be told"
-  })
+  }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints.
+     *
+     * @category rendering
+     */
+    promiseSentence: schema.match({
+      Clean: () => out(`promises:check OK  no Promise is written (${notRead})`),
+      Broken: () => err(`promises:check FAIL  a Promise is written. Write what each line says instead (${notRead}):`),
+      Unfinished: () => err(`promises:check FAIL  the law could not finish its checks (${notRead}):`),
+      Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
+      At: ({ place, use }) => err(`${place}  ${PromiseUse.insteadOf(use)}`),
+      Unread: ({ place, why }) => err(`${place}  ${why}`),
+      Typed: ({ note, place }) =>
+        err(`${place}  a value typed as a Promise: ${note}. Write the Effect that does the work`),
+      Checked: ({ code, place }) =>
+        err(
+          `${place}  a value typed as a Promise that no slot asks for (${code}): write the Effect that does the work, with Effect.tryPromise where a platform hands the Promise`
+        ),
+      Unchecked: ({ file, why }) =>
+        err(`${file}  TypeScript's checker could not read it, so its Promises are not known: ${why}`),
+      Silenced: ({ directive, place }) =>
+        err(`${place}  a comment that turns a typed Promise rule off (${directive}): no comment does. Remove it`),
+      Loosened: ({ why }) => err(`  ${promisesProfile} is not the profile this law holds: ${why}`),
+      Skipped: ({ handed, read }) =>
+        err(`  oxlint read ${read} of the ${handed} files it was handed for the typed rules: none may be passed over`)
+    })
+  }))
 )
 
 export type PromiseFinding = typeof PromiseFinding.Type
@@ -524,45 +556,6 @@ export declare namespace PromiseFinding {
     | Unread.Encoded
 }
 
-/** What each use is, and what to write instead. */
-const insteadOf: (use: PromiseUse) => string = PromiseUse.match({
-  Async: () =>
-    "an async function: write an Effect.fn, with Effect.tryPromise at the edge where a platform hands a Promise",
-  Await: () => "an await: yield* an Effect in an Effect.fn",
-  New: () => "a new Promise: write Effect.callback or a Deferred",
-  Static: () => "a call of Promise.*: write Effect.all, Effect.forEach, Effect.race or Effect.succeed",
-  Type: () => "a Promise type: type the Effect, and let only an entry point hand a Promise to the platform",
-  Chain: () => "a .then, .catch or .finally on a promise: write Effect.map, Effect.catch or Effect.ensuring",
-  Run: () => "an Effect run as a Promise: run it at an entry point (promiseEntryPoints), or yield* it",
-  Value: () => "Promise taken as a value, to be called or made under another name: write the Effect that does the work"
-})
-
-/**
- * The line each finding prints.
- *
- * @category formatting
- */
-export const promiseSentence: (finding: PromiseFinding) => Line = PromiseFinding.match({
-  Clean: () => out(`promises:check OK  no Promise is written (${notRead})`),
-  Broken: () => err(`promises:check FAIL  a Promise is written. Write what each line says instead (${notRead}):`),
-  Unfinished: () => err(`promises:check FAIL  the law could not finish its checks (${notRead}):`),
-  Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
-  At: ({ place, use }) => err(`${place}  ${insteadOf(use)}`),
-  Unread: ({ place, why }) => err(`${place}  ${why}`),
-  Typed: ({ note, place }) => err(`${place}  a value typed as a Promise: ${note}. Write the Effect that does the work`),
-  Checked: ({ code, place }) =>
-    err(
-      `${place}  a value typed as a Promise that no slot asks for (${code}): write the Effect that does the work, with Effect.tryPromise where a platform hands the Promise`
-    ),
-  Unchecked: ({ file, why }) =>
-    err(`${file}  TypeScript's checker could not read it, so its Promises are not known: ${why}`),
-  Silenced: ({ directive, place }) =>
-    err(`${place}  a comment that turns a typed Promise rule off (${directive}): no comment does. Remove it`),
-  Loosened: ({ why }) => err(`  ${promisesProfile} is not the profile this law holds: ${why}`),
-  Skipped: ({ handed, read }) =>
-    err(`  oxlint read ${read} of the ${handed} files it was handed for the typed rules: none may be passed over`)
-})
-
 /** What the typed rules say of one place: its file, its line, and their words. */
 interface TypedPlace {
   readonly file: string
@@ -583,7 +576,7 @@ const typedUses = Effect.fn("Promises.typedUses")(function* (
 > {
   const repo = yield* Repo
   const written = yield* repo.text(repo.join(repo.root, promisesProfile))
-  const profile = S.decodeOption(Profile, { onExcessProperty: "error" })(written)
+  const profile = Profile.decodeOption(written, { onExcessProperty: "error" })
   const none = A.empty<TypedPlace>()
   if (O.isNone(profile)) {
     return {
@@ -669,7 +662,7 @@ export const promises = Effect.fn("Promises.promises")(function* (): Effect.fn.R
           return A.of(
             PromiseFinding.cases.Unread.make({
               place: `${file}:${read.line}`,
-              why: unreadSentence(read.unread)
+              why: Unread.unreadSentence(read.unread)
             })
           )
         }

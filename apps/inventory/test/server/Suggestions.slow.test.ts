@@ -28,6 +28,7 @@ import { ProposalReading } from "@inventory/catalog-contract/Import/values/Propo
 import { ProposalEvidence } from "@inventory/catalog-contract/Import/values/ProposalEvidence.value"
 import { SuggestionAnswer } from "@inventory/catalog-contract/Import/values/SuggestionAnswer.value"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+import { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
@@ -70,7 +71,7 @@ layer(TypedApp)("suggestions for an import", (it) => {
       const first = yield* client.imports.suggest({ params: { id: staged.id } }).pipe(marcus)
       expect(SuggestionAnswer.guards.Rules(first.answeredBy)).toBe(true)
       expect(
-        A.map(first.made, (s) => (s.kind === "Column" ? [] : [s.rowId, s.kind, s.to, s.by.kind, s.confidence]))
+        A.map(first.made, (s) => (Suggestion.guards.Column(s) ? [] : [s.rowId, s.kind, s.to, s.by.kind, s.confidence]))
       ).toEqual([
         ["row-7", "Name", "Nylon Coil", "Rule", "Low"],
         ["row-83", "Name", "Copper Plate 1/4in", "Rule", "Low"]
@@ -87,7 +88,9 @@ layer(TypedApp)("suggestions for an import", (it) => {
         .get({ query: { row: [RowId.make("row-7")] }, params: { id: staged.id } })
         .pipe(marcus)
       expect(view.suggestions).toEqual(first.suggestions)
-      const forRow = O.getOrThrow(A.findFirst(view.suggestions, (one) => one.kind === "Name" && one.rowId === "row-7"))
+      const forRow = O.getOrThrow(
+        A.findFirst(view.suggestions, (one) => Suggestion.guards.Name(one) && one.rowId === "row-7")
+      )
       expect(view.rowDetails).toMatchObject([
         {
           id: "row-7",

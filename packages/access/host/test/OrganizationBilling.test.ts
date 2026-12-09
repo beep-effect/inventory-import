@@ -42,12 +42,12 @@ it("turns on only for a pair of op:// references", () => {
 })
 
 it("refuses a live key and accepts a test key", () => {
-  expect(Result.isFailure(S.decodeUnknownResult(StripeSecretSetting)("sk_live_refused"))).toBe(true)
-  expect(Result.isFailure(S.decodeUnknownResult(StripeSecretSetting)("rk_live_refused"))).toBe(true)
-  assertSuccess(S.decodeUnknownResult(StripeSecretSetting)(""), O.none())
-  assertSuccess(S.decodeUnknownResult(WebhookSecretSetting)(""), O.none())
-  const testKey = S.decodeUnknownResult(StripeSecretSetting)("sk_test_configured")
-  const webhook = S.decodeUnknownResult(WebhookSecretSetting)("whsec_configured")
+  expect(Result.isFailure(S.decodeResult(StripeSecretSetting)("sk_live_refused"))).toBe(true)
+  expect(Result.isFailure(S.decodeResult(StripeSecretSetting)("rk_live_refused"))).toBe(true)
+  assertSuccess(S.decodeResult(StripeSecretSetting)(""), O.none())
+  assertSuccess(S.decodeResult(WebhookSecretSetting)(""), O.none())
+  const testKey = S.decodeResult(StripeSecretSetting)("sk_test_configured")
+  const webhook = S.decodeResult(WebhookSecretSetting)("whsec_configured")
   expect(Result.isSuccess(testKey)).toBe(true)
   expect(Result.isSuccess(webhook)).toBe(true)
   if (Result.isFailure(testKey) || Result.isFailure(webhook)) return

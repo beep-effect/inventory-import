@@ -1,7 +1,12 @@
+/**
+ * Comparison, membership, null tests and logical filters for table rows.
+ *
+ * @packageDocumentation
+ */
+
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 
-/** Comparison, membership, null tests and logical filters for table rows. */
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../../internal/identity.ts"
@@ -407,7 +412,9 @@ export declare namespace EndsWith {
   }
 }
 
-const suspendedObjectFilter = S.suspend((): S.Codec<ObjectFilter, ObjectFilter.Encoded> => ObjectFilter)
+type RecursiveObjectFilter = PropertyFilter | And | Or | Not
+
+const suspendedObjectFilter = S.suspend((): S.Codec<RecursiveObjectFilter, ObjectFilter.Encoded> => ObjectFilter)
 
 /**
  * Matches objects that satisfy every listed filter.
@@ -644,7 +651,7 @@ export const ObjectFilter = ObjectFilterKind.mapMembers(() =>
  * @category models
  * @since 0.0.0
  */
-export type ObjectFilter = PropertyFilter | And | Or | Not
+export type ObjectFilter = typeof ObjectFilter.Type
 
 /**
  * Companion namespace for {@link ObjectFilter}.

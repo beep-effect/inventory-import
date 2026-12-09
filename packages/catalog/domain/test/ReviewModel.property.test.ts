@@ -11,7 +11,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { Actor } from "@inventory/catalog-domain/Actor/Actor.context"
@@ -31,59 +30,59 @@ import { Step } from "@inventory/catalog-domain/values/Step.value"
 
 describe("generates only valid values", () => {
   it.prop("Step", [Arbitrary.schema(Step)], ([value]) => {
-    expect(S.is(Step)(value)).toBe(true)
+    expect(Step.is(value)).toBe(true)
   })
   it.prop("Change", [Arbitrary.schema(Change)], ([value]) => {
-    expect(S.is(Change)(value)).toBe(true)
+    expect(Change.is(value)).toBe(true)
   })
   it.prop("Columns", [Arbitrary.schema(Columns)], ([value]) => {
-    expect(S.is(Columns)(value)).toBe(true)
+    expect(Columns.is(value)).toBe(true)
   })
   it.prop("Flags", [Arbitrary.schema(Flags)], ([value]) => {
-    expect(S.is(Flags)(value)).toBe(true)
+    expect(Flags.is(value)).toBe(true)
   })
   it.prop("Rows", [Arbitrary.schema(Rows)], ([value]) => {
-    expect(S.is(Rows)(value)).toBe(true)
+    expect(Rows.is(value)).toBe(true)
   })
   it.prop("Patch", [Arbitrary.schema(Patch)], ([value]) => {
-    expect(S.is(Patch)(value)).toBe(true)
+    expect(Patch.is(value)).toBe(true)
   })
   it.prop("Label", [Arbitrary.schema(Label)], ([value]) => {
-    expect(S.is(Label)(value)).toBe(true)
+    expect(Label.is(value)).toBe(true)
   })
   it.prop("Actor", [Arbitrary.schema(Actor)], ([value]) => {
-    expect(S.is(Actor)(value)).toBe(true)
+    expect(Actor.is(value)).toBe(true)
   })
   it.prop("Level", [Arbitrary.schema(Level)], ([value]) => {
-    expect(S.is(Level)(value)).toBe(true)
+    expect(Level.is(value)).toBe(true)
   })
   it.prop("RowState", [Arbitrary.schema(RowState.State)], ([value]) => {
-    expect(S.is(RowState.State)(value)).toBe(true)
+    expect(RowState.State.is(value)).toBe(true)
   })
   it.prop("GroupState", [Arbitrary.schema(GroupState.State)], ([value]) => {
-    expect(S.is(GroupState.State)(value)).toBe(true)
+    expect(GroupState.State.is(value)).toBe(true)
   })
   it.prop("ImportState", [Arbitrary.schema(ImportState.State)], ([value]) => {
-    expect(S.is(ImportState.State)(value)).toBe(true)
+    expect(ImportState.State.is(value)).toBe(true)
   })
   it.prop("ItemRowWrite", [Arbitrary.schema(ItemRowWrite)], ([value]) => {
-    expect(S.is(ItemRowWrite)(value)).toBe(true)
+    expect(ItemRowWrite.is(value)).toBe(true)
   })
   it.prop("DraftWrite", [Arbitrary.schema(DraftWrite)], ([value]) => {
-    expect(S.is(DraftWrite)(value)).toBe(true)
+    expect(DraftWrite.is(value)).toBe(true)
   })
 })
 
 describe("refuses what its bounds say", () => {
   it("a step is never empty and at most 64 characters", () => {
-    expect(S.is(Step)("")).toBe(false)
-    expect(S.is(Step)(Str.repeat(64)("s"))).toBe(true)
-    expect(S.is(Step)(Str.repeat(65)("s"))).toBe(false)
+    expect(Step.is("")).toBe(false)
+    expect(Step.is(Str.repeat(64)("s"))).toBe(true)
+    expect(Step.is(Str.repeat(65)("s"))).toBe(false)
   })
   it("a group names at least one row, in at most a million characters", () => {
-    expect(S.is(Rows)("")).toBe(false)
-    expect(S.is(Rows)(Str.repeat(1_000_000)("r"))).toBe(true)
-    expect(S.is(Rows)(Str.repeat(1_000_001)("r"))).toBe(false)
+    expect(Rows.is("")).toBe(false)
+    expect(Rows.is(Str.repeat(1_000_000)("r"))).toBe(true)
+    expect(Rows.is(Str.repeat(1_000_001)("r"))).toBe(false)
   })
   it("the ids of 50,000 items at their longest fit in one group", () => {
     // "row-1234567.1234" is the longest id the contract's `RowId` allows: 16 characters.
@@ -92,15 +91,15 @@ describe("refuses what its bounds say", () => {
       ","
     )}]`
     expect(longest.length).toBe(950_001)
-    expect(S.is(Rows)(longest)).toBe(true)
+    expect(Rows.is(longest)).toBe(true)
   })
   it("a decision's text, a patch, a label and a match's columns are bounded", () => {
-    expect(S.is(Flags)(Str.repeat(600_001)("f"))).toBe(false)
-    expect(S.is(Patch)(Str.repeat(10_001)("p"))).toBe(false)
-    expect(S.is(Label)(Str.repeat(201)("l"))).toBe(false)
-    expect(S.is(Columns)(Str.repeat(10_001)("c"))).toBe(false)
+    expect(Flags.is(Str.repeat(600_001)("f"))).toBe(false)
+    expect(Patch.is(Str.repeat(10_001)("p"))).toBe(false)
+    expect(Label.is(Str.repeat(201)("l"))).toBe(false)
+    expect(Columns.is(Str.repeat(10_001)("c"))).toBe(false)
   })
   it("a change is a whole number", () => {
-    expect(S.is(Change)(1.5)).toBe(false)
+    expect(Change.is(1.5)).toBe(false)
   })
 })
