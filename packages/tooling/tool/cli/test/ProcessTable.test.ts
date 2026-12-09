@@ -2,7 +2,8 @@
  * The one reader of `/proc` (`ProcessTable.schema.ts`, `ProcessTable.service.ts`): a stat line whose name holds
  * spaces and brackets is read field by field, a kernel thread's status reads as zeros, the host's files give its
  * memory and load, a process's tree is its descendants by parent and nothing else, a program is named for the script
- * bun or node runs, a process that is gone mid-scan is skipped, and a host with no `/proc` says so.
+ * bun or node runs, a process that is gone mid-scan is skipped, a task whose links refuse to be read is
+ * passed over, and a host with no `/proc` says so.
  *
  * @packageDocumentation
  */
@@ -277,6 +278,50 @@ layer(NodeServices.layer)("the process table", (it) => {
       expect(cwd).toEqual(O.some(work))
       expect(gone).toEqual(O.none())
       expect(uptime).toEqual(O.some(2000.5))
+    })
+  )
+
+  it.effect.runIf(process.platform === "linux" && process.getuid?.() !== 0)(
+    "lists the paths a readable task has open, and passes over a task whose links refuse to be read",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      PlatformError,
+      FileSystem.FileSystem | Path.Path | Scope.Scope
+    > {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const folder = yield* fs.makeTempDirectoryScoped({ prefix: "proc-" })
+      const root = path.join(folder, "proc")
+      const work = path.join(folder, "work")
+      const held = path.join(folder, "held")
+      yield* writeProc({
+        root,
+        files: {
+          ...procFiles({
+            processes: [
+              { pid: 10, name: "bun", ppid: 1 },
+              { pid: 11, name: "ssh-agent", ppid: 1 }
+            ]
+          }),
+          "self/mountinfo": "22 1 0:21 / /proc rw,nosuid shared:5 - proc proc rw\n",
+          "11/task/11/fd/.keep": ""
+        }
+      })
+      yield* fs.makeDirectory(work)
+      yield* fs.writeFileString(held, "")
+      yield* fs.makeDirectory(path.join(root, "10", "task", "10", "fd"), { recursive: true })
+      yield* fs.symlink(work, path.join(root, "10", "task", "10", "cwd"))
+      yield* fs.symlink(held, path.join(root, "10", "task", "10", "fd", "3"))
+      // A task that is not dumpable: its folder refuses every read, as /proc does for one.
+      const refused = path.join(root, "11", "task", "11")
+      yield* fs.chmod(refused, 0o000)
+      yield* Effect.addFinalizer(() => Effect.ignore(fs.chmod(refused, 0o755)))
+      const built = yield* Layer.build(ProcessTable.layerAt({ procRoot: root, self: 10 }))
+      const table = Context.get(built, ProcessTable)
+      const open = yield* Effect.result(table.openPaths)
+      expect(Result.map(open, (paths) => A.sort(paths, Str.Order))).toEqual(
+        Result.succeed(A.sort([work, held], Str.Order))
+      )
     })
   )
 

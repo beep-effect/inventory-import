@@ -6,7 +6,7 @@
  */
 
 import type * as A from "effect/Array"
-import { pipe } from "effect/Function"
+import { identity, pipe } from "effect/Function"
 import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
 
@@ -174,7 +174,9 @@ type AnnotatedRow = S.Top & { readonly fields: S.Struct.Fields }
  *
  * @category constructors
  */
-export const tableAnnotationFor =
-  <Sch extends AnnotatedRow>(_row: Sch) =>
-  (annotation: TableAnnotationOf<Sch["Type"]>): TableAnnotationOf<Sch["Type"]> =>
-    annotation
+export const tableAnnotationFor: {
+  <Sch extends AnnotatedRow>(_row: Sch): (annotation: TableAnnotationOf<Sch["Type"]>) => TableAnnotationOf<Sch["Type"]>
+  <Fields extends S.Struct.Fields>(
+    _fields: Fields
+  ): (annotation: TableAnnotationOf<S.Struct<Fields>["Type"]>) => TableAnnotationOf<S.Struct<Fields>["Type"]>
+} = () => identity

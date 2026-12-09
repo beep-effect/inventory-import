@@ -7,6 +7,8 @@
 
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "../../internal/identity.ts"
 import { columnsVocabulary } from "../../internal/pascalReviewText.ts"
 
@@ -24,7 +26,10 @@ export const Columns = S.String.pipe(
   S.decodeTo(S.String.check(S.isMaxLength(10_000)), columnsVocabulary),
   $I.annotate("Columns", {
     description: "Which column fills each field, as one text"
-  })
+  }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
 )
 export type Columns = typeof Columns.Type
 export declare namespace Columns {

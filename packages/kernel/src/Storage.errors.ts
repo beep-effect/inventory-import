@@ -13,6 +13,7 @@ import type { Book } from "@beep/locale/Catalog"
 import * as English from "@beep/locale/English"
 import { modelEntry } from "@beep/locale/Entry"
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "./internal/identity.ts"
 
@@ -120,6 +121,12 @@ export class StorageUnavailable extends S.TaggedError<StorageUnavailable, { read
   override get [ErrorReporter.attributes](): Readonly<Record<string, unknown>> {
     return { "app.storage.during": StorageStep.match(this.during, { Read: () => "read", Write: () => "write" }) }
   }
+
+  static readonly is = S.is(this)
+
+  static readonly FromJson = S.fromJsonString(this).pipe(
+    withStatics((schema) => ({ decodeEffect: S.decodeEffect(schema) }))
+  )
 }
 
 export declare namespace StorageUnavailable {

@@ -31,7 +31,7 @@ it.effect.each([" ", "bad", "NaN", "Infinity", "-0.01", "1.01"])("rejects the sa
 )
 
 it.effect.each([-0.01, 1.01])("rejects %s on the decoded side of the codec", (rate) =>
-  S.decodeEffect(S.toType(TraceSamplingSetting))(rate).pipe(
+  TraceSamplingSetting.Decoded.decodeEffect(rate).pipe(
     Effect.flip,
     Effect.map((error) => expect(error).toBeInstanceOf(S.SchemaError))
   )

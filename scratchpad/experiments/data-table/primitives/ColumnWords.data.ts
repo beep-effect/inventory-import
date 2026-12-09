@@ -36,7 +36,6 @@ export const columnWords = {
    * the listed columns ("2 of 14 columns"), and, where a move is refused, why.
    */
   moving: {
-    position: (place: number, of: number) => `position ${place} of ${of} columns`,
     lifted: "picked up at",
     over: "over",
     dropped: "dropped at",

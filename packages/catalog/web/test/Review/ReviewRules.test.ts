@@ -163,7 +163,6 @@ describe("a unit cost", () => {
   const costs = new TestSchema.Asserts(UnitCost)
   // Two costs are the same when their values are, as the codec's own equivalence says: never by the fields a decimal
   // happens to keep inside it.
-  const sameCost = S.toEquivalence(UnitCost)
 
   it.effect.each([
     { text: "12.50", shortest: "12.5" },
@@ -173,8 +172,8 @@ describe("a unit cost", () => {
   ])(
     "reads $text as the decimal it says, and writes it as $shortest",
     Effect.fnUntraced(function* ({ text, shortest }): Effect.fn.Return<void, S.SchemaError> {
-      const read = yield* S.decodeEffect(UnitCost)(text)
-      assertTrue(sameCost(read, cost(text)), `${text} reads as ${digits(read)}`)
+      const read = yield* UnitCost.decodeEffect(text)
+      assertTrue(UnitCost.equivalence(read, cost(text)), `${text} reads as ${digits(read)}`)
       yield* costs.encoding().succeedEffect(cost(text), shortest)
     })
   )
@@ -188,7 +187,7 @@ describe("a unit cost", () => {
     { refused: "an exponent", text: "1e3" },
     { refused: "a decimal comma", text: "35,82" },
     { refused: "thirteen whole digits", text: "1234567890123" }
-  ])("refuses $refused ($text)", ({ text }) => S.decodeEffect(UnitCost)(text).pipe(Effect.flip))
+  ])("refuses $refused ($text)", ({ text }) => UnitCost.decodeEffect(text).pipe(Effect.flip))
 })
 
 describe("an edit of one item", () => {
@@ -208,7 +207,7 @@ describe("an edit of one item", () => {
   }
   // The request field a refused edit names, or "accepted".
   const refusedOn = (sent: unknown) =>
-    Effect.match(S.decodeUnknownEffect(ItemEdit)(sent), {
+    Effect.match(ItemEdit.decodeUnknownEffect(sent), {
       onSuccess: () => "accepted",
       onFailure: (error) => Str.replace(/^[^]*at \["([^"]+)"\][^]*$/, "$1")(String(error))
     })

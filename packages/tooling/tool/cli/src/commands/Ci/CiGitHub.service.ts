@@ -21,8 +21,10 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { RepoError } from "../../Cli.errors.ts"
-import { ghOf, ghUndecoded } from "../../Gh.task.ts"
+import { ghOf } from "../../Gh.task.ts"
 import { Repo } from "../../Repo.service.ts"
 import { $I } from "../../internal/identity.ts"
 import { spanQuery } from "./Census.rules.ts"
@@ -175,14 +177,14 @@ export declare namespace NewIssue {
 }
 
 /**
- * The completed runs of `ci.yml` made in a window
+ * The completed runs of ci.yml made in a window
  *
  * @category models
  */
 export class RunsQuery extends S.Opaque<RunsQuery, { readonly brand: unique symbol }>()(
   S.Struct({
     repository,
-    span: CensusSpan.pipe(S.annotateKey({ description: "The window the runs were made in" }))
+    span: CensusSpan
   }).pipe($I.annotate("RunsQuery", { description: "The completed runs of ci.yml made in a window" }))
 ) {}
 
@@ -267,7 +269,13 @@ class RunOnWire extends S.Opaque<RunOnWire, { readonly brand: unique symbol }>()
   S.Struct({ headSha: S.String.pipe(S.annotateKey({ description: "The commit the run checked" })) }).pipe(
     $I.annotate("RunOnWire", { description: "A workflow run as gh lists it" })
   )
-) {}
+) {
+  static readonly Collection = S.Array(RunOnWire).pipe(
+    withStatics((collection) => ({
+      FromJson: S.fromJsonString(collection).pipe(withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec) })))
+    }))
+  )
+}
 
 /** One issue as GitHub's list gives it: a pull request carries `pull_request`. */
 class IssueOnWire extends S.Opaque<IssueOnWire, { readonly brand: unique symbol }>()(
@@ -289,7 +297,14 @@ const OpenIssueFromWire = IssueOnWire.pipe(
       encode: (open: OpenIssue) =>
         IssueOnWire.make({ number: open.number, pull_request: open.pullRequest ? O.some({}) : O.none() })
     })
-  )
+  ),
+  withStatics((schema) => ({
+    Collection: S.Array(schema).pipe(
+      withStatics((collection) => ({
+        FromJson: S.fromJsonString(collection).pipe(withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec) })))
+      }))
+    )
+  }))
 )
 
 /** What `gh repo view --json nameWithOwner` prints. */
@@ -297,12 +312,24 @@ class RepositoryName extends S.Opaque<RepositoryName, { readonly brand: unique s
   S.Struct({ nameWithOwner: repository }).pipe(
     $I.annotate("RepositoryName", { description: "The repository gh repo view names" })
   )
-) {}
+) {
+  static readonly FromJson = S.fromJsonString(RepositoryName).pipe(
+    withStatics((codec) => ({
+      decodeEffect: S.decodeEffect(codec)
+    }))
+  )
+}
 
 /** The document that sets a comment's body. */
 class CommentDocument extends S.Opaque<CommentDocument, { readonly brand: unique symbol }>()(
   S.Struct({ body }).pipe($I.annotate("CommentDocument", { description: "The JSON a comment is written with" }))
-) {}
+) {
+  static readonly FromJson = S.fromJsonString(CommentDocument).pipe(
+    withStatics((codec) => ({
+      encodeEffect: S.encodeEffect(codec)
+    }))
+  )
+}
 
 /** The document that opens an issue. */
 class IssueDocument extends S.Opaque<IssueDocument, { readonly brand: unique symbol }>()(
@@ -311,7 +338,13 @@ class IssueDocument extends S.Opaque<IssueDocument, { readonly brand: unique sym
     body,
     labels: S.Array(S.String).pipe(S.annotateKey({ description: "The labels it carries" }))
   }).pipe($I.annotate("IssueDocument", { description: "The JSON an issue is opened with" }))
-) {}
+) {
+  static readonly FromJson = S.fromJsonString(IssueDocument).pipe(
+    withStatics((codec) => ({
+      encodeEffect: S.encodeEffect(codec)
+    }))
+  )
+}
 
 /**
  * The real GitHub: `gh` started from the repository's root, with the token the step's `GH_TOKEN` gives it.
@@ -364,8 +397,8 @@ export const CiGitHubLive: Layer.Layer<CiGitHub, never, Repo> = Layer.effect(
         ],
         stdin: ""
       })
-      const runs = yield* S.decodeEffect(RunOnWire.pipe(S.Array, S.fromJsonString))(said).pipe(
-        Effect.mapError(ghUndecoded(step))
+      const runs = yield* RunOnWire.Collection.FromJson.decodeEffect(said).pipe(
+        Effect.mapError(RepoError.fromGhCodecError(step))
       )
       return A.map(runs, (run) => run.headSha)
     })
@@ -375,7 +408,9 @@ export const CiGitHubLive: Layer.Layer<CiGitHub, never, Repo> = Layer.effect(
     ): Effect.fn.Return<PullRequestLabels, RepoError> {
       const step = `Reading the current labels of pull request #${pull.number}`
       const said = yield* gh({ step, args: ["api", `repos/${pull.repository}/pulls/${pull.number}`], stdin: "" })
-      return yield* S.decodeEffect(S.fromJsonString(PullRequestLabels))(said).pipe(Effect.mapError(ghUndecoded(step)))
+      return yield* PullRequestLabels.FromJson.decodeEffect(said).pipe(
+        Effect.mapError(RepoError.fromGhCodecError(step))
+      )
     })
 
     const comments: CiGitHubShape["comments"] = Effect.fn("CiGitHub.comments")(function* (
@@ -387,15 +422,15 @@ export const CiGitHubLive: Layer.Layer<CiGitHub, never, Repo> = Layer.effect(
         args: ["api", `repos/${issue.repository}/issues/${issue.number}/comments`, "--paginate", "--slurp"],
         stdin: ""
       })
-      const pages = yield* S.decodeEffect(IssueComment.pipe(S.Array, S.Array, S.fromJsonString))(said).pipe(
-        Effect.mapError(ghUndecoded(step))
+      const pages = yield* IssueComment.PagesFromJson.decodeEffect(said).pipe(
+        Effect.mapError(RepoError.fromGhCodecError(step))
       )
       return A.flatten(pages)
     })
 
     const commentText = (step: string) => (text: string) =>
-      S.encodeEffect(S.fromJsonString(CommentDocument))(CommentDocument.make({ body: text })).pipe(
-        Effect.mapError(ghUndecoded(step))
+      CommentDocument.FromJson.encodeEffect(CommentDocument.make({ body: text })).pipe(
+        Effect.mapError(RepoError.fromGhCodecError(step))
       )
 
     const editComment: CiGitHubShape["editComment"] = Effect.fn("CiGitHub.editComment")(function* (
@@ -439,8 +474,8 @@ export const CiGitHubLive: Layer.Layer<CiGitHub, never, Repo> = Layer.effect(
         ],
         stdin: ""
       })
-      return yield* S.decodeEffect(OpenIssueFromWire.pipe(S.Array, S.fromJsonString))(said).pipe(
-        Effect.mapError(ghUndecoded(step))
+      return yield* OpenIssueFromWire.Collection.FromJson.decodeEffect(said).pipe(
+        Effect.mapError(RepoError.fromGhCodecError(step))
       )
     })
 
@@ -448,17 +483,17 @@ export const CiGitHubLive: Layer.Layer<CiGitHub, never, Repo> = Layer.effect(
       issue: NewIssue
     ): Effect.fn.Return<void, RepoError> {
       const step = `Opening the issue "${issue.title}"`
-      const document = yield* S.encodeEffect(S.fromJsonString(IssueDocument))(
+      const document = yield* IssueDocument.FromJson.encodeEffect(
         IssueDocument.make({ title: issue.title, body: issue.body, labels: A.of(issue.label) })
-      ).pipe(Effect.mapError(ghUndecoded(step)))
+      ).pipe(Effect.mapError(RepoError.fromGhCodecError(step)))
       yield* send({ step, method: "POST", path: `repos/${issue.repository}/issues`, document })
     })
 
     const repository: CiGitHubShape["repository"] = Effect.gen(function* () {
       const step = "Naming the checkout's repository"
       const said = yield* gh({ step, args: ["repo", "view", "--json", "nameWithOwner"], stdin: "" })
-      const named = yield* S.decodeEffect(S.fromJsonString(RepositoryName))(said).pipe(
-        Effect.mapError(ghUndecoded(step))
+      const named = yield* RepositoryName.FromJson.decodeEffect(said).pipe(
+        Effect.mapError(RepoError.fromGhCodecError(step))
       )
       return named.nameWithOwner
     }).pipe(Effect.withSpan("CiGitHub.repository"))
@@ -485,8 +520,8 @@ export const CiGitHubLive: Layer.Layer<CiGitHub, never, Repo> = Layer.effect(
         ],
         stdin: ""
       })
-      const pages = yield* S.decodeEffect(RunsPage.pipe(S.Array, S.fromJsonString))(said).pipe(
-        Effect.mapError(ghUndecoded(step))
+      const pages = yield* RunsPage.Collection.FromJson.decodeEffect(said).pipe(
+        Effect.mapError(RepoError.fromGhCodecError(step))
       )
       return SpanListing.make({
         span: query.span,
@@ -513,8 +548,8 @@ export const CiGitHubLive: Layer.Layer<CiGitHub, never, Repo> = Layer.effect(
         ],
         stdin: ""
       })
-      const pages = yield* S.decodeEffect(JobsPage.pipe(S.Array, S.fromJsonString))(said).pipe(
-        Effect.mapError(ghUndecoded(step))
+      const pages = yield* JobsPage.Collection.FromJson.decodeEffect(said).pipe(
+        Effect.mapError(RepoError.fromGhCodecError(step))
       )
       return A.flatMap(pages, (page) => page.jobs)
     })

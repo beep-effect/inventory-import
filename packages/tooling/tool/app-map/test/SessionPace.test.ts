@@ -70,3 +70,28 @@ it.effect(
     expect(admitted - first).toBe(3_000_000_000n)
   })
 )
+
+it.effect(
+  "counts only the named API paths when the API host also serves the page's assets",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const pace = yield* makeSessionPace({
+      apiHost: "app.test",
+      apiPaths: ["/api/"],
+      pace: { requestsPerMinute: 1, actionIntervalMs: 0 }
+    })
+    yield* pace.request("https://app.test/api/v1/session", () => pass)
+    for (let chunk = 0; chunk < 40; chunk++) {
+      const asset = yield* pace.request(`https://app.test/assets/chunk-${chunk}.js`, (count) => {
+        expect(count).toBe(0)
+        return pass
+      })
+      expect(asset).toEqual(pass)
+    }
+    const held = yield* Effect.forkChild(pace.request("https://app.test/api/v1/items", () => pass))
+    yield* TestClock.adjust("59999 millis")
+    expect(held.pollUnsafe()).toBeUndefined()
+    yield* TestClock.adjust("1 millis")
+    const joined = yield* Fiber.join(held)
+    expect(joined).toEqual(pass)
+  })
+)

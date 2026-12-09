@@ -77,7 +77,7 @@ export const openWitness = Effect.fn("witness.open")(function* (input: {
       .pipe(Effect.mapError(unavailable))
     for (const key of page.keys) {
       const [table, ...remaining] = Str.split(key, "/")
-      const entry = yield* S.decodeUnknownEffect(WitnessPartition)({ table, partition: A.join(remaining, "/") }).pipe(
+      const entry = yield* WitnessPartition.decodeUnknownEffect({ table, partition: A.join(remaining, "/") }).pipe(
         Effect.mapError(unavailable)
       )
       const target = path.join(tables, entry.table, entry.partition)

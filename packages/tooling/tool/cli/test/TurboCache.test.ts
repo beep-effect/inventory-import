@@ -241,7 +241,7 @@ layer(here)("turbo's results, shared between machines", (it) => {
   )
 
   it.effect(
-    "the Node and the bun every task runs under are in every task's hash",
+    "the Node and the bun every task runs under, and the shared compiler profile, are in every task's hash",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const repo = yield* Repo
       const files = yield* turboFiles
@@ -254,7 +254,10 @@ layer(here)("turbo's results, shared between machines", (it) => {
             )
           : []
       )
-      expect(A.filter([".tool-versions", ".bun-version"], (pin) => !A.contains(inputs, pin))).toEqual([])
+      // The shared compiler profile too: it sets every Effect diagnostic's severity, outside any package's files.
+      expect(
+        A.filter([".tool-versions", ".bun-version", "tsconfig.base.json"], (pin) => !A.contains(inputs, pin))
+      ).toEqual([])
       // One exact version: a range or a major would let two machines run two Nodes under one hash.
       const pin = yield* repo.text(repo.join(repo.root, ".tool-versions"))
       expect(pin).toMatch(/^node \d+\.\d+\.\d+\n$/)

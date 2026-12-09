@@ -4,6 +4,7 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 
 /**
@@ -11,6 +12,4 @@ import * as A from "effect/Array"
  *
  * @category rules
  */
-// Group is its icon alone until the rows are grouped, then its name and the count of its columns, as
-// decisions/2026-12-04-group-is-an-icon-until-rows-are-grouped.md says.
 export const groupIconAlone = (groupBy: ReadonlyArray<string>): boolean => !A.isReadonlyArrayNonEmpty(groupBy)

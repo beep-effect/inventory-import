@@ -140,7 +140,7 @@ layer(Database)("Drizzle on D1", (it) => {
       yield* d1.run(byHand(accepted("apart-taken")))
       // The hand-written statement fails on the primary key, after the Drizzle-built one.
       const second = yield* d1.batch([built(accepted("apart-one")), byHand(accepted("apart-taken"))]).pipe(Effect.flip)
-      assertTrue(S.is(D1Error)(second))
+      assertTrue(D1Error.is(second))
       expect(second).toMatchObject({ stage: "Execute" })
       // The Drizzle-built statement is refused by a named check, after the hand-written one: the batch dies.
       const first = yield* causeOf(
@@ -231,10 +231,10 @@ layer(Database)("Drizzle on D1", (it) => {
       const d1 = yield* D1
       const { built, setNothing, read } = yield* statements
       const alone = yield* d1.run(setNothing(undefined)).pipe(Effect.flip)
-      assertTrue(S.is(D1Error)(alone))
+      assertTrue(D1Error.is(alone))
       expect(alone).toMatchObject({ stage: "Encode", statement: 0 })
       const inBatch = yield* d1.batch([built(accepted("throws-one")), setNothing(undefined)]).pipe(Effect.flip)
-      assertTrue(S.is(D1Error)(inBatch))
+      assertTrue(D1Error.is(inBatch))
       expect(inBatch).toMatchObject({ stage: "Encode", statement: 1 })
       const left = yield* read("throws-")
       expect(left).toEqual([])
@@ -282,7 +282,7 @@ layer(Database)("Drizzle on D1", (it) => {
         Checked.make({ id: "returning-two", body: "a note", count: 0, at: O.none(), lastAt: O.none() })
       ])
       const alone = yield* d1.run(aliased(accepted("returning-three"))).pipe(Effect.flip)
-      assertTrue(S.is(D1Error)(alone))
+      assertTrue(D1Error.is(alone))
       expect(alone).toMatchObject({ stage: "Encode", cause: DrizzleAnswerRefused.make({ field: "itemId" }) })
       const inBatch = yield* d1
         .batch([built(accepted("returning-four")), aliased(accepted("returning-five"))])

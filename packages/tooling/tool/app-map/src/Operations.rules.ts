@@ -13,12 +13,13 @@ import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { sha256 } from "@noble/hashes/sha2.js"
 import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils.js"
 import * as G from "graphql"
+
+import { JsonValue } from "@beep/schema/Wire"
 
 import { OperationsReport } from "./Operations.schema.ts"
 import type { Target } from "./Target.schema.ts"
@@ -41,7 +42,6 @@ interface Group {
   readonly seen: number
 }
 
-const json = S.decodeUnknownOption(S.fromJsonString(S.Json))
 const digest = (text: string) => bytesToHex(sha256(utf8ToBytes(text)))
 const at =
   (key: string) =>
@@ -60,7 +60,7 @@ const envelopeOf = (value: unknown): O.Option<Envelope> =>
     : O.none()
 
 const fromSearch = (url: URL): ReadonlyArray<unknown> => {
-  const extensions = O.flatMap(O.fromNullishOr(url.searchParams.get("extensions")), json)
+  const extensions = O.flatMap(O.fromNullishOr(url.searchParams.get("extensions")), JsonValue.FromJson.decodeOption)
   const query = url.searchParams.get("query")
   if (query === null && O.isNone(extensions)) return []
   return [
@@ -83,7 +83,7 @@ const capturedEnvelopes = ({ target, har }: { readonly target: Target; readonly 
     const request = at("request")(entry)
     const url = URL.parse(O.getOrElse(text(at("url")(request)), () => ""))
     if (url === null || !A.contains(target.hosts, url.host) || !A.contains(target.graphqlPaths, url.pathname)) return []
-    const posted = O.flatMap(text(at("text")(at("postData")(request))), json)
+    const posted = O.flatMap(text(at("text")(at("postData")(request))), JsonValue.FromJson.decodeOption)
     const bodies =
       at("method")(request) === "POST"
         ? O.match(posted, { onNone: () => [], onSome: (body) => (A.isArray(body) ? body : [body]) })

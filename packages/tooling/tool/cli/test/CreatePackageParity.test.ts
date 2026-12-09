@@ -278,7 +278,7 @@ layer(real)("create-package parity", (it) => {
         )
 
         const sibling = yield* repo.json(Manifest)(repo.join(repo.root, each.sibling, "package.json"))
-        const shell = yield* S.encodeEffect(PackageJson)(manifestOf({ target, description: O.none() }))
+        const shell = yield* PackageJson.encodeEffect(manifestOf({ target, description: O.none() }))
         expect(shell.dependencies["@beep/identity"]).toBe("workspace:*")
         // A law's script line is the repository CLI's alone (goals/root-scripts): each law its turbo.json declares,
         // named by that rule and not one by one.

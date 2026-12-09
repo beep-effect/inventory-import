@@ -1,10 +1,9 @@
+import { fileURLToPath } from "node:url"
 /**
  * Synthetic session values never leave the test process.
  *
  * @packageDocumentation
  */
-
-import { fileURLToPath } from "node:url"
 
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { describe, expect, it, layer } from "@effect/vitest"
@@ -19,6 +18,8 @@ import * as Str from "effect/String"
 import * as CliError from "effect/cli/CliError"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
+
+import { JsonValue } from "@beep/schema/Wire"
 
 import { valueCheck } from "../src/Scrub.rules.ts"
 import { CaptureInput, ScrubHit } from "../src/Scrub.schema.ts"
@@ -81,9 +82,9 @@ describe("output value check", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, string | S.SchemaError> {
       const encoded = encodeURIComponent(secret)
       const failure = yield* Effect.flip(scrub(capture(encoded)))
-      assertTrue(S.is(ScrubHit)(failure))
-      const report: ScrubHit.Encoded = yield* S.encodeEffect(ScrubHit)(failure)
-      const decoded = yield* S.decodeEffect(ScrubHit)(report)
+      assertTrue(ScrubHit.is(failure))
+      const report: ScrubHit.Encoded = yield* ScrubHit.encodeEffect(failure)
+      const decoded = yield* ScrubHit.decodeEffect(report)
       expect(CliError.getUserMessage(decoded)).toBe(
         `Withheld ${report.file} at byte ${report.offset} (SHA-256 ${report.sha256})`
       )
@@ -105,7 +106,7 @@ layer(NodeServices.layer)("scrub CLI", (it) => {
     > {
       const encoded = encodeURIComponent(secret)
       const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
-      const input = yield* S.encodeEffect(S.fromJsonString(S.Json))({
+      const input = yield* JsonValue.FromJson.encodeEffect({
         har: { log: { entries: [] } },
         streams: ["safe first file", encoded],
         secrets: [secret]

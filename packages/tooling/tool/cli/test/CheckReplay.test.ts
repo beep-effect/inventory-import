@@ -47,7 +47,7 @@ describe("a job's check on a commit", () => {
   it.effect(
     "is decoded from a page of GitHub's answer, a check still running among them",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const page = yield* S.decodeEffect(S.fromJsonString(CheckRunsPage))(
+      const page = yield* CheckRunsPage.FromJson.decodeEffect(
         '{"total_count":2,"check_runs":[{"name":"Preview","conclusion":"failure","completed_at":"2026-11-29T10:00:00Z","id":1},{"name":"Fallow audit","conclusion":null,"completed_at":null}]}'
       )
       expect(A.map(page.check_runs, (each) => each.conclusion)).toEqual([O.some("failure"), O.none()])

@@ -97,7 +97,7 @@
     {
       "path": "src/LiteralKit/LiteralKit.schema.ts",
       "sourceSha256": "ca4d52686839b86d8f2c83eb3125b41c1d08084d25ebb8fc88200db6b65f95d6",
-      "sha256": "7e75ab86a5991796f2dccc2e14a5efd8ba8c7690341e82e86337231b247b802f",
+      "sha256": "07d45143f507b36405513756b9889f561d9091a5c7640ca8858a36412052af2d",
       "rewrites": [],
       "patches": [
         {
@@ -107,6 +107,26 @@
         {
           "change": "import { A } from \"@beep/utils\"; -> import * as A from \"@beep/utils/Array\";",
           "reason": "The @beep/utils root re-exports modules that name Node types (FileSystem, Path, NodeUrl), and Node's URL type clashes with the Workers one, so a Worker that imports LiteralKit failed to type-check. The subpath holds the same module. Unnecessary once beep-effect's LiteralKit imports @beep/utils/Array itself."
+        },
+        {
+          "change": "import * as P from \"effect/Predicate\";\nimport * as S from \"effect/Schema\";\nimport { deriveKeys, literalKey, literalKitBuilders, makeMatch, makeMatchOrElse } from \"./internal/builders.ts\";\nimport { LiteralKitEmptySubsetError, LiteralKitTaggedUnionLiteralError } from \"./LiteralKit.errors.ts\";\nimport type * as SchemaAST from \"effect/SchemaAST\";\n -> import * as P from \"effect/Predicate\";\nimport * as S from \"effect/Schema\";\nimport { deriveKeys, literalKey, literalKitBuilders, makeMatch, makeMatchOrElse, withKeyedGuards } from \"./internal/builders.ts\";\nimport { LiteralKitEmptySubsetError, LiteralKitTaggedUnionLiteralError } from \"./LiteralKit.errors.ts\";\nimport type * as SchemaAST from \"effect/SchemaAST\";\n",
+          "reason": "Schema-owned operations use a callable whole-schema guard while preserving LiteralKit’s existing per-literal guard keys. Retire this patch when the pinned upstream kit supports both."
+        },
+        {
+          "change": "  readonly anyOf: AnyOfFn<L[number]>;\n  readonly Enum: EnumType<L>;\n  readonly is: IsGuards<L>;\n  readonly match: MatchFn<L>;\n  readonly matchOrElse: MatchOrElseFn<L>;\n ->   readonly anyOf: AnyOfFn<L[number]>;\n  readonly Enum: EnumType<L>;\n  readonly is: (<I>(input: I) => input is I & L[number]) & IsGuards<L>;\n  readonly match: MatchFn<L>;\n  readonly matchOrElse: MatchOrElseFn<L>;\n",
+          "reason": "Schema-owned operations use a callable whole-schema guard while preserving LiteralKit’s existing per-literal guard keys. Retire this patch when the pinned upstream kit supports both."
+        },
+        {
+          "change": " * The kit is `Schema.Literals(literals)` with keyed helpers attached:\n *\n * - `Kit.Enum.key` is the member itself; `Kit.is.key` is its type guard.\n * - `Kit.anyOf([a, b])` snapshots the selection. A readonly tuple of individual\n *   literals narrows a kit value in either branch. Dynamic selections return\n ->  * The kit is `Schema.Literals(literals)` with keyed helpers attached:\n *\n * - `Kit.Enum.key` is the member itself and `Kit.is.key` is its type guard.\n *   Call `Kit.is(input)` to check against the whole schema.\n * - `Kit.anyOf([a, b])` snapshots the selection. A readonly tuple of individual\n *   literals narrows a kit value in either branch. Dynamic selections return\n",
+          "reason": "Schema-owned operations use a callable whole-schema guard while preserving LiteralKit’s existing per-literal guard keys. Retire this patch when the pinned upstream kit supports both."
+        },
+        {
+          "change": "  };\n\n  const helpers: LiteralKitHelpers<L> = {\n    Enum: literalKitBuilders.enum(literals, keys) as EnumType<L>,\n    is: literalKitBuilders.guards(literals, keys) as IsGuards<L>,\n    anyOf: <const Members extends ReadonlyArray<L[number]>>(members: Members) => {\n      const selected = A.copy(members);\n ->   };\n\n  const guards = literalKitBuilders.guards(literals, keys) as IsGuards<L>;\n  const helpers: Omit<LiteralKitHelpers<L>, \"is\"> = {\n    Enum: literalKitBuilders.enum(literals, keys) as EnumType<L>,\n    anyOf: <const Members extends ReadonlyArray<L[number]>>(members: Members) => {\n      const selected = A.copy(members);\n",
+          "reason": "Schema-owned operations use a callable whole-schema guard while preserving LiteralKit’s existing per-literal guard keys. Retire this patch when the pinned upstream kit supports both."
+        },
+        {
+          "change": "  };\n\n  return literalKitBuilders.attachStatics(base, () => helpers) as LiteralKit<L>;\n}\n ->   };\n\n  return literalKitBuilders.attachStatics(base, (schema) => ({\n    ...helpers,\n    is: withKeyedGuards({ schema, guards }),\n  })) as LiteralKit<L>;\n}\n",
+          "reason": "Schema-owned operations use a callable whole-schema guard while preserving LiteralKit’s existing per-literal guard keys. Retire this patch when the pinned upstream kit supports both."
         }
       ]
     },
@@ -119,7 +139,7 @@
     {
       "path": "src/LiteralKit/internal/builders.ts",
       "sourceSha256": "83a370c850af449503e08e023d2f6a6619b9667338b49e9d2e967a8e0542fec8",
-      "sha256": "1b240d44a019902d1b09f448e19a0f855c543638c03c29e7a158e30fd9ed81cd",
+      "sha256": "6b2d496f843cf1d02ceb908ab40f8ffd89130db78aac4b72f8a0cfa8ab8d5ed3",
       "rewrites": [],
       "patches": [
         {
@@ -129,6 +149,14 @@
         {
           "change": "import { A, R } from \"@beep/utils\"; -> import * as A from \"@beep/utils/Array\";\nimport * as R from \"@beep/utils/Record\";",
           "reason": "As LiteralKit.schema.ts: the @beep/utils root brings Node types into a Worker's type-check. Unnecessary once beep-effect's builders.ts imports @beep/utils/Array and @beep/utils/Record itself."
+        },
+        {
+          "change": "import * as HashMap from \"effect/HashMap\";\nimport * as O from \"effect/Option\";\nimport { LiteralKitKeyCollisionError, LiteralKitUnhandledCaseError } from \"../LiteralKit.errors.ts\";\nimport type * as S from \"effect/Schema\";\nimport type * as SchemaAST from \"effect/SchemaAST\";\n\n -> import * as HashMap from \"effect/HashMap\";\nimport * as O from \"effect/Option\";\nimport * as S from \"effect/Schema\";\nimport { LiteralKitKeyCollisionError, LiteralKitUnhandledCaseError } from \"../LiteralKit.errors.ts\";\nimport type * as SchemaAST from \"effect/SchemaAST\";\n\n",
+          "reason": "Schema-owned operations use a callable whole-schema guard while preserving LiteralKit’s existing per-literal guard keys. Retire this patch when the pinned upstream kit supports both."
+        },
+        {
+          "change": "  };\n\n/**\n * Multi-argument builders, grouped as methods so each has one call shape.\n ->   };\n\n/**\n * Attach the per-literal guards to a fresh function which tests the schema.\n *\n * Function names such as `name` and `length` are legal literals. Removing\n * the arrow's own properties leaves only the keyed guards visible to\n * enumeration and spreading.\n *\n * @internal\n * @category constructors\n * @since 0.0.0\n */\nexport const withKeyedGuards = <Schema extends S.Constraint, Guards extends object>({\n  schema,\n  guards,\n}: {\n  readonly schema: Schema;\n  readonly guards: Guards;\n}): (<I>(input: I) => input is I & Schema[\"Type\"]) & Guards => {\n  const accepts = S.is(schema);\n  const guard = <I>(input: I): input is I & Schema[\"Type\"] => accepts(input);\n  Reflect.deleteProperty(guard, \"length\");\n  Reflect.deleteProperty(guard, \"name\");\n  // The kit's own keys may be named like inherited function accessors.\n  Object.setPrototypeOf(guard, null);\n  const keyed = Object.assign(guard, guards);\n  Object.setPrototypeOf(keyed, Function.prototype);\n  return keyed;\n};\n\n/**\n * Multi-argument builders, grouped as methods so each has one call shape.\n",
+          "reason": "Schema-owned operations use a callable whole-schema guard while preserving LiteralKit’s existing per-literal guard keys. Retire this patch when the pinned upstream kit supports both."
         }
       ]
     },
@@ -323,12 +351,28 @@
     {
       "path": "src/SchemaUtils/withLiteralKitStatics.ts",
       "sourceSha256": "64e1f861122d335341ccc53edb9e4168e1ee00a702f6f4b12b8a5c41e98cfebd",
-      "sha256": "ebe0f682e52a3b7aa151059db68f875d5a6e2066f56ed7afe8a23ff4bec1e1fa",
+      "sha256": "844983ea33fb94ff00f3a35777f87f03fd4c8583e0eea3c4b677281cea24d5d9",
       "rewrites": [],
       "patches": [
         {
           "change": "import type { A } from \"@beep/utils\"; -> import type * as A from \"@beep/utils/Array\";",
           "reason": "As LocalDate.schema.ts, which reaches this file through SchemaUtils/index.ts: a type import of the @beep/utils root still brings its Node types into the screens' type-check. Unnecessary once beep-effect's withLiteralKitStatics.ts imports @beep/utils/Array itself."
+        },
+        {
+          "change": " */\n\nimport { withStatics } from \"./withStatics.ts\";\nimport type * as A from \"@beep/utils/Array\";\nimport type * as SchemaAST from \"effect/SchemaAST\";\nimport type { LiteralKit as LiteralKitSchema } from \"../LiteralKit/index.ts\";\n ->  */\n\nimport { withKeyedGuards } from \"../LiteralKit/internal/builders.ts\";\nimport { withStatics } from \"./withStatics.ts\";\nimport type * as A from \"@beep/utils/Array\";\nimport type * as S from \"effect/Schema\";\nimport type * as SchemaAST from \"effect/SchemaAST\";\nimport type { LiteralKit as LiteralKitSchema } from \"../LiteralKit/index.ts\";\n",
+          "reason": "Schema-owned operations use a callable whole-schema guard while preserving LiteralKit’s existing per-literal guard keys. Retire this patch when the pinned upstream kit supports both."
+        },
+        {
+          "change": " * @since 0.0.0\n */\nexport interface LiteralKitStatics<L extends A.NonEmptyReadonlyArray<SchemaAST.LiteralValue>>\n  extends LiteralKitStaticsRecord<L> {}\n\n// `withStatics` takes a record type, and an interface has no implicit index\n// signature, so the implementation builds the alias and the signature names\n// the interface.\ntype LiteralKitStaticsRecord<L extends A.NonEmptyReadonlyArray<SchemaAST.LiteralValue>> = Pick<\n  LiteralKitSchema<L>,\n  \"is\" | \"anyOf\" | \"Enum\" | \"match\" | \"matchOrElse\" | \"toTaggedUnion\"\n>;\n\n/**\n ->  * @since 0.0.0\n */\nexport interface LiteralKitStatics<\n  L extends A.NonEmptyReadonlyArray<SchemaAST.LiteralValue>,\n  Schema extends S.Constraint = LiteralKitSchema<L>,\n> extends LiteralKitStaticsRecord<L, Schema> {}\n\n// `withStatics` takes a record type, and an interface has no implicit index\n// signature, so the implementation builds the alias and the signature names\n// the interface.\ntype LiteralKitStaticsRecord<\n  L extends A.NonEmptyReadonlyArray<SchemaAST.LiteralValue>,\n  Schema extends S.Constraint,\n> = Pick<LiteralKitSchema<L>, \"anyOf\" | \"Enum\" | \"match\" | \"matchOrElse\" | \"toTaggedUnion\"> & {\n  readonly is: (<I>(input: I) => input is I & Schema[\"Type\"]) &\n    Pick<LiteralKitSchema<L>[\"is\"], keyof LiteralKitSchema<L>[\"is\"]>;\n};\n\n/**\n",
+          "reason": "Schema-owned operations use a callable whole-schema guard while preserving LiteralKit’s existing per-literal guard keys. Retire this patch when the pinned upstream kit supports both."
+        },
+        {
+          "change": "export const withLiteralKitStatics = <const L extends A.NonEmptyReadonlyArray<SchemaAST.LiteralValue>>(\n  literalKit: LiteralKitSchema<L>\n): (<S extends object>(schema: S) => S & LiteralKitStatics<L>) =>\n  withStatics(\n    (): LiteralKitStaticsRecord<L> => ({\n      is: literalKit.is,\n      anyOf: literalKit.anyOf,\n      Enum: literalKit.Enum,\n -> export const withLiteralKitStatics = <const L extends A.NonEmptyReadonlyArray<SchemaAST.LiteralValue>>(\n  literalKit: LiteralKitSchema<L>\n): (<Schema extends S.Constraint>(schema: Schema) => Schema & LiteralKitStatics<L, Schema>) =>\n  <Schema extends S.Constraint>(schema: Schema) =>\n    withStatics(schema, (target): LiteralKitStaticsRecord<L, Schema> => ({\n      is: withKeyedGuards<Schema, Pick<LiteralKitSchema<L>[\"is\"], keyof LiteralKitSchema<L>[\"is\"]>>({\n        schema: target,\n        guards: literalKit.is,\n      }),\n      anyOf: literalKit.anyOf,\n      Enum: literalKit.Enum,\n",
+          "reason": "Schema-owned operations use a callable whole-schema guard while preserving LiteralKit’s existing per-literal guard keys. Retire this patch when the pinned upstream kit supports both."
+        },
+        {
+          "change": "      matchOrElse: literalKit.matchOrElse,\n      toTaggedUnion: literalKit.toTaggedUnion,\n    })\n  );\n ->       matchOrElse: literalKit.matchOrElse,\n      toTaggedUnion: literalKit.toTaggedUnion,\n    }));\n",
+          "reason": "Schema-owned operations use a callable whole-schema guard while preserving LiteralKit’s existing per-literal guard keys. Retire this patch when the pinned upstream kit supports both."
         }
       ]
     },
@@ -391,10 +435,20 @@
     {
       "path": "test/LiteralKit.test.ts",
       "sourceSha256": "b0b27a1c75e4387390bcdaf5d3f21a6db15c9e93f74b75f7828066f81176a18e",
-      "sha256": "e7c2e40c0b3ceddd37fe647dfc509ce061ce1346a2561722c7d667b79101c4b1",
+      "sha256": "bd178e1205441bbf6c00abf692b312b5388f2cb9315edd344906841a524338b1",
       "rewrites": [
         "@beep/test-runner -> @effect/vitest",
         "@beep/fc-runs -> ./support/fcRuns.ts"
+      ],
+      "patches": [
+        {
+          "change": "import * as A from \"effect/Array\";\nimport * as Effect from \"effect/Effect\";\nimport * as Result from \"effect/Result\";\nimport * as S from \"effect/Schema\";\n -> import * as A from \"effect/Array\";\nimport * as Effect from \"effect/Effect\";\nimport * as R from \"effect/Record\";\nimport * as Result from \"effect/Result\";\nimport * as S from \"effect/Schema\";\n",
+          "reason": "Schema-owned operations use a callable whole-schema guard while preserving LiteralKit’s existing per-literal guard keys. Retire this patch when the pinned upstream kit supports both."
+        },
+        {
+          "change": "    expect(derived).not.toBe(Direction);\n    expect(derived.Enum).toBe(Direction.Enum);\n    expect(derived.is).toBe(Direction.is);\n    expect(derived.anyOf).toBe(Direction.anyOf);\n    expect(derived.match).toBe(Direction.match);\n ->     expect(derived).not.toBe(Direction);\n    expect(derived.Enum).toBe(Direction.Enum);\n    expect(R.toEntries(derived.is)).toEqual(R.toEntries(Direction.is));\n    expect(derived.anyOf).toBe(Direction.anyOf);\n    expect(derived.match).toBe(Direction.match);\n",
+          "reason": "Schema-owned operations use a callable whole-schema guard while preserving LiteralKit’s existing per-literal guard keys. Retire this patch when the pinned upstream kit supports both."
+        }
       ]
     },
     {
@@ -436,6 +490,7 @@
   "local": [
     "src/Wire.schema.ts",
     "src/internal/identity.ts",
+    "test/LiteralKitGuard.test.ts",
     "test/Wire.openapi.test.ts",
     "test/Wire.test.ts",
     "test/support/fcRuns.ts"

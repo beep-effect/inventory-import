@@ -125,6 +125,9 @@ export class StoredDecisions extends S.Opaque<StoredDecisions, { readonly brand:
       ...R.getSomes({ saves: stored.saves })
     })
   }
+
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
+  static readonly is = S.is(this)
 }
 export declare namespace StoredDecisions {
   /**

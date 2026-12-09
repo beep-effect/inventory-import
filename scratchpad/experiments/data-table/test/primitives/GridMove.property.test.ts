@@ -1,0 +1,246 @@
+/**
+ * The grid's keys over any table: whatever the lines (groups open or closed, rows, none) and the columns, every cell a
+ * key moves to exists, the tab stop always names a cell that exists, a step and its opposite come back, the page keys
+ * never leave the body, and a cell scrolled into view lies inside the room that shows rows.
+ */
+
+import { describe, expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
+import { dual, pipe } from "effect/Function"
+import * as Num from "effect/Number"
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
+import * as TestSchema from "effect/testing/TestSchema"
+
+import { $I } from "../../internal/identity.ts"
+import { gridIntent, groupLine, itemLine, lineKey, revealDelta, settle } from "../../primitives/GridMove.rules.ts"
+import {
+  GridAt,
+  GridBox,
+  GridCell,
+  GridFocus,
+  GridIntent,
+  GridKey,
+  GridLine,
+  GridOutline
+} from "../../primitives/GridMove.ts"
+
+describe("the grid's moves as schemas", () => {
+  it.each([
+    ["GridLine", GridLine],
+    ["GridCell", GridCell],
+    ["GridFocus", GridFocus],
+    ["GridOutline", GridOutline],
+    ["GridKey", GridKey],
+    ["GridAt", GridAt],
+    ["GridIntent", GridIntent],
+    ["GridBox", GridBox]
+  ] as const)("%s generates only valid values", (_name, schema) => {
+    new TestSchema.Asserts(schema).arbitrary().verifyGeneration({ runs: 40 })
+  })
+
+  it.effect("encodes and decodes a focus and an intent back to themselves", () =>
+    new TestSchema.Asserts(GridIntent).verifyRoundTripEffect({ runs: 40 })
+  )
+})
+
+// A table as the keys see it: its body lines (a group's row, open or closed, or an item's row), its columns, a page.
+class Shape extends S.Opaque<Shape, { readonly brand: unique symbol }>()(
+  S.Struct({
+    body: S.Array(S.Struct({ group: S.Boolean, open: S.Boolean })).check(S.isMaxLength(12)),
+    columns: S.Int.check(S.isBetween({ minimum: 1, maximum: 6 })),
+    page: S.Int.check(S.isBetween({ minimum: 1, maximum: 20 })),
+    line: S.Int.check(S.isBetween({ minimum: 0, maximum: 40 })),
+    column: S.Int.check(S.isBetween({ minimum: 0, maximum: 10 })),
+    key: GridKey,
+    control: S.Boolean,
+    handle: S.Boolean
+  }).pipe($I.annotate("Shape", { description: "A generated keyboard focus position" }))
+) {}
+
+const outlineOf = (shape: Shape): GridOutline =>
+  GridOutline.make({
+    lines: [
+      GridLine.cases.Heading.make({}),
+      ...A.map(shape.body, (line, index) =>
+        line.group
+          ? GridLine.cases.Group.make({ key: groupLine([String(index)]), open: line.open })
+          : GridLine.cases.Item.make({ key: itemLine(String(index)) })
+      ),
+      GridLine.cases.Totals.make({})
+    ],
+    columns: A.map(A.range(0, shape.columns - 1), (index) => `c${index}`),
+    page: shape.page
+  })
+
+const atOf: {
+  (shape: Shape): (outline: GridOutline) => GridAt
+  (outline: GridOutline, shape: Shape): GridAt
+} = dual(2, (outline: GridOutline, shape: Shape): GridAt => {
+  const line = shape.line % outline.lines.length
+  const column = shape.column % outline.columns.length
+  return GridAt.make({
+    focus: GridFocus.make({
+      cell: GridCell.make({
+        line: lineKey(A.get(outline.lines, line).pipe(O.getOrThrow)),
+        column: A.get(outline.columns, column).pipe(O.getOrThrow)
+      }),
+      line,
+      column
+    }),
+    control: shape.control,
+    handle: shape.handle
+  })
+})
+
+const exists: {
+  (cell: GridCell): (outline: GridOutline) => boolean
+  (outline: GridOutline, cell: GridCell): boolean
+} = dual(
+  2,
+  (outline: GridOutline, cell: GridCell): boolean =>
+    A.some(outline.lines, (line) => lineKey(line) === cell.line) && A.contains(outline.columns, cell.column)
+)
+
+const lineIndex: {
+  (key: string): (outline: GridOutline) => number
+  (outline: GridOutline, key: string): number
+} = dual(2, (outline: GridOutline, key: string): number =>
+  O.getOrThrow(A.findFirstIndex(outline.lines, (line) => lineKey(line) === key))
+)
+
+const isBody = (line: GridLine) => GridLine.guards.Group(line) || GridLine.guards.Item(line)
+
+describe("a key press over any grid", () => {
+  it.prop(
+    "always lands on a cell that exists, and the tab stop always names one",
+    [Shape],
+    ([shape]) => {
+      const outline = outlineOf(Shape.make(shape))
+      const at = atOf(outline, Shape.make(shape))
+      const intent = gridIntent(outline, at, shape.key)
+      if (GridIntent.guards.Focus(intent)) expect(exists(outline, intent.cell)).toBe(true)
+      if (GridIntent.guards.Open(intent) || GridIntent.guards.Close(intent))
+        expect(GridLine.guards.Group(A.get(outline.lines, lineIndex(outline, intent.line)).pipe(O.getOrThrow))).toBe(
+          true
+        )
+      // The stop over a table that lost lines and columns since it was taken.
+      const fewer: GridOutline = GridOutline.make({
+        ...outline,
+        lines: [
+          A.get(outline.lines, 0).pipe(O.getOrThrow),
+          ...A.filter(pipe(outline.lines, A.drop(1), A.dropRight(1)), (_, index) => index % 2 === 0),
+          A.last(outline.lines).pipe(O.getOrThrow)
+        ],
+        columns: [A.last(outline.columns).pipe(O.getOrThrow)]
+      })
+      expect(exists(fewer, settle(fewer, O.some(at.focus)).cell)).toBe(true)
+    },
+    { arbitrary: { runs: 150 } }
+  )
+
+  it.prop(
+    "Down then Up, and Right then Left, come back to the cell they left",
+    [Shape],
+    ([shape]) => {
+      const outline = outlineOf(Shape.make(shape))
+      const at = GridAt.make({ ...atOf(outline, Shape.make(shape)), handle: false })
+      const back: {
+        (backward: "Up" | "Left"): (forward: "Down" | "Right") => void
+        (forward: "Down" | "Right", backward: "Up" | "Left"): void
+      } = dual(2, (forward: "Down" | "Right", backward: "Up" | "Left") => {
+        const moved = gridIntent(outline, at, forward)
+        if (!GridIntent.guards.Focus(moved)) return
+        const there = GridAt.make({
+          focus: settle(outline, O.some(GridFocus.make({ cell: moved.cell, line: 0, column: 0 }))),
+          control: false,
+          handle: false
+        })
+        const returned = gridIntent(outline, there, backward)
+        // On a group's row Left closes the group; it is one stop and does not move.
+        if (GridLine.guards.Group(A.get(outline.lines, there.focus.line).pipe(O.getOrThrow))) return
+        expect(returned).toEqual(GridIntent.cases.Focus.make({ cell: at.focus.cell }))
+      })
+      back("Down", "Up")
+      back("Right", "Left")
+    },
+    { arbitrary: { runs: 150 } }
+  )
+
+  it.prop(
+    "Page Down and Page Up never leave the body's first and last lines; Ctrl+Home and Ctrl+End stay where they lead",
+    [Shape],
+    ([shape]) => {
+      const outline = outlineOf(Shape.make(shape))
+      const at = GridAt.make({ ...atOf(outline, Shape.make(shape)), handle: false })
+      const first = A.findFirstIndex(outline.lines, isBody)
+      const last = A.findLastIndex(outline.lines, isBody)
+      A.forEach(["PageUp", "PageDown"] as const, (key) => {
+        const intent = gridIntent(outline, at, key)
+        if (GridIntent.guards.Focus(intent)) {
+          const to = lineIndex(outline, intent.cell.line)
+          expect(Num.between(to, { minimum: O.getOrThrow(first), maximum: O.getOrThrow(last) })).toBe(true)
+          expect(key === "PageDown" ? to > at.focus.line : to < at.focus.line).toBe(true)
+        }
+      })
+      A.forEach(["GridHome", "GridEnd"] as const, (key) => {
+        const intent = gridIntent(outline, at, key)
+        if (GridIntent.guards.Focus(intent)) {
+          const there = GridAt.make({
+            focus: settle(outline, O.some(GridFocus.make({ cell: intent.cell, line: 0, column: 0 }))),
+            control: false,
+            handle: false
+          })
+          expect(gridIntent(outline, there, key)).toEqual(GridIntent.cases.Stay.make({}))
+        }
+      })
+    },
+    { arbitrary: { runs: 150 } }
+  )
+})
+
+class Span extends S.Opaque<Span, { readonly brand: unique symbol }>()(
+  S.Struct({
+    start: S.Int.check(S.isBetween({ minimum: -2000, maximum: 4000 })),
+    length: S.Int.check(S.isBetween({ minimum: 1, maximum: 400 }))
+  }).pipe($I.annotate("Span", { description: "A generated grid span" }))
+) {}
+
+describe("a cell scrolled into view", () => {
+  it.prop(
+    "lies inside the room that shows rows when it fits, moves nothing when it shows, and never moves a held axis",
+    [Span, Span, Span, Span, S.Boolean, S.Boolean],
+    ([cellX, cellY, portX, portY, heldX, heldY]) => {
+      const cell = GridBox.make({
+        left: cellX.start,
+        right: cellX.start + cellX.length,
+        top: cellY.start,
+        bottom: cellY.start + cellY.length
+      })
+      const port = GridBox.make({
+        left: portX.start,
+        right: portX.start + portX.length + 400,
+        top: portY.start,
+        bottom: portY.start + portY.length + 400
+      })
+      const delta = revealDelta({ cell, port, held: { x: heldX, y: heldY } })
+      const moved = {
+        left: cell.left - delta.x,
+        right: cell.right - delta.x,
+        top: cell.top - delta.y,
+        bottom: cell.bottom - delta.y
+      }
+      if (heldX) expect(delta.x).toBe(0)
+      else {
+        expect(moved.left >= port.left && moved.right <= port.right).toBe(true)
+        if (cell.left >= port.left && cell.right <= port.right) expect(delta.x).toBe(0)
+      }
+      if (heldY) expect(delta.y).toBe(0)
+      else {
+        expect(moved.top >= port.top && moved.bottom <= port.bottom).toBe(true)
+        if (cell.top >= port.top && cell.bottom <= port.bottom) expect(delta.y).toBe(0)
+      }
+    },
+    { arbitrary: { runs: 150 } }
+  )
+})

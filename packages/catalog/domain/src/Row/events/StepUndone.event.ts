@@ -31,7 +31,9 @@ export class Event extends Domain.Event(
   "StepUndone",
   { next: Level, below: SealedHistoryText, undo: Change, step: Step, by: S.String },
   $I.named("StepUndone", { description: "A row's decision was taken back, and the one under it put back" })
-) {}
+) {
+  static readonly is = S.is(this)
+}
 
 /**
  * What a row is after `StepUndone`: the decision under the one taken back, or none.

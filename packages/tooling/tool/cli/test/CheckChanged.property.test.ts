@@ -5,7 +5,6 @@ import * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import type { PlatformError } from "effect/PlatformError"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { vi } from "vitest"
@@ -250,15 +249,15 @@ describe("changed check planner", () => {
     expect(plan.sentence).toContain("lint of 2 packages")
   })
   it.prop("CheckPackage generates valid values", [Arbitrary.schema(CheckPackage)], ([value]) => {
-    expect(S.is(CheckPackage)(value)).toBe(true)
+    expect(CheckPackage.is(value)).toBe(true)
   })
   it.prop("ChangedCheckInput generates valid values", [Arbitrary.schema(ChangedCheckInput)], ([value]) => {
-    expect(S.is(ChangedCheckInput)(value)).toBe(true)
+    expect(ChangedCheckInput.is(value)).toBe(true)
   })
   it.prop("ChangedCheckPlan generates valid values", [Arbitrary.schema(ChangedCheckPlan)], ([value]) => {
-    expect(S.is(ChangedCheckPlan)(value)).toBe(true)
+    expect(ChangedCheckPlan.is(value)).toBe(true)
   })
   it.prop("TurboPackages generates valid values", [Arbitrary.schema(TurboPackages)], ([value]) => {
-    expect(S.is(TurboPackages)(value)).toBe(true)
+    expect(TurboPackages.is(value)).toBe(true)
   })
 })

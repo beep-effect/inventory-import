@@ -11,7 +11,7 @@ import * as Fiber from "effect/Fiber"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
+import type * as S from "effect/Schema"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
 import * as TestClock from "effect/testing/TestClock"
 
@@ -64,17 +64,16 @@ it.effect(
   "encodes whole elapsed milliseconds while keeping precision in the handler's value",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
     const elapsed = Duration.nanos(1_250_001n)
-    const field = AiCheck.fields.millis
-    const written = yield* S.encodeEffect(field)(elapsed)
+    const written = yield* AiCheck.Millis.encodeEffect(elapsed)
     expect(written).toBe(1)
     expect(Duration.toNanosUnsafe(elapsed)).toBe(1_250_001n)
-    const lessThanAMillisecond = yield* S.encodeEffect(field)(Duration.nanos(1n))
+    const lessThanAMillisecond = yield* AiCheck.Millis.encodeEffect(Duration.nanos(1n))
     expect(lessThanAMillisecond).toBe(0)
     const last = Duration.nanos(BigInt(Number.MAX_SAFE_INTEGER) * 1_000_000n + 999_999n)
-    const writtenLast = yield* S.encodeEffect(field)(last)
+    const writtenLast = yield* AiCheck.Millis.encodeEffect(last)
     expect(writtenLast).toBe(Number.MAX_SAFE_INTEGER)
-    expect(S.encodeOption(field)(Duration.nanos(-1n))).toEqual(O.none())
-    expect(S.decodeOption(field)(-1)).toEqual(O.none())
-    expect(S.encodeOption(field)(Duration.infinity)).toEqual(O.none())
+    expect(AiCheck.Millis.encodeOption(Duration.nanos(-1n))).toEqual(O.none())
+    expect(AiCheck.Millis.decodeOption(-1)).toEqual(O.none())
+    expect(AiCheck.Millis.encodeOption(Duration.infinity)).toEqual(O.none())
   })
 )

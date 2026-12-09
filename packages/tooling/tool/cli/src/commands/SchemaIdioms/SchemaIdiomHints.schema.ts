@@ -4,6 +4,7 @@ import type * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../internal/identity.ts"
 import { SchemaWireType } from "./SchemaIdioms.schema.ts"
@@ -37,7 +38,12 @@ export const HintablePath = S.String.check(
       ),
     { expected: "no declaration, generated or test file" }
   )
-).pipe($I.annotate("HintablePath", { description: "A TypeScript source file the schema idiom hint reads" }))
+).pipe(
+  $I.annotate("HintablePath", { description: "A TypeScript source file the schema idiom hint reads" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
+)
 
 export type HintablePath = typeof HintablePath.Type
 
@@ -72,7 +78,26 @@ export const SchemaIdiomKind = LiteralKit([
   $I.annotate("SchemaIdiomKind", {
     description:
       "Kind of richer value a schema field's name reads as: a calendar day, an instant, a duration, a byte size, a URL, a network address, a port or a version."
-  })
+  }),
+  withStatics((schema) => ({
+    /**
+     * The word a kind had in the idiom hook's state keys before the members were PascalCase, so a hint already shown in a
+     * session is not shown again.
+     *
+     * @example SchemaIdiomKind.schemaIdiomKindKey("ByteSize") // "byte-size"
+     * @category models
+     */
+    schemaIdiomKindKey: schema.match({
+      CalendarDay: () => "calendar-day",
+      Instant: () => "instant",
+      Duration: () => "duration",
+      ByteSize: () => "byte-size",
+      Url: () => "url",
+      NetworkAddress: () => "network-address",
+      Port: () => "port",
+      Version: () => "version"
+    })
+  }))
 )
 
 export type SchemaIdiomKind = typeof SchemaIdiomKind.Type
@@ -95,36 +120,7 @@ export declare namespace SchemaIdiomKind {
 }
 
 /**
- * The word a kind had in the idiom hook's state keys before the members were PascalCase, so a hint already shown in a
- * session is not shown again.
- *
- * **Example** (Deriving the documentation key for a byte-size schema)
- *
- * ```ts
- * import { schemaIdiomKindKey } from "./SchemaIdiomHints.schema.ts"
- *
- * schemaIdiomKindKey("ByteSize") // => "byte-size"
- * ```
- *
- * @category models
- */
-export const schemaIdiomKindKey: (kind: SchemaIdiomKind) => string = SchemaIdiomKind.match({
-  CalendarDay: () => "calendar-day",
-  Instant: () => "instant",
-  Duration: () => "duration",
-  ByteSize: () => "byte-size",
-  Url: () => "url",
-  NetworkAddress: () => "network-address",
-  Port: () => "port",
-  Version: () => "version"
-})
-
-/**
  * A shipped effect/Schema value that decodes to a primitive string, number or Date, with the wire type it reads.
- *
- * **Details**
- *
- * An Effect schema that decodes to a primitive.
  *
  * @category models
  */

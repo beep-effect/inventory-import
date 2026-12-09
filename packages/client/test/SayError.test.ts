@@ -87,8 +87,8 @@ it.effect(
       ],
       more: true
     })
-    const encoded = yield* S.encodeEffect(RequestRejected)(original)
-    const rejected = yield* S.decodeEffect(RequestRejected)(encoded)
+    const encoded = yield* RequestRejected.encodeEffect(original)
+    const rejected = yield* RequestRejected.decodeEffect(encoded)
     const problems = [
       "Quantity on row 7 must be between 1 and 1000.",
       "Quantity on row 8.2 is required.",
@@ -476,7 +476,7 @@ describe("a chunk of the page's code that did not load, and a file moved on disk
           failing(new DOMException("Failed to fetch dynamically imported module", "NetworkError")).arrayBuffer()
         )
       )
-      expect(S.is(ChunkNotLoaded)(missing)).toBe(true)
+      expect(ChunkNotLoaded.is(missing)).toBe(true)
       const loaded = yield* loadChunk(() => import("@inventory/client/File.browser"))
       expect(loaded.fileBytes).toBe(fileBytes)
       const gone = Object.assign(new File(["SKU\n"], "items.csv"), {
@@ -484,7 +484,7 @@ describe("a chunk of the page's code that did not load, and a file moved on disk
           failing(new DOMException("The requested file could not be read", "NotReadableError")).arrayBuffer()
       })
       const moved = yield* Effect.flip(fileBytes(gone))
-      expect(S.is(FileMoved)(moved)).toBe(true)
+      expect(FileMoved.is(moved)).toBe(true)
       const bytes = yield* fileBytes(new File(["SKU\n"], "items.csv"))
       expect(new TextDecoder().decode(bytes)).toBe("SKU\n")
     })
@@ -493,7 +493,7 @@ describe("a chunk of the page's code that did not load, and a file moved on disk
   it.effect(
     "keeps the stack of what the browser rejected with when it is encoded: both ends are ours",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const encoded = yield* S.encodeEffect(ChunkNotLoaded)(unloaded)
+      const encoded = yield* ChunkNotLoaded.encodeEffect(unloaded)
       expect(encoded.cause).toHaveProperty("stack")
     })
   )

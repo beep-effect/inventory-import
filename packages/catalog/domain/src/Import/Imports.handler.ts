@@ -237,17 +237,19 @@ class DraftContention extends S.TaggedError<DraftContention, { readonly brand: u
   "DraftContention",
   {},
   { description: "How many tries a request has left, what overtook the earlier ones, and what they answered." }
-) {}
+) {
+  static readonly is = S.is(this)
+}
 
 const contentionRetry = {
   schedule: Schedule.recurs(draftTries - 1),
-  while: S.is(DraftContention)
+  while: DraftContention.is
 }
 
 // The reference of a failure on our side: the request's trace id, read from the span this runs in (Effect makes one
 // for every request, exported or not). None where there is no span, or its id is not a trace id: none is made up.
 const currentReference: Effect.Effect<O.Option<TraceId>> = Effect.currentParentSpan.pipe(
-  Effect.map((span) => S.decodeOption(TraceId)(span.traceId)),
+  Effect.map((span) => TraceId.decodeOption(span.traceId)),
   Effect.orElseSucceed(O.none)
 )
 
@@ -356,7 +358,7 @@ export const importsEndpoints = Effect.gen(function* () {
   // it only while nothing the attempt sent is stored. The failure goes on to the person and to the log as it was:
   // the line never replaces it, and a line that cannot be written is logged at Warn and let go.
   const failedOnOurSide = <E>(cause: Cause.Cause<E>): boolean =>
-    Cause.hasDies(cause) || cause.pipe(Cause.findErrorOption, O.exists(S.is(StorageUnavailable)))
+    Cause.hasDies(cause) || cause.pipe(Cause.findErrorOption, O.exists(StorageUnavailable.is))
   /** Writes a failed write's audit line on its own; a line that cannot be written is logged at Warn and let go. */
   const sayFailed = (failure: {
     readonly actor: Member
@@ -1022,7 +1024,7 @@ export const importsEndpoints = Effect.gen(function* () {
       return yield* gone()
     }
     const upload = pending.value
-    const head = yield* S.decodeEffect(StagedHeadJson)(upload.headJson).pipe(
+    const head = yield* StagedHeadJson.decodeEffect(upload.headJson).pipe(
       ownValue("Imports.putChunk: the upload's staged head did not decode")
     )
     const chunks = yield* imports.uploadChunks(upload, actor)
@@ -1418,7 +1420,7 @@ export const importsEndpoints = Effect.gen(function* () {
           tried.pipe(
             Ref.get,
             Effect.flatMap((confirms) =>
-              A.isReadonlyArrayNonEmpty(confirms) && (S.is(DraftMoved)(refused) || S.is(DraftBusy)(refused))
+              A.isReadonlyArrayNonEmpty(confirms) && (DraftMoved.is(refused) || DraftBusy.is(refused))
                 ? sayFailed({ actor, kind: "Confirm", write: failedConfirm })
                 : Effect.void
             )

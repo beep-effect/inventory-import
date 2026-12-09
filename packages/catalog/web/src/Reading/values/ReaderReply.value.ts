@@ -8,6 +8,8 @@ import type * as Data from "effect/Data"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
 import { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
@@ -55,7 +57,11 @@ export const ReaderReply = S.Union([
   S.TaggedStruct("Crashed", { message: S.String, cause: S.Json })
 ]).pipe(
   $I.annotate("ReaderReply", { description: "A reader worker reply as copied between browser threads" }),
-  S.toTaggedUnion("_tag")
+  S.toTaggedUnion("_tag"),
+  withStatics((schema) => ({
+    decodeUnknownOption: S.decodeUnknownOption(schema),
+    hasProgressTag: S.is(S.TaggedStruct("Progress", {}))
+  }))
 )
 
 export type ReaderReply = typeof ReaderReply.Type

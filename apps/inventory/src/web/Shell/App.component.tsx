@@ -12,6 +12,7 @@ import * as Str from "effect/String"
 
 import * as React from "react"
 
+import { Consent } from "@inventory/access-web/Consent/Consent.screen"
 import { LazyScreen } from "@inventory/catalog-web/Catalog/LazyScreen.component"
 import { loadChunk } from "@inventory/client/Chunk.browser"
 import { location } from "@inventory/ui/Route.atoms"
@@ -65,20 +66,25 @@ export default function App() {
       </React.Suspense>
     )
   }
+  const consent = path === "/consent"
   return (
     <>
       <StalePage />
-      <SignedIn title="Inventory import">
-        <React.Suspense
-          fallback={
-            // The workspace's code is on its way: the shell's frame with a page-sized placeholder, nothing that moves.
-            <AppShell title="Inventory import">
-              <Skeleton aria-label="Loading" className="mx-4 mt-6 h-80 sm:mx-9" />
-            </AppShell>
-          }
-        >
-          <LazyScreen screen={workspaceScreen} props={{}} />
-        </React.Suspense>
+      <SignedIn title={consent ? "Allow access" : "Inventory import"}>
+        {consent ? (
+          <Consent />
+        ) : (
+          <React.Suspense
+            fallback={
+              // The workspace's code is on its way: the shell's frame with a page-sized placeholder, nothing that moves.
+              <AppShell title="Inventory import">
+                <Skeleton aria-label="Loading" className="mx-4 mt-6 h-80 sm:mx-9" />
+              </AppShell>
+            }
+          >
+            <LazyScreen screen={workspaceScreen} props={{}} />
+          </React.Suspense>
+        )}
       </SignedIn>
     </>
   )

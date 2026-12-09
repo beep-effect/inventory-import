@@ -93,6 +93,7 @@ interface RuleInput {
   readonly rule: Rule
   readonly args: Readonly<Record<string, unknown>>
   readonly schemaIds: ReadonlyArray<unknown>
+  readonly allowRecordWrite?: boolean | undefined
 }
 
 const referencesOwned = ({ target, records, rule, args, schemaIds }: RuleInput): boolean => {
@@ -116,16 +117,22 @@ const createNameAllowed = ({
 const writePrefix = ({ target, records }: RuleInput) =>
   target.folders.records === undefined || records.target !== target.id ? undefined : target.prefix
 
+const authorizeCreate = (input: {
+  readonly args: RuleInput["args"]
+  readonly field: string
+  readonly prefix: string
+}): Decision => (createNameAllowed(input) ? pass : refuse("Missing record prefix"))
+
 const authorizeWrite = (input: RuleInput): Decision => {
   const { records, rule, args } = input
   const action = rule.action
   if (Target.action.guards.Call(action)) return pass
+  if (input.allowRecordWrite === false) return refuse("Business write binding unavailable")
   const prefix = writePrefix(input)
   if (prefix === undefined) return refuse("Write scope is missing")
   if (!HashMap.isEmpty(openRequests(records)))
     return refuse("Reconcile the pending write before changing another record")
-  if (Target.action.guards.Create(action))
-    return createNameAllowed({ args, field: action.nameField, prefix }) ? pass : refuse("Missing record prefix")
+  if (Target.action.guards.Create(action)) return authorizeCreate({ args, field: action.nameField, prefix })
   return authorizeOwner({
     records,
     args,

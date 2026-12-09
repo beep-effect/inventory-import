@@ -24,10 +24,10 @@ import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SchemaIssue from "effect/SchemaIssue"
-import * as SchemaParser from "effect/SchemaParser"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
 import type { TextDecodeTo } from "@beep/utils/Schema"
 import { makeTextDecodeTo } from "@beep/utils/Schema"
 
@@ -66,7 +66,7 @@ import {
 } from "./CsvRead.schema.ts"
 import { CsvHeaderRow, CsvTable } from "./CsvTable.schema.ts"
 import { bomOf, decodeBytes, encodeUtf8, firstInvalidUtf8 } from "./internal/encoding.ts"
-import { emptyHeaderCell, headerSchemas, toHeaderRows } from "./internal/header.ts"
+import { headerSchemas, toHeaderRows } from "./internal/header.ts"
 import { MachineConfig, MachineState, RawRecord, end, push } from "./internal/machine.ts"
 import type { Decoded, Prepared, Ran } from "./internal/read.ts"
 import { readSchemas, readSepLine } from "./internal/read.ts"
@@ -74,10 +74,6 @@ import { SNIFF_WINDOW, sniffDelimiter } from "./internal/sniff.ts"
 import { writeTable } from "./internal/writer.ts"
 
 // ── reading ─────────────────────────────────────────────────────────────────────────────────────────────────────────
-
-const isFixedDelimiter = CsvDelimiterChoice.isAnyOf(["Fixed"])
-const isDetectDelimiter = CsvDelimiterChoice.isAnyOf(["Detect"])
-const isFixedEncoding = CsvEncodingChoice.isAnyOf(["Fixed"])
 
 /** Strips a BOM, honours a `sep=` line when asked, and settles the delimiter. */
 const prepare: {
@@ -91,7 +87,7 @@ const prepare: {
   const delimiter: CsvDelimiterFound = O.match(sep, {
     onSome: (match) => CsvDelimiterFromSepLine.make({ delimiter: match[1] }),
     onNone: () =>
-      isFixedDelimiter(options.delimiter)
+      CsvDelimiterChoice.guards.Fixed(options.delimiter)
         ? CsvDelimiterGiven.make({ delimiter: options.delimiter.delimiter })
         : O.match(
             sniffDelimiter({
@@ -160,13 +156,11 @@ const run: {
   }
 )
 
-const isFatal = CsvDiagnostic.isAnyOf(["Fatal"])
-const isWarning = CsvDiagnostic.isAnyOf(["Warning"])
-
-const fatalsOf = (diagnostics: ReadonlyArray<CsvDiagnostic>): ReadonlyArray<CsvFatal> => A.filter(diagnostics, isFatal)
+const fatalsOf = (diagnostics: ReadonlyArray<CsvDiagnostic>): ReadonlyArray<CsvFatal> =>
+  A.filter(diagnostics, CsvDiagnostic.guards.Fatal)
 
 const warningsOf = (diagnostics: ReadonlyArray<CsvDiagnostic>): ReadonlyArray<CsvWarning> =>
-  A.filter(diagnostics, isWarning)
+  A.filter(diagnostics, CsvDiagnostic.guards.Warning)
 
 const finish: {
   (ran: Ran, source: (bom: boolean) => CsvRead["source"]): (prepared: Prepared) => Result.Result<CsvRead, CsvParseError>
@@ -219,7 +213,7 @@ const decodeInput: {
     return Result.fail(fatal(TooManyBytes.make({ maximum: options.limits.maxInputBytes, actual: size })))
   }
   let found: CsvEncodingFound
-  if (isFixedEncoding(options.encoding)) {
+  if (CsvEncodingChoice.guards.Fixed(options.encoding)) {
     const encoding = options.encoding.encoding
     if (CsvEncodingName.is["utf-8"](encoding)) {
       const invalid = firstInvalidUtf8(bytes)
@@ -294,9 +288,6 @@ const WHOLE = Number.MAX_SAFE_INTEGER
 /** A piece size to read by: a whole number of one or more, else the whole input as one piece, so no size drops records. */
 const usablePiece = (pieceChars: number): number =>
   Number.isFinite(pieceChars) && pieceChars >= 1 ? Math.floor(pieceChars) : WHOLE
-
-/** The first row's keys as the header's headings: at least one, none empty. */
-const decodeHeadings = SchemaParser.decodeUnknownEffect(S.NonEmptyArray(headerSchemas.Heading))
 
 // ── schema plumbing ──────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -683,8 +674,12 @@ export const fromString = (options: CsvCodecOptions): S.Codec<CsvTable, string> 
  *
  * @category models
  */
-export const CsvFromString: S.Codec<CsvTable, string> = fromString(CsvCodecOptions.default).pipe(
-  $I.annotate("CsvFromString", { description: "A CSV table encoded as text with the default CSV options." })
+export const CsvFromString = fromString(CsvCodecOptions.default).pipe(
+  $I.annotate("CsvFromString", { description: "A CSV table encoded as text with the default CSV options." }),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema),
+    encodeEffect: S.encodeEffect(schema)
+  }))
 )
 
 export type CsvFromString = typeof CsvFromString.Type
@@ -746,22 +741,27 @@ export const recordsFromString = (options: CsvCodecOptions): S.Codec<ReadonlyArr
             // The first row's keys are the headings, and the decode refuses a file with none or with an empty one, so
             // the encode refuses them too rather than write text its own decode would refuse.
             onNonEmpty: (all) =>
-              Effect.flatMap(decodeHeadings(R.keys(A.headNonEmpty(all))), (header) =>
-                Effect.map(
-                  CsvTable.makeEffect({
-                    records: [
-                      header,
-                      // An own property only: a heading named `__proto__` or `constructor` is a key, never an
-                      // inherited value.
-                      ...A.map(all, (row) =>
-                        A.map(header, (name) =>
-                          O.match(R.get(row, name), { onNone: () => emptyHeaderCell, onSome: (text) => text })
+              Effect.flatMap(
+                headerSchemas.Heading.NonEmpty.decodeUnknownEffect(R.keys(A.headNonEmpty(all))),
+                (header) =>
+                  Effect.map(
+                    CsvTable.makeEffect({
+                      records: [
+                        header,
+                        // An own property only: a heading named `__proto__` or `constructor` is a key, never an
+                        // inherited value.
+                        ...A.map(all, (row) =>
+                          A.map(header, (name) =>
+                            O.match(R.get(row, name), {
+                              onNone: () => headerSchemas.CsvWrittenCell.empty,
+                              onSome: (text) => text
+                            })
+                          )
                         )
-                      )
-                    ]
-                  }),
-                  (table) => writeTable({ table, options: options.write })
-                )
+                      ]
+                    }),
+                    (table) => writeTable({ table, options: options.write })
+                  )
               )
           })
       })
@@ -865,7 +865,9 @@ export const sniff: {
 } = dual(2, (sample: string, options: CsvReadOptions): O.Option<CsvDelimiter> =>
   sniffDelimiter({
     sample: Str.slice(0, SNIFF_WINDOW)(sample),
-    candidates: isDetectDelimiter(options.delimiter) ? options.delimiter.candidates : [options.delimiter.delimiter],
+    candidates: CsvDelimiterChoice.guards.Detect(options.delimiter)
+      ? options.delimiter.candidates
+      : [options.delimiter.delimiter],
     limits: options.limits
   })
 )

@@ -38,6 +38,7 @@ import * as InMemoryPlatform from "@alchemy.run/domain/InMemory"
 import type * as Query from "@alchemy.run/domain/Query"
 
 import * as Span from "@beep/observability/Span"
+import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 
 import { pageMemberHeader } from "@inventory/access-contract/Access.contract"
 import { UploadNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
@@ -102,8 +103,7 @@ import { SessionLookup } from "@inventory/kernel/SessionLookup"
 import type { StorageStep } from "@inventory/kernel/Storage"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 import { CatalogStoresD1 } from "@inventory/model-app/CatalogHost"
-import type { HostedModel } from "@inventory/model-app/HostedModel"
-import { addressedMemberHeader, memberPathOf, serverPathOf } from "@inventory/model-app/HostedModel"
+import { HostedModel, addressedMemberHeader } from "@inventory/model-app/HostedModel"
 import { HostedModels, modelsOn, serveMemberRequest } from "@inventory/model-app/Models"
 import type { ModelAllowanceGatewayShape } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
 import {
@@ -182,7 +182,7 @@ export interface MemberCall {
 
 /** The model needs the read, with the gateway's assertion supplied only in its internal header. */
 const memberForwardPath = ({ model, request }: Pick<MemberCall, "model" | "request">): string => {
-  const path = memberPathOf(model)
+  const path = HostedModel.memberPath(model)
   return O.match(HttpServerRequest.toURL(request), {
     onNone: () => path,
     onSome: (url) => {
@@ -264,13 +264,13 @@ export class Models extends Context.Service<Models, ModelsShape>()($I.id("Models
         // Who calls is said per call: the gateway hands on the member's cookie with each one (`ModelAllowanceOverUsage`).
         const perCall = yield* Effect.context<RpcMiddleware.ForClient<Session>>()
         const usageServer: ModelsShape["usageServer"] = UsageServerApi.clientHttp(
-          `${bound}${serverPathOf("usage")}`
+          `${bound}${HostedModel.serverPath("usage")}`
         ).pipe(Effect.provideService(HttpClient.HttpClient, http), Effect.provideContext(perCall))
         const catalogServer: ModelsShape["catalogServer"] = CatalogServerApi.clientHttp(
-          `${bound}${serverPathOf("catalog")}`
+          `${bound}${HostedModel.serverPath("catalog")}`
         ).pipe(Effect.provideService(HttpClient.HttpClient, http))
         const catalogMember: ModelsShape["catalogMember"] = CatalogMemberApi.clientHttp(
-          `${bound}${memberPathOf("catalog")}`
+          `${bound}${HostedModel.memberPath("catalog")}`
         ).pipe(Effect.provideService(HttpClient.HttpClient, http))
         const member: ModelsShape["member"] = Effect.fnUntraced(function* ({
           model,
@@ -519,7 +519,10 @@ export const ModelAllowanceOverUsage = Layer.effect(
 )
 
 /** The refusals a staging's send and a read of the import's last change are answered with; anything else is a defect. */
-const NotFoundOrNotPermitted = S.Union([ImportNotFound, NotPermitted]).pipe(S.toTaggedUnion("_tag"))
+const NotFoundOrNotPermitted = S.Union([ImportNotFound, NotPermitted]).pipe(
+  S.toTaggedUnion("_tag"),
+  withStatics((schema) => ({ is: S.is(schema) }))
+)
 
 /**
  * Maps an unreachable catalog Worker or a failed model operation to `StorageUnavailable`, preserving the
@@ -532,7 +535,7 @@ const NotFoundOrNotPermitted = S.Union([ImportNotFound, NotPermitted]).pipe(S.to
 const workerFailed =
   ({ step, during }: { readonly step: string; readonly during: StorageStep }) =>
   (failure: unknown): Effect.Effect<never, StorageUnavailable> =>
-    S.is(StorageUnavailable)(failure)
+    StorageUnavailable.is(failure)
       ? Effect.fail(failure)
       : Effect.logWarning("The catalog model's Worker failed").pipe(
           Effect.annotateLogs("app.step", step),
@@ -581,7 +584,7 @@ export const StageUploadOverCatalog = Layer.effect(
         const server = yield* models.catalogServer
         const member = yield* models.catalogMember
         yield* namesFlow(upload.id)
-        const columns = yield* S.encodeEffect(ColumnsText)(fieldColumnsOf(matchColumns({ table, choices: [] }))).pipe(
+        const columns = yield* ColumnsText.encodeEffect(fieldColumnsOf(matchColumns({ table, choices: [] }))).pipe(
           Effect.catchTag("SchemaError", () =>
             Effect.die(Invariant.make({ message: "The upload's field columns, matched by the app, did not encode" }))
           )
@@ -599,7 +602,7 @@ export const StageUploadOverCatalog = Layer.effect(
         yield* recorded.pipe(
           Effect.asVoid,
           Effect.catchIf(
-            S.is(NotFoundOrNotPermitted),
+            NotFoundOrNotPermitted.is,
             Effect.fail,
             workerFailed({ step: "StageUpload.stage", during: "Write" })
           ),
@@ -646,7 +649,10 @@ const ConfirmRefusal = S.Union([
   PlanBehind,
   ReviewMovedOn,
   StillBeingTakenBack
-]).pipe(S.toTaggedUnion("_tag"))
+]).pipe(
+  S.toTaggedUnion("_tag"),
+  withStatics((schema) => ({ is: S.is(schema) }))
+)
 /** The refusals a take-back's send is answered with. */
 const TakeBackRefusal = S.Union([
   ImportNotFound,
@@ -655,7 +661,10 @@ const TakeBackRefusal = S.Union([
   NotImported,
   NotPermitted,
   ReviewMovedOn
-]).pipe(S.toTaggedUnion("_tag"))
+]).pipe(
+  S.toTaggedUnion("_tag"),
+  withStatics((schema) => ({ is: S.is(schema) }))
+)
 /** The refusals a reopen's send is answered with. */
 const ReopenRefusal = S.Union([
   ImportNotFound,
@@ -664,13 +673,20 @@ const ReopenRefusal = S.Union([
   NotPermitted,
   ReviewMovedOn,
   StillBeingTakenBack
-]).pipe(S.toTaggedUnion("_tag"))
+]).pipe(
+  S.toTaggedUnion("_tag"),
+  withStatics((schema) => ({ is: S.is(schema) }))
+)
 /** The refusals a removal's send is answered with. */
 const RemoveRefusal = S.Union([HasItemsInForce, ImportNotFound, NotOpen, NotPermitted, ReviewMovedOn]).pipe(
-  S.toTaggedUnion("_tag")
+  S.toTaggedUnion("_tag"),
+  withStatics((schema) => ({ is: S.is(schema) }))
 )
 /** The refusals a suggestion's record is answered with. */
-const RecordSuggestionRefusal = S.Union([ImportNotFound, NotOpen, NotPermitted]).pipe(S.toTaggedUnion("_tag"))
+const RecordSuggestionRefusal = S.Union([ImportNotFound, NotOpen, NotPermitted]).pipe(
+  S.toTaggedUnion("_tag"),
+  withStatics((schema) => ({ is: S.is(schema) }))
+)
 
 /**
  * Sends import commands as the person making the request. Confirm, Take back and Remove run on the server Api, and reopen runs on the member API.
@@ -741,7 +757,7 @@ export const ImportCommandsOverCatalog = Layer.effect(
       const member = yield* models.catalogMember
       const state = yield* member.ImportStatus.get(importId, { headers, atLeast: [] }).pipe(
         Effect.catchIf(
-          S.is(NotFoundOrNotPermitted),
+          NotFoundOrNotPermitted.is,
           Effect.fail,
           workerFailed({ step: "ImportCommands.lastChange", during: "Read" })
         )
@@ -844,7 +860,7 @@ export const ImportCommandsOverCatalog = Layer.effect(
       yield* namesFlow(commandId)
       const receipt = yield* server.ConfirmImport(command, { commandId, headers }).pipe(
         Effect.catchIf(
-          S.is(ConfirmRefusal),
+          ConfirmRefusal.is,
           Effect.fail,
           workerFailed({ step: "ImportCommands.confirm", during: "Write" })
         ),
@@ -891,12 +907,12 @@ export const ImportCommandsOverCatalog = Layer.effect(
         )
         .pipe(
           Effect.catchIf(
-            S.is(TakeBackRefusal),
+            TakeBackRefusal.is,
             Effect.fail,
             workerFailed({ step: "ImportCommands.takeBack", during: "Write" })
           ),
           Effect.tapError((refused) =>
-            S.is(TakeBackRefusal)(refused) && TakeBackRefusal.isAnyOf(["MoreKeptThanInForce", "NotImported"])(refused)
+            TakeBackRefusal.is(refused) && TakeBackRefusal.isAnyOf(["MoreKeptThanInForce", "NotImported"])(refused)
               ? disagreed({
                   importId,
                   press: commandId,
@@ -922,7 +938,7 @@ export const ImportCommandsOverCatalog = Layer.effect(
         .ReopenImport({ importId, seen }, { commandId, headers })
         .pipe(
           Effect.catchIf(
-            S.is(ReopenRefusal),
+            ReopenRefusal.is,
             Effect.fail,
             workerFailed({ step: "ImportCommands.reopen", during: "Write" })
           )
@@ -939,14 +955,10 @@ export const ImportCommandsOverCatalog = Layer.effect(
       const server = yield* models.catalogServer
       yield* namesFlow(commandId)
       const receipt = yield* server.RemoveImport({ importId, seen }, { commandId, headers }).pipe(
-        Effect.catchIf(
-          S.is(RemoveRefusal),
-          Effect.fail,
-          workerFailed({ step: "ImportCommands.remove", during: "Write" })
-        ),
+        Effect.catchIf(RemoveRefusal.is, Effect.fail, workerFailed({ step: "ImportCommands.remove", during: "Write" })),
         // The endpoint asked D1 first: it holds the import open, with no confirm standing and no item in force.
         Effect.tapError((refused) =>
-          S.is(RemoveRefusal)(refused) && RemoveRefusal.isAnyOf(["HasItemsInForce", "NotOpen"])(refused)
+          RemoveRefusal.is(refused) && RemoveRefusal.isAnyOf(["HasItemsInForce", "NotOpen"])(refused)
             ? disagreed({
                 importId,
                 press: commandId,
@@ -972,7 +984,7 @@ export const ImportCommandsOverCatalog = Layer.effect(
           Effect.asVoid,
           // The suggestions and their line are stored: D1's write went ahead, and the log says what each holds.
           Effect.catchIf(
-            S.is(RecordSuggestionRefusal),
+            RecordSuggestionRefusal.is,
             (refused) => disagreed({ importId, press: commandId, headers, refused, d1: { status: "open" } }),
             () =>
               Effect.logWarning("The catalog model's Worker failed").pipe(

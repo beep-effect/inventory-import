@@ -16,7 +16,6 @@ import * as Formatter from "effect/Formatter"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Path from "effect/Path"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Argument from "effect/cli/Argument"
 import * as Command from "effect/cli/Command"
@@ -35,7 +34,6 @@ import {
   baselineFile,
   baselineRefusal,
   baselineRounds,
-  caseEstimate,
   caseRecords,
   hostLine
 } from "./CheckBaseline.schema.ts"
@@ -129,7 +127,7 @@ const estimateOf = Effect.fnUntraced(function* (
   )
   return O.match(median(A.map(walls, Duration.toMillis)), {
     onNone: () => ({
-      each: caseEstimate(request.case),
+      each: BaselineCase.caseEstimate(request.case),
       from: "the plan's estimate: this host has recorded no run of the case that passed"
     }),
     onSome: (millis) => ({
@@ -152,13 +150,11 @@ const runChild = Effect.fnUntraced(function* (input: {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
   const file = path.join(child.cwd, baselineFile)
-  const unreadable = (cause: unknown) =>
-    RepoError.make({ path: file, message: `The one-file case could not edit ${file}: ${Formatter.format(cause)}` })
   const line = child.edit.value
   return yield* Effect.acquireUseRelease(
     fs.readFile(file).pipe(
       Effect.tap(() => fs.writeFileString(file, `\n${line}\n`, { flag: "a" })),
-      Effect.mapError(unreadable)
+      Effect.mapError(RepoError.fromBaselineEditError(file))
     ),
     () => launch(child),
     // The bytes go back however the child ended; if they cannot, the person is told which file to restore by hand.
@@ -326,7 +322,7 @@ export const checkBaselineCommand = Command.make(
     const label = yield* O.match(flags.label, {
       onNone: () => Effect.succeed(today),
       onSome: (text) =>
-        S.decodeEffect(RunLabel)(text).pipe(
+        RunLabel.decodeEffect(text).pipe(
           Effect.mapError(() =>
             RepoError.make({
               path: "--label",
@@ -335,7 +331,7 @@ export const checkBaselineCommand = Command.make(
           )
         )
     })
-    const request = yield* S.decodeEffect(BaselineRequest)({
+    const request = yield* BaselineRequest.decodeEffect({
       case: flags.case,
       runs: flags.runs,
       atOnce: flags.atOnce,

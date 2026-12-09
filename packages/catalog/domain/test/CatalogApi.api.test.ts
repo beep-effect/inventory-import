@@ -90,11 +90,11 @@ type Client = Context.Service.Shape<typeof CatalogApi.Client>
 
 /** What a refusal says, as plain data a test compares; anything else is left as it came, so a diff shows it whole. */
 const told = (refusal: unknown): unknown =>
-  S.is(NotPermitted)(refusal)
+  NotPermitted.is(refusal)
     ? { refused: refusal._tag, required: refusal.required }
-    : S.is(ImportNotFound)(refusal)
+    : ImportNotFound.is(refusal)
       ? { refused: refusal._tag, reason: refusal.reason }
-      : S.is(NotSignedIn)(refusal) || S.is(ItemNotFound)(refusal)
+      : NotSignedIn.is(refusal) || ItemNotFound.is(refusal)
         ? { refused: refusal._tag }
         : refusal
 

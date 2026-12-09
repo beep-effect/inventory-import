@@ -12,7 +12,6 @@ import * as Layer from "effect/Layer"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as HttpMiddleware from "effect/http/HttpMiddleware"
 import * as HttpServerError from "effect/http/HttpServerError"
@@ -23,7 +22,7 @@ import * as UrlParams from "effect/http/UrlParams"
 import * as Logging from "@beep/observability/Logging"
 
 import { typedItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"
-import { ApiSegment, HostedModel, memberPathOf, modelLiveReadParam } from "@inventory/model-app/HostedModel"
+import { ApiSegment, HostedModel, modelLiveReadParam } from "@inventory/model-app/HostedModel"
 
 import { modelLiveMemberParam, modelRoutePrefix } from "../api/Model.contract.ts"
 import { otlpPrefix } from "../api/Otlp.contract.ts"
@@ -57,12 +56,12 @@ const modelDiagnosticPath = (path: string): O.Option<string> => {
   const model = A.get(segments, 2)
   if (O.isNone(model)) return O.some(modelRoutePrefix)
 
-  const hosted = O.flatMap(decodePathSegment(model.value), S.decodeUnknownOption(HostedModel))
+  const hosted = O.flatMap(decodePathSegment(model.value), HostedModel.decodeUnknownOption)
   const route = O.flatMap(A.get(segments, 3), decodePathSegment)
   if (O.isNone(hosted) || !O.exists(route, (name) => memberSegmentPattern.test(name))) {
     return O.some(`${modelRoutePrefix}/REDACTED`)
   }
-  const canonical = `${modelRoutePrefix}${memberPathOf(hosted.value)}`
+  const canonical = `${modelRoutePrefix}${HostedModel.memberPath(hosted.value)}`
   return O.some(O.isNone(A.get(segments, 4)) ? canonical : `${canonical}/REDACTED`)
 }
 

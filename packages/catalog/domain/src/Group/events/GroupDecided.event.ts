@@ -43,7 +43,9 @@ export class Event extends Domain.Event(
   $I.named("GroupDecided", {
     description: "One act on a group of rows was recorded: its rows, what it does to each, and whose it is"
   })
-) {}
+) {
+  static readonly is = S.is(this)
+}
 
 /**
  * What a group is after `GroupDecided`: the act, in force.

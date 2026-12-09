@@ -12,6 +12,8 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 /** Regex captures of a decimal cell: the whole text, required whole digits and optional fractional digits. */
 const AmountParts = S.Tuple([
   S.String.annotateKey({ description: "The whole matched amount" }),
@@ -19,8 +21,13 @@ const AmountParts = S.Tuple([
   S.OptionFromUndefinedOr(S.String).annotateKey({
     description: "Fractional digits when the amount contains a decimal point"
   })
-]).annotate({ description: "A money cell's regex captures; no decimal point means no fractional digits" })
-const amountParts = S.decodeUnknownOption(AmountParts)
+])
+  .annotate({ description: "A money cell's regex captures; no decimal point means no fractional digits" })
+  .pipe(
+    withStatics((schema) => ({
+      decodeUnknownOption: S.decodeUnknownOption(schema)
+    }))
+  )
 
 /**
  * A unit cost as money, from its digits and never through a float: at least two decimals, at most the four an item
@@ -56,7 +63,7 @@ const amountParts = S.decodeUnknownOption(AmountParts)
  * @category formatting
  */
 export const costText = (text: string): string => {
-  const parts = amountParts(/^(\d+)(?:\.(\d{1,4}))?$/.exec(Str.trim(text)))
+  const parts = AmountParts.decodeUnknownOption(/^(\d+)(?:\.(\d{1,4}))?$/.exec(Str.trim(text)))
   return O.match(parts, {
     onNone: () => text,
     onSome: ([, whole, fractional]) => {
@@ -116,7 +123,7 @@ export const countText = (text: string): string => {
  * @category formatting
  */
 export const totalText = (text: string): string => {
-  const parts = amountParts(/^(\d+)(?:\.(\d+))?$/.exec(Str.trim(text)))
+  const parts = AmountParts.decodeUnknownOption(/^(\d+)(?:\.(\d+))?$/.exec(Str.trim(text)))
   return O.match(parts, {
     onNone: () => text,
     onSome: ([, whole, fractional]) => {

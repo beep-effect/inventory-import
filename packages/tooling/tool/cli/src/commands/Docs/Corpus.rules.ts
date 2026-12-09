@@ -51,7 +51,7 @@ import { planSteps } from "./PlanChanges.check.ts"
  */
 export const corpusFolderOf = (path: string): O.Option<CorpusFolder> =>
   Str.endsWith(".md")(path)
-    ? O.flatMap(A.head(Str.split("/")(path)), (first) => S.decodeUnknownOption(CorpusFolder)(first))
+    ? O.flatMap(A.head(Str.split("/")(path)), (first) => CorpusFolder.decodeUnknownOption(first))
     : O.none()
 
 /**

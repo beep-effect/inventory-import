@@ -42,7 +42,9 @@ export class Command extends Domain.Command(
     rejects: [NotPermitted, ImportNotFound, NotOpen, ConfirmedSince, MatchedSince]
   },
   $I.named("MatchColumn", { description: "Match a column to a field, naming the last match the sender saw" })
-) {}
+) {
+  static readonly is = S.is(this)
+}
 
 /**
  * Events returned by `MatchColumn`.

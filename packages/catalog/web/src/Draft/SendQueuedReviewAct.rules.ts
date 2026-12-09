@@ -40,17 +40,8 @@ export const sendQueuedReviewAct = ({ client, act }: { readonly client: Client; 
   )
 }
 
-const rowRefused = S.is(S.Union(DecideRow.Command.rejects))
-const rowUndoRefused = S.is(S.Union(UndoRowStep.Command.rejects))
-const groupRefused = S.is(S.Union(DecideGroup.Command.rejects))
-const groupUndoRefused = S.is(S.Union(UndoGroup.Command.rejects))
-
 /**
  * A refused review act and its queue disposition
- *
- * **Details**
- *
- * A model refusal with the disposition for the act that produced it.
  *
  * @category errors
  */
@@ -63,7 +54,10 @@ export class QueuedActRefused extends S.TaggedError<QueuedActRefused, { readonly
     rejection: S.Unknown.annotateKey({ description: "The command's declared rejection" })
   },
   { description: "A refused review act and its queue disposition" }
-) {}
+) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
+  static readonly is = S.is(this)
+}
 
 export declare namespace QueuedActRefused {
   /**
@@ -89,19 +83,19 @@ export const attemptQueuedReviewAct = (input: Parameters<typeof sendQueuedReview
       Match.value(input.act.command).pipe(
         Match.tagsExhaustive({
           DecideRow: () =>
-            rowRefused(rejection)
+            DecideRow.Command.Rejection.is(rejection)
               ? QueuedActRefused.make({ outcome: outcomeOf("Row", rejection), rejection })
               : rejection,
           UndoRowStep: () =>
-            rowUndoRefused(rejection)
+            UndoRowStep.Command.Rejection.is(rejection)
               ? QueuedActRefused.make({ outcome: outcomeOf("RowUndo", rejection), rejection })
               : rejection,
           DecideGroup: () =>
-            groupRefused(rejection)
+            DecideGroup.Command.Rejection.is(rejection)
               ? QueuedActRefused.make({ outcome: outcomeOf("Group", rejection), rejection })
               : rejection,
           UndoGroup: () =>
-            groupUndoRefused(rejection)
+            UndoGroup.Command.Rejection.is(rejection)
               ? QueuedActRefused.make({ outcome: outcomeOf("GroupUndo", rejection), rejection })
               : rejection
         })

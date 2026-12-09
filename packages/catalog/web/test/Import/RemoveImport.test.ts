@@ -7,7 +7,6 @@ import * as Exit from "effect/Exit"
 import type * as Layer from "effect/Layer"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
@@ -73,7 +72,7 @@ const worldOn = (options: { readonly remove: Remove; readonly time: Layer.Layer<
             Effect.tap(() => Effect.sync(() => MutableHashSet.add(asked.gone, request.params.id))),
             Effect.tapError((error) =>
               Effect.sync(() => {
-                if (S.is(ImportNotFound)(error)) MutableHashSet.add(asked.gone, request.params.id)
+                if (ImportNotFound.is(error)) MutableHashSet.add(asked.gone, request.params.id)
               })
             )
           )

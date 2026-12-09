@@ -14,7 +14,6 @@ import * as Config from "effect/Config"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
-import * as Formatter from "effect/Formatter"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
@@ -65,8 +64,9 @@ class LaunchRefused extends S.Opaque<LaunchRefused, { readonly brand: unique sym
     syscall: S.Literal("spawn").pipe(S.annotateKey({ description: "The system call that refused" })),
     code: S.String.pipe(S.annotateKey({ description: "The system's error code, as ENOTDIR" }))
   }).pipe($I.annotate("LaunchRefused", { description: "A spawn the system refused to start" }))
-) {}
-const isLaunchRefused = S.is(LaunchRefused)
+) {
+  static readonly is = S.is(this)
+}
 
 /** A run takes under a second. One that hangs is stopped and counted failed, as a Java that did not start is. */
 const runLimit = Duration.minutes(5)
@@ -84,7 +84,7 @@ const machine = Effect.gen(function* () {
   const pin = yield* robotPin
   const cache = yield* Config.schema(S.String, "XDG_CACHE_HOME").pipe(
     Config.orElse(() => Config.map(Config.schema(S.String, "HOME"), (home) => path.join(home, ".cache"))),
-    Effect.mapError((cause) => CacheFolderUnset.make({ cause }))
+    CacheFolderUnset.mapError
   )
   // Where a Java is asked its version: the folder the command runs in, which is there. The jar's folder may not be yet.
   const here = path.resolve(".")
@@ -112,7 +112,7 @@ const machine = Effect.gen(function* () {
           .pipe(
             Effect.result,
             Effect.catchDefect((defect) =>
-              isLaunchRefused(defect) ? Effect.succeed(Result.fail(defect)) : Effect.die(defect)
+              LaunchRefused.is(defect) ? Effect.succeed(Result.fail(defect)) : Effect.die(defect)
             )
           )
         return yield* Result.match(spawned, {
@@ -157,10 +157,10 @@ const machine = Effect.gen(function* () {
     Effect.flatMap(run(where, ["-version"], here), (asked) =>
       ProcessResult.match(asked, {
         Exited: ({ code, stderr }) =>
-          code === 0 ? S.decodeEffect(JavaVersionFromProbe)(stderr) : Effect.succeed(O.none<string>()),
+          code === 0 ? JavaVersionFromProbe.decodeEffect(stderr) : Effect.succeed(O.none<string>()),
         Stopped: () => Effect.succeed(O.none<string>())
       }).pipe(
-        Effect.flatMap((version) => S.decodeEffect(JavaFound)({ where, version })),
+        Effect.flatMap((version) => JavaFound.decodeEffect({ where, version })),
         Effect.catchTag("SchemaError", () =>
           Effect.die(
             Invariant.make({ message: "a Java's version, or the place it was found, did not read as a probe" })
@@ -179,7 +179,7 @@ const machine = Effect.gen(function* () {
     // A machine with no such folder has no Java installed there; one whose folder cannot be listed is refused.
     const installed = yield* fs.readDirectory(vendorFolder).pipe(
       Effect.catchReason("PlatformError", "NotFound", () => Effect.succeed<ReadonlyArray<string>>([])),
-      Effect.mapError((cause) => MachineNotRead.make({ step: "ListJavaInstallations", cause }))
+      MachineNotRead.mapError("ListJavaInstallations")
     )
     const places = [
       // Resolved where the command runs: ROBOT runs this Java from its temporary folder.
@@ -197,7 +197,7 @@ const machine = Effect.gen(function* () {
   const kept = fs.readFile(jarFile).pipe(
     Effect.asSome,
     Effect.catchReason("PlatformError", "NotFound", () => Effect.succeedNone),
-    Effect.mapError((cause) => MachineNotRead.make({ step: "ReadJar", cause }))
+    MachineNotRead.mapError("ReadJar")
   )
   const jar: MachineShape["jar"] = Effect.flatMap(kept, (read) =>
     O.match(read, {
@@ -212,7 +212,7 @@ const machine = Effect.gen(function* () {
   const fetch: MachineShape["fetch"] = Effect.fn("reason.fetch")(function* (
     url: string
   ): Effect.fn.Return<void, JarNotFetched> {
-    const refused = (cause: unknown) => JarNotFetched.make({ url, reason: Formatter.format(cause) })
+    const refused = JarNotFetched.mapError(url)
     // The request and its whole body within the deadline: a server that answers and then holds the body open stops
     // here, before anything is staged, rather than holding gate 9 open.
     const bytes = yield* HttpClient.withScope(client)
@@ -221,7 +221,7 @@ const machine = Effect.gen(function* () {
         Effect.flatMap(HttpClientResponse.filterStatusOk),
         Effect.flatMap((response) => response.arrayBuffer),
         Effect.scoped,
-        Effect.mapError(refused),
+        refused,
         Effect.timeoutOrElse({
           duration: downloadLimit,
           orElse: () =>
@@ -238,7 +238,7 @@ const machine = Effect.gen(function* () {
       const staged = path.join(staging, pin.file)
       yield* fs.writeFile(staged, new Uint8Array(bytes))
       yield* fs.rename(staged, jarFile)
-    }).pipe(Effect.scoped, Effect.mapError(refused))
+    }).pipe(Effect.scoped, refused)
   })
 
   const robot: MachineShape["robot"] = Effect.fn("reason.robot")(function* (
@@ -249,12 +249,10 @@ const machine = Effect.gen(function* () {
       Effect.gen(function* () {
         const work = yield* fs
           .makeTempDirectoryScoped({ prefix: "reason-" })
-          .pipe(Effect.mapError((cause) => WorkFileNotWritten.make({ step: "MakeWorkFolder", cause })))
+          .pipe(WorkFileNotWritten.mapError("MakeWorkFolder"))
         const document = path.join(work, "run.ttl")
         const report = path.join(work, "profile.txt")
-        yield* fs
-          .writeFileString(document, input.document)
-          .pipe(Effect.mapError((cause) => WorkFileNotWritten.make({ step: "WriteDocument", cause })))
+        yield* fs.writeFileString(document, input.document).pipe(WorkFileNotWritten.mapError("WriteDocument"))
         const flags = RobotCommand.match(input.command, {
           "validate-profile": () => ["--profile", "DL", "--output", report],
           reason: () => ["--reasoner", "hermit"]
@@ -266,7 +264,7 @@ const machine = Effect.gen(function* () {
           "validate-profile": () =>
             fs.readFileString(report).pipe(
               Effect.catchReason("PlatformError", "NotFound", () => Effect.succeed("")),
-              Effect.mapError((cause) => MachineNotRead.make({ step: "ReadProfileReport", cause }))
+              MachineNotRead.mapError("ReadProfileReport")
             ),
           reason: () => Effect.succeed("")
         })

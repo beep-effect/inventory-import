@@ -20,9 +20,13 @@ import { Member } from "@inventory/kernel/Member"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { AuditTrail } from "./Activity/AuditTrail.read.ts"
+import { AddTeamMember, CreateTeam, DefineRole, GrantDefinedRole, RenameTeam } from "./People/Groups.payload.ts"
+import { DefinedRoleRefused, GroupNotFound, TeamMemberRefused } from "./People/Groups.rejection.ts"
 import { AddPerson, AddPersonOutcome, ChangeRole } from "./People/People.payload.ts"
 import { LastAdmin, PersonNotFound } from "./People/People.rejection.ts"
+import { DefinedRole, DefinedRoleGrant } from "./People/values/DefinedRole.value.ts"
 import { Person } from "./People/values/Person.value.ts"
+import { Team, TeamId } from "./People/values/Team.value.ts"
 import { SessionState } from "./Session/SessionState.read.ts"
 
 /**
@@ -95,6 +99,15 @@ const memberId = {
   )
 }
 
+const teamId = {
+  teamId: TeamId.pipe(
+    S.annotateKey({
+      description: "The team's id, as `people.listTeams` gives it",
+      examples: [TeamId.make("team_floor")]
+    })
+  )
+}
+
 /**
  * Who is in the organization. Every member can read the list; adding a person, changing a role and removing a
  * member need the admin role. A person is added by the email they signed up with: no email is sent.
@@ -149,7 +162,70 @@ export class PeopleApi extends HttpApiGroup.make("people")
       .annotate(
         OpenApi.Description,
         "Removes a member from the organization and answers 204 with no body. Refused with 409 `LastAdmin` when it would leave the organization with no admin. Needs the admin role."
-      )
+      ),
+    HttpApiEndpoint.get("listTeams", "/teams", {
+      success: S.Array(Team).annotate({ description: "The organization's teams" }),
+      error: StorageUnavailable
+    }).annotate(OpenApi.Summary, "List this organization's teams"),
+    HttpApiEndpoint.post("createTeam", "/teams", {
+      payload: CreateTeam,
+      success: Team,
+      error: [Forbidden, StorageUnavailable]
+    }).annotate(OpenApi.Summary, "Create a team. Needs the admin role."),
+    HttpApiEndpoint.post("renameTeam", "/teams/:teamId", {
+      params: teamId,
+      payload: RenameTeam,
+      success: Team,
+      error: [Forbidden, GroupNotFound, StorageUnavailable]
+    }).annotate(OpenApi.Summary, "Rename a team. Needs the admin role."),
+    HttpApiEndpoint.delete("deleteTeam", "/teams/:teamId", {
+      params: teamId,
+      success: HttpApiSchema.NoContent,
+      error: [Forbidden, GroupNotFound, StorageUnavailable]
+    }).annotate(OpenApi.Summary, "Delete a team. Needs the admin role."),
+    HttpApiEndpoint.post("addTeamMember", "/teams/:teamId/members", {
+      params: teamId,
+      payload: AddTeamMember,
+      success: Team,
+      error: [Forbidden, GroupNotFound, TeamMemberRefused, StorageUnavailable]
+    }).annotate(
+      OpenApi.Summary,
+      "Add a member of this organization to a team. A member of another organization is refused."
+    ),
+    HttpApiEndpoint.delete("removeTeamMember", "/teams/:teamId/members/:memberId", {
+      params: { ...teamId, ...memberId },
+      success: Team,
+      error: [Forbidden, GroupNotFound, StorageUnavailable]
+    }).annotate(OpenApi.Summary, "Remove a member from a team. Needs the admin role."),
+    HttpApiEndpoint.get("listRoles", "/roles", {
+      success: S.Array(DefinedRole).annotate({ description: "The organization's defined roles" }),
+      error: StorageUnavailable
+    }).annotate(OpenApi.Summary, "List roles an admin defined for this organization"),
+    HttpApiEndpoint.post("defineRole", "/roles", {
+      payload: DefineRole,
+      success: DefinedRole,
+      error: [Forbidden, DefinedRoleRefused, StorageUnavailable]
+    }).annotate(
+      OpenApi.Summary,
+      "Define a role under admin, editor or viewer. It can only keep permissions that base already has."
+    ),
+    HttpApiEndpoint.get("listGrants", "/roles/grants", {
+      success: S.Array(DefinedRoleGrant).annotate({ description: "Who holds a defined role here" }),
+      error: StorageUnavailable
+    }).annotate(OpenApi.Summary, "Who holds a defined role in this organization"),
+    HttpApiEndpoint.post("grantRole", "/roles/grants", {
+      payload: GrantDefinedRole,
+      success: DefinedRoleGrant,
+      error: [Forbidden, GroupNotFound, DefinedRoleRefused, StorageUnavailable]
+    }).annotate(
+      OpenApi.Summary,
+      "Grant a defined role. The stored role stays the base. Another organization is unchanged."
+    ),
+    HttpApiEndpoint.delete("revokeRole", "/roles/grants/:memberId", {
+      params: memberId,
+      success: HttpApiSchema.NoContent,
+      error: [Forbidden, GroupNotFound, StorageUnavailable]
+    }).annotate(OpenApi.Summary, "Revoke a defined role. The stored admin, editor or viewer role stays.")
   )
   .middleware(Identity)
   .prefix("/people")

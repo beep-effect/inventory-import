@@ -106,7 +106,7 @@ const add: {
     Result.Result<Person, AddPersonProblem>,
     Forbidden | S.SchemaError | StorageUnavailable,
     CurrentActor | PeopleStore | SecureRandom.SecureRandom
-  > => Effect.flatMap(S.decodeEffect(AddPerson)({ email, role }), addPerson)
+  > => Effect.flatMap(AddPerson.decodeEffect({ email, role }), addPerson)
 )
 /** Runs `effect`, which must be refused, and expects the refusal to be of `kind`. */
 const refusedAs: {
@@ -153,7 +153,7 @@ describe("people", () => {
         const people = yield* listPeople().pipe(as(dana))
         const person = yield* Effect.fromOption(A.findFirst(people, (row) => O.isSome(row.email)))
         const lookup = yield* add("Nobody@Example.test", "viewer").pipe(as(dana))
-        const searched = yield* S.decodeEffect(EmailToFind)("nobody@example.test")
+        const searched = yield* EmailToFind.decodeEffect("nobody@example.test")
         assertFailure(lookup, noAccount(searched))
         expect(Redacted.value(lookup.failure.problem)).toBe("Nobody has signed up with nobody@example.test yet.")
         const lines: Array<string> = []
@@ -203,7 +203,7 @@ describe("people", () => {
           effect.pipe(as(dana), Effect.provideService(OperatorMembership, { held: true }), Effect.result)
         const refusal = (outcome: Result.Result<unknown, unknown>) =>
           Result.match(outcome, {
-            onFailure: (error) => (S.is(Forbidden)(error) ? error.reason : ""),
+            onFailure: (error) => (Forbidden.is(error) ? error.reason : ""),
             onSuccess: () => ""
           })
         const sentence =

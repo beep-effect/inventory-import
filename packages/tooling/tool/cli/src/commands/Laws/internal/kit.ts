@@ -14,12 +14,18 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import type { RepoError } from "../../../Cli.errors.ts"
 import { Repo } from "../../../Repo.service.ts"
 import { readEntries } from "../../../Text.schema.ts"
 
 /** The part of a `vendor.json` this reads: each hashed file's path, from the package's folder. */
-const Manifest = S.fromJsonString(S.Struct({ files: S.Array(S.Struct({ path: S.String, sha256: S.String })) }))
+const Manifest = S.fromJsonString(S.Struct({ files: S.Array(S.Struct({ path: S.String, sha256: S.String })) })).pipe(
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
+)
 
 /**
  * The paths, from the root, of every file a kit manifest holds by its hash.
@@ -40,7 +46,7 @@ export const hashedKitFiles = Effect.fn("kit.hashedKitFiles")(function* (): Effe
     (manifest) =>
       Effect.map(repo.text(repo.join(repo.root, manifest)), (text) => {
         const folder = Str.slice(0, manifest.length - "vendor.json".length)(manifest)
-        return O.match(S.decodeOption(Manifest)(text), {
+        return O.match(Manifest.decodeOption(text), {
           onNone: () => A.empty<string>(),
           onSome: (read) => A.map(read.files, (file) => `${folder}${file.path}`)
         })

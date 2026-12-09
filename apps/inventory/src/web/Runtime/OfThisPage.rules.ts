@@ -9,7 +9,6 @@
 
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import * as Headers from "effect/http/Headers"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"
@@ -44,7 +43,7 @@ export const pageMemberNow: Effect.Effect<O.Option<MemberKey>> = AtomRegistry.At
 const sentForOf = (request: HttpClientRequest.HttpClientRequest): Effect.Effect<O.Option<MemberKey>> =>
   O.match(Headers.get(request.headers, pageMemberHeader), {
     onNone: () => Effect.succeedNone,
-    onSome: (text) => Effect.option(S.decodeEffect(MemberKey)(text))
+    onSome: (text) => Effect.option(MemberKey.decodeEffect(text))
   })
 
 /**

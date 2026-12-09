@@ -13,6 +13,7 @@ import * as SchemaGetter from "effect/SchemaGetter"
 import * as CliError from "effect/cli/CliError"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "./internal/identity.ts"
 
@@ -84,7 +85,10 @@ export class TechnologyRules extends S.Opaque<TechnologyRules, { readonly brand:
  * @category models
  */
 export const TechnologyFile = S.Record(S.String, TechnologyRule).pipe(
-  $I.annotate("TechnologyFile", { description: "One rules file: technologies by name" })
+  $I.annotate("TechnologyFile", { description: "One rules file: technologies by name" }),
+  withStatics((schema) => ({
+    FromJson: S.fromJsonString(schema).pipe(withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec) })))
+  }))
 )
 export type TechnologyFile = typeof TechnologyFile.Type
 export declare namespace TechnologyFile {
@@ -104,7 +108,12 @@ export declare namespace TechnologyFile {
 export const CategoryFile = S.Record(
   S.String,
   S.Struct({ name: text.pipe(S.annotateKey({ description: "Category name" })) })
-).pipe($I.annotate("CategoryFile", { description: "The rules' category list: a name by number" }))
+).pipe(
+  $I.annotate("CategoryFile", { description: "The rules' category list: a name by number" }),
+  withStatics((schema) => ({
+    FromJson: S.fromJsonString(schema).pipe(withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec) })))
+  }))
+)
 export type CategoryFile = typeof CategoryFile.Type
 export declare namespace CategoryFile {
   /**
@@ -173,7 +182,10 @@ export class LibrarySignature extends S.Opaque<LibrarySignature, { readonly bran
  * @category models
  */
 export const SignatureSet = S.Record(S.String, LibrarySignature).pipe(
-  $I.annotate("SignatureSet", { description: "The library signatures of one pinned commit, by library" })
+  $I.annotate("SignatureSet", { description: "The library signatures of one pinned commit, by library" }),
+  withStatics((schema) => ({
+    FromJson: S.fromJsonString(schema).pipe(withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec) })))
+  }))
 )
 export type SignatureSet = typeof SignatureSet.Type
 export declare namespace SignatureSet {
@@ -252,7 +264,11 @@ export class SavedCapture extends S.Opaque<SavedCapture, { readonly brand: uniqu
       entries: S.Array(CaptureEntry).pipe(S.annotateKey({ description: "Entries in capture order" }))
     }).pipe(S.annotateKey({ description: "HTTP archive log" }))
   }).pipe($I.annotate("SavedCapture", { description: "A saved capture in HTTP archive form" }))
-) {}
+) {
+  static readonly FromJson = S.fromJsonString(SavedCapture).pipe(
+    withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec) }))
+  )
+}
 
 /**
  * Where in a capture entry a rule matched
@@ -508,7 +524,11 @@ export class StackReport extends S.Opaque<StackReport, { readonly brand: unique 
     ).pipe(S.annotateKey({ description: "One query per apex of the target's hosts" })),
     findings: S.Array(StackFinding).pipe(S.annotateKey({ description: "Findings by name" }))
   }).pipe($I.annotate("StackReport", { description: "The stack of a target app read from one saved capture" }))
-) {}
+) {
+  static readonly FromJson = S.fromJsonString(StackReport).pipe(
+    withStatics((codec) => ({ encodeEffect: S.encodeEffect(codec) }))
+  )
+}
 
 /**
  * `map stack` could not read its inputs or its pinned rules

@@ -25,8 +25,7 @@ import { matchedColumn } from "@inventory/catalog-contract/Import/values/ColumnM
 import type { Confidence } from "@inventory/catalog-contract/Import/values/Confidence.value"
 import { proposalTraits } from "@inventory/catalog-contract/Import/values/Proposal.value"
 import { proposalGroupKey } from "@inventory/catalog-contract/Import/values/ProposalGroup.value"
-import type { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
-import { decisionFromFlags, decisionToFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { hasKeep } from "@inventory/catalog-contract/Import/values/RowPlace.value"
 import { RowReason } from "@inventory/catalog-contract/Import/values/RowReason.value"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
@@ -599,7 +598,7 @@ export const toRegionRows: {
  */
 export const toServerDecision = (decision: ReviewDecision): RowDecision => {
   // Decode the review library's encoded flags once, so edited fields are required from here on.
-  const row = decisionFromFlags(toFlags(decision))
+  const row = RowDecision.fromFlags(toFlags(decision))
   return R.get(decision.edits, storedChoice).pipe(
     O.filter(isStoredAnswer),
     O.match({
@@ -630,7 +629,7 @@ export const toServerDecisions = (decisions: RegionDecisions): SavedDecisions =>
  */
 export const toRegionDecisions = (decisions: SavedDecisions): RegionDecisions =>
   R.map(decisions, (decision) => {
-    const { stored, ...flags } = decisionToFlags(decision)
+    const { stored, ...flags } = RowDecision.toFlags(decision)
     return fromFlags(
       DecisionFlags.make(
         stored === "Undecided" ? flags : { ...flags, edits: { ...flags.edits, [storedChoice]: stored } }

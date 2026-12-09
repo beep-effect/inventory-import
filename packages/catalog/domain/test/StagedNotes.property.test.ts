@@ -163,9 +163,9 @@ describe("a staged file's notes", () => {
         })
       })
 
-      expect(S.is(StagedTable)(out)).toBe(true)
+      expect(StagedTable.is(out)).toBe(true)
       const { rows: _rows, ...head } = out
-      expect(S.is(UploadHead)(head)).toBe(true)
+      expect(UploadHead.is(head)).toBe(true)
 
       if (read.length <= maxNotes) {
         expect(out.notes).toEqual(read)

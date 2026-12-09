@@ -8,7 +8,6 @@
 import { useAtom, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 
 import { toast } from "sonner"
 
@@ -90,7 +89,7 @@ export function JobsReview() {
           aria-label="View"
           value={view}
           onValueChange={(next) => {
-            if (S.is(JobView)(next)) setView(next)
+            if (JobView.is(next)) setView(next)
           }}
         >
           <ToggleGroupItem value="Jobs">
@@ -108,7 +107,7 @@ export function JobsReview() {
             aria-label="Show jobs"
             value={filter}
             onValueChange={(next) => {
-              if (S.is(JobFilter)(next)) setFilter(next)
+              if (JobFilter.is(next)) setFilter(next)
             }}
           >
             {A.map(filters, (entry) => (

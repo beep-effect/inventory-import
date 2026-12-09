@@ -39,7 +39,12 @@ import {
   VitestReport
 } from "../src/commands/Mutants/Mutants.schema.ts"
 import type { MutantsFinding, MutantsFlags } from "../src/commands/Mutants/Mutants.task.ts"
-import { applyMutant, copiesFolder, mutants, mutantsSentence } from "../src/commands/Mutants/Mutants.task.ts"
+import {
+  MutantsFinding as MutantsFindingSchema,
+  applyMutant,
+  copiesFolder,
+  mutants
+} from "../src/commands/Mutants/Mutants.task.ts"
 import type { VitestAnswer, VitestShape } from "../src/commands/Mutants/Vitest.service.ts"
 import { Vitest } from "../src/commands/Mutants/Vitest.service.ts"
 import type { TreeResult } from "./support/tree.ts"
@@ -106,13 +111,13 @@ const listed = [
 const sellStale = mutant({ key: "sell-stale", old: "      if (cmd.count <= 0) return\n", new: "", expect: "Rule" })
 
 const mutantsJson = (config: MutantsFile) => {
-  const encoded = S.encodeResult(S.fromJsonString(MutantsFile))(config)
+  const encoded = MutantsFile.FromJson.encodeResult(config)
   assertTrue(Result.isSuccess(encoded))
   return encoded.success
 }
 
 const wireMutant = (fixture: Mutant) => {
-  const encoded = S.encodeResult(Mutant)(fixture)
+  const encoded = Mutant.encodeResult(fixture)
   assertTrue(Result.isSuccess(encoded))
   return encoded.success
 }
@@ -367,9 +372,9 @@ const run: {
         const repo = yield* Repo
         const seen = MutableRef.make<Seen>({ copies: [], files: [], proofs: [] })
         const said = MutableRef.make<ReadonlyArray<string>>([])
-        const say = (finding: Parameters<typeof mutantsSentence>[0]) =>
+        const say = (finding: Parameters<typeof MutantsFindingSchema.mutantsSentence>[0]) =>
           Effect.sync(() => {
-            const line = mutantsSentence(finding)
+            const line = MutantsFindingSchema.mutantsSentence(finding)
             MutableRef.update(said, (lines) => [...lines, `${streamWord(line.to)}: ${line.text}`])
           })
         const findings = yield* mutants(flags(given), say).pipe(withVitestStandIn(standIn(repo, seen, { answer })))
@@ -381,8 +386,8 @@ const run: {
         return {
           said: said.pipe(MutableRef.get, A.map(timeless)),
           tsv,
-          report: render(mutantsSentence)(findings),
-          lines: A.map(printed(render(mutantsSentence)(findings)), timeless),
+          report: render(MutantsFindingSchema.mutantsSentence)(findings),
+          lines: A.map(printed(render(MutantsFindingSchema.mutantsSentence)(findings)), timeless),
           copies: MutableRef.get(seen).copies,
           files: MutableRef.get(seen).files,
           proofs: MutableRef.get(seen).proofs,
@@ -948,7 +953,7 @@ mutantTests("beep mutants: what keeps a run from passing quietly", (it) => {
           const findings = yield* mutants(flags({ only: O.some("sell-negative") }), () => Effect.void).pipe(
             withVitestStandIn(standIn(repo, seen, { answer: editing }))
           )
-          return render(mutantsSentence)(findings)
+          return render(MutantsFindingSchema.mutantsSentence)(findings)
         })
       )
       expect(result.failed).toBe(true)
@@ -1029,7 +1034,7 @@ mutantTests("beep mutants: what keeps a run from passing quietly", (it) => {
               missing: Effect.succeedSome("node_modules/vitest/vitest.mjs")
             })
           )
-          return render(mutantsSentence)(findings)
+          return render(MutantsFindingSchema.mutantsSentence)(findings)
         })
       )
       expect([...printed(twice.report), ...printed(unknown.report), ...printed(noVitest)]).toEqual([
@@ -1166,13 +1171,13 @@ mutantTests("beep mutants: what a copy and the baseline are held to", (it) => {
   )
 
   it("a mutant's key holds no path, and every key of the form the packages use is one", () => {
-    expect(A.map(["sell-negative", "row-rowdecided-importId", "a_b", "7up"], S.is(MutantKey))).toEqual([
+    expect(A.map(["sell-negative", "row-rowdecided-importId", "a_b", "7up"], MutantKey.is)).toEqual([
       true,
       true,
       true,
       true
     ])
-    expect(A.map(["../../x", "a/b", "..", ".hidden", "", "a b"], S.is(MutantKey))).toEqual([
+    expect(A.map(["../../x", "a/b", "..", ".hidden", "", "a b"], MutantKey.is)).toEqual([
       false,
       false,
       false,
@@ -1180,9 +1185,9 @@ mutantTests("beep mutants: what a copy and the baseline are held to", (it) => {
       false,
       false
     ])
-    expect(A.map(["src/Shop.aggregate.ts", "test/Shop.prove.test.ts"], S.is(PackageFile))).toEqual([true, true])
+    expect(A.map(["src/Shop.aggregate.ts", "test/Shop.prove.test.ts"], PackageFile.is)).toEqual([true, true])
     expect(
-      A.map(["../../../vitest.shared.ts", "/etc/passwd", "src/../../x.ts", "./src/a.ts", ""], S.is(PackageFile))
+      A.map(["../../../vitest.shared.ts", "/etc/passwd", "src/../../x.ts", "./src/a.ts", ""], PackageFile.is)
     ).toEqual([false, false, false, false, false])
   })
 
@@ -1270,7 +1275,7 @@ describe("beep mutants: vitest's report", () => {
   it.effect(
     "reads a test that failed with a value that has no message, which vitest writes as null",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const report = yield* S.decodeEffect(VitestReport)({
+      const report = yield* VitestReport.decodeEffect({
         testResults: [
           {
             name: "/copy/test/a.test.ts",

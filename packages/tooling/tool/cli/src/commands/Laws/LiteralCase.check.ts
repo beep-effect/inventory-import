@@ -32,12 +32,13 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
-import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
-import { unreadSentence } from "./internal/budget.ts"
+import { Unread } from "./internal/budget.ts"
 import { hashedKitFiles } from "./internal/kit.ts"
 import { codeFiles, committedFiles, ownListedFiles, unreadFindingCase } from "./internal/listed.ts"
 import { isPascalWord, quoted, readLiteralCase } from "./internal/literalCaseCode.ts"
@@ -51,7 +52,7 @@ const standard = "docs/standards/schema-first.md"
  *
  * @category predicates
  */
-export const literalCaseRead: ReadonlyArray<string> = ["apps/", "packages/"]
+export const literalCaseRead: ReadonlyArray<string> = ["apps/", "packages/", "scratchpad/"]
 
 /**
  * Every literal member and tag is PascalCase or marked with why, or a refusal and each place
@@ -85,7 +86,36 @@ export const LiteralCaseFinding = S.TaggedUnion({
 }).pipe(
   $I.annotate("LiteralCaseFinding", {
     description: "Every literal member and tag is PascalCase or marked with why, or a refusal and each place"
-  })
+  }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints.
+     *
+     * @category rendering
+     */
+    literalCaseSentence: schema.match({
+      Clean: () =>
+        out(`literal-case:check OK  every literal member and tag is PascalCase or marked with why (${notRead})`),
+      Broken: () =>
+        err(
+          `literal-case:check FAIL  a literal member or a tag is not PascalCase. Write what each line says instead (${notRead}):`
+        ),
+      Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
+      At: ({ place, member, word }) =>
+        err(
+          `${place}  ${quoted(member)} is not PascalCase: write ${word} (an acronym as one word), and rename every place that reads it; a word a third party defines or reads as written, or one a decision keeps, keeps its spelling with // literal-case: <why> on the line above the call; see ${standard}, SF-12`
+        ),
+      Unworded: ({ place, member }) =>
+        err(
+          `${place}  ${quoted(member)} is not PascalCase, and its letters and digits make no PascalCase word: a word a third party defines or reads as written, or one a decision keeps, keeps its spelling with // literal-case: <why> on the line above the call; otherwise name what it means; see ${standard}, SF-12`
+        ),
+      EmptyMark: ({ place }) =>
+        err(
+          `${place}  a literal-case mark says no why: write why the words keep their spelling after "literal-case:" (whose word it is, or the decision that keeps it), or rename them; see ${standard}, SF-12`
+        ),
+      Unread: ({ place, why }) => err(`${place}  ${why}`)
+    })
+  }))
 )
 
 export type LiteralCaseFinding = typeof LiteralCaseFinding.Type
@@ -108,33 +138,6 @@ export declare namespace LiteralCaseFinding {
 
 /** What the law reads, and what it leaves, as the output names them each time. */
 const notRead = `${A.join(literalCaseRead, " and ")} are read, tests included, but the vendored ui components and hooks, the packages with a vendor.json and the kit's hashed files`
-
-/**
- * The line each finding prints.
- *
- * @category formatting
- */
-export const literalCaseSentence: (finding: LiteralCaseFinding) => Line = LiteralCaseFinding.match({
-  Clean: () => out(`literal-case:check OK  every literal member and tag is PascalCase or marked with why (${notRead})`),
-  Broken: () =>
-    err(
-      `literal-case:check FAIL  a literal member or a tag is not PascalCase. Write what each line says instead (${notRead}):`
-    ),
-  Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
-  At: ({ place, member, word }) =>
-    err(
-      `${place}  ${quoted(member)} is not PascalCase: write ${word} (an acronym as one word), and rename every place that reads it; a word a third party defines or reads as written, or one a decision keeps, keeps its spelling with // literal-case: <why> on the line above the call; see ${standard}, SF-12`
-    ),
-  Unworded: ({ place, member }) =>
-    err(
-      `${place}  ${quoted(member)} is not PascalCase, and its letters and digits make no PascalCase word: a word a third party defines or reads as written, or one a decision keeps, keeps its spelling with // literal-case: <why> on the line above the call; otherwise name what it means; see ${standard}, SF-12`
-    ),
-  EmptyMark: ({ place }) =>
-    err(
-      `${place}  a literal-case mark says no why: write why the words keep their spelling after "literal-case:" (whose word it is, or the decision that keeps it), or rename them; see ${standard}, SF-12`
-    ),
-  Unread: ({ place, why }) => err(`${place}  ${why}`)
-})
 
 const byLine: Order.Order<{ readonly line: number }> = Order.mapInput(
   Order.Number,
@@ -171,7 +174,7 @@ const placesIn = Effect.fn("LiteralCase.placesIn")(function* (
       ),
     onSome: ({ line, unread }) =>
       A.of<LiteralCaseFinding>(
-        LiteralCaseFinding.cases.Unread.make({ place: `${file}:${line}`, why: unreadSentence(unread) })
+        LiteralCaseFinding.cases.Unread.make({ place: `${file}:${line}`, why: Unread.unreadSentence(unread) })
       )
   })
 })

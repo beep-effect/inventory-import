@@ -12,6 +12,7 @@ import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { SessionBriefingReads } from "./Briefing.schema.ts"
 import { FlagSetting, Harness, RepositoryName, Sha256, TextSetting, Writer } from "./Common.schema.ts"
@@ -88,7 +89,9 @@ export class RunSettings extends S.Opaque<RunSettings, { readonly brand: unique 
     harnessVersion: TextSetting.pipe(S.annotateKey({ description: "The harness's version" })),
     route: TextSetting.pipe(S.annotateKey({ description: "How requests reached the model: direct, a proxy" }))
   }).pipe($I.annotate("RunSettings", { description: "A run's settings, each recorded or unknown" }))
-) {}
+) {
+  static readonly decodeUnknownOption = S.decodeUnknownOption(RunSettings)
+}
 
 export declare namespace RunSettings {
   /**
@@ -175,7 +178,19 @@ export class WitnessSession extends S.Opaque<WitnessSession, { readonly brand: u
     parsedBy,
     evidence
   }).pipe($I.annotate("WitnessSession", { description: "A session as one harness saw it" }))
-) {}
+) {
+  static readonly FromJson = S.fromJsonString(WitnessSession).pipe(
+    withStatics((codec) => ({
+      decodeUnknownEffect: S.decodeUnknownEffect(codec)
+    }))
+  )
+
+  static readonly Collection = S.Array(WitnessSession).pipe(
+    withStatics((collection) => ({
+      FromJson: S.fromJsonString(collection).pipe(withStatics((codec) => ({ encodeEffect: S.encodeEffect(codec) })))
+    }))
+  )
+}
 
 export declare namespace WitnessSession {
   /**
@@ -548,7 +563,17 @@ export const WitnessRow = WitnessTable.mapMembers(() =>
     WitnessCompaction,
     WitnessUnread
   )
-).pipe(S.toTaggedUnion("kind"), $I.annotate("WitnessRow", { description: "A row of the Witness tables" }))
+).pipe(
+  S.toTaggedUnion("kind"),
+  $I.annotate("WitnessRow", { description: "A row of the Witness tables" }),
+  withStatics((schema) => ({
+    FromJson: S.fromJsonString(schema).pipe(
+      withStatics((codec) => ({
+        decodeUnknownEffect: S.decodeUnknownEffect(codec)
+      }))
+    )
+  }))
+)
 export type WitnessRow = typeof WitnessRow.Type
 export declare namespace WitnessRow {
   /**

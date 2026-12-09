@@ -50,7 +50,7 @@ const read: {
   (bytes: Uint8Array, options: XlsxReadOptions): Effect.Effect<XlsxRead, XlsxParseError>
 } = dual(2, (bytes: Uint8Array, options: XlsxReadOptions): Effect.Effect<XlsxRead, XlsxParseError> =>
   Xlsx.parse(bytes, options).pipe(
-    Effect.tap((found) => Effect.sync(() => expect(S.is(XlsxWorkbook)(found.workbook)).toBe(true)))
+    Effect.tap((found) => Effect.sync(() => expect(XlsxWorkbook.is(found.workbook)).toBe(true)))
   )
 )
 

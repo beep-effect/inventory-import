@@ -28,6 +28,7 @@ import * as Str from "effect/String"
 import { parseSync } from "oxc-parser"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../../internal/identity.ts"
 import { linesOf } from "./lines.ts"
@@ -65,64 +66,88 @@ class DefaultsPlace extends S.Opaque<DefaultsPlace, { readonly brand: unique sym
   }).pipe($I.annotate("DefaultsPlace", { description: "One default or absence idiom in a source file" }))
 ) {}
 
-/** What one file holds, or why it was not read. */
-const DefaultsRead = S.TaggedUnion({
+/**
+ * What a source file holds for the defaults law
+ *
+ * @category models
+ */
+export const DefaultsRead = S.TaggedUnion({
   Read: { found: S.Array(DefaultsPlace).pipe(S.annotateKey({ description: "The places sorted by line" })) },
   Unread: {
     complaint: S.String.pipe(S.annotateKey({ description: "The first parser complaint when reading stopped" }))
   }
-}).pipe($I.annotate("DefaultsRead", { description: "What a source file holds for the defaults law" }))
+}).pipe(
+  $I.annotate("DefaultsRead", { description: "What a source file holds for the defaults law" }),
+  withStatics((schema) => ({
+    /**
+     * The places a read found: none when the parser stopped, which the law says on its own.
+     */
+    placesIn: schema.match({
+      Read: ({ found }) => found,
+      Unread: () => A.empty<DefaultsPlace>()
+    }),
+    /** Where reading stopped: the parser's complaint, or none when the file was read. */
+    complaintOf: schema.match({
+      Read: () => O.none<string>(),
+      Unread: ({ complaint }) => O.some(complaint)
+    })
+  }))
+)
 
-/** The decoded value of `DefaultsRead`. */
-type DefaultsRead = typeof DefaultsRead.Type
+export type DefaultsRead = typeof DefaultsRead.Type
 
-/** The encoded value of `DefaultsRead`, written out, and each of its cases. */
-declare namespace DefaultsRead {
+export declare namespace DefaultsRead {
+  /**
+   * A file that the defaults law finished reading.
+   *
+   * @category models
+   */
   export type Read = Extract<DefaultsRead, { readonly _tag: "Read" }>
+  /**
+   * The wire form of a completed defaults read.
+   *
+   * @category models
+   */
   export namespace Read {
+    /**
+     * The tag and places found, in source order.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Read"
       readonly found: ReadonlyArray<{ readonly kind: DefaultsKind; readonly line: number; readonly code: string }>
     }
   }
+  /**
+   * A file the defaults law could not read.
+   *
+   * @category models
+   */
   export type Unread = Extract<DefaultsRead, { readonly _tag: "Unread" }>
+  /**
+   * The wire form of a refused defaults read.
+   *
+   * @category models
+   */
   export namespace Unread {
+    /**
+     * The tag and first parser complaint.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unread"
       readonly complaint: string
     }
   }
+  /**
+   * A completed or refused defaults read as encoded data.
+   *
+   * @category models
+   */
   export type Encoded = Read.Encoded | Unread.Encoded
 }
-
-/**
- * The places a read found: none when the parser stopped, which the law says on its own.
- *
- * **Example** (Handling an invalid default declaration)
- *
- * ```ts
- * import { placesIn } from "./defaultsCode.ts"
- * import { readDefaults } from "./defaultsCode.ts"
- *
- * placesIn(readDefaults({ file: "a.ts", source: "const = ;" })) // => []
- * ```
- *
- * @category getters
- */
-export const placesIn: (read: DefaultsRead) => ReadonlyArray<DefaultsPlace> = DefaultsRead.match({
-  Read: ({ found }) => found,
-  Unread: () => A.empty<DefaultsPlace>()
-})
-
-/**
- * Where reading stopped: the parser's complaint, or none when the file was read.
- *
- * @category formatting
- */
-export const complaintOf: (read: DefaultsRead) => O.Option<string> = DefaultsRead.match({
-  Read: () => O.none<string>(),
-  Unread: ({ complaint }) => O.some(complaint)
-})
 
 /**
  * One default or absence idiom in a source file
@@ -130,13 +155,6 @@ export const complaintOf: (read: DefaultsRead) => O.Option<string> = DefaultsRea
  * @category models
  */
 export type { DefaultsPlace }
-
-/**
- * What a source file holds for the defaults law
- *
- * @category models
- */
-export type { DefaultsRead }
 
 // What a comparison's side is once its brackets and its type notes are taken off: `(x as Y)!` is `x`.
 const wrappers = ["ParenthesizedExpression", "TSAsExpression", "TSNonNullExpression", "TSSatisfiesExpression"]
@@ -555,23 +573,39 @@ const kindOf: {
 
 /** A screen's file, as the defaults law reads it: a `.tsx`. */
 const ScreenFile = S.String.check(S.isPattern(/\.tsx$/, { expected: "a .tsx file" })).pipe(
-  $I.annotate("ScreenFile", { description: "A .tsx file, which the defaults law reads as a screen's" })
+  $I.annotate("ScreenFile", { description: "A .tsx file, which the defaults law reads as a screen's" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
 )
 
 /** A test file, as the defaults law reads it: under a `test/` or `tests/` folder, or named `.test.` or `.spec.`. */
 const DefaultsTest = S.String.check(
   S.isPattern(/(?:^|\/)(?:test|tests)\/|\.(?:test|spec)\.[cm]?[jt]sx?$/, { expected: "a test file" })
-).pipe($I.annotate("DefaultsTest", { description: "A test file, as the defaults law reads one" }))
+).pipe(
+  $I.annotate("DefaultsTest", { description: "A test file, as the defaults law reads one" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
+)
 
 /** A file under a `src/` folder. */
 const SourceFile = S.String.check(S.isPattern(/(?:^|\/)src\//, { expected: "a file under src/" })).pipe(
-  $I.annotate("SourceFile", { description: "A file under a src/ folder" })
+  $I.annotate("SourceFile", { description: "A file under a src/ folder" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
 )
 
 /** A file of a context's business packages: its contract, domain or host. */
 const BusinessFile = S.String.check(
   S.isPattern(/^packages\/[^/]+\/(?:contract|domain|host)\//, { expected: "a file of a contract, domain or host" })
-).pipe($I.annotate("BusinessFile", { description: "A file of a context's contract, domain or host package" }))
+).pipe(
+  $I.annotate("BusinessFile", { description: "A file of a context's contract, domain or host package" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
+)
 
 /**
  * The places of one file, in the order they are written.
@@ -595,10 +629,10 @@ export const readDefaults = (input: { readonly file: string; readonly source: st
   if (O.isSome(refused)) return DefaultsRead.cases.Unread.make({ complaint: refused.value.message })
   if (!isNode(parsed.program)) return DefaultsRead.cases.Unread.make({ complaint: "the parser gave no program" })
   const lineOf = linesOf(input.source)
-  const screen = S.is(ScreenFile)(input.file)
-  const test = S.is(DefaultsTest)(input.file)
-  const src = S.is(SourceFile)(input.file)
-  const business = S.is(BusinessFile)(input.file)
+  const screen = ScreenFile.is(input.file)
+  const test = DefaultsTest.is(input.file)
+  const src = SourceFile.is(input.file)
+  const business = BusinessFile.is(input.file)
   const walk = function* (root: Node) {
     // An explicit stack keeps deeply nested files off the call stack.
     const pending: Array<{ readonly node: Node; readonly ancestors: ReadonlyArray<Node> }> = [

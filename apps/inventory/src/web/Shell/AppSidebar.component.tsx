@@ -9,7 +9,6 @@ import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
-import * as S from "effect/Schema"
 
 import { CheckIcon, ChevronsUpDownIcon, LogOutIcon, UserRoundIcon } from "lucide-react"
 
@@ -167,7 +166,7 @@ function AccountPreferences() {
         <DropdownMenuRadioGroup
           value={language}
           onValueChange={(value) => {
-            const choice = S.decodeUnknownOption(LocaleTag)(value)
+            const choice = LocaleTag.decodeUnknownOption(value)
             if (O.isSome(choice)) choose(choice.value)
           }}
         >
@@ -257,7 +256,7 @@ function UserMenu() {
     <>
       <Avatar>
         <AvatarFallback>
-          {O.match(S.decodeOption(Initials)(actor.name), { onNone: () => null, onSome: (initials) => initials })}
+          {O.match(Initials.decodeOption(actor.name), { onNone: () => null, onSome: (initials) => initials })}
         </AvatarFallback>
       </Avatar>
       <span className="grid flex-1 text-left text-sm leading-tight">

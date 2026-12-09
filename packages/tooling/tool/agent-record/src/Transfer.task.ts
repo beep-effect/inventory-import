@@ -11,7 +11,6 @@ import * as Order from "effect/Order"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as Redacted from "effect/Redacted"
-import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as HttpApiClient from "effect/http-api/HttpApiClient"
 import * as HttpClient from "effect/http/HttpClient"
@@ -21,7 +20,7 @@ import { EvidenceFile, RunName } from "@beep/agent-record-model/Ingest"
 import { IngestApi } from "@beep/agent-record-model/IngestApi"
 
 import { TransferStopped } from "./AgentRecordTool.errors.ts"
-import { LocalEnrollment, LocalEnrollmentFromJson, toEnrollment } from "./LocalEnrollment.schema.ts"
+import { LocalEnrollment } from "./LocalEnrollment.schema.ts"
 
 const stop = (reason: string) => TransferStopped.make({ reason })
 
@@ -72,12 +71,12 @@ export const enroll = Effect.fn("agents.enroll")(function* (input: {
   if (path.resolve(input.tokenFile) === path.resolve(input.enrollmentFile))
     return yield* stop("Give different paths for the token and enrollment files.")
   const local = LocalEnrollment.make({ ...input.local, worker: input.url })
-  const text = yield* S.encodeEffect(LocalEnrollmentFromJson)(local).pipe(
+  const text = yield* LocalEnrollment.FromJson.encodeEffect(local).pipe(
     Effect.mapError(() => stop("Invalid local enrollment."))
   )
   const client = yield* remote({ url: input.url, credential: input.admin })
   const token = yield* client.ingest
-    .issue({ payload: toEnrollment(local) })
+    .issue({ payload: LocalEnrollment.toEnrollment(local) })
     .pipe(Effect.mapError(() => stop("The Worker could not issue a writer credential.")))
   yield* Effect.scoped(save({ file: input.tokenFile, text: Redacted.value(token) }))
   yield* Effect.scoped(save({ file: input.enrollmentFile, text }))
@@ -121,7 +120,7 @@ export const send = Effect.fn("agents.send")(function* (input: {
     A.sort(folders, Order.String),
     () => ({ runs: 0, objects: 0, bytes: 0 }),
     Effect.fnUntraced(function* (total, folder): Effect.fn.Return<Sent, TransferStopped | PlatformError.PlatformError> {
-      const run = yield* S.decodeEffect(RunName)(folder).pipe(
+      const run = yield* RunName.decodeEffect(folder).pipe(
         Effect.mapError(() => stop("Unexpected run folder in the outbox."))
       )
       const dir = path.join(outbox, run)
@@ -143,7 +142,7 @@ export const send = Effect.fn("agents.send")(function* (input: {
           Sent,
           TransferStopped | PlatformError.PlatformError
         > {
-          const file = yield* S.decodeEffect(EvidenceFile)(name).pipe(
+          const file = yield* EvidenceFile.decodeEffect(name).pipe(
             Effect.mapError(() => stop("Unexpected evidence file in the outbox."))
           )
           const payload = yield* fs.readFile(path.join(dir, file))

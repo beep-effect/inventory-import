@@ -4,6 +4,7 @@
  *
  * @packageDocumentation
  */
+
 import * as Atom from "effect/reactivity/Atom"
 
 import { intlLocaleOf } from "@beep/locale/LocaleTag"

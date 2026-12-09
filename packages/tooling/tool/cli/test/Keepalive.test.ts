@@ -22,7 +22,7 @@ import type { Line } from "../src/Report.schema.ts"
 import { render } from "../src/Report.schema.ts"
 import { driverCommand } from "../src/commands/Conflicts/Driver.data.ts"
 import { installDriver, runInstall } from "../src/commands/Conflicts/Driver.task.ts"
-import { KeepaliveStep, keepaliveClause, keepaliveStepOf } from "../src/commands/Conflicts/Keepalive.schema.ts"
+import { KeepaliveStep, keepaliveStepOf } from "../src/commands/Conflicts/Keepalive.schema.ts"
 import { inTree, printed, repoRunLayer } from "./support/tree.ts"
 
 const keepalive = "ssh -o ServerAliveInterval=30 -o ServerAliveCountMax=6"
@@ -79,25 +79,25 @@ describe("the push keepalive", () => {
   it("writes the keepalive where the clone has no SSH command", () => {
     expect(keepaliveStepOf(O.none())).toEqual(KeepaliveStep.cases.Write.make({}))
     assertSome(
-      keepaliveClause(KeepaliveStep.cases.Write.make({})),
+      KeepaliveStep.keepaliveClause(KeepaliveStep.cases.Write.make({})),
       `core.sshCommand set to ${keepalive}, the keepalive a push needs while its hook runs`
     )
   })
 
   it("does nothing where the clone has the keepalive's own, as git prints it", () => {
     expect(keepaliveStepOf(O.some(`${keepalive}\n`))).toEqual(KeepaliveStep.cases.AlreadySet.make({}))
-    assertNone(keepaliveClause(KeepaliveStep.cases.AlreadySet.make({})))
+    assertNone(KeepaliveStep.keepaliveClause(KeepaliveStep.cases.AlreadySet.make({})))
   })
 
   it("leaves another SSH command as it is, and says what to add to it", () => {
     expect(keepaliveStepOf(O.some(`${other}\n`))).toEqual(KeepaliveStep.cases.LeaveOther.make({ found: other }))
     expect(keepaliveStepOf(O.some(""))).toEqual(KeepaliveStep.cases.LeaveOther.make({ found: "" }))
     assertSome(
-      keepaliveClause(KeepaliveStep.cases.LeaveOther.make({ found: other })),
+      KeepaliveStep.keepaliveClause(KeepaliveStep.cases.LeaveOther.make({ found: other })),
       `core.sshCommand left as it is (${other}): for OpenSSH, add -o ServerAliveInterval=30 -o ServerAliveCountMax=6 to it for the keepalive a push needs while its hook runs`
     )
     assertSome(
-      keepaliveClause(KeepaliveStep.cases.LeaveOther.make({ found: "" })),
+      KeepaliveStep.keepaliveClause(KeepaliveStep.cases.LeaveOther.make({ found: "" })),
       "core.sshCommand left as it is (empty): for OpenSSH, add -o ServerAliveInterval=30 -o ServerAliveCountMax=6 to it for the keepalive a push needs while its hook runs"
     )
   })

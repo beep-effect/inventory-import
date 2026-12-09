@@ -8,6 +8,8 @@ import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "../../internal/identity.ts"
 import { ReviewDecision } from "./ReviewDecision.value.ts"
 import { RowKey } from "./RowKey.value.ts"
@@ -36,7 +38,10 @@ export const ReviewState = S.Struct({
     }),
     S.withConstructorDefault(Effect.succeed([]))
   )
-}).pipe($I.annotate("ReviewState", { description: "The person's decisions and the history behind them" }))
+}).pipe(
+  $I.annotate("ReviewState", { description: "The person's decisions and the history behind them" }),
+  withStatics((schema) => ({ empty: schema.make({ decisions: HashMap.empty() }) }))
+)
 
 export type ReviewState = typeof ReviewState.Type
 export declare namespace ReviewState {

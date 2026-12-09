@@ -16,6 +16,15 @@ import { ScalarValue } from "./Value.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
+ * Whether a filter's text is empty or holds only whitespace.
+ *
+ * @category predicates
+ */
+export const isBlankText = S.is(
+  S.String.check(S.isPattern(/^\s*$/u, { expected: "text that is empty or only whitespace" }))
+)
+
+/**
  * What a filter condition asks of a column: today's comparisons, then the additions.
  *
  * **Details**
@@ -286,6 +295,34 @@ export const Condition = S.TaggedUnion({
 export type Condition = typeof Condition.Type
 
 export declare namespace Condition {
+  /**
+   * A condition whose operator takes no value.
+   *
+   * @category models
+   */
+  export type None = Extract<Condition, { readonly _tag: "None" }>
+
+  /**
+   * A condition whose operator takes one value.
+   *
+   * @category models
+   */
+  export type One = Extract<Condition, { readonly _tag: "One" }>
+
+  /**
+   * A condition over the two ends of a range.
+   *
+   * @category models
+   */
+  export type Two = Extract<Condition, { readonly _tag: "Two" }>
+
+  /**
+   * A condition over one or more chosen values.
+   *
+   * @category models
+   */
+  export type Several = Extract<Condition, { readonly _tag: "Several" }>
+
   /**
    * `Condition` on the wire.
    *

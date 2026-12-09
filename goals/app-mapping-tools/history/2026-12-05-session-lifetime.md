@@ -29,3 +29,5 @@ With the cookie accepted, the saved HAR contained the later catalog visit and om
 The [first real session decision](../../../explorations/app-mapping-tools/decisions/2026-12-04-the-session-check-waits-for-the-first-real-session.md) still applies. The loopback results exercise the handoff and its failure behavior. The target's own sign-in and driver compatibility remain to be checked at that first session.
 
 The handoff shares one request budget across both browsers. The admission tests set a two-request rolling-minute limit and released reads at seconds 0, 30, 60 and 90. While reads waited, an unrelated host, a refusal and a separate agent action proceeded. A second test verified three seconds between action starts while an API read used its own budget. The two-origin browser fixture now uses this admission code for ordinary reads. The handoff fixture observed the second browser's landing request count include traffic from the first.
+
+The [own-app capture](2026-12-05-own-app-capture.md) carries the session through the normal capture command against a disposable Inventory worker.

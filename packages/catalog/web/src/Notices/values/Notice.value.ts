@@ -11,6 +11,8 @@ import { identity } from "effect/Function"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 
 import { $I } from "../../internal/identity.ts"
@@ -19,13 +21,6 @@ import { $I } from "../../internal/identity.ts"
 const noticeTime = S.Finite.check(S.isBetween({ minimum: -8.64e15, maximum: 8.64e15 })).pipe(
   S.decodeTo(S.DateTimeUtcFromMillis, SchemaTransformation.transform({ decode: Math.trunc, encode: identity }))
 )
-
-/**
- * Whether an entry has a timestamp that can be read as a UTC date.
- *
- * @category predicates
- */
-export const hasNoticeTime = S.is(S.Struct({ at: S.toEncoded(noticeTime) }))
 
 /**
  * What a tab says of the person's unsaved decisions, until it is dismissed
@@ -62,7 +57,15 @@ export const Notice = S.TaggedUnion({
     at: noticeTime
   }
 }).pipe(
-  $I.annotate("Notice", { description: "What a tab says of the person's unsaved decisions, until it is dismissed" })
+  $I.annotate("Notice", { description: "What a tab says of the person's unsaved decisions, until it is dismissed" }),
+  withStatics((schema) => ({
+    /** Whether a stored entry has a timestamp that can be read as a UTC date. */
+    hasEncodedTime: S.is(S.Struct({ at: S.toEncoded(noticeTime) })),
+    Collection: schema.pipe(
+      S.Array,
+      withStatics((items) => ({ decodeUnknownOption: S.decodeUnknownOption(items) }))
+    )
+  }))
 )
 export type Notice = typeof Notice.Type
 export declare namespace Notice {

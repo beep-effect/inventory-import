@@ -21,6 +21,7 @@ import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../internal/identity.ts"
 
@@ -75,7 +76,12 @@ export const TitleText = S.String.check(
   S.isPattern(
     /^[^\p{Cc}\s\u2028\u2029\u202A-\u202E\u2066-\u2069]+(?: [^\p{Cc}\s\u2028\u2029\u202A-\u202E\u2066-\u2069]+)*$/u
   )
-).pipe($I.annotate("TitleText", { description: "A session's title as a pull request may show it" }))
+).pipe(
+  $I.annotate("TitleText", { description: "A session's title as a pull request may show it" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
+)
 
 export type TitleText = typeof TitleText.Type
 
@@ -99,7 +105,11 @@ export declare namespace TitleText {
  */
 export const Title = S.String.pipe(
   S.decodeTo(TitleText, SchemaTransformation.transform({ decode: sanitised, encode: (title: string) => title })),
-  $I.annotate("Title", { description: "A session's title, made one printable line of at most 80 characters" })
+  $I.annotate("Title", { description: "A session's title, made one printable line of at most 80 characters" }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema),
+    decodeUnknownOption: S.decodeUnknownOption(schema)
+  }))
 )
 
 export type Title = typeof Title.Type
@@ -123,7 +133,11 @@ export declare namespace Title {
  * @category models
  */
 export const SessionKey = S.String.check(S.isPattern(/^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/)).pipe(
-  $I.annotate("SessionKey", { description: "A T3 thread's or a harness session's id" })
+  $I.annotate("SessionKey", { description: "A T3 thread's or a harness session's id" }),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema),
+    decodeOption: S.decodeOption(schema)
+  }))
 )
 
 export type SessionKey = typeof SessionKey.Type
@@ -196,7 +210,10 @@ export declare namespace Slug {
  * @category models
  */
 export const NamedSlug = Slug.check(named).pipe(
-  $I.annotate("NamedSlug", { description: "A model's or an entrypoint's name other than unknown" })
+  $I.annotate("NamedSlug", { description: "A model's or an entrypoint's name other than unknown" }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
 )
 
 export type NamedSlug = typeof NamedSlug.Type
@@ -221,7 +238,11 @@ export declare namespace NamedSlug {
  */
 export const KnownSlug = S.String.pipe(
   S.decodeTo(S.Option(NamedSlug), unknownAsNone),
-  $I.annotate("KnownSlug", { description: "A model's or an entrypoint's name, or unknown read as none" })
+  $I.annotate("KnownSlug", { description: "A model's or an entrypoint's name, or unknown read as none" }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema),
+    encodeOption: S.encodeOption(schema)
+  }))
 )
 
 export type KnownSlug = typeof KnownSlug.Type
@@ -270,7 +291,10 @@ export declare namespace Place {
  * @category models
  */
 export const NamedPlace = Place.check(named).pipe(
-  $I.annotate("NamedPlace", { description: "A branch or a workspace name other than unknown" })
+  $I.annotate("NamedPlace", { description: "A branch or a workspace name other than unknown" }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
 )
 
 export type NamedPlace = typeof NamedPlace.Type
@@ -295,7 +319,11 @@ export declare namespace NamedPlace {
  */
 export const KnownPlace = S.String.pipe(
   S.decodeTo(S.Option(NamedPlace), unknownAsNone),
-  $I.annotate("KnownPlace", { description: "A branch or a workspace name, or unknown read as none" })
+  $I.annotate("KnownPlace", { description: "A branch or a workspace name, or unknown read as none" }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema),
+    encodeOption: S.encodeOption(schema)
+  }))
 )
 
 export type KnownPlace = typeof KnownPlace.Type
@@ -339,7 +367,29 @@ export declare namespace PrNumber {
  * @category models
  */
 export const Harness = LiteralKit(["ClaudeCode", "Codex", "Unknown"]).pipe(
-  $I.annotate("Harness", { description: "The tool that ran a session" })
+  $I.annotate("Harness", { description: "The tool that ran a session" }),
+  withStatics((schema) => ({
+    /**
+     * What a footer line says for a harness.
+     *
+     * @category models
+     */
+    harnessWords: schema.match({
+      ClaudeCode: () => "claude-code",
+      Codex: () => "codex",
+      Unknown: () => "unknown"
+    }),
+    /**
+     * What a harness calls its own session, in a footer line.
+     *
+     * @category models
+     */
+    harnessOwnName: schema.match({
+      ClaudeCode: () => "Claude session",
+      Codex: () => "Codex thread",
+      Unknown: () => "Session"
+    })
+  }))
 )
 
 export type Harness = typeof Harness.Type
@@ -352,17 +402,6 @@ export declare namespace Harness {
    */
   export type Encoded = "ClaudeCode" | "Codex" | "Unknown"
 }
-
-/**
- * What a footer line says for a harness.
- *
- * @category models
- */
-export const harnessWords: (harness: Harness) => string = Harness.match({
-  ClaudeCode: () => "claude-code",
-  Codex: () => "codex",
-  Unknown: () => "unknown"
-})
 
 /** The words a footer twin written before the members were PascalCase holds for a harness. */
 // literal-case: the words of footer twins already in pull request bodies on GitHub, read back as the members
@@ -393,27 +432,24 @@ const HarnessRead = S.Union([
 ])
 
 /**
- * What a harness calls its own session, in a footer line.
- *
- * @category models
- */
-export const harnessOwnName: (harness: Harness) => string = Harness.match({
-  ClaudeCode: () => "Claude session",
-  Codex: () => "Codex thread",
-  Unknown: () => "Session"
-})
-
-/**
  * Whether a session opened the pull request or pushed to it after
  *
  * **Details**
  *
- * A session's part in the pull request: it opened it, or it pushed to it (or replaced its body) after.
+ * A later session can also replace the pull request body.
  *
  * @category models
  */
 export const Role = LiteralKit(["Opened", "Pushed"]).pipe(
-  $I.annotate("SessionRole", { description: "Whether a session opened the pull request or pushed to it after" })
+  $I.annotate("SessionRole", { description: "Whether a session opened the pull request or pushed to it after" }),
+  withStatics((schema) => ({
+    /**
+     * What a footer line says for a session's part.
+     *
+     * @category models
+     */
+    roleWords: schema.match({ Opened: () => "opened", Pushed: () => "pushed" })
+  }))
 )
 
 export type Role = typeof Role.Type
@@ -426,13 +462,6 @@ export declare namespace Role {
    */
   export type Encoded = "Opened" | "Pushed"
 }
-
-/**
- * What a footer line says for a session's part.
- *
- * @category models
- */
-export const roleWords: (role: Role) => string = Role.match({ Opened: () => "opened", Pushed: () => "pushed" })
 
 /** The words a footer twin written before the members were PascalCase holds for a session's part. */
 // literal-case: the words of footer twins already in pull request bodies on GitHub, read back as the members
@@ -496,7 +525,9 @@ export class Packet extends S.Opaque<Packet, { readonly brand: unique symbol }>(
       S.annotateKey({ description: "The packet's folder under its root" })
     )
   }).pipe($I.annotate("Packet", { description: "A goal or an exploration the branch's diff touches" }))
-) {}
+) {
+  static readonly equivalence = S.toEquivalence(Packet)
+}
 
 export declare namespace Packet {
   /**
@@ -562,7 +593,10 @@ export const PacketFromPath = S.String.check(
     decode: SchemaGetter.passthrough({ strict: false }),
     encode: SchemaGetter.passthrough({ strict: false })
   }),
-  $I.annotate("PacketFromPath", { description: "A changed path, read for the goal or exploration it is in" })
+  $I.annotate("PacketFromPath", { description: "A changed path, read for the goal or exploration it is in" }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
 )
 
 export type PacketFromPath = typeof PacketFromPath.Type
@@ -608,7 +642,13 @@ export class SessionFacts extends S.Opaque<SessionFacts, { readonly brand: uniqu
   S.Struct(sessionFacts).pipe(
     $I.annotate("SessionFacts", { description: "The owning session's ids, titles, harness and model" })
   )
-) {}
+) {
+  static readonly FromJson = S.fromJsonString(SessionFacts).pipe(
+    withStatics((codec) => ({
+      encodeEffect: S.encodeEffect(codec)
+    }))
+  )
+}
 
 export declare namespace SessionFacts {
   /**
@@ -642,7 +682,9 @@ export class Session extends S.Opaque<Session, { readonly brand: unique symbol }
     role: RoleRead.pipe(S.annotateKey({ description: "Whether the session opened the pull request or pushed to it" })),
     stampedAt: S.DateTimeUtcFromString.pipe(S.annotateKey({ description: "When this line last changed" }))
   }).pipe($I.annotate("Session", { description: "One session that opened or pushed the pull request" }))
-) {}
+) {
+  static readonly equivalence = S.toEquivalence(Session)
+}
 
 export declare namespace Session {
   /**
@@ -681,7 +723,16 @@ export class Footer extends S.Opaque<Footer, { readonly brand: unique symbol }>(
     packets: S.Array(Packet).pipe(S.annotateKey({ description: "Every goal and exploration the diff touches" })),
     sessions: S.Array(Session).pipe(S.annotateKey({ description: "The sessions that opened or pushed, newest first" }))
   }).pipe($I.annotate("Footer", { description: "A pull request's provenance footer, version 1" }))
-) {}
+) {
+  static readonly equivalence = S.toEquivalence(Footer)
+
+  static readonly FromJson = S.fromJsonString(Footer).pipe(
+    withStatics((codec) => ({
+      decodeEffect: S.decodeEffect(codec),
+      encodeEffect: S.encodeEffect(codec)
+    }))
+  )
+}
 
 export declare namespace Footer {
   /**

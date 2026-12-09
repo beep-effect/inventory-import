@@ -36,7 +36,6 @@ import {
   issueToComment,
   ledgerBase,
   ledgerBaseOutput,
-  ledgerBaseSentence,
   nightlyBody,
   nightlyLabel,
   nightlyTitle,
@@ -46,11 +45,9 @@ import {
   plainPin,
   refAt,
   referenceMove,
-  referencePush,
   referenceRef,
   referenceSaid,
   releaseHead,
-  releaseHeadRefusal,
   runAddress,
   securityMarkdown,
   sharedCache,
@@ -63,7 +60,10 @@ import {
 } from "./Ci.rules.ts"
 import {
   BaseCandidate,
+  LedgerBase,
   ReferenceFacts,
+  ReferenceMove,
+  ReleaseHead,
   RobotPin,
   RunnerLine,
   SecurityReport,
@@ -112,7 +112,7 @@ const ledgerNames = (files: ReadonlyArray<string>): ReadonlyArray<string> => {
       files,
       Filter.fromPredicateOption((file) =>
         pipe(
-          S.decodeOption(LedgerPart)(file),
+          LedgerPart.decodeOption(file),
           O.filter(
             ({ folder, name }) =>
               !Str.endsWith(".reads.json")(name) &&
@@ -238,7 +238,7 @@ export const ledgerBaseStep = Effect.fn("Ci.ledgerBase")(function* (): Effect.fn
   )
   const base = ledgerBase(candidates)
   yield* runner.output(ledgerBaseOutput(base))
-  yield* Console.log(ledgerBaseSentence(base))
+  yield* Console.log(LedgerBase.ledgerBaseSentence(base))
 })
 
 /**
@@ -388,7 +388,7 @@ export const releaseHeadStep = Effect.fn("Ci.releaseHead")(function* (release: {
 }): Effect.fn.Return<void, CheckFailed, Repo> {
   const branchSaid = yield* lsRemote(`refs/heads/${release.branch}`)
   const tagSaid = yield* lsRemote(`refs/tags/${release.tag}^{}`)
-  const refusal = releaseHeadRefusal(releaseHead({ ...release, branchSaid, tagSaid }))
+  const refusal = ReleaseHead.releaseHeadRefusal(releaseHead({ ...release, branchSaid, tagSaid }))
   if (O.isSome(refusal)) {
     yield* Console.error(refusal.value)
     return yield* CheckFailed.make({})
@@ -448,7 +448,7 @@ export const referenceStep = Effect.fn("Ci.reference")(function* (
     yield* Console.error(said.text)
     return yield* CheckFailed.make({})
   }
-  const target = referencePush(move)
+  const target = ReferenceMove.referencePush(move)
   if (O.isSome(target)) {
     const pushed = yield* repo.run("git", ["push", "--quiet", "origin", `${target.value}:${referenceRef}`])
     if (pushed.code !== 0) {
@@ -485,7 +485,7 @@ export const securityStep = Effect.fn("Ci.security")(function* (input: {
     "--quiet"
   ])
   yield* showStderr(ran.stderr)
-  const report = yield* S.decodeEffect(S.fromJsonString(SecurityReport))(ran.stdout).pipe(
+  const report = yield* SecurityReport.FromJson.decodeEffect(ran.stdout).pipe(
     Effect.mapError((cause) =>
       RepoError.make({ path: "fallow", message: `fallow's security report could not be read: ${cause.message}` })
     )

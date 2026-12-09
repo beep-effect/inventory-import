@@ -92,7 +92,7 @@ layer(TypedApp)("people", (it) => {
       ])
       const add = {
         payload: AddPerson.make({
-          email: Result.getOrThrow(S.decodeResult(AccountEmail)("Sam@Example.test")),
+          email: Result.getOrThrow(AccountEmail.decodeResult("Sam@Example.test")),
           role: "editor"
         })
       }
@@ -112,7 +112,7 @@ layer(TypedApp)("people", (it) => {
       expect(again).toEqual(sam)
       const otherRole = {
         payload: AddPerson.make({
-          email: Result.getOrThrow(S.decodeResult(AccountEmail)("sam@example.test")),
+          email: Result.getOrThrow(AccountEmail.decodeResult("sam@example.test")),
           role: "viewer"
         })
       }
@@ -127,7 +127,7 @@ layer(TypedApp)("people", (it) => {
       })
       // As typed, with spaces and capitals: the command's schema drops the spaces and lower-cases it, and the
       // sentence names it that way.
-      const typed = yield* S.decodeEffect(AddPerson)({ email: "  Nobody@Example.test ", role: "viewer" })
+      const typed = yield* AddPerson.decodeEffect({ email: "  Nobody@Example.test ", role: "viewer" })
       const unknown = yield* client.people.add({ payload: typed }).pipe(
         dana,
         Effect.flatMap((outcome) => outcome.pipe(Effect.fromResult, Effect.flip))

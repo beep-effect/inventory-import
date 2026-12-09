@@ -1,6 +1,5 @@
 {
   "packages/foundation/modeling/vocabulary/test/Model.property.test.ts": 1,
-  "packages/foundation/modeling/vocabulary/test/Pointer.test.ts": 5,
-  "packages/foundation/modeling/vocabulary/test/Rules.test.ts": 1,
-  "packages/foundation/modeling/vocabulary/test/Vocabulary.test.ts": 1
+  "packages/foundation/modeling/vocabulary/test/Pointer.test.ts": 3,
+  "packages/foundation/modeling/vocabulary/test/Rules.test.ts": 1
 }

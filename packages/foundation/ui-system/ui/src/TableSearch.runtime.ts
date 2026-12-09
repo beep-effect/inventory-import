@@ -20,14 +20,15 @@ import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import type { RowData, Table } from "@tanstack/react-table"
 
 import { closest } from "@beep/browser/Dom"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import type { DataTableFeatures } from "./components/data-table/data-table-features.ts"
 import { $I } from "./internal/identity.ts"
-import { searchTextOf } from "./values/SearchText.value.ts"
+import { SearchText } from "./values/SearchText.value.ts"
 
 const readSearch = S.decodeOption(S.Trim)
 
-class SearchText extends S.Class<SearchText, { readonly brand: unique symbol }>($I.id("TableSearchText"))(
+class TableSearchText extends S.Class<TableSearchText, { readonly brand: unique symbol }>($I.id("TableSearchText"))(
   { text: S.String.annotateKey({ description: "The unchanged field spelling" }) },
   { description: "The displayed spelling and its derived table search." }
 ) {
@@ -37,18 +38,23 @@ class SearchText extends S.Class<SearchText, { readonly brand: unique symbol }>(
 }
 const SearchTextFromString = S.String.pipe(
   S.decodeTo(
-    SearchText,
+    TableSearchText,
     SchemaTransformation.transform({
       decode: (text) => ({ text }),
       encode: ({ text }) => text
     })
   )
 )
-const CommandKey = S.String.pipe(S.decode(SchemaTransformation.toLowerCase())).annotate({
-  description: "Case-insensitive search shortcut key."
-})
-const readCommandKey = S.decodeOption(CommandKey)
-const commandK = readCommandKey("k")
+const CommandKey = S.String.pipe(S.decode(SchemaTransformation.toLowerCase()))
+  .annotate({
+    description: "Case-insensitive search shortcut key."
+  })
+  .pipe(
+    withStatics((schema) => ({
+      decodeOption: S.decodeOption(schema)
+    }))
+  )
+const commandK = CommandKey.decodeOption("k")
 
 /** How long a typed search waits for the next keystroke before it is asked for, as the column filters wait. */
 const typingPause = Duration.millis(300)
@@ -64,9 +70,9 @@ class Typed extends S.Opaque<Typed, { readonly brand: unique symbol }>()(
     entry: SearchTextFromString.annotateKey({ description: "The spelling and normalized search at entry" }),
     over: S.String.annotateKey({ description: "The table search held when the entry was typed" })
   }).pipe($I.annotate("Typed", { description: "A draft search and its reference value." }))
-) {}
-
-const readTyped = S.decodeOption(Typed)
+) {
+  static readonly decodeOption = S.decodeOption(Typed)
+}
 
 const lastAsk = S.Option(S.String).pipe(
   S.annotateKey({ description: "The last search sent to the table" }),
@@ -86,10 +92,15 @@ const Box = S.TaggedUnion({
     typed: S.toType(Typed).annotateKey({ description: "The draft waiting to be sent" }),
     asked: lastAsk
   }
-}).annotate({ description: "One search box's local state." })
+})
+  .annotate({ description: "One search box's local state." })
+  .pipe(
+    withStatics((schema) => ({
+      draftOf: schema.match({ Idle: (box) => box.typed, Pending: (box) => O.some(box.typed) }),
+      isWaiting: schema.match({ Idle: () => false, Pending: () => true })
+    }))
+  )
 type Box = typeof Box.Type
-const draftOf = Box.match({ Idle: (box) => box.typed, Pending: (box) => O.some(box.typed) })
-const isWaiting = Box.match({ Idle: () => false, Pending: () => true })
 
 /** What the box shows: the text in the field, the search it stands for, and whether an ask is on its way. */
 class Shown extends S.Opaque<Shown, { readonly brand: unique symbol }>()(
@@ -183,7 +194,7 @@ export const makeBox: {
   2,
   (input: { readonly fieldId: string; readonly table: Searched }, registry: AtomRegistry.AtomRegistry): BoxScoped => {
     const { fieldId, table } = input
-    const heldNow = (): string => searchTextOf(table.atoms.globalFilter.get())
+    const heldNow = (): string => SearchText.fromUnknown(table.atoms.globalFilter.get())
     // The search the table holds now (the page address, where the table keeps it there): the table's own state, which
     // the box listens to as an atom listens to anything outside. The assistant, Reset or a link changes what it says.
     const box = Atom.make<Box>(Box.cases.Idle.make({}))
@@ -209,7 +220,7 @@ export const makeBox: {
       const value = get(held)
       const askedSearch = readSearch(value)
       const draft = O.filter(
-        draftOf(now),
+        Box.draftOf(now),
         (typed) => O.match(now.asked, { onNone: () => typed.over, onSome: (asked) => asked }) === value
       )
       return O.match(draft, {
@@ -220,16 +231,16 @@ export const makeBox: {
             asked: value,
             search: entry.search,
             askedSearch,
-            waiting: isWaiting(now)
+            waiting: Box.isWaiting(now)
           })
       })
     })
     const ask = (text: string) => {
-      registry.update(box, (now) => Box.cases.Idle.make({ typed: draftOf(now), asked: O.some(text) }))
+      registry.update(box, (now) => Box.cases.Idle.make({ typed: Box.draftOf(now), asked: O.some(text) }))
       table.setGlobalFilter(text)
     }
     // The typed text, published once the typing has stopped for the pause.
-    const typed = Atom.map(box, draftOf)
+    const typed = Atom.map(box, Box.draftOf)
     const paused = Atom.debounce(typed, typingPause)
     const field = () => document.getElementById(fieldId)
     return {
@@ -258,7 +269,9 @@ export const makeBox: {
             const slash =
               event.key === "/" && !event.ctrlKey && !event.metaKey && !event.altKey && !typingIn(event.target)
             const command =
-              Eq.equals(readCommandKey(event.key), commandK) && (event.ctrlKey || event.metaKey) && !event.altKey
+              Eq.equals(CommandKey.decodeOption(event.key), commandK) &&
+              (event.ctrlKey || event.metaKey) &&
+              !event.altKey
             // A dialog open over the table keeps its keys.
             const inDialog =
               event.target instanceof Element && O.isSome(closest<Element>("[role=dialog]")(event.target))
@@ -274,7 +287,7 @@ export const makeBox: {
         0
       ),
       type: (text) => {
-        const read = readTyped({ entry: text, over: heldNow() })
+        const read = Typed.decodeOption({ entry: text, over: heldNow() })
         if (O.isNone(read)) return
         const same = Eq.equals(registry.get(shown).askedSearch, read.value.entry.search)
         // Typing starts again from the search the table holds now: the last ask is behind it.
@@ -284,12 +297,13 @@ export const makeBox: {
         const now = registry.get(shown)
         O.map(now.search, (search) => {
           if (search !== now.asked) ask(search)
-          else registry.update(box, (before) => Box.cases.Idle.make({ typed: draftOf(before), asked: before.asked }))
+          else
+            registry.update(box, (before) => Box.cases.Idle.make({ typed: Box.draftOf(before), asked: before.asked }))
         })
       },
       clear: () => {
         const { asked } = registry.get(shown)
-        registry.set(box, Box.cases.Idle.make({ typed: readTyped({ entry: "", over: heldNow() }) }))
+        registry.set(box, Box.cases.Idle.make({ typed: Typed.decodeOption({ entry: "", over: heldNow() }) }))
         if (Str.isNonEmpty(asked)) ask("")
         field()?.focus()
       }

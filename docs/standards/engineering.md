@@ -120,11 +120,15 @@ My engineering rules are in `CLAUDE.md` and [patterns](../patterns.md). This pag
   The other runner uses `check laws --shard root`. Those laws are the exception to two at a time: no law starts a test worker but `patches:prove`, one test file at a time,
   most read every code file on one core, and turbo's own ten at once keeps the four cores busy (109 to 169 s for
   all of them on CI, from the documents-only runs that ran them alone). On a pull request, while no cache is shared, the longest properties run fewer times (`PROPERTY_RUNS=short`, read in
-  `vitest.shared.ts` and hashed by the `test` task); a push to main and the nightly leave it unset and run today's
-  counts. Every job reads turbo's results from beep-effect's cache Worker, team `inventory`, once the repository's
-  stack has written its settings (`packages/infra/src/TurboCache.rules.ts`): a pull request only reads; a push to
-  main runs the check's tasks again with `--force` and writes, through an environment only main may use; the proofs
-  replay there too, and the nightly forces them. Until then each run keeps turbo's local cache. A job given more
+  `vitest.shared.ts` and hashed by the `test` task); a merge group, a push and the nightly leave it unset and run
+  today's counts. Every job reads turbo's results from beep-effect's cache Worker, team `inventory`, once the repository's
+  stack has written its settings (`packages/infra/src/TurboCache.rules.ts`): a pull request only reads; a merge group runs the
+  check's tasks again with `--force` and writes, through an environment only main and the merge queue's branches
+  (`gh-readonly-queue/main/*`) may use, so a result a pull request replayed from a workstation is made again on CI
+  before it reaches main. The queue then pushes the group's own commit to main, and that push replays every task and
+  only reads; a push to main the queue did not make (its pusher is not `github-merge-queue[bot]`, or is missing)
+  forces and writes as a group does; a release branch only reads. The proofs replay on every run, and the nightly forces
+  them. Before the stack has written the settings, each run keeps turbo's local cache. A job given more
   than that is timed over several runs first. The runner has four cores; turbo's own ten tasks at once, each test run with a worker per core, made tests
   several times slower than they are (ten at once on four pinned cores: 117 s, and red on three tests' limits).
   To see what the runner sees:

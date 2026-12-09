@@ -9,7 +9,6 @@ import * as Cause from "effect/Cause"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Redacted from "effect/Redacted"
-import * as S from "effect/Schema"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 
 import { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
@@ -25,7 +24,7 @@ function ClaimUsername({ previous }: { readonly previous: O.Option<Redacted.Reda
   const submit = useAtomSet(saveUsername)
   const result = useAtomValue(saveUsername)
   const failure = AsyncResult.isFailure(result) ? Cause.findErrorOption(result.cause) : O.none()
-  const unavailable = O.exists(failure, (error) => S.is(BetterAuthRefused)(error) && O.contains(error.status, 409))
+  const unavailable = O.exists(failure, (error) => BetterAuthRefused.is(error) && O.contains(error.status, 409))
   return (
     <form
       className="grid gap-4"

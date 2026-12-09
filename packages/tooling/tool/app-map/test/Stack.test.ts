@@ -25,6 +25,8 @@ import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
 import * as TestSchema from "effect/testing/TestSchema"
 
+import { UnknownValue } from "@beep/schema/Wire"
+
 import { apexes } from "../src/Stack.rules.ts"
 import type { StackError } from "../src/Stack.schema.ts"
 import { Evidence, StackFinding, StackReport } from "../src/Stack.schema.ts"
@@ -50,15 +52,14 @@ const newLog = Effect.gen(function* () {
   return { urls, apexes } satisfies RequestLog
 })
 
-const json = S.encodeEffect(S.fromJsonString(S.Unknown))
-
 const bodyFor = (url: string): Effect.Effect<O.Option<string>, S.SchemaError> => {
-  if (url === StackSources.signaturesAddress) return Effect.asSome(json(Fixture.signatures))
+  if (url === StackSources.signaturesAddress)
+    return Effect.asSome(UnknownValue.FromJson.encodeEffect(Fixture.signatures))
   if (!Str.startsWith(StackSources.rulesAddress)(url)) return Effect.succeedNone
   const path = Str.slice(StackSources.rulesAddress.length)(url)
   return R.get(Fixture.rules, path).pipe(
     O.getOrElse(() => ({})),
-    json,
+    UnknownValue.FromJson.encodeEffect,
     Effect.asSome
   )
 }
@@ -106,7 +107,7 @@ const saved = Effect.gen(function* () {
   const folder = yield* fs.makeTempDirectoryScoped({ directory: "/tmp", prefix: "app-map-stack-" })
   const capture = paths.join(folder, "capture.har")
   const bundles = paths.join(folder, "bundles")
-  const har = yield* json(Fixture.capture)
+  const har = yield* UnknownValue.FromJson.encodeEffect(Fixture.capture)
   yield* fs.writeFileString(capture, har)
   yield* fs.makeDirectory(bundles)
   yield* fs.writeFileString(paths.join(bundles, Fixture.bundle.file), Fixture.bundle.text)
@@ -212,7 +213,7 @@ layer(NodeServices.layer)("map stack", (it) => {
       )
       expect(report.dns).toEqual([{ apex: "example.test", answers: [Fixture.txt] }])
 
-      const printed = yield* S.encodeEffect(S.fromJsonString(StackReport))(report)
+      const printed = yield* StackReport.FromJson.encodeEffect(report)
       expect(printed).not.toContain("never-read")
       expect(printed).not.toContain("pk_test_YXV0aC5leGFtcGxlLnRlc3Qk")
     }, Effect.scoped)

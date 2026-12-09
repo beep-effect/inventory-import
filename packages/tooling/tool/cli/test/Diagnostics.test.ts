@@ -19,9 +19,9 @@ import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
 import {
+  DiagnosticsFinding,
   diagnostics,
   diagnosticsLedger,
-  diagnosticsSentence,
   directiveLines
 } from "../src/commands/Laws/Diagnostics.check.ts"
 import { diagnosticDirective } from "../src/commands/Scratch/ScratchTemplates.data.ts"
@@ -39,7 +39,7 @@ const inRepository = Effect.fn("inRepository")(function* (
     discard: true
   })
   const found = yield* diagnostics()
-  return printed(render(diagnosticsSentence)(found))
+  return printed(render(DiagnosticsFinding.diagnosticsSentence)(found))
 })
 
 const off = `// ${diagnosticDirective} strictEffectProvide:off\nconst a = 1\n// ${diagnosticDirective}-next-line floatingEffect:off\nconst b = 2\nconst said = "${diagnosticDirective} schemaSync:off"\n`
@@ -62,7 +62,7 @@ describe("laws diagnostics", () => {
   })
 
   it.effect(
-    "refuses each directive in a file the ledger does not name; leaves out docs and the scratchpad",
+    "refuses each directive in a file the ledger does not name; reads the scratchpad and leaves out docs",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const said = yield* inTree({ ...ledger({}), "packages/x/src/a.ts": off }, inRepository())
       expect(said).toContain(
@@ -72,7 +72,8 @@ describe("laws diagnostics", () => {
         { ...ledger({}), "docs/a.ts": off, "scratchpad/experiments/x/a.ts": off },
         inRepository()
       )
-      expect(elsewhere).toEqual([expect.stringContaining("out: diagnostics:check OK")])
+      expect(elsewhere).toContainEqual(expect.stringContaining("scratchpad/experiments/x/a.ts:3"))
+      expect(elsewhere).not.toContainEqual(expect.stringContaining("docs/a.ts:"))
     })
   )
 
@@ -158,7 +159,7 @@ describe("laws diagnostics", () => {
       })
       const run = Effect.gen(function* () {
         const found = yield* diagnostics()
-        return printed(render(diagnosticsSentence)(found))
+        return printed(render(DiagnosticsFinding.diagnosticsSentence)(found))
       })
       const held = { ...ledger({ [listed]: 2 }), [listed]: directives(2) }
       // A branch cut before main lowered the number: it still holds the old one, which main held when it left.
@@ -319,7 +320,7 @@ describe("laws diagnostics", () => {
       )
       vi.unstubAllEnvs()
       expect(unfetched).toEqual([
-        `err: diagnostics:check FAIL  its ledger does not hold (.agents/, vendor/, docs/, scratchpad/ are not read; the files in ${diagnosticsLedger} are listed):`,
+        `err: diagnostics:check FAIL  its ledger does not hold (.agents/, vendor/, docs/ are not read; the files in ${diagnosticsLedger} are listed):`,
         `err: ${diagnosticsLedger} could not be compared: LEDGER_BASE names 0123456789abcdef0123456789abcdef01234567, which is not in this checkout. Fetch it, so a number that rose since is seen`
       ])
       const forced = yield* inTree(
@@ -361,7 +362,7 @@ describe("laws diagnostics", () => {
         const repo = yield* Repo
         yield* repo.run("git", ["init", "-q", "-b", "work"])
         const found = yield* diagnostics()
-        return printed(render(diagnosticsSentence)(found))
+        return printed(render(DiagnosticsFinding.diagnosticsSentence)(found))
       })
       const said = yield* inTree(ledger({}), nomain)
       expect(said).toContain(

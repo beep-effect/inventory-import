@@ -8,7 +8,6 @@ import * as ByteSize from "effect/ByteSize"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
-import * as Str from "effect/String"
 
 import { SourceUnreadable } from "@beep/agent-record-model/AgentRecord"
 import { ByteRange } from "@beep/agent-record-model/Evidence"
@@ -36,11 +35,7 @@ export const readLines = Effect.fn("CaptureFile.readLines")(function* (at: {
 }): Effect.fn.Return<O.Option<Chunk>, SourceUnreadable, FileSystem.FileSystem> {
   const fs = yield* FileSystem.FileSystem
   const { file, from } = at
-  const unreadable = (error: { readonly message: string }) =>
-    SourceUnreadable.make({
-      file,
-      reason: Str.isNonEmpty(error.message) ? error.message : "the platform said nothing"
-    })
+  const unreadable = SourceUnreadable.fromError(file)
   const size = yield* fs
     .stat(file)
     .pipe(Effect.mapBoth({ onFailure: unreadable, onSuccess: (info) => Number(ByteSize.toBigInt(info.size)) }))

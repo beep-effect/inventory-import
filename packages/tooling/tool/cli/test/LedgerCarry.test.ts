@@ -12,7 +12,6 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as TestSchema from "effect/testing/TestSchema"
 
@@ -21,7 +20,7 @@ import { vi } from "vitest"
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
-import { diagnostics, diagnosticsLedger, diagnosticsSentence } from "../src/commands/Laws/Diagnostics.check.ts"
+import { DiagnosticsFinding, diagnostics, diagnosticsLedger } from "../src/commands/Laws/Diagnostics.check.ts"
 import { LedgerLine, writeLedger } from "../src/commands/Laws/internal/ledger.ts"
 import { diagnosticDirective } from "../src/commands/Scratch/ScratchTemplates.data.ts"
 import type { Tree } from "./support/tree.ts"
@@ -69,7 +68,7 @@ const commit = Effect.fn("commit")(function* (message: string): Effect.fn.Return
   ])
 })
 
-const run = Effect.map(diagnostics(), (found) => printed(render(diagnosticsSentence)(found)))
+const run = Effect.map(diagnostics(), (found) => printed(render(DiagnosticsFinding.diagnosticsSentence)(found)))
 
 /** The law, in a repository whose main holds `at.main`, with `at.after` written on the branch. */
 const split = (at: { readonly main: Tree; readonly after: Tree }) =>
@@ -89,14 +88,14 @@ describe("a ledger line follows a split", () => {
   it("a line is a number, or its places with the files on main they came from, never an empty from", () => {
     const asserts = new TestSchema.Asserts(LedgerLine)
     asserts.arbitrary().verifyGeneration()
-    expect(Result.isSuccess(S.decodeResult(LedgerLine)({ places: 3, from: [big] }))).toBe(true)
-    expect(Result.isFailure(S.decodeUnknownResult(LedgerLine)({ places: 3, from: [] }))).toBe(true)
-    expect(Result.isFailure(S.decodeResult(LedgerLine)({ places: 0, from: [big] }))).toBe(true)
-    expect(Result.isFailure(S.decodeResult(LedgerLine)({ places: 3, from: [""] }))).toBe(true)
+    expect(Result.isSuccess(LedgerLine.decodeResult({ places: 3, from: [big] }))).toBe(true)
+    expect(Result.isFailure(LedgerLine.decodeUnknownResult({ places: 3, from: [] }))).toBe(true)
+    expect(Result.isFailure(LedgerLine.decodeResult({ places: 0, from: [big] }))).toBe(true)
+    expect(Result.isFailure(LedgerLine.decodeResult({ places: 3, from: [""] }))).toBe(true)
     // A number alone reads as a plain line, and each line writes as it was read.
-    expect(S.decodeResult(LedgerLine)(3)).toEqual(Result.succeed(expect.objectContaining({ kind: "Plain", places: 3 })))
-    expect(Result.flatMap(S.decodeResult(LedgerLine)(3), S.encodeResult(LedgerLine))).toEqual(Result.succeed(3))
-    expect(Result.flatMap(S.decodeResult(LedgerLine)({ places: 3, from: [big] }), S.encodeResult(LedgerLine))).toEqual(
+    expect(LedgerLine.decodeResult(3)).toEqual(Result.succeed(expect.objectContaining({ kind: "Plain", places: 3 })))
+    expect(Result.flatMap(LedgerLine.decodeResult(3), LedgerLine.encodeResult)).toEqual(Result.succeed(3))
+    expect(Result.flatMap(LedgerLine.decodeResult({ places: 3, from: [big] }), LedgerLine.encodeResult)).toEqual(
       Result.succeed({ places: 3, from: [big] })
     )
   })

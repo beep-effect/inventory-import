@@ -11,6 +11,7 @@ import * as SchemaGetter from "effect/SchemaGetter"
 import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../internal/identity.ts"
 import { Level, letGo, noLevel } from "./Level.value.ts"
@@ -277,7 +278,10 @@ export const LevelStateFromLevel = S.Union([
 ]).pipe(
   $I.annotate("LevelStateFromLevel", {
     description: "A row's level read as nothing under, a level let go, or a decision kept in full"
-  })
+  }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
 )
 export type LevelStateFromLevel = typeof LevelStateFromLevel.Type
 export declare namespace LevelStateFromLevel {

@@ -96,7 +96,7 @@ layer(services)("Grok Build capture", (it) => {
       expect(first).toMatchObject({ covered: 2, segments: 3, unjudged: 1 })
       const manifest = yield* fs
         .readFileString(path.join(first.run, "manifest.json"))
-        .pipe(Effect.flatMap(S.decodeEffect(S.fromJsonString(Manifest))))
+        .pipe(Effect.flatMap(Manifest.FromJson.decodeEffect))
       const loaded = yield* Effect.forEach(
         manifest.segments,
         (segment) =>
@@ -135,7 +135,7 @@ layer(services)("Grok Build capture", (it) => {
       expect(next).toMatchObject({ covered: 2, segments: 2 })
       const resumed = yield* fs
         .readFileString(path.join(next.run, "manifest.json"))
-        .pipe(Effect.flatMap(S.decodeEffect(S.fromJsonString(Manifest))))
+        .pipe(Effect.flatMap(Manifest.FromJson.decodeEffect))
       expect(resumed.segments).toMatchObject([
         { file: "inside/updates.jsonl", cursor: { kind: "Bytes", from: firstLine.length } },
         { file: "inside/usage.json", cursor: { kind: "Whole" } }

@@ -15,12 +15,13 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
-import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
-import { LawRead, unreadSentence } from "./internal/budget.ts"
+import { LawRead, Unread } from "./internal/budget.ts"
 import { EventPropKind, readEventProps } from "./internal/eventPropsCode.ts"
 import { isTest } from "./internal/idiomsCode.ts"
 import { Standing, ledgerAgainst, ledgerFiles, ledgerShard, readLedger } from "./internal/ledger.ts"
@@ -34,7 +35,7 @@ import {
   unreadFindingCase
 } from "./internal/listed.ts"
 import type { UiPackage } from "./internal/uiPackages.ts"
-import { isUiFile, sourceRootOf, uiPackages } from "./internal/uiPackages.ts"
+import { isScratchSource, isUiFile, sourceRootOf, uiPackages } from "./internal/uiPackages.ts"
 
 /**
  * The ledger's file, from the root.
@@ -47,7 +48,7 @@ export const eventPropsLedger = ledgerShard("event-props")
 const standard = "docs/standards/building-screens.md"
 
 /**
- * Selects owned UI source files while excluding tests.
+ * Selects owned UI source files and scratchpad experiment source while excluding tests.
  *
  * **Example** (Checking the event props of a review component)
  *
@@ -64,10 +65,11 @@ const standard = "docs/standards/building-screens.md"
 export const eventPropsRead =
   (packages: ReadonlyArray<UiPackage>) =>
   (file: string): boolean =>
-    isUiFile(file, packages) &&
-    !isTest(file) &&
-    !Str.endsWith(".d.ts")(file) &&
-    A.some(packages, (ui) => Str.startsWith(sourceRootOf(ui))(file))
+    isScratchSource(file) ||
+    (isUiFile(file, packages) &&
+      !isTest(file) &&
+      !Str.endsWith(".d.ts")(file) &&
+      A.some(packages, (ui) => Str.startsWith(sourceRootOf(ui))(file)))
 
 /**
  * Every prop named on<X> is a function, or a refusal and each one that is not
@@ -93,7 +95,31 @@ export const EventPropsFinding = S.TaggedUnion({
 }).pipe(
   $I.annotate("EventPropsFinding", {
     description: "Every prop named on<X> is a function, or a refusal and each one that is not"
-  })
+  }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints.
+     *
+     * @category rendering
+     */
+    eventPropsSentence: schema.match({
+      // While the ledger lists a file, its places are still there: the sentence says how many files hold them.
+      Clean: ({ listed }) =>
+        out(
+          listed === 0
+            ? `event-props:check OK  every prop named on<X> is a function (${notRead})`
+            : `event-props:check OK  no new prop named on<X> that is not a function: ${eventPropsLedger} still lists ${listed === 1 ? "1 file that holds one" : `${listed} files that hold one`}, each at its number (${notRead})`
+        ),
+      Broken: () =>
+        err(
+          `event-props:check FAIL  a prop named on<X> is not a function. Write what each line says instead (${notRead}):`
+        ),
+      Unheld: () => err(`event-props:check FAIL  its ledger, or what it reads, does not hold (${notRead}):`),
+      Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
+      At: ({ kind, place, prop, written }) => err(`${place}  ${insteadOf({ prop, kind, written })}`),
+      ...ledgerFindingLines
+    })
+  }))
 )
 
 export type EventPropsFinding = typeof EventPropsFinding.Type
@@ -131,30 +157,7 @@ const insteadOf = (at: { readonly prop: string; readonly kind: EventPropKind; re
   })
 
 /** What the law reads, and what it leaves, as the output names them each time. */
-const notRead = `the source of every UI package is read (a package's src/, an app's src/web/), its tests and the kit's vendored folders left out; the files in ${eventPropsLedger} are listed`
-
-/**
- * The line each finding prints.
- *
- * @category formatting
- */
-export const eventPropsSentence: (finding: EventPropsFinding) => Line = EventPropsFinding.match({
-  // While the ledger lists a file, its places are still there: the sentence says how many files hold them.
-  Clean: ({ listed }) =>
-    out(
-      listed === 0
-        ? `event-props:check OK  every prop named on<X> is a function (${notRead})`
-        : `event-props:check OK  no new prop named on<X> that is not a function: ${eventPropsLedger} still lists ${listed === 1 ? "1 file that holds one" : `${listed} files that hold one`}, each at its number (${notRead})`
-    ),
-  Broken: () =>
-    err(
-      `event-props:check FAIL  a prop named on<X> is not a function. Write what each line says instead (${notRead}):`
-    ),
-  Unheld: () => err(`event-props:check FAIL  its ledger, or what it reads, does not hold (${notRead}):`),
-  Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
-  At: ({ kind, place, prop, written }) => err(`${place}  ${insteadOf({ prop, kind, written })}`),
-  ...ledgerFindingLines
-})
+const notRead = `UI package source (a package's src/, an app's src/web/) and scratchpad experiment source are read, with tests and the kit's vendored folders left out; the files in ${eventPropsLedger} are listed`
 
 /** A refusal and its problems, or a clean answer, with how many files the ledger lists, when there are none. */
 const answered = (input: {
@@ -188,7 +191,7 @@ const placesIn = Effect.fn("EventProps.placesIn")(function* (
       ),
     Stopped: ({ line, unread }) =>
       A.of<EventPropsFinding>(
-        EventPropsFinding.cases.Unread.make({ place: `${file}:${line}`, why: unreadSentence(unread) })
+        EventPropsFinding.cases.Unread.make({ place: `${file}:${line}`, why: Unread.unreadSentence(unread) })
       )
   })
 })

@@ -26,7 +26,7 @@ import type { Line } from "../../Report.schema.ts"
 import { Stream, err, out } from "../../Report.schema.ts"
 import { DriverKind } from "./Conflicts.schema.ts"
 import { driverCommand, driverKindOf, driverName, driverWords } from "./Driver.data.ts"
-import { KeepaliveStep, keepaliveClause, keepaliveCommand, keepaliveKey, keepaliveStepOf } from "./Keepalive.schema.ts"
+import { KeepaliveStep, keepaliveCommand, keepaliveKey, keepaliveStepOf } from "./Keepalive.schema.ts"
 import { commonHeadings, cutPlan, keyedOnce, mergeRows, putBack } from "./PlanMerge.rules.ts"
 
 /** The three files git wrote, and the path of the file they are versions of. */
@@ -189,7 +189,7 @@ const setKeepalive = Effect.fn("Driver.setKeepalive")(function* (): Effect.fn.Re
         ]
       ] as const
   }
-  return [keepaliveClause(step), A.empty<Line>()] as const
+  return [KeepaliveStep.keepaliveClause(step), A.empty<Line>()] as const
 })
 
 /**
@@ -226,11 +226,11 @@ export const installDriver = Effect.fn("Driver.install")(function* (): Effect.fn
   const [clause, troubles] = yield* setKeepalive()
   const said = (head: string): string => O.match(clause, { onNone: () => head, onSome: (words) => `${head}; ${words}` })
   if (yield* repo.exists(repo.join(repo.root, "lefthook.yml"))) {
-    const hook = yield* repo.run("bun", ["run", "--silent", "lefthook", "install", "pre-push"])
+    const hook = yield* repo.run("bun", ["run", "--silent", "lefthook", "install", "pre-push", "pre-commit"])
     if (hook.code !== 0)
       return yield* RepoError.make({
         path: "lefthook",
-        message: `Could not install the publication hook: ${hook.stderr || hook.stdout}`
+        message: `Could not install the publication and lint:fix hooks: ${hook.stderr || hook.stdout}`
       })
   }
   const hooks = yield* repo.run("git", ["hook", "list", "pre-merge-commit"])

@@ -15,7 +15,6 @@ import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
-import * as S from "effect/Schema"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
@@ -29,7 +28,7 @@ import type {
 import { AcceptsTakenBack, DraftBusy, RevisionAhead } from "@inventory/catalog-contract/Import/Import.rejection"
 import { MatchTakeBack } from "@inventory/catalog-contract/Import/values/MatchTakeBack.value"
 import type { RowDecisionFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
@@ -80,7 +79,7 @@ const reviewed = tableOf(
   "reviewed.csv"
 )
 
-const flags = (set: Readonly<Record<string, RowDecisionFlags.Encoded>>) => R.map(set, decisionFromFlags)
+const flags = (set: Readonly<Record<string, RowDecisionFlags.Encoded>>) => R.map(set, RowDecision.fromFlags)
 
 /** The two items stocked and confirmed, then `table` staged: the import to decide and match on. */
 const seeded = Effect.fn("seeded")(function* (table: StagedTable): Effect.fn.Return<
@@ -168,7 +167,7 @@ describe("a madeOn key that names no row of the confirm", () => {
             })
             .pipe(as(marcus))
         )
-        expect(S.is(RevisionAhead)(ahead)).toBe(true)
+        expect(RevisionAhead.is(ahead)).toBe(true)
       })
     )
   })
@@ -226,8 +225,8 @@ describe("what a judgement read, and whether it is still so", () => {
   const now = { items: [item], created: [{ rowNumber: 3, part: 0 }], suggestions: [suggestion] }
 
   it("is a schema of its own: an item's id is an ItemId, and nothing read is a value it built", () => {
-    expect([S.is(ItemsAsRead)(read), S.is(ItemsAsRead)(noItemsRead), noItemsRead.asked]).toEqual([true, true, false])
-    expect(S.is(ItemsAsRead)({ ...read, items: [{ id: "item-1", revision: 1 }] })).toBe(false)
+    expect([ItemsAsRead.is(read), ItemsAsRead.is(noItemsRead), noItemsRead.asked]).toEqual([true, true, false])
+    expect(ItemsAsRead.is({ ...read, items: [{ id: "item-1", revision: 1 }] })).toBe(false)
   })
 
   it("is still so only while the items, the created rows and the suggestions it read are all as read", () => {

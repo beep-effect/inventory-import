@@ -38,7 +38,7 @@ import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { isCoveredBy } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
-import { LawRead, unreadSentence } from "./internal/budget.ts"
+import { LawRead, Unread } from "./internal/budget.ts"
 import { hashedKitFiles } from "./internal/kit.ts"
 import { Standing, ledgerAgainst, ledgerFiles, ledgerShard, readLedger } from "./internal/ledger.ts"
 import {
@@ -66,7 +66,7 @@ const standard = "docs/standards/engineering.md"
  *
  * @category constants
  */
-export const waitsRead: ReadonlyArray<string> = ["apps/", "packages/"]
+export const waitsRead: ReadonlyArray<string> = ["apps/", "packages/", "scratchpad/"]
 
 /**
  * One path that keeps its waits on purpose: a file, or a folder with its closing slash, and why.
@@ -212,7 +212,9 @@ const placesIn = Effect.fn("Waits.placesIn")(function* (
     Read: ({ found }) =>
       A.map(found, ({ kind, line }) => WaitsFinding.cases.At.make({ place: `${file}:${line}`, kind })),
     Stopped: ({ line, unread }) =>
-      A.of<WaitsFinding>(WaitsFinding.cases.Unread.make({ place: `${file}:${line}`, why: unreadSentence(unread) }))
+      A.of<WaitsFinding>(
+        WaitsFinding.cases.Unread.make({ place: `${file}:${line}`, why: Unread.unreadSentence(unread) })
+      )
   })
 })
 

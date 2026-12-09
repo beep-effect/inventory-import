@@ -238,6 +238,8 @@ export class DraftWrite extends S.Opaque<DraftWrite, { readonly brand: unique sy
       Reopened: ({ activity }) => A.of(activity),
       Removed: ({ activity }) => A.of(activity)
     })
+
+  static readonly is = S.is(this)
 }
 export declare namespace DraftWrite {
   /**

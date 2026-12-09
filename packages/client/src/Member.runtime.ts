@@ -56,7 +56,7 @@ export const askWhoIsSignedIn = (registry: AtomRegistry.AtomRegistry): void =>
  * @category programs
  */
 export const refusedForWantOfAMember = <E>(error: E): Effect.Effect<void> =>
-  S.is(NotSignedIn)(error)
+  NotSignedIn.is(error)
     ? AtomRegistry.AtomRegistry.pipe(
         Effect.serviceOption,
         Effect.flatMap(
@@ -123,7 +123,11 @@ export class NotSentElsewhere extends S.TaggedError<NotSentElsewhere, { readonly
     )
   },
   { description: "A write withheld after the page changed organization" }
-) {}
+) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
+  static readonly encodeEffect = S.encodeEffect(this)
+  static readonly is = S.is(this)
+}
 export declare namespace NotSentElsewhere {
   /**
    * `NotSentElsewhere` on the wire.
@@ -167,7 +171,7 @@ export const asPressed = <A, E, R>(send: Effect.Effect<A, E, R>): Effect.Effect<
             stillPressedAs() ? send : Effect.fail(notSentElsewhere())
           )
           return Effect.mapError(sent, (refused): E | NotSentElsewhere =>
-            S.is(NotSignedIn)(refused) && !stillPressedAs() ? notSentElsewhere() : refused
+            NotSignedIn.is(refused) && !stillPressedAs() ? notSentElsewhere() : refused
           )
         }
       })
@@ -219,7 +223,7 @@ const asPageMember =
           onNone: () => call,
           onSome: (registry) => {
             const sentFor = registry.get(memberKey)
-            return Effect.catchIf(call, S.is(NotSignedIn), (refused) => {
+            return Effect.catchIf(call, NotSignedIn.is, (refused) => {
               askedOnce(registry)
               return O.match(sentFor, {
                 onNone: () => Effect.fail(refused),

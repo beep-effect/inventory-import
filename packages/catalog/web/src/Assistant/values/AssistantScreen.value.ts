@@ -23,7 +23,9 @@ export class AssistantScreen extends S.Opaque<AssistantScreen, { readonly brand:
       description: "One drawing of a table's assistant"
     })
   )
-) {}
+) {
+  static readonly encodeEffect = S.encodeEffect(this)
+}
 export declare namespace AssistantScreen {
   /**
    * The encoded form accepted by the `AssistantScreen` schema, with `table`, `drawing`.

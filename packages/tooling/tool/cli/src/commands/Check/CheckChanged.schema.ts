@@ -11,6 +11,7 @@ import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../internal/identity.ts"
 import { ProfilePackage } from "./CheckProfile.schema.ts"
@@ -28,7 +29,9 @@ export class CheckPackage extends S.Opaque<CheckPackage, { readonly brand: uniqu
   ProfilePackage.mapFields(Struct.pick(["name", "scripts", "dependencies"])).pipe(
     $I.annotate("CheckPackage", { description: "A workspace's check tasks and dependency edges" })
   )
-) {}
+) {
+  static readonly is = S.is(CheckPackage)
+}
 export declare namespace CheckPackage {
   /**
    * `CheckPackage` on the wire.
@@ -59,7 +62,9 @@ export class ChangedCheckInput extends S.Opaque<ChangedCheckInput, { readonly br
     rootTasks: S.Array(S.String).pipe(S.annotateKey({ description: "The //# words from the root check script" })),
     globalChange: S.Boolean.pipe(S.annotateKey({ description: "A shared root configuration or lockfile changed" }))
   }).pipe($I.annotate("ChangedCheckInput", { description: "Everything needed to plan a changed check" }))
-) {}
+) {
+  static readonly is = S.is(ChangedCheckInput)
+}
 export declare namespace ChangedCheckInput {
   /**
    * `ChangedCheckInput` on the wire.
@@ -89,7 +94,9 @@ export class ChangedCheckPlan extends S.Opaque<ChangedCheckPlan, { readonly bran
     words: S.Array(S.String).pipe(S.annotateKey({ description: "Executable and arguments for the shared runner" })),
     sentence: S.String.pipe(S.annotateKey({ description: "The scope printed before turbo starts" }))
   }).pipe($I.annotate("ChangedCheckPlan", { description: "The turbo command and its stated scope" }))
-) {}
+) {
+  static readonly is = S.is(ChangedCheckPlan)
+}
 export declare namespace ChangedCheckPlan {
   /**
    * `ChangedCheckPlan` on the wire.
@@ -174,7 +181,14 @@ export class TurboPackages extends S.Opaque<TurboPackages, { readonly brand: uni
       )
     }).pipe(S.annotateKey({ description: "Turbo's selected package list" }))
   }).pipe($I.annotate("TurboPackages", { description: "The selected package names from turbo ls" }))
-) {}
+) {
+  static readonly is = S.is(TurboPackages)
+  static readonly FromJson = S.fromJsonString(TurboPackages).pipe(
+    withStatics((codec) => ({
+      decodeEffect: S.decodeEffect(codec)
+    }))
+  )
+}
 export declare namespace TurboPackages {
   /**
    * `TurboPackages` on the wire.

@@ -535,14 +535,13 @@ describe("gate 8, the must-fail cases of CQ-P06", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | LiftRefused | TurtleRefused | NotAsked> {
       const context = yield* threadContext
       const n = yield* names
-      const members = S.Array(Member)
-      const rows = yield* S.decodeUnknownEffect(members)(threadRows)
+      const rows = yield* Member.Collection.decodeUnknownEffect(threadRows)
       const changed = A.map(rows, (row) =>
         row.id === "test_RaviWorks" ? Member.make({ ...row, role: "editor" }) : row
       )
       expect(A.map(rows, (row) => row.role)).toStrictEqual(["admin", "viewer"])
       expect(A.map(changed, (row) => row.role)).toStrictEqual(["editor", "viewer"])
-      const encoded = yield* S.encodeEffect(members)(changed)
+      const encoded = yield* Member.Collection.encodeEffect(changed)
       const graph = yield* graphOf(context, Member, encoded, threadHandWritten)
       const answer = yield* asked(graph, membersAndRoles, membersVariables)
       expect(answer).toStrictEqual([
@@ -716,7 +715,7 @@ it.effect(
         expect(answered).toBe(true)
         expect(dispose).toHaveBeenCalledTimes(2)
         const refusal = yield* Effect.flip(askWhether([], "not a query")).pipe(Effect.orDie)
-        expect(S.is(NotAsked)(refusal)).toBe(true)
+        expect(NotAsked.is(refusal)).toBe(true)
         expect(refusal.reason).toBe("Error: error at 1:10: expected CONSTRUCT")
         expect(dispose).toHaveBeenCalledTimes(3)
       }),
@@ -2289,7 +2288,7 @@ describe("gate 8, the guards on the fixture's two parts", () => {
     "guard 2: the graph less the hand-written triples is the lift of the two rows, triple for triple",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | LiftRefused | TurtleRefused> {
       const { context, graph, written, lifted } = yield* parts
-      const decoded = yield* Effect.forEach(threadRows, (row) => S.decodeUnknownEffect(Member)(row), { concurrency: 1 })
+      const decoded = yield* Effect.forEach(threadRows, (row) => Member.decodeUnknownEffect(row), { concurrency: 1 })
       const direct = yield* Effect.forEach(decoded, (value) => lift(context, Member, value), { concurrency: 1 })
       expect(decoded).toHaveLength(2)
       expect(linesOf(lifted)).toStrictEqual(linesOf(A.flatten(direct)))

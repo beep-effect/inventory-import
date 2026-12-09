@@ -19,6 +19,9 @@ import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
 import * as TestClock from "effect/testing/TestClock"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+import { UnknownValue } from "@beep/schema/Wire"
+
 import { IdiomHookOutput } from "../src/commands/IdiomHook/IdiomHook.schema.ts"
 import {
   SCHEMA_IDIOM_STATE_ENV,
@@ -64,19 +67,19 @@ const SHA256_HEX = /^[0-9a-f]{64}$/
 
 const OWNER_ONLY = 0o600
 
-const decodeHookOutput = S.decodeEffect(S.fromJsonString(IdiomHookOutput))
-
-const encodeHookOutput = S.encodeEffect(S.fromJsonString(IdiomHookOutput))
-
-const encodePayload = S.encodeEffect(S.fromJsonString(S.Unknown))
-
-const StateEntries = S.String.pipe(S.Array, S.fromJsonString)
+const StateEntries = S.String.pipe(
+  S.Array,
+  S.fromJsonString,
+  withStatics((schema) => ({ decodeEffect: S.decodeEffect(schema), encodeEffect: S.encodeEffect(schema) }))
+)
 
 const contextOf = (output: O.Option<string>) =>
   O.match(output, {
     onNone: () => Effect.succeedNone,
     onSome: (line) =>
-      Effect.map(decodeHookOutput(line), (decoded) => O.some(decoded.hookSpecificOutput.additionalContext))
+      Effect.map(IdiomHookOutput.FromJson.decodeEffect(line), (decoded) =>
+        O.some(decoded.hookSpecificOutput.additionalContext)
+      )
   })
 
 const hintedFields = Effect.fn(function* (
@@ -111,7 +114,7 @@ const payload: {
     toolInput: Record<string, unknown>,
     { session = O.some("s1") }: PayloadOptions
   ): Effect.Effect<string, S.SchemaError, never> =>
-    encodePayload({
+    UnknownValue.FromJson.encodeEffect({
       ...O.match(session, { onNone: () => ({}), onSome: (session_id) => ({ session_id }) }),
       tool_name: toolName,
       tool_input: { file_path: file, ...toolInput }
@@ -385,7 +388,7 @@ layer(Layer.merge(NodeServices.layer, HookIO.layer).pipe(Layer.provideMerge(Dige
       })
       expect(shown).toEqual(["timeoutMs", "listenPort"])
       const text = yield* fs.readFileString(statePath)
-      const entries = yield* S.decodeEffect(StateEntries)(text)
+      const entries = yield* StateEntries.decodeEffect(text)
       expect(A.length(entries)).toBe(2)
       expect(A.every(entries, (entry) => SHA256_HEX.test(entry))).toBe(true)
       expect(
@@ -407,14 +410,14 @@ layer(Layer.merge(NodeServices.layer, HookIO.layer).pipe(Layer.provideMerge(Dige
       const path = yield* Path.Path
       const { root, file } = yield* sourceFile(SOURCE)
       const statePath = path.join(root, "legacy.json")
-      const legacy = yield* S.encodeEffect(StateEntries)([`s1\t${file}\ttimeoutMs\tduration`])
+      const legacy = yield* StateEntries.encodeEffect([`s1\t${file}\ttimeoutMs\tduration`])
       yield* fs.writeFileString(statePath, legacy, { mode: 0o644 })
       yield* fs.chmod(statePath, 0o644)
       const shown = yield* hookFields("Write", { file, toolInput: { content: SOURCE }, state: O.some(statePath) })
       expect(shown).toEqual(["timeoutMs", "listenPort"])
       const text = yield* fs.readFileString(statePath)
       expect(pipe(text, Str.includes(root))).toBe(false)
-      const entries = yield* S.decodeEffect(StateEntries)(text)
+      const entries = yield* StateEntries.decodeEffect(text)
       expect(A.every(entries, (entry) => SHA256_HEX.test(entry))).toBe(true)
       const info = yield* fs.stat(statePath)
       expect(info.mode & 0o777).toBe(OWNER_ONLY)
@@ -436,7 +439,7 @@ layer(Layer.merge(NodeServices.layer, HookIO.layer).pipe(Layer.provideMerge(Dige
       const fromCorrupt = yield* hookFields("Write", { file, toolInput: { content: SOURCE }, state: O.some(corrupt) })
       expect(fromCorrupt).toEqual(["timeoutMs", "listenPort"])
       const rewritten = yield* fs.readFileString(corrupt)
-      const entries = yield* S.decodeEffect(StateEntries)(rewritten)
+      const entries = yield* StateEntries.decodeEffect(rewritten)
       expect(A.length(entries)).toBe(2)
       const unwritable = O.some(path.join(root, "absent", "state.json"))
       const first = yield* hookFields("Write", { file, toolInput: { content: SOURCE }, state: unwritable })
@@ -486,7 +489,7 @@ layer(Layer.merge(NodeServices.layer, HookIO.layer).pipe(Layer.provideMerge(Dige
       // One hook shows the two hints; the other, reading the state after it, shows none of them again.
       expect(A.sort(A.map(both, A.length), Order.Number)).toEqual([0, 2])
       const text = yield* fs.readFileString(state)
-      const entries = yield* S.decodeEffect(StateEntries)(text)
+      const entries = yield* StateEntries.decodeEffect(text)
       expect(A.length(entries)).toBe(2)
       const lockLeft = yield* fs.exists(`${state}.lock`)
       expect(lockLeft).toBe(false)
@@ -524,11 +527,11 @@ layer(Layer.merge(NodeServices.layer, HookIO.layer).pipe(Layer.provideMerge(Dige
     "a schema-derived hook output survives the JSON line round trip",
     [Arbitrary.schema(IdiomHookOutput)],
     Effect.fnUntraced(function* ([output]): Effect.fn.Return<void, S.SchemaError> {
-      const line = yield* encodeHookOutput(output)
+      const line = yield* IdiomHookOutput.FromJson.encodeEffect(output)
       const context = yield* contextOf(O.some(line))
       assertSome(context, output.hookSpecificOutput.additionalContext)
-      const decoded = yield* decodeHookOutput(line)
-      const again = yield* encodeHookOutput(decoded)
+      const decoded = yield* IdiomHookOutput.FromJson.decodeEffect(line)
+      const again = yield* IdiomHookOutput.FromJson.encodeEffect(decoded)
       expect(again).toBe(line)
     })
   )

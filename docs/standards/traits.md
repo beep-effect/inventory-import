@@ -7,8 +7,8 @@ status: draft
 reach: offered to beep-effect
 ---
 
-A law refuses what it can match exactly: an import from the `effect` barrel, a `throw`, a raw `button`. It cannot tell
-that a helper should have been a static on its schema, or that two booleans should have been one union. Those are
+A law refuses what it can match exactly: an import from the `effect` barrel, a `throw`, a raw `button`. Schema ownership can be checked when a factory and its owner resolve to known symbols. It still takes judgement to decide
+whether a configuration is a canonical preset, or whether two booleans should have been one union. Those are
 judgements, and until now they were applied only when an agent remembered the `crispen` skill. A trait states such a
 rule once, and a small model whose only job is to classify reads the changed files against it.
 
@@ -48,6 +48,7 @@ Judged: Benjamin, as he approves each trait (TR-5)
 | [`absence-is-an-option-in-the-schema`](../../.agents/traits/absence-is-an-option-in-the-schema.md) | a missing, null or undefined field that code tests, where the schema should decode it to an `Option` | 3 |
 | [`defaults-live-in-the-schema`](../../.agents/traits/defaults-live-in-the-schema.md) | a constant default applied in code and not on the schema field | 4 |
 | [`behaviour-sits-on-its-schema`](../../.agents/traits/behaviour-sits-on-its-schema.md) | a pure function of one schema value that is a free function and not a static, in whichever file | 5 |
+| [`schema-owns-its-views-and-presets`](../../.agents/traits/schema-owns-its-views-and-presets.md) | ownership of a named representation or canonical complete value | 4, 5 |
 | [`one-union-per-question`](../../.agents/traits/one-union-per-question.md) | state branched on as two booleans, a joined tag or a chain of comparisons, where one tagged union answers | 7 |
 | [`ci-claims-match-evidence`](../../.agents/traits/ci-claims-match-evidence.md) | whether a publication or CI triage claim follows from evidence for that head and base | — |
 | [`literals-are-pascal-case`](../../.agents/traits/literals-are-pascal-case.md) | a literal or tag member that is not PascalCase, where a law cannot decide: a plain TypeScript string union, and whether a member kept as written is really a third party's | — |

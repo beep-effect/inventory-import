@@ -12,7 +12,6 @@
 import * as Effect from "effect/Effect"
 import { identity } from "effect/Function"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as Atom from "effect/reactivity/Atom"
@@ -33,7 +32,7 @@ const tabSlot = "inventory:tab"
  * The id this tab had before a reload, if its storage kept one that is an id the tab made (none where reading it is
  * refused, or no window; a kept value that is no v4 UUID is no id, and the tab takes a new one).
  */
-const keptId = (): O.Option<string> => O.filter(tabStorage.read(tabSlot), S.is(TabId))
+const keptId = (): O.Option<string> => O.filter(tabStorage.read(tabSlot), TabId.is)
 
 /** A new id for this tab, kept for a reload of it (where the tab's storage refuses, a reload is another tab). */
 const newId = (): string => {

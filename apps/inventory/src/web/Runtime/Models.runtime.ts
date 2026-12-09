@@ -34,7 +34,7 @@ import { serverAnswered } from "@inventory/client/Connection.browser"
 import { modelHttpClient } from "@inventory/client/Http.browser"
 import { makeModelAtoms } from "@inventory/client/Model.runtime"
 import type { Member } from "@inventory/kernel/Member"
-import { memberPathOf } from "@inventory/model-app/HostedModel"
+import { HostedModel } from "@inventory/model-app/HostedModel"
 import { Session } from "@inventory/usage-domain/Actor/Session.middleware"
 import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
 
@@ -106,7 +106,7 @@ export const usageClientOver = <E, R>(protocol: Layer.Layer<RpcClient.Protocol, 
 const usageAt = (address: string) => usageClientOver(Domain.protocolWebSocket(address))
 
 /** Where the page reaches the usage model's member Api: `/usage/member` under the forwarding route. */
-const usageMemberPath = memberPathOf("usage")
+const usageMemberPath = HostedModel.memberPath("usage")
 
 /**
  * The usage model's member client for the page's calls, which the app's runtime holds (`appRuntime`, Api.runtime.ts).
@@ -151,7 +151,7 @@ export const catalogClientOver = <E, R>(protocol: Layer.Layer<RpcClient.Protocol
     Layer.provide(Layer.mergeAll(ModelHttp, Socket.layerWebSocketConstructorGlobal, CatalogSessionClient))
   )
 
-const catalogMemberPath = memberPathOf("catalog")
+const catalogMemberPath = HostedModel.memberPath("catalog")
 const catalogAt = (address: string) => catalogClientOver(Domain.protocolWebSocket(address))
 
 /**

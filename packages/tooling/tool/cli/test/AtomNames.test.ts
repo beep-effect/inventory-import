@@ -18,7 +18,7 @@ import * as Digest from "effect/crypto/Digest"
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
-import { atomNames, atomNamesLedger, atomNamesSentence } from "../src/commands/Laws/AtomNames.check.ts"
+import { AtomNamesFinding, atomNames, atomNamesLedger } from "../src/commands/Laws/AtomNames.check.ts"
 import { faultOf, isAtomsFile, readAtomNames } from "../src/commands/Laws/internal/atomNamesCode.ts"
 import { foundIn } from "../src/commands/Laws/internal/budget.ts"
 import type { Tree } from "./support/tree.ts"
@@ -78,10 +78,10 @@ const inRepository = Effect.fn("inRepository")(function* (
     discard: true
   })
   const found = yield* atomNames()
-  return printed(render(atomNamesSentence)(found))
+  return printed(render(AtomNamesFinding.atomNamesSentence)(found))
 })
 
-const notRead = `the exported names of every .atoms.ts file of the UI packages are read, not their tests or the kit's vendored folders, and not noun against verb nor a name ending in Of or Scope made otherwise, which review holds; the files in ${atomNamesLedger} are listed`
+const notRead = `the exported names of .atoms.ts files in UI packages and scratchpad experiment source are read, not their tests or the kit's vendored folders, and not noun against verb nor a name ending in Of or Scope made otherwise, which review holds; the files in ${atomNamesLedger} are listed`
 
 const clean = `out: atom-names:check OK  every exported name of an atoms file is named for what it is (${notRead})`
 
@@ -267,13 +267,16 @@ layer(here)("laws atom-names, this repository's files", (it) => {
 
 describe("laws atom-names, over a repository", () => {
   it.effect(
-    "refuses a new misnamed export in a UI package, and reads no other file",
+    "refuses a new misnamed export in UI packages and experiments",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const said = yield* inTree(workspaces, inRepository({ [file]: keyed(1) }))
       expect(said).toEqual([refused, keyedWords("rows0")(`${file}:5`)])
       const app = "apps/shop/src/web/Shop.atoms.ts"
       const fromApp = yield* inTree(workspaces, inRepository({ [app]: keyed(1) }))
       expect(fromApp).toEqual([refused, keyedWords("rows0")(`${app}:5`)])
+      const scratch = "scratchpad/experiments/probe/Rows.atoms.ts"
+      const fromScratch = yield* inTree(workspaces, inRepository({ [scratch]: keyed(1) }))
+      expect(fromScratch).toEqual([refused, keyedWords("rows0")(`${scratch}:5`)])
       const misnamed = `${imports}export const rowsAtom = Atom.make(1)\n`
       const notRead = yield* inTree(
         workspaces,
@@ -284,6 +287,8 @@ describe("laws atom-names, over a repository", () => {
           "packages/foundation/ui-system/ui/src/hooks/rows.atoms.ts": misnamed,
           "packages/catalog/domain/src/Rows.atoms.ts": misnamed,
           "apps/shop/src/server/Rows.atoms.ts": misnamed,
+          "scratchpad/experiments/probe/test/Rows.atoms.ts": misnamed,
+          "scratchpad/experiments/probe/Rows.runtime.ts": misnamed,
           // Nor a file of another kind: a screen's atoms are atom-builds', and a runtime file holds free names.
           "packages/catalog/web/src/Rows.screen.tsx": `${misnamed}export const Rows = () => null\n`,
           "packages/catalog/web/src/Rows.runtime.ts": misnamed
@@ -358,7 +363,7 @@ describe("laws atom-names, over a repository", () => {
           yield* repo.run("git", ["mv", file, moved])
           yield* repo.write(repo.join(repo.root, ledgerPart), json({ [moved]: 2 }))
           const found = yield* atomNames()
-          return printed(render(atomNamesSentence)(found))
+          return printed(render(AtomNamesFinding.atomNamesSentence)(found))
         })
       )
       expect(followed).toEqual([expect.stringContaining("out: atom-names:check OK  no new misnamed export")])

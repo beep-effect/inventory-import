@@ -9,7 +9,6 @@
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder"
 import * as HttpApiError from "effect/http-api/HttpApiError"
@@ -30,7 +29,6 @@ import type { IngestBindings } from "./bucket.ts"
 import { authorizeCredential, listKeys } from "./bucket.ts"
 
 const failed = () => HttpApiError.InternalServerError.make({})
-const CandidateJson = S.fromJsonString(ReplayCandidate)
 
 /**
  * Bind the loop group to its own secret; a bucket path outside `loop/` is never reached.
@@ -76,7 +74,7 @@ export const loopHandlers = (env: IngestBindings) => {
         }): Effect.fn.Return<PutResult, HttpApiError.Unauthorized | HttpApiError.InternalServerError> {
           yield* authorize(request.headers.authorization)
           if (yield* erased(payload)) return PutResult.Enum.Erased
-          const text = yield* S.encodeEffect(CandidateJson)(payload).pipe(Effect.mapError(failed))
+          const text = yield* ReplayCandidate.FromJson.encodeEffect(payload).pipe(Effect.mapError(failed))
           const stored = yield* Effect.tryPromise({
             try: () => bucket.put(candidateKey(payload), text, { onlyIf: { etagDoesNotMatch: "*" } }),
             catch: failed
@@ -92,7 +90,7 @@ export const loopHandlers = (env: IngestBindings) => {
         }): Effect.fn.Return<ReadonlyArray<ObjectKey>, HttpApiError.Unauthorized | HttpApiError.InternalServerError> {
           yield* authorize(request.headers.authorization)
           const keys = yield* listAll(candidatePrefix(query.repository))
-          return yield* S.decodeEffect(S.Array(ObjectKey))(keys).pipe(Effect.mapError(failed))
+          return yield* ObjectKey.Collection.decodeEffect(keys).pipe(Effect.mapError(failed))
         })
       )
       .handle(
@@ -111,7 +109,7 @@ export const loopHandlers = (env: IngestBindings) => {
           )
           if (O.isNone(object)) return yield* HttpApiError.NotFound.make({})
           const text = yield* Effect.tryPromise({ try: () => object.value.text(), catch: failed })
-          const candidate = yield* S.decodeEffect(CandidateJson)(text).pipe(Effect.mapError(failed))
+          const candidate = yield* ReplayCandidate.FromJson.decodeEffect(text).pipe(Effect.mapError(failed))
           if (yield* erased(candidate)) return yield* HttpApiError.NotFound.make({})
           return candidate
         })

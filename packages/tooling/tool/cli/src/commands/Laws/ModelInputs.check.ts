@@ -50,10 +50,10 @@ import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
-import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { relativePathOf } from "../../Specifier.schema.ts"
 import { literally } from "../../Sync.rules.ts"
@@ -74,7 +74,14 @@ import { readImports } from "./internal/importsCode.ts"
  * @category models
  */
 export const ReachedBy = LiteralKit(["Imports", "Names"]).pipe(
-  $I.annotate("ReachedBy", { description: "Whether a file is imported, or named by a mutants file" })
+  $I.annotate("ReachedBy", { description: "Whether a file is imported, or named by a mutants file" }),
+  withStatics((schema) => ({
+    /** The verb each way of reaching a file is printed as, in the sentence that names the file it was reached from. */
+    reachedWords: schema.match({
+      Imports: () => "imports",
+      Names: () => "names"
+    })
+  }))
 )
 export type ReachedBy = typeof ReachedBy.Type
 
@@ -86,12 +93,6 @@ export declare namespace ReachedBy {
    */
   export type Encoded = "Imports" | "Names"
 }
-
-/** The verb each way of reaching a file is printed as, in the sentence that names the file it was reached from. */
-const reachedWords: (by: ReachedBy) => string = ReachedBy.match({
-  Imports: () => "imports",
-  Names: () => "names"
-})
 
 /**
  * Every file a model imports in the inputs of each task that reads it, or each one missing
@@ -153,7 +154,40 @@ export const ModelInputsFinding = S.TaggedUnion({
 }).pipe(
   $I.annotate("ModelInputsFinding", {
     description: "Every file a model imports in the inputs of each task that reads it, or each one missing"
-  })
+  }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints.
+     *
+     * @category rendering
+     */
+    modelInputsSentence: schema.match({
+      Held: ({ walked, files }) =>
+        out(
+          `model-inputs:check OK  ${plural(walked, "start reaches", "starts reach")} ${plural(files, "file", "files")} (the models, Apis, aggregates and decisions, and the code each task reads), each an input of every task of its package that reads it`
+        ),
+      Refused: () =>
+        err(
+          "model-inputs:check FAIL  a model reaches a file a task of its package does not read, so a change to it would replay an old pass:"
+        ),
+      Unmatched: ({ task, file, from, by, turbo, glob }) =>
+        err(
+          `  ${file}${file === from ? "" : `, which ${from} ${ReachedBy.reachedWords(by)},`} is in no input of ${task} in ${turbo}: add "${glob}" to its inputs`
+        ),
+      Outside: ({ task, file, from, by, turbo, dir, glob }) =>
+        err(
+          `  ${file}${file === from ? "" : `, which ${from} ${ReachedBy.reachedWords(by)},`} is outside ${dir}, and ${task} in ${turbo} names no inputs, so it reads only the package's own files: write its inputs as "${turboDefault}" and "${glob}"`
+        ),
+      TakenOut: ({ task, file, from, by, turbo, glob }) =>
+        err(
+          `  ${file}${file === from ? "" : `, which ${from} ${ReachedBy.reachedWords(by)},`} is taken out of the inputs of ${task} in ${turbo} by "${glob}": remove that glob, or narrow it so it leaves this file in`
+        ),
+      Unresolved: ({ file, specifier }) =>
+        err(`  ${file} imports "${specifier}", which names no file: write the path of the file it means`),
+      NotAFile: ({ file, named, dir }) =>
+        err(`  ${file} names ${named}, which is no file of ${dir}: write the path of the test it means`)
+    })
+  }))
 )
 
 export type ModelInputsFinding = typeof ModelInputsFinding.Type
@@ -356,38 +390,6 @@ const plural: {
   (count: number, one: string, many: string): string
 } = dual(3, (count: number, one: string, many: string): string => `${count} ${count === 1 ? one : many}`)
 
-/**
- * The line each finding prints.
- *
- * @category formatting
- */
-export const modelInputsSentence: (finding: ModelInputsFinding) => Line = ModelInputsFinding.match({
-  Held: ({ walked, files }) =>
-    out(
-      `model-inputs:check OK  ${plural(walked, "start reaches", "starts reach")} ${plural(files, "file", "files")} (the models, Apis, aggregates and decisions, and the code each task reads), each an input of every task of its package that reads it`
-    ),
-  Refused: () =>
-    err(
-      "model-inputs:check FAIL  a model reaches a file a task of its package does not read, so a change to it would replay an old pass:"
-    ),
-  Unmatched: ({ task, file, from, by, turbo, glob }) =>
-    err(
-      `  ${file}${file === from ? "" : `, which ${from} ${reachedWords(by)},`} is in no input of ${task} in ${turbo}: add "${glob}" to its inputs`
-    ),
-  Outside: ({ task, file, from, by, turbo, dir, glob }) =>
-    err(
-      `  ${file}${file === from ? "" : `, which ${from} ${reachedWords(by)},`} is outside ${dir}, and ${task} in ${turbo} names no inputs, so it reads only the package's own files: write its inputs as "${turboDefault}" and "${glob}"`
-    ),
-  TakenOut: ({ task, file, from, by, turbo, glob }) =>
-    err(
-      `  ${file}${file === from ? "" : `, which ${from} ${reachedWords(by)},`} is taken out of the inputs of ${task} in ${turbo} by "${glob}": remove that glob, or narrow it so it leaves this file in`
-    ),
-  Unresolved: ({ file, specifier }) =>
-    err(`  ${file} imports "${specifier}", which names no file: write the path of the file it means`),
-  NotAFile: ({ file, named, dir }) =>
-    err(`  ${file} names ${named}, which is no file of ${dir}: write the path of the test it means`)
-})
-
 /** One task's inputs: the globs, or none written, which reads every file. */
 class TaskInputs extends S.Opaque<TaskInputs, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -488,7 +490,7 @@ const readingOf: {
   const read = A.filterMap(
     inputs,
     Filter.fromPredicateOption((written) =>
-      O.map(S.decodeOption(TurboInputText)(written), (input) => ({ written, input }))
+      O.map(TurboInputText.decodeOption(written), (input) => ({ written, input }))
     )
   )
   return O.match(
@@ -503,9 +505,6 @@ const readingOf: {
   )
 })
 
-/** Whether the inputs read a file: a glob reads it and no `!` glob takes it out. */
-const reads = Reading.guards.Read
-
 /** The input that reads a file and every file of its kind: its ending under its top folder, or the file itself. */
 const globFor: {
   (fromRoot: string): (fromPackage: string) => string
@@ -513,7 +512,7 @@ const globFor: {
 } = dual(2, (fromPackage: string, fromRoot: string): string => {
   if (Str.startsWith("../")(fromPackage)) return `$TURBO_ROOT$/${fromRoot}`
   const segments = Str.split("/")(fromPackage)
-  const kind = O.flatMap(S.decodeOption(RepoPath)(fromPackage), (parts) =>
+  const kind = O.flatMap(RepoPath.decodeOption(fromPackage), (parts) =>
     O.all({ ending: parts.ending, extension: parts.extension })
   )
   return kind.pipe(
@@ -534,9 +533,7 @@ const startsOf: Readonly<Record<Side, (file: string) => boolean>> = {
   Proof: (file: string): boolean => O.isSome(Str.match(/\.(aggregate|decision)\.tsx?$/)(file))
 }
 
-const isCode = S.is(CodeFile)
 /** A TypeScript file of the package a task's inputs may name, so a walk starts from it: a test, a helper, a mutant. */
-const isOwnCode = S.is(TypeScriptFile)
 
 /** The paths a relative import may mean, in the order the bundler tries them. */
 const candidatesOf = (base: string): ReadonlyArray<string> =>
@@ -635,7 +632,7 @@ export const modelInputs = Effect.fn("ModelInputs.modelInputs")(function* (): Ef
   // The files one file imports, and the relative imports that name no file.
   const importsOf = Effect.fnUntraced(function* (file: string): Effect.fn.Return<Imported, RepoError> {
     const nothing: Imported = { found: [], unresolved: [] }
-    if (!isCode(file)) return nothing
+    if (!CodeFile.is(file)) return nothing
     const source = yield* repo.text(file)
     // Each relative import, as written and by the path it names, its `?query` and `#fragment` cut off.
     const relatives = A.filterMap(
@@ -714,7 +711,7 @@ export const modelInputs = Effect.fn("ModelInputs.modelInputs")(function* (): Ef
           : // The drift test of the written-out Encoded types is generated and git-ignored, its imports type-only:
             // one left by another branch, or by a package whose own `encoded:write` has not run since, is not read.
             Effect.succeed(
-              isOwnCode(entry.path) && !Str.endsWith(`/${encodedTestFile}`)(entry.path)
+              TypeScriptFile.is(entry.path) && !Str.endsWith(`/${encodedTestFile}`)(entry.path)
                 ? A.of(entry.path)
                 : A.empty<string>()
             ),
@@ -791,7 +788,7 @@ export const modelInputs = Effect.fn("ModelInputs.modelInputs")(function* (): Ef
       const planned = A.map(held, ({ task, side, runsMutants: mutantsTask, declared }) => {
         const globs = O.flatMap(declared, (one) => one.inputs)
         const inputs = O.match(globs, { onNone: () => A.of(turboDefault), onSome: identity })
-        const own = A.filter(code, (file) => reads(readingFor(inputs, file)))
+        const own = A.filter(code, (file) => Reading.guards.Read(readingFor(inputs, file)))
         const extra = mutantsTask ? mutantsStarts : A.empty<string>()
         return {
           task,

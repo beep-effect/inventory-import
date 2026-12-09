@@ -16,7 +16,6 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
-import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
@@ -49,7 +48,7 @@ it.effect("round-trips an epoch instant to the decimal nanosecond wire value", (
 )
 
 it("rejects a nanosecond timestamp outside the UTC range", () => {
-  assertNone(S.decodeOption(ViewerSpan)({ ...span, startTimeUnixNano: "8640000000000001000000" }))
+  assertNone(ViewerSpan.decodeOption({ ...span, startTimeUnixNano: "8640000000000001000000" }))
 })
 
 const transcript = [

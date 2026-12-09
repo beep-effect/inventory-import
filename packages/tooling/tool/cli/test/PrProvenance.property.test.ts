@@ -67,21 +67,18 @@ generates("CodexIndexLine", CodexIndexLine)
 generates("PullRequest", PullRequest)
 generates("PrHookInput", PrHookInput)
 
-const sanitise = S.decodeUnknownOption(Title)
-const footerJson = S.fromJsonString(Footer)
-
 prop("an already valid title sanitises to itself", [Arbitrary.schema(TitleText)], ([title]) => {
-  assertSome(sanitise(title), title)
+  assertSome(Title.decodeUnknownOption(title), title)
 })
 
 prop("any text sanitises to a title that is one printable line, or to none", [Arbitrary.schema(S.String)], ([raw]) => {
-  O.match(sanitise(raw), {
+  O.match(Title.decodeUnknownOption(raw), {
     onNone: () => undefined,
     onSome: (title) => {
-      expect(S.is(TitleText)(title)).toBe(true)
+      expect(TitleText.is(title)).toBe(true)
       expect(Str.includes("\n")(title)).toBe(false)
       // Sanitising twice changes nothing: a title read back from a twin is the one that was written.
-      expect(sanitise(title)).toEqual(O.some(title))
+      expect(Title.decodeUnknownOption(title)).toEqual(O.some(title))
     }
   })
 })
@@ -93,9 +90,9 @@ it.effect.prop(
     const rendered = yield* renderFooter(footer)
     const once = spliceFooter(body, rendered)
     const read = O.flatMap(findFooter(once), readTwin)
-    const encoded = yield* S.encodeEffect(footerJson)(footer)
-    const expected = yield* S.decodeEffect(footerJson)(encoded)
-    expect(S.toEquivalence(Footer)(expected, footer)).toBe(true)
+    const encoded = yield* Footer.FromJson.encodeEffect(footer)
+    const expected = yield* Footer.FromJson.decodeEffect(encoded)
+    expect(Footer.equivalence(expected, footer)).toBe(true)
     assertSome(read, expected)
     expect(spliceFooter(once, rendered)).toBe(once)
   })

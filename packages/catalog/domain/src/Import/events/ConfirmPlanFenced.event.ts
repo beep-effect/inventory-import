@@ -5,6 +5,7 @@
  */
 
 import { dual } from "effect/Function"
+import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
 
@@ -26,7 +27,9 @@ export class Event extends Domain.Event(
   "ConfirmPlanFenced",
   { plan: ConfirmKey },
   $I.named("ConfirmPlanFenced", { description: "A confirm id can no longer be accepted for this import" })
-) {}
+) {
+  static readonly is = S.is(this)
+}
 
 /**
  * The fence changes no counts, standing or review cursor.

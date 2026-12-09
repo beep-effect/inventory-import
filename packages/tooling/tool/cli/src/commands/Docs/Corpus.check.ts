@@ -22,6 +22,8 @@ import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import type { RepoError } from "../../Cli.errors.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
@@ -67,7 +69,35 @@ export const CorpusFinding = S.TaggedUnion({
 }).pipe(
   $I.annotate("CorpusFinding", {
     description: "Frontmatter that is no YAML mapping or a link to nothing, refused; an unread document; or all held"
-  })
+  }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints: a refusal to standard error, the rest to standard output.
+     *
+     * @category rendering
+     */
+    corpusSentence: schema.match({
+      NoMapping: ({ file, line, reason }) =>
+        fail(
+          `${file}:${line}, frontmatter refused: ${reason}.\n` +
+            "    A document's frontmatter opens with --- on its first line and closes at the next line that is ---;\n" +
+            "    between them it is one YAML mapping, one `key: value` a line, each key text and once. A value that holds\n" +
+            '    ": " or opens with [, { or # goes in quotes (goals/documents-graph, step 2).'
+        ),
+      Missing: ({ file, line, written }) =>
+        fail(
+          `${file}:${line} links to ${written}, where git holds nothing (a file it ignores is nothing, as on CI). Point\n` +
+            "    the link at the file where it is now, from the document's own folder (from the repository's root for a\n" +
+            "    link that starts with /), or take it out (goals/documents-graph, step 2)."
+        ),
+      Unread: ({ file, reason }) =>
+        out(`docs:check  ${file} could not be read, so its frontmatter and links were not checked: ${reason}`),
+      Held: ({ documents, links }) =>
+        out(
+          `docs:check OK  the frontmatter of ${documents} documents is a YAML mapping or absent, and their ${links} links into the repository each name a path that is there`
+        )
+    })
+  }))
 )
 
 export type CorpusFinding = typeof CorpusFinding.Type
@@ -176,33 +206,6 @@ export declare namespace CorpusFinding {
 }
 
 const fail = (text: string): Line => err(`docs:check FAIL  ${text}`)
-
-/**
- * The line each finding prints: a refusal to standard error, the rest to standard output.
- *
- * @category formatting
- */
-export const corpusSentence: (finding: CorpusFinding) => Line = CorpusFinding.match({
-  NoMapping: ({ file, line, reason }) =>
-    fail(
-      `${file}:${line}, frontmatter refused: ${reason}.\n` +
-        "    A document's frontmatter opens with --- on its first line and closes at the next line that is ---;\n" +
-        "    between them it is one YAML mapping, one `key: value` a line, each key text and once. A value that holds\n" +
-        '    ": " or opens with [, { or # goes in quotes (goals/documents-graph, step 2).'
-    ),
-  Missing: ({ file, line, written }) =>
-    fail(
-      `${file}:${line} links to ${written}, where git holds nothing (a file it ignores is nothing, as on CI). Point\n` +
-        "    the link at the file where it is now, from the document's own folder (from the repository's root for a\n" +
-        "    link that starts with /), or take it out (goals/documents-graph, step 2)."
-    ),
-  Unread: ({ file, reason }) =>
-    out(`docs:check  ${file} could not be read, so its frontmatter and links were not checked: ${reason}`),
-  Held: ({ documents, links }) =>
-    out(
-      `docs:check OK  the frontmatter of ${documents} documents is a YAML mapping or absent, and their ${links} links into the repository each name a path that is there`
-    )
-})
 
 /**
  * The corpus held: each frontmatter block that is no YAML mapping and each link to a path where nothing is, refused, in

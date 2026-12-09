@@ -80,6 +80,17 @@
         ]
       },
       {
+        "matcher": "AskUserQuestion",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "PATH=\"$HOME/.local/share/mise/shims:$PATH\" bun \"$CLAUDE_PROJECT_DIR\"/packages/tooling/tool/cli/src/bin.main.ts hook ask",
+            "timeout": 10,
+            "statusMessage": "Checking the question marks its recommended option first"
+          }
+        ]
+      },
+      {
         "matcher": "Write",
         "hooks": [
           {

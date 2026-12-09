@@ -33,7 +33,15 @@ export class ChunkNotLoaded extends S.TaggedError<ChunkNotLoaded, { readonly bra
     cause: S.Defect({ includeStack: true }).annotateKey({ description: "What the browser rejected the import with" })
   },
   { description: "A piece of the page's code that the browser could not load" }
-) {}
+) {
+  /** Preserve the cause of the rejected operation. */
+  static readonly fromCause = (cause: unknown) => ChunkNotLoaded.make({ cause })
+
+  static readonly decodeEffect = S.decodeEffect(this)
+  static readonly encodeEffect = S.encodeEffect(this)
+  static readonly encodeOption = S.encodeOption(this)
+  static readonly is = S.is(this)
+}
 export declare namespace ChunkNotLoaded {
   /**
    * `ChunkNotLoaded` as it is encoded.
@@ -71,7 +79,7 @@ export type ChunkLoad<A> = Parameters<typeof Effect.tryPromise<A>>[0]
  * @category programs
  */
 export const loadChunk = <A>(load: ChunkLoad<A>): Effect.Effect<A, ChunkNotLoaded> =>
-  Effect.tryPromise({ try: load, catch: (cause) => ChunkNotLoaded.make({ cause }) })
+  Effect.tryPromise({ try: load, catch: ChunkNotLoaded.fromCause })
 
 /**
  * Fetches a chunk ahead of its use, so it is here when asked for. A chunk that does not load is logged at Debug and

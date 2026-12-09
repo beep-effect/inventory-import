@@ -27,9 +27,11 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
-import { Line, err, out } from "../../Report.schema.ts"
+import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { FileSpec } from "../Patches/Patches.schema.ts"
 
@@ -112,7 +114,37 @@ export const LockfileFinding = S.TaggedUnion({
   Unresolved: {
     output: S.String.pipe(S.annotateKey({ description: "What bun said, its last lines" }))
   }
-}).pipe($I.annotate("LockfileFinding", { description: "Whether bun.lock holds what every package.json asks" }))
+}).pipe(
+  $I.annotate("LockfileFinding", { description: "Whether bun.lock holds what every package.json asks" }),
+  withStatics((schema) => ({
+    /**
+     * What `deps lockfile` prints for a finding.
+     *
+     * @category rendering
+     */
+    lockfileSentence: schema.match({
+      Current: ({ manifests }) =>
+        out(
+          `lockfile:check  bun.lock holds what the ${manifests} package.json files ask for: bun install changes nothing`
+        ),
+      Behind: ({ changes }) =>
+        err(
+          A.join(
+            [
+              "lockfile:check  bun.lock is behind the package.json files: a `bun install` would change these lines",
+              ...A.map(changes, (line) => `  ${line}`),
+              "Run `bun install` and commit bun.lock."
+            ],
+            "\n"
+          )
+        ),
+      Unresolved: ({ output }) =>
+        err(
+          `lockfile:check  bun could not resolve the package.json files from bun.lock and its cache, offline:\n${output}\nRun \`bun install\`, then commit bun.lock if it changed.`
+        )
+    })
+  }))
+)
 
 export type LockfileFinding = typeof LockfileFinding.Type
 export declare namespace LockfileFinding {
@@ -244,7 +276,7 @@ export const fileTargets: {
   ): ReadonlyArray<string> =>
     A.filterMap(
       R.values(dependencies),
-      Filter.fromPredicateOption((spec) => O.map(S.decodeUnknownOption(FileSpec)(spec), (path) => join(dir, path)))
+      Filter.fromPredicateOption((spec) => O.map(FileSpec.decodeUnknownOption(spec), (path) => join(dir, path)))
     )
 )
 
@@ -329,29 +361,4 @@ export const depsLockfile = Effect.fn("DepsLockfile.depsLockfile")(function* ():
       })
     )
   )
-})
-
-/**
- * What `deps lockfile` prints for a finding.
- *
- * @category formatting
- */
-export const lockfileSentence: (finding: LockfileFinding) => Line = LockfileFinding.match({
-  Current: ({ manifests }) =>
-    out(`lockfile:check  bun.lock holds what the ${manifests} package.json files ask for: bun install changes nothing`),
-  Behind: ({ changes }) =>
-    err(
-      A.join(
-        [
-          "lockfile:check  bun.lock is behind the package.json files: a `bun install` would change these lines",
-          ...A.map(changes, (line) => `  ${line}`),
-          "Run `bun install` and commit bun.lock."
-        ],
-        "\n"
-      )
-    ),
-  Unresolved: ({ output }) =>
-    err(
-      `lockfile:check  bun could not resolve the package.json files from bun.lock and its cache, offline:\n${output}\nRun \`bun install\`, then commit bun.lock if it changed.`
-    )
 })

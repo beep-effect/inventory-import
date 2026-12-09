@@ -41,8 +41,8 @@ describe("the vocabulary", () => {
   it.effect(
     "decodes strictly and is coherent with Role's and Party's exceptions and decisions 97, 111 and 176",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const decoded = yield* S.decodeEffect(Vocabulary, strict)(vocabulary)
-      const list = yield* S.decodeEffect(ExceptionList, strict)(exceptions)
+      const decoded = yield* Vocabulary.decodeEffect(vocabulary, strict)
+      const list = yield* ExceptionList.decodeEffect(exceptions, strict)
       expect(vocabulary.version).toBe("0.2.0")
       expect(R.size(decoded.classes)).toBe(17)
       expect([R.size(decoded.objectProperties), R.size(decoded.datatypeProperties)]).toStrictEqual([34, 28])

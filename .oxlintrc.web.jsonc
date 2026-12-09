@@ -3,6 +3,8 @@
   "plugins": ["react", "typescript", "oxc"],
   "rules": {
     "react/rules-of-hooks": "error",
+    // Off in every config, as the root .oxlintrc.json says why.
+    "typescript/unbound-method": "off",
     // Hand-rolling: a native control or table in feature code where a component from @inventory/ui exists.
     // Packages extend this config; @inventory/ui ignores its vendored components, which may still render these elements.
     "react/forbid-elements": [

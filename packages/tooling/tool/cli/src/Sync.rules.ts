@@ -14,6 +14,8 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { RepoError } from "./Cli.errors.ts"
 import type { RepoShape } from "./Repo.service.ts"
 import { $I } from "./internal/identity.ts"
@@ -407,7 +409,12 @@ export const LocalPath = S.String.check(
       !/^[a-z][a-z0-9+.-]*:/i.test(value) && (Str.startsWith(".")(value) || Str.startsWith("node_modules/")(value)),
     { expected: "a path on this disk: starting . or node_modules/, with no scheme" }
   )
-).pipe($I.annotate("LocalPath", { description: "A value that is a path on this disk, not an address or a name" }))
+).pipe(
+  $I.annotate("LocalPath", { description: "A value that is a path on this disk, not an address or a name" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
+)
 
 export type LocalPath = typeof LocalPath.Type
 
@@ -425,7 +432,7 @@ export declare namespace LocalPath {
  *
  * @category predicates
  */
-export const isLocalPath = (value: string): boolean => S.is(LocalPath)(value)
+export const isLocalPath = (value: string): boolean => LocalPath.is(value)
 
 /**
  * The names and values of an object of strings (a `dependencies` block, a `scripts` block), in the order written:

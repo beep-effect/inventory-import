@@ -11,6 +11,7 @@ import * as S from "effect/Schema";
  * Run with bun; The local semantics namespace preserves dynamic YAML and regex behavior.
  * Source provenance: validate_artifacts.py at the parent commit; all former self-tests are retained.
  */
+import { UnknownValue } from "@beep/schema/Wire";
 import * as Fs from "@beep/utils/FileSystem";
 import type * as FileSystem from "effect/FileSystem";
 import type * as PlatformError from "effect/PlatformError";
@@ -231,7 +232,9 @@ namespace rt {
       readonly stderr: unknown
     ) {}
   }
-  class PythonError extends S.TaggedError<PythonError, { readonly brand: unique symbol }>()("PythonError", { category: S.String, message: S.String }) {}
+  class PythonError extends S.TaggedError<PythonError, { readonly brand: unique symbol }>()("PythonError", { category: S.String, message: S.String }) {
+    static readonly is = S.is(this);
+  }
   class SystemExit {
     constructor(readonly code: unknown) {}
   }
@@ -559,7 +562,7 @@ namespace rt {
     if (A.isArray(types)) return A.some(types, (t) => catches(error, t));
     const name = types instanceof TypeToken ? types.name : types instanceof Callable ? types.name : text(types);
     if (name === "Exception") return !(error instanceof SystemExit);
-    if (S.is(PythonError)(error))
+    if (PythonError.is(error))
       return (
         error.category === name || (name === "OSError" && ["FileNotFoundError", "OSError"].includes(error.category))
       );
@@ -1200,7 +1203,7 @@ namespace rt {
     if (name === "json" && key === "dumps")
       return fn(key, (args, kw) => {
         const compact = truth(kw.separators);
-        const result = S.encodeUnknownOption(S.fromJsonString(S.Unknown))(toNative(args[0], truth(kw.sort_keys))).pipe(O.getOrElse(() => fail("TypeError", "value cannot be encoded as JSON")));
+        const result = UnknownValue.FromJson.encodeUnknownOption(toNative(args[0], truth(kw.sort_keys))).pipe(O.getOrElse(() => fail("TypeError", "value cannot be encoded as JSON")));
         return compact ? result : Str.replace(result, /[:,]/g, "$& ");
       });
     if (name === "copy" && key === "deepcopy") return fn(key, (args) => clone(args[0]));

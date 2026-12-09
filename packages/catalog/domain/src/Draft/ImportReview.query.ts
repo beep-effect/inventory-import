@@ -96,7 +96,9 @@ export class ReviewProgress extends S.Opaque<ReviewProgress, { readonly brand: u
       description: "How far the review is: rows that needed the person at first, and now"
     })
   )
-) {}
+) {
+  static readonly decodeUnknownOption = S.decodeUnknownOption(this)
+}
 export declare namespace ReviewProgress {
   /**
    * The `ReviewProgress` shape as it is encoded.
@@ -298,7 +300,7 @@ export const ImportReviewLive = ImportReview.toLayer(
         > {
           const page = yield* status.list(Import.ref(importId), { take: 1 })
           const first = A.head(page.entries)
-          if (O.isNone(first) || !S.is(ImportStaged.Event)(first.value.event)) return yield* notThere
+          if (O.isNone(first) || !ImportStaged.Event.is(first.value.event)) return yield* notThere
           return O.some(first.value.event)
         })
       })

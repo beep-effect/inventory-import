@@ -27,7 +27,7 @@ import {
   secretFieldsSpec,
   serviceShapeSpec
 } from "../src/commands/Laws/ShapeRules.check.ts"
-import { sweepFiles, sweepLower, sweepPlaces, sweepSentence, sweptSpecs } from "../src/commands/Laws/Sweep.check.ts"
+import { SweepFinding, sweepFiles, sweepLower, sweepPlaces, sweptSpecs } from "../src/commands/Laws/Sweep.check.ts"
 import { foundIn } from "../src/commands/Laws/internal/budget.ts"
 import { listedLaw, listedSentence, readListed } from "../src/commands/Laws/internal/listed.ts"
 import {
@@ -493,8 +493,8 @@ describe("the shape-rules laws over a repository", () => {
           const placed = yield* sweepPlaces("packages/x")
           const lowered = yield* sweepLower()
           return {
-            placed: printed(render(sweepSentence)(placed)),
-            lowered: printed(render(sweepSentence)(lowered))
+            placed: printed(render(SweepFinding.sweepSentence)(placed)),
+            lowered: printed(render(SweepFinding.sweepSentence)(lowered))
           }
         })
       )
@@ -518,7 +518,7 @@ describe("the shape-rules laws over a repository", () => {
         },
         Effect.gen(function* () {
           const found = yield* sweepFiles(["packages/x/src/a.ts", "packages/x/src/b.ts"])
-          return printed(render(sweepSentence)(found))
+          return printed(render(SweepFinding.sweepSentence)(found))
         })
       )
       expect(said).toContain(

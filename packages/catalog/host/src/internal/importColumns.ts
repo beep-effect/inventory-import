@@ -61,7 +61,7 @@ export const columnsOf = (
   const choices = Effect.fn("Imports.choices")(function* (
     draft: Draft
   ): Effect.fn.Return<ReadonlyArray<MappingChoice>, S.SchemaError> {
-    return yield* S.decodeEffect(ChoicesJson)(draft.choicesJson)
+    return yield* ChoicesJson.decodeEffect(draft.choicesJson)
   }, ownValue("Imports.choices: the import's stored choices did not read as ChoicesJson"))
 
   const createdRows: ImportStoreShape["createdRows"] = dual(

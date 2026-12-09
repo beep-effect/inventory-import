@@ -9,17 +9,17 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
-import * as Str from "effect/String"
 
 import { EditorKind } from "../table/Edit.policy.ts"
 import { Leave } from "./CellEdit.state.ts"
 import { EditAccess, EditIntent, EditKey, EditorKey } from "./EditKeys.ts"
+import { gridIntent, gridKeyOf, settle } from "./GridMove.rules.ts"
 import type { GridAt, GridOutline } from "./GridMove.ts"
 import { GridIntent, GridLine } from "./GridMove.ts"
-import { gridIntent, gridKeyOf, settle } from "./GridMove.rules.ts"
 
 /**
  * A key press as the rules read it.
@@ -48,7 +48,7 @@ export const editKeyOf: {
   (event: KeyPress, inEditor: boolean): O.Option<EditKey>
 } = dual(2, (event: KeyPress, inEditor: boolean): O.Option<EditKey> => {
   if (inEditor) return O.none()
-  if (Str.toLowerCase(event.key) === "z" && event.ctrlKey !== event.metaKey && !event.altKey && !event.shiftKey)
+  if (A.contains(["z", "Z"], event.key) && event.ctrlKey !== event.metaKey && !event.altKey && !event.shiftKey)
     return O.some(EditKey.cases.Undo.make({}))
   if (event.key === "F2" && plain(event)) return O.some(EditKey.cases.F2.make({}))
   return O.map(gridKeyOf(event), (key) => EditKey.cases.Grid.make({ key }))
@@ -76,7 +76,7 @@ export const editIntent: {
   const open = (otherwise: () => EditIntent): EditIntent => {
     if (at.handle || at.control) return otherwise()
     const here = settle(outline, O.some(at.focus))
-    if (!GridLine.guards.Item(outline.lines[here.line]!)) return otherwise()
+    if (!O.exists(A.get(outline.lines, here.line), GridLine.guards.Item)) return otherwise()
     return EditAccess.match(access, {
       Viewer: otherwise,
       Editor: ({ edits }) =>
@@ -89,9 +89,7 @@ export const editIntent: {
     Undo: () => (EditAccess.guards.Editor(access) ? EditIntent.cases.Undo.make({}) : pass),
     F2: () => open(() => pass),
     Grid: ({ key: gridKey }) =>
-      gridKey === "Enter"
-        ? open(() => grid(gridIntent(outline, at, gridKey)))
-        : grid(gridIntent(outline, at, gridKey))
+      gridKey === "Enter" ? open(() => grid(gridIntent(outline, at, gridKey))) : grid(gridIntent(outline, at, gridKey))
   })
 })
 
@@ -109,7 +107,9 @@ export const editorKeyOf: {
   if (event.ctrlKey || event.metaKey || event.altKey) return O.none()
   if (event.key === "Tab") {
     const leave = event.shiftKey ? "Previous" : "Next"
-    return O.some(EditorKind.is.Choice(kind) ? EditorKey.cases.Keep.make({ leave }) : EditorKey.cases.Confirm.make({ leave }))
+    return O.some(
+      EditorKind.is.Choice(kind) ? EditorKey.cases.Keep.make({ leave }) : EditorKey.cases.Confirm.make({ leave })
+    )
   }
   if (event.shiftKey) return O.none()
   if (event.key === "Enter") return O.some(EditorKey.cases.Confirm.make({ leave: "Stay" }))
@@ -129,10 +129,8 @@ export const editorKeyOf: {
 export const doubleClickIntent: {
   (at: GridAt, access: EditAccess): (outline: GridOutline) => EditIntent
   (outline: GridOutline, at: GridAt, access: EditAccess): EditIntent
-} = dual(
-  3,
-  (outline: GridOutline, at: GridAt, access: EditAccess): EditIntent =>
-    editIntent(outline, at, EditKey.cases.F2.make({}), access)
+} = dual(3, (outline: GridOutline, at: GridAt, access: EditAccess): EditIntent =>
+  editIntent(outline, at, EditKey.cases.F2.make({}), access)
 )
 
 /**
@@ -150,11 +148,13 @@ export const tabTarget: {
 } = dual(
   4,
   (columns: ReadonlyArray<string>, column: string, leave: Leave, edits: ReadonlyArray<string>): O.Option<string> =>
-    O.flatMap(A.findFirstIndex(columns, (id) => id === column), (index) =>
-      Leave.is.Next(leave)
-        ? A.findFirst(A.drop(columns, index + 1), (id) => A.contains(edits, id))
-        : Leave.is.Previous(leave)
-          ? A.findLast(A.take(columns, index), (id) => A.contains(edits, id))
-          : O.none()
+    O.flatMap(
+      A.findFirstIndex(columns, (id) => id === column),
+      (index) =>
+        Leave.is.Next(leave)
+          ? A.findFirst(A.drop(columns, index + 1), (id) => A.contains(edits, id))
+          : Leave.is.Previous(leave)
+            ? A.findLast(A.take(columns, index), (id) => A.contains(edits, id))
+            : O.none()
     )
 )

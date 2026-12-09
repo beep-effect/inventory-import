@@ -23,7 +23,7 @@ it.prop("generates addresses accepted by the Better Auth sign-up route", [Arbitr
 
 for (const email of ["dana.example.test", "dana@localhost"]) {
   it.effect(`refuses the sign-up address "${email}"`, () =>
-    S.decodeEffect(SignUp)({ email, memberId: "mem_dana", organizationId: "org_prairie", role: "editor" }).pipe(
+    SignUp.decodeEffect({ email, memberId: "mem_dana", organizationId: "org_prairie", role: "editor" }).pipe(
       Effect.result,
       Effect.map((result) => expect(result).toMatchObject(Result.fail(expect.any(S.SchemaError))))
     )

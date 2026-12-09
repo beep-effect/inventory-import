@@ -8,6 +8,8 @@ import type * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { Harness, StoredHarness } from "./Common.schema.ts"
 import { Enrollment, ObjectKey } from "./Evidence.schema.ts"
 import { $I } from "./internal/identity.ts"
@@ -45,7 +47,10 @@ export declare namespace WriterToken {
  */
 export const RunName = S.String.check(S.isPattern(/^\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d-\d{3}Z-[0-9a-f]{6}$/)).pipe(
   S.brand("RunName"),
-  $I.annotate("RunName", { description: "The name of one capture run" })
+  $I.annotate("RunName", { description: "The name of one capture run" }),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema)
+  }))
 )
 export type RunName = typeof RunName.Type
 export declare namespace RunName {
@@ -68,7 +73,13 @@ export declare namespace RunName {
  */
 export const EvidenceFile = S.String.check(
   S.isPattern(/^(?:manifest\.json|receipts\.json|segments\/[a-f0-9]{64}\.seg)$/)
-).pipe(S.brand("EvidenceFile"), $I.annotate("EvidenceFile", { description: "An evidence file within a run" }))
+).pipe(
+  S.brand("EvidenceFile"),
+  $I.annotate("EvidenceFile", { description: "An evidence file within a run" }),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema)
+  }))
+)
 export type EvidenceFile = typeof EvidenceFile.Type
 export declare namespace EvidenceFile {
   /**
@@ -97,7 +108,14 @@ export class WriterGrant extends S.Opaque<WriterGrant, { readonly brand: unique 
     ),
     issuedAt: S.DateTimeUtcFromString.pipe(S.annotateKey({ description: "When the Worker issued this credential" }))
   }).pipe($I.annotate("WriterGrant", { description: "A writer credential's active grant" }))
-) {}
+) {
+  static readonly FromJson = S.fromJsonString(WriterGrant).pipe(
+    withStatics((codec) => ({
+      decodeEffect: S.decodeEffect(codec),
+      encodeEffect: S.encodeEffect(codec)
+    }))
+  )
+}
 export declare namespace WriterGrant {
   /**
    * The encoded form accepted by the `WriterGrant` schema, with `enrollment`, `harnesses`, `issuedAt`.

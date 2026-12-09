@@ -29,9 +29,10 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
-import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { decodeJsonc } from "../../Text.schema.ts"
 import { rootTaskOf } from "../../Turbo.schema.ts"
@@ -115,7 +116,83 @@ export const PatchesCheckFinding = S.TaggedUnion({
     task: S.String.pipe(S.annotateKey({ description: "The task that does not wait for the install to be read" }))
   },
   Failed: { problems: S.Int.pipe(S.annotateKey({ description: "How many problems were found" })) }
-}).pipe($I.annotate("PatchesCheckFinding", { description: "Every patch in order, or each way one is not" }))
+}).pipe(
+  $I.annotate("PatchesCheckFinding", { description: "Every patch in order, or each way one is not" }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints.
+     *
+     * @category rendering
+     */
+    patchesCheckSentence: schema.match({
+      Held: ({ patches, packages }) =>
+        out(
+          patches === 0
+            ? "patches:check OK  no dependency is patched"
+            : `patches:check OK  ${plural(patches, "patch", "patches")} to ${plural(packages, "package", "packages")}: each has its header and its test, applies to what bun.lock holds, and is installed`
+        ),
+      BadName: ({ patch: file }) =>
+        err(
+          `${file}: a patch is named by two digits and a few words (01-what-it-fixes.patch): the digits order a package's patches`
+        ),
+      NoHeader: ({ patch: file }) =>
+        err(
+          `${file}: has no header. Above its first "diff --git" write Package, Applies-to, Upstream, Why, Remove-when and Test, a line each (docs/patches.md)`
+        ),
+      MissingField: ({ patch: file, field }) => err(`${file}: its header has no "${field}:" (docs/patches.md)`),
+      NoDiff: ({ patch: file }) => err(`${file}: changes no file: it has no "diff --git" line`),
+      UpstreamUnclear: ({ patch: file, upstream }) =>
+        err(
+          `${file}: Upstream is "${upstream}". Write the address of the issue or pull request (https://…), or "${notYetReported}"`
+        ),
+      NoTest: ({ patch: file, test }) =>
+        err(`${file}: its header names the test ${test}, which is not there. A patch has a test that fails without it`),
+      SharedTest: ({ patch: file, test, first }) =>
+        err(
+          `${file}: its header names the test ${test}, which is ${first}'s. A patch has a test of its own: what fails without one patch shows nothing about another`
+        ),
+      Mixed: ({ folder }) =>
+        err(
+          `${folder}: its patches name more than one package or resolution. A folder holds the patches of one package at one resolution`
+        ),
+      BuiltDiffers: ({ built, folder }) =>
+        err(
+          `${built}: is not the patches of ${folder} one after another, so bun applies something else. Run \`bun run beep patches build\`, then \`bun install\``
+        ),
+      NotRegistered: ({ key, built }) =>
+        err(
+          `package.json: patchedDependencies does not give "${key}" the file "${built}", so bun does not apply it. Add that line, then run \`bun install\``
+        ),
+      Unexpected: ({ key, path }) =>
+        err(
+          `package.json: patchedDependencies gives "${key}" the file "${path}", and no folder under ${patchesFolder} holds patches for that. Remove the line, or give the patch its folder and header`
+        ),
+      StrayBuilt: ({ built }) =>
+        err(
+          `${built}: no folder of that name holds its patches. Remove it, or move its diff into a folder as one patch`
+        ),
+      NotInstalledVersion: ({ folder, name, appliesTo, holds }) =>
+        err(
+          `${folder}: its patches apply to ${name}@${appliesTo}, and bun.lock holds ${
+            A.isReadonlyArrayEmpty(holds) ? "no such package" : A.join(holds, ", ")
+          }: a patch for a version that is no longer installed. Re-make each patch for what is installed, or drop it`
+        ),
+      DoesNotApply: ({ patch: file, to, said }) =>
+        err(
+          `${file}: no longer applies to ${to} (${said}). Re-make the patch, or drop it if the library fixed the defect`
+        ),
+      NotInPlace: ({ name, built }) =>
+        err(
+          `node_modules/${name}: does not hold what ${built} writes, so the package runs unpatched. Run \`bun install\``
+        ),
+      NotWaiting: ({ file, task }) =>
+        err(
+          `${file}: the task "${task}" does not wait for ${installedTask}, so it can run on an install that is behind the patches and be replayed after \`bun install\` as if it had run with them. Add "${installedTask}" to its dependsOn, or to a task it depends on`
+        ),
+      Failed: ({ problems }) => err(`patches:check failed: ${plural(problems, "problem", "problems")}`)
+    })
+  }))
+)
 
 export type PatchesCheckFinding = typeof PatchesCheckFinding.Type
 
@@ -573,81 +650,22 @@ const plural: {
   (count: number, one: string, many: string): string
 } = dual(3, (count: number, one: string, many: string): string => `${count} ${count === 1 ? one : many}`)
 
-/**
- * The line each finding prints.
- *
- * @category formatting
- */
-export const patchesCheckSentence: (finding: PatchesCheckFinding) => Line = PatchesCheckFinding.match({
-  Held: ({ patches, packages }) =>
-    out(
-      patches === 0
-        ? "patches:check OK  no dependency is patched"
-        : `patches:check OK  ${plural(patches, "patch", "patches")} to ${plural(packages, "package", "packages")}: each has its header and its test, applies to what bun.lock holds, and is installed`
-    ),
-  BadName: ({ patch: file }) =>
-    err(
-      `${file}: a patch is named by two digits and a few words (01-what-it-fixes.patch): the digits order a package's patches`
-    ),
-  NoHeader: ({ patch: file }) =>
-    err(
-      `${file}: has no header. Above its first "diff --git" write Package, Applies-to, Upstream, Why, Remove-when and Test, a line each (docs/patches.md)`
-    ),
-  MissingField: ({ patch: file, field }) => err(`${file}: its header has no "${field}:" (docs/patches.md)`),
-  NoDiff: ({ patch: file }) => err(`${file}: changes no file: it has no "diff --git" line`),
-  UpstreamUnclear: ({ patch: file, upstream }) =>
-    err(
-      `${file}: Upstream is "${upstream}". Write the address of the issue or pull request (https://…), or "${notYetReported}"`
-    ),
-  NoTest: ({ patch: file, test }) =>
-    err(`${file}: its header names the test ${test}, which is not there. A patch has a test that fails without it`),
-  SharedTest: ({ patch: file, test, first }) =>
-    err(
-      `${file}: its header names the test ${test}, which is ${first}'s. A patch has a test of its own: what fails without one patch shows nothing about another`
-    ),
-  Mixed: ({ folder }) =>
-    err(
-      `${folder}: its patches name more than one package or resolution. A folder holds the patches of one package at one resolution`
-    ),
-  BuiltDiffers: ({ built, folder }) =>
-    err(
-      `${built}: is not the patches of ${folder} one after another, so bun applies something else. Run \`bun run beep patches build\`, then \`bun install\``
-    ),
-  NotRegistered: ({ key, built }) =>
-    err(
-      `package.json: patchedDependencies does not give "${key}" the file "${built}", so bun does not apply it. Add that line, then run \`bun install\``
-    ),
-  Unexpected: ({ key, path }) =>
-    err(
-      `package.json: patchedDependencies gives "${key}" the file "${path}", and no folder under ${patchesFolder} holds patches for that. Remove the line, or give the patch its folder and header`
-    ),
-  StrayBuilt: ({ built }) =>
-    err(`${built}: no folder of that name holds its patches. Remove it, or move its diff into a folder as one patch`),
-  NotInstalledVersion: ({ folder, name, appliesTo, holds }) =>
-    err(
-      `${folder}: its patches apply to ${name}@${appliesTo}, and bun.lock holds ${
-        A.isReadonlyArrayEmpty(holds) ? "no such package" : A.join(holds, ", ")
-      }: a patch for a version that is no longer installed. Re-make each patch for what is installed, or drop it`
-    ),
-  DoesNotApply: ({ patch: file, to, said }) =>
-    err(`${file}: no longer applies to ${to} (${said}). Re-make the patch, or drop it if the library fixed the defect`),
-  NotInPlace: ({ name, built }) =>
-    err(`node_modules/${name}: does not hold what ${built} writes, so the package runs unpatched. Run \`bun install\``),
-  NotWaiting: ({ file, task }) =>
-    err(
-      `${file}: the task "${task}" does not wait for ${installedTask}, so it can run on an install that is behind the patches and be replayed after \`bun install\` as if it had run with them. Add "${installedTask}" to its dependsOn, or to a task it depends on`
-    ),
-  Failed: ({ problems }) => err(`patches:check failed: ${plural(problems, "problem", "problems")}`)
-})
-
 /** A patch's file name: two digits and a few words, `01-what-it-fixes.patch`. */
-const PatchFileName = S.String.check(S.isPattern(/^\d{2}-[a-z0-9]+(?:-[a-z0-9]+)*\.patch$/))
+const PatchFileName = S.String.check(S.isPattern(/^\d{2}-[a-z0-9]+(?:-[a-z0-9]+)*\.patch$/)).pipe(
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
+)
 // An address a person can open: a host, and a path on it. `https://` alone, or a host with nothing after it, names
 // no issue and no pull request.
 const address = /^https:\/\/[^\s/]+\.[^\s/]+\/\S+$/
 /** What `Upstream` may say: not reported yet, or the address of the issue or pull request. */
 // literal-case: the Upstream value people write in a patch file's header
-const UpstreamSaid = S.Union([S.Literal(notYetReported), S.String.check(S.isPattern(address))])
+const UpstreamSaid = S.Union([S.Literal(notYetReported), S.String.check(S.isPattern(address))]).pipe(
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
+)
 const one = (finding: PatchesCheckFinding) => A.of(finding)
 const none = A.empty<PatchesCheckFinding>()
 const { cases } = PatchesCheckFinding
@@ -663,7 +681,7 @@ const ofItself = Effect.fn("PatchesCheck.ofItself")(function* (
     onSome: (path) => repo.exists(repo.join(repo.root, path))
   })
   return A.flatten([
-    S.is(PatchFileName)(file.name) ? none : one(cases.BadName.make({ patch: file.file })),
+    PatchFileName.is(file.name) ? none : one(cases.BadName.make({ patch: file.file })),
     patchReadGuards.Absent(file.read)
       ? one(cases.NoHeader.make({ patch: file.file }))
       : patchReadGuards.Incomplete(file.read)
@@ -673,7 +691,7 @@ const ofItself = Effect.fn("PatchesCheck.ofItself")(function* (
     O.match(patchHeader(file.read), {
       onNone: () => none,
       onSome: (header) =>
-        S.is(UpstreamSaid)(header.upstream)
+        UpstreamSaid.is(header.upstream)
           ? none
           : one(cases.UpstreamUnclear.make({ patch: file.file, upstream: header.upstream }))
     }),

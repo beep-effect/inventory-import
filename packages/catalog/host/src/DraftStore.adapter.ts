@@ -716,7 +716,7 @@ export const DraftStoreD1 = Layer.effect(
       action: S.String,
       detail: S.String,
       fact: ActivityFact.pipe(S.fromJsonString, S.OptionFromNullOr),
-      operator: S.NullOr(S.String)
+      operator: S.OptionFromNullOr(S.String)
     }
     const insertLine = yield* Drizzle.statement({
       Request: S.Struct({ at: DraftAt, id: S.String, by: S.String, ...auditFields }),

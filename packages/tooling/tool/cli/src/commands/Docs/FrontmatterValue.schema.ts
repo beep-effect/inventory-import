@@ -359,7 +359,9 @@ export class Generated extends S.Opaque<Generated, { readonly brand: unique symb
       expected: "a mapping of by (the writer) and at (an ISO 8601 time), as { by: <writer>, at: <time> }"
     })
   )
-) {}
+) {
+  static readonly decodeOption = S.decodeOption(Generated)
+}
 
 export declare namespace Generated {
   /**

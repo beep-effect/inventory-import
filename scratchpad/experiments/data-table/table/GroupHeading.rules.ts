@@ -4,12 +4,14 @@
  *
  * @packageDocumentation
  */
+
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
-import { operandCodec } from "@beep/table-schema/PropertyBehavior"
 import { GroupedValue } from "@beep/table-schema/Group"
+import { operandCodec } from "@beep/table-schema/PropertyBehavior"
+
 import { Drawn } from "./Kit.ts"
 import type { ResolvedColumn } from "./Resolve.ts"
 

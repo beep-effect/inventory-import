@@ -24,6 +24,8 @@ import { betterAuth } from "better-auth"
 import { memoryAdapter } from "better-auth/adapters/memory"
 import { hashPassword } from "better-auth/crypto"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import type { SignInCodeDeliveryShape } from "@inventory/access-domain/Session/SignInCodeDelivery.port"
 import {
   SignInCodeDelivery,
@@ -77,7 +79,11 @@ interface Answer {
   readonly cookie: O.Option<string>
 }
 
-const RequestBody = S.fromJsonString(S.Record(S.String, S.String))
+const RequestBody = S.fromJsonString(S.Record(S.String, S.String)).pipe(
+  withStatics((schema) => ({
+    encodeEffect: S.encodeEffect(schema)
+  }))
+)
 
 /** One POST to a Better Auth route, as the browser sends it from the site's own origin. */
 const post = (auth: Pick<ReturnType<typeof betterAuth>, "handler">) =>
@@ -88,7 +94,7 @@ const post = (auth: Pick<ReturnType<typeof betterAuth>, "handler">) =>
     readonly path: string
     readonly body: Record<string, string>
   }): Effect.fn.Return<Answer, AuthCallFailed> {
-    const json = yield* S.encodeEffect(RequestBody)(body).pipe(Effect.mapError(rejectedAuthCall))
+    const json = yield* RequestBody.encodeEffect(body).pipe(Effect.mapError(rejectedAuthCall))
     const request = new Request(`${origin}/api/auth${path}`, {
       method: "POST",
       headers: { "content-type": "application/json", origin },

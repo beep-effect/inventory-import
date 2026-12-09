@@ -7,6 +7,7 @@
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
 import { emptyWhenLeftOut } from "@beep/schema/Wire"
 
 import { maxStagedRows } from "@inventory/catalog-contract/Staging/Staged.read"
@@ -39,7 +40,10 @@ export const ActionNotice = S.TaggedUnion({
 }).pipe(
   $I.annotate("ActionNotice", {
     description: "The message case and plain parameters recorded with a new row or group decision."
-  })
+  }),
+  withStatics((schema) => ({
+    decodeUnknownOption: S.decodeUnknownOption(schema)
+  }))
 )
 
 export type ActionNotice = typeof ActionNotice.Type
@@ -86,7 +90,13 @@ export const ActionNoticeText = boundedNoticeText.pipe(
   S.decodeTo(boundedNoticeText),
   $I.annotate("ActionNoticeText", {
     description: "Action data carried as one bounded string by the model, with the existing tagged object on the wire."
-  })
+  }),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema),
+    decodeOption: S.decodeOption(schema),
+    encodeEffect: S.encodeEffect(schema),
+    encodeOption: S.encodeOption(schema)
+  }))
 )
 
 export type ActionNoticeText = typeof ActionNoticeText.Type

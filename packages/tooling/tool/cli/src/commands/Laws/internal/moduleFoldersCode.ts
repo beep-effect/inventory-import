@@ -38,6 +38,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../../internal/identity.ts"
 import { encodedTestFile } from "../Encoded.check.ts"
@@ -217,7 +218,12 @@ export const ModuleName = S.String.check(
   S.makeFilter((module: string) => module !== valuesFolder && module !== internalFolder, {
     expected: "a name other than values or internal"
   })
-).pipe($I.annotate("ModuleName", { description: "A module's folder name, as laws module-folders reads one: Notices" }))
+).pipe(
+  $I.annotate("ModuleName", { description: "A module's folder name, as laws module-folders reads one: Notices" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
+)
 
 export type ModuleName = typeof ModuleName.Type
 
@@ -243,7 +249,7 @@ export declare namespace ModuleName {
  *
  * @category predicates
  */
-export const isModuleName = S.is(ModuleName)
+export const isModuleName = ModuleName.is
 
 /**
  * A context's name as the stem of its own files: `catalog` is `Catalog`, `stock-count` is `StockCount`.

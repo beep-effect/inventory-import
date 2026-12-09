@@ -9,6 +9,8 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 
+import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
+
 import { $I } from "../internal/identity.ts"
 
 /**
@@ -36,7 +38,10 @@ export const OptionalUrl = S.Union([
       encode: SchemaGetter.forbiddenEncoding
     })
   )
-]).pipe($I.annotate("OptionalUrl", { description: "An address setting: empty is none, anything else a URL" }))
+]).pipe(
+  $I.annotate("OptionalUrl", { description: "An address setting: empty is none, anything else a URL" }),
+  withStatics((schema) => ({ decodeExit: S.decodeExit(schema) }))
+)
 
 export type OptionalUrl = typeof OptionalUrl.Type
 

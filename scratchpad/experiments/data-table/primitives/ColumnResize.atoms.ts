@@ -4,8 +4,11 @@
  *
  * @packageDocumentation
  */
+
 import * as O from "effect/Option"
 import * as Atom from "effect/reactivity/Atom"
+
+import { perKey } from "@beep/browser/PerKey"
 
 import type { DragFrame } from "../table/TableView.rules.ts"
 
@@ -37,4 +40,4 @@ export interface ResizeDraft {
  *
  * @category atoms
  */
-export const resizeDraft = Atom.family((_table: string) => Atom.make<O.Option<ResizeDraft>>(O.none()))
+export const resizeDraftOf = perKey((_table: string) => Atom.make<O.Option<ResizeDraft>>(O.none()))

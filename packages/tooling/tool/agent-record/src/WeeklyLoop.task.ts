@@ -18,6 +18,7 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { ObjectKey } from "@beep/agent-record-model/Evidence"
 import { ReplayCandidate, candidateKey } from "@beep/agent-record-model/ReplayCandidate"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { TransferStopped } from "./AgentRecordTool.errors.ts"
 import type { witnessedLoopCases } from "./LoopProposal.task.ts"
@@ -32,7 +33,13 @@ class WeeklyCase extends S.Opaque<WeeklyCase, { readonly brand: unique symbol }>
   }).pipe($I.annotate("WeeklyCase", { description: "One replay case for the private weekly session" }))
 ) {}
 
-const CandidateFile = WeeklyCase.pipe(S.Array, S.fromJsonString)
+const CandidateFile = WeeklyCase.pipe(
+  S.Array,
+  S.fromJsonString,
+  withStatics((schema) => ({
+    encodeEffect: S.encodeEffect(schema)
+  }))
+)
 
 const authorProposal = Effect.fn("loop.authorProposal")(function* (input: {
   readonly checkout: string
@@ -134,7 +141,7 @@ export const prepareWeeklyProposal = Effect.fn("loop.prepareWeeklyProposal")(fun
   const evidenceFile = path.join(directory, "candidates.json")
   const assessmentFile = path.join(directory, "assessment.json")
   const records = A.map(cases, (row) => WeeklyCase.make({ ...row, key: candidateKey(row.candidate) }))
-  const encoded = yield* S.encodeEffect(CandidateFile)(records).pipe(
+  const encoded = yield* CandidateFile.encodeEffect(records).pipe(
     Effect.mapError(() => TransferStopped.make({ reason: "The private replay evidence could not be encoded." }))
   )
   yield* fs.writeFileString(evidenceFile, encoded, { mode: 0o600 })

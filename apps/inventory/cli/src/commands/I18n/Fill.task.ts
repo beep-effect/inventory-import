@@ -24,6 +24,7 @@ import { ts } from "ts-morph"
 import { OpenRouter } from "@beep/openrouter/OpenRouter"
 import { ModelPolicy, OpenRouterSettings } from "@beep/openrouter/OpenRouterConfig"
 import { ModelId, ModelPrompt } from "@beep/openrouter/OpenRouterModel"
+import { UnknownValue } from "@beep/schema/Wire"
 
 import { App } from "../../App.service.ts"
 import { CommandFailed } from "../../Cli.errors.ts"
@@ -108,7 +109,7 @@ const translate = Effect.fn("I18n.translate")(function* (input: {
       message: row.name,
       english: row.english
     }))
-    const prompt = yield* S.encodeEffect(S.fromJsonString(S.Unknown))({ terms: input.terms, rows })
+    const prompt = yield* UnknownValue.FromJson.encodeEffect({ terms: input.terms, rows })
     const question = ModelPrompt.make({
       name: "SpanishCatalog",
       system: O.some(
@@ -152,7 +153,7 @@ const configuredModel = Effect.fn("I18n.configuredModel")(function* (): Effect.f
       })
     )
   )
-  const fallbackModels = yield* S.decodeEffect(S.Array(ModelId))(
+  const fallbackModels = yield* ModelId.Collection.decodeEffect(
     A.filter(A.map(Str.split(vars.AI_FALLBACK_MODELS, ","), Str.trim), Str.isNonEmpty)
   ).pipe(Effect.mapError(() => catalogFailure({ path, message: "Invalid fallback model identifier" })))
   return OpenRouter.layerFetch(

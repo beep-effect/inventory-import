@@ -59,7 +59,9 @@ class StoredByAnyVersion extends S.Opaque<StoredByAnyVersion, { readonly brand: 
     // literal-case: historical rows may carry a blank attribution
     decidedByName: S.OptionFromNullOr(S.Union([DisplayName, S.Literal(""), S.Literal(" "), S.String]))
   })
-) {}
+) {
+  static readonly encodeEffect = S.encodeEffect(this)
+}
 
 /**
  * A name a person can read, as the result shows one: some character that is not a space, and at most 200. Written by
@@ -115,7 +117,7 @@ describe("the outcome rows a confirm stores", () => {
   )
 
   it.effect("refuses a name when nobody decided", () =>
-    S.decodeUnknownEffect(OutcomeInsert)({ ...columns, decidedBy: "Nobody", decidedByName: "Dana Whitfield" }).pipe(
+    OutcomeInsert.decodeUnknownEffect({ ...columns, decidedBy: "Nobody", decidedByName: "Dana Whitfield" }).pipe(
       Effect.flip,
       Effect.asVoid
     )
@@ -125,7 +127,7 @@ describe("the outcome rows a confirm stores", () => {
     "every planned row is written, with a reason exactly when its item is not, and a name exactly when a person left it out",
     [Arbitrary.schema(PlannedRow)],
     Effect.fnUntraced(function* ([plan]): Effect.fn.Return<void, S.SchemaError> {
-      const row = yield* S.encodeEffect(OutcomeInsert)(outcomeInsertOf(plan))
+      const row = yield* OutcomeInsert.encodeEffect(outcomeInsertOf(plan))
       expect([row.rowNumber, row.part, row.sku, row.name]).toEqual([plan.rowNumber, plan.part, plan.sku, plan.name])
       const reason =
         PlannedRow.guards.Already(plan) || PlannedRow.guards.NotImported(plan)
@@ -151,9 +153,9 @@ describe("the outcome rows a confirm stores", () => {
     "a stored row of any version is read: its outcome and reason as stored, and a person named only by a name one can read",
     [Arbitrary.schema(StoredByAnyVersion)],
     Effect.fnUntraced(function* ([stored]): Effect.fn.Return<void, S.SchemaError> {
-      const columns = yield* S.encodeEffect(StoredByAnyVersion)(stored)
-      const read = yield* S.decodeEffect(OutcomeRow)(columns)
-      const shown = yield* S.decodeEffect(OutcomeRead)(columns)
+      const columns = yield* StoredByAnyVersion.encodeEffect(stored)
+      const read = yield* OutcomeRow.decodeEffect(columns)
+      const shown = yield* OutcomeRead.decodeEffect(columns)
       expect(read.part).toEqual(stored.part === 0 ? O.none() : O.some(stored.part))
       expect([shown.outcome, shown.rowNumber, shown.sku, shown.name]).toEqual([
         stored.outcome,
@@ -279,7 +281,6 @@ class Unquoted extends S.Opaque<Unquoted, { readonly brand: unique symbol }>()(
   })
 ) {}
 
-const readReason = S.decodeEffect(StoredReason)
 const thousands = new Intl.NumberFormat("en-US")
 
 /** As many whole copies of `character` as fit in `units` UTF-16 units. */
@@ -391,7 +392,7 @@ describe("a stored reason longer than the result reads", () => {
     Effect.fnUntraced(function* ([drawn]): Effect.fn.Return<void, S.SchemaError> {
       const problems = eachFieldOnce(drawn)
       const stored = reasonOf(problems, false)
-      const read = yield* readReason(stored)
+      const read = yield* StoredReason.decodeEffect(stored)
       expect(read).toBe(stored.length <= maxReason ? stored : reasonOf(problems, true))
     }),
     { arbitrary: { runs: 300 } }
@@ -402,7 +403,7 @@ describe("a stored reason longer than the result reads", () => {
     [Arbitrary.schema(S.Array(AnyProblem).check(S.isMinLength(1), S.isMaxLength(5)))],
     Effect.fnUntraced(function* ([problems]): Effect.fn.Return<void, S.SchemaError> {
       const stored = reasonOf(problems, false)
-      const read = yield* readReason(stored)
+      const read = yield* StoredReason.decodeEffect(stored)
       const before = readAt(stored, pairing)
       const readShows = HashSet.fromIterable(read === before ? shownAt(stored, pairing) : shownAt(stored, '"'))
       // The read is one of the two readings, and it shows every character of the reason the pairing showed, in a
@@ -434,7 +435,7 @@ describe("a stored reason longer than the result reads", () => {
   ])(
     "whose cell reads as sentences, reads as the pairing did: %#",
     Effect.fnUntraced(function* (stored): Effect.fn.Return<void, S.SchemaError> {
-      const read = yield* readReason(stored)
+      const read = yield* StoredReason.decodeEffect(stored)
       expect(read).toBe(readAt(stored, pairing))
     })
   )
@@ -453,7 +454,7 @@ describe("a stored reason longer than the result reads", () => {
   it.effect.each([atTheCut(3816, "😀", 26, "😀", "(((")])(
     "cut where a character more of it would show past the cut, reads as the pairing did: %#",
     Effect.fnUntraced(function* (stored): Effect.fn.Return<void, S.SchemaError> {
-      const read = yield* readReason(stored)
+      const read = yield* StoredReason.decodeEffect(stored)
       expect(read).toBe(readAt(stored, pairing))
     })
   )
@@ -465,7 +466,7 @@ describe("a stored reason longer than the result reads", () => {
   ])(
     "cut where it shows all the pairing showed, to the character, is read exactly: %#",
     Effect.fnUntraced(function* (stored): Effect.fn.Return<void, S.SchemaError> {
-      const read = yield* readReason(stored)
+      const read = yield* StoredReason.decodeEffect(stored)
       expect([read, read === readAt(stored, pairing)]).toEqual([readAt(stored, '"'), false])
     })
   )
@@ -475,7 +476,7 @@ describe("a stored reason longer than the result reads", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const [sku, name] = [Str.repeat(3000)("a"), ` ${Str.repeat(3000)("b")}`]
       const stored = `SKU "${sku}" has spaces around it. Name "${name}" has spaces around it.`
-      const read = yield* readReason(stored)
+      const read = yield* StoredReason.decodeEffect(stored)
       expect(read).toBe(`SKU ${saidByHand(sku)} has spaces around it. Name ${saidByHand(name)} has spaces around it.`)
     })
   )
@@ -503,7 +504,7 @@ describe("a stored reason longer than the result reads", () => {
         Str.repeat(10_000)('. Name "')
       ]
       const started = threadCpuUsage()
-      const read = yield* Effect.forEach(reasons, (reason) => readReason(reason), { concurrency: 1 })
+      const read = yield* Effect.forEach(reasons, (reason) => StoredReason.decodeEffect(reason), { concurrency: 1 })
       const took = threadCpuUsage(started)
       expect(A.every(read, (reason) => reason.length <= maxReason)).toBe(true)
       expect((took.user + took.system) / 1000).toBeLessThan(1000)
@@ -514,7 +515,7 @@ describe("a stored reason longer than the result reads", () => {
     "with no quoted value to shorten, is cut at its end to the length the result reads",
     [Arbitrary.schema(Unquoted)],
     Effect.fnUntraced(function* ([unquoted]): Effect.fn.Return<void, S.SchemaError> {
-      const read = yield* readReason(Str.repeat(unquoted.times)(unquoted.character))
+      const read = yield* StoredReason.decodeEffect(Str.repeat(unquoted.times)(unquoted.character))
       expect(read).toBe(`${copiesWithin(unquoted.character, maxReason - 1)}…`)
     }),
     { arbitrary: { runs: 50 } }

@@ -7,7 +7,6 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Command from "effect/cli/Command"
 import * as Digest from "effect/crypto/Digest"
@@ -25,8 +24,6 @@ import {
   AffectsInput,
   AffectsMatch,
   AffectsVerdict,
-  affectsRun,
-  affectsSentence,
   affectsVerdict
 } from "../src/commands/Check/CheckAffects.schema.ts"
 import { workspacePackages } from "../src/commands/Check/CheckChange.task.ts"
@@ -94,45 +91,47 @@ const reachedOf: (answer: AffectsVerdict) => ReadonlyArray<string> = AffectsVerd
 
 describe("check affects, on a small graph", () => {
   it.prop("ProfilePackage generates valid values", [Arbitrary.schema(ProfilePackage)], ([value]) => {
-    expect(S.is(ProfilePackage)(value)).toBe(true)
+    expect(ProfilePackage.is(value)).toBe(true)
   })
   it.prop("AffectsInput generates valid values", [Arbitrary.schema(AffectsInput)], ([value]) => {
-    expect(S.is(AffectsInput)(value)).toBe(true)
+    expect(AffectsInput.is(value)).toBe(true)
   })
   it.prop("AffectsMatch generates valid values", [Arbitrary.schema(AffectsMatch)], ([value]) => {
-    expect(S.is(AffectsMatch)(value)).toBe(true)
+    expect(AffectsMatch.is(value)).toBe(true)
   })
   it.prop("AffectsVerdict generates valid values", [Arbitrary.schema(AffectsVerdict)], ([value]) => {
-    expect(S.is(AffectsVerdict)(value)).toBe(true)
+    expect(AffectsVerdict.is(value)).toBe(true)
   })
 
   it("selects a subject's own file", () => {
     const answer = verdict(["packages/web/src/Screen.tsx"], {})
-    expect(affectsRun(answer)).toBe(true)
+    expect(AffectsVerdict.affectsRun(answer)).toBe(true)
     expect(matchesOf(answer)[0]?.why).toBe("@x/web, a subject")
   })
   it("selects a file of a workspace the subject depends on two steps down, and says so", () => {
     const answer = verdict(["packages/leaf/src/Rule.ts"], {})
-    expect(affectsRun(answer)).toBe(true)
+    expect(AffectsVerdict.affectsRun(answer)).toBe(true)
     expect(matchesOf(answer)[0]?.why).toBe("@x/leaf, which a subject depends on")
     expect(reachedOf(answer)).toEqual(["@x/web", "@x/middle", "@x/leaf"])
   })
   it("skips a workspace that depends on a subject's dependency but is not one, and a file outside every workspace", () => {
     const answer = verdict(["packages/other/src/Other.ts", "docs/guide.md"], {})
-    expect(affectsRun(answer)).toBe(false)
-    expect(affectsSentence(answer)).toBe(
+    expect(AffectsVerdict.affectsRun(answer)).toBe(false)
+    expect(AffectsVerdict.affectsSentence(answer)).toBe(
       "skips: none of 2 changed files since 12345678 is in the 3 workspaces it reaches or on the always-run list."
     )
   })
   it("reads a file as the innermost workspace's: a nested workspace is not its parent folder's", () => {
-    expect(affectsRun(verdict(["packages/web/nested/src/Deep.ts"], {}))).toBe(false)
-    expect(affectsRun(verdict(["packages/web/nested/src/Deep.ts"], { subjects: ["@x/nested"] }))).toBe(true)
+    expect(AffectsVerdict.affectsRun(verdict(["packages/web/nested/src/Deep.ts"], {}))).toBe(false)
+    expect(AffectsVerdict.affectsRun(verdict(["packages/web/nested/src/Deep.ts"], { subjects: ["@x/nested"] }))).toBe(
+      true
+    )
   })
   it("selects what every install reads: the lockfile, a kept package, a patch and bun's settings", () => {
     for (const file of ["bun.lock", "vendor/alchemy/a.tgz", "packages/patches/a.patch", "bunfig.toml"]) {
       expect(matchesOf(verdict([file], {}))[0]?.why).toMatch(/^every install reads /)
     }
-    expect(affectsRun(verdict(["vendorish/file"], {}))).toBe(false)
+    expect(AffectsVerdict.affectsRun(verdict(["vendorish/file"], {}))).toBe(false)
   })
   it("selects what decides a skip: a workspace's manifest, a workflow and the commands that answer", () => {
     for (const file of [
@@ -146,13 +145,13 @@ describe("check affects, on a small graph", () => {
   })
   it("runs and says why when a subject names no workspace, so a rename never turns the job off", () => {
     const answer = verdict(["packages/leaf/src/Rule.ts"], { subjects: ["@x/web", "@x/renamed"] })
-    expect(affectsRun(answer)).toBe(true)
+    expect(AffectsVerdict.affectsRun(answer)).toBe(true)
     expect(unknownOf(answer)).toEqual(["@x/renamed"])
     expect(matchesOf(answer)[0]?.file).toBe("packages/leaf/src/Rule.ts")
-    expect(affectsSentence(answer)).toContain("no workspace is named @x/renamed")
+    expect(AffectsVerdict.affectsSentence(answer)).toContain("no workspace is named @x/renamed")
   })
   it("skips an empty change", () => {
-    expect(affectsRun(verdict([], {}))).toBe(false)
+    expect(AffectsVerdict.affectsRun(verdict([], {}))).toBe(false)
   })
 })
 
@@ -194,7 +193,7 @@ layer(here)("check affects, on this repository with the CI job's subjects", (it)
         "packages/access/host/src/Auth.config.ts"
       ]) {
         const answer = yield* decide([file])
-        expect(affectsRun(answer), file).toBe(true)
+        expect(AffectsVerdict.affectsRun(answer), file).toBe(true)
         expect(matchesOf(answer)[0]?.why, file).toMatch(/, a subject$/)
       }
     })
@@ -203,7 +202,7 @@ layer(here)("check affects, on this repository with the CI job's subjects", (it)
     "selects a change to a package the subjects reach only through another",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const answer = yield* decide(["packages/foundation/primitive/types/src/index.ts"])
-      expect(affectsRun(answer)).toBe(true)
+      expect(AffectsVerdict.affectsRun(answer)).toBe(true)
       expect(matchesOf(answer)[0]?.why).toBe("@beep/types, which a subject depends on")
       const packages = yield* workspaces()
       // Transitive: no subject names it among its own dependencies.
@@ -222,7 +221,7 @@ layer(here)("check affects, on this repository with the CI job's subjects", (it)
         "docs/verify.md",
         "goals/repository-acceptance/PLAN.md"
       ])
-      expect(affectsRun(answer), affectsSentence(answer)).toBe(false)
+      expect(AffectsVerdict.affectsRun(answer), AffectsVerdict.affectsSentence(answer)).toBe(false)
     })
   )
 })

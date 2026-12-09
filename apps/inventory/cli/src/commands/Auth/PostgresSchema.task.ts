@@ -9,7 +9,6 @@ import * as Console from "effect/Console"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
-import * as Formatter from "effect/Formatter"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
@@ -20,6 +19,8 @@ import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import { getSchema } from "better-auth/db"
 import { generateDrizzleJson, generateMigration } from "drizzle-kit/api-postgres"
+
+import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 
 import { AuthStore, composeAuth } from "@inventory/access-host/AuthComposition"
 import { authOptions } from "@inventory/access-host/AuthOptions"
@@ -35,8 +36,6 @@ import { temporaryPostgres } from "./TemporaryPostgres.resource.ts"
 
 const migrations = "../../packages/infra/auth-integration/postgres"
 const migrationFolder = /^\d{14}_.+$/
-const failed = (operation: string) => (cause: unknown) =>
-  CommandFailed.make({ message: `${operation}: ${Formatter.format(cause)}` })
 
 const snapshot = S.fromJsonString(
   S.Struct({
@@ -48,7 +47,7 @@ const snapshot = S.fromJsonString(
     prevIds: S.NonEmptyArray(S.String.check(S.isUUID())),
     ddl: S.Array(S.JsonObject)
   })
-)
+).pipe(withStatics((schema) => ({ decodeEffect: S.decodeEffect(schema) })))
 
 /** Checks each migration on fresh PostgreSQL and compares the latest snapshot to the table declarations. */
 export const checkPostgresSchema = Effect.fn("auth.checkPostgresSchema")(function* (
@@ -58,33 +57,33 @@ export const checkPostgresSchema = Effect.fn("auth.checkPostgresSchema")(functio
   const fs = yield* FileSystem.FileSystem
   const entries = yield* fs
     .readDirectory(app.file(migrations))
-    .pipe(Effect.mapError(failed("Read the PostgreSQL migrations")))
+    .pipe(CommandFailed.mapOperationError("Read the PostgreSQL migrations"))
   const folders = A.sort(
     A.filter(entries, (entry) => migrationFolder.test(entry)),
     Order.String
   )
   const latest = yield* Effect.fromOption(A.last(folders)).pipe(
-    Effect.mapError(failed("No PostgreSQL migration found"))
+    CommandFailed.mapOperationError("No PostgreSQL migration found")
   )
   const pool = yield* temporaryPostgres
   for (const folder of folders) {
     const path = app.file(migrations, folder, "migration.sql")
-    const sql = yield* fs.readFileString(path).pipe(Effect.mapError(failed(`Read ${path}`)))
-    yield* Effect.tryPromise({ try: () => pool.query(sql), catch: failed(`Apply ${path}`) })
+    const sql = yield* fs.readFileString(path).pipe(CommandFailed.mapOperationError(`Read ${path}`))
+    yield* Effect.tryPromise({ try: () => pool.query(sql), catch: CommandFailed.fromOperationError(`Apply ${path}`) })
   }
   const stored = yield* fs
     .readFileString(app.file(migrations, latest, "snapshot.json"))
     .pipe(
-      Effect.flatMap(S.decodeEffect(snapshot)),
-      Effect.mapError(failed(`Read the PostgreSQL snapshot for ${latest}`))
+      Effect.flatMap(snapshot.decodeEffect),
+      CommandFailed.mapOperationError(`Read the PostgreSQL snapshot for ${latest}`)
     )
   const declared = yield* Effect.tryPromise({
     try: () => generateDrizzleJson({ ...schema, directoryLink }),
-    catch: failed("Read the PostgreSQL table declarations")
+    catch: CommandFailed.fromOperationError("Read the PostgreSQL table declarations")
   })
   const drift = yield* Effect.tryPromise({
     try: () => generateMigration(stored, declared),
-    catch: failed("Compare the PostgreSQL snapshots")
+    catch: CommandFailed.fromOperationError("Compare the PostgreSQL snapshots")
   })
   const secret = Redacted.make(SecureRandom.uuidV4Unsafe())
   const options = composeAuth({

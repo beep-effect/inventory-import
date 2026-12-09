@@ -16,6 +16,8 @@ import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { act } from "@inventory/review/Draft/Act.rules"
 import { fixableBy } from "@inventory/review/Draft/Standing.rules"
 import { Action } from "@inventory/review/Draft/values/Action.value"
@@ -33,15 +35,20 @@ import before from "../fixtures/draft-before-the-move.txt?raw"
 /** These rule-only cases declare no drawing columns; the same domain is reused between decisions. */
 const reviewColumns: ReadonlyArray<ReviewColumn> = []
 
-const asText = S.fromJsonString(SavedProgress)
+const asText = S.fromJsonString(SavedProgress).pipe(
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema),
+    encodeEffect: S.encodeEffect(schema)
+  }))
+)
 
 describe("a draft saved by the build before the move", () => {
   it.effect(
     "decodes, and encodes back to the same bytes",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const progress = yield* S.decodeEffect(asText)(before)
+      const progress = yield* asText.decodeEffect(before)
       expect(progress.step).toBe("review")
-      const again = yield* S.encodeEffect(asText)(progress)
+      const again = yield* asText.encodeEffect(progress)
       expect(again).toBe(before)
     })
   )
@@ -49,7 +56,7 @@ describe("a draft saved by the build before the move", () => {
   it.effect(
     "gives the region the same decisions and the same undo and redo history",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const progress = yield* S.decodeEffect(asText)(before)
+      const progress = yield* asText.decodeEffect(before)
       assertTrue(O.isSome(progress.review), "expected a present test value")
       const review = progress.review.value
       const state = restoredReview(review)
@@ -102,10 +109,10 @@ it.effect(
     const decision: ReviewDecision.Encoded = { place: open, accepted: [""], reverted: [], edits: {} }
     const flags = toFlags(decision)
     expect(flags).toEqual({ accepted: [""] })
-    const failure = yield* Effect.flip(S.decodeEffect(ReviewDecisionFromFlags)(flags))
+    const failure = yield* Effect.flip(ReviewDecisionFromFlags.decodeEffect(flags))
     expect(S.isSchemaError(failure)).toBe(true)
     const invalid = ReviewDecision.make(decision, { disableChecks: true })
-    const encodingFailure = yield* Effect.flip(S.encodeEffect(ReviewDecisionFromFlags)(invalid))
+    const encodingFailure = yield* Effect.flip(ReviewDecisionFromFlags.encodeEffect(invalid))
     expect(S.isSchemaError(encodingFailure)).toBe(true)
   })
 )
@@ -114,10 +121,10 @@ describe("the row place", () => {
   it.effect(
     "reads a kept row the person then left out, and putting it back keeps it",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const decision = yield* S.decodeEffect(ReviewDecisionFromFlags)({ out: true, kept: true })
+      const decision = yield* ReviewDecisionFromFlags.decodeEffect({ out: true, kept: true })
       expect(decision.place).toEqual({ kind: "LeftOut", wasKept: true })
       expect(putBack(decision.place).kind).toBe("Kept")
-      const flags = yield* S.encodeEffect(ReviewDecisionFromFlags)(decision)
+      const flags = yield* ReviewDecisionFromFlags.encodeEffect(decision)
       expect(flags).toEqual({ out: true, kept: true })
     })
   )
@@ -134,9 +141,9 @@ describe("the row place", () => {
         expect([isLeftOut(place), isKept(place)]).toEqual([out, keptHere])
         const decision = ReviewDecision.make({ place })
         expect(toFlags(decision)).toEqual(flags)
-        const encoded = yield* S.encodeEffect(ReviewDecisionFromFlags)(decision)
+        const encoded = yield* ReviewDecisionFromFlags.encodeEffect(decision)
         expect(encoded).toEqual(flags)
-        const back = yield* S.decodeEffect(ReviewDecisionFromFlags)(encoded)
+        const back = yield* ReviewDecisionFromFlags.decodeEffect(encoded)
         expect(back.place).toEqual(place)
       }
     })
@@ -160,7 +167,7 @@ describe("the row place", () => {
   it.effect(
     "writes an empty decision as an empty object, as drafts always held it",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const flags = yield* S.encodeEffect(ReviewDecisionFromFlags)(ReviewDecision.make({}))
+      const flags = yield* ReviewDecisionFromFlags.encodeEffect(ReviewDecision.make({}))
       expect(flags).toEqual({})
     })
   )

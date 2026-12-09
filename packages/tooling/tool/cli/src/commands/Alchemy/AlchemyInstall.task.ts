@@ -24,7 +24,6 @@ import * as Formatter from "effect/Formatter"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
-import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as ChildProcess from "effect/process/ChildProcess"
@@ -34,7 +33,7 @@ import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { readEntries, readLine } from "../../Text.schema.ts"
 import type { Pin } from "./Alchemy.schema.ts"
-import { InstalledManifest, ProxyAsked, proxyVerdictWords } from "./Alchemy.schema.ts"
+import { InstalledManifest, ProxyAsked, ProxyVerdict } from "./Alchemy.schema.ts"
 import { lockEntry, registryHost } from "./AlchemyPin.rules.ts"
 import { RefusingProxy } from "./RefusingProxy.service.ts"
 
@@ -79,10 +78,6 @@ export const inTerminal = Effect.fn("AlchemyInstall.inTerminal")(function* ({
     )
 })
 
-/** A file system failure as the sentence that stops the install. */
-const unusable = (path: string) => (cause: unknown) =>
-  RepoError.make({ path, message: `${path} could not be copied: ${Formatter.format(cause)}` })
-
 /** Every file git would commit, copied under `tree`, a link as a link; one git lists that is not there is left out. */
 const copied = Effect.fn("AlchemyInstall.copied")(function* (
   tree: string
@@ -102,12 +97,14 @@ const copied = Effect.fn("AlchemyInstall.copied")(function* (
       const target = repo.join(tree, path)
       const info = yield* fs.lstat(source).pipe(Effect.option)
       if (O.isNone(info) || (info.value.type !== "File" && info.value.type !== "SymbolicLink")) return
-      yield* fs.makeDirectory(repo.dirname(target), { recursive: true }).pipe(Effect.mapError(unusable(path)))
+      yield* fs
+        .makeDirectory(repo.dirname(target), { recursive: true })
+        .pipe(Effect.mapError(RepoError.fromProofCopyError(path)))
       if (info.value.type === "SymbolicLink") {
-        const link = yield* fs.readLink(source).pipe(Effect.mapError(unusable(path)))
-        return yield* fs.symlink(link, target).pipe(Effect.mapError(unusable(path)))
+        const link = yield* fs.readLink(source).pipe(Effect.mapError(RepoError.fromProofCopyError(path)))
+        return yield* fs.symlink(link, target).pipe(Effect.mapError(RepoError.fromProofCopyError(path)))
       }
-      return yield* fs.copyFile(source, target).pipe(Effect.mapError(unusable(path)))
+      return yield* fs.copyFile(source, target).pipe(Effect.mapError(RepoError.fromProofCopyError(path)))
     }),
     { concurrency: 16, discard: true }
   )
@@ -115,7 +112,6 @@ const copied = Effect.fn("AlchemyInstall.copied")(function* (
 
 /** A value an installed manifest holds, as the script's f-string printed it. */
 /** Two requests the proxy was sent alike: the same verdict, for the same host. */
-const sameAsked = S.toEquivalence(ProxyAsked)
 
 /** The requests in the order the run lists them: by verdict, then by host. */
 const byVerdictThenHost: Order.Order<ProxyAsked> = Order.combine(
@@ -145,7 +141,7 @@ export const installWithoutRegistry = Effect.fn("AlchemyInstall.installWithoutRe
   const fs = yield* FileSystem.FileSystem
   const work = yield* fs
     .makeTempDirectoryScoped({ prefix: "alchemy-install-" })
-    .pipe(Effect.mapError(unusable("a temporary folder")))
+    .pipe(Effect.mapError(RepoError.fromProofCopyError("a temporary folder")))
   const proxy = yield* RefusingProxy.use((service) => service.open)
   const tree = repo.join(work, "tree")
   yield* copied(tree)
@@ -167,12 +163,12 @@ export const installWithoutRegistry = Effect.fn("AlchemyInstall.installWithoutRe
     }
   })
   const asked = yield* proxy.asked
-  const counted = A.sort(A.dedupeWith(asked, sameAsked), byVerdictThenHost)
+  const counted = A.sort(A.dedupeWith(asked, ProxyAsked.equivalence), byVerdictThenHost)
   yield* Effect.forEach(
     counted,
     (one) => {
-      const count = A.length(A.filter(asked, (other) => sameAsked(one, other)))
-      return Console.error(`  ${proxyVerdictWords(one.verdict)}: ${one.host} (${count})`)
+      const count = A.length(A.filter(asked, (other) => ProxyAsked.equivalence(one, other)))
+      return Console.error(`  ${ProxyVerdict.proxyVerdictWords(one.verdict)}: ${one.host} (${count})`)
     },
     { concurrency: 1, discard: true }
   )

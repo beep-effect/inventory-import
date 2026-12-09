@@ -16,6 +16,7 @@ import type { AccessPorts } from "./Access.ports.ts"
 import type { MemoryMembership } from "./AccessState.memory.ts"
 import { AccessMemoryRef, AccessMemoryState, SeedAccount, emptyTable } from "./AccessState.memory.ts"
 import { AuditTrailStore } from "./Activity/AuditTrailStore.port.ts"
+import { GroupStore } from "./People/GroupStore.port.ts"
 import { PeopleStore } from "./People/PeopleStore.port.ts"
 import { MemberDirectory } from "./Session/MemberDirectory.port.ts"
 import { $I } from "./internal/identity.ts"
@@ -79,7 +80,9 @@ export class AccessSeedInput extends S.Opaque<AccessSeedInput, { readonly brand:
       description: "The twin seed boundary, normalizing account keys and filling absent tables"
     })
   )
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(this)
+}
 
 export declare namespace AccessSeedInput {
   /**
@@ -108,10 +111,10 @@ export type AccessSeed = AccessSeedInput.Encoded
  * @category constructors
  */
 export const accessMemory = (seed?: AccessSeedInput.Encoded): Layer.Layer<AccessPorts | AccessMemoryRef> =>
-  Layer.mergeAll(MemberDirectory.memory, PeopleStore.memory, AuditTrailStore.memory).pipe(
+  Layer.mergeAll(MemberDirectory.memory, PeopleStore.memory, GroupStore.memory, AuditTrailStore.memory).pipe(
     Layer.provideMerge(
       Layer.unwrap(
-        S.decodeEffect(AccessSeedInput)({ ...seed }).pipe(
+        AccessSeedInput.decodeEffect({ ...seed }).pipe(
           Effect.catchTag("SchemaError", () => Effect.die(Invariant.make({ message: "Invalid access memory seed" }))),
           Effect.map((state) => AccessMemoryRef.layer(AccessMemoryState.make(state)))
         )

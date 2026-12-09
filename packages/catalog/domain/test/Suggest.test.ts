@@ -14,6 +14,8 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as TestSchema from "effect/testing/TestSchema"
 
+import { UnknownValue } from "@beep/schema/Wire"
+
 import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import { ColumnPick } from "@inventory/catalog-contract/Import/values/ColumnPick.value"
@@ -137,7 +139,7 @@ it("keeps a valid name beside an empty trimmed name and an overlong name", () =>
     decisions: {},
     storedItems: []
   })
-  const answer = S.decodeOption(SuggestAnswer)({
+  const answer = SuggestAnswer.decodeOption({
     names: [
       { rowNumber: 2, name: "Oak crate" },
       { rowNumber: 3, name: "   " },
@@ -191,7 +193,7 @@ it.effect(
       basis: ProposalEvidence.cases.Legacy.make({ text: "Earlier column suggestion" })
     })
     const source = { table, review: current, suggestions: [earlier, pendingColumn] }
-    const answer = yield* S.decodeEffect(SuggestAnswer)({
+    const answer = yield* SuggestAnswer.decodeEffect({
       names: [],
       categories: [
         { rowNumber: 6, category: "components" },
@@ -231,7 +233,7 @@ it.effect(
       ],
       unusedHeadings: [{ heading: "Stock now", filled: 5, examples: ["10", "200", "40"] }]
     }
-    const expected = yield* S.encodeEffect(S.fromJsonString(S.Unknown))(wire)
+    const expected = yield* UnknownValue.FromJson.encodeEffect(wire)
     yield* new TestSchema.Asserts(S.fromJsonString(SuggestDigest)).encoding().succeedEffect(asked, expected)
   })
 )

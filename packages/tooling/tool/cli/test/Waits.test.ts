@@ -53,7 +53,7 @@ const places = (report: Report) =>
   A.map(printed(report), (line) => O.getOrElse(A.head(Str.split("  ")(line)), () => line))
 
 const notRead =
-  "apps/ and packages/ are read but the kit's hashed files; no path is excepted; the files in ledgers/waits.json are listed"
+  "apps/ and packages/ and scratchpad/ are read but the kit's hashed files; no path is excepted; the files in ledgers/waits.json are listed"
 
 const clean = `out: waits:check OK  no test waits in real time and no source reads the wall clock (${notRead})`
 
@@ -226,7 +226,7 @@ describe("laws waits", () => {
         inRepositoryWith({ after: {}, exceptions })
       )
       expect(printed(kept)).toEqual([
-        "out: waits:check OK  no test waits in real time and no source reads the wall clock (apps/ and packages/ are read but the kit's hashed files; packages/x/test/Swr.test.ts, packages/y/test/ are excepted; the files in ledgers/waits.json are listed)"
+        "out: waits:check OK  no test waits in real time and no source reads the wall clock (apps/ and packages/ and scratchpad/ are read but the kit's hashed files; packages/x/test/Swr.test.ts, packages/y/test/ are excepted; the files in ledgers/waits.json are listed)"
       ])
       const stale = yield* inTree(
         { "packages/x/test/Swr.test.ts": 'Effect.sleep("1 second")\n' },

@@ -13,6 +13,8 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { decodeJsonc } from "../../Text.schema.ts"
@@ -64,7 +66,9 @@ class EffectPluginPolicy extends S.Opaque<EffectPluginPolicy, { readonly brand: 
     overrides: S.Tuple([]),
     diagnosticSeverity: S.Record(S.String, S.String)
   }).pipe($I.annotate("EffectPluginPolicy", { description: "Shared Effect plugin options required by the repository" }))
-) {}
+) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(EffectPluginPolicy)
+}
 
 class EffectDiagnosticInventory extends S.Opaque<EffectDiagnosticInventory, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -84,7 +88,13 @@ class EffectDiagnosticReport extends S.Opaque<EffectDiagnosticReport, { readonly
   }).pipe(
     $I.annotate("EffectDiagnosticReport", { description: "Machine-readable Effect diagnostics and file coverage" })
   )
-) {}
+) {
+  static readonly FromJson = S.fromJsonString(EffectDiagnosticReport).pipe(
+    withStatics((codec) => ({
+      decodeEffect: S.decodeEffect(codec)
+    }))
+  )
+}
 
 const checkProfile = Effect.fn("EffectProjects.profile")(function* (): Effect.fn.Return<void, RepoError, Repo> {
   const repo = yield* Repo
@@ -97,7 +107,7 @@ const checkProfile = Effect.fn("EffectProjects.profile")(function* (): Effect.fn
       message: "Declare exactly one Effect plugin directly in the shared profile"
     })
   }
-  const { diagnosticSeverity } = yield* S.decodeUnknownEffect(EffectPluginPolicy)(plugins[0]).pipe(
+  const { diagnosticSeverity } = yield* EffectPluginPolicy.decodeUnknownEffect(plugins[0]).pipe(
     Effect.mapError((error) => RepoError.make({ path: profile, message: error.message }))
   )
   const schema = yield* repo.text(repo.join(repo.root, engineSchema))
@@ -172,7 +182,7 @@ const checkProject = Effect.fn("EffectProjects.project")(function* (
     ["diagnostics", "--project", file, "--format", "json", "--list-files"],
     { env: { GOMAXPROCS: "2" } }
   )
-  const report = yield* S.decodeEffect(S.fromJsonString(EffectDiagnosticReport))(answer.stdout).pipe(
+  const report = yield* EffectDiagnosticReport.FromJson.decodeEffect(answer.stdout).pipe(
     Effect.mapError((error) =>
       RepoError.make({
         path: file,
@@ -288,7 +298,21 @@ export const checkEffectProjects = Effect.fn("EffectProjects.check")(function* (
     }),
     { concurrency: 1 }
   )
-  const checked = yield* Effect.forEach(projects, ([file]) => checkProject(file), { concurrency: 2 })
+  // Every project runs to its end, so one failing project never hides another's findings.
+  const results = yield* Effect.forEach(projects, ([file]) => Effect.result(checkProject(file)), { concurrency: 2 })
+  const [checked, failed] = A.separate(results)
+  if (A.isReadonlyArrayNonEmpty(failed)) {
+    const [first] = failed
+    return yield* failed.length === 1
+      ? first
+      : RepoError.make({
+          path: first.path,
+          message: `${failed.length} of ${projects.length} Effect diagnostics projects failed.\n\n${A.join(
+            A.map(failed, (error) => `${error.path}: ${error.message}`),
+            "\n\n"
+          )}`
+        })
+  }
   const covered = HashSet.fromIterable(A.flatten(checked))
   const missing = A.filter(sources, (file) => !HashSet.has(covered, file))
   if (A.isReadonlyArrayNonEmpty(missing)) {

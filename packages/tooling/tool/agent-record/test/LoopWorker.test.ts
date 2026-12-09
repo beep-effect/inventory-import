@@ -69,13 +69,13 @@ layer(Layer.mergeAll(NodeServices.layer, FetchHttpClient.layer))("the Worker's l
         (mf) => Effect.promise(() => mf.dispose())
       )
       const url = (yield* Effect.promise(() => worker.ready)).origin
-      const candidate = yield* S.decodeEffect(ReplayCandidate)(sample)
-      const repository = yield* S.decodeEffect(RepositoryName)("example/widgets")
+      const candidate = yield* ReplayCandidate.decodeEffect(sample)
+      const repository = yield* RepositoryName.decodeEffect("example/widgets")
 
       const store = yield* workerStore({ url, credential: Redacted.make(loop) })
       const first = yield* store.put(candidate)
       expect(first).toBe(PutResult.Enum.Written)
-      const changed = yield* S.decodeEffect(ReplayCandidate)({ ...sample, transcript: "another cut" })
+      const changed = yield* ReplayCandidate.decodeEffect({ ...sample, transcript: "another cut" })
       const second = yield* store.put(changed)
       expect(second).toBe(PutResult.Enum.AlreadyStored)
       const keys = yield* store.keys(repository)
@@ -89,7 +89,7 @@ layer(Layer.mergeAll(NodeServices.layer, FetchHttpClient.layer))("the Worker's l
       yield* Effect.promise(() => bucket.put(erasedSessionMark(candidate.session), ""))
       const erased = yield* store.get(candidateKey(candidate))
       expect(erased).toEqual(O.none())
-      const outside = yield* S.decodeEffect(ObjectKey)("evidence/octocat/invented/run/file.seg")
+      const outside = yield* ObjectKey.decodeEffect("evidence/octocat/invented/run/file.seg")
       const refusedOutside = yield* Effect.match(store.get(outside), {
         onFailure: () => "refused",
         onSuccess: () => "accepted"

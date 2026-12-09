@@ -2,6 +2,7 @@
   "id": "inventory-local",
   "hosts": ["localhost:5173"],
   "apiHost": "localhost:5173",
+  "apiPaths": ["/api/"],
   "graphqlPaths": [],
   "denyPaths": ["/api/auth"],
   "rules": [
@@ -24,8 +25,15 @@
     "actionIntervalMs": 1000
   },
   "capture": {
+    "session": {
+      "startUrl": "http://localhost:5173/",
+      "landingUrl": "http://localhost:5173/",
+      "signedInSelector": "button[aria-label$='. Theme and sign out']",
+      "landingSurface": "Inventory workspace"
+    },
     "recordHosts": ["localhost:5173"],
-    "denyRoutes": ["/sign-in"],
+    "requestHeaders": ["x-reader-time-zone", "x-page-member"],
+    "denyRoutes": ["/sign-in", "/api/v1/identity/session"],
     "denyDialogs": [],
     "maskFields": ["input[type=password]", "input[autocomplete=one-time-code]"]
   },

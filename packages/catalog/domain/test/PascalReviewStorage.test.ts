@@ -16,17 +16,17 @@ it.effect(
   "reads the original group patch and its standing without rewriting the text a person typed",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
     const legacy = '[{"kind":"stored","choice":"replace"},{"kind":"edit","column":"name","value":"replace"}]'
-    const patches = yield* S.decodeEffect(GroupPatches)(legacy)
+    const patches = yield* GroupPatches.decodeEffect(legacy)
     expect(patches).toEqual([
       { kind: "Stored", choice: "Replace" },
       { kind: "Edit", column: "name", value: "replace" }
     ])
-    const stored = yield* S.encodeEffect(GroupPatches)(patches)
+    const stored = yield* GroupPatches.encodeEffect(patches)
     expect(stored).toBe('[{"kind":"Stored","choice":"Replace"},{"kind":"Edit","column":"name","value":"replace"}]')
 
-    const standing = yield* S.decodeEffect(ActStanding)({ kind: "undone", at: 4 })
+    const standing = yield* ActStanding.decodeEffect({ kind: "undone", at: 4 })
     expect(standing).toEqual({ kind: "Undone", at: 4 })
-    const standingOnDisk = yield* S.encodeEffect(ActStanding)(standing)
+    const standingOnDisk = yield* ActStanding.encodeEffect(standing)
     expect(standingOnDisk).toEqual({ kind: "Undone", at: 4 })
   })
 )
@@ -34,8 +34,8 @@ it.effect(
 it.effect(
   "reads historical decision flags with the same keep and typed value",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-    const decoded = yield* S.decodeEffect(FlagsText)('{"edits":{"name":"keep"},"stored":"keep"}')
-    const canonical = yield* S.encodeEffect(FlagsText)(decoded)
+    const decoded = yield* FlagsText.decodeEffect('{"edits":{"name":"keep"},"stored":"keep"}')
+    const canonical = yield* FlagsText.encodeEffect(decoded)
     expect(canonical).toBe('{"edits":{"name":"keep"},"stored":"Keep"}')
   })
 )

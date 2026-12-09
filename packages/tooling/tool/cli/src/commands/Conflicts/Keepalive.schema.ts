@@ -11,6 +11,8 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "../../internal/identity.ts"
 
 /**
@@ -56,7 +58,23 @@ export const KeepaliveStep = S.TaggedUnion({
   $I.annotate("KeepaliveStep", {
     description:
       "What the install does with git's SSH command: write the keepalive, find it there, or leave another value alone"
-  })
+  }),
+  withStatics((schema) => ({
+    /**
+     * What the install's one line says of the keepalive, once the step is done: the value written, or the value left with
+     * what to add to it for OpenSSH; nothing when the keepalive was already there.
+     *
+     * @category formatting
+     */
+    keepaliveClause: schema.match({
+      Write: () => O.some(`${keepaliveKey} set to ${keepaliveCommand}, the keepalive a push needs while its hook runs`),
+      AlreadySet: () => O.none(),
+      LeaveOther: ({ found }) =>
+        O.some(
+          `${keepaliveKey} left as it is (${Str.isEmpty(found) ? "empty" : found}): for OpenSSH, add ${keepaliveOptions} to it for the keepalive a push needs while its hook runs`
+        )
+    })
+  }))
 )
 export type KeepaliveStep = typeof KeepaliveStep.Type
 export declare namespace KeepaliveStep {
@@ -154,18 +172,3 @@ export const keepaliveStepOf = (reading: O.Option<string>): KeepaliveStep =>
           : KeepaliveStep.cases.LeaveOther.make({ found })
     })
   )
-
-/**
- * What the install's one line says of the keepalive, once the step is done: the value written, or the value left with
- * what to add to it for OpenSSH; nothing when the keepalive was already there.
- *
- * @category formatting
- */
-export const keepaliveClause: (step: KeepaliveStep) => O.Option<string> = KeepaliveStep.match({
-  Write: () => O.some(`${keepaliveKey} set to ${keepaliveCommand}, the keepalive a push needs while its hook runs`),
-  AlreadySet: () => O.none(),
-  LeaveOther: ({ found }) =>
-    O.some(
-      `${keepaliveKey} left as it is (${Str.isEmpty(found) ? "empty" : found}): for OpenSSH, add ${keepaliveOptions} to it for the keepalive a push needs while its hook runs`
-    )
-})

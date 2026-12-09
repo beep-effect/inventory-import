@@ -59,7 +59,9 @@ describe("stored JSON", () => {
       const Choices = MappingChoice.pipe(S.Array, S.fromJsonString)
       yield* sameBytes('[{"field":"reorderPoint","column":1,"by":"Person","at":12}]', Choices)
       // A choice stored before a match named its revision is read as made before every decision.
-      const older = yield* S.decodeEffect(Choices)('[{"field":"reorderPoint","column":1,"by":"Person"}]')
+      const older = yield* MappingChoice.Collection.FromJson.decodeEffect(
+        '[{"field":"reorderPoint","column":1,"by":"Person"}]'
+      )
       expect(older).toEqual([{ field: "reorderPoint", column: O.some(1), by: "Person", at: 0 }])
       yield* sameBytes(headJson, StagedHeadJson)
       yield* sameBytes(rowJson, S.fromJsonString(StagedRow))
@@ -86,10 +88,10 @@ describe("stocking", () => {
       }
       // The pair the table's CHECK refuses: on the wire the day is dropped with the case that cannot hold it, and a
       // discontinued item with no day is refused.
-      const activeWithDay = yield* S.decodeUnknownEffect(Stocking)({ kind: "Active", on: "2025-02-26" })
-      const written = yield* S.encodeEffect(Stocking)(activeWithDay)
+      const activeWithDay = yield* Stocking.decodeUnknownEffect({ kind: "Active", on: "2025-02-26" })
+      const written = yield* Stocking.encodeEffect(activeWithDay)
       expect(written).toEqual({ kind: "Active" })
-      const noDay = yield* Effect.isFailure(S.decodeUnknownEffect(Stocking)({ kind: "Discontinued" }))
+      const noDay = yield* Effect.isFailure(Stocking.decodeUnknownEffect({ kind: "Discontinued" }))
       expect(noDay).toBe(true)
     })
   )

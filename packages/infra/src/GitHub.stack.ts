@@ -54,6 +54,7 @@ import {
   cacheSettingsOf,
   cacheTeam,
   cacheTeamVariable,
+  cacheWriteBranches,
   cacheWriteEnvironment,
   cacheWriteTokenVariable
 } from "./TurboCache.rules.ts"
@@ -108,12 +109,33 @@ const repositorySecrets: ReadonlyArray<string> = [
  */
 const requiredChecks = ["Check, test and build", "Proofs and search of the model", "Not held"] as const
 
-/** GitHub's id of the repository role "admin", the one actor that may bypass the rule on `main`. */
+/** GitHub's id of the repository role "admin", the one actor that may bypass the release rules. */
 const adminRole = 5
 
-/** The one bypass every ruleset here but the reference point's has: an admin, always. */
+/**
+ * The one bypass the release rulesets have: an admin, always. Neither `main` nor the reference point has one, and the
+ * merge queue's branches have the queue's own.
+ */
 const adminBypass: NonNullable<GitHub.RulesetProps["bypassActors"]> = [
   { actorType: "RepositoryRole", actorId: adminRole, bypassMode: "always" }
+]
+
+/**
+ * GitHub's id of the GitHub Merge Queue app, as the bypass actors GitHub suggests for this repository's rulesets name
+ * it. The app has no public page in GitHub's API, so this is where the id is read.
+ */
+const mergeQueueApp = 262318
+
+/**
+ * The branches the merge queue makes for its groups, of every base (`gh-readonly-queue/main/pr-<n>-<sha>`). The
+ * trailing `/*` is needed: in GitHub's ref patterns a trailing `**` does not cross a `/`, so `gh-readonly-queue/**`
+ * alone matches no group's branch, and a person's push of one is never evaluated.
+ */
+const mergeQueueBranches = "gh-readonly-queue/**/*"
+
+/** The one bypass of the merge queue's branches: the queue itself, always. */
+const mergeQueueBypass: NonNullable<GitHub.RulesetProps["bypassActors"]> = [
+  { actorType: "Integration", actorId: mergeQueueApp, bypassMode: "always" }
 ]
 
 /**
@@ -318,12 +340,13 @@ export const github = Effect.gen(function* () {
       name: cacheReadTokenVariable,
       value: cache.value.read
     })
-    // The write token only here: a job takes this environment on a push to main alone, and the environment refuses
-    // any other ref, so a pull request's copy of the workflow cannot name it into its run.
+    // The write token only here: a job takes this environment on a merge group, or on a push to main the merge queue
+    // did not make, and the environment refuses any ref but main and the queue's own branches
+    // (`gh-readonly-queue/main/*`), so a pull request's copy of the workflow cannot name it into its run.
     const cacheWrite = yield* GitHub.Environment("TurboCacheWrite", {
       ...repository,
       name: cacheWriteEnvironment,
-      deploymentBranchPolicy: { customBranchPolicies: ["main"] }
+      deploymentBranchPolicy: { customBranchPolicies: [...cacheWriteBranches] }
     })
     yield* GitHub.Secret("TurboCacheWriteToken", {
       ...repository,
@@ -344,14 +367,15 @@ export const github = Effect.gen(function* () {
     deleteBranchOnMerge: true
   })
 
-  // Decision I7: the rule on main, as code, with the admin bypass that is the way out of a check that never ran.
+  // The rule on main, as code. No one bypasses it, an admin neither: a bypass lets a pull request whose checks are
+  // red merge, so a drain is a deliberate edit of the ruleset.
+  // decision: 2026-12-05-main-has-no-bypass
   yield* GitHub.Ruleset("Main", {
     ...repository,
     name: "main",
     target: "branch",
     enforcement: "active",
     conditions: { include: ["~DEFAULT_BRANCH"] },
-    bypassActors: adminBypass,
     pullRequest: { requiredApprovingReviewCount: 0 },
     mergeQueue: { mergeMethod: "MERGE", maxEntriesToBuild: 5, groupingStrategy: "ALLGREEN" },
     requiredStatusChecks: {
@@ -397,6 +421,20 @@ export const github = Effect.gen(function* () {
     conditions: { include: ["refs/heads/reference"] },
     deletion: true,
     nonFastForward: true
+  })
+
+  // The merge queue's branches may use the cache's write environment, so only the queue makes or moves them: a person
+  // who could push one could run a workflow with the write token. The queue is the only actor that bypasses, and
+  // deleting is left to it as before.
+  yield* GitHub.Ruleset("MergeQueueBranches", {
+    ...repository,
+    name: "merge queue branches",
+    target: "branch",
+    enforcement: "active",
+    conditions: { include: [`refs/heads/${mergeQueueBranches}`] },
+    bypassActors: mergeQueueBypass,
+    creation: true,
+    update: true
   })
 
   return {

@@ -18,6 +18,7 @@ import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 
 import { $I } from "./internal/identity.ts"
 
@@ -35,7 +36,18 @@ export const HostedModel = LiteralKit(["usage", "catalog"]).pipe(
   $I.annotate("HostedModel", {
     description: "A model the model's Worker hosts, by the name its addresses carry",
     examples: ["usage", "catalog"]
-  })
+  }),
+  withStatics((schema) => ({
+    decodeUnknownOption: S.decodeUnknownOption(schema),
+    /**
+     * The canonical member route on the model Worker, such as `/usage/member`. The public URL carries the addressed
+     * member in its `member` query parameter. The site also accepts the legacy member suffix, then forwards this
+     * canonical path with the member assertion in an internal header. The model checks it against the live session.
+     */
+    memberPath: (model: HostedModel.Encoded): string => `/${model}/${ApiSegment.Enum.member}`,
+    /** The service binding path for a server-only request, such as `/usage/server` for `TakeCall`. */
+    serverPath: (model: HostedModel.Encoded): string => `/${model}/${ApiSegment.Enum.server}`
+  }))
 )
 
 export type HostedModel = typeof HostedModel.Type
@@ -77,7 +89,8 @@ export const modelLiveReadParam = "read"
 export const ApiSegment = LiteralKit(["member", "server"]).pipe(
   $I.annotate("ApiSegment", {
     description: "The member or server segment of a hosted model's address"
-  })
+  }),
+  withStatics((schema) => ({ decodeUnknownOption: S.decodeUnknownOption(schema) }))
 )
 
 export type ApiSegment = typeof ApiSegment.Type
@@ -91,23 +104,6 @@ export declare namespace ApiSegment {
   // literal-case: the model's second URL path segment
   export type Encoded = "member" | "server"
 }
-
-/**
- * The canonical member route on the model Worker, such as `/usage/member`. New clients send the addressed member
- * in the public URL's `member` query parameter. The site also accepts the legacy member suffix and forwards the
- * canonical route with the member assertion in an internal header. The model checks it against the live session.
- *
- * @category formatting
- */
-export const memberPathOf = (model: HostedModel): string => `/${model}/${ApiSegment.Enum.member}`
-
-/**
- * Where the site's Worker reaches what only a server may send to `model` (`TakeCall` for usage), over the service
- * binding: `/usage/server`.
- *
- * @category formatting
- */
-export const serverPathOf = (model: HostedModel): string => `/${model}/${ApiSegment.Enum.server}`
 
 /**
  * A hosted model and one of its Apis
@@ -154,10 +150,9 @@ export declare namespace ModelAddressParts {
  *
  * ```ts
  * import * as O from "effect/Option"
- * import * as S from "effect/Schema"
  * import { ModelAddress } from "@inventory/model-app/HostedModel"
  *
- * const address = S.decodeOption(ModelAddress)("/usage/member/m-1")
+ * const address = ModelAddress.decodeOption("/usage/member/m-1")
  * O.map(address, ({ model, api }) => [model, api]) // => O.some(["usage", "member"])
  * ```
  *
@@ -171,8 +166,8 @@ export const ModelAddress = S.String.pipe(
         const segments = Str.split("/")(path)
         return Effect.fromOption(
           O.all({
-            model: O.flatMap(A.get(segments, 1), S.decodeUnknownOption(HostedModel)),
-            api: O.flatMap(A.get(segments, 2), S.decodeUnknownOption(ApiSegment))
+            model: O.flatMap(A.get(segments, 1), HostedModel.decodeUnknownOption),
+            api: O.flatMap(A.get(segments, 2), ApiSegment.decodeUnknownOption)
           })
         ).pipe(
           Effect.mapError(
@@ -185,7 +180,8 @@ export const ModelAddress = S.String.pipe(
   ),
   $I.annotate("ModelAddress", {
     description: "A request path read as the hosted model and Api it names"
-  })
+  }),
+  withStatics((schema) => ({ decodeOption: S.decodeOption(schema) }))
 )
 
 export type ModelAddress = typeof ModelAddress.Type

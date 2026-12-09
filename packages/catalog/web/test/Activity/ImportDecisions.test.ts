@@ -114,17 +114,15 @@ const shown: {
   title: O.map(column.title, (title) => title(row))
 }))
 
-const decode = S.decodeEffect(ChangeRecord)
-
 it.effect(
   "renders a new change in the selected language and preserves the English on an older record",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
     const reader = Reader.make({ ...English.formatters.reader, tag: readerTags.preview })
     const words = wordsFor(Formatters.make(reader))
     const basis = O.getOrThrow(A.findFirst(decisionColumnsFor(words), (column) => column.id === "basis"))
-    const current = yield* decode(typed)
-    const original = yield* decode({ ...typed, recordedHow: "typed or chose a value" })
-    const earlierBasis = yield* decode(byRule)
+    const current = yield* ChangeRecord.decodeEffect(typed)
+    const original = yield* ChangeRecord.decodeEffect({ ...typed, recordedHow: "typed or chose a value" })
+    const earlierBasis = yield* ChangeRecord.decodeEffect(byRule)
     expect(shown(basis, current).value).toEqual(O.some(words.say("Typed", changeHowBook)))
     expect(shown(basis, original).value).toEqual(O.some("typed or chose a value"))
     expect(shown(basis, earlierBasis).value).toEqual(O.some("The file says each"))
@@ -135,9 +133,9 @@ it.effect(
 it.effect(
   "draws each column of the list with the words, cells and titles a person reads",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-    const rule = yield* decode(byRule)
-    const model = yield* decode(accepted)
-    const person = yield* decode(typed)
+    const rule = yield* ChangeRecord.decodeEffect(byRule)
+    const model = yield* ChangeRecord.decodeEffect(accepted)
+    const person = yield* ChangeRecord.decodeEffect(typed)
     expect(A.map(importDecisionColumns, (column) => [column.id, column.label, column.width])).toEqual([
       ["sku", "Item", O.some(112)],
       ["row", "Row", O.some(64)],
@@ -258,8 +256,8 @@ it.effect(
 it.effect(
   "hands the list its caption, search words, empty words and a key for each row, and lists what the server sends",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Scope.Scope> {
-    const rule = yield* decode(byRule)
-    const model = yield* decode(accepted)
+    const rule = yield* ChangeRecord.decodeEffect(byRule)
+    const model = yield* ChangeRecord.decodeEffect(accepted)
     expect(
       ReactDOMServer.renderToStaticMarkup(React.createElement(ImportDecisions, { columns: importDecisionColumnList }))
     ).toBe("")

@@ -20,6 +20,8 @@ import * as Socket from "effect/socket/Socket"
 
 import * as Domain from "@alchemy.run/domain"
 
+import { UnknownValue } from "@beep/schema/Wire"
+
 const { Request } = Data.taggedEnum<RpcMessage.RequestEncoded>()
 
 it.effect.each([
@@ -62,7 +64,7 @@ it.effect.each([
     expect(raw).not.toContain("#")
     const readFrames = upgrade.searchParams.getAll("read")
     expect(readFrames).toHaveLength(1)
-    const decoded = yield* S.decodeUnknownEffect(S.fromJsonString(S.Unknown))(readFrames[0])
+    const decoded = yield* UnknownValue.FromJson.decodeUnknownEffect(readFrames[0])
     expect(decoded).toEqual({ id: "request", tag: "Entry.watch", payload: { key: "key" } })
   })
 )

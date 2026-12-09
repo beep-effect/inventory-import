@@ -73,5 +73,6 @@ export const tools = {
     env: { ALCHEMY_TELEMETRY_DISABLED: "1" }
   }),
   /** `scratch serve`: the scratchpad's own Vite server, from the scratchpad. */
+  scratchLint: ToolRun.make({ tool: "oxlint", args: ["--quiet", "scratchpad"], folder: ".", env: {} }),
   scratchServe: ToolRun.make({ tool: "bun", args: ["run", "serve"], folder: "scratchpad", env: {} })
 } satisfies Readonly<Record<string, ToolRun>>

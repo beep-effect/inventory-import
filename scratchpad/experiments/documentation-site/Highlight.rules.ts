@@ -1,13 +1,23 @@
 /**
  * A small TypeScript tokenizer for code blocks: effect/ui ships no highlighter, and the launch page uses Shiki, which
  * this repository does not install. Each token's kind maps to a theme token's class, so both themes hold.
+ *
+ * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as HashSet from "effect/HashSet"
+import * as O from "effect/Option"
 import * as Str from "effect/String"
 
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
 /** What a run of characters is. */
-export type TokenKind = "comment" | "string" | "keyword" | "number" | "type" | "plain"
+export const TokenKind = LiteralKit(["Comment", "String", "Keyword", "Number", "Type", "Plain"])
+export type TokenKind = typeof TokenKind.Type
+export declare namespace TokenKind {
+  export type Encoded = "Comment" | "String" | "Keyword" | "Number" | "Type" | "Plain"
+}
 
 /** One run of characters and its kind. */
 export interface Token {
@@ -16,8 +26,30 @@ export interface Token {
 }
 
 const keywords = HashSet.make(
-  "import", "from", "export", "const", "let", "type", "interface", "return", "function", "readonly", "as", "new",
-  "true", "false", "null", "undefined", "if", "else", "yield", "declare", "namespace", "typeof", "keyof", "extends"
+  "import",
+  "from",
+  "export",
+  "const",
+  "let",
+  "type",
+  "interface",
+  "return",
+  "function",
+  "readonly",
+  "as",
+  "new",
+  "true",
+  "false",
+  "null",
+  "undefined",
+  "if",
+  "else",
+  "yield",
+  "declare",
+  "namespace",
+  "typeof",
+  "keyof",
+  "extends"
 )
 
 const pattern =
@@ -25,27 +57,29 @@ const pattern =
 
 /** The tokens of one line. */
 export const tokenizeLine = (line: string): ReadonlyArray<Token> =>
-  A.map(Array.from(Str.matchAll(pattern)(line)), (match): Token => {
+  A.map(A.fromIterable(Str.matchAll(pattern)(line)), (match): Token => {
     const [text, comment, string, number, word] = match
-    if (comment !== undefined) return { text, kind: "comment" }
-    if (string !== undefined) return { text, kind: "string" }
-    if (number !== undefined) return { text, kind: "number" }
-    if (word !== undefined) {
-      if (HashSet.has(keywords, word)) return { text, kind: "keyword" }
-      if (/^[A-Z]/.test(word)) return { text, kind: "type" }
+    if (O.isSome(O.fromUndefinedOr(comment))) return { text, kind: TokenKind.Enum.Comment }
+    if (O.isSome(O.fromUndefinedOr(string))) return { text, kind: TokenKind.Enum.String }
+    if (O.isSome(O.fromUndefinedOr(number))) return { text, kind: TokenKind.Enum.Number }
+    const identifier = O.fromUndefinedOr(word)
+    if (O.isSome(identifier)) {
+      if (HashSet.has(keywords, identifier.value)) return { text, kind: TokenKind.Enum.Keyword }
+      if (/^[A-Z]/.test(identifier.value)) return { text, kind: TokenKind.Enum.Type }
     }
-    return { text, kind: "plain" }
+    return { text, kind: TokenKind.Enum.Plain }
   })
 
 /** Every line's tokens. */
-export const tokenize = (code: string): ReadonlyArray<ReadonlyArray<Token>> => A.map(Str.split("\n")(code), tokenizeLine)
+export const tokenize = (code: string): ReadonlyArray<ReadonlyArray<Token>> =>
+  A.map(Str.split("\n")(code), tokenizeLine)
 
 /** The class each kind is drawn with: theme tokens only, no palette colour. */
 export const tokenClass: Readonly<Record<TokenKind, string>> = {
-  comment: "text-muted-foreground italic",
-  string: "text-brand",
-  keyword: "font-semibold text-foreground",
-  number: "text-brand",
-  type: "text-sidebar-ring",
-  plain: "text-foreground"
+  Comment: "text-muted-foreground italic",
+  String: "text-brand",
+  Keyword: "font-semibold text-foreground",
+  Number: "text-brand",
+  Type: "text-sidebar-ring",
+  Plain: "text-foreground"
 }

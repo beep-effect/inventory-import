@@ -26,7 +26,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { RepoError } from "../../Cli.errors.ts"
-import { ghOf, ghUndecoded } from "../../Gh.task.ts"
+import { ghOf } from "../../Gh.task.ts"
 import { Repo } from "../../Repo.service.ts"
 import { collapsedLine } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
@@ -258,7 +258,7 @@ export const MergeGitHubLive: Layer.Layer<MergeGitHub, never, Repo> = Layer.effe
       2,
       <Sch extends S.Decoder<unknown>>(schema: Sch, step: string) =>
         (said: string): Decoded<Sch> =>
-          S.decodeEffect(S.fromJsonString(schema))(said).pipe(Effect.mapError(ghUndecoded(step)))
+          S.decodeEffect(S.fromJsonString(schema))(said).pipe(Effect.mapError(RepoError.fromGhCodecError(step)))
     )
 
     const target: MergeGitHubShape["target"] = Effect.fn("MergeGitHub.target")(function* (

@@ -5,12 +5,13 @@
  *
  * @packageDocumentation
  */
+
 import * as O from "effect/Option"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
-
 import type { PropertyTypeKind } from "@beep/table-schema/DataTypeValues"
 import type { PropertyDefinition } from "@beep/table-schema/Property"
+
 import { $I } from "../internal/identity.ts"
 
 /**

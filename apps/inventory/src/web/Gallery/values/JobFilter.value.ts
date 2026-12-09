@@ -5,6 +5,7 @@
  */
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 
 import { $I } from "../../../internal/identity.ts"
 
@@ -16,7 +17,8 @@ import { $I } from "../../../internal/identity.ts"
 export const JobFilter = LiteralKit(["Waiting", "Ready", "Out", "All"]).pipe(
   $I.annotate("JobFilter", {
     description: "Which jobs the list shows: one status, or all of them"
-  })
+  }),
+  withStatics((schema) => ({ initial: schema.Enum.Waiting }))
 )
 export type JobFilter = typeof JobFilter.Type
 

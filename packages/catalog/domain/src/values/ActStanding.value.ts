@@ -11,6 +11,7 @@ import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../internal/identity.ts"
 
@@ -117,7 +118,11 @@ export const ActStanding = ActStandingKind.mapMembers(() => Tuple.make(InForce, 
   $I.annotate("ActStanding", {
     description: "Whether an act is in force or undone, read with the union's own `match` and `guards`."
   }),
-  S.toTaggedUnion("kind")
+  S.toTaggedUnion("kind"),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema),
+    encodeEffect: S.encodeEffect(schema)
+  }))
 )
 export type ActStanding = typeof ActStanding.Type
 export declare namespace ActStanding {
@@ -158,7 +163,11 @@ export const ActStandingFromUndoneAt = S.Union([
 ]).pipe(
   $I.annotate("ActStandingFromUndoneAt", {
     description: "An act's undoneAt read as in force (0) or undone at a change"
-  })
+  }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema),
+    encodeEffect: S.encodeEffect(schema)
+  }))
 )
 export type ActStandingFromUndoneAt = typeof ActStandingFromUndoneAt.Type
 export declare namespace ActStandingFromUndoneAt {

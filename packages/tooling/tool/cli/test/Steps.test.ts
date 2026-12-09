@@ -32,8 +32,8 @@ import * as Str from "effect/String"
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
-import { refCallbacks, refCallbacksSentence } from "../src/commands/Laws/RefCallbacks.check.ts"
-import { tags, tagsSentence } from "../src/commands/Laws/Tags.check.ts"
+import { RefCallbacksFinding, refCallbacks } from "../src/commands/Laws/RefCallbacks.check.ts"
+import { TagsFinding, tags } from "../src/commands/Laws/Tags.check.ts"
 import {
   Unread,
   budgetOf,
@@ -45,7 +45,6 @@ import {
   maxSteps,
   refsStepsPerCharacter,
   tagsStepsPerCharacter,
-  unreadSentence,
   unreadable
 } from "../src/commands/Laws/internal/budget.ts"
 import { linesOf } from "../src/commands/Laws/internal/lines.ts"
@@ -407,7 +406,7 @@ describe("the words for each refusal fit its cause", () => {
           Unread.cases.Large.make({}),
           Unread.cases.Unparsed.make({ message: "Unexpected token" })
         ],
-        unreadSentence
+        Unread.unreadSentence
       )
     ).toEqual([
       "the names here lead into each other too far for the law to read in the steps it allows a file this long: write it with fewer steps (one name for one value, given where it is used)",
@@ -525,13 +524,15 @@ describe("a file a law does not read is one finding, at the line it stopped, in 
           const repo = yield* Repo
           yield* repo.run("git", ["init", "-q"])
           const found = yield* tags()
-          return render(tagsSentence)(found)
+          return render(TagsFinding.tagsSentence)(found)
         })
       )
       expect(A.drop(printed(report), 1)).toEqual(
         stoppedIn(read).pipe(
           O.toArray,
-          A.map(({ line, unread }) => `err: packages/review/src/internal/Grid.ts:${line}  ${unreadSentence(unread)}`)
+          A.map(
+            ({ line, unread }) => `err: packages/review/src/internal/Grid.ts:${line}  ${Unread.unreadSentence(unread)}`
+          )
         )
       )
     })
@@ -548,13 +549,13 @@ describe("a file a law does not read is one finding, at the line it stopped, in 
           const repo = yield* Repo
           yield* repo.run("git", ["init", "-q"])
           const found = yield* refCallbacks()
-          return render(refCallbacksSentence)(found)
+          return render(RefCallbacksFinding.refCallbacksSentence)(found)
         })
       )
       expect(A.drop(printed(report), 1)).toEqual(
         stoppedIn(read).pipe(
           O.toArray,
-          A.map(({ line, unread }) => `err: packages/review/src/Grid.tsx:${line}  ${unreadSentence(unread)}`)
+          A.map(({ line, unread }) => `err: packages/review/src/Grid.tsx:${line}  ${Unread.unreadSentence(unread)}`)
         )
       )
     })

@@ -17,17 +17,3 @@ export { EnrolledRepository } from "@beep/agent-record-model/LocalEnrollment"
  * @category models
  */
 export { LocalEnrollment } from "@beep/agent-record-model/LocalEnrollment"
-
-/**
- * The enrollment file's text
- *
- * @category models
- */
-export { LocalEnrollmentFromJson } from "@beep/agent-record-model/LocalEnrollment"
-
-/**
- * The shared projection from a machine's local enrollment to the names it sends to the Worker.
- *
- * @category getters
- */
-export { toEnrollment } from "@beep/agent-record-model/LocalEnrollment"

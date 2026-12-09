@@ -15,7 +15,6 @@ import * as Iterable from "effect/Iterable"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { operatorsFor } from "@inventory/catalog-contract/Assistant/View.read"
@@ -45,8 +44,6 @@ const findColumn: {
 
 const isNumber = (text: string) => O.isSome(Str.match(/^-?\d+(\.\d+)?$/)(Str.trim(text)))
 
-const isSearchText = S.is(SearchChange.fields.text)
-
 /** What a search past its length bound is refused with, whether the rules or a model asked for it. */
 const searchTooLong = `A search can be at most ${maxSearchText} characters, ${nothing}`
 
@@ -63,7 +60,7 @@ const checkedSearch: {
 } = dual(2, (value: string, searchable: boolean): Result.Result<ViewChange, string> => {
   if (!searchable) return Result.fail(noSearchBox)
   const text = Str.trim(value)
-  if (!isSearchText(text)) {
+  if (!SearchChange.isText(text)) {
     return Result.fail(searchTooLong)
   }
   return Result.succeed(SearchChange.make({ text }))
@@ -421,7 +418,7 @@ export const readByRules = (input: {
     Iterable.map(clauses, (clause) =>
       O.match(searchWords(clause), {
         onSome: (text): Result.Result<Result.Result<ViewChange, string>, string> =>
-          Result.succeed(isSearchText(text) ? Result.succeed(SearchChange.make({ text })) : Result.fail(text)),
+          Result.succeed(SearchChange.isText(text) ? Result.succeed(SearchChange.make({ text })) : Result.fail(text)),
         onNone: () =>
           readClause(clause, input.columns).pipe(
             Result.fromOption(() => `The rules could not read ${quoted(clause)}.`),

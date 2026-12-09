@@ -9,6 +9,8 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "../internal/identity.ts"
 import { oneItemPart } from "./PlannedRow.value.ts"
 
@@ -25,7 +27,10 @@ const isSplit = S.makeFilter((value: number) => value !== oneItemPart, {
 export const SplitPart = S.Int.check(isSplit).pipe(
   $I.annotate("SplitPart", {
     description: "The part of a row that holds several items: any number but the one a row of one item is stored with."
-  })
+  }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
 )
 export type SplitPart = typeof SplitPart.Type
 export declare namespace SplitPart {
@@ -62,7 +67,7 @@ export declare namespace SplitPart {
  *
  * @category converting
  */
-export const splitPartOf: (part: number) => O.Option<number> = O.liftPredicate(S.is(SplitPart))
+export const splitPartOf: (part: number) => O.Option<number> = O.liftPredicate(SplitPart.is)
 
 /**
  * Reads a stored part through `part`, as an Option, and writes it back as the same number: 0 is none, any other

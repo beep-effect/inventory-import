@@ -12,6 +12,8 @@ import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
+import { withStatics } from "./SchemaUtils/withStatics.ts"
+import { $I } from "./internal/identity.ts"
 
 /** Key annotations with a description for the encoded side. */
 type DescribedKey = S.Annotations.Key<never> & { readonly description: string }
@@ -289,3 +291,80 @@ export const emptyWhenLeftOut: {
   )
   return S.withConstructorDefault<typeof decoded>(Effect.succeed(options.empty))(decoded)
 })
+
+/**
+ * A value awaiting domain validation
+ *
+ * **Details**
+ *
+ * The value and its encoded side are unknown. Its FromJson view reads or writes
+ * JSON text when the caller has yet to choose the payload's domain schema.
+ *
+ * @category models
+ */
+export const UnknownValue = S.Unknown.pipe(
+  $I.annotate("UnknownValue", { description: "A value awaiting domain validation" }),
+  withStatics((value) => ({
+    FromJson: S.fromJsonString(value).pipe(
+      withStatics((schema) => ({
+        decodeEffect: S.decodeEffect(schema),
+        decodeOption: S.decodeOption(schema),
+        decodeUnknownEffect: S.decodeUnknownEffect(schema),
+        decodeUnknownOption: S.decodeUnknownOption(schema),
+        decodeUnknownResult: S.decodeUnknownResult(schema),
+        encodeEffect: S.encodeEffect(schema),
+        encodeOption: S.encodeOption(schema),
+        encodeResult: S.encodeResult(schema),
+        encodeUnknownEffect: S.encodeUnknownEffect(schema),
+        encodeUnknownOption: S.encodeUnknownOption(schema),
+        encodeUnknownResult: S.encodeUnknownResult(schema)
+      }))
+    )
+  }))
+)
+
+export type UnknownValue = typeof UnknownValue.Type
+
+export declare namespace UnknownValue {
+  /**
+   * The input before the caller chooses its wire representation.
+   *
+   * @category models
+   */
+  export type Encoded = unknown
+}
+
+/**
+ * A JSON value whose numbers are finite
+ *
+ * **Details**
+ *
+ * The encoded value obeys the same constraint. Its FromJson view also validates
+ * the parsed value, including a number that overflows while reading JSON text.
+ *
+ * @category models
+ */
+export const JsonValue = S.Json.pipe(
+  $I.annotate("JsonValue", { description: "A JSON value whose numbers are finite" }),
+  withStatics((value) => ({
+    FromJson: S.fromJsonString(value).pipe(
+      withStatics((schema) => ({
+        decodeOption: S.decodeOption(schema),
+        decodeResult: S.decodeResult(schema),
+        encodeEffect: S.encodeEffect(schema),
+        encodeResult: S.encodeResult(schema)
+      }))
+    )
+  }))
+)
+
+export type JsonValue = typeof JsonValue.Type
+
+export declare namespace JsonValue {
+  /**
+   * The JSON value before it is written as text.
+   *
+   * @category models
+   */
+  export type Encoded = S.Json
+}

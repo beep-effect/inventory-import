@@ -40,7 +40,10 @@ class Flags extends S.Opaque<Flags, { readonly brand: unique symbol }>()(
       isEmpty: (out) => !out
     })
   }).annotate({ description: "Draft decisions with empty fields left out of storage" })
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(this)
+  static readonly encodeEffect = S.encodeEffect(this)
+}
 
 class Notes extends S.Opaque<Notes, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -51,7 +54,10 @@ class Notes extends S.Opaque<Notes, { readonly brand: unique symbol }>()(
       { empty: [], isEmpty: A.isReadonlyArrayEmpty }
     )
   }).annotate({ description: "Stored notes with nullable entries" })
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(this)
+  static readonly encodeEffect = S.encodeEffect(this)
+}
 
 const nullable = { description: "When the event occurred, or null", ...aboutProperty("inv:eventTime") }
 const optional = { description: "When the event was recorded, if known" }
@@ -61,30 +67,34 @@ class Times extends S.Opaque<Times, { readonly brand: unique symbol }>()(
     occurredAt: nullAsNone(Instant, nullable),
     recordedAt: Instant.pipe(absentAsNone(optional))
   }).annotate(timesDescription)
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(this)
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
+  static readonly encodeEffect = S.encodeEffect(this)
+}
 
 describe("Option wire fields", () => {
   it.effect(
     "writes None as null or an omitted key, and Some as ISO text",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | Times> {
       const absent = { occurredAt: null }
-      const none = yield* S.decodeEffect(Times)(absent)
+      const none = yield* Times.decodeEffect(absent)
       assertNone(none.occurredAt)
       assertNone(none.recordedAt)
-      const encodedNone = yield* S.encodeEffect(Times)(none)
+      const encodedNone = yield* Times.encodeEffect(none)
       expect(encodedNone).toStrictEqual(absent)
-      const missing = yield* S.decodeUnknownEffect(Times, { errors: "all" })({}).pipe(Effect.flip)
+      const missing = yield* Times.decodeUnknownEffect({}, { errors: "all" }).pipe(Effect.flip)
       expect(SchemaIssue.makeFormatterStandardSchemaV1()(missing.issue).issues).toEqual([
         { path: ["occurredAt"], message: "Missing key" }
       ])
 
       const timestamp = "2026-11-27T09:00:00.000Z"
       const present = { occurredAt: timestamp, recordedAt: timestamp }
-      const some = yield* S.decodeEffect(Times)(present)
+      const some = yield* Times.decodeEffect(present)
       const instant = DateTime.makeUnsafe(timestamp)
       assertSome(some.occurredAt, instant)
       assertSome(some.recordedAt, instant)
-      const encodedSome = yield* S.encodeEffect(Times)(some)
+      const encodedSome = yield* Times.encodeEffect(some)
       expect(encodedSome).toStrictEqual(present)
     })
   )
@@ -92,7 +102,7 @@ describe("Option wire fields", () => {
   it.effect(
     "refuses a null recordedAt",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Times> {
-      const refused = yield* S.decodeUnknownEffect(Times)({ occurredAt: null, recordedAt: null }).pipe(Effect.flip)
+      const refused = yield* Times.decodeUnknownEffect({ occurredAt: null, recordedAt: null }).pipe(Effect.flip)
       expect(SchemaIssue.makeFormatterStandardSchemaV1()(refused.issue).issues).toMatchObject([
         { path: ["recordedAt"] }
       ])
@@ -135,7 +145,7 @@ describe("a key left out while empty", () => {
   it.effect(
     "reads a record that leaves every key out as empty",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const flags = yield* S.decodeEffect(Flags)({})
+      const flags = yield* Flags.decodeEffect({})
       expect(flags).toEqual({ accepted: [], edits: {}, out: false })
     })
   )
@@ -144,9 +154,9 @@ describe("a key left out while empty", () => {
     "reads explicitly stored empty fields and omits them on re-encode",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const empty = { accepted: [], edits: {}, out: false }
-      const flags = yield* S.decodeEffect(Flags)(empty)
+      const flags = yield* Flags.decodeEffect(empty)
       expect(flags).toStrictEqual(empty)
-      const encoded = yield* S.encodeEffect(Flags)(flags)
+      const encoded = yield* Flags.encodeEffect(flags)
       expect(encoded).toStrictEqual({})
     })
   )
@@ -154,12 +164,12 @@ describe("a key left out while empty", () => {
   it.effect(
     "preserves the supplied field codec when decoding and encoding a present key",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const absent = yield* S.decodeEffect(Notes)({})
+      const absent = yield* Notes.decodeEffect({})
       expect(absent.notes).toStrictEqual([])
       const wire = { notes: [null, "keep"] }
-      const present = yield* S.decodeEffect(Notes)(wire)
+      const present = yield* Notes.decodeEffect(wire)
       expect(present.notes).toStrictEqual([O.none(), O.some("keep")])
-      const encoded = yield* S.encodeEffect(Notes)(present)
+      const encoded = yield* Notes.encodeEffect(present)
       expect(encoded).toStrictEqual(wire)
     })
   )
@@ -168,9 +178,9 @@ describe("a key left out while empty", () => {
     "preserves a present field and defaults the omitted fields",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const partial = { accepted: ["uom"] }
-      const flags = yield* S.decodeEffect(Flags)(partial)
+      const flags = yield* Flags.decodeEffect(partial)
       expect(flags).toEqual({ ...partial, edits: {}, out: false })
-      const encoded = yield* S.encodeEffect(Flags)(flags)
+      const encoded = yield* Flags.encodeEffect(flags)
       expect(encoded).toStrictEqual(partial)
     })
   )
@@ -178,9 +188,9 @@ describe("a key left out while empty", () => {
   it.effect(
     "writes the empty values as nothing, and the others as they are",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const empty = yield* S.encodeEffect(Flags)(Flags.make({ accepted: [], edits: {}, out: false }))
+      const empty = yield* Flags.encodeEffect(Flags.make({ accepted: [], edits: {}, out: false }))
       expect(empty).toStrictEqual({})
-      const full = yield* S.encodeEffect(Flags)(Flags.make({ accepted: ["uom"], edits: { name: "Bolt" }, out: true }))
+      const full = yield* Flags.encodeEffect(Flags.make({ accepted: ["uom"], edits: { name: "Bolt" }, out: true }))
       expect(full).toEqual({ accepted: ["uom"], edits: { name: "Bolt" }, out: true })
     })
   )

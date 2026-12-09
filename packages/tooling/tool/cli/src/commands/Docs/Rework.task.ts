@@ -18,6 +18,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { CommitId, Rework } from "@beep/agent-record-model/Outcome"
+import { UnknownValue } from "@beep/schema/Wire"
 
 import { RepoError } from "../../Cli.errors.ts"
 import type { Repo } from "../../Repo.service.ts"
@@ -153,21 +154,21 @@ export const docsRework = Effect.fn("docs.rework")(function* (input: {
         Result.Result<Rework, void>,
         RepoError | S.SchemaError
       > {
-        const by = yield* S.decodeEffect(CommitId)(sha)
+        const by = yield* CommitId.decodeEffect(sha)
         const position = A.findFirstIndex(history, (sha) => sha === by)
         if (O.isNone(position))
           return yield* RepoError.make({ path: "rework", message: "Rewrite is outside pinned first-parent history." })
         const rewrite = yield* unitsAt({ ...selected, merge: by, offset: position.value })
         if (laterGoalStep({ original: original.touched, rewrite: rewrite.touched })) return Result.failVoid
         const at = yield* git("show", "-s", "--format=%cI", by).pipe(Effect.map(Str.trim))
-        const row = yield* S.decodeEffect(Rework)({ kind: "Rework", repository, merge, by, at, lines })
+        const row = yield* Rework.decodeEffect({ kind: "Rework", repository, merge, by, at, lines })
         return Result.succeed(row)
       })
     ),
     { concurrency: 1 }
   )
-  const encoded = yield* S.encodeEffect(S.Array(Rework))(rows)
-  return yield* S.encodeUnknownEffect(S.fromJsonString(S.Unknown))({
+  const encoded = yield* Rework.Collection.encodeEffect(rows)
+  return yield* UnknownValue.FromJson.encodeUnknownEffect({
     repository,
     merge,
     through: main,

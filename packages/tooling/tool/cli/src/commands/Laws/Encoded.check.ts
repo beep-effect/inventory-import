@@ -28,10 +28,10 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
-import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { shapesLeftOut } from "./Shapes.check.ts"
@@ -95,7 +95,15 @@ const formattedAs = Effect.fn("Encoded.formattedAs")(function* (drift: {
  * @category models
  */
 export const StaleReason = LiteralKit(["Missing", "Stale", "Unneeded"]).pipe(
-  $I.annotate("StaleReason", { description: "What is wrong with a drift test: missing, stale or not needed" })
+  $I.annotate("StaleReason", { description: "What is wrong with a drift test: missing, stale or not needed" }),
+  withStatics((schema) => ({
+    /** What each reason says of the drift test it is about. */
+    staleWords: schema.match({
+      Missing: () => "is missing",
+      Stale: () => "is not what the package's written-out Encoded types give",
+      Unneeded: () => "no schema of the package writes its Encoded out"
+    })
+  }))
 )
 
 export type StaleReason = typeof StaleReason.Type
@@ -108,13 +116,6 @@ export declare namespace StaleReason {
    */
   export type Encoded = "Missing" | "Stale" | "Unneeded"
 }
-
-/** What each reason says of the drift test it is about. */
-const staleWords: (reason: StaleReason) => string = StaleReason.match({
-  Missing: () => "is missing",
-  Stale: () => "is not what the package's written-out Encoded types give",
-  Unneeded: () => "no schema of the package writes its Encoded out"
-})
 
 /**
  * Whether each package's Encoded drift test is current
@@ -143,7 +144,27 @@ export const EncodedFinding = S.TaggedUnion({
   NoPackage: {
     folder: S.String.pipe(S.annotateKey({ description: "The folder asked for, from the root, that holds no package" }))
   }
-}).pipe($I.annotate("EncodedFinding", { description: "Whether each package's Encoded drift test is current" }))
+}).pipe(
+  $I.annotate("EncodedFinding", { description: "Whether each package's Encoded drift test is current" }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints.
+     *
+     * @category rendering
+     */
+    encodedSentence: schema.match({
+      Clean: ({ packages, schemas }) =>
+        out(
+          `encoded:write OK  each written-out Encoded has its drift test: ${schemas} in ${packages} packages (${A.join(shapesLeftOut, ", ")} and the kit's hashed files are not read)`
+        ),
+      Wrote: ({ file }) => out(`encoded:write wrote ${file}`),
+      Stale: ({ file, reason }) =>
+        err(`encoded FAIL  ${file}  ${StaleReason.staleWords(reason)}; run bun run beep laws encoded --write`),
+      Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
+      NoPackage: ({ folder }) => err(`encoded FAIL  ${folder} holds no package, so no drift test was checked`)
+    })
+  }))
+)
 
 export type EncodedFinding = typeof EncodedFinding.Type
 
@@ -162,28 +183,11 @@ export declare namespace EncodedFinding {
 }
 
 /**
- * The line each finding prints.
- *
- * @category formatting
- */
-export const encodedSentence: (finding: EncodedFinding) => Line = EncodedFinding.match({
-  Clean: ({ packages, schemas }) =>
-    out(
-      `encoded:write OK  each written-out Encoded has its drift test: ${schemas} in ${packages} packages (${A.join(shapesLeftOut, ", ")} and the kit's hashed files are not read)`
-    ),
-  Wrote: ({ file }) => out(`encoded:write wrote ${file}`),
-  Stale: ({ file, reason }) =>
-    err(`encoded FAIL  ${file}  ${staleWords(reason)}; run bun run beep laws encoded --write`),
-  Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
-  NoPackage: ({ folder }) => err(`encoded FAIL  ${folder} holds no package, so no drift test was checked`)
-})
-
-/**
  * What one run of laws encoded is asked
  *
  * **Details**
  *
- * What one run of `laws encoded` is asked: whether to write, and the one package to look at, or every package.
+ * Selects whether to write drift tests and whether to read one package or the entire workspace.
  *
  * @category models
  */

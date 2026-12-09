@@ -18,9 +18,10 @@ import * as Str from "effect/String"
 
 import { CST, isMap, isScalar, parseDocument } from "yaml"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
-import type { Line } from "../../Report.schema.ts"
 import { out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { frontmatterOf } from "./Corpus.rules.ts"
@@ -51,7 +52,21 @@ export const RetypeFinding = S.TaggedUnion({
     from: S.Array(typeKey).pipe(S.annotateKey({ description: "The types looked for" })),
     to: DocumentTypeName.pipe(S.annotateKey({ description: "The type they would have become" }))
   }
-}).pipe($I.annotate("RetypeFinding", { description: "What docs retype did to the documents" }))
+}).pipe(
+  $I.annotate("RetypeFinding", { description: "What docs retype did to the documents" }),
+  withStatics((schema) => ({
+    /**
+     * The line printed for a successful edit or a run with no matches.
+     *
+     * @category rendering
+     */
+    retypeSentence: schema.match({
+      Retyped: ({ file, line, from, to }) => out(`docs retype  ${file}:${line}  ${from} -> ${to}`),
+      Unchanged: ({ from, to }) =>
+        out(`docs retype  no document needs retyping from ${A.join(from, ", ")} to ${to}; nothing changed`)
+    })
+  }))
+)
 
 export type RetypeFinding = typeof RetypeFinding.Type
 
@@ -111,17 +126,6 @@ export declare namespace RetypeFinding {
    */
   export type Encoded = Retyped.Encoded | Unchanged.Encoded
 }
-
-/**
- * The line printed for a successful edit or a run with no matches.
- *
- * @category formatting
- */
-export const retypeSentence: (finding: RetypeFinding) => Line = RetypeFinding.match({
-  Retyped: ({ file, line, from, to }) => out(`docs retype  ${file}:${line}  ${from} -> ${to}`),
-  Unchanged: ({ from, to }) =>
-    out(`docs retype  no document needs retyping from ${A.join(from, ", ")} to ${to}; nothing changed`)
-})
 
 /**
  * Replaces only the selected YAML scalar, preserving comments and the original line endings.
@@ -217,9 +221,10 @@ export const docsRetype = Effect.fn("Docs.retype")(function* (input: {
       const path = repo.join(root, target.file)
       if ((yield* realPath(path)) !== path)
         return yield* RepoError.make({ path, message: `${target.file}: cannot retype through a symbolic link` })
-      const ioError = (cause: { readonly message: string }) => RepoError.make({ path, message: cause.message })
-      const file = yield* fs.open(path, { flag: "r+", noFollow: true }).pipe(Effect.mapError(ioError))
-      const bytes = yield* fs.readFile(path).pipe(Effect.mapError(ioError))
+      const file = yield* fs
+        .open(path, { flag: "r+", noFollow: true })
+        .pipe(Effect.mapError(RepoError.fromPathError(path)))
+      const bytes = yield* fs.readFile(path).pipe(Effect.mapError(RepoError.fromPathError(path)))
       const text = yield* Effect.try({
         try: () => new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes),
         catch: () => RepoError.make({ path, message: `${target.file}: invalid UTF-8` })
@@ -251,7 +256,7 @@ export const docsRetype = Effect.fn("Docs.retype")(function* (input: {
             path: edit.path,
             message: `${edit.finding.file}: write failed; this file may be partially written: ${cause.message}. Completed edits:\n${
               A.join(
-                A.map(A.take(edits, index), (one) => retypeSentence(one.finding).text),
+                A.map(A.take(edits, index), (one) => RetypeFinding.retypeSentence(one.finding).text),
                 "\n"
               ) || "none"
             }`

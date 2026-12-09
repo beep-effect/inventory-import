@@ -35,7 +35,9 @@ export class Actor extends S.Opaque<Actor, { readonly brand: unique symbol }>()(
     memberId: MemberId.pipe(S.annotateKey({ description: "Who this is: people are told apart by this id" })),
     role: Role.pipe(S.annotateKey({ description: "What they may do there: a viewer takes only the assistant's call" }))
   }).pipe($I.annotate("Actor", { description: "The person a command or a read of the usage model acts as" }))
-) {}
+) {
+  static readonly is = S.is(this)
+}
 export declare namespace Actor {
   /**
    * The organization, member and role passed to the allowance model's request context.

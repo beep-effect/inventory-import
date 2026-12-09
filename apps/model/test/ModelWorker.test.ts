@@ -31,6 +31,8 @@ import * as Domain from "@alchemy.run/domain"
 import type { CommandIdReused } from "@alchemy.run/domain/Command"
 import type { HttpEffect } from "alchemy/Http"
 
+import { UnknownValue } from "@beep/schema/Wire"
+
 import { UsernameServerApi, usernameServerPath } from "@inventory/access-domain/Username/UsernameServer.api"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
@@ -40,7 +42,7 @@ import type { ImportStatus } from "@inventory/catalog-domain/Import/ImportStatus
 import * as StageImport from "@inventory/catalog-domain/Import/commands/StageImport.command"
 import { UserId } from "@inventory/kernel/Ids"
 import type { ApiSegment } from "@inventory/model-app/HostedModel"
-import { HostedModel, addressedMemberHeader, memberPathOf, serverPathOf } from "@inventory/model-app/HostedModel"
+import { HostedModel, addressedMemberHeader } from "@inventory/model-app/HostedModel"
 import type { HostedModels } from "@inventory/model-app/Models"
 import { modelsOn, modelsWorker } from "@inventory/model-app/Models"
 import type { Session } from "@inventory/usage-domain/Actor/Session.middleware"
@@ -61,12 +63,12 @@ type AllowanceReadError = Domain.Api.ReadError<(typeof AllowanceToday)["definiti
 type UsageCallError = Domain.ConsistencyTimeout | AllowanceReadError | DayUsedUp | NotPermitted
 
 /** The usage model's two addresses on the Worker. */
-const usageMember = memberPathOf("usage")
-const usageServer = serverPathOf("usage")
+const usageMember = HostedModel.memberPath("usage")
+const usageServer = HostedModel.serverPath("usage")
 
 /** The catalog's two addresses on the Worker. */
-const catalogMember = memberPathOf("catalog")
-const catalogServer = serverPathOf("catalog")
+const catalogMember = HostedModel.memberPath("catalog")
+const catalogServer = HostedModel.serverPath("catalog")
 
 /** What the catalog's member Api's read of an import's status can fail with. */
 type ImportStatusReadError = Domain.Api.ReadError<(typeof ImportStatus)["definition"]>
@@ -240,7 +242,7 @@ describe("the model's Worker", () => {
           }
         })
         const { Request } = Data.taggedEnum<RpcMessage.FromClientEncoded>()
-        const frame = yield* S.encodeEffect(S.fromJsonString(S.Unknown))(
+        const frame = yield* UnknownValue.FromJson.encodeEffect(
           Request({
             id: "1",
             tag,

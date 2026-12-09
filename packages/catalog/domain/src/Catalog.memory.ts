@@ -142,6 +142,7 @@ export declare namespace CatalogState {
       readonly actionLabel?: string
       readonly detail: string
       readonly agent: string | null
+      readonly operator: string | null
       readonly reference: string | null
       readonly createdAt: string
     }>
@@ -219,7 +220,7 @@ const passes: {
   const has = O.filter(textOf(item, filter.id), Str.isNonEmpty)
   const supplied = listOf(filter.value)
   const values = ItemFilterColumn.is.category(filter.id)
-    ? A.map(supplied, (value) => (S.is(Category)(value) ? categoryWords[value] : value))
+    ? A.map(supplied, (value) => (Category.is(value) ? categoryWords[value] : value))
     : supplied
   const typed = O.filter(A.head(values), Str.isNonEmpty)
   const filled = O.isSome(has)
@@ -384,7 +385,6 @@ export const ImportStoreMemory: Layer.Layer<ImportStore, never, CatalogMemoryRef
     const takeBackCounts: ImportStoreShape["takeBackCounts"] = confirms.takeBackCounts
     const outcomes: ImportStoreShape["outcomes"] = confirms.outcomes
     const items: ImportStoreShape["items"] = confirms.items
-    const sameDownload = S.toEquivalence(DownloadFact)
     const recordDownload: ImportStoreShape["recordDownload"] = Effect.fn("Imports.recordDownload")(
       ({ audit, fact }: Parameters<ImportStoreShape["recordDownload"]>[0]) =>
         Ref.modify(ref, (state) => {
@@ -402,7 +402,10 @@ export const ImportStoreMemory: Layer.Layer<ImportStore, never, CatalogMemoryRef
             (line) => line.organizationId === audit.organizationId && line.id === audit.id
           )
           if (O.isSome(previous))
-            return [previous.value.actorId === audit.actorId && sameDownload(previous.value.fact, fact), state] as const
+            return [
+              previous.value.actorId === audit.actorId && DownloadFact.equivalence(previous.value.fact, fact),
+              state
+            ] as const
           if (A.some(state.activity, (line) => line.organizationId === audit.organizationId && line.id === audit.id))
             return [false, state] as const
           return [

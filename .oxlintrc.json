@@ -1,0 +1,11 @@
+{
+  // The lint of every package without its own `.oxlintrc.json`, and the one rule every config turns off.
+  // `typescript/unbound-method` is off: Effect's `make`, `makeOption` and `makeEffect` are getters that return a closure
+  // built from the schema, so `PatchFile.make` passed on its own is safe, and the rule, reading only the method
+  // signature, flags every such use. A package config does not inherit this file, so each one repeats the line
+  // (explorations/ideal-architecture/decisions/2026-12-05-unbound-method-is-off-in-every-lint.md).
+  "$schema": "./node_modules/@effect/tsgo/oxlint-schema.json",
+  "rules": {
+    "typescript/unbound-method": "off"
+  }
+}

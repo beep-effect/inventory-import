@@ -64,6 +64,7 @@
       "Access",
       "AuditEvents",
       "People",
+      "Consent",
       "Session",
       "SignIn"
     ]

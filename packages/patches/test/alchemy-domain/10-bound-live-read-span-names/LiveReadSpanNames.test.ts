@@ -25,6 +25,8 @@ import type { ApiServer } from "@alchemy.run/domain/Api"
 import type * as Model from "@alchemy.run/domain/Model"
 import { vi } from "vitest"
 
+import { UnknownValue } from "@beep/schema/Wire"
+
 class RefusedRead extends S.TaggedError<RefusedRead, { readonly brand: unique symbol }>()("RefusedRead", {}) {}
 
 class Gate extends RpcMiddleware.Service<Gate>()("TraceTest/Gate", { error: RefusedRead }) {}
@@ -65,7 +67,7 @@ const recordedRead = Effect.fnUntraced(function* (options: {
       return span
     }
   })
-  const encoded = yield* S.encodeEffect(S.fromJsonString(S.Unknown))({ id: "request", ...options.read })
+  const encoded = yield* UnknownValue.FromJson.encodeEffect({ id: "request", ...options.read })
   const url = new URL("https://test.invalid/model/member")
   url.searchParams.set("read", encoded)
   const request = HttpServerRequest.fromWeb(new Request(url, { headers: { upgrade: "websocket" } }))

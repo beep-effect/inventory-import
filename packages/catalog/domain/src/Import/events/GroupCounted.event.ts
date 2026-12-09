@@ -41,7 +41,9 @@ export class Event extends Domain.Event(
     description:
       "One act on a group of rows, or its undo, was taken: how many rows, who acted, which group is last in force"
   })
-) {}
+) {
+  static readonly is = S.is(this)
+}
 
 export declare namespace Event {
   /**

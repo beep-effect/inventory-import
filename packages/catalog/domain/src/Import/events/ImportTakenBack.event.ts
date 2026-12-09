@@ -47,7 +47,9 @@ export class Event extends Domain.Event(
     )
   },
   $I.named("ImportTakenBack", { description: "The import was taken back: what was removed, put back and kept" })
-) {}
+) {
+  static readonly is = S.is(this)
+}
 
 /**
  * Takes back what a confirmed or reopened import has in force: nothing stands after, and what is in force is what was

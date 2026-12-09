@@ -17,6 +17,8 @@ import { sha256 } from "@noble/hashes/sha2.js"
 import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils.js"
 import * as G from "graphql"
 
+import { JsonValue } from "@beep/schema/Wire"
+
 import { clientSchema } from "../src/Introspection.rules.ts"
 import { bundleDocuments, operationsReport } from "../src/Operations.rules.ts"
 import { Target } from "../src/Target.schema.ts"
@@ -38,7 +40,7 @@ const bundle = A.join(
   "\n"
 )
 
-const json = (input: S.Json) => Result.getOrThrow(S.encodeResult(S.fromJsonString(S.Json))(input))
+const json = (input: S.Json) => Result.getOrThrow(JsonValue.FromJson.encodeResult(input))
 const post = (body: S.Json) => ({
   request: { method: "POST", url: endpoint, postData: { mimeType: "application/json", text: json(body) } }
 })

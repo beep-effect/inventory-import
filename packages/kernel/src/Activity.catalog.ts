@@ -11,6 +11,7 @@ import type { Book } from "@beep/locale/Catalog"
 import { SourceHash, modelEntry } from "@beep/locale/Entry"
 import { LocaleTag } from "@beep/locale/LocaleTag"
 import type { WordsShape } from "@beep/locale/Words"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { Role } from "./Role.schema.ts"
 import { $I } from "./internal/identity.ts"
@@ -150,6 +151,13 @@ export const ActivityFact = S.TaggedUnion({
   PersonAdded: { name: S.String, role: Role },
   PersonRemoved: { name: S.String, role: Role },
   RoleChanged: { name: S.String, from: Role, to: Role },
+  TeamCreated: { team: S.String },
+  TeamRenamed: { from: S.String, to: S.String },
+  TeamDeleted: { team: S.String },
+  TeamMemberAdded: { name: S.String, team: S.String },
+  TeamMemberRemoved: { name: S.String, team: S.String },
+  DefinedRoleGranted: { name: S.String, role: S.String },
+  DefinedRoleRevoked: { name: S.String, role: S.String },
   ConfirmFailed: { fileName: S.String },
   TakeBackFailed: { fileName: S.String },
   Uploaded: { fileName: S.String, rows: S.Natural },
@@ -160,7 +168,13 @@ export const ActivityFact = S.TaggedUnion({
   ItemEdited: { sku: S.String, name: S.String },
   Imported: { fileName: S.String, created: S.Natural, updated: S.Natural },
   TookBack: { fileName: S.String, removed: S.Natural, restored: S.Natural, kept: S.Natural }
-}).pipe($I.annotate("ActivityFact", { description: "The recorded details of an action shown in Activity" }))
+}).pipe(
+  $I.annotate("ActivityFact", { description: "The recorded details of an action shown in Activity" }),
+  withStatics((schema) => ({
+    /** The fact as JSON text, as an Activity row stores it. */
+    FromJson: S.fromJsonString(schema).pipe(withStatics((wire) => ({ encodeEffect: S.encodeEffect(wire) })))
+  }))
+)
 export type MatchPart = typeof MatchPart.Type
 export declare namespace MatchPart {
   /**
@@ -236,6 +250,13 @@ export declare namespace ActivityFact {
     | { readonly _tag: "PersonAdded"; readonly name: string; readonly role: Role.Encoded }
     | { readonly _tag: "PersonRemoved"; readonly name: string; readonly role: Role.Encoded }
     | { readonly _tag: "RoleChanged"; readonly name: string; readonly from: Role.Encoded; readonly to: Role.Encoded }
+    | { readonly _tag: "TeamCreated"; readonly team: string }
+    | { readonly _tag: "TeamRenamed"; readonly from: string; readonly to: string }
+    | { readonly _tag: "TeamDeleted"; readonly team: string }
+    | { readonly _tag: "TeamMemberAdded"; readonly name: string; readonly team: string }
+    | { readonly _tag: "TeamMemberRemoved"; readonly name: string; readonly team: string }
+    | { readonly _tag: "DefinedRoleGranted"; readonly name: string; readonly role: string }
+    | { readonly _tag: "DefinedRoleRevoked"; readonly name: string; readonly role: string }
     | { readonly _tag: "Uploaded"; readonly fileName: string; readonly rows: number }
     | { readonly _tag: "RemovedOpen"; readonly fileName: string; readonly rows: number }
     | { readonly _tag: "RemovedAfterTakeBack"; readonly fileName: string; readonly rows: number }
@@ -261,7 +282,10 @@ export declare namespace ActivityFact {
  */
 export const DownloadFact = S.Union([ActivityFact.cases.Downloaded, ActivityFact.cases.ReviewDownload]).pipe(
   S.toTaggedUnion("_tag"),
-  $I.annotate("DownloadFact", { description: "The facts recorded for a browser-prepared or server-issued CSV" })
+  $I.annotate("DownloadFact", { description: "The facts recorded for a browser-prepared or server-issued CSV" }),
+  withStatics((schema) => ({
+    equivalence: S.toEquivalence(schema)
+  }))
 )
 export type DownloadFact = typeof DownloadFact.Type
 export declare namespace DownloadFact {
@@ -342,6 +366,13 @@ export const activityActionCode = ActivityFact.match({
   PersonAdded: () => "AddedPerson",
   PersonRemoved: () => "RemovedPerson",
   RoleChanged: () => "ChangedRole",
+  TeamCreated: () => "CreatedTeam",
+  TeamRenamed: () => "RenamedTeam",
+  TeamDeleted: () => "DeletedTeam",
+  TeamMemberAdded: () => "AddedTeamMember",
+  TeamMemberRemoved: () => "RemovedTeamMember",
+  DefinedRoleGranted: () => "GrantedDefinedRole",
+  DefinedRoleRevoked: () => "RevokedDefinedRole",
   ConfirmFailed: () => "ImportFailed",
   TakeBackFailed: () => "TakeBackFailed",
   Uploaded: () => "UploadedAFile",
@@ -372,6 +403,13 @@ export const actions = {
     PersonAdded: "Added a person",
     PersonRemoved: "Removed a person",
     RoleChanged: "Changed a role",
+    TeamCreated: "Created a team",
+    TeamRenamed: "Renamed a team",
+    TeamDeleted: "Deleted a team",
+    TeamMemberAdded: "Added someone to a team",
+    TeamMemberRemoved: "Removed someone from a team",
+    DefinedRoleGranted: "Granted a defined role",
+    DefinedRoleRevoked: "Revoked a defined role",
     ConfirmFailed: "Import failed, nothing was written",
     TakeBackFailed: "Take-back failed, nothing was changed",
     Uploaded: "Uploaded a file",
@@ -551,6 +589,13 @@ export const details = {
     PersonAdded: "{$name} as {$role}",
     PersonRemoved: "{$name} ({$role})",
     RoleChanged: "{$name}: {$from} to {$to}",
+    TeamCreated: "{$team}",
+    TeamRenamed: "{$from} to {$to}",
+    TeamDeleted: "{$team}",
+    TeamMemberAdded: "{$name} to {$team}",
+    TeamMemberRemoved: "{$name} from {$team}",
+    DefinedRoleGranted: "{$name}: {$role}",
+    DefinedRoleRevoked: "{$name}: {$role}",
     ConfirmFailed: "{$fileName}",
     TakeBackFailed: "{$fileName}",
     Uploaded: ".input {$rows :integer useGrouping=never}\n{{{$fileName}: {$rows} rows staged, nothing imported yet}}",

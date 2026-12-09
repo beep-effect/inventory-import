@@ -19,6 +19,7 @@ import { KnownText } from "@beep/agent-record-model/Common"
 import { Segment } from "@beep/agent-record-model/Evidence"
 import { WitnessRow, WitnessTable } from "@beep/agent-record-model/Witness"
 import { parseTranscript } from "@beep/agent-record/ClaudeWitness"
+import { UnknownValue } from "@beep/schema/Wire"
 
 type Needs = Digest.Digest
 type Fails = S.SchemaError
@@ -42,7 +43,7 @@ const part = Effect.fnUntraced(function* (input: {
   const digest = yield* Digest.Digest
   const bytes = new TextEncoder().encode(input.text)
   const sha256 = yield* digest.digestHex(Digest.sha256, bytes)
-  const segment = yield* S.decodeEffect(Segment)({
+  const segment = yield* Segment.decodeEffect({
     source: {
       harness: "ClaudeCode",
       repository: "invented/widgets",
@@ -93,7 +94,7 @@ layer(services)("Witness rebuild", (it) => {
       }
       const encoded = yield* Effect.forEach(
         [requests, results],
-        (record) => S.encodeEffect(S.fromJsonString(S.Unknown))(record),
+        (record) => UnknownValue.FromJson.encodeEffect(record),
         {
           concurrency: 1
         }

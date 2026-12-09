@@ -10,6 +10,7 @@ import * as S from "effect/Schema"
 import { Redo2Icon, Undo2Icon } from "lucide-react"
 
 import { platform } from "@beep/browser/Window"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { ReviewText } from "../Draft/ReviewText.rules.ts"
 import { Action } from "../Draft/values/Action.value.ts"
@@ -20,8 +21,10 @@ import { ToolButton } from "./ToolButton.component.tsx"
 
 /** The keys for undo and redo as the person's keyboard says them: Command on a Mac, Ctrl elsewhere. */
 // An Apple platform names its keys with symbols. A schema of the platform's name, read with its guard.
-const ApplePlatform = S.String.check(S.isPattern(/Mac|iPhone|iPad/))
-const onMac = O.exists(platform(), S.is(ApplePlatform))
+const ApplePlatform = S.String.check(S.isPattern(/Mac|iPhone|iPad/)).pipe(
+  withStatics((schema) => ({ is: S.is(schema) }))
+)
+const onMac = O.exists(platform(), ApplePlatform.is)
 const undoKeys = onMac ? "\u2318Z" : "Ctrl+Z"
 const redoKeys = onMac ? "\u21e7\u2318Z" : "Ctrl+Shift+Z"
 

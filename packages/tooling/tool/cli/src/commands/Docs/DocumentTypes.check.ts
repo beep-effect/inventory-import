@@ -38,6 +38,7 @@ import * as SchemaAST from "effect/SchemaAST"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
@@ -188,7 +189,53 @@ export const TypeFinding = S.TaggedUnion({
 }).pipe(
   $I.annotate("TypeFinding", {
     description: "A document refused against the schema of its type, a README that disagrees with one, or all held"
-  })
+  }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints: a refusal to standard error, the count to standard output.
+     *
+     * @category rendering
+     */
+    typeSentence: schema.match({
+      TermDefinition: ({ file, line }) =>
+        fail(`${file}:${line} must carry exactly one of \`description\` and \`vocabulary\`.`),
+      MisplacedTerm: ({ file, line }) =>
+        fail(`${file}:${line} declares a Term. Give it an address of the form docs/terms/<slug>.md.`),
+      UnknownType: ({ file, line, written }) =>
+        fail(
+          `${file}:${line} gives \`type\` "${written}", which no schema declares. A document's type is one of\n` +
+            `    ${choicesSaid(DocumentTypeName.literals)}; a new one needs its schema and the owner's word (docs/laws.md).`
+        ),
+      UndeclaredKey: ({ file, line, type, key, carries, may }) =>
+        fail(
+          `${file}:${line} gives ${aType(type)} the key \`${key || '""'}\`, which the type does not declare: ${aType(type)} carries\n` +
+            `    ${said(ticked(carries))}${A.isReadonlyArrayNonEmpty(may) ? ` and may carry ${choicesSaid(ticked(may))}` : ", and nothing else"}; take \`${key || '""'}\` out, or spell it as one of those (docs/laws.md).`
+        ),
+      MissingKey: ({ file, line, type, key, expected }) =>
+        fail(
+          `${file}:${line} is ${aType(type)} with no \`${key}\`, which every ${type} carries: give it, ${expected}\n` +
+            "    (docs/laws.md)."
+        ),
+      WrongShape: ({ file, line, type, key, written, expected }) =>
+        fail(
+          `${file}:${line} gives \`${key}\` ${written}, which ${aType(type)} does not take: its \`${key}\` is\n` +
+            `    ${expected} (docs/laws.md).`
+        ),
+      ReadmeWords: ({ folder, key, type, named, declared }) =>
+        fail(
+          `${folder}/README.md names ${A.isReadonlyArrayNonEmpty(named) ? choicesSaid(named) : "no word"} for \`${key}\`, and the schema of ${aType(type)}\n` +
+            `    declares ${choicesSaid(declared)}: the schema is the one source, so write its words in backticks after\n` +
+            `    \`${key}\`, as "\`${key}\` (${choicesSaid(ticked(declared))})" (docs/laws.md).`
+        ),
+      Held: ({ types }) =>
+        out(
+          `docs:check OK  ${A.reduce(types, 0, (sum, held) => sum + held.documents)} documents held to the schema of their type: ${A.join(
+            A.map(types, ({ type, documents }) => `${documents} ${type}`),
+            ", "
+          )}`
+        )
+    })
+  }))
 )
 
 export type TypeFinding = typeof TypeFinding.Type
@@ -421,51 +468,6 @@ const aType = (type: DocumentTypeName): string => `${/^[AEIOU]/.test(type) ? "an
 const ticked = (keys: A.NonEmptyReadonlyArray<string>): A.NonEmptyReadonlyArray<string> =>
   A.map(keys, (key) => `\`${key}\``)
 
-/**
- * The line each finding prints: a refusal to standard error, the count to standard output.
- *
- * @category formatting
- */
-export const typeSentence: (finding: TypeFinding) => Line = TypeFinding.match({
-  TermDefinition: ({ file, line }) =>
-    fail(`${file}:${line} must carry exactly one of \`description\` and \`vocabulary\`.`),
-  MisplacedTerm: ({ file, line }) =>
-    fail(`${file}:${line} declares a Term. Give it an address of the form docs/terms/<slug>.md.`),
-  UnknownType: ({ file, line, written }) =>
-    fail(
-      `${file}:${line} gives \`type\` "${written}", which no schema declares. A document's type is one of\n` +
-        `    ${choicesSaid(DocumentTypeName.literals)}; a new one needs its schema and the owner's word (docs/laws.md).`
-    ),
-  UndeclaredKey: ({ file, line, type, key, carries, may }) =>
-    fail(
-      `${file}:${line} gives ${aType(type)} the key \`${key || '""'}\`, which the type does not declare: ${aType(type)} carries\n` +
-        `    ${said(ticked(carries))}${A.isReadonlyArrayNonEmpty(may) ? ` and may carry ${choicesSaid(ticked(may))}` : ", and nothing else"}; take \`${key || '""'}\` out, or spell it as one of those (docs/laws.md).`
-    ),
-  MissingKey: ({ file, line, type, key, expected }) =>
-    fail(
-      `${file}:${line} is ${aType(type)} with no \`${key}\`, which every ${type} carries: give it, ${expected}\n` +
-        "    (docs/laws.md)."
-    ),
-  WrongShape: ({ file, line, type, key, written, expected }) =>
-    fail(
-      `${file}:${line} gives \`${key}\` ${written}, which ${aType(type)} does not take: its \`${key}\` is\n` +
-        `    ${expected} (docs/laws.md).`
-    ),
-  ReadmeWords: ({ folder, key, type, named, declared }) =>
-    fail(
-      `${folder}/README.md names ${A.isReadonlyArrayNonEmpty(named) ? choicesSaid(named) : "no word"} for \`${key}\`, and the schema of ${aType(type)}\n` +
-        `    declares ${choicesSaid(declared)}: the schema is the one source, so write its words in backticks after\n` +
-        `    \`${key}\`, as "\`${key}\` (${choicesSaid(ticked(declared))})" (docs/laws.md).`
-    ),
-  Held: ({ types }) =>
-    out(
-      `docs:check OK  ${A.reduce(types, 0, (sum, held) => sum + held.documents)} documents held to the schema of their type: ${A.join(
-        A.map(types, ({ type, documents }) => `${documents} ${type}`),
-        ", "
-      )}`
-    )
-})
-
 /** A value YAML gave, said for a refusal: nothing for null or empty text, text in quotes, and what anything else is. */
 const valueSaid = (value: unknown): string =>
   P.isNullish(value) || (P.isString(value) && Str.isEmpty(value))
@@ -528,7 +530,7 @@ const documentFindings = (input: {
 }): ReadonlyArray<TypeFinding> => {
   const { file, written, fields, keys } = input
   const lineOf = (key: string): number => O.getOrElse(R.get(keys, key), () => 1)
-  return O.match(S.decodeUnknownOption(DocumentTypeName)(written), {
+  return O.match(DocumentTypeName.decodeUnknownOption(written), {
     onNone: () => [TypeFinding.cases.UnknownType.make({ file, line: lineOf("type"), written })],
     onSome: (type) => {
       if (type === "Term" && !isTermFile(file))
@@ -605,7 +607,7 @@ const heldOf = (
   readonly fields: { readonly [key: string]: unknown }
   readonly keys: { readonly [key: string]: number }
 }> =>
-  S.is(ReservedName)(A.lastNonEmpty(Str.split("/")(document.path)))
+  ReservedName.is(A.lastNonEmpty(Str.split("/")(document.path)))
     ? O.none()
     : Frontmatter.match(document.frontmatter, {
         Mapping: ({ fields, keys }) =>

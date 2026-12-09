@@ -8,12 +8,7 @@ import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
 import { mergeGroupBase } from "../src/commands/Docs/AgainstMain.task.ts"
-import {
-  PlanChangesFinding,
-  planAgainstMain,
-  planChanges,
-  planChangesSentence
-} from "../src/commands/Docs/PlanChanges.check.ts"
+import { PlanChangesFinding, planAgainstMain, planChanges } from "../src/commands/Docs/PlanChanges.check.ts"
 import { committed, inTree, mergedTwice, onMain, printed, queuedBehind } from "./support/tree.ts"
 
 const plan = (input: { readonly rows: ReadonlyArray<string>; readonly after?: ReadonlyArray<string> }) =>
@@ -116,7 +111,7 @@ describe("docs check, a plan against main", () => {
           )
           yield* repo.write(repo.join(repo.root, "goals/b/PLAN.md"), plan({ rows: ["| 1 | New | nothing | todo |"] }))
           yield* repo.write(repo.join(repo.root, "src/a.ts"), "export const a = 1\n")
-          return yield* Effect.map(planChanges(), render(planChangesSentence))
+          return yield* Effect.map(planChanges(), render(PlanChangesFinding.planChangesSentence))
         })
       )
       expect(report.failed).toBe(true)
@@ -138,7 +133,7 @@ describe("docs check, a plan against main", () => {
             repo.join(repo.root, "goals/a/PLAN.md"),
             plan({ rows: ["| 1 | One | nothing | done |", "| 2 | Two | 1 | done |"], after: ["", "## Closing note"] })
           )
-          return yield* Effect.map(planChanges(), render(planChangesSentence))
+          return yield* Effect.map(planChanges(), render(PlanChangesFinding.planChangesSentence))
         })
       )
       expect(report.failed).toBe(false)
@@ -166,7 +161,7 @@ describe("docs check, a plan against main", () => {
             branchWrites: repo.write(repo.join(repo.root, "docs/note.md"), "A closing note.\n"),
             branchOlder
           })
-          return yield* Effect.map(planChanges(), render(planChangesSentence))
+          return yield* Effect.map(planChanges(), render(PlanChangesFinding.planChangesSentence))
         })
       )
       expect(printed(report)).toEqual([
@@ -178,7 +173,10 @@ describe("docs check, a plan against main", () => {
   it.effect(
     "compares nothing outside a git checkout",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const report = yield* inTree({ "goals/a/PLAN.md": main }, Effect.map(planChanges(), render(planChangesSentence)))
+      const report = yield* inTree(
+        { "goals/a/PLAN.md": main },
+        Effect.map(planChanges(), render(PlanChangesFinding.planChangesSentence))
+      )
       expect(report.failed).toBe(false)
     })
   )

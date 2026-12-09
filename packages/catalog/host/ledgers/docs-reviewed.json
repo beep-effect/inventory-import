@@ -43,7 +43,6 @@
     "RootDeclaration:Type:@inventory/catalog-host/internal/pieces.Pieces": "392c544d6bebc05e6346f796612fe66213beb6d5c925e69ca83212df22b1aed2:1144f9b7d734d43c4f19dae5107d5c9cc09001b9b4965cee1ed5a6e26e828659",
     "RootDeclaration:Type:@inventory/catalog-host/internal/storage.StorageFailure": "c4802397c4ae37df7acbf2f7a6950be41ef000d3e7ba6a78bf904adfcc773b06:c5cc050ce99f4bff864f89b1a99481c28b4e06b70c7cec19cd15b108fdd3935b",
     "RootDeclaration:Value:@inventory/catalog-host/Answerer.adapter.AnswererOpenRouter": "8e0218eb4cd300ec4b536761a76277c85cbb85f81cf844ab95f1e0525561f8ea:372ffeac062416327fc18d265adc5eb9579535fd88540cbf7038672fa8cf9445",
-    "RootDeclaration:Value:@inventory/catalog-host/Answerer.adapter.aiUnavailableOf": "5fc5b4ab85073f0baf382dab2d0002c2f76198e499dc02beb9f57dc84927b947:d57349278a281fc60df9fd5d5bc5f867ecec3a3d26a0dce92f2c7df9eef9983a",
     "RootDeclaration:Value:@inventory/catalog-host/Answerer.adapter.answeredByModel": "9f4436a9de154c398f769319652952fce2183058e080ce2fc626cb854ff34526:41d9574fe18599e38d09226153d1b24cf38d74605458032c230d5b164a61cd09",
     "RootDeclaration:Value:@inventory/catalog-host/Answerer.adapter.askModel": "7ef4ee9538e775c2091aaa9478f89096410b7b9f92b08c6af37d88176a0e9c4a:93a55a48849b9812849cf84613ace29347311a96c5d0f6ccb9e9e4633e0f3d4f",
     "RootDeclaration:Value:@inventory/catalog-host/Answerer.adapter.modelIsOn": "092d74776a540068d6db0c4033857a356788bc1555e85e06c31576e04bc8595d:5b7bcb7970fd2d92ae686a0793b37a4b02a08318133b9bb5fdf0a3fd05dcf203",

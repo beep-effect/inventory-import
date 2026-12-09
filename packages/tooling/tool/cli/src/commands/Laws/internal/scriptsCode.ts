@@ -37,6 +37,7 @@ import * as SchemaGetter from "effect/SchemaGetter"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../../internal/identity.ts"
 import { KeptScript } from "../../RootScripts/RootScripts.schema.ts"
@@ -99,7 +100,12 @@ export declare namespace ScriptsKind {
  */
 export const ScriptFile = S.String.check(
   S.isPattern(/\.(mjs|cjs|js|sh|bash|zsh|py)$|\.d\.(mts|cts)$/, { expected: "a script file, by its ending" })
-).pipe($I.annotate("ScriptFile", { description: "A program for an interpreter, or a type file written for one" }))
+).pipe(
+  $I.annotate("ScriptFile", { description: "A program for an interpreter, or a type file written for one" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
+)
 
 export type ScriptFile = typeof ScriptFile.Type
 
@@ -134,7 +140,7 @@ export const scriptsFolderName = "scripts"
  * @category getters
  */
 export const scriptFileKind = (path: string): O.Option<ScriptsKind> => {
-  if (S.is(ScriptFile)(path)) return O.some(ScriptsKind.Enum.ScriptFile)
+  if (ScriptFile.is(path)) return O.some(ScriptsKind.Enum.ScriptFile)
   return A.contains(Str.split("/")(path), scriptsFolderName) ? O.some(ScriptsKind.Enum.ScriptsFolder) : O.none()
 }
 
@@ -237,6 +243,10 @@ const Manifest = S.fromJsonString(
       })
     )
   }).pipe($I.annotate("ScriptsManifest", { description: "The scripts of a package.json" }))
+).pipe(
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
 )
 
 /**
@@ -280,7 +290,7 @@ const scriptLineOf = (text: string) => {
  * @category getters
  */
 export const scriptLines = (text: string): O.Option<ReadonlyArray<ScriptLine>> =>
-  O.map(S.decodeOption(Manifest)(text), (manifest) => {
+  O.map(Manifest.decodeOption(text), (manifest) => {
     const lineOf = scriptLineOf(text)
     return A.filterMap(R.toEntries(manifest.scripts), ([name, value]) =>
       O.match(lineRuns(value), {
@@ -305,7 +315,7 @@ export const scriptLines = (text: string): O.Option<ReadonlyArray<ScriptLine>> =
  * @category getters
  */
 export const scriptNames = (text: string): O.Option<ReadonlyArray<string>> =>
-  O.map(S.decodeOption(Manifest)(text), (manifest) => R.keys(manifest.scripts))
+  O.map(Manifest.decodeOption(text), (manifest) => R.keys(manifest.scripts))
 
 /**
  * One name of the root `package.json` that is not on the closed list: its line in the file and its name.
@@ -333,10 +343,10 @@ export interface ExtraScript {
  * @category getters
  */
 export const extraRootScripts = (text: string): O.Option<ReadonlyArray<ExtraScript>> =>
-  O.map(S.decodeOption(Manifest)(text), (manifest) => {
+  O.map(Manifest.decodeOption(text), (manifest) => {
     const lineOf = scriptLineOf(text)
     return A.filterMap(R.keys(manifest.scripts), (name) =>
-      S.is(KeptScript)(name) ? Result.failVoid : Result.succeed<ExtraScript>({ line: lineOf(name), name })
+      KeptScript.is(name) ? Result.failVoid : Result.succeed<ExtraScript>({ line: lineOf(name), name })
     )
   })
 

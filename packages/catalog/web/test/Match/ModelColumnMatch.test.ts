@@ -58,7 +58,7 @@ describe("a model column match", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const table = yield* stage(textFile("SKU,Name,Description\nA-1,Chair,Wooden"))
       const head = StagedHead.make(table)
-      const columns = yield* S.encodeEffect(ColumnsText)(fieldColumnsOf(matchColumns({ table, choices: [] })))
+      const columns = yield* ColumnsText.encodeEffect(fieldColumnsOf(matchColumns({ table, choices: [] })))
       const state = Open.make({ organizationId: "org_prairie", rows: 1, columns, matching: 3, confirms: 2 })
       const examples = O.map(modelColumnMapping({ state, head, table }), (matches) =>
         A.map(matches, (match) => ({
@@ -86,7 +86,7 @@ describe("a model column match", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const table = yield* stage(textFile("SKU,Name,Description\nA-1,Chair,Wooden"))
       const head = StagedHead.make(table)
-      const columns = yield* S.encodeEffect(ColumnsText)(fieldColumnsOf(matchColumns({ table, choices: [] })))
+      const columns = yield* ColumnsText.encodeEffect(fieldColumnsOf(matchColumns({ table, choices: [] })))
       const state = Open.make({ organizationId: "org_prairie", rows: 1, columns, matching: 3, confirms: 2 })
       const pick = { importId, state, head, field: "name" } as const
       const same = yield* modelColumnPick({ ...pick, column: O.some(1) })
@@ -94,13 +94,13 @@ describe("a model column match", () => {
       expect({ saw: same.saw, opening: same.opening }).toEqual({ saw: 3, opening: 2 })
 
       const moved = yield* modelColumnPick({ ...pick, column: O.some(2) })
-      const after = yield* S.decodeEffect(ColumnsText)(moved.columns)
+      const after = yield* ColumnsText.decodeEffect(moved.columns)
       expect(after.name).toEqual({ kind: "Column", index: 2 })
       expect(after.description).toEqual({ kind: "NotMatched" })
       expect(after.sku).toEqual({ kind: "Column", index: 0 })
 
       const missing = yield* modelColumnPick({ ...pick, column: O.some(99) })
-      const cleared = yield* S.decodeEffect(ColumnsText)(missing.columns)
+      const cleared = yield* ColumnsText.decodeEffect(missing.columns)
       expect(cleared.name).toEqual({ kind: "NoneOnPurpose" })
     })
   )
@@ -186,7 +186,7 @@ describe("a model column match", () => {
       registry.mount(followMatchReviewOf(importId))
       registry.mount(followLiveReviewOf(importId))
       yield* settle
-      const open = (state: unknown): state is Open => S.is(Open)(state)
+      const open = (state: unknown): state is Open => Open.is(state)
       const shownState = () =>
         registry.get(shown).pipe(
           AsyncResult.value,
@@ -207,7 +207,7 @@ describe("a model column match", () => {
       yield* settle
       expect(registry.get(pending)).toEqual([])
       const entries = yield* client.ImportStatus.list(importId, { atLeast: receipt.commits })
-      const matches = A.filter(entries.entries, ({ event }) => S.is(ColumnMatched.Event)(event))
+      const matches = A.filter(entries.entries, ({ event }) => ColumnMatched.Event.is(event))
       expect(A.map(matches, ({ envelope }) => envelope.commandId)).toEqual(ids)
 
       yield* client.DecideRow({

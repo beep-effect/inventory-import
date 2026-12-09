@@ -13,6 +13,8 @@ import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "./internal/identity.ts"
 
 /**
@@ -145,7 +147,10 @@ export const TurboTaskKey = S.String.pipe(
       })
     )
   }),
-  $I.annotate("TurboTaskKey", { description: "A turbo.json task key, read into the task it names" })
+  $I.annotate("TurboTaskKey", { description: "A turbo.json task key, read into the task it names" }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
 )
 
 export type TurboTaskKey = typeof TurboTaskKey.Type
@@ -175,7 +180,17 @@ export const TurboGlob = S.TaggedUnion({
   Default: {},
   FromRoot: { glob: S.String.pipe(S.annotateKey({ description: "The glob after $TURBO_ROOT$/" })) },
   Local: { glob: S.String.pipe(S.annotateKey({ description: "The glob, from the package's folder" })) }
-}).pipe($I.annotate("TurboGlob", { description: "The files an input of a turbo task names" }))
+}).pipe(
+  $I.annotate("TurboGlob", { description: "The files an input of a turbo task names" }),
+  withStatics((schema) => ({
+    /** A glob written as turbo reads it. */
+    globText: schema.match({
+      Default: () => defaultMark,
+      FromRoot: ({ glob }) => `${fromRootMark}${glob}`,
+      Local: ({ glob }) => glob
+    })
+  }))
+)
 
 export type TurboGlob = typeof TurboGlob.Type
 
@@ -337,13 +352,6 @@ const globOf = (glob: string): TurboGlob =>
       ? TurboGlob.cases.FromRoot.make({ glob: Str.slice(fromRootMark.length)(glob) })
       : TurboGlob.cases.Local.make({ glob })
 
-/** A glob written as turbo reads it. */
-const globText = TurboGlob.match({
-  Default: () => defaultMark,
-  FromRoot: ({ glob }) => `${fromRootMark}${glob}`,
-  Local: ({ glob }) => glob
-})
-
 /**
  * An input of a turbo task, read into what it does
  *
@@ -363,12 +371,16 @@ export const TurboInputText = S.String.pipe(
     ),
     encode: SchemaGetter.transform(
       TurboInput.match({
-        Reads: ({ files }) => globText(files),
-        TakesOut: ({ files }) => `${takeOutMark}${globText(files)}`
+        Reads: ({ files }) => TurboGlob.globText(files),
+        TakesOut: ({ files }) => `${takeOutMark}${TurboGlob.globText(files)}`
       })
     )
   }),
-  $I.annotate("TurboInputText", { description: "An input of a turbo task, read into what it does" })
+  $I.annotate("TurboInputText", { description: "An input of a turbo task, read into what it does" }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema),
+    encodeOption: S.encodeOption(schema)
+  }))
 )
 
 export type TurboInputText = typeof TurboInputText.Type
@@ -388,7 +400,7 @@ export declare namespace TurboInputText {
  * @category getters
  */
 export const rootTaskOf = (key: string): O.Option<string> =>
-  S.decodeOption(TurboTaskKey)(key).pipe(
+  TurboTaskKey.decodeOption(key).pipe(
     O.filter(TurboTask.guards.Root),
     O.map(({ name }) => name)
   )
@@ -400,7 +412,7 @@ export const rootTaskOf = (key: string): O.Option<string> =>
  * @category getters
  */
 export const everyTaskOf = (key: string): O.Option<string> =>
-  S.decodeOption(TurboTaskKey)(key).pipe(
+  TurboTaskKey.decodeOption(key).pipe(
     O.filter(TurboTask.guards.Every),
     O.map(({ task }) => task)
   )
@@ -411,7 +423,7 @@ export const everyTaskOf = (key: string): O.Option<string> =>
  * @category getters
  */
 export const taskNameOf = (key: string): string =>
-  O.match(S.decodeOption(TurboTaskKey)(key), {
+  O.match(TurboTaskKey.decodeOption(key), {
     onNone: () => key,
     onSome: TurboTask.match({
       Root: ({ name }) => name,

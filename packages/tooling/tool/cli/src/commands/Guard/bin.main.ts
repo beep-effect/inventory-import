@@ -13,7 +13,6 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Runtime from "effect/Runtime"
-import * as S from "effect/Schema"
 
 import { RepoError } from "../../Cli.errors.ts"
 import { ProcessSignals } from "../Check/ProcessSignals.service.ts"
@@ -32,7 +31,7 @@ const run = Effect.gen(function* () {
   const command = A.get(args, 1)
   if (O.isNone(encoded) || O.isNone(command))
     return yield* RepoError.make({ path: "run guard", message: "The supervisor did not receive its launch request." })
-  const order = yield* S.decodeEffect(S.fromJsonString(SupervisorOrder))(encoded.value)
+  const order = yield* SupervisorOrder.FromJson.decodeEffect(encoded.value)
   yield* supervise({ order, command: command.value, args: A.drop(args, 2) })
 })
 

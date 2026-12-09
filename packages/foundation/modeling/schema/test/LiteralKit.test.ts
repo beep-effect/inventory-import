@@ -1,4 +1,4 @@
-// Vendored from beep-effect aad74bf165be:packages/foundation/modeling/schema/test/LiteralKit.test.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
+// Vendored from beep-effect aad74bf165be:packages/foundation/modeling/schema/test/LiteralKit.test.ts (MIT, see LICENSE). Patched on purpose: the patch and its reason are in vendor.json (patches) and in the patches bun run beep vendor sync applies (sourcePatches). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
 import { fcRuns } from "./support/fcRuns.ts";
 import {
   LiteralKit,
@@ -15,6 +15,7 @@ import { assertInstanceOf, deepStrictEqual } from "@effect/vitest/utils";
 import * as Arbitrary from "effect/Arbitrary";
 import * as A from "effect/Array";
 import * as Effect from "effect/Effect";
+import * as R from "effect/Record";
 import * as Result from "effect/Result";
 import * as S from "effect/Schema";
 
@@ -279,7 +280,7 @@ describe("LiteralKit statics across derivations", () => {
   const expectKitStatics = (derived: typeof Direction): void => {
     expect(derived).not.toBe(Direction);
     expect(derived.Enum).toBe(Direction.Enum);
-    expect(derived.is).toBe(Direction.is);
+    expect(R.toEntries(derived.is)).toEqual(R.toEntries(Direction.is));
     expect(derived.anyOf).toBe(Direction.anyOf);
     expect(derived.match).toBe(Direction.match);
     expect(derived.toTaggedUnion).toBe(Direction.toTaggedUnion);

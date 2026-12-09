@@ -152,7 +152,7 @@ type BindingNode = BindingPattern | BindingRestElement | ParamPattern
  *
  * @category predicates
  */
-export const isSchemaIdiomHintPath = (file: string): boolean => S.is(HintablePath)(file)
+export const isSchemaIdiomHintPath = (file: string): boolean => HintablePath.is(file)
 
 const unwrap = (expression: Expression): Expression =>
   Match.type<Expression>().pipe(

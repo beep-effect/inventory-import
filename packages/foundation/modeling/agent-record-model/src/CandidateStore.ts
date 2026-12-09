@@ -13,7 +13,6 @@ import * as Layer from "effect/Layer"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
@@ -68,10 +67,6 @@ export interface CandidateStoreShape {
  */
 export class CandidateStore extends Context.Service<CandidateStore, CandidateStoreShape>()($I.id("CandidateStore")) {}
 
-const CandidateJson = S.fromJsonString(ReplayCandidate)
-const encodeCandidate = S.encodeEffect(CandidateJson)
-const decodeCandidate = S.decodeEffect(CandidateJson)
-
 /**
  * A store kept in memory for the length of one run, each candidate held as the JSON text a bucket would hold: the
  * store the tests give, in place of the bucket.
@@ -80,14 +75,15 @@ const decodeCandidate = S.decodeEffect(CandidateJson)
  */
 export const layerMemory: Layer.Layer<CandidateStore> = Layer.sync(CandidateStore, () => {
   const objects = MutableHashMap.empty<ObjectKey, string>()
-  const failed = (key: string) => (error: S.SchemaError) => CandidateStoreFailed.make({ key, reason: error.message })
   const put: CandidateStoreShape["put"] = Effect.fnUntraced(function* (candidate): Effect.fn.Return<
     PutResult,
     CandidateStoreFailed
   > {
     const key = candidateKey(candidate)
     if (MutableHashMap.has(objects, key)) return PutResult.Enum.AlreadyStored
-    const text = yield* encodeCandidate(candidate).pipe(Effect.mapError(failed(key)))
+    const text = yield* ReplayCandidate.FromJson.encodeEffect(candidate).pipe(
+      Effect.mapError(CandidateStoreFailed.fromError(key))
+    )
     MutableHashMap.set(objects, key, text)
     return PutResult.Enum.Written
   })
@@ -96,7 +92,11 @@ export const layerMemory: Layer.Layer<CandidateStore> = Layer.sync(CandidateStor
       MutableHashMap.get(key),
       O.match({
         onNone: () => Effect.succeedNone,
-        onSome: (text) => decodeCandidate(text).pipe(Effect.asSome, Effect.mapError(failed(key)))
+        onSome: (text) =>
+          ReplayCandidate.FromJson.decodeEffect(text).pipe(
+            Effect.asSome,
+            Effect.mapError(CandidateStoreFailed.fromError(key))
+          )
       })
     )
   const keys: CandidateStoreShape["keys"] = (repository) =>

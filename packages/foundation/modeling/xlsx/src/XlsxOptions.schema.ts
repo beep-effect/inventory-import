@@ -13,6 +13,7 @@ import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { MAX_COLUMN, MAX_ROW } from "./XlsxAddress.schema.ts"
 import { MAX_CELL_CHARS } from "./XlsxCell.schema.ts"
@@ -229,6 +230,12 @@ export class XlsxReadOptions extends S.Opaque<XlsxReadOptions, { readonly brand:
 ) {
   /** Every sheet, under the starting caps. */
   static readonly default: XlsxReadOptions = XlsxReadOptions.make({})
+
+  static readonly Decoded = S.toType(XlsxReadOptions).pipe(
+    withStatics((codec) => ({
+      is: S.is(codec)
+    }))
+  )
 }
 
 export declare namespace XlsxReadOptions {

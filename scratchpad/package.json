@@ -6,9 +6,9 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "types": "tsrs -p tsconfig.json",
+    "serve": "vite --config vite.config.ts",
     "tests": "vitest run",
-    "serve": "vite --config vite.config.ts"
+    "types": "tsrs -p tsconfig.json"
   },
   "dependencies": {},
   "devDependencies": {}

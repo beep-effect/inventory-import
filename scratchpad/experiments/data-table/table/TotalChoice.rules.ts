@@ -5,20 +5,22 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 
 import type { PropertyMetricKind } from "@beep/table-schema/Aggregation"
-import type { PropertyApiName } from "@beep/table-schema/Identifier"
-import type { PropertyOrConstant, ValueFormat } from "@beep/table-schema/ValueFormat"
 import { GroupLevel } from "@beep/table-schema/Group"
-import { groups } from "./Group.rules.ts"
-import type { ResolvedColumn } from "./Resolve.ts"
-import { shownColumns } from "./TableView.rules.ts"
+import type { PropertyApiName } from "@beep/table-schema/Identifier"
 import type { TableView } from "@beep/table-schema/TableView"
 import type { Calculation } from "@beep/table-schema/Totals"
 import { SummaryRequest, TotalRequest } from "@beep/table-schema/Totals"
+import { NumberFormat, PropertyOrConstant, ValueFormat } from "@beep/table-schema/ValueFormat"
+
+import { groups } from "./Group.rules.ts"
+import type { ResolvedColumn } from "./Resolve.ts"
+import { shownColumns } from "./TableView.rules.ts"
 
 /**
  * What a column brings to the totals row: its property, its own format and the metrics its data type admits.
@@ -40,7 +42,7 @@ export const calculationsOf = (metrics: ReadonlyArray<PropertyMetricKind>): A.No
   )
 
 const siblingOf = (text: PropertyOrConstant): O.Option<PropertyApiName> =>
-  text.type === "PropertyType" ? O.some(text.propertyApiName) : O.none()
+  PropertyOrConstant.guards.PropertyType(text) ? O.some(text.propertyApiName) : O.none()
 
 /**
  * The sibling a format reads its unit from: a unit's or a currency's, when it is read from the row; none for a constant
@@ -49,17 +51,17 @@ const siblingOf = (text: PropertyOrConstant): O.Option<PropertyApiName> =>
  * @category getters
  */
 export const unitSiblingOf = (format: ValueFormat): O.Option<PropertyApiName> => {
-  if (format.type !== "Number") return O.none()
+  if (!ValueFormat.guards.Number(format)) return O.none()
   const number = format.format
-  switch (number.type) {
-    case "CustomUnit":
-    case "StandardUnit":
-      return siblingOf(number.unit)
-    case "Currency":
-      return siblingOf(number.currencyCode)
-    default:
-      return O.none()
-  }
+  return NumberFormat.matchOrElse(
+    number,
+    {
+      CustomUnit: ({ unit }) => siblingOf(unit),
+      StandardUnit: ({ unit }) => siblingOf(unit),
+      Currency: ({ currencyCode }) => siblingOf(currencyCode)
+    },
+    O.none
+  )
 }
 
 /**
@@ -105,11 +107,16 @@ export const summaryRequestOf: {
   return SummaryRequest.make({
     totals: A.getSomes(
       A.map(shown, ({ viewed, column }) =>
-        viewed.total.pipe(O.filter(total => offers(column, total)), O.map(calculation => TotalRequest.make({
-    property: viewed.property,
-    calculation,
-    unit: O.flatMap(column.format, unitSiblingOf)
-})))
+        viewed.total.pipe(
+          O.filter((total) => offers(column, total)),
+          O.map((calculation) =>
+            TotalRequest.make({
+              property: viewed.property,
+              calculation,
+              unit: O.flatMap(column.format, unitSiblingOf)
+            })
+          )
+        )
       )
     ),
     coverage: view.coverage ? A.map(shown, ({ viewed }) => viewed.property) : [],

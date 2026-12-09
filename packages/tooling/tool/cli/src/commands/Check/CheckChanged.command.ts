@@ -9,7 +9,6 @@ import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import type * as PlatformError from "effect/PlatformError"
-import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
@@ -55,7 +54,7 @@ export const checkChanged = Effect.fn("Check.changed")(function* (options: {
   const base = yield* readLine(merge.stdout)
   const listed = yield* repo.run("turbo", ["ls", `--filter=[${base}]`, "--output=json"])
   if (listed.code !== 0) return yield* RepoError.make({ path: "turbo ls", message: listed.stderr })
-  const selected = yield* S.decodeEffect(S.fromJsonString(TurboPackages))(listed.stdout).pipe(
+  const selected = yield* TurboPackages.FromJson.decodeEffect(listed.stdout).pipe(
     Effect.mapError((cause) => RepoError.make({ path: "turbo ls", message: cause.message }))
   )
   const changedFiles = yield* changedSince(base)

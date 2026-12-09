@@ -6,14 +6,16 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import type * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
-import type { BodyLineKind, LinePitch, ScrollBand } from "../table/RowWindow.ts"
 import { measuredPitch, scrollBand, scrollStepLines } from "../table/RowWindow.rules.ts"
+import type { BodyLineKind, LinePitch, ScrollBand } from "../table/RowWindow.ts"
 import { gridMarks } from "./GridRegion.runtime.ts"
 
 /**
@@ -40,7 +42,7 @@ const pitches = (body: Element): ReadonlyArray<{ readonly kind: BodyLineKind; re
   return A.flatMap(lines, (row, index) => {
     const next = lines[index + 1]
     const kind = row.getAttribute(gridMarks.kind)
-    return next !== undefined && next.hasAttribute(gridMarks.kind) && (kind === "Item" || kind === "Group")
+    return P.isNotUndefined(next) && next.hasAttribute(gridMarks.kind) && (kind === "Item" || kind === "Group")
       ? [{ kind, pitch: next.getBoundingClientRect().top - row.getBoundingClientRect().top }]
       : []
   })
@@ -52,9 +54,10 @@ const pitches = (body: Element): ReadonlyArray<{ readonly kind: BodyLineKind; re
  * @category effects
  */
 export const rowWindowKit: {
-  (atoms: { readonly band: Atom.Writable<ScrollBand>; readonly pitch: Atom.Writable<LinePitch> }): (
-    registry: AtomRegistry.AtomRegistry
-  ) => RowWindowKit
+  (atoms: {
+    readonly band: Atom.Writable<ScrollBand>
+    readonly pitch: Atom.Writable<LinePitch>
+  }): (registry: AtomRegistry.AtomRegistry) => RowWindowKit
   (
     registry: AtomRegistry.AtomRegistry,
     atoms: { readonly band: Atom.Writable<ScrollBand>; readonly pitch: Atom.Writable<LinePitch> }
@@ -68,7 +71,7 @@ export const rowWindowKit: {
     band: atoms.band,
     pitch: atoms.pitch,
     ref: (body) => {
-      if (body === null) return undefined
+      if (P.isNull(body)) return undefined
       return O.match(regionOf(body), {
         onNone: () => undefined,
         onSome: (region) => {

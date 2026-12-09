@@ -12,6 +12,7 @@ import type { Book } from "@beep/locale/Catalog"
 import * as English from "@beep/locale/English"
 import { modelEntry } from "@beep/locale/Entry"
 import type { WordsShape } from "@beep/locale/Words"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { reviewFailures } from "@inventory/catalog-contract/Import/ReviewFailure.catalog"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
@@ -258,7 +259,12 @@ const Rejection = S.Union([
   ...UndoRowStep.Command.rejects,
   ...DecideGroup.Command.rejects,
   ...UndoGroup.Command.rejects
-])
+]).pipe(
+  withStatics((schema) => ({
+    is: S.is(schema),
+    match: Match.valueTags
+  }))
+)
 
 type Rejection = typeof Rejection.Type
 const sentences = (reader: WordsShape): RefusalSentences<Rejection> => {
@@ -302,7 +308,7 @@ export const readerActFailure =
   (reader: WordsShape) =>
   ({ command, rejection }: { readonly command: QueuedCommand; readonly rejection: unknown }): Said => {
     const failure = sayError(rejection, { fields: {}, reader })
-    const localized = S.is(Rejection)(rejection) ? Match.valueTags(rejection, sentences(reader)) : failure
+    const localized = Rejection.is(rejection) ? Rejection.match(rejection, sentences(reader)) : failure
     const { sentence } = localized
     const say = reader.say(actFailureText)
     return {

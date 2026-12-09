@@ -32,9 +32,7 @@
  * Where: every file of our own code and every test, the screens' and the server's, the model's, the host's and the
  * repository's own commands alike. The vendored kit (its components and hooks, and each package a `vendor.json`
  * copies from beep-effect) keeps its own. No file is excepted, and none is held to a count: a count lets one
- * hand-written tag be swapped for another and pass. One folder is left out by name, the scratchpad (`scratchpad/`):
- * an experiment is tried there under the type-checker only, and this law applies to it when its code graduates into
- * a package.
+ * hand-written tag be swapped for another and pass. Experiments and their tests follow the same rule.
  *
  * "Every file git would commit" is git's answer to give, so this asks git, and fails when git does not answer.
  *
@@ -46,28 +44,30 @@ import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import type { RepoError } from "../../Cli.errors.ts"
-import { scratchpadFolder } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
-import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { readLines } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
-import { unreadSentence } from "./internal/budget.ts"
+import { Unread } from "./internal/budget.ts"
 import { listedWithVendor, ownListedFiles } from "./internal/listed.ts"
 import { HowKind, TagsRead, readTags } from "./internal/tagsCode.ts"
 import { vendoredPathspecs } from "./internal/uiPackages.ts"
 
 /**
- * Our own code and every test; the vendored components and the agents' skills left out, and the scratchpad, which
- * the patterns below never reach and which is named here so that it stays out if they widen: an experiment is held
- * to this when it graduates into a package. Each is a glob pathspec:
+ * Our own code and every test, including experiments. Each is a glob pathspec:
  * without the magic git reads `**` as `*`, so a pattern missed every file straight under its folder
  * (`apps/inventory/src/web/Shell/App.component.tsx`).
  */
 const ownCode = A.appendAll(
   A.map(
     [
+      "scratchpad/**/*.ts",
+      "scratchpad/**/*.tsx",
+      "scratchpad/**/*.mts",
+      "scratchpad/**/*.cts",
       "apps/*/src/**/*.ts",
       "apps/*/src/**/*.tsx",
       "apps/*/test/**/*.ts",
@@ -85,7 +85,7 @@ const ownCode = A.appendAll(
     ],
     (pattern) => `:(glob)${pattern}`
   ),
-  [...vendoredPathspecs, ":!.agents", `:!${scratchpadFolder}`]
+  [...vendoredPathspecs, ":!.agents"]
 )
 
 /**
@@ -119,7 +119,24 @@ export const TagsFinding = S.TaggedUnion({
 }).pipe(
   $I.annotate("TagsFinding", {
     description: "No `_tag` is told apart or built by hand, or a refusal and each place one is"
-  })
+  }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints.
+     *
+     * @category rendering
+     */
+    tagsSentence: schema.match({
+      Clean: () => out("tags:check OK  no _tag is told apart or built by hand"),
+      Refused: () =>
+        err(
+          "tags:check FAIL  a _tag told apart or built by hand. Use what the type gives: O.isSome or O.match, AsyncResult.isFailure, a tagged enum's $is or $match, a schema union's guards, isAnyOf or match, S.is of one class; build a case with its constructor or .make:"
+        ),
+      Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
+      At: ({ how, place }) => err(`${place}  ${HowKind.sayHow(how)}`),
+      Unread: ({ place, why }) => err(`${place}  ${why}`)
+    })
+  }))
 )
 
 export type TagsFinding = typeof TagsFinding.Type
@@ -243,36 +260,6 @@ export declare namespace TagsFinding {
   export type Encoded = Clean.Encoded | Refused.Encoded | Unlisted.Encoded | At.Encoded | Unread.Encoded
 }
 
-/** The words for each way a tag is told apart by hand; a comparison is said with its operator. */
-const sayHow: (how: HowKind) => string = HowKind.match({
-  "===": (how) => `_tag ${how}`,
-  "!==": (how) => `_tag ${how}`,
-  "==": (how) => `_tag ${how}`,
-  "!=": (how) => `_tag ${how}`,
-  Argument: () => "a _tag handed to a call",
-  Method: () => "a method called on a _tag",
-  Key: () => "a record read by a _tag",
-  ObjectLiteral: () => "an object built with a _tag key: use the case's own constructor or .make",
-  IsTagged: () =>
-    "P.isTagged with a tag as a string: it takes any value, so a misspelled tag compiles. Use the type's guards, match or Match.valueTags"
-})
-
-/**
- * The line each finding prints.
- *
- * @category formatting
- */
-export const tagsSentence: (finding: TagsFinding) => Line = TagsFinding.match({
-  Clean: () => out("tags:check OK  no _tag is told apart or built by hand"),
-  Refused: () =>
-    err(
-      "tags:check FAIL  a _tag told apart or built by hand. Use what the type gives: O.isSome or O.match, AsyncResult.isFailure, a tagged enum's $is or $match, a schema union's guards, isAnyOf or match, S.is of one class; build a case with its constructor or .make:"
-    ),
-  Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
-  At: ({ how, place }) => err(`${place}  ${sayHow(how)}`),
-  Unread: ({ place, why }) => err(`${place}  ${why}`)
-})
-
 /**
  * Reads every file of our own code and every test from the repository's root.
  *
@@ -302,7 +289,7 @@ export const tags = Effect.fn("Tags.tags")(function* (): Effect.fn.Return<Readon
           Read: ({ found }) =>
             A.map(found, (byHand) => TagsFinding.cases.At.make({ place: `${file}:${byHand.line}`, how: byHand.how })),
           Stopped: ({ line, unread }) =>
-            A.of(TagsFinding.cases.Unread.make({ place: `${file}:${line}`, why: unreadSentence(unread) }))
+            A.of(TagsFinding.cases.Unread.make({ place: `${file}:${line}`, why: Unread.unreadSentence(unread) }))
         })
       }),
     { concurrency: 1 }

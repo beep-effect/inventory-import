@@ -86,7 +86,7 @@ const written = Effect.fnUntraced(function* (write: {
       O.match(
         A.findFirst(
           A.map(A.filter(cause.reasons, Cause.isDieReason), (reason) => reason.defect),
-          S.is(D1CheckRefused)
+          D1CheckRefused.is
         ),
         { onNone: () => Effect.failCause(cause), onSome: Effect.succeedSome }
       )

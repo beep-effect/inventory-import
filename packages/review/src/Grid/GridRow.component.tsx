@@ -28,14 +28,7 @@ import { choicesOf, columnFor, readerReasonOf, rowName, shownWith, valueText } f
 import { appliedFix } from "../Draft/values/AppliedHow.value.ts"
 import { CellMark } from "../Draft/values/CellMark.value.ts"
 import type { FixGroup } from "../Draft/values/FixGroup.value.ts"
-import {
-  RowView,
-  decidedOf,
-  firstCellName,
-  leftOutReasonOf,
-  proposedMark,
-  rivalOf
-} from "../Draft/values/RowView.value.ts"
+import { RowView, firstCellName, proposedMark } from "../Draft/values/RowView.value.ts"
 import { RegionControl, regionControls } from "../Region/RegionControls.catalog.ts"
 import { useControls, useRegionReader } from "../Region/RegionReader.hook.ts"
 import type { GroupActions, RowActions } from "../Region/RegionTable.runtime.ts"
@@ -341,7 +334,7 @@ function GridDataValue({ view, column, isSubject, highlight, banded, children }:
             value={text}
             display={(text) => shownWith(column, text, view.cells)}
             mark={mark}
-            accepted={O.contains(decidedOf(view), "Accepted")}
+            accepted={O.contains(RowView.decidedOf(view), "Accepted")}
             stated={banded}
             empty={<EmptyCellValue view={view} column={column} isSubject={isSubject} />}
           />
@@ -639,7 +632,7 @@ function EditableRowAnswers({ props, name, problem, subject }: AnswerContext & {
       />
     )
   }
-  const decided = decidedOf(view)
+  const decided = RowView.decidedOf(view)
   return O.match(problem, {
     onNone: () => (
       <span
@@ -699,7 +692,7 @@ function RowDecisionButtons({ props, name, problem, subject, compare, offered }:
   const { view, actions } = props
   const say = useControls()
   const c = RegionControl.cases
-  if (O.isSome(leftOutReasonOf(view))) {
+  if (O.isSome(RowView.leftOutReasonOf(view))) {
     return (
       <>
         {compare}
@@ -876,7 +869,7 @@ export const GridRow = React.memo(function GridRow(props: GridRowProps) {
     problemCellsOf(props)
   const out = RowView.guards.Out(view)
   // A row left out for a kept row still offers that row side by side, and a new value for what the two share.
-  const offered = props.readOnly ? O.none() : rivalOf(view)
+  const offered = props.readOnly ? O.none() : RowView.rivalOf(view)
   const rival = problem.pipe(
     O.orElse(() => offered),
     O.flatMap((problem) => problem.rivals),

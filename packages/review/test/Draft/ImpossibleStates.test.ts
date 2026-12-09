@@ -51,7 +51,7 @@ describe("a group act names each row once (answer 19)", () => {
   )
 
   it.effect("refuses one act that both keeps and leaves out the same row", () =>
-    S.decodeEffect(Act)({
+    Act.decodeEffect({
       ...groupAct,
       parts: [
         { patch: { kind: "Keep" }, rows: ["a"] },
@@ -62,15 +62,13 @@ describe("a group act names each row once (answer 19)", () => {
   )
 
   it.effect("refuses a part that names one row twice", () =>
-    S.decodeEffect(Act)({ ...groupAct, parts: [{ patch: { kind: "LeaveOut" }, rows: ["a", "a"] }], count: 2 }).pipe(
+    Act.decodeEffect({ ...groupAct, parts: [{ patch: { kind: "LeaveOut" }, rows: ["a", "a"] }], count: 2 }).pipe(
       Effect.flip
     )
   )
 })
 
 describe("a changed value's source and decider follow how it came into force (answer 19)", () => {
-  const decode = S.decodeUnknownOption(ImportChange)
-
   it.effect(
     "decodes each combination the review builds",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
@@ -80,24 +78,26 @@ describe("a changed value's source and decider follow how it came into force (an
         change({ how: "AcceptedProposal", source: "Unknown", decidedBy: "Person" }),
         change({ how: "AppliedByRule", source: "Rule", decidedBy: "Rule" })
       ]) {
-        const decoded = yield* S.decodeUnknownEffect(ImportChange)(valid)
+        const decoded = yield* ImportChange.decodeUnknownEffect(valid)
         expect(decoded.how).toBe(valid.how)
       }
     })
   )
 
   it("refuses provenance its how rules out", () => {
-    assertNone(decode(change({ how: "Typed", source: "Rule", decidedBy: "Rule" })))
-    assertNone(decode(change({ how: "AcceptedProposal", source: "Person", decidedBy: "Person" })))
-    assertNone(decode(change({ how: "AcceptedProposal", source: "Rule", decidedBy: "Rule" })))
-    assertNone(decode(change({ how: "AppliedByRule", source: "Model", decidedBy: "Person" })))
+    assertNone(ImportChange.decodeUnknownOption(change({ how: "Typed", source: "Rule", decidedBy: "Rule" })))
+    assertNone(
+      ImportChange.decodeUnknownOption(change({ how: "AcceptedProposal", source: "Person", decidedBy: "Person" }))
+    )
+    assertNone(ImportChange.decodeUnknownOption(change({ how: "AcceptedProposal", source: "Rule", decidedBy: "Rule" })))
+    assertNone(ImportChange.decodeUnknownOption(change({ how: "AppliedByRule", source: "Model", decidedBy: "Person" })))
   })
 
   it.effect(
     "a typed value is the person's, encoded under the fields written before",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | Cause.NoSuchElementError> {
       const made = yield* Effect.fromOption(changeFromMark("unit", typedMark("PCS", "pcs")))
-      const encoded = yield* S.encodeEffect(ImportChange)(made)
+      const encoded = yield* ImportChange.encodeEffect(made)
       expect(encoded).toStrictEqual({
         column: "unit",
         from: "PCS",

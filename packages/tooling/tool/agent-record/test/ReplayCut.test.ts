@@ -82,7 +82,6 @@ layer(services)("the replay cut", (it) => {
       const good = sessionOf({ sessionId: "s-good", evidence: [first, second] })
       const missing = sessionOf({ sessionId: "s-missing", evidence: [absent] })
       const corrupt = sessionOf({ sessionId: "s-corrupt", evidence: [tampered] })
-      const decodeFailed = S.decodeUnknownEffect(FailedMerge)
       const failed = yield* Effect.forEach(
         [
           { merge: commit("1"), failure: { kind: "Reworked", by: [commit("9")], lines: 4 }, sessions: [good] },
@@ -90,10 +89,10 @@ layer(services)("the replay cut", (it) => {
           { merge: commit("3"), failure: { kind: "Reverted", by: commit("7") }, sessions: [corrupt] },
           { merge: commit("4"), failure: { kind: "Reverted", by: commit("6") }, sessions: [good, missing] }
         ],
-        (row) => decodeFailed(row),
+        (row) => FailedMerge.decodeUnknownEffect(row),
         { concurrency: 1 }
       )
-      const repository = yield* S.decodeEffect(RepositoryName)("example/widgets")
+      const repository = yield* RepositoryName.decodeEffect("example/widgets")
       const read = yield* localSegments(data)
       const once = yield* cutFailedMerges({ repository, failed, read })
       expect(once.written).toBe(1)

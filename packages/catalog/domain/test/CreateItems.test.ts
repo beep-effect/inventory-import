@@ -15,7 +15,6 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as SecureRandom from "effect/crypto/SecureRandom"
@@ -138,7 +137,7 @@ it.effect(
       )
       .pipe(Effect.orDie)
     const ready = yield* A.findFirst(plan.rows, PlannedRow.guards.Ready).pipe(Effect.fromOption, Effect.orDie)
-    const fields = yield* S.encodeEffect(S.fromJsonString(ItemFields))(ready.item).pipe(Effect.orDie)
+    const fields = yield* ItemFields.FromJson.encodeEffect(ready.item).pipe(Effect.orDie)
     yield* items
       .send(
         CreateItem.Command.make({
@@ -215,11 +214,10 @@ it.effect(
       Effect.fromOption,
       Effect.orDie
     )
-    const itemText = S.fromJsonString(ItemFields)
-    const original = yield* S.encodeEffect(itemText)(fieldsOf(before)).pipe(Effect.orDie)
-    const edited = yield* S.encodeEffect(itemText)(ItemFields.make({ ...before, name: "Hex bolt M8 zinc" })).pipe(
-      Effect.orDie
-    )
+    const original = yield* ItemFields.FromJson.encodeEffect(fieldsOf(before)).pipe(Effect.orDie)
+    const edited = yield* ItemFields.FromJson.encodeEffect(
+      ItemFields.make({ ...before, name: "Hex bolt M8 zinc" })
+    ).pipe(Effect.orDie)
     const sku = before.sku
     yield* items
       .send(
@@ -322,7 +320,7 @@ it.effect(
     const takenBack = yield* imports
       .send(TakeBackImport.Command.make({ importId, seen: 2, kept: 0, keptReplaced: 0 }))
       .pipe(Effect.provideService(CurrentActor, owner), Effect.orDie)
-    expect(A.filter(takenBack.events, S.is(ImportTakenBack.Event))).toEqual([
+    expect(A.filter(takenBack.events, ImportTakenBack.Event.is)).toEqual([
       ImportTakenBack.Event.make({ change: 3, removed: 1, kept: 0, restored: 0, keptReplaced: 0, by })
     ])
   }, Effect.scoped)

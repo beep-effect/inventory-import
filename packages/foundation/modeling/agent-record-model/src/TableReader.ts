@@ -35,7 +35,9 @@ export class TableRequest extends S.Opaque<TableRequest, { readonly brand: uniqu
       S.OptionFromOptionalKey
     )
   }).pipe($I.annotate("TableRequest", { description: "A table, and the days of it to read" }))
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(TableRequest)
+}
 
 export declare namespace TableRequest {
   /**

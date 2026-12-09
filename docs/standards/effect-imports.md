@@ -154,7 +154,7 @@ src/Rows.ts:4  named-import: some from "effect/Option". Write: import * as O fro
 src/Rows.ts:5  unknown-path: "effect/Strings" is not a path of the installed effect
 ```
 
-`bun run beep laws imports --write` (`--write`) repairs code: it splits a barrel import into its modules, gives each namespace its
+`bun run beep laws imports --write` (`--write`), the first step of `bun run lint:fix` and of the pre-commit hook, repairs code: it splits a barrel import into its modules, gives each namespace its
 name, and renames the identifiers that follow from a changed name, in code and in the file's comments. It leaves what
 it cannot be sure of (a name declared again inside the file, a value picked by name) and says so. Documents are
 checked, never rewritten. Run `bun run format -- <files>` after it.

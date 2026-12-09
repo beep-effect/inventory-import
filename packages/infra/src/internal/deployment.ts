@@ -47,7 +47,7 @@ export const exactTrueOf = (variable: string): Config.Config<boolean> =>
 export const secretOf = (variable: string): Config.Config<O.Option<Redacted.Redacted<string>>> =>
   Config.Redacted(variable).pipe(
     Config.option,
-    Config.map(O.filter((value) => value.pipe(Redacted.value, S.is(NonBlankSecret))))
+    Config.map(O.filter((value) => value.pipe(Redacted.value, NonBlankSecret.is)))
   )
 
 /**
@@ -91,7 +91,7 @@ export const signUpListOf = (variable: string): Config.Config<O.Option<Redacted.
  * @category constructors
  */
 export const nonBlankTextOf = (variable: string): Config.Config<O.Option<string>> =>
-  Config.String(variable).pipe(Config.option, Config.map(O.filter(S.is(NonBlankSecret))))
+  Config.String(variable).pipe(Config.option, Config.map(O.filter(NonBlankSecret.is)))
 
 /**
  * Interprets the CI setting for both the stack and its secret provider. An empty value, `false` or `0` selects a
@@ -146,14 +146,12 @@ const GitHubLogin = S.String.check(S.isPattern(/^[A-Za-z\d](?:[A-Za-z\d]|-(?=[A-
  */
 export const loginOf = (variable: string): Config.Config<string> => Config.schema(GitHubLogin, variable)
 
-const decodeUrl = S.decodeUnknownOption(S.URLFromString)
-
 /** Blank text, which reads as no address, or an address that parses as an `http` or `https` URL. */
 const HttpAddressOrBlank = S.String.check(
   S.makeFilter(
     (text: string) =>
-      !S.is(NonBlankSecret)(text) ||
-      O.exists(decodeUrl(text), (url) => url.protocol === "https:" || url.protocol === "http:"),
+      !NonBlankSecret.is(text) ||
+      O.exists(S.decodeOption(S.URLFromString)(text), (url) => url.protocol === "https:" || url.protocol === "http:"),
     { expected: "an http or https address" }
   )
 ).pipe($I.annotate("HttpAddressOrBlank", { description: "An http or https address, or blank text for none" }))
@@ -166,7 +164,7 @@ const HttpAddressOrBlank = S.String.check(
  * @category constructors
  */
 export const httpAddressOf = (variable: string): Config.Config<O.Option<string>> =>
-  Config.schema(HttpAddressOrBlank, variable).pipe(Config.option, Config.map(O.filter(S.is(NonBlankSecret))))
+  Config.schema(HttpAddressOrBlank, variable).pipe(Config.option, Config.map(O.filter(NonBlankSecret.is)))
 
 /**
  * A refusal a person fixes by a setting or by the command they ran: each says what to do.

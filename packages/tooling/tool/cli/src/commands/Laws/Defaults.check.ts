@@ -47,7 +47,7 @@
  * Without `from`, a branch that split files a baseline on another branch named turned main red, since the baseline
  * had no way to say the move.
  *
- * Left alone: the vendored kit and components, `.agents`, the scratchpad and `packages/tooling` (this package reads
+ * Left alone: the vendored kit and components, `.agents` and `packages/tooling` (this package reads
  * arguments and files, not the business's data).
  *
  * @packageDocumentation
@@ -66,16 +66,16 @@ import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import type { RepoError } from "../../Cli.errors.ts"
-import { scratchpadFolder } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
-import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { readEntries, readLine } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import type { DefaultsKind } from "./internal/defaultsCode.ts"
 import type { DefaultsPlace } from "./internal/defaultsCode.ts"
-import { complaintOf, defaultsFindingFields, placesIn, readDefaults, whatIsCounted } from "./internal/defaultsCode.ts"
+import { DefaultsRead, defaultsFindingFields, readDefaults, whatIsCounted } from "./internal/defaultsCode.ts"
 import type { AtBase } from "./internal/ledger.ts"
 import { atBase, atBaseIs, noBase } from "./internal/ledger.ts"
 import { listedWithVendor, ownListedFiles } from "./internal/listed.ts"
@@ -447,6 +447,8 @@ const readsAsNow = (reads: ReadonlyArray<string>): boolean => A.join(reads, "\n"
 const ownCode = A.appendAll(
   A.map(
     [
+      "scratchpad/**/*.ts",
+      "scratchpad/**/*.tsx",
       "apps/*/src/**/*.ts",
       "apps/*/src/**/*.tsx",
       "apps/*/test/**/*.ts",
@@ -464,7 +466,7 @@ const ownCode = A.appendAll(
     ],
     (pattern) => `:(glob)${pattern}`
   ),
-  [...vendoredPathspecs, ":!packages/tooling", ":!.agents", `:!${scratchpadFolder}`]
+  [...vendoredPathspecs, ":!packages/tooling", ":!.agents"]
 )
 
 /**
@@ -487,9 +489,8 @@ export const defaultsReads = (file: string): boolean =>
   (Str.endsWith(".ts")(file) || Str.endsWith(".tsx")(file)) &&
   !Str.startsWith("packages/tooling/")(file) &&
   !Str.startsWith(".agents/")(file) &&
-  !Str.startsWith(`${scratchpadFolder}/`)(file) &&
   !isVendoredUi(file) &&
-  /^(?:apps\/[^/]+\/(?:src|test)\/|packages\/(?:.+\/)?(?:src|test)\/|packages\/(?:client|review|foundation\/ui-system\/ui)\/)/.test(
+  /^(?:scratchpad\/|apps\/[^/]+\/(?:src|test)\/|packages\/(?:.+\/)?(?:src|test)\/|packages\/(?:client|review|foundation\/ui-system\/ui)\/)/.test(
     file
   )
 
@@ -541,7 +542,42 @@ export const DefaultsFinding = S.TaggedUnion({
 }).pipe(
   $I.annotate("DefaultsFinding", {
     description: "The tree holds to the defaults baseline, or each file over it and the places to change"
-  })
+  }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints.
+     */
+    defaultsSentence: schema.match({
+      Clean: ({ files, held }) =>
+        files === 0
+          ? out("defaults:check OK  no file named is one the law reads")
+          : out(
+              `defaults:check OK  ${files} files hold to the baseline (still held: ${A.join(
+                A.map(A.zip(kinds, held), ([kind, count]) => `${count} ${defaultsWords[kind]}`),
+                ", "
+              )})`
+            ),
+      Below: ({ files }) =>
+        out(`${files} files hold fewer places than their baseline: bun run beep laws defaults --write lowers it`),
+      Wrote: ({ files }) => out(`defaults:check OK  ${baselineFile} lowered: it names ${files} files`),
+      NoWrite: () =>
+        err(
+          `--write lowers the baseline for the whole tree and takes no file, and never raises it: nothing was written`
+        ),
+      Refused: ({ broken }) =>
+        broken
+          ? err(
+              `defaults:check FAIL  code that settles absence, a starting value or a clean-up by itself. A schema settles it, where the value enters (docs/standards/schema-first.md):`
+            )
+          : err(`defaults:check FAIL  ${baselineFile}, or what the law reads, does not hold:`),
+      Ledger: ({ said }) => err(said),
+      Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
+      Unread: ({ file, why }) => err(`${file}  not read: ${why}`),
+      Over: ({ file, kind, may, now, test }) =>
+        err(`${file}  holds ${now} ${defaultsWords[kind]}, and may hold ${may}: ${(test ? testRemedy : remedy)[kind]}`),
+      At: ({ code, place }) => err(`  ${place}  ${shown(code)}`)
+    })
+  }))
 )
 
 export type DefaultsFinding = typeof DefaultsFinding.Type
@@ -825,40 +861,6 @@ const shown = (code: string): string => {
   return first.length > 80 ? `${Str.slice(0, 77)(first)}...` : first
 }
 
-/**
- * The line each finding prints.
- *
- * @category formatting
- */
-export const defaultsSentence: (finding: DefaultsFinding) => Line = DefaultsFinding.match({
-  Clean: ({ files, held }) =>
-    files === 0
-      ? out("defaults:check OK  no file named is one the law reads")
-      : out(
-          `defaults:check OK  ${files} files hold to the baseline (still held: ${A.join(
-            A.map(A.zip(kinds, held), ([kind, count]) => `${count} ${defaultsWords[kind]}`),
-            ", "
-          )})`
-        ),
-  Below: ({ files }) =>
-    out(`${files} files hold fewer places than their baseline: bun run beep laws defaults --write lowers it`),
-  Wrote: ({ files }) => out(`defaults:check OK  ${baselineFile} lowered: it names ${files} files`),
-  NoWrite: () =>
-    err(`--write lowers the baseline for the whole tree and takes no file, and never raises it: nothing was written`),
-  Refused: ({ broken }) =>
-    broken
-      ? err(
-          `defaults:check FAIL  code that settles absence, a starting value or a clean-up by itself. A schema settles it, where the value enters (docs/standards/schema-first.md):`
-        )
-      : err(`defaults:check FAIL  ${baselineFile}, or what the law reads, does not hold:`),
-  Ledger: ({ said }) => err(said),
-  Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
-  Unread: ({ file, why }) => err(`${file}  not read: ${why}`),
-  Over: ({ file, kind, may, now, test }) =>
-    err(`${file}  holds ${now} ${defaultsWords[kind]}, and may hold ${may}: ${(test ? testRemedy : remedy)[kind]}`),
-  At: ({ code, place }) => err(`  ${place}  ${shown(code)}`)
-})
-
 const countOf = (places: ReadonlyArray<DefaultsPlace>): Held => {
   const of = (kind: DefaultsKind): number => A.filter(places, (place) => place.kind === kind).length
   return [of("Fallback"), of("Absence"), of("Unwrap"), of("Normalise")]
@@ -908,7 +910,11 @@ const added: {
 
 const encodeKey = S.encodeEffect(S.fromJsonString(S.String))
 
-const BaselineJson = S.fromJsonString(DefaultsBaseline)
+const BaselineJson = S.fromJsonString(DefaultsBaseline).pipe(
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
+)
 
 /**
  * The files the law read at `commit`, or what git said when it could not list them: every file the commit holds,
@@ -1008,7 +1014,7 @@ const againstMain = Effect.fn("Defaults.againstMain")(function* (input: {
   )
   if (atBaseIs.Refused(base)) return A.append(missing, Said.make({ said: base.problem, grew: false }))
   if (atBaseIs.NoBase(base) || O.isNone(base.text)) return missing
-  const was = S.decodeOption(BaselineJson)(base.text.value)
+  const was = BaselineJson.decodeOption(base.text.value)
   if (O.isNone(was)) {
     return A.append(
       missing,
@@ -1038,7 +1044,7 @@ const againstMain = Effect.fn("Defaults.againstMain")(function* (input: {
     if (!A.contains(scopeThere.success, old)) return O.none<Held>()
     const shown = yield* repo.run("git", ["show", `${base.commit}:${old}`], { cwd: repo.root })
     return shown.code === 0
-      ? O.some(countOf(placesIn(readDefaults({ file: old, source: shown.stdout }))))
+      ? O.some(countOf(DefaultsRead.placesIn(readDefaults({ file: old, source: shown.stdout }))))
       : O.none<Held>()
   })
   const told = (counts: Held) => `[${A.join(A.map(counts, String), ", ")}]`
@@ -1266,8 +1272,8 @@ export const defaults: {
           const one = readDefaults({ file, source })
           return {
             file,
-            unread: complaintOf(one),
-            found: A.filter(placesIn(one), (place) => !isExempt(file, place.kind))
+            unread: DefaultsRead.complaintOf(one),
+            found: A.filter(DefaultsRead.placesIn(one), (place) => !isExempt(file, place.kind))
           }
         }),
       { concurrency: 1 }
@@ -1300,7 +1306,8 @@ export const defaults: {
       Effect.fnUntraced(function* (one): Effect.fn.Return<ReadonlyArray<DefaultsFinding>, RepoError> {
         // What the file held when it was last committed says which places are new; a file never committed has none.
         const committed = yield* repo.run("git", ["show", `HEAD:${one.file}`], { cwd: repo.root })
-        const before = committed.code === 0 ? placesIn(readDefaults({ file: one.file, source: committed.stdout })) : []
+        const before =
+          committed.code === 0 ? DefaultsRead.placesIn(readDefaults({ file: one.file, source: committed.stdout })) : []
         const overs = A.flatMap(A.zip(kinds, A.zip(one.count, one.may)), ([kind, [now, may]]) => {
           if (now <= may) return []
           const ofKind = A.filter(one.found, (place) => place.kind === kind)

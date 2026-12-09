@@ -11,14 +11,13 @@ import * as A from "effect/Array"
 import { identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
-import * as S from "effect/Schema"
 
 import { act } from "@inventory/review/Draft/Act.rules"
 import { result } from "@inventory/review/Draft/Confirm.rules"
-import { emptyState, fromDraft, restored, saved, toDraft } from "@inventory/review/Draft/DraftStart.rules"
+import { fromDraft, restored, saved, toDraft } from "@inventory/review/Draft/DraftStart.rules"
 import { fixableBy, viewRows } from "@inventory/review/Draft/Standing.rules"
 import { Action } from "@inventory/review/Draft/values/Action.value"
-import type { ReviewState } from "@inventory/review/Draft/values/ReviewState.value"
+import { ReviewState } from "@inventory/review/Draft/values/ReviewState.value"
 import { RowView } from "@inventory/review/Draft/values/RowView.value"
 import { TotalCells, totalCells } from "@inventory/review/Draft/values/TotalCells.value"
 import { defaultReviewWords } from "@inventory/review/Region/ReviewWords.data"
@@ -37,7 +36,7 @@ it.prop(
   "complete cells generate only values admitted by the owned schema",
   [Arbitrary.schema(TotalCells)],
   ([cells]) => {
-    expect(S.is(TotalCells)(cells)).toBe(true)
+    expect(TotalCells.is(cells)).toBe(true)
   }
 )
 
@@ -55,13 +54,20 @@ describe("row completion at entry", () => {
     assertSome(TotalCells.text(cells, "constructor"), "Own constructor")
     assertSome(TotalCells.text(cells, "toString"), "")
     assertNone(TotalCells.text(cells, "valueOf"))
-    expect(S.is(TotalCells)(source)).toBe(false)
-    expect(O.isNone(S.decodeUnknownOption(TotalCells)(source))).toBe(true)
+    expect(TotalCells.is(source)).toBe(false)
+    expect(O.isNone(TotalCells.decodeUnknownOption(source))).toBe(true)
     const row = ReviewRow.make({ id: "one", line: 2, cells: source })
-    const view = viewRows({ columns, rows: [row], state: emptyState, recheck: O.none(), fixable, rejects: false })[0]
+    const view = viewRows({
+      columns,
+      rows: [row],
+      state: ReviewState.empty,
+      recheck: O.none(),
+      fixable,
+      rejects: false
+    })[0]
     assertDefined(view)
-    expect(S.is(RowView)({ ...view, cells: source })).toBe(false)
-    expect(O.isNone(S.decodeUnknownOption(RowView)({ ...view, cells: source }))).toBe(true)
+    expect(RowView.is({ ...view, cells: source })).toBe(false)
+    expect(O.isNone(RowView.decodeUnknownOption({ ...view, cells: source }))).toBe(true)
     expect(source).toEqual({ name: "File", extra: "Kept", ["__proto__"]: "Own proto", constructor: "Own constructor" })
   })
 
@@ -97,11 +103,15 @@ describe("row completion at entry", () => {
       assertSome(TotalCells.text(view.original, "missing"), "")
       return { view, views }
     }
-    const open = read(emptyState)
+    const open = read(ReviewState.empty)
     assertSome(TotalCells.text(open.view.cells, "missing"), "")
     expect(open.view.written).toEqual({ name: "File" })
-    expect(read(emptyState).view).toBe(open.view)
-    const accepted = act({ ...input, state: emptyState, action: Action.cases.Accept.make({ rowIds: [row.id] }) }).state
+    expect(read(ReviewState.empty).view).toBe(open.view)
+    const accepted = act({
+      ...input,
+      state: ReviewState.empty,
+      action: Action.cases.Accept.make({ rowIds: [row.id] })
+    }).state
     const proposed = read(accepted)
     assertSome(TotalCells.text(proposed.view.cells, "missing"), "Proposed")
     expect(proposed.view.written).toEqual({ name: "File", missing: "Proposed" })

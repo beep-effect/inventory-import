@@ -11,7 +11,6 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { parseSync } from "oxc-parser"
@@ -207,7 +206,7 @@ const resolvesCategory = (input: {
 }): boolean => {
   if (!A.some(input.edits, (edit) => edit.requiresCategoryChange === true)) return true
   const category = readBlock(input.after).tags.category
-  return S.is(DocCategory)(category) && category !== readBlock(input.before).tags.category
+  return DocCategory.is(category) && category !== readBlock(input.before).tags.category
 }
 
 const removal = (input: { readonly source: string; readonly comment: LoopComment }): Stretch => {

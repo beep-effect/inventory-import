@@ -11,10 +11,11 @@ import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Logger from "effect/Logger"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 
 import { betterAuth } from "better-auth"
 import { memoryAdapter } from "better-auth/adapters/memory"
+
+import { UnknownValue } from "@beep/schema/Wire"
 
 import { withTestUtils } from "@inventory/access-host/AccessTest"
 import { authOptions } from "@inventory/access-host/AuthOptions"
@@ -28,7 +29,11 @@ const makeStore = (): Record<string, Array<Record<string, unknown>>> => ({
   account: [],
   verification: [],
   member: [],
-  organization: []
+  invitation: [],
+  organization: [],
+  organizationRole: [],
+  team: [],
+  teamMember: []
 })
 
 it.effect(
@@ -176,9 +181,11 @@ it.effect(
       const email = "private-identity@example.test"
       const password = "synthetic-long-password"
       const body = { name: "Fixture", email, password }
-      const encodeBody = S.encodeEffect(S.fromJsonString(S.Unknown))
-      const signingUp = yield* Effect.orDie(encodeBody(body))
-      const signingIn = yield* Effect.orDie(encodeBody({ email, password: "incorrect-synthetic-password" }))
+
+      const signingUp = yield* Effect.orDie(UnknownValue.FromJson.encodeEffect(body))
+      const signingIn = yield* Effect.orDie(
+        UnknownValue.FromJson.encodeEffect({ email, password: "incorrect-synthetic-password" })
+      )
       yield* Effect.tryPromise({ try: () => auth.api.signUpEmail({ body }), catch: rejectedAuthCall })
       const duplicate = yield* Effect.tryPromise({
         try: () =>
@@ -206,7 +213,7 @@ it.effect(
       expect(refused.status).toBe(401)
       expect(lines).toContainEqual(["Info", ["Better Auth reported a diagnostic"]])
       expect(lines).toContainEqual(["Warn", ["Better Auth reported a diagnostic"]])
-      const logged = yield* Effect.orDie(encodeBody(lines))
+      const logged = yield* Effect.orDie(UnknownValue.FromJson.encodeEffect(lines))
       expect(logged).not.toContain(email)
       expect(logged).not.toContain(password)
     }).pipe(Effect.withLogger(logger))

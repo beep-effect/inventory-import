@@ -30,7 +30,6 @@ import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import * as PlatformError from "effect/PlatformError"
 import * as Ref from "effect/Ref"
-import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as ChildProcess from "effect/process/ChildProcess"
@@ -41,7 +40,7 @@ import type { StopSignal } from "../Check/ProcessTable.schema.ts"
 import { ProcessIdentity, argvOf, isBunRun } from "../Check/ProcessTable.schema.ts"
 import type { ProcessTableShape } from "../Check/ProcessTable.service.ts"
 import { ProcessTable } from "../Check/ProcessTable.service.ts"
-import { SupervisorOrder, WorkStatus, workExitStatus } from "./Supervisor.schema.ts"
+import { SupervisorOrder, WorkStatus } from "./Supervisor.schema.ts"
 
 /**
  * What a run asks of its guard.
@@ -170,7 +169,7 @@ export class RunGuard extends Context.Service<RunGuard, RunGuardShape>()($I.id("
         }).pipe(
           Effect.mapError((cause) => PlatformError.badArgument({ module: "ChildProcess", method: "spawn", cause }))
         )
-        const encoded = yield* S.encodeEffect(S.fromJsonString(SupervisorOrder))(request).pipe(
+        const encoded = yield* SupervisorOrder.FromJson.encodeEffect(request).pipe(
           Effect.mapError((cause) => PlatformError.badArgument({ module: "ChildProcess", method: "spawn", cause }))
         )
         const entry = yield* path.fromFileUrl(new URL("./bin.main.ts", import.meta.url))
@@ -208,7 +207,7 @@ export class RunGuard extends Context.Service<RunGuard, RunGuardShape>()($I.id("
             { concurrency: "unbounded" }
           ).pipe(
             Effect.flatMap(([message, outcome]) => {
-              const result = message.pipe(O.flatMap(S.decodeOption(WorkStatus)), O.map(workExitStatus))
+              const result = message.pipe(O.flatMap(WorkStatus.decodeOption), O.map(WorkStatus.exitStatus))
               return Match.value(outcome).pipe(
                 Match.tag("Exited", ({ code }) =>
                   code !== 0

@@ -106,11 +106,11 @@ describe("text bounds", () => {
 
 describe("ids", () => {
   it("are bounded", () => {
-    expect(S.is(OrganizationId)("org_prairie")).toBe(true)
-    expect(S.is(MemberId)(Str.repeat(64)("x"))).toBe(true)
-    expect(S.is(MemberId)(Str.repeat(65)("x"))).toBe(false)
-    expect(S.is(MemberId)("mem dana")).toBe(false)
-    expect(S.is(MemberId)("")).toBe(false)
+    expect(OrganizationId.is("org_prairie")).toBe(true)
+    expect(MemberId.is(Str.repeat(64)("x"))).toBe(true)
+    expect(MemberId.is(Str.repeat(65)("x"))).toBe(false)
+    expect(MemberId.is("mem dana")).toBe(false)
+    expect(MemberId.is("")).toBe(false)
   })
 
   const uuid = "8f0c4d2e-1a2b-4c3d-8e9f-0a1b2c3d4e5f"

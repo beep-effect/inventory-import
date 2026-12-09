@@ -203,15 +203,15 @@ it.effect("decodes a group act whose count agrees with its rows", () =>
 )
 
 it.effect("refuses a group act with the wrong row count", () =>
-  S.decodeEffect(Act)({ ...groupActInput, count: 1 }).pipe(Effect.flip)
+  Act.decodeEffect({ ...groupActInput, count: 1 }).pipe(Effect.flip)
 )
 
 it.effect("refuses a group act with no parts", () =>
-  S.decodeEffect(Act)({ ...groupActInput, parts: [], count: 0 }).pipe(Effect.flip)
+  Act.decodeEffect({ ...groupActInput, parts: [], count: 0 }).pipe(Effect.flip)
 )
 
 it.effect("refuses a group act with a part naming no rows", () =>
-  S.decodeEffect(Act)({
+  Act.decodeEffect({
     ...groupActInput,
     parts: [{ patch: { kind: "LeaveOut" }, rows: [] }],
     count: 0
@@ -268,7 +268,7 @@ describe("review counts", () => {
           Arbitrary.schema(Counts),
           (counts) => {
             nonzero ||= counts.total > 0
-            return S.is(Counts)(counts)
+            return Counts.is(counts)
           },
           { runs: 50, seed }
         )
@@ -297,10 +297,10 @@ describe("review counts", () => {
         applied,
         total: needs + cannot + ready + out + stored
       }
-      expect(S.is(Counts)(counts)).toBe(true)
-      expect(S.is(Counts)({ ...counts, total: counts.total + 1 })).toBe(false)
-      expect(S.is(Counts)({ ...counts, blocked: cannot + 1 })).toBe(false)
-      expect(S.is(Counts)({ ...counts, kinds: HashMap.set(kinds, "first", first + 1) })).toBe(false)
+      expect(Counts.is(counts)).toBe(true)
+      expect(Counts.is({ ...counts, total: counts.total + 1 })).toBe(false)
+      expect(Counts.is({ ...counts, blocked: cannot + 1 })).toBe(false)
+      expect(Counts.is({ ...counts, kinds: HashMap.set(kinds, "first", first + 1) })).toBe(false)
     }
   )
 })
@@ -314,11 +314,11 @@ describe("stored forms round-trip", () => {
     "a decision is written as flags the stored form accepts, and written again as the same flags",
     [Arbitrary.schema(ReviewDecision)],
     Effect.fnUntraced(function* ([decision]): Effect.fn.Return<void, S.SchemaError> {
-      const flags = yield* S.encodeEffect(ReviewDecisionFromFlags)(decision)
+      const flags = yield* ReviewDecisionFromFlags.encodeEffect(decision)
       expect(S.is(S.toEncoded(DecisionFlags))(flags)).toBe(true)
       expect(toFlags(decision)).toEqual(flags)
-      const back = yield* S.decodeEffect(ReviewDecisionFromFlags)(flags)
-      const again = yield* S.encodeEffect(ReviewDecisionFromFlags)(back)
+      const back = yield* ReviewDecisionFromFlags.decodeEffect(flags)
+      const again = yield* ReviewDecisionFromFlags.encodeEffect(back)
       expect(again).toEqual(flags)
     }),
     runs
@@ -344,9 +344,8 @@ describe("stored forms round-trip", () => {
           undo: []
         })
       })
-      const codec = S.fromJsonString(SavedProgress)
-      const text = yield* S.encodeEffect(codec)(progress)
-      const back = yield* S.decodeEffect(codec)(text)
+      const text = yield* SavedProgress.FromJson.encodeEffect(progress)
+      const back = yield* SavedProgress.FromJson.decodeEffect(text)
       expect(back).toEqual(progress)
       expect(O.flatMap(back.review, (review) => O.fromUndefinedOr(review.decisions.row?.reverted))).toEqual(
         O.some(["unit"])
@@ -356,17 +355,16 @@ describe("stored forms round-trip", () => {
 
   // Every saved progress generated has a size a File can have: the stored size is drawn as a safe integer.
   it.effect("saved progress through its JSON text", () =>
-    new TestSchema.Asserts(S.fromJsonString(SavedProgress)).verifyRoundTripEffect(runs.arbitrary)
+    new TestSchema.Asserts(SavedProgress.FromJson).verifyRoundTripEffect(runs.arbitrary)
   )
 
   it.effect.prop(
     "saved progress written again as the same JSON text",
     [Arbitrary.schema(SavedProgress)],
     Effect.fnUntraced(function* ([progress]): Effect.fn.Return<void, S.SchemaError> {
-      const codec = S.fromJsonString(SavedProgress)
-      const text = yield* S.encodeEffect(codec)(progress)
-      const back = yield* S.decodeEffect(codec)(text)
-      const again = yield* S.encodeEffect(codec)(back)
+      const text = yield* SavedProgress.FromJson.encodeEffect(progress)
+      const back = yield* SavedProgress.FromJson.decodeEffect(text)
+      const again = yield* SavedProgress.FromJson.encodeEffect(back)
       expect(again).toBe(text)
     }),
     runs

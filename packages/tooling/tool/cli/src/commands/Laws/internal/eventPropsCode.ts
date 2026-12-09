@@ -57,6 +57,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { collapsedLine } from "../../../Text.schema.ts"
 import { $I } from "../../../internal/identity.ts"
@@ -140,15 +141,28 @@ const atomTypes: ReadonlyArray<{ readonly module: string; readonly names: Readon
 /** How many aliases the law follows from one prop's type before it passes it unread. */
 const followSteps = 8
 
-/** An event prop's name: `on` and a capital letter. */
-const EventPropName = S.String.check(S.isPattern(/^on[A-Z]/))
-
 /**
- * Whether a name is an event prop's: `on` and a capital letter.
+ * An event prop's name, beginning with on and a capital letter
  *
- * @category predicates
+ * @category models
  */
-export const isEventName = S.is(EventPropName)
+export const EventPropName = S.String.check(S.isPattern(/^on[A-Z]/)).pipe(
+  $I.annotate("EventPropName", { description: "An event prop's name, beginning with on and a capital letter" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
+)
+
+export type EventPropName = typeof EventPropName.Type
+
+export declare namespace EventPropName {
+  /**
+   * The text of the prop's name.
+   *
+   * @category models
+   */
+  export type Encoded = string
+}
 
 /** Whether a name is a props type's: it ends `Props`. */
 const isPropsName = (name: string): boolean => Str.endsWith("Props")(name)
@@ -517,7 +531,7 @@ export const readEventProps = (input: { readonly file: string; readonly source: 
   const members = A.dedupeWith(
     A.filter(
       A.appendAll(named, taken),
-      (member) => member.type === "TSPropertySignature" && isEventName(memberName(member))
+      (member) => member.type === "TSPropertySignature" && EventPropName.is(memberName(member))
     ),
     (one: Node, other: Node) => one.start === other.start
   )

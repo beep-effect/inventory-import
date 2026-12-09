@@ -68,14 +68,16 @@ class LoggedWarning extends S.Opaque<LoggedWarning, { readonly brand: unique sym
     level: S.Literal("WARN").pipe(S.annotateKey({ description: "The level the structured logger names" })),
     message: S.Unknown.pipe(S.annotateKey({ description: "What was logged" }))
   }).pipe($I.annotate("LoggedWarning", { description: "A warning the structured logger wrote" }))
-) {}
+) {
+  static readonly is = S.is(this)
+}
 
 /** The structured logger in place of the default one, writing to the test's console (`TestConsole`). */
 const structuredLogs = Logger.layer([Logger.consoleStructured, Logger.tracerLogger])
 
 /** What each warning the test's console holds said, in order: the layer's own included, since it is built there. */
 const warned = Effect.map(TestConsole.logLines, (lines) =>
-  A.map(A.filter(lines, S.is(LoggedWarning)), (warning) => warning.message)
+  A.map(A.filter(lines, LoggedWarning.is), (warning) => warning.message)
 )
 
 const generatedKeys: Array<Redacted.Redacted<string>> = []
@@ -214,7 +216,7 @@ layer(development.pipe(Layer.provideMerge(Layer.merge(recording(spans), structur
       const bodyMarker = "synthetic-body-marker"
       const tokenMarker = "synthetic-reset-token"
       const unknownMarker = "synthetic-unmatched-path"
-      const credentials = yield* S.decodeEffect(Credentials)({
+      const credentials = yield* Credentials.decodeEffect({
         email: `${bodyMarker}@example.test`,
         password: "synthetic-password"
       })
@@ -454,7 +456,7 @@ layer(failingAuth)("auth failures", (it) => {
       const error = yield* Effect.flip(auth.handle(new Request(`${origin}/api/auth/ok`)))
       expect(error.operation).toBe("Handle")
       expect(error.cause).toBe(syntheticFailure)
-      const encoded = yield* S.encodeEffect(BetterAuthError)(error)
+      const encoded = yield* BetterAuthError.encodeEffect(error)
       expect(encoded.cause).toMatchObject({ stack: syntheticFailure.stack })
     })
   )
@@ -469,7 +471,7 @@ const expectedSession = AuthSession.make({
 })
 const sessionLookup = BetterAuth.layer(settings, ({ secret }) => {
   const options = authServerOptions()
-  const validSession = S.encodeResult(AuthSessionAnswer)(O.some(expectedSession))
+  const validSession = AuthSessionAnswer.encodeResult(O.some(expectedSession))
   assertTrue(Result.isSuccess(validSession), "The controlled session should encode")
   return {
     ...options,

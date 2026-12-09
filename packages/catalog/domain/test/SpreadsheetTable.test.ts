@@ -10,7 +10,6 @@ import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Match from "effect/Match"
-import * as S from "effect/Schema"
 
 import { CsvFormat } from "@inventory/catalog-domain/Reading/values/CsvFormat.value"
 import { SheetChoice } from "@inventory/catalog-domain/Reading/values/SheetChoice.value"
@@ -29,7 +28,6 @@ const workbookFormat = WorkbookFormat.fromSheets({
     explanation: "The only sheet."
   })
 })
-const isTable = S.is(SpreadsheetTable)
 const table = (pair: Pick<SpreadsheetTable, "kind" | "format">) => ({
   ...pair,
   fileName: "items",
@@ -43,13 +41,13 @@ const agrees = (one: SpreadsheetTable): boolean =>
 
 describe("a table's kind and its format", () => {
   it("are a table when they agree, as every reader builds them", () => {
-    expect(isTable(table({ kind: "Csv", format: csvFormat }))).toBe(true)
-    expect(isTable(table({ kind: "Xlsx", format: workbookFormat }))).toBe(true)
+    expect(SpreadsheetTable.is(table({ kind: "Csv", format: csvFormat }))).toBe(true)
+    expect(SpreadsheetTable.is(table({ kind: "Xlsx", format: workbookFormat }))).toBe(true)
   })
 
   it("are refused when a csv table has a workbook format, or an xlsx table a csv format", () => {
-    expect(isTable(table({ kind: "Csv", format: workbookFormat }))).toBe(false)
-    expect(isTable(table({ kind: "Xlsx", format: csvFormat }))).toBe(false)
+    expect(SpreadsheetTable.is(table({ kind: "Csv", format: workbookFormat }))).toBe(false)
+    expect(SpreadsheetTable.is(table({ kind: "Xlsx", format: csvFormat }))).toBe(false)
   })
 
   it.effect(

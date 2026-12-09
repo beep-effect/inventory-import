@@ -68,10 +68,10 @@ it.effect(
       next: noLevel,
       below: ""
     })
-    const sent = yield* S.encodeEffect(NotYourStep)(NotYourStep.make({ otherAuthor: true }))
-    const unavailable = yield* S.decodeEffect(NotYourStep)(Struct.omit(sent, ["otherAuthor"]))
+    const sent = yield* NotYourStep.encodeEffect(NotYourStep.make({ otherAuthor: true }))
+    const unavailable = yield* NotYourStep.decodeEffect(Struct.omit(sent, ["otherAuthor"]))
     expect(unavailable.otherAuthor).toBe(false)
-    const rejection = yield* S.decodeEffect(NotYourStep)(sent)
+    const rejection = yield* NotYourStep.decodeEffect(sent)
     expect(sayReviewActFailure({ command: group, rejection }).sentence).toBe(
       "Undo group decision. Someone else took this step. You can only undo your own steps."
     )

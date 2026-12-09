@@ -27,6 +27,9 @@ import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import type { Route } from "playwright-core"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+import { JsonValue } from "@beep/schema/Wire"
+
 import { recordNetwork } from "../src/Har.task.ts"
 import { readManifestInput } from "../src/ManifestInput.task.ts"
 import type { ScrubHit } from "../src/Scrub.schema.ts"
@@ -35,7 +38,12 @@ import { CaptureManifest, Target } from "../src/Target.schema.ts"
 import { fixtureBrowser } from "./fixtures/Browser.fixture.ts"
 import { originFor } from "./fixtures/Loopback.fixture.ts"
 
-const row = S.fromJsonString(S.Struct({ kind: S.String, url: S.String, data: S.String }))
+const RecordedRowFromJson = S.fromJsonString(S.Struct({ kind: S.String, url: S.String, data: S.String })).pipe(
+  withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec) }))
+)
+const RecordedHarFromJson = S.fromJsonString(S.Struct({ log: S.Struct({ entries: S.Array(S.JsonObject) }) })).pipe(
+  withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec) }))
+)
 const privateMarker = "excluded-stream-marker"
 const feed = "/feed?signature=fixture-signed-socket"
 const reply = '{"kind":"subscribed","access_token":"fixture-frame-token"}'
@@ -155,7 +163,9 @@ layer(NodeServices.layer)("recorded stream evidence", (it) => {
       expect(saved).not.toContain(privateMarker)
       expect(saved).not.toContain("/private")
       const lines = Str.split(Str.trimEnd(saved), "\n")
-      const captured = yield* Effect.forEach(lines, (line) => S.decodeEffect(row)(line), { concurrency: 1 })
+      const captured = yield* Effect.forEach(lines, (line) => RecordedRowFromJson.decodeEffect(line), {
+        concurrency: 1
+      })
       expect(A.map(captured, (item) => [item.kind, item.data])).toEqual([
         ["EventSource", "opened"],
         ["EventSource", "ready"],
@@ -170,21 +180,19 @@ layer(NodeServices.layer)("recorded stream evidence", (it) => {
       ])
       const paths = yield* Path.Path
       const report = yield* fs.readFileString(paths.join(paths.dirname(entry.path), "manifest.json"))
-      const diskManifest = yield* S.decodeEffect(S.fromJsonString(CaptureManifest))(report)
+      const diskManifest = yield* CaptureManifest.FromJson.decodeEffect(report)
       expect(diskManifest).toEqual(manifest)
       const savedHar = yield* fs.readFileString(harEntry.path)
       const harDigest = yield* Effect.promise(() => crypto.subtle.digest("SHA-256", new TextEncoder().encode(savedHar)))
       expect(harEntry.sha256).toBe(Hex.encode(new Uint8Array(harDigest)))
-      const har = yield* S.decodeEffect(
-        S.fromJsonString(S.Struct({ log: S.Struct({ entries: S.Array(S.JsonObject) }) }))
-      )(savedHar)
+      const har = yield* RecordedHarFromJson.decodeEffect(savedHar)
       expect(savedHar).toContain(childUrl.origin + "/events")
       expect(savedHar).not.toContain(privateMarker)
       const source = {
         target,
         targetDirectory: homedir(),
         manifestPath: paths.join(paths.dirname(entry.path), "manifest.json"),
-        inventory: yield* S.encodeEffect(S.fromJsonString(S.Json))({ secrets: [privateMarker] })
+        inventory: yield* JsonValue.FromJson.encodeEffect({ secrets: [privateMarker] })
       }
       const verified = yield* readManifestInput(source)
       expect(verified.har).toEqual(har)

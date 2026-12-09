@@ -7,6 +7,7 @@
 import * as S from "effect/Schema"
 
 import { Email } from "@beep/schema/Email"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../internal/identity.ts"
 
@@ -22,7 +23,12 @@ import { $I } from "../internal/identity.ts"
 export const AccountEmail = S.String.check(S.isMaxLength(254)).pipe(
   S.decodeTo(Email),
   $I.annotate("AccountEmail", { description: "The email an account signs in with" }),
-  S.annotateEncoded($I.named("AccountEmail", { description: "The email an account signs in with" }))
+  S.annotateEncoded($I.named("AccountEmail", { description: "The email an account signs in with" })),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema),
+    decodeOption: S.decodeOption(schema),
+    decodeResult: S.decodeResult(schema)
+  }))
 )
 
 export type AccountEmail = typeof AccountEmail.Type

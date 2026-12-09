@@ -26,6 +26,7 @@ import type { BetterAuthOptions } from "better-auth"
 import { testUtils } from "better-auth/plugins"
 
 import * as Span from "@beep/observability/Span"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { actingAsHeader } from "@inventory/access-contract/Access.contract"
 import { accessMemory } from "@inventory/access-domain/Access.memory"
@@ -45,7 +46,10 @@ import { MemberDirectoryD1 } from "./MemberDirectory.adapter.ts"
 import { $I } from "./internal/identity.ts"
 
 const ActingHeader = S.OptionFromUndefinedOr(MemberId).pipe(
-  $I.annotate("ActingHeader", { description: "A supplied test member ID, or None when the header is omitted" })
+  $I.annotate("ActingHeader", { description: "A supplied test member ID, or None when the header is omitted" }),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema)
+  }))
 )
 const defaultMemberId = MemberId.make("mem_dana")
 
@@ -58,7 +62,7 @@ const memberForHeader = Effect.fnUntraced(function* ({
 }): Effect.fn.Return<Member, NotSignedIn | StorageUnavailable> {
   // The header's value is not echoed: what a request sent is not repeated to the screen or the log.
   const refused = () => NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) })
-  const id = yield* S.decodeEffect(ActingHeader)(header).pipe(Effect.mapError(refused))
+  const id = yield* ActingHeader.decodeEffect(header).pipe(Effect.mapError(refused))
   const member = yield* O.match(id, { onNone: () => directory.byId(defaultMemberId), onSome: directory.byId })
   return yield* Effect.fromOption(member, refused)
 })
@@ -114,7 +118,7 @@ export const HeaderSessions = /* @__PURE__ */ Layer.effect(
     ): Effect.fn.Return<SessionVerdict, NotSignedIn | StorageUnavailable> {
       const member = yield* memberForHeader({ directory, header: headers[actingAsHeader] })
       const at = yield* DateTime.now
-      return SessionVerdict.judged({ member, at, sessionEnds: O.none() })
+      return SessionVerdict.judged({ member, at, sessionEnds: O.none(), operator: false, impersonator: O.none() })
     })
     const memberNow: SessionLookupShape["memberNow"] = Effect.fn("SessionLookup.memberNow")(function* (
       member: Pick<Member, "id" | "organizationId">
