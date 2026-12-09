@@ -134,6 +134,7 @@ ledger rises once for a new rule").
 | `pattern-keys:check` | Every export key of a UI package is the pattern key of a kind its layer opens, or a named exception |
 | `plural-helpers:check` | Plural words come from the catalog |
 | `private-paths:check` | Check every repository file for private home paths and the scratchpad for private folders |
+| `process-exits:check` | No process.exit and no write to process.exitCode, through any binding of the process (the global, globalThis.process, an import of node:process under any name, its exit imported by name, require), in any first-party code file git would commit, tests and fixtures included; the skill bundles an upstream owner holds and the kit's hashed files are not read. An expected failure carries its status on the typed failure ([Runtime.errorExitCode]) and runMain applies it (`docs/standards/no-throw.md`) |
 | `promises:check` | No Promise is written: no async, await, new Promise, Promise.*, Promise type or .then chain |
 | `props-types:check` | Every exported component takes its props as <Component>Props, a type declared in its own file (`docs/standards/building-screens.md`) |
 | `provenance:check` | No comment carries where its rule came from (a date, a person's name, a goal's path or name, a plan step, a pull request number), but in the files its ledger lists (`docs/laws.md`) |
@@ -462,6 +463,7 @@ The repository's rules over its own source
 | `bun run beep laws places` | Every place under a path that breaks the dual or a shape-rules law, excepted or not |
 | `bun run beep laws plural-helpers` | Plural words come from the catalog |
 | `bun run beep laws private-paths` | Check every repository file for private home paths and the scratchpad for private folders |
+| `bun run beep laws process-exits` | No process.exit and no write to process.exitCode, through any binding of the process (the global, globalThis.process, an import of node:process under any name, its exit imported by name, require), in any first-party code file git would commit, tests and fixtures included; the skill bundles an upstream owner holds and the kit's hashed files are not read. An expected failure carries its status on the typed failure ([Runtime.errorExitCode]) and runMain applies it (`docs/standards/no-throw.md`) |
 | `bun run beep laws promises` | No Promise is written: no async, await, new Promise, Promise.*, Promise type or .then chain |
 | `bun run beep laws props-types` | Every exported component takes its props as <Component>Props, a type declared in its own file (`docs/standards/building-screens.md`) |
 | `bun run beep laws provenance` | No comment carries where its rule came from (a date, a person's name, a goal's path or name, a plan step, a pull request number), but in the files its ledger lists (`docs/laws.md`) |

@@ -82,6 +82,7 @@
     "pattern-keys:check": "bun src/bin.main.ts laws pattern-keys",
     "plural-helpers:check": "bun src/bin.main.ts laws plural-helpers",
     "private-paths:check": "bun src/bin.main.ts laws private-paths",
+    "process-exits:check": "bun src/bin.main.ts laws process-exits",
     "promises:check": "bun src/bin.main.ts laws promises",
     "props-types:check": "bun src/bin.main.ts laws props-types",
     "provenance:check": "bun src/bin.main.ts laws provenance",
