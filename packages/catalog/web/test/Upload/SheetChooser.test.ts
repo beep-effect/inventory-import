@@ -1,3 +1,4 @@
+import { assertDefined } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 
 import * as React from "react"
@@ -32,7 +33,10 @@ it("offers another sheet only when at least two sheets hold rows", () => {
   const markup = draw([items, blank, other])
   expect(markup).toContain("Sheet 1 of 3: Items")
   expect(markup).toContain("Items has the most rows.")
-  const offered = A.flatMap(select.mock.calls, ([props]) => props.items ?? [])
+  const offered = A.flatMap(select.mock.calls, ([props]) => {
+    assertDefined(props.items)
+    return props.items
+  })
   expect(offered).toContainEqual({ value: "Archive", label: "Archive (hidden) · 1 row" })
   expect(offered).toContainEqual({ value: "Items", label: "Items · 2 rows" })
   expect(JSON.stringify(offered)).not.toContain("Blank")

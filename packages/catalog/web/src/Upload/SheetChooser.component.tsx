@@ -6,6 +6,7 @@
  */
 
 import * as A from "effect/Array"
+import * as O from "effect/Option"
 
 import * as React from "react"
 
@@ -54,7 +55,8 @@ export function SheetChooser({ sheets, chosen, onChoose, disabled = false }: She
         // The sheets as data, so the trigger shows the chosen one's words before the list first opens.
         items={A.map(readable, (sheet) => ({ value: sheet.name, label: sheetLabel(sheet) }))}
         onValueChange={(next) => {
-          if (next !== null) onChoose(next)
+          const sheet = O.fromNullOr(next)
+          if (O.isSome(sheet)) onChoose(sheet.value)
         }}
       >
         <SelectTrigger id={id}>

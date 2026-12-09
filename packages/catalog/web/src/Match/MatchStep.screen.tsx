@@ -110,8 +110,9 @@ export function MatchStep(props: MatchStepProps) {
             }))
           ]}
           onValueChange={(selected) => {
-            if (selected === null || selected === noColumn) return match({ field: entry.field, column: O.none() })
-            const column = A.findFirst(table.columns, (candidate) => String(candidate.index) === selected)
+            const chosen = O.filter(O.fromNullOr(selected), (value) => value !== noColumn)
+            if (O.isNone(chosen)) return match({ field: entry.field, column: O.none() })
+            const column = A.findFirst(table.columns, (candidate) => String(candidate.index) === chosen.value)
             O.match(column, {
               onNone: () => toast.error("Choose a column displayed in the list."),
               onSome: (found) => match({ field: entry.field, column: O.some(found.index) })
