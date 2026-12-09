@@ -86,7 +86,7 @@ import {
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
-import { noVerdict, SessionLookup } from "@inventory/kernel/SessionLookup"
+import { SessionLookup, noVerdict } from "@inventory/kernel/SessionLookup"
 import { act, changedOf } from "@inventory/review/Draft/Act.rules"
 import { appliedGroups } from "@inventory/review/Draft/Counts.rules"
 import { saved } from "@inventory/review/Draft/DraftStart.rules"
@@ -402,7 +402,8 @@ const NobodyAsked = Layer.sync(SessionLookup, () => {
       return yield* Effect.succeedNone
     }
   )
-  return SessionLookup.of({ verdictOf: noVerdict, memberNow })
+  const verdictOf: SessionLookupShape["verdictOf"] = noVerdict
+  return SessionLookup.of({ verdictOf, memberNow })
 })
 export const story = Story.make(Catalog, {
   layer: CatalogHandlers.pipe(

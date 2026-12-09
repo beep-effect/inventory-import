@@ -14,22 +14,26 @@ import { BatchOutcome } from "@inventory/catalog-domain/Draft/values/BatchOutcom
 import { storedFormat } from "./storedFormat.ts"
 
 // Who left the row out is stored as the JSON of `DecidedBy`.
-const outcomeColumns = { ...BatchOutcome.fields, decidedBy: S.fromJsonString(DecidedBy) }
+const outcomeColumns = () => ({ ...BatchOutcome.fields, decidedBy: S.fromJsonString(DecidedBy) })
 
 /**
  * The columns of an outcome whose reason was stored as a case.
  *
  * @category constants
  */
-export const currentStoredOutcome = {
-  ...outcomeColumns,
+export const currentStoredOutcome = () => ({
+  ...outcomeColumns(),
   reasonFormat: storedFormat.current,
   reason: S.fromJsonString(OutcomeReason)
-}
+})
 
 /**
  * The columns of an outcome whose reason was stored as English, as earlier rows hold it.
  *
  * @category constants
  */
-export const earlierStoredOutcome = { ...outcomeColumns, reasonFormat: storedFormat.earlier, reason: S.String }
+export const earlierStoredOutcome = () => ({
+  ...outcomeColumns(),
+  reasonFormat: storedFormat.earlier,
+  reason: S.String
+})

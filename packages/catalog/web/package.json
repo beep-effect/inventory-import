@@ -11,7 +11,6 @@
     "./internal/*": null,
     "./CsvCorpus": "./test/csvCorpus.ts",
     "./XlsxParityCases": "./test/xlsxParityCases.ts",
-    "./StagedFile": "./test/support/stage.ts",
     "./*.screen": "./src/*.screen.tsx",
     "./*.component": "./src/*.component.tsx",
     "./*.atoms": "./src/*.atoms.ts",

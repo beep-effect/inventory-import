@@ -16,6 +16,7 @@ import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import type { InternalAdapter } from "@better-auth/core"
 import type { BetterAuthPlugin, DBAdapter, Session, User } from "better-auth"
 import {
   APIError,
@@ -165,7 +166,7 @@ const record: {
 /** A request naming the account an operator acts on. */
 interface TargetRequest {
   readonly body: { readonly userId: string }
-  readonly context: { readonly internalAdapter: { readonly findUserById: (userId: string) => Promise<User | null> } }
+  readonly context: { readonly internalAdapter: Pick<InternalAdapter, "findUserById"> }
 }
 
 /** The account a request's `userId` names, or a not-found refusal. */

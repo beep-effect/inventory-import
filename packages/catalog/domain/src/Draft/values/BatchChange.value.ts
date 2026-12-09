@@ -28,7 +28,7 @@ export class BatchChange extends S.Opaque<BatchChange, { readonly brand: unique 
   S.Struct({
     importId: ImportKey.pipe(S.annotateKey({ description: "The import the row is of" })),
     batch: S.String.check(S.isMinLength(1)).pipe(S.annotateKey({ description: "The confirm that wrote the value" })),
-    ...fileItem,
+    ...fileItem(),
     change: Change.pipe(S.annotateKey({ description: "The field, what the file said and what was written" })),
     decidedByName: S.Option(S.String).pipe(
       S.annotateKey({ description: "Who accepted or typed it; none when a rule applied it" })

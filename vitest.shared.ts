@@ -150,7 +150,7 @@ export const fastAndSlow: ReadonlyArray<TestProjectInlineConfiguration> = [
  *
  * Each project keeps its own module cache: turbo starts the fast tests, the proofs and the search side by side, and a
  * shared cache would let one project empty another's folder. The configuration that holds them keeps only what Vitest
- * knows of the lockfile, at `node_modules/.vitest-cache`.
+ * knows of the lockfile, in the install's own Vitest cache folder.
  */
 export const modelProjects = (kinds: ReadonlyArray<string>): ReadonlyArray<TestProjectInlineConfiguration> => {
   const files = (kind: string) => [`test/**/*.${kind}.test.ts`]

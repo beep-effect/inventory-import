@@ -32,7 +32,7 @@ export class BatchWalked extends S.Opaque<BatchWalked, { readonly brand: unique 
   S.Struct({
     place: InputPlace,
     importId: ImportKey.pipe(S.annotateKey({ description: "The import taken back" })),
-    ...takenBackBy,
+    ...takenBackBy(),
     at: S.DateTimeUtc.pipe(S.annotateKey({ description: "When the walk of the take-back's items was recorded" })),
     walk: TakeBackWalk.annotateKey({ description: "What the walk removed, put back and kept, and each kept row" })
   }).pipe(

@@ -610,7 +610,10 @@ const answerOf = (response: Response): Effect.Effect<{ readonly text: string; re
   Effect.flatMap(textOf(response), (text) =>
     Str.isEmpty(text)
       ? Effect.succeed({ text, json: undefined })
-      : Effect.map(UnknownValue.FromJson.decodeUnknownEffect(text).pipe(Effect.orElseSucceed(() => text)), (json) => ({ text, json }))
+      : Effect.map(UnknownValue.FromJson.decodeUnknownEffect(text).pipe(Effect.orElseSucceed(() => text)), (json) => ({
+          text,
+          json
+        }))
   )
 
 /**

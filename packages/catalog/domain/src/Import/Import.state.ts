@@ -12,7 +12,7 @@ import type * as Types from "effect/Types"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
-import { type Evolve, evolveBy } from "../internal/evolveBy.ts"
+import { evolveBy } from "../internal/evolveBy.ts"
 import { $I } from "../internal/identity.ts"
 import { Change } from "../values/Change.value.ts"
 import { Columns } from "./values/Columns.value.ts"
@@ -408,7 +408,9 @@ export const guards = State.guards
  *
  * @category constructors
  */
-export const whileOpen = <Event>(f: (s: Open, e: Event) => State): Evolve<State, Event> =>
+export const whileOpen = <Event>(
+  f: (s: Open, e: Event) => State
+): { (e: Event): (s: State) => State; (s: State, e: Event): State } =>
   evolveBy((s: State, e: Event): State => (guards.Open(s) ? f(s, e) : s))
 /**
  * The schemas of `State`'s cases, by status.

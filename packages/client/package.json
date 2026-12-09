@@ -14,7 +14,6 @@
     "./*.rules": "./src/*.rules.ts",
     "./*.browser": "./src/*.browser.ts",
     "./*.schema": "./src/*.schema.ts",
-    "./TestStorage": "./test/Storage.fixture.ts",
     "./TestWorld": "./test/TestWorld.fixture.ts"
   },
   "scripts": {

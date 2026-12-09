@@ -507,8 +507,8 @@ const batchOutcomeScope = {
 }
 // The outcome as `StoredOutcome` reads it, with the organization the row is kept under.
 const ImportOutcomeRowStorageRow = S.Union([
-  S.Struct({ ...currentStoredOutcome, ...batchOutcomeScope }),
-  S.Struct({ ...earlierStoredOutcome, ...batchOutcomeScope })
+  S.Struct({ ...currentStoredOutcome(), ...batchOutcomeScope }),
+  S.Struct({ ...earlierStoredOutcome(), ...batchOutcomeScope })
 ]).pipe(
   S.toTaggedUnion("reasonFormat"),
   $I.annotate("ImportOutcomeRowStorageRow", { description: "The complete stored row of importOutcomeRow" })

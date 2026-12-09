@@ -11,8 +11,8 @@ import * as Atom from "effect/reactivity/Atom"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
 
-import { authAnswer } from "../internal/authAnswer.ts"
 import { $I } from "../internal/identity.ts"
+import { authAnswer } from "./AuthAnswer.browser.ts"
 import { refreshSession } from "./Session.atoms.ts"
 
 class HandoffCode extends S.Opaque<HandoffCode, { readonly brand: unique symbol }>()(

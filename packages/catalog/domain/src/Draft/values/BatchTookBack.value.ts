@@ -19,7 +19,7 @@ import { InputPlace } from "./InputPlace.value.ts"
  *
  * @category models
  */
-export const takenBackBy = {
+export const takenBackBy = () => ({
   change: Change.pipe(S.annotateKey({ description: "The change of the import the take-back was recorded at" })),
   by: S.String.pipe(S.annotateKey({ description: "The id of the member who took it back" })),
   byName: S.String.check(S.isMinLength(1)).pipe(
@@ -27,7 +27,7 @@ export const takenBackBy = {
       description: 'Their name, read from the member record now; "A former member" once there is none'
     })
   )
-}
+})
 
 /**
  * A take-back recorded: who and when, with no count
@@ -44,7 +44,7 @@ export class BatchTookBack extends S.Opaque<BatchTookBack, { readonly brand: uni
     place: InputPlace,
     importId: ImportKey.pipe(S.annotateKey({ description: "The import taken back" })),
     takeBack: S.String.check(S.isMinLength(1)).pipe(S.annotateKey({ description: "The take-back's command id" })),
-    ...takenBackBy,
+    ...takenBackBy(),
     at: S.DateTimeUtc.pipe(S.annotateKey({ description: "When the take-back was recorded" }))
   }).pipe($I.annotate("BatchTookBack", { description: "A take-back recorded: who and when, with no count" }))
 ) {}

@@ -215,11 +215,11 @@ export declare namespace SourcePart {
  *
  * @category models
  */
-export const createdFields = {
+export const createdFields = () => ({
   createdBy: S.String.pipe(S.annotateKey({ description: "The member whose confirm created it" })),
   importId: ImportKey.pipe(S.annotateKey({ description: "The import whose confirm created it" })),
   confirm: ConfirmKey.pipe(S.annotateKey({ description: "That confirm, as its sender names it" })),
   row: SourceRow.pipe(S.annotateKey({ description: "The number of the file's row it came from" })),
   part: SourcePart.pipe(S.annotateKey({ description: "Which item of that row it is; 0 when the row holds one" })),
   fields: Fields.pipe(S.annotateKey({ description: "Its whole record, as one text" }))
-}
+})

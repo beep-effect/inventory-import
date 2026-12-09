@@ -12,6 +12,7 @@ import { Shipped } from "@beep/locale/LocaleTag"
 
 import {
   accountFields,
+  apikeyFields,
   invitationFields,
   oauthAccessTokenFields,
   oauthClientResourceFields,
@@ -487,38 +488,11 @@ export const rateLimit = pgTable("rateLimit", {
  *
  * @category constants
  */
-export const apikey = pgTable(
-  "apikey",
-  {
-    id: text("id").primaryKey(),
-    configId: text("configId").notNull(),
-    name: text("name"),
-    start: text("start"),
-    referenceId: text("referenceId").notNull(),
-    prefix: text("prefix"),
-    key: text("key").notNull(),
-    refillInterval: integer("refillInterval"),
-    refillAmount: integer("refillAmount"),
-    lastRefillAt: timestamp("lastRefillAt"),
-    enabled: boolean("enabled"),
-    rateLimitEnabled: boolean("rateLimitEnabled"),
-    rateLimitTimeWindow: integer("rateLimitTimeWindow"),
-    rateLimitMax: integer("rateLimitMax"),
-    requestCount: integer("requestCount"),
-    remaining: integer("remaining"),
-    lastRequest: timestamp("lastRequest"),
-    expiresAt: timestamp("expiresAt"),
-    createdAt: timestamp("createdAt").notNull(),
-    updatedAt: timestamp("updatedAt").notNull(),
-    permissions: text("permissions"),
-    metadata: text("metadata")
-  },
-  (table) => [
-    index("apikey_configId_idx").on(table.configId),
-    index("apikey_referenceId_idx").on(table.referenceId),
-    index("apikey_key_idx").on(table.key)
-  ]
-)
+export const apikey = pgTable("apikey", apikeyFields({ kinds: trialColumnKinds }), (table) => [
+  index("apikey_configId_idx").on(table.configId),
+  index("apikey_referenceId_idx").on(table.referenceId),
+  index("apikey_key_idx").on(table.key)
+])
 
 /**
  * Better Auth model `jwks`.

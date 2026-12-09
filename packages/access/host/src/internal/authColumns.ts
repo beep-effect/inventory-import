@@ -437,3 +437,43 @@ export const oauthConsentFields = <
   createdAt: input.kinds.requiredInstant("createdAt"),
   updatedAt: input.kinds.requiredInstant("updatedAt")
 })
+
+/**
+ * The columns of `apikey`: one organization or personal key, stored hashed.
+ *
+ * @category constructors
+ */
+export const apikeyFields = <Id, Text, Required, Int, Flag, Instant, RequiredInstant>(input: {
+  readonly kinds: {
+    readonly id: Named<Id>
+    readonly text: Named<Text>
+    readonly required: Named<Required>
+    readonly int: Named<Int>
+    readonly flag: Named<Flag>
+    readonly instant: Named<Instant>
+    readonly requiredInstant: Named<RequiredInstant>
+  }
+}) => ({
+  id: input.kinds.id("id"),
+  configId: input.kinds.required("configId"),
+  name: input.kinds.text("name"),
+  start: input.kinds.text("start"),
+  referenceId: input.kinds.required("referenceId"),
+  prefix: input.kinds.text("prefix"),
+  key: input.kinds.required("key"),
+  refillInterval: input.kinds.int("refillInterval"),
+  refillAmount: input.kinds.int("refillAmount"),
+  lastRefillAt: input.kinds.instant("lastRefillAt"),
+  enabled: input.kinds.flag("enabled"),
+  rateLimitEnabled: input.kinds.flag("rateLimitEnabled"),
+  rateLimitTimeWindow: input.kinds.int("rateLimitTimeWindow"),
+  rateLimitMax: input.kinds.int("rateLimitMax"),
+  requestCount: input.kinds.int("requestCount"),
+  remaining: input.kinds.int("remaining"),
+  lastRequest: input.kinds.instant("lastRequest"),
+  expiresAt: input.kinds.instant("expiresAt"),
+  createdAt: input.kinds.requiredInstant("createdAt"),
+  updatedAt: input.kinds.requiredInstant("updatedAt"),
+  permissions: input.kinds.text("permissions"),
+  metadata: input.kinds.text("metadata")
+})

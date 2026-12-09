@@ -13,8 +13,8 @@ import { withStatics } from "@beep/schema/SchemaUtils"
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import { UserId } from "@inventory/kernel/Ids"
 
-import { authAnswer } from "../internal/authAnswer.ts"
 import { $I } from "../internal/identity.ts"
+import { authAnswer } from "./AuthAnswer.browser.ts"
 import { refreshSession } from "./Session.atoms.ts"
 
 const load = (input: { readonly path: string; readonly init: RequestInit }) =>

@@ -97,8 +97,7 @@ const siteSecret = Effect.gen(function* () {
  * @category layers
  */
 export const ModelSignIn = (settings: { readonly secureCookies: boolean }) =>
-  Layer.effect(
-    BetterAuth,
+  Layer.unwrap(
     Effect.gen(function* () {
       const context = yield* Effect.context<RuntimeContext>()
       const rules = authRules({

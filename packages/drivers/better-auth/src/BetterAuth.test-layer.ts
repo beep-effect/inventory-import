@@ -21,21 +21,17 @@ export class BetterAuthTest {
   private constructor() {}
 
   /** Nobody is ever signed in, and every /api/auth request answers 404. */
-  static readonly signedOut: Layer.Layer<BetterAuth> = Layer.sync(BetterAuth, () =>
-    BetterAuth.sessionsOnly(
-      Effect.fn("BetterAuth.session")(function* (): Effect.fn.Return<O.Option<AuthSession>> {
-        return yield* Effect.succeedNone
-      })
-    )
+  static readonly signedOut: Layer.Layer<BetterAuth> = BetterAuth.sessionsOnly(
+    Effect.fn("BetterAuth.session")(function* (): Effect.fn.Return<O.Option<AuthSession>> {
+      return yield* Effect.succeedNone
+    })
   )
 
   /** Every request carries `session`; /api/auth requests answer 404. */
   static readonly signedIn = (signedIn: AuthSession): Layer.Layer<BetterAuth> =>
-    Layer.sync(BetterAuth, () =>
-      BetterAuth.sessionsOnly(
-        Effect.fn("BetterAuth.session")(function* (): Effect.fn.Return<O.Option<AuthSession>> {
-          return yield* Effect.succeedSome(signedIn)
-        })
-      )
+    BetterAuth.sessionsOnly(
+      Effect.fn("BetterAuth.session")(function* (): Effect.fn.Return<O.Option<AuthSession>> {
+        return yield* Effect.succeedSome(signedIn)
+      })
     )
 }

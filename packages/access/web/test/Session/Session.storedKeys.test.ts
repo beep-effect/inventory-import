@@ -70,10 +70,10 @@ import { SessionUnreadable } from "@inventory/access-web/Session/Session.runtime
 import { SessionRefused } from "@inventory/access-web/Session/values/SessionRefused.value"
 import type { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
 import { beforeOwnSwitch } from "@inventory/client/Member.atoms"
-import { storageOf } from "@inventory/client/TestStorage"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"
+import { StorageTwin } from "@inventory/ui/StorageTwin"
 
 import { makeRegistry } from "../Fixtures.ts"
 
@@ -156,7 +156,10 @@ vi.mock("@inventory/client/Http.browser", () => ({
 const openPage = (page: { readonly shared: Record<string, string>; readonly tab: Record<string, string> }) => {
   vi.stubGlobal(
     "window",
-    Object.assign(new EventTarget(), { localStorage: storageOf(page.shared), sessionStorage: storageOf(page.tab) })
+    Object.assign(new EventTarget(), {
+      localStorage: StorageTwin.storageOf(page.shared),
+      sessionStorage: StorageTwin.storageOf(page.tab)
+    })
   )
 }
 

@@ -6,9 +6,8 @@
 
 import * as S from "effect/Schema"
 
-import { tagOrLegacy } from "@beep/schema/Wire"
-
 import { withStatics } from "@beep/schema/SchemaUtils"
+import { tagOrLegacy } from "@beep/schema/Wire"
 
 import { $I } from "../../internal/identity.ts"
 import { StoredDecision } from "./StoredDecision.value.ts"

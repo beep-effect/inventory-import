@@ -41,11 +41,11 @@ import { ProposedSuggestion, digest, guard } from "@inventory/catalog-domain/Sug
 import { propose } from "@inventory/catalog-domain/Suggestion/Suggestions.handler"
 import { SuggestAnswer } from "@inventory/catalog-domain/Suggestion/values/SuggestAnswer.value"
 import { AnswererOpenRouter } from "@inventory/catalog-host/Model"
-import { stage } from "@inventory/catalog-web/StagedFile"
 import { uncountedSentence, usedUpWords } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
 import { dailyModelCalls } from "@inventory/usage-contract/Allowance/ModelCall.payload"
 
 import messy from "../../public/samples/items_messy.csv?raw"
+import { stage } from "./support/files.ts"
 
 const sourceOf: {
   (

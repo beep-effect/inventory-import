@@ -24,7 +24,7 @@ import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memo
 import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
-import { noVerdict, SessionLookup } from "@inventory/kernel/SessionLookup"
+import { SessionLookup, noVerdict } from "@inventory/kernel/SessionLookup"
 
 /**
  * What a session given outright says of itself in its log lines. It is a string the Layer carries when it runs, so
@@ -62,7 +62,8 @@ export const EveryoneStillIn = Layer.sync(SessionLookup, () => {
       })
     )
   })
-  return SessionLookup.of({ verdictOf: noVerdict, memberNow })
+  const verdictOf: SessionLookupShape["verdictOf"] = noVerdict
+  return SessionLookup.of({ verdictOf, memberNow })
 })
 
 /**

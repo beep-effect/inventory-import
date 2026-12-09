@@ -510,19 +510,25 @@ export interface BetterAuthShape {
  */
 export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($I.id("BetterAuth")) {
   /**
-   * A Better Auth that only reads sessions with `session`: it mounts no route, so every /api/auth request answers 404,
+   * A Better Auth that only reads sessions, with `lookup`: it mounts no route, so every /api/auth request answers 404,
    * names no endpoint and has no public origin.
    *
    * **When to use**
    *
    * A Worker that reads the site's sessions without answering sign-in, and a test that stands in for sign-in.
    */
-  static readonly sessionsOnly = (session: BetterAuthShape["session"]): BetterAuthShape => {
-    const handle: BetterAuthShape["handle"] = Effect.fn("BetterAuth.handle")(function* (): Effect.fn.Return<Response> {
-      return yield* Effect.succeed(new Response(null, { status: 404 }))
+  static readonly sessionsOnly = (lookup: BetterAuthShape["session"]): Layer.Layer<BetterAuth> =>
+    Layer.sync(BetterAuth, () => {
+      const publicOrigin: BetterAuthShape["publicOrigin"] = O.none()
+      const handle: BetterAuthShape["handle"] = Effect.fn("BetterAuth.handle")(
+        function* (): Effect.fn.Return<Response> {
+          return yield* Effect.succeed(new Response(null, { status: 404 }))
+        }
+      )
+      const endpoint: BetterAuthShape["endpoint"] = () => "unknown"
+      const session: BetterAuthShape["session"] = lookup
+      return BetterAuth.of({ publicOrigin, handle, endpoint, session })
     })
-    return BetterAuth.of({ publicOrigin: O.none(), handle, endpoint: () => "unknown", session })
-  }
 
   /**
    * Better Auth from the settings and the host's options. In production a missing or short secret fails with

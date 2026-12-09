@@ -158,7 +158,7 @@ class ReversedAsked extends S.Opaque<ReversedAsked, { readonly brand: unique sym
  *
  * @category models
  */
-export const StoredOutcome = S.Union([S.Struct(currentStoredOutcome), S.Struct(earlierStoredOutcome)]).pipe(
+export const StoredOutcome = S.Union([S.Struct(currentStoredOutcome()), S.Struct(earlierStoredOutcome())]).pipe(
   S.toTaggedUnion("reasonFormat"),
   $I.annotate("StoredOutcome", { description: "The recorded outcome and the original English on earlier rows" })
 )

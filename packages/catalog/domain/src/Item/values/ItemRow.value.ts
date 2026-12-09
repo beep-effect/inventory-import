@@ -9,7 +9,7 @@ import * as S from "effect/Schema"
 
 import { $I } from "../../internal/identity.ts"
 import type { ConfirmKey, Fields, SourcePart, SourceRow } from "../ItemText.schema.ts"
-import { createdFields, OrganizationKey, Version } from "../ItemText.schema.ts"
+import { OrganizationKey, Version, createdFields } from "../ItemText.schema.ts"
 import { ItemInstance } from "./ItemInstance.value.ts"
 
 /**
@@ -27,7 +27,7 @@ export class ItemRow extends S.Opaque<ItemRow, { readonly brand: unique symbol }
   S.Struct({
     item: ItemInstance.pipe(S.annotateKey({ description: "The item's instance" })),
     organizationId: OrganizationKey.pipe(S.annotateKey({ description: "The organization the item is" })),
-    ...createdFields,
+    ...createdFields(),
     version: Version.pipe(S.annotateKey({ description: "The id of the change that made this record" }))
   }).pipe($I.annotate("ItemRow", { description: "One stored item: its origin, its record and its version" }))
 ) {}

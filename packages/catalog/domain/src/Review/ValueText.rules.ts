@@ -39,12 +39,12 @@ const amountText =
     money
   }: {
     readonly pattern: RegExp
-    readonly money: (whole: string, fractional: O.Option<string>) => string
+    readonly money: (digits: { readonly whole: string; readonly fractional: O.Option<string> }) => string
   }) =>
   (text: string): string =>
     O.match(AmountParts.decodeUnknownOption(pattern.exec(Str.trim(text))), {
       onNone: () => text,
-      onSome: ([, whole, fractional]) => money(whole, fractional)
+      onSome: ([, whole, fractional]) => money({ whole, fractional })
     })
 
 /**
@@ -82,7 +82,7 @@ const amountText =
  */
 export const costText = amountText({
   pattern: /^(\d+)(?:\.(\d{1,4}))?$/,
-  money: (whole, fractional) => {
+  money: ({ whole, fractional }) => {
     const dollars = pipe(whole, Str.replace(/^0+(?=\d)/, ""), Str.replace(/\B(?=(\d{3})+$)/g, ","))
     return O.match(fractional, {
       onNone: () => `$${dollars}.00`,
@@ -139,7 +139,7 @@ export const countText = (text: string): string => {
  */
 export const totalText = amountText({
   pattern: /^(\d+)(?:\.(\d+))?$/,
-  money: (whole, fractional) => {
+  money: ({ whole, fractional }) => {
     const cents = O.match(fractional, {
       onNone: () => BigInt(whole) * 100n,
       onSome: (fractional) => {

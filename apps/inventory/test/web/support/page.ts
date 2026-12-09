@@ -29,10 +29,10 @@ import { OrganizationChoice } from "@inventory/access-contract/Session/values/Or
 import { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import type { LockAsked } from "@inventory/client/Locks.browser"
-import { storageOf } from "@inventory/client/TestStorage"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"
+import { StorageTwin } from "@inventory/ui/StorageTwin"
 
 import "./sonner.ts"
 
@@ -185,8 +185,8 @@ export const openPage = (input: {
     innerWidth: 1440,
     location,
     history: { pushState: goTo, replaceState: goTo },
-    localStorage: storageOf(page.kept),
-    sessionStorage: storageOf(page.tab),
+    localStorage: StorageTwin.storageOf(page.kept),
+    sessionStorage: StorageTwin.storageOf(page.tab),
     matchMedia: () => ({ matches: false, addEventListener: () => undefined, removeEventListener: () => undefined })
   })
   Object.assign(globalThis, {
