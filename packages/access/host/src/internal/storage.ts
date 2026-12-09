@@ -14,23 +14,10 @@ import type * as SqlError from "effect/sql/SqlError"
 import type { BetterAuthError } from "@beep/better-auth/BetterAuthError"
 import type { D1Error } from "@beep/d1/D1Error"
 import { D1Stage } from "@beep/d1/D1Error"
-import * as Span from "@beep/observability/Span"
 
 import { Invariant } from "@inventory/kernel/Invariant"
-import { StorageUnavailable } from "@inventory/kernel/Storage"
-
-/** The refusal for a failed read or write, with a bounded driver diagnostic. */
-const unreachable = ({
-  during,
-  failure
-}: {
-  readonly during: StorageUnavailable["during"]
-  readonly failure: SqlError.SqlError | D1Error | BetterAuthError
-}) =>
-  Effect.logWarning("The records could not be reached").pipe(
-    Effect.annotateLogs({ "error.type": Span.errorType(failure), "app.storage.during": during }),
-    Effect.andThen(Effect.fail(StorageUnavailable.make({ during })))
-  )
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
+import { storageUnreachable } from "@inventory/kernel/Storage"
 
 /**
  * A read through `SqlSchema`: the database failing is "read"; a Schema refusing our own request or our own rows dies,
@@ -59,10 +46,10 @@ export const readRefused =
     const defect = (why: string) => Effect.die(Invariant.make({ message: `${query}: ${why}` }))
     return Effect.catchTags(effect, {
       SchemaError: () => defect("its request or the stored rows failed their own Schema"),
-      SqlError: (failure) => unreachable({ during: "Read", failure }),
+      SqlError: (failure) => storageUnreachable({ during: "Read", failure }),
       D1Error: (failure) =>
         D1Stage.match(failure.stage, {
-          Execute: () => unreachable({ during: "Read", failure }),
+          Execute: () => storageUnreachable({ during: "Read", failure }),
           Encode: () => defect(failure.message),
           Decode: () => defect(failure.message)
         })
@@ -94,7 +81,7 @@ export const writeRefused =
     Effect.catchTag(effect, "D1Error", (failure) => {
       const defect = () => Effect.die(Invariant.make({ message: `${write}: ${failure.message}` }))
       return D1Stage.match(failure.stage, {
-        Execute: () => unreachable({ during: "Write", failure }),
+        Execute: () => storageUnreachable({ during: "Write", failure }),
         Encode: defect,
         Decode: defect
       })
@@ -121,4 +108,4 @@ export const writeRefused =
 export const sessionRefused = <A, R>(
   effect: Effect.Effect<A, BetterAuthError, R>
 ): Effect.Effect<A, StorageUnavailable, R> =>
-  Effect.catchTag(effect, "BetterAuthError", (failure) => unreachable({ during: "Read", failure }))
+  Effect.catchTag(effect, "BetterAuthError", (failure) => storageUnreachable({ during: "Read", failure }))

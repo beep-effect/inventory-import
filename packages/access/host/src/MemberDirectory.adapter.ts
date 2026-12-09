@@ -18,7 +18,7 @@ import * as SqlSchema from "effect/sql/SqlSchema"
 import { and, eq, inArray, isNull, sql } from "drizzle-orm"
 
 import type { DrizzleReads } from "@beep/d1/Drizzle"
-import { Drizzle } from "@beep/d1/Drizzle"
+import { Drizzle, drizzleReads } from "@beep/d1/Drizzle"
 
 import { Membership } from "@inventory/access-contract/Session/values/Membership.value"
 import { OrganizationChoice } from "@inventory/access-contract/Session/values/OrganizationChoice.value"
@@ -37,7 +37,6 @@ import { member } from "./Member.table.ts"
 import { organization } from "./Organization.table.ts"
 import { user } from "./User.table.ts"
 import { $I } from "./internal/identity.ts"
-import { drizzleReads } from "./internal/reads.ts"
 import { readRefused } from "./internal/storage.ts"
 
 /** One membership row of a test account, as the database holds it. */

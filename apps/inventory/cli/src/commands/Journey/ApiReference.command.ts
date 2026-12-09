@@ -14,12 +14,7 @@ import type { Page, Response } from "playwright-core"
 
 import { CommandFailed } from "../../Cli.errors.ts"
 import { example } from "../../Door.data.ts"
-import { Journey } from "./Journey.service.ts"
-
-const step =
-  (message: string) =>
-  <A>(run: Parameters<typeof Effect.promise<A>>[0]) =>
-    Effect.tryPromise({ try: run, catch: () => CommandFailed.make({ message }) })
+import { servedInChromium, step } from "./Journey.service.ts"
 
 const sendRead = Effect.fnUntraced(function* (input: {
   readonly page: Page
@@ -73,10 +68,7 @@ const sendRead = Effect.fnUntraced(function* (input: {
 })
 
 const play = Effect.gen(function* () {
-  const journey = yield* Journey
-  const origin = yield* journey.servedCatalog
-  const executable = yield* journey.browser
-  const browser = yield* journey.launched(executable)
+  const { origin, browser } = yield* servedInChromium
   const page = yield* step("Chromium did not open.")(() => browser.newPage({ viewport: { width: 1440, height: 900 } }))
   yield* step("The disposable Inventory site did not open.")(() => page.goto(origin))
   yield* step("The disposable browser did not sign in as Dana.")(() =>

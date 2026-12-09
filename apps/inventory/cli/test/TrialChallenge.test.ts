@@ -8,20 +8,20 @@ import { expect, it } from "@effect/vitest"
 import { assertFailure, assertSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as FetchHttpClient from "effect/http/FetchHttpClient"
 
 import { vi } from "vitest"
 
 import { CommandFailed } from "../src/Cli.errors.ts"
 import { authTrialChallengeCommand } from "../src/commands/Auth/AuthTrialChallenge.command.ts"
-import { cliOf, ranIn } from "./support/folder.ts"
+import { ranAgainst } from "./support/folder.ts"
 
 const host = "inventory-website-auth-integration-proof.account.workers.dev"
 const exercise = (fetch: typeof globalThis.fetch) =>
-  ranIn({
-    tree: {},
+  ranAgainst({
+    command: authTrialChallengeCommand,
+    words: ["trial-challenge"],
     env: { AUTH_INTEGRATION_TURNSTILE_HOST: host },
-    run: cliOf(authTrialChallengeCommand)(["trial-challenge"]).pipe(Effect.provideService(FetchHttpClient.Fetch, fetch))
+    fetch
   })
 
 const missingResponses = () => {

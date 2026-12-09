@@ -20,6 +20,7 @@ import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { buildSchema } from "graphql"
 
+import type { CaptureRefusal } from "../src/CaptureRefusals.task.ts"
 import { installCaptureSocket } from "../src/CaptureSocket.task.ts"
 import type { Decision } from "../src/Guard.rules.ts"
 import type { SessionPace } from "../src/SessionPace.task.ts"
@@ -139,9 +140,9 @@ layer(NodeServices.layer)("capture WebSocket", (it) => {
         schema: buildSchema(
           "type Query { ready: Boolean } type Subscription { tick: String } type Mutation { mark: Boolean }"
         ),
-        onRefusal: dual(2, (key: string, reason: string): void => {
+        onRefusal: ({ key, reason }: CaptureRefusal): void => {
           refusals.push([key, reason])
-        }),
+        },
         stop: (reason) => {
           stops.push(reason)
         }

@@ -30,7 +30,7 @@ import { readerLanguage, sessionView, signedInAsked, switching } from "@inventor
 import { usernameSettingsOpen } from "@inventory/access-web/Session/Username.atoms"
 import { UsernameDialog } from "@inventory/access-web/Session/UsernameDialog.component"
 import { verifyAddressOpen } from "@inventory/access-web/SignIn/VerifyAddress.atoms"
-import { VerifyAddressDialog } from "@inventory/access-web/SignIn/VerifyAddress.screen"
+import { VerifyAddressDialog } from "@inventory/access-web/SignIn/VerifyAddressDialog.component"
 import { linkTo, navigate } from "@inventory/ui/Route.browser"
 import { theme as themeChoice } from "@inventory/ui/Theme.atoms"
 import { Avatar, AvatarFallback } from "@inventory/ui/components/avatar"

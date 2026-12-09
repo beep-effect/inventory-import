@@ -11,7 +11,6 @@ import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
-import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
@@ -29,6 +28,7 @@ import * as G from "graphql"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { installCaptureHttp } from "../src/CaptureHttp.task.ts"
+import type { CaptureRefusal } from "../src/CaptureRefusals.task.ts"
 import { recordNetwork } from "../src/Har.task.ts"
 import type { RecordJournalError } from "../src/RecordJournal.service.ts"
 import { RecordJournal } from "../src/RecordJournal.service.ts"
@@ -140,7 +140,7 @@ layer(NodeServices.layer)("guard-sent HTTP evidence", (it) => {
       )
       // The servers open before the browser so that the browser, and every connection it or its request client holds,
       // closes first: a server's close waits for its open connections.
-      const { context, raw } = yield* fixtureBrowser()
+      const { context, raw } = yield* fixtureBrowser({ offline: true })
       const journalPath = paths.join(raw, "records.json")
       const host = new URL(app).host
       const action = Target.action.cases.Create.make({ nameField: "body.name" })
@@ -167,7 +167,7 @@ layer(NodeServices.layer)("guard-sent HTTP evidence", (it) => {
             httpRecordReply: { status: 200, id: "item.id", version: "item.version" }
           },
           {
-            action: Target.action.cases.Call.make({}),
+            action: Target.action.cases.Call.make({ effect: "Read" }),
             address: Target.address.cases.Graphql.make({ field: "ping" }),
             fields: [],
             idFields: []
@@ -199,9 +199,9 @@ layer(NodeServices.layer)("guard-sent HTTP evidence", (it) => {
         journal,
         schema,
         mayWrite: () => recording,
-        onRefusal: dual(2, (key: string, reason: string): void => {
+        onRefusal: ({ key, reason }: CaptureRefusal): void => {
           refusals.push([key, reason])
-        }),
+        },
         stop: (reason) => stopped.push(reason)
       })
       yield* Effect.promise(() => context.setOffline(false))
@@ -233,7 +233,8 @@ layer(NodeServices.layer)("guard-sent HTTP evidence", (it) => {
       expect(A.filter(seen, (entry) => entry === "POST /graphql")).toHaveLength(2)
       expect(seen).not.toContain("GET /landed")
       expect(ledger).toHaveLength(0)
-      expect(refusals).toContainEqual(["GraphQL", "Business write binding unavailable"])
+      // Before recording, a listed write is held whatever its action; the guard says so before it looks for a binding.
+      expect(refusals).toContainEqual(["GraphQL", "A listed write is held until recording"])
       expect(refusals).toContainEqual(["HTTP", "Business writes require verified recording"])
 
       recording = true

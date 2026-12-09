@@ -10,10 +10,21 @@ import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils"
+import { jsonCollection } from "@beep/schema/Wire"
 
 import { $I } from "../../internal/identity.ts"
 import { CiEvent } from "../Ci/Census.schema.ts"
 import { ProfileJob } from "./CheckProfile.schema.ts"
+
+/**
+ * A list of `item`, and the codec of its JSON text, as a workflow's expressions read a step's output.
+ */
+const jsonListOf = <Item extends S.Constraint>(item: Item) =>
+  S.Array(item).pipe(
+    withStatics((collection) => ({
+      FromJson: S.fromJsonString(collection).pipe(withStatics((codec) => ({ encodeEffect: S.encodeEffect(codec) })))
+    }))
+  )
 
 /**
  * One partition of CI, as a run's matrix and the plan command name it
@@ -23,11 +34,18 @@ import { ProfileJob } from "./CheckProfile.schema.ts"
 // literal-case: typed on the command line (`beep ci plan --verify <partition>`) and read in the workflow's matrix
 export const PartitionId = LiteralKit([
   "rest-longest",
+  "cli-tests-second",
   "rest-others",
+  "rest-docs",
+  "rest-app",
+  "laws-ledgers",
+  "laws-scratch",
+  "laws-heavy",
   "laws-root",
   "laws-documentation",
   "web",
   "slow-grid",
+  "slow-others",
   "slow-app-first",
   "two-reviewers",
   "prove",
@@ -41,11 +59,7 @@ export const PartitionId = LiteralKit([
     /**
      * A list of partitions, and its JSON text, as a workflow reads the list each required name waits for.
      */
-    Collection: S.Array(schema).pipe(
-      withStatics((collection) => ({
-        FromJson: S.fromJsonString(collection).pipe(withStatics((codec) => ({ encodeEffect: S.encodeEffect(codec) })))
-      }))
-    )
+    Collection: jsonListOf(schema)
   }))
 )
 
@@ -59,11 +73,18 @@ export declare namespace PartitionId {
    */
   export type Encoded =
     | "rest-longest"
+    | "cli-tests-second"
     | "rest-others"
+    | "rest-docs"
+    | "rest-app"
+    | "laws-ledgers"
+    | "laws-scratch"
+    | "laws-heavy"
     | "laws-root"
     | "laws-documentation"
     | "web"
     | "slow-grid"
+    | "slow-others"
     | "slow-app-first"
     | "two-reviewers"
     | "prove"
@@ -230,8 +251,8 @@ export declare namespace SlowShard {
  *
  * **Details**
  *
- * `Ripgrep` installs ripgrep for the CLI's published search test; `StaticReference` installs Chromium, reads the docs
- * site's static reference and keeps its screenshots; `StartupCpu` records the site's startup CPU and never fails the
+ * `Ripgrep` installs ripgrep for the CLI's published search test; `StaticReference` reads the docs site's static
+ * reference in the runner's Chrome and keeps its screenshots; `StartupCpu` records the site's startup CPU and never fails the
  * job; `DataGrid` types on the data grid in Chrome; `JavaFromPin` sets up Java and the reasoner's jar from its pin and
  * keeps the jar.
  *
@@ -257,8 +278,9 @@ export declare namespace PartitionExtra {
  *
  * **Details**
  *
- * `Root` is `check laws --shard root`, with the scratchpad's install and, on a push, the bans' ledgers again against
- * the last passing push; `Documentation` is `check laws --shard documentation`, with the documentation ledgers again.
+ * `Root` is `check laws --shard root`, with the scratchpad's install, and on the partition `laws-root`, on a push, the
+ * bans' ledgers again against the last passing push; `Documentation` is `check laws --shard documentation`, with the
+ * documentation ledgers again.
  *
  * @category models
  */
@@ -275,6 +297,79 @@ export declare namespace LawsShard {
    * @category models
    */
   export type Encoded = "Root" | "Documentation"
+}
+
+const lawNames = S.Array(S.NonEmptyString).pipe(
+  S.annotateKey({ description: "The laws taken, each as turbo runs it (`@beep/repo-cli#promises:check`)" })
+)
+
+/**
+ * Which laws of its half a partition runs
+ *
+ * **Details**
+ *
+ * `Named` is the laws it lists, each as turbo runs it; `Rest` is every law of the half that no other partition of the
+ * table names, so a law added to the repository lands in it. A runner runs them with `check laws --part <id>`.
+ *
+ * @category models
+ */
+export const LawSelection = S.TaggedUnion({
+  Named: { laws: lawNames },
+  Rest: {}
+}).pipe($I.annotate("LawSelection", { description: "Which laws of its half a partition runs" }))
+
+export type LawSelection = typeof LawSelection.Type
+
+export declare namespace LawSelection {
+  /**
+   * Narrows `LawSelection` to records whose `_tag` is `"Named"`. Read the decoded payload from `laws`.
+   *
+   * @category models
+   */
+  export type Named = Extract<LawSelection, { readonly _tag: "Named" }>
+  /**
+   * The wire representation of the `Named` case of `LawSelection` is available as `Encoded`.
+   *
+   * @category models
+   */
+  export namespace Named {
+    /**
+     * The `Named` case of `LawSelection` in its serialized form, with `laws`.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "Named"
+      readonly laws: ReadonlyArray<string>
+    }
+  }
+  /**
+   * Narrows `LawSelection` to records whose `_tag` is `"Rest"`.
+   *
+   * @category models
+   */
+  export type Rest = Extract<LawSelection, { readonly _tag: "Rest" }>
+  /**
+   * The wire representation of the `Rest` case of `LawSelection` is available as `Encoded`.
+   *
+   * @category models
+   */
+  export namespace Rest {
+    /**
+     * The `Rest` case of `LawSelection` in its serialized form.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "Rest"
+    }
+  }
+  /**
+   * The encoded form accepted by the `LawSelection` schema.
+   *
+   * @category models
+   */
+  export type Encoded = Named.Encoded | Rest.Encoded
 }
 
 /**
@@ -316,8 +411,9 @@ const extras = S.Array(PartitionExtra).pipe(S.annotateKey({ description: "The st
  * **Details**
  *
  * `Packages` is `check packages`, the CI tier's package tasks, for the selected workspaces; `Turbo` is `turbo run`
- * of named tasks for the selected workspaces, with an optional `SLOW_SHARD`; `Laws` is one half of the root laws;
- * `Journeys` is browser journeys, one after another. Each carries the steps it runs beside its main one.
+ * of named tasks for the selected workspaces, with an optional `SLOW_SHARD`; `Laws` is the selected laws of one half
+ * of the root laws; `Journeys` is browser journeys, one after another. Each carries the steps it runs beside its main
+ * one.
  *
  * @category models
  */
@@ -331,7 +427,7 @@ export const PartitionWork = S.TaggedUnion({
     slowShard: S.OptionFromNullOr(SlowShard),
     extras
   },
-  Laws: { shard: LawsShard },
+  Laws: { shard: LawsShard, laws: LawSelection },
   Journeys: {
     journeys: S.Array(Journey).pipe(S.annotateKey({ description: "The journeys, in the order they run" }))
   }
@@ -389,7 +485,7 @@ export declare namespace PartitionWork {
     }
   }
   /**
-   * Narrows `PartitionWork` to records whose `_tag` is `"Laws"`. Read the decoded payload from `shard`.
+   * Narrows `PartitionWork` to records whose `_tag` is `"Laws"`. Read the decoded payload from `shard`, `laws`.
    *
    * @category models
    */
@@ -401,13 +497,14 @@ export declare namespace PartitionWork {
    */
   export namespace Laws {
     /**
-     * The `Laws` case of `PartitionWork` in its serialized form, with `shard`.
+     * The `Laws` case of `PartitionWork` in its serialized form, with `shard`, `laws`.
      *
      * @category models
      */
     export interface Encoded {
       readonly _tag: "Laws"
       readonly shard: LawsShard.Encoded
+      readonly laws: LawSelection.Encoded
     }
   }
   /**
@@ -446,11 +543,11 @@ export declare namespace PartitionWork {
  * **Details**
  *
  * `Full` sets nothing; `ShortWhileNoCache` sets `PROPERTY_RUNS=short` on a pull request while no turbo cache is
- * shared; `ShortOnPullRequest` sets it on every pull request.
+ * shared.
  *
  * @category models
  */
-export const PropertyRuns = LiteralKit(["Full", "ShortWhileNoCache", "ShortOnPullRequest"]).pipe(
+export const PropertyRuns = LiteralKit(["Full", "ShortWhileNoCache"]).pipe(
   $I.annotate("PropertyRuns", { description: "How many times a pull request runs the longest properties" })
 )
 
@@ -462,7 +559,7 @@ export declare namespace PropertyRuns {
    *
    * @category models
    */
-  export type Encoded = "Full" | "ShortWhileNoCache" | "ShortOnPullRequest"
+  export type Encoded = "Full" | "ShortWhileNoCache"
 }
 
 const width = (description: string) =>
@@ -923,27 +1020,68 @@ export declare namespace PartitionBin {
 }
 
 /**
- * One row of a run's matrix: the partition a job runs, its name in the checks list and the required name it answers to
+ * The job of ci.yml whose matrix holds a partition
+ *
+ * **Details**
+ *
+ * `laws` runs the root laws' partitions and alone may read the workflow runs; `parts` runs every other partition the
+ * required name "Check, test and build" waits for; `model` runs those "Proofs and search of the model" waits for;
+ * `reason` runs the partitions no required name waits for. Partitions are packed onto runners within one job only, so
+ * a job's result is never shared by two required names.
+ *
+ * @category models
+ */
+// literal-case: the job ids of `ci.yml`, which its expressions name
+export const MatrixJob = LiteralKit(["laws", "parts", "model", "reason"]).pipe(
+  $I.annotate("MatrixJob", { description: "The job of ci.yml whose matrix holds a partition" }),
+  withStatics((schema) => ({
+    /**
+     * A list of jobs, and its JSON text, as the plan job publishes the jobs it allocates.
+     */
+    Collection: jsonListOf(schema)
+  }))
+)
+
+export type MatrixJob = typeof MatrixJob.Type
+
+export declare namespace MatrixJob {
+  /**
+   * `MatrixJob` as it is written.
+   *
+   * @category models
+   */
+  export type Encoded = "laws" | "parts" | "model" | "reason"
+}
+
+/**
+ * One row of a job's matrix: the partitions one runner runs, its name in the checks list, its timeout and the artifact
+ * its turbo times are kept under
+ *
+ * **Details**
+ *
+ * A row of one partition carries that partition's name, timeout and artifact, as the job had them before the plan; a
+ * row of several, packed by weight, names them all, joined by " + ", and adds their timeouts.
  *
  * @category models
  */
 export class MatrixRow extends S.Opaque<MatrixRow, { readonly brand: unique symbol }>()(
   S.Struct({
-    partition: PartitionId,
+    partitions: S.Array(PartitionId).pipe(
+      S.annotateKey({ description: "The partitions the runner runs, one after another" })
+    ),
     name: S.NonEmptyString.pipe(S.annotateKey({ description: "The job's name in the checks list" })),
-    required: RequiredName
+    timeoutMinutes: S.Int.check(S.isGreaterThanOrEqualTo(1)).pipe(
+      S.annotateKey({ description: "The job's timeout, in minutes: its partitions' timeouts added" })
+    ),
+    times: S.NonEmptyString.pipe(S.annotateKey({ description: "The artifact its turbo times are kept under" }))
   }).pipe(
     $I.annotate("MatrixRow", {
       description:
-        "One row of a run's matrix: the partition a job runs, its name in the checks list and the required name it answers to"
+        "One row of a job's matrix: the partitions one runner runs, its name in the checks list, its timeout and the artifact its turbo times are kept under"
     })
   )
 ) {
-  static readonly Collection = S.Array(MatrixRow).pipe(
-    withStatics((collection) => ({
-      FromJson: S.fromJsonString(collection).pipe(withStatics((codec) => ({ encodeEffect: S.encodeEffect(codec) })))
-    }))
-  )
+  static readonly Collection = jsonCollection(MatrixRow)
 }
 
 export declare namespace MatrixRow {
@@ -953,8 +1091,9 @@ export declare namespace MatrixRow {
    * @category models
    */
   export interface Encoded {
-    readonly partition: PartitionId.Encoded
+    readonly partitions: ReadonlyArray<PartitionId.Encoded>
     readonly name: string
-    readonly required: RequiredName.Encoded
+    readonly timeoutMinutes: number
+    readonly times: string
   }
 }

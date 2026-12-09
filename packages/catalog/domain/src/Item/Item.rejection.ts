@@ -1,16 +1,21 @@
 /**
- * The rejection several commands of the item return.
+ * The rejection several commands of the item return, and the checks every command of the item opens with.
  *
  * @packageDocumentation
  */
 
+import * as Effect from "effect/Effect"
 import * as ErrorReporter from "effect/ErrorReporter"
 import type * as LogLevel from "effect/LogLevel"
 import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
 
+import type { Actor } from "../Actor/Actor.context.ts"
+import { CurrentActor } from "../Actor/Actor.context.ts"
+import { NotPermitted } from "../Import/Import.rejection.ts"
 import { $I } from "../internal/identity.ts"
+import * as ItemState from "./Item.state.ts"
 
 /**
  * No item is stored under this key in the sender's organization
@@ -40,3 +45,41 @@ export class ItemNotFound extends Domain.Rejection(
 
   static readonly is = S.is(this)
 }
+
+/**
+ * The sender, read from `CurrentActor`, when they are an editor of the organization the command names.
+ *
+ * **Details**
+ *
+ * A viewer is refused `NotPermitted`; a member of another organization is answered `ItemNotFound`, as for an item
+ * that is not there.
+ *
+ * @category predicates
+ */
+export const requireItemEditor = Effect.fn("Item.requireItemEditor")(function* (
+  organizationId: string
+): Effect.fn.Return<Actor, NotPermitted | ItemNotFound, CurrentActor> {
+  const actor = yield* CurrentActor
+  if (actor.role === "viewer") return yield* NotPermitted.make({ required: "editor" })
+  if (actor.organizationId !== organizationId) return yield* ItemNotFound.make({})
+  return actor
+})
+
+/**
+ * The sender, as `requireItemEditor` reads them, when the item is absent or their organization's.
+ *
+ * @category predicates
+ */
+export const openItem = Effect.fn("Item.openItem")(function* ({
+  state,
+  organizationId
+}: {
+  readonly state: ItemState.State
+  readonly organizationId: string
+}): Effect.fn.Return<Actor, NotPermitted | ItemNotFound, CurrentActor> {
+  const actor = yield* requireItemEditor(organizationId)
+  if (!ItemState.guards.Absent(state) && actor.organizationId !== state.organizationId) {
+    return yield* ItemNotFound.make({})
+  }
+  return actor
+})

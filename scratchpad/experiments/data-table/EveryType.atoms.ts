@@ -16,8 +16,7 @@ import { readerLocale } from "./primitives/ReaderLocale.atoms.ts"
 import type { Facet } from "./table/Facet.ts"
 import type { TableRows } from "./table/Interpret.rules.ts"
 import { withOrderShown } from "./table/QueryEdit.rules.ts"
-import { TableKeep } from "./table/TableAddress.ts"
-import { keptQuery } from "./table/TableKeep.atoms.ts"
+import { keepOf, keptQuery } from "./table/TableKeep.atoms.ts"
 import { facetRequestsOf } from "./table/TableOpening.rules.ts"
 import { TableSource } from "./table/TableSource.ts"
 import type { TableView } from "./table/TableView.ts"
@@ -29,14 +28,7 @@ import type { TableSummary } from "./table/Totals.ts"
  *
  * @category atoms
  */
-export const everyTypeKeep = everyTypeTable.pipe(
-  Result.match({
-    onFailure: () => TableKeep.cases.Local.make({}),
-    onSuccess: ({ definition }) => definition.keep
-  }),
-  Atom.make<TableKeep>,
-  Atom.keepAlive
-)
+export const everyTypeKeep = keepOf(everyTypeTable)
 
 const openingOrder = Result.match(everyTypeTable, {
   onFailure: () => [],

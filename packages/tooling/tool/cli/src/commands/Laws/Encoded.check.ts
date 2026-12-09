@@ -35,8 +35,9 @@ import { Repo } from "../../Repo.service.ts"
 import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { shapesLeftOut } from "./Shapes.check.ts"
-import { generatedTestSources } from "./internal/generatedTestSources.ts"
+import { askedSources } from "./internal/generatedTestSources.ts"
 import { asOwner, exportName } from "./internal/importPathsCode.ts"
+import { unlistedCase } from "./internal/listed.ts"
 import { writtenEncodeds } from "./internal/shapesCode.ts"
 import { parsedAs } from "./internal/tryCode.ts"
 
@@ -138,9 +139,7 @@ export const EncodedFinding = S.TaggedUnion({
     file: S.String.pipe(S.annotateKey({ description: "A drift test that is missing, stale or not needed" })),
     reason: StaleReason.pipe(S.annotateKey({ description: "What is wrong with it" }))
   },
-  Unlisted: {
-    why: S.String.pipe(S.annotateKey({ description: "What git said when it could not list the files" }))
-  },
+  Unlisted: unlistedCase(),
   NoPackage: {
     folder: S.String.pipe(S.annotateKey({ description: "The folder asked for, from the root, that holds no package" }))
   }
@@ -291,16 +290,15 @@ export const encodedTests = Effect.fn("Encoded.encodedTests")(function* (
 ): Effect.fn.Return<ReadonlyArray<EncodedFinding>, RepoError, Repo> {
   const repo = yield* Repo
   const write = run.write
-  // The one package asked for, as a folder from the root.
-  const only = O.map(run.only, (folder) => repo.relative(repo.resolve(folder), repo.root))
-  const inventory = yield* generatedTestSources()
-  if (Result.isFailure(inventory)) return [EncodedFinding.cases.Unlisted.make({ why: inventory.failure })]
-  const { everyPackage, sourcesFor } = inventory.success
-  if (O.isSome(only) && !A.contains(everyPackage, only.value)) {
-    return [EncodedFinding.cases.NoPackage.make({ folder: only.value })]
-  }
   // The packages this run writes or checks: the one asked for, or all of them.
-  const packages = O.match(only, { onNone: () => everyPackage, onSome: A.of })
+  const asked = yield* askedSources<EncodedFinding>({
+    only: run.only,
+    unlisted: (why) => EncodedFinding.cases.Unlisted.make({ why }),
+    noPackage: (folder) => EncodedFinding.cases.NoPackage.make({ folder })
+  })
+  if (Result.isFailure(asked)) return [asked.failure]
+  const { packages, sources } = asked.success
+  const { sourcesFor } = sources
   // What each package exports: a test imports an exported file by the package's name (imports.md, IM-4).
   const workspaces = yield* repo.workspaces
   const emptyOutputs = R.fromEntries(
@@ -318,6 +316,23 @@ export const encodedTests = Effect.fn("Encoded.encodedTests")(function* (
   const owners = A.flatMap(workspaces, (workspace) =>
     asOwner({ dir: repo.relative(workspace.dir, repo.root), manifest: workspace.manifest })
   )
+  /** A test no package needs: nothing when it is not there, else taken off by `--write` or said to be unneeded. */
+  const unneeded = Effect.fnUntraced(function* ({
+    there,
+    path,
+    target
+  }: {
+    readonly there: boolean
+    readonly path: string
+    readonly target: string
+  }): Effect.fn.Return<ReadonlyArray<EncodedFinding>, RepoError> {
+    if (!there) return []
+    if (write) {
+      yield* repo.remove(path)
+      return [EncodedFinding.cases.Wrote.make({ file: target })]
+    }
+    return [EncodedFinding.cases.Stale.make({ file: target, reason: StaleReason.Enum.Unneeded })]
+  })
   const found = yield* Effect.forEach(
     packages,
     Effect.fnUntraced(function* (folder: string): Effect.fn.Return<ReadonlyArray<EncodedFinding>, RepoError> {
@@ -344,14 +359,7 @@ export const encodedTests = Effect.fn("Encoded.encodedTests")(function* (
       })
       const there = yield* repo.exists(path)
       const now = yield* there ? Effect.asSome(repo.text(path)) : Effect.succeed(O.none<string>())
-      if (O.isNone(wanted)) {
-        if (!there) return []
-        if (write) {
-          yield* repo.remove(path)
-          return [EncodedFinding.cases.Wrote.make({ file: target })]
-        }
-        return [EncodedFinding.cases.Stale.make({ file: target, reason: StaleReason.Enum.Unneeded })]
-      }
+      if (O.isNone(wanted)) return yield* unneeded({ there, path, target })
       if (O.contains(now, wanted.value)) return []
       if (write) {
         yield* repo.write(path, wanted.value)

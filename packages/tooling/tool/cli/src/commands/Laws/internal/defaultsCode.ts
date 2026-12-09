@@ -34,7 +34,16 @@ import { $I } from "../../../internal/identity.ts"
 import { linesOf } from "./lines.ts"
 import { isIdentityMatch } from "./loopLawsCode.ts"
 import type { Node } from "./tryCode.ts"
-import { child, children, isNode, syntaxNodeTypes, stringField as text } from "./tryCode.ts"
+import {
+  child,
+  children,
+  dottedProperty,
+  expressionWrappers,
+  isNode,
+  syntaxNodeTypes,
+  stringField as text,
+  unwrapped
+} from "./tryCode.ts"
 
 /** The four ways code answers a question its schema should have answered. */
 const DefaultsKind = LiteralKit(["Fallback", "Absence", "Unwrap", "Normalise"]).pipe(
@@ -156,17 +165,6 @@ export declare namespace DefaultsRead {
  */
 export type { DefaultsPlace }
 
-// What a comparison's side is once its brackets and its type notes are taken off: `(x as Y)!` is `x`.
-const wrappers = ["ParenthesizedExpression", "TSAsExpression", "TSNonNullExpression", "TSSatisfiesExpression"]
-const bare = (node: Node): Node => {
-  let at = node
-  for (let inner = child(at, "expression"); A.contains(wrappers, at.type) && O.isSome(inner);) {
-    at = inner.value
-    inner = child(at, "expression")
-  }
-  return at
-}
-
 const named: {
   (name: string): (node: Node) => boolean
   (node: Node, name: string): boolean
@@ -227,22 +225,18 @@ export const whatIsCounted: ReadonlyArray<string> = [
 
 // These additions deliberately stay syntactic: a branch in a test may skip its assertions; only a literal
 // onNone data literal is an invented value. A schema wrapper must consume this optionalKey, never a neighbouring field.
-const memberName = (node: Node): O.Option<string> =>
-  node.type === "MemberExpression" && node["computed"] !== true
-    ? O.flatMap(child(node, "property"), (property) => text(property, "name"))
-    : O.none()
 const memberOf: {
   (module: string, name: string): (node: Node) => boolean
   (node: Node, module: string, name: string): boolean
 } = dual(
   3,
   (node: Node, module: string, name: string): boolean =>
-    O.exists(memberName(node), (own) => own === name) &&
+    O.exists(dottedProperty(node), (own) => own === name) &&
     O.exists(child(node, "object"), (object) => named(object, module))
 )
 const argumentsOf = (node: Node): ReadonlyArray<Node> =>
   A.isArray(node["arguments"]) ? A.filter(node["arguments"], isNode) : []
-const called = (node: Node): Node => O.getOrElse(child(bare(node), "callee"), () => bare(node))
+const called = (node: Node): Node => O.getOrElse(child(unwrapped(node), "callee"), () => unwrapped(node))
 const propertyIs: {
   (name: string): (node: Node) => boolean
   (node: Node, name: string): boolean
@@ -260,7 +254,7 @@ const decodingWrapper = (node: Node): boolean => {
   if (O.exists(child(callee, "object"), (object) => named(object, "S"))) {
     if (
       O.exists(
-        memberName(callee),
+        dottedProperty(callee),
         (name) => Str.startsWith("OptionFrom")(name) || Str.startsWith("withDecodingDefault")(name)
       )
     )
@@ -283,7 +277,7 @@ const decodingWrapper = (node: Node): boolean => {
 }
 /** Whether a call of `current` pipes it into a decoding wrapper. */
 const calleePipes = ({ parent, current }: { readonly parent: Node; readonly current: Node }): boolean =>
-  O.exists(memberName(current), (name) => name === "pipe") && A.some(argumentsOf(parent), decodingWrapper)
+  O.exists(dottedProperty(current), (name) => name === "pipe") && A.some(argumentsOf(parent), decodingWrapper)
 
 /** A call `current` is handed to: wrapped when it is a decoding wrapper or pipes into one, none to climb on. */
 const argumentStep = ({ parent, current }: { readonly parent: Node; readonly current: Node }): O.Option<boolean> => {
@@ -291,14 +285,14 @@ const argumentStep = ({ parent, current }: { readonly parent: Node; readonly cur
   const index = A.findFirstIndex(args, (argument) => argument === current)
   if (O.isNone(index)) return O.some(false)
   const callee = called(parent)
-  const piping = O.exists(memberName(callee), (name) => name === "pipe") || named(callee, "pipe")
+  const piping = O.exists(dottedProperty(callee), (name) => name === "pipe") || named(callee, "pipe")
   if (!piping) return O.some(decodingWrapper(parent))
   return A.some(A.drop(args, index.value + 1), decodingWrapper) ? O.some(true) : O.none()
 }
 
 /** One step up from `current` to its parent: whether an optional key is wrapped there, or none to climb on. */
 const climbOptional = ({ parent, current }: { readonly parent: Node; readonly current: Node }): O.Option<boolean> => {
-  if (A.contains(wrappers, parent.type)) return O.none()
+  if (A.contains(expressionWrappers, parent.type)) return O.none()
   if (parent.type === "MemberExpression" && parent["object"] === current) return O.none()
   if (parent.type !== "CallExpression") return O.some(false)
   if (parent["callee"] === current) return calleePipes({ parent, current }) ? O.some(true) : O.none()
@@ -337,7 +331,7 @@ const signedNumber = (value: Node): boolean =>
   )
 
 const literalFallback = (node: Node): boolean => {
-  const value = bare(node)
+  const value = unwrapped(node)
   return emptyLiteral(value) || named(value, "undefined") || emptyCollection(value) || signedNumber(value)
 }
 /** Whether a callee is a guard of an Option, an Exit or a Result. */
@@ -347,7 +341,7 @@ const isGuardCall = (callee: Node): boolean =>
   A.some(["Exit", "Result"], (module) => memberOf(callee, module, "isSuccess") || memberOf(callee, module, "isFailure"))
 
 /** What may stand between a guard and the test it is part of. */
-const guardWrappers = [...wrappers, "UnaryExpression", "LogicalExpression", "BinaryExpression"]
+const guardWrappers = [...expressionWrappers, "UnaryExpression", "LogicalExpression", "BinaryExpression"]
 
 /** Whether a node is an `if`'s or a ternary's test. */
 const testsWith = ({ parent, current }: { readonly parent: Node; readonly current: Node }): boolean =>
@@ -494,7 +488,7 @@ const isUnwrap = (one: Node): boolean =>
 /** Whether a call is a `pipe` that takes `node` as one of its steps. */
 const pipesIn = ({ call, node }: { readonly call: Node; readonly node: Node }): boolean =>
   call.type === "CallExpression" &&
-  (named(called(call), "pipe") || O.exists(memberName(called(call)), (name) => name === "pipe")) &&
+  (named(called(call), "pipe") || O.exists(dottedProperty(called(call)), (name) => name === "pipe")) &&
   A.some(argumentsOf(call), (argument, index) => argument === node && (!named(called(call), "pipe") || index > 0))
 
 /** Whether an `onNone` is a function of no values that gives a literal back. */
@@ -535,7 +529,7 @@ const comparisonKind = (read: KindRead): O.Option<DefaultsKind> => {
     return O.none()
   return O.flatMap(child(node, "left"), (left) =>
     O.flatMap(child(node, "right"), (right) => {
-      const sides = { one: bare(left), other: bare(right) }
+      const sides = { one: unwrapped(left), other: unwrapped(right) }
       if (screenPropCheck({ read, ...sides })) return O.none()
       return comparesMissing(sides) ? O.some(DefaultsKind.Enum.Absence) : O.none()
     })
@@ -567,7 +561,10 @@ const kindRules: ReadonlyArray<(read: KindRead) => O.Option<DefaultsKind>> = [
   ({ node, src, test }) =>
     when({
       found:
-        src && !test && node.type === "CallExpression" && child(node, "callee").pipe(O.map(bare), O.exists(isUnwrap)),
+        src &&
+        !test &&
+        node.type === "CallExpression" &&
+        child(node, "callee").pipe(O.map(unwrapped), O.exists(isUnwrap)),
       kind: DefaultsKind.Enum.Fallback
     }),
   // An unwrap handed to a pipe outside tests.
@@ -612,7 +609,7 @@ const kindRules: ReadonlyArray<(read: KindRead) => O.Option<DefaultsKind>> = [
       found:
         ((node.type === "LogicalExpression" && operatorIs({ node, written: "||" })) ||
           (node.type === "AssignmentExpression" && operatorIs({ node, written: "||=" }))) &&
-        O.exists(child(node, "right"), (right) => A.contains(writtenOut, bare(right).type)),
+        O.exists(child(node, "right"), (right) => A.contains(writtenOut, unwrapped(right).type)),
       kind: DefaultsKind.Enum.Fallback
     }),
   comparisonKind,

@@ -147,15 +147,18 @@ export const compose: {
     })
 )
 
+/** A combinator that says one more property of a named property, which it returns as it was typed. */
+interface PropertyAxiom {
+  <D, R>(other: PropertyExpression<D, R>): <P extends NamedProperty<string, D, R>>(self: P) => P
+  <P extends NamedProperty<string, D, R>, D, R>(self: P, other: PropertyExpression<D, R>): P
+}
+
 /**
  * Every pair of the property is a pair of `other` (OWL `SubObjectPropertyOf`).
  *
  * @category combinators
  */
-export const subPropertyOf: {
-  <D, R>(other: PropertyExpression<D, R>): <P extends NamedProperty<string, D, R>>(self: P) => P
-  <P extends NamedProperty<string, D, R>, D, R>(self: P, other: PropertyExpression<D, R>): P
-} = dual(2, (self: NamedProperty, other: PropertyExpression): NamedProperty => {
+export const subPropertyOf: PropertyAxiom = dual(2, (self: NamedProperty, other: PropertyExpression): NamedProperty => {
   const term = termOf(self)
   return withPropertyFields(term, { subPropertyOf: A.append(term.subPropertyOf, termOf(other)) })
 })
@@ -166,13 +169,13 @@ export const subPropertyOf: {
  *
  * @category combinators
  */
-export const superPropertyOf: {
-  <D, R>(other: PropertyExpression<D, R>): <P extends NamedProperty<string, D, R>>(self: P) => P
-  <P extends NamedProperty<string, D, R>, D, R>(self: P, other: PropertyExpression<D, R>): P
-} = dual(2, (self: NamedProperty, other: PropertyExpression): NamedProperty => {
-  const term = termOf(self)
-  return withPropertyFields(term, { superPropertyOf: A.append(term.superPropertyOf, termOf(other)) })
-})
+export const superPropertyOf: PropertyAxiom = dual(
+  2,
+  (self: NamedProperty, other: PropertyExpression): NamedProperty => {
+    const term = termOf(self)
+    return withPropertyFields(term, { superPropertyOf: A.append(term.superPropertyOf, termOf(other)) })
+  }
+)
 
 /**
  * The property is `other` the other way round (OWL `InverseObjectProperties`).

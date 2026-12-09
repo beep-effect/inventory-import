@@ -18,14 +18,15 @@ import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as SqlSchema from "effect/sql/SqlSchema"
 
 import type { SQL } from "drizzle-orm"
-import { and, desc, eq, exists, isNotNull, lt, notExists, or, sql } from "drizzle-orm"
+import { and, desc, eq, exists, isNotNull, lt, or, sql } from "drizzle-orm"
+import type { SQLiteColumn } from "drizzle-orm/sqlite-core"
 
 import type { D1Query } from "@beep/d1/D1"
 import { D1, NoRows } from "@beep/d1/D1"
 import type { D1Error } from "@beep/d1/D1Error"
 import { D1Instant } from "@beep/d1/D1Instant"
 import type { DrizzleBuilders } from "@beep/d1/Drizzle"
-import { Drizzle } from "@beep/d1/Drizzle"
+import { Drizzle, drizzleReads } from "@beep/d1/Drizzle"
 
 import { activity } from "@inventory/access-host/Activity.table"
 import { member } from "@inventory/access-host/Member.table"
@@ -79,7 +80,7 @@ import { SuggestionStoreD1 } from "./SuggestionStore.adapter.ts"
 import { actingOperatorName, auditColumns } from "./internal/auditLine.ts"
 import { JournalEntry, JournalKind } from "./internal/draftJournal.ts"
 import { $I } from "./internal/identity.ts"
-import { drizzleReads } from "./internal/reads.ts"
+import { marking, unmarked } from "./internal/projectionMarkers.ts"
 import { storageRefused } from "./internal/storage.ts"
 
 type ImportKey = Parameters<DraftStoreShape["read"]>[0]
@@ -496,6 +497,28 @@ export const DraftStoreD1 = Layer.effect(
         eq(importDecisionHistory.importId, r.importId),
         eq(importDecisionHistory.memberId, r.by)
       )
+    // The steps of one member's history the conditions `also` narrow, in the order `order` names, as `StepRow` reads
+    // them.
+    const stepsOf = (r: {
+      readonly organizationId: string
+      readonly importId: string
+      readonly by: string
+      readonly also: ReadonlyArray<SQL>
+      readonly order: ReadonlyArray<SQL | SQLiteColumn>
+    }) =>
+      SqlSchema.findAll({
+        Request: S.Struct({ limit: S.Int }),
+        Result: StepRow,
+        execute: ({ limit }) =>
+          query((db) =>
+            db
+              .select({ payload: importDecisionHistory.payload })
+              .from(importDecisionHistory)
+              .where(and(historyOf(r), ...r.also))
+              .orderBy(...r.order)
+              .limit(limit)
+          )
+      })
 
     const mySteps: DraftStoreShape["mySteps"] = dual(
       4,
@@ -512,19 +535,13 @@ export const DraftStoreD1 = Layer.effect(
           const { organizationId } = scope.value
           const cursor = before === Infinity ? [] : [lt(importDecisionHistory.latestChange, before)]
           const limit = take === Infinity ? -1 : Math.min(Math.floor(take), Number.MAX_SAFE_INTEGER)
-          const rows = yield* SqlSchema.findAll({
-            Request: S.Void,
-            Result: StepRow,
-            execute: () =>
-              query((db) =>
-                db
-                  .select({ payload: importDecisionHistory.payload })
-                  .from(importDecisionHistory)
-                  .where(and(historyOf({ organizationId, importId: self, by }), ...cursor))
-                  .orderBy(desc(importDecisionHistory.latestChange), importDecisionHistory.position)
-                  .limit(limit)
-              )
-          })(undefined)
+          const rows = yield* stepsOf({
+            organizationId,
+            importId: self,
+            by,
+            also: cursor,
+            order: [desc(importDecisionHistory.latestChange), importDecisionHistory.position]
+          })({ limit })
           return A.map(rows, (row) => row.payload.entry)
         },
         storageRefused({ step: "DraftStore.mySteps", during: "Read" })
@@ -538,25 +555,14 @@ export const DraftStoreD1 = Layer.effect(
           const scope = yield* findScope(self)
           if (O.isNone(scope)) return O.none<UndoLevel>()
           const { organizationId } = scope.value
-          const found = yield* SqlSchema.findOneOption({
-            Request: S.Void,
-            Result: StepRow,
-            execute: () =>
-              query((db) =>
-                db
-                  .select({ payload: importDecisionHistory.payload })
-                  .from(importDecisionHistory)
-                  .where(
-                    and(
-                      historyOf({ organizationId, importId: self, by }),
-                      eq(importDecisionHistory.changeNumber, change)
-                    )
-                  )
-                  .orderBy(importDecisionHistory.position)
-                  .limit(1)
-              )
-          })(undefined)
-          return O.flatMap(found, (row) => row.payload.under)
+          const found = yield* stepsOf({
+            organizationId,
+            importId: self,
+            by,
+            also: [eq(importDecisionHistory.changeNumber, change)],
+            order: [importDecisionHistory.position]
+          })({ limit: 1 })
+          return O.flatMap(A.head(found), (row) => row.payload.under)
         },
         storageRefused({ step: "DraftStore.undoLevel", during: "Read" })
       )
@@ -565,19 +571,7 @@ export const DraftStoreD1 = Layer.effect(
     // Not written yet: no marker of this projection for the event. Every statement of a write is guarded by it, so an
     // event handed twice writes once.
     const fresh = ({ db, at }: { readonly db: DrizzleBuilders; readonly at: DraftAt.Encoded }): SQL =>
-      notExists(
-        db
-          .select({ one: sql`1` })
-          .from(projectionMarker)
-          .where(
-            and(
-              eq(projectionMarker.organizationId, at.organizationId),
-              eq(projectionMarker.projection, projection),
-              eq(projectionMarker.stream, at.place.stream),
-              eq(projectionMarker.seq, at.place.seq)
-            )
-          )
-      )
+      unmarked({ db, projection, at })
     // The upload a member is still sending for this import.
     const uploading = ({
       db,
@@ -882,6 +876,9 @@ export const DraftStoreD1 = Layer.effect(
             .where(fresh({ db, at: r.at }))
         )
     })
+    // The import's draft row, while the event is not written yet.
+    const freshDraft = ({ db, at }: { readonly db: DrizzleBuilders; readonly at: DraftAt.Encoded }) =>
+      and(eq(importDraft.organizationId, at.organizationId), eq(importDraft.id, at.importId), fresh({ db, at }))
     const placeDraft = yield* Drizzle.statement({
       Request: S.Struct({ at: DraftAt, standing: DraftPlace }),
       Result: NoRows,
@@ -889,41 +886,17 @@ export const DraftStoreD1 = Layer.effect(
         db
           .update(importDraft)
           .set({ draftChange: standing.change, draftStanding: standing.standing })
-          .where(
-            and(eq(importDraft.organizationId, at.organizationId), eq(importDraft.id, at.importId), fresh({ db, at }))
-          )
+          .where(freshDraft({ db, at }))
     })
     const removeDraft = yield* Drizzle.statement({
       Request: DraftAt,
       Result: NoRows,
-      build: ({ request: at, db }) =>
-        db
-          .delete(importDraft)
-          .where(
-            and(eq(importDraft.organizationId, at.organizationId), eq(importDraft.id, at.importId), fresh({ db, at }))
-          )
+      build: ({ request: at, db }) => db.delete(importDraft).where(freshDraft({ db, at }))
     })
     const mark = yield* Drizzle.statement({
       Request: DraftAt,
       Result: NoRows,
-      build: ({ request: at, db }) =>
-        db
-          .insert(projectionMarker)
-          .values({
-            organizationId: at.organizationId,
-            projection,
-            stream: at.place.stream,
-            seq: at.place.seq,
-            importId: at.importId
-          })
-          .onConflictDoNothing({
-            target: [
-              projectionMarker.organizationId,
-              projectionMarker.projection,
-              projectionMarker.stream,
-              projectionMarker.seq
-            ]
-          })
+      build: ({ request: at, db }) => marking({ db, projection, at, key: at.importId })
     })
 
     const writeOne = Effect.fn("DraftStore.writeOne")(function* (

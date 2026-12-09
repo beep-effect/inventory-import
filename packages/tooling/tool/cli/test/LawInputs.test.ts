@@ -104,7 +104,7 @@ describe("laws law-inputs", () => {
           [own]: json({
             tasks: {
               ...wholeTreeBut(["tracked-ignored:check"]),
-              "scripts:check": { cache: false, inputs: ["src/**"] }
+              "private-paths:check": { cache: false, inputs: ["src/**"] }
             }
           })
         },
@@ -113,7 +113,7 @@ describe("laws law-inputs", () => {
       expect(found.failed).toBe(true)
       expect(printed(found)).toEqual([
         refusal,
-        `err:   ${own}: scripts:check names its inputs but is listed as reading the whole tree (${wholeTreeReasons["scripts:check"]}): take it off WholeTreeLaw, or take its inputs out`,
+        `err:   ${own}: private-paths:check names its inputs but is listed as reading the whole tree (${wholeTreeReasons["private-paths:check"]}): take it off WholeTreeLaw, or take its inputs out`,
         "err:   tracked-ignored:check is listed as reading the whole tree but is no law task: take it off WholeTreeLaw"
       ])
     })

@@ -25,7 +25,7 @@ import * as SecureRandom from "effect/crypto/SecureRandom"
 import type { D1Shape } from "@beep/d1/D1"
 import { D1 } from "@beep/d1/D1"
 import { D1Instant } from "@beep/d1/D1Instant"
-import { Drizzle } from "@beep/d1/Drizzle"
+import { Drizzle, drizzleReads } from "@beep/d1/Drizzle"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import {
@@ -53,7 +53,6 @@ import { ChangeInsert, currentChange, previousChange } from "./changeInsert.ts"
 import { $I } from "./identity.ts"
 import { Acting, ItemInsert, OutcomeInsert } from "./importRows.ts"
 import { jsonPieces, piece } from "./pieces.ts"
-import { drizzleReads } from "./reads.ts"
 
 const RowsJson = StagedRow.Collection.FromJson
 const DecisionJson = S.fromJsonString(RowDecision)

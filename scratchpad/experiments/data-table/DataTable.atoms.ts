@@ -27,8 +27,7 @@ import { ItemsWrite, itemsWriteLayer } from "./source/ItemsWrite.service.ts"
 import { ScratchItemsApi, scratchItemsLayer } from "./source/ScratchItems.layer.ts"
 import { ItemSample } from "./source/ScratchItems.query.ts"
 import { withOrderShown } from "./table/QueryEdit.rules.ts"
-import { TableKeep } from "./table/TableAddress.ts"
-import { keptQuery } from "./table/TableKeep.atoms.ts"
+import { keepOf, keptQuery } from "./table/TableKeep.atoms.ts"
 import { facetRequestsOf } from "./table/TableOpening.rules.ts"
 import { TableSource } from "./table/TableSource.ts"
 import type { TableView } from "./table/TableView.ts"
@@ -114,14 +113,7 @@ export const sampleRows = runtime.atom((get) => {
 export const itemRows = runtime.atom((get) => Effect.map(get.result(sampleRows), A.map(itemsDerived.row)))
 
 /** Where the checked Items definition keeps its query and view. */
-export const itemsKeep = itemsTable.pipe(
-  Result.match({
-    onFailure: () => TableKeep.cases.Local.make({}),
-    onSuccess: ({ definition }) => definition.keep
-  }),
-  Atom.make<TableKeep>,
-  Atom.keepAlive
-)
+export const itemsKeep = keepOf(itemsTable)
 
 const openingOrder = Result.match(itemsTable, {
   onFailure: () => [],

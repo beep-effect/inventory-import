@@ -29,9 +29,8 @@ import { getSomesStruct } from "@beep/utils/Option"
 import { termOf } from "./Expression.ts"
 import * as Lake from "./Lake.ts"
 import type { Terms } from "./Vocabulary.ts"
-import { OntologyDefect } from "./internal/defect.ts"
 import { $I } from "./internal/identity.ts"
-import { CatalogName } from "./internal/text.ts"
+import { namespaceOf } from "./internal/text.ts"
 
 /**
  * How an ontology's lake on Cloudflare is declared. A setting left out is the resource's own default.
@@ -129,11 +128,7 @@ export const DataLake: {
     options: DataLakeOptions
   ): Effect.fn.Return<DataLake, never, Providers> {
     const { name } = termOf(ontology)
-    const namespace = yield* S.decodeEffect(CatalogName)(name).pipe(
-      Effect.catchTag("SchemaError", (cause) =>
-        Effect.die(OntologyDefect.make({ message: `No namespace was made of ${name}.`, cause: O.some(cause) }))
-      )
-    )
+    const namespace = yield* namespaceOf(name)
     const bucket = yield* Bucket(`${name}Lake`, getSomesStruct({ forceDestroy: options.forceDestroy }))
     const catalog = yield* DataCatalog(`${name}Catalog`, { bucket })
     const stream = yield* Stream(`${name}Statements`, {

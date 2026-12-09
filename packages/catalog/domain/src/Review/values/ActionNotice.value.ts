@@ -8,7 +8,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
-import { emptyWhenLeftOut } from "@beep/schema/Wire"
+import { codecStatics, emptyWhenLeftOut } from "@beep/schema/Wire"
 
 import { maxStagedRows } from "@inventory/catalog-contract/Staging/Staged.read"
 
@@ -91,12 +91,7 @@ export const ActionNoticeText = boundedNoticeText.pipe(
   $I.annotate("ActionNoticeText", {
     description: "Action data carried as one bounded string by the model, with the existing tagged object on the wire."
   }),
-  withStatics((schema) => ({
-    decodeEffect: S.decodeEffect(schema),
-    decodeOption: S.decodeOption(schema),
-    encodeEffect: S.encodeEffect(schema),
-    encodeOption: S.encodeOption(schema)
-  }))
+  withStatics(codecStatics)
 )
 
 export type ActionNoticeText = typeof ActionNoticeText.Type

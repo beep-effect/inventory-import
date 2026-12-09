@@ -85,9 +85,10 @@ The numbers are proposed with the packet and are Benjamin's to change.
       steps that change what a run costs: ten runs each of the two checks, three of each kind of push, four checks
       at once and two pushes at once. For the missing code-push and simultaneous-push cases, use the
       [approved retrospective measurements](../../explorations/ideal-architecture/decisions/2026-12-05-check-footprint-reconstruct-the-missing-push-baseline.md).
-- [ ] A push takes at most 15 minutes at the median of three pushes of code changes, against 28 to 33 before,
-      read from the records.
-- [ ] A push that changes only documents takes at most 5 minutes, measured against its baseline.
+- [x] A push takes at most 15 minutes at the median of three pushes of code changes, against 28 to 33 before,
+      read from the records: [8m02s](history/2026-12-09-the-workstation-window.md#results).
+- [x] A push that changes only documents takes at most 5 minutes, measured against its baseline:
+      [4m01s against 12m9s](history/2026-12-09-the-workstation-window.md#results).
 - [ ] A warm `bun run check` (nothing changed since the last) and a `check:changed` of a one-file change each take
       at most half their baseline median.
 - [ ] Four checks and two pushes at once on the workstation keep available memory above 32 GiB and add no swap,
@@ -95,8 +96,9 @@ The numbers are proposed with the packet and are Benjamin's to change.
 - [x] A check started while available memory is under the floor prints that it is waiting and starts when memory
       returns, and one started above it starts at once: shown once each, with the floor and what step 1 measured
       beside it.
-- [ ] The hook's receipt says how many tasks it replayed from the shared cache, and the hook writes nothing there:
-      the folder's newest file is no newer after a push.
+- [x] The hook's receipt says how many tasks it replayed from the shared cache, and the hook writes nothing there:
+      the folder's newest file is no newer after a push:
+      [132 replayed, no file written](history/2026-12-05-the-hook-reads-the-cache.md#the-rerun-on-a-green-main).
 - [x] `promises:check` replays when no installed type changed and runs again when one did, and the laws that
       compare with main run in one process and are never replayed: the hash experiment and one run's log: [the hash experiment](history/2026-12-05-step-9-two-exceptions.md#promisescheck-is-cached),
       [the runs in CI](history/2026-12-05-step-9-two-exceptions.md#replayed-on-a-passing-main-in-ci).

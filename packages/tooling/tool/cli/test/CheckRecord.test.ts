@@ -1,12 +1,14 @@
 /**
  * The check records (`CheckRecord.schema.ts`): a width is kept in a record's own frozen shape, so a line written today
  * still decodes after the widths' schema gains cases and keys; a broken or newer line is passed over, never a failure;
- * and a run with no last line is going only while a process with its pid and its start time lives.
+ * a run with no last line is going only while a process with its pid and its start time lives; and the paths a run
+ * covered are kept to a bound and counted, a line written before them reading as one that kept none.
  *
  * @packageDocumentation
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import { assertNone } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as ByteSize from "effect/ByteSize"
 import * as DateTime from "effect/DateTime"
@@ -14,6 +16,7 @@ import * as Duration from "effect/Duration"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 
 import { baselineWords } from "../src/commands/Check/CheckBaseline.schema.ts"
@@ -21,6 +24,7 @@ import type { RecordingProcess } from "../src/commands/Check/CheckRecord.schema.
 import {
   CheckRecordLine,
   CheckRecordText,
+  CoveredPaths,
   CpuUsage,
   MemoryUsage,
   RecordId,
@@ -29,6 +33,8 @@ import {
   RunSubject,
   TurboCounts,
   TurboNote,
+  coveredPathsKept,
+  coveredPathsOf,
   historyRuns,
   recordWidthOf,
   runSentence
@@ -228,6 +234,42 @@ describe("a width in a record", () => {
     const written = Result.getOrThrow(CheckRecordLine.encodeResult(endedOf("a-b")))
     expect(CheckRecordText.decodeUnknownOption(json({ ...written, v: 2 }))).toEqual(O.none())
     expect(CheckRecordText.decodeUnknownOption(json(written))).toEqual(O.some(endedOf("a-b")))
+  })
+})
+
+describe("the paths a run covered", () => {
+  it("reads an Ended line written before runs kept their paths as one that kept none", () => {
+    // An Ended line as the recorder wrote it before `covered` came. This text is never regenerated.
+    const line =
+      '{"_tag":"Ended","v":1,"id":"mx8xmf5y-mbs6hz","at":1796385849063,"outcome":{"_tag":"Passed"},' +
+      '"cpu":{"_tag":"NotMeasured","reason":"no /proc"},"memory":{"_tag":"NotMeasured","reason":"no /proc"},' +
+      '"besideMost":0,"turbo":[]}'
+    const decoded = O.filter(CheckRecordText.decodeUnknownOption(line), CheckRecordLine.guards.Ended)
+    expect(O.map(decoded, (ended) => ended.covered)).toEqual(O.some(O.none()))
+  })
+
+  it("writes the paths a run kept and reads them back, and writes no key for a run that kept none", () => {
+    const covered = coveredPathsOf(["packages/a/src/x.ts", "docs/index.md"])
+    const kept = CheckRecordLine.cases.Ended.make({ ...endedOf("a-b"), covered: O.some(covered) })
+    const written = Result.getOrThrow(CheckRecordLine.encodeResult(kept))
+    expect(written).toMatchObject({ covered: { count: 2, paths: ["docs/index.md", "packages/a/src/x.ts"] } })
+    expect(CheckRecordText.decodeUnknownOption(json(written))).toEqual(O.some(kept))
+    expect(Result.getOrThrow(CheckRecordLine.encodeResult(endedOf("a-b")))).not.toHaveProperty("covered")
+  })
+
+  it("keeps each path once, in path order, at most the bound, and counts every one", () => {
+    const many = A.makeBy(250, (index) => `packages/p/src/${Str.padStart(3, "0")(`${index}`)}.ts`)
+    const covered = coveredPathsOf([...A.reverse(many), "packages/p/src/000.ts"])
+    expect(covered.count).toBe(250)
+    expect(covered.paths).toHaveLength(coveredPathsKept)
+    expect(A.head(covered.paths)).toEqual(O.some("packages/p/src/000.ts"))
+    expect(A.last(covered.paths)).toEqual(O.some(`packages/p/src/0${coveredPathsKept - 1}.ts`))
+    expect(coveredPathsOf([])).toEqual(CoveredPaths.make({ count: 0, paths: [] }))
+  })
+
+  it("refuses a line that keeps more paths than the bound", () => {
+    const over = { count: 101, paths: A.makeBy(coveredPathsKept + 1, (index) => `f${index}.ts`) }
+    assertNone(S.decodeOption(CoveredPaths)(over))
   })
 })
 

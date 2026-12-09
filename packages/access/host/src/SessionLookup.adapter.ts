@@ -31,6 +31,7 @@ import { DisplayName } from "@inventory/kernel/Text"
 
 import { namedOperators } from "./AccountRecovery.config.ts"
 import { namesOperator } from "./internal/operatorEmail.ts"
+import { memberNowOf } from "./internal/sessionLookup.ts"
 import { requestSession, signedIn, webHeadersOf } from "./internal/signedIn.ts"
 import { sessionRefused } from "./internal/storage.ts"
 
@@ -87,11 +88,7 @@ export const SessionLookupLive: Layer.Layer<SessionLookup, never, BetterAuth | M
       return verdict
       // A request that is not signed in reads `refused` with `error.type` NotSignedIn; its reason stays off the span.
     }, Span.outcome())
-    const memberNow: SessionLookupShape["memberNow"] = Effect.fn("SessionLookup.memberNow")(function* (
-      member: Pick<Member, "id" | "organizationId">
-    ): Effect.fn.Return<O.Option<Member>, StorageUnavailable> {
-      return yield* directory.stillIn(member)
-    })
+    const memberNow: SessionLookupShape["memberNow"] = memberNowOf(directory)
     return SessionLookup.of({ verdictOf, memberNow })
   })
 )

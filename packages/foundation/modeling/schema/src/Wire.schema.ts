@@ -293,6 +293,36 @@ export const emptyWhenLeftOut: {
 })
 
 /**
+ * The four codec statics a schema of the wire carries: decode and encode, each as an `Effect` and as an `Option`.
+ *
+ * **When to use**
+ *
+ * Handed to `withStatics`, last in a schema's pipe, so callers decode and encode through the schema itself.
+ *
+ * **Example** (A count's text with its codecs)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import * as S from "effect/Schema"
+ * import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
+ * import { codecStatics } from "@beep/schema/Wire"
+ *
+ * const Count = S.FiniteFromString.pipe(withStatics(codecStatics))
+ *
+ * Count.decodeOption("3")
+ * // => O.some(3)
+ * ```
+ *
+ * @category constructors
+ */
+export const codecStatics = <Schema extends S.Codec<unknown, unknown>>(schema: Schema) => ({
+  decodeEffect: S.decodeEffect(schema),
+  decodeOption: S.decodeOption(schema),
+  encodeEffect: S.encodeEffect(schema),
+  encodeOption: S.encodeOption(schema)
+})
+
+/**
  * A value awaiting domain validation
  *
  * **Details**
@@ -368,3 +398,117 @@ export declare namespace JsonValue {
    */
   export type Encoded = S.Json
 }
+
+/**
+ * A union's tag that still reads the spelling an older writer stored: decoding takes `current` or `legacy` and gives
+ * `current`, and encoding writes `current`.
+ *
+ * **When to use**
+ *
+ * A stored or sent record whose discriminator was renamed (`"inForce"` to `"InForce"`), when records written before
+ * the rename must keep reading.
+ *
+ * **Example** (Read a tag an older snapshot spelled in lower case)
+ *
+ * ```ts
+ * import * as Effect from "effect/Effect"
+ * import * as S from "effect/Schema"
+ *
+ * import { tagOrLegacy } from "@beep/schema/Wire"
+ *
+ * const Held = S.Struct({ kind: tagOrLegacy({ current: "Refused", legacy: "refused" }) })
+ *
+ * const read = await Effect.runPromise(S.decodeEffect(Held)({ kind: "refused" }))
+ * read.kind // => "Refused"
+ * const written = await Effect.runPromise(S.encodeEffect(Held)({ kind: "Refused" }))
+ * written.kind // => "Refused"
+ * ```
+ *
+ * @category combinators
+ */
+export const tagOrLegacy = <const Current extends string, const Legacy extends string>({
+  current,
+  legacy
+}: {
+  readonly current: Current
+  readonly legacy: Legacy
+}) =>
+  // literal-case: the reader accepts the discriminator an older writer stored
+  S.Union([S.Literal(current), S.Literal(legacy)]).pipe(
+    S.decodeTo(
+      S.tag(current),
+      SchemaTransformation.transform({
+        decode: (_input: Current | Legacy) => current,
+        encode: (_value: Current): Current | Legacy => current
+      })
+    )
+  )
+
+/**
+ * A schema with its JSON text as `FromJson`: the codec a command decodes a file or a tool's JSON output with, or
+ * encodes for one, ready to run.
+ *
+ * **Details**
+ *
+ * `FromJson` carries `decodeEffect`, `decodeUnknownEffect`, `encodeEffect` and `encodeResult` of that codec. A schema
+ * that needs a service to encode is refused by the type, since `encodeResult` runs without one.
+ *
+ * **Example** (Reading a rules file by name)
+ *
+ * ```ts
+ * import * as Effect from "effect/Effect"
+ * import * as S from "effect/Schema"
+ *
+ * import { withJsonText } from "@beep/schema/Wire"
+ *
+ * const Rules = S.Record(S.String, S.Finite).pipe(withJsonText)
+ *
+ * const rules = await Effect.runPromise(Rules.FromJson.decodeEffect('{"react":1}'))
+ * rules["react"] // => 1
+ * ```
+ *
+ * @category combinators
+ */
+export const withJsonText = <Schema extends S.Top & { readonly EncodingServices: never }>(schema: Schema) =>
+  schema.pipe(
+    withStatics((self) => ({
+      FromJson: S.fromJsonString(self).pipe(
+        withStatics((codec) => ({
+          decodeEffect: S.decodeEffect(codec),
+          decodeUnknownEffect: S.decodeUnknownEffect(codec),
+          encodeEffect: S.encodeEffect(codec),
+          encodeResult: S.encodeResult(codec)
+        }))
+      )
+    }))
+  )
+
+/**
+ * A list of `item`, with the list's JSON text as `FromJson`: the codec a command decodes a tool's JSON output with, or
+ * encodes a list for a file with, ready to run.
+ *
+ * **Details**
+ *
+ * `FromJson` carries `decodeEffect`, `decodeUnknownEffect`, `encodeEffect` and `encodeResult` of that codec, so a
+ * caller reads `Item.Collection.FromJson.decodeEffect(text)` without building the codec again. An item that needs a
+ * service to encode is refused by the type, since `encodeResult` runs without one.
+ *
+ * **Example** (Reading the runs a tool printed)
+ *
+ * ```ts
+ * import * as Effect from "effect/Effect"
+ * import * as S from "effect/Schema"
+ *
+ * import { jsonCollection } from "@beep/schema/Wire"
+ *
+ * const Run = S.Struct({ headSha: S.String })
+ * const Runs = jsonCollection(Run)
+ *
+ * const runs = await Effect.runPromise(Runs.FromJson.decodeEffect('[{"headSha":"abc"}]'))
+ * runs[0]?.headSha // => "abc"
+ * ```
+ *
+ * @category constructors
+ */
+export const jsonCollection = <Item extends S.Top & { readonly EncodingServices: never }>(item: Item) =>
+  S.Array(item).pipe(withJsonText)

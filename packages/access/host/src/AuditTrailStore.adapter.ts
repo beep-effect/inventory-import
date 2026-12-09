@@ -17,7 +17,7 @@ import * as SqlSchema from "effect/sql/SqlSchema"
 
 import { count as countRows, desc, eq } from "drizzle-orm"
 
-import { Drizzle } from "@beep/d1/Drizzle"
+import { Drizzle, drizzleReads } from "@beep/d1/Drizzle"
 import * as English from "@beep/locale/English"
 
 import type { AuditTrailStoreShape } from "@inventory/access-domain/Activity/AuditTrailStore.port"
@@ -30,7 +30,6 @@ import { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { activity } from "./Activity.table.ts"
 import { $I } from "./internal/identity.ts"
-import { drizzleReads } from "./internal/reads.ts"
 import { readRefused } from "./internal/storage.ts"
 
 /**

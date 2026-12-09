@@ -16,7 +16,7 @@ import type { BetterAuthPlugin } from "better-auth"
 import { createAuthMiddleware, getSessionFromCtx } from "better-auth/api"
 
 import { HookRefused, hook } from "@beep/better-auth/Hooks"
-import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 
 import { Role, hasRole } from "@inventory/kernel/Role"
 
@@ -30,89 +30,120 @@ const aboveRole = "A personal key cannot exceed your role."
 const signInFirst = "Sign in to create a key."
 const keyTable = "apikey"
 
-/** The ceiling an admin may store on an organization key. Writes for an editor key wait. */
-const OrganizationCeiling = LiteralKit(["viewer", "editor"])
+/** The ceiling an admin may store on an organization key: any role but an admin's. Writes for an editor key wait. */
+const OrganizationCeiling = Role.omit([Role.Enum.admin]).pipe(
+  withStatics((schema) => ({ decodeUnknownOption: S.decodeUnknownOption(schema) }))
+)
+
+/** A request body or a stored row as Better Auth hands it to a hook: named fields of any value. */
+const Fields = S.Record(S.String, S.Unknown).pipe(
+  withStatics((schema) => ({ decodeUnknownOption: S.decodeUnknownOption(schema) }))
+)
+
+/** A key's metadata as the adapter may hand it back: the stored JSON text of its fields. */
+const StoredFields = S.fromJsonString(Fields).pipe(withStatics((schema) => ({ decodeOption: S.decodeOption(schema) })))
+
+/** A field that holds text, at least one character of it. */
+const Text = S.NonEmptyString.pipe(withStatics((schema) => ({ decodeUnknownOption: S.decodeUnknownOption(schema) })))
+
+/** The changed body a `before` hook hands back to Better Auth. */
+interface ChangedBody {
+  readonly context: { readonly body: Readonly<Record<string, unknown>> }
+}
 
 const refused = (message: string) => HookRefused.make({ message })
 
-const record = (value: unknown): O.Option<Record<string, unknown>> => (P.isRecord(value) ? O.some(value) : O.none())
-
-const text = (row: Record<string, unknown>, key: string): O.Option<string> => {
-  const value = row[key]
-  return typeof value === "string" && value.length > 0 ? O.some(value) : O.none()
-}
-
-const bodyOf = (value: unknown): O.Option<Record<string, unknown>> => record(value)
-
 const roleOf = (row: unknown): O.Option<Role> =>
-  O.flatMap(record(row), (fields) => O.flatMap(text(fields, "role"), S.decodeUnknownOption(Role)))
+  Fields.decodeUnknownOption(row).pipe(
+    O.flatMap((fields) => Text.decodeUnknownOption(fields["role"])),
+    O.flatMap(Role.decodeUnknownOption)
+  )
 
-const membership = (ctx: GenericEndpointContext, userId: string, organizationId: string) =>
+/** The ceiling asked for in a create body's metadata, as text. */
+const askedCeiling = (body: Readonly<Record<string, unknown>>): O.Option<string> =>
+  Fields.decodeUnknownOption(body["metadata"]).pipe(
+    O.flatMap((metadata) => Text.decodeUnknownOption(metadata["ceiling"]))
+  )
+
+const membership = (input: {
+  readonly ctx: GenericEndpointContext
+  readonly userId: string
+  readonly organizationId: string
+}) =>
   Effect.tryPromise({
     try: () =>
-      ctx.context.adapter.findOne<unknown>({
+      input.ctx.context.adapter.findOne<unknown>({
         model: "member",
         where: [
-          { field: "userId", value: userId },
-          { field: "organizationId", value: organizationId }
+          { field: "userId", value: input.userId },
+          { field: "organizationId", value: input.organizationId }
         ]
       }),
     catch: () => refused(notAMember)
   })
 
-const withMetadata = (body: Record<string, unknown>, metadata: Record<string, string>) => ({
-  context: { body: { ...body, metadata } }
+/** The create body with its metadata replaced by what the rules decided. */
+const withMetadata = (input: {
+  readonly body: Readonly<Record<string, unknown>>
+  readonly metadata: Readonly<Record<string, string>>
+}): ChangedBody => ({
+  context: { body: { ...input.body, metadata: input.metadata } }
 })
 
-const guardOrganization = (body: Record<string, unknown>) => {
-  const ceiling = O.flatMap(
-    O.flatMap(record(body["metadata"]), (row) => text(row, "ceiling")),
-    (value) => S.decodeUnknownOption(OrganizationCeiling)(value)
+const guardOrganization = (body: Readonly<Record<string, unknown>>): Effect.Effect<ChangedBody, HookRefused> =>
+  askedCeiling(body).pipe(
+    O.flatMap(OrganizationCeiling.decodeUnknownOption),
+    O.match({
+      onNone: () => Effect.fail(refused(pickCeiling)),
+      onSome: (ceiling) => Effect.succeed(withMetadata({ body, metadata: { ceiling } }))
+    })
   )
-  if (O.isNone(ceiling)) return Effect.fail(refused(pickCeiling))
-  return Effect.succeed(withMetadata(body, { ceiling: ceiling.value }))
-}
 
-const aboveMember = (asked: string, role: Role): boolean =>
-  O.match(S.decodeUnknownOption(Role)(asked), {
+/** True when `asked` is no role, or a role above `role`. */
+const aboveMember = (input: { readonly asked: string; readonly role: Role }): boolean =>
+  O.match(Role.decodeUnknownOption(input.asked), {
     onNone: () => true,
-    onSome: (ceiling) => !hasRole(role, ceiling)
+    onSome: (ceiling) => !hasRole(input.role, ceiling)
   })
 
-const guardPersonal = Effect.fnUntraced(function* (
-  ctx: GenericEndpointContext,
-  body: Record<string, unknown>
-): Effect.fn.Return<{ readonly context: { readonly body: Record<string, unknown> } }, HookRefused> {
-  const session = yield* Effect.tryPromise({
-    try: () => getSessionFromCtx(ctx),
-    catch: () => refused(signInFirst)
+const signedInSession = (ctx: GenericEndpointContext) =>
+  Effect.tryPromise({ try: () => getSessionFromCtx(ctx), catch: () => refused(signInFirst) }).pipe(
+    Effect.map(O.fromNullishOr)
+  )
+
+const guardPersonal = Effect.fnUntraced(function* (input: {
+  readonly ctx: GenericEndpointContext
+  readonly body: Readonly<Record<string, unknown>>
+}): Effect.fn.Return<ChangedBody, HookRefused> {
+  const signedIn = yield* signedInSession(input.ctx)
+  if (O.isNone(signedIn)) return yield* refused(signInFirst)
+  const organizationId = Text.decodeUnknownOption(input.body["organizationId"])
+  if (O.isNone(organizationId)) return yield* refused(notAMember)
+  const member = yield* membership({
+    ctx: input.ctx,
+    userId: signedIn.value.user.id,
+    organizationId: organizationId.value
   })
-  const signedIn = O.fromNullishOr(session)
-  if (O.isNone(signedIn)) return yield* Effect.fail(refused(signInFirst))
-  const organizationId = text(body, "organizationId")
-  if (O.isNone(organizationId)) return yield* Effect.fail(refused(notAMember))
-  const member = yield* membership(ctx, signedIn.value.user.id, organizationId.value)
   const role = roleOf(member)
-  if (O.isNone(role)) return yield* Effect.fail(refused(notAMember))
-  const asked = O.flatMap(record(body["metadata"]), (row) => text(row, "ceiling"))
-  if (O.isSome(asked) && aboveMember(asked.value, role.value)) return yield* Effect.fail(refused(aboveRole))
-  const actorName = typeof signedIn.value.user.name === "string" ? signedIn.value.user.name : ""
-  return withMetadata(body, {
-    ceiling: role.value,
-    organizationId: organizationId.value,
-    actorName
+  if (O.isNone(role)) return yield* refused(notAMember)
+  const asked = askedCeiling(input.body)
+  if (O.isSome(asked) && aboveMember({ asked: asked.value, role: role.value })) return yield* refused(aboveRole)
+  const actorName = P.isString(signedIn.value.user.name) ? signedIn.value.user.name : ""
+  return withMetadata({
+    body: input.body,
+    metadata: { ceiling: role.value, organizationId: organizationId.value, actorName }
   })
 })
 
 const guardCreate = Effect.fnUntraced(function* (
   ctx: GenericEndpointContext
-): Effect.fn.Return<{ readonly context: { readonly body: Record<string, unknown> } } | undefined, HookRefused> {
-  const body = bodyOf(ctx.body)
+): Effect.fn.Return<ChangedBody | undefined, HookRefused> {
+  const body = Fields.decodeUnknownOption(ctx.body)
   if (O.isNone(body)) return
-  const configId = text(body.value, "configId")
+  const configId = Text.decodeUnknownOption(body.value["configId"])
   if (O.isNone(configId)) return
   if (configId.value === organizationKeyConfigId) return yield* guardOrganization(body.value)
-  if (configId.value === personalKeyConfigId) return yield* guardPersonal(ctx, body.value)
+  if (configId.value === personalKeyConfigId) return yield* guardPersonal({ ctx, body: body.value })
   return
 })
 
@@ -124,29 +155,26 @@ interface StoredKey {
 }
 
 const organizationOfKey = (metadata: unknown): O.Option<string> => {
-  const row =
-    typeof metadata === "string"
-      ? O.flatMap(S.decodeUnknownOption(S.fromJsonString(S.Record(S.String, S.Unknown)))(metadata), record)
-      : record(metadata)
-  return O.flatMap(row, (fields) => text(fields, "organizationId"))
+  const fields = P.isString(metadata) ? StoredFields.decodeOption(metadata) : Fields.decodeUnknownOption(metadata)
+  return fields.pipe(O.flatMap((row) => Text.decodeUnknownOption(row["organizationId"])))
 }
 
-const findKey = (ctx: GenericEndpointContext, id: string) =>
+const findKey = (input: { readonly ctx: GenericEndpointContext; readonly id: string }) =>
   Effect.tryPromise({
     try: () =>
-      ctx.context.adapter.findOne<StoredKey>({
+      input.ctx.context.adapter.findOne<StoredKey>({
         model: keyTable,
-        where: [{ field: "id", value: id }]
+        where: [{ field: "id", value: input.id }]
       }),
     catch: () => refused("That key could not be read.")
-  })
+  }).pipe(Effect.map(O.fromNullishOr))
 
-const removeKey = (ctx: GenericEndpointContext, id: string) =>
+const removeKey = (input: { readonly ctx: GenericEndpointContext; readonly id: string }) =>
   Effect.tryPromise({
     try: () =>
-      ctx.context.adapter.delete({
+      input.ctx.context.adapter.delete({
         model: keyTable,
-        where: [{ field: "id", value: id }]
+        where: [{ field: "id", value: input.id }]
       }),
     catch: () => refused("That key could not be revoked.")
   })
@@ -154,24 +182,22 @@ const removeKey = (ctx: GenericEndpointContext, id: string) =>
 const adminRevoke = Effect.fnUntraced(function* (
   ctx: GenericEndpointContext
 ): Effect.fn.Return<{ readonly success: true } | undefined, HookRefused> {
-  const body = bodyOf(ctx.body)
+  const body = Fields.decodeUnknownOption(ctx.body)
   if (O.isNone(body)) return
-  const configId = text(body.value, "configId")
-  const keyId = text(body.value, "keyId")
+  const configId = Text.decodeUnknownOption(body.value["configId"])
+  const keyId = Text.decodeUnknownOption(body.value["keyId"])
   if (O.isNone(configId) || O.isNone(keyId) || configId.value !== personalKeyConfigId) return
-  const session = O.fromNullishOr(
-    yield* Effect.tryPromise({ try: () => getSessionFromCtx(ctx), catch: () => refused(signInFirst) })
-  )
+  const session = yield* signedInSession(ctx)
   if (O.isNone(session)) return
-  const key = O.fromNullishOr(yield* findKey(ctx, keyId.value))
+  const key = yield* findKey({ ctx, id: keyId.value })
   if (O.isNone(key) || key.value.referenceId === session.value.user.id) return
   if (key.value.configId !== personalKeyConfigId) return
   const organizationId = organizationOfKey(key.value.metadata)
   if (O.isNone(organizationId)) return
-  const member = yield* membership(ctx, session.value.user.id, organizationId.value)
+  const member = yield* membership({ ctx, userId: session.value.user.id, organizationId: organizationId.value })
   const role = roleOf(member)
-  if (O.isNone(role) || role.value !== "admin") return
-  yield* removeKey(ctx, keyId.value)
+  if (O.isNone(role) || role.value !== Role.Enum.admin) return
+  yield* removeKey({ ctx, id: keyId.value })
   return { success: true }
 })
 

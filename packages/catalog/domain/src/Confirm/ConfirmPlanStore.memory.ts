@@ -21,8 +21,8 @@ import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { StoredJsonChange } from "@inventory/catalog-contract/Import/values/Change.value"
 import type { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
+import { ownValue } from "@inventory/kernel/Invariant"
 
-import { ownValue } from "../internal/ownValue.ts"
 import { ConfirmPlan } from "../values/ConfirmPlan.value.ts"
 import { PlannedChange, PlannedRow } from "../values/PlannedRow.value.ts"
 import type { ConfirmPlanStoreShape } from "./ConfirmPlanStore.port.ts"

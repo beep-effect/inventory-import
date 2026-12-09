@@ -2,7 +2,7 @@
 type: Goal
 title: Blind secret capture
 description: Write new secrets straight to 1Password and return only the agreed receipt metadata.
-status: active
+status: done
 from: explorations/agent-autonomy
 ---
 
@@ -39,8 +39,8 @@ Generation, provider minting and browser capture store a new secret through the 
   `beep secrets generate-password` ([step 2](history/2026-12-05-step-2-native-generation.md)); `beep secrets capture-page` in the agent profile: OCR found the canary before capture and 0 times after, in the screenshot, DOM snapshot, accessibility tree, outerHTML, stdout and stderr ([step 3](history/2026-12-05-step-3-page-capture.md)).
 - [x] A local `zbarimg` test decodes a synthetic one-time-code QR seed and stores it with the same receipt. A pasted test canary is absent from Klipper after the clipboard fallback.
   `beep secrets import-qr` and both `beep secrets paste` routes; 0 canary hits in the live Klipper's history, clipboard and store ([step 4](history/2026-12-05-step-4-workstation-witness.md)). Prevention meets the clearing constraint ([decision](../../explorations/agent-autonomy/decisions/2026-12-05-preventing-the-clipboard-copy-meets-clearing-klipper.md)).
-- [ ] The redaction hook replaces planted secret-shaped tool output and preserves the agreed receipt fields. `bun run check:changed` passes for the commands and tests.
-  Met in part: `beep hook redact` replaced a planted canary in live Bash, Read and Grep output and kept the receipt ([step 5](history/2026-12-05-step-5-redaction-hook.md); failed calls excepted by [decision](../../explorations/agent-autonomy/decisions/2026-12-05-failed-tool-output-is-left-unredacted.md)). Open: `bun run check:changed` fails on errors `origin/main` already has, and `test/Hook.test.ts` was fixed after the last run and awaits hosted CI.
+- [x] The redaction hook replaces planted secret-shaped tool output and preserves the agreed receipt fields. `bun run check:changed` passes for the commands and tests.
+  `beep hook redact` replaced a planted canary in live Bash, Read and Grep output and kept the receipt ([step 5](history/2026-12-05-step-5-redaction-hook.md); failed calls excepted by [decision](../../explorations/agent-autonomy/decisions/2026-12-05-failed-tool-output-is-left-unredacted.md)). Hosted CI passed `test/Hook.test.ts` on #1385, and the checks pass on `main` with every command of the goal ([closeout](history/2026-12-09-closeout.md)).
 
 ## Decisions
 

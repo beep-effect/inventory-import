@@ -29,7 +29,7 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import type { XsdDatatype } from "@beep/vocabulary/Model"
+import type { Concept, XsdDatatype } from "@beep/vocabulary/Model"
 import { Deprecation, GistProperty, ParentLink, RangeTarget, Vocabulary } from "@beep/vocabulary/Model"
 import { RdfVocab } from "@beep/vocabulary/Rdf"
 
@@ -386,8 +386,13 @@ const retiredOnly: {
     )
 )
 
-/** The predicates of the OWL file, in the order section 6.3's table lists them. */
-const owlPredicates: ReadonlyArray<Iri> = [
+/**
+ * The predicates of the OWL file, in the order section 6.3's table lists them: the order a subject's statements are
+ * written in, and the only predicates the file may state.
+ *
+ * @category constants
+ */
+export const owlPredicates: ReadonlyArray<Iri> = [
   term("rdf", "type"),
   term("rdfs", "subClassOf"),
   term("rdfs", "subPropertyOf"),
@@ -400,13 +405,19 @@ const owlPredicates: ReadonlyArray<Iri> = [
   term("skos", "prefLabel"),
   term("skos", "altLabel"),
   term("skos", "definition"),
+  // Decision 33: a retired term's three statements. `owl:deprecated` is OWL's own annotation property.
   term("owl", "deprecated"),
   term("dcterms", "isReplacedBy"),
   term("skos", "historyNote")
 ]
 
-/** The predicates of the SKOS file, in the order section 6.3's table lists them. */
-const skosPredicates: ReadonlyArray<Iri> = [
+/**
+ * The predicates of the SKOS file, in the order section 6.3's table lists them: the order a subject's statements are
+ * written in, and the only predicates the file may state.
+ *
+ * @category constants
+ */
+export const skosPredicates: ReadonlyArray<Iri> = [
   term("rdf", "type"),
   term("owl", "versionIRI"),
   term("owl", "versionInfo"),
@@ -416,52 +427,58 @@ const skosPredicates: ReadonlyArray<Iri> = [
   term("skos", "notation"),
   term("skos", "inScheme"),
   term("skos", "topConceptOf"),
+  // Decision 33: the taxonomy alone says which codes are retired.
   term("owl", "deprecated"),
   term("dcterms", "isReplacedBy"),
   term("skos", "historyNote")
 ]
 
+/** A file's own part of its projection: its sections, in order, and the predicates they may state, in order. */
+type FileProjection = {
+  readonly sections: ReadonlyArray<ReadonlyArray<Triple>>
+  readonly predicates: ReadonlyArray<Iri>
+}
+
 /**
- * The OWL file (section 8): the document, the annotation properties it uses (four, and the two of a retirement when it
- * states one), the gist classes with their links and pairs, the vocabulary's classes and properties with each gist
- * property among those of its kind, and every concept as a named individual, typed by its class where it is also an
- * instance of one and is live.
- *
- * @category converting
+ * The projection of the vocabulary as one of its files: the header names the source, the prefixes are the context's,
+ * and the file's own rule gives the rest.
  */
-export const owlProjection: {
-  /**
-   * Data-last. Projecting the vocabulary as OWL.
-   *
-   * **Example** (Projecting the vocabulary as OWL)
-   *
-   * ```ts
-   * import * as Effect from "effect/Effect"
-   * import { threadContext } from "./Thread.rules.ts"
-   * import { ProjectContext, owlProjection } from "./Project.rules.ts"
-   *
-   * const context = ProjectContext.make(await Effect.runPromise(threadContext))
-   * owlProjection("packages/kernel/src/Terms.vocab.ts")(context).sections.length // => 7
-   * ```
-   */
+const vocabularyProjection = (
+  file: (vocabulary: Vocabulary) => FileProjection
+): {
   (source: string): (context: ProjectContext) => Projection
-  /**
-   * Data-first. Projecting the vocabulary as OWL.
-   *
-   * **Example** (Projecting the vocabulary as OWL)
-   *
-   * ```ts
-   * import * as Effect from "effect/Effect"
-   * import { threadContext } from "./Thread.rules.ts"
-   * import { ProjectContext, owlProjection } from "./Project.rules.ts"
-   *
-   * const context = ProjectContext.make(await Effect.runPromise(threadContext))
-   * owlProjection(context, "packages/kernel/src/Terms.vocab.ts").sections.length // => 7
-   * ```
-   */
   (context: ProjectContext, source: string): Projection
-} = dual(2, (context: ProjectContext, source: string): Projection => {
-  const { vocabulary } = context
+} =>
+  dual(2, (context: ProjectContext, source: string): Projection =>
+    Projection.make({
+      header: headerOf(context.vocabulary, source),
+      prefixes: ProjectContext.prefixesOf(context),
+      ...file(context.vocabulary)
+    })
+  )
+
+/** One concept of a scheme, with its IRI. */
+type ConceptAt = {
+  readonly subject: Iri
+  readonly scheme: string
+  readonly notation: string
+  readonly concept: Concept
+}
+
+/** The triples of every concept of every scheme, each as `of` says them, the concept's IRI given. */
+const conceptTriples: {
+  (of: (at: ConceptAt) => ReadonlyArray<Triple>): (vocabulary: Vocabulary) => ReadonlyArray<Triple>
+  (vocabulary: Vocabulary, of: (at: ConceptAt) => ReadonlyArray<Triple>): ReadonlyArray<Triple>
+} = dual(2, (vocabulary: Vocabulary, of: (at: ConceptAt) => ReadonlyArray<Triple>): ReadonlyArray<Triple> =>
+  A.flatMap(R.toEntries(vocabulary.schemes), ([scheme, entry]) =>
+    A.flatMap(R.toEntries(entry.concepts), ([notation, concept]) =>
+      of({ subject: conceptIri(vocabulary, scheme, notation), scheme, notation, concept })
+    )
+  )
+)
+
+/** The OWL file's sections and predicates, as `owlProjection` writes them. */
+const owlFile = (vocabulary: Vocabulary): FileProjection => {
   const inv = (key: string): Iri => `${vocabulary.namespace}${key}`
   const gist = (name: string): Iri => `${vocabulary.gist.namespace}${name}`
   const document = ontologyIri(vocabulary)
@@ -563,27 +580,20 @@ export const owlProjection: {
   // A retired concept is still an individual a stored code names: it stays a named individual and states its
   // retirement here as in the SKOS file (report 12 section 3). Its typing by the class it is also an instance of is a
   // class assertion, a logical axiom of OWL 2, so it goes with the others (decision 33).
-  const individuals = A.flatMap(R.toEntries(vocabulary.schemes), ([scheme, entry]) =>
-    A.flatMap(R.toEntries(entry.concepts), ([notation, concept]) => {
-      const subject = conceptIri(vocabulary, scheme, notation)
-      return [
-        link(subject, type, term("owl", "NamedIndividual")),
-        ...liveOrRetired(
-          subject,
-          concept.deprecation,
-          (successor) => conceptIri(vocabulary, scheme, successor),
-          () =>
-            O.match(concept.alsoInstanceOf, {
-              onNone: () => [],
-              onSome: (key) => [link(subject, type, inv(key))]
-            })
-        )
-      ]
-    })
-  )
-  return Projection.make({
-    header: headerOf(vocabulary, source),
-    prefixes: ProjectContext.prefixesOf(context),
+  const individuals = conceptTriples(vocabulary, ({ subject, scheme, concept }) => [
+    link(subject, type, term("owl", "NamedIndividual")),
+    ...liveOrRetired(
+      subject,
+      concept.deprecation,
+      (successor) => conceptIri(vocabulary, scheme, successor),
+      () =>
+        O.match(concept.alsoInstanceOf, {
+          onNone: () => [],
+          onSome: (key) => [link(subject, type, inv(key))]
+        })
+    )
+  ])
+  return {
     sections: [
       [...documentTriples(document, vocabulary), link(document, term("dcterms", "source"), vocabulary.gist.versionIri)],
       annotations,
@@ -594,8 +604,74 @@ export const owlProjection: {
       individuals
     ],
     predicates: owlPredicates
-  })
-})
+  }
+}
+
+/**
+ * The OWL file (section 8): the document, the annotation properties it uses (four, and the two of a retirement when it
+ * states one), the gist classes with their links and pairs, the vocabulary's classes and properties with each gist
+ * property among those of its kind, and every concept as a named individual, typed by its class where it is also an
+ * instance of one and is live.
+ *
+ * @category converting
+ */
+export const owlProjection: {
+  /**
+   * Data-last. Projecting the vocabulary as OWL.
+   *
+   * **Example** (Projecting the vocabulary as OWL)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import { threadContext } from "./Thread.rules.ts"
+   * import { ProjectContext, owlProjection } from "./Project.rules.ts"
+   *
+   * const context = ProjectContext.make(await Effect.runPromise(threadContext))
+   * owlProjection("packages/kernel/src/Terms.vocab.ts")(context).sections.length // => 7
+   * ```
+   */
+  (source: string): (context: ProjectContext) => Projection
+  /**
+   * Data-first. Projecting the vocabulary as OWL.
+   *
+   * **Example** (Projecting the vocabulary as OWL)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import { threadContext } from "./Thread.rules.ts"
+   * import { ProjectContext, owlProjection } from "./Project.rules.ts"
+   *
+   * const context = ProjectContext.make(await Effect.runPromise(threadContext))
+   * owlProjection(context, "packages/kernel/src/Terms.vocab.ts").sections.length // => 7
+   * ```
+   */
+  (context: ProjectContext, source: string): Projection
+} = vocabularyProjection(owlFile)
+
+/** The SKOS file's sections and predicates, as `skosProjection` writes them. */
+const skosFile = (vocabulary: Vocabulary): FileProjection => {
+  const inv = (key: string): Iri => `${vocabulary.namespace}${key}`
+  const type = term("rdf", "type")
+  // A retired scheme or concept keeps its notation, its scheme and its words, so a stored code still resolves; the
+  // taxonomy alone says which codes are retired (report 12 section 3).
+  const schemes = A.flatMap(R.toEntries(vocabulary.schemes), ([key, entry]) => [
+    link(inv(key), type, term("skos", "ConceptScheme")),
+    ...wordsOf(inv(key), entry),
+    ...liveOrRetired(inv(key), entry.deprecation, inv, () => [])
+  ])
+  const concepts = conceptTriples(vocabulary, ({ subject, scheme, notation, concept }) => [
+    link(subject, type, term("skos", "Concept")),
+    ...wordsOf(subject, concept),
+    literal(subject, term("skos", "notation"), notation, term("xsd", "string")),
+    link(subject, term("skos", "inScheme"), inv(scheme)),
+    link(subject, term("skos", "topConceptOf"), inv(scheme)),
+    ...retiredOnly(vocabulary, scheme, notation, concept.deprecation)
+  ])
+  return {
+    sections: [documentTriples(taxonomyIri(vocabulary), vocabulary), schemes, concepts],
+    predicates: skosPredicates
+  }
+}
 
 /**
  * The SKOS file (section 8): the document, the schemes, and each concept with its notation, its scheme and its words.
@@ -634,37 +710,7 @@ export const skosProjection: {
    * ```
    */
   (context: ProjectContext, source: string): Projection
-} = dual(2, (context: ProjectContext, source: string): Projection => {
-  const { vocabulary } = context
-  const inv = (key: string): Iri => `${vocabulary.namespace}${key}`
-  const type = term("rdf", "type")
-  // A retired scheme or concept keeps its notation, its scheme and its words, so a stored code still resolves; the
-  // taxonomy alone says which codes are retired (report 12 section 3).
-  const schemes = A.flatMap(R.toEntries(vocabulary.schemes), ([key, entry]) => [
-    link(inv(key), type, term("skos", "ConceptScheme")),
-    ...wordsOf(inv(key), entry),
-    ...liveOrRetired(inv(key), entry.deprecation, inv, () => [])
-  ])
-  const concepts = A.flatMap(R.toEntries(vocabulary.schemes), ([scheme, entry]) =>
-    A.flatMap(R.toEntries(entry.concepts), ([notation, concept]) => {
-      const subject = conceptIri(vocabulary, scheme, notation)
-      return [
-        link(subject, type, term("skos", "Concept")),
-        ...wordsOf(subject, concept),
-        literal(subject, term("skos", "notation"), notation, term("xsd", "string")),
-        link(subject, term("skos", "inScheme"), inv(scheme)),
-        link(subject, term("skos", "topConceptOf"), inv(scheme)),
-        ...retiredOnly(vocabulary, scheme, notation, concept.deprecation)
-      ]
-    })
-  )
-  return Projection.make({
-    header: headerOf(vocabulary, source),
-    prefixes: ProjectContext.prefixesOf(context),
-    sections: [documentTriples(taxonomyIri(vocabulary), vocabulary), schemes, concepts],
-    predicates: skosPredicates
-  })
-})
+} = vocabularyProjection(skosFile)
 
 /**
  * A graph as a file: one section, its predicates `rdf:type` and then the vocabulary's own properties by IRI.

@@ -1,5 +1,5 @@
 Package: @alchemy.run/domain
-Applies-to: vendor/alchemy/alchemy.run-domain-480c28e.tgz
+Applies-to: vendor/alchemy/alchemy.run-domain-bd9d55b.tgz
 Upstream: not yet reported
 Why: Live reads can put request tags, keys and invalid trace identifiers into telemetry.
 Remove-when: Live read spans use declared tags, omit the caller's key and validate trace parents.

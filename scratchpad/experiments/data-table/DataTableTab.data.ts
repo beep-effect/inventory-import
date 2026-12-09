@@ -1,5 +1,5 @@
 /**
- * Labels on the data-table tab buttons.
+ * Labels on the data table tab buttons.
  *
  * @packageDocumentation
  */

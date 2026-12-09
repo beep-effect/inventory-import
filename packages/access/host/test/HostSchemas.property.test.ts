@@ -9,6 +9,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import * as Formatter from "effect/Formatter"
 import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
@@ -162,7 +163,7 @@ describe("the sign-in rows' boundary values", () => {
         impersonatorName: null
       })
       expect(Redacted.value(session.token)).toBe("token-hidden")
-      expect(String(session.token)).not.toMatch(/hidden/)
+      expect(Formatter.format(session.token)).not.toMatch(/hidden/)
 
       const verification = yield* VerificationRow.decodeEffect({
         id: "ver_secret",
@@ -193,7 +194,8 @@ describe("the sign-in rows' boundary values", () => {
         role: null,
         banned: null,
         banReason: null,
-        banExpires: null
+        banExpires: null,
+        stripeCustomerId: null
       })
       expect(Redacted.value(user.email)).toBe("sam@hidden.test")
       const printedUser = yield* UnknownValue.FromJson.encodeEffect(user)

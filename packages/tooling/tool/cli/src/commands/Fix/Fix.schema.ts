@@ -58,6 +58,15 @@ export declare namespace SpanEdit {
   }
 }
 
+/** What a fix gives for one place, and a rewrite holds beside its law: where it stands, what it writes, its edits. */
+const draftFields = {
+  at: S.Natural.pipe(S.annotateKey({ description: "The offset the place stands at, in the text the fix read" })),
+  what: S.NonEmptyString.pipe(S.annotateKey({ description: "What is written, as a short clause for the report" })),
+  edits: S.NonEmptyArray(SpanEdit).pipe(
+    S.annotateKey({ description: "Every edit the place needs, each at offsets of the text the fix read" })
+  )
+}
+
 /**
  * What a fix gives for one place: the edits it needs, which the runner names by the fix's law
  *
@@ -69,13 +78,7 @@ export declare namespace SpanEdit {
  * @category models
  */
 export class RewriteDraft extends S.Opaque<RewriteDraft, { readonly brand: unique symbol }>()(
-  S.Struct({
-    at: S.Natural.pipe(S.annotateKey({ description: "The offset the place stands at, in the text the fix read" })),
-    what: S.NonEmptyString.pipe(S.annotateKey({ description: "What is written, as a short clause for the report" })),
-    edits: S.NonEmptyArray(SpanEdit).pipe(
-      S.annotateKey({ description: "Every edit the place needs, each at offsets of the text the fix read" })
-    )
-  }).pipe(
+  S.Struct(draftFields).pipe(
     $I.annotate("RewriteDraft", {
       description: "What a fix gives for one place: the edits it needs, which the runner names by the fix's law"
     })
@@ -107,11 +110,7 @@ export declare namespace RewriteDraft {
 export class Rewrite extends S.Opaque<Rewrite, { readonly brand: unique symbol }>()(
   S.Struct({
     law: S.NonEmptyString.pipe(S.annotateKey({ description: "The check name of the law whose fix made it" })),
-    at: S.Natural.pipe(S.annotateKey({ description: "The offset the place stands at, in the text the fix read" })),
-    what: S.NonEmptyString.pipe(S.annotateKey({ description: "What is written, as a short clause for the report" })),
-    edits: S.NonEmptyArray(SpanEdit).pipe(
-      S.annotateKey({ description: "Every edit the place needs, each at offsets of the text the fix read" })
-    )
+    ...draftFields
   }).pipe(
     $I.annotate("Rewrite", {
       description: "The edits one place needs, named by the law whose fix made them, written together or not at all"

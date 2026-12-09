@@ -9,10 +9,12 @@
 
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
+import * as Match from "effect/Match"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as Str from "effect/String"
 
-import type { ParseResult } from "oxc-parser"
+import type { BindingPattern, BindingRestElement, ParamPattern, ParseResult } from "oxc-parser"
 import { parseSync } from "oxc-parser"
 
 import type { IdiomScanSource } from "./IdiomHook.schema.ts"
@@ -142,3 +144,38 @@ export const writtenFragments = (input: IdiomHookInput): O.Option<A.NonEmptyRead
     Edit: (edit) => O.some(A.of(edit.tool_input.new_string)),
     Write: () => O.none()
   })
+
+/**
+ * The names a binding introduces: an identifier's, and every name inside an object or array pattern, a default, a rest
+ * element or a constructor's parameter property.
+ *
+ * **Example** (Reading the names a destructuring binds)
+ *
+ * ```ts
+ * import { parseSync } from "oxc-parser"
+ * import { bindingNames } from "./IdiomHook.rules.ts"
+ *
+ * const [statement] = parseSync("a.ts", "const { a, b: [c, ...d] = [] } = x").program.body
+ * statement?.type === "VariableDeclaration" ? bindingNames(statement.declarations[0]?.id ?? null) : []
+ * // => ["a", "c", "d"]
+ * ```
+ *
+ * @category getters
+ */
+export const bindingNames = (node: BindingPattern | BindingRestElement | ParamPattern | null): ReadonlyArray<string> =>
+  P.isNull(node)
+    ? []
+    : Match.value(node).pipe(
+        Match.discriminators("type")({
+          Identifier: (binding) => [binding.name],
+          ArrayPattern: (binding) => A.flatMap(binding.elements, bindingNames),
+          ObjectPattern: (binding) =>
+            A.flatMap(binding.properties, (property) =>
+              bindingNames(property.type === "RestElement" ? property.argument : property.value)
+            ),
+          AssignmentPattern: (binding) => bindingNames(binding.left),
+          RestElement: (binding) => bindingNames(binding.argument),
+          TSParameterProperty: (binding) => bindingNames(binding.parameter)
+        }),
+        Match.exhaustive
+      )

@@ -5,7 +5,6 @@
  */
 
 import * as Effect from "effect/Effect"
-import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
 
@@ -119,45 +118,6 @@ export declare namespace Event {
  *
  * @category combinators
  */
-export const evolve: {
-  /**
-   * Data-last. Set the other arguments before supplying the input.
-   *
-   * **Example** (Advance the review change)
-   *
-   * ```ts
-   * import * as O from "effect/Option"
-   * import { RowId } from "@inventory/catalog-contract/values/RowId.id"
-   * import { Event, evolve } from "@inventory/catalog-domain/Import/events/ActCounted.event"
-   * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
-   *
-   * const before = ImportState.Open.make({ organizationId: "org-1", rows: 2, columns: "{}" })
-   * const event = Event.make({change: 3, step: "s-3", row: RowId.make("row-2"), label: "Keep", holds: O.some(3), by: "ana", actor: "ana", flags: "{}", madeOn: 0})
-   * const after = evolve(event)(before)
-   *
-   * ImportState.guards.Open(after) && after.changes // => 3
-   * ```
-   */
-  (e: Event): (s: ImportState.State) => ImportState.State
-  /**
-   * Data-first. Pass the input before the other arguments.
-   *
-   * **Example** (Advance the review change)
-   *
-   * ```ts
-   * import * as O from "effect/Option"
-   * import { RowId } from "@inventory/catalog-contract/values/RowId.id"
-   * import { Event, evolve } from "@inventory/catalog-domain/Import/events/ActCounted.event"
-   * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
-   *
-   * const before = ImportState.Open.make({ organizationId: "org-1", rows: 2, columns: "{}" })
-   * const event = Event.make({change: 3, step: "s-3", row: RowId.make("row-2"), label: "Keep", holds: O.some(3), by: "ana", actor: "ana", flags: "{}", madeOn: 0})
-   * const after = evolve(before, event)
-   *
-   * ImportState.guards.Open(after) && after.changes // => 3
-   * ```
-   */
-  (s: ImportState.State, e: Event): ImportState.State
-} = dual(2, (s: ImportState.State, e: Event): ImportState.State =>
-  ImportState.guards.Open(s) ? ImportState.Open.make(Struct.assign(s, { changes: e.change })) : s
+export const evolve = ImportState.whileOpen((s, e: Event): ImportState.State =>
+  ImportState.Open.make(Struct.assign(s, { changes: e.change }))
 )

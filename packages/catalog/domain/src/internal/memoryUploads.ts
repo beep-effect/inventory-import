@@ -22,6 +22,7 @@ import { StagedHeadJson } from "@inventory/catalog-contract/Staging/values/Stage
 import type { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
+import { ownValue } from "@inventory/kernel/Invariant"
 import type { Member } from "@inventory/kernel/Member"
 
 import type { CatalogState } from "../Catalog.memory.ts"
@@ -33,7 +34,6 @@ import { abandonedAfter } from "../Staging/Upload.rules.ts"
 import { uploadedLine } from "../Staging/UploadActivity.rules.ts"
 import type { TwinParts } from "./memoryState.ts"
 import { line } from "./memoryState.ts"
-import { ownValue } from "./ownValue.ts"
 
 /**
  * Build the in-memory operations for receiving and staging file pieces.

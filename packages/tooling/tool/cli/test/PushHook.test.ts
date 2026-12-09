@@ -232,9 +232,9 @@ describe("the push guard program", () => {
           yield* Ref.update(asked, A.append(directory))
           return directory === "/main-checkout" ? O.some("main") : O.some("feat/x")
         }),
-        tagsIn: Effect.fn("test.tagsIn")(function* ({ names }: TagQuery): Effect.fn.Return<ReadonlyArray<string>> {
-          return A.filter(names, (name) => name === "nightly")
-        })
+        tagsIn: Effect.fn("test.tagsIn")(({ names }: TagQuery) =>
+          Effect.succeed(A.filter(names, (name) => name === "nightly"))
+        )
       })
       const run = (stdin: string) => pushHookOutput(stdin, HOME).pipe(Effect.provideService(CheckedOut, checkedOut))
       const onMain = yield* run(payload("git push", "/main-checkout"))

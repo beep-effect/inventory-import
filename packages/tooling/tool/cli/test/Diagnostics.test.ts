@@ -25,6 +25,7 @@ import {
   directiveLines
 } from "../src/commands/Laws/Diagnostics.check.ts"
 import { diagnosticDirective } from "../src/commands/Scratch/ScratchTemplates.data.ts"
+import { directives } from "./support/diagnostics.ts"
 import type { Tree } from "./support/tree.ts"
 import { inTree, json, onMain, printed } from "./support/tree.ts"
 
@@ -43,13 +44,6 @@ const inRepository = Effect.fn("inRepository")(function* (
 })
 
 const off = `// ${diagnosticDirective} strictEffectProvide:off\nconst a = 1\n// ${diagnosticDirective}-next-line floatingEffect:off\nconst b = 2\nconst said = "${diagnosticDirective} schemaSync:off"\n`
-
-/** `count` directives, two on each line, so a law that counts lines would count half. */
-const directives = (count: number) =>
-  A.join(
-    A.makeBy(count, (i) => `/* ${diagnosticDirective} floatingEffect:off */ export const a${i} = ${i}\n`),
-    ""
-  )
 
 const listed = "packages/x/src/listed.ts"
 const ledger = (entries: Readonly<Record<string, number>>) => ({ [diagnosticsLedger]: json(entries) })

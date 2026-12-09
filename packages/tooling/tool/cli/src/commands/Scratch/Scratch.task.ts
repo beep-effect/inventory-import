@@ -45,6 +45,7 @@ import { err, out } from "../../Report.schema.ts"
 import { entriesOf, objectOf, renderObject } from "../../Sync.rules.ts"
 import { PathCover, collapsedLine, decodeJsonc } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
+import { plural } from "../../internal/reportFormatting.ts"
 import { CivilDay } from "../../internal/time.ts"
 import {
   diagnosticLines,
@@ -1058,11 +1059,6 @@ export declare namespace EndedLogLine {
  * @category converting
  */
 export const readLogLine = (line: string): O.Option<Ended> => EndedLogLine.decodeOption(line)
-
-const plural: {
-  (one: string, many: string): (count: number) => string
-  (count: number, one: string, many: string): string
-} = dual(3, (count: number, one: string, many: string): string => `${count} ${count === 1 ? one : many}`)
 
 const refuse: {
   (message: string): (path: string) => RepoError

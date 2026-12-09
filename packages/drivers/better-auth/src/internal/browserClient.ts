@@ -25,9 +25,6 @@ import type { BrowserClient } from "../BetterAuthClient.service.ts"
 /** What the client is made with: nothing in the browser; a test names an address and a fetch of its own. */
 type ClientOptions = Pick<NonNullable<Parameters<typeof createAuthClient>[0]>, "baseURL" | "fetchOptions">
 
-/** A provider the sign-in page can start. */
-export type SocialProviderName = "google" | "microsoft"
-
 const pageHeaders: NonNullable<ClientOptions["fetchOptions"]> = {
   onRequest: (context) => {
     for (const [name, value] of R.toEntries(browserZoneHeaders(false))) context.headers.set(name, value)
@@ -83,20 +80,17 @@ export const passkeys = {
  * @category constants
  */
 export const socialSignIn = {
-  start: (provider: SocialProviderName) => native.signIn.social({ provider, callbackURL: "/", errorCallbackURL: "/" })
+  start: native.signIn.social
 }
 
 /**
- * Show Google One Tap for a configured client id. A dismissed prompt resolves and leaves the page where it is.
+ * A client with Google One Tap for a configured client id. Its `oneTap` shows the prompt; a dismissed prompt resolves
+ * and leaves the page where it is.
  *
  * @category constructors
  */
-export const promptGoogle = (clientId: string) =>
+export const googleOneTapClient = (clientId: string) =>
   createAuthClient({
     fetchOptions: pageHeaders,
     plugins: [oneTapClient({ clientId })]
-  }).oneTap({
-    callbackURL: "/",
-    cancelOnTapOutside: true,
-    onPromptNotification: () => undefined
   })

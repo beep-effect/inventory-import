@@ -28,7 +28,8 @@ import type { Review } from "@inventory/catalog-domain/Review/Review.rules"
 import { noHistory, review } from "@inventory/catalog-domain/Review/Review.rules"
 
 import { cost, digits } from "../support/cost.ts"
-import { stage, textFile } from "../support/files.ts"
+import { textFile } from "../support/files.ts"
+import { stage } from "../support/stage.ts"
 
 const head =
   "sku,name,description,category,uom,unit_cost,quantity_on_hand,reorder_point,is_active,lot_tracked,tags,first_received_on,discontinued_on,dimensions,vendors"
@@ -203,7 +204,8 @@ describe("an edit of one item", () => {
     reorderPoint: null,
     stocking: { kind: "Active" },
     lotTracked: false,
-    firstReceivedOn: null
+    firstReceivedOn: null,
+    aisleLabel: null
   }
   // The request field a refused edit names, or "accepted".
   const refusedOn = (sent: unknown) =>

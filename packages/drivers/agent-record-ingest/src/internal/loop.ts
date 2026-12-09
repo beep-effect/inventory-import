@@ -8,7 +8,6 @@
 
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import * as Redacted from "effect/Redacted"
 import * as Str from "effect/String"
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder"
 import * as HttpApiError from "effect/http-api/HttpApiError"
@@ -26,7 +25,7 @@ import {
 } from "@beep/agent-record-model/ReplayCandidate"
 
 import type { IngestBindings } from "./bucket.ts"
-import { authorizeCredential, listKeys } from "./bucket.ts"
+import { authorizeBearer, listKeys } from "./bucket.ts"
 
 const failed = () => HttpApiError.InternalServerError.make({})
 
@@ -37,17 +36,7 @@ const failed = () => HttpApiError.InternalServerError.make({})
  */
 export const loopHandlers = (env: IngestBindings) => {
   const bucket = env.EVIDENCE
-  const authorize = Effect.fn("loop.authorize")(function* (
-    header: string | undefined
-  ): Effect.fn.Return<void, HttpApiError.Unauthorized | HttpApiError.InternalServerError> {
-    const secret = O.fromUndefinedOr(env.AGENT_LOOP).pipe(O.filter(Str.isNonEmpty))
-    const authorization = O.fromUndefinedOr(header)
-    if (O.isNone(secret) || O.isNone(authorization)) return yield* HttpApiError.Unauthorized.make({})
-    yield* authorizeCredential({
-      expected: Redacted.make(`Bearer ${secret.value}`),
-      supplied: Redacted.make(authorization.value)
-    })
-  })
+  const authorize = authorizeBearer({ name: "loop.authorize", secret: env.AGENT_LOOP })
   const marked = (key: string) =>
     Effect.tryPromise({ try: () => bucket.head(key), catch: failed }).pipe(
       Effect.map((object) => O.isSome(O.fromNullOr(object)))

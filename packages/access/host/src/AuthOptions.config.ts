@@ -35,6 +35,7 @@ import { verifyPassword } from "better-auth/crypto"
 import { lastLoginMethod } from "better-auth/plugins"
 import { emailOTP } from "better-auth/plugins/email-otp"
 import { haveIBeenPwned } from "better-auth/plugins/haveibeenpwned"
+import type { OrganizationOptions } from "better-auth/plugins/organization"
 import { organization } from "better-auth/plugins/organization"
 import { memberAc, ownerAc } from "better-auth/plugins/organization/access"
 
@@ -52,10 +53,8 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { authRefusalBook } from "@inventory/access-contract/Session/AuthRefusal.catalog"
 import { AuthRefusalCode } from "@inventory/access-contract/Session/values/AuthRefusalCode.value"
 import { ReaderSettings, ZoneName } from "@inventory/access-contract/Session/values/ReaderSettings.value"
-import {
-  SignInCodeUndelivered,
-  type SignInCodeDeliveryShape
-} from "@inventory/access-domain/Session/SignInCodeDelivery.port"
+import type { SignInCodeDeliveryShape } from "@inventory/access-domain/Session/SignInCodeDelivery.port"
+import { SignInCodeUndelivered } from "@inventory/access-domain/Session/SignInCodeDelivery.port"
 import { signUpClosedMessage } from "@inventory/access-domain/Session/SignUp.rules"
 import { InvitationMessage } from "@inventory/access-domain/Session/values/InvitationMessage.value"
 import { SignInCodeMessage } from "@inventory/access-domain/Session/values/SignInCode.value"
@@ -66,7 +65,9 @@ import { Role } from "@inventory/kernel/Role"
 import type { AuthPluginDeclaration } from "./AuthComposition.config.ts"
 import { PluginStores, withDeclared } from "./AuthComposition.config.ts"
 import { definedRoleLimits } from "./DefinedRole.config.ts"
-import { type SocialProviders, socialAuthOptions } from "./SocialSignIn.config.ts"
+import type { SocialProviders } from "./SocialSignIn.config.ts"
+import { socialAuthOptions } from "./SocialSignIn.config.ts"
+import { ssoSession } from "./SsoSession.config.ts"
 import { isHandoffSession } from "./internal/handoffSession.ts"
 import { $I } from "./internal/identity.ts"
 
@@ -348,6 +349,68 @@ export const refusalTranslations = {
   }
 } satisfies Record<Shipped, Record<string, string>>
 
+/**
+ * A password or provider session opens in the person's earliest organisation. An SSO callback does not use this: it
+ * names the provider's organization or it is refused.
+ */
+const earliestOrganizationSession = <Session extends { readonly token: string; readonly userId: string }>(input: {
+  readonly session: Session
+  readonly adapter: GenericEndpointContext["context"]["adapter"]
+}): Effect.Effect<{ readonly data: Session & { readonly activeOrganizationId: string } } | undefined> =>
+  isHandoffSession(input.session.token)
+    ? Effect.undefined
+    : authCall({
+        call: "BetterAuth.earliestMembership",
+        run: () =>
+          input.adapter.findMany<unknown>({
+            model: "member",
+            where: [{ field: "userId", value: input.session.userId }],
+            sortBy: { field: "createdAt", direction: "asc" },
+            limit: 1
+          })
+      }).pipe(
+        Effect.flatMap(earliestOrganization),
+        // Nobody's member yet, or their earliest membership did not decode: Better Auth wants undefined back when
+        // there is nothing to change, and the session opens in no organization.
+        Effect.flatMap(
+          O.match({
+            onNone: () => Effect.undefined,
+            onSome: (organizationId) =>
+              Effect.succeed({ data: { ...input.session, activeOrganizationId: organizationId } })
+          })
+        )
+      )
+
+/**
+ * The organization a new session opens in: an SSO callback's provider organization, or else the person's earliest.
+ * A failed read of a stored row is a defect that names the call.
+ */
+const openingSession = <Session extends { readonly token: string; readonly userId: string }>(input: {
+  readonly session: Session
+  readonly context: GenericEndpointContext | null
+}): Effect.Effect<{ readonly data: Session & { readonly activeOrganizationId: string } } | undefined, HookRefused> =>
+  O.match(O.fromNullishOr(input.context), {
+    // No request behind it (Better Auth's own bookkeeping): the session is left as it is.
+    onNone: () => Effect.undefined,
+    onSome: (endpoint) =>
+      ssoSession({
+        session: input.session,
+        context: endpoint,
+        findOne: (query) =>
+          authCall({
+            call: "BetterAuth.ssoSessionRow",
+            run: () => endpoint.context.adapter.findOne<unknown>({ model: query.model, where: [...query.where] })
+          })
+      }).pipe(
+        Effect.flatMap(
+          O.match({
+            onNone: () => earliestOrganizationSession({ session: input.session, adapter: endpoint.context.adapter }),
+            onSome: Effect.succeed
+          })
+        )
+      )
+  })
+
 /** Seven days, then sign in again; the expiry moves forward once a day while the person keeps using the app. */
 const sessionExpiry = Duration.days(7)
 const sessionRenewalAge = Duration.days(1)
@@ -450,10 +513,6 @@ export const authRules = (input: AuthRulesInput) => {
     backgroundTasks: O.map(settings.backgroundTasks, (handler) => ({ handler }))
   })
   const window = Duration.toSeconds(sharedRateLimit.window)
-  const providers = O.match(O.fromUndefinedOr(settings.providers), {
-    onNone: () => ({ google: O.none(), microsoft: O.none() }),
-    onSome: (configured) => configured
-  })
   return {
     appName: "Inventory",
     // SDK messages can embed an email, and their arguments can hold raw driver errors.
@@ -515,7 +574,7 @@ export const authRules = (input: AuthRulesInput) => {
     // OpenTelemetry instrumentation does nothing inside a Worker (the `workerd` build of @better-auth/core has no
     // tracer), so the spans the telemetry sees around sign-in are the app's own (`BetterAuth.handle`, `BetterAuth.session`).
     telemetry: { enabled: false },
-    ...socialAuthOptions(providers),
+    ...socialAuthOptions(O.fromUndefinedOr(settings.providers)),
     emailAndPassword: {
       enabled: true,
       autoSignIn: true,
@@ -580,39 +639,9 @@ export const authRules = (input: AuthRulesInput) => {
       },
       session: {
         create: {
-          // A new session opens in the person's earliest organisation, so the app has a tenant from the first
-          // request. They switch with the plugin's `set-active`, which checks membership on the server.
-          before: (session, context) =>
-            hook(
-              isHandoffSession(session.token)
-                ? Effect.undefined
-                : O.match(O.fromNullishOr(context), {
-                    // No request behind it (Better Auth's own bookkeeping): the session is left as it is.
-                    onNone: () => Effect.undefined,
-                    onSome: ({ context: { adapter } }) =>
-                      authCall({
-                        call: "BetterAuth.earliestMembership",
-                        run: () =>
-                          adapter.findMany<unknown>({
-                            model: "member",
-                            where: [{ field: "userId", value: session.userId }],
-                            sortBy: { field: "createdAt", direction: "asc" },
-                            limit: 1
-                          })
-                      }).pipe(
-                        Effect.flatMap(earliestOrganization),
-                        // Nobody's member yet, or their earliest membership did not decode: Better Auth wants undefined
-                        // back when there is nothing to change, and the session opens in no organization.
-                        Effect.flatMap(
-                          O.match({
-                            onNone: () => Effect.undefined,
-                            onSome: (organizationId) =>
-                              Effect.succeed({ data: { ...session, activeOrganizationId: organizationId } })
-                          })
-                        )
-                      )
-                  })
-            )
+          // An SSO callback opens the provider's organization. Every other new session opens in the earliest
+          // organisation. They switch with the plugin's `set-active`, which checks membership on the server.
+          before: (session, context) => hook(openingSession({ session, context }))
         }
       }
     },
@@ -661,7 +690,7 @@ export const authRules = (input: AuthRulesInput) => {
         organizationHooks: {
           beforeAddMember: ({ member, user }) => hook(Effect.succeed({ data: { ...member, name: user.name } }))
         },
-        ...invitationSender(O.flatten(O.fromUndefinedOr(settings.outbound)))
+        ...invitationSender(O.fromUndefinedOr(settings.outbound).pipe(O.flatten))
       }),
       definedRoleLimits,
       // The way a person last signed in, in a cookie the sign-in page reads: written only by a request that opened a
@@ -780,13 +809,15 @@ const invitationMail = ({
   )
 
 /** `sendInvitationEmail` when a delivery is configured, and nothing when this construction sends no mail. */
-const invitationSender = (outbound: O.Option<SignInCodeDeliveryShape>) =>
-  O.match(outbound, {
-    onNone: () => ({}),
-    onSome: (delivery) => ({
-      sendInvitationEmail: (data: InvitationMail) => hook(invitationMail({ delivery, data }))
-    })
-  })
+const sendInvitation =
+  (delivery: SignInCodeDeliveryShape): NonNullable<OrganizationOptions["sendInvitationEmail"]> =>
+  (data) =>
+    hook(invitationMail({ delivery, data }))
+
+const invitationSender = (
+  outbound: O.Option<SignInCodeDeliveryShape>
+): Pick<OrganizationOptions, "sendInvitationEmail"> =>
+  R.getSomes({ sendInvitationEmail: O.map(outbound, sendInvitation) })
 
 const whenVerified = ({
   delivery,
@@ -797,18 +828,22 @@ const whenVerified = ({
   readonly delivery: SignInCodeDeliveryShape
   readonly data: { readonly email: string; readonly otp: string }
   readonly accounts: O.Option<AccountLookup>
-  readonly withheld: string
+  readonly withheld: Effect.Effect<void>
 }) =>
   O.match(accounts, {
     onNone: () => Effect.logWarning("A code was asked for outside a request; nothing was sent"),
     onSome: (lookup) =>
       verifiedAccount({ accounts: lookup, email: data.email }).pipe(
-        Effect.flatMap((verified) => (verified ? handedCode({ delivery, data }) : Effect.logInfo(withheld)))
+        Effect.flatMap((verified) => (verified ? handedCode({ delivery, data }) : withheld))
       )
   })
 
-const signInWithheld = "A sign-in code was asked for an account whose address is not verified; nothing was sent"
-const resetWithheld = "A reset code was asked for an account whose address is not verified; nothing was sent"
+const signInWithheld = Effect.logInfo(
+  "A sign-in code was asked for an account whose address is not verified; nothing was sent"
+)
+const resetWithheld = Effect.logInfo(
+  "A reset code was asked for an account whose address is not verified; nothing was sent"
+)
 
 const signInCodeSent = ({
   delivery,

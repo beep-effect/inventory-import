@@ -197,6 +197,15 @@ describe("vendor alchemy, what asks for the files", () => {
         `{\n  "overrides": {\n    "@alchemy.run/sql": "file:vendor/alchemy/alchemy.run-sql-449ba5c.tgz",\n    "z": "1"\n  }\n}\n`
       )
     )
+    // The root asks for what it uses itself as a workspace does; its override, a file, is left as it is.
+    expect(
+      workspaceWritten({
+        raw: '{"devDependencies": {"@alchemy.run/sql": "2.0.0-1234567"}, "overrides": {"@alchemy.run/sql": "file:vendor/alchemy/x.tgz"}}',
+        pin
+      })
+    ).toBe(
+      '{"devDependencies": {"@alchemy.run/sql": "2.0.0-449ba5c"}, "overrides": {"@alchemy.run/sql": "file:vendor/alchemy/x.tgz"}}'
+    )
     expect(workspaceWritten({ raw: '{"dependencies": {"@alchemy.run/sql": "1.0.0-1234567"}}', pin })).toBe(
       '{"dependencies": {"@alchemy.run/sql": "2.0.0-449ba5c"}}'
     )
@@ -235,7 +244,8 @@ describe("vendor alchemy, the check", () => {
         kept: [{ file: source.file, sha256: Str.repeat(64)("c"), integrity: "sha512-other" }],
         root: {
           overrides: { "@alchemy.run/sql": "it's", other: "file:vendor/alchemy/other.tgz" },
-          patchedDependencies: { "@alchemy.run/sql@vendor/alchemy/alchemy.run-sql-1234567.tgz": "a.patch" }
+          patchedDependencies: { "@alchemy.run/sql@vendor/alchemy/alchemy.run-sql-1234567.tgz": "a.patch" },
+          devDependencies: { "@alchemy.run/sql": "2.0.0-1234567" }
         },
         workspaces: [{ path: "packages/a/package.json", manifest: { dependencies: { "@alchemy.run/sql": "1.0.0" } } }],
         lock: `${entry}\nhttps://pkg.alchemy.run\n"vendor/alchemy/gone.tgz"`,
@@ -247,6 +257,7 @@ describe("vendor alchemy, the check", () => {
       `package.json: overrides[@alchemy.run/sql] is "it's", not 'file:vendor/alchemy/alchemy.run-sql-449ba5c.tgz'`,
       "package.json: overrides[other] names a file of a package that is not pinned",
       "package.json: patchedDependencies names @alchemy.run/sql@vendor/alchemy/alchemy.run-sql-1234567.tgz, which is not the pinned build: bun installs @alchemy.run/sql unpatched. `bun run beep patches check` says what to do with its patches",
+      "package.json: asks for @alchemy.run/sql 2.0.0-1234567, not 2.0.0-449ba5c",
       "packages/a/package.json: asks for @alchemy.run/sql 1.0.0, not 2.0.0-449ba5c",
       "bun.lock: names pkg.alchemy.run, so an install would fetch from the registry",
       "bun.lock: names vendor/alchemy/gone.tgz, which is not the pinned build",

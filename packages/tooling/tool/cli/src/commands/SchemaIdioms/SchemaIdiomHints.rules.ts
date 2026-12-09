@@ -48,21 +48,18 @@ import * as Str from "effect/String"
 
 import type {
   Argument,
-  BindingPattern,
-  BindingRestElement,
   CallExpression,
   Expression,
   Node,
   ObjectExpression,
   ObjectProperty,
-  ParamPattern,
   ParseResult,
   Program,
   Statement
 } from "oxc-parser"
 import { visitorKeys } from "oxc-parser"
 
-import { parseIdiomSource } from "../IdiomHook/IdiomHook.rules.ts"
+import { bindingNames, parseIdiomSource } from "../IdiomHook/IdiomHook.rules.ts"
 import { syntaxNodeTypes } from "../Laws/internal/tryCode.ts"
 import type { SchemaIdiomHintInput, SchemaIdiomTell, SchemaPrimitiveHead } from "./SchemaIdiomHints.schema.ts"
 import { HintablePath, SchemaIdiomHint } from "./SchemaIdiomHints.schema.ts"
@@ -137,8 +134,6 @@ type TextSpan = {
   readonly end: number
 }
 
-type BindingNode = BindingPattern | BindingRestElement | ParamPattern
-
 /**
  * Whether a path is a TypeScript source file the hint reads: `.ts`, `.tsx`,
  * `.mts` or `.cts`, and not a declaration, generated or test file.
@@ -173,25 +168,24 @@ const isObjectExpression = (expression: Expression): expression is ObjectExpress
 
 const isCallExpression = (expression: Expression): expression is CallExpression => expression.type === "CallExpression"
 
-const isAlias: {
+/** A check of an expression that, under its brackets, is a name `named` accepts in the scope. */
+interface NameCheck {
   (scope: ScanScope): (expression: Expression) => boolean
   (expression: Expression, scope: ScanScope): boolean
-} = dual(2, (expression: Expression, scope: ScanScope): boolean => {
-  const node = unwrap(expression)
-  return node.type === syntaxNodeTypes.Identifier && HashSet.has(scope.aliases, node.name)
-})
+}
 
-const isIdentityComposer: {
-  (scope: ScanScope): (expression: Expression) => boolean
-  (expression: Expression, scope: ScanScope): boolean
-} = dual(2, (expression: Expression, scope: ScanScope): boolean => {
-  const node = unwrap(expression)
-  return (
-    node.type === syntaxNodeTypes.Identifier &&
-    Str.startsWith(IDENTITY_COMPOSER_PREFIX)(node.name) &&
-    scope.boundOnce(node.name)
-  )
-})
+/** The check of an expression that is a name `named` accepts in the scope. */
+const nameCheck = (named: (name: string, scope: ScanScope) => boolean): NameCheck =>
+  dual(2, (expression: Expression, scope: ScanScope): boolean => {
+    const node = unwrap(expression)
+    return node.type === syntaxNodeTypes.Identifier && named(node.name, scope)
+  })
+
+const isAlias = nameCheck((name, scope) => HashSet.has(scope.aliases, name))
+
+const isIdentityComposer = nameCheck(
+  (name, scope) => Str.startsWith(IDENTITY_COMPOSER_PREFIX)(name) && scope.boundOnce(name)
+)
 
 const calleeMember = (call: CallExpression): O.Option<readonly [object: Expression, name: string]> => {
   const callee = unwrap(call.callee)
@@ -312,24 +306,6 @@ const fieldsOf: {
 
 const isFieldProperty = (property: ObjectExpression["properties"][number]): property is ObjectProperty =>
   property.type === syntaxNodeTypes.Property && property.kind === "init" && !property.method && !property.computed
-
-const boundNames = (node: BindingNode | null): ReadonlyArray<string> =>
-  P.isNull(node)
-    ? A.empty()
-    : Match.type<BindingNode>().pipe(
-        Match.discriminators("type")({
-          Identifier: (binding) => A.of(binding.name),
-          ObjectPattern: (binding) =>
-            A.flatMap(binding.properties, (property) =>
-              property.type === "RestElement" ? boundNames(property.argument) : boundNames(property.value)
-            ),
-          ArrayPattern: (binding) => A.flatMap(binding.elements, boundNames),
-          AssignmentPattern: (binding) => boundNames(binding.left),
-          RestElement: (binding) => boundNames(binding.argument),
-          TSParameterProperty: (binding) => boundNames(binding.parameter)
-        }),
-        Match.exhaustive
-      )(node)
 
 const occurrences = (names: Iterable<string>): HashMap.HashMap<string, number> =>
   Iterable.reduce(names, HashMap.empty<string, number>(), (counts, name) =>
@@ -540,21 +516,21 @@ function* syntaxNodes(program: Program): Generator<Node> {
 const bindingsAt = (node: Node): ReadonlyArray<string> =>
   Match.value(node).pipe(
     Match.discriminators("type")({
-      VariableDeclarator: ({ id }) => boundNames(id),
-      ClassDeclaration: ({ id }) => boundNames(id),
-      ClassExpression: ({ id }) => boundNames(id),
-      TSImportEqualsDeclaration: ({ id }) => boundNames(id),
-      TSEnumDeclaration: ({ id }) => boundNames(id),
-      FunctionDeclaration: ({ id, params }) => A.appendAll(boundNames(id), A.flatMap(params, boundNames)),
-      FunctionExpression: ({ id, params }) => A.appendAll(boundNames(id), A.flatMap(params, boundNames)),
-      TSDeclareFunction: ({ id, params }) => A.appendAll(boundNames(id), A.flatMap(params, boundNames)),
-      TSEmptyBodyFunctionExpression: ({ params }) => A.flatMap(params, boundNames),
-      ArrowFunctionExpression: ({ params }) => A.flatMap(params, boundNames),
-      CatchClause: ({ param }) => boundNames(param),
-      ImportSpecifier: ({ local }) => boundNames(local),
-      ImportDefaultSpecifier: ({ local }) => boundNames(local),
-      ImportNamespaceSpecifier: ({ local }) => boundNames(local),
-      TSModuleDeclaration: ({ id }) => (id.type === syntaxNodeTypes.Identifier ? boundNames(id) : [])
+      VariableDeclarator: ({ id }) => bindingNames(id),
+      ClassDeclaration: ({ id }) => bindingNames(id),
+      ClassExpression: ({ id }) => bindingNames(id),
+      TSImportEqualsDeclaration: ({ id }) => bindingNames(id),
+      TSEnumDeclaration: ({ id }) => bindingNames(id),
+      FunctionDeclaration: ({ id, params }) => A.appendAll(bindingNames(id), A.flatMap(params, bindingNames)),
+      FunctionExpression: ({ id, params }) => A.appendAll(bindingNames(id), A.flatMap(params, bindingNames)),
+      TSDeclareFunction: ({ id, params }) => A.appendAll(bindingNames(id), A.flatMap(params, bindingNames)),
+      TSEmptyBodyFunctionExpression: ({ params }) => A.flatMap(params, bindingNames),
+      ArrowFunctionExpression: ({ params }) => A.flatMap(params, bindingNames),
+      CatchClause: ({ param }) => bindingNames(param),
+      ImportSpecifier: ({ local }) => bindingNames(local),
+      ImportDefaultSpecifier: ({ local }) => bindingNames(local),
+      ImportNamespaceSpecifier: ({ local }) => bindingNames(local),
+      TSModuleDeclaration: ({ id }) => (id.type === syntaxNodeTypes.Identifier ? bindingNames(id) : [])
     }),
     Match.orElse(A.empty<string>)
   )

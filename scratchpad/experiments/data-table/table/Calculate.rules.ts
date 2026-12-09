@@ -207,14 +207,23 @@ const exactSum: {
         : ["Decimal", O.liftPredicate(total, (sum) => decimalFits(type, sum))]
 )
 
+// One calculation's total of a column's values, in the column's type and with the unit they share.
+type TotalOf = {
+  (values: A.NonEmptyReadonlyArray<unknown>, unit: O.Option<string>): (type: PropertyType) => TotalValue
+  (type: PropertyType, values: A.NonEmptyReadonlyArray<unknown>, unit: O.Option<string>): TotalValue
+}
+
+const totalOf = (
+  body: (
+    ...column: [type: PropertyType, values: A.NonEmptyReadonlyArray<unknown>, unit: O.Option<string>]
+  ) => TotalValue
+): TotalOf => dual(3, body)
+
 // PT6, read from the port and not asked: the port gives a Sum a Numeric result, not a value of the column's own type,
 // so a sum of bytes, shorts or whole numbers is bounded as a safe whole number (decision integer-is-a-safe-integer),
 // not by the column's own narrower range; a sum of longs as a long; a sum of floats or doubles must be finite (held as
 // `floatTotal` says).
-const sumOf: {
-  (values: A.NonEmptyReadonlyArray<unknown>, unit: O.Option<string>): (type: PropertyType) => TotalValue
-  (type: PropertyType, values: A.NonEmptyReadonlyArray<unknown>, unit: O.Option<string>): TotalValue
-} = dual(3, (type: PropertyType, values: A.NonEmptyReadonlyArray<unknown>, unit: O.Option<string>): TotalValue => {
+const sumOf: TotalOf = totalOf((type, values, unit): TotalValue => {
   if (isFloatKind(type.type)) return floatSum(type.type, values, unit)
   const decimals = A.getSomes(A.map(values, exact))
   // A value that is not a number this arithmetic reads (a list) is never added as 0.
@@ -244,10 +253,7 @@ const statedDecimals = (type: PropertyType): O.Option<number> =>
 // An average of a column whose type states no decimals is exact division rounded once, half to even, at two decimals
 // more than the most any value holds (an Integer's to 2; of floats and doubles, a double, printed with every digit it
 // holds).
-const averageOf: {
-  (values: A.NonEmptyReadonlyArray<unknown>, unit: O.Option<string>): (type: PropertyType) => TotalValue
-  (type: PropertyType, values: A.NonEmptyReadonlyArray<unknown>, unit: O.Option<string>): TotalValue
-} = dual(3, (type: PropertyType, values: A.NonEmptyReadonlyArray<unknown>, unit: O.Option<string>): TotalValue => {
+const averageOf: TotalOf = totalOf((type, values, unit): TotalValue => {
   if (isFloatKind(type.type)) {
     const numbers = A.filter(values, P.isNumber)
     if (A.isReadonlyArrayEmpty(numbers)) return TotalValue.cases.NotNumbers.make({ calculation: "Avg" })

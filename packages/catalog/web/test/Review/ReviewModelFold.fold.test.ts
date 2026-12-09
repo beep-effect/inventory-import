@@ -42,7 +42,7 @@ import { Problem } from "@inventory/review/Region/values/Problem.value"
 import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
 import { Why } from "@inventory/review/Region/values/Why.value"
 
-import { sample, stage } from "../support/files.ts"
+import { sample } from "../support/files.ts"
 import type { How, Instances } from "../support/reviewModelFold.ts"
 import {
   GroupUnit,
@@ -65,6 +65,7 @@ import {
   walk,
   walkStart
 } from "../support/reviewModelFold.ts"
+import { stage } from "../support/stage.ts"
 
 // ---------------------------------------------------------------------------------------------------------------
 // 1. The fold, one example per rule

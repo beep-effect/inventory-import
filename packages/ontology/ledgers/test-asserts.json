@@ -1,8 +1,6 @@
 {
   "packages/ontology/test/Coherence.test.ts": 1,
   "packages/ontology/test/Commands.test.ts": 1,
-  "packages/ontology/test/Generated.test.ts": 5,
-  "packages/ontology/test/Lift.test.ts": 1,
-  "packages/ontology/test/Reason.test.ts": 5,
-  "packages/ontology/test/Schemas.property.test.ts": 1
+  "packages/ontology/test/Generated.test.ts": 3,
+  "packages/ontology/test/Reason.test.ts": 4
 }

@@ -136,8 +136,8 @@ export const GivenSignInSecret = Context.Reference<O.Option<Redacted.Redacted<st
 /**
  * The settings a personal stage's site is given from the app's `.dev.vars` (`localSettingNames`), each as a secret,
  * since some are: the local stack (`InventoryLocal.stack.ts`) reads them, and they are held in memory, never in
- * Alchemy's state on disk. Each one given wins over the stack's own setting of that name, as `.dev.vars` won over
- * `wrangler.jsonc` when Vite ran the Worker alone. A deployed stage never reads them.
+ * Alchemy's state on disk. Each one given wins over the stack's own setting of that name, as `.dev.vars` wins over
+ * `cloudflare.config.ts` when Vite runs the Worker alone. A deployed stage never reads them.
  *
  * @category services
  */
@@ -241,6 +241,24 @@ const workerSettings = Effect.gen(function* () {
       : O.none()
   const site = yield* checkoutWebsite({ local, kept, dev })
   return { previewBuild, localSettings, localCollector, named, local, site }
+})
+
+/**
+ * Production sends a plain-HTTP request for its address to the same address over HTTPS, path and query kept. The
+ * zone is looked up, never managed. A Page Rule matches the production host alone and is a record of its own: the
+ * zone's redirect phase holds the beep-effect website's rule for www, which a Ruleset would own and overwrite, and
+ * the zone-wide setting would change the zone's other hosts too. Every other stage declares nothing.
+ */
+const httpsRedirect = Effect.gen(function* () {
+  // decision: 2026-12-06-the-https-redirect-is-added-as-code-and-benjamin-approves-the-apply
+  const plan = yield* InfraStage
+  if (!StagePlan.guards.Production(plan)) return
+  const zone = Cloudflare.Zone.Zone.lookup({ name: plan.address.zone })
+  yield* Cloudflare.PageRule.PageRule("HttpsRedirect", {
+    zoneId: zone.zoneId,
+    target: `http://${plan.address.hostname}/*`,
+    actions: [{ id: "always_use_https" }]
+  })
 })
 
 /**
@@ -421,7 +439,7 @@ export const inventory = Effect.gen(function* () {
       // Standalone Vite development uses in-memory models when the binding is absent.
       MODEL: models,
       // The coarse limit in front of sign-in and the model (the app's `AddressLimit.service.ts`): the same two numbers as
-      // `wrangler.jsonc`. The namespace is one for the account, so the app keys each count by its own host.
+      // `cloudflare.config.ts`. The namespace is one for the account, so the app keys each count by its own host.
       ABUSE_LIMIT: Cloudflare.RateLimit("ABUSE_LIMIT", { namespaceId: 1001, simple: { limit: 30, period: 60 } }),
       // Each stage trusts its own address; none is kept by hand.
       BETTER_AUTH_URL: O.match(email, {
@@ -481,8 +499,9 @@ export const inventory = Effect.gen(function* () {
   const website = yield* previewBuild
     ? Cloudflare.Worker("Website", {
         ...websiteProps,
-        main: path.join(app, "dist/inventory/index.js"),
-        assets: { ...assets, directory: path.join(app, "dist/client") },
+        // What the app's `vite build` wrote: the Cloudflare plugin's build output, the Worker's code and its assets.
+        main: path.join(app, ".cloudflare/output/v1/workers/default/bundle/index.js"),
+        assets: { ...assets, directory: path.join(app, ".cloudflare/output/v1/workers/default/assets") },
         dev: { port: 4174 }
       })
     : Cloudflare.Website.Vite("Website", {
@@ -492,6 +511,8 @@ export const inventory = Effect.gen(function* () {
         main: "src/server/worker.main.ts",
         assets
       })
+
+  yield* httpsRedirect
 
   const docsHost = StagePlan.guards.Staging(plan) ? yield* textOf("DOCS_PUBLIC_HOSTNAME") : O.none()
   const docs = yield* docsHost.pipe(

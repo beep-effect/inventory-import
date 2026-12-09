@@ -1,7 +1,4 @@
 {
-  "packages/client/test/Member.atoms.test.ts": 1,
   "packages/client/test/Predicted.atoms.test.ts": 4,
-  "packages/client/test/Press.atoms.test.ts": 2,
-  "packages/client/test/SayError.test.ts": 1,
-  "packages/client/test/Seed.atoms.test.ts": 2
+  "packages/client/test/Press.atoms.test.ts": 2
 }

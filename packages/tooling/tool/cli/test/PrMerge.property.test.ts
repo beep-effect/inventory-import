@@ -11,7 +11,6 @@ import { expect, prop } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
 
 import { mergeVerdict } from "../src/commands/Pr/PrMerge.rules.ts"
@@ -27,11 +26,7 @@ import {
   QueueStanding,
   RecheckOutcome
 } from "../src/commands/Pr/PrMerge.schema.ts"
-
-const generates = (named: { readonly name: string; readonly schema: S.Constraint }) =>
-  prop(`${named.name} generates only valid values`, [Arbitrary.schema(named.schema)], ([value]) => {
-    expect(S.is(named.schema)(value)).toBe(true)
-  })
+import { generates } from "./support/properties.ts"
 
 generates({ name: "CiJob", schema: CiJob })
 generates({ name: "PrRun", schema: PrRun })

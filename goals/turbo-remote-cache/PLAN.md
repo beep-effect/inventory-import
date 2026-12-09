@@ -16,7 +16,22 @@ The [specification](SPEC.md) lists the acceptance checks.
 | 4 | `cache enroll`, `cache status` and `cache probe` on the repository's CLI, with the generated command page | done |
 | 5 | The three tokens from Alchemy state into 1Password (`dankserver` and `tbk-worker` in their own vaults, `beep-worker` in `BEEP_SECRETS`); the four machines enrolled; `cache probe` on each | done |
 | 6 | The replay on tbk-worker between two worktrees, and a worktree's task "cached" in its pull request's CI | done |
-| 7 | DankStation's primary `.env` loses its three cache lines; `.env.example`, the agent guide and a page on enrolling a machine | todo |
+| 7 | DankStation's primary `.env` loses its three cache lines; `.env.example`, the agent guide and a page on enrolling a machine | done |
+
+## Closing note
+
+2026-12-09. The commands and the runner are on `main` in pull request #1376 (`b6e541819`), after the packet in #1357
+and the account changes in #1379. Every acceptance line in SPEC.md is checked, each from a real run written up in
+[history](history/).
+
+What changed. A machine is enrolled once with `bun run beep cache enroll`, and every checkout and worktree on it then
+reads and writes the shared turbo cache through the repository's check commands, with no `.env` and no step of its
+own. `bun run beep cache status` says what a run does and why, and `bun run beep cache probe` proves it against the
+Worker. A token that cannot be read gives a run on the local cache and one line, never a failure. The page is
+[the machine's turbo cache](../../docs/turbo-cache.md).
+
+What is left to others. tom-pc-1-wsl and grok-bot-vm are not enrolled, as decided; each needs the `op` shim and the
+pinned toolchain first, then one `cache enroll`.
 
 ## Account changes
 

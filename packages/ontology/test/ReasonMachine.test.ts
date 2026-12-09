@@ -573,7 +573,9 @@ layer(liveUnderTest, { buildPerTest: true })("the reasoner machine", (it) => {
       yield* Ref.set(state.process, "Broken")
       const run = yield* machine.robot(request).pipe(Effect.catchDefect(Effect.succeed))
       const probe = yield* machine.javas.pipe(Effect.catchDefect(Effect.succeed))
-      expect(unlaunched).toStrictEqual(RobotResult.cases.Stopped.make({ output: String(launchRefused) }))
+      expect(unlaunched).toStrictEqual(
+        RobotResult.cases.Stopped.make({ output: "the system refused to spawn it: ENOTDIR" })
+      )
       expect(run).toBe(brokenStream)
       expect(probe).toBe(brokenStream)
     })

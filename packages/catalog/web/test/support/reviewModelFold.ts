@@ -83,11 +83,10 @@ import {
   toRegionRows,
   toServerDecisions
 } from "@inventory/catalog-web/Review/ImportReview.rules"
-import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
-import { SessionLookup } from "@inventory/kernel/SessionLookup"
+import { SessionLookup, noVerdict } from "@inventory/kernel/SessionLookup"
 import { act, changedOf } from "@inventory/review/Draft/Act.rules"
 import { appliedGroups } from "@inventory/review/Draft/Counts.rules"
 import { saved } from "@inventory/review/Draft/DraftStart.rules"
@@ -262,39 +261,45 @@ export const patchesFor = (input: {
       )
     )
   )
-  const groupRows = (group: {
-    readonly rowIds: ReadonlyArray<string>
-    readonly except: ReadonlyArray<string> | undefined
-  }) =>
-    A.filter(group.rowIds, (row) => !O.exists(O.fromUndefinedOr(group.except), (excluded) => A.contains(excluded, row)))
   const waiting = waitingGroups({ kind: O.none(), views: input.views })
+  // The rows of the waiting group a press on a group names, less those it excepts, each given the patch `patchOf`
+  // gives it in that group; a group no longer waiting writes nothing.
+  const onGroup = (press: {
+    readonly groupId: string
+    readonly except: ReadonlyArray<string> | undefined
+    readonly patchOf: (group: (typeof waiting)[number]) => (view: RowView) => O.Option<Patch>
+  }): Unit =>
+    O.match(
+      A.findFirst(waiting, (group) => group.id === press.groupId),
+      {
+        onNone: A.empty,
+        onSome: (group) =>
+          each(
+            A.filter(
+              group.rowIds,
+              (row) => !O.exists(O.fromUndefinedOr(press.except), (excluded) => A.contains(excluded, row))
+            ),
+            press.patchOf(group)
+          )
+      }
+    )
   const leaving = Patch.cases.LeaveOut.make({ kind: "LeaveOut" })
   const candidates = Action.match(input.action, {
     Undo: (): Unit => A.empty(),
     Redo: (): Unit => A.empty(),
     Accept: ({ rowIds }) => each(rowIds, accept),
-    AcceptGroup: ({ groupId, except }) =>
-      O.match(
-        A.findFirst(waiting, (group) => group.id === groupId),
-        {
-          onNone: A.empty,
-          onSome: (group) => each(groupRows({ rowIds: group.rowIds, except }), accept)
-        }
-      ),
+    AcceptGroup: ({ groupId, except }) => onGroup({ groupId, except, patchOf: () => accept }),
     ChooseGroup: ({ groupId, value, except }) =>
-      O.match(
-        A.findFirst(waiting, (group) => group.id === groupId),
-        {
-          onNone: A.empty,
-          onSome: (group) =>
-            each(groupRows({ rowIds: group.rowIds, except }), (view) => {
-              const fix = O.flatMap(RowView.openProblem(view), (problem) => Problem.fixOf(problem))
-              if (O.exists(fix, (fix) => value === fix.to)) return accept(view)
-              const column = O.match(fix, { onNone: () => group.column, onSome: (fix) => columnFor(fix, value) })
-              return O.some(typedIn(column, value))
-            })
+      onGroup({
+        groupId,
+        except,
+        patchOf: (group) => (view) => {
+          const fix = O.flatMap(RowView.openProblem(view), (problem) => Problem.fixOf(problem))
+          if (O.exists(fix, (fix) => value === fix.to)) return accept(view)
+          const column = O.match(fix, { onNone: () => group.column, onSome: (fix) => columnFor(fix, value) })
+          return O.some(typedIn(column, value))
         }
-      ),
+      }),
     Keep: ({ rowId }) =>
       each([rowId], (view) =>
         view.status === "Needs"
@@ -392,16 +397,12 @@ const life = Import.ref(importId)
  * that holds nobody and answers no session: nothing here asks it.
  */
 const NobodyAsked = Layer.sync(SessionLookup, () => {
-  const verdictOf: SessionLookupShape["verdictOf"] = Effect.fn("SessionLookup.verdictOf")(
-    function* (): Effect.fn.Return<never, NotSignedIn> {
-      return yield* NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) })
-    }
-  )
   const memberNow: SessionLookupShape["memberNow"] = Effect.fn("SessionLookup.memberNow")(
     function* (): Effect.fn.Return<O.Option<never>, never> {
       return yield* Effect.succeedNone
     }
   )
+  const verdictOf: SessionLookupShape["verdictOf"] = noVerdict
   return SessionLookup.of({ verdictOf, memberNow })
 })
 export const story = Story.make(Catalog, {

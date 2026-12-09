@@ -410,7 +410,7 @@ export declare namespace ExportPatternParts {
 
 /** A pattern key taken apart, once its one star is checked. */
 const patternPartsOf = (key: string): ExportPatternParts.Encoded => {
-  const [base = "", trailer = ""] = Str.split("*")(key)
+  const [base, trailer = ""] = Str.split("*")(key)
   return { base, trailer }
 }
 

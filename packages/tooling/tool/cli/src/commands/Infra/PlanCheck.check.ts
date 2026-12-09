@@ -450,10 +450,7 @@ const inspectPlan = (input: { readonly printed: string; readonly requireExisting
     loses(databaseResource),
     O.map(({ action }): PlanFinding => PlanFinding.cases.LosesDatabase.make({ action })),
     O.orElse(() => O.map(loses(modelWorkerResource), ({ action }) => PlanFinding.cases.LosesModels.make({ action }))),
-    O.match({
-      onNone: () => PlanFinding.cases.Keeps.make({ resources: A.length(resources) }),
-      onSome: (lost) => lost
-    })
+    O.getOrElse(() => PlanFinding.cases.Keeps.make({ resources: A.length(resources) }))
   )
 }
 

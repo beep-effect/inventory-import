@@ -320,7 +320,7 @@ const relinkRemoved = Effect.fn("Access.relinkRemoved")(function* (
 /** The directory connection, as a current member of the organization the intent names. */
 const directoryActor = Effect.fn("Access.directoryActor")(function* (
   row: Link
-): Effect.fn.Return<Member, APIError, MemberDirectory> {
+): Effect.fn.Return<Member, APIError | StorageUnavailable, MemberDirectory> {
   const directory = yield* MemberDirectory
   return yield* directory
     .stillIn({
@@ -362,8 +362,9 @@ const openMembership = Effect.fn("Access.openMembership")(function* (input: {
   D1Binding | PeopleStore | SecureRandom.SecureRandom
 > {
   if (input.removed) yield* relinkRemoved(input.row)
-  if (input.row.desiredRole === null) return
-  if (input.row.desiredRole !== "viewer") return yield* Effect.fail(notBound())
+  const desiredRole = O.fromNullOr(input.row.desiredRole)
+  if (O.isNone(desiredRole)) return
+  if (desiredRole.value !== "viewer") return yield* Effect.fail(notBound())
   const member = MemberId.make(input.row.memberId)
   yield* accessHandlers
     .changeRole({ member, command: ChangeRole.make({ role: "viewer" }) })

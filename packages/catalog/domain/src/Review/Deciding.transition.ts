@@ -1,23 +1,30 @@
 /**
  * The rules of every step `Deciding` takes. Each is written as it was in the decision's file, with its type on its
- * name: the lock keeps a rule's text, and this is that text.
+ * name: the lock keeps a rule's text, and this is that text. A rule every act of the review keeps, and a family of
+ * rules that ask one thing of the same steps, is written once and named here.
  *
  * @packageDocumentation
  */
 
-import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 
 import { CurrentActor } from "../Actor/Actor.context.ts"
 import * as ImportState from "../Import/Import.state.ts"
 import * as ActCounted from "../Import/events/ActCounted.event.ts"
-import { ImportEvent } from "../Import/events/ImportEvent.union.ts"
 import * as RowState from "../Row/Row.state.ts"
 import { sawIt } from "../Row/Row.state.ts"
 import * as RowDecided from "../Row/events/RowDecided.event.ts"
 import { CUT, MOST_BELOW } from "../values/Below.value.ts"
 import { seal } from "../values/Level.value.ts"
+import {
+  aViewerChangesNothing,
+  onlyItsOwnOrganization,
+  theImportsEventSays,
+  theImportsEventSaysItsText,
+  theImportsEventSaysWhoActed,
+  theImportsEventSaysWhose
+} from "./Acting.transition.ts"
 import * as DecideRow from "./commands/DecideRow.command.ts"
 import { changesNothing } from "./commands/DecideRow.command.ts"
 
@@ -179,106 +186,87 @@ export const OnTheRowToo: Rule = ({ before, after, command }) =>
  *
  * @category properties
  */
-export const TheImportsEventSaysWhichDecisionTheRowHolds: Rule = ({ after, events }) =>
-  A.every(
-    events,
-    (e) =>
-      !ImportEvent.guards.ActCounted(e) || !RowState.guards.Decided(after.row) || O.contains(e.holds, after.row.change)
-  )
+export const TheImportsEventSaysWhichDecisionTheRowHolds: Rule = theImportsEventSays((event, holds) =>
+  O.contains(event.holds, holds.change)
+)
 
 /**
  * The import's event says whose the row's decision is.
  *
  * @category properties
  */
-export const TheImportsEventSaysWhose: Rule = ({ after, events }) =>
-  A.every(
-    events,
-    (e) => !ImportEvent.guards.ActCounted(e) || !RowState.guards.Decided(after.row) || e.by === after.row.by
-  )
+export const TheImportsEventSaysWhose: Rule = theImportsEventSaysWhose
 
 /**
  * The import's event says the text of the row's decision.
  *
  * @category properties
  */
-export const TheImportsEventSaysItsText: Rule = ({ after, events }) =>
-  A.every(
-    events,
-    (e) => !ImportEvent.guards.ActCounted(e) || !RowState.guards.Decided(after.row) || e.flags === after.row.flags
-  )
+export const TheImportsEventSaysItsText: Rule = theImportsEventSaysItsText
 
 /**
  * And who acted: the member who sent the act.
  *
  * @category properties
  */
-export const TheImportsEventSaysWhoActed: Asked = Effect.fn("Deciding.TheImportsEventSaysWhoActed")(function* ({
-  events
-}) {
-  const actor = yield* CurrentActor
-  return A.every(events, (e) => !ImportEvent.guards.ActCounted(e) || e.actor === actor.memberId)
-})
+export const TheImportsEventSaysWhoActed: Asked = theImportsEventSaysWhoActed("Deciding.TheImportsEventSaysWhoActed")
+
+/**
+ * A rule of the decision an act replaces, asked only of a step that recorded an act over a decision: `holds` reads the
+ * decision the row held before and the one it holds after, with the replaced one kept under it.
+ */
+const keptUnder =
+  (holds: (replaced: RowState.Decided, now: RowState.Decided) => boolean): Rule =>
+  ({ before, after, command }) =>
+    !RowState.guards.Decided(before.row)
+    || changesNothing({ row: before.row, command })
+    || !RowState.guards.Decided(after.row)
+    || holds(before.row, after.row)
 
 /**
  * The decision an act replaces is kept under it.
  *
  * @category properties
  */
-export const AnActKeepsWhichDecisionItReplaces: Rule = ({ before, after, command }) =>
-  !RowState.guards.Decided(before.row)
-  || changesNothing({ row: before.row, command })
-  || !RowState.guards.Decided(after.row)
-  || after.row.under.change === before.row.change
+export const AnActKeepsWhichDecisionItReplaces: Rule = keptUnder(
+  (replaced, now) => now.under.change === replaced.change
+)
 
 /**
  * The decision kept under it is whose it was.
  *
  * @category properties
  */
-export const AndWhose: Rule = ({ before, after, command }) =>
-  !RowState.guards.Decided(before.row)
-  || changesNothing({ row: before.row, command })
-  || !RowState.guards.Decided(after.row)
-  || after.row.under.by === before.row.by
+export const AndWhose: Rule = keptUnder((replaced, now) => now.under.by === replaced.by)
 
 /**
  * The decision kept under it keeps its text.
  *
  * @category properties
  */
-export const AndItsText: Rule = ({ before, after, command }) =>
-  !RowState.guards.Decided(before.row)
-  || changesNothing({ row: before.row, command })
-  || !RowState.guards.Decided(after.row)
-  || after.row.under.flags === before.row.flags
+export const AndItsText: Rule = keptUnder((replaced, now) => now.under.flags === replaced.flags)
 
 /**
  * The decision kept under it keeps the matching it was made on.
  *
  * @category properties
  */
-export const AndItsMatching: Rule = ({ before, after, command }) =>
-  !RowState.guards.Decided(before.row)
-  || changesNothing({ row: before.row, command })
-  || !RowState.guards.Decided(after.row)
-  || after.row.under.madeOn === before.row.madeOn
+export const AndItsMatching: Rule = keptUnder((replaced, now) => now.under.madeOn === replaced.madeOn)
 
 /**
  * What was below that stays below it, sealed, unless the history is let go.
  *
  * @category properties
  */
-export const AndWhatWasBelowStaysBelow: Rule = ({ before, after, command }) =>
-  !RowState.guards.Decided(before.row)
-  || changesNothing({ row: before.row, command })
-  || !RowState.guards.Decided(after.row)
-  || after.row.below
-    === (before.row.under.change === 0
+export const AndWhatWasBelowStaysBelow: Rule = keptUnder(
+  (replaced, now) =>
+    now.below
+    === (replaced.under.change === 0
       ? ""
-      : before.row.belowSize > MOST_BELOW
+      : replaced.belowSize > MOST_BELOW
         ? CUT
-        : seal({ level: before.row.under, below: before.row.below }))
+        : seal({ level: replaced.under, below: replaced.below }))
+)
 
 /**
  * Who may change a row. The row has no command of its own, so these are rules of the decisions that record on it. Once
@@ -288,20 +276,14 @@ export const AndWhatWasBelowStaysBelow: Rule = ({ before, after, command }) =>
  *
  * @category properties
  */
-export const OnlyItsOwnOrganizationChangesTheRow: Asked = Effect.fn("Deciding.OnlyItsOwnOrganizationChangesTheRow")(
-  function* ({ before }) {
-    if (RowState.guards.Untouched(before.row)) return true
-    const actor = yield* CurrentActor
-    return actor.organizationId === before.row.organizationId
-  }
-)
+export const OnlyItsOwnOrganizationChangesTheRow: Asked = onlyItsOwnOrganization({
+  span: "Deciding.OnlyItsOwnOrganizationChangesTheRow",
+  changed: ({ before }: Transition) => before.row
+})
 
 /**
  * A viewer changes no row: the member who acts is not a viewer.
  *
  * @category properties
  */
-export const AViewerChangesNoRow: Asked = Effect.fn("Deciding.AViewerChangesNoRow")(function* () {
-  const actor = yield* CurrentActor
-  return actor.role !== "viewer"
-})
+export const AViewerChangesNoRow: Asked = aViewerChangesNothing("Deciding.AViewerChangesNoRow")

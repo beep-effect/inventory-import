@@ -300,6 +300,23 @@ export interface CommandOptions<Input> {
 }
 
 /**
+ * A model command's atom made from what it sends (`self`) and how it behaves (`CommandOptions`), in either order.
+ *
+ * @category models
+ */
+export interface ModelCommand<Client, Input> {
+  (
+    options: CommandOptions<Input>
+  ): <A, E>(
+    self: (client: Client, input: Input, sent: Sent) => Effect.Effect<A, E>
+  ) => Atom.AtomResultFn<Input, A, E | NotSentElsewhere>
+  <A, E>(
+    self: (client: Client, input: Input, sent: Sent) => Effect.Effect<A, E>,
+    options: CommandOptions<Input>
+  ): Atom.AtomResultFn<Input, A, E | NotSentElsewhere>
+}
+
+/**
  * How a model's read behaves beyond its request.
  *
  * @category models
@@ -343,17 +360,7 @@ export interface ModelAtoms<Id, Client> extends ApiAtoms<Id, Client> {
    * fails. When it succeeds its receipt is kept for the page's member under `reactivityKeys`, for the model reads
    * under them to wait for, and the HTTP reads under them are asked again.
    */
-  readonly command: <Input>() => {
-    (
-      options: CommandOptions<Input>
-    ): <A, E>(
-      self: (client: Client, input: Input, sent: Sent) => Effect.Effect<A, E>
-    ) => Atom.AtomResultFn<Input, A, E | NotSentElsewhere>
-    <A, E>(
-      self: (client: Client, input: Input, sent: Sent) => Effect.Effect<A, E>,
-      options: CommandOptions<Input>
-    ): Atom.AtomResultFn<Input, A, E | NotSentElsewhere>
-  }
+  readonly command: <Input>() => ModelCommand<Client, Input>
   /**
    * A model's query (or a view's or stream's read that takes `atLeast`), as the HTTP kit's `query` holds it, asked
    * with the receipts it owes: `self` passes `atLeast` on (`(api, get, atLeast) => api.ItemsPage(input, { atLeast })`).
@@ -581,11 +588,7 @@ export const makeModelAtoms: {
   )
   const command = <Input>() =>
     dual<
-      (
-        options: CommandOptions<Input>
-      ) => <A, E>(
-        self: (client: Client, input: Input, sent: Sent) => Effect.Effect<A, E>
-      ) => Atom.AtomResultFn<Input, A, E | NotSentElsewhere>,
+      ModelCommand<Client, Input>,
       <A, E>(
         self: (client: Client, input: Input, sent: Sent) => Effect.Effect<A, E>,
         options: CommandOptions<Input>
@@ -642,11 +645,7 @@ export const makeModelAtoms: {
         )
     )
   const queried = dual<
-    (
-      options: QueriedOptions
-    ) => <A, E>(
-      self: (client: Client, get: Atom.AtomContext, atLeast: ReadonlyArray<Commit>) => Effect.Effect<A, E>
-    ) => Queried<A, E>,
+    ModelAtoms<Id, Client>["queried"],
     <A, E>(
       self: (client: Client, get: Atom.AtomContext, atLeast: ReadonlyArray<Commit>) => Effect.Effect<A, E>,
       options: QueriedOptions

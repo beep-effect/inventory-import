@@ -8,9 +8,11 @@
   },
   "exports": {
     "./package.json": "./package.json",
+    "./Cap": "./src/Cap.schema.ts",
     "./Email": "./src/Email.ts",
     "./LiteralKit": "./src/LiteralKit/index.ts",
     "./LocalDate": "./src/LocalDate/index.ts",
+    "./OpenApiDocument": "./test/support/openApiDocument.ts",
     "./SchemaUtils": "./src/SchemaUtils/index.ts",
     "./SchemaUtils/collectAnnotationsAt": "./src/SchemaUtils/collectAnnotationsAt.ts",
     "./SchemaUtils/defectDiagnostics": "./src/SchemaUtils/defectDiagnostics.ts",
@@ -498,11 +500,14 @@
     }
   ],
   "local": [
+    "src/Cap.schema.ts",
     "src/Wire.schema.ts",
     "src/internal/identity.ts",
+    "test/Cap.test.ts",
     "test/LiteralKitGuard.test.ts",
     "test/Wire.openapi.test.ts",
     "test/Wire.test.ts",
-    "test/support/fcRuns.ts"
+    "test/support/fcRuns.ts",
+    "test/support/openApiDocument.ts"
   ]
 }

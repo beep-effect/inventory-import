@@ -150,6 +150,17 @@ export declare namespace SchemaPrimitiveHead {
   }
 }
 
+/** The idiom a field name reads as: its kind and the richer value it describes. */
+const idiomReading = {
+  kind: SchemaIdiomKind.pipe(S.annotateKey({ description: "The kind this value represents" })),
+  readsAs: S.String.pipe(S.annotateKey({ description: "The human description of the richer value" }))
+}
+
+/** The Effect schema exports an idiom suggests. */
+const shippedSchemas = S.NonEmptyArray(
+  S.String.pipe(S.annotateKey({ description: "One suggested Effect schema export" }))
+).pipe(S.annotateKey({ description: "The Effect schema exports to suggest" }))
+
 /**
  * One row of the name-tell table: the field-name pattern, the primitive decoded types it fires over, and the effect/Schema exports to suggest.
  *
@@ -161,15 +172,12 @@ export declare namespace SchemaPrimitiveHead {
  */
 export class SchemaIdiomTell extends S.Opaque<SchemaIdiomTell, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: SchemaIdiomKind.pipe(S.annotateKey({ description: "The kind this value represents" })),
-    readsAs: S.String.pipe(S.annotateKey({ description: "The human description of the richer value" })),
+    ...idiomReading,
     namePattern: S.RegExp.pipe(S.annotateKey({ description: "The pattern matched against the field name" })),
     decodes: S.NonEmptyArray(SchemaWireType.pipe(S.annotateKey({ description: "One matching primitive type" }))).pipe(
       S.annotateKey({ description: "The primitive decoded types this row matches" })
     ),
-    shipped: S.NonEmptyArray(S.String.pipe(S.annotateKey({ description: "One suggested Effect schema export" }))).pipe(
-      S.annotateKey({ description: "The Effect schema exports to suggest" })
-    )
+    shipped: shippedSchemas
   }).pipe(
     $I.annotate("SchemaIdiomTell", {
       description:
@@ -211,12 +219,9 @@ export class SchemaIdiomHint extends S.Opaque<SchemaIdiomHint, { readonly brand:
     schemaIdentifier: S.Option(S.String).pipe(
       S.annotateKey({ description: "The local constant the field uses, when named" })
     ),
-    kind: SchemaIdiomKind.pipe(S.annotateKey({ description: "The kind this value represents" })),
-    readsAs: S.String.pipe(S.annotateKey({ description: "The human description of the richer value" })),
+    ...idiomReading,
     wire: SchemaWireType.pipe(S.annotateKey({ description: "The type read on the wire" })),
-    shipped: S.NonEmptyArray(S.String.pipe(S.annotateKey({ description: "One suggested Effect schema export" }))).pipe(
-      S.annotateKey({ description: "The Effect schema exports to suggest" })
-    )
+    shipped: shippedSchemas
   }).pipe(
     $I.annotate("SchemaIdiomHint", {
       description:

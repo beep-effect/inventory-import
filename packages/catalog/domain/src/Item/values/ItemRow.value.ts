@@ -8,8 +8,8 @@
 import * as S from "effect/Schema"
 
 import { $I } from "../../internal/identity.ts"
-import { ImportKey } from "../../values/ImportKey.id.ts"
-import { ConfirmKey, Fields, OrganizationKey, SourcePart, SourceRow, Version } from "../ItemText.schema.ts"
+import type { ConfirmKey, Fields, SourcePart, SourceRow } from "../ItemText.schema.ts"
+import { OrganizationKey, Version, createdFields } from "../ItemText.schema.ts"
 import { ItemInstance } from "./ItemInstance.value.ts"
 
 /**
@@ -27,12 +27,7 @@ export class ItemRow extends S.Opaque<ItemRow, { readonly brand: unique symbol }
   S.Struct({
     item: ItemInstance.pipe(S.annotateKey({ description: "The item's instance" })),
     organizationId: OrganizationKey.pipe(S.annotateKey({ description: "The organization the item is" })),
-    createdBy: S.String.pipe(S.annotateKey({ description: "The member whose confirm created it" })),
-    importId: ImportKey.pipe(S.annotateKey({ description: "The import whose confirm created it" })),
-    confirm: ConfirmKey.pipe(S.annotateKey({ description: "That confirm, as its sender names it" })),
-    row: SourceRow.pipe(S.annotateKey({ description: "The number of the file's row it came from" })),
-    part: SourcePart.pipe(S.annotateKey({ description: "Which item of that row it is; 0 when the row holds one" })),
-    fields: Fields.pipe(S.annotateKey({ description: "Its whole record, as one text" })),
+    ...createdFields(),
     version: Version.pipe(S.annotateKey({ description: "The id of the change that made this record" }))
   }).pipe($I.annotate("ItemRow", { description: "One stored item: its origin, its record and its version" }))
 ) {}

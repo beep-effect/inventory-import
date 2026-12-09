@@ -6,10 +6,10 @@
 
 import { index, sqliteTable, text } from "drizzle-orm/sqlite-core"
 
-import { date } from "@beep/d1/DrizzleColumn"
-
 import { user } from "./User.table.ts"
 import { authChecks } from "./internal/authChecks.ts"
+import { sessionFields } from "./internal/authColumns.ts"
+import { d1ColumnKinds } from "./internal/d1ColumnKinds.ts"
 
 /**
  * `session`: one signed-in browser, and the organization it acts in.
@@ -19,17 +19,7 @@ import { authChecks } from "./internal/authChecks.ts"
 export const session = sqliteTable(
   "session",
   {
-    id: text("id").primaryKey(),
-    expiresAt: date("expiresAt").notNull(),
-    token: text("token").notNull().unique(),
-    createdAt: date("createdAt").notNull(),
-    updatedAt: date("updatedAt").notNull(),
-    ipAddress: text("ipAddress"),
-    userAgent: text("userAgent"),
-    userId: text("userId")
-      .notNull()
-      .references(() => user.id, { onDelete: "cascade" }),
-    activeOrganizationId: text("activeOrganizationId"),
+    ...sessionFields({ kinds: d1ColumnKinds, user }),
     impersonatedBy: text("impersonatedBy"),
     impersonatorName: text("impersonatorName"),
     activeTeamId: text("activeTeamId")

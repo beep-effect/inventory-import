@@ -18,7 +18,7 @@ import { Session } from "../../Actor/Session.middleware.ts"
 import { NotPermitted } from "../../Import/Import.rejection.ts"
 import { $I } from "../../internal/identity.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
-import { ItemNotFound } from "../Item.rejection.ts"
+import { ItemNotFound, requireItemEditor } from "../Item.rejection.ts"
 import * as ItemState from "../Item.state.ts"
 import { ConfirmKey, Fields, OrganizationKey, SkuKey, Version } from "../ItemText.schema.ts"
 import * as ItemReplaced from "../events/ItemReplaced.event.ts"
@@ -147,9 +147,7 @@ export const decide: {
     s: ItemState.State,
     cmd: Command
   ): Effect.fn.Return<ReadonlyArray<ItemReplaced.Event>, NotPermitted | ItemNotFound | ChangedSince, CurrentActor> {
-    const actor = yield* CurrentActor
-    if (actor.role === "viewer") return yield* NotPermitted.make({ required: "editor" })
-    if (actor.organizationId !== cmd.organizationId) return yield* ItemNotFound.make({})
+    const actor = yield* requireItemEditor(cmd.organizationId)
     if (!ItemState.guards.Stored(s)) return yield* ItemNotFound.make({})
     if (actor.organizationId !== s.organizationId) return yield* ItemNotFound.make({})
     if (s.version !== cmd.expect) return yield* ChangedSince.make({ version: s.version })

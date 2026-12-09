@@ -216,20 +216,38 @@ export const strings = (entries: ReadonlyArray<string>): string =>
     ""
   )}</sst>`
 
-/** A styles part whose style 0 is General and whose style n is the nth code given. */
-export const styles = (codes: ReadonlyArray<string>): string =>
-  `${head}<styleSheet xmlns="${main}"><numFmts count="${codes.length}">` +
+/**
+ * A styles part whose style 0 is General and whose style n is the nth code given.
+ *
+ * **Details**
+ *
+ * `applyNumberFormat` marks each coded style as Excel writes it, with `applyNumberFormat="1"`; without it the styles
+ * carry the code alone, as some writers leave them.
+ *
+ * @category constructors
+ */
+export const stylesWith = (input: {
+  readonly codes: ReadonlyArray<string>
+  readonly applyNumberFormat: boolean
+}): string =>
+  `${head}<styleSheet xmlns="${main}"><numFmts count="${input.codes.length}">` +
   A.join(
-    A.map(codes, (code, i) => `<numFmt numFmtId="${164 + i}" formatCode="${code}"/>`),
+    A.map(input.codes, (code, i) => `<numFmt numFmtId="${164 + i}" formatCode="${code}"/>`),
     ""
   ) +
   `</numFmts><fonts count="1"><font/></fonts><fills count="1"><fill/></fills><borders count="1"><border/></borders>` +
-  `<cellXfs count="${codes.length + 1}"><xf numFmtId="0"/>` +
+  `<cellXfs count="${input.codes.length + 1}"><xf numFmtId="0"/>` +
   A.join(
-    A.map(codes, (_, i) => `<xf numFmtId="${164 + i}"/>`),
+    A.map(
+      input.codes,
+      (_, i) => `<xf numFmtId="${164 + i}"${input.applyNumberFormat ? ' applyNumberFormat="1"' : ""}/>`
+    ),
     ""
   ) +
   "</cellXfs></styleSheet>"
+
+/** A styles part whose style 0 is General and whose style n is the nth code given, the code alone on each style. */
+export const styles = (codes: ReadonlyArray<string>): string => stylesWith({ codes, applyNumberFormat: false })
 
 /** The namespace a Strict workbook uses. */
 export const strict = strictMain

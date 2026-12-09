@@ -1,6 +1,6 @@
 # Effect module index
 
-Generated from effect 4.2.0 by `bun run beep effect-idioms index --write`. Do not edit by hand.
+Generated from effect 4.2.1 by `bun run beep effect-idioms index --write`. Do not edit by hand.
 
 Every public module of the installed `effect` package and every installed `@effect/*` package, grouped by the need it answers, so finding the module for a need is one lookup: `bun run beep effect-idioms lookup resilience`. A module that answers several needs is listed in each of their slices.
 
@@ -12,7 +12,7 @@ A summary is the first sentence of the module's leading documentation comment in
 | --- | --- | --- |
 | time & scheduling | [time.md](time.md) | 9 |
 | resilience (retry, timeout, rate limit, circuit breaker) | [resilience.md](resilience.md) | 5 |
-| concurrency & coordination | [concurrency.md](concurrency.md) | 21 |
+| concurrency & coordination | [concurrency.md](concurrency.md) | 22 |
 | caching & request batching | [caching.md](caching.md) | 13 |
 | collections & graphs | [collections.md](collections.md) | 17 |
 | mutable state & transactions (Ref, Tx*) | [mutable-state.md](mutable-state.md) | 28 |
@@ -21,11 +21,11 @@ A summary is the first sentence of the module's leading documentation comment in
 | comparison, hashing & identity | [comparison.md](comparison.md) | 16 |
 | streaming | [streaming.md](streaming.md) | 16 |
 | files, processes & terminal | [files-processes.md](files-processes.md) | 22 |
-| network, HTTP & RPC | [network.md](network.md) | 109 |
+| network, HTTP & RPC | [network.md](network.md) | 110 |
 | storage (sql, persistence, eventlog) | [storage.md](storage.md) | 42 |
 | config & secrets | [config.md](config.md) | 10 |
 | crypto | [crypto.md](crypto.md) | 25 |
-| observability | [observability.md](observability.md) | 25 |
+| observability | [observability.md](observability.md) | 26 |
 | CLI | [cli.md](cli.md) | 16 |
 | AI | [ai.md](ai.md) | 30 |
 | distributed (cluster, workflow, workers) | [distributed.md](distributed.md) | 58 |
@@ -59,6 +59,8 @@ A summary is the first sentence of the module's leading documentation comment in
 | `effect/ui/RouterStack` | Effect's own UI framework (effect/ui, new in 4.2); the app renders with React and @effect/atom-react (docs/ui.md). |
 | `effect/ui/Subscription` | Effect's own UI framework (effect/ui, new in 4.2); the app renders with React and @effect/atom-react (docs/ui.md). |
 | `effect/ui/UiAtom` | Effect's own UI framework (effect/ui, new in 4.2); the app renders with React and @effect/atom-react (docs/ui.md). |
+| `effect/ui/UiHttpApi` | Effect's own UI framework (effect/ui, new in 4.2); the app renders with React and @effect/atom-react (docs/ui.md). |
+| `effect/ui/UiRpc` | Effect's own UI framework (effect/ui, new in 4.2); the app renders with React and @effect/atom-react (docs/ui.md). |
 | `effect/ui/UiSchema` | Effect's own UI framework (effect/ui, new in 4.2); the app renders with React and @effect/atom-react (docs/ui.md). |
 | `effect/ui/UiStruct` | Effect's own UI framework (effect/ui, new in 4.2); the app renders with React and @effect/atom-react (docs/ui.md). |
 | `effect/ui/Validation` | Effect's own UI framework (effect/ui, new in 4.2); the app renders with React and @effect/atom-react (docs/ui.md). |
@@ -74,6 +76,7 @@ A summary is the first sentence of the module's leading documentation comment in
 | `effect/ui/html/HtmlHydrate` | The HTML host of Effect's own UI framework (effect/ui, new in 4.2); the app's screens are React (docs/ui.md). |
 | `effect/ui/html/HtmlImages` | The HTML host of Effect's own UI framework (effect/ui, new in 4.2); the app's screens are React (docs/ui.md). |
 | `effect/ui/html/HtmlKeyboard` | The HTML host of Effect's own UI framework (effect/ui, new in 4.2); the app's screens are React (docs/ui.md). |
+| `effect/ui/html/HtmlMount` | The HTML host of Effect's own UI framework (effect/ui, new in 4.2); the app's screens are React (docs/ui.md). |
 | `effect/ui/html/HtmlScheduler` | The HTML host of Effect's own UI framework (effect/ui, new in 4.2); the app's screens are React (docs/ui.md). |
 | `effect/ui/html/HtmlServer` | The HTML host of Effect's own UI framework (effect/ui, new in 4.2); the app's screens are React (docs/ui.md). |
 | `effect/ui/html/HtmlServerHttp` | The HTML host of Effect's own UI framework (effect/ui, new in 4.2); the app's screens are React (docs/ui.md). |
@@ -133,6 +136,8 @@ A summary is the first sentence of the module's leading documentation comment in
 | `effect/ui/kit/Select` | A component of Effect's own UI kit (effect/ui, new in 4.2); the app composes @inventory/ui (docs/ui.md). |
 | `effect/ui/kit/Separator` | A component of Effect's own UI kit (effect/ui, new in 4.2); the app composes @inventory/ui (docs/ui.md). |
 | `effect/ui/kit/Slider` | A component of Effect's own UI kit (effect/ui, new in 4.2); the app composes @inventory/ui (docs/ui.md). |
+| `effect/ui/kit/Sortable` | A component of Effect's own UI kit (effect/ui, new in 4.2); the app composes @inventory/ui (docs/ui.md). |
+| `effect/ui/kit/SortableGroup` | A component of Effect's own UI kit (effect/ui, new in 4.2); the app composes @inventory/ui (docs/ui.md). |
 | `effect/ui/kit/SortableList` | A component of Effect's own UI kit (effect/ui, new in 4.2); the app composes @inventory/ui (docs/ui.md). |
 | `effect/ui/kit/Swipe` | A component of Effect's own UI kit (effect/ui, new in 4.2); the app composes @inventory/ui (docs/ui.md). |
 | `effect/ui/kit/Switch` | A component of Effect's own UI kit (effect/ui, new in 4.2); the app composes @inventory/ui (docs/ui.md). |

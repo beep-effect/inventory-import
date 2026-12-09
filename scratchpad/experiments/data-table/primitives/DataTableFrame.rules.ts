@@ -1,5 +1,5 @@
 /**
- * Scroll padding around columns held at the start or end of a data-table frame.
+ * Scroll padding around columns held at the start or end of a data table frame.
  *
  * @packageDocumentation
  */

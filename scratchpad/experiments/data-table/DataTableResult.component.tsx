@@ -29,6 +29,7 @@ import { LazyScreen } from "@inventory/catalog-web/Catalog/LazyScreen.component"
 import { loadChunk } from "@inventory/client/Chunk.browser"
 import { contentWidth, isNarrow } from "@inventory/ui/ContentWidth.atoms"
 import { PageHeaderLine } from "@inventory/ui/PageHeader.component"
+import { TableSearch } from "@inventory/ui/TableSearch.component"
 import { TableSkeleton } from "@inventory/ui/TableSkeleton.component"
 import { Button } from "@inventory/ui/components/button"
 import { TableCell, TableRow } from "@inventory/ui/components/table"
@@ -80,7 +81,6 @@ import type { CountNoun } from "./primitives/QueryWords.rules.ts"
 import { countSentence } from "./primitives/QueryWords.rules.ts"
 import { RefusalNote } from "./primitives/RefusalNote.component.tsx"
 import { SearchScope } from "./primitives/Search.atoms.ts"
-import { TableSearch } from "./primitives/TableSearch.component.tsx"
 import { totalsWords } from "./primitives/TotalsWords.data.ts"
 import { typeIcon } from "./primitives/TypeIcon.rules.ts"
 import { ColumnAccess } from "./table/Edit.ts"
@@ -268,13 +268,7 @@ const cellContent: {
   <Row>(binding: TableBinding<Row>, column: ResolvedColumn<Row>, row: Row): React.ReactNode
 } = dual(3, <Row,>(binding: TableBinding<Row>, column: ResolvedColumn<Row>, row: Row): React.ReactNode => {
   const drawn = column.draw(row)
-  const inner = Drawn.$match(drawn, {
-    Blank: () => <Cell.CellBlank />,
-    Missing: () => <Cell.CellMissing />,
-    Shown: ({ element }) => element,
-    Mismatch: ({ expected }) => <Cell.CellMismatch expected={expected} />,
-    Refused: ({ reason, text }) => <Cell.CellRefused reason={reason} text={text} />
-  })
+  const inner = drawnSaying(() => <Cell.CellBlank />)(drawn)
   return alignsRight(column.property.definition.dataType) ? (
     <div className="text-end tabular-nums">{inner}</div>
   ) : column.property.name === binding.metadata.objectType.titleProperty ? (
@@ -287,15 +281,20 @@ const cellContent: {
   )
 })
 
-// A drawn value as a cell says it: what it shows, or why not.
-const drawnContent = (drawn: Drawn): React.ReactNode =>
-  Drawn.$match(drawn, {
-    Blank: () => null,
-    Missing: () => <Cell.CellMissing />,
-    Shown: ({ element }) => element,
-    Mismatch: ({ expected }) => <Cell.CellMismatch expected={expected} />,
-    Refused: ({ reason, text }) => <Cell.CellRefused reason={reason} text={text} />
-  })
+// A drawn value as a cell says it: what it shows, or why not; a blank as `blank` says it.
+const drawnSaying =
+  (blank: () => React.ReactNode) =>
+  (drawn: Drawn): React.ReactNode =>
+    Drawn.$match(drawn, {
+      Blank: blank,
+      Missing: () => <Cell.CellMissing />,
+      Shown: ({ element }) => element,
+      Mismatch: ({ expected }) => <Cell.CellMismatch expected={expected} />,
+      Refused: ({ reason, text }) => <Cell.CellRefused reason={reason} text={text} />
+    })
+
+// A drawn value as a cell says it, a blank as nothing.
+const drawnContent = drawnSaying(() => null)
 
 // What a calculation gave, as its cell reads it: a count in plain figures (PT5, `formatCount`: "133 of 155" for Filled), a value in the
 // column's format (the chosen one, else its own), or why there is no number, muted.

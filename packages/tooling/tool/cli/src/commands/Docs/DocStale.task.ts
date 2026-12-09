@@ -141,6 +141,13 @@ const sameExport =
   (candidate: FingerprintSource): boolean =>
     candidate.id === source.id || O.exists(source.alias, (alias) => O.contains(candidate.alias, alias))
 
+/** Where the walk back through a file's history stands: the path it reads, that path's history and the commits left. */
+interface Walk {
+  readonly file: string
+  readonly graph: ReadonlyArray<ReadonlyArray<string>>
+  readonly pending: ReadonlyArray<string>
+}
+
 // Follow the first parent that still has this block. A merge may bring that block in through a later parent.
 const historicalBaseline = (input: {
   readonly pkg: DocPackage
@@ -242,6 +249,33 @@ const historicalBaseline = (input: {
       O.map((file) => ({ start, file }))
     )
   })
+  // The block as this commit held it at this path, when the commit still has it with the same text.
+  const blockAt = Effect.fnUntraced(function* (input: {
+    readonly source: FingerprintSource
+    readonly blockText: string
+    readonly commit: string
+    readonly file: string
+  }): Effect.fn.Return<O.Option<FingerprintSource>, RepoError> {
+    const snapshot = yield* readSnapshot({ commit: input.commit, at: input.file, current: input.source.file })
+    return O.filter(A.findFirst(snapshot, sameExport(input.source)), (candidate) =>
+      O.exists(candidate.block, (block) => block.text === input.blockText)
+    )
+  })
+  // Where the walk goes after a commit that held the block: its other parents, or across the rename that began this
+  // path's history. None when the history ends there.
+  const afterFound = Effect.fnUntraced(function* (input: {
+    readonly graph: ReadonlyArray<ReadonlyArray<string>>
+    readonly commit: string
+    readonly file: string
+  }): Effect.fn.Return<O.Option<Walk>, RepoError> {
+    const { graph, commit, file } = input
+    const pending = A.findFirst(graph, (row) => row[0] === commit).pipe(O.map(A.drop(1)), O.getOrElse(A.empty<string>))
+    if (A.isReadonlyArrayNonEmpty(pending)) return O.some({ file, graph, pending })
+    const old = yield* beforeRename({ commit, file })
+    if (O.isNone(old)) return O.none()
+    const renamed = yield* readGraph(old.value)
+    return O.some({ file: old.value.file, graph: renamed, pending: headOf(renamed) })
+  })
   return Effect.fn("Docs.historicalBaseline")(function* (input: {
     readonly source: FingerprintSource
     readonly savedAt: (file: string) => O.Option<string>
@@ -255,27 +289,19 @@ const historicalBaseline = (input: {
     let baseline = O.none<string>()
     while (A.isReadonlyArrayNonEmpty(pending)) {
       const [commit, ...rest] = pending
-      const snapshot = yield* readSnapshot({ commit, at: file, current: source.file })
-      const found = O.filter(A.findFirst(snapshot, sameExport(source)), (candidate) =>
-        O.exists(candidate.block, (block) => block.text === blockText)
-      )
+      const found = yield* blockAt({ source, blockText, commit, file })
       if (O.isNone(found)) {
         pending = rest
         continue
       }
-      if (!HashSet.has(commits, commit)) {
-        const saved = savedAt(file)
-        if (O.isSome(saved)) return saved
-      }
+      const saved = HashSet.has(commits, commit) ? O.none<string>() : savedAt(file)
+      if (O.isSome(saved)) return saved
       baseline = O.some(found.value.code)
-      const node = A.findFirst(graph, (row) => row[0] === commit)
-      pending = node.pipe(O.map(A.drop(1)), O.getOrElse(A.empty<string>))
-      if (A.isReadonlyArrayNonEmpty(pending)) continue
-      const old = yield* beforeRename({ commit, file })
-      if (O.isNone(old)) break
-      file = old.value.file
-      graph = yield* readGraph(old.value)
-      pending = headOf(graph)
+      const next = yield* afterFound({ graph, commit, file })
+      if (O.isNone(next)) break
+      file = next.value.file
+      graph = next.value.graph
+      pending = next.value.pending
     }
     return yield* O.match(baseline, {
       onNone: () => Effect.succeed(O.none<string>()),

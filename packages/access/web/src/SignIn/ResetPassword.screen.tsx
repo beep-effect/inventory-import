@@ -65,7 +65,7 @@ export function ResetPassword() {
         </Field>
       }
       onSend={(email) => send(Redacted.make(email))}
-      onCode={(code, form) => {
+      onCode={({ code, form }) => {
         const password = new FormData(form).get("password")
         form.reset()
         if (P.isString(password)) submit({ code: Redacted.make(code), password: Redacted.make(password) })

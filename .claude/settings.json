@@ -65,7 +65,8 @@
     "playwright",
     "better-auth",
     "fallow",
-    "traits"
+    "traits",
+    "firecrawl"
   ],
   "hooks": {
     "PreToolUse": [

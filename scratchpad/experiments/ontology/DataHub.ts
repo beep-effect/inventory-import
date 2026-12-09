@@ -9,7 +9,6 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
-import * as O from "effect/Option"
 import * as R from "effect/Record"
 import type * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
@@ -22,6 +21,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { termOf } from "./Expression.ts"
 import { describe } from "./Manchester.ts"
 import type { Terms } from "./Vocabulary.ts"
+import { answerOf } from "./internal/http.ts"
 import { $I } from "./internal/identity.ts"
 import { JsonText } from "./internal/text.ts"
 
@@ -190,15 +190,8 @@ export const publish: {
         what: string
       ): Effect.fn.Return<string, DataHubError> {
         const refused = (cause: unknown) => DataHubError.make({ message: `DataHub refused to ${what}.`, cause })
-        const response = yield* client
-          .execute(
-            O.match(server.token, {
-              onNone: () => request,
-              onSome: (token) => HttpClientRequest.bearerToken(request, token)
-            })
-          )
-          .pipe(Effect.mapError(refused))
-        const text = yield* response.text.pipe(Effect.mapError(refused))
+        const response = yield* answerOf({ client, request, token: server.token, refused })
+        const text = response.text
         if (response.status < 200 || response.status >= 300) {
           return yield* DataHubError.make({
             message: `DataHub refused to ${what}: status ${response.status}: ${Str.slice(0, 500)(text)}`,

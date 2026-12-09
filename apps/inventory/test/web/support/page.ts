@@ -15,7 +15,6 @@ import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
-import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientError from "effect/http/HttpClientError"
@@ -55,22 +54,6 @@ interface Page {
     readonly fail: () => void
   }>
 }
-
-const storage = (of: Record<string, string>) =>
-  ({
-    getItem: (key: string) => StorageTwin.getItem(of, key),
-    setItem: (key: string, value: string) => {
-      of[key] = value
-    },
-    removeItem: (key: string) => {
-      delete of[key]
-    },
-    key: (index: number) => O.match(A.get(R.keys(of), index), { onNone: () => null, onSome: identity }),
-    get length() {
-      return R.size(of)
-    }
-    // literal-case: property names on the referenced type.
-  }) satisfies Pick<Storage, "getItem" | "setItem" | "removeItem" | "key" | "length">
 
 /** Each request is recorded by the page open when the client sends it. */
 const open = MutableRef.make<((request: Page["asked"][number]) => void) | undefined>(undefined)
@@ -202,8 +185,8 @@ export const openPage = (input: {
     innerWidth: 1440,
     location,
     history: { pushState: goTo, replaceState: goTo },
-    localStorage: storage(page.kept),
-    sessionStorage: storage(page.tab),
+    localStorage: StorageTwin.storageOf(page.kept),
+    sessionStorage: StorageTwin.storageOf(page.tab),
     matchMedia: () => ({ matches: false, addEventListener: () => undefined, removeEventListener: () => undefined })
   })
   Object.assign(globalThis, {

@@ -8,31 +8,19 @@
  */
 
 import * as A from "effect/Array"
-import * as Console from "effect/Console"
-import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
-import { RepoError } from "../../Cli.errors.ts"
+import type { RepoError } from "../../Cli.errors.ts"
 import type { WorkflowRun } from "./Census.schema.ts"
-import { CensusSpan } from "./Census.schema.ts"
-import { runsWithJobs } from "./Census.task.ts"
+import type { CensusOptions } from "./Census.task.ts"
+import { censusRun, runsWithJobs } from "./Census.task.ts"
 import type { CensusCache } from "./CensusCache.service.ts"
 import { pullsCensusLines, pullsCensusOf } from "./CensusPulls.rules.ts"
 import { PullsCensus, PullsCensusTake, PullsQuery } from "./CensusPulls.schema.ts"
 import { CensusPullsGitHub } from "./CensusPulls.service.ts"
-import { partialText, summaryLine } from "./CensusQuota.rules.ts"
-import { CiGitHub, RunsQuery } from "./CiGitHub.service.ts"
-
-/** What `ci census-pulls` is given on its command line. */
-interface CensusPullsOptions {
-  readonly since: O.Option<DateTime.Utc>
-  readonly until: O.Option<DateTime.Utc>
-  readonly repo: O.Option<string>
-  readonly budget: O.Option<number>
-  readonly json: boolean
-}
+import type { CiGitHub, RunsQuery } from "./CiGitHub.service.ts"
 
 /** Every listed run, each once: this census reads the jobs of all of them, whatever their event or attempt. */
 const everyRunOnce = (listed: ReadonlyArray<WorkflowRun>): ReadonlyArray<WorkflowRun> =>
@@ -62,44 +50,18 @@ export const pullsCensusIn = Effect.fn("CensusPulls.pullsCensusIn")(function* (i
 })
 
 /**
- * `ci census-pulls`: the window from the options (the last seven days by default), the repository from `--repo` or the
- * checkout, and the census printed as tables, or as one JSON document with `--json`, then the line on its calls (on
- * standard error with `--json`). A read that left runs for the next census prints what it read instead of the census.
+ * `ci census-pulls`: the cost of each merged pull request in a window, printed as tables, or as one JSON document with
+ * `--json` (`censusRun`).
  *
  * @category programs
  */
-export const censusPulls = Effect.fn("CensusPulls.censusPulls")(function* (
-  options: CensusPullsOptions
-): Effect.fn.Return<void, RepoError, CiGitHub | CensusCache | CensusPullsGitHub> {
-  const github = yield* CiGitHub
-  const now = yield* DateTime.now
-  const until = O.getOrElse(options.until, () => now)
-  const since = O.getOrElse(options.since, () => DateTime.subtract(until, { days: 7 }))
-  if (DateTime.isGreaterThan(since, until)) {
-    return yield* RepoError.make({
-      path: "ci census-pulls",
-      message: `--since (${DateTime.formatIso(since)}) is after --until (${DateTime.formatIso(until)})`
-    })
-  }
-  const repository = yield* O.match(options.repo, { onNone: () => github.repository, onSome: Effect.succeed })
-  const take = yield* pullsCensusIn({
-    query: RunsQuery.make({ repository, span: CensusSpan.make({ since, until }) }),
-    budget: options.budget
+export const censusPulls = (
+  options: CensusOptions
+): Effect.Effect<void, RepoError, CiGitHub | CensusCache | CensusPullsGitHub> =>
+  censusRun({
+    command: "ci census-pulls",
+    options,
+    take: (query) => pullsCensusIn({ query, budget: options.budget }),
+    json: S.encodeEffect(S.fromJsonString(PullsCensus)),
+    lines: pullsCensusLines
   })
-  const summary = summaryLine({ made: take.read.made, fromCache: take.read.fromCache, quota: take.read.quota })
-  const say = options.json ? Console.error : Console.log
-  if (O.isNone(take.census)) {
-    yield* say(partialText(take.read.plan))
-    yield* say(summary)
-    return
-  }
-  if (options.json) {
-    const text = yield* S.encodeEffect(S.fromJsonString(PullsCensus))(take.census.value).pipe(
-      Effect.mapError((cause) => RepoError.make({ path: "ci census-pulls", message: cause.message }))
-    )
-    yield* Console.log(text)
-  } else {
-    yield* Console.log(A.join(pullsCensusLines(take.census.value), "\n"))
-  }
-  yield* say(summary)
-})

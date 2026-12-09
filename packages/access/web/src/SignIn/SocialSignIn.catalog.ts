@@ -10,10 +10,11 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { $I } from "../internal/identity.ts"
 
 /**
- * A provider the sign-in page can offer.
+ * A provider the sign-in page can offer
  *
  * @category models
  */
+// literal-case: Better Auth's provider ids, sent to its social sign-in as written
 export const SocialProvider = LiteralKit(["google", "microsoft"]).pipe(
   $I.annotate("SocialProvider", { description: "A provider the sign-in page can offer" })
 )

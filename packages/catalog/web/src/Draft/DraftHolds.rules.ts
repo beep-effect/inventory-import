@@ -200,7 +200,7 @@ const leftByMatch: {
  */
 export const ownEarlier: {
   /**
-   * Data-first. Recognizing a previously seen empty row.
+   * Data-first: the tab's draft, the row, this tab's side of it and the decision the server may hold.
    *
    * **Example** (Recognizing a previously seen empty row)
    *
@@ -217,7 +217,7 @@ export const ownEarlier: {
    */
   (draft: State, rowId: string, side: Side, theirs: O.Option<RowDecision>): boolean
   /**
-   * Data-last. Rejecting an unseen decision before any match.
+   * Data-last: the row, the side and the server's decision first, for a pipe over the draft.
    *
    * **Example** (Rejecting an unseen decision before any match)
    *
@@ -252,24 +252,7 @@ export const ownEarlier: {
  */
 export const standsOver: {
   /**
-   * Data-first. Keeping a local decision above its predecessor.
-   *
-   * **Example** (Keeping a local decision above its predecessor)
-   *
-   * ```ts
-   * import { standsOver } from "@inventory/catalog-web/Draft/DraftHolds.rules"
-   * import { State } from "@inventory/catalog-web/Draft/values/State.value"
-   * import { Side } from "@inventory/catalog-web/Draft/values/Side.value"
-   * import * as O from "effect/Option"
-   *
-   * const side = Side.make({ decision: O.none(), madeOn: 0, here: true, overtaken: false, refused: O.none() })
-   *
-   * standsOver(State.make({}), "sku", side, O.none()) // => true
-   * ```
-   */
-  (draft: State, rowId: string, side: Side, theirs: O.Option<RowDecision>): boolean
-  /**
-   * Data-last. Ignoring a decision another edit has overtaken.
+   * Data-last: the row, the side and the server's decision first, for a pipe over the draft.
    *
    * **Example** (Ignoring a decision another edit has overtaken)
    *
@@ -286,6 +269,23 @@ export const standsOver: {
    * ```
    */
   (rowId: string, side: Side, theirs: O.Option<RowDecision>): (draft: State) => boolean
+  /**
+   * Data-first: the tab's draft, the row, this tab's side of it and the decision the server may hold.
+   *
+   * **Example** (Keeping a local decision above its predecessor)
+   *
+   * ```ts
+   * import { standsOver } from "@inventory/catalog-web/Draft/DraftHolds.rules"
+   * import { State } from "@inventory/catalog-web/Draft/values/State.value"
+   * import { Side } from "@inventory/catalog-web/Draft/values/Side.value"
+   * import * as O from "effect/Option"
+   *
+   * const side = Side.make({ decision: O.none(), madeOn: 0, here: true, overtaken: false, refused: O.none() })
+   *
+   * standsOver(State.make({}), "sku", side, O.none()) // => true
+   * ```
+   */
+  (draft: State, rowId: string, side: Side, theirs: O.Option<RowDecision>): boolean
 } = dual(
   4,
   (draft: State, rowId: string, side: Side, theirs: O.Option<RowDecision>): boolean =>

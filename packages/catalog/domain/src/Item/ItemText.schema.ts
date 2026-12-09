@@ -12,6 +12,7 @@
 import * as S from "effect/Schema"
 
 import { $I } from "../internal/identity.ts"
+import { ImportKey } from "../values/ImportKey.id.ts"
 
 /**
  * The key a SKU is compared by: the SKU with no spaces, in upper case
@@ -207,3 +208,18 @@ export declare namespace SourcePart {
    */
   export type Encoded = number
 }
+
+/**
+ * What an item's create wrote of it and the table keeps: who confirmed it, where in which import's file it came from,
+ * and its record. The create's event and the stored row both carry these fields, each described alike.
+ *
+ * @category models
+ */
+export const createdFields = () => ({
+  createdBy: S.String.pipe(S.annotateKey({ description: "The member whose confirm created it" })),
+  importId: ImportKey.pipe(S.annotateKey({ description: "The import whose confirm created it" })),
+  confirm: ConfirmKey.pipe(S.annotateKey({ description: "That confirm, as its sender names it" })),
+  row: SourceRow.pipe(S.annotateKey({ description: "The number of the file's row it came from" })),
+  part: SourcePart.pipe(S.annotateKey({ description: "Which item of that row it is; 0 when the row holds one" })),
+  fields: Fields.pipe(S.annotateKey({ description: "Its whole record, as one text" }))
+})

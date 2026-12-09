@@ -84,18 +84,21 @@ type NameOf<C> =
       ? Name
       : string
 
+/** A combinator that says one more class of a named class: the name is kept, the individuals are those of both. */
+interface ClassAxiom {
+  <C extends ClassInput>(
+    other: C
+  ): <S extends Named>(self: S) => NamedClass<NameOf<S>, IndividualOf<S> & IndividualOf<C>>
+  <S extends Named, C extends ClassInput>(self: S, other: C): NamedClass<NameOf<S>, IndividualOf<S> & IndividualOf<C>>
+}
+
 /**
  * Every individual of the class is one of `other` (OWL `SubClassOf`). A restriction as `other` is what must hold of
  * each individual, and `Ontology.violations` reports the ones it does not hold of.
  *
  * @category combinators
  */
-export const subClassOf: {
-  <C extends ClassInput>(
-    other: C
-  ): <S extends Named>(self: S) => NamedClass<NameOf<S>, IndividualOf<S> & IndividualOf<C>>
-  <S extends Named, C extends ClassInput>(self: S, other: C): NamedClass<NameOf<S>, IndividualOf<S> & IndividualOf<C>>
-} = dual(2, (self: Named, other: ClassInput): NamedClass => {
+export const subClassOf: ClassAxiom = dual(2, (self: Named, other: ClassInput): NamedClass => {
   const cls = namedOf(self)
   return withClassFields(cls, { subClassOf: A.append(cls.subClassOf, toClass(other)) })
 })
@@ -105,12 +108,7 @@ export const subClassOf: {
  *
  * @category combinators
  */
-export const equivalentTo: {
-  <C extends ClassInput>(
-    other: C
-  ): <S extends Named>(self: S) => NamedClass<NameOf<S>, IndividualOf<S> & IndividualOf<C>>
-  <S extends Named, C extends ClassInput>(self: S, other: C): NamedClass<NameOf<S>, IndividualOf<S> & IndividualOf<C>>
-} = dual(2, (self: Named, other: ClassInput): NamedClass => {
+export const equivalentTo: ClassAxiom = dual(2, (self: Named, other: ClassInput): NamedClass => {
   const cls = namedOf(self)
   return withClassFields(cls, { equivalentTo: A.append(cls.equivalentTo, toClass(other)) })
 })

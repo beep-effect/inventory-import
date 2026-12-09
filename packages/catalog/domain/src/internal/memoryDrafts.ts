@@ -19,6 +19,7 @@ import type { MappingChoice } from "@inventory/catalog-contract/Import/values/Ma
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { OrganizationId } from "@inventory/kernel/Ids"
+import { ownValue } from "@inventory/kernel/Invariant"
 import type { Member } from "@inventory/kernel/Member"
 
 import type { CatalogState } from "../Catalog.memory.ts"
@@ -31,7 +32,6 @@ import type { ImportListQuery } from "../Import/values/ImportListQuery.value.ts"
 import { SavedDecisionRow, StoredDecisions } from "../Import/values/StoredDecisions.value.ts"
 import type { TwinParts } from "./memoryState.ts"
 import { ChoicesJson, inForce, isOpen, line, mapDraft, sameDraft } from "./memoryState.ts"
-import { ownValue } from "./ownValue.ts"
 
 /**
  * Build the in-memory operations that read and write review drafts.

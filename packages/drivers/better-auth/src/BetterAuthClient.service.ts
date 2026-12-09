@@ -17,7 +17,7 @@ import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 
-import type { Credentials, NewAccount, NewOrganization } from "./BetterAuthClient.schema.ts"
+import type { Credentials, NewAccount, NewOrganization, SocialProviderName } from "./BetterAuthClient.schema.ts"
 import {
   BetterAuthClientNotLoaded,
   BetterAuthRefused,
@@ -108,6 +108,20 @@ const asked = Effect.fnUntraced(function* (call: ClientCall): Effect.fn.Return<v
   const { error } = yield* ClientAnswer.decodeUnknownEffect(answer).pipe(Effect.mapError(BetterAuthRefused.unanswered))
   if (O.isSome(error)) return yield* error.value
 })
+
+/** A one-time code sent to an address, to sign in with or to verify the address, through the client `load` fetches. */
+const sentCode = <NotLoaded>(input: {
+  readonly load: Effect.Effect<BrowserClient, NotLoaded>
+  readonly email: Redacted.Redacted<string>
+  readonly type: Parameters<BrowserClient["emailOtp"]["sendVerificationOtp"]>[0]["type"]
+}): Effect.Effect<void, BetterAuthRefused | NotLoaded> =>
+  Effect.all([input.load, challengeOptions], { concurrency: 1 }).pipe(
+    Effect.flatMap(([client, options]) =>
+      asked(() =>
+        client.emailOtp.sendVerificationOtp({ email: Redacted.value(input.email), type: input.type, ...options })
+      )
+    )
+  )
 
 /**
  * What a screen can ask of Better Auth. A refusal carries the SDK's code when it gives one. The app asks its own
@@ -257,16 +271,7 @@ export const makeBetterAuthClient = <NotLoaded>(
       })
     )
   }),
-  requestCode: Effect.fn("BetterAuthClient.requestCode")(function* (email): Effect.fn.Return<
-    void,
-    BetterAuthRefused | NotLoaded
-  > {
-    const client = yield* load
-    const options = yield* challengeOptions
-    return yield* asked(() =>
-      client.emailOtp.sendVerificationOtp({ email: Redacted.value(email), type: "sign-in", ...options })
-    )
-  }),
+  requestCode: Effect.fn("BetterAuthClient.requestCode")((email) => sentCode({ load, email, type: "sign-in" })),
   redeemCode: Effect.fn("BetterAuthClient.redeemCode")(function* ({
     email,
     code
@@ -277,16 +282,9 @@ export const makeBetterAuthClient = <NotLoaded>(
       client.signIn.emailOtp({ email: Redacted.value(email), otp: Redacted.value(code), ...options })
     )
   }),
-  requestVerification: Effect.fn("BetterAuthClient.requestVerification")(function* (email): Effect.fn.Return<
-    void,
-    BetterAuthRefused | NotLoaded
-  > {
-    const client = yield* load
-    const options = yield* challengeOptions
-    return yield* asked(() =>
-      client.emailOtp.sendVerificationOtp({ email: Redacted.value(email), type: "email-verification", ...options })
-    )
-  }),
+  requestVerification: Effect.fn("BetterAuthClient.requestVerification")((email) =>
+    sentCode({ load, email, type: "email-verification" })
+  ),
   verifyEmail: Effect.fn("BetterAuthClient.verifyEmail")(function* ({
     email,
     code
@@ -394,17 +392,17 @@ class PasskeyListAnswer extends S.Opaque<PasskeyListAnswer, { readonly brand: un
   static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
 }
 
-const socialProvider = S.Literal("google", "microsoft")
-
 /**
  * Start Google or Microsoft sign-in in the browser. The server decides whether that provider is configured.
  *
  * @category programs
  */
-export const signInSocial = (provider: typeof socialProvider.Type) =>
+export const signInSocial = (provider: SocialProviderName) =>
   browserModule.pipe(
     Effect.flatMap(({ socialSignIn }) =>
-      asked(() => socialSignIn.start(provider)).pipe(Effect.withSpan("BetterAuthClient.signInSocial"))
+      asked(() => socialSignIn.start({ provider, callbackURL: "/", errorCallbackURL: "/" })).pipe(
+        Effect.withSpan("BetterAuthClient.signInSocial")
+      )
     )
   )
 
@@ -415,9 +413,18 @@ export const signInSocial = (provider: typeof socialProvider.Type) =>
  */
 export const promptOneTap = (clientId: string) =>
   browserModule.pipe(
-    Effect.flatMap(({ promptGoogle }) =>
-      Effect.tryPromise({ try: () => promptGoogle(clientId), catch: unanswered }).pipe(Effect.ignore)
-    )
+    Effect.flatMap(({ googleOneTapClient }) =>
+      Effect.tryPromise({
+        try: () =>
+          googleOneTapClient(clientId).oneTap({
+            callbackURL: "/",
+            cancelOnTapOutside: true,
+            onPromptNotification: () => undefined
+          }),
+        catch: BetterAuthRefused.unanswered
+      })
+    ),
+    Effect.ignore({ log: "Debug", message: "Google One Tap did not prompt; the sign-in form stays" })
   )
 
 /**

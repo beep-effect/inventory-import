@@ -44,16 +44,7 @@ import type { ProjectContext } from "./Project.rules.ts"
 import { conceptIri, datatypeIri, projectFields } from "./Project.rules.ts"
 import { BooleanText, misread } from "./Write.rules.ts"
 import { $I } from "./internal/identity.ts"
-import {
-  Property,
-  classOf,
-  localOf,
-  notationOf,
-  propertyOf,
-  schemaTermOf,
-  schemeOf,
-  storesNoId
-} from "./internal/terms.ts"
+import { Property, localOf, notationOf, propertyOf, schemaTermOf, storesNoId } from "./internal/terms.ts"
 
 /**
  * A record whose marks the lift cannot follow.
@@ -184,7 +175,7 @@ const objectOf: {
     }
     const pointed = schemaTermOf(field.ast).pipe(
       O.flatMap(localOf(context.prefix)),
-      O.flatMap((local) => schemeOf(vocabulary, local))
+      O.filter((local) => R.has(vocabulary.schemes, local))
     )
     if (O.isNone(pointed)) {
       // A link to another record: the property's range names its class, the field's value is its id.
@@ -629,7 +620,7 @@ export const lift: {
     const local = localOf(context.prefix)
     const own = schemaTermOf(record.ast).pipe(
       O.flatMap(local),
-      O.flatMap((key) => classOf(vocabulary, key))
+      O.filter((key) => R.has(vocabulary.classes, key))
     )
     const signatures = fieldsOf(record.ast)
     if (O.isNone(own) || O.isNone(signatures)) {

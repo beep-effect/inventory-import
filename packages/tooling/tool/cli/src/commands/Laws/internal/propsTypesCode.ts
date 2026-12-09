@@ -38,11 +38,9 @@ import * as Str from "effect/String"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../../../internal/identity.ts"
-import type { Stopped } from "./budget.ts"
 import { LawRead } from "./budget.ts"
-import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
-import { child, nameOf, nodes, readProgram } from "./tryCode.ts"
+import { child, declarationOf, lawReadOf, nameOf, nodes } from "./tryCode.ts"
 import type { UiComponent, UiComponentWithProps } from "./uiComponentsCode.ts"
 import { PropsType, uiComponentsWithPropsOf } from "./uiComponentsCode.ts"
 
@@ -106,16 +104,11 @@ export type PropsTypesRead = LawRead<PropsTypesAt>
 export const propsNameOf = (component: string): string => `${component}Props`
 
 /** The type a top-level statement declares, bare or exported: a type alias's or an interface's name. */
-const typeDeclaredBy = (statement: Node): O.Option<string> => {
-  const declaration =
-    statement.type === "ExportNamedDeclaration" || statement.type === "ExportDefaultDeclaration"
-      ? child(statement, "declaration")
-      : O.some(statement)
-  return declaration.pipe(
+const typeDeclaredBy = (statement: Node): O.Option<string> =>
+  declarationOf(statement).pipe(
     O.filter((declared) => declared.type === "TSTypeAliasDeclaration" || declared.type === "TSInterfaceDeclaration"),
     O.flatMap((declared) => O.map(child(declared, "id"), nameOf))
   )
-}
 
 /**
  * The names of the types a module declares at its top, exported or not: type aliases and interfaces.
@@ -260,11 +253,11 @@ export const propsTypesIn = ({
  */
 export const readPropsTypes = (input: { readonly file: string; readonly source: string }): PropsTypesRead => {
   const { file, source } = input
-  const lineAt = linesOf(source)
-  const unreadAt = (stopped: Stopped): PropsTypesRead =>
-    LawRead.Stopped({ line: lineAt(stopped.at), unread: stopped.unread })
-  const whole = readProgram({ file, source })
-  if (Result.isFailure(whole)) return unreadAt(whole.failure)
-  const found = A.map(propsTypesIn({ program: whole.success.program, source }), (one) => one.at)
-  return LawRead.Read({ found })
+  return lawReadOf({
+    file,
+    source,
+    stopped: (at): PropsTypesRead => LawRead.Stopped(at),
+    read: ({ program }): PropsTypesRead =>
+      LawRead.Read({ found: A.map(propsTypesIn({ program, source }), (one) => one.at) })
+  })
 }

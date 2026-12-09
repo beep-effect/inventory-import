@@ -141,21 +141,21 @@ const noPeaks: Peaks = {
   failure: O.none()
 }
 
+/** Two numbers where either may be missing, made one by `pick` when both are there. */
+const eitherOf =
+  (pick: (left: number, right: number) => number) =>
+  (pair: { readonly left: O.Option<number>; readonly right: O.Option<number> }): O.Option<number> =>
+    O.isNone(pair.left)
+      ? pair.right
+      : O.isNone(pair.right)
+        ? pair.left
+        : O.some(pick(pair.left.value, pair.right.value))
+
 /** The larger of two numbers where either may be missing. */
-const most = (pair: { readonly left: O.Option<number>; readonly right: O.Option<number> }): O.Option<number> =>
-  O.isNone(pair.left)
-    ? pair.right
-    : O.isNone(pair.right)
-      ? pair.left
-      : O.some(Math.max(pair.left.value, pair.right.value))
+const most = eitherOf(Math.max)
 
 /** The smaller of two numbers where either may be missing. */
-const least = (pair: { readonly left: O.Option<number>; readonly right: O.Option<number> }): O.Option<number> =>
-  O.isNone(pair.left)
-    ? pair.right
-    : O.isNone(pair.right)
-      ? pair.left
-      : O.some(Math.min(pair.left.value, pair.right.value))
+const least = eitherOf(Math.min)
 
 /** Two programs' numbers, each at its most. */
 const programMost = (pair: { readonly left: ProgramAt; readonly right: ProgramAt }): ProgramAt => ({

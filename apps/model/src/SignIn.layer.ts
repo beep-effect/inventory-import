@@ -97,8 +97,7 @@ const siteSecret = Effect.gen(function* () {
  * @category layers
  */
 export const ModelSignIn = (settings: { readonly secureCookies: boolean }) =>
-  Layer.effect(
-    BetterAuth,
+  Layer.unwrap(
     Effect.gen(function* () {
       const context = yield* Effect.context<RuntimeContext>()
       const rules = authRules({
@@ -124,12 +123,6 @@ export const ModelSignIn = (settings: { readonly secureCookies: boolean }) =>
       // Alchemy's runtime context, which its calls name: the Worker's own when it runs, nothing in a test, where no
       // call of this construction reads it (no secondary storage is given).
       const runtime = Context.pick(RuntimeContext)(context)
-      const publicOrigin: BetterAuthShape["publicOrigin"] = O.none()
-      const handle: BetterAuthShape["handle"] = Effect.fn("BetterAuth.handle")(
-        function* (): Effect.fn.Return<Response> {
-          return yield* Effect.succeed(new Response(null, { status: 404 }))
-        }
-      )
       const session: BetterAuthShape["session"] = Effect.fn("BetterAuth.session")(function* (
         headers: Headers
       ): Effect.fn.Return<O.Option<AuthSession>, BetterAuthError> {
@@ -141,8 +134,7 @@ export const ModelSignIn = (settings: { readonly secureCookies: boolean }) =>
         yield* Span.note({ "auth.signed_in": O.isSome(session) })
         return session
       })
-      const endpoint: BetterAuthShape["endpoint"] = () => "unknown"
-      return BetterAuth.of({ publicOrigin, handle, endpoint, session })
+      return BetterAuth.sessionsOnly(session)
     })
   ).pipe(Layer.provide(RuntimeContext.phantom))
 
