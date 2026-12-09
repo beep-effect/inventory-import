@@ -15795,6 +15795,24 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "DataTableFacetedFilter is the toolbar's faceted filter; SelectFilterValue is a filter row's value picker. Different controls."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:a1203b84759158615e8f33a1d1965404997dcdd2e7ecc13f29990957c7fa33f3",
+      "review_key": "similar-code:review:v1:7c093ad2654280455ead412e534d8a422a04180e899347008604eca81a6f5d6f",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "takeBackOffered asks whether the reader may press Take back (they can import, the import is not taken back, it still removes or restores an item); noLongerTakenBack asks whether every item it touched was changed since (nothing removable or restorable and some changed). Opposite questions over the same take-back numbers."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:45b75c4345ec3a5c31ea146ff676386aa175adc2d6760a9e297ddc228841c942",
+      "review_key": "similar-code:review:v1:39584ea23a5b3c45919540653ade9756e382f7ae68a89874aeba41e887a19bab",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "headerLineSentence is the grey line under the title, from the last TakenBack event only while the import stands taken back, else who imported it; tookBackSentence is the toast after a take-back, from the newest history event, with kept items and a nothing-left sentence. Different events, words and fallbacks."
     }
   ]
 }
