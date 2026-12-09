@@ -2,7 +2,7 @@
 type: Goal
 title: Blind secret capture
 description: Write new secrets straight to 1Password and return only the agreed receipt metadata.
-status: active
+status: done
 from: explorations/agent-autonomy
 ---
 
