@@ -133,10 +133,10 @@ password, passkey or authenticator set there is lost on D1. The Neon store stays
 attempt needs it emptied first, since a copy writes only into an empty store. Removing the store is a deploy
 without `protect()`, a decision of its own.
 
-## Open for Benjamin
+## Decided by Benjamin
 
 On PostgreSQL, Better Auth writes users and its organization rows to PostgreSQL while Inventory's roster, the People
 page and D1's foreign keys read D1. The integration stage avoids this with a fixed roster and a list of routes. With
 step 20 as built, staging on PostgreSQL serves that same list: existing accounts sign in and keep their sessions,
-sign-up stays closed and the routes outside the list answer 404. Whether staging keeps the two stores in step, and
-how, is asked in the hand-back of this step.
+sign-up stays closed and the routes outside the list answer 404. Benjamin chose to keep it so until a sync is designed:
+[staging on PostgreSQL serves the integration routes](../decisions/2026-12-09-staging-on-postgres-serves-the-integration-routes.md).
