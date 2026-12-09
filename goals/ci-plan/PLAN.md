@@ -15,7 +15,7 @@ One pull request a step; steps 1 and 2 are the first slice and may land in eithe
 | 1b | The census is given a quota guard: it reads GitHub's remaining core quota before it starts and refuses, in words, a window whose calls (one listing a hundred runs, one of jobs a run) would take more than half of what is left; `--budget` overrides. The baseline week is run after it lands, in a quiet hour | 1 merged and `main` green | doing |
 | 2 | The forced run moves to the merge group: `ci.yml`'s token, mode, force and environment expressions; the `turbo-cache-write` environment admits `gh-readonly-queue/main/*` (through the API while the stack's deploy is held, [#1157](https://github.com/beep-effect/inventory-import/issues/1157), and in `packages/infra` so the two agree); the hook's fingerprint of `ci.yml`. One merged pull request is read for a forced group and a replayed push | nothing | done |
 | 3a | The plan, without the workflow: `Partition` and `CiPlan` schemas, the table (each partition naming the rule of `CheckProfile.schema.ts` that says what reaches it, its weight and, where it runs alone, the reason), `bun run beep ci plan` printing the matrix for an event and a change, the derive-again check a job runs, and the law that holds the table to the workspace. `ci.yml` is not touched | 1, for the weights | done |
-| 3b | The planned matrix in `ci.yml`: a plan job, the jobs allocated from its output, each deriving the plan again, short work packed by weight, the two aggregates passing a stated skip; the hook reading the table; the fingerprint | 2 and 3a, which change the same file and the table | todo |
+| 3b | The planned matrix in `ci.yml`: a plan job, the jobs allocated from its output, each deriving the plan again, short work packed by weight, the two aggregates passing a stated skip; the hook reading the table; the fingerprint | 2 and 3a, which change the same file and the table | doing |
 | 4 | The cuts: the root laws and the CLI with the catalog's domain, cut in the table by what turbo's kept times show, until no job's work passes 8 minutes at p95 | 3b | todo |
 | 5 | The verdict: the census of a week after step 3 in which `main` was green. Over 15 minutes at p95, the overflow question goes to Benjamin | 3, and a week | todo |
 
@@ -126,3 +126,22 @@ One afternoon read job by job is in [report 01](../../explorations/ci-sharding/r
   the census's cache (a completed run with no job, or with a job that has no completion time), so every census
   reads them again, the oldest first, and a budget under their number reads the same runs each time and prints no
   table. A census of this window needs a budget of about 850 in one go. The cache is to keep any completed run.
+- 2026-12-09. Step 3b is built as #1435 (branch `ci-plan/planned-matrix`) and its run on 3e082096a passed every
+  job; nothing of it was run on the workstation (compute hold; hosted CI is the check). `ci.yml` has a plan job
+  ("The plan of this run", `ci plan --github HEAD^1`, 33 s) and four jobs allocated from its outputs: `laws`,
+  `parts` (every other partition "Check, test and build" waits for), `model` and `reason`. Each runner runs
+  `ci plan --verify` for its partitions first. The two required names keep their names, pass a job the plan skipped
+  and print what it left out. The pre-push hook selects from one `ci plan` call. It is not in the queue: #1422
+  merges first (Benjamin), then `main` is merged in and a green run gates it.
+- 2026-12-09. The table's weights are each partition's work at p95 on a pull request in the baseline above (the
+  orchestrating session's answer to the build lane, not a decision of Benjamin's). Packing is within a job, up to
+  480 s, so no runner's result is shared by both required names; at these weights nothing packs, thirteen runners
+  for thirteen partitions, the closest pair (the catalog's screens with the two reviewers) at 529 s. Packing starts
+  to save runners only after step 4's cuts.
+- 2026-12-09. On #1435's pull request run "The root laws" worked 958 s and "The search of the model" 774 s, both
+  over the 8-minute ceiling: step 4's first two cuts. The `LEDGER_BASE` step still names `dual`,
+  `decision-pointers` and `hazards`, which read no ledger and replay there from the cache; dropping them is asked of
+  the check-selection session before it is done.
+- 2026-12-09. Step 1b's remainder is #1452: the cache keeps every attempt of a completed run, and the census counts
+  the window's runs with one call and refuses a listing that alone would pass its allowance, the counting call
+  taken from the allowance too. 1b is marked done when it has merged.
