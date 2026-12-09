@@ -12,6 +12,7 @@ import * as TestSchema from "effect/testing/TestSchema"
 import { BaselineCase } from "../src/commands/Check/CheckBaseline.schema.ts"
 import {
   CheckRecordLine,
+  CoveredPaths,
   CpuUsage,
   HistoryFilter,
   HistoryRun,
@@ -59,6 +60,7 @@ describe("the check records' schemas", () => {
     new TestSchema.Asserts(MemoryUsage).arbitrary().verifyGeneration()
     new TestSchema.Asserts(MeterReading).arbitrary().verifyGeneration()
     new TestSchema.Asserts(RunOutcome).arbitrary().verifyGeneration()
+    new TestSchema.Asserts(CoveredPaths).arbitrary().verifyGeneration()
     new TestSchema.Asserts(CheckRecordLine).arbitrary().verifyGeneration()
     new TestSchema.Asserts(HistoryRun).arbitrary().verifyGeneration()
     new TestSchema.Asserts(RecordingProcess).arbitrary().verifyGeneration()
