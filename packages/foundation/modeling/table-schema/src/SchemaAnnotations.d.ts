@@ -6,8 +6,8 @@
 
 import type * as A from "effect/Array"
 
-import type { ColumnAnnotation } from "../TableAnnotations.ts"
-import type { TableOpening } from "../TableDefinition.ts"
+import type { ColumnAnnotation } from "./TableAnnotations.ts"
+import type { TableOpening } from "./TableDefinition.ts"
 
 declare module "effect/Schema" {
   namespace Annotations {
