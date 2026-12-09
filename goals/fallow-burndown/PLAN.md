@@ -17,7 +17,7 @@ description: Measure the starting point, agree limits and scope, and reduce conf
 | 7 | Measure high-CRAP candidates with test coverage, add missing behavior tests, and compare scores | doing [CLI and access coverage](history/2026-12-05-cli-and-access-coverage.md) |
 | 8 | Verify the agreed PR policy on a passing change and a violating change if enforcement changes | done [gate verification](history/2026-12-05-workspace-inventory.md#pr-gate-verification) |
 | 9 | Reconcile the five findings on main, record residuals, merge the closing packet and run the completion check | todo |
-| 10 | Gate new clones (`bun run check`, CI, `introduced-clone-group` as error) and new unreviewed similar-code candidates (a required pull-request job), in step 5's pull request | doing [root laws](history/2026-12-09-zero-duplication-root-laws.md) |
+| 10 | Gate new clones (`bun run check`, CI, `introduced-clone-group` as error) and new unreviewed similar-code candidates (a required pull-request job), in step 5's pull request | done [clone and similar-code gate](history/2026-12-09-clone-and-similar-code-gate.md) |
 
 Benjamin set the per-function maxima at 7 cyclomatic and 10 cognitive. The scope includes all confirmed findings throughout the workspace. Newly introduced over-limit functions fail the PR audit.
 Each cleanup batch records its base and head, findings removed or retained, and tests
