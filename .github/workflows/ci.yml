@@ -90,8 +90,10 @@ jobs:
   # Every root law of `bun run check` (`check laws`), on every change, documents included:
   # nothing a document can fail is left out (the format check, the documents' own check, the key scan, the private
   # paths and the rest read them). Most laws read every code file on one core (goals/ci-speed, step 12). The root laws
-  # run ten at once; the documentation laws run two package tasks at a time on a runner of their own, so their compilers
-  # do not compete with the root laws. The laws with a ledger are never replayed from the shared cache; the rest are.
+  # are four partitions of the table, each a runner, ten laws at once on each (`check laws --part`): run uncached on one
+  # runner, as a merge group forces them, they took twenty minutes; the documentation laws run two package tasks at a
+  # time on a runner of their own, so their compilers do not compete with the root laws. The laws with a ledger are
+  # never replayed from the shared cache; the rest are.
   laws:
     needs: plan
     if: ${{ contains(fromJSON(needs.plan.outputs.jobs), 'laws') }}
@@ -100,8 +102,8 @@ jobs:
       matrix: ${{ fromJSON(needs.plan.outputs.laws) }}
     name: ${{ matrix.name }}
     runs-on: ubuntu-latest
-    # Thirty minutes, the table's: a merge group forces, so the root laws run uncached in every group, about fourteen
-    # minutes, which the room here has to cover or no group ever passes.
+    # Fifteen minutes, the table's: a merge group forces, so every law runs uncached in a group, about seven minutes of
+    # work on the longest part of the root laws, which the room here has to cover or no group ever passes.
     timeout-minutes: ${{ matrix.timeoutMinutes }}
     # A job's permissions replace the workflow's: the bans' ledgers are compared, on a push, with the last commit of the
     # branch whose run passed, so this job alone reads the runs.
@@ -137,7 +139,7 @@ jobs:
           PLAN: ${{ needs.plan.outputs.plan }}
         run: bun run beep ci plan --verify ${{ join(matrix.partitions, ' --verify ') }} "$BASE"
       - name: Install scratchpad dependencies
-        if: ${{ contains(matrix.partitions, 'laws-root') && hashFiles('scratchpad/bun.lock') != '' }}
+        if: ${{ (contains(matrix.partitions, 'laws-ledgers') || contains(matrix.partitions, 'laws-scratch') || contains(matrix.partitions, 'laws-heavy') || contains(matrix.partitions, 'laws-root')) && hashFiles('scratchpad/bun.lock') != '' }}
         working-directory: scratchpad
         run: bun install --frozen-lockfile
       # On a push, compare the ledgers with an earlier passing push so an increase in a failed or skipped run is
@@ -173,10 +175,11 @@ jobs:
       # A merge group runs every law again with `--force`, and the queue's push to main replays them. Ten at once is
       # turbo's own default, named so the check's host budget, which bounds a run that names no width, leaves it as it
       # was. The one law that starts vitest (`patches:prove`) runs one test file at a time, so one worker is what it
-      # always used. A step runs when the runner holds its partition, and after another partition's failure too.
+      # always used. A step runs when the runner holds its partition, and after another partition's failure too. The root
+      # laws' step runs the laws the table gives each partition this runner holds (`--part`, one for each).
       - name: The root laws
-        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'laws-root') }}
-        run: bun run beep check laws --shard root -- --concurrency=10 ${{ (github.event_name == 'merge_group' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
+        if: ${{ !cancelled() && steps.verified.outcome == 'success' && (contains(matrix.partitions, 'laws-ledgers') || contains(matrix.partitions, 'laws-scratch') || contains(matrix.partitions, 'laws-heavy') || contains(matrix.partitions, 'laws-root')) }}
+        run: bun run beep check laws --shard root --part ${{ join(matrix.partitions, ' --part ') }} -- --concurrency=10 ${{ (github.event_name == 'merge_group' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
         env:
           VITEST_MAX_WORKERS: 1
       - name: The documentation laws
@@ -339,16 +342,23 @@ jobs:
       # results only because both leave it unset. Once the cache exists a pull request leaves it unset too, and pays
       # today's counts on the tests it changed (Benjamin's decision of 2026-11-26, the second).
       - name: Fewer property runs on a pull request, while no cache is shared
-        if: ${{ !cancelled() && steps.verified.outcome == 'success' && github.event_name == 'pull_request' && vars.TURBO_CACHE_API == '' && (contains(matrix.partitions, 'rest-longest') || contains(matrix.partitions, 'rest-others') || contains(matrix.partitions, 'web')) }}
+        if: ${{ !cancelled() && steps.verified.outcome == 'success' && github.event_name == 'pull_request' && vars.TURBO_CACHE_API == '' && (contains(matrix.partitions, 'rest-longest') || contains(matrix.partitions, 'cli-tests-second') || contains(matrix.partitions, 'rest-others') || contains(matrix.partitions, 'web')) }}
         run: echo "PROPERTY_RUNS=short" >> "$GITHUB_ENV"
       - name: Install ripgrep for the CLI's published search test
-        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'rest-longest') }}
+        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'cli-tests-second') }}
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends ripgrep
       - name: Check, test and build of the CLI and the catalog's domain
         if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'rest-longest') }}
         run: bun run beep check packages -- --filter=@beep/repo-cli --filter=@inventory/catalog-domain --summarize --continue --concurrency=2 ${{ (github.event_name == 'merge_group' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
+        env:
+          VITEST_MAX_WORKERS: 1
+      # The CLI's fast tests are two sets of files (its vitest.config.ts): `test`, the first, runs in the step above
+      # with the rest of the CLI's checks, and `test:second` here, on a runner of its own when the plan gives it one.
+      - name: The CLI's tests, the second set
+        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'cli-tests-second') }}
+        run: bunx turbo run test:second --filter=@beep/repo-cli --summarize --continue --concurrency=2 ${{ (github.event_name == 'merge_group' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
         env:
           VITEST_MAX_WORKERS: 1
       - name: Check, test and build (all but the two longest)
@@ -481,14 +491,9 @@ jobs:
       - name: A sample of the models' mutants
         if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'mutants') }}
         run: bunx turbo run mutants:sample --concurrency=2 --summarize
-      # The search of the catalog's model walks less on a pull request (`PROPERTY_RUNS=short`, read by its test,
-      # packages/catalog/domain/test/Catalog.verify.test.ts); a merge group, a push and the nightly leave the variable
-      # unset and search everything (Benjamin, 2026-12-03: goals/ci-speed, step 17). It is set for the search alone,
-      # whose step is the last, so the proofs' and the fold's hashes stay those the merge group writes, and the
-      # search's own hash holds it (its `env` in turbo.json).
-      - name: A smaller search on a pull request
-        if: ${{ !cancelled() && steps.verified.outcome == 'success' && github.event_name == 'pull_request' && contains(matrix.partitions, 'verify') }}
-        run: echo "PROPERTY_RUNS=short" >> "$GITHUB_ENV"
+      # The search of the catalog's model walks everything on every event, a pull request included: its test reads
+      # `PROPERTY_RUNS` (packages/catalog/domain/test/Catalog.verify.test.ts) and nothing in this job sets it, so a pull
+      # request's search hashes as the merge group's and replays the result the group wrote when the model is unchanged.
       - name: The search of the model
         if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'verify') }}
         run: bunx turbo run verify --concurrency=2 --summarize

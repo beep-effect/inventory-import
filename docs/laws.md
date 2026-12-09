@@ -509,6 +509,8 @@ copied tests included, with no override.
   `typescript/unbound-method`, which the editor's type-aware lint raises on Effect's schema makers passed on their own
   (`PatchFile.make`), safe because they are bound when read. The root `.oxlintrc.json` says why (Benjamin,
   2026-12-05; `explorations/ideal-architecture/decisions/2026-12-05-unbound-method-is-off-in-every-lint.md`).
+  Twelve more are off in every config the same way, each by its own decision after the type-aware lint audit
+  (`explorations/ideal-architecture/research/2026-12-05-type-aware-lint-audit.md`).
 - **No switch statement** in JavaScript, TypeScript or JSDoc examples. `bun run beep laws switch` reports
   the statement and the match APIs to use. `hook idioms`, and `hook edit` through it, gives the same guidance as an
   advisory hint. See
@@ -563,6 +565,19 @@ copied tests included, with no override.
   authorization as the model Worker. Use the one stage trace sampling rate for the site Worker's OTLP traces and
   Cloudflare's head sampling. Keep exporter I/O in the request that owns it and schedule a bounded flush with
   `waitUntil`. The Worker telemetry tests exercise authorization, sampling and the deadline with a stand-in.
+- **The lint's own errors** (goals/type-aware-lint): four rules that read no types are errors in the root
+  `.oxlintrc.json`, `.oxlintrc.web.jsonc` and the four package configs that extend neither, so each package's
+  `oxlint --quiet` in CI refuses them: `eslint/no-unused-vars` (a name starting `_` is allowed), `eslint/no-useless-escape`,
+  `eslint/no-loss-of-precision` and `eslint/no-extra-boolean-cast`. Three that read types run as one law,
+  `bun run beep laws typed-lint` (`typed-lint:check`, in `bun run check` and CI's root laws), one type-aware oxlint run of
+  `.oxlintrc.typed-lint.jsonc` over every code file git would commit outside `.agents/`:
+  `typescript/no-base-to-string` (no value is written as `[object Object]`), `typescript/no-useless-default-assignment`
+  (no default where the types say a value is always there) and `typescript/no-implied-eval` (no code run from a
+  string). Like `deprecated-apis` and `misused-spread`, it refuses a profile that turns a rule off or leaves a file out,
+  and a comment that turns one of its rules off. One file is left out for one rule, by name in the law:
+  `packages/tooling/tool/app-map/test/Shapes.test.ts` for `no-implied-eval`, which runs the schema source
+  `map shapes` printed; its passing line says so
+  (`explorations/ideal-architecture/decisions/2026-12-09-the-three-typed-lint-rules-run-as-one-law.md`).
 - **The package quality loop's four laws** (Benjamin, 2026-12-01; explorations/ideal-architecture, "four law
   candidates start as laws"; `Laws/LoopLaws.check.ts`). The loop saw each pattern in three packages or more. A test
   narrows a `Result`, an `Exit` or an `Option` with the assert of `@effect/vitest/utils` that names the expected
