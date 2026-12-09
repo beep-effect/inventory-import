@@ -250,6 +250,80 @@ export const isLockedClient = (client: unknown): boolean => {
  * Lock one Playwright client connection: its server side is the guard's alone, each object it creates has its class
  * locked before any code holds it, and the messages of {@link refusedMessages} are refused before they are sent.
  */
+// A client connection's hooks: how it makes an object, how it sends a message, and the objects it already holds.
+interface ConnectionHooks {
+  readonly create: Function
+  readonly send: Function
+  readonly existing: Iterable<unknown>
+}
+
+const hooksOf = (connection: object): O.Option<ConnectionHooks> => {
+  const create: unknown = Reflect.get(connection, "_createRemoteObject")
+  const send: unknown = Reflect.get(connection, "onmessage")
+  const objects: unknown = Reflect.get(connection, "_objects")
+  const values: unknown = P.isObject(objects) ? Reflect.get(objects, "values") : undefined
+  const existing: unknown = P.isFunction(values) ? Reflect.apply(values, objects, []) : undefined
+  return P.isFunction(create) && P.isFunction(send) && P.isIterable(existing)
+    ? O.some({ create, send, existing })
+    : O.none()
+}
+
+// Each object's type, by its id, as it was when the object was made: a spec cannot change what a message is for.
+type ObjectTypes = MutableHashMap.MutableHashMap<string, { readonly type: string; readonly object: object }>
+
+const remember = (types: ObjectTypes, object: unknown): void => {
+  if (!P.isObject(object)) return
+  const guid: unknown = Reflect.get(object, "_guid")
+  const type = typeOf(object)
+  if (P.isString(guid) && O.isSome(type)) MutableHashMap.set(types, guid, { type: type.value, object })
+}
+
+// The connection locks each object it makes as it makes it, remembers its type, and records each browser.
+const lockCreate = (input: { readonly connection: object; readonly create: Function; readonly types: ObjectTypes }) => {
+  const { create, types } = input
+  Object.defineProperty(input.connection, "_createRemoteObject", {
+    value: function (this: unknown, ...args: ReadonlyArray<unknown>): unknown {
+      const object: unknown = Reflect.apply(create, this, args)
+      lockObject(object)
+      remember(types, object)
+      if (P.isObject(object) && O.exists(typeOf(object), (type) => type === "Browser"))
+        MutableRef.update(lockedBrowsers, A.append(object))
+      return object
+    },
+    writable: false,
+    configurable: false
+  })
+}
+
+// The refused message a client message is, judged by its object's type as it was made.
+const refusedMessage = (types: ObjectTypes, message: unknown): O.Option<string> => {
+  const guid: unknown = P.isObject(message) ? Reflect.get(message, "guid") : undefined
+  const method: unknown = P.isObject(message) ? Reflect.get(message, "method") : undefined
+  if (!P.isString(guid) || !P.isString(method)) return O.none()
+  return MutableHashMap.get(types, guid).pipe(
+    O.filter((known) => isRefusedMessage({ type: known.type, method, object: known.object })),
+    O.map((known) => known.type + "." + method)
+  )
+}
+
+// The connection refuses, before it sends, each message that would send past the guard.
+const lockSend = (input: { readonly connection: object; readonly send: Function; readonly types: ObjectTypes }) => {
+  const { send, types } = input
+  Object.defineProperty(input.connection, "onmessage", {
+    value: function (this: unknown, message: unknown): unknown {
+      const refused = refusedMessage(types, message)
+      if (O.isSome(refused))
+        return refusal("The mapping guard refuses " + refused.value + ": it would send past the guard.").pipe(
+          Result.fail,
+          Result.getOrThrow
+        )
+      return Reflect.apply(send, this, [message])
+    },
+    writable: false,
+    configurable: false
+  })
+}
+
 const lockConnection = (connection: object): Effect.Effect<void, string> => {
   if (
     lockedConnections.pipe(
@@ -258,58 +332,20 @@ const lockConnection = (connection: object): Effect.Effect<void, string> => {
     )
   )
     return Effect.void
-  const create: unknown = Reflect.get(connection, "_createRemoteObject")
-  const send: unknown = Reflect.get(connection, "onmessage")
-  const objects: unknown = Reflect.get(connection, "_objects")
-  const values: unknown = P.isObject(objects) ? Reflect.get(objects, "values") : undefined
-  const existing: unknown = P.isFunction(values) ? Reflect.apply(values, objects, []) : undefined
-  if (!P.isFunction(create) || !P.isFunction(send) || !P.isIterable(existing))
+  const hooks = hooksOf(connection)
+  if (O.isNone(hooks))
     return Effect.fail("This Playwright's client connection has no hooks; the mapping guard cannot be installed")
+  const { create, send, existing } = hooks.value
   MutableRef.update(lockedConnections, A.append(connection))
   holdServerAccess(connection)
   holdServerLaunch({ connection, refused: connectRefused })
-  // Each object's type, by its id, as it was when the object was made: a spec cannot change what a message is for.
-  const types = MutableHashMap.empty<string, { readonly type: string; readonly object: object }>()
-  const remember = (object: unknown) => {
-    if (!P.isObject(object)) return
-    const guid: unknown = Reflect.get(object, "_guid")
-    const type = typeOf(object)
-    if (P.isString(guid) && O.isSome(type)) MutableHashMap.set(types, guid, { type: type.value, object })
-  }
+  const types: ObjectTypes = MutableHashMap.empty()
   for (const object of existing) {
     lockObject(object)
-    remember(object)
+    remember(types, object)
   }
-  Object.defineProperty(connection, "_createRemoteObject", {
-    value: function (this: unknown, ...args: ReadonlyArray<unknown>): unknown {
-      const object: unknown = Reflect.apply(create, this, args)
-      lockObject(object)
-      remember(object)
-      if (P.isObject(object) && O.exists(typeOf(object), (type) => type === "Browser"))
-        MutableRef.update(lockedBrowsers, A.append(object))
-      return object
-    },
-    writable: false,
-    configurable: false
-  })
-  Object.defineProperty(connection, "onmessage", {
-    value: function (this: unknown, message: unknown): unknown {
-      const guid: unknown = P.isObject(message) ? Reflect.get(message, "guid") : undefined
-      const method: unknown = P.isObject(message) ? Reflect.get(message, "method") : undefined
-      const known = P.isString(guid) ? MutableHashMap.get(types, guid) : O.none()
-      if (
-        O.isSome(known) &&
-        P.isString(method) &&
-        isRefusedMessage({ type: known.value.type, method, object: known.value.object })
-      )
-        return refusal(
-          "The mapping guard refuses " + known.value.type + "." + method + ": it would send past the guard."
-        ).pipe(Result.fail, Result.getOrThrow)
-      return Reflect.apply(send, this, [message])
-    },
-    writable: false,
-    configurable: false
-  })
+  lockCreate({ connection, create, types })
+  lockSend({ connection, send, types })
   return Effect.void
 }
 
@@ -476,22 +512,19 @@ export const guardBrowser = Effect.fn("Map.guardBrowser")(function* (input: {
   readonly onRefusal: (refused: Refused) => void
 }): Effect.fn.Return<() => Effect.Effect<void>, string> {
   const { browser, target, onRefusal } = input
-  if (
-    !lockedBrowsers.pipe(
-      MutableRef.get,
-      A.some((entry) => entry === browser)
-    )
-  ) {
+  const refusal = lockedBrowsers.pipe(
+    MutableRef.get,
+    A.some((entry) => entry === browser)
+  )
+    ? A.isReadonlyArrayNonEmpty(browser.contexts())
+      ? O.none()
+      : O.some(noOfflineContext)
+    : O.some(unlockedBrowser)
+  if (O.isSome(refusal)) {
     yield* Effect.tryPromise({ try: () => browser.close(), catch: () => "The refused browser did not close" }).pipe(
       Effect.ignore({ log: "Warn", message: "The refused browser did not close" })
     )
-    return yield* Effect.fail(unlockedBrowser)
-  }
-  if (!A.isReadonlyArrayNonEmpty(browser.contexts())) {
-    yield* Effect.tryPromise({ try: () => browser.close(), catch: () => "The refused browser did not close" }).pipe(
-      Effect.ignore({ log: "Warn", message: "The refused browser did not close" })
-    )
-    return yield* Effect.fail(noOfflineContext)
+    return yield* Effect.fail(refusal.value)
   }
   const stop = yield* guardClient({ client: browser, target, onRefusal })
   yield* interceptBrowser({ owner: browser, judge: yield* makeReadJudge(target), onRefusal })

@@ -75,17 +75,37 @@ const proveHidden = Effect.fnUntraced(function* (input: {
 }): Effect.fn.Return<void, string, DisplayServer> {
   const { display, env } = input
   const refuse = (reason: string) => Effect.fail(notHiddenDisplay({ value: display.name, reason }))
-  if (display.number <= 1) return yield* refuse("displays :0 and :1 are the ones a desktop session takes first")
-  const own = env.DISPLAY === undefined ? null : sessionDisplay.exec(env.DISPLAY)
-  if (own !== null && Number.parseInt(own[1] ?? "", 10) === display.number)
-    return yield* refuse("it is this session's own display (DISPLAY is " + env.DISPLAY + ")")
+  const session = sessionRefusal({ display, env })
+  if (O.isSome(session)) return yield* refuse(session.value)
   const owner = yield* (yield* DisplayServer).owner(display)
-  if (DisplayOwner.guards.Absent(owner)) return yield* refuse(owner.reason)
-  if (!isVirtualServer(owner.program))
-    return yield* refuse("its server is " + owner.program + ", not Xvfb or Xvnc, so it may draw on a screen")
-  if (!A.contains(owner.arguments, ":" + display.number))
-    return yield* refuse("the " + owner.program + " that holds its lock was not started for :" + display.number)
+  const served = ownerRefusal({ display, owner })
+  if (O.isSome(served)) return yield* refuse(served.value)
 })
+
+// Why a display is refused before its server is read: it is :0 or :1, or the session's own DISPLAY.
+const sessionRefusal = (input: {
+  readonly display: XDisplay
+  readonly env: Readonly<Record<string, string | undefined>>
+}): O.Option<string> => {
+  const { display, env } = input
+  if (display.number <= 1) return O.some("displays :0 and :1 are the ones a desktop session takes first")
+  const own = O.flatMap(O.fromUndefinedOr(env.DISPLAY), (name) => O.fromNullOr(sessionDisplay.exec(name)))
+  return O.exists(own, (found) => Number.parseInt(found[1] ?? "", 10) === display.number)
+    ? O.some("it is this session's own display (DISPLAY is " + env.DISPLAY + ")")
+    : O.none()
+}
+
+// Why the server that holds a display's lock does not prove it hidden: none does, it is not Xvfb or Xvnc, or it was
+// started for another display.
+const ownerRefusal = (input: { readonly display: XDisplay; readonly owner: DisplayOwner }): O.Option<string> => {
+  const { display, owner } = input
+  if (DisplayOwner.guards.Absent(owner)) return O.some(owner.reason)
+  if (!isVirtualServer(owner.program))
+    return O.some("its server is " + owner.program + ", not Xvfb or Xvnc, so it may draw on a screen")
+  if (!A.contains(owner.arguments, ":" + display.number))
+    return O.some("the " + owner.program + " that holds its lock was not started for :" + display.number)
+  return O.none()
+}
 
 /**
  * The environment and flags Chrome launches with, so the owned browser never reaches the person's own screen
@@ -322,6 +342,12 @@ export const pinDisplay = Effect.fn("Map.pinDisplay")(function* (input: {
   )
 })
 
+// Detach a DevTools session the launch opened; one already detached is left as it is.
+const detach = (session: { readonly detach: () => Promise<void> }): Effect.Effect<void> =>
+  Effect.tryPromise({ try: () => session.detach(), catch: () => "The session did not detach" }).pipe(
+    Effect.ignore({ log: "Debug", message: "The browser session was already detached" })
+  )
+
 // Make the startup page's socket and peer-connection constructors refusals in every realm it has: the page's own world
 // and every other world of its frame, Playwright's among them. The guard checks each of them when it seals the browser.
 const refuseEveryRealm = Effect.fnUntraced(function* ({
@@ -355,13 +381,7 @@ const refuseEveryRealm = Effect.fnUntraced(function* ({
       { discard: true, concurrency: 1 }
     )
     yield* Effect.tryPromise({ try: () => session.send("Runtime.disable"), catch: () => refused })
-  }).pipe(
-    Effect.ensuring(
-      Effect.tryPromise({ try: () => session.detach(), catch: () => "The session did not detach" }).pipe(
-        Effect.ignore({ log: "Debug", message: "The browser session was already detached" })
-      )
-    )
-  )
+  }).pipe(Effect.ensuring(detach(session)))
 })
 
 /**
@@ -387,13 +407,7 @@ export const nameLaunchedOffline = Effect.fn("Map.nameLaunchedOffline")(function
   const { targetInfos } = yield* Effect.tryPromise({
     try: () => session.send("Target.getTargets"),
     catch: () => "Could not list the owned browser's pages."
-  }).pipe(
-    Effect.ensuring(
-      Effect.tryPromise({ try: () => session.detach(), catch: () => "The session did not detach" }).pipe(
-        Effect.ignore({ log: "Debug", message: "The browser session was already detached" })
-      )
-    )
-  )
+  }).pipe(Effect.ensuring(detach(session)))
   const blank = A.filter(targetInfos, (target) => isPage(target.type) && target.url === "about:blank")
   const pages = context.pages()
   if (
@@ -465,8 +479,7 @@ export const openOwnedBrowser = Effect.fn("Map.openOwnedBrowser")(function* (inp
           headless: input.headless ?? true,
           executablePath,
           env: display.env,
-          // Port 0: Chrome picks a free port on 127.0.0.1 and writes it to the profile's DevToolsActivePort.
-          args: input.driverEndpoint === true ? [...display.args, "--remote-debugging-port=0"] : [...display.args],
+          args: launchArgs({ args: display.args, driverEndpoint: input.driverEndpoint === true }),
           artifactsDir: raw,
           tracesDir: raw,
           serviceWorkers: "block",
@@ -476,20 +489,41 @@ export const openOwnedBrowser = Effect.fn("Map.openOwnedBrowser")(function* (inp
     }),
     (opened) => Effect.promise(() => opened.close())
   )
-  // The blank page a persistent context opens with has run nothing. Launched offline, its sockets and peer connections
-  // are refused at once and it is named to the guard, which replaces it (a headed Chrome quits when its last window
-  // closes); launched online, it is closed, and the guard will not install on that browser.
-  if (!input.offline)
-    yield* Effect.forEach(
-      A.filter(context.pages(), (page) => page.url() === "about:blank"),
-      (page) =>
-        Effect.tryPromise({
-          try: () => page.close(),
-          catch: () => "Could not close the browser's blank startup page."
-        }),
-      { discard: true, concurrency: 1 }
-    )
-  if (input.offline) yield* nameLaunchedOffline(context)
+  yield* settleStartupPage({ context, offline: input.offline })
+  const chrome = yield* browserProcess(context)
+  yield* lease.registerBrowser(chrome.id)
+  if (input.offline) yield* sealBrowser(context)
+  return context
+})
+
+// Chrome's flags: the display's, and a debugging port on 127.0.0.1 when a driver is to attach. Port 0: Chrome picks a
+// free port and writes it to the profile's DevToolsActivePort.
+const launchArgs = (input: { readonly args: ReadonlyArray<string>; readonly driverEndpoint: boolean }) =>
+  input.driverEndpoint ? [...input.args, "--remote-debugging-port=0"] : [...input.args]
+
+// The blank page a persistent context opens with has run nothing. Launched offline, its sockets and peer connections
+// are refused at once and it is named to the guard, which replaces it (a headed Chrome quits when its last window
+// closes); launched online, it is closed, and the guard will not install on that browser.
+const settleStartupPage = (input: {
+  readonly context: BrowserContext
+  readonly offline: boolean
+}): Effect.Effect<void, string> =>
+  input.offline
+    ? nameLaunchedOffline(input.context)
+    : Effect.forEach(
+        A.filter(input.context.pages(), (page) => page.url() === "about:blank"),
+        (page) =>
+          Effect.tryPromise({
+            try: () => page.close(),
+            catch: () => "Could not close the browser's blank startup page."
+          }),
+        { discard: true, concurrency: 1 }
+      )
+
+// The owned browser's own process, as Chrome reports it, for the session lock to record.
+const browserProcess = Effect.fnUntraced(function* (
+  context: BrowserContext
+): Effect.fn.Return<{ readonly id: number }, string> {
   const browser = context.browser()
   if (browser === null) return yield* Effect.fail("Could not identify the owned browser.")
   const session = yield* Effect.promise(() => browser.newBrowserCDPSession())
@@ -497,9 +531,7 @@ export const openOwnedBrowser = Effect.fn("Map.openOwnedBrowser")(function* (inp
   yield* Effect.promise(() => session.detach())
   const chrome = A.findFirst(info.processInfo, (entry) => isBrowserProcess(entry))
   if (O.isNone(chrome)) return yield* Effect.fail("Could not identify the owned browser.")
-  yield* lease.registerBrowser(chrome.value.id)
-  if (input.offline) yield* sealBrowser(context)
-  return context
+  return chrome.value
 })
 
 const decodeActivePort = S.decodeUnknownEffect(DevToolsActivePort)

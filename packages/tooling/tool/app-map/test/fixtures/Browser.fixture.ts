@@ -21,6 +21,15 @@ import { findSystemChrome } from "@beep/system-chrome/SystemChrome"
 import { nameLaunchedOffline, openOwnedBrowser } from "../../src/OwnedBrowser.task.ts"
 import { makeRawFolder } from "../../src/RawFolder.task.ts"
 
+// A raw folder of the fixture's own under the home directory, removed when the test's scope closes.
+const fixtureRawFolder = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem
+  return yield* Effect.acquireRelease(
+    makeRawFolder({ raw: "~/data-home/app-map/fixture", targetDirectory: homedir() }),
+    (owned) => fs.remove(owned, { recursive: true }).pipe(Effect.orDie)
+  )
+})
+
 /** Close the trial browser before releasing its profile directory. */
 export const fixtureBrowser = Effect.fn("Fixture.browser")(function* (
   options: { readonly offline?: boolean; readonly driverEndpoint?: boolean } = {}
@@ -29,12 +38,8 @@ export const fixtureBrowser = Effect.fn("Fixture.browser")(function* (
   string | ReadonlyArray<string> | PlatformError.PlatformError,
   FileSystem.FileSystem | Path.Path | Scope.Scope | ChildProcessSpawner.ChildProcessSpawner
 > {
-  const fs = yield* FileSystem.FileSystem
   const paths = yield* Path.Path
-  const raw = yield* Effect.acquireRelease(
-    makeRawFolder({ raw: "~/data-home/app-map/fixture", targetDirectory: homedir() }),
-    (owned) => fs.remove(owned, { recursive: true }).pipe(Effect.orDie)
-  )
+  const raw = yield* fixtureRawFolder
   const context = yield* openOwnedBrowser({
     lock: paths.join(raw, "session.lock"),
     raw,
@@ -57,10 +62,7 @@ export const unsealedBrowser = Effect.fn("Fixture.unsealedBrowser")(function* ()
 > {
   const fs = yield* FileSystem.FileSystem
   const paths = yield* Path.Path
-  const raw = yield* Effect.acquireRelease(
-    makeRawFolder({ raw: "~/data-home/app-map/fixture", targetDirectory: homedir() }),
-    (owned) => fs.remove(owned, { recursive: true }).pipe(Effect.orDie)
-  )
+  const raw = yield* fixtureRawFolder
   const executablePath = yield* findSystemChrome((file) => fs.exists(file).pipe(Effect.orElseSucceed(() => false)))
   const context = yield* Effect.acquireRelease(
     Effect.tryPromise({

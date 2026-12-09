@@ -141,29 +141,26 @@ class EffectDiagnosticReport extends S.Opaque<EffectDiagnosticReport, { readonly
   )
 }
 
-const checkProfile = Effect.fn("EffectProjects.profile")(function* (): Effect.fn.Return<void, RepoError, Repo> {
-  const repo = yield* Repo
-  const root = yield* repo.text(repo.join(repo.root, profile))
-  const config = yield* decodeJsonc(EffectProject)(profile, root)
+// The shared profile's one Effect plugin, declared directly in it.
+const onePlugin = (config: EffectProject): Effect.Effect<unknown, RepoError> => {
   const plugins = config.compilerOptions?.plugins ?? []
-  if (config.extends !== undefined || plugins.length !== 1) {
-    return yield* RepoError.make({
-      path: profile,
-      message: "Declare exactly one Effect plugin directly in the shared profile"
-    })
-  }
-  const { diagnosticSeverity } = yield* EffectPluginPolicy.decodeUnknownEffect(plugins[0]).pipe(
-    Effect.mapError((error) => RepoError.make({ path: profile, message: error.message }))
-  )
-  const overrides = PluginOverrides.decodeStrict(
-    P.isObject(plugins[0]) ? Reflect.get(plugins[0], "overrides") : undefined
-  )
-  if (Result.isFailure(overrides))
-    return yield* RepoError.make({ path: profile, message: "The plugin's overrides: " + overrides.failure.message })
-  const schema = yield* repo.text(repo.join(repo.root, engineSchema))
-  const inventory = yield* decodeJsonc(EffectDiagnosticInventory)(engineSchema, schema)
-  const published = inventory.definitions.effectLanguageServicePluginDiagnosticSeverityDefinition.properties
-  const active = A.flatMap(R.toEntries(published), ([name, rule]) =>
+  return config.extends === undefined && plugins.length === 1
+    ? Effect.succeed(plugins[0])
+    : Effect.fail(
+        RepoError.make({ path: profile, message: "Declare exactly one Effect plugin directly in the shared profile" })
+      )
+}
+
+// Each rule the pinned engine publishes whose severity differs from the policy (off for an inactive rule, error for
+// any other), and each severity the profile sets for a rule the engine does not publish or has retired.
+const severityProblems = (input: {
+  readonly diagnosticSeverity: Readonly<Record<string, string>>
+  readonly published: Readonly<
+    Record<string, { readonly deprecated?: boolean | undefined; readonly description: string }>
+  >
+}): ReadonlyArray<string> => {
+  const { diagnosticSeverity } = input
+  const active = A.flatMap(R.toEntries(input.published), ([name, rule]) =>
     rule.deprecated === true || Str.startsWith("Deprecated:")(rule.description) ? [] : [name]
   )
   const rules = HashSet.fromIterable(active)
@@ -174,10 +171,27 @@ const checkProfile = Effect.fn("EffectProjects.profile")(function* (): Effect.fn
       : [`${name}: expected "${expected}", found ${diagnosticSeverity[name] ?? "no entry"}`]
   })
   const extra = A.filter(R.keys(diagnosticSeverity), (name) => !HashSet.has(rules, name))
-  const problems = A.appendAll(
+  return A.appendAll(
     wrong,
     A.map(extra, (name) => `${name}: unknown or retired diagnostic`)
   )
+}
+
+const checkProfile = Effect.fn("EffectProjects.profile")(function* (): Effect.fn.Return<void, RepoError, Repo> {
+  const repo = yield* Repo
+  const root = yield* repo.text(repo.join(repo.root, profile))
+  const config = yield* decodeJsonc(EffectProject)(profile, root)
+  const plugin = yield* onePlugin(config)
+  const { diagnosticSeverity } = yield* EffectPluginPolicy.decodeUnknownEffect(plugin).pipe(
+    Effect.mapError((error) => RepoError.make({ path: profile, message: error.message }))
+  )
+  const overrides = PluginOverrides.decodeStrict(P.isObject(plugin) ? Reflect.get(plugin, "overrides") : undefined)
+  if (Result.isFailure(overrides))
+    return yield* RepoError.make({ path: profile, message: "The plugin's overrides: " + overrides.failure.message })
+  const schema = yield* repo.text(repo.join(repo.root, engineSchema))
+  const inventory = yield* decodeJsonc(EffectDiagnosticInventory)(engineSchema, schema)
+  const published = inventory.definitions.effectLanguageServicePluginDiagnosticSeverityDefinition.properties
+  const problems = severityProblems({ diagnosticSeverity, published })
   if (A.isReadonlyArrayNonEmpty(problems)) {
     return yield* RepoError.make({
       path: profile,

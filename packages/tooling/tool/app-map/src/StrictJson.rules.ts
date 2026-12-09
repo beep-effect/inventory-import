@@ -7,10 +7,46 @@
 import * as A from "effect/Array"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 const decodeKey = S.decodeOption(S.fromJsonString(S.String))
+
+// Each open container, innermost last (its keys so far for an object, none for an array), and whether a string read
+// next is a key.
+interface Scan {
+  readonly open: ReadonlyArray<O.Option<MutableHashSet.MutableHashSet<string>>>
+  readonly expectKey: boolean
+}
+
+// The index of the quote that closes the string opening at `start`, past each escaped character.
+const stringEnd = (text: string, start: number): number => {
+  let end = start + 1
+  while (end < text.length && text[end] !== '"') end += text[end] === "\\" ? 2 : 1
+  return end
+}
+
+// Adds a key's text to the innermost object's keys: false when no object is open, the key does not decode, or the
+// object already has it.
+const addKey = (scan: Scan, quoted: string): boolean => {
+  const keys = O.flatten(A.last(scan.open))
+  const key = decodeKey(quoted)
+  if (O.isNone(keys) || O.isNone(key) || MutableHashSet.has(keys.value, key.value)) return false
+  MutableHashSet.add(keys.value, key.value)
+  return true
+}
+
+const close = (scan: Scan): Scan => ({ open: A.dropRight(scan.open, 1), expectKey: false })
+
+// What each structural character does to the scan; any other character outside a string leaves it as it is.
+const structural: Readonly<Record<string, (scan: Scan) => Scan>> = {
+  "{": (scan) => ({ open: A.append(scan.open, O.some(MutableHashSet.empty<string>())), expectKey: true }),
+  "[": (scan) => ({ open: A.append(scan.open, O.none()), expectKey: false }),
+  "}": close,
+  "]": close,
+  ",": (scan) => ({ open: scan.open, expectKey: A.last(scan.open).pipe(O.flatten, O.isSome) })
+}
 
 /**
  * Whether JSON text names a key twice in one object, at any depth
@@ -33,36 +69,21 @@ const decodeKey = S.decodeOption(S.fromJsonString(S.String))
  * @category predicates
  */
 export const hasDuplicateKeys = (text: string): boolean => {
-  // Each open container, innermost last: its keys so far for an object, none for an array.
-  let open: ReadonlyArray<O.Option<MutableHashSet.MutableHashSet<string>>> = []
-  let expectKey = false
+  let scan: Scan = { open: [], expectKey: false }
   let index = 0
   while (index < text.length) {
-    const char = text[index]
-    if (char === '"') {
-      let end = index + 1
-      while (end < text.length && text[end] !== '"') end += text[end] === "\\" ? 2 : 1
-      if (expectKey) {
-        const keys = O.flatten(A.last(open))
-        const key = decodeKey(Str.slice(index, end + 1)(text))
-        if (O.isNone(keys) || O.isNone(key) || MutableHashSet.has(keys.value, key.value)) return true
-        MutableHashSet.add(keys.value, key.value)
-        expectKey = false
-      }
-      index = end + 1
+    const char = text[index] ?? ""
+    if (char !== '"') {
+      scan = O.match(R.get(structural, char), { onNone: () => scan, onSome: (step) => step(scan) })
+      index += 1
       continue
     }
-    if (char === "{") {
-      open = A.append(open, O.some(MutableHashSet.empty<string>()))
-      expectKey = true
-    } else if (char === "[") {
-      open = A.append(open, O.none())
-      expectKey = false
-    } else if (char === "}" || char === "]") {
-      open = A.dropRight(open, 1)
-      expectKey = false
-    } else if (char === ",") expectKey = A.last(open).pipe(O.flatten, O.isSome)
-    index += 1
+    const end = stringEnd(text, index)
+    if (scan.expectKey) {
+      if (!addKey(scan, Str.slice(index, end + 1)(text))) return true
+      scan = { open: scan.open, expectKey: false }
+    }
+    index = end + 1
   }
   return false
 }

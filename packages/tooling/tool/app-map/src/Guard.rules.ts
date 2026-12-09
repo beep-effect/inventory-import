@@ -180,10 +180,17 @@ const authorizeCreate = (input: {
 }): Decision => (createNameAllowed(input) ? pass : refuse("Missing record prefix"))
 
 const authorizeWrite = (input: RuleInput): Decision => {
-  const { records, rule, args } = input
-  const action = rule.action
+  const { action } = input.rule
   if (input.writesHeld === true && !sentBeforeRecording({ action, signingIn: input.signingIn === true }))
     return refuse(heldUntilRecording)
+  return authorizeRecordWrite(input)
+}
+
+// A call passes; a write to a business record is bound, scoped by its prefix, never while another write waits to be reconciled, and
+// only to a record the recording created or owns.
+const authorizeRecordWrite = (input: RuleInput): Decision => {
+  const { records, rule, args } = input
+  const action = rule.action
   if (Target.action.guards.Call(action)) return pass
   if (input.allowRecordWrite === false) return refuse("Business write binding unavailable")
   const prefix = writePrefix(input)

@@ -345,17 +345,33 @@ const signInCall = (rule: Target["rules"][number]): boolean =>
 
 // While the person signs in, a sign-in host gets reads and the target's `SignIn` rules, and nothing else: an unlisted
 // call, a listed `Write` or `Read` call, and a socket are held.
-const judgeSignInHost = (ctx: RequestContext): Decision => {
-  const { req, target, url } = ctx
-  if (!reachable(ctx)) return refuse(offTargetReason)
-  if (req.socket) return refuse(signInHostHeld)
-  if (A.contains(["GET", "HEAD", "OPTIONS"], req.method) && req.body === undefined) return pass
-  const type = requestMediaType(ctx)
-  if (type === undefined) return refuse("Request override")
+const judgeSignInHost = (ctx: RequestContext): Decision =>
+  O.getOrElse(signInHostAtOnce(ctx), () => {
+    const type = requestMediaType(ctx)
+    if (type === undefined) return refuse("Request override")
+    const match = signInCallOf({ ctx, type })
+    if (match === undefined) return refuse(signInHostHeld)
+    return judgeBody({ ctx, match, body: ctx.req.body === undefined ? {} : readJson(ctx.req.body) })
+  })
+
+// What a sign-in host's request is before its type is read: refused off the target or as a socket, passed as a read
+// with no body.
+const signInHostAtOnce = (ctx: RequestContext): O.Option<Decision> => {
+  const { req } = ctx
+  if (!reachable(ctx)) return O.some(refuse(offTargetReason))
+  if (req.socket) return O.some(refuse(signInHostHeld))
+  return A.contains(["GET", "HEAD", "OPTIONS"], req.method) && req.body === undefined ? O.some(pass) : O.none()
+}
+
+// The target's sign-in rule a request matches, sent as JSON with no query; none for any other request.
+const signInCallOf = (input: {
+  readonly ctx: RequestContext
+  readonly type: string
+}): ReturnType<typeof matchHttpRule> => {
+  const { req, target, url } = input.ctx
   const match = matchHttpRule({ target, method: req.method, host: url.host, pathname: url.pathname })
-  if (match === undefined || !signInCall(match.rule) || Str.isNonEmpty(url.search) || type !== "application/json")
-    return refuse(signInHostHeld)
-  return judgeBody({ ctx, match, body: req.body === undefined ? {} : readJson(req.body) })
+  const sentAsCall = Str.isEmpty(url.search) && input.type === "application/json"
+  return match !== undefined && sentAsCall && signInCall(match.rule) ? match : undefined
 }
 
 const decide = (ctx: RequestContext): Decision => {

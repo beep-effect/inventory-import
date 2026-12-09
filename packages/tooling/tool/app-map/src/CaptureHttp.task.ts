@@ -268,18 +268,22 @@ const decodeBody = Effect.fn("Map.decodeCaptureHttpBody")(function* (input: {
   if (unsupportedBody({ raw, method })) return yield* Effect.fail("Unsupported HTTP body")
   const text = yield* Effect.try({ try: () => utf8.decode(raw), catch: () => "Invalid UTF-8 HTTP body" })
   if (graphql && graphqlType.test(type)) return text
-  // A stream of JSON lines: each line canonical, as the guard judges it line by line under a call rule naming the route.
+  return yield* canonicalBody({ text, type })
+})
+
+// The body as the guard and the server both read it: a stream of JSON lines with each line canonical, as the guard
+// judges it line by line under a call rule naming the route, or one canonical JSON value. Any other type is refused.
+const canonicalBody = (input: { readonly text: string; readonly type: string }): Effect.Effect<string, string> => {
+  const { text, type } = input
   if (ndjsonMedia.test(type)) {
     const lines = A.map(A.filter(Str.split(text, "\n"), Str.isNonEmpty), (line) => canonicalJson(line))
     return A.isReadonlyArrayNonEmpty(lines) && A.every(lines, O.isSome)
-      ? A.join(A.getSomes(lines), "\n") + "\n"
-      : yield* Effect.fail("Invalid HTTP NDJSON body")
+      ? Effect.succeed(A.join(A.getSomes(lines), "\n") + "\n")
+      : Effect.fail("Invalid HTTP NDJSON body")
   }
-  if (!jsonType.test(type)) return yield* Effect.fail("Unsupported HTTP media type")
-  // Guard and server consume the same canonical JSON bytes.
-  const canonical = canonicalJson(text)
-  return O.isSome(canonical) ? canonical.value : yield* Effect.fail("Invalid HTTP JSON body")
-})
+  if (!jsonType.test(type)) return Effect.fail("Unsupported HTTP media type")
+  return Effect.fromOption(canonicalJson(text)).pipe(Effect.mapError(() => "Invalid HTTP JSON body"))
+}
 
 const signInBody = Effect.fn("Map.decodeSignInHttpBody")(function* (input: {
   readonly raw: Buffer | null

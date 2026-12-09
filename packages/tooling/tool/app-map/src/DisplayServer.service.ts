@@ -56,28 +56,53 @@ export class DisplayServer extends Context.Service<DisplayServer, DisplayServerS
     paths: DisplayServerPaths
   ): Effect.fn.Return<DisplayServerShape, never, FileSystem.FileSystem> {
     const fs = yield* FileSystem.FileSystem
+    // The process id in the display's lock file.
+    const pidIn = (lock: string): Effect.Effect<string, string> =>
+      fs.readFileString(lock).pipe(
+        Effect.mapBoth({ onFailure: () => "no X server holds " + lock, onSuccess: Str.trim }),
+        Effect.filterOrFail(
+          (pid) => /^\d{1,10}$/.test(pid),
+          () => lock + " does not hold a process id"
+        )
+      )
+    // The display's socket, which must be one.
+    const socketAt = (socket: string): Effect.Effect<void, string> =>
+      fs.stat(socket).pipe(
+        Effect.mapError(() => "no X socket at " + socket),
+        Effect.filterOrFail(
+          (info) => info.type === "Socket",
+          () => "no X socket at " + socket
+        ),
+        Effect.asVoid
+      )
+    // The program and command line of the process that holds the lock.
+    const processOf = Effect.fnUntraced(function* (input: {
+      readonly pid: string
+      readonly lock: string
+    }): Effect.fn.Return<DisplayOwner, string> {
+      const { pid, lock } = input
+      const executable = yield* fs
+        .readLink(paths.processes + "/" + pid + "/exe")
+        .pipe(Effect.mapError(() => "process " + pid + " in " + lock + " is not running or not readable"))
+      const commandLine = yield* fs
+        .readFileString(paths.processes + "/" + pid + "/cmdline")
+        .pipe(Effect.mapError(() => "the command line of process " + pid + " is not readable"))
+      const program = A.last(Str.split(executable, "/")).pipe(O.filter(Str.isNonEmpty))
+      if (O.isNone(program)) return yield* Effect.fail("the executable of process " + pid + " has no name")
+      return DisplayOwner.cases.Running.make({
+        program: program.value,
+        arguments: A.filter(Str.split(commandLine, "\u0000"), Str.isNonEmpty)
+      })
+    })
     const owner: DisplayServerShape["owner"] = Effect.fn("DisplayServer.owner")(function* (
       display: XDisplay
     ): Effect.fn.Return<DisplayOwner> {
       const lock = paths.locks + "/.X" + display.number + "-lock"
-      const socket = paths.sockets + "/X" + display.number
-      const pidText = yield* fs.readFileString(lock).pipe(Effect.option)
-      if (O.isNone(pidText)) return absent("no X server holds " + lock)
-      const pid = Str.trim(pidText.value)
-      if (!/^\d{1,10}$/.test(pid)) return absent(lock + " does not hold a process id")
-      const info = yield* fs.stat(socket).pipe(Effect.option)
-      if (O.isNone(info) || info.value.type !== "Socket") return absent("no X socket at " + socket)
-      const executable = yield* fs.readLink(paths.processes + "/" + pid + "/exe").pipe(Effect.option)
-      if (O.isNone(executable)) return absent("process " + pid + " in " + lock + " is not running or not readable")
-      const commandLine = yield* fs.readFileString(paths.processes + "/" + pid + "/cmdline").pipe(Effect.option)
-      if (O.isNone(commandLine)) return absent("the command line of process " + pid + " is not readable")
-      const program = A.last(Str.split(executable.value, "/"))
-      if (O.isNone(program) || Str.isEmpty(program.value))
-        return absent("the executable of process " + pid + " has no name")
-      return DisplayOwner.cases.Running.make({
-        program: program.value,
-        arguments: A.filter(Str.split(commandLine.value, "\u0000"), Str.isNonEmpty)
-      })
+      return yield* pidIn(lock).pipe(
+        Effect.tap(() => socketAt(paths.sockets + "/X" + display.number)),
+        Effect.flatMap((pid) => processOf({ pid, lock })),
+        Effect.catch((reason) => Effect.succeed(absent(reason)))
+      )
     })
     return DisplayServer.of({ owner })
   })
