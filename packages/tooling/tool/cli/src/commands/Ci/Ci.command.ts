@@ -17,6 +17,8 @@
  *   to the commit it checked.
  * - `ci security <base> [<pr>]` (fallow.yml, `audit`): fallow's security candidates, in the summary and a sticky
  *   comment.
+ * - `ci similar-code <candidates>...` (fallow.yml, `similar-code-review`): complete similar-code discoveries, each of
+ *   their candidates with a verdict.
  * - `ci nightly-failed <sentence>` (proofs-nightly.yml, five jobs): the issue a failed night opens or comments on.
  * - `ci night-red` (ci.yml, `night`): the issue a red nightly run of everything on main opens or comments on, naming
  *   its red jobs and the merges since the last green night.
@@ -66,6 +68,7 @@ import { ciNotHeldCommand } from "./Hold.command.ts"
 import { prePush, preflight } from "./PrePush.task.ts"
 import { PrePushLeases, ciLeftovers } from "./PrePushLeases.service.ts"
 import { RunnerLive } from "./Runner.service.ts"
+import { similarCodeStep, verdictsFile } from "./SimilarCode.task.ts"
 
 const commit = Argument.String("commit").pipe(Argument.withDescription("The commit CI checked, its full hash"))
 
@@ -238,6 +241,35 @@ export const ciSecurityCommand = Command.make(
 )
 
 /**
+ * `ci similar-code <candidates>...`.
+ *
+ * @category programs
+ */
+export const ciSimilarCodeCommand = Command.make(
+  "similar-code",
+  {
+    candidates: Argument.String("candidates").pipe(
+      Argument.withDescription(
+        "Each JSON file `fallow similar-code --format json` wrote, one for each shard of the scan"
+      ),
+      Argument.atLeast(1)
+    )
+  },
+  ({ candidates }) => similarCodeStep(candidates)
+).pipe(
+  Command.withShortDescription(
+    `Each similar-code discovery is complete and each of its candidates has a verdict in ${verdictsFile}; exit 1 with what is open`
+  ),
+  Command.withDescription(
+    `\`fallow.yml\`, job \`similar-code-review\`: reads one or more discovery files, one for each shard of the scan; warns, without failing, when a discovery's completion is partial (fallow fixes its run limits), naming each unfinished phase and the work it skipped; and runs \`fallow similar-code review --require-verdict-for-each-candidate\` on each against ${verdictsFile}, failing on each candidate with no verdict, printing its id, review key, score and both functions, and how to record a verdict. fallow refuses a verdict for a candidate a discovery does not list, so each discovery is reviewed against the verdicts that name one of its candidates, written beside it as \`<file>.verdicts.json\`.`
+  ),
+  example({
+    words: '"$RUNNER_TEMP/similar-code.json"',
+    does: "Checks that the discovery is complete and that every candidate has a verdict"
+  })
+)
+
+/**
  * `ci nightly-failed <sentence>`.
  *
  * @category programs
@@ -368,6 +400,7 @@ export const ciSteps = A.make(
   ciReferenceCommand,
   ciSecurityCommand,
   ciFallowTestsCommand,
+  ciSimilarCodeCommand,
   ciNightlyFailedCommand,
   ciNightRedCommand,
   ciPrePushCommand,

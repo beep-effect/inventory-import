@@ -11,21 +11,13 @@ import * as S from "effect/Schema"
 
 import { LocalEnrollment } from "@beep/agent-record-model/LocalEnrollment"
 import { PullEvidence } from "@beep/agent-record-model/PullEvidence"
-import { withStatics } from "@beep/schema/SchemaUtils"
+import { jsonCollection } from "@beep/schema/Wire"
 
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { findFooter, readTwin } from "./Provenance.rules.ts"
 
-const reply = S.Array(S.Tuple([S.String, S.NullOr(S.String), S.NullOr(S.String), S.String])).pipe(
-  withStatics((schema) => ({
-    FromJson: S.fromJsonString(schema).pipe(
-      withStatics((codec) => ({
-        decodeEffect: S.decodeEffect(codec)
-      }))
-    )
-  }))
-)
+const reply = jsonCollection(S.Tuple([S.String, S.NullOr(S.String), S.NullOr(S.String), S.String]))
 
 /**
  * The inference process consumes this projection, never PR descriptions or footer titles.

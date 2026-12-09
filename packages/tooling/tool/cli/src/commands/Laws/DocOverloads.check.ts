@@ -18,6 +18,7 @@ import type { DocApi, DocDiagnostic, DocExample, DocModel, DocOverloadForm } fro
 import { readBlock, readScopedBlock } from "../Docs/DocBlock.rules.ts"
 import { dualCall, dualForms, importsOf } from "../Docs/DocFacets.rules.ts"
 import type { DocPlace } from "./DocLaw.schema.ts"
+import { memberAccess } from "./internal/schemaOperationsCode.ts"
 import { preorder } from "./internal/tryCode.ts"
 
 interface SignatureBlock {
@@ -41,13 +42,6 @@ interface ExampleTarget {
   readonly moduleName: string
   readonly path: ReadonlyArray<string>
   readonly instanceMember?: string
-}
-
-const memberAccess = (node: ts.Node): { readonly name: string; readonly receiver: ts.Expression } | undefined => {
-  if (ts.isPropertyAccessExpression(node)) return { name: node.name.text, receiver: node.expression }
-  if (ts.isElementAccessExpression(node) && ts.isStringLiteralLike(node.argumentExpression))
-    return { name: node.argumentExpression.text, receiver: node.expression }
-  return undefined
 }
 
 const exampleCalls = (input: {
@@ -74,7 +68,7 @@ const exampleCalls = (input: {
       if (ts.isParenthesizedExpression(node)) return matches(node.expression)(path)
       const member = memberAccess(node)
       if (member !== undefined)
-        return member.name === path[path.length - 1] && matches(member.receiver)(A.dropRight(path, 1))
+        return member.key === path[path.length - 1] && matches(member.object)(A.dropRight(path, 1))
       if (ts.isQualifiedName(node))
         return node.right.text === path[path.length - 1] && matches(node.left)(A.dropRight(path, 1))
       if (!ts.isIdentifier(node)) return false
@@ -122,8 +116,8 @@ const exampleCalls = (input: {
   const callsTarget = (node: ts.Expression): boolean => {
     if (target.instanceMember === undefined) return matches(node)(target.path)
     const member = memberAccess(node)
-    if (member === undefined || member.name !== target.instanceMember) return false
-    return receiverIsTarget(member.receiver)
+    if (member === undefined || member.key !== target.instanceMember) return false
+    return receiverIsTarget(member.object)
   }
   /** How many values a spread tuple of required elements gives, when it is one. */
   const tupleLength = (expression: ts.Expression): O.Option<number> => {

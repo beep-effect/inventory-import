@@ -18,11 +18,10 @@ import type * as SqlError from "effect/sql/SqlError"
 
 import type { D1Error } from "@beep/d1/D1Error"
 import { D1Stage } from "@beep/d1/D1Error"
-import * as Span from "@beep/observability/Span"
 
 import { Invariant } from "@inventory/kernel/Invariant"
 import type { StorageStep } from "@inventory/kernel/Storage"
-import { StorageUnavailable } from "@inventory/kernel/Storage"
+import { StorageUnavailable, storageUnreachable } from "@inventory/kernel/Storage"
 
 /**
  * What a store method's SQL can fail with, a refusal an inner method made among them.
@@ -56,19 +55,6 @@ export const decodeStoredRows = <Row extends S.Constraint>({
     )
 }
 
-/** The refusal for a failed read or write, with a bounded driver diagnostic. */
-const unreachable = ({
-  during,
-  failure
-}: {
-  readonly during: StorageStep
-  readonly failure: SqlError.SqlError | D1Error
-}) =>
-  Effect.logWarning("The records could not be reached").pipe(
-    Effect.annotateLogs({ "error.type": Span.errorType(failure), "app.storage.during": during }),
-    Effect.andThen(Effect.fail(StorageUnavailable.make({ during })))
-  )
-
 /**
  * A store method's failures said once: its SQL failing is the refusal, "read" for a method that only reads and
  * "write" for one that writes (one D1 batch, so nothing of it was saved); a Schema refusing our own request or rows, a
@@ -94,10 +80,10 @@ export const storageRefused =
   ({ step, during }: { readonly step: string; readonly during: StorageStep }) =>
   <A, R>(effect: Effect.Effect<A, StorageFailure, R>): Effect.Effect<A, StorageUnavailable, R> =>
     Effect.catchTags(effect, {
-      SqlError: (failure) => unreachable({ during, failure }),
+      SqlError: (failure) => storageUnreachable({ during, failure }),
       D1Error: (failure) =>
         D1Stage.match(failure.stage, {
-          Execute: () => unreachable({ during, failure }),
+          Execute: () => storageUnreachable({ during, failure }),
           Encode: () => Effect.die(Invariant.make({ message: `${step}: D1 could not encode a statement` })),
           Decode: () => Effect.die(Invariant.make({ message: `${step}: D1 could not decode the rows it answered` }))
         }),

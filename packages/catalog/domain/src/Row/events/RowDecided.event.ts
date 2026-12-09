@@ -4,11 +4,11 @@
  * @packageDocumentation
  */
 
-import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
 
+import { evolveBy } from "../../internal/evolveBy.ts"
 import { $I } from "../../internal/identity.ts"
 import { CUT, MOST_BELOW } from "../../values/Below.value.ts"
 import { Change } from "../../values/Change.value.ts"
@@ -83,70 +83,7 @@ export class Event extends Domain.Event(
  *
  * @category combinators
  */
-export const evolve: {
-  /**
-   * Data-last. Set the other arguments before supplying the input.
-   *
-   * **Example** (Keep the prior decision underneath)
-   *
-   * ```ts
-   * import * as ImportKey from "@inventory/catalog-contract/values/ImportId.id"
-   * import * as RowState from "@inventory/catalog-domain/Row/Row.state"
-   * import * as RowDecided from "@inventory/catalog-domain/Row/events/RowDecided.event"
-   * import * as Undone from "@inventory/catalog-domain/Row/values/Undone.value"
-   *
-   * const decided = (change: number, by: string, step: string) =>
-   *   RowDecided.Event.make({
-   *     importId: ImportKey.ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"),
-   *     organizationId: "org-1",
-   *     change,
-   *     by,
-   *     step,
-   *     flags: "{}",
-   *     madeOn: 1,
-   *     label: "Keep"
-   *   })
-   *
-   * const first = RowDecided.evolve(RowState.Untouched.make({ undone: Undone.noUndo }), decided(1, "ana", "s-1"))
-   * const event = decided(2, "dana", "s-2")
-   * const after = RowDecided.evolve(event)(first)
-   *
-   * RowState.guards.Decided(after) && after.under.by // => "ana"
-   * ```
-   */
-  (e: Event): (s: RowState.State) => RowState.State
-  /**
-   * Data-first. Pass the input before the other arguments.
-   *
-   * **Example** (Keep the prior decision underneath)
-   *
-   * ```ts
-   * import * as ImportKey from "@inventory/catalog-contract/values/ImportId.id"
-   * import * as RowState from "@inventory/catalog-domain/Row/Row.state"
-   * import * as RowDecided from "@inventory/catalog-domain/Row/events/RowDecided.event"
-   * import * as Undone from "@inventory/catalog-domain/Row/values/Undone.value"
-   *
-   * const decided = (change: number, by: string, step: string) =>
-   *   RowDecided.Event.make({
-   *     importId: ImportKey.ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"),
-   *     organizationId: "org-1",
-   *     change,
-   *     by,
-   *     step,
-   *     flags: "{}",
-   *     madeOn: 1,
-   *     label: "Keep"
-   *   })
-   *
-   * const first = RowDecided.evolve(RowState.Untouched.make({ undone: Undone.noUndo }), decided(1, "ana", "s-1"))
-   * const event = decided(2, "dana", "s-2")
-   * const after = RowDecided.evolve(first, event)
-   *
-   * RowState.guards.Decided(after) && after.under.by // => "ana"
-   * ```
-   */
-  (s: RowState.State, e: Event): RowState.State
-} = dual(2, (s: RowState.State, e: Event): RowState.State => {
+export const evolve = evolveBy((s: RowState.State, e: Event): RowState.State => {
   const below =
     !RowState.guards.Decided(s) || s.under.change === 0
       ? ""

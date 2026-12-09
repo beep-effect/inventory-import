@@ -38,11 +38,9 @@ import type { RepoError } from "../../Cli.errors.ts"
 import type { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
-import { CodeFile } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { silencedBy } from "./internal/directives.ts"
-import { committedFiles } from "./internal/listed.ts"
-import { loosenedProfile, typedRuleReport, typedRuleSilencings } from "./internal/typedRule.ts"
+import { typedRuleCases, typedRuleFiles, typedRuleRead } from "./internal/typedRule.ts"
 
 /** The profile, from the root. */
 const profile = ".oxlintrc.typed-lint.jsonc"
@@ -88,20 +86,7 @@ export const TypedLintFinding = S.TaggedUnion({
     place: S.String.pipe(S.annotateKey({ description: "The file, line and column, as file:line:column" })),
     note: S.String.pipe(S.annotateKey({ description: "What oxlint says of it" }))
   },
-  Unlisted: {
-    why: S.String.pipe(S.annotateKey({ description: "What git said when it could not list the files" }))
-  },
-  Unread: {
-    listed: S.Int.pipe(S.annotateKey({ description: "How many files git would commit" })),
-    read: S.Int.pipe(S.annotateKey({ description: "How many of them oxlint read" }))
-  },
-  Loosened: {
-    why: S.String.pipe(S.annotateKey({ description: "Where the profile is not the law's rules as errors" }))
-  },
-  Silenced: {
-    place: S.String.pipe(S.annotateKey({ description: "The file and line of the comment, as file:line" })),
-    directive: S.String.pipe(S.annotateKey({ description: "The comment's directive, as written" }))
-  }
+  ...typedRuleCases()
 }).pipe(
   $I.annotate("TypedLintFinding", {
     description: "No typed rule finds a site, or each site it finds, or why that could not be told"
@@ -318,30 +303,23 @@ export const typedLint = Effect.fn("TypedLint.typedLint")(function* (): Effect.f
   RepoError,
   Repo
 > {
-  // The profile first: one that leaves a file out or turns a rule off answers nothing about the files.
-  const loosened = yield* loosenedProfile({ profile, rules: typedLintRules })
-  if (O.isSome(loosened)) {
-    return A.of<TypedLintFinding>(TypedLintFinding.cases.Loosened.make({ why: loosened.value }))
-  }
-  const listed = yield* committedFiles(
-    (file) => CodeFile.is(file) && !A.some(leftOut, (folder) => Str.startsWith(folder)(file))
+  const listed = yield* typedRuleFiles({
+    profile,
+    rules: typedLintRules,
+    leftOut,
+    loosened: (why): TypedLintFinding => TypedLintFinding.cases.Loosened.make({ why }),
+    unlisted: (why): TypedLintFinding => TypedLintFinding.cases.Unlisted.make({ why })
+  })
+  if (Result.isFailure(listed)) return A.of<TypedLintFinding>(listed.failure)
+  const read = yield* typedRuleRead({ profile, files: listed.success, silences })
+  const unread = read.unread.pipe(
+    O.map((counts) => TypedLintFinding.cases.Unread.make(counts)),
+    A.fromOption
   )
-  if (Result.isFailure(listed)) {
-    return A.of<TypedLintFinding>(TypedLintFinding.cases.Unlisted.make({ why: listed.failure }))
-  }
-  const files = listed.success
-  const [report, comments] = yield* Effect.all(
-    [typedRuleReport({ profile, files }), typedRuleSilencings({ files, silences })],
-    { concurrency: "unbounded" }
-  )
-  const unread =
-    report.read === A.length(files)
-      ? A.empty<TypedLintFinding>()
-      : A.of<TypedLintFinding>(TypedLintFinding.cases.Unread.make({ listed: A.length(files), read: report.read }))
-  const uses = A.map(report.uses, (use) => TypedLintFinding.cases.At.make(use))
+  const uses = A.map(read.report.uses, (use) => TypedLintFinding.cases.At.make(use))
   const problems = A.flatten<ReadonlyArray<ReadonlyArray<TypedLintFinding>>>([
     unread,
-    A.map(comments, (comment) => TypedLintFinding.cases.Silenced.make(comment)),
+    A.map(read.comments, (comment) => TypedLintFinding.cases.Silenced.make(comment)),
     A.isReadonlyArrayNonEmpty(uses) ? [TypedLintFinding.cases.Refused.make({}), ...uses] : []
   ])
   return A.isReadonlyArrayNonEmpty(problems) ? problems : A.of<TypedLintFinding>(TypedLintFinding.cases.Clean.make({}))

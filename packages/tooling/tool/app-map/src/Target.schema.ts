@@ -457,28 +457,7 @@ export declare namespace Target {
       readonly fields: ReadonlyArray<string>
       readonly httpRecordReply?: { readonly status: number; readonly id: string; readonly version?: string }
     }>
-    readonly httpCleanup?: ReadonlyArray<{
-      readonly operations: readonly [string, ...ReadonlyArray<string>]
-      readonly origin: string
-      readonly route: string
-      readonly id: string
-      readonly name: string
-      readonly version: string
-      readonly versionType: "integer" | "string"
-      readonly versionKey: string
-      readonly commandKey?: string
-      readonly lookup?: {
-        readonly route: string
-        readonly queryKey: string
-        readonly items: string
-        readonly remaining: string
-        readonly createdVersion: string
-      }
-      readonly requires: ReadonlyArray<{
-        readonly field: string
-        readonly value: string | null | boolean | readonly []
-      }>
-    }>
+    readonly httpCleanup?: ReadonlyArray<HttpCleanup.Encoded>
     readonly prefix?: string
     readonly pace: { readonly requestsPerMinute: number; readonly actionIntervalMs: number }
     readonly capture: {

@@ -5,11 +5,10 @@
  * @packageDocumentation
  */
 
-import * as S from "effect/Schema"
 import * as Command from "effect/cli/Command"
-import * as Flag from "effect/cli/Flag"
 
 import { examples } from "../../Door.data.ts"
+import { censusFlags } from "./Census.command.ts"
 import { CensusPullsGitHubLive } from "./CensusPulls.service.ts"
 import { censusPulls } from "./CensusPulls.task.ts"
 
@@ -19,37 +18,7 @@ import { censusPulls } from "./CensusPulls.task.ts"
  *
  * @category programs
  */
-export const ciCensusPullsCommand = Command.make(
-  "census-pulls",
-  {
-    since: Flag.String("since").pipe(
-      Flag.withDescription("The first instant of the window, ISO 8601 (default: seven days before --until)"),
-      Flag.withSchema(S.DateTimeUtcFromString),
-      Flag.optional
-    ),
-    until: Flag.String("until").pipe(
-      Flag.withDescription("The last instant of the window, ISO 8601 (default: now)"),
-      Flag.withSchema(S.DateTimeUtcFromString),
-      Flag.optional
-    ),
-    repo: Flag.String("repo").pipe(
-      Flag.withDescription("The repository, <owner>/<name> (default: the checkout's, as gh repo view names it)"),
-      Flag.optional
-    ),
-    budget: Flag.Int("budget").pipe(
-      Flag.withDescription(
-        "The most calls to GitHub this census may make, in place of half of what remains; the oldest runs not in the cache that fit are read and kept, and no table is printed until every run is read"
-      ),
-      Flag.withSchema(S.Int.check(S.isGreaterThanOrEqualTo(1))),
-      Flag.optional
-    ),
-    json: Flag.Boolean("json").pipe(
-      Flag.withDescription("The census as one JSON document, times in milliseconds, in place of the tables"),
-      Flag.withDefault(false)
-    )
-  },
-  (options) => censusPulls(options)
-).pipe(
+export const ciCensusPullsCommand = Command.make("census-pulls", censusFlags, (options) => censusPulls(options)).pipe(
   Command.withShortDescription(
     "CI's cost for each merged pull request in a window: runs and billed job-minutes by event, and the time from a push to both required gates by class of change at p50 and p90"
   ),
