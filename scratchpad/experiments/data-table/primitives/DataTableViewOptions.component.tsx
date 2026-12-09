@@ -45,6 +45,7 @@ import { stepInList } from "../table/TableView.rules.ts"
 import type { ColumnRun } from "../table/TableView.ts"
 import { columnWords } from "./ColumnWords.data.ts"
 import { movingSentence, reorderSentence } from "./ColumnWords.rules.ts"
+import { FieldItems } from "./FieldList.component.tsx"
 import { viewListSaid, viewListSearch } from "./ViewList.atoms.ts"
 import { rankedBySearch } from "./ViewList.rules.ts"
 
@@ -300,16 +301,7 @@ const DataTableViewOptionsColumns = (props: {
   readonly onReorder: O.Option<(order: ReadonlyArray<string>) => void>
 }) =>
   O.match(props.onReorder, {
-    onNone: () => (
-      <FacetedGroup>
-        {A.map(props.columns, (column) => (
-          <FacetedItem key={column.id} value={column.id} label={column.label}>
-            <bdi className="truncate">{column.label}</bdi>
-            <FacetedItemIndicator />
-          </FacetedItem>
-        ))}
-      </FacetedGroup>
-    ),
+    onNone: () => <FieldItems columns={props.columns} />,
     onSome: (onReorder) => <ReorderedColumns columns={props.columns} onReorder={onReorder} />
   })
 

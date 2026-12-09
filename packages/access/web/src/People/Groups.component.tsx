@@ -37,6 +37,7 @@ import {
   deleteNamedTeam,
   grantNamedRole,
   keptPermissions,
+  permissionKey,
   removeMemberFromTeam,
   revokeNamedRole,
   roleBase,
@@ -51,11 +52,6 @@ const resources = ["organization", "member", "invitation", "team", "ac"] as cons
 
 // The base roles as a select's `items`, so its trigger says the chosen one before the list has ever opened.
 const baseRoles = A.map(Role.literals, (role) => ({ value: role, label: roleWords[role] }))
-
-const permissionKey: {
-  (action: string): (resource: string) => string
-  (resource: string, action: string): string
-} = dual(2, (resource: string, action: string): string => `${resource}:${action}`)
 
 const nameOf: {
   (memberId: string): (members: ReadonlyArray<Person>) => string

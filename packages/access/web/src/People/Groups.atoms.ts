@@ -87,7 +87,12 @@ export const roleName = Atom.make("")
  */
 export const takenAway = Atom.make(HashSet.empty<string>())
 
-const permissionKey: {
+/**
+ * A permission's key, `resource:action`, as `takenAway` holds it.
+ *
+ * @category formatting
+ */
+export const permissionKey: {
   (action: string): (resource: string) => string
   (resource: string, action: string): string
 } = dual(2, (resource: string, action: string): string => `${resource}:${action}`)
