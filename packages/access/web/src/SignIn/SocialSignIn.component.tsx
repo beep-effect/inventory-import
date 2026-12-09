@@ -66,7 +66,11 @@ export function SocialSignIn({ features }: SocialSignInProps) {
           <LastLoginHint method="microsoft" />
         </div>
       ) : null}
-      {refused ? <p role="alert">{socialSignInRefused}</p> : null}
+      {refused ? (
+        <p role="alert" className="text-sm">
+          {socialSignInRefused}
+        </p>
+      ) : null}
     </div>
   )
 }

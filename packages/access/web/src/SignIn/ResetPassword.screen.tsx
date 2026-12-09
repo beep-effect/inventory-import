@@ -31,7 +31,7 @@ const copy = {
 }
 
 /**
- * Ask for a reset code, then set a new password with it.
+ * Ask for a reset code, then set a new password with it: the sign-in page's own view, so its button is the filled one.
  *
  * @category constructors
  */
@@ -50,6 +50,8 @@ export function ResetPassword() {
       awaitingCode={awaitingCode}
       done={done}
       waiting={result.waiting}
+      plain
+      primary
       alert={codeAlert("ResetPassword")(result)}
       secondField={
         <Field>

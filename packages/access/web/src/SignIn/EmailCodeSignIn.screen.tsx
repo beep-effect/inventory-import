@@ -15,10 +15,10 @@ import { Input } from "@inventory/ui/components/input"
 
 import { submitEmailCode } from "./EmailCodeFlow.rules.ts"
 import { ask, destination, redeem } from "./EmailCodeSignIn.atoms.ts"
-import { LastLoginHint } from "./LastLoginHint.component.tsx"
 
 /**
- * The signed-out form for the controlled email trial. The browser discards the entered code on submission.
+ * The sign-in page's email-code view, where it is the only action, so its button is the filled one. The browser
+ * discards the entered code on submission.
  *
  * @category constructors
  */
@@ -32,7 +32,7 @@ export function EmailCodeSignIn() {
   const result = awaitingCode ? signingIn : sending
   return (
     <form
-      className="mt-5 grid gap-3 border-t pt-5"
+      className="grid gap-3"
       onSubmit={submitEmailCode({
         awaitingCode,
         onSend: (email) => send(Redacted.make(email)),
@@ -42,7 +42,6 @@ export function EmailCodeSignIn() {
         }
       })}
     >
-      <LastLoginHint method="email-otp" />
       {awaitingCode ? (
         <Field key="code">
           <p role="status" className="text-sm">
@@ -72,8 +71,8 @@ export function EmailCodeSignIn() {
             : "The request could not be completed. Try again."}
         </p>
       ) : null}
-      <Button type="submit" variant="outline" disabled={result.waiting}>
-        {awaitingCode ? "Sign in with code" : "Email me a code"}
+      <Button type="submit" disabled={result.waiting}>
+        {awaitingCode ? "Sign in with code" : "Email me a sign-in code"}
       </Button>
       {awaitingCode ? (
         <Button type="button" variant="ghost" disabled={result.waiting} onClick={() => setTo(O.none())}>
