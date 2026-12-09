@@ -37,7 +37,7 @@ import type { PlannedReady, PlannedUpdate } from "../values/PlannedRow.value.ts"
 import { PlannedRow } from "../values/PlannedRow.value.ts"
 import { splitPartOf } from "../values/SplitPart.value.ts"
 import { Item } from "./Item.aggregate.ts"
-import { ItemRows, receiptsOf } from "./ItemRows.projection.ts"
+import { ItemRows } from "./ItemRows.projection.ts"
 import * as CreateItem from "./commands/CreateItem.command.ts"
 import * as ReplaceItem from "./commands/ReplaceItem.command.ts"
 import { CreateVersion } from "./values/CreateVersion.value.ts"
@@ -46,8 +46,6 @@ const pieceSize = 64
 // How many items of a piece are sent side by side. Each item is its own instance, so their sends and their rows'
 // writes do not wait on one another; a waited-for row costs one round of the projection, not one round an item.
 const sendsAtOnce = 16
-// How long a piece waits for `ItemRows` to have written every row it sent: the library's 10 s is for one row.
-const piecePatience = "60 seconds"
 
 const result = {
   ...ItemWriteTotals.fields,
@@ -202,12 +200,6 @@ export const CreateItemsLive = CreateItems.toLayer(
           { concurrency: sendsAtOnce }
         )
         const sent = A.flatten(bySkuSent)
-        yield* Effect.forEach(receiptsOf(sent), (receipt) => itemRows.caughtUp(receipt, { timeout: piecePatience }), {
-          concurrency: sendsAtOnce,
-          discard: true
-        }).pipe(
-          stepDefect({ step: "CreateItems.writePiece", why: "ItemRows had not written the piece's rows in time" })
-        )
         return A.map(A.sort(sent, byPlace), ([, one]) => one.outcome)
       })
       const pieces = yield* Effect.forEach(
