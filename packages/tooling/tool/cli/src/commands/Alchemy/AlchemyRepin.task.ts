@@ -57,13 +57,13 @@ import { Pin, PinnedPackage, TarMember } from "./Alchemy.schema.ts"
 import { alchemyCheck, integrityOf, readPin, workspaceManifests } from "./AlchemyCheck.check.ts"
 import { inTerminal, installWithoutRegistry } from "./AlchemyInstall.task.ts"
 import {
+  PinTarget,
   addressSha256,
   library,
   lockWritten,
   manifestEdit,
   needs,
   overridesWritten,
-  PinTarget,
   pinTarget,
   pinnedFile,
   pythonJson,

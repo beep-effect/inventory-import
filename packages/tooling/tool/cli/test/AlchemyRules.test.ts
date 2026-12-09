@@ -23,12 +23,12 @@ import type { RepoError } from "../src/Cli.errors.ts"
 import { Pin, PinnedPackage, TarMember } from "../src/commands/Alchemy/Alchemy.schema.ts"
 import type { PinState } from "../src/commands/Alchemy/AlchemyPin.rules.ts"
 import {
+  PinTarget,
   lockWritten,
   manifestEdit,
   needs,
   noticeOf,
   overridesWritten,
-  PinTarget,
   pinTarget,
   pinnedFile,
   problems,
