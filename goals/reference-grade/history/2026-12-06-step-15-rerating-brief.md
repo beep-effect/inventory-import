@@ -20,8 +20,12 @@ All of these hold, each confirmed on GitHub:
 - The inside trials passed, the item-field trial included, with every refusal naming what to write.
 - Each line of the [step 9 table](../PLAN.md#step-9-known-wrong-or-missing) is fixed and seen, accepted by
   Benjamin, or owned by a goal that is done.
-- The Alchemy domain uptake and repository acceptance goals are done, so nothing at the reference point is half
-  moved.
+- ~~The Alchemy domain uptake and repository acceptance goals are done, so nothing at the reference point is half
+  moved.~~ Benjamin dropped this condition on December 9
+  ([decision](../decisions/2026-12-09-the-re-rating-does-not-wait-for-staging-take-back.md)). Rows 6 and 17 of step
+  9 are accepted as carried by alchemy-domain-uptake
+  ([decision](../decisions/2026-12-09-rows-6-and-17-close-carried-by-alchemy-domain-uptake.md)). The brief below
+  names both rows and the staging Take back as known and open, so each reviewer can deduct for them.
 
 ## Who rates
 
@@ -53,6 +57,11 @@ of the same provider's chain, and the replacement is written down.
 > | Fit to purpose as a reference | Nothing at the reference point is half moved. What another project can take with the kit is written down, law by law. |
 > | Approachability for an agent | Measured, not read: fresh agents make a named change and pass the laws, and every refusal they met said what to write. |
 > | Dependency and platform risk | Rate it, and separately say whether it is at the ceiling the repository can reach while its vendored dependency has no published release: a command says when a release can replace the pin, and the way out is written down. |
+>
+> Three things are known to be open at this commit, each owned elsewhere: a take-back restores at most ten replaces
+> of one item, with no test of two rows replacing one SKU, and a hand-built tagged union remains for an old held-row
+> form (both left for the `alchemy-domain-uptake` goal's later moves); and the staging deployment's Take back is
+> still disabled (left for the `repository-acceptance` goal). Count them as you judge fit.
 >
 > Use hosted CI for anything that runs the repository's checks or tests: read the runs GitHub already has for the
 > commit, and run nothing heavier than `bun install` and the repository's read-only commands on this machine. Do
