@@ -17,7 +17,12 @@ import { readEntries, readLine } from "../../../Text.schema.ts"
 import { shapesLeftOut } from "../Shapes.check.ts"
 import { hashedKitFiles } from "./kit.ts"
 
-interface PackageSources {
+/**
+ * The sources git sees, by package.
+ *
+ * @category models
+ */
+export interface PackageSources {
   readonly tracked: ReadonlyArray<string>
   readonly everyPackage: ReadonlyArray<string>
   readonly sourcesFor: (folder: string) => ReadonlyArray<string>
@@ -61,4 +66,28 @@ export const generatedTestSources = Effect.fn("GeneratedTests.sources")(function
       (file) => Str.startsWith(`${folder}/src/`)(file) && isSource(file) && O.contains(ownerOf(file), folder)
     )
   return Result.succeed({ tracked, everyPackage, sourcesFor })
+})
+
+/**
+ * The package sources and the packages a run asked for: every package, or the one `only` names, as a folder from the
+ * root. A listing git refuses is `unlisted` with git's words, and a folder that is no package is `noPackage`.
+ *
+ * @category programs
+ */
+export const askedSources = Effect.fnUntraced(function* <Refused>(asked: {
+  readonly only: O.Option<string>
+  readonly unlisted: (why: string) => Refused
+  readonly noPackage: (folder: string) => Refused
+}): Effect.fn.Return<
+  Result.Result<{ readonly sources: PackageSources; readonly packages: ReadonlyArray<string> }, Refused>,
+  RepoError,
+  Repo
+> {
+  const repo = yield* Repo
+  const only = O.map(asked.only, (folder) => repo.relative(repo.resolve(folder), repo.root))
+  const inventory = yield* generatedTestSources()
+  if (Result.isFailure(inventory)) return Result.fail(asked.unlisted(inventory.failure))
+  const sources = inventory.success
+  if (O.isSome(only) && !A.contains(sources.everyPackage, only.value)) return Result.fail(asked.noPackage(only.value))
+  return Result.succeed({ sources, packages: O.match(only, { onNone: () => sources.everyPackage, onSome: A.of }) })
 })

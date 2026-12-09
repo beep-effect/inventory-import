@@ -28,6 +28,7 @@ import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
+import { jsonCollection } from "@beep/schema/Wire"
 
 import { RepoError } from "../../Cli.errors.ts"
 import { ghOf } from "../../Gh.task.ts"
@@ -286,11 +287,7 @@ class RunOnWire extends S.Opaque<RunOnWire, { readonly brand: unique symbol }>()
     $I.annotate("RunOnWire", { description: "A workflow run as gh lists it" })
   )
 ) {
-  static readonly Collection = S.Array(RunOnWire).pipe(
-    withStatics((collection) => ({
-      FromJson: S.fromJsonString(collection).pipe(withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec) })))
-    }))
-  )
+  static readonly Collection = jsonCollection(RunOnWire)
 }
 
 /** One issue as GitHub's list gives it: a pull request carries `pull_request`. */
@@ -315,11 +312,7 @@ const OpenIssueFromWire = IssueOnWire.pipe(
     })
   ),
   withStatics((schema) => ({
-    Collection: S.Array(schema).pipe(
-      withStatics((collection) => ({
-        FromJson: S.fromJsonString(collection).pipe(withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec) })))
-      }))
-    )
+    Collection: jsonCollection(schema)
   }))
 )
 

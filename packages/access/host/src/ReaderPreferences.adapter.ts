@@ -16,7 +16,7 @@ import { and, eq, isNull, sql } from "drizzle-orm"
 import { QueryBuilder } from "drizzle-orm/sqlite-core"
 
 import { D1 } from "@beep/d1/D1"
-import { Drizzle } from "@beep/d1/Drizzle"
+import { Drizzle, drizzleReads } from "@beep/d1/Drizzle"
 import { Shipped } from "@beep/locale/LocaleTag"
 
 import { ReaderSettings } from "@inventory/access-contract/Session/values/ReaderSettings.value"
@@ -30,7 +30,6 @@ import { member } from "./Member.table.ts"
 import { organization } from "./Organization.table.ts"
 import { user } from "./User.table.ts"
 import { $I } from "./internal/identity.ts"
-import { drizzleReads } from "./internal/reads.ts"
 import { readRefused, writeRefused } from "./internal/storage.ts"
 
 /**

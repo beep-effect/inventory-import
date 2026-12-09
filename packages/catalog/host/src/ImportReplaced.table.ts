@@ -8,12 +8,11 @@ import { sql } from "drizzle-orm"
 import { check, foreignKey, index, integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core"
 
 import { member } from "@inventory/access-host/Member.table"
-import { organization } from "@inventory/access-host/Organization.table"
 
-import { importBatch } from "./ImportBatch.table.ts"
-import { importDraft } from "./ImportDraft.table.ts"
 import { item } from "./Item.table.ts"
+import { batchLinks } from "./internal/batchLinks.ts"
 import { catalogChecks } from "./internal/catalogChecks.ts"
+import { itemValueColumns } from "./internal/sharedColumns.ts"
 
 /**
  * An item's earlier values and revisions, kept so a take-back can restore them.
@@ -29,11 +28,7 @@ export const importReplaced = sqliteTable(
     itemId: text("itemId").notNull(),
     sourceRow: integer("sourceRow").notNull(),
     sourcePart: integer("sourcePart").notNull().default(0),
-    name: text("name").notNull(),
-    description: text("description"),
-    category: text("category").notNull(),
-    uom: text("uom").notNull(),
-    unitCost: text("unitCost").notNull(),
+    ...itemValueColumns(),
     quantityOnHand: integer("quantityOnHand").notNull(),
     reorderPoint: integer("reorderPoint"),
     isActive: integer("isActive").notNull(),
@@ -57,15 +52,7 @@ export const importReplaced = sqliteTable(
       "cascade"
     ),
     foreignKey({ columns: [t.organizationId, t.updatedById], foreignColumns: [member.organizationId, member.id] }),
-    foreignKey({
-      columns: [t.organizationId, t.batchId],
-      foreignColumns: [importBatch.organizationId, importBatch.id]
-    }),
-    foreignKey({
-      columns: [t.organizationId, t.importId],
-      foreignColumns: [importDraft.organizationId, importDraft.id]
-    }),
-    foreignKey({ columns: [t.organizationId], foreignColumns: [organization.id] }),
+    ...batchLinks(t),
     index("importReplaced_item").on(t.organizationId, t.itemId),
     index("importReplaced_import").on(t.organizationId, t.importId),
     check(

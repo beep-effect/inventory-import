@@ -191,19 +191,10 @@ const exists: {
   )
 )
 
-/** The directory holds a git checkout (`.git`) or is itself a git directory (HEAD, objects and refs). */
-const isGitDirectory: {
-  (dir: string): (disk: JournalDisk) => Effect.Effect<boolean, PlatformError.PlatformError>
-  (disk: JournalDisk, dir: string): Effect.Effect<boolean, PlatformError.PlatformError>
-} = dual(
-  2,
-  Effect.fnUntraced(function* (disk: JournalDisk, dir: string): Effect.fn.Return<boolean, PlatformError.PlatformError> {
-    const has = (name: string) => exists(disk, disk.paths.join(dir, name))
-    return (yield* has(".git")) || ((yield* has("HEAD")) && (yield* has("objects")) && (yield* has("refs")))
-  })
-)
-
-/** The directory or one of its ancestors is a git checkout or git directory. */
+/**
+ * The directory or one of its ancestors is a git checkout (it holds `.git`) or is itself a git directory (HEAD,
+ * objects and refs).
+ */
 const insideGit: {
   (dir: string): (disk: JournalDisk) => Effect.Effect<boolean, PlatformError.PlatformError>
   (disk: JournalDisk, dir: string): Effect.Effect<boolean, PlatformError.PlatformError>
@@ -212,7 +203,8 @@ const insideGit: {
   Effect.fnUntraced(function* (disk: JournalDisk, dir: string): Effect.fn.Return<boolean, PlatformError.PlatformError> {
     let ancestor = dir
     while (true) {
-      if (yield* isGitDirectory(disk, ancestor)) return true
+      const has = (name: string) => exists(disk, disk.paths.join(ancestor, name))
+      if ((yield* has(".git")) || ((yield* has("HEAD")) && (yield* has("objects")) && (yield* has("refs")))) return true
       const parent = disk.paths.dirname(ancestor)
       if (parent === ancestor) return false
       ancestor = parent

@@ -470,6 +470,10 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
     [true, "Not held reads the live labels of the pull request or merge queue entry"],
     [selected.slow, "live Have I Been Pwned request in test:live"],
     [selected.fallow, "Fallow annotations and PR comments"],
+    // A discovery runs the local model over every function it has no cached vector for, up to fallow's fixed bound of
+    // fifteen minutes, and needs the model installed: the pull request's job runs it, and before a push
+    // `bun run beep ci similar-code <discovery.json>` checks a discovery made by hand.
+    [selected.fallow, "Fallow similar-code discovery and its verdict review"],
     [
       selected.preview,
       "Actions email masking, Cloudflare credentials, state-backed Alchemy plan, database guard, deployment and preview access"
