@@ -292,7 +292,7 @@ export function ReviewImportConfirmation(props: ReviewImportConfirmationProps) {
         description={confirmDescription}
         footer={
           <>
-            <Button size="touch" onClick={confirm}>
+            <Button size="touch" onClick={confirm} data-agent-confirm={line}>
               {main.label}
             </Button>
             <Button variant="outline" size="touch" onClick={() => setConfirmOpen(false)}>
@@ -314,7 +314,7 @@ export function ReviewImportConfirmation(props: ReviewImportConfirmationProps) {
         {summary}
         <AlertDialogFooter>
           <AlertDialogClose value="cancel">{say(c.Keep.make({}))}</AlertDialogClose>
-          <AlertDialogClose value="confirm" variant="default" action={confirm}>
+          <AlertDialogClose value="confirm" variant="default" action={confirm} data-agent-confirm={line}>
             {main.label}
           </AlertDialogClose>
         </AlertDialogFooter>
