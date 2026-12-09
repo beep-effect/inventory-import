@@ -262,9 +262,9 @@ const workerPlugins = ({
  * screen's chunk. Without the last group, the modules the first load shares with lazy screens became files of their own:
  * 41 on the first load, 31 kB more brotli.
  *
- * The warning limit is the budget for the largest of the three, the app's own: 1,102 kB on 2026-12-09, most of it the
- * catalog's domain and contract, which the API client and the model clients bring in before sign-in. A chunk that grows
- * past it warns on every build.
+ * The warning limit is the budget for the largest of the three, the app's own, set just above its 1,102 kB when the
+ * split was made. Most of that is the catalog's domain and contract, which the API client and the model clients bring in
+ * before sign-in. A chunk that grows past it warns on every build.
  */
 const firstLoad = {
   // decision: 2026-12-09-the-first-load-splits-react-and-effect
