@@ -73,6 +73,7 @@ A trial is done when it has been seen to fail on a broken variant of the code it
 - [The verify skill follows pstack's contract, in the agent kit](decisions/2026-12-09-the-verify-skill-follows-pstacks-contract-in-the-agent-kit.md)
 - [Rule evals pilot on three runs and prune on five](decisions/2026-12-09-rule-evals-pilot-on-three-runs-and-prune-on-five.md)
 - [Rule evals run on Harbor](decisions/2026-12-09-rule-evals-run-on-harbor.md)
+- [Trial 1's two breaks are tried on the existing tests first](decisions/2026-12-09-trial-1s-two-breaks-are-tried-on-the-existing-tests-first.md)
 
 Two decisions of the [architecture log](../ideal-architecture/README.md) bound this packet: new goals enter
 [one in, one out](../ideal-architecture/decisions/2026-12-08-packets-open-now-and-goals-go-one-in-one-out.md), and
