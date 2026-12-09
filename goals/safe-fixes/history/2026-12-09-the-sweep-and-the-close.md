@@ -1,6 +1,13 @@
+---
+type: History
+title: "Steps 8, 9, 11 and 17: the sweep and the close"
+description: What `bun run beep lint sweep` did on 2026-12-09, the two things its first try found, and what was not checked.
+date: 2026-12-09
+---
+
 # The sweep and the close
 
-2026-12-09. Steps 8, 9, 11 and 17.
+Steps 8, 9, 11 and 17.
 
 ## The sweep
 
