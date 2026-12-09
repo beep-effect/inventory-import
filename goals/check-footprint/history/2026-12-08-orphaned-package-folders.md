@@ -69,5 +69,5 @@ On the workstation, in the worktree `.claude/worktrees/orphan-folders`, Git 2.56
 | The hook's run, nothing to do | `leftovers folders --hook --remove` | exit 0 in 0.18 s |
 
 Not run: the tests added to `test/Leftovers.test.ts` (hosted CI runs them; they type-check), and a rebase. The three
-folders of the census are still on disk: the hooks act in a checkout once it holds this step, and
-`bun run beep leftovers folders --remove` takes them by hand.
+folders of the census were then removed with `bun run beep leftovers folders --remove`, one line each, and the
+listing after it read `Nothing is left over.`
