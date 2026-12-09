@@ -192,18 +192,18 @@ describe("laws boundaries", () => {
           // The same hooks under the names another package's dependencies were hoisted as.
           "packages/ui/src/hoisted.tsx":
             'import { useCallbackRef } from "use-callback-ref"\nexport * from "@tanstack/react-store"\n' +
-            'export const late = () => import("@base-ui/utils/useForcedRerendering")\n',
+            'export const late = () => import("@hoisted/utils/useForcedRerendering")\n',
           "apps/shop/package.json": pkg("@x/shop", {}, {}),
-          "apps/shop/src/main.ts": 'import { a } from "@/lib/a"\nimport "@dnd-kit/utilities"\nexport { a }\n'
+          "apps/shop/src/main.ts": 'import { a } from "@/lib/a"\nimport "@hoisted/utilities"\nexport { a }\n'
         },
         Effect.map(boundaries(), render(BoundariesFinding.boundariesSentence))
       )
       expect(printed(report)).toEqual([
         "err: check-boundaries FAIL",
-        "err:   apps/shop/src/main.ts imports @dnd-kit/utilities, which @x/shop does not declare (add it where it is used)",
+        "err:   apps/shop/src/main.ts imports @hoisted/utilities, which @x/shop does not declare (add it where it is used)",
         "err:   packages/ui/src/hoisted.tsx imports use-callback-ref, which @x/ui does not declare (add it where it is used)",
         "err:   packages/ui/src/hoisted.tsx imports @tanstack/react-store, which @x/ui does not declare (add it where it is used)",
-        "err:   packages/ui/src/hoisted.tsx imports @base-ui/utils, which @x/ui does not declare (add it where it is used)"
+        "err:   packages/ui/src/hoisted.tsx imports @hoisted/utils, which @x/ui does not declare (add it where it is used)"
       ])
     })
   )
