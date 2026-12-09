@@ -139,7 +139,7 @@ layer(Layer.mergeAll(NodeServices.layer, TestConsole.layer, Digest.layerWebCrypt
             { disabled: false, redirectUris: ["https://app.example/callback"], lastRequest: "1764583200000" }
           ])
 
-          const again = yield* withStores(copyStore).pipe(Effect.flip)
+          const again = yield* withStores(copyStore).pipe(Effect.flip, Effect.orDie)
           expect(again.message).toMatch(
             /^PostgreSQL already holds rows in user, organization, member, account, session/
           )
@@ -148,7 +148,7 @@ layer(Layer.mergeAll(NodeServices.layer, TestConsole.layer, Digest.layerWebCrypt
           db.exec(
             `INSERT INTO "session" (id, expiresAt, token, createdAt, updatedAt, userId) VALUES ('ses_late', '2026-12-31T00:00:00.000Z', 'tok-late', '${at}', '${at}', 'usr_priya')`
           )
-          const late = yield* withStores(compareStores).pipe(Effect.flip)
+          const late = yield* withStores(compareStores).pipe(Effect.flip, Effect.orDie)
           expect(late).toBeInstanceOf(CommandFailed)
           const errors = yield* TestConsole.errorLines
           expect(A.map(errors, String)).toContain("session: D1 holds 3 rows, PostgreSQL 2.")

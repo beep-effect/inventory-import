@@ -111,7 +111,7 @@ describe("postgresRow", () => {
         columns,
         row: { id: "cli_2", disabled: 2, redirectUris: "secret-not-json", createdAt: null, pollingInterval: 5 }
       })
-      const message = yield* Effect.flip(Effect.fromResult(refused))
+      const message = yield* refused.pipe(Effect.fromResult, Effect.flip)
       expect(message).toMatch(/^oauthClient\.(disabled|redirectUris) of row cli_2 does not read as (bool|jsonb)/)
       expect(message).not.toContain("secret-not-json")
     })
