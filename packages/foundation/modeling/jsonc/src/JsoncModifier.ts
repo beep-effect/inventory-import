@@ -374,21 +374,20 @@ const firstValuedPropertyIndexOf: {
 )
 
 const childOf: {
-  (node: JsoncNode, segment: JsoncSegment): O.Option<JsoncNode>
   (segment: JsoncSegment): (node: JsoncNode) => O.Option<JsoncNode>
-} = dual(2, (node: JsoncNode, segment: JsoncSegment): O.Option<JsoncNode> => {
-  const children = O.fromUndefinedOr(node.children)
-  if (P.isString(segment)) {
+  (node: JsoncNode, segment: JsoncSegment): O.Option<JsoncNode>
+} = dual(2, (node: JsoncNode, segment: JsoncSegment): O.Option<JsoncNode> =>
+  O.flatMap(O.fromUndefinedOr(node.children), (children) => {
+    if (!P.isString(segment)) {
+      return JsoncNodeType.is.array(node.type) ? A.get(children, segment) : O.none()
+    }
     return JsoncNodeType.is.object(node.type)
-      ? O.flatMap(children, (properties) =>
-          O.flatMap(firstValuedPropertyIndexOf(properties, segment), (index) =>
-            O.flatMap(A.get(properties, index), valueOfProperty)
-          )
+      ? O.flatMap(firstValuedPropertyIndexOf(children, segment), (index) =>
+          O.flatMap(A.get(children, index), valueOfProperty)
         )
       : O.none()
-  }
-  return JsoncNodeType.is.array(node.type) ? O.flatMap(children, A.get(segment)) : O.none()
-})
+  })
+)
 
 const locate: {
   (root: O.Option<JsoncNode>, path: ReadonlyArray<JsoncSegment>): O.Option<JsoncNode>

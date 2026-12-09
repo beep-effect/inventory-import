@@ -473,26 +473,26 @@ export class VersionCache extends Context.Service<VersionCache, VersionCacheShap
         })
       )
 
-      const next: VersionCacheShape["next"] = Effect.fn("VersionCache.next")(function* (
-        version: SemVer
-      ): Effect.fn.Return<O.Option<SemVer>, VersionNotFoundError> {
-        const arr = yield* Ref.get(ref)
-        const index = locate(arr, version)
-        if (O.isNone(index)) {
-          return yield* VersionNotFoundError.make({ version })
-        }
-        return A.get(arr, index.value + 1)
+      const neighbourOf: {
+        (step: number): (version: SemVer) => Effect.Effect<O.Option<SemVer>, VersionNotFoundError>
+        (version: SemVer, step: number): Effect.Effect<O.Option<SemVer>, VersionNotFoundError>
+      } = dual(2, (version: SemVer, step: number): Effect.Effect<O.Option<SemVer>, VersionNotFoundError> =>
+        Effect.gen(function* () {
+          const arr = yield* Ref.get(ref)
+          const index = locate(arr, version)
+          if (O.isNone(index)) {
+            return yield* VersionNotFoundError.make({ version })
+          }
+          return A.get(arr, index.value + step)
+        })
+      )
+
+      const next: VersionCacheShape["next"] = Effect.fn("VersionCache.next")(function* (version: SemVer) {
+        return yield* neighbourOf(version, 1)
       })
 
-      const prev: VersionCacheShape["prev"] = Effect.fn("VersionCache.prev")(function* (
-        version: SemVer
-      ): Effect.fn.Return<O.Option<SemVer>, VersionNotFoundError> {
-        const arr = yield* Ref.get(ref)
-        const index = locate(arr, version)
-        if (O.isNone(index)) {
-          return yield* VersionNotFoundError.make({ version })
-        }
-        return A.get(arr, index.value - 1)
+      const prev: VersionCacheShape["prev"] = Effect.fn("VersionCache.prev")(function* (version: SemVer) {
+        return yield* neighbourOf(version, -1)
       })
 
       return VersionCache.of({

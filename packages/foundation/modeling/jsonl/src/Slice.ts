@@ -70,22 +70,14 @@ export type CursoredSlice<R extends JsonlEvent.Registry, T extends JsonlEvent.Ta
   typeof CursoredSlice<T>
 >["Type"]
 
-const matchesEvent: {
+const matchesEventAndScope: {
   (slice: Slice<JsonlEvent.Registry, string>): (frame: EnvelopeFrame) => boolean
   (frame: EnvelopeFrame, slice: Slice<JsonlEvent.Registry, string>): boolean
 } = dual(
   2,
   (frame: EnvelopeFrame, slice: Slice<JsonlEvent.Registry, string>): boolean =>
-    P.isUndefined(slice.events) || A.contains(slice.events, frame.event)
-)
-
-const matchesScope: {
-  (slice: Slice<JsonlEvent.Registry, string>): (frame: EnvelopeFrame) => boolean
-  (frame: EnvelopeFrame, slice: Slice<JsonlEvent.Registry, string>): boolean
-} = dual(
-  2,
-  (frame: EnvelopeFrame, slice: Slice<JsonlEvent.Registry, string>): boolean =>
-    P.isUndefined(slice.scopes) || (P.isNotUndefined(frame.scope) && A.contains(slice.scopes, frame.scope))
+    (P.isUndefined(slice.events) || A.contains(slice.events, frame.event)) &&
+    (P.isUndefined(slice.scopes) || (P.isNotUndefined(frame.scope) && A.contains(slice.scopes, frame.scope)))
 )
 
 const matchesHalfOpenWindow: {
@@ -141,6 +133,5 @@ export const matchesFrame: {
 } = dual(
   2,
   (frame: EnvelopeFrame, slice: Slice<JsonlEvent.Registry, string> | undefined): boolean =>
-    P.isUndefined(slice) ||
-    (matchesEvent(frame, slice) && matchesScope(frame, slice) && matchesHalfOpenWindow(frame, slice))
+    P.isUndefined(slice) || (matchesEventAndScope(frame, slice) && matchesHalfOpenWindow(frame, slice))
 )

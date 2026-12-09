@@ -194,16 +194,6 @@ const compareSequences: {
   return compareNumber(a.length, b.length)
 })
 
-const compareCore: {
-  (b: VersionParts.Encoded): (a: VersionParts.Encoded) => -1 | 0 | 1
-  (a: VersionParts.Encoded, b: VersionParts.Encoded): -1 | 0 | 1
-} = dual(2, (a: VersionParts.Encoded, b: VersionParts.Encoded): -1 | 0 | 1 => {
-  const major = compareNumber(a.major, b.major)
-  if (major !== 0) return major
-  const minor = compareNumber(a.minor, b.minor)
-  return minor === 0 ? compareNumber(a.patch, b.patch) : minor
-})
-
 /**
  * Compares two prerelease identifiers per SemVer 2.0.0 §11.
  *
@@ -295,8 +285,12 @@ export const compareParts: {
    */
   (a: VersionParts.Encoded, b: VersionParts.Encoded): -1 | 0 | 1
 } = dual(2, (a: VersionParts.Encoded, b: VersionParts.Encoded): -1 | 0 | 1 => {
-  const core = compareCore(a, b)
-  return core === 0 ? comparePrerelease(a.prerelease, b.prerelease) : core
+  const major = compareNumber(a.major, b.major)
+  if (major !== 0) return major
+  const minor = compareNumber(a.minor, b.minor)
+  if (minor !== 0) return minor
+  const patch = compareNumber(a.patch, b.patch)
+  return patch === 0 ? comparePrerelease(a.prerelease, b.prerelease) : patch
 })
 
 /**

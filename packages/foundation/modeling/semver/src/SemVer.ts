@@ -213,6 +213,18 @@ const PinnableVersionString = S.String.pipe(
   }))
 )
 
+const extremeBy: {
+  (beats: (v: SemVer, held: SemVer) => boolean): (versions: ReadonlyArray<SemVer>) => O.Option<SemVer>
+  (versions: ReadonlyArray<SemVer>, beats: (v: SemVer, held: SemVer) => boolean): O.Option<SemVer>
+} = F.dual(2, (versions: ReadonlyArray<SemVer>, beats: (v: SemVer, held: SemVer) => boolean): O.Option<SemVer> =>
+  A.reduce(versions, O.none<SemVer>(), (best, v) =>
+    O.match(best, {
+      onNone: () => O.some(v),
+      onSome: (held) => (beats(v, held) ? O.some(v) : best)
+    })
+  )
+)
+
 /**
  * A parsed SemVer 2.0.0 version: an Effect `Schema.Class` whose fields are validated in-schema (non-negative integer components, well-formed identifiers), so `SemVer.make` only produces valid versions.
  *
@@ -905,12 +917,7 @@ export class SemVer extends S.Class<SemVer, { readonly brand: unique symbol }>($
    * @category combinators
    */
   static max(versions: ReadonlyArray<SemVer>): O.Option<SemVer> {
-    return A.reduce(versions, O.none<SemVer>(), (best, v) =>
-      O.match(best, {
-        onNone: () => O.some(v),
-        onSome: (held) => (v.gt(held) ? O.some(v) : best)
-      })
-    )
+    return extremeBy(versions, (v, held) => v.gt(held))
   }
 
   /**
@@ -930,12 +937,7 @@ export class SemVer extends S.Class<SemVer, { readonly brand: unique symbol }>($
    * @category combinators
    */
   static min(versions: ReadonlyArray<SemVer>): O.Option<SemVer> {
-    return A.reduce(versions, O.none<SemVer>(), (best, v) =>
-      O.match(best, {
-        onNone: () => O.some(v),
-        onSome: (held) => (v.lt(held) ? O.some(v) : best)
-      })
-    )
+    return extremeBy(versions, (v, held) => v.lt(held))
   }
 
   /**

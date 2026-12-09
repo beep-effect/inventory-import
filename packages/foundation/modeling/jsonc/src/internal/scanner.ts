@@ -185,6 +185,14 @@ const CONTROL_MAX = "\u001f"
 const ASTERISK = "*"
 const SLASH = "/"
 
+const endsStringRun = (ch: string): boolean =>
+  ch === QUOTE ||
+  ch === BACKSLASH ||
+  ch === LINE_FEED ||
+  ch === CARRIAGE_RETURN ||
+  ch === LINE_SEPARATOR ||
+  ch === PARAGRAPH_SEPARATOR
+
 const CODE_UNIT_NUMBERS_WITHOUT_AN_OPTION_PER_LOOKUP: Readonly<Record<string, number>> = {
   ...R.fromEntries(A.makeBy(128, (code): readonly [string, number] => [String.fromCharCode(code), code])),
   "\u00a0": 0xa0,
@@ -334,15 +342,7 @@ export const createScanner: {
     const skipStringRun = (): void => {
       while (pos < len) {
         const ch = Str.slice(pos, pos + 1)(text)
-        if (
-          ch === QUOTE ||
-          ch === BACKSLASH ||
-          ch === LINE_FEED ||
-          ch === CARRIAGE_RETURN ||
-          ch === LINE_SEPARATOR ||
-          ch === PARAGRAPH_SEPARATOR
-        )
-          return
+        if (endsStringRun(ch)) return
         if (ch <= CONTROL_MAX) tokenError = "InvalidCharacter"
         pos++
       }
@@ -523,19 +523,25 @@ export const createScanner: {
       return scanUnknown("InvalidCharacter")
     }
 
+    const startsNumber = (ch: number): boolean => isDigit(ch) || (ch === 0x2d && isDigit(charAt(pos + 1)))
+
+    const scanNonNumberValueStart = (ch: number): SyntaxKind => {
+      if (ch === 0x2d) return scanUnknown("InvalidSymbol")
+      if (isLowerAlpha(ch)) return scanKeyword()
+      return scanUnknown("InvalidCharacter")
+    }
+
     const scanValueStart = (ch: number): SyntaxKind => {
       if (ch === 0x22) {
         tokenValue = scanString()
         return "String"
       }
       if (ch === 0x2f) return scanSlash()
-      if (isDigit(ch) || (ch === 0x2d && isDigit(charAt(pos + 1)))) {
+      if (startsNumber(ch)) {
         tokenValue = scanNumber()
         return "Number"
       }
-      if (ch === 0x2d) return scanUnknown("InvalidSymbol")
-      if (isLowerAlpha(ch)) return scanKeyword()
-      return scanUnknown("InvalidCharacter")
+      return scanNonNumberValueStart(ch)
     }
 
     const scanCore = (): SyntaxKind => {

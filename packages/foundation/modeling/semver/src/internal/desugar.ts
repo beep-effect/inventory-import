@@ -110,6 +110,27 @@ const everyStableVersion = (): ReadonlyArray<ComparatorParts> => [comp(">=", sv(
 
 const admitNoVersion = (): ReadonlyArray<ComparatorParts> => [comp("<", sv(0, 0, 0, [0]))]
 
+const desugarBelowCeiling: {
+  (p: PartialParts.Encoded, ceilingOf: (major: number, minor: number) => VersionParts): ReadonlyArray<ComparatorParts>
+  (
+    ceilingOf: (major: number, minor: number) => VersionParts
+  ): (p: PartialParts.Encoded) => ReadonlyArray<ComparatorParts>
+} = dual(
+  2,
+  (
+    p: PartialParts.Encoded,
+    ceilingOf: (major: number, minor: number) => VersionParts
+  ): ReadonlyArray<ComparatorParts> =>
+    O.match(known(p.major), {
+      onNone: everyStableVersion,
+      onSome: (major) =>
+        O.match(known(p.minor), {
+          onNone: () => [comp(">=", sv(major, 0, 0)), comp("<", sv(major + 1, 0, 0, [0]))],
+          onSome: (minor) => [comp(">=", floorOf(p, major, minor)), comp("<", ceilingOf(major, minor))]
+        })
+    })
+)
+
 /**
  * Desugar a tilde range (`~1.2.3`, `~1.2`, `~1`) into a `>=`/`<` comparator
  * pair that allows patch-level changes when a minor version is specified,
@@ -134,14 +155,7 @@ const admitNoVersion = (): ReadonlyArray<ComparatorParts> => [comp("<", sv(0, 0,
  * @category converting
  */
 export const desugarTilde = (p: PartialParts.Encoded): ReadonlyArray<ComparatorParts> =>
-  O.match(known(p.major), {
-    onNone: everyStableVersion,
-    onSome: (major) =>
-      O.match(known(p.minor), {
-        onNone: () => [comp(">=", sv(major, 0, 0)), comp("<", sv(major + 1, 0, 0, [0]))],
-        onSome: (minor) => [comp(">=", floorOf(p, major, minor)), comp("<", sv(major, minor + 1, 0, [0]))]
-      })
-  })
+  desugarBelowCeiling(p, (major, minor) => sv(major, minor + 1, 0, [0]))
 
 /**
  * Desugar a caret range (`^1.2.3`) into a `>=`/`<` comparator pair per npm's
@@ -168,14 +182,7 @@ export const desugarTilde = (p: PartialParts.Encoded): ReadonlyArray<ComparatorP
  * @category converting
  */
 export const desugarCaret = (p: PartialParts.Encoded): ReadonlyArray<ComparatorParts> =>
-  O.match(known(p.major), {
-    onNone: everyStableVersion,
-    onSome: (major) =>
-      O.match(known(p.minor), {
-        onNone: () => [comp(">=", sv(major, 0, 0)), comp("<", sv(major + 1, 0, 0, [0]))],
-        onSome: (minor) => [comp(">=", floorOf(p, major, minor)), comp("<", caretCeiling(known(p.patch), major, minor))]
-      })
-  })
+  desugarBelowCeiling(p, (major, minor) => caretCeiling(known(p.patch), major, minor))
 
 const desugarWildcardMajor = (operator: ComparatorOperator | null): ReadonlyArray<ComparatorParts> => {
   const isStrictAgainstWildcard = operator === "<" || operator === ">"

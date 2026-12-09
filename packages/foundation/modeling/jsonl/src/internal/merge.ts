@@ -30,6 +30,23 @@ import * as Tuple from "effect/Tuple"
  */
 const FORBIDDEN = HashSet.make("__proto__", "constructor", "prototype")
 
+const isBuiltInContainer = (value: unknown): boolean =>
+  P.isDate(value) ||
+  P.isRegExp(value) ||
+  P.isError(value) ||
+  P.isMap(value) ||
+  P.isSet(value) ||
+  P.isUint8Array(value) ||
+  P.isPromise(value)
+
+const isBoxedPrimitive = (value: unknown): boolean =>
+  value instanceof Number || value instanceof String || value instanceof Boolean
+
+const hasPlainObjectTag = (value: unknown): boolean =>
+  !P.hasProperty(value, Symbol.toStringTag) ||
+  !P.isString(value[Symbol.toStringTag]) ||
+  value[Symbol.toStringTag] === "Object"
+
 /**
  * Whether a value can take part in a merge at all.
  *
@@ -52,20 +69,7 @@ const FORBIDDEN = HashSet.make("__proto__", "constructor", "prototype")
  * @category predicates
  */
 export const isRecordLike = (value: unknown): value is Record<string, unknown> =>
-  P.isObject(value) &&
-  !P.isDate(value) &&
-  !P.isRegExp(value) &&
-  !P.isError(value) &&
-  !P.isMap(value) &&
-  !P.isSet(value) &&
-  !P.isUint8Array(value) &&
-  !P.isPromise(value) &&
-  !(value instanceof Number) &&
-  !(value instanceof String) &&
-  !(value instanceof Boolean) &&
-  (!P.hasProperty(value, Symbol.toStringTag) ||
-    !P.isString(value[Symbol.toStringTag]) ||
-    value[Symbol.toStringTag] === "Object")
+  P.isObject(value) && !isBuiltInContainer(value) && !isBoxedPrimitive(value) && hasPlainObjectTag(value)
 
 /**
  * Whether `patch` may be merged into `base`.

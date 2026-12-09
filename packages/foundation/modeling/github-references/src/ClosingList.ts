@@ -391,8 +391,7 @@ const parseItems: {
  */
 export const parseReferenceList = (line: string): O.Option<ReferenceList> => {
   const trimmed = Str.trim(line)
-  let letters = 0
-  while (letters < trimmed.length && isAsciiLetter(trimmed[letters])) letters += 1
+  const letters = isAsciiLetter(trimmed[0]) ? letterRunEnd(trimmed, 0) : 0
   if (letters === 0) return O.none()
   const keyword = R.get(LIST_KEYWORD_BY_NAME, Str.toLowerCase(Str.slice(0, letters)(trimmed)))
   if (O.isNone(keyword)) return O.none()

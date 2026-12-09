@@ -403,36 +403,28 @@ const buildPath: {
       onNone: () => O.some(currentPath),
       onSome: (children) => {
         if (JsoncNodeType.is.object(node.type)) {
-          return pathThroughFirstCoveringKeyedProperty(children, offset, currentPath, depth)
+          return pathThroughFirstCoveringChild.object(children, offset, currentPath, depth)
         }
         return JsoncNodeType.is.array(node.type)
-          ? pathThroughFirstCoveringElement(children, offset, currentPath, depth)
+          ? pathThroughFirstCoveringChild.array(children, offset, currentPath, depth)
           : O.some(currentPath)
       }
     })
   }
 )
 
-const pathThroughFirstCoveringKeyedProperty: {
-  (
-    children: ReadonlyArray<JsoncNode>,
-    offset: number,
-    currentPath: ReadonlyArray<JsoncSegment>,
-    depth: number
-  ): O.Option<JsoncPath>
-  (
-    offset: number,
-    currentPath: ReadonlyArray<JsoncSegment>,
-    depth: number
-  ): (children: ReadonlyArray<JsoncNode>) => O.Option<JsoncPath>
-} = dual(
-  4,
-  (
-    children: ReadonlyArray<JsoncNode>,
-    offset: number,
-    currentPath: ReadonlyArray<JsoncSegment>,
-    depth: number
-  ): O.Option<JsoncPath> =>
+const pathThroughFirstCoveringChild: Readonly<
+  Record<
+    "object" | "array",
+    (
+      children: ReadonlyArray<JsoncNode>,
+      offset: number,
+      currentPath: ReadonlyArray<JsoncSegment>,
+      depth: number
+    ) => O.Option<JsoncPath>
+  >
+> = {
+  object: (children, offset, currentPath, depth) =>
     O.match(
       A.findFirst(children, (prop) => O.isSome(propertyKey(prop)) && covers(prop, offset)),
       {
@@ -450,34 +442,13 @@ const pathThroughFirstCoveringKeyedProperty: {
           )
         }
       }
-    )
-)
-
-const pathThroughFirstCoveringElement: {
-  (
-    children: ReadonlyArray<JsoncNode>,
-    offset: number,
-    currentPath: ReadonlyArray<JsoncSegment>,
-    depth: number
-  ): O.Option<JsoncPath>
-  (
-    offset: number,
-    currentPath: ReadonlyArray<JsoncSegment>,
-    depth: number
-  ): (children: ReadonlyArray<JsoncNode>) => O.Option<JsoncPath>
-} = dual(
-  4,
-  (
-    children: ReadonlyArray<JsoncNode>,
-    offset: number,
-    currentPath: ReadonlyArray<JsoncSegment>,
-    depth: number
-  ): O.Option<JsoncPath> =>
+    ),
+  array: (children, offset, currentPath, depth) =>
     O.match(A.findFirstIndex(children, covers(offset)), {
       onNone: () => O.some(currentPath),
       onSome: (index) => O.flatMap(A.get(children, index), buildPath(offset, A.append(currentPath, index), depth + 1))
     })
-)
+}
 
 const propertyEntry = (prop: JsoncNode): O.Option<readonly [JsoncSegment, JsoncNode]> =>
   O.all([

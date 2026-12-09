@@ -569,6 +569,13 @@ const deepEqual: {
   if (depth >= MAX_NESTING_DEPTH) {
     return false
   }
+  return containersEqual(a, b, depth)
+})
+
+const containersEqual: {
+  (b: unknown, depth: number): (a: unknown) => boolean
+  (a: unknown, b: unknown, depth: number): boolean
+} = dual(3, (a: unknown, b: unknown, depth: number): boolean => {
   if (A.isArray(a) || A.isArray(b)) {
     return A.isArray(a) && A.isArray(b) && arraysEqualReadingSparseHolesAsUndefined(a, b, depth)
   }

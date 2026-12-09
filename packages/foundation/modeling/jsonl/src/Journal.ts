@@ -823,6 +823,8 @@ const parentOf = (path: string): string => {
 
 const textEncoder = new TextEncoder()
 
+const envelopeEncoderFor = (patch: boolean) => (patch ? Envelope.encodePatchResult : Envelope.encodeResult)
+
 const decodeWindow: {
   <R extends JsonlEvent.Registry>(
     window: TailWindow,
@@ -874,6 +876,11 @@ const makeEngine: {
         (event) => event.tag
       )
     )
+
+    const terminalBlocking =
+      (event: string) =>
+      (current: O.Option<EnvelopeUnion<R>>): O.Option<EnvelopeUnion<R>> =>
+        O.filter(current, (envelope) => HashSet.has(terminalTags, envelope.event) && !HashSet.has(reopenTags, event))
 
     const writePermit = Semaphore.makeUnsafe(1)
     let publishBaton: Deferred.Deferred<void> = Deferred.makeUnsafe<void>()
@@ -1361,17 +1368,14 @@ const makeEngine: {
                   : yield* Effect.exit(
                       Effect.gen(function* () {
                         const current = yield* SubscriptionRef.get(latest)
-                        if (
-                          O.isSome(current) &&
-                          HashSet.has(terminalTags, current.value.event) &&
-                          !HashSet.has(reopenTags, event)
-                        ) {
-                          return yield* TerminalViolation.make({ event, terminal: current.value.event })
+                        const terminal = terminalBlocking(event)(current)
+                        if (O.isSome(terminal)) {
+                          return yield* TerminalViolation.make({ event, terminal: terminal.value.event })
                         }
                         if (O.isSome(state.torn)) return yield* state.torn.value
                         const at = yield* DateTime.now
                         const { data, patch } = build(current)
-                        const encode = patch ? Envelope.encodePatchResult : Envelope.encodeResult
+                        const encode = envelopeEncoderFor(patch)
                         const encoded = encode<JsonlEvent.Registry>(
                           { event, data, at, ...O.getSomesStruct({ scope }) },
                           events
