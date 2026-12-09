@@ -11,7 +11,7 @@ name: Fallow
 # discovery runs over the repository (decision 6). Both keep their JSON as an artifact and never fail. On a pull
 # request, similar-code discovery is a gate (decision 2026-12-05-fallow-gate-clones-and-similar-code): the job
 # `similar-code-review` fails on any candidate of a changed function with no verdict in
-# .fallow-similar-code-verdicts.json and on functions its discovery left without a vector after three runs (decision
+# .fallow-similar-code-verdicts.json and on functions its discovery left without a vector after four runs (decision
 # 2026-12-09-a-similar-code-scan-that-leaves-functions-without-a-vector-fails), and warns of a discovery fallow left
 # partial at its other fixed limits. It is a required
 # check on main (decision 2026-12-08-fallow-similar-code-review-is-required), so it runs in the merge queue's groups
@@ -119,7 +119,7 @@ jobs:
     name: Fallow similar code review
     if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v7
         with:

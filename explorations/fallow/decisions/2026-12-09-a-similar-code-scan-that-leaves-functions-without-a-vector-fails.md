@@ -26,7 +26,8 @@ had not changed. The fix keeps a warm cache on main through the nightly job and 
 at most three times, while functions are left without a vector (`bun run beep ci similar-code-scan`). If functions are
 still without a vector after the three runs, should the job fail?
 
-Answer: fail, naming how many functions have no vector. The other partial phases, the comparison and neighbour caps,
+Answer: fail, naming how many functions have no vector. The build runs the discovery at most four times, not three: a
+cold cache, about 6,700 functions, embeds about 2,000 in each 15-minute run. The other partial phases, the comparison and neighbour caps,
 give the same answer on every run of the same code and still only warn, as
 [the earlier decision](2026-12-08-fallow-partial-similar-code-scan-warns.md) set for them. Benjamin chose this; the
 agent recommended the same. A required check gives the same answer twice.
