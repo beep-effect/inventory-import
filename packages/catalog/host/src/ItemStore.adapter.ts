@@ -197,9 +197,9 @@ const emptyOperand = FilterOperand.isAnyOf(["isEmpty", "isNotEmpty"])
 const equalOperand = FilterOperand.isAnyOf(["eq", "ne"])
 const arrayOperand = FilterOperand.isAnyOf(["inArray", "notInArray"])
 const FlagOperand = S.Union([
-  // literal-case: data-table URL filters send the boolean text "true"
+  // literal-case: the data table's URL filters send the boolean text "true"
   S.Literal("true").transform(1),
-  // literal-case: data-table URL filters send the boolean text "false"
+  // literal-case: the data table's URL filters send the boolean text "false"
   S.Literal("false").transform(0)
 ]).pipe(
   withStatics((schema) => ({

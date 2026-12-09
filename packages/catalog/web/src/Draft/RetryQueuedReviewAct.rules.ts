@@ -134,7 +134,7 @@ interface RetryInput {
 type RetryError = ListError | S.SchemaError
 
 const redoGroupUndo = ({ command, read }: { readonly command: UndoGroup.Command; readonly read: Review }): Retry =>
-  send(withCommand(UndoGroup.Command.make({ ...command, seen: read.place.change })))
+  send(withCommand(UndoGroup.Command.make(Struct.assign(command, { seen: read.place.change }))))
 
 /** A row act refused for a group's rows: sent again once the groups made since are known and none holds its row. */
 const afterGroups = Effect.fnUntraced(function* ({

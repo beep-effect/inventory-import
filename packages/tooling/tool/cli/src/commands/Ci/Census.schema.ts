@@ -310,7 +310,13 @@ export declare namespace RunRead {
   }
 }
 
-const count = (description: string) => S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(S.annotateKey({ description }))
+/**
+ * A count a census reports: a whole number, never below zero, its key described as given.
+ *
+ * @category constructors
+ */
+export const count = (description: string) =>
+  S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(S.annotateKey({ description }))
 
 // A time a percentile gives: finite, which its JSON can hold. A generated one is drawn as whole milliseconds, so it
 // is finite as made: left to the decoded `Duration`, half of the draws are infinite and the filter discards them.
