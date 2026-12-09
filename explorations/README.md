@@ -150,6 +150,16 @@ A decision reaching outside its own packet may name a goal, a numbered step or a
   nightly full run backs every skip, the laws run before the heavy jobs start, and a law runs when the change
   touches what it reads. Graduated to the goal `check-selection` (2026-12-05), not yet begun.
 
+- [verification-ladder](verification-ladder/README.md): which of the techniques that turn agent judgment into
+  deterministic checks this repository holds and which it lacks, rung by rung (shape, static analysis, tests,
+  formal methods, runtime, the feedback loop, agent judgment). Opened on 2026-12-08 with three decisions and three
+  trials named: a TLA+ model of confirm, take-back and reopen, Bombadil on the import's screens, and a generated
+  verify skill.
+
+- [builder-runtime](builder-runtime/README.md): what an app builder runs on (actors on `effect/cluster` or Durable
+  Objects, durable workflows, sandboxes, git, state machines, one screen kit drawn by two renderers), read before
+  any domain is designed. Opened on 2026-12-08 with three decisions.
+
 An exploration that has graduated stays here, with its research and its decisions: the goals link to them, and
 nothing is deleted (Benjamin, 2026-11-29). `rg '^status:' explorations/*/README.md` lists where each stands.
 

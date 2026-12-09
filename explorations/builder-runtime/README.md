@@ -1,0 +1,58 @@
+---
+type: Exploration
+title: Builder runtime
+description: What an app builder runs on (actors, durable workflows, sandboxes, git, state machines, a screen kit drawn by two renderers), read from Effect, Alchemy and Cloudflare before any domain is designed.
+status: active
+stage: research
+next: Three research lanes on the six questions below, checked by sceptics; then a report per question.
+---
+
+# Builder runtime
+
+Benjamin's list of wanted work asks why this repository does not use `effect/cluster`, and asks for durable
+schedules, state machines, sandboxes, git and actors on Durable Objects ([capture](CAPTURE.md)). Those are
+questions about a runtime: what a product in which people build their own apps over their own data would run on.
+They can be answered before anyone knows which records such a product holds.
+
+The domain is out of this packet. Which records, links and actions exist, the full WMS and ERP design, the agent a
+person of the app talks to and the integrations are designed after the brief of the map of the target app, which
+is kept in a private repository
+([decision](decisions/2026-12-08-runtime-research-now-and-the-domain-after-the-brief.md)).
+
+## The questions
+
+1. **Actors.** What does `effect/cluster` give (entities, singletons, sharding, a mailbox) and what does a
+   Durable Object give, and where do they overlap? Why is neither used here today, and what would the first use
+   be? The [alchemy-domain packet](../alchemy-domain/README.md) read the cluster concepts of
+   `@alchemy.run/domain`; this starts from its reports.
+2. **Durable work.** Durable schedules in `Activity.retry`, workflows that outlive a request, and
+   `HttpMiddleware.rateLimit` (new in Effect 4.2): what each replaces in this repository.
+3. **State machines.** Statecharts for an import, a document or a workflow a person defines: XState 6, a tagged
+   union with a transition function, or the model's own decisions. Which is serializable, which can be checked,
+   and which a builder's user can edit.
+4. **Sandboxes.** Where code that a builder's user (or an agent on their behalf) wrote runs: an isolate per app,
+   a container, a dispatch namespace. What each isolates and what each costs.
+5. **Git.** Whether an app built in the product is a repository (history, branches, review, roll-back), and what
+   holds it.
+6. **One kit, two renderers.** Whether the screen kit's components can be one description (tokens, words, states)
+   drawn by a package on `effect/ui` and a package on React
+   ([decision](decisions/2026-12-08-one-kit-two-renderers.md)).
+
+No technology already in the repository is assumed to stay; each question compares what is here with what else
+exists.
+
+## Decisions
+
+`bun run beep decisions list explorations/builder-runtime` prints them.
+
+- [Runtime research now and the domain after the brief](decisions/2026-12-08-runtime-research-now-and-the-domain-after-the-brief.md)
+- [One kit, two renderers](decisions/2026-12-08-one-kit-two-renderers.md)
+- [The agent slice is an agent inside the product](decisions/2026-12-08-the-agent-slice-is-an-agent-inside-the-product.md)
+
+Two decisions of the [architecture log](../ideal-architecture/README.md) bound this packet: new goals enter
+[one in, one out](../ideal-architecture/decisions/2026-12-08-packets-open-now-and-goals-go-one-in-one-out.md), and
+its research [starts now on three lanes](../ideal-architecture/decisions/2026-12-08-the-two-packets-research-starts-now-on-three-lanes.md).
+
+## Trail
+
+- 2026-12-08 — Opened from Benjamin's answers by dialog. Three decisions recorded. Research lanes started.
