@@ -84,3 +84,27 @@ Review read: the eighth review, commit `22e24915e` on the branch `app-mapping-to
 - **Main's own law failures** outside the package. `check:changed` reports them in cycles, identity, imports,
   internals, native arrays, opaque structs, props types, provenance, defaults, dual, empty checks, literal aliases,
   component names and block files, all in files this branch does not touch. They were left as they are.
+
+## Review 9
+
+Independent review 9 of dc6d17ba0 found eight defects. Each has its own fix:
+
+- 3e45db745: `map record` reads the displays for its browser and its inspector before it pins the inspector's display.
+- 04b2cd633: the debug-mode guard reads PWDEBUG's npm fallbacks too, and compares each value untrimmed, as
+  Playwright does.
+- d1603badd: the guard covers the Playwright copy that `@playwright/test` loads, and `_mapGuard` refuses a worker
+  whose connection is not locked.
+- da8045921: effect-projects refuses any key beside the profile's one override.
+- f02fb74a3: a test pins the waits exceptions to exactly 2 places in one file and 1 in the other.
+- 7a25b8dd3: there is one annotated refusal schema, and the fixture's doc block sits on its export.
+- a705f4c4d: the guard's module state moved to MutableRefs.
+- 68ba692c1: the fixture kind applies only under a package's `src/`. docs/map.md was regenerated.
+
+What ran, one at a time:
+
+- app-map: check, lint, and the fast tests (23 files, 160 tests).
+- cli: Waits, EffectProjects, BlockFiles, Kinds and Map (125 tests).
+- app-map: DebugMode (5 tests).
+- `laws waits`, `laws block-files`, `laws diagnostics` and `docs check`, all OK.
+
+The slow tests did not run, because there is no Chrome here. `laws effect-projects` was left to CI.
