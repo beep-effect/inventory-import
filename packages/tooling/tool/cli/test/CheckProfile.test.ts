@@ -616,17 +616,29 @@ layer(here)("on this repository", (it) => {
     })
   )
   it.effect(
-    "the preview and the fallow audit ask too, and skip only on `run=false`",
+    "the preview and the two fallow jobs start from the plan's `started` list, derive it again, and ask no profile of their own",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const repo = yield* Repo
-      for (const [file, job] of [
-        ["deploy.yml", "preview"],
-        ["fallow.yml", "fallow"]
+      const ci = yield* repo.text(repo.join(repo.root, ".github/workflows/ci.yml"))
+      expect(Str.includes("started: ${{ steps.plan.outputs.started }}")(ci)).toBe(true)
+      for (const [job, partition] of [
+        ["preview", "preview"],
+        ["audit", "fallow-audit"],
+        ["similar-code-review", "similar-code-review"]
       ] as const) {
+        expect(Str.includes(`contains(fromJSON(needs.plan.outputs.started || '[]'), '${job}')`)(ci), job).toBe(true)
+        expect(Str.includes(`run: bun run beep ci plan --verify ${partition} "$BASE"`)(ci), job).toBe(true)
+      }
+      // A plan job that failed or was cancelled on its own leaves neither fallow job unrun: a review a broken plan
+      // left out cannot pass the required check unrun. The preview needs the plan to succeed.
+      expect(
+        Str.split("(needs.plan.result != 'success' || contains(fromJSON(needs.plan.outputs.started || '[]'), ")(ci)
+      ).toHaveLength(3)
+      for (const file of ["deploy.yml", "fallow.yml"]) {
         const text = yield* repo.text(repo.join(repo.root, `.github/workflows/${file}`))
-        expect(Str.includes(`beep check profile ${job} "$BASE"`)(text), file).toBe(true)
-        expect(Str.includes("steps.profile.outputs.run != 'false'")(text), file).toBe(true)
-        expect(Str.includes("steps.profile.outputs.run == 'true'")(text), file).toBe(false)
+        expect(Str.includes("beep check profile")(text), file).toBe(false)
+        expect(Str.includes("pull_request:\n    types: [opened")(text), file).toBe(false)
+        expect(Str.includes("merge_group")(text), file).toBe(false)
       }
     })
   )
