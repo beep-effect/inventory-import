@@ -84,30 +84,31 @@ const withEnvironment =
  * The plan a push makes when every CI profile selects its job, the documents' selection as `documents` says: CI's
  * plan allocates every partition, but the package checks a documents-only change leaves out.
  */
-const planWith = (documents: boolean) =>
-  Effect.gen(function* () {
-    const ids = A.map(partitions, (partition) => partition.id)
-    const plan = yield* planLine({
-      allocated: documents ? A.filter(ids, (id) => !A.contains(["rest-longest", "rest-others"], id)) : ids,
-      reason: LeftOutReason.cases.DocumentsOnly.make({ files: 1 })
-    })
-    return yield* inTree(
-      {
-        // A stand-in bun answers every `check profile` and `ci plan` the hook asks with the selection the test names
-        // and the plan: each reads the lines it looks for.
-        "bin/bun": "#!/bin/sh\ncat profile.txt\n",
-        "profile.txt": `run=true\ndocuments=${documents}\n${plan}\n`
-      },
-      Effect.gen(function* () {
-        const repo = yield* Repo
-        const fs = yield* FileSystem.FileSystem
-        yield* fs.chmod(repo.join(repo.root, "bin/bun"), 0o755)
-        return yield* prePushPlan({ cwd: repo.root, base: "0123abc" }).pipe(
-          withEnvironment({ PATH: `${repo.join(repo.root, "bin")}:/usr/bin:/bin` })
-        )
-      })
-    )
+const planWith = Effect.fn("planWith")(function* (
+  documents: boolean
+): Effect.fn.Return<ReadonlyArray<PrePushStep>, RepoError | Config.ConfigError | PlatformError> {
+  const ids = A.map(partitions, (partition) => partition.id)
+  const plan = yield* planLine({
+    allocated: documents ? A.filter(ids, (id) => !A.contains(["rest-longest", "rest-others"], id)) : ids,
+    reason: LeftOutReason.cases.DocumentsOnly.make({ files: 1 })
   })
+  return yield* inTree(
+    {
+      // A stand-in bun answers every `check profile` and `ci plan` the hook asks with the selection the test names
+      // and the plan: each reads the lines it looks for.
+      "bin/bun": "#!/bin/sh\ncat profile.txt\n",
+      "profile.txt": `run=true\ndocuments=${documents}\n${plan}\n`
+    },
+    Effect.gen(function* () {
+      const repo = yield* Repo
+      const fs = yield* FileSystem.FileSystem
+      yield* fs.chmod(repo.join(repo.root, "bin/bun"), 0o755)
+      return yield* prePushPlan({ cwd: repo.root, base: "0123abc" }).pipe(
+        withEnvironment({ PATH: `${repo.join(repo.root, "bin")}:/usr/bin:/bin` })
+      )
+    })
+  )
+})
 
 /** What a step checks, without its widths: the words after `turbo` (or after `beep` for a check command). */
 const checkedWords = (args: ReadonlyArray<string>): ReadonlyArray<string> => {

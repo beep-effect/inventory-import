@@ -16,10 +16,10 @@ import { ChangeKind, profileOfRead, skipsWork } from "./CheckProfile.schema.ts"
 import type { Partition, PartitionId, RequiredName } from "./CiPartition.schema.ts"
 import {
   Allocation,
-  MatrixJob,
   CiPlan,
   LeftOut,
   LeftOutReason,
+  MatrixJob,
   MatrixRow,
   PackageSelection,
   PartitionBin,

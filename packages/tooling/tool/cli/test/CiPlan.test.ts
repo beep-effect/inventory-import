@@ -18,9 +18,9 @@ import { expectTypeOf } from "vitest"
 import { ChangeRead, ProfilePackage } from "../src/commands/Check/CheckProfile.schema.ts"
 import type { PartitionId } from "../src/commands/Check/CiPartition.schema.ts"
 import {
-  MatrixJob,
   CiPlan,
   LeftOutReason,
+  MatrixJob,
   PackageSelection,
   Partition,
   PartitionWork
