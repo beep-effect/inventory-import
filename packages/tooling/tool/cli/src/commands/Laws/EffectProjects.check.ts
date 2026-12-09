@@ -8,6 +8,7 @@ import * as A from "effect/Array"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as HashSet from "effect/HashSet"
+import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
@@ -53,6 +54,49 @@ class EffectProject extends S.Opaque<EffectProject, { readonly brand: unique sym
   )
 ) {}
 
+/**
+ * The shared profile's per-file overrides, exactly: Playwright Test's `test`, re-exported by the guarded fixture, keeps
+ * Playwright's overloads, which have no pipeable form, so that file alone does not read `missingPipeableSignature`
+ *
+ * **Details**
+ *
+ * Decoded with `onExcessProperty: "error"` (`decodeStrict`): a second include, a second rule turned off, or any other
+ * option key fails the decode, as does a second override.
+ *
+ * @category schemas
+ */
+export const PluginOverrides = S.Tuple([
+  S.Struct({
+    include: S.Tuple([S.Literal("packages/tooling/tool/app-map/src/Playwright.fixture.ts")]),
+    // literal-case: the Effect language service reads these severity names
+    options: S.Struct({ diagnosticSeverity: S.Struct({ missingPipeableSignature: S.Literal("off") }) })
+  })
+]).pipe(
+  $I.annotate("PluginOverrides", {
+    description: "The shared profile's one per-file override: missingPipeableSignature off for the Playwright fixture"
+  }),
+  withStatics((schema) => ({ decodeStrict: S.decodeUnknownResult(schema, { onExcessProperty: "error" }) }))
+)
+/**
+ * The shared profile's per-file overrides, decoded.
+ *
+ * @category models
+ */
+export type PluginOverrides = typeof PluginOverrides.Type
+export declare namespace PluginOverrides {
+  /**
+   * The overrides as the profile writes them.
+   *
+   * @category models
+   */
+  export type Encoded = readonly [
+    {
+      readonly include: readonly ["packages/tooling/tool/app-map/src/Playwright.fixture.ts"]
+      readonly options: { readonly diagnosticSeverity: { readonly missingPipeableSignature: "off" } }
+    }
+  ]
+}
+
 class EffectPluginPolicy extends S.Opaque<EffectPluginPolicy, { readonly brand: unique symbol }>()(
   S.Struct({
     // literal-case: the Effect language service reads this package name
@@ -63,15 +107,8 @@ class EffectPluginPolicy extends S.Opaque<EffectPluginPolicy, { readonly brand: 
     ignoreEffectSuggestionsInTscExitCode: S.Literal(false),
     includeSuggestionsInTsc: S.Literal(true),
     pipeableMinArgCount: S.Literal(2),
-    // The one override: Playwright Test's `test`, re-exported by the guarded fixture, keeps Playwright's overloads,
-    // which have no pipeable form. Any other override, or any other rule turned off here, fails the decode.
-    overrides: S.Tuple([
-      S.Struct({
-        include: S.Tuple([S.Literal("packages/tooling/tool/app-map/src/Playwright.fixture.ts")]),
-        // literal-case: the Effect language service reads these severity names
-        options: S.Struct({ diagnosticSeverity: S.Struct({ missingPipeableSignature: S.Literal("off") }) })
-      })
-    ]),
+    // The one override, read again strictly (`PluginOverrides.decodeStrict`): no key beside its own passes.
+    overrides: PluginOverrides,
     diagnosticSeverity: S.Record(S.String, S.String)
   }).pipe($I.annotate("EffectPluginPolicy", { description: "Shared Effect plugin options required by the repository" }))
 ) {
@@ -118,6 +155,11 @@ const checkProfile = Effect.fn("EffectProjects.profile")(function* (): Effect.fn
   const { diagnosticSeverity } = yield* EffectPluginPolicy.decodeUnknownEffect(plugins[0]).pipe(
     Effect.mapError((error) => RepoError.make({ path: profile, message: error.message }))
   )
+  const overrides = PluginOverrides.decodeStrict(
+    P.isObject(plugins[0]) ? Reflect.get(plugins[0], "overrides") : undefined
+  )
+  if (Result.isFailure(overrides))
+    return yield* RepoError.make({ path: profile, message: "The plugin's overrides: " + overrides.failure.message })
   const schema = yield* repo.text(repo.join(repo.root, engineSchema))
   const inventory = yield* decodeJsonc(EffectDiagnosticInventory)(engineSchema, schema)
   const published = inventory.definitions.effectLanguageServicePluginDiagnosticSeverityDefinition.properties

@@ -12,7 +12,7 @@ import * as Digest from "effect/crypto/Digest"
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { SafeFixes } from "../src/commands/Fix/SafeFixes.service.ts"
-import { checkEffectProjects } from "../src/commands/Laws/EffectProjects.check.ts"
+import { PluginOverrides, checkEffectProjects } from "../src/commands/Laws/EffectProjects.check.ts"
 import { lintFix } from "../src/commands/Lint/LintFix.task.ts"
 import { noCheck } from "../src/commands/Scratch/ScratchDirectives.rules.ts"
 import { diagnosticDirective } from "../src/commands/Scratch/ScratchTemplates.data.ts"
@@ -229,4 +229,30 @@ describe("Effect project coverage", () => {
       changeProfile: patch
     }).pipe(inRepository)
   )
+})
+
+describe("the shared profile's one override", () => {
+  const fixture = "packages/tooling/tool/app-map/src/Playwright.fixture.ts"
+  const exact = { include: [fixture], options: { diagnosticSeverity: { missingPipeableSignature: "off" } } }
+  const decoded = (overrides: unknown) => Result.isSuccess(PluginOverrides.decodeStrict(overrides))
+
+  it("passes the one entry exactly as written", () => {
+    expect(decoded([exact])).toBe(true)
+  })
+
+  it("refuses a second rule turned off, an extra option key, a second include and a second override", () => {
+    expect([
+      decoded([
+        {
+          ...exact,
+          options: { diagnosticSeverity: { missingPipeableSignature: "off", missedPipeableOpportunity: "off" } }
+        }
+      ]),
+      decoded([{ ...exact, options: { ...exact.options, pipeableMinArgCount: 3 } }]),
+      decoded([{ ...exact, include: [fixture, "packages/tooling/tool/app-map/src/Record.command.ts"] }]),
+      decoded([{ ...exact, exclude: [] }]),
+      decoded([exact, exact]),
+      decoded([])
+    ]).toEqual([false, false, false, false, false, false])
+  })
 })
