@@ -4,7 +4,7 @@ title: Builder runtime
 description: What an app builder runs on (actors, durable workflows, sandboxes, git, state machines, a screen kit drawn by two renderers), read from Effect, Alchemy and Cloudflare before any domain is designed.
 status: active
 stage: research
-next: Three research lanes on the six questions below, checked by sceptics; then a report per question.
+next: The brief. Its runtime parts rest on the ten decisions; its domain parts, the system of record among them, wait for the brief of the map.
 ---
 
 # Builder runtime
@@ -41,6 +41,12 @@ is kept in a private repository
 No technology already in the repository is assumed to stay; each question compares what is here with what else
 exists.
 
+## Research
+
+| Report | Headline |
+| --- | --- |
+| [01 The runtime, lane by lane and checked](research/01-the-runtime-lane-by-lane-and-checked.md) | Three lanes, 288 distinct claims, 85 read by sceptics: 80 confirmed, 5 corrected. The classic `effect/cluster` cannot run on Workers and its Cloudflare adapter is experimental. `Activity.retry` is durable only above a threshold. XState 6 is a beta whose JSON cannot hold every part of a machine. Agent-written code and published apps run in Dynamic Workers. Benjamin answered seven questions it raised; one is deferred to the domain. |
+
 ## Decisions
 
 `bun run beep decisions list explorations/builder-runtime` prints them.
@@ -50,6 +56,11 @@ exists.
 - [The agent slice is an agent inside the product](decisions/2026-12-08-the-agent-slice-is-an-agent-inside-the-product.md)
 - [A customer's workflow is a schema transition table](decisions/2026-12-09-a-customers-workflow-is-a-schema-transition-table.md)
 - [An app's history is kept in Cloudflare Artifacts](decisions/2026-12-09-an-apps-history-is-kept-in-cloudflare-artifacts.md)
+- [Sagas stay on Alchemy's engine](decisions/2026-12-09-sagas-stay-on-alchemys-engine.md)
+- [A customer's workflow runs on the saga engine](decisions/2026-12-09-a-customers-workflow-runs-on-the-saga-engine.md)
+- [A published app runs in a Dynamic Worker](decisions/2026-12-09-a-published-app-runs-in-a-dynamic-worker.md)
+- [Actors stay the domain host's objects and no cluster yet](decisions/2026-12-09-actors-stay-the-domain-hosts-objects-and-no-cluster-yet.md)
+- [The description and React first, and effect/ui when stable](decisions/2026-12-09-the-description-and-react-first-and-effect-ui-when-stable.md)
 
 Two decisions of the [architecture log](../ideal-architecture/README.md) bound this packet: new goals enter
 [one in, one out](../ideal-architecture/decisions/2026-12-08-packets-open-now-and-goals-go-one-in-one-out.md), and
@@ -61,3 +72,6 @@ its research [starts now on three lanes](../ideal-architecture/decisions/2026-12
 - 2026-12-09 — Three lanes reported 288 distinct claims; sceptics read 85 of them against primary sources. Benjamin
   answered two questions the lanes raised: a customer's workflow is a schema transition table, and an app's history
   is kept in Cloudflare Artifacts.
+- 2026-12-09 — Report 01 written. Benjamin answered four more: sagas stay on Alchemy's engine, a customer's
+  workflow runs there too, a published app runs in a Dynamic Worker, and no `effect/cluster` yet. Then a seventh:
+  the description and the React renderer first, `effect/ui` when stable.
