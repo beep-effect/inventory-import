@@ -26,8 +26,6 @@ import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
-import { toast } from "sonner"
-
 import { data, droppedFiles, query } from "@beep/browser/Dom"
 import { browserZoneHeaders } from "@beep/locale/ReaderRequest"
 
@@ -57,6 +55,7 @@ import type { MemberKey } from "@inventory/kernel/Member"
 import { sameMemberKey } from "@inventory/kernel/Member"
 import { navigate } from "@inventory/ui/Route.browser"
 import { leavingApp } from "@inventory/ui/Route.data"
+import { toast } from "@inventory/ui/components/toast"
 
 import { catalogKeys } from "../Catalog.data.ts"
 import type { Client } from "../Catalog.runtime.ts"
@@ -412,7 +411,7 @@ const arrive = (input: {
   if (window.location.pathname === "/") navigate(next, { replace: false })
   else
     toast(`${view.fileName} is ready to review`, {
-      action: { label: "Open", onClick: () => navigate(next, { replace: false }) }
+      action: { label: "Open", onAction: () => navigate(next, { replace: false }) }
     })
 }
 
