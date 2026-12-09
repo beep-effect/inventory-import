@@ -292,7 +292,7 @@ export const partitions: ReadonlyArray<Partition> = [
     name: "The search of the model",
     required: "Proofs",
     work: PartitionWork.cases.Turbo.make({ tasks: ["verify"], selection: all, slowShard: O.none(), extras: [] }),
-    runner: modelPart({ times: "turbo-runs-verify", propertyRuns: "ShortOnPullRequest" }),
+    runner: modelPart({ times: "turbo-runs-verify", propertyRuns: "Full" }),
     reach: profiled("verify"),
     weight: 692,
     alone: O.none()

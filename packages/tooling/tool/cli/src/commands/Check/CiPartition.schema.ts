@@ -534,11 +534,11 @@ export declare namespace PartitionWork {
  * **Details**
  *
  * `Full` sets nothing; `ShortWhileNoCache` sets `PROPERTY_RUNS=short` on a pull request while no turbo cache is
- * shared; `ShortOnPullRequest` sets it on every pull request.
+ * shared.
  *
  * @category models
  */
-export const PropertyRuns = LiteralKit(["Full", "ShortWhileNoCache", "ShortOnPullRequest"]).pipe(
+export const PropertyRuns = LiteralKit(["Full", "ShortWhileNoCache"]).pipe(
   $I.annotate("PropertyRuns", { description: "How many times a pull request runs the longest properties" })
 )
 
@@ -550,7 +550,7 @@ export declare namespace PropertyRuns {
    *
    * @category models
    */
-  export type Encoded = "Full" | "ShortWhileNoCache" | "ShortOnPullRequest"
+  export type Encoded = "Full" | "ShortWhileNoCache"
 }
 
 const width = (description: string) =>

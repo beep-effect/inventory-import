@@ -199,11 +199,7 @@ const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
     { name: "CI username", args: ["run", "beep", "app", "journey", "username"] },
     { name: "CI browser handoff", args: ["run", "beep", "app", "journey", "browser-handoff"] },
     { name: "CI model proofs", args: turbo(["prove", "--concurrency=2", "--summarize"]) },
-    {
-      name: "CI model search",
-      args: turbo(["verify", "--concurrency=2", "--summarize"]),
-      env: { PROPERTY_RUNS: "short" }
-    },
+    { name: "CI model search", args: turbo(["verify", "--concurrency=2", "--summarize"]) },
     { name: "CI model fold", args: turbo(["fold", "--concurrency=2", "--summarize"]) },
     { name: "CI model mutants", args: turbo(["mutants:sample", "--concurrency=2", "--summarize"]) },
     { name: "CI vocabulary reasoner", args: turbo(["reason", "--filter=@inventory/ontology"]) },

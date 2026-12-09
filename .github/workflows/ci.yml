@@ -484,14 +484,9 @@ jobs:
       - name: A sample of the models' mutants
         if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'mutants') }}
         run: bunx turbo run mutants:sample --concurrency=2 --summarize
-      # The search of the catalog's model walks less on a pull request (`PROPERTY_RUNS=short`, read by its test,
-      # packages/catalog/domain/test/Catalog.verify.test.ts); a merge group, a push and the nightly leave the variable
-      # unset and search everything (Benjamin, 2026-12-03: goals/ci-speed, step 17). It is set for the search alone,
-      # whose step is the last, so the proofs' and the fold's hashes stay those the merge group writes, and the
-      # search's own hash holds it (its `env` in turbo.json).
-      - name: A smaller search on a pull request
-        if: ${{ !cancelled() && steps.verified.outcome == 'success' && github.event_name == 'pull_request' && contains(matrix.partitions, 'verify') }}
-        run: echo "PROPERTY_RUNS=short" >> "$GITHUB_ENV"
+      # The search of the catalog's model walks everything on every event, a pull request included: its test reads
+      # `PROPERTY_RUNS` (packages/catalog/domain/test/Catalog.verify.test.ts) and nothing in this job sets it, so a pull
+      # request's search hashes as the merge group's and replays the result the group wrote when the model is unchanged.
       - name: The search of the model
         if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'verify') }}
         run: bunx turbo run verify --concurrency=2 --summarize

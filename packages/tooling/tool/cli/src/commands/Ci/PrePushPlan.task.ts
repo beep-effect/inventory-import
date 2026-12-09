@@ -394,17 +394,7 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
       ]
     ],
     [selected.prove, [{ name: "CI model proofs", args: checked(["prove", "--summarize"]), ceilings: twoTasks }]],
-    [
-      selected.verify,
-      [
-        {
-          name: "CI model search",
-          args: checked(["verify", "--summarize"]),
-          env: { PROPERTY_RUNS: "short" },
-          ceilings: twoTasks
-        }
-      ]
-    ],
+    [selected.verify, [{ name: "CI model search", args: checked(["verify", "--summarize"]), ceilings: twoTasks }]],
     [
       selected.fold,
       [
