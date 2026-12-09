@@ -159,10 +159,10 @@ describe("Range", () => {
     it.effect(
       "decodes and encodes canonically",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-        const range = yield* S.decodeEffect(Range.FromString)("^1.0.0 || 2.x")
+        const range = yield* Range.FromString.decodeEffect("^1.0.0 || 2.x")
         assert.instanceOf(range, Range)
-        const encoded = yield* S.encodeUnknownEffect(Range.FromString)(range)
-        const reparsed = yield* S.decodeEffect(Range.FromString)(encoded)
+        const encoded = yield* Range.FromString.encodeUnknownEffect(range)
+        const reparsed = yield* Range.FromString.decodeEffect(encoded)
         assert.strictEqual(reparsed.toString(), range.toString())
       })
     )
@@ -683,9 +683,9 @@ describe("Range round-1 regressions, added without changing the upstream asserti
     "FromString round-trips empty unions without inventing members",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, InvalidVersionError | S.SchemaError> {
       const original = Range.make({ sets: [] })
-      const encoded = yield* S.encodeEffect(Range.FromString)(original)
+      const encoded = yield* Range.FromString.encodeEffect(original)
       assert.strictEqual(encoded, "<0.0.0-0")
-      const decoded = yield* S.decodeEffect(Range.FromString)(encoded)
+      const decoded = yield* Range.FromString.decodeEffect(encoded)
       for (const input of ["0.0.0-0", "0.0.0", "1.0.0-beta", "1.0.0"]) {
         const v = yield* SemVer.parse(input)
         assert.isFalse(original.test(v))
@@ -702,7 +702,7 @@ describe("Range round-1 regressions, added without changing the upstream asserti
         const original = Range.make({ sets })
         const parsed32 = yield* SemVer.parse("1.0.0-beta")
         assert.isTrue(original.test(parsed32))
-        const error = yield* Effect.flip(S.encodeEffect(Range.FromString)(original))
+        const error = yield* Effect.flip(Range.FromString.encodeEffect(original))
         assert.instanceOf(error, S.SchemaError)
         assert.include(error.message, "unrestricted empty comparator set")
       }

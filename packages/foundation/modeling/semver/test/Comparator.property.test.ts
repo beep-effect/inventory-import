@@ -39,13 +39,13 @@ describe("Comparator property floor", () => {
       const text = value.toString()
       assert.strictEqual(inspect(value), text)
       const parsed = yield* Comparator.parse(` ${text} `)
-      const value2 = yield* S.encodeEffect(Comparator)(parsed)
-      const value4 = yield* S.encodeEffect(Comparator)(value)
+      const value2 = yield* Comparator.encodeEffect(parsed)
+      const value4 = yield* Comparator.encodeEffect(value)
       assert.deepStrictEqual(value2, value4)
       assert.strictEqual(parsed.toString(), text)
       const again = yield* Effect.fromResult(Comparator.parseResult(parsed.toString()))
-      const value3 = yield* S.encodeEffect(Comparator)(again)
-      const value5 = yield* S.encodeEffect(Comparator)(parsed)
+      const value3 = yield* Comparator.encodeEffect(again)
+      const value5 = yield* Comparator.encodeEffect(parsed)
       assert.deepStrictEqual(value3, value5)
     }),
     runs

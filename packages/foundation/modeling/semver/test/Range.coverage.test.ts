@@ -13,9 +13,7 @@ describe("Range coverage boundaries", () => {
     "reports position-free and singular errors, invalid decoding, empty extrema and inspection",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, InvalidRangeError> {
       assert.strictEqual(InvalidRangeError.make({ input: "bad" }).message, 'Invalid range expression: "bad"')
-      const result1 = yield* Effect.result(
-        S.decodeEffect(Range.FromString)("bad").pipe(Effect.mapError(S.isSchemaError))
-      )
+      const result1 = yield* Effect.result(Range.FromString.decodeEffect("bad").pipe(Effect.mapError(S.isSchemaError)))
       assertFailure(result1, true)
       const range = yield* Range.parse(">=1.0.0")
       assert.strictEqual(inspect(range), ">=1.0.0")

@@ -34,9 +34,8 @@ describe("VersionDiff property floor", () => {
     [Arbitrary.schema(VersionDiff)],
     Effect.fnUntraced(function* ([diff]): Effect.fn.Return<void, S.SchemaError> {
       const text = diff.toString()
-      const argument = S.decodeEffect(VersionDiff)
-      const value2 = yield* S.encodeEffect(VersionDiff)(diff)
-      const decoded = yield* argument(value2)
+      const value2 = yield* VersionDiff.encodeEffect(diff)
+      const decoded = yield* VersionDiff.decodeEffect(value2)
       assert.strictEqual(decoded.toString(), text)
       assert.strictEqual(text, `${diff.type} (${diff.from.toString()} → ${diff.to.toString()})`)
     }),

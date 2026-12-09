@@ -12,6 +12,8 @@ import * as S from "effect/Schema"
 import * as SchemaIssue from "effect/SchemaIssue"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { ComparatorOperator } from "./ComparatorOperator.schema.ts"
 import { SemVer } from "./SemVer.ts"
 import { formatComparator, parseComparator } from "./internal/grammar.ts"
@@ -145,6 +147,9 @@ export class Comparator extends S.Class<
       "A single version constraint: a comparison operator applied to a version. Comparator strings accept an optional operator prefix (`=`, `>`, `>=`, `<`, `<=`) followed by a complete version; a missing operator means `=`. Wildcards and range sugar are not allowed — those belong to `Range`."
   }
 ) {
+  static readonly decodeUnknownResult = S.decodeUnknownResult(this)
+  static readonly encodeEffect = S.encodeEffect(this)
+
   /**
    * Schema transformation between the comparator string (e.g. `">=1.2.3"`)
    * and {@link Comparator}.
@@ -162,7 +167,10 @@ export class Comparator extends S.Class<
    *
    * @category models
    */
-  static readonly FromString: S.Codec<Comparator, string> = S.String.pipe(
+  static readonly FromString: S.Codec<Comparator, string> & {
+    readonly decodeEffect: (input: string) => Effect.Effect<Comparator, S.SchemaError>
+    readonly encodeUnknownEffect: (input: unknown) => Effect.Effect<string, S.SchemaError>
+  } = S.String.pipe(
     S.decodeTo(
       Comparator,
       SchemaTransformation.transformEffect<Comparator.Encoded, string>({
@@ -179,7 +187,11 @@ export class Comparator extends S.Class<
         },
         encode: (parts) => Effect.succeed(formatComparator(parts))
       })
-    )
+    ),
+    withStatics((schema) => ({
+      decodeEffect: S.decodeEffect(schema),
+      encodeUnknownEffect: S.encodeUnknownEffect(schema)
+    }))
   )
 
   /**

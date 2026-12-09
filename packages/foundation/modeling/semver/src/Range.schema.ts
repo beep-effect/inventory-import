@@ -15,6 +15,8 @@ import * as S from "effect/Schema"
 import * as SchemaIssue from "effect/SchemaIssue"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { Comparator } from "./Comparator.schema.ts"
 import { SemVer } from "./SemVer.ts"
 import { formatRange, parseRange } from "./internal/grammar.ts"
@@ -171,6 +173,10 @@ export class Range extends S.Class<
       "A SemVer range expression: a union (OR) of ComparatorSets. Supports node-semver syntax — hyphen ranges (`1.0.0 - 2.0.0`), X-ranges (`1.x`, `*`), tilde (`~1.2.3`), caret (`^1.2.3`) and `||` unions — which parsing desugars into primitive comparators and normalizes."
   }
 ) {
+  static readonly decodeResult = S.decodeResult(this)
+  static readonly encodeEffect = S.encodeEffect(this)
+  static readonly equivalence = S.toEquivalence(this)
+
   /**
    * Schema transformation between the range expression string and
    * {@link Range}: decoding parses, desugars and normalizes; encoding
@@ -189,7 +195,11 @@ export class Range extends S.Class<
    *
    * @category models
    */
-  static readonly FromString: S.Codec<Range, string> = S.String.pipe(
+  static readonly FromString: S.Codec<Range, string> & {
+    readonly decodeEffect: (input: string) => Effect.Effect<Range, S.SchemaError>
+    readonly encodeEffect: (input: Range) => Effect.Effect<string, S.SchemaError>
+    readonly encodeUnknownEffect: (input: unknown) => Effect.Effect<string, S.SchemaError>
+  } = S.String.pipe(
     S.decodeTo(
       Range,
       SchemaTransformation.transformEffect<Range.Encoded, string>({
@@ -217,7 +227,12 @@ export class Range extends S.Class<
           return Effect.succeed(formatRange(parts.sets))
         }
       })
-    )
+    ),
+    withStatics((schema) => ({
+      decodeEffect: S.decodeEffect(schema),
+      encodeEffect: S.encodeEffect(schema),
+      encodeUnknownEffect: S.encodeUnknownEffect(schema)
+    }))
   )
 
   /**
@@ -253,7 +268,7 @@ export class Range extends S.Class<
         })
       )
     }
-    return S.decodeResult(Range)({ sets: normalizeSets(result.value) }).pipe(
+    return Range.decodeResult({ sets: normalizeSets(result.value) }).pipe(
       Result.mapError(() => InvalidRangeError.make({ input }))
     )
   }

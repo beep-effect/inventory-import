@@ -53,13 +53,13 @@ describe("SemVer property floor", () => {
       const text = value.toString()
       assert.strictEqual(inspect(value), text)
       const parsed = yield* SemVer.parse(` ${text} `)
-      const value2 = yield* S.encodeEffect(SemVer)(parsed)
-      const value4 = yield* S.encodeEffect(SemVer)(value)
+      const value2 = yield* SemVer.encodeEffect(parsed)
+      const value4 = yield* SemVer.encodeEffect(value)
       assert.deepStrictEqual(value2, value4)
       assert.strictEqual(parsed.toString(), text)
       const again = yield* Effect.fromResult(SemVer.parseResult(parsed.toString()))
-      const value3 = yield* S.encodeEffect(SemVer)(again)
-      const value5 = yield* S.encodeEffect(SemVer)(parsed)
+      const value3 = yield* SemVer.encodeEffect(again)
+      const value5 = yield* SemVer.encodeEffect(parsed)
       assert.deepStrictEqual(value3, value5)
     }),
     runs

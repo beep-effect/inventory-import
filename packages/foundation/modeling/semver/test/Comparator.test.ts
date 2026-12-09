@@ -52,9 +52,9 @@ describe("Comparator", () => {
     it.effect(
       "decodes and encodes canonically",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-        const c = yield* S.decodeEffect(Comparator.FromString)("<=2.0.0")
+        const c = yield* Comparator.FromString.decodeEffect("<=2.0.0")
         assert.instanceOf(c, Comparator)
-        const encoded = yield* S.encodeUnknownEffect(Comparator.FromString)(c)
+        const encoded = yield* Comparator.FromString.encodeUnknownEffect(c)
         assert.strictEqual(encoded, "<=2.0.0")
       })
     )
@@ -63,8 +63,8 @@ describe("Comparator", () => {
       "round-trips decode(encode(c))",
       [Comparator],
       Effect.fnUntraced(function* ([c]): Effect.fn.Return<void, S.SchemaError> {
-        const encoded = yield* S.encodeUnknownEffect(Comparator.FromString)(c)
-        const decoded = yield* S.decodeEffect(Comparator.FromString)(encoded)
+        const encoded = yield* Comparator.FromString.encodeUnknownEffect(c)
+        const decoded = yield* Comparator.FromString.decodeEffect(encoded)
         assert.isTrue(Eq.equals(decoded, c), `expected ${decoded.toString()} to equal ${c.toString()}`)
         assert.deepStrictEqual([...decoded.version.build], [...c.version.build])
       })
@@ -164,7 +164,7 @@ describe("Comparator operator domain", () => {
       assert.strictEqual(comparator.operator, operator)
     }
     assert.isFalse(S.is(ComparatorOperator)("~"))
-    const result = S.decodeUnknownResult(Comparator)({ operator: "~", version: SemVer.of(1, 0, 0) })
+    const result = Comparator.decodeUnknownResult({ operator: "~", version: SemVer.of(1, 0, 0) })
     assertFailure(result, result.pipe(Result.flip, Result.getOrThrow))
   })
 })

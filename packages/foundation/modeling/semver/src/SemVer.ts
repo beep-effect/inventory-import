@@ -21,6 +21,7 @@ import * as SchemaIssue from "effect/SchemaIssue"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 import { defect } from "@beep/utils/Defect"
 
 import { formatVersion, parseVersion } from "./internal/grammar.ts"
@@ -179,7 +180,10 @@ const ExactVersionString = S.String.pipe(
   ),
   $I.annotate("ExactVersionString", {
     description: "An exact SemVer 2.0.0 version string without surrounding whitespace."
-  })
+  }),
+  withStatics((schema) => ({
+    decodeUnknownResult: S.decodeUnknownResult(schema)
+  }))
 )
 
 const PinnableVersionString = S.String.pipe(
@@ -203,7 +207,10 @@ const PinnableVersionString = S.String.pipe(
   ),
   $I.annotate("PinnableVersionString", {
     description: "An exact SemVer version string without build metadata or surrounding whitespace."
-  })
+  }),
+  withStatics((schema) => ({
+    decodeUnknownResult: S.decodeUnknownResult(schema)
+  }))
 )
 
 /**
@@ -266,6 +273,9 @@ export class SemVer extends S.Class<SemVer, { readonly brand: unique symbol }>($
       "A parsed SemVer 2.0.0 version: an Effect `Schema.Class` whose fields are validated in-schema (non-negative integer components, well-formed identifiers), so `SemVer.make` only produces valid versions."
   }
 ) {
+  static readonly encodeEffect = S.encodeEffect(this)
+  static readonly is = S.is(this)
+
   /**
    * Schema transformation between the canonical version string and
    * {@link SemVer}: decoding parses with the strict grammar, encoding
@@ -286,7 +296,10 @@ export class SemVer extends S.Class<SemVer, { readonly brand: unique symbol }>($
    *
    * @category models
    */
-  static readonly FromString: S.Codec<SemVer, string> = S.String.pipe(
+  static readonly FromString: S.Codec<SemVer, string> & {
+    readonly decodeEffect: (input: string) => Effect.Effect<SemVer, S.SchemaError>
+    readonly encodeUnknownEffect: (input: unknown) => Effect.Effect<string, S.SchemaError>
+  } = S.String.pipe(
     S.decodeTo(
       SemVer,
       SchemaTransformation.transformEffect<SemVer.Encoded, string>({
@@ -303,7 +316,11 @@ export class SemVer extends S.Class<SemVer, { readonly brand: unique symbol }>($
         },
         encode: (parts) => Effect.succeed(formatVersion(parts))
       })
-    )
+    ),
+    withStatics((schema) => ({
+      decodeEffect: S.decodeEffect(schema),
+      encodeUnknownEffect: S.encodeUnknownEffect(schema)
+    }))
   )
 
   /**
@@ -333,7 +350,9 @@ export class SemVer extends S.Class<SemVer, { readonly brand: unique symbol }>($
    *
    * @category models
    */
-  static readonly ExactVersionString: S.String = ExactVersionString
+  static readonly ExactVersionString: S.String & {
+    readonly decodeUnknownResult: (input: unknown) => Result.Result<string, S.SchemaError>
+  } = ExactVersionString
 
   /**
    * `Schema.String` refined by {@link SemVer.isPinnable}: an exact,
@@ -359,7 +378,9 @@ export class SemVer extends S.Class<SemVer, { readonly brand: unique symbol }>($
    *
    * @category models
    */
-  static readonly PinnableVersionString: S.String = PinnableVersionString
+  static readonly PinnableVersionString: S.String & {
+    readonly decodeUnknownResult: (input: unknown) => Result.Result<string, S.SchemaError>
+  } = PinnableVersionString
 
   /**
    * Parse a strict SemVer 2.0.0 version string, synchronously, returning a
@@ -1210,7 +1231,7 @@ export class SemVer extends S.Class<SemVer, { readonly brand: unique symbol }>($
    * @category predicates
    */
   [Eq.symbol](that: unknown): boolean {
-    if (!S.is(SemVer)(that)) return false
+    if (!SemVer.is(that)) return false
     return (
       this.major === that.major &&
       this.minor === that.minor &&
@@ -1355,6 +1376,15 @@ export class SemVerBumpOverflowError extends S.TaggedError<SemVerBumpOverflowErr
     description: "A SemVer bump exceeded the safe-integer cap."
   }
 ) {
+  static readonly is = S.is(this)
+  static readonly encodeEffect = S.encodeEffect(this)
+  static readonly FromJson = S.fromJsonString(this).pipe(
+    withStatics((codec) => ({
+      decodeEffect: S.decodeEffect(codec),
+      encodeEffect: S.encodeEffect(codec)
+    }))
+  )
+
   /**
    * Explains which component would exceed the safe-integer cap during a bump.
    *

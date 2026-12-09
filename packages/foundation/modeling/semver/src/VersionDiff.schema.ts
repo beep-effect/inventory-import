@@ -92,6 +92,10 @@ export class VersionDiff extends S.TaggedClass<VersionDiff, { readonly brand: un
       "The difference between two SemVer versions: the classification of the change plus signed numeric deltas. A `Schema.TaggedClass`, so a serialized diff carries a `_tag` discriminator."
   }
 ) {
+  static readonly decodeEffect = S.decodeEffect(this)
+  static readonly encodeEffect = S.encodeEffect(this)
+  static readonly encodeUnknownEffect = S.encodeUnknownEffect(this)
+
   /**
    * Compute the diff from `a` to `b`.
    *

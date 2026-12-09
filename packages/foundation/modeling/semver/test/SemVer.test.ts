@@ -15,8 +15,6 @@ import * as SchemaAST from "effect/SchemaAST"
 import { InvalidVersionError, SemVer } from "@beep/semver/SemVer"
 import { SemVerBumpComponent, SemVerBumpOverflowError } from "@beep/semver/SemVer"
 
-const SemVerBumpOverflowErrorJson = S.fromJsonString(SemVerBumpOverflowError)
-
 const expectFilterGroup: {
   <T>(message: string): (check: SchemaAST.Check<T> | undefined) => SchemaAST.FilterGroup<T>
   <T>(check: SchemaAST.Check<T> | undefined, message: string): SchemaAST.FilterGroup<T>
@@ -129,7 +127,7 @@ describe("SemVer", () => {
     it.effect(
       "decodes a version string to a SemVer instance",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-        const v = yield* S.decodeEffect(SemVer.FromString)("2.0.0-rc.1")
+        const v = yield* SemVer.FromString.decodeEffect("2.0.0-rc.1")
         assert.instanceOf(v, SemVer)
         assert.strictEqual(v.major, 2)
         assert.deepStrictEqual([...v.prerelease], ["rc", 1])
@@ -140,7 +138,7 @@ describe("SemVer", () => {
       "encodes back to the canonical string",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, InvalidVersionError | S.SchemaError> {
         const v = yield* SemVer.parse("1.2.3-beta.1+build.42")
-        const encoded = yield* S.encodeUnknownEffect(SemVer.FromString)(v)
+        const encoded = yield* SemVer.FromString.encodeUnknownEffect(v)
         assert.strictEqual(encoded, "1.2.3-beta.1+build.42")
       })
     )
@@ -148,7 +146,7 @@ describe("SemVer", () => {
     it.effect(
       "fails decoding invalid input with a SchemaError",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, SemVer> {
-        const error = yield* Effect.flip(S.decodeEffect(SemVer.FromString)("nope"))
+        const error = yield* Effect.flip(SemVer.FromString.decodeEffect("nope"))
         assert.instanceOf(error, S.SchemaError)
       })
     )
@@ -157,8 +155,8 @@ describe("SemVer", () => {
       "round-trips decode(encode(v))",
       [SemVer],
       Effect.fnUntraced(function* ([v]): Effect.fn.Return<void, S.SchemaError> {
-        const encoded = yield* S.encodeUnknownEffect(SemVer.FromString)(v)
-        const decoded = yield* S.decodeEffect(SemVer.FromString)(encoded)
+        const encoded = yield* SemVer.FromString.encodeUnknownEffect(v)
+        const decoded = yield* SemVer.FromString.decodeEffect(encoded)
         assert.isTrue(Eq.equals(decoded, v), `expected ${decoded.toString()} to equal ${v.toString()}`)
         assert.deepStrictEqual([...decoded.build], [...v.build])
       })
@@ -483,34 +481,31 @@ describe("SemVer", () => {
   })
 
   describe("ExactVersionString and PinnableVersionString", () => {
-    const decodeExact = S.decodeUnknownResult(SemVer.ExactVersionString)
-    const decodePinnable = S.decodeUnknownResult(SemVer.PinnableVersionString)
-
     it("ExactVersionString accepts exactly what isValid accepts, and the type stays string", () => {
-      const accepted = decodeExact("1.2.3+build.42")
+      const accepted = SemVer.ExactVersionString.decodeUnknownResult("1.2.3+build.42")
       Result.match(accepted, {
         onFailure: () => assert.fail("a valid version string must decode"),
         onSuccess: (value) => {
           assert.strictEqual(value, "1.2.3+build.42")
-          const padded = decodeExact(" 1.2.3")
+          const padded = SemVer.ExactVersionString.decodeUnknownResult(" 1.2.3")
           assertFailure(padded, padded.pipe(Result.flip, Result.getOrThrow))
-          const range = decodeExact("^1.2.3")
+          const range = SemVer.ExactVersionString.decodeUnknownResult("^1.2.3")
           assertFailure(range, range.pipe(Result.flip, Result.getOrThrow))
-          const tag = decodeExact("latest")
+          const tag = SemVer.ExactVersionString.decodeUnknownResult("latest")
           assertFailure(tag, tag.pipe(Result.flip, Result.getOrThrow))
         }
       })
     })
 
     it("PinnableVersionString additionally refuses build metadata", () => {
-      const accepted = decodePinnable("10.0.0-rc.1")
+      const accepted = SemVer.PinnableVersionString.decodeUnknownResult("10.0.0-rc.1")
       Result.match(accepted, {
         onFailure: () => assert.fail("a pinnable version string must decode"),
         onSuccess: (value) => {
           assert.strictEqual(value, "10.0.0-rc.1")
-          const build = decodePinnable("1.2.3+build.42")
+          const build = SemVer.PinnableVersionString.decodeUnknownResult("1.2.3+build.42")
           assertFailure(build, build.pipe(Result.flip, Result.getOrThrow))
-          const padded = decodePinnable(" 1.2.3")
+          const padded = SemVer.PinnableVersionString.decodeUnknownResult(" 1.2.3")
           assertFailure(padded, padded.pipe(Result.flip, Result.getOrThrow))
         }
       })
@@ -600,20 +595,20 @@ describe("SemVer round-1 regressions", () => {
           onSuccess: () => assert.fail("expected bump to fail"),
           onFailure: (failure) => failure
         })
-        if (!S.is(SemVerBumpOverflowError)(error)) return assert.fail("expected a tagged overflow error")
+        if (!SemVerBumpOverflowError.is(error)) return assert.fail("expected a tagged overflow error")
         assert.strictEqual(error.component, component)
         assert.include(error.message, `bumping "${component}"`)
-        const encoded = yield* S.encodeEffect(SemVerBumpOverflowError)(error)
+        const encoded = yield* SemVerBumpOverflowError.encodeEffect(error)
         assert.strictEqual(encoded.component, component)
         assert.isTrue(P.isObject(encoded.cause))
         assert.property(encoded.cause, "message")
         assert.property(encoded.cause, "stack")
-        const json = yield* S.encodeEffect(SemVerBumpOverflowErrorJson)(error)
-        const decoded = yield* S.decodeEffect(SemVerBumpOverflowErrorJson)(json)
+        const json = yield* SemVerBumpOverflowError.FromJson.encodeEffect(error)
+        const decoded = yield* SemVerBumpOverflowError.FromJson.decodeEffect(json)
         assert.strictEqual(decoded.component, component)
         assert.strictEqual(decoded.message, error.message)
         assert.isTrue(P.isError(decoded.cause))
-        const recoded = yield* S.encodeEffect(SemVerBumpOverflowError)(decoded)
+        const recoded = yield* SemVerBumpOverflowError.encodeEffect(decoded)
         assert.deepStrictEqual(recoded.cause, encoded.cause)
       }
     })

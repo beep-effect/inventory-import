@@ -12,7 +12,7 @@ describe("Comparator coverage boundaries", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, InvalidComparatorError> {
       assert.strictEqual(InvalidComparatorError.make({ input: "bad" }).message, 'Invalid comparator: "bad"')
       const result1 = yield* Effect.result(
-        S.decodeEffect(Comparator.FromString)(">=bad").pipe(Effect.mapError(S.isSchemaError))
+        Comparator.FromString.decodeEffect(">=bad").pipe(Effect.mapError(S.isSchemaError))
       )
       assertFailure(result1, true)
       const comparator = yield* Comparator.parse(">=1.2.3")

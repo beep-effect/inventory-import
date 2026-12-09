@@ -37,8 +37,8 @@ describe("VersionDiff", () => {
       "round-trips through its encoded form with the tag preserved",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
         const diff = VersionDiff.between(SemVer.of(1, 0, 0), SemVer.of(2, 0, 0))
-        const encoded = yield* S.encodeUnknownEffect(VersionDiff)(diff)
-        const decoded = yield* S.decodeEffect(VersionDiff)(encoded)
+        const encoded = yield* VersionDiff.encodeUnknownEffect(diff)
+        const decoded = yield* VersionDiff.decodeEffect(encoded)
         assert.instanceOf(decoded, VersionDiff)
         assert.strictEqual(decoded.type, "major")
         assert.instanceOf(decoded.from, SemVer)
