@@ -94,8 +94,9 @@ import { Act } from "@inventory/review/Draft/values/Act.value"
 import { ReviewDecision } from "@inventory/review/Draft/values/ReviewDecision.value"
 import { progressStorage } from "@inventory/review/SavedProgress/ProgressWrites.browser"
 
-import { stage, textFile } from "../support/files.ts"
+import { textFile } from "../support/files.ts"
 import { modelWorld } from "../support/modelWorld.ts"
+import { stage } from "../support/stage.ts"
 import { makeWebLocks } from "../support/webLocks.adapter.ts"
 
 const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c60")

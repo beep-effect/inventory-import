@@ -9,16 +9,14 @@
 
 import * as A from "effect/Array"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 
 import type * as Query from "@alchemy.run/domain/Query"
-
-import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { RowOutcome, outcomeOf } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 
 import { splitPartOf } from "../values/SplitPart.value.ts"
 import type { BatchOutcome } from "./values/BatchOutcome.value.ts"
+import { PageCursor } from "./values/PageCursor.value.ts"
 import type { ResultCounts } from "./values/ResultCounts.value.ts"
 import { notConfirmed, writing, written } from "./values/ResultCounts.value.ts"
 import { StoredResult } from "./values/StoredResult.value.ts"
@@ -58,13 +56,6 @@ export const resultCountsOf = (latest: StoredResult): ResultCounts =>
       })
   })
 
-/** A cursor this query handed out: the place of the next row, from 0. */
-const Cursor = S.FiniteFromString.check(S.isInt(), S.isGreaterThanOrEqualTo(0)).pipe(
-  withStatics((schema) => ({
-    decodeUnknownOption: S.decodeUnknownOption(schema)
-  }))
-)
-
 /**
  * One page of an import's rows, in the order they are stored (by row, then part). The cursor is the place of the
  * next row; `null` on the last page. A cursor this query never handed out reads as past the end: an empty last page,
@@ -98,7 +89,7 @@ export const outcomesPageOf = (asked: {
   readonly take: number
 }): Query.Page<RowOutcome> => {
   // The cursor asked with, read: none on the first page; a cursor not handed out reads as no place at all.
-  const cursor = O.map(O.fromUndefinedOr(asked.after), Cursor.decodeUnknownOption)
+  const cursor = O.map(O.fromUndefinedOr(asked.after), PageCursor.decodeUnknownOption)
   const onward = (at: number): boolean =>
     O.match(cursor, { onNone: () => true, onSome: (place) => O.exists(place, (from) => at >= from) })
   const rest = A.filter(

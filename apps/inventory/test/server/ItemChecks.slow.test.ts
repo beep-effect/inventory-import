@@ -13,7 +13,6 @@ import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as S from "effect/Schema"
-import * as Str from "effect/String"
 import * as SqlClient from "effect/sql/SqlClient"
 import type * as SqlError from "effect/sql/SqlError"
 
@@ -22,6 +21,7 @@ import { ItemFields, skuPattern } from "@inventory/catalog-contract/Item/values/
 import { UnitCost, decimalPattern } from "@inventory/catalog-contract/Item/values/UnitCost.value"
 
 import { TestDatabase } from "./support/app.ts"
+import { held } from "./support/checks.ts"
 
 const runs = { arbitrary: { runs: 40 } }
 
@@ -56,23 +56,6 @@ const parents = Effect.gen(function* () {
     VALUES ('bat_checks', 'org_prairie', 'imp_checks', 'mem_dana', 'Dana Whitfield', '2026-11-23T00:00:00.000Z')`
   return sql
 })
-
-/** Whether D1 says a CHECK of the table refused the row: the only failure these properties count as a refusal. */
-const refusedByCheck = (error: SqlError.SqlError) => Str.includes("CHECK constraint failed")(String(error.reason.cause))
-
-/**
- * Runs one write and says whether the table took it: `false` when a CHECK refused the row. Any other failure says
- * nothing about the row (once, in `bun run check:full` on a loaded machine, a copy with a valid cost failed and the
- * same input passed on replay), so the write is tried again, twice at most, and a failure that stays fails the test
- * with D1's own words, never as a refusal.
- */
-const held = <R>(write: Effect.Effect<unknown, SqlError.SqlError, R>) =>
-  write.pipe(
-    Effect.retry({ times: 2, while: (error) => !refusedByCheck(error) }),
-    Effect.as(true),
-    Effect.catchIf(refusedByCheck, () => Effect.succeed(false)),
-    Effect.orDie
-  )
 
 /** Writes one item and says whether the table took it. */
 const writeItem: {

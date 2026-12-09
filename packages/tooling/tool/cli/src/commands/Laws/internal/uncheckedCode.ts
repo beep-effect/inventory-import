@@ -33,12 +33,11 @@ import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 
-import type { Stopped, Unread } from "./budget.ts"
+import type { Unread } from "./budget.ts"
 import { bare } from "./idiomsCode.ts"
-import { linesOf } from "./lines.ts"
 import { nodesOf } from "./shapesCode.ts"
 import type { Node } from "./tryCode.ts"
-import { identifierName, isNode, nodes, readProgram, syntaxNodeTypes } from "./tryCode.ts"
+import { identifierName, isNode, lawReadOf, nodes, syntaxNodeTypes } from "./tryCode.ts"
 
 /**
  * What reading one file gives: the lines of its places, or where and why the law stopped.
@@ -134,28 +133,31 @@ const byLine: Order.Order<number> = Order.Number
  */
 export const readUnchecked = (input: { readonly file: string; readonly source: string }): UncheckedRead => {
   const { file, source } = input
-  const lineAt = linesOf(source)
-  const unreadAt = (stopped: Stopped): UncheckedRead => ({
-    found: [],
-    unread: O.some({ line: lineAt(stopped.at), unread: stopped.unread })
+  return lawReadOf({
+    file,
+    source,
+    stopped: (at): UncheckedRead => ({
+      found: [],
+      unread: O.some(at)
+    }),
+    read: ({ program, lineAt }): UncheckedRead => {
+      const all = nodesOf(program)
+      const decodes = A.flatMap(
+        A.filter(all, (node) => node.type === "CallExpression" && isDecodeCall(node)),
+        decodesOf
+      )
+      const encodedMakes = A.flatMap(
+        A.filter(all, (node) => node.type === "CallExpression" && isEncodedMake(node)),
+        objectsOf
+      )
+      const allowed = A.appendAll(decodes, encodedMakes)
+      const inDecode = (node: Node) => A.some(allowed, (range) => range.start <= node.start && node.end <= range.end)
+      const found = A.filterMap(all, (node) =>
+        isPropertyNamed({ node, key: "disableChecks" }) && !inDecode(node)
+          ? Result.succeed(lineAt(node.start))
+          : Result.failVoid
+      )
+      return { found: A.sort(found, byLine), unread: O.none() }
+    }
   })
-  const whole = readProgram({ file, source })
-  if (Result.isFailure(whole)) return unreadAt(whole.failure)
-  const all = nodesOf(whole.success.program)
-  const decodes = A.flatMap(
-    A.filter(all, (node) => node.type === "CallExpression" && isDecodeCall(node)),
-    decodesOf
-  )
-  const encodedMakes = A.flatMap(
-    A.filter(all, (node) => node.type === "CallExpression" && isEncodedMake(node)),
-    objectsOf
-  )
-  const allowed = A.appendAll(decodes, encodedMakes)
-  const inDecode = (node: Node) => A.some(allowed, (range) => range.start <= node.start && node.end <= range.end)
-  const found = A.filterMap(all, (node) =>
-    isPropertyNamed({ node, key: "disableChecks" }) && !inDecode(node)
-      ? Result.succeed(lineAt(node.start))
-      : Result.failVoid
-  )
-  return { found: A.sort(found, byLine), unread: O.none() }
 }

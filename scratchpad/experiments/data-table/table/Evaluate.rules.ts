@@ -22,11 +22,12 @@ import type { PropertyType } from "../core/Property/Property.model.ts"
 import { PropertyByName, PropertySelector } from "../core/Property/Property.model.ts"
 import type { ScalarValue } from "../core/Value/Value.model.ts"
 import { isBlankText } from "./Condition.ts"
-import type { Metadata, PropertyReader } from "./Metadata.ts"
+import type { Metadata } from "./Metadata.ts"
 import type { Scalar } from "./Order.rules.ts"
 import { isBlankFor, sortable } from "./Order.rules.ts"
 import type { Refusal } from "./QueryRefused.ts"
 import { OperandUnreadable } from "./QueryRefused.ts"
+import { readerOf } from "./Readers.rules.ts"
 import { fold } from "./Search.rules.ts"
 
 /**
@@ -35,13 +36,6 @@ import { fold } from "./Search.rules.ts"
  * @category models
  */
 export type Compiled<Row> = Result.Result<P.Predicate<Row>, A.NonEmptyReadonlyArray<Refusal>>
-
-const readerOf: {
-  (name: string): <Row>(metadata: Metadata<Row>) => O.Option<PropertyReader<Row, unknown>>
-  <Row>(metadata: Metadata<Row>, name: string): O.Option<PropertyReader<Row, unknown>>
-} = dual(2, <Row>(metadata: Metadata<Row>, name: string): O.Option<PropertyReader<Row, unknown>> =>
-  A.findFirst(metadata.ordered, (reader) => reader.name === name)
-)
 
 // A field of a struct as the row holds it: absent, null or `None` read as nothing, an `Option` read through.
 const presentField: {

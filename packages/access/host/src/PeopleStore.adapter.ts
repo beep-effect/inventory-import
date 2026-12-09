@@ -21,7 +21,7 @@ import { QueryBuilder, alias } from "drizzle-orm/sqlite-core"
 
 import { D1, NoRows } from "@beep/d1/D1"
 import type { DrizzleReads } from "@beep/d1/Drizzle"
-import { Drizzle } from "@beep/d1/Drizzle"
+import { Drizzle, drizzleReads } from "@beep/d1/Drizzle"
 
 import { Person } from "@inventory/access-contract/People/values/Person.value"
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
@@ -42,7 +42,6 @@ import { member } from "./Member.table.ts"
 import { user } from "./User.table.ts"
 import { auditLine } from "./internal/auditLine.ts"
 import { $I } from "./internal/identity.ts"
-import { drizzleReads } from "./internal/reads.ts"
 import { readRefused, writeRefused } from "./internal/storage.ts"
 
 class Scope extends S.Opaque<Scope, { readonly brand: unique symbol }>()(

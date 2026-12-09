@@ -18,12 +18,11 @@ import * as Duration from "effect/Duration"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
-import * as Str from "effect/String"
 
 import { alignedRows, groupedCount } from "../../internal/reportFormatting.ts"
 import { isDocument } from "../Check/CheckProfile.schema.ts"
-import { percentile, requiredNames } from "./Census.rules.ts"
-import type { CensusSpan, Conclusion, RunRead, WorkflowJob, WorkflowRun } from "./Census.schema.ts"
+import { endedAs, percentile, requiredNames, secondText, secondsCell } from "./Census.rules.ts"
+import type { CensusSpan, RunRead, WorkflowJob, WorkflowRun } from "./Census.schema.ts"
 import { CiEvent } from "./Census.schema.ts"
 import type { FilesPage, PullRequestNode } from "./CensusPulls.schema.ts"
 import {
@@ -37,12 +36,6 @@ import {
   RunCost,
   Spread90
 } from "./CensusPulls.schema.ts"
-
-/** Whether something ended with one of these conclusions. */
-const endedAs = (input: {
-  readonly conclusion: O.Option<Conclusion>
-  readonly as: ReadonlyArray<Conclusion>
-}): boolean => O.exists(input.conclusion, (said) => A.contains(input.as, said))
 
 /**
  * The minutes GitHub bills for a job: its length rounded up to a whole minute.
@@ -294,14 +287,6 @@ export const pullRequestRead = (input: {
     paths: input.paths,
     fileCount: O.map(input.node.files, (files) => files.totalCount)
   })
-
-/** A time to the second, as an ISO 8601 instant. */
-const secondText = (at: DateTime.Utc): string =>
-  at.pipe(DateTime.startOf("second"), DateTime.formatIso, Str.replace(/\.\d{3}Z$/, "Z"))
-
-/** A time in whole seconds, or a dash for none measured. */
-const secondsCell = (time: O.Option<Duration.Duration>): string =>
-  O.match(time, { onNone: () => "-", onSome: (some) => some.pipe(Duration.toSeconds, groupedCount) })
 
 /** A ratio to one decimal, or a dash when no pull request merged. */
 const ratioCell = (ratio: O.Option<number>): string =>

@@ -13,7 +13,6 @@ import { assertNone, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as ByteSize from "effect/ByteSize"
 import * as Config from "effect/Config"
-import * as ConfigProvider from "effect/ConfigProvider"
 import * as Context from "effect/Context"
 import * as Deferred from "effect/Deferred"
 import * as Duration from "effect/Duration"
@@ -62,6 +61,7 @@ import { ProcessTable } from "../src/commands/Check/ProcessTable.service.ts"
 import { checkGreenSteps } from "../src/commands/Ci/PrePush.task.ts"
 import { runPrePushStep } from "../src/commands/Ci/PrePushPlan.task.ts"
 import { consoleMark, linesSince } from "./support/console.ts"
+import { withEnv } from "./support/pr.ts"
 import { procFiles, tableInMemory, writeProc } from "./support/proc.ts"
 import { inTree } from "./support/tree.ts"
 
@@ -121,12 +121,6 @@ const recorderIn = Effect.fnUntraced(function* (input: {
   return { recorder: Context.get(built, CheckRecorder), folder, file: repo.join(folder, "test.ndjson") }
 })
 
-/** The environment a run starts in: nothing set but what the test names. */
-const withEnvironment =
-  (env: Readonly<Record<string, string>>) =>
-  <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
-    Effect.provideService(effect, ConfigProvider.ConfigProvider, ConfigProvider.fromUnknown(env))
-
 /** The lines of a records file, each decoded; a test fails on one that does not decode. */
 const linesOf = Effect.fnUntraced(function* (
   file: string
@@ -179,7 +173,7 @@ describe("the check recorder", () => {
           expect(String(printed[0])).toMatch(
             new RegExp(`^Recorded ${started.id}: .*bun run beep check history lists it\\.$`)
           )
-        }).pipe(withEnvironment({}))
+        }).pipe(withEnv({}))
       )
   )
 
@@ -192,7 +186,7 @@ describe("the check recorder", () => {
         expect(failed).toEqual(CheckRunFailed.make({ code: 3 }))
         const lines = yield* linesOf(file)
         expect(A.map(endedOf(lines), (line) => line.outcome)).toEqual([RunOutcome.cases.Failed.make({ code: 3 })])
-      }).pipe(withEnvironment({}))
+      }).pipe(withEnv({}))
     )
   )
 
@@ -209,7 +203,7 @@ describe("the check recorder", () => {
         expect(A.map(endedOf(lines), (line) => line.outcome)).toEqual([
           RunOutcome.cases.Stopped.make({ message: "turbo could not be run" })
         ])
-      }).pipe(withEnvironment({}))
+      }).pipe(withEnv({}))
     )
   )
 
@@ -229,7 +223,7 @@ describe("the check recorder", () => {
         const lines = yield* linesOf(file)
         expect(A.map(lines, CheckRecordLine.guards.Started)).toEqual([true, false])
         expect(A.map(endedOf(lines), (line) => line.outcome)).toEqual([RunOutcome.cases.Interrupted.make({})])
-      }).pipe(withEnvironment({}))
+      }).pipe(withEnv({}))
     )
   )
 
@@ -251,7 +245,7 @@ describe("the check recorder", () => {
         expect(A.every(errors, (line) => Str.startsWith("This run was not recorded: ")(String(line)))).toBe(true)
         const still = yield* repo.text(repo.join(repo.root, ".records"))
         expect(still).toBe("not a folder\n")
-      }).pipe(withEnvironment({}))
+      }).pipe(withEnv({}))
     )
   )
 
@@ -282,7 +276,7 @@ describe("the check recorder", () => {
         const ended = endedOf(lines)
         expect(A.dedupe(A.map(started, (line) => line.id))).toHaveLength(20)
         expect(A.every(started, (line) => A.some(ended, (end) => end.id === line.id))).toBe(true)
-      }).pipe(withEnvironment({}))
+      }).pipe(withEnv({}))
     )
   )
 
@@ -300,7 +294,7 @@ describe("the check recorder", () => {
         expect(read.file).toBe(file)
         expect(A.map(read.lines, CheckRecordLine.guards.Started)).toEqual([true, false])
         expect(read.unread).toBe(2)
-      }).pipe(withEnvironment({}))
+      }).pipe(withEnv({}))
     )
   )
 
@@ -325,7 +319,7 @@ describe("the check recorder", () => {
         expect(read.unread).toBe(0)
         // Each run moved the file before its Ended line: the newest three archives and the file hold the last runs.
         expect(A.filter(read.lines, CheckRecordLine.guards.Ended)).toHaveLength(4)
-      }).pipe(withEnvironment({}))
+      }).pipe(withEnv({}))
     )
   )
 
@@ -353,7 +347,7 @@ describe("the check recorder", () => {
         const read = yield* recorder.lines
         expect(A.map(read.lines, CheckRecordLine.guards.Started)).toEqual([true, false])
         expect(read.unread).toBe(1)
-      }).pipe(withEnvironment({}))
+      }).pipe(withEnv({}))
     )
   )
 
@@ -421,7 +415,7 @@ describe("the check recorder", () => {
         )
         expect([stepEnded.id, stepEnded.turbo]).toEqual([stepStarted.id, [note]])
         expect([pushEnded.id, pushEnded.turbo]).toEqual([pushStarted.id, []])
-      }).pipe(withEnvironment({}))
+      }).pipe(withEnv({}))
     )
   )
 
@@ -450,7 +444,7 @@ describe("the check recorder", () => {
             }),
             typesRun
           )
-          .pipe(withEnvironment({ PATH: path }))
+          .pipe(withEnv({ PATH: path }))
         const id = O.getOrThrow(said.id)
         expect(said.answer.code).toBe(0)
         expect(said.answer.stdout).toBe(`${id} ${repo.root}/.scratch/preflight-home`)
@@ -476,7 +470,7 @@ describe("the check recorder", () => {
             ]
           },
           capture: true
-        }).pipe(withEnvironment({ PATH: path }))
+        }).pipe(withEnv({ PATH: path }))
         expect(answer.code).toBe(0)
         expect(answer.stdout).toBe("0 none")
       })
@@ -492,7 +486,7 @@ describe("the check recorder", () => {
         // A runner's fresh home: no .cache under it yet.
         const folder = repo.join(repo.root, "runner-home", ".cache", "beep", "check-records")
         const { recorder, file } = yield* recorderIn({ folder, listings })
-        const value = yield* withEnvironment({ GITHUB_ACTIONS: "true", CI: "true" })(
+        const value = yield* withEnv({ GITHUB_ACTIONS: "true", CI: "true" })(
           recorder.recorded(typesRun)(Duration.millis(100).pipe(TestClock.adjust, Effect.as(8)))
         )
         expect(value).toBe(8)
@@ -524,7 +518,7 @@ describe("the check recorder", () => {
         const path = yield* Config.String("PATH")
         vi.stubEnv("PATH", `${bin}:${path}`)
         const counts = O.some(TurboCounts.make({ attempted: 4, cached: 1, failed: 0 }))
-        yield* recorder.recorded(checkRun(["turbo", "run", "check"]), typesRun).pipe(withEnvironment({}))
+        yield* recorder.recorded(checkRun(["turbo", "run", "check"]), typesRun).pipe(withEnv({}))
         const recorded = yield* linesOf(file)
         const direct = endedOf(recorded)
         expect(A.map(direct, (line) => A.map(line.turbo, (kept) => [kept.words, kept.counts]))).toEqual([
@@ -533,7 +527,7 @@ describe("the check recorder", () => {
         // The command itself, as the CLI runs it: it records its run as Types, with the same note.
         yield* Command.runWith(checkTypesCommand, { version: "0.0.0" })(["--", "--filter=@x/a"]).pipe(
           Effect.provideService(CheckRecorder, recorder),
-          withEnvironment({})
+          withEnv({})
         )
         const lines = yield* linesOf(file)
         const started = A.filter(lines, CheckRecordLine.guards.Started)
@@ -571,15 +565,15 @@ describe("the check recorder", () => {
           const given = ["--", "--filter=@x/a"]
           yield* Command.runWith(checkTestsCommand, { version: "0.0.0" })(given).pipe(
             Effect.provideService(CheckRecorder, recorder),
-            withEnvironment({})
+            withEnv({})
           )
           yield* Command.runWith(checkLintCommand, { version: "0.0.0" })(given).pipe(
             Effect.provideService(CheckRecorder, recorder),
-            withEnvironment({})
+            withEnv({})
           )
           yield* Command.runWith(checkBuildCommand, { version: "0.0.0" })(given).pipe(
             Effect.provideService(CheckRecorder, recorder),
-            withEnvironment({})
+            withEnv({})
           )
           const written = yield* fs.readFileString(repo.join(repo.root, "words.txt"))
           const words = Str.split("\n")(Str.trim(written))
@@ -642,7 +636,7 @@ describe("the check recorder", () => {
             Effect.flip,
             // Each step finds the recorder as a service, as it does in the CLI's tree.
             Effect.provideService(CheckRecorder, recorder),
-            withEnvironment({ PATH: path })
+            withEnv({ PATH: path })
           )
         expect(refused.message).toBe("Fails exited 3")
         const lines = yield* linesOf(file)
@@ -699,7 +693,7 @@ describe("the check recorder", () => {
             }),
             push
           )
-          .pipe(Effect.provideService(CheckRecorder, recorder), withEnvironment({ PATH: path }))
+          .pipe(Effect.provideService(CheckRecorder, recorder), withEnv({ PATH: path }))
         const lines = yield* linesOf(file)
         // The push's Started, the first step's Started (its Ended found the file read-only), the push's Ended.
         const [pushStarted, , pushEnded] = lines
@@ -745,7 +739,7 @@ describe("the check recorder", () => {
                 }),
                 typesRun
               )
-              .pipe(withEnvironment(env)),
+              .pipe(withEnv(env)),
           { concurrency: 1, discard: true }
         )
         const there = yield* fs.exists(folder)
@@ -761,11 +755,9 @@ describe("the check recorder", () => {
       {},
       Effect.gen(function* () {
         const { recorder, file } = yield* recorderIn({})
-        yield* recorder
-          .recorded(Effect.void, typesRun)
-          .pipe(withEnvironment({ BEEP_CHECK_LABEL: "baseline-2026-12-05" }))
+        yield* recorder.recorded(Effect.void, typesRun).pipe(withEnv({ BEEP_CHECK_LABEL: "baseline-2026-12-05" }))
         const mark = yield* consoleMark
-        yield* recorder.recorded(Effect.void, typesRun).pipe(withEnvironment({ BEEP_CHECK_LABEL: "Not A Label" }))
+        yield* recorder.recorded(Effect.void, typesRun).pipe(withEnv({ BEEP_CHECK_LABEL: "Not A Label" }))
         const lines = yield* linesOf(file)
         expect(A.map(A.filter(lines, CheckRecordLine.guards.Started), (line) => line.label)).toEqual([
           O.some("baseline-2026-12-05"),
