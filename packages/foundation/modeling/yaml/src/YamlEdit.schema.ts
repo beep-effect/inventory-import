@@ -155,6 +155,11 @@ export class YamlEdit extends S.Opaque<YamlEdit, { readonly brand: unique symbol
    * reverse-offset order so earlier offsets stay valid; the input `edits`
    * array is not mutated.
    *
+   * - `text`: The source text to edit.
+   * - `edits`: The edits to apply, in any order.
+   *
+   * Returns the edited text.
+   *
    * **Gotchas**
    *
    * Overlapping edits are a programmer error and throw
@@ -172,9 +177,6 @@ export class YamlEdit extends S.Opaque<YamlEdit, { readonly brand: unique symbol
    * console.log(JSON.stringify(YamlEdit.applyAll("a: 1\nb: 3\n", edits))) // "a: 2\nb: 4\n"
    * ```
    *
-   * @param text - The source text to edit.
-   * @param edits - The edits to apply, in any order.
-   * @returns The edited text.
    * @category utilities
    */
   static readonly applyAll: {

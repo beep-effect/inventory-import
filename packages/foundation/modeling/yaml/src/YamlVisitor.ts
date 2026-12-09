@@ -193,6 +193,11 @@ export class YamlVisitor {
    * `AliasCountExceeded`) surface as `Error` events inside the stream rather
    * than failing it.
    *
+   * - `text`: The YAML source to visit.
+   * - `options`: Optional {@link YamlParseOptions} controlling composition.
+   *
+   * Returns A lazy `Stream` of `YamlVisitorEvent`, infallible at the type level.
+   *
    * **Example** (Visit the first document event)
    *
    * ```ts
@@ -207,10 +212,6 @@ export class YamlVisitor {
    * console.log(JSON.stringify(A.map(events, (event) => event._tag))) // ["DocumentStart"]
    * ```
    *
-   * @param text - The YAML source to visit.
-   * @param options - Optional {@link YamlParseOptions} controlling composition.
-   * @returns A lazy `Stream` of `YamlVisitorEvent`, infallible at the type
-   *   level.
    * @category streams
    */
   static readonly visit: {

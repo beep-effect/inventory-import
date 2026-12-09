@@ -166,6 +166,13 @@ export class YamlDocument extends S.Class<YamlDocument, { readonly brand: unique
    * when any fatal-code diagnostic is present; non-fatal diagnostics are
    * data on the returned document.
    *
+   * **Details**
+   *
+   * - `text`: The YAML source to parse.
+   * - `options`: Optional {@link YamlParseOptions}; defaults apply for omitted fields.
+   *
+   * Returns an `Effect` that succeeds with the {@link YamlDocument}, or fails with {@link YamlParseError}.
+   *
    * **Example** (Parse one document with its framing)
    *
    * ```ts
@@ -176,11 +183,6 @@ export class YamlDocument extends S.Class<YamlDocument, { readonly brand: unique
    * console.log(document.hasDocumentStart) // true
    * ```
    *
-   * @param text - The YAML source to parse.
-   * @param options - Optional {@link YamlParseOptions}; defaults apply for
-   *   omitted fields.
-   * @returns An `Effect` that succeeds with the {@link YamlDocument}, or fails
-   *   with {@link YamlParseError}.
    * @category parsing
    */
   static readonly parse: {
@@ -210,6 +212,13 @@ export class YamlDocument extends S.Class<YamlDocument, { readonly brand: unique
    * document. Any fatal diagnostic in any document — or a stream-level
    * directive-placement error — fails the whole Effect.
    *
+   * **Details**
+   *
+   * - `text`: The YAML stream to parse.
+   * - `options`: Optional {@link YamlParseOptions}; defaults apply for omitted fields.
+   *
+   * Returns an `Effect` that succeeds with one {@link YamlDocument} per document, or fails with {@link YamlParseError}.
+   *
    * **Example** (Parse a two document stream)
    *
    * ```ts
@@ -220,11 +229,6 @@ export class YamlDocument extends S.Class<YamlDocument, { readonly brand: unique
    * console.log(documents.length) // 2
    * ```
    *
-   * @param text - The YAML stream to parse.
-   * @param options - Optional {@link YamlParseOptions}; defaults apply for
-   *   omitted fields.
-   * @returns An `Effect` that succeeds with one {@link YamlDocument} per
-   *   document, or fails with {@link YamlParseError}.
    * @category parsing
    */
   static readonly parseAll: {
@@ -263,6 +267,10 @@ export class YamlDocument extends S.Class<YamlDocument, { readonly brand: unique
    * caches are not shared across calls; bind the result to a `const` on hot
    * paths.
    *
+   * - `options`: Optional {@link YamlParseOptions} applied on decode.
+   *
+   * Returns A `Schema.Codec<YamlDocument, string>`.
+   *
    * **Example** (Decode YAML through a document codec)
    *
    * ```ts
@@ -274,8 +282,6 @@ export class YamlDocument extends S.Class<YamlDocument, { readonly brand: unique
    * console.log(document.errors.length) // 0
    * ```
    *
-   * @param options - Optional {@link YamlParseOptions} applied on decode.
-   * @returns A `Schema.Codec<YamlDocument, string>`.
    * @category schemas
    */
   static schema(options?: YamlParseOptions): S.Codec<YamlDocument, string> {
@@ -304,6 +310,12 @@ export class YamlDocument extends S.Class<YamlDocument, { readonly brand: unique
    * — both surface through the typed error channel rather than as an
    * unhandled stack-overflow defect.
    *
+   * **Details**
+   *
+   * - `options`: Optional {@link YamlStringifyOptions}; defaults apply for omitted fields.
+   *
+   * Returns an `Effect` that succeeds with the YAML text, or fails with {@link YamlStringifyError}.
+   *
    * **Gotchas**
    *
    * `YamlStringifyOptions.lineWidth` is not honored here: column-based
@@ -326,10 +338,6 @@ export class YamlDocument extends S.Class<YamlDocument, { readonly brand: unique
    * console.log(JSON.stringify(Effect.runSync(document.stringify()))) // "---\nname: Alice\n"
    * ```
    *
-   * @param options - Optional {@link YamlStringifyOptions}; defaults apply for
-   *   omitted fields.
-   * @returns An `Effect` that succeeds with the YAML text, or fails with
-   *   {@link YamlStringifyError}.
    * @category serialization
    */
   stringify(options?: YamlStringifyOptions): Effect.Effect<string, YamlStringifyError> {

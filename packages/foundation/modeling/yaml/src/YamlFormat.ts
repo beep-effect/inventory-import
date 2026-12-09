@@ -1463,6 +1463,12 @@ export class YamlFormat {
    *
    * **Details**
    *
+   * - `text`: The YAML source to format.
+   * - `range`: Optional sub-range; only edits fully within it are returned.
+   * - `options`: Optional {@link YamlFormattingOptions}.
+   *
+   * Returns the edits that bring `text` to canonical shape; apply them with `YamlEdit.applyAll`. Empty when the input cannot be formatted faithfully.
+   *
    * **Multi-document streams format whole.** Input containing more than one
    * document (a `---`-separated stream — a Kubernetes manifest, a pnpm 11
    * `pnpm-lock.yaml` with a config-dependency preamble) formats every
@@ -1511,11 +1517,6 @@ export class YamlFormat {
    * console.log(JSON.stringify(YamlEdit.applyAll(source, edits))) // "a: 1\n"
    * ```
    *
-   * @param text - The YAML source to format.
-   * @param range - Optional sub-range; only edits fully within it are returned.
-   * @param options - Optional {@link YamlFormattingOptions}.
-   * @returns The edits that bring `text` to canonical shape; apply them with
-   *   `YamlEdit.applyAll`. Empty when the input cannot be formatted faithfully.
    * @category formatting
    */
   static readonly format: {
@@ -1555,6 +1556,12 @@ export class YamlFormat {
    * is returned byte-identical — never a truncated first document, never a
    * document re-emitted without the directive its tags depend on.
    *
+   * - `text`: The YAML source to format.
+   * - `range`: Optional sub-range; only edits fully within it are applied.
+   * - `options`: Optional {@link YamlFormattingOptions}.
+   *
+   * Returns the formatted text, or `text` unchanged when it cannot be formatted faithfully.
+   *
    * **Example** (Format a mapping in one step)
    *
    * ```ts
@@ -1563,11 +1570,6 @@ export class YamlFormat {
    * console.log(JSON.stringify(YamlFormat.formatToString("a:   1\n"))) // "a: 1\n"
    * ```
    *
-   * @param text - The YAML source to format.
-   * @param range - Optional sub-range; only edits fully within it are applied.
-   * @param options - Optional {@link YamlFormattingOptions}.
-   * @returns The formatted text, or `text` unchanged when it cannot be
-   *   formatted faithfully.
    * @category formatting
    */
   static readonly formatToString: {
@@ -1596,6 +1598,13 @@ export class YamlFormat {
    * subtree (an object/array value) only the surrounding document is
    * preserved byte-for-byte; the subtree carries no comments and takes the
    * stringifier's styles.
+   *
+   * - `text`: The YAML source to modify.
+   * - `path`: The location to insert, replace or remove.
+   * - `value`: The JavaScript value to write; `undefined` removes the target instead.
+   * - `options`: Optional {@link YamlStringifyOptions} for the re-stringify step.
+   *
+   * Returns an `Effect` that succeeds with the edits to apply (via `YamlEdit.applyAll`), or fails with {@link YamlModificationError}.
    *
    * **Scalar replacement is region-confined and quote-preserving.**
    * When the path resolves to an existing single-line `plain`,
@@ -1669,14 +1678,6 @@ export class YamlFormat {
    * console.log(JSON.stringify(YamlEdit.applyAll(source, edits))) // "port: 8080 # dev\n"
    * ```
    *
-   * @param text - The YAML source to modify.
-   * @param path - The location to insert, replace or remove.
-   * @param value - The JavaScript value to write; `undefined` removes the
-   *   target instead.
-   * @param options - Optional {@link YamlStringifyOptions} for the
-   *   re-stringify step.
-   * @returns An `Effect` that succeeds with the edits to apply (via
-   *   `YamlEdit.applyAll`), or fails with {@link YamlModificationError}.
    * @category utilities
    */
   static readonly modify: {
@@ -1764,6 +1765,15 @@ export class YamlFormat {
    * `MultiDocumentStream` refusal and the `DirectiveCarryingDocument`
    * refusal of a directive prologue whose `---` line carries content.
    *
+   * **Details**
+   *
+   * - `text`: The YAML source to modify.
+   * - `path`: The location to insert, replace or remove.
+   * - `value`: The JavaScript value to write; `undefined` removes the target instead.
+   * - `options`: Optional {@link YamlStringifyOptions} for the re-stringify step.
+   *
+   * Returns an `Effect` that succeeds with the modified text, or fails with {@link YamlModificationError}.
+   *
    * **Example** (Update a value and keep its comment)
    *
    * ```ts
@@ -1774,14 +1784,6 @@ export class YamlFormat {
    * console.log(JSON.stringify(result)) // "port: 8080 # dev\n"
    * ```
    *
-   * @param text - The YAML source to modify.
-   * @param path - The location to insert, replace or remove.
-   * @param value - The JavaScript value to write; `undefined` removes the
-   *   target instead.
-   * @param options - Optional {@link YamlStringifyOptions} for the
-   *   re-stringify step.
-   * @returns An `Effect` that succeeds with the modified text, or fails with
-   *   {@link YamlModificationError}.
    * @category utilities
    */
   static readonly modifyToString: {

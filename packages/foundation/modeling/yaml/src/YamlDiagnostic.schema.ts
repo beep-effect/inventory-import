@@ -358,6 +358,12 @@ export class YamlDiagnostic extends S.Opaque<YamlDiagnostic, { readonly brand: u
    * abort a parse (vs. being recoverable warnings-as-data). Declared once,
    * as a property of the code.
    *
+   * **Details**
+   *
+   * - `code`: The diagnostic code to classify.
+   *
+   * Returns `true` when diagnostics with `code` abort a parse.
+   *
    * **Example** (Distinguish fatal and recoverable codes)
    *
    * ```ts
@@ -367,8 +373,6 @@ export class YamlDiagnostic extends S.Opaque<YamlDiagnostic, { readonly brand: u
    * console.log(YamlDiagnostic.isFatal("DuplicateKey")) // false
    * ```
    *
-   * @param code - The diagnostic code to classify.
-   * @returns `true` when diagnostics with `code` abort a parse.
    * @category predicates
    */
   static isFatal(code: YamlErrorCode): boolean {
@@ -379,6 +383,13 @@ export class YamlDiagnostic extends S.Opaque<YamlDiagnostic, { readonly brand: u
    * Materialize a raw engine diagnostic record into a `YamlDiagnostic`,
    * deriving `line`/`character` from `offset` against the source `text`.
    * Advanced — the parse/stringify entry points call this for you.
+   *
+   * **Details**
+   *
+   * - `raw`: The engine record: `code`, `message`, `offset` and `length`.
+   * - `text`: The source text the record's `offset` indexes into.
+   *
+   * Returns the diagnostic with `line` and `character` filled in.
    *
    * **Example** (Derive a position after a line break)
    *
@@ -391,9 +402,6 @@ export class YamlDiagnostic extends S.Opaque<YamlDiagnostic, { readonly brand: u
    * console.log(diagnostic.line, diagnostic.character) // 1 0
    * ```
    *
-   * @param raw - The engine record: `code`, `message`, `offset` and `length`.
-   * @param text - The source text the record's `offset` indexes into.
-   * @returns The diagnostic with `line` and `character` filled in.
    * @category constructors
    */
   static readonly fromRaw: {
@@ -436,6 +444,12 @@ export class YamlDiagnostic extends S.Opaque<YamlDiagnostic, { readonly brand: u
    * Index line breaks once and return a reusable binary position lookup.
    * CRLF offsets between the two code units belong to the new line at character zero.
    *
+   * **Details**
+   *
+   * - `text`: Source whose UTF-16 line breaks are indexed.
+   *
+   * Returns A lookup preserving standalone diagnostic position semantics.
+   *
    * **Example** (Reuse positions for one source)
    *
    * ```ts
@@ -444,8 +458,6 @@ export class YamlDiagnostic extends S.Opaque<YamlDiagnostic, { readonly brand: u
    * console.log(position(2).line) // 1
    * ```
    *
-   * @param text - Source whose UTF-16 line breaks are indexed.
-   * @returns A lookup preserving standalone diagnostic position semantics.
    * @category constructors
    */
   static positionIndex(text: string): (offset: number) => { readonly line: number; readonly character: number } {
@@ -454,6 +466,14 @@ export class YamlDiagnostic extends S.Opaque<YamlDiagnostic, { readonly brand: u
 
   /**
    * Materialize an ordered batch using one source-position index.
+   *
+   * **Details**
+   *
+   * - `records`: Raw diagnostics in their emitted order.
+   * - `text`: Source the offsets refer to.
+   * - `index`: The line lookup of `text`, shared by batches from one operation.
+   *
+   * Returns positioned diagnostics in the original order.
    *
    * **Example** (Position a batch)
    *
@@ -465,10 +485,6 @@ export class YamlDiagnostic extends S.Opaque<YamlDiagnostic, { readonly brand: u
    * console.log(diagnostics[0]?.line) // 1
    * ```
    *
-   * @param records - Raw diagnostics in their emitted order.
-   * @param text - Source the offsets refer to.
-   * @param index - The line lookup of `text`, shared by batches from one operation.
-   * @returns Positioned diagnostics in the original order.
    * @category constructors
    */
   static readonly fromRawBatch: {

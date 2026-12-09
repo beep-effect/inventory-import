@@ -174,6 +174,12 @@ export class YamlTokens {
    * `Result` primitive (tokenizing is a pure batch transform; the
    * {@link YamlTokens.stream} form is derived from this one).
    *
+   * **Details**
+   *
+   * - `text`: The YAML source to tokenize.
+   *
+   * Returns A `Result` succeeding with every token in source order.
+   *
    * **Gotchas**
    *
    * The failure channel is **reserved** for input-hardening guards and never
@@ -196,8 +202,6 @@ export class YamlTokens {
    * }
    * ```
    *
-   * @param text - The YAML source to tokenize.
-   * @returns A `Result` succeeding with every token in source order.
    * @category parsing
    */
   static tokenize(text: string): Result.Result<ReadonlyArray<YamlToken>, YamlParseError> {

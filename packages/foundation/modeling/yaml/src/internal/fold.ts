@@ -411,6 +411,12 @@ export interface BlockLiteralLayout extends BlockFoldedLayout {
 /**
  * Renders a string scalar using block literal style (pipe `|`).
  *
+ * **Details**
+ *
+ * - `explicitChomp`: Original chomp indicator from the AST, when known.
+ * - `preserveKeep`: Re-emit a REDUNDANT explicit `+` (a keep header whose
+ * - `explicitIndent`: Explicit indentation-indicator digit from the AST,
+ *
  * **Gotchas**
  *
  * Returns `None` when preserving indentation would require an indicator outside
@@ -424,13 +430,10 @@ export interface BlockLiteralLayout extends BlockFoldedLayout {
  *
  * console.log(JSON.stringify(O.getOrNull(renderBlockLiteral("hello", { indent: "  " })))) // "|-\n  hello"
  * ```
- * @param explicitChomp - Original chomp indicator from the AST, when known.
  * `keep` (`+`) and `strip` (`-`) preserve trailing-newline semantics that
  * cannot be inferred from the resolved value alone.
- * @param preserveKeep - Re-emit a REDUNDANT explicit `+` (a keep header whose
  * value ends in exactly one newline, where clip would read identically) —
  * fidelity-path header preservation; canonical mode passes false.
- * @param explicitIndent - Explicit indentation-indicator digit from the AST,
  * re-emitted only when it matches the rendered indent (fidelity path).
  * @category formatting
  */

@@ -77,6 +77,12 @@ export class ParseOptionsInput extends S.Opaque<ParseOptionsInput, { readonly br
    * Project a public parse-options bag onto the engine record: a field left
    * out or `undefined` takes its starting value.
    *
+   * **Details**
+   *
+   * - `options`: Facade options; `undefined` entries are dropped.
+   *
+   * Returns the validated engine parse options.
+   *
    * **Example** (Project facade parse options)
    *
    * ```ts
@@ -86,8 +92,6 @@ export class ParseOptionsInput extends S.Opaque<ParseOptionsInput, { readonly br
    * console.log(options.maxAliasCount, options.strict) // 10 true
    * ```
    *
-   * @param options - Facade options; `undefined` entries are dropped.
-   * @returns The validated engine parse options.
    * @category constructors
    */
   static fromOptions(options?: OptionsBag<S.Struct.Type<typeof ParseOptionsInput.fields>>): ParseOptionsInput {
@@ -270,6 +274,12 @@ export class StringifyOptionsInput extends S.Opaque<StringifyOptionsInput, { rea
    * record, keeping only its defined stringify fields (never the
    * engine-internal `inFlow`).
    *
+   * **Details**
+   *
+   * - `options`: Facade options; `undefined` entries are dropped.
+   *
+   * Returns the validated engine stringify options.
+   *
    * **Example** (Project facade stringify options)
    *
    * ```ts
@@ -279,8 +289,6 @@ export class StringifyOptionsInput extends S.Opaque<StringifyOptionsInput, { rea
    * console.log(options) // { indent: 4 }
    * ```
    *
-   * @param options - Facade options; `undefined` entries are dropped.
-   * @returns The validated engine stringify options.
    * @category constructors
    */
   static fromOptions(options?: OptionsBag<S.Struct.Type<typeof StringifyOptionsInput.fields>>): StringifyOptionsInput {

@@ -697,6 +697,11 @@ export class Yaml {
    * Defined in terms of {@link Yaml.parseResult} — synchronous callers can
    * use that variant directly.
    *
+   * - `text`: The YAML source to parse.
+   * - `options`: Optional {@link YamlParseOptions}; defaults apply for omitted fields.
+   *
+   * Returns an `Effect` that succeeds with the decoded value, or fails with the aggregate {@link YamlParseError}.
+   *
    * **Example** (Resolve an anchor in a YAML mapping)
    *
    * ```ts
@@ -707,11 +712,6 @@ export class Yaml {
    * console.log(JSON.stringify(parsed)) // {"a":1,"b":1}
    * ```
    *
-   * @param text - The YAML source to parse.
-   * @param options - Optional {@link YamlParseOptions}; defaults apply for
-   *   omitted fields.
-   * @returns An `Effect` that succeeds with the decoded value, or fails with
-   *   the aggregate {@link YamlParseError}.
    * @category parsing
    */
   static readonly parse: {
@@ -739,6 +739,11 @@ export class Yaml {
    * Defined in terms of {@link Yaml.parseAllResult} — synchronous callers
    * can use that variant directly.
    *
+   * - `text`: The YAML stream to parse.
+   * - `options`: Optional {@link YamlParseOptions}; defaults apply for omitted fields.
+   *
+   * Returns an `Effect` that succeeds with one value per document, or fails with the aggregate {@link YamlParseError}.
+   *
    * **Example** (Read two YAML documents in order)
    *
    * ```ts
@@ -749,11 +754,6 @@ export class Yaml {
    * console.log(JSON.stringify(values)) // [{"a":1},{"b":2}]
    * ```
    *
-   * @param text - The YAML stream to parse.
-   * @param options - Optional {@link YamlParseOptions}; defaults apply for
-   *   omitted fields.
-   * @returns An `Effect` that succeeds with one value per document, or fails
-   *   with the aggregate {@link YamlParseError}.
    * @category parsing
    */
   static readonly parseAll: {
@@ -783,6 +783,10 @@ export class Yaml {
    * never carried merge semantics, so emitting it plain would silently turn
    * ordinary data into a merge directive.
    *
+   * - `value`: The plain JavaScript value to stringify.
+   *
+   * Returns an `Effect` that succeeds with the YAML text, or fails with {@link YamlStringifyError}.
+   *
    * **Example** (Keep an ordinary merge-like key quoted)
    *
    * ```ts
@@ -793,9 +797,6 @@ export class Yaml {
    * console.log(text === "'<<': value\n") // true
    * ```
    *
-   * @param value - The plain JavaScript value to stringify.
-   * @returns An `Effect` that succeeds with the YAML text, or fails with
-   *   {@link YamlStringifyError}.
    * @category serialization
    */
   static readonly stringify = Effect.fn("Yaml.stringify")(function* (
@@ -998,6 +999,12 @@ export class Yaml {
    * keeping all offsets stable. Quote-aware: `#` inside quoted scalars is
    * content, not a comment. Pure and total.
    *
+   * **Details**
+   *
+   * - `text`: The YAML source to strip.
+   *
+   * Returns the text without comments.
+   *
    * **Example** (Remove comments while keeping scalar content)
    *
    * ```ts
@@ -1007,8 +1014,6 @@ export class Yaml {
    * console.log(text === 'name: "# content" \n') // true
    * ```
    *
-   * @param text - The YAML source to strip.
-   * @returns The text without comments.
    * @category utilities
    */
   static stripComments(text: string): string {
@@ -1051,6 +1056,13 @@ export class Yaml {
    * (or duplicate keys) on either side yield `false` rather than comparing
    * recovery-parser artifacts. Pure and total.
    *
+   * **Details**
+   *
+   * - `a`: The first YAML source.
+   * - `b`: The second YAML source.
+   *
+   * Returns `true` when `a` and `b` decode to structurally equal values.
+   *
    * **Example** (Ignore mapping order and comments)
    *
    * ```ts
@@ -1059,9 +1071,6 @@ export class Yaml {
    * console.log(Yaml.equals("a: 1\nb: 2", "b: 2 # second\na: 1")) // true
    * ```
    *
-   * @param a - The first YAML source.
-   * @param b - The second YAML source.
-   * @returns `true` when `a` and `b` decode to structurally equal values.
    * @category predicates
    */
   static readonly equals: {
@@ -1079,6 +1088,13 @@ export class Yaml {
    * same semantics as {@link Yaml.equals}: malformed `text` yields `false`.
    * Pure and total.
    *
+   * **Details**
+   *
+   * - `text`: The YAML source to decode and compare.
+   * - `value`: The plain JavaScript value to compare against.
+   *
+   * Returns `true` when `text` decodes to a value structurally equal to `value`.
+   *
    * **Example** (Compare source with an expected mapping)
    *
    * ```ts
@@ -1087,10 +1103,6 @@ export class Yaml {
    * console.log(Yaml.equalsValue("a: 1 # comment", { a: 1 })) // true
    * ```
    *
-   * @param text - The YAML source to decode and compare.
-   * @param value - The plain JavaScript value to compare against.
-   * @returns `true` when `text` decodes to a value structurally equal to
-   *   `value`.
    * @category predicates
    */
   static readonly equalsValue: {
@@ -1232,6 +1244,11 @@ export class Yaml {
    * Schema-producing: bind the result to a `const` on hot paths (see
    * {@link Yaml.fromString}).
    *
+   * - `target`: The domain schema decoded values must satisfy.
+   * - `options`: Optional {@link YamlParseOptions} applied on decode.
+   *
+   * Returns A `Schema.Codec<T, string>` decoding YAML text straight into `T`.
+   *
    * **Example** (Validate a domain value from YAML)
    *
    * ```ts
@@ -1245,9 +1262,6 @@ export class Yaml {
    * console.log(config.port) // 3000
    * ```
    *
-   * @param target - The domain schema decoded values must satisfy.
-   * @param options - Optional {@link YamlParseOptions} applied on decode.
-   * @returns A `Schema.Codec<T, string>` decoding YAML text straight into `T`.
    * @category schemas
    */
   static readonly schema: TextDecodeTo<YamlParseOptions> = makeTextDecodeTo(Yaml.fromString)
@@ -1271,6 +1285,10 @@ export class Yaml {
    * directions from it. Bind the result to a `const` — that single binding is
    * the point.
    *
+   * - `target`: The domain schema decoded values must satisfy.
+   *
+   * Returns A {@link YamlBoundCodec} carrying the composed schema and its two pre-bound directions.
+   *
    * **Example** (Decode and encode a config with a bound YAML schema)
    *
    * ```ts
@@ -1291,9 +1309,6 @@ export class Yaml {
    * console.log(result.text === "port: 3000\n") // true
    * ```
    *
-   * @param target - The domain schema decoded values must satisfy.
-   * @returns A {@link YamlBoundCodec} carrying the composed schema and its
-   *   two pre-bound directions.
    * @category codecs
    */
   static bind<T, E, RD = never, RE = never>(target: S.Codec<T, E, RD, RE>): YamlBoundCodec<T, RD, RE> {

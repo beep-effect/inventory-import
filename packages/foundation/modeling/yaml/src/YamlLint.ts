@@ -1108,6 +1108,12 @@ export class YamlLint {
    * for `parse-validity`, whose bridged engine diagnostics keep the
    * engine's own grading.
    *
+   * - `text`: The YAML source to lint.
+   * - `rules`: The rules to run, e.g. {@link YamlLint.builtins}.
+   * - `config`: The {@link YamlLintConfig} choosing each rule's severity and options.
+   *
+   * Returns every finding, sorted by position.
+   *
    * **Example** (Report a trailing-space finding)
    *
    * ```ts
@@ -1119,11 +1125,6 @@ export class YamlLint {
    * console.log(findings[0]?.severity); // warning
    * ```
    *
-   * @param text - The YAML source to lint.
-   * @param rules - The rules to run, e.g. {@link YamlLint.builtins}.
-   * @param config - The {@link YamlLintConfig} choosing each rule's severity
-   *   and options.
-   * @returns Every finding, sorted by position.
    * @category validation
    */
   static readonly run: {
@@ -1148,6 +1149,14 @@ export class YamlLint {
    * {@link YamlLint.run} order (position, then rule id) wins and the later
    * is dropped (its diagnostic remains reported by {@link YamlLint.run}).
    *
+   * **Details**
+   *
+   * - `text`: The YAML source to fix.
+   * - `rules`: The rules to run, e.g. {@link YamlLint.builtins}.
+   * - `config`: The {@link YamlLintConfig} choosing each rule's severity and options.
+   *
+   * Returns A `Result` succeeding with the fixed text, or failing with {@link YamlParseError}.
+   *
    * **Example** (Remove trailing spaces without reformatting)
    *
    * ```ts
@@ -1159,12 +1168,6 @@ export class YamlLint {
    * console.log(JSON.stringify(Result.getOrThrow(fixed))); // "a: 1\n"
    * ```
    *
-   * @param text - The YAML source to fix.
-   * @param rules - The rules to run, e.g. {@link YamlLint.builtins}.
-   * @param config - The {@link YamlLintConfig} choosing each rule's severity
-   *   and options.
-   * @returns A `Result` succeeding with the fixed text, or failing with
-   *   {@link YamlParseError}.
    * @category formatting
    */
   static readonly fix: {
