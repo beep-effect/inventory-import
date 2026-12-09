@@ -1,7 +1,7 @@
 ---
 type: Guide
 title: The account pool
-description: The ten T3 Code instances every machine has, one for each Claude plan, Console credit pool and ChatGPT plan, which to pick, and what the server does when one is spent.
+description: The twelve T3 Code instances every machine has, one for each Claude plan, Console credit pool and ChatGPT plan, which to pick, and what the server does when one is spent.
 ---
 
 # The account pool
@@ -19,6 +19,7 @@ tbk-worker, dankserver and tom-pc-1-wsl, so no machine is signed in and out of a
 | Claude plans | `claude_gmail`, `claude_pm`, `claude_oip`, `claude_krieg` | Claude Code on the shared `~/.claude`, with that plan's one-year token | `claude-opus-5-5` | `claude-gmail`, `claude-pm`, `claude-oip`, `claude-krieg` |
 | Console credits | `credits_gmail`, `credits_pm`, `credits_oip`, `credits_krieg` | Grok Build through Anthropic's Messages API (`grokc <account> agent stdio`) | `claude-opus-5-5` | `grokc <account>` |
 | ChatGPT plans | `codex_gmail`, `codex_gmail_2` | T3 Code's managed ChatGPT connection | `gpt-6.2-sol` | none |
+| OpenAI credits | `openai_credits_gmail`, `openai_credits_gmail_2` | Grok Build through the OpenAI API, $500 a month a plan | `gpt-6.2-sol` | `grokx <account>` |
 
 The four Claude plans share one config folder, so a thread keeps its session when it moves between them, and each
 has the same skills, plugins and history. Every instance on every machine gets the same MCP servers from T3 Code's
@@ -41,8 +42,9 @@ T3 Code's server continues the thread by itself. A run that fails with a usage l
 instance that is not spent:
 
 1. the other accounts of the same pool;
-2. then the next pool, in the order Claude plans, Console credits, ChatGPT plans, going round: a ChatGPT thread
-   tries the other ChatGPT plan, then the Claude plans, then the credits;
+2. then the next pool, in the order Claude plans, Console credits, ChatGPT plans, OpenAI credits, going round: a
+   ChatGPT thread tries the other ChatGPT plan, then the OpenAI credits, then the Claude plans, then the Console
+   credits;
 3. when every account is spent, the thread is armed to resume at the earliest reset.
 
 A notice on the thread says which account it left and which it continues on. Between two Claude plans the session

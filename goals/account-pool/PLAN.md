@@ -15,6 +15,8 @@ The [specification](SPEC.md) lists the acceptance checks.
 | 3 | This repository: the skill, `docs/account-pool.md`, the packet | building |
 | 4 | DankStation: `grokc <account> agent stdio` as a Local ACP command instance answers in a thread | done |
 | 5 | Benjamin: four `accounts pool token <plan>` sign-ins | his |
+| 5a | Benjamin: the API credits claimed for both ChatGPT plans, an API key each into 1Password | his |
+| 5b | DankStation: Grok Build on the OpenAI API as a Local ACP command instance answers in a thread; the wrapper and the two instances join the manifest | open |
 | 6 | DankStation enrolled; ten instances, the commands and the MCP servers read back | open |
 | 7 | DankStation: a forced `usage_limit` continues on the next account; an all-spent pool arms the wait | open |
 | 8 | The four other machines enrolled and on the new fork build | open |
@@ -37,6 +39,8 @@ The [specification](SPEC.md) lists the acceptance checks.
   --model claude-haiku-5-5 --wait` on the message "Reply with the single word ok" completed with the reply "ok".
 - 2026-12-09. Benjamin chose to be called when each batch of sign-ins is ready: the four Claude plan tokens once
   the token command is merged, the ten ChatGPT connections once the machines are enrolled.
+- 2026-12-09. Benjamin added the OpenAI API credits as a fourth pool, tonight, the way the Console credits are set
+  up.
 
 ## Account changes
 

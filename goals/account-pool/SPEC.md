@@ -38,11 +38,11 @@ next account in [his order](../../explorations/account-pool/decisions/2026-12-09
 
 ## Acceptance
 
-- [ ] `bun run beep accounts pool plan` in beep-effect prints, secrets redacted, the ten instances, the MCP servers
+- [ ] `bun run beep accounts pool plan` in beep-effect prints, secrets redacted, the twelve instances, the MCP servers
       and the pool order for a machine, from the private manifest.
 - [ ] The four Claude plans' one-year tokens are in 1Password, each stored by `accounts pool token <plan>` after
       Benjamin's sign-in ([decision](../../explorations/account-pool/decisions/2026-12-09-one-setup-token-a-plan-on-every-machine.md)).
-- [ ] On each of the five machines `accounts pool status` reports ten instances present, the four `claude-<plan>`
+- [ ] On each of the five machines `accounts pool status` reports twelve instances present, the four `claude-<plan>`
       commands signed in to a subscription, and `grokc` answering one word on one credit pool
       ([commands](../../explorations/account-pool/decisions/2026-12-09-each-claude-plan-and-credit-pool-is-also-a-command.md),
       [credits](../../explorations/account-pool/decisions/2026-12-09-credits-run-through-grokc-never-the-claude-harness.md)).
@@ -55,6 +55,10 @@ next account in [his order](../../explorations/account-pool/decisions/2026-12-09
       failure, with the notice on its timeline; how the failure was produced is written in the plan.
 - [ ] A thread on a Console credit instance answers in T3 Code on DankStation (`grokc <account> agent stdio` under
       the Local ACP command driver), or the plan records that it does not and the credits leave the automatic order.
+- [ ] Benjamin has claimed the API credits of both ChatGPT plans, and a thread on an OpenAI credit instance answers
+      in T3 Code on DankStation, or the plan records that Grok Build does not answer on the OpenAI API and the two
+      instances stay out of the order
+      ([decision](../../explorations/account-pool/decisions/2026-12-09-openai-api-credits-are-a-fourth-pool-tonight.md)).
 - [ ] With every account marked spent, a thread is armed to resume at the earliest reset
       ([decision](../../explorations/account-pool/decisions/2026-12-09-a-spent-pool-waits-for-the-earliest-reset.md)).
 - [ ] This repository has the skill `account-pool` and the page `docs/account-pool.md`, and `docs/agents.md` links
