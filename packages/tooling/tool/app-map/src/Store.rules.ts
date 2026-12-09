@@ -37,6 +37,38 @@ const profileFiles = HashSet.make<ReadonlyArray<string>>(
   "Web Data"
 )
 
+/** A file's path, its name, and its name in lowercase, as the raw rules read them. */
+interface RawName {
+  readonly path: string
+  readonly name: string
+  readonly lowered: string
+}
+
+const endsWithAny =
+  (ends: ReadonlyArray<string>) =>
+  ({ lowered }: RawName): boolean =>
+    A.some(ends, (end) => Str.endsWith(lowered, end))
+
+// Tried in order: the first rule that matches names the kind.
+const rawRules: ReadonlyArray<{ readonly kind: RawKind; readonly matches: (file: RawName) => boolean }> = [
+  { kind: RawKind.Enum.Har, matches: endsWithAny([".har", ".har.json"]) },
+  {
+    kind: RawKind.Enum.Trace,
+    matches: (file) => file.lowered === "trace.zip" || endsWithAny([".trace.zip", ".trace"])(file)
+  },
+  { kind: RawKind.Enum.Video, matches: endsWithAny(videos) },
+  { kind: RawKind.Enum.Screenshot, matches: endsWithAny(screenshots) },
+  { kind: RawKind.Enum.Clip, matches: endsWithAny([".gif"]) },
+  {
+    kind: RawKind.Enum.SessionFile,
+    matches: (file) => sessionNames.test(file.lowered) || endsWithAny([".session"])(file)
+  },
+  {
+    kind: RawKind.Enum.BrowserProfile,
+    matches: ({ path, name }) => HashSet.has(profileFiles, name) || A.contains(segments(path), "Default")
+  }
+]
+
 /**
  * The kind of raw capture file a path names, by its file name, or none for any other file
  *
@@ -52,17 +84,8 @@ const profileFiles = HashSet.make<ReadonlyArray<string>>(
  */
 export const rawKindOf = (path: string): O.Option<RawKind> => {
   const name = baseName(path)
-  const lowered = lower(name)
-  if (A.some([".har", ".har.json"], (end) => Str.endsWith(lowered, end))) return O.some(RawKind.Enum.Har)
-  if (lowered === "trace.zip" || A.some([".trace.zip", ".trace"], (end) => Str.endsWith(lowered, end)))
-    return O.some(RawKind.Enum.Trace)
-  if (A.some(videos, (end) => Str.endsWith(lowered, end))) return O.some(RawKind.Enum.Video)
-  if (A.some(screenshots, (end) => Str.endsWith(lowered, end))) return O.some(RawKind.Enum.Screenshot)
-  if (Str.endsWith(lowered, ".gif")) return O.some(RawKind.Enum.Clip)
-  if (sessionNames.test(lowered) || Str.endsWith(lowered, ".session")) return O.some(RawKind.Enum.SessionFile)
-  if (HashSet.has(profileFiles, name) || A.contains(segments(path), "Default"))
-    return O.some(RawKind.Enum.BrowserProfile)
-  return O.none()
+  const seen: RawName = { path, name, lowered: lower(name) }
+  return A.findFirst(rawRules, (rule) => rule.matches(seen)).pipe(O.map(({ kind }) => kind))
 }
 
 /**
@@ -113,6 +136,18 @@ export const tableNames = ["states", "transitions", "components", "operations", 
 
 const tableFiles = HashSet.fromIterable(A.map(tableNames, (table) => `tables/${table}.json`))
 
+// Tried in order on a file at the store's top: the first rule that matches names the part.
+const partRules: ReadonlyArray<{ readonly part: StorePart; readonly matches: (file: string) => boolean }> = [
+  { part: "StateGraph", matches: (file) => file === "states.json" || Str.endsWith(file, ".states.json") },
+  { part: "Components", matches: (file) => /^components-[\w-]+\.json$/.test(file) },
+  { part: "Tokens", matches: (file) => /^tokens-[\w-]+\.json$/.test(file) },
+  { part: "Shapes", matches: (file) => file === "shapes.json" },
+  { part: "OpenApi", matches: (file) => file === "openapi.json" },
+  { part: "Manifest", matches: (file) => file === "manifest.json" },
+  { part: "JsonSchema", matches: (file) => /^\w+\.schema\.json$/.test(file) },
+  { part: "SchemaModule", matches: (file) => /^\w+\.ts$/.test(file) }
+]
+
 /**
  * The part of the store a file is, by its path relative to the store, or none for a file no map command writes
  *
@@ -124,19 +159,12 @@ const tableFiles = HashSet.fromIterable(A.map(tableNames, (table) => `tables/${t
  *
  * @category predicates
  */
-export const storePartOf = (file: string): O.Option<StorePart> => {
-  if (HashSet.has(tableFiles, file)) return O.some("Table")
-  if (Str.includes("/")(file) || Str.startsWith(file, ".")) return O.none()
-  if (file === "states.json" || Str.endsWith(file, ".states.json")) return O.some("StateGraph")
-  if (/^components-[\w-]+\.json$/.test(file)) return O.some("Components")
-  if (/^tokens-[\w-]+\.json$/.test(file)) return O.some("Tokens")
-  if (file === "shapes.json") return O.some("Shapes")
-  if (file === "openapi.json") return O.some("OpenApi")
-  if (file === "manifest.json") return O.some("Manifest")
-  if (/^\w+\.schema\.json$/.test(file)) return O.some("JsonSchema")
-  if (/^\w+\.ts$/.test(file)) return O.some("SchemaModule")
-  return O.none()
-}
+export const storePartOf = (file: string): O.Option<StorePart> =>
+  HashSet.has(tableFiles, file)
+    ? O.some("Table")
+    : Str.includes("/")(file) || Str.startsWith(file, ".")
+      ? O.none()
+      : A.findFirst(partRules, (rule) => rule.matches(file)).pipe(O.map(({ part }) => part))
 
 /**
  * True for the parts `map validate` writes itself, which it rebuilds instead of reading
