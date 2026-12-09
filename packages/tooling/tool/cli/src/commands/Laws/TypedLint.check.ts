@@ -312,7 +312,10 @@ export const typedLint = Effect.fn("TypedLint.typedLint")(function* (): Effect.f
   })
   if (Result.isFailure(listed)) return A.of<TypedLintFinding>(listed.failure)
   const read = yield* typedRuleRead({ profile, files: listed.success, silences })
-  const unread = A.fromOption(O.map(read.unread, (counts) => TypedLintFinding.cases.Unread.make(counts)))
+  const unread = read.unread.pipe(
+    O.map((counts) => TypedLintFinding.cases.Unread.make(counts)),
+    A.fromOption
+  )
   const uses = A.map(read.report.uses, (use) => TypedLintFinding.cases.At.make(use))
   const problems = A.flatten<ReadonlyArray<ReadonlyArray<TypedLintFinding>>>([
     unread,

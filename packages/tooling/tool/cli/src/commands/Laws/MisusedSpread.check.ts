@@ -295,7 +295,10 @@ export const misusedSpread = Effect.fn("MisusedSpread.misusedSpread")(function* 
   })
   if (Result.isFailure(listed)) return A.of<MisusedSpreadFinding>(listed.failure)
   const { report, comments, unread: passedOver } = yield* typedRuleRead({ profile, files: listed.success, silences })
-  const unread = A.fromOption(O.map(passedOver, (counts) => MisusedSpreadFinding.cases.Unread.make(counts)))
+  const unread = passedOver.pipe(
+    O.map((counts) => MisusedSpreadFinding.cases.Unread.make(counts)),
+    A.fromOption
+  )
   const uses = A.map(report.uses, (use) => MisusedSpreadFinding.cases.At.make({ place: use.place, note: use.note }))
   const problems = A.flatten<ReadonlyArray<ReadonlyArray<MisusedSpreadFinding>>>([
     unread,
