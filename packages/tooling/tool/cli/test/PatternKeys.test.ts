@@ -245,8 +245,7 @@ describe("laws pattern-keys", () => {
         "./*.atoms": "./src/*.atoms.ts",
         "./*.rules": "./src/*.rules.ts",
         "./*.browser": "./src/*.browser.ts",
-        "./*.data": "./src/*.data.ts",
-        "./*.hook": "./src/*.hook.ts"
+        "./*.data": "./src/*.data.ts"
       }
       const formKeys = {
         "./package.json": "./package.json",
@@ -280,7 +279,7 @@ describe("laws pattern-keys", () => {
       )
       expect(screen).toEqual([
         broken,
-        `err: ${kit}/package.json:15  "./*.screen" is not the pattern key of a kind this package opens (rules, atoms, data, component, hook, browser; its row of libraryOpens, uiPackages.ts): write "./*.<kind>" for one of them, or take the key out`
+        `err: ${kit}/package.json:14  "./*.screen" is not the pattern key of a kind this package opens (rules, atoms, data, component, browser; its row of libraryOpens, uiPackages.ts): write "./*.<kind>" for one of them, or take the key out`
       ])
       // A kind the layer opens for the other library is still refused: each package opens its own row.
       const form = "packages/foundation/ui-system/form"
@@ -298,7 +297,7 @@ describe("laws pattern-keys", () => {
       )
       expect(value).toEqual([
         broken,
-        `err: ${kit}/package.json:15  "./*.value" is not the pattern key of a kind this package opens (rules, atoms, data, component, hook, browser; its row of libraryOpens, uiPackages.ts): write "./*.<kind>" for one of them, or take the key out`
+        `err: ${kit}/package.json:14  "./*.value" is not the pattern key of a kind this package opens (rules, atoms, data, component, browser; its row of libraryOpens, uiPackages.ts): write "./*.<kind>" for one of them, or take the key out`
       ])
     })
   )
