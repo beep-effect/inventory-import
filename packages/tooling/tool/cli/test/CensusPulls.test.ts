@@ -53,20 +53,90 @@ import { pullsCensusIn } from "../src/commands/Ci/CensusPulls.task.ts"
 import { CoreQuota } from "../src/commands/Ci/CensusQuota.schema.ts"
 import type { CiGitHubShape } from "../src/commands/Ci/CiGitHub.service.ts"
 import { CiGitHub, RunsQuery } from "../src/commands/Ci/CiGitHub.service.ts"
-import { at, jobOf, pullOf, runOf as runOfAnyBranch } from "./support/ciRuns.ts"
 
 /** The stand-in was asked what the test gave it no answer for. */
 class Unexpected extends S.TaggedError<Unexpected, { readonly brand: unique symbol }>()("Unexpected", {
   message: S.String
 }) {}
 
+const at = (iso: string): DateTime.Utc => DateTime.makeUnsafe(iso)
+
 const secondsOf = (time: O.Option<Duration.Duration>): O.Option<number> => O.map(time, Duration.toSeconds)
 
 const span = CensusSpan.make({ since: at("2026-12-01T00:00:00Z"), until: at("2026-12-02T00:00:00Z") })
 
 /** A run made at `made`, a first attempt of a pull request on `topic` that passed unless the test says otherwise. */
-const runOf = (fields: Parameters<typeof runOfAnyBranch>[0]): WorkflowRun =>
-  runOfAnyBranch({ ...fields, branch: O.getOrElse(O.fromUndefinedOr(fields.branch), () => "topic") })
+const runOf = (fields: {
+  readonly id: number
+  readonly made: string
+  readonly event?: string
+  readonly conclusion?: Conclusion
+  readonly branch?: string
+  readonly attempt?: number
+}): WorkflowRun =>
+  WorkflowRun.make({
+    id: fields.id,
+    event: O.getOrElse(O.fromUndefinedOr(fields.event), () => "pull_request"),
+    conclusion: O.fromUndefinedOr(fields.conclusion).pipe(
+      O.getOrElse((): Conclusion => "success"),
+      O.some
+    ),
+    head_branch: O.fromUndefinedOr(fields.branch).pipe(
+      O.getOrElse(() => "topic"),
+      O.some
+    ),
+    run_attempt: O.getOrElse(O.fromUndefinedOr(fields.attempt), () => 1),
+    created_at: at(fields.made)
+  })
+
+/** A job started and completed at these times, which passed unless the test says otherwise. */
+const jobOf = (fields: {
+  readonly name: string
+  readonly started?: string
+  readonly completed?: string
+  readonly conclusion?: Conclusion
+}): WorkflowJob =>
+  WorkflowJob.make({
+    name: fields.name,
+    conclusion: O.fromUndefinedOr(fields.conclusion).pipe(
+      O.getOrElse((): Conclusion => "success"),
+      O.some
+    ),
+    created_at: O.fromUndefinedOr(fields.started).pipe(
+      O.map(at),
+      O.getOrElse(() => at("2026-12-01T00:00:00Z"))
+    ),
+    started_at: O.map(O.fromUndefinedOr(fields.started), at),
+    completed_at: O.map(O.fromUndefinedOr(fields.completed), at)
+  })
+
+/** A pull request on `branch`, open from `opened`, with these paths, whole unless the test says otherwise. */
+const pullOf = (fields: {
+  readonly number: number
+  readonly branch?: string
+  readonly opened?: string
+  readonly closed?: string
+  readonly merged?: string
+  readonly paths?: ReadonlyArray<string>
+  readonly fileCount?: number
+}): PullRequestRead => {
+  const paths = O.getOrElse(O.fromUndefinedOr(fields.paths), () => ["src/a.ts"])
+  return PullRequestRead.make({
+    number: fields.number,
+    headRefName: O.getOrElse(O.fromUndefinedOr(fields.branch), () => "topic"),
+    createdAt: O.fromUndefinedOr(fields.opened).pipe(
+      O.getOrElse(() => "2026-11-30T00:00:00Z"),
+      at
+    ),
+    closedAt: O.map(O.fromUndefinedOr(fields.closed), at),
+    mergedAt: O.map(O.fromUndefinedOr(fields.merged), at),
+    paths,
+    fileCount: O.fromUndefinedOr(fields.fileCount).pipe(
+      O.getOrElse(() => paths.length),
+      O.some
+    )
+  })
+}
 
 /** Both required names, ended at these times with these conclusions. */
 const gatesOf = (ends: {
