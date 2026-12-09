@@ -23,7 +23,8 @@ grok-bot-vm with
 
 - Any change to the commands or the runner: `cache enroll`, `cache status` and `cache probe` are used as they are.
 - `BEEP_SECRETS` on tom-pc-1-wsl. That machine reads one vault, which holds one token.
-- Waking grok-bot-vm. It is enrolled when Benjamin has opened the Grok Bot computer view and says so.
+- Waking grok-bot-vm. It is enrolled when Benjamin has opened the Grok Bot computer view and says so, which he did
+  on 2026-12-09.
 - sudo on tom-pc-1-wsl, and any client data there.
 
 ## Constraints
@@ -39,14 +40,16 @@ grok-bot-vm with
 
 ## Acceptance
 
-- [ ] beep-effect's cache Worker names `tom-pc-1-wsl` and `grok-bot-vm` as write principals of the team
+- [x] beep-effect's cache Worker names `tom-pc-1-wsl` and `grok-bot-vm` as write principals of the team
       `inventory`, merged through its gate and deployed; the plan links the pull request and the deploy's run.
-- [ ] On tom-pc-1-wsl, `op whoami` says the user type is a service account and `op vault list` names one vault.
-- [ ] In a worktree of `main` on tom-pc-1-wsl, with no `.env`, `bun run beep cache status` says the remote cache is
+- [x] On tom-pc-1-wsl, `op whoami` says the user type is a service account and `op vault list` names one vault.
+- [x] In a worktree of `main` on tom-pc-1-wsl, with no `.env`, `bun run beep cache status` says the remote cache is
       read and written and names no version that differs.
-- [ ] `bun run beep cache probe` stores and reads back on tom-pc-1-wsl with that machine's own token.
+- [x] `bun run beep cache probe` stores and reads back on tom-pc-1-wsl with that machine's own token.
+- [x] On grok-bot-vm, `node --version` and `bun --version` in the repository print the pinned 22.23.4 and 1.4.4, and
+      the plan says what was changed to get there and how to undo it.
 - [ ] In a worktree of `main` on grok-bot-vm, with no `.env`, `bun run beep cache status` says the remote cache is
-      read and written, or on a machine off the pins that it is read only, naming the version that differs.
+      read and written and names no version that differs.
 - [ ] `bun run beep cache probe` stores and reads back on grok-bot-vm with that machine's own token.
 
 ## Decisions
@@ -57,4 +60,7 @@ The two decisions above open the goal. The first goal's decisions bind this one 
 [a machine is enrolled once](../../explorations/turbo-remote-cache/decisions/2026-12-05-a-machine-is-enrolled-once.md)
 and
 [a token lives in its machine's own vault](../../explorations/turbo-remote-cache/decisions/2026-12-05-a-token-lives-in-its-machines-own-vault.md).
-How grok-bot-vm reads its token is not decided: it is asked once the machine has been surveyed.
+
+How grok-bot-vm reads its token needed no new decision. The survey of 2026-12-09 found a service account there that
+reads `BEEP_SECRETS` and no vault of the machine's own, which is the case the last of those three settles: its token
+is an item in `BEEP_SECRETS`, as beep-worker's is.

@@ -98,6 +98,7 @@
         "@better-auth/oauth-provider",
         "@better-auth/passkey",
         "@better-auth/scim",
+        "@better-auth/sso",
         "@cloudflare/workers-types",
         "@dnd-kit/core",
         "@dnd-kit/modifiers",
