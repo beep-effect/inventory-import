@@ -90,7 +90,12 @@ it.effect(
     const mounted = McpRoute.pipe(
       Layer.provide(auth),
       Layer.provide(accessMemory({ accounts: [], memberships: [] })),
-      Layer.provide(Layer.succeed(McpItemSource, McpItemSource.of({ list: () => Effect.succeed([]) })))
+      Layer.provide(
+        Layer.succeed(
+          McpItemSource,
+          McpItemSource.of({ list: Effect.fn("McpItemSource.list")(() => Effect.succeed([])) })
+        )
+      )
     )
     yield* Effect.acquireUseRelease(
       Effect.sync(() => HttpRouter.toWebHandler(mounted, { disableLogger: true })),
