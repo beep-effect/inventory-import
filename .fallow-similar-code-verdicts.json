@@ -11576,6 +11576,15 @@
       "rationale": "d1Failed logs a D1 failure and fails the sweep step with SweepStepFailed; deferred only logs that the sweep will retry later. One fails, the other does not."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:0628da30101b90a09782bde0fef02e3ec26e8e9905112c47c3d6ea52e15261f1",
+      "review_key": "similar-code:review:v1:f4e3487f5b225d07a2f33403a700a30f38bf0f3dc4303c376778c6e5fb5755c2",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "claim decides whether a session may take the orchestrator role and returns the new record or a refusal; mergeLeave decides whether a session that does not own a pull request may merge it and returns the held generation or a refusal naming owners and holder. They read the same record for different decisions with different results, so merging them would blur two rules."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:af2a85043ef425e03714c63968499aa30521265182889d782b5d9a62abf2914e",
       "review_key": "similar-code:review:v1:1511b1775ac24dddf5c01cdc4654ad0fb9b2d81ad1dff259219ba87591537835",
       "candidate_worthy": true,
