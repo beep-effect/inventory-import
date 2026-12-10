@@ -1,7 +1,7 @@
 ---
 type: History
 title: "modeling-ports: all twenty packages landed on main"
-description: Closing record of the modeling-ports goal: every merged pull request, merge commit SHA, and package delivered from beep-effect aeeca4c8146 into packages/foundation/modeling.
+description: Closing record of the modeling-ports goal listing every merged pull request, merge commit SHA, and package delivered from beep-effect aeeca4c8146 into packages/foundation/modeling.
 ---
 
 # Port complete
