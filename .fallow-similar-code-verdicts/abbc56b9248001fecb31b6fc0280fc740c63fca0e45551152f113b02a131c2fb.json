@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:abbc56b9248001fecb31b6fc0280fc740c63fca0e45551152f113b02a131c2fb",
+  "review_key": "similar-code:review:v1:432a719905e7e5de7a9b657e637bc6c4f5145e2b2c01e4e140f117990cc88478",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "CommandEmpty and CommandItemIcon are two parts of command.tsx: CommandEmpty renders <CommandEmptyPart> with \"py-6 text-center text-sm\"; CommandItemIcon renders <CommandItemIconPart> with \"flex shrink-0 items-center justify-center\". Each is the kit's one public name for its own part, with its own props type and classes; one generic wrapper for both would hide them."
+}

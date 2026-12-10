@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:53fda1613e93761fed4a98ac6dd7d583ead767f9f12c6d1a3474866223a61372",
+  "review_key": "similar-code:review:v1:e986342606e3d2df81186915d5dee2eecbb3f7b03f5929c5eff6764ecbbe892d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "MenubarShortcut (menubar.tsx) renders `menubar-shortcut` as <span> with \"ml-auto text-xs tracking-widest text-muted-foreground\"; DropdownMenuShortcut (dropdown-menu.tsx) renders `dropdown-menu-shortcut` as <span> with \"ml-auto text-xs tracking-widest text-muted-foreground\". The same Shortcut part with the same markup in two vendored components, kept as shadcn ships them."
+}

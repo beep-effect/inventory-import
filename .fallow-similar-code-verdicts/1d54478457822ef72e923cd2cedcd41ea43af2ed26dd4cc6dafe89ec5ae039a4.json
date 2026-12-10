@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1d54478457822ef72e923cd2cedcd41ea43af2ed26dd4cc6dafe89ec5ae039a4",
+  "review_key": "similar-code:review:v1:34b33d8f9e4fb651e89a5da05549323432c36b9a8872a6faba3998bc3a5eb27e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "DataTableHeader (vendored data-table.tsx) renders a semantic TableHeader with optional sticky style; DataGridHeaderImpl (vendored data-grid.tsx) renders role=rowgroup divs with a virtualized column window. Each registry's header, vendored."
+}

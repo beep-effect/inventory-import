@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c422b9c41ef00e1ee5110b66596451597c6ec261483701e619c17969b1ad88d3",
+  "review_key": "similar-code:review:v1:e59f499baceb9c4c4ffe4ccfb2c2305c430eecce1b6ccafd9cf54ff0cfc20170",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "renderOperationsSchemaTs writes operation specs and schemas; renderContractManifestTs writes the wire-contract test manifest with invocation functions."
+}

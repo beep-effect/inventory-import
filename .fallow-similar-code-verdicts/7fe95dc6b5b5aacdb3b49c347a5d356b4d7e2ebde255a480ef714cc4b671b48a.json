@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7fe95dc6b5b5aacdb3b49c347a5d356b4d7e2ebde255a480ef714cc4b671b48a",
+  "review_key": "similar-code:review:v1:641474806327f973762c82e98882840034d89220a43886ae3616d3e23ebeb7bd",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "reexportedLink and cycleLink are two rules of the public-surface law over one link, with different conditions, rule names and details."
+}

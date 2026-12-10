@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ed29641776521b5830a9a30fe92670555b43c67360746199d83dd57d33d8d0d7",
+  "review_key": "similar-code:review:v1:72eea4ce1ced404a62814aa0732f09eee6e9cde5b4b4ca09e5369d07c3876917",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "resultRowOf in ResultTable.atoms.ts projects RowOutcome into a browser ResultRow for HeldTable, whereas outcomeWithPart in packages/catalog/host/src/internal/importRows.ts builds host persistence RowOutcome rows."
+}

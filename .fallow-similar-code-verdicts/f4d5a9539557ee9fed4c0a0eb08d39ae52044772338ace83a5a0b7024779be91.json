@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f4d5a9539557ee9fed4c0a0eb08d39ae52044772338ace83a5a0b7024779be91",
+  "review_key": "similar-code:review:v1:b9455ba6ffe4357529153716180e615c5da77c545085b1b7e18b427678184d02",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "ItemSeparator (item.tsx) renders `item-separator` as <Separator>; ContextMenuSeparator (context-menu.tsx) renders `context-menu-separator` as <ContextMenuPrimitive.Separator> with \"-mx-1 my-1 h-px bg-border\". The same Separator part in two vendored components with different primitives or classes, kept as shadcn ships them."
+}

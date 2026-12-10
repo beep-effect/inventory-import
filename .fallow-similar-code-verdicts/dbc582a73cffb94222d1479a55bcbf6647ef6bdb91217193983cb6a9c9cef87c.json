@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:dbc582a73cffb94222d1479a55bcbf6647ef6bdb91217193983cb6a9c9cef87c",
+  "review_key": "similar-code:review:v1:f7be079ca49219fa6400f0b798f2d10a555a7342f738af85eb564c16d369f88a",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "readCommentOptions reads the comments rule's minimum spaces before and required space after, while readColonLimits reads the colons rule's maximum spaces before and after with a floor of one after; each rule owns its option names and defaults."
+}

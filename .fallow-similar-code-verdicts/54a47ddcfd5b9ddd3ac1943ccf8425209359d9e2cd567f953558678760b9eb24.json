@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:54a47ddcfd5b9ddd3ac1943ccf8425209359d9e2cd567f953558678760b9eb24",
+  "review_key": "similar-code:review:v1:a54b4f89f3b750620dd81320266b69536a7c3ff2568e422bca4756c99d1b2241",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "ButtonGroupSeparator (button-group.tsx) renders <Separator> with \"relative m-0! self-stretch bg-input data-[orientation=vertical]:h-auto\"; Separator (separator.tsx) renders <SeparatorPart> with \"shrink-0 bg-border data-[orientation=horizontal]:h-px data-[orientation=horizontal]:w-full data-[orientation=vertical]:h-full data-[orientation=vertical]:w-px\". The kit's thin-wrapper shape over different parts in two components, each the one public name for its part with its own props type and classes; kept apart so each component reads on its own."
+}

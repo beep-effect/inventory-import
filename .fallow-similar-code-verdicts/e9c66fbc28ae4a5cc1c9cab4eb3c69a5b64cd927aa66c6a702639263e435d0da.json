@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e9c66fbc28ae4a5cc1c9cab4eb3c69a5b64cd927aa66c6a702639263e435d0da",
+  "review_key": "similar-code:review:v1:44e2f24f97699a55868f4856bdad2df8df150198a1273d25a662c95d2af37e69",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "cellsOf in Decisions.rules also turns escaped \\| back into | in each cell; cellsOf in Text.schema keeps the escape as written and only trims."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:47c13ad3beed3fd6f5478b52acf790cd1cd5501f4f2a056cbf3cf942909fe15d",
+  "review_key": "similar-code:review:v1:94ebb3463cad6506c5ebff64ee6426ab0dd1dd9dab00940571e3926758d0f0de",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Group.AGroupTakenBackStaysTakenBack requires an undone group's standing to keep its undo change; DecidingGroup.OnTheGroupToo requires the decided group's change to equal the import's last change. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

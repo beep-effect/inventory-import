@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:dbd39bd45890d2c8d5538a5e527c31b2119a043dac0aa3bf0af47929e7cd52a7",
+  "review_key": "similar-code:review:v1:aef7d9def14ac0b3c98dc239e14546337a821af78de77af6bfe13f05b7b5f4c6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ContextMenuRadioItem (context-menu.tsx) renders `context-menu-radio-item` as <ContextMenuPrimitive.RadioItem> with \"relative flex cursor-default items-center\"; RadioGroupItem (radio-group.tsx) renders `radio-group-item` as <RadioGroupPrimitive.Item> with \"aspect-square size-4 shrink-0 rounded-full\". Same kind of part (Item) in two vendored components with different roles; vendored, never edited."
+}

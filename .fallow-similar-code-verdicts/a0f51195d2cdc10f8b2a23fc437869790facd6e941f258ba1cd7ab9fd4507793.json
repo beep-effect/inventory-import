@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a0f51195d2cdc10f8b2a23fc437869790facd6e941f258ba1cd7ab9fd4507793",
+  "review_key": "similar-code:review:v1:23f08d94dfb0b9c1102dbd966bca9b2edd161ec4a1e10300d57f33c6d2f2b5ba",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Test helpers in Dataset.laws.test.ts: blankDegrees computes degree signatures of blank nodes for invariant checks, while rewirings generates mutated neighbor datasets by redirecting blank edges."
+}

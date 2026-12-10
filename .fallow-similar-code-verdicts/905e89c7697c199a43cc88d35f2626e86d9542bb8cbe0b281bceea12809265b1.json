@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:905e89c7697c199a43cc88d35f2626e86d9542bb8cbe0b281bceea12809265b1",
+  "review_key": "similar-code:review:v1:db95d1172dc892e2f6dfec81725121415c15b7fee5a5d94bdbe0c95c02b298d4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Undoing.AnUndoDoesNotReachPastAConfirm requires a row's decided change to be after the import's confirmedAt; Import.OnlyAConfirmWithItemsWrittenIsTakenBack requires writtenAt === confirmedAt before a TakeBackImport. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

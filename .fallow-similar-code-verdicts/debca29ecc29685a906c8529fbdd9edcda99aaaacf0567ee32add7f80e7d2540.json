@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:debca29ecc29685a906c8529fbdd9edcda99aaaacf0567ee32add7f80e7d2540",
+  "review_key": "similar-code:review:v1:c0d4294b1e01ad11d2e7dac184202a67f58e00c3d46d856b48b6509d4c13a5d9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both are a rehearsal Workflow's run: check the run, address the object, then one step. CaptureStagingObject runs in the source account, answers identify, signs a capture and stores the capsule in the source buffer. RestoreStagingObject runs in the isolated account, checks an approved schema digest, reads the capsule and signs a restore. Each is deployed alone on its own operator Worker in a different account, so their checks, permits and buffers stay separate on purpose."
+}

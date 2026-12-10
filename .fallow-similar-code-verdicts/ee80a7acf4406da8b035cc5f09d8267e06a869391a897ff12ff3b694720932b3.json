@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ee80a7acf4406da8b035cc5f09d8267e06a869391a897ff12ff3b694720932b3",
+  "review_key": "similar-code:review:v1:bd71d5f7d527fb7d2de61c1a1f5a0040d13a673d90e7c15cf0b94f644bd1d73a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Bubble (bubble.tsx) renders `bubble` as <div>; BubbleReactions (bubble.tsx) renders `bubble-reactions` as <div>. Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
+}

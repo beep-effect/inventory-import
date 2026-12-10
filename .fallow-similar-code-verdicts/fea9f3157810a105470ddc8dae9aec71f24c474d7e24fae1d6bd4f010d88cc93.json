@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:fea9f3157810a105470ddc8dae9aec71f24c474d7e24fae1d6bd4f010d88cc93",
+  "review_key": "similar-code:review:v1:e86f547dbf6125167d9b5bab37fb923fb76f13a3a3269432e7a6e766a8c331e3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "support/pr.ts pullRequest builds a PullRequest with a base branch; GoalDone.test pull builds an OpenPullRequest with a title and optional body. Fixtures of two different schemas."
+}

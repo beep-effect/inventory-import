@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:dfbc0b4c2a80314b5b25bfcf9f0363a1bdce545dd04de2ce3ea8ba76dd0c6d71",
+  "review_key": "similar-code:review:v1:f96bb981731b439b1e31bf283d65d328df103d7000c2ca4f4937d782901e5a07",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "WithinADayTheCountRisesByOne checks the count step; AnAllowanceNeverChangesOrganization checks the organization. Different invariants."
+}

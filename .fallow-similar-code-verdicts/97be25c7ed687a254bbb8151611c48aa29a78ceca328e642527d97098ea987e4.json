@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:97be25c7ed687a254bbb8151611c48aa29a78ceca328e642527d97098ea987e4",
+  "review_key": "similar-code:review:v1:7ff0e9b820ec3df20325d594d605a2e010e0e6b4640cd2cdc9a8e9cc8664c995",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "assertAnchoredSeqValue checks an anchored multi-line sequence entry's anchor and folded value, while assertTrailingEmptyAnchor checks that an empty anchor before a newline yields an empty-named anchor."
+}

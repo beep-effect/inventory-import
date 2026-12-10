@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d55889783c45a76cf3c8afdc0cd40acd2fdd2950cdb6a5da608f01068a5f8297",
+  "review_key": "similar-code:review:v1:87cf8640cb13b73dbdab105788cdd72c953c107bf1c824fb9499f8068aa727a7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "literalCaseCode lineComment reads a line comment's value and start. fixReads spanOf reads any comment's start and end. Different comments and different fields."
+}

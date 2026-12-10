@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1c6aa9e62950e302376df7e91e11d630efe25ebacf6ec05b8d0723e50b22d3cf",
+  "review_key": "similar-code:review:v1:39584ea23a5b3c45919540653ade9756e382f7ae68a89874aeba41e887a19bab",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "headerLineSentence is the grey line under the title, from the last TakenBack event only while the import stands taken back, else who imported it; tookBackSentence is the toast after a take-back, from the newest history event, with kept items and a nothing-left sentence. Different events, words and fallbacks."
+}

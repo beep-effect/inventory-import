@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1c563e85b128f7108dff57cff69175bf7aea2ebf250cb8ff39e5660482586183",
+  "review_key": "similar-code:review:v1:1aa7bbfd1251e8a74b8b1686db66a7b8ac79312c844eada9e6fa613c7ed0af48",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "walk in Assertions.check yields each oxc node with its parent; nodesOf in DocFix.rules yields TypeScript compiler nodes in source order through ts.forEachChild. Different ASTs and outputs."
+}

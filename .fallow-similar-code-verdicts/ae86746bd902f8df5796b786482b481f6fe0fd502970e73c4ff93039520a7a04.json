@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ae86746bd902f8df5796b786482b481f6fe0fd502970e73c4ff93039520a7a04",
+  "review_key": "similar-code:review:v1:3a7b63e70c4c44a2d2bee0869ae2262693d55b55d4fa64cc991fa92bc799322b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "docLayout reports layout diagnostics of each module, while docLinks reports unresolved links and link diagnostics; different codes for two laws."
+}

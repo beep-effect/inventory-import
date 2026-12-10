@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e74f17f1e060f4dac64e01aa9e7952d9886b796fa9f0082e2de51b9f6f220d8e",
+  "review_key": "similar-code:review:v1:438ed51fa914c8365d0ba28aab831993791ccc18dafd574b69745e4b08910b89",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "defaultsCode climbOptional decides one step up from a node and calls argumentStep for the argument case; argumentStep decides the call-argument case alone. A caller and its helper."
+}

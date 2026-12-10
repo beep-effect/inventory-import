@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:91f5a07446a568f4ab948eb27dfd430a805ca93d087429dca52a34cc028807ce",
+  "review_key": "similar-code:review:v1:d59d443ea84ac94b133b8a809ab01107d4eb451b0592ee25b99d10323e2f1142",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Vendored DataTableSliderFilterContent reads faceted min/max from a TanStack column and sets its filter value; the scratchpad's DataTableSliderFilter takes the range and bounds from the query's facets and reports via onChange."
+}

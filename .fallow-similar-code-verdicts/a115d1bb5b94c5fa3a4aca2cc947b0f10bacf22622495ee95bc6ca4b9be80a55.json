@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a115d1bb5b94c5fa3a4aca2cc947b0f10bacf22622495ee95bc6ca4b9be80a55",
+  "review_key": "similar-code:review:v1:20bd470a7cb968b6f1f0e7e6ff6be63166ed2c78f19d13b1cdb80666afa6008c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "entityWriteOp writes an entity's body through invokeEntity. entitlementsOp reads the company's entitlements through invokeEntitlements and sends no body. A write and a read of different things."
+}

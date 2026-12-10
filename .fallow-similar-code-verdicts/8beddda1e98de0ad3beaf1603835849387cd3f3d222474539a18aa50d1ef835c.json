@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8beddda1e98de0ad3beaf1603835849387cd3f3d222474539a18aa50d1ef835c",
+  "review_key": "similar-code:review:v1:fad46db960777021bb8d88d14a4c3b1d319f46f09c63dbc3bbc864640623a11b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.AnImportNeverChangesOrganization compares an import's organizationId across two staged ImportStates; Row.ARowNeverChangesImportOrOrganization compares a Row's importId and organizationId across two touched RowStates. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

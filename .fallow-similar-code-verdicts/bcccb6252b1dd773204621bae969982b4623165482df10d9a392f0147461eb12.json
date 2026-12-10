@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:bcccb6252b1dd773204621bae969982b4623165482df10d9a392f0147461eb12",
+  "review_key": "similar-code:review:v1:bf10a730bbdfe0a62a8c00f73143843b1fd3482b87b1abcfff3b3579eba792f9",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "isSingleQuoteUnsafe in YamlFormat rejects every C0 control including tab plus DEL and the C1 range before an in-place requote, while hasSingleQuoteUnsafeChar in fold rejects carriage return and C0 controls other than tab and line feed for multi-line single-quoted output; the character sets differ."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:633cbada4fdd3aefb551737621747494d44038894ed70e68b9a364496052c98d",
+  "review_key": "similar-code:review:v1:9c2397d31244999d47a3fb2320a784d3f36e68181d92a2abea8b1ed3660d0f6d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "entityQueryOp asks one page of SELECT * FROM its entity, or the caller's query when one was passed. genericQueryGetOp asks one page of the query it was given and has no default. Both put the query in the query string."
+}

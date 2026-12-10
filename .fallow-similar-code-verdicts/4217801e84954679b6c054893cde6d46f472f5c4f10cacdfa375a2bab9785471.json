@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4217801e84954679b6c054893cde6d46f472f5c4f10cacdfa375a2bab9785471",
+  "review_key": "similar-code:review:v1:716b93b25174800a6c96c3ac729e95bac861d5526e88d5ca07c7e20390ef35b3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Deciding.AnActThatChangesNothingLeavesTheRow requires the decided row's change unchanged when the act changes nothing; Deciding.AndGetsTheNextNumber requires a recorded row act to raise the import's changes by one. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

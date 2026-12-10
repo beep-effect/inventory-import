@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|apply_patch",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "PATH=\"$HOME/.local/share/mise/shims:$PATH\" BEEP_EDIT_HARNESS=junie bun \"$(git rev-parse --show-toplevel)/packages/tooling/tool/cli/src/bin.main.ts\" hook edit",
+            "timeout": 20
+          }
+        ]
+      }
+    ]
+  }
+}

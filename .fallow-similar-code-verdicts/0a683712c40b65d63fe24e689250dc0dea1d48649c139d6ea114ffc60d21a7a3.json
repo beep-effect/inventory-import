@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0a683712c40b65d63fe24e689250dc0dea1d48649c139d6ea114ffc60d21a7a3",
+  "review_key": "similar-code:review:v1:a6285afc2af99f265ed315c7339e1ba3d035a19903c23e9ed92f64cec884807d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Badge is the generic kit badge primitive; FacetedBadge is the faceted filter's removable selection chip wrapper."
+}

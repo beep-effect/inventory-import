@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2f2f567cd696e1afe15aca043469372e09c8e60bd30694c75b52523df6da1657",
+  "review_key": "similar-code:review:v1:e4ab60bb16ede5933af64ca241d5e8bf1061c59cfe010d675262bf394da499f3",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "shapesCode namedStructs flags Schema.Struct values; typesNotDual flags two-value function types that are not dual. Only the offset scan shape is alike."
+}

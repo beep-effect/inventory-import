@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:63e2bba7bc8a210ac208ab70558137fe19e4274e3c3ddc54b9d8986d5b3e9a40",
+  "review_key": "similar-code:review:v1:03615444b6d278211ae1b1016dec192fe37dd9ac79abb4cad89e394f01c35cfc",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "failuresCode memberCall returns a call's member-expression callee, while loopLawsCode callOf returns any callee plus its unwrapped arguments; different results."
+}

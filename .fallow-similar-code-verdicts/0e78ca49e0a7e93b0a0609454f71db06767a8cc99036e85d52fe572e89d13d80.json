@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0e78ca49e0a7e93b0a0609454f71db06767a8cc99036e85d52fe572e89d13d80",
+  "review_key": "similar-code:review:v1:1e623a55e3faa1fcf22c359629dd52ba96d310b5d73ae82725e82b271b7ffbc5",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "nodeWalk builds a four-argument dual walker over one CST node with a flow flag, while childrenWalk builds a three-argument dual walker over a list of sibling nodes; the arities and signatures differ."
+}

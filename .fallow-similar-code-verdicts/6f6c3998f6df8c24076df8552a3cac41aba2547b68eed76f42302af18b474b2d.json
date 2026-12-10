@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6f6c3998f6df8c24076df8552a3cac41aba2547b68eed76f42302af18b474b2d",
+  "review_key": "similar-code:review:v1:f9f691169584c1bd4cde87fae904dbce650bf235eb391e6300abdee381a917a5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Rematch columnAt returns the column a field read at a change (or none when unknown); matchedAfter only answers whether the field was re-matched after it."
+}

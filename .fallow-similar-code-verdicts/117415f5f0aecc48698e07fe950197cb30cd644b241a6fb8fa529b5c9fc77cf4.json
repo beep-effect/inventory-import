@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:117415f5f0aecc48698e07fe950197cb30cd644b241a6fb8fa529b5c9fc77cf4",
+  "review_key": "similar-code:review:v1:d4a8d636ccadacdea3114b09dbb918de9e596ee5e590371a482e41b257e2f764",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "afterHeld retries a held undo and calls afterHeldRowUndo for a row's undo. Caller and callee."
+}

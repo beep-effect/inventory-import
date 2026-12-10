@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e39e4b512dc1e82a9595e5cdd24ad72a7bebf9882f0f53f190d55fd82427a9cc",
+  "review_key": "similar-code:review:v1:afe720b17677cf3feed325dc277cdb14d2415ac39f245e56c50515c7a68c501b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The kit's FilterFieldSelector drives TanStack Table; @inventory/data-table's FilterFieldSelector drives the schema-driven table package's own query and view state. Different packages and state models."
+}

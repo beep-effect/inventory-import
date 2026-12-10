@@ -62,6 +62,7 @@ import { bare } from "./idiomsCode.ts"
 import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
 import {
+  calledAs,
   child,
   declarationOf,
   isNode,
@@ -309,12 +310,6 @@ const isMemberOf = (input: {
     O.exists(child(node, "property"), (name) => nameOf(name) === property)
   )
 }
-
-/** Whether a callee is an identifier named one of `names`. */
-const calledAs =
-  (names: ReadonlyArray<string>) =>
-  (callee: unknown): boolean =>
-    isNode(callee) && callee.type === syntaxNodeTypes.Identifier && A.contains(names, nameOf(callee))
 
 /** Whether a callee makes an atom per key: `perKey`, `family`, or the member of a namespace or `Atom` by that name. */
 const isKeyed = ({ makers, callee }: { readonly makers: Makers; readonly callee: unknown }): boolean =>

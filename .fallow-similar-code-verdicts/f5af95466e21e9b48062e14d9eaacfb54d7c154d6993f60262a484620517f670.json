@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f5af95466e21e9b48062e14d9eaacfb54d7c154d6993f60262a484620517f670",
+  "review_key": "similar-code:review:v1:bc23d6540266de2b222d8015419267fae4827731be032b671e235d06908a2d96",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "SemVer.sort and SemVer.rsort are two public statics that sort by SemVer.Order ascending and by its flip descending; each is one call and they return opposite orders."
+}

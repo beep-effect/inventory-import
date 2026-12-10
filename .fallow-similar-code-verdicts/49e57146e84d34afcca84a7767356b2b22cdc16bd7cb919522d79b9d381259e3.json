@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:49e57146e84d34afcca84a7767356b2b22cdc16bd7cb919522d79b9d381259e3",
+  "review_key": "similar-code:review:v1:005bc1d67e2bcc03603f313414205379b4dafade46e056ae765d3147842379fe",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "stepBare handles unquoted shell characters, separators and word boundaries; stepQuoted handles closing quotes and double-quoted escapes."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5d8905c1c11abf706a526af17faa14dc5da1a92ccb3fb81ce4fee649f7f75d4c",
+  "review_key": "similar-code:review:v1:f6083c3356c6dbbdacfa9cf71b3bc3bcd7c2321cdc987c6f086be61eb723c7cb",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "plainHelpersNotDual and htmlViewHelperOffsets are distinct passes of the dual law."
+}

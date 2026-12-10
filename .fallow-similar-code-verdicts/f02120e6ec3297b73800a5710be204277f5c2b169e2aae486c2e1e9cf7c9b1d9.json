@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f02120e6ec3297b73800a5710be204277f5c2b169e2aae486c2e1e9cf7c9b1d9",
+  "review_key": "similar-code:review:v1:60e8168c515af7a16a636045efa128634ccd13943b52a1821ef7f9ecb6fee991",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "PlanCheck.test matchesStdio checks a stdio MCP entry with command docker and args; matchesOpenCode checks an OpenCode local entry whose command array starts with docker. Two config formats."
+}

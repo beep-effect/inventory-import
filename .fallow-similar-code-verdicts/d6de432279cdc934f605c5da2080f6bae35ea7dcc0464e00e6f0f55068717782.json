@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d6de432279cdc934f605c5da2080f6bae35ea7dcc0464e00e6f0f55068717782",
+  "review_key": "similar-code:review:v1:c70c7190fea787ef531a5f1a45c9e37f7ced824d4f007208f5fca7eb800cd30d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.AnImportIsOpenedAgainOnlyByReopen requires a closed import to become open only by ReopenImport from Imported or TakenBack; Acting.isOneChangeMore requires the import open before and after with changes raised by one (a conjunction, false on a closed import). Different predicates: the lower-case side is a shared guard or rule builder already written once for the rules that use it, not a copy of the other."
+}

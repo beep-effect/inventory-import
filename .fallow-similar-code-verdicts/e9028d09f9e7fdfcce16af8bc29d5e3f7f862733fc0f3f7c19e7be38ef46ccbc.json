@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e9028d09f9e7fdfcce16af8bc29d5e3f7f862733fc0f3f7c19e7be38ef46ccbc",
+  "review_key": "similar-code:review:v1:e795db967fd07e107e722aede20bd44fe02ffc5cf1a508a8fefbdbd66b03a277",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "promiseCode importedNames returns every import's local names, while literalCaseCode importedAs returns the local names of one module's namespace or one named import."
+}

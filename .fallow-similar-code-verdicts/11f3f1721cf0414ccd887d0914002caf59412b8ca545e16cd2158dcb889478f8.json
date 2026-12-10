@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:11f3f1721cf0414ccd887d0914002caf59412b8ca545e16cd2158dcb889478f8",
+  "review_key": "similar-code:review:v1:0d10cd03dde68cecfba594c73b7745078ab7b38afcf4665fba5e17dc218db4b3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "Dialog and DialogTrigger are two parts of dialog.tsx: Dialog renders <DialogPart>; DialogTrigger renders <DialogTriggerPart>. Each is the kit's one public name for its own part, with its own props type; one generic wrapper for both would hide them."
+}

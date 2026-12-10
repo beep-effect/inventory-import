@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b88644948362b0f1e37f9673e16d44059f4e0e0e1de6a93c396349a29c58425b",
+  "review_key": "similar-code:review:v1:fad40165d872a58033d0bad92f065f2a1ef50235a85bdafe915579880f286c01",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "effectImportsCode boundNames returns non-Effect import locals and top-level declared names, while promiseCode importedNames returns every import's local names only."
+}

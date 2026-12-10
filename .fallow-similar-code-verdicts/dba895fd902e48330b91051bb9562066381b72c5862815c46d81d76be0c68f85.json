@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:dba895fd902e48330b91051bb9562066381b72c5862815c46d81d76be0c68f85",
+  "review_key": "similar-code:review:v1:9e2e1e78220420fc20ef5af31014facc37b8972f610b50860174f17e95caa9ae",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "consumeMeta clears pending and outer metadata after they are applied, while composeNewlineChild records that a newline followed pending metadata and advances the cursor."
+}

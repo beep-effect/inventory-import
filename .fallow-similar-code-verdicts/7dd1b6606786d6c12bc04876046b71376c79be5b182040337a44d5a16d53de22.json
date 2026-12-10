@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7dd1b6606786d6c12bc04876046b71376c79be5b182040337a44d5a16d53de22",
+  "review_key": "similar-code:review:v1:a9721bab4419412c7458e053bd65e22c083d6443c27bce6f58589c60fe7c4cdf",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "failuresCode memberCall gives a call's member callee. shapesCode chainRoot walks a call chain down to the module and member at its root. One callee against a chain root."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:208dac568802408b5897edec4d29dc96df5950c57306f18ea7a3a6bf0b3d6a09",
+  "review_key": "similar-code:review:v1:1b53e7c7e6d1f5171e563fc2d490edc227196d0a66c44e219bfa0ecef17a73e1",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "phrasingNodesIn recursively walks all blocks and nested phrasing containers across the document, while inlinesOf returns only the direct children of the first paragraph or heading."
+}

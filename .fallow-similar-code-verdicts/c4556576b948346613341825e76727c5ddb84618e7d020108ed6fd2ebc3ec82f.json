@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c4556576b948346613341825e76727c5ddb84618e7d020108ed6fd2ebc3ec82f",
+  "review_key": "similar-code:review:v1:bcf32f657f5a2a5143212f93087cfc3121b926e96c9366ebdb52c5044746d10b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "AvatarImage (avatar.tsx) renders `avatar-image` as <AvatarPrimitive.Image> with \"aspect-square size-full\"; Avatar (avatar.tsx) renders `avatar` as <AvatarPrimitive.Root> with \"group/avatar relative flex size-8\". Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
+}

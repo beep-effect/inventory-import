@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f0dcbd50e028fd22084394846f926523d4e14ced4ad0da87bf8eb714ce075bc4",
+  "review_key": "similar-code:review:v1:346ad2109e1c56f3fcc05c349ff73c1373e564a36d9ab9635746216b9fc4eda0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DecidingGroup.AGroupIsOneChange implies changes rise by one only when the import is open before and after (vacuously true when closed); Deciding.AndGetsTheNextNumber requires a recorded row act to raise the import's changes by one. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

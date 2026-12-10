@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b26be4027f8a8c9650e5fc5a599af25e8aafa47828fb2cf56d1dac2159f09e3c",
+  "review_key": "similar-code:review:v1:af1925b96c5701381707019ca8fa5eb7d0828629067f9604a2b29bf107f44d7b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "managed-section multilineBoundariesAndCrLfBreaks collects regex line-ending and CR/LF offsets including U+2028/U+2029; jsonl Line.split slices a string into UTF-8 byte-measured LineSlice objects."
+}

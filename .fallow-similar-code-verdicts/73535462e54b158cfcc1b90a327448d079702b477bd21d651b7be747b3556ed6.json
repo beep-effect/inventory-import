@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:73535462e54b158cfcc1b90a327448d079702b477bd21d651b7be747b3556ed6",
+  "review_key": "similar-code:review:v1:e54ec9303a22872fef01836953b119e3eac690a8e9a49f3f90536f979aff6492",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "shapesCode writtenEncodeds lists the names of exported schemas whose Encoded type is written out; schemaTypesBroken returns offsets of schemas missing type lines or with drifting ones, plus type-query checks."
+}

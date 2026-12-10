@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b78df835c93131369caf001df09a69db95ca9b9db7d4ee3d6e6d6f844e4579ef",
+  "review_key": "similar-code:review:v1:09e7edc7c3ec8ac14593d860d68fc3dcbb4841b87ecbc463eac10f591d8abe71",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "importTakeBack changedReplaced finds replaced items changed since (or kept) in the importReplaced table by revisionAfter; changedCreated finds created items with revision above 1 in the item table."
+}
