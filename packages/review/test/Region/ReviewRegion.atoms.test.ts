@@ -60,6 +60,7 @@ import { RowView } from "@inventory/review/Draft/values/RowView.value"
 import { Step } from "@inventory/review/Draft/values/Step.value"
 import { grid as gridAtom } from "@inventory/review/Grid/ReviewGrid.atoms"
 import { reasonColumn } from "@inventory/review/Grid/ReviewGrid.data"
+import { Place } from "@inventory/review/Queue/values/Place.value"
 import { Wanted } from "@inventory/review/Region/Moves.rules"
 import { preloadPhoneDrawer } from "@inventory/review/Region/PhoneDrawer.browser"
 import { regionLayout } from "@inventory/review/Region/RegionLayout.atoms"
@@ -680,6 +681,69 @@ describe("the review region's atoms", () => {
     passFrames()
   })
 
+  it("keeps a recorded bulk toast's undo until that step is last, and drops it once a newer step is in force", () => {
+    const presses: Array<HistoryPress> = []
+    const stacks = Atom.make(ReviewHistory.make({ undo: [], redo: [] }))
+    const onPress = Atom.writable(
+      () => undefined,
+      (_ctx, press: HistoryPress) => {
+        presses.push(press)
+      }
+    )
+    const history: HistoryBinding = { stacks, onPress }
+    const offered = (at: ReturnType<typeof onPage>) => {
+      const count = page.toasts.length
+      const group = firstGroup(at)
+      at.regionTable.run(Action.cases.AcceptGroup.make({ groupId: group.id, except: [] }), O.none())
+      expect(page.toasts).toHaveLength(count + 1)
+      const toast = page.toasts[count]
+      const act = at.acts[0]
+      assertDefined(toast)
+      assertDefined(act)
+      return {
+        toast,
+        group,
+        step: HistoryStep.make({ step: act.step, change: 1, label: "Accepted", kind: "Group", rows: group.rowIds })
+      }
+    }
+
+    const waiting = onPage({ ...startWorld, history })
+    const kept = offered(waiting)
+    kept.toast.undo()
+    kept.toast.undo()
+    expect(presses).toEqual([])
+    waiting.registry.set(stacks, ReviewHistory.make({ undo: [kept.step], redo: [] }))
+    expect(presses).toEqual([{ direction: "Undo", step: kept.step }])
+
+    const ready = onPage({ ...startWorld, history })
+    const shown = offered(ready)
+    ready.registry.set(stacks, ReviewHistory.make({ undo: [shown.step], redo: [] }))
+    shown.toast.undo()
+    expect(presses).toEqual([
+      { direction: "Undo", step: kept.step },
+      { direction: "Undo", step: shown.step }
+    ])
+
+    const older = HistoryStep.make({ step: "older-step", change: 2, label: "Older", kind: "Row", rows: ["row-1"] })
+    const behind = Atom.make(ReviewHistory.make({ undo: [older], redo: [] }))
+    const heldBack = onPage({ ...startWorld, history: { stacks: behind, onPress } })
+    const buried = offered(heldBack)
+    buried.toast.undo()
+    expect(presses).toHaveLength(2)
+    heldBack.registry.set(behind, ReviewHistory.make({ undo: [older, buried.step], redo: [] }))
+    heldBack.registry.set(behind, ReviewHistory.make({ undo: [buried.step], redo: [] }))
+    expect(presses).toHaveLength(2)
+
+    const left = onPage({ ...startWorld, history })
+    const gone = offered(left)
+    gone.toast.undo()
+    assertDefined(left.leave)
+    left.leave()
+    left.registry.set(stacks, ReviewHistory.make({ undo: [gone.step], redo: [] }))
+    expect(presses).toHaveLength(2)
+    passFrames()
+  })
+
   it("steps to the next problem and back, and enters a folded kind at its last row when stepping backward", () => {
     const kind = ProblemKind.make({ id: "ask", label: "Ask", tone: "Decision", fixable: true })
     const rows = A.map(["first", "second", "last"], (id, index) =>
@@ -1149,6 +1213,58 @@ describe("a phone queue's atoms", () => {
     const next = at.registry.get(queue.card)
     expect(next.key).not.toBe(key)
     expect(next.moved).toBe(true)
+  })
+
+  it("opens a tab at its first card and keeps how many rows a plain list draws", () => {
+    const ask = ProblemKind.make({ id: "ask", label: "Ask", tone: "Decision", fixable: true })
+    const row = (input: { readonly id: string; readonly line: number; readonly blocked: boolean }) =>
+      ReviewRow.make({
+        id: input.id,
+        line: input.line,
+        cells: { name: input.id },
+        standing: ReviewRow.standingOf(
+          Problem.makeOption({
+            kind: ask.id,
+            answer: { kind: "Type", column: "name" },
+            ...(input.blocked ? { tone: O.some("Blocker") } : {})
+          })
+        )
+      })
+    const needs = ["n1", "n2", "n3"]
+    const blocked = ["b1", "b2", "b3", "b4"]
+    const at = onPage({
+      kinds: [ask],
+      rows: [
+        ...A.map(needs, (id, index) => row({ id, line: index + 2, blocked: false })),
+        ...A.map(blocked, (id, index) => row({ id, line: index + 10, blocked: true }))
+      ]
+    })
+    expect(at.registry.get(at.region.filter)).toBe("Needs")
+    const queue = makeQueue(at.region)
+    at.release.push(at.registry.mount(queue.card), at.registry.mount(queue.decisions))
+    const ids = () =>
+      A.map(at.registry.get(queue.decisions), (entry) =>
+        Entry.match(entry, {
+          Group: ({ group }) => group.id,
+          Row: ({ view }) => view.row.id,
+          Kind: () => "",
+          Rest: () => ""
+        })
+      )
+    expect(ids()).toEqual(needs)
+    at.registry.set(queue.place, Place.make({ at: 2, shown: 12 }))
+    expect(at.registry.get(queue.card).key).toBe("n3")
+    expect(at.registry.get(queue.place)).toMatchObject({ at: 2, shown: 12 })
+
+    at.region.change(() => ({ picked: O.some("Cannot") }))
+    expect(at.registry.get(at.region.filter)).toBe("Cannot")
+    expect(ids()).toEqual(blocked)
+    expect(at.registry.get(queue.place)).toMatchObject({ at: 0, shown: 12 })
+    expect(at.registry.get(queue.card).key).toBe("b1")
+
+    at.region.change(() => ({ picked: O.some("Needs") }))
+    expect(at.registry.get(queue.place)).toMatchObject({ at: 0, shown: 12 })
+    expect(at.registry.get(queue.card).key).toBe("n1")
   })
 })
 

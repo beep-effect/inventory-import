@@ -531,11 +531,11 @@ describe("the jobs of the workflow", () => {
     expect(skippedFor({ plan: all, table: partitions, required: "Check" })).toBe("nothing")
   })
 
-  it("runs laws in `plan` for non-CLI scoped pull requests, and keeps the 5-runner `laws` matrix for CLI edits and merge groups", () => {
+  it("keeps the 5-runner `laws` matrix for code pull requests and merge groups", () => {
     const appChange = changeOf(["apps/inventory/src/web/main.tsx"])
     const appPlan = planFor({ event: "pull_request", change: appChange, table: partitions })
-    expect(runsLawsInPlan({ plan: appPlan, change: appChange })).toBe(true)
-    expect(jobsFor({ plan: appPlan, table: partitions, lawsInPlan: true })).not.toContain("laws")
+    expect(runsLawsInPlan({ plan: appPlan, change: appChange })).toBe(false)
+    expect(jobsFor({ plan: appPlan, table: partitions, lawsInPlan: false })).toContain("laws")
 
     const cliChange = changeOf(["packages/tooling/tool/cli/src/commands/Ci/Census.task.ts"])
     const cliPlan = planFor({ event: "pull_request", change: cliChange, table: partitions })
