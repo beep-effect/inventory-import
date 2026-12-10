@@ -38,3 +38,8 @@ description: The close lane checked steps 13, 17, 18, 19 and 20 against main, na
   "Unit of measure filter", View columns stays "View columns", and the console has no `[ui-sdk] select` warning.
   The same load still logs WebSocket handshake 400s for `ImportActs.watch`, `ImportStatus.watch` and
   `ImportStatus.events`. The lightweight Vite server has no Model Worker; the earlier QA note calls those expected.
+- The name change made `DataTableFacetedFilterContent` a new similar-code candidate against
+  `@inventory/data-table`'s `DataTableFacetedFilter` and against both packages' `SelectFilterValue`. Each pair
+  already had a related-but-distinct verdict under the previous review key. The new keys keep that judgment:
+  the schema-driven filter takes selected values and `onChange`, the kit chip writes a TanStack column filter,
+  and each `SelectFilterValue` writes one filter-menu row. Consolidating them is later table work.
