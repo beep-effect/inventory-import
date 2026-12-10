@@ -350,10 +350,10 @@ export const matrixFor = (input: {
  *
  * **Details**
  *
- * True on a pull request whose change was read, is not a run-everything plan (`leftOut` is non-empty), and does not
- * modify the CLI workspace (`@beep/repo-cli`, which invalidates every law task and takes ~20 minutes cold on one
- * runner). On those pull requests, `plan` runs the warm/scoped laws in 1–3 minutes before any heavy job takes a
- * runner; merge groups, pushes, nights, run-everything plans and CLI edits keep the 5-runner `laws` matrix.
+ * True on a documents-only pull request (change was read, `leftOut` is non-empty, and every left-out partition is
+ * `DocumentsOnly`). On a code pull request the law caches miss and running all five law partitions sequentially inside
+ * `plan` exceeds its 15-minute timeout, so code pull requests, merge groups, pushes and nights keep the 5-runner
+ * `laws` matrix.
  *
  * @category predicates
  */
@@ -361,7 +361,7 @@ export const runsLawsInPlan = (input: { readonly plan: CiPlan; readonly change: 
   input.plan.event === "pull_request" &&
   ChangeRead.guards.Read(input.change) &&
   A.isReadonlyArrayNonEmpty(input.plan.leftOut) &&
-  !A.some(input.change.changedFiles, Str.startsWith("packages/tooling/tool/cli/"))
+  A.every(input.plan.leftOut, (entry) => LeftOutReason.guards.DocumentsOnly(entry.reason))
 
 /**
  * The jobs of `ci.yml` a plan gives work, in the order `MatrixJob` lists them: a job it gives none is skipped by the

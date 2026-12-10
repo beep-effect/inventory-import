@@ -36,11 +36,6 @@ export const RehearsalModel = S.Literals(["Catalog", "Usage"]).pipe(
   withStatics((schema) => ({ is: S.is(schema) }))
 )
 
-/**
- * A native model namespace supported by the restore rehearsal.
- *
- * @category models
- */
 export type RehearsalModel = typeof RehearsalModel.Type
 
 export declare namespace RehearsalModel {
