@@ -494,6 +494,7 @@ export class LeftoverHost extends Context.Service<LeftoverHost, LeftoverHostShap
   }): Layer.Layer<LeftoverHost> =>
     Layer.sync(LeftoverHost, () => {
       const read: LeftoverHostShape["read"] = () => Effect.succeed(input.snapshot)
+      const readOwnFolders: LeftoverHostShape["readOwnFolders"] = Effect.succeed(input.snapshot)
       const endProcesses: LeftoverHostShape["endProcesses"] = (target) =>
         input.removed.pipe(
           Ref.update((lines) => [...lines, ...A.map(target.processes, (process) => `ended ${process.pid}`)]),
@@ -507,7 +508,7 @@ export class LeftoverHost extends Context.Service<LeftoverHost, LeftoverHostShap
         Ref.update(input.removed, (lines) => [...lines, `folder ${target.path}`])
       return LeftoverHost.of({
         read,
-        readOwnFolders: Effect.succeed(input.snapshot),
+        readOwnFolders,
         endProcesses,
         removeWorktree,
         removeFile,
