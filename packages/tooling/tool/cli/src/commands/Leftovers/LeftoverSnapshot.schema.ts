@@ -1,6 +1,7 @@
 /**
  * What `leftovers` reads of the host before it judges anything: every process with its command line and working
- * folder, every worktree git registers with what git says of it, and the turbo run records in each, at one moment.
+ * folder, every worktree git registers with what git says of it, the turbo run records in each, and the folders
+ * under each one's `workspaces` globs that hold no tracked file, at one moment.
  * `Leftovers.rules.ts` makes the rows from it with no further read, so a test gives it a fixture and the real host's
  * lines never enter one.
  *
@@ -218,12 +219,47 @@ export declare namespace SeenRunRecord {
 }
 
 /**
+ * One folder of a worktree that holds no tracked file
+ *
+ * **Details**
+ *
+ * A folder one of the root's `workspaces` globs names in a worktree, in which git tracks no file: the worktree, the
+ * folder, and every path in it that is no build output and inside none, each from the folder. A folder that holds only
+ * build outputs holds none.
+ *
+ * @category models
+ */
+export class SeenFolder extends S.Opaque<SeenFolder, { readonly brand: unique symbol }>()(
+  S.Struct({
+    worktree: S.String.pipe(S.annotateKey({ description: "The worktree the folder is in, absolute" })),
+    path: S.String.pipe(S.annotateKey({ description: "The folder, absolute" })),
+    holds: S.Array(S.String).pipe(
+      S.annotateKey({ description: "Each file or link in it outside the build outputs, from the folder" })
+    )
+  }).pipe($I.annotate("SeenFolder", { description: "One folder of a worktree that holds no tracked file" }))
+) {}
+
+export declare namespace SeenFolder {
+  /**
+   * `SeenFolder` as it is written.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly worktree: string
+    readonly path: string
+    readonly holds: ReadonlyArray<string>
+  }
+}
+
+/**
  * The host as leftovers read it at one moment
  *
  * **Details**
  *
  * What the rows are made from: when it was read, the host's uptime in seconds (none where `/proc/uptime` cannot be
- * read), the pid of the command reading it, every process, every worktree and every run record.
+ * read), the pid of the command reading it, every process, every worktree, every run record and every workspace
+ * folder without a tracked file.
  *
  * @category models
  */
@@ -237,7 +273,10 @@ export class LeftoverSnapshot extends S.Opaque<LeftoverSnapshot, { readonly bran
     self: Count0.pipe(S.annotateKey({ description: "The pid of the command that read it" })),
     processes: S.Array(SeenProcess).pipe(S.annotateKey({ description: "Every process" })),
     worktrees: S.Array(SeenWorktree).pipe(S.annotateKey({ description: "Every worktree git registers" })),
-    runRecords: S.Array(SeenRunRecord).pipe(S.annotateKey({ description: "Every file of each .turbo/runs" }))
+    runRecords: S.Array(SeenRunRecord).pipe(S.annotateKey({ description: "Every file of each .turbo/runs" })),
+    folders: S.Array(SeenFolder).pipe(
+      S.annotateKey({ description: "Every folder under a workspaces glob that holds no tracked file" })
+    )
   }).pipe($I.annotate("LeftoverSnapshot", { description: "The host as leftovers read it at one moment" }))
 ) {}
 
@@ -254,5 +293,6 @@ export declare namespace LeftoverSnapshot {
     readonly processes: ReadonlyArray<SeenProcess.Encoded>
     readonly worktrees: ReadonlyArray<SeenWorktree.Encoded>
     readonly runRecords: ReadonlyArray<SeenRunRecord.Encoded>
+    readonly folders: ReadonlyArray<SeenFolder.Encoded>
   }
 }

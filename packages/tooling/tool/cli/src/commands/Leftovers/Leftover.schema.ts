@@ -2,7 +2,8 @@
  * What the repository's commands left on this host, one row each, as `bun run beep leftovers` lists them: a dev stack
  * and the processes that run it, a worktree merged into `origin/main`, a worktree's old turbo run records. A row says
  * what it is, where, who owns it, how large and how old it is, what a removal would take and whether removal on
- * request may take it, with the reason in words either way.
+ * request may take it, with the reason in words either way. An orphaned package folder is a row too: what a checkout
+ * that took a package away left of it.
  *
  * **Details**
  *
@@ -37,11 +38,12 @@ const Pid = S.Int.check(S.isGreaterThanOrEqualTo(1))
  * **Details**
  *
  * The kind of a leftover: a dev stack (an `alchemy dev` and its sidecar, with their Node and workerd children), a
- * worktree merged into `origin/main`, or a worktree's turbo run records older than a week.
+ * worktree merged into `origin/main`, a worktree's turbo run records older than a week, or an orphaned package folder:
+ * a folder under one of the root's `workspaces` globs that holds no tracked file and no `package.json`.
  *
  * @category models
  */
-export const LeftoverKind = LiteralKit(["DevStack", "Worktree", "RunRecords"]).pipe(
+export const LeftoverKind = LiteralKit(["DevStack", "Worktree", "RunRecords", "OrphanFolder"]).pipe(
   $I.annotate("LeftoverKind", { description: "The kind of a leftover" })
 )
 
@@ -53,7 +55,7 @@ export declare namespace LeftoverKind {
    *
    * @category models
    */
-  export type Encoded = "DevStack" | "Worktree" | "RunRecords"
+  export type Encoded = "DevStack" | "Worktree" | "RunRecords" | "OrphanFolder"
 }
 
 /**
@@ -95,7 +97,8 @@ export declare namespace LeftoverProcess {
  * **Details**
  *
  * What a removal would take: a process group and the processes seen in it, which it ends; a worktree, which `git
- * worktree remove` takes without force; or files, which it deletes one by one.
+ * worktree remove` takes without force; files, which it deletes one by one; or a folder of a worktree, which it
+ * deletes whole once the folder is read again and still holds only build outputs.
  *
  * @category models
  */
@@ -107,7 +110,11 @@ export const LeftoverTarget = S.TaggedUnion({
     )
   },
   Worktree: { path: S.String.pipe(S.annotateKey({ description: "The worktree's folder, absolute" })) },
-  Files: { paths: S.Array(S.String).pipe(S.annotateKey({ description: "The files, absolute" })) }
+  Files: { paths: S.Array(S.String).pipe(S.annotateKey({ description: "The files, absolute" })) },
+  Folder: {
+    worktree: S.String.pipe(S.annotateKey({ description: "The worktree the folder is in, absolute" })),
+    path: S.String.pipe(S.annotateKey({ description: "The folder, absolute" }))
+  }
 }).pipe($I.annotate("LeftoverTarget", { description: "What a removal of a leftover would take" }))
 
 export type LeftoverTarget = typeof LeftoverTarget.Type
@@ -181,11 +188,34 @@ export declare namespace LeftoverTarget {
     }
   }
   /**
+   * The `Folder` case of `LeftoverTarget`.
+   *
+   * @category models
+   */
+  export type Folder = Extract<LeftoverTarget, { readonly _tag: "Folder" }>
+  /**
+   * The written form of the `Folder` case of `LeftoverTarget`.
+   *
+   * @category models
+   */
+  export namespace Folder {
+    /**
+     * The `Folder` case of `LeftoverTarget` as it is written.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "Folder"
+      readonly worktree: string
+      readonly path: string
+    }
+  }
+  /**
    * `LeftoverTarget` as it is written.
    *
    * @category models
    */
-  export type Encoded = Processes.Encoded | Worktree.Encoded | Files.Encoded
+  export type Encoded = Processes.Encoded | Worktree.Encoded | Files.Encoded | Folder.Encoded
 }
 
 /**
@@ -193,8 +223,9 @@ export declare namespace LeftoverTarget {
  *
  * **Details**
  *
- * `Removable`: what a dead process of this repository's own commands left, a worktree merged, clean and unused, or run
- * records older than a week; a removal takes it when asked. `Kept`: it may be in use or be another session's work,
+ * `Removable`: what a dead process of this repository's own commands left, a worktree merged, clean and unused, run
+ * records older than a week, or an orphaned package folder of build outputs no process works in; a removal takes it
+ * when asked, and git's hooks take the last without being asked. `Kept`: it may be in use or be another session's work,
  * so it is only listed, for a person to decide. The reason is a sentence either way.
  *
  * @category models
@@ -319,7 +350,8 @@ export declare namespace Leftover {
 const kindText: Record<LeftoverKind, string> = {
   DevStack: "dev stack",
   Worktree: "worktree",
-  RunRecords: "run records"
+  RunRecords: "run records",
+  OrphanFolder: "orphaned folder"
 }
 
 /** An age as the table says it, in its largest unit: 3 d, 5 h, 12 min, 40 s. */
