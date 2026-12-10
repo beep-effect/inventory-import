@@ -261,7 +261,7 @@ const reader = ({
 
   const browserGlobal = (node: ts.Expression): boolean => {
     const declarationFile = pathOf(checker.getSymbolAtLocation(node))
-    return declarationFile === "" || /\/lib\.dom\.d\.ts$/.test(declarationFile)
+    return Str.isEmpty(declarationFile) || /\/lib\.dom\.d\.ts$/.test(declarationFile)
   }
 
   /** Recognize the browser constructor by its binding, including a qualified reference. */
