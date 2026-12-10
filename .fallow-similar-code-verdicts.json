@@ -1802,6 +1802,42 @@
       "rationale": "DropdownMenuPortal (dropdown-menu.tsx) renders `dropdown-menu-portal` as <DropdownMenuPrimitive.Portal>; MenubarPortal (menubar.tsx) renders `menubar-portal` as <MenubarPrimitive.Portal>. The same Portal wrapper over two different primitives (DropdownMenuPrimitive.Portal, MenubarPrimitive.Portal), kept as shadcn ships them."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:cb32b9bbf6f9cb6ba5712ff489e580193a6ed9b9b0c94fe2e11693e3e868fe11",
+      "review_key": "similar-code:review:v1:cfe7147a0ac33de07c4be588ab4ee9886131798d3e7153f0f7e1b1055c9ed639",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "createdKey decodes a response body with Created.FromJson for /api-key/create; ceilingOf decodes a response body with Ceiling.FromJson for metadata ceiling assertions. Two tiny test response decoders bound to different schemas."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:23f0d44c138995b3f0348325bc84fb16fb88e22de1cd280074400c5885ef69b9",
+      "review_key": "similar-code:review:v1:ed1b7ef190e384038ccd1ac7678b46aa38b780e29553d7b0c90378001956d96d",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "makeAuthLayer builds a BetterAuth.layer on Alchemy's Memory(rows) with D1 store and issuer for API-key verification tests; Sso.slow.test.ts makeAuth constructs a raw betterAuth instance on Postgres store with trustedOrigins including the test IdP issuer and mayCreateAccount."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:804c40132a39ef3708b7034697a2b6ead6dba1b3a84a3cea69840849f48a80a3",
+      "review_key": "similar-code:review:v1:a4ab7ea2f3073833ead5cdbd887e257e6b8b9d9cfde2fcfe29b2e57f56c078ce",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "makeAuthLayer returns a BetterAuth Layer over Memory(rows) for organization key creation and verification; Passkey.slow.test.ts handler returns a raw betterAuth HTTP handler parameterized by AuthStore with passkeySite enabled to verify passkey relying-party options."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:e1d6bb354cfe836a2eb3a47863351148fbbebcc79f6edcdf6f2268383f37e9e7",
+      "review_key": "similar-code:review:v1:cfa96276d822221a758ee5f30c0991ac4dd01da46f990873e6ee263d7676dbe4",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "makeAuthLayer builds a BetterAuth.layer on Memory(rows) with no social providers for API-key tests; SocialSignIn.slow.test.ts makeAuth builds a raw betterAuth instance configured with Google/Microsoft OAuth providers and Google One Tap."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:14a34b74105bdff60294a6fbfd02396d6bc5c916bc827c3b77915840e2c187f5",
       "review_key": "similar-code:review:v1:62568876931e52d5a339a9f9707a433c9764c8976bba169193aaa138c42fe696",
       "candidate_worthy": true,
@@ -22986,42 +23022,6 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "encodeUsage encodes PROV Usage (activity -> entity with optional atTime); encodeAssociation encodes PROV Association (activity -> agent with optional hadPlan)."
-    },
-    {
-      "candidate_id": "similar-code:candidate:v1:cb32b9bbf6f9cb6ba5712ff489e580193a6ed9b9b0c94fe2e11693e3e868fe11",
-      "review_key": "similar-code:review:v1:cfe7147a0ac33de07c4be588ab4ee9886131798d3e7153f0f7e1b1055c9ed639",
-      "candidate_worthy": true,
-      "behaviorally_equivalent": false,
-      "refactor_safe": false,
-      "outcome": "related-but-distinct",
-      "rationale": "createdKey decodes a response body with Created.FromJson for /api-key/create; ceilingOf decodes a response body with Ceiling.FromJson for metadata ceiling assertions. Two tiny test response decoders bound to different schemas."
-    },
-    {
-      "candidate_id": "similar-code:candidate:v1:23f0d44c138995b3f0348325bc84fb16fb88e22de1cd280074400c5885ef69b9",
-      "review_key": "similar-code:review:v1:ed1b7ef190e384038ccd1ac7678b46aa38b780e29553d7b0c90378001956d96d",
-      "candidate_worthy": true,
-      "behaviorally_equivalent": false,
-      "refactor_safe": false,
-      "outcome": "related-but-distinct",
-      "rationale": "makeAuthLayer builds a BetterAuth.layer on Alchemy's Memory(rows) with D1 store and issuer for API-key verification tests; Sso.slow.test.ts makeAuth constructs a raw betterAuth instance on Postgres store with trustedOrigins including the test IdP issuer and mayCreateAccount."
-    },
-    {
-      "candidate_id": "similar-code:candidate:v1:804c40132a39ef3708b7034697a2b6ead6dba1b3a84a3cea69840849f48a80a3",
-      "review_key": "similar-code:review:v1:a4ab7ea2f3073833ead5cdbd887e257e6b8b9d9cfde2fcfe29b2e57f56c078ce",
-      "candidate_worthy": true,
-      "behaviorally_equivalent": false,
-      "refactor_safe": false,
-      "outcome": "related-but-distinct",
-      "rationale": "makeAuthLayer returns a BetterAuth Layer over Memory(rows) for organization key creation and verification; Passkey.slow.test.ts handler returns a raw betterAuth HTTP handler parameterized by AuthStore with passkeySite enabled to verify passkey relying-party options."
-    },
-    {
-      "candidate_id": "similar-code:candidate:v1:e1d6bb354cfe836a2eb3a47863351148fbbebcc79f6edcdf6f2268383f37e9e7",
-      "review_key": "similar-code:review:v1:cfa96276d822221a758ee5f30c0991ac4dd01da46f990873e6ee263d7676dbe4",
-      "candidate_worthy": true,
-      "behaviorally_equivalent": false,
-      "refactor_safe": false,
-      "outcome": "related-but-distinct",
-      "rationale": "makeAuthLayer builds a BetterAuth.layer on Memory(rows) with no social providers for API-key tests; SocialSignIn.slow.test.ts makeAuth builds a raw betterAuth instance configured with Google/Microsoft OAuth providers and Google One Tap."
     }
   ]
 }
