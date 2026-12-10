@@ -69,6 +69,7 @@ import { socialAuthOptions } from "./SocialSignIn.config.ts"
 import { ssoSession } from "./SsoSession.config.ts"
 import { isHandoffSession } from "./internal/handoffSession.ts"
 import { $I } from "./internal/identity.ts"
+import { OrganizationAuditHooks } from "./internal/organizationHooks.ts"
 
 /**
  * The configured sign-in address is invalid
@@ -682,7 +683,26 @@ export const authRules = (input: AuthRulesInput) => {
           }
         },
         organizationHooks: {
-          beforeAddMember: ({ member, user }) => hook(Effect.succeed({ data: { ...member, name: user.name } }))
+          beforeAddMember: ({ member, user }) => hook(Effect.succeed({ data: { ...member, name: user.name } })),
+          afterAddMember: ({ member, user }) =>
+            hook(
+              Effect.serviceOption(OrganizationAuditHooks).pipe(
+                Effect.flatMap(
+                  O.match({ onNone: () => Effect.void, onSome: (hooks) => hooks.onMemberAdded({ member, user }) })
+                )
+              )
+            ),
+          afterUpdateMemberRole: ({ member, previousRole, user }) =>
+            hook(
+              Effect.serviceOption(OrganizationAuditHooks).pipe(
+                Effect.flatMap(
+                  O.match({
+                    onNone: () => Effect.void,
+                    onSome: (hooks) => hooks.onMemberRoleUpdated({ member, previousRole, user })
+                  })
+                )
+              )
+            )
         },
         ...invitationSender(O.fromUndefinedOr(settings.outbound).pipe(O.flatten))
       }),

@@ -43,6 +43,7 @@ import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { MemberDirectoryD1 } from "./MemberDirectory.adapter.ts"
+import { ActingHeaders } from "./internal/actingHeaders.ts"
 import { $I } from "./internal/identity.ts"
 import { memberNowOf } from "./internal/sessionLookup.ts"
 
@@ -212,3 +213,14 @@ export const directoryFollowing = (current: () => MemberId) =>
 export const withTestUtils = <Rules extends { readonly plugins: NonNullable<BetterAuthOptions["plugins"]> }>(
   rules: Rules
 ) => ({ ...rules, plugins: [...rules.plugins, testUtils()] as const })
+
+/**
+ * Provides acting-person HTTP headers for an Effect under test so session-scoped Better Auth calls run with the
+ * caller's signed-in session.
+ *
+ * @category combinators
+ */
+export const withActingHeaders =
+  (headers: Headers) =>
+  <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A, E, Exclude<R, ActingHeaders>> =>
+    Effect.provideService(effect, ActingHeaders, headers)
