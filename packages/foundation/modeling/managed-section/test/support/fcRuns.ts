@@ -39,7 +39,8 @@ export const roundTrips: {
       const wire = yield* encode(sample)
       const roundTripped = yield* decode(wire)
       assertTrue(equivalent(roundTripped, sample))
-      assert.deepStrictEqual(yield* encode(roundTripped), wire)
+      const rewired = yield* encode(roundTripped)
+      assert.deepStrictEqual(rewired, wire)
     }),
     defaultRuns
   )
