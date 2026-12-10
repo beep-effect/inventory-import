@@ -15,6 +15,8 @@ import * as P from "effect/Predicate"
 import { cn } from "cn"
 import type * as React from "react"
 
+import type { Calculation } from "@beep/table-schema/Totals"
+
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -23,7 +25,6 @@ import {
   DropdownMenuTrigger
 } from "@inventory/ui/components/dropdown-menu"
 
-import type { Calculation } from "../table/Totals.ts"
 import { returnFocusInPlace } from "./FocusAfterDraw.runtime.ts"
 import { totalsWords } from "./TotalsWords.data.ts"
 

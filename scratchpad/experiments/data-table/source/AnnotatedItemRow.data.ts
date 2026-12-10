@@ -10,16 +10,17 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
+import { PropertyApiName } from "@beep/table-schema/Identifier"
+import { PropertyOrdering } from "@beep/table-schema/Ordering"
+import { ColumnAnnotation, annotateOptionalColumn, tableAnnotationFor } from "@beep/table-schema/TableAnnotations"
+import { CellName, ColumnDrawing, ColumnOpening, TableOpening } from "@beep/table-schema/TableDefinition"
+import { Day } from "@beep/table-schema/Value"
+
 import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import type { ColumnId } from "@inventory/catalog-web/Items/ItemColumnLayout.data"
 import { labels } from "@inventory/catalog-web/Items/ItemColumnLayout.data"
 
-import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
-import { PropertyOrdering } from "../core/Ordering/Ordering.model.ts"
-import { Day } from "../core/Value/Value.model.ts"
 import { $I } from "../internal/identity.ts"
-import { ColumnAnnotation, annotateOptionalColumn, tableAnnotationFor } from "../table/TableAnnotations.ts"
-import { CellName, ColumnDrawing, ColumnOpening, TableOpening } from "../table/TableDefinition.ts"
 import {
   inDollars,
   inItsUnit,

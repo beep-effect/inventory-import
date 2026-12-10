@@ -11,10 +11,20 @@ import * as S from "effect/Schema"
 
 import * as ReactDOMServer from "react-dom/server"
 
+import { ObjectTypeApiName, PropertyApiName } from "@beep/table-schema/Identifier"
+import {
+  CellName,
+  ColumnDrawing,
+  DefinitionNote,
+  DefinitionProblem,
+  DerivationName,
+  TableDefinition
+} from "@beep/table-schema/TableDefinition"
+
+import { itemsDefinitionJson } from "../../../../../packages/foundation/modeling/table-schema/test/TableDefinition.fixture.ts"
 import { itemsMetadata } from "../../DataTable.data.tsx"
 import { everyTypeKit, everyTypeMetadata } from "../../EveryType.data.tsx"
 import { itemsDerived } from "../../ItemsDerived.data.ts"
-import { ObjectTypeApiName, PropertyApiName } from "../../core/Identifier/Identifier.model.ts"
 import { $I } from "../../internal/identity.ts"
 import { experimentKit } from "../../kit/ExperimentKit.data.ts"
 import { ScratchItems } from "../../source/ScratchItems.query.ts"
@@ -24,16 +34,13 @@ import { Drawn, Kit } from "../../table/Kit.ts"
 import { Metadata } from "../../table/Metadata.ts"
 import { NamedCell } from "../../table/NamedCell.ts"
 import { Table, TableProblem } from "../../table/Table.ts"
-import {
-  CellName,
-  ColumnDrawing,
-  DefinitionNote,
-  DefinitionProblem,
-  DerivationName,
-  TableDefinition
-} from "../../table/TableDefinition.ts"
 import { Text } from "./Table.fixture.ts"
-import { EncodedFormatDrawing, itemsDefinitionJson } from "./TableDefinition.fixture.ts"
+
+// A format drawing whose rule is still in its encoded form, as a written definition holds it.
+const EncodedFormatDrawing = ColumnDrawing.cases.Format.mapFields(({ rule, ...fields }) => ({
+  ...fields,
+  rule: S.toEncoded(rule)
+}))
 
 const sameNames = S.toEquivalence(S.Array(S.String))
 const everyType = Result.getOrThrow(everyTypeMetadata)

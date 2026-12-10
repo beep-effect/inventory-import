@@ -14,9 +14,9 @@ import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
 import { englishUnitedStates, numberFormatter } from "@beep/locale/Formatters"
+import { NumericKind, PropertyTypeKind } from "@beep/table-schema/DataTypeValues"
+import type { PropertyType } from "@beep/table-schema/Property"
 
-import { NumericKind, PropertyTypeKind } from "../core/DataType/DataType.values.ts"
-import type { PropertyType } from "../core/Property/Property.model.ts"
 import { defaultLabel } from "../table/Label.rules.ts"
 import { cellWords } from "./CellWords.data.ts"
 import { countWithNoun } from "./CountPhrase.catalog.ts"

@@ -6,8 +6,9 @@ import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
 import * as O from "effect/Option"
 
+import { EditValue } from "@beep/table-schema/Edit"
+
 import { theirValue } from "../../primitives/CellEditor.rules.ts"
-import { EditValue } from "../../table/Edit.ts"
 
 describe("what the harness saves as someone else", () => {
   const decimal = EditValue.cases.Decimal.make({ value: BigDecimal.fromStringUnsafe("26.99") })

@@ -19,6 +19,9 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 
+import type { TableView } from "@beep/table-schema/TableView"
+import { ColumnPin, ColumnView } from "@beep/table-schema/TableView"
+
 import { itemsAround, itemsLayout } from "../../DataTable.data.tsx"
 import { everyTypeAround, everyTypeLayout } from "../../EveryType.data.tsx"
 import { $I } from "../../internal/identity.ts"
@@ -44,8 +47,6 @@ import {
   widthLeast,
   widthMost
 } from "../../table/TableView.rules.ts"
-import type { TableView } from "../../table/TableView.ts"
-import { ColumnPin, ColumnView } from "../../table/TableView.ts"
 
 class Gesture extends S.Opaque<Gesture, { readonly brand: unique symbol }>()(
   S.Struct({

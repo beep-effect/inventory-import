@@ -12,8 +12,10 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as TestSchema from "effect/testing/TestSchema"
 
+import { CellAt, EditProblem, EditValue, RecordKey } from "@beep/table-schema/Edit"
+import { PropertyApiName } from "@beep/table-schema/Identifier"
+
 import { itemsTable } from "../../DataTable.data.tsx"
-import { PropertyApiName } from "../../core/Identifier/Identifier.model.ts"
 import { DraftReading, Intent, Message, initial, update } from "../../primitives/CellEdit.state.ts"
 import type { KeyPress } from "../../primitives/EditKeys.rules.ts"
 import { doubleClickIntent, editIntent, editKeyOf, editorKeyOf, tabTarget } from "../../primitives/EditKeys.rules.ts"
@@ -25,7 +27,6 @@ import { isEditableElement } from "../../primitives/MenuKeys.rules.ts"
 import { itemReadingOf } from "../../source/ItemReadings.data.ts"
 import type { EditorKind } from "../../table/Edit.policy.ts"
 import { editorOf } from "../../table/Edit.policy.ts"
-import { CellAt, EditProblem, EditValue, RecordKey } from "../../table/Edit.ts"
 import { readingOf } from "../../table/EditReading.rules.ts"
 
 // A key pressed alone; a press with modifiers spreads this one and sets them.

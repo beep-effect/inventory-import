@@ -12,9 +12,9 @@ import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { CellAt, CellEdit, EditProblem, EditValue, Revision, SavedEdit } from "@beep/table-schema/Edit"
 
 import { $I } from "../internal/identity.ts"
-import { CellAt, CellEdit, EditProblem, EditValue, Revision, SavedEdit } from "../table/Edit.ts"
 
 // A problem as a field, keeping its brand: an annotated key of an opaque schema is typed as its struct.
 const problemKey = (description: string) => S.Opaque<EditProblem>()(EditProblem.annotateKey({ description }))

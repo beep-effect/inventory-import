@@ -2,7 +2,7 @@
 type: Goal
 title: Effect process exit codes
 description: Detect direct process exits, guide agents choosing how Effect reports a command outcome, and migrate the violations found by the check.
-status: active
+status: done
 from: explorations/ideal-architecture
 ---
 
@@ -53,11 +53,11 @@ for approval, registration and evaluation.
 
 ## Acceptance
 
-- [ ] A deterministic check in `bun run check` reports each violation with its file, line and suggested repair.
+- [x] A deterministic check in `bun run check` reports each violation with its file, line and suggested repair.
   Its tests cover the original fixture, permitted lookalikes and every supported syntax form.
-- [ ] The full scan passes after migration. The plan records the scanned revision, the findings and the disposition
+- [x] The full scan passes after migration. The plan records the scanned revision, the findings and the disposition
   of candidates that required inspection.
-- [ ] Invalid arguments return status 2 with empty stdout and stderr. An unrelated failure still produces its
+- [x] Invalid arguments return status 2 with empty stdout and stderr. An unrelated failure still produces its
   diagnostic. Subprocess tests cover both cases and both abrupt publication boundaries. Each additional migration
   has a regression check for its externally observable behavior.
 - [x] The [registered trait](../../.agents/traits/let-typed-failures-carry-exit-codes.md) has an approval decision and an entry in the trait standard.
@@ -68,4 +68,5 @@ for approval, registration and evaluation.
 - [Source covered by the law](../../explorations/ideal-architecture/decisions/2026-12-05-process-exits-scope.md)
 - [How a command outcome maps to an exit code](../../explorations/ideal-architecture/decisions/2026-12-05-process-exits-teardown.md)
 - [Invalid-argument output from the crash fixture](../../explorations/ideal-architecture/decisions/2026-12-05-process-exits-fixture-output.md)
+- [The guard runner as the law's one exception](../../explorations/ideal-architecture/decisions/2026-12-09-process-exits-guard-runner.md)
 - [Trait wording and registration](../../explorations/traits/decisions/2026-12-05-let-typed-failures-carry-exit-codes.md)
