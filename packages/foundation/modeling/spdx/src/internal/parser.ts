@@ -251,22 +251,24 @@ function punctuationToken(char: string): Token | undefined {
   return undefined
 }
 
-const scanMaximalIdStringAfterIdChar: {
+type TokenScanner = {
   (i: number, tokens: Array<Token>): (source: string) => number
   (source: string, i: number, tokens: Array<Token>): number
-} = dual(3, (source: string, i: number, tokens: Array<Token>): number => {
-  const n = source.length
-  let j = i + 1
-  while (j < n && isIdChar(Str.slice(j, j + 1)(source))) j++
-  const wholeToken = Str.slice(i, j)(source)
-  tokens.push({ type: keywordType(wholeToken), value: wholeToken })
-  return j
-})
+}
 
-const scanToken: {
-  (i: number, tokens: Array<Token>): (source: string) => number
-  (source: string, i: number, tokens: Array<Token>): number
-} = dual(3, (source: string, i: number, tokens: Array<Token>): number => {
+const scanMaximalIdStringAfterIdChar: TokenScanner = dual(
+  3,
+  (source: string, i: number, tokens: Array<Token>): number => {
+    const n = source.length
+    let j = i + 1
+    while (j < n && isIdChar(Str.slice(j, j + 1)(source))) j++
+    const wholeToken = Str.slice(i, j)(source)
+    tokens.push({ type: keywordType(wholeToken), value: wholeToken })
+    return j
+  }
+)
+
+const scanToken: TokenScanner = dual(3, (source: string, i: number, tokens: Array<Token>): number => {
   const char = Str.slice(i, i + 1)(source)
   const plusDetachedFromItsId = char === "+" && i > 0 && source[i - 1] === ONLY_TOKEN_SEPARATOR_ASCII_SPACE
   if (plusDetachedFromItsId) return REJECTED_INDEX
