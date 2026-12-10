@@ -58,8 +58,11 @@ file it applies the safe fixes and repairs the Effect imports, formats the file 
 with exit 2 what the defaults, shapes and idioms laws refuse in it ([laws](laws.md)). When it wrote more than
 formatting it says so ("The hook changed this file after your edit: …"), after any refusal and before the idioms
 hint: read the file again before the next edit, since an edit built on what you wrote will not match. Each call adds
-one line of counts, with no path or code, to `beep/edit-hook.ndjson` in the git common dir; `jq -c . "$(git rev-parse
---git-common-dir)/beep/edit-hook.ndjson"` reads it, and [laws](laws.md) has more queries.
+one line of counts, with no path or code, to `beep/edit-hook.ndjson` in the git common dir. The line names the
+harness (`BEEP_EDIT_HARNESS`, or `claude-code` when that is unset), the call's time (`ms.total`) and its peak memory
+when `/proc/self/status` gives one. `jq -c . "$(git rev-parse
+--git-common-dir)/beep/edit-hook.ndjson"` reads it, and [laws](laws.md) has more queries. `bun run beep check pressure`
+reads the record and `ci.yml`'s runs and prints each refusal.
 
 ## Query local telemetry from an agent
 

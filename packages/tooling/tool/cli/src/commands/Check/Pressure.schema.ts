@@ -1,0 +1,266 @@
+/**
+ * A refusal as the report measures it: which check, at which stage, in which harness, and the three times between
+ * the mistake being written and the agent reading the refusal.
+ *
+ * **Details**
+ *
+ * `written` and `read` are none when that instant is not known. A refusal read from a CI job has neither: the commit
+ * time is later than the write, and the job's end is when the check refused, not when a session read the log. The
+ * median is taken only over refusals that have both. `PressureHarness` is also the edit record's harness.
+ *
+ * @packageDocumentation
+ */
+
+import * as ByteSize from "effect/ByteSize"
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
+
+import { $I } from "../../internal/identity.ts"
+
+/**
+ * Where a check refused
+ *
+ * @category models
+ */
+// literal-case: the stage words the report prints (edit, commit, push, ci)
+export const PressureStage = LiteralKit(["edit", "commit", "push", "ci"]).pipe(
+  $I.annotate("PressureStage", { description: "Where a check refused" })
+)
+
+export type PressureStage = typeof PressureStage.Type
+
+export declare namespace PressureStage {
+  /**
+   * `PressureStage` as it is written.
+   *
+   * @category models
+   */
+  export type Encoded = "edit" | "commit" | "push" | "ci"
+}
+
+/**
+ * Which harness ran the check
+ *
+ * @category models
+ */
+// literal-case: the harness words of the edit record and of BEEP_EDIT_HARNESS
+export const PressureHarness = LiteralKit(["claude-code", "codex", "cursor", "junie", "grok"]).pipe(
+  $I.annotate("PressureHarness", { description: "Which harness ran the check" })
+)
+
+export type PressureHarness = typeof PressureHarness.Type
+
+export declare namespace PressureHarness {
+  /**
+   * `PressureHarness` as it is written.
+   *
+   * @category models
+   */
+  export type Encoded = "claude-code" | "codex" | "cursor" | "junie" | "grok"
+}
+
+/**
+ * A size in bytes a line holds as a number
+ *
+ * **Details**
+ *
+ * At most 2^53 - 1 bytes, so it is written back as it was read.
+ *
+ * @category models
+ */
+export const PeakBytes = S.ByteSizeFromNumber.check(
+  S.makeFilter((size: ByteSize.ByteSize) => O.isSome(ByteSize.toNumber(size)), {
+    expected: "a size of at most 2^53 - 1 bytes"
+  })
+).pipe($I.annotate("PeakBytes", { description: "A size in bytes a line holds as a number" }))
+
+export type PeakBytes = typeof PeakBytes.Type
+
+export declare namespace PeakBytes {
+  /**
+   * `PeakBytes` as it is written.
+   *
+   * @category models
+   */
+  export type Encoded = number
+}
+
+/** A count of zero or more. */
+const Count0 = S.Int.check(S.isGreaterThanOrEqualTo(0))
+
+const instant = (description: string) =>
+  S.DateTimeUtcFromString.pipe(S.annotateKey({ description }), S.OptionFromOptionalKey)
+
+/**
+ * One refusal
+ *
+ * **Details**
+ *
+ * The check that refused, the stage it ran at, the harness when one ran it, and when the mistake was written, when
+ * the check refused, and when the agent read that. A CI refusal leaves the harness, the write and the read empty.
+ *
+ * @category models
+ */
+export class Refusal extends S.Opaque<Refusal, { readonly brand: unique symbol }>()(
+  S.Struct({
+    check: S.NonEmptyString.pipe(S.annotateKey({ description: "The check that refused" })),
+    stage: PressureStage.pipe(S.annotateKey({ description: "The stage the check ran at" })),
+    harness: PressureHarness.pipe(
+      S.annotateKey({ description: "The harness that ran the check; none for a refusal read from CI" }),
+      S.OptionFromOptionalKey
+    ),
+    written: instant("When the mistake was written; none when that instant is not known"),
+    refused: S.DateTimeUtcFromString.pipe(S.annotateKey({ description: "When the check refused" })),
+    read: instant("When the agent read the refusal; none when that instant is not known")
+  }).pipe($I.annotate("Refusal", { description: "One refusal" }))
+) {}
+
+export declare namespace Refusal {
+  /**
+   * `Refusal` as it is written.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly check: string
+    readonly stage: PressureStage.Encoded
+    readonly harness?: PressureHarness.Encoded
+    readonly written?: string
+    readonly refused: string
+    readonly read?: string
+  }
+}
+
+/**
+ * How many of a window's late refusals one check accounts for
+ *
+ * @category models
+ */
+export class PressureShare extends S.Opaque<PressureShare, { readonly brand: unique symbol }>()(
+  S.Struct({
+    check: S.NonEmptyString.pipe(S.annotateKey({ description: "The check" })),
+    count: Count0.pipe(S.annotateKey({ description: "How many of the window's late refusals it accounts for" })),
+    of: Count0.pipe(S.annotateKey({ description: "How many late refusals the window holds" }))
+  }).pipe($I.annotate("PressureShare", { description: "How many of a window's late refusals one check accounts for" }))
+) {}
+
+export declare namespace PressureShare {
+  /**
+   * `PressureShare` as it is written.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly check: string
+    readonly count: number
+    readonly of: number
+  }
+}
+
+const duration = (description: string) =>
+  S.DurationFromMillis.pipe(S.annotateKey({ description }), S.OptionFromOptionalKey)
+
+/**
+ * The refusals of one window, and the late checks' median and 90th percentile
+ *
+ * **Details**
+ *
+ * The median and the 90th percentile are nearest rank over the late refusals that have both a write and a read, in
+ * milliseconds. A late refusal missing either end is counted in `lateIncomplete` and left out of both. `editP95` and
+ * `editPeak` are every edit call in the window, refused or not: the 95th percentile of the call's time, and the
+ * highest peak memory the record holds.
+ *
+ * @category models
+ */
+export class PressureReport extends S.Opaque<PressureReport, { readonly brand: unique symbol }>()(
+  S.Struct({
+    refusals: S.Array(Refusal).pipe(S.annotateKey({ description: "Each refusal in the window, oldest first" })),
+    lateComplete: Count0.pipe(
+      S.annotateKey({ description: "Late refusals with both a write and a read, the ones the median is taken over" })
+    ),
+    lateIncomplete: Count0.pipe(
+      S.annotateKey({ description: "Late refusals missing the write or the read, left out of the median" })
+    ),
+    lateMedian: duration(
+      "The median time from the write to the read over the complete late refusals; none when there are none"
+    ),
+    lateP90: duration("The 90th percentile of that time, by nearest rank; none when there are none"),
+    shares: S.Array(PressureShare).pipe(
+      S.annotateKey({ description: "Each late check's count of the window's late refusals, the largest first" })
+    ),
+    editCalls: Count0.pipe(S.annotateKey({ description: "Edit calls in the window, whatever they ended as" })),
+    editP95: duration("The 95th percentile of those calls' time; none when the window has no edit call"),
+    editPeak: PeakBytes.pipe(
+      S.annotateKey({ description: "The highest peak memory an edit call recorded; none when none was measured" }),
+      S.OptionFromOptionalKey
+    )
+  }).pipe(
+    $I.annotate("PressureReport", {
+      description: "The refusals of one window, and the late checks' median and 90th percentile"
+    })
+  )
+) {}
+
+export declare namespace PressureReport {
+  /**
+   * `PressureReport` as it is written.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly refusals: ReadonlyArray<Refusal.Encoded>
+    readonly lateComplete: number
+    readonly lateIncomplete: number
+    readonly lateMedian?: number
+    readonly lateP90?: number
+    readonly shares: ReadonlyArray<PressureShare.Encoded>
+    readonly editCalls: number
+    readonly editP95?: number
+    readonly editPeak?: number
+  }
+}
+
+/**
+ * A window's report, and whether every run in the window was read
+ *
+ * **Details**
+ *
+ * `complete` is false when the census's budget left runs unread. The median of a partial window is withheld: part of
+ * the runs would read as the whole. `note` says what was left.
+ *
+ * @category models
+ */
+export class PressureTake extends S.Opaque<PressureTake, { readonly brand: unique symbol }>()(
+  S.Struct({
+    report: PressureReport.pipe(S.annotateKey({ description: "The window's report" })),
+    complete: S.Boolean.pipe(S.annotateKey({ description: "Whether every run in the window was read" })),
+    note: S.String.pipe(
+      S.annotateKey({ description: "Why the window is partial; none when it was read whole" }),
+      S.OptionFromOptionalKey
+    )
+  }).pipe(
+    $I.annotate("PressureTake", { description: "A window's report, and whether every run in the window was read" })
+  )
+) {
+  static readonly FromJson = S.fromJsonString(PressureTake).pipe(
+    withStatics((codec) => ({
+      encodeEffect: S.encodeEffect(codec)
+    }))
+  )
+}
+
+export declare namespace PressureTake {
+  /**
+   * `PressureTake` as it is written.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly report: PressureReport.Encoded
+    readonly complete: boolean
+    readonly note?: string
+  }
+}

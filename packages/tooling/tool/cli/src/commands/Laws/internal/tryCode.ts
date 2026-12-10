@@ -456,6 +456,25 @@ export const isPipe = (callee: unknown): callee is Node =>
   O.exists(child(callee, "property"), (name) => nameOf(name) === "pipe")
 
 /**
+ * Whether a callee is an identifier named one of `names`; a member such as `x.expect` is not.
+ *
+ * **Example** (Matching a callee by its name)
+ *
+ * ```ts
+ * import { calledAs } from "./tryCode.ts"
+ *
+ * const callee = { type: "Identifier", name: "expect", start: 0, end: 6 }
+ * calledAs(["expect"])(callee) // => true
+ * ```
+ *
+ * @category predicates
+ */
+export const calledAs =
+  (names: ReadonlyArray<string>) =>
+  (callee: unknown): boolean =>
+    isNode(callee) && callee.type === syntaxNodeTypes.Identifier && A.contains(names, nameOf(callee))
+
+/**
  * ESTree node and comment types shared by parser readers.
  *
  * @category constants
