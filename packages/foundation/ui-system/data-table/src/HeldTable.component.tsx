@@ -493,6 +493,104 @@ const useResizeOf = <Row,>(input: {
   }
 }
 
+// Whether a query has any active filter, search, or range window.
+const isQueryFiltered = (query: TableQuery): boolean =>
+  O.isSome(query.where) || Str.isNonEmpty(query.search) || A.isReadonlyArrayNonEmpty(query.within)
+
+// The table's toolbar (search, quick facets, range strip, Sort/Filter/Group menus, View options).
+const DerivedToolbar = <Row,>(props: {
+  readonly binding: HeldTableBinding<Row>
+  readonly said: HeldTableBinding<Row>
+  readonly ordered: ReadonlyArray<ResolvedColumn<Row>>
+  readonly view: TableView
+  readonly opened: TableView
+  readonly filtered: boolean
+  readonly onResetQuery: () => void
+  readonly setView: (next: TableView) => void
+}) => {
+  const { binding, said, ordered, view, opened, filtered, onResetQuery, setView } = props
+  return (
+    <DataTableToolbar
+      search={<BoundSearch query={binding.query} placeholder={binding.words.search} working={binding.working} />}
+      filtered={filtered}
+      onReset={onResetQuery}
+      viewOptions={
+        <DataTableViewOptions
+          columns={A.filterMap(view.columns, (entry) =>
+            A.contains(binding.alwaysShown, entry.property)
+              ? Result.failVoid
+              : columnNamed(binding, entry.property).pipe(
+                  O.map((column) => ({
+                    id: entry.property,
+                    label: column.label,
+                    shown: !entry.hidden,
+                    run: runOf(view, opened, entry.property)
+                  })),
+                  Result.fromOption(() => undefined)
+                )
+          )}
+          onToggle={(id) =>
+            O.map(
+              A.findFirst(view.columns, (entry) => entry.property === id),
+              (entry) => setView(toggleColumn(view, entry.property))
+            )
+          }
+          onReorder={(listed) =>
+            O.map(
+              reorderColumns(
+                view,
+                opened,
+                A.map(listed, (id) => PropertyApiName.make(id))
+              ),
+              (next) => setView(next)
+            )
+          }
+          coverage={{
+            label: totalsWords.coverage,
+            on: view.coverage,
+            onSwitch: () => setView(switchCoverage(view))
+          }}
+          typeIcons={{
+            label: columnWords.typeIcons,
+            on: view.typeIcons,
+            onSwitch: () => setView(switchTypeIcons(view))
+          }}
+          {...(laidOutApart(view, opened) ? { onReset: () => setView(resetColumns(view, opened)) } : {})}
+        />
+      }
+    >
+      {A.map(binding.quickFacets, (property) => (
+        <QuickFacet key={property} binding={said} property={property} />
+      ))}
+      <HeldTableMenusRangeStrip table={binding} />
+      {/* Cards have no headings to sort by: on a phone the Sort menu orders them. */}
+      <HeldTableMenusSort table={{ ...binding, columns: ordered }} />
+      <HeldTableMenusFilter table={said} />
+      <HeldTableMenusGroup columns={ordered} view={binding.view} />
+    </DataTableToolbar>
+  )
+}
+
+// The empty row's content: either the table holds no rows at all, or the query matched none.
+const EmptyContent = (props: {
+  readonly held: number
+  readonly words: HeldTableWords
+  readonly query: TableQuery
+  readonly onClearSearch: () => void
+  readonly onReset: () => void
+}) =>
+  props.held === 0 ? (
+    props.words.none
+  ) : (
+    <NoMatch
+      words={props.words}
+      search={props.query.search}
+      filtered={O.isSome(props.query.where) || A.isReadonlyArrayNonEmpty(props.query.within)}
+      onClear={props.onClearSearch}
+      onReset={props.onReset}
+    />
+  )
+
 // The table over its rows, or on a phone its cards.
 const DerivedTable = <Row,>(props: {
   readonly binding: HeldTableBinding<Row>
@@ -541,7 +639,7 @@ const DerivedTable = <Row,>(props: {
         onSome: (key) => (O.contains(key.direction, "Desc") ? ("Desc" as const) : ("Asc" as const))
       }
     )
-  const filtered = O.isSome(query.where) || Str.isNonEmpty(query.search) || A.isReadonlyArrayNonEmpty(query.within)
+  const filtered = isQueryFiltered(query)
   const propertyHead = (at: {
     readonly slot: Placed<Row>
     readonly column: ResolvedColumn<Row>
@@ -637,79 +735,28 @@ const DerivedTable = <Row,>(props: {
     props.held === 0
       ? O.none()
       : O.some(
-          <DataTableToolbar
-            search={<BoundSearch query={binding.query} placeholder={binding.words.search} working={binding.working} />}
+          <DerivedToolbar
+            binding={binding}
+            said={said}
+            ordered={ordered}
+            view={view}
+            opened={opened}
             filtered={filtered}
-            onReset={() => setQuery(clearAll(query))}
-            viewOptions={
-              <DataTableViewOptions
-                columns={A.filterMap(view.columns, (entry) =>
-                  A.contains(binding.alwaysShown, entry.property)
-                    ? Result.failVoid
-                    : columnNamed(binding, entry.property).pipe(
-                        O.map((column) => ({
-                          id: entry.property,
-                          label: column.label,
-                          shown: !entry.hidden,
-                          run: runOf(view, opened, entry.property)
-                        })),
-                        Result.fromOption(() => undefined)
-                      )
-                )}
-                onToggle={(id) =>
-                  O.map(
-                    A.findFirst(view.columns, (entry) => entry.property === id),
-                    (entry) => setView(toggleColumn(view, entry.property))
-                  )
-                }
-                onReorder={(listed) =>
-                  O.map(
-                    reorderColumns(
-                      view,
-                      opened,
-                      A.map(listed, (id) => PropertyApiName.make(id))
-                    ),
-                    (next) => setView(next)
-                  )
-                }
-                coverage={{
-                  label: totalsWords.coverage,
-                  on: view.coverage,
-                  onSwitch: () => setView(switchCoverage(view))
-                }}
-                typeIcons={{
-                  label: columnWords.typeIcons,
-                  on: view.typeIcons,
-                  onSwitch: () => setView(switchTypeIcons(view))
-                }}
-                {...(laidOutApart(view, opened) ? { onReset: () => setView(resetColumns(view, opened)) } : {})}
-              />
-            }
-          >
-            {A.map(binding.quickFacets, (property) => (
-              <QuickFacet key={property} binding={said} property={property} />
-            ))}
-            <HeldTableMenusRangeStrip table={binding} />
-            {/* Cards have no headings to sort by: on a phone the Sort menu orders them. */}
-            <HeldTableMenusSort table={{ ...binding, columns: ordered }} />
-            <HeldTableMenusFilter table={said} />
-            <HeldTableMenusGroup columns={ordered} view={binding.view} />
-          </DataTableToolbar>
+            onResetQuery={() => setQuery(clearAll(query))}
+            setView={setView}
+          />
         )
   // The line under the toolbar: what the last save or undo did. Nothing, and no room, until the first.
   const lineBar = O.match(props.edit, { onNone: () => null, onSome: ({ kit }) => <EditLineBar kit={kit} /> })
-  const empty =
-    props.held === 0 ? (
-      binding.words.none
-    ) : (
-      <NoMatch
-        words={binding.words}
-        search={query.search}
-        filtered={O.isSome(query.where) || A.isReadonlyArrayNonEmpty(query.within)}
-        onClear={() => setQuery(setSearch(query, ""))}
-        onReset={() => setQuery(clearAll(query))}
-      />
-    )
+  const empty = (
+    <EmptyContent
+      held={props.held}
+      words={binding.words}
+      query={query}
+      onClearSearch={() => setQuery(setSearch(query, ""))}
+      onReset={() => setQuery(clearAll(query))}
+    />
+  )
   const drawnOf = (at: { readonly slot: HeldSlot<Row>; readonly row: Row }): React.ReactNode =>
     HeldSlot.$match(at.slot, {
       Display: ({ display }) => display.cell(at.row),
