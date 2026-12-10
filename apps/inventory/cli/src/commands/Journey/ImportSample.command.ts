@@ -20,7 +20,7 @@ import * as Str from "effect/String"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 
-import type { Page } from "playwright-core"
+import type { BrowserContext, Page } from "playwright-core"
 
 import { App } from "../../App.service.ts"
 import { CommandFailed } from "../../Cli.errors.ts"
@@ -44,19 +44,35 @@ import { threwLine } from "./Journey.rules.ts"
 import { Journey } from "./Journey.service.ts"
 import { noBrowser } from "./TwoReviewers.rules.ts"
 
-/** How long one step of the import has to show what the journey waits for. */
-const stepLimit = 60_000
+/**
+ * How long one step of the import has to show what the journey waits for.
+ *
+ * @category constants
+ */
+export const stepLimit = 60_000
 
-/** One promise of the page, failing as `StepThrew` with what it threw. */
-const step = <A>(run: Parameters<typeof Effect.promise<A>>[0]): Effect.Effect<A, StepThrew> =>
+/**
+ * One promise of the page, failing as `StepThrew` with what it threw.
+ *
+ * @category constructors
+ */
+export const step = <A>(run: Parameters<typeof Effect.promise<A>>[0]): Effect.Effect<A, StepThrew> =>
   Effect.tryPromise({ try: run, catch: StepThrew.fromCause })
 
-/** A screenshot of the whole page, written to the evidence folder under `name`. */
-const shot = (input: { readonly page: Page; readonly folder: string; readonly name: string }) =>
+/**
+ * A screenshot of the whole page, written to the evidence folder under `name`.
+ *
+ * @category constructors
+ */
+export const shot = (input: { readonly page: Page; readonly folder: string; readonly name: string }) =>
   step(() => input.page.screenshot({ path: `${input.folder}/${input.name}`, fullPage: true })).pipe(Effect.asVoid)
 
-/** The import played from the first screen to the Result step, reading each step's counts. */
-const play = Effect.fn("journey.importSample.play")(function* (input: {
+/**
+ * The import played from the first screen to the Result step, reading each step's counts.
+ *
+ * @category programs
+ */
+export const play = Effect.fn("journey.importSample.play")(function* (input: {
   readonly page: Page
   readonly origin: string
   readonly folder: string
@@ -72,7 +88,7 @@ const play = Effect.fn("journey.importSample.play")(function* (input: {
   yield* step(() => readLine.waitFor({ timeout: stepLimit }))
   const readText = yield* step(() => readLine.innerText()).pipe(Effect.map(spaced))
   const review = yield* step(() =>
-    page.getByRole("radiogroup", { name: "Show" }).getByRole("radio").allInnerTexts()
+    page.getByRole("group", { name: "Show", exact: true }).getByRole("button").allInnerTexts()
   ).pipe(Effect.map(countsOf))
   yield* shot({ page, folder, name: "02-review.png" })
   const nothing = nothingToImport(review)
@@ -111,32 +127,99 @@ const play = Effect.fn("journey.importSample.play")(function* (input: {
   }
 })
 
-/** Chromium on the running app, the import played, and the record written beside the screenshots. */
-const played = Effect.fn("journey.importSample.played")(function* (input: {
+/**
+ * What a journey on the running app stands on: the folder for its evidence, Chromium launched with one context (so a
+ * second page reads in the same signed-in session), its first page, and what any page threw.
+ *
+ * @category models
+ */
+export interface Opened {
+  readonly fs: FileSystem.FileSystem
+  readonly pages: BrowserContext
+  readonly page: Page
+  readonly problems: MutableRef.MutableRef<ReadonlyArray<string>>
+}
+
+/**
+ * Chromium launched on the running app, its evidence folder made, and the first line said: `name`, the browser, the
+ * origin and the folder.
+ *
+ * @category constructors
+ */
+export const opened = Effect.fn("journey.opened")(function* (input: {
+  readonly name: string
   readonly origin: string
   readonly folder: string
-}): Effect.fn.Return<Seen, StepThrew | JourneyFailed | BrowserMissing, Journey | FileSystem.FileSystem | Scope.Scope> {
+}): Effect.fn.Return<
+  Opened,
+  StepThrew | JourneyFailed | BrowserMissing,
+  Journey | FileSystem.FileSystem | Scope.Scope
+> {
   const journey = yield* Journey
   const fs = yield* FileSystem.FileSystem
   const executable = yield* journey.browser
   yield* fs.makeDirectory(input.folder, { recursive: true }).pipe(JourneyFailed.mapError())
   const browser = yield* journey.launched(executable)
-  const page = yield* step(() => browser.newPage({ viewport: { width: 1440, height: 900 } }))
+  const pages = yield* step(() => browser.newContext({ viewport: { width: 1440, height: 900 } }))
+  const page = yield* step(() => pages.newPage())
   const problems: MutableRef.MutableRef<ReadonlyArray<string>> = MutableRef.make([])
   page.on("pageerror", (error) => MutableRef.update(problems, A.append(threwLine(error))))
-  yield* Console.log(`import-sample  ${executable} ${browser.version()}, ${input.origin}, evidence in ${input.folder}`)
+  const version = browser.version()
+  yield* Console.log(`${input.name}  ${executable} ${version}, ${input.origin}, evidence in ${input.folder}`)
+  return { fs, pages, page, problems }
+})
+
+/** Chromium on the running app, the import played, and the record written beside the screenshots. */
+const played = Effect.fn("journey.importSample.played")(function* (input: {
+  readonly origin: string
+  readonly folder: string
+}): Effect.fn.Return<Seen, StepThrew | JourneyFailed | BrowserMissing, Journey | FileSystem.FileSystem | Scope.Scope> {
+  const { fs, page, problems } = yield* opened({ name: "import-sample", ...input })
   const seen = yield* play({ page, origin: input.origin, folder: input.folder, problems })
+  const record = A.join([...seenLines(seen), ...differences(seen)], "\n")
   yield* fs
     .writeFileString(`${input.folder}/record.json`, recordJson({ origin: input.origin, seen }))
     .pipe(JourneyFailed.mapError())
-  yield* fs
-    .writeFileString(`${input.folder}/record.txt`, `${A.join([...seenLines(seen), ...differences(seen)], "\n")}\n`)
-    .pipe(JourneyFailed.mapError())
+  yield* fs.writeFileString(`${input.folder}/record.txt`, `${record}\n`).pipe(JourneyFailed.mapError())
   return seen
 })
 
-/** A failure of the journey, as the last line says it. */
-const failLine = (words: string) => CommandFailed.make({ message: `import-sample FAIL  ${words}` })
+/**
+ * A journey played on the running app and judged: what it read, one line a step; each disagreement on standard error;
+ * and the last line, `<name> PASS  ...` or `<name> FAIL  ...`. It exits with 1 when something disagrees and when a
+ * step could not be taken.
+ *
+ * @category programs
+ */
+export const judged = Effect.fn("journey.judged")(function* <A>(input: {
+  readonly name: string
+  readonly origin: URL
+  readonly evidence: string
+  readonly played: (where: {
+    readonly origin: string
+    readonly folder: string
+  }) => Effect.Effect<A, StepThrew | JourneyFailed | BrowserMissing, Journey | FileSystem.FileSystem | Scope.Scope>
+  readonly lines: (seen: A) => ReadonlyArray<string>
+  readonly differences: (seen: A) => ReadonlyArray<string>
+  readonly passed: (seen: A) => string
+  readonly differ: (wrong: number) => string
+}): Effect.fn.Return<void, CommandFailed, App | FileSystem.FileSystem | Journey> {
+  const app = yield* App
+  const failLine = (words: string) => CommandFailed.make({ message: `${input.name} FAIL  ${words}` })
+  const folder = Str.startsWith("/")(input.evidence) ? input.evidence : app.file("..", "..", input.evidence)
+  const seen = yield* Effect.scoped(input.played({ origin: input.origin.origin, folder })).pipe(
+    Effect.catchTags({
+      BrowserMissing: (error) => Effect.fail(failLine(noBrowser(error.places))),
+      StepThrew: (error) => Effect.fail(failLine(Formatter.format(error.thrown))),
+      JourneyFailed: (error) => Effect.fail(failLine(error.message))
+    })
+  )
+  yield* Effect.forEach(input.lines(seen), (line) => Console.log(line), { concurrency: 1, discard: true })
+  const wrong = input.differences(seen)
+  yield* Effect.forEach(wrong, (line) => Console.error(line), { concurrency: 1, discard: true })
+  if (A.isReadonlyArrayNonEmpty(wrong)) return yield* failLine(input.differ(A.length(wrong)))
+  yield* Console.log(input.passed(seen))
+})
 
 /**
  * The journey played and judged: what each step showed, one line a step, each disagreement on standard error, and the
@@ -144,26 +227,16 @@ const failLine = (words: string) => CommandFailed.make({ message: `import-sample
  *
  * @category commands
  */
-export const importSample = Effect.fn("journey.importSample")(function* (input: {
-  readonly origin: URL
-  readonly evidence: string
-}): Effect.fn.Return<void, CommandFailed, App | FileSystem.FileSystem | Journey> {
-  const app = yield* App
-  const folder = Str.startsWith("/")(input.evidence) ? input.evidence : app.file("..", "..", input.evidence)
-  const origin = input.origin.origin
-  const seen = yield* Effect.scoped(played({ origin, folder })).pipe(
-    Effect.catchTags({
-      BrowserMissing: (error) => Effect.fail(failLine(noBrowser(error.places))),
-      StepThrew: (error) => Effect.fail(failLine(Formatter.format(error.thrown))),
-      JourneyFailed: (error) => Effect.fail(failLine(error.message))
-    })
-  )
-  yield* Effect.forEach(seenLines(seen), (line) => Console.log(line), { concurrency: 1, discard: true })
-  const wrong = differences(seen)
-  yield* Effect.forEach(wrong, (line) => Console.error(line), { concurrency: 1, discard: true })
-  if (A.isReadonlyArrayNonEmpty(wrong)) return yield* failLine(differWords(A.length(wrong)))
-  yield* Console.log(passedLine(seen))
-})
+export const importSample = (input: { readonly origin: URL; readonly evidence: string }) =>
+  judged({
+    name: "import-sample",
+    ...input,
+    played,
+    lines: seenLines,
+    differences,
+    passed: passedLine,
+    differ: differWords
+  })
 
 const origin = Flag.String("origin").pipe(
   Flag.withSchema(S.URLFromString),
