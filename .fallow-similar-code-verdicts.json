@@ -16713,6 +16713,24 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "issuerOf builds the Entra v2.0 issuer URL string from tenantId; oidcRegistration composes the full Better Auth /sso/register payload with skipDiscovery: true, explicit OAuth endpoints, PKCE and client credentials."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:ab763ed529426981aa616e24a042df4fbae131d2b0c58dfe8c56014897c215e6",
+      "review_key": "similar-code:review:v1:886afabb95a9fdc9e514df1709eaa212c266a92c111a5656b5a9758cf9181231",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Both start from authStartup and compose the shared plugin set. signIn builds the D1 Better Auth layer for the ordinary site (rate limit, reference page in development); trialSignIn builds the trial's PostgreSQL browser and directory drivers with the SCIM handoff to D1, the closed organization writes, the integration stage's plugin routes and the stage password rule. Their stores and handlers differ."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:ed7c1095bf66ff5c80578faad05f82a8da441f0295e97da80471be6eb6e0deb9",
+      "review_key": "similar-code:review:v1:ad89b4787d0b25998b73062202065818d727f23d553aa4a9f42c1b4b8fcfdce5",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "requestSession reads an already-resolved RequestSession from middleware context and falls back to input.auth.session; tracedSession implements BetterAuthShape['session'] inside the driver by invoking the raw Better Auth session lookup under a BetterAuth.session span, decoding via authSessionOf and recording auth.signed_in."
     }
   ]
 }

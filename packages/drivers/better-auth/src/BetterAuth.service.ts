@@ -636,7 +636,7 @@ export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($
     return {
       baseURL,
       // Settled once, where the settings enter: every MCP token is signed and checked against this origin.
-      issuer: O.getOrElse(baseURL, () => loopbackIssuer),
+      issuer: O.match(settings.publicUrl, { onNone: () => loopbackIssuer, onSome: (url) => url.origin }),
       secureCookies: O.match(settings.publicUrl, {
         onNone: () => settings.production,
         onSome: (url) => url.protocol === "https:"
@@ -672,7 +672,10 @@ export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($
    * A test stand-in for sign-in that does not configure its own database layer.
    */
   static readonly sessionsOnly = (lookup: BetterAuthShape["session"]): Layer.Layer<BetterAuth> =>
-    unmountedSessionLayer(Effect.map(BetterAuth.memoryApi, (api) => ({ session: lookup, api })))
+    BetterAuth.memoryApi.pipe(
+      Effect.map((api) => ({ session: lookup, api })),
+      unmountedSessionLayer
+    )
 
   /**
    * A session-reading Better Auth built on `@alchemy.run/better-auth` with `migrate: false` and no startup probe:
@@ -752,9 +755,7 @@ export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($
      */
     (
       options: (resolved: ResolvedAuth) => BetterAuthLayerOptions
-    ): (
-      settings: BetterAuthSettings
-    ) => Layer.Layer<BetterAuth, BetterAuthConfigError | BetterAuthError, AuthDatabase>
+    ): (settings: BetterAuthSettings) => Layer.Layer<BetterAuth, BetterAuthConfigError | BetterAuthError, AuthDatabase>
   } = dual(
     2,
     (
