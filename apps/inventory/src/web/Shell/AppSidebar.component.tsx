@@ -283,8 +283,6 @@ function UserMenuSettings({ offers }: UserMenuSettingsProps) {
   const openAccounts = useAtomSet(browserAccountsOpen)
   const openHandoff = useAtomSet(handoffOpen)
   const openUsername = useAtomSet(usernameSettingsOpen)
-  const openVerify = useAtomSet(verifyAddressOpen)
-  const openChangeEmail = useAtomSet(changeEmailOpen)
   return (
     <>
       {offers.authenticator ? (
@@ -294,10 +292,19 @@ function UserMenuSettings({ offers }: UserMenuSettingsProps) {
       <DropdownMenuItem onSelect={() => openAccounts(true)}>Accounts on this browser</DropdownMenuItem>
       <DropdownMenuItem onSelect={() => openHandoff(true)}>Sign in on another browser</DropdownMenuItem>
       <DropdownMenuItem onSelect={() => openUsername(true)}>Sign-in username</DropdownMenuItem>
-      {offers.emailCode ? <DropdownMenuItem onSelect={() => openVerify(true)}>Verify email</DropdownMenuItem> : null}
-      {offers.emailCode ? (
-        <DropdownMenuItem onSelect={() => openChangeEmail(true)}>Email address</DropdownMenuItem>
-      ) : null}
+      {offers.emailCode ? <UserMenuEmailSettings /> : null}
+    </>
+  )
+}
+
+/** The menu's email settings, offered where the site sends sign-in codes by email: verify it, or change it. */
+function UserMenuEmailSettings() {
+  const openVerify = useAtomSet(verifyAddressOpen)
+  const openChangeEmail = useAtomSet(changeEmailOpen)
+  return (
+    <>
+      <DropdownMenuItem onSelect={() => openVerify(true)}>Verify email</DropdownMenuItem>
+      <DropdownMenuItem onSelect={() => openChangeEmail(true)}>Email address</DropdownMenuItem>
     </>
   )
 }
