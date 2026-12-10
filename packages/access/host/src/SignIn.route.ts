@@ -19,10 +19,9 @@ import * as Headers from "effect/http/Headers"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
 
-import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2"
 import type { D1Database } from "@cloudflare/workers-types"
-import type { BetterAuthOptions } from "better-auth"
 
+import type { BetterAuthLayerOptions } from "@beep/better-auth/BetterAuth"
 import { BetterAuth } from "@beep/better-auth/BetterAuth"
 import type { AuthBackgroundTasks } from "@beep/better-auth/Hooks"
 import * as Span from "@beep/observability/Span"
@@ -35,8 +34,8 @@ import { Invariant } from "@inventory/kernel/Invariant"
 import { RequestSource } from "@inventory/kernel/SameOrigin"
 
 import { AuthStore, composeAuth } from "./AuthComposition.config.ts"
-import { authAdapterOptions, authDatabase } from "./AuthDatabase.config.ts"
-import { authOptions } from "./AuthOptions.config.ts"
+import { authDatabaseOver } from "./AuthDatabase.config.ts"
+import { authRules } from "./AuthOptions.config.ts"
 import { authPlugins } from "./AuthPlugins.config.ts"
 import { testAccountPassword } from "./TestAccounts.config.ts"
 import { authStartup } from "./internal/authStartup.ts"
@@ -65,7 +64,7 @@ export const signIn = (options: {
    * Serve Better Auth's OpenAPI document at /api/auth/open-api/generate-schema (AuthReference.config.ts), for the
    * API reference page: a development build only, where that page is. Off, the route answers 404.
    */
-  readonly configureReference: (options: BetterAuthOptions) => BetterAuthOptions
+  readonly configureReference: (options: BetterAuthLayerOptions) => BetterAuthLayerOptions
 }) =>
   Layer.unwrap(
     Effect.gen(function* () {
@@ -74,9 +73,7 @@ export const signIn = (options: {
       })
       const context = yield* Effect.context()
       return BetterAuth.layer(keys, (resolved) => {
-        const built = authOptions({
-          database: drizzleAdapter(authDatabase(options.database), authAdapterOptions),
-          secret: resolved.secret,
+        const built = authRules({
           baseURL: resolved.baseURL,
           // Secure cookies in a production build, unless the configured address is plain http (a private network
           // without TLS: a browser drops a Secure cookie there, and nobody could sign in); and under
@@ -115,7 +112,7 @@ export const signIn = (options: {
           })
         })
         return options.configureReference(composed)
-      })
+      }).pipe(Layer.provide(authDatabaseOver(Effect.succeed(options.database))))
     })
   )
 

@@ -15,15 +15,20 @@ import * as Redacted from "effect/Redacted"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as SecureRandom from "effect/crypto/SecureRandom"
+import * as Base64 from "effect/encoding/Base64"
 
+import type { DatabaseService as DatabaseShape } from "@alchemy.run/better-auth/Database"
+import { Database } from "@alchemy.run/better-auth/Database"
 import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2"
 import type { D1Database } from "@cloudflare/workers-types"
 import type { Pool } from "pg"
 
 import type { BetterAuthShape, ResolvedAuth } from "@beep/better-auth/BetterAuth"
-import { BetterAuth } from "@beep/better-auth/BetterAuth"
+import { BetterAuth, loopbackIssuer } from "@beep/better-auth/BetterAuth"
+import type { BetterAuthSettings } from "@beep/better-auth/BetterAuthConfig"
 import { BetterAuthError, BetterAuthOperation } from "@beep/better-auth/BetterAuthError"
 import type { AuthSession } from "@beep/better-auth/BetterAuthSession"
+import { AuthSecret, resolveAuthSecret } from "@beep/better-auth/BetterAuthSession"
 import type { D1Binding } from "@beep/d1/D1"
 import { D1 } from "@beep/d1/D1"
 
@@ -36,12 +41,17 @@ import { AccessAdaptersD1 } from "./Access.host.ts"
 import { accountRecovery } from "./AccountRecovery.config.ts"
 import type { AuthPluginDeclaration } from "./AuthComposition.config.ts"
 import { AuthStore, composeAuth } from "./AuthComposition.config.ts"
-import { authOptions } from "./AuthOptions.config.ts"
+import { authRules } from "./AuthOptions.config.ts"
 import { authPlugins } from "./AuthPlugins.config.ts"
 import { withAuthReference } from "./AuthReference.config.ts"
 import { applyDirectoryIntent, directoryPlugins } from "./DirectoryHandoff.adapter.ts"
 import { testAccountPassword } from "./TestAccounts.config.ts"
-import { directoryAdapterOptions, trialBrowserDatabase, trialDatabase } from "./TrialPostgres.config.ts"
+import {
+  directoryAdapterOptions,
+  postgresDatabaseOver,
+  trialBrowserDatabase,
+  trialDatabase
+} from "./TrialPostgres.config.ts"
 import { authStartup } from "./internal/authStartup.ts"
 
 /** Browser operations used by the existing-account trial. Access owns the product roster. */
@@ -143,6 +153,23 @@ const isDirectoryWrite = (input: { readonly request: Request; readonly response:
 const notServed = () => new Response(null, { status: 404 })
 const retryShortly = () => new Response(null, { status: 503, headers: { "retry-after": "1" } })
 
+const trialApiSecret = ({
+  keys,
+  random
+}: {
+  readonly keys: BetterAuthSettings
+  readonly random: SecureRandom.SecureRandom["Service"]
+}) =>
+  Effect.fromResult(resolveAuthSecret(keys)).pipe(
+    Effect.orDie,
+    Effect.flatMap(
+      AuthSecret.match({
+        Configured: ({ secret }) => Effect.succeed(secret),
+        Ephemeral: () => random.randomBytes(32).pipe(Effect.map((bytes) => Redacted.make(Base64.encode(bytes))))
+      })
+    )
+  )
+
 /**
  * Runs the installed SCIM plugin against the session view and applies acknowledged directory writes through
  * D1 Access. A failed handoff returns a retryable error while both Workers withhold the pending grant.
@@ -180,17 +207,20 @@ export const trialSignIn = (input: {
           typed
         })
       )
+      const browserPlugins = {
+        passkeySite: O.filter(settings.publicUrl, (site: URL) => site.protocol === "https:"),
+        challenge: input.challenge,
+        usernames,
+        signInCodes: input.delivery,
+        directory: O.none()
+      }
       /** The browser driver: the D1 session view, outbound codes and the browser's plugins. */
       const browserParts = (pool: Pool) => ({
         database: trialBrowserDatabase({ pool, binding: input.d1 }),
         outbound: input.delivery,
         plugins: {
-          recovery: accountRecovery({ pool, operators }),
-          passkeySite: O.filter(settings.publicUrl, (site: URL) => site.protocol === "https:"),
-          challenge: input.challenge,
-          usernames,
-          signInCodes: input.delivery,
-          directory: O.none()
+          ...browserPlugins,
+          recovery: accountRecovery({ pool, operators })
         },
         reference: input.pluginRoutes
       })
@@ -207,37 +237,55 @@ export const trialSignIn = (input: {
         },
         reference: false
       })
+      const composeOptions = (args: {
+        readonly resolved: Pick<ResolvedAuth, "baseURL" | "issuer" | "secureCookies">
+        readonly outbound: O.Option<SignInCodeDeliveryShape>
+        readonly plugins: {
+          readonly recovery?: AuthPluginDeclaration
+          readonly passkeySite: O.Option<URL>
+          readonly challenge: O.Option<AuthPluginDeclaration>
+          readonly usernames: O.Option<never> | typeof usernames
+          readonly signInCodes: O.Option<SignInCodeDeliveryShape>
+          readonly directory: O.Option<AuthPluginDeclaration>
+        }
+        readonly reference: boolean
+      }) => {
+        const rules = authRules({
+          baseURL: args.resolved.baseURL,
+          secureCookies: args.resolved.secureCookies,
+          rateLimit: true,
+          pwnedPasswordCheck: input.pluginRoutes,
+          mayCreateAccount: O.some(() => false),
+          passwordToVerify: verifiedPassword,
+          backgroundTasks: O.none(),
+          outbound: args.outbound,
+          logContext,
+          providers
+        })
+        const composed = composeAuth({
+          rules,
+          store: AuthStore.Enum.Postgres,
+          declared: authPlugins({
+            ...args.plugins,
+            operators,
+            issuer: args.resolved.issuer,
+            oneTap,
+            billing,
+            dub
+          })
+        })
+        return args.reference ? withAuthReference(composed) : composed
+      }
       const make = ({ pool, directory }: { readonly pool: Pool; readonly directory: boolean }) => {
         const parts = directory ? directoryParts(pool) : browserParts(pool)
-        return BetterAuth.layer(keys, (resolved: ResolvedAuth) => {
-          const rules = authOptions({
-            database: parts.database,
-            secret: resolved.secret,
-            baseURL: resolved.baseURL,
-            secureCookies: resolved.secureCookies,
-            rateLimit: true,
-            pwnedPasswordCheck: input.pluginRoutes,
-            mayCreateAccount: O.some(() => false),
-            passwordToVerify: verifiedPassword,
-            backgroundTasks: O.none(),
+        return BetterAuth.layer(keys, (resolved: ResolvedAuth) =>
+          composeOptions({
+            resolved,
             outbound: parts.outbound,
-            logContext,
-            providers
+            plugins: parts.plugins,
+            reference: parts.reference
           })
-          const composed = composeAuth({
-            rules,
-            store: AuthStore.Enum.Postgres,
-            declared: authPlugins({
-              ...parts.plugins,
-              operators,
-              issuer: resolved.issuer,
-              oneTap,
-              billing,
-              dub
-            })
-          })
-          return parts.reference ? withAuthReference(composed) : composed
-        })
+        ).pipe(Layer.provide(postgresDatabaseOver(parts.database)))
       }
       const authFor = (target: Parameters<typeof make>[0]) =>
         Layer.build(make(target)).pipe(
@@ -306,8 +354,33 @@ export const trialSignIn = (input: {
         return yield* settled({ pool, directory, request, response })
       }, Effect.scoped)
       const publicOrigin: BetterAuthShape["publicOrigin"] = O.map(settings.publicUrl, (url) => url.origin)
+      const issuer = O.match(settings.publicUrl, { onNone: () => loopbackIssuer, onSome: (url) => url.origin })
+      const secureCookies = O.match(settings.publicUrl, {
+        onNone: () => input.production,
+        onSome: (url) => url.protocol === "https:"
+      })
+      const browserDatabase = Layer.sync(Database, () => {
+        const provider: DatabaseShape["provider"] = "postgres"
+        const runtime: DatabaseShape["runtime"] = Effect.map(input.connection, (pool) =>
+          trialBrowserDatabase({ pool, binding: input.d1 })
+        )
+        return Database.of({ provider, runtime })
+      })
+      const random = Context.get(services, SecureRandom.SecureRandom)
+      const apiContext = yield* Layer.build(
+        BetterAuth.sessionsFrom({
+          ...composeOptions({
+            resolved: { baseURL: publicOrigin, issuer, secureCookies },
+            outbound: input.delivery,
+            plugins: browserPlugins,
+            reference: false
+          }),
+          secret: trialApiSecret({ keys, random })
+        }).pipe(Layer.provide(browserDatabase))
+      )
+      const api: BetterAuthShape["api"] = Context.get(apiContext, BetterAuth).api
       // The request opens the selected driver. Until then there is no registered route to report.
       const endpoint: BetterAuthShape["endpoint"] = () => "unknown"
-      return BetterAuth.of({ publicOrigin, handle, endpoint, session })
+      return BetterAuth.of({ publicOrigin, handle, endpoint, session, api })
     })
   )

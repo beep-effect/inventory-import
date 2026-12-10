@@ -11,6 +11,7 @@ import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2"
@@ -30,6 +31,7 @@ import { authPlugins } from "@inventory/access-host/AuthPlugins"
 import { AccessLive } from "@inventory/access-host/Host"
 import { SessionIdentityLive } from "@inventory/access-host/SessionIdentity"
 import { SessionLookupLive } from "@inventory/access-host/SessionLookup"
+import { postgresDatabaseOver } from "@inventory/access-host/TrialPostgres"
 import * as schema from "@inventory/access-host/TrialSchema"
 
 import { temporaryPostgres } from "../../cli/src/commands/Auth/TemporaryPostgres.resource.ts"
@@ -158,8 +160,11 @@ layer(NodeFileSystem.layer)("PostgreSQL SCIM on the site Worker", (it) => {
             production: false
           }),
           (resolved) =>
-            trialOptions({ database: adapter, secret: resolved.secret, baseURL: resolved.baseURL, directory })
-        ),
+            Struct.omit(
+              trialOptions({ database: adapter, secret: resolved.secret, baseURL: resolved.baseURL, directory }),
+              ["database", "secret"]
+            )
+        ).pipe(Layer.provide(postgresDatabaseOver(adapter))),
         models: ModelsInMemory,
         production: false,
         docs: false,
