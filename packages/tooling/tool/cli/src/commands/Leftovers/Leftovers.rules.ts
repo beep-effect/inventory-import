@@ -282,6 +282,24 @@ const usersOf = (input: {
   )
 }
 
+/** A merged worktree is kept when dirty, recently touched or unreadable. */
+const changesOrAgeStop = ({
+  snapshot,
+  worktree
+}: {
+  readonly snapshot: LeftoverSnapshot
+  readonly worktree: SeenWorktree
+}): O.Option<string> => {
+  if (O.isNone(worktree.changes)) return O.some("git status could not be read in it, so its changes are unknown")
+  if (worktree.changes.value > 0)
+    return O.some(`${worktree.changes.value} file${worktree.changes.value === 1 ? "" : "s"} changed or untracked in it`)
+  if (O.isNone(worktree.touched)) return O.some("when git last wrote to it could not be read")
+  const quiet = since({ now: snapshot.now, then: worktree.touched.value })
+  if (Duration.isLessThan(quiet, quietWorktreeAge))
+    return O.some(`git wrote to it ${Math.floor(Duration.toMinutes(quiet))} min ago, so it may be about to be used`)
+  return O.none<string>()
+}
+
 /** Why a merged worktree is kept, or none when removal on request may take it. */
 const keptBecause = (input: { readonly snapshot: LeftoverSnapshot; readonly worktree: SeenWorktree }) => {
   const { snapshot, worktree } = input
@@ -299,14 +317,7 @@ const keptBecause = (input: { readonly snapshot: LeftoverSnapshot; readonly work
         ", "
       )}${users.length > 3 ? ` and ${users.length - 3} more` : ""} work in it`
     )
-  if (O.isNone(worktree.changes)) return O.some("git status could not be read in it, so its changes are unknown")
-  if (worktree.changes.value > 0)
-    return O.some(`${worktree.changes.value} file${worktree.changes.value === 1 ? "" : "s"} changed or untracked in it`)
-  if (O.isNone(worktree.touched)) return O.some("when git last wrote to it could not be read")
-  const quiet = since({ now: snapshot.now, then: worktree.touched.value })
-  if (Duration.isLessThan(quiet, quietWorktreeAge))
-    return O.some(`git wrote to it ${Math.floor(Duration.toMinutes(quiet))} min ago, so it may be about to be used`)
-  return O.none<string>()
+  return changesOrAgeStop(input)
 }
 
 /** One merged worktree as a leftover. */
