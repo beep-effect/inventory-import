@@ -11,7 +11,6 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 
 import { Button } from "@inventory/ui/components/button"
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@inventory/ui/components/collapsible"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@inventory/ui/components/dialog"
 import { Field, FieldLabel } from "@inventory/ui/components/field"
 import { Input } from "@inventory/ui/components/input"
@@ -71,7 +70,8 @@ export function BrowserHandoffDialog() {
 }
 
 /**
- * The receiving browser asks for an explicit sign-in before it redeems the entered code.
+ * The receiving browser asks for an explicit sign-in before it redeems the entered code. It is the sign-in page's
+ * handoff view, reached by "Use a handoff code", where it is the only action, so its button is the filled one.
  *
  * @category constructors
  */
@@ -79,48 +79,39 @@ export function BrowserHandoffSignIn() {
   const submit = useAtomSet(redeemHandoff)
   const result = useAtomValue(redeemHandoff)
   return (
-    <Collapsible>
-      <CollapsibleTrigger asChild>
-        <Button type="button" variant="outline">
-          Use a handoff code
-        </Button>
-      </CollapsibleTrigger>
-      <CollapsibleContent>
-        <form
-          className="mt-3 grid gap-3"
-          onSubmit={(event) => {
-            event.preventDefault()
-            const form = event.currentTarget
-            const code = readHandoff(form)
-            if (O.isSome(code)) {
-              form.reset()
-              submit(code.value.token)
-            }
-          }}
-        >
-          <Field>
-            <FieldLabel htmlFor="received-handoff">Code from your signed-in browser</FieldLabel>
-            <Input
-              id="received-handoff"
-              name="token"
-              type="password"
-              autoComplete="off"
-              autoCapitalize="none"
-              spellCheck={false}
-              minLength={32}
-              maxLength={32}
-              required
-            />
-            <p className="text-sm text-muted-foreground">Use a code you created yourself on this Inventory site.</p>
-          </Field>
-          <Button type="submit" variant="outline" disabled={result.waiting}>
-            Sign in with handoff code
-          </Button>
-          {AsyncResult.isFailure(result) ? (
-            <p role="alert">Could not sign in with that code. Create a new one in your signed-in browser.</p>
-          ) : null}
-        </form>
-      </CollapsibleContent>
-    </Collapsible>
+    <form
+      className="grid gap-3"
+      onSubmit={(event) => {
+        event.preventDefault()
+        const form = event.currentTarget
+        const code = readHandoff(form)
+        if (O.isSome(code)) {
+          form.reset()
+          submit(code.value.token)
+        }
+      }}
+    >
+      <Field>
+        <FieldLabel htmlFor="received-handoff">Code from your signed-in browser</FieldLabel>
+        <Input
+          id="received-handoff"
+          name="token"
+          type="password"
+          autoComplete="off"
+          autoCapitalize="none"
+          spellCheck={false}
+          minLength={32}
+          maxLength={32}
+          required
+        />
+        <p className="text-sm text-muted-foreground">Use a code you created yourself on this Inventory site.</p>
+      </Field>
+      <Button type="submit" disabled={result.waiting}>
+        Sign in with handoff code
+      </Button>
+      {AsyncResult.isFailure(result) ? (
+        <p role="alert">Could not sign in with that code. Create a new one in your signed-in browser.</p>
+      ) : null}
+    </form>
   )
 }
