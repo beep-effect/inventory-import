@@ -11333,6 +11333,15 @@
       "rationale": "routeOf chooses the source: the footer's sessions when it names any, else fromRegister; fromRegister reads only the register for units naming the pull request and says why the footer named nobody. One calls the other."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:5c64349422c63ec53f23d7d5a98cecfafb16c7acc896fef14e2760d7a458c3ee",
+      "review_key": "similar-code:review:v1:a7d4ac78e99bf83722552474fe7c12e9ca563876eb49ef1c67b0811d13479445",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "headline gives a session's title (thread title, else harness name, else untitled) for display; keyOf gives the key a footer line is found by (t3:<thread> else session:<id>), None when a session has neither. Both fall back from the thread to the harness, but over different fields and with different results."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:85e7067a3eaa6290a9b4c6d67043c801b1423f81257be88c5407f4cb78f10707",
       "review_key": "similar-code:review:v1:85189f598f9e7358083f27b217c89a477a560d5dbac6cfe2403586e8b707982c",
       "candidate_worthy": true,
