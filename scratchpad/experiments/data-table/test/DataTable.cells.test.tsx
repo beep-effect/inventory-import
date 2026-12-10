@@ -36,6 +36,7 @@ import type { ResolvedColumn } from "@inventory/data-table/Resolve.rules"
 import { searchColumnsOf } from "@inventory/data-table/Search.rules"
 import { day, when } from "@inventory/ui/Dates.rules"
 
+import { markup } from "../../../../packages/foundation/ui-system/data-table/test/Checks.fixture.ts"
 import { TablePreview } from "../../../../packages/foundation/ui-system/data-table/test/TablePreview.fixture.ts"
 import { inUom, itemsMetadata, itemsSearch, itemsTable, readableItemCodes } from "../DataTable.data.tsx"
 import { itemsDerived } from "../ItemsDerived.data.ts"
@@ -43,7 +44,6 @@ import { experimentKit } from "../kit/ExperimentKit.data.ts"
 import type { ItemRow } from "../source/ItemsSource.service.ts"
 import { ScratchItemsApi, scratchItemsLayer } from "../source/ScratchItems.layer.ts"
 import { fileSamples } from "../source/ScratchItems.query.ts"
-import { markup } from "./table/Checks.fixture.ts"
 
 // The moment every cell is drawn at.
 const now = DateTime.makeUnsafe("2024-01-04T10:00:00.000Z")

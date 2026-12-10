@@ -1,6 +1,6 @@
 /**
- * What several of the table's tests read their answers with: a drawn cell as the markup it shows, the refusals of a
- * derivation that failed, and a property check that held.
+ * What several of the table's tests read their answers with, the package's and the experiment's: a drawn cell as the
+ * markup it shows, the refusals of a derivation that failed, and a property check that held.
  *
  * @packageDocumentation
  */

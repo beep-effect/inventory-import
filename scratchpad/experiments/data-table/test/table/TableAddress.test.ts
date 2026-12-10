@@ -45,8 +45,8 @@ import {
 } from "@inventory/data-table/TableView.rules"
 import { calculationsOf } from "@inventory/data-table/TotalChoice.rules"
 
+import { passed } from "../../../../../packages/foundation/ui-system/data-table/test/Checks.fixture.ts"
 import { itemsLayout, itemsTable } from "../../DataTable.data.tsx"
-import { passed } from "./Checks.fixture.ts"
 
 const columns = Result.match(itemsTable, { onFailure: () => [], onSuccess: (table) => table.columns })
 const page = { prefix: "", columns }

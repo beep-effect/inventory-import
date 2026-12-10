@@ -9,9 +9,7 @@ import * as S from "effect/Schema"
 import { isTitleColumn, titleAt, titleColumnIn } from "@inventory/data-table/TitleColumn.rules"
 import { TitlePlace } from "@inventory/data-table/values/TitlePlace.value"
 
-const passed = <A, E>(result: Arbitrary.CheckResult<A, E>) => {
-  expect(Arbitrary.formatCheckFailure(result)).toBeUndefined()
-}
+import { passed } from "./Checks.fixture.ts"
 
 const drawn = (names: ReadonlyArray<string | undefined>) => A.map(names, O.fromUndefinedOr)
 

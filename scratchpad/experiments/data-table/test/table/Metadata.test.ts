@@ -27,10 +27,10 @@ import { Metadata } from "@inventory/data-table/Metadata.rules"
 import { ValueType, ValueTypes } from "@inventory/data-table/ValueType.rules"
 import { ValueTypeProblem } from "@inventory/data-table/values/ValueTypeProblem.value"
 
+import { refusals } from "../../../../../packages/foundation/ui-system/data-table/test/Checks.fixture.ts"
 import { $I } from "../../internal/identity.ts"
 import { catalogValueTypes } from "../../kit/CatalogValueTypes.data.ts"
 import { ScratchItems } from "../../source/ScratchItems.query.ts"
-import { refusals } from "./Checks.fixture.ts"
 
 // -----------------------------------------------------------------------------
 // What a test reads of a derived property

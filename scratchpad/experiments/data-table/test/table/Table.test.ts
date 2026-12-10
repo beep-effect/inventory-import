@@ -40,6 +40,7 @@ import { Table, TableProblem } from "@inventory/data-table/Table.rules"
 import { ValueType, ValueTypes } from "@inventory/data-table/ValueType.rules"
 import { ValueTypeProblem } from "@inventory/data-table/values/ValueTypeProblem.value"
 
+import { refusals } from "../../../../../packages/foundation/ui-system/data-table/test/Checks.fixture.ts"
 import type { Sku } from "../../../../../packages/foundation/ui-system/data-table/test/Table.fixture.ts"
 import {
   CentsType,
@@ -54,7 +55,6 @@ import {
 import { TablePreview } from "../../../../../packages/foundation/ui-system/data-table/test/TablePreview.fixture.ts"
 import { $I } from "../../internal/identity.ts"
 import { receivedDayType, unitCostType } from "../../kit/CatalogValueTypes.data.ts"
-import { refusals } from "./Checks.fixture.ts"
 
 // What a drawn cell reads, its tags left out: a plain-text cell carries its text on hover too.
 // The moment every cell is drawn at.
