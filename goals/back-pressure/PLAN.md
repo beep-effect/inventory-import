@@ -19,7 +19,7 @@ refusals by check, and is what every later step is compared with.
 | 2 | Laws by file at the edit: every law on check-selection's by-file list joins the edit stage under the ceiling, and a law of that list left out is refused | the laws' refusals read in seconds | step 0; check-selection step 3 | todo |
 | 3 | The type-check server: the schema of a question and an answer, the service contract, then one server a machine that the edit stage asks about the one file; its memory measured with several sessions | type errors read at the edit | step 0; Benjamin, for the measurement and the server's ceiling | todo |
 | 4 | The checks that read more than a file: each whole-tree law, the Fallow audit and the similar-code review, with what it can say at the edit or the commit under the ceiling, proved against the whole run, or the reason it stays in CI | the kinds that fail first most often, earlier or named | step 0's counts | todo |
-| 5 | The red job told: the failing job's refusal lines reach the session that owns the pull request, which asks GitHub nothing more for them | the two minutes between asks, and the read of a log, gone | step 0 | todo |
+| 5 | The red job told: the failing job's refusal lines reach the session that owns the pull request, which asks GitHub nothing more for them | the two minutes between asks, and the read of a log, gone | step 0 | doing [the red job told](history/2026-12-10-step-5.md) |
 | 6 | The "after" week against the line, the documents, and the closing note | the goal's proof | steps 1 to 5 | todo |
 
 ## Blocker

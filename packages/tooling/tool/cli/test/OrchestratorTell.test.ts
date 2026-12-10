@@ -1,0 +1,309 @@
+/**
+ * The orchestrator's tell: the lines that refused are cut from a job's log, a red job is told once and only while it
+ * is recent, a pass reads a bounded number of logs, the owner is the one `orchestrator route` finds, and only the
+ * holder's machine tells.
+ *
+ * @packageDocumentation
+ */
+
+import { describe, expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
+import * as Ref from "effect/Ref"
+import type * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
+import * as Str from "effect/String"
+import * as TestClock from "effect/testing/TestClock"
+
+import { CoreQuota } from "../src/commands/Ci/CensusQuota.schema.ts"
+import { RoleHolder, RoleRecord, RoleTip } from "../src/commands/Orchestrator/Role.schema.ts"
+import type { RoleStoreShape } from "../src/commands/Orchestrator/RoleStore.service.ts"
+import { RoleStore } from "../src/commands/Orchestrator/RoleStore.service.ts"
+import {
+  TELL_LINES,
+  TELL_LOG_READS,
+  newJobs,
+  readsAllowed,
+  recordAfter,
+  refusalLines,
+  tellLines,
+  toldJobOf
+} from "../src/commands/Orchestrator/Tell.rules.ts"
+import {
+  FailedJob,
+  OrchestratorTell,
+  TellDelivery,
+  TellPull,
+  ToldEntry
+} from "../src/commands/Orchestrator/Tell.schema.ts"
+import { orchestratorTell } from "../src/commands/Orchestrator/Tell.task.ts"
+import { TellGitHub } from "../src/commands/Orchestrator/TellGitHub.service.ts"
+import type { ThreadSendShape } from "../src/commands/Orchestrator/ThreadSend.service.ts"
+import { ThreadSend } from "../src/commands/Orchestrator/ThreadSend.service.ts"
+import { ThreadStart } from "../src/commands/Orchestrator/ThreadStart.service.ts"
+import type { ToldRecordShape } from "../src/commands/Orchestrator/ToldRecord.service.ts"
+import { ToldRecord } from "../src/commands/Orchestrator/ToldRecord.service.ts"
+import type { ThreadPost } from "../src/commands/Orchestrator/Wake.schema.ts"
+import { SessionFacts } from "../src/commands/Pr/Provenance.schema.ts"
+
+const now = DateTime.makeUnsafe("2026-12-10T12:00:00Z")
+
+const ciFile = ".github/workflows/ci.yml"
+
+/** A job of `ci.yml` that ended red on pull request `pull` some minutes before noon. */
+const failedJob = (ask: {
+  readonly pull: number
+  readonly jobId: number
+  readonly minutesAgo: number
+  readonly file: string
+}): FailedJob =>
+  FailedJob.make({
+    pull: ask.pull,
+    workflow: "CI",
+    file: ask.file,
+    runId: 9000 + ask.jobId,
+    jobId: ask.jobId,
+    job: "The root laws",
+    step: O.some("The root laws"),
+    endedAt: DateTime.subtract(now, { minutes: ask.minutesAgo })
+  })
+
+/** A job's log as GitHub serves it: a time stamp on every line, the step's echo in a group, then its output. */
+const log = A.join(
+  [
+    "2026-12-10T11:58:00.0000000Z ##[group]Run actions/checkout@v4",
+    "2026-12-10T11:58:00.1000000Z with: x",
+    "2026-12-10T11:58:00.2000000Z ##[endgroup]",
+    "2026-12-10T11:58:01.0000000Z checked out",
+    "2026-12-10T11:58:02.0000000Z ##[group]Run bun run check",
+    "2026-12-10T11:58:02.1000000Z \u001b[36;1mbun run check\u001b[0m",
+    "2026-12-10T11:58:02.2000000Z ##[endgroup]",
+    "2026-12-10T11:58:03.0000000Z laws:check",
+    "2026-12-10T11:58:04.0000000Z \u001b[31mempty-checks: src/a.ts:3 an empty check\u001b[0m",
+    "2026-12-10T11:58:05.0000000Z ##[error]Process completed with exit code 1.",
+    "2026-12-10T11:58:06.0000000Z ##[group]Run post checkout",
+    "2026-12-10T11:58:06.1000000Z cleaned"
+  ],
+  "\n"
+)
+
+describe("orchestrator tell's rules", () => {
+  it("cuts the failing step's output to its first error, without stamps, colours or the runner's echo", () => {
+    expect(refusalLines(log)).toStrictEqual([
+      "laws:check",
+      "empty-checks: src/a.ts:3 an empty check",
+      "##[error]Process completed with exit code 1."
+    ])
+  })
+
+  it("keeps the first lines of a long step and counts the rest", () => {
+    const long = A.join(
+      A.map(A.range(1, 100), (n) => `line ${n}`),
+      "\n"
+    )
+    const told = toldJobOf({ job: failedJob({ pull: 1, jobId: 1, minutesAgo: 1, file: ciFile }), log: long })
+    expect(A.length(told.lines)).toBe(TELL_LINES)
+    expect(A.head(told.lines)).toStrictEqual(O.some("line 1"))
+    expect(told.more).toBe(100 - TELL_LINES)
+  })
+
+  it("leaves out the step's environment and the lines that passed, and reads on to the step's last error", () => {
+    const laws = A.join(
+      [
+        "2026-12-10T18:10:12.0000000Z ##[group]Run bun run beep check laws",
+        "2026-12-10T18:10:12.1000000Z env:",
+        "2026-12-10T18:10:12.2000000Z   TURBO_TEAM: inventory",
+        "2026-12-10T18:10:12.3000000Z ##[endgroup]",
+        "2026-12-10T18:10:13.0000000Z ##[error]src/a.ts:1:13: Identifier `Digest` has already been declared",
+        "2026-12-10T18:10:14.0000000Z atom-names:check OK  every exported name is named for what it is",
+        "2026-12-10T18:10:14.1000000Z atom-names:check passed in 3.1 s",
+        "2026-12-10T18:10:15.0000000Z defaults:check FAIL  code that settles absence by itself",
+        "2026-12-10T18:10:15.1000000Z   src/b.ts:121  form ?? fallback",
+        "2026-12-10T18:10:16.0000000Z ##[error]Process completed with exit code 1.",
+        "2026-12-10T18:10:17.0000000Z ##[group]Run actions/upload-artifact@v7",
+        "2026-12-10T18:10:17.1000000Z ##[error]not this step's"
+      ],
+      "\n"
+    )
+    expect(refusalLines(laws)).toStrictEqual([
+      "##[error]src/a.ts:1:13: Identifier `Digest` has already been declared",
+      "defaults:check FAIL  code that settles absence by itself",
+      "  src/b.ts:121  form ?? fallback",
+      "##[error]Process completed with exit code 1."
+    ])
+  })
+
+  it("tells a job not told before that ended within the hour, oldest first, and never a hold", () => {
+    const pulls = [
+      TellPull.make({
+        number: 12,
+        body: "",
+        failed: [
+          failedJob({ pull: 12, jobId: 1, minutesAgo: 5, file: ciFile }),
+          failedJob({ pull: 12, jobId: 2, minutesAgo: 30, file: ciFile }),
+          failedJob({ pull: 12, jobId: 3, minutesAgo: 90, file: ciFile }),
+          failedJob({ pull: 12, jobId: 4, minutesAgo: 10, file: ciFile }),
+          failedJob({ pull: 12, jobId: 5, minutesAgo: 3, file: ".github/workflows/hold.yml" })
+        ]
+      })
+    ]
+    const told = [
+      ToldEntry.make({
+        jobId: 4,
+        pull: 12,
+        job: "The root laws",
+        endedAt: now,
+        toldAt: now,
+        outcome: "Sent"
+      })
+    ]
+    expect(A.map(newJobs({ pulls, told, now }), (job) => job.jobId)).toStrictEqual([2, 1])
+  })
+
+  it("reads at most its cap of logs, and never more than half the quota left", () => {
+    const quota = (remaining: number) => CoreQuota.make({ limit: 5000, remaining, resetsAt: now })
+    expect(readsAllowed({ wanted: 3, quota: quota(4000) })).toBe(3)
+    expect(readsAllowed({ wanted: 40, quota: quota(4000) })).toBe(TELL_LOG_READS)
+    expect(readsAllowed({ wanted: 40, quota: quota(9) })).toBe(4)
+    expect(readsAllowed({ wanted: 40, quota: quota(0) })).toBe(0)
+  })
+
+  it("records a job sent or unreachable, leaves a failed send for the next pass, and drops old lines", () => {
+    const jobs = [
+      failedJob({ pull: 1, jobId: 10, minutesAgo: 1, file: ciFile }),
+      failedJob({ pull: 2, jobId: 20, minutesAgo: 1, file: ciFile }),
+      failedJob({ pull: 3, jobId: 30, minutesAgo: 1, file: ciFile })
+    ]
+    const old = ToldEntry.make({
+      jobId: 5,
+      pull: 9,
+      job: "Fallow audit",
+      endedAt: DateTime.subtract(now, { hours: 50 }),
+      toldAt: DateTime.subtract(now, { hours: 49 }),
+      outcome: "Sent"
+    })
+    const kept = recordAfter({
+      kept: [old],
+      jobs,
+      deliveries: [
+        TellDelivery.cases.Sent.make({ pull: 1, threadId: "thread-one", jobs: [10] }),
+        TellDelivery.cases.SendFailed.make({ pull: 2, threadId: "thread-two", jobs: [20], said: "refused" }),
+        TellDelivery.cases.Unreachable.make({ pull: 3, jobs: [30], owner: "none found" })
+      ],
+      now
+    })
+    expect(A.map(kept, (entry) => [entry.jobId, entry.outcome])).toStrictEqual([
+      [10, "Sent"],
+      [30, "Unreachable"]
+    ])
+  })
+
+  it("says a refused send on standard error", () => {
+    const lines = tellLines(
+      OrchestratorTell.cases.Ran.make({
+        at: now,
+        deliveries: [TellDelivery.cases.SendFailed.make({ pull: 2, threadId: "thread-two", jobs: [20], said: "no" })],
+        waiting: 0
+      })
+    )
+    expect(A.map(lines, (line) => line.to)).toStrictEqual(["Out", "Err"])
+  })
+})
+
+/** The holder on `machine`, with a thread. */
+const recordOn = (machine: string): RoleRecord =>
+  RoleRecord.make({
+    version: 1,
+    generation: 2,
+    holder: RoleHolder.make({
+      session: SessionFacts.make({
+        threadId: O.some("thread-holder"),
+        sessionId: O.none(),
+        threadTitle: O.some("Holder"),
+        sessionName: O.none(),
+        harness: "ClaudeCode",
+        entrypoint: O.none(),
+        model: O.none()
+      }),
+      machine
+    }),
+    taken: "Claimed",
+    takenAt: now,
+    renewedAt: now,
+    released: false,
+    sweepMinutes: 30,
+    predecessor: O.none(),
+    register: []
+  })
+
+/** A pass at noon on `dankstation`, with one red job on pull request 12, whose body has no footer. */
+const passOn = Effect.fnUntraced(function* (
+  holder: string
+): Effect.fn.Return<
+  readonly [OrchestratorTell, ReadonlyArray<ThreadPost>, ReadonlyArray<ToldEntry>, number],
+  never,
+  Scope.Scope
+> {
+  yield* TestClock.setTime(DateTime.toEpochMillis(now))
+  const posts = yield* Ref.make(A.empty<ThreadPost>())
+  const written = yield* Ref.make(A.empty<ToldEntry>())
+  const logs = yield* Ref.make(0)
+  const send: ThreadSendShape["send"] = (post) => Ref.update(posts, A.append(post))
+  const tip = RoleTip.make({ commit: O.some("abc"), record: O.some(recordOn(holder)) })
+  const built = yield* Layer.build(
+    Layer.mergeAll(
+      Layer.mock(TellGitHub)({
+        failedJobs: Effect.succeed([
+          TellPull.make({
+            number: 12,
+            body: "No footer here",
+            failed: [failedJob({ pull: 12, jobId: 7, minutesAgo: 1, file: ciFile })]
+          })
+        ]),
+        jobLog: () => Ref.update(logs, (n) => n + 1).pipe(Effect.as(log)),
+        coreQuota: Effect.succeed(CoreQuota.make({ limit: 5000, remaining: 4000, resetsAt: now }))
+      }),
+      Layer.sync(RoleStore, () => {
+        const read: RoleStoreShape["read"] = Effect.succeed(tip)
+        const write: RoleStoreShape["write"] = () => Effect.void
+        return RoleStore.of({ read, write })
+      }),
+      Layer.sync(ThreadSend, () => ThreadSend.of({ send })),
+      Layer.mock(ThreadStart)({ machine: Effect.succeed("dankstation") }),
+      Layer.sync(ToldRecord, () => {
+        const read: ToldRecordShape["read"] = Effect.succeed(A.empty())
+        const write: ToldRecordShape["write"] = (entries) => Ref.set(written, entries)
+        return ToldRecord.of({ read, write })
+      })
+    )
+  )
+  const pass = yield* orchestratorTell({ dryRun: false }).pipe(Effect.provideContext(built), Effect.orDie)
+  return [pass, yield* Ref.get(posts), yield* Ref.get(written), yield* Ref.get(logs)] as const
+})
+
+describe("orchestrator tell", () => {
+  it.effect(
+    "reads nothing on a machine the holder does not run on",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Scope.Scope> {
+      const [pass, posts, , logs] = yield* passOn("beep-worker")
+      expect(OrchestratorTell.guards.Elsewhere(pass)).toBe(true)
+      expect(A.isReadonlyArrayEmpty(posts)).toBe(true)
+      expect(logs).toBe(0)
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "records a red job whose pull request names no owner as unreachable, and sends nothing",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Scope.Scope> {
+      const [pass, posts, written, logs] = yield* passOn("dankstation")
+      expect(OrchestratorTell.guards.Ran(pass)).toBe(true)
+      expect(A.isReadonlyArrayEmpty(posts)).toBe(true)
+      expect(logs).toBe(1)
+      expect(A.map(written, (entry) => [entry.jobId, entry.outcome])).toStrictEqual([[7, "Unreachable"]])
+      expect(A.some(tellLines(pass), (line) => Str.includes("no T3 thread to tell")(line.text))).toBe(true)
+    }, Effect.scoped)
+  )
+})

@@ -1,6 +1,7 @@
 /**
  * `orchestrator sweep --deliver`, `orchestrator timer install` and `orchestrator timer status`: the sweep sent to the
- * thread the role's record names, and the systemd user timer that runs that send every half hour.
+ * thread the role's record names, the systemd user timer that runs that send every half hour, and the one that runs
+ * `orchestrator tell` every minute.
  *
  * **Details**
  *
@@ -33,10 +34,11 @@ import { orchestratorSuccessor } from "./Successor.task.ts"
 import type { OrchestratorSweep } from "./Sweep.schema.ts"
 import { orchestratorSweep } from "./Sweep.task.ts"
 import type { SweepGitHub } from "./SweepGitHub.service.ts"
+import { tellService, tellUnit } from "./Tell.schema.ts"
 import type { ThreadSendShape } from "./ThreadSend.service.ts"
 import { ThreadSend } from "./ThreadSend.service.ts"
 import type { ThreadStart } from "./ThreadStart.service.ts"
-import { deliveryMessage, deliveryOf, fileStateLine, fileStateOf, timerFiles } from "./Wake.rules.ts"
+import { deliveryMessage, deliveryOf, fileStateLine, fileStateOf, tellTimerFiles, timerFiles } from "./Wake.rules.ts"
 import type { SweepTarget, TimerUnitFile } from "./Wake.schema.ts"
 import {
   OrchestratorDelivery,
@@ -131,7 +133,9 @@ const timerPlace = Effect.fn("Orchestrator.timerPlace")(function* (): Effect.fn.
   )
   const folder = repo.join(home, ".config", "systemd", "user")
   const setting = TimerSetting.make({ root: repo.root, t3Cli })
-  return A.map(timerFiles(setting), (unit) => Tuple.make(repo.join(folder, unit.name), unit))
+  return A.map(A.appendAll(timerFiles(setting), tellTimerFiles(setting)), (unit) =>
+    Tuple.make(repo.join(folder, unit.name), unit)
+  )
 })
 
 /** A unit file's text on disk, when there is one. */
@@ -186,11 +190,16 @@ const systemdShow = Effect.fn("Orchestrator.systemdShow")(function* (ask: {
 })
 
 /** What install runs after writing the files: systemd reads them again, and the timer is enabled and started. */
-const installCommands: ReadonlyArray<ReadonlyArray<string>> = [["daemon-reload"], ["enable", "--now", timerUnit]]
+const installCommands: ReadonlyArray<ReadonlyArray<string>> = [
+  ["daemon-reload"],
+  ["enable", "--now", timerUnit],
+  ["enable", "--now", tellUnit]
+]
 
 /**
- * `orchestrator timer install`: write the sweep's service and timer into the systemd user folder when they differ,
- * reload systemd and enable and start the timer; with `dryRun`, print both files and the commands and touch nothing.
+ * `orchestrator timer install`: write the sweep's and the tell's services and timers into the systemd user folder when
+ * they differ, reload systemd and enable and start both timers; with `dryRun`, print the files and the commands and
+ * touch nothing.
  *
  * @category programs
  */
@@ -235,5 +244,13 @@ export const orchestratorTimerStatus = Effect.fn("Orchestrator.timerStatus")(fun
     unit: timerService,
     properties: ["ActiveState", "Result", "ExecMainStatus", "ExecMainExitTimestamp"]
   })
-  return A.flatten([files, timer, service])
+  const tellTimer = yield* systemdShow({
+    unit: tellUnit,
+    properties: ["ActiveState", "LastTriggerUSec", "NextElapseUSecRealtime"]
+  })
+  const tell = yield* systemdShow({
+    unit: tellService,
+    properties: ["ActiveState", "Result", "ExecMainStatus", "ExecMainExitTimestamp"]
+  })
+  return A.flatten([files, timer, service, tellTimer, tell])
 })

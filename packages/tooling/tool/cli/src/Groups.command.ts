@@ -146,6 +146,8 @@ const whole = (call: Call) =>
       worker: Effect.promise(() => import("./commands/Cache/CacheWorker.service.ts")),
       roleStore: Effect.promise(() => import("./commands/Orchestrator/RoleStore.service.ts")),
       sweepGitHub: Effect.promise(() => import("./commands/Orchestrator/SweepGitHub.service.ts")),
+      tellGitHub: Effect.promise(() => import("./commands/Orchestrator/TellGitHub.service.ts")),
+      toldRecord: Effect.promise(() => import("./commands/Orchestrator/ToldRecord.service.ts")),
       threadSend: Effect.promise(() => import("./commands/Orchestrator/ThreadSend.service.ts")),
       threadStart: Effect.promise(() => import("./commands/Orchestrator/ThreadStart.service.ts")),
       guarding,
@@ -166,6 +168,8 @@ const whole = (call: Call) =>
           loaded.signals.ProcessSignals.layer,
           loaded.roleStore.RoleStore.layer,
           loaded.sweepGitHub.SweepGitHubLive,
+          loaded.tellGitHub.TellGitHubLive,
+          loaded.toldRecord.ToldRecord.layer,
           loaded.threadSend.ThreadSend.layer,
           loaded.threadStart.ThreadStart.layer,
           loaded.caching.TurboCache.layer,
@@ -445,6 +449,8 @@ const groups = {
           sources: Effect.promise(() => import("./commands/Pr/SessionSources.service.ts")),
           mergeGitHub: Effect.promise(() => import("./commands/Pr/MergeGitHub.service.ts")),
           sweepGitHub: Effect.promise(() => import("./commands/Orchestrator/SweepGitHub.service.ts")),
+          tellGitHub: Effect.promise(() => import("./commands/Orchestrator/TellGitHub.service.ts")),
+          toldRecord: Effect.promise(() => import("./commands/Orchestrator/ToldRecord.service.ts")),
           threadSend: Effect.promise(() => import("./commands/Orchestrator/ThreadSend.service.ts")),
           threadStart: Effect.promise(() => import("./commands/Orchestrator/ThreadStart.service.ts")),
           repo
@@ -458,6 +464,8 @@ const groups = {
             loaded.sources.SessionSourcesLive,
             loaded.mergeGitHub.MergeGitHubLive,
             loaded.sweepGitHub.SweepGitHubLive,
+            loaded.tellGitHub.TellGitHubLive,
+            loaded.toldRecord.ToldRecord.layer,
             loaded.threadSend.ThreadSend.layer,
             loaded.threadStart.ThreadStart.layer
           ).pipe(Layer.provideMerge(loaded.repo.Repo.layer()))

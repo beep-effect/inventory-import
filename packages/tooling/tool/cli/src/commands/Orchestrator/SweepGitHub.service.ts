@@ -99,8 +99,12 @@ class SweepThreadsAnswerOnWire extends S.Opaque<SweepThreadsAnswerOnWire, { read
   }).pipe($I.annotate("SweepThreadsAnswerOnWire", { description: "A page of the sweep's GraphQL answer" }))
 ) {}
 
-/** The lines `gh api --paginate --jq tojson` prints, one page of JSON each. */
-const pageLines = (said: string): ReadonlyArray<string> => pipe(said, Str.split("\n"), A.filter(Str.isNonEmpty))
+/**
+ * The lines `gh api --paginate --jq tojson` prints, one page of JSON each.
+ *
+ * @category getters
+ */
+export const pageLines = (said: string): ReadonlyArray<string> => pipe(said, Str.split("\n"), A.filter(Str.isNonEmpty))
 
 /** A page of the REST list of open pull requests, as one line of JSON. */
 const PullsPageFromJson = SweepPull.pipe(
