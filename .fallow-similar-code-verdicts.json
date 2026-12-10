@@ -22484,15 +22484,6 @@
       "rationale": "registryShortLabel takes a non-null string and emits compact slugs ('github', 'jsr'), whereas registryDisplayName accepts nullish strings and emits human display labels ('GitHub Packages', 'JSR')."
     },
     {
-      "candidate_id": "similar-code:candidate:v1:4150ec457fdb3e1ae3b788d921dac5484e21310c8ba5c38b8f44acb713c5a55e",
-      "review_key": "similar-code:review:v1:361e1df6f0355238cda30687919e1e79a852ff790eee7b935eeddf647adacec4",
-      "candidate_worthy": true,
-      "behaviorally_equivalent": true,
-      "refactor_safe": false,
-      "outcome": "intentional-duplication",
-      "rationale": "Each foundation modeling package keeps a one-line test/support/fcRuns.ts helper locally so packages stay self-contained without introducing a shared test-helper workspace package."
-    },
-    {
       "candidate_id": "similar-code:candidate:v1:75210af7574180e976accc2484d038323b700e10ca1783608db679abb43d0f64",
       "review_key": "similar-code:review:v1:b9e8d49c87e543e011c792445edc047baed9b1de2fa1d6026da831ea8793a2e3",
       "candidate_worthy": false,
