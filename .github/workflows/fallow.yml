@@ -5,8 +5,9 @@ name: Fallow
 # jobs of ci.yml since goals/check-relevance's step 4: its plan starts them, the review in the merge queue's groups
 # too, so a change that reaches no code takes no runner for them. A push to main writes the health badge to the `badges`
 # branch (decision 7), since the rule on main takes no commit but a pull request's. Each night, and on request, fallow's
-# mutation testing samples the two domain packages (decision 5; `beep-cli mutants` stays the gate) and similar-code
-# discovery runs over the repository (decision 6). Both keep their JSON as an artifact and never fail. The fallow
+# mutation testing samples the two domain packages (decision 5; `beep-cli mutants` stays the gate), similar-code
+# discovery runs over the repository (decision 6) and the complexity report lists every function over the limits. Each
+# keeps its JSON as an artifact and never fails. The fallow
 # version is the one the root's catalog pins, for the Action and for `bunx` alike. Telemetry is off everywhere.
 on:
   push:
@@ -14,6 +15,11 @@ on:
   schedule:
     - cron: "47 9 * * *"
   workflow_dispatch:
+    inputs:
+      complexity-only:
+        description: Run only the complexity report, to measure a branch
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -56,7 +62,7 @@ jobs:
 
   mutation:
     name: Fallow mutation sample, ${{ matrix.package }}
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !inputs.complexity-only)
     runs-on: ubuntu-latest
     timeout-minutes: 75
     strategy:
@@ -103,9 +109,36 @@ jobs:
           path: ${{ runner.temp }}/mutation.json
           if-no-files-found: warn
 
+  # Every function over the agreed limits (7 cyclomatic, 10 cognitive, from .fallowrc.jsonc), as fallow's JSON: the
+  # worklist of goals/fallow-burndown's step 6 and its closing measurement, kept as an artifact. It never fails. A
+  # dispatch with complexity-only runs it alone, to measure a branch.
+  complexity:
+    name: Fallow complexity report
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .tool-versions
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+      - run: bun install --frozen-lockfile
+      - name: Functions over the limits
+        continue-on-error: true
+        run: bunx fallow health --complexity --format json --quiet > "$RUNNER_TEMP/complexity.json"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: fallow-complexity
+          path: ${{ runner.temp }}/complexity.json
+          if-no-files-found: warn
+
   similar-code:
     name: Fallow similar code
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !inputs.complexity-only)
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
