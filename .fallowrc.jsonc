@@ -148,6 +148,8 @@
       "packages/foundation/modeling/utils/tsconfig.test.json",
       "packages/foundation/modeling/vocabulary/tsconfig.json",
       "packages/foundation/modeling/vocabulary/tsconfig.test.json",
+      "packages/foundation/modeling/workflow/tsconfig.json",
+      "packages/foundation/modeling/workflow/tsconfig.test.json",
       "packages/foundation/modeling/xlsx/tsconfig.json",
       "packages/foundation/modeling/xlsx/tsconfig.test.json",
       "packages/foundation/primitive/cli-help/tsconfig.json",
