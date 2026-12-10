@@ -933,6 +933,48 @@ const verifyEmptyDump = Effect.fn("Infra.verifyEmptyDump")(function* ({
   }
 })
 
+/** Publishes the validated file and reports its contents and retention advice. */
+const publishDump = Effect.fn("Infra.publishDump")(function* ({
+  artifact,
+  result,
+  tables,
+  source,
+  staging
+}: {
+  readonly artifact: PrivateDump
+  readonly result: DumpInspection
+  readonly tables: ReadonlyArray<string>
+  readonly source: { readonly label: string; readonly filename: string }
+  readonly staging: boolean
+}): Effect.fn.Return<void, DumpStopped, FileSystem.FileSystem | Workstation> {
+  const workstation = yield* Workstation
+  const fs = yield* FileSystem.FileSystem
+  // Linking publishes the validated inode atomically and refuses to replace an existing destination.
+  const saidFile = artifact.display(artifact.destination)
+  yield* fs.link(artifact.file, artifact.destination).pipe(
+    Effect.catchTag("PlatformError", (error) => {
+      const why = `${saidFile} could not be published: ${artifact.display(error.message)}`
+      return artifact.discard({ removed: `${why}. The temporary file was removed. No dump was taken.`, why })
+    })
+  )
+  return yield* Effect.forEach(
+    [
+      `A dump of ${source.label} is in ${saidFile}: ${result.rowCount} rows of ${A.length(tables)} tables, readable by you alone. Nothing was uploaded.`,
+      ...A.map(
+        result.overLimit,
+        ({ table, rows: long }) =>
+          `${long} rows of ${table} are longer than D1 loads back (${longestStatement} bytes a statement): use a transfer that preserves these rows before cutover.`
+      ),
+      "It holds no schema, no search index and no migrations' ledger: a new stage has those from its own deploy.",
+      staging
+        ? "It holds every person's email and password hash. Keep it private and retain it until transfer and recovery have been verified."
+        : `It holds every person's email and password hash. Delete it when it has served: rm ${saidFile}`
+    ],
+    workstation.say,
+    { concurrency: 1, discard: true }
+  )
+})
+
 /**
  * Takes the dump, or prints its steps.
  *
@@ -985,29 +1027,5 @@ export const databaseDump = Effect.fn("Infra.databaseDump")(function* (
   const result = yield* validateDump(transfer)
   if (result.rowCount === 0) yield* verifyEmptyDump(transfer)
 
-  const fs = yield* FileSystem.FileSystem
-  // Linking publishes the validated inode atomically and refuses to replace an existing destination.
-  const saidFile = artifact.display(artifact.destination)
-  yield* fs.link(artifact.file, artifact.destination).pipe(
-    Effect.catchTag("PlatformError", (error) => {
-      const why = `${saidFile} could not be published: ${artifact.display(error.message)}`
-      return artifact.discard({ removed: `${why}. The temporary file was removed. No dump was taken.`, why })
-    })
-  )
-  return yield* Effect.forEach(
-    [
-      `A dump of ${source.label} is in ${saidFile}: ${result.rowCount} rows of ${A.length(tables)} tables, readable by you alone. Nothing was uploaded.`,
-      ...A.map(
-        result.overLimit,
-        ({ table, rows: long }) =>
-          `${long} rows of ${table} are longer than D1 loads back (${longestStatement} bytes a statement): use a transfer that preserves these rows before cutover.`
-      ),
-      "It holds no schema, no search index and no migrations' ledger: a new stage has those from its own deploy.",
-      staging
-        ? "It holds every person's email and password hash. Keep it private and retain it until transfer and recovery have been verified."
-        : `It holds every person's email and password hash. Delete it when it has served: rm ${saidFile}`
-    ],
-    workstation.say,
-    { concurrency: 1, discard: true }
-  )
+  return yield* publishDump({ artifact, result, tables, source, staging })
 }, Effect.scoped)

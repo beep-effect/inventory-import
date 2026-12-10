@@ -1899,6 +1899,62 @@ export const scratchCheck: {
   })
 )
 
+/** Libraries that no other experiment needs after this one ends. */
+const leavingLibraries = ({
+  experiment,
+  state
+}: {
+  readonly experiment: Experiment
+  readonly state: Reading
+}): ReadonlyArray<string> => {
+  // The libraries only this experiment named go with it.
+  const own = O.match(experiment.note, { onNone: () => A.empty<string>(), onSome: (note) => note.libraries })
+  const librariesOf = (note: O.Option<Note>): ReadonlyArray<string> =>
+    O.match(note, { onNone: () => A.empty<string>(), onSome: (found) => found.libraries })
+  const others = A.flatMap(state.experiments, (one) => (one.slug === experiment.slug ? [] : librariesOf(one.note)))
+  return A.filter(own, (library) => !A.contains(others, library))
+}
+
+/** Appends the experiment's ending to the log, creating it when absent. */
+const appendEnding = Effect.fn("Scratch.appendEnding")(function* ({
+  dir,
+  ended
+}: {
+  readonly dir: string
+  readonly ended: Ended
+}): Effect.fn.Return<void, RepoError, Repo> {
+  const repo = yield* Repo
+  const logFile = repo.join(dir, "LOG.md")
+  const hasLog = yield* repo.exists(logFile)
+  const log = hasLog ? yield* repo.text(logFile) : "# What the experiments taught\n\n"
+  yield* repo.write(logFile, `${Str.endsWith("\n")(log) ? log : `${log}\n`}${logLine(ended)}\n`)
+})
+
+/** Checks that a graduation names existing code outside the scratchpad. */
+const verifyGraduation = Effect.fn("Scratch.verifyGraduation")(function* (
+  to: O.Option<string>
+): Effect.fn.Return<void, RepoError, Repo> {
+  const repo = yield* Repo
+  if (O.isSome(to)) {
+    const target = repo.join(repo.root, to.value)
+    if (!GraduationPath.is(to.value) || !(yield* repo.exists(target))) {
+      return yield* refuse(
+        to.value,
+        `an experiment graduates to where its code now is: a file or folder of this repository outside the scratchpad, with no space in its path. ${to.value} is not one. Move the code first, then graduate`
+      )
+    }
+  }
+})
+
+/** The experiment names, or the word for an empty scratchpad. */
+const openExperiments = (experiments: ReadonlyArray<Experiment>): string =>
+  A.isReadonlyArrayEmpty(experiments)
+    ? "none"
+    : A.join(
+        A.map(experiments, (one) => one.slug),
+        ", "
+      )
+
 /**
  * `scratch graduate` and `scratch drop`: the experiment's folder is deleted, the libraries only it named leave the
  * scratchpad's package.json, and one line of what was learned is appended to the log.
@@ -1967,17 +2023,7 @@ export const scratchEnd: {
     const where = `${scratchpad}/experiments/${slug}`
     const experiment = A.findFirst(state.experiments, (one) => one.slug === slug)
     if (O.isNone(experiment)) {
-      return yield* refuse(
-        where,
-        `${where} is not there. Open: ${
-          A.isReadonlyArrayEmpty(state.experiments)
-            ? "none"
-            : A.join(
-                A.map(state.experiments, (one) => one.slug),
-                ", "
-              )
-        }`
-      )
+      return yield* refuse(where, `${where} is not there. Open: ${openExperiments(state.experiments)}`)
     }
     const learned = collapsedLine(options.learned)
     if (Str.isEmpty(learned)) {
@@ -1987,15 +2033,7 @@ export const scratchEnd: {
       )
     }
     const to = O.map(options.to, (path) => repo.relative(repo.resolve(path), repo.root))
-    if (O.isSome(to)) {
-      const target = repo.join(repo.root, to.value)
-      if (!GraduationPath.is(to.value) || !(yield* repo.exists(target))) {
-        return yield* refuse(
-          to.value,
-          `an experiment graduates to where its code now is: a file or folder of this repository outside the scratchpad, with no space in its path. ${to.value} is not one. Move the code first, then graduate`
-        )
-      }
-    }
+    yield* verifyGraduation(to)
     const ending = O.match(to, {
       onNone: () => Ending.cases.Dropped.make({}),
       onSome: (path) => Ending.cases.Graduated.make({ to: path })
@@ -2003,12 +2041,7 @@ export const scratchEnd: {
     const day = yield* today
     const ended = Ended.make({ day, name: slug, ending, learned })
 
-    // The libraries only this experiment named go with it.
-    const own = O.match(experiment.value.note, { onNone: () => A.empty<string>(), onSome: (note) => note.libraries })
-    const librariesOf = (note: O.Option<Note>): ReadonlyArray<string> =>
-      O.match(note, { onNone: () => A.empty<string>(), onSome: (found) => found.libraries })
-    const others = A.flatMap(state.experiments, (one) => (one.slug === slug ? [] : librariesOf(one.note)))
-    const leaving = A.filter(own, (library) => !A.contains(others, library))
+    const leaving = leavingLibraries({ experiment: experiment.value, state })
     const without = (entries: ReadonlyArray<readonly [string, string]>) =>
       A.filter(entries, ([key]) => !A.contains(leaving, key))
     const manifestText = withBlock(withBlock(state.manifestText, "dependencies", without), "devDependencies", without)
@@ -2017,10 +2050,7 @@ export const scratchEnd: {
 
     const files = A.filter(experiment.value.paths, (path) => !ownState(path) && /\.[A-Za-z0-9]+$/.test(path)).length
     yield* repo.remove(experiment.value.folder)
-    const logFile = repo.join(state.dir, "LOG.md")
-    const hasLog = yield* repo.exists(logFile)
-    const log = hasLog ? yield* repo.text(logFile) : "# What the experiments taught\n\n"
-    yield* repo.write(logFile, `${Str.endsWith("\n")(log) ? log : `${log}\n`}${logLine(ended)}\n`)
+    yield* appendEnding({ dir: state.dir, ended })
     if (removed) {
       const installed = yield* install
       if (installed.code !== 0) {
