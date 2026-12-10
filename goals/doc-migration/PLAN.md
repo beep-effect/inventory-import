@@ -11,7 +11,7 @@ Status is `todo`, `doing`, `done` or `dropped`. The table tracks verification on
 
 | # | Step | Waits on | Status |
 | --- | --- | --- | --- |
-| 1 | The fixers over every package: refused tags out, categories generated, twins folded, annotation leads written | `doc-standard` | doing [first sweep](history/2026-12-04-first-sweep.md), [category twins](history/2026-12-10-category-twins.md) |
+| 1 | The fixers over every package: refused tags out, categories generated, twins folded, annotation leads written | `doc-standard` | doing [category twins](history/2026-12-10-category-twins.md) |
 | 2 | Provenance and paths rewritten; decisions given their pointer and `governs` | 1 | doing |
 | 3 | `@example` tags rewritten as run fences or deleted | 1 | doing |
 | 4 | Overload blocks written on every dual | 1 | doing |
