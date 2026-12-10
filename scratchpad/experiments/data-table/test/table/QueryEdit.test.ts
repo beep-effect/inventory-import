@@ -26,10 +26,8 @@ import { StructFieldOfProperty } from "@beep/table-schema/Property"
 import { TableQuery } from "@beep/table-schema/TableQuery"
 import type { ScalarValue } from "@beep/table-schema/Value"
 
-import { itemsMetadata, itemsSearch, itemsTable } from "../../DataTable.data.tsx"
-import { everyTypeRows, everyTypeTable } from "../../EveryType.data.tsx"
-import { queryOfRows, rowFrom } from "../../table/FilterMenu.rules.ts"
-import { interpret } from "../../table/Interpret.rules.ts"
+import { queryOfRows, rowFrom } from "@inventory/data-table/FilterMenu.rules"
+import { interpret } from "@inventory/data-table/Interpret.rules"
 import {
   DraftProblem,
   addCondition,
@@ -70,7 +68,10 @@ import {
   updateSortKey,
   withConditions,
   withOrderShown
-} from "../../table/QueryEdit.rules.ts"
+} from "@inventory/data-table/QueryEdit.rules"
+
+import { itemsMetadata, itemsSearch, itemsTable } from "../../DataTable.data.tsx"
+import { everyTypeRows, everyTypeTable } from "../../EveryType.data.tsx"
 
 const metadata = Result.getOrThrow(itemsMetadata)
 const table = Result.getOrThrow(itemsTable)

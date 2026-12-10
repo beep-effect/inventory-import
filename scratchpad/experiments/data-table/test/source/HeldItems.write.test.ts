@@ -20,9 +20,11 @@ import type * as RpcClientError from "effect/rpc/RpcClientError"
 
 import type { Internals } from "@alchemy.run/domain/Model"
 
+import { CalendarDay } from "@beep/schema/LocalDate"
 import { CellAt, CellEdit, EditValue, RecordKey } from "@beep/table-schema/Edit"
 import { PropertyApiName } from "@beep/table-schema/Identifier"
-import { Day } from "@beep/table-schema/Value"
+
+import { SaveRefused } from "@inventory/data-table/values/SaveRefused.value"
 
 import { itemsTable } from "../../DataTable.data.tsx"
 import { HeldItems } from "../../source/HeldItems.service.ts"
@@ -33,7 +35,6 @@ import { sampleItemsLayer } from "../../source/SampleItems.layer.ts"
 import { SampleItems } from "../../source/SampleItems.service.ts"
 import { ScratchItemsApi, scratchItemsLayer } from "../../source/ScratchItems.layer.ts"
 import { ItemSample } from "../../source/ScratchItems.query.ts"
-import { SaveRefused } from "../../table/TableWrite.ts"
 
 const items = Result.getOrThrow(itemsTable)
 
@@ -97,7 +98,7 @@ layer(sampleItemsLayer)("the held items' one writer", (it) => {
       expect(BigDecimal.equals(costed.unitCost, cost)).toBe(true)
       const blank = yield* write.save(editOf(costed, "reorderPoint", EditValue.cases.Blank.make({})))
       expect(blank.reorderPoint).toEqual(O.none())
-      const day = Result.getOrThrow(S.decodeResult(Day)("2024-06-19"))
+      const day = Result.getOrThrow(S.decodeResult(CalendarDay)("2024-06-19"))
       const dated = yield* write.save(editOf(blank, "firstReceivedOn", EditValue.cases.Date.make({ value: day })))
       expect(O.map(dated.firstReceivedOn, DateTime.formatIsoDateUtc)).toEqual(O.some("2024-06-19"))
       expect(dated.revision).toBe(first.revision + 3)

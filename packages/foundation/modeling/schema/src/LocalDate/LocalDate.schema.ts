@@ -656,7 +656,7 @@ export const daysInMonth: {
 export const LocalDateFromString = CalendarDay.pipe(
   S.decodeTo(LocalDate, {
     decode: SchemaGetter.transform(calendarDayToParts),
-    encode: SchemaGetter.transform(encodeLocalDateFromString),
+    encode: SchemaGetter.transformEffect((localDate) => CalendarDay.makeEffect(encodeLocalDateFromString(localDate))),
   }),
   $I.annotate("LocalDateFromString", {
     description: "LocalDateFromString - Schema that transforms ISO date strings (YYYY-MM-DD) to LocalDate",

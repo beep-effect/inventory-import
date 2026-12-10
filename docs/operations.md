@@ -101,8 +101,8 @@ workflow's log is public.
 
 ### What the deploy workflow does with it
 
-Each of the three deploys in `.github/workflows/deploy.yml` (a preview, staging, production) runs two steps before
-its `alchemy deploy --yes`:
+Each of the three deploys (a preview, in `.github/workflows/ci.yml`; staging and production, in
+`.github/workflows/deploy.yml`) runs two steps before its `alchemy deploy --yes`:
 
 1. **Show the plan** with `bunx alchemy deploy --stage <name> --dry-run --yes`, printed to the log and kept in a file.
    In CI, `--yes` lets this step upgrade an existing state store after a re-pin. A missing store needs a separate

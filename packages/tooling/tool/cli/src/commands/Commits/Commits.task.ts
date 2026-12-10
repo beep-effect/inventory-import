@@ -9,6 +9,7 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import parse from "@commitlint/parse"
@@ -19,9 +20,33 @@ import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { readLine } from "../../Text.schema.ts"
 import { Runner } from "../Ci/Runner.service.ts"
-import { advancesOfBranch, changeClassesOf, preparedMessage, refusalsOf, reportOf, stepsOf } from "./Commits.rules.ts"
+import {
+  advancesOfBranch,
+  changeClassesOf,
+  matchesQuery,
+  mergeParentRange,
+  preparedMessage,
+  queriedCommitOf,
+  refusalsOf,
+  reportOf,
+  rollupOf,
+  stepsOf,
+  trailerLinesOf
+} from "./Commits.rules.ts"
 import type { ChangeClass, MessagedCommit } from "./Commits.schema.ts"
-import { CheckPlaces, CommitHeader, GoalPlan, messagedFormat, readMessagedCommits } from "./Commits.schema.ts"
+import {
+  ChangeClass as ChangeClassSchema,
+  CheckPlaces,
+  CommitHeader,
+  CommitRecord,
+  GoalPlan,
+  QueriedCommit,
+  QueryFilter,
+  messagedFormat,
+  readMessagedCommits,
+  readRecordedCommits,
+  recordedFormat
+} from "./Commits.schema.ts"
 
 /** The header commitlint's parser reads from a message; a message it cannot read has no type and no scope. */
 const parsedHeaderOf = Effect.fnUntraced(function* (commit: MessagedCommit): Effect.fn.Return<CommitHeader> {
@@ -182,4 +207,163 @@ export const prepare = Effect.fn("Commits.prepare")(function* (input: {
   const current = yield* repo.text(file)
   const next = preparedMessage({ message: current, classes, advances })
   if (next !== current) yield* repo.write(file, next)
+})
+
+/** Decodes an optional `--class` flag through `ChangeClass`, failing with `RepoError` on an unknown name. */
+const decodeClassFilter = Effect.fnUntraced(function* (
+  raw: O.Option<string>
+): Effect.fn.Return<O.Option<ChangeClass>, RepoError> {
+  if (O.isNone(raw)) return O.none()
+  if (S.is(ChangeClassSchema)(raw.value)) return O.some(raw.value)
+  return yield* RepoError.make({
+    path: "--class",
+    message: `\`${raw.value}\` is not one of ${A.join(ChangeClassSchema.literals, ", ")}`
+  })
+})
+
+/** Builds the `git log` arguments for `commits query`. */
+const queryLogArgs = (input: {
+  readonly range: O.Option<string>
+  readonly since: O.Option<string>
+  readonly until: O.Option<string>
+  readonly maxCount: O.Option<number>
+}): ReadonlyArray<string> => [
+  "log",
+  "-z",
+  "--no-merges",
+  "--no-renames",
+  recordedFormat,
+  "--name-only",
+  ...O.match(input.since, { onNone: () => [], onSome: (date) => [`--since=${date}`] }),
+  ...O.match(input.until, { onNone: () => [], onSome: (date) => [`--until=${date}`] }),
+  ...O.match(input.maxCount, { onNone: () => [], onSome: (count) => [`--max-count=${count}`] }),
+  O.getOrElse(input.range, () => "HEAD"),
+  "--"
+]
+
+/** Whether any post-log commit filter is active in `filter`. */
+const hasQueryFilter = (filter: QueryFilter): boolean =>
+  O.isSome(filter.changeClass) || O.isSome(filter.scope) || O.isSome(filter.goal) || O.isSome(filter.type)
+
+/**
+ * Queries git history and encodes each matching commit as one JSON line, reading old commits through the same alias
+ * table and path-class derivation as new ones.
+ *
+ * @category programs
+ */
+export const query = Effect.fn("Commits.query")(function* (input: {
+  readonly range: O.Option<string>
+  readonly changeClass: O.Option<string>
+  readonly scope: O.Option<string>
+  readonly goal: O.Option<string>
+  readonly type: O.Option<string>
+  readonly since: O.Option<string>
+  readonly until: O.Option<string>
+  readonly limit: O.Option<number>
+}): Effect.fn.Return<ReadonlyArray<Line>, RepoError, Repo> {
+  const repo = yield* Repo
+  const changeClass = yield* decodeClassFilter(input.changeClass)
+  const filter = QueryFilter.make({ changeClass, scope: input.scope, goal: input.goal, type: input.type })
+  const args = queryLogArgs({
+    range: input.range,
+    since: input.since,
+    until: input.until,
+    maxCount: hasQueryFilter(filter) ? O.none() : input.limit
+  })
+  const listed = yield* repo.run("git", args)
+  if (listed.code !== 0) {
+    const said = yield* readLine(listed.stderr)
+    return yield* RepoError.make({
+      path: O.getOrElse(input.range, () => "HEAD"),
+      message: `git could not query commits: ${said}`
+    })
+  }
+  const recorded = yield* readRecordedCommits(listed.stdout)
+  const matched = A.filter(A.map(recorded, queriedCommitOf), (commit) => matchesQuery({ commit, filter }))
+  const limited = O.match(input.limit, { onNone: () => matched, onSome: (count) => A.take(matched, count) })
+  const encoded = yield* Effect.forEach(
+    limited,
+    (commit) =>
+      QueriedCommit.FromJson.encodeEffect(commit).pipe(
+        Effect.mapError((cause) => RepoError.make({ path: commit.commit, message: cause.message }))
+      ),
+    { concurrency: 4 }
+  )
+  return A.map(encoded, out)
+})
+
+/**
+ * Rolls up the `Change-Class` and `Advances` trailers of every non-merge commit in `range`.
+ *
+ * @category programs
+ */
+export const rollupRange = Effect.fn("Commits.rollupRange")(function* (
+  range: string
+): Effect.fn.Return<CommitRecord, RepoError, Repo> {
+  const repo = yield* Repo
+  const listed = yield* repo.run("git", [
+    "log",
+    "-z",
+    "--no-merges",
+    "--no-renames",
+    recordedFormat,
+    "--name-only",
+    range,
+    "--"
+  ])
+  if (listed.code !== 0) {
+    const said = yield* readLine(listed.stderr)
+    return yield* RepoError.make({ path: range, message: `git could not list ${range}: ${said}` })
+  }
+  const recorded = yield* readRecordedCommits(listed.stdout)
+  return rollupOf(recorded)
+})
+
+/** Reads the rolled-up `CommitRecord` for a single commit (two-parent merge via `p1..p2`, or single commit). */
+const recordOfCommit = Effect.fnUntraced(function* (commit: string): Effect.fn.Return<CommitRecord, RepoError, Repo> {
+  const repo = yield* Repo
+  const parents = yield* repo.run("git", ["rev-list", "--parents", "-n", "1", commit])
+  if (parents.code !== 0) {
+    const said = yield* readLine(parents.stderr)
+    return yield* RepoError.make({ path: commit, message: `git could not inspect ${commit}: ${said}` })
+  }
+  const range = mergeParentRange(parents.stdout)
+  if (O.isSome(range)) return yield* rollupRange(range.value)
+  const single = yield* repo.run("git", [
+    "log",
+    "-z",
+    "-n",
+    "1",
+    "--no-renames",
+    recordedFormat,
+    "--name-only",
+    commit,
+    "--"
+  ])
+  if (single.code !== 0) {
+    const said = yield* readLine(single.stderr)
+    return yield* RepoError.make({ path: commit, message: `git could not read ${commit}: ${said}` })
+  }
+  const recorded = yield* readRecordedCommits(single.stdout)
+  return rollupOf(recorded)
+})
+
+/**
+ * Reads the rolled-up trailer record for a commit (default `HEAD`): for a two-parent merge commit, rolls up the
+ * non-merge commits reachable from its second parent excluding its first (`p1..p2`), avoiding double-counting nested
+ * merges. Prints JSON by default, or git trailer lines with `trailers: true`.
+ *
+ * @category programs
+ */
+export const record = Effect.fn("Commits.record")(function* (input: {
+  readonly commit: O.Option<string>
+  readonly trailers: boolean
+}): Effect.fn.Return<ReadonlyArray<Line>, RepoError, Repo> {
+  const target = O.getOrElse(input.commit, () => "HEAD")
+  const rolled = yield* recordOfCommit(target)
+  if (input.trailers) return A.map(trailerLinesOf(rolled), out)
+  const json = yield* CommitRecord.FromJson.encodeEffect(rolled).pipe(
+    Effect.mapError((cause) => RepoError.make({ path: target, message: cause.message }))
+  )
+  return [out(json)]
 })

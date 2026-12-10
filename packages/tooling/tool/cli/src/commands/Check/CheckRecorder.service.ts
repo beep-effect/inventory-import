@@ -49,6 +49,7 @@ import * as Str from "effect/String"
 import { Repo } from "../../Repo.service.ts"
 import { onCi } from "../../internal/ci.ts"
 import { $I } from "../../internal/identity.ts"
+import { branchPaths } from "./CheckChange.task.ts"
 import type { CoveredPaths, RunStart, TurboNote } from "./CheckRecord.schema.ts"
 import {
   CheckRecordLine,
@@ -59,6 +60,7 @@ import {
   archivesKept,
   coveredPathsOf,
   labelVariable,
+  ofAChange,
   recordLimit,
   recordVariable,
   recordedByVariable,
@@ -390,6 +392,13 @@ const recorderAt = Effect.fnUntraced(function* (input: {
     const started = begun.value
     const notes = yield* Ref.make<ReadonlyArray<TurboNote>>(A.empty())
     const covered = yield* Ref.make(O.none<CoveredPaths>())
+    // A run of the whole tree keeps the branch's paths against main, read at its start; a run of a change says its own.
+    if (!started.ci && !ofAChange(started.subject))
+      yield* branchPaths().pipe(
+        Effect.flatMap((paths) => Ref.set(covered, O.some(coveredPathsOf(paths)))),
+        Effect.provideService(Repo, repo),
+        Effect.ignore({ log: "Debug", message: "The branch's paths were not read; the run keeps none" })
+      )
     const scope = yield* Scope.make()
     const window = yield* meter.open.pipe(Scope.provide(scope))
     const recording: Recording = {

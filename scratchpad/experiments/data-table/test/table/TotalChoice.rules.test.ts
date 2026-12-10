@@ -12,7 +12,6 @@ import { PropertyApiName } from "@beep/table-schema/Identifier"
 import type { TableView } from "@beep/table-schema/TableView"
 import { SummaryRequest } from "@beep/table-schema/Totals"
 
-import { itemsAround, itemsLayout, itemsTable } from "../../DataTable.data.tsx"
 import {
   chooseTotal,
   groupRowsBy,
@@ -20,8 +19,10 @@ import {
   moveColumn,
   reorderColumns,
   switchCoverage
-} from "../../table/TableView.rules.ts"
-import { summaryRequestOf } from "../../table/TotalChoice.rules.ts"
+} from "@inventory/data-table/TableView.rules"
+import { summaryRequestOf } from "@inventory/data-table/TotalChoice.rules"
+
+import { itemsAround, itemsLayout, itemsTable } from "../../DataTable.data.tsx"
 
 const name = PropertyApiName.make
 const columns = Result.getOrThrow(itemsTable).columns

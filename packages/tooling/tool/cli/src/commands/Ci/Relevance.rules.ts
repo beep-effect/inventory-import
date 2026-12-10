@@ -26,6 +26,7 @@ import * as R from "effect/Record"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 
+import { normalizedPath } from "../../Specifier.schema.ts"
 import { alignedRows, groupedCount } from "../../internal/reportFormatting.ts"
 import type { ProfilePackage, TaskRead } from "../Check/CheckProfile.schema.ts"
 import { ChangeRead } from "../Check/CheckProfile.schema.ts"
@@ -39,7 +40,7 @@ import { billedMinutes, classOf, pullRequestOf } from "./CensusPulls.rules.ts"
 import type { PullRequestRead } from "./CensusPulls.schema.ts"
 import { PullChangeClass } from "./CensusPulls.schema.ts"
 import { CallPlan } from "./CensusQuota.schema.ts"
-import type { JobTimes, RunTimes, TurboRunTimes } from "./Relevance.schema.ts"
+import type { JobTimes, LocalRelevance, RunTimes, TurboRunTimes } from "./Relevance.schema.ts"
 import {
   Causes,
   DocumentsCost,
@@ -281,14 +282,7 @@ export const pathsWhole = (pull: PullRequestRead): boolean => O.contains(pull.fi
  * @category getters
  */
 export const fromRoot = (input: { readonly directory: string; readonly path: string }): string =>
-  A.join(
-    A.reduce(
-      A.filter(Str.split("/")(`${input.directory}/${input.path}`), (part) => Str.isNonEmpty(part) && part !== "."),
-      A.empty<string>(),
-      (parts, part) => (part === ".." ? A.dropRight(parts, 1) : A.append(parts, part))
-    ),
-    "/"
-  )
+  normalizedPath(`${input.directory}/${input.path}`)
 
 /**
  * The facts of every task of one turbo run for a change: the changed paths among its own inputs and among what every
@@ -429,8 +423,38 @@ export const billedShares = (input: {
   return A.map(shares, (share) => O.getOrElse(Num.divide(input.billed * share, busy), () => 0))
 }
 
-/** The sum of some causes. */
-const addCauses = (all: ReadonlyArray<Causes>): Causes =>
+/**
+ * What some tasks' shares of time come to: the minutes in tasks listed as reading the whole tree, and the minutes the
+ * change could not fail by cause, each task's share counted by its verdict. `jobNotReached` is 0: the tasks are of a
+ * job, or a local run, that was reached.
+ *
+ * @category getters
+ */
+export const sharesByVerdict = (input: {
+  readonly verdicts: ReadonlyArray<TaskVerdict>
+  readonly shares: ReadonlyArray<number>
+}): { readonly wholeTree: number; readonly causes: Causes } => {
+  const of = (keep: (verdict: TaskVerdict) => boolean) =>
+    Num.sumAll(A.map(A.zip(input.verdicts, input.shares), ([verdict, share]) => (keep(verdict) ? share : 0)))
+  const cause = (named: string) => (verdict: TaskVerdict) =>
+    TaskVerdict.guards.Irrelevant(verdict) && verdict.cause === named
+  return {
+    wholeTree: of(TaskVerdict.guards.WholeTree),
+    causes: Causes.make({
+      jobNotReached: 0,
+      forcedRun: of(cause("ForcedRun")),
+      widerInputs: of(cause("WiderInputs")),
+      noCacheResult: of(cause("NoCacheResult"))
+    })
+  }
+}
+
+/**
+ * The sum of some causes.
+ *
+ * @category getters
+ */
+export const addCauses = (all: ReadonlyArray<Causes>): Causes =>
   Causes.make({
     jobNotReached: Num.sumAll(A.map(all, (one) => one.jobNotReached)),
     forcedRun: Num.sumAll(A.map(all, (one) => one.forcedRun)),
@@ -493,23 +517,13 @@ export const jobPart = (input: {
     Reached: () =>
       O.match(input.times, {
         onNone: () => part({ timesUnread: input.timesWanted && billed > 0 ? 1 : 0 }),
-        onSome: (times) => {
-          const verdicts = taskVerdicts({ tasks: times.tasks, forced: input.forced })
-          const shares = billedShares({ billed, tasks: times.tasks })
-          const of = (keep: (verdict: TaskVerdict) => boolean) =>
-            Num.sumAll(A.map(A.zip(verdicts, shares), ([verdict, share]) => (keep(verdict) ? share : 0)))
-          const cause = (named: string) => (verdict: TaskVerdict) =>
-            TaskVerdict.guards.Irrelevant(verdict) && verdict.cause === named
-          return part({
-            wholeTree: of(TaskVerdict.guards.WholeTree),
-            causes: Causes.make({
-              jobNotReached: 0,
-              forcedRun: of(cause("ForcedRun")),
-              widerInputs: of(cause("WiderInputs")),
-              noCacheResult: of(cause("NoCacheResult"))
+        onSome: (times) =>
+          part(
+            sharesByVerdict({
+              verdicts: taskVerdicts({ tasks: times.tasks, forced: input.forced }),
+              shares: billedShares({ billed, tasks: times.tasks })
             })
-          })
-        }
+          )
       })
   })
 }
@@ -624,14 +638,15 @@ export const nearestRank = (input: {
 }
 
 /**
- * The window's report: each merged pull request's relevance, the totals with the share irrelevant, and the
- * documents-only changes' billed minutes at the median and p90.
+ * The window's report: each merged pull request's relevance, the totals with the share irrelevant, the documents-only
+ * changes' billed minutes at the median and p90, and the local runs as given.
  *
  * @category getters
  */
 export const relevanceReportOf = (input: {
   readonly span: CensusSpan
   readonly pulls: ReadonlyArray<PullRelevance>
+  readonly local: LocalRelevance
 }): RelevanceReport => {
   const events = A.flatMap(input.pulls, (pull) => pull.events)
   const billed = Num.sumAll(A.map(input.pulls, pullBilled))
@@ -656,19 +671,32 @@ export const relevanceReportOf = (input: {
       pulls: documents.length,
       p50: nearestRank({ values: documents, at: 50 }),
       p90: nearestRank({ values: documents, at: 90 })
-    })
+    }),
+    local: input.local
   })
 }
 
-/** Minutes to one decimal. */
-const minutesCell = (value: number): string => `${Num.round(value, 1)}`
+/**
+ * Minutes to one decimal.
+ *
+ * @category formatting
+ */
+export const minutesCell = (value: number): string => `${Num.round(value, 1)}`
 
-/** A share as a percentage to one decimal, or a dash for none. */
-const percentCell = (share: O.Option<number>): string =>
+/**
+ * A share as a percentage to one decimal, or a dash for none.
+ *
+ * @category formatting
+ */
+export const percentCell = (share: O.Option<number>): string =>
   O.match(share, { onNone: () => "-", onSome: (some) => `${Num.round(some * 100, 1)}%` })
 
-/** An instant to the second. */
-const secondText = (at: DateTime.Utc): string =>
+/**
+ * An instant to the second.
+ *
+ * @category formatting
+ */
+export const secondText = (at: DateTime.Utc): string =>
   at.pipe(DateTime.startOf("second"), DateTime.formatIso, Str.replace(/\.\d{3}Z$/, "Z"))
 
 /** A class of change as the table names it. */

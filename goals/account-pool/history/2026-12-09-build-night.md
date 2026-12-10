@@ -10,27 +10,39 @@ What each step of the [plan](../PLAN.md) has to say beyond its status word, as o
 
 ## Step 1, the fork
 
-The switch rule is [beep-effect/t3code#8](https://github.com/beep-effect/t3code/pull/8). Four reviewers read the
-first five commits; a sixth fixes their confirmed findings. `vp run check:changed origin/main` passed. The fork's CI
-asks for runners the fork does not have, so its checks never report. It waits on the merge, and then on
-`update-t3code-source`, which also merges upstream's `main`, builds and publishes the fleet archive.
+The switch rule ([beep-effect/t3code#8](https://github.com/beep-effect/t3code/pull/8)) merged into the fork's `main`,
+reconciled with upstream (`2da27862bd`), and published as `v0.1.15-fork.20261210.2`. DankStation runs
+`v0.1.15-fork.20261210.21` (built on top of `2da27862bd`), and `beep-worker`, `dankserver`, `tbk-worker`,
+`tom-pc-1-wsl`, and `grok-bot` all run `v0.1.15-fork.20261210.2`.
 
 ## Step 2, beep-effect
 
-The enroll command is [beep-effect/beep-effect#3763](https://github.com/beep-effect/beep-effect/pull/3763). It was
-read by hand after the lanes, and a second enroll is now a no-op against what T3 Code writes back. It is not
-mergeable yet: the Fallow lane finds 14 functions in the pool files too complex. The command runs from its branch
-meanwhile.
+The enroll command is [beep-effect/beep-effect#3763](https://github.com/beep-effect/beep-effect/pull/3763). Reviewer
+findings, Fallow complexity, coverage, and `op item create --template /dev/stdin` fixes were pushed; hosted CI is
+running on the branch while the command runs from its worktree.
 
 ## Step 3, this repository
 
-The skill, `docs/account-pool.md` and the packet are in pull request 1537.
+The skill, `docs/account-pool.md`, and the packet merged in pull request 1537.
 
-## Steps 5 and 9, Benjamin's sign-ins
+## Steps 5–9, tokens, enrollment, failover proofs, and ChatGPT sign-ins
 
-Step 5 waits on Benjamin at a browser: one sign-in and one pasted code for each of the four Claude plans, through
-`accounts pool token <plan>`. Step 9 waits on him after the machines are enrolled: two ChatGPT sign-ins on each
-machine in T3 Code's Settings, Providers.
+- **Step 5:** All four one-year Claude setup tokens (`gmail`, `pm`, `oip`, `krieg`) were captured with
+  `accounts pool token <plan>` and stored in 1Password `BEEP_SECRETS`.
+- **Steps 6 and 8:** `accounts pool enroll` succeeded across all five core machines (DankStation, `beep-worker`,
+  `dankserver`, `tbk-worker`, `tom-pc-1-wsl`). `accounts pool status` confirmed all 11 claimed instances present
+  (`openai_credits_gmail` remains skipped until ~2026-12-16), all four `claude-<plan>` commands signed in, `grokc-pm`
+  answering `ok`, and both `alphaxiv` and `firecrawl` MCP servers enabled with stored secrets on every host.
+  `grok-bot` was also updated to `v0.1.15-fork.20261210.2` over an SSH tunnel and enrolled via a separate private
+  manifest so its sleep state does not fail default five-machine status checks.
+- **Step 7:** Verified live on DankStation using a temporary local HTTP 429 mock server (`x-should-retry: false`,
+  `reset after 2h 0m 0s` on `failover_proof_a`, `reset after 1h 0m 0s` on `failover_proof_b`): forced `usage_limit`
+  switched `failover_proof_a` to `credits_pm` with the `Switched account` notice and an `ok` reply, and an all-spent
+  pool posted `Account pool spent` and armed `limitRecovery` on the earlier reset (`failover_proof_b`, +1h).
+  `settings.json` was restored byte-for-byte afterward and both proof threads were archived.
+- **Step 9:** Benjamin connected both `ChatGPT (gmail)` (`codex_gmail`) and `ChatGPT (gmail-2)` (`codex_gmail_2`) in
+  T3 Code Settings → Providers across all six machines (the five core machines plus `grok-bot`);
+  `orchestrator_capabilities` confirmed zero auth constraints on all twelve connections.
 
 ## Step 5a, the OpenAI API credits
 

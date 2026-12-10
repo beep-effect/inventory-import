@@ -13,8 +13,16 @@ import * as Str from "effect/String"
 
 import type { Line } from "../../Report.schema.ts"
 import { endingOf } from "../Laws/Kinds.schema.ts"
-import type { CheckPlaces, CommitHeader, MessagedCommit } from "./Commits.schema.ts"
-import { Advances, ChangeClass, ChangeClasses, ConventionalType, PathClass } from "./Commits.schema.ts"
+import type { CheckPlaces, CommitHeader, MessagedCommit, QueryFilter, RecordedCommit } from "./Commits.schema.ts"
+import {
+  Advances,
+  ChangeClass,
+  ChangeClasses,
+  CommitRecord,
+  ConventionalType,
+  PathClass,
+  QueriedCommit
+} from "./Commits.schema.ts"
 
 /** The endings of the module kinds that declare a schema a wire or a store reads. */
 const schemaEndings: ReadonlyArray<string> = [
@@ -502,4 +510,131 @@ export const preparedMessage = (input: {
   if (A.isReadonlyArrayEmpty(body)) return `\n\n${added}${suffix}`
   const joiner = endsWithTrailerBlock(body) ? "\n" : "\n\n"
   return `${A.join(body, "\n")}${joiner}${added}${suffix}`
+}
+
+/**
+ * Classifies one recorded commit through the alias table and path rules: reads `Change-Class` when the trailer is
+ * valid, otherwise derives the classes from its changed paths so old history answers as well.
+ *
+ * @category converting
+ */
+export const queriedCommitOf = (commit: RecordedCommit): QueriedCommit => {
+  const header = headerOf(commit.subject)
+  const type = O.map(header, ([one]) => one)
+  const scope = O.flatMap(header, ([, one]) => O.map(one, placeOfScope))
+  const classes = commit.changeClass.pipe(
+    O.flatMap(S.decodeOption(ChangeClasses)),
+    O.getOrElse(() => changeClassesOf(commit.paths))
+  )
+  return QueriedCommit.make({
+    commit: commit.commit,
+    day: commit.day,
+    subject: commit.subject,
+    type,
+    scope,
+    classes,
+    advances: commit.advances,
+    paths: commit.paths
+  })
+}
+
+/** Whether an `Advances` trailer value matches a requested goal slug or goal-step reference. */
+const matchesGoal = (input: { readonly advances: O.Option<string>; readonly wanted: string }): boolean =>
+  input.advances.pipe(
+    O.flatMap(S.decodeOption(Advances)),
+    O.exists((actual) =>
+      O.match(S.decodeOption(Advances)(input.wanted), {
+        onNone: () => actual.goal === input.wanted,
+        onSome: (expected) =>
+          actual.goal === expected.goal &&
+          O.match(expected.step, {
+            onNone: () => true,
+            onSome: (step) => O.contains(actual.step, step)
+          })
+      })
+    )
+  )
+
+/**
+ * Whether a queried commit satisfies every filter set in `filter`.
+ *
+ * @category predicates
+ */
+export const matchesQuery = (input: { readonly commit: QueriedCommit; readonly filter: QueryFilter }): boolean => {
+  const { commit, filter } = input
+  if (O.exists(filter.changeClass, (wanted) => !A.contains(commit.classes, wanted))) return false
+  if (O.exists(filter.scope, (wanted) => !O.contains(commit.scope, placeOfScope(wanted)))) return false
+  if (O.exists(filter.type, (wanted) => !O.contains(commit.type, wanted))) return false
+  if (O.exists(filter.goal, (wanted) => !matchesGoal({ advances: commit.advances, wanted }))) return false
+  return true
+}
+
+/**
+ * Rolls up the `Change-Class` and `Advances` trailers across a list of non-merge commits: each commit contributes
+ * its valid `Change-Class` trailer (or path-derived classes when missing), ordered by `ChangeClass`, and each
+ * distinct valid `Advances` trailer in first-seen order.
+ *
+ * @category converting
+ */
+export const rollupOf = (commits: ReadonlyArray<RecordedCommit>): CommitRecord => {
+  const allClasses = A.flatten(
+    A.map(commits, (commit) =>
+      commit.changeClass.pipe(
+        O.flatMap(S.decodeOption(ChangeClasses)),
+        O.getOrElse(() => changeClassesOf(commit.paths))
+      )
+    )
+  )
+  const classes = A.filter(ChangeClass.literals, (one) => A.contains(allClasses, one))
+  const advances = A.dedupe(
+    A.getSomes(
+      A.map(commits, (commit) =>
+        commit.advances.pipe(O.flatMap(S.decodeOption(Advances)), O.flatMap(S.encodeOption(Advances)))
+      )
+    )
+  )
+  return CommitRecord.make({ classes, advances })
+}
+
+/**
+ * Formats a rolled-up `CommitRecord` as git trailer lines (`Change-Class:` and one `Advances:` per goal reference).
+ *
+ * @category formatting
+ */
+export const trailerLinesOf = (record: CommitRecord): ReadonlyArray<string> => [
+  ...(A.isReadonlyArrayNonEmpty(record.classes) ? [`Change-Class: ${A.join(record.classes, ", ")}`] : []),
+  ...A.map(record.advances, (value) => `Advances: ${value}`)
+]
+
+/**
+ * Appends any missing rolled-up `Change-Class:` and `Advances:` trailer lines from `record` to a pull request body,
+ * leaving trailers already written in `body` untouched.
+ *
+ * @category formatting
+ */
+export const withRolledUpTrailers = (input: { readonly body: string; readonly record: CommitRecord }): string => {
+  const lines = Str.split("\n")(input.body)
+  const toAdd = [
+    ...(A.isReadonlyArrayNonEmpty(input.record.classes) && !hasTrailer({ body: lines, key: "Change-Class" })
+      ? [`Change-Class: ${A.join(input.record.classes, ", ")}`]
+      : []),
+    ...(hasTrailer({ body: lines, key: "Advances" })
+      ? []
+      : A.map(input.record.advances, (value) => `Advances: ${value}`))
+  ]
+  if (A.isReadonlyArrayEmpty(toAdd)) return input.body
+  const trimmed = Str.trimEnd(input.body)
+  const block = A.join(toAdd, "\n")
+  return Str.isEmpty(trimmed) ? `${block}\n` : `${trimmed}\n\n${block}\n`
+}
+
+/**
+ * The commit range `p1..p2` of a two-parent merge commit from one line of `git rev-list --parents -n 1`, or none
+ * for a single-parent or root commit.
+ *
+ * @category getters
+ */
+export const mergeParentRange = (parentsLine: string): O.Option<string> => {
+  const tokens = A.filter(Str.split(" ")(Str.trim(parentsLine)), Str.isNonEmpty)
+  return O.all([A.get(tokens, 1), A.get(tokens, 2)]).pipe(O.map(([first, second]) => `${first}..${second}`))
 }
