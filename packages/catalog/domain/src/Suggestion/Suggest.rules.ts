@@ -346,75 +346,6 @@ const SuggestedName = S.String.check(S.isMinLength(1), S.isMaxLength(maxNameLeng
  *
  * @category getters
  */
-
-/** Why a suggested name is refused before it is read as a name. */
-const nameRefusal = (name: string): string =>
-  Str.isEmpty(name)
-    ? "It is empty."
-    : `It is ${name.length} characters long. A name has at most ${maxNameLength}.`
-
-/** A model's name is medium only when every word of it is already a word of the description. */
-const nameDrawnFromDescription = (input: {
-  readonly by: SuggestionBy
-  readonly to: string
-  readonly description: string
-}): boolean =>
-  SuggestionBy.guards.Model(input.by)
-  && A.every(wordsIn(input.to), (word) => A.contains(wordsIn(input.description), word))
-
-/** The evidence written beside a name: the rule's first words, the description's words, or other words. */
-const nameBasis = (input: {
-  readonly by: SuggestionBy
-  readonly drawn: boolean
-  readonly rowNumber: number
-  readonly description: string
-}) =>
-  (SuggestionBy.guards.Rule(input.by)
-    ? ProposalEvidence.cases.NameFirstWords
-    : input.drawn
-      ? ProposalEvidence.cases.NameFromDescription
-      : ProposalEvidence.cases.NameOtherWords
-  ).make({ row: input.rowNumber, description: Str.slice(0, 200)(input.description) })
-
-/** Another row whose name starts with the same word, and whose category is one of the list. */
-const sharesOpeningWord = (input: {
-  readonly row: ReviewedRow
-  readonly other: ReviewedRow
-  readonly first: O.Option<string>
-}): boolean =>
-  input.other.id !== input.row.id
-  && O.exists(input.first, (word) => O.exists(A.head(wordsIn(input.other.values.name)), (theirs) => theirs === word))
-  && isCategory(input.other.values.category)
-
-/** Medium when at least two peers share the word and more than half of them already say this category. */
-const categoryConfidence = (input: { readonly kin: number; readonly agree: number }): "Medium" | "Low" =>
-  input.kin >= 2 && input.agree * 2 > input.kin ? "Medium" : "Low"
-
-/** The evidence beside a category: the peers that share the name's first word, or that there were none. */
-const categoryBasis = (input: {
-  readonly first: O.Option<string>
-  readonly kin: ReadonlyArray<ReviewedRow>
-  readonly written: string
-  readonly rowNumber: number
-  readonly agree: number
-  readonly to: string
-}) =>
-  O.isNone(input.first) || A.isReadonlyArrayEmpty(input.kin)
-    ? ProposalEvidence.cases.CategoryNoPeers.make({
-        written: input.written,
-        row: input.rowNumber,
-        count: categories.length
-      })
-    : ProposalEvidence.cases.CategoryPeers.make({
-        written: input.written,
-        row: input.rowNumber,
-        count: categories.length,
-        agree: input.agree,
-        peers: input.kin.length,
-        first: input.first.value,
-        to: input.to
-      })
-
 export const guard = (input: {
   readonly source: SuggestSource
   readonly answer: SuggestAnswer
@@ -439,12 +370,20 @@ export const guard = (input: {
       )
       if (O.isNone(row)) return no(what, "It is not a row with an empty name and a description.")
       const name = SuggestedName.decodeResult(entry.name)
-      if (Result.isFailure(name)) return no(what, nameRefusal(entry.name))
+      if (Result.isFailure(name)) {
+        return no(
+          what,
+          Str.isEmpty(entry.name)
+            ? "It is empty."
+            : `It is ${entry.name.length} characters long. A name has at most ${maxNameLength}.`
+        )
+      }
       const to = name.success
       if (!suggestionFits({ kind: "Name", to, file: row.value.file })) return no(what, "The row has a name.")
       const description = cellValue(row.value.file.description)
+      const told = wordsIn(description)
       // Medium only when every word of the name is a word of the description: then it says nothing the file does not.
-      const drawn = nameDrawnFromDescription({ by, to, description })
+      const drawn = SuggestionBy.guards.Model(by) && A.every(wordsIn(to), (word) => A.contains(told, word))
       return Result.succeed(
         ProposedName.make({
           rowId: row.value.id,
@@ -453,7 +392,12 @@ export const guard = (input: {
           to,
           by,
           confidence: drawn ? "Medium" : "Low",
-          basis: nameBasis({ by, drawn, rowNumber: row.value.rowNumber, description })
+          basis: (SuggestionBy.guards.Rule(by)
+            ? ProposalEvidence.cases.NameFirstWords
+            : drawn
+              ? ProposalEvidence.cases.NameFromDescription
+              : ProposalEvidence.cases.NameOtherWords
+          ).make({ row: row.value.rowNumber, description: Str.slice(0, 200)(description) })
         })
       )
     }
@@ -474,7 +418,13 @@ export const guard = (input: {
       }
       // The evidence a person would look at: the other rows whose name starts with the same word, and what they say.
       const first = A.head(wordsIn(row.value.values.name))
-      const kin = A.filter(rows, (other) => sharesOpeningWord({ row: row.value, other, first }))
+      const kin = A.filter(
+        rows,
+        (other) =>
+          other.id !== row.value.id
+          && O.exists(first, (word) => O.exists(A.head(wordsIn(other.values.name)), (theirs) => theirs === word))
+          && isCategory(other.values.category)
+      )
       const agree = A.filter(kin, (other) => other.values.category === to).length
       const written = cellValue(row.value.file.category)
       return Result.succeed(
@@ -484,8 +434,23 @@ export const guard = (input: {
           from: row.value.file.category,
           to: picked.value,
           by,
-          confidence: categoryConfidence({ kin: kin.length, agree }),
-          basis: categoryBasis({ first, kin, written, rowNumber: row.value.rowNumber, agree, to })
+          confidence: kin.length >= 2 && agree * 2 > kin.length ? "Medium" : "Low",
+          basis:
+            O.isNone(first) || A.isReadonlyArrayEmpty(kin)
+              ? ProposalEvidence.cases.CategoryNoPeers.make({
+                  written,
+                  row: row.value.rowNumber,
+                  count: categories.length
+                })
+              : ProposalEvidence.cases.CategoryPeers.make({
+                  written,
+                  row: row.value.rowNumber,
+                  count: categories.length,
+                  agree,
+                  peers: kin.length,
+                  first: first.value,
+                  to
+                })
         })
       )
     }
@@ -537,10 +502,6 @@ export const guard = (input: {
  *
  * @category combinators
  */
-/** One line of the suggestion result when that kind was made, and none when the count is zero. */
-const countedLine = (input: { readonly count: number; readonly line: SuggestionLine }): ReadonlyArray<SuggestionLine> =>
-  input.count > 0 ? [input.line] : []
-
 export const suggestLines = (input: {
   readonly made: ReadonlyArray<NewSuggestion>
   readonly refused: number
@@ -554,10 +515,10 @@ export const suggestLines = (input: {
   const byRules = SuggestionByKind.is.Rule(input.by)
   const c = SuggestionLine.cases
   const nameLine = byRules ? c.NamesFromDescription : c.Names
-  const made = [
-    ...countedLine({ count: names, line: nameLine.make({ count: names }) }),
-    ...countedLine({ count: categories, line: c.Categories.make({ count: categories }) }),
-    ...countedLine({ count: columns, line: c.Columns.make({ count: columns }) })
+  const made: ReadonlyArray<SuggestionLine> = [
+    ...(names > 0 ? [nameLine.make({ count: names })] : []),
+    ...(categories > 0 ? [c.Categories.make({ count: categories })] : []),
+    ...(columns > 0 ? [c.Columns.make({ count: columns })] : [])
   ]
   const result = A.isReadonlyArrayNonEmpty(made) ? made : A.of(c.NoSuggestions.make({}))
   const left = input.asked.rowsWithoutCategory.length - categories

@@ -53,17 +53,6 @@ const items: ColumnCatalog = [
 
 const check = (changes: ReadonlyArray<ViewChange>) => checkCommand({ changes, columns: items, searchable: false })
 
-/** A change that passed names a catalog column, and a filter names an operator and a listed value. */
-const expectAllowed = (passed: ViewChange): void => {
-  if (ViewChange.isAnyOf(["Clear", "Search"])(passed)) return
-  const found = A.findFirst(items, (column) => column.id === passed.column)
-  assertTrue(O.isSome(found), "expected the tested value to be present")
-  if (!ViewChange.guards.Filter(passed)) return
-  expect(found.value.operators).toContain(passed.operator)
-  if (found.value.type !== "Select") return
-  for (const value of passed.values) expect(found.value.values).toContain(value)
-}
-
 describe("the command a model may answer", () => {
   it("decodes the shape the model is asked for, and refuses a kind of change it is not", () => {
     expect(
@@ -141,7 +130,17 @@ describe("the command a model may answer", () => {
       Result.match(outcome, {
         onFailure: (sentence) => expect(sentence.length).toBeGreaterThan(0),
         onSuccess: (changes) => {
-          for (const passed of changes) expectAllowed(passed)
+          for (const passed of changes) {
+            if (ViewChange.isAnyOf(["Clear", "Search"])(passed)) continue
+            const found = A.findFirst(items, (c) => c.id === passed.column)
+            assertTrue(O.isSome(found), "expected the tested value to be present")
+            if (ViewChange.guards.Filter(passed)) {
+              expect(found.value.operators).toContain(passed.operator)
+              if (found.value.type === "Select") {
+                for (const value of passed.values) expect(found.value.values).toContain(value)
+              }
+            }
+          }
         }
       })
     }

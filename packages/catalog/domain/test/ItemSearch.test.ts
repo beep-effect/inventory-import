@@ -113,28 +113,6 @@ describe("the words of a search", () => {
 const letters = ["a", "b", "e", "k", "s", "w", "1", "8", "-", "%", "_", '"'] as const
 const Letter = S.Literals(letters)
 
-/** One letter missing, extra, wrong, or two neighbours swapped, at `at` in the stored word. */
-const editedLetters = (input: {
-  readonly stored: ReadonlyArray<(typeof letters)[number]>
-  readonly edit: "Missing" | "Extra" | "Wrong" | "Swapped"
-  readonly at: number
-  readonly letter: (typeof letters)[number]
-}): ReadonlyArray<string> => {
-  const n = input.stored.length
-  const i = Math.min(input.at, n - 1)
-  if (input.edit === "Missing") return [...A.take(input.stored, i), ...A.drop(input.stored, i + 1)]
-  if (input.edit === "Extra") return [...A.take(input.stored, i), input.letter, ...A.drop(input.stored, i)]
-  if (input.edit === "Wrong") return [...A.take(input.stored, i), input.letter, ...A.drop(input.stored, i + 1)]
-  if (i + 1 < n) {
-    return [
-      ...A.take(input.stored, i),
-      ...A.reverse(A.take(A.drop(input.stored, i), 2)),
-      ...A.drop(input.stored, i + 2)
-    ]
-  }
-  return input.stored
-}
-
 describe("a word with one letter different", () => {
   it.prop(
     "is always found in the item's text by one of the typed word's near spellings",
@@ -145,7 +123,18 @@ describe("a word with one letter different", () => {
       letter: Letter
     },
     ({ stored, edit, at, letter }) => {
-      const typed = editedLetters({ stored, edit, at, letter })
+      const n = stored.length
+      const i = Math.min(at, n - 1)
+      const typed =
+        edit === "Missing"
+          ? [...A.take(stored, i), ...A.drop(stored, i + 1)]
+          : edit === "Extra"
+            ? [...A.take(stored, i), letter, ...A.drop(stored, i)]
+            : edit === "Wrong"
+              ? [...A.take(stored, i), letter, ...A.drop(stored, i + 1)]
+              : i + 1 < n
+                ? [...A.take(stored, i), ...A.reverse(A.take(A.drop(stored, i), 2)), ...A.drop(stored, i + 2)]
+                : stored
       const word = A.join(typed, "")
       const text = `Item ${A.join(stored, "")} M8`
       // Typed as stored (a wrong letter that is the same letter, a swap of two equal ones), it is simply contained.

@@ -566,13 +566,6 @@ export const named = (value: string): string => {
  *
  * @category converting
  */
-/** A measurement that is missing or not a positive number cannot be a dimension. */
-const nonpositiveSize = (sizes: {
-  readonly length: number
-  readonly width: number
-  readonly height: number
-}): boolean => sizes.length <= 0 || sizes.width <= 0 || sizes.height <= 0
-
 export const readDimensions = (text: string): Read<O.Option<Dimensions>> => {
   if (Str.isEmpty(Str.trim(text))) return ok(O.none())
   const cell = DimensionsCell.decodeUnknownOption(text)
@@ -588,7 +581,7 @@ export const readDimensions = (text: string): Read<O.Option<Dimensions>> => {
       : bad(RowReason.cases.UnreadableDimensions.make({}))
   }
   const sizes = measured.value
-  if (nonpositiveSize(sizes)) {
+  if (sizes.length <= 0 || sizes.width <= 0 || sizes.height <= 0) {
     return bad(RowReason.cases.NonpositiveMeasurement.make({}))
   }
   // A cell that names no unit is read in centimetres, as before the unit was a column of its own.

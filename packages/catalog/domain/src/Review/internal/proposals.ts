@@ -70,19 +70,21 @@ const proposal = (parts: Omit<(typeof Proposal)["~type.make.in"], "by">): Propos
  * The picks of a proposal with one value to take: no other value to pick, no words for it (it speaks for itself),
  * and it writes its own field. A proposal that asks spreads it first and gives what it has.
  */
-/** The kind a form-only fix is filed under, for the fields that name one. A boolean or a date is the rest. */
-const kindNamed: Partial<Record<Field, ProblemKindId>> = {
-  sku: "Spaces",
-  name: "Spaces",
-  uom: "Uom",
-  category: "Category",
-  unitCost: "Cost",
-  tags: "Tags"
-}
-
 /** The kind a form-only fix is filed under, by its field. */
 const ruleKind = (field: Field): ProblemKindId =>
-  O.getOrElse(O.fromUndefinedOr(kindNamed[field]), () => (isBooleanField(field) ? "Boolean" : "Date"))
+  field === "sku" || field === "name"
+    ? "Spaces"
+    : field === "uom"
+      ? "Uom"
+      : field === "category"
+        ? "Category"
+        : field === "unitCost"
+          ? "Cost"
+          : field === "tags"
+            ? "Tags"
+            : isBooleanField(field)
+              ? "Boolean"
+              : "Date"
 
 /**
  * The one proposal for a field of a row, or none, read from the file's own values. Every `basis` is counted from the
@@ -309,67 +311,61 @@ const proposeByRule: {
     }
     return O.none()
   }
-  /** A cost whose one comma can be thousands or a decimal point, or whose commas are thousands. */
-  const commaCost = (bare: string): O.Option<Proposal> => {
-    if (!thousandsComma.test(bare)) return O.none()
-    const digits = Str.replaceAll(",", "")(bare)
-    const asDecimal = Str.replace(",", ".")(bare)
-    const once = Str.split(",")(bare).length === 2 && !Str.includes(".")(bare)
-    if (once && O.isSome(readDecimal(asDecimal))) {
-      return O.some(
-        proposal({
-          field,
-          kind: "Cost",
-          to: digits,
-          basis: evidence.PossibleCommaReadings.make({ cell: trimmed, digits, decimal: asDecimal }),
-          reading: proposalReadings.Question.make({
-            alternatives: [asDecimal]
-          }),
-          group: groups.Ask.make({ field: "unitCost", text: trimmed })
-        })
-      )
-    }
-    if (O.isSome(readDecimal(digits))) {
-      return O.some(
-        proposal({
-          field,
-          kind: "Cost",
-          to: digits,
-          reading: proposalReadings.Likely.make({}),
-          basis: evidence.ThousandsCost.make({ cell: trimmed, clippedDigits: digits }),
-          group: groups.Thousands.make({ field: "unitCost" })
-        })
-      )
-    }
-    return O.none()
-  }
-  /** A cost written with a comma for the decimal point. */
-  const decimalCommaCost = (bare: string): O.Option<Proposal> => {
-    if (!decimalComma.test(bare)) return O.none()
-    const asDecimal = Str.replace(",", ".")(bare)
-    if (O.isNone(readDecimal(asDecimal))) return O.none()
-    return O.some(
-      proposal({
-        field,
-        kind: "Cost",
-        to: asDecimal,
-        reading: proposalReadings.Likely.make({}),
-        basis: evidence.DecimalCommaCost.make({
-          cell: trimmed,
-          decimal: asDecimal,
-          costs: ctx.pointCosts,
-          filled: ctx.filledOf(field)
-        }),
-        group: groups.DecimalComma.make({})
-      })
-    )
-  }
   const costProposal = (): O.Option<Proposal> => {
     if (O.isSome(readDecimal(text))) return O.none()
     const bare = cellValue(Str.replace(/^\$/, "")(trimmed))
-    const commas = commaCost(bare)
-    if (O.isSome(commas)) return commas
-    return decimalCommaCost(bare)
+    if (thousandsComma.test(bare)) {
+      const digits = Str.replaceAll(",", "")(bare)
+      const asDecimal = Str.replace(",", ".")(bare)
+      const once = Str.split(",")(bare).length === 2 && !Str.includes(".")(bare)
+      if (once && O.isSome(readDecimal(asDecimal))) {
+        return O.some(
+          proposal({
+            field,
+            kind: "Cost",
+            to: digits,
+            basis: evidence.PossibleCommaReadings.make({ cell: trimmed, digits, decimal: asDecimal }),
+            reading: proposalReadings.Question.make({
+              alternatives: [asDecimal]
+            }),
+            group: groups.Ask.make({ field: "unitCost", text: trimmed })
+          })
+        )
+      }
+      if (O.isSome(readDecimal(digits))) {
+        return O.some(
+          proposal({
+            field,
+            kind: "Cost",
+            to: digits,
+            reading: proposalReadings.Likely.make({}),
+            basis: evidence.ThousandsCost.make({ cell: trimmed, clippedDigits: digits }),
+            group: groups.Thousands.make({ field: "unitCost" })
+          })
+        )
+      }
+    }
+    if (decimalComma.test(bare)) {
+      const asDecimal = Str.replace(",", ".")(bare)
+      if (O.isSome(readDecimal(asDecimal))) {
+        return O.some(
+          proposal({
+            field,
+            kind: "Cost",
+            to: asDecimal,
+            reading: proposalReadings.Likely.make({}),
+            basis: evidence.DecimalCommaCost.make({
+              cell: trimmed,
+              decimal: asDecimal,
+              costs: ctx.pointCosts,
+              filled: ctx.filledOf(field)
+            }),
+            group: groups.DecimalComma.make({})
+          })
+        )
+      }
+    }
+    return O.none()
   }
   const countProposal = (field: "quantityOnHand" | "reorderPoint"): O.Option<Proposal> => {
     if (!/^\d{1,3}(?:,\d{3})+$/.test(trimmed)) return O.none()
