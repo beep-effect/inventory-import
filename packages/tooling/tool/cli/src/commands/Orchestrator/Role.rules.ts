@@ -285,12 +285,20 @@ const holderWords = (holder: RoleHolder): string => `${sessionWords(holder.sessi
 /** What the footer and the record both say of a session: its ids, its titles, its harness and its model. */
 type SessionNamed = Pick<SessionFacts, "threadId" | "sessionId" | "threadTitle" | "sessionName" | "harness" | "model">
 
-/** A session in one line: its title, its ids, and its harness and model. */
-const sessionWords = (session: SessionNamed): string => {
-  const title = session.threadTitle.pipe(
+/**
+ * A session's title: its thread's title, else its own name, else "untitled".
+ *
+ * @category getters
+ */
+export const titleOf = (session: Pick<SessionFacts, "threadTitle" | "sessionName">): string =>
+  session.threadTitle.pipe(
     O.orElse(() => session.sessionName),
     O.getOrElse(() => "untitled")
   )
+
+/** A session in one line: its title, its ids, and its harness and model. */
+const sessionWords = (session: SessionNamed): string => {
+  const title = titleOf(session)
   const thread = O.match(session.threadId, { onNone: () => "", onSome: (id) => ` thread ${id}` })
   const own = O.match(session.sessionId, {
     onNone: () => "",
