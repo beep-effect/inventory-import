@@ -3,7 +3,7 @@ type: Goal
 title: Decode native browser form submissions at the boundary
 description: Migrate manual browser form reads, derive a deterministic law from the observed sites and teach agents to choose the right form boundary.
 from: explorations/ideal-architecture
-status: active
+status: done
 ---
 
 # Decode native browser form submissions at the boundary
@@ -24,11 +24,11 @@ Preserve callback payloads, redaction, reset timing, native validation, failure 
 
 ## Acceptance
 
-- [ ] A reproducible tracked-source census records each occurrence, owning action, identifying signal, disposition and behavioral proof. Repeat it on the final revision and reconcile additions.
-- [ ] Each migrated action has parity evidence from its normal submit path, covering success, refusal and reset behavior. Exercise both email-code stages, the reset-password callback, missing and file-valued fields, and repeated names. Verify server import of the shared code.
-- [ ] The normal repository check rejects confirmed manual DOM-form reads with file, line and a replacement example. Tests cover direct and aliased reads, multi-field and dynamic-key reads, and quiet controls for outbound multipart, shadowed constructors, managed forms and the canonical adapter.
-- [ ] The new advisory trait teaches the judgment of which form abstraction and payload schema own a submission. Register the approved wording and decision through the [traits standard](../../docs/standards/traits.md). Verify guidance on a suitable native action and a managed editor.
-- [ ] Focused behavior and law tests, the final census, changed-file checks and publication results are recorded in goal history. After closure merges, `bun run beep goals done form-element-decoding` prints `goals/form-element-decoding: complete`.
+- [x] A reproducible tracked-source census records each occurrence, owning action, identifying signal, disposition and behavioral proof. Repeat it on the final revision and reconcile additions.
+- [x] Each migrated action has parity evidence from its normal submit path, covering success, refusal and reset behavior. Exercise both email-code stages, the reset-password callback, missing and file-valued fields, and repeated names. Verify server import of the shared code.
+- [x] The normal repository check rejects confirmed manual DOM-form reads with file, line and a replacement example. Tests cover direct and aliased reads, multi-field and dynamic-key reads, and quiet controls for outbound multipart, shadowed constructors, managed forms and the canonical adapter.
+- [x] The new advisory trait teaches the judgment of which form abstraction and payload schema own a submission. Register the approved wording and decision through the [traits standard](../../docs/standards/traits.md). Verify guidance on a suitable native action and a managed editor.
+- [x] Focused behavior and law tests, the final census, changed-file checks and publication results are recorded in goal history. After closure merges, `bun run beep goals done form-element-decoding` prints `goals/form-element-decoding: complete`.
 
 ## Decisions
 
