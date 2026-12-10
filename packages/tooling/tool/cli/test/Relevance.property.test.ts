@@ -19,6 +19,12 @@ import {
   EventRelevance,
   JobTimes,
   JobVerdict,
+  KeptSummary,
+  LocalApart,
+  LocalPaths,
+  LocalRelevance,
+  LocalRunRelevance,
+  LocalTotals,
   PullRelevance,
   RelevanceReport,
   RelevanceTotals,
@@ -53,6 +59,12 @@ describe("the relevance report's schemas", () => {
     new TestSchema.Asserts(PullRelevance).arbitrary().verifyGeneration()
     new TestSchema.Asserts(RelevanceTotals).arbitrary().verifyGeneration()
     new TestSchema.Asserts(DocumentsCost).arbitrary().verifyGeneration()
+    new TestSchema.Asserts(LocalPaths).arbitrary().verifyGeneration()
+    new TestSchema.Asserts(KeptSummary).arbitrary().verifyGeneration()
+    new TestSchema.Asserts(LocalRunRelevance).arbitrary().verifyGeneration()
+    new TestSchema.Asserts(LocalApart).arbitrary().verifyGeneration()
+    new TestSchema.Asserts(LocalTotals).arbitrary().verifyGeneration()
+    new TestSchema.Asserts(LocalRelevance).arbitrary().verifyGeneration()
     new TestSchema.Asserts(RelevanceReport).arbitrary().verifyGeneration()
   })
 

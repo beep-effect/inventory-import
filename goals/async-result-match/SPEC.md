@@ -3,7 +3,7 @@ type: Goal
 title: AsyncResult.match over guard chains
 description: Add the match-async-results trait and migrate every chain of AsyncResult guards over two or more states to AsyncResult.match.
 from: explorations/traits
-status: active
+status: done
 ---
 
 # AsyncResult.match over guard chains
@@ -36,14 +36,14 @@ that picks between two or more states of one `AsyncResult` uses `AsyncResult.mat
 
 ## Acceptance
 
-- [ ] The trait file is in `.agents/traits/`, listed in TR-3 of `docs/standards/traits.md`, linked from the
+- [x] The trait file is in `.agents/traits/`, listed in TR-3 of `docs/standards/traits.md`, linked from the
   Effect-first skill, and its approval recorded in `explorations/traits/decisions/`.
-- [ ] [AUDIT.md](AUDIT.md) lists every `AsyncResult.isInitial` / `isFailure` / `isSuccess` call and `waiting` test in
+- [x] [AUDIT.md](AUDIT.md) lists every `AsyncResult.isInitial` / `isFailure` / `isSuccess` call and `waiting` test in
   owned non-test source at the audit's base, each as migrated or kept, with the reason.
-- [ ] Every site the audit marks as a chain over two or more states uses an `AsyncResult` matcher;
+- [x] Every site the audit marks as a chain over two or more states uses an `AsyncResult` matcher;
   `rg` over the kept list reproduces the audit's count.
-- [ ] `check_traits` with `match-async-results` over the changed files reports no confirmed finding.
-- [ ] The pull request's hosted CI is green, and the screens touched were seen on the pull request's preview or the
+- [x] `check_traits` with `match-async-results` over the changed files reports no confirmed finding.
+- [x] The pull request's hosted CI is green, and the screens touched were seen on the pull request's preview or the
   hand-back says "not seen on screen".
 
 ## Decisions

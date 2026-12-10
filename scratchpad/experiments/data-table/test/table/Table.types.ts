@@ -16,9 +16,8 @@ import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
+import { CalendarDay } from "@beep/schema/LocalDate"
 import type { PropertyTypeKind } from "@beep/table-schema/DataTypeValues"
-import type { Day } from "@beep/table-schema/Value"
-import { Day as CalendarDay } from "@beep/table-schema/Value"
 import type { DecodedValue } from "@beep/table-schema/ValueBehavior"
 import { isValue } from "@beep/table-schema/ValueBehavior"
 
@@ -55,7 +54,7 @@ declare const dynamic: Metadata<DynamicRow>
 declare const catalogMetadata: Metadata<StoredItem>
 const cellKit = Kit.withCells(experimentKit, {
   Whole: NamedCell.of(S.Int, Whole),
-  DayText: NamedCell.of(CalendarDay, (props: CellProps<Day>) => props.value),
+  DayText: NamedCell.of(CalendarDay, (props: CellProps<CalendarDay>) => props.value),
   SkuOnly: NamedCell.of(Sku, (props) => props.value)
 })
 declare const namesAsList: A.NonEmptyReadonlyArray<"sku" | "name">
@@ -180,7 +179,7 @@ export const attacks = () => {
 
   // --- Value types -------------------------------------------------------------------------------------------------
 
-  // @ts-expect-error V5/T5/E3: a SKU cannot rest on Date (DecodedValue["Date"] is the branded Day); usage's skuAsDay
+  // @ts-expect-error V5/T5/E3: a SKU cannot rest on Date (DecodedValue["Date"] is the branded CalendarDay); usage's skuAsDay
   const v5 = ValueType.of(Sku, { dataType: "Date" })
 
   // @ts-expect-error A5: a SKU cannot rest on Integer

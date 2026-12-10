@@ -2,8 +2,10 @@
  * `ci relevance`'s program: reads the pull requests merged in a window and their paths through GraphQL, the runs of
  * `ci.yml` that belong to them and their jobs through `ci census`'s guarded read (its quota check, cache and
  * `--budget`), and the kept turbo times of each reached job through `RelevanceTimes`, each guarded the same way; then
- * judges every job by the plan's partition rules and every task by what turbo hashed, and prints the report
- * (`Relevance.rules.ts`) as a table or as JSON, with the line on the calls it made.
+ * judges every job by the plan's partition rules and every task by what turbo hashed, reads this host's local check
+ * runs from its check record and the turbo summaries their worktrees kept (`RelevanceLocal.rules.ts`), and prints the
+ * report (`Relevance.rules.ts`) as a table or as JSON, with the line on the calls it made. With `--local` it reads the
+ * local runs alone and asks GitHub nothing.
  *
  * @packageDocumentation
  */
@@ -13,6 +15,7 @@ import * as Console from "effect/Console"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
+import * as HashMap from "effect/HashMap"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -20,10 +23,13 @@ import * as Order from "effect/Order"
 import { RepoError } from "../../Cli.errors.ts"
 import type { Repo } from "../../Repo.service.ts"
 import { profileFacts } from "../Check/CheckProfile.command.ts"
+import type { CheckRecordLine } from "../Check/CheckRecord.schema.ts"
+import { HistoryRun, historyRuns } from "../Check/CheckRecord.schema.ts"
+import { CheckRecorder } from "../Check/CheckRecorder.service.ts"
 import { partitions } from "../Check/CiPartitions.data.ts"
 import type { RunRead, WorkflowJob, WorkflowRun } from "./Census.schema.ts"
 import { CensusSpan } from "./Census.schema.ts"
-import { censusWindow, ghAtOnce, runsWithJobs } from "./Census.task.ts"
+import { censusWindow, ghAtOnce, runsWithJobs, windowSpan } from "./Census.task.ts"
 import type { CensusCache } from "./CensusCache.service.ts"
 import { AttemptRef } from "./CensusCache.service.ts"
 import type { PullRequestRead } from "./CensusPulls.schema.ts"
@@ -43,8 +49,17 @@ import {
   timesPlanOf,
   timesPlanText
 } from "./Relevance.rules.ts"
-import type { RunTimes } from "./Relevance.schema.ts"
-import { RelevanceReport } from "./Relevance.schema.ts"
+import type { KeptSummary, LocalRelevance, LocalRunRelevance, RunTimes } from "./Relevance.schema.ts"
+import { LocalReport, RelevanceReport } from "./Relevance.schema.ts"
+import {
+  localLines,
+  localPathsOf,
+  localRelevanceOf,
+  localRunOf,
+  localRunsIn,
+  ownWork,
+  summariesByRun
+} from "./RelevanceLocal.rules.ts"
 import { RelevanceTimes } from "./RelevanceTimes.service.ts"
 
 /** What `ci relevance` is given on its command line. */
@@ -55,6 +70,7 @@ interface RelevanceOptions {
   readonly budget: O.Option<number>
   readonly lookback: number
   readonly json: boolean
+  readonly local: boolean
 }
 
 /** A run of a merged pull request whose kept times are wanted: the artifacts of its reached jobs that keep times. */
@@ -72,6 +88,84 @@ const attemptOf = (input: { readonly repository: string; readonly run: WorkflowR
   AttemptRef.make({ repository: input.repository, id: input.run.id, attempt: input.run.run_attempt })
 
 /**
+ * The window's local check runs on this host, read from its check record and the turbo summaries each run's worktree
+ * kept: each finished run's task time and what of it its change could not fail, with no line set.
+ */
+const localRelevance = Effect.fnUntraced(function* (
+  span: CensusSpan
+): Effect.fn.Return<LocalRelevance, never, CheckRecorder | RelevanceTimes> {
+  const recorder = yield* CheckRecorder
+  const timesService = yield* RelevanceTimes
+  const read = yield* recorder.lines
+  const all = historyRuns({ lines: read.lines, alive: () => false })
+  const inWindow = localRunsIn({ runs: all, span })
+  const ended = A.filter(inWindow, HistoryRun.guards.Finished)
+  const finished = A.filter(ended, ownWork)
+  // A push's step takes its push's paths; the push is looked for among every run, as it may start before the window.
+  const pushes = A.filter(all, HistoryRun.guards.Finished)
+  // Resolve summary ownership across all finished workstation runs before window filtering.
+  const allOwnFinished = A.filter(pushes, (run) => !run.started.ci && ownWork(run))
+  const coveredOf = (id: string): CheckRecordLine.Ended["covered"] =>
+    pipe(
+      A.findFirst(pushes, (run) => run.started.id === id),
+      O.flatMap((run) => run.ended.covered)
+    )
+  const worktrees = A.dedupe(
+    A.map(
+      A.filter(finished, (run) => A.isReadonlyArrayNonEmpty(run.ended.turbo)),
+      (run) => run.started.worktree
+    )
+  )
+  const listed = yield* Effect.forEach(worktrees, timesService.summaries, { concurrency: 1 })
+  const kept = A.flatten(listed)
+  const byRun = summariesByRun({ runs: allOwnFinished, kept })
+  const runs = yield* Effect.forEach(
+    finished,
+    Effect.fnUntraced(function* (run: HistoryRun.Finished): Effect.fn.Return<LocalRunRelevance, never, RelevanceTimes> {
+      const { paths, covered } = localPathsOf({ run, covered: coveredOf })
+      const changed = O.match(covered, { onNone: () => A.empty<string>(), onSome: (some) => some.paths })
+      const facts = yield* Effect.forEach(
+        byRun.pipe(
+          HashMap.get(run.started.id),
+          O.getOrElse(() => A.empty<KeptSummary>())
+        ),
+        (summary) => timesService.local({ file: summary.file, changed }),
+        { concurrency: 1 }
+      )
+      const found = A.getSomes(facts)
+      return localRunOf({
+        run,
+        paths,
+        pathCount: O.match(covered, { onNone: () => 0, onSome: (some) => some.count }),
+        timesFound: found.length,
+        tasks: A.flatten(found)
+      })
+    }),
+    { concurrency: 1 }
+  )
+  return localRelevanceOf({
+    file: read.file,
+    runs,
+    finished: ended.length,
+    pushes: ended.length - finished.length,
+    notEnded: inWindow.length - ended.length
+  })
+})
+
+/** The local half alone: the host's record and its worktrees' summaries, with no call to GitHub. */
+const localAlone = Effect.fn("Relevance.localAlone")(function* (
+  options: RelevanceOptions
+): Effect.fn.Return<void, RepoError, RelevanceTimes | CheckRecorder> {
+  const span = yield* windowSpan({ command: "ci relevance", options })
+  const local = yield* localRelevance(span)
+  if (!options.json) return yield* Console.log(A.join(localLines({ span, local }), "\n"))
+  const text = yield* LocalReport.FromJson.encodeEffect(LocalReport.make({ span, local })).pipe(
+    Effect.mapError((cause) => RepoError.make({ path: "ci relevance", message: cause.message }))
+  )
+  return yield* Console.log(text)
+})
+
+/**
  * `ci relevance`: the window from the options (the last seven days by default), the repository from `--repo` or the
  * checkout, the report printed as a table, or as one JSON document with `--json`, then the line on its calls (on
  * standard error with `--json`). A read that left runs for the next report prints what it read instead.
@@ -80,7 +174,12 @@ const attemptOf = (input: { readonly repository: string; readonly run: WorkflowR
  */
 export const relevance = Effect.fn("Relevance.relevance")(function* (
   options: RelevanceOptions
-): Effect.fn.Return<void, RepoError, CiGitHub | CensusCache | CensusPullsGitHub | RelevanceTimes | Repo> {
+): Effect.fn.Return<
+  void,
+  RepoError,
+  CiGitHub | CensusCache | CensusPullsGitHub | RelevanceTimes | CheckRecorder | Repo
+> {
+  if (options.local) return yield* localAlone(options)
   const github = yield* CiGitHub
   const pullsGitHub = yield* CensusPullsGitHub
   const timesService = yield* RelevanceTimes
@@ -201,8 +300,10 @@ export const relevance = Effect.fn("Relevance.relevance")(function* (
       A.findFirst(A.appendAll(keptTimes, fresh), (one) => one.id === run.id),
       O.map((one) => one.times)
     )
+  const local = yield* localRelevance(span)
   const report = relevanceReportOf({
     span,
+    local,
     pulls: A.map(allocated, ({ pull, allocated: ids }) =>
       pullRelevanceOf({
         pull,
@@ -218,7 +319,7 @@ export const relevance = Effect.fn("Relevance.relevance")(function* (
     )
     yield* Console.log(text)
   } else {
-    yield* Console.log(A.join(relevanceLines(report), "\n"))
+    yield* Console.log(A.join([...relevanceLines(report), "", ...localLines({ span, local: report.local })], "\n"))
   }
   yield* say(summary)
 })

@@ -11,8 +11,8 @@ import * as TestSchema from "effect/testing/TestSchema"
 import * as Formatters from "@beep/locale/Formatters"
 import { readerTags } from "@beep/locale/LocaleTag"
 import { Reader } from "@beep/locale/Reader"
+import { CalendarDay } from "@beep/schema/LocalDate"
 import { PropertyApiName } from "@beep/table-schema/Identifier"
-import { Day } from "@beep/table-schema/Value"
 import type { NumberFormat as NumberFormatType } from "@beep/table-schema/ValueFormat"
 import {
   Affix,
@@ -65,7 +65,7 @@ const printedAt = (at: FormatContext) => {
 const printed = printedAt(context)
 
 const day = (text: string): FormatInputType =>
-  FormatInput.cases.Day.make({ value: O.getOrThrow(S.decodeOption(Day)(text)) })
+  FormatInput.cases.Day.make({ value: O.getOrThrow(S.decodeOption(CalendarDay)(text)) })
 const instant = (text: string): FormatInputType => FormatInput.cases.Instant.make({ value: DateTime.makeUnsafe(text) })
 const onDay = (format: DatetimeFormat) => ValueFormat.cases.Date.make({ format })
 const preset = (name: Parameters<typeof DatetimeFormat.cases.LocalizedFormat.make>[0]["preset"]) =>

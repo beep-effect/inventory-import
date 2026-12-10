@@ -17,7 +17,6 @@ import type { PropertyType } from "@beep/table-schema/Property"
 import { PropertyDefinition } from "@beep/table-schema/Property"
 import type { UntypedField } from "@beep/table-schema/UntypedField.schema"
 import { UntypedReason } from "@beep/table-schema/UntypedField.schema"
-import { Day } from "@beep/table-schema/Value"
 
 import { Dimensions } from "@inventory/catalog-contract/Item/values/Dimensions.value"
 import { IsoDate } from "@inventory/catalog-contract/Item/values/IsoDate.value"
@@ -111,8 +110,7 @@ describe("the adapter's mapping", () => {
     { name: "DateTimeUtc", field: S.DateTimeUtc, type: "Timestamp" },
     { name: "DateTimeUtcFromString", field: S.DateTimeUtcFromString, type: "Timestamp" },
     { name: "BigDecimal", field: S.BigDecimal, type: "Decimal" },
-    { name: "CalendarDay", field: CalendarDay, type: "Date" },
-    { name: "Day", field: Day, type: "Date" }
+    { name: "CalendarDay", field: CalendarDay, type: "Date" }
   ])("gives $name the data type $type, Required", ({ field, type }) => {
     const definition = fieldOf(field, ValueTypes.empty)
     expect([definition.dataType.type, definition.presence, O.isNone(definition.options)]).toEqual([

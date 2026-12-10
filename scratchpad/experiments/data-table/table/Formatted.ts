@@ -22,8 +22,8 @@ import { pageRuntime } from "@beep/browser/PageRuntime"
 import * as Formatters from "@beep/locale/Formatters"
 import { readerTags } from "@beep/locale/LocaleTag"
 import { Reader } from "@beep/locale/Reader"
+import { CalendarDay } from "@beep/schema/LocalDate"
 import { PropertyTypeKind } from "@beep/table-schema/DataTypeValues"
-import { Day } from "@beep/table-schema/Value"
 import { NumberFormat, NumberFormatOptions, ValueFormat } from "@beep/table-schema/ValueFormat"
 import type { FormatContext } from "@beep/table-schema/ValueFormatBehavior"
 import { FormatInput, FormatRefused, formatValue } from "@beep/table-schema/ValueFormatBehavior"
@@ -54,7 +54,7 @@ export const formatInputOf: {
     Float: () => (P.isNumber(value) ? number(BigDecimal.fromNumber(shortestFloat(value))) : O.none()),
     Long: () => (P.isBigInt(value) ? pipe(value, BigDecimal.fromBigInt, O.some, number) : numeric()),
     Decimal: () => (BigDecimal.isBigDecimal(value) ? pipe(value, O.some, number) : O.none()),
-    Date: () => O.map(S.decodeUnknownOption(Day)(value), (day) => FormatInput.cases.Day.make({ value: day })),
+    Date: () => O.map(S.decodeUnknownOption(CalendarDay)(value), (day) => FormatInput.cases.Day.make({ value: day })),
     Timestamp: () =>
       DateTime.isDateTime(value) ? FormatInput.cases.Instant.makeOption({ value: DateTime.toUtc(value) }) : O.none(),
     Boolean: () => (P.isBoolean(value) ? FormatInput.cases.Flag.makeOption({ value }) : O.none()),
