@@ -118,7 +118,7 @@ export type PeopleTableJoinedProps = CellReadingProps<DateTime.Utc, {}>
  * @category constructors
  */
 export function PeopleTableJoined({ value, formatters }: PeopleTableJoinedProps) {
-  const mediumDate = new Intl.DateTimeFormat(formatters.reader.locale, {
+  const mediumDate = new Intl.DateTimeFormat(formatters.reader.tag, {
     dateStyle: "medium",
     timeZone: formatters.reader.zone.id
   })
