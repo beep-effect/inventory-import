@@ -13,6 +13,7 @@ import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 import type * as Scope from "effect/Scope"
@@ -511,6 +512,45 @@ it.effect(
     expect(written).toMatchObject({ writtenAt: 1, created: 70 })
     const stored = yield* Ref.get(many.rows.ref)
     expect(HashMap.size(stored.rows)).toBe(71)
+  }, Effect.scoped)
+)
+
+it.effect(
+  "a piece whose rows ItemRows held past its minute of patience is tried again, and the import is marked written",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, Scope.Scope> {
+    const memory = InMemory.make({ manual: true })
+    const held = yield* heldItemRows()
+    yield* held.hold
+    const many = yield* manyConfirmed({ memory, rows: held.layer })
+    const owner = Actor.make({
+      organizationId: "org_prairie",
+      memberId: "ana",
+      name: "Ana",
+      role: "editor",
+      agent: O.none()
+    })
+    // The retry's 10 s wait is a sleep inside an activity, which `drain` waits out: it drains on its own fiber while
+    // this one moves the clock, each step yielding to the drain.
+    const moment = Effect.yieldNow
+    yield* memory.control.drain.pipe(Effect.andThen(moment), Effect.forever, Effect.forkScoped)
+    // Twenty steps of five seconds: the first piece's wait gives up at its minute, and `stepSchedule` tries the piece
+    // again 10 s later. Before the retry schedule, that give-up failed the run and the import was never marked written.
+    yield* Effect.repeat(TestClock.adjust("5 seconds").pipe(Effect.andThen(moment)), { times: 20 })
+    const waiting = yield* many.imports.get(Import.ref(manyImport))
+    expect(waiting).toMatchObject({ confirmedAt: 1, writtenAt: 0 })
+    // `ItemRows` let through within the second try's minute: the organization's next item event hands it the batch.
+    yield* held.letThrough
+    const nudge = yield* nudgeOf({ organizationId: "org_prairie", item: many.first })
+    yield* many.items.send(nudge).pipe(Effect.provideService(CurrentActor, owner), Effect.orDie)
+    const written = yield* many.imports.get(Import.ref(manyImport)).pipe(
+      Effect.tap(() => TestClock.adjust("100 millis").pipe(Effect.andThen(moment))),
+      Effect.repeat({ until: (state) => P.hasProperty(state, "writtenAt") && state.writtenAt === 1, times: 300 })
+    )
+    expect(written).toMatchObject({ writtenAt: 1, created: 70 })
+    const status = yield* many.status
+    expect(status).toMatchObject({
+      result: { created: 70, updated: 0, already: 0, notImported: 0, skipped: [] }
+    })
   }, Effect.scoped)
 )
 
