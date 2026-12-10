@@ -18,7 +18,7 @@ Benjamin asked for CI to be sharded as beep-effect's is, because runs take long 
 
 ## Decisions
 
-Seventeen, all answered: fifteen by Benjamin, each as recommended, and two by the orchestrating session on his
+Twenty-two, all answered: twenty by Benjamin, each as recommended, and two by the orchestrating session on his
 delegation, each as recommended and since confirmed by him.
 
 - [Both waits, queue time counted](decisions/2026-12-05-the-wait-is-both-work-and-queue.md)
@@ -34,10 +34,15 @@ delegation, each as recommended and since confirmed by him.
 - [A release push keeps reading](decisions/2026-12-05-a-release-push-keeps-reading.md)
 - [The root laws' timeout lands by bypass](decisions/2026-12-06-the-root-laws-timeout-lands-by-bypass.md)
 - [The laws mend rides the main-fix pull request](decisions/2026-12-09-the-laws-mend-rides-the-main-fix.md)
+- [The planned matrix waits for Opus](decisions/2026-12-09-the-planned-matrix-waits-for-opus.md)
 - [A task over the ceiling is split by sets of files](decisions/2026-12-09-a-task-over-the-ceiling-is-split-by-sets-of-files.md)
 - [A pull request runs the full search](decisions/2026-12-09-a-pull-request-runs-the-full-search-of-the-model.md)
 - [The search of the model stays whole](decisions/2026-12-09-the-search-of-the-model-stays-whole.md)
 - [The two delegated choices of step 4 are kept](decisions/2026-12-09-the-two-delegated-choices-of-step-4-are-kept.md)
+- [Step 5 waits for the seven-day green window](decisions/2026-12-10-step-5-waits-for-the-seven-day-green-window.md)
+- [The documentation laws build their models in one pass](decisions/2026-12-10-the-documentation-laws-build-their-models-in-one-pass.md)
+- [Fallow similar code review is the second indivisible exception](decisions/2026-12-10-the-similar-code-review-is-the-second-indivisible-exception.md)
+- [The pre-push box accepts the hosted receipt test and recorded Hook entries](decisions/2026-12-10-the-pre-push-box-accepts-the-hosted-receipt-test-and-hook-records.md)
 
 ## Goal
 
