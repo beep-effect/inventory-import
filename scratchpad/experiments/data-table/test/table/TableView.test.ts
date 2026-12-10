@@ -3,7 +3,9 @@ import * as A from "effect/Array"
 import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 
-import { PropertyApiName } from "../../core/Identifier/Identifier.model.ts"
+import { PropertyApiName } from "@beep/table-schema/Identifier"
+import { ColumnLayout } from "@beep/table-schema/TableView"
+
 import {
   hideColumn,
   initialView,
@@ -13,7 +15,6 @@ import {
   steppedAside,
   toggleColumn
 } from "../../table/TableView.rules.ts"
-import { ColumnLayout } from "../../table/TableView.ts"
 
 const name = PropertyApiName.make
 

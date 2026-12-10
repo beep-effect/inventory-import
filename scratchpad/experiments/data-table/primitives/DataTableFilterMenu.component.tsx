@@ -19,6 +19,9 @@ import { cn } from "cn"
 import { CalendarIcon, ChevronsUpDown, GripVertical, ListFilter, Trash2 } from "lucide-react"
 import * as React from "react"
 
+import type { ConditionOperator, Join } from "@beep/table-schema/Condition"
+import { ConditionKind, NoValueOperator, SeveralValueOperator, TwoValueOperator } from "@beep/table-schema/Condition"
+
 import { Badge } from "@inventory/ui/components/badge"
 import { Button } from "@inventory/ui/components/button"
 import { Calendar } from "@inventory/ui/components/calendar"
@@ -55,8 +58,6 @@ import {
   SortableOverlay
 } from "@inventory/ui/components/sortable"
 
-import type { ConditionOperator, Join } from "../table/Condition.ts"
-import { ConditionKind, NoValueOperator, SeveralValueOperator, TwoValueOperator } from "../table/Condition.ts"
 import { draftOf, textsFor } from "../table/FilterMenu.rules.ts"
 import type { FilterMenuRow } from "../table/FilterMenu.ts"
 import type { RowDraft } from "../table/FilterMenu.ts"

@@ -12,18 +12,19 @@ import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import type * as S from "effect/Schema"
 
+import { CellAt, EditValue, RecordKey } from "@beep/table-schema/Edit"
+import { PropertyApiName } from "@beep/table-schema/Identifier"
+
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import type { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
 import type { FileMoved } from "@inventory/client/File.browser"
 
 import { itemsTable } from "../../DataTable.data.tsx"
 import { itemsDerived } from "../../ItemsDerived.data.ts"
-import { PropertyApiName } from "../../core/Identifier/Identifier.model.ts"
 import { Message } from "../../primitives/CellEdit.state.ts"
 import { cellSentence, lineAfterStep } from "../../primitives/EditLine.rules.ts"
 import { EditLine } from "../../primitives/EditLine.ts"
 import { loadSampleItems } from "../../source/SampleItems.layer.ts"
-import { CellAt, EditValue, RecordKey } from "../../table/Edit.ts"
 
 const cellOf: {
   (property: string): (row: string) => CellAt

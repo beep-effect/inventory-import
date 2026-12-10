@@ -9,10 +9,12 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 
-import { PropertyApiName } from "../../core/Identifier/Identifier.model.ts"
-import type { ObjectType } from "../../core/ObjectType/ObjectType.model.ts"
-import { checkFormat } from "../../core/ValueFormat/index.ts"
-import { FormatParameters } from "../../table/FormatChoice.ts"
+import { FormatParameters } from "@beep/table-schema/FormatChoice"
+import { PropertyApiName } from "@beep/table-schema/Identifier"
+import type { ObjectType } from "@beep/table-schema/ObjectType"
+import { isAddressKey } from "@beep/table-schema/TableAddress"
+import { checkFormat } from "@beep/table-schema/ValueFormatPolicy"
+
 import type { Kit } from "../../table/Kit.ts"
 import type { ColumnName, DynamicRow, Present } from "../../table/Metadata.ts"
 import { Metadata } from "../../table/Metadata.ts"
@@ -20,7 +22,6 @@ import type { Override, ResolvedColumn } from "../../table/Resolve.ts"
 import { resolve, resolveReader } from "../../table/Resolve.ts"
 import type { Once, Table } from "../../table/Table.ts"
 import { TableProblem, catalogued } from "../../table/Table.ts"
-import { isAddressKey } from "../../table/TableAddress.ts"
 
 interface Preview<Row, Names extends ReadonlyArray<ColumnName<Row>>> extends Table<Row, Names> {
   readonly column: {

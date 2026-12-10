@@ -18,12 +18,13 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { PropertyTypeKind } from "../core/DataType/DataType.values.ts"
-import { isValueOf } from "../core/Property/Property.behavior.ts"
-import { PropertyType } from "../core/Property/Property.model.ts"
-import { Day } from "../core/Value/Value.model.ts"
+import { PropertyTypeKind } from "@beep/table-schema/DataTypeValues"
+import { PropertyType } from "@beep/table-schema/Property"
+import { isValueOf } from "@beep/table-schema/PropertyBehavior"
+import { Calculation, TotalScalar, TotalValue } from "@beep/table-schema/Totals"
+import { Day } from "@beep/table-schema/Value"
+
 import { isBlankFor, sortable } from "./Order.rules.ts"
-import { Calculation, TotalScalar, TotalValue } from "./Totals.ts"
 
 /**
  * One row's cell as a calculation reads it: its value (absent when the row holds none) and, where the column reads a

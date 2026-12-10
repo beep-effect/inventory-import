@@ -8,10 +8,12 @@ import * as S from "effect/Schema"
 import * as SchemaAST from "effect/SchemaAST"
 import * as Str from "effect/String"
 
+import { ValueTypeApiName } from "@beep/table-schema/Identifier"
+import { scalarPropertyType } from "@beep/table-schema/PropertyBehavior"
+import { UntypedField, UntypedReason } from "@beep/table-schema/UntypedField.schema"
+
 import { UnitCost } from "@inventory/catalog-contract/Item/values/UnitCost.value"
 
-import { ValueTypeApiName } from "../../core/Identifier/Identifier.model.ts"
-import { scalarPropertyType } from "../../core/Property/Property.behavior.ts"
 import {
   alignsRight,
   formatFloat,
@@ -20,7 +22,6 @@ import {
   mismatchSentence
 } from "../../primitives/CellFormat.rules.ts"
 import { leftOutSentence, untypedFieldSentence } from "../../primitives/UntypedNote.rules.ts"
-import { UntypedField, UntypedReason } from "../../table/UntypedField.schema.ts"
 
 // The identifier the table gives the unit cost's column: the one the catalog's schema declares.
 const unitCostIdentifier = O.fromNullishOr(SchemaAST.resolveIdentifier(UnitCost.ast))
