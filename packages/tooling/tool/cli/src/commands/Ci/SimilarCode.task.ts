@@ -560,12 +560,9 @@ export const verdictsOf = (input: {
 }): SimilarCodeVerdicts => {
   const all = input.verdicts.verdicts
   const chosen = A.flatMap(input.discovery.candidates, (candidate) =>
-    O.match(
-      O.orElse(
-        A.findFirst(all, (verdict) => verdict.candidate_id === candidate.candidate_id),
-        () => A.findFirst(all, (verdict) => verdict.review_key === candidate.review_key)
-      ),
-      { onNone: () => [], onSome: (verdict) => [verdict] }
+    A.findFirst(all, (verdict) => verdict.candidate_id === candidate.candidate_id).pipe(
+      O.orElse(() => A.findFirst(all, (verdict) => verdict.review_key === candidate.review_key)),
+      O.match({ onNone: (): ReadonlyArray<SimilarCodeVerdict> => [], onSome: (verdict) => [verdict] })
     )
   )
   return SimilarCodeVerdicts.make({
