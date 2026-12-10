@@ -11,7 +11,7 @@ Status is `todo`, `doing`, `done` or `dropped`. The table tracks verification on
 
 | # | Step | Waits on | Status |
 | --- | --- | --- | --- |
-| 1 | The fixers over every package: refused tags out, categories generated, twins folded, annotation leads written | `doc-standard` | doing [first sweep](history/2026-12-04-first-sweep.md) |
+| 1 | The fixers over every package: refused tags out, categories generated, twins folded, annotation leads written | `doc-standard` | doing [first sweep](history/2026-12-04-first-sweep.md), [category twins](history/2026-12-10-category-twins.md) |
 | 2 | Provenance and paths rewritten; decisions given their pointer and `governs` | 1 | doing |
 | 3 | `@example` tags rewritten as run fences or deleted | 1 | doing |
 | 4 | Overload blocks written on every dual | 1 | doing |
@@ -36,4 +36,4 @@ The table records which integration pull requests changed source in each package
 
 ## Blockers
 
-Waits on `doc-standard` and `doc-loop`.
+`doc-standard` and `doc-loop` have landed. Doc-loop step 3 is pull request 1620. Step 1 stays open: the lead fixer reports nothing left, the category fixer folded the last nine twin blocks in [the 2026-12-10 note](history/2026-12-10-category-twins.md), and the tag fixer's five remaining places are package names inside sentences, which it would cut. Steps 2, 3, 4 and 5 can each be their own pull request. Step 6 waits on them. The note lists the packages that still have no category-review ledger.
