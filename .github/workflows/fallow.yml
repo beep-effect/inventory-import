@@ -226,10 +226,10 @@ jobs:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
       - run: bun add --dev --exact @vitest/coverage-v8@5.1.2
-      - name: The package's tests, with coverage
+      - name: The package's tests, every vitest project (the slow ones too), with coverage
         continue-on-error: true
         working-directory: ${{ matrix.package }}
-        run: bun run test --coverage --coverage.reporter=json '--coverage.include=src/**/*.{ts,tsx}' --coverage.reportsDirectory="$RUNNER_TEMP/coverage"
+        run: bunx vitest run --coverage --coverage.reporter=json '--coverage.include=src/**/*.{ts,tsx}' --coverage.reportsDirectory="$RUNNER_TEMP/coverage"
       - name: Its functions' CRAP from that coverage
         continue-on-error: true
         run: bunx fallow health ${{ matrix.package }} --complexity --max-crap 0.1 --coverage "$RUNNER_TEMP/coverage" --format json --quiet > "$RUNNER_TEMP/crap.json"
