@@ -104,48 +104,76 @@ function AssistantEntryItem({ entry, previous, onUndo, onRemove }: AssistantEntr
           )
       })}
       {A.isReadonlyArrayEmpty(entry.applied) ? null : (
-        <Collapsible defaultOpen>
-          <div className="flex items-center gap-1">
-            <CollapsibleTrigger asChild>
-              <Button variant="ghost" size="sm" className="group -ml-2">
-                <ChevronRight className="transition-transform group-data-[state=open]:rotate-90" />
-                Applied changes
-              </Button>
-            </CollapsibleTrigger>
-            {entry.undone || A.every(entry.applied, (applied) => applied.removed) ? (
-              <span className="ml-auto text-xs text-muted-foreground">{entry.undone ? "Undone" : "All removed"}</span>
-            ) : (
-              <Button variant="ghost" size="sm" className="ml-auto" onClick={onUndo}>
-                <Undo2 />
-                Undo
-              </Button>
-            )}
-          </div>
-          <CollapsibleContent>
-            <ul className="flex flex-col">
-              {A.map(entry.applied, (applied, index) => (
-                <li key={`${entry.id}-${index}`} className="flex items-center gap-2 py-0.5 text-sm">
-                  <span className={applied.removed ? "flex-1 text-muted-foreground line-through" : "flex-1"}>
-                    {applied.label}
-                  </span>
-                  {applied.removed ? (
-                    <span className="text-xs text-muted-foreground">Removed</span>
-                  ) : (
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label={`Remove: ${applied.label}`}
-                      title="Remove this change"
-                      onClick={() => onRemove(index)}
-                    >
-                      <X />
-                    </Button>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </CollapsibleContent>
-        </Collapsible>
+        <AssistantAppliedChanges entry={entry} onUndo={onUndo} onRemove={onRemove} />
+      )}
+    </li>
+  )
+}
+
+/** A request whose changes are listed, with the presses that take them back. */
+type AssistantAppliedChangesProps = {
+  readonly entry: Entry
+  /** Takes back every change of this request. */
+  readonly onUndo: () => void
+  /** Removes the change at this place in the request's list. */
+  readonly onRemove: (index: number) => void
+}
+
+/** The changes one request made, with Undo for all of them while any is still in force. */
+function AssistantAppliedChanges({ entry, onUndo, onRemove }: AssistantAppliedChangesProps) {
+  return (
+    <Collapsible defaultOpen>
+      <div className="flex items-center gap-1">
+        <CollapsibleTrigger asChild>
+          <Button variant="ghost" size="sm" className="group -ml-2">
+            <ChevronRight className="transition-transform group-data-[state=open]:rotate-90" />
+            Applied changes
+          </Button>
+        </CollapsibleTrigger>
+        {entry.undone || A.every(entry.applied, (applied) => applied.removed) ? (
+          <span className="ml-auto text-xs text-muted-foreground">{entry.undone ? "Undone" : "All removed"}</span>
+        ) : (
+          <Button variant="ghost" size="sm" className="ml-auto" onClick={onUndo}>
+            <Undo2 />
+            Undo
+          </Button>
+        )}
+      </div>
+      <CollapsibleContent>
+        <ul className="flex flex-col">
+          {A.map(entry.applied, (applied, index) => (
+            <AssistantAppliedChange key={`${entry.id}-${index}`} applied={applied} onRemove={() => onRemove(index)} />
+          ))}
+        </ul>
+      </CollapsibleContent>
+    </Collapsible>
+  )
+}
+
+/** One change a request made, and the press that removes it. */
+type AssistantAppliedChangeProps = {
+  readonly applied: Applied
+  /** Removes this change. */
+  readonly onRemove: () => void
+}
+
+/** One change a request made: struck through once removed, else with a press that removes it. */
+function AssistantAppliedChange({ applied, onRemove }: AssistantAppliedChangeProps) {
+  return (
+    <li className="flex items-center gap-2 py-0.5 text-sm">
+      <span className={applied.removed ? "flex-1 text-muted-foreground line-through" : "flex-1"}>{applied.label}</span>
+      {applied.removed ? (
+        <span className="text-xs text-muted-foreground">Removed</span>
+      ) : (
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label={`Remove: ${applied.label}`}
+          title="Remove this change"
+          onClick={onRemove}
+        >
+          <X />
+        </Button>
       )}
     </li>
   )
