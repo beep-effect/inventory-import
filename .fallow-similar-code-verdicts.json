@@ -2,15 +2,6 @@
   "schema_version": "1",
   "verdicts": [
     {
-      "candidate_id": "similar-code:candidate:v1:c168131f5f3746848e1529922855ee1a9218de24090ec0dfca22db6633fcec8f",
-      "review_key": "similar-code:review:v1:deb4fd8dca5cc4d23e93fbb677485dfd0901caf5e97f627c66decc232fd245a8",
-      "candidate_worthy": true,
-      "behaviorally_equivalent": false,
-      "refactor_safe": false,
-      "outcome": "related-but-distinct",
-      "rationale": "isTyping treats a key target in a field, or inside a dialog, an alert dialog or a menu, as taken, so the review's undo chord stays with that surface. typingIn treats only a field as taken, so the table's slash search still opens from a cell; a dialog is a separate check there and does not include a menu or an alert dialog. Sharing one check would change which keys each surface keeps."
-    },
-    {
       "candidate_id": "similar-code:candidate:v1:1f66d2a4b9224262644b9063d36d62e0590bd30641751b5d025c77cf8f5e400f",
       "review_key": "similar-code:review:v1:6eca8a66b14d85bd81fec4acfb4f608b8c2143bd1ae9a2873128c884d8e6a053",
       "candidate_worthy": true,
@@ -18144,6 +18135,15 @@
       "refactor_safe": false,
       "outcome": "intentional-duplication",
       "rationale": "FacetedClear (faceted.tsx) renders <SelectClearPart> with \"relative mt-1 flex w-full cursor-default items-center ...\"; SelectClear (select.tsx) renders <SelectClearPart> with \"inline-flex size-4 shrink-0 items-center justify-center rounded-xs ...\". The kit's thin-wrapper shape over the same element in two components, each the one public name for its part with its own props type and classes; kept apart so each component reads on its own."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:c168131f5f3746848e1529922855ee1a9218de24090ec0dfca22db6633fcec8f",
+      "review_key": "similar-code:review:v1:deb4fd8dca5cc4d23e93fbb677485dfd0901caf5e97f627c66decc232fd245a8",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "isTyping treats a key target in a field, or inside a dialog, an alert dialog or a menu, as taken, so the review's undo chord stays with that surface. typingIn treats only a field as taken, so the table's slash search still opens from a cell; a dialog is a separate check there and does not include a menu or an alert dialog. Sharing one check would change which keys each surface keeps."
     },
     {
       "candidate_id": "similar-code:candidate:v1:73b5d03f0533e3249aaaf486ec2e2c9d512d5f79469acd7d037f1859621edf18",
