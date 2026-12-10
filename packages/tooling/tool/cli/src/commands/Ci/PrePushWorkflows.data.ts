@@ -16,7 +16,7 @@ import { WorkflowFingerprint } from "./PrePushWorkflows.schema.ts"
 export const plannedWorkflows: ReadonlyArray<WorkflowFingerprint> = [
   WorkflowFingerprint.make({
     file: "auth-integration.yml",
-    sha256: "8e32e90196692506efeb62550e93dff5584e8d5b827bcdd881743f54521014c0"
+    sha256: "27045e168875bce5103e7ea1fce70a8aab34d592ec0dccb871520f688cd16e1d"
   }),
   WorkflowFingerprint.make({
     file: "ci.yml",

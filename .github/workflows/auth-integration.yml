@@ -123,13 +123,13 @@ jobs:
           path: ${{ runner.temp }}/trial-receipt/
           if-no-files-found: error
           retention-days: 7
-      - name: Verify the hosted password and email-code routes require a challenge
-        run: bun run --silent beep app auth trial-challenge
       - name: Prepare the synthetic roster, the hand-signed members and the Prairie directory binding
         run: bun run --silent beep app auth trial --prepare
         env:
           AUTH_INTEGRATION_GOOGLE_MEMBER: ${{ secrets.AUTH_INTEGRATION_GOOGLE_MEMBER }}
           AUTH_INTEGRATION_ENTRA_MEMBER: ${{ secrets.AUTH_INTEGRATION_ENTRA_MEMBER }}
+      - name: Verify the hosted password and email-code routes require a challenge
+        run: bun run --silent beep app auth trial-challenge
       - name: Register Prairie's Entra OIDC and SAML providers and read where each sign-in starts (step 13)
         run: bun run --silent beep app auth trial --sso
         env:
